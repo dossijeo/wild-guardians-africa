@@ -101,7 +101,7 @@ export async function originalRig(state,manifest,{contention=null,onNativeCropSt
     };
     return {commit,abort:()=>batcher.dispose()};
    }
-   return {prepareStop,nativeCropLease:roster.nativeCropLease,async prepare(proposal,signal=new AbortController().signal){if(proposal.reference.kind===26)assert.equal(roster.nativeCropLease(),null);const support=terrain.prepareAnimalCrop(proposal,{terrainManifest:manifest});assert(support.valid());
+   return {prepareStop,nativeCropLease:roster.nativeCropLease,nativeCropReference:roster.nativeCropReference,async prepare(proposal,signal=new AbortController().signal){if(proposal.reference.kind===26)assert.equal(roster.nativeCropLease(),null);const support=terrain.prepareAnimalCrop(proposal,{terrainManifest:manifest});assert(support.valid());
    await assert.rejects(roster.prepareAnimalCrop(proposal,support,{signal:AbortSignal.abort(),getPickAge:()=>0}));
    if(contention==='successor-history'&&proposal.reference.kind===26&&lastProof?.reference.kind===27){
     // Same owner and target as the next admission, but the stationary

@@ -145,7 +145,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
  if(!Number.isSafeInteger(resourcePressureBytes)||resourcePressureBytes<0||!Number.isSafeInteger(resourceIdleBytes)||resourceIdleBytes<0)throw TypeError('Invalid resource pressure policy');
  if(signal!==undefined&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Invalid WebGPU startup signal');
  let grassOwner=null,grassTimeline=null,farCoverage=null,farShadow=null,farAbort=null,farShadowSuspended=false,farCoveragePhase=farVisualQueries?'waiting':'disabled',farCoverageError=null,farCoverageDetail=null,groundDepth=null,softDepth=null,depthController=null,blessingGlow=null;
- let preparedNativeWorldBoundary=null,nativeWorldFrameAdmission=null,nativeResumeTarget=null,nativeRejectedFrame=null,nativeRouteRejected=false,nativeRoutePreparations=0,nativePickFrame=null,nativePickPresentation=null,nativeRouteResourceRevision=0,nativeGateProposal=null,retainedCenterRuin=null;
+ let preparedNativeWorldBoundary=null,nativeWorldFrameAdmission=null,nativeResumeTarget=null,nativeRejectedFrame=null,nativeRouteRejected=false,nativeRoutePreparations=0,nativePickFrame=null,nativePickPresentation=null,nativeRouteResourceRevision=0,nativeGateProposal=null,retainedCropWorld=null;
  let remoteTexturePreparation=null,textureBindingInitialization=null,remoteClockBindings=null,remoteCameraBindings=null,remoteMotionGroup=null,remoteCameraEnvelope=null,remoteEnvelope=null,remoteCameraCompatible=true;let waterReflectionFrames=0;let renderer,scene,camera,vfxWorldLights,material,waterMaterial,waterAssetMaterial,waterEnvironment,waterReflection,residency,terrain,stream,roster,workers,crates,settlements,crops,agricultureVfx,blessingVfx,guardianAttack,sky,biomeProps,motionFeed,beastStyle,bakedWalk,bakedWalkBank,bakedAnimalRunBank,bakedAnimalAttackBank,bakedWorkerWalkBank,bakedWorkerRunBank,bakedWorkerHarvestBank,bakedWorkerIdleBank,bakedWorkerAlertBank,bakedWorkerWaterBank,bakedWorkerPlantBank,bakedWorkerCarryBank,bakedWorkerFallBank,bakedWorkerGetUpBank,visualClock,historicalClock=null,historicalActorIds=null,historicalWorkerIds=null,terrainSupport=null,ground,groundContacts=null,mudMaterial=null,mudPreparer=null,temporalShadow=null,timelinePump=null,historicalPreviewSupport=null,groundError=null,lightingNight=0,closed=false,recoveringPublication=false,timelineRecovering=experimentalTimelineRecovery,recoveryTransportPending=false,cameraStructureEpoch=null,cameraStructureSequence=initialSequence,guardianCaptureRevision=0,selectableGeneration=0,pipelineAdmission=null,workerAssetBank=null,idleAssetBudget=null,resourceRegistry=null,rendererLease=null,biomePropsLease=null,characterData=null,biomePackAbort=null,chunkCoordinator=null,visibleCameraTerrain=null;
  const closeBakedResources=()=>closeBakedWalkResources({bank:bakedWalkBank,animalRunBank:bakedAnimalRunBank,animalAttackBank:bakedAnimalAttackBank,workerBank:bakedWorkerWalkBank,workerRunBank:bakedWorkerRunBank,workerHarvestBank:bakedWorkerHarvestBank,workerIdleBank:bakedWorkerIdleBank,workerAlertBank:bakedWorkerAlertBank,workerWaterBank:bakedWorkerWaterBank,workerPlantBank:bakedWorkerPlantBank,workerCarryBank:bakedWorkerCarryBank,workerFallBank:bakedWorkerFallBank,workerGetUpBank:bakedWorkerGetUpBank,bake:bakedWalk,admission:pipelineAdmission});
  const surfaceLeases=new Map(),releasedSurfaceResources=new WeakSet();let nextSurfaceResource=0;
@@ -304,16 +304,18 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
   function waitNativePublication(sequence,signal,predicate=()=>true){if((stream?.status().sequence??-1)>=sequence&&predicate())return Promise.resolve();return new Promise((resolve,reject)=>{const abort=()=>{if(nativePublicationWaiters.delete(item)){item.cleanup();reject(new DOMException('Native publication wait cancelled','AbortError'));}},timer=setTimeout(()=>{if(nativePublicationWaiters.delete(item)){item.cleanup();reject(Error('Native publication boundary did not arrive'));}},10000),item={sequence,predicate,resolve,reject,cleanup(){clearTimeout(timer);signal.removeEventListener('abort',abort);}};nativePublicationWaiters.add(item);signal.addEventListener('abort',abort,{once:true});if(signal.aborted)abort();});}
   const nativeFrameState=()=>({closed,prepared:preparedNativeWorldBoundary,required:remoteGpu?.requiredNativeWorldBoundary()??null,proposal:nativeGateProposal?.descriptor??terrain?.status().nativeProposal??null,resumeTarget:nativeResumeTarget});
   const nativeDrawReadiness=()=>{if(timelineRecovering||nativeRoutePreparations||nativeRouteRejected)return 'waiting';const result=nativeFrameReadiness(nativeFrameState());return result==='ready'&&nativeRejectedFrame!==null&&renderer.info.frame<=nativeRejectedFrame?'next-frame':result;};
+  const terminalCropReference=reference=>reference?.kind===27||reference?.kind===26&&reference.purpose==='retreat';
+  const retainedCropMatches=(reference,boundary)=>retainedCropWorld&&
+   sameNativeWorldBoundary(retainedCropWorld.worldBoundary,boundary)&&
+   sameNativeAnimalCropReference(reference,retainedCropWorld.reference);
   function onNativeCropStrikeRetired(reference){
-   if(closed||!(reference?.kind===27||reference?.kind===26&&reference.purpose==='retreat'))return;
+   if(closed||!terminalCropReference(reference))return;
    if(!sameNativeWorldBoundary(reference.worldBoundary,preparedNativeWorldBoundary)){
-    if(!retainedCenterRuin||
-       !sameNativeWorldBoundary(retainedCenterRuin.worldBoundary,preparedNativeWorldBoundary)||
-       !sameNativeAnimalCropReference(reference,retainedCenterRuin.binding.reference))return;
-    retainedCenterRuin=null;
+    if(!retainedCropMatches(reference,preparedNativeWorldBoundary))return;
+    retainedCropWorld=null;
    }
-   // The confirmed roster detached the acquired program. Wake its replacement
-   // even if the center ruin already advanced the world this Retreat retained.
+   // The confirmed roster detached the program that the current world retained.
+   // Wake its replacement even if the program started in an earlier world.
    nativeRouteResourceRevision++;nativeRouteRejected=false;onPresentationReady();
   }
   function retainRejectedNativeFrame(error,metadata){
@@ -337,8 +339,14 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const direct=acquiredDirectWorldPublication(message,admitted,next),requiresDirect=message.nativeWorldResources?.some(record=>record.kind===2||nativeShieldWorldKind(record.kind)&&record.nativeCenterPlacement===undefined);
     if(requiresDirect?!direct:!sameNativeWorldBoundary(next,admitted?.nativeWorldBoundary)&&!direct)throw Error('Live native terrain did not consume its prepared proposal');
     const ruin=nativeGateProposal?.acquiredWorld?.centerRuin;
-    const binding=ruin?.retreat??ruin?.strike;
-    retainedCenterRuin=direct&&binding?{worldBoundary:next,binding}:null;
+    let reference=direct?(ruin?.retreat??ruin?.strike)?.reference:null;
+    if(message.nativeWorldResources?.length===1&&message.nativeWorldResources[0].kind===6){
+     // This terrain proposal already retained the admitted roster and its support.
+     const active=roster?.nativeCropReference();
+     if(terminalCropReference(active)&&(sameNativeWorldBoundary(active.worldBoundary,preparedNativeWorldBoundary)||
+        retainedCropMatches(active,preparedNativeWorldBoundary)))reference=active;
+    }
+    retainedCropWorld=reference?{worldBoundary:next,reference}:null;
     preparedNativeWorldBoundary=next;
    }
   }
@@ -978,7 +986,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(!current())throw Error('Recovered route changed during frame admission');
       preparedNativeWorldBoundary=admitted;
       const retained=ruin?.prepared.retreat??ruin?.prepared.strike;
-      if(retained)retainedCenterRuin={worldBoundary:admitted,binding:retained};
+      if(retained)retainedCropWorld={worldBoundary:admitted,reference:retained.reference};
       if(encounter)recoveredFall={at,sequence,sample:encounter,current:fallCurrent,witness:null};
       if(unacquiredFlight)recoveredPendingFlight={sequence,proof:unacquiredFlight,current:unacquiredFlightCurrent};
       nativeRouteResourceRevision++;nativeRouteRejected=false;

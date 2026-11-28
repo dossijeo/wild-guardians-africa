@@ -627,7 +627,7 @@ function surfaceAfterRuin(publication,proof,structures){
   'sameNativeAnimalCropReference','reconcileNativeWorldResources','verifiesCenter','nativeShieldWorldKind',`
    const remoteGpu={requiredNativeWorldBoundary:()=>proof.acquired},temporal=true,recoveringPublication=false;
    const terrain={status:()=>({}),admittedBoundary:sequence=>({version:1,sequence,epoch:'surface-control',canonicalPropsUnmasked:true,changes:[],empty:true})};
-   let closed=false,preparedNativeWorldBoundary=proof.prepared.previous,retainedCenterRuin=null;
+   let closed=false,preparedNativeWorldBoundary=proof.prepared.previous,retainedCropWorld=null;
    let nativeResumeTarget=null,nativeRejectedFrame=null,nativeRouteRejected=false,nativeRoutePreparations=0,nativeRouteResourceRevision=1;
    let timelineRecovering=false,wakes=0;
    const onPresentationReady=()=>wakes++;
