@@ -1,0 +1,44 @@
+{
+  "integrationBase": "b5b21117ff6d61c0ddc78191d9a1cb81f870168e",
+  "reload": {
+    "biome": "sabana",
+    "seed": 712,
+    "checkpointVersion": 4,
+    "villageCount": 2,
+    "worker": "worker-4",
+    "person": "person-3",
+    "savedElapsed": 1.5500000000000012,
+    "savedPose": [60.27, 0],
+    "adapter": "NVIDIA Turing",
+    "heldReadyWallMs": 150,
+    "savedPoseAndPhasesRetained": true,
+    "nativeTopologyAndPolygonOwnersRetained": true,
+    "firstDraw": {"sequence": 52, "ticket": 2, "body": 1, "routeAge": 0},
+    "resumedDraw": {"sequence": 52, "ticket": 2, "routeAge": 0.09999999403953552},
+    "resumedPose": [60.162000000000006, 0],
+    "earlyReplanObservation": "The newly acquired route first revisits the entry cell behind the saved pose. Its first 0.10 s move the worker 0.108 m toward that cell and reverse its heading.",
+    "drawsAtDrain": 294,
+    "runtimeErrors": [],
+    "browserConsole": ["One HTTP 404 diagnostic"]
+  },
+  "nativeTerrain": {
+    "pondAcrossChunkBoundary": ["sabana", "gran-rio", "volcanes"],
+    "wetlandMaskChangesOnFlatGround": ["original mangrove", "channel mangrove", "estuary"],
+    "canyonRiverRetained": ["ordinary canyon", "one-wall QA variant"],
+    "preparedChunkAndNavigationComparison": "The proposed chunks are acquired byte for byte. The canonical rebuild matches the compared water, terrain and props and the sampled worker and animal navigation cells and edges.",
+    "baseline": "Seven cases fail on the old biome restriction. Cold native Farm restoration fails on the old checkpoint-version restriction.",
+    "focusedRegressionPassed": 54,
+    "focusedRegressionFailed": 0,
+    "focusedRegressionSkipped": 0
+  },
+  "evidenceSha256": {
+    "village-cold-farm-nvidia.json": "f1c8c4730b8a1b263bd1962b26b57177a822d265d4b0878c9a03aaeb5276329e",
+    "village-cold-farm-reference.json": "48ac161c2414a5317db961276f6b78479c8f6f4db8eb1b06389fa0cc070260f0",
+    "village-expanded-regression.tap": "00e8c85a72947c107cf2b2a91dfb0c3c916cb03e97a07e1e2d3f72763c13fd3f",
+    "village-all-biomes-before.tap": "0d211f19590cf11e2653cc7b5bb85213c09146a76cc2e496e2cbec4e2646f54b",
+    "village-all-biomes-after.tap": "2cf9450eae39221918838b63a4d5e2caaec2f37b2d585f422d42d53b2e75285f",
+    "spatial-savanna.wasm": "91a558b57ad7022a88cab21d6b602d96cafddb40c8a4d3c7d1e87d96fecf8a0d",
+    "spatial-threaded.wasm": "89dec9e5ac8f82f187089734cf970cb60b9e9bfb5fedddc4f58e805fc3e13a40"
+  },
+  "limits": "The four new biome families are qualified at the native transaction and reconstruction boundary. Their full purchase, graphics and actors remain to be qualified. The physical reload is one Sabana Farm23 with two resident villages. It uses a save written by the production authority in the deterministic integration test."
+}

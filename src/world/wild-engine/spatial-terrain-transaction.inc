@@ -54,7 +54,7 @@ bool terrainProposalClear(double x,double z,double nx,double nz,double radius,in
 }
 bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<Settlement>& changedSites,
     VillageTerrainAdditions* village=nullptr){
-  if(worldBiome!=1&&!(village&&worldBiome==0)){spatialIntentTerrainBefore(nullptr,0,nullptr,nullptr,0,false);return false;}
+  if(worldBiome!=1&&!village){spatialIntentTerrainBefore(nullptr,0,nullptr,nullptr,0,false);return false;}
   for(const auto& site:proposed)if(std::abs(site.x)+site.hx+64>=2147482000.0||std::abs(site.z)+site.hz+64>=2147482000.0){
     spatialIntentTerrainBefore(nullptr,0,nullptr,nullptr,0,false);return false;}
   const auto* prepared=worldResourcePreviewApplying;
@@ -68,6 +68,19 @@ bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<S
     for(const auto& key:village->suppression)if(!removedProps().count(key)&&!collectPropRecipeChunks(key,propChunks))return false;
     plan.polygons=village->polygons;
     for(const auto& polygon:plan.polygons){const auto shape=polygonMutation(polygon);plan.solids.push_back(shape);plan.bounds.push_back(shape);}
+    if(worldBiome==4){
+      // The estuary shortens water inside this support even on flat ground.
+      // A height-only comparison cannot certify a body or gate in that area.
+      for(const auto& site:changedSites){
+        SpatialStaticMutation water;
+        water.x=site.x;water.z=site.z;
+        water.halfX=site.hx+6+spatialResidencyDependencyPadding;
+        water.halfZ=site.hz+6+spatialResidencyDependencyPadding;
+        water.minX=water.x-water.halfX;water.maxX=water.x+water.halfX;
+        water.minZ=water.z-water.halfZ;water.maxZ=water.z+water.halfZ;
+        plan.solids.push_back(water);plan.bounds.push_back(water);
+      }
+    }
   }
   const double polygonReach=std::ceil(maxBuiltRadius())+1;
   for(const auto& cell:loadedChunks){const int cx=cell.first,cz=cell.second;

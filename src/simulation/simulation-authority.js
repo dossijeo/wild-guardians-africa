@@ -154,7 +154,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   const nativeRestoration=game.workers.some(worker=>nativeMarkers.has(worker.nativeRouteAdmission));
   const nativeGateOwners=game.structures.filter(s=>s.gate&&s.status!=='ruined');
   const savedWorkerLifecycle=savedCheckpoint?.workerLifecycle;
-  if(savedWorkerLifecycle!==undefined&&(savedWorkerLifecycle!==1||savedCheckpoint.version!==3||!nativeWorkerLifecycle||nativeBootstrap?.version!==3||restoringPhysics))
+  if(savedWorkerLifecycle!==undefined&&(savedWorkerLifecycle!==1||![3,4].includes(savedCheckpoint.version)||
+    !nativeWorkerLifecycle||nativeBootstrap?.version!==savedCheckpoint.version||restoringPhysics))
    throw Error('Invalid native worker lifecycle restoration');
   const savedRefuge=savedCheckpoint?.refugeReturn;
   const savedFlightMarker=savedCheckpoint?.raidFlight;

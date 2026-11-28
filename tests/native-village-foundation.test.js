@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {setImmediate as yieldTask} from 'node:timers/promises';
 import {MessageChannel} from 'node:worker_threads';
-import {deserialize} from '../src/persistence/snapshots.js';
+import {deserialize,serialize} from '../src/persistence/snapshots.js';
+import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {prepareFreshWorkerBootstrapFromOptions} from '../src/simulation/fresh-worker-bootstrap.js';
 import {createTerrainPublication} from '../src/simulation/terrain-publication.js';
 import {createConfirmedTerrainReceiver} from '../src/rendering/confirmed-terrain-receiver.js';
-import {nativeProductionAuthority} from './helpers/native-production-authority.js';
+import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
 import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-session.js';
+import {applySpatialState} from '../src/world/wild-engine/spatial-state.js';
 import {createSpatialWorld} from '../src/world/wild-engine/spatial-world.js';
 
 const load = path => readFileSync(new URL(path, import.meta.url));
@@ -194,6 +196,34 @@ for(const {biome,cold,site,missingKey,moving} of [
       assert.ok(advanced.x>after.workers[0].x);
       assert.ok(advanced.walkPhase>after.workers[0].walkPhase);
       assert.equal(authority.records.filter(record=>record.kind==='farm-arrival').length,1);
+
+      after.workerNativeAuthorityCheckpoint=final.nativeAuthorityCheckpoint;
+      after.workerRaidWaitBindings=final.raidWaitBindings;
+      const options=savedNativeAuthorityOptions(serialize(after));
+      let restoredBinding,release;
+      const hold=new Promise(resolve=>{release=resolve;});
+      const restored=await nativeProductionAuthority(after,{...options,onReady(record){
+        if(record.kind==='farm-arrival')return hold;
+      },onCommit(record,data){
+        if(record.kind==='farm-arrival')restoredBinding=data.nativeFarmArrivalBinding;
+      }});
+      try{
+        restored.authority.verifyNativeBootstrap(options.nativeBootstrap);
+        await untilProduction(restored,()=>restored.records.some(record=>record.kind==='farm-arrival'&&record.packet));
+        const held=restored.snapshot().workers[0],saved=after.workers[0];
+        for(const field of ['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining'])
+          assert.equal(held[field],saved[field],field);
+        assert.equal(held.nativeRouteAdmission,'pending-farm-arrival-resources');
+        assert.equal(restoredBinding,undefined);
+        release();
+        await untilProduction(restored,()=>restoredBinding);
+        assert.notEqual(restoredBinding.reference.worldBoundary.authorityEpoch,farmReference.worldBoundary.authorityEpoch);
+        const continued=restored.advance().workers[0];
+        assert.equal(continued.id,saved.id);
+        assert.ok(Math.hypot(continued.x-saved.x,continued.z-saved.z)>0&&continued.walkPhase>saved.walkPhase,
+          JSON.stringify({saved,continued,reference:restoredBinding.reference}));
+        assert.deepEqual([...restored.errors,...restored.faults],[]);
+      }finally{release();await restored.close();}
     }
     assert.deepEqual([...errors,...authority.faults,...authority.errors],[]);
   } finally {
@@ -203,9 +233,24 @@ for(const {biome,cold,site,missingKey,moving} of [
   }
 });
 
-test('a native Savanna foundation commits an actual cross-chunk pond change from the prepared bytes',()=>{
+function stageFoundation(w,site,polygon){
+  const values=[...site,...polygon];
+  new Float32Array(w.memory.buffer,w.spatial_world_proposal_float_ptr(values.length),values.length).set(values);
+  new Int32Array(w.memory.buffer,w.spatial_world_proposal_int_ptr(2),2).set([1,polygon.length/2]);
+  return w.spatial_world_proposal_stage_resources(28,1,values.length,2);
+}
+
+function worldProposal(core){
+  const w=core.wasm;
+  assert.equal(w.nav_intent_barrier_proposal_ticket(),1);
+  const args=Array.from(new Float64Array(w.memory.buffer,w.nav_intent_barrier_proposal_ticket_ptr(),5));
+  const identity={nativeSession:args[0],ticket:args[1],effectiveTime:args[3]};
+  return {args,identity,proposal:core.captureNativeWorldProposalResources(identity)};
+}
+
+for(const biome of ['sabana','gran-rio','volcanes'])test(`a native ${biome} foundation commits an actual cross-chunk pond change from the prepared bytes`,()=>{
   const core=createSpatialWorld(module),w=core.wasm;
-  core.generate(17,0,0,'sabana');
+  core.generate(17,0,0,biome);
   const pond=core.props().find(p=>p.slot===19&&p.x+p.radius>24);
   assert(pond,'expected the cross-chunk pond');
   core.addChunk(1,0);
@@ -216,14 +261,9 @@ test('a native Savanna foundation commits an actual cross-chunk pond change from
   assert(before.every(chunk=>chunk.water?.some((y,i)=>i%3===1&&Math.abs(y-pond.y)<.001)));
   assert.notEqual(core.fluidLevelAnywhere(pond.x,pond.z),0);
   w.nav_intent_reset();assert.equal(w.nav_intent_set_time(10),1);assert.ok(w.nav_intent_clock_commit(1,1)>0);
-  const {x,z}=pond,values=[x+12,z,2,2,6,x+11,z-1,x+13,z-1,x+13,z+1,x+11,z+1];
-  new Float32Array(w.memory.buffer,w.spatial_world_proposal_float_ptr(values.length),values.length).set(values);
-  new Int32Array(w.memory.buffer,w.spatial_world_proposal_int_ptr(2),2).set([1,4]);
-  assert.equal(w.spatial_world_proposal_stage_resources(28,1,values.length,2),1);
-  assert.equal(w.nav_intent_barrier_proposal_ticket(),1);
-  const args=Array.from(new Float64Array(w.memory.buffer,w.nav_intent_barrier_proposal_ticket_ptr(),5));
-  const identity={nativeSession:args[0],ticket:args[1],effectiveTime:args[3]};
-  const proposal=core.captureNativeWorldProposalResources(identity);
+  const {x,z}=pond;
+  assert.equal(stageFoundation(w,[x+12,z,2,2,6],[x+11,z-1,x+13,z-1,x+13,z+1,x+11,z+1]),1);
+  const {args,identity,proposal}=worldProposal(core);
   assert.notEqual(core.fluidLevelAnywhere(pond.x,pond.z),0,'READY leaves the resident pond intact');
   assert.equal(proposal.chunks.length,2);
   assert(proposal.chunks.every(chunk=>!chunk.water?.some((y,i)=>i%3===1&&Math.abs(y-pond.y)<.001)));
@@ -238,6 +278,54 @@ test('a native Savanna foundation commits an actual cross-chunk pond change from
     for(let row=-24;row<24;row++)for(let column=-24;column<71;column++){
       assert.equal(core.walkable(column,row),rebuilt.walkable(column,row),`water/terrain cell ${profile}:${column},${row}`);
       assert.equal(core.edge(column,row,column+1,row),rebuilt.edge(column,row,column+1,row),`water/terrain edge ${profile}:${column},${row}`);
+    }
+  }
+});
+
+for(const {biome,options} of [
+  {biome:'manglares',options:{}},
+  {biome:'manglares',options:{mangroveChannels:true}},
+  {biome:'manglares',options:{mangroveNetwork:true}},
+  {biome:'gran-canon',options:{}},
+  {biome:'gran-canon',options:{canyonOpenRight:true}},
+])test(`a native foundation preserves the canonical water recipe in ${biome}/${Object.keys(options)[0]??'original'}`,()=>{
+  const core=createSpatialWorld(module),w=core.wasm,canyon=biome==='gran-canon';
+  core.generate(712,0,0,biome,options);
+  core.addChunk(-1,0);core.addChunk(1,0);
+  core.buildNavigationProfile(0,1.1,false);core.buildNavigationProfile(1,.28,true);
+  const wet=Array.from({length:41*33},(_,i)=>({x:i%41-20,z:Math.floor(i/41)-16}))
+    .find(({x,z})=>core.fluidLevelAnywhere(x,z)>0);
+  assert.ok(wet,'expected a sample in the wetland or river');
+  const {x,z}=wet,level=core.fluidLevelAnywhere(x,z),height=core.surfaceAnywhere(x,z);
+  const prior=core.snapshot();
+  w.nav_intent_reset();assert.equal(w.nav_intent_set_time(10),1);assert.ok(w.nav_intent_clock_commit(1,1)>0);
+  const site=[x,z,2,2,1],polygon=[x+1,z+1,x+2,z+1,x+2,z+2,x+1,z+2];
+  assert.equal(stageFoundation(w,site,polygon),1);
+  const cancelled=worldProposal(core);
+  assert.equal(w.nav_intent_barrier_proposal_cancel(cancelled.args[0],cancelled.args[1]),1);
+  assert.deepEqual(core.snapshot(),prior);
+  assert.equal(core.fluidLevelAnywhere(x,z),level);
+  assert.equal(stageFoundation(w,site,polygon),1);
+  const {args,identity,proposal}=worldProposal(core);
+  assert.equal(core.fluidLevelAnywhere(x,z),level);
+  assert.equal(w.spatial_world_proposal_commit(...args),1);
+  assert.equal(core.surfaceAnywhere(x,z),height);
+  assert.equal(core.fluidLevelAnywhere(x,z),canyon?level:0);
+  assert.deepEqual(core.captureNativeWorldResources(identity).chunks,proposal.chunks);
+  const rebuilt=createSpatialWorld(module);
+  rebuilt.generate(712,0,0,biome,options);
+  applySpatialState(rebuilt.wasm,core.snapshot());
+  rebuilt.addChunk(-1,0);rebuilt.addChunk(1,0);
+  rebuilt.buildNavigationProfile(0,1.1,false);rebuilt.buildNavigationProfile(1,.28,true);
+  for(const {cx,cz} of proposal.chunks){
+    core.selectChunk(cx,cz);rebuilt.selectChunk(cx,cz);
+    assert.deepEqual(core.chunkPayload(),rebuilt.chunkPayload());
+  }
+  for(const profile of [0,1]){
+    w.spatial_select_nav_profile_index(profile);rebuilt.wasm.spatial_select_nav_profile_index(profile);
+    for(let row=z-5;row<=z+5;row++)for(let column=x-5;column<=x+5;column++){
+      assert.equal(core.walkable(column,row),rebuilt.walkable(column,row));
+      assert.equal(core.edge(column,row,column+1,row),rebuilt.edge(column,row,column+1,row));
     }
   }
 });
