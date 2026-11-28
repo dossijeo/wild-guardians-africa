@@ -9,6 +9,7 @@ import {createSpatialNavigationMovement} from '../src/world/wild-engine/spatial-
 import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
 import {centerServicePoint} from '../src/world/centers.js';
 import {hire,pause} from '../src/simulation/game.js';
+import {reachableApproach} from '../src/simulation/raids.js';
 import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
 import {createThreadedSpatialWorld} from '../src/world/wild-engine/spatial-thread-runtime.js';
 import {createWebGpuTerrainResidency} from '../src/rendering/webgpu-terrain-residency.js';
@@ -199,11 +200,65 @@ for(const {biome,threaded} of [{biome:'manglares'},{biome:'gran-canon'},{biome:'
    const end=planner.nativeFarmArrivalRouteExecution(actor);
    assert.equal(end.bodyId,first.bodyId);assert.equal(end.arrived,true);
    assert.deepEqual([end.x,end.z],[proposal.destination.x,proposal.destination.z]);
+   if(canyon){
+    const {assignmentSequence,routeHandle}=end.nativeRoute;
+    assert.equal(w.nav_intent_farm_flight_request(actor,w.nav_intent_session(),assignmentSequence,
+      routeHandle.generation,1,origin.x,origin.z,6),1);
+    assert.equal(planner.commitNativeCausalClock().status,'committed');
+    const source=planner.nativeHomeRequestReference(actor),home=planner.prepareNativeHomeRouteProposal(source);
+    assert.equal(home.status,'proposed');
+    assert.equal(source.bodyId,end.bodyId);
+    assert.equal(source.pose.runRemaining,end.runRemaining);
+    assert.equal(home.proposal.runSpeed,1.6*1.5);
+    assert.equal(home.proposal.runDistance,home.proposal.distance);
+    assert(home.proposal.points.some((x,i)=>i%2===0&&session.field.fluidInside(x,home.proposal.points[i+1])));
+    const boundary=new Float64Array(w.memory.buffer,w.nav_intent_barrier_proposal_ticket_ptr(),6).slice();
+    assert.equal(w.nav_home_route_proposal_commit_bound(...boundary.subarray(0,5),home.proposal.ticket.ticket),1);
+    assert.equal(planner.beginNativeRouteExecution().status,'started');
+    assert.equal(planner.commitNativeCausalClock().status,'committed');
+    state.elapsed=home.proposal.startTime+.1;
+    assert.equal(planner.advanceNativeRouteExecution(state.elapsed).status,'advanced');
+    const flight=planner.nativeHomeRouteExecution(actor);
+    assert.equal(flight.bodyId,end.bodyId);
+    assert.equal(flight.currentSpeed,home.proposal.runSpeed);
+    assert.equal(flight.runRemaining,end.runRemaining);
+   }
   }finally{stopWorld();stopTasks();}
   // A narrow obstacle still blocks the exact route even between samples.
   session.actorSectorRevision({worker:true});
   const a=points[6],b=points[7],x=(a.x+b.x)/2,z=(a.z+b.z)/2;
   assert.ok(session.core.addPolygon([{x:x-.01,z:z-.01},{x:x+.01,z:z-.01},{x:x+.01,z:z+.01},{x:x-.01,z:z+.01}])>0);
   session.actorSectorRevision({worker:true});assert.equal(clear(a,b),0);
+ }finally{await opening.dispose();}
+});
+
+for(const threaded of [false,true])test(`the Canyon first-night shoreline approach can stage Route26 and still rejects a new solid${threaded?' in pthread':''}`,async()=>{
+ const runtimeFactory=threaded?async()=>createThreadedSpatialWorld((await import('../public/wild-engine/spatial-threaded.mjs')).default):null;
+ const opening=await createSpatialCampaignOpening({biome:'gran-canon',seed:712,culture:'mapungubwe',runtimeFactory});
+ try{
+  const {state,session,nav}=opening,[center]=state.structures,w=session.core.wasm;
+  nav.setActiveBounds([-168,24,72,264]);
+  // Birth pose from the ordinary seed 712 night at 370.50227023610876.
+  const animal={id:'animal-5',species:'warthog',x:-33.57818450927734,z:150.57230564951897,radius:1.1};
+  const approach=reachableApproach(animal,center,nav);
+  assert(approach?.path.length);
+  assert.deepEqual([approach.point.x,approach.point.z],[-31.87076168700896,142.17926758526997]);
+  const planner=createEventDrivenTaskPlanner(session);planner.resetFromState(state);
+  session.actorSectorRevision({worker:false,species:animal.species});
+  assert.equal(w.spatial_body_upsert(1,animal.x,animal.z,animal.radius,1,1),1);
+  const input=new Float32Array(w.memory.buffer,w.nav_intent_attack_route_input_ptr(approach.path.length),approach.path.length*2);
+  approach.path.forEach(({x,z},i)=>{input[i*2]=x;input[i*2+1]=z;});
+  const nativeSession=w.nav_intent_session();
+  assert.equal(w.nav_animal_plan_center_birth(nativeSession,5,2,1,approach.path.length,approach.point.x,approach.point.z,0,0),1);
+  assert.equal(planner.commitNativeCausalClock().status,'committed');
+  const request=planner.nativeAnimalCropState(animal.id);
+  assert.equal(w.nav_animal_route_proposal_stage(5,nativeSession,request.requestSequence),1);
+  assert.equal(w.nav_intent_barrier_proposal_ticket(),1);
+  const tuple=new Float64Array(w.memory.buffer,w.nav_intent_barrier_proposal_ticket_ptr(),6).slice();
+  assert.equal(w.nav_animal_route_proposal_cancel(nativeSession,tuple[1]),1);
+  const [end]=approach.path,{x,z}={x:(animal.x+end.x)/2,z:(animal.z+end.z)/2};
+  assert.ok(session.core.addPolygon([{x:x-.01,z:z-.01},{x:x+.01,z:z-.01},{x:x+.01,z:z+.01},{x:x-.01,z:z+.01}])>0);
+  assert.equal(w.nav_animal_route_proposal_stage(5,nativeSession,request.requestSequence),-7);
+  assert.equal(w.nav_intent_timing_rejection(),1);
  }finally{await opening.dispose();}
 });

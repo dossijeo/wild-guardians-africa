@@ -52,7 +52,8 @@ int prepareRouteTiming(RouteSlot& route,uint64_t actor,double x,double z,
      mode==1&&(motionFlags||runBudget))return -3;
   if(spatial_execution_profile_kind()!=(mode==2?0:1))return -2;
   route.originX=x;route.originZ=z;route.originYaw=0;route.startTime=time;
-  route.workerDrySweep=workerDrySweep;route.workerWadingSweep=mode==2&&!(motionFlags&2)&&usesWadingWorkerProof();route.animalAttackSweep=animalAttack;
+  route.workerWadingSweep=mode==2&&usesWadingWorkerProof();
+  route.workerDrySweep=workerDrySweep&&!route.workerWadingSweep;route.animalAttackSweep=animalAttack;
   route.departureTime=time;route.gateCandidate=gateCandidate;route.waitGate=0;route.holds.clear();
   route.speed=mode==2?workerWalkSpeed*workerTravelMultiplier:1.5;
   route.radius=radius;route.actor=actor;route.profile=lazy_selected_context();

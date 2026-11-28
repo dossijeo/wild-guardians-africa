@@ -320,6 +320,7 @@ double riverX(double z){
 double canyonWaterHalf(double z){return 5.8+noise(z*.009,14,5901)*1.8;}
 double mainRiverLevel(){return worldBiome==5?3.28:3.6;}
 constexpr double wetlandLevel=3.34;
+constexpr double canyonWaterGroundLimit=3.275;
 double workerTravelFloor(){
   if(worldBiome==4)return wetlandLevel;
   if(worldBiome==5)return mainRiverLevel();
@@ -519,7 +520,7 @@ double fluidLevelFor(double x,double z,const std::vector<Pond>& localPonds){
   if(worldBiome==1)return 0;
   if(worldBiome==4)return wetlandMask(x,z)>.61?wetlandLevel:0;
   if(worldBiome==5)return std::abs(x-riverX(z))<mainRiverReach(z)&&
-    surface(x,z)<3.275?3.28:0;
+    surface(x,z)<canyonWaterGroundLimit?3.28:0;
   if(std::abs(x-riverX(z))<6.1&&surface(x,z)<3.58)return 3.6;
   for(const Pond& p:localPonds)if(std::hypot(x-p.x,z-p.z)<p.radius*.82&&surface(x,z)<p.level-.02)return p.level;
   return 0;

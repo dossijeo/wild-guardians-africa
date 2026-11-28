@@ -96,7 +96,13 @@ bool executionTerrainKnots(std::vector<double>& knots,ExecutionPoint a,Execution
   }
   return true;
 }
-int executionTerrain(ExecutionPoint a,ExecutionPoint b,double radius,double coordinateError,double floor){
+bool executionOutsideCanyonRiver(double x,double z,double nx,double nz,double error){
+  const double middleZ=(z+nz)*.5,center=riverX(middleZ);
+  // The center and half-width have bounded slopes of .48 and .0243 m/m.
+  const double reach=mainRiverReach(middleZ)+.5043*std::abs(nz-z)*.5+4*error;
+  return std::max(x,nx)<=center-reach||std::min(x,nx)>=center+reach;
+}
+int executionTerrain(ExecutionPoint a,ExecutionPoint b,double radius,double coordinateError,double floor,bool canyonDry){
   double gradient=0,maxHeight=0;
   if(!executionGradient(a,b,radius+coordinateError*2,gradient,maxHeight))return -1;
   if(std::isfinite(floor))maxHeight=std::max(maxHeight,std::abs(floor));
@@ -106,7 +112,8 @@ int executionTerrain(ExecutionPoint a,ExecutionPoint b,double radius,double coor
   // Legacy JS calls float-input/output terrain exports. Bound their coordinate
   // and height rounding instead of assuming double and float predicates agree.
   const double error=gradient*coordinateError*2+outputError+maxHeight*1e-12,
-    slopeError=2*std::sqrt(2.0)*error/1.6;
+    slopeError=2*std::sqrt(2.0)*error/1.6,
+    canyonDryHeight=canyonWaterGroundLimit+error;
   std::vector<double> knots{0,1};knots.reserve(160);
   const double footX[5]={0,radius,-radius,0,0},footZ[5]={0,0,0,radius,-radius};
   const double sx[5]={0,.8,-.8,0,0},sz[5]={0,0,0,.8,-.8};
@@ -114,17 +121,34 @@ int executionTerrain(ExecutionPoint a,ExecutionPoint b,double radius,double coor
     const double ox=footX[foot]+sx[sample],oz=footZ[foot]+sz[sample];
     if(!executionTerrainKnots(knots,a,b,ox,oz,floor))return -1;
   }
+  if(canyonDry)for(int foot=0;foot<5;foot++){
+    if(!executionTerrainKnots(knots,a,b,footX[foot],footZ[foot],canyonDryHeight))return -1;
+  }
   std::sort(knots.begin(),knots.end());knots.erase(std::unique(knots.begin(),knots.end()),knots.end());
   // Between successive knots all four shifted surface samples are affine.
   // Their finite-difference vector is affine too; its norm is convex, so the
   // maximum occurs at an endpoint. No fixed-distance terrain sampling gaps.
-  for(double t:knots)for(int foot=0;foot<5;foot++){
+  std::array<double,5> previousHeight{};
+  for(size_t i=0;i<knots.size();i++)for(int foot=0;foot<5;foot++){
+    const double t=knots[i];
     const double x=a.x+(b.x-a.x)*t+footX[foot],z=a.z+(b.z-a.z)*t+footZ[foot];
     double east,west,north,south;executionSlopeSamples++;
     if(!executionSurface(x+.8,z,east)||!executionSurface(x-.8,z,west)||
        !executionSurface(x,z+.8,north)||!executionSurface(x,z-.8,south))return -1;
     if(std::hypot(std::max(east,floor)-std::max(west,floor),
                   std::max(north,floor)-std::max(south,floor))/1.6+slopeError>.5)return 0;
+    if(canyonDry){
+      // The same five terrain probes as navigation. Between triangle cuts
+      // height is affine. Low spans must be outside the continuous river.
+      double ground;
+      if(!executionSurface(x,z,ground))return -1;
+      if(i&&std::min(previousHeight[foot],ground)<canyonDryHeight){
+        const double previous=knots[i-1];
+        if(!executionOutsideCanyonRiver(a.x+(b.x-a.x)*previous+footX[foot],
+          a.z+(b.z-a.z)*previous+footZ[foot],x,z,coordinateError))return 0;
+      }
+      previousHeight[foot]=ground;
+    }
   }
   return 1;
 }
@@ -193,12 +217,13 @@ int executionSegmentClear(double x,double z,double nx,double nz,double radius,bo
      !std::isfinite(radius)||radius<=0||radius>2||std::abs(radius-radiusNow)>1e-6)return -3;
   const bool savannaAnimal=animalAttack&&worldBiome==0&&!workerNow;
   const bool mangroveAnimal=animalAttack&&worldBiome==4&&!workerNow;
+  const bool canyonAnimal=animalAttack&&worldBiome==5&&!workerNow;
   const bool inlandWorker=workerFlight&&workerNow&&(worldBiome==0||worldBiome==2||worldBiome==3);
   const bool wadingWorker=workerWading&&workerNow&&std::isfinite(workerTravelFloor());
   // Navigation already allows animals to wade in Mangroves. Its slope
   // predicate samples the same floor as the worker's in that biome.
   const double floor=wadingWorker||mangroveAnimal?workerTravelFloor():-std::numeric_limits<double>::infinity();
-  if((workerWading&&!wadingWorker)||(worldBiome!=1&&!savannaAnimal&&!mangroveAnimal&&!inlandWorker&&!wadingWorker))return -2;
+  if((workerWading&&!wadingWorker)||(worldBiome!=1&&!savannaAnimal&&!mangroveAnimal&&!canyonAnimal&&!inlandWorker&&!wadingWorker))return -2;
   if(!gateCandidate&&spatialIntentGateUnsupported(x,z,nx,nz,radius))return -2;
   const double length=std::hypot(nx-x,nz-z);if(length>10000)return -2;
   const float coordinate=float(std::max({1.0,std::abs(x),std::abs(z),std::abs(nx),std::abs(nz)})+radius+3);
@@ -211,7 +236,7 @@ int executionSegmentClear(double x,double z,double nx,double nz,double radius,bo
     const ExecutionPoint a{x+(nx-x)*from,z+(nz-z)*from},b{x+(nx-x)*to,z+(nz-z)*to};
     if(savannaAnimal||inlandWorker){const int dry=executionInlandDry(a,b,effectiveRadius);if(dry!=1)return dry;}
     const int solid=executionSolids(a,b,effectiveRadius,gateCandidate);if(solid!=1)return solid;
-    const int terrain=executionTerrain(a,b,radius,rounding,floor);if(terrain!=1)return terrain;
+    const int terrain=executionTerrain(a,b,radius,rounding,floor,canyonAnimal);if(terrain!=1)return terrain;
   }
   return 1;
 }
