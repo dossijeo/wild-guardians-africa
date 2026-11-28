@@ -1,6 +1,6 @@
 import {pair,fakeGpu,flush,fixture,preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
 import test from 'node:test';
-import {Group,PerspectiveCamera,Scene} from 'three';
+import {DataTexture,Group,PerspectiveCamera,Scene} from 'three';
 import {createWebGpuPipelineAdmission} from '../src/rendering/webgpu-pipeline-admission.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -2240,6 +2240,34 @@ for(const destination of ['resolve','depth','buffer-copy'])test(`texture destina
 
 import {prepareWebGpuTexture as preparePrivateUpload} from '../src/rendering/webgpu-texture-upload.js';
 import {createWebGpuCombatTexture as newCombatPalette} from '../src/rendering/webgpu-combat-playback.js';
+import {createBakedWorkerRunBank} from '../src/rendering/baked-worker-walk-catalog.js';
+
+test('a worker Run bake orders its own texture while the published scene retains a write',async()=>{
+ const f=await storageFixture('storage'),queue=f.client.device.queue,record=textureCopies(f);
+ let disposed=0;
+ const rgba=new Uint8Array([3,5,7,255]),texture=new DataTexture(rgba,1,1);
+ const gpuTexture=f.client.device.createTexture({size:[1,1],format:'rgba8unorm',usage:6});
+ const renderer={backend:{isWebGPUBackend:true,device:f.client.device,get(value){assert.equal(value,texture);return {texture:gpuTexture};}},
+  initTexture(value){assert.equal(value,texture);queue.writeTexture({texture:gpuTexture},rgba,{bytesPerRow:4},[1,1]);}};
+ const bank=createBakedWorkerRunBank({renderer,async load(species,{clip}){
+  assert.equal(clip,'Run');return {meta:{species},texture,dispose(){disposed++;}};
+ }});
+ try{
+  let shown=f.render();await flush();await f.host.idle();f.host.present();await shown;
+  const original=f.gpu.buffers[1];
+  queue.writeBuffer(f.storage,0,new Uint32Array([31]));
+  const [a,b]=await Promise.all([bank.get('olderFemale'),bank.get('olderFemale')]);
+  assert.equal(a,b);
+  assert.deepEqual(record.textures.at(-1).levels[0],rgba);
+  assert.equal(new Uint32Array(original.data.buffer)[0],1);
+  await assert.rejects(queue.onResourceSubmissionOrdered(),/uncommitted published/);
+  shown=f.render();await flush();await f.host.idle();f.host.present();await shown;
+  assert.equal(new Uint32Array(original.data.buffer)[0],31);
+  assert.equal(disposed,0);
+  bank.dispose();
+  assert.equal(disposed,1);
+ }finally{bank.dispose();f.client.dispose();await f.host.dispose();}
+});
 
 test('private VFX palette submits actual pixels while unrelated published storage waits for its replacement',async()=>{
   const f=await storageFixture('storage'),queue=f.client.device.queue,record=textureCopies(f);

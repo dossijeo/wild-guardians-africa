@@ -36,5 +36,27 @@
     "firstFailure": "Cannot order uncommitted published resource mutations",
     "rawReceiptSha256": "6141093f2d6cd3c0ec825a26fb8342e20bf98977c1299c15ae8b99994ed303e4"
   },
-  "open": ["prepared flight, joint draw and picking on NVIDIA", "persistence and consumer replacement during the mixed flight", "other raid compositions and collapsing centers"]
+  "workerRunUpload": {
+    "observedOwner": "The worker roster requests the olderFemale Run bake while preparing the new Home18 flight. The first upload is 112 by 105 and previously requested a queue-wide ordered acknowledgement.",
+    "attributionReceiptSha256": "5577fc3407b53ce37c9a4990f8688a2d89c0c0bcc44d808c6132d730365cba8c",
+    "cpuControl": "The real transport submits the new Run texture while keeping the active storage generation at its old value. The global ordered acknowledgement still rejects, and the replacement frame receives the held storage write. The bank shares the bake and disposes it once.",
+    "focusedTests": {"passed": 6, "failed": 0},
+    "catalogAndTransportRegressions": {"passed": 206, "failed": 0, "skipped": 0}
+  },
+  "hardwareFlight": {
+    "scope": "NVIDIA Turing in Edge with the same checkpoint and native scene. The harness ran at ordinary speed through the shared draw and picking, then enabled night fast-forward. The flight READY was held for an observation of both stationary poses.",
+    "ordinaryHomeFirstSubmit": 42,
+    "flightFirstSubmit": {"sequence": 50, "age": 0, "bodyId": 1},
+    "sharedSubmit": {"sequence": 52, "elapsed": 375.64999999997383, "homeBody": 1, "animalBody": 2, "homeAge": 2.6499998569488525, "animalAge": 0},
+    "pickedWorker": "worker-4",
+    "workerAbsenceSubmit": 83,
+    "animalAbsenceSubmit": 264,
+    "damageLedger": [600, 580, 560],
+    "dawn": 599.999999999963,
+    "drained": true,
+    "drawErrors": 0,
+    "browserConsole": ["One HTTP 404 without a URL in the captured console event"],
+    "rawReceiptSha256": "57a0ef90fb46aed18a965dbf0ed636209b2080f4e294f81c9924162f7f53e2d4"
+  },
+  "open": ["persistence and consumer replacement during the mixed flight", "other raid compositions and collapsing centers"]
 }
