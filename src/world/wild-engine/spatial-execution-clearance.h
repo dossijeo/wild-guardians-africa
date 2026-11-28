@@ -215,7 +215,7 @@ int executionSegmentClear(double x,double z,double nx,double nz,double radius,bo
   if(!navReady||!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(nx)||!std::isfinite(nz)||
      std::max({std::abs(x),std::abs(z),std::abs(nx),std::abs(nz)})>=2147483000.0||
      !std::isfinite(radius)||radius<=0||radius>2||std::abs(radius-radiusNow)>1e-6)return -3;
-  const bool savannaAnimal=animalAttack&&worldBiome==0&&!workerNow;
+  const bool inlandAnimal=animalAttack&&!workerNow&&(worldBiome==0||worldBiome==2||worldBiome==3);
   const bool mangroveAnimal=animalAttack&&worldBiome==4&&!workerNow;
   const bool canyonAnimal=animalAttack&&worldBiome==5&&!workerNow;
   const bool inlandWorker=workerFlight&&workerNow&&(worldBiome==0||worldBiome==2||worldBiome==3);
@@ -223,7 +223,7 @@ int executionSegmentClear(double x,double z,double nx,double nz,double radius,bo
   // Navigation already allows animals to wade in Mangroves. Its slope
   // predicate samples the same floor as the worker's in that biome.
   const double floor=wadingWorker||mangroveAnimal?workerTravelFloor():-std::numeric_limits<double>::infinity();
-  if((workerWading&&!wadingWorker)||(worldBiome!=1&&!savannaAnimal&&!mangroveAnimal&&!canyonAnimal&&!inlandWorker&&!wadingWorker))return -2;
+  if((workerWading&&!wadingWorker)||(worldBiome!=1&&!inlandAnimal&&!mangroveAnimal&&!canyonAnimal&&!inlandWorker&&!wadingWorker))return -2;
   if(!gateCandidate&&spatialIntentGateUnsupported(x,z,nx,nz,radius))return -2;
   const double length=std::hypot(nx-x,nz-z);if(length>10000)return -2;
   const float coordinate=float(std::max({1.0,std::abs(x),std::abs(z),std::abs(nx),std::abs(nz)})+radius+3);
@@ -234,7 +234,7 @@ int executionSegmentClear(double x,double z,double nx,double nz,double radius,bo
   for(int i=0;i<pieces;i++){
     const double from=double(i)/pieces,to=double(i+1)/pieces;
     const ExecutionPoint a{x+(nx-x)*from,z+(nz-z)*from},b{x+(nx-x)*to,z+(nz-z)*to};
-    if(savannaAnimal||inlandWorker){const int dry=executionInlandDry(a,b,effectiveRadius);if(dry!=1)return dry;}
+    if(inlandAnimal||inlandWorker){const int dry=executionInlandDry(a,b,effectiveRadius);if(dry!=1)return dry;}
     const int solid=executionSolids(a,b,effectiveRadius,gateCandidate);if(solid!=1)return solid;
     const int terrain=executionTerrain(a,b,radius,rounding,floor,canyonAnimal);if(terrain!=1)return terrain;
   }

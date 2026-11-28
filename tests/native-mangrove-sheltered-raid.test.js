@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
-test('the first Mangroves raid keeps the paid worker sheltered and presents the two center strikes',async()=>{
- const opening=await createSpatialCampaignOpening({seed:123,biome:'manglares',culture:'mapungubwe',
-  slotId:'mangrove-first-night',mangroveNetwork:true,mangroveSettlementVersion:2});
+for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712]])test(`the first ${biome} raid keeps the paid worker sheltered and presents the two center strikes`,async()=>{
+ const opening=await createSpatialCampaignOpening({seed,biome,culture:'mapungubwe',slotId:`${biome}-first-night`,
+  ...(biome==='manglares'?{mangroveNetwork:true,mangroveSettlementVersion:2}:{})});
  const state=opening.state,[center]=state.structures,[village]=state.villages;
  const cx=Math.floor((center.x+24)/48),cz=Math.floor((center.z+24)/48);
  const bounds=[(cx-2)*48-24,(cz-2)*48-24,(cx+2)*48+24,(cz+2)*48+24];
@@ -33,7 +33,7 @@ test('the first Mangroves raid keeps the paid worker sheltered and presents the 
  const advance=seconds=>submit({kind:'advance',seconds,steps:1,nightFastForward:true});
  try{
   await submit({kind:'pause',reason:'hiring'});
-  await submit({kind:'hire',id:'mangrove-paid-hire',selection:{olderFemale:1}});
+  await submit({kind:'hire',id:`${biome}-paid-hire`,selection:{olderFemale:1}});
   let current=f.snapshot(),testedHeld=false;
   for(let i=0;i<2400&&current.day===1;i++){
    await f.present();

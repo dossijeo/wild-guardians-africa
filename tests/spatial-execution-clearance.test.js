@@ -296,17 +296,21 @@ for(const {biome,threaded} of [{biome:'manglares'},{biome:'gran-canon'},{biome:'
  }finally{await opening.dispose();}
 });
 
-for(const threaded of [false,true])test(`the Canyon first-night shoreline approach can stage Route26 and still rejects a new solid${threaded?' in pthread':''}`,async()=>{
+const firstNightApproaches=[
+ {biome:'gran-canon',bounds:[-168,24,72,264],origin:[-33.57818450927734,150.57230564951897],end:[-31.87076168700896,142.17926758526997]},
+ {biome:'gran-rio',bounds:[-24,-120,216,120],origin:[95.39664958143923,36.458390492557335]},
+ {biome:'volcanes',bounds:[-24,-120,216,120],origin:[95.39664958143923,36.458390492557335]}
+];
+for(const {biome,bounds,origin,end:expected} of firstNightApproaches)for(const threaded of [false,true])test(`the ${biome} first-night approach stages Route26 and still rejects a new solid${threaded?' in pthread':''}`,async()=>{
  const runtimeFactory=threaded?async()=>createThreadedSpatialWorld((await import('../public/wild-engine/spatial-threaded.mjs')).default):null;
- const opening=await createSpatialCampaignOpening({biome:'gran-canon',seed:712,culture:'mapungubwe',runtimeFactory});
+ const opening=await createSpatialCampaignOpening({biome,seed:712,culture:'mapungubwe',runtimeFactory});
  try{
   const {state,session,nav}=opening,[center]=state.structures,w=session.core.wasm;
-  nav.setActiveBounds([-168,24,72,264]);
-  // Birth pose from the ordinary seed 712 night at 370.50227023610876.
-  const animal={id:'animal-5',species:'warthog',x:-33.57818450927734,z:150.57230564951897,radius:1.1};
+  nav.setActiveBounds(bounds);
+  const animal={id:'animal-5',species:'warthog',x:origin[0],z:origin[1],radius:1.1};
   const approach=reachableApproach(animal,center,nav);
   assert(approach?.path.length);
-  assert.deepEqual([approach.point.x,approach.point.z],[-31.87076168700896,142.17926758526997]);
+  if(expected)assert.deepEqual([approach.point.x,approach.point.z],expected);
   const planner=createEventDrivenTaskPlanner(session);planner.resetFromState(state);
   session.actorSectorRevision({worker:false,species:animal.species});
   assert.equal(w.spatial_body_upsert(1,animal.x,animal.z,animal.radius,1,1),1);
