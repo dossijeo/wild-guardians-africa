@@ -11,7 +11,7 @@ export function createWebGpuProvisionalCrops({now=()=>performance.now(),capacity
   if(!crops.entries.has(id))return false;pending.set(id,targetId);return true;
  }
  return {
-  begin(id,species,x,z){if(saturated)throw Error('Provisional crop event history saturated');if(typeof id!=='string'||!id||crops.entries.has(id)||abandoned.has(id)||crops.entries.size>=capacity||![x,z].every(Number.isFinite))throw TypeError('Invalid provisional crop');const prior=unmatched.get(id);if(prior){unmatched.delete(id);if(prior.destroyed)return false;crops.begin(id,species,x,z);confirm(id,prior.targetId);return true;}crops.begin(id,species,x,z);return true;},
+  begin(id,species,x,z){if(saturated)throw Error('Provisional crop event history saturated');if(typeof id!=='string'||!id||crops.entries.has(id)||abandoned.has(id)||crops.entries.size>=capacity||![x,z].every(Number.isFinite))throw TypeError('Invalid provisional crop');const prior=unmatched.get(id);if(prior){unmatched.delete(id);if(prior.destroyed||prior.exact)return false;crops.begin(id,species,x,z);confirm(id,prior.targetId);return true;}crops.begin(id,species,x,z);return true;},
   abandon(id){if(typeof id!=='string'||!id||abandoned.has(id))return;const seen=pending.has(id),unpaired=unmatched.delete(id);pending.delete(id);crops.reject(id);if(abandoned.size>=capacity){saturated=true;return;}abandoned.set(id,{seen:seen||unpaired,settled:false});},
   confirm,
   // A published provisional batch may still be the only admitted geometry
@@ -19,15 +19,19 @@ export function createWebGpuProvisionalCrops({now=()=>performance.now(),capacity
   // remain associated with the target until the replacement is published.
   targetFor(visualId){for(const entry of crops.entries.values())if(entry.plant.id===visualId)return entry.targetId;return null;},
   reject(id){pending.delete(id);crops.reject(id);unmatched.delete(id);abandoned.delete(id);},
-  visible(plants,events=[],{ignoreUnmatched=false}={}){
+  visible(plants,events=[],{ignoreUnmatched=false,exactPlacement=null}={}){
    const destroyed=new Set();for(const event of events){
     if(['CropDestroyed','CropPicked'].includes(event?.type)&&typeof event.targetId==='string'){destroyed.add(event.targetId);for(const value of unmatched.values())if(value.targetId===event.targetId)value.destroyed=true;}
     if(event?.type!=='CropPlaced'||typeof event.commandId!=='string'||typeof event.targetId!=='string')continue;
     const lost=abandoned.get(event.commandId);if(lost){if(lost.settled)abandoned.delete(event.commandId);else lost.seen=true;continue;}
-    if(!confirm(event.commandId,event.targetId)&&!ignoreUnmatched){if(!unmatched.has(event.commandId)&&unmatched.size>=capacity)saturated=true;else unmatched.set(event.commandId,{targetId:event.targetId,destroyed:false});}
+    const exact=event.commandId===exactPlacement?.commandId&&event.targetId===exactPlacement.targetId;
+    if(exact&&crops.entries.has(event.commandId)){
+     pending.delete(event.commandId);crops.reject(event.commandId);continue;
+    }
+    if(!confirm(event.commandId,event.targetId)&&!ignoreUnmatched){if(!unmatched.has(event.commandId)&&unmatched.size>=capacity)saturated=true;else unmatched.set(event.commandId,{targetId:event.targetId,destroyed:false,exact});}
    }
-   for(const [id,targetId] of pending){const plant=plants.find(p=>p.id===targetId);if(destroyed.has(targetId)||plant&&!plant.alive){pending.delete(id);crops.reject(id);}else if(plant){crops.confirm(id,targetId);pending.delete(id);}}
-   return crops.visible(plants);
+   for(const [id,targetId] of pending){if(id===exactPlacement?.commandId)continue;const plant=plants.find(p=>p.id===targetId);if(destroyed.has(targetId)||plant&&!plant.alive){pending.delete(id);crops.reject(id);}else if(plant){crops.confirm(id,targetId);pending.delete(id);}}
+   return crops.visible(plants,exactPlacement?.commandId);
   },
   get size(){return crops.entries.size;},get needsFrameUpdate(){return crops.needsFrameUpdate;},get saturated(){return saturated;},clear(){pending.clear();unmatched.clear();abandoned.clear();crops.clear();saturated=false;}
  };

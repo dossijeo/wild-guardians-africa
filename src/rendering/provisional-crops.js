@@ -5,10 +5,11 @@ export class ProvisionalCrops {
  reject(id){this.entries.delete(id);}
  confirm(id,targetId){const entry=this.entries.get(id);if(entry){entry.targetId=targetId;entry.confirmedAt=this.now();}}
  get needsFrameUpdate(){for(const entry of this.entries.values())if(entry.targetId)return true;return false;}
- visible(plants){
+ visible(plants,excludedCommand=null){
   if(!this.entries.size)return plants;
   const output=plants.slice(),at=this.now();
   for(const [id,entry] of this.entries){
+   if(id===excludedCommand)continue;
    if(!entry.targetId){output.push(entry.plant);continue;}
    const index=output.findIndex(p=>p.id===entry.targetId);
    if(index<0){this.entries.delete(id);continue;}

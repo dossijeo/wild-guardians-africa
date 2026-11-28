@@ -186,14 +186,14 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
   if(state)sky=createWebGpuNativeSky({scene,pipelineAdmission,resourceRegistry,onError,...(waterEnvironment?{onEnvironment:(images,slope)=>waterEnvironment.install(images,state.biome==='volcanes'||state.biome==='desierto'?null:slope)}:{})});
   const earlyBiome=import.meta.env?.DEV&&experimentalMinimalWorld&&experimentalEarlyBiome;
   if(state&&(!(import.meta.env?.DEV&&experimentalMinimalWorld)||earlyBiome)){const biomeOwner=resourceRegistry.createBank({namespace:'world-biome',load:()=>createWebGpuBiomeProps({scene,state,pipelineAdmission,resourceRegistry,coordinator:chunkCoordinator,onGroundContactChange:event=>{if(event.kind==='replace')groundContacts?.replace(event.payload);else if(event.kind==='remove')groundContacts?.remove(event.cx,event.cz);if(grassTimeline)grassTimeline.biome(event);else if(event.kind==='replace')grassOwner?.syncChunk(`${event.payload.cx},${event.payload.cz}`);else if(event.kind==='remove')grassOwner?.removeChunk(`${event.cx},${event.cz}`);},onError,onSelectableChange:()=>{if(closed)return;onSelectableChange();farCoverage?.retry();},initialLodEye:()=>{const pose=getBootstrapCamera?.()??initialCamera;return pose?[pose.x,pose.y,pose.z]:null;},instanceContract:experimentalBiomeAttributes?'attributes':'native',confirmedClock:visualClock,biomePack,demandDriven:!earlyBiome,imageLoader:(url,options)=>characterData.loadBitmap(url,options),byteLoader:(url,options)=>characterData.loadArrayBuffer(url,options),nativeBc7:renderer.hasFeature('texture-compression-bc'),bc7Loader:(url,options)=>characterData.loadNativeBc7(url,options),fluidMaterial:waterAssetMaterial??null,experimentalShadowCutout:experimentalBiomeShadowCutout,...(cameraTerrainEnabled?{onCameraTreeChunk}:{}),...(earlyBiome?{initialSlots:[0]}:{})}),validate:value=>typeof value?.dispose==='function'});biomePropsLease=await biomeOwner.acquire(state.biome);biomeProps=biomePropsLease.asset;checkBootstrap();if(earlyBiome){const props=biomeProps;void (async()=>{if(!await props.ready)return;for(let slot=1;slot<20&&!closed;slot++){await new Promise(resolve=>setTimeout(resolve,0));if(closed)return;await props.requestSlots([slot]);}})().catch(()=>{});}}
-  async function prepareNativeTerrainDependents(view,{signal,nativeStop=null}={}){
+  async function prepareNativeTerrainDependents(view,{signal,nativeStop=null,prepareCrops=null}={}){
    const parts=[];try{
     parts.push(...(roster?.prepareCropTerrainRetention(view)??[]));
     // A Task stop changes the selected bodies while every terrain batch stays resident.
     if(nativeStop?.protocol?.codec.kind!==25||view.changedKeys.size){
      parts.push(...(settlements?.prepareVillageTerrain(view)??[]));
      parts.push(...(crates?.prepareTerrainSupport(view)??[]));
-     parts.push(...(await crops?.prepareTerrainSupport(view,{signal})??[]));
+     parts.push(...(await (prepareCrops?prepareCrops(view,signal):crops?.prepareTerrainSupport(view,{signal}))??[]));
     }
     if(nativeStop?.stopEffects?.routeEffects.rows.length){
     terrainSupport??=createConfirmedTerrainSupport({residency});
@@ -219,19 +219,28 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    if(stopEffects?.gateEffects.rows.length&&!stopEffects?.routeEffects.rows.length)throw Error('Native stop requires a coordinated terrain/body/motor batch');
    const routesRetainable=()=>{const status=workers?.status();return !status?.nativePreparing&&(!status?.native||retainsNativeAssignments||!!stopEffects?.routeEffects.rows.length);};
    if(remoteGpu&&(nativeGateProposal&&nativeGateProposal!==proposalOwner||nativeRoutePreparations||!routesRetainable()))throw Error('Native terrain commands require projected route assignments before recording moving actors');
+   const plant=options.nativePlantSuppression??null;
    const routeRevision=nativeRouteResourceRevision,suppressed=[...(state.suppressed??[])],suppressionBefore=JSON.stringify(suppressed),
-     suppressionAfter=center?JSON.stringify([...new Set([...suppressed,...center.suppressed])].sort()):null;
-   const finalSuppression=()=>JSON.stringify([...new Set(state.suppressed??[])].sort())===suppressionAfter;
+     suppressionAfter=plant?JSON.stringify([...suppressed,...plant.props]):
+       center?JSON.stringify([...new Set([...suppressed,...center.suppressed])].sort()):null;
+   if(plant&&(center||!retainsNativeAssignments||plant.props.some(id=>suppressed.includes(id))))
+     throw Error('Native plant has a stale terrain suppression');
+   const finalSuppression=()=>JSON.stringify(plant?(state.suppressed??[]):[...new Set(state.suppressed??[])].sort())===suppressionAfter;
    const unchanged=({applying=false}={})=>!closed&&!proposalSignal.aborted&&nativeRouteResourceRevision===routeRevision&&(!remoteGpu||routesRetainable())&&
-     (applying&&center?finalSuppression():JSON.stringify(state.suppressed??[])===suppressionBefore);
-   let stoppedParts=[],shieldCropPart=null,centerPart=null;
+     (applying&&(center||plant)?finalSuppression():JSON.stringify(state.suppressed??[])===suppressionBefore);
+   let stoppedParts=[],shieldCropPart=null,centerPart=null,plantPart=null;
+   const prepareCrops=plant?async(view,signal)=>{
+    if(!crops)throw Error('Native crop roster unavailable');
+    plantPart=await crops.prepareNativePlantPlacement(view,plant,{signal});
+    return plantPart.parts;
+   }:null;
    const dependents=async(view,{signal})=>{
-    const parts=await prepareNativeTerrainDependents(view,{signal,nativeStop:{stopEffects,boundary:proposedWorldBoundary,template:stopTemplate,protocol:stopProtocol}});
+    const parts=await prepareNativeTerrainDependents(view,{signal,prepareCrops,nativeStop:{stopEffects,boundary:proposedWorldBoundary,template:stopTemplate,protocol:stopProtocol}});
     if(!center)return parts;
     try{centerPart=await settlements.prepareNativeCenterPlacement(center,view,{signal});parts.push(centerPart);return parts;}
     catch(error){for(const part of parts.reverse())part.cancel();throw error;}
    };
-   let raw=messages.length?await prepareWebGpuTemporalTerrain(messages,{signal:proposalSignal,scene,residency,biome:biomeProps,coordinator:chunkCoordinator,publicationEpoch:livePublicationEpoch,publicationOrder:()=>publicationEpochs.order(),validateInstances:assertCoordinatedChunkInstances,suppressed,mudPreparer,...(remoteGpu?{validatePresentationSupport:(view,participants)=>assertNativeTerrainPresentationSupport({state,residency,view,participants})}:{}),prepareDependents:dependents,...(grassTimeline?{onPreparedIdentity:grassTimeline.prepared,onDiscardIdentity:grassTimeline.discarded}:{})}):null;
+   let raw=messages.length?await prepareWebGpuTemporalTerrain(messages,{signal:proposalSignal,scene,residency,biome:biomeProps,coordinator:chunkCoordinator,publicationEpoch:livePublicationEpoch,publicationOrder:()=>publicationEpochs.order(),validateInstances:assertCoordinatedChunkInstances,suppressed:plant?[...suppressed,...plant.props]:suppressed,mudPreparer,...(remoteGpu?{validatePresentationSupport:(view,participants)=>assertNativeTerrainPresentationSupport({state,residency,view,participants})}:{}),prepareDependents:dependents,...(grassTimeline?{onPreparedIdentity:grassTimeline.prepared,onDiscardIdentity:grassTimeline.discarded}:{})}):null;
    if(!messages.length&&(stopEffects?.routeEffects.rows.length||barrierTemplate||nativeShieldProposal||nativeCenterRuin||center)){
     const view={get:(cx,cz)=>(residency.getVisible??residency.get).call(residency,cx,cz),changedKeys:new Set()};
     const parts=nativeCenterRuin?[settlements.prepareCenterRuin(nativeCenterRuin,{signal:proposalSignal})]:options.shieldGeometry?[options.shieldGeometry.part]:nativeShieldProposal?[await agricultureVfx.prepareNativeShield(nativeShieldProposal.nativeShield.spell,{camera,signal:proposalSignal,removing:nativeShieldProposal.kind===4})]:
@@ -280,14 +289,14 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
      preparedFrame=await remoteGpu.prepareNativeWorldFrame({...metadata,...(stopTemplate?{[stopProtocol.wireTemplateField]:stopTemplate}:{}),...(barrierTemplate?{nativeBarrierAdditionTemplate:barrierTemplate}:{})},{signal:proposalSignal});
     }catch(error){remoteGpu.cancelFrame();throw error;}
    }}catch(error){raw?.abort();preparedFrame?.abort();unblock();throw error;}
-   return {get presented(){return preparedFrame?.presented;},canonicalPropsUnmasked:raw?.canonicalPropsUnmasked??true,...(stopTemplate?{[stopProtocol.preparedTemplateField]:stopTemplate}:{}),...(preparedFrame?{preparedWorldBoundary:preparedFrame.preparedWorldBoundary}:{}),valid:()=>active&&unchanged()&&(!raw||raw.valid()===true)&&(!preparedFrame||preparedFrame.valid()),
+   return {get presented(){return preparedFrame?.presented;},canonicalPropsUnmasked:raw?.canonicalPropsUnmasked??true,...(plant?{nativePlantSuppression:plant}:{}),...(stopTemplate?{[stopProtocol.preparedTemplateField]:stopTemplate}:{}),...(preparedFrame?{preparedWorldBoundary:preparedFrame.preparedWorldBoundary}:{}),valid:()=>active&&unchanged()&&(!raw||raw.valid()===true)&&(!preparedFrame||preparedFrame.valid()),
     commit(data={}){const {worldBoundary=proposedWorldBoundary}=data;if(!active||!unchanged({applying:true})){raw?.abort();preparedFrame?.abort();active=false;unblock();throw Error('Native terrain proposal suppression became stale');}active=false;
      if(center)try{
       const final=copyNativeCenterPlacement(data.nativeCenterPlacement,{committed:true});
       if(!sameNativeCenterPlacement(center,final)||!sameNativeWorldBoundary(proposedWorldBoundary,worldBoundary))throw Error('Native center lost its final boundary');
       centerPart.acceptCenterPlacement(final);
      }catch(error){raw?.abort();preparedFrame?.abort();unblock();throw error;}
-     try{if(hasOtherTerrainStopField(data,'bindingField',stopProtocol))throw Error('Native stopped Surface mixes final source families');const proof=nativeCenterRuin?data.nativeCenterRuin:barrierTemplate?copyNativeBarrierAdditionAttestation(data.nativeBarrierAdditionBinding):stopTemplate?stopProtocol.codec.copyAttestation(data[stopProtocol.bindingField]):null;if(barrierTemplate&&!sameNativeWorldBoundary(proof.reference.worldBoundary,worldBoundary))throw Error('Native solid additions lost their final boundary');if(stopTemplate&&proof){if(!proof.projection||!stopProtocol.codec.sameReference(proof.preparedReference,stopTemplate)||!sameNativeWorldBoundary(proof.reference.worldBoundary,worldBoundary))throw Error('Native stopped Surface lost its final source');for(const part of stoppedParts)part.acceptNativeStopBinding?.(proof);}if(barrierTemplate)for(const part of stoppedParts)part.acceptNativeBarrierBinding?.(proof);if(nativeCenterRuin){if(!verifiesCenter(nativeCenterRuin,worldBoundary,proof))throw Error('Native center ruin lost its final boundary');stoppedParts[0].acceptCenterRuin(worldBoundary,proof);}if(shieldCropPart)shieldCropPart.accept(data.resources.nativeShieldCropStop??data.resources.nativeShieldCropExpiry);const result=raw?.commit()??true;if(result!==true)throw Error('Native prepared terrain batch not retained');if(preparedFrame){if(!preparedFrame.commit(worldBoundary,proof))throw Error('Native prepared terrain commands not retained');void preparedFrame.presented.then(unblock,error=>{unblock();if(!closed&&!proposalOwner)onError(error);});}else unblock();return true;}catch(error){preparedFrame?.abort();unblock();throw error;}},
+     try{if(hasOtherTerrainStopField(data,'bindingField',stopProtocol))throw Error('Native stopped Surface mixes final source families');const proof=nativeCenterRuin?data.nativeCenterRuin:barrierTemplate?copyNativeBarrierAdditionAttestation(data.nativeBarrierAdditionBinding):stopTemplate?stopProtocol.codec.copyAttestation(data[stopProtocol.bindingField]):null;if(barrierTemplate&&!sameNativeWorldBoundary(proof.reference.worldBoundary,worldBoundary))throw Error('Native solid additions lost their final boundary');if(stopTemplate&&proof){if(!proof.projection||!stopProtocol.codec.sameReference(proof.preparedReference,stopTemplate)||!sameNativeWorldBoundary(proof.reference.worldBoundary,worldBoundary))throw Error('Native stopped Surface lost its final source');for(const part of stoppedParts)part.acceptNativeStopBinding?.(proof);}if(barrierTemplate)for(const part of stoppedParts)part.acceptNativeBarrierBinding?.(proof);if(nativeCenterRuin){if(!verifiesCenter(nativeCenterRuin,worldBoundary,proof))throw Error('Native center ruin lost its final boundary');stoppedParts[0].acceptCenterRuin(worldBoundary,proof);}if(shieldCropPart)shieldCropPart.accept(data.resources.nativeShieldCropStop??data.resources.nativeShieldCropExpiry);if(plant){if(!plantPart)throw Error('Native plant lacks its prepared crop mesh');plantPart.acceptPlantPlacement();}const result=raw?.commit()??true;if(result!==true)throw Error('Native prepared terrain batch not retained');if(preparedFrame){if(!preparedFrame.commit(worldBoundary,proof))throw Error('Native prepared terrain commands not retained');void preparedFrame.presented.then(unblock,error=>{unblock();if(!closed&&!proposalOwner)onError(error);});}else unblock();plantPart?.committed();return true;}catch(error){plantPart?.rollbackPlacement();preparedFrame?.abort();unblock();throw error;}},
     abort(){if(!active)return false;active=false;preparedFrame?.abort();unblock();return raw?.abort()??true;},identityFor:payload=>raw?.identityFor?.(payload)??null};
   }
   const nativePublicationWaiters=new Set();

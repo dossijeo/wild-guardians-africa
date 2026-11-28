@@ -1,3 +1,4 @@
+import {copyNativePlantSuppression,sameNativePlantSuppression} from '../world/native-plant-suppression.js';
 import {terrainStopReservation,terrainStopWireProtocol,hasOtherTerrainStopField} from '../simulation/terrain-stop-reservation.js';
 import {copyNativeWorldStopEffects} from '../world/native-suspended-body-reference.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
@@ -28,6 +29,8 @@ export function createTerrainProposalReceiver({port,session,snapshot,prepare,val
    const center=data.nativeCenterPlacement===undefined?null:copyNativeCenterPlacement(data.nativeCenterPlacement,{committed:true});
    if((item.center||center)&&!sameNativeCenterPlacement(item.center,center))throw Error('Native center commit differs from preparation');
    item.committedCenter=center;
+   const plant=data.nativePlantSuppression===undefined?null:copyNativePlantSuppression(data.nativePlantSuppression);
+   if((item.plant||plant)&&!sameNativePlantSuppression(item.plant,plant))throw Error('Native plant commit differs from preparation');
    item.phase='armed';onChange();return true;
   }
   if(closed||slot||data.id<=lastId||!prepare)throw Error('Native terrain proposal unavailable');if(data.retainsNativeAssignments!==undefined&&typeof data.retainsNativeAssignments!=='boolean')throw TypeError('Invalid native assignment retention proof');lastId=data.id;
@@ -38,18 +41,27 @@ export function createTerrainProposalReceiver({port,session,snapshot,prepare,val
   const stopProtocol=terrainStopWireProtocol(data),stopTemplate=stopProtocol?stopProtocol.codec.copyProposal({...stopEffects,kind:stopProtocol.codec.kind,worldBoundary:boundary,nativeStop:data[stopProtocol.wireTemplateField],chunks:[],removed:[],authorizedAutonomy:false,authorizedPassage:false}).nativeStop:null;
   const center=data.nativeCenterPlacement===undefined?null:copyNativeCenterPlacement(data.nativeCenterPlacement);
   if(center&&(stopTemplate||stopEffects?.routeEffects.rows.length||stopEffects?.gateEffects.rows.length||data.retainsNativeAssignments!==true))throw Error('Invalid native center terrain proposal');
+  const plant=data.nativePlantSuppression===undefined?null:copyNativePlantSuppression(data.nativePlantSuppression);
+  if(plant&&(center||stopTemplate||stopEffects?.routeEffects.rows.length||stopEffects?.gateEffects.rows.length||
+    data.retainsNativeAssignments!==true||!messages.length||messages.some(m=>m.payload?.removed||
+     !Array.isArray(m.payload.instances)||m.payload.instances.some(items=>items.some(entry=>plant.props.includes(entry.id))))))
+    throw Error('Native plant suppression differs from canonical terrain');
+  item.plant=plant;
   if(stopTemplate&&messages.length)throw Error('Native moving stop cannot prepare terrain geometry');
-  const reservation=terrainStopReservation(stopTemplate,stopEffects),keys=new Set();let bytes=reservation.bytes+(center?estimateRetainedBytes(center):0);item.center=center;item.stopTemplate=stopTemplate;item.stopProtocol=stopProtocol;item.stopBindingBytes=reservation.bindingBytes;
+  const reservation=terrainStopReservation(stopTemplate,stopEffects),keys=new Set();let bytes=reservation.bytes+(center?estimateRetainedBytes(center):0)+(plant?estimateRetainedBytes(plant):0);item.center=center;item.stopTemplate=stopTemplate;item.stopProtocol=stopProtocol;item.stopBindingBytes=reservation.bindingBytes;
   for(const message of messages){const p=message?.payload,key=`${p?.cx},${p?.cz}`;if(message.sequence!==data.sequence||message.epoch!==data.epoch||!Number.isSafeInteger(message.revision)||message.revision<1||p?.capturedAt!==boundary.effectiveTime||keys.has(key))throw Error('Invalid native terrain proposal revision');keys.add(key);validate(p,message.revision,data.epoch);bytes+=estimateRetainedBytes(p);}
   if(bytes!==data.bytes)throw Error('Native terrain proposal byte reservation mismatch');slot=item;
-  Promise.resolve().then(()=>current(item)?prepare(messages,{signal:item.controller.signal,proposedWorldBoundary:boundary,retainsNativeAssignments:data.retainsNativeAssignments===true,stopEffects,...(stopTemplate?{[stopProtocol.wireTemplateField]:stopTemplate}:{}),...(center?{nativeCenterPlacement:center}:{})}):null).then(handle=>{
+  Promise.resolve().then(()=>current(item)?prepare(messages,{signal:item.controller.signal,proposedWorldBoundary:boundary,retainsNativeAssignments:data.retainsNativeAssignments===true,stopEffects,...(stopTemplate?{[stopProtocol.wireTemplateField]:stopTemplate}:{}),...(center?{nativeCenterPlacement:center}:{}),...(plant?{nativePlantSuppression:plant}:{})}):null).then(handle=>{
    if(!current(item)){handle?.abort();if(slot===item){cancel();reply('terrainProposalInvalidated',item);}return;}
    item.handle=handle;
    if(!handle||['valid','commit','abort'].some(key=>typeof handle[key]!=='function')||handle.valid()!==true||handle.canonicalPropsUnmasked!==true){throw Error('Native terrain proposal GPU resources unavailable');}
    const prepared=copyNativeWorldBoundary(handle.preparedWorldBoundary??null);if(prepared&&!sameNativeWorldBoundary(prepared,boundary))throw Error('Native terrain prepared commands identity mismatch');
    if(center&&!prepared)throw Error('Native center lacks its prepared world boundary');
+   const preparedPlant=handle.nativePlantSuppression===undefined?null:copyNativePlantSuppression(handle.nativePlantSuppression);
+   if((plant||preparedPlant)&&(!prepared||!sameNativePlantSuppression(plant,preparedPlant)))
+    throw Error('Native plant lacks its retained suppression proof');
    if(hasOtherTerrainStopField(handle,'preparedTemplateField',stopProtocol)||stopTemplate&&(!prepared||!stopProtocol.codec.sameReference(handle[stopProtocol.preparedTemplateField],stopTemplate)))throw Error('Native terrain lacks its retained stop template');
-   item.handle=handle;item.phase='ready';reply('terrainProposalReady',item,{...(prepared?{preparedWorldBoundary:prepared}:{}),...(stopTemplate?{[stopProtocol.preparedTemplateField]:stopTemplate}:{})});onChange();
+   item.handle=handle;item.phase='ready';reply('terrainProposalReady',item,{...(prepared?{preparedWorldBoundary:prepared}:{}),...(preparedPlant?{nativePlantSuppression:preparedPlant}:{}),...(stopTemplate?{[stopProtocol.preparedTemplateField]:stopTemplate}:{})});onChange();
   }).catch(error=>{if(slot!==item||closed)return;try{cancel();}finally{reply('terrainProposalRejected',item,{message:String(error.message??error)});}}).catch(onError);
   return true;
  }

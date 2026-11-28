@@ -60,3 +60,51 @@ test('capacity growth commits the replacement through the existing owner and ret
 test('later batch failure restores crop rows and metadata without disposing their meshes',async()=>{
  const f=await fixture();try{const mesh=crops(f.scene)[0],array=mesh.instanceMatrix.array,parts=await f.roster.prepareTerrainSupport(f.view),object=new Group(),fail={object,signal:new AbortController().signal,valid:()=>true,eventRoots:()=>[object],activate:()=>true,attach(){},rollback(){},finalize(){throw Error('later finalization failed');},rollbackFinalized(){},cancel(){}};const batch=await f.batch([...parts,fail]);assert.throws(()=>batch.commit(),/later finalization/);assert.equal(mesh.parent,f.scene);assert.equal(mesh.instanceMatrix.array,array);assert.equal(array[13],1);assert.equal(mesh.count,2);}finally{f.dispose();}
 });
+
+
+test('the current crop owner rejects a terrain batch captured before the planting projection',async()=>{
+ const f=await fixture();
+ try {
+  const crop={...f.state.plants[0],id:'plant-20',x:2,z:1,growth:0};
+  const before=crops(f.scene)[0],previous=before.instanceMatrix.array.slice();
+  const parts=await f.roster.prepareTerrainSupport(f.view),batch=await f.batch(parts);
+  batch.capturePresentation(()=>assert.equal(before.count,2));
+  assert.equal(batch.valid(),true);
+  f.state.plants.push(crop);
+  assert.equal(batch.valid(),false);
+  assert.throws(()=>batch.commit(),/Chunk batch admission became stale/);
+  assert.deepEqual(before.instanceMatrix.array,previous);
+  assert.equal(before.count,2);
+ }finally{f.dispose();}
+});
+
+test('the prepared crop batch draws the bought crop and acquires only its exact confirmed row',async()=>{
+ const f=await fixture();
+ try {
+  const crop={...f.state.plants[0],id:'plant-20',x:2,z:1,growth:0};
+  const proof={commandId:'buy-one',crop},event={type:'CropPlaced',commandId:proof.commandId,targetId:crop.id};
+  const prepared=await f.roster.prepareNativePlantPlacement(f.view,proof),batch=await f.batch(prepared.parts);
+  const staged=crops(f.scene).find(mesh=>!mesh.visible);
+  assert(staged);
+  batch.capturePresentation(()=>{
+   assert.equal(staged.visible,true);
+   assert.equal(staged.count,1);
+   assert.deepEqual([...staged.instanceMatrix.array.slice(12,15)],[2,4,1]);
+  });
+  assert.equal(staged.visible,false);
+  assert.equal(f.roster.status().confirmedPlants,2);
+  assert.throws(()=>prepared.acceptPlantPlacement(),/differs from confirmed placement/);
+  f.state.plants.push({...crop,x:3});f.state.events=[event];
+  assert.throws(()=>prepared.acceptPlantPlacement(),/differs from confirmed placement/);
+  f.state.plants[2]={...crop};f.state.events=[{...event,commandId:'other'}];
+  assert.throws(()=>prepared.acceptPlantPlacement(),/differs from confirmed placement/);
+  f.state.events=[event];f.map.set('0,0',f.future);
+  prepared.acceptPlantPlacement();
+  assert.equal(batch.valid(),true);
+  assert.equal(batch.commit(),true);
+  prepared.committed();
+  f.roster.sync([event]);
+  assert.equal(f.roster.status().confirmedPlants,3);
+  assert.equal(staged.visible,true);
+ }finally{f.dispose();}
+});

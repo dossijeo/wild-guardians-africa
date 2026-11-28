@@ -15,16 +15,23 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
   if(last!==null){const total=fraction+(at-last)/1000,steps=Math.floor((total+1e-10)/stepSeconds);if(!Number.isSafeInteger(steps))throw RangeError('Runtime clock overflow');fraction=Math.max(0,total-steps*stepSeconds);if(steps){const previous=queue.at(-1);if(previous?.kind==='steps'&&previous.seconds===undefined&&previous.fast===fast){previous.count+=steps;if(!Number.isSafeInteger(previous.count))throw RangeError('Runtime backlog overflow');}else queue.push({kind:'steps',count:steps,fast});}}
   last=at;
  }
- function addDemands(result){
+ function addDemands(result,placementRegions=[]){
   const missing=result.residency?.missing;if(!Array.isArray(missing))throw TypeError('Missing authority residency');
-  const add=[];for(const key of missing){if(typeof key!=='string'||!/^(-?\d+),(-?\d+)$/.test(key))throw TypeError('Invalid authority residency');if(!pendingChunks.has(key)){pendingChunks.add(key);add.push({kind:'chunk',key});}}
+  const add=[];for(const key of [...placementRegions,...missing]){if(typeof key!=='string'||!/^(-?\d+),(-?\d+)$/.test(key))throw TypeError('Invalid authority residency');if(!pendingChunks.has(key)){pendingChunks.add(key);add.push({kind:'chunk',key});}}
   queue.unshift(...add);
  }
  function pump(){
   if(!running||busy||closed||fault||!queue.length)return;
   // An earlier residency request also holds clock steps that depend on it.
   // Foreground commands can finish the proposal that is delaying the request.
-  const index=queue[0].kind==='chunk'&&!canDispatchChunks()?queue.findIndex(item=>item.kind==='command'||item.kind==='barrier'):0;
+  const waitingPlant=item=>item.plantTerrainRetry==='owner'||!!item.plantPlacementRegions;
+  const needsTerrain=item=>item.kind==='chunk'||waitingPlant(item);
+  let index=0;
+  if(needsTerrain(queue[0])&&!canDispatchChunks()){
+   const preservePlantOrder=queue.some(waitingPlant);
+   index=queue.findIndex(item=>item.kind==='barrier'||item.kind==='command'&&!needsTerrain(item)&&
+     (!preservePlantOrder||item.nativeTerrainOwner));
+  }
   if(index<0)return;
   const item=queue[index];if(item.kind==='barrier'){queue.splice(index,1);item.resolve();return;}const planned=item.kind==='steps'?Math.min(item.count,maxBatchSteps):0,command=item.kind==='steps'?{kind:'advance',seconds:item.seconds??stepSeconds,nightFastForward:item.fast,...(captureClockSegments?{captureClockSegments:true}:{}),...(planned>1?{steps:planned}:{})}:item.kind==='chunk'?{kind:'addChunk',key:item.key}:item.command;
   if(!canDispatch(command))return;
@@ -34,6 +41,28 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
   request.result.then(result=>{
    if(closed||fault)return;
    if(result.tutorialUpdate!==undefined)validateTutorialUpdateStatus(result.tutorialUpdate);
+   const placementRegions=result.plantPlacementRegions;
+   const plantRetry=result.plantTerrainRetry;
+   if(plantRetry!==undefined){
+    if(command.kind!=='plant'||item.kind!=='command'||result.value!==null||result.unchanged||
+       placementRegions!==undefined||!['owner','projection'].includes(plantRetry)||
+       plantRetry==='owner'&&item.plantTerrainRetry==='owner'&&canDispatchChunks())
+     throw Error('Invalid plant terrain retry');
+    item.plantTerrainRetry=plantRetry;
+    delete result.plantTerrainRetry;
+   }
+   if(placementRegions!==undefined){
+    if(command.kind!=='plant'||item.kind!=='command'||result.value!==null||result.unchanged||
+       !Array.isArray(placementRegions)||!placementRegions.length||new Set(placementRegions).size!==placementRegions.length)
+     throw Error('Invalid plant terrain wait');
+    const previous=item.plantPlacementRegions??new Set();
+    if(placementRegions.some(key=>previous.has(key))||previous.size+placementRegions.length>64)
+     throw Error('Plant terrain wait did not make progress');
+    for(const key of placementRegions)previous.add(key);
+    item.plantPlacementRegions=previous;
+    delete result.plantPlacementRegions;
+   }
+   const plantDeferred=placementRegions!==undefined||plantRetry!==undefined;
    const deferredChunk=result.deferredTerrainChunk;
    if(deferredChunk!==undefined){
     if(item.kind!=='chunk'||deferredChunk!==item.key||result.value!==false||result.unchanged===true)
@@ -77,7 +106,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    }else if(planned>1&&(!Number.isSafeInteger(result.stepsExecuted)||result.stepsExecuted<1||result.stepsExecuted>planned||result.stepsExecuted<planned&&!result.residency?.missing?.length)){
     throw Error('Invalid worker batch result');
    }
-   const quiet=result.pausedQuiescent===true;if(result.pausedQuiescent!==undefined&&(result.pausedQuiescent!==true||!Array.isArray(result.pauses)||!result.pauses.length))throw TypeError('Invalid paused quiescence certificate');delete result.pausedQuiescent;if(result.unchanged===true&&command.kind!=='setNavigationView'&&!(command.kind==='advance'&&result.pausedAdvance===true))throw Error('Unexpected unchanged publication');const meta={kind:command.kind,backgroundView:item.backgroundView===true,...(item.presentationInput===undefined?{}:{presentationInput:item.presentationInput})};let publication=result;
+   const quiet=result.pausedQuiescent===true;if(result.pausedQuiescent!==undefined&&(result.pausedQuiescent!==true||!Array.isArray(result.pauses)||!result.pauses.length))throw TypeError('Invalid paused quiescence certificate');delete result.pausedQuiescent;if(result.unchanged===true&&command.kind!=='setNavigationView'&&!(command.kind==='advance'&&result.pausedAdvance===true))throw Error('Unexpected unchanged publication');const meta={kind:command.kind,backgroundView:item.backgroundView===true,...(item.presentationInput===undefined||plantDeferred?{}:{presentationInput:item.presentationInput})};let publication=result;
    if(result.liveSnapshot!==undefined){
     if(command.kind!=='snapshot'||command.nativeAuthorityCheckpoint!==true||typeof result.liveSnapshot!=='string'||result.unchanged===true)
      throw Error('Unexpected live snapshot for native checkpoint');
@@ -85,12 +114,13 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    }
    const accepted=publication.unchanged===true?receiver.acceptUnchanged(publication,meta):receiver.accept(publication,meta);if(!accepted.accepted)throw Error('Confirmed scene publication rejected: '+accepted.reason);
    if(motion===undefined&&cut===undefined&&planned>1&&result.stepsExecuted<planned)queue.unshift({kind:'steps',count:planned-result.stepsExecuted,fast:item.fast});
-   if(diagnostics){const label=command.kind==='tutorialCommand'?`${command.kind}:${command.action}`:command.kind;completedKinds[label]=(completedKinds[label]??0)+1;if(result.diagnostics?.kind==='castAttack')lastAttackDiagnostic=result.diagnostics;}
+   if(plantDeferred)queue.unshift(item);
+   if(diagnostics&&!plantDeferred){const label=command.kind==='tutorialCommand'?`${command.kind}:${command.action}`:command.kind;completedKinds[label]=(completedKinds[label]??0)+1;if(result.diagnostics?.kind==='castAttack')lastAttackDiagnostic=result.diagnostics;}
    confirmed=publication;if(onConfirmedState)try{onConfirmedState(result.sequence);}catch(error){try{onPresentationError(error instanceof Error?error:Error(String(error)));}catch{}}if(onConfirmedEvents&&result.events?.length)try{onConfirmedEvents(result.events);}catch(error){try{onPresentationError(error instanceof Error?error:Error(String(error)));}catch{}}
    if(item.kind==='chunk'&&deferredChunk===undefined)pendingChunks.delete(item.key);
-   addDemands(result);
+   addDemands(result,placementRegions);
    if(deferredChunk!==undefined)queue.unshift(item);
-   if(item.kind==='command')item.resolve(result);busy=false;activeItem=null;activeSteps=0;if(quiet&&!queue.some(queued=>queued.kind==='command')&&!pendingChunks.size)pausedQuiescent=true;pump();
+   if(item.kind==='command'&&!plantDeferred)item.resolve(result);busy=false;activeItem=null;activeSteps=0;if(quiet&&!queue.some(queued=>queued.kind==='command')&&!pendingChunks.size)pausedQuiescent=true;pump();
   }).catch(error=>{busy=false;if(item.kind==='command')item.reject(error);activeItem=null;fail(error);});
  }
  function wake(){timer=null;if(!running||closed||fault)return;try{if(!clockCaptureSuspended&&!pausedQuiescent)enqueueElapsed(now());pump();if(running&&!closed&&!fault)timer=schedule(wake,stepSeconds*batchWindowSteps*1000);}catch(error){fail(error);}}
@@ -100,16 +130,17 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    const initial=await submit(startupCommand??{kind:'snapshot'});if(closed||fault)throw fault??Error('Worker runtime closed');last=now();fraction=0;if(clockArmed)timer=schedule(wake,stepSeconds*batchWindowSteps*1000);return initial;
   }catch(error){fail(error);throw error;}finally{starting=false;}
  }
- function submit(command,{backgroundView=false,presentationInput=undefined}={}){
+ function submit(command,{backgroundView=false,presentationInput=undefined,nativeTerrainOwner=false}={}){
   if(!running||closed||fault)return Promise.reject(fault??Error('Worker runtime is not running'));
   if(!command||typeof command!=='object'||Array.isArray(command)||['advance','addChunk'].includes(command.kind))return Promise.reject(TypeError('Invalid external worker runtime command'));
+  if(typeof nativeTerrainOwner!=='boolean')return Promise.reject(TypeError('Invalid native terrain owner claim'));
   if(backgroundView&&command.kind!=='setNavigationView')return Promise.reject(TypeError('Invalid background view'));
   if(presentationInput!==undefined&&(!Number.isSafeInteger(presentationInput)||presentationInput<1||backgroundView))return Promise.reject(TypeError('Invalid presentation input'));
   try{if(pausedQuiescent){pausedQuiescent=false;if(clockArmed&&!clockCaptureSuspended){const at=now();if(!Number.isFinite(at)||last!==null&&at<last)throw RangeError('Runtime clock must be monotonic');last=at;}}if(clockArmed&&!clockCaptureSuspended)enqueueElapsed(now());const captured=structuredClone(command),previous=queue.at(-1);
    // Only views with no intervening tick or command are observationally
    // equivalent to their last value. Never cross a simulation boundary.
    if(backgroundView&&previous?.kind==='command'&&previous.backgroundView){previous.command=captured;return previous.promise;}
-   const count=queue.filter(item=>item.kind==='command').length,control=['pause','resume','snapshot'].includes(command.kind);if(count>=maxCommands+(control?controlReserve:0))return Promise.reject(Error('Worker runtime command queue is full'));let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});queue.push({kind:'command',command:captured,resolve,reject,backgroundView,presentationInput,promise});pump();return promise;
+   const count=queue.filter(item=>item.kind==='command').length,control=['pause','resume','snapshot'].includes(command.kind);if(count>=maxCommands+(control?controlReserve:0))return Promise.reject(Error('Worker runtime command queue is full'));let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});queue.push({kind:'command',command:captured,resolve,reject,backgroundView,presentationInput,nativeTerrainOwner,promise});pump();return promise;
   }catch(error){fail(error);return Promise.reject(error);}
  }
  function queueBarrier({signal}={}){if(!running||closed||fault)return Promise.reject(fault??Error('Worker runtime is not running'));if(signal!==undefined&&typeof signal?.addEventListener!=='function')return Promise.reject(TypeError('Invalid barrier signal'));if(signal?.aborted)return Promise.reject(new DOMException('Queue barrier cancelled','AbortError'));return new Promise((resolve,reject)=>{let item;const cleanup=()=>signal?.removeEventListener('abort',abort),abort=()=>{const index=queue.indexOf(item);if(index>=0){queue.splice(index,1);cleanup();reject(new DOMException('Queue barrier cancelled','AbortError'));}};item={kind:'barrier',resolve(){cleanup();resolve();},reject(error){cleanup();reject(error);}};queue.push(item);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();else pump();});}

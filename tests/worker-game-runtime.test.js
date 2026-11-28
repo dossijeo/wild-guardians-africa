@@ -282,3 +282,61 @@ test('far query diagnostics identify queued view and player command blockers',as
  const starting=runtime.start();starting.catch(()=>{});await flush();const view=runtime.submit({kind:'setNavigationView'},{backgroundView:true}),action=runtime.submit({kind:'plant'});view.catch(()=>{});action.catch(()=>{});
  try{assert.equal(runtime.canDispatchFarQuery(),false);assert.deepEqual(runtime.farQueryBlockers(),{'background-view':1,plant:1});}finally{runtime.dispose();}
 });
+
+
+for(const reason of ['regions','owner'])
+ test('only the reserved world command may pass a plant waiting for '+reason,async()=>{
+  let canLoad=true,nextSequence=0;
+  const sent=[],inputs=[];
+  const client={ready:Promise.resolve(),submit(command){
+   let resolve;
+   const result=new Promise(done=>{resolve=done;});
+   sent.push({command,sequence:++nextSequence,resolve});
+   return {accepted:true,result};
+  },dispose(){}};
+  const world={createConfirmedReceiver(){
+   let sequence=0;
+   return {accept(message,meta){
+    assert.equal(message.sequence,++sequence);
+    assert.equal(message.plantPlacementRegions,undefined);
+    assert.equal(message.plantTerrainRetry,undefined);
+    if(meta.presentationInput!==undefined)inputs.push([sequence,meta.presentationInput]);
+    return {accepted:true};
+   },status(){return {sequence,lastElapsed:0};}};
+  }};
+  const runtime=createWorkerGameRuntime({client,world,session:'plant-ordered',startupSuspended:true,
+   canDispatchChunks:()=>canLoad});
+  const complete=async(index,extra={})=>{
+   sent[index].resolve({sequence:sent[index].sequence,residency:{missing:[]},...extra});
+   await flush();
+  };
+  try{
+   const start=runtime.start();await flush();await complete(0);await start;
+   canLoad=false;
+   const plant=runtime.submit({kind:'plant',id:'same-crop'},{presentationInput:17});
+   plant.catch(()=>{});
+   const later=runtime.submit({kind:'snapshot'});
+   later.catch(()=>{});
+   await complete(1,{value:null,...(reason==='owner'?{plantTerrainRetry:'owner'}:{plantPlacementRegions:['5,1']})});
+   assert.equal(sent.length,2);
+   assert.deepEqual(inputs,[]);
+   const owner=runtime.submit({kind:'buildWallChain',id:'ready-wall'},{nativeTerrainOwner:true});
+   owner.catch(()=>{});
+   assert.deepEqual(sent[2].command,{kind:'buildWallChain',id:'ready-wall'});
+   await complete(2,{value:true});
+   assert.equal((await owner).value,true);
+   assert.equal(sent.length,3);
+   canLoad=true;runtime.resumeDispatch();
+   let index=3;
+   if(reason==='regions'){
+    assert.deepEqual(sent[index].command,{kind:'addChunk',key:'5,1'});
+    await complete(index++,{value:true});
+   }
+   assert.deepEqual(sent[index].command,{kind:'plant',id:'same-crop'});
+   await complete(index,{value:true});await plant;
+   assert.deepEqual(inputs,[[sent[index].sequence,17]]);
+   assert.equal(sent[++index].command.kind,'snapshot');
+   await complete(index);await later;
+   assert.equal(runtime.status().fault,null);
+  }finally{runtime.dispose();}
+ });

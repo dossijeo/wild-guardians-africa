@@ -231,7 +231,7 @@ self.onmessage=async({data})=>{
       await preparing;structurePrepared=true;
      }
      if(recoveryFault||recoveryFrozen&&structurePrepared)throw Error(recoveryFault||'Native structure preparation interrupted by recovery');
-     result=await runtime.submit(data.command);
+     result=await runtime.submit(data.command,{nativeTerrainOwner:structurePrepared});
     const receipt=foldedViews.get(result.sequence);if(receipt)foldedViews.delete(result.sequence);
      const reply={kind:'commandResult',id:data.id,sequence:result.sequence,
       ...(receipt?{receipt}:{}),...(result.liveSnapshot===undefined?{}:{checkpointSnapshot:result.snapshot})};

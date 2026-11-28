@@ -612,12 +612,16 @@ export function validatePlant(s,x,z,nav) {
   return {check,center};
 }
 export function validatePlantPurchase(s,species){ensurePurchaseBudget(s,cropSpec(species).plant_cost);}
+export function projectNewPlant(s,species,x,z,centerId){
+  const crop=createPlant('plant-'+s.nextId,species,x,z,centerId);
+  if(spellAt(s,'multiply',crop))crop.multiplyHarvest=true;
+  return crop;
+}
 export function plant(s,id,species,x,z,nav) {
   const {check,center}=validatePlant(s,x,z,nav);
   return commit(s,id,'plant',()=>{
     validatePlantPurchase(s,species);transact(s.ledger,id,rational(-cropSpec(species).plant_cost));
-    const p=createPlant(`plant-${s.nextId++}`,species,x,z,center.id);
-    if(spellAt(s,'multiply',p))p.multiplyHarvest=true;
+    const p=projectNewPlant(s,species,x,z,center.id);s.nextId++;
     s.plants.push(p);enqueue(s,center.id,'initial',p.id);
     const removedProps=check.suppress??[];s.suppressed.push(...removedProps);
     if(nav.syncCropPlacement)nav.syncCropPlacement(s,removedProps);else nav.setState(s);

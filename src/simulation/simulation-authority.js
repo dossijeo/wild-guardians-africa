@@ -38,7 +38,7 @@ import {deserialize} from '../persistence/snapshots.js';
 import {serializeConfirmedState,serializeConfirmedPresentationState,prepareConfirmedStateTransport,deserializeConfirmedState,confirmedStateSaveAvailable} from './confirmed-live-state.js';
 import {encodePhysicsCheckpoint} from './physics-checkpoint-codec.js';
 import {pausedAuthorityQuiescent} from './paused-authority-quiescence.js';
-import {prepareNativeRuinedWallRepair,projectNativeRuinedWallRepair,advanceReal,cast,previewSpell,spellRadius,previewVillage,plant,PlantPlacementError,validatePlant,validatePlantPurchase,harvest,requestRepair,validateHarvest,validateRepair,hire,hireAdditional,validateHire,validateHireAdditional,openInitialHiring,wallCapacity,previewWallChain,buildWallChain,commitStructurePlacement,prepareStructurePlacement,coincidentRuins,StructurePlacementError,observeGameEvents,pause,removeWall,resume,bless,continuePostgame} from './game.js';
+import {prepareNativeRuinedWallRepair,projectNativeRuinedWallRepair,advanceReal,cast,previewSpell,spellRadius,previewVillage,plant,projectNewPlant,PlantPlacementError,validatePlant,validatePlantPurchase,harvest,requestRepair,validateHarvest,validateRepair,hire,hireAdditional,validateHire,validateHireAdditional,openInitialHiring,wallCapacity,previewWallChain,buildWallChain,commitStructurePlacement,prepareStructurePlacement,coincidentRuins,StructurePlacementError,observeGameEvents,pause,removeWall,resume,bless,continuePostgame} from './game.js';
 import {previewBlessing} from './blessings.js';
 import {AWAKENINGS} from './awakening-config.js';
 import {awakeningState} from './awakenings.js';
@@ -674,10 +674,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(session.core.selectChunk(x,z)<0&&session.core.addChunk(x,z)<0)throw Error('Could not add simulation chunk '+key);
    session.stream.onData(session.core.chunkPayload());return true;
   }
-  function withResidentChunks(operation,added){
+  function withResidentChunks(operation,added,requirePrepared=false){
    for(;;){
     try{return operation();}catch(error){
-     if(!(error instanceof SpatialChunkUnavailable))throw error;
+     if(!(error instanceof SpatialChunkUnavailable)||requirePrepared)throw error;
      if(!Array.isArray(error.missing)||!error.missing.length||error.missing.length+added.length>64)throw error;
      let progress=false;for(const {cx,cz} of error.missing){const key=`${cx},${cz}`;if(addResidentChunk(key)){added.push(key);progress=true;}}
      if(!progress)throw error;
@@ -699,13 +699,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    try{return prepareStructurePlacement(game,structure,nav);}finally{nav.withCenterPreview=original;}
   }
   let nativeStructurePreparation=null,nativeStructureFailure=null,nativeResidencyAdvance=null;
-  async function admitResidentChunk(key,cx,cz,publish){
+  async function admitNativeTerrainMutation(prepareMutation,publish,{addWithoutWorld=null,plantProjection=null}={}){
     if(!prepareNativeTerrainResources||nativeStructurePreparation||
        ['quiescing','suspended'].includes(nativeProduction?.status().phase))
       throw Error('Native terrain addition requires the world resource owner');
     const controller=new AbortController();nativeResidencyAdvance=controller;
     const includeMud=mudPresentation&&session.field.c.biome==='mangrove';
-    const withTerrainPayloads=proof=>({...proof,resources:{...proof.resources,chunks:proof.resources.chunks.map(withMud)}});
+    const decorate=proof=>({...proof,resources:{...proof.resources,
+      ...(includeMud?{chunks:proof.resources.chunks.map(withMud)}:{}),
+      ...(plantProjection?{nativePlantSuppression:plantProjection.suppression}:{})}});
+    const decorated=includeMud||plantProjection;
     let receipt,added=false,needsPublication=false;
     try{
       receipt=await nativeProduction?.quiesce();
@@ -714,16 +717,20 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       // command was waiting. Publish that source before asking Surface to
       // capture a new terrain ticket that must retain the acquired binding.
       needsPublication=nativeProduction?.status().last?.publicationSequence===sequence;
-      if(!needsPublication&&!planner.nativeWorldResourceBoundary())added=addResidentChunk(key);
+      if(!needsPublication&&addWithoutWorld&&!planner.nativeWorldResourceBoundary())added=addWithoutWorld();
       else if(!needsPublication){
-        const result=await planner.mutateNativeWorldAfterGpuQuiescence({mutation:{type:'addChunk',cx,cz},
+        const result=await planner.mutateNativeWorldAfterGpuQuiescence({mutation:prepareMutation(),
           getPublication:()=>nativeIntentControl,signal:controller.signal,prepareResources:async options=>{
-            const prepared=await prepareNativeTerrainResources(includeMud?withTerrainPayloads(options):options);
+            const prepared=await prepareNativeTerrainResources(decorated?decorate(options):options);
             if(!prepared?.preparedWorldBoundary){
               prepared?.abort?.();
               throw Error('Native terrain addition requires a retained command packet');
             }
-            return includeMud?{...prepared,commit:proof=>prepared.commit(withTerrainPayloads(proof))}:prepared;
+            return decorated?{...prepared,commit(proof){
+              if(prepared.commit(decorate(proof))!==true)return false;
+              plantProjection?.project();
+              return true;
+            }}:prepared;
           }});
         if(result.status!=='committed')throw Error('Native terrain addition '+result.status+(result.error?': '+result.error:''));
         added=true;
@@ -2078,7 +2085,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      restoringFarmFlight=false;
     }
     const nativeBoundaryPending=pendingNativeWorldResources.length>0||lastNative?.publicationSequence===sequence;
-    let value=null,rejection=null,stepsExecuted=null,motionTrace=null,worldMotionTrace=null,motionTopologyBefore=null;const eventBoundaries=captureHistoricalEvents&&command.kind==='advance'?createHistoricalEventBoundaryCapture(game):null,commandLoadedChunks=[],previousTrackedActor=trackedActor,wasSuspended=game.pauses.length>0||!!game.result,clockCapture=command.captureClockSegments===true?{version:1,start:game.elapsed,end:game.elapsed,startPauses:[...game.pauses],endPauses:null,complete:true,segments:[]}:null;
+    let value=null,rejection=null,plantPlacementRegions=null,plantTerrainRetry=null,stepsExecuted=null,motionTrace=null,worldMotionTrace=null,motionTopologyBefore=null;const eventBoundaries=captureHistoricalEvents&&command.kind==='advance'?createHistoricalEventBoundaryCapture(game):null,commandLoadedChunks=[],previousTrackedActor=trackedActor,wasSuspended=game.pauses.length>0||!!game.result,clockCapture=command.captureClockSegments===true?{version:1,start:game.elapsed,end:game.elapsed,startPauses:[...game.pauses],endPauses:null,complete:true,segments:[]}:null;
     // trackIncome([]) can repair a stale day even when the game is paused.
     // A native owner may commit Game changes asynchronously, including while
     // paused or waiting for ports. Neither an idle slot nor unchanged terrain
@@ -2232,11 +2239,65 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      rejection=spellRejection(command,command.spell);value=rejection?false:cast(game,command.id,command.spell,command.x,command.z,nav,command.selection??null);
     }else if(command.kind==='plant'){
      if(typeof command.id!=='string'||!command.id||typeof command.species!=='string'||!command.species||!Number.isFinite(command.x)||!Number.isFinite(command.z)||command.nearTouch!==undefined&&typeof command.nearTouch!=='boolean')throw TypeError('Invalid plant command');
-     let target={x:command.x,z:command.z};
-     try{target=withResidentChunks(()=>command.nearTouch?plantTouchTarget(game,target,nav):target,commandLoadedChunks);withResidentChunks(()=>validatePlant(game,target.x,target.z,nav),commandLoadedChunks);}catch(error){if(!(error instanceof PlantPlacementError))throw error;rejection=error.message;}
+     const point={x:command.x,z:command.z},resolveTarget=()=>command.nearTouch?plantTouchTarget(game,point,nav):point;
+     let target,placement;
      const duplicate=game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id);
+     const requirePrepared=planner.nativeWorldResourceBoundary()!==null||!!nativeProduction?.status().active;
+     if(requirePrepared&&duplicate){value=false;return publishResult();}
+     try{
+      target=withResidentChunks(resolveTarget,commandLoadedChunks,requirePrepared);
+      placement=withResidentChunks(()=>validatePlant(game,target.x,target.z,nav),commandLoadedChunks,requirePrepared);
+     }catch(error){
+      if(requirePrepared&&error instanceof SpatialChunkUnavailable){
+       const keys=[...new Set(error.missing.map(({cx,cz})=>`${cx},${cz}`))];
+       const missing=keys.filter(key=>!loaded.has(key));
+       if(missing.length&&missing.length<=64){
+        plantPlacementRegions=missing;
+        return publishResult();
+       }
+       rejection='El terreno de este cultivo aún no está disponible';
+      }else if(error instanceof PlantPlacementError)rejection=error.message;
+      else throw error;
+     }
      if(!rejection&&!duplicate&&!permission(game,'plant'))rejection='Esta acción no está disponible ahora';
      if(!rejection&&!duplicate)try{validatePlantPurchase(game,command.species);}catch(error){if(error?.code!=='hiring-reserve'&&error?.message!=='Cultivo desconocido')throw error;rejection=error.message;}
+     if(requirePrepared&&!rejection&&placement.check.suppress?.length){
+      if(nativeStructurePreparation){plantTerrainRetry='owner';return publishResult();}
+      const suppression=placement.check.suppress;
+      const crop=projectNewPlant(game,command.species,target.x,target.z,placement.center.id),cropStamp=JSON.stringify(crop);
+      return admitNativeTerrainMutation(()=>{
+       const selected=resolveTarget();
+       if(selected.x!==target.x||selected.z!==target.z||!permission(game,'plant'))throw Error('Native plant placement changed before preparation');
+       const current=validatePlant(game,selected.x,selected.z,nav);
+       validatePlantPurchase(game,command.species);
+       if(current.center!==placement.center||JSON.stringify(current.check.suppress)!==JSON.stringify(suppression)||
+          JSON.stringify(projectNewPlant(game,command.species,selected.x,selected.z,current.center.id))!==cropStamp)
+        throw Error('Native plant suppression changed before preparation');
+       const records=[...new Set([...session.suppressed,...suppression])].map(id=>{
+        const [group,gx,gz]=id.split(':').slice(1).map(Number);
+        return {group,gx,gz};
+       });
+       return {type:'restoreRemovedProps',records};
+      },(added,needsPublication)=>{
+       if(needsPublication){plantTerrainRetry='projection';return publishResult();}
+       if(!added||value!==true)throw Error('Native plant suppressions were not acquired');
+       return publishResult();
+      },{plantProjection:{suppression:{version:1,commandId:command.id,props:suppression,crop},project(){
+       const adopt=session.prepareNativePropSuppressionAdoption(suppression);
+       let adopted=false;
+       const preparedNav=Object.assign(Object.create(nav),{
+        placement:(x,z,radius)=>x===target.x&&z===target.z&&radius===.4?placement.check:nav.placement(x,z,radius),
+        syncCropPlacement(next,removed){
+         if(adopted||removed!==suppression)throw Error('Native plant suppression lost its owner');
+         adopt(next.suppressed);adopted=true;
+         return nav.syncCropPlacement(next,removed);
+        }
+       });
+       value=plant(game,command.id,command.species,target.x,target.z,preparedNav);
+       if(value!==true||!adopted||JSON.stringify(game.plants.at(-1))!==cropStamp)
+        throw Error('Native plant suppression was not adopted');
+      }}});
+     }
      value=rejection?false:plant(game,command.id,command.species,target.x,target.z,nav);
     }else if(command.kind==='microSchedule'){
      const keys=['rng','cooldown','eventCooldowns','ignored','history','negativeTimes'];if(!command.schedule||typeof command.schedule!=='object'||Array.isArray(command.schedule)||Object.keys(command.schedule).length!==keys.length||keys.some(key=>!Object.hasOwn(command.schedule,key)))throw TypeError('Invalid microevent schedule');
@@ -2325,12 +2386,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }else if(command.kind==='addChunk'){
      const [cx,cz]=parseSimulationChunkKey(command.key);
      if(loaded.has(command.key))value=false;
-     else if(planner.nativeWorldResourceBoundary()||nativeProduction?.status().active)return admitResidentChunk(command.key,cx,cz,(added,needsPublication)=>{
+     else if(planner.nativeWorldResourceBoundary()||nativeProduction?.status().active)return admitNativeTerrainMutation(()=>({type:'addChunk',cx,cz}),(added,needsPublication)=>{
       value=added;
       const result=publishResult();
       if(needsPublication)result.deferredTerrainChunk=command.key;
       return result;
-     });
+     },{addWithoutWorld:()=>addResidentChunk(command.key)});
      else value=addResidentChunk(command.key);
     }else if(command.kind==='removeWall'){
      if(typeof command.id!=='string'||!command.id||typeof command.targetId!=='string'||!command.targetId)throw TypeError('Invalid wall removal command');
@@ -2347,7 +2408,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     function publishResult(){
      admitPendingNativeBirths();planner.flushNativeIntentControl();
      const tutorialOnly=['tutorialStart','tutorialCommand','tutorialActionPause','tutorialGuideTarget'].includes(command.kind),suspensionChanged=wasSuspended!==(game.pauses.length>0||!!game.result);
-    const invalidated=previousTrackedActor&&command.kind!=='advance'&&!['snapshot','setNavigationView','raidCameraFocus','previewVillage'].includes(command.kind)&&(command.kind!=='trackPathMotion'||value===true)&&(!tutorialOnly||suspensionChanged);
+    const invalidated=previousTrackedActor&&!plantPlacementRegions&&!plantTerrainRetry&&command.kind!=='advance'&&!['snapshot','setNavigationView','raidCameraFocus','previewVillage'].includes(command.kind)&&(command.kind!=='trackPathMotion'||value===true)&&(!tutorialOnly||suspensionChanged);
     // Until event-level dependencies and continuous contacts are certified,
     // stop at the beginning of an affected batch rather than extrapolating
     // through an event, an untimed segment or an unobserved displacement.
@@ -2408,6 +2469,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     // The corridor in a disk checkpoint is needed for cold restoration. The
     // live actor still belongs to the current admission and keeps its pose.
     if(snapshotState!==game)result.liveSnapshot=serializeConfirmedState(game);
+    if(plantPlacementRegions)result.plantPlacementRegions=plantPlacementRegions;
+    if(plantTerrainRetry)result.plantTerrainRetry=plantTerrainRetry;
     if(tutorial)result.tutorialUpdate=tutorial.updateStatus(projectedPaths?JSON.stringify(game):result.liveSnapshot??result.snapshot);if(pendingNativeWorldResources.length){result.nativeWorldResources=pendingNativeWorldResources;pendingNativeWorldResources=[];}hasPublishedSnapshot=true;nativeProduction?.wake();return result;
     }
    },

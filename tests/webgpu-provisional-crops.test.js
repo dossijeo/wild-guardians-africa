@@ -9,3 +9,26 @@ test('matched events release capacity and do not saturate a long game',()=>{cons
 test('failed previews reconcile in either channel order without accumulating history',()=>{const p=createWebGpuProvisionalCrops({capacity:2});for(let i=0;i<300;i++){const id='c'+i,target='p'+i,event={type:'CropPlaced',commandId:id,targetId:target};if(i%3===0){p.abandon(id);p.confirm(id,target);p.visible([],[event]);}else if(i%3===1){p.visible([],[event]);p.abandon(id);p.confirm(id,target);}else{p.abandon(id);p.visible([],[event]);p.confirm(id,target);}}assert.equal(p.saturated,false);assert.equal(p.size,0);p.begin('next','maiz',1,2);assert.equal(p.size,1);});
 test('recovery replay ignores unpaired placements because the old preview cannot arrive',()=>{const p=createWebGpuProvisionalCrops({capacity:2});for(let i=0;i<300;i++)p.visible([],[{type:'CropPlaced',commandId:'c'+i,targetId:'p'+i}],{ignoreUnmatched:true});assert.equal(p.saturated,false);p.begin('next','maiz',1,2);assert.equal(p.size,1);});
 test('rejected failed previews release their bounded records',()=>{const p=createWebGpuProvisionalCrops({capacity:1});for(let i=0;i<300;i++){p.abandon('c'+i);p.reject('c'+i);}assert.equal(p.saturated,false);p.begin('next','maiz',1,2);assert.equal(p.size,1);});
+
+
+test('a prepared crop stays at its confirmed position during and after terrain notification',()=>{
+ const previews=createWebGpuProvisionalCrops(),crop={id:'plant-20',species:'maiz',x:2,z:1,alive:true,growth:0};
+ const event={type:'CropPlaced',commandId:'buy-one',targetId:crop.id};
+ previews.begin(event.commandId,crop.species,1,2);
+ assert.equal(previews.visible([])[0].id,'provisional-buy-one');
+ previews.confirm(event.commandId,crop.id);
+ assert.deepEqual(previews.visible([crop],[],{exactPlacement:event}),[crop]);
+ assert.equal(previews.size,1);
+ assert.deepEqual(previews.visible([crop],[{...event}],{exactPlacement:event}),[crop]);
+ assert.equal(previews.size,0);
+ assert.equal(previews.needsFrameUpdate,false);
+ assert.equal(previews.confirm(event.commandId,crop.id),false);
+});
+
+test('a late preview cannot duplicate an already drawn prepared crop',()=>{
+ const previews=createWebGpuProvisionalCrops(),crop={id:'plant-20',species:'maiz',x:2,z:1,alive:true,growth:0};
+ const event={type:'CropPlaced',commandId:'buy-one',targetId:crop.id};
+ assert.deepEqual(previews.visible([crop],[event],{exactPlacement:event}),[crop]);
+ assert.equal(previews.begin(event.commandId,crop.species,1,2),false);
+ assert.deepEqual(previews.visible([crop]),[crop]);
+});
