@@ -664,33 +664,38 @@ test('the first paid hire in Savanna completes watering through Task14 and Actio
 
 test('a paid Savanna worker stops acquired Farm23 at the exact task boundary',async()=>{
  const opening=await createSpatialCampaignOpening();
- const {state,nav}=opening;
- try{
-  state.tutorial.step='plant';
-  const center=state.structures.find(s=>s.kind==='center');
-  assert(plant(state,'first-native-crop','platano',center.x+4,center.z-7,nav));
- }finally{opening.dispose();}
+ const {state}=opening;
+ const center=state.structures.find(s=>s.kind==='center');
+ const crop={kind:'plant',id:'first-native-crop',species:'platano',x:center.x+4,z:center.z-7};
+ state.tutorial.step='done';
+ opening.dispose();
  let releaseStop;
  const held=new Promise(resolve=>releaseStop=resolve),receipts=new Map();
- const f=await nativeProductionAuthority(state,{nativeWorkerLifecycle:true,
+ const chunkKeys=Array.from({length:15},(_,i)=>`${i%5-1},${Math.floor(i/5)-1}`);
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,
   onReady:record=>record.kind==='farm-arrival-stop'?held:undefined,
   onCommit:(record,receipt)=>receipts.set(record,receipt)});
  try{
   f.command({kind:'setNavigationView',view:{bounds:[24,-48,144,48],eye:{x:76,z:30},target:{x:75,z:-4}}});
-  f.command({kind:'openInitialHiring'});
+  f.command({kind:'pause',reason:'hiring'});
   const hire={kind:'hire',id:'savanna-moving-hire',selection:{youngMale:1}};
   f.command(hire);
   const advance=async()=>{
    const p=await f.command({kind:'advance',seconds:.05,steps:10,nightFastForward:false});
-   for(const key of p.residency?.missing??[])f.command({kind:'addChunk',key});
+   assert.deepEqual(p.residency?.missing??[],[]);
    for(let i=0;i<6;i++)await f.present();
    assert.deepEqual(f.faults,[]);
    return JSON.parse(p.snapshot);
   };
   const find=kind=>f.records.find(row=>row.kind===kind);
+  for(let i=0;i<12&&!find('farm-arrival')?.committed;i++)await advance();
+  assert.equal(find('farm-arrival')?.committed,true);
+  const planted=await f.command(crop);
+  assert.equal(planted.value,true,planted.rejection);
+  const cropId=planted.events.find(event=>event.type==='CropPlaced').targetId;
   for(let i=0;i<30&&!find('farm-arrival-stop')?.packet;i++)await advance();
   const farm=find('farm-arrival'),stop=find('farm-arrival-stop');
-  assert(farm?.committed&&stop?.packet);
+  assert(farm?.committed&&stop?.packet,JSON.stringify({records:f.records.map(({kind,committed})=>({kind,committed})),worker:f.snapshot().workers[0],production:f.authority.nativeIntentProductionStatus()}));
   assert.equal(farm.resources.bodyId,1);
   const prepared=stop.resources.worldBoundary,source=stop.resources.nativeStop.sourceRoute,pose=stop.resources.routeEffects.rows.subarray(8);
   assert.equal(pose[7],prepared.effectiveTime);
@@ -712,7 +717,7 @@ test('a paid Savanna worker stops acquired Farm23 at the exact task boundary',as
   const task=find('task-start');
   assert(task?.committed);
   assert.equal(task.resources.bodyId,1);
-  assert.equal(task.resources.targetId,Number(state.plants[0].id.split('-').at(-1)));
+  assert.equal(task.resources.targetId,Number(cropId.split('-').at(-1)));
   const moved=(await advance()).workers[0];
   assert.equal(moved.nativeRouteAdmission,'native-task');
   assert(moved.walkPhase>final[10]);
