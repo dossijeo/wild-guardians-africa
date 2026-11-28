@@ -87,11 +87,12 @@ test('WebGPU-promoted Uint32 indices still represent the same canonical native t
 
 for(const wet of [false,true])test(`the original Farm rig transfers ${wet?'ground and water':'ground'} support only with an equivalent published terrain batch`,async()=>{
  const farm=await nativeFarmArrivalGraphicsFixture(),core=farm.session.core;
+ const wetRectangle=(x0,z0,x1,z1)=>[x0,20,z0,x0,20,z1,x1,20,z0,x1,20,z0,x0,20,z1,x1,20,z1];
  let terrain,support,armed;
  try{
   assert.ok(core.selectChunk(0,0)>=0);
   const original=core.chunkPayload();original.instances=Array.from({length:20},()=>[]);
-  if(wet)original.water=new Float32Array([-24,20,-24,-24,20,24,24,20,-24,24,20,-24,-24,20,24,24,20,24]);
+  if(wet)original.water=new Float32Array(wetRectangle(-24,-24,24,24));
   terrain=await fixture({initialPayload:original,scene:farm.scene});
   support=createConfirmedTerrainSupport({residency:terrain.residency,biome:wet?'gran-canon':'desierto'});
   const proof=support.prepareNativeFarmArrivalProposal(farm.proposal,{terrainManifest:{epoch:'e',chunks:[{cx:0,cz:0,revision:1}]}});
@@ -116,10 +117,23 @@ for(const wet of [false,true])test(`the original Farm rig transfers ${wet?'groun
    const loweredWater=structuredClone(original);
    for(let i=1;i<loweredWater.water.length;i+=3)loweredWater.water[i]-=.5;
    await assert.rejects(prepare(loweredWater),/changes an admitted route support/);
+   // The endpoints stay wet, but the candidate opens a dry band inside one
+   // terrain piece. A check of only endpoint heights would admit it.
+   const a=interior.x0,b=interior.x1;
+   assert.notEqual(a,b);
+   const left=Math.min(a,b)+Math.abs(b-a)*.4,right=Math.min(a,b)+Math.abs(b-a)*.6;
+   const gapped=structuredClone(original);
+   gapped.water=new Float32Array([...wetRectangle(-24,-24,left,24),...wetRectangle(right,-24,24,24)]);
+   await assert.rejects(prepare(gapped),/changes an admitted route support/);
    assert.ok(valid());
   }
 
   const equivalent=structuredClone(original);equivalent.terrain.positions[1]+=2;
+  if(wet){
+   assert.ok(proof.actor.segments.every(part=>Math.min(part.x0,part.x1)>-23));
+   equivalent.water=new Float32Array(wetRectangle(-23,-24,24,24));
+   assert.notDeepEqual(equivalent.water,original.water);
+  }
   // Replicate the backend's promotion during ticket compilation, after the
   // dependency has certified the unpublished mesh.
   terrain.admission.prepareTicket=async object=>{

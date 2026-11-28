@@ -13,23 +13,39 @@ import {preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
 import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-session.js';
 import {applySpatialState} from '../src/world/wild-engine/spatial-state.js';
 import {createSpatialWorld} from '../src/world/wild-engine/spatial-world.js';
+import {usesWadingWorkerTerrain} from '../src/world/wild-engine/spatial-movement-profiles.js';
+import {NATIVE_ROUTE_PRESENTATION_WIDTH} from '../src/world/native-route-presentation.js';
+import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
 
 const load = path => readFileSync(new URL(path, import.meta.url));
 const module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
 
-for(const {biome,cold,site,missingKey,moving} of [
+for(const {biome,cold,site,missingKey,moving,seed=712,wadingBounds} of [
   {biome:'desierto',cold:false,site:[95,44]},
   {biome:'desierto',cold:true,site:[95,44],missingKey:'2,1'},
   {biome:'sabana',cold:false,site:[138,-66]},
   {biome:'sabana',cold:false,site:[138,-66],moving:true},
   {biome:'volcanes',cold:false,site:[53,30],moving:true},
   {biome:'gran-rio',cold:false,site:[43,-20],moving:true},
-])test(`a paid native village uses the retained batch in ${biome} from ${cold?'cold':'resident'} terrain${moving?' during Farm arrival':''}`, async () => {
+  {biome:'gran-canon',cold:false,site:[-121,131],moving:true,wadingBounds:[-216,24,120,216]},
+  {biome:'manglares',cold:false,site:[34,-4],moving:true,seed:123,wadingBounds:[-24,-72,168,72]},
+])test(`a paid native village uses the retained batch in ${biome} from ${cold?'cold':'resident'} terrain${moving?' during Farm arrival':''}`, async t => {
   const payload = JSON.parse(load('../public/content/villages.json')).find(row => row.id === 'mapungubwe');
   const session = 'village-preview-residency';
-  const {initial} = await prepareFreshWorkerBootstrapFromOptions(module,
-    {seed:712, biome, culture:payload.id, slotId:session}, payload);
-  const inland=biome==='volcanes'||biome==='gran-rio';
+  const wading=usesWadingWorkerTerrain(biome),inland=biome==='volcanes'||biome==='gran-rio';
+  let initial;
+  if(wading){
+    const opening=await createSpatialCampaignOpening({seed,biome,culture:payload.id,slotId:session,
+      ...(biome==='manglares'?{mangroveNetwork:true,mangroveSettlementVersion:2}:{})});
+    try{
+      const {state,nav,session}=opening,{x,z}=state.villages[0].entry;
+      const bounds=wadingBounds;
+      nav.setActiveBounds(bounds);
+      initial={snapshot:serialize(state),chunkKeys:session.core.captureResidentChunks().keys,
+        navigationView:{bounds,eye:{x:x+4,z:z+10},target:{x,z}}};
+    }finally{await opening.dispose();}
+  }else ({initial}=await prepareFreshWorkerBootstrapFromOptions(module,
+    {seed, biome, culture:payload.id, slotId:session}, payload));
   const residents=biome==='sabana'||inland?Array.from({length:49},(_,i)=>`${i%7-(inland?1:0)},${Math.floor(i/7)-3}`):initial.chunkKeys;
   const {port1, port2} = new MessageChannel();
   const producer = createTerrainPublication({port:port1, session, epoch:session, retainRevisions:true});
@@ -92,13 +108,15 @@ for(const {biome,cold,site,missingKey,moving} of [
     const bounds=inland?[-72,-168,264,168]:biome==='sabana'?[-24,-120,300,168]:initial.navigationView.bounds;
     await command({kind:'setNavigationView',view:{...initial.navigationView,bounds}});
     for (let i=0; i<26; i++) await command({kind:'advance', seconds:.05, steps:1, nightFastForward:false});
-    const placement = {kind:'placeStructure', id:'village-query-source-center',
-      structure:{kind:'center', x:83.00000011278749, z:2.0645394727125677e-7, yaw:0}};
-    await settle(authority.authority.prepareNativeStructureCommand(placement));
-    const paid = await settle(authority.structureCommand(placement));
-    assert.equal(paid.value, true, paid.rejection);
-    await settle(authority.authority.finishNativeStructureCommand(placement));
-    await apply(paid);
+    if(!wading){
+      const placement = {kind:'placeStructure', id:'village-query-source-center',
+        structure:{kind:'center', x:83.00000011278749, z:2.0645394727125677e-7, yaw:0}};
+      await settle(authority.authority.prepareNativeStructureCommand(placement));
+      const paid = await settle(authority.structureCommand(placement));
+      assert.equal(paid.value, true, paid.rejection);
+      await settle(authority.authority.finishNativeStructureCommand(placement));
+      await apply(paid);
+    }
 
     const terrain={visualTerrain:true,visualRecoveryOnly:true};
     const advance=()=>command({kind:'advance',seconds:.05,steps:1,nightFastForward:false,...terrain});
@@ -135,6 +153,7 @@ for(const {biome,cold,site,missingKey,moving} of [
     }
     const beforePurchase=await command({kind:'snapshot',nativeAuthorityCheckpoint:true,...terrain});
     const priorDraw=authority.host.inspect().nativeRouteFrame;
+    const priorTerrain=wading?new Map(liveTerrain):null;
     const rejected=await command(purchase);
     assert.equal(rejected.value,false);
     assert.match(rejected.rejection,/participant rejected/);
@@ -161,7 +180,7 @@ for(const {biome,cold,site,missingKey,moving} of [
     assert.equal(after.villages.length,before.villages.length+1);
     assert.equal(BigInt(before.ledger.balance.n)-BigInt(after.ledger.balance.n),50000n);
     if(!moving)assert.equal(before.ledger.balance.n,'199200');
-    assert.equal(nativeAfter.settlements.length,nativeBefore.settlements.length+1);
+    assert.equal(nativeAfter.settlements.length,nativeBefore.settlements.length+(wading?8:1));
     assert.equal(nativeAfter.polygons.length,nativeBefore.polygons.length+8);
     assert.equal(nativeAfter.removedProps.length,nativeBefore.removedProps.length+draft.value.suppress.length);
     if(biome!=='desierto'){
@@ -197,13 +216,31 @@ for(const {biome,cold,site,missingKey,moving} of [
       const advanced=deserialize((await advance()).snapshot).workers[0];
       assert.equal(advanced.nativeRouteAdmission,'native-farm-arrival');
       assert.equal(advanced.id,after.workers[0].id);
-      assert.ok(advanced.x>after.workers[0].x);
+      if(wading)assert.notDeepEqual([advanced.x,advanced.z],[after.workers[0].x,after.workers[0].z]);
+      else assert.ok(advanced.x>after.workers[0].x);
       assert.ok(advanced.walkPhase>after.workers[0].walkPhase);
       assert.equal(authority.records.filter(record=>record.kind==='farm-arrival').length,1);
 
-      if(inland){
+      if(wading){
+        const {rows}=authority.records.find(record=>record.kind==='farm-arrival').resources;
+        const farmChunks=new Set();
+        for(let i=0;i<rows.length;i+=NATIVE_ROUTE_PRESENTATION_WIDTH)
+          farmChunks.add(`${Math.floor((rows[i+1]+24)/48)},${Math.floor((rows[i+2]+24)/48)}`);
+        const acquiredChunks=receipt.chunks.map(({cx,cz})=>`${cx},${cz}`);
+        const common=acquiredChunks.filter(key=>farmChunks.has(key));
+        assert.ok(common.length>0,'the purchase replaced resident regions used by Farm');
+        const changedWater=acquiredChunks.filter(key=>{
+          const a=priorTerrain.get(key)?.water,b=liveTerrain.get(key)?.water;
+          return a?.length!==b?.length||a?.some((value,index)=>value!==b[index]);
+        });
+        if(biome==='manglares')assert.ok(changedWater.includes('0,0'),'the purchase changes the actual estuary mesh');
+        assert.equal(changedWater.some(key=>farmChunks.has(key)),false);
+        t.diagnostic(JSON.stringify({biome,seed,site,farmChunks:[...farmChunks],common,changedWater}));
+      }
+      if(inland||wading){
         let arrived=advanced;
-        for(let i=0;i<85&&arrived.nativeRouteAdmission!=='native-idle';i++){
+        const steps=wading?Math.ceil((farmReference.endTime-final.elapsed)/.5)+15:85;
+        for(let i=0;i<steps&&arrived.nativeRouteAdmission!=='native-idle';i++){
           const next=await command({kind:'advance',seconds:.5,steps:1,nightFastForward:false,...terrain});
           arrived=deserialize(next.snapshot).workers[0];
         }
@@ -235,9 +272,11 @@ for(const {biome,cold,site,missingKey,moving} of [
         assert.notEqual(restoredBinding.reference.worldBoundary.authorityEpoch,farmReference.worldBoundary.authorityEpoch);
         const continued=restored.advance().workers[0];
         assert.equal(continued.id,saved.id);
-        assert.ok(continued.x>saved.x&&continued.walkPhase>saved.walkPhase,
-          `Restored worker at ${continued.x}, cutoff at ${saved.x}`);
-        assert.equal(continued.heading,saved.heading);
+        if(wading)assert.notDeepEqual([continued.x,continued.z],[saved.x,saved.z]);
+        else assert.ok(continued.x>saved.x, `Restored worker at ${continued.x}, cutoff at ${saved.x}`);
+        assert.ok(continued.walkPhase>saved.walkPhase);
+        if(wading)assert.ok(Math.abs(continued.heading-saved.heading)<1e-12);
+        else assert.equal(continued.heading,saved.heading);
         assert.deepEqual([...restored.errors,...restored.faults],[]);
       }finally{release();await restored.close();}
     }

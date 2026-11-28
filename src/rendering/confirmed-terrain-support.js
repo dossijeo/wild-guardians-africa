@@ -110,6 +110,7 @@ export function createConfirmedTerrainSupport({residency,biome,maxPieces=16384,m
   const declared=new Set();for(const chunk of manifest.chunks){if(!Number.isSafeInteger(chunk?.cx)||!Number.isSafeInteger(chunk.cz)||!Number.isSafeInteger(chunk.revision)||chunk.revision<1)return null;const key=chunk.cx+','+chunk.cz;if(declared.has(key))return null;declared.add(key);}
   const manifestKeys=declared,used=new Map(),samples=new Map(),actors=[],ids=new Set(),supportPoints=retainReplacement?new Map():null;let count=0,sourceSegments=0;
   const waters=waterSupport?new WeakMap():null;
+  const wetSpans=retainReplacement&&waters?new Map():null;
   const waterAt=entry=>{
    let water=waters.get(entry.mesh);
    if(water===undefined){water=waterSupport.inspect(entry.mesh,entry.cx,entry.cz);if(water)waters.set(entry.mesh,water);}
@@ -155,6 +156,12 @@ export function createConfirmedTerrainSupport({residency,biome,maxPieces=16384,m
     if(water&&!span)return false;
     const floor=span?.wet?water.floor:-Infinity;
     if(Math.abs(Math.max(y0,floor)-from.height)>heightTolerance||Math.abs(Math.max(y1,floor)-to.height)>heightTolerance)return false;
+    if(water&&wetSpans){
+     const key=`${entry.cx},${entry.cz}`;
+     let spans=wetSpans.get(key);
+     if(!spans){spans=[];wetSpans.set(key,spans);}
+     spans.push({a,b,y0,y1,floor});
+    }
     if(span?.cut!=null){
      const t=span.cut,at=a.at+(b.at-a.at)*t,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
      if(++count>maxPieces||at<=a.at||at>=b.at)return false;
@@ -185,16 +192,27 @@ export function createConfirmedTerrainSupport({residency,biome,maxPieces=16384,m
     if(mesh===entry.mesh)continue;
     const replacement=inspect(mesh,cx,cz);
     if(!replacement)return null;
-    if(waters?.has(entry.mesh)){
-     const prospective=waterSupport.inspect(mesh,cx,cz);
-     if(!prospective||!equivalentWorkerWater(waters.get(entry.mesh),prospective))return null;
-     waters.set(mesh,prospective);
-    }
     surface.install({cx,cz,terrain:{positions:replacement.positionArray}});
     // The route is split at every triangle edge. Holding both endpoint
     // heights in each incident triangle preserves its full 3D interpolation.
     const points=supportPoints.get(key);
     if(!points?.size||[...points.values()].some(({x,z,height})=>surface.surfaceInChunk(cx,cz,x,z)!==height))return null;
+    if(waters?.has(entry.mesh)){
+     const prior=waters.get(entry.mesh),prospective=waterSupport.inspect(mesh,cx,cz);
+     if(!prospective)return null;
+     if(!equivalentWorkerWater(prior,prospective)){
+      // Check both sides of chunk seams, then certify the whole low part of
+      // every incident terrain span. A dry gap can hide between wet endpoints.
+      for(const {x,z,height} of points.values()){
+       if(workerWaterHeight(prior,x,z,height)!==workerWaterHeight(prospective,x,z,height))return null;
+      }
+      for(const {a,b,y0,y1,floor} of wetSpans.get(key)??[]){
+       const span=workerWaterCut(prospective,a,b,y0,y1);
+       if(!span||(span.wet?prospective.floor:-Infinity)!==floor)return null;
+      }
+     }
+     waters.set(mesh,prospective);
+    }
     changes.push({entry,replacement});
    }
    if(!changes.length)return null;
