@@ -92,6 +92,9 @@ export function createSpatialShieldMirror(core){
   function captureOwners(){
     return [...installed].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([spellId,record])=>({spellId,polygonId:record.polygonId}));
   }
+  function adoptBootstrapIds(remap){
+    for(const record of installed.values())record.polygonId=remap.get(record.polygonId);
+  }
   function prepareBootstrap(actual,expected){
     const saved=expected.spatialState,actualOwners=captureOwners();
     validateSpatialShieldOwners(actualOwners,actual);
@@ -134,7 +137,7 @@ export function createSpatialShieldMirror(core){
     return {polygons,adopt(){for(const [id,record] of records)installed.set(id,record);}};
   }
   return {sync,clear,revision:()=>revision,polygonId:id=>installed.get(id)?.polygonId??null,
-    captureOwners,prepareBootstrap,
+    captureOwners,prepareBootstrap,adoptBootstrapIds,
     prepareNativeAdditionAdoption:(shield,receipt)=>prepareNativeAdoption(shield,receipt,false),
     prepareNativeRemovalAdoption:(shield,receipt)=>prepareNativeAdoption(shield,receipt,true)};
 }

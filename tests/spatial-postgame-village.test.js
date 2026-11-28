@@ -10,6 +10,7 @@ import {createSpatialNavigationMovement,SpatialChunkUnavailable} from '../src/wo
 import {centerServicePoint} from '../src/world/centers.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan} from '../src/simulation/isolated-village-preflight.js';
 import {createSimulationAuthority} from '../src/simulation/simulation-authority.js';
+import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 
 const module=new WebAssembly.Module(readFileSync(new URL(
   '../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
@@ -91,6 +92,33 @@ test('a paid native postgame village gets a valid entry and survives reload',asy
       assert.equal(result.value,true);assert.equal(result.snapshot,prepared.snapshot);assert.deepEqual(result.events,prepared.events);
       const replay=authority.execute({sequence:3,kind:'foundVillage',id:'native-second-village',culture:'suajili',...site,payload});assert.equal(replay.value,false);assert.equal(replay.snapshot,result.snapshot);assert.deepEqual(replay.events,[]);
       const wrong=authority.execute({sequence:4,kind:'foundVillage',id:'wrong-culture',culture:'mapungubwe',...site,payload});assert.equal(wrong.value,false);assert.match(wrong.rejection,/cultura de la partida/);assert.equal(wrong.snapshot,result.snapshot);assert.deepEqual(wrong.events,[]);
+      const captured=authority.execute({sequence:5,kind:'snapshot',nativeAuthorityCheckpoint:true});
+      const checkpoint=captured.nativeAuthorityCheckpoint;
+      assert.equal(checkpoint.version,4);
+      const centerOwner=checkpoint.polygonOwners.find(row=>row.kind==='center');
+      const second=deserialize(captured.snapshot).villages[1].id;
+      const buildingOwner=checkpoint.polygonOwners.find(row=>row.kind==='village'&&row.entityId===second);
+      assert(centerOwner.polygonId<buildingOwner.polygonId,'the center already owned the earlier polygon');
+      const saved=deserialize(captured.snapshot);
+      saved.workerNativeAuthorityCheckpoint=checkpoint;
+      saved.workerRaidWaitBindings=captured.raidWaitBindings;
+      const restore=savedNativeAuthorityOptions(serialize(saved));
+      const options={nativeBootstrap:restore.nativeBootstrap,navigationView:restore.navigationView,raidWaitBindings:restore.raidWaitBindings};
+      const reloaded=createSimulationAuthority(module,restore.snapshot,restore.chunkKeys,options);
+      try{
+        assert.equal(reloaded.verifyNativeBootstrap(restore.nativeBootstrap),true);
+        const repeated=reloaded.execute({sequence:1,kind:'foundVillage',id:'native-second-village',culture:'suajili',...site,payload});
+        assert.equal(repeated.value,false);
+        assert.deepEqual(repeated.events,[]);
+        const roundTrip=reloaded.execute({sequence:2,kind:'snapshot',nativeAuthorityCheckpoint:true});
+        assert.deepEqual(roundTrip.nativeAuthorityCheckpoint,checkpoint);
+        assert.equal(roundTrip.snapshot,captured.snapshot);
+      }finally{reloaded.dispose();}
+      const forged=structuredClone(restore.nativeBootstrap);
+      const a=forged.polygonOwners.find(row=>row.polygonId===centerOwner.polygonId);
+      const b=forged.polygonOwners.find(row=>row.polygonId===buildingOwner.polygonId);
+      [a.polygonId,b.polygonId]=[b.polygonId,a.polygonId];
+      assert.throws(()=>createSimulationAuthority(module,restore.snapshot,restore.chunkKeys,{...options,nativeBootstrap:forged}),/polygon footprint differs/);
     }finally{authority.dispose();}
     const siteChunk=`${Math.floor((site.x+24)/48)},${Math.floor((site.z+24)/48)}`;
     const retried=prepareVillageIsolated(module,source,[...loaded.keys()].filter(key=>key!==siteChunk),{id:'native-second-village',culture:'suajili',...site,payload},{bounds:[x-120,z-120,x+120,z+120]});

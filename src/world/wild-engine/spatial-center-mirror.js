@@ -70,5 +70,11 @@ export function createSpatialCenterMirror(core){
       return owner?[[polygonId,owner]]:[];
     }));
   }
-  return {sync,clear,prepareRuinAdoption,preparePlacementAdoption,workCenterOwners,revision:()=>revision,polygonId:id=>installed.get(id)?.polygonId??null};
+  function captureOwners(){
+    return [...installed].map(([entityId,{polygonId}])=>({kind:'center',entityId,polygonId}));
+  }
+  function adoptBootstrapIds(remap){
+    for(const record of installed.values())record.polygonId=remap.get(record.polygonId);
+  }
+  return {sync,clear,prepareRuinAdoption,preparePlacementAdoption,workCenterOwners,captureOwners,adoptBootstrapIds,revision:()=>revision,polygonId:id=>installed.get(id)?.polygonId??null};
 }

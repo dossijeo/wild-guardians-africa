@@ -9,6 +9,7 @@ import {validateSpatialState} from './spatial-state.js';
 import {createSpatialPropMirror} from './spatial-prop-mirror.js';
 import {queryResidentSpatialProps} from './spatial-prop-query.js';
 import {addSpatialVillageBuildings} from './spatial-village-bridge.js';
+import {prepareSpatialPolygonOwnerRestore,sortSpatialPolygonOwners} from './spatial-polygon-owners.js';
 import {spatialStructureBarriers} from './spatial-wall-bridge.js';
 import {gatePortalPoints} from '../gate-passages.js';
 import {WORKER_SPATIAL_PROFILE,ANIMAL_SPATIAL_PROFILES} from './spatial-movement-profiles.js';
@@ -101,23 +102,37 @@ export function createSpatialGameSession(module,state,streamOptions){
   centers.sync(state);shields.sync(state.spells);
   const walls=createSpatialWallMirror(core);
   walls.sync(state.structures);
+  function capturePolygonOwners(){
+    const villageOwners=[];
+    for(const [entityId,buildings] of villages)
+      for(const [buildingKey,polygonId] of buildings)villageOwners.push({kind:'village',entityId,buildingKey,polygonId});
+    return sortSpatialPolygonOwners([...villageOwners,...centers.captureOwners(),
+      ...shields.captureOwners().map(({spellId:entityId,polygonId})=>({kind:'shield',entityId,polygonId}))]);
+  }
   const bootstrap=streamOptions.nativeBootstrap;
   if(bootstrap!=null){
-    if(![1,2,3].includes(bootstrap.version))throw TypeError('Invalid native world bootstrap');
+    if(![1,2,3,4].includes(bootstrap.version))throw TypeError('Invalid native world bootstrap');
     const saved=validateSpatialState(bootstrap.spatialState),actual=core.snapshot(),serialized=JSON.stringify(saved),
       matches=JSON.stringify(actual)===serialized;
     if(bootstrap.version!==1||!matches){
-      const wallPlan=walls.prepareBootstrap(actual,bootstrap,state.structures),shieldPlan=shields.prepareBootstrap(actual,bootstrap);
+      const wallPlan=walls.prepareBootstrap(actual,bootstrap,state.structures);
+      const polygonPlan=bootstrap.version===4?prepareSpatialPolygonOwnerRestore(actual,saved,capturePolygonOwners(),bootstrap.polygonOwners):null;
+      const shieldPlan=polygonPlan?null:shields.prepareBootstrap(actual,bootstrap);
       const authorized={...actual,barriers:wallPlan.barriers,nextBarrierId:saved.nextBarrierId,
-        polygons:shieldPlan.polygons,nextPolygonId:saved.nextPolygonId};
+        polygons:polygonPlan?.polygons??shieldPlan.polygons,nextPolygonId:saved.nextPolygonId};
       if(JSON.stringify(authorized)!==serialized)throw Error('Native world bootstrap reconstruction mismatch');
       // Cold bootstrap owns the only restore. No routes, bodies or graphics
       // have been installed, and both mirrors adopt the IDs from this restore.
-      if(!matches){
-        const selected=core.currentChunk();core.restoreState(authorized,selected.cx,selected.cz,centers.workCenterOwners());
+      if(!matches||polygonPlan&&[...polygonPlan.remap].some(([from,to])=>from!==to)){
+        const selected=core.currentChunk();core.restoreState(authorized,selected.cx,selected.cz,polygonPlan?.nativeCenters??centers.workCenterOwners());
         if(JSON.stringify(core.snapshot())!==serialized)throw Error('Native restored world state mismatch');
       }
-      wallPlan.adopt();shieldPlan.adopt();
+      wallPlan.adopt();
+      if(polygonPlan){
+        const {remap}=polygonPlan;
+        for(const buildings of villages.values())for(const [key,id] of buildings)buildings.set(key,remap.get(id));
+        centers.adoptBootstrapIds(remap);shields.adoptBootstrapIds(remap);
+      }else shieldPlan.adopt();
     }
   }
   const profiles=new Set();
@@ -525,7 +540,7 @@ export function createSpatialGameSession(module,state,streamOptions){
     key=>chunkRevisions.get(key)??0,retainedProps);
   return {get core(){return core;},field,stream,horizonSource,topologySource,routeStamp,publishNativeWorldResources,
     captureWallOwners:walls.captureOwners,wallBarrierIds:walls.barrierIds,routeUnaffectedByWalls,suppressed:props.suppressed,syncState,prepareNativeWallAdditionAdoption:walls.prepareNativeAdditionAdoption,prepareNativeWallRemovalAdoption:walls.prepareNativeRemovalAdoption,
-    centerPolygonId:centers.polygonId,prepareNativeCenterRuinAdoption:centers.prepareRuinAdoption,prepareNativeCenterPlacementAdoption,prepareNativePropSuppressionAdoption:props.prepareSuppressionAdoption,captureShieldOwners:shields.captureOwners,shieldPolygonId:shields.polygonId,prepareNativeShieldAdditionAdoption:shields.prepareNativeAdditionAdoption,prepareNativeShieldRemovalAdoption:shields.prepareNativeRemovalAdoption,
+    centerPolygonId:centers.polygonId,prepareNativeCenterRuinAdoption:centers.prepareRuinAdoption,prepareNativeCenterPlacementAdoption,prepareNativePropSuppressionAdoption:props.prepareSuppressionAdoption,capturePolygonOwners,captureShieldOwners:shields.captureOwners,shieldPolygonId:shields.polygonId,prepareNativeShieldAdditionAdoption:shields.prepareNativeAdditionAdoption,prepareNativeShieldRemovalAdoption:shields.prepareNativeRemovalAdoption,
     routeActor,routeActorNative,routeActorNativeBatch,actorConnectivity,actorSectorRevision,actorRegions,actorEnclosure,actorRegionsBatch,actorCanStand,actorStepClear,
     actorStepClearExceptWalls,
     queryPropsAt,withWallPreview,withWallStatePreview,gateOverlayClear,
