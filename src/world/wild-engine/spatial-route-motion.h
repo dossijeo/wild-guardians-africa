@@ -122,7 +122,7 @@ std::array<double,18> sampleRouteTiming(const RouteSlot& route,double at){
       fraction=span>0?std::clamp((distance-from)/span,0.0,1.0):1;
     x=distance==from?ax:distance==route.distances[segment]?bx:ax+(bx-ax)*fraction;
     z=distance==from?az:distance==route.distances[segment]?bz:az+(bz-az)*fraction;
-    if(span>0)yaw=std::atan2(bx-ax,bz-az);
+    if(span>0&&(!route.preserveOriginYaw||at>route.startTime))yaw=std::atan2(bx-ax,bz-az);
     if(geometricEnd){x=route.points[route.points.size()-2];z=route.points.back();}
   }
   return {x,z,route.motionOffset[0]+distance,route.motionOffset[1]+routeMotionTimeAtDistance(route,distance),yaw,

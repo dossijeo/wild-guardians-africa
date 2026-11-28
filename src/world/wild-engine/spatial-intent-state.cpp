@@ -402,6 +402,7 @@ struct RouteSlot {
   std::vector<double> distances;
   std::vector<RouteHold> holds;
   double originX=0,originZ=0,originYaw=0,startTime=0,speed=0,radius=0;
+  bool preserveOriginYaw=false;
   double departureTime=0;uint64_t waitGate=0;bool gateCandidate=false,workerDrySweep=false,animalAttackSweep=false;
   bool gateAdmitted=false;
   bool resumable=false,suspended=false;

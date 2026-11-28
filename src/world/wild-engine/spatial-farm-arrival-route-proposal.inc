@@ -41,7 +41,7 @@ static int trimFarmArrivalApproach(RouteSlot& route,const NativeFarmArrivalResou
 }
 static int timeFarmArrival(RouteSlot& route,const NativeFarmArrivalResourceRequest& r,double at,int urgent,bool savannaWorker){
  const int result=prepareRouteTiming(route,r.actor,r.x,r.z,at,r.radius,2,urgent,r.runRemaining,true,false,savannaWorker);
- if(result==1){route.originYaw=r.yaw;route.motionOffset[2]=r.runPhase;route.motionOffset[3]=r.walkPhase;route.motionOffset[4]=r.carryPhase;}
+ if(result==1){route.originYaw=r.yaw;route.preserveOriginYaw=true;route.motionOffset[2]=r.runPhase;route.motionOffset[3]=r.walkPhase;route.motionOffset[4]=r.carryPhase;}
  return result;
 }
 static int planFarmArrival(RouteSlot& route,const NativeFarmArrivalResourceRequest& r,double at,int urgent,bool savannaWorker,uint32_t& topology){
@@ -133,6 +133,25 @@ static bool proveFarmArrivalAlternative(IntentState& s,const ActiveIntent& inten
  if(proveGateRouteAdmission(s,intent,next,r.body,body,gates,boundaries,false,nullptr,nullptr,nullptr,nullptr,nullptr,&r)!=1||
     next.gateReservations!=draft.route.gateReservations)return false;
  draft.route=std::move(next);draft.gates=std::move(gates);draft.boundaries=std::move(boundaries);return true;
+}
+
+static void joinFarmArrivalPastStartAnchor(IntentState& s,const ActiveIntent& intent,PendingNativeMotionDraft& draft,const SpatialBodyView& body){
+ const auto& points=draft.route.points;
+ if(!draft.route.gateReservations.empty()||points.size()<4||
+    points[0]!=std::floor(points[0])||points[1]!=std::floor(points[1]))return;
+ const auto& r=*draft.farmArrivalRequestSource;
+ const double dx=points[0]-r.x,dz=points[1]-r.z;
+ if(std::abs(dx)>1||std::abs(dz)>1||dx*(points[2]-r.x)+dz*(points[3]-r.z)>=0)return;
+
+ // The raster connector leads back to a nearby grid node. Try the rest of
+ // the same corridor from the exact pose, including its timed reservations.
+ const int previous=lazy_selected_context(),rejection=s.timingRejection;
+ const auto witness=s.reservationResult;
+ if(previous!=r.profile)spatial_select_nav_profile_index(r.profile);
+ if(!proveFarmArrivalAlternative(s,intent,draft,body,std::vector<float>(points.begin()+2,points.end()))){
+  s.reservationResult=witness;s.timingRejection=rejection;
+ }
+ if(previous!=r.profile)spatial_select_nav_profile_index(previous);
 }
 static bool detourFarmGateApproach(IntentState& s,const ActiveIntent& intent,PendingNativeMotionDraft& draft,const SpatialBodyView& body){
  const auto witness=s.reservationResult;
@@ -245,7 +264,7 @@ static int stageFarmArrivalRoute(double actor,double session,double sourceSequen
   int result=planFarmArrival(d.route,r,s.effectiveTime,int(urgent),savannaWorker,d.topology);if(result!=1)return result;
   SpatialBodyView body;if(!spatialReadBody(d.body,body))return -3;d.gates=s.gates;
   result=proveGateRouteAdmission(s,found->second,d.route,d.body,body,d.gates,d.boundaries,false,nullptr,nullptr,nullptr,nullptr,nullptr,held?nullptr:d.farmArrivalRequestSource.get(),d.farmArrivalHeldBinding.get());
-  if(result==1){if(!held)clearOpposedFarmEgress(s,found->second,d,body);}
+  if(result==1){if(!held){joinFarmArrivalPastStartAnchor(s,found->second,d,body);clearOpposedFarmEgress(s,found->second,d,body);}}
   else if(result!=0||held||!detourFarmGateApproach(s,found->second,d,body))return result;
  }
  const int result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;

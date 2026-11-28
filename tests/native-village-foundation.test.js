@@ -220,8 +220,9 @@ for(const {biome,cold,site,missingKey,moving} of [
         assert.notEqual(restoredBinding.reference.worldBoundary.authorityEpoch,farmReference.worldBoundary.authorityEpoch);
         const continued=restored.advance().workers[0];
         assert.equal(continued.id,saved.id);
-        assert.ok(Math.hypot(continued.x-saved.x,continued.z-saved.z)>0&&continued.walkPhase>saved.walkPhase,
-          JSON.stringify({saved,continued,reference:restoredBinding.reference}));
+        assert.ok(continued.x>saved.x&&continued.walkPhase>saved.walkPhase,
+          `Restored worker at ${continued.x}, cutoff at ${saved.x}`);
+        assert.equal(continued.heading,saved.heading);
         assert.deepEqual([...restored.errors,...restored.faults],[]);
       }finally{release();await restored.close();}
     }

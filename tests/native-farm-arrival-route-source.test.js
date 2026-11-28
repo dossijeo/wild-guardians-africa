@@ -34,6 +34,25 @@ test('an already reached approach remains zero length with the exact double pose
  }finally{f.close();}
 });
 
+test('Farm only skips a backward grid connector when the new first leg clears the body reservations',()=>{
+ const f=fixture({configureState(state,{point}){Object.assign(state.workers[0],point(-5.78,.27));}});
+ try{
+  const {x,z}=f.worker,anchor=[Math.floor(x),Math.floor(z)],next=[anchor[0]+1,anchor[1]];
+  const clear=f.stage();assert.equal(clear.status,1);assert.deepEqual(clear.points.slice(0,2),next);
+  assert.equal(f.w.nav_farm_arrival_route_proposal_cancel(f.w.nav_intent_session(),clear.ticket),1);
+  assert.equal(f.w.spatial_body_upsert(77,x+.46,z-.16,.02,0,1),1);
+  const segmentClear=(a,b)=>f.w.spatial_body_segment_clear(1,...a,...b,-1);
+  assert.equal(segmentClear([x,z],next),0);
+  assert.equal(segmentClear([x,z],anchor),1);
+  assert.equal(segmentClear(anchor,next),1);
+  const blocked=f.stage();assert.equal(blocked.status,1);
+  assert.deepEqual(blocked.points,[...anchor,...clear.points]);
+  assert.equal(f.commit(blocked),1);
+  f.move(.05);
+  assert(f.body(1).x<x);
+ }finally{f.close();}
+});
+
 test('a worker occupying the exact service point does not block the clear two-metre arrival zone',()=>{
  const f=fixture();try{const g=f.requestSource.goal;assert.equal(f.w.spatial_body_upsert(77,g.x,g.z,.28,0,1),1);const p=f.stage();assert.equal(p.status,1,JSON.stringify(p));assert(Math.hypot(p.points.at(-2)-g.x,p.points.at(-1)-g.z)>1.99);assert.equal(f.commit(p),1);f.move(p.header[11]+.1-f.state.elapsed);assert.equal(f.execution()[18],1);assert(Math.hypot(f.body(1).x-g.x,f.body(1).z-g.z)>1.99);}finally{f.close();}
 });

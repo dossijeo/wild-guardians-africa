@@ -1,0 +1,51 @@
+{
+  "integrationBase": "859e038389f741c05a58bd06aa1aa238f817359b",
+  "scope": "Cold restore of the same version 4 Sabana 712 save with two resident villages and one moving Farm23. Edge ran the actual Hosted authority, Preparer and Draw on NVIDIA Turing.",
+  "heldReadyWallMs": 150,
+  "saved": {
+    "worker": "worker-4",
+    "person": "person-3",
+    "elapsed": 1.5500000000000012,
+    "pose": [60.27, 0],
+    "heading": 1.5707963267948966,
+    "walkPhase": 0.37500000000000033
+  },
+  "comparison": {
+    "firstWaypointsBefore": [[60, 0], [61, 0], [62, 0]],
+    "firstWaypointsAfter": [[61, 0], [62, 0], [63, 0]],
+    "poseAfterFirstTwoStepsBefore": [60.162000000000006, 0],
+    "poseAfterFirstTwoStepsAfter": [60.378, 0],
+    "headingAfterFirstTwoStepsBefore": -1.5707963267948966,
+    "headingAfterFirstTwoStepsAfter": 1.5707963267948966,
+    "walkPhaseAfterFirstTwoSteps": 0.5250000000000005,
+    "destination": [88, 1.9994938373565674]
+  },
+  "hardware": {
+    "firstDraw": {"sequence": 57, "ticket": 2, "body": 1, "routeAge": 0},
+    "resumedDraw": {"sequence": 57, "ticket": 2, "routeAge": 0.09999999403953552},
+    "checkedExactSavedOriginAndTopology": true,
+    "drawsAtDrain": 283,
+    "runtimeErrors": [],
+    "browserConsole": ["One HTTP 404 diagnostic"]
+  },
+  "cpu": {
+    "regressionPassed": 203,
+    "regressionFailed": 0,
+    "regressionSkipped": 0,
+    "fallback": "A second body blocks the direct first leg while both legs through the grid anchor remain clear. Preparation and execution retain the original corridor.",
+    "cut": "The saved double pose, heading and phases survive held READY. The first step after admission moves forward. A separate diagonal cold restore keeps the exact saved double heading at zero age."
+  },
+  "evidenceSha256": {
+    "village-cold-farm-nvidia.json": "f1c8c4730b8a1b263bd1962b26b57177a822d265d4b0878c9a03aaeb5276329e",
+    "village-cold-farm-forward-final-nvidia.json": "616df7e151af1daddb2aa6d64a93d89eaee9e806b61bcf72476c2675429ee874",
+    "village-cold-farm-reference.json": "48ac161c2414a5317db961276f6b78479c8f6f4db8eb1b06389fa0cc070260f0",
+    "village-cold-farm-route-before.tap": "8778530a7c6f655a1c08fabbb9c20c384b9e6111997441db22d2f344c7ffee4b",
+    "village-cold-farm-route-final.tap": "562f98194e59727f0168dd8a9fc02b1c826b3355a0d4dde94dac461eddf0a770",
+    "village-farm-forward-final-regression.tap": "cef5dcab0e2bef7228e80716da4a8e50f90878cef8a4faf8c82ffe6a2973a3cf",
+    "qualify-village-cold-farm-nvidia.mjs": "80f23a19589388d220abd437f4cca1fa5577a1e1538dfb9071091505e4768e9c",
+    "village-cold-farm-nvidia-page.mjs": "5dc5d1c5f91e4f2735e332aed9f66871e2bb44f1adc67b30145f2e78ebab24c1",
+    "spatial-savanna.wasm": "76303c509f278a52fc8a791d6d43533975ee9d9397320ab62a6fa1dbc65753b8",
+    "spatial-threaded.wasm": "8ba92d9f2ccdc1231fa20927ec2a54caf7a697f169fc043a7cd92579a360d259"
+  },
+  "limits": "The physical test qualifies the initial leg of a single ungated Farm23 from the saved pose. Gate-bound and held-corridor behavior is covered by the directed regressions. The receipt makes no frame-cadence claim."
+}
