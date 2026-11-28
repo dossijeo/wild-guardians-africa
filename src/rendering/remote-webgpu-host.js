@@ -2145,6 +2145,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 !sameNativeShieldCropExpiry(cropExpiry,pending?.metadata?.preparedShieldCropExpiry))||
               active?.clockBindings?.some(binding=>binding.routeRecord&&binding.routeRecord.safeUntil<message.effectiveTime&&!retainedCompletedEndpoint(binding,message.effectiveTime)&&
                 !expirySource?.matches(binding.nativeAnimalCrop)&&
+                !binding.motionRecord?.canQuiesceForHomeFlight?.(message.preparedHomeRouteTemplate)&&
                 !binding.motionRecord?.canQuiesceFor?.(message.preparedAnimalCropRouteTemplate)&&
                 !binding.motionRecord?.canQuiesceForRefugeReturn?.(message.preparedFarmArrivalTemplate)))
              throw Error('Invalid or unsafe native mutation quiescence boundary');

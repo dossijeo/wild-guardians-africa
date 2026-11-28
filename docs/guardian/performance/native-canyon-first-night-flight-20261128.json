@@ -1,0 +1,40 @@
+{
+  "baseCommit": "01cff66084e6fcef2e45913e0dd32e29c2bee904",
+  "biome": "gran-canon",
+  "seed": 712,
+  "scope": "The explicit native worker profile, an actual paid worker, the introductory night with one warthog and a single surviving center. The worker has an acquired civil Home18 at RaidSpawned.",
+  "deterministicCampaign": {
+    "test": "tests/native-canyon-first-night-flight.test.js",
+    "source": "Game and WASM, the two production resource and intent ports, and the Host with a deterministic queue",
+    "homeBody": 1,
+    "animalBody": 2,
+    "homeFlightMetresPerSecond": 2.4000000000000004,
+    "refuge": [-43.93583679199219, 78],
+    "workerHits": 0,
+    "homeArrivalCount": 1,
+    "damageLedger": [600, 580, 560],
+    "animalPrograms": [[26, "center"], [27, "center"], [26, "center"], [27, "center"], [26, "retreat"]],
+    "firstJointDrawAnimalAge": 0,
+    "day": 2,
+    "balance": {"n": "670", "d": "1"},
+    "heldReady": "Two authority steps advance time with both poses fixed. The replacement requires the exact revoked Home and its pending request. The pending mixed state is unavailable to disk saves.",
+    "rawFirstIntegratedRunSha256": "a768796cf27e0eb4623dfc9674321969e52a596dbbaedb780a20377b8277246d"
+  },
+  "focusedAndRelatedRegressions": {"passed": 59, "failed": 0, "skipped": 0},
+  "nativeBuildSha256": {
+    "spatial-savanna.wasm": "49cc1870fecf839e2b5970ef73b0d9f4b200a82d96c1ae0f96a29495f13073b1",
+    "spatial-threaded.wasm": "d48a41d678d0030cbe68d48630eda73e33fe5a167c33e72b030e8f88a6985ae2"
+  },
+  "hardwareCut": {
+    "scope": "Edge on NVIDIA, a public checkpoint at 369.99999999997897 from the same played opening, and explicit publication of the restored Home before starting the clock.",
+    "restoredHomeFirstSubmit": 48,
+    "raidReached": true,
+    "flightRequestedPublication": 14,
+    "surfaceAppliedPublication": 18,
+    "flightReady": false,
+    "lastElapsed": 370.79999999997824,
+    "firstFailure": "Cannot order uncommitted published resource mutations",
+    "rawReceiptSha256": "6141093f2d6cd3c0ec825a26fb8342e20bf98977c1299c15ae8b99994ed303e4"
+  },
+  "open": ["prepared flight, joint draw and picking on NVIDIA", "persistence and consumer replacement during the mixed flight", "other raid compositions and collapsing centers"]
+}

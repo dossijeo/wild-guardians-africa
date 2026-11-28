@@ -22,14 +22,15 @@ static bool centerStrikeCohort(const IntentState& s,const RouteSlot& crop,
     std::shared_ptr<const NativeHomeRouteBinding>& home){
  const auto& animal=crop.animalRouteBinding->source;
  if(!animal->attackCenter||spatial_body_count()==1)return true;
- if(spatial_world_biome()!=1||spatial_body_count()!=2||s.activeIntents.size()!=2||crop.centerEncounter)return false;
+ const int biome=spatial_world_biome();
+ if((biome!=1&&biome!=5)||spatial_body_count()!=2||s.activeIntents.size()!=2||crop.centerEncounter)return false;
  for(const auto& [actor,intent]:s.activeIntents){
   if(actor==crop.actor)continue;
   if(!nativeHomeBodyCurrent(s,intent))return false;
   const auto& route=s.routeSlots[intent.slot];
   const auto& binding=route.homeBinding;
   const auto& source=binding->requestSource;
-  if(!source||!source->raidSpawnSequence||source->body==animal->body||
+  if(!source||!source->raidSpawnSequence||(biome==5&&!source->homeFlightSourceSequence)||source->body==animal->body||
      (binding->centerFlight.animal!=animal&&crop.animalRouteBinding->flightHome!=binding))return false;
   double contact;
   if(reservationConflict({&route},{nullptr,crop.executionPose[0],crop.executionPose[1]},

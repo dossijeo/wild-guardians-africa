@@ -147,7 +147,10 @@ export function validateSnapshot(state,{livePhysics=false}={}) {
       // A live projection does not declare a loadable checkpoint. An approach
       // retains its actual WALK remaining/anchor; loading requires a fresh declaration.
       if(strolling)(livePhysics&&worker.nativeRouteAdmission==='native-idle-stroll'?nativeIdleStrollLiveState:nativeIdleStrollSavedState)(state,worker);
-      const liveRaidFlight=livePhysics&&state.raid?.daytime===true&&worker.status==='fleeing'&&worker.path===null&&!worker.taskId&&!worker.crateId&&
+      const canyonFlight=state.biome==='gran-canon'&&state.raid?.daytime===false&&Number.isSafeInteger(state.raid.introCropLimit)&&
+        state.raid.animals?.length===1&&state.raid.animals[0]?.species==='warthog'&&state.workers.length===1&&
+        ['pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission);
+      const liveRaidFlight=livePhysics&&(state.raid?.daytime===true||canyonFlight)&&worker.status==='fleeing'&&worker.path===null&&!worker.taskId&&!worker.crateId&&
         !worker.incapacitated&&!worker.recovery&&!worker.fallRemaining&&!worker.raidReturn&&
         ['pending-farm-flight-restore','pending-farm-flight-stop','pending-idle-flight-stop','pending-task-flight-stop','pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission);
       const recoveringHome=livePhysics&&!state.raid&&worker.status==='incapacitated'&&worker.incapacitated===true&&worker.hits===2&&

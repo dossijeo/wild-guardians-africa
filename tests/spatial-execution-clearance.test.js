@@ -220,6 +220,9 @@ for(const {biome,threaded} of [{biome:'manglares'},{biome:'gran-canon'},{biome:'
     assert.equal(planner.advanceNativeRouteExecution(state.elapsed).status,'advanced');
     const walking=planner.nativeHomeRouteExecution(actor),old=walking.nativeRoute;
     assert.equal(walking.arrived,false);
+    const originClear=(x,z)=>w.nav_flight_center_origin_clear(old.routeHandle.session,actor,old.assignmentSequence,x,z,1.1);
+    assert.equal(originClear(walking.x,walking.z),0);
+    assert.equal(originClear(walking.x+10,walking.z),1);
     assert.equal(w.nav_intent_home_flight_request(actor,old.routeHandle.session,old.assignmentSequence,old.routeHandle.generation+1,6),-2);
     assert.equal(planner.requestNativeMovingHomeFlight({...walking,walkPhase:walking.walkPhase+.1},6),null);
     assert.deepEqual(planner.nativeHomeRouteExecution(actor),walking);
@@ -259,6 +262,9 @@ for(const {biome,threaded} of [{biome:'manglares'},{biome:'gran-canon'},{biome:'
     syncClock();
     const flight=planner.prepareNativeHomeRouteProposal(source);
     assert.equal(flight.status,'proposed');
+    assert.equal(lease.canQuiesceForHomeFlight(flight.proposal.nativeHome),true);
+    assert.equal(lease.canQuiesceForHomeFlight(home.proposal.nativeHome),false);
+    assert.equal(lease.canQuiesceForHomeFlight({...flight.proposal.nativeHome,sourceRequest:{...source,raidSpawnSequence:7}}),false);
     assert.equal(flight.proposal.runSpeed,1.6*1.5);
     assert.equal(flight.proposal.runDistance,flight.proposal.distance);
     assert.notEqual(flight.proposal.nativeHome.expectedRouteHandle.generation,old.routeHandle.generation);
@@ -272,6 +278,7 @@ for(const {biome,threaded} of [{biome:'manglares'},{biome:'gran-canon'},{biome:'
     assert.equal(control.installHomes(binding.reference.worldBoundary,[binding]),1);
     assert.equal(fresh.isCurrent(),true);
     assert.equal(lease.isCurrent(),false);
+    assert.equal(lease.canQuiesceForHomeFlight(flight.proposal.nativeHome),false);
     control.dispose();
     state.elapsed=flight.proposal.startTime+.1;
     assert.equal(planner.advanceNativeRouteExecution(state.elapsed).status,'advanced');

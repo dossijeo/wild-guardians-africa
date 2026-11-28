@@ -4259,7 +4259,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_flight_center(double session,double act
   const auto target=s.targets.find(uint64_t(targetId));
   SpatialBodyView origin;
   const int biome=spatial_world_biome();
-  if((biome!=0&&biome!=1)||s.activeIntents.size()!=1||s.finishedAnimalStrike||
+  if((biome!=0&&biome!=1&&biome!=5)||s.activeIntents.size()!=1||s.finishedAnimalStrike||
      target==s.targets.end()||!intactAttackCenter(target->second)||
      !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||
      flightCropOriginClear(session,worker,sourceSequence,origin.x,origin.z,origin.r,2,biome)!=1)return -2;

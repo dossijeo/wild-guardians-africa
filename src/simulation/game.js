@@ -1658,6 +1658,9 @@ function nativeReturnBoundarySupported(state,w,planner){
   const settled=planner.nativeSettledWorkerExecution?.(w.id);
   return w.status==='home'&&planner.nativeWorkerHomeInactive?.(w.id)||
     !!planner.nativeHomeRouteExecution?.(w.id)||
+    w.status==='fleeing'&&w.nativeRouteAdmission==='pending-raid-flight-resources'&&
+      planner.nativeRaidFlightMember?.(state,state.raid?.animals[0])===w&&
+      !!planner.nativeHomeRequestReference?.(w.id)?.homeFlightSourceSequence||
     w.status==='waiting-task'&&w.nativeRouteAdmission==='pending-resources'&&!!planner.nativePendingTaskHomeSource?.(state,w)||
     w.status==='walking'&&w.nativeRouteAdmission==='native-task'&&!!planner.nativeTaskReturnSource?.(w.id)||
     w.status==='acting'&&w.nativeRouteAdmission==='native-action'&&!!planner.nativeTaskActionExecution?.(w.id)||

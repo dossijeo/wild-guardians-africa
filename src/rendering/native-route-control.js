@@ -713,6 +713,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       finishedCrop=null;
     }
     if(current&&(revoked||restoredStrikeEnd)){
+      if(movingHomeFlight)current.replacedCivilHome=oldHome;
       if(exhaustion)current.nativeEncounterExhaustion=Object.freeze({...exhaustion,first:Object.freeze({...exhaustion.first})});
       if(shieldStop){current.nativeShieldCropStop=shieldStop;current.nativeShieldCropPolygon=event.nativeShieldCropPolygon;}
       current.revokedSequence=event.sequence;current.revokedState=Number.isInteger(event.state)?event.state:null;
@@ -1328,6 +1329,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const admitted=current()?actor.current:null;
       counters.admissions++;return Object.freeze({reference,isCurrent:current,isPrepared:()=>current()||pending(),
         isRevoked:()=>!closed&&admitted!==null&&admitted.revokedSequence>admitted.assignmentSequence,
+        canQuiesceForHomeFlight(next){
+          const record=actor?.revoked,prior=record?.replacedCivilHome,request=next?.sourceRequest;
+          return !!prior&&record.revokedSequence===request?.requestSequence&&
+            nativeHomeRouteAttestationCovers(prior,reference)&&homeRequestCurrent(request,actor);
+        },
         get routeRecord(){return current()?actor.current:null;},get executionEpoch(){return current()?actor.current.startTime:null;},get executionEnd(){return current()?actor.homeProof.reference.endTime:null;}});
     },
     installConsequences(boundary,values=[],{bootstrap=false}={}){

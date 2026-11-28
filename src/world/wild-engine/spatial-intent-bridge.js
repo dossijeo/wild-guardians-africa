@@ -964,11 +964,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     return !!pair.requestSequence;
   }
   function declareRaidFlightPair(state,animal,worker,event,body,paceCenter,select,nav){
-    if(!qualifyFarmFlee||state!==owningState||!state.raid?.daytime||state.raid.animals[0]!==animal||state.workers[0]!==worker||
+    const canyon=nativeWorkerLifecycle&&state.biome==='gran-canon'&&state.raid?.daytime===false;
+    if(!(canyon||qualifyFarmFlee&&state.raid?.daytime)||state!==owningState||state.raid.animals[0]!==animal||state.workers[0]!==worker||
        animal.species!=='warthog'||!Number.isSafeInteger(event)||event<=0||!Number.isSafeInteger(body)||body<=0)return false;
     const farm=nativeFarmArrivalRouteBinding(worker.id),home=nativeHomeRequestReference(worker.id),
       stroll=worker.nativeRouteAdmission==='pending-idle-flight-stop'?nativeIdleStrollBinding(worker.id):null,
       task=worker.nativeRouteAdmission==='pending-task-flight-stop'?nativeTaskStartBinding(worker.id):null;
+    if(canyon&&!home?.homeFlightSourceSequence)return false;
     const motion=farm??stroll??task,workerBody=motion?.reference.bodyId??home?.bodyId;
     const birth={workerActor:numericId(worker.id),workerBody,sourceSequence:motion?.assignmentSequence??home?.requestSequence,
       farmTicket:farm?.reference.worldBoundary.ticket??null,...(stroll?{strollTicket:stroll.reference.worldBoundary.ticket}:{}),
@@ -976,7 +978,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const centerCohort=nativeCenterAttackCohort(state,worker);
     const pair={raid:state.raid,animal,worker,event,animalBody:body,workerBody,farmSequence:farm?.assignmentSequence,
       strollSequence:stroll?.assignmentSequence,taskSequence:task?.assignmentSequence,birth,paceCenter:numericId(paceCenter.id),
-      centerAttack:state.biome==='desierto'&&centerCohort};
+      centerAttack:(canyon||state.biome==='desierto')&&centerCohort};
     raidFlight=pair;
     let selected;
     try{
@@ -1466,7 +1468,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       saved.attackId,saved.clip,saved.duration,saved.remaining,animal.motionPhase,animal.heading)===1;
   };
   const finishedAnimalStrike=(state,animal,retreat)=>{
-    const peer=!retreat&&state?.biome==='desierto'&&raidFlight?.centerAttack?nativeRaidFlightMember(state,animal):null;
+    const peer=!retreat&&raidFlight?.centerAttack?nativeRaidFlightMember(state,animal):null;
     const flight=peer?.nativeRouteAdmission==='native-home'?peer:null;
     if(state!==owningState||!animal?.hitApplied||animal.status!=='walking'||
        (animal.species!=='warthog'&&!nativeShelteredCenterActor(state,animal))||state.raid?.animals.length!==1||
