@@ -9,6 +9,7 @@ import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
+import {nativeRaidFlightCheckpointActors} from '../src/simulation/native-raid-flight-checkpoint.js';
 
 const pose=actor=>[actor.x,actor.z,actor.heading,actor.runPhase,actor.walkPhase,actor.carryPhase,actor.runRemaining];
 
@@ -331,7 +332,7 @@ async function verifyColdStrikeRetreat(saved){
 async function verifySharedRetreatRecovery(saved){
  const original=await nativeProductionAuthority(saved,savedNativeAuthorityOptions(serialize(saved)));
  const ports=new MessageChannel();
- let replacement;
+ let replacement,disk;
  try{
   let state=original.snapshot(),frame,home,retreat;
   for(let i=0;i<170;i++){
@@ -347,8 +348,10 @@ async function verifySharedRetreatRecovery(saved){
   assert(home?.relativeTime>0&&retreat?.relativeTime>0);
   assert.equal(frame.clockElapsed,state.elapsed);
   const snapshot=await original.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
-  assert.equal(snapshot.saveAvailable,false);
-  assert.equal(snapshot.nativeAuthorityCheckpoint,undefined);
+  assert.equal(snapshot.saveAvailable,true);
+  disk=prepareWorkerCheckpoint(snapshot,{slotId:saved.slotId,policy:{nativeAuthority:true},savedAt:0});
+  assert(disk.saved);
+  assert.equal(disk.state.workerNativeAuthorityCheckpoint.raidFlight.retreat,true);
 
   original.gpu.device.destroy();original.retireResourceEndpoint();
   const receipt=await original.authority.quiesceNativeIntentProduction();
@@ -396,6 +399,64 @@ async function verifySharedRetreatRecovery(saved){
   assert.deepEqual(original.faults,[]);
  }finally{
   await original.close();replacement?.client.dispose();await replacement?.host.dispose();ports.port1.close();ports.port2.close();
+ }
+ await verifyColdSavedRetreat(disk.state);
+}
+
+async function verifyColdSavedRetreat(saved){
+ const marker=saved.workerNativeAuthorityCheckpoint.raidFlight,exit=saved.raid.animals[0].exit;
+ const changed=structuredClone(saved);
+ changed.raid.animals[0].exit.x+=1;
+ changed.raid.animals[0].path.at(-1).x=Math.fround(exit.x+1);
+ assert.throws(()=>nativeRaidFlightCheckpointActors(changed,marker),/differs from the saved cohort/);
+ assert.throws(()=>nativeRaidFlightCheckpointActors(saved,{...marker,spawnSequence:marker.spawnSequence+1}),/differs from the saved cohort/);
+
+ const input=serialize(saved),holds=new Map();
+ const fresh=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(input),onReady(record){
+  if(record.kind==='home-route'||record.resources.reference?.purpose==='retreat')
+   return new Promise(resolve=>holds.set(record.kind,{record,release:resolve}));
+ }});
+ const assertPose=state=>{
+  assert.equal(state.elapsed,saved.elapsed);
+  assert.deepEqual(pose(state.workers[0]),pose(saved.workers[0]));
+  const keys=['x','z','heading','motionPhase','attackId','hitApplied','hitsRemaining','targetId','reservation'];
+  assert.deepEqual(keys.map(k=>state.raid.animals[0][k]),keys.map(k=>saved.raid.animals[0][k]));
+ };
+ try{
+  await untilProduction(fresh,()=>holds.has('home-route'));
+  assertPose(fresh.snapshot());
+  assert.equal(fresh.records.some(row=>row.resources.reference?.purpose==='retreat'),false);
+  holds.get('home-route').release();
+  await untilProduction(fresh,()=>holds.has('animal-crop-route'));
+  assertPose(fresh.snapshot());
+  assert.equal(holds.get('animal-crop-route').record.committed,false);
+  holds.get('animal-crop-route').release();
+  await untilProduction(fresh,()=>holds.get('animal-crop-route').record.committed);
+  await fresh.present();
+  const frame=fresh.host.inspect().nativeRouteFrame;
+  assert.equal(frame.clockElapsed,saved.elapsed);
+  assert.equal(frame.bindings.find(row=>row.nativeHome).relativeTime,0);
+  assert.equal(frame.bindings.find(row=>row.nativeAnimalCrop?.purpose==='retreat').relativeTime,0);
+  assertPose(fresh.snapshot());
+
+  const events=[];
+  let after=fresh.snapshot();
+  for(let i=0;i<180&&after.raid;i++){
+   await fresh.present();
+   const next=await fresh.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
+   events.push(...next.events);after=JSON.parse(next.snapshot);
+   for(const key of next.residency?.missing??[])await fresh.command({kind:'addChunk',key});
+  }
+  assert.equal(after.raid,null);
+  assert.equal(after.workers[0].status,'home');
+  assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
+  assert(!events.some(event=>['AnimalLogicalHit','AnimalLogicalMiss','StructureHit'].includes(event.type)));
+  assert.deepEqual(after.structures,saved.structures);
+  assert.deepEqual(after.ledger,saved.ledger);
+  assert.deepEqual([...fresh.faults,...fresh.errors],[]);
+ }finally{
+  for(const {release} of holds.values())release();
+  await fresh.close();
  }
 }
 

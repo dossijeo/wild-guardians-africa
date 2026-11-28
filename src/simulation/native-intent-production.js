@@ -27,6 +27,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     const strikeReady=r?.mode===2&&!r.retreat&&r.arrived;
     const arrivedHome=(r?.mode===1||strikeReady&&r.purpose==='center')&&flight?.nativeRouteAdmission==='native-home'&&planner.nativeHomeRouteExecution(flight.id)?.arrived;
     const waitingForHome=arrivedHome||flightStopMarkers.has(flight?.nativeRouteAdmission)||
+      r?.retreat&&flight?.nativeRouteAdmission==='pending-raid-flight-resources'||
       r?.purpose==='center'&&(flight?.nativeRouteAdmission==='pending-raid-flight-resources'||
         r.mode===1&&planner.nativeCenterFlightAnimalReady?.(state,animal,r.requestSequence)===false);
     if(r?.mode===1&&!waitingForHome)return {actorId,kind:'animal-crop-route',operation:'startNativeAnimalCropRouteAfterGpuQuiescence',prepare:'prepareNativeAnimalCropRouteResources',requestSequence:r.requestSequence};

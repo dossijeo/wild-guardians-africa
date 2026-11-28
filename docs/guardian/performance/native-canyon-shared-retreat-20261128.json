@@ -83,6 +83,36 @@
     "browserDiagnostics": ["Expected device destruction", "One HTTP 404, URL absent from the raw receipt"],
     "regression": {"tests": 34, "passed": 34, "failed": 0, "skipped": 0}
   },
+  "publicRetreatCheckpoint": {
+    "elapsed": 391.77814648072257,
+    "savedRemainingPoints": {"home": 6, "retreat": 15},
+    "savePath": "Native authority snapshot, public checkpoint serializer and fresh authority on reload",
+    "standaloneSha256": "9d8bf66b93d8910e4ef918c6cfcc4aaf3fc766112bbd957a4886b852a02c3755",
+    "pthreadSha256": "a98234936382c838f30db25234c785925a7727713206562a174ac518392b4f36",
+    "browser": "Edge",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "heldHome": {"request": 1, "minPublication": 2, "ticket": 1},
+    "heldRetreat": {"request": 2, "minPublication": 3, "ticket": 3},
+    "bothPosesPreservedWhileHeld": true,
+    "firstJointSubmit": {"sequence": 81, "elapsed": 391.77814648072257, "bodyIds": [1, 2], "ages": [0, 0]},
+    "pickedBeforeResume": ["worker-4", "animal-5"],
+    "workerAbsenceSubmit": 103,
+    "animalAbsenceSubmit": 118,
+    "newHits": [],
+    "remainingCenterHp": 560,
+    "dawnElapsed": 599.999999999963,
+    "ledgerUnchanged": true,
+    "cpuControls": {
+      "forgedSpawnOrExit": "Rejected by the durable checkpoint validator",
+      "corridorThroughCenter": "Rejected by the real WASM during bootstrap",
+      "pendingDeviceLossBeforeHome": {"retiredTicket": 1, "newHomeTicket": 2, "bodyIds": [1, 2], "retreatReacquired": true},
+      "pendingDeviceLossAfterHome": {"retainedHomeBody": 1, "retiredRetreatTicket": 3, "newRetreatTicket": 4}
+    },
+    "drained": {"nativeDraws": 1793, "intentSequence": 8},
+    "drawErrors": [],
+    "browserDiagnostics": ["One console HTTP 404 without URL. The recorded page responses had no HTTP status of 400 or higher."],
+    "regression": {"tests": 94, "passed": 94, "failed": 0, "skipped": 0}
+  },
   "regression": {"tests": 32, "passed": 32, "failed": 0, "skipped": 0},
   "rawSha256": {
     "canyon-strike-overlap-714-saheliana-olderFemale-cut.json": "8e3464b986f14e9ebe8ee1fa16b95d9c9e8bddbd1b2eb15633aa8dd055c64ac3",
@@ -92,6 +122,13 @@
     "canyon-shared-retreat-next-cut.json": "7391f78aca24adcf5f9b45d78288378f68b6aa9049749f822ea3c6c3f9310c55",
     "canyon-shared-retreat-canonical.tap": "48c8f3ba980aba711a0b8c1847bb2687edc3148f30821a0821a9d21cc3e2ab83",
     "canyon-retreat-loss-nvidia.json": "d5ef02a658a630a090bb8624499dcd09973a919028a884cea9fb90853de56751",
-    "canyon-retreat-loss-canonical.tap": "780820b22725699940938d3ae459ad47541dc5fa39394fa4d0cf6745080f6b2f"
+    "canyon-retreat-loss-canonical.tap": "780820b22725699940938d3ae459ad47541dc5fa39394fa4d0cf6745080f6b2f",
+    "canyon-retreat-midflight-saved.json": "e409604f915621b0e38937832e78666ccda89617d8174fe0b63ceba2d1a9d3d6",
+    "canyon-retreat-midflight-cpu.json": "67e9b001037f91bfccac9fed2270e79e6aad2559a32c9cc888cab55615f6e37a",
+    "canyon-cold-retreat-nvidia.json": "cd01651fd8bc52485641a50aa8da41dd78fe2b929cfefa88a924e9fb20b639f7",
+    "canyon-retreat-obstructed-cut.json": "9902df6fa2b0e1a13340cf8509758d410798455b5f8368d7f4b0363b96a6445f",
+    "canyon-retreat-cold-pending-loss.log": "66dae28ecdd9fd15cb1615a146cff7d414041846b9ec40a706fcd15b10c6ebb3",
+    "canyon-retreat-cold-home-loss.log": "81a02a30da3d3d67defd64d3435a2d836e25020f9a20125cce45159abfaf69ec",
+    "canyon-retreat-save-canonical.tap": "b3fce5edcada5f04b18ab4e8d07c458e544881e6cd0a24afb6605aeb20a8afa4"
   }
 }

@@ -302,6 +302,7 @@ struct NativeAnimalRouteRequest {
  uint64_t actor=0,target=0,body=0,center=0,sequence=0;
  double at=0,x=0,z=0,heading=0,radius=0,phase=0,centerX=0,centerZ=0;bool entering=false;double targetX=0,targetZ=0;
  bool attackCenter=false;
+ std::shared_ptr<const NativeHomeResourceRequest> restoredFlightHome;
  int shieldPolygon=0;
  double shieldX=0,shieldZ=0,shieldRadius=0;
 };
@@ -3992,19 +3993,26 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_retreat_request(double actor,double 
   const auto& encounter=s.restoredEncounterWorker;
   const bool encounterWorker=encounter&&
      nav_restored_encounter_worker_current(double(encounter->actor),double(encounter->hit))==1;
+  std::shared_ptr<const NativeHomeResourceRequest> restoredHome;
+  if(!encounterWorker&&spatial_world_biome()==5&&s.activeIntents.size()==2&&spatial_body_count()==2){
+    for(const auto& [peer,intent]:s.activeIntents)if(peer!=uint64_t(actor)&&intent.homeRequest&&
+       !intent.homeRequest->restoredHomePath.empty()&&canyonFlightSource(*intent.homeRequest)&&
+       intent.homeRequest->body!=uint64_t(bodyId)&&nativeHomeRequestBodyCurrent(s,intent))restoredHome=intent.homeRequest;
+  }
   if(s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview||s.executionEnabled||
      s.finishedAnimalStrike||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||
-     spatial_body_count()!=(encounterWorker?2:1)||!spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||
+     spatial_body_count()!=(encounterWorker||restoredHome?2:1)||!spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||
      !(body.r>0&&body.r<=2))return -2;
   const auto request=std::make_shared<NativeAnimalRouteRequest>();
   request->actor=uint64_t(actor);request->body=uint64_t(bodyId);request->at=s.effectiveTime;
   request->x=body.x;request->z=body.z;request->heading=yaw;request->phase=phase;request->radius=body.r;
   request->targetX=exitX;request->targetZ=exitZ;
+  request->restoredFlightHome=restoredHome;
   // A restored remaining path has passed the ordinary route importer. It
   // still needs this body's continuous sweep before it may request resources.
   if(s.activeIntents.empty())return planAnimalRetreat(request,actor,body.x,body.z,exitX,exitZ);
   const auto found=s.activeIntents.find(request->actor);
-  if(s.activeIntents.size()!=1||found==s.activeIntents.end())return -2;
+  if(s.activeIntents.size()!=(restoredHome?2:1)||found==s.activeIntents.end())return -2;
   auto& intent=found->second;
   if(!intent.animal||!intent.retreat||intent.lease||intent.target||intent.requiresResources||
      intent.state!=PlanningState::RouteActive||intent.slot>=s.routeSlots.size()||!intent.approachKnown||

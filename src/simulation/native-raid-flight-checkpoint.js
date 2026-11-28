@@ -1,4 +1,4 @@
-import {nativeCropRouteSubject,savedRaidStrike} from './raids.js';
+import {nativeCropRouteSubject,savedCanyonFlightRetreat,savedRaidStrike} from './raids.js';
 import {checkpointGateOpenings,nativeDesertRefugeLayout,refugeWorkerPose,sameCheckpointGateOpenings,sameRefugePose,validCheckpointGateOpening} from '../world/native-refuge-return.js';
 import {validGateOpening} from '../world/gate-passages.js';
 
@@ -57,13 +57,15 @@ export function nativeRaidFlightCheckpointLayout(state){
 }
 
 export function copyNativeRaidFlightCheckpoint(value){
- const {version,at,spawnSequence,actorId,animalId,personId,contractDay,villageId,centerId,workerPose,animalPose,homePath,homePending,farmStop,gate,gates,strike}=value??{};
+ const {version,at,spawnSequence,actorId,animalId,personId,contractDay,villageId,centerId,workerPose,animalPose,homePath,homePending,farmStop,gate,gates,strike,retreat}=value??{};
  const reserved=homePath!==undefined;
  if(![1,2].includes(version)||!Number.isFinite(at)||at<0||![spawnSequence,actorId,animalId].every(positive)||actorId===animalId||
     ![personId,villageId,centerId].every(id=>typeof id==='string'&&id)||!Number.isSafeInteger(contractDay)||contractDay<0||
     !workerPose||!poseFields.every(key=>Number.isFinite(workerPose[key]))||poseFields.slice(3).some(key=>workerPose[key]<0)||
     !animalPose||![animalPose.x,animalPose.z,animalPose.yaw,animalPose.phase].every(Number.isFinite)||animalPose.phase<0||
-    typeof animalPose.targetId!=='string'||!animalPose.targetId||typeof animalPose.reservation!=='string'||!animalPose.reservation||
+    (retreat===true?animalPose.targetId!==null||animalPose.reservation!==null:
+      typeof animalPose.targetId!=='string'||!animalPose.targetId||typeof animalPose.reservation!=='string'||!animalPose.reservation)||
+    retreat!==undefined&&(retreat!==true||!reserved||strike!==undefined)||
     strike!==undefined&&(!reserved||!strike||!positive(strike.attackId)||![0,1,2,3].includes(strike.clip)||
       !Number.isFinite(strike.duration)||strike.duration<=0||strike.duration>120||
       !Number.isFinite(strike.remaining)||strike.remaining<=0||strike.remaining>strike.duration)||
@@ -80,7 +82,7 @@ export function copyNativeRaidFlightCheckpoint(value){
  const animal={x:animalPose.x,z:animalPose.z,yaw:animalPose.yaw,phase:animalPose.phase,
   targetId:animalPose.targetId,reservation:animalPose.reservation};
  return {version,at,spawnSequence,actorId,animalId,personId,contractDay,villageId,centerId,workerPose:pose,animalPose:animal,
-  ...(strike?{strike:{attackId:strike.attackId,clip:strike.clip,duration:strike.duration,remaining:strike.remaining}}:{}),
+  ...(strike?{strike:{attackId:strike.attackId,clip:strike.clip,duration:strike.duration,remaining:strike.remaining}}:{}),...(retreat?{retreat}:{}),
   ...(farmStop!==undefined?{farmStop:copyFarmStopCut(farmStop,at,gate,gates)}:homePending?{homePending}:{homePath:homePath.map(({x,z})=>({x,z}))}),
   ...(gates?{gates:gates.map(({id,opening,reservedByHome})=>({id,opening,reservedByHome}))}:
     gate?{gate:{id:gate.id,opening:gate.opening,...(gate.reservedByHome===false?{reservedByHome:false}:{})}}:{})};
@@ -93,21 +95,23 @@ export function savedRaidFlightHomeGateIds(marker){
 export function nativeRaidFlightCheckpointActors(state,marker){
  const value=copyNativeRaidFlightCheckpoint(marker),[worker]=state.workers,[animal]=state.raid?.animals??[];
  const spawn=state.events.findLast(event=>event.type==='RaidSpawned'),village=state.villages.find(item=>item.id===value.villageId),home=village?.entry??village;
+ const spawned=spawn?.raidFacts?.actors?.find(item=>item.id===animal?.id&&item.species===animal.species);
  const endpoint=value.homePath?.at(-1),approachEnd=animal?.path?.at(-1);
  const admission=value.farmStop?'pending-farm-flight-stop':value.homePending?'pending-raid-flight-resources':'native-home';
  const layout=nativeRaidFlightCheckpointLayout(state);
  const subject=animal&&nativeCropRouteSubject(state,animal,worker);
  const strike=value.strike,action=strike&&animal&&savedRaidStrike(animal);
  const canyon=state.biome==='gran-canon',daytime=!canyon;
+ const exit=value.retreat?savedCanyonFlightRetreat(state,animal,worker):null;
  if(!layout||!sameCheckpointGateOpenings(layout.gates,value)||
     state.elapsed!==value.at||state.raid?.daytime!==daytime||state.raid.animals.length!==1||
     state.workers.length!==1||animal?.species!=='warthog'||
-    canyon&&(!value.homePath?.length||subject?.purpose!=='center')||
+    canyon&&(!value.homePath?.length||!value.retreat&&subject?.purpose!=='center')||
     (strike?state.biome!=='desierto'&&!canyon||subject?.purpose!=='center'||!action||
       !Object.keys(strike).every(key=>strike[key]===action[key])||strike.attackId>=state.sequence||
       state.events.some(event=>event.attackId===animal.attackId&&['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type))||
       animal.x!==Math.fround(animal.approach.x)||animal.z!==Math.fround(animal.approach.z):
-      !['entering','walking'].includes(animal.status))||value.farmStop&&(state.biome!=='desierto'||animal.status!=='entering'||subject?.purpose!=='center')||
+      !value.retreat&&!['entering','walking'].includes(animal.status))||value.farmStop&&(state.biome!=='desierto'||animal.status!=='entering'||subject?.purpose!=='center')||
     worker?.status!=='fleeing'||worker.hits!==0||
     worker.incapacitated||worker.recovery||worker.recoveryExitRemaining||worker.fallRemaining||worker.raidReturn||
     worker.taskId||worker.crateId||worker.path!==null||worker.gateWaiting!==(value.farmStop?.waiting??false)||
@@ -119,10 +123,12 @@ export function nativeRaidFlightCheckpointActors(state,marker){
     !sameRefugePose(refugeWorkerPose(worker),value.workerPose)||
     animal.x!==value.animalPose.x||animal.z!==value.animalPose.z||animal.heading!==value.animalPose.yaw||
     animal.motionPhase!==value.animalPose.phase||animal.targetId!==value.animalPose.targetId||animal.reservation!==value.animalPose.reservation||
-    !subject||!strike&&(!approachEnd||approachEnd.x!==Math.fround(animal.approach.x)||approachEnd.z!==Math.fround(animal.approach.z))||
+    (value.retreat?(!exit||spawned?.exit?.x!==exit.x||spawned.exit.z!==exit.z||
+      !approachEnd||approachEnd.x!==Math.fround(exit.x)||approachEnd.z!==Math.fround(exit.z)):
+      !subject||!strike&&(!approachEnd||approachEnd.x!==Math.fround(animal.approach.x)||approachEnd.z!==Math.fround(animal.approach.z)))||
     spawn?.id!=='event-'+value.spawnSequence||spawn.raidFacts?.daytime!==daytime||spawn.raidFacts.id!==state.raid.id||
     spawn.raidFacts.day!==state.day||spawn.simulationTime>value.at||
-    !spawn.raidFacts.actors?.some(item=>item.id===animal.id&&item.species===animal.species)||
+    !spawned||
     state.events.some(event=>event.type==='RaidEnded'&&event.simulationTime>=spawn.simulationTime))
   throw Error('Native raid flight checkpoint differs from the saved cohort or destination');
  return {marker:value,worker,animal,home};
@@ -138,7 +144,7 @@ export function captureNativeRaidFlightCheckpoint(state,worker,animal,spawnSeque
   personId:worker.personId,contractDay:worker.contractDay,villageId:worker.villageId,centerId:worker.centerId,
   workerPose:refugeWorkerPose(worker),animalPose:{x:animal.x,z:animal.z,yaw:animal.heading,phase:animal.motionPhase,
    targetId:animal.targetId,reservation:animal.reservation},...(farmStop?{farmStop}:homePath?{homePath}:{homePending:true}),
-  ...(strike?{strike}:{}),
+  ...(strike?{strike}:animal.status==='retreating'?{retreat:true}:{}),
   ...(multiple?{gates:gates.map(({id,gateOpen})=>({id,opening:gateOpen,reservedByHome:homeGateIds.includes(numberFromId(id))}))}:
     gate?{gate:{id:gate.id,opening:gate.gateOpen,...(homePath&&!homeGateIds.length?{reservedByHome:false}:{})}}:{})};
  return nativeRaidFlightCheckpointActors(state,marker).marker;

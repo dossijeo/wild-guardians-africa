@@ -981,6 +981,23 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
 }
 export function nativeRetreatSubject(state,animal,flightWorker=null){
  const peer=state.biome==='gran-canon'&&flightWorker?.nativeRouteAdmission==='native-home'?flightWorker:null;
+ return retreatSubject(state,animal,peer);
+}
+
+export function savedCanyonFlightRetreat(state,animal,worker){
+ if(state.biome!=='gran-canon'||state.raid?.daytime!==false||state.workers.length!==1||
+    state.workers[0]!==worker||worker?.status!=='fleeing'||
+    ![undefined,'pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission)||
+    animal?.hitsRemaining!==0||!animal.attackId)return null;
+ const at=state.events.findLastIndex(event=>event.type==='AnimalLogicalHit'&&event.targetId===worker.centerId&&
+   event.attackId===animal.attackId&&event.species===animal.species&&event.presentation?.target?.kind==='center'&&
+   event.presentation.shield===null&&event.simulationTime<=state.elapsed);
+ const damage=state.events[at-1],hit=state.events[at];
+ if(damage?.type!=='StructureHit'||damage.targetId!==worker.centerId||damage.animalId!==animal.id||damage.simulationTime!==hit.simulationTime)return null;
+ return retreatSubject(state,animal,worker);
+}
+
+function retreatSubject(state,animal,peer){
  if(!animal||(state.biome!=='sabana'&&!nativeCenterAttackCohort(state,peer)&&!nativeDesertIntroductoryRaid(state,animal)&&!nativeShelteredCenterActor(state,animal))||state.raid?.animals.length!==1||
     state.raid.animals[0]!==animal||(animal.species!=='warthog'&&!nativeShelteredCenterActor(state,animal))||animal.status!=='retreating'||
     !nativeRetreatBudgetAllowed(state,animal)||!animal.hitApplied||animal.targetId||animal.reservation||animal.magicDown||
@@ -991,7 +1008,9 @@ export function nativeRetreatSubject(state,animal,flightWorker=null){
 }
 
 function nativeRetreatOwnersMatch(state,animal,native,planner){
- const exit=nativeRetreatSubject(state,animal,planner?.nativeRaidFlightMember?.(state,animal))??planner?.encounterRetreatOwner?.(state,animal,native)?.exit;
+ const worker=planner?.nativeRaidFlightMember?.(state,animal);
+ const exit=nativeRetreatSubject(state,animal,worker)??(native.mode===1&&worker?.nativeRouteAdmission==='pending-raid-flight-resources'?
+   savedCanyonFlightRetreat(state,animal,worker):null)??planner?.encounterRetreatOwner?.(state,animal,native)?.exit;
  return native.retreat&&!!exit&&animal.id==='animal-'+native.actor&&
    (!native.previousStrike||animal.attackId==='attack-'+native.previousStrike.attackId)&&
    animal.radius===native.radius&&exit.x===native.targetX&&exit.z===native.targetZ;

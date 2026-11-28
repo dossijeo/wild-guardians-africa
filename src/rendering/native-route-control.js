@@ -120,14 +120,15 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const q=copyPendingAnimalCrop(pendingAnimalCrop);
     const peer=actors.get(restoredFlight?.workerActor),flightRef=flightHome?.reference;
     const home=flightRef?.sourceRequest??peer?.pendingHomeRequest;
+    const coldRetreat=q.purpose==='retreat'&&!home?.homeFlightSourceSequence&&!q.restore;
     if(restoredFlight!==null&&(restoredFlight.version!==1||restoredRefugeReturn!==null||recoveredAnimalId!=null||
        actors.size!==1||!home||home.version!==2||!id(restoredFlight.raidSpawnSequence)||
        home.raidSpawnSequence!==restoredFlight.raidSpawnSequence||home.nativeSession!==initialNativeSession||
        q.nativeSession!==initialNativeSession||q.actorId!==restoredFlight.animalActor||q.actorId===home.actorId||
-       q.bodyId===home.bodyId||q.requestSequence<=home.requestSequence||q.purpose==='retreat'||
+       q.bodyId===home.bodyId||q.requestSequence<=home.requestSequence||q.purpose==='retreat'&&!coldRetreat||
        q.restore&&(q.purpose!=='center'||q.restore.requestedAt!==home.requestedAt)||
        q.previousStrike||q.previousShieldCrop||q.restoredWorkerImpact||
-       flightHome&&(q.purpose!=='center'||q.requestSequence>=flightHome.assignmentSequence||!matches(peer?.current,{actorId:flightRef.actorId,
+       flightHome&&(q.purpose!=='center'&&!coldRetreat||q.requestSequence>=flightHome.assignmentSequence||!matches(peer?.current,{actorId:flightRef.actorId,
          assignmentSequence:flightHome.assignmentSequence,routeHandle:flightRef.expectedRouteHandle}))))
       throw Error('Invalid restored native flight cohort');
     if((actors.size&&restoredFlight===null)||q.authorityEpoch!==authorityEpoch||initialTime===null||q.requestSequence>initialSequence||
@@ -202,7 +203,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(birth){
         const peer=actors.get(birth.workerActor);
         let home=peer?.pendingHomeRequest;
-        if(r.purpose==='center'||r.purpose==='retreat'&&actor.cropPredecessor?.purpose==='center'||birth.restored&&(!home||!homeRequestCurrent(home,peer))){
+        if(r.purpose==='center'||r.purpose==='retreat'&&(birth.restored||actor.cropPredecessor?.purpose==='center')||
+           birth.restored&&(!home||!homeRequestCurrent(home,peer))){
           const moving=peer?.homeProof?.reference,arrived=retiredRefuge?.reference;
           home=moving&&homeRecordCurrent(moving,peer)?moving.sourceRequest:
             !peer&&arrived?.actorId===birth.workerActor?arrived.sourceHome.reference.sourceRequest:null;

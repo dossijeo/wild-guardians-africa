@@ -401,7 +401,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
  }
  const auto& source=*pending.animalRouteSource;
  const auto& home=pending.animalFlightHome;
- if(spatial_world_biome()==5&&spatial_body_count()>1&&source.attackCenter&&!home){
+ if(spatial_world_biome()==5&&spatial_body_count()>1&&(source.attackCenter||source.restoredFlightHome)&&!home){
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }
  if(home){
@@ -592,7 +592,9 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
  const auto w=s.activeIntents.find(uint64_t(worker)),a=s.activeIntents.find(uint64_t(animal));
  if(w==s.activeIntents.end()||a==s.activeIntents.end()||!w->second.home||w->second.animal||!a->second.animal)return -2;
  const auto& wi=w->second;const auto& ai=a->second;
- const bool retreat=biome==5&&p.kind==26&&ai.retreat;
+ const auto& routeRequest=ai.animalRouteRequest;
+ const auto restoredRetreat=routeRequest?routeRequest->restoredFlightHome:nullptr;
+ const bool retreat=biome==5&&ai.retreat&&(p.kind==26||restoredRetreat);
  if(ai.retreat&&!retreat)return -2;
  const int mode=nav_animal_crop_state(animal);
  const auto& restored=ai.restoredAnimalStrike;
@@ -600,7 +602,7 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
  const bool center=s.animalCropState[22]==1;
  if((biome==1||biome==5)&&!center&&!retreat)return -2;
  const auto* ar=restored?nullptr:&s.routeSlots[ai.slot];
- ReservationPath crop{mode==1&&!center?nullptr:ar,s.animalCropState[9],s.animalCropState[10]};
+ ReservationPath crop{mode==1&&!center&&!restoredRetreat?nullptr:ar,s.animalCropState[9],s.animalCropState[10]};
  const RouteSlot* hr=nullptr;auto source=std::shared_ptr<const NativeHomeResourceRequest>(wi.homeRequest);
  if(source){if(!nativeHomeRequestBodyCurrent(s,wi))return -2;}
  else{
@@ -608,6 +610,7 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
   hr=&s.routeSlots[wi.slot];source=hr->homeBinding->requestSource;
  }
  if(!source||source->actor!=uint64_t(worker)||source->raidSpawnSequence!=uint64_t(event)||double(source->body)==s.animalCropState[3])return -2;
+ if(restoredRetreat&&source!=restoredRetreat)return -2;
  if(biome==5&&!canyonFlightSource(*source))return -2;
  ReservationPath home{hr,source->x,source->z};
  // Game.updateWorkerEncounters includes the frontal-attack radius as well as collision.
@@ -641,7 +644,8 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
   if(biome==5&&!hr)return -2;
   crop.route=&p.animalRoute->route;
   if(retreat){
-   if(!ai.animalRouteRequest||!finishedCenterFlightSource(s,*ai.animalRouteRequest,hr->homeBinding.get()))return -2;
+   if(!routeRequest||(restoredRetreat?hr->homeBinding->centerFlight.animal!=routeRequest:
+       !finishedCenterFlightSource(s,*routeRequest,hr->homeBinding.get())))return -2;
    if(!separatedFlightRoutes(home,crop,reach))return 0;
    p.animalRoute->animalFlightHome=hr->homeBinding;
    return 1;

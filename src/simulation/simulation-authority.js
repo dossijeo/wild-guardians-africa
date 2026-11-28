@@ -60,7 +60,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {sameCenter} from '../world/native-center-ruin-source.js';
-import {assignRaidTarget,targetFor,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,savedRaidStrike} from './raids.js';
+import {assignRaidTarget,targetFor,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,savedCanyonFlightRetreat,savedRaidStrike} from './raids.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
 import {observePathMotion} from './locomotion.js';
 import {captureMotionPeers} from './worker-motion-peers.js';
@@ -164,9 +164,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   const savedFlight=savedFlightMarker===undefined?null:nativeRaidFlightCheckpointActors(game,savedFlightMarker);
   let restoringFarmFlight=!!savedFlight?.marker.farmStop;
   const savedCrop=savedWorkerLifecycle===1?shelteredCropCheckpointAnimal(game,savedRefuge!==undefined):null;
-  const savedRetreat=savedWorkerLifecycle===1?shelteredCenterRetreat(game)??(savedCrop?.status==='retreating'?savedCrop:null):null;
+  const savedRetreat=savedWorkerLifecycle===1?(savedFlight?.marker.retreat?savedFlight.animal:null)??shelteredCenterRetreat(game)??(savedCrop?.status==='retreating'?savedCrop:null):null;
   if(savedRetreat&&(!savedRetreat.path?.length||savedEncounter))throw Error('Saved native Retreat has no restorable corridor');
-  const savedApproach=savedWorkerLifecycle===1?(!savedFlight?.marker.strike?savedFlight?.animal:null)??shelteredCenterApproach(game)??(['entering','walking'].includes(savedCrop?.status)?savedCrop:null):null;
+  const savedApproach=savedWorkerLifecycle===1&&!savedRetreat?(!savedFlight?.marker.strike?savedFlight?.animal:null)??shelteredCenterApproach(game)??(['entering','walking'].includes(savedCrop?.status)?savedCrop:null):null;
   const savedApproachPath=savedApproach?.path;
   if(savedApproach&&(!savedApproachPath?.length||savedEncounter))throw Error('Saved native approach has no restorable corridor');
   if(savedApproach){
@@ -602,9 +602,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    // removal proof to identify the same two bodies at that later cut.
    const ruin=owners?null:planner.nativeCenterRuinRouteRecovery();
    const home=owners?.[0]??ruin?.home,animal=owners?.[1]??ruin?.execution;
-   // The disk format still requires an approach or a strike. A retained
-   // Retreat can be recovered from its live assignment instead.
-   if(!home||!animal||animal.binding.reference.purpose==='retreat'||animal.binding.gateIds.length)return null;
+   if(!home||!animal||animal.binding.gateIds.length||animal.binding.reference.purpose==='retreat'&&
+      !savedCanyonFlightRetreat(game,game.raid.animals[0],game.workers[0]))return null;
    const handle=home.nativeRoute.routeHandle,gateIds=[];
    for(const id of home.binding.gateIds){
     const entity='structure-'+id,gate=gates.find(row=>row.id===entity);

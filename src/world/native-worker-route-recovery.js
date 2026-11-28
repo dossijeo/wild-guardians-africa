@@ -386,8 +386,9 @@ export function copyRecoveredEncounterPose(value){
 export function copyPendingFlightRecovery(value){
  const home=copyNativeHomeRequestReference(value?.home),animal=copyPendingAnimalCrop(value?.animal);
  const at=value.at,world=value.worldBoundary===undefined?null:copyNativeWorldBoundary(value.worldBoundary);
+ const coldRetreat=animal.purpose==='retreat'&&value.worldBoundary===undefined&&!home.homeFlightSourceSequence&&!animal.restore;
  if(value.version!==1||Object.keys(value).some(key=>!['version','at','home','animal','worldBoundary'].includes(key))||
-    !Number.isFinite(at)||at<home.requestedAt||home.version!==2||animal.purpose!=='center'||
+    !Number.isFinite(at)||at<home.requestedAt||home.version!==2||animal.purpose!=='center'&&!coldRetreat||
     animal.authorityEpoch!==home.authorityEpoch||animal.nativeSession!==home.nativeSession||
     animal.actorId===home.actorId||animal.bodyId===home.bodyId||animal.requestSequence<=home.requestSequence||
     animal.restore&&(animal.restore.requestedAt!==at||animal.restore.requestedAt!==home.requestedAt)||

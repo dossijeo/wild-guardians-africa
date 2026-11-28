@@ -428,4 +428,10 @@ En NVIDIA Turing, el envío 109 mostró Home18 a 5,45 s y Retreat a edad cero. L
 
 La recuperación vuelve a leer los dos corredores adquiridos de la autoridad WASM. El contrato exige un Home18 ligado al nacimiento de la incursión, una asignación posterior de Retreat y la frontera adquirida de esa retirada. En el control determinista el sustituto debe someter las dos edades exactas antes de liberar el paso. Un corte anterior o dos asignaciones con la misma secuencia se rechazan.
 
-En NVIDIA Turing se destruyó el dispositivo a 391,78 s. El sustituto reprodujo de la publicación 66 a la 117. Su primer envío conservó el cuerpo 1 a 5,55 s y el cuerpo 2 a 0,10 s. El selector devolvió `worker-4` y `animal-5` antes de reanudar. El centro conservó los 560 HP resultantes de los dos golpes. Después se dibujaron las dos salidas y la cola drenó al amanecer. El guardado público tomado durante el propio tramo conjunto sigue pendiente. [Recibo del reemplazo](performance/native-canyon-shared-retreat-20261128.json).
+En NVIDIA Turing se destruyó el dispositivo a 391,78 s. El sustituto reprodujo de la publicación 66 a la 117. Su primer envío conservó el cuerpo 1 a 5,55 s y el cuerpo 2 a 0,10 s. El selector devolvió `worker-4` y `animal-5` antes de reanudar. El centro conservó los 560 HP resultantes de los dos golpes. Después se dibujaron las dos salidas y la cola drenó al amanecer. [Recibo del reemplazo](performance/native-canyon-shared-retreat-20261128.json).
+
+### Guardado público durante Home18 y Retreat
+
+El checkpoint conserva la pose de los actores y los seis puntos restantes de Home18 y quince de Retreat en el caso Gran Cañón 714. La recarga coteja la salida con `RaidSpawned` y el golpe que agotó la cuota del facóquero. WASM valida el barrido continuo del animal e identifica la solicitud concreta de Home del mismo refugio. Ambos corredores se someten a la prueba de separación antes de adquirir el recurso correspondiente.
+
+En NVIDIA Turing, la partida de 391,78 s conservó las dos poses mientras se retenía cada READY. Home18 se admitió primero. El envío 81 presentó los dos relojes a edad cero, y el selector identificó al trabajador y al facóquero. El centro conservó 560 HP al amanecer, el libro de cuentas quedó intacto y Draw drenó. [Recibo del guardado y recarga](performance/native-canyon-shared-retreat-20261128.json).

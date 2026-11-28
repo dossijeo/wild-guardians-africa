@@ -12,7 +12,7 @@ import {copyNativeAnimalCropAttestation,copyNativeAnimalCropProposal,sameNativeA
 import {nativeMotionPresentationMatches} from '../native-motion-presentation-match.js';
 import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
-import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,savedRaidStrike} from '../../simulation/raids.js';
+import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,savedCanyonFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
 import {farmStopCutFromNative,savedRaidFlightHomeGateIds} from '../../simulation/native-raid-flight-checkpoint.js';
@@ -948,18 +948,20 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   }
   function restoreRaidFlightPair(state,{marker,worker,animal},workerBody,body){
     const farm=marker.farmStop?nativeFarmArrivalRouteBinding(worker.id):null,
-      home=marker.farmStop?null:nativeHomeRequestReference(worker.id),subject=nativeCropRouteSubject(state,animal,worker);
-    if(!subject||(marker.farmStop?worker.nativeRouteAdmission!=='pending-farm-flight-stop'||farm?.reference.bodyId!==workerBody:
+      home=marker.farmStop?null:nativeHomeRequestReference(worker.id),subject=marker.retreat?null:nativeCropRouteSubject(state,animal,worker),
+      retreat=marker.retreat?savedCanyonFlightRetreat(state,animal,worker):null;
+    if(!subject&&!retreat||(marker.farmStop?worker.nativeRouteAdmission!=='pending-farm-flight-stop'||farm?.reference.bodyId!==workerBody:
        !home||home.bodyId!==workerBody||home.raidSpawnSequence!==marker.spawnSequence)||
        !Number.isSafeInteger(body)||body<=0||body===workerBody||raidFlight)return false;
     const birth={workerActor:marker.actorId,workerBody,sourceSequence:farm?.assignmentSequence??home.requestSequence,
       farmTicket:farm?.reference.worldBoundary.ticket??null,raidSpawnSequence:marker.spawnSequence};
     const pair={raid:state.raid,animal,worker,event:marker.spawnSequence,animalBody:body,workerBody,
-      birth,centerAttack:subject.purpose==='center',cold:true,coldStrike:!!marker.strike,farmSequence:farm?.assignmentSequence,
+      birth,centerAttack:!!retreat||subject?.purpose==='center',cold:true,coldStrike:!!marker.strike,coldRetreat:!!retreat,farmSequence:farm?.assignmentSequence,
       ...(marker.homePath?{gateIds:savedRaidFlightHomeGateIds(marker)}:{})};
     raidFlight=pair;
     const requested=marker.farmStop?subject.purpose==='center'&&requestNativeCenterBirth(state,animal,{
       target:subject.target,approach:{point:animal.approach,path:animal.path}},body,pair):
+      retreat?requestRestoredAnimalRetreat(state,animal,body,null,worker):
       marker.strike?requestRestoredAnimalStrike(state,animal,body,worker):requestNativeAnimalCropRoute(state,animal,body);
     if(!requested){raidFlight=null;return false;}
     pair.requestSequence=nativeAnimalCropState(animal.id)?.requestSequence;
@@ -1563,10 +1565,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     if(result!==1)throw Error('Native retreat lost its finished strike');
     return 'pending';
   };
-  const requestRestoredAnimalRetreat=(state,animal,body,encounter=null)=>{
+  const requestRestoredAnimalRetreat=(state,animal,body,encounter=null,flightWorker=null)=>{
     if(state!==owningState||!wasm.nav_animal_restore_retreat_request||
        !Number.isFinite(animal.heading)||!Number.isFinite(animal.motionPhase))return false;
-    const exit=encounter?nativeEncounterCheckpointActors(state,encounter).exit:nativeRetreatSubject(state,animal);
+    const exit=encounter?nativeEncounterCheckpointActors(state,encounter).exit:flightWorker?
+      savedCanyonFlightRetreat(state,animal,flightWorker):nativeRetreatSubject(state,animal);
     if(!exit)return false;
     syncBoundaryTime();
     session.actorSectorRevision({worker:false,species:animal.species});
@@ -1713,6 +1716,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const f=raidFlight,game=owningState,animal=f?.animal,worker=animal&&nativeRaidFlightMember(game,animal);
     if(!worker)return null;
     const pending=nativeAnimalCropState(animal.id),strike=f.coldStrike?savedRaidStrike(animal):null;
+    if(f.coldRetreat){
+      const exit=savedCanyonFlightRetreat(game,animal,worker);
+      if(!exit||pending?.mode!==1||pending.purpose!=='retreat'||pending.body!==f.animalBody||pending.requestSequence!==f.requestSequence||
+         pending.shieldPolygon||pending.previousStrike||pending.restore||pending.executedThrough!==game.elapsed||
+         pending.x!==animal.x||pending.z!==animal.z||pending.yaw!==animal.heading||pending.phase!==animal.motionPhase||
+         pending.targetX!==exit.x||pending.targetZ!==exit.z)return null;
+      return pending;
+    }
     if(f.coldStrike?(!strike||pending?.mode!==5||!Object.keys(strike).every(key=>strike[key]===pending.restore?.[key])):
        (!['entering','walking'].includes(animal.status)||pending?.mode!==1||pending.restore))return null;
     if(pending.purpose!=='center'||pending.body!==f.animalBody||pending.requestSequence!==f.requestSequence||

@@ -2,7 +2,7 @@ import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/na
 import {centerSource,matchesCenterRuinCommit,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeRuinMotors,copyPendingFlightRecovery,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile} from '../world/native-worker-route-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
-import {nativeAnimalCropPublicationMatches} from '../simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,savedCanyonFlightRetreat} from '../simulation/raids.js';
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
 import {spatialStructureBarriers} from '../world/wild-engine/spatial-wall-bridge.js';
@@ -906,12 +906,14 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const unacquiredFlightCurrent=()=>{
       if(!unacquiredFlight)return true;
       const {home,animal}=unacquiredFlight,worker=state.workers[0],beast=state.raid?.animals[0];
+      const retreat=animal.purpose==='retreat'&&savedCanyonFlightRetreat(state,beast,worker);
       return state.elapsed===unacquiredFlight.at&&state.workers.length===1&&state.raid?.animals.length===1&&
         worker.id==='worker-'+home.actorId&&worker.nativeRouteAdmission==='pending-raid-flight-resources'&&
         worker.status==='fleeing'&&worker.running===false&&worker.gateWaiting===false&&worker.heading===home.pose.yaw&&
         ['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>worker[key]===home.pose[key])&&
-        beast.id==='animal-'+animal.actorId&&['entering','walking'].includes(beast.status)&&
-        beast.targetId==='structure-'+animal.targetId&&beast.x===animal.x&&beast.z===animal.z&&
+        beast.id==='animal-'+animal.actorId&&(retreat?retreat.x===animal.targetX&&retreat.z===animal.targetZ:
+          ['entering','walking'].includes(beast.status)&&beast.targetId==='structure-'+animal.targetId)&&
+        beast.x===animal.x&&beast.z===animal.z&&
         (beast.heading??0)===animal.yaw&&(beast.motionPhase??0)===animal.phase;
     };
     // A motion-only GO can postdate the retained terrain checkpoint without
