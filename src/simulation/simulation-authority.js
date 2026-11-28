@@ -602,7 +602,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    // removal proof to identify the same two bodies at that later cut.
    const ruin=owners?null:planner.nativeCenterRuinRouteRecovery();
    const home=owners?.[0]??ruin?.home,animal=owners?.[1]??ruin?.execution;
-   if(!home||!animal||animal.binding.gateIds.length)return null;
+   // The disk format still requires an approach or a strike. A retained
+   // Retreat can be recovered from its live assignment instead.
+   if(!home||!animal||animal.binding.reference.purpose==='retreat'||animal.binding.gateIds.length)return null;
    const handle=home.nativeRoute.routeHandle,gateIds=[];
    for(const id of home.binding.gateIds){
     const entity='structure-'+id,gate=gates.find(row=>row.id===entity);

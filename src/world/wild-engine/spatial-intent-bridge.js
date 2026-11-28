@@ -1621,7 +1621,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const live=animal&&nativeAnimalCropState(actorId),binding=live&&nativeAnimalRouteBinding(actorId);
     const endpoint=live?.arrived&&(centerRuinApproachEndpoint(ruin,nativeWorldBoundary(),proof,live.executedThrough,pendingRuin)||
       allowArrivedCenter&&nativeCenterApproachEndpoint(nativeWorldBoundary(),proof,live.executedThrough));
-    const exit=r.purpose==='retreat'?(nativeRetreatSubject(owningState,animal)??encounterRetreatOwner(owningState,animal,live)?.exit):null;
+    const exit=r.purpose==='retreat'?(nativeRetreatSubject(owningState,animal,flightWorker)??encounterRetreatOwner(owningState,animal,live)?.exit):null;
     const expected=r.purpose==='retreat'?exit?.x===r.targetX&&exit.z===r.targetZ:
       ['entering','walking'].includes(animal?.status)&&(r.purpose==='center'?
         recoveredCenterCurrent(r,animal,live,flightWorker):animal.targetId==='plant-'+r.targetId);
@@ -1702,7 +1702,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const crop=kind===27?nativeAnimalCropStrikeExecution(animal.id,{flightWorker:worker}):
       nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,flightWorker:worker,allowArrivedCenter:true});
     const cut=nativeWorldBoundary(),homeWorld=home?.binding.reference.worldBoundary,cropWorld=crop?.binding.reference.worldBoundary;
-    if(!home||home.arrived||home.executedThrough!==game.elapsed||!crop||crop.binding.reference.purpose==='retreat'||
+    if(!home||home.arrived||home.executedThrough!==game.elapsed||!crop||crop.binding.reference.purpose==='retreat'&&game.biome!=='gran-canon'||
        !nativeRecoveryCovers(cut,homeWorld)||!nativeRecoveryCovers(cut,cropWorld)||
        sameNativeWorldBoundary(cut,homeWorld)===sameNativeWorldBoundary(cut,cropWorld))return null;
     if(kind===27&&(crop.binding.reference.purpose!=='center'||crop.binding.reference.restore&&!raidFlight.coldStrike||

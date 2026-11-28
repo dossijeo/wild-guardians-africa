@@ -8,6 +8,7 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
+import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
 
 const pose=actor=>[actor.x,actor.z,actor.heading,actor.runPhase,actor.walkPhase,actor.carryPhase,actor.runRemaining];
 
@@ -267,7 +268,7 @@ test(`terminal Canyon Draw loss preserves Home18 and ${kind===26?'the acquired a
   await replacement?.host.dispose();
   ports.port1.close();ports.port2.close();
  }
- if(disk)await verifyColdStrikeRetreat(disk.state);
+ if(disk){await verifyColdStrikeRetreat(disk.state);await verifySharedRetreatRecovery(disk.state);}
 });
 
 async function verifyColdStrikeRetreat(saved){
@@ -325,6 +326,77 @@ async function verifyColdStrikeRetreat(saved){
   assert.deepEqual(state.ledger,saved.ledger);
   assert.deepEqual(cold.host.inspect().errors,[]);
  }finally{unblock?.();await cold.close();}
+}
+
+async function verifySharedRetreatRecovery(saved){
+ const original=await nativeProductionAuthority(saved,savedNativeAuthorityOptions(serialize(saved)));
+ const ports=new MessageChannel();
+ let replacement;
+ try{
+  let state=original.snapshot(),frame,home,retreat;
+  for(let i=0;i<170;i++){
+   await original.present();
+   frame=original.host.inspect().nativeRouteFrame;
+   home=frame?.bindings.find(row=>row.nativeHome&&row.semantic==='relative');
+   retreat=frame?.bindings.find(row=>row.nativeAnimalCrop?.purpose==='retreat'&&row.semantic==='relative');
+   if(home?.relativeTime>0&&retreat?.relativeTime>0&&frame.clockElapsed===state.elapsed)break;
+   const publication=await original.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
+   state=JSON.parse(publication.snapshot);
+   for(const key of publication.residency?.missing??[])await original.command({kind:'addChunk',key});
+  }
+  assert(home?.relativeTime>0&&retreat?.relativeTime>0);
+  assert.equal(frame.clockElapsed,state.elapsed);
+  const snapshot=await original.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  assert.equal(snapshot.saveAvailable,false);
+  assert.equal(snapshot.nativeAuthorityCheckpoint,undefined);
+
+  original.gpu.device.destroy();original.retireResourceEndpoint();
+  const receipt=await original.authority.quiesceNativeIntentProduction();
+  const terminal=await original.authority.flushNativeResourcePreparation({allowRetired:true});
+  assert(terminal.terminal&&terminal.callbacksSettled);
+  const route=await original.authority.terminalWorkerRoute(),at=state.elapsed;
+  assert.deepEqual(route,{version:2,members:[{kind:18,actorId:home.nativeHome.actorId},{kind:26,actorId:retreat.nativeAnimalCrop.actorId}]});
+  replacement=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeAnimalCropVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+  const {recoveredWorkerRoute:recovered}=await original.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,receipt,route);
+  assert.deepEqual(recovered.worldBoundary,frame.worldBoundary);
+  const ages=recovered.members.map(({execution,resources},i)=>{
+   assert.equal(execution.executedThrough,at);
+   const field=i===0?'nativeHome':'nativeAnimalCrop';
+   const {reference,preparedReference}=resources[i===0?'nativeHomeRouteBinding':'nativeAnimalCropRouteBinding'];
+   assert.deepEqual(preparedReference,[home,retreat][i][field]);
+   const actor=i===0?state.workers[0]:state.raid.animals[0];
+   assert.deepEqual([execution.x,execution.z,execution.yaw],[actor.x,actor.z,actor.heading]);
+   const epoch=reference.worldBoundary.effectiveTime;
+   replacement.client.registerClockBinding(replacement.buffer,{byteOffset:i*4,epoch,semantic:'relative',
+    resourceEnd:nativeClockResourceEnd(epoch,reference.endTime),[field]:reference});
+   return floorFloat32(at-epoch);
+  });
+  const proofs=recovered.members.map(({execution,resources})=>({kind:resources.kind,proof:execution.binding}));
+  assert.throws(()=>copyNativeRecoveryGroup({version:2,members:proofs},proofs[0].proof.reference.worldBoundary),/Mixed recovery/);
+  const forged=structuredClone(proofs);
+  forged[0].proof.assignmentSequence=forged[1].proof.assignmentSequence;
+  assert.throws(()=>copyNativeRecoveryGroup({version:2,members:forged},recovered.worldBoundary),/Mixed recovery/);
+
+  await assert.rejects(original.authority.checkHeldDraw(30,receipt,route),/Missing submitted/);
+  const submit=replacement.frame(0,{nativeWorldBoundary:recovered.worldBoundary,
+   clock:{version:1,epoch:1,elapsed:at,safeUntil:at,anchorAbsoluteMs:0,paused:true,segments:[]}});
+  await flush();await replacement.host.idle();replacement.host.present();await submit;
+  const witness=await original.authority.checkHeldDraw(30,receipt,route);
+  assert.deepEqual(witness.members.map(row=>row.relativeTime),ages);
+  assert.deepEqual([...new Float32Array(replacement.gpu.buffers[0].data.buffer).subarray(0,2)],ages);
+  await original.attachRecoveredResources(replacement);
+  original.authority.resumeNativeIntentProduction(receipt);
+  const next=await original.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
+  assert.equal(next.stepsExecuted,1);
+  const after=JSON.parse(next.snapshot);
+  assert.notDeepEqual(pose(after.workers[0]),pose(state.workers[0]));
+  assert.notDeepEqual(pose(after.raid.animals[0]),pose(state.raid.animals[0]));
+  assert.deepEqual(after.structures,state.structures);
+  assert.deepEqual(original.faults,[]);
+ }finally{
+  await original.close();replacement?.client.dispose();await replacement?.host.dispose();ports.port1.close();ports.port2.close();
+ }
 }
 
 test('terminal Canyon Draw loss retries the two live flight declarations before either GO',{timeout:90000},async()=>{

@@ -58,6 +58,31 @@
     "terminalRouteDescriptor": null,
     "privateDescriptorExperiment": "An exploratory loader returns the paired route descriptor. The replacement then rejects it in copyNativeRecoveryGroup. This path is not integrated."
   },
+  "terminalDrawRecovery": {
+    "browser": "Edge",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "elapsed": 391.77814648072257,
+    "originalSubmit": 110,
+    "replayPublications": [66, 117],
+    "hold": 119,
+    "firstReplacementSubmit": 1,
+    "acquiredWorldTicket": 10,
+    "originalPreparedTickets": [1, 9],
+    "replacementAcquiredTickets": [2, 10],
+    "bodyIds": [1, 2],
+    "agesBeforeAndAfter": [5.549999713897705, 0.09999999403953552],
+    "pickedBeforeResume": ["worker-4", "animal-5"],
+    "hits": ["attack-7", "attack-10"],
+    "remainingCenterHp": 560,
+    "workerAbsenceSubmit": 22,
+    "animalAbsenceSubmit": 37,
+    "dawnElapsed": 599.999999999963,
+    "ledgerUnchanged": true,
+    "drained": {"nativeDraws": 624, "intentSequence": 13},
+    "drawErrors": [],
+    "browserDiagnostics": ["Expected device destruction", "One HTTP 404, URL absent from the raw receipt"],
+    "regression": {"tests": 34, "passed": 34, "failed": 0, "skipped": 0}
+  },
   "regression": {"tests": 32, "passed": 32, "failed": 0, "skipped": 0},
   "rawSha256": {
     "canyon-strike-overlap-714-saheliana-olderFemale-cut.json": "8e3464b986f14e9ebe8ee1fa16b95d9c9e8bddbd1b2eb15633aa8dd055c64ac3",
@@ -65,6 +90,8 @@
     "canyon-shared-retreat-probe-failure.json": "0906283b0eb3e25c4e0fd6d6a9a5f49e4910531b09f2074e94a52383d3b488c7",
     "canyon-shared-retreat-nvidia.json": "1c6e25003fe1969b5ac202c0c24f8df187808f7e82f11077e6be6aa68334df56",
     "canyon-shared-retreat-next-cut.json": "7391f78aca24adcf5f9b45d78288378f68b6aa9049749f822ea3c6c3f9310c55",
-    "canyon-shared-retreat-canonical.tap": "48c8f3ba980aba711a0b8c1847bb2687edc3148f30821a0821a9d21cc3e2ab83"
+    "canyon-shared-retreat-canonical.tap": "48c8f3ba980aba711a0b8c1847bb2687edc3148f30821a0821a9d21cc3e2ab83",
+    "canyon-retreat-loss-nvidia.json": "d5ef02a658a630a090bb8624499dcd09973a919028a884cea9fb90853de56751",
+    "canyon-retreat-loss-canonical.tap": "780820b22725699940938d3ae459ad47541dc5fa39394fa4d0cf6745080f6b2f"
   }
 }
