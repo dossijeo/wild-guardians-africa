@@ -16,6 +16,7 @@ import {createWebGpuTerrainResidency} from '../src/rendering/webgpu-terrain-resi
 import {createConfirmedTerrainSupport} from '../src/rendering/confirmed-terrain-support.js';
 import {createActorTerrainSampler} from '../src/rendering/webgpu-actor-terrain.js';
 import {createNativeFarmArrivalGpuMotion} from '../src/rendering/native-gpu-motion.js';
+import {createNativeRouteControl} from '../src/rendering/native-route-control.js';
 
 const module=new WebAssembly.Module(readFileSync(new URL(
   '../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
@@ -202,26 +203,82 @@ for(const {biome,threaded} of [{biome:'manglares'},{biome:'gran-canon'},{biome:'
    assert.deepEqual([end.x,end.z],[proposal.destination.x,proposal.destination.z]);
    if(canyon){
     const {assignmentSequence,routeHandle}=end.nativeRoute;
-    assert.equal(w.nav_intent_farm_flight_request(actor,w.nav_intent_session(),assignmentSequence,
-      routeHandle.generation,1,origin.x,origin.z,6),1);
+    assert.equal(w.nav_intent_farm_arrival_home_request(actor,w.nav_intent_session(),assignmentSequence,
+      routeHandle.generation,1,origin.x,origin.z),1);
     assert.equal(planner.commitNativeCausalClock().status,'committed');
-    const source=planner.nativeHomeRequestReference(actor),home=planner.prepareNativeHomeRouteProposal(source);
+    const home=planner.prepareNativeHomeRouteProposal(planner.nativeHomeRequestReference(actor));
     assert.equal(home.status,'proposed');
-    assert.equal(source.bodyId,end.bodyId);
-    assert.equal(source.pose.runRemaining,end.runRemaining);
-    assert.equal(home.proposal.runSpeed,1.6*1.5);
-    assert.equal(home.proposal.runDistance,home.proposal.distance);
     assert(home.proposal.points.some((x,i)=>i%2===0&&session.field.fluidInside(x,home.proposal.points[i+1])));
-    const boundary=new Float64Array(w.memory.buffer,w.nav_intent_barrier_proposal_ticket_ptr(),6).slice();
-    assert.equal(w.nav_home_route_proposal_commit_bound(...boundary.subarray(0,5),home.proposal.ticket.ticket),1);
-    assert.equal(planner.beginNativeRouteExecution().status,'started');
-    assert.equal(planner.commitNativeCausalClock().status,'committed');
+    const acquire=proposal=>{
+     const boundary=new Float64Array(w.memory.buffer,w.nav_intent_barrier_proposal_ticket_ptr(),6).slice();
+     assert.equal(w.nav_home_route_proposal_commit_bound(...boundary.subarray(0,5),proposal.ticket.ticket),1);
+     assert.equal(planner.beginNativeRouteExecution().status,'started');
+     assert.equal(planner.commitNativeCausalClock().status,'committed');
+    };
+    acquire(home.proposal);
     state.elapsed=home.proposal.startTime+.1;
     assert.equal(planner.advanceNativeRouteExecution(state.elapsed).status,'advanced');
-    const flight=planner.nativeHomeRouteExecution(actor);
-    assert.equal(flight.bodyId,end.bodyId);
-    assert.equal(flight.currentSpeed,home.proposal.runSpeed);
-    assert.equal(flight.runRemaining,end.runRemaining);
+    const walking=planner.nativeHomeRouteExecution(actor),old=walking.nativeRoute;
+    assert.equal(walking.arrived,false);
+    assert.equal(w.nav_intent_home_flight_request(actor,old.routeHandle.session,old.assignmentSequence,old.routeHandle.generation+1,6),-2);
+    assert.equal(planner.requestNativeMovingHomeFlight({...walking,walkPhase:walking.walkPhase+.1},6),null);
+    assert.deepEqual(planner.nativeHomeRouteExecution(actor),walking);
+    planner.intentChanges();
+    assert.equal(planner.commitNativeCausalClock().status,'committed');
+    const baseline=planner.nativeIntentControlBaseline();
+    const control=createNativeRouteControl({authorityEpoch:baseline.authorityEpoch,initialSequence:baseline.sequence,initialTime:baseline.effectiveTime,routes:baseline.routes});
+    control.acceptClock({...baseline.clock,anchorLogicalTime:baseline.clock.committedThrough,anchorAbsoluteMs:1000},{baseline:true});
+    const syncClock=()=>{
+     const clock=planner.nativeCausalClock(),previous=control.status().clock;
+     if(clock.clockSequence!==previous.clockSequence)control.acceptClock({...clock,
+      anchorLogicalTime:clock.reanchor?clock.committedThrough:previous.anchorLogicalTime,anchorAbsoluteMs:1000});
+    };
+    control.installHomes(baseline.worldBoundary,baseline.nativeHomes,{bootstrap:true});
+    const lease=control.admitHome(walking.binding.reference);
+    assert(lease.isCurrent());
+    const source=planner.requestNativeMovingHomeFlight(walking,6);
+    assert.equal(source.homeFlightSourceSequence,old.assignmentSequence);
+    assert.equal(source.bodyId,walking.bodyId);
+    assert.equal(source.requestedAt,state.elapsed);
+    assert.equal(source.raidSpawnSequence,6);
+    for(const key of ['x','z','yaw','runPhase','walkPhase','carryPhase','runRemaining'])assert.equal(source.pose[key],walking[key]);
+    assert.equal(planner.nativeHomeRouteExecution(actor),null);
+    assert.equal(w.nav_intent_home_flight_request(actor,old.routeHandle.session,old.assignmentSequence,old.routeHandle.generation,6),1);
+    assert.equal(w.nav_intent_home_flight_request(actor,old.routeHandle.session,old.assignmentSequence,old.routeHandle.generation,7),-2);
+    assert.equal(w.spatial_body_count(),1);
+    assert.equal(planner.commitNativeCausalClock().status,'committed');
+    const [handoff,...extra]=planner.intentChanges();
+    assert.equal(extra.length,0);
+    assert.equal(handoff.type,'RouteInvalidated');
+    assert.deepEqual(handoff.revokedRouteHandle,old.routeHandle);
+    assert.deepEqual(handoff.homeRequest,source);
+    assert.throws(()=>control.accept({...handoff,homeRequest:{...source,bodyId:source.bodyId+1}}),/acquired Home source/);
+    assert(lease.isCurrent());
+    control.accept(handoff);
+    assert.equal(lease.isCurrent(),false);
+    syncClock();
+    const flight=planner.prepareNativeHomeRouteProposal(source);
+    assert.equal(flight.status,'proposed');
+    assert.equal(flight.proposal.runSpeed,1.6*1.5);
+    assert.equal(flight.proposal.runDistance,flight.proposal.distance);
+    assert.notEqual(flight.proposal.nativeHome.expectedRouteHandle.generation,old.routeHandle.generation);
+    const fresh=control.admitHome(flight.proposal.nativeHome,{preparingWorldBoundary:flight.proposal.worldBoundary});
+    assert.equal(fresh.isPrepared(),true);
+    assert.equal(fresh.isCurrent(),false);
+    acquire(flight.proposal);
+    for(const event of planner.intentChanges())control.accept(event);
+    syncClock();
+    const binding=planner.nativeHomeRouteBinding(actor);
+    assert.equal(control.installHomes(binding.reference.worldBoundary,[binding]),1);
+    assert.equal(fresh.isCurrent(),true);
+    assert.equal(lease.isCurrent(),false);
+    control.dispose();
+    state.elapsed=flight.proposal.startTime+.1;
+    assert.equal(planner.advanceNativeRouteExecution(state.elapsed).status,'advanced');
+    const executed=planner.nativeHomeRouteExecution(actor);
+    assert.equal(executed.bodyId,walking.bodyId);
+    assert.equal(executed.currentSpeed,flight.proposal.runSpeed);
+    assert.equal(executed.runRemaining,walking.runRemaining);
    }
   }finally{stopWorld();stopTasks();}
   // A narrow obstacle still blocks the exact route even between samples.

@@ -1,0 +1,38 @@
+{
+  "baseCommit": "01b241c9697ac4793c546bf9104f1b697baa8131",
+  "biome": "gran-canon",
+  "seed": 712,
+  "raidSpawnControl": {
+    "scope": "Authored opening and paid hire in the production authority. A private hook calls the new transfer at the real RaidSpawned event. The deterministic Host receives its direct control event. The animal does not yet join the worker's admission.",
+    "raid": "raid-1-night",
+    "event": "event-6",
+    "elapsed": 370.50227023610876,
+    "worker": "worker-4",
+    "bodyId": 1,
+    "revokedAssignment": 12,
+    "revokedHandle": {"session": 1, "slot": 0, "generation": 5},
+    "flightRequest": 13,
+    "causalIntentSequence": 13,
+    "pose": {"x": -48, "z": 88.67693596234668, "yaw": 3.141592653589793, "runPhase": 0, "walkPhase": 248.9706955967299, "carryPhase": 0, "runRemaining": 105.80409353316266},
+    "refuge": {"villageId": 1, "x": -43.93583679199219, "z": 78},
+    "draftFlight": {"points": 17, "metresPerSecond": 2.4000000000000004, "endTime": 376.9136149218009, "generation": 8, "cancelled": true},
+    "draftBounds": [-48, 78, -43.93583679199219, 89],
+    "separatelyPlannedAnimalBounds": [-36, 142, -31.87076168700896, 151],
+    "distanceBetweenBoundsMetres": 53,
+    "authorityFaults": 0,
+    "hostErrors": 0,
+    "nextAdvance": "Native task game cohort contains an unsupported mover",
+    "rawReceiptSha256": "bd290aa96d37351c2f8023cfe04031dd77204826714b7746aeedd3cef9f43968"
+  },
+  "component": {
+    "test": "tests/spatial-execution-clearance.test.js",
+    "testedBuilds": ["standalone", "pthread"],
+    "focusedAndHomeRegressions": {"passed": 22, "failed": 0, "skipped": 0},
+    "checks": ["moving ordinary Home supplies the exact executed pose, body and village", "foreign generation, phase, body and event are rejected", "repeat of the same exact request emits no additional transition", "the direct mirror revokes only the previous lease", "a fresh graphical proof becomes current only after a new assignment", "the worker advances at flight speed without consuming the ordinary run budget"],
+    "nativeBuildSha256": {
+      "spatial-savanna.wasm": "c8ca875d14a91d805b03b2bdb57c00a989a98906c0d59ae4e2f385076760ecaa",
+      "spatial-threaded.wasm": "90390df8d582ae00a3da4b974d81e877540424a5f090c8028c2421fd9887827d"
+    }
+  },
+  "open": ["ordinary paired admission from RaidSpawned", "full raid, refuge arrival and dawn", "first GPU submission and picking in the mixed cohort"]
+}

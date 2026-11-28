@@ -496,6 +496,49 @@ static const NativeHomeResourceRequest* currentHomeFlightSource(double actor,dou
  return request&&double(request->sequence)==sequence&&double(request->raidSpawnSequence)==event&&
    nativeHomeRequestBodyCurrent(s,found->second)?request.get():nullptr;
 }
+// A raid can replace a moving civil Home without moving or replacing its body.
+EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_request(double actor,double session,double assignment,
+    double generation,double event){
+ auto& s=state();
+ if(!integer(actor)||session!=double(s.session)||!integer(assignment)||!integer(generation)||
+    generation>double(UINT32_MAX)||!integer(event))return -1;
+ if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
+    spatial_world_biome()!=5||s.workers.size()!=1||spatial_body_count()!=1||!s.gates.empty())return -4;
+ const auto found=s.activeIntents.find(uint64_t(actor));
+ if(found==s.activeIntents.end())return 0;
+ auto& intent=found->second;
+ if(intent.homeRequest){
+  const auto& r=*intent.homeRequest;
+  return r.homeFlightSourceSequence==uint64_t(assignment)&&r.homeFlightSourceGeneration==uint32_t(generation)&&
+    r.raidSpawnSequence==uint64_t(event)&&r.at==s.effectiveTime&&nativeHomeRequestBodyCurrent(s,intent)?1:-2;
+ }
+ if(!s.executionEnabled||intent.assignmentSequence!=uint64_t(assignment)||intent.generation!=uint32_t(generation)||
+    !nativeHomeBodyCurrent(s,intent))return -2;
+ const auto& route=s.routeSlots[intent.slot];
+ const auto& pose=route.executionPose;
+ if(route.motionFlags||pose[6]||pose[7]!=s.effectiveTime||!route.gateReservations.empty())return -2;
+ const auto source=homeRouteSourceView(route.homeBinding->source.get(),route.homeBinding->requestSource.get());
+ auto request=std::make_shared<NativeHomeResourceRequest>();
+ request->actor=intent.actor;request->session=s.session;request->village=source.village;
+ request->homeX=source.homeX;request->homeZ=source.homeZ;request->at=s.effectiveTime;
+ request->body=route.reservationBody;request->radius=route.radius;request->profile=route.profile;
+ request->bodyFlags=source.bodyFlags;
+ request->x=pose[0];request->z=pose[1];request->yaw=pose[4];request->runPhase=pose[9];
+ request->walkPhase=pose[10];request->carryPhase=pose[11];request->runRemaining=pose[14];
+ request->raidSpawnSequence=uint64_t(event);request->homeFlightSourceSequence=uint64_t(assignment);
+ request->homeFlightSourceGeneration=uint32_t(generation);
+ releaseIntent(s,intent.actor,PlanningState::AwaitingResources,false);
+ intent.homeRequest=std::move(request);intent.homeRequest->sequence=s.intentSequence+1;
+ emitIntentChange(s,intent);s.entityRevision++;return 1;
+}
+EMSCRIPTEN_KEEPALIVE double nav_home_flight_from_home(double actor,double ticket){
+ if(nav_home_request_snapshot(actor,ticket)!=1)return 0;
+ const auto& s=state();
+ if(ticket)return double(s.barrierProposal.home->homeRequestSource->homeFlightSourceSequence);
+ const auto& intent=s.activeIntents.at(uint64_t(actor));
+ const auto& r=intent.homeRequest?intent.homeRequest:s.routeSlots[intent.slot].homeBinding->requestSource;
+ return double(r->homeFlightSourceSequence);
+}
 EMSCRIPTEN_KEEPALIVE int nav_home_flight_from_completed_farm(double actor,double sequence,double event){
  const auto* request=currentHomeFlightSource(actor,sequence,event);
  return request&&request->completedFarmArrival?1:0;

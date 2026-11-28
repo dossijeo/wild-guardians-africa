@@ -11,7 +11,7 @@ import {copyNativeFarmArrivalRequestReference,sameNativeFarmArrivalRequestRefere
 import {floorFloat32} from './float32-time.js';
 import {isNativeIdleStrollArrivalSource,nativeIdleCycleBodyState,nativeSettledIdleSourceMatches} from '../world/native-idle-cycle-body-source.js';
 import {copyNativeHomeArrivalReference,copyNativeHomeArrivalAttestation,sameNativeHomeArrivalReference} from '../world/native-home-arrival.js';
-import {copyNativeHomeRouteReference,copyNativeHomeRouteAttestation,nativeHomeRouteAttestationCovers,sameNativeHomeRouteReference} from '../world/native-home-route.js';
+import {copyNativeHomeRouteReference,copyNativeHomeRouteAttestation,nativeHomeRouteAttestationCovers,nativeHomeRequestContinuesMovingHome,sameNativeHomeRouteReference} from '../world/native-home-route.js';
 import {sameNativeTaskSettlementAttestation as sameSettlementProof,sameNativeTaskSettlementReference} from '../world/native-task-settlement.js';
 import {copyNativeHomeRequestReference,sameNativeHomeRequestReference,nativeHomeRequestContinuesIdle,nativeHomeRequestContinuesInitialIdle,nativeHomeRequestContinuesFarmRequest,nativeHomeRequestContinuesIdleCycle,nativeHomeRequestContinuesHeldWorker,nativeHomeRequestContinuesRepairAction} from '../world/native-home-request-reference.js';
 import {copyNativeInitialIdleRequestReference,sameNativeInitialIdleRequestReference} from '../world/native-initial-idle-request-reference.js';
@@ -660,7 +660,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       event.type==='IntentChanged'&&event.state===6&&!handle&&!revoked&&!assigned&&!event.taskId&&!event.targetId&&
       !event.initialIdleFlightSequence&&!event.strollFlightSequence&&actionCurrent(repair.reference,actor)&&nativeHomeRequestContinuesRepairAction(homeRequest,repair);
     if(event.repairFlightSequence!==undefined&&!repairFlight)throw Error('Native Home flight lacks its acquired Repair action');
-    if(homeRequest?.version===2&&!pendingFarmHome&&!completedFarmHome&&!idleFlight&&!strollFlight&&!pendingStrollFlight&&!initialIdleFlight&&!taskFlight&&!repairFlight&&heldHomeSource?.kind!=='native-farm-arrival-held-execution')
+    const oldHome=actor?.homeProof;
+    const movingHomeFlight=!!oldHome&&event.type==='RouteInvalidated'&&event.state===6&&!!revoked&&!handle&&
+      !event.taskId&&!event.targetId&&homeRecordCurrent(oldHome.reference,actor)&&nativeHomeRequestContinuesMovingHome(homeRequest,oldHome);
+    if(homeRequest?.homeFlightSourceSequence!==undefined&&!movingHomeFlight)throw Error('Native Home flight lacks its acquired Home source');
+    if(homeRequest?.version===2&&!pendingFarmHome&&!completedFarmHome&&!idleFlight&&!strollFlight&&!pendingStrollFlight&&!initialIdleFlight&&!taskFlight&&!repairFlight&&!movingHomeFlight&&heldHomeSource?.kind!=='native-farm-arrival-held-execution')
       throw Error('Native raid flight requires its Farm, Idle or Task source');
     const keepInitialBody=!!initialBodyRequest&&!current&&event.type==='IntentChanged'&&(pendingTaskCancellation?.owner.kind===20||event.state===6&&!!(taskRequest||homeRequest)&&[6,7].includes(actor.state));
     if(actor?.pendingInitialIdleRequest&&event.state===7&&(event.type!=='IntentChanged'||current||handle||revoked||event.taskId||event.targetId||event.taskRequest||event.actionRequest||event.homeRequest||event.initialIdleRequest))throw Error('Native initial Idle body acquisition conflicts with its pending source');

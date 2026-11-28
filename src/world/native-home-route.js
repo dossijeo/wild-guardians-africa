@@ -13,6 +13,15 @@ const sameHandle=(a,b)=>!!a&&!!b&&['authorityEpoch','session','slot','generation
 const sameSource=(a,b)=>a?.settlementSequence===b?.settlementSequence&&sameNativeTaskSettlementReference(a?.reference,b?.reference)&&sameNativeTaskSettlementReference(a?.preparedReference,b?.preparedReference);
 export const nativeHomeRouteSource=value=>value.sourceRequest??value.sourceSettlement.reference;
 export const nativeHomeRouteSourceSequence=value=>value.sourceRequest?.requestSequence??value.sourceSettlement.settlementSequence;
+export function nativeHomeRequestContinuesMovingHome(request,binding){
+ const r=binding?.reference,w=r?.worldBoundary,q=r&&nativeHomeRouteSource(r);
+ return request?.version===2&&!!q&&!q.raidSpawnSequence&&!q.recoveryHit&&
+  request.homeFlightSourceSequence===binding.assignmentSequence&&request.actorId===r.actorId&&
+  request.bodyId===r.bodyId&&request.bodyFlags===q.bodyFlags&&request.profile===q.profile&&
+  request.pose.radius===q.pose.radius&&request.authorityEpoch===w.authorityEpoch&&request.nativeSession===w.nativeSession&&
+  request.requestedAt>=w.effectiveTime&&request.requestedAt<r.endTime&&
+  ['villageId','x','z'].every(key=>request.home[key]===q.home[key]);
+}
 const homeMotionFlags=source=>source.recoveryHit?38:source.raidSpawnSequence?2:0;
 export function copyNativeHomeRouteReference(value){
  if(value?.kind!=='native-home-route-reference'||value.version!==1)throw TypeError('Invalid native Home route reference');
