@@ -190,6 +190,9 @@ struct NativeHomeResourceRequest:NativeWorkerPoseResourceRequest {
  uint32_t homeFlightSourceGeneration=0;
  bool completedFarmArrival=false,completedIdleStroll=false;
 };
+static bool canyonFlightSource(const NativeHomeResourceRequest& request){
+ return request.raidSpawnSequence&&(request.homeFlightSourceSequence||!request.restoredHomePath.empty());
+}
 static int homeMotionFlags(const NativeHomeResourceRequest* request){
  if(!request)return 0;
  if(request->recoveryHit)return 2|4|32; // Flight budget, reduced speed, incapacitated.

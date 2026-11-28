@@ -58,5 +58,6 @@
     "browserConsole": ["One HTTP 404 without a URL in the captured console event"],
     "rawReceiptSha256": "57a0ef90fb46aed18a965dbf0ed636209b2080f4e294f81c9924162f7f53e2d4"
   },
-  "open": ["persistence and consumer replacement during the mixed flight", "other raid compositions and collapsing centers"]
+  "pairedRouteCheckpoint": "native-canyon-midflight-checkpoint-20261128.json",
+  "open": ["consumer replacement during the mixed flight", "other raid compositions and collapsing centers"]
 }

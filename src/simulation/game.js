@@ -1660,7 +1660,7 @@ function nativeReturnBoundarySupported(state,w,planner){
     !!planner.nativeHomeRouteExecution?.(w.id)||
     w.status==='fleeing'&&w.nativeRouteAdmission==='pending-raid-flight-resources'&&
       planner.nativeRaidFlightMember?.(state,state.raid?.animals[0])===w&&
-      !!planner.nativeHomeRequestReference?.(w.id)?.homeFlightSourceSequence||
+      planner.nativeHomeRequestReference?.(w.id)?.version===2||
     w.status==='waiting-task'&&w.nativeRouteAdmission==='pending-resources'&&!!planner.nativePendingTaskHomeSource?.(state,w)||
     w.status==='walking'&&w.nativeRouteAdmission==='native-task'&&!!planner.nativeTaskReturnSource?.(w.id)||
     w.status==='acting'&&w.nativeRouteAdmission==='native-action'&&!!planner.nativeTaskActionExecution?.(w.id)||

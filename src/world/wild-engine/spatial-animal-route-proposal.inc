@@ -605,7 +605,7 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
   hr=&s.routeSlots[wi.slot];source=hr->homeBinding->requestSource;
  }
  if(!source||source->actor!=uint64_t(worker)||source->raidSpawnSequence!=uint64_t(event)||double(source->body)==s.animalCropState[3])return -2;
- if(biome==5&&!source->homeFlightSourceSequence)return -2;
+ if(biome==5&&!canyonFlightSource(*source))return -2;
  ReservationPath home{hr,source->x,source->z};
  // Game.updateWorkerEncounters includes the frontal-attack radius as well as collision.
  const double reach=s.animalCropState[8]+std::max(1.1,source->radius);
@@ -613,9 +613,9 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
   if(!p.home||p.home->homeRequestSource!=source||p.home->route.actor!=wi.actor||p.home->body!=source->body)return -2;
   home.route=&p.home->route;
   if(biome==5){
-   if(mode!=1||!ai.animalRouteRequest||!animalRouteRequestCurrent(s,ai))return -2;
+   if(mode==5?restored->flightHome!=source:mode!=1||!animalRouteRequestCurrent(s,ai))return -2;
    if(!separatedFlightRoutes(home,crop,reach))return 0;
-   p.home->centerFlight={ai.animalRouteRequest,s.effectiveTime};
+   p.home->centerFlight={mode==5?restored->source:ai.animalRouteRequest,s.effectiveTime};
    return 1;
   }
   if(mode==5){
@@ -680,7 +680,7 @@ static int flightCropOriginClear(double session,double worker,double sequence,do
  }else{
   const auto& h=intent.homeRequest;
   if(!h||!h->raidSpawnSequence||h->sequence!=uint64_t(sequence)||!nativeHomeRequestBodyCurrent(s,intent)||
-     (biome==5&&!h->homeFlightSourceSequence))return -2;
+     (biome==5&&!canyonFlightSource(*h)))return -2;
   path={nullptr,h->x,h->z};wr=h->radius;
  }
  const ReservationPath origin{nullptr,x,z};

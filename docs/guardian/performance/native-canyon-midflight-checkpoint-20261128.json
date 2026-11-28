@@ -1,0 +1,45 @@
+{
+  "baseCommit": "9dea1e65346ffbc881458bc70dc0e6b688211c77",
+  "biome": "gran-canon",
+  "seed": 712,
+  "scope": "A public checkpoint taken while the paid worker's flight and the warthog's first center approach are both acquired in the native profile. Restoration uses a fresh simulation authority and Draw.",
+  "checkpoint": {
+    "elapsed": 371.8518161888816,
+    "spawnSequence": 6,
+    "worker": "worker-4",
+    "homeRemainingPoints": 16,
+    "animal": "animal-5",
+    "approachRemainingPoints": 17,
+    "target": "structure-2",
+    "remainingHits": 2,
+    "baselineNativeRejection": "Native raid flight rejected its saved Home corridor: -4",
+    "publicCheckpointSha256": "e59cb51b120a4c49d1e12ed814bbe5e0b0fb48c463b30d5a673c3fc74a2c2aca"
+  },
+  "cpu": {
+    "test": "tests/native-canyon-first-night-flight.test.js",
+    "focusedRegressions": {"passed": 22, "failed": 0},
+    "relatedSavannaAndDesertCheckpoints": {"passed": 8, "failed": 0},
+    "checks": ["public save through the worker checkpoint API", "foreign spawn or Home endpoint rejected", "both poses and the raid target retained over two steps while restored READY is held", "both routes drawn in the new epoch", "two impacts and dawn on the same ledger"]
+  },
+  "nvidia": {
+    "adapter": "NVIDIA Turing, Edge",
+    "firstHomeSubmit": 80,
+    "sharedSubmit": {"sequence": 81, "elapsed": 371.8518161888816, "homeAge": 0, "animalAge": 0},
+    "heldReadyVerified": true,
+    "workerPickedBeforeResume": "worker-4",
+    "workerAbsenceSubmit": 136,
+    "animalAbsenceSubmit": 305,
+    "centerHp": [600, 580, 560],
+    "dawn": 599.999999999963,
+    "ledgerUnchanged": true,
+    "drained": true,
+    "drawErrors": 0,
+    "browserConsole": ["One HTTP 404 without a URL in the captured console event"],
+    "rawReceiptSha256": "c85839b9da3a87f821ac76fba2b73de4a8ac98046dc1862f2c5db2e0c1049e40"
+  },
+  "nativeBuildSha256": {
+    "spatial-savanna.wasm": "77fa6e184e3314e9730f051db20de9b2359892253af4b30fb514eb832b8896c3",
+    "spatial-threaded.wasm": "9bf42a3e1c4ebc4a559e26a78b67fe720576b845339e36321cc38119ef295c10"
+  },
+  "open": ["terminal consumer replacement with both routes active", "a disk cut during an active strike while Home is still moving"]
+}

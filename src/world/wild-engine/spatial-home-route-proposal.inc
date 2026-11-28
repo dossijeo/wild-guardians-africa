@@ -75,11 +75,12 @@ EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_commit_bound(double session,dou
  auto& s=state();const auto& p=s.barrierProposal;if(!p.pending||p.kind!=18||!p.home||!integer(preparedTicket))return -1;
  const int valid=takeWorldMutationBoundary(session,ticket,sequence,time,clockSequence,18);if(valid!=1)return valid;
  const auto& d=*p.home;if(!homeRouteSourceCurrent(s,d)||d.slot>s.routeSlots.size()||d.slot<s.routeSlots.size()&&(s.routeSlots[d.slot].active||s.routeSlots[d.slot].generation!=d.generation)){clearWorldMutationProposal(s.barrierProposal);return -2;}
- if(d.homeRequestSource&&d.homeRequestSource->homeFlightSourceSequence&&spatial_body_count()>1){
+ if(spatial_world_biome()==5&&d.homeRequestSource&&canyonFlightSource(*d.homeRequestSource)&&spatial_body_count()>1){
   const auto& peer=d.centerFlight.animal;
   if(!peer||spatial_body_count()!=2||d.centerFlight.readyAt!=s.effectiveTime){clearWorldMutationProposal(s.barrierProposal);return -2;}
   const auto animal=s.activeIntents.find(peer->actor);
-  if(animal==s.activeIntents.end()||animal->second.animalRouteRequest!=peer){clearWorldMutationProposal(s.barrierProposal);return -2;}
+  if(animal==s.activeIntents.end()||(animal->second.animalRouteRequest!=peer&&
+     (!animal->second.restoredAnimalStrike||animal->second.restoredAnimalStrike->source!=peer))){clearWorldMutationProposal(s.barrierProposal);return -2;}
  }
  auto binding=std::make_shared<NativeHomeRouteBinding>();binding->actual={d.header,uint64_t(ticket)};binding->source=d.stationarySource;binding->requestSource=d.homeRequestSource;
  binding->centerFlight=d.centerFlight;

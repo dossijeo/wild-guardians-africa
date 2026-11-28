@@ -30,7 +30,7 @@ static bool centerStrikeCohort(const IntentState& s,const RouteSlot& crop,
   const auto& route=s.routeSlots[intent.slot];
   const auto& binding=route.homeBinding;
   const auto& source=binding->requestSource;
-  if(!source||!source->raidSpawnSequence||(biome==5&&!source->homeFlightSourceSequence)||source->body==animal->body||
+  if(!source||!source->raidSpawnSequence||(biome==5&&!canyonFlightSource(*source))||source->body==animal->body||
      (binding->centerFlight.animal!=animal&&crop.animalRouteBinding->flightHome!=binding))return false;
   double contact;
   if(reservationConflict({&route},{nullptr,crop.executionPose[0],crop.executionPose[1]},
@@ -79,10 +79,12 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_restore_request(double actor,double s
  const auto center=s.targets.find(uint64_t(centerId)),target=s.targets.find(intent.target);
  const bool attackCenter=target!=s.targets.end()&&target->first==uint64_t(centerId)&&intactAttackCenter(target->second);
  std::shared_ptr<const NativeHomeResourceRequest> flightHome;
- if(s.activeIntents.size()==2&&spatial_body_count()==2&&attackCenter&&spatial_world_biome()==1){
+ const int biome=spatial_world_biome();
+ if(s.activeIntents.size()==2&&spatial_body_count()==2&&attackCenter&&(biome==1||biome==5)){
   for(const auto& [key,peer]:s.activeIntents){
    if(key==uint64_t(actor))continue;
-   if(!nativeHomeRequestBodyCurrent(s,peer)||!peer.homeRequest->raidSpawnSequence||peer.homeRequest->body==uint64_t(bodyId))return -2;
+   if(!nativeHomeRequestBodyCurrent(s,peer)||!peer.homeRequest->raidSpawnSequence||peer.homeRequest->body==uint64_t(bodyId)||
+      (biome==5&&!canyonFlightSource(*peer.homeRequest)))return -2;
    flightHome=peer.homeRequest;
   }
  }else if(s.activeIntents.size()!=1||spatial_body_count()!=1)return -2;

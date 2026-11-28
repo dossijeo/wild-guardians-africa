@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
+import {serialize} from '../src/persistence/snapshots.js';
+import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
 import {nativeProductionAuthority} from './helpers/native-production-authority.js';
 
@@ -15,7 +18,7 @@ test('the paid Canyon worker flees from an acquired Home while the first-night w
  const chunkKeys=opening.session.core.captureResidentChunks().keys;
  await opening.dispose();
 
- let held,heldVerified=false;
+ let held,heldVerified=false,disk,oldEpoch;
  const control=[],events=[];
  const authority=await nativeProductionAuthority(opening.state,{chunkKeys,navigationView,nativeWorkerLifecycle:true,
   onReady(record){
@@ -57,6 +60,13 @@ test('the paid Canyon worker flees from an acquired Home while the first-night w
    const home=draw?.bindings.find(binding=>binding.nativeHome?.sourceRequest?.homeFlightSourceSequence&&binding.semantic==='relative');
    const crop=draw?.bindings.find(binding=>binding.nativeAnimalCrop?.kind===26&&binding.nativeAnimalCrop.purpose==='center');
    if(home&&crop&&!mixedDraw)mixedDraw={home,crop};
+   if(home&&crop&&crop.relativeTime>.1&&!disk){
+    const checkpoint=await authority.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+    disk=prepareWorkerCheckpoint(checkpoint,{slotId:opening.state.slotId,policy:{nativeAuthority:true},savedAt:0});
+    assert.equal(disk.saved,true);
+    assert(disk.state.workerNativeAuthorityCheckpoint.raidFlight.homePath.length);
+    oldEpoch=home.nativeHome.worldBoundary.authorityEpoch;
+   }
 
    const seconds=state.elapsed<1||state.raid?0.05:1;
    const advance=await authority.command({kind:'advance',seconds,steps:1,nightFastForward:true});
@@ -94,4 +104,55 @@ test('the paid Canyon worker flees from an acquired Home while the first-night w
   assert.deepEqual(state.ledger,ledger);
   assert.deepEqual(authority.host.inspect().errors,[]);
  }finally{held?.release();await authority.close();}
+
+ assert(disk?.saved,'a moving shared submission must provide a public checkpoint');
+ const stateOnDisk=disk.state;
+ for(const field of ['spawnSequence','homePath']){
+  const altered=structuredClone(stateOnDisk),marker=altered.workerNativeAuthorityCheckpoint.raidFlight;
+  if(field==='spawnSequence')marker.spawnSequence++;
+  else marker.homePath.at(-1).x++;
+  assert.throws(()=>savedNativeAuthorityOptions(serialize(altered)),/differs from/);
+ }
+ const options=savedNativeAuthorityOptions(serialize(stateOnDisk));
+ let coldHeld,releaseCold;
+ const cold=await nativeProductionAuthority(stateOnDisk,{...options,onReady(record){
+  if(record.kind==='home-route'&&!coldHeld)return new Promise(resolve=>{coldHeld=record;releaseCold=resolve;});
+ }});
+ try{
+  assert(cold.authority.verifyNativeBootstrap(options.nativeBootstrap));
+  for(let i=0;i<80&&!coldHeld;i++)await cold.present();
+  assert(coldHeld,'a restored worker must acquire its own flight resources');
+  const waiting=JSON.parse((await cold.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false})).snapshot);
+  assert.deepEqual(pose(waiting.workers[0]),pose(stateOnDisk.workers[0]));
+  const animal=waiting.raid.animals[0],savedAnimal=stateOnDisk.raid.animals[0];
+  for(const key of ['x','z','heading','motionPhase','targetId','reservation','hitsRemaining'])assert.equal(animal[key],savedAnimal[key]);
+  assert.equal(coldHeld.committed,false);
+  releaseCold();
+  const restoredEvents=[];
+  let resumed,shared=false;
+  for(let i=0;i<1600;i++){
+   await cold.present();
+   assert.deepEqual(cold.faults,[]);
+   const bindings=cold.host.inspect().nativeRouteFrame?.bindings??[];
+   const home=bindings.find(row=>row.nativeHome),crop=bindings.find(row=>row.nativeAnimalCrop?.kind===26&&row.nativeAnimalCrop.purpose==='center');
+   if(home&&crop&&!shared){
+    assert.notEqual(home.nativeHome.worldBoundary.authorityEpoch,oldEpoch);
+    assert.equal(home.nativeHome.worldBoundary.authorityEpoch,crop.nativeAnimalCrop.worldBoundary.authorityEpoch);
+    assert.equal(crop.relativeTime,0);
+    shared=true;
+   }
+   const result=await cold.command({kind:'advance',seconds:resumed&&!resumed.raid?1:.05,steps:1,nightFastForward:true});
+   restoredEvents.push(...result.events);
+   resumed=JSON.parse(result.snapshot);
+   for(const key of result.residency?.missing??[])await cold.command({kind:'addChunk',key});
+   if(resumed.day===2)break;
+  }
+  assert(shared,'both routes must be presented in the fresh authority');
+  assert.equal(resumed.day,2);
+  assert.equal(resumed.raid,null);
+  assert.deepEqual(resumed.ledger,stateOnDisk.ledger);
+  assert.deepEqual(restoredEvents.filter(event=>event.type==='StructureHit').map(event=>event.structureHit.hp),[580,560]);
+  assert.equal(restoredEvents.filter(event=>event.type==='AnimalLogicalHit').length,2);
+  assert.deepEqual(cold.host.inspect().errors,[]);
+ }finally{releaseCold?.();await cold.close();}
 });

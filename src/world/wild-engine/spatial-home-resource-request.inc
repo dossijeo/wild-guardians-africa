@@ -28,7 +28,7 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_restore_raid_flight_home(double actor,double
  if(!integer(actor)||!integer(event)||!integer(village)||!coordinate(homeX)||!coordinate(homeZ)||
     count<0||count>4096||(count&&s.attackRouteInput.size()!=size_t(count)*2))return -1;
  const int biome=spatial_world_biome();
- if((biome!=0&&biome!=1)||spatial_execution_profile_kind()!=0||s.workers.size()!=1||!s.gates.empty()||
+ if((biome!=0&&biome!=1&&!(biome==5&&count))||spatial_execution_profile_kind()!=0||s.workers.size()!=1||!s.gates.empty()||
     s.causalClock||s.executionEnabled||s.bodyDomainActive||spatial_body_count()!=0||
     s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
  const auto worker=s.workers.find(uint64_t(actor));
@@ -43,7 +43,8 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_restore_raid_flight_home(double actor,double
   const float nx=s.attackRouteInput[i],nz=s.attackRouteInput[i+1];
   // Desert Home compiles the gate sweep after the saved gate mechanism has
   // been installed. Its candidate timing certifies each segment and gate.
-  if(!coordinate(nx)||!coordinate(nz)||(biome==0&&spatialWorkerFlightSegmentClear(x,z,nx,nz,.28)!=1))return -3;
+  if(!coordinate(nx)||!coordinate(nz)||(biome==0&&spatialWorkerFlightSegmentClear(x,z,nx,nz,.28)!=1)||
+     (biome==5&&spatial_worker_wading_segment_clear(x,z,nx,nz,.28)!=1))return -3;
   x=nx;z=nz;
  }
  return restoreNativeHomeRequest(actor,village,homeX,homeZ,yaw,run,walk,carry,budget,uint64_t(event),s.attackRouteInput);

@@ -566,7 +566,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function liveRaidFlightCheckpointOwners(){
    const admission=game.workers[0]?.nativeRouteAdmission;
-   if((!mixedFlight&&!savedFlight)||!game.raid?.daytime||game.workers.length!==1||
+   const canyon=nativeWorkerLifecycle&&game.biome==='gran-canon'&&game.raid?.daytime===false;
+   if(!(canyon||(mixedFlight||savedFlight)&&game.raid?.daytime)||game.workers.length!==1||
       !['native-home','pending-raid-flight-resources','pending-farm-flight-stop'].includes(admission)||
       !civilShieldPhysicsAvailable())return null;
    const layout=nativeRaidFlightCheckpointLayout(game);
@@ -590,10 +591,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    }
    if(!gates.every(settledGateCheckpointPose))return null;
    if(admission==='pending-raid-flight-resources'){
+    if(canyon)return null;
     const pending=planner.nativeRaidFlightPendingCheckpoint();
     return pending?{pending,gates}:null;
    }
-   const strike=game.biome==='desierto'&&savedRaidStrike(game.raid.animals[0]);
+   const strike=(game.biome==='desierto'||canyon)&&savedRaidStrike(game.raid.animals[0]);
    const owners=planner.nativeRaidFlightRecoveryExecutions(strike?27:26);
    if(strike&&!owners)return null;
    // The kind4 world can follow both admissions. Reuse the exact live

@@ -52,7 +52,7 @@ export function farmStopCutFromNative(row){
 export function nativeRaidFlightCheckpointLayout(state){
  const center=state.structures.find(structure=>structure.id===state.workers[0]?.centerId);
  if(center?.kind!=='center'||center.status!=='intact'||state.spells.length)return null;
- if(state.biome==='sabana'&&state.structures.length===1)return {gates:[]};
+ if((state.biome==='sabana'||state.biome==='gran-canon')&&state.structures.length===1)return {gates:[]};
  return nativeDesertRefugeLayout(state);
 }
 
@@ -98,10 +98,12 @@ export function nativeRaidFlightCheckpointActors(state,marker){
  const layout=nativeRaidFlightCheckpointLayout(state);
  const subject=animal&&nativeCropRouteSubject(state,animal,worker);
  const strike=value.strike,action=strike&&animal&&savedRaidStrike(animal);
+ const canyon=state.biome==='gran-canon',daytime=!canyon;
  if(!layout||!sameCheckpointGateOpenings(layout.gates,value)||
-    state.elapsed!==value.at||state.raid?.daytime!==true||state.raid.animals.length!==1||
+    state.elapsed!==value.at||state.raid?.daytime!==daytime||state.raid.animals.length!==1||
     state.workers.length!==1||animal?.species!=='warthog'||
-    (strike?state.biome!=='desierto'||subject?.purpose!=='center'||!action||
+    canyon&&(!value.homePath?.length||subject?.purpose!=='center')||
+    (strike?state.biome!=='desierto'&&!canyon||subject?.purpose!=='center'||!action||
       !Object.keys(strike).every(key=>strike[key]===action[key])||strike.attackId>=state.sequence||
       state.events.some(event=>event.attackId===animal.attackId&&['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type))||
       animal.x!==Math.fround(animal.approach.x)||animal.z!==Math.fround(animal.approach.z):
@@ -118,7 +120,7 @@ export function nativeRaidFlightCheckpointActors(state,marker){
     animal.x!==value.animalPose.x||animal.z!==value.animalPose.z||animal.heading!==value.animalPose.yaw||
     animal.motionPhase!==value.animalPose.phase||animal.targetId!==value.animalPose.targetId||animal.reservation!==value.animalPose.reservation||
     !subject||!strike&&(!approachEnd||approachEnd.x!==Math.fround(animal.approach.x)||approachEnd.z!==Math.fround(animal.approach.z))||
-    spawn?.id!=='event-'+value.spawnSequence||spawn.raidFacts?.daytime!==true||spawn.raidFacts.id!==state.raid.id||
+    spawn?.id!=='event-'+value.spawnSequence||spawn.raidFacts?.daytime!==daytime||spawn.raidFacts.id!==state.raid.id||
     spawn.raidFacts.day!==state.day||spawn.simulationTime>value.at||
     !spawn.raidFacts.actors?.some(item=>item.id===animal.id&&item.species===animal.species)||
     state.events.some(event=>event.type==='RaidEnded'&&event.simulationTime>=spawn.simulationTime))
