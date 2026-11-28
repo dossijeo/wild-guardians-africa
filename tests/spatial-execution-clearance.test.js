@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
+import {Scene,MeshBasicMaterial} from 'three';
 import {deserialize} from '../src/persistence/snapshots.js';
 import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-session.js';
 import {createSpatialNavigationMovement} from '../src/world/wild-engine/spatial-navigation-movement.js';
@@ -10,6 +11,10 @@ import {centerServicePoint} from '../src/world/centers.js';
 import {hire,pause} from '../src/simulation/game.js';
 import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
 import {createThreadedSpatialWorld} from '../src/world/wild-engine/spatial-thread-runtime.js';
+import {createWebGpuTerrainResidency} from '../src/rendering/webgpu-terrain-residency.js';
+import {createConfirmedTerrainSupport} from '../src/rendering/confirmed-terrain-support.js';
+import {createActorTerrainSampler} from '../src/rendering/webgpu-actor-terrain.js';
+import {createNativeFarmArrivalGpuMotion} from '../src/rendering/native-gpu-motion.js';
 
 const module=new WebAssembly.Module(readFileSync(new URL(
   '../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
@@ -96,7 +101,7 @@ test('unsupported execution classes are explicit rather than falsely authorized'
  finally{f.session.dispose();}
 });
 
-for(const {biome,threaded} of [{biome:'manglares'},{biome:'gran-canon'},{biome:'gran-canon',threaded:true}])test(`continuous civilian clearance preserves the authored ${biome} crossing and Farm source${threaded?' in pthread':''}`,async()=>{
+for(const {biome,threaded} of [{biome:'manglares'},{biome:'gran-canon'},{biome:'gran-canon',threaded:true}])test(`continuous civilian clearance preserves the authored ${biome} crossing and Farm source${threaded?' in pthread':''}`,async t=>{
  const runtimeFactory=threaded?async()=>createThreadedSpatialWorld((await import('../public/wild-engine/spatial-threaded.mjs')).default):null;
  const opening=await createSpatialCampaignOpening({biome,seed:712,runtimeFactory,...(biome==='manglares'?{mangroveNetwork:true,mangroveSettlementVersion:2}:{})});
  try{
@@ -150,6 +155,39 @@ for(const {biome,threaded} of [{biome:'manglares'},{biome:'gran-canon'},{biome:'
    const prepared=planner.prepareNativeFarmArrivalRouteProposal(request,{urgent:false});assert.equal(prepared.status,'proposed');
    const proposal=prepared.proposal;
    if(canyon)assert(proposal.points.some((x,i)=>i%2===0&&session.field.fluidInside(x,proposal.points[i+1])));
+   const scene=new Scene(),material=new MeshBasicMaterial(),residency=createWebGpuTerrainResidency({scene,material,waterMaterial:material});
+   const terrain=createConfirmedTerrainSupport({residency,biome}),chunks=[];
+   let motion;
+   try{
+    for(const key of session.core.captureResidentChunks().keys){
+     const [cx,cz]=key.split(',').map(Number);
+     assert.ok(session.core.selectChunk(cx,cz)>=0);
+     assert.ok(residency.replace(session.core.chunkPayload(),1,'wading'));
+     chunks.push({cx,cz,revision:1});
+    }
+    const terrainManifest={epoch:'wading',chunks},support=terrain.prepareNativeFarmArrivalProposal(proposal,{terrainManifest});
+    assert.ok(support?.valid(),'the visible terrain pair certifies the full Farm timetable');
+    motion=createNativeFarmArrivalGpuMotion({actorId:worker.id,support,heightOffset:.025});
+    const pointHeight=createActorTerrainSampler(residency,{workerBiome:biome});
+    let lifted=0,maxLift=0;
+    for(const part of support.actor.segments){
+     for(const fraction of [.05,.31,.53,.85]){
+      const at=part.t0+(part.t1-part.t0)*fraction,x=part.x0+(part.x1-part.x0)*fraction,z=part.z0+(part.z1-part.z0)*fraction;
+      const y=part.y0+(part.y1-part.y0)*fraction,authoritative=nav.actorSurface(x,z);
+      assert.ok(Math.abs(y-authoritative)<.0001,`native worker height at ${x},${z}`);
+      assert.ok(Math.abs(pointHeight(x,z)-authoritative)<.0001,'ordinary pose uses the same support');
+      const picked=motion.sample(at);
+      assert.ok(Math.abs(picked.y-authoritative-.025)<.0001,'picking reads the submitted route table at the wet height');
+      assert.ok(Math.abs(picked.x-x)<.0001&&Math.abs(picked.z-z)<.0001);
+      const lift=y-residency.surface(x,z);
+      if(lift>.05)lifted++;
+      maxLift=Math.max(maxLift,lift);
+     }
+    }
+    if(canyon)assert.ok(lifted>0&&maxLift>.5,`expected a submerged crossing, observed ${lifted} lifted samples at up to ${maxLift} m`);
+    else assert.equal(lifted,0);
+    t.diagnostic(JSON.stringify({biome,pthread:!!threaded,pieces:support.actor.segments.length,lifted,maxLift}));
+   }finally{motion?.dispose();terrain.dispose();residency.dispose();material.dispose();}
    assert.equal(w.nav_intent_barrier_proposal_ticket(),1);
    const tuple=new Float64Array(w.memory.buffer,w.nav_intent_barrier_proposal_ticket_ptr(),6).slice();
    assert.equal(w.nav_farm_arrival_route_proposal_commit_bound(...tuple.subarray(0,5),proposal.ticket.ticket),1);

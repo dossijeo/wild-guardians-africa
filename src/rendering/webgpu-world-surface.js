@@ -183,7 +183,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    visibleCameraTerrain?.removed(payload,revision,metadata);
    crates?.sync();settlements?.terrainChanged();crops?.terrainChanged();agricultureVfx?.terrainChanged();blessingVfx?.terrainChanged();onSelectableChange();maybeResumeWorkCheckpoint();
   }}:{}),onApplied:(payload,revision,metadata)=>{grassTimeline?.applied(payload,revision,metadata);if(metadata.epoch){cameraStructureEpoch=metadata.epoch;cameraStructureSequence=Math.max(cameraStructureSequence,metadata.sequence);}if(visibleCameraTerrain&&metadata.epoch){visibleCameraTerrain.stage(payload,revision,metadata);if(temporal)visibleCameraTerrain.published(`${payload.cx},${payload.cz}`);}if(!temporal)biomeProps?.replace(payload,revision,metadata,coordinatedChunks?{publicationEpoch:livePublicationEpoch(metadata.epoch),publicationOrder:incomingChunkOrders.get(payload)}:undefined);if(!historicalClock){roster?.sync();workers?.sync();}crates?.sync();settlements?.terrainChanged();crops?.terrainChanged();agricultureVfx?.terrainChanged();blessingVfx?.terrainChanged();maybeResumeWorkCheckpoint();}});
-  if(state)lightingNight=syncWebGpuWorldLighting(state,sun,ambient);if(experimentalMotionFeed){if(!state)throw Error('Motion feed requires confirmed state');if(historicalClock)terrainSupport=createConfirmedTerrainSupport({residency});motionFeed=createConfirmedMotionFeed(terrainSupport?{prepareTerrainSupport:value=>terrainSupport.prepare(value,{actorIds:value.trace.actors.filter(actor=>!historicalInactiveActor(actor,value.trace.actorTickStates,value.start,value.end)).map(actor=>actor.actorId)})}:{});}
+  if(state)lightingNight=syncWebGpuWorldLighting(state,sun,ambient);if(experimentalMotionFeed){if(!state)throw Error('Motion feed requires confirmed state');if(historicalClock)terrainSupport=createConfirmedTerrainSupport({residency,biome:state.biome});motionFeed=createConfirmedMotionFeed(terrainSupport?{prepareTerrainSupport:value=>terrainSupport.prepare(value,{actorIds:value.trace.actors.filter(actor=>!historicalInactiveActor(actor,value.trace.actorTickStates,value.start,value.end)).map(actor=>actor.actorId)})}:{});}
   if(state)sky=createWebGpuNativeSky({scene,pipelineAdmission,resourceRegistry,onError,...(waterEnvironment?{onEnvironment:(images,slope)=>waterEnvironment.install(images,state.biome==='volcanes'||state.biome==='desierto'?null:slope)}:{})});
   const earlyBiome=import.meta.env?.DEV&&experimentalMinimalWorld&&experimentalEarlyBiome;
   if(state&&(!(import.meta.env?.DEV&&experimentalMinimalWorld)||earlyBiome)){const biomeOwner=resourceRegistry.createBank({namespace:'world-biome',load:()=>createWebGpuBiomeProps({scene,state,pipelineAdmission,resourceRegistry,coordinator:chunkCoordinator,onGroundContactChange:event=>{if(event.kind==='replace')groundContacts?.replace(event.payload);else if(event.kind==='remove')groundContacts?.remove(event.cx,event.cz);if(grassTimeline)grassTimeline.biome(event);else if(event.kind==='replace')grassOwner?.syncChunk(`${event.payload.cx},${event.payload.cz}`);else if(event.kind==='remove')grassOwner?.removeChunk(`${event.cx},${event.cz}`);},onError,onSelectableChange:()=>{if(closed)return;onSelectableChange();farCoverage?.retry();},initialLodEye:()=>{const pose=getBootstrapCamera?.()??initialCamera;return pose?[pose.x,pose.y,pose.z]:null;},instanceContract:experimentalBiomeAttributes?'attributes':'native',confirmedClock:visualClock,biomePack,demandDriven:!earlyBiome,imageLoader:(url,options)=>characterData.loadBitmap(url,options),byteLoader:(url,options)=>characterData.loadArrayBuffer(url,options),nativeBc7:renderer.hasFeature('texture-compression-bc'),bc7Loader:(url,options)=>characterData.loadNativeBc7(url,options),fluidMaterial:waterAssetMaterial??null,experimentalShadowCutout:experimentalBiomeShadowCutout,...(cameraTerrainEnabled?{onCameraTreeChunk}:{}),...(earlyBiome?{initialSlots:[0]}:{})}),validate:value=>typeof value?.dispose==='function'});biomePropsLease=await biomeOwner.acquire(state.biome);biomeProps=biomePropsLease.asset;checkBootstrap();if(earlyBiome){const props=biomeProps;void (async()=>{if(!await props.ready)return;for(let slot=1;slot<20&&!closed;slot++){await new Promise(resolve=>setTimeout(resolve,0));if(closed)return;await props.requestSlots([slot]);}})().catch(()=>{});}}
@@ -197,7 +197,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
      parts.push(...(await (prepareCrops?prepareCrops(view,signal):crops?.prepareTerrainSupport(view,{signal}))??[]));
     }
     if(nativeStop?.stopEffects?.routeEffects.rows.length){
-    terrainSupport??=createConfirmedTerrainSupport({residency});
+    terrainSupport??=createConfirmedTerrainSupport({residency,biome:state.biome});
     const projected=await workers.prepareNativeTerrainStops(view,{stopEffects:nativeStop.stopEffects,boundary:nativeStop.boundary,prepareBodySupport:(reference,pose)=>terrainSupport.prepareNativeBody(reference,pose),retainNativeGate:(presentation,options)=>settlements.prepareNativeGateRetention(presentation,{...options,signal}),prepareStoppedGate:(presentation,options)=>settlements.prepareNativeStoppedGate(presentation,{...options,signal,getStoppedProjection:(selector,epoch)=>{if(!nativePickFrame)throw Error('Native stopped gate requires a submitted frame');return nativePickFrame.getStoppedGate(selector,epoch);}}),...(nativeStop.protocol?{[nativeStop.protocol.wireTemplateField]:nativeStop.template}:{}),getStoppedProjection:(selector,epoch)=>{if(!nativePickFrame)throw Error('Native stopped input requires a consumer frame');return nativePickFrame.getStoppedBody(selector,epoch);},getPickTime:(reference,epoch)=>{if(!nativePickFrame)throw Error('Native suspended input requires a consumer frame');return nativePickFrame.getSuspendedTime(reference,epoch);}});parts.push(...projected.parts);
     const gates=settlements.prepareNativeGateMotors({gates:projected.gates},{signal,getPickTime:(reference,epoch)=>{if(!nativePickFrame)throw Error('Native stopped gate input requires a consumer frame');return nativePickFrame.getGateTime(reference,epoch);}});
     try{parts.push(...gates.map(part=>part.chunkParticipant()));}catch(error){for(const gate of gates)gate.cancel();throw error;}
@@ -258,7 +258,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
      const cropExpiry=nativeShieldProposal?.nativeShieldCropExpiry;
      const shieldStop=nativeShieldProposal?.nativeShieldCropStop??(cropExpiry?.completionSequence===undefined?null:cropExpiry);
      if(shieldStop){
-      terrainSupport??=createConfirmedTerrainSupport({residency});
+      terrainSupport??=createConfirmedTerrainSupport({residency,biome:state.biome});
       const support=terrainSupport.prepareShieldCropStop(shieldStop);
       shieldCropPart=await roster.prepareShieldCropStop(shieldStop,support,{signal:proposalSignal});
       parts.push(shieldCropPart);
@@ -486,7 +486,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    const status=terrain.status();if(closed||!remoteGpu||!workers||!state||nativeFrameReadiness(nativeFrameState())!=='ready'||status.closed||status.nativeProposal||status.pending||status.presentationPending)throw Error('Native route surface unavailable');
    nativeRoutePreparations++;
    try{
-    terrainSupport??=createConfirmedTerrainSupport({residency});
+    terrainSupport??=createConfirmedTerrainSupport({residency,biome:state.biome});
     const support=terrainSupport.prepareNativeRoute(packet,{terrainManifest});if(!support?.valid())throw Error('Native route terrain support unavailable');
     const {nativeRoute,startTime}=support.presentation;
     const result=await workers.prepareNativeRoute(actorId,support,{signal:routeSignal,getPickTime:()=>{if(!nativePickFrame)throw Error('Native pick requires a consumer frame time');return nativePickFrame.getTime(nativeRoute,startTime);},prepareGateParticipants:options=>settlements.prepareNativeRouteGates(options),isCurrent:()=>!closed});
@@ -712,7 +712,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    try{
     await waitNativePublication(minSequence,controller.signal,encounterRetreat?()=>state.elapsed===encounterRetreat.workerFall.fromTime&&
       workers?.get(encounterRetreat.workerFall.id)?.isBakedFalling():undefined);
-     terrainSupport??=createConfirmedTerrainSupport({residency});
+     terrainSupport??=createConfirmedTerrainSupport({residency,biome:state.biome});
     if(holdsPublication){stream.holdPresentation({releaseOnInput:false});publicationHeld=true;}
     if(!gateOwnersReady())throw Error('Native gate owner lost admission before preparation');
     participants=crop||cycle||initialBody||arrival||acting||settling?[]:settlements.prepareNativeGateMotors(resources,{signal:controller.signal,getPickTime:(ref,epoch)=>{if(!nativePickFrame)throw Error('Native gate input requires a consumer frame');return nativePickFrame.getGateTime(ref,epoch);}});
@@ -919,7 +919,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     if(!Number.isSafeInteger(recoveryHold)||recoveryHold<1||!remoteGpu||
        !members.every(member=>member.execution.executedThrough===at&&(member.crop?roster:workers))||ownerSignal?.aborted||!current())
       throw Error('Route recovery needs its replayed publication and current Draw');
-    terrainSupport??=createConfirmedTerrainSupport({residency});
+    terrainSupport??=createConfirmedTerrainSupport({residency,biome:state.biome});
     nativeRoutePreparations++;
     try{
       if(encounter)await waitNativePublication(sequence,ownerSignal??new AbortController().signal,fallCurrent);

@@ -85,14 +85,15 @@ test('WebGPU-promoted Uint32 indices still represent the same canonical native t
  const f=await fixture();try{f.mesh.geometry.index.array=new Uint32Array(f.mesh.geometry.index.array);const index=f.mesh.geometry.index,batch=await f.prepare();assert.equal(batch.commit(),true);assert.equal(f.residency.getVisible(0,0),f.mesh);assert.equal(f.mesh.geometry.index,index);assert(index.array instanceof Uint32Array);assert.notEqual(f.residency.canonicalSurface(0,0,f.mesh),null);}finally{f.close();}
 });
 
-test('the original Farm rig transfers its support only with an equivalent published terrain batch',async()=>{
+for(const wet of [false,true])test(`the original Farm rig transfers ${wet?'ground and water':'ground'} support only with an equivalent published terrain batch`,async()=>{
  const farm=await nativeFarmArrivalGraphicsFixture(),core=farm.session.core;
  let terrain,support,armed;
  try{
   assert.ok(core.selectChunk(0,0)>=0);
   const original=core.chunkPayload();original.instances=Array.from({length:20},()=>[]);
+  if(wet)original.water=new Float32Array([-24,20,-24,-24,20,24,24,20,-24,24,20,-24,-24,20,24,24,20,24]);
   terrain=await fixture({initialPayload:original,scene:farm.scene});
-  support=createConfirmedTerrainSupport({residency:terrain.residency});
+  support=createConfirmedTerrainSupport({residency:terrain.residency,biome:wet?'gran-canon':'desierto'});
   const proof=support.prepareNativeFarmArrivalProposal(farm.proposal,{terrainManifest:{epoch:'e',chunks:[{cx:0,cz:0,revision:1}]}});
   assert.ok(proof?.valid());
   armed=await farm.roster.prepareNativeFarmArrivalProposal(proof,{getPickTime:farm.getPickTime});
@@ -110,6 +111,13 @@ test('the original Farm rig transfers its support only with an equivalent publis
   for(const z of [iz,iz+1])for(const x of [ix,ix+1])raised.terrain.positions[(z*49+x)*3+1]+=1;
   await assert.rejects(prepare(raised),/changes an admitted route support/);
   assert.ok(valid());
+  if(wet){
+   assert.equal(proof.actor.startHeight,19.9);
+   const loweredWater=structuredClone(original);
+   for(let i=1;i<loweredWater.water.length;i+=3)loweredWater.water[i]-=.5;
+   await assert.rejects(prepare(loweredWater),/changes an admitted route support/);
+   assert.ok(valid());
+  }
 
   const equivalent=structuredClone(original);equivalent.terrain.positions[1]+=2;
   // Replicate the backend's promotion during ticket compilation, after the

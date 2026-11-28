@@ -21,6 +21,49 @@ test('confirmed support follows the real piecewise triangular terrain including 
  const f=setup();try{const result=f.support.prepare(preview());assert.ok(result);assert.equal(result.valid(),true);const actor=result.actors[0],sample=createActorTerrainSampler(f.residency);assert.ok(actor.segments.length>3);assert.equal(actor.segments[0].t0,0);assert.equal(actor.segments.at(-1).t1,2);for(const part of actor.segments){assert.ok(part.t1>part.t0);for(const fraction of [.15,.5,.85]){const x=part.x0+(part.x1-part.x0)*fraction,z=part.z0+(part.z1-part.z0)*fraction,y=part.y0+(part.y1-part.y0)*fraction;assert.ok(Math.abs(y-sample(x,z))<.0001);}}}finally{f.close();}
 });
 
+test('wet worker support splits the water floor crossing and retains the exact published triangle buffer',()=>{
+ const scene=new THREE.Scene(),material=new THREE.MeshBasicMaterial(),residency=createWebGpuTerrainResidency({scene,material,waterMaterial:material});
+ const support=createConfirmedTerrainSupport({residency,biome:'gran-canon'}),ground=chunk();
+ const level=Math.fround(3.28),floor=level-.10;
+ const water=(left,right)=>new Float32Array([left,level,-2,left,level,2,right,level,-2,right,level,-2,left,level,2,right,level,2]);
+ for(let i=0;i<ground.terrain.positions.length;i+=3)ground.terrain.positions[i+1]=2+ground.terrain.positions[i];
+ ground.water=water(-2,3);
+ const input=preview(.1,.3,1.8,.3);
+ input.trace.actors[0].actorId='worker-1';
+ try{
+  residency.replace(ground,1,'e');
+  const actorSampler=createActorTerrainSampler(residency,{workerBiome:'gran-canon'});
+  const accepted=support.prepare(input);
+  assert.ok(accepted?.valid());
+  const actor=accepted.actors[0],parts=actor.segments;
+  assert.equal(actor.startHeight,floor);
+  assert.equal(actor.endHeight,residency.surface(1.8,.3));
+  assert(parts.some(part=>part.y1===floor&&Math.abs(part.x1-(floor-2))<1e-9));
+  for(const part of parts){
+   const x=(part.x0+part.x1)*.5;
+   assert.ok(Math.abs((part.y0+part.y1)*.5-actorSampler(x,.3))<1e-9);
+  }
+  const position=residency.getWater(0,0).geometry.getAttribute('position');
+  position.needsUpdate=true;
+  assert.equal(accepted.valid(),false);
+  assert.ok(support.prepare(input)?.valid());
+
+  const low=chunk();
+  for(let i=1;i<low.terrain.positions.length;i+=3)low.terrain.positions[i]=2;
+  low.water=water(.25,.7);
+  residency.replace(low,2,'e');
+  const shore=preview(.05,.05,.9,.05);
+  shore.trace.terrainManifest.chunks[0].revision=2;
+  shore.trace.actors[0].actorId='worker-1';
+  assert.equal(actorSampler(.05,.05),2);
+  assert.equal(actorSampler(.50,.05),floor);
+  assert.equal(actorSampler(.90,.05),2);
+  assert.equal(support.prepare(shore),null,'an interior wet band cannot be crossed by interpolating between dry endpoints');
+  shore.trace.actors[0].actorId='animal-1';
+  assert.ok(support.prepare(shore)?.valid(),'the worker floor does not alter animal support');
+ }finally{support.dispose();residency.dispose();material.dispose();}
+});
+
 test('integer grid lines split once at each shared axis and diagonal crossing',()=>{
  const f=setup();
  try{

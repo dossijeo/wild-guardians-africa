@@ -13,6 +13,7 @@ import {copyNativeTaskActionReference,nativeTaskActionActor} from '../world/nati
 import {copyNativeSuspendedBodyReference} from '../world/native-suspended-body-reference.js';
 import {historicalPhysicalActorIds} from '../simulation/worker-historical-physics-isolation.js';
 import {createActorTerrainSampler} from './webgpu-actor-terrain.js';
+import {canWorkerWadeVisually,createWorkerWaterSupport,equivalentWorkerWater,workerWaterCut,workerWaterHeight} from './webgpu-worker-water-support.js';
 import {copyNativeRoutePresentation,NATIVE_ROUTE_PRESENTATION_WIDTH} from '../world/native-route-presentation.js';
 import {SpatialSurfaceView} from '../world/wild-engine/spatial-surface-view.js';
 
@@ -20,9 +21,10 @@ import {SpatialSurfaceView} from '../world/wild-engine/spatial-surface-view.js';
 // triangles. The historical and native-assignment entry points retain separate
 // provenance contracts. Neither grants execution time, checks collision, plans
 // a route, or certifies a skinned pose. Mesh inspection is cached by version.
-export function createConfirmedTerrainSupport({residency,maxPieces=16384,maxActors=256,maxSourceSegments=4096,maxNativeSourceSegments=16384,heightTolerance=0.0001}={}){
+export function createConfirmedTerrainSupport({residency,biome,maxPieces=16384,maxActors=256,maxSourceSegments=4096,maxNativeSourceSegments=16384,heightTolerance=0.0001}={}){
  if(typeof residency?.get!=='function'||typeof residency?.getVisible!=='function'||typeof residency?.surface!=='function'||typeof residency?.surfaceInChunk!=='function'||typeof residency?.matchesManifest!=='function'||![maxPieces,maxActors,maxSourceSegments,maxNativeSourceSegments].every(value=>Number.isSafeInteger(value)&&value>0)||!Number.isFinite(heightTolerance)||heightTolerance<0)throw TypeError('Invalid confirmed terrain support');
  const cache=new WeakMap(),sampleActorTerrain=createActorTerrainSampler(residency);let closed=false;
+ const waterSupport=canWorkerWadeVisually(biome)?createWorkerWaterSupport(residency):null;
  function inspect(mesh,cx,cz,requireVisible=true){
   if(!mesh?.isMesh||!mesh.parent||mesh.isSkinnedMesh||mesh.morphTargetInfluences||!mesh.geometry?.isBufferGeometry||Array.isArray(mesh.material))return null;if(requireVisible)for(let node=mesh;node;node=node.parent)if(node.visible===false)return null;const material=mesh.material;if(!material||material.visible===false||material.positionNode||material.vertexNode||material.displacementMap||material.transparent||material.opacity!==1||material.alphaTest>0||material.clippingPlanes?.length)return null;
   const positions=mesh.geometry.getAttribute('position'),index=mesh.geometry.index;if(!positions||positions.itemSize!==3||positions.count!==49*49||!(positions.array instanceof Float32Array)||!(index?.array instanceof Uint16Array||index?.array instanceof Uint32Array)||index.count!==48*48*6||mesh.geometry.drawRange.start!==0||mesh.geometry.drawRange.count<index.count)return null;
@@ -53,7 +55,7 @@ export function createConfirmedTerrainSupport({residency,maxPieces=16384,maxActo
   // announced by the authority. The kernel checks all used revisions below.
   const {rows,startTime:start,endTime:end}=presentation,width=NATIVE_ROUTE_PRESENTATION_WIDTH,segments=[];
   for(let i=width;i<rows.length;i+=width)segments.push({t0:rows[i-width],t1:rows[i],x0:rows[i-width+1],z0:rows[i-width+2],x1:rows[i+1],z1:rows[i+2]});
-  const trace={start,end,terrainManifest,actors:[{actorId,continuous:true,timed:true,start:{at:start,x:rows[1],z:rows[2]},end:{at:end,x:rows.at(-width+1),z:rows.at(-width+2)},segments}]},result=preparePaths(trace,{wanted:null,sequence:presentation.nativeRoute?.assignmentSequence??null,physicalIds:[],sourceLimit:maxNativeSourceSegments,exactManifest:false,retainReplacement:kind==='native-farm-arrival-terrain-support'});
+  const trace={start,end,terrainManifest,actors:[{actorId,continuous:true,timed:true,start:{at:start,x:rows[1],z:rows[2]},end:{at:end,x:rows.at(-width+1),z:rows.at(-width+2)},segments}]},result=preparePaths(trace,{wanted:null,sequence:presentation.nativeRoute?.assignmentSequence??null,physicalIds:[],sourceLimit:maxNativeSourceSegments,exactManifest:false,retainReplacement:kind==='native-farm-arrival-terrain-support',nativeWorker:kind!=='native-animal-crop-route-support'});
   return result?Object.freeze({kind,presentation,actor:result.actors[0],valid:result.valid,unchangedBy:result.unchangedBy,...(result.prepareReplacementSupport?{prepareReplacementSupport:result.prepareReplacementSupport}:{})}):null;
  }
  // A pinned native body needs only its executed point's triangle, never the
@@ -65,7 +67,7 @@ export function createConfirmedTerrainSupport({residency,maxPieces=16384,maxActo
   const x=nativePose[0],z=nativePose[1],cx=Math.floor((x+24)/48),cz=Math.floor((z+24)/48),revision=residency.revisionAt?.(cx,cz);if(!revision||typeof revision.epoch!=='string')return null;
   const point={at:reference.suspendedAt,x,z},manifest={epoch:revision.epoch,chunks:[{cx,cz,revision:revision.revision}]},actorId=String(reference.nativeRoute.actorId),trace={start:point.at,end:point.at,terrainManifest:manifest,actors:[{actorId,continuous:true,timed:true,start:point,end:point,segments:[]}]};
   if(!residency.matchesManifest(manifest))return null;
-  const result=preparePaths(trace,{wanted:null,sequence:reference.nativeRoute.assignmentSequence,physicalIds:[],sourceLimit:maxNativeSourceSegments,exactManifest:false});
+  const result=preparePaths(trace,{wanted:null,sequence:reference.nativeRoute.assignmentSequence,physicalIds:[],sourceLimit:maxNativeSourceSegments,exactManifest:false,nativeWorker:true});
   return result?Object.freeze({kind:'native-body-terrain-support',reference,point:Object.freeze({...point,height:result.actors[0].startHeight}),valid:result.valid,unchangedBy:result.unchangedBy}):null;
  }
  function prepareNativeTaskAction(value,{terrainManifest=null}={}){
@@ -95,17 +97,23 @@ export function createConfirmedTerrainSupport({residency,maxPieces=16384,maxActo
      !terrainManifest.chunks.some(chunk=>chunk.cx===cx&&chunk.cz===cz&&chunk.revision===revision.revision)))return null;
   const point={at,x,z},manifest={epoch:revision.epoch,chunks:[{cx,cz,revision:revision.revision}]},trace={start:point.at,end:point.at,terrainManifest:manifest,actors:[{actorId,continuous:true,timed:true,start:point,end:point,segments:[]}]};
   if(!residency.matchesManifest(manifest))return null;
-  const result=preparePaths(trace,{wanted:null,sequence:null,physicalIds:[],sourceLimit:maxNativeSourceSegments,exactManifest:false});
+  const result=preparePaths(trace,{wanted:null,sequence:null,physicalIds:[],sourceLimit:maxNativeSourceSegments,exactManifest:false,nativeWorker:kind.startsWith('native-task-')||kind.startsWith('native-idle-')||kind==='native-initial-idle-body-terrain-support'});
   return result?Object.freeze({kind,reference,point:Object.freeze({...point,height:result.actors[0].startHeight}),valid:result.valid,unchangedBy:result.unchangedBy}):null;
  }
  // Private geometry-only kernel. Callers cannot weaken the historical entry's
  // safety checks by passing native data or arbitrary validation options to it.
- function preparePaths(trace,{wanted,sequence,physicalIds,sourceLimit,exactManifest,retainReplacement=false}){
+ function preparePaths(trace,{wanted,sequence,physicalIds,sourceLimit,exactManifest,retainReplacement=false,nativeWorker=false}){
   const manifest=trace.terrainManifest;
   // Validate the full declaration even when only its used subset must reside.
   if(!manifest||typeof manifest.epoch!=='string'||!manifest.epoch||!Array.isArray(manifest.chunks)||!manifest.chunks.length)return null;
   const declared=new Set();for(const chunk of manifest.chunks){if(!Number.isSafeInteger(chunk?.cx)||!Number.isSafeInteger(chunk.cz)||!Number.isSafeInteger(chunk.revision)||chunk.revision<1)return null;const key=chunk.cx+','+chunk.cz;if(declared.has(key))return null;declared.add(key);}
   const manifestKeys=declared,used=new Map(),samples=new Map(),actors=[],ids=new Set(),supportPoints=retainReplacement?new Map():null;let count=0,sourceSegments=0;
+  const waters=waterSupport?new WeakMap():null;
+  const waterAt=entry=>{
+   let water=waters.get(entry.mesh);
+   if(water===undefined){water=waterSupport.inspect(entry.mesh,entry.cx,entry.cz);if(water)waters.set(entry.mesh,water);}
+   return water;
+  };
   function retainPoint(entry,x,z,height){
    if(!supportPoints)return;
    const key=`${entry.cx},${entry.cz}`;
@@ -113,8 +121,17 @@ export function createConfirmedTerrainSupport({residency,maxPieces=16384,maxActo
    points.set(`${x},${z}`,{x,z,height});
   }
   function entryAt(cx,cz){const key=`${cx},${cz}`;if(!manifestKeys.has(key))return null;const mesh=residency.get(cx,cz);if(!mesh||mesh!==residency.getVisible(cx,cz))return null;const entry=used.get(key)??inspect(mesh,cx,cz);if(entry)used.set(key,entry);return entry;}
-  function sample(x,z){if(!Number.isFinite(x)||!Number.isFinite(z))return null;const key=`${x},${z}`;if(samples.has(key))return samples.get(key);const cx=Math.floor((x+24)/48),cz=Math.floor((z+24)/48),entry=entryAt(cx,cz);if(!entry)return null;const exact=residency.surface(x,z),actual=sampleActorTerrain(x,z);if(!Number.isFinite(exact)||!Number.isFinite(actual)||Math.abs(exact-actual)>heightTolerance)return null;const value={height:exact};samples.set(key,value);retainPoint(entry,x,z,exact);return value;}
-  function piece(out,t0,t1,x0,z0,x1,z1){
+  function sample(x,z,wade=false){
+   if(!Number.isFinite(x)||!Number.isFinite(z))return null;
+   const key=`${x},${z},${wade}`;if(samples.has(key))return samples.get(key);
+   const cx=Math.floor((x+24)/48),cz=Math.floor((z+24)/48),entry=entryAt(cx,cz);if(!entry)return null;
+   const ground=residency.surface(x,z),actual=sampleActorTerrain(x,z);
+   if(!Number.isFinite(ground)||!Number.isFinite(actual)||Math.abs(ground-actual)>heightTolerance)return null;
+   const water=wade&&waterAt(entry);if(wade&&!water)return null;
+   const value={ground,height:water?workerWaterHeight(water,x,z,ground):ground};
+   samples.set(key,value);retainPoint(entry,x,z,ground);return value;
+  }
+  function piece(out,t0,t1,x0,z0,x1,z1,wade){
    const cuts=[{t:0,x:x0,z:z0},{t:1,x:x1,z:z1}],budget=maxPieces-count;
    if(!addCuts(cuts,x0,x1,budget,'x')||!addCuts(cuts,z0,z1,budget,'z'))return false;
    // On an integer grid line the diagonal crossings coincide with the axis
@@ -127,24 +144,36 @@ export function createConfirmedTerrainSupport({residency,maxPieces=16384,maxActo
    // avoids selecting the adjacent chunk after a rounded parameter round-trip.
    const points=unique.map(cut=>{const x=cut.x??(x0+(x1-x0)*cut.t),z=cut.z??(cut.sum===undefined?z0+(z1-z0)*cut.t:cut.sum-x);return {x,z,at:cut.t===0?t0:cut.t===1?t1:t0+(t1-t0)*cut.t};});
    for(let i=1;i<points.length;i++){
-    if(++count>maxPieces)return false;const a=points[i-1],b=points[i],mx=(a.x+b.x)*.5,mz=(a.z+b.z)*.5,entry=entryAt(Math.floor((mx+24)/48),Math.floor((mz+24)/48)),from=sample(a.x,a.z),to=sample(b.x,b.z);
+    if(++count>maxPieces)return false;const a=points[i-1],b=points[i],mx=(a.x+b.x)*.5,mz=(a.z+b.z)*.5,entry=entryAt(Math.floor((mx+24)/48),Math.floor((mz+24)/48)),from=sample(a.x,a.z,wade),to=sample(b.x,b.z,wade);
     if(!entry||!from||!to)return false;
     const y0=residency.surfaceInChunk(entry.cx,entry.cz,a.x,a.z),y1=residency.surfaceInChunk(entry.cx,entry.cz,b.x,b.z);
-    if(!Number.isFinite(y0)||!Number.isFinite(y1)||Math.abs(y0-from.height)>heightTolerance||Math.abs(y1-to.height)>heightTolerance||b.at<=a.at)return false;
+    if(!Number.isFinite(y0)||!Number.isFinite(y1)||Math.abs(y0-from.ground)>heightTolerance||Math.abs(y1-to.ground)>heightTolerance||b.at<=a.at)return false;
     retainPoint(entry,a.x,a.z,y0);retainPoint(entry,b.x,b.z,y1);
-    out.push(Object.freeze({t0:a.at,t1:b.at,x0:a.x,z0:a.z,y0:from.height,x1:b.x,z1:b.z,y1:to.height}));
+    const water=wade&&waterAt(entry);if(wade&&!water)return false;
+    const span=water&&workerWaterCut(water,a,b,y0,y1);
+    if(water&&!span)return false;
+    const floor=span?.wet?water.floor:-Infinity;
+    if(Math.abs(Math.max(y0,floor)-from.height)>heightTolerance||Math.abs(Math.max(y1,floor)-to.height)>heightTolerance)return false;
+    if(span?.cut!=null){
+     const t=span.cut,at=a.at+(b.at-a.at)*t,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
+     if(++count>maxPieces||at<=a.at||at>=b.at)return false;
+     out.push(Object.freeze({t0:a.at,t1:at,x0:a.x,z0:a.z,y0:from.height,x1:x,z1:z,y1:floor}),
+      Object.freeze({t0:at,t1:b.at,x0:x,z0:z,y0:floor,x1:b.x,z1:b.z,y1:to.height}));
+    }else out.push(Object.freeze({t0:a.at,t1:b.at,x0:a.x,z0:a.z,y0:from.height,x1:b.x,z1:b.z,y1:to.height}));
    }return true;
   }
-  for(const actor of trace.actors){if(wanted&&!wanted.has(actor?.actorId))continue;const physical=physicalIds.includes(actor?.actorId);if(typeof actor?.actorId!=='string'||!actor.actorId||ids.has(actor.actorId)||!physical&&actor.continuous!==true||actor.timed!==true||!Array.isArray(actor.segments)||actor.start?.at!==trace.start||actor.end?.at!==trace.end)return null;ids.add(actor.actorId);if(physical){for(const frame of trace.physicsPoseSamples.samples){const pose=frame.poses?.find(p=>p.actorId===actor.actorId),box=frame.bounds?.find(b=>b.actorId===actor.actorId);if(!pose||!box||!sample(pose.root[0],pose.root[2]))return null;const x0=Math.floor((box.minX+24)/48),x1=Math.floor((box.maxX+24)/48),z0=Math.floor((box.minZ+24)/48),z1=Math.floor((box.maxZ+24)/48);if(![x0,x1,z0,z1].every(Number.isSafeInteger)||(x1-x0+1)*(z1-z0+1)>maxPieces-count)return null;for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){if(++count>maxPieces||!entryAt(x,z))return null;}}actors.push(Object.freeze({actorId:actor.actorId,physical:true,segments:Object.freeze([])}));continue;}sourceSegments+=actor.segments.length;if(sourceSegments>sourceLimit)return null;let x=actor.start.x,z=actor.start.z,t=trace.start;const initial=sample(x,z),segments=[];if(!initial)return null;
-   for(const segment of actor.segments){if(![segment?.t0,segment?.t1,segment?.x0,segment?.z0,segment?.x1,segment?.z1].every(Number.isFinite)||segment.t0<t||segment.t1<=segment.t0||segment.t1>trace.end||segment.x0!==x||segment.z0!==z)return null;if(segment.t0>t&&!piece(segments,t,segment.t0,x,z,x,z))return null;if(!piece(segments,segment.t0,segment.t1,x,z,segment.x1,segment.z1))return null;t=segment.t1;x=segment.x1;z=segment.z1;}
-   if(x!==actor.end.x||z!==actor.end.z)return null;if(t<trace.end&&!piece(segments,t,trace.end,x,z,x,z))return null;const final=sample(x,z);if(!final)return null;actors.push(Object.freeze({actorId:actor.actorId,startHeight:initial.height,endHeight:final.height,segments:Object.freeze(segments)}));
+  for(const actor of trace.actors){if(wanted&&!wanted.has(actor?.actorId))continue;const physical=physicalIds.includes(actor?.actorId);if(typeof actor?.actorId!=='string'||!actor.actorId||ids.has(actor.actorId)||!physical&&actor.continuous!==true||actor.timed!==true||!Array.isArray(actor.segments)||actor.start?.at!==trace.start||actor.end?.at!==trace.end)return null;ids.add(actor.actorId);if(physical){for(const frame of trace.physicsPoseSamples.samples){const pose=frame.poses?.find(p=>p.actorId===actor.actorId),box=frame.bounds?.find(b=>b.actorId===actor.actorId);if(!pose||!box||!sample(pose.root[0],pose.root[2]))return null;const x0=Math.floor((box.minX+24)/48),x1=Math.floor((box.maxX+24)/48),z0=Math.floor((box.minZ+24)/48),z1=Math.floor((box.maxZ+24)/48);if(![x0,x1,z0,z1].every(Number.isSafeInteger)||(x1-x0+1)*(z1-z0+1)>maxPieces-count)return null;for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){if(++count>maxPieces||!entryAt(x,z))return null;}}actors.push(Object.freeze({actorId:actor.actorId,physical:true,segments:Object.freeze([])}));continue;}sourceSegments+=actor.segments.length;if(sourceSegments>sourceLimit)return null;let x=actor.start.x,z=actor.start.z,t=trace.start;const wade=!!waterSupport&&(nativeWorker||exactManifest&&actor.actorId.startsWith('worker-')),initial=sample(x,z,wade),segments=[];if(!initial)return null;
+   for(const segment of actor.segments){if(![segment?.t0,segment?.t1,segment?.x0,segment?.z0,segment?.x1,segment?.z1].every(Number.isFinite)||segment.t0<t||segment.t1<=segment.t0||segment.t1>trace.end||segment.x0!==x||segment.z0!==z)return null;if(segment.t0>t&&!piece(segments,t,segment.t0,x,z,x,z,wade))return null;if(!piece(segments,segment.t0,segment.t1,x,z,segment.x1,segment.z1,wade))return null;t=segment.t1;x=segment.x1;z=segment.z1;}
+   if(x!==actor.end.x||z!==actor.end.z)return null;if(t<trace.end&&!piece(segments,t,trace.end,x,z,x,z,wade))return null;const final=sample(x,z,wade);if(!final)return null;actors.push(Object.freeze({actorId:actor.actorId,startHeight:initial.height,endHeight:final.height,segments:Object.freeze(segments)}));
   }
   if(wanted&&ids.size!==wanted.size)return null;
   let entries=[...used.values()],temporaryCheck=null;
   const snapshot=structuredClone(exactManifest?manifest:{epoch:manifest.epoch,chunks:manifest.chunks.filter(chunk=>used.has(`${chunk.cx},${chunk.cz}`))});
-  const liveEntry=entry=>residency.revisionAt(entry.cx,entry.cz)?.epoch===snapshot.epoch&&stillValid(entry);
-  const live=()=>exactManifest||typeof residency.revisionAt!=='function'?residency.matchesManifest(snapshot)&&entries.every(stillValid):entries.every(liveEntry);
-  if(!residency.matchesManifest(snapshot)||entries.some(entry=>!stillValid(entry)))return null;
+  const validWater=(entry,visible)=>!waters?.has(entry.mesh)||waters.get(entry.mesh)===waterSupport.inspect(entry.mesh,entry.cx,entry.cz,visible);
+  const validEntry=entry=>stillValid(entry)&&validWater(entry,true);
+  const liveEntry=entry=>residency.revisionAt(entry.cx,entry.cz)?.epoch===snapshot.epoch&&validEntry(entry);
+  const live=()=>exactManifest||typeof residency.revisionAt!=='function'?residency.matchesManifest(snapshot)&&entries.every(validEntry):entries.every(liveEntry);
+  if(!residency.matchesManifest(snapshot)||entries.some(entry=>!validEntry(entry)))return null;
   function prepareReplacementSupport(view){
    if(closed||temporaryCheck||!live()||typeof residency.revisionAt!=='function'||!(view?.changedKeys instanceof Set)||typeof view.get!=='function')return null;
    const source=entries,changes=[],surface=new SpatialSurfaceView();
@@ -155,6 +184,11 @@ export function createConfirmedTerrainSupport({residency,maxPieces=16384,maxActo
     if(mesh===entry.mesh)continue;
     const replacement=inspect(mesh,cx,cz);
     if(!replacement)return null;
+    if(waters?.has(entry.mesh)){
+     const prospective=waterSupport.inspect(mesh,cx,cz);
+     if(!prospective||!equivalentWorkerWater(waters.get(entry.mesh),prospective))return null;
+     waters.set(mesh,prospective);
+    }
     surface.install({cx,cz,terrain:{positions:replacement.positionArray}});
     // The route is split at every triangle edge. Holding both endpoint
     // heights in each incident triangle preserves its full 3D interpolation.
@@ -168,7 +202,8 @@ export function createConfirmedTerrainSupport({residency,maxPieces=16384,maxActo
    let next;
    const content=(change,showSource)=>{
     const {entry,replacement}=change,{cx,cz,mesh}=entry;
-    if(view.get(cx,cz)!==replacement.mesh||inspect(mesh,cx,cz,showSource)!==entry)return false;
+    if(view.get(cx,cz)!==replacement.mesh||inspect(mesh,cx,cz,showSource)!==entry||
+       !validWater(entry,showSource)||!validWater(replacement,true))return false;
     const current=inspect(replacement.mesh,cx,cz);
     if(current===replacement)return true;
     // Three promotes the prepared index array during WebGPU admission.
