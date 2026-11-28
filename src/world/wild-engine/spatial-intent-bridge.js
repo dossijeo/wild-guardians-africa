@@ -12,7 +12,7 @@ import {copyNativeAnimalCropAttestation,copyNativeAnimalCropProposal,sameNativeA
 import {nativeMotionPresentationMatches} from '../native-motion-presentation-match.js';
 import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
-import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,savedCanyonFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
+import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
 import {farmStopCutFromNative,savedRaidFlightHomeGateIds} from '../../simulation/native-raid-flight-checkpoint.js';
@@ -949,7 +949,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   function restoreRaidFlightPair(state,{marker,worker,animal},workerBody,body){
     const farm=marker.farmStop?nativeFarmArrivalRouteBinding(worker.id):null,
       home=marker.farmStop?null:nativeHomeRequestReference(worker.id),subject=marker.retreat?null:nativeCropRouteSubject(state,animal,worker),
-      retreat=marker.retreat?savedCanyonFlightRetreat(state,animal,worker):null;
+      retreat=marker.retreat?savedMovingHomeFlightRetreat(state,animal,worker):null;
     if(!subject&&!retreat||(marker.farmStop?worker.nativeRouteAdmission!=='pending-farm-flight-stop'||farm?.reference.bodyId!==workerBody:
        !home||home.bodyId!==workerBody||home.raidSpawnSequence!==marker.spawnSequence)||
        !Number.isSafeInteger(body)||body<=0||body===workerBody||raidFlight)return false;
@@ -968,13 +968,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     return !!pair.requestSequence;
   }
   function declareRaidFlightPair(state,animal,worker,event,body,paceCenter,select,nav){
-    const canyon=nativeWorkerLifecycle&&state.biome==='gran-canon'&&state.raid?.daytime===false;
-    if(!(canyon||qualifyFarmFlee&&state.raid?.daytime)||state!==owningState||state.raid.animals[0]!==animal||state.workers[0]!==worker||
-       animal.species!=='warthog'||!Number.isSafeInteger(event)||event<=0||!Number.isSafeInteger(body)||body<=0)return false;
+    const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(state,animal);
+    if(!(movingHome||qualifyFarmFlee&&state.raid?.daytime&&animal.species==='warthog')||state!==owningState||
+       state.raid.animals[0]!==animal||state.workers[0]!==worker||!Number.isSafeInteger(event)||event<=0||!Number.isSafeInteger(body)||body<=0)return false;
     const farm=nativeFarmArrivalRouteBinding(worker.id),home=nativeHomeRequestReference(worker.id),
       stroll=worker.nativeRouteAdmission==='pending-idle-flight-stop'?nativeIdleStrollBinding(worker.id):null,
       task=worker.nativeRouteAdmission==='pending-task-flight-stop'?nativeTaskStartBinding(worker.id):null;
-    if(canyon&&!home?.homeFlightSourceSequence)return false;
+    if(movingHome&&!home?.homeFlightSourceSequence)return false;
     const motion=farm??stroll??task,workerBody=motion?.reference.bodyId??home?.bodyId;
     const birth={workerActor:numericId(worker.id),workerBody,sourceSequence:motion?.assignmentSequence??home?.requestSequence,
       farmTicket:farm?.reference.worldBoundary.ticket??null,...(stroll?{strollTicket:stroll.reference.worldBoundary.ticket}:{}),
@@ -982,7 +982,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const centerCohort=nativeCenterAttackCohort(state,worker);
     const pair={raid:state.raid,animal,worker,event,animalBody:body,workerBody,farmSequence:farm?.assignmentSequence,
       strollSequence:stroll?.assignmentSequence,taskSequence:task?.assignmentSequence,birth,paceCenter:numericId(paceCenter.id),
-      centerAttack:(canyon||state.biome==='desierto')&&centerCohort,...(canyon?{movingHomeWorld:nativeWorldBoundary()}:{})};
+      centerAttack:(movingHome||state.biome==='desierto')&&centerCohort,...(movingHome?{movingHomeWorld:nativeWorldBoundary()}:{})};
     raidFlight=pair;
     let selected;
     try{
@@ -1472,10 +1472,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       saved.attackId,saved.clip,saved.duration,saved.remaining,animal.motionPhase,animal.heading)===1;
   };
   const finishedAnimalStrike=(state,animal,retreat)=>{
-    const peer=(!retreat||state.biome==='gran-canon')&&raidFlight?.centerAttack?nativeRaidFlightMember(state,animal):null;
+    const peer=(!retreat||nativeMovingHomeCenterRaid(state,animal))&&raidFlight?.centerAttack?nativeRaidFlightMember(state,animal):null;
     const flight=peer?.nativeRouteAdmission==='native-home'?peer:null;
     if(state!==owningState||!animal?.hitApplied||animal.status!=='walking'||
-       (animal.species!=='warthog'&&!nativeShelteredCenterActor(state,animal))||state.raid?.animals.length!==1||
+       (animal.species!=='warthog'&&!(peer?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal)))||state.raid?.animals.length!==1||
        state.raid.animals[0]!==animal||animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
        !state.workers.every(w=>w===flight||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission))return null;
     if(!retreat&&!(animal.hitsRemaining>0)||retreat!==nativeRetreatBudgetAllowed(state,animal))return null;
@@ -1569,7 +1569,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     if(state!==owningState||!wasm.nav_animal_restore_retreat_request||
        !Number.isFinite(animal.heading)||!Number.isFinite(animal.motionPhase))return false;
     const exit=encounter?nativeEncounterCheckpointActors(state,encounter).exit:flightWorker?
-      savedCanyonFlightRetreat(state,animal,flightWorker):nativeRetreatSubject(state,animal);
+      savedMovingHomeFlightRetreat(state,animal,flightWorker):nativeRetreatSubject(state,animal);
     if(!exit)return false;
     syncBoundaryTime();
     session.actorSectorRevision({worker:false,species:animal.species});
@@ -1628,7 +1628,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const expected=r.purpose==='retreat'?exit?.x===r.targetX&&exit.z===r.targetZ:
       ['entering','walking'].includes(animal?.status)&&(r.purpose==='center'?
         recoveredCenterCurrent(r,animal,live,flightWorker):animal.targetId==='plant-'+r.targetId);
-    if((animal?.species!=='warthog'&&!((r.purpose==='center'||r.purpose==='retreat')&&nativeShelteredCenterActor(owningState,animal)))||
+    if((animal?.species!=='warthog'&&!((r.purpose==='center'||r.purpose==='retreat')&&
+       (flightWorker?nativeMovingHomeCenterRaid(owningState,animal):nativeShelteredCenterActor(owningState,animal))))||
        !expected||animal.magicDown||live?.mode!==2||!endpoint&&(live.arrived||live.executedThrough>=r.endTime)||
        live.executedThrough!==owningState.elapsed||
        live.purpose!==r.purpose||live.body!==r.bodyId||live.target!==r.targetId||live.requestSequence!==r.requestSequence||
@@ -1705,7 +1706,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const crop=kind===27?nativeAnimalCropStrikeExecution(animal.id,{flightWorker:worker}):
       nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,flightWorker:worker,allowArrivedCenter:true});
     const cut=nativeWorldBoundary(),homeWorld=home?.binding.reference.worldBoundary,cropWorld=crop?.binding.reference.worldBoundary;
-    if(!home||home.arrived||home.executedThrough!==game.elapsed||!crop||crop.binding.reference.purpose==='retreat'&&game.biome!=='gran-canon'||
+    if(!home||home.arrived||home.executedThrough!==game.elapsed||!crop||crop.binding.reference.purpose==='retreat'&&!nativeMovingHomeCenterRaid(game,animal)||
        !nativeRecoveryCovers(cut,homeWorld)||!nativeRecoveryCovers(cut,cropWorld)||
        sameNativeWorldBoundary(cut,homeWorld)===sameNativeWorldBoundary(cut,cropWorld))return null;
     if(kind===27&&(crop.binding.reference.purpose!=='center'||crop.binding.reference.restore&&!raidFlight.coldStrike||
@@ -1717,7 +1718,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     if(!worker)return null;
     const pending=nativeAnimalCropState(animal.id),strike=f.coldStrike?savedRaidStrike(animal):null;
     if(f.coldRetreat){
-      const exit=savedCanyonFlightRetreat(game,animal,worker);
+      const exit=savedMovingHomeFlightRetreat(game,animal,worker);
       if(!exit||pending?.mode!==1||pending.purpose!=='retreat'||pending.body!==f.animalBody||pending.requestSequence!==f.requestSequence||
          pending.shieldPolygon||pending.previousStrike||pending.restore||pending.executedThrough!==game.elapsed||
          pending.x!==animal.x||pending.z!==animal.z||pending.yaw!==animal.heading||pending.phase!==animal.motionPhase||
@@ -1903,7 +1904,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
        !(sharedCut?nativeRecoveryCovers(nativeWorldBoundary(),r.worldBoundary):sameNativeWorldBoundary(r.worldBoundary,nativeWorldBoundary())))return null;
     const animal=owningState?.raid?.animals.find(value=>value.id===actorId);
     if(!animal||animal.magicDown||
-       animal.species!=='warthog'&&!(r.purpose==='center'&&nativeShelteredCenterActor(owningState,animal))||
+       animal.species!=='warthog'&&!(r.purpose==='center'&&
+        (flightWorker?nativeMovingHomeCenterRaid(owningState,animal):nativeShelteredCenterActor(owningState,animal)))||
        animal.hitsRemaining<=0||owningState.raid.reservations[animal.reservation]!==actorId)return null;
     const live=nativeAnimalCropState(actorId),strike=live?.strike,saved=savedRaidStrike(animal);
     if(r.purpose==='center'?!recoveredCenterCurrent(r,animal,live,flightWorker):animal.targetId!=='plant-'+r.targetId)return null;

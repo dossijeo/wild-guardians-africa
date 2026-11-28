@@ -73,6 +73,7 @@ bool usesWadingWorkerProof(){
   const int biome=spatial_world_biome();
   return biome==4||biome==5||biome==7||biome==8;
 }
+bool separatedCenterFlightBiome(int biome){return biome==2||biome==3||biome==5;}
 constexpr int changeWidth=10,resultWidth=8,maxChangeBatch=4096;
 constexpr int intentProtocolVersion=2,intentChangeWidth=15;
 enum class IntentEvent:int {RouteAssigned=1,RouteInvalidated=2,RouteReplaced=3,
@@ -190,7 +191,7 @@ struct NativeHomeResourceRequest:NativeWorkerPoseResourceRequest {
  uint32_t homeFlightSourceGeneration=0;
  bool completedFarmArrival=false,completedIdleStroll=false;
 };
-static bool canyonFlightSource(const NativeHomeResourceRequest& request){
+static bool movingHomeFlightSource(const NativeHomeResourceRequest& request){
  return request.raidSpawnSequence&&(request.homeFlightSourceSequence||!request.restoredHomePath.empty());
 }
 static int homeMotionFlags(const NativeHomeResourceRequest* request){
@@ -3994,9 +3995,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_retreat_request(double actor,double 
   const bool encounterWorker=encounter&&
      nav_restored_encounter_worker_current(double(encounter->actor),double(encounter->hit))==1;
   std::shared_ptr<const NativeHomeResourceRequest> restoredHome;
-  if(!encounterWorker&&spatial_world_biome()==5&&s.activeIntents.size()==2&&spatial_body_count()==2){
+  if(!encounterWorker&&separatedCenterFlightBiome(spatial_world_biome())&&s.activeIntents.size()==2&&spatial_body_count()==2){
     for(const auto& [peer,intent]:s.activeIntents)if(peer!=uint64_t(actor)&&intent.homeRequest&&
-       !intent.homeRequest->restoredHomePath.empty()&&canyonFlightSource(*intent.homeRequest)&&
+       !intent.homeRequest->restoredHomePath.empty()&&movingHomeFlightSource(*intent.homeRequest)&&
        intent.homeRequest->body!=uint64_t(bodyId)&&nativeHomeRequestBodyCurrent(s,intent))restoredHome=intent.homeRequest;
   }
   if(s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview||s.executionEnabled||
@@ -4270,7 +4271,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_flight_center(double session,double act
   const auto target=s.targets.find(uint64_t(targetId));
   SpatialBodyView origin;
   const int biome=spatial_world_biome();
-  if((biome!=0&&biome!=1&&biome!=5)||s.activeIntents.size()!=1||s.finishedAnimalStrike||
+  if((biome!=0&&biome!=1&&!separatedCenterFlightBiome(biome))||s.activeIntents.size()!=1||s.finishedAnimalStrike||
      target==s.targets.end()||!intactAttackCenter(target->second)||
      !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||
      flightCropOriginClear(session,worker,sourceSequence,origin.x,origin.z,origin.r,2,biome)!=1)return -2;

@@ -869,7 +869,9 @@ dependencias con A6-01/02/06/07/08/09; no se cuentan otra vez como trabajo nuevo
 
 En Gran Río y Volcanes 712, la incursión nocturna con un civil refugiado ya presenta la aproximación, ambos golpes y la retirada con el perfil nativo explícito. NVIDIA comprobó el primer READY retenido, las cinco edades iniciales y el drenaje. Standalone y pthread rechazaron una huella sólida añadida en el mismo tramo antes del GO. [Recibos de la incursión](performance/native-inland-first-night-20261129.json).
 
-Los controles continuos de Gran Río y Volcanes 712 completaron también la segunda y tercera noches. NVIDIA comprobó la hiena de la segunda noche desde un guardado Home19, con siete edades iniciales a cero, tres golpes, ausencia y drenaje. La partida continua bloquea el nacimiento del león si el trabajador sigue en Home18. [Segunda noche y límite de la cuarta](performance/native-inland-sheltered-nights-20261129.json).
+Los controles continuos de Gran Río y Volcanes 712 completaron también la segunda y tercera noches. NVIDIA comprobó la hiena de la segunda noche desde un guardado Home19, con siete edades iniciales a cero, tres golpes, ausencia y drenaje. En esa versión, el nacimiento del león detenía la partida continua si el trabajador seguía en Home18. [Segunda noche y fallo de la cuarta](performance/native-inland-sheltered-nights-20261129.json).
+
+La cuarta noche de Gran Río y Volcanes 712 reutiliza el relevo de Home18 hacia la huida. WASM comprueba la separación con el radio propio del león y el margen de encuentro. Rechaza un origen solapado, un radio ajeno y una generación ajena. En NVIDIA, la recarga de los dos recorridos presenta ambos relojes a edad cero y acredita el picking del trabajador, Home19, cuatro golpes, la retirada y el drenaje. [Prueba de la cuarta noche y recarga](performance/native-inland-moving-home-lion-20261129.json).
 
 Avance de f-R4: [identidad de recursos ligada al commit nativo](f-r4-resource-boundary-20261113.md).
 Los paquetes que llegan tarde, los command buffers antiguos y los envíos directos

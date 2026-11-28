@@ -1,4 +1,4 @@
-import {nativeCropRouteSubject,savedCanyonFlightRetreat,savedRaidStrike} from './raids.js';
+import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {checkpointGateOpenings,nativeDesertRefugeLayout,refugeWorkerPose,sameCheckpointGateOpenings,sameRefugePose,validCheckpointGateOpening} from '../world/native-refuge-return.js';
 import {validGateOpening} from '../world/gate-passages.js';
 
@@ -52,7 +52,7 @@ export function farmStopCutFromNative(row){
 export function nativeRaidFlightCheckpointLayout(state){
  const center=state.structures.find(structure=>structure.id===state.workers[0]?.centerId);
  if(center?.kind!=='center'||center.status!=='intact'||state.spells.length)return null;
- if((state.biome==='sabana'||state.biome==='gran-canon')&&state.structures.length===1)return {gates:[]};
+ if((state.biome==='sabana'||nativeMovingHomeCenterRaid(state))&&state.structures.length===1)return {gates:[]};
  return nativeDesertRefugeLayout(state);
 }
 
@@ -101,13 +101,13 @@ export function nativeRaidFlightCheckpointActors(state,marker){
  const layout=nativeRaidFlightCheckpointLayout(state);
  const subject=animal&&nativeCropRouteSubject(state,animal,worker);
  const strike=value.strike,action=strike&&animal&&savedRaidStrike(animal);
- const canyon=state.biome==='gran-canon',daytime=!canyon;
- const exit=value.retreat?savedCanyonFlightRetreat(state,animal,worker):null;
+ const movingHome=nativeMovingHomeCenterRaid(state,animal),daytime=!movingHome;
+ const exit=value.retreat?savedMovingHomeFlightRetreat(state,animal,worker):null;
  if(!layout||!sameCheckpointGateOpenings(layout.gates,value)||
     state.elapsed!==value.at||state.raid?.daytime!==daytime||state.raid.animals.length!==1||
-    state.workers.length!==1||animal?.species!=='warthog'||
-    canyon&&(!value.homePath?.length||!value.retreat&&subject?.purpose!=='center')||
-    (strike?state.biome!=='desierto'&&!canyon||subject?.purpose!=='center'||!action||
+    state.workers.length!==1||!movingHome&&animal?.species!=='warthog'||
+    movingHome&&(!value.homePath?.length||!value.retreat&&subject?.purpose!=='center')||
+    (strike?state.biome!=='desierto'&&!movingHome||subject?.purpose!=='center'||!action||
       !Object.keys(strike).every(key=>strike[key]===action[key])||strike.attackId>=state.sequence||
       state.events.some(event=>event.attackId===animal.attackId&&['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type))||
       animal.x!==Math.fround(animal.approach.x)||animal.z!==Math.fround(animal.approach.z):

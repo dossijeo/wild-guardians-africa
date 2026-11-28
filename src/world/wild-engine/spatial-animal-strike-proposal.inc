@@ -23,14 +23,14 @@ static bool centerStrikeCohort(const IntentState& s,const RouteSlot& crop,
  const auto& animal=crop.animalRouteBinding->source;
  if(!animal->attackCenter||spatial_body_count()==1)return true;
  const int biome=spatial_world_biome();
- if((biome!=1&&biome!=5)||spatial_body_count()!=2||s.activeIntents.size()!=2||crop.centerEncounter)return false;
+ if((biome!=1&&!separatedCenterFlightBiome(biome))||spatial_body_count()!=2||s.activeIntents.size()!=2||crop.centerEncounter)return false;
  for(const auto& [actor,intent]:s.activeIntents){
   if(actor==crop.actor)continue;
   if(!nativeHomeBodyCurrent(s,intent))return false;
   const auto& route=s.routeSlots[intent.slot];
   const auto& binding=route.homeBinding;
   const auto& source=binding->requestSource;
-  if(!source||!source->raidSpawnSequence||(biome==5&&!canyonFlightSource(*source))||source->body==animal->body||
+  if(!source||!source->raidSpawnSequence||(separatedCenterFlightBiome(biome)&&!movingHomeFlightSource(*source))||source->body==animal->body||
      (binding->centerFlight.animal!=animal&&crop.animalRouteBinding->flightHome!=binding))return false;
   double contact;
   if(reservationConflict({&route},{nullptr,crop.executionPose[0],crop.executionPose[1]},
@@ -80,11 +80,11 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_restore_request(double actor,double s
  const bool attackCenter=target!=s.targets.end()&&target->first==uint64_t(centerId)&&intactAttackCenter(target->second);
  std::shared_ptr<const NativeHomeResourceRequest> flightHome;
  const int biome=spatial_world_biome();
- if(s.activeIntents.size()==2&&spatial_body_count()==2&&attackCenter&&(biome==1||biome==5)){
+ if(s.activeIntents.size()==2&&spatial_body_count()==2&&attackCenter&&(biome==1||separatedCenterFlightBiome(biome))){
   for(const auto& [key,peer]:s.activeIntents){
    if(key==uint64_t(actor))continue;
    if(!nativeHomeRequestBodyCurrent(s,peer)||!peer.homeRequest->raidSpawnSequence||peer.homeRequest->body==uint64_t(bodyId)||
-      (biome==5&&!canyonFlightSource(*peer.homeRequest)))return -2;
+      (separatedCenterFlightBiome(biome)&&!movingHomeFlightSource(*peer.homeRequest)))return -2;
    flightHome=peer.homeRequest;
   }
  }else if(s.activeIntents.size()!=1||spatial_body_count()!=1)return -2;

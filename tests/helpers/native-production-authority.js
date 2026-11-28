@@ -137,7 +137,12 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
     graphics.client.registerClockBinding(buffer,{byteOffset,semantic:'relative',epoch,resourceEnd,nativeAnimalCrop:ref});
   }
   const homeSource=kind==='home-route'?reference.sourceRequest:arrival?reference.sourceHome.reference.sourceRequest:null;
-  const peer=homeSource?.raidSpawnSequence&&!homeSource.recoveryHit&&records.findLast(r=>r.kind==='animal-crop-route'&&r.committed);
+  const peer=homeSource?.raidSpawnSequence&&!homeSource.recoveryHit&&records.findLast(r=>{
+   if(r.kind!=='animal-crop-route'||!r.committed)return false;
+   const world=r.resources.reference.worldBoundary;
+   return world.authorityEpoch===homeSource.authorityEpoch&&world.nativeSession===homeSource.nativeSession&&
+    world.effectiveTime>=homeSource.requestedAt;
+  });
   if((kind==='home-route'||kind==='task-start'||drawFarmGate&&kind==='farm-arrival')&&resources.gates.length)record.gateGroups=resources.gates.map(gate=>{
    const buffer=graphics.client.device.createBuffer({size:16,usage:72});
    graphics.client.device.queue.writeBuffer(buffer,0,new Float32Array(4));

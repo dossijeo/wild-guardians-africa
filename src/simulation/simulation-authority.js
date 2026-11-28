@@ -60,7 +60,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {sameCenter} from '../world/native-center-ruin-source.js';
-import {assignRaidTarget,targetFor,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,savedCanyonFlightRetreat,savedRaidStrike} from './raids.js';
+import {assignRaidTarget,targetFor,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
 import {observePathMotion} from './locomotion.js';
 import {captureMotionPeers} from './worker-motion-peers.js';
@@ -284,18 +284,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    nativeProduction=createNativeIntentProduction({state:game,planner,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableIdleCycleSource:recoverableOrdinaryIdleSource,recoverableStoppedTaskSource:exactStoppedTaskRecovery,recoverableStoppedHomeSource:exactStoppedHomeRecovery,onError:error=>onNativeIntentControlError?.(error)});
   }
   function prepareRaidFlightAnimal(event){
-   const canyon=nativeWorkerLifecycle&&game.biome==='gran-canon'&&game.raid?.daytime===false;
-   if(!(canyon||mixedFlight&&game.raid?.daytime)||!nativeBodies||
+   const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
+   if(!(movingHome||mixedFlight&&game.raid?.daytime)||!nativeBodies||
       game.raid.id!==event.raidFacts?.id||event.simulationTime!==game.elapsed||
       game.workers.length!==1||game.raid.animals.length!==1||session.core.wasm.spatial_body_count()!==1)return;
    const [animal]=game.raid.animals,[worker]=game.workers;
    const raidSpawnSequence=Number(event.id.split('-').at(-1));
-   if(animal.species!=='warthog'||animal.targetId||animal.status!=='entering'||nativeBodies.id(animal.id)!==undefined)return;
+   if(!movingHome&&animal.species!=='warthog'||animal.targetId||animal.status!=='entering'||nativeBodies.id(animal.id)!==undefined)return;
    const centerCohort=nativeCenterAttackCohort(game,worker);
    const desertCenter=game.biome==='desierto'&&centerCohort;
-   if(game.biome!=='sabana'&&!desertCenter&&!(canyon&&centerCohort))return;
-   let canyonTarget;
-   if(canyon){
+   if(game.biome!=='sabana'&&!desertCenter&&!(movingHome&&centerCohort))return;
+   let movingHomeTarget;
+   if(movingHome){
     const moving=planner.nativeHomeRouteExecution(worker.id),center=game.structures[0];
     if(nativeGateOwners.length||!civilShieldPhysicsAvailable()||!moving||moving.arrived||moving.executedThrough!==game.elapsed||
        worker.status!=='fleeing'||worker.taskId||worker.crateId||worker.incapacitated||worker.recovery||worker.fallRemaining||worker.raidReturn||
@@ -303,8 +303,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        !operational(center)||!centerSurvivesStrikes(center,animal,animal.hitsRemaining))return;
     const handle=moving.nativeRoute.routeHandle;
     if(session.core.wasm.nav_flight_center_origin_clear(handle.session,moving.actorId,moving.nativeRoute.assignmentSequence,animal.x,animal.z,animal.radius)!==1)return;
-    canyonTarget=targetFor(game,animal,nav);
-    if(canyonTarget?.target!==center||canyonTarget.native||canyonTarget.shieldId||!canyonTarget.approach.path?.length||
+    movingHomeTarget=targetFor(game,animal,nav);
+    if(movingHomeTarget?.target!==center||movingHomeTarget.native||movingHomeTarget.shieldId||!movingHomeTarget.approach.path?.length||
        !planner.requestNativeMovingHomeFlight(moving,raidSpawnSequence))return;
     Object.assign(worker,{nativeRouteAdmission:'pending-raid-flight-resources',destinationId:null,running:false,gateWaiting:false});
    }
@@ -351,13 +351,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    }
    const seq=source?.assignmentSequence??source?.requestSequence;
    const originClear=desertCenter?session.core.wasm.nav_flight_center_origin_clear:session.core.wasm.nav_flight_crop_origin_clear;
-   if(!seq||!canyon&&originClear?.(session.core.wasm.nav_intent_session(),Number(worker.id.split('-').at(-1)),seq,animal.x,animal.z,animal.radius)!==1)return;
+   if(!seq||!movingHome&&originClear?.(session.core.wasm.nav_intent_session(),Number(worker.id.split('-').at(-1)),seq,animal.x,animal.z,animal.radius)!==1)return;
    const paceCenter=game.structures.find(operational);
    if(!paceCenter)return;
    const body=nativeBodies.publish(animal.id,{x:animal.x,z:animal.z,radius:animal.radius,kind:1,flags:1});
    let selected;
    try{
-    selected=planner.declareRaidFlightPair(game,animal,worker,raidSpawnSequence,body,paceCenter,()=>canyonTarget??targetFor(game,animal,nav,!centerCohort),nav);
+    selected=planner.declareRaidFlightPair(game,animal,worker,raidSpawnSequence,body,paceCenter,()=>movingHomeTarget??targetFor(game,animal,nav,!centerCohort),nav);
     if(selected)assignRaidTarget(game,animal,selected,nav);
    }finally{if(!selected)nativeBodies.remove(animal.id);}
   }
@@ -566,8 +566,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function liveRaidFlightCheckpointOwners(){
    const admission=game.workers[0]?.nativeRouteAdmission;
-   const canyon=nativeWorkerLifecycle&&game.biome==='gran-canon'&&game.raid?.daytime===false;
-   if(!(canyon||(mixedFlight||savedFlight)&&game.raid?.daytime)||game.workers.length!==1||
+   const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
+   if(!(movingHome||(mixedFlight||savedFlight)&&game.raid?.daytime)||game.workers.length!==1||
       !['native-home','pending-raid-flight-resources','pending-farm-flight-stop'].includes(admission)||
       !civilShieldPhysicsAvailable())return null;
    const layout=nativeRaidFlightCheckpointLayout(game);
@@ -591,11 +591,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    }
    if(!gates.every(settledGateCheckpointPose))return null;
    if(admission==='pending-raid-flight-resources'){
-    if(canyon)return null;
+    if(movingHome)return null;
     const pending=planner.nativeRaidFlightPendingCheckpoint();
     return pending?{pending,gates}:null;
    }
-   const strike=(game.biome==='desierto'||canyon)&&savedRaidStrike(game.raid.animals[0]);
+   const strike=(game.biome==='desierto'||movingHome)&&savedRaidStrike(game.raid.animals[0]);
    const owners=planner.nativeRaidFlightRecoveryExecutions(strike?27:26);
    if(strike&&!owners)return null;
    // The kind4 world can follow both admissions. Reuse the exact live
@@ -603,7 +603,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const ruin=owners?null:planner.nativeCenterRuinRouteRecovery();
    const home=owners?.[0]??ruin?.home,animal=owners?.[1]??ruin?.execution;
    if(!home||!animal||animal.binding.gateIds.length||animal.binding.reference.purpose==='retreat'&&
-      !savedCanyonFlightRetreat(game,game.raid.animals[0],game.workers[0]))return null;
+      !savedMovingHomeFlightRetreat(game,game.raid.animals[0],game.workers[0]))return null;
    const handle=home.nativeRoute.routeHandle,gateIds=[];
    for(const id of home.binding.gateIds){
     const entity='structure-'+id,gate=gates.find(row=>row.id===entity);
@@ -1727,17 +1727,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         const approach=animal.status!=='retreating',fall=planner.nativeEncounterFallRecovery(approach?'center':'retreat');
         if(fall)return {version:2,encounter:approach?'approach':'retreat',members:[{kind:26,actorId:fall.execution.actorId}]};
       }
-      const canyonFlight=!workersAtRefuge&&nativeWorkerLifecycle&&game.biome==='gran-canon'&&game.raid.daytime===false;
-      if(mixedFlight||savedFlight||canyonFlight){
+      const movingHomeFlight=!workersAtRefuge&&nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
+      if(mixedFlight||savedFlight||movingHomeFlight){
         if(workersAtRefuge){
           const sheltered=planner.nativeRefugeCropRecovery(kind);
           if(sheltered)return {version:2,refuge:true,members:[{kind,actorId:sheltered.execution.actorId}]};
         }else{
           const pair=planner.nativeRaidFlightRecoveryExecutions(kind);
           if(pair)return {version:2,members:pair.map(({actorId},i)=>({kind:i===0?18:kind,actorId}))};
-          const waiting=(savedFlight||canyonFlight)&&planner.nativeRestoredFlightMotion();
+          const waiting=(savedFlight||movingHomeFlight)&&planner.nativeRestoredFlightMotion();
           if(waiting)return {kind:18,actorId:waiting.home.actorId};
-          if((savedFlight||canyonFlight)&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
+          if((savedFlight||movingHomeFlight)&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
         }
       }
       if(!workersAtRefuge)return null;
