@@ -873,6 +873,8 @@ Los controles continuos de Gran Río y Volcanes 712 completaron también la segu
 
 La cuarta noche de Gran Río y Volcanes 712 reutiliza el relevo de Home18 hacia la huida. WASM comprueba la separación con el radio propio del león y el margen de encuentro. Rechaza un origen solapado, un radio ajeno y una generación ajena. En NVIDIA, la recarga de los dos recorridos presenta ambos relojes a edad cero y acredita el picking del trabajador, Home19, cuatro golpes, la retirada y el drenaje. [Prueba de la cuarta noche y recarga](performance/native-inland-moving-home-lion-20261129.json).
 
+En Gran Río y Volcanes 712, la selección de 35 pruebas de CPU incluye ambas partidas de cinco noches y los controles de derrumbe de Desierto y Sabana. Los avances de 0,05 s y de 1 s ejercitan el refugio previo y la huida desde Home18. En NVIDIA, desde los guardados del quinto día, kind4 retira la huella original y presenta ceniza, humo y escombros mientras conserva el Retreat del rinoceronte. Ambas partidas presentan después la ausencia del animal y drenan tras la derrota. [Alcance y recibos de la quinta noche](performance/native-inland-rhino-ruin-20261129.json).
+
 Avance de f-R4: [identidad de recursos ligada al commit nativo](f-r4-resource-boundary-20261113.md).
 Los paquetes que llegan tarde, los command buffers antiguos y los envíos directos
 no pueden adoptar la época nueva por su momento de recepción. En Desierto 983 se

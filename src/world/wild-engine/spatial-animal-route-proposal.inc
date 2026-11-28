@@ -583,7 +583,7 @@ EMSCRIPTEN_KEEPALIVE int nav_center_flight_animal_ready(double worker,double ani
  const auto& crop=s.routeSlots[a->second.slot];const double reach=q->radius+std::max(1.1,homeRoute.radius);
  return centerFlightClearAt(homeRoute,crop,{q->x,q->z},reach,s.effectiveTime)<=s.effectiveTime?1:0;
 }
-static bool flightAnimalRadius(int biome,double radius){return (biome==2||biome==3)?radius==.85:radius==1.1;}
+static bool flightAnimalRadius(int biome,double radius){return (biome==2||biome==3)?radius==.85||radius==1.55:radius==1.1;}
 
 EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ticket,double worker,double animal,double event){
  auto& s=state();auto& p=s.barrierProposal;

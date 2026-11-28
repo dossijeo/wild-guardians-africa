@@ -1,0 +1,548 @@
+{
+  "baseline": "7d7834c06db2522ba984cb5fc004971bb12f19ce",
+  "scope": "Native worker lifecycle, seed 712, Mapungubwe, one paid center and one paid hire each day. The continuous tests open a single authority and play all five nights. Hardware traces use public saves on the fifth day.",
+  "guard": "The settled or separated moving Home may precede the rhino. The worker is already sheltered by the collapse substep. The prepared removal preserves the Retreat body and uses the original WASM polygon owner.",
+  "nativeWasm": {
+    "standalone": "c93d475256c9eaf230821ff792211226604d945c2c8e1772d1f507da7674dabd",
+    "pthread": "aabbc75c8ef9f148d4adff0f82a9d1f8cb4dc51f4ac65aae7a854f63f47e3466"
+  },
+  "tests": {
+    "passed": 35,
+    "failed": 0,
+    "receiptSHA256": "d567ee6aacbec338fc556388240e4c3416c08f4c779bc8a90804d8952243832c"
+  },
+  "biomes": {
+    "gran-rio": {
+      "movingHome": {
+        "at": 2735.9821319812218,
+        "actor": "worker-12",
+        "oldAssignment": 3,
+        "workerPose": [
+          62.939803859290585,
+          3
+        ],
+        "rhino": "animal-13",
+        "radius": 1.55,
+        "body": 1,
+        "sourceSequence": 3,
+        "newRequest": 4,
+        "origin": {
+          "x": 88,
+          "z": 1.9994935989379883,
+          "yaw": 3.141592653589793,
+          "radius": 0.28,
+          "runPhase": 0,
+          "walkPhase": 47.22292555703057,
+          "carryPhase": 0,
+          "runRemaining": 105.80409353316266
+        },
+        "nativeOrigin": 1,
+        "overlappingOrigin": 0,
+        "foreignRadius": -2,
+        "foreignGeneration": -2
+      },
+      "deterministic": [
+        {
+          "advanceSeconds": 0.05,
+          "animalBody": 2,
+          "initialDraws": [
+            {
+              "sequence": 3,
+              "kind": 26,
+              "purpose": "center",
+              "age": 0
+            },
+            {
+              "sequence": 4,
+              "kind": 27,
+              "purpose": "center",
+              "age": 0
+            },
+            {
+              "sequence": 5,
+              "kind": 26,
+              "purpose": "retreat",
+              "age": 0
+            }
+          ],
+          "refuge": {
+            "worker": "worker-12",
+            "position": [
+              60,
+              0
+            ],
+            "hits": 0
+          },
+          "hit": {
+            "at": 2760.9557055847163,
+            "hp": [
+              185,
+              125
+            ]
+          },
+          "ruin": {
+            "boundary": 2764.135705584728,
+            "end": 2764.155705584728,
+            "sequence": 6,
+            "polygon": 9,
+            "preparedTicket": 11
+          },
+          "absence": {
+            "sequence": 7,
+            "clockElapsed": 2774.405705584765
+          },
+          "defeat": 2774.405705584765,
+          "evidence": "2d69ceef0b20ec64674d00c29e058912a8fc8e2640613aa071e92f1fe2aa89b5"
+        },
+        {
+          "advanceSeconds": 1,
+          "animalBody": 2,
+          "initialDraws": [
+            {
+              "sequence": 3,
+              "kind": 26,
+              "purpose": "center",
+              "age": 0
+            },
+            {
+              "sequence": 5,
+              "kind": 27,
+              "purpose": "center",
+              "age": 0
+            },
+            {
+              "sequence": 6,
+              "kind": 26,
+              "purpose": "retreat",
+              "age": 0
+            }
+          ],
+          "refuge": {
+            "worker": "worker-12",
+            "position": [
+              60,
+              0
+            ],
+            "hits": 0
+          },
+          "hit": {
+            "at": 2761.855705584683,
+            "hp": [
+              185,
+              125
+            ]
+          },
+          "ruin": {
+            "boundary": 2765.035705584695,
+            "end": 2765.055705584695,
+            "sequence": 7,
+            "polygon": 9,
+            "preparedTicket": 13
+          },
+          "absence": {
+            "sequence": 8,
+            "clockElapsed": 2775.305705584732
+          },
+          "defeat": 2775.305705584732,
+          "evidence": "6163fdbc59037637ce309a6806f10bedb4329721fb1c3e1fe8a6e6022fe3a5c6"
+        }
+      ],
+      "restores": [
+        {
+          "phase": "collapsing",
+          "save": 2761.8857055846834,
+          "pose": [
+            84.6219482421875,
+            3.934339761734009,
+            -2.750567117234787,
+            21.60107926514946
+          ],
+          "age": 0,
+          "ruins": [
+            2765.055705584695
+          ],
+          "defeat": 2775.255705584732,
+          "inputSHA256": "74a39c4a65eeb84c00f50ed26c65feb4fcebd90f20b95a0d65d8c64012323954",
+          "receiptSHA256": "4427818d68326542a2cf42200b516d24fc00931862ff7597ca7b90ea44e66ba4"
+        },
+        {
+          "phase": "ruined",
+          "save": 2765.085705584695,
+          "pose": [
+            86.58628865218651,
+            12,
+            1.5707963267948966,
+            24.751079265160918
+          ],
+          "age": 0,
+          "ruins": [],
+          "defeat": 2775.505705584733,
+          "inputSHA256": "cd460782e85960d1924d9ce01cab9a425963519860a48d0f04418c2025954d66",
+          "receiptSHA256": "1fc0b41791a40b84754ef756780dc0bd0403fdcfc3a23798bc481fa8825b58ee"
+        }
+      ],
+      "evidence": {
+        "inland-gran-rio-night5-moving-source-candidate.json": "d040e04e69377f398919f73bd0450a100fdd5ba6af19086df5d75d5cc95d96c0",
+        "inland-gran-rio-night5-saves-1.json": "50e081d1b5164d2a909e3e7d190bfc51eea729f2c6934f6577d8baf1679ce200",
+        "inland-gran-rio-night-5-public.json": "bb18a485ca3618c597733105ebff9f94d98ac81f511b02d44beca6369c70b545",
+        "inland-night5-gran-rio-nvidia.json": "f820e3c8fd8215aa1b5398ff7f3dd6f525786ae444e17c0b44366ecb695ed406"
+      },
+      "lossAfterRuin": {
+        "cut": 2765.085705584695,
+        "firstDrawSequence": 1,
+        "firstAge": 3.1499998569488525,
+        "body": 2,
+        "ticket": 13,
+        "defeat": 2775.305705584732,
+        "receiptSHA256": "bf92b3665c58d41b63a71811034c2b1ce4527071557bedf07a50e4214f975c88"
+      },
+      "physical": {
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing"
+        },
+        "savedElapsed": 2699.999999998109,
+        "home": [
+          {
+            "sequence": 68,
+            "body": 1,
+            "age": 0,
+            "source": null
+          },
+          {
+            "sequence": 115,
+            "body": 1,
+            "age": 0,
+            "source": 3
+          }
+        ],
+        "draws": [
+          {
+            "sequence": 121,
+            "kind": 26,
+            "purpose": "center",
+            "age": 0
+          },
+          {
+            "sequence": 185,
+            "kind": 27,
+            "purpose": "center",
+            "age": 0
+          },
+          {
+            "sequence": 196,
+            "kind": 26,
+            "purpose": "retreat",
+            "age": 0
+          }
+        ],
+        "hit": "attack-78",
+        "hp": [
+          185,
+          125,
+          0
+        ],
+        "ruin": {
+          "ticket": 14,
+          "sequence": 206,
+          "elapsed": 2772.405705584758,
+          "polygon": 9,
+          "body": 2
+        },
+        "meshes": {
+          "kind": "ruin-meshes",
+          "ticket": 14,
+          "parent": 52,
+          "body": 50,
+          "ash": 51,
+          "bodyVisible": false,
+          "ashVisible": true,
+          "smoke": 78,
+          "debris": 270,
+          "emitted": 95
+        },
+        "absence": {
+          "kind": "animal-absence",
+          "actor": 13,
+          "sequence": 237,
+          "clockElapsed": 2783.3057055847976
+        },
+        "defeat": 2783.3057055847976,
+        "drain": {
+          "kind": "draw-drained",
+          "draw": 1797,
+          "sequence": 13
+        },
+        "browserDiagnostics": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      }
+    },
+    "volcanes": {
+      "movingHome": {
+        "at": 2735.9821319812436,
+        "actor": "worker-12",
+        "oldAssignment": 3,
+        "workerPose": [
+          62.939803859290585,
+          3
+        ],
+        "rhino": "animal-13",
+        "radius": 1.55,
+        "body": 1,
+        "sourceSequence": 3,
+        "newRequest": 4,
+        "origin": {
+          "x": 88,
+          "z": 1.9994935989379883,
+          "yaw": 3.141592653589793,
+          "radius": 0.28,
+          "runPhase": 0,
+          "walkPhase": 47.22292555703057,
+          "carryPhase": 0,
+          "runRemaining": 105.80409353316266
+        },
+        "nativeOrigin": 1,
+        "overlappingOrigin": 0,
+        "foreignRadius": -2,
+        "foreignGeneration": -2
+      },
+      "deterministic": [
+        {
+          "advanceSeconds": 0.05,
+          "animalBody": 2,
+          "initialDraws": [
+            {
+              "sequence": 3,
+              "kind": 26,
+              "purpose": "center",
+              "age": 0
+            },
+            {
+              "sequence": 4,
+              "kind": 27,
+              "purpose": "center",
+              "age": 0
+            },
+            {
+              "sequence": 5,
+              "kind": 26,
+              "purpose": "retreat",
+              "age": 0
+            }
+          ],
+          "refuge": {
+            "worker": "worker-12",
+            "position": [
+              60,
+              0
+            ],
+            "hits": 0
+          },
+          "hit": {
+            "at": 2763.5557055847476,
+            "hp": [
+              185,
+              125
+            ]
+          },
+          "ruin": {
+            "boundary": 2766.735705584759,
+            "end": 2766.755705584759,
+            "sequence": 6,
+            "polygon": 9,
+            "preparedTicket": 11
+          },
+          "absence": {
+            "sequence": 7,
+            "clockElapsed": 2777.0057055847965
+          },
+          "defeat": 2777.0057055847965,
+          "evidence": "4078d5b7afec0aa726b8dc00fb1907e9312e2320c2d201c7197e0cf753d1b20d"
+        },
+        {
+          "advanceSeconds": 1,
+          "animalBody": 2,
+          "initialDraws": [
+            {
+              "sequence": 3,
+              "kind": 26,
+              "purpose": "center",
+              "age": 0
+            },
+            {
+              "sequence": 5,
+              "kind": 27,
+              "purpose": "center",
+              "age": 0
+            },
+            {
+              "sequence": 6,
+              "kind": 26,
+              "purpose": "retreat",
+              "age": 0
+            }
+          ],
+          "refuge": {
+            "worker": "worker-12",
+            "position": [
+              60,
+              0
+            ],
+            "hits": 0
+          },
+          "hit": {
+            "at": 2764.4557055847145,
+            "hp": [
+              185,
+              125
+            ]
+          },
+          "ruin": {
+            "boundary": 2767.635705584726,
+            "end": 2767.655705584726,
+            "sequence": 7,
+            "polygon": 9,
+            "preparedTicket": 13
+          },
+          "absence": {
+            "sequence": 8,
+            "clockElapsed": 2777.9057055847634
+          },
+          "defeat": 2777.9057055847634,
+          "evidence": "cc6ed9dba1911e78b7ff3f63b5662b1db9841bcd0711d7ec90055222a1fb483a"
+        }
+      ],
+      "restores": [
+        {
+          "phase": "collapsing",
+          "save": 2764.4857055847147,
+          "pose": [
+            84.6219482421875,
+            3.934339761734009,
+            -2.750567117234787,
+            24.232658212517876
+          ],
+          "age": 0,
+          "ruins": [
+            2767.655705584726
+          ],
+          "defeat": 2777.855705584763,
+          "inputSHA256": "4b4280010d8774afa16fca81705d8ae4d16b3dca655441a23a1700c51f94e30e",
+          "receiptSHA256": "8ba8005f81666dd6f2c6e98a1f82b3d1d8b1e3f5cee6e04bdcf5e2b38b676743"
+        },
+        {
+          "phase": "ruined",
+          "save": 2767.6857055847263,
+          "pose": [
+            86.58628865218651,
+            12,
+            1.5707963267948966,
+            27.382658212529336
+          ],
+          "age": 0,
+          "ruins": [],
+          "defeat": 2778.105705584764,
+          "inputSHA256": "9d60ec52b5eee6eb7a80e7a04e5be0592ead3b86bbee34f7460b32d5d75fba7e",
+          "receiptSHA256": "bdbfdf6126da8b0c5c2f1ff608db3a8ea14b93cd6d122fe0fc8319e24063de57"
+        }
+      ],
+      "evidence": {
+        "inland-volcanes-night5-moving-source-candidate.json": "d34eb5a3cf4227b9865e87d99c20149504ba39d356b8a9788deee7677163abf1",
+        "inland-volcanes-night5-saves-1.json": "ac6a6604cc0d63d039679fe3192fe7f2364dbdb5907bbfb6b02f2482169ea1cd",
+        "inland-volcanes-night-5-public.json": "49d504e344ae31a9a28c9f50a442dcc2e77ab60bd473972e8de19e1cd1b451ba",
+        "inland-night5-volcanes-nvidia.json": "7608da905be18b739d30e05520643c09a33e311b0670bb39e168bc9bd36e4abd"
+      },
+      "lossAfterRuin": {
+        "cut": 2767.6857055847263,
+        "firstDrawSequence": 1,
+        "firstAge": 3.1499998569488525,
+        "body": 2,
+        "ticket": 13,
+        "defeat": 2777.9057055847634,
+        "receiptSHA256": "c27bc36741142695e1bf944b1bcbdfb953dbbaad96204660d330777bc4ff0312"
+      },
+      "physical": {
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing"
+        },
+        "savedElapsed": 2699.999999998131,
+        "home": [
+          {
+            "sequence": 60,
+            "body": 1,
+            "age": 0.05819946154952049,
+            "source": null
+          },
+          {
+            "sequence": 105,
+            "body": 1,
+            "age": 0,
+            "source": 3
+          }
+        ],
+        "draws": [
+          {
+            "sequence": 109,
+            "kind": 26,
+            "purpose": "center",
+            "age": 0
+          },
+          {
+            "sequence": 182,
+            "kind": 27,
+            "purpose": "center",
+            "age": 0
+          },
+          {
+            "sequence": 193,
+            "kind": 26,
+            "purpose": "retreat",
+            "age": 0
+          }
+        ],
+        "hit": "attack-78",
+        "hp": [
+          185,
+          125,
+          0
+        ],
+        "ruin": {
+          "ticket": 14,
+          "sequence": 202,
+          "elapsed": 2775.005705584789,
+          "polygon": 9,
+          "body": 2
+        },
+        "meshes": {
+          "kind": "ruin-meshes",
+          "ticket": 14,
+          "parent": 52,
+          "body": 50,
+          "ash": 51,
+          "bodyVisible": false,
+          "ashVisible": true,
+          "smoke": 75,
+          "debris": 270,
+          "emitted": 95
+        },
+        "absence": {
+          "kind": "animal-absence",
+          "actor": 13,
+          "sequence": 232,
+          "clockElapsed": 2785.8557055848287
+        },
+        "defeat": 2785.8557055848287,
+        "drain": {
+          "kind": "draw-drained",
+          "draw": 1867,
+          "sequence": 13
+        },
+        "browserDiagnostics": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ]
+      }
+    }
+  }
+}

@@ -60,7 +60,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {sameCenter} from '../world/native-center-ruin-source.js';
-import {assignRaidTarget,targetFor,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
+import {assignRaidTarget,targetFor,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
 import {observePathMotion} from './locomotion.js';
 import {captureMotionPeers} from './worker-motion-peers.js';
@@ -300,7 +300,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(nativeGateOwners.length||!civilShieldPhysicsAvailable()||!moving||moving.arrived||moving.executedThrough!==game.elapsed||
        worker.status!=='fleeing'||worker.taskId||worker.crateId||worker.incapacitated||worker.recovery||worker.fallRemaining||worker.raidReturn||
        worker.heading!==moving.yaw||['x','z','runPhase','walkPhase','carryPhase','runRemaining'].some(key=>worker[key]!==moving[key])||
-       !operational(center)||!centerSurvivesStrikes(center,animal,animal.hitsRemaining))return;
+       !operational(center)||!(nativeInlandCenterBiome(game.biome)&&animal.species==='rhino'||
+       centerSurvivesStrikes(center,animal,animal.hitsRemaining)))return;
     const handle=moving.nativeRoute.routeHandle;
     if(session.core.wasm.nav_flight_center_origin_clear(handle.session,moving.actorId,moving.nativeRoute.assignmentSequence,animal.x,animal.z,animal.radius)!==1)return;
     movingHomeTarget=targetFor(game,animal,nav);
@@ -2135,7 +2136,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const restoredCenter=restoredAnimal&&nativeCenterCheckpointSite(game,restoredAnimal,flight);
      const animal=game.raid?.animals[0],ordinaryPeer=ordinaryRaidFlight&&animal&&planner.nativeRaidFlightMember(game,animal);
      const ordinaryCenter=ordinaryRaidFlight&&animal&&nativeCenterCheckpointSite(game,animal,ordinaryPeer||null);
-     if(nativeBodies&&(qualifyAnimalCrop||restoredCenter||ordinaryCenter))
+     const inlandCenter=nativeWorkerLifecycle&&nativeInlandCenterBiome(game.biome)&&game.structures.length===1;
+     if(nativeBodies&&(qualifyAnimalCrop||restoredCenter||ordinaryCenter||inlandCenter))
        options.prepareCenterRuin=prepareCenterRuin;
      if(nativeBodies&&(mixedFlight||savedFlight)&&game.raid)options.settleHomeBeforeCenterSuccessor=settleHomeBeforeCenterSuccessor;
      if(qualifyRaidEncounter&&qualifyFarmFlee&&qualifyAnimalCrop&&nativeBodies)options.prepareEncounterDraft=prepareEncounterDraft;
