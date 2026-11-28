@@ -5,6 +5,7 @@ import {captureSpatialState,captureSpatialTerrainState,applySpatialState,validat
 import {spatialWorldRoute,spatialWorldConnectivity,spatialWorldComponents,spatialWorldEnclosure} from './spatial-local-route.js';
 import {BIOME_IDS,SPATIAL_BIOME_CODES} from '../biome-ids.js';
 import {gatePortalPoints} from '../gate-passages.js';
+import {NATIVE_VILLAGE_FOUNDATION} from '../native-village-foundation.js';
 
 // Synchronous world authority. The same WASM instance answers spatial queries
 // and supplies visual buffers; rendering remains the caller's responsibility.
@@ -201,7 +202,7 @@ export function createSpatialWorld(module,{exports:runtimeExports}={}){
     if(status!==1)throw Error(status<0?'Native world resource projection is stale':'Native world resource projection is unavailable');
     const h=Array.from(new Float64Array(wasm.memory.buffer,wasm.spatial_world_resource_header_ptr(),9)),count=h[5];
     const stop=h[4]===12||h[4]===24||h[4]===25;
-    if(h[0]!==1||h[1]!==nativeSession||h[2]!==ticket||h[3]!==effectiveTime||!Number.isSafeInteger(h[4])||h[4]<2||(h[4]>12&&!stop)||
+    if(h[0]!==1||h[1]!==nativeSession||h[2]!==ticket||h[3]!==effectiveTime||!Number.isSafeInteger(h[4])||h[4]<2||(h[4]>12&&!stop&&h[4]!==NATIVE_VILLAGE_FOUNDATION)||
        !Number.isSafeInteger(count)||count<0||count>32768)throw Error('Native resource projection does not match the committed proposal');
     // Selection can grow WASM memory. Copy the journal before selecting any
     // chunk, then copy the canonical payloads using the existing export path.
@@ -234,7 +235,7 @@ export function createSpatialWorld(module,{exports:runtimeExports}={}){
     const stop=h[4]===12||h[4]===24||h[4]===25;
     const overlay=h[4]===2||h[4]===3||h[4]===4;
     const workCenter=h[4]===3?wasm.spatial_world_proposal_center_owner?.(nativeSession,ticket)??0:0;
-    if(h[0]!==1||h[1]!==nativeSession||h[2]!==ticket||h[3]!==effectiveTime||!Number.isSafeInteger(h[4])||(h[4]<6&&!overlay)||(h[4]>12&&!stop)||!Number.isSafeInteger(count)||count<0||count>32768)throw Error('Native proposal resource identity mismatch');
+    if(h[0]!==1||h[1]!==nativeSession||h[2]!==ticket||h[3]!==effectiveTime||!Number.isSafeInteger(h[4])||(h[4]<6&&!overlay)||(h[4]>12&&!stop&&h[4]!==NATIVE_VILLAGE_FOUNDATION)||!Number.isSafeInteger(count)||count<0||count>32768)throw Error('Native proposal resource identity mismatch');
     const cropStop=(h[4]===3||h[4]===4)&&shieldCrop&&retention===0&&routeEffects.rows.length===26&&
     [shieldCrop.actorId,shieldCrop.assignmentSequence,shieldCrop.routeHandle.slot,shieldCrop.routeHandle.generation,shieldCrop.bodyId,0,effectiveTime,0]
       .every((value,index)=>value===routeEffects.rows[index]);

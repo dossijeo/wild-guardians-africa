@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {createWebGpuSettlements} from '../src/rendering/webgpu-settlements.js';
+import {createChunkPublicationCoordinator} from '../src/rendering/webgpu-chunk-publication.js';
 
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 async function until(predicate){for(let n=0;n<100;n++){if(predicate())return;await turn();}throw Error('Settlement fixture did not become ready');}
@@ -21,6 +22,46 @@ async function fixture(){
 }
 
 function proposed(f,height){const prior=f.heights.get('0,0'),mesh=f.terrain(height);f.heights.set('0,0',prior);return {mesh,view:{changedKeys:new Set(['0,0']),get:(cx,cz)=>cx===0&&cz===0?mesh:f.heights.get(cx+','+cz)??null}};}
+
+test('the village foundation records every actual building and adopts the same meshes once',async()=>{
+ const f=await fixture(),tickets=[],coordinator=createChunkPublicationCoordinator({admission:{async prepareManyAndPublish(){},async prepareTicket(object){tickets.push(object);return {valid:()=>true};}}});
+ const signal=new AbortController().signal,proposal=proposed(f,5);
+ const building=(key,x)=>({key,kind:'Edificio',x,z:2,yaw:0,footprint:[{x:x-1,z:1},{x:x+1,z:1},{x,z:3}]});
+ const entity={id:'village-2',culture:'qa',x:3,z:2,entry:{x:3,z:3},buildings:[building('house',3),building('hut',4)]};
+ const source={version:1,commandId:'purchase',entity,suppressed:[],polygonIds:[2,3]};
+ try{
+  const cancelled=await f.owner.prepareNativeVillageFoundation(source,proposal.view,{signal});
+  const withdrawn=await coordinator.prepareBatch([],{signal,scene:f.scene,dependents:[cancelled]});
+  assert.throws(()=>withdrawn.capturePresentation(()=>{throw Error('capture aborted');}),/capture aborted/);
+  assert.equal(f.owner.status().villages,1);
+  assert.equal(f.scene.children.some(item=>item.userData.entityId===entity.id),false);
+  const part=await f.owner.prepareNativeVillageFoundation(source,proposal.view,{signal});
+  const batch=await coordinator.prepareBatch([],{signal,scene:f.scene,dependents:[part]});
+  const meshes=[...part.object.children];
+  assert.equal(tickets.at(-1),part.object);
+  assert.equal(meshes.length,2);
+  assert(meshes.every(mesh=>mesh.position.y===5.018));
+  batch.capturePresentation(()=>{
+   const parent=f.scene.children.find(item=>item.userData.entityId===entity.id);
+   assert.equal(parent,part.object.parent);
+   assert.equal(parent.visible,true);
+   assert.equal(part.object.visible,true);
+  });
+  assert.equal(f.scene.children.some(item=>item.userData.entityId===entity.id),false);
+  assert.throws(()=>part.acceptVillageFoundation(source),/Confirmed village differs/);
+  f.state.villages.push(entity);f.heights.set('0,0',proposal.mesh);
+  assert.throws(()=>part.acceptVillageFoundation({...source,polygonIds:[2,4]}),/Confirmed village differs/);
+  assert.equal(f.requests.length,1);
+  part.acceptVillageFoundation(source);assert.equal(batch.commit(),true);
+  const acquired=f.scene.children.find(item=>item.userData.entityId===entity.id);
+  assert.deepEqual(acquired.children[0].children,meshes);
+  f.owner.sync();
+  assert.equal(f.owner.status().villages,2);
+  assert.deepEqual(acquired.children[0].children,meshes);
+  assert.equal(f.requests.length,1);
+  assert.deepEqual(f.errors,[]);
+ }finally{coordinator.dispose();await f.dispose();}
+});
 
 test('proposed equivalent village support allocates no replacement and leaves live residency intact',async()=>{
  const f=await fixture();try{const old=f.visible()[0],live=f.heights.get('0,0'),proposal=proposed(f,2);assert.deepEqual(f.owner.prepareVillageTerrain(proposal.view),[]);assert.equal(f.heights.get('0,0'),live);assert.deepEqual(f.visible(),[old]);assert.equal(f.requests.length,1);}finally{await f.dispose();}

@@ -18,12 +18,7 @@ bool propKeyLess(const Prop& a,const Prop& b){
   if(a.group!=b.group)return a.group<b.group;
   if(a.gx!=b.gx)return a.gx<b.gx;return a.gz<b.gz;
 }
-int restoreProtectedProps(std::unordered_set<PropKey,PropKeyHash>& replacement){
-  std::unordered_set<PropKey,PropKeyHash> suppressed,restored;
-  for(const auto& key:replacement)if(!removedProps().count(key))suppressed.insert(key);
-  for(const auto& key:removedProps())if(!replacement.count(key))restored.insert(key);
-  std::set<std::pair<int,int>> touched;
-  const auto collect=[&](const PropKey& key){
+bool collectPropRecipeChunks(const PropKey& key,std::set<std::pair<int,int>>& touched){
     const auto [x,z]=proceduralPropPosition(key.group,key.gx,key.gz,proceduralPropSpacing(key.group));
     // Avoid undefined integer conversion/generation for unsupported world cells.
     if(!std::isfinite(x)||!std::isfinite(z)||std::abs(x)>=2147482000.0||std::abs(z)>=2147482000.0)return false;
@@ -34,10 +29,15 @@ int restoreProtectedProps(std::unordered_set<PropKey,PropKeyHash>& replacement){
       if(x<firstX-10||x>=firstX+side+10||z<firstZ-10||z>=firstZ+side+10)continue;
       if(residentSpatial().count(chunkKey(nx,nz)))touched.emplace(nx,nz);
     }
-    return true;
-  };
-  for(const auto& key:suppressed)if(!collect(key)){spatialIntentPropsBefore(nullptr,0,0,false);return 0;}
-  for(const auto& key:restored)if(!collect(key)){spatialIntentPropsBefore(nullptr,0,0,false);return 0;}
+  return true;
+}
+int restoreProtectedProps(std::unordered_set<PropKey,PropKeyHash>& replacement){
+  std::unordered_set<PropKey,PropKeyHash> suppressed,restored;
+  for(const auto& key:replacement)if(!removedProps().count(key))suppressed.insert(key);
+  for(const auto& key:removedProps())if(!replacement.count(key))restored.insert(key);
+  std::set<std::pair<int,int>> touched;
+  for(const auto& key:suppressed)if(!collectPropRecipeChunks(key,touched)){spatialIntentPropsBefore(nullptr,0,0,false);return 0;}
+  for(const auto& key:restored)if(!collectPropRecipeChunks(key,touched)){spatialIntentPropsBefore(nullptr,0,0,false);return 0;}
   std::unordered_map<PropKey,Prop,PropKeyHash> changed,cacheUpdates,introduced;
   const auto captureSuppressed=[&](const std::vector<Prop>& records){
     for(const auto& prop:records){const PropKey key{prop.group,prop.gx,prop.gz};

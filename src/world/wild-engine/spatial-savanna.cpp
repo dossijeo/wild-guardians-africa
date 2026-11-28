@@ -2690,24 +2690,28 @@ float* spatial_polygon_input_ptr(int count){
   polygonInput.resize(size_t(count)*2);
   return polygonInput.data();
 }
-int spatial_add_polygon(int count,int passMask){
-  if(count<3||count>maxPolygonVertices||polygonInput.size()<size_t(count)*2||
-     passMask<0||passMask>3||nextPolygonId==std::numeric_limits<int>::max())return 0;
+bool checkedPolygon(const float* vertices,int count,int mask,int id,PolygonObstacle& out){
+  if(count<3||count>maxPolygonVertices||mask<0||mask>3)return false;
   float minX=std::numeric_limits<float>::infinity(),minZ=minX;
   float maxX=-minX,maxZ=-minX;
   double area=0;
   for(int i=0;i<count;i++){
-    const float x=polygonInput[i*2],z=polygonInput[i*2+1];
+    const float x=vertices[i*2],z=vertices[i*2+1];
     const int next=(i+1)%count;
     constexpr float limit=2147483000.0f;
-    if(!std::isfinite(x)||!std::isfinite(z)||std::abs(x)>limit||std::abs(z)>limit)return 0;
+    if(!std::isfinite(x)||!std::isfinite(z)||std::abs(x)>limit||std::abs(z)>limit)return false;
     minX=std::min(minX,x);maxX=std::max(maxX,x);
     minZ=std::min(minZ,z);maxZ=std::max(maxZ,z);
-    area+=double(x)*polygonInput[next*2+1]-double(z)*polygonInput[next*2];
+    area+=double(x)*vertices[next*2+1]-double(z)*vertices[next*2];
   }
-  if(maxX-minX>100||maxZ-minZ>100||!std::isfinite(area)||std::abs(area)<1e-4)return 0;
-  PolygonObstacle polygon={nextPolygonId,uint8_t(passMask),minX,minZ,maxX,maxZ,
-    std::vector<float>(polygonInput.begin(),polygonInput.begin()+count*2)};
+  if(maxX-minX>100||maxZ-minZ>100||!std::isfinite(area)||std::abs(area)<1e-4)return false;
+  out={id,uint8_t(mask),minX,minZ,maxX,maxZ,std::vector<float>(vertices,vertices+count*2)};
+  return true;
+}
+int spatial_add_polygon(int count,int passMask){
+  PolygonObstacle polygon;
+  if(polygonInput.size()<size_t(count)*2||nextPolygonId==std::numeric_limits<int>::max()||
+     !checkedPolygon(polygonInput.data(),count,passMask,nextPolygonId,polygon))return 0;
   const auto shape=polygonMutation(polygon);const auto ticket=spatialIntentStaticBefore(&shape,1);
   if(!ticket.allowed)return 0;
   nextPolygonId++;
@@ -2967,10 +2971,11 @@ struct ScopedWorldProposalInputs {
     std::copy(settlements.begin(),settlements.end(),settlementBatchInput);
   }
 };
-bool centerSuppression(const std::vector<int32_t>& ids,
+bool appendResidentSuppressions(const std::vector<int32_t>& ids,size_t start,
     std::unordered_set<PropKey,PropKeyHash>& replacement){
+  if(start>ids.size()||(ids.size()-start)%3)return false;
   std::unordered_set<PropKey,PropKeyHash> pending;
-  for(size_t i=1;i<ids.size();i+=3){
+  for(size_t i=start;i<ids.size();i+=3){
     const PropKey key{ids[i],ids[i+1],ids[i+2]};
     if(key.group<0||key.group>5||!replacement.insert(key).second)return false;
     pending.insert(key);
@@ -2980,6 +2985,46 @@ bool centerSuppression(const std::vector<int32_t>& ids,
     if(pending.empty())return true;
   }
   return pending.empty();
+}
+bool applyVillageFoundation(const SpatialWorldProposalInput& input){
+  const auto& floats=input.floats;
+  const auto& ids=input.integers;
+  const int count=input.mode;
+  if(worldBiome!=1||count<1||count>256||floats.size()<size_t(count)*5||ids.empty())return false;
+  const int polygonCount=ids.front();
+  if(polygonCount<1||polygonCount>256||size_t(polygonCount)+1>ids.size()||
+     polygonCount>std::numeric_limits<int>::max()-nextPolygonId)return false;
+  std::vector<Settlement> incoming;incoming.reserve(count);
+  for(int i=0;i<count;i++){
+    const auto* p=floats.data()+i*5;
+    if(!std::all_of(p,p+5,[](float x){return std::isfinite(x);})||
+       p[2]<=0||p[3]<=0||p[2]>100||p[3]>100||p[4]<.25||p[4]>6||
+       std::abs(double(p[0]))+p[2]+64>=2147482000.0||std::abs(double(p[1]))+p[3]+64>=2147482000.0)return false;
+    const int cx=int(std::floor((double(p[0])+24)/side)),cz=int(std::floor((double(p[1])+24)/side));
+    if(!spatial_has_chunk(cx,cz))return false;
+    incoming.push_back(makeSettlement(p[0],p[1],p[2],p[3]));
+    incoming.back().waterFalloff=p[4];
+  }
+  VillageTerrainAdditions additions;
+  additions.polygons.reserve(polygonCount);
+  size_t cursor=size_t(count)*5;
+  for(int i=0;i<polygonCount;i++){
+    const int vertices=ids[i+1],id=nextPolygonId+i;
+    if(vertices<3||vertices>maxPolygonVertices||size_t(vertices)*2>floats.size()-cursor||
+       polygonIndex().byId.count(id))return false;
+    PolygonObstacle polygon;
+    if(!checkedPolygon(floats.data()+cursor,vertices,0,id,polygon))return false;
+    additions.polygons.push_back(std::move(polygon));
+    cursor+=size_t(vertices)*2;
+  }
+  if(cursor!=floats.size())return false;
+  additions.suppression=removedProps();
+  if(!appendResidentSuppressions(ids,size_t(polygonCount)+1,additions.suppression))return false;
+  auto proposed=settlements;
+  proposed.insert(proposed.end(),incoming.begin(),incoming.end());
+  if(!applyProtectedTerrain(proposed,incoming,&additions))return false;
+  for(const auto& polygon:additions.polygons)worldProposalResult.push_back(polygon.id);
+  return true;
 }
 int applyWorldProposalInput(const SpatialWorldProposalInput& input){
   ScopedWorldProposalInputs scratch;int result=0;
@@ -2994,7 +3039,7 @@ int applyWorldProposalInput(const SpatialWorldProposalInput& input){
       const int center=input.integers[0];
       if(input.integers.size()>1){
         auto replacement=removedProps();
-        if(!centerSuppression(input.integers,replacement)||!restoreProtectedProps(replacement))return 0;
+        if(!appendResidentSuppressions(input.integers,1,replacement)||!restoreProtectedProps(replacement))return 0;
       }
       // Install the polygon after the prepared prop rasters. The two
       // preflights share this commit: removing props adds no new obstacle.
@@ -3019,6 +3064,7 @@ int applyWorldProposalInput(const SpatialWorldProposalInput& input){
     std::copy(input.floats.begin(),input.floats.end(),settlementBatchInput);
     result=spatial_apply_settlement_batch(int(input.floats.size()/5),input.mode)>=0?1:0;
   }
+  else if(input.kind==spatialVillageFoundationKind)result=applyVillageFoundation(input)?1:0;
 #ifdef __EMSCRIPTEN_PTHREADS__
   else if(input.kind==11){
     const int x=preparationReadable()&&preparationJob->id==input.integers[0]?preparationJob->cx:0,
@@ -3081,16 +3127,10 @@ int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captur
   }else if(kind==3){
     if(centerAddition){if((intCount-1)%3||!workCenterAvailable(ids[0]))return -1;}
     else if(intCount)return -1;
-    const int count=floatCount/2;if(floatCount%2||count<3||count>maxPolygonVertices||mode<0||mode>3||
-       nextPolygonId==std::numeric_limits<int>::max())return -1;
-    float minX=std::numeric_limits<float>::infinity(),minZ=minX,maxX=-minX,maxZ=-minX;double area=0;
-    for(int i=0;i<count;i++){const float x=f[i*2],z=f[i*2+1];const int next=(i+1)%count;
-      if(!std::isfinite(x)||!std::isfinite(z)||std::abs(x)>2147483000.0f||std::abs(z)>2147483000.0f)return -1;
-      minX=std::min(minX,x);maxX=std::max(maxX,x);minZ=std::min(minZ,z);maxZ=std::max(maxZ,z);
-      area+=double(x)*f[next*2+1]-double(z)*f[next*2];
-    }
-    if(maxX-minX>100||maxZ-minZ>100||!std::isfinite(area)||std::abs(area)<1e-4)return -1;
-    polygons.push_back({0,uint8_t(mode),minX,minZ,maxX,maxZ,f});shapes.push_back(polygonMutation(polygons.back()));
+    PolygonObstacle polygon;
+    if(floatCount%2||nextPolygonId==std::numeric_limits<int>::max()||
+       !checkedPolygon(f.data(),floatCount/2,mode,0,polygon))return -1;
+    polygons.push_back(std::move(polygon));shapes.push_back(polygonMutation(polygons.back()));
   }else if(kind==4){
     if(floatCount||intCount!=1||mode)return -1;
     const auto found=polygonIndex().byId.find(ids[0]);
@@ -3122,11 +3162,13 @@ int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captur
     if(mode||floatCount||intCount!=8)return -1;
     for(int i:{1,3,7})if(ids[i]<0||ids[i]>0x1fffff)return -1;
     if((!ids[0]&&!ids[1])||(!ids[2]&&!ids[3])||!ids[5]||(!ids[6]&&!ids[7]))return -1;
+  }else if(kind==spatialVillageFoundationKind){
+    if(!captureResources)return -1;
   }else return -1;
   const SpatialWorldProposalInput input{kind,mode,f,ids};
   if(centerAddition&&intCount>1){
     auto replacement=removedProps();
-    if(!centerSuppression(ids,replacement))return -1;
+    if(!appendResidentSuppressions(ids,1,replacement))return -1;
     const int ready=spatialIntentBeginWorldPreview();if(ready!=1)return ready;
     struct PreviewGuard {~PreviewGuard(){spatialIntentEndWorldPreview();}} guard;
     if(!restoreProtectedProps(replacement))return 0;
@@ -3136,8 +3178,9 @@ int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captur
     const int result=applyWorldProposalInput(input);worldProposalResult.clear();
     if(result!=1)return 0;
   }
+  const bool requireRetained=captureResources&&(kind>=2&&kind<=4||kind==spatialVillageFoundationKind);
   const int staged=crop?spatialIntentStageShieldCrop(input,shapes.empty()?nullptr:&shapes.front(),*crop):
-    spatialIntentStageWorld(input,kind<=5?shapes.data():nullptr,kind<=5?int(shapes.size()):-1,captureResources&&kind>=2&&kind<=4,centerAddition);
+    spatialIntentStageWorld(input,kind<=5?shapes.data():nullptr,kind<=5?int(shapes.size()):-1,requireRetained,centerAddition);
   if(staged==1&&captureResources){
     std::array<double,6> identity{};
     if(spatialIntentWorldProposalSnapshot(identity)!=1)return -2;
@@ -3328,11 +3371,13 @@ int commitWorldProposal(double session,double ticket,double sequence,double time
   struct ApplyingGuard {WorldResourcePreview* previous;~ApplyingGuard(){worldResourcePreviewApplying=previous;}} applyingGuard{worldResourcePreviewApplying};
   // The legacy restoration without native bodies has different halo/revision
   // semantics. Keep its canonical path until that owner uses protected commits.
-  const bool installingPrepared=hasPrepared&&(worldResourcePreview->workCenter||worldResourcePreview->header[4]==6||worldResourcePreview->header[4]==8||worldResourcePreview->header[4]==9&&spatialIntentPropsProtected()||worldResourcePreview->header[4]==10&&spatialIntentTerrainProtected());
+  const bool villagePrepared=hasPrepared&&worldResourcePreview->header[4]==spatialVillageFoundationKind&&worldResourcePreview->terrainChange;
+  const bool installingPrepared=hasPrepared&&(villagePrepared||worldResourcePreview->workCenter||worldResourcePreview->header[4]==6||worldResourcePreview->header[4]==8||worldResourcePreview->header[4]==9&&spatialIntentPropsProtected()||worldResourcePreview->header[4]==10&&spatialIntentTerrainProtected());
   worldResourcePreviewApplying=installingPrepared?worldResourcePreview.get():nullptr;
   std::array<double,5> stopBinding{},barrierBinding{};SpatialWorldProposalInput input;const int valid=collapse?takeCenterRuin(session,ticket,time,input):(gateBound||removalBound)?1:barrierBound?spatialIntentTakeBarrierAddition(session,ticket,sequence,time,clockSequence,preparedTicket,input,barrierBinding):stopBound?spatialIntentTakeWorkerRouteStop(session,ticket,sequence,time,clockSequence,preparedTicket,input,stopBinding):spatialIntentTakeWorld(session,ticket,sequence,time,clockSequence,input);
 
   if(valid!=1)return valid;
+  if(input.kind==spatialVillageFoundationKind&&!villagePrepared)return -2;
   if(input.kind==3&&!input.integers.empty()&&(!hasPrepared||worldResourcePreview->workCenter!=input.integers[0]))return -2;
   if(input.shieldCrop&&!spatialIntentCaptureShieldCropStop(*input.shieldCrop))return -2;
   worldProposalResult.clear();

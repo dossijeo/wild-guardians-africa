@@ -34,6 +34,7 @@ struct SpatialShieldCropRoute {
   std::optional<std::array<double,3>> protection;
 };
 struct SpatialShieldCropStop {SpatialShieldCropRoute source;double time,x,z,yaw,phase;bool running;};
+constexpr int spatialVillageFoundationKind=28;
 struct SpatialWorldProposalInput {
   int kind=0,mode=0;std::vector<float> floats;std::vector<int32_t> integers;
   std::optional<SpatialShieldCropStop> shieldCrop;

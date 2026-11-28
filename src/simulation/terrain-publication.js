@@ -1,6 +1,7 @@
 import {createTerrainProposalPublication} from './terrain-proposal-publication.js';
 import {estimateRetainedBytes} from './retained-size.js';
 import {copyTerrainResourcePayload} from '../world/terrain-resource-payload.js';
+import {NATIVE_VILLAGE_FOUNDATION} from '../world/native-village-foundation.js';
 // Confirmed terrain changes for a presentation Worker. The authority retains
 // its own chunk arrays; only the copied rendering buffers are transferred.
 // Historical transport negotiates a bounded window of complete boundaries.
@@ -12,7 +13,7 @@ export function createTerrainPublication({port,session,epoch=null,initialState=n
  const proposals=createTerrainProposalPublication({port,session,epoch,snapshot:()=>({sequence:lastSequence,idle:proposalIdle(),revision:(cx,cz)=>revisions.get(`${cx},${cz}`)??0}),staged:()=>[...staged.values()],limits:()=>({bytes:Math.min(maxRetainedBytes,maxBatchBytes,negotiated?.bytes??0),count:Math.min(maxPending-2,maxBatchRevisions,negotiated?.count??0)}),available:()=>retainRevisions&&negotiated?.terrainProposals===1});
  let proposalCredit=null;
  async function prepareNativeWorldResources(options){
-  if((options?.resources?.nativeCenterPlacement!==undefined||[6,9].includes(options?.resources?.kind))&&!proposalIdle()){
+  if((options?.resources?.nativeCenterPlacement!==undefined||[6,9,NATIVE_VILLAGE_FOUNDATION].includes(options?.resources?.kind))&&!proposalIdle()){
    const {signal}=options,sequence=lastSequence;
    if(!retainRevisions||closed||detached||staged.size||proposalCredit)throw Error('Native terrain proposal credit unavailable');
    await new Promise((resolve,reject)=>{

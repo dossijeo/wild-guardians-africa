@@ -1708,7 +1708,7 @@ void clearWorldMutationProposal(PendingBarrierProposal& p){
 int takeWorldMutationBoundary(double session,double ticket,double sequence,double time,double clockSequence,int kind){
   auto& s=state();const auto& p=s.barrierProposal;
   if(!integer(session)||!integer(ticket)||!p.pending||session!=double(p.session)||ticket!=double(p.ticket)||
-     (kind==1?p.kind!=1:(kind>=13&&kind<=27)?p.kind!=kind:p.kind<2||(p.kind>12&&p.kind!=24&&p.kind!=25)))return -1;
+     (kind==1?p.kind!=1:(kind>=13&&kind<=27)?p.kind!=kind:p.kind<2||(p.kind>12&&p.kind!=24&&p.kind!=25&&p.kind!=spatialVillageFoundationKind)))return -1;
   const bool current=p.session==s.session&&p.at==s.effectiveTime&&p.bodies==spatialBodiesMutationRevision()&&
     p.bodies!=std::numeric_limits<uint64_t>::max()&&p.entities==s.entityRevision&&p.facts==s.sequence&&
     p.intents==s.intentSequence&&p.reservations==s.residencyPinRevision&&p.clock==s.clockSequence&&
@@ -2239,7 +2239,7 @@ SpatialStaticTicket spatialIntentTerrainBefore(const SpatialStaticMutation* boxe
     SpatialTerrainProbe probe,void* context,int recipes,bool known){
   return terrainMutationBefore(state(),boxes,count,probe,context,recipes,known);
 }
-void spatialIntentTerrainCommitted(const SpatialStaticTicket& ticket){terrainMutationCommitted(state(),ticket);}
+void spatialIntentTerrainCommitted(const SpatialStaticTicket& ticket,bool overlaysChanged){terrainMutationCommitted(state(),ticket,overlaysChanged);}
 SpatialStaticTicket spatialIntentPropsBefore(const SpatialStaticMutation* shapes,int count,int recipes,bool known){
   return propMutationBefore(state(),shapes,count,recipes,known);
 }

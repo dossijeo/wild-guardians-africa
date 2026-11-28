@@ -42,9 +42,10 @@ SpatialStaticTicket terrainMutationBefore(IntentState& s,const SpatialStaticMuta
   if(ticket.preview){if(!affected.empty())s.worldPreviewRetainsRoutes=false;s.worldPreviewStoppedRoutes.insert(affected.begin(),affected.end());}
   else retireMutationRoutes(s,affected,s.terrainRevocations);return ticket;
 }
-void terrainMutationCommitted(IntentState& s,const SpatialStaticTicket& ticket){
-  gateStaticMutationCommitted(s,ticket,{1,0,0});
+void terrainMutationCommitted(IntentState& s,const SpatialStaticTicket& ticket,bool overlaysChanged){
+  const auto overlayDelta=uint64_t(overlaysChanged);
+  gateStaticMutationCommitted(s,ticket,{1,0,overlayDelta});
   if(!ticket.executing||!ticket.allowed)return;s.terrainCommits++;const auto after=executionWorldStamp();
   if(ticket.tracked&&s.executionEnabled&&s.executionWorldStamp==ticket.before&&
-     after[0]==ticket.before[0]+1&&after[1]==ticket.before[1]&&after[2]==ticket.before[2])s.executionWorldStamp=after;
+     after[0]==ticket.before[0]+1&&after[1]==ticket.before[1]&&after[2]==ticket.before[2]+overlayDelta)s.executionWorldStamp=after;
 }

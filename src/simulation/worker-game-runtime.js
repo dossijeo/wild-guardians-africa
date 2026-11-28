@@ -24,13 +24,13 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
   if(!running||busy||closed||fault||!queue.length)return;
   // An earlier residency request also holds clock steps that depend on it.
   // Foreground commands can finish the proposal that is delaying the request.
-  const waitingPlant=item=>item.plantTerrainRetry==='owner'||!!item.plantPlacementRegions;
-  const needsTerrain=item=>item.kind==='chunk'||waitingPlant(item);
+  const waitingPlacement=item=>item.placementTerrainRetry==='owner'||!!item.placementRegions;
+  const needsTerrain=item=>item.kind==='chunk'||waitingPlacement(item);
   let index=0;
   if(needsTerrain(queue[0])&&!canDispatchChunks()){
-   const preservePlantOrder=queue.some(waitingPlant);
+   const preservePlacementOrder=queue.some(waitingPlacement);
    index=queue.findIndex(item=>item.kind==='barrier'||item.kind==='command'&&!needsTerrain(item)&&
-     (!preservePlantOrder||item.nativeTerrainOwner));
+     (!preservePlacementOrder||item.nativeTerrainOwner));
   }
   if(index<0)return;
   const item=queue[index];if(item.kind==='barrier'){queue.splice(index,1);item.resolve();return;}const planned=item.kind==='steps'?Math.min(item.count,maxBatchSteps):0,command=item.kind==='steps'?{kind:'advance',seconds:item.seconds??stepSeconds,nightFastForward:item.fast,...(captureClockSegments?{captureClockSegments:true}:{}),...(planned>1?{steps:planned}:{})}:item.kind==='chunk'?{kind:'addChunk',key:item.key}:item.command;
@@ -41,28 +41,31 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
   request.result.then(result=>{
    if(closed||fault)return;
    if(result.tutorialUpdate!==undefined)validateTutorialUpdateStatus(result.tutorialUpdate);
-   const placementRegions=result.plantPlacementRegions;
-   const plantRetry=result.plantTerrainRetry;
-   if(plantRetry!==undefined){
-    if(command.kind!=='plant'||item.kind!=='command'||result.value!==null||result.unchanged||
-       placementRegions!==undefined||!['owner','projection'].includes(plantRetry)||
-       plantRetry==='owner'&&item.plantTerrainRetry==='owner'&&canDispatchChunks())
-     throw Error('Invalid plant terrain retry');
-    item.plantTerrainRetry=plantRetry;
-    delete result.plantTerrainRetry;
+   const plantWait=result.plantPlacementRegions!==undefined||result.plantTerrainRetry!==undefined;
+   const villageWait=result.villagePlacementRegions!==undefined||result.villageTerrainRetry!==undefined;
+   if(plantWait&&command.kind!=='plant'||villageWait&&command.kind!=='foundVillage')throw Error('Unexpected placement terrain wait');
+   const placementRegions=plantWait?result.plantPlacementRegions:result.villagePlacementRegions;
+   const placementRetry=plantWait?result.plantTerrainRetry:result.villageTerrainRetry;
+   if(placementRetry!==undefined){
+    if(item.kind!=='command'||result.value!==null||result.unchanged||
+       placementRegions!==undefined||!['owner','projection'].includes(placementRetry)||
+       placementRetry==='owner'&&item.placementTerrainRetry==='owner'&&canDispatchChunks())
+     throw Error('Invalid placement terrain retry');
+    item.placementTerrainRetry=placementRetry;
+    delete result.plantTerrainRetry;delete result.villageTerrainRetry;
    }
    if(placementRegions!==undefined){
-    if(command.kind!=='plant'||item.kind!=='command'||result.value!==null||result.unchanged||
+    if(item.kind!=='command'||result.value!==null||result.unchanged||
        !Array.isArray(placementRegions)||!placementRegions.length||new Set(placementRegions).size!==placementRegions.length)
-     throw Error('Invalid plant terrain wait');
-    const previous=item.plantPlacementRegions??new Set();
+     throw Error('Invalid placement terrain wait');
+    const previous=item.placementRegions??new Set();
     if(placementRegions.some(key=>previous.has(key))||previous.size+placementRegions.length>64)
-     throw Error('Plant terrain wait did not make progress');
+     throw Error('Placement terrain wait did not make progress');
     for(const key of placementRegions)previous.add(key);
-    item.plantPlacementRegions=previous;
-    delete result.plantPlacementRegions;
+    item.placementRegions=previous;
+    delete result.plantPlacementRegions;delete result.villagePlacementRegions;
    }
-   const plantDeferred=placementRegions!==undefined||plantRetry!==undefined;
+   const placementDeferred=placementRegions!==undefined||placementRetry!==undefined;
    const deferredChunk=result.deferredTerrainChunk;
    if(deferredChunk!==undefined){
     if(item.kind!=='chunk'||deferredChunk!==item.key||result.value!==false||result.unchanged===true)
@@ -106,7 +109,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    }else if(planned>1&&(!Number.isSafeInteger(result.stepsExecuted)||result.stepsExecuted<1||result.stepsExecuted>planned||result.stepsExecuted<planned&&!result.residency?.missing?.length)){
     throw Error('Invalid worker batch result');
    }
-   const quiet=result.pausedQuiescent===true;if(result.pausedQuiescent!==undefined&&(result.pausedQuiescent!==true||!Array.isArray(result.pauses)||!result.pauses.length))throw TypeError('Invalid paused quiescence certificate');delete result.pausedQuiescent;if(result.unchanged===true&&command.kind!=='setNavigationView'&&!(command.kind==='advance'&&result.pausedAdvance===true))throw Error('Unexpected unchanged publication');const meta={kind:command.kind,backgroundView:item.backgroundView===true,...(item.presentationInput===undefined||plantDeferred?{}:{presentationInput:item.presentationInput})};let publication=result;
+   const quiet=result.pausedQuiescent===true;if(result.pausedQuiescent!==undefined&&(result.pausedQuiescent!==true||!Array.isArray(result.pauses)||!result.pauses.length))throw TypeError('Invalid paused quiescence certificate');delete result.pausedQuiescent;if(result.unchanged===true&&command.kind!=='setNavigationView'&&!(command.kind==='advance'&&result.pausedAdvance===true))throw Error('Unexpected unchanged publication');const meta={kind:command.kind,backgroundView:item.backgroundView===true,...(item.presentationInput===undefined||placementDeferred?{}:{presentationInput:item.presentationInput})};let publication=result;
    if(result.liveSnapshot!==undefined){
     if(command.kind!=='snapshot'||command.nativeAuthorityCheckpoint!==true||typeof result.liveSnapshot!=='string'||result.unchanged===true)
      throw Error('Unexpected live snapshot for native checkpoint');
@@ -114,13 +117,13 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    }
    const accepted=publication.unchanged===true?receiver.acceptUnchanged(publication,meta):receiver.accept(publication,meta);if(!accepted.accepted)throw Error('Confirmed scene publication rejected: '+accepted.reason);
    if(motion===undefined&&cut===undefined&&planned>1&&result.stepsExecuted<planned)queue.unshift({kind:'steps',count:planned-result.stepsExecuted,fast:item.fast});
-   if(plantDeferred)queue.unshift(item);
-   if(diagnostics&&!plantDeferred){const label=command.kind==='tutorialCommand'?`${command.kind}:${command.action}`:command.kind;completedKinds[label]=(completedKinds[label]??0)+1;if(result.diagnostics?.kind==='castAttack')lastAttackDiagnostic=result.diagnostics;}
+   if(placementDeferred)queue.unshift(item);
+   if(diagnostics&&!placementDeferred){const label=command.kind==='tutorialCommand'?`${command.kind}:${command.action}`:command.kind;completedKinds[label]=(completedKinds[label]??0)+1;if(result.diagnostics?.kind==='castAttack')lastAttackDiagnostic=result.diagnostics;}
    confirmed=publication;if(onConfirmedState)try{onConfirmedState(result.sequence);}catch(error){try{onPresentationError(error instanceof Error?error:Error(String(error)));}catch{}}if(onConfirmedEvents&&result.events?.length)try{onConfirmedEvents(result.events);}catch(error){try{onPresentationError(error instanceof Error?error:Error(String(error)));}catch{}}
    if(item.kind==='chunk'&&deferredChunk===undefined)pendingChunks.delete(item.key);
    addDemands(result,placementRegions);
    if(deferredChunk!==undefined)queue.unshift(item);
-   if(item.kind==='command'&&!plantDeferred)item.resolve(result);busy=false;activeItem=null;activeSteps=0;if(quiet&&!queue.some(queued=>queued.kind==='command')&&!pendingChunks.size)pausedQuiescent=true;pump();
+   if(item.kind==='command'&&!placementDeferred)item.resolve(result);busy=false;activeItem=null;activeSteps=0;if(quiet&&!queue.some(queued=>queued.kind==='command')&&!pendingChunks.size)pausedQuiescent=true;pump();
   }).catch(error=>{busy=false;if(item.kind==='command')item.reject(error);activeItem=null;fail(error);});
  }
  function wake(){timer=null;if(!running||closed||fault)return;try{if(!clockCaptureSuspended&&!pausedQuiescent)enqueueElapsed(now());pump();if(running&&!closed&&!fault)timer=schedule(wake,stepSeconds*batchWindowSteps*1000);}catch(error){fail(error);}}

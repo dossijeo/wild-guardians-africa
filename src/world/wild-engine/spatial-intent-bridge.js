@@ -6,6 +6,7 @@ import {centerRuinApproachEndpoint,copyNativeRecoveryGroup,copyPendingFlightReco
 import {sameNativeFarmArrivalRouteReference} from '../native-farm-arrival-route.js';
 import {centerSource,verifiesCenter} from '../native-center-ruin-source.js';
 import {copyNativeCenterPlacement} from '../native-center-placement.js';
+import {copyNativeVillageFoundation,NATIVE_VILLAGE_FOUNDATION} from '../native-village-foundation.js';
 import {centerFootprint} from '../centers.js';
 import {copyNativeAnimalCropAttestation,copyNativeAnimalCropProposal,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,sameRestoredAnimalStrike} from '../native-animal-crop-resource.js';
 import {nativeMotionPresentationMatches} from '../native-motion-presentation-match.js';
@@ -2471,7 +2472,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const split=value=>[Number(BigInt(value)&0xffffffffn)|0,Math.floor(value/4294967296)];
     return [...split(h.session),...split(actorId),h.slot|0,h.generation|0,...split(assignmentSequence)];
   };
-  const mutateNativeWorldAfterGpuQuiescence=({getPublication,mutation,prepareResources=null,signal=null,shield=null,center=null}={})=>{
+  const mutateNativeWorldAfterGpuQuiescence=({getPublication,mutation,prepareResources=null,signal=null,shield=null,center=null,village=null}={})=>{
     if(prepareResources!==null&&typeof prepareResources!=='function'||signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Invalid native resource preparation');
     if(prepareResources&&wasm.spatial_world_proposal_resource_version?.()!==1)throw Error('Rebuild native proposal resources');
     if(wasm.spatial_world_proposal_version?.()!==1)throw Error('Rebuild native world proposal service');
@@ -2479,9 +2480,19 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const m=mutation;if(!m||typeof m!=='object'||Array.isArray(m))throw TypeError('Expected a native world mutation');
     let kind,mode=0,floats=[],integers=[];
     const placement=center===null?null:copyNativeCenterPlacement(center.source);
+    const foundation=village===null?null:copyNativeVillageFoundation(village.source);
     const pass=value=>Number.isInteger(value)&&value>=0&&value<=3,
       id=value=>Number.isInteger(value)&&value>0&&value<=2147483647;
-    if(m.type==='placeCenter'){
+    if(m.type==='foundVillage'){
+      if(!foundation||shield||placement||typeof prepareResources!=='function'||typeof village.validate!=='function'||
+         typeof village.project!=='function'||!Array.isArray(m.sites)||!m.sites.length)throw TypeError('Invalid prepared village owner');
+      kind=NATIVE_VILLAGE_FOUNDATION;mode=m.sites.length;
+      const buildings=foundation.entity.buildings.filter(b=>b.kind!=='Zona común');
+      floats=m.sites.flatMap(s=>[s.x,s.z,s.hx,s.hz,s.waterFalloff??6]);
+      floats.push(...buildings.flatMap(b=>b.footprint.flatMap(p=>[p.x,p.z])));
+      integers=[buildings.length,...buildings.map(b=>b.footprint.length),...foundation.suppressed.flatMap(key=>key.split(':').slice(1).map(Number))];
+    }else if(foundation)throw TypeError('Prepared village requires its own mutation');
+    else if(m.type==='placeCenter'){
       if(!placement||shield||typeof prepareResources!=='function'||typeof center.validate!=='function'||
          typeof center.project!=='function'||typeof center.atCommitBoundary!=='function')throw TypeError('Invalid prepared center owner');
       kind=3;
@@ -2543,6 +2554,19 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     }else throw TypeError('Unsupported native world mutation');
     let protocol=null,pendingShield=null,cropStop=null,cropExpiry=null;
     const supersededStrike=shield?.expiredRequest?.previousStrike;
+    if(foundation){
+      protocol={preparedFrameRequired:true,
+       capture:worldBoundary=>{
+        const resources=session.core.captureNativeWorldProposalResources(worldBoundary);
+        if(!resources.retainsNativeAssignments||resources.kind!==kind||resources.removed.length||!resources.chunks.length)
+          throw Error('Native village proposal lost its terrain and footprint owner');
+        return {...resources,worldBoundary,nativeVillageFoundation:foundation};
+       },
+       ticket:()=>wasm.nav_intent_barrier_proposal_ticket(),ticketPtr:()=>wasm.nav_intent_barrier_proposal_ticket_ptr(),
+       snapshot:(...boundary)=>wasm.spatial_world_proposal_resource_snapshot(...boundary),
+       release:(...boundary)=>wasm.spatial_world_proposal_resource_release(...boundary),
+       cancel:(...boundary)=>wasm.nav_intent_barrier_proposal_cancel(...boundary)};
+    }
     if(placement){
       protocol={preparedFrameRequired:true,atCommitBoundary:center.atCommitBoundary,
        capture:worldBoundary=>{
@@ -2592,7 +2616,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     }
     // Only serialization into the authority-owned temporary input buffers.
     return commitNativeWorldProposal(getPublication,()=>{
-      if(shield&&shield.validate()!==true||placement&&center.validate()!==true)return -2;
+      if(shield&&shield.validate()!==true||placement&&center.validate()!==true||foundation&&village.validate()!==true)return -2;
       const fp=wasm.spatial_world_proposal_float_ptr(floats.length);if(floats.length&&!fp)throw Error('Native proposal allocation failed');
       if(floats.length)new Float32Array(wasm.memory.buffer,fp,floats.length).set(floats);
       const ip=wasm.spatial_world_proposal_int_ptr(integers.length);if(integers.length&&!ip)throw Error('Native proposal allocation failed');
@@ -2608,7 +2632,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       }
       return (prepareResources?wasm.spatial_world_proposal_stage_resources:wasm.spatial_world_proposal_stage)(kind,mode,floats.length,integers.length);
     },(markCommitted,...boundary)=>{
-      if(shield&&shield.validate()!==true||placement&&center.validate()!==true)return {status:-2};
+      if(shield&&shield.validate()!==true||placement&&center.validate()!==true||foundation&&village.validate()!==true)return {status:-2};
       const status=wasm.spatial_world_proposal_commit(...boundary);if(status!==1)return {status};
       // Once native state changed, every failure must still retire the old GPU
       // packet. Never report/release as an aborted physical mutation.
@@ -2617,6 +2641,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       const ids=Array.from(new Int32Array(wasm.memory.buffer,wasm.spatial_world_proposal_result_ptr(),count));markCommitted({ids});
       if(kind===6||kind===7||kind===11)session.core.adoptNativeResidencyCommit(kind,ids);
       const worldBoundary=nativeWorldBoundary();
+      if(foundation&&(ids.length!==foundation.polygonIds.length||ids.some((id,i)=>id!==foundation.polygonIds[i])||
+         village.project(foundation)!==true))throw Error('Native village did not acquire its exact prepared purchase');
       let nativeCenterPlacement=null;
       if(placement){
         if(ids.length!==1)throw Error('Native center committed another polygon set');
@@ -2671,7 +2697,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       }
       const published=session.publishNativeWorldResources(committedWorldBoundary);
       const resources=nativeShield?{...published,phase:'committed',worldBoundary,nativeShield}:
-        nativeCenterPlacement?{...published,phase:'committed',worldBoundary,nativeCenterPlacement}:published;
+        nativeCenterPlacement?{...published,phase:'committed',worldBoundary,nativeCenterPlacement}:
+        foundation?{...published,phase:'committed',worldBoundary,nativeVillageFoundation:foundation}:published;
       if(resources.kind!==kind)throw Error('Native world resource family mismatch');
       if(onNativeWorldResources)onNativeWorldResources({...resources,worldBoundary});
       return {status:1,value:{ids,resources:cropStop?{...resources,nativeShieldCropStop:cropStop}:

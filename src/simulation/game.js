@@ -1939,11 +1939,13 @@ export function previewVillage(s,culture,x,z,payload,nav) {
   const entry=checks.every(c=>c.valid)?findVillageEntry(nav,buildings,x,z):null;
   return {culture,x,z,buildings,entry,cost:villageCost(s.villages.length+1),valid:checks.every(c=>c.valid)&&!!entry,suppress:[...new Set(checks.flatMap(c=>c.suppress??[]))],reason:checks.find(c=>!c.valid)?.reason??(!entry?'El poblado no tiene una salida transitable':undefined)};
 }
-export function foundVillage(s,id,culture,x,z,payload,nav,{preparedCenters=null}={}) {
+export function foundVillage(s,id,culture,x,z,payload,nav,{preparedCenters=null,preparedSite=null}={}) {
   return commit(s,id,'village',()=>{
     // Replayed commands must stop before validating their already occupied site.
     // New confirmations still revalidate the complete layout before charging.
-    const preview=previewVillage(s,culture,x,z,payload,nav);if(!preview.valid)throw new Error(preview.reason);x=preview.x;z=preview.z;
+    const preview=preparedSite?{...preparedSite,valid:true,cost:villageCost(s.villages.length+1)}:
+      previewVillage(s,culture,x,z,payload,nav);
+    if(!preview.valid)throw new Error(preview.reason);x=preview.x;z=preview.z;
     const centers=s.structures.filter(operational);
     if(preparedCenters!==null&&(!Array.isArray(preparedCenters)||preparedCenters.length!==centers.length||preparedCenters.some((p,i)=>!p||p.id!==centers[i].id||typeof p.villageId!=='string'&&p.villageId!==null||typeof p.culture!=='string'&&p.culture!==null)))throw Error('Invalid prepared village centers');
     ensurePurchaseBudget(s,preview.cost);transact(s.ledger,id,rational(-preview.cost));s.villages.push({id:`village-${s.nextId++}`,culture,x,z,buildings:preview.buildings,entry:preview.entry});s.suppressed.push(...preview.suppress);

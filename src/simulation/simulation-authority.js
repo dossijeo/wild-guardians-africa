@@ -16,6 +16,7 @@ import {sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {spatialStructureBarriers} from '../world/wild-engine/spatial-wall-bridge.js';
 import {spatialShieldFootprint} from '../world/wild-engine/spatial-shield-mirror.js';
 import {sortSpatialPolygonOwners} from '../world/wild-engine/spatial-polygon-owners.js';
+import {copyNativeVillageFoundation} from '../world/native-village-foundation.js';
 import {sameNativeShieldWorld} from '../world/native-shield-world.js';
 import {sameNativeFarmArrivalRouteAttestation} from '../world/native-farm-arrival-route.js';
 import {BALANCE} from './balance.js';
@@ -224,7 +225,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     pendingNativeWorldResources.push({version:1,worldBoundary:resources.worldBoundary,kind:resources.kind,
       chunks:resources.chunks.map(({cx,cz})=>({cx,cz})),removed:resources.removed.map(point=>({...point})),...(resources.kind===2?{nativeBarrierAdditionBinding:resources.nativeBarrierAdditionBinding}:{}),
       ...(resources.nativeShield?{nativeShield:resources.nativeShield}:{}),...(resources.nativeCenterRuin?{nativeCenterRuin:resources.nativeCenterRuin}:{}),
-      ...(resources.nativeCenterPlacement?{nativeCenterPlacement:resources.nativeCenterPlacement}:{})});
+      ...(resources.nativeCenterPlacement?{nativeCenterPlacement:resources.nativeCenterPlacement}:{}),
+      ...(resources.nativeVillageFoundation?{nativeVillageFoundation:resources.nativeVillageFoundation}:{})});
   }});planner.resetFromState(game,{restoredEncounterApproach:savedEncounter?.version===3||restoringFarmFlight,refugeReturn:savedRefuge??null});
   if(restoringFarmFlight)planner.declareRestoredRaidFlightFarm(game,savedFlight);
   else if(savedFlight)planner.declareRestoredRaidFlightHome(game,savedFlight);
@@ -705,7 +707,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       {version:3,shieldOwners:session.captureShieldOwners()}),
       wallOwners:session.captureWallOwners(),spatialState:session.core.snapshot()};
   }
-  async function admitNativeTerrainMutation(prepareMutation,publish,{addWithoutWorld=null,plantProjection=null}={}){
+  async function admitNativeTerrainMutation(prepareMutation,publish,{addWithoutWorld=null,plantProjection=null,village=null}={}){
     if(!prepareNativeTerrainResources||nativeStructurePreparation||
        ['quiescing','suspended'].includes(nativeProduction?.status().phase))
       throw Error('Native terrain addition requires the world resource owner');
@@ -715,7 +717,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       ...(includeMud?{chunks:proof.resources.chunks.map(withMud)}:{}),
       ...(plantProjection?{nativePlantSuppression:plantProjection.suppression}:{})}});
     const decorated=includeMud||plantProjection;
-    let receipt,added=false,needsPublication=false;
+    let receipt,added=false,needsPublication=false,failed=null;
     try{
       receipt=await nativeProduction?.quiesce();
       if(closed)throw Error('Simulation authority is closed');
@@ -726,7 +728,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!needsPublication&&addWithoutWorld&&!planner.nativeWorldResourceBoundary())added=addWithoutWorld();
       else if(!needsPublication){
         const result=await planner.mutateNativeWorldAfterGpuQuiescence({mutation:prepareMutation(),
-          getPublication:()=>nativeIntentControl,signal:controller.signal,prepareResources:async options=>{
+          getPublication:()=>nativeIntentControl,signal:controller.signal,village,prepareResources:async options=>{
             const prepared=await prepareNativeTerrainResources(decorated?decorate(options):options);
             if(!prepared?.preparedWorldBoundary){
               prepared?.abort?.();
@@ -738,14 +740,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
               return true;
             }}:prepared;
           }});
-        if(result.status!=='committed')throw Error('Native terrain addition '+result.status+(result.error?': '+result.error:''));
-        added=true;
+        if(result.status==='committed')added=true;
+        else if(village&&result.status!=='committed-control-failed'&&!closed)failed=result;
+        else throw Error('Native terrain addition '+result.status+(result.error?': '+result.error:''));
       }
     }finally{
       nativeResidencyAdvance=null;
       if(receipt&&!closed)nativeProduction.resume(receipt,{deferWake:true});
     }
-    return publish(added,needsPublication);
+    return publish(added,needsPublication,failed);
   }
   const structureIdentity=command=>JSON.stringify(command.kind==='buildWallChain'?{kind:command.kind,id:command.id,material:command.material,points:command.points,options:command.options,capacityLimit:command.capacityLimit}:
     ['bless','removeWall'].includes(command.kind)?{kind:command.kind,id:command.id,targetId:command.targetId}:
@@ -2092,7 +2095,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      restoringFarmFlight=false;
     }
     const nativeBoundaryPending=pendingNativeWorldResources.length>0||lastNative?.publicationSequence===sequence;
-    let value=null,rejection=null,plantPlacementRegions=null,plantTerrainRetry=null,stepsExecuted=null,motionTrace=null,worldMotionTrace=null,motionTopologyBefore=null;const eventBoundaries=captureHistoricalEvents&&command.kind==='advance'?createHistoricalEventBoundaryCapture(game):null,commandLoadedChunks=[],previousTrackedActor=trackedActor,wasSuspended=game.pauses.length>0||!!game.result,clockCapture=command.captureClockSegments===true?{version:1,start:game.elapsed,end:game.elapsed,startPauses:[...game.pauses],endPauses:null,complete:true,segments:[]}:null;
+    let value=null,rejection=null,plantPlacementRegions=null,plantTerrainRetry=null,villagePlacementRegions=null,villageTerrainRetry=null,stepsExecuted=null,motionTrace=null,worldMotionTrace=null,motionTopologyBefore=null;const eventBoundaries=captureHistoricalEvents&&command.kind==='advance'?createHistoricalEventBoundaryCapture(game):null,commandLoadedChunks=[],previousTrackedActor=trackedActor,wasSuspended=game.pauses.length>0||!!game.result,clockCapture=command.captureClockSegments===true?{version:1,start:game.elapsed,end:game.elapsed,startPauses:[...game.pauses],endPauses:null,complete:true,segments:[]}:null;
     // trackIncome([]) can repair a stale day even when the game is paused.
     // A native owner may commit Game changes asynchronously, including while
     // paused or waiting for ports. Neither an idle slot nor unchanged terrain
@@ -2370,7 +2373,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      if(typeof command.culture!=='string'||!Number.isFinite(command.x)||!Number.isFinite(command.z)||!command.payload||typeof command.payload!=='object'||!Array.isArray(command.payload.units))throw TypeError('Invalid village preview');
      const preview=()=>previewVillage(game,command.culture,command.x,command.z,command.payload,nav);
      try{
-      if(planner.nativeWorldResourceBoundary()||nativeProduction?.status().active){
+      if(planner.nativeWorldResourceBoundary()||nativeProduction){
        try{value=preview();}
        catch(error){
         if(!(error instanceof SpatialChunkUnavailable))throw error;
@@ -2383,6 +2386,35 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      if(typeof command.id!=='string'||!command.id||typeof command.culture!=='string'||!Number.isFinite(command.x)||!Number.isFinite(command.z)||!command.payload||typeof command.payload!=='object'||!Array.isArray(command.payload.units))throw TypeError('Invalid village command');
      if(game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id))value=false;
      else if(!saveAvailable()){rejection='Espera a que termine la física activa antes de fundar un poblado.';value=false;}
+     else if(planner.nativeWorldResourceBoundary()||nativeProduction){
+      if(!prepareNativeTerrainResources){rejection='La fundación necesita preparar el terreno y el poblado';value=false;return publishResult();}
+      if(nativeStructurePreparation||nativeBoundaryPending){villageTerrainRetry=nativeStructurePreparation?'owner':'projection';return publishResult();}
+      const initial=captureNativeTopology(),snapshot=serializeConfirmedState(game),keys=[...loaded.keys()],
+        input={id:command.id,culture:command.culture,x:command.x,z:command.z,payload:command.payload};
+      let plan;
+      try{plan=prepareVillageIsolated(module,snapshot,keys,input,{bounds:nav.activeBounds??null,nativeBootstrap:initial,nativeFoundation:true});}
+      catch(error){rejection=String(error?.message??error);value=false;return publishResult();}
+      if(plan.addedChunks.length){villagePlacementRegions=plan.addedChunks;return publishResult();}
+      const {entity,suppressed,sites,polygons,after}=plan.topology;
+      const source=copyNativeVillageFoundation({version:1,commandId:command.id,entity,suppressed,polygonIds:polygons.map(row=>row.id)});
+      const validate=()=>serializeConfirmedState(game)===snapshot&&loaded.size===keys.length&&keys.every(key=>loaded.has(key))&&
+        JSON.stringify(session.core.snapshot())===JSON.stringify(initial.spatialState);
+      return admitNativeTerrainMutation(()=>({type:'foundVillage',sites}),(added,needsPublication,result)=>{
+       if(needsPublication){villageTerrainRetry='projection';return publishResult();}
+       if(!added){value=false;rejection='La fundación no pudo preparar el poblado: '+(result.error??result.status);}
+       return publishResult();
+      },{village:{source,validate,project(receipt){
+       const adopt=session.prepareNativeVillageFoundationAdoption(receipt,after),sync=nav.setState;
+       let adopted=false;
+       nav.setState=next=>{
+        if(next!==game||adopted)throw Error('Native village lost its Game owner');
+        adopt(next);adopted=true;return sync(next);
+       };
+       try{value=applyVillageIsolatedPlan(game,nav,plan,{residentChunks:[...loaded.keys()],acquiredTopology:true});}
+       finally{nav.setState=sync;}
+       return value===true&&adopted&&serializeConfirmedState(game)===plan.snapshot&&JSON.stringify(events)===JSON.stringify(plan.events);
+      }}});
+     }
      else{
       let plan;try{plan=prepareVillageIsolated(module,serializeConfirmedState(game),[...loaded.keys()],{id:command.id,culture:command.culture,x:command.x,z:command.z,payload:command.payload},{bounds:nav.activeBounds??null});}
       catch(error){rejection=String(error?.message??error);value=false;}
@@ -2413,7 +2445,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     function publishResult(){
      admitPendingNativeBirths();planner.flushNativeIntentControl();
      const tutorialOnly=['tutorialStart','tutorialCommand','tutorialActionPause','tutorialGuideTarget'].includes(command.kind),suspensionChanged=wasSuspended!==(game.pauses.length>0||!!game.result);
-    const invalidated=previousTrackedActor&&!plantPlacementRegions&&!plantTerrainRetry&&command.kind!=='advance'&&!['snapshot','setNavigationView','raidCameraFocus','previewVillage'].includes(command.kind)&&(command.kind!=='trackPathMotion'||value===true)&&(!tutorialOnly||suspensionChanged);
+    const invalidated=previousTrackedActor&&!plantPlacementRegions&&!plantTerrainRetry&&!villagePlacementRegions&&!villageTerrainRetry&&command.kind!=='advance'&&!['snapshot','setNavigationView','raidCameraFocus','previewVillage'].includes(command.kind)&&(command.kind!=='trackPathMotion'||value===true)&&(!tutorialOnly||suspensionChanged);
     // Until event-level dependencies and continuous contacts are certified,
     // stop at the beginning of an affected batch rather than extrapolating
     // through an event, an untimed segment or an unobserved displacement.
@@ -2476,6 +2508,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(snapshotState!==game)result.liveSnapshot=serializeConfirmedState(game);
     if(plantPlacementRegions)result.plantPlacementRegions=plantPlacementRegions;
     if(plantTerrainRetry)result.plantTerrainRetry=plantTerrainRetry;
+    if(villagePlacementRegions)result.villagePlacementRegions=villagePlacementRegions;
+    if(villageTerrainRetry)result.villageTerrainRetry=villageTerrainRetry;
     if(tutorial)result.tutorialUpdate=tutorial.updateStatus(projectedPaths?JSON.stringify(game):result.liveSnapshot??result.snapshot);if(pendingNativeWorldResources.length){result.nativeWorldResources=pendingNativeWorldResources;pendingNativeWorldResources=[];}hasPublishedSnapshot=true;nativeProduction?.wake();return result;
     }
    },

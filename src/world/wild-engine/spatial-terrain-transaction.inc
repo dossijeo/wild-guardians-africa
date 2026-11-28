@@ -4,7 +4,23 @@ struct TerrainProposal {
   std::unordered_map<uint64_t,ChunkSpatialSample> samples;
   std::unordered_set<uint64_t> changed;
   std::vector<PreparedChunkData> chunks;
+  std::vector<PolygonObstacle> polygons;
   std::vector<SpatialStaticMutation> bounds,solids;
+};
+struct VillageTerrainAdditions {
+  std::vector<PolygonObstacle> polygons;
+  std::unordered_set<PropKey,PropKeyHash> suppression;
+};
+struct ScopedTerrainPolygons {
+  PolygonIndex staged;
+  PolygonIndex* previous;
+  explicit ScopedTerrainPolygons(const std::vector<PolygonObstacle>& polygons):previous(polygonRegistry){
+    if(polygons.empty())return;
+    if(previous)staged=*previous;
+    polygonRegistry=&staged;
+    for(const auto& polygon:polygons){staged.byId.emplace(polygon.id,polygon);indexPolygon(polygon,true);}
+  }
+  ~ScopedTerrainPolygons(){polygonRegistry=previous;}
 };
 struct ScopedTerrainRecipeView {
   std::vector<Settlement>& proposed;
@@ -36,7 +52,8 @@ bool terrainProposalClear(double x,double z,double nx,double nz,double radius,in
   for(const auto& shape:plan.solids)if(spatialStaticMutationBlocks(shape,x,z,nx,nz,radius,kind))return false;
   return true;
 }
-bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<Settlement>& changedSites){
+bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<Settlement>& changedSites,
+    VillageTerrainAdditions* village=nullptr){
   if(worldBiome!=1){spatialIntentTerrainBefore(nullptr,0,nullptr,nullptr,0,false);return false;}
   for(const auto& site:proposed)if(std::abs(site.x)+site.hx+64>=2147482000.0||std::abs(site.z)+site.hz+64>=2147482000.0){
     spatialIntentTerrainBefore(nullptr,0,nullptr,nullptr,0,false);return false;}
@@ -46,8 +63,21 @@ bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<S
   auto& affected=plan.affected;
   if(!cached){
   const auto& original=residentSpatial();
+  std::set<std::pair<int,int>> propChunks;
+  if(village){
+    for(const auto& key:village->suppression)if(!removedProps().count(key)&&!collectPropRecipeChunks(key,propChunks))return false;
+    plan.polygons=village->polygons;
+    for(const auto& polygon:plan.polygons){const auto shape=polygonMutation(polygon);plan.solids.push_back(shape);plan.bounds.push_back(shape);}
+  }
+  const double polygonReach=std::ceil(maxBuiltRadius())+1;
   for(const auto& cell:loadedChunks){const int cx=cell.first,cz=cell.second;
-    if(!std::any_of(changedSites.begin(),changedSites.end(),[&](const Settlement& site){return settlementNearChunk(site,cx,cz);}))continue;
+    const bool terrainChanged=std::any_of(changedSites.begin(),changedSites.end(),[&](const Settlement& site){return settlementNearChunk(site,cx,cz);});
+    const double x=double(cx)*side-24,z=double(cz)*side-24;
+    const bool footprintChanged=std::any_of(plan.polygons.begin(),plan.polygons.end(),[&](const PolygonObstacle& polygon){
+      return polygon.maxX+polygonReach>=x&&polygon.minX-polygonReach<x+side&&
+        polygon.maxZ+polygonReach>=z&&polygon.minZ-polygonReach<z+side;
+    });
+    if(!terrainChanged&&!footprintChanged&&!propChunks.count(cell))continue;
     const auto found=original.find(chunkKey(cx,cz));
     if(found==original.end()||found->second.lattice.size()!=size_t(latticeSpan)*latticeSpan){
       spatialIntentTerrainBefore(nullptr,0,nullptr,nullptr,0,false);return false;}
@@ -59,6 +89,7 @@ bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<S
   for(const auto& [key,records]:residentSolidProps())for(const auto& p:records)oldSolids.insert_or_assign({p.group,p.gx,p.gz},p);
   {
     ScopedTerrainRecipeView scratch(proposed,plan);
+    ScopedPropRecipeView suppression(village?village->suppression:removedProps());
     // All proposed lattices precede prop generation: halos cannot see a mixture
     // of old and new neighboring relief. No scratch data is published.
     for(const auto& [cx,cz]:affected){
@@ -92,6 +123,8 @@ bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<S
   if(ticket.preview){
     if(worldResourcePreviewCapture){
       {ScopedTerrainRecipeView scratch(proposed,plan);
+        ScopedPropRecipeView suppression(village?village->suppression:removedProps());
+        ScopedTerrainPolygons polygons(plan.polygons);
         for(auto& data:plan.chunks){selectPreparedChunkData(std::move(data));ensureSelectedVisual();captureWorldResourcePreview(takePreparedChunkData());}
         plan.navigation=prepareTerrainNavigation(worldResourcePreviewCapture->chunks);
       }
@@ -106,6 +139,11 @@ bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<S
   }
   const int selectedX=chunkX,selectedZ=chunkZ,previous=activeProfile;
   settlements=std::move(proposed);++terrainInputRevision;removedPropGeometry().clear();changedSettlementChunks.clear();
+  if(village){
+    removedProps().swap(village->suppression);
+    for(const auto& polygon:plan.polygons){polygonIndex().byId.emplace(polygon.id,polygon);indexPolygon(polygon,true);}
+    nextPolygonId+=int(plan.polygons.size());++overlayRevision;
+  }
   // Publish the approved complete candidate data before rebuilding any profile.
   for(size_t index=0;index<affected.size();index++){
     auto data=cached?prepared->chunks.at(affected[index]):std::move(plan.chunks[index]);const auto key=chunkKey(data.cx,data.cz);
@@ -120,5 +158,5 @@ bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<S
   }
   selectProfile(previous);
   if(residentSpatial().count(chunkKey(selectedX,selectedZ)))selectResidentAfterEviction(selectedX,selectedZ);
-  spatialIntentTerrainCommitted(ticket);return true;
+  spatialIntentTerrainCommitted(ticket,village!=nullptr);return true;
 }

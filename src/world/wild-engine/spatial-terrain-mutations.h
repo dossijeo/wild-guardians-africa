@@ -3,4 +3,4 @@
 using SpatialTerrainProbe=bool (*)(double,double,double,double,double,int,void*);
 bool spatialIntentTerrainProtected();
 SpatialStaticTicket spatialIntentTerrainBefore(const SpatialStaticMutation*,int,SpatialTerrainProbe,void*,int recipes,bool known=true);
-void spatialIntentTerrainCommitted(const SpatialStaticTicket&);
+void spatialIntentTerrainCommitted(const SpatialStaticTicket&,bool overlaysChanged=false);

@@ -10,6 +10,7 @@ import {createSpatialPropMirror} from './spatial-prop-mirror.js';
 import {queryResidentSpatialProps} from './spatial-prop-query.js';
 import {addSpatialVillageBuildings} from './spatial-village-bridge.js';
 import {prepareSpatialPolygonOwnerRestore,sortSpatialPolygonOwners} from './spatial-polygon-owners.js';
+import {matchesNativeVillageEntity,NATIVE_VILLAGE_FOUNDATION} from '../native-village-foundation.js';
 import {spatialStructureBarriers} from './spatial-wall-bridge.js';
 import {gatePortalPoints} from '../gate-passages.js';
 import {WORKER_SPATIAL_PROFILE,ANIMAL_SPATIAL_PROFILES} from './spatial-movement-profiles.js';
@@ -239,6 +240,18 @@ export function createSpatialGameSession(module,state,streamOptions){
     const suppress=props.prepareSuppressionAdoption(placement.suppressed);
     return ()=>{center();suppress(state.suppressed);};
   }
+  function prepareNativeVillageFoundationAdoption(source,expected){
+    const {entity,polygonIds,suppressed}=source;
+    if(villages.has(entity.id)||JSON.stringify(core.snapshot())!==JSON.stringify(expected))
+      throw Error('Acquired village did not install the isolated topology');
+    const buildings=entity.buildings.filter(item=>item.kind!=='Zona común'),adopt=props.prepareSuppressionAdoption(suppressed);
+    return next=>{
+      const live=next.villages.at(-1);
+      if(villages.has(entity.id)||!matchesNativeVillageEntity(live,source))throw Error('Acquired village changed its Game owner');
+      adopt(next.suppressed);
+      villages.set(entity.id,new Map(buildings.map(({key},i)=>[key,polygonIds[i]])));
+    };
+  }
   function publishNativeWorldResources(boundary){
     const resources=core.captureNativeWorldResources(boundary);
     if(publishedNativeResources?.nativeSession===resources.nativeSession&&resources.ticket<=publishedNativeResources.ticket)
@@ -253,7 +266,7 @@ export function createSpatialGameSession(module,state,streamOptions){
       const key=`${cx},${cz}`;streamOptions.loaded().delete(key);nativeProps.delete(key);retainedProps.delete(key);
       chunkRevisions.set(key,(chunkRevisions.get(key)??0)+1);streamOptions.onRelease?.(cx,cz,{nativeWorldBoundary:boundary});
     }
-    if(resources.kind===10)terrainRevision++;
+    if(resources.kind===10||resources.kind===NATIVE_VILLAGE_FOUNDATION)terrainRevision++;
     publishedNativeResources={nativeSession:resources.nativeSession,ticket:resources.ticket};return resources;
   }
   function syncState(next){
@@ -539,7 +552,7 @@ export function createSpatialGameSession(module,state,streamOptions){
     streamOptions.loaded(),props.suppressed,x,z,radius,
     key=>chunkRevisions.get(key)??0,retainedProps);
   return {get core(){return core;},field,stream,horizonSource,topologySource,routeStamp,publishNativeWorldResources,
-    captureWallOwners:walls.captureOwners,wallBarrierIds:walls.barrierIds,routeUnaffectedByWalls,suppressed:props.suppressed,syncState,prepareNativeWallAdditionAdoption:walls.prepareNativeAdditionAdoption,prepareNativeWallRemovalAdoption:walls.prepareNativeRemovalAdoption,
+    captureWallOwners:walls.captureOwners,wallBarrierIds:walls.barrierIds,routeUnaffectedByWalls,suppressed:props.suppressed,syncState,prepareNativeVillageFoundationAdoption,prepareNativeWallAdditionAdoption:walls.prepareNativeAdditionAdoption,prepareNativeWallRemovalAdoption:walls.prepareNativeRemovalAdoption,
     centerPolygonId:centers.polygonId,prepareNativeCenterRuinAdoption:centers.prepareRuinAdoption,prepareNativeCenterPlacementAdoption,prepareNativePropSuppressionAdoption:props.prepareSuppressionAdoption,capturePolygonOwners,captureShieldOwners:shields.captureOwners,shieldPolygonId:shields.polygonId,prepareNativeShieldAdditionAdoption:shields.prepareNativeAdditionAdoption,prepareNativeShieldRemovalAdoption:shields.prepareNativeRemovalAdoption,
     routeActor,routeActorNative,routeActorNativeBatch,actorConnectivity,actorSectorRevision,actorRegions,actorEnclosure,actorRegionsBatch,actorCanStand,actorStepClear,
     actorStepClearExceptWalls,

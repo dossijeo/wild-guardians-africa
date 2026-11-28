@@ -284,8 +284,10 @@ test('far query diagnostics identify queued view and player command blockers',as
 });
 
 
-for(const reason of ['regions','owner'])
- test('only the reserved world command may pass a plant waiting for '+reason,async()=>{
+for(const kind of ['plant','foundVillage'])for(const reason of ['regions','owner'])
+ test(`only the reserved world command may pass ${kind} waiting for ${reason}`,async()=>{
+  const [retryField,regionsField]=kind==='plant'?['plantTerrainRetry','plantPlacementRegions']:
+   ['villageTerrainRetry','villagePlacementRegions'];
   let canLoad=true,nextSequence=0;
   const sent=[],inputs=[];
   const client={ready:Promise.resolve(),submit(command){
@@ -298,13 +300,13 @@ for(const reason of ['regions','owner'])
    let sequence=0;
    return {accept(message,meta){
     assert.equal(message.sequence,++sequence);
-    assert.equal(message.plantPlacementRegions,undefined);
-    assert.equal(message.plantTerrainRetry,undefined);
+    assert.equal(message[regionsField],undefined);
+    assert.equal(message[retryField],undefined);
     if(meta.presentationInput!==undefined)inputs.push([sequence,meta.presentationInput]);
     return {accepted:true};
    },status(){return {sequence,lastElapsed:0};}};
   }};
-  const runtime=createWorkerGameRuntime({client,world,session:'plant-ordered',startupSuspended:true,
+  const runtime=createWorkerGameRuntime({client,world,session:'placement-ordered',startupSuspended:true,
    canDispatchChunks:()=>canLoad});
   const complete=async(index,extra={})=>{
    sent[index].resolve({sequence:sent[index].sequence,residency:{missing:[]},...extra});
@@ -313,11 +315,11 @@ for(const reason of ['regions','owner'])
   try{
    const start=runtime.start();await flush();await complete(0);await start;
    canLoad=false;
-   const plant=runtime.submit({kind:'plant',id:'same-crop'},{presentationInput:17});
-   plant.catch(()=>{});
+   const purchase=runtime.submit({kind,id:'same-purchase'},{presentationInput:17});
+   purchase.catch(()=>{});
    const later=runtime.submit({kind:'snapshot'});
    later.catch(()=>{});
-   await complete(1,{value:null,...(reason==='owner'?{plantTerrainRetry:'owner'}:{plantPlacementRegions:['5,1']})});
+   await complete(1,{value:null,...(reason==='owner'?{[retryField]:'owner'}:{[regionsField]:['5,1']})});
    assert.equal(sent.length,2);
    assert.deepEqual(inputs,[]);
    const owner=runtime.submit({kind:'buildWallChain',id:'ready-wall'},{nativeTerrainOwner:true});
@@ -332,8 +334,8 @@ for(const reason of ['regions','owner'])
     assert.deepEqual(sent[index].command,{kind:'addChunk',key:'5,1'});
     await complete(index++,{value:true});
    }
-   assert.deepEqual(sent[index].command,{kind:'plant',id:'same-crop'});
-   await complete(index,{value:true});await plant;
+   assert.deepEqual(sent[index].command,{kind,id:'same-purchase'});
+   await complete(index,{value:true});await purchase;
    assert.deepEqual(inputs,[[sent[index].sequence,17]]);
    assert.equal(sent[++index].command.kind,'snapshot');
    await complete(index);await later;
