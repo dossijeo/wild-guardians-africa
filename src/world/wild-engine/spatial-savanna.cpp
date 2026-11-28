@@ -2990,7 +2990,7 @@ bool applyVillageFoundation(const SpatialWorldProposalInput& input){
   const auto& floats=input.floats;
   const auto& ids=input.integers;
   const int count=input.mode;
-  if(worldBiome!=1||count<1||count>256||floats.size()<size_t(count)*5||ids.empty())return false;
+  if((worldBiome!=0&&worldBiome!=1)||count<1||count>256||floats.size()<size_t(count)*5||ids.empty())return false;
   const int polygonCount=ids.front();
   if(polygonCount<1||polygonCount>256||size_t(polygonCount)+1>ids.size()||
      polygonCount>std::numeric_limits<int>::max()-nextPolygonId)return false;

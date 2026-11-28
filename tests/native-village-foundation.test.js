@@ -9,18 +9,25 @@ import {createTerrainPublication} from '../src/simulation/terrain-publication.js
 import {createConfirmedTerrainReceiver} from '../src/rendering/confirmed-terrain-receiver.js';
 import {nativeProductionAuthority} from './helpers/native-production-authority.js';
 import {preparedWorldDraw} from './helpers/remote-webgpu-fixture.js';
+import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-session.js';
+import {createSpatialWorld} from '../src/world/wild-engine/spatial-world.js';
 
 const load = path => readFileSync(new URL(path, import.meta.url));
+const module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
 
-for(const cold of [false,true])test(`a paid native village uses the retained batch from ${cold?'cold':'resident'} terrain`, async () => {
-  const module = new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
+for(const {biome,cold,site,missingKey} of [
+  {biome:'desierto',cold:false,site:[95,44]},
+  {biome:'desierto',cold:true,site:[95,44],missingKey:'2,1'},
+  {biome:'sabana',cold:false,site:[138,-66]},
+])test(`a paid native village uses the retained batch in ${biome} from ${cold?'cold':'resident'} terrain`, async () => {
   const payload = JSON.parse(load('../public/content/villages.json')).find(row => row.id === 'mapungubwe');
   const session = 'village-preview-residency';
   const {initial} = await prepareFreshWorkerBootstrapFromOptions(module,
-    {seed:712, biome:'desierto', culture:payload.id, slotId:session}, payload);
+    {seed:712, biome, culture:payload.id, slotId:session}, payload);
+  const residents=biome==='sabana'?Array.from({length:49},(_,i)=>`${i%7},${Math.floor(i/7)-3}`):initial.chunkKeys;
   const {port1, port2} = new MessageChannel();
   const producer = createTerrainPublication({port:port1, session, epoch:session, retainRevisions:true});
-  const errors = [];
+  const errors = [],liveTerrain=new Map();
   let authority, failVillage=true, proposal, preparedVillagePacket;
   const receiver = createConfirmedTerrainReceiver({
     port:port2, session, confirmedElapsed:0, retainRevisions:true, autoBootstrap:true,
@@ -68,14 +75,14 @@ for(const cold of [false,true])test(`a paid native village uses the retained bat
     state.day=101;state.completedNights=100;state.postgame=true;state.initialPreparation=false;
     state.tutorial.step='done';state.pauses=[];state.ledger.balance={n:'200000',d:'1'};
     authority = await nativeProductionAuthority(state, {
-      attach:false, chunkKeys:cold?initial.chunkKeys.filter(key=>key!=='2,1'):initial.chunkKeys, nativeWorkerLifecycle:true,
-      onTerrainChunk:(chunk, at)=>producer.stage(chunk, at), getTerrainManifest:producer.manifest,
+      attach:false, chunkKeys:cold?residents.filter(key=>key!==missingKey):residents, nativeWorkerLifecycle:true,
+      onTerrainChunk:(chunk, at)=>{liveTerrain.set(`${chunk.cx},${chunk.cz}`,chunk);producer.stage(chunk, at);}, getTerrainManifest:producer.manifest,
       prepareNativeTerrainResources:producer.prepareNativeWorldResources
     });
     producer.commit(0);
     await authority.attach();
     await publish(1, state.elapsed);
-    await command({kind:'setNavigationView', view:initial.navigationView});
+    await command({kind:'setNavigationView',view:biome==='sabana'?{...initial.navigationView,bounds:[-24,-120,300,168]}:initial.navigationView});
     for (let i=0; i<26; i++) await command({kind:'advance', seconds:.05, steps:1, nightFastForward:false});
     const placement = {kind:'placeStructure', id:'village-query-source-center',
       structure:{kind:'center', x:83.00000011278749, z:2.0645394727125677e-7, yaw:0}};
@@ -86,12 +93,13 @@ for(const cold of [false,true])test(`a paid native village uses the retained bat
     await apply(paid);
 
     const terrain={visualTerrain:true,visualRecoveryOnly:true};
-    const commandSource={culture:payload.id,x:95,z:44,payload,...terrain};
+    const commandSource={culture:payload.id,x:site[0],z:site[1],payload,...terrain};
     const pristine=await command({kind:'snapshot',nativeAuthorityCheckpoint:true,...terrain});
     const draft=await command({kind:'previewVillage',...commandSource});
     assert.equal(draft.value.valid,true,draft.rejection??draft.value.reason);
     assert.equal(draft.value.cost,50000);
-    assert.deepEqual(draft.value.suppress,['spatial:2:20:6','spatial:5:1:0']);
+    if(biome==='desierto')assert.deepEqual(draft.value.suppress,['spatial:2:20:6','spatial:5:1:0']);
+    else assert.equal(draft.value.suppress.length,41);
     assert.equal(draft.snapshot,pristine.snapshot);
     const id='qualify-native-postgame-village';
     const purchase={kind:'foundVillage',id,...commandSource};
@@ -101,7 +109,7 @@ for(const cold of [false,true])test(`a paid native village uses the retained bat
       assert.deepEqual(missing.events,[]);
       assert.equal(missing.value,null);
       assert.equal(missing.nativeWorldResources,undefined);
-      assert.ok(missing.villagePlacementRegions.includes('2,1'));
+      assert.ok(missing.villagePlacementRegions.includes(missingKey));
       for(const key of missing.villagePlacementRegions){
         const admitted=await command({kind:'addChunk',key,...terrain});
         assert.equal(admitted.value,true,admitted.rejection);
@@ -137,7 +145,24 @@ for(const cold of [false,true])test(`a paid native village uses the retained bat
     assert.equal(before.ledger.balance.n,'199200');
     assert.equal(nativeAfter.settlements.length,nativeBefore.settlements.length+1);
     assert.equal(nativeAfter.polygons.length,nativeBefore.polygons.length+8);
-    assert.equal(nativeAfter.removedProps.length,nativeBefore.removedProps.length+2);
+    assert.equal(nativeAfter.removedProps.length,nativeBefore.removedProps.length+draft.value.suppress.length);
+    if(biome==='sabana'){
+      const canonical=createSpatialGameSession(module,after,{nativeBootstrap:final.nativeAuthorityCheckpoint,loaded:()=>new Map(),onData(){}});
+      try{
+        for(const key of final.nativeAuthorityCheckpoint.chunkKeys){
+          const [cx,cz]=key.split(',').map(Number);
+          if(canonical.core.selectChunk(cx,cz)<0)canonical.core.addChunk(cx,cz);
+        }
+        let waterRegions=0;
+        for(const {cx,cz} of receipt.chunks){
+          assert.ok(canonical.core.selectChunk(cx,cz)>=0);
+          const expected=canonical.core.chunkPayload(),{terrainRevision,...live}=liveTerrain.get(`${cx},${cz}`);
+          assert.deepEqual(live,expected,`prepared Savanna chunk ${cx},${cz} differs from canonical rebuild`);
+          if(expected.water?.length)waterRegions++;
+        }
+        assert(waterRegions>0,'the acquired batch must include its real water surfaces');
+      }finally{canonical.dispose();}
+    }
     const duplicate=await command(purchase);
     assert.equal(duplicate.value,false);
     assert.equal(duplicate.snapshot,final.snapshot);
@@ -147,5 +172,44 @@ for(const cold of [false,true])test(`a paid native village uses the retained bat
     await authority?.close();
     producer.dispose();
     receiver.dispose();
+  }
+});
+
+test('a native Savanna foundation commits an actual cross-chunk pond change from the prepared bytes',()=>{
+  const core=createSpatialWorld(module),w=core.wasm;
+  core.generate(17,0,0,'sabana');
+  const pond=core.props().find(p=>p.slot===19&&p.x+p.radius>24);
+  assert(pond,'expected the cross-chunk pond');
+  core.addChunk(1,0);
+  core.buildNavigationProfile(0,1.1,false);core.buildNavigationProfile(1,.28,true);
+  const before=core.captureResidentChunks().keys.map(key=>{
+    const [cx,cz]=key.split(',').map(Number);core.selectChunk(cx,cz);return core.chunkPayload();
+  });
+  assert(before.every(chunk=>chunk.water?.some((y,i)=>i%3===1&&Math.abs(y-pond.y)<.001)));
+  assert.notEqual(core.fluidLevelAnywhere(pond.x,pond.z),0);
+  w.nav_intent_reset();assert.equal(w.nav_intent_set_time(10),1);assert.ok(w.nav_intent_clock_commit(1,1)>0);
+  const {x,z}=pond,values=[x+12,z,2,2,6,x+11,z-1,x+13,z-1,x+13,z+1,x+11,z+1];
+  new Float32Array(w.memory.buffer,w.spatial_world_proposal_float_ptr(values.length),values.length).set(values);
+  new Int32Array(w.memory.buffer,w.spatial_world_proposal_int_ptr(2),2).set([1,4]);
+  assert.equal(w.spatial_world_proposal_stage_resources(28,1,values.length,2),1);
+  assert.equal(w.nav_intent_barrier_proposal_ticket(),1);
+  const args=Array.from(new Float64Array(w.memory.buffer,w.nav_intent_barrier_proposal_ticket_ptr(),5));
+  const identity={nativeSession:args[0],ticket:args[1],effectiveTime:args[3]};
+  const proposal=core.captureNativeWorldProposalResources(identity);
+  assert.notEqual(core.fluidLevelAnywhere(pond.x,pond.z),0,'READY leaves the resident pond intact');
+  assert.equal(proposal.chunks.length,2);
+  assert(proposal.chunks.every(chunk=>!chunk.water?.some((y,i)=>i%3===1&&Math.abs(y-pond.y)<.001)));
+  assert.equal(w.spatial_world_proposal_commit(...args),1);
+  assert.deepEqual(core.captureNativeWorldResources(identity).chunks,proposal.chunks);
+  assert.equal(core.fluidLevelAnywhere(pond.x,pond.z),0);
+  const rebuilt=createSpatialWorld(module);
+  rebuilt.restoreState(core.snapshot(),0,0);rebuilt.addChunk(1,0);
+  rebuilt.buildNavigationProfile(0,1.1,false);rebuilt.buildNavigationProfile(1,.28,true);
+  for(const profile of [0,1]){
+    core.wasm.spatial_select_nav_profile_index(profile);rebuilt.wasm.spatial_select_nav_profile_index(profile);
+    for(let row=-24;row<24;row++)for(let column=-24;column<71;column++){
+      assert.equal(core.walkable(column,row),rebuilt.walkable(column,row),`water/terrain cell ${profile}:${column},${row}`);
+      assert.equal(core.edge(column,row,column+1,row),rebuilt.edge(column,row,column+1,row),`water/terrain edge ${profile}:${column},${row}`);
+    }
   }
 });

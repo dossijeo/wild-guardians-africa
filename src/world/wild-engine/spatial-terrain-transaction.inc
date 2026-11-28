@@ -54,7 +54,7 @@ bool terrainProposalClear(double x,double z,double nx,double nz,double radius,in
 }
 bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<Settlement>& changedSites,
     VillageTerrainAdditions* village=nullptr){
-  if(worldBiome!=1){spatialIntentTerrainBefore(nullptr,0,nullptr,nullptr,0,false);return false;}
+  if(worldBiome!=1&&!(village&&worldBiome==0)){spatialIntentTerrainBefore(nullptr,0,nullptr,nullptr,0,false);return false;}
   for(const auto& site:proposed)if(std::abs(site.x)+site.hx+64>=2147482000.0||std::abs(site.z)+site.hz+64>=2147482000.0){
     spatialIntentTerrainBefore(nullptr,0,nullptr,nullptr,0,false);return false;}
   const auto* prepared=worldResourcePreviewApplying;
@@ -90,6 +90,10 @@ bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<S
   {
     ScopedTerrainRecipeView scratch(proposed,plan);
     ScopedPropRecipeView suppression(village?village->suppression:removedProps());
+    const auto samePond=[](const Pond& a,const Pond& b){
+      return a.x==b.x&&a.z==b.z&&a.radius==b.radius&&a.level==b.level;
+    };
+    std::vector<Pond> changedPonds;
     // All proposed lattices precede prop generation: halos cannot see a mixture
     // of old and new neighboring relief. No scratch data is published.
     for(const auto& [cx,cz]:affected){
@@ -98,6 +102,21 @@ bool applyProtectedTerrain(std::vector<Settlement>& proposed,const std::vector<S
       SpatialStaticMutation box;bool different=false;
       box.minX=box.minZ=std::numeric_limits<double>::infinity();box.maxX=box.maxZ=-box.minX;
       const auto& old=original.at(chunkKey(cx,cz));
+      // A pond can change a water query even where the relief is unchanged.
+      // Retained bodies and gates must clear its old and new support envelopes.
+      const auto recordPondChanges=[&](const std::vector<Pond>& from,const std::vector<Pond>& to){
+        for(const auto& pond:from){
+          const auto same=[&](const Pond& other){return samePond(pond,other);};
+          if(std::any_of(to.begin(),to.end(),same)||std::any_of(changedPonds.begin(),changedPonds.end(),same))continue;
+          changedPonds.push_back(pond);
+          SpatialStaticMutation water;water.x=pond.x;water.z=pond.z;
+          water.circleRadius=1.4*pond.radius+spatialResidencyDependencyPadding;
+          water.minX=water.x-water.circleRadius;water.maxX=water.x+water.circleRadius;
+          water.minZ=water.z-water.circleRadius;water.maxZ=water.z+water.circleRadius;
+          plan.solids.push_back(water);plan.bounds.push_back(water);
+        }
+      };
+      recordPondChanges(old.ponds,ponds);recordPondChanges(ponds,old.ponds);
       for(int iz=0;iz<latticeSpan;iz++)for(int ix=0;ix<latticeSpan;ix++){
         const int wx=x0+ix-pad,wz=z0+iz-pad;const size_t at=size_t(iz)*latticeSpan+ix;
         const double value=height(wx,wz);lattice[at]=value;
