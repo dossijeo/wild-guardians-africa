@@ -1,0 +1,70 @@
+{
+  "case": {
+    "biome": "gran-canon",
+    "seed": 714,
+    "culture": "saheliana",
+    "source": "public checkpoint with acquired Home18 and Strike27",
+    "elapsed": 386.2281464807276,
+    "workerBody": 1,
+    "animalBody": 2,
+    "firstAttackId": "attack-7"
+  },
+  "nativeClearance": {
+    "homeBoundsXZ": [-9, -30, -3, -18.24453948239],
+    "retreatBoundsXZ": [16, 8, 20.474714, 17],
+    "minimumBoxDistanceM": 32.40024463862526,
+    "encounterReachM": 2.2,
+    "foreignWorkerBirthAndTicket": "rejected",
+    "revalidatedAfterRetiming": true,
+    "standaloneSha256": "50010db7f07d9d9db69849deab7f44743c8498233d6883268ff317fe568f7a99",
+    "pthreadSha256": "485f5016aec40f5e93b97249eebd94a70ace3a66f67d218b33ad97987f5b3d27"
+  },
+  "physicalNegativeAfterNativeFix": {
+    "rejectedPacket": 146,
+    "cropTicket": 10,
+    "committedHome19Ticket": 12,
+    "rejection": "remote-frame-native-route-obsolete",
+    "resourcePreparationsRetained": true,
+    "observedCropRetirement": true,
+    "retainedCropWorld": null,
+    "replacementSubmitted": false
+  },
+  "physical": {
+    "browser": "Edge",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "checkpointPoseHeldThroughHomeReady": true,
+    "restoredHomeAndStrikeAges": [0, 0],
+    "picked": "worker-4",
+    "retreatReady": {"request": 5, "minPublication": 113, "ticket": 9, "animalHeldDuringTwoSteps": true, "homeAdvanced": true},
+    "jointRetreatSubmit": {"sequence": 109, "elapsed": 391.67814648072266, "homeAge": 5.449999809265137, "retreatAge": 0},
+    "hits": [
+      {"id": "attack-7", "elapsed": 387.6781464807263, "hp": 580},
+      {"id": "attack-10", "elapsed": 391.4981464807228, "hp": 560}
+    ],
+    "workerAbsenceSubmit": {"sequence": 132, "elapsed": 393.97814648072057},
+    "animalAbsenceSubmit": {"sequence": 146, "elapsed": 395.49814648071936},
+    "dawnElapsed": 599.999999999963,
+    "ledgerUnchanged": true,
+    "drained": {"nativeDraws": 1956, "intentSequence": 15},
+    "drawErrors": [],
+    "browserDiagnostics": ["One HTTP 404, URL absent from the raw receipt"]
+  },
+  "followUpCpuCut": {
+    "elapsed": 391.77814648072257,
+    "homeAge": 5.549999713897705,
+    "retreatAge": 0.09999999403953552,
+    "saveAvailable": false,
+    "terminalConsumerCallbacksSettled": true,
+    "terminalRouteDescriptor": null,
+    "privateDescriptorExperiment": "An exploratory loader returns the paired route descriptor. The replacement then rejects it in copyNativeRecoveryGroup. This path is not integrated."
+  },
+  "regression": {"tests": 32, "passed": 32, "failed": 0, "skipped": 0},
+  "rawSha256": {
+    "canyon-strike-overlap-714-saheliana-olderFemale-cut.json": "8e3464b986f14e9ebe8ee1fa16b95d9c9e8bddbd1b2eb15633aa8dd055c64ac3",
+    "canyon-shared-retreat-native-proof.log": "4953b90c4c1b4ca65dd23c253fe45db31938d17aec485c509c120f01573ba770",
+    "canyon-shared-retreat-probe-failure.json": "0906283b0eb3e25c4e0fd6d6a9a5f49e4910531b09f2074e94a52383d3b488c7",
+    "canyon-shared-retreat-nvidia.json": "1c6e25003fe1969b5ac202c0c24f8df187808f7e82f11077e6be6aa68334df56",
+    "canyon-shared-retreat-next-cut.json": "7391f78aca24adcf5f9b45d78288378f68b6aa9049749f822ea3c6c3f9310c55",
+    "canyon-shared-retreat-canonical.tap": "48c8f3ba980aba711a0b8c1847bb2687edc3148f30821a0821a9d21cc3e2ab83"
+  }
+}

@@ -28,9 +28,10 @@ static bool animalRouteRequestCurrent(const IntentState& s,const ActiveIntent& i
 static bool finishedCenterFlightSource(const IntentState& s,const NativeAnimalRouteRequest& q,
     const NativeHomeRouteBinding* home){
  const auto& h=s.finishedAnimalStrike;
+ const bool canyonRetreat=spatial_world_biome()==5&&!q.target&&!q.center&&h&&h->target&&h->target==h->center;
  return home&&h&&h->flightHome.get()==home&&h->session==s.session&&h->actor==q.actor&&h->body==q.body&&
    h->at<=q.at&&h->x==q.x&&h->z==q.z&&h->radius==q.radius&&h->yaw==q.heading&&h->phase==q.phase&&
-   q.attackCenter&&!q.entering;
+   (q.attackCenter||canyonRetreat)&&!q.entering;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_route_version(){return 2;}
 EMSCRIPTEN_KEEPALIVE int nav_animal_route_request(double actor,double bodyId,double centerId,double entering,double heading,double phase){
@@ -589,13 +590,15 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
     !p.pending||session!=double(s.session)||session!=double(p.session)||ticket!=double(p.ticket)||
     (p.kind!=18&&p.kind!=26)||spatial_body_count()!=2)return -2;
  const auto w=s.activeIntents.find(uint64_t(worker)),a=s.activeIntents.find(uint64_t(animal));
- if(w==s.activeIntents.end()||a==s.activeIntents.end()||!w->second.home||w->second.animal||!a->second.animal||a->second.retreat)return -2;
+ if(w==s.activeIntents.end()||a==s.activeIntents.end()||!w->second.home||w->second.animal||!a->second.animal)return -2;
  const auto& wi=w->second;const auto& ai=a->second;
+ const bool retreat=biome==5&&p.kind==26&&ai.retreat;
+ if(ai.retreat&&!retreat)return -2;
  const int mode=nav_animal_crop_state(animal);
  const auto& restored=ai.restoredAnimalStrike;
- if((mode<1||mode>3)&&!(p.kind==18&&mode==5&&restored)||s.animalCropState[4]<=0||s.animalCropState[8]!=1.1)return -2;
+ if((mode<1||mode>3)&&!(p.kind==18&&mode==5&&restored)||(!retreat&&s.animalCropState[4]<=0)||s.animalCropState[8]!=1.1)return -2;
  const bool center=s.animalCropState[22]==1;
- if((biome==1||biome==5)&&!center)return -2;
+ if((biome==1||biome==5)&&!center&&!retreat)return -2;
  const auto* ar=restored?nullptr:&s.routeSlots[ai.slot];
  ReservationPath crop{mode==1&&!center?nullptr:ar,s.animalCropState[9],s.animalCropState[10]};
  const RouteSlot* hr=nullptr;auto source=std::shared_ptr<const NativeHomeResourceRequest>(wi.homeRequest);
@@ -637,6 +640,12 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
   if(!p.animalRoute||p.animalRoute->animalRouteSource!=ai.animalRouteRequest||p.animalRoute->route.actor!=ai.actor||mode!=1)return -2;
   if(biome==5&&!hr)return -2;
   crop.route=&p.animalRoute->route;
+  if(retreat){
+   if(!ai.animalRouteRequest||!finishedCenterFlightSource(s,*ai.animalRouteRequest,hr->homeBinding.get()))return -2;
+   if(!separatedFlightRoutes(home,crop,reach))return 0;
+   p.animalRoute->animalFlightHome=hr->homeBinding;
+   return 1;
+  }
   if(const auto& encounter=crop.route->centerEncounter;encounter){
    const auto& c=*encounter;
    return hr&&c.worker==wi.actor&&c.animal==ai.actor&&c.homeAssignment==wi.assignmentSequence&&c.spawn==uint64_t(event)&&

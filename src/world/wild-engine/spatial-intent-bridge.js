@@ -1470,7 +1470,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       saved.attackId,saved.clip,saved.duration,saved.remaining,animal.motionPhase,animal.heading)===1;
   };
   const finishedAnimalStrike=(state,animal,retreat)=>{
-    const peer=!retreat&&raidFlight?.centerAttack?nativeRaidFlightMember(state,animal):null;
+    const peer=(!retreat||state.biome==='gran-canon')&&raidFlight?.centerAttack?nativeRaidFlightMember(state,animal):null;
     const flight=peer?.nativeRouteAdmission==='native-home'?peer:null;
     if(state!==owningState||!animal?.hitApplied||animal.status!=='walking'||
        (animal.species!=='warthog'&&!nativeShelteredCenterActor(state,animal))||state.raid?.animals.length!==1||

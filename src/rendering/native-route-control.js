@@ -202,7 +202,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(birth){
         const peer=actors.get(birth.workerActor);
         let home=peer?.pendingHomeRequest;
-        if(r.purpose==='center'||birth.restored&&(!home||!homeRequestCurrent(home,peer))){
+        if(r.purpose==='center'||r.purpose==='retreat'&&actor.cropPredecessor?.purpose==='center'||birth.restored&&(!home||!homeRequestCurrent(home,peer))){
           const moving=peer?.homeProof?.reference,arrived=retiredRefuge?.reference;
           home=moving&&homeRecordCurrent(moving,peer)?moving.sourceRequest:
             !peer&&arrived?.actorId===birth.workerActor?arrived.sourceHome.reference.sourceRequest:null;
@@ -523,7 +523,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         throw Error('Shield crop request lacks its revoked approach');
     }else if(successor){
       const flight=finishedCrop?.flight;
-      if(successor.purpose==='center'&&flight&&actors.size===1&&active.size===1&&liveCenterFlightHome(flight.birth)===flight.home)
+      const pairedRetreat=successor.purpose==='retreat'&&finishedCrop?.reference.purpose==='center';
+      if((successor.purpose==='center'||pairedRetreat)&&flight&&actors.size===1&&active.size===1&&liveCenterFlightHome(flight.birth)===flight.home)
         continuedFlight=flight.birth;
       if(!finishedCrop||event.pendingAnimalCrop.previousStrike?.attackId!==finishedCrop.attackId||
          event.pendingAnimalCrop.previousStrike?.ticket!==finishedCrop.reference.worldBoundary.ticket||current||!continuedFlight&&(active.size||actors.size)||event.type!=='IntentChanged'||event.state!==6||

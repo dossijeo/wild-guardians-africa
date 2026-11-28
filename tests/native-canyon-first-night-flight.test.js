@@ -170,7 +170,7 @@ test(`terminal Canyon Draw loss preserves Home18 and ${kind===26?'the acquired a
  const {state,chunkKeys,navigationView}=await canyonOpening(`canyon-terminal-flight-${kind}`,scenario);
  const original=await nativeProductionAuthority(state,{chunkKeys,navigationView,nativeWorkerLifecycle:true});
  const ports=new MessageChannel(),fields=['nativeHome','nativeAnimalCrop'];
- let replacement;
+ let replacement,disk;
  try{
   await original.command({kind:'pause',reason:'hiring'});
   const hire=await original.command({kind:'hire',id:'paid-canyon-terminal-flight',selection:{olderFemale:1}});
@@ -192,7 +192,12 @@ test(`terminal Canyon Draw loss preserves Home18 and ${kind===26?'the acquired a
   assert.equal(bindings[0].nativeHome.sourceRequest.raidSpawnSequence,Number(spawn.id.split('-').at(-1)));
   assert.equal(bindings[1].nativeAnimalCrop.purpose,'center');
   const before=original.snapshot(),at=before.elapsed,attack=before.raid.animals[0];
-  if(kind===27)assert.equal(attack.status,'attacking');
+  if(kind===27){
+   assert.equal(attack.status,'attacking');
+   const checkpoint=await original.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+   disk=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+   assert(disk.saved);
+  }
   original.gpu.device.destroy();
   original.retireResourceEndpoint();
   const receipt=await original.authority.quiesceNativeIntentProduction();
@@ -262,7 +267,65 @@ test(`terminal Canyon Draw loss preserves Home18 and ${kind===26?'the acquired a
   await replacement?.host.dispose();
   ports.port1.close();ports.port2.close();
  }
+ if(disk)await verifyColdStrikeRetreat(disk.state);
 });
+
+async function verifyColdStrikeRetreat(saved){
+ const options=savedNativeAuthorityOptions(serialize(saved)),attackId=saved.raid.animals[0].attackId;
+ const events=[];
+ let held,unblock,released=false;
+ const cold=await nativeProductionAuthority(saved,{...options,onReady(record){
+  if(!held&&record.resources.reference?.purpose==='retreat'){
+   held=record;
+   return new Promise(resolve=>{unblock=resolve;});
+  }
+ }});
+ try{
+  assert(cold.authority.verifyNativeBootstrap(options.nativeBootstrap));
+  await untilProduction(cold,()=>cold.records.some(record=>record.kind==='animal-crop-strike'&&record.committed));
+  await cold.present();
+  const first=cold.host.inspect().nativeRouteFrame;
+  assert.equal(first.clockElapsed,saved.elapsed);
+  assert.equal(first.bindings.find(row=>row.nativeHome).relativeTime,0);
+  assert.equal(first.bindings.find(row=>row.nativeAnimalCrop?.kind===27).relativeTime,0);
+  const restored=cold.snapshot();
+  assert.equal(restored.raid.animals[0].attackId,attackId);
+  assert.equal(restored.raid.animals[0].attackRemaining,saved.raid.animals[0].attackRemaining);
+  let state=restored,jointRetreat;
+  for(let i=0;i<700&&state.day===1;i++){
+   await cold.present();
+   assert.deepEqual(cold.faults,[]);
+   if(held&&!released){
+    const before=cold.snapshot();
+    assert.equal(before.workers[0].nativeRouteAdmission,'native-home');
+    assert.equal(before.raid.animals[0].status,'retreating');
+    const step=await cold.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+    state=JSON.parse(step.snapshot);events.push(...step.events);
+    assert.equal(step.stepsExecuted,2);
+    assert.deepEqual(pose(state.raid.animals[0]),pose(before.raid.animals[0]));
+    assert.notDeepEqual(pose(state.workers[0]),pose(before.workers[0]));
+    assert.equal(held.committed,false);
+    released=true;unblock();
+   }
+   const frame=cold.host.inspect().nativeRouteFrame;
+   const home=frame?.bindings.find(row=>row.nativeHome),retreat=frame?.bindings.find(row=>row.nativeAnimalCrop?.purpose==='retreat');
+   if(home&&retreat&&!jointRetreat)jointRetreat={home,retreat};
+   const step=await cold.command({kind:'advance',seconds:state.raid ? .05 : 1,steps:1,nightFastForward:!state.raid});
+   state=JSON.parse(step.snapshot);events.push(...step.events);
+   for(const key of step.residency?.missing??[])await cold.command({kind:'addChunk',key});
+  }
+  assert(jointRetreat,'the retreat must share a submit with the original Home');
+  assert.equal(jointRetreat.retreat.relativeTime,0);
+  assert(jointRetreat.home.relativeTime>0);
+  assert.equal(events.filter(e=>e.type==='AnimalLogicalHit'&&e.attackId===attackId).length,1);
+  assert.deepEqual(events.filter(e=>e.type==='StructureHit').map(e=>e.structureHit.hp),[580,560]);
+  assert.equal(events.filter(e=>e.type==='AnimalRetreating').length,1);
+  assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+  assert.equal(state.day,2);
+  assert.deepEqual(state.ledger,saved.ledger);
+  assert.deepEqual(cold.host.inspect().errors,[]);
+ }finally{unblock?.();await cold.close();}
+}
 
 test('terminal Canyon Draw loss retries the two live flight declarations before either GO',{timeout:90000},async()=>{
  const {state,chunkKeys,navigationView}=await canyonOpening('canyon-terminal-pending-flight');

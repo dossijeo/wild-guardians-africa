@@ -65,7 +65,8 @@ test('an acquired Rhino strike retires after a streamed region with its same-wor
   const start=source.indexOf('const nativeFrameState=');
   const hooks=source.slice(start,source.indexOf('if(state&&pipelineAdmission)',start));
   return new Function('publication','admitted','previous','roster','nativeFrameReadiness','sameNativeWorldBoundary','sameNativeAnimalCropReference','reconcileNativeWorldResources',`
-    const remoteGpu={requiredNativeWorldBoundary:()=>admitted.nativeWorldBoundary},temporal=true,recoveringPublication=false;
+    let required=admitted.nativeWorldBoundary;
+    const remoteGpu={requiredNativeWorldBoundary:()=>required},temporal=true,recoveringPublication=false;
     const terrain={status:()=>({}),admittedBoundary:()=>admitted};
     let closed=false,preparedNativeWorldBoundary=previous,retainedCropWorld=null,nativeGateProposal=null;
     let nativeResumeTarget=null,nativeRejectedFrame=null,nativeRouteRejected=false,nativeRoutePreparations=0,nativeRouteResourceRevision=1;
@@ -74,6 +75,7 @@ test('an acquired Rhino strike retires after a streamed region with its same-wor
     ${hooks}
     acceptPreparedNativeTerrain(publication);
     return {reject:retainRejectedNativeFrame,retire:onNativeCropStrikeRetired,readiness:nativeDrawReadiness,
+     arriveHome(captured,boundary){retainCropAtHomeArrival(captured,boundary);preparedNativeWorldBoundary=required=boundary;},
      wakes:()=>wakes,revision:()=>nativeRouteResourceRevision};
    `)(publication,admitted,previous,roster,nativeFrameReadiness,sameNativeWorldBoundary,sameNativeAnimalCropReference,reconcileNativeWorldResources);
  }
@@ -136,6 +138,11 @@ test('an acquired Rhino strike retires after a streamed region with its same-wor
 
   surface=surfaceWithResidency(result,admitted,oldDraw.worldBoundary,rig);
   const wrongSource=surfaceWithResidency(result,admitted,oldDraw.worldBoundary,{nativeCropReference:()=>null});
+  const homeArrival={...received,ticket:received.ticket+2,effectiveTime:advance.elapsed};
+  const sameCapture=surfaceWithResidency(result,admitted,oldDraw.worldBoundary,rig);
+  const foreignCapture=surfaceWithResidency(result,admitted,oldDraw.worldBoundary,rig);
+  sameCapture.arriveHome(reference,homeArrival);
+  foreignCapture.arriveHome({...reference,generation:reference.generation+1},homeArrival);
   const revision=surface.revision();
   let hit,obsolete;
   for(let i=0;i<Math.ceil((reference.endTime-advance.elapsed)/.05)+8&&!hit;i++){
@@ -164,6 +171,17 @@ test('an acquired Rhino strike retires after a streamed region with its same-wor
   wrongSource.retire(reference);
   assert.equal(wrongSource.readiness(),'waiting');
   assert.equal(wrongSource.wakes(),0);
+  assert(sameCapture.reject(obsolete,{nativeRouteResourceRevision:revision}));
+  assert(foreignCapture.reject(obsolete,{nativeRouteResourceRevision:revision}));
+  assert.equal(sameCapture.readiness(),'waiting');
+  sameCapture.retire(reference);
+  foreignCapture.retire(reference);
+  assert.equal(sameCapture.readiness(),'ready');
+  assert.equal(sameCapture.wakes(),1);
+  assert(sameCapture.reject(obsolete,{nativeRouteResourceRevision:revision}));
+  assert.equal(sameCapture.readiness(),'ready');
+  assert.equal(foreignCapture.readiness(),'waiting');
+  assert.equal(foreignCapture.wakes(),0);
   surface.retire(reference);
   assert.equal(surface.wakes(),1);
   assert(surface.reject(obsolete,{nativeRouteResourceRevision:revision}));

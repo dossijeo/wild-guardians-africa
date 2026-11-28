@@ -979,18 +979,19 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
  }
  return centerAttack?{target,center:target,purpose:'center'}:{target,center:state.structures.find(operational)??target};
 }
-export function nativeRetreatSubject(state,animal){
- if(!animal||(state.biome!=='sabana'&&!nativeCenterAttackCohort(state)&&!nativeDesertIntroductoryRaid(state,animal)&&!nativeShelteredCenterActor(state,animal))||state.raid?.animals.length!==1||
+export function nativeRetreatSubject(state,animal,flightWorker=null){
+ const peer=state.biome==='gran-canon'&&flightWorker?.nativeRouteAdmission==='native-home'?flightWorker:null;
+ if(!animal||(state.biome!=='sabana'&&!nativeCenterAttackCohort(state,peer)&&!nativeDesertIntroductoryRaid(state,animal)&&!nativeShelteredCenterActor(state,animal))||state.raid?.animals.length!==1||
     state.raid.animals[0]!==animal||(animal.species!=='warthog'&&!nativeShelteredCenterActor(state,animal))||animal.status!=='retreating'||
     !nativeRetreatBudgetAllowed(state,animal)||!animal.hitApplied||animal.targetId||animal.reservation||animal.magicDown||
     (animal.magicStunUntil??0)>state.elapsed||
-    !state.workers.every(w=>w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission))return null;
+    !state.workers.every(w=>w===peer||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission))return null;
  const exit=animal.exit??animal.spawn;
  return Number.isFinite(exit?.x)&&Number.isFinite(exit?.z)?exit:null;
 }
 
 function nativeRetreatOwnersMatch(state,animal,native,planner){
- const exit=nativeRetreatSubject(state,animal)??planner?.encounterRetreatOwner?.(state,animal,native)?.exit;
+ const exit=nativeRetreatSubject(state,animal,planner?.nativeRaidFlightMember?.(state,animal))??planner?.encounterRetreatOwner?.(state,animal,native)?.exit;
  return native.retreat&&!!exit&&animal.id==='animal-'+native.actor&&
    (!native.previousStrike||animal.attackId==='attack-'+native.previousStrike.attackId)&&
    animal.radius===native.radius&&exit.x===native.targetX&&exit.z===native.targetZ;

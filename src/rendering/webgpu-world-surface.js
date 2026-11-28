@@ -322,6 +322,15 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
   const retainedCropMatches=(reference,boundary)=>retainedCropWorld&&
    sameNativeWorldBoundary(retainedCropWorld.worldBoundary,boundary)&&
    sameNativeAnimalCropReference(reference,retainedCropWorld.reference);
+  function currentTerminalCrop(){
+   const reference=roster?.nativeCropReference();
+   return terminalCropReference(reference)&&(sameNativeWorldBoundary(reference.worldBoundary,preparedNativeWorldBoundary)||
+    retainedCropMatches(reference,preparedNativeWorldBoundary))?reference:null;
+  }
+  function retainCropAtHomeArrival(captured,boundary){
+   const current=currentTerminalCrop();
+   retainedCropWorld=captured&&current&&sameNativeAnimalCropReference(captured,current)?{worldBoundary:boundary,reference:current}:null;
+  }
   function onNativeCropStrikeRetired(reference){
    if(closed||!terminalCropReference(reference))return;
    if(!sameNativeWorldBoundary(reference.worldBoundary,preparedNativeWorldBoundary)){
@@ -356,9 +365,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     let reference=direct?(ruin?.retreat??ruin?.strike)?.reference:null;
     if(message.nativeWorldResources?.length===1&&message.nativeWorldResources[0].kind===6){
      // This terrain proposal already retained the admitted roster and its support.
-     const active=roster?.nativeCropReference();
-     if(terminalCropReference(active)&&(sameNativeWorldBoundary(active.worldBoundary,preparedNativeWorldBoundary)||
-        retainedCropMatches(active,preparedNativeWorldBoundary)))reference=active;
+     reference=currentTerminalCrop();
     }
     retainedCropWorld=reference?{worldBoundary:next,reference}:null;
     preparedNativeWorldBoundary=next;
@@ -704,7 +711,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    // assignment using the existing stream hold.
    const holdsPublication=!!crop||farm||stroll||cycle||initialBody||arrival||home||consequence||settling||starting||acting;
    const controller=new AbortController(),abort=()=>controller.abort(),item={descriptor:{phase:'preparing',worldBoundary:boundary},controller};nativeGateProposal=item;nativeRoutePreparations++;callerSignal?.addEventListener('abort',abort,{once:true});
-   let participants=[],tickets=[],finished=false,preparedFrame=null,preparedSequence=null,publicationHeld=false;
+   let participants=[],tickets=[],finished=false,preparedFrame=null,preparedSequence=null,publicationHeld=false,preparedHomeCrop=null;
    const releasePublication=()=>{if(!publicationHeld)return;publicationHeld=false;if(!stream.status().closed&&stream.status().holding)stream.releasePresentation();};
    const current=()=>!closed&&!finished&&!controller.signal.aborted&&nativeGateProposal===item&&(!holdsPublication||publicationHeld&&stream.status().holding);
    function cancel(){if(finished)return;finished=true;controller.abort();preparedFrame?.abort();for(const participant of participants)participant.cancel();if(nativeGateProposal===item)nativeGateProposal=null;nativeRoutePreparations--;callerSignal?.removeEventListener('abort',abort);releasePublication();wakeNativePublications();onPresentationReady();}
@@ -742,6 +749,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     try{
       const worker=encounterRetreat?workers.get(encounterRetreat.workerFall.id):null;
       const rendered=worker?worker.withPreparedFall(encounterRetreat.workerFall,renderScene):renderScene();
+      if(arrival&&rendered)preparedHomeCrop=currentTerminalCrop();
       if(!rendered)throw Error('Native prepared scene is not ready');preparedSequence=stream.status().sequence;const capturing=remoteGpu.prepareNativeWorldFrame({...remoteFrameMetadata(boundary,resumed?{start:crop?resources.worldBoundary.effectiveTime:cycle||initialBody||arrival||settling?motionRef(resources).worldBoundary.effectiveTime:resources.startTime,end:crop?resources.reference.endTime:cycle||initialBody||arrival||settling?Number.MAX_SAFE_INTEGER:resources.endTime}:null),nativeRouteResourceRevision:nativeRouteResourceRevision+1,...(encounterRetreat?{encounterRetreatDraft:encounterRetreat.source}:{}),...(confirmGateMotion?{preparedGateMotorIds:resources.gates.map(gate=>gate.gateId)}:{}),...(deferredStart?{[templateKey]:motionRef(resources)}:{})},{signal:controller.signal});capturing.catch(()=>{});for(const participant of participants)participant.afterCapture?.();preparedFrame=await capturing;}catch(error){remoteGpu.cancelFrame();throw error;}
     if(consequence)participants[0].markReady();
     item.descriptor.phase='ready';
@@ -768,6 +776,9 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       try{if(stream.status().sequence!==preparedSequence||!preparedFrame.commit(committedBoundary,binding))throw Error('Native prepared command packet unavailable');for(const participant of participants)participant.finalize(data);}catch(error){cancel();throw error;}
       if(home&&recoveredFall?.sample.home&&sameNativeHomeRequestReference(recoveredFall.sample.home,binding.reference.sourceRequest))
         recoveredFall=null;
+      // Home19 removes the worker from the scene. The same captured animal can
+      // still retire later, after the prepared packet has replaced the world.
+      if(arrival)retainCropAtHomeArrival(preparedHomeCrop,committedBoundary);
       finished=true;nativePickPresentation=preparedFrame.presented;if(!holdsPublication)nativeGateProposal=null;else item.descriptor.phase='adopting';callerSignal?.removeEventListener('abort',abort);preparedNativeWorldBoundary=committedBoundary;nativeRouteResourceRevision++;nativeRouteRejected=false;onSelectableChange();
       void preparedFrame.presented.then(async()=>{if(nativePickPresentation===preparedFrame.presented)nativePickPresentation=null;
        for(const participant of participants)participant.retire?.();releasePublication();
