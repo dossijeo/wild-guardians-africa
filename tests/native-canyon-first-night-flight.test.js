@@ -11,8 +11,8 @@ import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end
 
 const pose=actor=>[actor.x,actor.z,actor.heading,actor.runPhase,actor.walkPhase,actor.carryPhase,actor.runRemaining];
 
-async function canyonOpening(slotId){
- const opening=await createSpatialCampaignOpening({seed:712,biome:'gran-canon',culture:'mapungubwe',slotId});
+async function canyonOpening(slotId,{seed=712,culture='mapungubwe'}={}){
+ const opening=await createSpatialCampaignOpening({seed,biome:'gran-canon',culture,slotId});
  const center=opening.state.structures[0];
  const cx=Math.floor((center.x+24)/48),cz=Math.floor((center.z+24)/48);
  const bounds=[(cx-2)*48-24,(cz-2)*48-24,(cx+2)*48+24,(cz+2)*48+24];
@@ -165,8 +165,9 @@ test('the paid Canyon worker flees from an acquired Home while the first-night w
  }finally{releaseCold?.();await cold.close();}
 });
 
-test('terminal Canyon Draw loss preserves both acquired routes from the live raid',{timeout:90000},async()=>{
- const {state,chunkKeys,navigationView}=await canyonOpening('canyon-terminal-flight');
+for(const [kind,scenario] of [[26,{seed:712,culture:'mapungubwe'}],[27,{seed:714,culture:'saheliana'}]])
+test(`terminal Canyon Draw loss preserves Home18 and ${kind===26?'the acquired approach':'the acquired Strike27'} from the live raid`,{timeout:90000},async()=>{
+ const {state,chunkKeys,navigationView}=await canyonOpening(`canyon-terminal-flight-${kind}`,scenario);
  const original=await nativeProductionAuthority(state,{chunkKeys,navigationView,nativeWorkerLifecycle:true});
  const ports=new MessageChannel(),fields=['nativeHome','nativeAnimalCrop'];
  let replacement;
@@ -179,7 +180,8 @@ test('terminal Canyon Draw loss preserves both acquired routes from the live rai
    await original.present();
    assert.deepEqual(original.faults,[]);
    frame=original.host.inspect().nativeRouteFrame;
-   bindings=fields.map(field=>frame?.bindings.find(row=>row[field]&&row.semantic==='relative'));
+   bindings=[frame?.bindings.find(row=>row.nativeHome&&row.semantic==='relative'),
+    frame?.bindings.find(row=>row.nativeAnimalCrop?.kind===kind&&row.semantic==='relative')];
    if(bindings.every(row=>row?.relativeTime>0))break;
    const step=await original.command({kind:'advance',seconds:current.raid||current.elapsed<1?.05:1,steps:1,nightFastForward:true});
    current=JSON.parse(step.snapshot);
@@ -189,14 +191,15 @@ test('terminal Canyon Draw loss preserves both acquired routes from the live rai
   assert(bindings.every(row=>row?.relativeTime>0),'the original Draw must present both moving bodies');
   assert.equal(bindings[0].nativeHome.sourceRequest.raidSpawnSequence,Number(spawn.id.split('-').at(-1)));
   assert.equal(bindings[1].nativeAnimalCrop.purpose,'center');
-  const before=original.snapshot(),at=before.elapsed;
+  const before=original.snapshot(),at=before.elapsed,attack=before.raid.animals[0];
+  if(kind===27)assert.equal(attack.status,'attacking');
   original.gpu.device.destroy();
   original.retireResourceEndpoint();
   const receipt=await original.authority.quiesceNativeIntentProduction();
   const retired=await original.authority.flushNativeResourcePreparation({allowRetired:true});
   assert(retired.terminal&&retired.callbacksSettled);
   const route=await original.authority.terminalWorkerRoute();
-  assert.deepEqual(route,{version:2,members:fields.map((field,index)=>({kind:index===0?18:26,actorId:bindings[index][field].actorId}))});
+  assert.deepEqual(route,{version:2,members:fields.map((field,index)=>({kind:index===0?18:kind,actorId:bindings[index][field].actorId}))});
 
   replacement=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeAnimalCropVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
@@ -204,12 +207,14 @@ test('terminal Canyon Draw loss preserves both acquired routes from the live rai
   assert.deepEqual(recovered.worldBoundary,frame.worldBoundary);
   const ages=recovered.members.map(({execution,resources},i)=>{
    assert.equal(execution.executedThrough,at);
-   assert.deepEqual(resources.presentation.worldBoundary,recovered.worldBoundary);
-   const {reference:ref,preparedReference}=resources[i===0?'nativeHomeRouteBinding':'nativeAnimalCropRouteBinding'];
+   if(i===1&&kind===27)assert.deepEqual(resources.worldBoundary,recovered.worldBoundary);
+   else assert.deepEqual(resources.presentation.worldBoundary,recovered.worldBoundary);
+   const {reference:ref,preparedReference}=resources[i===0?'nativeHomeRouteBinding':kind===26?'nativeAnimalCropRouteBinding':'nativeAnimalCropStrikeBinding'];
    assert.deepEqual(preparedReference,bindings[i][fields[i]]);
+   if(i===1&&kind===27)assert.equal('attack-'+execution.binding.attackId,attack.attackId);
    const epoch=ref.worldBoundary.effectiveTime;
    replacement.client.registerClockBinding(replacement.buffer,{byteOffset:i*4,epoch,semantic:'relative',
-    resourceEnd:nativeClockResourceEnd(epoch,ref.endTime),[fields[i]]:ref});
+    resourceEnd:i===1&&kind===27?ref.endTime:nativeClockResourceEnd(epoch,ref.endTime),[fields[i]]:ref});
    return floorFloat32(at-epoch);
   });
   await assert.rejects(original.authority.checkHeldDraw(30,receipt,route),/Missing submitted/);
@@ -228,7 +233,26 @@ test('terminal Canyon Draw loss preserves both acquired routes from the live rai
   const after=JSON.parse(result.snapshot);
   assert(Math.abs(after.elapsed-at-.05)<1e-10);
   assert.notDeepEqual(pose(after.workers[0]),pose(before.workers[0]));
-  assert.notEqual(after.raid.animals[0].motionPhase,before.raid.animals[0].motionPhase);
+  if(kind===27){
+   const striker=after.raid.animals[0];
+   assert.equal(striker.attackId,attack.attackId);
+   assert(striker.attackRemaining<attack.attackRemaining);
+   assert.deepEqual([striker.x,striker.z,striker.heading,striker.motionPhase],[attack.x,attack.z,attack.heading,attack.motionPhase]);
+   assert.deepEqual(after.structures,before.structures);
+   const hits=[];
+   let impactState;
+   for(let i=0;i<Math.ceil(attack.attackRemaining/.05)+4&&!hits.length;i++){
+    const step=await original.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
+    hits.push(...step.events.filter(event=>event.type==='AnimalLogicalHit'));
+    impactState=JSON.parse(step.snapshot);
+    await original.present();
+   }
+   assert.deepEqual(hits.map(event=>event.attackId),[attack.attackId]);
+   assert.equal(impactState.workers[0].nativeRouteAdmission,'native-home');
+   assert.equal(impactState.structures[0].hp,before.structures[0].hp-20);
+   const following=await original.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
+   assert(!following.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===attack.attackId));
+  }else assert.notEqual(after.raid.animals[0].motionPhase,attack.motionPhase);
   assert.deepEqual(after.raid.reservations,before.raid.reservations);
   assert.deepEqual(after.ledger,before.ledger);
   assert.deepEqual(original.faults,[]);

@@ -1,0 +1,61 @@
+{
+  "base": "33b40498e22992aebc9caa516bdc62e038a62848",
+  "scenario": {
+    "biome": "gran-canon",
+    "seed": 714,
+    "culture": "saheliana",
+    "profile": "nativeWorkerLifecycle",
+    "sourceElapsed": 369.99999999997897,
+    "selection": "A paid olderFemale hire and the ordinary first night. The first strike ends before Home18 reaches the refuge. Controlled 50 ms steps fix the loss cut before ordinary Hosted dispatch resumes."
+  },
+  "hardware": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "heldElapsed": 385.5999999999648,
+    "hold": 240,
+    "checkpointPublication": 196,
+    "replayedThroughPublication": 238,
+    "activatedPublication": 238,
+    "originalDraw": 62,
+    "firstReplacementDraw": 1,
+    "worldTicket": 8,
+    "members": [
+      {"kind": 18, "entity": "worker-4", "body": 1, "firstRecoveredAge": 8.049999237060547},
+      {"kind": 27, "entity": "animal-5", "body": 2, "firstRecoveredAge": 0.09999999403953552, "attackId": "attack-7", "attackRemaining": 1.441666705161424}
+    ],
+    "pickedBeforeActivation": ["worker-4", "animal-5"],
+    "impacts": [
+      {"attackId": "attack-7", "at": 387.04999999996346, "hp": 580},
+      {"attackId": "attack-10", "at": 393.66999999995744, "hp": 560}
+    ],
+    "workerAbsenceDraw": 51,
+    "workerAbsenceAt": 393.3999999999577,
+    "animalAbsenceDraw": 91,
+    "dawnElapsed": 599.999999999963,
+    "ledgerPreserved": true,
+    "replacementDrained": true,
+    "replacementDrawErrors": [],
+    "firstAttempt": "The same acquired pair was submitted after loss, but the picking oracle did not select both actors from the initial camera. The completed run used a view from the other side of the center.",
+    "browserConsole": ["Expected device destruction", "HTTP 404 with URL unavailable in the capture"]
+  },
+  "recoverySelection": {"passed": 10, "failed": 0, "filteredOut": 20},
+  "coldCheckpointDiagnostic": {
+    "savedAt": 386.2281464807276,
+    "firstRestoredAttack": "attack-7",
+    "firstImpactAt": 387.6781464807263,
+    "secondImpactAt": 391.69814648072264,
+    "failure": "Native task game cohort contains an unsupported mover",
+    "cut": "The guard sees the second impact already recorded, the animal walking with hitApplied=true, hitsRemaining=0 and no target, and the same body 1 still executing Home18. The native Retreat owner query returns null. Fresh-device recovery and the cold continuation are distinct controls."
+  },
+  "evidenceSha256": {
+    "canyon-strike-overlap-714-saheliana-olderFemale-before.json": "943f13b62471a17475ecc958077a18e9dadec40eba8aef29d17eea1dd21a3d77",
+    "canyon-strike-overlap-714-saheliana-olderFemale-cut.json": "8e3464b986f14e9ebe8ee1fa16b95d9c9e8bddbd1b2eb15633aa8dd055c64ac3",
+    "canyon-strike-overlap-714-saheliana-olderFemale.json": "4c679de3a2b570fd685df3e18ece6a555952fe1ee25fa49caeab24a5eb26ddde",
+    "canyon-strike-nvidia.json": "d71bf345af2cf24bd8a9b55c781c777752fff763591517226b4595578f6dc021",
+    "canyon-strike-final-regression.tap": "d436ea7f3be553394aafbf150b748aed4c2a3ceeef72b68ba6eb06ffccdd0d2d",
+    "canyon-strike-physical-run.mjs": "165619d62d140cd5fa8905ea975edd3e75546cdade93a1750b4a8946528f00c2",
+    "canyon-strike-south-view-picking.json": "78863c8226e9611b0ce708036a77b66c9dec14cc60b70b3043c8f9c82e818ba3",
+    "canyon-strike-cold-failure-714-saheliana.json": "d78329921656fbd237a97a182d7d31bdcc3fe3fe66878edee47fd0345c1aa5d2",
+    "canyon-strike-cold-diagnostic-loader.mjs": "19d777cf67bd3fccb7e205f724680666452bb99a9caf9e525e432e15681e345f"
+  }
+}
