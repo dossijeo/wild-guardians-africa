@@ -868,7 +868,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       recoveryKind===26||recoveryKind===27?recoveredWorkerRoute.proof.reference.actorId:null;
     const pendingAnimalCrop=readPendingAnimalCrop(true,recoveredAnimal);
     const restoredRefugeReturn=restoredRefuge?.raid===owningState?.raid?restoredRefuge?.declaration:null;
-    const restoredFlight=raidFlight?.cold&&pendingAnimalCrop?.requestSequence===raidFlight.requestSequence?{
+    const restoredFlight=(raidFlight?.cold||recoveredWorkerRoute?.pendingFlight?.worldBoundary)&&pendingAnimalCrop?.requestSequence===raidFlight.requestSequence?{
       version:1,workerActor:raidFlight.birth.workerActor,animalActor:pendingAnimalCrop.actorId,
       raidSpawnSequence:raidFlight.event}:null;
     return {...(recoveredWorkerRoute?{recoveredWorkerRoute}:{}),...(pendingAnimalCrop?{pendingAnimalCrop}:{}),
@@ -978,7 +978,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const centerCohort=nativeCenterAttackCohort(state,worker);
     const pair={raid:state.raid,animal,worker,event,animalBody:body,workerBody,farmSequence:farm?.assignmentSequence,
       strollSequence:stroll?.assignmentSequence,taskSequence:task?.assignmentSequence,birth,paceCenter:numericId(paceCenter.id),
-      centerAttack:(canyon||state.biome==='desierto')&&centerCohort};
+      centerAttack:(canyon||state.biome==='desierto')&&centerCohort,...(canyon?{movingHomeWorld:nativeWorldBoundary()}:{})};
     raidFlight=pair;
     let selected;
     try{
@@ -1708,7 +1708,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     return [home,crop];
   }
   function restoredFlightAnimalPending(){
-    const f=raidFlight,game=owningState,animal=f?.animal,worker=f?.cold&&nativeRaidFlightMember(game,animal);
+    const f=raidFlight,game=owningState,animal=f?.animal,worker=animal&&nativeRaidFlightMember(game,animal);
     if(!worker)return null;
     const pending=nativeAnimalCropState(animal.id),strike=f.coldStrike?savedRaidStrike(animal):null;
     if(f.coldStrike?(!strike||pending?.mode!==5||!Object.keys(strike).every(key=>strike[key]===pending.restore?.[key])):
@@ -1731,10 +1731,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   }
   function nativeRestoredPendingFlight(){
     const f=raidFlight;
-    if(!f?.cold||!f.centerAttack||nativeWorldBoundary()!==null)return null;
+    if(!f?.centerAttack)return null;
+    const world=nativeWorldBoundary();
+    if(f.cold?world!==null:!f.movingHomeWorld||!sameNativeWorldBoundary(f.movingHomeWorld,world))return null;
     if(!restoredFlightAnimalPending())return null;
     const home=nativeRaidFlightPendingCheckpoint({withStrike:true});
-    return home?copyPendingFlightRecovery({version:1,at:owningState.elapsed,home,animal:readPendingAnimalCrop()}):null;
+    if(!home||!f.cold&&!home.homeFlightSourceSequence)return null;
+    return copyPendingFlightRecovery({version:1,at:owningState.elapsed,home,animal:readPendingAnimalCrop(),...(world?{worldBoundary:world}:{})});
   }
   function nativeRaidFlightFarmCheckpoint(){
     const game=owningState,animal=game?.raid?.animals[0],worker=animal&&nativeRaidFlightMember(game,animal);

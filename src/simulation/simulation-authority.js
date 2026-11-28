@@ -1736,7 +1736,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           if(pair)return {version:2,members:pair.map(({actorId},i)=>({kind:i===0?18:kind,actorId}))};
           const waiting=savedFlight&&planner.nativeRestoredFlightMotion();
           if(waiting)return {kind:18,actorId:waiting.home.actorId};
-          if(savedFlight&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
+          if((savedFlight||canyonFlight)&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
         }
       }
       if(!workersAtRefuge)return null;
@@ -1798,7 +1798,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return execution?{executions:[execution]}:null;
     }
     if(route.pendingFlight){
-      const pendingFlight=savedFlight&&planner.nativeRestoredPendingFlight();
+      const pendingFlight=planner.nativeRestoredPendingFlight();
       return pendingFlight&&route.members.length===0?{executions:[],pendingFlight}:null;
     }
     if(route.encounter==='stationary'){
@@ -2011,7 +2011,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          !previous||JSON.stringify(previous)!==JSON.stringify(live)||
          !matchesRecoveredRuinMotorSamples(draw.ruinMotorSamples,live.ruinMotors,draw.elapsed)||
          route.encounter&&!sameRecoveredEncounter(draw.encounter,live.encounter)||
-         route.pendingFlight&&(!samePendingFlightRecovery(draw.pendingFlight,live.pendingFlight)||draw.worldBoundary!==null)||
+         route.pendingFlight&&(!samePendingFlightRecovery(draw.pendingFlight,live.pendingFlight)||
+           !sameNativeWorldBoundary(draw.worldBoundary,live.pendingFlight.worldBoundary??null))||
          route.refuge&&(!routes.length||nativeOrdinaryRecoveryKinds(routes.map(({kind})=>kind),true))&&
            !sameNativeHomeArrivalAttestation(draw.refuge,live.refuge)||
          !rows.every((row,i)=>sameHeld(nativeWorkerRouteRecoveryProfile(routes[i].kind),live.executions[i],row,draw.elapsed)))

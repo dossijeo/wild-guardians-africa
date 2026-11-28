@@ -845,7 +845,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const replayed=preparedNativeWorldBoundary,boundary=grouped?source.worldBoundary:members[0].ref.worldBoundary;
     const flightHome=members.length===2&&members[0].profile.kind===18?members[0].execution.binding:null;
     const unacquiredFlight=source.pendingFlight===undefined?null:copyPendingFlightRecovery(source.pendingFlight);
-    if(unacquiredFlight&&(!grouped||members.length||boundary!==null))throw Error('Pending flight has an acquired route');
+    if(unacquiredFlight&&(!grouped||members.length||!sameNativeWorldBoundary(boundary,unacquiredFlight.worldBoundary??null)))
+      throw Error('Invalid pending flight world or route');
     const {ruin,pendingRuin,encounter}=source;
     const ruinMotors=copyNativeRuinMotors(source.ruinMotors,ruin?.prepared??pendingRuin);
     const stationaryRefuge=!!source.refuge&&members.length===0;
@@ -909,7 +910,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       members[0].ref.sourceRequest?.recoveryHit&&members[0].resources.presentation?.gates.length===0;
     const pendingFlight=!grouped&&members[0].profile.kind===18&&!!members[0].ref.sourceRequest?.raidSpawnSequence;
     const workerTask=members.length===1&&([14,15,16,17].includes(members[0].profile.kind)||members[0].profile.stopProjectionMatches);
-    const replayMatches=sameNativeWorldBoundary(replayed,boundary)||(stationary||woundedHome||pendingFlight||stationaryRefuge||ordinaryWorkers||workerTask||members.some(member=>member.crop))&&
+    const replayMatches=sameNativeWorldBoundary(replayed,boundary)||(stationary||woundedHome||pendingFlight||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||members.some(member=>member.crop))&&
       (!replayed||nativeRecoveryCovers(boundary,replayed));
     let recoveredStoppedGatesCurrent=()=>true;
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
@@ -996,7 +997,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       // The static replay may already have admitted the scene without the typed rig.
       // Re-establish the full-scene proof against the newly installed materials.
       nativeWorldFrameAdmission=null;
-      const admitted=await admitRecoveredNativeWorld(boundary,sequence,ownerSignal,state,{unacquiredFlight:!!unacquiredFlight});
+      const admitted=await admitRecoveredNativeWorld(boundary,sequence,ownerSignal,state,{unacquiredFlight:!!unacquiredFlight&&boundary===null});
       if(!current())throw Error('Recovered route changed during frame admission');
       preparedNativeWorldBoundary=admitted;
       const retained=ruin?.prepared.retreat??ruin?.prepared.strike;
@@ -1035,7 +1036,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    retireRecoveredPose();
    const pose=recoveredFall?.sample.home&&!sameNativeWorldBoundary(boundary,preparedNativeWorldBoundary)?null:recoveredFall;
    if(pose&&!pose.current())throw Error('Recovered frame lost its encounter pose');
-   const flight=boundary===null&&recoveredPendingFlight?.sequence===stream?.status().sequence&&recoveredPendingFlight?.current()?recoveredPendingFlight.proof:null;
+   const flight=recoveredPendingFlight?.sequence===stream?.status().sequence&&recoveredPendingFlight?.current()&&
+     sameNativeWorldBoundary(boundary,recoveredPendingFlight.proof.worldBoundary??null)?recoveredPendingFlight.proof:null;
    return {nativeWorldBoundary:boundary,...(pose?{recoveredEncounterFall:pose.sample}:{}),
     ...(flight?{recoveredPendingFlight:flight}:{}),
     ...(pose?.witness?{recoveryPoseWitness:pose.witness}:{}),nativeRouteResourceRevision,preparedInterval:timelinePump?.preparedInterval?.()??null,clock:remoteClockLease(preparedNative),cameraSafe:cameraBlockers.length===0,cameraBlockers,cameraEnvelope:remoteEnvelope};}

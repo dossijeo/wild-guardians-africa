@@ -169,7 +169,8 @@ export function createNativeIntentControlPublication({port,session,observe,
            !Number.isSafeInteger(draw.frameSequence)||draw.frameSequence<1||draw.elapsed!==fence.effectiveTime||
            !matchesRecoveredRuinMotorSamples(draw.ruinMotorSamples,recoveryBaseline.ruinMotors,draw.elapsed)||
            (recoveryBaseline.encounter?!sameRecoveredEncounter(draw.encounter,recoveryBaseline.encounter):draw.encounter!==undefined)||
-           (pendingFlight?!samePendingFlightRecovery(draw.pendingFlight,pendingFlight)||draw.worldBoundary!==null:draw.pendingFlight!==undefined)||
+           (pendingFlight?!samePendingFlightRecovery(draw.pendingFlight,pendingFlight)||
+             !sameNativeWorldBoundary(draw.worldBoundary,pendingFlight.worldBoundary??null):draw.pendingFlight!==undefined)||
            (refuge?(!sameNativeHomeArrivalAttestation(draw.refuge,recoveryBaseline.refuge)||!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)):
              draw.refuge!==undefined||!pendingFlight&&draw.worldBoundary!==undefined)||
            !Array.isArray(rows)||rows.length!==members.length||!members.every(({kind,proof,idleCyclePhase},i)=>{

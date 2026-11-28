@@ -4,7 +4,7 @@ import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpo
 import {serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
-import {nativeProductionAuthority} from './helpers/native-production-authority.js';
+import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
@@ -233,6 +233,89 @@ test('terminal Canyon Draw loss preserves both acquired routes from the live rai
   assert.deepEqual(after.ledger,before.ledger);
   assert.deepEqual(original.faults,[]);
  }finally{
+  await original.close();
+  replacement?.client.dispose();
+  await replacement?.host.dispose();
+  ports.port1.close();ports.port2.close();
+ }
+});
+
+test('terminal Canyon Draw loss retries the two live flight declarations before either GO',{timeout:90000},async()=>{
+ const {state,chunkKeys,navigationView}=await canyonOpening('canyon-terminal-pending-flight');
+ let held,unblock;
+ const original=await nativeProductionAuthority(state,{chunkKeys,navigationView,nativeWorkerLifecycle:true,
+  onReady(record,{signal}){
+   if(held||record.kind!=='home-route'||!record.resources.nativeHome.sourceRequest?.homeFlightSourceSequence)return;
+   held=record;
+   return new Promise((resolve,reject)=>{
+    const abort=()=>reject(new DOMException('Preparation cancelled','AbortError'));
+    unblock=()=>{signal.removeEventListener('abort',abort);resolve();};
+    signal.addEventListener('abort',abort,{once:true});
+   });
+  }});
+ const ports=new MessageChannel();
+ let replacement;
+ try{
+  await original.command({kind:'pause',reason:'hiring'});
+  const hire=await original.command({kind:'hire',id:'paid-canyon-pending-flight',selection:{olderFemale:1}});
+  assert(hire.events.some(event=>event.type==='HiringConfirmed'));
+  let current=JSON.parse(hire.snapshot),spawn;
+  for(let i=0;i<1600&&!held;i++){
+   await original.present();
+   if(held)break;
+   const step=await original.command({kind:'advance',seconds:current.raid||current.elapsed<1?.05:1,steps:1,nightFastForward:true});
+   current=JSON.parse(step.snapshot);
+   spawn??=step.events.find(event=>event.type==='RaidSpawned');
+   for(const key of step.residency?.missing??[])await original.command({kind:'addChunk',key});
+  }
+  assert(held?.packet,'the first flight Home READY must be retained by the original preparer');
+  const before=original.snapshot(),at=before.elapsed,homeSource=held.resources.nativeHome.sourceRequest;
+  assert.equal(before.workers[0].nativeRouteAdmission,'pending-raid-flight-resources');
+  assert.equal(before.raid.animals[0].status,'entering');
+  assert.equal(homeSource.raidSpawnSequence,Number(spawn.id.split('-').at(-1)));
+  assert(!original.records.some(record=>record.kind==='animal-crop-route'&&record.committed));
+  original.gpu.device.destroy();
+  original.retireResourceEndpoint();
+  const hold=await original.authority.quiesceNativeIntentProduction({forLostDraw:true});
+  const retired=await original.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
+  assert(retired.terminal&&retired.callbacksSettled);
+  await assert.rejects(held.packet.presented);
+  assert.equal(held.committed,false);
+  const route=await original.authority.terminalWorkerRoute();
+  assert.deepEqual(route,{version:2,pendingFlight:true,members:[]});
+
+  replacement=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeAnimalCropVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+  const {recoveredWorkerRoute:q}=await original.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  assert.deepEqual(q.pendingFlight.home,homeSource);
+  assert(q.worldBoundary.ticket<held.resources.worldBoundary.ticket,'world retains the earlier committed ticket');
+  assert.deepEqual(q.members,[]);
+  assert.equal(q.pendingFlight.at,at);
+  assert.deepEqual(q.pendingFlight.worldBoundary,q.worldBoundary);
+  const metadata={nativeWorldBoundary:q.worldBoundary,clock:{version:1,epoch:0,elapsed:at,safeUntil:at,anchorAbsoluteMs:0,paused:true,segments:[]}};
+  await assert.rejects(original.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+  await assert.rejects(replacement.frame(0,metadata),/Replacement requires its bound worker clock/);
+  const foreign={...q.pendingFlight,worldBoundary:{...q.worldBoundary,ticket:held.resources.worldBoundary.ticket}};
+  await assert.rejects(replacement.frame(0,{...metadata,recoveredPendingFlight:foreign}),/Replacement requires its bound worker clock/);
+  const presented=replacement.frame(0,{...metadata,recoveredPendingFlight:q.pendingFlight});
+  await flush();await replacement.host.idle();replacement.host.present();await presented;
+  const witness=await original.authority.checkHeldDraw(30,hold,route);
+  assert.deepEqual(witness.pendingFlight,q.pendingFlight);
+  assert.deepEqual(witness.worldBoundary,q.worldBoundary);
+  assert.deepEqual(replacement.host.inspect().nativeRouteFrame.bindings,[]);
+  assert.deepEqual(pose(original.snapshot().workers[0]),pose(before.workers[0]));
+  assert.deepEqual(pose(original.snapshot().raid.animals[0]),pose(before.raid.animals[0]));
+  await original.attachRecoveredResources(replacement);
+  original.authority.resumeNativeIntentProduction(hold);
+  await untilProduction(original,()=>original.records.some(record=>record.kind==='animal-crop-route'&&record.committed));
+  const [home,crop]=['home-route','animal-crop-route'].map(kind=>original.records.findLast(record=>record.kind===kind&&record.committed));
+  assert(home.resources.worldBoundary.ticket>held.resources.worldBoundary.ticket);
+  assert.deepEqual(home.resources.sourceRequest,homeSource);
+  assert.equal(crop.resources.reference.requestSequence,q.pendingFlight.animal.requestSequence);
+  assert.equal(crop.resources.reference.bodyId,q.pendingFlight.animal.bodyId);
+  assert.deepEqual(original.faults,[]);
+ }finally{
+  unblock?.();
   await original.close();
   replacement?.client.dispose();
   await replacement?.host.dispose();

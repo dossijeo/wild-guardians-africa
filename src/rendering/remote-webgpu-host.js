@@ -964,7 +964,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             elapsed:recovered.at,...(recovered.grouped?{members}:members[0]),
             ...(ruinMotorSamples?{ruinMotorSamples}:{}),
             ...(proveAbsence?{refuge:recovered.refuge,worldBoundary:frameBoundary(active)}:{}),
-            ...(recovered.pendingFlight?{pendingFlight:recovered.pendingFlight,worldBoundary:null}:{}),
+            ...(recovered.pendingFlight?{pendingFlight:recovered.pendingFlight,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.encounter?{encounter:recovered.encounter}:{})};
           recovered=null;
         }
@@ -2476,7 +2476,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
               !includesRecoveredWorkerClock(nativeRouteFrame.bindings,recoveredSubmission.refuge.reference.actorId))&&
             (!recoveredSubmission.encounter||sameRecoveredEncounter(active?.metadata.recoveredEncounterFall,recoveredSubmission.encounter))&&
             (!recoveredSubmission.pendingFlight||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
-              nativeRouteFrame.worldBoundary===null&&nativeRouteFrame.bindings.length===0&&
+              sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&nativeRouteFrame.bindings.length===0&&
               samePendingFlightRecovery(active?.metadata.recoveredPendingFlight,recoveredSubmission.pendingFlight))&&
             (recoveredSubmission.encounter?.version!==3||sameRecoveredEncounter(nativeRouteFrame?.recoveredEncounterPose,recoveredSubmission.encounter))&&rows.every(row=>{
             const profile=nativeWorkerRouteRecoveryProfile(row.kind);

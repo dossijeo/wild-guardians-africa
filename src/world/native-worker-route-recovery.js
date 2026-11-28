@@ -385,15 +385,17 @@ export function copyRecoveredEncounterPose(value){
 
 export function copyPendingFlightRecovery(value){
  const home=copyNativeHomeRequestReference(value?.home),animal=copyPendingAnimalCrop(value?.animal);
- const at=value.at;
- if(value.version!==1||Object.keys(value).some(key=>!['version','at','home','animal'].includes(key))||
+ const at=value.at,world=value.worldBoundary===undefined?null:copyNativeWorldBoundary(value.worldBoundary);
+ if(value.version!==1||Object.keys(value).some(key=>!['version','at','home','animal','worldBoundary'].includes(key))||
     !Number.isFinite(at)||at<home.requestedAt||home.version!==2||animal.purpose!=='center'||
     animal.authorityEpoch!==home.authorityEpoch||animal.nativeSession!==home.nativeSession||
     animal.actorId===home.actorId||animal.bodyId===home.bodyId||animal.requestSequence<=home.requestSequence||
     animal.restore&&(animal.restore.requestedAt!==at||animal.restore.requestedAt!==home.requestedAt)||
-    animal.restoredWorkerImpact||value.animal.previousStrike||value.animal.previousShieldCrop)
+    animal.restoredWorkerImpact||value.animal.previousStrike||value.animal.previousShieldCrop||
+    value.worldBoundary!==undefined&&(!world||!home.homeFlightSourceSequence||animal.restore||
+      world.authorityEpoch!==home.authorityEpoch||world.nativeSession!==home.nativeSession||world.effectiveTime>home.requestedAt))
    throw Error('Invalid pending flight recovery');
- return Object.freeze({version:1,at,home,animal});
+ return Object.freeze({version:1,at,home,animal,...(world?{worldBoundary:world}:{})});
 }
 
 export function samePendingFlightRecovery(a,b){
@@ -404,10 +406,11 @@ export function samePendingFlightRecovery(a,b){
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
  if(value.pendingFlight!==undefined){
-   if(value.version!==2||world!==null||!Array.isArray(value.members)||value.members.length||
+   const pendingFlight=copyPendingFlightRecovery(value.pendingFlight);
+   if(value.version!==2||!sameNativeWorldBoundary(world,pendingFlight.worldBoundary??null)||!Array.isArray(value.members)||value.members.length||
       ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases'].some(key=>value[key]!==undefined))
      throw Error('Pending flight recovery requires an unacquired world');
-   return {members:[],pendingFlight:copyPendingFlightRecovery(value.pendingFlight)};
+   return {members:[],pendingFlight};
  }
  if(value.ruinMotors!==undefined&&value.ruin===undefined&&value.pendingRuin===undefined)throw Error('Recovered motors require their center ruin');
  if(value.pendingRuin!==undefined&&(value.ruin!==undefined||value.encounter!==undefined||value.refuge!==undefined))
