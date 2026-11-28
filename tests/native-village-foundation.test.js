@@ -15,11 +15,12 @@ import {createSpatialWorld} from '../src/world/wild-engine/spatial-world.js';
 const load = path => readFileSync(new URL(path, import.meta.url));
 const module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
 
-for(const {biome,cold,site,missingKey} of [
+for(const {biome,cold,site,missingKey,moving} of [
   {biome:'desierto',cold:false,site:[95,44]},
   {biome:'desierto',cold:true,site:[95,44],missingKey:'2,1'},
   {biome:'sabana',cold:false,site:[138,-66]},
-])test(`a paid native village uses the retained batch in ${biome} from ${cold?'cold':'resident'} terrain`, async () => {
+  {biome:'sabana',cold:false,site:[138,-66],moving:true},
+])test(`a paid native village uses the retained batch in ${biome} from ${cold?'cold':'resident'} terrain${moving?' during Farm arrival':''}`, async () => {
   const payload = JSON.parse(load('../public/content/villages.json')).find(row => row.id === 'mapungubwe');
   const session = 'village-preview-residency';
   const {initial} = await prepareFreshWorkerBootstrapFromOptions(module,
@@ -28,7 +29,7 @@ for(const {biome,cold,site,missingKey} of [
   const {port1, port2} = new MessageChannel();
   const producer = createTerrainPublication({port:port1, session, epoch:session, retainRevisions:true});
   const errors = [],liveTerrain=new Map();
-  let authority, failVillage=true, proposal, preparedVillagePacket;
+  let authority, failVillage=true, proposal, preparedVillagePacket, farmBinding;
   const receiver = createConfirmedTerrainReceiver({
     port:port2, session, confirmedElapsed:0, retainRevisions:true, autoBootstrap:true,
     residency:{replace(){}, remove(){}}, validateRevision(){}, onError:error=>errors.push(error),
@@ -77,7 +78,8 @@ for(const {biome,cold,site,missingKey} of [
     authority = await nativeProductionAuthority(state, {
       attach:false, chunkKeys:cold?residents.filter(key=>key!==missingKey):residents, nativeWorkerLifecycle:true,
       onTerrainChunk:(chunk, at)=>{liveTerrain.set(`${chunk.cx},${chunk.cz}`,chunk);producer.stage(chunk, at);}, getTerrainManifest:producer.manifest,
-      prepareNativeTerrainResources:producer.prepareNativeWorldResources
+      prepareNativeTerrainResources:producer.prepareNativeWorldResources,
+      onCommit(record,data){if(record.kind==='farm-arrival')farmBinding=data.nativeFarmArrivalBinding;}
     });
     producer.commit(0);
     await authority.attach();
@@ -93,6 +95,15 @@ for(const {biome,cold,site,missingKey} of [
     await apply(paid);
 
     const terrain={visualTerrain:true,visualRecoveryOnly:true};
+    const advance=()=>command({kind:'advance',seconds:.05,steps:1,nightFastForward:false,...terrain});
+    if(moving){
+      await command({kind:'pause',reason:'hiring'});
+      const hired=await command({kind:'hire',id:'village-farm-hire',selection:{olderFemale:1}});
+      assert.ok(hired.events.some(event=>event.type==='HiringConfirmed'),hired.rejection);
+      for(let i=0;i<20&&!farmBinding;i++)await advance();
+      assert.ok(farmBinding,'Farm has acquired its first route');
+      for(let i=0;i<4;i++)await advance();
+    }
     const commandSource={culture:payload.id,x:site[0],z:site[1],payload,...terrain};
     const pristine=await command({kind:'snapshot',nativeAuthorityCheckpoint:true,...terrain});
     const draft=await command({kind:'previewVillage',...commandSource});
@@ -117,6 +128,7 @@ for(const {biome,cold,site,missingKey} of [
       }
     }
     const beforePurchase=await command({kind:'snapshot',nativeAuthorityCheckpoint:true,...terrain});
+    const priorDraw=authority.host.inspect().nativeRouteFrame;
     const rejected=await command(purchase);
     assert.equal(rejected.value,false);
     assert.match(rejected.rejection,/participant rejected/);
@@ -141,8 +153,8 @@ for(const {biome,cold,site,missingKey} of [
     assert.equal(final.nativeAuthorityCheckpoint.version,4);
     const before=deserialize(pristine.snapshot),after=deserialize(final.snapshot);
     assert.equal(after.villages.length,before.villages.length+1);
-    assert.equal(after.ledger.balance.n,'149200');
-    assert.equal(before.ledger.balance.n,'199200');
+    assert.equal(BigInt(before.ledger.balance.n)-BigInt(after.ledger.balance.n),50000n);
+    if(!moving)assert.equal(before.ledger.balance.n,'199200');
     assert.equal(nativeAfter.settlements.length,nativeBefore.settlements.length+1);
     assert.equal(nativeAfter.polygons.length,nativeBefore.polygons.length+8);
     assert.equal(nativeAfter.removedProps.length,nativeBefore.removedProps.length+draft.value.suppress.length);
@@ -167,6 +179,22 @@ for(const {biome,cold,site,missingKey} of [
     assert.equal(duplicate.value,false);
     assert.equal(duplicate.snapshot,final.snapshot);
     assert.deepEqual(duplicate.events,[]);
+    if(moving){
+      const farmReference=farmBinding.reference;
+      const binding=frame=>frame?.bindings.find(row=>row.nativeFarmArrival?.actorId===farmReference.actorId);
+      const acquiredDraw=authority.host.inspect().nativeRouteFrame;
+      assert.equal(acquiredDraw.worldBoundary.ticket,receipt.worldBoundary.ticket);
+      assert.deepEqual(binding(acquiredDraw)?.nativeFarmArrival,binding(priorDraw)?.nativeFarmArrival);
+      assert.equal(binding(acquiredDraw)?.executionEpoch,farmReference.worldBoundary.effectiveTime);
+      assert.ok(binding(acquiredDraw).relativeTime>0);
+      assert.deepEqual(after.workers[0],before.workers[0]);
+      const advanced=deserialize((await advance()).snapshot).workers[0];
+      assert.equal(advanced.nativeRouteAdmission,'native-farm-arrival');
+      assert.equal(advanced.id,after.workers[0].id);
+      assert.ok(advanced.x>after.workers[0].x);
+      assert.ok(advanced.walkPhase>after.workers[0].walkPhase);
+      assert.equal(authority.records.filter(record=>record.kind==='farm-arrival').length,1);
+    }
     assert.deepEqual([...errors,...authority.faults,...authority.errors],[]);
   } finally {
     await authority?.close();

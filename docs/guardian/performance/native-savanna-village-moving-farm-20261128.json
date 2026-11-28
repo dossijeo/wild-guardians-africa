@@ -1,0 +1,59 @@
+{
+  "integrationBase": "a7592edbd75cf0478fac1354188544900409c165",
+  "scope": "Sabana 712, Mapungubwe, from the resident postgame fixture with one paid work center. The Hosted runtime hires one worker through the ordinary command and runs its clock during Farm23. Edge uses the actual Preparer and Draw workers on NVIDIA Turing.",
+  "foundation": {
+    "village": "village-5",
+    "placement": [138, -66],
+    "worldKind": 28,
+    "ticket": 3,
+    "readyPublication": 118,
+    "heldReadyWallMs": 250,
+    "elapsedAtReadyAndFirstSubmit": 6.949999999999932,
+    "acquiredRegions": 14,
+    "polygonIds": [10, 11, 12, 13, 14, 15, 16, 17],
+    "buildingMeshesRecorded": 10,
+    "balanceBeforeAndDuringReadyHold": 199170,
+    "balanceAfter": 149170,
+    "villageFoundedEvents": 1,
+    "duplicateAccepted": false
+  },
+  "farm": {
+    "worker": "worker-4",
+    "bodyId": 1,
+    "nativeSession": 1,
+    "routeSlot": 0,
+    "routeGeneration": 2,
+    "executionEpoch": 6.699999999999937,
+    "draws": [
+      {"ticket": 2, "sequence": 48, "relativeTime": 0.19999998807907104},
+      {"ticket": 3, "sequence": 71, "relativeTime": 0.2499999850988388},
+      {"ticket": 3, "sequence": 71, "relativeTime": 0.6499999761581421}
+    ],
+    "confirmedPoseAtReady": [60.269999999999996, 0],
+    "confirmedPoseAfter": [60.91799999999998, 0],
+    "walkPhaseAtReady": 0.374999999999992,
+    "walkPhaseAfter": 1.274999999999973
+  },
+  "validation": {
+    "pickedVillage": {"publication": 211, "id": "village-5", "attempts": 2},
+    "drawsAtDrain": 612,
+    "runtimeErrors": [],
+    "browserConsole": ["One HTTP 404 diagnostic"],
+    "cpu": {
+      "integrationTestsPassed": 104,
+      "hiringTestsPassed": 17,
+      "skipped": 0,
+      "baselineFailure": "Native farm arrival goal unavailable when hiring after placing a center without an intervening simulation advance.",
+      "movingFoundation": "The Game pose is identical across the boundary. A rejected preparation preserves the checkpoint. The acquired frame retains the Farm clock, and the next step advances the same worker without another Farm request."
+    }
+  },
+  "evidenceSha256": {
+    "village-moving-savanna-nvidia.json": "7bbf218f30f5e0446d0d9ad8bfbed5cb381539283e399b36ee61694f4a01a113",
+    "qualify-village-moving-nvidia.mjs": "9ec8c98bd6c351cbaf109859e64c4ae62ba3294754734031a68678dba66b03a9",
+    "village-moving-nvidia-page.mjs": "8b4000fd3ae8f144a2a3077648a256bcac20e5e0c7b59d4a45388e742523d1e4",
+    "native-village-savanna-reference.json": "f0ae2a19b28d3f978b4596b389df963b08deed84a92b5ab00b8acf90ac61f19c",
+    "native-moving-village-regression.tap": "7a2b57f8133be1cbdc0ef834fb98c053c63a71e75126bdf26225d6c846ff4b0b",
+    "native-moving-village-hiring.tap": "c328fb40e0c042e38a61fdd8712e4683b0a787c36fb069141cb56ec59b649e11"
+  },
+  "limits": "One moving civil actor and 49 resident regions. The physical run loads the paid work center from the checkpoint. The immediate paid center-to-hire sequence is verified separately by the authority test. Picking uses the product scene ray. Campaign completion, GPU pixel readback, frame cadence and other moving cohorts remain outside this receipt."
+}

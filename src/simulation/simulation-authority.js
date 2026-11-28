@@ -2346,6 +2346,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const previousWorkers=nativeBodies?new Set(game.workers.map(w=>w.id)):null;
      value=rejection?false:(command.kind==='hire'?hire(game,command.id,command.selection):hireAdditional(game,command.id,command.selection,command.centerId))??null;
      if(previousWorkers){
+      planner.flushWorldEvents();
       planner.flushTaskEvents();
       const newborns=game.workers.filter(worker=>!previousWorkers.has(worker.id)&&worker.status==='arriving');
       for(const worker of newborns)planner.requestNativeFarmArrivalResources(game,worker,{canonical:false});
