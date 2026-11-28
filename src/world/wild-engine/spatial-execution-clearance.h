@@ -74,9 +74,32 @@ void executionCrossings(std::vector<double>& knots,double start,double end){
     const double t=(cell-start)/delta;if(t>0&&t<1)knots.push_back(t);
   }
 }
-int executionTerrain(ExecutionPoint a,ExecutionPoint b,double radius,double coordinateError){
+bool executionTerrainKnots(std::vector<double>& knots,ExecutionPoint a,ExecutionPoint b,double ox,double oz,double floor){
+  auto crossings=[&](std::vector<double>& cuts){
+    executionCrossings(cuts,a.x+ox,b.x+ox);executionCrossings(cuts,a.z+oz,b.z+oz);
+    executionCrossings(cuts,a.x+a.z+ox+oz,b.x+b.z+ox+oz);
+  };
+  if(!std::isfinite(floor)){crossings(knots);return true;}
+  std::vector<double> cuts{0,1};crossings(cuts);
+  std::sort(cuts.begin(),cuts.end());cuts.erase(std::unique(cuts.begin(),cuts.end()),cuts.end());
+  // Clamping to the travel floor is affine on either side of its intersection
+  // with each triangle. Retain those extra knots before bounding the slope.
+  double prior=0,priorHeight=0;
+  if(!executionSurface(a.x+ox,a.z+oz,priorHeight))return false;
+  for(size_t i=1;i<cuts.size();i++){
+    const double t=cuts[i];double height=0;
+    if(!executionSurface(a.x+(b.x-a.x)*t+ox,a.z+(b.z-a.z)*t+oz,height))return false;
+    if((priorHeight<floor&&height>floor)||(height<floor&&priorHeight>floor))
+      knots.push_back(prior+(t-prior)*(floor-priorHeight)/(height-priorHeight));
+    if(t<1)knots.push_back(t);
+    prior=t;priorHeight=height;
+  }
+  return true;
+}
+int executionTerrain(ExecutionPoint a,ExecutionPoint b,double radius,double coordinateError,double floor){
   double gradient=0,maxHeight=0;
   if(!executionGradient(a,b,radius+coordinateError*2,gradient,maxHeight))return -1;
+  if(std::isfinite(floor))maxHeight=std::max(maxHeight,std::abs(floor));
   const float height32=float(maxHeight);
   if(!std::isfinite(height32))return -2;
   const double outputError=std::nextafter(height32,std::numeric_limits<float>::infinity())-height32;
@@ -89,9 +112,7 @@ int executionTerrain(ExecutionPoint a,ExecutionPoint b,double radius,double coor
   const double sx[5]={0,.8,-.8,0,0},sz[5]={0,0,0,.8,-.8};
   for(int foot=0;foot<5;foot++)for(int sample=0;sample<5;sample++){
     const double ox=footX[foot]+sx[sample],oz=footZ[foot]+sz[sample];
-    executionCrossings(knots,a.x+ox,b.x+ox);
-    executionCrossings(knots,a.z+oz,b.z+oz);
-    executionCrossings(knots,a.x+a.z+ox+oz,b.x+b.z+ox+oz);
+    if(!executionTerrainKnots(knots,a,b,ox,oz,floor))return -1;
   }
   std::sort(knots.begin(),knots.end());knots.erase(std::unique(knots.begin(),knots.end()),knots.end());
   // Between successive knots all four shifted surface samples are affine.
@@ -102,7 +123,8 @@ int executionTerrain(ExecutionPoint a,ExecutionPoint b,double radius,double coor
     double east,west,north,south;executionSlopeSamples++;
     if(!executionSurface(x+.8,z,east)||!executionSurface(x-.8,z,west)||
        !executionSurface(x,z+.8,north)||!executionSurface(x,z-.8,south))return -1;
-    if(std::hypot(east-west,north-south)/1.6+slopeError>.5)return 0;
+    if(std::hypot(std::max(east,floor)-std::max(west,floor),
+                  std::max(north,floor)-std::max(south,floor))/1.6+slopeError>.5)return 0;
   }
   return 1;
 }
@@ -164,14 +186,16 @@ int executionInlandDry(ExecutionPoint a,ExecutionPoint b,double radius){
   }
   return 1;
 }
-int executionSegmentClear(double x,double z,double nx,double nz,double radius,bool gateCandidate=false,bool animalAttack=false,bool workerFlight=false){
+int executionSegmentClear(double x,double z,double nx,double nz,double radius,bool gateCandidate=false,bool animalAttack=false,bool workerFlight=false,bool workerWading=false){
   executionClearanceChecks++;
   if(!navReady||!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(nx)||!std::isfinite(nz)||
      std::max({std::abs(x),std::abs(z),std::abs(nx),std::abs(nz)})>=2147483000.0||
      !std::isfinite(radius)||radius<=0||radius>2||std::abs(radius-radiusNow)>1e-6)return -3;
   const bool savannaAnimal=animalAttack&&worldBiome==0&&!workerNow;
   const bool inlandWorker=workerFlight&&workerNow&&(worldBiome==0||worldBiome==2||worldBiome==3);
-  if(worldBiome!=1&&!savannaAnimal&&!inlandWorker)return -2;
+  const double floor=workerWading&&workerNow?workerTravelFloor():-std::numeric_limits<double>::infinity();
+  const bool wadingWorker=std::isfinite(floor);
+  if((workerWading&&!wadingWorker)||(worldBiome!=1&&!savannaAnimal&&!inlandWorker&&!wadingWorker))return -2;
   if(!gateCandidate&&spatialIntentGateUnsupported(x,z,nx,nz,radius))return -2;
   const double length=std::hypot(nx-x,nz-z);if(length>10000)return -2;
   const float coordinate=float(std::max({1.0,std::abs(x),std::abs(z),std::abs(nx),std::abs(nz)})+radius+3);
@@ -184,7 +208,7 @@ int executionSegmentClear(double x,double z,double nx,double nz,double radius,bo
     const ExecutionPoint a{x+(nx-x)*from,z+(nz-z)*from},b{x+(nx-x)*to,z+(nz-z)*to};
     if(savannaAnimal||inlandWorker){const int dry=executionInlandDry(a,b,effectiveRadius);if(dry!=1)return dry;}
     const int solid=executionSolids(a,b,effectiveRadius,gateCandidate);if(solid!=1)return solid;
-    const int terrain=executionTerrain(a,b,radius,rounding);if(terrain!=1)return terrain;
+    const int terrain=executionTerrain(a,b,radius,rounding,floor);if(terrain!=1)return terrain;
   }
   return 1;
 }

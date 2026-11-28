@@ -38,6 +38,7 @@ int appendRouteGateHold(RouteSlot& route,uint64_t gate,double distance,double un
 }
 int timedRouteSegmentClear(const RouteSlot& route,double x,double z,double nx,double nz,bool gateCandidate){
   if(route.workerDrySweep)return spatialWorkerFlightSegmentClear(x,z,nx,nz,route.radius);
+  if(route.workerWadingSweep)return spatial_worker_wading_segment_clear(x,z,nx,nz,route.radius);
   if(route.animalAttackSweep)return spatial_animal_attack_segment_clear(x,z,nx,nz,route.radius);
   return gateCandidate?spatialGateCandidateSegmentClear(x,z,nx,nz,route.radius):
     spatial_execution_segment_clear(x,z,nx,nz,route.radius);
@@ -51,7 +52,7 @@ int prepareRouteTiming(RouteSlot& route,uint64_t actor,double x,double z,
      mode==1&&(motionFlags||runBudget))return -3;
   if(spatial_execution_profile_kind()!=(mode==2?0:1))return -2;
   route.originX=x;route.originZ=z;route.originYaw=0;route.startTime=time;
-  route.workerDrySweep=workerDrySweep;route.animalAttackSweep=animalAttack;
+  route.workerDrySweep=workerDrySweep;route.workerWadingSweep=mode==2&&!(motionFlags&2)&&usesWadingWorkerProof();route.animalAttackSweep=animalAttack;
   route.departureTime=time;route.gateCandidate=gateCandidate;route.waitGate=0;route.holds.clear();
   route.speed=mode==2?workerWalkSpeed*workerTravelMultiplier:1.5;
   route.radius=radius;route.actor=actor;route.profile=lazy_selected_context();

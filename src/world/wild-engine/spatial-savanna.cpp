@@ -319,6 +319,12 @@ double riverX(double z){
 }
 double canyonWaterHalf(double z){return 5.8+noise(z*.009,14,5901)*1.8;}
 double mainRiverLevel(){return worldBiome==5?3.28:3.6;}
+constexpr double wetlandLevel=3.34;
+double workerTravelFloor(){
+  if(worldBiome==4)return wetlandLevel;
+  if(worldBiome==5)return mainRiverLevel();
+  return -std::numeric_limits<double>::infinity();
+}
 double mainRiverReach(double z){return worldBiome==5?canyonWaterHalf(z)+.6:6.1;}
 double settlementBlend(const Settlement& site,double x,double z);
 double estuaryMask(double x,double z){
@@ -511,7 +517,7 @@ double surface(double x,double z){
 }
 double fluidLevelFor(double x,double z,const std::vector<Pond>& localPonds){
   if(worldBiome==1)return 0;
-  if(worldBiome==4)return wetlandMask(x,z)>.61?3.34:0;
+  if(worldBiome==4)return wetlandMask(x,z)>.61?wetlandLevel:0;
   if(worldBiome==5)return std::abs(x-riverX(z))<mainRiverReach(z)&&
     surface(x,z)<3.275?3.28:0;
   if(std::abs(x-riverX(z))<6.1&&surface(x,z)<3.58)return 3.6;
@@ -684,7 +690,7 @@ void buildWaterMesh(int cx,int cz){
       for(int i=1;i+1<next;i++){
         const auto& a=output[0].point,& b=output[i].point,& c=output[i+1].point;
         if(wetlandMask((a.x+b.x+c.x)/3,(a.z+b.z+c.z)/3)>.61)
-          waterTriangle(a,b,c,3.34);
+          waterTriangle(a,b,c,wetlandLevel);
       }
     };
     for(int z=0;z<side;z++)for(int x=0;x<side;x++){
@@ -723,8 +729,7 @@ void buildWaterMesh(int cx,int cz){
 bool terrainValid(double x,double z,float radius,bool worker){
   auto travelSurface=[&](double px,double pz){
     const double ground=surface(px,pz);
-    return worldBiome==4?std::max(ground,3.34):
-      worldBiome==5&&worker?std::max(ground,3.28):ground;
+    return worldBiome==4||worker?std::max(ground,workerTravelFloor()):ground;
   };
   for(int i=0;i<5;i++){
     const double px=x+(i==1?radius:i==2?-radius:0),pz=z+(i==3?radius:i==4?-radius:0);
@@ -1960,6 +1965,9 @@ void spatialRecordMotionResourceBoundary(double session,double ticket,double tim
 extern "C" {
 EMSCRIPTEN_KEEPALIVE int spatial_execution_segment_clear(double x,double z,double nx,double nz,double radius){
   return executionSegmentClear(x,z,nx,nz,radius);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_worker_wading_segment_clear(double x,double z,double nx,double nz,double radius){
+  return executionSegmentClear(x,z,nx,nz,radius,false,false,false,true);
 }
 int spatial_animal_attack_segment_clear(double x,double z,double nx,double nz,double radius){
   return executionSegmentClear(x,z,nx,nz,radius,false,true);

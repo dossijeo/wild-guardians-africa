@@ -5,6 +5,11 @@ import {gunzipSync} from 'node:zlib';
 import {deserialize} from '../src/persistence/snapshots.js';
 import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-session.js';
 import {createSpatialNavigationMovement} from '../src/world/wild-engine/spatial-navigation-movement.js';
+import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
+import {centerServicePoint} from '../src/world/centers.js';
+import {hire,pause} from '../src/simulation/game.js';
+import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
+import {createThreadedSpatialWorld} from '../src/world/wild-engine/spatial-thread-runtime.js';
 
 const module=new WebAssembly.Module(readFileSync(new URL(
   '../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
@@ -89,4 +94,78 @@ test('unsupported execution classes are explicit rather than falsely authorized'
  const f=fixture('sabana');
  try{assert.equal(f.clear({x:0,z:0},{x:1,z:0}),-2);}
  finally{f.session.dispose();}
+});
+
+for(const {biome,threaded} of [{biome:'manglares'},{biome:'gran-canon'},{biome:'gran-canon',threaded:true}])test(`continuous civilian clearance preserves the authored ${biome} crossing and Farm source${threaded?' in pthread':''}`,async()=>{
+ const runtimeFactory=threaded?async()=>createThreadedSpatialWorld((await import('../public/wild-engine/spatial-threaded.mjs')).default):null;
+ const opening=await createSpatialCampaignOpening({biome,seed:712,runtimeFactory,...(biome==='manglares'?{mangroveNetwork:true,mangroveSettlementVersion:2}:{})});
+ try{
+  const {state,session,nav}=opening,canyon=biome==='gran-canon',w=session.core.wasm;
+  const origin=state.villages[0].entry,target=centerServicePoint(state.structures.find(row=>row.kind==='center'),state,.8);
+  const route=session.routeActorNative(origin,target,{worker:true,cached:true});assert.equal(route.status,'found');
+  session.actorSectorRevision({worker:true});
+  const clear=(a,b)=>w.spatial_worker_wading_segment_clear(a.x,a.z,b.x,b.z,.28);
+  const points=[origin,...route.points],missing=[];
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i],forward=clear(a,b);
+   assert.equal(clear(b,a),forward);
+   if(forward===-1)missing.push(i);else assert.equal(forward,1,`segment ${i}`);
+  }
+  if(canyon){
+   assert.deepEqual(missing,[12,13,14,15,16]);
+   assert.ok(session.core.addChunk(-1,1)>=0);
+   session.stream.onData(session.core.chunkPayload());session.actorSectorRevision({worker:true});
+  }else assert.deepEqual(missing,[]);
+  assert.equal(clear({x:400,z:400},{x:401,z:400}),-1);
+  assert.equal(w.spatial_execution_segment_clear(origin.x,origin.z,origin.x,origin.z,.28),-2);
+  const offsets=[[0,0],[.28,0],[-.28,0],[0,.28],[0,-.28]];
+  let wet=0,clamped=0;
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i];assert.equal(clear(a,b),1,`resident segment ${i}`);
+   for(let sample=0;sample<=16;sample++){
+    const x=a.x+(b.x-a.x)*sample/16,z=a.z+(b.z-a.z)*sample/16;
+    if(session.field.fluidInside(x,z))wet++;
+    if(nav.workerSurface(x,z)>session.field.surface(x,z))clamped++;
+    for(const [dx,dz] of offsets){
+     const px=x+dx,pz=z+dz,at=nav.workerSurface;
+     assert(Math.hypot(at(px+.8,pz)-at(px-.8,pz),at(px,pz+.8)-at(px,pz-.8))/1.6<=.5);
+    }
+   }
+  }
+  assert(clamped>0);
+  if(canyon)assert(wet>0);else assert.equal(wet,0);
+  session.actorSectorRevision({worker:false,species:'warthog'});
+  assert.equal(w.spatial_worker_wading_segment_clear(origin.x,origin.z,origin.x,origin.z,1.1),-2);
+
+  state.tutorial.step='done';pause(state,'hiring');hire(state,'native-wading-hire',{olderFemale:1});
+  assert.ok(state.ledger.entries['native-wading-hire']);assert.equal(state.workers.length,1);
+  const worker=state.workers[0],actor=Number(worker.id.split('-').at(-1));
+  const planner=createEventDrivenTaskPlanner(session);planner.resetFromState(state);
+  const stopTasks=planner.observeTasks(state),stopWorld=planner.observeWorld(state);
+  try{
+   assert.equal(w.spatial_body_upsert(1,worker.x,worker.z,.28,0,1),1);
+   assert.equal(w.nav_gate_bind_worker(actor,1),1);
+   const request=planner.requestNativeFarmArrivalResources(state,worker).request;
+   assert.equal(planner.commitNativeCausalClock().status,'committed');
+   const prepared=planner.prepareNativeFarmArrivalRouteProposal(request,{urgent:false});assert.equal(prepared.status,'proposed');
+   const proposal=prepared.proposal;
+   if(canyon)assert(proposal.points.some((x,i)=>i%2===0&&session.field.fluidInside(x,proposal.points[i+1])));
+   assert.equal(w.nav_intent_barrier_proposal_ticket(),1);
+   const tuple=new Float64Array(w.memory.buffer,w.nav_intent_barrier_proposal_ticket_ptr(),6).slice();
+   assert.equal(w.nav_farm_arrival_route_proposal_commit_bound(...tuple.subarray(0,5),proposal.ticket.ticket),1);
+   assert.equal(planner.beginNativeRouteExecution().status,'started');
+   assert.equal(planner.commitNativeCausalClock().status,'committed');
+   const first=planner.nativeFarmArrivalRouteExecution(actor);
+   assert.deepEqual([first.bodyId,first.x,first.z],[1,origin.x,origin.z]);
+   state.elapsed=proposal.endTime;assert.equal(planner.advanceNativeRouteExecution(state.elapsed).status,'advanced');
+   const end=planner.nativeFarmArrivalRouteExecution(actor);
+   assert.equal(end.bodyId,first.bodyId);assert.equal(end.arrived,true);
+   assert.deepEqual([end.x,end.z],[proposal.destination.x,proposal.destination.z]);
+  }finally{stopWorld();stopTasks();}
+  // A narrow obstacle still blocks the exact route even between samples.
+  session.actorSectorRevision({worker:true});
+  const a=points[6],b=points[7],x=(a.x+b.x)/2,z=(a.z+b.z)/2;
+  assert.ok(session.core.addPolygon([{x:x-.01,z:z-.01},{x:x+.01,z:z-.01},{x:x+.01,z:z+.01},{x:x-.01,z:z+.01}])>0);
+  session.actorSectorRevision({worker:true});assert.equal(clear(a,b),0);
+ }finally{await opening.dispose();}
 });

@@ -16,6 +16,7 @@ static bool farmArrivalRouteSourceCurrent(const IntentState& s,const PendingNati
 constexpr double farmArrivalRadius=2;
 static bool farmArrivalApproachClear(const NativeFarmArrivalResourceRequest& r,double x,double z,bool savannaWorker){
  if(std::hypot(x-r.targetX,z-r.targetZ)>farmArrivalRadius)return false;
+ if(usesWadingWorkerProof())return spatial_worker_wading_segment_clear(x,z,r.targetX,r.targetZ,r.radius)==1;
  return (savannaWorker?spatialWorkerFlightSegmentClear:spatial_execution_segment_clear)(x,z,r.targetX,r.targetZ,r.radius)==1;
 }
 static int trimFarmArrivalApproach(RouteSlot& route,const NativeFarmArrivalResourceRequest& r,bool savannaWorker){

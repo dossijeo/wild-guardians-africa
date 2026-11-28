@@ -43,6 +43,7 @@ int spatial_world_segment_clear(float,float,float,float);
 int spatial_execution_segment_clear(double,double,double,double,double);
 int spatial_execution_profile_kind();
 int spatialWorkerFlightSegmentClear(double,double,double,double,double);
+int spatial_worker_wading_segment_clear(double,double,double,double,double);
 int spatial_animal_attack_segment_clear(double,double,double,double,double);
 uint64_t spatial_execution_revision(int);
 uint32_t lazy_route_revision();
@@ -67,6 +68,10 @@ namespace {
 bool usesInlandWorkerProof(){
   const int biome=spatial_world_biome();
   return biome==0||biome==2||biome==3;
+}
+bool usesWadingWorkerProof(){
+  const int biome=spatial_world_biome();
+  return biome==4||biome==5||biome==7||biome==8;
 }
 constexpr int changeWidth=10,resultWidth=8,maxChangeBatch=4096;
 constexpr int intentProtocolVersion=2,intentChangeWidth=15;
@@ -407,7 +412,7 @@ struct RouteSlot {
   std::vector<RouteHold> holds;
   double originX=0,originZ=0,originYaw=0,startTime=0,speed=0,radius=0;
   bool preserveOriginYaw=false;
-  double departureTime=0;uint64_t waitGate=0;bool gateCandidate=false,workerDrySweep=false,animalAttackSweep=false;
+  double departureTime=0;uint64_t waitGate=0;bool gateCandidate=false,workerDrySweep=false,workerWadingSweep=false,animalAttackSweep=false;
   bool gateAdmitted=false;
   bool resumable=false,suspended=false;
   double suspendedAt=0;
@@ -1146,7 +1151,7 @@ void releaseRoute(IntentState& s,ActiveIntent& intent){
       if(route.suspended)s.suspendedBodies.erase(route.reservationBody);
       route.suspended=route.resumable=false;route.motionOffset.fill(0);route.suspendedAt=0;route.stoppedTaskForHome=false;
       route.centerEncounter.reset();route.animalRouteBinding.reset();route.startBinding.reset();route.consequenceBinding.reset();route.homeBinding.reset();route.idleStrollBinding.reset();route.farmArrivalBinding.reset();route.active=route.pendingResources=false;route.points.clear();route.distances.clear();route.timingMode=0;
-      route.holds.clear();route.waitGate=0;route.gateCandidate=route.workerDrySweep=route.animalAttackSweep=false;route.departureTime=0;
+      route.holds.clear();route.waitGate=0;route.gateCandidate=route.workerDrySweep=route.workerWadingSweep=route.animalAttackSweep=false;route.departureTime=0;
       route.gateReservations.clear();route.gateAdmitted=false;
       route.generation++;
     }
