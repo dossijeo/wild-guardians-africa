@@ -1,6 +1,6 @@
 import {copyNativeAnimalCropProposal} from '../world/native-animal-crop-resource.js';
 import {copyNativeIdleStrollProposal} from '../world/native-idle-stroll.js';
-import {copyNativeFarmArrivalRouteProposal} from '../world/native-farm-arrival-route.js';
+import {copyNativeFarmArrivalRouteProposal,nativeFarmArrivalSourcePose} from '../world/native-farm-arrival-route.js';
 import {copyNativeHomeRouteProposal} from '../world/native-home-route.js';
 import {copyNativeTaskConsequenceProposal} from '../world/native-task-consequence.js';
 import {copyNativeResumeProposal} from '../world/native-resume-presentation.js';
@@ -12,10 +12,10 @@ import {ceilFloat32,floorFloat32} from './float32-time.js';
 // can be 16385 pixels high. No route point or terrain interval is discarded.
 export const NATIVE_ROUTE_GPU_WIDTH=20;
 export const NATIVE_ROUTE_GPU_FIELDS=Object.freeze(['at','x','y','z','distance','phase','yaw','firstRemainingPoint','arrived','runPhase','walkPhase','carryPhase','runDistance','walkDistance','runRemaining','running','currentSpeed']);
-export function prepareNativeRouteGpuTable(support){
+export function prepareNativeRouteGpuTable(support,originYaw){
  if(support?.kind!=='native-route-terrain-support'||support.valid?.()!==true||!Array.isArray(support.actor?.segments))throw TypeError('Native route requires current terrain support');
  const presentation=copyNativeRoutePresentation(support.presentation);
- return packNativeMotion(support,presentation,presentation.nativeRoute.actorId,{nativeRoute:presentation.nativeRoute});
+ return packNativeMotion(support,presentation,presentation.nativeRoute.actorId,{nativeRoute:presentation.nativeRoute},originYaw);
 }
 export function prepareNativeResumeGpuTable(support){
  if(support?.kind!=='native-resume-terrain-support'||support.valid?.()!==true||!Array.isArray(support.actor?.segments))throw TypeError('Native resume requires current terrain support');
@@ -34,7 +34,8 @@ export function prepareNativeTaskConsequenceGpuTable(support){
 }
 export function prepareNativeFarmArrivalGpuTable(support){
  if(support?.kind!=='native-farm-arrival-terrain-support'||support.valid?.()!==true||!Array.isArray(support.actor?.segments))throw TypeError('Native farm arrival requires current terrain support');
- const presentation=copyNativeFarmArrivalRouteProposal(support.presentation);return packNativeMotion(support,presentation,presentation.actorId,{nativeFarmArrival:presentation.nativeFarmArrival});
+ const presentation=copyNativeFarmArrivalRouteProposal(support.presentation),reference=presentation.nativeFarmArrival;
+ return packNativeMotion(support,presentation,presentation.actorId,{nativeFarmArrival:reference},nativeFarmArrivalSourcePose(reference).yaw);
 }
 export function prepareNativeHomeRouteGpuTable(support){
  if(support?.kind!=='native-home-route-terrain-support'||support.valid?.()!==true||!Array.isArray(support.actor?.segments))throw TypeError('Native Home route requires current terrain support');
@@ -49,7 +50,7 @@ export function prepareAnimalCropGpuTable(support){
  const p=copyNativeAnimalCropProposal(support.presentation,26);
  return packNativeMotion(support,p,p.reference.actorId,{nativeAnimalCrop:p.reference});
 }
-function packNativeMotion(support,presentation,actorId,identity){
+function packNativeMotion(support,presentation,actorId,identity,originYaw=presentation.rows[5]){
  const {rows:source,startTime:epoch,endTime}=presentation,{segments,startHeight,endHeight}=support.actor;
  if(presentation.executionScope==='unadmitted-desert-gate-candidate'||segments.length>16384||![startHeight,endHeight].every(Number.isFinite)||support.actor.actorId!==String(actorId))throw TypeError('Unusable native route support');
  const count=segments.length+1,columns=Math.min(count,256),width=columns*5,height=Math.ceil(count/columns),data=new Float32Array(width*height*4),duration=floorFloat32(endTime-epoch);
@@ -60,7 +61,9 @@ function packNativeMotion(support,presentation,actorId,identity){
   const interpolate=column=>source[cursor+column]+(source[next+column]-source[cursor+column])*fraction,offset=row*NATIVE_ROUTE_GPU_WIDTH;
   // The decoder clamps to the finite Float32 duration. The final row must use
   // that same endpoint; its four-ulp clock margin still prevents early arrival.
-  data.set([row===count-1?duration:ceilFloat32(at-epoch),xx,yy,zz,interpolate(3),interpolate(4),source[cursor+5],source[cursor+6],source[cursor+7],interpolate(8),interpolate(9),interpolate(10),interpolate(11),interpolate(12),interpolate(13),source[cursor+14],source[cursor+15],0,0,0],offset);
+  // Keep the handed-off yaw at age zero and the right-hand heading throughout
+  // the first travel interval. Both fit in the existing packed row.
+  data.set([row===count-1?duration:ceilFloat32(at-epoch),xx,yy,zz,interpolate(3),interpolate(4),source[cursor+5],source[cursor+6],source[cursor+7],interpolate(8),interpolate(9),interpolate(10),interpolate(11),interpolate(12),interpolate(13),source[cursor+14],source[cursor+15],row===0?originYaw:0,0,0],offset);
   if(!data.subarray(offset,offset+NATIVE_ROUTE_GPU_WIDTH).every(Number.isFinite))throw TypeError('Native route intervals cannot be represented on GPU');
   if(row>0){
    const previousOffset=offset-NATIVE_ROUTE_GPU_WIDTH,age=data[offset],previousAge=data[previousOffset];
@@ -94,5 +97,6 @@ export function sampleNativeRouteGpuTableRelative(table,raw){
  let low=0,high=count;while(low<high){const middle=Math.floor((low+high)/2);if(data[middle*NATIVE_ROUTE_GPU_WIDTH]<=time)low=middle+1;else high=middle;}
  const index=Math.max(0,low-1),offset=index*NATIVE_ROUTE_GPU_WIDTH,next=Math.min(index+1,count-1)*NATIVE_ROUTE_GPU_WIDTH,span=data[next]-data[offset],fraction=span>0?Math.max(0,Math.min(1,(time-data[offset])/span)):0,result={};
  for(let column=1;column<NATIVE_ROUTE_GPU_FIELDS.length;column++)result[NATIVE_ROUTE_GPU_FIELDS[column]]=[6,7,8,15,16].includes(column)?data[offset+column]:data[offset+column]+(data[next+column]-data[offset+column])*fraction;
+ if(raw===0)result.yaw=data[17];
  return {...result,relativeTime:time};
 }

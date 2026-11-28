@@ -1,0 +1,44 @@
+{
+  "integrationBase": "8fd2423b0af760963c3de00498a3dedfc4249f33",
+  "contract": "The first Farm23 sample at a submitted Float32 age of exactly zero uses the authoritative source pose yaw. Any positive age uses the existing right-hand heading of its route interval. Position, gait and clock bias keep their existing rules. Both yaws fit the existing packed texture, and the decoder and shared shader select the same value. Held and recovered Farm sources reuse the same pose owner.",
+  "pixelProbe": {
+    "scope": "Edge recorded an isolated directional marker with the production Three position node and actual WASM route samples. Each variant supplies a device requested from the NVIDIA Turing adapter. Pixel X is the centroid of the visible marker in a 128 by 128 target. This measures the shader itself. The separate integrated reload exercises the original rig.",
+    "baseResults": [
+      {"age": 0, "nativeYaw": 0.37, "pickedYaw": 1.8157750368118286, "expectedPixelX": 93.8344750593931, "pixelX": 56.22222222222222},
+      {"age": 2.384185791015625e-7, "nativeYaw": 1.8157749899217606, "pickedYaw": 1.8157750368118286, "expectedPixelX": 56.238865708642976, "pixelX": 56.22222222222222},
+      {"age": 0.05000000074505806, "nativeYaw": 1.8157749899217606, "pickedYaw": 1.8157750368118286, "expectedPixelX": 57.43629304543131, "pixelX": 57.443396226415096}
+    ],
+    "candidateResults": [
+      {"age": 0, "nativeYaw": 0.37, "pickedYaw": 0.3700000047683716, "expectedPixelX": 93.8344750593931, "pixelX": 93.90384615384616},
+      {"age": 2.384185791015625e-7, "nativeYaw": 1.8157749899217606, "pickedYaw": 1.8157750368118286, "expectedPixelX": 56.238865708642976, "pixelX": 56.22222222222222},
+      {"age": 0.05000000074505806, "nativeYaw": 1.8157749899217606, "pickedYaw": 1.8157750368118286, "expectedPixelX": 57.43629304543131, "pixelX": 57.443396226415096}
+    ],
+    "pageErrors": []
+  },
+  "integratedReload": {
+    "scope": "Public checkpoint v4, two Sabana 712 villages, Hosted simulation and original Farm23 rig on the remote Draw. The saved heading coincides with the first leg in this fixture; the pixel probe covers a different initial yaw.",
+    "heldReadyMs": 150,
+    "worker": "worker-4",
+    "firstDraw": {"ticket": 2, "sequence": 58, "age": 0, "elapsed": 1.5500000000000012, "body": 1},
+    "poseX": [60.27, 60.378],
+    "heading": 1.5707963267948966,
+    "polygonOwnersPreserved": true,
+    "drawsAtDrain": 309,
+    "errors": []
+  },
+  "cpu": {
+    "passed": 187,
+    "failed": 0,
+    "skipped": 0,
+    "scope": "The eight previously failing Farm parity cases, held and recovered Farm sources, motion and terrain support, authored rigs, shared chunk publication and native village purchases. The positive age inside the numerical position margin uses the travel yaw even when its sampled position time is zero."
+  },
+  "evidenceSha256": {
+    "farm-yaw-pixels.result.json": "2cd932dacafc452fe624ccddc3e2a0fd7046f626cc92e28c6796be3d3a753df3",
+    "farm-yaw-pixels.mjs": "992c8e88193526e7eca4f3c63d4eda17aea45f1ff42245d677dafd5630b980b1",
+    "farm-yaw-pixels-page.mjs": "50f6d00b54c33e474189d705d2f4bd4dcab93387d6307e122c2130a9b8d8e2d5",
+    "farm-origin-yaw-cold-nvidia.json": "aa0e2227bf8362a2eb032e19e5552b22a0ef972b5a3ca5e41d6322e3911d5750",
+    "native-farm-origin-yaw-focus.tap": "2fac683abeda3d118218a791bfa15917c00b696d15cdb63a51dfd54f4fdadae4",
+    "native-farm-origin-yaw-recovery.tap": "46b3400e321d12c99c354b82bd1f023b0af043048d596ac40e6f4da15919cd12",
+    "native-farm-origin-yaw-regression.tap": "fb7527e8b252bfab4016d58e01cb47c9c775fd93377a168346efda36a65b8fc8"
+  }
+}

@@ -6,7 +6,7 @@ import {NATIVE_STOP_POSE_FIELDS} from '../world/native-worker-route-stop-codec.j
 import {copyNativeStoppedBodySelector} from './native-stopped-clock.js';
 import {sameNativeIdleStrollReference,nativeIdleStrollSuccessor} from '../world/native-idle-stroll.js';
 import {nativeWorkerRouteRecoveryProfile} from '../world/native-worker-route-recovery.js';
-import {nativeFarmArrivalRouteSuccessor,sameNativeFarmArrivalRouteReference} from '../world/native-farm-arrival-route.js';
+import {nativeFarmArrivalRouteSuccessor,nativeFarmArrivalSourcePose,sameNativeFarmArrivalRouteReference} from '../world/native-farm-arrival-route.js';
 import {nativeHomeRouteSuccessor} from '../world/native-home-route.js';
 import {nativeTaskConsequenceSuccessor} from '../world/native-task-consequence.js';
 import {nativeClockResourceEnd} from './native-clock-resource-end.js';
@@ -73,8 +73,8 @@ export function createRecoveredWorkerRouteGpuMotion({resources,support,recoveryC
   const profile = nativeWorkerRouteRecoveryProfile(resources?.kind);
   const source = profile.copyResources(resources,recoveryCut);
   if (!support?.valid()) throw Error('Recovered worker corridor is not resident');
-  const {nativeRoute, ...table} = prepareNativeRouteGpuTable(support);
   const binding = source[profile.bindingField],ref=binding.reference;
+  const {nativeRoute, ...table} = prepareNativeRouteGpuTable(support,profile.kind===23?nativeFarmArrivalSourcePose(ref).yaw:undefined);
   if (nativeRoute.assignmentSequence !== binding.assignmentSequence) {
     throw Error('Recovered worker route assignment changed');
   }
@@ -101,7 +101,8 @@ function createMotion({actorId,support,anchorYaw=0,heightOffset=0,anchorPosition
   // at native knots. 15 bisections cover every supported 16385-row resource.
   Loop(15,()=>{If(low.lessThan(high),()=>{const middle=low.add(high).div(int(2)).toVar();If(load(middle,0).x.lessThanEqual(time),()=>{low.assign(middle.add(1));}).Else(()=>{high.assign(middle);});});});
   const index=low.sub(int(1)).max(int(0)).toVar(),next=index.add(int(1)).min(int(parameters.x).sub(1)).toVar(),a=load(index,0).toVar(),b=load(next,0).toVar(),span=b.x.sub(a.x),fraction=clamp(time.sub(a.x).div(span.max(1e-30)),float(0),float(1)),from=load(index,1).toVar(),to=load(next,1).toVar(),clips=load(index,2).toVar(),nextClips=load(next,2).toVar(),pose=mix(a.yzw,b.yzw,fraction),phases=mix(clips.yzw,nextClips.yzw,fraction);
-  result.assign(NativeState({pose:vec4(pose,from.z.sub(parameters.w)),phases:vec4(mix(from.y,to.y,fraction),phases),mode:vec4(load(index,3).w,load(index,4).x,clips.x,time)}));
+  const travel=load(index,4).toVar(),yaw=motionClock.equal(0).select(travel.y,from.z);
+  result.assign(NativeState({pose:vec4(pose,yaw.sub(parameters.w)),phases:vec4(mix(from.y,to.y,fraction),phases),mode:vec4(load(index,3).w,travel.x,clips.x,time)}));
   If(heldFlag.greaterThan(1.5),()=>{result.assign(NativeState({pose:vec4(stopValues.x,pose.y,stopValues.z,stopValues.yaw.sub(parameters.w)),phases:vec4(stopValues.phase,stopValues.runPhase,stopValues.walkPhase,stopValues.carryPhase),mode:vec4(0,0,stopValues.arrived,relativeTime.max(0))}));});
   });return result;
  })();

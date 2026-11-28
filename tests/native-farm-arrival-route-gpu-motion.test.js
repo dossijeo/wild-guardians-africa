@@ -10,8 +10,8 @@ import {nativeHomeRouteFixture} from './helpers/native-home-route.js';
 import {PROFILES} from '../src/simulation/workforce.js';
 import {createWebGpuTerrainResidency} from '../src/rendering/webgpu-terrain-residency.js';
 import {createConfirmedTerrainSupport} from '../src/rendering/confirmed-terrain-support.js';
-import {createNativeFarmArrivalGpuMotion,createNativeHomeRouteGpuMotion} from '../src/rendering/native-gpu-motion.js';
-import {prepareNativeFarmArrivalGpuTable} from '../src/rendering/native-route-gpu-table.js';
+import {createNativeFarmArrivalGpuMotion,createNativeHomeRouteGpuMotion,createRecoveredWorkerRouteGpuMotion} from '../src/rendering/native-gpu-motion.js';
+import {prepareNativeFarmArrivalGpuTable,sampleNativeRouteGpuTableRelative} from '../src/rendering/native-route-gpu-table.js';
 import {installRemoteClockBindings} from '../src/rendering/remote-clock-bindings.js';
 import {createWebGpuResourceRegistry} from '../src/rendering/webgpu-resource-registry.js';
 import {createThreadedSpatialWorld} from '../src/world/wild-engine/spatial-thread-runtime.js';
@@ -22,6 +22,29 @@ const prepare=(f,urgent=false)=>{const p=f.planner.prepareNativeFarmArrivalRoute
 
 for(const profile of PROFILES)for(const urgent of [false,true])test(`${profile.id} ${urgent?'running':'walking'} Farm GPU table samples the real native corridor and gait accumulators`,()=>{
  const f=fixture({profile:profile.id,peer:true}),t=terrain(f);let motion;try{const p=prepare(f,urgent),support=t.prepare(p),body=f.body(1);assert(support?.valid());motion=createNativeFarmArrivalGpuMotion({actorId:f.worker.id,support,anchorYaw:.3});const metadata=motion.clockNode[Symbol.for('wild-guardians.remote-clock')];assert.deepEqual(metadata.nativeFarmArrival,p.nativeFarmArrival);assert.equal(metadata.nativeHome,undefined);assert.equal(metadata.nativeRoute,undefined);assert.deepEqual(f.body(1),body);assert.equal(f.commit({ticket:p.ticket.ticket}),1);assert.equal(f.planner.nativeGameExecutionState(),1);for(let i=0;i<24;i++){const at=p.startTime+(p.endTime-p.startTime)*i/23;if(at>f.state.elapsed)f.move(at-f.state.elapsed);const native=f.planner.nativeFarmArrivalRouteExecution(f.actor),actual=motion.sample(at);for(const k of ['x','z','runPhase','walkPhase','carryPhase','runRemaining'])close(actual[k],native[k]);close(actual.y,t.residency.surface(actual.x,actual.z),3e-6);close(actual.yawDelta,native.yaw-.3,2e-6);}assert.equal(motion.status().installed.nativeFarmArrival.kind,'native-farm-arrival-route-reference');assert.equal(motion.texture.generateMipmaps,false);assert.equal(f.planner.nativeFarmArrivalRouteExecution(f.actor).arrived,true);assert.equal(f.planner.nativeFarmArrivalRouteExecution(f.actor).currentSpeed,0);assert.equal(f.planner.nativeGameExecutionState(),1);}finally{motion?.dispose();t.close();f.close();}
+});
+
+test('Farm distinguishes a zero-age submit from positive travel even inside the sampling margin, including recovery',()=>{
+ const f=fixture({peer:true}),t=terrain(f);let recovered;
+ try{
+  const proposal=prepare(f),table=prepareNativeFarmArrivalGpuTable(t.prepare(proposal));
+  assert.equal(f.commit({ticket:proposal.ticket.ticket}),1);
+  const held=f.planner.nativeFarmArrivalRouteExecution(f.actor);
+  assert.equal(held.yaw,proposal.sourceRequest.pose.yaw);
+  const nativeRoute=held.nativeRoute,binding=held.binding,worldBoundary=binding.reference.worldBoundary;
+  const presentation={...f.planner.captureNativeRoutePresentation(nativeRoute.routeHandle),worldBoundary};
+  const support=t.support.prepareNativeRoute(presentation,{terrainManifest:t.manifest});
+  recovered=createRecoveredWorkerRouteGpuMotion({actorId:f.worker.id,support,
+   resources:{version:1,kind:23,phase:'committed',worldBoundary,nativeRoute,nativeFarmArrivalBinding:binding,presentation}});
+  assert.equal(sampleNativeRouteGpuTableRelative(table,0).yaw,Math.fround(held.yaw));
+  assert.equal(recovered.sample(proposal.startTime).yaw,Math.fround(held.yaw));
+  const age=2**-22;f.move(age);
+  const moving=f.planner.nativeFarmArrivalRouteExecution(f.actor),sample=sampleNativeRouteGpuTableRelative(table,age);
+  assert.notEqual(moving.yaw,held.yaw);
+  assert.equal(sample.relativeTime,0);
+  assert.equal(sample.yaw,Math.fround(moving.yaw));
+  assert.equal(recovered.sample(proposal.startTime+age).yaw,Math.fround(moving.yaw));
+ }finally{recovered?.dispose();t.close();f.close();}
 });
 
 test('Farm revalidation retains the same texture/uniform/buffer/registry entry and unchanged relative data needs no upload',()=>{
