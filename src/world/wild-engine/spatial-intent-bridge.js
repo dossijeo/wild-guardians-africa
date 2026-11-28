@@ -868,7 +868,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       recoveryKind===26||recoveryKind===27?recoveredWorkerRoute.proof.reference.actorId:null;
     const pendingAnimalCrop=readPendingAnimalCrop(true,recoveredAnimal);
     const restoredRefugeReturn=restoredRefuge?.raid===owningState?.raid?restoredRefuge?.declaration:null;
-    const restoredFlight=(raidFlight?.cold||recoveredWorkerRoute?.pendingFlight?.worldBoundary)&&pendingAnimalCrop?.requestSequence===raidFlight.requestSequence?{
+    const recoveredFlightHome=recoveryKind===18&&recoveredWorkerRoute.proof.reference.sourceRequest?.raidSpawnSequence;
+    const restoredFlight=(raidFlight?.cold||recoveredFlightHome||recoveredWorkerRoute?.pendingFlight?.worldBoundary)&&
+      pendingAnimalCrop?.requestSequence===raidFlight.requestSequence?{
       version:1,workerActor:raidFlight.birth.workerActor,animalActor:pendingAnimalCrop.actorId,
       raidSpawnSequence:raidFlight.event}:null;
     return {...(recoveredWorkerRoute?{recoveredWorkerRoute}:{}),...(pendingAnimalCrop?{pendingAnimalCrop}:{}),
@@ -1720,10 +1722,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     return pending;
   }
   function nativeRestoredFlightMotion(){
-    const f=raidFlight,game=owningState,animal=f?.animal,worker=f?.cold&&nativeRaidFlightMember(game,animal);
+    const f=raidFlight,game=owningState,animal=f?.animal;
+    if(!f?.cold&&!f?.movingHomeWorld)return null;
+    const worker=nativeRaidFlightMember(game,animal);
     if(worker?.nativeRouteAdmission!=='native-home')return null;
     const home=nativeHomeRouteExecution(worker.id),pending=restoredFlightAnimalPending();
     if(!pending||!home||home.arrived||home.bodyId!==f.workerBody||home.executedThrough!==game.elapsed||
+       !f.cold&&!home.binding.reference.sourceRequest?.homeFlightSourceSequence||
        !sameNativeWorldBoundary(nativeWorldBoundary(),home.binding.reference.worldBoundary)||
        home.yaw!==worker.heading||home.running!==worker.running||
        ['x','z','runPhase','walkPhase','carryPhase','runRemaining'].some(key=>home[key]!==worker[key]))return null;

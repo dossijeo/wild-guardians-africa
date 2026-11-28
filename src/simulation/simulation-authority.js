@@ -1734,7 +1734,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         }else{
           const pair=planner.nativeRaidFlightRecoveryExecutions(kind);
           if(pair)return {version:2,members:pair.map(({actorId},i)=>({kind:i===0?18:kind,actorId}))};
-          const waiting=savedFlight&&planner.nativeRestoredFlightMotion();
+          const waiting=(savedFlight||canyonFlight)&&planner.nativeRestoredFlightMotion();
           if(waiting)return {kind:18,actorId:waiting.home.actorId};
           if((savedFlight||canyonFlight)&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
         }
@@ -1792,7 +1792,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(route.version!==2){
       const execution=recoveryExecution(route);
       if(route.kind===18&&execution?.binding.reference.sourceRequest?.raidSpawnSequence){
-        const waiting=savedFlight&&planner.nativeRestoredFlightMotion();
+        const waiting=planner.nativeRestoredFlightMotion();
         return waiting?.home.actorId===route.actorId?{executions:[waiting.home],pendingApproach:waiting.pending}:null;
       }
       return execution?{executions:[execution]}:null;
