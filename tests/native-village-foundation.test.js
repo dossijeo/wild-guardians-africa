@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {setImmediate as yieldTask} from 'node:timers/promises';
 import {MessageChannel} from 'node:worker_threads';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {prepareFreshWorkerBootstrapFromOptions} from '../src/simulation/fresh-worker-bootstrap.js';
 import {createTerrainPublication} from '../src/simulation/terrain-publication.js';
@@ -249,12 +250,13 @@ for(const {biome,cold,site,missingKey,moving,seed=712,wadingBounds} of [
         assert.equal(arrived.centerId,after.workers[0].centerId);
       }
 
-      after.workerNativeAuthorityCheckpoint=final.nativeAuthorityCheckpoint;
-      after.workerRaidWaitBindings=final.raidWaitBindings;
-      const options=savedNativeAuthorityOptions(serialize(after));
+      const disk=prepareWorkerCheckpoint(final,{slotId:after.slotId,policy:{nativeAuthority:true},savedAt:0});
+      assert.ok(disk.saved);
+      assert.deepEqual(disk.state.ledger,after.ledger);
+      const options=savedNativeAuthorityOptions(serialize(disk.state));
       let restoredBinding,release;
       const hold=new Promise(resolve=>{release=resolve;});
-      const restored=await nativeProductionAuthority(after,{...options,onReady(record){
+      const restored=await nativeProductionAuthority(disk.state,{...options,onReady(record){
         if(record.kind==='farm-arrival')return hold;
       },onCommit(record,data){
         if(record.kind==='farm-arrival')restoredBinding=data.nativeFarmArrivalBinding;
