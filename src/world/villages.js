@@ -3,6 +3,7 @@ import {TerrainField,canyonFrame} from './terrain.js';
 import {villageTerrainSite} from './settlement-terrain.js';
 import {centerFootprint,centerServicePoint} from './centers.js';
 import {footprintsOverlap} from './footprints.js';
+import {SpatialChunkUnavailable} from './wild-engine/spatial-navigation-movement.js';
 function resetProvisionalNavigation(nav){
   // Village search temporarily replaces terrain, suppressions and buildings.
   // A sector sampled for one candidate must never survive into the next one.
@@ -15,13 +16,25 @@ export function nearestVillageRoute(nav,departure,villages){
   const candidates=villages.map(v=>({v,lower:distance(departure,v.entry??v)}));
   candidates.sort((a,b)=>a.lower-b.lower||a.v.id.localeCompare(b.v.id));
   let best=null;
+  const unresolved=[];
+  const farther=(lower,length)=>lower>length+1e-8*Math.max(1,lower,length);
   for(const {v,lower} of candidates){
     // Straight-line distance is a lower bound, never a substitute for routing.
     // Keep numerical ties eligible so the stable ID tie-break is preserved.
-    if(best&&lower>best.length+1e-8*Math.max(1,lower,best.length))break;
-    const route=nav.path(departure,v.entry??v,.28,null,true);if(!route)continue;
+    if(best&&farther(lower,best.length))break;
+    let route;
+    try{route=nav.path(departure,v.entry??v,.28,null,true);}
+    catch(error){
+      if(!(error instanceof SpatialChunkUnavailable))throw error;
+      unresolved.push({lower,error});continue;
+    }
+    if(!route)continue;
     const length=route.reduce((sum,p,i)=>sum+distance(p,i?route[i-1]:departure),0);
     if(!best||length<best.length||length===best.length&&v.id.localeCompare(best.v.id)<0)best={v,route,length};
+  }
+  for(const {lower,error} of unresolved){
+    if(best&&(farther(lower,best.length)||nav.workerRouteFrontierBeyond?.(error,best.length)))continue;
+    throw error;
   }
   return best;
 }

@@ -21,7 +21,7 @@ import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaig
 const load = path => readFileSync(new URL(path, import.meta.url));
 const module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
 
-for(const {biome,cold,site,missingKey,moving,seed=712,wadingBounds} of [
+for(const {biome,cold,site,missingKey,moving,seed=712,wadingBounds,competitiveFrontier} of [
   {biome:'desierto',cold:false,site:[95,44]},
   {biome:'desierto',cold:true,site:[95,44],missingKey:'2,1'},
   {biome:'sabana',cold:false,site:[138,-66]},
@@ -29,8 +29,9 @@ for(const {biome,cold,site,missingKey,moving,seed=712,wadingBounds} of [
   {biome:'volcanes',cold:false,site:[53,30],moving:true},
   {biome:'gran-rio',cold:false,site:[43,-20],moving:true},
   {biome:'gran-canon',cold:false,site:[-121,131],moving:true,wadingBounds:[-216,24,120,216]},
+  {biome:'gran-canon',cold:false,site:[-94,164],moving:true,wadingBounds:[-216,24,120,312],competitiveFrontier:true},
   {biome:'manglares',cold:false,site:[34,-4],moving:true,seed:123,wadingBounds:[-24,-72,168,72]},
-])test(`a paid native village uses the retained batch in ${biome} from ${cold?'cold':'resident'} terrain${moving?' during Farm arrival':''}`, async t => {
+])test(`a paid native village uses the retained batch in ${biome} from ${cold?'cold':'resident'} terrain${moving?' during Farm arrival':''}${competitiveFrontier?' with a noncompetitive frontier':''}`, async t => {
   const payload = JSON.parse(load('../public/content/villages.json')).find(row => row.id === 'mapungubwe');
   const session = 'village-preview-residency';
   const wading=usesWadingWorkerTerrain(biome),inland=biome==='volcanes'||biome==='gran-rio';
@@ -47,7 +48,8 @@ for(const {biome,cold,site,missingKey,moving,seed=712,wadingBounds} of [
     }finally{await opening.dispose();}
   }else ({initial}=await prepareFreshWorkerBootstrapFromOptions(module,
     {seed, biome, culture:payload.id, slotId:session}, payload));
-  const residents=biome==='sabana'||inland?Array.from({length:49},(_,i)=>`${i%7-(inland?1:0)},${Math.floor(i/7)-3}`):initial.chunkKeys;
+  const residents=competitiveFrontier?Array.from({length:42},(_,i)=>`${i%7-4},${Math.floor(i/7)+1}`):
+    biome==='sabana'||inland?Array.from({length:49},(_,i)=>`${i%7-(inland?1:0)},${Math.floor(i/7)-3}`):initial.chunkKeys;
   const {port1, port2} = new MessageChannel();
   const producer = createTerrainPublication({port:port1, session, epoch:session, retainRevisions:true});
   const errors = [],liveTerrain=new Map();
@@ -179,6 +181,10 @@ for(const {biome,cold,site,missingKey,moving,seed=712,wadingBounds} of [
     assert.equal(final.nativeAuthorityCheckpoint.version,4);
     const before=deserialize(pristine.snapshot),after=deserialize(final.snapshot);
     assert.equal(after.villages.length,before.villages.length+1);
+    if(competitiveFrontier){
+      assert.deepEqual(after.villages.at(-1).entry,{x:-94,z:164});
+      assert.equal(after.structures[0].villageId,before.villages[0].id);
+    }
     assert.equal(BigInt(before.ledger.balance.n)-BigInt(after.ledger.balance.n),50000n);
     if(!moving)assert.equal(before.ledger.balance.n,'199200');
     assert.equal(nativeAfter.settlements.length,nativeBefore.settlements.length+(wading?8:1));
