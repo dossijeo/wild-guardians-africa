@@ -13,9 +13,10 @@ import {copyNativeTaskActionReference,nativeTaskActionActor} from '../world/nati
 import {copyNativeSuspendedBodyReference} from '../world/native-suspended-body-reference.js';
 import {historicalPhysicalActorIds} from '../simulation/worker-historical-physics-isolation.js';
 import {createActorTerrainSampler} from './webgpu-actor-terrain.js';
-import {canWorkerWadeVisually,createWorkerWaterSupport,equivalentWorkerWater,workerWaterCut,workerWaterHeight} from './webgpu-worker-water-support.js';
+import {createWorkerWaterSupport,equivalentWorkerWater,workerWaterCut,workerWaterHeight} from './webgpu-worker-water-support.js';
 import {copyNativeRoutePresentation,NATIVE_ROUTE_PRESENTATION_WIDTH} from '../world/native-route-presentation.js';
 import {SpatialSurfaceView} from '../world/wild-engine/spatial-surface-view.js';
+import {usesWadingWorkerTerrain} from '../world/wild-engine/spatial-movement-profiles.js';
 
 // One geometric kernel certifies heights on the currently visible native
 // triangles. The historical and native-assignment entry points retain separate
@@ -24,7 +25,7 @@ import {SpatialSurfaceView} from '../world/wild-engine/spatial-surface-view.js';
 export function createConfirmedTerrainSupport({residency,biome,maxPieces=16384,maxActors=256,maxSourceSegments=4096,maxNativeSourceSegments=16384,heightTolerance=0.0001}={}){
  if(typeof residency?.get!=='function'||typeof residency?.getVisible!=='function'||typeof residency?.surface!=='function'||typeof residency?.surfaceInChunk!=='function'||typeof residency?.matchesManifest!=='function'||![maxPieces,maxActors,maxSourceSegments,maxNativeSourceSegments].every(value=>Number.isSafeInteger(value)&&value>0)||!Number.isFinite(heightTolerance)||heightTolerance<0)throw TypeError('Invalid confirmed terrain support');
  const cache=new WeakMap(),sampleActorTerrain=createActorTerrainSampler(residency);let closed=false;
- const waterSupport=canWorkerWadeVisually(biome)?createWorkerWaterSupport(residency):null;
+ const waterSupport=usesWadingWorkerTerrain(biome)?createWorkerWaterSupport(residency):null;
  function inspect(mesh,cx,cz,requireVisible=true){
   if(!mesh?.isMesh||!mesh.parent||mesh.isSkinnedMesh||mesh.morphTargetInfluences||!mesh.geometry?.isBufferGeometry||Array.isArray(mesh.material))return null;if(requireVisible)for(let node=mesh;node;node=node.parent)if(node.visible===false)return null;const material=mesh.material;if(!material||material.visible===false||material.positionNode||material.vertexNode||material.displacementMap||material.transparent||material.opacity!==1||material.alphaTest>0||material.clippingPlanes?.length)return null;
   const positions=mesh.geometry.getAttribute('position'),index=mesh.geometry.index;if(!positions||positions.itemSize!==3||positions.count!==49*49||!(positions.array instanceof Float32Array)||!(index?.array instanceof Uint16Array||index?.array instanceof Uint32Array)||index.count!==48*48*6||mesh.geometry.drawRange.start!==0||mesh.geometry.drawRange.count<index.count)return null;

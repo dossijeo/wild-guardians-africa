@@ -30,7 +30,7 @@ import {createNativeResourcePreparationConnection} from './native-resource-prepa
 import {createNativeIntentProduction} from './native-intent-production.js';
 import {createSpatialDynamicBodies} from '../world/wild-engine/spatial-dynamic-bodies.js';
 import {createSpatialGateIntents} from '../world/wild-engine/spatial-gate-intents.js';
-import {WORKER_SPATIAL_PROFILE,usesInlandRiverTerrain} from '../world/wild-engine/spatial-movement-profiles.js';
+import {WORKER_SPATIAL_PROFILE,usesInlandRiverTerrain,usesWadingWorkerTerrain} from '../world/wild-engine/spatial-movement-profiles.js';
 import {createTutorialGuideRevision} from './tutorial-guide-revision.js';
 import {captureMudInputs} from './mud-terrain-input.js';
 import {captureSpatialFarState} from '../world/wild-engine/spatial-far-state.js';
@@ -187,7 +187,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   if(restoringRefugeMotors&&!savedRaidRoute)throw Error('Saved refuge motors require a moving animal corridor');
   // Home19 and Dawn can both leave the authority without a live body. Restore
   // its clock and registry before the next raid or hiring request is emitted.
-  const inactiveNativeRoster=nativeWorkerLifecycle&&(game.biome==='desierto'||usesInlandRiverTerrain(game.biome))&&!restoringPhysics&&
+  const inactiveNativeRoster=nativeWorkerLifecycle&&
+    (game.biome==='desierto'||usesInlandRiverTerrain(game.biome)||usesWadingWorkerTerrain(game.biome))&&!restoringPhysics&&
     (game.workers.length===0||savedWorkerLifecycle===1&&game.workers.every(worker=>worker.status==='home'));
   const nativeRosterSupported=(nativeRestoration||inactiveNativeRoster||savedFlight)&&(!game.raid||savedRaidAnimal)&&nativeGateOwners.every(s=>s.kind==='wall'&&s.status==='intact'&&Number.isFinite(s.maxHp)&&s.hp>0&&s.hp<=s.maxHp&&nativeGateModelId(s.material))&&game.workers.every(worker=>nativeMarkers.has(worker.nativeRouteAdmission)||worker.status==='home'||worker===savedFlight?.worker);
  if(nativeWorkerLifecycle&&!nativeRosterSupported)throw Error('Native worker lifecycle cannot bootstrap this roster');

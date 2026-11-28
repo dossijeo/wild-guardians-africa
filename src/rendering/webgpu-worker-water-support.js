@@ -2,10 +2,6 @@ const EDGE_EPSILON=1e-9;
 const waterByMesh=new WeakMap();
 const dry=Object.freeze({floor:-Infinity,positions:null});
 
-export function canWorkerWadeVisually(biome){
- return biome==='manglares'||biome==='gran-canon';
-}
-
 // Soil and water are owned by the same terrain publication. Keep the water
 // triangles in local coordinates, with the same translation as the soil.
 export function createWorkerWaterSupport(residency){
