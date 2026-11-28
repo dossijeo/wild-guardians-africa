@@ -1726,7 +1726,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         const approach=animal.status!=='retreating',fall=planner.nativeEncounterFallRecovery(approach?'center':'retreat');
         if(fall)return {version:2,encounter:approach?'approach':'retreat',members:[{kind:26,actorId:fall.execution.actorId}]};
       }
-      if(mixedFlight||savedFlight){
+      const canyonFlight=!workersAtRefuge&&nativeWorkerLifecycle&&game.biome==='gran-canon'&&game.raid.daytime===false;
+      if(mixedFlight||savedFlight||canyonFlight){
         if(workersAtRefuge){
           const sheltered=planner.nativeRefugeCropRecovery(kind);
           if(sheltered)return {version:2,refuge:true,members:[{kind,actorId:sheltered.execution.actorId}]};
