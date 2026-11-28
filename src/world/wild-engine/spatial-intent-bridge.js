@@ -59,7 +59,7 @@ import {nativeIdleStrollLiveState,nativeIdleStrollSavedState,nativeIdleStrollShi
 import {BALANCE} from '../../simulation/balance.js';
 import {activeCrops} from '../../simulation/active-crops.js';
 import {workerEntityLookup} from '../../simulation/worker-entity-lookup.js';
-import {ANIMAL_SPATIAL_PROFILES} from './spatial-movement-profiles.js';
+import {ANIMAL_SPATIAL_PROFILES,usesInlandRiverTerrain} from './spatial-movement-profiles.js';
 import {targetReservationKey} from '../../simulation/raid-target-reservations.js';
 import {actorBlockers} from '../../simulation/actor-motion.js';
 import {wallCollisionFrame} from '../wall-collision-frame.js';
@@ -3939,7 +3939,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       if(status===-2)throw Error('Saved Farm gate program differs from its reconstructed corridor');
       return status;
     }
-    const stage=(nativeWorkerLifecycle||qualifyFarmFlee)&&wasm.spatial_world_biome()===0?wasm.nav_farm_arrival_route_proposal_stage_savanna:wasm.nav_farm_arrival_route_proposal_stage;
+    const inland=nativeWorkerLifecycle?usesInlandRiverTerrain(owningState?.biome):qualifyFarmFlee&&owningState?.biome==='sabana';
+    const stage=inland?wasm.nav_farm_arrival_route_proposal_stage_savanna:wasm.nav_farm_arrival_route_proposal_stage;
     return stage(actor,sessionId,sequence,flags);
   };
   const prepareNativeFarmArrivalRouteProposal=(value,{urgent=false}={})=>{

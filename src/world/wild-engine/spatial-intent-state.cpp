@@ -64,6 +64,10 @@ int spatial_world_biome();
 }
 
 namespace {
+bool usesInlandWorkerProof(){
+  const int biome=spatial_world_biome();
+  return biome==0||biome==2||biome==3;
+}
 constexpr int changeWidth=10,resultWidth=8,maxChangeBatch=4096;
 constexpr int intentProtocolVersion=2,intentChangeWidth=15;
 enum class IntentEvent:int {RouteAssigned=1,RouteInvalidated=2,RouteReplaced=3,

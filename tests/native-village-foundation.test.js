@@ -22,12 +22,15 @@ for(const {biome,cold,site,missingKey,moving} of [
   {biome:'desierto',cold:true,site:[95,44],missingKey:'2,1'},
   {biome:'sabana',cold:false,site:[138,-66]},
   {biome:'sabana',cold:false,site:[138,-66],moving:true},
+  {biome:'volcanes',cold:false,site:[53,30],moving:true},
+  {biome:'gran-rio',cold:false,site:[43,-20],moving:true},
 ])test(`a paid native village uses the retained batch in ${biome} from ${cold?'cold':'resident'} terrain${moving?' during Farm arrival':''}`, async () => {
   const payload = JSON.parse(load('../public/content/villages.json')).find(row => row.id === 'mapungubwe');
   const session = 'village-preview-residency';
   const {initial} = await prepareFreshWorkerBootstrapFromOptions(module,
     {seed:712, biome, culture:payload.id, slotId:session}, payload);
-  const residents=biome==='sabana'?Array.from({length:49},(_,i)=>`${i%7},${Math.floor(i/7)-3}`):initial.chunkKeys;
+  const inland=biome==='volcanes'||biome==='gran-rio';
+  const residents=biome==='sabana'||inland?Array.from({length:49},(_,i)=>`${i%7-(inland?1:0)},${Math.floor(i/7)-3}`):initial.chunkKeys;
   const {port1, port2} = new MessageChannel();
   const producer = createTerrainPublication({port:port1, session, epoch:session, retainRevisions:true});
   const errors = [],liveTerrain=new Map();
@@ -86,7 +89,8 @@ for(const {biome,cold,site,missingKey,moving} of [
     producer.commit(0);
     await authority.attach();
     await publish(1, state.elapsed);
-    await command({kind:'setNavigationView',view:biome==='sabana'?{...initial.navigationView,bounds:[-24,-120,300,168]}:initial.navigationView});
+    const bounds=inland?[-72,-168,264,168]:biome==='sabana'?[-24,-120,300,168]:initial.navigationView.bounds;
+    await command({kind:'setNavigationView',view:{...initial.navigationView,bounds}});
     for (let i=0; i<26; i++) await command({kind:'advance', seconds:.05, steps:1, nightFastForward:false});
     const placement = {kind:'placeStructure', id:'village-query-source-center',
       structure:{kind:'center', x:83.00000011278749, z:2.0645394727125677e-7, yaw:0}};
@@ -112,7 +116,7 @@ for(const {biome,cold,site,missingKey,moving} of [
     assert.equal(draft.value.valid,true,draft.rejection??draft.value.reason);
     assert.equal(draft.value.cost,50000);
     if(biome==='desierto')assert.deepEqual(draft.value.suppress,['spatial:2:20:6','spatial:5:1:0']);
-    else assert.equal(draft.value.suppress.length,41);
+    else if(biome==='sabana')assert.equal(draft.value.suppress.length,41);
     assert.equal(draft.snapshot,pristine.snapshot);
     const id='qualify-native-postgame-village';
     const purchase={kind:'foundVillage',id,...commandSource};
@@ -160,7 +164,7 @@ for(const {biome,cold,site,missingKey,moving} of [
     assert.equal(nativeAfter.settlements.length,nativeBefore.settlements.length+1);
     assert.equal(nativeAfter.polygons.length,nativeBefore.polygons.length+8);
     assert.equal(nativeAfter.removedProps.length,nativeBefore.removedProps.length+draft.value.suppress.length);
-    if(biome==='sabana'){
+    if(biome!=='desierto'){
       const canonical=createSpatialGameSession(module,after,{nativeBootstrap:final.nativeAuthorityCheckpoint,loaded:()=>new Map(),onData(){}});
       try{
         for(const key of final.nativeAuthorityCheckpoint.chunkKeys){
@@ -171,10 +175,10 @@ for(const {biome,cold,site,missingKey,moving} of [
         for(const {cx,cz} of receipt.chunks){
           assert.ok(canonical.core.selectChunk(cx,cz)>=0);
           const expected=canonical.core.chunkPayload(),{terrainRevision,...live}=liveTerrain.get(`${cx},${cz}`);
-          assert.deepEqual(live,expected,`prepared Savanna chunk ${cx},${cz} differs from canonical rebuild`);
+          assert.deepEqual(live,expected,`prepared chunk ${cx},${cz} differs from canonical rebuild`);
           if(expected.water?.length)waterRegions++;
         }
-        assert(waterRegions>0,'the acquired batch must include its real water surfaces');
+        if(!inland)assert(waterRegions>0,'the acquired batch must include its real water surfaces');
       }finally{canonical.dispose();}
     }
     const duplicate=await command(purchase);
@@ -196,6 +200,17 @@ for(const {biome,cold,site,missingKey,moving} of [
       assert.ok(advanced.x>after.workers[0].x);
       assert.ok(advanced.walkPhase>after.workers[0].walkPhase);
       assert.equal(authority.records.filter(record=>record.kind==='farm-arrival').length,1);
+
+      if(inland){
+        let arrived=advanced;
+        for(let i=0;i<85&&arrived.nativeRouteAdmission!=='native-idle';i++){
+          const next=await command({kind:'advance',seconds:.5,steps:1,nightFastForward:false,...terrain});
+          arrived=deserialize(next.snapshot).workers[0];
+        }
+        assert.equal(arrived.nativeRouteAdmission,'native-idle');
+        assert.equal(arrived.id,after.workers[0].id);
+        assert.equal(arrived.centerId,after.workers[0].centerId);
+      }
 
       after.workerNativeAuthorityCheckpoint=final.nativeAuthorityCheckpoint;
       after.workerRaidWaitBindings=final.raidWaitBindings;

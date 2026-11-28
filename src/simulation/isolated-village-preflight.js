@@ -14,7 +14,14 @@ function withVillageResidency(module,snapshot,chunkKeys,command,{bounds=null,max
   const state=readState(snapshot),loaded=new Map(),session=createSpatialGameSession(module,state,{nativeBootstrap,
    loaded:()=>loaded,onData:data=>loaded.set(`${data.cx},${data.cz}`,data)});
   try{
-   for(const key of keys){if(typeof key!=='string'||!/^(-?\d+),(-?\d+)$/.test(key))throw TypeError('Invalid chunk key');const [cx,cz]=key.split(',').map(Number);if(!Number.isSafeInteger(cx)||!Number.isSafeInteger(cz)||cx<-2147483648||cx>2147483647||cz<-2147483648||cz>2147483647||`${cx},${cz}`!==key)throw TypeError('Invalid chunk coordinates');if(session.core.selectChunk(cx,cz)<0&&session.core.addChunk(cx,cz)<0)throw Error('Could not add isolated chunk '+key);loaded.set(key,{...session.core.chunkPayload(),terrainRevision:0});}
+   for(const key of keys){
+    if(typeof key!=='string'||!/^(-?\d+),(-?\d+)$/.test(key))throw TypeError('Invalid chunk key');
+    const [cx,cz]=key.split(',').map(Number);
+    if(!Number.isSafeInteger(cx)||!Number.isSafeInteger(cz)||cx<-2147483648||cx>2147483647||
+       cz<-2147483648||cz>2147483647||`${cx},${cz}`!==key)throw TypeError('Invalid chunk coordinates');
+    if(session.core.selectChunk(cx,cz)<0&&session.core.addChunk(cx,cz)<0)throw Error('Could not add isolated chunk '+key);
+    session.stream.onData(session.core.chunkPayload());
+   }
    const nav=createSpatialNavigationMovement(session,state);if(bounds!==null)nav.setActiveBounds(bounds);
    return inspect(state,nav,added,keys,session);
   }catch(error){

@@ -1,0 +1,78 @@
+{
+  "integrationBase": "d1892638811172348686aacbb7bc876bd4f3eaa2",
+  "seed": 712,
+  "culture": "mapungubwe",
+  "scope": "Explicit nativeWorkerLifecycle in the postgame. The browser ran the Hosted authority, Surface and NVIDIA Turing Draw. The positive purchases start with an empty roster and an existing paid center. Hiring and Farm23 follow the purchase.",
+  "wasmSha256": {
+    "standalone": "1c304858caee328545a7fd1ddb50efbe3a7302fde83380fe1beb010b5df1779c",
+    "threaded": "942523f1f7e01e2bf0a5ac52d506e87c8a07728ca307fba4f09ac28e832e5e2e"
+  },
+  "nativePreparation": {
+    "residency": "The isolated preview publishes resident chunk data through the session terrain revision owner. The old draft could report the already resident (1, 0) chunk as missing after the original village changed its revision.",
+    "movingFarm": "Both integration controls acquire Farm23, compare acquired terrain against an independent rebuild, reject an aborted and a duplicate foundation, continue to native-idle and restore the moving worker from the version 4 save. This control uses a deterministic Draw queue with a doubled graphical batch."
+  },
+  "regression": {
+    "selection": {"passed": 143, "failed": 1, "skipped": 0},
+    "baselineFailure": "The Savanna Stop24 fixture requests nonresident terrain without its owner on the original branch. Once its view is resident, placing the crop before hiring selects Task14 directly under the current rules.",
+    "fixtureFix": "dd2a3cf5e",
+    "focusedWithCorrectedFixture": {"basePassed": 1, "candidatePassed": 1, "failed": 0}
+  },
+  "hardware": {
+    "heldReadyMs": 250,
+    "elapsed": 1.300000000000001,
+    "purchaseTicket": 1,
+    "before": {"balance": "199200", "villages": 1},
+    "after": {"balance": "149200", "villages": 2, "foundedEvents": 1, "duplicateApplied": false, "checkpointVersion": 4},
+    "runtimeErrors": [],
+    "browserConsole": ["One HTTP 404 diagnostic per run"],
+    "volcanes": {
+      "site": [53, 30],
+      "terrainRegions": 14,
+      "villageMeshes": 10,
+      "drawSequence": 61,
+      "pick": {"entityId": "village-3", "point": [38.43081751898859, 9.390818504085985, 27.096632204867205]},
+      "laterFarm": {"ticket": 3, "drawSequence": 65, "body": 1, "age": 0.2499999850988388},
+      "drawsAtDrain": 455
+    },
+    "gran-rio": {
+      "site": [43, -20],
+      "terrainRegions": 13,
+      "villageMeshes": 10,
+      "drawSequence": 67,
+      "pick": {"entityId": "village-3", "point": [28.28811777555942, 8.49450678177, -22.893607016560722]},
+      "laterFarm": {"ticket": 3, "drawSequence": 71, "body": 1, "age": 0.2499999850988388},
+      "drawsAtDrain": 421
+    }
+  },
+  "overlappingSupport": {
+    "outcome": "Surface rejects the preparation before READY when the acquired Farm23 still depends on terrain replaced by these same placements. The prior village and balance after hiring are retained. The graphical reassociation of a route with replacement support remains open.",
+    "balanceAfterRejection": "199170",
+    "villagesAfterRejection": 1,
+    "volcanes": {"sequence": 83, "elapsed": 5.199999999999969},
+    "gran-rio": {"sequence": 85, "elapsed": 5.299999999999967},
+    "geometryDiagnostic": {
+      "chunks": [[1, 0], [2, 0]],
+      "changedHeightsVolcanes": [351, 18],
+      "changedHeightsGranRio": [478, 0],
+      "maskChangedInAllFourChunks": true,
+      "unchangedHeightStrip": {"x": [59, 89], "z": [-4, 4]},
+      "scope": "Independent reconstruction from the positive checkpoint. The sampled grid strip compares heights only and does not authorize retention of an admitted path."
+    }
+  },
+  "evidenceSha256": {
+    "native-village-volcanes-reference.json": "3fbf9ffc4c0a9e44f51afc8ae47171b3298fcc559c28c253aea093d7c2bc373d",
+    "native-village-gran-rio-reference.json": "fb9eb68550f4bbd4b1ea6a6baca4a08195bf9f98709f21f927f84e98e333f6a7",
+    "native-village-volcanes-before-hiring-nvidia.json": "d905ec617e21d29401d203f4c6dee37ff48f6f7be53d468f3d4cb2156642f4da",
+    "native-village-gran-rio-before-hiring-nvidia.json": "c3e8c7a020b1b34b6a7d9810d78312a7b26bf5da30b0004075576ca68ab7ad76",
+    "native-village-volcanes-overlapping-support.json": "a68dd49c9b148af6122a796eaa5cd266b80d2a60c49b6761287e6e450f936a26",
+    "native-village-gran-rio-overlapping-support.json": "185c65e1684a1189de16f718e27ab2d0480b0180f2f454247a8010b6d27905f4",
+    "qualify-inland-village-nvidia.mjs": "63da28ceed7cd777f41fbf27abd49b92e9b2a4a2feb61a6d551a5ef71f52dc3d",
+    "inland-village-nvidia-page.mjs": "78e900011a4d84ee069cdef1869cbdda243179ace798a765dd2e0c261fd443ef",
+    "inland-support-delta.mjs": "d55595387e9fd4686d80081a3407a59a3450192d0c489d259cb60954cdbbdba7",
+    "inland-support-delta.log": "5190b7cb7cdb4e217be1a37322860353b6e96f985eb57fdb16216f5e29a5940d",
+    "native-inland-foundation-final.tap": "7c5eddcbc84780d80df03f8aff67f4c8c602b3d08c77532be207c3daf04e58d0",
+    "native-inland-existing-red-baseline.tap": "2790a0ddba9ef78726472e74ef169e4b92479f82530c9086e787069b68a99d5c",
+    "native-inland-resident-stop24.tap": "fe30ebd5c1f8e29d65c9d4248751d6b96cbb05fdd5ba112ed316e1e5c57b109c",
+    "native-inland-village-continuation.tap": "e8f9f1eff3837519ff894ffff0bddd31aa2aae92707e4762a9ffd6c4f63c9fe8"
+  }
+}

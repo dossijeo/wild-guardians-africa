@@ -236,7 +236,7 @@ static void clearOpposedFarmEgress(IntentState& s,const ActiveIntent& intent,Pen
 }
 static int stageFarmArrivalRoute(double actor,double session,double sourceSequence,double urgent,bool savannaWorker=false,
  const std::vector<double>* coldGateCut=nullptr){
- if(savannaWorker&&spatial_world_biome()!=0)return -2;
+ if(savannaWorker&&!usesInlandWorkerProof())return -2;
  auto& s=state();if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
  if(!integer(actor)||session!=double(s.session)||!integer(sourceSequence)||(urgent!=0&&urgent!=1))return -1;
  const auto found=s.activeIntents.find(uint64_t(actor));if(found==s.activeIntents.end())return -2;
