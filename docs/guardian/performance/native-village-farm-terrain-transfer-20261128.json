@@ -1,0 +1,61 @@
+{
+  "integrationBase": "cf6eaa298b0910b16ac51a3d0314037b47a2b00b",
+  "scope": "The active Farm23 of one explicitly native worker in the Volcanes and Gran Río 712 postgame checkpoints. The real Hosted authority, Surface and NVIDIA Turing Draw use the existing retained terrain transaction. Other motion owners and terrain that changes the supported path still require their own admission.",
+  "proof": "Both endpoint heights of each piece of the full triangulated route are equal. Chunk seams also preserve samples on the incident triangle and the canonical point owner. The batch captures against that proof, adopts the replacement geometry on the same epoch and restores the former proof if it fails.",
+  "hardware": {
+    "heldReadyMs": 250,
+    "readyConservedGameAndLedger": true,
+    "sameActorId": 4,
+    "sameBodyId": 1,
+    "sameSlot": 0,
+    "sameGeneration": 2,
+    "balance": ["199170", "149170"],
+    "foundedEventsPerRun": 1,
+    "duplicateApplied": false,
+    "checkpointVersion": 4,
+    "runtimeErrors": [],
+    "browserConsole": ["One HTTP 404 diagnostic per run"],
+    "volcanes": {
+      "site": [53, 30],
+      "executionEpoch": 4.8999999999999755,
+      "firstVillageDraw": {"ticket": 3, "sequence": 67, "elapsed": 5.199999999999969, "routeAge": 0.29999998211860657},
+      "continuedRouteAge": 0.5699999928474426,
+      "workerX": [60.32399999999999, 62.80799999999994],
+      "walkPhase": [0.44999999999999046, 3.8999999999999173],
+      "admittedRegions": 14,
+      "villageMeshes": 10,
+      "picked": "village-5",
+      "drawsAtDrain": 442
+    },
+    "gran-rio": {
+      "site": [43, -20],
+      "executionEpoch": 4.749999999999979,
+      "firstVillageDraw": {"ticket": 3, "sequence": 66, "elapsed": 4.999999999999973, "routeAge": 0.2499999850988388},
+      "continuedRouteAge": 0.3399999737739563,
+      "workerX": [60.269999999999996, 62.969999999999935],
+      "walkPhase": [0.374999999999992, 4.124999999999912],
+      "admittedRegions": 14,
+      "villageMeshes": 10,
+      "picked": "village-5",
+      "drawsAtDrain": 414
+    }
+  },
+  "cpu": {
+    "previous": "The equivalent replacement is rejected by the prior mesh-identity check.",
+    "candidate": "The authored rig and real native route survive capture failure, late owner failure and successful replacement on the shared batch. A changed interior height and an edited adopted attribute invalidate support. The test models the Uint16-to-Uint32 promotion made by the WebGPU backend while compiling the proposed terrain.",
+    "regression": {"passed": 127, "failed": 8, "skipped": 0},
+    "baselineYawDifference": "All eight Farm GPU table cases also fail against the integration base. At source age zero the native executor uses the retained origin yaw, while the GPU table uses the right-hand heading of the first segment. The first difference is yawDelta 1.5157750368118286 versus 0.07."
+  },
+  "evidenceSha256": {
+    "native-village-volcanes-nvidia.json": "8dd41c35ceda095004701087003eafb2799b47422304fd27a42a47c4555282a5",
+    "native-village-gran-rio-nvidia.json": "21dc88e840e5c9461feb3c4313afc611e654394c3ab779b4ca5a41e052afa7aa",
+    "native-village-volcanes-index-promotion-failure.json": "03df7ece0ace141dc4b2eea8b35db16d1d27a034d8e9b840dbd7c32f9a95e21a",
+    "native-village-gran-rio-index-promotion-failure.json": "b172f2cd036700637e11b738e3bfdb5911918b98da380e9afe9873f4a51b10f1",
+    "qualify-inland-village-nvidia.mjs": "8fdfad79adac1352e9c941b0593126a39b0c9f98b5db84a16a3af766dac160c7",
+    "inland-village-nvidia-page.mjs": "78e900011a4d84ee069cdef1869cbdda243179ace798a765dd2e0c261fd443ef",
+    "native-farm-terrain-transfer-focus.tap": "a677da566df6a3acd93a11b3c30b2a8ba3ddcce77c3034e33cab327d83ba8c01",
+    "native-farm-terrain-transfer-base.tap": "531ec4b01b6c586455613ec17a6f6cf1721e8d9123d32207d4eccde5b2171eb0",
+    "native-farm-terrain-transfer-regression.tap": "b697316380d10628848a5fde0925b449ca6df788745e2eb0222cf0861fb14681",
+    "native-farm-terrain-transfer-gpu-baseline.tap": "6a097241ad0eb349d628fb925fb1e20fb520d79fe81e98f05e87de9b64674420"
+  }
+}

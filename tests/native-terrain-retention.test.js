@@ -7,18 +7,20 @@ import {createWebGpuTerrainResidency} from '../src/rendering/webgpu-terrain-resi
 import {createChunkPublicationCoordinator} from '../src/rendering/webgpu-chunk-publication.js';
 import {createWebGpuPipelineAdmission} from '../src/rendering/webgpu-pipeline-admission.js';
 import {prepareWebGpuTemporalTerrain} from '../src/rendering/webgpu-temporal-terrain.js';
+import {createConfirmedTerrainSupport} from '../src/rendering/confirmed-terrain-support.js';
+import {nativeFarmArrivalGraphicsFixture} from './helpers/native-farm-arrival-route-graphics.js';
 
 const module=new WebAssembly.Module(readFileSync(new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
 function payload(){const native=createSpatialWorld(module);native.generate(712,0,0,'savanna');const value=native.chunkPayload();value.instances=Array.from({length:20},()=>[]);return value;}
 async function fixture(options={}){
- const {initialPayload=payload(),initialMudGeometry=null,...residencyOptions}=options;
- const scene=new THREE.Scene(),material=new THREE.MeshBasicMaterial(),published=[],disposed=[],tickets=[];
+ const {initialPayload=payload(),initialMudGeometry=null,scene=new THREE.Scene(),...residencyOptions}=options;
+ const material=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),published=[],disposed=[],tickets=[];
  const admission={prepare(){},async prepareManyAndPublish(){throw Error('unexpected legacy admission');},async prepareTicket(object){tickets.push(object);return {valid:()=>true,validAfterAttach:()=>true};},deferRelease(_object,release){release();}};
  const coordinator=createChunkPublicationCoordinator({admission}),residency=createWebGpuTerrainResidency({scene,material,waterMaterial:material,mudMaterial:material,pipelineAdmission:admission,coordinator,onPublished:(_key,id)=>published.push(id),...residencyOptions});
  const first=residency.prepareRevision(initialPayload,1,'e',{publicationOrder:1,mudGeometry:initialMudGeometry,mudPrepared:!!initialMudGeometry}),part=first.participant();part.activate();part.attach();const result=part.finalize();result.retire();result.notify();
  const mesh=residency.get(0,0);mesh.geometry.addEventListener('dispose',()=>disposed.push(mesh.geometry));
  let props=null,failFinalize=false,order=1;
- const biome={ready:Promise.resolve(true),requestSlots:async()=>{},prepareRevision(p,revision,_metadata,opts){const group=new THREE.Group(),old=props;let attached=false,finalized=false;return {abort(){group.removeFromParent();},participant(){return {key:'0,0',epoch:'e',revision,publicationOrder:opts.publicationOrder,side:'biome',object:group,signal:new AbortController().signal,eventRoots:()=>[group],activate:()=>true,attach(){scene.add(group);attached=true;},rollback(){if(attached)group.removeFromParent();},finalize(){props=group;finalized=true;if(failFinalize)throw Error('props finalization failed');return {retire(){old?.removeFromParent();},notify(){}};},rollbackFinalized(){if(finalized)props=old;},cancel(){group.removeFromParent();}};}};}};
+ const biome={ready:Promise.resolve(true),requestSlots:async()=>{},prepareRevision(p,revision,_metadata,opts){const group=new THREE.Group(),old=props;let attached=false,finalized=false;return {abort(){group.removeFromParent();},participant(){return {key:'0,0',epoch:'e',revision,publicationOrder:opts.publicationOrder,side:'biome',object:group,signal:new AbortController().signal,eventRoots:()=>old?[group,old]:[group],presentation:()=>({show:[group],hide:old?[old]:[]}),activate:()=>true,attach(){scene.add(group);attached=true;},rollback(){if(attached)group.removeFromParent();},finalize(){props=group;finalized=true;if(failFinalize)throw Error('props finalization failed');return {retire(){old?.removeFromParent();},notify(){}};},rollbackFinalized(){if(finalized)props=old;},cancel(){group.removeFromParent();}};}};}};
  return {scene,material,residency,coordinator,mesh,published,disposed,tickets,admission,
   fail(){failFinalize=true;},
   async prepare(p=payload(),extra={}){return prepareWebGpuTemporalTerrain([{payload:p,revision:2,sequence:2,epoch:'e'}],{scene,residency,biome,coordinator,publicationEpoch:e=>e,publicationOrder:()=>++order,validateInstances(){},suppressed:[],...extra});},
@@ -81,4 +83,69 @@ test('a changed height takes the real replacement path and retires the old geome
 
 test('WebGPU-promoted Uint32 indices still represent the same canonical native topology',async()=>{
  const f=await fixture();try{f.mesh.geometry.index.array=new Uint32Array(f.mesh.geometry.index.array);const index=f.mesh.geometry.index,batch=await f.prepare();assert.equal(batch.commit(),true);assert.equal(f.residency.getVisible(0,0),f.mesh);assert.equal(f.mesh.geometry.index,index);assert(index.array instanceof Uint32Array);assert.notEqual(f.residency.canonicalSurface(0,0,f.mesh),null);}finally{f.close();}
+});
+
+test('the original Farm rig transfers its support only with an equivalent published terrain batch',async()=>{
+ const farm=await nativeFarmArrivalGraphicsFixture(),core=farm.session.core;
+ let terrain,support,armed;
+ try{
+  assert.ok(core.selectChunk(0,0)>=0);
+  const original=core.chunkPayload();original.instances=Array.from({length:20},()=>[]);
+  terrain=await fixture({initialPayload:original,scene:farm.scene});
+  support=createConfirmedTerrainSupport({residency:terrain.residency});
+  const proof=support.prepareNativeFarmArrivalProposal(farm.proposal,{terrainManifest:{epoch:'e',chunks:[{cx:0,cz:0,revision:1}]}});
+  assert.ok(proof?.valid());
+  armed=await farm.roster.prepareNativeFarmArrivalProposal(proof,{getPickTime:farm.getPickTime});
+  armed.activate();const commit=farm.commitFarm();armed.finalize(commit);farm.sync();
+  const actor=farm.roster.get(farm.actor),root=actor.root,body=farm.body(1),motion=farm.registry.status().owned.filter(entry=>entry.namespace==='native-gpu-motion');
+  const valid=()=>farm.roster.nativeRouteCurrent(farm.actor,commit.nativeRoute);
+  const prepare=(value,latePart=null)=>terrain.prepare(value,{prepareDependents(view){
+   const parts=farm.roster.prepareNativeTerrainRetention(view);
+   if(latePart)parts.push(latePart);
+   return parts;
+  }});
+  const raised=structuredClone(original);
+  const interior=proof.actor.segments[Math.floor(proof.actor.segments.length/2)];
+  const ix=Math.floor((interior.x0+interior.x1)/2)+24,iz=Math.floor((interior.z0+interior.z1)/2)+24;
+  for(const z of [iz,iz+1])for(const x of [ix,ix+1])raised.terrain.positions[(z*49+x)*3+1]+=1;
+  await assert.rejects(prepare(raised),/changes an admitted route support/);
+  assert.ok(valid());
+
+  const equivalent=structuredClone(original);equivalent.terrain.positions[1]+=2;
+  // Replicate the backend's promotion during ticket compilation, after the
+  // dependency has certified the unpublished mesh.
+  terrain.admission.prepareTicket=async object=>{
+   const mesh=object.children.find(child=>child.userData.ground);
+   if(mesh)mesh.geometry.index.array=new Uint32Array(mesh.geometry.index.array);
+   return {valid:()=>true,validAfterAttach:()=>true};
+  };
+  const aborted=await prepare(equivalent);
+  assert.throws(()=>aborted.capturePresentation(()=>{
+   assert.equal(terrain.mesh.parent.visible,false);assert.ok(valid());
+   const restore=actor.preparePick();restore();
+   throw Error('recording cancelled');
+  }),/recording cancelled/);
+  assert.ok(valid());assert.equal(terrain.residency.getVisible(0,0),terrain.mesh);
+
+  const sentinel=new THREE.Group();farm.scene.add(sentinel);
+  const rejected=await prepare(equivalent,{object:sentinel,signal:new AbortController().signal,valid:()=>true,
+   eventRoots:()=>[sentinel],presentation:()=>({show:[],hide:[]}),activate:()=>true,attach(){},rollback(){},
+   finalize(){assert.ok(valid());throw Error('late owner rejected terrain');},rollbackFinalized(){},cancel(){}});
+  assert.throws(()=>rejected.commit(),/late owner rejected terrain/);
+  assert.ok(valid());assert.equal(terrain.residency.getVisible(0,0),terrain.mesh);
+
+  const accepted=await prepare(equivalent);
+  accepted.capturePresentation(()=>{assert.ok(valid());assert.equal(terrain.mesh.parent.visible,false);});
+  assert.strictEqual(terrain.residency.getVisible(0,0),terrain.mesh);
+  assert.equal(accepted.commit(),true);
+  assert.notEqual(terrain.residency.getVisible(0,0),terrain.mesh);
+  assert.equal(terrain.residency.revisionAt(0,0).revision,2);
+  assert.ok(valid());assert.deepEqual(farm.body(1),body);
+  assert.strictEqual(farm.roster.get(farm.actor).root,root);
+  assert.deepEqual(farm.registry.status().owned.filter(entry=>entry.namespace==='native-gpu-motion'),motion);
+  farm.advance(.2);farm.setPickTime(farm.proposal.startTime+.2);farm.sync();
+  assert.ok(valid());assert.notDeepEqual(farm.body(1),body);
+  terrain.residency.getVisible(0,0).geometry.attributes.position.needsUpdate=true;
+  assert.equal(valid(),false);
+ }finally{armed?.cancel();support?.dispose();terrain?.close();farm.close();}
 });

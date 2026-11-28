@@ -800,16 +800,25 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
   value.binding.detach();value.variant.deactivate();retireNative(value);entry.actor.update();onSelectableChange();return true;
  }
 
- // Retain an admitted assignment only when the native proposal preserves it
- // and every full-route terrain dependency retains its geometry and epoch.
+ // Retain the admitted assignment only when its full support survives the batch.
  function prepareNativeTerrainRetention(view,{exclude=new Set()}={}){
   if(closed||!view||!(view.changedKeys instanceof Set)||[...entries.values()].some(entry=>entry.nativePending))throw Error('Native terrain assignment retention unavailable');
   const parts=[];
   for(const [id,entry] of entries){const value=entry.nativeState;if(!value||exclude.has(id))continue;let active=true;
-   const valid=()=>active&&!closed&&entries.get(id)===entry&&entry.nativeState===value&&!entry.nativePending&&value.motion.valid()&&value.variant.current()&&value.support.unchangedBy?.(view)===true;
+   const replacement=!value.suspended&&value.nativeFarmArrivalBinding&&value.support.unchangedBy?.(view)!==true?
+    value.support.prepareReplacementSupport?.(view):null;
+   const valid=()=>active&&!closed&&entries.get(id)===entry&&entry.nativeState===value&&!entry.nativePending&&value.motion.valid()&&value.variant.current()&&
+    (replacement?replacement.valid():value.support.unchangedBy?.(view)===true);
    if(!valid())throw Error('Native terrain changes an admitted route support');
    const check=()=>{if(!valid())throw Error('Native retained assignment became stale');};
-   parts.push({object:value.actor.root,signal:entry.controller.signal,valid,...(value.suspended?{nativeBodyTerrainSupport:{entity:entry.entity,support:value.support,reference:value.support.reference}}:{}),eventRoots:()=>[value.actor.root],presentation:()=>({show:[],hide:[]}),activate(){check();return true;},attach:check,rollback(){},finalize(){check();return {retire(){active=false;},notify(){}};},rollbackFinalized(){},cancel(){active=false;}});
+   parts.push({object:value.actor.root,signal:entry.controller.signal,valid,
+    ...(value.suspended?{nativeBodyTerrainSupport:{entity:entry.entity,support:value.support,reference:value.support.reference}}:{}),
+    ...(replacement?{capturePresentation:record=>replacement.capture(record)}:{}),
+    eventRoots:()=>[value.actor.root],presentation:()=>({show:[],hide:[]}),
+    activate(){if(replacement&&!replacement.activate())return false;check();return true;},attach:check,
+    rollback(){replacement?.rollback();},
+    finalize(){check();replacement?.finalize();return {retire(){replacement?.retire();active=false;},notify(){}};},
+    rollbackFinalized(){replacement?.rollback();},cancel(){replacement?.rollback();active=false;}});
   }
   return parts;
  }
