@@ -59,7 +59,7 @@ import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js'
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {sameCenter} from '../world/native-center-ruin-source.js';
 import {assignRaidTarget,targetFor,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,savedRaidStrike} from './raids.js';
-import {prepareVillageIsolated,applyVillageIsolatedPlan} from './isolated-village-preflight.js';
+import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
 import {observePathMotion} from './locomotion.js';
 import {captureMotionPeers} from './worker-motion-peers.js';
 import {createPresentationWorkerHeadings} from './presentation-worker-headings.js';
@@ -2300,7 +2300,19 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      }
     }else if(command.kind==='previewVillage'){
      if(typeof command.culture!=='string'||!Number.isFinite(command.x)||!Number.isFinite(command.z)||!command.payload||typeof command.payload!=='object'||!Array.isArray(command.payload.units))throw TypeError('Invalid village preview');
-     try{value=withResidentChunks(()=>previewVillage(game,command.culture,command.x,command.z,command.payload,nav),commandLoadedChunks);}catch(error){rejection=String(error?.message??error);value=false;}
+     const preview=()=>previewVillage(game,command.culture,command.x,command.z,command.payload,nav);
+     try{
+      if(planner.nativeWorldResourceBoundary()||nativeProduction?.status().active){
+       try{value=preview();}
+       catch(error){
+        if(!(error instanceof SpatialChunkUnavailable))throw error;
+        const nativeBootstrap={version:3,spatialState:session.core.snapshot(),
+         wallOwners:session.captureWallOwners(),shieldOwners:session.captureShieldOwners()};
+        value=previewVillageIsolated(module,serializeConfirmedState(game),session.core.captureResidentChunks().keys,
+         command,{bounds:nav.activeBounds??null,nativeBootstrap});
+       }
+      }else value=withResidentChunks(preview,commandLoadedChunks);
+     }catch(error){rejection=String(error?.message??error);value=false;}
     }else if(command.kind==='foundVillage'){
      if(typeof command.id!=='string'||!command.id||typeof command.culture!=='string'||!Number.isFinite(command.x)||!Number.isFinite(command.z)||!command.payload||typeof command.payload!=='object'||!Array.isArray(command.payload.units))throw TypeError('Invalid village command');
      if(game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id))value=false;
