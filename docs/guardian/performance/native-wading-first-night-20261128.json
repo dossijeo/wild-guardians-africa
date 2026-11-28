@@ -1,0 +1,65 @@
+{
+  "baseCommit": "1a05ae2c51f7cb41d7b1139a8eea6aa7cda1ed8a",
+  "manglares": {
+    "seed": 123,
+    "terrainRecipe": "mangroveNetwork",
+    "culture": "mapungubwe",
+    "authorityControl": {
+      "scope": "Authored opening with one paid hire submitted by the harness, no crops and no other operational centers. Production authority, standalone WASM and deterministic Draw queue.",
+      "shelteredWorker": "worker-4",
+      "raidAt": 533.525186744016,
+      "target": "structure-2",
+      "damage": [[600, 580], [580, 560]],
+      "attacks": ["attack-7", "attack-10"],
+      "raidEndedAt": 591.5901493951632,
+      "dawnAt": 599.999999999963,
+      "balance": "670",
+      "baselineRejection": "Native task game cohort contains an unsupported mover"
+    },
+    "nvidia": {
+      "scope": "Turing, Edge, production Worker and Surface, candidate standalone WASM, and a cold load of the public checkpoint after Home19.",
+      "savedElapsed": 530.0000000000153,
+      "checkpointVersion": 3,
+      "readyHeldMilliseconds": 250,
+      "heldOrigin": [98.08286594868544, 44.885291853238414],
+      "bodyId": 1,
+      "firstSubmissions": [
+        {"kind": 26, "purpose": "center", "ticket": 1, "draw": 20, "age": 0},
+        {"kind": 27, "purpose": "center", "ticket": 3, "draw": 298, "age": 0},
+        {"kind": 26, "purpose": "center", "ticket": 5, "draw": 314, "age": 0},
+        {"kind": 27, "purpose": "center", "ticket": 7, "draw": 316, "age": 0},
+        {"kind": 26, "purpose": "retreat", "ticket": 9, "draw": 332, "age": 0}
+      ],
+      "damage": [[600, 580], [580, 560]],
+      "attacks": ["attack-7", "attack-10"],
+      "absenceDraw": 448,
+      "dawnAt": 601.2901493951542,
+      "drainedDraws": 2177,
+      "nativeErrors": [],
+      "browserErrors": ["HTTP 404 without a reported resource URL"]
+    }
+  },
+  "granCanon": {
+    "seed": 712,
+    "raidAt": 370.50227023610876,
+    "baseRejection": "Native task game cohort contains an unsupported mover",
+    "worker": {"id": "worker-4", "retainedBody": 1, "preSpawnProgram": "Home18", "spawnPose": [-48, 88.67693596234668], "stateAfterSpawn": "fleeing", "nativeRouteAdmissionAfterSpawn": null},
+    "animal": {"id": "animal-5", "spawn": [-33.57818450927734, 150.57230564951897], "targetSelectedInProbe": "structure-2"},
+    "routeProbe": {"homeCrossesWater": true, "homeBounds": [-48, 78, -43.93583679199219, 89], "approachBounds": [-36, 142, -31.87076168700896, 151], "separationOnZ": 53, "scope": "The legacy selector and WASM planner operate on the captured spawn state in a disposable session. This probe does not acquire either successor program."}
+  },
+  "nativeBuildSha256": {
+    "spatial-savanna.wasm": "1e0b835dbc7b69d757bb57eeb54e31704ff57ed9d9eb1bc145ecd78c52c24b24",
+    "spatial-threaded.wasm": "536714b730c85303cfd2cc5e95f14c8f0b64d59b221ea8b2b49ba526648560d5"
+  },
+  "regression": {"authorityAndDraw": 51, "clearanceIncludingPthread": 7, "failed": 0, "skipped": 0},
+  "evidenceSha256": {
+    "first-night-manglares-123-base.json": "33a17e128d5cf1b79bc0db664df37f9ac5b076b26922da8462326c6eeda6abd7",
+    "first-night-manglares-123-cpu.json": "274136492ac8d18b771579e2e9ed9b0a1337e9c215a816ad7b128879e2565351",
+    "mangrove-night-public-save.json": "3f99f4ac9619ce473a20303edcbca59756d29067b1f3f5af64b16777569fa7c8",
+    "mangrove-night-nvidia.json": "e7ad56e6e096b53311013ea0a88380e241adb949f2117e7c470bfb660c1ef73b",
+    "mangrove-night-impact.tap": "4235847f8695859e6558a01e55158ce389ba72075a313c7a460f1e2e44bcdfa2",
+    "mangrove-night-clearance.tap": "d9ccf98c4cd8d6f82c54c01a18345844dd3bfa32b66fcf6a8497f355a8c2a24c",
+    "first-night-gran-canon-712-cpu.json": "d8d74d5cf5a0dcf4254c93eff99dff23732c9c53c5bde381a39890c5cc4c01ac",
+    "first-night-canyon-paths.json": "e2ee7e34c1d41cb31a581be90410945250ab82cfc9ceedaf6ef77412660973e6"
+  }
+}

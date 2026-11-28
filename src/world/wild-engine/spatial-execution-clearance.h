@@ -192,10 +192,13 @@ int executionSegmentClear(double x,double z,double nx,double nz,double radius,bo
      std::max({std::abs(x),std::abs(z),std::abs(nx),std::abs(nz)})>=2147483000.0||
      !std::isfinite(radius)||radius<=0||radius>2||std::abs(radius-radiusNow)>1e-6)return -3;
   const bool savannaAnimal=animalAttack&&worldBiome==0&&!workerNow;
+  const bool mangroveAnimal=animalAttack&&worldBiome==4&&!workerNow;
   const bool inlandWorker=workerFlight&&workerNow&&(worldBiome==0||worldBiome==2||worldBiome==3);
-  const double floor=workerWading&&workerNow?workerTravelFloor():-std::numeric_limits<double>::infinity();
-  const bool wadingWorker=std::isfinite(floor);
-  if((workerWading&&!wadingWorker)||(worldBiome!=1&&!savannaAnimal&&!inlandWorker&&!wadingWorker))return -2;
+  const bool wadingWorker=workerWading&&workerNow&&std::isfinite(workerTravelFloor());
+  // Navigation already allows animals to wade in Mangroves. Its slope
+  // predicate samples the same floor as the worker's in that biome.
+  const double floor=wadingWorker||mangroveAnimal?workerTravelFloor():-std::numeric_limits<double>::infinity();
+  if((workerWading&&!wadingWorker)||(worldBiome!=1&&!savannaAnimal&&!mangroveAnimal&&!inlandWorker&&!wadingWorker))return -2;
   if(!gateCandidate&&spatialIntentGateUnsupported(x,z,nx,nz,radius))return -2;
   const double length=std::hypot(nx-x,nz-z);if(length>10000)return -2;
   const float coordinate=float(std::max({1.0,std::abs(x),std::abs(z),std::abs(nx),std::abs(nz)})+radius+3);
