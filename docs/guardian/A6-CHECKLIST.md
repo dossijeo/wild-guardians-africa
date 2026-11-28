@@ -869,6 +869,8 @@ dependencias con A6-01/02/06/07/08/09; no se cuentan otra vez como trabajo nuevo
 
 En Gran Río y Volcanes 712, la incursión nocturna con un civil refugiado ya presenta la aproximación, ambos golpes y la retirada con el perfil nativo explícito. NVIDIA comprobó el primer READY retenido, las cinco edades iniciales y el drenaje. Standalone y pthread rechazaron una huella sólida añadida en el mismo tramo antes del GO. [Recibos de la incursión](performance/native-inland-first-night-20261129.json).
 
+Los controles continuos de Gran Río y Volcanes 712 completaron también la segunda y tercera noches. NVIDIA comprobó la hiena de la segunda noche desde un guardado Home19, con siete edades iniciales a cero, tres golpes, ausencia y drenaje. La partida continua bloquea el nacimiento del león si el trabajador sigue en Home18. [Segunda noche y límite de la cuarta](performance/native-inland-sheltered-nights-20261129.json).
+
 Avance de f-R4: [identidad de recursos ligada al commit nativo](f-r4-resource-boundary-20261113.md).
 Los paquetes que llegan tarde, los command buffers antiguos y los envíos directos
 no pueden adoptar la época nueva por su momento de recepción. En Desierto 983 se

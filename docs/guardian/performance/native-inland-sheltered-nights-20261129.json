@@ -1,0 +1,431 @@
+{
+  "baseline": "c41116bf069ba3f2b04c004dbbbba9f2610f4552",
+  "seed": 712,
+  "culture": "mapungubwe",
+  "profile": "nativeWorkerLifecycle",
+  "scope": {
+    "continuousCPU": "Same authority, public pre-night-one save, one paid hire on subsequent dawns. Host uses a deterministic queue and presents absence after each raid.",
+    "physical": "Independent NVIDIA/Turing reloads from the public pre-night-two Home19 save. First Route26 READY held with the animal stationary. Each capture ends at dawn; no campaign or cadence claim."
+  },
+  "biomes": {
+    "gran-rio": {
+      "baseline": {
+        "day": 2,
+        "lastCommittedElapsed": 1019.9999999996637,
+        "worker": {
+          "id": "worker-6",
+          "status": "home",
+          "x": 60,
+          "z": 0
+        },
+        "scheduled": "hyena",
+        "error": "Error: Native task game cohort contains an unsupported mover"
+      },
+      "continuousCPU": {
+        "byNight": [
+          {
+            "day": 1,
+            "species": "warthog",
+            "firstSubmissions": 5,
+            "body": 1,
+            "initialAge": 0
+          },
+          {
+            "day": 2,
+            "species": "hyena",
+            "firstSubmissions": 7,
+            "body": 3,
+            "initialAge": 0
+          },
+          {
+            "day": 3,
+            "species": "buffalo",
+            "firstSubmissions": 9,
+            "body": 5,
+            "initialAge": 0
+          }
+        ],
+        "uniqueHits": 9,
+        "hp": [
+          600,
+          580,
+          560,
+          535,
+          510,
+          485,
+          450,
+          415,
+          380,
+          345
+        ],
+        "raidEnds": 3,
+        "nextCut": {
+          "day": 4,
+          "lastCommittedElapsed": 2129.9999999985043,
+          "scheduled": "lion",
+          "scheduledDayTime": 332.67809477006085,
+          "worker": {
+            "id": "worker-10",
+            "status": "returning",
+            "nativeRouteAdmission": "native-home",
+            "x": 64.00050640108657,
+            "z": 3
+          },
+          "error": "Error: Native task game cohort contains an unsupported mover"
+        },
+        "fourthNightReload": {
+          "start": 2129.9999999985043,
+          "error": "Native task game cohort contains an unsupported mover",
+          "lastCommittedElapsed": 2132.4999999985043,
+          "day": 4,
+          "worker": [
+            {
+              "id": "worker-10",
+              "status": "returning",
+              "nativeRouteAdmission": "native-home",
+              "x": 61.84050640108657,
+              "z": 3
+            }
+          ],
+          "scheduled": [
+            "lion"
+          ],
+          "faults": []
+        }
+      },
+      "physical": {
+        "publicSaveElapsed": 969.9999999996523,
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing"
+        },
+        "heldReady": {
+          "kind": "route-ready",
+          "id": 1,
+          "minSequence": 212,
+          "ticket": 1,
+          "origin": [
+            96.00283052323068,
+            35.899333549295896,
+            3
+          ]
+        },
+        "firstSubmissions": [
+          {
+            "sequence": 123,
+            "clockElapsed": 1027.6365619668718,
+            "kind": 26,
+            "purpose": "center",
+            "body": 1,
+            "ticket": 1,
+            "age": 0
+          },
+          {
+            "sequence": 194,
+            "clockElapsed": 1050.7365619668508,
+            "kind": 27,
+            "purpose": "center",
+            "body": 1,
+            "ticket": 3,
+            "age": 0
+          },
+          {
+            "sequence": 201,
+            "clockElapsed": 1053.3865619668484,
+            "kind": 26,
+            "purpose": "center",
+            "body": 1,
+            "ticket": 5,
+            "age": 0
+          },
+          {
+            "sequence": 204,
+            "clockElapsed": 1054.5365619668473,
+            "kind": 27,
+            "purpose": "center",
+            "body": 1,
+            "ticket": 7,
+            "age": 0
+          },
+          {
+            "sequence": 214,
+            "clockElapsed": 1058.3865619668438,
+            "kind": 26,
+            "purpose": "center",
+            "body": 1,
+            "ticket": 9,
+            "age": 0
+          },
+          {
+            "sequence": 217,
+            "clockElapsed": 1059.336561966843,
+            "kind": 27,
+            "purpose": "center",
+            "body": 1,
+            "ticket": 11,
+            "age": 0
+          },
+          {
+            "sequence": 224,
+            "clockElapsed": 1061.9365619668406,
+            "kind": 26,
+            "purpose": "retreat",
+            "body": 1,
+            "ticket": 13,
+            "age": 0
+          }
+        ],
+        "hits": [
+          {
+            "attackId": "attack-21",
+            "targetId": "structure-2",
+            "simulationTime": 1052.2865619668494
+          },
+          {
+            "attackId": "attack-24",
+            "targetId": "structure-2",
+            "simulationTime": 1057.7565619668444
+          },
+          {
+            "attackId": "attack-27",
+            "targetId": "structure-2",
+            "simulationTime": 1060.8865619668416
+          }
+        ],
+        "hp": [
+          560,
+          535,
+          510,
+          485
+        ],
+        "absence": {
+          "kind": "animal-absence",
+          "actor": 7,
+          "sequence": 253,
+          "clockElapsed": 1071.8365619668316
+        },
+        "dawn": {
+          "day": 3,
+          "elapsed": 1199.9999999994989
+        },
+        "drain": {
+          "kind": "draw-drained",
+          "draw": 2645,
+          "sequence": 16
+        },
+        "drawErrors": [],
+        "browserDiagnostics": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        "httpFailuresWithUrl": []
+      },
+      "receiptSha256": {
+        "inland-gran-rio-continuous-base-with-absence.json": "9911a565b2b83b5cf29b84f920410ee32e0e5451b76c9df2a8a76e0dd18be9e5",
+        "inland-gran-rio-continuous-sheltered-cohort.json": "90add959ab5b4df8ac1453cb9d09557f3849b7869d8b9a2682c04631163898f9",
+        "inland-night2-gran-rio-nvidia.json": "412ead8fc1f5580c05ec14f3fbf537b5dfc064eb2c575644acc419d7ecdc4852",
+        "inland-gran-rio-night-2-base-with-absence-public.json": "de454b418586fe0b551cf6b57373fed9ae4a5cfa80451320c79b415b061626ec",
+        "inland-gran-rio-night-4-home-public.json": "1d1e4bbe0202d6e4e2bbeb1d946c3730b625a6494ae246db96bd8d6e6bb1fd1a",
+        "inland-gran-rio-night-4-home-reload-negative.json": "3449e8a94c06d9d270d22d980752a7dc5aea7e53666cf911b479e746c136e245"
+      }
+    },
+    "volcanes": {
+      "baseline": {
+        "day": 2,
+        "lastCommittedElapsed": 1019.9999999996637,
+        "worker": {
+          "id": "worker-6",
+          "status": "home",
+          "x": 60,
+          "z": 0
+        },
+        "scheduled": "hyena",
+        "error": "Error: Native task game cohort contains an unsupported mover"
+      },
+      "continuousCPU": {
+        "byNight": [
+          {
+            "day": 1,
+            "species": "warthog",
+            "firstSubmissions": 5,
+            "body": 1,
+            "initialAge": 0
+          },
+          {
+            "day": 2,
+            "species": "hyena",
+            "firstSubmissions": 7,
+            "body": 3,
+            "initialAge": 0
+          },
+          {
+            "day": 3,
+            "species": "buffalo",
+            "firstSubmissions": 9,
+            "body": 5,
+            "initialAge": 0
+          }
+        ],
+        "uniqueHits": 9,
+        "hp": [
+          600,
+          580,
+          560,
+          535,
+          510,
+          485,
+          450,
+          415,
+          380,
+          345
+        ],
+        "raidEnds": 3,
+        "nextCut": {
+          "day": 4,
+          "lastCommittedElapsed": 2129.9999999985107,
+          "scheduled": "lion",
+          "scheduledDayTime": 332.67809477006085,
+          "worker": {
+            "id": "worker-10",
+            "status": "returning",
+            "nativeRouteAdmission": "native-home",
+            "x": 64.00050640108657,
+            "z": 3
+          },
+          "error": "Error: Native task game cohort contains an unsupported mover"
+        }
+      },
+      "physical": {
+        "publicSaveElapsed": 969.9999999996523,
+        "adapter": {
+          "vendor": "nvidia",
+          "architecture": "turing"
+        },
+        "heldReady": {
+          "kind": "route-ready",
+          "id": 1,
+          "minSequence": 212,
+          "ticket": 1,
+          "origin": [
+            96.00283052323068,
+            35.899333549295896,
+            3
+          ]
+        },
+        "firstSubmissions": [
+          {
+            "sequence": 121,
+            "clockElapsed": 1026.9365619668724,
+            "kind": 26,
+            "purpose": "center",
+            "body": 1,
+            "ticket": 1,
+            "age": 0
+          },
+          {
+            "sequence": 197,
+            "clockElapsed": 1052.636561966849,
+            "kind": 27,
+            "purpose": "center",
+            "body": 1,
+            "ticket": 3,
+            "age": 0
+          },
+          {
+            "sequence": 204,
+            "clockElapsed": 1055.2865619668466,
+            "kind": 26,
+            "purpose": "center",
+            "body": 1,
+            "ticket": 5,
+            "age": 0
+          },
+          {
+            "sequence": 207,
+            "clockElapsed": 1056.3865619668456,
+            "kind": 27,
+            "purpose": "center",
+            "body": 1,
+            "ticket": 7,
+            "age": 0
+          },
+          {
+            "sequence": 217,
+            "clockElapsed": 1060.2365619668421,
+            "kind": 26,
+            "purpose": "center",
+            "body": 1,
+            "ticket": 9,
+            "age": 0
+          },
+          {
+            "sequence": 220,
+            "clockElapsed": 1061.2365619668412,
+            "kind": 27,
+            "purpose": "center",
+            "body": 1,
+            "ticket": 11,
+            "age": 0
+          },
+          {
+            "sequence": 226,
+            "clockElapsed": 1063.686561966839,
+            "kind": 26,
+            "purpose": "retreat",
+            "body": 1,
+            "ticket": 13,
+            "age": 0
+          }
+        ],
+        "hits": [
+          {
+            "attackId": "attack-21",
+            "targetId": "structure-2",
+            "simulationTime": 1054.1865619668476
+          },
+          {
+            "attackId": "attack-24",
+            "targetId": "structure-2",
+            "simulationTime": 1059.6065619668427
+          },
+          {
+            "attackId": "attack-27",
+            "targetId": "structure-2",
+            "simulationTime": 1062.7865619668398
+          }
+        ],
+        "hp": [
+          560,
+          535,
+          510,
+          485
+        ],
+        "absence": {
+          "kind": "animal-absence",
+          "actor": 7,
+          "sequence": 255,
+          "clockElapsed": 1073.8365619668298
+        },
+        "dawn": {
+          "day": 3,
+          "elapsed": 1199.999999999501
+        },
+        "drain": {
+          "kind": "draw-drained",
+          "draw": 2679,
+          "sequence": 16
+        },
+        "drawErrors": [],
+        "browserDiagnostics": [
+          "Failed to load resource: the server responded with a status of 404 (Not Found)"
+        ],
+        "httpFailuresWithUrl": []
+      },
+      "receiptSha256": {
+        "inland-volcanes-continuous-base-with-absence.json": "9e779cc8013642c902ca60618bd3a614c69ad2d19bcceba66d5ade99a966d519",
+        "inland-volcanes-continuous-sheltered-cohort.json": "d9091a87f5060775b5d04141bd719c0606c1dc3b04ad5a0a949aef0b67d2c08b",
+        "inland-night2-volcanes-nvidia.json": "2da5e950fd67d1c882e20e9d1c5e5ec66a34b10ab5d3d4575017405372da737d",
+        "inland-volcanes-night-2-base-with-absence-public.json": "115deede670fb60cc2a3d7ac08ed6c12d44010db2c02c8b5fac1f4a98dae9b28"
+      }
+    }
+  }
+}

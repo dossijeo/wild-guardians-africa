@@ -797,8 +797,10 @@ export function nativeDesertShelteredCenterRaid(state,animal){
 // The first native crop cohort has one mobile body and only inactive workers.
 // A different encounter, protection or reservation requires a new admission.
 export function nativeCenterAttackCohort(state,flightWorker=null){
- if(['gran-rio','volcanes','manglares','gran-canon'].includes(state.biome))return (state.biome==='gran-canon'||!flightWorker)&&state.raid?.daytime===false&&
-   state.raid.animals.length===1&&state.raid.animals[0].species==='warthog'&&Number.isSafeInteger(state.raid.introCropLimit)&&
+ const inland=state.biome==='gran-rio'||state.biome==='volcanes';
+ if(inland||state.biome==='manglares'||state.biome==='gran-canon')return (state.biome==='gran-canon'||!flightWorker)&&state.raid?.daytime===false&&
+   state.raid.animals.length===1&&Number.isSafeInteger(state.raid.introCropLimit)&&
+   (state.raid.animals[0].species==='warthog'||inland&&['hyena','buffalo'].includes(state.raid.animals[0].species))&&
    state.structures.length===1&&state.structures[0].kind==='center'&&
    !activeCrops(state.plants).some(crop=>canAttackCrop(state,crop))&&
    state.workers.every(worker=>worker===flightWorker||worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission);
