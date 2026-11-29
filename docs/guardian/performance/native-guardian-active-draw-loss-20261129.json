@@ -28,5 +28,15 @@
     "artifactSha256": "4af67373f76e50252c5dda1bc5b155f6f724ceaa5526b8d22ab59f9a2ce822f8",
     "harnessSha256": "5a9fd5e9703c163e6edb7f35e3a19837524a4f0277703301894a8be08c532045"
   },
+  "replayControl": {
+    "scope": "El diario incremental y el receptor de presentación de producción reconstruyen un roster frío con el glTF original. La admisión gráfica usa un doble.",
+    "checkpointSequence": 59,
+    "heldSnapshotSequences": [65, 66],
+    "replayedThrough": 66,
+    "visualBones": 21,
+    "visibleSkinnedMeshes": 4,
+    "result": "Las dos peticiones de snapshot conservan reloj, pose y cuota. El replay entrega una vez el impacto confirmado y aplica exactamente las transformaciones de la raíz, el modelo y todos los huesos visuales. Los dos extremos auxiliares de Rapier se omiten al aplicar la pose, como en el consumidor ordinario.",
+    "test": "tests/native-guardian-route-handoff.test.js"
+  },
   "pending": "Acreditar la pose de Rapier en el primer envío del sustituto, reanudar la misma caída y comprobar el relevo posterior al corredor con el mismo cuerpo y la misma cuota."
 }

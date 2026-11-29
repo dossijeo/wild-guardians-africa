@@ -1,7 +1,15 @@
 import {createConfirmedTimelinePump} from '../src/rendering/confirmed-timeline-pump.js';
 import {createConfirmedHistoricalMotionGroup} from '../src/rendering/confirmed-historical-motion-group.js';
+import {createConfirmedPresentationClock} from '../src/rendering/confirmed-presentation-clock.js';
+import {createConfirmedPresentationStream} from '../src/rendering/confirmed-presentation-stream.js';
+import {normalizeConfirmedAnimalPose,validateConfirmedAnimalPose} from '../src/rendering/confirmed-animal-pose.js';
+import {createWebGpuAnimalRoster} from '../src/rendering/webgpu-animal-roster.js';
+import {prepareAnimalClips} from '../src/rendering/animal-actions.js';
+import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
+import {createPresentationRecoveryJournal} from '../src/simulation/presentation-recovery-journal.js';
 import {copyNativeAnimalCropProposal,sameNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
+import {Scene} from 'three';
 
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -11,8 +19,95 @@ import {deserialize} from '../src/persistence/snapshots.js';
 import {confirmedAnimalPoses} from '../src/rendering/confirmed-animal-poses.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {loadAuthoredCenterTemplates} from '../src/simulation/authored-center-templates.js';
+import {actorAsset} from './helpers/actor-geometry.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
+
+test('the held Guardian fall replays into a new roster without advancing Rapier',async()=>{
+ const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
+ let state=deserialize(source),active,journal,roster,stream,clock;
+ const f=await nativeProductionAuthority(state,savedNativeAuthorityOptions(source));
+ const session='guardian-fall-replay',publication=result=>({...result,kind:'result',session});
+ async function advance(){
+  const result=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+  state=JSON.parse(result.snapshot);
+  journal?.append(publication(result),true);
+  assert.deepEqual(result.residency?.missing??[],[]);
+  await f.present();
+  return result;
+ }
+ const fetchBefore=globalThis.fetch;
+ const fetchAsset=async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url)));
+ try{
+  globalThis.fetch=fetchAsset;
+  try{await f.authority.enableBeastPhysics(undefined,{allowEmpty:true,structureTemplates:await loadAuthoredCenterTemplates(state)});}
+  finally{globalThis.fetch=fetchBefore;}
+  for(let step=0;step<400&&!(state.raid?.animals[0]?.status==='walking'&&f.records[0]?.committed);step++)await advance();
+  const animal=state.raid.animals[0],base=f.command({kind:'snapshot'});
+  assert.equal(animal.status,'walking');
+  journal=createPresentationRecoveryJournal({strictBoundaries:true,incrementalSnapshots:true});
+  journal.begin(base.sequence,publication(base));journal.confirm(base.sequence);
+  const command={kind:'castAttack',id:'guardian-fall-replay',targetId:animal.id,x:animal.x,z:animal.z};
+  globalThis.fetch=fetchAsset;
+  try{await f.authority.prepareBeastAttack({...command,sequence:base.sequence+1});}
+  finally{globalThis.fetch=fetchBefore;}
+  const hit=f.command(command);
+  assert.equal(hit.value,true,hit.rejection);
+  journal.append(publication(hit),false);
+  for(let step=0;step<45&&!active;step++){
+   const result=await advance(),pose=confirmedAnimalPoses(result,state).get(animal.id);
+   if(pose&&!pose.visualTransition)active=pose;
+  }
+  assert(active);
+  assert.equal(state.raid.animals[0].magicDown.phase,'falling');
+  const at=state.elapsed;
+  f.gpu.device.destroy();f.retireResourceEndpoint();
+  assert(await f.authority.quiesceNativeIntentProduction({forLostDraw:true}));
+  const retirement=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:60});
+  assert(retirement.terminal&&retirement.callbacksSettled);
+  for(let i=0;i<2;i++){
+   const held=f.command({kind:'snapshot'}),snapshot=JSON.parse(held.snapshot);
+   assert.equal(held.elapsed,at);
+   assert.deepEqual(confirmedAnimalPoses(held,snapshot).get(animal.id),active);
+   assert.equal(snapshot.raid.animals[0].hitsRemaining,animal.hitsRemaining);
+   journal.append(publication(held),false);
+  }
+  assert.equal(f.authority.nativeIntentProductionStatus().phase,'suspended');
+  const visible=deserialize(base.snapshot),scene=new Scene(),events=[],failures=[];
+  let poses=new Map();
+  clock=createConfirmedPresentationClock(visible.elapsed);
+  stream=createConfirmedPresentationStream({port:{postMessage(){},start(){},close(){}},session,state:visible,
+   initialSequence:base.sequence,presentationClock:clock,terrain:{ready:()=>true,confirm(){}},
+   timeline:{replay:true,manualBoundaries:true,maxPublications:4,maxBytes:64*1024*1024},
+   onPhysics(next){poses=next;},onConfirmed(message){events.push(...message.events);},onError:error=>failures.push(error.message)});
+  const retained=journal.snapshot();
+  for(const entry of retained.entries){stream.queueReplayBoundary(entry.publication);assert(stream.advanceNextTimelineBoundary());}
+  stream.finishTimelineReplay();
+  assert.equal(stream.status().sequence,retained.through);
+  assert.equal(clock.elapsed,at);
+  assert.deepEqual(events.filter(event=>event.type==='GuardianMagicHit'),hit.events.filter(event=>event.type==='GuardianMagicHit'));
+  assert.deepEqual(poses.get(animal.id),active);
+  const asset=await actorAsset('public'+ANIMAL_ACTIONS.animals[animal.species].url);
+  roster=createWebGpuAnimalRoster({scene,state:visible,residency:{get:()=>null},confirmedClock:clock,
+   assetBank:{async acquire(){return {model:asset.scene,clips:prepareAnimalClips(asset.animations),release(){}};},tick(){},dispose(){}},
+   pipelineAdmission:{async prepare(){},async prepareTicket(){return {valid:()=>true};}},onError:error=>failures.push(error.message)});
+  roster.setPoses(poses);roster.sync();
+  let actor;
+  for(let i=0;i<100&&!actor;i++){await new Promise(resolve=>setImmediate(resolve));actor=roster.get(animal.id);}
+  assert.deepEqual(failures,[]);
+  assert(actor?.isPhysical()&&actor.root.visible);
+  const expected=normalizeConfirmedAnimalPose(asset.scene,active),bones=validateConfirmedAnimalPose(asset.scene,expected);
+  const transform=node=>[...node.position.toArray(),...node.quaternion.toArray(),...node.scale.toArray()];
+  assert.deepEqual(transform(actor.root),expected.root);
+  assert.deepEqual(transform(asset.scene),expected.model);
+  assert.equal(bones.length,21);
+  assert.deepEqual(bones.map(transform),expected.bones.map(bone=>bone.transform));
+  const meshes=[];actor.root.traverse(node=>{if(node.isSkinnedMesh&&node.visible)meshes.push(node);});
+  assert.equal(meshes.length,4);
+  for(const mesh of meshes){mesh.skeleton.update();assert(mesh.skeleton.boneMatrices.every(Number.isFinite));}
+  assert.deepEqual(f.faults,[]);
+ }finally{roster?.dispose();stream?.dispose();clock?.dispose();journal?.dispose();await f.close();}
+});
 
 for(const posture of ['entering','walking','attacking'])test(`Guardian impact hands the acquired ${posture} animal through Rapier and back to the same native body`,async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
