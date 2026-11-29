@@ -262,7 +262,56 @@
       "absence": {"draw": 1246, "ticket": 62, "bindings": [], "clock": 613.5401493951406},
       "nextDay": 2,
       "liveReceiptSHA256": "e6969b2d248c963f9d31cc41188a34244b3518f9c3fccdfb214f65123030781e",
-      "remaining": "The first night succeeds in this pass. A prior pass in the same scenario exhausted Route26's deadline. Comparing resource call sites, the rest of the campaign and its final drain require the extended receipt."
+      "remaining": "Prior passes exhausted Route26's deadline. The extended receipt below covers the rest of this pass, including its final drain."
+    },
+    "continuousSelectorNvidia": {
+      "revision": "264f351fb207abde01553a683afe434fe77646b8",
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "scope": "Fresh Manglares 123 from the selector in Edge, one paid center and millet plot. The product nativeWorkerLifecycle option is enabled. The same authority epoch and Draw run through defeat. This pass adds diagnostic probes and changes no gameplay or runtime policy.",
+      "paidHires": 5,
+      "crateDeliveries": 1,
+      "raids": [
+        {"day": 1, "species": "warthog", "actor": "animal-11", "body": 2, "hitIds": ["attack-32", "attack-35"], "centerHp": [600, 580, 560], "acquiredDraws": [1117, 1197, 1201, 1206, 1209], "endedAt": 613.5401493951406, "absenceDraw": 1246},
+        {"day": 2, "species": "hyena", "actor": "animal-13", "body": 4, "hitIds": ["attack-48", "attack-51", "attack-54"], "centerHp": [560, 535, 510, 485], "acquiredDraws": [2170, 2212, 2225, 2228, 2234, 2236, 2248], "endedAt": 1153.0430559251151, "absenceDraw": 2272},
+        {"day": 3, "species": "buffalo", "actor": "animal-15", "body": 6, "hitIds": ["attack-66", "attack-69", "attack-72", "attack-75"], "centerHp": [485, 450, 415, 380, 345], "acquiredDraws": [3366, 3412, 3415, 3421, 3424, 3426, 3430, 3432, 3436], "endedAt": 1709.0002098904308, "absenceDraw": 3442},
+        {"day": 4, "species": "lion", "actor": "animal-17", "body": 8, "hitIds": ["attack-87", "attack-90", "attack-93", "attack-96"], "centerHp": [345, 305, 265, 225, 185], "acquiredDraws": [4449, 4495, 4503, 4506, 4512, 4515, 4520, 4522, 4527], "endedAt": 2411.7741368100737, "absenceDraw": 4544},
+        {"day": 5, "species": "rhino", "actor": "animal-19", "body": 10, "hitIds": ["attack-108"], "centerHp": [185, 125], "acquiredDraws": [5607, 5652, 5655], "endedAt": 2951.405104248483, "absenceDraw": 5664}
+      ],
+      "firstProgramAge": 0,
+      "ruin": {"center": "structure-2", "polygon": 9, "body": 10, "program": "retreat", "at": 2945.8251042484626, "ticket": 151, "draw": 5661},
+      "finalElapsed": 2951.405104248483,
+      "result": "defeat",
+      "gameOverEvents": 1,
+      "finalCenterHp": 0,
+      "originalDrawDrains": 1,
+      "lastDrainedDraw": 5668,
+      "nativeErrors": [],
+      "browserErrors": ["Two console messages for HTTP 404 at /favicon.ico"],
+      "route26": {
+        "minimumSequence": 6955,
+        "appliedAtFirstSurfaceWait": 6891,
+        "receivedAtFirstSurfaceWait": 6923,
+        "sourceSettledMs": 4415.695,
+        "rosterStartMs": 4526.63,
+        "rosterEndMs": 7648.585,
+        "pipelineStartMs": 7649.15,
+        "captureStartMs": 8959.955,
+        "readyMs": 9332.96,
+        "goMs": 9394.84
+      },
+      "sampledTransportOwners": [
+        {"draw": 1114, "jobs": 14129, "createBuffers": 5962, "bufferUnmaps": 3794, "bindGroups": 1838, "creditsAtQueue": 8, "queueToPostMs": 1004.44, "sampledStack": "Pipeline admission through compileAsync, including Three attribute and bind-group allocation."},
+        {"draw": 1116, "jobs": 11067, "destroyBuffers": 5589, "createBuffers": 2365, "creditsAtQueue": 8, "queueToPostMs": 804.915, "sampledStack": "Far pair and biome prop geometry disposal via the deferred release fence. Allocation samples still include color and shadow admission."}
+      ],
+      "limits": "The sampled stacks identify call sites in this pass. They do not assign every allocation to a scene object, show that the earlier timeouts are gone, or certify C4 cadence or multiple animals in one raid.",
+      "evidenceSha256": {
+        "extended": "b1e8c775fb642f1982743e08fc171975d29785d26ab6fa3a5b3f978f9343dfdc",
+        "summary": "fdd377e2543e21a300a8cac26f945f7b2c220557e7642cefaafebb080b7c1258",
+        "summarize": "4de8de6cb2fbc7f61cae0777fef9996ac1165bd8172762facaaaba91fe2f0716",
+        "resourceOwnerCut": "def09670a7e0bc7c97aa3618e1117f9b43362a24f23b29b2400f291e2fdbdf4a",
+        "extractResourceOwners": "cf1a6dcd10b9e51dc872dd0c56e8032221cdb83ce3982fa15803723ec9ce76ea",
+        "selectorHarness": "f092beba2c22f6e7548b49e11eec1190bbece60bd7821c49f678a350a61369a4"
+      }
     },
     "evidenceSha256": {
       "firstWater": "3c818d065fe9ec5dc9a5dd1a5e9d92d066767bf9232166250a58a02beef1529c",

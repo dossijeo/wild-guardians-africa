@@ -1252,6 +1252,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   nuevo sólido interpuesto. Quedan las cohortes fuera de esos dominios,
   incluidos ataques a cultivos con otras especies y olas de varios animales.
   [Controles WASM](../../tests/spatial-execution-clearance.test.js).
+  Manglares 123 completó cinco incursiones desde el selector en NVIDIA con el
+  perfil explícito. Se confirmaron 14 golpes únicos, 33 adquisiciones a edad
+  cero, un cuerpo por animal y el derrumbe durante la retirada del rinoceronte.
+  La misma sesión presentó la ausencia final y drenó tras la derrota. La
+  primera Route26 llegó a READY en 9,333 s y el plazo ya se agotó en pasadas
+  previas del mismo caso. [Recibo continuo](performance/native-wading-first-night-20261128.json).
   Dos animales de la sexta noche de Sabana adquirieron sus rutas y golpes en
   la misma sesión. WASM conserva los dos recibos terminales por actor en
   standalone y pthread. Retirar un cuerpo invalida su recibo sin retirar el del
