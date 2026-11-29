@@ -31,7 +31,7 @@ import {copyNativeTaskActionReference,nativeTaskActionActor} from '../world/nati
 import {copyNativeTaskActionRestoreReference,sameNativeTaskActionRestoreReference} from '../world/native-task-action-restore-reference.js';
 import {copyNativeTaskActionAttestation,nativeTaskActionAttestationCovers,sameNativeTaskActionAttestation as sameActionProof} from '../world/native-task-action-attestation.js';
 import {sameNativeTaskActionReference} from '../world/native-task-action-presentation.js';
-import {copyNativeTaskConsequenceReference,copyNativeTaskConsequenceAttestation,nativeTaskConsequenceAttestationCovers} from '../world/native-task-consequence.js';
+import {copyNativeTaskConsequenceReference,copyNativeTaskConsequenceAttestation,nativeTaskConsequenceAttestationCovers,copyRestoredDeliveryRequest,sameRestoredDeliveryRequest} from '../world/native-task-consequence.js';
 import {copyNativeTaskSettlementReference,copyNativeTaskSettlementAttestation,nativeTaskSettlementAttestationCovers} from '../world/native-task-settlement.js';
 
 const strollStopFamily=Object.freeze({codec:nativeIdleStrollStopCodec,admitted:'strollAdmitted',issued:'issuedStroll',proof:'strollProof',name:'stroll',errorCode:'native-stroll-stop-admission-obsolete'});
@@ -52,10 +52,10 @@ function validHandle(handle,epoch){return handle?.authorityEpoch===epoch&&
 // movement model. It owns no independent body motion or collision simulation.
 // Admission resolves a stable record once. Revocation updates that exact record
 // even if preparation has not finished; drawing only reads its time limit.
-export function createNativeRouteControl({authorityEpoch,initialSequence=0,initialTime=null,routes=[],pendingTaskRequests=[],pendingActionRequests=[],pendingHomeRequests=[],pendingInitialIdleRequests=[],pendingIdleStrollRequests=[],pendingFarmArrivalRequests=[],pendingAnimalCrop=null,nativeIdleCycles=[],pendingIdleCycleRequests=[],restoredWallRepairs=[],restoredRefugeReturn=null,restoredFlight=null,recoveredFlightHome=null,initialNativeSession=null,recoveredAnimalId=null}={}){
+export function createNativeRouteControl({authorityEpoch,initialSequence=0,initialTime=null,routes=[],pendingTaskRequests=[],pendingActionRequests=[],pendingHomeRequests=[],pendingInitialIdleRequests=[],pendingIdleStrollRequests=[],pendingFarmArrivalRequests=[],pendingDeliveryRestores=[],pendingAnimalCrop=null,nativeIdleCycles=[],pendingIdleCycleRequests=[],restoredWallRepairs=[],restoredRefugeReturn=null,restoredFlight=null,recoveredFlightHome=null,initialNativeSession=null,recoveredAnimalId=null}={}){
   if(typeof authorityEpoch!=='string'||!authorityEpoch||
      !Number.isSafeInteger(initialSequence)||initialSequence<0||
-     initialTime!==null&&(!Number.isFinite(initialTime)||initialTime<0)||!Array.isArray(routes)||!Array.isArray(pendingTaskRequests)||!Array.isArray(pendingActionRequests)||!Array.isArray(pendingHomeRequests)||!Array.isArray(pendingInitialIdleRequests)||!Array.isArray(pendingIdleStrollRequests)||!Array.isArray(pendingFarmArrivalRequests)||!Array.isArray(nativeIdleCycles)||!Array.isArray(pendingIdleCycleRequests))
+     initialTime!==null&&(!Number.isFinite(initialTime)||initialTime<0)||!Array.isArray(routes)||!Array.isArray(pendingTaskRequests)||!Array.isArray(pendingActionRequests)||!Array.isArray(pendingHomeRequests)||!Array.isArray(pendingInitialIdleRequests)||!Array.isArray(pendingIdleStrollRequests)||!Array.isArray(pendingFarmArrivalRequests)||!Array.isArray(pendingDeliveryRestores)||!Array.isArray(nativeIdleCycles)||!Array.isArray(pendingIdleCycleRequests))
     throw TypeError('Invalid native route control identity');
   if(!Array.isArray(restoredWallRepairs))throw TypeError('Invalid restored wall Repair baseline');
   const restoredRepairs=new Map();
@@ -106,6 +106,17 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
   for(const input of nativeIdleCycles){const binding=copyNativeIdleCycleAttestation(input),r=binding.reference;
     if(actors.has(r.actorId)||cycleBodies.has(r.bodyId)||assignments.has(binding.cycleSequence)||r.worldBoundary.authorityEpoch!==authorityEpoch||binding.cycleSequence>initialSequence||r.sourceControlSequence!==binding.cycleSequence-1||initialTime===null||r.worldBoundary.effectiveTime>initialTime)throw TypeError('Invalid native Idle cycle baseline');
     const actor=actorContext(r.actorId);actor.state=7;actor.latestSequence=binding.cycleSequence;actor.idleCycleSource={binding,fromBaseline:true,phaseUntil:Infinity};cycleBodies.add(r.bodyId);assignments.add(binding.cycleSequence);
+  }
+  const restoredDeliveryBodies=new Set();
+  for(const value of pendingDeliveryRestores){
+    const request=copyRestoredDeliveryRequest(value);
+    if(actors.has(request.actorId)||assignments.has(request.requestSequence)||restoredDeliveryBodies.has(request.bodyId)||
+       [...actors.values()].some(actor=>[actor.pendingFarmArrivalRequest,actor.pendingHomeRequest,actor.pendingInitialIdleRequest,actor.pendingIdleStrollRequest].some(q=>q?.bodyId===request.bodyId))||
+       request.authorityEpoch!==authorityEpoch||initialNativeSession!==null&&request.nativeSession!==initialNativeSession||
+       request.requestSequence>initialSequence||initialTime===null||request.requestedAt>initialTime)throw TypeError('Invalid restored delivery baseline');
+    const actor=actorContext(request.actorId);actor.state=6;actor.latestSequence=request.requestSequence;
+    actor.targetId=request.centerId;actor.pendingDeliveryRestore=request;
+    assignments.add(request.requestSequence);restoredDeliveryBodies.add(request.bodyId);
   }
   for(const input of pendingIdleCycleRequests){const request=copyNativeIdleCycleNextRequest(input),actor=actors.get(request.sourceCycle.reference.actorId);
     if(!actor||actor.pendingIdleCycleRequest||!sameNativeIdleCycleAttestation(actor.idleCycleSource?.binding,request.sourceCycle)||assignments.has(request.requestSequence)||request.requestSequence>initialSequence||initialTime===null||request.requestedAt>initialTime)throw TypeError('Invalid native pending Idle cycle baseline');
@@ -724,10 +735,13 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       current.safeUntil=Math.min(current.safeUntil,completedTaskHome?current.issuedStart.reference.endTime:completedStrollHome?current.issuedStroll.reference.endTime:completedFarmGoal||completedFarmCycle||completedFarmStroll?current.issuedFarmArrival.reference.endTime:event.effectiveTime,cancelledFarm?current.issuedFarmArrival.reference.endTime:Infinity);
       active.delete(event.actorId);counters.revoked++;
     }
+    const sourceDeliveryRestore=assigned?actor?.pendingDeliveryRestore??null:null;
+    if(sourceDeliveryRestore&&(event.taskId||event.targetId!==sourceDeliveryRestore.centerId||event.effectiveTime<sourceDeliveryRestore.requestedAt))throw Error('Native restored delivery assignment differs from its declared source');
+    if(assigned&&actor)delete actor.pendingDeliveryRestore;
     const sourceHome=assigned&&actor?.settlementProof?.reference.home&&settlementCurrent(actor.settlementProof.reference,actor)?actor.settlementProof:null,sourceTaskRequest=assigned?actor?.pendingTaskRequest??null:null,sourceAction=assigned&&actor?.actionProof&&actionCurrent(actor.actionProof.reference,actor)?actor.actionProof:null;
     if(assigned){const record={actorId:event.actorId,handle:Object.freeze({...handle}),
       assignmentSequence:event.sequence,startTime:event.effectiveTime,
-      safeUntil:Infinity,lastDrawTime:null,actor,sourceSuspension,sourceStoppedTaskBody,sourceCompletedTask,sourceCompletedFarm,sourceCompletedStroll,sourceFarmApproach,sourceSettledApproach,sourceTaskRequest,sourceAction,sourceHome,sourceHomeRequest:actor?.pendingHomeRequest??null,sourceInitialIdleBody:actor?.initialIdleBodySource?.request??null,sourceIdleCycle:actor?.idleCycleSource?.binding??null,sourceIdleCycleNext:actor?.pendingIdleCycleRequest??null,sourceStrollRequest:actor?.pendingIdleStrollRequest??null,sourceFarmArrivalRequest:actor?.pendingFarmArrivalRequest??(sourceFarmArrivalHeld?farmArrival.reference.sourceRequest:null),sourceFarmArrivalHeld,issuedFarmArrival:farmArrival,sourceIdleCycleAdmitted:!!actor?.idleCycleProof&&cycleRecordCurrent(actor.idleCycleProof.reference,actor),issuedStroll:stroll};active.set(event.actorId,record);actor.current=record;actor.proof=null;}
+      safeUntil:Infinity,lastDrawTime:null,actor,sourceSuspension,sourceStoppedTaskBody,sourceCompletedTask,sourceCompletedFarm,sourceCompletedStroll,sourceFarmApproach,sourceSettledApproach,sourceTaskRequest,sourceAction,sourceDeliveryRestore,sourceHome,sourceHomeRequest:actor?.pendingHomeRequest??null,sourceInitialIdleBody:actor?.initialIdleBodySource?.request??null,sourceIdleCycle:actor?.idleCycleSource?.binding??null,sourceIdleCycleNext:actor?.pendingIdleCycleRequest??null,sourceStrollRequest:actor?.pendingIdleStrollRequest??null,sourceFarmArrivalRequest:actor?.pendingFarmArrivalRequest??(sourceFarmArrivalHeld?farmArrival.reference.sourceRequest:null),sourceFarmArrivalHeld,issuedFarmArrival:farmArrival,sourceIdleCycleAdmitted:!!actor?.idleCycleProof&&cycleRecordCurrent(actor.idleCycleProof.reference,actor),issuedStroll:stroll};active.set(event.actorId,record);actor.current=record;actor.proof=null;}
     if(crop){
       if(crop.restore){
         const record={actorId:event.actorId,handle:null,assignmentSequence:event.sequence,startTime:event.effectiveTime,
@@ -1350,14 +1364,19 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(closed||!clock||typeof bootstrap!=='boolean'||!Array.isArray(values)||values.length>32768||!bootstrap&&(!boundary||boundary.effectiveTime!==clock.committedThrough)||boundary&&(boundary.authorityEpoch!==authorityEpoch||boundary.nativeSession!==clock.nativeSession))throw Error('Invalid native consequence boundary');
       const staged=[],ids=new Set(),bodies=new Set();
       for(const input of values){const value=copyNativeTaskConsequenceAttestation(input),r=value.reference,actor=actors.get(r.actorId),record=actor?.current,world=r.worldBoundary;
-        if(world.authorityEpoch!==authorityEpoch||world.nativeSession!==clock.nativeSession||world.effectiveTime>clock.committedThrough||boundary&&(world.ticket>boundary.ticket||world.effectiveTime>boundary.effectiveTime)||!bootstrap&&!sameNativeWorldBoundary(world,boundary)||ids.has(r.actorId)||bodies.has(r.bodyId)||!record||record.issuedFarmArrival||actor.closed||actor.state!==1||active.get(r.actorId)!==record||actor.latestSequence!==record.assignmentSequence||record.assignmentSequence!==value.assignmentSequence||!sameHandle(record.handle,r.expectedRouteHandle)||record.startTime!==world.effectiveTime||!bootstrap&&!sameActionProof(record.sourceAction,r.sourceAction))throw Error('Native consequence differs from its issued route or action');
+        if(world.authorityEpoch!==authorityEpoch||world.nativeSession!==clock.nativeSession||world.effectiveTime>clock.committedThrough||boundary&&(world.ticket>boundary.ticket||world.effectiveTime>boundary.effectiveTime)||!bootstrap&&!sameNativeWorldBoundary(world,boundary)||ids.has(r.actorId)||bodies.has(r.bodyId)||!record||record.issuedFarmArrival||actor.closed||actor.state!==1||active.get(r.actorId)!==record||actor.latestSequence!==record.assignmentSequence||record.assignmentSequence!==value.assignmentSequence||!sameHandle(record.handle,r.expectedRouteHandle)||record.startTime!==world.effectiveTime||!bootstrap&&!(r.sourceRestore?sameRestoredDeliveryRequest(record.sourceDeliveryRestore,r.sourceRestore):!record.sourceDeliveryRestore&&sameActionProof(record.sourceAction,r.sourceAction)))throw Error('Native consequence differs from its issued route or source');
         ids.add(r.actorId);bodies.add(r.bodyId);staged.push({actor,value});
       }
       for(const {actor,value} of staged)actor.consequenceProof=value;return staged.length;
     },
     admitConsequence(value,{preparingWorldBoundary=null}={}){
       const reference=copyNativeTaskConsequenceReference(value),actor=actors.get(reference.actorId),boundary=copyNativeWorldBoundary(preparingWorldBoundary);
-      const current=()=>consequenceCurrent(reference,actor),pending=()=>actionCurrent(reference.sourceAction.reference,actor)&&sameActionProof(actor.actionProof,reference.sourceAction)&&sameNativeWorldBoundary(boundary,reference.worldBoundary)&&sequence>=reference.sourceControlSequence&&clock.committedThrough>=reference.worldBoundary.effectiveTime&&clock.committedThrough>=reference.sourceAction.reference.endTime;
+      const current=()=>consequenceCurrent(reference,actor),restored=reference.sourceRestore;
+      const pendingOrigin=()=>restored?!closed&&!actor?.closed&&actor?.state===6&&!actor.current&&actor.latestSequence===restored.requestSequence&&
+        restored.requestSequence<=clock.intentSequence&&sameRestoredDeliveryRequest(actor.pendingDeliveryRestore,restored):
+        actionCurrent(reference.sourceAction.reference,actor)&&sameActionProof(actor.actionProof,reference.sourceAction)&&clock.committedThrough>=reference.sourceAction.reference.endTime;
+      const pending=()=>sameNativeWorldBoundary(boundary,reference.worldBoundary)&&sequence>=reference.sourceControlSequence&&
+        clock.committedThrough>=reference.worldBoundary.effectiveTime&&pendingOrigin();
       if(reference.worldBoundary.authorityEpoch!==authorityEpoch||!clock||reference.worldBoundary.nativeSession!==clock.nativeSession||!current()&&!pending()){const error=Error('Native consequence is obsolete or lacks direct action/assignment proof');error.code='native-consequence-admission-obsolete';throw error;}
       counters.admissions++;return Object.freeze({reference,isCurrent:current,isPrepared:()=>current()||pending(),get routeRecord(){return current()?actor.current:null;},get executionEpoch(){return current()?actor.current.startTime:null;},get executionEnd(){return current()?actor.consequenceProof.reference.endTime:null;}});
     },

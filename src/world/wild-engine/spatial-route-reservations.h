@@ -113,7 +113,8 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,const RouteSlot
     const bool restoredIdle=heldIdlePoseFrom&&action->strollRequest.get()==heldIdlePoseFrom&&nativeIdleStrollRequestBodyCurrent(s,*action)&&action->actor==route.actor;
     const bool farmArrival=heldIdlePoseFrom&&action->farmArrivalRequest.get()==heldIdlePoseFrom&&nativeFarmArrivalRequestBodyCurrent(s,*action)&&action->actor==route.actor;
     const bool heldFarm=heldFarmFrom&&action->slot<s.routeSlots.size()&&s.routeSlots[action->slot].farmArrivalBinding.get()==heldFarmFrom&&nativeHeldFarmArrivalBodyCurrent(s,*action)&&action->actor==route.actor;
-    if(!task&&!stationary&&!home&&!initial&&!cycle&&!heldIdle&&!restoredIdle&&!farmArrival&&!heldFarm)return false;
+    const bool restoredDelivery=action==&intent&&action->actor==route.actor&&route.motionFlags==8&&restoredDeliveryBodyCurrent(s,*action);
+    if(!task&&!stationary&&!home&&!initial&&!cycle&&!heldIdle&&!restoredIdle&&!farmArrival&&!heldFarm&&!restoredDelivery)return false;
   }
   const ReservationPath path{&route};
   double minX=route.originX,maxX=route.originX,minZ=route.originZ,maxZ=route.originZ;

@@ -1,5 +1,5 @@
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
-import {copyNativeTaskConsequenceAttestation,sameNativeTaskConsequenceReference} from './native-task-consequence.js';
+import {copyNativeTaskConsequenceAttestation,sameNativeTaskConsequenceReference,nativeConsequencePlantId,nativeConsequenceBodyRadius} from './native-task-consequence.js';
 
 const id=value=>Number.isSafeInteger(value)&&value>0;
 const poseKeys=['x','z','yaw','radius','runPhase','walkPhase','carryPhase','runRemaining'];
@@ -15,7 +15,7 @@ export function copyNativeTaskSettlementReference(value){
  if(!worldBoundary||worldBoundary.authorityEpoch!==r.worldBoundary.authorityEpoch||worldBoundary.nativeSession!==r.worldBoundary.nativeSession||worldBoundary.ticket<=r.worldBoundary.ticket||worldBoundary.effectiveTime<r.endTime||
     ['actorId','bodyId','crateId','centerId'].some(key=>!id(value[key])||value[key]!==r[key])||!id(value.sourceControlSequence)||value.sourceControlSequence<sourceCarry.assignmentSequence||
     !Number.isInteger(value.profile)||value.profile<0||value.profile>31||!pose||poseKeys.some(key=>!Number.isFinite(pose[key]))||Object.keys(pose).some(key=>!poseKeys.includes(key))||
-    pose.radius<=0||pose.radius>2||['runPhase','walkPhase','carryPhase','runRemaining'].some(key=>pose[key]<0)||pose.x!==Math.fround(r.destination.x)||pose.z!==Math.fround(r.destination.z)||pose.radius!==r.sourceAction.reference.radius)
+    pose.radius<=0||pose.radius>2||['runPhase','walkPhase','carryPhase','runRemaining'].some(key=>pose[key]<0)||pose.x!==Math.fround(r.destination.x)||pose.z!==Math.fround(r.destination.z)||pose.radius!==nativeConsequenceBodyRadius(r))
   throw TypeError('Native task settlement differs from its arrived Carry body');
  const reference=Object.freeze({kind:value.kind,version:1,actorId:value.actorId,bodyId:value.bodyId,crateId:value.crateId,centerId:value.centerId,sourceControlSequence:value.sourceControlSequence,
   sourceCarry,worldBoundary,pose:Object.freeze(Object.fromEntries(poseKeys.map(key=>[key,pose[key]]))),profile:value.profile,...(home?{home:Object.freeze({villageId:home.villageId,x:home.x,z:home.z})}:{})});
@@ -55,7 +55,7 @@ export function nativeTaskSettlementProjectionMatches(execution,worker,crate,cen
   worker.running===false&&worker.gateWaiting===false&&worker.heading===execution.yaw&&
   ['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>worker[key]===execution[key])&&
   crate.id===`crate-${r.crateId}`&&crate.delivered===true&&crate.carrierId===null&&
-  crate.sourcePlantId===`plant-${r.sourceCarry.reference.sourceAction.reference.request.targetId}`&&
+  crate.sourcePlantId===`plant-${nativeConsequencePlantId(r.sourceCarry.reference)}`&&
   center.id===`structure-${r.centerId}`&&worker.centerId===center.id&&center.status==='intact';
 }
 export function nativeTaskSettlementReferenceCovered(reference,boundary){const w=reference.worldBoundary;return !!boundary&&w.authorityEpoch===boundary.authorityEpoch&&w.nativeSession===boundary.nativeSession&&boundary.ticket>=w.ticket&&boundary.effectiveTime>=w.effectiveTime;}

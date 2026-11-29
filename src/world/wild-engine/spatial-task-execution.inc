@@ -34,6 +34,7 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_game_execution_state(){
   if(intent.initialIdleBodyBinding){if(!nativeInitialIdleBodyCurrent(s,intent))return -1;continue;}
   if(intent.initialIdleRequest){if(!nativeInitialIdleRequestBodyCurrent(s,intent))return -1;continue;}
   if(intent.homeRequest){if(!nativeHomeRequestBodyCurrent(s,intent)&&!nativeUnboundFarmHomeCurrent(s,intent))return -1;continue;}
+  if(intent.restoredDelivery){if(!restoredDeliveryBodyCurrent(s,intent))return -1;continue;}
   if(intent.delivery){if(!nativeDeliveryBodyCurrent(s,intent))return -1;continue;}
   if(intent.home&&intent.slot<s.routeSlots.size()&&s.routeSlots[intent.slot].homeBinding){if(!nativeHomeBodyCurrent(s,intent))return -1;continue;}
   if(intent.settlementBinding){if(!nativeSettlementBodyCurrent(s,intent))return -1;continue;}

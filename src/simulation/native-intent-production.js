@@ -100,6 +100,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
      if(stationaryTaskNavigation&&(intactRepair||['initial','water'].includes(kind)))return {actorId,kind:'stationary-task',operation:'startNativeInitialIdleBodyAfterGpuQuiescence',prepare:'prepareNativeInitialIdleBodyResources',stationaryTaskNavigation};
     }
    }
+   if(marker==='pending-delivery-resources'&&planner.restoredDeliveryRequestReference(actorId))return {actorId,kind:'restore-delivery',operation:'startNativeTaskConsequenceAfterGpuQuiescence',prepare:'prepareNativeTaskConsequenceResources'};
    if(marker==='native-delivery'&&planner.nativeDeliveryExecution(actorId)?.arrived)return {actorId,kind:'task-settlement',operation:'startNativeTaskSettlementAfterGpuQuiescence',prepare:'prepareNativeTaskSettlementResources'};
   }
   return null;
@@ -122,6 +123,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
    case 'task-action':{const {executedThrough,...source}=request.request;return JSON.stringify(source);}
    case 'ruined-wall-repair':case 'stationary-task':case 'task-consequence':return JSON.stringify(planner.nativeTaskActionBinding(actor));
    case 'stopped-task-idle':return JSON.stringify(request.stopped);
+   case 'restore-delivery':return JSON.stringify(planner.restoredDeliveryRequestReference(actor));
    case 'task-settlement':return JSON.stringify(planner.nativeTaskConsequenceBinding(actor));
   }
  }

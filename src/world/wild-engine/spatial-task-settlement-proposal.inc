@@ -97,8 +97,9 @@ EMSCRIPTEN_KEEPALIVE int nav_task_settlement_source_snapshot(double actor,double
  auto& out=s.taskConsequenceBindingResult;out={1,double(b->assignmentSequence),double(b->prepared.ticket),double(b->actual.ticket)};
  out.insert(out.end(),b->prepared.header.begin(),b->prepared.header.end());out.insert(out.end(),b->actual.header.begin(),b->actual.header.end());out.insert(out.end(),b->actual.effect.begin(),b->actual.effect.end());out.push_back(double(gates->size()));for(auto id:*gates)out.push_back(double(id));return 1;
 }
-EMSCRIPTEN_KEEPALIVE int nav_task_settlement_action_source_snapshot(double actor,double ticket){auto& s=state();s.taskActionBindingResult.clear();const auto source=taskSettlementSource(actor,ticket);if(!source)return 0;appendTaskActionBindingData(s,*source->actual.source);return 1;}
+EMSCRIPTEN_KEEPALIVE int nav_task_settlement_restored_source(double actor,double ticket){auto& s=state();const auto source=taskSettlementSource(actor,ticket);return source&&captureRestoredDeliverySource(s,source->actual.restored.get());}
+EMSCRIPTEN_KEEPALIVE int nav_task_settlement_action_source_snapshot(double actor,double ticket){auto& s=state();s.taskActionBindingResult.clear();const auto source=taskSettlementSource(actor,ticket);if(!source||!source->actual.source)return 0;appendTaskActionBindingData(s,*source->actual.source);return 1;}
 EMSCRIPTEN_KEEPALIVE int nav_task_settlement_action_source_restore(double actor,double ticket){
- auto& s=state();s.taskActionRestoreSourceResult.fill(0);const auto source=taskSettlementSource(actor,ticket);if(!source||!source->actual.source->restoredSource)return 0;
+ auto& s=state();s.taskActionRestoreSourceResult.fill(0);const auto source=taskSettlementSource(actor,ticket);if(!source||!source->actual.source||!source->actual.source->restoredSource)return 0;
  const auto& b=*source->actual.source;const auto& h=b.actual;const auto& r=*b.restoredSource;s.taskActionRestoreSourceResult={1,h[1],h[2],h[3],double(s.session),double(r.requestSequence),h[8],r.initialElapsed};return 1;
 }

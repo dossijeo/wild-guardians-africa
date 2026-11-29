@@ -22,6 +22,23 @@ bool nativeDeliveryBodyCurrent(const IntentState& s,const ActiveIntent& intent){
   worker->second.x==body.x&&worker->second.z==body.z&&cargo!=s.targets.end()&&!cargo->second.active&&cargo->second.x==body.x&&cargo->second.z==body.z&&
   center!=s.targets.end()&&center->second.kind==4&&center->second.active&&center->second.status==0;
 }
+bool restoredDeliveryOwnersCurrent(const IntentState& s,const RestoredDeliveryRequest& r){
+ const auto worker=s.workers.find(r.actor);const auto cargo=s.targets.find(r.crate),center=s.targets.find(r.center);
+ if(worker==s.workers.end()||!worker->second.bodyBound||worker->second.body!=r.body||worker->second.center!=r.center||
+    worker->second.eligible||worker->second.actionActive||worker->second.inactiveSequence||worker->second.x!=r.x||worker->second.z!=r.z||
+    cargo==s.targets.end()||cargo->second.kind!=0||cargo->second.active||cargo->second.x!=r.x||cargo->second.z!=r.z||
+    center==s.targets.end()||center->second.kind!=4||!center->second.active||center->second.status!=0||s.targets.count(r.plant)||
+    s.reservedBodies.count(r.body)||s.suspendedBodies.count(r.body))return false;
+ SpatialBodyView body;
+ return spatialReadBody(r.body,body)&&body.kind==0&&body.flags==r.bodyFlags&&body.x==r.x&&body.z==r.z&&body.r==r.radius;
+}
+bool restoredDeliveryBodyCurrent(const IntentState& s,const ActiveIntent& intent){
+ const auto& request=intent.restoredDelivery;if(!request)return false;
+ const auto& r=*request;
+ return intent.requiresResources&&intent.delivery&&intent.state==PlanningState::AwaitingResources&&!intent.animal&&!intent.home&&
+   !intent.retreat&&!intent.task&&!intent.lease&&!intent.generation&&intent.actor==r.actor&&intent.target==r.center&&intent.carriedTarget==r.crate&&
+   r.session==s.session&&r.sequence==intent.resourceRequestSequence&&r.at==intent.resourceRequestedAt&&restoredDeliveryOwnersCurrent(s,r);
+}
 bool nativeHomeBodyCurrent(const IntentState& s,const ActiveIntent& intent){
  if(!intent.home||!intent.requiresResources||intent.animal||intent.retreat||intent.delivery||intent.task||intent.lease||intent.state!=PlanningState::RouteActive||intent.slot>=s.routeSlots.size())return false;
  const auto& route=s.routeSlots[intent.slot];const auto& b=route.homeBinding;const auto worker=s.workers.find(intent.actor);SpatialBodyView body;

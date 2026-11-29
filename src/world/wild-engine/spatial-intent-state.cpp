@@ -149,13 +149,15 @@ struct NativeTaskActionBinding {
   int bodyFlags=0;
   std::optional<RestoredTaskActionSource> restoredSource;
 };
+struct RestoredDeliveryRequest;
 struct NativeTaskConsequenceOrigin {
   std::array<double,24> header{};
-  // version, source task/target, created crate, delivery center, destination X/Z,
-  // source action sequence. Semantic effects are committed with the handoff.
+  // Source kind, task (zero on restore), harvested plant, crate, center,
+  // destination X/Z and the sequence of the action or restored request.
   std::array<double,8> effect{};
   std::shared_ptr<const NativeTaskActionBinding> source;
   uint64_t ticket=0;
+  std::shared_ptr<const RestoredDeliveryRequest> restored;
 };
 struct NativeTaskConsequenceBinding {
   NativeTaskConsequenceOrigin prepared,actual;uint64_t assignmentSequence=0;
@@ -173,6 +175,11 @@ struct NativeWorkerPoseResourceRequest {
  uint64_t actor=0,session=0,sequence=0,body=0;
  double at=0,x=0,z=0,yaw=0,runPhase=0,walkPhase=0,carryPhase=0,runRemaining=0,radius=0;
  int profile=1,bodyFlags=0;
+};
+struct RestoredDeliveryRequest : NativeWorkerPoseResourceRequest {
+  uint64_t plant=0,crate=0,center=0;
+  int workerProfile=0;
+  double destinationX=0,destinationZ=0;
 };
 // Binding the first physical body completes the request; it grants no route.
 struct NativeHomeResourceRequest:NativeWorkerPoseResourceRequest {
@@ -374,6 +381,7 @@ struct ActiveIntent {
   std::shared_ptr<const NativeWorkerPoseResourceRequest> heldIdleTaskSource;
   std::shared_ptr<const NativeTaskActionBinding> actionBinding;
   bool delivery=false;uint64_t carriedTarget=0;
+  std::shared_ptr<const RestoredDeliveryRequest> restoredDelivery;
   std::shared_ptr<const NativeTaskSettlementBinding> settlementBinding;
 };
 struct RouteHold {
@@ -495,6 +503,7 @@ struct PendingTaskConsequenceDraft {
   PendingNativeMotionDraft motion;
   std::array<double,8> effect{};
   std::shared_ptr<const NativeTaskActionBinding> source;
+  std::shared_ptr<const RestoredDeliveryRequest> restored;
   std::optional<NativeTaskConsequenceOrigin> previous;
 };
 struct PendingTaskSettlementDraft {
@@ -690,6 +699,7 @@ struct IntentState {
   std::vector<double> taskActionRestoreSourcesResult;
   std::vector<double> taskActionBindingResult;
   std::vector<double> taskConsequenceBindingResult;
+  std::array<double,22> restoredDeliveryResult{};
   std::array<double,30> deliveryExecutionResult{};
   std::vector<double> taskSettlementBindingResult,homeBindingResult,farmArrivalRouteBindingResult;
   std::array<double,30> farmArrivalExecutionResult{};
@@ -808,6 +818,7 @@ bool nativeSettlementBodyCurrent(const IntentState& s,const ActiveIntent& intent
   !s.reservedBodies.count(worker->second.body)&&!s.suspendedBodies.count(worker->second.body)&&center!=s.targets.end()&&center->second.active&&center->second.kind==4&&center->second.status==0;
 }
 bool nativeDeliveryBodyCurrent(const IntentState&,const ActiveIntent&);
+bool restoredDeliveryBodyCurrent(const IntentState&,const ActiveIntent&);
 static bool nativeIdleCycleBodyCurrent(const IntentState&,const ActiveIntent&);
 static bool nativeIdleCycleCurrent(const IntentState&,const ActiveIntent&);
 bool nativeHomeBodyCurrent(const IntentState&,const ActiveIntent&);
@@ -960,19 +971,20 @@ static bool nativeIdleStrollRequestCurrent(const IntentState& s,const ActiveInte
 }
 static bool nativeIdleStrollRequestBodyCurrent(const IntentState& s,const ActiveIntent& intent){return intent.strollRequest&&intent.strollRequest->body&&nativeIdleStrollRequestCurrent(s,intent);}
 bool nativeTaskActionsCoherent(const IntentState& s){
+  for(const auto& [actor,intent]:s.activeIntents)if(intent.restoredDelivery&&!restoredDeliveryBodyCurrent(s,intent))return false;
   for(const auto& [actor,intent]:s.activeIntents)if(intent.strollRequest&&!nativeIdleStrollRequestBodyCurrent(s,intent))return false;
   for(const auto& [actor,intent]:s.activeIntents)if(intent.heldIdleTaskSource&&!nativeHeldIdleTaskBodyCurrent(s,intent))return false;
   for(const auto& [actor,intent]:s.activeIntents)if(intent.initialIdleBodyBinding&&!nativeInitialIdleBodyCurrent(s,intent)||intent.idleCycle&&!nativeIdleCycleBodyCurrent(s,intent))return false;
   for(const auto& [actor,intent]:s.activeIntents)if(intent.farmArrivalRequest&&!nativeFarmArrivalRequestCurrent(s,intent))return false;
   for(const auto& [actor,intent]:s.activeIntents)if(intent.initialIdleRequest&&!nativeInitialIdleRequestBodyCurrent(s,intent))return false;
    for(const auto& [actor,intent]:s.activeIntents)if(intent.homeRequest&&!nativeHomeRequestBodyCurrent(s,intent)&&!nativeUnboundFarmHomeCurrent(s,intent))return false;
-  for(const auto& [actor,intent]:s.activeIntents)if(intent.actionBinding&&!nativeTaskActionBodyCurrent(s,intent)||intent.delivery&&!nativeDeliveryBodyCurrent(s,intent)||intent.settlementBinding&&!nativeSettlementBodyCurrent(s,intent)||intent.home&&intent.state==PlanningState::RouteActive&&intent.slot<s.routeSlots.size()&&s.routeSlots[intent.slot].homeBinding&&!nativeHomeBodyCurrent(s,intent)||intent.state==PlanningState::RouteActive&&intent.slot<s.routeSlots.size()&&s.routeSlots[intent.slot].farmArrivalBinding&&!nativeFarmArrivalBodyCurrent(s,intent))return false;
+  for(const auto& [actor,intent]:s.activeIntents)if(intent.actionBinding&&!nativeTaskActionBodyCurrent(s,intent)||intent.delivery&&!intent.restoredDelivery&&!nativeDeliveryBodyCurrent(s,intent)||intent.settlementBinding&&!nativeSettlementBodyCurrent(s,intent)||intent.home&&intent.state==PlanningState::RouteActive&&intent.slot<s.routeSlots.size()&&s.routeSlots[intent.slot].homeBinding&&!nativeHomeBodyCurrent(s,intent)||intent.state==PlanningState::RouteActive&&intent.slot<s.routeSlots.size()&&s.routeSlots[intent.slot].farmArrivalBinding&&!nativeFarmArrivalBodyCurrent(s,intent))return false;
   return true;
 }
 const ActiveIntent* nativeTaskActionForBody(const IntentState& s,uint64_t id){
   const auto owner=s.gateBodyActors.find(id);if(owner==s.gateBodyActors.end())return nullptr;
   const auto intent=s.activeIntents.find(owner->second);
-  return intent!=s.activeIntents.end()&&(intent->second.actionBinding||intent->second.restoredActionSource||intent->second.settlementBinding||intent->second.homeRequest||intent->second.farmArrivalRequest||intent->second.initialIdleRequest||intent->second.initialIdleBodyBinding||intent->second.idleCycle||intent->second.heldIdleTaskSource||intent->second.strollRequest)?&intent->second:nullptr;
+  return intent!=s.activeIntents.end()&&(intent->second.actionBinding||intent->second.restoredActionSource||intent->second.settlementBinding||intent->second.homeRequest||intent->second.farmArrivalRequest||intent->second.initialIdleRequest||intent->second.initialIdleBodyBinding||intent->second.idleCycle||intent->second.heldIdleTaskSource||intent->second.strollRequest||intent->second.restoredDelivery)?&intent->second:nullptr;
 }
 bool nativeTaskActionBodyCanChange(const IntentState& s,uint64_t id,const SpatialBodyView& proposed){
   const auto* intent=nativeTaskActionForBody(s,id);if(!intent)return true;

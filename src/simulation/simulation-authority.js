@@ -150,7 +150,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   let liveCenterClockArmed=false;
   const ordinaryRaidFlight=nativeWorkerLifecycle&&(game.biome==='sabana'||game.biome==='desierto');
   const mixedFlight=ordinaryRaidFlight||qualifyFarmFlee&&qualifyAnimalCrop;
-  const nativeMarkers=new Set(['native-idle','pending-idle-resources','native-idle-stroll','pending-stroll-resources','native-home','pending-home-resources','native-task','pending-resources','native-action','pending-action-resources','pending-farm-arrival-resources','native-farm-arrival','native-farm-arrival-held']);
+  const nativeMarkers=new Set(['native-idle','pending-idle-resources','native-idle-stroll','pending-stroll-resources','native-home','pending-home-resources','native-task','pending-resources','native-action','pending-action-resources','pending-farm-arrival-resources','native-farm-arrival','native-farm-arrival-held','native-delivery','pending-delivery-resources']);
   const nativeRestoration=game.workers.some(worker=>nativeMarkers.has(worker.nativeRouteAdmission));
   const nativeGateOwners=game.structures.filter(s=>s.gate&&s.status!=='ruined');
   const savedWorkerLifecycle=savedCheckpoint?.workerLifecycle;
@@ -277,6 +277,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      savedRetreat?planner.requestRestoredAnimalRetreat(game,savedRetreat,body):planner.requestNativeAnimalCropRoute(game,savedApproach,body));
     if(!requested)throw Error('Saved native animal request rejected');
    }
+   planner.declareRestoredDeliveries(game);
    if(planner.commitNativeCausalClock({paused:restoringFarmFlight||(inactiveNativeRoster||!!savedFlight)&&(!!game.pauses.length||!!game.result)}).status!=='committed')throw Error('Native worker bootstrap clock unavailable');
    installNativeProduction();
   }

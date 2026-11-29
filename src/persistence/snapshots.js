@@ -138,7 +138,7 @@ export function validateSnapshot(state,{livePhysics=false}={}) {
       const pending=['pending-resources','pending-action-resources'].includes(worker.nativeRouteAdmission)&&worker.status==='waiting-task'&&worker.path===null,
         executing=worker.nativeRouteAdmission==='native-task'&&worker.status==='walking'&&Array.isArray(worker.path)&&worker.path.length===0,
         acting=worker.nativeRouteAdmission==='native-action'&&worker.status==='acting'&&Array.isArray(worker.path)&&worker.path.length===0,
-        carrying=worker.nativeRouteAdmission==='native-delivery'&&worker.status==='carrying'&&!worker.taskId&&Array.isArray(worker.path)&&worker.path.length===0,
+        carrying=['native-delivery','pending-delivery-resources'].includes(worker.nativeRouteAdmission)&&worker.status==='carrying'&&!worker.taskId&&Array.isArray(worker.path)&&worker.path.length===0,
         returning=['native-home','pending-home-resources'].includes(worker.nativeRouteAdmission)&&worker.status==='returning'&&!worker.taskId&&!worker.crateId&&worker.path===null,
         farmArrival=['pending-farm-arrival-resources','native-farm-arrival','native-farm-arrival-held'].includes(worker.nativeRouteAdmission),initialIdle=['pending-idle-resources','native-idle'].includes(worker.nativeRouteAdmission),strolling=worker.nativeRouteAdmission==='native-idle-stroll'||worker.nativeRouteAdmission==='pending-stroll-resources';
       // An expired live corridor stays owned until prepared24, while a saved
@@ -167,9 +167,9 @@ export function validateSnapshot(state,{livePhysics=false}={}) {
         state.events?.some(event=>event.type==='WorkerIncapacitated'&&event.targetId===worker.id&&event.simulationTime<=state.elapsed);
       if(!liveRaidFlight&&!recoveringHome&&!farmArrival&&!strolling&&!initialIdle&&!carrying&&!returning&&(!worker.taskId||!pending&&!executing&&!acting))throw Error('Solicitud de recursos nativa inválida');
     }
-    if(worker.nativeDelivery!==undefined||worker.nativeRouteAdmission==='native-delivery'){
+    if(worker.nativeDelivery!==undefined||['native-delivery','pending-delivery-resources'].includes(worker.nativeRouteAdmission)){
       const delivery=worker.nativeDelivery;
-      if(worker.nativeRouteAdmission!=='native-delivery'||delivery?.version!==1||Object.keys(delivery).some(key=>!['version','crateId','centerId'].includes(key))||delivery.crateId!==worker.crateId||delivery.centerId!==worker.centerId||!worker.crateId||worker.taskId)throw Error('Transporte nativo inválido');
+      if(!['native-delivery','pending-delivery-resources'].includes(worker.nativeRouteAdmission)||delivery?.version!==1||Object.keys(delivery).some(key=>!['version','crateId','centerId'].includes(key))||delivery.crateId!==worker.crateId||delivery.centerId!==worker.centerId||!worker.crateId||worker.taskId)throw Error('Transporte nativo inválido');
     }
     if(worker.nativeTaskAction!==undefined||['native-action','pending-action-resources'].includes(worker.nativeRouteAdmission)){
       let action;try{action=copyNativeTaskActionProgress(worker.nativeTaskAction);}catch{throw Error('Progreso de acción nativa inválido');}
