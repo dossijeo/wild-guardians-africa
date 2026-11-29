@@ -1172,6 +1172,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(approach)worker.recoveredWorkerImpact=actor.recoveredWorkerImpact=fall;
       else worker.encounterRecovery={hit:fall.hit,body:fall.workerBody,at};
     },
+    installRecoveredGuardianInterruption(fall){
+      if(closed||actors.size||active.size||clock?.committedThrough!==fall.at||sequence!==fall.revocation||
+         clock.nativeSession!==fall.session||authorityEpoch!==fall.reference.worldBoundary.authorityEpoch)
+        throw Error('Recovered Guardian pose conflicts with the fresh baseline');
+      if(fall.retreat)cancelledCrop={reference:fall.reference,sequence:fall.revocation,at:fall.hitAt,terminalPhase:fall.terminalPhase};
+    },
     installRecoveredEncounterPose(value){
       const pose=copyRecoveredEncounterPose(value);
       const pending=actors.get(pose.workerId);

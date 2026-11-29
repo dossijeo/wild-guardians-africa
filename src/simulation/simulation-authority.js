@@ -68,6 +68,8 @@ import {createPresentationWorkerHeadings} from './presentation-worker-headings.j
 import {captureWorldMotion} from './worker-world-motion.js';
 import {workerPhysicsActivity} from './worker-physics-activity.js';
 import {queryGuardianOrigin,queryGuardianTutorialOrigin} from './guardian-origin-query.js';
+import {guardianImpactTime} from './guardian-timing.js';
+import {copyRecoveredGuardianFall,sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
 import {nativeDesertRefugeLayout,sameCheckpointGateOpenings,validateRefugeReturnState} from '../world/native-refuge-return.js';
 import {GATE_MOVE_SECONDS} from './gates.js';
 import {captureNativeRaidFlightCheckpoint,nativeRaidFlightCheckpointActors,nativeRaidFlightCheckpointLayout} from './native-raid-flight-checkpoint.js';
@@ -437,7 +439,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(!motion||motion.bodyId!==nativeBodies.id(animal.id)||motion.binding.reference.purpose==='retreat')return false;
    const interrupted=planner.interruptNativeGuardianMotion(animal,motion);
    if(!interrupted)throw Error('Guardian hit did not release the acquired animal motion');
-   nativeGuardianImpact={animal,interrupted,impact:animal.magicImpact,remaining:animal.hitsRemaining};
+   const {reference,terminal,assignmentSequence}=motion.binding;
+   nativeGuardianImpact={animal,interrupted,impact:animal.magicImpact,remaining:animal.hitsRemaining,
+     reference,assignmentSequence,terminalPhase:terminal?.phase??reference.phase};
    return true;
   }
   function nativeGuardianImpactCurrent(state){
@@ -1769,7 +1773,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return source;
   }
 
+  function guardianFallRecovery(){
+    if(!nativeGuardianImpactCurrent(game)||nativeProduction?.status().phase!=='suspended')return null;
+    const {animal,impact,interrupted,remaining,reference,assignmentSequence,terminalPhase}=nativeGuardianImpact;
+    const phase=animal.magicDown?.phase,at=game.elapsed,clock=planner.nativeCausalClock(),world=planner.nativeWorldResourceBoundary();
+    if(!phase||clock?.committedThrough!==at||!world)return null;
+    const pose=physics.poses({activeOnly:true})?.find(sample=>sample.actorId===animal.id&&sample.active&&!sample.visualTransition);
+    if(!pose)return null;
+    return copyRecoveredGuardianFall({version:1,...interrupted,at,phase,quota:remaining,hitAt:impact.at,
+      impactAt:guardianImpactTime(impact),reference,assignmentSequence,terminalPhase,pose},world);
+  }
   function recoveryRoute(){
+    if(nativeGuardianImpact){
+      const fall=guardianFallRecovery();
+      return fall?{version:2,guardianFall:true,actorId:fall.actor,members:[]}:null;
+    }
     if(encounterDraftAdvance?.published){
       const source=planner.nativeEncounterFallRecovery('retreat');
       return source?{version:2,encounter:true,members:[{kind:26,actorId:source.execution.actorId}]}:null;
@@ -1861,6 +1879,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         return waiting?.home.actorId===route.actorId?{executions:[waiting.home],pendingApproach:waiting.pending}:null;
       }
       return execution?{executions:[execution]}:null;
+    }
+    if(route.guardianFall){
+      const guardianFall=guardianFallRecovery();
+      return guardianFall?.actor===route.actorId&&route.members.length===0?{executions:[],guardianFall}:null;
     }
     if(route.pendingFlight){
       const pendingFlight=planner.nativeRestoredPendingFlight();
@@ -2046,7 +2068,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const proofs=executions.map((execution,i)=>({kind:routes[i].kind,proof:execution.binding}));
       const evidence={...(group.refuge?{refuge:group.refuge}:{}),...(group.ruin?{ruin:group.ruin}:{}),
         ...(group.pendingRuin?{pendingRuin:group.pendingRuin}:{}),
-        ...(group.pendingFlight?{pendingFlight:group.pendingFlight}:{}),
+        ...(group.pendingFlight?{pendingFlight:group.pendingFlight}:{}),...(group.guardianFall?{guardianFall:group.guardianFall}:{}),
         ...(group.ruinMotors?{ruinMotors:group.ruinMotors}:{}),
         ...(group.encounter?{encounter:group.encounter}:{}),...(idleCyclePhases.length?{idleCyclePhases}:{})};
       const attachment=await nativeIntentControl.attach(port,transportSession,
@@ -2077,6 +2099,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          !previous||JSON.stringify(previous)!==JSON.stringify(live)||
          !matchesRecoveredRuinMotorSamples(draw.ruinMotorSamples,live.ruinMotors,draw.elapsed)||
          route.encounter&&!sameRecoveredEncounter(draw.encounter,live.encounter)||
+         route.guardianFall&&(!sameRecoveredGuardianFall(draw.guardianFall,live.guardianFall)||
+           !sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary()))||
          route.pendingFlight&&(!samePendingFlightRecovery(draw.pendingFlight,live.pendingFlight)||
            !sameNativeWorldBoundary(draw.worldBoundary,live.pendingFlight.worldBoundary??null))||
          route.refuge&&(!routes.length||nativeOrdinaryRecoveryKinds(routes.map(({kind})=>kind),true))&&

@@ -799,8 +799,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const strolls=nativeIdleStrollBindings(),farmCount=wasm.nav_farm_arrival_route_binding_actors?.()??0,
       homes=nativeHomeRouteBindings();
     if(recoveredWorkerRoute?.version===2){
-      const {members,refuge:arrival,ruin,pendingRuin,ruinMotors,encounter,ordinaryWorkers,pendingFlight}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
-      if(pendingFlight){
+      const {members,refuge:arrival,ruin,pendingRuin,ruinMotors,encounter,ordinaryWorkers,pendingFlight,guardianFall}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
+      if(guardianFall){
+        const animal=owningState?.raid?.animals[0];
+        if(count||strolls.length||farmCount||homes.length||!nativeGuardianApproachCurrent(guardianFall)||
+           animal?.id!==guardianFall.pose.actorId||animal.magicDown?.phase!==guardianFall.phase||animal.hitsRemaining!==guardianFall.quota||
+           owningState.elapsed!==guardianFall.at||nativeCausalClock()?.intentSequence!==guardianFall.revocation)
+          throw Error('Held Guardian interruption changed before bootstrap');
+      }else if(pendingFlight){
         if(count||strolls.length||farmCount||homes.length||!samePendingFlightRecovery(pendingFlight,nativeRestoredPendingFlight()))
           throw Error('Held flight requests changed before bootstrap');
       }else if(encounter?.version===3){

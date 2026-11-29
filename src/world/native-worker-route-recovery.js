@@ -6,6 +6,7 @@ import {copyNativeIdleStrollAttestation,copyNativeIdleStrollResources,sameNative
 import {copyNativeIdleCycleAttestation,copyNativeIdleCycleResources,sameNativeIdleCycleAttestation,sameNativeIdleCycleReference} from './native-idle-cycle.js';
 import {copyNativeHomeRouteAttestation,copyNativeHomeRouteResources,sameNativeHomeRouteAttestation,sameNativeHomeRouteReference} from './native-home-route.js';
 import {copyNativeHomeArrivalAttestation} from './native-home-arrival.js';
+import {copyRecoveredGuardianFall} from './native-guardian-fall-recovery.js';
 import {copyNativeAnimalCropAttestation,copyPendingAnimalCrop,sameNativeAnimalCropReference} from './native-animal-crop-resource.js';
 import {copyNativeRoutePresentation,NATIVE_ROUTE_PRESENTATION_FIELDS,NATIVE_ROUTE_PRESENTATION_WIDTH} from './native-route-presentation.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
@@ -421,6 +422,12 @@ export function samePendingFlightRecovery(a,b){
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
+ if(value.guardianFall!==undefined){
+   if(value.version!==2||!Array.isArray(value.members)||value.members.length||
+      ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight'].some(key=>value[key]!==undefined))
+     throw Error('Guardian fall recovery cannot include another owner');
+   return {members:[],guardianFall:copyRecoveredGuardianFall(value.guardianFall,world)};
+ }
  if(value.pendingFlight!==undefined){
    const pendingFlight=copyPendingFlightRecovery(value.pendingFlight);
    if(value.version!==2||!sameNativeWorldBoundary(world,pendingFlight.worldBoundary??null)||!Array.isArray(value.members)||value.members.length||

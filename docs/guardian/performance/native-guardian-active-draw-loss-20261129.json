@@ -38,5 +38,32 @@
     "result": "Las dos peticiones de snapshot conservan reloj, pose y cuota. El replay entrega una vez el impacto confirmado y aplica exactamente las transformaciones de la raíz, el modelo y todos los huesos visuales. Los dos extremos auxiliares de Rapier se omiten al aplicar la pose, como en el consumidor ordinario.",
     "test": "tests/native-guardian-route-handoff.test.js"
   },
-  "pending": "Acreditar la pose de Rapier en el primer envío del sustituto, reanudar la misma caída y comprobar el relevo posterior al corredor con el mismo cuerpo y la misma cuota."
+  "nvidiaRecovery": {
+    "scope": "Edge con NVIDIA Turing. Continuar y clic reales, seguidos por la destrucción explícita del GPUDevice durante falling. Un trabajador refugiado y una hiena con Route26 previo.",
+    "hold": { "id": 59, "publicationFloor": 217, "terminal": true, "callbacksSettled": true },
+    "firstReplacementSubmit": { "frame": 1, "ticket": 2, "at": 963.8094285575825, "actor": "animal-21", "bodyId": 1, "phase": "falling", "quota": 3, "validatedSkinUniforms": 4, "nativeRouteClocks": 0 },
+    "successor": { "frame": 70, "ticket": 4, "at": 974.6594285575726, "bodyId": 1, "age": 0 },
+    "retreat": { "frame": 363, "ticket": 16, "at": 1045.0094285575087, "bodyId": 1, "age": 0 },
+    "guardianHits": ["event-45"],
+    "animalHits": ["event-52", "event-55", "event-58"],
+    "raidEnded": { "event": "event-60", "at": 1062.1094285574932 },
+    "absence": { "frame": 433, "at": 1062.359428557493 },
+    "terminalDrainReceipts": 2,
+    "errors": [],
+    "artifact": "native-guardian-held-fall-rebound-20261129.json",
+    "artifactSha256": "5c7ce1f6f0697ce45f6f71745e021902647984515e7093b0a24fc2962d458dd7",
+    "harnessSha256": "d335c62716c978ac01092e1481eab1a410f0318de0bbfd428a7b0528e2b4cb1e"
+  },
+  "successorNegative": {
+    "scope": "El primer candidato presentó y reanudó Rapier. Al volver a Route26, la admisión del rig rechazó el intento durante la publicación recovery-exit. El roster nuevo todavía carecía del recibo de interrupción del rig anterior.",
+    "error": "Animal crop source or original clip bank unavailable",
+    "artifactSha256": "5102cd741491ad66a84d1adcf8b560bac46298b99eb6655823e0fb9bc21d12e5"
+  },
+  "regression": {
+    "build": "passed",
+    "directNodeRun": { "passed": 239, "failed": 21, "scope": "Los fallos pertenecen a native-raid-encounter.test.js." },
+    "encounterComparison": { "baselinePassed": 22, "candidatePassed": 22, "scope": "El contraste usa el cargador asíncrono de Node. La versión candidata carga el Host del checkout sin transformar su fuente." },
+    "priorRevisionControl": { "revision": "13dc5ba57", "case": "the qualified Desert encounter waits for its submitted Retreat before the next substep", "error": "Native mutation fence closed: consumer-retired" }
+  },
+  "pending": "Calificar la pérdida en los otros instantes del impacto, durante el agotamiento de resistencia y con otras combinaciones de actores. Este recibo tampoco califica cadencia sostenida."
 }

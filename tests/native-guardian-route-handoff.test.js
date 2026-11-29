@@ -20,13 +20,17 @@ import {confirmedAnimalPoses} from '../src/rendering/confirmed-animal-poses.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {loadAuthoredCenterTemplates} from '../src/simulation/authored-center-templates.js';
 import {actorAsset} from './helpers/actor-geometry.js';
+import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
-test('the held Guardian fall replays into a new roster without advancing Rapier',async()=>{
+test('the held Guardian fall replays and resumes only after the replacement submits its skinned pose',{timeout:20000},async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
- let state=deserialize(source),active,journal,roster,stream,clock;
- const f=await nativeProductionAuthority(state,savedNativeAuthorityOptions(source));
+ let state=deserialize(source),active,journal,roster,stream,clock,draw,ports,awaitingSuccessor=false,successor,releaseSuccessor;
+ const f=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(source),onPrepare(record){
+  if(!awaitingSuccessor||successor)return;
+  successor=record;return new Promise(resolve=>{releaseSuccessor=resolve;});
+ }});
  const session='guardian-fall-replay',publication=result=>({...result,kind:'result',session});
  async function advance(){
   const result=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
@@ -61,8 +65,9 @@ test('the held Guardian fall replays into a new roster without advancing Rapier'
   assert(active);
   assert.equal(state.raid.animals[0].magicDown.phase,'falling');
   const at=state.elapsed;
-  f.gpu.device.destroy();f.retireResourceEndpoint();
-  assert(await f.authority.quiesceNativeIntentProduction({forLostDraw:true}));
+  f.gpu.device.destroy();f.retireResourceEndpoint();await f.host.dispose();
+  const hold=await f.authority.quiesceNativeIntentProduction({forLostDraw:true});
+  assert(hold);
   const retirement=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:60});
   assert(retirement.terminal&&retirement.callbacksSettled);
   for(let i=0;i<2;i++){
@@ -105,8 +110,86 @@ test('the held Guardian fall replays into a new roster without advancing Rapier'
   const meshes=[];actor.root.traverse(node=>{if(node.isSkinnedMesh&&node.visible)meshes.push(node);});
   assert.equal(meshes.length,4);
   for(const mesh of meshes){mesh.skeleton.update();assert(mesh.skeleton.boneMatrices.every(Number.isFinite));}
-  assert.deepEqual(f.faults,[]);
- }finally{roster?.dispose();stream?.dispose();clock?.dispose();journal?.dispose();await f.close();}
+
+  const route=await f.authority.terminalWorkerRoute();
+  assert.deepEqual(route,{version:2,guardianFall:true,actorId:Number(animal.id.slice(7)),members:[]});
+  ports=new MessageChannel();
+  draw=await drawFixture({}, {intentControl:{port:ports.port2,session:'production-control',recoveryHold:60}});
+  const {recoveredWorkerRoute:replacement}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',60,hold,route);
+  const {guardianFall,worldBoundary}=replacement;
+  assert.deepEqual(guardianFall.pose,active);
+  assert.equal(guardianFall.body,f.records[0].acquiredReference.bodyId);
+  assert.equal(guardianFall.quota,animal.hitsRemaining);
+  assert.equal(replacement.publicationSequence,retained.through);
+  const altered=structuredClone(guardianFall);altered.pose.root[0]+=1;
+  assert.throws(()=>roster.restoreGuardianInterruption(altered),/lost its recovered actor/);
+  roster.restoreGuardianInterruption(guardianFall);
+  const {client,host,pipeline}=draw,device=client.device;
+  const skins=meshes.map(mesh=>{
+   const values=mesh.skeleton.boneMatrices.slice(),buffer=device.createBuffer({size:values.byteLength,usage:72});
+   return {values,buffer,group:device.createBindGroup({entries:[{binding:0,resource:{buffer}}]})};
+  });
+  const guardianPoseWitness=skins.map(({buffer,values})=>({id:buffer.__remoteGpuId,values}));
+  const metadata={nativeWorldBoundary:worldBoundary,recoveredGuardianFall:guardianFall,guardianPoseWitness,
+   clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
+  async function stage({badBytes=false,drawAll=true}={}){
+   client.beginFrame(metadata);
+   skins.forEach(({buffer,values},i)=>{
+    const bytes=values.slice();if(badBytes&&i===0)bytes[0]+=1;
+    device.queue.writeBuffer(buffer,0,bytes);
+   });
+   const encoder=device.createCommandEncoder(),pass=encoder.beginRenderPass({colorAttachments:[
+    {view:client.context.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'}]});
+   pass.setPipeline(pipeline);
+   for(const {group} of (drawAll?skins:skins.slice(1))){pass.setBindGroup(0,group);pass.draw(3);}
+   pass.end();device.queue.submit([encoder.finish()]);
+   const pending=client.endFrame();pending.catch(()=>{});
+   for(let i=0;i<100&&host.inspect().pendingSequence===null;i++){
+    await new Promise(resolve=>setImmediate(resolve));await flush();await host.idle();
+   }
+   assert.notEqual(host.inspect().pendingSequence,null);
+   return {pending};
+  }
+  for(const invalid of [{badBytes:true},{drawAll:false}]){
+   const {pending}=await stage(invalid);host.present();await pending;
+   await assert.rejects(f.authority.checkHeldDraw(60,hold,route),/Missing submitted/);
+  }
+  const {pending}=await stage();
+  await assert.rejects(f.authority.checkHeldDraw(60,hold,route),/Missing submitted/);
+  host.present();await pending;
+  assert.deepEqual((await f.authority.checkHeldDraw(60,hold,route)).guardianFall,guardianFall);
+  await f.attachRecoveredResources(draw);
+  assert.equal(f.authority.resumeNativeIntentProduction(hold),true);
+  awaitingSuccessor=true;
+  const resumed=await f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
+  assert.equal(resumed.elapsed,at+.05);
+  assert.equal(resumed.events.some(event=>event.type==='GuardianMagicHit'),false);
+  assert.notDeepEqual(confirmedAnimalPoses(resumed,JSON.parse(resumed.snapshot)).get(animal.id),active);
+  let published=resumed;
+  for(let i=0;i<150&&!successor;i++){
+   published=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+   await f.present();
+  }
+  const ref=successor?.resources.reference;
+  assert.equal(ref?.bodyId,guardianFall.body);
+  const exit=confirmedAnimalPoses(published,JSON.parse(published.snapshot));
+  assert.equal(exit.get(animal.id)?.visualTransition,'recovery-exit');
+  Object.assign(visible,JSON.parse(published.snapshot));clock.commit(visible.elapsed);
+  roster.setPoses(exit);roster.sync();
+  assert(roster.guardianRecoveryExitPending(ref));
+  assert.equal(roster.guardianRecoveryExitPending({...ref,bodyId:ref.bodyId+1}),false);
+  for(let i=0;i<20&&roster.guardianRecoveryExitPending(ref);i++){
+   const released=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+   Object.assign(visible,JSON.parse(released.snapshot));clock.commit(visible.elapsed);
+   roster.setPoses(confirmedAnimalPoses(released,visible));roster.sync();
+  }
+  assert.equal(roster.guardianRecoveryExitPending(ref),false);
+  assert.deepEqual([...draw.errors,...f.faults],[]);
+ }finally{
+  releaseSuccessor?.();
+  roster?.dispose();stream?.dispose();clock?.dispose();journal?.dispose();await f.close();
+  draw?.client.dispose();await draw?.host.dispose();ports?.port1.close();ports?.port2.close();
+ }
 });
 
 for(const posture of ['entering','walking','attacking'])test(`Guardian impact hands the acquired ${posture} animal through Rapier and back to the same native body`,async()=>{

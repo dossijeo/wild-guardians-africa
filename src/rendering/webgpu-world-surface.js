@@ -49,6 +49,9 @@ import {createGrassGenerationQueue} from './grass-generation-queue.js';
 import {createGrassSurfaceTimeline} from './webgpu-grass-timeline.js';
 import {webGpuWorldRenderOptions} from './webgpu-world-render-options.js';
 import {guardianGeometryDependencies} from '../simulation/guardian-geometry-dependencies.js';
+import {guardianImpactTime} from '../simulation/guardian-timing.js';
+import {copyRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
+import {captureRemoteGuardianPose} from './remote-recovery-pose.js';
 import {createWebGpuResourceRegistry} from './webgpu-resource-registry.js';
 import * as THREE from 'three';
 import {WebGPURenderer,MeshBasicNodeMaterial} from 'three/webgpu';
@@ -389,7 +392,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
   if(state){guardianAttack=createWebGpuGuardianAttack({scene,state,renderer,pipelineAdmission,resourceRegistry,confirmedClock:visualClock??null,onError:onGuardianError,onPresence:onGuardianPresence,onCheckpointReady:maybeResumeWorkCheckpoint,aura:plan=>agricultureVfx?.setGuardianAura(plan)});}
   if(capabilities.bakedWalking||capabilities.bakedHyenaWalking)bakedWalkBank=createBakedWalkBank({renderer,resourceRegistry});
   if(historicalClock&&!bakedWalkBank)bakedWalkBank=createBakedWalkBank({renderer,resourceRegistry});if(bakedWalkBank){bakedAnimalRunBank=createBakedWalkBank({renderer,resourceRegistry,load:loadBakedAnimalRunAsset});bakedAnimalAttackBank=createBakedAnimalAttackBank({renderer,resourceRegistry});}if(experimentalBakedHyena&&!bakedWalkBank){try{bakedWalk=ownDirectBakedWalkAsset(await loadBakedWalkAsset('hyena'),resourceRegistry);}catch(error){onActorTextureError(error);}}
-  if(experimentalActorId!==null||experimentalAllActors){if(!state)throw Error('Animal requires confirmed state');const chosen=state.raid?.animals.find(item=>item.id===experimentalActorId),packages=experimentalAllActors?Object.fromEntries(['buffalo','hyena','lion','rhino','warthog'].map(species=>[species,`/content/character-preview/${species}/package.json`])):{};if(experimentalActorPackageUrl&&chosen)packages[chosen.species]=experimentalActorPackageUrl;beastStyle=createWebGpuBeastStyle({renderer,light:sun,environment:waterEnvironment??null,...(temporalShadow?{visibility:temporalShadow.node.r}:{})});beastStyle.update(state);const assetBank=createWebGpuAnimalBank({renderer,characterData,resourceRegistry,packages,onSelectableChange,materialStyle:beastStyle,onTextured:onActorTextured,onTextureError:onActorTextureError});roster=createWebGpuAnimalRoster({scene,residency,state,renderer,assetBank,pipelineAdmission,resourceRegistry,bakedWalk,bakedWalkBank,bakedRunBank:bakedAnimalRunBank??null,bakedAttackBank:bakedAnimalAttackBank??null,bakedWalkSpecies:capabilities.bakedWalking?null:capabilities.bakedHyenaWalking?'hyena':null,onBakedWalkError:(species,error)=>onResourceError('baked-walk:'+species,error),confirmedClock:visualClock,...(historicalClock?{experimentalHistoricalMotion:{actorIds:historicalActorIds,clock:historicalClock}}:{}),experimentalProvisionalFall:experimentalBakedHyena,provisionalBakedFall:capabilities.causalInputs,onlyActorId:experimentalAllActors?null:experimentalActorId,onNativeCropStrikeRetired,onNativeCropInterrupted,onSelectableChange,onError,onReady:onActorReady});roster.sync();}
+  if(experimentalActorId!==null||experimentalAllActors){if(!state)throw Error('Animal requires confirmed state');const chosen=state.raid?.animals.find(item=>item.id===experimentalActorId),packages=experimentalAllActors?Object.fromEntries(['buffalo','hyena','lion','rhino','warthog'].map(species=>[species,`/content/character-preview/${species}/package.json`])):{};if(experimentalActorPackageUrl&&chosen)packages[chosen.species]=experimentalActorPackageUrl;beastStyle=createWebGpuBeastStyle({renderer,light:sun,environment:waterEnvironment??null,...(temporalShadow?{visibility:temporalShadow.node.r}:{})});beastStyle.update(state);const assetBank=createWebGpuAnimalBank({renderer,characterData,resourceRegistry,packages,onSelectableChange,materialStyle:beastStyle,onTextured:onActorTextured,onTextureError:onActorTextureError});roster=createWebGpuAnimalRoster({scene,residency,state,renderer,assetBank,pipelineAdmission,resourceRegistry,bakedWalk,bakedWalkBank,bakedRunBank:bakedAnimalRunBank??null,bakedAttackBank:bakedAnimalAttackBank??null,bakedWalkSpecies:capabilities.bakedWalking?null:capabilities.bakedHyenaWalking?'hyena':null,onBakedWalkError:(species,error)=>onResourceError('baked-walk:'+species,error),confirmedClock:visualClock,...(historicalClock?{experimentalHistoricalMotion:{actorIds:historicalActorIds,clock:historicalClock}}:{}),experimentalProvisionalFall:experimentalBakedHyena,provisionalBakedFall:capabilities.causalInputs,onlyActorId:experimentalAllActors?null:experimentalActorId,onNativeCropStrikeRetired,onNativeCropInterrupted,onSelectableChange,onError,onReady:id=>{wakeNativePublications();onActorReady(id);}});roster.sync();}
   if(experimentalAllActors){if(historicalClock||webGpuWorkerBakedWalking(capabilities,{experimental:experimentalBakedWorkerWalk}))bakedWorkerWalkBank=createBakedWorkerWalkBank({renderer,resourceRegistry});if(bakedWorkerWalkBank){bakedWorkerRunBank=createBakedWorkerRunBank({renderer,resourceRegistry});bakedWorkerHarvestBank=createBakedWorkerHarvestBank({renderer,resourceRegistry});bakedWorkerIdleBank=createBakedWorkerIdleBank({renderer,resourceRegistry});bakedWorkerAlertBank=createBakedWorkerAlertBank({renderer,resourceRegistry});bakedWorkerWaterBank=createBakedWorkerWaterBank({renderer,resourceRegistry});bakedWorkerPlantBank=createBakedWorkerPlantBank({renderer,resourceRegistry});bakedWorkerCarryBank=createBakedWorkerCarryBank({renderer,resourceRegistry});bakedWorkerFallBank=createBakedWorkerFallBank({renderer,resourceRegistry});bakedWorkerGetUpBank=createBakedWorkerGetUpBank({renderer,resourceRegistry});}const assetBank=workerAssetBank=createWebGpuWorkerBank({renderer,characterData,resourceRegistry,onSelectableChange});workers=createWebGpuWorkerRoster({scene,residency,state,assetBank,renderer,resourceRegistry,bakedWalkBank:bakedWorkerWalkBank??null,bakedRunBank:bakedWorkerRunBank??null,bakedHarvestBank:bakedWorkerHarvestBank??null,bakedIdleBank:bakedWorkerIdleBank??null,bakedAlertBank:bakedWorkerAlertBank??null,bakedWaterBank:bakedWorkerWaterBank??null,bakedPlantBank:bakedWorkerPlantBank??null,bakedCarryBank:bakedWorkerCarryBank??null,bakedFallBank:bakedWorkerFallBank??null,bakedGetUpBank:bakedWorkerGetUpBank??null,ownsAssetBank:false,pipelineAdmission,presentationWorkerHeadings,confirmedClock:visualClock??null,...(historicalClock?{experimentalHistoricalMotion:{actorIds:historicalWorkerIds,clock:historicalClock}}:{}),onSelectableChange:()=>{onSelectableChange();wakeNativePublications();},onNativeHomeImpact(){
        nativeRouteResourceRevision++;nativeRouteRejected=false;onPresentationReady();
      },onError,onBakedWalkError:(profile,error)=>onResourceError('baked-worker-walk:'+profile,error)});crates=createWebGpuCrateRoster({scene,residency,state,assetBank,pipelineAdmission,onError,onSelectableChange});workers.sync();crates.sync();}
@@ -874,7 +877,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    }},frame=>withSubmittedPickTime(frame,operation));
   }
 
-  let firstReplacementFrame=null,recoveredFall=null,recoveredPendingFlight=null;
+  let firstReplacementFrame=null,recoveredFall=null,recoveredPendingFlight=null,recoveredGuardian=null;
   async function prepareRecoveredWorkerRoute(source,ownerSignal){
     const grouped=source?.version===2,inputs=grouped?source.members:[source],sequence=source?.publicationSequence;
     const members=inputs.map(({resources,execution})=>{
@@ -888,9 +891,21 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     if(unacquiredFlight&&(!grouped||members.length||!sameNativeWorldBoundary(boundary,unacquiredFlight.worldBoundary??null)))
       throw Error('Invalid pending flight world or route');
     const {ruin,pendingRuin,encounter}=source;
+    const guardianFall=source.guardianFall===undefined?null:copyRecoveredGuardianFall(source.guardianFall,boundary);
+    if(guardianFall&&(!grouped||members.length||ruin||pendingRuin||encounter||unacquiredFlight||source.refuge))
+      throw Error('Recovered Guardian fall cannot include another owner');
+    const guardianCurrent=()=>{
+      if(!guardianFall)return true;
+      const [animal]=state.raid?.animals??[];
+      return state.raid?.animals.length===1&&animal.id===guardianFall.pose.actorId&&animal.magicDown?.phase===guardianFall.phase&&
+        animal.hitsRemaining===guardianFall.quota&&animal.magicImpact?.at===guardianFall.hitAt&&
+        guardianImpactTime(animal.magicImpact)===guardianFall.impactAt;
+    };
+    const guardianRig=()=>roster?.get(guardianFall.pose.actorId);
+    const guardianPoseCurrent=()=>guardianCurrent()&&guardianRig()?.recoveredGuardianPoseCurrent(guardianFall.pose)===true;
     const ruinMotors=copyNativeRuinMotors(source.ruinMotors,ruin?.prepared??pendingRuin);
     const stationaryRefuge=!!source.refuge&&members.length===0;
-    const stationary=encounter?.version===3,at=members[0]?.execution.executedThrough??encounter?.at??unacquiredFlight?.at??state.elapsed;
+    const stationary=encounter?.version===3,at=members[0]?.execution.executedThrough??encounter?.at??unacquiredFlight?.at??guardianFall?.at??state.elapsed;
     const fallCurrent=()=>workers?.get('worker-'+encounter.workerId)?.recoveredFallCurrent(encounter)===true;
     const approach=encounter?.version===2;
     const hitAt=approach||stationary?encounter.impactAt:boundary?.effectiveTime;
@@ -954,11 +969,11 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       members[0].ref.sourceRequest?.recoveryHit&&members[0].resources.presentation?.gates.length===0;
     const pendingFlight=!grouped&&members[0].profile.kind===18&&!!members[0].ref.sourceRequest?.raidSpawnSequence;
     const workerTask=members.length===1&&([14,15,16,17].includes(members[0].profile.kind)||members[0].profile.stopProjectionMatches);
-    const replayMatches=sameNativeWorldBoundary(replayed,boundary)||(stationary||woundedHome||pendingFlight||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||members.some(member=>member.crop))&&
+    const replayMatches=sameNativeWorldBoundary(replayed,boundary)||(stationary||woundedHome||pendingFlight||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||members.some(member=>member.crop))&&
       (!replayed||nativeRecoveryCovers(boundary,replayed));
     let recoveredStoppedGatesCurrent=()=>true;
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
-      stream.status().sequence===sequence&&state.elapsed===at&&refugeCurrent()&&ruinCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&
+      stream.status().sequence===sequence&&state.elapsed===at&&refugeCurrent()&&ruinCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&guardianCurrent()&&
       replayMatches&&recoveredStoppedGatesCurrent()&&sameNativeWorldBoundary(preparedNativeWorldBoundary,replayed)&&
       sameNativeWorldBoundary(remoteGpu.requiredNativeWorldBoundary(),boundary);
     if(!Number.isSafeInteger(recoveryHold)||recoveryHold<1||!remoteGpu||
@@ -968,6 +983,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     nativeRoutePreparations++;
     try{
       if(encounter)await waitNativePublication(sequence,ownerSignal??new AbortController().signal,fallCurrent);
+      if(guardianFall)await waitNativePublication(sequence,ownerSignal??new AbortController().signal,guardianPoseCurrent);
       if(!current())throw Error('Recovered Fall is no longer current');
       for(const {resources,execution,profile,crop,ref} of members){
         const input={resources,execution,terrainManifest:source.terrainManifest,recoveryCut:grouped||pendingFlight?boundary:null,ruin,pendingRuin,flightHome};
@@ -1042,12 +1058,16 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       // Re-establish the full-scene proof against the newly installed materials.
       nativeWorldFrameAdmission=null;
       const admitted=await admitRecoveredNativeWorld(boundary,sequence,ownerSignal,state,{unacquiredFlight:!!unacquiredFlight&&boundary===null});
-      if(!current())throw Error('Recovered route changed during frame admission');
+      if(!current()||guardianFall&&!guardianPoseCurrent())throw Error('Recovered route changed during frame admission');
       preparedNativeWorldBoundary=admitted;
       const retained=ruin?.prepared.retreat??ruin?.prepared.strike??(ruinRefuge?pendingRuin?.retreat:null);
       if(retained)retainedCropWorld={worldBoundary:admitted,reference:retained.reference};
       if(encounter)recoveredFall={at,sequence,sample:encounter,current:fallCurrent,witness:null};
       if(unacquiredFlight)recoveredPendingFlight={sequence,proof:unacquiredFlight,current:unacquiredFlightCurrent};
+      if(guardianFall){
+        roster.restoreGuardianInterruption(guardianFall);
+        recoveredGuardian={proof:guardianFall,current:guardianPoseCurrent,rig:guardianRig,witness:null};
+      }
       nativeRouteResourceRevision++;nativeRouteRejected=false;
       firstReplacementFrame={at:state.elapsed,sequence,worldBoundary:preparedNativeWorldBoundary,revision:nativeRouteResourceRevision};
     }finally{nativeRoutePreparations--;onPresentationReady();}
@@ -1070,6 +1090,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
   }
   function renderScene({preparedTerrain=false}={}){if(closed)throw Error('World surface disposed');const fallback=()=>{const status=timelinePump?.status(),sequence=status?.historicalPending;if(!Number.isSafeInteger(sequence)||!timelinePump.fallbackHistorical({ready:terrain.ready(sequence)}))return false;timelinePump.advance();return timelinePump.status().historicalFallback===null;};if(timelinePump?.status().historicalHold==='fallback'&&!fallback())return false;if(farCoverage)farShadowSuspended=advanceWebGpuFarShadow(farShadow,farCoverage,farShadowSuspended);const now=performance.now();if(historicalClock?.status().active)onSelectableChange();roster?.tick(now);workers?.tick(now);if(!preparedTerrain)crops?.tick();guardianAttack?.tick();settlements?.tick(now);sky?.update(camera,state);if(agricultureVfx?.prepare(camera)===false){if(!fallback()||agricultureVfx?.prepare(camera)===false)return false;}if(remoteCameraEnvelope)remoteEnvelope=remoteCameraEnvelope.begin();try{settlements?.prepare(camera);depthController?.afterPrepare({get needsSoftDepth(){return !!(agricultureVfx?.needsSoftDepth||settlements?.needsSoftDepth);},setSoftDepthEnabled(value){agricultureVfx?.setSoftDepthEnabled(value);settlements?.setSoftDepthEnabled(value);}});blessingVfx?.prepare(camera);if(waterReflection){waterReflection.render(renderer,scene,camera);waterReflectionFrames++;}crops?.startMainDraw();try{renderer.render(scene,camera);}finally{crops?.endMainDraw();}pipelineAdmission?.notifyShadowTargets();if(blessingVfx?.hasConfirmedGlowSources||blessingVfx?.hasVisibleParticles)blessingGlow?.render();return true;}finally{remoteCameraEnvelope?.end();}}
   function retireRecoveredPose(){
+   if(recoveredGuardian&&state.elapsed!==recoveredGuardian.proof.at)recoveredGuardian=null;
    if(!recoveredFall)return;
    const {at,sequence,sample}=recoveredFall;
    const history=sample.version===3?historicalClock?.status().active:null;
@@ -1082,11 +1103,21 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    if(pose&&!pose.current())throw Error('Recovered frame lost its encounter pose');
    const flight=recoveredPendingFlight?.sequence===stream?.status().sequence&&recoveredPendingFlight?.current()&&
      sameNativeWorldBoundary(boundary,recoveredPendingFlight.proof.worldBoundary??null)?recoveredPendingFlight.proof:null;
+   const guardian=recoveredGuardian&&!preparedNative?recoveredGuardian:null;
+   if(guardian&&!guardian.current())throw Error('Recovered frame lost its Guardian pose');
    return {nativeWorldBoundary:boundary,...(pose?{recoveredEncounterFall:pose.sample}:{}),
     ...(flight?{recoveredPendingFlight:flight}:{}),
+    ...(guardian?{recoveredGuardianFall:guardian.proof,guardianPoseWitness:guardian.witness}:{}),
     ...(pose?.witness?{recoveryPoseWitness:pose.witness}:{}),nativeRouteResourceRevision,preparedInterval:timelinePump?.preparedInterval?.()??null,clock:remoteClockLease(preparedNative),cameraSafe:cameraBlockers.length===0,cameraBlockers,cameraEnvelope:remoteEnvelope};}
   function renderCurrentScene(){
    retireRecoveredPose();
+   if(recoveredGuardian){
+    if(!recoveredGuardian.current())throw Error('Recovered Guardian rig changed before draw');
+    const {rendered,witness}=captureRemoteGuardianPose(renderer.backend,recoveredGuardian.rig().root,camera,renderScene);
+    if(rendered&&!witness)throw Error('Recovered Guardian pose has no drawn skin binding');
+    recoveredGuardian.witness=witness;
+    return rendered;
+   }
    if(recoveredFall?.sample.version!==3)return renderScene();
    const worker=workers.get('worker-'+recoveredFall.sample.workerId);
    const {rendered,witness}=worker.captureRecoveredPose(recoveredFall.sample,camera,renderScene);
