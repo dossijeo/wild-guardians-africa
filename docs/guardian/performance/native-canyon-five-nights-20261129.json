@@ -39,6 +39,33 @@
     "the fifth-night absence packet keeps the acquired Home clock and its exact picking age",
     "a changed GameOver timestamp and a public save of the frozen Home still reject"
   ],
+  "activeRetreatCheckpoint": {
+    "scope": "Production Game, WASM, checkpoint and Draw Host with deterministic queue. The checkpoint excludes resident handles.",
+    "at": 2749.5857055845813,
+    "centerHp": 125,
+    "homeRemainingPoints": 23,
+    "animalRemainingPoints": 2,
+    "animalHitsRemaining": 4,
+    "restoredFirstAges": [0, 0],
+    "uninterruptedAndRestoredDefeatAt": 2752.4257055845915,
+    "restoredNewEvents": ["RaidEnded", "GameOver"],
+    "rejectedChanges": ["retreat budget in the event", "collapse countdown"],
+    "checkpointSha256": "d68a556a40d01771c64f00e31887f526b74063d43f8f8fd8c9e47c9b21386af3",
+    "uninterruptedSha256": "c435989a1104b656c9c8827c11723fa7f30eefc5c17ec86b4924b291adea68d1",
+    "restoredSha256": "5f2e63c02e7c9635393c9d60144ee912718f52a1dd77013dd5f55af3ad9b3963"
+  },
+  "physicalOrderDiagnostic": {
+    "scope": "NVIDIA cold load before the fifth raid. The harness expected departure before ruin and stopped before checking drain. This pass does not validate the typed native ruin or the active Retreat checkpoint on hardware.",
+    "hitAt": 2756.5199999980982,
+    "ruinAt": 2759.71999999811,
+    "defeatAndAnimalAbsenceAt": 2760.089999998111,
+    "absenceFrame": 200,
+    "workerBodyAtAbsence": 1,
+    "workerHomeAgeAtAbsence": 21.710657119750977,
+    "lastWorldTicket": 10,
+    "lastWorldEffectiveTime": 2757.199999998101,
+    "rawReceiptSha256": "69d3ed32445fd632018993c79fb1cfa4ce752eff04682727e5c60b0eddfd1347"
+  },
   "wasmSha256": {
     "spatial-savanna.wasm": "87db2505e16c15ae045c47f2ea0b2da107e090b529bd220bb10ef6d86a089131",
     "spatial-threaded.wasm": "e2fe460e5a2455d49b51fcf8759ff1e261c1f1f1b44a609a63c7f52bf9b83c26"

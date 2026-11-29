@@ -1,4 +1,4 @@
-import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
+import {nativeCenterCollapseImpact,nativeCropRouteSubject,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {checkpointGateOpenings,nativeDesertRefugeLayout,refugeWorkerPose,sameCheckpointGateOpenings,sameRefugePose,validCheckpointGateOpening} from '../world/native-refuge-return.js';
 import {validGateOpening} from '../world/gate-passages.js';
 
@@ -50,9 +50,14 @@ export function farmStopCutFromNative(row){
 }
 
 export function nativeRaidFlightCheckpointLayout(state){
- const center=state.structures.find(structure=>structure.id===state.workers[0]?.centerId);
- if(center?.kind!=='center'||center.status!=='intact'||state.spells.length)return null;
- if((state.biome==='sabana'||nativeMovingHomeCenterRaid(state))&&state.structures.length===1)return {gates:[]};
+ const [worker]=state.workers,animal=state.raid?.animals[0];
+ const center=state.structures.find(structure=>structure.id===worker?.centerId);
+ if(center?.kind!=='center'||state.spells.length)return null;
+ const movingHome=nativeMovingHomeCenterRaid(state,animal);
+ if(movingHome&&state.structures.length===1&&center.status==='collapsing'&&nativeCenterCollapseImpact(state,animal,center)&&
+    savedMovingHomeFlightRetreat(state,animal,worker))return {gates:[]};
+ if(center.status!=='intact')return null;
+ if((state.biome==='sabana'||movingHome)&&state.structures.length===1)return {gates:[]};
  return nativeDesertRefugeLayout(state);
 }
 

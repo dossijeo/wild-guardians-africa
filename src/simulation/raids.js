@@ -941,9 +941,10 @@ export function nativeCenterPresentationActor(state,animal){
    nativeCenterAttackCohort(state,worker);
 }
 export function nativeRetreatBudgetAllowed(state,animal){
- if(animal.hitsRemaining===0)return true;
- if(!nativeCenterPresentationActor(state,animal)||!animal.hitApplied||!animal.attackId||
-    animal.targetId||animal.reservation||animal.hitsRemaining<=0)return false;
+ return animal.hitsRemaining===0||nativeCenterPresentationActor(state,animal)&&centerCollapseRetreatWitness(state,animal);
+}
+function centerCollapseRetreatWitness(state,animal){
+ if(!animal.hitApplied||!animal.attackId||animal.targetId||animal.reservation||animal.hitsRemaining<=0)return false;
  const center=state.structures[0],retreating=animal.status==='retreating';
  if(!retreating&&(animal.status!=='walking'||center.status!=='collapsing'||
    state.biome!=='desierto'&&activeCrops(state.plants).length))return false;
@@ -1002,7 +1003,7 @@ export function savedMovingHomeFlightRetreat(state,animal,worker){
  if(!nativeMovingHomeCenterRaid(state,animal)||state.workers.length!==1||
     state.workers[0]!==worker||worker?.status!=='fleeing'||
     ![undefined,'pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission)||
-    animal?.hitsRemaining!==0||!animal.attackId)return null;
+    !animal.attackId)return null;
  const at=state.events.findLastIndex(event=>event.type==='AnimalLogicalHit'&&event.targetId===worker.centerId&&
    event.attackId===animal.attackId&&event.species===animal.species&&event.presentation?.target?.kind==='center'&&
    event.presentation.shield===null&&event.simulationTime<=state.elapsed);
@@ -1014,7 +1015,8 @@ export function savedMovingHomeFlightRetreat(state,animal,worker){
 function retreatSubject(state,animal,peer){
  if(!animal||(state.biome!=='sabana'&&!nativeCenterAttackCohort(state,peer)&&!nativeDesertIntroductoryRaid(state,animal)&&!nativeShelteredCenterActor(state,animal))||state.raid?.animals.length!==1||
     state.raid.animals[0]!==animal||(animal.species!=='warthog'&&!(peer?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal)))||animal.status!=='retreating'||
-    !nativeRetreatBudgetAllowed(state,animal)||!animal.hitApplied||animal.targetId||animal.reservation||animal.magicDown||
+    !(nativeRetreatBudgetAllowed(state,animal)||peer&&nativeCenterAttackCohort(state,peer)&&centerCollapseRetreatWitness(state,animal))||
+    !animal.hitApplied||animal.targetId||animal.reservation||animal.magicDown||
     (animal.magicStunUntil??0)>state.elapsed||
     !state.workers.every(w=>w===peer||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission))return null;
  const exit=animal.exit??animal.spawn;

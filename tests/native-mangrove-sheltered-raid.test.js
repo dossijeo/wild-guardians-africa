@@ -5,6 +5,7 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {deserialize,serialize,validateSnapshot} from '../src/persistence/snapshots.js';
 import {nativeRaidFlightCheckpointActors} from '../src/simulation/native-raid-flight-checkpoint.js';
+import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {sameNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 
@@ -108,7 +109,7 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],[
    assert(JSON.parse(opened.snapshot).pauses.includes('hiring'));
   }else await submit({kind:'pause',reason:'hiring'});
   await submit({kind:'hire',id:`${biome}-paid-hire`,selection:{olderFemale:1}});
-  let current=f.snapshot(),testedHeld=false,testedFlight=false,sharedDraw=null,savedFlight=null;
+  let current=f.snapshot(),testedHeld=false,testedFlight=false,sharedDraw=null,savedFlight=null,savedRhinoRetreat=null;
   for(let i=0;i<2400*strikes.length&&current.day<=strikes.length&&!current.result;i++){
    if(current.pauses.includes('hiring')){
     const hired=await submit({kind:'hire',id:`${biome}-paid-hire-${current.day}`,selection:{olderFemale:1}});
@@ -159,6 +160,15 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],[
       const restored=deserialize(serialize(checkpoint.state));
       savedFlight=nativeRaidFlightCheckpointActors(restored,restored.workerNativeAuthorityCheckpoint.raidFlight);
      }
+    }
+   }
+   if(canyon&&!savedRhinoRetreat&&current.day===5&&current.raid?.animals[0].status==='retreating'){
+    const frame=f.host.inspect().nativeRouteFrame;
+    if(frame?.bindings.some(row=>row.nativeHome)&&frame.bindings.some(row=>row.nativeAnimalCrop?.purpose==='retreat')){
+     const ack=await f.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+     const saved=prepareWorkerCheckpoint(ack,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+     assert.equal(saved.saved,true);
+     savedRhinoRetreat=serialize(saved.state);
     }
    }
    const result=await advance(current.time<1||current.raid?.animals.length ? .05 : 1);
@@ -223,6 +233,8 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],[
    const forged=structuredClone(current);
    forged.events.at(-1).simulationTime-=.01;
    assert.throws(()=>validateSnapshot(forged,{livePhysics:true}),/Solicitud de recursos nativa inválida/);
+   assert(savedRhinoRetreat);
+   await verifyCanyonRetreatReload(savedRhinoRetreat,current);
   }else{
    assert(checkedRuin&&ruin&&ruinFrame);
    assert.equal(ruinFrame.clockElapsed,ruin.acquired.effectiveTime);
@@ -257,3 +269,47 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],[
   assert.deepEqual(f.host.inspect().errors,[]);
  }finally{release();heldFlight?.release();heldRuin?.release();await f.close();}
 });
+
+async function verifyCanyonRetreatReload(source,uninterrupted){
+ const saved=deserialize(source),nativeBootstrap=saved.workerNativeAuthorityCheckpoint,marker=nativeBootstrap.raidFlight;
+ const {worker,animal}=nativeRaidFlightCheckpointActors(saved,marker);
+ assert.equal(marker.retreat,true);
+ assert.equal(animal.hitsRemaining,4);
+ assert.equal(worker.nativeRouteAdmission,undefined);
+ assert.equal(saved.structures[0].status,'collapsing');
+ for(const changed of ['budget','countdown']){
+  const wrong=structuredClone(saved);
+  if(changed==='budget')wrong.events.findLast(event=>event.type==='AnimalRetreating').hitsRemaining--;
+  else wrong.structures[0].collapseRemaining+=.02;
+  assert.throws(()=>nativeRaidFlightCheckpointActors(wrong,marker),/Native raid flight checkpoint differs/);
+ }
+ const restored=await nativeProductionAuthority(saved,savedNativeAuthorityOptions(source));
+ try{
+  const currentFrame=()=>restored.host.inspect().nativeRouteFrame;
+  await untilProduction(restored,()=>{
+   const frame=currentFrame();
+   return frame?.bindings.some(row=>row.nativeHome)&&frame.bindings.some(row=>row.nativeAnimalCrop?.purpose==='retreat');
+  });
+  const frame=currentFrame();
+  assert.equal(frame.clockElapsed,saved.elapsed);
+  assert.equal(frame.bindings.find(row=>row.nativeHome).relativeTime,0);
+  assert.equal(frame.bindings.find(row=>row.nativeAnimalCrop).relativeTime,0);
+  let current=restored.snapshot();
+  const [restoredWorker]=current.workers,[restoredAnimal]=current.raid.animals;
+  assert.deepEqual([restoredWorker.x,restoredWorker.z,restoredWorker.walkPhase],[worker.x,worker.z,worker.walkPhase]);
+  assert.deepEqual([restoredAnimal.x,restoredAnimal.z,restoredAnimal.motionPhase,restoredAnimal.attackId,restoredAnimal.hitsRemaining],
+   [animal.x,animal.z,animal.motionPhase,animal.attackId,animal.hitsRemaining]);
+  const emitted=[];
+  for(let i=0;i<100&&!current.result;i++){
+   const result=await restored.command({kind:'advance',seconds:.05,steps:1,nightFastForward:true});
+   emitted.push(...result.events);
+   current=JSON.parse(result.snapshot);
+   await restored.present();
+  }
+  assert.equal(current.elapsed,uninterrupted.elapsed);
+  assert.equal(current.result,'defeat');
+  assert.equal(current.structures[0].collapseRemaining,uninterrupted.structures[0].collapseRemaining);
+  assert.deepEqual(emitted.filter(event=>['AnimalLogicalHit','StructureHit','StructureRuined','RaidEnded','GameOver'].includes(event.type)).map(event=>event.type),['RaidEnded','GameOver']);
+  assert.deepEqual(restored.faults,[]);
+ }finally{await restored.close();}
+}
