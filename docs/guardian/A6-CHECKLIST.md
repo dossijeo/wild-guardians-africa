@@ -1351,9 +1351,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   En una nueva época sin activador de pruebas, NVIDIA presentó 25
   adquisiciones desde sus orígenes, un solo efecto del golpe guardado,
   nueve golpes en total, ocho salidas y el drenaje de ambos consumidores.
-  Quedan los cortes sin censo restituible, la sustitución de Draw durante
-  la oleada, la admisión desde el nacimiento y los controles integrados
-  de picking y cadencia.
+  Para el relevo de Draw, la autoridad conserva el recibo de adquisición
+  por animal. Con la producción suspendida, un control de la oleada real
+  recupera desde WASM los programas, poses y fases de los cuerpos que
+  ejecutan marcha, golpe o retirada, junto con las solicitudes pendientes
+  del mismo instante. Conserva los tickets originales aunque otro animal
+  haya adquirido después. Aún faltan la readmisión por el sustituto y su
+  primer dibujo. También quedan los cortes sin censo restituible, la
+  admisión desde el nacimiento y los controles integrados de picking y
+  cadencia.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

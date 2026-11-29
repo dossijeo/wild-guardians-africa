@@ -585,5 +585,16 @@
       "public-wave-save-final.tap": "eb39eaba62e15204aacf8b007fdab2961b2163b224f4f7bc3a338b590524f688"
     }
   },
-  "remaining": "The qualified crop wave completes on NVIDIA, including a public worker save and cold load at a supported cut. Cuts without a restorable census, in-wave Draw replacement, ordinary live admission, full physical picking and integrated cadence qualification remain open."
+  "waveHeldRecoverySource": {
+    "base": "4b16f1202",
+    "scope": "A settled native-production hold authorizes a read of the exact crop wave source at the committed clock. The authority checks the census, reads the original acquired proof and route rows for each executing animal, and retains the native request for each pending body. The captured data contains no permission for a new Draw.",
+    "cuts": [
+      {"at": 3438.2999999976105, "worldTicket": 10, "acquiredTickets": [10, 4, 6, 8], "pendingBodies": [5, 6, 7, 8]},
+      {"at": 3464.6999999977065, "worldTicket": 50, "acquiredTickets": [48, 50], "pendingBodies": [1, 3, 5, 6, 7, 8]}
+    ],
+    "checks": "Both cuts preserve eight distinct bodies, their original pose, orientation and phase, and the current causal world. A forged hold or a released hold cannot read the source. The same control then completes the wave and the two public checkpoint reloads with a deterministic GPU queue.",
+    "regression": {"passed": 41, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {"held-wave-final.tap": "6f8f5eb3b93100640da9f01ce98dbfd21f069685cf682d71bb2fda720a7411dd"}
+  },
+  "remaining": "The qualified crop wave completes on NVIDIA, including a public worker save and cold load at a supported cut. The held authority can capture the mixed source. Cuts without a restorable census, in-wave Draw replacement, ordinary live admission, full physical picking and integrated cadence qualification remain open."
 }

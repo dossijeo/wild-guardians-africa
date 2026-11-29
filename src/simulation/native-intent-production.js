@@ -275,7 +275,8 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   if(!quiescence?.settled||receipt!==quiescence.receipt)throw Error('Invalid native production quiescence receipt');
   quiescence=null;if(!deferWake)wake();return true;
  }
- return {wake,quiesce,resume,awaitingPresentation:()=>active?.awaitingPresentation?active.promise:null,unpublishedAnimalMotion:(actor,sequence)=>
+ return {wake,quiesce,resume,isQuiesced:receipt=>!closed&&!fault&&quiescence?.settled===true&&quiescence.receipt===receipt,
+ awaitingPresentation:()=>active?.awaitingPresentation?active.promise:null,unpublishedAnimalMotion:(actor,sequence)=>
   last?.status==='committed'&&last.actorId===actor&&last.publicationSequence===sequence?lastAnimalMotion:null,
  status:()=>({phase:closed?'closed':fault?'failed':quiescence?quiescence.settled?'suspended':'quiescing':active?'preparing':'idle',fault,active:active?{actorId:active.actorId,kind:active.kind}:null,last:last&&{...last}}),
   dispose(){if(closed)return;closed=true;active?.controller.abort();}};

@@ -1686,6 +1686,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return Math.abs(opening-pose.opening)<=1e-9;
     });
   }
+  function recoveryMember(kind,execution,cut=null){
+    const profile=nativeWorkerRouteRecoveryProfile(kind);
+    const binding=execution.binding,ref=binding.reference,boundary=ref.worldBoundary;
+    const handle=kind===26?planner.nativeAnimalRouteBinding('animal-'+ref.actorId)?.routeHandle:ref.expectedRouteHandle;
+    const presentation=handle&&planner.captureNativeRoutePresentation(handle);
+    if(presentation?.gates.length&&!recoveryGateCurrent(kind,execution,presentation))throw Error('Recovered gate motor has changed');
+    const resources=profile.copyResources({version:1,kind,phase:'committed',worldBoundary:boundary,
+      [profile.bindingField]:binding,...(kind===12?{strollTemplate:execution.strollTemplate}:kind===24?{farmTemplate:execution.farmTemplate}:
+        kind===25?{taskTemplate:execution.taskTemplate}:kind===15||kind===17||kind===21||kind===27?{}:{nativeRoute:presentation?.nativeRoute,presentation})},cut);
+    return {execution,resources};
+  }
   function recoveryExecution({kind,actorId}){
     if(kind===25){
       const source=exactStoppedHomeRecovery(typeof actorId==='number'?'worker-'+actorId:actorId);
@@ -1988,6 +1999,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   const authority={
     prepareNativeStructureCommand,beginNativeStructureCommand,finishNativeStructureCommand,
 
+    captureHeldCropWave(receipt){
+      if(!nativeProduction?.isQuiesced(receipt)||
+         !civilShieldPhysicsAvailable()||game.raid?.animals!==savedCropWave)return null;
+      const cut=planner.nativeCropWaveRecoveryCut();
+      if(!cut)return null;
+      const {executions,...source}=cut;
+      const members=executions.map(execution=>recoveryMember(execution.binding.reference.kind,execution,cut.worldBoundary));
+      return structuredClone({...source,members});
+    },
+
     async terminalWorkerRoute(){
       if(nativeProduction?.status().phase!=='suspended')return null;
       const {current,pending,cohort}=nativeIntentControl.connections();
@@ -2113,17 +2134,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const idleCyclePhases=cycles.length?retiredCyclePhases(cycles,await nativeIntentControl.waitForTerminalDraw()):[];
       if(!idleCyclePhases||JSON.stringify(idleCyclePhases)!==JSON.stringify(route.idleCyclePhases??[]))
         throw Error('Expected the prior consumer’s exact Idle cycle phase');
-      const members=executions.map((execution,i)=>{
-        const {kind}=routes[i],profile=nativeWorkerRouteRecoveryProfile(kind);
-        const binding=execution.binding,ref=binding.reference,boundary=ref.worldBoundary;
-        const handle=kind===26?planner.nativeAnimalRouteBinding('animal-'+ref.actorId)?.routeHandle:ref.expectedRouteHandle;
-        const presentation=handle&&planner.captureNativeRoutePresentation(handle);
-        if(presentation?.gates.length&&!recoveryGateCurrent(kind,execution,presentation))throw Error('Recovered gate motor has changed');
-        const resources=profile.copyResources({version:1,kind,phase:'committed',worldBoundary:boundary,
-          [profile.bindingField]:binding,...(kind===12?{strollTemplate:execution.strollTemplate}:kind===24?{farmTemplate:execution.farmTemplate}:kind===25?{taskTemplate:execution.taskTemplate}:
-            kind===15||kind===17||kind===21||kind===27?{}:{nativeRoute:presentation?.nativeRoute,presentation})},route.members?cut:null);
-        return {execution,resources};
-      });
+      const members=executions.map((execution,i)=>recoveryMember(routes[i].kind,execution,route.members?cut:null));
 
       const proofs=executions.map((execution,i)=>({kind:routes[i].kind,proof:execution.binding}));
       const evidence={...(group.refuge?{refuge:group.refuge}:{}),...(group.ruin?{ruin:group.ruin}:{}),
