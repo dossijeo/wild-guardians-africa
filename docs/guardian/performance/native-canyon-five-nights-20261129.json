@@ -4,6 +4,23 @@
   "culture": "mapungubwe",
   "profile": "nativeWorkerLifecycle",
   "scope": "Authored opening, paid hires, Game, WASM, production authority and Draw Host with a deterministic GPU queue. The control covers the continuous five-night campaign. Physical rendering and ordinary profile selection remain unverified for this campaign.",
+  "physicalSelectorOpening": {
+    "revision": "514e1c666fcf567236a4ad51bced714025f36e93",
+    "scope": "Gran Cañón 712 from the actual selector in Edge on NVIDIA Turing. The QA entry opts in to nativeWorkerLifecycle. One Draw presents the paid center, Task14, Action15 and the following Idle body. This receipt ends at the first watering.",
+    "paidCenter": {"id": "structure-2", "cost": 800, "ticket": 1, "firstSubmitAt": 1.0000000000000007},
+    "paidMillet": {"id": "plant-3", "cost": 5, "placedAt": 3.0999999999999974},
+    "paidHire": {"id": "worker-6", "cost": 40, "hiredAt": 3.799999999999995},
+    "task14": {"ticket": 4, "bodyId": 1, "firstSubmitAt": 8.349999999999902, "firstAge": 0, "routeEnd": 92.6520098422734},
+    "action15": {"ticket": 6, "bodyId": 1, "firstSubmitAt": 94.25000000000098, "firstAge": 0},
+    "watering": {"count": 1, "targetId": "plant-3", "at": 100.40000000000063},
+    "idle20": {"ticket": 8, "firstSubmitAt": 100.40000000000063, "firstAge": 0},
+    "browserPageErrors": [],
+    "supersededFarmPreparation": "Native publication wait cancelled",
+    "initialHarnessCut": {"firstTask14Ticket": 4, "routeEnd": 92.5020098422734, "lastConfirmedTime": 69.80000000000237, "result": "The first-watering assertion ended the run before the worker reached the route endpoint.", "receiptSha256": "6d7d1c85bfe771fef4d455a21d9f817e93fc2047a7631945f1dec0bfdfa7fce1"},
+    "receipt": ".cache/canyon-campaign/native-gran-canon-menu-712-paid-millet-campaign-full-on-514e1c666-long-approach-first-water.json",
+    "receiptSha256": "7b4eb5baae1ce100f1442efd6b1adb6df33d0b7ef3dc933da0188ad25ceb576e",
+    "runnerSha256": "dccc7495155e846d0db67bf3b6e2304f56e8b5ef6561e8414df7cc454638f629"
+  },
   "validation": [
     {"test": "the gran-canon introductory raids present every center strike and withdrawal", "file": "tests/native-mangrove-sheltered-raid.test.js", "passed": 1},
     {"test": "the paid Canyon worker flees from an acquired Home while the first-night warthog approaches the center", "file": "tests/native-canyon-first-night-flight.test.js", "passed": 1},
