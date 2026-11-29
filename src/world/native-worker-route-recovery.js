@@ -426,10 +426,12 @@ export function recoveredCropWaveEndpoint(proof,at){
 
 function copyCropWaveRecovery(value,world){
  const {cropWave,members}=value;
- const {at,raidId,pending,finished,waiting}=cropWave??{};
+ const {at,raidId,pending,finished,waiting,unacquired}=cropWave??{};
  if(value.version!==2||cropWave?.version!==1||typeof raidId!=='string'||!raidId||
-    !world||!Number.isFinite(at)||at<world.effectiveTime||!Array.isArray(members)||!members.length||
+    !Number.isFinite(at)||at<0||!Array.isArray(members)||
     !Array.isArray(pending)||!Array.isArray(finished)||members.length+pending.length+finished.length>64||
+    (unacquired===true?world!==null||members.length||!pending.length||finished.length:
+      unacquired!==undefined||!world||at<world.effectiveTime||!members.length)||
     ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight','guardianFall'].some(key=>value[key]!==undefined))
    throw Error('Invalid held crop wave');
  const actors=new Set(),bodies=new Set(),targets=new Set(),sequences=new Set(),attacks=new Set();
@@ -455,10 +457,12 @@ function copyCropWaveRecovery(value,world){
    claim(ref,binding.assignmentSequence,binding.attackId);
    return Object.freeze({kind,proof:binding});
  });
+ const session=unacquired?copyPendingAnimalCrop(pending[0]):world;
  const requests=pending.map(input=>{
    const ref=copyPendingAnimalCrop(input),previous=input.previousStrike;
-   if(ref.authorityEpoch!==world.authorityEpoch||ref.nativeSession!==world.nativeSession||
+   if(ref.authorityEpoch!==session.authorityEpoch||ref.nativeSession!==session.nativeSession||
       ref.restoredWorkerImpact||input.previousShieldCrop||ref.restore?.requestedAt>at||
+      unacquired&&(ref.restore||previous!==undefined||ref.purpose==='retreat')||
       (previous!==undefined&&(ref.restore||!Number.isSafeInteger(previous?.attackId)||previous.attackId<=0||
         !Number.isSafeInteger(previous.ticket)||previous.ticket<=0||previous.ticket>world.ticket)))
      throw Error('Held crop wave request differs from the committed world');
@@ -475,7 +479,15 @@ function copyCropWaveRecovery(value,world){
  const standing=waiting===undefined?undefined:copyAnimalWaveWaiting(waiting,
    [...acquired.map(({proof})=>proof.reference),...requests,...completed.map(({proof})=>proof.reference)],at,{recovery:true});
  return {members:Object.freeze(acquired),cropWave:Object.freeze({version:1,raidId,at,pending:Object.freeze(requests),
-   finished:Object.freeze(completed),...(standing?{waiting:standing}:{})})};
+   finished:Object.freeze(completed),...(standing?{waiting:standing}:{}),...(unacquired?{unacquired:true}:{})})};
+}
+
+export function sameUnacquiredCropWaveRecovery(a,b){
+ if(a?.unacquired!==true||b?.unacquired!==true)return false;
+ try{
+   const copy=cropWave=>copyCropWaveRecovery({version:2,members:[],cropWave},null).cropWave;
+   return JSON.stringify(copy(a))===JSON.stringify(copy(b));
+ }catch{return false;}
 }
 
 // The current world can include an exact later mutation that retained the

@@ -830,7 +830,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
              nativeWorkerRouteRecoveryProfile(kind).sameAttestation(live.executions[i].binding,proof))||
            JSON.stringify(cropWave)!==JSON.stringify(copyNativeRecoveryGroup({version:2,members,
              cropWave:{version:1,raidId:live.raidId,at:live.at,pending:live.pending,finished:live.finished,
-               waiting:live.waiting}},live.worldBoundary).cropWave))
+               waiting:live.waiting,...(live.unacquired?{unacquired:true}:{})}},live.worldBoundary).cropWave))
           throw Error('Held crop wave changed before bootstrap');
       }else if(guardianFall){
         const animal=owningState?.raid?.animals[0];
@@ -2155,7 +2155,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
 
   function nativeCropWaveRecoveryCut(){
     const game=owningState,worldBoundary=nativeWorldBoundary(),clock=nativeCausalClock();
-    if(!game?.raid||!worldBoundary||cropWaveWorld?.raid!==game.raid||!sameNativeWorldBoundary(cropWaveWorld.boundary,worldBoundary)||
+    if(!game?.raid)return null;
+    const birth=liveAnimalWave?.raid===game.raid?liveAnimalWave.cohort:null;
+    const unacquired=worldBoundary===null&&cropWaveWorld?.raid!==game.raid&&!!birth?.requests.length;
+    if(!unacquired&&(!worldBoundary||cropWaveWorld?.raid!==game.raid||!sameNativeWorldBoundary(cropWaveWorld.boundary,worldBoundary))||
        !clock||clock.committedThrough!==game.elapsed||clock.intentSequence!==wasm.nav_intent_transition_sequence()||
        !game.workers.every(worker=>nativeWorkerHomeInactive(worker.id))||
        !nativeCropCohortCurrent(game,{nativeAnimalCropState,nativeAnimalWaveWait,nativeFinishedAnimalCrop,nativeFinishedAnimalRetreat}))return null;
@@ -2195,9 +2198,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       if(!execution)return null;
       executions.push(execution);
     }
-    if(!executions.length||bodies.size!==wasm.spatial_body_count())return null;
+    if(bodies.size!==wasm.spatial_body_count()||
+       (unacquired?executions.length||finished.length||pending.length!==birth.requests.length||
+         standing.length!==(birth.waiting?.length??0)||pending.some(ref=>ref.restore||
+           !birth.requests.some(request=>Object.keys(request).every(key=>request[key]===ref[key]))):!executions.length))return null;
     const waiting=standing.length?{raidSpawnSequence,bodies:standing,centerId:numericId(center.id),centerX:center.x,centerZ:center.z}:undefined;
-    return {raidId:game.raid.id,at:game.elapsed,worldBoundary,executions,pending,finished,waiting};
+    return {raidId:game.raid.id,at:game.elapsed,worldBoundary,executions,pending,finished,waiting,...(unacquired?{unacquired:true}:{})};
   }
   function acquireNativeAnimalCrop({actorId,getPublication,prepareResources,signal=null},kind){
     if(typeof prepareResources!=='function')throw TypeError('Native crop action requires graphical preparation');

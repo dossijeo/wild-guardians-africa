@@ -202,7 +202,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       recoverCohortOwner(ref);
     }
     for(const q of cropWave.pending){
-      if(q.requestSequence>initialSequence||assignments.has(q.requestSequence)||actors.has(q.actorId))
+      if(q.authorityEpoch!==authorityEpoch||q.nativeSession!==initialNativeSession||
+         q.requestSequence>initialSequence||assignments.has(q.requestSequence)||actors.has(q.actorId))
         throw Error('Held crop wave has another pending assignment');
       const actor=actorContext(q.actorId);
       actor.state=6;actor.latestSequence=q.requestSequence;actor.targetId=q.targetId;actor.cropRequest=q;

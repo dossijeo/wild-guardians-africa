@@ -160,15 +160,15 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
  async function temporalSuppression(sequence,abortSignal,initial){if(sequence===0)return [...initial];if(!stream){await new Promise((resolve,reject)=>{if(abortSignal?.aborted){reject(new DOMException('Temporal terrain cancelled','AbortError'));return;}const abort=()=>reject(new DOMException('Temporal terrain cancelled','AbortError'));abortSignal?.addEventListener('abort',abort,{once:true});temporalStreamReady.then(()=>{abortSignal?.removeEventListener('abort',abort);resolve();});});}return stream.waitForTerrainSuppression(sequence,{signal:abortSignal});}
  const abortBootstrap=()=>biomePackAbort?.abort();signal?.addEventListener('abort',abortBootstrap,{once:true});
  function checkBootstrap(){if(signal?.aborted)throw new DOMException('WebGPU startup cancelled','AbortError');}
- async function admitRecoveredNativeWorld(boundary,sequence,recoverySignal,presentationState,{unacquiredFlight=false}={}){
-  if(!boundary&&!unacquiredFlight){nativeWorldFrameAdmission=null;return null;}
+ async function admitRecoveredNativeWorld(boundary,sequence,recoverySignal,presentationState,{unacquired=false}={}){
+  if(!boundary&&!unacquired){nativeWorldFrameAdmission=null;return null;}
   const current=()=>{if(closed||stream.status().sequence!==sequence)throw Error('Native world replay boundary changed');};
   if(recoverySignal?.aborted)throw new DOMException('Native world admission cancelled','AbortError');
   current();
   // Retain the existing full-scene admission proof, not a cached native permit.
   // Its own owner, readiness, material, geometry and pass read sets stay live.
   if(nativeWorldFrameAdmission?.valid()&&sameNativeWorldBoundary(boundary,nativeWorldFrameAdmission.worldBoundary))return nativeWorldFrameAdmission.worldBoundary;
-  const prepared=await prepareNativeWorldFrameBoundary({worldBoundary:boundary,scene,admission:pipelineAdmission,signal:recoverySignal,unacquiredFlight,
+  const prepared=await prepareNativeWorldFrameBoundary({worldBoundary:boundary,scene,admission:pipelineAdmission,signal:recoverySignal,unacquiredFlight:unacquired,
    assertCurrent:current,isReady:()=>webGpuPickerReady(presentationState,{animals:roster?.status(),workers:workers?.status(),settlements:settlements?.status(),
     crops:crops?.status(),crates:crates?.status(),biome:biomeProps?.status(),terrain:terrain.status()})});
   if(!prepared.valid())throw Error('Native world frame admission became stale');nativeWorldFrameAdmission=prepared;return prepared.worldBoundary;
@@ -917,7 +917,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    }},frame=>withSubmittedPickTime(frame,operation));
   }
 
-  let firstReplacementFrame=null,recoveredFall=null,recoveredPendingFlight=null,recoveredGuardian=null;
+  let firstReplacementFrame=null,recoveredFall=null,recoveredPendingFlight=null,recoveredGuardian=null,recoveredUnacquiredWave=null;
   async function prepareRecoveredWorkerRoute(source,ownerSignal){
     const grouped=source?.version===2,inputs=grouped?source.members:[source],sequence=source?.publicationSequence;
     const members=inputs.map(({resources,execution})=>{
@@ -995,7 +995,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const guardianPoseCurrent=()=>guardianCurrent()&&guardianRig()?.recoveredGuardianPoseCurrent(guardianFall.pose)===true;
     const ruinMotors=copyNativeRuinMotors(source.ruinMotors,ruin?.prepared??pendingRuin);
     const stationaryRefuge=!!source.refuge&&members.length===0;
-    const stationary=encounter?.version===3,at=members[0]?.execution.executedThrough??encounter?.at??unacquiredFlight?.at??guardianFall?.at??state.elapsed;
+    const stationary=encounter?.version===3,at=members[0]?.execution.executedThrough??encounter?.at??
+      unacquiredFlight?.at??guardianFall?.at??cropWave?.at??state.elapsed;
     const fallCurrent=()=>workers?.get('worker-'+encounter.workerId)?.recoveredFallCurrent(encounter)===true;
     const approach=encounter?.version===2;
     const hitAt=approach||stationary?encounter.impactAt:boundary?.effectiveTime;
@@ -1155,7 +1156,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       // The static replay may already have admitted the scene without the typed rig.
       // Re-establish the full-scene proof against the newly installed materials.
       nativeWorldFrameAdmission=null;
-      const admitted=await admitRecoveredNativeWorld(boundary,sequence,ownerSignal,state,{unacquiredFlight:!!unacquiredFlight&&boundary===null});
+      const admitted=await admitRecoveredNativeWorld(boundary,sequence,ownerSignal,state,
+        {unacquired:boundary===null&&(!!unacquiredFlight||cropWave?.unacquired===true)});
       if(!current()||guardianFall&&!guardianPoseCurrent())throw Error('Recovered route changed during frame admission');
       preparedNativeWorldBoundary=admitted;
       if(cropWave)cohortCropWorld={raidId:cropWave.raidId,boundary:admitted};
@@ -1163,6 +1165,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(retained)retainedCropWorld={worldBoundary:admitted,reference:retained.reference};
       if(encounter)recoveredFall={at,sequence,sample:encounter,current:fallCurrent,witness:null};
       if(unacquiredFlight)recoveredPendingFlight={sequence,proof:unacquiredFlight,current:unacquiredFlightCurrent};
+      if(cropWave?.unacquired)recoveredUnacquiredWave={sequence,proof:cropWave,current:waveCurrent};
       if(guardianFall){
         roster.restoreGuardianInterruption(guardianFall);
         recoveredGuardian={proof:guardianFall,current:guardianPoseCurrent,rig:guardianRig,witness:null};
@@ -1202,10 +1205,13 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    if(pose&&!pose.current())throw Error('Recovered frame lost its encounter pose');
    const flight=recoveredPendingFlight?.sequence===stream?.status().sequence&&recoveredPendingFlight?.current()&&
      sameNativeWorldBoundary(boundary,recoveredPendingFlight.proof.worldBoundary??null)?recoveredPendingFlight.proof:null;
+   const wave=recoveredUnacquiredWave;
+   const unacquiredWave=boundary===null&&wave?.sequence===stream?.status().sequence&&wave?.current()?wave.proof:null;
    const guardian=recoveredGuardian&&!preparedNative?recoveredGuardian:null;
    if(guardian&&!guardian.current())throw Error('Recovered frame lost its Guardian pose');
    return {nativeWorldBoundary:boundary,...(pose?{recoveredEncounterFall:pose.sample}:{}),
     ...(flight?{recoveredPendingFlight:flight}:{}),
+    ...(unacquiredWave?{recoveredUnacquiredCropWave:unacquiredWave}:{}),
     ...(guardian?{recoveredGuardianFall:guardian.proof,guardianPoseWitness:guardian.witness}:{}),
     ...(pose?.witness?{recoveryPoseWitness:pose.witness}:{}),nativeRouteResourceRevision,preparedInterval:timelinePump?.preparedInterval?.()??null,clock:remoteClockLease(preparedNative),cameraSafe:cameraBlockers.length===0,cameraBlockers,cameraEnvelope:remoteEnvelope};}
   function renderCurrentScene(){
