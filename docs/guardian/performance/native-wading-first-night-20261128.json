@@ -191,6 +191,37 @@
       {"draw": 1145, "ticket": 52, "queuedMs": 6740.475, "postedMs": 6863.005, "receivedMs": 6878.825, "admittedMs": 7101.145, "submittedMs": 7119.62, "acknowledgedMs": 7192.465, "references": 9358, "waitedForResources": false}
     ],
     "diagnosticLimit": "Wall times are relative to the Route26 request. The first catch-up slice begins with the historical interval already resolved. The frame telemetry omits elapsed times before 525, so the cause of the preceding wait and the checkpoint status in that period remain undetermined. The preparation timed out before it produced a prepared frame.",
+    "transportFollowup": {
+      "scope": "Second fresh selector pass at the same product revision and rules, with frame transport telemetry starting at elapsed 510 and synchronous Surface marks. Both passes stop during admission of the first Route26.",
+      "requiredPublication": 6965,
+      "firstWait": {"applied": 6907, "received": 6932, "activeHistoricalInterval": false},
+      "sourceSettledMs": 6007.7,
+      "sourceSlices": [
+        {"from": 6907, "through": 6931, "count": 24, "wallMs": 83.38},
+        {"from": 6931, "through": 6955, "count": 24, "wallMs": 168.16},
+        {"from": 6955, "through": 6965, "count": 10, "wallMs": 51.92}
+      ],
+      "draws": [
+        {"draw": 1105, "queuedMs": 42.305, "postedMs": 65.035, "submittedMs": 310.425, "acknowledgedMs": 2011.72, "transportSequence": 109216, "creditsWhenQueued": 0},
+        {"draw": 1106, "queuedMs": 2602.615, "postedMs": 4490.32, "submittedMs": 4655.74, "acknowledgedMs": 4655.845, "transportSequence": 137895, "creditsWhenQueued": 8},
+        {"draw": 1107, "queuedMs": 4916.05, "postedMs": 5553.04, "submittedMs": 5738.58, "acknowledgedMs": 5932.14, "transportSequence": 147816, "creditsWhenQueued": 8}
+      ],
+      "rosterStartMs": 6110.435,
+      "rosterEndMs": 9056.86,
+      "pipelineStartMs": 9057.365,
+      "authorityTimeoutMs": 10006.62,
+      "ready": false,
+      "go": false,
+      "finding": "The receiver advanced the requested source in three slices. No historical interval or checkpoint was pending during those slices. The largest measured waits were after Draw submitted frame 1105 and before the producer posted frame 1106. Eight credits were in use when 1106 was queued. The two frame posts are 28679 numbered transport units apart. Command families and the reason the producer handled the first acknowledgement late are still undetermined.",
+      "evidenceSha256": {
+        "extended": "4592ead882e35aef9d567828ad4ec087bf1b06310fae9120b3d2bd41eaefc28b",
+        "firstWater": "705110d0fe7376d1cb0b5f2baa4f9effb31e1226366a903255f9cbd031d8425c",
+        "cut": "ac5f24afef22ef036d430aa217c0592eb75b8472d1cb3f774b6553b99a4c55bc",
+        "mark": "14ea5cd7d720598c47e825954473852eddf846be4dbe993f7c41533c36f71bf3",
+        "extract": "30ced0d349da369f55c361b1f0028900db1126a70dcc11e1dc51342b3e5774f3",
+        "selectorHarness": "69a0bd626bc3ee937f998fc4d4673a83f12b6fc5df6a3adb225863935028d1eb"
+      }
+    },
     "evidenceSha256": {
       "firstWater": "3c818d065fe9ec5dc9a5dd1a5e9d92d066767bf9232166250a58a02beef1529c",
       "extended": "894478ddd9eac43a5cb189e61ecf4c6a3327d17e9f21d9f1323c5c9217276ae4",
