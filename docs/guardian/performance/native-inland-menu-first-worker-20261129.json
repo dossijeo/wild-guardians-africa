@@ -134,18 +134,40 @@
     "nvidiaFirstWater": {
       "adapter": {"vendor": "nvidia", "architecture": "turing"},
       "requiredPublication": 200,
-      "sourceAtMsFromSend": 1116.230,
+      "sourceWaitSettledMsFromSend": 1114.000,
+      "lastSourceSliceMsFromSend": 1116.230,
       "rosterStartMsFromSend": 1150.325,
       "rosterEndMsFromSend": 3875.505,
       "captureReadyMsFromSend": 5309.695,
-      "task": {"ticket": 3, "drawSequence": 62, "body": 1, "firstAge": 0},
-      "action": {"ticket": 5, "drawSequence": 238, "body": 1, "firstAge": 0},
+      "task": {"preparedTicket": 3, "acquiredTicket": 4, "drawSequence": 62, "body": 1, "firstAge": 0},
+      "action": {"preparedTicket": 5, "acquiredTicket": 6, "drawSequence": 238, "body": 1, "firstAge": 0},
       "hiringEvent": "event-9",
       "wateringEvent": "event-11",
       "wateringElapsed": 61.7000000000025,
       "receiptSHA256": "5997918a41e5cd9d4ba925559c5cd2f39c78f76d9320b66d9353430d3dbc8120",
       "scopeNote": "The repeat reached the first watering from the selector. The source publication and the observed admission backlog differ from the failing run. The elapsed preparation times are individual observations. The two 404 console messages were for favicon.ico."
     }
+  },
+  "continuousRetestAfterRigPriority": {
+    "revision": "62a46a5284858c5d9a6cfb974c9271efba3fad41",
+    "centerHp": 560,
+    "lastSimulationTime": 440.1518161888178,
+    "lastConfirmedDraw": {"sequence": 1206, "ticket": 58, "elapsed": 433.2518161888241},
+    "retreat": {
+      "request": 30,
+      "preparedTicket": 59,
+      "requiredPublication": 7977,
+      "sourceWaitSettledMsFromSend": 850.165,
+      "rosterMsFromSend": [966.815, 971.025],
+      "pipelineStartMsFromSend": 971.545,
+      "previousFrameSettlementWaitStartedMsFromSend": 1427.715,
+      "captureStartedMsFromSend": 9706.655,
+      "captureRequestedMsFromSend": 9824.860,
+      "authorityTimeoutMsFromSend": 10002.785,
+      "readyReplies": 0
+    },
+    "outcome": "The last draw and the two confirmed impacts belong to the original Draw. The largest measured interval, 8278.940 ms, is between awaiting the previous frame settlement and starting capture. Capture was requested shortly before the authority deadline. The receipt has no transport or acknowledgement record for that ordinary frame, and the capture marker does not prove the prepared packet reached the Host.",
+    "receiptSHA256": "a4d716d9d77949499f7c6d7f9467edccd7be880d6968f6a4c166361d586942e1"
   },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
