@@ -877,6 +877,8 @@ En Gran Río y Volcanes 712, la selección de 35 pruebas de CPU incluye ambas pa
 
 El recorrido desde el selector de Gran Río reveló que la primera contratación podía agotar el plazo de Task14 mientras Surface todavía aplicaba publicaciones anteriores. La entrada compartida de Farm23 y Task14 entrega ahora la secuencia mínima al pump ordinario. Los controles alcanzan la publicación exacta, ceden entre tandas y dejan la siguiente publicación pendiente. En NVIDIA, la repetición desde el selector presentó Task14 y Action15 con el mismo cuerpo y confirmó el primer riego. [Corte de arranque y controles](performance/native-inland-menu-first-worker-20261129.json).
 
+Esa misma partida de NVIDIA entregó el mijo, retiró al trabajador al refugio y confirmó los dos golpes del primer facóquero. El centro quedó en 560 HP. La preparación de Retreat recibió la publicación 7858 y agotó el plazo antes de READY. Draw había rechazado un paquete ordinario por revocación 108 ms antes del vencimiento. Falta identificar el binding revocado y distinguir la espera del rig, los pipelines y el acuse del paquete pendiente. [Secuencias y recibo de la partida](performance/native-inland-menu-first-worker-20261129.json).
+
 Avance de f-R4: [identidad de recursos ligada al commit nativo](f-r4-resource-boundary-20261113.md).
 Los paquetes que llegan tarde, los command buffers antiguos y los envíos directos
 no pueden adoptar la época nueva por su momento de recepción. En Desierto 983 se

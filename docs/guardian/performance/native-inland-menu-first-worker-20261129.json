@@ -14,9 +14,32 @@
     "receiptSHA256": "aa1260f26e9c08d8ec84f8d576cc929827318577e2615f738d0f5f359ebb8fbd"
   },
   "correctedDraw": {
-    "checkpoint": "Stage after the first irrigation in the same Gran Río menu run",
-    "accepted": ["Task14 submitted", "Action15 submitted on the same body", "WaterSatisfied"],
-    "scopeNote": "The continuation to later nights remained in progress at this checkpoint. This is not a cadence comparison."
+    "confirmedOnArrival": 147,
+    "receivedOnArrival": 172,
+    "requiredPublication": 237,
+    "sourceSlicesThrough": [171, 195, 212, 237],
+    "surfaceSourceWaitMs": 2764.5,
+    "task": { "ticket": 6, "draw": 80, "body": 1 },
+    "action": { "ticket": 8, "draw": 244, "body": 1 },
+    "waterSatisfiedAt": 69.55,
+    "crateDeliveredAt": 228.05,
+    "receiptSHA256": "9f0c0ca7d8a9fa010d7d44bdea16865b5961d19e46a87e6e1ac7bae1ac2310a1",
+    "scopeNote": "The two arrival backlogs differ. The correction is qualified here by the exact source publication and the successful first irrigation."
+  },
+  "nextCut": {
+    "animal": "animal-11",
+    "acquiredDraws": [54, 56, 58, 60],
+    "hitIds": ["attack-32", "attack-35"],
+    "centerHp": 560,
+    "retreatRequest": 32,
+    "retreatProposedTicket": 61,
+    "requiredPublication": 7858,
+    "surfaceSourceWaitMs": 39.6,
+    "retreatReadyReplies": 0,
+    "frameInvalidation": "Acquired native program ended before its first presentation",
+    "authorityTimeoutAfterFrameErrorMs": 108.4,
+    "lastSimulationTime": 435.2018161888223,
+    "openEvidence": "The trace does not identify the retired binding of the rejected ordinary packet or the outstanding preparation stage between source availability and the authority timeout."
   },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
