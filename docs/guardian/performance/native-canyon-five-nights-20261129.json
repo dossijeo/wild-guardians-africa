@@ -38,7 +38,32 @@
       "baseline": "The shared Home transaction reports committed-control-failed with the same null reference after the last Delivery17 releases its moving reservation.",
       "fixed": "After acquisition the native execution begins at the actual Home18 boundary. The same body and settlement own the origin, the first Draw submit uses age zero, picking advances and the ledger stays exact. The actual Host uses a deterministic queue.",
       "impact": {"passed": 68, "failed": 0, "skipped": 0}
+    },
+    "physicalCandidate": {
+      "revision": "9b6de26a56d12df279cb3e512eefe001012e5ea9",
+      "worker": "worker-6",
+      "bodyId": 1,
+      "delivery": {"eventId": "event-23", "crate": "crate-10", "ticket": 42, "at": 253.5500000000008, "ledgerTransactions": 1},
+      "home": {"ticket": 44, "at": 254.30000000000098, "frame": 2215, "firstAge": 0},
+      "arrival": {"ticket": 46, "at": 324.99999999996703, "frame": 2695, "retiredSequence": 35, "workerClockAbsent": true},
+      "sameDraw": true,
+      "browserPageErrors": [],
+      "receipt": ".cache/canyon-campaign/native-gran-canon-menu-712-paid-millet-campaign-full-on-9b6de26a5-first-delivery-home.json",
+      "receiptSha256": "0a9072450beb0c3365549d910ad7c11e215aefc2e6baa6dd6e136d11ef034159",
+      "verifierSha256": "d716f716e89b1662e8b1bf157964d621727646b9133ffd4c1c92fb734efbb309"
     }
+  },
+  "physicalFirstNight": {
+    "scope": "The same selector run continued after Home19 in the original authority epoch. The receipt ends at the first raid's presented absence.",
+    "actor": "animal-11",
+    "species": "warthog",
+    "bornAt": 370.50227023610705,
+    "strikes": [{"id": "attack-32", "at": 390.6518161888628, "hp": 580}, {"id": "attack-35", "at": 397.2518161888568, "hp": 560}],
+    "raidEndedAt": 400.9218161888535,
+    "absence": {"frame": 3000, "clockElapsed": 401.3218161888536, "retreatTicket": 56, "bindings": 0},
+    "receipt": ".cache/canyon-campaign/native-gran-canon-menu-712-paid-millet-campaign-full-on-9b6de26a5-first-night.json",
+    "receiptSha256": "a54ebdb7b2fe502ee85a2b1c94592611778e294d6a5aed4ab2da86de0b7a6149",
+    "runnerSha256": "e9bf65d8a8fa154a2bf80d86e934ca790c92a439b4434fe9a4dc82301ddbaf98"
   },
   "validation": [
     {"test": "the gran-canon introductory raids present every center strike and withdrawal", "file": "tests/native-mangrove-sheltered-raid.test.js", "passed": 1},
