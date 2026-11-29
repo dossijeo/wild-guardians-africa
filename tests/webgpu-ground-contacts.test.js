@@ -25,6 +25,29 @@ test('building contacts remain disabled by default',async()=>{
  const pack=JSON.parse(readFileSync('public/content/biome-savanna.json','utf8')),contact=createWebGpuGroundContacts({pack}),instances=Array.from({length:20},()=>[]),radii=pack.assets.map(asset=>Math.max(asset.max[0]-asset.min[0],asset.max[2]-asset.min[2])*.5);try{contact.replace({cx:0,cz:0,instances,radii});assert.equal(contact.setBuildings({structures:[{id:'c',kind:'center',x:0,z:0,status:'intact'}]}),false);await Promise.resolve();assert.ok(contact.texture.image.data.every(value=>value===255));}finally{contact.dispose();}
 });
 
+test('contact rebuilds preserve the texture bytes already captured by Draw',async()=>{
+ const pack=JSON.parse(readFileSync('public/content/biome-savanna.json','utf8'));
+ const contact=createWebGpuGroundContacts({pack}),node=contact.node;
+ const radii=pack.assets.map(asset=>Math.max(asset.max[0]-asset.min[0],asset.max[2]-asset.min[2])*.5);
+ const instances=Array.from({length:20},()=>[]);
+ instances[0].push({id:'tree',x:0,z:0,sx:1,sz:1});
+ const payload={cx:0,cz:0,radii,instances};
+ try{
+  contact.replace(payload);await Promise.resolve();
+  const previous=contact.texture,bytes=previous.image.data.slice();
+  let retired=0;
+  previous.addEventListener('dispose',()=>retired++);
+  contact.replace(payload);await Promise.resolve();
+  assert.equal(contact.texture,previous);
+  contact.replace({...payload,cx:1,instances:Array.from({length:20},()=>[])});await Promise.resolve();
+  assert.equal(contact.node,node);
+  assert.notEqual(contact.texture,previous);
+  assert.equal(retired,1);
+  assert.deepEqual(previous.image.data,bytes);
+  assert.deepEqual(contact.status().bounds,[-24,-24,96,48]);
+ }finally{contact.dispose();}
+});
+
 test('the deferred raster uses the last confirmed structure snapshot',async()=>{
  const pack=JSON.parse(readFileSync('public/content/biome-savanna.json','utf8')),contact=createWebGpuGroundContacts({pack,buildings:true}),instances=Array.from({length:20},()=>[]),radii=pack.assets.map(asset=>Math.max(asset.max[0]-asset.min[0],asset.max[2]-asset.min[2])*.5),state={culture:'suajili',villages:[],structures:[{id:'c',kind:'center',x:0,z:0,status:'intact',culture:'suajili',yaw:0}]};
  try{const published=structuredClone(state);contact.replace({cx:0,cz:0,instances,radii});contact.setBuildings(state);state.structures[0].status='ruined';await Promise.resolve();const prototypes=pack.assets.map((asset,slot)=>({group:pack.profile?.assetGroups?.[slot]??SLOTS[slot].g,radius:radii[slot]})),expected=buildContactData(prototypes,instances,[-24,-24,24,24],[true,true,true,true,true,true]);rasterBuildingContacts(expected,published);assert.deepEqual(contact.texture.image.data,expected.pixels);contact.setBuildings(state);await Promise.resolve();assert.ok(contact.texture.image.data.every(value=>value===255));}finally{contact.dispose();}
