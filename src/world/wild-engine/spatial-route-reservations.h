@@ -261,6 +261,23 @@ void drainStoppedReservations(IntentState& s){
     },[&](uint64_t actor,double at){
       auto& intent=s.activeIntents.at(actor);const auto& route=s.routeSlots[intent.slot];
       reservationWitness(s,1,id,actor,at,intent.slot,route.generation);
+      const auto blocker=std::find_if(s.animalWaveWaits.begin(),s.animalWaveWaits.end(),[&](const auto& row){
+        return row.second.body==id&&row.second.collapseAt==s.effectiveTime;
+      });
+      if(blocker!=s.animalWaveWaits.end()&&intent.animal&&intent.retreat&&route.animalRouteBinding&&route.hasExecution&&
+         !route.executionPose[6]&&executionBindingCoherent(s,route.reservationBody,intent.slot)&&
+         liveAnimalWaveBody(s,actor,route.reservationBody)&&liveAnimalWaveBody(s,blocker->first,id)){
+        const auto& source=*route.animalRouteBinding->source;
+        const auto& pose=route.executionPose;
+        const IntentState::WaveRetreatStop stop{blocker->first,id,intent.assignmentSequence,intent.slot,intent.generation,at};
+        if(s.animalWaveWaits.emplace(actor,IntentState::AnimalWaveWait{route.reservationBody,blocker->second.event,s.effectiveTime,
+             pose[0],pose[1],source.radius,pose[4],pose[3],source.targetX,source.targetZ,s.effectiveTime,stop}).second){
+          releaseIntent(s,actor,PlanningState::Cancelled);
+          s.activeIntents.erase(actor);
+          s.executionStopInvalidations++;
+          return;
+        }
+      }
       stopRouteForEvent(s,intent);
       s.invalidations++;s.executionStopInvalidations++;emitIntentChange(s,intent);
     });

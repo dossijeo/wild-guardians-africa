@@ -1497,6 +1497,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   en el 133 con cuatro retiradas activas. Tras las cuatro salidas, el
   cuadro 316 quedó sin enlaces de animal y Draw drenó. Quedan el arranque
   desde el nacimiento y el ataque que sigue en curso.
+  En la recarga de 453 HP, el permiso del animal que espera en su punto de
+  nacimiento sigue vigente al caer el centro. WASM conserva también el
+  cuerpo de la retirada que predice un cruce con la aproximación detenida.
+  Draw veta el relevo si el cuerpo del bloqueador difiere. En CPU, el
+  reemplazo empieza a edad cero, la ruina se aplica una vez y se confirman
+  las siete salidas que conservaba el guardado.
+  En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
+  presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
+  las siete salidas. El cuadro final 486 quedó sin enlaces y Draw drenó.
   La ruina puede conservar cuatro retiradas adquiridas y dos solicitudes
   pendientes en el mismo subpaso. El control CPU, con los relevos previos
   del prototipo, muestra la ruina y las ocho salidas. Draw veta la omisión

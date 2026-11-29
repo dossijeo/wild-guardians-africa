@@ -362,6 +362,149 @@ for(const [name,approachFirst,lateResources] of [
   }finally{releaseResources?.();await run.close();}
 });
 
+for(const wrongBlocker of [false,true])test(wrongBlocker
+  ?'Draw rejects a shared center retreat stop with a different blocker body'
+  :'a shared center retreat stops for its peer and reacquires from the same pose',async()=>{
+  const disk=gunzipSync(read('tests/fixtures/sabana712-d6-center-retreat-conflict.json.gz')).toString();
+  const state=deserialize(disk),options=savedNativeAuthorityOptions(disk);
+  let firstRetreat,firstReplacement;
+  const run=await nativeProductionAuthority(state,{...options,drawCropCohort:true,attach:false,onCommit(record){
+    if(record.acquiredReference?.actorId!==64)return;
+    if(!firstRetreat)firstRetreat=record;
+    else firstReplacement=record.packet.presented.then(()=>{
+      const frame=run.host.inspect().nativeRouteFrame;
+      return {frame,record,binding:frame.bindings.find(row=>row.nativeAnimalCrop?.actorId===64)};
+    });
+  }});
+  const send=run.controlPort.postMessage;
+  let stopMessage,approachMessage;
+  run.controlPort.postMessage=message=>{
+    if(message.waveApproachCut)approachMessage=structuredClone(message);
+    if(message.waveRetreatCut){
+      stopMessage=structuredClone(message);
+      if(wrongBlocker){
+        message=structuredClone(message);
+        message.waveRetreatCut.blockerBody++;
+      }
+    }
+    send(message);
+  };
+  const events=[],departures=[];
+  let game=state,failure;
+  try{
+    await run.attach();
+    game=run.snapshot();
+    for(let i=0;i<1250&&game.raid;i++){
+      const beforeCollapse=game.structures[0].status==='intact';
+      let result;
+      try{
+        result=await withDraw(run,run.command({kind:'advance',seconds:beforeCollapse ? .02 : .10,
+          steps:beforeCollapse?1:2,nightFastForward:false}));
+        if(result.events.some(event=>event.type==='AnimalRetreatRouteStopped')){
+          await withDraw(run,run.drawCropCohort());
+          assert(!run.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop?.actorId===64));
+        }
+        await run.present();
+        if(run.faults.length)throw Error(run.faults.join('\n'));
+      }catch(error){failure=error;break;}
+      game=JSON.parse(result.snapshot);
+      events.push(...result.events);
+      departures.push(...result.presentationJournal.filter(row=>row.kind==='animalGone'));
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+    }
+    assert(stopMessage&&approachMessage&&firstRetreat);
+    const stop=stopMessage.waveRetreatCut,blocker=approachMessage.waveApproachCut;
+    assert.equal(stop.actorId,64);
+    assert.equal(stop.blocker,69);
+    assert.equal(stop.bodyId,firstRetreat.acquiredReference.bodyId);
+    assert.equal(stop.assignmentSequence,firstRetreat.cropBinding.assignmentSequence);
+    assert.equal(stop.blockerBody,blocker.bodyId);
+    assert.equal(stop.at,blocker.at);
+    assert(stop.contact>stop.at);
+    if(wrongBlocker){
+      assert.match(String(failure),/Wave retreat stop does not match its acquired route and stationary blocker/);
+      assert.equal(firstReplacement,undefined);
+      return;
+    }
+    assert.ifError(failure);
+    const replacements=await firstReplacement;
+    assert(replacements);
+    const {frame,record,binding}=replacements,ref=record.acquiredReference;
+    assert.equal(frame.sequence,record.packet.sequence);
+    assert.equal(binding.relativeTime,0);
+    assert.equal(ref.bodyId,stop.bodyId);
+    assert.notDeepEqual([ref.slot,ref.generation],[stop.slot,stop.generation]);
+    assert.deepEqual([ref.x,ref.z,ref.yaw,ref.phase],[stop.x,stop.z,stop.yaw,stop.phase]);
+    assert.deepEqual(events.filter(row=>row.type==='AnimalRetreatRouteStopped').map(row=>row.retreatStop),[stop]);
+    assert.equal(events.filter(row=>row.type==='StructureRuined').length,1);
+    assert.deepEqual(departures.map(row=>row.actorId).sort(),state.raid.animals.filter(a=>a.status!=='gone').map(a=>a.id).sort());
+    assert.equal(game.raid,null);
+    assert.deepEqual(run.errors,[]);
+  }finally{await run.close();}
+});
+
+test('a shared center collapse retires the pending approach before a late READY can move it',async()=>{
+  const disk=gunzipSync(read('tests/fixtures/sabana712-d6-center-retreat-conflict.json.gz')).toString();
+  const state=deserialize(disk),options=savedNativeAuthorityOptions(disk),id='animal-69';
+  let release,delayed,retreat;
+  const delivery=new Promise(resolve=>{release=resolve;});
+  const run=await nativeProductionAuthority(state,{...options,drawCropCohort:true,attach:false,onReady(record){
+    if(record.resources.reference?.actorId===69&&record.resources.reference.purpose==='center'){
+      delayed=record;
+      return delivery;
+    }
+  },onCommit(record){
+    if(record.acquiredReference?.actorId===69&&record.acquiredReference.purpose==='retreat')retreat=record.packet.presented.then(()=>
+      ({record,binding:run.host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeAnimalCrop?.actorId===69)}));
+  }});
+  const send=run.controlPort.postMessage;
+  let cancellation,stop;
+  run.controlPort.postMessage=message=>{
+    if(message.actorId===69&&message.waveApproachCut)cancellation=structuredClone(message);
+    send(message);
+  };
+  let game=state;
+  const departures=[];
+  try{
+    await run.attach();
+    for(let i=0;i<1250&&game.raid;i++){
+      const beforeCollapse=game.structures[0].status==='intact';
+      const result=await withDraw(run,run.command({kind:'advance',seconds:beforeCollapse ? .02 : .10,
+        steps:beforeCollapse?1:2,nightFastForward:false}));
+      game=JSON.parse(result.snapshot);
+      departures.push(...result.presentationJournal.filter(row=>row.kind==='animalGone'));
+      const fact=result.events.find(row=>row.type==='AnimalRetreating'&&row.targetId===id);
+      if(fact){
+        assert(delayed?.packet);
+        assert.equal(delayed.committed,false);
+        stop=fact.centerApproachStop;
+        assert.equal(fact.hitsRemaining,state.raid.animals.find(animal=>animal.id===id).hitsRemaining);
+        release();
+        await withDraw(run,assert.rejects(delayed.packet.presented,{name:'AbortError'}));
+        await withDraw(run,run.drawCropCohort());
+      }
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      await run.present();
+      assert.deepEqual(run.faults,[]);
+    }
+    assert(stop&&cancellation&&retreat);
+    const old=delayed.resources.reference;
+    const {record,binding}=await retreat,ref=record.acquiredReference;
+    assert.equal(cancellation.type,'IntentChanged');
+    assert.equal(cancellation.revokedRouteHandle,null);
+    assert.equal(cancellation.waveApproachCut.requestSequence,old.requestSequence);
+    assert.equal(stop.pendingRequestSequence,old.requestSequence);
+    assert.equal(delayed.committed,false);
+    assert.equal(delayed.packet.valid(),false);
+    assert.equal(binding.relativeTime,0);
+    assert.equal(ref.bodyId,old.bodyId);
+    assert.deepEqual([ref.x,ref.z,ref.yaw,ref.phase],[old.x,old.z,old.yaw,old.phase]);
+    assert.equal(game.raid,null);
+    assert.equal(departures.length,7);
+    assert.deepEqual(run.errors,[]);
+  }finally{release();await run.close();}
+});
+
 for(const [name,initialHp,expectedHits,omitPeer] of [
   ['the final blow ruins the shared center while the native wave retains every retreat',558,21,false],
   ['the shared center ruin rejects a frame missing a retreat peer',558,21,true],

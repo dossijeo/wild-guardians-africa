@@ -3,6 +3,91 @@
   "fixture": "tests/fixtures/sabana712-d6-native-multi-reservation.json.gz",
   "fixtureSHA256": "fb2fc1dd416086539159976f3d2d791d70a66112d5f24f9a01deb01311dc439d",
   "test": "tests/native-animal-finished-strikes.test.mjs",
+  "sharedCenterRetreatConflict": {
+    "integrationBase": "e18ee379cbc939bbe11d432add13a649226a98c7",
+    "fixture": "tests/fixtures/sabana712-d6-center-retreat-conflict.json.gz",
+    "fixtureSha256": "6758e9343f75ac794f45809e947c08ea4bb931437a122edb11b0545bae055e00",
+    "savedAt": 149.40000000000262,
+    "test": "tests/native-animal-crop-cohort-control.test.mjs",
+    "scope": "Public checkpoint captured from a real wave with the prior diagnostic birth gate. The saved center strike, approaching actor, stationary waiter and existing retreats reload through the production path. The deterministic test controls the ordinary Draw replacement.",
+    "testPair": {
+      "passed": 2,
+      "failed": 0,
+      "nameFiltered": 27,
+      "tapSha256": "9e935d36c7585ba01eece0555d99c30c14967298c64f6baee868c63df443b7d8"
+    },
+    "canonicalRegression": {
+      "passed": 7,
+      "failed": 0,
+      "nameFiltered": 23,
+      "tapSha256": "9d3b176825ac04596ecf0d388b985e385384e9d00826dc2085369964a5a50e40"
+    },
+    "coldBaseline": {
+      "lastPublicationTime": 152.54000000000423,
+      "error": "Native retreat route rejected: -2",
+      "receiptSha256": "aafeb7dd359f6ccd08c1c95a5bd1f845af76df319ef351a0355c56b8754c90f0"
+    },
+    "coldRetreatStop": {
+      "at": 152.56000000000424,
+      "contact": 158.902434752545,
+      "actor": 64,
+      "body": 1,
+      "assignment": 13,
+      "pose": [12, 67.00074784030716, 0, 97.49485210151592],
+      "exit": [41, 118.65],
+      "blocker": {"actor": 69, "body": 6},
+      "reacquiredAt": 154.16000000000506,
+      "reacquiredTicket": 16,
+      "firstSubmittedAge": 0,
+      "ruin": 155.76000000000587,
+      "completedDepartures": 7,
+      "receiptSha256": "9be331578855592c1746e5ad3a34f7ed1fb57468df9f5db6dd13573dd1241435"
+    },
+    "diagnosticBirthRun": {
+      "centerHp": 453,
+      "completedDepartures": 8,
+      "ruin": 154.72000000000534,
+      "scope": "Only the ordinary birth gate is overridden. Draw uses a deterministic queue and records a controlled ordinary frame after collapse. This ordering did not need to revoke an existing retreat for a stationary blocker.",
+      "receiptSha256": "4b480c5187ff49819f409c02f49e845e3cb1ff0c251106d487e27f8f61f71ae4"
+    },
+    "pendingApproachAtCollapse": {
+      "firstBrowserCut": "NVIDIA Turing admitted the saved strike. The center fell while Route26 for animal 69 was still preparing. The bound source guard rejected the pending actor.",
+      "firstBrowserReceiptSha256": "fe3f96bdb7217ad78ec6c937f8e3d5d899707f0a66514e8d098eaece6b9cd90a",
+      "deterministic": {
+        "body": 6,
+        "requestSequence": 12,
+        "hit": "attack-188",
+        "cancelledAt": 152.56000000000424,
+        "poseAt": 152.54000000000423,
+        "pose": [32.54999999996889, 84, -1.5707963267948966, 16.000000000008185],
+        "firstRetreatAge": 0,
+        "completedDepartures": 7,
+        "retainedPreparationReceiptSha256": "d5e41865e48e5365eca437e132cf21c40901b2150c6fa1b707e352c0b1a80c44",
+        "lateReadyTapSha256": "ffb071337e689f35b0af902d3d2ab3e274b5bade2fe36a36d34d3bcf3a1d5194"
+      },
+      "nvidia": {
+        "receiptSha256": "231b61bec54f6020607e66598b5ef145a67d624799bc6664e9dcdbbae158ee46",
+        "actor": 69,
+        "body": 6,
+        "requestSequence": 12,
+        "cancelledAt": 161.67000000000542,
+        "pose": [32.54999999996889, 84, -1.5707963267948966, 16.000000000008185],
+        "firstRetreat": {"frame": 141, "ticket": 11, "assignment": 23, "elapsed": 164.85000000000613, "age": 0},
+        "ruin": {"frame": 144, "ticket": 14, "elapsed": 164.87000000000614},
+        "departures": [66, 70, 69, 64, 68, 65, 67],
+        "finalFrame": 486,
+        "finalElapsed": 281.7200000000035,
+        "finalAnimalBindings": 0,
+        "drained": true,
+        "errors": []
+      }
+    },
+    "builds": {
+      "standalone": "389f0930cdc66d5221e65a9d1fec5dfbf219e3da14a68eadaf03f8b2831b4cb4",
+      "pthreadWasm": "65f384d15f0fe78d26041e41987e70ace5df57347dca0b1610ccc08801fbffec",
+      "pthreadModule": "1e8ab1287ba68b4e736937fe764f8e95f74cec475038da49c28bcc99a5f0fe89"
+    }
+  },
   "sharedCenterApproachHandoff": {
     "integrationBase": "9bc0919df91c906118e4639681f5064af39f4a80",
     "fixture": "tests/fixtures/sabana712-d6-center-collapse-approach.json.gz",

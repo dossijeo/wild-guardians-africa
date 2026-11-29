@@ -798,15 +798,27 @@ struct IntentState {
   std::map<uint64_t,uint64_t> animalBirthBodies;
   std::map<uint64_t,uint64_t> liveAnimalWaveBodies;
   uint64_t animalBirthEvent=0;
-  struct AnimalWaveWait { uint64_t body,event; double at,x,z,radius,yaw,phase,exitX,exitZ; };
+  struct WaveRetreatStop {
+    uint64_t blocker,blockerBody,assignment;
+    uint32_t slot,generation;
+    double contact;
+  };
+  struct AnimalWaveWait {
+    uint64_t body,event;
+    double at,x,z,radius,yaw,phase,exitX,exitZ;
+    double collapseAt=-1;
+    std::optional<WaveRetreatStop> retreatStop;
+  };
   std::map<uint64_t,AnimalWaveWait> animalWaveWaits;
   std::array<double,11> animalWaveWaitResult{};
+  std::array<double,6> waveRetreatStopResult{};
   struct WaveApproachCut {
     uint64_t actor,body,assignment,hitter,attack,center,spawn;
     uint32_t slot,generation;
     double from,to,exitX,exitZ;
     bool advancesBeforeCollapse;
     std::shared_ptr<const NativeAnimalRouteBinding> route;
+    std::shared_ptr<const NativeAnimalRouteRequest> request;
     std::array<double,18> origin;
   };
   std::map<uint64_t,WaveApproachCut> waveApproachCuts;
@@ -1365,14 +1377,16 @@ void invalidateDependents(IntentState& s,const Change& change){
           const auto* swing=finishedAnimalStrikeFor(s,hold.hitter);
           const auto& route=s.routeSlots[hold.slot];
           const auto pose=hold.advancesBeforeCollapse?sampleRouteTiming(route,hold.to):hold.origin;
+          const bool sourceCurrent=hold.request?
+            active->second.animalRouteRequest==hold.request&&hold.request->sequence==hold.assignment&&route.pendingResources:
+            active->second.assignmentSequence==hold.assignment&&route.animalRouteBinding==hold.route&&route.executionPose==pose;
           SpatialBodyView body;
           if(change.id==hold.center&&change.assigned==1&&s.effectiveTime==hold.to&&s.clockThrough==hold.from&&
              swing&&swing->attack==hold.attack&&swing->target==hold.center&&swing->at==hold.to&&
              active->second.slot==hold.slot&&active->second.generation==hold.generation&&
-             active->second.assignmentSequence==hold.assignment&&route.animalRouteBinding==hold.route&&
-             route.executionPose==pose&&spatialReadBody(hold.body,body)&&body.x==pose[0]&&body.z==pose[1]&&
+             sourceCurrent&&spatialReadBody(hold.body,body)&&body.x==pose[0]&&body.z==pose[1]&&
              s.animalWaveWaits.emplace(actor,IntentState::AnimalWaveWait{hold.body,hold.spawn,
-               hold.advancesBeforeCollapse?hold.to:hold.from,pose[0],pose[1],body.r,pose[4],pose[3],hold.exitX,hold.exitZ}).second){
+               hold.advancesBeforeCollapse?hold.to:hold.from,pose[0],pose[1],body.r,pose[4],pose[3],hold.exitX,hold.exitZ,hold.to}).second){
             s.waveApproachCuts.erase(cut);
           }
         }
@@ -5094,6 +5108,15 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_wave_wait(double actor){
   return 1;
 }
 EMSCRIPTEN_KEEPALIVE const double* nav_animal_wave_wait_ptr(){return state().animalWaveWaitResult.data();}
+EMSCRIPTEN_KEEPALIVE const double* nav_wave_retreat_stop_ptr(double actor){
+  if(nav_animal_wave_wait(actor)!=1)return nullptr;
+  auto& s=state();const auto& wait=s.animalWaveWaits.at(uint64_t(actor));
+  if(!wait.retreatStop)return nullptr;
+  const auto& stop=*wait.retreatStop;
+  s.waveRetreatStopResult={double(stop.blocker),double(stop.blockerBody),double(stop.assignment),
+    double(stop.slot),double(stop.generation),stop.contact};
+  return s.waveRetreatStopResult.data();
+}
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_birth_crop(double actor,double x,double z,double radius,
     int cropsEligible,int blockers,int reserved,int timed,double session,double event,double body,double center,double yaw,double phase){
   auto& s=state();SpatialBodyView origin;

@@ -400,10 +400,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_encounter_exhaust_consume(double session
 static bool waveApproachCutCurrent(const IntentState& s,const IntentState::WaveApproachCut& cut,double at){
   const auto owner=s.activeIntents.find(cut.actor),hitter=s.activeIntents.find(cut.hitter);
   if(cut.from!=s.effectiveTime||cut.to!=at||owner==s.activeIntents.end()||
-     owner->second.state!=PlanningState::RouteActive||hitter==s.activeIntents.end()||
+     hitter==s.activeIntents.end()||
      hitter->second.state!=PlanningState::ActionActive||owner->second.slot!=cut.slot||
-     owner->second.generation!=cut.generation||owner->second.assignmentSequence!=cut.assignment||
-     !executionBindingCoherent(s,cut.body,cut.slot))return false;
+     owner->second.generation!=cut.generation)return false;
   const auto& strike=hitter->second.animalStrike;
   if(!strike||strike->attackId!=cut.attack||!strike->source()->attackCenter||strike->source()->target!=cut.center||
      strike->header[16]<=cut.from||strike->header[16]>at||!liveAnimalWaveBody(s,cut.hitter,strike->source()->body))return false;
@@ -411,9 +410,13 @@ static bool waveApproachCutCurrent(const IntentState& s,const IntentState::WaveA
   if(target==s.targets.end()||!intactAttackCenter(target->second))return false;
   SpatialBodyView body;
   const auto& route=s.routeSlots[cut.slot];
-  return route.animalRouteBinding==cut.route&&route.executionPose==cut.origin&&
-    liveAnimalWaveBody(s,cut.actor,cut.body)&&spatialReadBody(cut.body,body)&&
-    body.x==cut.origin[0]&&body.z==cut.origin[1];
+  if(!liveAnimalWaveBody(s,cut.actor,cut.body)||!spatialReadBody(cut.body,body)||
+     body.x!=cut.origin[0]||body.z!=cut.origin[1])return false;
+  if(cut.request)return owner->second.state==PlanningState::AwaitingResources&&
+    owner->second.animalRouteRequest==cut.request&&cut.request->body==cut.body&&
+    cut.request->sequence==cut.assignment&&route.pendingResources&&!route.animalRouteBinding;
+  return owner->second.state==PlanningState::RouteActive&&owner->second.assignmentSequence==cut.assignment&&
+    executionBindingCoherent(s,cut.body,cut.slot)&&route.animalRouteBinding==cut.route&&route.executionPose==cut.origin;
 }
 
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_wave_approach_cut_prepare(double session,double actorId,double bodyId,
@@ -429,11 +432,18 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_wave_approach_cut_prepare(double session
   if(owner==s.activeIntents.end()||owner->second.slot>=s.routeSlots.size())return -2;
   const auto& intent=owner->second;
   const auto& route=s.routeSlots[intent.slot];
-  if(!route.animalRouteBinding||!route.animalRouteBinding->source->attackCenter||route.animalRouteBinding->source->target!=centerId||
-     !route.hasExecution||route.executionPose[0]!=x||route.executionPose[1]!=z||route.executionPose[4]!=yaw||route.executionPose[3]!=phase)return -2;
+  const auto& request=intent.animalRouteRequest;
+  const auto source=request?request:route.animalRouteBinding?route.animalRouteBinding->source:nullptr;
+  if(!source||!source->attackCenter||source->target!=centerId)return -2;
+  auto origin=route.executionPose;
+  if(request){
+    if(advancesBeforeCollapse)return -2;
+    origin={};origin[0]=source->x;origin[1]=source->z;origin[3]=source->phase;origin[4]=source->heading;
+  }else if(!route.hasExecution)return -2;
+  if(origin[0]!=x||origin[1]!=z||origin[4]!=yaw||origin[3]!=phase)return -2;
   IntentState::WaveApproachCut cut{uint64_t(actorId),uint64_t(bodyId),uint64_t(assignment),
     uint64_t(hitterId),uint64_t(attackId),uint64_t(centerId),uint64_t(spawn),intent.slot,intent.generation,
-    s.effectiveTime,at,exitX,exitZ,advancesBeforeCollapse!=0,route.animalRouteBinding,route.executionPose};
+    s.effectiveTime,at,exitX,exitZ,advancesBeforeCollapse!=0,route.animalRouteBinding,request,origin};
   if(!waveApproachCutCurrent(s,cut,at))return -2;
   s.waveApproachCuts.emplace(cut.body,std::move(cut));return 1;
 }
@@ -469,7 +479,7 @@ int advanceRouteExecution(IntentState& s,double at){
   };
   for(const auto& [body,cut]:s.waveApproachCuts){
     if(!waveApproachCutCurrent(s,cut,at))return -6;
-    if(!heldAtOrigin(body))continue;
+    if(cut.request||!heldAtOrigin(body))continue;
     SpatialBodyView held;if(!spatialReadBody(body,held))return -6;
     for(const auto& [peer,slot]:s.reservedBodies){
       if(peer==body)continue;
