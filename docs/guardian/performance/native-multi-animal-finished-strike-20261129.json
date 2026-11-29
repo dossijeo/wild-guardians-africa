@@ -79,11 +79,40 @@
       "otherPairSingleInteriorWaitSearch": {"actors": [5063, 5067], "incrementSeconds": 0.25, "maxWaitSeconds": 8, "found": false}
     },
     "remaining": "The original game reference advances all eight from the first step. Enabling the unchanged native programs together would permit intersecting sweeps. A collision-free interior wait for one isolated pair does not certify the other six actors or preserve the original attack timing. The native owner must resolve conflicts and the actual wave must be replayed before the cohort is admitted.",
+    "currentFullGameplayReference": {
+      "scope": "Current ordinary historical authority, same save, no synthetic obstacle, fixed 0.05 s advances and snapshots after batches of at most 20 steps.",
+      "stepsThroughFinalBatch": 960,
+      "raidEndedAt": 3477.5999999977535,
+      "finalSnapshotElapsed": 3477.999999997755,
+      "logicalHits": 24,
+      "uniqueAttackIds": 24,
+      "mobileCollisionRecoveries": 0,
+      "liveCropsAtEnd": 93,
+      "allWorkersHome": true,
+      "snapshotSHA256": "86cb2778d3352f7351bc8cab198450724644a1f496a1b7de9d63296177af8ade"
+    },
+    "reachableHeldPrefix": {
+      "actors": [5063, 5067],
+      "stepSeconds": 0.05,
+      "statesVisited": 24088,
+      "scheduleWithBothOldEndpointsRetained": false,
+      "firstActorCanArrive": 5063,
+      "waitingActor": 5067,
+      "waitingRouteSeconds": 10.600000000000001,
+      "waitingPose": [92.25354323599807, 12.837238305704071],
+      "firstTargetChangeObservedBy": 3440.9999999976203,
+      "firstActorNewTarget": "plant-4795",
+      "scope": "Pair-only analysis. Both actors move in the first step. A finite safe prefix can hold the second while the first finishes. The ordinary gameplay reference then replaces the first actor's target. A real native continuation would still require a fresh proof after that departure, with the remainder of the cohort included."
+    },
     "evidenceSHA256": {
       "raid-reference-progress.mjs": "c6442da766b4f6b9b6764bfddd7af667d4cace895c56eb5c9d82f393a1f75f17",
       "raid-reference-progress.json": "7199c1fce087946e26924e4960562751bd8e724199d2a520636e52442902fe01",
       "raid-joint-timing-cut.mjs": "26d3a25386e8da7e4d59fbb7491215b557eaf469c4d321efca01661e9a2b969a",
-      "raid-joint-timing-cut.json": "9ed0eb7cf684ce2f7459b528b30d8b9309c6b88d87b98bfce967e8c46960766f"
+      "raid-joint-timing-cut.json": "9ed0eb7cf684ce2f7459b528b30d8b9309c6b88d87b98bfce967e8c46960766f",
+      "raid-reference-complete.mjs": "f02cb42892890209a5da9c01346e0004483db8f5baa82481e12c62f3b9ff9ec5",
+      "raid-reference-complete.json": "02a5758b478768e3e78cb642640a00350cdaaf35b44c5961ffe6cabfe7cabcf8",
+      "raid-pair-holds-cut.mjs": "8179212bc991332e9d9c28b1902065e5e677c938aa7702dbc4d55a481144f6b6",
+      "raid-pair-holds-cut.json": "b1e3ea75a15b38e418e17e95a3e786bba248bd6f9c1908ade5e74d2b72faa60c"
     }
   },
   "remaining": "Cold restoration of the full eight-animal roster, authorizing multiple actors on the ordinary live authority path, and visual qualification are open. The real eight-animal save is rejected at native lifecycle bootstrap."
