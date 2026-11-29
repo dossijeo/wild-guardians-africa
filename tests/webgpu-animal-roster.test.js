@@ -11,6 +11,41 @@ import {actorTickState} from '../src/simulation/worker-actor-tick-states.js';
 import {confirmedAnimalRunningSamples} from '../src/rendering/confirmed-animation-samples.js';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
+for(const loading of [true,false])test(`native animal preparation prioritizes only its ${loading?'loading':'queued'} rig and releases it on abort`,async()=>{
+ const state={elapsed:10,biome:'sabana',structures:[],workers:[],spells:[],raid:{animals:[1,2].map(i=>({
+  id:`animal-${i}`,species:'warthog',status:'walking',targetId:`plant-${i}`
+ }))}},scene=new Scene(),roots=new Map(state.raid.animals.map(({id})=>[id,new Group()]));
+ let finishCreation;
+ const creation=new Promise(resolve=>{finishCreation=resolve;}),queued=[],priority=new Set();
+ function admit(root,{signal}){
+  queued.push(root);
+  return new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
+ }
+ const roster=createWebGpuAnimalRoster({state,scene,residency:{},renderer:{},assetBank:{tick(){},dispose(){}},
+  bakedWalkBank:{get:async()=>{}},bakedRunBank:{get:async()=>{}},
+  pipelineAdmission:{prepare:admit,prioritizeNativeDependency(root,signal){
+   assert.equal(signal.aborted,false);priority.add(root);return ()=>priority.delete(root);
+  }},async createAnimal({actorId}){
+   if(loading&&actorId==='animal-2')await creation;
+   return {root:roots.get(actorId),dispose(){},update(){}};
+  }});
+ const controller=new AbortController();
+ try{
+  roster.sync();await flush();
+  const root=roots.get('animal-2');
+  assert.equal(queued.includes(root),!loading);
+  const pending=roster.prepareAnimalCrop({reference:{actorId:2,kind:26,targetId:2}},{valid:()=>true},{signal:controller.signal});
+  const rejected=assert.rejects(pending,{name:'AbortError'});
+  finishCreation();await flush();
+  assert.deepEqual([...priority],[root]);
+  assert.equal(queued.includes(root),true);
+  controller.abort();
+  assert.equal(priority.size,0);
+  assert.equal(queued.length,2);
+  roster.dispose();await rejected;
+ }finally{controller.abort();roster.dispose();}
+});
+
 for(const readyWithRig of [true,false])test(`sheltered nocturnal Walking uses ${readyWithRig?'the first hidden root ticket':'the ordinary late ticket'}`,async()=>{
  const animal={id:'animal-21',species:'lion',status:'entering'},state={biome:'sabana',structures:[{kind:'center'}],workers:[],
   raid:{daytime:false,introCropLimit:4,animals:[animal]}};

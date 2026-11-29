@@ -334,11 +334,17 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    const current=currentTerminalCrop();
    retainedCropWorld=captured&&current&&sameNativeAnimalCropReference(captured,current)?{worldBoundary:boundary,reference:current}:null;
   }
-  function onNativeCropStrikeRetired(reference){
+  let cohortCropWorld=null;
+  function onNativeCropStrikeRetired(reference,cropWaveId=null){
    if(closed||!terminalCropReference(reference))return;
    if(!sameNativeWorldBoundary(reference.worldBoundary,preparedNativeWorldBoundary)){
-    if(!retainedCropMatches(reference,preparedNativeWorldBoundary))return;
-    retainedCropWorld=null;
+    if(retainedCropMatches(reference,preparedNativeWorldBoundary))retainedCropWorld=null;
+    else{
+     const origin=reference.worldBoundary,current=cohortCropWorld?.boundary;
+     if(!cropWaveId||cohortCropWorld?.raidId!==cropWaveId||!current||!sameNativeWorldBoundary(current,preparedNativeWorldBoundary)||
+        origin.authorityEpoch!==current.authorityEpoch||origin.nativeSession!==current.nativeSession||
+        origin.ticket>=current.ticket||origin.effectiveTime>current.effectiveTime)return;
+    }
    }
    // The confirmed roster detached the program that the current world retained.
    // Wake its replacement even if the program started in an earlier world.
@@ -814,7 +820,11 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       // Home19 removes the worker from the scene. The same captured animal can
       // still retire later, after the prepared packet has replaced the world.
       if(arrival)retainCropAtHomeArrival(preparedHomeCrop,committedBoundary);
-      if(crop)item.adoptedCropReference=binding.reference;
+      if(crop){
+       item.adoptedCropReference=binding.reference;
+       const raidId=participants[0].cropWaveId;
+       cohortCropWorld=raidId?{raidId,boundary:committedBoundary}:null;
+      }
       finished=true;nativePickPresentation=preparedFrame.presented;if(!holdsPublication)nativeGateProposal=null;else item.descriptor.phase='adopting';callerSignal?.removeEventListener('abort',abort);preparedNativeWorldBoundary=committedBoundary;nativeRouteResourceRevision++;nativeRouteRejected=false;onSelectableChange();
       void preparedFrame.presented.then(async()=>{if(nativePickPresentation===preparedFrame.presented)nativePickPresentation=null;
        for(const participant of participants)participant.retire?.();releasePublication();

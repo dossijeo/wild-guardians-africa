@@ -502,7 +502,7 @@
         "drained": true,
         "gpuErrors": 0,
         "sourceOrPageErrors": 0,
-        "scope": "The harness let the initial scene admission queue finish before attaching resources. It compared the submitted strike against an immutable copy of the original saved actor. A prior instrumented run also reached an ordinary frame with zero bindings and all nine hits; its verifier had retained the live actor object and stopped before the drain check. The earlier unretained rejection did not recur during the two instrumented runs."
+        "scope": "The harness let the initial scene admission queue finish before attaching resources. It compared the submitted strike against an immutable copy of the original saved actor. A prior instrumented run also reached an ordinary frame with zero bindings and all nine hits; its verifier had retained the live actor object and stopped before the drain check. The earlier terminal failure did not recur during these two runs."
       }
     },
     "regression": {"cohortPassed": 5, "neighborPassed": 54, "failed": 0, "skipped": 0},
@@ -515,5 +515,40 @@
       "browser-strike-route-retreat-immutable-result.json": "df787e60164b1631ff9d1ea76ef2ca0cfbdc7e8a35c471120deb35beab735020"
     }
   },
-  "remaining": "The qualified original wave completes on NVIDIA. Cold mixed-wave readmission completes with a deterministic queue, and the cut with four saved retreats completes on NVIDIA after settling initial scene admissions. The immediate cold-start deadline and the intermittent late-packet failure keep public disk saves open. In-wave Draw replacement, ordinary live admission, full physical picking and integrated cadence qualification remain open."
+  "waveColdImmediateAdmission": {
+    "base": "8ad4ef38f",
+    "scope": "The exact rig required by a first crop route or restored strike borrows the existing bounded native priority from creation or pending admission through commit or abort. The current crop world remains associated with its acquired wave. Retirement of an earlier program lets Surface record again only under its own later crop world in the same native epoch and session. Draw still refuses every revoked frame.",
+    "baseline": {"firstReadyMs": 8038.10, "firstSubmitMs": 9011.60, "rosterPartMs": 956.80, "retainedObsoleteFrame": 159, "retiringActor": 5068, "retiringTicket": 32, "currentTicket": 46, "surfaceRevisionBeforeAndAfterRetirement": 26, "ended": false},
+    "nvidia": {
+      "at": 3470.599999997728,
+      "startup": "Attach resources after the first confirmed visible publication, with no wait for the startup admission queue. The native request and retry deadlines stay unchanged.",
+      "firstReadyMs": 3305.20,
+      "firstSubmitMs": 3376.00,
+      "rosterPartMs": 786.20,
+      "firstPipelineStartMs": 786.70,
+      "firstPipelineDoneMs": 2246.90,
+      "savedStrike": "attack-9197",
+      "savedStrikeOriginFrame": 66,
+      "submissionsAtOrigin": 25,
+      "logicalHits": 9,
+      "departures": 8,
+      "raidEndedAt": 3596.819999998187,
+      "ordinaryAbsenceDrawSequence": 542,
+      "ordinaryAbsenceBindings": 0,
+      "retainedObsoletePackets": 28,
+      "drained": true,
+      "gpuErrors": 0,
+      "sourceOrPageErrors": 0
+    },
+    "checks": "The same actor and saved cut start the first request in both runs. In the failing baseline, Draw reports retained=true and Surface remains blocked even after three confirmed peer retirements. The CPU control fails on this exact 32-to-46 relation in baseline. It verifies recovery for the same wave and rejects an unrelated world, wave, session or future ticket. Two other controls prove the priority is taken for the pending actor alone, with both already queued and still loading rigs, and that abort releases it. The two physical timings are concrete samples and give no frame-cadence claim.",
+    "regression": {"passed": 186, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "immediate-before-priority.json": "f96c0f2317e8bff2ce4b8b45c4f6fd85950c4e75a6f8947d4dc881256a7bc7ae",
+      "immediate-priority-peer-wake.json": "d84b318e3b7172774dddffe701767f17813438d613c8e0c47315570317480a68",
+      "priority-peer-final.tap": "fcd4043b39de10e161836748d24c2d9587b660f26f1d2d23dfa5c53b50b25e25",
+      "peer-wake-before.tap": "dae745c384f0ef697679667df4bacc2b6e416cc55d60e40ab68540b907f2da88",
+      "priority-before.tap": "dae0024206e6d0618d0a46ac40e8fbe00ac2bcd29688f0c6654c8713872ee939"
+    }
+  },
+  "remaining": "The qualified original wave completes on NVIDIA. Cold mixed-wave readmission completes with a deterministic queue and the cut with four saved retreats completes on NVIDIA with immediate resource attachment. Public disk saves, in-wave Draw replacement, ordinary live admission, full physical picking and integrated cadence qualification remain open."
 }

@@ -95,6 +95,11 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   }
   return reference;
  }
+ function prioritizeCropDependency(entry,actor=entry.actor??entry.pendingActor){
+  const pending=entry.cropPending;
+  if(pending?.needsRig&&!pending.releasePriority&&actor?.root?.isObject3D)
+   pending.releasePriority=pipelineAdmission?.prioritizeNativeDependency?.(actor.root,pending.signal);
+ }
  function restoreGuardianInterruption(fall){
   const {pose,reference:route,assignmentSequence,hitAt:at,retreat}=fall,entry=entries.get(pose.actorId);
   if(closed||!entry||entry.cropOwner||entry.cropPending||entry.guardianInterruption||
@@ -292,7 +297,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
       previous.proof.reference.bodyId===ref.bodyId&&previous.proof.reference.purpose===ref.purpose);
   if(!source()||entry.cropPending||!support?.valid()||signal?.aborted||!pipelineAdmission||!bakedWalkBank||!bakedRunBank||!travel&&!bakedAttackBank)
     throw Error('Animal crop source or original clip bank unavailable');
-  const pending={};let oldBinding,oldMotion;
+  const pending={needsRig:!previous&&!entry.cropStopOwner&&!recovery,signal};let oldBinding,oldMotion;
   let activated=false,finished=false,owner=null,variant=null,binding=null,motion=null;
   entry.cropPending=pending;
   const current=()=>!closed&&!finished&&!signal.aborted&&entries.get(id)===entry&&entry.cropPending===pending&&source()&&support.valid();
@@ -303,7 +308,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
    entry.motion=oldMotion;entry.motionBinding=oldBinding;activated=false;
   }
   function cancel(){
-   if(finished)return false;restore();finished=true;signal.removeEventListener('abort',cancel);if(entry.cropPending===pending)entry.cropPending=null;
+   if(finished)return false;restore();finished=true;signal.removeEventListener('abort',cancel);pending.releasePriority?.();if(entry.cropPending===pending)entry.cropPending=null;
    if(owner)retireCrop(owner);else{binding?.dispose();variant?.dispose();motion?.dispose();}
    queueMicrotask(()=>{
     if(closed||entries.get(id)!==entry||entry.cropPending||entry.cropOwner||entry.controller.signal.aborted)return;
@@ -317,6 +322,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   const speculative=entry.motionPreparing;
   if(speculative){entry.motionPreparing=null;speculative.controller.abort();}
   try{
+   prioritizeCropDependency(entry);
    await entry.ready;check();
    if(travel||ref.restore||recovery){
     // Let already-issued admissions publish or retire on this same actor. Its
@@ -354,16 +360,17 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
    variant=actor.prepareNativeMotionVariant(phaseSource,{clipBakes:clips,clip:'Walking'});
    const meshes=variant.materialAlternatives.map(v=>v.mesh),options={motion,getPickTime:sampleAt,meshes,materialAlternatives:variant.materialAlternatives,replicaSources:variant.replicaSources};
    binding=oldBinding?oldBinding.prepareReplacement(options):bindWebGpuActorMotion({root:actor.root,renderer,actorId:id,resourceRegistry,staged:true,...options});
-   owner={actor,binding,motion,variant,support,proof:null};
+   const cropWaveId=shelteredWave()?state.raid.id??null:null;
+   owner={actor,binding,motion,variant,support,proof:null,cropWaveId};
    const valid=()=>current()&&(activated?binding.current()&&variant.current():variant.valid()&&binding.canActivate());
-   const part={request:{object:actor.root,options:{signal,include:meshes,materialAlternatives:binding.materialAlternatives()}},valid,cancel,
+   const part={request:{object:actor.root,options:{signal,include:meshes,materialAlternatives:binding.materialAlternatives()}},cropWaveId,valid,cancel,
     rollback(){check();restore();},activate(){if(!valid()||activated)throw Error('Animal crop activation changed');variant.activate();
       try{binding.activate();}catch(error){variant.rollbackActivation();throw error;}activated=true;entry.motion=motion;entry.motionBinding=binding;},
     validateCommit(data){const proof=copyNativeAnimalCropAttestation(data[key],ref.kind);
       if(!activated||!valid()||!sameNativeAnimalCropReference(recovery?proof.reference:proof.preparedReference,ref)||
          encounterRetreat&&(proof.reference.worldBoundary.effectiveTime!==encounterRetreat.at||proof.assignmentSequence!==encounterRetreat.intent+3))
         throw Error('Animal crop lost its acquired rig');return proof;},
-    finalize(data){owner.proof=part.validateCommit(data);entry.cropOwner=owner;entry.cropPending=null;entry.guardianInterruption=null;finished=true;signal.removeEventListener('abort',cancel);
+    finalize(data){owner.proof=part.validateCommit(data);entry.cropOwner=owner;entry.cropPending=null;entry.guardianInterruption=null;finished=true;signal.removeEventListener('abort',cancel);pending.releasePriority?.();
       if(previous)retireCrop(previous);else if(entry.cropStopOwner){const held=entry.cropStopOwner;entry.cropStopOwner=null;retireCrop(held);}
       else if(oldBinding||oldMotion){const release=()=>{oldBinding?.dispose();oldMotion?.dispose();};pipelineAdmission.deferRelease(actor.root,release);}
       onSelectableChange();}};
@@ -385,8 +392,8 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
  function sync(){
   if(closed)return;const desired=new Map();for(const entity of state.raid?.animals??[]){if(entity.status==='gone'||onlyActorId!==null&&entity.id!==onlyActorId)continue;if(typeof entity.id!=='string'||!entity.id||desired.has(entity.id))throw Error('Invalid confirmed animal roster');desired.set(entity.id,entity);}
   for(const [id,entry] of entries){const entity=desired.get(id);if(!entity||entity.species!==entry.species){
-    const reference=entry.cropOwner?.proof?.reference;remove(id,entry);
-    if(!entity&&reference?.purpose==='retreat'&&state.elapsed>=reference.endTime)onNativeCropStrikeRetired(reference);
+    const owner=entry.cropOwner,reference=owner?.proof?.reference;remove(id,entry);
+    if(!entity&&reference?.purpose==='retreat'&&state.elapsed>=reference.endTime)onNativeCropStrikeRetired(reference,owner.cropWaveId);
   }}
   for(const [id,entity] of desired){let entry=entries.get(id);if(entry){const statusChanged=entry.lastStatus!==entity.status;entry.lastStatus=entity.status;entry.entity=entity;
     const proof=entry.cropOwner?.proof,route=proof?.reference,impact=entity.magicImpact;
@@ -405,9 +412,9 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     }
     if(entry.cropOwner?.proof?.reference.kind===27&&(entity.attackId!==('attack-'+entry.cropOwner.proof.attackId)||entity.status!=='attacking'&&entity.hitApplied===true)&&
        state.elapsed>=entry.cropOwner.proof.reference.endTime){
-      const reference=entry.cropOwner.proof.reference;
+      const {proof:{reference},cropWaveId}=entry.cropOwner;
       releaseCropOwner(entry);
-      onNativeCropStrikeRetired(reference);
+      onNativeCropStrikeRetired(reference,cropWaveId);
     }
     entry.admissionEpoch=(entry.admissionEpoch??0)+1;if(statusChanged){walkRetries.reset(id,entry);runRetries.reset(id,entry);entry.bakeFailed=false;entry.runFailed=false;}if(!historyRun?.entries.has(id))entry.actor?.update();if(entry.actor)retryDeferredActions(id,entry);if(statusChanged&&entry.actor)requestBakedWalk(id,entry);if(entry.actor){requestBakedRun(id,entry);requestBakedAttack(id,entry);prepareLateHistoricalMotion(id,entry);}continue;}entry={species:entity.species,entity,lastStatus:entity.status,controller:new AbortController(),actor:null};entries.set(id,entry);
    entry.ready=Promise.resolve().then(async()=>{const selectedBake=bakedWalk,selected=selectedSet.has(id);if(experimentalHistoricalMotion)entry.phase=createConfirmedGpuAnimationPhase({clock:experimentalHistoricalMotion.clock,resourceRegistry,pool:phasePool});if(closed||entries.get(id)!==entry||entry.controller.signal.aborted)throw new DOMException('Actor preparation cancelled','AbortError');
@@ -419,7 +426,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     if(prepareWalking)void Promise.resolve().then(()=>bakedWalkBank.get(entry.species)).then(bake=>{preparedWalk=bake;},()=>{});
     const actor=await createAnimal({scene,residency,state,renderer,actorId:id,assetBank,bakedWalk:selectedBake,readInitialBakedWalk:prepareWalking?()=>preparedWalk:null,confirmedClock:experimentalHistoricalMotion?.clock??confirmedClock,phaseSource:entry.phase??null,resourceRegistry,experimentalPoseReconciliation:experimentalProvisionalFall,reconcileImpactPose:experimentalProvisionalFall||provisionalBakedFall,getEntity:()=>entry.entity,getPose:()=>poses.get(id)??null,getProvisional:(animal,elapsed)=>provisional.sample(animal,elapsed,{holdUntilPhysical:true}),getFalls:()=>falls,onPhysical:()=>finishTarget(id),signal:entry.controller.signal});
     if(prepareWalking&&actor.hasBakedWalking?.()===true)entry.bakeInstalled=true;
-    if(selected&&actor.root?.visible===true&&!closed&&entries.get(id)===entry&&!entry.controller.signal.aborted)try{actor.root.updateWorldMatrix(true,true);const point=actor.root.getWorldPosition(new Vector3()),motion=createConfirmedGpuMotion({actorId:id,clock:experimentalHistoricalMotion.clock,resourceRegistry,pool:motionPool});motion.bootstrap({at:experimentalHistoricalMotion.clock.elapsed,x:point.x,y:point.y,z:point.z});try{entry.motionBinding=bindWebGpuActorMotion({root:actor.root,renderer,motion,actorId:id,getPickTime:()=>experimentalHistoricalMotion.clock.elapsed,resourceRegistry,replicaSources:actor.bakedWalkingReplicaSources?.()??null});entry.motion=motion;motion.reset();}catch(error){motion.dispose();throw error;}}catch(error){onBakedWalkError(entry.species,error);}return actor;}).then(actor=>{const update=actor.update;actor.update=function(...args){try{return update.apply(this,args);}finally{if(!closed&&entries.get(id)===entry&&entry.actor===actor){if(actor.isReconciling?.())reconciling.add(entry);else reconciling.delete(entry);retryDeferredActions(id,entry);}else reconciling.delete(entry);}};return admitRosterActor({actor,entry,isCurrent:()=>!closed&&entries.get(id)===entry,pipelineAdmission,onReady:()=>{if(actor.isReconciling?.())reconciling.add(entry);retryDeferredActions(id,entry);onSelectableChange();onReady(id);requestBakedWalk(id,entry);requestBakedRun(id,entry);requestBakedAttack(id,entry);prepareLateHistoricalMotion(id,entry);}});}).catch(error=>{if(closed||entries.get(id)!==entry||entry.controller.signal.aborted)return;entries.delete(id);entry.entity=null;releaseRosterMotion(entry,pipelineAdmission);onError(error);});
+    if(selected&&actor.root?.visible===true&&!closed&&entries.get(id)===entry&&!entry.controller.signal.aborted)try{actor.root.updateWorldMatrix(true,true);const point=actor.root.getWorldPosition(new Vector3()),motion=createConfirmedGpuMotion({actorId:id,clock:experimentalHistoricalMotion.clock,resourceRegistry,pool:motionPool});motion.bootstrap({at:experimentalHistoricalMotion.clock.elapsed,x:point.x,y:point.y,z:point.z});try{entry.motionBinding=bindWebGpuActorMotion({root:actor.root,renderer,motion,actorId:id,getPickTime:()=>experimentalHistoricalMotion.clock.elapsed,resourceRegistry,replicaSources:actor.bakedWalkingReplicaSources?.()??null});entry.motion=motion;motion.reset();}catch(error){motion.dispose();throw error;}}catch(error){onBakedWalkError(entry.species,error);}return actor;}).then(actor=>{const update=actor.update;actor.update=function(...args){try{return update.apply(this,args);}finally{if(!closed&&entries.get(id)===entry&&entry.actor===actor){if(actor.isReconciling?.())reconciling.add(entry);else reconciling.delete(entry);retryDeferredActions(id,entry);}else reconciling.delete(entry);}};prioritizeCropDependency(entry,actor);return admitRosterActor({actor,entry,isCurrent:()=>!closed&&entries.get(id)===entry,pipelineAdmission,onReady:()=>{if(actor.isReconciling?.())reconciling.add(entry);retryDeferredActions(id,entry);onSelectableChange();onReady(id);requestBakedWalk(id,entry);requestBakedRun(id,entry);requestBakedAttack(id,entry);prepareLateHistoricalMotion(id,entry);}});}).catch(error=>{if(closed||entries.get(id)!==entry||entry.controller.signal.aborted)return;entries.delete(id);entry.entity=null;releaseRosterMotion(entry,pipelineAdmission);onError(error);});
   }
  }
  if(experimentalProvisionalFall)requestFalls();

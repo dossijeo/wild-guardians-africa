@@ -486,23 +486,50 @@ for(const contention of ['historical','locomotion']){
 
 // Exercise the Surface functions and the options wired to its real roster.
 // The fixture supplies only the single acquired world and the capture wake.
-function terminalSurfaceGate(world){
+function terminalSurfaceGate(world,cohortCropWorld=null){
  const source=readFileSync(new URL('../src/rendering/webgpu-world-surface.js',import.meta.url),'utf8');
- const functions=source.slice(source.indexOf('const nativeFrameState='),source.indexOf('function acceptPreparedNativeTerrain('));
+ const functions=source.slice(source.indexOf('const nativeFrameState='),source.indexOf('function acceptPreparedNativeTerrain('))
+   .replace('let cohortCropWorld=null;','let cohortCropWorld=initialCohortCropWorld;');
  const roster=source.slice(source.indexOf('roster=createWebGpuAnimalRoster(')).split('});roster.sync()')[0];
  const options=roster.slice(roster.indexOf('onlyActorId:'));
- const build=new Function('world','nativeFrameReadiness','sameNativeWorldBoundary',`
+ const build=new Function('world','nativeFrameReadiness','sameNativeWorldBoundary','initialCohortCropWorld',`
   let closed=false,nativeGateProposal=null,terrain=null,nativeResumeTarget=null,nativeRejectedFrame=null,retainedCropWorld=null;
   let timelineRecovering=false,nativeRoutePreparations=0,nativeRouteRejected=false,nativeRouteResourceRevision=1,wakes=0;
   const remoteGpu={requiredNativeWorldBoundary:()=>world},preparedNativeWorldBoundary=world,onPresentationReady=()=>wakes++;
   const experimentalAllActors=true,onSelectableChange=()=>{},onError=()=>{},onActorReady=()=>{};
   ${functions}
   const options={${options}};
-  return {reject:retainRejectedNativeFrame,readiness:nativeDrawReadiness,notify:r=>options.onNativeCropStrikeRetired?.(r),
+  return {reject:retainRejectedNativeFrame,readiness:nativeDrawReadiness,notify:(...args)=>options.onNativeCropStrikeRetired?.(...args),
    wakes:()=>wakes,revision:()=>nativeRouteResourceRevision};
  `);
- return build(world,nativeFrameReadiness,sameNativeWorldBoundary);
+ return build(world,nativeFrameReadiness,sameNativeWorldBoundary,cohortCropWorld);
 }
+
+test('retirement under a later permit of the same crop wave wakes the blocked Surface',()=>{
+ const origin={version:1,authorityEpoch:'wave',nativeSession:1,ticket:32,effectiveTime:8};
+ const boundary={...origin,ticket:46,effectiveTime:10};
+ const retreat={kind:26,purpose:'retreat',worldBoundary:origin,actorId:5068,bodyId:7};
+ const obsolete={code:'remote-frame-native-route-obsolete',resourcePreparationsRetained:true};
+ const raidId='raid-6-night',gate=terminalSurfaceGate(boundary,{raidId,boundary});
+ const recording={nativeRouteResourceRevision:gate.revision()};
+ assert(gate.reject(obsolete,recording));
+ assert.equal(gate.readiness(),'waiting');
+ for(const [ref,raid] of [[retreat,null],[retreat,'other-raid'],
+  [{...retreat,worldBoundary:{...origin,nativeSession:2}},raidId],
+  [{...retreat,worldBoundary:{...origin,ticket:47}},raidId]]){
+  gate.notify(ref,raid);assert.equal(gate.readiness(),'waiting');assert.equal(gate.wakes(),0);
+ }
+ const unrelated=terminalSurfaceGate({...boundary,ticket:48},{raidId,boundary});
+ assert(unrelated.reject(obsolete,{nativeRouteResourceRevision:unrelated.revision()}));
+ unrelated.notify(retreat,raidId);assert.equal(unrelated.readiness(),'waiting');
+
+ gate.notify(retreat,raidId);
+ assert.equal(gate.readiness(),'ready');
+ assert.equal(gate.wakes(),1);
+ // A rejection arriving after the retirement must not park the new scene.
+ assert(gate.reject(obsolete,recording));
+ assert.equal(gate.readiness(),'ready');
+});
 
 async function waitForCropCommitWithoutDraw(done){
  for(let i=0;i<2000&&!done();i++)await new Promise(resolve=>setImmediate(resolve));

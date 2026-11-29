@@ -1341,10 +1341,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   primeros envíos a edad cero, nueve golpes, ocho salidas, el final de la
   incursión y el drenaje. Draw recuperó 20 paquetes revocados. En otra
   ejecución falló la recuperación de un paquete revocado y el arranque
-  inmediato agotó el plazo de la primera retirada. Quedan esas dos
-  fronteras de fiabilidad, el guardado público, la sustitución de Draw,
-  la admisión desde el nacimiento y los controles integrados de picking y
-  cadencia.
+  inmediato agotó el plazo de la primera retirada. El rig que pide su
+  primera admisión ya recibe prioridad durante su preparación. Surface
+  vuelve a capturar cuando se retira su par bajo un ticket posterior de la
+  misma oleada. NVIDIA completó el corte sin esperar a vaciar la cola
+  inicial, con 28 paquetes revocados recuperados y drenaje. Quedan el
+  guardado público, la sustitución de Draw, la admisión desde el nacimiento
+  y los controles integrados de picking y cadencia.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
