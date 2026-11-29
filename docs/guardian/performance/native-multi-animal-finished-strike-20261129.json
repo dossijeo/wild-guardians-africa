@@ -1375,9 +1375,17 @@
         "wait": {"actor": 70, "body": 8, "spawnSequence": 64, "position": [65,115.65], "phase": 0},
         "error": "Native crop intention rejected: -2",
         "cause": "The waiting-body lease and pose still match. The ordinary selector calls nav_animal_plan_wave_wait_crop after the center starts collapsing, with no eligible crops. The WASM entry point requires an intact center.",
+        "afterSkippingTheUnavailableCropSearch": {
+          "waitingActorTransitionsToRetreat": 70,
+          "otherAcquiredRetreat": {"actor": 64, "target": null, "routeBeforeDamageFlush": {"slot": 1, "generation": 19}, "stateAfterDamageFlush": "NeedsPlan"},
+          "nextStep": "Native game execution still requires projection for this intention class",
+          "scope": "The center damage flush is the first observed revocation of the already acquired retreat. The retained approaches and waiting bodies do not provide ownership for that additional stopped retreat."
+        },
         "evidenceSHA256": {
           "shared-collapse-active-peer-live-wait-453.log": "f0ed63ed4bec79459e247e2965389253f8fd48ee4a600c6d37b8e755adfe6e26",
-          "shared-collapse-active-peer-handoff-cut-453-live-wait.json": "b9b127b307d6d78b4d4de28fd926db169815bda517fb31318bf63c313ca86650"
+          "shared-collapse-active-peer-handoff-cut-453-live-wait.json": "b9b127b307d6d78b4d4de28fd926db169815bda517fb31318bf63c313ca86650",
+          "shared-collapse-active-peer-live-projection-flush-453.log": "0ab6a7da5d8b87f423d0e9cfe6ecc85133ade4043d9b63a72ef301a6ba21d8ea",
+          "shared-collapse-active-peer-handoff-cut-453-live-projection.json": "c03b8ecaac226642f873f59373d0ee054f748aac61c7611bfe7abb0908b79f00"
         }
       },
       "evidenceSHA256": {
