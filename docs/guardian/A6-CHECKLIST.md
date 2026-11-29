@@ -1420,10 +1420,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   disco completo cumple el umbral seco del bioma. Con Draw determinista, los
   ocho animales completan 21 golpes al centro sin cultivos. El centro
   conserva 159 HP y los ocho cuerpos se retiran. En la primera prueba en
-  NVIDIA, Draw presentó la marcha inicial a edad cero y confirmó siete
-  golpes. El recorrido se detuvo al preparar otro golpe a t135,55. Quedan
-  la prueba física completa, el derrumbe compartido, la recuperación de
-  las rutas al centro y la cadencia integrada.
+  NVIDIA, Draw se detuvo al preparar otro golpe a t135,55. La repetición
+  confirmó 21 golpes, 50 primeros dibujos a edad cero, ocho salidas y el
+  drenaje. El control de puertos forzó una revocación anterior a su reloj:
+  Draw devuelve la preparación obsoleta para reintento y conserva la
+  exigencia del reloj confirmado antes de tomar la barrera. Quedan el
+  derrumbe compartido, la recuperación de las rutas al centro y la
+  cadencia integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
