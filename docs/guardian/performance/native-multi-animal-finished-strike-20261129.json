@@ -131,5 +131,29 @@
       "raid-pair-holds-cut.json": "b1e3ea75a15b38e418e17e95a3e786bba248bd6f9c1908ade5e74d2b72faa60c"
     }
   },
-  "remaining": "Cold restoration of the full eight-animal roster, authorizing multiple actors on the ordinary live authority path, and visual qualification are open. The real eight-animal save is rejected at native lifecycle bootstrap."
+  "cohortDrawComponent": {
+    "revision": "e494ac6675d0907ec54a858a75923fd06b5328fc",
+    "scope": "Private overlays for the initial direct cohort announcement; the production WASM, resource client, intent publication and Draw admission use a deterministic test clock and GPU queue. The harness stages and revalidates Route26 directly and encodes clock uniforms in a minimal scene.",
+    "baseline": "Without passing the cohort announcement to Draw's mirror, preparation rejects with Animal crop preparation lacks its current native source.",
+    "preparedAndAcquired": [
+      {"actor": 5066, "body": 5, "assignment": 17, "readyTicket": 1, "goTicket": 2, "firstDraw": 1, "firstAge": 0},
+      {"actor": 5065, "body": 4, "assignment": 18, "readyTicket": 3, "goTicket": 4, "firstDraw": 2, "firstAge": 0},
+      {"actor": 5063, "body": 2, "assignment": 19, "readyTicket": 5, "goTicket": 6, "firstDraw": 3, "firstAge": 0},
+      {"actor": 5062, "body": 1, "assignment": 20, "readyTicket": 7, "goTicket": 8, "firstDraw": 4, "firstAge": 0}
+    ],
+    "ordinaryDraw": {"draw": 5, "elapsed": 3430.0499999975805, "pickAndBufferAge": 0.04999999701976776, "bodies": 4},
+    "checks": ["READY has no submit for the prospective actor.", "An attestation naming another body leaves the hold in place.", "All prior bindings remain present after each GO.", "The four conflicting bodies keep their saved coordinates and phases.", "Draw drains after the ordinary four-body frame."],
+    "blockedActors": [
+      {"actor": 5069, "bodyId": 5}, {"actor": 5068, "bodyId": 5},
+      {"actor": 5067, "bodyId": 3}, {"actor": 5064, "bodyId": 2}
+    ],
+    "evidenceSHA256": {
+      "host-control.mjs": "8ddea278b25e696f234b580d992cf6d0227e9c831dbc5a74234822ecafa11a3d",
+      "host-overlay.mjs": "0bd6cdba53652e1f910e101ec738f68974e2cb1374b87ec65638d6aefc36e837",
+      "host-before.log": "6e1ebd97127212279fecb67288ea436a4ac19bd955c1625c06fd3dbccd5d71a0",
+      "host-after.log": "a9f2a4ec5680b5f9f0debbecb97b00c2b4c192efd3bd47ca508c92a98f08e8d2",
+      "overlay.mjs": "22e7e1d5433e240e1c0e92a6199395ddefbfed0b4a33cf822327638d6f57c15d"
+    }
+  },
+  "remaining": "Cold restoration of the full eight-animal roster, authorizing multiple actors on the ordinary live authority path, and visual qualification are open. The real eight-animal save is rejected at native lifecycle bootstrap. The private Draw control does not implement the producer, graphical roster or traffic arbitration for the full wave."
 }
