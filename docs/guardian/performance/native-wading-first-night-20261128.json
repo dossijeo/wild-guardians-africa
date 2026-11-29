@@ -85,6 +85,47 @@
       "wasmSHA256": "c93d475256c9eaf230821ff792211226604d945c2c8e1772d1f507da7674dabd"
     }
   },
+  "manglaresCampaign": {
+    "baseCommit": "c02907fe831d32fc30da23e9fa626b1d71467fff",
+    "scope": "Continuous campaign on the explicit native worker profile, with one paid worker per shift, the original center and the workers sheltered before the raids. The CPU runs use production Game and WASM with a deterministic Draw queue.",
+    "baseline": {
+      "lastElapsed": 1624.9999999990694,
+      "day": 3,
+      "worker": "worker-8",
+      "workerStatus": "home",
+      "centerHp": 485,
+      "error": "Native task game cohort contains an unsupported mover",
+      "tapSHA256": "506115fdbc493edba41ea454c875991fce19392007ba415d340a3e482a9f6e2c"
+    },
+    "deterministicDraw": {
+      "raidSpecies": ["warthog", "hyena", "buffalo", "lion", "rhino"],
+      "confirmedHitCounts": [2, 3, 4, 4, 1],
+      "centerHpAfterEachRaid": [560, 485, 345, 185, 0],
+      "terminalResult": "defeat",
+      "resultScope": "Five hires, a single StructureRuined event at the drawn Retreat boundary, one terminal defeat and an absence after every withdrawal.",
+      "candidateTAPSHA256": "3829d469c409d04b9475922e6aef92433e0050bd473f54ad4ed1afdadb4c7d89"
+    },
+    "nvidiaFifthNight": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "savedElapsed": 2830.213987413883,
+      "checkpointSHA256": "923fa61a8cd3dc6bb3a2c7076dfc92370002e8176fdd75a18b53121877dd6252",
+      "heldReadyMilliseconds": 200,
+      "body": 1,
+      "firstSubmissions": [
+        {"kind": 26, "purpose": "center", "preparedTicket": 1, "draw": 102, "age": 0},
+        {"kind": 27, "purpose": "center", "preparedTicket": 3, "draw": 229, "age": 0},
+        {"kind": 26, "purpose": "retreat", "preparedTicket": 5, "draw": 244, "age": 0}
+      ],
+      "hit": {"attackId": "attack-78", "hpBefore": 185, "hpAfter": 125},
+      "ruin": {"center": "structure-2", "polygon": 9, "worldTicket": 7, "draw": 255, "clockElapsed": 2931.2989422668816, "smoke": 81, "debris": 270},
+      "absence": {"draw": 320, "clockElapsed": 2947.5289422669407},
+      "drainedDraws": 2241,
+      "outcome": "The center body was hidden and the ash, smoke and debris were captured on the acquired world boundary with the same Retreat body. The consumer submitted absence and drained after defeat.",
+      "nativeErrors": [],
+      "browserErrors": ["HTTP 404 without a reported resource URL"],
+      "receiptSHA256": "d22c7ca807290097054755d9310f740be42b45404bf965fef42fe15ef28a660c"
+    }
+  },
   "granCanon": {
     "seed": 712,
     "raidAt": 370.50227023610876,
