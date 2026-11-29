@@ -637,16 +637,47 @@
         {"actorId": 5068, "bodyId": 7, "age": 5.149999618530273}
       ],
       "laterFailure": {"elapsed": 3507.5499999978624, "preparedTicket": 73, "proposalActor": 5069, "message": "Animal crop preparation lacks its current native source"},
+      "repeat": {
+        "heldAt": 3456.299999997676,
+        "publication": 360,
+        "firstReplacementFrame": 1,
+        "discardedTicket": 14,
+        "preparedTicket": 17,
+        "acquiredTicket": 18,
+        "assignment": 45,
+        "picking": [
+          {"actorId": 5065, "bodyId": 4, "age": 9.860033988952637},
+          {"actorId": 5066, "bodyId": 5, "age": 8.649999618530273},
+          {"actorId": 5068, "bodyId": 7, "age": 5.599999904632568}
+        ],
+        "hits": 24,
+        "uniqueHits": 24,
+        "departures": 8,
+        "raidEndedAt": 3574.269999998105,
+        "ordinaryAbsenceFrame": 384,
+        "ordinaryAbsenceBindings": 0,
+        "replacementDrained": true,
+        "gpuErrors": 0,
+        "pageErrors": 0
+      },
       "regression": {"passed": 84, "failed": 0, "skipped": 0},
       "evidenceSHA256": {
         "wave-inflight-nvidia.json": "476af8ecbaeee81f0912ea30fa4b96dd03617a1f4b0277f720cc3ad5fcda968d",
+        "wave-inflight-source-nvidia.json": "f0b17ec4a1f570ee90ba646cfdea675ac235a0bc28c60fbfdc1f847854ec425d",
         "wave-inflight-regression.tap": "46321a85f0aae0d550f309d00a3993d197f39f77d900d120120b51f387362d87"
       }
+    },
+    "lossAfterGoBeforeSubmit": {
+      "scope": "Deterministic Draw fixture destroys its device in the commit callback. The acquired ticket is 6 and the last submitted ticket is 4. The authority has not taken another simulation step.",
+      "lastSubmittedTicket": 4,
+      "acquiredTicket": 6,
+      "result": "Native production becomes failed when retirement rejects the pending submission. There is no recovery hold for the committed ticket.",
+      "evidenceSHA256": {"post-go-before-submit-red.json": "f884dfefb09a6cab6f1cfb3ac3078b908b99fb7c4ce6090c3111dc57786d93f5"}
     },
     "evidenceSHA256": {
       "wave-terminal-finished-nvidia.json": "1be8577379cd72d13fd3aa6bfef15f075b853c218ca7d9c18c25864f382acadb",
       "wave-terminal-final.tap": "4693307e1bf42409c2e5b59e7040343b17dc6429edab73e13f597598bf62fe35"
     }
   },
-  "remaining": "The qualified crop wave completes on NVIDIA after public checkpoint reload and after terminal Draw replacement at a supported paused cut. Other loss cuts, cuts without a restorable census, ordinary live admission, full physical picking and integrated cadence qualification remain open."
+  "remaining": "The qualified crop wave completes on NVIDIA after public checkpoint reload and after terminal Draw replacement at paused and undelivered-READY cuts. The intermittent later Strike27 rejection, loss after GO and before submit, other cuts without a restorable census, initial live admission and integrated cadence qualification remain open."
 }

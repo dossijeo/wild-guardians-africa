@@ -1366,10 +1366,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   reloj y retuvo un READY sin entregar. La autoridad descartó el ticket
   antiguo y el sustituto volvió a admitir la misma solicitud y cuerpo.
   El selector acertó los tres animales recuperados en el primer cuadro
-  y usó sus edades enviadas. Un Strike27 posterior detuvo ese recorrido
-  con un rechazo del propietario. Quedan ese relevo posterior, la
-  pérdida entre adquisición y primer envío, los cortes sin censo
-  restituible, la admisión desde el nacimiento y la cadencia integrada.
+  y usó sus edades enviadas. Un Strike27 posterior detuvo la primera
+  pasada con un rechazo del propietario. La repetición instrumentada
+  volvió a perder el dispositivo antes de READY, acertó los tres
+  animales y terminó con 24 golpes únicos, ocho salidas y drenaje.
+  El rechazo tardío sigue abierto porque no reapareció. Entre GO y el
+  primer envío, un control determinista de pérdida deja otro fallo
+  reproducible, con la adquisición ya consumada. Quedan esos cortes,
+  la admisión desde el nacimiento y la cadencia integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
