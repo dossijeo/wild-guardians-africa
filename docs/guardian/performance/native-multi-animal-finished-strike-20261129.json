@@ -155,5 +155,27 @@
       "overlay.mjs": "22e7e1d5433e240e1c0e92a6199395ddefbfed0b4a33cf822327638d6f57c15d"
     }
   },
+  "cohortFiniteMotionContrast": {
+    "revision": "2f3e8bcc0c2dcc82c9ee90e3e3185d43adc1e9eb",
+    "scope": "Recombines the eight original native position tables offline. Each 0.05 s step selects simultaneous moves or stationary holds by the least remaining route time, with actor ID breaking ties. At every step it checks the continuous relative sweep for all 28 pairs on the union of native knots. Selected subsets are a diagnostic, with no authority, new targets or graphics.",
+    "firstStepActors": [5062, 5063, 5064, 5065, 5066, 5067, 5068, 5069],
+    "firstArrival": {"turn": 162, "afterSeconds": 8.1, "actor": 5062, "target": "plant-4851", "moversStillShortOfTheirTargets": 7},
+    "withExtraSeparationMetres": 0.02,
+    "minimumAdditionalMarginThroughFirstArrivalMetres": 0.001652299965865467,
+    "arrivalsWithOriginalEndpointsHeld": [5062, 5063, 5064, 5065],
+    "noAdmissibleForwardStepAt": 3447.7999999975805,
+    "heldEndpointDependencies": [
+      {"waitingActor": 5066, "blockingActor": 5064},
+      {"waitingActor": 5067, "blockingActor": 5063},
+      {"waitingActor": 5068, "blockingActor": 5066},
+      {"waitingActor": 5069, "blockingActor": 5068}
+    ],
+    "remaining": "At the first arrival, further route execution needs the real gameplay transitions that free or replace the occupied endpoints. A held prefix must preserve the actor's target and phase while withholding Strike27 until it reaches the semantic destination. The fixed-destination diagnostic cannot validate the second leg or the full raid.",
+    "evidenceSHA256": {
+      "raid-cohort-frontier-cut.mjs": "7f668e9c5b91045159d3114ee3e110c8ba5d8908a2619b8cb109e56341ec60c2",
+      "raid-cohort-frontier-cut.json": "9bf9d674cb919fe3e334a499ec8869d8dcdda5151580179871b9e617f0cc600d",
+      "raid-cohort-frontier-cut-margin.json": "62a5148cf9f4ebbe3ec5636ba229426a149c00de93877e2225a54091a6b33b18"
+    }
+  },
   "remaining": "Cold restoration of the full eight-animal roster, authorizing multiple actors on the ordinary live authority path, and visual qualification are open. The real eight-animal save is rejected at native lifecycle bootstrap. The private Draw control does not implement the producer, graphical roster or traffic arbitration for the full wave."
 }
