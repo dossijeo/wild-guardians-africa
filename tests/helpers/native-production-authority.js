@@ -119,7 +119,8 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
     if(homePhase){record.homeGroup=group;record.homePhaseBuffer=buffer;}
     else farmGroup=group;
    }
-   graphics.client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch:stationary?resources.worldBoundary.effectiveTime:resources.startTime,...(stationary||acting?{}:{resourceEnd:resources.endTime}),[clockField]:reference});
+   const resourceEnd=kind==='home-route'?nativeClockResourceEnd(resources.startTime,resources.endTime):resources.endTime;
+   graphics.client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch:stationary?resources.worldBoundary.effectiveTime:resources.startTime,...(stationary||acting?{}:{resourceEnd}),[clockField]:reference});
    if(homePhase)
     graphics.client.registerClockBinding(buffer,{byteOffset:4,semantic:'origin-modulo',epoch:resources.startTime,period:1.25,nativeHome:reference});
   }

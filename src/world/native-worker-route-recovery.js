@@ -29,6 +29,14 @@ export function woundedHomeEndpoint(binding,at){
  return !!request?.recoveryHit&&!request.raidSpawnSequence&&gateIds?.length===0&&at>=reference.endTime;
 }
 
+export function centerRuinHomeEndpoint(ruin,world,binding,at,pendingRuin=null){
+ const source=ruin?.prepared??pendingRuin,home=source?.home;
+ return home?.gateIds?.length===0&&Number.isFinite(at)&&at>=binding?.reference?.endTime&&
+   sameNativeHomeRouteAttestation(home,binding)&&
+   (ruin?at>=world?.effectiveTime&&verifiesCenter(source,world,ruin):
+     sameNativeWorldBoundary(world,source.previous)&&at===source.boundary.effectiveTime);
+}
+
 export function centerRuinApproachEndpoint(ruin,world,binding,at,pendingRuin=null){
  const source=ruin?.prepared??pendingRuin,approach=source?.approach,ref=binding?.reference;
  return !!approach&&ref?.kind===26&&Number.isFinite(at)&&at>=ref.endTime&&
@@ -55,6 +63,13 @@ export function nativeRaidFlightApproachEndpoint(world,binding,at,home){
 const centerEndpointPose=['x','z','phase','yaw'].map(field=>[field,NATIVE_ROUTE_PRESENTATION_FIELDS.indexOf(field)-NATIVE_ROUTE_PRESENTATION_WIDTH]);
 export function matchesNativeCenterEndpointPose(execution,presentation){
  return centerEndpointPose.every(([field,offset])=>execution[field]===presentation.rows.at(offset));
+}
+
+const homeEndpointPose=['x','z','yaw','runPhase','walkPhase','carryPhase','runRemaining'].map(field=>
+ [field,NATIVE_ROUTE_PRESENTATION_FIELDS.indexOf(field)-NATIVE_ROUTE_PRESENTATION_WIDTH]);
+export function matchesNativeHomeEndpointPose(execution,presentation){
+ return execution.running===false&&execution.currentSpeed===0&&
+   homeEndpointPose.every(([field,offset])=>execution[field]===presentation.rows.at(offset));
 }
 
 export function matchesNativeWoundedRefuge(world,refuge){

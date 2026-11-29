@@ -13,6 +13,8 @@ import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-fr
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {sameNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 import {sameNativeHomeRouteReference} from '../src/world/native-home-route.js';
+import {CENTER_COLLAPSE_SECONDS} from '../src/simulation/rules.js';
+import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 
 for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],['gran-canon',712]])test(`the ${biome} introductory raids present every center strike and withdrawal`,async()=>{
  const canyon=biome==='gran-canon',inland=biome==='gran-rio'||biome==='volcanes',strikes=[2,3,4,4,1];
@@ -323,20 +325,33 @@ async function verifyCanyonRetreatReload(source,uninterrupted){
  }finally{await restored.close();}
 }
 
-for(const loss of [null,'before GO','after GO'])test(`Canyon center ruin preserves both Retreat26 and Home18 when it precedes the animal exit${loss?' with Draw loss '+loss:''}`,async()=>{
+for(const [loss,endpoint] of [[null,null],['before GO',null],['after GO',null],
+ [null,'crosses'],[null,'waits'],['before GO','waits'],['after GO','crosses']])test(
+ `Canyon center ruin preserves both Retreat26 and Home18 when it precedes the animal exit${loss?' with Draw loss '+loss:''}${endpoint?' at Home endpoint '+endpoint:''}`,async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/native-canyon-pre-rhino-home.json.gz',import.meta.url))).toString();
  const saved=deserialize(source),options=savedNativeAuthorityOptions(source);
  const terrain={epoch:'canyon-paired-ruin',chunks:options.chunkKeys.map(key=>{
   const [cx,cz]=key.split(',').map(Number);return {cx,cz,revision:1};
  })};
- let retreat,ruin,proof;
+ let retreat,ruin,proof,homeEnd,strike,arrival;
  const f=await nativeProductionAuthority(saved,{...options,getTerrainManifest:()=>terrain,
   onReady(record,{signal}){
+   if(endpoint&&!strike&&record.kind==='animal-crop-strike'){
+    const go=homeEnd-CENTER_COLLAPSE_SECONDS-record.resources.reference.duration+(endpoint==='crosses'?.008:.16);
+    return new Promise(release=>{strike={record,release,go};});
+   }
+   if(endpoint==='waits'&&!proof&&!arrival&&record.kind==='home-arrival')return new Promise(release=>{
+    arrival={record,release,signal};signal.addEventListener('abort',release,{once:true});
+   });
    if(record.resources.reference?.purpose==='retreat')return new Promise(release=>{retreat={record,release};});
    if(record.kind==='center-ruin')return new Promise(release=>{
     ruin={record,release};signal.addEventListener('abort',release,{once:true});
    });
-  },onCommit(record,receipt){if(record.kind==='center-ruin')proof=receipt.nativeCenterRuin;},
+  },onCommit(record,receipt){
+   if(record.kind==='center-ruin')proof=receipt.nativeCenterRuin;
+   const home=receipt.nativeHomeRouteBinding?.reference;
+   if(home?.sourceRequest?.homeFlightSourceSequence)homeEnd=home.endTime;
+  },
  });
  const events=[];
  let ruinFrame,replacement,checkpointAfterRuin;
@@ -344,7 +359,17 @@ for(const loss of [null,'before GO','after GO'])test(`Canyon center ruin preserv
   await untilProduction(f,()=>f.records.some(record=>record.kind==='home-route'&&record.committed));
   let current=f.snapshot();
   for(let step=0;step<700&&!current.result;step++){
-   const advance={kind:'advance',seconds:current.raid?.animals.length ? .05 : 1,steps:1,nightFastForward:true};
+   let seconds=current.raid?.animals.length ? .05 : 1;
+   if(strike?.release){
+    assert(strike.go>current.elapsed,'Strike preparation missed the test boundary');
+    seconds=Math.min(seconds,strike.go-current.elapsed);
+   }else if(endpoint&&strike?.record.committed&&current.raid?.animals[0]?.status==='attacking'){
+    seconds=Math.min(seconds,strike.record.acquiredReference.endTime-current.elapsed+1e-8);
+   }else if(endpoint==='crosses'&&current.structures[0].status==='collapsing'&&current.structures[0].collapseRemaining<.07){
+    const remaining=current.structures[0].collapseRemaining;
+    seconds=remaining>.020000001?remaining-.02:.02;
+   }
+   const advance={kind:'advance',seconds,steps:1,nightFastForward:true};
    let pending=f.command(advance);
    if(pending instanceof Promise){
     let settled=false;
@@ -352,6 +377,9 @@ for(const loss of [null,'before GO','after GO'])test(`Canyon center ruin preserv
     watch();
     for(let frame=0;frame<1000&&!settled;frame++){
      await f.present();
+     if(arrival?.release&&!arrival.signal.aborted&&f.authority.nativeIntentProductionStatus().phase==='quiescing'){
+      arrival.release();arrival.release=null;
+     }
      assert.deepEqual(f.faults,[]);
      assert.deepEqual((replacement??f).host.inspect().errors,[]);
      if(ruin?.release){
@@ -382,10 +410,16 @@ for(const loss of [null,'before GO','after GO'])test(`Canyon center ruin preserv
    const result=await pending;
    events.push(...result.events);
    current=JSON.parse(result.snapshot);
+   if(strike?.release&&current.elapsed>=strike.go-1e-8){
+    assert(Math.abs(current.elapsed-strike.go)<1e-8);
+    strike.release();strike.release=null;
+    await untilProduction(f,()=>strike.record.committed);
+    current=f.snapshot();
+   }
    await f.present();
    const submitted=(replacement??f).host.inspect().nativeRouteFrame;
    if(proof&&submitted?.worldBoundary.ticket===proof.acquired.ticket)ruinFrame??=submitted;
-   if(!loss&&ruinFrame&&!checkpointAfterRuin){
+   if(!endpoint&&!loss&&ruinFrame&&!checkpointAfterRuin){
     const ack=await f.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
     const disk=prepareWorkerCheckpoint(ack,{slotId:saved.slotId,policy:{nativeAuthority:true},savedAt:0});
     assert.equal(disk.saved,true);
@@ -403,7 +437,8 @@ for(const loss of [null,'before GO','after GO'])test(`Canyon center ruin preserv
      const restored=recovered.bindings.find(row=>row[role]);
      assert.equal(restored[role].bodyId,previous[role].bodyId);
      assert.equal(restored.executionEpoch,previous.executionEpoch);
-     assert.equal(restored.relativeTime,floorFloat32(current.elapsed-previous.executionEpoch));
+     const time=role==='nativeHome'&&endpoint?nativeClockResourceEnd(previous.executionEpoch,proof.prepared.home.reference.endTime):current.elapsed;
+     assert.equal(restored.relativeTime,floorFloat32(time-previous.executionEpoch));
     }
    }
    if(retreat?.release&&current.elapsed>=retreat.record.resources.worldBoundary.effectiveTime+.55){
@@ -421,12 +456,25 @@ for(const loss of [null,'before GO','after GO'])test(`Canyon center ruin preserv
   const drawnReference=loss==='before GO'?'reference':'preparedReference';
   assert(ruinFrame.bindings.some(row=>sameNativeHomeRouteReference(row.nativeHome,proof.prepared.home[drawnReference])));
   assert(ruinFrame.bindings.some(row=>sameNativeAnimalCropReference(row.nativeAnimalCrop,proof.prepared.retreat[drawnReference])));
+  if(endpoint){
+   const home=ruinFrame.bindings.find(row=>row.nativeHome);
+   const {reference,preparedReference}=proof.prepared.home;
+   const end=reference.endTime;
+   assert.equal(proof.prepared.boundary.effectiveTime<end,endpoint==='crosses');
+   assert(proof.acquired.effectiveTime>end);
+   const drawnHome=loss==='before GO'?reference:preparedReference,epoch=drawnHome.worldBoundary.effectiveTime;
+   assert.equal(home.relativeTime,floorFloat32(nativeClockResourceEnd(epoch,drawnHome.endTime)-epoch));
+   if(endpoint==='waits')assert(arrival?.signal.aborted&&!arrival.record.committed);
+   const arrived=f.records.filter(record=>record.kind==='home-arrival'&&record.committed);
+   assert.equal(arrived.length,1);
+   assert.equal(arrived[0].resources.nativeHomeArrival.sourceHome.reference.bodyId,home.nativeHome.bodyId);
+  }
   assert.equal(current.result,'defeat');
   assert.equal(!!replacement,!!loss);
   assert.deepEqual(f.faults,[]);
-  if(!loss){
+  if(!endpoint&&!loss){
    assert(checkpointAfterRuin);
    await verifyCanyonRetreatReload(checkpointAfterRuin,current);
   }
- }finally{retreat?.release?.();ruin?.release?.();await f.close();}
+ }finally{strike?.release?.();arrival?.release?.();retreat?.release?.();ruin?.release?.();await f.close();}
 });

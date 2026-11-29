@@ -2,7 +2,7 @@ import {stoppedGatePlateau,sameStop12Source,sameStop24Source} from "../native-st
 import {copyTask25HomeSource,sameTask25HomeSource} from '../native-task25-home-recovery.js';
 import {copyNativeTaskStartProposal} from '../native-task-start-presentation.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from '../../simulation/encounters.js';
-import {centerRuinApproachEndpoint,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeWoundedRefuge,nativeCenterApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeWoundedRefuge,nativeCenterApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
 import {sameNativeFarmArrivalRouteReference} from '../native-farm-arrival-route.js';
 import {centerSource,verifiesCenter} from '../native-center-ruin-source.js';
 import {copyNativeCenterPlacement} from '../native-center-placement.js';
@@ -1863,7 +1863,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const animal=game.raid?.animals.find(row=>row.id===actorId);
     const worker=prepared.home&&animal?nativeRaidFlightMember(game,animal):null;
     const home=worker&&nativeHomeRouteExecution(worker.id);
-    if(prepared.home&&(!(prepared.approach||prepared.retreat)||!home||home.arrived||home.executedThrough!==game.elapsed||
+    if(prepared.home&&(!(prepared.approach||prepared.retreat)||!home||home.arrived&&
+       !centerRuinHomeEndpoint(ruin,nativeWorldBoundary(),home.binding,game.elapsed,pendingRuin)||home.executedThrough!==game.elapsed||
        !sameNativeHomeRouteAttestation(home.binding,prepared.home)))return null;
     const execution=prepared.strike?nativeAnimalCropStrikeExecution(actorId,{sharedCut:true}):
       nativeAnimalCropRouteExecution(actorId,{sharedCut:true,flightWorker:worker,ruin,pendingRuin});

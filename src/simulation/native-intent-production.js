@@ -3,6 +3,7 @@ import {urgentWork} from './locomotion.js';
 import {contractExpired,PROFILES} from './workforce.js';
 import {isIntactRepairTarget} from './rules.js';
 import {woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {sameNativeHomeRouteAttestation} from '../world/native-home-route.js';
 const profileEnd=new Map(PROFILES.map(p=>[p.id,p.end]));
 const flightStopMarkers=new Set(['pending-farm-flight-stop','pending-idle-flight-stop','pending-task-flight-stop']);
 
@@ -186,7 +187,10 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   if(kind==='home-arrival'&&state.workers.length===1){
    const [worker]=state.workers;
    const execution=planner.nativeHomeRouteExecution(actorId);
-   if(actorId===worker.id&&woundedHomeExecutionAtEndpoint(state,worker,execution))return JSON.stringify(execution.binding);
+   if(actorId!==worker.id||!execution?.arrived)return null;
+   if(woundedHomeExecutionAtEndpoint(state,worker,execution))return JSON.stringify(execution.binding);
+   const ruin=planner.nativeCenterRuinRouteRecovery?.();
+   if(ruin?.home&&sameNativeHomeRouteAttestation(ruin.home.binding,execution.binding))return JSON.stringify(execution.binding);
   }
   return null;
  }

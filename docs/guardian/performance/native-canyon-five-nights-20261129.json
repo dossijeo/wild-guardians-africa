@@ -155,6 +155,44 @@
           "tapeSha256": "ea5d0ff0eacde16cd4be5b73554a6f66726ff91495f8cd4ada1370608758c99f"
         }
       },
+      "homeEndpointContinuation": {
+        "scope": "Gate-free flight Home18 with its original body and Retreat26. The route's final sample remains resident until Home19 commits. An unacquired Home19 is cancelled and prepared again after the ruin; the published world carries both routes and clamps only the finished Home clock to its terminal sample.",
+        "deterministic": {
+          "red": {"passed": 0, "failed": 2, "outsideFilter": 9, "tapeSha256": "ea7ce971bdd1a8764d4cb320473dc2a45253b9150fbb5eae0ece1874b0ad90ba"},
+          "candidate": {"passed": 7, "failed": 0, "outsideFilter": 4, "tapeSha256": "a10023f75a8b3966d32c6f00857bc3014e451800f512f9f16f30b48308c4df97"},
+          "occupiedGateReplacement": {"passed": 2, "failed": 0, "outsideFilter": 23, "tapeSha256": "20f1d32ca85252bbafc4660f12aabf3ca681007e5ffe719e1bb93c99c43457b9"},
+          "replacement": "Loss before GO with Home at its endpoint and loss after GO when the route ended inside the removal substep. Both verify the two submitted scalars and reject a changed Home terminal phase."
+        },
+        "nvidiaBeforeRuinGo": {
+          "home18ProgramEnd": 2759.860615803197,
+          "cancelledHome19ReadyTicket": 11,
+          "priorWorldTicket": 10,
+          "abandonedRuinReadyTicket": 12,
+          "firstReplacementFrame": 1,
+          "lossAndFirstReplacementClock": 2760.1499999981115,
+          "originalAndReplacementAges": [21.710657119750977, 1.9499999284744263],
+          "bodies": [1, 2],
+          "picked": ["worker-12", "animal-13"],
+          "acquiredRuinTicket": 13,
+          "ruinAt": 2760.1699999981115,
+          "ruinFrame": 4,
+          "home19Frame": 5,
+          "animalAbsenceFrame": 10,
+          "defeatAt": 2761.0899999981148,
+          "drainControlSequence": 13,
+          "drainedSameInstanceAsReplacementFirstFrame": true,
+          "errors": [],
+          "browserConsoleMessages": ["HTTP 404", "Expected device.destroy() notification"],
+          "receiptSha256": "85d484627035408a4806a13e499044e75462654806c2c9d58d83091d1a0d408d"
+        },
+        "alreadyAcquiredHome19": {
+          "scope": "Independent ordering control. Home19 commits before the ruin operation starts and the Retreat keeps the body and its earlier world ticket.",
+          "home19At": 2758.6357055846142,
+          "firstImpactAt": 2755.7057055846035,
+          "error": "Center ruin requires an acquired animal route",
+          "tapeSha256": "b26fbdb741f34621e429903763edfa18be2b90a0eb6e895ca10efae3f025c9ac"
+        }
+      },
       "nvidiaAfterGo": {
         "worldTicket": 11,
         "ruinAt": 2759.5699999981093,

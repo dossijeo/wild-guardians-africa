@@ -62,6 +62,11 @@ export async function recoverRouteAfterRuin(world,proof,at,state=null,{endpoint=
    const foreignSource=beforeRuin?foreign.pendingRuin:foreign.ruin.prepared;
    foreignSource.home.assignmentSequence++;
    await assert.rejects(readClientAssignment(foreign),/Recovered Home route differs|Invalid replacement committed assignment/);
+   if(accepted.members[0].execution.arrived){
+    const wrongPhase=structuredClone(q);
+    wrongPhase.members[0].execution.walkPhase+=.02;
+    await assert.rejects(readClientAssignment(wrongPhase),/Invalid replacement committed assignment/);
+   }
   }
   if(endpoint){
    assert.equal(execution.arrived,true);
@@ -148,7 +153,8 @@ export async function recoverRouteAfterRuin(world,proof,at,state=null,{endpoint=
   assert.equal(submitted.relativeTime,floorFloat32(sampledAt-epoch));
   if(home){
    const civil=witness.members[0],start=home.reference.worldBoundary.effectiveTime;
-   assert.equal(civil.relativeTime,floorFloat32(at-start));
+   const sample=q.members[0].execution.arrived?nativeClockResourceEnd(start,home.reference.endTime):at;
+   assert.equal(civil.relativeTime,floorFloat32(sample-start));
    if(home.gateIds.length){
     assert.deepEqual(civil.nativeGate,{gateId:home.gateIds[0],worldBoundary:home.reference.worldBoundary});
     assert.equal(civil.gateElapsed,start+civil.relativeTime);

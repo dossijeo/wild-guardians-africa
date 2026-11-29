@@ -1,4 +1,4 @@
-import {centerRuinApproachEndpoint,copyNativeRecoveryGroup,matchesNativeCenterEndpointPose,matchesNativeOrdinaryRefuge,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeCenterEndpointPose,matchesNativeHomeEndpointPose,matchesNativeOrdinaryRefuge,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeTaskActionActor} from '../world/native-task-action-presentation.js';
 import {copyNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {createFarVisualReplicaClient} from './far-visual-replica-client.js';
@@ -88,8 +88,10 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
           const members=(grouped?q.members:[q]).map(({execution,resources:input})=>{
             const profile=nativeWorkerRouteRecoveryProfile(input?.kind),resources=profile.copyResources(input,cut);
             const binding=resources[profile.bindingField],ref=binding.reference;
-            const endpoint=execution?.arrived===true&&(!grouped&&qualifyRaidEncounter&&profile.kind===18&&
-              woundedHomeEndpoint(binding,execution.executedThrough)||profile.kind===26&&(grouped?
+            const endpoint=execution?.arrived===true&&(profile.kind===18&&(grouped?
+              centerRuinHomeEndpoint(q.ruin,cut,binding,execution.executedThrough,q.pendingRuin)&&
+                matchesNativeHomeEndpointPose(execution,resources.presentation):
+              qualifyRaidEncounter&&woundedHomeEndpoint(binding,execution.executedThrough))||profile.kind===26&&(grouped?
               centerRuinApproachEndpoint(q.ruin,cut,binding,execution.executedThrough,q.pendingRuin)||
                 nativeRaidFlightApproachEndpoint(cut,binding,execution.executedThrough,flightHome):
               nativeCenterApproachEndpoint(resources.worldBoundary,binding,execution.executedThrough))&&

@@ -8,7 +8,7 @@ import {nativeTaskActionProjectionMatches} from '../world/native-task-action-att
 import {nativeTaskActionActor} from '../world/native-task-action-presentation.js';
 import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
-import {centerRuinApproachEndpoint,copyNativeRecoveryGroup,matchesRecoveredRuinMotorSamples,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesRecoveredRuinMotorSamples,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
 import {sameNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
 import {nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
@@ -949,7 +949,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const cancelCrop=approach?.purpose==='center'&&approach.mode===2&&approach.arrived&&
        animal.status==='walking'&&animal.targetId==='structure-'+approach.target?
         {actorId:animal.id,kind:'animal-crop-strike',requestSequence:approach.requestSequence}:null;
-      owner.receipt=await nativeProduction.quiesce({cancelCrop});
+      const home=flight&&planner.nativeHomeRouteExecution(flight.id);
+      // Keep a gate-free Home endpoint resident through the removal substep.
+      // Its absence may be prepared again against the newly published world.
+      const cancelHomeArrival=home?.arrived&&!home.binding.gateIds.length?flight.id:null;
+      owner.receipt=await nativeProduction.quiesce({cancelCrop,cancelHomeArrival});
       if(!current())throw Error('Native center ruin source changed');
       // Quiescing can finish pending motion. Its acquired program must be
       // published before Surface can adopt it and prepare the next world.
@@ -1636,8 +1640,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         nativeWorkerRouteRecoveryProfile(21).sameAttestation(next?.sourceCycle,execution.binding);
     }
     const world=planner.nativeWorldResourceBoundary();
-    return (!execution.arrived||kind===18&&qualifyRaidEncounter&&game.workers.length===1&&
-      woundedHomeExecutionAtEndpoint(game,game.workers[0],execution)||kind===26&&
+    return (!execution.arrived||kind===18&&(
+      centerRuinHomeEndpoint(ruin,world,execution.binding,game.elapsed,pendingRuin)||
+      qualifyRaidEncounter&&game.workers.length===1&&woundedHomeExecutionAtEndpoint(game,game.workers[0],execution))||kind===26&&
       (centerRuinApproachEndpoint(ruin,world,execution.binding,game.elapsed,pendingRuin)||nativeCenterApproachEndpoint(world,execution.binding,game.elapsed)))&&
       recoveryGateCurrent(kind,execution);
   }

@@ -20,8 +20,10 @@ export function centerSource(s){
  const home=s.home===undefined?null:copyNativeHomeRouteAttestation(s.home);
  if(home){
    const h=home.reference,r=route.reference;
+   // A gate-free Home keeps its final sample until its Home19 retires the body.
    if(retained||!h.sourceRequest?.raidSpawnSequence||h.actorId===r.actorId||h.bodyId===r.bodyId||
-      !precedes(h.worldBoundary,r.worldBoundary)||home.assignmentSequence>=route.assignmentSequence||s.end>h.endTime)
+      !precedes(h.worldBoundary,r.worldBoundary)||home.assignmentSequence>=route.assignmentSequence||
+      home.gateIds.length&&s.end>h.endTime)
      throw Error('Invalid center removal Home owner');
  }
  if(!boundary||!previous||!precedes(previous,boundary)||
