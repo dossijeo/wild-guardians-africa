@@ -304,5 +304,22 @@
       "authority-live-save-final.tap": "e0366bffeae4acc2fb787de6013260f9a08167159b227d7b8fa4d43e0afbf783"
     }
   },
-  "remaining": "The qualified authority can now restore and advance the saved crop wave with per-actor graphical admission. Traffic arbitration of the remaining three bodies, replacement of a retired peer before another acquisition, in-wave recovery, default activation and physical visual qualification are open."
+  "cohortTerminalDrawHandoff": {
+    "base": "ddb2745bd",
+    "boundary": 3496.399999997822,
+    "retiredActor": 5063,
+    "retiredRouteCut": 3496.189999997821,
+    "preparedActor": 5064,
+    "baseFailure": "Draw rejected the exact-time hold with Invalid or unsafe native mutation quiescence boundary. The active packet still held the unrelated, directly revoked Retreat26 of actor 5063.",
+    "validation": "The retained replacement must use another declared cohort body at the same authority, have its own current crop source, omit the retired actor, and follow the completed route or strike's confirmed revocation. The test keeps two retired strikes in the last active packet, verifies it cannot replay, then submits the next retained packet without either strike. The extended deterministic-queue run also passed the earlier graphics cut and reached the same 22-hit stationary reservation block.",
+    "regression": {"passed": 190, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "terminal-hold-base.tap": "2f399858567d843f9020860874eb4db52a5d1a50624972ecf5454021b0c78371",
+      "terminal-hold-candidate.tap": "43ffb39f87ffc86738455439736bf4db4bed11cfa57c33bfb08ce486b88ea979",
+      "terminal-hold-impact.tap": "d616038269d5e8dc6984abfcccc34ffee0d583f8680f89126e4dd836a1130869",
+      "terminal-wave-probe-base.tap": "9128acc27028ca2b699ce179a5efee2ccb0ce5f6f4a431f616982c9dbac3fa7a",
+      "terminal-wave-probe-draw.tap": "49e3c7c8cfaed251d4dfac22b8a635fc58b0bf61db061d1c8db5ab9440ca3b07"
+    }
+  },
+  "remaining": "The qualified authority can now restore and advance the saved crop wave with per-actor graphical admission. Traffic arbitration of the remaining three bodies, in-wave recovery, default activation and physical visual qualification are open."
 }

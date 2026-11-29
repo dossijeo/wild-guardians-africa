@@ -419,6 +419,16 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           r.actorId!==request.actorId&&r.bodyId!==request.bodyId&&peer?.pendingFarmArrivalRequest&&farmArrivalRequestCurrent(peer.pendingFarmArrivalRequest,peer)&&
           sameNativeFarmArrivalRequestReference(request,peer.pendingFarmArrivalRequest);
       },
+      canQuiescePastCohortRetirement(next,at){
+        if(!next||next.actorId===r.actorId||next.bodyId===r.bodyId||
+           cropCohortBodies.get(r.actorId)!==r.bodyId||cropCohortBodies.get(next.actorId)!==next.bodyId||!this.isRevoked())return false;
+        const retired=actor.revoked,source=retired.cropBinding.reference;
+        if(source.kind!==27&&!(source.purpose==='retreat'&&retired.revokedState===5&&actor.closed))return false;
+        return retired.safeUntil>=source.endTime&&retired.safeUntil<at&&
+          next.worldBoundary.effectiveTime>=retired.safeUntil&&next.worldBoundary.effectiveTime<=at&&
+          next.worldBoundary.authorityEpoch===authorityEpoch&&next.worldBoundary.nativeSession===clock.nativeSession&&
+          Math.max(retired.revokedSequence,next.sourceControlSequence)<=clock.intentSequence&&sameCropSource(next,actors.get(next.actorId));
+      },
       canQuiesceFor(next){
         const record=actor?.revoked,last=record?.cropBinding,successor=actors.get(r.actorId);
 

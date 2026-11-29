@@ -1307,9 +1307,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   no termine su acción antes de que Draw use ese paquete. Se han comprobado
   cuatro bindings simultáneos, el siguiente cultivo tras un golpe real y los
   rigs originales de hiena y facóquero. Una corrida larga llegó a 22 de los 24
-  golpes y dejó tres cuerpos bloqueados. Quedan la resolución de esas reservas,
-  el relevo de un compañero retirado antes de la siguiente admisión, la
-  recuperación y la validación física de la oleada.
+  golpes y dejó tres cuerpos bloqueados. Draw ya puede drenar cuando el último
+  paquete contiene a un compañero revocado y el paquete nuevo acredita a otro
+  cuerpo de la oleada y omite al retirado. La prueba conserva el rechazo a
+  volver a dibujar los golpes terminados. Quedan la resolución de las reservas,
+  la recuperación y la validación física de la oleada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

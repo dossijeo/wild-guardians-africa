@@ -373,9 +373,13 @@ test('Draw admits saved crop requests and preserves each finished strike through
       strikes.map(({proof})=>[proof.reference.actorId,proof.reference.bodyId,
         {attackId:proof.attackId,ticket:proof.reference.worldBoundary.ticket}]));
     const current=acquired.filter(item=>!strikes.includes(item));
-    await present(encode(false,strikes.at(-1).proof.reference.worldBoundary,current.map(item=>item.group)));
-    assert.deepEqual(graphics.host.inspect().nativeRouteFrame.bindings.map(row=>row.nativeAnimalCrop.actorId),
-      current.map(item=>item.proof.reference.actorId));
+    // The next retained packet has already omitted both retired strikes.
+    // Keep the last presented packet active, with both strike clocks still attached.
+    await advance(state.elapsed+.05);
+    assert.equal(graphics.host.inspect().nativeRouteFrame.bindings.filter(row=>row.nativeAnimalCrop?.kind===27).length,2);
+    const previousFrames=graphics.gpu.canvasSubmissions.length;
+    graphics.host.present();
+    assert.equal(graphics.gpu.canvasSubmissions.length,previousFrames);
     acquired.splice(0,acquired.length,...current);
     const admittedRetreats=[];
     for(const {pendingAnimalCrop:q} of successors){
@@ -385,6 +389,7 @@ test('Draw admits saved crop requests and preserves each finished strike through
       admittedRetreats.push(await acquire(captureRequest(q,ticket),ticket));
     }
     assert(admittedRetreats.length>0,'At least one completed strike has a clear exit');
+    assert(graphics.host.inspect().nativeRouteFrame.bindings.every(row=>row.nativeAnimalCrop?.kind!==27));
     t.diagnostic(JSON.stringify({pending:cohort.requests.length,firstRoutes:4,
       strikes:strikes.map(({proof})=>proof.reference.actorId),successors:successors.map(event=>event.actorId),
       admittedRetreats:admittedRetreats.map(({proof})=>proof.reference.actorId)}));

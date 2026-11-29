@@ -2227,6 +2227,14 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
            const status=routeControl?.status();
            const cropExpiry=message.preparedShieldCropExpiry&&copyNativeShieldCropExpiry(message.preparedShieldCropExpiry);
            const expirySource=cropExpiry&&routeControl?.shieldCropExpirySource(cropExpiry);
+           const cropTemplate=message.preparedAnimalCropRouteTemplate??message.preparedAnimalCropStrikeTemplate;
+           function replacesRetiredCropPeer(binding){
+             if(!cropTemplate||!pending?.preparedUploadsComplete||
+                !sameNativeWorldBoundary(pending.preparedWorldBoundary,message.preparedWorldBoundary)||
+                !sameNativeAnimalCropReference(pending.metadata.nativeAnimalCropTemplate,cropTemplate)||
+                !binding.motionRecord?.canQuiescePastCohortRetirement?.(cropTemplate,message.effectiveTime))return false;
+             return !quiescenceBindings().some(b=>b.nativeAnimalCrop?.actorId===binding.nativeAnimalCrop.actorId);
+           }
            if(!status?.clock||status.closed||nativeMutationHold||message.protocolVersion!==2||message.fenceVersion!==1||
               message.authorityEpoch!==status.authorityEpoch||message.sequence!==status.sequence||
               message.effectiveTime!==status.effectiveTime||message.clockSequence!==status.clock.clockSequence||
@@ -2237,7 +2245,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 !expirySource?.matches(binding.nativeAnimalCrop)&&
                 !binding.motionRecord?.canQuiesceForHomeFlight?.(message.preparedHomeRouteTemplate)&&
                 !binding.motionRecord?.canQuiesceFor?.(message.preparedAnimalCropRouteTemplate)&&
-                !binding.motionRecord?.canQuiesceForRefugeReturn?.(message.preparedFarmArrivalTemplate)))
+                !binding.motionRecord?.canQuiesceForRefugeReturn?.(message.preparedFarmArrivalTemplate)&&
+                !replacesRetiredCropPeer(binding)))
              throw Error('Invalid or unsafe native mutation quiescence boundary');
            const preparedWorldBoundary=copyNativeWorldBoundary(message.preparedWorldBoundary??null);
            if(preparedWorldBoundary&&(!pending?.preparedUploadsComplete||!sameNativeWorldBoundary(pending.preparedWorldBoundary,preparedWorldBoundary))){
@@ -2306,7 +2315,6 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              routeControl.admitAnimalCrop(message.preparedAnimalCropRouteTemplate,
                {preparingWorldBoundary:preparedWorldBoundary,encounterRetreatDraft:encounterDraft});
            }catch(error){intentControl.port.postMessage({...message,type:'intent-mutation-quiesced',accepted:false});throw error;}
-           const cropTemplate=message.preparedAnimalCropRouteTemplate??message.preparedAnimalCropStrikeTemplate;
            if(cropTemplate||pending?.metadata.nativeAnimalCropTemplate)try{
              const ref=copyNativeAnimalCropReference(cropTemplate,message.preparedAnimalCropRouteTemplate?26:27);
              if(!sameNativeWorldBoundary(ref.worldBoundary,preparedWorldBoundary)||!sameNativeAnimalCropReference(ref,pending?.metadata.nativeAnimalCropTemplate)||
