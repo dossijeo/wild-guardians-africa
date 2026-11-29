@@ -177,5 +177,29 @@
       "raid-cohort-frontier-cut-margin.json": "62a5148cf9f4ebbe3ec5636ba229426a149c00de93877e2225a54091a6b33b18"
     }
   },
+  "movingPeerReservation": {
+    "testBase": "264f351fb207abde01553a683afe434fe77646b8",
+    "scope": "WASM route admission for animals already executing a current Route26. The stationary query keeps its existing treatment of pending bodies, arrived animals, and any peer whose trajectory was not checked or does not match its current physical pose.",
+    "safeCrossing": {"first": 5063, "second": 5064, "initialStationaryWitness": true, "bothAcquired": true, "cancelAfterSeconds": 0.05, "dependentRouteRevoked": true, "bodyPositionsPreserved": true},
+    "simultaneousCollisionRejected": {"first": 5062, "second": 5067, "reason": 2},
+    "originalEightComponent": {
+      "forwardAcquired": [5062, 5063, 5064, 5065],
+      "reverseAcquired": [5066, 5065, 5063, 5062],
+      "reverseLaterAcquired": [{"actor": 5068, "afterSeconds": 1.5, "previousAfterSeconds": 14.75}, {"actor": 5064, "afterSeconds": 6, "previousAfterSeconds": 9.25}],
+      "reverseStillBlockedAt18Seconds": [5069, 5067],
+      "scope": "Deterministic native-route component with fixed saved targets and no attack or Draw. Different admission orders can still yield different safe reservations."
+    },
+    "standaloneSHA256": "dfe7c803ca3072f77daad1764feb78f28897ffeb67bb2dbf2eb49c19bd9e39ea",
+    "pthreadSHA256": "38b868e3354c52508738f69479670f42b23f094fa36d0f6cb42174fc183e45c3",
+    "identicalImportExportNamesAndKinds": true,
+    "pthreadLoaderByteIdentical": true,
+    "tests": {"basePassed": 4, "baseFailed": 2, "focusedPassed": 6, "regressionPassed": 31, "candidateFailed": 0, "candidateSkipped": 0},
+    "evidenceSHA256": {
+      "moving-peer-reservation-base.tap": "f165f803163555fa17e1e7c37f1f3bd7ac78e31f46cae8f37f8f7f393ee6105c",
+      "moving-peer-candidate.tap": "2774706650f2b78294ed1b87542ddb0ec420232a69b3358999ede1476dafe6e8",
+      "moving-peer-regression.tap": "648bea17f935b661e4c30ad3244e1b82478558fcd6fae2860d0318750bd574da",
+      "moving-peer-eight.json": "be1fba4c7518f3e082d784b58bc5b2c603505fbec7942a0602ea9ce35e62486d"
+    }
+  },
   "remaining": "Cold restoration of the full eight-animal roster, authorizing multiple actors on the ordinary live authority path, and visual qualification are open. The real eight-animal save is rejected at native lifecycle bootstrap. The private Draw control does not implement the producer, graphical roster or traffic arbitration for the full wave."
 }

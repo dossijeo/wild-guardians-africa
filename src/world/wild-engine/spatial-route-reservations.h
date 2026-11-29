@@ -1,7 +1,7 @@
 // Included in the existing intent authority namespace. Reservations reference
 // its pinned RouteSlots and sector subscribers; there is no second planner,
-// trajectory scheduler or body registry. Initial admission is deliberately
-// conservative: current physical discs remain occupied as well as trajectories.
+// trajectory scheduler or body registry. A body without a certified executing
+// trajectory keeps its current physical disc occupied.
 struct ReservationPath {
   const RouteSlot* route=nullptr;
   double x=0,z=0;
@@ -126,6 +126,7 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,const RouteSlot
   // index from its candidate suffix, without publishing speculative subscribers.
   const auto actors=suffix?reservationBoxCandidates(s,minX-route.radius,minZ-route.radius,maxX+route.radius,maxZ+route.radius):
     reservationCandidates(s,intent);
+  std::set<uint64_t> movingAnimalBodies;
   for(uint64_t actor:actors){
     if(actor==route.actor)continue;
     const auto found=s.activeIntents.find(actor);
@@ -141,13 +142,30 @@ bool reserveRouteClear(IntentState& s,const ActiveIntent& intent,const RouteSlot
     s.reservationPairs++;double at;
     if(reservationConflict(path,{&other},route.radius+other.radius,s.effectiveTime,at))
       reservationWitness(s,2,other.reservationBody,other.actor,at,found->second.slot,other.generation);
+    // A checked pair of acquired animal timetables already includes the peer
+    // at the current instant and at its held destination. If the peer stops,
+    // drainStoppedReservations checks the new stationary disc before the next
+    // execution step.
+    if(s.executionEnabled&&route.animalAttackSweep&&physical.kind==1&&b.kind==1&&
+       other.animalRouteBinding&&other.hasExecution&&!other.executionPose[6]&&
+       other.staticProofStamp==executionWorldStamp()&&
+       executionBindingCoherent(s,other.reservationBody,found->second.slot)){
+      const auto pose=sampleRouteTiming(other,s.effectiveTime);
+      if(b.x==pose[0]&&b.z==pose[1]&&pose[16]>0)movingAnimalBodies.insert(other.reservationBody);
+    }
   }
-  struct Query {IntentState& s;const RouteSlot& route;uint64_t body;const SpatialBodyView& physical;};
-  Query query{s,route,body,physical};
+  struct Query {
+    IntentState& s;
+    const RouteSlot& route;
+    uint64_t body;
+    const SpatialBodyView& physical;
+    const std::set<uint64_t>& movingAnimalBodies;
+  };
+  Query query{s,route,body,physical,movingAnimalBodies};
   spatialVisitBodiesBox(minX-route.radius,minZ-route.radius,maxX+route.radius,maxZ+route.radius,
     [](uint64_t id,const SpatialBodyView& b,void* context){
       auto& q=*static_cast<Query*>(context);
-      if(id==q.body||!reservationParticipates(q.physical,b))return;
+      if(id==q.body||q.movingAnimalBodies.count(id)||!reservationParticipates(q.physical,b))return;
       const auto& encounter=q.route.centerEncounter;
       if(encounter&&encounter->animal==q.route.actor&&encounter->animalBody==q.body&&encounter->workerBody==id){
         const auto peer=q.s.reservedBodies.find(id);

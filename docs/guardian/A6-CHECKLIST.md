@@ -1270,6 +1270,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   pares se bloquean en ambos órdenes de paso. Una espera intermedia separa
   uno de esos pares en el análisis aislado. Sigue pendiente resolver y
   verificar el tráfico de la oleada entera con el dueño nativo.
+  Una Route26 que ya se ejecuta aporta su trayectoria futura y su destino
+  ocupado a la reserva. Su pose inicial deja de bloquear si el barrido de
+  ambas rutas ya la ha incluido y la pose física coincide. En los dos WASM,
+  cancelar al primer animal revoca la ruta dependiente antes del siguiente
+  avance, con ambos cuerpos en sus posiciones. Un cruce simultáneo real
+  sigue rechazado. Pasaron 37 pruebas. Dos de los ocho animales siguen
+  bloqueados al mantener los objetivos originales durante 18 s.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
