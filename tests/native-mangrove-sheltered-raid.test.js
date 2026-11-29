@@ -89,7 +89,12 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712]])
   assert.deepEqual(draw.bindings,[]);
  }
  try{
-  await submit({kind:'pause',reason:'hiring'});
+  if(inland){
+   const planted=await submit({kind:'plant',id:`${biome}-paid-millet`,species:'mijo',x:center.x+4,z:center.z-7});
+   assert.equal(planted.value,true);
+   const opened=await submit({kind:'openInitialHiring'});
+   assert(JSON.parse(opened.snapshot).pauses.includes('hiring'));
+  }else await submit({kind:'pause',reason:'hiring'});
   await submit({kind:'hire',id:`${biome}-paid-hire`,selection:{olderFemale:1}});
   let current=f.snapshot(),testedHeld=false,testedFlight=false,sharedDraw=null,savedFlight=null;
   for(let i=0;i<2400*strikes.length&&current.day<=strikes.length&&!current.result;i++){
@@ -176,6 +181,14 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712]])
   assert.equal(current.raid,null);
   if(inland){
    assert.equal(current.result,'defeat');
+   const waters=events.filter(event=>event.type==='WaterSatisfied');
+   const delivery=events.filter(event=>event.type==='CrateDelivered');
+   assert.equal(waters.length,2);
+   assert.equal(delivery.length,1);
+   assert(waters[0].simulationTime<waters[1].simulationTime&&waters[1].simulationTime<delivery[0].simulationTime);
+   assert(delivery[0].simulationTime<events.find(event=>event.type==='RaidSpawned').simulationTime);
+   assert.equal(events.filter(event=>event.type==='HiringConfirmed').length,5);
+   assert.equal(current.plants.filter(plant=>plant.alive).length,0);
    assert(testedFlight&&sharedDraw&&savedFlight);
    assert.equal(sharedDraw.age,0);
    assert(sharedDraw.homeAge>0);

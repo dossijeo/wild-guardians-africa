@@ -875,6 +875,8 @@ La cuarta noche de Gran Río y Volcanes 712 reutiliza el relevo de Home18 hacia 
 
 En Gran Río y Volcanes 712, la selección de 35 pruebas de CPU incluye ambas partidas de cinco noches y los controles de derrumbe de Desierto y Sabana. Los avances de 0,05 s y de 1 s ejercitan el refugio previo y la huida desde Home18. En NVIDIA, desde los guardados del quinto día, kind4 retira la huella original y presenta ceniza, humo y escombros mientras conserva el Retreat del rinoceronte. Ambas partidas presentan después la ausencia del animal y drenan tras la derrota. [Alcance y recibos de la quinta noche](performance/native-inland-rhino-ruin-20261129.json).
 
+El recorrido desde el selector de Gran Río reveló que la primera contratación podía agotar el plazo de Task14 mientras Surface todavía aplicaba publicaciones anteriores. La entrada compartida de Farm23 y Task14 entrega ahora la secuencia mínima al pump ordinario. Los controles alcanzan la publicación exacta, ceden entre tandas y dejan la siguiente publicación pendiente. En NVIDIA, la repetición desde el selector presentó Task14 y Action15 con el mismo cuerpo y confirmó el primer riego. [Corte de arranque y controles](performance/native-inland-menu-first-worker-20261129.json).
+
 Avance de f-R4: [identidad de recursos ligada al commit nativo](f-r4-resource-boundary-20261113.md).
 Los paquetes que llegan tarde, los command buffers antiguos y los envíos directos
 no pueden adoptar la época nueva por su momento de recepción. En Desierto 983 se

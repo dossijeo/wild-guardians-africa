@@ -1,0 +1,39 @@
+{
+  "baseline": "b927964ba5e48c09b07ddded51f9b3c2a94ecf48",
+  "scope": "Native worker profile in the real Gran Río 712 selector, Mapungubwe, one paid work center, one paid millet and one paid worker. Edge WebGPU on NVIDIA.",
+  "baselineDraw": {
+    "producer": "prepareNativeTaskStartResources",
+    "request": 2,
+    "confirmedOnArrival": 159,
+    "receivedOnArrival": 191,
+    "requiredPublication": 254,
+    "surfaceSourceWaitMs": 6503.46,
+    "authorityTimeoutSinceSendMs": 10021.24,
+    "lastSimulationTime": 12.75,
+    "outcome": "Task14 timed out during pipeline admission after its publication arrived. The superseded Farm23 was cancelled normally.",
+    "receiptSHA256": "aa1260f26e9c08d8ec84f8d576cc929827318577e2615f738d0f5f359ebb8fbd"
+  },
+  "correctedDraw": {
+    "checkpoint": "Stage after the first irrigation in the same Gran Río menu run",
+    "accepted": ["Task14 submitted", "Action15 submitted on the same body", "WaterSatisfied"],
+    "scopeNote": "The continuation to later nights remained in progress at this checkpoint. This is not a cadence comparison."
+  },
+  "surfaceRegression": {
+    "before": "Neither Task14 nor Farm23 registered the catch-up target.",
+    "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",
+    "passed": 63,
+    "failed": 0,
+    "skipped": 0,
+    "baselineTAPSHA256": "b36caababf7797638d0803642154a183a1abc24a679e3dd4076333e8a28422b5",
+    "candidateTAPSHA256": "5dfee8f42f9dfc82c9889cbcc723716a0eb8756dfa758811fc5729716d5af8da"
+  },
+  "campaignControl": {
+    "biomes": ["gran-rio", "volcanes"],
+    "start": "The authority buys one millet, opens ordinary first-day hiring and hires one olderFemale. The GPU queue is deterministic.",
+    "outcome": "Two waterings, one crate delivery before the first raid, five paid hires and one terminal defeat per biome. The five-night native route and ruin assertions still hold.",
+    "passed": 2,
+    "failed": 0,
+    "testNameFilterSkips": 1,
+    "receiptTAPSHA256": "2f62f1ce292d0c22a2b628cf9ea8ce90b32dab2f19b4cc6fd7165dee1d900e9d"
+  }
+}

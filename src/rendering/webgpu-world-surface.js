@@ -642,7 +642,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    return timelinePump.withOrdinaryPublications(async sequence=>{
     if(Number.isSafeInteger(sequence))await waitNativePublication(sequence,options.signal??new AbortController().signal);
     return prepare();
-   });
+   },{minSequence:options.minSequence});
   }
   function prepareNativeTaskStartResources(value,options={}){return prepareFirstNativeWorkerResources(copyNativeTaskStartProposal(value),options);}
   function prepareNativeTaskConsequenceResources(value,options={}){return prepareNativeResources(copyNativeTaskConsequenceProposal(value),{...options,deferredStart:options.deferredStart??true});}

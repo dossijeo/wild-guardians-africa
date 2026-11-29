@@ -296,6 +296,41 @@ test('remote resource preparation retains the confirmed boundary until ready ins
 
 // Exercise the actual Surface entry against the real pump. Only the
 // resource packet and the asynchronous stream/renderer endpoints are doubles.
+for(const family of ['TaskStart','FarmArrival'])test(`the first ${family} provides its source floor to the ordinary pump`,async()=>{
+ const f=fixture(Array.from({length:260},(_,i)=>({sequence:i+1,elapsed:(i+1)/20})));
+ const pump=createConfirmedTimelinePump({stream:f.stream});
+ for(let remaining=159;remaining>0;)remaining-=pump.advance(Math.min(8,remaining));
+ const source=readFileSync(new URL('../src/rendering/webgpu-world-surface.js',import.meta.url),'utf8');
+ const entry=source.match(/  function prepareFirstNativeWorkerResources\b[\s\S]*?(?=  function prepareNativeTaskConsequenceResources)/)[0]+
+  source.match(/  function prepareNativeFarmArrivalResources\b[^\r\n]*/)[0];
+ const controller=new AbortController(),committed=[];
+ let ready;
+ const makeEntry=Function('timelinePump','stream','state','prepareNativeResources','copyNativeTaskStartProposal','copyNativeFarmArrivalRouteProposal','waitNativePublication',
+  entry+';return [prepareNativeTaskStartResources,prepareNativeFarmArrivalResources]');
+ const [task,farm]=makeEntry(pump,f.stream,{workers:[],raid:null},async(_,options)=>{
+  assert.equal(options.minSequence,254);
+  assert.equal(options.deferredStart,true);
+  if(f.stream.status().sequence<254)await new Promise((resolve,reject)=>{
+   ready=resolve;
+   controller.signal.addEventListener('abort',()=>reject(controller.signal.reason),{once:true});
+  });
+  committed.push(f.stream.status().sequence);
+ },value=>value,value=>value,()=>assert.fail('there is no open historical interval'));
+ const pending=(family==='TaskStart'?task:farm)({},{minSequence:254,signal:controller.signal});
+ pending.catch(()=>{});
+ try{
+  assert.equal(pump.hasNativePreparationBacklog(),true);
+  const yields=[];
+  while(pump.hasNativePreparationBacklog())assert(await pump.advanceNativePreparationSource({isCurrent:()=>true,
+   yieldBetween:async()=>yields.push(f.stream.status().sequence)}));
+  ready();await pending;
+  assert.deepEqual(committed,[254]);
+  assert(yields.length>0);
+  assert.deepEqual(f.seen.slice(159).map(row=>row.sequence),Array.from({length:95},(_,i)=>160+i));
+  assert.equal(f.stream.nextTimelineBoundary().sequence,255);
+ }finally{controller.abort();await pending.catch(()=>{});pump.dispose();}
+});
+
 function cropSurface(pump,waitForPublication,prepareResources){
  const source=readFileSync(new URL('../src/rendering/webgpu-world-surface.js',import.meta.url),'utf8');
  const entry=source.match(/  (?:async function prepareAnimalCropResources\b|const prepareNativeAnimalCropRouteResources\b)[\s\S]*?(?=  function prepareNativeFarmArrivalResources)/)[0];
