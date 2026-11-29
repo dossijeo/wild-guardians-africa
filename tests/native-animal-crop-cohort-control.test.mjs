@@ -238,6 +238,50 @@ async function assertHeldWaveSource(t,run,cut){
   assert.equal(run.authority.captureHeldCropWave(hold),null);
 }
 
+test('terminal loss cancels an outstanding crop preparation and preserves its native request',async()=>{
+  let interrupted,aborted=false;
+  const run=await nativeProductionAuthority(seed712Wave(),{
+    chunkKeys:waveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true,
+    onReady(record,{signal}){
+      if(interrupted||record.kind!=='animal-crop-route'||run.records.filter(row=>row.committed).length<5)return;
+      interrupted=record;
+      return new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>{
+        aborted=true;
+        reject(new DOMException('Native preparation interrupted','AbortError'));
+      },{once:true}));
+    }
+  });
+  try{
+    await untilProduction(run,()=>run.records.some(row=>row.committed));
+    for(let i=0;i<410&&!interrupted;i++){
+      await withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+      await run.present();
+    }
+    assert(interrupted,'Expected READY held before delivery to the authority');
+    const before=run.snapshot(),reference=interrupted.resources.reference;
+    assert.equal(before.pauses.length,0);
+    assert.equal(run.authority.nativeIntentProductionStatus().active.actorId,'animal-'+reference.actorId);
+    assert.equal(interrupted.committed,false);
+    const holding=run.authority.quiesceNativeIntentProduction({forLostDraw:true});
+    run.gpu.device.destroy();
+    run.retireResourceEndpoint();
+    const hold=await holding;
+    assert(aborted,'The old resource callback never completed successfully');
+    const retired=await run.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
+    assert(retired.terminal&&retired.callbacksSettled);
+    const route=await run.authority.terminalWorkerRoute();
+    assert.equal(route.cropWave,before.raid.id);
+    const source=run.authority.captureHeldCropWave(hold);
+    const request=source.pending.find(row=>row.actorId===reference.actorId);
+    assert(!source.members.some(row=>row.execution.actorId===reference.actorId));
+    for(const key of ['bodyId','requestSequence','x','z','phase','yaw'])assert.equal(request[key],reference[key]);
+    assert(source.worldBoundary.ticket<reference.worldBoundary.ticket);
+    assert.equal(source.at,before.elapsed);
+    assert.equal(interrupted.committed,false);
+    assert.deepEqual(run.faults,[]);
+  }finally{await run.close();}
+});
+
 test('a terminal Draw replacement submits every held crop clock before the wave continues',async t=>{
   const run=await nativeProductionAuthority(seed712Wave(),{chunkKeys:waveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true});
   const channel=new MessageChannel();

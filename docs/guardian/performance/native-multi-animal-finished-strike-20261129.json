@@ -624,6 +624,25 @@
     },
     "negative": "The first physical cut blocked when the census included a completed strike still awaiting its next request. The deterministic control refuses a duplicate body, premature retirement and a GPU fence after an ordinary frame omitted a held clock. It checks matching submitted and picking ages, reacquisition of the retired strike's body and a single hit for the strike still in progress.",
     "regression": {"passed": 83, "failed": 0, "skipped": 0},
+    "lossBeforeReady": {
+      "scope": "The browser held Route26 READY on the preparation port while the ordinary authority clock kept running. Device loss retired that endpoint without committing ticket 14. The same body and request later acquired a new ticket on the replacement. The raycast on its first frame selected all three recovered actors and sampled each submitted clock.",
+      "heldAt": 3454.8499999976707,
+      "publication": 331,
+      "firstReplacementFrame": 1,
+      "interrupted": {"actorId": 5062, "bodyId": 1, "requestSequence": 42, "preparedTicket": 14},
+      "readmitted": {"preparedTicket": 15, "acquiredTicket": 16, "assignment": 44},
+      "picking": [
+        {"actorId": 5065, "bodyId": 4, "age": 9.59999942779541},
+        {"actorId": 5066, "bodyId": 5, "age": 7.75},
+        {"actorId": 5068, "bodyId": 7, "age": 5.149999618530273}
+      ],
+      "laterFailure": {"elapsed": 3507.5499999978624, "preparedTicket": 73, "proposalActor": 5069, "message": "Animal crop preparation lacks its current native source"},
+      "regression": {"passed": 84, "failed": 0, "skipped": 0},
+      "evidenceSHA256": {
+        "wave-inflight-nvidia.json": "476af8ecbaeee81f0912ea30fa4b96dd03617a1f4b0277f720cc3ad5fcda968d",
+        "wave-inflight-regression.tap": "46321a85f0aae0d550f309d00a3993d197f39f77d900d120120b51f387362d87"
+      }
+    },
     "evidenceSHA256": {
       "wave-terminal-finished-nvidia.json": "1be8577379cd72d13fd3aa6bfef15f075b853c218ca7d9c18c25864f382acadb",
       "wave-terminal-final.tap": "4693307e1bf42409c2e5b59e7040343b17dc6429edab73e13f597598bf62fe35"
