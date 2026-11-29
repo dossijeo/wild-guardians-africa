@@ -461,12 +461,15 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         if(source.kind!==27&&!(source.purpose==='retreat'&&retired.revokedState===5&&actor.closed))return null;
         return retired.safeUntil>=source.endTime&&
           next.worldBoundary.authorityEpoch===authorityEpoch&&next.worldBoundary.nativeSession===clock.nativeSession&&
-          Math.max(retired.revokedSequence,next.sourceControlSequence)<=clock.intentSequence&&
+          next.sourceControlSequence<=sequence&&
           sameCropSource(next,actors.get(next.actorId))?retired.safeUntil:null;
       },
       canQuiescePastCohortRetirement(next,at){
         const retiredAt=this.retiredCohortPeerAt(next);
+        // The accepted revocation can reject a packet before its clock arrives.
+        // Taking a hold still requires the clock to cover both owners.
         return retiredAt!==null&&retiredAt<at&&
+          Math.max(actor.revoked.revokedSequence,next.sourceControlSequence)<=clock.intentSequence&&
           next.worldBoundary.effectiveTime>=retiredAt&&next.worldBoundary.effectiveTime<=at;
       },
       canQuiesceFor(next){

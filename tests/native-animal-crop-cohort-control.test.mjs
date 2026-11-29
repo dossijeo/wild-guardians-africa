@@ -1182,6 +1182,12 @@ test('Draw admits saved crop requests and preserves each finished strike through
     let baseline,now=1000;
     const controlSession='saved-animal-crop-cohort';
     ports=new MessageChannel();
+    const sendControl=ports.port1.postMessage.bind(ports.port1), heldClocks=[];
+    let holdClocks=false;
+    ports.port1.postMessage=message=>{
+      if(holdClocks&&message.type==='IntentClock')heldClocks.push(message);
+      else sendControl(message);
+    };
     graphics=await drawFixture({capabilities:{width:20,height:10,format:'rgba8unorm',nativeAnimalCropVersion:1}},
       {intentControl:{port:ports.port2,session:controlSession},absoluteNow:()=>now});
     publication=createNativeIntentControlPublication({
@@ -1359,25 +1365,48 @@ test('Draw admits saved crop requests and preserves each finished strike through
     }
     assert.equal(graphics.host.inspect().nativeRouteFrame.bindings.filter(row=>row.nativeAnimalCrop?.kind===27).length,2);
     await advance(Math.max(...strikes.map(({proof})=>proof.reference.endTime)));
-    for(const {proof} of strikes){
+    const departureOrder=[...strikes].reverse();
+    for(const [index,{proof}] of departureOrder.entries()){
+      holdClocks=index===1;
       assert.equal(w.nav_intent_attack_finished(proof.reference.actorId),0);
-      commitClock();
-      await awaitClock();
-    }
-    for(const {proof} of strikes){
+      if(!holdClocks){commitClock();await awaitClock();}
       const actor=animals.get(proof.reference.actorId);
       assert.equal(w.nav_animal_finished_strike_snapshot(proof.reference.actorId),1);
       session.actorSectorRevision({worker:false,species:actor.species});
       assert.equal(w.nav_animal_plan_finished_retreat(proof.reference.actorId,proof.attackId,actor.exit.x,actor.exit.z),1,
         `${actor.id} can plan its saved exit at ${actor.exit.x},${actor.exit.z}`);
       commitClock();
-      await awaitClock();
+      if(!holdClocks)await awaitClock();
     }
     const successors=transitions.filter(event=>event.pendingAnimalCrop?.purpose==='retreat');
     assert.deepEqual(successors.map(event=>[event.actorId,event.pendingAnimalCrop.bodyId,event.pendingAnimalCrop.previousStrike]),
-      strikes.map(({proof})=>[proof.reference.actorId,proof.reference.bodyId,
+      departureOrder.map(({proof})=>[proof.reference.actorId,proof.reference.bodyId,
         {attackId:proof.attackId,ticket:proof.reference.worldBoundary.ticket}]));
     const current=acquired.filter(item=>!strikes.includes(item));
+    // Draw has accepted the second strike's revocation. Hold just the clock
+    // messages so its causal watermark still describes the preceding state.
+    const deadline=performance.now()+2000;
+    while(publication.status().appliedSequence!==publication.status().sentSequence){
+      assert(performance.now()<deadline,JSON.stringify(publication.status()));
+      await new Promise(resolve=>setTimeout(resolve,1));
+    }
+    assert.equal(heldClocks.length,1);
+    assert.notEqual(publication.status().appliedClockSequence,planner.nativeCausalClock().clockSequence);
+    const {pendingAnimalCrop:q}=successors[0];
+    assert.equal(w.nav_animal_route_proposal_stage(q.actorId,q.nativeSession,q.requestSequence),1);
+    const ticket=readTicket(26), waitingReference=captureRequest(q,ticket), retired=departureOrder[1];
+    const before=graphics.gpu.canvasSubmissions.length;
+    await assert.rejects(encode(true,waitingReference.worldBoundary,
+      [...current.map(item=>item.group),retired.group,createBinding(waitingReference)],waitingReference),error=>{
+      assert.deepEqual(error.retiredCropPeer,retired.proof.preparedReference,error.message);
+      return true;
+    });
+    assert.equal(graphics.gpu.canvasSubmissions.length,before);
+    assert.deepEqual(graphics.host.inspect().errors,[]);
+    assert.equal(w.nav_animal_route_proposal_cancel(ticket[0],ticket[1]),1);
+    holdClocks=false;
+    for(const clock of heldClocks)sendControl(clock);
+    await awaitClock();
     // The next retained packet has already omitted both retired strikes.
     // Keep the last presented packet active, with both strike clocks still attached.
     await advance(state.elapsed+.05);
