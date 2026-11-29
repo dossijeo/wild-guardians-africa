@@ -5,6 +5,7 @@ import {serialize} from '../../src/persistence/snapshots.js';
 import {attachNativeResourcePreparationEndpoint} from '../../src/rendering/native-resource-preparation-receiver.js';
 import {nativeResourceAdmissionProfile} from '../../src/world/native-resource-admission-profiles.js';
 import {sameNativeAnimalCropReference} from '../../src/world/native-animal-crop-resource.js';
+import {centerRuinAnimalOwners,centerRuinRetirements} from '../../src/world/native-center-ruin-source.js';
 import {pair,fixture,flush,preparedWorldDraw} from './remote-webgpu-fixture.js';
 import {prepareHomeAbsenceDraw} from './native-home-arrival-remote.js';
 import {nativeGateStopCodec,NATIVE_STOP_POSE_FIELDS} from '../../src/world/native-worker-route-stop-codec.js';
@@ -46,7 +47,8 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    await graphics.client.whenFrameSettled();
    if(options.signal.aborted)throw new DOMException('Preparation cancelled','AbortError');
    const center=resources.nativeCenterRuin,start=center.boundary.effectiveTime,end=center.end;
-   const owners=[center.retreat??center.approach??center.strike,...(center.retreatPeers??[])];
+   const retiring=new Set(centerRuinRetirements(center));
+   const owners=centerRuinAnimalOwners(center).filter(owner=>!retiring.has(owner));
    const routes=owners.map(({preparedReference})=>records.findLast(item=>item.kind===(center.strike?'animal-crop-strike':'animal-crop-route')&&item.committed&&
     sameNativeAnimalCropReference(item.resources.reference,preparedReference)));
    if(routes.some(route=>!route))throw Error('Center fixture has no matching animal rig');

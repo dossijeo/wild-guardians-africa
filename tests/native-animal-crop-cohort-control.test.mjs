@@ -18,7 +18,7 @@ import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-int
 import {copyNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 import {createNativeIntentControlPublication} from '../src/simulation/native-intent-control-publication.js';
 import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
-import {centerRuinAnimalOwners,centerSource} from '../src/world/native-center-ruin-source.js';
+import {centerRuinAnimalOwners,centerRuinRetirements,centerSource} from '../src/world/native-center-ruin-source.js';
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url));
 const seed712Wave = () => deserialize(gunzipSync(read('tests/fixtures/sabana712-d6-native-multi-reservation.json.gz')).toString());
@@ -295,9 +295,23 @@ for(const [name,initialHp,expectedHits,omitPeer] of [
   if(unspent){
     assert.deepEqual([...ruinCheckpoints.keys()],['collapsing','ruined']);
     for(const saved of ruinCheckpoints.values())await verifySharedRetreatCheckpoint(t,saved,step);
-    await verifySharedRuinTerminalLoss(t,ruinCheckpoints.get('collapsing'),step);
+    const collapsing=ruinCheckpoints.get('collapsing');
+    await verifySharedRetreatCheckpoint(t,coincidentRetreatCheckpoint(collapsing),step,{coincidentActor:'animal-67'});
+    await verifySharedRuinTerminalLoss(t,collapsing,step);
   }
 });
+
+function coincidentRetreatCheckpoint(disk){
+  const state=deserialize(disk),actor=state.raid.animals.find(row=>row.id==='animal-67');
+  const exit=Math.fround(actor.exit.z);
+  assert.equal(actor.x,actor.exit.x);
+  // Put the animal on its existing straight exit corridor, just before the collapse deadline.
+  actor.z=Math.fround(exit-3.8*(state.structures[0].collapseRemaining-.005));
+  const first=Math.ceil(actor.z);
+  actor.path=Array.from({length:Math.ceil(exit)-first},(_,i)=>({x:actor.x,z:first+i}));
+  actor.path.push({x:actor.x,z:exit});
+  return serialize(state);
+}
 
 async function verifySharedRuinTerminalLoss(t,disk,step){
   const state=deserialize(disk),channel=new MessageChannel();
@@ -371,15 +385,20 @@ async function verifySharedRuinTerminalLoss(t,disk,step){
   }finally{await run.close();channel.port1.close();channel.port2.close();}
 }
 
-async function verifySharedRetreatCheckpoint(t,disk,step){
+async function verifySharedRetreatCheckpoint(t,disk,step,{coincidentActor=null}={}){
   const state=deserialize(disk),checkpoint=state.workerNativeAuthorityCheckpoint;
   const {at,actors}=checkpoint.cropWave,center=state.structures[0],collapsing=center.status==='collapsing';
   const polygonIds=checkpoint.spatialState.polygons.map(row=>row.id);
   assert.equal(polygonIds.length,collapsing?1:0);
   assert(actors.length>1&&actors.every(row=>row.mode==='retreat'));
-  let release;
+  let release,ruinFrame,game=state;
   const run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(disk),drawCropCohort:true,onReady(record){
     if(record===run.records[0])return new Promise(resolve=>{release=resolve;});
+    if(coincidentActor&&record.kind==='center-ruin'){
+      assert.equal(game.structures[0].status,'collapsing');
+      assert.equal(game.raid.animals.find(row=>row.id===coincidentActor).status,'retreating');
+      assert(run.host.inspect().nativeRouteFrame.bindings.some(row=>'animal-'+row.nativeAnimalCrop.actorId===coincidentActor));
+    }
   }});
   const withoutSnapshot={publish:false};
   try{
@@ -410,7 +429,6 @@ async function verifySharedRetreatCheckpoint(t,disk,step){
       assert.equal((await row.packet.presented).nativeSubmission.elapsed,at);
     }
     const events=[],gone=[];
-    let game=state;
     for(let i=0;i<600&&game.raid;i++){
       const result=await withDraw(run,run.command(step),withoutSnapshot);
       events.push(...result.events);
@@ -418,6 +436,11 @@ async function verifySharedRetreatCheckpoint(t,disk,step){
       game=JSON.parse(result.snapshot);
       for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
       await run.present();
+      const ruin=run.records.find(row=>row.kind==='center-ruin'&&row.committed);
+      if(!ruinFrame&&ruin){
+        await withDraw(run,ruin.packet.presented,withoutSnapshot);
+        ruinFrame=run.host.inspect().nativeRouteFrame;
+      }
     }
     assert(!events.some(event=>event.type==='StructureHit'||event.type==='AnimalLogicalHit'));
     assert.equal(game.raid,null);
@@ -431,6 +454,14 @@ async function verifySharedRetreatCheckpoint(t,disk,step){
       assert.equal(removal[0].commit.nativeCenterRuin.polygon,polygonIds[0]);
       const time=ruins[0].simulationTime,end=at+center.collapseRemaining;
       assert(time>=end-1e-8&&time<=end+.020000001);
+      const source=removal[0].resources.nativeCenterRuin,retiring=centerRuinRetirements(source);
+      assert.deepEqual(retiring.map(({reference})=>'animal-'+reference.actorId),coincidentActor?[coincidentActor]:[]);
+      if(coincidentActor)assert.equal(gone.find(row=>row.actorId===coincidentActor)?.at,time);
+      const surviving=centerRuinAnimalOwners(source).filter(owner=>!retiring.includes(owner));
+      assert.deepEqual(ruinFrame.worldBoundary,removal[0].commit.worldBoundary);
+      assert.equal(ruinFrame.clockElapsed,time);
+      assert.deepEqual(ruinFrame.bindings.map(row=>row.nativeAnimalCrop.bodyId).sort((a,b)=>a-b),
+        surviving.map(({reference})=>reference.bodyId).sort((a,b)=>a-b));
     }
     assert.equal(ruins.length,removal.length);
     const terminal=run.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).nativeAuthorityCheckpoint.spatialState;

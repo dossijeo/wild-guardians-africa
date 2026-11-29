@@ -1,5 +1,5 @@
 import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
-import {centerSource,matchesCenterRuinCommit,verifiesCenter} from '../world/native-center-ruin-source.js';
+import {centerRuinRetirements,centerSource,matchesCenterRuinCommit,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeRuinMotors,copyPendingFlightRecovery,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile} from '../world/native-worker-route-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
 import {nativeAnimalCropPublicationMatches,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
@@ -283,9 +283,15 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     nativeRoutePreparations++;blocked=true;
     try{await remoteGpu.whenFrameSettled();}catch(error){if(!['remote-frame-native-route-obsolete','remote-frame-native-mutation-obsolete','remote-frame-native-clock-obsolete'].includes(error?.code))throw error;}
     if(!unchanged()||raw&&raw.valid()!==true)throw Error('Native terrain changed before recording');
+    const departingRoots=centerRuinRetirements(nativeCenterRuin).map(({reference})=>{
+     const {actorId}=reference,root=roster?.get('animal-'+actorId)?.root;
+     if(!root||!sameNativeAnimalCropReference(roster.nativeCropReference(actorId),reference))
+      throw Error('Center ruin lacks the retiring animal rig');
+     return root;
+    });
     remoteGpu.beginFrame({nativeWorldBoundary:boundary});sun.shadow.needsUpdate=true;renderer.shadowMap.needsUpdate=true;
     try{
-     const record=()=>{if(!renderScene({preparedTerrain:true}))throw Error('Native prepared terrain scene is not ready');};
+     const record=()=>{if(!renderScene({preparedTerrain:true,departingRoots}))throw Error('Native prepared terrain scene is not ready');};
      if(raw)raw.capturePresentation(record);else record();
      // A pending solid addition describes the retained graph at the proposal
      // time. Surface may already display a later Game publication. Draw still
@@ -1190,7 +1196,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    // C++ lease can advance the draw clock; producer segments grant no time.
    return {...base,elapsed,safeUntil:Math.max(elapsed,native.end),paused:true,segments:[]};
   }
-  function renderScene({preparedTerrain=false}={}){if(closed)throw Error('World surface disposed');const fallback=()=>{const status=timelinePump?.status(),sequence=status?.historicalPending;if(!Number.isSafeInteger(sequence)||!timelinePump.fallbackHistorical({ready:terrain.ready(sequence)}))return false;timelinePump.advance();return timelinePump.status().historicalFallback===null;};if(timelinePump?.status().historicalHold==='fallback'&&!fallback())return false;if(farCoverage)farShadowSuspended=advanceWebGpuFarShadow(farShadow,farCoverage,farShadowSuspended);const now=performance.now();if(historicalClock?.status().active)onSelectableChange();roster?.tick(now);workers?.tick(now);if(!preparedTerrain)crops?.tick();guardianAttack?.tick();settlements?.tick(now);sky?.update(camera,state);if(agricultureVfx?.prepare(camera)===false){if(!fallback()||agricultureVfx?.prepare(camera)===false)return false;}if(remoteCameraEnvelope)remoteEnvelope=remoteCameraEnvelope.begin();try{settlements?.prepare(camera);depthController?.afterPrepare({get needsSoftDepth(){return !!(agricultureVfx?.needsSoftDepth||settlements?.needsSoftDepth);},setSoftDepthEnabled(value){agricultureVfx?.setSoftDepthEnabled(value);settlements?.setSoftDepthEnabled(value);}});blessingVfx?.prepare(camera);if(waterReflection){waterReflection.render(renderer,scene,camera);waterReflectionFrames++;}crops?.startMainDraw();try{renderer.render(scene,camera);}finally{crops?.endMainDraw();}pipelineAdmission?.notifyShadowTargets();if(blessingVfx?.hasConfirmedGlowSources||blessingVfx?.hasVisibleParticles)blessingGlow?.render();return true;}finally{remoteCameraEnvelope?.end();}}
+  function renderScene({preparedTerrain=false,departingRoots=null}={}){if(closed)throw Error('World surface disposed');const fallback=()=>{const status=timelinePump?.status(),sequence=status?.historicalPending;if(!Number.isSafeInteger(sequence)||!timelinePump.fallbackHistorical({ready:terrain.ready(sequence)}))return false;timelinePump.advance();return timelinePump.status().historicalFallback===null;};if(timelinePump?.status().historicalHold==='fallback'&&!fallback())return false;if(farCoverage)farShadowSuspended=advanceWebGpuFarShadow(farShadow,farCoverage,farShadowSuspended);const now=performance.now();if(historicalClock?.status().active)onSelectableChange();roster?.tick(now);workers?.tick(now);if(!preparedTerrain)crops?.tick();guardianAttack?.tick();settlements?.tick(now);sky?.update(camera,state);if(agricultureVfx?.prepare(camera)===false){if(!fallback()||agricultureVfx?.prepare(camera)===false)return false;}if(remoteCameraEnvelope)remoteEnvelope=remoteCameraEnvelope.begin();
+   const hidden=departingRoots?.filter(root=>root.visible);
+   for(const root of hidden??[])root.visible=false;
+   try{settlements?.prepare(camera);depthController?.afterPrepare({get needsSoftDepth(){return !!(agricultureVfx?.needsSoftDepth||settlements?.needsSoftDepth);},setSoftDepthEnabled(value){agricultureVfx?.setSoftDepthEnabled(value);settlements?.setSoftDepthEnabled(value);}});blessingVfx?.prepare(camera);if(waterReflection){waterReflection.render(renderer,scene,camera);waterReflectionFrames++;}crops?.startMainDraw();try{renderer.render(scene,camera);}finally{crops?.endMainDraw();}pipelineAdmission?.notifyShadowTargets();if(blessingVfx?.hasConfirmedGlowSources||blessingVfx?.hasVisibleParticles)blessingGlow?.render();return true;}finally{for(const root of hidden??[])root.visible=true;remoteCameraEnvelope?.end();}}
   function retireRecoveredPose(){
    if(recoveredGuardian&&state.elapsed!==recoveredGuardian.proof.at)recoveredGuardian=null;
    if(!recoveredFall)return;

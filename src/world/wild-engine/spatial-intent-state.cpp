@@ -2149,7 +2149,7 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
        route.actor!=member.actor||route.generation!=member.generation||route.reservationBody!=member.body||
        !route.hasExecution||!route.gateReservations.empty()||!executionBindingCoherent(s,member.body,member.slot)||
        !member.binding||route.animalRouteBinding!=member.binding||!member.binding->source||
-       member.binding->source->target||c.end>=member.binding->actual.header[11])return false;
+       member.binding->source->target)return false;
   }
   return true;
 }
@@ -2246,7 +2246,9 @@ int stageCenterRuinWave(const SpatialWorldProposalInput& input,const SpatialStat
     const auto it=s.activeIntents.find(actor);
     if(it==s.activeIntents.end()||it->second.slot>=s.routeSlots.size())return -2;
     const auto& intent=it->second;
-    c.wave.push_back({actor,body,intent.slot,intent.generation,s.routeSlots[intent.slot].animalRouteBinding});
+    const auto& binding=s.routeSlots[intent.slot].animalRouteBinding;
+    if(!binding||binding->actual.header[11]<=s.effectiveTime)return -2;
+    c.wave.push_back({actor,body,intent.slot,intent.generation,binding});
   }
   if(c.wave.empty()||!centerRuinSourceCurrent(s,c))return -2;
   const int ok=spatialIntentStageWorld(input,&shape,1,true);

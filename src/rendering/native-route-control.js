@@ -434,14 +434,17 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       sameNativeWorldBoundary(preparingWorldBoundary,r.worldBoundary)&&actor.state===(r.kind===26||r.restore?6:1)&&sameCropSource(r,actor));
     const draft=()=>!!(live()&&encounterRetreatDraft&&sameNativeWorldBoundary(preparingWorldBoundary,r.worldBoundary)&&heldEncounterCropDraft(encounterRetreatDraft,r,actor));
     if(!current()&&!pending()&&!draft())throw Error('Animal crop preparation lacks its current native source');
+    const matchesCenterRuinProof=(record,proof)=>{
+      const own=record.cropBinding;
+      return own.attackId===proof.attackId&&own.assignmentSequence===proof.assignmentSequence&&
+        (sameNativeAnimalCropReference(r,proof.preparedReference)||record.recoveredCrop&&sameNativeAnimalCropReference(r,proof.reference))&&
+        sameNativeAnimalCropReference(own.reference,proof.reference)&&sameNativeAnimalCropReference(own.preparedReference,proof.preparedReference);
+    };
     return Object.freeze({reference:r,isCurrent:current,isPrepared:()=>current()||pending()||draft(),
-      matchesCenterRuinOwner(proof){
-        if(!current())return false;
-        const record=actor.current,own=record.cropBinding;
-        return own.attackId===proof.attackId&&own.assignmentSequence===proof.assignmentSequence&&
-          (sameNativeAnimalCropReference(r,proof.preparedReference)||
-            record.recoveredCrop&&sameNativeAnimalCropReference(r,proof.reference))&&
-          sameNativeAnimalCropReference(own.reference,proof.reference)&&sameNativeAnimalCropReference(own.preparedReference,proof.preparedReference);
+      matchesCenterRuinOwner:proof=>current()&&matchesCenterRuinProof(actor.current,proof),
+      matchesCenterRuinRetirement(proof,at,sequence){
+        return this.completedCohortRetreatAt(at)&&actor.revoked.revokedAt===at&&actor.revoked.revokedSequence>sequence&&
+          matchesCenterRuinProof(actor.revoked,proof);
       },
       isRevoked(){
         const record=actor?.revoked,proof=record?.cropBinding;
@@ -916,7 +919,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(movingHomeFlight)current.replacedCivilHome=oldHome;
       if(exhaustion)current.nativeEncounterExhaustion=Object.freeze({...exhaustion,first:Object.freeze({...exhaustion.first})});
       if(shieldStop){current.nativeShieldCropStop=shieldStop;current.nativeShieldCropPolygon=event.nativeShieldCropPolygon;}
-      current.revokedSequence=event.sequence;current.revokedState=Number.isInteger(event.state)?event.state:null;
+      current.revokedSequence=event.sequence;current.revokedAt=event.effectiveTime;current.revokedState=Number.isInteger(event.state)?event.state:null;
       if(actor){actor.revoked=current;actor.current=null;actor.proof=null;}
       current.safeUntil=Math.min(current.safeUntil,completedTaskHome?current.issuedStart.reference.endTime:completedStrollHome?current.issuedStroll.reference.endTime:completedFarmGoal||completedFarmCycle||completedFarmStroll?current.issuedFarmArrival.reference.endTime:event.effectiveTime,cancelledFarm?current.issuedFarmArrival.reference.endTime:Infinity);
       active.delete(event.actorId);counters.revoked++;
