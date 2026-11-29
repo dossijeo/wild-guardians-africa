@@ -46,16 +46,17 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    await graphics.client.whenFrameSettled();
    if(options.signal.aborted)throw new DOMException('Preparation cancelled','AbortError');
    const center=resources.nativeCenterRuin,start=center.boundary.effectiveTime,end=center.end;
-   const reference=(center.retreat??center.approach??center.strike).preparedReference;
-   const route=records.findLast(item=>item.kind===(center.strike?'animal-crop-strike':'animal-crop-route')&&item.committed&&
-    sameNativeAnimalCropReference(item.resources.reference,reference));
-   if(!route)throw Error('Center fixture has no matching animal rig');
+   const owners=[center.retreat??center.approach??center.strike,...(center.retreatPeers??[])];
+   const routes=owners.map(({preparedReference})=>records.findLast(item=>item.kind===(center.strike?'animal-crop-strike':'animal-crop-route')&&item.committed&&
+    sameNativeAnimalCropReference(item.resources.reference,preparedReference)));
+   if(routes.some(route=>!route))throw Error('Center fixture has no matching animal rig');
    const metadata={nativeWorldBoundary:center.boundary,preparedCenterRuin:record.preparedCenterRuin??center,
     clock:{...clock,elapsed:start,safeUntil:end,segments:[{start,end,rate:1,realDuration:end-start}]}};
    const home=center.home&&records.findLast(item=>item.kind==='home-route'&&item.committed);
    if(center.home&&!home)throw Error('Center fixture has no matching Home rig');
    const homeGroups=home?[...(record.omitClock==='Home'?[]:[home.homeGroup??graphics.group]),...(home.gateGroups??[])]:[];
-   const groups=[...(record.omitClock==='animal'?[]:[route.cropGroup]),...homeGroups,...(record.retainedGateGroups??[])];
+   const animalGroups=record.omitClock==='animal'?[]:routes.slice(0,record.omitClock==='retreat-peer'?-1:routes.length).map(route=>route.cropGroup);
+   const groups=[...animalGroups,...homeGroups,...(record.retainedGateGroups??[])];
    const packet=await prepareExistingGroup(graphics,groups,metadata,options.signal,record.beforeDraw);
    packet.presented.catch(()=>{});record.packet=packet;
    try{await onReady(record,options);}catch(error){packet.abort();throw error;}
@@ -212,8 +213,8 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   snapshot(){return JSON.parse(result.command({kind:'snapshot'}).snapshot);},
   advance(seconds=.05){return JSON.parse(result.command({kind:'advance',seconds,nightFastForward:false,steps:2}).snapshot);},
   drawCropCohort(){
-   const latest=records.findLast(record=>record.cropBinding),at=confirmed.elapsed;
-   const metadata={nativeWorldBoundary:latest.cropBinding.reference.worldBoundary,
+   const latest=records.findLast(record=>record.cropBinding||record.kind==='center-ruin'&&record.committed),at=confirmed.elapsed;
+   const metadata={nativeWorldBoundary:latest.cropBinding?.reference.worldBoundary??latest.commit.worldBoundary,
     clock:{...clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
    encodeExistingGroup(graphics,cropCohortGroups(),metadata);
    return graphics.client.endFrame(metadata);

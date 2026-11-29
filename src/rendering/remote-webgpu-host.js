@@ -1,6 +1,6 @@
 import {recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
 import {nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
-import {centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
+import {centerRuinAnimalOwners,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeRecoveryGroup,matchesRecoveredRuinMotorSamples,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter} from '../world/native-worker-route-recovery.js';
 import {recoveredGuardianPoseUniforms,submittedGuardianPose,submittedRecoveryPose} from './remote-recovery-pose.js';
 import {sameGuardianPendingRequest,sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
@@ -1372,6 +1372,20 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     return boundary;
   }
   function requireCenterRuinClocks(packet,bindings,ruin){
+    if(ruin?.retreatPeers){
+      const owners=centerRuinAnimalOwners(ruin),source=active?.admittedClockBindings.filter(b=>b.nativeAnimalCrop)??[];
+      const next=bindings.filter(b=>b.nativeAnimalCrop),matches=(binding,owner)=>
+        binding.semantic==='relative'&&binding.motionRecord?.matchesCenterRuinOwner(owner);
+      if(!active||!sameNativeWorldBoundary(frameBoundary(active),ruin.previous)||source.length!==next.length||
+         owners.some(owner=>!source.some(binding=>matches(binding,owner)))||source.some(old=>{
+           const replacement=next.find(b=>b.id===old.id&&b.byteOffset===old.byteOffset);
+           const oldBuffer=active.resourceSnapshot.get(old.id),newBuffer=packet.resourceSnapshot.get(old.id);
+           return !replacement||replacement.nativeClockKey!==old.nativeClockKey||replacement.resourceEnd!==old.resourceEnd||
+             !owners.some(owner=>matches(old,owner))||!sameNativeAnimalCropReference(old.nativeAnimalCrop,replacement.nativeAnimalCrop)||
+             oldBuffer!==newBuffer&&(!oldBuffer?.uniformSource||oldBuffer.uniformSource!==newBuffer?.uniformSource);
+         }))throw Error('Center ruin lacks its acquired wave retreat clocks');
+      return;
+    }
     const home=ruin?.home,refuge=ruin?.refuge,gateIds=home?.gateIds??ruin?.retainedGateIds;
     if(!gateIds&&!refuge)return;
     const animal=(home||refuge)&&(ruin.retreat??ruin.approach??ruin.strike);
@@ -2275,8 +2289,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 ruin.intent!==message.sequence||ruin.initialClock!==message.clockSequence)
                throw Error('Center ruin hold has another source');
              const relatives=quiescenceBindings().filter(binding=>binding.semantic==='relative'&&binding.nativeAnimalCrop);
-             const owner=ruin.retreat??ruin.approach??ruin.strike;
-             if(!relatives.length||relatives.some(binding=>!binding.motionRecord?.matchesCenterRuinOwner(owner)))
+             const owners=centerRuinAnimalOwners(ruin);
+             if(owners.some(owner=>!relatives.some(binding=>binding.motionRecord?.matchesCenterRuinOwner(owner)))||
+                relatives.some(binding=>!owners.some(owner=>binding.motionRecord?.matchesCenterRuinOwner(owner))))
                throw Error('Center ruin hold lost its animal route');
            }catch(error){intentControl.port.postMessage({...message,type:'intent-mutation-quiesced',accepted:false});throw error;}
            if(message.preparedIdleStrollStopTemplate)try{

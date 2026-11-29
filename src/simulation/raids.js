@@ -901,13 +901,14 @@ export function nativeCenterCollapseSite(state,animal){
 }
 // The collapsing center retains the impact that started its countdown even
 // after the animal acquires a different target and attack id.
-export function nativeCenterCollapseImpact(state,animal,center){
- if(!animal||center?.kind!=='center'||center.status!=='collapsing'||!(center.collapseRemaining>0)||
+export function nativeCenterCollapseImpact(state,animal,center,{ruined=false}={}){
+ if(!animal||center?.kind!=='center'||(ruined?center.status!=='ruined'||center.hp!==0:
+    center.status!=='collapsing'||!(center.collapseRemaining>0))||
     !state.structures.includes(center))return null;
  const threshold=collapseThreshold(center)+1e-9;
  const index=state.events.findLastIndex(event=>event.type==='StructureHit'&&event.animalId===animal.id&&
    event.targetId===center.id&&event.structureHit?.kind==='center'&&event.structureHit.previousHp>threshold&&
-   event.structureHit.hp===center.hp&&event.structureHit.hp<=threshold&&event.structureHit.maxHp===center.maxHp&&
+   (ruined||event.structureHit.hp===center.hp)&&event.structureHit.hp<=threshold&&event.structureHit.maxHp===center.maxHp&&
    event.structureHit.x===center.x&&event.structureHit.z===center.z);
  if(index<0)return null;
  const damage=state.events[index],hit=state.events[index+1],pose=hit?.presentation?.animal;
@@ -915,8 +916,12 @@ export function nativeCenterCollapseImpact(state,animal,center){
     !/^attack-[1-9]\d*$/.test(hit.attackId)||hit.presentation?.target?.kind!=='center'||hit.presentation.shield!==null||
     hit.simulationTime!==damage.simulationTime||hit.presentation.elapsed!==damage.simulationTime||
     !Number.isFinite(pose?.x)||!Number.isFinite(pose?.z)||pose.x!==damage.presentation?.x||pose.z!==damage.presentation?.z||
-    !(damage.simulationTime<=state.elapsed)||
-    Math.abs(damage.simulationTime+CENTER_COLLAPSE_SECONDS-state.elapsed-center.collapseRemaining)>1e-7)return null;
+    !(damage.simulationTime<=state.elapsed))return null;
+ const end=damage.simulationTime+CENTER_COLLAPSE_SECONDS;
+ if(ruined?!state.events.some(event=>event.type==='StructureRuined'&&event.targetId===center.id&&event.structureKind==='center'&&
+    event.presentation?.x===center.x&&event.presentation?.z===center.z&&event.simulationTime>=end-1e-7&&
+    event.simulationTime<=Math.min(end+.020000001,state.elapsed)):
+    Math.abs(end-state.elapsed-center.collapseRemaining)>1e-7)return null;
  return hit;
 }
 export function nativeShelteredCenterActor(state,animal){
@@ -937,19 +942,38 @@ export function nativeShelteredCenterActor(state,animal){
 export function nativeShelteredSavannaCropRaid(state,animal){
  return state.biome==='sabana'&&state.raid?.daytime===false&&nativeShelteredCenterActor(state,animal);
 }
-export function nativeShelteredSavannaCropWave(state){
+function nativeShelteredWaveProfile(state){
  const {raid,structures,workers,spells}=state;
  return state.biome==='sabana'&&raid?.daytime===false&&raid.pressureFacts?.introductory===false&&
    raid.animals.length>1&&raid.waves?.length===1&&!raid.pendingWavePlan&&spells.length===0&&
-   structures.length===1&&structures[0].kind==='center'&&operational(structures[0])&&
+   structures.length===1&&structures[0].kind==='center'&&
    workers.every(w=>w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission&&!w.incapacitated&&!w.hits)&&
    raid.animals.every(a=>['warthog','hyena'].includes(a.species)&&!a.magicDown&&
      !(a.magicStunUntil>state.elapsed)&&!a.magicImpact);
 }
+export function nativeWaveCenterCollapseImpact(state,center){
+ if(!center||center!==state.structures[0]||!nativeShelteredWaveProfile(state)||
+    !['collapsing','ruined'].includes(center.status)||state.raid.animals.some(animal=>animal.hitsRemaining!==0))return null;
+ for(const animal of state.raid.animals){
+  const hit=nativeCenterCollapseImpact(state,animal,center,{ruined:center.status==='ruined'});
+  if(hit?.attackId===animal.attackId&&animal.hitApplied)return hit;
+ }
+ return null;
+}
+export function nativeShelteredSavannaCropWave(state){
+ return nativeShelteredWaveProfile(state)&&(operational(state.structures[0])||!!nativeWaveCenterCollapseImpact(state,state.structures[0]));
+}
 export function nativeShelteredWaveCenter(state,target){
- return nativeShelteredSavannaCropWave(state)&&target===state.structures[0]&&
-   target.hp-state.raid.animals.reduce((damage,animal)=>damage+(animal.status==='gone'?0:
-     animalStructureDamage(animal)*animal.hitsRemaining),0)>collapseThreshold(target)+1e-9;
+ if(!nativeShelteredWaveProfile(state)||target!==state.structures[0]||!operational(target))return false;
+ let budget=0,smallest=Infinity;
+ for(const animal of state.raid.animals){
+  if(animal.status==='gone'||animal.hitsRemaining===0)continue;
+  const damage=animalStructureDamage(animal);
+  budget+=damage*animal.hitsRemaining;
+  smallest=Math.min(smallest,damage);
+ }
+ // The center may fall once every animal has exhausted its budget.
+ return budget===0||target.hp-budget+smallest>collapseThreshold(target)+1e-9;
 }
 export function nativeShelteredCropCenterSuccessor(state,animal){
  return (nativeShelteredWaveCenter(state,state.structures[0])&&state.raid.animals.includes(animal)||

@@ -523,11 +523,16 @@ struct PendingHomeArrivalDraft {
 };
 struct PendingBarrierProposal {
   struct CenterCollapse {
+    struct WaveRetreat {
+      uint64_t actor,body,slot,generation;
+      std::shared_ptr<const NativeAnimalRouteBinding> binding;
+    };
     uint64_t actor,body,slot,generation,assignment,routeTicket;
     double end;
     std::shared_ptr<const NativeAnimalRouteBinding> binding;
     std::shared_ptr<const NativeAnimalStrike> strike;
     std::shared_ptr<const NativeHomeRouteBinding> home;
+    std::vector<WaveRetreat> wave;
   };
   std::optional<CenterCollapse> centerCollapse;
   std::optional<NativeAnimalStrike> animalStrike;
@@ -2129,10 +2134,30 @@ static const RouteSlot* centerRuinHomeRoute(const IntentState& s,const PendingBa
   const auto& route=s.routeSlots[worker->second.slot];
   return route.homeBinding==c.home?&route:nullptr;
 }
+static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierProposal::CenterCollapse& c){
+  const size_t count=c.wave.size();
+  if(!count||count!=s.liveAnimalWaveBodies.size()||count!=s.activeIntents.size()||
+     count!=s.reservedBodies.size()||count!=size_t(spatial_body_count())||!s.gates.empty())return false;
+  for(const auto& member:c.wave){
+    const auto owner=s.liveAnimalWaveBodies.find(member.actor);
+    const auto found=s.activeIntents.find(member.actor);
+    if(owner==s.liveAnimalWaveBodies.end()||owner->second!=member.body||found==s.activeIntents.end()||
+       member.slot>=s.routeSlots.size())return false;
+    const auto& intent=found->second;
+    const auto& route=s.routeSlots[member.slot];
+    if(!intent.retreat||intent.animalStrike||intent.slot!=member.slot||intent.generation!=member.generation||
+       route.actor!=member.actor||route.generation!=member.generation||route.reservationBody!=member.body||
+       !route.hasExecution||!route.gateReservations.empty()||!executionBindingCoherent(s,member.body,member.slot)||
+       !member.binding||route.animalRouteBinding!=member.binding||!member.binding->source||
+       member.binding->source->target||c.end>=member.binding->actual.header[11])return false;
+  }
+  return true;
+}
 static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::CenterCollapse& c){
+  if(s.gateMotionProposal.pending||!s.executionEnabled||s.clockPaused||!s.causalClock)return false;
+  if(!c.wave.empty())return centerRuinWaveCurrent(s,c);
   const size_t bodies=c.home?2:1;
-  if(s.activeIntents.size()!=bodies||spatial_body_count()!=bodies||s.gateMotionProposal.pending||
-     !s.executionEnabled||s.clockPaused||!s.causalClock)return false;
+  if(s.activeIntents.size()!=bodies||spatial_body_count()!=bodies)return false;
   const auto* home=centerRuinHomeRoute(s,c);
   if(c.home&&!home)return false;
   for(const auto& [id,gate]:s.gates){
@@ -2213,6 +2238,21 @@ int stageCenterRuinStrike(const SpatialWorldProposalInput& input,const SpatialSt
   if(ok==1)s.barrierProposal.centerCollapse=c;
   return ok;
 }
+int stageCenterRuinWave(const SpatialWorldProposalInput& input,const SpatialStaticMutation& shape,double end){
+  auto& s=state();
+  if(!std::isfinite(end)||end<=s.effectiveTime||end>s.effectiveTime+.020000001)return -1;
+  PendingBarrierProposal::CenterCollapse c{};c.end=end;
+  for(const auto& [actor,body]:s.liveAnimalWaveBodies){
+    const auto it=s.activeIntents.find(actor);
+    if(it==s.activeIntents.end()||it->second.slot>=s.routeSlots.size())return -2;
+    const auto& intent=it->second;
+    c.wave.push_back({actor,body,intent.slot,intent.generation,s.routeSlots[intent.slot].animalRouteBinding});
+  }
+  if(c.wave.empty()||!centerRuinSourceCurrent(s,c))return -2;
+  const int ok=spatialIntentStageWorld(input,&shape,1,true);
+  if(ok==1)s.barrierProposal.centerCollapse=std::move(c);
+  return ok;
+}
 int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalInput& out){
   auto& s=state();auto& p=s.barrierProposal;
   if(!p.pending||!p.centerCollapse||p.kind!=4||session!=p.session||ticket!=p.ticket)return -1;
@@ -2221,7 +2261,14 @@ int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalI
      s.clockIntentSequence!=p.intents||s.intentSequence!=p.intents||s.sequence!=p.facts||s.gateRevision!=p.gates||
      s.residencyPinRevision!=p.reservations||executionWorldStamp()!=p.world||!centerRuinSourceCurrent(s,c))return -2;
   uint64_t moved=0;
-  if(!c.strike){
+  if(!c.wave.empty()){
+    for(const auto& member:c.wave){
+      const auto& route=s.routeSlots[member.slot];
+      const auto start=sampleRouteTiming(route,p.at),expected=sampleRouteTiming(route,end);
+      if(route.executionPose!=expected)return -2;
+      moved+=(start[0]!=expected[0]||start[1]!=expected[1])?1:0;
+    }
+  }else if(!c.strike){
     const auto& route=s.routeSlots[c.slot];
     const auto start=sampleRouteTiming(route,p.at),expected=sampleRouteTiming(route,end);
     if(route.executionPose!=expected)return -2;

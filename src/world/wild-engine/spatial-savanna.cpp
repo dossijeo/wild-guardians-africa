@@ -3205,13 +3205,14 @@ int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captur
 }
 // This removal is authorized only for the resident center's exact footprint.
 static int stageCenterRuinResources(int center,int polygon,double actor,double body,double slot,
-    double generation,double assignment,double resourceTicket,double attackId,double end){
+    double generation,double assignment,double resourceTicket,double attackId,double end,bool wave=false){
   const auto it=polygonIndex().byId.find(polygon);
   if(center<=0||it==polygonIndex().byId.end()||it->second.workCenter!=center||it->second.passMask!=0||
      worldProposalFloatInput.empty()||it->second.xy!=worldProposalFloatInput)return -2;
   const SpatialWorldProposalInput input{4,0,{}, {polygon}};
   const auto shape=polygonMutation(it->second);
-  const int ok=attackId==0?stageCenterRuin(input,shape,center,actor,body,slot,generation,assignment,resourceTicket,end):
+  const int ok=wave?stageCenterRuinWave(input,shape,end):
+    attackId==0?stageCenterRuin(input,shape,center,actor,body,slot,generation,assignment,resourceTicket,end):
     stageCenterRuinStrike(input,shape,center,actor,body,assignment,resourceTicket,attackId,end);
   if(ok!=1)return ok;
   std::array<double,6> id{};if(spatialIntentWorldProposalSnapshot(id)!=1)return -2;
@@ -3227,6 +3228,9 @@ EMSCRIPTEN_KEEPALIVE int spatial_center_ruin_stage_strike(int center,int polygon
     double assignment,double strikeTicket,double attackId,double end){
   if(!(attackId>0))return -1;
   return stageCenterRuinResources(center,polygon,actor,body,0,0,assignment,strikeTicket,attackId,end);
+}
+EMSCRIPTEN_KEEPALIVE int spatial_center_ruin_stage_wave(int center,int polygon,double end){
+  return stageCenterRuinResources(center,polygon,0,0,0,0,0,0,0,end,true);
 }
 EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_stage(int kind,int mode,int floatCount,int intCount){return stageWorldProposal(kind,mode,floatCount,intCount,false);}
 EMSCRIPTEN_KEEPALIVE int spatial_shield_crop_stage_resources(int count,double actor,double body,double slot,double generation,double assignment,double routeTicket){

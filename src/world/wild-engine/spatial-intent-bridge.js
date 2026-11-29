@@ -2337,8 +2337,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     },prepareResources,signal,protocol);
   }
 
-  function prepareNativeCenterRuin(center,end){
-    const state=owningState,actor=state?.raid?.animals[0],strike=actor?.status==='attacking';
+  function prepareNativeCenterRuin(center,end,{wave=false}={}){
+    const state=owningState;
+    const members=wave?state.raid.animals.filter(animal=>animal.status!=='gone')
+      .sort((a,b)=>numericId(a.id)-numericId(b.id)):null;
+    const actor=wave?members[0]:state?.raid?.animals[0],strike=actor?.status==='attacking';
+    const waveRoutes=members?.map(animal=>acquiredAnimals.get(numericId(animal.id)));
     const flight=actor&&nativeRaidFlightMember(state,actor),home=flight&&nativeHomeRouteBinding(flight.id);
     const route=actor&&acquiredAnimals.get(numericId(actor.id)),ref=route?.reference;
     const prior=nativeWorldBoundary(),retainedGateIds=committedGateMotion&&
@@ -2353,9 +2357,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
        actor.targetId!==center.id&&nativeAnimalCropStrikeExecution(actor.id,{sharedCut:!!retainedGateIds,flightWorker:flight}))||
        flight&&(!home||retainedGateIds)||
        !state.structures.includes(center)||center.status!=='collapsing'||
-       !retainedGateIds&&!retired&&!sameNativeWorldBoundary(ref.worldBoundary,prior)||
-       typeof (strike?wasm.spatial_center_ruin_stage_strike:wasm.spatial_center_ruin_stage)!=='function')
+       !wave&&!retainedGateIds&&!retired&&!sameNativeWorldBoundary(ref.worldBoundary,prior)||
+       typeof (wave?wasm.spatial_center_ruin_stage_wave:strike?wasm.spatial_center_ruin_stage_strike:wasm.spatial_center_ruin_stage)!=='function')
       throw Error('Center ruin requires an acquired animal route');
+    if(wave&&(!members.length||!members.every((animal,i)=>{
+      const ref=waveRoutes[i]?.reference;
+      return animal.status==='retreating'&&ref?.kind===26&&ref.purpose==='retreat'&&end<ref.endTime&&nativeRecoveryCovers(prior,ref.worldBoundary);
+    })))throw Error('Center ruin requires every acquired wave retreat');
     if(!retainedGateIds&&state.structures.some(gate=>{
       if(!gate.gate||gate.status==='ruined')return false;
       if(home?.gateIds.includes(numericId(gate.id)))return false;
@@ -2365,6 +2373,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     }))throw Error('Center ruin requires its acquired motor programs');
     const handle=strike?null:routeHandle(ref.worldBoundary.nativeSession,ref.slot,ref.generation);
     const currentRoute=()=>{
+      if(wave)return state.raid?.animals.filter(animal=>animal.status!=='gone').length===members.length&&
+        members.every((animal,i)=>{
+          const proof=waveRoutes[i],ref=proof.reference,q=nativeAnimalRouteBinding(animal.id);
+          return animal.status==='retreating'&&acquiredAnimals.get(ref.actorId)===proof&&q?.purpose==='retreat'&&
+            q.actorId===ref.actorId&&q.bodyId===ref.bodyId&&q.assignmentSequence===proof.assignmentSequence&&
+            q.routeHandle.slot===ref.slot&&q.routeHandle.generation===ref.generation&&
+            sameNativeWorldBoundary(q.worldBoundary,ref.worldBoundary)&&sameNativeWorldBoundary(q.preparedWorldBoundary,proof.preparedReference.worldBoundary);
+        });
       if(home&&(!sameNativeHomeRouteAttestation(home,nativeHomeRouteBinding(flight.id))||
           nativeHomeRouteExecution(flight.id)?.executedThrough!==state.elapsed))return false;
       if(retired&&!sameNativeHomeArrivalAttestation(retired,currentRefuge()))return false;
@@ -2383,7 +2399,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const input=wasm.spatial_world_proposal_float_ptr(footprint.length);
     if(!input)throw Error('Center ruin footprint storage unavailable');
     new Float32Array(wasm.memory.buffer,input,footprint.length).set(footprint);
-    const centerId=numericId(center.id),staged=strike?
+    const centerId=numericId(center.id),staged=wave?wasm.spatial_center_ruin_stage_wave(centerId,polygon,end):strike?
       wasm.spatial_center_ruin_stage_strike(centerId,polygon,ref.actorId,ref.bodyId,route.assignmentSequence,ref.worldBoundary.ticket,route.attackId,end):
       wasm.spatial_center_ruin_stage(centerId,polygon,ref.actorId,ref.bodyId,ref.slot,ref.generation,route.assignmentSequence,ref.worldBoundary.ticket,end);
     if(staged!==1)throw Error('Center ruin could not reserve its native substep');
@@ -2395,7 +2411,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     try{
       if(sid!==prior.nativeSession||at!==state.elapsed||kind!==4)throw Error('Reserved center ruin ticket differs from authority');
       const source=centerSource({boundary,previous:prior,[strike?'strike':retreat?'retreat':'approach']:route,initialClock,intent,center:center.id,polygon,end,
-        ...(home?{home}:{}),...(retired?{refuge:retired}:{}),...(retainedGateIds?{retainedGateIds}:{}),footprint,revisions:header().slice(6)});
+        ...(wave?{retreatPeers:waveRoutes.slice(1)}:{}),...(home?{home}:{}),...(retired?{refuge:retired}:{}),...(retainedGateIds?{retainedGateIds}:{}),footprint,revisions:header().slice(6)});
       const resources=Object.freeze({kind:'native-center-ruin-proposal',version:1,worldBoundary:boundary,nativeCenterRuin:source});
       const valid=()=>!proof&&adoption.valid()&&currentRoute()&&state.elapsed===at&&sameNativeWorldBoundary(prior,nativeWorldBoundary())&&
         wasm.nav_intent_barrier_proposal_ticket()===1&&ticketRow().every((value,index)=>value===[sid,ticket,intent,at,initialClock,kind][index]);
@@ -2421,6 +2437,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
           if(published.kind!==4||published.chunks.length||published.removed.length)throw Error('Center ruin unexpectedly changed terrain');
           const committed=Object.freeze({...published,phase:'committed',worldBoundary:proof.acquired,nativeCenterRuin:proof});
           committedCenterRuin=proof;
+          if(wave)cropWaveWorld={raid:state.raid,boundary:proof.acquired};
           onNativeWorldResources?.(committed);
           return {worldBoundary:proof.acquired,resources:committed,nativeCenterRuin:proof};
         }};

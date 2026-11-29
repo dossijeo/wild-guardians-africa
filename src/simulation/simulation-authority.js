@@ -61,7 +61,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {sameCenter} from '../world/native-center-ruin-source.js';
-import {assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
+import {assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {occupiedEligibleGroup} from './raid-contention.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
@@ -545,7 +545,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function prepareShelteredRaidWave(event){
    if(!qualifyAnimalCrop||!nativeWorkerLifecycle||!nativeBodies||!civilShieldPhysicsAvailable()||
-      !nativeShelteredSavannaCropWave(game)||activeCropWave===game.raid.animals||
+      !nativeShelteredSavannaCropWave(game)||!operational(game.structures[0])||activeCropWave===game.raid.animals||
       session.core.wasm.spatial_body_count()!==0||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return;
    const {raid}=game,{animals}=raid,facts=event.raidFacts;
    const spawn=Number(event.id.slice(6));
@@ -1102,17 +1102,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return nativeProduction.quiesce({cancelHomeArrival:peer.id}).then(receipt=>nativeProduction.resume(receipt,{deferWake:true}));
   }
   async function prepareCenterRuin(center,span,advanceSubstep){
-    const animal=game.raid?.animals[0],impact=nativeCenterCollapseImpact(game,animal,center);
-    const peer=animal&&planner.nativeRaidFlightMember(game,animal);
+    const wave=!!game.raid&&game.raid.animals===activeCropWave;
+    const animal=game.raid?.animals[0],readImpact=()=>wave?nativeWaveCenterCollapseImpact(game,center):nativeCenterCollapseImpact(game,animal,center);
+    const impact=readImpact(),peer=!wave&&animal&&planner.nativeRaidFlightMember(game,animal);
     const flight=peer?.nativeRouteAdmission==='native-home'?peer:null;
     const eligible=()=>impact&&!closed&&!shieldAdvance&&!nativeStructurePreparation&&nativeProduction&&nativeResourcePreparation&&
       civilShieldPhysicsAvailable()&&game.workers.every(worker=>worker===flight?planner.nativeRaidFlightMember(game,animal)===worker&&
         planner.nativeHomeRouteExecution(worker.id)?.executedThrough===game.elapsed:planner.nativeWorkerHomeInactive(worker.id))&&
-      nativeCenterCollapseImpact(game,animal,center)===impact&&
-      center.kind==='center'&&center.status==='collapsing'&&game.raid?.animals.length===1&&game.raid.animals[0]===animal&&
+      readImpact()===impact&&center.kind==='center'&&center.status==='collapsing'&&
+      (wave?game.raid.animals===activeCropWave:game.raid?.animals.length===1&&game.raid.animals[0]===animal&&
       (animal.status==='retreating'||['walking','attacking'].includes(animal.status)&&animal.targetId&&animal.targetId!==center.id)&&
       (nativeCenterAttackCohort(game,flight)||
-        !flight&&game.structures[0]===center&&nativeShelteredCenterActor(game,animal))&&
+        !flight&&game.structures[0]===center&&nativeShelteredCenterActor(game,animal)))&&
       nativeCropCohortCurrent(game,planner)&&
       !game.spells.some(spell=>spell.remaining>1e-9&&spell.remaining<span);
     if(centerRuinAdvance||!eligible())throw Error('Native center ruin requires a certified animal route substep');
@@ -1136,7 +1137,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!current())throw Error('Native center ruin source changed');
       // Quiescing can finish pending motion. Its acquired program must be
       // published before Surface can adopt it and prepare the next world.
-      const motion=nativeProduction.unpublishedAnimalMotion(animal.id,sequence);
+      const motion=(wave?game.raid.animals:[animal]).map(actor=>nativeProduction.unpublishedAnimalMotion(actor.id,sequence)).find(Boolean);
       const ref=motion?.reference;
       if(ref&&['center','retreat'].includes(ref.purpose)){
         return {version:1,kind:ref.kind,actorId:ref.actorId,worldBoundary:ref.worldBoundary,
@@ -1145,7 +1146,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       // Cold readmission can leave a worker planning notice for the next tick.
       // Freeze the removal only after applying changes from the current cut.
       planner.flushTaskEvents();
-      draft=planner.prepareNativeCenterRuin(center,end);
+      draft=planner.prepareNativeCenterRuin(center,end,{wave});
       const {resources}=draft,source=resources.nativeCenterRuin;
       owner.uncommitted={at,worldBoundary:source.previous,source};
       prepared=await owner.resources.prepareNativeGateResources(resources,{signal,minSequence:sequence});
@@ -2477,7 +2478,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const movingCanyon=game.biome==='gran-canon'&&nativeMovingHomeCenterRaid(game,animal);
      const singleCenterRaid=nativeWorkerLifecycle&&(nativeInlandCenterBiome(game.biome)||movingCanyon)&&game.structures.length===1;
      const shelteredCenter=nativeWorkerLifecycle&&['manglares','gran-canon'].includes(game.biome)&&nativeShelteredCenterActor(game,animal);
-     if(nativeBodies&&(qualifyAnimalCrop||restoredCenter||ordinaryCenter||singleCenterRaid||shelteredCenter))
+     if(nativeBodies&&(qualifyAnimalCrop||restoredCenter||ordinaryCenter||singleCenterRaid||shelteredCenter||
+        game.raid&&game.raid.animals===activeCropWave))
        options.prepareCenterRuin=prepareCenterRuin;
      if(nativeBodies&&(mixedFlight||savedFlight)&&game.raid)options.settleHomeBeforeCenterSuccessor=settleHomeBeforeCenterSuccessor;
      if(qualifyRaidEncounter&&qualifyFarmFlee&&qualifyAnimalCrop&&nativeBodies)options.prepareEncounterDraft=prepareEncounterDraft;

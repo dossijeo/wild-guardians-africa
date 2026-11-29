@@ -397,6 +397,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     if(requiresDirect?!direct:!sameNativeWorldBoundary(next,admitted?.nativeWorldBoundary)&&!direct)throw Error('Live native terrain did not consume its prepared proposal');
     const ruin=nativeGateProposal?.acquiredWorld?.centerRuin;
     let reference=direct?(ruin?.retreat??ruin?.strike)?.reference:null;
+    if(direct&&ruin?.retreatPeers&&state.raid)cohortCropWorld={raidId:state.raid.id,boundary:next};
     if(message.nativeWorldResources?.length===1&&message.nativeWorldResources[0].kind===6){
      // This terrain proposal already retained the admitted roster and its support.
      reference=currentTerminalCrop();

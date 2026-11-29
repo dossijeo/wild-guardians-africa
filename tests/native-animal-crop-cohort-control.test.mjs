@@ -18,6 +18,7 @@ import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-int
 import {copyNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 import {createNativeIntentControlPublication} from '../src/simulation/native-intent-control-publication.js';
 import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
+import {centerRuinAnimalOwners,centerSource} from '../src/world/native-center-ruin-source.js';
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url));
 const seed712Wave = () => deserialize(gunzipSync(read('tests/fixtures/sabana712-d6-native-multi-reservation.json.gz')).toString());
@@ -190,6 +191,105 @@ test('a native wave shares the surviving center without sharing bodies or attack
   await assertCenterWaveRecovery(t,disk);
   await assertColdCenterWaiters(t,waitingDisk);
 });
+
+for(const omitPeer of [false,true])test(omitPeer?'the shared center ruin rejects a frame missing a retreat peer':
+  'the final blow ruins the shared center while the native wave retains every retreat',async t=>{
+  const state=liveWave();
+  for(const plant of state.plants)plant.alive=false;
+  state.structures[0].hp=558;
+  const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,
+    qualifyAnimalCrop:true,drawCropCohort:true,onPrepare(record){
+      if(omitPeer&&record.kind==='center-ruin')record.omitClock='retreat-peer';
+    }});
+  const step={kind:'advance',seconds:.10,steps:2,nightFastForward:false};
+  const hits=[],ruins=[],departures=[];
+  let game=state,frame=null,disk;
+  try{
+    for(let i=0;i<1900;i++){
+      const advance=run.command(step);
+      if(omitPeer&&advance instanceof Promise){
+        let settled=false;
+        void advance.finally(()=>{settled=true;}).catch(()=>{});
+        await untilProduction(run,()=>settled||run.errors.length>0);
+        if(run.errors.length)throw run.errors[0];
+      }
+      const result=await withDraw(run,advance);
+      game=JSON.parse(result.snapshot);
+      if(!omitPeer&&!disk&&game.structures[0].hp===138&&game.raid?.animals.some(animal=>animal.status==='attacking')){
+        const save=createWorkerSaveCoordinator({runtime:{submit:command=>withDraw(run,run.command(command))},
+          repository:{async save(value){disk=serialize(value);}},slotId:state.slotId,checkpointPolicy:{nativeAuthority:true}});
+        assert.equal((await save.request()).saved,true);
+      }
+      hits.push(...result.events.filter(event=>event.type==='AnimalLogicalHit'));
+      ruins.push(...result.events.filter(event=>event.type==='StructureRuined'));
+      departures.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      await run.present();
+      assert.deepEqual(run.faults,[]);
+      const removal=run.records.find(record=>record.kind==='center-ruin'&&record.committed);
+      if(!frame&&removal){
+        await withDraw(run,removal.packet.presented);
+        frame=run.host.inspect().nativeRouteFrame;
+      }
+      if(result.events.some(event=>event.type==='RaidEnded'))break;
+    }
+    assert(!omitPeer,'A frame missing a retreat peer must fail');
+    const [removal,other]=run.records.filter(record=>record.kind==='center-ruin');
+    assert(removal?.committed&&frame);assert.equal(other,undefined);
+    const source=removal.resources.nativeCenterRuin,owners=centerRuinAnimalOwners(source);
+    assert(owners.length>=2);
+    assert.throws(()=>centerSource({...source,retreatPeers:[source.retreat]}),/Duplicate center removal retreat owner/);
+    assert.deepEqual(hits.length,21);assert.equal(new Set(hits.map(hit=>hit.attackId)).size,21);
+    assert.equal(ruins.length,1);assert.equal(ruins[0].targetId,source.center);
+    assert(hits.at(-1).simulationTime<ruins[0].simulationTime);
+    assert.equal(ruins[0].simulationTime,source.end);
+    assert.equal(removal.commit.nativeCenterRuin.polygon,source.polygon);
+    assert.equal(removal.commit.nativeCenterRuin.revisions[1],source.revisions[1]+1);
+    assert.deepEqual(frame.worldBoundary,removal.commit.worldBoundary);
+    assert.deepEqual(frame.bindings.map(row=>row.nativeAnimalCrop.bodyId).sort((a,b)=>a-b),
+      owners.map(row=>row.reference.bodyId).sort((a,b)=>a-b));
+    assert.equal(new Set(departures.map(event=>event.actorId)).size,8);
+    assert.equal(game.raid,null);assert.equal(game.structures[0].status,'ruined');assert.equal(game.structures[0].hp,0);
+    await withDraw(run,run.drawCropCohort());
+    assert.deepEqual(run.host.inspect().nativeRouteFrame.bindings,[]);
+    assert.deepEqual(run.errors,[]);
+    t.diagnostic(JSON.stringify({hitAt:hits.at(-1).simulationTime,ruinAt:source.end,ticket:source.boundary.ticket,
+      frame:frame.sequence,owners:owners.map(q=>[q.reference.actorId,q.reference.bodyId,q.assignmentSequence]),
+      endedAt:game.elapsed,departures:departures.length}));
+  }catch(error){
+    if(!omitPeer)throw error;
+    assert.match(error.message,/Center ruin lacks its acquired wave retreat clocks/);
+    const [removal]=run.records.filter(record=>record.kind==='center-ruin');
+    assert(removal?.resources.nativeCenterRuin.retreatPeers.length>0);
+    assert.equal(removal.committed,false);assert.deepEqual(ruins,[]);
+    assert.equal(game.structures[0].status,'collapsing');assert.equal(game.structures[0].hp,117);
+  }finally{await run.close();}
+  if(!omitPeer)await verifySharedRuinReload(disk,step);
+});
+
+async function verifySharedRuinReload(disk,step){
+  assert(disk,'Expected a public save before the final strike');
+  const state=deserialize(disk),strike=state.workerNativeAuthorityCheckpoint.cropWave.actors.find(row=>row.mode==='strike');
+  assert(strike);
+  const run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(disk),drawCropCohort:true});
+  const hits=[],ruins=[];
+  try{
+    for(let i=0;i<600;i++){
+      const result=await withDraw(run,run.command(step));
+      hits.push(...result.events.filter(event=>event.type==='AnimalLogicalHit'));
+      ruins.push(...result.events.filter(event=>event.type==='StructureRuined'));
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      await run.present();
+      if(result.events.some(event=>event.type==='RaidEnded'))break;
+    }
+    const [record]=run.records.filter(record=>record.kind==='center-ruin');
+    assert(record?.committed&&record.resources.nativeCenterRuin.retreatPeers.length>0);
+    assert.deepEqual(hits.map(hit=>hit.attackId),['attack-'+strike.attackId]);
+    assert.deepEqual(ruins.map(event=>event.simulationTime),[record.commit.worldBoundary.effectiveTime]);
+    assert.equal(run.snapshot().raid,null);
+    assert.deepEqual(run.faults,[]);assert.deepEqual(run.errors,[]);
+  }finally{await run.close();}
+}
 
 test('the native animal sweep proves the raised center bank and still rejects the river',()=>{
   const state=liveWave(),loaded=new Map();
