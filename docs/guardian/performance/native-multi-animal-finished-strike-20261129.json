@@ -284,6 +284,11 @@
       "remaining": {"5062": "pending Retreat", "5065": "pending approach to plant-4434 with two hits left", "5067": "pending Retreat"},
       "repeatedRunFailure": "A separate run reached Invalid or unsafe native mutation quiescence boundary during a later admission. The rejected guard operand was not recorded. The complete wave is not qualified."
     },
+    "liveSave": {
+      "baseFailure": "The active wave advertised saveAvailable without a restorable wave owner in its checkpoint.",
+      "result": "Public save stays disabled during this qualified wave until a multi-actor checkpoint can preserve its owners. The original legacy load is covered independently.",
+      "focusedRegressionPassed": 9
+    },
     "regression": {"passed": 137, "failed": 0, "skipped": 0, "separateFinalRigTestsPassed": 2, "productionBuild": "passed"},
     "evidenceSHA256": {
       "authority-base.tap": "c1ca94d8909790507caa282eb946cffc7e9387700c6241dee3853de0b6ea9cd6",
@@ -294,7 +299,9 @@
       "authority-hyena-roster-base.tap": "3c58c2ae9971b09f032039c162fe435c1850018614e11fcfbd100bc3089fc3a6",
       "authority-hyena-roster.tap": "fa4f65bdf8c5482ee0e115b6ce71a9d6e7ec7590bf7284f67efbc0ff703ec3c1",
       "authority-impact-final.tap": "af69913e279c8d086f0986b41046c6814551d69af5dbfd77d0698fa1514bfbaf",
-      "authority-build.log": "c0a66b757f9becb63f570d7f0f7350ccacc55eb4f34bdfd0cff232b58cef67ae"
+      "authority-build.log": "c0a66b757f9becb63f570d7f0f7350ccacc55eb4f34bdfd0cff232b58cef67ae",
+      "authority-live-save-base.tap": "a2044a136576d37aa0d6ac9987e9530fc717719cabb3b036b59ca69d6b07dd43",
+      "authority-live-save-final.tap": "e0366bffeae4acc2fb787de6013260f9a08167159b227d7b8fa4d43e0afbf783"
     }
   },
   "remaining": "The qualified authority can now restore and advance the saved crop wave with per-actor graphical admission. Traffic arbitration of the remaining three bodies, replacement of a retired peer before another acquisition, in-wave recovery, default activation and physical visual qualification are open."

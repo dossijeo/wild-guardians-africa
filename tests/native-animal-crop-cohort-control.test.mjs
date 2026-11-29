@@ -55,6 +55,8 @@ test('authority moves the saved Sabana wave only after each actor acquires Draw'
       if(animal.id===first)assert(animal.motionPhase>saved.motionPhase);
       else assert.deepEqual(poses([animal]),poses([saved]));
     }
+    const checkpoint=run.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+    assert.equal(checkpoint.saveAvailable,false,'a moving wave must not advertise a restorable public checkpoint');
     assert.deepEqual(run.faults,[]);
   }finally{deliver?.();await run.close();}
 });

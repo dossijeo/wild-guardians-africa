@@ -696,7 +696,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    }
    return {home,gates,gateIds,...(strike&&owners?{strike}:{})};
   }
-  function saveAvailable(refugeReturn=refugeReturnCheckpoint(),flight=null){return !nativeGuardianImpact&&!game.pauses.includes('campaign-cinematic')&&(!savedEncounter||!!nativeBodies)&&
+  function saveAvailable(refugeReturn=refugeReturnCheckpoint(),flight=null){return !(savedCropWave&&game.raid?.animals===savedCropWave)&&
+    !nativeGuardianImpact&&!game.pauses.includes('campaign-cinematic')&&(!savedEncounter||!!nativeBodies)&&
     !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight)&&confirmedStateSaveAvailable(game,{allowNativeRaidFlight:!!flight,allowNativeFarmStop:!!flight?.farmStop});}
   function nativeAnimalCheckpointState(refugeReturn,flight){
    const animal=game.raid?.animals[0];
