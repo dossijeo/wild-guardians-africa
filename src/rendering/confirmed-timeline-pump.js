@@ -116,6 +116,11 @@ export function createConfirmedTimelinePump({stream,maxBoundaries=8,onPreview=nu
   awaitingReplacement=true;
   return true;
  },
+ beginOrdinaryContinuation(){
+  if(closed||pending||eventRun)return false;
+  awaitingReplacement=true;
+  return true;
+ },
  finishOrdinaryContinuation(){awaitingReplacement=false;},
  sealPreparedInterval(token){
   if(eventRun){const result=eventRun.sealPreparedInterval(token);historicalDiagnostics.sealedIntervals++;return result;}

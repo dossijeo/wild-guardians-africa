@@ -57,3 +57,15 @@ export function rejectedNativeFrameTarget(error,metadata,state={}){
  if(nativeFrameReadiness({...state,resumeTarget:target})==='unavailable')return null;
  return target;
 }
+
+// Before the first acquired world, a cancelled hold can still establish a
+// floor. Only an ordinary packet from the unchanged baseline can catch up.
+export function rejectedBaselineClockFloor(error,metadata,state){
+ const proof=error?.clockRejection,clock=metadata?.clock;
+ if(error?.code!=='remote-frame-native-clock-obsolete'||error.resourcePreparationsRetained!==true||
+    metadata?.nativeWorldBoundary!==null||metadata.preparedInterval!=null||state.closed||
+    state.prepared!==null||state.required!==null||state.proposal||!Number.isFinite(clock?.epoch)||
+    proof?.epoch!==clock.epoch||!Number.isFinite(clock.safeUntil)||proof.safeUntil!==clock.safeUntil||
+    !Number.isFinite(proof.mutationFloor)||proof.mutationFloor<=proof.safeUntil)return null;
+ return proof.mutationFloor;
+}

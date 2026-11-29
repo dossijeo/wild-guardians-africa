@@ -2,18 +2,20 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {nativeHomeArrivalRemoteFixture,prepareHomeAbsenceDraw} from './helpers/native-home-arrival-remote.js';
 import {flush} from './helpers/remote-webgpu-fixture.js';
-import {rejectedNativeFrameTarget,rejectedHistoricalIntervalTarget,isPreparedFrameInvalidation} from '../src/rendering/webgpu-frame-recovery.js';
+import {nativeFrameReadiness,rejectedNativeFrameTarget,rejectedHistoricalIntervalTarget,rejectedBaselineClockFloor,isPreparedFrameInvalidation} from '../src/rendering/webgpu-frame-recovery.js';
 import {createConfirmedTimelinePump} from '../src/rendering/confirmed-timeline-pump.js';
 import {createConfirmedHistoricalClock} from '../src/rendering/confirmed-historical-clock.js';
 
-function surfaceContinuation(pump,readState){
+function surfaceContinuation(pump,readState,stream){
  const source=readFileSync(new URL('../src/rendering/webgpu-world-surface.js',import.meta.url),'utf8');
  const entry=source.match(/function retainRejectedNativeFrame\(error,metadata\)\{[\s\S]*?(?=  function acceptPreparedNativeTerrain)/)[0];
+ const readiness=source.match(/let baselineClockFloor=null;[\s\S]*?(?=  const terminalCropReference)/)[0];
  const renderer={info:{frame:1},shadowMap:{}},sun={shadow:{}};
- const retain=Function('remoteGpu','temporal','renderer','sun','nativeFrameState','timelinePump','rejectedNativeFrameTarget','rejectedHistoricalIntervalTarget',
-  `let nativeResumeTarget,nativeRejectedFrame; ${entry} return retainRejectedNativeFrame;`)(
-  {},{},renderer,sun,readState,pump,rejectedNativeFrameTarget,rejectedHistoricalIntervalTarget);
- return {retain,renderer,sun};
+ const continuation=Function('remoteGpu','temporal','renderer','sun','nativeFrameState','timelinePump','stream','nativeFrameReadiness','rejectedNativeFrameTarget','rejectedHistoricalIntervalTarget','rejectedBaselineClockFloor',
+  `let nativeResumeTarget,nativeRejectedFrame=null,timelineRecovering=false,nativeRoutePreparations=0,nativeRouteRejected=false; ${readiness} ${entry}
+   return {retain:retainRejectedNativeFrame,readiness:nativeDrawReadiness};`)(
+  {},{},renderer,sun,readState,pump,stream,nativeFrameReadiness,rejectedNativeFrameTarget,rejectedHistoricalIntervalTarget,rejectedBaselineClockFloor);
+ return {...continuation,renderer,sun};
 }
 
 test('Home19 continues after Draw rejects an expired prepared interval in the same world',async()=>{
@@ -90,4 +92,38 @@ test('clock obsolescence cannot retain a missing owner, different world, interva
  assert.equal(rejectedNativeFrameTarget({...error,resourcePreparationsRetained:false},metadata,state),null);
  assert.equal(rejectedNativeFrameTarget(error,{...metadata,preparedInterval:{}},state),null);
  assert.equal(rejectedNativeFrameTarget({code:'remote-frame-native-mutation-obsolete',resourcePreparationsRetained:true},metadata,state),null,'same-world retry does not relax mutation recovery');
+});
+
+test('a cancelled hold can catch up from the untouched baseline without drawing below its native floor',()=>{
+ const error={code:'remote-frame-native-clock-obsolete',resourcePreparationsRetained:true,clockRejection:{epoch:0,safeUntil:1.05,mutationFloor:6.3}};
+ const metadata={nativeWorldBoundary:null,preparedInterval:null,clock:{epoch:0,safeUntil:1.05}};
+ const world={prepared:null,required:null,proposal:null};
+ let sequence=21,elapsed=1.05,previews=0;
+ const ends=[1.1,1.15,6.3,6.35];
+ const stream={status:()=>({sequence,lastElapsed:elapsed}),timelineStatus:()=>({receivedElapsed:6.35}),
+  nextTimelineBoundary:()=>ends.length?{sequence:sequence+1,elapsed:ends[0]}:null,
+  lastConfirmedClockSegments:()=>null,advanceNextTimelineBoundary(){sequence++;elapsed=ends.shift();return true;},
+  previewNextMotionBoundary(){return {reasons:[],sequence:sequence+1};}};
+ const clock=createConfirmedHistoricalClock({initialElapsed:elapsed,initialSequence:sequence});
+ const pump=createConfirmedTimelinePump({stream,maxBoundaries:2,historicalPlayback:{clock,certify(){previews++;return null;},start:()=>false,finish(){},abort(){},isCurrent:()=>false}});
+ const surface=surfaceContinuation(pump,()=>world,stream);
+ try{
+  assert.equal(surface.retain({...error,resourcePreparationsRetained:false},metadata),false);
+  assert.equal(surface.retain({...error,clockRejection:{epoch:0,safeUntil:1.05,presentedThrough:6.3}},metadata),false);
+  assert.equal(surface.retain(error,{...metadata,clock:{epoch:1,safeUntil:1.05}}),false);
+  assert.equal(surface.retain(error,{...metadata,preparedInterval:{end:1.05}}),false);
+  assert.equal(surface.retain(error,metadata),true);
+  assert.equal(surface.readiness(),'waiting');
+  assert.equal(pump.advance(),2);
+  assert.equal(surface.readiness(),'waiting');
+  assert.equal(pump.advance(1),1);
+  assert.equal(elapsed,6.3);
+  assert.equal(surface.readiness(),'next-frame');
+  surface.renderer.info.frame++;
+  assert.equal(surface.readiness(),'ready');
+  assert.equal(previews,0);
+  pump.finishOrdinaryContinuation();
+  assert.equal(pump.advance(),1);
+  assert.equal(previews,1);
+ }finally{pump.dispose();clock.dispose();}
 });
