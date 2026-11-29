@@ -34,6 +34,7 @@ int spatial_body_remove(double);
 int spatial_body_count();
 int nav_animal_strike_snapshot(double);
 int spatial_world_route_cached(float,float,float,float);
+int spatial_world_animal_retreat_route(float,float,float,float,double);
 const float* spatial_world_route_ptr();
 int spatial_world_route_reason();
 float* spatial_region_batch_input_ptr(int);
@@ -3893,12 +3894,17 @@ static int planAnimalRetreat(const std::shared_ptr<NativeAnimalRouteRequest>& re
     s.activeIntents.erase(actor);
   }
   s.planningCallsByActor[actor]++;
-  const int count=spatial_world_route_cached(float(startX),float(startZ),
+  int count=spatial_world_route_cached(float(startX),float(startZ),
     float(exitX),float(exitZ));
   if(count<=0)return count<0?3:0;
   const float* points=spatial_world_route_ptr();
   if(request){
-    const int result=validateNativeRetreatPath(*request,points,count);
+    int result=validateNativeRetreatPath(*request,points,count);
+    if(result==0){
+      count=spatial_world_animal_retreat_route(float(startX),float(startZ),float(exitX),float(exitZ),request->radius);
+      if(count<=0)return count<0?3:0;
+      points=spatial_world_route_ptr();result=validateNativeRetreatPath(*request,points,count);
+    }
     if(result!=1)return result;
   }
   return installAnimalRetreat(s,request,actor,startX,startZ,exitX,exitZ,

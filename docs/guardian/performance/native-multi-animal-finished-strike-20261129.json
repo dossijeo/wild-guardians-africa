@@ -321,5 +321,36 @@
       "terminal-wave-probe-draw.tap": "49e3c7c8cfaed251d4dfac22b8a635fc58b0bf61db061d1c8db5ab9440ca3b07"
     }
   },
-  "remaining": "The qualified authority can now restore and advance the saved crop wave with per-actor graphical admission. Traffic arbitration of the remaining three bodies, in-wave recovery, default activation and physical visual qualification are open."
+  "cohortCompleteGameControl": {
+    "base": "6846205ba",
+    "stationaryBlockers": [{"actor": 5062, "body": 1, "blockingBody": 4}, {"actor": 5065, "body": 4, "blockingBody": 1}, {"actor": 5067, "body": 6, "blockingBody": 4}],
+    "nativeChange": "The existing local body detour supplies a candidate around a pending cohort animal. A completed crop strike may use it for the next leased approach, and the original endpoint, body, phase and complete spatiotemporal reservation still govern admission. Real concurrent crossings still wait.",
+    "lastRejectedRetreat": {
+      "actor": 5067,
+      "at": 3480.1699999977627,
+      "cachedPoints": [[96, 29], [103.07719421386719, 47.07591247558594]],
+      "reason": "The corner shortcut from the compatibility sector planner failed the continuous sweep. The native retreat fallback reuses the original sector legs and certifies each segment with the animal execution radius."
+    },
+    "snapshotCheck": "When the next crop is temporarily unavailable, the finished strike keeps its pose and uses the same transient retry owner as the center successor. The public contention queue retains its original rule that it contains only waiting actors.",
+    "evidenceScope": "Original save, real Game, WASM and both production ports, with a deterministic Draw queue and minimal scene. Separate tests run the reservation controls under standalone and Emscripten pthread.",
+    "played": {"hits": 24, "uniqueAttackIds": 24, "departures": 8, "raidEndedEvents": 1, "liveCropsAfter": 93, "acquisitions": 56, "peakDrawBindings": 7},
+    "installedRegression": {"passed": 112, "failed": 0, "skipped": 0, "completionTime": 3553.7999999980307, "legacyCompletionTime": 3477.5999999977535, "terminalDrawSequence": 1185, "terminalDrawBindings": 0},
+    "standaloneSHA256": "3f7e39639f26da8101ed0bee1cfd3d60a0bd850ce8ff5e03cf59e729f6855ad4",
+    "pthreadSHA256": "23502568d92b6d7192309b662bcaec25ce933928f6415d3fa1420c92147d1589",
+    "identicalImportExportNamesAndKinds": true,
+    "pthreadLoaderIdenticalForCanonicalBasename": true,
+    "unpacedContrast": "One broad run rejected a crop binding during packet admission. Three later unpaced observations completed the wave; the trace did not capture the operands of the failing run. The tracked control pairs ordinary publications with their Draw receipts.",
+    "evidenceSHA256": {
+      "terminal-both-runtimes.tap": "257604bc092cd28c7215bb3492bab7fef28ec3d28baafa5b5599506a4f4b8d21",
+      "terminal-exit-probe.tap": "348a8cbc88251c2abcb045436c0625bf755596485dd5afe9860f7e95bccf89d4",
+      "terminal-wave-probe-wait-base.tap": "b933532b000d5f5315802b64215aa1b5b6c6e986f55296dbf159f2bf1a2f066e",
+      "terminal-wave-probe-wait-candidate.tap": "8a92dedac7a2ed62a85886afa9a2702e7fd7d5544cb1b7db3940af6ba25fda63",
+      "terminal-wave-probe-final.tap": "d04b4d45f3a6bd9935de4bd94adef3655f12e1cb56a0f4784ba1aa4a042171d1",
+      "terminal-installed.tap": "47768600e9c05e7034cbdf1ba8a94135edd617d60d3d97e0b514252969c0a160",
+      "terminal-installed-final.tap": "defdd5316b73e5b510ac9d5fd48cd09711722f468e5a93ea52e2de2fd13a0560",
+      "terminal-race-stress-1.tap": "2855b8b38b29692790126abb25b9696066d23faa1544f036a2f865a0c375be92",
+      "terminal-race-stress-2.tap": "8f314da968653c6d6da4c2c468b98cd2a005b3145384836816529bb7757f9a2b"
+    }
+  },
+  "remaining": "The qualified Game control completed the saved wave. Full Surface and NVIDIA qualification, the intermittent admission race under unpaced drawing, recovery and default activation remain open."
 }

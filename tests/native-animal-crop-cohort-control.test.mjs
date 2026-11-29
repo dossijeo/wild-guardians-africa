@@ -69,10 +69,10 @@ async function withDraw(run,value){
   return value;
 }
 
-test('the saved Sabana wave presents concurrent routes, a strike and its gameplay successor', async t => {
+test('the saved Sabana wave presents concurrent routes and finishes all eight animals', async t => {
   const state=seed712Wave();
   const run=await nativeProductionAuthority(state,{chunkKeys:waveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true});
-  const hits=[];
+  const hits=[],gone=[],ends=[];
   let peak=0,sim=state,frame=null,presentationFault;
   function draw(){
     if(frame||run.client.inspect().pendingFrame||run.authority.nativeIntentProductionStatus().active||!run.records.some(record=>record.committed))return;
@@ -89,10 +89,15 @@ test('the saved Sabana wave presents concurrent routes, a strike and its gamepla
         return q?.kind===26&&q.actorId===strike.actorId&&!q.purpose&&q.targetId!==strike.targetId&&q.worldBoundary.effectiveTime>=hit.simulationTime;
       });
     };
-    for(let i=0;i<320&&!hits.some(successor);i++){
+    for(let i=0;i<1400&&sim.raid;i++){
+      // Keep each ordinary publication paired with its Draw receipt. Native
+      // proposals can still prepare and revalidate while Game advances.
+      await withDraw(run,frame);
       const result=await withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
       sim=JSON.parse(result.snapshot);
       hits.push(...result.events.filter(e=>e.type==='AnimalLogicalHit'||e.type==='AnimalLogicalMiss'));
+      ends.push(...result.events.filter(e=>e.type==='RaidEnded'));
+      gone.push(...result.presentationJournal.filter(e=>e.kind==='animalGone'));
       await run.present();
       draw();
       peak=Math.max(peak,run.host.inspect().nativeRouteFrame.bindings.filter(row=>row.nativeAnimalCrop).length);
@@ -104,6 +109,7 @@ test('the saved Sabana wave presents concurrent routes, a strike and its gamepla
       }
       if(presentationFault)throw presentationFault;
     }
+    assert(sim.raid===null,JSON.stringify({elapsed:sim.elapsed,hits:hits.length,peak,animals:sim.raid?.animals.map(a=>[a.id,a.status,a.hitsRemaining,a.targetId])}));
     const hit=hits.find(successor);
     assert(hit,JSON.stringify({elapsed:sim.elapsed,hits:hits.length,peak,production:run.authority.nativeIntentProductionStatus()}));
     const next=successor(hit),actorId=next.resources.reference.actorId;
@@ -112,13 +118,31 @@ test('the saved Sabana wave presents concurrent routes, a strike and its gamepla
     assert.equal(strike.resources.reference.bodyId,next.resources.reference.bodyId);
     assert.notEqual(strike.resources.reference.targetId,next.resources.reference.targetId);
     assert(peak>=4);
+    assert.equal(hits.length,24);
     assert(hits.every(hit=>hit.type==='AnimalLogicalHit'));
     assert.equal(new Set(hits.map(hit=>hit.attackId)).size,hits.length);
     assert.equal(sim.plants.find(p=>p.id===hit.targetId).alive,false);
-    const submitted=await withDraw(run,next.packet.presented);
-    assert.equal(submitted.nativeSubmission.assignment,next.cropBinding.assignmentSequence);
+    assert.equal(sim.plants.filter(p=>p.alive).length,93);
+    assert.deepEqual(gone.map(row=>row.actorId).sort(),state.raid.animals.map(actor=>actor.id).sort());
+    assert.equal(ends.length,1);
+    const bodies=new Map(),receipts=run.records.filter(record=>record.committed);
+    for(const record of receipts){
+      const {reference,assignmentSequence}=record.cropBinding;
+      if(!bodies.has(reference.actorId))bodies.set(reference.actorId,reference.bodyId);
+      assert.equal(reference.bodyId,bodies.get(reference.actorId));
+      const {nativeSubmission}=await withDraw(run,record.packet.presented);
+      assert.equal(nativeSubmission.assignment,assignmentSequence);
+      assert.equal(nativeSubmission.elapsed,reference.worldBoundary.effectiveTime);
+    }
+    assert.equal(new Set(bodies.values()).size,8);
+    assert.equal(receipts.length,56);
+    await withDraw(run,frame);
+    const absence=await withDraw(run,run.drawCropCohort());
+    assert.equal(run.host.inspect().nativeRouteFrame.sequence,absence.sequence);
+    assert.equal(run.host.inspect().nativeRouteFrame.bindings.length,0);
     assert.deepEqual(run.host.inspect().errors,[]);
-    t.diagnostic(JSON.stringify({peak,elapsed:sim.elapsed,actorId,attackId:hit.attackId,nextTarget:next.resources.reference.targetId}));
+    t.diagnostic(JSON.stringify({peak,elapsed:sim.elapsed,actorId,attackId:hit.attackId,nextTarget:next.resources.reference.targetId,
+      hits:hits.length,gone:gone.length,admissions:receipts.length,absence:absence.sequence}));
   }finally{await run.close();await frame;}
 });
 

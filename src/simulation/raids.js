@@ -38,7 +38,7 @@ const APPROACH_SPEED=1.5;
 const cropTargetIndexes=new WeakMap();
 const raidRegionDecisions=new WeakMap();
 const reservationReconciliation=new WeakMap();
-const cropCenterSuccessorWait=new WeakMap();
+const cropSuccessorWait=new WeakMap();
 const RESERVATION_TARGET_EVENTS=new Set(['CropDestroyed','CropPicked',
   'StructureHit','StructureRuined','WallRemoved']);
 function reconcileRaidReservationsOnChange(s,nav){
@@ -1178,14 +1178,14 @@ export function updateRaid(s,dt,nav) {
       continue;
     }
     if(successor&&nativeShelteredCropCenterSuccessor(s,a)){
-      const epoch=waitEpoch(s,nav,a),wait=cropCenterSuccessorWait.get(a);
+      const epoch=waitEpoch(s,nav,a),wait=cropSuccessorWait.get(a);
       if(wait?.epoch===epoch&&s.elapsed<wait.retryAt)continue;
       const selected=targetFor(s,a,nav);
       if(!selected||selected.unknown){
-        cropCenterSuccessorWait.set(a,{epoch,retryAt:s.elapsed+8});
+        cropSuccessorWait.set(a,{epoch,retryAt:s.elapsed+8});
         continue;
       }
-      cropCenterSuccessorWait.delete(a);
+      cropSuccessorWait.delete(a);
       if(!nav.intentTaskPlanner.requestNativeCenterAfterCrop(s,a,successor,selected))
         throw Error('Native crop strike lost its center successor');
       leaveWait(s.raid,a);
@@ -1398,14 +1398,16 @@ export function updateRaid(s,dt,nav) {
         if(wait.epoch===epoch&&s.elapsed<wait.retryAt)continue;
         wait.epoch=epoch;wait.retryAt=s.elapsed+8;
       }
-      if(successor&&a.raidWait?.epoch===waitEpoch(s,nav,a)&&s.elapsed<a.raidWait.retryAt)continue;
+      const retryEpoch=successor?waitEpoch(s,nav,a):null,wait=successor?cropSuccessorWait.get(a):null;
+      if(wait?.epoch===retryEpoch&&s.elapsed<wait.retryAt)continue;
       const selected=targetFor(s,a,nav,!!successor);
-      if(successor&&!selected){
-        // The retained native body stays at the strike endpoint while an
-        // unsupported shield or unavailable crop prevents another admission.
-        a.raidWait={since:a.raidWait?.since??s.elapsed,epoch:waitEpoch(s,nav,a),retryAt:s.elapsed+8};
+      if(successor&&(!selected||selected.unknown)){
+        // The finished strike still owns this stationary pose. The ordinary
+        // contention queue can move waiting animals and must not take it.
+        cropSuccessorWait.set(a,{epoch:retryEpoch,retryAt:s.elapsed+8});
         continue;
       }
+      if(successor)cropSuccessorWait.delete(a);
       if(!selected||selected.unknown){
         emit(s,'AnimalTargetUnavailable',{targetId:a.id,species:a.species,hitsRemaining:a.hitsRemaining});
         if(selected?.unknown){

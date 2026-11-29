@@ -13,6 +13,7 @@
 extern "C" {
 int spatial_walkable(int x,int z);
 int spatial_local_clear(float x,float z,float nx,float nz);
+int spatial_animal_attack_segment_clear(double x,double z,double nx,double nz,double radius);
 int lazy_route(int fromX,int fromZ,int toX,int toZ);
 int lazy_route_filtered(int fromX,int fromZ,int toX,int toZ,bool (*clear)(double,double,double,double));
 int32_t* lazy_route_ptr();
@@ -214,11 +215,15 @@ int spatial_add_gate_portal(float fromX,float fromZ,float toX,float toZ){
 }
 // >0 number of world-space points; 0 blocked; -1 unknown. The route buffer is
 // valid until the next route call or a memory-growing topology operation.
-int spatial_world_route(float fromX,float fromZ,float toX,float toZ){
+static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double animalRadius){
   WorldRoute& out=result();out.points.clear();out.view=nullptr;out.reason=0;out.graphReason=0;
   const Point start{fromX,fromZ},end{toX,toZ};
   if(!finite(start)||!finite(end)){out.reason=4;return -1;}
-  if(spatialGatePlanningClear(fromX,fromZ,toX,toZ)&&spatial_local_clear(fromX,fromZ,toX,toZ)){
+  const auto permitted=[animalRadius](Point a,Point b){
+    return spatialGatePlanningClear(a.x,a.z,b.x,b.z)&&
+      (animalRadius==0||spatial_animal_attack_segment_clear(a.x,a.z,b.x,b.z,animalRadius)==1);
+  };
+  if(permitted(start,end)&&spatial_local_clear(fromX,fromZ,toX,toZ)){
     append(end);out.view=out.points.data();return 1;
   }
   // A coarse grid edge can cut the opened leaf even though its frame proxies
@@ -230,7 +235,8 @@ int spatial_world_route(float fromX,float fromZ,float toX,float toZ){
       float p[4];if(!lazy_portal_world_points(id*2+reverse,p))continue;
       const Point a{p[0],p[1]},b{p[2],p[3]};
       const float length=distance(start,a)+distance(a,b)+distance(b,end);
-      if(length>=best||!clearWorld(start,a)||!clearWorld(a,b)||!clearWorld(b,end))continue;
+      if(length>=best||!clearWorld(start,a)||!clearWorld(a,b)||!clearWorld(b,end)||
+         (animalRadius>0&&(!permitted(start,a)||!permitted(a,b)||!permitted(b,end))))continue;
       connector={a.x,a.z,b.x,b.z,end.x,end.z};best=length;
     }
     if(!connector.empty()){out.points=std::move(connector);out.view=out.points.data();return int(out.points.size()/2);}
@@ -245,13 +251,13 @@ int spatial_world_route(float fromX,float fromZ,float toX,float toZ){
     const Anchor& from=starts[i];
     if(!spatial_walkable(from.x,from.z)||
        !spatial_local_clear(fromX,fromZ,float(from.x),float(from.z))||
-       !spatialGatePlanningClear(fromX,fromZ,from.x,from.z))continue;
+       !permitted(start,{float(from.x),float(from.z)}))continue;
     startReachable=true;
     for(int j=0;j<endCount;j++){
       const Anchor& to=ends[j];
       if(!spatial_walkable(to.x,to.z)||
          !spatial_local_clear(toX,toZ,float(to.x),float(to.z))||
-         !spatialGatePlanningClear(to.x,to.z,toX,toZ))continue;
+         !permitted({float(to.x),float(to.z)},end))continue;
       endReachable=true;
       int count=lazy_route(from.x,from.z,to.x,to.z);
       for(int attempt=0;attempt<2;attempt++){
@@ -260,12 +266,12 @@ int spatial_world_route(float fromX,float fromZ,float toX,float toZ){
         if(from.distance>1e-6f)append({float(from.x),float(from.z)});
         if(!appendSectorRoute(count)){out.points.clear();unknown=true;out.graphReason=11;break;}
         if(distance(last({float(from.x),float(from.z)}),end)>1e-6f)append(end);
-        shortenOneCorner(start,end);
+        if(animalRadius==0)shortenOneCorner(start,end);
         float length=0;Point previous=start;
         bool valid=true;
         for(size_t at=0;at<out.points.size();at+=2){
           const Point next{out.points[at],out.points[at+1]};
-          if(!spatialGatePlanningClear(previous.x,previous.z,next.x,next.z)){valid=false;break;}
+          if(!permitted(previous,next)){valid=false;break;}
           length+=distance(previous,next);previous=next;
         }
         if(valid){
@@ -299,7 +305,8 @@ int spatial_world_route(float fromX,float fromZ,float toX,float toZ){
     const float full=distance(a,b),remaining=distance(start,b);
     if(along<=0||along>=dx*dx+dz*dz||remaining>=full)continue;
     const float length=remaining+distance(b,end);
-    if(length>=bestLength||!clearWorld(start,b)||!clearWorld(b,end))continue;
+    if(length>=bestLength||!clearWorld(start,b)||!clearWorld(b,end)||
+       (animalRadius>0&&(!permitted(start,b)||!permitted(b,end))))continue;
     bestLength=length;bestRoute={b.x,b.z,end.x,end.z};
   }
   if(!bestRoute.empty()){
@@ -312,6 +319,15 @@ int spatial_world_route(float fromX,float fromZ,float toX,float toZ){
     return -1;
   }
   return 0;
+}
+int spatial_world_route(float fromX,float fromZ,float toX,float toZ){
+  return findWorldRoute(fromX,fromZ,toX,toZ,0);
+}
+// The compatibility route may have a corner shortcut that the timed animal
+// sweep rejects. Reuse its sector search with the original grid legs and the
+// execution predicate before choosing among those same routes.
+int spatial_world_animal_retreat_route(float fromX,float fromZ,float toX,float toZ,double radius){
+  return findWorldRoute(fromX,fromZ,toX,toZ,radius);
 }
 const float* spatial_world_route_ptr(){return result().view;}
 // 1 start connector, 2 end connector, 3 graph, 4 invalid coordinates.

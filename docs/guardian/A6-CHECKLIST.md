@@ -1310,8 +1310,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   golpes y dejó tres cuerpos bloqueados. Draw ya puede drenar cuando el último
   paquete contiene a un compañero revocado y el paquete nuevo acredita a otro
   cuerpo de la oleada y omite al retirado. La prueba conserva el rechazo a
-  volver a dibujar los golpes terminados. Quedan la resolución de las reservas,
-  la recuperación y la validación física de la oleada.
+  volver a dibujar los golpes terminados. El planificador nativo ya despeja
+  el bloqueo mutuo conservando el destino de cada cuerpo y vuelve a los
+  tramos de la ruta de sectores si el barrido rechaza su atajo. El control
+  completo confirmó 24 golpes, ocho salidas, un fin de incursión y 93 cultivos
+  vivos. Quedan la integración visual completa, la carrera observada al avanzar
+  sin esperar el ACK ordinario, la recuperación y la validación física.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
