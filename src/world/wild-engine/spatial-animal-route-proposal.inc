@@ -27,7 +27,7 @@ static bool animalRouteRequestCurrent(const IntentState& s,const ActiveIntent& i
 // finished on this body. Its new corridor needs its own clearance proof.
 static bool finishedCenterFlightSource(const IntentState& s,const NativeAnimalRouteRequest& q,
     const NativeHomeRouteBinding* home){
- const auto& h=s.finishedAnimalStrike;
+ const auto* h=finishedAnimalStrikeFor(s,q.actor);
  const bool flightRetreat=separatedCenterFlightBiome(spatial_world_biome())&&!q.target&&!q.center&&h&&h->target&&h->target==h->center;
  return home&&h&&h->flightHome.get()==home&&h->session==s.session&&h->actor==q.actor&&h->body==q.body&&
    h->at<=q.at&&h->x==q.x&&h->z==q.z&&h->radius==q.radius&&h->yaw==q.heading&&h->phase==q.phase&&
@@ -49,11 +49,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_request(double actor,double bodyId,dou
     target==s.targets.end()||!target->second.active||(!attackCenter&&target->second.kind>=3)||center==s.targets.end()||!center->second.active||
     !(center->second.kind==4&&center->second.status==0||center->first==intent.target)||
     !spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||!std::isfinite(body.r)||body.r<=0||body.r>2)return -2;
- if(s.finishedAnimalStrike&&s.finishedAnimalStrike->actor==uint64_t(actor)){
-  const auto& h=*s.finishedAnimalStrike;
-  if(h.session!=s.session||h.body!=bodyId||body.x!=h.x||body.z!=h.z||body.r!=h.radius||
-     heading!=h.yaw||phase!=h.phase||entering!=0)return -2;
- }
+ if(const auto* h=finishedAnimalStrikeFor(s,uint64_t(actor));h&&
+    (h->session!=s.session||h->body!=bodyId||body.x!=h->x||body.z!=h->z||body.r!=h->radius||
+     heading!=h->yaw||phase!=h->phase||entering!=0))return -2;
  auto& route=s.routeSlots[intent.slot];
  if(!route.active||route.pendingResources||route.reserved||route.suspended||route.actor!=intent.actor||route.generation!=intent.generation||route.originX!=body.x||route.originZ!=body.z||s.reservedBodies.count(uint64_t(bodyId))||s.suspendedBodies.count(uint64_t(bodyId)))return -3;
  auto request=std::make_shared<NativeAnimalRouteRequest>();
@@ -226,7 +224,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_retire_expired_shield_request(double actor,d
  const auto& q=intent.animalRouteRequest;
  if(!q||q->shieldPolygon!=polygon||q->sequence!=sequence||!animalRouteRequestCurrent(s,intent,false))return -2;
  if(!intent.stoppedShieldCrop){
-  const auto& h=s.finishedAnimalStrike;
+  const auto* h=finishedAnimalStrikeFor(s,uint64_t(actor));
   if(!h||h->session!=s.session||h->actor!=uint64_t(actor)||h->body!=q->body||h->target!=q->target||h->center!=q->center||
      h->at>q->at||!h->covered||h->covered->shieldPolygon!=polygon||h->covered->shieldX!=q->shieldX||
      h->covered->shieldZ!=q->shieldZ||h->covered->shieldRadius!=q->shieldRadius||q->entering||
@@ -401,6 +399,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
  }
  const auto& source=*pending.animalRouteSource;
  const auto& home=pending.animalFlightHome;
+ const auto* finished=finishedAnimalStrikeFor(s,source.actor);
  if(separatedCenterFlightBiome(spatial_world_biome())&&spatial_body_count()>1&&(source.attackCenter||source.restoredFlightHome)&&!home){
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }
@@ -411,8 +410,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
      (home->centerFlight.animal!=pending.animalRouteSource&&!finishedCenterFlightSource(s,source,home.get()))){
    clearWorldMutationProposal(s.barrierProposal);return -2;
   }
- }else if(spatial_body_count()>1&&s.finishedAnimalStrike&&
-     finishedCenterFlightSource(s,source,s.finishedAnimalStrike->flightHome.get())){
+ }else if(spatial_body_count()>1&&finished&&finishedCenterFlightSource(s,source,finished->flightHome.get())){
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }
  auto binding=std::make_shared<NativeAnimalRouteBinding>();binding->actual={pending.header,uint64_t(ticket)};binding->source=pending.animalRouteSource;
@@ -425,7 +423,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
  releaseRoute(s,intent);s.routeSlots[d.slot]=std::move(d.route);s.reservedBodies.emplace(d.body,d.slot);s.residencyPinRevision++;
  auto& route=s.routeSlots[d.slot];intent.slot=d.slot;intent.generation=route.generation;intent.state=PlanningState::RouteActive;intent.topology=d.topology;intent.timingMode=1;intent.timingRadius=route.radius;intent.routeCursor=0;intent.routeStartX=float(route.originX);intent.routeStartZ=float(route.originZ);
  if(s.executionEnabled){s.executionEvaluations++;projectExecutedPose(s,route,sampleRouteTiming(route,s.effectiveTime));}
- if(s.finishedAnimalStrike&&s.finishedAnimalStrike->actor==intent.actor)s.finishedAnimalStrike.reset();
+ s.finishedAnimalStrikes.erase(intent.actor);
  binding->assignmentSequence=emitIntentChange(s,intent);route.animalRouteBinding=std::move(binding);intent.animalRouteRequest.reset();spatialRecordMotionResourceBoundary(session,ticket,time,26);return 1;
 }
 
@@ -487,9 +485,11 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_crop_state(double actor){
    source->centerX,source->centerZ,body.r,body.x,body.z,mode==1?source->heading:pose[4],
    mode==1?source->phase:pose[3],mode==1?0:pose[6],mode==1?0:pose[15],mode==1?0:pose[16],
    s.effectiveTime,source->targetX,source->targetZ,double(source->sequence)};
- if(mode==1&&s.finishedAnimalStrike&&s.finishedAnimalStrike->actor==intent.actor){
-   s.animalCropState[20]=double(s.finishedAnimalStrike->attack);
-   s.animalCropState[21]=double(s.finishedAnimalStrike->ticket);
+ if(mode==1){
+   if(const auto* finished=finishedAnimalStrikeFor(s,intent.actor)){
+     s.animalCropState[20]=double(finished->attack);
+     s.animalCropState[21]=double(finished->ticket);
+   }
  }
  s.animalCropState[22]=source->attackCenter?1.:0.;
  s.animalCropState[23]=double(source->shieldPolygon);

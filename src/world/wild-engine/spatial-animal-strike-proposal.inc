@@ -207,8 +207,10 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_snapshot(double actor){
 // Standstill only. This receipt authorizes no route, clock or further damage.
 EMSCRIPTEN_KEEPALIVE int nav_animal_finished_strike_snapshot(double actor){
  auto& s=state();
- if(!integer(actor)||!s.finishedAnimalStrike||s.activeIntents.count(uint64_t(actor)))return 0;
- const auto& h=*s.finishedAnimalStrike;SpatialBodyView body;
+ if(!integer(actor)||s.activeIntents.count(uint64_t(actor)))return 0;
+ const auto* found=finishedAnimalStrikeFor(s,uint64_t(actor));
+ if(!found)return 0;
+ const auto& h=*found;SpatialBodyView body;
  if(h.actor!=uint64_t(actor)||h.session!=s.session||s.effectiveTime<h.at||
     !spatialReadBody(h.body,body)||body.kind!=1||body.flags!=1||
     body.x!=h.x||body.z!=h.z||body.r!=h.radius)return 0;

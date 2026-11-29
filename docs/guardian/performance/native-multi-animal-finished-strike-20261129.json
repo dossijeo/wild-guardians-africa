@@ -1,0 +1,26 @@
+{
+  "baseline": "1691f2b1fd9442389af36da7046cd31df7ba3bf3",
+  "fixture": "tests/fixtures/sabana712-d6-native-multi-reservation.json.gz",
+  "fixtureSHA256": "fb2fc1dd416086539159976f3d2d791d70a66112d5f24f9a01deb01311dc439d",
+  "test": "tests/native-animal-finished-strikes.test.mjs",
+  "scope": "Native component control. Two real crop approaches with their original actors, reservations and terrain are isolated from the eight-actor wave. Both Route26 and Strike27 programs are acquired in the same session. The control completes the strikes in opposite orders in standalone and pthread.",
+  "actors": [{"actor": 5062, "body": 1, "attack": 9134}, {"actor": 5063, "body": 2, "attack": 9135}],
+  "negative": "Completing the second strike erased the first actor's terminal receipt in both canonical builds.",
+  "invariants": [
+    "After both routes are released each actor retains its own attack, body and terminal pose.",
+    "An attack ID issued to the other body cannot start a successor.",
+    "Removing a body retires its receipt without disturbing the other actor. Recreating the same ID and pose does not restore that receipt.",
+    "Resetting the body domain retires all of its terminal receipts."
+  ],
+  "builds": {
+    "standalone": {"exports": 927, "sha256": "eb238d4cb3ba09c85099236599788efcb786b7cfece714911721c6fdcc1675e6"},
+    "pthread": {"exports": 948, "sha256": "df8db5ed198b00a83e7756066229604c14dc213f84513df65b57e98106736cff"},
+    "identicalImportAndExportNamesAndKinds": true
+  },
+  "verification": {
+    "baseline": {"passed": 0, "failed": 2, "tapSHA256": "085c106779acf93b8e3380ada2bda0469c13af6eff1878abd6f9eff3886fbda6"},
+    "integrated": {"passed": 2, "failed": 0, "tapSHA256": "97f1e03bba3960e753749b03cd08b149d62c48efa1c5919fe569ade1b41be9e7"},
+    "standaloneRegressions": {"passed": 56, "failed": 0, "skipped": 0, "tapSHA256": "7ce022c5d67214a1fedb4c47a8b11d3b693ba07fe380b36c7f168e4b4e82d4db"}
+  },
+  "remaining": "Cold restoration of the full eight-animal roster, authorizing multiple actors on the ordinary live authority path, and visual qualification are open. The real eight-animal save is rejected at native lifecycle bootstrap."
+}

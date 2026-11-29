@@ -1248,6 +1248,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   nuevo sólido interpuesto. Quedan las cohortes fuera de esos dominios,
   incluidos ataques a cultivos con otras especies y olas de varios animales.
   [Controles WASM](../../tests/spatial-execution-clearance.test.js).
+  Dos animales de la sexta noche de Sabana adquirieron sus rutas y golpes en
+  la misma sesión. WASM conserva los dos recibos terminales por actor en
+  standalone y pthread. Retirar un cuerpo invalida su recibo sin retirar el del
+  otro. La recarga de los ocho animales sigue rechazada en la autoridad.
+  [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
   canal independiente; f-R1 ya resuelve la frontera del cohort nativo opt-in.
