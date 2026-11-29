@@ -3,6 +3,59 @@
   "fixture": "tests/fixtures/sabana712-d6-native-multi-reservation.json.gz",
   "fixtureSHA256": "fb2fc1dd416086539159976f3d2d791d70a66112d5f24f9a01deb01311dc439d",
   "test": "tests/native-animal-finished-strikes.test.mjs",
+  "sharedCenterApproachHandoff": {
+    "integrationBase": "9bc0919df91c906118e4639681f5064af39f4a80",
+    "fixture": "tests/fixtures/sabana712-d6-center-collapse-approach.json.gz",
+    "fixtureSha256": "32e0ae6ba560acb4dca523ba500551833362480aa926a9392473ef18745ef34b",
+    "scope": "The save was captured with the earlier birth qualification. Reload, preparation, approach cancellation and retreat use production code without that qualification. The two actor orderings are tested starting with the saved strike and first approach.",
+    "test": "tests/native-animal-crop-cohort-control.test.mjs",
+    "focusedRegressions": {
+      "passed": 5,
+      "failed": 0,
+      "nameFiltered": 54,
+      "tapSha256": "e3436fcde12749308d440d24d8056c1744d08e54019a301676f5a2e0917a4673"
+    },
+    "residencyPinCut": {
+      "elapsed": [213.34000000003405, 213.35000000003404],
+      "actor": 70,
+      "body": 4,
+      "z": [27.61799999990587, 27.579999999905905],
+      "pinRevision": [8, 9],
+      "before": "The identical tracked control reports Center ruin could not consume its native substep: -2.",
+      "after": "The prepared removal consumes exactly one substep while the acquired retreat crosses its pin frontier.",
+      "negativeTapSha256": "786f6a0b3f9b4ed47621b647eb628d00dc988314aa2fe32e5356ed8e40092b69",
+      "diagnosticSha256": "0b9ed1022929367a72c54aaeb194d6391de75e3d199445a8cb6da7fed63a1ab5"
+    },
+    "firstPhysicalRun": {
+      "adapter": "NVIDIA Turing",
+      "actor": 70,
+      "body": 4,
+      "firstRetreatFrame": 153,
+      "firstAge": 0,
+      "outcome": "Submitted the original rig on its new retreat. The first build rejected the later center ruin at the pin frontier.",
+      "receiptSha256": "922ad892c4cd6438ee8b8ab6d142857acf586dab3e9053655a1b099d46c6e588c"
+    },
+    "physicalRunWithPinValidation": {
+      "adapter": "NVIDIA Turing",
+      "hit": "attack-196",
+      "at": 210.15000000003332,
+      "oldAssignment": 12,
+      "body": 4,
+      "origin": [-9, 27.61799999990587, 3.141592653589793, 49.14000000002477],
+      "retreat": {"frame": 130, "ticket": 12, "assignment": 18, "elapsed": 213.34000000003405, "firstAge": 0},
+      "ruin": {"frame": 133, "ticket": 13, "elapsed": 213.35000000003404, "retainedActors": [65, 67, 69, 70]},
+      "departedActors": [65, 67, 70, 69],
+      "final": {"frame": 316, "elapsed": 268.89000000003205, "bindings": 0, "drained": true},
+      "errors": [],
+      "receiptSha256": "8b9862981b55929c93d50938edefc539cb3469557aa4e002465eb79c137a7e17",
+      "scope": "Full product WorldSurface and Draw from the cold public save. The harness waits for each restored binding at the saved clock before release. This run verifies the handoff and ruin through drain. Picking pixels and cadence are outside this measurement."
+    },
+    "builds": {
+      "standalone": "7d0ce1c56c484b80f3c460b63b65bf85d7d07a2641e83f8525761a048477a848",
+      "pthreadWasm": "a0c1712b7f550a0a0e89a663e975ecfd4e27454418ba3beec4331ccb9cbc2e91",
+      "pthreadModule": "1b229501480079826b3489de42f720ec90f2b5daa3447e3c4d40276ae0440606"
+    }
+  },
   "scope": "Native component control. Two real crop approaches with their original actors, reservations and terrain are isolated from the eight-actor wave. Both Route26 and Strike27 programs are acquired in the same session. The control completes the strikes in opposite orders in standalone and pthread.",
   "actors": [{"actor": 5062, "body": 1, "attack": 9134}, {"actor": 5063, "body": 2, "attack": 9135}],
   "negative": "Completing the second strike erased the first actor's terminal receipt in both canonical builds.",

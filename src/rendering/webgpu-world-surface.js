@@ -348,8 +348,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    retainedCropWorld=captured&&current&&sameNativeAnimalCropReference(captured,current)?{worldBoundary:boundary,reference:current}:null;
   }
   let cohortCropWorld=null;
-  function onNativeCropStrikeRetired(reference,cropWaveId=null){
-   if(closed||!terminalCropReference(reference))return;
+  function onNativeCropStrikeRetired(reference,cropWaveId=null,centerApproachStop=null){
+   const stoppedApproach=reference?.kind===26&&reference.purpose==='center'&&centerApproachStop&&
+    cropWaveId&&cohortCropWorld?.raidId===cropWaveId;
+   if(closed||!terminalCropReference(reference)&&!stoppedApproach)return;
    if(!sameNativeWorldBoundary(reference.worldBoundary,preparedNativeWorldBoundary)){
     if(retainedCropMatches(reference,preparedNativeWorldBoundary))retainedCropWorld=null;
     else{

@@ -69,7 +69,11 @@ function reconcileRaidReservationsOnChange(s,nav){
   }
   if(entry.raid===s.raid&&entry.nav===nav&&entry.navVersion===nav.version&&
     !entry.dirty&&!staleLegacyLease&&s.raid.targetReservationVersion===2)return;
-  reconcileTargetReservations(s,(state,animal)=>release(state,animal,nav));
+  reconcileTargetReservations(s,(state,animal)=>{
+    // An approach processed before the collapse still owns its handoff until
+    // the animal reaches its next turn in updateRaid.
+    if(!nav.intentTaskPlanner?.nativeWaveApproachHeld?.(state,animal))release(state,animal,nav);
+  });
   entry.raid=s.raid;entry.nav=nav;entry.navVersion=nav.version;entry.dirty=false;
 }
 const RAID_REGION_QUERIES_PER_TICK=16,RAID_REGION_RETRY_SECONDS=4;
@@ -395,10 +399,10 @@ export function spawnRaid(s,plan,nav,daytime=false) {
   emit(s,wave?'RaidWaveSpawned':'RaidSpawned',{raidFacts:{id:s.raid.id,day:s.day,daytime,elapsed:s.elapsed,waveIndex:s.raid.waveIndex??0,pressureFacts:s.raid.pressureFacts??null,exposedLiving:exposed.length,exposedWounded:exposed.filter(p=>(p.attackHits??0)>0).length,actors:animals.map(a=>({id:a.id,species:a.species,hitsRemaining:a.hitsRemaining,...(a.damageProfile?{damageProfile:structuredClone(a.damageProfile)}:{}),spawn:{...a.spawn},exit:{...a.exit}}))}});return true;
 }
 function release(s,a,nav) {nav?.intentTaskPlanner?.cancelAttackIntent(a.id);if(a.reservation&&s.raid.reservations[a.reservation]===a.id){delete s.raid.reservations[a.reservation];s.raid.waitRevision=((s.raid.waitRevision??0)+1)>>>0;}a.reservation=null;a.targetId=null;a.path=null;a.approach=null;a.approachShieldId=null;}
-function publishRetreat(s,a,reason){
+function publishRetreat(s,a,reason,centerApproachStop=null){
   leaveWait(s.raid,a);a.status='retreating';delete a.retreatRouteUnknown;
   emit(s,'AnimalRetreating',{targetId:a.id,species:a.species,
-    hitsRemaining:a.hitsRemaining,reason});
+    hitsRemaining:a.hitsRemaining,reason,...(centerApproachStop?{centerApproachStop}:{})});
 }
 function beginRetreat(s,a,nav,reason){
   publishRetreat(s,a,reason);
@@ -951,13 +955,64 @@ function nativeShelteredWaveProfile(state){
    raid.animals.every(a=>['warthog','hyena'].includes(a.species)&&!a.magicDown&&
      !(a.magicStunUntil>state.elapsed)&&!a.magicImpact);
 }
+function waveUnspentOrigin(state,animal){
+ if(animal.hitApplied!==false||animal.attackId)return null;
+ const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
+ return Array.isArray(spawn?.raidFacts.actors)&&spawn.raidFacts.actors.some(actor=>actor?.id===animal.id&&actor.species===animal.species&&
+   actor.hitsRemaining===animal.hitsRemaining&&actor.exit?.x===animal.exit?.x&&actor.exit?.z===animal.exit?.z)?spawn:null;
+}
+function unspentCenterApproach(state,peer,center){
+ return ['entering','walking'].includes(peer.status)&&peer.targetId===center.id&&
+   peer.reservation===targetReservationKey(center,peer)&&
+   (!operational(center)||state.raid.reservations[peer.reservation]===peer.id)&&
+   !!waveUnspentOrigin(state,peer);
+}
+function unspentApproachRetirement(state,animal){
+ if(!['retreating','gone'].includes(animal.status)||animal.targetId||animal.reservation)return null;
+ const spawn=waveUnspentOrigin(state,animal);
+ if(!spawn)return null;
+ return state.events.findLast(event=>event.type==='AnimalRetreating'&&event.targetId===animal.id&&
+   event.species===animal.species&&event.hitsRemaining===animal.hitsRemaining&&event.centerApproachStop?.version===1&&
+   event.simulationTime>=spawn.simulationTime&&event.simulationTime<=state.elapsed)??null;
+}
+export function nativeWaveApproachRetirement(state,animal){
+ if(!state.raid?.animals.includes(animal))return null;
+ const event=unspentApproachRetirement(state,animal),source=event?.centerApproachStop;
+ if(!source)return null;
+ const center=state.structures[0],hitter=state.raid.animals.find(peer=>peer.id===source.hitter),
+   impact=nativeCenterCollapseImpact(state,hitter,center,{ruined:center?.status==='ruined'});
+ return !!impact&&hitter!==animal&&source.center===center.id&&source.attackId===impact.attackId&&
+   source.at===impact.simulationTime&&source.at<=event.simulationTime&&
+   Number.isSafeInteger(source.bodyId)&&source.bodyId>0&&Number.isSafeInteger(source.assignmentSequence)&&source.assignmentSequence>0&&
+   [source.x,source.z,source.yaw,source.phase].every(Number.isFinite)?source:null;
+}
+export function nativeWaveCollapseHit(state,at,readIntent){
+ const center=state.structures[0];
+ if(!nativeShelteredWaveProfile(state)||!operational(center)||
+    activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))return null;
+ const damaged={...center};
+ for(const [index,animal] of state.raid.animals.entries()){
+  if(animal.status!=='attacking'||animal.hitApplied||animal.hitsRemaining<=0||animal.targetId!==center.id||animal.approachShieldId)continue;
+  const action=readIntent(animal.id),strike=action?.strike;
+  if(action?.mode!==3||action.purpose!=='center'||animal.attackId!=='attack-'+strike?.attackId||
+     strike.endTime<=state.elapsed||strike.endTime>at)continue;
+  hitStructure(damaged,animalStructureDamage(animal),at,state);
+  if(damaged.status==='collapsing')return {center,index,hitter:animal,attackId:strike.attackId};
+ }
+ return null;
+}
 export function nativeWaveCenterCollapseImpact(state,center){
  if(!center||center!==state.structures[0]||!nativeShelteredWaveProfile(state)||
     !['collapsing','ruined'].includes(center.status))return null;
  for(const animal of state.raid.animals){
   const hit=nativeCenterCollapseImpact(state,animal,center,{ruined:center.status==='ruined'});
   if(hit?.attackId===animal.attackId&&animal.hitApplied&&animal.hitsRemaining<=1&&
-     state.raid.animals.every(peer=>peer===animal||peer.hitsRemaining===0))return hit;
+     state.raid.animals.every(peer=>{
+       if(peer===animal||peer.hitsRemaining===0)return true;
+       if(unspentCenterApproach(state,peer,center))return true;
+       const cut=nativeWaveApproachRetirement(state,peer);
+       return cut?.attackId===hit.attackId&&cut.at===hit.simulationTime;
+     }))return hit;
  }
  return null;
 }
@@ -977,7 +1032,17 @@ export function nativeShelteredWaveCenter(state,target){
  if(budget===0||target.hp-budget+smallest>threshold)return true;
  // A wave without another target can also leave the collapsing hitter one
  // unused strike. Its finished strike remains the source of its retreat.
- return target.hp-budget+2*smallest>threshold&&!activeCrops(state.plants).some(crop=>canAttackCrop(state,crop));
+ if(activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))return false;
+ if(target.hp-budget+2*smallest>threshold)return true;
+ // A saved wave can already contain one first approach and the strike
+ // that brings down its destination. Execution checks both acquired owners.
+ const [first,second,extra]=state.raid.animals.filter(peer=>peer.hitsRemaining>0&&peer.status!=='gone');
+ if(!second||extra)return false;
+ const hitter=first.status==='attacking'?first:second,peer=hitter===first?second:first;
+ const strike=savedRaidStrike(hitter);
+ return hitter.hitsRemaining<=2&&hitter.targetId===target.id&&!!strike&&peer.approach&&
+   target.hp-animalStructureDamage(hitter)<=threshold&&unspentCenterApproach(state,peer,target)&&
+   dist(peer,peer.approach)>(strike.remaining+.020000001)*RETREAT_SPEED;
 }
 export function nativeShelteredCropCenterSuccessor(state,animal){
  return (nativeShelteredWaveCenter(state,state.structures[0])&&state.raid.animals.includes(animal)||
@@ -1120,7 +1185,7 @@ export function nativeCropCohortCurrent(state,planner){
  return nativeCropActorCurrent(state,state.raid?.animals[0],planner);
 }
 function nativeCropActorCurrent(state,animal,planner){
- if(animal&&planner?.nativeAnimalWaveWait?.(state,animal))return true;
+ if(animal&&(planner?.nativeAnimalWaveWait?.(state,animal)||planner?.nativeWaveApproachHeld?.(state,animal)))return true;
  const native=animal&&planner?.nativeAnimalCropState?.(animal.id);
  const subject=animal&&nativeCropRouteSubject(state,animal,planner?.nativeRaidFlightMember?.(state,animal),native);
  if((!subject||subject.purpose==='center')&&animal?.hitApplied&&(nativeRetreatBudgetAllowed(state,animal)?
@@ -1209,6 +1274,13 @@ export function updateRaid(s,dt,nav) {
     if(a.magicDown){if(s.elapsed<a.magicDown.until)continue;delete a.magicDown;}
     if((a.magicStunUntil??0)>s.elapsed)continue;
     if(nav.resumeNativeGuardianImpact?.(s,a))continue;
+    const centerApproachStop=nav.intentTaskPlanner?.claimNativeWaveApproach?.(s,a);
+    if(centerApproachStop){
+      release(s,a);
+      emit(s,'AnimalTargetUnavailable',{targetId:a.id,species:a.species,hitsRemaining:a.hitsRemaining});
+      publishRetreat(s,a,'no-reachable-unleased-target',centerApproachStop);
+      continue;
+    }
     if(nav.intentTaskPlanner?.hasRetreatEncounter?.(s,a)){
       if(a.targetId||a.reservation)release(s,a);
       publishRetreat(s,a,'budget-exhausted');
@@ -1385,6 +1457,7 @@ export function updateRaid(s,dt,nav) {
           a.path=[];a.destinationId=a.approach.id;a.pathVersion=nav.version;
         }
       }
+      nav.intentTaskPlanner?.flushNativeWaveCollapse?.(s,a);
       // Finish the committed animation before spending another hit or retreating.
       continue;
     }

@@ -4,7 +4,7 @@ import {attachNativeSourcePresentation} from './native-source-presentation.js';
 import {createAnimalCropGpuMotion} from './native-gpu-motion.js';
 import {markRemoteAnimalCropNode} from './remote-clock-bindings.js';
 import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transform.js';
-import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,raidStrikeClips} from '../simulation/raids.js';
+import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,raidStrikeClips} from '../simulation/raids.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
 import {centerRuinApproachEndpoint,matchesNativeCenterEndpointPose,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint} from '../world/native-worker-route-recovery.js';
 import {createBakedWalkRetry} from './baked-walk-retry.js';
@@ -400,10 +400,20 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   }}
   for(const [id,entity] of desired){let entry=entries.get(id);if(entry){const statusChanged=entry.lastStatus!==entity.status;entry.lastStatus=entity.status;entry.entity=entity;
     const proof=entry.cropOwner?.proof,route=proof?.reference,impact=entity.magicImpact;
+    if(route?.kind===26&&route.purpose==='center'&&entity.status==='retreating'&&entry.cropOwner.cropWaveId===state.raid.id){
+     const stop=nativeWaveApproachRetirement(state,entity);
+     if(stop?.bodyId===route.bodyId&&stop.assignmentSequence===proof.assignmentSequence&&
+        stop.center==='structure-'+route.targetId&&stop.at>=route.worldBoundary.effectiveTime&&stop.at<=route.endTime&&
+        entity.x===stop.x&&entity.z===stop.z&&entity.heading===stop.yaw&&entity.motionPhase===stop.phase){
+      const {cropWaveId}=entry.cropOwner;
+      releaseCropOwner(entry);
+      onNativeCropStrikeRetired(route,cropWaveId,stop);
+     }
+    }
     const retreat=!!route&&entity.magicHealth===0&&guardianRetreatWitness(state,entity);
     const interruptible=route?.kind===26?route.purpose!=='retreat':
       route?.kind===27&&entity.attackId==='attack-'+proof.attackId&&(entity.status==='walking'||retreat)&&entity.hitApplied===true;
-    if(interruptible&&impact&&(entity.magicHealth>0||retreat)&&
+    if(entry.cropOwner&&interruptible&&impact&&(entity.magicHealth>0||retreat)&&
        !entity.targetId&&!entity.reservation&&nativeShelteredSavannaCropRaid(state,entity)&&
        impact.at>=route.worldBoundary.effectiveTime&&impact.at<route.endTime&&
        state.events.some(event=>event.type==='GuardianMagicHit'&&event.targetId===id&&event.species===entity.species&&

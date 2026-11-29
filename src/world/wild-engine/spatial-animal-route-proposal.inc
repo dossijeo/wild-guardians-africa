@@ -1,8 +1,5 @@
 // An animal's prepared approach uses the existing route slot, reservation and mutation ticket.
 // Preparation cannot move the body or publish an execution assignment.
-static bool intactAttackCenter(const Target& target){
- return target.active&&target.kind==4&&target.damageKnown&&target.status==0;
-}
 static bool animalRouteDestinationCurrent(const IntentState& s,const ActiveIntent& intent,const NativeAnimalRouteRequest& q){
  if(intent.retreat)return !intent.lease&&!intent.target&&!q.target&&!q.center&&intent.approachKnown&&
    intent.approachX==float(q.targetX)&&intent.approachZ==float(q.targetZ);

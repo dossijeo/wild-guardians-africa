@@ -1487,8 +1487,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   derrumbarse el objetivo. En el prototipo privado, el cuadro de la
   publicación 18 retira ambos programas revocados y el ticket 12 presenta
   la retirada del cuerpo 4 a edad cero desde su pose anterior al impacto.
-  Se confirma una ruina y las cuatro salidas pendientes. Quedan el relevo
-  ordinario en Surface, el ataque que sigue en curso y la prueba física.
+  Se confirma una ruina y las cuatro salidas pendientes. El relevo desde el
+  guardado público conserva la pose que corresponde al orden de Game y
+  presenta el mismo cuerpo a edad cero al adquirir la retirada. Surface
+  retira el enlace anterior a partir de la publicación confirmada. El control
+  de recursos tardíos cruza un límite de residencia en el propio subpaso
+  de la ruina y coteja ese cambio con las muestras autorizadas. En NVIDIA,
+  la recarga presentó el cuerpo 4 a edad cero en el cuadro 130 y la ruina
+  en el 133 con cuatro retiradas activas. Tras las cuatro salidas, el
+  cuadro 316 quedó sin enlaces de animal y Draw drenó. Quedan el arranque
+  desde el nacimiento y el ataque que sigue en curso.
   La ruina puede conservar cuatro retiradas adquiridas y dos solicitudes
   pendientes en el mismo subpaso. El control CPU, con los relevos previos
   del prototipo, muestra la ruina y las ocho salidas. Draw veta la omisión

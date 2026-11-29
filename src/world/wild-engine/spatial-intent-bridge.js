@@ -15,6 +15,7 @@ import {nativeMotionPresentationMatches} from '../native-motion-presentation-mat
 import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
 import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
+import {nativeWaveCollapseHit} from '../../simulation/raids.js';
 import {savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
@@ -267,6 +268,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   let raidFlight=null,refuge=null,ordinaryRefuge=null,restoredRefuge=null,restoredFarmFlight=null;
   let sequence=0,initialized=false,owningState=null,legacyCropHomes=false,lastIntentSequence=0,restoredWallRepairs=[],coldAnimalWave=null;
   let animalBirthDraft=null,liveAnimalWave=null;
+  const heldWaveApproaches=new Map();
   const controlObservers=new Set();
   // Retention is independent of the event subscription: closing a port or
   // stopping an observer does not prove its device stopped executing work.
@@ -343,7 +345,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       // Initial semantic absence grants no route or body permission. A reused
       // core can retain old bodies after nav_intent_reset; never bless those
       // as inactive merely because their new JS row says home.
-      raidFlight=null;refuge=null;restoredRefuge=null;restoredFarmFlight=null;coldAnimalWave=null;liveAnimalWave=null;
+      raidFlight=null;refuge=null;restoredRefuge=null;restoredFarmFlight=null;coldAnimalWave=null;liveAnimalWave=null;heldWaveApproaches.clear();
       legacyCropHomes=!!wasm.nav_animal_crop_state&&wasm.spatial_body_count()===0&&state.biome!=='desierto'&&!!state.raid?.animals[0]&&
         !state.structures.some(v=>v.gate&&v.status!=='ruined')&&
         !!(nativeShelteredSavannaCropWave(state)||nativeCropRouteSubject(state,state.raid.animals[0])||
@@ -687,9 +689,17 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       const waveBirth=pendingCrop&&liveAnimalWave?.raid===owningState.raid&&
         liveAnimalWave.cohort.requests.find(q=>q.requestSequence===data[at+8]&&q.actorId===pendingCrop.actorId);
       const firstBirth=waveBirth&&liveAnimalWave.cohort.requests[0]===waveBirth;
-      const waveWaitSuccessor=pendingCrop?.requestSequence===data[at+8]&&liveAnimalWave?.raid===owningState.raid&&
-        liveAnimalWave.cohort.waiting?.some(q=>q.actorId===pendingCrop.actorId&&q.bodyId===pendingCrop.bodyId);
-      return {...(exhausted?{nativeEncounterExhaustion:exhausted}:{}),
+      const held=heldWaveApproaches.get('animal-'+data[at]);
+      const stoppedApproach=held&&data[at+13]===2&&data[at+1]===5&&held.at===data[at+9]&&
+        held.handle.slot===data[at+11]&&held.handle.generation===data[at+12]?readNativeAnimalWaveWait('animal-'+data[at]):null;
+      const waveApproachCut=stoppedApproach&&stoppedApproach.bodyId===held.bodyId&&stoppedApproach.at===held.poseAt?
+        {version:1,bodyId:held.bodyId,hitter:held.hitter,attackId:held.attackId,handle:held.handle,
+         assignmentSequence:held.assignmentSequence,from:held.from,at:held.at,poseAt:held.poseAt,
+         x:stoppedApproach.x,z:stoppedApproach.z,yaw:stoppedApproach.yaw,phase:stoppedApproach.phase,
+         exitX:stoppedApproach.exitX,exitZ:stoppedApproach.exitZ}:null;
+      const waveWaitSuccessor=pendingCrop?.requestSequence===data[at+8]&&(held?.claimed&&pendingCrop.bodyId===held.bodyId||
+        liveAnimalWave?.raid===owningState.raid&&liveAnimalWave.cohort.waiting?.some(q=>q.actorId===pendingCrop.actorId&&q.bodyId===pendingCrop.bodyId));
+      return {...(waveApproachCut?{waveApproachCut}:{}),...(exhausted?{nativeEncounterExhaustion:exhausted}:{}),
         ...(guardianRetreat?{pendingAnimalCrop:pendingCrop,previousGuardianInterrupt:guardianRetreatRequest.source.revocation}:{}),
         ...(waveBirth||waveWaitSuccessor?{pendingAnimalCrop:pendingCrop,...(firstBirth?{cropWaveBirth:liveAnimalWave.cohort}:{})}:{}),
         ...(encounterRetreat?{pendingAnimalCrop:pendingCrop,previousWorkerEncounter:q.hit}:{}),...(strollFlightSequence?{strollFlightSequence}:{}),...(initialIdleFlightSequence?{initialIdleFlightSequence}:{}),...(repairFlightSequence?{repairFlightSequence}:{}),...(shieldCropStop?{nativeShieldCropStop:shieldCropStop,nativeShieldCropPolygon:shieldCropStop.polygonId}:{}),...((pendingCrop?.previousStrike||pendingCrop?.previousShieldCrop||pendingCrop?.purpose==='center'||birth||shelteredCropBirth)&&pendingCrop.requestSequence===data[at+8]?
@@ -1753,7 +1763,41 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const [actorIdNumber,bodyId,event,at,x,z,radius,yaw,phase,exitX,exitZ]=new Float64Array(wasm.memory.buffer,wasm.nav_animal_wave_wait_ptr(),11);
     return {actorId:actorIdNumber,bodyId,event,at,x,z,radius,yaw,phase,exitX,exitZ};
   }
+  const pendingNativeWaveApproach=(state,animal)=>{
+    const held=heldWaveApproaches.get(animal?.id);
+    return held&&state===owningState&&held.raid===state.raid&&!held.claimed&&state.elapsed>=held.at&&held.center.status!=='intact'&&
+      animal.targetId===held.center.id?held:null;
+  };
+  const nativeWaveCollapseNeedsFlush=(state,hitter)=>{
+    if(!heldWaveApproaches.size)return false;
+    const actorId=numericId(hitter.id);
+    return [...heldWaveApproaches.values()].some(held=>held.raid===state.raid&&held.at===state.elapsed&&
+      held.hitter===actorId&&hitter.attackId==='attack-'+held.attackId&&held.center.status==='collapsing');
+  };
+  const nativeWaveApproachHeld=(state,animal)=>{
+    const held=pendingNativeWaveApproach(state,animal);
+    if(!held)return null;
+    const wait=readNativeAnimalWaveWait(animal.id);
+    return wait?.bodyId===held.bodyId&&wait.at===held.poseAt&&wait.x===animal.x&&wait.z===animal.z&&
+      wait.radius===animal.radius&&wait.yaw===animal.heading&&wait.phase===animal.motionPhase&&
+      wait.exitX===animal.exit?.x&&wait.exitZ===animal.exit?.z?wait:null;
+  };
+  const claimNativeWaveApproach=(state,animal)=>{
+    const held=pendingNativeWaveApproach(state,animal);
+    if(!held)return false;
+    const wait=nativeWaveApproachHeld(state,animal);
+    if(!wait)throw Error('Center damage did not retain the exact approach body');
+    acquiredAnimals.delete(wait.actorId);held.claimed=true;
+    return {version:1,at:held.at,center:held.center.id,hitter:'animal-'+held.hitter,attackId:'attack-'+held.attackId,
+      bodyId:wait.bodyId,assignmentSequence:held.assignmentSequence,x:wait.x,z:wait.z,yaw:wait.yaw,phase:wait.phase};
+  };
   const nativeAnimalWaveWait=(state,animal)=>{
+    const held=heldWaveApproaches.get(animal?.id);
+    if(held?.claimed&&held.raid===state.raid&&state===owningState&&nativeWaveWaitRetreatWitness(state,animal)){
+      const wait=readNativeAnimalWaveWait(animal.id);
+      if(wait?.bodyId===held.bodyId&&wait.at===held.poseAt&&wait.x===animal.x&&wait.z===animal.z&&
+         wait.yaw===animal.heading&&wait.phase===animal.motionPhase&&wait.exitX===animal.exit?.x&&wait.exitZ===animal.exit?.z)return wait;
+    }
     if(state!==owningState||liveAnimalWave?.raid!==state.raid||!nativeShelteredSavannaCropWave(state)||
        !animal||!(['entering','waiting'].includes(animal.status)||nativeWaveWaitRetreatWitness(state,animal))||
        animal.targetId||animal.reservation||animal.path)return null;
@@ -3247,15 +3291,51 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     if(nativeCausalClock())throw Error('Rebuild native task execution projection');
     return 0;
   };
+  function armNativeWaveApproaches(at){
+    if(!wasm.nav_wave_approach_cut_prepare||!wasm.nav_wave_approach_cut_cancel)return;
+    const state=owningState,from=state.elapsed;
+    if(heldWaveApproaches.size&&[...heldWaveApproaches.values()][0].raid!==state.raid)heldWaveApproaches.clear();
+    const hit=nativeWaveCollapseHit(state,at,nativeAnimalCropState);
+    if(!hit)return;
+    const {raid}=state,{hitter,center,index:hitIndex,attackId}=hit;
+    const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===raid.id);
+    const sessionId=wasm.nav_intent_session();
+    const cuts=[];
+    for(const [index,animal] of raid.animals.entries()){
+      if(!['entering','walking'].includes(animal.status)||animal.targetId!==center.id)continue;
+      const motion=nativeAnimalCropState(animal.id),route=motion?.mode===2&&nativeAnimalRouteBinding(animal.id);
+      if(!route||route.purpose!=='center')continue;
+      const advances=index<hitIndex;
+      cuts.push({animal,route,advances});
+    }
+    if(!cuts.length)return;
+    const event=numericId(spawn?.id),hitterId=numericId(hitter.id),centerId=numericId(center.id);
+    for(const {animal,route,advances} of cuts){
+      const exit=animal.exit??animal.spawn;
+      if(wasm.nav_wave_approach_cut_prepare(sessionId,route.actorId,route.bodyId,route.assignmentSequence,hitterId,attackId,centerId,at,
+         animal.x,animal.z,animal.heading,animal.motionPhase,event,exit?.x,exit?.z,advances?1:0)!==1){
+        wasm.nav_wave_approach_cut_cancel(sessionId);
+        throw Error('Native center collapse approach did not match its acquired body and strike');
+      }
+    }
+    for(const {animal,route,advances} of cuts)heldWaveApproaches.set(animal.id,{raid,center,bodyId:route.bodyId,
+      assignmentSequence:route.assignmentSequence,handle:route.routeHandle,hitter:hitterId,attackId,from,at,poseAt:advances?at:from});
+  }
   const advanceNativeGameExecution=(at,{rate=1}={})=>{
     if(nativeGameExecutionState()!==1||!Number.isFinite(at)||at<owningState.elapsed||!Number.isFinite(rate)||rate<=0||rate>1000000)throw Error('Native task execution cannot advance this game cohort');
     const clock=wasm.nav_intent_clock_commit(rate,0);if(clock<0)throw Error('Native task clock policy rejected');
     // An intent/policy change can commit a watermark at the current time.
     // Deliver it before advancing; the end-of-step watermark cannot replace it.
     if(clock===1)flushNativeIntentControl();
+    armNativeWaveApproaches(at);
     // No observer runs between the native advance and Game adopting this time.
     // The new watermark is committed only after the same step's semantic work.
-    const result=wasm.nav_intent_execution_advance(at);if(result<0)throw Error(`Native task execution rejected: ${result}`);
+    const result=wasm.nav_intent_execution_advance(at);
+    if(result<0){
+      if(wasm.nav_wave_approach_cut_cancel?.(wasm.nav_intent_session())===1)
+        for(const [id,held] of heldWaveApproaches)if(held.at===at&&!held.claimed)heldWaveApproaches.delete(id);
+      throw Error(`Native task execution rejected: ${result}`);
+    }
     return result;
   };
   const nativeTaskExecution=actorId=>{
@@ -5004,10 +5084,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     if(finished?.collapsed)return null;
     const birth=raidFlight?.animal===animal&&!raidFlight.requestSequence&&nativeRaidFlightMember(state,animal)?raidFlight:null;
     if(birth?.centerAttack)return null;
-    const transient=prepareAttackTransients(state,animal,!!finished||!!birth);
-    if(!transient)return null;
     const waveBody=animalBirthDraft?.bodies.get(animal);
     const waveWait=!waveBody&&nativeAnimalWaveWait(state,animal);
+    // The waiting-body crop search needs its intact center for approach pacing.
+    // When no crop remains, the raid selector can proceed to the existing retreat.
+    if(waveWait&&state.structures[0].status!=='intact'&&!activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))return null;
+    const transient=prepareAttackTransients(state,animal,!!finished||!!birth);
+    if(!transient)return null;
     const plan=waveBody?wasm.nav_animal_plan_wave_birth_crop:waveWait?wasm.nav_animal_plan_wave_wait_crop:
       birth?wasm.nav_animal_plan_flight_crop:finished?wasm.nav_animal_plan_finished_crop:wasm.nav_intent_plan_attack_crop;
     const status=plan(numericId(animal.id),
@@ -5324,6 +5407,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     projectRouteProgress,processEventBoundary,requestReroute,
     registerAttackIntent,requestNativeCenterBirth,requestNativeCropBirth,declareLiveAnimalWave,interruptNativeGuardianMotion,nativeGuardianApproachCurrent,nativePendingAnimalCrop:()=>readPendingAnimalCrop(false),requestNativeGuardianRetreat,
     requestNativeGuardianApproach,requestNativeCenterAfterCrop,planAttackCrop,planAttackWall,replanAttackRoute,
+    nativeWaveApproachHeld,pendingNativeWaveApproach,claimNativeWaveApproach,nativeWaveCollapseNeedsFlush,
     nativeAnimalWaveWait,acceptNativeAnimalWaveWaitCrop,requestNativeWaveWaitRetreat,requestNativeWaveCenter,
     planRetreatRoute,planHomeRoute,
     cancelHomeIntent:actorId=>wasm.nav_intent_cancel_home(numericId(actorId))===1,
@@ -6376,6 +6460,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
       if(animal&&change.state===5&&animal.status!=='attacking'&&
         animal.targetId&&numericId(animal.targetId)===change.targetId){
         pendingAttackRoutes.delete(change.actorId);
+        if(change.waveApproachCut)continue;
         const target=targetFor(animal.targetId);
         // Finishing a stationary strike releases the action without revoking a route.
         // Game can use the same arrived approach for its next strike on this center.
@@ -6923,7 +7008,15 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
       if(requested===true)pendingNativeChanges=true;
       return requested;
     },
-    nativeAnimalWaveWait:bridge.nativeAnimalWaveWait,
+    nativeAnimalWaveWait:bridge.nativeAnimalWaveWait,nativeWaveApproachHeld:bridge.nativeWaveApproachHeld,
+    flushNativeWaveCollapse(state,hitter){
+      if(bridge.nativeWaveCollapseNeedsFlush(state,hitter))flushWorldEvents();
+    },
+    claimNativeWaveApproach(state,animal){
+      if(!bridge.pendingNativeWaveApproach(state,animal))return false;
+      flushWorldEvents();
+      return bridge.claimNativeWaveApproach(state,animal);
+    },
     requestNativeWaveWaitRetreat:(...args)=>{
       const result=bridge.requestNativeWaveWaitRetreat(...args);
       if(result==='pending')pendingNativeChanges=true;

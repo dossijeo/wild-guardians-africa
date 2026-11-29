@@ -801,6 +801,15 @@ struct IntentState {
   struct AnimalWaveWait { uint64_t body,event; double at,x,z,radius,yaw,phase,exitX,exitZ; };
   std::map<uint64_t,AnimalWaveWait> animalWaveWaits;
   std::array<double,11> animalWaveWaitResult{};
+  struct WaveApproachCut {
+    uint64_t actor,body,assignment,hitter,attack,center,spawn;
+    uint32_t slot,generation;
+    double from,to,exitX,exitZ;
+    bool advancesBeforeCollapse;
+    std::shared_ptr<const NativeAnimalRouteBinding> route;
+    std::array<double,18> origin;
+  };
+  std::map<uint64_t,WaveApproachCut> waveApproachCuts;
   uint32_t plannedGraphRevision=0;
   int plannedProfile=-1;
   uint64_t routeQueries=0,candidates=0;
@@ -1051,16 +1060,16 @@ std::array<uint64_t,3> executionWorldStamp(){
   return {spatial_execution_revision(0),spatial_execution_revision(1),spatial_execution_revision(2)};
 }
 #include "spatial-route-motion.h"
-void updateResidencyPinRevision(IntentState& s,const SpatialBodyView* before,const SpatialBodyView* after){
-  if(!s.bodyDomainActive)return;
+static bool residencyPinChanged(const SpatialBodyView* before,const SpatialBodyView* after){
   const bool activeBefore=before&&(before->flags&1),activeAfter=after&&(after->flags&1);
-  if(activeBefore!=activeAfter){s.residencyPinRevision++;return;}
-  if(!activeBefore)return;
-  if(before->x==after->x&&before->z==after->z&&before->r==after->r)return;
+  if(activeBefore!=activeAfter)return true;
+  if(!activeBefore||before->x==after->x&&before->z==after->z&&before->r==after->r)return false;
   std::array<int64_t,4> oldRange{},newRange{};
-  if(!spatialExecutionResidencyPinRange(before->x,before->z,before->r,oldRange)||
-     !spatialExecutionResidencyPinRange(after->x,after->z,after->r,newRange)||oldRange!=newRange)
-    s.residencyPinRevision++;
+  return !spatialExecutionResidencyPinRange(before->x,before->z,before->r,oldRange)||
+    !spatialExecutionResidencyPinRange(after->x,after->z,after->r,newRange)||oldRange!=newRange;
+}
+void updateResidencyPinRevision(IntentState& s,const SpatialBodyView* before,const SpatialBodyView* after){
+  if(s.bodyDomainActive&&residencyPinChanged(before,after))s.residencyPinRevision++;
 }
 void recordTimingResult(IntentState& s,int result){
   s.timingRejection=result==1?0:result==0?1:result==-1?2:result==-2?3:4;
@@ -1292,6 +1301,9 @@ bool executionBindingCoherent(const IntentState&,uint64_t,uint32_t);
 bool gateStaticProofCurrent(const IntentState&);
 bool gateRouteBindingsCoherent(const IntentState&,const RouteSlot&,uint32_t);
 #include "spatial-idle-cycle.h"
+static bool intactAttackCenter(const Target& target){
+ return target.active&&target.kind==4&&target.damageKnown&&target.status==0;
+}
 #include "spatial-route-execution.h"
 #include "spatial-gate-controller.h"
 #include "spatial-gate-mechanism.h"
@@ -1346,6 +1358,24 @@ void invalidateDependents(IntentState& s,const Change& change){
         active->second.tacticalPending=true;
         active->second.lease=false;
       }else{
+        const auto cut=std::find_if(s.waveApproachCuts.begin(),s.waveApproachCuts.end(),
+          [actor](const auto& row){return row.second.actor==actor;});
+        if(cut!=s.waveApproachCuts.end()){
+          const auto& hold=cut->second;
+          const auto* swing=finishedAnimalStrikeFor(s,hold.hitter);
+          const auto& route=s.routeSlots[hold.slot];
+          const auto pose=hold.advancesBeforeCollapse?sampleRouteTiming(route,hold.to):hold.origin;
+          SpatialBodyView body;
+          if(change.id==hold.center&&change.assigned==1&&s.effectiveTime==hold.to&&s.clockThrough==hold.from&&
+             swing&&swing->attack==hold.attack&&swing->target==hold.center&&swing->at==hold.to&&
+             active->second.slot==hold.slot&&active->second.generation==hold.generation&&
+             active->second.assignmentSequence==hold.assignment&&route.animalRouteBinding==hold.route&&
+             route.executionPose==pose&&spatialReadBody(hold.body,body)&&body.x==pose[0]&&body.z==pose[1]&&
+             s.animalWaveWaits.emplace(actor,IntentState::AnimalWaveWait{hold.body,hold.spawn,
+               hold.advancesBeforeCollapse?hold.to:hold.from,pose[0],pose[1],body.r,pose[4],pose[3],hold.exitX,hold.exitZ}).second){
+            s.waveApproachCuts.erase(cut);
+          }
+        }
         releaseIntent(s,actor,PlanningState::Cancelled);
         s.activeIntents.erase(actor);
       }
@@ -2274,29 +2304,33 @@ int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalI
   const auto& c=*p.centerCollapse;
   if(c.end!=end||end!=s.effectiveTime||s.clockThrough!=p.at||s.session!=p.session||s.clockSequence!=p.clock||
      s.clockIntentSequence!=p.intents||s.intentSequence!=p.intents||s.sequence!=p.facts||s.gateRevision!=p.gates||
-     s.residencyPinRevision!=p.reservations||executionWorldStamp()!=p.world||!centerRuinSourceCurrent(s,c))return -2;
-  uint64_t moved=0;
+     executionWorldStamp()!=p.world||!centerRuinSourceCurrent(s,c))return -2;
+  uint64_t moved=0,pinChanges=0;
+  const auto checkAdvance=[&](const RouteSlot& route){
+    const auto start=sampleRouteTiming(route,p.at),expected=sampleRouteTiming(route,end);
+    SpatialBodyView position;
+    if(route.executionPose!=expected||!spatialReadBody(route.reservationBody,position)||
+       position.x!=expected[0]||position.z!=expected[1])return false;
+    if(start[0]!=expected[0]||start[1]!=expected[1]){
+      moved++;
+      auto origin=position;origin.x=start[0];origin.z=start[1];
+      if(s.bodyDomainActive&&residencyPinChanged(&origin,&position))pinChanges++;
+    }
+    return true;
+  };
   if(!c.wave.empty()){
     for(const auto& member:c.wave){
       if(member.pending)continue;
-      const auto& route=s.routeSlots[member.slot];
-      const auto start=sampleRouteTiming(route,p.at),expected=sampleRouteTiming(route,end);
-      if(route.executionPose!=expected)return -2;
-      moved+=(start[0]!=expected[0]||start[1]!=expected[1])?1:0;
+      if(!checkAdvance(s.routeSlots[member.slot]))return -2;
     }
-  }else if(!c.strike){
-    const auto& route=s.routeSlots[c.slot];
-    const auto start=sampleRouteTiming(route,p.at),expected=sampleRouteTiming(route,end);
-    if(route.executionPose!=expected)return -2;
-    moved=(start[0]!=expected[0]||start[1]!=expected[1])?1:0;
-  }
+  }else if(!c.strike&&!checkAdvance(s.routeSlots[c.slot]))return -2;
   if(const auto* home=centerRuinHomeRoute(s,c);home){
-    const auto start=sampleRouteTiming(*home,p.at),expected=sampleRouteTiming(*home,end);
-    if(home->executionPose!=expected)return -2;
-    moved+=(start[0]!=expected[0]||start[1]!=expected[1])?1:0;
+    if(!checkAdvance(*home))return -2;
   }
   // Route execution advances the entity cohort once and revises each moved body.
-  if(s.entityRevision!=p.entities+(moved!=0)||spatialBodiesMutationRevision()!=p.bodies+moved)return -2;
+  // Only pin changes proved by those same samples can cross this proposal.
+  if(s.entityRevision!=p.entities+(moved!=0)||spatialBodiesMutationRevision()!=p.bodies+moved||
+     s.residencyPinRevision!=p.reservations+pinChanges)return -2;
   out=std::move(p.worldInput);clearWorldMutationProposal(p);return 1;
 }
 int spatialIntentStageShieldCrop(const SpatialWorldProposalInput& input,const SpatialStaticMutation* shape,
@@ -2550,7 +2584,7 @@ void nav_intent_reset(){
   s.coldAnimalBodies.clear();s.coldAnimalBodyInput.fill(0);
   s.animalBirthBodies.clear();s.animalBirthEvent=0;
   s.liveAnimalWaveBodies.clear();
-  s.animalWaveWaits.clear();s.animalWaveWaitResult.fill(0);
+  s.animalWaveWaits.clear();s.waveApproachCuts.clear();s.animalWaveWaitResult.fill(0);
   s.stoppedReservationBodies.clear();s.stoppedGateRouteActors.clear();s.removingBodies.clear();
   s.executionAdvances=s.executionEvaluations=s.executionBodyUpdates=s.executionStopInvalidations=0;
   s.staticMutationCandidates=s.staticMutationSegments=s.staticMutationBodyChecks=0;
@@ -3548,7 +3582,6 @@ int nav_animal_crop_state(double actor);
 #include "spatial-farm-arrival-route-proposal.inc"
 #include "spatial-home-arrival-proposal.inc"
 static bool restoredAnimalStrikeCurrent(const IntentState&,const ActiveIntent&,bool);
-static bool intactAttackCenter(const Target&);
 // Pair the imported intents and bodies before any member declares resources.
 // The initial clock commit consumes this scope once every member is pending.
 EMSCRIPTEN_KEEPALIVE double* nav_animal_cold_cohort_input(){return state().coldAnimalBodyInput.data();}
