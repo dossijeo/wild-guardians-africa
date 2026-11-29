@@ -1262,6 +1262,27 @@
         "ruinSubstepEnd": 235.42000000004663, "ruinCommitted": false,
         "error": "Center ruin requires every acquired wave retreat"
       },
+      "coincidentRetreatArrivalNvidia": {
+        "scope": "Cold public reload, seeded with animal-67 on its original straight retreat corridor to place its endpoint in the ruin substep. The three other animals start from the original saved positions.",
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "savedAt": 233.6000000000457,
+        "initialRetreats": [[65,1,78,2],[67,2,79,4],[69,3,80,6],[70,4,81,8]],
+        "firstAges": [0,0,0,0],
+        "preparedAt": 235.4000000000461, "routeEnd": 235.40999956637484,
+        "removalAt": 235.42000000004612, "frame": 88, "ticket": 9, "polygon": 1,
+        "retiringActor": 67, "retiringBody": 2, "retainedActorBodyAge": [[69,3,1.8199999332427979],[70,4,1.8199999332427979]],
+        "departures": [[65,234.4400000000459],[67,235.42000000004612],[69,271.15000000003704],[70,291.14000000001886]],
+        "newHits": 0, "terminalPolygons": [], "drained": true, "errors": []
+      },
+      "coincidentRetreatRegression": {
+        "focusedPassed": 3, "relatedPassed": 212, "failures": 0,
+        "focused": "Wave final blow, rejection when a surviving retreat clock is omitted, public reload with one coincident retreat endpoint, and replacement before GO.",
+        "pthread": "Checked-in runtime publishes and drains a worker job in all six biomes in Edge, both directly under a nested URL and in an isolated cross-origin iframe.",
+        "wasmSHA256": {
+          "standalone": "9eb06f95685cb3ccd31cd1062f167a322939a152a8017a38191c9a8ccbe3ebd2",
+          "pthread": "b9cd29f39eab01bcc8e46fb9a9afb13ffcebe1432b93366093a422ae62d2e9ea"
+        }
+      },
       "evidenceSHA256": {
         "shared-ruin-during-nvidia.json": "f92c2281a567cbc647c613662336d9b52d792f97378e279910ea375a40398f76",
         "shared-ruin-after-nvidia.json": "953bb997be6f831b1d7de81a46ed9cd7dfcab9469d48ddabab183446db91a73e",
@@ -1273,11 +1294,16 @@
         "shared-ruin-terminal-focused.tap": "548ed3dd45ab8517b62fbeb45e0f790fcc54975fe71b27d3b6d6722a3ccea9a2",
         "shared-ruin-terminal-verified-nvidia.json": "842c53c5290113decb577756c4c02b05d04e270c02a2f61a8534ef87e71b0cbe",
         "shared-ruin-coincident-cpu.json": "e9231dce59e675aac9358f2a8a1be799436db0a4cce7124d2312732bdfe00bd4",
+        "shared-ruin-coincident-candidate.json": "eef0f5edf3f34b69e13365980904c0e5c0b872e17217137ded143ac9efd03f92",
+        "shared-ruin-coincident-nvidia.json": "6dbc7cd792a86fdf601410d0cf5847547d0e53e6f6e3cc28e33c00a00405c3ce",
+        "coincident-focused.tap": "ef15c406e0f4321e80ee2dbc402830fe6dc1c995256e6c3c5413cfd42b0f6b05",
+        "coincident-regression.tap": "6e06df8410345c8f3b820633c51858117c9dcce16ac017e9abe9e06efb241b66",
+        "coincident-pthread.json": "5bb160ecee09a897a716789954905e64eb66e6ece819f271597407fe6026010a",
         "shared-ruin-coincident-public.json": "60e4da76def0335cc074bede96bc5b6491aad3f80507a05f81c4420a78435cbb"
       }
     },
     "terrainProof": "Both otherwise inaccessible stationary center sites are dry. The continuous proof bounds the terrain on the box enclosing each swept disc against the wet-ground threshold. The filtered sector search uses the same native predicate for alternative legs. A separate wet river point still cannot acquire a route.",
-    "open": ["Shared collapse while another animal can still attack, coincident route arrivals, and Draw recovery after the removal GO and before its first submission", "Terminal Draw recovery before the first wave acquisition with another world mutation already acquired", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
+    "open": ["Shared collapse while another animal can still attack, and Draw recovery after the removal GO and before its first submission", "Terminal Draw recovery before the first wave acquisition with another world mutation already acquired", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
     "evidenceSHA256": {
       "center-wave-before.tap": "65bd709c4466cca82ac0249f0e12dd56c6f40b715ab6bfe9e720bf29e978198a",
       "center-wave-static.json": "c6784fb554cb8c3ecb8f13df1e5bff84e5b638849d74726617a1282c1e52f2f7",

@@ -1469,8 +1469,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Ninguna recarga repitió un golpe. Al perder Draw con el READY retenido,
   NVIDIA recuperó ambas retiradas en el envío 1. El ticket de reemplazo
   aplicó la misma ruina en t235,42 y presentó las dos salidas pendientes
-  antes del drenaje. Quedan los relevos que coinciden con la ruina, la
-  pérdida de Draw después de GO y la cadencia integrada.
+  antes del drenaje. En una recarga controlada de ese mismo guardado, el
+  animal 67 llegó al final de su retirada entre t235,40 y t235,42. El
+  envío 88 de NVIDIA presentó la ruina y la ausencia del cuerpo 2 a
+  t235,42. Conservó los cuerpos 3 y 4 con su edad de 1,82 s. La
+  autoridad retiró un solo polígono y confirmó las cuatro salidas
+  pendientes sin repetir golpes. Quedan la pérdida de Draw después de GO
+  en esta oleada, otros tipos de relevo en la ruina y la cadencia integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
