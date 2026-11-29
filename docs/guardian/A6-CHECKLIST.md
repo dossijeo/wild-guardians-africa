@@ -1259,6 +1259,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   cuatro corredores adquieren reserva de inmediato y otros dos la adquieren
   tras avanzar los cuerpos ya admitidos. Dos siguen bloqueados al cabo de
   18 s de avance de rutas. El puente directo aún exige una sola petición.
+  En Game los ocho animales se mueven desde el primer paso. Al cotejar los
+  programas nativos por pares, seis se cruzan si parten a la vez y dos
+  pares se bloquean en ambos órdenes de paso. Una espera intermedia separa
+  uno de esos pares en el análisis aislado. Sigue pendiente resolver y
+  verificar el tráfico de la oleada entera con el dueño nativo.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

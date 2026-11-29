@@ -54,5 +54,37 @@
       "reservation-witness-before.tap": "7868cbc97001a78fe12da3bebfb7b63a35b2f348ad67fca438d333a728584bab"
     }
   },
+  "jointTimingContrast": {
+    "revision": "4fe22521aabf987c536e2f1ff44143667cb88752",
+    "reference": {
+      "scope": "Original save, ordinary historical Game authority, twelve resident chunks and 360 steps of 0.05 s.",
+      "actorsMovingAfterFirstStep": 8,
+      "mobileCollisionRecoveryEvents": 0,
+      "logicalHitTargetsInFirst18Seconds": ["plant-4851", "plant-4522", "plant-4517", "plant-4462"]
+    },
+    "nativePrograms": {
+      "scope": "Each of the eight original corridors is staged and cancelled in isolation with its saved target, radius, phase and terrain. The comparison evaluates the minimum disc separation continuously on the union of the exported timing knots. Starting and terminal poses remain occupied outside the program. This is an offline comparison without native or graphical acquisition.",
+      "pairsCompared": 28,
+      "conflictsAtCommonStart": [[5062, 5067], [5063, 5067], [5064, 5066], [5066, 5068], [5066, 5069], [5068, 5069]],
+      "pairsBlockedInBothSerialOrders": [[5063, 5067], [5068, 5069]],
+      "relativeStartShiftSeconds": {"minimum": -8, "maximum": 8, "increment": 0.25, "valuesPerPair": 65},
+      "pairsWithNoSafeSampledStartShift": [[5063, 5067], [5068, 5069]],
+      "isolatedInteriorWait": {
+        "actors": [5068, 5069],
+        "waitingActor": 5068,
+        "waitAfterGameSeconds": 0.25,
+        "waitDurationGameSeconds": 3.25,
+        "minimumSeparationMarginMetres": 0.04191718033201797
+      },
+      "otherPairSingleInteriorWaitSearch": {"actors": [5063, 5067], "incrementSeconds": 0.25, "maxWaitSeconds": 8, "found": false}
+    },
+    "remaining": "The original game reference advances all eight from the first step. Enabling the unchanged native programs together would permit intersecting sweeps. A collision-free interior wait for one isolated pair does not certify the other six actors or preserve the original attack timing. The native owner must resolve conflicts and the actual wave must be replayed before the cohort is admitted.",
+    "evidenceSHA256": {
+      "raid-reference-progress.mjs": "c6442da766b4f6b9b6764bfddd7af667d4cace895c56eb5c9d82f393a1f75f17",
+      "raid-reference-progress.json": "7199c1fce087946e26924e4960562751bd8e724199d2a520636e52442902fe01",
+      "raid-joint-timing-cut.mjs": "26d3a25386e8da7e4d59fbb7491215b557eaf469c4d321efca01661e9a2b969a",
+      "raid-joint-timing-cut.json": "9ed0eb7cf684ce2f7459b528b30d8b9309c6b88d87b98bfce967e8c46960766f"
+    }
+  },
   "remaining": "Cold restoration of the full eight-animal roster, authorizing multiple actors on the ordinary live authority path, and visual qualification are open. The real eight-animal save is rejected at native lifecycle bootstrap."
 }
