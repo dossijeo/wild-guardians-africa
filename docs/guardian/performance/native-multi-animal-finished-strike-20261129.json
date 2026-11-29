@@ -1095,6 +1095,39 @@
       }
     },
     "firstReadyTerminalNegative": {"elapsed": 0.4000000000000001, "pendingApproaches": 5, "waitingBodies": 3, "acquired": 0, "oldDrawRetired": true, "recoveryCutAvailable": false, "tapSha256": "1bc5ee48a3de08ae7d6b7628fc43e34e96f8ce7714c5adb15f87dbd4e8a10d6a"},
+    "firstReadyTerminalReplacement": {
+      "scope": "Live shared-center wave before its first acquired world. The deterministic control follows the entire wave. Edge and NVIDIA Turing qualify the replacement, first new acquisition and drain.",
+      "deterministic": {
+        "cut": 0.4000000000000001,
+        "abortedTicket": 1,
+        "sameRequestRetriedWithTicket": 51,
+        "uniqueHits": 21,
+        "departures": 8,
+        "endedAt": 313.8800000000045,
+        "centerHp": 159,
+        "regression": {"passed": 107, "failed": 0, "skipped": 0},
+        "rejected": ["Fence before the first submit", "Later draw omitting the stationary census", "Provisional world ticket", "Foreign native session"]
+      },
+      "nvidia": {
+        "cut": 5.999999999999952,
+        "publication": 123,
+        "replacementFrame": 1,
+        "committedWorld": null,
+        "pendingActorBody": [[63,1],[64,2],[65,3],[66,4],[67,5]],
+        "waitingActorBody": [[68,6],[69,7],[70,8]],
+        "originalHeldTicket": 1,
+        "firstFreshSubmission": {"frame": 3, "ticket": 3, "requestSequence": 2, "actorId": 64, "bodyId": 2, "origin": [41,115.65], "at": 6.049999999999951},
+        "replacementDrainedAt": 7.8999999999999115,
+        "expectedBrowserDeviceLossMessages": 4,
+        "unexpectedErrors": 0
+      },
+      "evidenceSHA256": {
+        "shared-wave-first-ready-after.tap": "5e69ef818ffb3561cfa853826de77be79a309b391632371a32c20f1390fab439",
+        "shared-wave-first-ready-impact.tap": "19181f8ca5ad6d6d8261ee514390f190530fa63a0506fe4f71a2d1b119414f5c",
+        "shared-wave-first-ready-nvidia.json": "49f8343f93d6644a1147dcac7c199d922bc6a27893cf137116ef28dff5ceaeea",
+        "wave-first-ready-browser.mjs": "923f2d0f76ab60defb9ce4ca96804e74f3887cedb67d8fc395f4bf45bc24b73a"
+      }
+    },
     "sharedCollapseCounterexample": {
       "scope": "The same eight-animal Sabana fixture, with no crops and a center starting at 558 HP. The admission-only probe changes the predicate in an isolated loader.",
       "ordinaryGame": {"hits": 21, "collapseAt": 154.90000000000543, "ruinAt": 158.10000000000707, "retreatsAtRuin": [68, 69, 70], "raidEndedAt": 215.18000000003627},
@@ -1105,8 +1138,38 @@
         "shared-collapse-operational.json": "ff0661d653c8f2f983ec639156dbaaafdff0606137d8a3a95304e1fd5c925b1a"
       }
     },
+    "collapseWithRemainingQuota": {
+      "initialCenterHp": 537,
+      "ordinary": {
+        "hits": 20,
+        "collapseObservedAt": 151.1000000000035,
+        "remainingStrikeActor": 70,
+        "remainingStrikeQuota": 1,
+        "ruinAt": 154.28000000000512,
+        "raidEndedAt": 214.54000000003595
+      },
+      "native": {
+        "lastConfirmedAt": 0.09999999999999999,
+        "hits": 0,
+        "error": "Native raid wave birth could not reserve every approach"
+      },
+      "nativeWithOnlyBirthConditionRelaxed": {
+        "lastConfirmedAt": 232.20000000004498,
+        "collapseHitAt": 232.220000000045,
+        "attackId": "attack-203",
+        "previousHp": 138,
+        "hp": 117,
+        "remainingQuota": 1,
+        "retreatingPeers": [65,67,69],
+        "error": "Native task game cohort contains an unsupported mover"
+      },
+      "evidenceSHA256": {
+        "shared-collapse-before-final.json": "111f16963715d3f294bcc05639542041e2a6f1c5cbc7ecbf542796a8ede7b610",
+        "shared-collapse-before-final-admitted.json": "7bd7a632de0f7f64c28a4e1b7bade0183b99fdc4eeb99f0c91c730a631c12dcc"
+      }
+    },
     "terrainProof": "Both otherwise inaccessible stationary center sites are dry. The continuous proof bounds the terrain on the box enclosing each swept disc against the wet-ground threshold. The filtered sector search uses the same native predicate for alternative legs. A separate wet river point still cannot acquire a route.",
-    "open": ["Shared collapse before the last blow, coincident route arrivals, and recovery during the removal mutation", "Terminal Draw recovery before any wave member acquires a program", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
+    "open": ["Shared collapse before the last blow, coincident route arrivals, and recovery during the removal mutation", "Terminal Draw recovery before the first wave acquisition with another world mutation already acquired", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
     "evidenceSHA256": {
       "center-wave-before.tap": "65bd709c4466cca82ac0249f0e12dd56c6f40b715ab6bfe9e720bf29e978198a",
       "center-wave-static.json": "c6784fb554cb8c3ecb8f13df1e5bff84e5b638849d74726617a1282c1e52f2f7",

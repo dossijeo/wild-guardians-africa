@@ -1444,15 +1444,20 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   En NVIDIA, el primer cuadro del sustituto conservó el corredor y su edad
   en t10,05. Los tres cuerpos en espera se retiraron desde las poses
   originales. La oleada terminó con 13 golpes únicos, ocho salidas y
-  drenaje. Cuando el último golpe inicia el derrumbe, la barrera kind4
+  drenaje. Antes de que se adquiriera el primer corredor, otro corte en
+  NVIDIA destruyó Draw con READY retenido. El envío 1 del sustituto a t6,00
+  acreditó cinco solicitudes y tres cuerpos inmóviles sin permisos de
+  movimiento. El envío 3 adquirió la solicitud 2 con el mismo cuerpo y
+  pose. El sustituto drenó en t7,90. El control determinista completó los
+  21 golpes únicos y ocho salidas tras ese relevo. Cuando el último golpe
+  inicia el derrumbe, la barrera kind4
   conserva todos los corredores de retirada adquiridos. NVIDIA confirmó
   la ruina del centro de 558 HP en el mismo subpaso que retira su polígono,
   con dos retiradas todavía visibles. El control determinista rechaza el
   paquete si falta un reloj. NVIDIA también recargó el guardado anterior
   al último golpe y dibujó tres retiradas en el mismo cuadro de la ruina.
   Quedan el derrumbe con cuota sin gastar, los relevos que coinciden con la
-  ruina, la pérdida antes de la primera
-  adquisición y la cadencia integrada.
+  ruina y la cadencia integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
