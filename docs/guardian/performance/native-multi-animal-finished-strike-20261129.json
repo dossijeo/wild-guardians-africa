@@ -800,7 +800,7 @@
     },
     "laterRequestControl": "WASM accepts an available crop for the same registered body after rechecking the frozen pose. Draw independently checks the body, pose, session, request sequence and target lease. The browser control stops before any waiter acquires a route.",
     "regression": {"passed": 48, "failed": 0, "skipped": 0},
-    "open": ["Center selection for the wave", "Save and Draw recovery before waiting members acquire a request", "Ordinary activation and integrated cadence"],
+    "open": ["Shared center collapse", "Save and Draw recovery before waiting members acquire a request", "Ordinary activation and integrated cadence"],
     "evidenceSHA256": {
       "wave-wait-base.tap": "ff5865ced54ee3a4b0ebd0ce40b6cd39e5f467a76f35baad5da79d54d67c78b6",
       "wave-wait-native-policy.tap": "a56bf4b5a27bc24ad4df415cc1c89878df9a49b5487dfd2bf37a4282b6a1a3a2",
@@ -850,6 +850,37 @@
       "wave-wait-retreat-regression.tap": "2f58902e84795a8bc33389d73ac6e5a81423159fdfefd9643686e31ad47cb6c3",
       "wave-wait-retreat-nvidia.json": "e3aafa4a2abcf3893b0f9346edc81e3047a692f978029282cb79a760e020b55d",
       "center-wave-legacy.json": "083391c4967d493497e25db77db715686f4e5e9f9ef2256f30283a7644686ac8"
+    }
+  },
+  "sharedCenterWave": {
+    "commit": "2b360d85baf46601d74b6564b901b549c764f88f",
+    "scope": "Qualified live Sabana night-six wave with sheltered workers and one center that remains intact after all possible remaining hits. The disk fixture has no living crops in the primary control and one in the mixed control.",
+    "fixture": "tests/fixtures/raid-pressure-v3-saved-night6.json.gz",
+    "baseline": {"revision": "d1e1ad315", "error": "Native raid wave birth could not reserve every approach"},
+    "initialCenterCensus": {"reservedActors": [63, 64, 65, 66, 67], "waitingActors": [68, 69, 70], "targetId": "structure-2"},
+    "deterministic": {"elapsed": 296.7400000000201, "centerHp": [600, 159], "centerHits": 21, "logicalHits": 21, "departures": 8, "acquisitions": 50, "absenceBindings": 0},
+    "mixedDeterministic": {"elapsed": 309.50000000000847, "centerHp": [600, 180], "centerHits": 20, "logicalHits": 21, "departures": 8, "acquisitions": 50, "westChunksResidentAtBootstrap": ["-1,0", "-1,1", "-1,2"]},
+    "regression": {"passed": 64, "failed": 0, "skipped": 0},
+    "firstPhysicalAttempt": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "firstSubmit": {"frame": 49, "actorId": 63, "bodyId": 1, "ticket": 2, "age": 0},
+      "stoppedAt": 135.55000000000078,
+      "confirmedHits": 7,
+      "centerHp": 453,
+      "pendingStrike": {"actorId": 67, "kind": 27, "ticket": 45},
+      "lastHitActorId": 64,
+      "error": "Animal crop preparation lacks its current native source"
+    },
+    "terrainProof": "Both otherwise inaccessible stationary center sites are dry. The continuous proof bounds the terrain on the box enclosing each swept disc against the wet-ground threshold. The filtered sector search uses the same native predicate for alternative legs. A separate wet river point still cannot acquire a route.",
+    "open": ["Complete the live center wave on physical Draw", "Collapse during a shared attack", "Save and Draw recovery during shared center routes", "Ordinary activation and integrated cadence"],
+    "evidenceSHA256": {
+      "center-wave-before.tap": "65bd709c4466cca82ac0249f0e12dd56c6f40b715ab6bfe9e720bf29e978198a",
+      "center-wave-static.json": "c6784fb554cb8c3ecb8f13df1e5bff84e5b638849d74726617a1282c1e52f2f7",
+      "center-wave-static-after-dry.json": "ea254b4b95a6c41407966b72752fc433cf2c7748a10cc613c9cba430b5e29320",
+      "center-wave-stationary.tap": "59dec2aee748680ef55449a3814c47749946a9faee5e7c45fd612e4b148da9c2",
+      "center-wave-one-crop-loaded.json": "10afe72adc5955daa0ae2443284768edc26a4d73540e9c73137b68c74d50e85e",
+      "center-wave-regression.tap": "399448b71ba4b1e27f9119b14ee779d7a8c013e0bf43a0649a886601cbed07bd",
+      "center-wave-nvidia.json": "499a25756cb3b24d3e4d6d846fed1d040afa7ce362fdff6fa50761708706dde3"
     }
   },
   "lastSurvivorReload": {

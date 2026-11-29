@@ -1411,8 +1411,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   presentó las siete retiradas a edad cero, dibujó solo el corredor que
   seguía hacia el cultivo y drenó. El checkpoint durante el primer READY
   recuperó las siete retiradas en Draw determinista sin repetir el evento
-  de inicio. Quedan la selección de centro y el guardado y la recuperación
-  antes de que los miembros en espera soliciten su retirada.
+  de inicio. Quedan el guardado y la recuperación antes de que los miembros
+  en espera soliciten su retirada.
+  El centro que sobrevive a la oleada admite reservas independientes para
+  sus puntos de ataque. WASM aplica el barrido continuo y usa el filtro del
+  planificador existente para rodear los tramos que requieren otra ruta.
+  El suelo elevado permite atravesar la franja nominal del río donde el
+  disco completo cumple el umbral seco del bioma. Con Draw determinista, los
+  ocho animales completan 21 golpes al centro sin cultivos. El centro
+  conserva 159 HP y los ocho cuerpos se retiran. En la primera prueba en
+  NVIDIA, Draw presentó la marcha inicial a edad cero y confirmó siete
+  golpes. El recorrido se detuvo al preparar otro golpe a t135,55. Quedan
+  la prueba física completa, el derrumbe compartido, la recuperación de
+  las rutas al centro y la cadencia integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
