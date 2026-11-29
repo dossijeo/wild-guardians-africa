@@ -1616,6 +1616,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   const requestNativeRetreat=(state,animal)=>{
     const finished=nativeFinishedAnimalRetreat(state,animal),exit=animal.exit??animal.spawn;
     if(!finished||!Number.isFinite(exit?.x)||!Number.isFinite(exit?.z))return 'unsupported';
+    // A peer may still hold the single proposal while this strike finishes.
+    // Keep the stationary receipt so the next tick can request the same exit.
+    if(nativeShelteredSavannaCropWave(state)&&wasm.nav_intent_barrier_proposal_ticket()===1)return 'busy';
     session.actorSectorRevision({worker:false,species:animal.species});
     const result=wasm.nav_animal_plan_finished_retreat(numericId(animal.id),finished.attackId,exit.x,exit.z);
     if(result===0||result===3)return result===3?'unknown':'blocked';

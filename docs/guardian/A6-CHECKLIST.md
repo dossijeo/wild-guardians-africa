@@ -1318,9 +1318,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   quedó bloqueada al ordenar globalmente la subida de su textura nueva. El
   banco de ataques ya confirma los píxeles de esa textura por separado y
   conserva las escrituras de la escena hasta el fotograma que las posee.
-  La siguiente pasada superó esa subida y se detuvo en la comprobación de
-  fuente nativa de un paquete. Quedan la integración visual completa, esa
-  carrera de admisión, la recuperación y la validación de toda la oleada.
+  Si el golpe final coincide con una propuesta retenida de otro animal,
+  el primero conserva el cuerpo y el recibo del golpe hasta poder pedir su
+  salida. La última pasada en NVIDIA confirmó cinco golpes y localizó otro
+  bloqueo: el paquete del facóquero 5065 aún llevaba un golpe de la hiena
+  5062 que Draw ya sabía revocado. Quedan la corrección de esa admisión,
+  la recuperación y la validación de toda la oleada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

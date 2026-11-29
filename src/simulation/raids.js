@@ -1197,6 +1197,7 @@ export function updateRaid(s,dt,nav) {
       const sectors=nav.spatialSectorRevision?.(a.radius,false)??0;
       if(prior&&prior.sectors===sectors&&prior.topology===nav.version&&prior.exitX===exit?.x&&prior.exitZ===exit?.z)continue;
       const result=nav.intentTaskPlanner.requestNativeRetreat(s,a);
+      if(result==='busy')continue;
       if(result==='unknown'||result==='blocked'){
         a.retreatRouteUnknown={sectors,topology:nav.version,exitX:exit.x,exitZ:exit.z};
         if(result==='unknown')nav.requestRaidConnectivity?.(a,exit,a.radius);

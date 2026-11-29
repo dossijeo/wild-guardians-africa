@@ -146,6 +146,48 @@ test('the saved Sabana wave presents concurrent routes and finishes all eight an
   }finally{await run.close();await frame;}
 });
 
+test('a finished final strike waits to request Retreat while a peer owns the proposal slot',async()=>{
+  const state=seed712Wave();
+  let sim=state,hold=null,releasePeer,hit=null,boundaryWhileHeld;
+  const peerReady=new Promise(resolve=>{releasePeer=resolve;});
+  const run=await nativeProductionAuthority(state,{chunkKeys:waveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true,
+    onPrepare(record){
+      if(hold)return;
+      const peer=record.resources.reference.actorId;
+      const last=sim.raid?.animals.find(animal=>animal.status==='attacking'&&animal.hitsRemaining===1&&animal.id!=='animal-'+peer);
+      if(last){hold={last:last.id,attack:last.attackId,record};return peerReady;}
+    }});
+  async function advance(){
+    const publication=await withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+    sim=JSON.parse(publication.snapshot);
+    await run.present();
+    assert.deepEqual(run.faults,[]);
+    return publication;
+  }
+  try{
+    await untilProduction(run,()=>run.records.some(record=>record.committed));
+    for(let i=0;i<850&&!boundaryWhileHeld;i++){
+      const publication=await advance();
+      if(!hold)continue;
+      hit??=publication.events.find(event=>event.type==='AnimalLogicalHit'&&event.attackId===hold.attack);
+      if(hit&&publication.elapsed>=hit.simulationTime+.10)boundaryWhileHeld=publication;
+    }
+    assert(hold&&hit&&boundaryWhileHeld,'expected a final hit while another animal holds preparation');
+    assert.equal(hold.record.committed,false);
+    const animal=sim.raid.animals.find(animal=>animal.id===hold.last);
+    assert.deepEqual([animal.status,animal.attackId,animal.hitsRemaining,animal.x,animal.z,animal.heading],
+      ['walking',hit.attackId,0,hit.presentation.animal.x,hit.presentation.animal.z,hit.presentation.animal.heading]);
+    releasePeer();
+    let retreat;
+    for(let i=0;i<60&&!retreat;i++){
+      const publication=await advance();
+      assert(!publication.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===hit.attackId));
+      retreat=publication.events.find(event=>event.type==='AnimalRetreating'&&event.targetId===hold.last);
+    }
+    assert(retreat,'expected the same animal to request Retreat after the slot was released');
+  }finally{releasePeer();await run.close();}
+});
+
 test('Draw admits saved crop requests and preserves each finished strike through the next request', async t => {
   const fixture = 'tests/fixtures/sabana712-d6-native-multi-reservation.json.gz';
   const state = deserialize(gunzipSync(read(fixture)).toString());

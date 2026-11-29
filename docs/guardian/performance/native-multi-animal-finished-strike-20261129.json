@@ -373,5 +373,32 @@
       "strike-upload-impact.tap": "61c3a4e0cfd348a16d76a8818117be887b9af34e580c3b9c1b3b3b36a5a8c444"
     }
   },
-  "remaining": "The qualified Game control completed the saved wave. Full Surface and NVIDIA qualification, the admission race under unpaced drawing, recovery and default activation remain open."
+  "retreatWhilePeerPrepares": {
+    "base": "e3cbec97b",
+    "before": "Holding a peer's real kind 26/27 preparation through another animal's final hit made the next Game step fail with Native retreat lost its finished strike. The same failure occurred in the live browser at 3463.40 with request 14 pending.",
+    "after": "The animal keeps its native pose, completed attack ID and exhausted quota while the proposal slot is busy. It requests the same exit once available and does not emit the hit twice.",
+    "regression": {"passed": 35, "failed": 0, "skipped": 0},
+    "physical": {
+      "confirmedHits": 5,
+      "elapsedAtNextFailure": 3463.699999997703,
+      "nextFailure": "Animal crop preparation lacks its current native source",
+      "drawPacket": 122,
+      "preparedActor": 5065,
+      "preparedBody": 4,
+      "preparedTicket": 27,
+      "revokedPeerActor": 5062,
+      "revokedPeerBody": 1,
+      "revokedPeerPreparedTicket": 21,
+      "revokedPeerAcquiredTicket": 22,
+      "directIntentSequence": 55,
+      "confirmedExactPriorLeaseWasRevoked": true
+    },
+    "evidenceSHA256": {
+      "retreat-slot-before.tap": "4e0b4f24eb2272d63b29d987bc5c9340ccd10e093e2c0eb59c9258070bb3d5a7",
+      "retreat-slot-impact.tap": "e35c02e65e808efa75a0bdc6cd633a54acb5b841fa583b4f06b1c9b96ec90896",
+      "surface-admission-attribution.json": "cb80695cf5e0132e475d942430e9f315daec38d6d61e7de18671c3af7f5c2801",
+      "surface-retreat-slot.json": "04e23a57c13e70694baa96bddb9ec6c83348a3f4048a15c3b95e5479f36704a0"
+    }
+  },
+  "remaining": "The qualified Game control completed the saved wave. Draw still rejects a prepared packet carrying a revoked peer. Full Surface and NVIDIA qualification, recovery and default activation remain open."
 }
