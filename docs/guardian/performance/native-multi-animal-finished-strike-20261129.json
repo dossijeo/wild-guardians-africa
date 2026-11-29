@@ -265,5 +265,37 @@
       "product-regression.tap": "b73fb2cbacb2dd61c8703fa6b6bf8d45a170792b85e376e05423aefc682fd0d0"
     }
   },
-  "remaining": "The actual saved wave still stops at normal simulation authority bootstrap with Native worker lifecycle cannot bootstrap this roster. Game projection and request scheduling for the full wave, traffic arbitration for the remaining actors, recovery and physical visual qualification are open."
+  "cohortAuthority": {
+    "base": "de9540a86",
+    "scope": "The first qualifying load accepts the authentic legacy save under nativeWorkerLifecycle and qualifyAnimalCrop. Game, the installed WASM, the production admission and control ports and Draw run under a deterministic GPU queue. A separate control uses the original hyena and warthog rigs and their baked clips.",
+    "checks": [
+      "Reject the unqualified load, a changed corridor endpoint and a worker outside the exact shelter entry.",
+      "Declare eight independent pending requests and preserve every pose while the first READY is held. The next advance waits for the exact committed Draw packet and then moves only the acquired body.",
+      "Present concurrent bindings and carry a real crop hit to another target with the same body. A receipt is accepted only for the acquired ticket, assignment, frame sequence and epoch. Draw verifies the acquired binding and a zero relative age on submission.",
+      "Retire the original hyena rig without disturbing the warthog lease or picking."
+    ],
+    "focusedGameCut": {"peakDrawBindings": 4, "actor": 5062, "attackId": "attack-9133", "successorTarget": "plant-4462"},
+    "extendedRun": {
+      "stopTime": 3609.999999998235,
+      "hitsObserved": 22,
+      "legacyReferenceHits": 24,
+      "peakDrawBindings": 7,
+      "departed": 5,
+      "remaining": {"5062": "pending Retreat", "5065": "pending approach to plant-4434 with two hits left", "5067": "pending Retreat"},
+      "repeatedRunFailure": "A separate run reached Invalid or unsafe native mutation quiescence boundary during a later admission. The rejected guard operand was not recorded. The complete wave is not qualified."
+    },
+    "regression": {"passed": 137, "failed": 0, "skipped": 0, "separateFinalRigTestsPassed": 2, "productionBuild": "passed"},
+    "evidenceSHA256": {
+      "authority-base.tap": "c1ca94d8909790507caa282eb946cffc7e9387700c6241dee3853de0b6ea9cd6",
+      "authority-paced-debug.tap": "33141bff2da134062574e9c8084fad7a5a8a03522b929bf5d090ded3983790f4",
+      "authority-no-draw-receipt.tap": "efe8d453d4a3c7f11d4e9c950d847fbfca8090fddd279325c6a104d1265772e3",
+      "authority-with-receipt.tap": "00af0ec19fc14b295a4c2994a88f98fdb900185c26165ab1188f8ec04b277854",
+      "authority-reservation-debug.tap": "6b7ae90bf6a1f95af7bf75ffb980225f5cc9f561dbad943e5620ee0948fd7696",
+      "authority-hyena-roster-base.tap": "3c58c2ae9971b09f032039c162fe435c1850018614e11fcfbd100bc3089fc3a6",
+      "authority-hyena-roster.tap": "fa4f65bdf8c5482ee0e115b6ce71a9d6e7ec7590bf7284f67efbc0ff703ec3c1",
+      "authority-impact-final.tap": "af69913e279c8d086f0986b41046c6814551d69af5dbfd77d0698fa1514bfbaf",
+      "authority-build.log": "c0a66b757f9becb63f570d7f0f7350ccacc55eb4f34bdfd0cff232b58cef67ae"
+    }
+  },
+  "remaining": "The qualified authority can now restore and advance the saved crop wave with per-actor graphical admission. Traffic arbitration of the remaining three bodies, replacement of a retired peer before another acquisition, in-wave recovery, default activation and physical visual qualification are open."
 }

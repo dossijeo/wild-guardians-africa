@@ -9,19 +9,28 @@ import {pair,fixture,flush,preparedWorldDraw} from './remote-webgpu-fixture.js';
 import {prepareHomeAbsenceDraw} from './native-home-arrival-remote.js';
 import {nativeGateStopCodec,NATIVE_STOP_POSE_FIELDS} from '../../src/world/native-worker-route-stop-codec.js';
 import {nativeClockResourceEnd} from '../../src/rendering/native-clock-resource-end.js';
+import {nativeAnimalCropPublicationMatches} from '../../src/simulation/raids.js';
 
 const module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??new URL('../../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
 const kinds={prepareNativeAnimalCropRouteResources:['animal-crop-route'],prepareNativeAnimalCropStrikeResources:['animal-crop-strike'],prepareNativeFarmArrivalResources:['farm-arrival','farmArrivalTemplate','nativeFarmArrival'],prepareNativeIdleStrollResources:['idle-stroll','strollTemplate','nativeStroll'],prepareNativeIdleCycleResources:['idle-cycle','cycleTemplate','nativeIdleCycle'],prepareNativeInitialIdleBodyResources:['initial-idle-body','initialBodyTemplate','nativeInitialIdleBody'],prepareNativeHomeRouteResources:['home-route','homeTemplate','nativeHome'],prepareNativeHomeArrivalResources:['home-arrival'],prepareNativeTaskStartResources:['task-start','startTemplate','nativeStart'],prepareNativeTaskActionResources:['task-action','actionTemplate','nativeAction'],prepareNativeTaskConsequenceResources:['task-consequence','consequenceTemplate','nativeConsequence'],prepareNativeTaskSettlementResources:['task-settlement','settlementTemplate','nativeSettlement']};
 
 // Actual authority and both production ports, existing remote draw Host and
 // retained packets; the GPU queue is deterministic, not hardware/visual QA.
-export async function nativeProductionAuthority(state,{chunkKeys=Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`),nativeWorkerLifecycle=false,qualifyFarmFlee=false,qualifyAnimalCrop=false,qualifyRaidEncounter=false,recoverEncounterLoss=false,qualifyShieldExpiry=false,qualifyRunningShield=false,emptyBeastPhysics=false,nativeBootstrap=null,navigationView=null,raidWaitBindings=null,onPrepare=()=>{},onReady=()=>{},onCommit=null,attach=true,transportSession=null,onNativeIntentControlError=()=>{},compactPausedAcks=false,compactViewAcks=false,observeWorldMotion=false,captureHistoricalEvents=false,drawAllFarmActors=false,drawFarmGate=false,drawNow=()=>Number.MAX_SAFE_INTEGER,prepareNativeTerrainResources=null,onTerrainChunk=null,getTerrainManifest=()=>({epoch:'deterministic-host-test',chunks:[]})}={}){
+export async function nativeProductionAuthority(state,{chunkKeys=Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`),nativeWorkerLifecycle=false,qualifyFarmFlee=false,qualifyAnimalCrop=false,qualifyRaidEncounter=false,recoverEncounterLoss=false,qualifyShieldExpiry=false,qualifyRunningShield=false,emptyBeastPhysics=false,nativeBootstrap=null,navigationView=null,raidWaitBindings=null,onPrepare=()=>{},onReady=()=>{},onCommit=null,attach=true,transportSession=null,onNativeIntentControlError=()=>{},compactPausedAcks=false,compactViewAcks=false,observeWorldMotion=false,captureHistoricalEvents=false,drawAllFarmActors=false,drawCropCohort=false,drawFarmGate=false,drawNow=()=>Number.MAX_SAFE_INTEGER,prepareNativeTerrainResources=null,onTerrainChunk=null,getTerrainManifest=()=>({epoch:'deterministic-host-test',chunks:[]})}={}){
  const controlSession=transportSession??'production-control',resourceSession=transportSession??'production-resources';
  const faults=[],authority=createSimulationAuthority(module,serialize(state),chunkKeys,{nativeWorkerLifecycle,qualifyFarmFlee,qualifyAnimalCrop,qualifyRaidEncounter,recoverEncounterLoss,qualifyShieldExpiry,qualifyRunningShield,nativeBootstrap,navigationView,raidWaitBindings,getTerrainManifest,prepareNativeTerrainResources,onTerrainChunk,compactPausedAcks,compactViewAcks,observeWorldMotion,captureHistoricalEvents,onNativeIntentControlError:e=>{faults.push(String(e));onNativeIntentControlError(e);}});
  const [sourcePort,drawPort]=pair();
  let graphics=await fixture({capabilities:{nativeAnimalCropVersion:1,width:20,height:10,format:'rgba8unorm',nativeTaskRouteStopVersion:1,nativeTaskRouteStopClockVersion:1,nativeTaskRouteStopGateVersion:1,nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1,nativeRestoredWallRepairVersion:1,nativeFarmArrivalVersion:1,nativeFarmArrivalStopVersion:1,nativeFarmArrivalStopClockVersion:1,nativeFarmArrivalStopGateVersion:1,nativeTaskStartVersion:1,nativeTaskSettlementVersion:1,nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,nativeTaskConsequenceVersion:1,nativeDeferredResumeVersion:1,nativeTaskActionVersion:1,nativeTaskActionRestoreVersion:1,nativeTaskActionClockVersion:1,nativeResumeVersion:1,nativeSuspendedVersion:1,nativeHomeRouteVersion:1,nativeIdleStrollVersion:1,nativeIdleStrollStopVersion:1,nativeIdleStrollStopClockVersion:1,nativeIdleStrollStopGateVersion:1,nativeHomeArrivalVersion:1}},{intentControl:{port:drawPort,session:controlSession},absoluteNow:drawNow});
  const originalGraphics=graphics,records=[];
  let resourcePorts=new MessageChannel();
+ let confirmed=state;
+ function cropCohortGroups(exclude){
+  const latest=new Map();
+  for(const record of records)if(record.cropBinding&&record.cropGraphics===graphics)
+   latest.set(record.cropBinding.reference.actorId,record);
+  return [...latest].filter(([id,record])=>id!==exclude&&nativeAnimalCropPublicationMatches(confirmed,record.cropBinding))
+   .map(([,record])=>record.cropGroup);
+ }
  const farmGroups=new Map();
  const clock={version:1,epoch:0,elapsed:state.elapsed,safeUntil:Number.MAX_SAFE_INTEGER,anchorAbsoluteMs:0,paused:false,segments:[{start:state.elapsed,end:Number.MAX_SAFE_INTEGER,rate:1,realDuration:Number.MAX_SAFE_INTEGER-state.elapsed}]};
  const openEndpoint=port=>attachNativeResourcePreparationEndpoint({port,session:resourceSession,isRunning:()=>true,onError:e=>faults.push(String(e)),prepare:async(method,resources,options)=>{
@@ -160,7 +169,12 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   const cropWithHome=crop&&!options.encounterRetreat&&activeHome?.kind==='home-route'&&
    activeHome.resources.sourceRequest?.raidSpawnSequence;
   let packet;
-  if(farmGroup){
+  if(crop&&drawCropCohort){
+   const at=resources.worldBoundary.effectiveTime;
+   packet=await prepareExistingGroup(graphics,[...cropCohortGroups(reference.actorId),cropGroup],
+    {nativeAnimalCropTemplate:reference,nativeWorldBoundary:resources.worldBoundary,
+     clock:{...clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},options.signal);
+  }else if(farmGroup){
    const groups=new Map(farmGroups);groups.set(reference.actorId,farmGroup);
    packet=await prepareExistingGroup(graphics,[...groups.values()],{clock,nativeWorldBoundary:resources.worldBoundary,nativeFarmArrivalTemplate:reference},options.signal);
   }else if((kind==='farm-arrival'||kind==='task-start'||kind==='task-consequence')&&record.gateGroups?.length){
@@ -181,15 +195,29 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    ...(options.encounterRetreat?{encounterRetreatDraft:options.encounterRetreat.source}:{}),
    clock:{...clock,safeUntil:resources.worldBoundary.effectiveTime,elapsed:resources.worldBoundary.effectiveTime,segments:[],paused:true}},options.signal):stopped?await prepareWorkerStoppedDraw(graphics,reference,records,record,options.signal):arrival?await prepareHomeAbsenceDraw({...graphics,clock},resources):previousStop?await prepareExistingGroup(graphics,previousStop.stoppedGroup,{clock,nativeWorldBoundary:resources.worldBoundary,...metadata},options.signal):await preparedWorldDraw({...graphics,clock,[template]:reference},resources.worldBoundary,0,options.signal,metadata);packet.presented.catch(()=>{});record.packet=packet;
   try{await onReady(record,options);}catch(error){packet.abort();throw error;}
-  return {...(stopped?{canonicalPropsUnmasked:true}:{}),...(options.encounterRetreat?{preparedFrameSequence:packet.sequence,presented:packet.presented}:{}),
-   preparedWorldBoundary:packet.preparedWorldBoundary,[profile.templateField]:reference,valid:packet.valid,commit(data){record.committed=packet.commit(data.worldBoundary,data[profile.bindingField]);if(record.committed){if(crop)record.acquiredReference=data[profile.bindingField].reference;if(farmGroup)farmGroups.set(reference.actorId,farmGroup);onCommit?.(record,data);}return record.committed;},abort(){record.aborted=true;packet.abort();}};
+  return {...(stopped?{canonicalPropsUnmasked:true}:{}),...(options.encounterRetreat||options.confirmCropMotion?{preparedFrameSequence:packet.sequence,presented:packet.presented}:{}),
+   preparedWorldBoundary:packet.preparedWorldBoundary,[profile.templateField]:reference,valid:packet.valid,commit(data){record.committed=packet.commit(data.worldBoundary,data[profile.bindingField]);if(record.committed){if(crop){record.cropBinding=data[profile.bindingField];record.acquiredReference=record.cropBinding.reference;}if(farmGroup)farmGroups.set(reference.actorId,farmGroup);onCommit?.(record,data);}return record.committed;},abort(){record.aborted=true;packet.abort();}};
  }});
  let endpoint=openEndpoint(resourcePorts.port2),sequence=0;
  const result={retireResourceEndpoint:()=>endpoint.dispose(),authority,...graphics,records,faults,clock,controlPort:sourcePort,resourcePort:resourcePorts.port1,
-  command(command){return authority.execute({...command,sequence:++sequence});},
+  command(command){
+   const response=authority.execute({...command,sequence:++sequence});
+   if(drawCropCohort){
+    const remember=value=>{if(typeof value?.snapshot==='string')confirmed=JSON.parse(value.snapshot);return value;};
+    return response instanceof Promise?response.then(remember):remember(response);
+   }
+   return response;
+  },
   async structureCommand(command){const captured={...command,sequence:++sequence};await authority.beginNativeStructureCommand(captured);return authority.execute(captured);},
-  snapshot(){return JSON.parse(authority.execute({kind:'snapshot',sequence:++sequence}).snapshot);},
-  advance(seconds=.05){return JSON.parse(authority.execute({kind:'advance',sequence:++sequence,seconds,nightFastForward:false,steps:2}).snapshot);},
+  snapshot(){return JSON.parse(result.command({kind:'snapshot'}).snapshot);},
+  advance(seconds=.05){return JSON.parse(result.command({kind:'advance',seconds,nightFastForward:false,steps:2}).snapshot);},
+  drawCropCohort(){
+   const latest=records.findLast(record=>record.cropBinding),at=confirmed.elapsed;
+   const metadata={nativeWorldBoundary:latest.cropBinding.reference.worldBoundary,
+    clock:{...clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
+   encodeExistingGroup(graphics,cropCohortGroups(),metadata);
+   return graphics.client.endFrame(metadata);
+  },
   async attach(){result.snapshot();await authority.attachNativeIntentControl(sourcePort,controlSession);await authority.attachNativeResourcePreparation(resourcePorts.port1,resourceSession);},
   async attachRecoveredResources(replacement,{carryGateGroups}={}){
    const carry=carryGateGroups&&records.findLast(item=>item.kind==='task-consequence'&&item.committed);
@@ -236,10 +264,14 @@ function prepareWorkerStoppedDraw(g,stop,records,record,signal){
  return prepareExistingGroup(g,[group,...motorGroups,...settled],{nativeWorldBoundary:stop.worldBoundary,[task?'nativeTaskRouteStopTemplate':stroll?'nativeIdleStrollStopTemplate':'nativeFarmArrivalStopTemplate']:stop,clock:{version:1,epoch:0,elapsed:stop.worldBoundary.effectiveTime,safeUntil:Number.MAX_SAFE_INTEGER,anchorAbsoluteMs:0,paused:true,segments:[]}},signal);
 }
 
-function prepareExistingGroup(g,group,metadata,signal,beforeDraw){
+function encodeExistingGroup(g,group,metadata,beforeDraw){
  g.client.beginFrame({nativeWorldBoundary:metadata.nativeWorldBoundary});
  beforeDraw?.();
  const encoder=g.client.device.createCommandEncoder(),pass=encoder.beginRenderPass({colorAttachments:[{view:g.client.context.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'}]});pass.setPipeline(g.pipeline);for(const item of Array.isArray(group)?group:[group]){pass.setBindGroup(0,item);pass.draw(3);}pass.end();g.client.device.queue.submit([encoder.finish()]);
+}
+
+function prepareExistingGroup(g,group,metadata,signal,beforeDraw){
+ encodeExistingGroup(g,group,metadata,beforeDraw);
  return g.client.prepareNativeWorldFrame(metadata,{signal});
 }
 

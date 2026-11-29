@@ -60,7 +60,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {sameCenter} from '../world/native-center-ruin-source.js';
-import {assignRaidTarget,targetFor,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
+import {assignRaidTarget,targetFor,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
 import {observePathMotion} from './locomotion.js';
 import {captureMotionPeers} from './worker-motion-peers.js';
@@ -182,6 +182,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   if(savedStrike&&savedEncounter)throw Error('Saved native strike has another owner');
   const savedRaidRoute=savedRetreat??savedApproach;
   const savedRaidAnimal=savedRaidRoute??savedStrike;
+  const savedCropWave=!savedCheckpoint&&!nativeBootstrap&&!restoringPhysics&&nativeWorkerLifecycle&&qualifyAnimalCrop&&
+   nativeShelteredSavannaCropWave(game)&&game.raid.animals.every(animal=>{
+    const endpoint=animal.path?.at(-1),subject=nativeCropRouteSubject(game,animal);
+    return ['entering','walking'].includes(animal.status)&&subject&&endpoint&&
+     endpoint.x===Math.fround(animal.approach.x)&&endpoint.z===Math.fround(animal.approach.z);
+   })?game.raid.animals:null;
   if(savedRaidAnimal&&game.raid.daytime&&game.workers.length&&savedRefuge===undefined&&!savedFlight)
    throw Error('Saved daytime native raid has no refuge return');
   if(savedRefuge!==undefined&&(!savedRaidAnimal||savedCheckpoint.workerLifecycle!==1||savedEncounter))
@@ -194,7 +200,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   const inactiveNativeRoster=nativeWorkerLifecycle&&
     (game.biome==='desierto'||usesInlandRiverTerrain(game.biome)||usesWadingWorkerTerrain(game.biome))&&!restoringPhysics&&
     (game.workers.length===0||savedWorkerLifecycle===1&&game.workers.every(worker=>worker.status==='home'));
-  const nativeRosterSupported=(nativeRestoration||inactiveNativeRoster||savedFlight)&&(!game.raid||savedRaidAnimal)&&nativeGateOwners.every(s=>s.kind==='wall'&&s.status==='intact'&&Number.isFinite(s.maxHp)&&s.hp>0&&s.hp<=s.maxHp&&nativeGateModelId(s.material))&&game.workers.every(worker=>nativeMarkers.has(worker.nativeRouteAdmission)||worker.status==='home'||worker===savedFlight?.worker);
+  const nativeRosterSupported=(nativeRestoration||inactiveNativeRoster||savedFlight||savedCropWave)&&(!game.raid||savedRaidAnimal||savedCropWave)&&nativeGateOwners.every(s=>s.kind==='wall'&&s.status==='intact'&&Number.isFinite(s.maxHp)&&s.hp>0&&s.hp<=s.maxHp&&nativeGateModelId(s.material))&&game.workers.every(worker=>nativeMarkers.has(worker.nativeRouteAdmission)||worker.status==='home'||worker===savedFlight?.worker);
  if(nativeWorkerLifecycle&&!nativeRosterSupported)throw Error('Native worker lifecycle cannot bootstrap this roster');
  try{
   const withMud=data=>mudPresentation&&session.field.c.biome==='mangrove'?{...data,mudInputs:captureMudInputs(session.field,data.cx,data.cz,data.terrain.positions)}:data;
@@ -239,7 +245,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   nativeIntentControl=createNativeIntentControlCohort({observe:planner.observeNativeIntentControl,
     onError:error=>onNativeIntentControlError?.(error)});
   const nav=createSpatialNavigationMovement(session,game);stopTasks=planner.observeTasks(game);stopWorld=planner.observeWorld(game);nav.intentTaskPlanner=planner;nav.raidEntryResident=(entry,radii)=>[...raidEntryChunks(entry,radii)].every(key=>loaded.has(key));if(raidWaitBindings!==null||savedWaitBindings!==null)restoreRaidWaitBindings(game,nav,raidWaitBindings??savedWaitBindings);
-  if(savedWorkerLifecycle===1&&game.workers.some(worker=>worker.status==='home'&&!planner.nativeWorkerHomeInactive(worker.id)))
+  if((savedWorkerLifecycle===1||savedCropWave)&&game.workers.some(worker=>worker.status==='home'&&!planner.nativeWorkerHomeInactive(worker.id)))
    throw Error('Saved native worker is not inactive at home');
   function projectNativeGateLeaves(){
    const active=game.structures.filter(structure=>structure.gate&&structure.status!=='ruined');
@@ -281,8 +287,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      savedRetreat?planner.requestRestoredAnimalRetreat(game,savedRetreat,body):planner.requestNativeAnimalCropRoute(game,savedApproach,body));
     if(!requested)throw Error('Saved native animal request rejected');
    }
+   for(const animal of savedCropWave??[]){
+    const {id,x,z,radius}=animal;
+    const body=nativeBodies.publish(id,{x,z,radius,kind:1,flags:1});
+    if(!planner.requestNativeAnimalCropRoute(game,animal,body))throw Error(`Saved native crop request rejected for ${id}`);
+   }
    planner.declareRestoredDeliveries(game);
-   if(planner.commitNativeCausalClock({paused:restoringFarmFlight||(inactiveNativeRoster||!!savedFlight)&&(!!game.pauses.length||!!game.result)}).status!=='committed')throw Error('Native worker bootstrap clock unavailable');
+   if(planner.commitNativeCausalClock({paused:restoringFarmFlight||(inactiveNativeRoster||!!savedFlight||!!savedCropWave)&&(!!game.pauses.length||!!game.result)}).status!=='committed')throw Error('Native worker bootstrap clock unavailable');
    installNativeProduction();
   }
   function installNativeProduction(){
@@ -2198,6 +2209,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(centerRuinAdvance)throw centerRuinAdvance.failure??Error('Native center ruin owns this advance');
     if(closed)throw Error('Simulation authority is closed');if(nativeProduction?.status().fault)throw Error('Native intent production failed: '+nativeProduction.status().fault);if(physicsInitializing)throw Error('Worker physics is initializing');
     if(!command||command.sequence!==sequence+1)throw Error('Simulation command out of order');
+    // The committed crop packet includes current peers. A tick could finish
+    // one of them before Draw samples this acquisition and invalidate it.
+    const presentation=command.kind==='advance'&&nativeProduction?.awaitingPresentation();
+    if(presentation)return presentation.then(()=>authority.execute(command));
     if(savedEncounter&&!nativeBodies&&command.kind==='advance')
       throw Error('Saved encounter requires native control before advancing');
     if(command.kind==='advance'&&!game.pauses.length&&planner.encounterApproachPending())

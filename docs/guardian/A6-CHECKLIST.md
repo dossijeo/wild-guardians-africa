@@ -1300,8 +1300,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   presenta las cuatro que pasan la primera reserva. El recibo de cada golpe
   permanece ligado a su actor. El control presenta dos golpes simultáneos,
   acepta ambas solicitudes de retirada por separado y dibuja la salida de
-  5063 junto a las rutas vigentes. Usa cola GPU determinista. La recarga
-  ordinaria sigue detenida en la autoridad de simulación.
+  5063 junto a las rutas vigentes. Usa cola GPU determinista. La recarga de
+  calificación ya conecta Game, WASM y los dos puertos con los ocho cuerpos.
+  Mientras READY está retenido se conservan las poses. Tras GO, el siguiente
+  avance espera el primer envío del paquete adquirido para que un compañero
+  no termine su acción antes de que Draw use ese paquete. Se han comprobado
+  cuatro bindings simultáneos, el siguiente cultivo tras un golpe real y los
+  rigs originales de hiena y facóquero. Una corrida larga llegó a 22 de los 24
+  golpes y dejó tres cuerpos bloqueados. Quedan la resolución de esas reservas,
+  el relevo de un compañero retirado antes de la siguiente admisión, la
+  recuperación y la validación física de la oleada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

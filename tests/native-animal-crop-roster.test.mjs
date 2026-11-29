@@ -16,10 +16,10 @@ import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {prepareAnimalClips} from '../src/rendering/animal-actions.js';
 import {createBakedWalkTexture} from '../src/rendering/webgpu-baked-walk.js';
 
-test('retiring a native crop rig preserves the other animal’s lease and picking', async () => {
+for(const ids of [[5065,5066],[5062,5063]])test(`retiring crop rig ${ids[0]} preserves the other animal’s lease and picking`, async () => {
   const state=deserialize(gunzipSync(readFileSync(new URL('./fixtures/sabana712-d6-native-multi-reservation.json.gz',import.meta.url))).toString());
-  const participants=[5065,5066].map(id=>state.raid.animals.find(a=>a.id==='animal-'+id));
-  assert(participants.every(a=>a.species==='warthog'));
+  const participants=ids.map(id=>state.raid.animals.find(a=>a.id==='animal-'+id));
+  assert(participants.every(Boolean));
   state.raid.animals=participants;
   state.raid.reservations=Object.fromEntries(participants.map(a=>[a.reservation,a.id]));
   const chunks=new Map(), scene=new Scene(), material=new MeshBasicMaterial();
@@ -41,7 +41,7 @@ test('retiring a native crop rig preserves the other animal’s lease and pickin
   const renderer={backend:{isWebGPUBackend:true},library:{fromMaterial:()=>new MeshStandardNodeMaterial()}};
   const pipelineAdmission={async prepare(){},async prepareTicket(){return {valid:()=>true};},deferRelease(_root,release){release();}};
   const assetBank={async acquire(species){
-   assert.equal(species,'warthog');
+   assert(participants.some(animal=>animal.species===species));
    const asset=await actorAsset('public'+ANIMAL_ACTIONS.animals[species].url);
    return {model:asset.scene,clips:prepareAnimalClips(asset.animations),release(){}};
   },tick(){},dispose(){}};
@@ -83,7 +83,8 @@ test('retiring a native crop rig preserves the other animal’s lease and pickin
     const support=terrain.prepareAnimalCrop(proposal,{terrainManifest:manifest});assert(support?.valid());
     const signal=new AbortController().signal, part=await roster.prepareAnimalCrop(proposal,support,{signal,getPickAge:()=>.01});
     assert.equal(part.request.object,roster.get(a.id).root);
-    assert.equal(part.request.options.include.length,4);
+    assert(part.request.options.include.length>0);
+    if(a.species==='warthog')assert.equal(part.request.options.include.length,4);
     const {reference}=proposal;
     assert.equal(w.nav_animal_route_proposal_commit_bound(nativeSession,ticket,sequence,effectiveTime,clockSequence,ticket),1);
     assert.equal(planner.beginNativeRouteExecution().status,'started');

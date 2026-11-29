@@ -32,13 +32,16 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
     let [nativeSession,ticket,sequence,time,clockSequence]=Array.from(new Float64Array(wasm.memory.buffer,protocol?protocol.ticketPtr():wasm.nav_intent_barrier_proposal_ticket_ptr(),6));
     const initialWorld=nativeWorldBoundary(),worldUnchanged=()=>initialWorld===null?nativeWorldBoundary()===null:sameNativeWorldBoundary(initialWorld,nativeWorldBoundary());let preparedMotionTemplate=null;
     let receipt=null,preparedResources=null,answer=outcome('control-failed'),physicalCommitted=false,commitAttempted=false,commitFailed=false,committedValue={},suspendedBodies=Object.freeze([]),motionReferences=Object.freeze([]),motionRoutes=Object.freeze([]);
-    let stoppedCommit=null;const stopCommit=(status,extra={})=>{stoppedCommit=outcome(status,extra);throw stoppedCommit;};
+    let submission=null,stoppedCommit=null;const stopCommit=(status,extra={})=>{stoppedCommit=outcome(status,extra);throw stoppedCommit;};
     const preparationController=new AbortController(),abortPreparation=()=>preparationController.abort();signal?.addEventListener('abort',abortPreparation,{once:true});
+    const cleanupPreparation=()=>{
+      signal?.removeEventListener('abort',abortPreparation);preparationController.abort();
+      if(preparedResources)try{preparedResources.abort();}catch{}
+    };
     let finalized=false;
     const finalizeAdmission=()=>{
       if(finalized)return;finalized=true;
-      signal?.removeEventListener('abort',abortPreparation);preparationController.abort();
-      if(preparedResources)try{preparedResources.abort();}catch{}
+      if(!submission)cleanupPreparation();
       if(protocol){protocol.release(nativeSession,ticket);protocol.cancel(nativeSession,ticket);}
       else{wasm.spatial_world_proposal_resource_release?.(nativeSession,ticket);wasm.nav_intent_barrier_proposal_cancel(nativeSession,ticket);}
       if(commitFailed&&!source.status().closed)source.dispose('mutation-commit-failed');
@@ -63,11 +66,12 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
         if(resources?.kind===motion.proposalKind)motionReferences=Object.freeze([fromProposal(resources)]);
         let stopWaiting;const interrupted=new Promise((resolve,reject)=>{stopWaiting=()=>reject(new DOMException('Native resource preparation cancelled','AbortError'));});interrupted.catch(()=>{});
         preparationController.signal.addEventListener('abort',stopWaiting,{once:true});
-        const preparing=Promise.resolve().then(()=>prepareResources({proposedWorldBoundary,resources,signal:preparationController.signal,...(protocol?.deferred?{deferredStart:true}:{})})).then(handle=>{
+        const preparing=Promise.resolve().then(()=>prepareResources({proposedWorldBoundary,resources,signal:preparationController.signal,...(protocol?.deferred?{deferredStart:true}:{}),...(protocol?.confirmCropMotion?{confirmCropMotion:true}:{})})).then(handle=>{
           if(preparationController.signal.aborted){handle?.abort?.();throw new DOMException('Native resource preparation cancelled','AbortError');}return handle;
         });
         try{preparedResources=await Promise.race([preparing,interrupted]);}finally{preparationController.signal.removeEventListener('abort',stopWaiting);}
         if(!preparedResources||['valid','commit','abort'].some(key=>typeof preparedResources[key]!=='function')||preparedResources.valid()!==true)throw Error('Native resources were not prepared');
+        if(protocol?.confirmCropMotion&&typeof preparedResources.commitAndWaitForSubmission!=='function')throw Error('Native crop lacks submission confirmation');
         if(protocol?.preparedFrameRequired&&!preparedResources.preparedWorldBoundary)throw Error('Native gate requires a retained prepared command packet');
         if(epoch()!==owner||getPublication()!==source||source.status().closed||!coversGpuConsumers(source))return outcome('control-replaced');
         if(protocol?.deferred){
@@ -124,7 +128,13 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
         }
         if(committed.status===1)motionRoutes=Object.freeze(motionReferences.map(reference=>
           motion.attest(native,reference,preparedMotionTemplate,protocol)));
-        if(committed.status===1&&preparedResources&&preparedResources.commit({worldBoundary:nativeWorldBoundary(),resources:committed.value.resources,...(preparedMotionTemplate?{[bindingField]:motionRoutes[0]}:{})})!==true)throw Error('Native prepared resources were not retained for publication');
+        if(committed.status===1&&preparedResources){
+          const data={worldBoundary:nativeWorldBoundary(),resources:committed.value.resources,...(preparedMotionTemplate?{[bindingField]:motionRoutes[0]}:{})};
+          if(protocol?.confirmCropMotion){
+            submission=preparedResources.commitAndWaitForSubmission(data);
+            submission.catch(()=>{});
+          }else if(preparedResources.commit(data)!==true)throw Error('Native prepared resources were not retained for publication');
+        }
         answer=committed.status===1?outcome('committed',{...committed.value,receipt,worldBoundary:nativeWorldBoundary(),...(motion.projectedStop?{[bindingField]:motionRoutes[0]}:{}),...(protocol?.deferred?{timeTranslation:protocol.timeTranslation()}:{})}):
           outcome(committed.status===-2?'stale':committed.status===-3?'invalid-receipt':committed.status===-6?'blocked':'stale');
       }
@@ -145,6 +155,11 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
       }finally{commitWindowOpen=false;}
     }catch(error){commitFailed=commitAttempted;answer=stoppedCommit!==null&&error===stoppedCommit?stoppedCommit:outcome(physicalCommitted?'committed-control-failed':'control-failed',{...committedValue,error:String(error?.message??error)});}
     finally{finalizeAdmission();}
+    if(submission){
+      try{if(answer.status==='committed')await submission;}
+      catch(error){answer=outcome('committed-control-failed',{...committedValue,error:String(error?.message??error)});}
+      finally{cleanupPreparation();}
+    }
     return answer;
   };
 }

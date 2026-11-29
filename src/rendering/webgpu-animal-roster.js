@@ -4,7 +4,7 @@ import {attachNativeSourcePresentation} from './native-source-presentation.js';
 import {createAnimalCropGpuMotion} from './native-gpu-motion.js';
 import {markRemoteAnimalCropNode} from './remote-clock-bindings.js';
 import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transform.js';
-import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeShelteredSavannaCropRaid,raidStrikeClips} from '../simulation/raids.js';
+import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,raidStrikeClips} from '../simulation/raids.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
 import {centerRuinApproachEndpoint,matchesNativeCenterEndpointPose,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile} from '../world/native-worker-route-recovery.js';
 import {createBakedWalkRetry} from './baked-walk-retry.js';
@@ -255,6 +255,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   const center=ref.purpose==='center',targetId=(center?'structure-':'plant-')+ref.targetId;
   const names=travel?['Walking','Running']:[raidStrikeClips[ref.clip]],key=travel?'nativeAnimalCropRouteBinding':'nativeAnimalCropStrikeBinding';
   const heldApproach=encounterRetreat?.approach;
+  const shelteredWave=()=>!center&&!encounterRetreat&&!recovery&&nativeShelteredSavannaCropWave(state);
   const isEncounterRetreat=()=>!!heldApproach&&travel&&ref.purpose==='retreat'&&!recovery&&
     encounterRetreat.version===1&&sameNativeAnimalCropReference(encounterRetreat.reference,ref)&&
     sameNativeAnimalCropReference(heldApproach.reference,previous?.proof?.reference)&&
@@ -265,7 +266,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     entry.entity.targetId==='structure-'+heldApproach.reference.targetId&&['walking','entering'].includes(entry.entity.status)&&
     entry.entity.hitsRemaining===1&&(entry.entity.exit??entry.entity.spawn)?.x===ref.targetX&&
     (entry.entity.exit??entry.entity.spawn)?.z===ref.targetZ;
-  const source=()=>entry?.entity?.id===id&&(entry.entity.species==='warthog'||
+  const source=()=>entry?.entity?.id===id&&(entry.entity.species==='warthog'||shelteredWave()||
     (center||ref.purpose==='retreat'?
       !encounterRetreat&&nativeCenterPresentationActor(state,entry.entity):nativeShelteredSavannaCropRaid(state,entry.entity)))&&
     (encounterRetreat?isEncounterRetreat():ref.purpose==='retreat'?
@@ -320,7 +321,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     requestBakedWalk(id,entry);await entry.walkLoad;await entry.walkReady;check();
     // A cold restore can start at a stationary strike with no prior Running
     // admission. Its later terminal hit can publish Retreat before another GO.
-    if(nativeShelteredSavannaCropRaid(state,entry.entity)||
+    if(shelteredWave()||nativeShelteredSavannaCropRaid(state,entry.entity)||
        travel&&center&&entry.entity.status==='entering'&&nativeCenterPresentationActor(state,entry.entity)){
      requestBakedRun(id,entry,pending);await entry.runReady;check();
      if(!entry.runInstalled)throw Error('Native raid lacks its original running rig');

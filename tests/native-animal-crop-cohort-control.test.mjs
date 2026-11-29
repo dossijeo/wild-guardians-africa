@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {readFileSync} from 'node:fs';
 import {MessageChannel} from 'node:worker_threads';
 import {gunzipSync} from 'node:zlib';
@@ -14,6 +15,110 @@ import {copyNativeAnimalCropReference} from '../src/world/native-animal-crop-res
 import {createNativeIntentControlPublication} from '../src/simulation/native-intent-control-publication.js';
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url));
+const seed712Wave = () => deserialize(gunzipSync(read('tests/fixtures/sabana712-d6-native-multi-reservation.json.gz')).toString());
+const waveChunks = Array.from({length:12},(_,i)=>`${1+i%3},${-1+Math.floor(i/3)}`);
+
+test('qualified cold wave still requires each saved corridor and inactive worker', async () => {
+  const state=seed712Wave(),options={chunkKeys:waveChunks,nativeWorkerLifecycle:true};
+  await assert.rejects(nativeProductionAuthority(state,options),/cannot bootstrap this roster/);
+  const wrongEnd=structuredClone(state);
+  wrongEnd.raid.animals.at(-1).path.at(-1).x+=.25;
+  await assert.rejects(nativeProductionAuthority(wrongEnd,{...options,qualifyAnimalCrop:true}),/cannot bootstrap this roster/);
+  const wrongHome=structuredClone(state);
+  wrongHome.workers.at(-1).x+=.25;
+  await assert.rejects(nativeProductionAuthority(wrongHome,{...options,qualifyAnimalCrop:true}),/not inactive at home/);
+});
+
+test('authority moves the saved Sabana wave only after each actor acquires Draw', async () => {
+  const state=seed712Wave(), poses=rows=>rows.map(({id,x,z,motionPhase})=>({id,x,z,motionPhase}));
+  let deliver,acquiredAdvance;
+  const run=await nativeProductionAuthority(state,{chunkKeys:waveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,
+    onReady:record=>record===run.records[0]?new Promise(resolve=>{deliver=resolve;}):undefined,
+    onCommit:record=>{if(record===run.records[0])acquiredAdvance=run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});}});
+  try{
+    await untilProduction(run,()=>deliver);
+    const held=run.advance();
+    assert(held.elapsed>state.elapsed);
+    assert.deepEqual(poses(held.raid.animals),poses(state.raid.animals));
+    deliver();
+    await untilProduction(run,()=>acquiredAdvance);
+    assert(acquiredAdvance instanceof Promise,'GO must keep the next advance at the same cut until Draw submits');
+    const moved=await withDraw(run,acquiredAdvance);
+    const source=run.records[0].cropBinding;
+    const draw=(await run.records[0].packet.presented).nativeSubmission;
+    assert.equal(draw.assignment,source.assignmentSequence);
+    assert.equal(draw.elapsed,source.reference.worldBoundary.effectiveTime);
+    const moving=JSON.parse(moved.snapshot);
+    const first='animal-'+run.records[0].resources.reference.actorId;
+    for(const [i,animal] of moving.raid.animals.entries()){
+      const saved=state.raid.animals[i];
+      if(animal.id===first)assert(animal.motionPhase>saved.motionPhase);
+      else assert.deepEqual(poses([animal]),poses([saved]));
+    }
+    assert.deepEqual(run.faults,[]);
+  }finally{deliver?.();await run.close();}
+});
+
+async function withDraw(run,value){
+  if(!(value instanceof Promise))return value;
+  let settled=false;
+  void value.finally(()=>{settled=true;}).catch(()=>{});
+  await untilProduction(run,()=>settled);
+  return value;
+}
+
+test('the saved Sabana wave presents concurrent routes, a strike and its gameplay successor', async t => {
+  const state=seed712Wave();
+  const run=await nativeProductionAuthority(state,{chunkKeys:waveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true});
+  const hits=[];
+  let peak=0,sim=state,frame=null,presentationFault;
+  function draw(){
+    if(frame||run.client.inspect().pendingFrame||run.authority.nativeIntentProductionStatus().active||!run.records.some(record=>record.committed))return;
+    frame=run.drawCropCohort().catch(error=>{if(error.code!=='remote-frame-native-route-obsolete')presentationFault=error;})
+      .finally(()=>{frame=null;});
+  }
+  try{
+    await untilProduction(run,()=>run.records.some(record=>record.committed));
+    const strikeOf=hit=>run.records.find(record=>record.cropBinding?.attackId===Number(hit.attackId.slice(7)));
+    const successor=hit=>{
+      const strike=strikeOf(hit)?.cropBinding.reference;
+      return strike&&run.records.find(record=>{
+        const q=record.cropBinding?.reference;
+        return q?.kind===26&&q.actorId===strike.actorId&&!q.purpose&&q.targetId!==strike.targetId&&q.worldBoundary.effectiveTime>=hit.simulationTime;
+      });
+    };
+    for(let i=0;i<320&&!hits.some(successor);i++){
+      const result=await withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+      sim=JSON.parse(result.snapshot);
+      hits.push(...result.events.filter(e=>e.type==='AnimalLogicalHit'||e.type==='AnimalLogicalMiss'));
+      await run.present();
+      draw();
+      peak=Math.max(peak,run.host.inspect().nativeRouteFrame.bindings.filter(row=>row.nativeAnimalCrop).length);
+      if(run.faults.length){
+        const {activeSequence,pendingSequence,nativeRouteFrame,presentationOpportunities,nativeMutationHold,errors}=run.host.inspect();
+        assert.fail(JSON.stringify({faults:run.faults,elapsed:sim.elapsed,production:run.authority.nativeIntentProductionStatus(),
+          records:run.records.slice(-10).map(({kind,resources,committed,aborted,packet})=>[kind,resources.reference.actorId,resources.worldBoundary.ticket,committed,aborted,packet?.sequence]),
+          activeSequence,pendingSequence,nativeRouteFrame,nativeMutationHold,errors,presentationOpportunities:presentationOpportunities?.slice(-5)}));
+      }
+      if(presentationFault)throw presentationFault;
+    }
+    const hit=hits.find(successor);
+    assert(hit,JSON.stringify({elapsed:sim.elapsed,hits:hits.length,peak,production:run.authority.nativeIntentProductionStatus()}));
+    const next=successor(hit),actorId=next.resources.reference.actorId;
+    const strike=strikeOf(hit);
+    assert.equal(strike.resources.reference.actorId,actorId);
+    assert.equal(strike.resources.reference.bodyId,next.resources.reference.bodyId);
+    assert.notEqual(strike.resources.reference.targetId,next.resources.reference.targetId);
+    assert(peak>=4);
+    assert(hits.every(hit=>hit.type==='AnimalLogicalHit'));
+    assert.equal(new Set(hits.map(hit=>hit.attackId)).size,hits.length);
+    assert.equal(sim.plants.find(p=>p.id===hit.targetId).alive,false);
+    const submitted=await withDraw(run,next.packet.presented);
+    assert.equal(submitted.nativeSubmission.assignment,next.cropBinding.assignmentSequence);
+    assert.deepEqual(run.host.inspect().errors,[]);
+    t.diagnostic(JSON.stringify({peak,elapsed:sim.elapsed,actorId,attackId:hit.attackId,nextTarget:next.resources.reference.targetId}));
+  }finally{await run.close();await frame;}
+});
 
 test('Draw admits saved crop requests and preserves each finished strike through the next request', async t => {
   const fixture = 'tests/fixtures/sabana712-d6-native-multi-reservation.json.gz';

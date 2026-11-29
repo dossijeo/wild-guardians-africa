@@ -1026,8 +1026,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         active.transportTiming.firstDrawStartedAt = startedAt;
         active.transportTiming.firstDrawCompletedAt = absoluteNow();
         recordTiming(frameTimings, active.transportTiming);
-        const encounter=active.metadata?.encounterRetreatDraft,crop=encounter?active.admittedMotionBinding:null;
-        const nativeSubmission=submitted&&crop&&clockElapsed===encounter.at&&
+        const crop=active.admittedMotionBinding,cropKind=crop?.reference.kind;
+        const nativeSubmission=submitted&&active.initializedPreparation&&(cropKind===26||cropKind===27)&&
+          clockElapsed===crop.reference.worldBoundary.effectiveTime&&
           nativeRouteFrame.bindings.some(row=>sameNativeAnimalCropReference(row.nativeAnimalCrop,crop.preparedReference)&&
             row.executionEpoch===clockElapsed&&row.relativeTime===0)?
           {version:1,sequence:active.sequence,worldBoundary:frameBoundary(active),elapsed:clockElapsed,assignment:crop.assignmentSequence}:null;

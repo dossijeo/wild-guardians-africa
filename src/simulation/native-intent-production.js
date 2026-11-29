@@ -18,9 +18,12 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   for(const actorId of rejectedRuins.keys())if(!state.workers.some(w=>w.id===actorId&&w.nativeRouteAdmission==='native-action'))rejectedRuins.delete(actorId);
   // Rotate the existing roster after the last attempt. A blocked native source
   // must not starve another ready agent; no duplicate request queue is retained.
-  if(state.raid?.animals.length===1&&!state.pauses.length){
-   const animal=state.raid.animals[0],actorId=animal.id;
-   if(onlyActor===null||onlyActor===actorId){
+  if(state.raid?.animals.length&&!state.pauses.length){
+   const {animals}=state.raid;
+   const start=onlyActor===null?(animals.findIndex(animal=>animal.id===last?.actorId)+1)%animals.length:0;
+   for(let i=0;i<animals.length;i++){
+    const animal=animals[(start+i)%animals.length],actorId=animal.id;
+    if(onlyActor!==null&&onlyActor!==actorId)continue;
     const r=planner.nativeAnimalCropState?.(actorId);
     const flight=planner.nativeRaidFlightMember?.(state,animal);
     // An arrived worker still owns its endpoint until Home19 retires it.
@@ -132,6 +135,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
  function dispatch(){
   if(closed||fault)return Promise.resolve(null);
   if(active){
+   if(active.awaitingPresentation)return active.promise;
    const current=next(active.actorId);
    if(!current||current.kind!==active.kind||sourceIdentity(current)!==active.source){active.obsolete=true;active.controller.abort();}
    return active.promise;
@@ -155,8 +159,15 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   transaction.promise=(async()=>{
    try{
     const {operation,prepare,...options}=request,result=await (request.kind==='ruined-wall-repair'?restoreRuinedWall:planner[operation])({...options,getPublication,signal:transaction.controller.signal,
-     prepareResources({resources:proposal,signal,deferredStart,nativeBarrierWallEntities}){
-      const preparing=resources[prepare](proposal,{signal,...(nativeBarrierWallEntities?{nativeBarrierWallEntities}:{}),...(prepare==='prepareNativeGateResources'?{}:{deferredStart}),minSequence:transaction.minSequence,terrainManifest:manifest});
+     prepareResources({resources:proposal,signal,deferredStart,nativeBarrierWallEntities,confirmCropMotion}){
+      let preparing=resources[prepare](proposal,{signal,...(nativeBarrierWallEntities?{nativeBarrierWallEntities}:{}),...(prepare==='prepareNativeGateResources'?{}:{deferredStart}),...(confirmCropMotion?{confirmCropMotion}:{}),minSequence:transaction.minSequence,terrainManifest:manifest});
+      if(confirmCropMotion)preparing=preparing.then(handle=>{
+       if(typeof handle.commitAndWaitForSubmission!=='function')throw Error('Missing crop submission confirmation');
+       return Object.assign(Object.create(handle),{commitAndWaitForSubmission(data){
+        transaction.awaitingPresentation=true;
+        return handle.commitAndWaitForSubmission(data);
+       }});
+      });
       return protectsSource?preparing.catch(error=>{
        // Only an explicit retirement before READY can dispose this unacquired ticket.
        // The held request or acquired endpoint still owns the body and pose.
@@ -231,7 +242,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   // Holding dispatch is not completion. Only the existing operation's actual
   // settlement can certify a stable source; its errors remain terminal.
   const hold={receipt:Object.freeze({}),settled:false,promise:null};quiescence=hold;
-  if(cancelTask&&active?.actorId===cancelTask.actorId&&active.taskId&&active.taskId===cancelTask.taskId||
+  if(!active?.awaitingPresentation&&(cancelTask&&active?.actorId===cancelTask.actorId&&active.taskId&&active.taskId===cancelTask.taskId||
      cancelCrop&&active?.kind===cancelCrop.kind&&active.actorId===cancelCrop.actorId&&active.requestSequence===cancelCrop.requestSequence||
      cancelHomeArrival&&active?.kind==='home-arrival'&&active.actorId===cancelHomeArrival&&
        active.source===sourceIdentity({kind:'home-arrival',actorId:cancelHomeArrival})||
@@ -239,7 +250,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
      cancelCenterPreparation&&active?.source&&protectedCenterPreparationSource(active.kind,active.actorId)===active.source||
      cancelIdleSuccessor&&active?.source&&protectedIdleSuccessorSource(active.kind,active.actorId)===active.source||
      cancelStoppedHome&&active?.source&&protectedStoppedHomeSource(active.kind,active.actorId)===active.source||
-     cancelStoppedTask&&active?.source&&protectedStoppedTaskSource(active.kind,active.actorId)===active.source){
+     cancelStoppedTask&&active?.source&&protectedStoppedTaskSource(active.kind,active.actorId)===active.source)){
    active.obsolete=true;active.controller.abort();
   }
   hold.promise=Promise.resolve(active?.promise).then(()=>{
@@ -254,7 +265,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   if(!quiescence?.settled||receipt!==quiescence.receipt)throw Error('Invalid native production quiescence receipt');
   quiescence=null;if(!deferWake)wake();return true;
  }
- return {wake,quiesce,resume,unpublishedAnimalMotion:(actor,sequence)=>
+ return {wake,quiesce,resume,awaitingPresentation:()=>active?.awaitingPresentation?active.promise:null,unpublishedAnimalMotion:(actor,sequence)=>
   last?.status==='committed'&&last.actorId===actor&&last.publicationSequence===sequence?lastAnimalMotion:null,
  status:()=>({phase:closed?'closed':fault?'failed':quiescence?quiescence.settled?'suspended':'quiescing':active?'preparing':'idle',fault,active:active?{actorId:active.actorId,kind:active.kind}:null,last:last&&{...last}}),
   dispose(){if(closed)return;closed=true;active?.controller.abort();}};
