@@ -967,8 +967,54 @@
       "regression": {"passed": 103, "failed": 0, "skipped": 0}
     },
     "unassignedWaitersCheckpointNegative": {"elapsed": 0.4000000000000001, "firstFrame": 1, "actors": [68, 69, 70], "waitSince": 0.12, "savedWaitBindings": 3, "hasNativeWaveMarker": false, "saveAvailable": false},
+    "unassignedWaitersCheckpointReload": {
+      "commit": "0d22295c93943d91054b530ea866899f2e0c57ea",
+      "savedAt": 0.4000000000000001,
+      "standing": [
+        {"actorId": 68, "bodyId": 6, "x": 57, "z": 115.65, "waitSince": 0.12},
+        {"actorId": 69, "bodyId": 7, "x": 61, "z": 115.65, "waitSince": 0.12},
+        {"actorId": 70, "bodyId": 8, "x": 65, "z": 115.65, "waitSince": 0.12}
+      ],
+      "deterministic": {"movedSavedBodyRejected": true, "duplicateBodyRejected": true, "waitersKeptPoseDuringReady": true, "firstWaiterPrograms": "center", "uniqueHits": 21, "departures": 8, "centerHp": 159, "endedAt": 293.34000000002317},
+      "deterministicExpiry": {"savedAt": 89.09999999999918, "waitSince": 0.07, "retreatAt": 90.08999999999912, "waiters": 7, "unspentQuotaPreserved": true},
+      "physicalContinuousClock": {
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "firstWaiterPrograms": "retreat",
+        "firstWaiterFrames": [482, 501, 491],
+        "firstWaiterAges": [0, 0, 0],
+        "retreatReason": "no-reachable-unleased-target",
+        "uniqueHits": 13,
+        "departures": 8,
+        "centerHp": 327,
+        "endedAt": 248.92000000002656,
+        "absenceFrame": 1061,
+        "absenceBindings": 0,
+        "gpuErrors": 0,
+        "pageErrors": 0,
+        "scope": "The oracle required 21 hits and stopped before explicit drain. The captured first submissions cover all three stationary bodies and retain their saved pose, phase and heading."
+      },
+      "physicalControlledClock": {
+        "firstRouteSubmittedAt": 0.4000000000000001,
+        "heldStartResult": "Waiting for every route without a regular publication timed out after the first submit.",
+        "drivenResult": "Hosted runtime rejected an external advance after the first submit, as required by its command policy. The controlled harness did not reach the continuation."
+      },
+      "regression": {"passed": 103, "failed": 0, "skipped": 0},
+      "evidenceSHA256": {
+        "center-wait-public-save.json": "167f054ad11ab28053f01fbd87110d4551fd285186540a7d47290acb626d8d90",
+        "center-wait-cold-before.tap": "44abfe19a6e16342bd5fd6389bf7959a911adede2ee7f31b3c78455f7a9655fd",
+        "center-wait-cold-impact.tap": "cc45bc413ab550423ee0efb030e50754a6da95a806982f1bfd80aad36b850130",
+        "center-wait-expiry-reload.tap": "e20e3a6e3ce33e85e37342148a9a0d563f90f14fbf42642c1be73ff0946667de",
+        "center-wait-cold-nvidia.json": "73a776fa6ac970bda95ac6bed71e9dbf0cf0d5d9998b057987aba1d7c6e1ade3",
+        "center-wait-cold-stepped-nvidia.json": "5b242e753922bf339e674fad6db26c81d37b1a9668bb7d79cf572c572bf25237",
+        "center-wait-cold-driven-nvidia.json": "188d31796d29358c34a5fa0a5902ce6aeab311d461c7e0097f33510a284df1be",
+        "center-wait-terminal-before.tap": "fcbfa39fbe6ba5ce8da2dd21a6b68a5adc792c65dcb5917850dfb70fb33e7904",
+        "spatial-savanna.wasm": "2f281583df5ccb19aadadbc23e7ad4d554b4dd76afa1f65cc7c0c787e74b1d8c",
+        "spatial-threaded.wasm": "3dc401ed21f0692ebd9bc2f74adf2c6ca9844d6a7d2084bafae42bd37b504d1b",
+        "spatial-threaded.mjs": "2acda49c506e863ee2b21c1a2a70fa010a0cb2ffcb8165c0b8b4df55e67b402c"
+      }
+    },
     "terrainProof": "Both otherwise inaccessible stationary center sites are dry. The continuous proof bounds the terrain on the box enclosing each swept disc against the wet-ground threshold. The filtered sector search uses the same native predicate for alternative legs. A separate wet river point still cannot acquire a route.",
-    "open": ["Collapse during a shared attack", "Save and terminal Draw recovery with unassigned waiting members", "Ordinary activation and integrated cadence"],
+    "open": ["Collapse during a shared attack", "Terminal Draw recovery with unassigned waiting members", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
     "evidenceSHA256": {
       "center-wave-before.tap": "65bd709c4466cca82ac0249f0e12dd56c6f40b715ab6bfe9e720bf29e978198a",
       "center-wave-static.json": "c6784fb554cb8c3ecb8f13df1e5bff84e5b638849d74726617a1282c1e52f2f7",

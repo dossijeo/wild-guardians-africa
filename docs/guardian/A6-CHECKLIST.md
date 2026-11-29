@@ -1411,8 +1411,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   presentó las siete retiradas a edad cero, dibujó solo el corredor que
   seguía hacia el cultivo y drenó. El checkpoint durante el primer READY
   recuperó las siete retiradas en Draw determinista sin repetir el evento
-  de inicio. Quedan el guardado y la recuperación antes de que los miembros
-  en espera soliciten su retirada.
+  de inicio. Otro guardado en t89,10, con los siete aún estacionarios,
+  recuperó el plazo original e inició sus retiradas a t90,09 con la misma
+  cuota. Queda la pérdida de Draw antes de que las soliciten.
   El centro que sobrevive a la oleada admite reservas independientes para
   sus puntos de ataque. WASM aplica el barrido continuo y usa el filtro del
   planificador existente para rodear los tramos que requieren otra ruta.
@@ -1431,8 +1432,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   drenó tras las salidas. Al destruir Draw en t214,40, el sustituto
   presentó los cuatro programas que seguían adquiridos en ese instante
   antes de reanudar. La aproximación, el golpe y las dos retiradas
-  mantuvieron sus cuerpos y edades. Quedan el guardado y la recuperación
-  con cuerpos sin blanco, el derrumbe compartido y la cadencia integrada.
+  mantuvieron sus cuerpos y edades. El guardado público de t0,40 recupera
+  los tres cuerpos en espera desde la pose guardada y conserva sus plazos.
+  Draw determinista confirma 21 golpes y ocho salidas. En la recarga libre
+  en NVIDIA, los tres cuerpos en espera recibieron una retirada desde su
+  pose a edad cero. Draw presentó la ausencia final tras 13 golpes y ocho
+  salidas. Quedan la pérdida de Draw con cuerpos sin blanco, el derrumbe
+  compartido y la cadencia integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
