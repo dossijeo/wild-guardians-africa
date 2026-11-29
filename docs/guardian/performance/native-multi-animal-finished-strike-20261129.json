@@ -967,6 +967,42 @@
       "regression": {"passed": 103, "failed": 0, "skipped": 0}
     },
     "unassignedWaitersCheckpointNegative": {"elapsed": 0.4000000000000001, "firstFrame": 1, "actors": [68, 69, 70], "waitSince": 0.12, "savedWaitBindings": 3, "hasNativeWaveMarker": false, "saveAvailable": false},
+    "unassignedWaitersTerminalDrawReplacement": {
+      "commit": "b5e5530e314177d469aede9ae3ce6b1b273a2480",
+      "scope": "A live qualified shared-center wave after at least one acquired corridor. The existing Game intents and WASM bodies survive the replacement. Stationary owners belong to the frozen roster and acquire their moving programs through the ordinary intent control after release.",
+      "deterministic": {"elapsed": 0.4000000000000001, "worldTicket": 2, "acquiredActorId": 63, "replacementAge": 0, "pendingRequests": 4, "waitingActors": [68, 69, 70], "sameBodyFirstCenterRoutes": true, "omittedAcquiredProgramRejected": true, "duplicateBodyRejected": true, "futureWaitRejected": true, "uniqueHits": 21, "departures": 8, "centerHp": 159, "endedAt": 305.7400000000119},
+      "physical": {
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "losses": 1,
+        "heldAt": 10.049999999999866,
+        "publicationFloor": 318,
+        "replacementFrame": 1,
+        "replacementProgram": {"actorId": 63, "bodyId": 1, "kind": 26, "ticket": 2, "age": 4.049999713897705},
+        "pendingActors": [64, 65, 66, 67],
+        "firstProgramsAfterRelease": [
+          {"actorId": 68, "bodyId": 6, "waitSince": 0.27, "quota": 3, "purpose": "retreat", "frame": 598},
+          {"actorId": 69, "bodyId": 7, "waitSince": 0.27, "quota": 3, "purpose": "retreat", "frame": 600},
+          {"actorId": 70, "bodyId": 8, "waitSince": 0.27, "quota": 2, "purpose": "retreat", "frame": 613}
+        ],
+        "waitingActorsHadNoClockAtReplacement": true,
+        "uniqueHits": 13,
+        "departures": 8,
+        "centerHp": 327,
+        "endedAt": 280.6200000000058,
+        "absenceFrame": 1171,
+        "absenceBindings": 0,
+        "replacementDrained": true,
+        "gpuErrors": 0,
+        "pageErrors": 0
+      },
+      "regression": {"passed": 104, "failed": 0, "skipped": 0},
+      "evidenceSHA256": {
+        "center-wait-terminal-product-before.tap": "7ba67a3a1a0db4531bc2caa521b1f673d714facacd97a5522b27ee6c64c7e6ea",
+        "center-wait-terminal-full.tap": "51667f0fccf65c7544bf3f982a99b53dac1d37fe7712b2035b08eb94ecbc96c5",
+        "center-wait-terminal-impact.tap": "31339bf9d2477cb83ddfb5e5d7692e3b647acd3d4af8c17e83dae03bc4f8890c",
+        "center-wait-terminal-nvidia.json": "a84b24b4b4d591e6946ef30eeb135eccaa9a2137d2dc9ce44fd14c37b6e867e2"
+      }
+    },
     "unassignedWaitersCheckpointReload": {
       "commit": "0d22295c93943d91054b530ea866899f2e0c57ea",
       "savedAt": 0.4000000000000001,
@@ -1013,8 +1049,18 @@
         "spatial-threaded.mjs": "2acda49c506e863ee2b21c1a2a70fa010a0cb2ffcb8165c0b8b4df55e67b402c"
       }
     },
+    "sharedCollapseCounterexample": {
+      "scope": "The same eight-animal Sabana fixture, with no crops and a center starting at 558 HP. The admission-only probe changes the predicate in an isolated loader.",
+      "ordinaryGame": {"hits": 21, "collapseAt": 154.90000000000543, "ruinAt": 158.10000000000707, "retreatsAtRuin": [68, 69, 70], "raidEndedAt": 215.18000000003627},
+      "qualifiedNative": {"lastConfirmedAt": 0.09999999999999999, "error": "Native raid wave birth could not reserve every approach"},
+      "nativeWithOnlyBirthConditionRelaxed": {"lastConfirmedAt": 237.80000000004785, "collapseHitAt": 237.96000000004793, "attackId": "attack-206", "previousHp": 138, "hp": 117, "finishedActor": 70, "retreatingPeer": 69, "error": "Native task game cohort contains an unsupported mover"},
+      "evidenceSHA256": {
+        "shared-collapse-cut.json": "3e3e5e540666db83076956c7524be36e81e2973cde493e60f0a94f13660b72a2",
+        "shared-collapse-operational.json": "ff0661d653c8f2f983ec639156dbaaafdff0606137d8a3a95304e1fd5c925b1a"
+      }
+    },
     "terrainProof": "Both otherwise inaccessible stationary center sites are dry. The continuous proof bounds the terrain on the box enclosing each swept disc against the wet-ground threshold. The filtered sector search uses the same native predicate for alternative legs. A separate wet river point still cannot acquire a route.",
-    "open": ["Collapse during a shared attack", "Terminal Draw recovery with unassigned waiting members", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
+    "open": ["Collapse during a shared attack", "Terminal Draw recovery before any wave member acquires a program", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
     "evidenceSHA256": {
       "center-wave-before.tap": "65bd709c4466cca82ac0249f0e12dd56c6f40b715ab6bfe9e720bf29e978198a",
       "center-wave-static.json": "c6784fb554cb8c3ecb8f13df1e5bff84e5b638849d74726617a1282c1e52f2f7",

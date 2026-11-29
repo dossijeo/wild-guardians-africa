@@ -1437,8 +1437,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Draw determinista confirma 21 golpes y ocho salidas. En la recarga libre
   en NVIDIA, los tres cuerpos en espera recibieron una retirada desde su
   pose a edad cero. Draw presentó la ausencia final tras 13 golpes y ocho
-  salidas. Quedan la pérdida de Draw con cuerpos sin blanco, el derrumbe
-  compartido y la cadencia integrada.
+  salidas. Al perder Draw con tres cuerpos aún sin blanco, el sustituto
+  conserva su pose, plazo y cuota, y reconstruye por separado los programas
+  adquiridos. El control determinista rechaza un cuadro que omite el
+  corredor original y completa 21 golpes y ocho retiradas al reanudar.
+  En NVIDIA, el primer cuadro del sustituto conservó el corredor y su edad
+  en t10,05. Los tres cuerpos en espera se retiraron desde las poses
+  originales. La oleada terminó con 13 golpes únicos, ocho salidas y
+  drenaje. Quedan el derrumbe compartido, la pérdida antes de la primera
+  adquisición y la cadencia integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
