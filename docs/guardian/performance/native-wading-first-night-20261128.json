@@ -222,6 +222,33 @@
         "selectorHarness": "69a0bd626bc3ee937f998fc4d4673a83f12b6fc5df6a3adb225863935028d1eb"
       }
     },
+    "transportComposition": {
+      "scope": "Third fresh selector pass in the same menu scenario on NVIDIA Turing. The Preparer counts messages synchronously at enqueue and emits one aggregate per frame. Numbers reconcile with the independent jump in dispatch transport sequences.",
+      "requiredPublication": 6974,
+      "firstWait": {"applied": 6907, "received": 6932, "activeHistoricalInterval": false},
+      "sourceSettledMs": 6755.285,
+      "rosterStartMs": 6876.6,
+      "authorityTimeoutMs": 10014.15,
+      "ready": false,
+      "go": false,
+      "busiestIntervals": [
+        {"draw": 1085, "jobs": 23565, "numberedUnitsIncludingFrame": 23566, "waitForSendMs": 1482.245, "creditsWhenQueued": 8,
+          "createBuffers": 10048, "bufferUnmaps": 6420, "bufferWrites": 3646, "createBindGroups": 3073, "releaseBindGroups": 280},
+        {"draw": 1086, "jobs": 8705, "numberedUnitsIncludingFrame": 8706, "waitForSendMs": 521.15, "drawToProducerAckMs": 621.655, "creditsWhenQueued": 8,
+          "destroyBuffers": 8703, "fences": 1, "textureViews": 1},
+        {"draw": 1087, "jobs": 11505, "numberedUnitsIncludingFrame": 11506, "waitForSendMs": 919.325, "creditsWhenQueued": 6,
+          "createBuffers": 4896, "bufferUnmaps": 3100, "bufferWrites": 1803, "createBindGroups": 1494, "destroyBuffers": 173}
+      ],
+      "finding": "The repeated source delay coincides with large waves of buffer initialization, bind-group allocation and explicit destruction before the animal roster finished. The new counts identify the transport jobs. They do not identify their scene owner or the reason the acknowledgement handler ran late.",
+      "evidenceSha256": {
+        "extended": "06c51832a6d8b6c25d087a5a2ed8284fa5a97ec313ea23735b5a5de32ec6595b",
+        "composition": "89af5bb61903e04e3382fbaa82f1ceebc0d3545d535f035715ce6d8a9cd94634",
+        "sourceCut": "a8dcaef786fd7d7e1c346d9a000df4954a6ef5537606947fa76fda09cc9dee1c",
+        "extract": "661aba85d018448169fa6108664de59eef021db1e1825112028ac6b06f7cf9ff",
+        "mark": "ce9e3a9111ce07293a80be6a14168c80929928c91dc0236eb01d644967f625b1",
+        "selectorHarness": "dc8f8efecb4a1d1b9aa7918cee3a75f1b4b82ce11ba2fce8c12502d3c3a059ba"
+      }
+    },
     "evidenceSha256": {
       "firstWater": "3c818d065fe9ec5dc9a5dd1a5e9d92d066767bf9232166250a58a02beef1529c",
       "extended": "894478ddd9eac43a5cb189e61ecf4c6a3327d17e9f21d9f1323c5c9217276ae4",
