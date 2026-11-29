@@ -103,7 +103,15 @@
       "centerHpAfterEachRaid": [560, 485, 345, 185, 0],
       "terminalResult": "defeat",
       "resultScope": "Five hires, a single StructureRuined event at the drawn Retreat boundary, one terminal defeat and an absence after every withdrawal.",
-      "candidateTAPSHA256": "3829d469c409d04b9475922e6aef92433e0050bd473f54ad4ed1afdadb4c7d89"
+      "candidateTAPSHA256": "3829d469c409d04b9475922e6aef92433e0050bd473f54ad4ed1afdadb4c7d89",
+      "branchRegression": {"passed": 3, "failed": 0, "skipped": 0, "biomes": ["manglares", "gran-rio", "volcanes"], "tapSHA256": "4f7c1b84a17e394c996256d9b2d275c93af52fca6bc76ce63670721fa4f4b164"}
+    },
+    "nvidiaMiddleNights": {
+      "scope": "Separate public-checkpoint reloads in Edge on NVIDIA, with the first approach READY held for 250 ms per run. Nine first submissions started at age zero on the same body per raid. Both consumers submitted the absence and drained. Each browser recorded one HTTP 404 without a reported resource URL.",
+      "nights": [
+        {"day": 3, "species": "buffalo", "savedElapsed": 1594.9999999990966, "firstDrawSequences": [64, 223, 231, 233, 242, 244, 252, 254, 264], "centerHp": [485, 450, 415, 380, 345], "hitIds": ["attack-38", "attack-41", "attack-44", "attack-47"], "absenceDraw": 326, "drainedDraws": 3065, "receiptSHA256": "8fc4ee58f28f03ae7e72ef599fe3d3c97a99cd40d55fc2653733929f55f8c021", "checkpointSHA256": "186efc49f75b73e89466603510a1579186650f62137f4b8c90527eaa0e8855e7"},
+        {"day": 4, "species": "lion", "savedElapsed": 2229.9999999984693, "firstDrawSequences": [170, 332, 346, 349, 365, 367, 382, 384, 398], "centerHp": [345, 305, 265, 225, 185], "hitIds": ["attack-58", "attack-61", "attack-64", "attack-67"], "absenceDraw": 459, "drainedDraws": 3259, "receiptSHA256": "e53f25a016f6ea0c8a7262e7112278898c754b969f05f0ddb4ddce9329a7f855", "checkpointSHA256": "85555c6f35ab95cdb5ffddfa482ab4536b67df98a27efecd8fb438037a14c386"}
+      ]
     },
     "nvidiaFifthNight": {
       "adapter": {"vendor": "nvidia", "architecture": "turing"},
