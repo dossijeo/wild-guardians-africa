@@ -103,10 +103,23 @@ export function copyPendingAnimalCrop(value){
    ...(value.purpose?{purpose:value.purpose}:{}),...(restore?{restore}:{}),
    ...(impact?{restoredWorkerImpact:Object.freeze({...impact})}:{}),...Object.fromEntries(requestFields.map(key=>[key,value[key]]))});
 }
+function copyWaveWaitingBodies(rows,requests,cut=null){
+ const actors=new Set(requests.map(q=>q.actorId)),bodies=new Set(requests.map(q=>q.bodyId));
+ return Object.freeze(rows.map(row=>{
+  const {actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ,at}=row??{};
+  if(!id(actorId)||!id(bodyId)||actors.has(actorId)||bodies.has(bodyId)||
+     ![x,z,radius,yaw,phase,exitX,exitZ].every(Number.isFinite)||radius<=0||radius>2||phase<0||
+     (cut===null?at!==undefined:!validTime(at)||at>cut))throw Error('Crop wave has an invalid waiting body');
+  actors.add(actorId);bodies.add(bodyId);
+  return Object.freeze({actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ,...(cut===null?{}:{at})});
+ }));
+}
 export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,sequence,effectiveTime,hasWaitingMembers=false,liveWave=false}){
- const {version,at,requests}=value??{},cold=version===2;
+ const {version,at,requests,waiting}=value??{},cold=version===2;
  if(![1,2].includes(version)||(cold?!validTime(at)||at!==effectiveTime:at!==undefined)||
-    !id(nativeSession)||!id(sequence)||!Array.isArray(requests)||requests.length<(cold||hasWaitingMembers?1:2)||requests.length>64)
+    waiting!==undefined&&(!cold||!Array.isArray(waiting?.bodies)||waiting.bodies.length===0)||
+    !id(nativeSession)||!Array.isArray(requests)||(!id(sequence)&&!(waiting&&requests.length===0&&sequence===0))||
+    requests.length<(waiting?0:cold||hasWaitingMembers?1:2)||requests.length+(waiting?.bodies.length??0)>64)
    throw TypeError('Invalid pending crop cohort');
  const actors=new Set(),bodies=new Set(),targets=new Set(),sources=new Set(),attacks=new Set();
  const copies=[];
@@ -122,11 +135,17 @@ export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,
    if(q.restore)attacks.add(q.restore.attackId);
    copies.push(q);
  }
- const center=cold&&copies.find(q=>q.purpose!=='retreat');
+ const center=waiting??(cold&&copies.find(q=>q.purpose!=='retreat'));
  if(center&&copies.some(q=>q.purpose!=='retreat'&&
    (q.centerId!==center.centerId||q.centerX!==center.centerX||q.centerZ!==center.centerZ)))
    throw Error('Saved wave has another center');
- return Object.freeze({version,...(cold?{at}:{}),requests:Object.freeze(copies)});
+ let held;
+ if(waiting){
+  const {raidSpawnSequence,centerId,centerX,centerZ,bodies}=waiting;
+  if(!id(raidSpawnSequence)||!id(centerId)||![centerX,centerZ].every(Number.isFinite))throw Error('Saved wave has an invalid waiting origin');
+  held=Object.freeze({raidSpawnSequence,centerId,centerX,centerZ,bodies:copyWaveWaitingBodies(bodies,copies,at)});
+ }
+ return Object.freeze({version,...(cold?{at}:{}),requests:Object.freeze(copies),...(held?{waiting:held}:{})});
 }
 export function copyLiveAnimalWaveBirth(source,context){
  const {version,at,raidSpawnSequence,requests,waiting=[]}=source??{};
@@ -136,16 +155,8 @@ export function copyLiveAnimalWaveBirth(source,context){
  const center=cohort.requests[0];
  if(cohort.requests.some(q=>q.centerId!==center.centerId||q.centerX!==center.centerX||q.centerZ!==center.centerZ||
    !q.purpose&&q.targetId===q.centerId))throw Error('Live wave has another center');
- const actors=new Set(cohort.requests.map(q=>q.actorId)),bodies=new Set(cohort.requests.map(q=>q.bodyId));
- const standing=waiting.map(row=>{
-  const {actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ}=row??{};
-  if(!id(actorId)||!id(bodyId)||actors.has(actorId)||bodies.has(bodyId)||
-     ![x,z,radius,yaw,phase,exitX,exitZ].every(Number.isFinite)||radius<=0||radius>2||phase<0)
-   throw Error('Live crop wave has an invalid waiting body');
-  actors.add(actorId);bodies.add(bodyId);
-  return Object.freeze({actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ});
- });
- return Object.freeze({...cohort,at,raidSpawnSequence,...(standing.length?{waiting:Object.freeze(standing)}:{})});
+ const standing=copyWaveWaitingBodies(waiting,cohort.requests);
+ return Object.freeze({...cohort,at,raidSpawnSequence,...(standing.length?{waiting:standing}:{})});
 }
 export function animalCropMatchesRequest(r,q){
  return !!q&&r.purpose===q.purpose&&r.worldBoundary.authorityEpoch===q.authorityEpoch&&r.worldBoundary.nativeSession===q.nativeSession&&

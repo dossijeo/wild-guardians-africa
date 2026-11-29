@@ -850,7 +850,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      throw Error('Native attack checkpoint lost its remaining corridor');
     for(let i=first*2;i<points.length;i+=2)path.push({x:points[i],z:points[i+1]});
    }
-   return {...animal,path};
+   return {...animal,heading:animal.heading??0,motionPhase:sample.phase,path};
   }
   function captureRaidFlightCheckpoint(state,{pending,home,gates,gateIds,farmStop,strike}){
    const [worker]=state.workers,[animal]=state.raid.animals;
@@ -2871,7 +2871,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       (strikeSource.mode===3&&strike.attackId==='attack-'+strikeSource.strike.attackId||
       strike===savedStrike&&strikeSource.mode===5&&strike.attackId==='attack-'+strikeSource.restore.attackId);
     const cropWave=captureNativeCheckpoint&&game.raid?.animals===activeCropWave&&civilShieldPhysicsAvailable()&&
-      game.raid.animals.every(animal=>animal.status==='gone'||[1,2,3,5].includes(planner.nativeAnimalCropState(animal.id)?.mode))?
+      game.raid.animals.every(animal=>animal.status==='gone'||[1,2,3,5].includes(planner.nativeAnimalCropState(animal.id)?.mode)||
+        animal.status==='waiting'&&planner.nativeAnimalWaveWait(game,animal))?
       nativeCropWaveCheckpoint(snapshotState):null;
     const workerLifecycle=captureNativeCheckpoint&&(!!raidFlight||(nativeWorkerLifecycle||refugeReturn)&&(!game.raid||restorableRaidRoute||restorableStrike||cropWave))&&game.workers.every(worker=>
       nativeMarkers.has(worker.nativeRouteAdmission)||raidFlight?.homePending&&worker.nativeRouteAdmission==='pending-raid-flight-resources'||

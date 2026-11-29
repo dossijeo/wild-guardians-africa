@@ -104,7 +104,7 @@ test('an incomplete live crop wave publishes no partial native census',async()=>
 test('a native wave shares the surviving center without sharing bodies or attack sites',async t=>{
   const state=liveWave();
   for(const plant of state.plants)plant.alive=false;
-  let release,disk,actorCount;
+  let release,disk,actorCount,waitingDisk;
   const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,
     drawCropCohort:true,onReady:record=>record===run.records[0]?new Promise(resolve=>{release=resolve;}):undefined});
   const changes=[],send=run.controlPort.postMessage;
@@ -136,6 +136,11 @@ test('a native wave shares the surviving center without sharing bodies or attack
     assert.deepEqual(held.raid.animals.map(pose),members.map(pose));
     assert.equal(run.records[0].committed,false);
     release();
+    await untilProduction(run,()=>run.records.some(row=>row.committed));
+    await withDraw(run,run.records.find(row=>row.committed).packet.presented);
+    const waitingSave=createWorkerSaveCoordinator({runtime:{submit:command=>withDraw(run,run.command(command))},
+      repository:{async save(value){waitingDisk=serialize(value);}},slotId:state.slotId,checkpointPolicy:{nativeAuthority:true}});
+    assert.equal((await waitingSave.request()).saved,true,'The cold save must include the waiting bodies');
     let game=held;
     for(let i=0;i<1750&&game.raid;i++){
       game=await advance();
@@ -183,6 +188,7 @@ test('a native wave shares the surviving center without sharing bodies or attack
   assert(disk,'Expected a save with a center approach, strike and retreats');
   await assertColdWaveHandoff(t,'strike-route-retreat',disk,{actorCount,centerHp:159});
   await assertCenterWaveRecovery(t,disk);
+  await assertColdCenterWaiters(t,waitingDisk);
 });
 
 test('the native animal sweep proves the raised center bank and still rejects the river',()=>{
@@ -447,6 +453,67 @@ async function withDraw(run,value){
   void value.finally(()=>{settled=true;}).catch(()=>{});
   await untilProduction(run,()=>settled);
   return value;
+}
+
+async function assertColdCenterWaiters(t,disk){
+  const saved=deserialize(disk),options=savedNativeAuthorityOptions(disk);
+  const waiters=saved.raid.animals.filter(animal=>animal.status==='waiting');
+  const ids=waiters.map(animal=>animal.id);
+  assert.deepEqual(ids,['animal-68','animal-69','animal-70']);
+  assert.deepEqual(saved.workerNativeAuthorityCheckpoint.cropWave.actors.filter(row=>row.mode==='waiting').map(row=>row.id),ids);
+  const moved=structuredClone(saved);
+  moved.raid.animals.find(animal=>animal.id===ids[0]).x+=.125;
+  assert.throws(()=>savedNativeAuthorityOptions(serialize(moved)),/another source/);
+  const pose=animal=>[animal.x,animal.z,animal.heading??0,animal.motionPhase??0,animal.hitsRemaining,animal.raidWait?.since];
+  let release,baseline;
+  const run=await nativeProductionAuthority(saved,{...options,attach:false,drawCropCohort:true,
+    onReady:record=>record===run.records[0]?new Promise(resolve=>{release=resolve;}):undefined});
+  const send=run.controlPort.postMessage;
+  run.controlPort.postMessage=message=>{if(message.type==='IntentBaseline')baseline=message;send(message);};
+  try{
+    await run.attach();
+    const cohort=baseline.pendingAnimalCropCohort;
+    assert.equal(cohort.at,saved.elapsed);
+    assert.deepEqual(cohort.waiting.bodies.map(row=>['animal-'+row.actorId,row.bodyId,row.at]),
+      waiters.map((animal,i)=>[animal.id,6+i,animal.raidWait.since]));
+    const forged=structuredClone(cohort);
+    forged.waiting.bodies[0].bodyId=cohort.requests[0].bodyId;
+    assert.throws(()=>createNativeRouteControl({authorityEpoch:baseline.authorityEpoch,initialSequence:baseline.sequence,
+      initialTime:saved.elapsed,initialNativeSession:baseline.clock.nativeSession,pendingAnimalCropCohort:forged}),/invalid waiting body/);
+    await untilProduction(run,()=>release);
+    const step={kind:'advance',seconds:.10,steps:2,nightFastForward:false};
+    const held=JSON.parse((await withDraw(run,run.command(step))).snapshot);
+    assert.deepEqual(ids.map(id=>pose(held.raid.animals.find(animal=>animal.id===id))),waiters.map(pose));
+    assert.deepEqual(run.records.filter(row=>row.committed),[]);
+    release();
+    let game=held;
+    const hits=[],gone=[];
+    for(let i=0;i<1800&&game.raid;i++){
+      const result=await withDraw(run,run.command(step));
+      game=JSON.parse(result.snapshot);
+      hits.push(...result.events.filter(event=>event.type==='AnimalLogicalHit'));
+      gone.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      await run.present();
+      if(run.faults.length)assert.fail(JSON.stringify({at:game.elapsed,faults:run.faults}));
+    }
+    assert.equal(game.raid,null);
+    assert.equal(hits.length,21);
+    assert.equal(new Set(hits.map(hit=>hit.attackId)).size,21);
+    assert.equal(game.structures[0].hp,159);
+    assert.deepEqual(gone.map(row=>row.actorId).sort(),saved.raid.animals.map(row=>row.id).sort());
+    for(const row of cohort.waiting.bodies){
+      const first=run.records.find(record=>record.committed&&record.acquiredReference.actorId===row.actorId);
+      const ref=first?.acquiredReference;
+      assert.equal(ref?.purpose,'center');
+      assert.deepEqual([ref.bodyId,ref.x,ref.z,ref.yaw,ref.phase],[row.bodyId,row.x,row.z,row.yaw,row.phase]);
+    }
+    await withDraw(run,run.drawCropCohort());
+    assert.deepEqual(run.host.inspect().nativeRouteFrame.bindings,[]);
+    assert.deepEqual(run.errors,[]);
+    t.diagnostic(JSON.stringify({waitingColdSave:{at:saved.elapsed,waiters:cohort.waiting.bodies.map(row=>[row.actorId,row.bodyId,row.at]),
+      hits:hits.length,gone:gone.length,endedAt:game.elapsed}}));
+  }finally{release?.();await run.close();}
 }
 
 test('a public checkpoint reload restores the sole surviving retreat of a crop wave',async t=>{

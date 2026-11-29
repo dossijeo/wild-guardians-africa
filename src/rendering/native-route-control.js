@@ -165,13 +165,23 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(actors.size||pendingAnimalCrop||restoredFlight||restoredRefugeReturn||recoveredAnimalId!=null||
        restoredRepairs.size||initialTime===null)
       throw Error('Pending crop cohort conflicts with its native baseline');
-    const {version,requests}=copyPendingAnimalCropCohort(pendingAnimalCropCohort,
+    const {version,requests,waiting}=copyPendingAnimalCropCohort(pendingAnimalCropCohort,
       {authorityEpoch,nativeSession:initialNativeSession,sequence:initialSequence,effectiveTime:initialTime});
     for(const q of requests){
       const actor=actorContext(q.actorId);
       actor.state=6;actor.latestSequence=q.requestSequence;actor.targetId=q.targetId;actor.cropRequest=q;
       cropCohortBodies.set(q.actorId,q.bodyId);
       if(version===2&&q.purpose!=='retreat')liveWaveCenters.set(q.actorId,q);
+    }
+    if(waiting){
+      const {centerId,centerX,centerZ,bodies,raidSpawnSequence}=waiting;
+      const center={centerId,centerX,centerZ};
+      lastCropWaveSpawn=raidSpawnSequence;
+      for(const q of bodies){
+        cropCohortBodies.set(q.actorId,q.bodyId);
+        liveWaveWaiting.set(q.actorId,{...q,...center});
+        liveWaveCenters.set(q.actorId,center);
+      }
     }
   }
   if(recoveredCropWave){

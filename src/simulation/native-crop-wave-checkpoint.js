@@ -5,6 +5,26 @@ const endsAt=(path,point)=>Array.isArray(path)&&path.length>0&&path.length<=4096
  path.every(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.z))&&
  path.at(-1).x===Math.fround(point?.x)&&path.at(-1).z===Math.fround(point?.z);
 
+export function savedNativeWaveWait(state,animal){
+ const wait=animal?.raidWait;
+ if(animal?.status!=='waiting'||animal.targetId||animal.reservation||animal.path||animal.approach||
+    animal.attackId||animal.hitApplied!==false||animal.attackRemaining!==0||animal.hitsRemaining<=0||
+    !wait||!['contention','unknown'].includes(wait.reason)||!state.raid.waitQueue?.includes(animal.id)||
+    ![wait.since,wait.retryAt,wait.moveRetryAt,animal.heading??0,animal.motionPhase??0].every(Number.isFinite)||
+    wait.since<0||wait.since>state.elapsed||wait.retryAt<wait.since||wait.moveRetryAt<wait.since||
+    (animal.motionPhase??0)!==0)return null;
+ const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
+ const member=spawn?.raidFacts.actors?.find(row=>row.id===animal.id);
+ const event=Number(spawn?.id?.slice(6));
+ if(!Number.isSafeInteger(event)||event<=0||spawn.id!=='event-'+event||event>=state.sequence||
+    !Number.isFinite(spawn.simulationTime)||spawn.simulationTime>wait.since||!member||
+    member.species!==animal.species||member.hitsRemaining!==animal.hitsRemaining||
+    !member.spawn||!member.exit||['x','z'].some(key=>!Number.isFinite(member.spawn[key])||
+      !Number.isFinite(member.exit[key])||animal[key]!==member.spawn[key]||
+      animal.spawn?.[key]!==member.spawn[key]||animal.exit?.[key]!==member.exit[key]))return null;
+ return {event,since:wait.since};
+}
+
 export function nativeCropWaveCheckpoint(state){
  if(!nativeShelteredSavannaCropWave(state)||!Number.isFinite(state.elapsed)||state.elapsed<0)return null;
  const {raid}=state,actors=[],ids=new Set(),targets=new Set(),attacks=new Set();
@@ -14,8 +34,13 @@ export function nativeCropWaveCheckpoint(state){
   if(ids.has(id)||!actorId(id))return null;
   ids.add(id);
   if(animal.status==='gone')continue;
-  if(![animal.x,animal.z,animal.heading,animal.motionPhase,animal.radius].every(Number.isFinite)||
-     animal.motionPhase<0||animal.radius<=0||animal.radius>2||animal.approachShieldId)return null;
+  if(!Number.isFinite(animal.radius)||animal.radius<=0||animal.radius>2||animal.approachShieldId)return null;
+  if(animal.status==='waiting'){
+   if(!savedNativeWaveWait(state,animal))return null;
+   actors.push({id,mode:'waiting'});
+   continue;
+  }
+  if(![animal.x,animal.z,animal.heading,animal.motionPhase].every(Number.isFinite)||animal.motionPhase<0)return null;
   if(animal.status==='retreating'){
    if(!endsAt(animal.path,nativeRetreatSubject(state,animal)))return null;
    actors.push({id,mode:'retreat'});
@@ -42,7 +67,7 @@ export function validateNativeCropWaveCheckpoint(value,state=null){
  if(version!==1||typeof raidId!=='string'||!raidId||!Number.isFinite(at)||at<0||
     !Array.isArray(actors)||!actors.length||actors.length>64||new Set(actors.map(row=>row?.id)).size!==actors.length||
     actors.some(row=>!actorId(row?.id)||
-      !['approach','strike','retreat'].includes(row.mode)||(row.mode==='strike'?
+      !['approach','strike','retreat','waiting'].includes(row.mode)||(row.mode==='strike'?
        !Number.isSafeInteger(row.attackId)||row.attackId<=0:row.attackId!==undefined)))
   throw TypeError('Invalid native crop wave checkpoint');
  if(state){
