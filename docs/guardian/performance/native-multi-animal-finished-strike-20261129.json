@@ -352,5 +352,26 @@
       "terminal-race-stress-2.tap": "8f314da968653c6d6da4c2c468b98cd2a005b3145384836816529bb7757f9a2b"
     }
   },
-  "remaining": "The qualified Game control completed the saved wave. Full Surface and NVIDIA qualification, the intermittent admission race under unpaced drawing, recovery and default activation remain open."
+  "surfaceStrikeTexture": {
+    "base": "a323b5f7a",
+    "input": "Unmodified seed 712 day 6 save. Real hosted authority, Preparer and Draw Workers. Edge on NVIDIA Turing.",
+    "before": {
+      "request": 8,
+      "publicationMinimum": 450,
+      "actor": 5062,
+      "clip": "Weapon_Combo",
+      "textureSize": [84, 224],
+      "error": "Cannot order uncommitted published resource mutations",
+      "confirmedHits": 2
+    },
+    "change": "The attack bank orders only the new, unpublished bake texture through the existing private upload contract. It uses the same shared asset and lifetime after admission. The global order and retirement guards remain in effect.",
+    "regression": {"passed": 202, "failed": 0, "skipped": 0},
+    "after": "The same Strike27 passed the texture upload and reached Draw admission. A separate error, Animal crop preparation lacks its current native source, stopped the run before that proposal acquired. Two hits remained confirmed.",
+    "evidenceSHA256": {
+      "surface-upload-attribution-r2.json": "8aebf5392335d77cd51403f0f955f1e62619a36f2b6977c2e74e0d6a0c935cb3",
+      "surface-private-strike.json": "a0b1cc8db861972d90d703e2d04ed14eeb4a24f1e57670eff8dd0168cd2cb48a",
+      "strike-upload-impact.tap": "61c3a4e0cfd348a16d76a8818117be887b9af34e580c3b9c1b3b3b36a5a8c444"
+    }
+  },
+  "remaining": "The qualified Game control completed the saved wave. Full Surface and NVIDIA qualification, the admission race under unpaced drawing, recovery and default activation remain open."
 }

@@ -2241,6 +2241,7 @@ for(const destination of ['resolve','depth','buffer-copy'])test(`texture destina
 import {prepareWebGpuTexture as preparePrivateUpload} from '../src/rendering/webgpu-texture-upload.js';
 import {createWebGpuCombatTexture as newCombatPalette} from '../src/rendering/webgpu-combat-playback.js';
 import {createBakedWorkerRunBank} from '../src/rendering/baked-worker-walk-catalog.js';
+import {createBakedAnimalAttackBank} from '../src/rendering/baked-walk-catalog.js';
 
 test('a worker Run bake orders its own texture while the published scene retains a write',async()=>{
  const f=await storageFixture('storage'),queue=f.client.device.queue,record=textureCopies(f);
@@ -2266,6 +2267,42 @@ test('a worker Run bake orders its own texture while the published scene retains
   assert.equal(disposed,0);
   bank.dispose();
   assert.equal(disposed,1);
+ }finally{bank.dispose();f.client.dispose();await f.host.dispose();}
+});
+
+test('a fresh animal strike bake uploads while another frame owns pending storage writes',async t=>{
+ const f=await storageFixture('storage'),queue=f.client.device.queue;
+ t.mock.method(globalThis,'fetch',async url=>{
+  const bytes=readFileSync('public'+url);
+  return {ok:true,json:async()=>JSON.parse(bytes),arrayBuffer:async()=>bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)};
+ });
+ let texture,gpuTexture,uploaded;
+ f.gpu.device.queue.writeTexture=(_destination,data)=>{uploaded=Uint8Array.from(data);};
+ const renderer={
+  backend:{isWebGPUBackend:true,device:f.client.device,get(value){assert.equal(value,texture);return {texture:gpuTexture};}},
+  initTexture(value){
+   texture=value;
+   const {data,width,height}=texture.image,size=[width,height],bytesPerRow=width*16;
+   assert.equal(texture.generateMipmaps,false);
+   gpuTexture=f.client.device.createTexture({size,format:'rgba32float',usage:6});
+   queue.writeTexture({texture:gpuTexture},data,{bytesPerRow},size);
+  }
+ };
+ const bank=createBakedAnimalAttackBank({renderer});
+ try{
+  let shown=f.render();await flush();await f.host.idle();f.host.present();await shown;
+  const displayed=new Uint32Array(f.gpu.buffers[1].data.buffer);
+  queue.writeBuffer(f.storage,0,new Uint32Array([41]));
+  const [asset,shared]=await Promise.all([bank.get('hyena','Weapon_Combo'),bank.get('hyena','Weapon_Combo')]);
+  assert.equal(asset,shared);
+  assert.equal(asset.texture,texture);
+  const pixels=texture.image.data;
+  assert.deepEqual(uploaded,new Uint8Array(pixels.buffer,pixels.byteOffset,pixels.byteLength));
+  assert.equal(displayed[0],1);
+  await assert.rejects(queue.onResourceSubmissionOrdered(),/uncommitted published/);
+  shown=f.render();await flush();await f.host.idle();f.host.present();await shown;
+  assert.equal(displayed[0],41);
+  assert.equal(f.host.inspect().failed,false);
  }finally{bank.dispose();f.client.dispose();await f.host.dispose();}
 });
 

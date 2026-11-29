@@ -19,7 +19,7 @@ async function loadBakedAnimalAsset(species,clip,{signal,fetcher=globalThis.fetc
 export function loadBakedWalkAsset(species,options){return loadBakedAnimalAsset(species,'Walking',options);}
 export function loadBakedAnimalRunAsset(species,options){return loadBakedAnimalAsset(species,'Running',options);}
 export function createBakedAnimalAttackBank(options={}){
- const banks=new Map(ANIMAL_ATTACK_BAKES.map(clip=>[clip,createBakedWalkBank({...options,load:(species,loadOptions)=>loadBakedAnimalAsset(species,clip,loadOptions)})]));
+ const banks=new Map(ANIMAL_ATTACK_BAKES.map(clip=>[clip,createBakedWalkBank({privateUpload:true,...options,load:(species,loadOptions)=>loadBakedAnimalAsset(species,clip,loadOptions)})]));
  return {get(species,clip){const bank=banks.get(clip);return bank?bank.get(species):Promise.reject(TypeError('Unknown animal attack'));},close(){for(const bank of banks.values())bank.close();},dispose(){for(const bank of banks.values())bank.dispose();}};
 }
 

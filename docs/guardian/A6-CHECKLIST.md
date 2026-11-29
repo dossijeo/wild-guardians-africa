@@ -1314,8 +1314,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   el bloqueo mutuo conservando el destino de cada cuerpo y vuelve a los
   tramos de la ruta de sectores si el barrido rechaza su atajo. El control
   completo confirmó 24 golpes, ocho salidas, un fin de incursión y 93 cultivos
-  vivos. Quedan la integración visual completa, la carrera observada al avanzar
-  sin esperar el ACK ordinario, la recuperación y la validación física.
+  vivos. En Edge con NVIDIA, la preparación del segundo golpe de la hiena
+  quedó bloqueada al ordenar globalmente la subida de su textura nueva. El
+  banco de ataques ya confirma los píxeles de esa textura por separado y
+  conserva las escrituras de la escena hasta el fotograma que las posee.
+  La siguiente pasada superó esa subida y se detuvo en la comprobación de
+  fuente nativa de un paquete. Quedan la integración visual completa, esa
+  carrera de admisión, la recuperación y la validación de toda la oleada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
