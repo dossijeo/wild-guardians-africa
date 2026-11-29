@@ -919,11 +919,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const recoveredAnimal=recoveredWorkerRoute?.version===2?recoveredWorkerRoute.members.find(member=>member.kind===26||member.kind===27)?.proof.reference.actorId??null:
       recoveryKind===26||recoveryKind===27?recoveredWorkerRoute.proof.reference.actorId:null;
     const cropRequests=recoveredWorkerRoute?.cropWave?[]:readPendingAnimalCrops(true,recoveredAnimal);
-    const pendingAnimalCrop=cropRequests.length===1?cropRequests[0]:null;
+    const cold=!!coldAnimalWave&&coldAnimalWave.raid===owningState?.raid&&coldAnimalWave.at===owningState.elapsed;
+    const pendingAnimalCrop=cropRequests.length===1&&!cold?cropRequests[0]:null;
     let pendingAnimalCropCohort=null;
-    if(cropRequests.length>1){
+    if(cropRequests.length>1||cold&&cropRequests.length===1){
       const {biome,raid,workers,structures,spells,elapsed}=owningState;
-      const cold=coldAnimalWave?.raid===raid&&coldAnimalWave.at===elapsed;
       const animals=cold?raid.animals.filter(animal=>animal.status!=='gone'):raid.animals;
       if(recoveredWorkerRoute||count||nativeWorldBoundary()||!clock||clock.committedThrough!==elapsed||biome!=='sabana'||raid.daytime!==false||
          spells.length||workers.some(w=>w.status!=='home'||w.nativeRouteAdmission)||structures.some(s=>s.gate&&s.status!=='ruined')||

@@ -34,13 +34,13 @@ export function nativeCropWaveCheckpoint(state){
    actors.push({id,mode:'approach'});
   }
  }
- return actors.length>=2?{version:1,raidId:raid.id,at:state.elapsed,actors}:null;
+ return actors.length?{version:1,raidId:raid.id,at:state.elapsed,actors}:null;
 }
 
 export function validateNativeCropWaveCheckpoint(value,state=null){
  const {version,raidId,at,actors}=value??{};
  if(version!==1||typeof raidId!=='string'||!raidId||!Number.isFinite(at)||at<0||
-    !Array.isArray(actors)||actors.length<2||actors.length>64||new Set(actors.map(row=>row?.id)).size!==actors.length||
+    !Array.isArray(actors)||!actors.length||actors.length>64||new Set(actors.map(row=>row?.id)).size!==actors.length||
     actors.some(row=>!actorId(row?.id)||
       !['approach','strike','retreat'].includes(row.mode)||(row.mode==='strike'?
        !Number.isSafeInteger(row.attackId)||row.attackId<=0:row.attackId!==undefined)))

@@ -154,6 +154,74 @@ async function withDraw(run,value){
   return value;
 }
 
+test('a public checkpoint reload restores the sole surviving retreat of a crop wave',async t=>{
+ const original=seed712Wave();
+ const options={chunkKeys:waveChunks,nativeWorkerLifecycle:true,drawCropCohort:true};
+ const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
+ const run=await nativeProductionAuthority(original,{...options,qualifyAnimalCrop:true});
+ let disk,actor,source;
+ try{
+  for(let i=0;i<1600;i++){
+   const publication=await withDraw(run,run.command(step));
+   const live=JSON.parse(publication.snapshot).raid?.animals.filter(animal=>animal.status!=='gone')??[];
+   await run.present();
+   if(live.length!==1||live[0].status!=='retreating')continue;
+   actor=live[0];
+   source=run.records.findLast(row=>row.committed&&row.acquiredReference?.purpose==='retreat'&&
+    'animal-'+row.acquiredReference.actorId===actor.id)?.acquiredReference;
+   if(!source)continue;
+   const save=createWorkerSaveCoordinator({runtime:{submit:command=>withDraw(run,run.command(command))},
+    repository:{async save(state){disk=serialize(state);}},slotId:original.slotId,checkpointPolicy:{nativeAuthority:true}});
+   assert.equal((await save.request()).saved,true,'The wave must stay saveable with one animal left');
+   break;
+  }
+  assert(disk&&source,'Expected a real final retreat before RaidEnded');
+  assert.deepEqual(run.faults,[]);
+ }finally{await run.close();}
+ const saved=deserialize(disk),{actors,at}=saved.workerNativeAuthorityCheckpoint.cropWave;
+ assert.deepEqual(actors,[{id:actor.id,mode:'retreat'}]);
+ const native=savedNativeAuthorityOptions(disk);
+ const wrong=structuredClone(saved);
+ wrong.workerNativeAuthorityCheckpoint.cropWave.actors[0].id=original.raid.animals.find(a=>a.id!==actor.id).id;
+ assert.throws(()=>savedNativeAuthorityOptions(serialize(wrong)),/another source/);
+ const resumed=await nativeProductionAuthority(saved,{...options,...native,attach:false});
+ try{
+  let baseline;
+  const send=resumed.controlPort.postMessage;
+  resumed.controlPort.postMessage=message=>{if(message.type==='IntentBaseline')baseline=message;send(message);};
+  await resumed.attach();
+  assert.equal(baseline.pendingAnimalCrop,undefined);
+  assert.equal(baseline.pendingAnimalCropCohort.version,2);
+  assert.equal(baseline.pendingAnimalCropCohort.at,at);
+  assert.deepEqual(baseline.pendingAnimalCropCohort.requests.map(q=>['animal-'+q.actorId,q.purpose]),[[actor.id,'retreat']]);
+  await untilProduction(resumed,()=>resumed.records.some(row=>row.committed));
+  const restored=resumed.records.find(row=>row.committed);
+  const ref=restored.acquiredReference;
+  assert.equal(ref.purpose,'retreat');
+  assert.equal(ref.worldBoundary.effectiveTime,at);
+  assert.deepEqual([ref.actorId,ref.x,ref.z,ref.yaw,ref.phase,ref.targetX,ref.targetZ],
+   [source.actorId,actor.x,actor.z,actor.heading,actor.motionPhase,source.targetX,source.targetZ]);
+  assert.equal((await withDraw(resumed,restored.packet.presented)).nativeSubmission.assignment,restored.cropBinding.assignmentSequence);
+  const gone=[],events=[];
+  let state=saved;
+  for(let i=0;i<800&&state.raid;i++){
+   const publication=await withDraw(resumed,resumed.command(step));
+   state=JSON.parse(publication.snapshot);
+   gone.push(...publication.presentationJournal.filter(event=>event.kind==='animalGone'));
+   events.push(...publication.events);
+   await resumed.present();
+  }
+  assert.equal(state.raid,null);
+  assert.deepEqual(gone.map(row=>row.actorId),[actor.id]);
+  assert.deepEqual(events.filter(row=>['AnimalLogicalHit','AnimalLogicalMiss','RaidEnded'].includes(row.type)).map(row=>row.type),['RaidEnded']);
+  await withDraw(resumed,resumed.drawCropCohort());
+  assert.deepEqual(resumed.host.inspect().nativeRouteFrame.bindings,[]);
+  assert.deepEqual(resumed.faults,[]);
+  assert.deepEqual(resumed.errors,[]);
+  t.diagnostic(JSON.stringify({actor:actor.id,at,end:state.elapsed,route:ref.worldBoundary.ticket}));
+ }finally{await resumed.close();}
+});
+
 test('a peer strike that ends during the mutation opportunity invalidates the uncommitted crop packet',async()=>{
  const run=await nativeProductionAuthority(seed712Wave(),{chunkKeys:waveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true});
  const send=run.controlPort.postMessage;

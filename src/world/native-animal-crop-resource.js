@@ -106,7 +106,7 @@ export function copyPendingAnimalCrop(value){
 export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,sequence,effectiveTime}){
  const {version,at,requests}=value??{},cold=version===2;
  if(![1,2].includes(version)||(cold?!validTime(at)||at!==effectiveTime:at!==undefined)||
-    !id(nativeSession)||!id(sequence)||!Array.isArray(requests)||requests.length<2||requests.length>64)
+    !id(nativeSession)||!id(sequence)||!Array.isArray(requests)||requests.length<(cold?1:2)||requests.length>64)
    throw TypeError('Invalid pending crop cohort');
  const actors=new Set(),bodies=new Set(),targets=new Set(),sources=new Set(),attacks=new Set();
  const copies=[];

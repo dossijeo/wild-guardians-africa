@@ -3458,7 +3458,7 @@ static bool restoredAnimalStrikeCurrent(const IntentState&,const ActiveIntent&,b
 EMSCRIPTEN_KEEPALIVE double* nav_animal_cold_cohort_input(){return state().coldAnimalBodyInput.data();}
 EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count){
  auto& s=state();
- if(session!=double(s.session)||count<2||count>int(s.coldAnimalBodyInput.size()/2))return -1;
+ if(session!=double(s.session)||count<1||count>int(s.coldAnimalBodyInput.size()/2))return -1;
  if(spatial_world_biome()!=0||s.causalClock||s.executionEnabled||s.proposalOpen||s.barrierProposal.pending||
     s.worldMutationPreview||!s.gates.empty()||!s.finishedAnimalStrikes.empty()||!s.coldAnimalBodies.empty()||
     !s.reservedBodies.empty()||!s.suspendedBodies.empty()||size_t(count)!=s.activeIntents.size()||
