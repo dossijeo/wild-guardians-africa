@@ -1343,6 +1343,43 @@
         "poseFields": ["x","z","phase"], "routeMode": 2,
         "error": "Native crop action lost the current game source"
       },
+      "nativeApproachRehandoffPrototype": {
+        "scope": "Public save at 208.80, private WASM and JS loader, production authority and direct-control ports, deterministic Draw queue. The fixture emits an ordinary replacement from the first confirmed collapse publication, before requesting another advance. The product Surface still needs to exercise that ordering.",
+        "cut": {"actor": 70, "body": 4, "assignment": 12, "slot": 0, "generation": 3, "hitter": 69, "attack": "attack-196",
+          "from": 212.14000000003472, "at": 212.16000000003473, "poseFields": ["x","z","yaw","phase"],
+          "frozenPose": [-9,29.89799999990563,3.141592653589793,48.54000000002483], "hitsRemaining": 2,
+          "replacedStepDistance": 0.07600000000003615, "revocationSequence": 14, "retreatRequestSequence": 16},
+        "ordinaryReplacement": {"publication": 18, "drawSequence": 5, "worldTicket": 8, "retainedActors": [65,67]},
+        "firstRetreatSubmit": {"drawSequence": 7, "worldTicket": 12, "body": 4, "assignment": 18,
+          "clockAndExecutionEpoch": 212.80000000003506, "writtenAge": 0, "originEqualsFrozenPose": true},
+        "result": {"logicalHits": 1, "ruins": 1, "ruinedAt": 215.36000000003637, "departures": [65,67,70,69], "raidEndedAt": 267.76000000004643},
+        "rejected": {
+          "foreignBody": -2, "differentPose": -2, "earlierTime": -1, "duplicateCut": -1,
+          "wrongAttackOnDirectPort": "Wave collapse wait did not continue an exact acquired approach",
+          "wrongOriginOnDirectPort": "Live crop request differs from its waiting body",
+          "ordinaryReplacementOmitted": "Native mutation fence closed: consumer-retired"
+        },
+        "evidenceSHA256": {
+          "spatial-savanna-handoff.wasm": "ad2754d040433740f6d697efebc44887024ceea66c936484a64458d935bedf41",
+          "shared-collapse-approach-cut-loader.mjs": "5fd6633fa8c9c336e2537d74ef70811ebc09811195cbfb9fb445a05a93250db5",
+          "shared-collapse-active-peer-handoff-wire-ordinary-loop.json": "251adf6bc9f4d0a56d0ab559622298c7bdbd444d9b3a2187d0233b12779de8b5",
+          "shared-collapse-active-peer-handoff-wire-ordinary-loop.log": "2c5ff16d25190520f57c110f0b0f80b84df7c149f4bd819afb943be2df9f9c56",
+          "shared-collapse-active-peer-handoff-wire-wrong-hit.json": "9742529e3512aa74980adda3dac460885cdd121837135a210442578c264cb62e",
+          "shared-collapse-active-peer-handoff-wire-wrong-origin.json": "7c925334136aa1b5821d2480d55f00838bef80feaeb71478224f2813511bd653",
+          "shared-collapse-active-peer-handoff-wire-stale-frame.json": "e1c09a85eb9dacd29745db77cb99392eb46e62e1604a36390a1b6aac8e84ac97"
+        }
+      },
+      "nativeLiveWaitDiagnostic": {
+        "scope": "Same private WASM started at 453 HP before the wave. Attack-188 by animal 68 starts the collapse at 152.42. Animal 69 leaves its approach from its preceding pose with three strikes. Animal 70 is still in the original native wait.",
+        "cut": 152.42000000000417,
+        "wait": {"actor": 70, "body": 8, "spawnSequence": 64, "position": [65,115.65], "phase": 0},
+        "error": "Native crop intention rejected: -2",
+        "cause": "The waiting-body lease and pose still match. The ordinary selector calls nav_animal_plan_wave_wait_crop after the center starts collapsing, with no eligible crops. The WASM entry point requires an intact center.",
+        "evidenceSHA256": {
+          "shared-collapse-active-peer-live-wait-453.log": "f0ed63ed4bec79459e247e2965389253f8fd48ee4a600c6d37b8e755adfe6e26",
+          "shared-collapse-active-peer-handoff-cut-453-live-wait.json": "b9b127b307d6d78b4d4de28fd926db169815bda517fb31318bf63c313ca86650"
+        }
+      },
       "evidenceSHA256": {
         "shared-collapse-active-peer-legacy-453.json": "fd7ef29f9252791fd32200b04fe186ed1f9d5a0d081ab0422e6cab19af302d24",
         "shared-collapse-active-peer-reference-final.tap": "abe2e09d81be65838d331e8f55ecc9691b076f9373b537e5ae700344df729111",

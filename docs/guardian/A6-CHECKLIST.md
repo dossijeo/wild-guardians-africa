@@ -1484,8 +1484,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   centro que ya está cayendo y gasta su último golpe. La sonda que relaja
   la guarda de admisión con 495 HP llega a una aproximación nativa aún
   adquirida. Su pose WASM está un subpaso por delante de la de Game al
-  derrumbarse el objetivo. Quedan el relevo nativo de esos estados y la
-  cadencia integrada.
+  derrumbarse el objetivo. En el prototipo privado, el cuadro de la
+  publicación 18 retira ambos programas revocados y el ticket 12 presenta
+  la retirada del cuerpo 4 a edad cero desde su pose anterior al impacto.
+  Se confirma una ruina y las cuatro salidas pendientes. Quedan el relevo
+  ordinario en Surface, el ataque que sigue en curso y la prueba física.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
