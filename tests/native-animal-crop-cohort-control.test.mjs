@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {createWorkerSaveCoordinator} from '../src/persistence/worker-save.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {readFileSync} from 'node:fs';
 import {MessageChannel} from 'node:worker_threads';
@@ -72,7 +73,7 @@ async function withDraw(run,value){
 test('the saved Sabana wave presents concurrent routes and finishes all eight animals', async t => {
   const state=seed712Wave();
   const run=await nativeProductionAuthority(state,{chunkKeys:waveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true});
-  const hits=[],gone=[],ends=[];
+  const hits=[],gone=[],ends=[],checkpointCuts=new Set();
   let peak=0,sim=state,frame=null,presentationFault;
   function draw(){
     if(frame||run.client.inspect().pendingFrame||run.authority.nativeIntentProductionStatus().active||!run.records.some(record=>record.committed))return;
@@ -98,6 +99,37 @@ test('the saved Sabana wave presents concurrent routes and finishes all eight an
       hits.push(...result.events.filter(e=>e.type==='AnimalLogicalHit'||e.type==='AnimalLogicalMiss'));
       ends.push(...result.events.filter(e=>e.type==='RaidEnded'));
       gone.push(...result.presentationJournal.filter(e=>e.kind==='animalGone'));
+      const animals=sim.raid?.animals??[];
+      const striking=animals.find(animal=>animal.status==='attacking'&&animal.attackRemaining>0);
+      const travelling=animals.some(animal=>animal.status==='walking'&&animal.targetId);
+      const leaving=animals.find(animal=>animal.status==='retreating'&&run.records.some(({cropBinding})=>
+        cropBinding?.reference.actorId===Number(animal.id.slice(7))&&cropBinding.reference.purpose==='retreat'&&
+        sim.elapsed<cropBinding.reference.endTime));
+      const cut=striking&&travelling?(leaving?'strike-route-retreat':'strike-route'):null;
+      if(cut&&!checkpointCuts.has(cut)){
+        let checkpoint,wrote=false;
+        const save=createWorkerSaveCoordinator({
+          runtime:{async submit(command){checkpoint=await withDraw(run,run.command(command));return checkpoint;}},
+          repository:{async save(){wrote=true;}},slotId:'wave-control',checkpointPolicy:{nativeAuthority:true}
+        });
+        const gate=await save.request();
+        assert.equal(gate.saved,false);
+        assert.equal(wrote,false);
+        assert.equal(checkpoint.nativeAuthorityCheckpoint.workerLifecycle,undefined);
+        assert(checkpoint.liveSnapshot,'a cohort checkpoint needs its native corridors and a separate live projection');
+        const disk=JSON.parse(checkpoint.snapshot),live=JSON.parse(checkpoint.liveSnapshot);
+        assert.deepEqual(disk.raid.reservations,live.raid.reservations);
+        assert.equal(disk.rng,live.rng);
+        assert.equal(disk.elapsed,live.elapsed);
+        assert.deepEqual(disk.raid.animals.map(({path,...animal})=>animal),live.raid.animals.map(({path,...animal})=>animal));
+        assert.deepEqual(disk.raid.animals.find(animal=>animal.id===striking.id),live.raid.animals.find(animal=>animal.id===striking.id));
+        if(leaving){
+          assert.equal(live.raid.animals.find(animal=>animal.id===leaving.id).path,null);
+          const goal=leaving.exit??leaving.spawn;
+          assert.deepEqual(disk.raid.animals.find(animal=>animal.id===leaving.id).path.at(-1),{x:Math.fround(goal.x),z:Math.fround(goal.z)});
+        }
+        checkpointCuts.add(cut);
+      }
       await run.present();
       draw();
       peak=Math.max(peak,run.host.inspect().nativeRouteFrame.bindings.filter(row=>row.nativeAnimalCrop).length);
@@ -125,6 +157,7 @@ test('the saved Sabana wave presents concurrent routes and finishes all eight an
     assert.equal(sim.plants.filter(p=>p.alive).length,93);
     assert.deepEqual(gone.map(row=>row.actorId).sort(),state.raid.animals.map(actor=>actor.id).sort());
     assert.equal(ends.length,1);
+    assert.deepEqual([...checkpointCuts].sort(),['strike-route','strike-route-retreat']);
     const bodies=new Map(),receipts=run.records.filter(record=>record.committed);
     for(const record of receipts){
       const {reference,assignmentSequence}=record.cropBinding;

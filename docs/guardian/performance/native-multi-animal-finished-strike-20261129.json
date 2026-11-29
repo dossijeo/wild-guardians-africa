@@ -434,5 +434,23 @@
     },
     "reproduce": "With Vite on 127.0.0.1:5218 and local Edge/Playwright, run .cache/tooling/node20.exe .cache/native-multi-animal/crop-control-cohort/surface-physical.mjs <new receipt path>. The sibling surface-browser.js and surface-worker.js use the original test fixture and the production Workers with observers."
   },
-  "remaining": "The qualified saved wave completes on NVIDIA. Public checkpoint and replacement during the wave, ordinary live admission, picking verification in the full physical wave and integrated cadence qualification remain open."
+  "waveCheckpointCorridors": {
+    "base": "4924de251",
+    "capture": "The explicit native checkpoint copies pending corridors and the untraversed portion of acquired corridors for the qualified wave. The live snapshot retains its original projection. Attack identity, remaining strike time, actor pose and phase, RNG and crop reservations compare exactly.",
+    "cuts": [
+      {"at": 3438.399999997611, "sequence": 86, "importedApproaches": 7, "importedAttacks": 1, "importedRetreats": 0},
+      {"at": 3470.599999997728, "sequence": 409, "importedApproaches": 3, "importedAttacks": 1, "importedRetreats": 4}
+    ],
+    "coldControl": "A fresh standalone WASM instance imports every corridor with zero invalid routes at both cuts. All crop route declarations succeed. The existing native restored strike declaration returns -2 alongside peers at both cuts. All four restored Retreat declarations at the second cut also return -2. The public save coordinator writes neither cut and neither advertises a native lifecycle marker.",
+    "regression": {"passed": 61, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "checkpoint-capture-red.tap": "76a0c9c27c8c1af5bdbff37d6d479904e9b876875add4b481b7378229c073e99",
+      "checkpoint-capture-impact.tap": "44f859a05cdd6fc23b7018fbc3b856a6cdb7dd63905b341fdee136660eae2959",
+      "checkpoint-mixed-captured.json": "561810daf21fbb3ec8ba836ccf541364af4c0164022d56879e3b3e2e63ac0265",
+      "checkpoint-cold-native.json": "083e2c313e1afd1f5a980fcb6c054b445728dd134b9d874e5e59c065dabe4224",
+      "checkpoint-strike-route.json": "2e36b1e59c850dd57de6b62123eda7c21422de6cb3ad4b16a40ce4e669b7b6c4",
+      "checkpoint-strike-route-retreat.json": "28caf8f3beee3a4d7556c11833eb9d8f653e7af297a5475c9e661d151ddecd41"
+    }
+  },
+  "remaining": "The qualified saved wave completes on NVIDIA. Native mixed-cohort readmission for public disk saves and replacement during the wave, ordinary live admission, picking verification in the full physical wave and integrated cadence qualification remain open."
 }

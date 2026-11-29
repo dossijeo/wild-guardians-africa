@@ -1325,8 +1325,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   del permiso exacto y captura otro paquete. NVIDIA verificó diez rechazos
   de ese tipo, 56 adquisiciones, 24 golpes, ocho retiradas, el fin de la
   incursión, un dibujo ordinario sin permisos de animales y el drenaje.
-  Quedan el guardado y la sustitución durante la oleada, la admisión ordinaria
-  desde el nacimiento y los controles integrados de picking y cadencia.
+  La captura de guardado ya copia los corredores nativos pendientes y
+  restantes de la oleada y conserva los golpes en curso. El importador de
+  rutas leyó los dos cortes mixtos en una instancia WASM nueva. Las
+  declaraciones de golpe y retirada todavía rechazan varios cuerpos, por
+  lo que el guardado público sigue cerrado durante la oleada. Quedan esa
+  readmisión, la sustitución de Draw, la admisión desde el nacimiento y los
+  controles integrados de picking y cadencia.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

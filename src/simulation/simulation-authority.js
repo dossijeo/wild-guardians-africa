@@ -701,7 +701,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight)&&confirmedStateSaveAvailable(game,{allowNativeRaidFlight:!!flight,allowNativeFarmStop:!!flight?.farmStop});}
   function nativeAnimalCheckpointState(refugeReturn,flight){
    const animal=game.raid?.animals[0];
-   if(!nativeBodies||!animal||game.raid.animals.length!==1)return game;
+   if(!nativeBodies||!animal)return game;
+   if(game.raid.animals.length!==1){
+    if(game.raid.animals!==savedCropWave||!nativeCropCohortCurrent(game,planner))return game;
+    const animals=game.raid.animals.map(member=>{
+     const motion=planner.nativeAnimalCropState(member.id);
+     return nativeAnimalCheckpointCorridor(member,motion,{cropApproach:!motion?.purpose,pendingRetreat:motion?.purpose==='retreat'});
+    });
+    return animals.some((member,i)=>member!==game.raid.animals[i])?{...game,raid:{...game.raid,animals}}:game;
+   }
    const motion=planner.nativeAnimalCropState(animal.id);
    const centerApproach=motion?.purpose==='center'&&(nativeWorkerLifecycle||refugeReturn)&&shelteredCenterApproach(game);
    const crop=nativeWorkerLifecycle||refugeReturn?shelteredCropCheckpointAnimal(game,!!refugeReturn):null;
@@ -709,6 +717,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const centerPending=flight?.pending&&motion?.purpose==='center';
    const pendingRetreat=motion?.purpose==='retreat'&&(nativeWorkerLifecycle||refugeReturn)&&
      (shelteredCenterRetreat(game)||crop?.status==='retreating');
+   const captured=nativeAnimalCheckpointCorridor(animal,motion,{centerApproach,cropApproach,centerPending,pendingRetreat,flight});
+   return captured===animal?game:{...game,raid:{...game.raid,animals:[captured]}};
+  }
+  function nativeAnimalCheckpointCorridor(animal,motion,{centerApproach,cropApproach,centerPending,pendingRetreat,flight}){
    if(motion?.mode===1&&(centerApproach||centerPending||cropApproach||pendingRetreat)){
     const wasm=session.core.wasm,source=[motion.actor,wasm.nav_intent_session(),motion.requestSequence];
     const readCount=pendingRetreat?wasm.nav_animal_pending_retreat_points:
@@ -718,7 +730,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const label=pendingRetreat?'Retreat':cropApproach?'crop approach':'center approach';
     if(cropApproach&&(!readCount||!readPoints))throw Error('Rebuild native crop corridor checkpoint');
     const count=readCount?.(...source);
-    if(count===undefined)return game;
+    if(count===undefined)return animal;
     if(count<0||count>4096||motion.executedThrough!==game.elapsed||motion.x!==animal.x||motion.z!==animal.z||
        motion.yaw!==(animal.heading??0)||motion.phase!==(animal.motionPhase??0))
      throw Error('Native '+label+' checkpoint lost its pending route');
@@ -732,10 +744,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const endpoint=path.at(-1),goal=pendingRetreat?animal.exit??animal.spawn:animal.approach;
     if(endpoint.x!==Math.fround(goal.x)||endpoint.z!==Math.fround(goal.z))
      throw Error('Native '+label+' checkpoint lost its endpoint');
-    return {...game,raid:{...game.raid,animals:[{...animal,heading:motion.yaw,motionPhase:motion.phase,path}]}};
+    return {...animal,heading:motion.yaw,motionPhase:motion.phase,path};
    }
-   if(motion?.mode!==2)return game;
-   if(motion.purpose==='center'?!centerApproach&&!flight:motion.arrived&&!cropApproach)return game;
+   if(motion?.mode!==2)return animal;
+   if(motion.purpose==='center'?!centerApproach&&!flight:motion.arrived&&!cropApproach)return animal;
    const route=planner.nativeAnimalRouteBinding(animal.id);
    const sample=route&&planner.sampleNativeRoute(route.routeHandle,game.elapsed);
    if(route?.bodyId!==motion.body||route?.targetId!==motion.target||motion.executedThrough!==game.elapsed||
@@ -751,7 +763,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      throw Error('Native attack checkpoint lost its remaining corridor');
     for(let i=first*2;i<points.length;i+=2)path.push({x:points[i],z:points[i+1]});
    }
-   return {...game,raid:{...game.raid,animals:[{...animal,path}]}};
+   return {...animal,path};
   }
   function captureRaidFlightCheckpoint(state,{pending,home,gates,gateIds,farmStop,strike}){
    const [worker]=state.workers,[animal]=state.raid.animals;
