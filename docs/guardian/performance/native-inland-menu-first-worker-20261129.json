@@ -206,7 +206,20 @@
     "regression": {"passed": 59, "failed": 0, "skipped": 0},
     "baselineTAPSHA256": "263ca28e4bdc79eb8606642f171dea88e012d1f37e2f146aaf46f0fe385d742d",
     "candidateTAPSHA256": "f61083e64b83ad44c48b206c1fbfb065a751efa9239f30c5af36b91c2766edc",
-    "physicalSecondDay": "Pending a new continuous run."
+    "physicalSecondDay": "The next run stopped on Task14 on day 1, before reaching the second hire.",
+    "continuousRecheck": {
+      "preparedTaskTicket": 3,
+      "requiredPublication": 227,
+      "sourceWaitSettledMsFromSend": 3672.775,
+      "rosterMsFromSend": [3711.770, 8885.825],
+      "routePipelineStartMsFromSend": 8886.340,
+      "cancelledMsFromSend": 10033.450,
+      "lastSimulationTime": 13.449999999999793,
+      "queuedPlansAtFirstRosterSample": 15,
+      "lastSampleStage": "pipeline-start",
+      "outcome": "With priority active on the first native worker, the rig and Walking still left about 1.12 s for the finite route pipeline before the authority deadline. The second-day change was not exercised.",
+      "receiptSHA256": "e3acbc79ce80c10971f9376c92cfb0e8b59d24a7f80f51fc0246e6bd61289b34"
+    }
   },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
