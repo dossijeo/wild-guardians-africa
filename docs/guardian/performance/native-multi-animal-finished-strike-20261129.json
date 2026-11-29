@@ -482,15 +482,38 @@
       "source": "Original captured Game snapshot at 3470.599999997728, with separately reconstructed native topology and checkpoint envelope, in Edge with authority, Preparer and NVIDIA Turing Draw Workers.",
       "immediateAttach": "The initial scene was visible with 24 admissions still queued. The authority cancelled the first Retreat request after 9976.4 ms without READY.",
       "afterStartupAdmissions": {"savedStrike": "attack-9197", "body": 5, "ticket": 6, "firstSubmitSequence": 141, "firstSubmitElapsed": 3476.69999999775, "hitAt": 3480.319999997763, "submissions": 21, "logicalHits": 7, "departures": 7, "ended": false},
-      "failure": "A late ordinary packet still contained a revoked acquired program at about 3537.85. The Preparer reported the frame obsolete error and stopped. The receipt does not identify which operation prevented a healthy rejection and retry. There was no RaidEnded, terminal absence, or physical drain proof."
+      "failure": "A late ordinary packet still contained a revoked acquired program at about 3537.85. The Preparer reported the frame obsolete error and stopped. The receipt does not identify which operation prevented a healthy rejection and retry. There was no RaidEnded, terminal absence, or physical drain proof in that run.",
+      "completedWithStartupAdmissionsSettled": {
+        "code": "139724a66",
+        "savedStrike": "attack-9197",
+        "body": 5,
+        "ticket": 6,
+        "firstSubmitSequence": 133,
+        "firstSubmitElapsed": 3476.2499999977485,
+        "hitAt": 3479.8699999977616,
+        "savedRetreats": [{"actor": 5062, "body": 1, "ticket": 16}, {"actor": 5063, "body": 2, "ticket": 2}, {"actor": 5064, "body": 3, "ticket": 31}, {"actor": 5065, "body": 4, "ticket": 4}],
+        "submissionsAtOrigin": 25,
+        "logicalHits": 9,
+        "departures": 8,
+        "raidEndedAt": 3566.4699999980767,
+        "ordinaryAbsenceDrawSequence": 571,
+        "ordinaryAbsenceBindings": 0,
+        "retainedObsoletePackets": 20,
+        "drained": true,
+        "gpuErrors": 0,
+        "sourceOrPageErrors": 0,
+        "scope": "The harness let the initial scene admission queue finish before attaching resources. It compared the submitted strike against an immutable copy of the original saved actor. A prior instrumented run also reached an ordinary frame with zero bindings and all nine hits; its verifier had retained the live actor object and stopped before the drain check. The earlier unretained rejection did not recur during the two instrumented runs."
+      }
     },
     "regression": {"cohortPassed": 5, "neighborPassed": 54, "failed": 0, "skipped": 0},
     "evidenceSHA256": {
       "authority-handoff-final.tap": "25bd3060c4434e4d24573ac6b1b9f409bf8fba80ec0679b5800b88859ecddfb8",
       "authority-handoff-neighbors-final.tap": "595f5cefb205aa6c02e809d72d25edcc9614d4feb13d6b09151e9ac9da73cf58",
       "browser-strike-route-retreat-result.json": "ae4af57cb8a15973d2b374ccfc288c4d989720c7def867b59456455b4c6d9f39",
-      "browser-strike-route-retreat-warm-result.json": "e64348235ac9f7b5d031fcac6b9654d01d4037a55dc34d2e6c08e30a308c23f0"
+      "browser-strike-route-retreat-warm-result.json": "e64348235ac9f7b5d031fcac6b9654d01d4037a55dc34d2e6c08e30a308c23f0",
+      "browser-strike-route-retreat-obsolete-probe-result.json": "d17fe98f7799ad4191ba690589f5a4d2225c4049c5fbce6cf64a72bf189526f8",
+      "browser-strike-route-retreat-immutable-result.json": "df787e60164b1631ff9d1ea76ef2ca0cfbdc7e8a35c471120deb35beab735020"
     }
   },
-  "remaining": "The qualified original wave completes on NVIDIA. Cold mixed-wave readmission completes with a deterministic queue. The ordinary NVIDIA cold startup and late-packet rejection still fail in the mixed cut, so public disk saves, in-wave Draw replacement, ordinary live admission, full physical picking and integrated cadence qualification remain open."
+  "remaining": "The qualified original wave completes on NVIDIA. Cold mixed-wave readmission completes with a deterministic queue, and the cut with four saved retreats completes on NVIDIA after settling initial scene admissions. The immediate cold-start deadline and the intermittent late-packet failure keep public disk saves open. In-wave Draw replacement, ordinary live admission, full physical picking and integrated cadence qualification remain open."
 }

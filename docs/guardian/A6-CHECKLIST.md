@@ -1336,14 +1336,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   cuerpo. Si la primera está bloqueada, el productor prueba las demás
   una vez en esa publicación. Con ambos puertos y GPU determinista, los
   dos cortes completan la incursión, incluido el golpe guardado una sola
-  vez y el dibujo final sin permisos. En NVIDIA, una partida con cuatro
-  retiradas reacreditó el golpe guardado y presentó 21 adquisiciones
-  después de completar la admisión inicial de escena. Quedaron dos golpes
-  y una salida cuando falló la recuperación de un paquete revocado.
-  El arranque inmediato también agotó el plazo de la primera retirada.
-  Quedan el guardado público, la recarga completa en NVIDIA, la sustitución
-  de Draw, la admisión desde el nacimiento y los controles integrados de
-  picking y cadencia.
+  vez y el dibujo final sin permisos. Tras vaciar la cola inicial de
+  admisión, NVIDIA recargó el corte con cuatro retiradas y confirmó 25
+  primeros envíos a edad cero, nueve golpes, ocho salidas, el final de la
+  incursión y el drenaje. Draw recuperó 20 paquetes revocados. En otra
+  ejecución falló la recuperación de un paquete revocado y el arranque
+  inmediato agotó el plazo de la primera retirada. Quedan esas dos
+  fronteras de fiabilidad, el guardado público, la sustitución de Draw,
+  la admisión desde el nacimiento y los controles integrados de picking y
+  cadencia.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
