@@ -672,12 +672,50 @@
       "lastSubmittedTicket": 4,
       "acquiredTicket": 6,
       "result": "Native production becomes failed when retirement rejects the pending submission. There is no recovery hold for the committed ticket.",
-      "evidenceSHA256": {"post-go-before-submit-red.json": "f884dfefb09a6cab6f1cfb3ac3078b908b99fb7c4ce6090c3111dc57786d93f5"}
+      "recoveryCommit": "578317e0c",
+      "deterministicRecovery": {
+        "cut": "Route26 after GO with both original ports retired",
+        "orders": ["idle command queue", "advance of two steps already submitted"],
+        "checks": ["publish the same-time acquisition once", "keep both steps queued", "reject release before a replacement submit", "match the acquisition and all peer ages in the replacement frame and picker", "resume the original interval"],
+        "regression": {"passed": 75, "failed": 0, "skipped": 0}
+      },
+      "physicalRecovery": {
+        "scope": "Edge on NVIDIA Turing with the saved crop wave. The original Draw device is destroyed after accepting the sixth native GO and before submitting its acquired packet.",
+        "lastOriginalDraw": {"frame": 157, "ticket": 11},
+        "interrupted": {"kind": 27, "actorId": 5063, "bodyId": 2, "assignment": 40, "attackId": "attack-9137", "ticket": 13},
+        "heldAt": 3451.5499999976587,
+        "publication": 266,
+        "firstReplacementFrame": 1,
+        "firstReplacementTicket": 13,
+        "picking": [
+          {"actorId": 5063, "bodyId": 2, "age": 0},
+          {"actorId": 5065, "bodyId": 4, "age": 6.299999713897705},
+          {"actorId": 5066, "bodyId": 5, "age": 4.549999713897705},
+          {"actorId": 5068, "bodyId": 7, "age": 1.7999999523162842}
+        ],
+        "resumedObservedAt": 3452.0999999976607,
+        "recoveredHit": {"id": "event-9140", "attackId": "attack-9137", "targetId": "plant-4522", "at": 3453.0999999976643},
+        "hits": 24,
+        "uniqueHits": 24,
+        "departures": 8,
+        "raidEndedAt": 3577.6699999981174,
+        "ordinaryAbsenceFrame": 408,
+        "ordinaryAbsenceBindings": 0,
+        "replacementDrained": true,
+        "gpuErrors": 0,
+        "pageErrors": 0
+      },
+      "evidenceSHA256": {
+        "post-go-before-submit-red.json": "f884dfefb09a6cab6f1cfb3ac3078b908b99fb7c4ce6090c3111dc57786d93f5",
+        "post-go-focused.tap": "ba2cf48f1c357161306eb459c30723714dc348f03d5d3cb6b83724e0d6d14c2d",
+        "post-go-hosted.tap": "694165a847b65f78141003304c66121d0de04717406ff1a6efd60deb8066d2ee",
+        "post-go-nvidia.json": "5cef9b313751ec0afccfd5c4fcb56818188b78746372a18513c46d5fd5cc85fd"
+      }
     },
     "evidenceSHA256": {
       "wave-terminal-finished-nvidia.json": "1be8577379cd72d13fd3aa6bfef15f075b853c218ca7d9c18c25864f382acadb",
       "wave-terminal-final.tap": "4693307e1bf42409c2e5b59e7040343b17dc6429edab73e13f597598bf62fe35"
     }
   },
-  "remaining": "The qualified crop wave completes on NVIDIA after public checkpoint reload and after terminal Draw replacement at paused and undelivered-READY cuts. The intermittent later Strike27 rejection, loss after GO and before submit, other cuts without a restorable census, initial live admission and integrated cadence qualification remain open."
+  "remaining": "The qualified crop wave completes on NVIDIA after public checkpoint reload and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. The intermittent later Strike27 rejection, other cuts without a restorable census, initial live admission and integrated cadence qualification remain open."
 }

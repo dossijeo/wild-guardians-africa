@@ -1370,10 +1370,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   pasada con un rechazo del propietario. La repetición instrumentada
   volvió a perder el dispositivo antes de READY, acertó los tres
   animales y terminó con 24 golpes únicos, ocho salidas y drenaje.
-  El rechazo tardío sigue abierto porque no reapareció. Entre GO y el
-  primer envío, un control determinista de pérdida deja otro fallo
-  reproducible, con la adquisición ya consumada. Quedan esos cortes,
-  la admisión desde el nacimiento y la cadencia integrada.
+  El rechazo tardío sigue abierto porque no reapareció. Se cubrió además
+  la pérdida entre GO y el primer envío. En CPU, la recuperación de
+  Route26 conserva su adquisición y el avance pendiente, tanto con dos
+  pasos en curso como con la cola vacía. En NVIDIA, el sustituto presenta
+  el mismo Strike27 con edad cero a 3451,55, permite seleccionar los
+  cuatro cuerpos recuperados y reanuda tras acreditar el envío. El golpe
+  recuperado se liquida una vez. La oleada confirma 24 golpes únicos,
+  ocho salidas, el cuadro de ausencia y el drenaje. Quedan los cortes sin
+  un censo recuperable, la admisión desde el nacimiento y la cadencia
+  integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
