@@ -414,7 +414,49 @@
       "native-gran-rio-menu-712-paid-millet-campaign-direct-successor-continuous-run-config.json": "20df690dd25fd048e67de889b5911334b46f9af02c89ce0204bf7478d80b752d",
       "qualify-inland-menu-campaign-late-probe.mjs": "9cf6a4278b55ededea7998df555951989684bd86b10cc7c1094f6b91410eaaef"
     },
-    "remaining": "This cut certifies ordinary play past the earlier first-night failure. It lacks the final wire needed to identify whether the same veto recurred and how the frame settled. Later nights, end-of-campaign drain and C4 remain separate."
+    "remaining": "The terminal wire below identifies the handoffs exercised in the selector run and the separate failure before the second strike of the fourth night."
+  },
+  "continuousSelectorFourthNightCut": {
+    "receipt": "native-gran-rio-menu-712-paid-millet-campaign-direct-successor-continuous-extended.json",
+    "receiptSHA256": "f6d9fd1afff6a7a527049399781b387aab1b65f9e7c3f03b5c0fc26192b3e9da",
+    "scope": "Continuation of continuousSelectorFirstNight on the original Draw. Physical Edge/NVIDIA presentation and wire timestamps. The capture does not measure GPU execution or display scanout.",
+    "laterCompletedRaids": [
+      {"species": "hyena", "hits": 3, "centerHp": 485, "raidEndedAt": 1082.4265619668313, "absenceFrame": 2404},
+      {"species": "buffalo", "hits": 4, "centerHp": 345, "raidEndedAt": 1717.8483308335042, "absenceFrame": 3682}
+    ],
+    "revokedStrikeHandoffs": [
+      {"discardedOrdinaryFrame": 1212, "matchedObsoleteAck": true, "nextAcquiredDraw": 1213, "ticket": 56, "purpose": "center", "body": 2, "firstAge": 0},
+      {"discardedOrdinaryFrame": 1226, "matchedObsoleteAck": true, "nextAcquiredDraw": 1227, "ticket": 60, "purpose": "retreat", "body": 2, "firstAge": 0},
+      {"discardedOrdinaryFrame": 4977, "matchedObsoleteAck": true, "nextAcquiredDraw": 4978, "ticket": 152, "purpose": "center", "body": 8, "firstAge": 0}
+    ],
+    "longOrdinaryWait": {"frame": 1230, "admittedToSubmitMs": 12744.19, "veto": "causal-clock-veto", "matchedPresentedAck": true},
+    "failedStrike": {
+      "actor": "animal-17",
+      "lastHit": {"attackId": "attack-87", "at": 2176.0924758151195, "centerHp": 305},
+      "request": 77,
+      "preparedKind": 27,
+      "preparedTicket": 153,
+      "minimumPublication": 32375,
+      "lastReceivedDuringPreparation": 32407,
+      "waitingForOrdinaryFrame": 4987,
+      "predecessorKind": 26,
+      "predecessorTicket": 152,
+      "predecessorBody": 8,
+      "lastAcknowledgedFrame": 4986,
+      "framePostedMs": 1244.665,
+      "resourcesWaited": false,
+      "frameAdmittedMs": 1375.22,
+      "firstClockVetoMs": 1389.255,
+      "frameClock": {"estimate": 2171.9035745053, "bounded": 2184.2924758151494, "floor": 2184.2924758151494, "packetStart": 2184.3924758151497, "committedThrough": 2184.3924758151497},
+      "preparerAwaitedFrameMs": 2252.515,
+      "authorityTimeoutMs": 10014.085,
+      "committedThroughAtFailure": 2189.3424758151677,
+      "estimatedEligibilityMsAfterTimeoutWithSameAnchor": 3863.991,
+      "frameAcknowledged": false,
+      "authorityError": "Native resource preparation timed out",
+      "drawErrors": []
+    },
+    "remaining": "The second lion strike was preparing from a valid arrived Route26, so the revocation-specific handoff could not free its ordinary frame. The fifth night and final drain are still unverified in this continuous run."
   },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
