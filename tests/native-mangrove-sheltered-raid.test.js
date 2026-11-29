@@ -9,7 +9,7 @@ import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-fr
 import {sameNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 
 for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712]])test(`the ${biome} introductory raids present every center strike and withdrawal`,async()=>{
- const inland=biome!=='manglares',strikes=inland?[2,3,4,4,1]:[2];
+ const inland=biome!=='manglares',strikes=inland?[2,3,4,4,1]:[2,3];
  const opening=await createSpatialCampaignOpening({seed,biome,culture:'mapungubwe',slotId:`${biome}-first-night`,
   ...(biome==='manglares'?{mangroveNetwork:true,mangroveSettlementVersion:2}:{})});
  const state=opening.state,[center]=state.structures,[village]=state.villages;
@@ -177,7 +177,7 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712]])
    }
   }
   assert(testedHeld);
-  assert.equal(current.day,inland?5:2);
+  assert.equal(current.day,inland?5:strikes.length+1);
   assert.equal(current.raid,null);
   if(inland){
    assert.equal(current.result,'defeat');
@@ -202,7 +202,10 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712]])
    assert.deepEqual(events.filter(event=>event.type==='StructureRuined').map(event=>[event.targetId,event.simulationTime]),[[center.id,ruin.acquired.effectiveTime]]);
    assert.equal(events.findLast(event=>event.type==='AnimalRetreating').hitsRemaining,4);
    assert.equal(events.filter(event=>event.type==='GameOver').length,1);
-  }else assert.deepEqual(current.pauses,['hiring']);
+  }else{
+   assert.deepEqual(current.pauses,['hiring']);
+   assert.equal(events.filter(event=>event.type==='HiringConfirmed').length,strikes.length);
+  }
   const acquired=f.records.filter(record=>record.committed&&record.kind.startsWith('animal-crop'));
   let first=0;
   for(const count of strikes){

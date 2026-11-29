@@ -39,6 +39,52 @@
       "browserErrors": ["HTTP 404 without a reported resource URL"]
     }
   },
+  "manglaresSecondNight": {
+    "baseCommit": "a4514eb3f",
+    "scope": "Manglares 123, Mapungubwe, one paid worker at the refuge and the original center after the first raid. The ordinary worker lifecycle is explicitly selected. The new admission uses the existing isolated center attack, continuous wading support and world ownership checks.",
+    "baseline": {
+      "lastConfirmedElapsed": 1084.9999999996091,
+      "worker": "worker-6",
+      "workerStatus": "home",
+      "error": "Native task game cohort contains an unsupported mover",
+      "tapSHA256": "326787358284c7179a5483d905ea377a95f2ffa85b7a2df3d13f93acf861281e"
+    },
+    "regression": {
+      "passed": 2,
+      "skippedByNameFilter": 6,
+      "failed": 0,
+      "coverage": "Continuous first and second nights in Manglares and the shared Home18 and animal approach in Gran Cañón, on WASM and the deterministic Draw queue.",
+      "tapSHA256": "f762b93549458f166b21e5ed4d5a25a15cc33e354642fab3b8da91acb76d62b8"
+    },
+    "nvidia": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "scope": "Edge with production Workers, Surface and canonical standalone WASM, reloaded from the public Home19 checkpoint.",
+      "savedElapsed": 1084.9999999996091,
+      "checkpointVersion": 3,
+      "heldReadyMilliseconds": 250,
+      "heldPoseAndQuota": [97.98698084096459, 44.70977534086034, 3],
+      "body": 1,
+      "firstSubmissions": [
+        {"kind": 26, "purpose": "center", "preparedTicket": 1, "draw": 20, "age": 0},
+        {"kind": 27, "purpose": "center", "preparedTicket": 3, "draw": 189, "age": 0},
+        {"kind": 26, "purpose": "center", "preparedTicket": 5, "draw": 203, "age": 0},
+        {"kind": 27, "purpose": "center", "preparedTicket": 7, "draw": 205, "age": 0},
+        {"kind": 26, "purpose": "center", "preparedTicket": 9, "draw": 214, "age": 0},
+        {"kind": 27, "purpose": "center", "preparedTicket": 11, "draw": 216, "age": 0},
+        {"kind": 26, "purpose": "retreat", "preparedTicket": 13, "draw": 233, "age": 0}
+      ],
+      "damage": [[560, 535], [535, 510], [510, 485]],
+      "attacks": ["attack-21", "attack-24", "attack-27"],
+      "absenceDraw": 298,
+      "dawnAt": 1199.9999999995289,
+      "drainedDraws": 2563,
+      "nativeErrors": [],
+      "browserErrors": ["HTTP 404 without a reported resource URL"],
+      "receiptSHA256": "03db0442ba154637088da29b9581d2b10cf09868d5df440c71f839831ab831e2",
+      "checkpointSHA256": "cea67c9f3aa980c96f8945db9d698017b0dbfc576bd77b10f4774d0dba1e0015",
+      "wasmSHA256": "c93d475256c9eaf230821ff792211226604d945c2c8e1772d1f507da7674dabd"
+    }
+  },
   "granCanon": {
     "seed": 712,
     "raidAt": 370.50227023610876,

@@ -802,10 +802,11 @@ export function nativeMovingHomeCenterRaid(state,animal=state.raid?.animals?.[0]
 // The first native crop cohort has one mobile body and only inactive workers.
 // A different encounter, protection or reservation requires a new admission.
 export function nativeCenterAttackCohort(state,flightWorker=null){
- const inland=nativeInlandCenterBiome(state.biome);
+ const inland=nativeInlandCenterBiome(state.biome),species=state.raid?.animals[0]?.species;
  if(inland||state.biome==='manglares'||state.biome==='gran-canon')return (!flightWorker||nativeMovingHomeCenterRaid(state))&&state.raid?.daytime===false&&
    state.raid.animals.length===1&&Number.isSafeInteger(state.raid.introCropLimit)&&
-   (state.raid.animals[0].species==='warthog'||inland&&['hyena','buffalo','lion','rhino'].includes(state.raid.animals[0].species))&&
+   (species==='warthog'||state.biome==='manglares'&&species==='hyena'||
+    inland&&['hyena','buffalo','lion','rhino'].includes(species))&&
    state.structures.length===1&&state.structures[0].kind==='center'&&
    !activeCrops(state.plants).some(crop=>canAttackCrop(state,crop))&&
    state.workers.every(worker=>worker===flightWorker||worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission);
