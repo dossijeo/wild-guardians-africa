@@ -354,7 +354,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    onPresentationReady();
   }
   function retainRejectedNativeFrame(error,metadata){
-   if(remoteGpu&&error?.code==='remote-frame-native-route-obsolete'&&error.resourcePreparationsRetained===true){nativeRouteRejected=metadata?.nativeRouteResourceRevision===undefined||metadata.nativeRouteResourceRevision===nativeRouteResourceRevision;return true;}
+   if(remoteGpu&&error?.code==='remote-frame-native-route-obsolete'&&error.resourcePreparationsRetained===true){
+    if(!error.cropHandoff)nativeRouteRejected=metadata?.nativeRouteResourceRevision===undefined||metadata.nativeRouteResourceRevision===nativeRouteResourceRevision;
+    return true;
+   }
    if(!remoteGpu||!temporal||!Number.isSafeInteger(renderer.info.frame)||renderer.info.frame<0)return false;
    const state=nativeFrameState();
    let target=rejectedNativeFrameTarget(error,metadata,state);

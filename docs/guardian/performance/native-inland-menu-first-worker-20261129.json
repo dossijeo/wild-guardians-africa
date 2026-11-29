@@ -349,6 +349,47 @@
     "probeSHA256": "60440088012114ed19f9433672f4d439dd3364c32d547f55e2a959c569313c01",
     "harnessSHA256": "9cf6a4278b55ededea7998df555951989684bd86b10cc7c1094f6b91410eaaef"
   },
+  "directCropSuccessorSettlement": {
+    "integrationBase": "35c328ee160ca55c7e9de357f5b56b72c5eafe18",
+    "scope": "A cold public Gran Rio 712 Home19 checkpoint, the canonical WASM, real authority, Preparer and Draw Workers, and Edge on NVIDIA Turing. At the ordinary packet after the second strike, the probe temporarily clamps the wall estimate at the prior mutation floor. The direct native clock and its committed horizon remain intact. This repeats the first-night dependency under a controlled lag.",
+    "heldOrdinaryFrame": {
+      "sequence": 265,
+      "previousSequence": 264,
+      "previousPreparedStrikeTicket": 7,
+      "clockStart": 408.3018161888485,
+      "clampedFloor": 403.7518161888526,
+      "committedThrough": 408.4018161888484,
+      "hostRetiredAfterMs": 0.420166015625
+    },
+    "retreat": {"sequence": 267, "preparedTicket": 9, "at": 409.0518161888478, "body": 1, "age": 0},
+    "animalPrograms": 5,
+    "firstAgeOfEach": 0,
+    "hitIds": ["attack-7", "attack-10"],
+    "centerHp": 560,
+    "absence": {"sequence": 343, "at": 419.4218161888388},
+    "dawn": 599.999999999963,
+    "drawDrainControlSequence": 12,
+    "drawErrors": [],
+    "browserNotice": "Chrome logged one 404 on the bare harness page. Playwright recorded no failing resource response.",
+    "earlierCandidateAttempts": {
+      "scope": "The first candidate let the Preparer request settlement after reaching the preparation stage. Two hardware attempts showed a pending clock-vetoed packet and no settlement signal from the Preparer. The direct successor proof now lives in Draw.",
+      "receiptsSHA256": ["022d225c7e0918d3a1f6bf2f90184ebd82e67f89debf800db95722105e93b345", "4edee180f80d900f764ab4b6b52d5bfbe7f1992278382e2085f0c93d3c8f3eae"]
+    },
+    "controls": {
+      "scope": "Game, WASM and the real Host protocol with a deterministic queue. Both source and later covered publications release the predecessor without submitting or changing its written bytes. A future cut outside the direct horizon stays pending. Disabling only the new Host branch fails both positive controls. The existing Surface rejection is recoverable if the preparation is cancelled.",
+      "focalPassed": 3,
+      "disabledBranchPassed": 1,
+      "disabledBranchFailed": 2,
+      "focalTAPSHA256": "a4a5f26c40a3d3e57b921b1957c2fb8210f83c1d34ccae44c6873355a065b7a4",
+      "disabledBranchTAPSHA256": "d5f9624a53a389bf38cd9491575777b48cb5c457133aad00657be46eaf723784",
+      "regression": {"passed": 262, "failed": 0, "skipped": 0, "TAPSHA256": "0f455fb3b542be92b5862626ea24f2a2ecc40c8c052483b5cc0ab69ce3fe6e66"},
+      "productionBuild": {"passed": true, "logSHA256": "901f7881282ffe010536733c65a76a3497cba585267320a63f61efc3b5a54ea2"}
+    },
+    "receipt": "inland-crop-direct-settlement-nvidia.json",
+    "receiptSHA256": "065c49be702211056b2d12673090ab3c9f8bf82f461115458421f21fef9975ff",
+    "harnessSHA256": "71909d51b8b4a43b037f74a732ccee2c33c182d6b8843bed3c615be103ca5383",
+    "remaining": "The continuous selector campaign and sustained cadence still require their own evidence."
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",

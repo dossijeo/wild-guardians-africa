@@ -809,6 +809,18 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       releaseSnapshot(obsolete.resourceSnapshot);
     }
   }
+  function retireCropHandoff(packet,permit){
+    if(packet.preparedWorldBoundary||packet.metadata.preparedInterval||packet.hasCompute||
+       permit.safeUntil<packet.metadata.clock.elapsed||
+       !frameWorldCurrent(packet)||!active||!frameWorldCurrent(active)||
+       !active.admittedClockBindings.some(binding=>binding.nativeAnimalCrop&&
+         binding.motionRecord?.hasPendingCropSuccessor(packet.metadata.clock.elapsed)))return;
+    // An exact native successor needs the only preparation slot. Discard
+    // this ordinary predecessor without submitting its scene or moving time.
+    pending=null;
+    rejectPreparedFrame(packet,'Ordinary frame yielded to the native crop successor',true,'native-route',null,true);
+    releaseSnapshot(packet.resourceSnapshot);
+  }
   function present() {
     if (stopped || failed) return;
     frameHandle = requestFrame(present);
@@ -872,7 +884,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         const bounded=Math.max(at,nativeMutationFloor??-Infinity);
         if(nativeMutationFloor!==null&&(permit.safeUntil<nativeMutationFloor||next.admittedClockBindings.some(binding=>
              binding.routeRecord&&binding.routeRecord.safeUntil<nativeMutationFloor&&!retainedCompletedEndpoint(binding,nativeMutationFloor)))||bounded<next.metadata.clock.elapsed||
-           next.admittedClockBindings.some(binding=>binding.routeRecord&&binding.routeRecord.startTime>bounded))next=null;
+           next.admittedClockBindings.some(binding=>binding.routeRecord&&binding.routeRecord.startTime>bounded)){
+          if(bounded<next.metadata.clock.elapsed)retireCropHandoff(pending,permit);
+          next=null;
+        }
       }
       const candidate = next || active;
       if(!candidate||candidate.admittedActionRecord&&!candidate.admittedActionRecord.isCurrent()||candidate.admittedClockBindings.some(binding=>binding.restoredRepairRecord&&!binding.restoredRepairRecord.isCurrent()||binding.suspendedRecord&&!binding.suspendedRecord.isCurrent()||binding.motionRecord&&!binding.motionRecord.isCurrent()))return 'stale-binding';
@@ -1116,7 +1131,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     if(closeImages)closePreparationImages(stagedOperations);stagedOperations=[];retainedPreparationOperationCount=0;releaseSnapshot(old);
     for(const entry of pendingRetirement)tryRetire(entry);
   }
-  function rejectPreparedFrame(packet,reason,wasPending=false,cause='native-world',clockRejection=null){
+  function rejectPreparedFrame(packet,reason,wasPending=false,cause='native-world',clockRejection=null,cropHandoff=false){
     if(!wasPending)validateOperations(packet.operations);
     const groups=wasPending?[{operations:packet.operations,source:packet.resourceSnapshot},{operations:stagedOperations,source:retainedPreparationSnapshot}]:
       [{operations:stagedOperations,source:retainedPreparationSnapshot},{operations:packet.operations,source:null}];
@@ -1139,7 +1154,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       discardRetainedPreparations(false);
     }
     port.postMessage({type:'frame-obsolete',sequence:packet.sequence,reason,cause,resourcePreparationsRetained:retained,
-      ...(clockRejection?{clockRejection}:{})});
+      ...(clockRejection?{clockRejection}:{}),...(cropHandoff?{cropHandoff:true}:{})});
     return retained;
   }
   function retainedPreparationsFor(operations){

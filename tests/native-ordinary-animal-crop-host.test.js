@@ -560,6 +560,81 @@ test('direct strike revocation releases an ordinary frame waiting for a pipeline
  }finally{finishPipeline?.({});await receipt;await f.close();}
 });
 
+for(const cut of ['source publication','later publication','uncovered future'])test(`a pending post-strike packet checks the direct successor while the causal clock lags (${cut})`,async()=>{
+ const {s,chunkKeys}=fixture();
+ let drawTime=Number.MAX_SAFE_INTEGER,allowSuccessor,successor;
+ const f=await nativeProductionAuthority(s,{qualifyAnimalCrop:true,chunkKeys,drawNow:()=>drawTime,
+  onPrepare(record){
+   if(record.kind==='animal-crop-route'&&f.records.length>2){
+    successor=record;
+    return new Promise(resolve=>{allowSuccessor=resolve;});
+   }
+  }});
+ const step=()=>f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
+ try{
+  await untilProduction(f,()=>f.records[0]?.committed);
+  let hit;
+  for(let i=0;i<650&&!hit;i++){
+   const result=step();
+   if(result.events.some(event=>event.type==='AnimalLogicalHit'))hit=result;
+   await f.present();
+  }
+  assert(hit);
+  for(let i=0;i<15&&!successor;i++){step();await f.present();}
+  assert(successor);
+  const previous=f.host.inspect().nativeRouteFrame,reference=successor.resources.reference;
+  assert.equal(previous.bindings[0].nativeAnimalCrop.kind,27);
+  assert.equal(reference.bodyId,previous.bindings[0].nativeAnimalCrop.bodyId);
+  assert(reference.worldBoundary.effectiveTime>previous.worldBoundary.effectiveTime);
+  const later=cut==='later publication',uncovered=cut==='uncovered future';
+  let at=later?step().elapsed:reference.worldBoundary.effectiveTime;
+  if(later){
+   assert(at>reference.worldBoundary.effectiveTime);
+   await f.present();
+  }
+  const clock=f.host.inspect().nativeCausalClock;
+  if(uncovered)at=clock.committedThrough+.05;
+  drawTime=clock.anchorAbsoluteMs;
+  let settled;
+  const pending=f.frame(7,{nativeWorldBoundary:previous.worldBoundary,
+   clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}});
+  const originalBuffer=f.gpu.buffers[0];
+  const priorContents=originalBuffer.data.slice();
+  pending.then(value=>{settled=value;},error=>{settled=error;});
+  const draws=f.gpu.submitted.length;
+  await flush();await new Promise(resolve=>setImmediate(resolve));await f.host.idle();
+  assert(Number.isSafeInteger(f.host.inspect().pendingSequence));
+  assert.equal(f.client.whenFrameSettled(),pending);
+  assert.equal(settled,undefined);
+  await f.present();
+  assert.equal(f.host.inspect().presentationOpportunities.at(-1).outcome,'stale-binding');
+  if(uncovered){
+   assert(Number.isSafeInteger(f.host.inspect().pendingSequence),'the direct clock has yet to cover the proposed frame');
+   assert.equal(settled,undefined);
+   assert.equal(f.gpu.submitted.length,draws);
+   return;
+  }
+  assert.equal(settled?.code,'remote-frame-native-route-obsolete');
+  assert.equal(settled.resourcePreparationsRetained,true);
+  assert.equal(settled.cropHandoff,true);
+  assert.equal(f.host.inspect().pendingSequence,null);
+  assert.deepEqual(f.host.inspect().nativeRouteFrame,previous);
+  assert.equal(f.gpu.submitted.length,draws);
+  assert.deepEqual(originalBuffer.data,priorContents);
+
+  allowSuccessor();
+  await untilProduction(f,()=>successor.committed);
+  await untilProduction(f,()=>f.host.inspect().nativeRouteFrame.worldBoundary.ticket===successor.acquiredReference.worldBoundary.ticket);
+  const frame=f.host.inspect().nativeRouteFrame;
+  assert.equal(frame.bindings[0].nativeAnimalCrop.bodyId,reference.bodyId);
+  assert.equal(frame.bindings[0].relativeTime,0);
+  assert.deepEqual([...f.errors,...f.faults],[]);
+  const gate=terminalSurfaceGate(previous.worldBoundary);
+  assert(gate.reject(settled,{nativeWorldBoundary:previous.worldBoundary,nativeRouteResourceRevision:gate.revision()}));
+  assert.equal(gate.readiness(),'ready','a cancelled successor can retry from the current publication');
+ }finally{allowSuccessor?.();await f.close();}
+});
+
 async function checkLateAnimalPacket(f,proof,record,retired){
  const {reference,preparedReference}=proof,metadata={nativeWorldBoundary:reference.worldBoundary,
    clock:{...f.clock,elapsed:reference.endTime,safeUntil:reference.endTime,paused:true,segments:[]}};
