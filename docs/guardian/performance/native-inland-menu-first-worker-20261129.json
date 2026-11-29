@@ -278,10 +278,18 @@
       "requiredAndAppliedPublication": 31765,
       "sourceReadyMs": 180.970,
       "rosterMs": 4.020,
+      "producerFrame": {
+        "sequence": 4620,
+        "endFrameCalledMsFromRequest": 271.875,
+        "postedMsFromRequest": 287.955,
+        "postCompletedMsFromRequest": 296.645,
+        "confirmedAtSettlementWait": 31765,
+        "receivedAtSettlementWait": 31784
+      },
       "frameSettlementWaitBeganMs": 833.305,
       "timeoutMs": 10006.410,
       "centerHpAtFailure": 265,
-      "scope": "The retirement signal was observed and the request passed source and roster. Its remaining wait was frame settlement. Packet-level clock instrumentation covered the first night and second hiring, so the exact late pending frame and its rejecting operand remain unproven. The later recovery fault followed authority failure."
+      "scope": "The retirement signal named frame 4619. The following Surface settlement mark identifies a different packet, 4620, pending after its postMessage. The request passed source and roster. Packet-level clock instrumentation covered the first night and second hiring. The recording does not establish the Host admission state or a rejecting operand for 4620. The later recovery fault followed authority failure."
     },
     "receiptSHA256": "fc209b55e528278f695a69b4f8972d3c0b8475f4721fccb71a5152bd1dcdf8c0",
     "fourthNightColdContrast": {
@@ -296,6 +304,20 @@
       "drainControlSequence": 25,
       "receiptSHA256": "2136bd061a86ebbae9103ba55a9df0e7c17f3bac8d588f8b61c17b515de509b8"
     }
+  },
+  "profileSelectedFromBuildConfiguration": {
+    "revision": "23ab7c2a004ca6c97b43316b94a82ffb30e9b294",
+    "scope": "Edge with NVIDIA Turing, Vite development server, Gran Rio 712 from the selector. The app uses VITE_PRESENTATION_BACKEND=webgpu-worker and VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE=true. The replay probe disables its own authority profile override. The URL fixes the test seed and exposes inspection. This receipt ends at the first watering.",
+    "worker": "worker-6",
+    "draws": {
+      "task": {"sequence": 72, "ticket": 4, "body": 1, "age": 0, "elapsed": 7.49999999999992},
+      "action": {"sequence": 243, "ticket": 6, "body": 1, "age": 0, "elapsed": 51.350000000001614}
+    },
+    "watering": {"event": "event-11", "elapsed": 60.10000000000236},
+    "authorityFailures": 0,
+    "pageErrors": [],
+    "receipt": "native-gran-rio-menu-712-paid-millet-campaign-product-profile-late-settlement-first-water.json",
+    "receiptSHA256": "c1414ca64cb2e9a9c04b7036108eb9196097b73ad2500b7a8013dfc410c4405c"
   },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",

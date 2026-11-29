@@ -949,6 +949,8 @@ La corrida instrumentada posterior completó la primera incursión de Gran Río 
 
 El roster carga `Walk_Skip` en paralelo al rig de un trabajador confirmado con Task14 o Farm23 pendiente. Si ambos llegan juntos, el primer ticket incluye las mallas originales y sus réplicas. Una llegada tardía usa la admisión habitual. El enlace de movimiento histórico conserva los materiales fuente de esas réplicas. Pasaron 196 pruebas, incluido el rig original. En el arranque de Gran Río con NVIDIA y el perfil histórico activo, `include` del primer ticket enumeró las ocho mallas del clip y su fuente. Task14 y Action15 se dibujaron a edad cero en el mismo cuerpo y Game confirmó el primer riego. [Controles y recibo físico](performance/native-inland-menu-first-worker-20261129.json).
 
+El selector de Gran Río 712 también llegó al primer riego en NVIDIA cuando la aplicación eligió el ciclo nativo por configuración de Vite. El arnés dejó que la aplicación eligiera el perfil. Los envíos 72 y 243 presentaron Task14 y Action15 en el cuerpo 1 a edad cero. Al revisar la captura anterior de la cuarta noche, el productor tenía pendiente el paquete 4620 después de que Draw devolviera el 4619 por revocación. Falta el estado del 4620 en el Host. [Arranque y corte anterior de la cuarta noche](performance/native-inland-menu-first-worker-20261129.json).
+
 Avance de f-R4: [identidad de recursos ligada al commit nativo](f-r4-resource-boundary-20261113.md).
 Los paquetes que llegan tarde, los command buffers antiguos y los envíos directos
 no pueden adoptar la época nueva por su momento de recepción. En Desierto 983 se
