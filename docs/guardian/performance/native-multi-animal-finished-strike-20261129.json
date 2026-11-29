@@ -1230,8 +1230,37 @@
         "early-collapse-during-next-cpu.json": "5a9a365bc31e4580f8c34c813dfe1661b0b819478a41e8e55723813af5713ccb"
       }
     },
+    "sharedRuinPublicReload": {
+      "deterministic": {
+        "focused": {"passed": 3, "failed": 0, "unselected": 20},
+        "related": {"passed": 75, "failed": 0, "skipped": 0},
+        "heldReady": "The requested advance remains pending before the first READY. Each acquired retreat publishes independently with zero steps and the unchanged countdown."
+      },
+      "nvidiaTuring": {
+        "during": {"savedAt": 233.6000000000457, "firstDrawsAtSave": [74,75,76,77], "firstAges": [0,0,0,0],
+          "initialPolygons": [1], "finalPolygons": [], "removalAt": 235.42000000004612, "removalFrame": 83, "removalTicket": 9,
+          "retreatActorsAtRemoval": [69,70], "newHits": 0, "departures": 4, "drained": true, "errors": []},
+        "after": {"savedAt": 235.60000000004672, "firstDrawsAtSave": [63,64], "firstAges": [0,0],
+          "initialPolygons": [], "finalPolygons": [], "newRuinEvents": 0, "newHits": 0, "departures": 2, "drained": true, "errors": []},
+        "retainedSettlement": {"x": 0, "z": 0, "hx": 17.404998779296875, "hz": 3.289076566696167}
+      },
+      "terminalDrawBeforeRuinGoDeterministic": {
+        "cut": 235.40000000004662, "cancelledTicket": 9, "heldWorldTicket": 8, "replacementFrame": 1,
+        "retreatActors": [69,70], "newTicket": 10, "removedAt": 235.42000000004663, "departures": 2,
+        "newHits": 0, "faults": []
+      },
+      "evidenceSHA256": {
+        "shared-ruin-during-nvidia.json": "f92c2281a567cbc647c613662336d9b52d792f97378e279910ea375a40398f76",
+        "shared-ruin-after-nvidia.json": "953bb997be6f831b1d7de81a46ed9cd7dfcab9469d48ddabab183446db91a73e",
+        "shared-ruin-reload-targeted.tap": "461b07e8f5f11b27fbdfd07a2851ccbddd653ad4ec21eb9b2e4ee573788c4024",
+        "shared-ruin-reload-related.tap": "c2cf5def604ddd043880419efd11d2524076a93242c925c41d38b2ffe46cc138",
+        "early-collapse-during-restored-public.json": "40c662324188b187e8c5461b3bb012cfb319dd274f4c463a676aa2639bb90fbc",
+        "early-collapse-after-restored-public.json": "1f92f0cd496ed0bf6c1acc454fa5eaf568edd883a51529db17526b7cbad3356f",
+        "shared-ruin-terminal-replacement.json": "6df77721009d0835c42b2e12fe77bd8f7d38b40b2d38dd21c0ddb3f31853840d"
+      }
+    },
     "terrainProof": "Both otherwise inaccessible stationary center sites are dry. The continuous proof bounds the terrain on the box enclosing each swept disc against the wet-ground threshold. The filtered sector search uses the same native predicate for alternative legs. A separate wet river point still cannot acquire a route.",
-    "open": ["Shared collapse while another animal can still attack, coincident route arrivals, public reload during the collapse, and recovery during the removal mutation", "Terminal Draw recovery before the first wave acquisition with another world mutation already acquired", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
+    "open": ["Shared collapse while another animal can still attack, coincident route arrivals, and physical Draw recovery during the removal mutation", "Terminal Draw recovery before the first wave acquisition with another world mutation already acquired", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
     "evidenceSHA256": {
       "center-wave-before.tap": "65bd709c4466cca82ac0249f0e12dd56c6f40b715ab6bfe9e720bf29e978198a",
       "center-wave-static.json": "c6784fb554cb8c3ecb8f13df1e5bff84e5b638849d74726617a1282c1e52f2f7",

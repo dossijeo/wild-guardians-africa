@@ -1461,9 +1461,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   tras comprobar su revocación y el reloj que confirma la salida. En la
   recarga NVIDIA anterior al golpe, el cuerpo conservó su pose al iniciar
   la retirada a edad cero. El paquete de la ruina retuvo los dos programas
-  vigentes y Draw drenó tras las cuatro salidas pendientes. Quedan la recarga
-  durante el derrumbe, los relevos que coinciden con la ruina y la cadencia
-  integrada.
+  vigentes y Draw drenó tras las cuatro salidas pendientes. La recarga
+  durante el derrumbe publicó en NVIDIA los cuatro cuerpos con edad cero
+  en t233,60 antes de avanzar. La ruina conservó las dos retiradas vigentes
+  y retiró su único polígono. La recarga desde la ruina presentó las dos
+  salidas pendientes con la misma plataforma de terreno y sin polígono.
+  Ninguna recarga repitió un golpe. Quedan los relevos que coinciden con la
+  ruina, la pérdida de Draw durante la mutación y la cadencia integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
