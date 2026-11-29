@@ -103,6 +103,23 @@ export function copyPendingAnimalCrop(value){
    ...(value.purpose?{purpose:value.purpose}:{}),...(restore?{restore}:{}),
    ...(impact?{restoredWorkerImpact:Object.freeze({...impact})}:{}),...Object.fromEntries(requestFields.map(key=>[key,value[key]]))});
 }
+export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,sequence}){
+ const requests=value?.requests;
+ if(value?.version!==1||!id(nativeSession)||!id(sequence)||!Array.isArray(requests)||requests.length<2||requests.length>64)
+   throw TypeError('Invalid pending crop cohort');
+ const actors=new Set(),bodies=new Set(),targets=new Set(),sources=new Set();
+ const copies=[];
+ for(const request of requests){
+   const q=copyPendingAnimalCrop(request);
+   if(q.authorityEpoch!==authorityEpoch||q.nativeSession!==nativeSession||q.requestSequence>sequence||
+      q.purpose||q.restore||q.restoredWorkerImpact||request.previousStrike!==undefined||request.previousShieldCrop!==undefined||
+      actors.has(q.actorId)||bodies.has(q.bodyId)||targets.has(q.targetId)||sources.has(q.requestSequence))
+     throw Error('Pending crop cohort has another or duplicate owner');
+   actors.add(q.actorId);bodies.add(q.bodyId);targets.add(q.targetId);sources.add(q.requestSequence);
+   copies.push(q);
+ }
+ return Object.freeze({version:1,requests:Object.freeze(copies)});
+}
 export function animalCropMatchesRequest(r,q){
  return !!q&&r.purpose===q.purpose&&r.worldBoundary.authorityEpoch===q.authorityEpoch&&r.worldBoundary.nativeSession===q.nativeSession&&
    sameRestoredAnimalStrike(r.restore,q.restore)&&requestFields.every(key=>r[key]===q[key]);

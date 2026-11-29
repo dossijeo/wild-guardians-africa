@@ -1,5 +1,5 @@
 import {copyNativeShieldCropStop,sameNativeShieldCropStop} from '../world/native-shield-world.js';
-import {copyPendingAnimalCrop,animalCropMatchesRequest,copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,sameRestoredAnimalStrike} from '../world/native-animal-crop-resource.js';
+import {copyPendingAnimalCrop,copyPendingAnimalCropCohort,animalCropMatchesRequest,copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,sameRestoredAnimalStrike} from '../world/native-animal-crop-resource.js';
 import {sameGuardianPendingRequest} from '../world/native-guardian-fall-recovery.js';
 import {copyRestoredWallRepairDeclaration,restoredWallRepairKey} from '../world/restored-wall-repair-reference.js';
 import {copyRestoredRefugeReturn,sameRefugePose} from '../world/native-refuge-return.js';
@@ -53,7 +53,7 @@ function validHandle(handle,epoch){return handle?.authorityEpoch===epoch&&
 // movement model. It owns no independent body motion or collision simulation.
 // Admission resolves a stable record once. Revocation updates that exact record
 // even if preparation has not finished; drawing only reads its time limit.
-export function createNativeRouteControl({authorityEpoch,initialSequence=0,initialTime=null,routes=[],pendingTaskRequests=[],pendingActionRequests=[],pendingHomeRequests=[],pendingInitialIdleRequests=[],pendingIdleStrollRequests=[],pendingFarmArrivalRequests=[],pendingDeliveryRestores=[],pendingAnimalCrop=null,nativeIdleCycles=[],pendingIdleCycleRequests=[],restoredWallRepairs=[],restoredRefugeReturn=null,restoredFlight=null,recoveredFlightHome=null,initialNativeSession=null,recoveredAnimalId=null}={}){
+export function createNativeRouteControl({authorityEpoch,initialSequence=0,initialTime=null,routes=[],pendingTaskRequests=[],pendingActionRequests=[],pendingHomeRequests=[],pendingInitialIdleRequests=[],pendingIdleStrollRequests=[],pendingFarmArrivalRequests=[],pendingDeliveryRestores=[],pendingAnimalCrop=null,pendingAnimalCropCohort=null,nativeIdleCycles=[],pendingIdleCycleRequests=[],restoredWallRepairs=[],restoredRefugeReturn=null,restoredFlight=null,recoveredFlightHome=null,initialNativeSession=null,recoveredAnimalId=null}={}){
   if(typeof authorityEpoch!=='string'||!authorityEpoch||
      !Number.isSafeInteger(initialSequence)||initialSequence<0||
      initialTime!==null&&(!Number.isFinite(initialTime)||initialTime<0)||!Array.isArray(routes)||!Array.isArray(pendingTaskRequests)||!Array.isArray(pendingActionRequests)||!Array.isArray(pendingHomeRequests)||!Array.isArray(pendingInitialIdleRequests)||!Array.isArray(pendingIdleStrollRequests)||!Array.isArray(pendingFarmArrivalRequests)||!Array.isArray(pendingDeliveryRestores)||!Array.isArray(nativeIdleCycles)||!Array.isArray(pendingIdleCycleRequests))
@@ -153,6 +153,19 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(q.restoredWorkerImpact){
       const worker=actorContext(q.restoredWorkerImpact.actorId);
       worker.state=0;worker.restoredWorkerImpact=q.restoredWorkerImpact;
+    }
+  }
+  const cropCohortBodies=new Map();
+  if(pendingAnimalCropCohort!==null){
+    if(actors.size||pendingAnimalCrop||restoredFlight||restoredRefugeReturn||recoveredAnimalId!=null||
+       restoredRepairs.size||initialTime===null)
+      throw Error('Pending crop cohort conflicts with its native baseline');
+    const {requests}=copyPendingAnimalCropCohort(pendingAnimalCropCohort,
+      {authorityEpoch,nativeSession:initialNativeSession,sequence:initialSequence});
+    for(const q of requests){
+      const actor=actorContext(q.actorId);
+      actor.state=6;actor.latestSequence=q.requestSequence;actor.targetId=q.targetId;actor.cropRequest=q;
+      cropCohortBodies.set(q.actorId,q.bodyId);
     }
   }
   let restoredRefuge=restoredRefugeReturn===null?null:copyRestoredRefugeReturn(restoredRefugeReturn);
@@ -420,8 +433,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       get executionEnd(){return current()?actor.current.cropBinding.reference.endTime:null;}});
   }
 
-  // Keep only the immutable identity of the last completed strike. Its route
-  // has already been revoked and cannot authorize another draw.
+  // A completed strike is a source for another request, never a draw permit.
+  // Other animals in a declared cohort can finish before its request arrives.
+  const finishedCohortCrops=new Map();
   let finishedCrop=null,retiredRefuge=null,cancelledCrop=null;
   function accept(event){
     if(closed)throw Error('Native route control is closed');
@@ -491,6 +505,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     }
     const successor=event.pendingAnimalCrop==null?null:copyPendingAnimalCrop(event.pendingAnimalCrop);
     if(successor?.restoredWorkerImpact)throw Error('Restored worker impact requires a fresh baseline');
+    const cohortBody=cropCohortBodies.get(event.actorId);
+    const previousCrop=cohortBody===undefined?finishedCrop:finishedCohortCrops.get(event.actorId);
     let continuedEncounter=false,continuedFlight=null;
     const birth=event.raidFlightBirth;
     const guardianRetreat=event.previousGuardianInterrupt!==undefined;
@@ -567,16 +583,19 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          ![successor.x,successor.z,successor.yaw,successor.phase].every(Number.isFinite)||successor.phase<old.phase)
         throw Error('Shield crop request lacks its revoked approach');
     }else if(successor){
-      const flight=finishedCrop?.flight;
-      const pairedRetreat=successor.purpose==='retreat'&&finishedCrop?.reference.purpose==='center';
+      const flight=previousCrop?.flight;
+      const pairedRetreat=successor.purpose==='retreat'&&previousCrop?.reference.purpose==='center';
       if((successor.purpose==='center'||pairedRetreat)&&flight&&actors.size===1&&active.size===1&&liveCenterFlightHome(flight.birth)===flight.home)
         continuedFlight=flight.birth;
-      if(!finishedCrop||event.pendingAnimalCrop.previousStrike?.attackId!==finishedCrop.attackId||
-         event.pendingAnimalCrop.previousStrike?.ticket!==finishedCrop.reference.worldBoundary.ticket||current||!continuedFlight&&(active.size||actors.size)||event.type!=='IntentChanged'||event.state!==6||
+      const cohort=cohortBody!==undefined&&cohortBody===successor.bodyId&&!successor.restore&&(!successor.purpose||successor.purpose==='retreat')&&
+        (successor.purpose==='retreat'||![...actors].some(([id,owner])=>id!==event.actorId&&owner.targetId===successor.targetId));
+      if(!previousCrop||event.pendingAnimalCrop.previousStrike?.attackId!==previousCrop.attackId||
+         event.pendingAnimalCrop.previousStrike?.ticket!==previousCrop.reference.worldBoundary.ticket||current||
+         (cohortBody===undefined?!continuedFlight&&(active.size||actors.size):!cohort)||event.type!=='IntentChanged'||event.state!==6||
          revoked||handle||event.taskId||event.targetId!==successor.targetId||event.sequence!==successor.requestSequence||
          successor.actorId!==event.actorId||successor.authorityEpoch!==authorityEpoch||
-         successor.nativeSession!==finishedCrop.reference.worldBoundary.nativeSession||event.effectiveTime<finishedCrop.reference.endTime||
-         !['actorId','bodyId','radius','x','z','phase','yaw'].every(k=>successor[k]===finishedCrop.reference[k])||
+         successor.nativeSession!==previousCrop.reference.worldBoundary.nativeSession||event.effectiveTime<previousCrop.reference.endTime||
+         !['actorId','bodyId','radius','x','z','phase','yaw'].every(k=>successor[k]===previousCrop.reference[k])||
          [event.nativeAnimalCrop,event.taskRequest,event.actionRequest,event.initialIdleRequest,event.idleStrollRequest,
           event.homeRequest,event.farmArrivalRequest,event.idleCycle,event.idleCycleNext].some(Boolean))
         throw Error('Crop successor lacks the completed strike body');
@@ -749,7 +768,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       worker.encounterRecovery={hit:exhaustion.hit,body:exhaustion.workerBody,at:exhaustion.at};
     }
     if(homeRequest?.recoveryHit)delete actor.encounterRecovery;
-    if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||continuedEncounter||guardianRetreat||event.pendingAnimalCrop.previousShieldCrop?null:finishedCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
+    if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||continuedEncounter||guardianRetreat||event.pendingAnimalCrop.previousShieldCrop?null:previousCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
     const cancelledReference=current?.cropBinding?.reference;
     cancelledCrop=cancelledReference&&cancelledReference.purpose!=='retreat'&&event.state===5&&
       (restoredStrikeRetirement||revoked&&event.type==='RouteInvalidated')&&event.effectiveTime===clock?.committedThrough&&
@@ -759,9 +778,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         event.effectiveTime>=current.cropBinding.reference.endTime){
       const birth=current.actor.raidFlightBirth;
       const home=current.cropBinding.reference.purpose==='center'&&liveCenterFlightHome(birth);
-      finishedCrop={...current.cropBinding,retiredSequence:event.sequence,retiredAt:event.effectiveTime,...(home?{flight:{birth,home}}:{})};
+      const finished={...current.cropBinding,retiredSequence:event.sequence,retiredAt:event.effectiveTime,...(home?{flight:{birth,home}}:{})};
+      if(cohortBody!==undefined)finishedCohortCrops.set(event.actorId,finished);
+      else finishedCrop=finished;
     }else if(!successor&&!(event.type==='IntentChanged'&&actor?.cropRequest&&event.state===5)){
-      finishedCrop=null;
+      if(cohortBody!==undefined)finishedCohortCrops.delete(event.actorId);
+      else finishedCrop=null;
     }
     if(current&&(revoked||restoredStrikeRetirement)){
       if(movingHomeFlight)current.replacedCivilHome=oldHome;

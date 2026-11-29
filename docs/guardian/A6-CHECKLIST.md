@@ -1296,6 +1296,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Un control con los dos modelos originales comprueba que retirar uno deja al
   otro con su geometría, reloj y picking. Pasaron 100 pruebas. La autoridad
   ordinaria aún requiere el relevo completo de la oleada.
+  El canal directo de producción anuncia las ocho solicitudes WASM y Draw
+  presenta las cuatro que pasan la primera reserva. El recibo de cada golpe
+  permanece ligado a su actor. El control presenta dos golpes simultáneos,
+  acepta ambas solicitudes de retirada por separado y dibuja la salida de
+  5063 junto a las rutas vigentes. Usa cola GPU determinista. La recarga
+  ordinaria sigue detenida en la autoridad de simulación.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

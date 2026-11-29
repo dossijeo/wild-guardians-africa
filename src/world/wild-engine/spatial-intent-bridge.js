@@ -10,7 +10,7 @@ import {centerSource,verifiesCenter} from '../native-center-ruin-source.js';
 import {copyNativeCenterPlacement} from '../native-center-placement.js';
 import {copyNativeVillageFoundation,NATIVE_VILLAGE_FOUNDATION} from '../native-village-foundation.js';
 import {centerFootprint} from '../centers.js';
-import {copyNativeAnimalCropAttestation,copyNativeAnimalCropProposal,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,sameRestoredAnimalStrike} from '../native-animal-crop-resource.js';
+import {copyNativeAnimalCropAttestation,copyNativeAnimalCropProposal,copyPendingAnimalCropCohort,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,sameRestoredAnimalStrike} from '../native-animal-crop-resource.js';
 import {nativeMotionPresentationMatches} from '../native-motion-presentation-match.js';
 import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
@@ -657,7 +657,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       const pendingTaskCancellation=data[at+1]===7&&data[at+13]===4?readNativePendingTaskCancellation(wasm,epoch(),data[at],data[at+8]):null;
       const crop=readIssuedAnimalCrop(data,at);
       const pendingCrop=data[at+1]===6&&data[at+13]===4&&owningState?.raid?.animals.some(animal=>numericId(animal.id)===data[at])?
-        readPendingAnimalCrop(false):null;
+        pendingAnimalCropReference(nativeAnimalCropState('animal-'+data[at])):null;
       const birth=pendingCrop&&raidFlight?.requestSequence===pendingCrop.requestSequence?raidFlight.birth:null;
       const home=homeRequestReferences.get(data[at]);
       const homeFlight=home?.version===2&&home.requestSequence===data[at+8];
@@ -760,19 +760,29 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         slot:stop.slot,generation:stop.generation},routeTicket:stop.routeTicket}};
     return true;
   }
-  function readPendingAnimalCrop(baseline=true,recoveredActor=null){
-    let request=null;
+  function pendingAnimalCropReference(p){
+    if(!p||p.mode!==1&&p.mode!==5)return null;
+    return {version:1,authorityEpoch:epoch(),nativeSession:wasm.nav_intent_session(),
+      ...(p.purpose?{purpose:p.purpose}:{}),actorId:p.actor,bodyId:p.body,targetId:p.target,centerId:p.center,requestSequence:p.requestSequence,
+      ...(p.previousStrike?{previousStrike:p.previousStrike}:{}),...(p.restore?{restore:p.restore}:{}),
+      ...(p.requestSequence===raidFlight?.requestSequence&&raidFlight.restoredWorkerImpact?{restoredWorkerImpact:raidFlight.restoredWorkerImpact}:{}),
+      ...(shieldCropRequest?.requestSequence===p.requestSequence?{previousShieldCrop:shieldCropRequest.source}:{}),radius:p.radius,x:p.x,z:p.z,yaw:p.yaw,phase:p.phase,centerX:p.centerX,centerZ:p.centerZ,targetX:p.targetX,targetZ:p.targetZ};
+  }
+  function readPendingAnimalCrops(baseline,recoveredActor){
+    const requests=[];
     for(const animal of owningState?.raid?.animals??[]){
       const p=nativeAnimalCropState(animal.id);
-      if(!p||p.actor===recoveredActor||!baseline&&p.mode!==1&&p.mode!==5)continue;
-      if(p.mode!==1&&p.mode!==5||request)throw Error('Animal crop requires a fresh prepared graphical admission');
-      request={version:1,authorityEpoch:epoch(),nativeSession:wasm.nav_intent_session(),
-        ...(p.purpose?{purpose:p.purpose}:{}),actorId:p.actor,bodyId:p.body,targetId:p.target,centerId:p.center,requestSequence:p.requestSequence,
-        ...(p.previousStrike?{previousStrike:p.previousStrike}:{}),...(p.restore?{restore:p.restore}:{}),
-        ...(p.requestSequence===raidFlight?.requestSequence&&raidFlight.restoredWorkerImpact?{restoredWorkerImpact:raidFlight.restoredWorkerImpact}:{}),
-        ...(shieldCropRequest?.requestSequence===p.requestSequence?{previousShieldCrop:shieldCropRequest.source}:{}),radius:p.radius,x:p.x,z:p.z,yaw:p.yaw,phase:p.phase,centerX:p.centerX,centerZ:p.centerZ,targetX:p.targetX,targetZ:p.targetZ};
+      if(!p||p.actor===recoveredActor)continue;
+      const request=pendingAnimalCropReference(p);
+      if(request)requests.push(request);
+      else if(baseline)throw Error('Animal crop requires a fresh prepared graphical admission');
     }
-    return request;
+    return requests;
+  }
+  function readPendingAnimalCrop(baseline=true,recoveredActor=null){
+    const [request,other]=readPendingAnimalCrops(baseline,recoveredActor);
+    if(other)throw Error('Animal crop requires a fresh prepared graphical admission');
+    return request??null;
   }
   function readIssuedAnimalCrop(data,at){
     if(data[at+1]===1&&data[at+13]===1){
@@ -892,7 +902,22 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const recoveryKind=recoveredWorkerRoute?.kind,baselineCycles=recoveredCycle?[]:nativeIdleCycles;
     const recoveredAnimal=recoveredWorkerRoute?.version===2?recoveredWorkerRoute.members.find(member=>member.kind===26||member.kind===27)?.proof.reference.actorId??null:
       recoveryKind===26||recoveryKind===27?recoveredWorkerRoute.proof.reference.actorId:null;
-    const pendingAnimalCrop=readPendingAnimalCrop(true,recoveredAnimal);
+    const cropRequests=readPendingAnimalCrops(true,recoveredAnimal);
+    const pendingAnimalCrop=cropRequests.length===1?cropRequests[0]:null;
+    let pendingAnimalCropCohort=null;
+    if(cropRequests.length>1){
+      const {biome,raid,workers,structures,spells,elapsed}=owningState;
+      if(recoveredWorkerRoute||count||nativeWorldBoundary()||!clock||clock.committedThrough!==elapsed||biome!=='sabana'||raid.daytime!==false||
+         spells.length||workers.some(w=>w.status!=='home'||w.nativeRouteAdmission)||structures.some(s=>s.gate&&s.status!=='ruined')||
+         raid.animals.length!==cropRequests.length||wasm.spatial_body_count()!==cropRequests.length||
+         cropRequests.some((q,index)=>{
+           const a=raid.animals[index];
+           return a.id!=='animal-'+q.actorId||a.targetId!=='plant-'+q.targetId||!a.reservation||
+             raid.reservations[a.reservation]!==a.id||a.x!==q.x||a.z!==q.z||(a.motionPhase??0)!==q.phase||(a.heading??0)!==q.yaw;
+         }))throw Error('Pending crop cohort requires a fresh sheltered baseline');
+      pendingAnimalCropCohort=copyPendingAnimalCropCohort({version:1,requests:cropRequests},
+        {authorityEpoch:epoch(),nativeSession:clock.nativeSession,sequence:clock.intentSequence});
+    }
     const pendingDeliveryRestores=owningState.workers.filter(w=>w.nativeRouteAdmission==='pending-delivery-resources')
       .map(w=>restoredDeliveryRequestReference(w.id));
     if(pendingDeliveryRestores.some(request=>!request))throw Error('Native restored delivery has no pending body');
@@ -902,7 +927,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       pendingAnimalCrop?.requestSequence===raidFlight.requestSequence?{
       version:1,workerActor:raidFlight.birth.workerActor,animalActor:pendingAnimalCrop.actorId,
       raidSpawnSequence:raidFlight.event}:null;
-    return {...(recoveredWorkerRoute?{recoveredWorkerRoute}:{}),...(pendingAnimalCrop?{pendingAnimalCrop}:{}),
+    return {...(recoveredWorkerRoute?{recoveredWorkerRoute}:{}),...(pendingAnimalCrop?{pendingAnimalCrop}:{}),...(pendingAnimalCropCohort?{pendingAnimalCropCohort}:{}),
       ...(pendingDeliveryRestores.length?{pendingDeliveryRestores}:{}),
       ...(restoredRefugeReturn?{restoredRefugeReturn}:{}),...(restoredFlight?{restoredFlight}:{}),type:'IntentBaseline',protocolVersion:2,authorityEpoch:epoch(),...(restoredWallRepairs.length?{restoredWallRepairs}:{}),worldBoundary:nativeWorldBoundary(),...(clock?{clock}:{}),
       sequence:wasm.nav_intent_transition_sequence(),effectiveTime:wasm.nav_intent_effective_time(),...(pendingTaskRequests.length?{pendingTaskRequests}:{}),...(pendingActionRequests.length?{pendingActionRequests}:{}),...(pendingHomeRequests.length?{pendingHomeRequests}:{}),...(pendingInitialIdleRequests.length?{pendingInitialIdleRequests}:{}),...(pendingIdleStrollRequests.length?{pendingIdleStrollRequests}:{}),...(pendingFarmArrivalRequests.length?{pendingFarmArrivalRequests}:{}),...(nativeInitialIdleBodies.length?{nativeInitialIdleBodies}:{}),...(baselineCycles.length?{nativeIdleCycles:baselineCycles}:{}),...(pendingIdleCycleRequests.length?{pendingIdleCycleRequests}:{}),...(nativeStartedRoutes.length?{nativeStartedRoutes}:{}),...(nativeActions.length?{nativeActions}:{}),...(nativeConsequences.length?{nativeConsequences}:{}),...(nativeSettlements.length?{nativeSettlements}:{}),...(nativeHomes.length?{nativeHomes}:{}),

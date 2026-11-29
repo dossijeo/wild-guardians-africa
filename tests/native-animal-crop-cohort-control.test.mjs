@@ -1,0 +1,295 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFileSync} from 'node:fs';
+import {MessageChannel} from 'node:worker_threads';
+import {gunzipSync} from 'node:zlib';
+import {deserialize} from '../src/persistence/snapshots.js';
+import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
+import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
+import {createNativeRouteControl} from '../src/rendering/native-route-control.js';
+import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
+import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-session.js';
+import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
+import {copyNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
+import {createNativeIntentControlPublication} from '../src/simulation/native-intent-control-publication.js';
+
+const read = file => readFileSync(new URL(`../${file}`, import.meta.url));
+
+test('Draw admits saved crop requests and preserves each finished strike through the next request', async t => {
+  const fixture = 'tests/fixtures/sabana712-d6-native-multi-reservation.json.gz';
+  const state = deserialize(gunzipSync(read(fixture)).toString());
+  const wasm = new WebAssembly.Module(read('src/world/wild-engine/spatial-savanna.wasm'));
+  const chunks = new Map();
+  const session = createSpatialGameSession(wasm, state, {loaded: () => chunks,
+    onData: row => chunks.set(`${row.cx},${row.cz}`, row)});
+  const numeric = id => Number(id.split('-').at(-1));
+  let publication, ports, graphics;
+  try {
+    for (let z = -1; z <= 2; z++) for (let x = 1; x <= 3; x++) {
+      if (session.core.selectChunk(x, z) < 0) assert(session.core.addChunk(x, z) >= 0);
+      session.stream.onData(session.core.chunkPayload());
+    }
+    const planner = createEventDrivenTaskPlanner(session);
+    const w = session.core.wasm, center = numeric(state.structures.find(s => s.kind === 'center').id);
+    assert.equal(planner.resetFromState(state).restoredAnimalRoutes, 8);
+    const animals = new Map();
+    for (const animal of state.raid.animals) {
+      const actor = numeric(animal.id), body = animals.size + 1;
+      animals.set(actor, animal);
+      assert.equal(w.spatial_body_upsert(body, animal.x, animal.z, animal.radius, 1, 1), 1);
+      assert.equal(w.nav_animal_route_request(actor, body, center, 1, animal.heading, animal.motionPhase), 1);
+    }
+    const commitClock = () => {
+      const clock = planner.commitNativeCausalClock();
+      assert(['committed', 'unchanged'].includes(clock.status), JSON.stringify(clock));
+    };
+    commitClock();
+    const declared=planner.nativeIntentControlBaseline();
+    assert.equal(declared.pendingAnimalCrop,undefined);
+    const cohort=declared.pendingAnimalCropCohort;
+    assert.deepEqual(cohort.requests.map(q=>[q.actorId,q.bodyId,q.targetId]),
+      state.raid.animals.map((animal,index)=>[numeric(animal.id),index+1,numeric(animal.targetId)]));
+    const mirror=options=>createNativeRouteControl({authorityEpoch:declared.authorityEpoch,
+      initialSequence:declared.sequence,initialTime:declared.effectiveTime,initialNativeSession:declared.clock.nativeSession,
+      pendingAnimalCropCohort:cohort,...options});
+    for(const replacement of [
+      {bodyId:cohort.requests[0].bodyId},{actorId:cohort.requests[0].actorId},
+      {requestSequence:cohort.requests[0].requestSequence},{targetId:cohort.requests[0].targetId},
+      {authorityEpoch:'another-epoch'},{nativeSession:declared.clock.nativeSession+1},
+      {previousStrike:{attackId:2,ticket:3}},
+    ]){
+      const [first,second,...rest]=cohort.requests;
+      assert.throws(()=>mirror({pendingAnimalCropCohort:{version:1,requests:[first,{...second,...replacement},...rest]}}),
+        /another or duplicate owner/);
+    }
+    assert.throws(()=>mirror({pendingAnimalCrop:cohort.requests[0]}),/conflicts with its native baseline/);
+    assert.equal(w.spatial_body_upsert(99,300,300,.28,0,1),1);
+    assert.throws(()=>planner.nativeIntentControlBaseline(),/requires a fresh sheltered baseline/);
+    assert.equal(w.spatial_body_remove(99),1);
+    const errors = [], transitions = [];
+    let baseline,now=1000;
+    const controlSession='saved-animal-crop-cohort';
+    ports=new MessageChannel();
+    graphics=await drawFixture({capabilities:{width:20,height:10,format:'rgba8unorm',nativeAnimalCropVersion:1}},
+      {intentControl:{port:ports.port2,session:controlSession},absoluteNow:()=>now});
+    publication=createNativeIntentControlPublication({
+      port:ports.port1,session:controlSession,absoluteNow:()=>now,timeoutMs:2000,onError:error=>errors.push(String(error)),
+      observe:observers=>planner.observeNativeIntentControl({...observers,
+        onChanges:events=>{transitions.push(...events);observers.onChanges(events);},
+        onBaseline:message=>{baseline=message;observers.onBaseline(message);}}),
+    });
+    const clock=()=>({version:1,epoch:0,elapsed:state.elapsed,safeUntil:state.elapsed,anchorAbsoluteMs:1000,paused:true,segments:[]});
+    const age=ref=>captureNativeRoutePickFrame(graphics.host.inspect()).getAnimalCropAge(ref);
+    async function present(pending) {
+      let settled=false;
+      void pending.finally(()=>{settled=true;}).catch(()=>{});
+      const end=performance.now()+2500;
+      while(!settled&&performance.now()<end){
+        await flush();await new Promise(resolve=>setImmediate(resolve));
+        await graphics.host.idle();graphics.host.present();
+      }
+      if(!settled){
+        const {nativeMutationHold,pendingSequence,activeSequence,errors}=graphics.host.inspect();
+        throw Error(JSON.stringify({nativeMutationHold,pendingSequence,activeSequence,errors}));
+      }
+      return await pending;
+    }
+    function encode(prepare,worldBoundary,groups,ref) {
+      const f=graphics, metadata={nativeWorldBoundary:worldBoundary,clock:clock(),...(ref?{nativeAnimalCropTemplate:ref}:{})};
+      f.client.beginFrame({nativeWorldBoundary:worldBoundary});
+      const encoder=f.client.device.createCommandEncoder();
+      const pass=encoder.beginRenderPass({colorAttachments:[{view:f.client.context.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'}]});
+      pass.setPipeline(f.pipeline);
+      for(const group of groups){pass.setBindGroup(0,group);pass.draw(3);}
+      pass.end();f.client.device.queue.submit([encoder.finish()]);
+      return prepare?f.client.prepareNativeWorldFrame(metadata):f.client.endFrame(metadata);
+    }
+    function createBinding(ref) {
+      const f=graphics,epoch=ref.worldBoundary.effectiveTime;
+      const buffer=f.client.device.createBuffer({label:'saved-cohort-actor-'+ref.actorId,size:16,usage:72});
+      const group=f.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+      f.client.device.queue.writeBuffer(buffer,0,new Float32Array([123]));
+      f.client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,
+        resourceEnd:ref.kind===26?nativeClockResourceEnd(epoch,ref.endTime):ref.endTime,nativeAnimalCrop:ref});
+      return group;
+    }
+    await publication.ready;
+    async function awaitClock() {
+      const end = performance.now() + 2000;
+      const clock = planner.nativeCausalClock();
+      while (publication.status().appliedClockSequence !== clock.clockSequence) {
+        assert.deepEqual(errors, []);
+        assert.deepEqual(graphics.host.inspect().errors, []);
+        assert(performance.now() < end, JSON.stringify(publication.status()));
+        await new Promise(resolve => setTimeout(resolve, 1));
+      }
+    }
+    const acquired = [], conflicts = [];
+    const readDoubles=(ptr,length)=>Array.from(new Float64Array(w.memory.buffer,ptr,length));
+    function readTicket(kind) {
+      assert.equal(w.nav_intent_barrier_proposal_ticket(),1);
+      const row=readDoubles(w.nav_intent_barrier_proposal_ticket_ptr(),6);
+      assert.equal(row[5],kind);
+      return row;
+    }
+    function captureRequest(q,ticket) {
+      const h=readDoubles(w.nav_animal_route_proposal_header_ptr(),24);
+      assert.deepEqual([h[1],h[2],h[21]],[q.actorId,q.bodyId,q.requestSequence]);
+      const worldBoundary={version:1,authorityEpoch:q.authorityEpoch,nativeSession:ticket[0],ticket:ticket[1],effectiveTime:ticket[3]};
+      return copyNativeAnimalCropReference({...q,kind:26,sourceControlSequence:ticket[2],
+        generation:h[4],slot:h[20],endTime:h[11],worldBoundary},26);
+    }
+    async function acquire(reference,ticket,{attackId,prior=null}={}) {
+      const strike=reference.kind===27,worldBoundary=reference.worldBoundary;
+      const api=strike?'nav_animal_strike_proposal':'nav_animal_route_proposal';
+      const template=strike?'preparedAnimalCropStrikeTemplate':'preparedAnimalCropRouteTemplate';
+      const releases=strike?'nativeAnimalCropStrikes':'nativeAnimalCropRoutes';
+      const group=createBinding(reference),groups=[...acquired.filter(item=>item!==prior).map(item=>item.group),group];
+      const submittedBefore=graphics.gpu.canvasSubmissions.length;
+      const packet=await encode(true,worldBoundary,groups,reference);
+      assert.equal(packet.valid(),true);
+      assert.equal(graphics.gpu.canvasSubmissions.length,submittedBefore);
+      await publication.waitForMutationOpportunity({preparedWorldBoundary:worldBoundary});
+      const hold=await publication.quiesceGpuForMutation({preparedWorldBoundary:worldBoundary,[template]:reference});
+      assert(Number.isSafeInteger(hold.preparedFrameSequence));
+      assert.equal(w[api+'_revalidate'](ticket[0],ticket[1]),1);
+      const go=readTicket(reference.kind);
+      assert(go[1]>ticket[1]);
+      if(!strike){
+        const translation=readDoubles(w.nav_animal_route_proposal_time_translation_ptr(go[0],go[1]),11);
+        assert.equal(translation[9],1);
+      }
+      const boundary={...worldBoundary,ticket:go[1],effectiveTime:go[3]};
+      assert.equal(w[api+'_commit_bound'](...go.slice(0,5),ticket[1],...(strike?[attackId]:[])),1);
+      if(!strike)assert.equal(planner.beginNativeRouteExecution().status,'started');
+      commitClock();
+      await awaitClock();
+      const proof={version:1,reference:{...reference,worldBoundary:boundary},preparedReference:reference,
+        assignmentSequence:go[2]+1,...(strike?{attackId}:{})};
+      const wrongOwner={...proof,reference:{...proof.reference,bodyId:reference.bodyId+100}};
+      assert.throws(()=>publication.releaseGpuAfterMutation(hold,
+        {committed:true,worldBoundary:boundary,[releases]:[wrongOwner]}),/unrelated to its prepared resource/);
+      assert.equal(graphics.host.inspect().nativeMutationHold,hold.holdId);
+      assert.equal(packet.commit(boundary,proof),true);
+      publication.releaseGpuAfterMutation(hold,{committed:true,worldBoundary:boundary,[releases]:[proof]});
+      const receipt=await present(packet.presented);
+      assert.equal(receipt.sequence,hold.preparedFrameSequence);
+      assert.equal(age(reference),0);
+      const result={proof,group,draw:receipt.sequence};
+      if(prior)acquired.splice(acquired.indexOf(prior),1,result);
+      else acquired.push(result);
+      assert.equal(graphics.host.inspect().nativeRouteFrame.bindings.filter(row=>row.nativeAnimalCrop).length,acquired.length);
+      return result;
+    }
+    for(const q of [...baseline.pendingAnimalCropCohort.requests].reverse()){
+      const status=w.nav_animal_route_proposal_stage(q.actorId,q.nativeSession,q.requestSequence);
+      if(status===0){
+        const witness=readDoubles(w.nav_intent_route_reservation_result_ptr(),6);
+        assert.equal(witness[0],1);
+        conflicts.push(q.actorId);
+        continue;
+      }
+      assert.equal(status,1);
+      const ticket=readTicket(26);
+      await acquire(captureRequest(q,ticket),ticket);
+      assert(acquired.every(item=>age(item.proof.preparedReference)===0));
+    }
+    assert.deepEqual(errors, []);
+    assert.equal(acquired.length, 4);
+    assert.equal(conflicts.length, 4);
+    assert.equal(w.nav_intent_route_reservation_count(), acquired.length);
+    assert.equal(graphics.host.inspect().nativeRouteFrame.bindings.length,acquired.length);
+    assert.throws(() => planner.nativeIntentControlBaseline(), /requires a fresh prepared graphical admission/);
+    state.elapsed += .05;
+    assert.equal(planner.advanceNativeRouteExecution(state.elapsed).status, 'advanced');
+    commitClock();
+    await awaitClock();
+    const latest=acquired.at(-1).proof.reference.worldBoundary;
+    now+=100;
+    const ordinary=await present(encode(false,latest,acquired.map(item=>item.group)));
+    assert(ordinary.sequence>acquired.at(-1).draw);
+    for (const {proof} of acquired) {
+      const q=proof.preparedReference;
+      const physical=graphics.gpu.buffers.find(item=>item.descriptor.label==='saved-cohort-actor-'+q.actorId);
+      assert(physical);
+      assert.equal(age(proof.preparedReference),new Float32Array(physical.data.buffer)[0]);
+      assert(age(proof.preparedReference)>0);
+      const step = planner.nativeAnimalCropState(animals.get(q.actorId).id);
+      assert.equal(step.executedThrough, state.elapsed);
+      assert(step.phase > q.phase);
+    }
+    for (const actor of conflicts) {
+      const q = baseline.pendingAnimalCropCohort.requests.find(r => r.actorId === actor);
+      const step = planner.nativeAnimalCropState(animals.get(actor).id);
+      assert.equal(step.mode, 1);
+      assert.deepEqual([step.x, step.z, step.phase], [q.x, q.z, q.phase]);
+    }
+    async function advance(at) {
+      now+=(at-state.elapsed)*1000;
+      state.elapsed=at;
+      assert.equal(planner.advanceNativeRouteExecution(at).status,'advanced');
+      commitClock();
+      await awaitClock();
+    }
+    const arrivals=[...acquired].sort((a,b)=>a.proof.reference.endTime-b.proof.reference.endTime);
+    const strikes=[];
+    for(const prior of arrivals.slice(0,2)){
+      const route=prior.proof.reference,actor=animals.get(route.actorId);
+      await advance(route.endTime);
+      assert.equal(planner.nativeAnimalCropState(actor.id).arrived,true);
+      const duration=1.5,attackId=state.sequence+strikes.length;
+      assert.equal(w.nav_animal_strike_proposal_stage(route.actorId,route.worldBoundary.nativeSession,prior.proof.assignmentSequence,0,duration),1);
+      const ticket=readTicket(27),h=readDoubles(w.nav_animal_strike_proposal_header_ptr(),19);
+      const worldBoundary={...route.worldBoundary,ticket:ticket[1],effectiveTime:ticket[3]};
+      const reference=copyNativeAnimalCropReference({...route,kind:27,sourceControlSequence:ticket[2],worldBoundary,
+        routeAssignment:h[4],routeTicket:h[5],clip:h[7],duration:h[8],x:h[11],z:h[12],phase:h[13],yaw:h[14],endTime:h[16]},27);
+      strikes.push(await acquire(reference,ticket,{attackId,prior}));
+    }
+    assert.equal(graphics.host.inspect().nativeRouteFrame.bindings.filter(row=>row.nativeAnimalCrop?.kind===27).length,2);
+    await advance(Math.max(...strikes.map(({proof})=>proof.reference.endTime)));
+    for(const {proof} of strikes){
+      assert.equal(w.nav_intent_attack_finished(proof.reference.actorId),0);
+      commitClock();
+      await awaitClock();
+    }
+    for(const {proof} of strikes){
+      const actor=animals.get(proof.reference.actorId);
+      assert.equal(w.nav_animal_finished_strike_snapshot(proof.reference.actorId),1);
+      session.actorSectorRevision({worker:false,species:actor.species});
+      assert.equal(w.nav_animal_plan_finished_retreat(proof.reference.actorId,proof.attackId,actor.exit.x,actor.exit.z),1,
+        `${actor.id} can plan its saved exit at ${actor.exit.x},${actor.exit.z}`);
+      commitClock();
+      await awaitClock();
+    }
+    const successors=transitions.filter(event=>event.pendingAnimalCrop?.purpose==='retreat');
+    assert.deepEqual(successors.map(event=>[event.actorId,event.pendingAnimalCrop.bodyId,event.pendingAnimalCrop.previousStrike]),
+      strikes.map(({proof})=>[proof.reference.actorId,proof.reference.bodyId,
+        {attackId:proof.attackId,ticket:proof.reference.worldBoundary.ticket}]));
+    const current=acquired.filter(item=>!strikes.includes(item));
+    await present(encode(false,strikes.at(-1).proof.reference.worldBoundary,current.map(item=>item.group)));
+    assert.deepEqual(graphics.host.inspect().nativeRouteFrame.bindings.map(row=>row.nativeAnimalCrop.actorId),
+      current.map(item=>item.proof.reference.actorId));
+    acquired.splice(0,acquired.length,...current);
+    const admittedRetreats=[];
+    for(const {pendingAnimalCrop:q} of successors){
+      const status=w.nav_animal_route_proposal_stage(q.actorId,q.nativeSession,q.requestSequence);
+      if(status!==1){assert.equal(status,0);continue;}
+      const ticket=readTicket(26);
+      admittedRetreats.push(await acquire(captureRequest(q,ticket),ticket));
+    }
+    assert(admittedRetreats.length>0,'At least one completed strike has a clear exit');
+    t.diagnostic(JSON.stringify({pending:cohort.requests.length,firstRoutes:4,
+      strikes:strikes.map(({proof})=>proof.reference.actorId),successors:successors.map(event=>event.actorId),
+      admittedRetreats:admittedRetreats.map(({proof})=>proof.reference.actorId)}));
+    assert.deepEqual(graphics.host.inspect().errors, []);
+    assert.deepEqual(graphics.errors, []);
+    await graphics.client.disposeAsync();
+  } finally {
+    publication?.dispose();
+    graphics?.client.dispose();
+    graphics?.host.dispose();
+    ports?.port1.close();
+    ports?.port2.close();
+    session.dispose();
+  }
+});

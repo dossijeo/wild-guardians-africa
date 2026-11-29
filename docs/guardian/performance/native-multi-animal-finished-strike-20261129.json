@@ -245,5 +245,25 @@
       "retreat-detour-body-regression.tap": "6d9bc7cddc2343b4977c047051f8590593e90a8af1cc22b75fa267ed8ddf7d17"
     }
   },
-  "remaining": "Cold restoration of the full eight-animal roster, authorizing multiple actors on the ordinary live authority path, traffic arbitration for the full wave, and visual qualification are open. The real eight-animal save is rejected at native lifecycle bootstrap. The isolated two-body retreat proof uses the same kernel, with no whole-wave scheduling claim."
+  "cohortDirectControl": {
+    "base": "4907dfa40",
+    "test": "tests/native-animal-crop-cohort-control.test.mjs",
+    "scope": "The test declares the eight actors from the authentic save through the production WASM entry points. The production bridge and Host exchange the initial requests and later transitions on a real MessagePort with a deterministic GPU queue. Commands stage, revalidate and commit directly from the test, with a minimal scene.",
+    "pendingActors": [5062, 5063, 5064, 5065, 5066, 5067, 5068, 5069],
+    "firstRoutesPresented": [5066, 5065, 5063, 5062],
+    "strikesPresentedTogether": [5062, 5063],
+    "retreatRequestsAcceptedAfterBothStrikes": [5062, 5063],
+    "retreatPresented": 5063,
+    "checks": ["A baseline rejects duplicate actors, bodies, targets and request sequences, another session or epoch, a predecessor reserved for a live transition, and a foreign physical body.", "Each acquisition starts at age zero and uses the exact prepared body. Picking reads the same age that Draw wrote.", "Finishing either strike keeps the other actor's retirement proof and does not authorize a new draw of a revoked strike.", "The same consumer draws the remaining routes and the acquired retreat, then drains."],
+    "baseFailure": "Animal crop requires a fresh prepared graphical admission",
+    "singleFinishedStrikeSlotFailure": "Crop successor lacks the completed strike body",
+    "regression": {"passed": 208, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "product-baseline.tap": "53a5902b082611137972488fd0672531838fb957b92cb543956e363ce2d17c94",
+      "product-final.tap": "070041818657060cb3ee6b793a9c600b2e07675e403cb2255b49db137070c86a",
+      "last-strike-mutant.tap": "e94d5ac4480485e167f3caf30da6f93ebaea8baa64b4ba5b74a854562074b183",
+      "product-regression.tap": "b73fb2cbacb2dd61c8703fa6b6bf8d45a170792b85e376e05423aefc682fd0d0"
+    }
+  },
+  "remaining": "The actual saved wave still stops at normal simulation authority bootstrap with Native worker lifecycle cannot bootstrap this roster. Game projection and request scheduling for the full wave, traffic arbitration for the remaining actors, recovery and physical visual qualification are open."
 }
