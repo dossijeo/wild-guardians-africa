@@ -274,6 +274,8 @@ En NVIDIA Turing, Desierto 983 perdió Draw durante Task14, a 10,50 s. El consum
 
 ### Recarga fría durante Carry16 con dos portones
 
+En otro corte de la misma cosecha, el guardado se tomó durante Harvest15, a 19,40 s y con 0,30 s del clip ya consumidos. El primer envío en NVIDIA conservó el cuerpo 1 y esa fase. Su nuevo reloj relativo comenzó en cero. Picking seleccionó a `worker-900011` con el reloj retenido y ambos portones seguían abiertos. Carry16 presentó en el envío 162 los dos motores. Delivery17 registró una sola caja y un abono de 14 a 30,75 s. Draw drenó. Esta prueba recarga la acción desde disco con pasos controlados de 0,05 s. [Recibo de Harvest15 en NVIDIA](performance/native-desert-harvest15-cold-two-gates-20261129.json).
+
 El guardado público de Desierto 983 contiene a `worker-900011` con `crate-1000004` a 21,70 s y los dos portones abiertos. La preimagen aceptó el guardado y rechazó la recarga con `Native delivery restoration requires fresh consequence resource admission`. Ahora la nueva sesión acredita la caja, su cultivo ya cosechado, el centro operativo y el punto de entrega. WASM declara una solicitud desde la pose y las fases guardadas y prepara otro Carry16 con los portones. La caja sigue con su portador mientras se espera READY.
 
 La prueba pública con Game, WASM y Host retuvo READY durante cuatro avances de 0,05 s. El trabajador, la caja y el saldo conservaron su estado. El primer dibujo de la nueva época escribió edad cero con los dos motores. Después se presentó Delivery17, con una sola entrega y un abono de 14. La prueba también rechaza alterar el destino guardado y comprueba el conteo de cosechas. El control usa una cola GPU determinista.
