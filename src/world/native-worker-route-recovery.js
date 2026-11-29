@@ -445,7 +445,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    const home=prepared.home,member=value.members[home?1:0];
    if(value.refuge!==undefined||value.members.length!==(home?2:1)||member?.kind!==kind)
      throw Error('Center ruin recovery requires its surviving animal program');
-   if(home&&(!prepared.approach||value.members[0].kind!==18||
+   if(home&&(!(prepared.approach||prepared.retreat)||value.members[0].kind!==18||
       !sameNativeHomeRouteAttestation(home,copyNativeHomeRouteAttestation(value.members[0].proof))))
      throw Error('Recovered Home route differs from the center ruin');
    const proof=kind===27?copyStrikeAttestation(member.proof):copyCropAttestation(member.proof);

@@ -1863,7 +1863,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const animal=game.raid?.animals.find(row=>row.id===actorId);
     const worker=prepared.home&&animal?nativeRaidFlightMember(game,animal):null;
     const home=worker&&nativeHomeRouteExecution(worker.id);
-    if(prepared.home&&(!prepared.approach||!home||home.arrived||home.executedThrough!==game.elapsed||
+    if(prepared.home&&(!(prepared.approach||prepared.retreat)||!home||home.arrived||home.executedThrough!==game.elapsed||
        !sameNativeHomeRouteAttestation(home.binding,prepared.home)))return null;
     const execution=prepared.strike?nativeAnimalCropStrikeExecution(actorId,{sharedCut:true}):
       nativeAnimalCropRouteExecution(actorId,{sharedCut:true,flightWorker:worker,ruin,pendingRuin});

@@ -149,8 +149,10 @@ export async function recoverRouteAfterRuin(world,proof,at,state=null,{endpoint=
   if(home){
    const civil=witness.members[0],start=home.reference.worldBoundary.effectiveTime;
    assert.equal(civil.relativeTime,floorFloat32(at-start));
-   assert.deepEqual(civil.nativeGate,{gateId:home.gateIds[0],worldBoundary:home.reference.worldBoundary});
-   assert.equal(civil.gateElapsed,start+civil.relativeTime);
+   if(home.gateIds.length){
+    assert.deepEqual(civil.nativeGate,{gateId:home.gateIds[0],worldBoundary:home.reference.worldBoundary});
+    assert.equal(civil.gateElapsed,start+civil.relativeTime);
+   }else assert.equal(civil.nativeGate,undefined);
    const homeRecord=world.records.findLast(row=>row.kind==='home-route'&&row.committed);
    homeRecord.gateGroups=draw.motorGroups;
    homeRecord.homeGroup=draw.homeGroup;
@@ -162,6 +164,7 @@ export async function recoverRouteAfterRuin(world,proof,at,state=null,{endpoint=
    assert(routeRecord);
    routeRecord.cropGroup=draw.group;
    routeRecord.cropBuffer=draw.buffer;
+   routeRecord.cropGraphics=draw;
   }
   await world.attachRecoveredResources(draw);
   world.authority.resumeNativeIntentProduction(hold);

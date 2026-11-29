@@ -89,6 +89,13 @@
       "priorWorldWithoutTypedRuinSha256": "53c5e78bbca7566c51fbbb98a07d6808e0a1116525f9579df5940a5f6396cdd8",
       "typedRuinSha256": "2cd753dc875f047a1719566858b6883607dfe5985281994c2f703de929ccdbf8"
     },
+    "drawReplacement": {
+      "scope": "Actual two-route authority with deterministic Draw and original rhino rig on the acquired cut. Physical device replacement across this paired ruin remains unverified.",
+      "baseline": "The terminal route was null after the ruin even though both bodies were still live.",
+      "beforeGo": "The abandoned packet rejects, the remainder is replayed, and one typed ruin is drawn with both bodies still bound.",
+      "afterGo": "The first replacement frame retains the acquired ruin, original body IDs, execution origins and ages sampled at the recovery time.",
+      "selectedWithOccupiedGateRegressions": {"passed": 5, "failed": 0, "outsideFilter": 27}
+    },
     "nvidia": {
       "strikeAt": 2756.169999998097,
       "centerHpAfterStrike": 125,

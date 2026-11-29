@@ -4,11 +4,13 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
+import {recoverRouteAfterRuin} from './helpers/native-center-ruin-recovery.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {deserialize,serialize,validateSnapshot} from '../src/persistence/snapshots.js';
 import {nativeRaidFlightCheckpointActors} from '../src/simulation/native-raid-flight-checkpoint.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
+import {floorFloat32} from '../src/rendering/float32-time.js';
 import {sameNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 import {sameNativeHomeRouteReference} from '../src/world/native-home-route.js';
 
@@ -317,38 +319,58 @@ async function verifyCanyonRetreatReload(source,uninterrupted){
  }finally{await restored.close();}
 }
 
-test('Canyon center ruin preserves both Retreat26 and Home18 when it precedes the animal exit',async()=>{
+for(const loss of [null,'before GO','after GO'])test(`Canyon center ruin preserves both Retreat26 and Home18 when it precedes the animal exit${loss?' with Draw loss '+loss:''}`,async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/native-canyon-pre-rhino-home.json.gz',import.meta.url))).toString();
- const saved=deserialize(source);
+ const saved=deserialize(source),options=savedNativeAuthorityOptions(source);
+ const terrain={epoch:'canyon-paired-ruin',chunks:options.chunkKeys.map(key=>{
+  const [cx,cz]=key.split(',').map(Number);return {cx,cz,revision:1};
+ })};
  let retreat,ruin,proof;
- const f=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(source),
-  onReady(record){
+ const f=await nativeProductionAuthority(saved,{...options,getTerrainManifest:()=>terrain,
+  onReady(record,{signal}){
    if(record.resources.reference?.purpose==='retreat')return new Promise(release=>{retreat={record,release};});
-   if(record.kind==='center-ruin')return new Promise(release=>{ruin={record,release};});
+   if(record.kind==='center-ruin')return new Promise(release=>{
+    ruin={record,release};signal.addEventListener('abort',release,{once:true});
+   });
   },onCommit(record,receipt){if(record.kind==='center-ruin')proof=receipt.nativeCenterRuin;},
  });
  const events=[];
- let ruinFrame;
+ let ruinFrame,replacement;
  try{
   await untilProduction(f,()=>f.records.some(record=>record.kind==='home-route'&&record.committed));
   let current=f.snapshot();
   for(let step=0;step<700&&!current.result;step++){
-   const pending=f.command({kind:'advance',seconds:current.raid?.animals.length ? .05 : 1,steps:1,nightFastForward:true});
+   const advance={kind:'advance',seconds:current.raid?.animals.length ? .05 : 1,steps:1,nightFastForward:true};
+   let pending=f.command(advance);
    if(pending instanceof Promise){
     let settled=false;
-    pending.finally(()=>{settled=true;}).catch(()=>{});
+    const watch=()=>pending.finally(()=>{settled=true;}).catch(()=>{});
+    watch();
     for(let frame=0;frame<1000&&!settled;frame++){
      await f.present();
      assert.deepEqual(f.faults,[]);
-     assert.deepEqual(f.host.inspect().errors,[]);
+     assert.deepEqual((replacement??f).host.inspect().errors,[]);
      if(ruin?.release){
       const prepared=ruin.record.resources.nativeCenterRuin;
       assert(prepared.home&&prepared.retreat);
-      assert.equal(f.host.inspect().nativeRouteFrame.worldBoundary.ticket,prepared.previous.ticket);
+      assert.equal((replacement??f).host.inspect().nativeRouteFrame.worldBoundary.ticket,prepared.previous.ticket);
       assert(!settled&&!proof&&!ruin.record.committed);
+      if(loss==='before GO'&&!replacement){
+       const abandoned=ruin.record;
+       replacement=await recoverRouteAfterRuin(f,prepared,prepared.boundary.effectiveTime,null,{beforeRuin:true,interrupted:pending});
+       const prefix=await pending;
+       assert(!prefix.events.some(event=>event.type==='StructureRuined'));
+       assert(!abandoned.committed);
+       await assert.rejects(abandoned.packet.presented);
+       events.push(...prefix.events);
+       ruin=null;settled=false;
+       pending=f.command({...advance,seconds:prefix.pendingRuinRecoveryCut.remainingSeconds});
+       watch();
+       continue;
+      }
       ruin.release();ruin.release=null;
      }
-     const submitted=f.host.inspect().nativeRouteFrame;
+     const submitted=(replacement??f).host.inspect().nativeRouteFrame;
      if(proof&&submitted?.worldBoundary.ticket===proof.acquired.ticket)ruinFrame??=submitted;
     }
     assert(settled);
@@ -357,8 +379,21 @@ test('Canyon center ruin preserves both Retreat26 and Home18 when it precedes th
    events.push(...result.events);
    current=JSON.parse(result.snapshot);
    await f.present();
-   const submitted=f.host.inspect().nativeRouteFrame;
+   const submitted=(replacement??f).host.inspect().nativeRouteFrame;
    if(proof&&submitted?.worldBoundary.ticket===proof.acquired.ticket)ruinFrame??=submitted;
+   if(loss==='after GO'&&ruinFrame&&!replacement){
+    replacement=await recoverRouteAfterRuin(f,proof,current.elapsed,current);
+    const recovered=replacement.host.inspect().nativeRouteFrame;
+    assert.deepEqual(recovered.worldBoundary,proof.acquired);
+    assert.equal(recovered.clockElapsed,current.elapsed);
+    for(const role of ['nativeHome','nativeAnimalCrop']){
+     const previous=ruinFrame.bindings.find(row=>row[role]);
+     const restored=recovered.bindings.find(row=>row[role]);
+     assert.equal(restored[role].bodyId,previous[role].bodyId);
+     assert.equal(restored.executionEpoch,previous.executionEpoch);
+     assert.equal(restored.relativeTime,floorFloat32(current.elapsed-previous.executionEpoch));
+    }
+   }
    if(retreat?.release&&current.elapsed>=retreat.record.resources.worldBoundary.effectiveTime+.55){
     retreat.release();retreat.release=null;
    }
@@ -371,9 +406,11 @@ test('Canyon center ruin preserves both Retreat26 and Home18 when it precedes th
   assert.equal(ruined.simulationTime,proof.acquired.effectiveTime);
   assert.equal(ruinFrame.clockElapsed,ruined.simulationTime);
   assert(ruined.simulationTime<end.simulationTime);
-  assert(ruinFrame.bindings.some(row=>sameNativeHomeRouteReference(row.nativeHome,proof.prepared.home.preparedReference)));
-  assert(ruinFrame.bindings.some(row=>sameNativeAnimalCropReference(row.nativeAnimalCrop,proof.prepared.retreat.preparedReference)));
+  const drawnReference=loss==='before GO'?'reference':'preparedReference';
+  assert(ruinFrame.bindings.some(row=>sameNativeHomeRouteReference(row.nativeHome,proof.prepared.home[drawnReference])));
+  assert(ruinFrame.bindings.some(row=>sameNativeAnimalCropReference(row.nativeAnimalCrop,proof.prepared.retreat[drawnReference])));
   assert.equal(current.result,'defeat');
+  assert.equal(!!replacement,!!loss);
   assert.deepEqual(f.faults,[]);
  }finally{retreat?.release?.();ruin?.release?.();await f.close();}
 });
