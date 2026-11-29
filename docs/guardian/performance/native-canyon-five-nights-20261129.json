@@ -52,7 +52,19 @@
     "rejectedChanges": ["retreat budget in the event", "collapse countdown"],
     "checkpointSha256": "d68a556a40d01771c64f00e31887f526b74063d43f8f8fd8c9e47c9b21386af3",
     "uninterruptedSha256": "c435989a1104b656c9c8827c11723fa7f30eefc5c17ec86b4924b291adea68d1",
-    "restoredSha256": "5f2e63c02e7c9635393c9d60144ee912718f52a1dd77013dd5f55af3ad9b3963"
+    "restoredSha256": "5f2e63c02e7c9635393c9d60144ee912718f52a1dd77013dd5f55af3ad9b3963",
+    "nvidia": {
+      "scope": "Cold load from the active Retreat checkpoint using the original actor rigs. Home and Retreat READY are held separately to verify the saved poses and time.",
+      "firstAges": [0, 0],
+      "bodies": [1, 2],
+      "picked": ["worker-12", "animal-13"],
+      "defeatAt": 2752.4257055845915,
+      "animalAbsenceFrame": 110,
+      "remainingHomeAgeAtDefeat": 2.8399999141693115,
+      "drainControlSequence": 7,
+      "replayedHits": 0,
+      "receiptSha256": "9bb8a128a98a93966fb0f2b400d4c18ffda53988613b16edcd91b3dfc8c79ad0"
+    }
   },
   "physicalOrderDiagnostic": {
     "scope": "NVIDIA cold load before the fifth raid. The harness expected departure before ruin and stopped before checking drain. This pass does not validate the typed native ruin or the active Retreat checkpoint on hardware.",
@@ -67,7 +79,7 @@
     "rawReceiptSha256": "69d3ed32445fd632018993c79fb1cfa4ce752eff04682727e5c60b0eddfd1347"
   },
   "pairedRuin": {
-    "scope": "NVIDIA Turing cold load of the fifth-night native Home checkpoint. The harness holds the Retreat READY for 600 ms. It verifies the two retained clocks, the native removal before the animal exit, worker picking, both retirements and Draw drain. The active Retreat checkpoint and a continuous selector run remain unverified on hardware.",
+    "scope": "NVIDIA Turing cold load of the fifth-night native Home checkpoint. The harness holds the Retreat READY for 600 ms. It verifies the two retained clocks, the native removal before the animal exit, worker picking, both retirements and Draw drain. A continuous selector run remains unverified on hardware.",
     "fixtureSHA256": "e87f2d6452a027a2e7dad0104789046ae75695546215dfc74351bd6a08a5249e",
     "deterministicHost": {
       "test": "Canyon center ruin preserves both Retreat26 and Home18 when it precedes the animal exit",

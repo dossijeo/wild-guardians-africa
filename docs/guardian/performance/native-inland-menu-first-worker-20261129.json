@@ -283,7 +283,19 @@
       "centerHpAtFailure": 265,
       "scope": "The retirement signal was observed and the request passed source and roster. Its remaining wait was frame settlement. Packet-level clock instrumentation covered the first night and second hiring, so the exact late pending frame and its rejecting operand remain unproven. The later recovery fault followed authority failure."
     },
-    "receiptSHA256": "fc209b55e528278f695a69b4f8972d3c0b8475f4721fccb71a5152bd1dcdf8c0"
+    "receiptSHA256": "fc209b55e528278f695a69b4f8972d3c0b8475f4721fccb71a5152bd1dcdf8c0",
+    "fourthNightColdContrast": {
+      "revision": "a3cb234ee0402aac508f85b07e3d5760d53eaac2",
+      "scope": "NVIDIA cold load from the public fourth-night Home checkpoint in a new authority epoch. This pass does not reproduce the long selector-run timeout.",
+      "fourDistinctHits": true,
+      "retreatAbsenceFrame": 411,
+      "dawnAt": 2399.999999998749,
+      "traceFrames": 301,
+      "maxAdmissionToFirstSubmitMs": 87.8,
+      "maxWaitFrame": 303,
+      "drainControlSequence": 25,
+      "receiptSHA256": "2136bd061a86ebbae9103ba55a9df0e7c17f3bac8d588f8b61c17b515de509b8"
+    }
   },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
