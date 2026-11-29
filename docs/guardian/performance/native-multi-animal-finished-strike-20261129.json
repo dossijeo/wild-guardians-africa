@@ -1421,7 +1421,7 @@
         }
       },
       "sharedRuinWithPendingRetreats": {
-        "scope": "The shared ruin now carries pending retreat identities alongside its acquired clocks. The 453 HP CPU run still uses the private prior approach and collision replans and a controlled ordinary replacement, with production authority, the wire codec and a deterministic Draw queue. GPU scene and public recovery of this mixed cut remain open.",
+        "scope": "The shared ruin carries pending retreat identities alongside its acquired clocks. The 453 HP CPU run uses the private prior approach and collision replans and a controlled ordinary replacement, with production authority, the wire codec and a deterministic Draw queue. The v2 public cold reload is covered below. Terminal Draw replacement and GPU scene validation at this mixed cut remain open.",
         "preparedAt": 155.4200000000057,
         "ruinedAt": 155.4400000000057,
         "drawSequence": 45,
@@ -1451,6 +1451,37 @@
             "mixed-ruin-public-reload.json": "01c30d6c25d16db1e7fa6ae57407374a1bc9c023c1f1e0a94603a99e2fab8d9f",
             "shared-collapse-ruin-mixed-public-save-453.log": "0016ad942032a4cd7bceb4bbcf2618feb62ca6e29646491921a67553d29d26fd",
             "mixed-ruin-public-reload-canonical.log": "a8de1a75ea9ba075c8c4933a47f1aaa16e34398176e1a4e1fb0cfab85592c6d9"
+          }
+        },
+        "publicReloadV2": {
+          "scope": "Public v2 checkpoint produced by the 453 HP control. The cold run uses the published standalone WASM with the legacy qualification widened only for this early collapse and the production authority with deterministic Draw. The focused regression also exercises an in-scope wave without the qualification loader.",
+          "version": 2,
+          "savedAt": 155.4400000000057,
+          "reacquiredAtSavedTimeAndPose": [64, 66, 68, 69],
+          "firstAdvance": 155.6400000000058,
+          "stationaryAtFirstAdvance": [65, 67],
+          "pendingAdmissions": [{"actor": 65, "at": 181.6400000000191}, {"actor": 67, "at": 182.04000000001932}],
+          "pendingAdmissionAtExactSavedPose": true,
+          "departures": [66, 69, 64, 68, 67, 65],
+          "raidEndedAt": 236.68000000004727,
+          "finalDrawBindings": 0,
+          "finalPolygons": 0,
+          "additionalHitsOrRuins": 0,
+          "regression": {
+            "wavePassed": 2,
+            "corePassed": 45,
+            "coreFailed": 1,
+            "preexistingFailure": "The queued harvest invalidation test reports Native recovery clock not scheduled on both d81ac9e71 and the candidate."
+          },
+          "evidenceSHA256": {
+            "mixed-ruin-public-v2-after.json": "4d7d31cb70653ffa6e9b48f8ac8ebfc8d57a709f198b1a9bb558e4e5b2567a53",
+            "mixed-ruin-public-v2-reload.json": "f628a62dcccb976144e00700cb58c574c438cd34a046ef10743506266dd1a8ce",
+            "shared-collapse-ruin-mixed-public-v2-save-453.log": "7c8145e30d50070bbfefe974aa7d3c10407668baaf5af5e8fa9b6e57942c00d9",
+            "mixed-ruin-public-v2-reload-canonical.log": "860d43d1958e6cc60eceab615ea09b6e9a31123bfd2251ff524c1e4ba0bab918",
+            "check-mixed-ruin-v2-reload.mjs": "9fd7812faa904fd5140eca0241911e1e1579324f6c6216a3efad42e695619ee0",
+            "v2-wave-final.tap": "09dcc75078e9c67eba6377bae27b0b28902405219217fa44a37a1fe907dd7f9b",
+            "v2-core-serial.tap": "5dc902bb5b28836e0544c4cddfef4530079d08f7deeb1d05604df166ca683789",
+            "v2-harvest-head.tap": "ebd98c8a191bb2f4e4a7a7edd1fc71db746d3fbd2eec1f2eccea776acb1c2012"
           }
         },
         "evidenceSHA256": {

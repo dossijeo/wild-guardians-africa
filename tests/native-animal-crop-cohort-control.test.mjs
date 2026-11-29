@@ -8,6 +8,7 @@ import {MessageChannel} from 'node:worker_threads';
 import {gunzipSync} from 'node:zlib';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
+import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from '../src/simulation/native-crop-wave-checkpoint.js';
 import {savedRaidStrike} from '../src/simulation/raids.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
@@ -355,14 +356,73 @@ for(const [name,initialHp,expectedHits,omitPeer] of [
   if(!omitPeer&&!unspent)await verifySharedRuinReload(disk,step);
   if(unspent){
     assert.deepEqual([...ruinCheckpoints.keys()],['collapsing','ruined']);
-    for(const saved of ruinCheckpoints.values())await verifySharedRetreatCheckpoint(t,saved,step);
     const collapsing=ruinCheckpoints.get('collapsing');
+    const ruined=ruinCheckpoints.get('ruined');
+    await verifySharedRetreatCheckpoint(t,collapsing,step);
+    const restoredOwners=await verifySharedRetreatCheckpoint(t,ruined,step);
+    await verifySharedPendingRetreatCheckpoint(t,ruined,step,restoredOwners.at(-1));
     const coincident=coincidentRetreatCheckpoint(collapsing);
     await verifySharedRetreatCheckpoint(t,coincident,step,{coincidentActor:'animal-67'});
     await verifySharedRuinTerminalLoss(t,collapsing,step);
     await verifySharedRuinTerminalLossAfterGo(t,coincident,step);
   }
 });
+
+async function verifySharedPendingRetreatCheckpoint(t,disk,step,waiting){
+  const state=deserialize(disk),old=state.workerNativeAuthorityCheckpoint.cropWave;
+  const checkpoint=nativeCropWaveCheckpoint(state,new Set([waiting]));
+  assert.equal(checkpoint.version,2);
+  assert.deepEqual(checkpoint.pendingRetreats,[waiting]);
+  assert.deepEqual(checkpoint.actors,old.actors);
+  assert.equal(validateNativeCropWaveCheckpoint(old,state),old);
+  for(const pendingRetreats of [[],[waiting,waiting],['animal-999999']])
+    assert.throws(()=>validateNativeCropWaveCheckpoint({...checkpoint,pendingRetreats},state),/Invalid pending wave retreat/);
+  assert.throws(()=>validateNativeCropWaveCheckpoint({...checkpoint,version:1},state),/Invalid pending wave retreat/);
+  state.workerNativeAuthorityCheckpoint.cropWave=checkpoint;
+  const source=serialize(state);
+  const run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(source),attach:false,drawCropCohort:true});
+  const withoutSnapshot={publish:false};
+  const pose=animal=>[animal.x,animal.z,animal.heading,animal.motionPhase];
+  const held=state.raid.animals.find(animal=>animal.id===waiting);
+  try{
+    // A save at the first cold publication must still require all the programs
+    // acquired in the original save, even though they have fresh requests now.
+    const again=run.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+    assert.deepEqual(again.nativeAuthorityCheckpoint.cropWave,checkpoint);
+    await run.attach();
+    const acquired=new Set();
+    for(let i=1;i<old.actors.length;i++){
+      const cut=await withDraw(run,run.command(step),withoutSnapshot);
+      assert.equal(cut.elapsed,checkpoint.at);
+      assert.equal(cut.stepsExecuted,0);
+      const actor='animal-'+cut.centerMotionPublication.actorId;
+      assert.notEqual(actor,waiting);
+      acquired.add(actor);
+    }
+    assert.deepEqual([...acquired].sort(),old.actors.map(row=>row.id).filter(id=>id!==waiting).sort());
+    assert(!run.records.some(row=>'animal-'+row.resources.reference?.actorId===waiting));
+    let resumed=await withDraw(run,run.command(step),withoutSnapshot);
+    assert(resumed.elapsed>checkpoint.at);
+    assert.deepEqual(pose(JSON.parse(resumed.snapshot).raid.animals.find(animal=>animal.id===waiting)),pose(held));
+    const departures=[];
+    for(let i=0;i<600;i++){
+      assert(!resumed.events.some(({type})=>['StructureHit','StructureRuined','AnimalLogicalHit'].includes(type)));
+      departures.push(...resumed.presentationJournal.filter(({kind})=>kind==='animalGone').map(({actorId})=>actorId));
+      if(!JSON.parse(resumed.snapshot).raid)break;
+      for(const key of resumed.residency.missing)await run.command({kind:'addChunk',key});
+      await run.present();
+      await new Promise(resolve=>setImmediate(resolve));
+      resumed=await withDraw(run,run.command(step),withoutSnapshot);
+    }
+    assert.deepEqual(departures.sort(),old.actors.map(({id})=>id).sort());
+    const late=run.records.find(row=>row.committed&&'animal-'+row.cropBinding?.reference.actorId===waiting);
+    assert(late?.cropBinding.reference.worldBoundary.effectiveTime>checkpoint.at);
+    assert.deepEqual([late.cropBinding.reference.x,late.cropBinding.reference.z,late.cropBinding.reference.yaw,late.cropBinding.reference.phase],pose(held));
+    assert.equal((await late.packet.presented).nativeSubmission.elapsed,late.cropBinding.reference.worldBoundary.effectiveTime);
+    assert.deepEqual(run.faults,[]);
+    t.diagnostic(JSON.stringify({pending:waiting,at:checkpoint.at,acquiredAt:late.cropBinding.reference.worldBoundary.effectiveTime,departures}));
+  }finally{await run.close();}
+}
 
 function coincidentRetreatCheckpoint(disk){
   const state=deserialize(disk),actor=state.raid.animals.find(row=>row.id==='animal-67');
@@ -612,6 +672,7 @@ async function verifySharedRetreatCheckpoint(t,disk,step,{coincidentActor=null}=
     assert.deepEqual(run.errors,[]);
     assert.deepEqual(run.faults,[]);
     t.diagnostic(JSON.stringify({restored:center.status,at,admissions:cuts.length,ruins:ruins.map(row=>row.simulationTime),departures:gone.length}));
+    return acquired.map(row=>'animal-'+row.cropBinding.reference.actorId);
   }finally{release?.();await run.close();}
 }
 

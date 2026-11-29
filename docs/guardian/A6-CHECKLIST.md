@@ -1492,7 +1492,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   La ruina puede conservar cuatro retiradas adquiridas y dos solicitudes
   pendientes en el mismo subpaso. El control CPU, con los relevos previos
   del prototipo, muestra la ruina y las ocho salidas. Draw veta la omisión
-  de un cuerpo pendiente. Quedan recuperación y prueba física de este corte.
+  de un cuerpo pendiente. Al volver a cargar el checkpoint público v2 en
+  CPU, se readmiten las cuatro rutas adquiridas a t155,44. Las otras dos
+  conservan su pose al reanudar el reloj y terminan tras adquirir su ruta.
+  Quedan el reemplazo de Draw y la prueba física de este corte.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
