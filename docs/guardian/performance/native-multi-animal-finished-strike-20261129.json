@@ -1049,6 +1049,52 @@
         "spatial-threaded.mjs": "2acda49c506e863ee2b21c1a2a70fa010a0cb2ffcb8165c0b8b4df55e67b402c"
       }
     },
+    "sharedFinalHitCollapse": {
+      "commit": "d1e6900d799bc72f1c9e94ff7a2589b159d755b8",
+      "scope": "Qualified live eight-animal Sabana wave when the center can survive every possible sequence until the last unspent blow. Standing applicants and endpoint arrivals at the exact removal cut are outside this qualification. The kind4 proposal retains the original native proof for every acquired retreat in the cohort.",
+      "initialCenterHp": 558,
+      "deterministic": {"lastHitAt": 239.16000000004854, "ruinAt": 242.36000000005018, "ticket": 217, "frame": 110, "actorsAndBodies": [[66, 4], [69, 7], [70, 8]], "omittedRetreatClockRejectedBeforeGo": true, "duplicateRetreatProofRejected": true, "uniqueHits": 21, "departures": 8, "endedAt": 297.74000000001917},
+      "physicalLiveWave": {
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "lastHitAt": 329.49999999996135,
+        "preparedAt": 332.68999999995845,
+        "ruinAt": 332.69999999995844,
+        "polygon": 1,
+        "ticket": 116,
+        "frame": 1402,
+        "retreatClocks": [{"actorId": 69, "bodyId": 7, "epoch": 283.8000000000029}, {"actorId": 70, "bodyId": 8, "epoch": 330.24999999996066}],
+        "uniqueHits": 21,
+        "departures": 8,
+        "centerHp": 0,
+        "endedAt": 388.5899999999076,
+        "absenceFrame": 1773,
+        "drained": true,
+        "errors": 0
+      },
+      "publicReload": {
+        "savedAt": 234.6000000000462,
+        "savedCenterHp": 138,
+        "savedStrike": "attack-202",
+        "actors": [66, 69, 70],
+        "deterministic": {"lastHitAt": 240.36000000004915, "ruinAt": 243.5600000000508, "actorsAndBodies": [[66, 1], [69, 2], [70, 3]], "uniqueHitsAfterReload": 1, "departures": 3, "endedAt": 298.9400000000181},
+        "physical": {"restoredFirstFrames": [80, 82, 84], "restoredFirstAges": [0, 0, 0], "lastHitAt": 244.2500000000484, "ruinAt": 247.45000000004913, "ruinFrame": 118, "ruinTicket": 9, "actorsAndBodies": [[66, 1], [69, 2], [70, 3]], "retreatEpochs": [236.10000000004655, 236.95000000004674, 245.85000000004877], "uniqueHitsAfterReload": 1, "departures": 3, "absenceFrame": 460, "endedAt": 304.1900000000073, "drained": true, "errors": 0},
+        "clockHeldHarness": "The alternate harness held the runtime clock after the first draw. It timed out before the remaining two programs acquired."
+      },
+      "regression": {"directed": 2, "related": 54, "failed": 0},
+      "evidenceSHA256": {
+        "shared-collapse-final.tap": "c24a6f3779cd41c7c99e7edd5f0395c6d7159e5c82a037b47c2980d340400bdb",
+        "shared-collapse-regression.tap": "72c9b882e31c3fb1cb791ab980944899b13961aabd0771a9ebfea965a8d679df",
+        "shared-collapse-nvidia.json": "7720597dec9b624dbf0e2813be7b00f60feda0874977a31f127d838787312a51",
+        "shared-collapse-cold-cpu.json": "527ab5a5a309f7337d930685653c450b8bf7282a29a835d825450d7d2d79e379",
+        "shared-collapse-pre-hit-public.json": "f0c8e02f984be55b2cc2b7090ef3e2bca84b989af44ddc42effb992deff02c43",
+        "shared-collapse-cold-nvidia.json": "ba6702272ec020eaccf9352da153cedd5bd0b1e290bb7be79bc755c426e663c8",
+        "shared-collapse-cold-free-nvidia.json": "63e4b0683c80623bcfdfb5c704a2505a9ca2d118dc09b98552a5a1c403335df8",
+        "spatial-savanna.wasm": "b5557c9d38a45bfbfaceaf02ce5b59617be6c04aed16b4ce750957f2dba1f865",
+        "spatial-threaded.wasm": "9c06d834abe79b6fab8a9f750cf813716fda3c0b6236967bf0343a2014f96a24",
+        "spatial-threaded.mjs": "def6e9607496a252d28fdd2a27dadb4df59e9bbbfcbdc61f85adc744453c940c"
+      }
+    },
+    "firstReadyTerminalNegative": {"elapsed": 0.4000000000000001, "pendingApproaches": 5, "waitingBodies": 3, "acquired": 0, "oldDrawRetired": true, "recoveryCutAvailable": false, "tapSha256": "1bc5ee48a3de08ae7d6b7628fc43e34e96f8ce7714c5adb15f87dbd4e8a10d6a"},
     "sharedCollapseCounterexample": {
       "scope": "The same eight-animal Sabana fixture, with no crops and a center starting at 558 HP. The admission-only probe changes the predicate in an isolated loader.",
       "ordinaryGame": {"hits": 21, "collapseAt": 154.90000000000543, "ruinAt": 158.10000000000707, "retreatsAtRuin": [68, 69, 70], "raidEndedAt": 215.18000000003627},
@@ -1060,7 +1106,7 @@
       }
     },
     "terrainProof": "Both otherwise inaccessible stationary center sites are dry. The continuous proof bounds the terrain on the box enclosing each swept disc against the wet-ground threshold. The filtered sector search uses the same native predicate for alternative legs. A separate wet river point still cannot acquire a route.",
-    "open": ["Collapse during a shared attack", "Terminal Draw recovery before any wave member acquires a program", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
+    "open": ["Shared collapse before the last blow, coincident route arrivals, and recovery during the removal mutation", "Terminal Draw recovery before any wave member acquires a program", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
     "evidenceSHA256": {
       "center-wave-before.tap": "65bd709c4466cca82ac0249f0e12dd56c6f40b715ab6bfe9e720bf29e978198a",
       "center-wave-static.json": "c6784fb554cb8c3ecb8f13df1e5bff84e5b638849d74726617a1282c1e52f2f7",
