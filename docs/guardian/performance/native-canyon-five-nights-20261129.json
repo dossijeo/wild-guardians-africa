@@ -131,6 +131,30 @@
         "homeProgramEnd": 2757.7106158031893,
         "receiptSha256": "f9cbcffc464cc5c226c7c245d5ef313c49a6e607061b8c6affca4e80b627e610"
       },
+      "homeEndpointOrderControl": {
+        "scope": "Game, WASM and production Host with a deterministic GPU queue. The existing Canyon fifth-night fixture is unchanged. The control delays the first center approach admission by game time and holds the first Home19 READY until the ruin operation is quiescing. The physical failure did not capture the corresponding Home19 transaction.",
+        "home18ProgramEnd": 2758.5463213896983,
+        "ruinFirst": {
+          "firstImpact": 2755.1557055846015,
+          "ruinReady": 2758.335705584613,
+          "ruinAt": 2758.355705584613,
+          "home19Ready": 2758.585705584614,
+          "tapeSha256": "5c7fd356ef8c639a966cde49c15f470780619ca147bd09795e3f6647d657d07d"
+        },
+        "arrivalChangesSourceWhileQuiescing": {
+          "firstImpact": 2755.4057055846024,
+          "home19Ready": 2758.585705584614,
+          "publicationAtRelease": 439,
+          "activeProducerAtRelease": "home-arrival",
+          "error": "Native center ruin source changed",
+          "tapeSha256": "86a5cdb48bec2b149ab9415079b523fa663e8b15110c8ab326f885c4359877c5"
+        },
+        "home18EndsWithinRuinSubstep": {
+          "firstImpact": 2755.355705584602,
+          "error": "Invalid center removal Home owner",
+          "tapeSha256": "ea5d0ff0eacde16cd4be5b73554a6f66726ff91495f8cd4ada1370608758c99f"
+        }
+      },
       "nvidiaAfterGo": {
         "worldTicket": 11,
         "ruinAt": 2759.5699999981093,
