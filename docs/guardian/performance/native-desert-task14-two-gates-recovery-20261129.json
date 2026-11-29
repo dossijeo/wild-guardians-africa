@@ -1,0 +1,70 @@
+{
+  "revision": "f0d2059fc3a6aee0236d6575ed617d7da261e829",
+  "hardware": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "scope": "Loaded Desert 983 regression scenario, one worker, explicit native lifecycle, real GPU device destruction. QA uses 50ms Hosted pulses and requests the normal publication after each stationary startup GO.",
+  "bootstrap": [
+    {
+      "ticket": 2,
+      "sequence": 3
+    },
+    {
+      "ticket": 4,
+      "sequence": 4
+    }
+  ],
+  "loss": {
+    "retired": true,
+    "oldDraw": 42,
+    "heldPublication": 39,
+    "at": 10.49999999999999,
+    "ticket": 6
+  },
+  "replacement": {
+    "frame": 1,
+    "worker": "worker-900011",
+    "body": 1,
+    "routeHandle": {
+      "authorityEpoch": "da5920b0-2ee7-4f1f-afbc-bf1cf32bf9ca/1",
+      "session": 1,
+      "slot": 0,
+      "generation": 3
+    },
+    "age": 0.09999999403953552,
+    "epoch": 10.399999999999991,
+    "gates": [
+      {
+        "id": "structure-1000000",
+        "openingAtLoss": 0.16666666666666313,
+        "submittedTime": 10.499999994039527
+      },
+      {
+        "id": "structure-1000001",
+        "openingAtLoss": 0,
+        "submittedTime": 10.499999994039527
+      }
+    ],
+    "picked": "worker-900011"
+  },
+  "delivery": {
+    "at": 30.950000000000085,
+    "crate": "crate-1000004",
+    "credit": {
+      "n": "14",
+      "d": "1"
+    },
+    "draw": 731
+  },
+  "drain": {
+    "replacement": true
+  },
+  "errors": [],
+  "evidence": {
+    "raw": "native-desert-moving-task14-two-gates-recovery-20261129-delivery-extended.json",
+    "rawSha256": "de618708a12c1c6b95692f917bf43d9559e2ec9a299b91431b12d9b85892ed6d",
+    "inputSha256": "83ef378fb3271aaf929561c355e0a9c4d97956829979b2e828192bf0e5d745f7",
+    "harnessSha256": "9a0465bedfe089cb7b80df9d2aa2e9627cc67cb6666f82a5a549bea2f493d7af"
+  }
+}
