@@ -112,6 +112,53 @@ test('a failed transport attachment and its explicit retry preserve the same nat
  }finally{receiver?.dispose();channel.port1.close();channel.port2.close();await f.dispose();}
 });
 
-test('a real queued harvest invalidation drains its cancelled resource callback before checkpoint renewal',async()=>{
- const f=await nativeRecoveryHost({holdPreparation:true,withHarvestTarget:true});try{await untilNativeRecovery(()=>f.native.records[0]?.packet,()=>f.pump());const losing=begin(f);await f.send({kind:'command',id:24,command:{kind:'harvest',id:'native-recovery-harvest',targetId:f.targetId}});await f.send({kind:'command',id:25,command:{kind:'resume',reason:'menu'}});await f.tick();await f.pump();await turn();assert.equal(f.messages.some(m=>m.kind==='visualRecoveryFailed'&&m.id===30),false);assert.equal(f.native.authority.nativeResourcePreparationStatus().phase,'running');assert.equal(f.messages.some(m=>m.kind==='visualRecoveryLost'),false);f.releasePreparation();await drive(f,losing);assert(f.messages.some(m=>m.kind==='visualRecoveryLost'&&m.id===30));assert.equal(f.native.authority.nativeResourcePreparationStatus().phase,'running');assert.equal(f.native.records[0].committed,false);assert.equal(f.native.records[0].aborted,true);assert.deepEqual(f.native.faults,[]);}finally{await f.dispose();}
+test('live checkpoint renewal waits for the callback invalidated by a real harvest',async()=>{
+ const f=await nativeRecoveryHost({holdPreparation:true,withHarvestTarget:true});
+ try{
+  await untilNativeRecovery(()=>f.native.records[0]?.packet,()=>f.pump());
+  const renewing=begin(f,'prepareVisualRecovery');
+  await f.send({kind:'command',id:24,command:{kind:'harvest',id:'native-recovery-harvest',targetId:f.targetId}});
+  const harvest=f.messages.find(m=>m.kind==='commandResult'&&m.id===24);
+  assert(harvest);
+  await f.send({kind:'command',id:25,command:{kind:'resume',reason:'menu'}});
+  await f.tick();await f.pump();
+  assert.equal(f.native.authority.nativeIntentProductionStatus().last?.status,'cancelled');
+  assert.equal(f.messages.some(m=>m.kind==='visualRecoveryPrepared'&&m.id===30),false);
+  assert.equal(f.native.authority.nativeResourcePreparationStatus().phase,'running');
+  f.releasePreparation();
+  await drive(f,renewing);
+  const renewed=f.messages.find(m=>m.kind==='visualRecoveryPrepared'&&m.id===30);
+  assert(renewed?.checkpoint.sequence>harvest.sequence);
+  assert.equal(f.messages.some(m=>m.kind==='visualRecoveryLost'||m.kind==='visualRecoveryFailed'&&m.id===30),false);
+  assert.equal(f.native.authority.nativeResourcePreparationStatus().phase,'running');
+  assert.equal(f.native.records[0].committed,false);
+  assert.equal(f.native.records[0].aborted,true);
+  assert.deepEqual(f.native.faults,[]);
+ }finally{await f.dispose();}
+});
+
+test('a terminal loss request holds queued harvest and clock commands until cancellation releases the native hold',async()=>{
+ const f=await nativeRecoveryHost({holdPreparation:true,withHarvestTarget:true});
+ try{
+  await untilNativeRecovery(()=>f.native.records[0]?.packet,()=>f.pump());
+  const losing=begin(f),source=f.runtime.status().confirmedSequence;
+  const harvest=f.send({kind:'command',id:24,command:{kind:'harvest',id:'native-recovery-harvest',targetId:f.targetId}});
+  const resume=f.send({kind:'command',id:25,command:{kind:'resume',reason:'menu'}});
+  await f.tick();await f.pump();
+  assert.equal(f.runtime.status().confirmedSequence,source);
+  assert(!f.commands.some(command=>command.sequence>source));
+  assert(!f.messages.some(message=>[24,25].includes(message.id)));
+  assert.equal(f.native.records[0].committed,false);
+  const cancelling=f.send({kind:'cancelNativeRecoveryPreparation',id:30});
+  f.releasePreparation();
+  await untilNativeRecovery(()=>f.controls.some(control=>control.kind==='resume'),()=>f.pump());
+  await Promise.all([losing,cancelling,harvest,resume]);
+  assert(!f.messages.some(message=>message.kind==='visualRecoveryLost'));
+  const commands=f.commands.filter(command=>['harvest','resume'].includes(command.kind));
+  assert.deepEqual(commands.map(command=>command.kind),['harvest','resume']);
+  assert(commands[0].sequence<commands[1].sequence);
+  assert.deepEqual(f.messages.filter(message=>message.kind==='commandResult'&&[24,25].includes(message.id))
+   .map(({id,sequence})=>[id,sequence]),[[24,commands[0].sequence],[25,commands[1].sequence]]);
+  assert.deepEqual(f.native.faults,[]);
+ }finally{await f.dispose();}
 });
