@@ -1345,9 +1345,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   primera admisión ya recibe prioridad durante su preparación. Surface
   vuelve a capturar cuando se retira su par bajo un ticket posterior de la
   misma oleada. NVIDIA completó el corte sin esperar a vaciar la cola
-  inicial, con 28 paquetes revocados recuperados y drenaje. Quedan el
-  guardado público, la sustitución de Draw, la admisión desde el nacimiento
-  y los controles integrados de picking y cadencia.
+  inicial, con 28 paquetes revocados recuperados y drenaje. El guardado
+  público acepta los cortes con checkpoint nativo y censo completo de la
+  oleada. IndexedDB conservó Strike27, cuatro retiradas y tres marchas.
+  En una nueva época sin activador de pruebas, NVIDIA presentó 25
+  adquisiciones desde sus orígenes, un solo efecto del golpe guardado,
+  nueve golpes en total, ocho salidas y el drenaje de ambos consumidores.
+  Quedan los cortes sin censo restituible, la sustitución de Draw durante
+  la oleada, la admisión desde el nacimiento y los controles integrados
+  de picking y cadencia.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

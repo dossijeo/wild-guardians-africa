@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createWorkerSaveCoordinator} from '../src/persistence/worker-save.js';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {readFileSync} from 'node:fs';
 import {MessageChannel} from 'node:worker_threads';
@@ -58,8 +59,10 @@ test('authority moves the saved Sabana wave only after each actor acquires Draw'
       if(animal.id===first)assert(animal.motionPhase>saved.motionPhase);
       else assert.deepEqual(poses([animal]),poses([saved]));
     }
+    assert.equal(run.command({kind:'snapshot'}).saveAvailable,false,'the wave requires the native snapshot policy');
     const checkpoint=run.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
-    assert.equal(checkpoint.saveAvailable,false,'a moving wave must not advertise a restorable public checkpoint');
+    assert.equal(checkpoint.saveAvailable,true);
+    assert.equal(checkpoint.nativeAuthorityCheckpoint.cropWave.actors.length,8);
     assert.deepEqual(run.faults,[]);
   }finally{deliver?.();await run.close();}
 });
@@ -109,15 +112,20 @@ test('the saved Sabana wave presents concurrent routes and finishes all eight an
         sim.elapsed<cropBinding.reference.endTime));
       const cut=striking&&travelling?(leaving?'strike-route-retreat':'strike-route'):null;
       if(cut&&!checkpointCuts.has(cut)){
-        let checkpoint,wrote=false;
+        let checkpoint,persisted;
         const save=createWorkerSaveCoordinator({
           runtime:{async submit(command){checkpoint=await withDraw(run,run.command(command));return checkpoint;}},
-          repository:{async save(){wrote=true;}},slotId:'wave-control',checkpointPolicy:{nativeAuthority:true}
+          repository:{async save(value){persisted=serialize(value);}},slotId:state.slotId,checkpointPolicy:{nativeAuthority:true}
         });
         const gate=await save.request();
-        assert.equal(gate.saved,false);
-        assert.equal(wrote,false);
+        assert.equal(gate.saved,true);
+        assert(persisted,'the worker save coordinator must store the same checkpoint as a public save');
         assert.equal(checkpoint.nativeAuthorityCheckpoint.workerLifecycle,1);
+        assert.throws(()=>prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:false},savedAt:0}),
+          /requires a native checkpoint policy/);
+        const forged=structuredClone(checkpoint);
+        forged.nativeAuthorityCheckpoint.cropWave.actors.find(actor=>actor.mode==='strike').attackId++;
+        assert.throws(()=>prepareWorkerCheckpoint(forged,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0}),/another source/);
         assert(checkpoint.liveSnapshot,'a cohort checkpoint needs its native corridors and a separate live projection');
         const disk=JSON.parse(checkpoint.snapshot),live=JSON.parse(checkpoint.liveSnapshot);
         assert.deepEqual(disk.raid.reservations,live.raid.reservations);
@@ -131,7 +139,7 @@ test('the saved Sabana wave presents concurrent routes and finishes all eight an
           assert.deepEqual(disk.raid.animals.find(animal=>animal.id===leaving.id).path.at(-1),{x:Math.fround(goal.x),z:Math.fround(goal.z)});
         }
         assertColdWaveDeclarations(deserialize(checkpoint.snapshot));
-        checkpointCuts.set(cut,checkpoint);
+        checkpointCuts.set(cut,persisted);
       }
       await run.present();
       draw();
@@ -180,15 +188,12 @@ test('the saved Sabana wave presents concurrent routes and finishes all eight an
     t.diagnostic(JSON.stringify({peak,elapsed:sim.elapsed,actorId,attackId:hit.attackId,nextTarget:next.resources.reference.targetId,
       hits:hits.length,gone:gone.length,admissions:receipts.length,absence:absence.sequence}));
   }finally{await run.close();await frame;}
-  for(const [cut,checkpoint] of checkpointCuts)await assertColdWaveHandoff(t,cut,checkpoint);
+  for(const [cut,snapshot] of checkpointCuts)await assertColdWaveHandoff(t,cut,snapshot);
 });
 
-async function assertColdWaveHandoff(t,cut,checkpoint){
-  const state=deserialize(checkpoint.snapshot);
-  state.workerNativeAuthorityCheckpoint=checkpoint.nativeAuthorityCheckpoint;
-  state.workerRaidWaitBindings=checkpoint.raidWaitBindings;
-  const options=savedNativeAuthorityOptions(serialize(state));
-  const {actors,at}=checkpoint.nativeAuthorityCheckpoint.cropWave;
+async function assertColdWaveHandoff(t,cut,snapshot){
+  const state=deserialize(snapshot),options=savedNativeAuthorityOptions(snapshot);
+  const {actors,at}=state.workerNativeAuthorityCheckpoint.cropWave;
   const saved=actors.find(actor=>actor.mode==='strike');
   const originals=new Map(state.raid.animals.map(animal=>[animal.id,animal]));
   const strike=originals.get(saved.id);
@@ -199,13 +204,16 @@ async function assertColdWaveHandoff(t,cut,checkpoint){
   const wrong=structuredClone(state);
   wrong.workerNativeAuthorityCheckpoint.cropWave.actors.find(actor=>actor.mode==='strike').attackId++;
   assert.throws(()=>savedNativeAuthorityOptions(serialize(wrong)),/another source/);
-  await assert.rejects(nativeProductionAuthority(state,options),/requires qualified cold restoration/);
+  await assert.rejects(nativeProductionAuthority(state,{...options,nativeWorkerLifecycle:false}),/Invalid native worker lifecycle restoration/);
   let release;
-  const run=await nativeProductionAuthority(state,{...options,qualifyAnimalCrop:true,drawCropCohort:true,
+  const run=await nativeProductionAuthority(state,{...options,emptyBeastPhysics:true,drawCropCohort:true,
     onReady:record=>run.records[0]===record?new Promise(resolve=>{release=resolve;}):undefined});
   let frame=null;
   try{
     await untilProduction(run,()=>release);
+    const shield=run.command({kind:'castShield',id:'shield-without-a-cohort-proposal',x:strike.x,z:strike.z});
+    assert.equal(shield.value,false);
+    assert.match(shield.rejection,/necesita preparar la presentación/);
     const held=run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
     assert(held.elapsed>at);
     assert.deepEqual(JSON.parse(held.snapshot).raid.animals,state.raid.animals);

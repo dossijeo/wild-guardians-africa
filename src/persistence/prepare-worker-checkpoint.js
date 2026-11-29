@@ -5,6 +5,7 @@ import {validateRaidWaitBindings} from '../simulation/raid-wait-handoff.js';
 import {nativeEncounterCheckpointActors} from '../simulation/native-encounter-checkpoint.js';
 import {validateRefugeReturnState} from '../world/native-refuge-return.js';
 import {nativeRaidFlightCheckpointActors} from '../simulation/native-raid-flight-checkpoint.js';
+import {validateNativeCropWaveCheckpoint} from '../simulation/native-crop-wave-checkpoint.js';
 
 // This runs next to the storage transaction when an IndexedDB Worker owns
 // persistence. It is also used by the compatibility path on the main thread.
@@ -12,6 +13,8 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
  if(!result||!Number.isSafeInteger(result.sequence)||result.sequence<0||typeof result.saveAvailable!=='boolean'||typeof result.snapshot!=='string')throw TypeError('Invalid worker checkpoint');
  const physical=!result.saveAvailable&&policy.physics&&typeof result.physicsCheckpoint==='string'?result.physicsCheckpoint:null;
  if(!result.saveAvailable&&!physical)return {saved:false,reason:'physics-active',sequence:result.sequence};
+ if(!policy.nativeAuthority&&result.nativeAuthorityCheckpoint?.cropWave!==undefined)
+  throw Error('Native crop wave requires a native checkpoint policy');
  const checkpoint=policy.nativeAuthority?validateNativeAuthorityCheckpoint(result.nativeAuthorityCheckpoint):null;
  const encounterHome=checkpoint?.encounter?.version===2;
  const flight=checkpoint?.raidFlight;
@@ -25,6 +28,10 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
  }
  if(checkpoint?.encounter)nativeEncounterCheckpointActors(state,checkpoint.encounter);
  if(checkpoint?.refugeReturn)validateRefugeReturnState(state,checkpoint.refugeReturn);
+ if(checkpoint?.cropWave){
+  if(physical)throw Error('Native crop wave does not persist beast physics');
+  validateNativeCropWaveCheckpoint(checkpoint.cropWave,state);
+ }
  if(flight){
   const {worker}=nativeRaidFlightCheckpointActors(state,flight);
   const admission=flight.farmStop?'pending-farm-flight-stop':flight.homePending?'pending-raid-flight-resources':'native-home';

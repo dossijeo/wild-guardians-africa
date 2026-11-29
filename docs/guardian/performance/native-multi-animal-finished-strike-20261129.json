@@ -472,7 +472,7 @@
   },
   "waveColdAuthorityAndDraw": {
     "base": "7e767bcd6",
-    "scope": "The qualified worker checkpoint records the wave identity, saved time and modes of its living actors. Cold authority validates those rows against the saved Game and restores the world topology and native census. The fresh Draw baseline has version 2, with a pending request per body and a restored strike tied to the exact saved time. A blocked route lets the producer rotate to another owner without repeating the failed candidate at the same publication. Public save remains gated.",
+    "scope": "The qualified worker checkpoint records the wave identity, saved time and modes of its living actors. Cold authority validates those rows against the saved Game and restores the world topology and native census. The fresh Draw baseline has version 2, with a pending request per body and a restored strike tied to the exact saved time. A blocked route lets the producer rotate to another owner without repeating the failed candidate at the same publication. This stage kept public save gated.",
     "deterministicDraw": [
       {"at": 3438.2999999976105, "savedStrike": "attack-9133", "hitAt": 3439.9499999976165, "hitsAfterLoad": 24, "departures": 8, "restoredRetreats": 0, "endedAt": 3527.199999997934},
       {"at": 3464.6999999977065, "savedStrike": "attack-9172", "hitAt": 3466.5499999977133, "hitsAfterLoad": 13, "departures": 8, "restoredRetreats": 2, "endedAt": 3526.7999999979324}
@@ -550,5 +550,40 @@
       "priority-before.tap": "dae0024206e6d0618d0a46ac40e8fbe00ac2bcd29688f0c6654c8713872ee939"
     }
   },
-  "remaining": "The qualified original wave completes on NVIDIA. Cold mixed-wave readmission completes with a deterministic queue and the cut with four saved retreats completes on NVIDIA with immediate resource attachment. Public disk saves, in-wave Draw replacement, ordinary live admission, full physical picking and integrated cadence qualification remain open."
+  "wavePublicWorkerSave": {
+    "base": "55b47b314",
+    "scope": "A save request must ask for the native checkpoint and return a compatible crop wave marker for that cut. The persistence Worker checks the same census against the saved state before committing IndexedDB. A bare snapshot does not advertise a save, and the store rejects a missing native save policy or a forged attack identity. The declared checkpoint enables ordinary cold import with nativeWorkerLifecycle and no qualifyAnimalCrop option. The mixed wave retains the existing rejection for a Shield command without a prepared owner.",
+    "nvidiaIndexedDb": {
+      "savedAt": 3479.5999999977607,
+      "publicSnapshotSequence": 189,
+      "strikes": 1,
+      "retreats": 4,
+      "approaches": 3,
+      "savedStrike": "attack-9197",
+      "savedRemaining": 3.5083333320908423,
+      "restoredFirstSubmitSequence": 74,
+      "restoredFirstSubmitAt": 3495.2499999978177,
+      "restoredHitAt": 3498.7699999978304,
+      "submissionsAtOrigin": 25,
+      "hitsAfterLoad": 9,
+      "departures": 8,
+      "raidEndedAt": 3603.919999998213,
+      "ordinaryAbsenceDrawSequence": 508,
+      "ordinaryAbsenceBindings": 0,
+      "retainedObsoletePackets": 30,
+      "sourceDrained": true,
+      "replacementDrained": true,
+      "sourceOrPageErrors": 0,
+      "gpuErrors": 0,
+      "scope": "The harness paused after a real Strike27 submit and used createWorkerSaveCoordinator, BrowserSaveRepository and the IndexedDB checkpoint Worker. loadPrepared returned the saved bytes. A new page, authority and Draw started with those bytes, decoded the marker without the qualification flag, and resumed the pause. No scene-wide warm queue wait was used. A previous unpaused attempt reached the stored checkpoint but timed out trying to quiesce a different in-flight proposal during source shutdown. It did not reach the reload stage. The test exercises the public storage and Worker startup path without driving the menu."
+    },
+    "regression": {"passed": 18, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "public-wave-nvidia-paused.json": "203526ed3f3bc9edeb7fb9d49c58a2db3bdb9ca9130ecdbad4f68549791035fd",
+      "public-wave-nvidia-paused.json.source.json": "343a3505f53fe463f2c8fde758d720b18c998a62c035ad377880b04b948c96c3",
+      "public-wave-nvidia.json": "0352c6317659170cab50a2d162b3c3c4cdd82d9ef58729658549f32b0400c2c9",
+      "public-wave-save-final.tap": "eb39eaba62e15204aacf8b007fdab2961b2163b224f4f7bc3a338b590524f688"
+    }
+  },
+  "remaining": "The qualified crop wave completes on NVIDIA, including a public worker save and cold load at a supported cut. Cuts without a restorable census, in-wave Draw replacement, ordinary live admission, full physical picking and integrated cadence qualification remain open."
 }
