@@ -73,18 +73,28 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
  }
  // Only the single admitted raid body owns a crop program. Pending and
  // speculative preparations have no clock coverage.
- let admittedCrop=null,heldCrop=null;
  // Rapier owns the parked actor until its Guardian Retreat is ready. There
  // is no draw lease here, but historical playback must leave the rig alone.
  function hasNativeCropOwner(){
-  if(admittedCrop||heldCrop)return true;
-  for(const entry of entries.values())if(entry.guardianInterruption?.retreat)return true;
+  for(const entry of entries.values()){
+   if(entry.cropOwner||entry.cropStopOwner||entry.guardianInterruption?.retreat)return true;
+  }
   return false;
  }
- const nativeCropReference=()=>admittedCrop?.proof.reference??null;
+ function nativeCropReference(){
+  // Single-actor consumers must not mistake another animal's grant for theirs.
+  let reference=null;
+  for(const {cropOwner} of entries.values()){
+   if(!cropOwner)continue;
+   if(reference)return null;
+   reference=cropOwner.proof.reference;
+  }
+  return reference;
+ }
  function restoreGuardianInterruption(fall){
   const {pose,reference:route,assignmentSequence,hitAt:at,retreat}=fall,entry=entries.get(pose.actorId);
-  if(closed||!entry||entry.cropOwner||entry.cropPending||entry.guardianInterruption||admittedCrop||heldCrop||
+  if(closed||!entry||entry.cropOwner||entry.cropPending||entry.guardianInterruption||
+     [...entries.values()].some(item=>item.cropOwner||item.cropStopOwner)||
      entry.entity?.magicImpact?.at!==at||!entry.actor?.recoveredGuardianPoseCurrent(pose))
    throw Error('Guardian interruption lost its recovered actor');
   entry.guardianInterruption={route,assignmentSequence,at,retreat};
@@ -104,8 +114,16 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
    (entity.heading??0)===reference.yaw;
  }
  function nativeCropLease(){
-  const ref=nativeCropReference();
-  return ref?{start:ref.worldBoundary.effectiveTime,end:ref.endTime}:null;
+  let lease=null;
+  for(const {cropOwner} of entries.values()){
+   if(!cropOwner)continue;
+   const {worldBoundary,endTime}=cropOwner.proof.reference;
+   if(lease){
+    lease.start=Math.max(lease.start,worldBoundary.effectiveTime);
+    lease.end=Math.max(lease.end,endTime);
+   }else lease={start:worldBoundary.effectiveTime,end:endTime};
+  }
+  return lease;
  }
  function retireCrop(owner){
   const release=()=>{owner.binding.dispose();owner.variant.dispose();owner.motion.dispose();};
@@ -113,7 +131,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
  }
  function releaseCropOwner(entry){
   const owner=entry.cropOwner;if(!owner)return;
-  owner.binding.detach();owner.variant.deactivate();entry.historyNeedsTrace=true;entry.cropOwner=null;admittedCrop=null;entry.motion=null;entry.motionBinding=null;retireCrop(owner);
+  owner.binding.detach();owner.variant.deactivate();entry.historyNeedsTrace=true;entry.cropOwner=null;entry.motion=null;entry.motionBinding=null;retireCrop(owner);
  }
  function prepareCropTerrainRetention(view){
   const parts=[];
@@ -195,7 +213,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
    finalize(){
     if(!approved||!valid()||phaseState!=='attached')throw Error('Shield crop stop was not attached');
     return {retire(){
-     entry.cropOwner=null;admittedCrop=null;entry.cropStopOwner=heldCrop=candidate;
+     entry.cropOwner=null;entry.cropStopOwner=candidate;
      phaseState='retired';retireCrop(previous);
     },notify:onSelectableChange};
    },
@@ -340,8 +358,8 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
       if(!activated||!valid()||!sameNativeAnimalCropReference(recovery?proof.reference:proof.preparedReference,ref)||
          encounterRetreat&&(proof.reference.worldBoundary.effectiveTime!==encounterRetreat.at||proof.assignmentSequence!==encounterRetreat.intent+3))
         throw Error('Animal crop lost its acquired rig');return proof;},
-    finalize(data){owner.proof=part.validateCommit(data);entry.cropOwner=owner;admittedCrop=owner;entry.cropPending=null;entry.guardianInterruption=null;finished=true;signal.removeEventListener('abort',cancel);
-      if(previous)retireCrop(previous);else if(entry.cropStopOwner){const held=entry.cropStopOwner;entry.cropStopOwner=heldCrop=null;retireCrop(held);}
+    finalize(data){owner.proof=part.validateCommit(data);entry.cropOwner=owner;entry.cropPending=null;entry.guardianInterruption=null;finished=true;signal.removeEventListener('abort',cancel);
+      if(previous)retireCrop(previous);else if(entry.cropStopOwner){const held=entry.cropStopOwner;entry.cropStopOwner=null;retireCrop(held);}
       else if(oldBinding||oldMotion){const release=()=>{oldBinding?.dispose();oldMotion?.dispose();};pipelineAdmission.deferRelease(actor.root,release);}
       onSelectableChange();}};
    if(center&&!travel){
@@ -358,7 +376,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   }catch(error){cancel();throw error;}
  }
 
- function remove(id,entry){entry.cropPending?.cancel?.();releaseCropOwner(entry);if(entry.cropStopOwner){retireCrop(entry.cropStopOwner);entry.cropStopOwner=heldCrop=null;entry.motion=null;entry.motionBinding=null;}walkRetries.cancel(id);runRetries.cancel(id);reconciling.delete(entry);entry.motionPreparing?.controller.abort();if(historyRun?.entries.has(id))historyRun.invalid=true;finishTarget(id);onSelectableChange();entries.delete(id);entry.entity=null;entry.controller.abort();releaseRosterMotion(entry,pipelineAdmission);releaseRosterActor(entry.actor,pipelineAdmission);disposePendingRosterActor(entry,pipelineAdmission);}
+ function remove(id,entry){entry.cropPending?.cancel?.();releaseCropOwner(entry);if(entry.cropStopOwner){retireCrop(entry.cropStopOwner);entry.cropStopOwner=null;entry.motion=null;entry.motionBinding=null;}walkRetries.cancel(id);runRetries.cancel(id);reconciling.delete(entry);entry.motionPreparing?.controller.abort();if(historyRun?.entries.has(id))historyRun.invalid=true;finishTarget(id);onSelectableChange();entries.delete(id);entry.entity=null;entry.controller.abort();releaseRosterMotion(entry,pipelineAdmission);releaseRosterActor(entry.actor,pipelineAdmission);disposePendingRosterActor(entry,pipelineAdmission);}
  function sync(){
   if(closed)return;const desired=new Map();for(const entity of state.raid?.animals??[]){if(entity.status==='gone'||onlyActorId!==null&&entity.id!==onlyActorId)continue;if(typeof entity.id!=='string'||!entity.id||desired.has(entity.id))throw Error('Invalid confirmed animal roster');desired.set(entity.id,entity);}
   for(const [id,entry] of entries){const entity=desired.get(id);if(!entity||entity.species!==entry.species){

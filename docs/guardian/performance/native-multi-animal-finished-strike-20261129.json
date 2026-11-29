@@ -201,5 +201,23 @@
       "moving-peer-eight.json": "be1fba4c7518f3e082d784b58bc5b2c603505fbec7942a0602ea9ce35e62486d"
     }
   },
-  "remaining": "Cold restoration of the full eight-animal roster, authorizing multiple actors on the ordinary live authority path, and visual qualification are open. The real eight-animal save is rejected at native lifecycle bootstrap. The private Draw control does not implement the producer, graphical roster or traffic arbitration for the full wave."
+  "cohortRosterOwnership": {
+    "base": "fad9ee7be0fe5deed1f142577ca8cad15d851513",
+    "test": "tests/native-animal-crop-roster.test.mjs",
+    "scope": "Two native Route26 acquisitions from the saved wave with their original warthog rigs and clip banks. Uses the production roster and terrain support with simulated pipeline admission.",
+    "actors": [5065, 5066],
+    "removedActor": 5065,
+    "remainingActor": 5066,
+    "visibleMeshesPerRig": 4,
+    "checks": ["Both rigs retain their own terrain proof.", "The presentation lease covers both admitted route intervals.", "A consumer expecting one reference sees no ambiguous actor.", "The surviving original rig, lease and picking remain current after removal.", "Final removal retires the remaining lease."],
+    "baselineFailed": 1,
+    "focusedPassed": 1,
+    "regressionPassed": 99,
+    "evidenceSHA256": {
+      "tracked-roster-before.tap": "40b1dd2f561e155c6b0156dbd6356b09bb2b7897d472b8271361cbfdad3ab27a",
+      "tracked-roster-after.tap": "97e4389cccded288837f9950d7d87ff161fa4cbec86340c8637c921376154892",
+      "multi-crop-roster-regression.tap": "73e9b41f79d347c435accda2e567c9bf5c8d71f981a6b49ad24fa1359325c0e0"
+    }
+  },
+  "remaining": "Cold restoration of the full eight-animal roster, authorizing multiple actors on the ordinary live authority path, and visual qualification are open. The real eight-animal save is rejected at native lifecycle bootstrap. The private Draw control does not implement the producer or traffic arbitration for the full wave."
 }

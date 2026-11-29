@@ -1277,6 +1277,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   avance, con ambos cuerpos en sus posiciones. Un cruce simultáneo real
   sigue rechazado. Pasaron 37 pruebas. Dos de los ocho animales siguen
   bloqueados al mantener los objetivos originales durante 18 s.
+  El roster conserva ambos permisos gráficos al mantenerlos por actor.
+  Un control con los dos modelos originales comprueba que retirar uno deja al
+  otro con su geometría, reloj y picking. Pasaron 100 pruebas. La autoridad
+  ordinaria aún requiere el relevo completo de la oleada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
