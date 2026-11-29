@@ -134,6 +134,70 @@
       "receiptSHA256": "d22c7ca807290097054755d9310f740be42b45404bf965fef42fe15ef28a660c"
     }
   },
+  "manglaresPaidSelectorFirstRaidCut": {
+    "baseCommit": "3fad002030d2941d77ee7d3c84f7025e2fc87178",
+    "scope": "Fresh Manglares 123 from the application selector in Edge on NVIDIA Turing. The product native profile was used with a paid center, millet and worker. The selector harness did not wait for the startup admission queue before hiring.",
+    "civilian": {
+      "actor": "worker-6",
+      "crop": "plant-3",
+      "firstSubmissions": [
+        {"kind": 14, "body": 1, "ticket": 4, "draw": 64, "age": 0},
+        {"kind": 15, "body": 1, "ticket": 6, "draw": 218, "age": 0}
+      ],
+      "firstWaterAt": 61.450000000002476,
+      "secondWaterAt": 139.90000000000177,
+      "harvestRequestedAt": 201.45000000001576,
+      "crateDeliveredAt": 220.00000000001998,
+      "workerAtRefuge": [56.89417145876975, 11.59110991546882]
+    },
+    "raid": {
+      "animal": "animal-11",
+      "species": "warthog",
+      "spawnAt": 533.5251867440143,
+      "spawnPosition": [98.08286594868544, 44.885291853238414],
+      "body": 2,
+      "purpose": "center"
+    },
+    "route26": {
+      "request": 27,
+      "proposedTicket": 53,
+      "effectiveTime": 533.5701493952133,
+      "requiredPublication": 6967,
+      "receivedRequestMs": 49.14,
+      "firstWait": {
+        "ms": 51.445,
+        "applied": 6904,
+        "received": 6932,
+        "preparedInterval": {"token": 173, "sequence": 6905, "sealed": false, "held": false}
+      },
+      "sourceSlices": [
+        {"from": 6912, "through": 6936, "finishedMs": 4729.595, "wallMs": 98.615},
+        {"from": 6936, "through": 6956, "finishedMs": 5838.155, "wallMs": 68.86},
+        {"from": 6956, "through": 6967, "finishedMs": 6658.065, "wallMs": 54.605}
+      ],
+      "sourceSettledMs": 6652.365,
+      "receivedAtSettlement": 6989,
+      "rosterStartMs": 6754.04,
+      "rosterEndMs": 9487.645,
+      "pipelineStartMs": 9488.225,
+      "authorityTimeoutMs": 10021.045,
+      "pipelineCancellationReplyMs": 10025.595,
+      "ready": false,
+      "go": false,
+      "lastAuthorityElapsed": 539.0701493952083
+    },
+    "ordinaryDrawsInTelemetryWindow": [
+      {"draw": 1144, "ticket": 52, "queuedMs": 5921.67, "postedMs": 6366.44, "receivedMs": 6387.505, "admittedMs": 6557.615, "submittedMs": 6581.755, "acknowledgedMs": 6581.82, "references": 9622, "waitedForResources": false},
+      {"draw": 1145, "ticket": 52, "queuedMs": 6740.475, "postedMs": 6863.005, "receivedMs": 6878.825, "admittedMs": 7101.145, "submittedMs": 7119.62, "acknowledgedMs": 7192.465, "references": 9358, "waitedForResources": false}
+    ],
+    "diagnosticLimit": "Wall times are relative to the Route26 request. The first catch-up slice begins with the historical interval already resolved. The frame telemetry omits elapsed times before 525, so the cause of the preceding wait and the checkpoint status in that period remain undetermined. The preparation timed out before it produced a prepared frame.",
+    "evidenceSha256": {
+      "firstWater": "3c818d065fe9ec5dc9a5dd1a5e9d92d066767bf9232166250a58a02beef1529c",
+      "extended": "894478ddd9eac43a5cb189e61ecf4c6a3327d17e9f21d9f1323c5c9217276ae4",
+      "runConfig": "594d75ee08eddf1b27db45a98268e23e6c4af58cf0eed60f5a08a817ca0c844c",
+      "selectorHarness": "e92470dcd36999ecb6c7fa1fb4d8132a466de102820dfdc1be65fb269401b7b1"
+    }
+  },
   "granCanon": {
     "seed": 712,
     "raidAt": 370.50227023610876,
