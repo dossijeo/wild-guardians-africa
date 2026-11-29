@@ -390,6 +390,32 @@
     "harnessSHA256": "71909d51b8b4a43b037f74a732ccee2c33c182d6b8843bed3c615be103ca5383",
     "remaining": "The continuous selector campaign and sustained cadence still require their own evidence."
   },
+  "continuousSelectorFirstNight": {
+    "revision": "1d700878bfad0c412ded9fdf44d3bfd1f068df0d",
+    "scope": "Gran Rio 712 from the paid selector opening in Edge on NVIDIA Turing. The app selects nativeWorkerLifecycle from local Vite configuration. The QA harness records the causal and transport cut without injecting a clock lag or restoring a checkpoint.",
+    "firstWater": {"eventId": "event-11", "worker": "worker-6", "at": 56.85000000000208, "taskFrame": 57, "actionFrame": 219},
+    "firstNight": {
+      "actor": "animal-11",
+      "hits": [{"attackId": "attack-32", "at": 406.7518161888482}, {"attackId": "attack-35", "at": 423.70181618883277}],
+      "center": "structure-2",
+      "centerHp": 560,
+      "raidEnded": {"eventId": "event-39", "at": 434.7718161888227},
+      "absence": {"sequence": 1241, "clockElapsed": 434.92181618882273, "bindings": 0},
+      "observedThrough": 473.4218161888315
+    },
+    "renderingWorktreeSHA256": {
+      "src/rendering/scene.js": "1cfefd4f86dee90af82300fe6762a29408d798dbb852605f5b30a45493c198da",
+      "src/rendering/character-preload.js": "b1637fb2ed5d0cf0aa12a1ab5eac5923319a0096413071d28376992314be2835",
+      "src/rendering/destruction-native.js": "363ffd6447b051739da75d65a6a2be1431094f0df588361158de83023ceab7b4"
+    },
+    "evidenceSHA256": {
+      "direct-successor-first-night-cut.json": "fdf1faa782720d1eadb08ec47acbeadd8896541f17e4d797d550bdbc604386c9",
+      "native-gran-rio-menu-712-paid-millet-campaign-direct-successor-continuous-first-water.json": "458e96f8f0f0f8316a1b3fd969c0f40370fbed44e3dbb650879c6a7927c44cf0",
+      "native-gran-rio-menu-712-paid-millet-campaign-direct-successor-continuous-run-config.json": "20df690dd25fd048e67de889b5911334b46f9af02c89ce0204bf7478d80b752d",
+      "qualify-inland-menu-campaign-late-probe.mjs": "9cf6a4278b55ededea7998df555951989684bd86b10cc7c1094f6b91410eaaef"
+    },
+    "remaining": "This cut certifies ordinary play past the earlier first-night failure. It lacks the final wire needed to identify whether the same veto recurred and how the frame settled. Later nights, end-of-campaign drain and C4 remain separate."
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",
