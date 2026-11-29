@@ -964,7 +964,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           else if(recovered.encounter)routeControl.installRecoveredEncounterFall(recovered.encounter,recovered.members[0].ref);
           for(const {profile,ref} of recovered.members)
             if(profile.kind===26||profile.kind===27)retainAcquiredCropClock(active,ref);
-          const proveAbsence=recovered.refuge&&(members.length===0||recovered.refugeWorker);
+          const proveAbsence=recovered.refuge&&(members.length===0||recovered.refugeWorker||recovered.ruinRefuge);
           recoveredSubmission={holdId:recovered.holdId,consumerToken:recovered.consumerToken,frameSequence:active.sequence,
             elapsed:recovered.at,...(recovered.grouped?{members}:members[0]),
             ...(ruinMotorSamples?{ruinMotorSamples}:{}),
@@ -1317,12 +1317,16 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     return boundary;
   }
   function requireCenterRuinClocks(packet,bindings,ruin){
-    const home=ruin?.home,gateIds=home?.gateIds??ruin?.retainedGateIds;
-    if(!gateIds)return;
-    const animal=home&&(ruin.retreat??ruin.approach??ruin.strike);
-    const missing=()=>Error(home?'Center ruin lacks its acquired animal, Home or crossing clocks':'Center ruin lacks its acquired motor clocks');
+    const home=ruin?.home,refuge=ruin?.refuge,gateIds=home?.gateIds??ruin?.retainedGateIds;
+    if(!gateIds&&!refuge)return;
+    const animal=(home||refuge)&&(ruin.retreat??ruin.approach??ruin.strike);
+    const missing=()=>Error(home?'Center ruin lacks its acquired animal, Home or crossing clocks':
+      refuge?'Center ruin lacks its acquired animal clock or Home retirement':'Center ruin lacks its acquired motor clocks');
     if(!active||!sameNativeWorldBoundary(frameBoundary(active),ruin.previous))throw missing();
-    const required=b=>b.nativeGate||home&&(b.nativeHome||b.nativeAnimalCrop);
+    if(refuge&&(!routeControl.centerRuinRefugeCurrent(refuge)||
+       includesRecoveredWorkerClock(bindings,refuge.reference.actorId)||
+       includesRecoveredWorkerClock(active.admittedClockBindings,refuge.reference.actorId)))throw missing();
+    const required=b=>b.nativeGate||home&&b.nativeHome||animal&&b.nativeAnimalCrop;
     const retained=new Map(bindings.filter(required).map(b=>[`${b.id}:${b.byteOffset}`,b]));
     const expected=new Set(gateIds),seen=new Set(),gateWorld=home?.preparedReference.worldBoundary??ruin.previous;
     let hasHome=false,hasAnimal=false;
@@ -1351,7 +1355,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       }
       retained.delete(key);
     }
-    if(retained.size||seen.size!==expected.size||home&&(!hasHome||!hasAnimal))throw missing();
+    if(retained.size||seen.size!==expected.size||home&&!hasHome||animal&&!hasAnimal)throw missing();
   }
   function admitClockBindings(packet,preparing=false){
     const preparedBindings=(packet.preparedClockBindings??Array.from(clockBindings.values())).filter(binding=>packet.resourceSnapshot.has(binding.id));
@@ -2565,7 +2569,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 q.holdId!==intentControl.recoveryHold||!nativeConsumerToken||q.consumerToken!==nativeConsumerToken||
                 !worldBoundaryRequired||!message.clock)throw Error('Invalid recovered worker route attachment');
              const grouped=q.version===2,source=recoverySource??copyNativeRecoveryGroup(q,nativeWorldBoundary);
-             if(source.refuge&&source.refuge.retiredSequence>message.sequence)throw Error('Refuge retirement is newer than the control baseline');
+             const ruinRefuge=source.ruin?.prepared.refuge??source.pendingRuin?.refuge,refuge=source.refuge??ruinRefuge;
+             if(refuge&&refuge.retiredSequence>message.sequence)throw Error('Refuge retirement is newer than the control baseline');
              if(source.encounter?.version===2&&source.encounter.impactAt>message.clock.committedThrough)
                throw Error('Encounter impact is newer than the control baseline');
              if(source.encounter?.version===3&&source.encounter.at!==message.clock.committedThrough)
@@ -2586,7 +2591,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                    ordinaryWorkers:source.ordinaryWorkers===true,idleCyclePhase,strikeHome})
              }));
              recovered={holdId:q.holdId,consumerToken:q.consumerToken,grouped,members,at:message.clock.committedThrough,
-               refuge:source.refuge,refugeWorker:source.refuge&&source.ordinaryWorkers?source.members[0].proof:null,
+               refuge,ruinRefuge,refugeWorker:source.refuge&&source.ordinaryWorkers?source.members[0].proof:null,
                encounter:source.encounter,ruinMotors:source.ruinMotors,pendingFlight:source.pendingFlight};
            }
            if(worldBoundaryRequired)publishWorldBoundary();

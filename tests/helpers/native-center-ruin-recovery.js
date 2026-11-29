@@ -6,6 +6,7 @@ import {nativeClockResourceEnd} from '../../src/rendering/native-clock-resource-
 import {sameNativeAnimalCropReference} from '../../src/world/native-animal-crop-resource.js';
 import {copyNativeRecoveryGroup,matchesRecoveredRuinMotorSamples} from '../../src/world/native-worker-route-recovery.js';
 import {createSimulationAuthorityClient} from '../../src/simulation/simulation-authority-client.js';
+import {sameNativeHomeArrivalAttestation} from '../../src/world/native-home-arrival.js';
 
 export async function recoverRouteAfterRuin(world,proof,at,state=null,{endpoint=false,retireFirst=true,beforeRuin=false,interrupted=null,beforeRetiring=null,movingMotors=false}={}){
  const stop=()=>world.authority.quiesceNativeIntentProduction({forLostDraw:endpoint||!!interrupted});
@@ -24,7 +25,7 @@ export async function recoverRouteAfterRuin(world,proof,at,state=null,{endpoint=
   assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/still owns native production/);
  }
  const prepared=beforeRuin?proof:proof.prepared;
- const home=prepared.home,typedBeforeRuin=movingMotors||!!home;
+ const {home,refuge}=prepared,typedBeforeRuin=movingMotors||!!home||!!refuge;
  const source=beforeRuin&&!typedBeforeRuin?proof:prepared.retreat??prepared.approach??prepared.strike;
  const route=await world.authority.terminalWorkerRoute(),ref=source.reference,kind=ref.kind;
  const grouped=!beforeRuin||typedBeforeRuin;
@@ -148,6 +149,11 @@ export async function recoverRouteAfterRuin(world,proof,at,state=null,{endpoint=
   assert(!(rendered instanceof Error),rendered.message);
   const witness=await world.authority.checkHeldDraw(30,hold,route);
   assert(matchesRecoveredRuinMotorSamples(witness.ruinMotorSamples,q.ruinMotors,at));
+  if(refuge){
+   assert(sameNativeHomeArrivalAttestation(witness.refuge,refuge));
+   assert.equal(witness.worldBoundary.ticket,boundary.ticket);
+   assert(!draw.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeHome));
+  }
   const sampledAt=endpoint?nativeClockResourceEnd(epoch,ref.endTime):at;
   const submitted=grouped?witness.members.at(-1):witness;
   assert.equal(submitted.relativeTime,floorFloat32(sampledAt-epoch));
@@ -164,7 +170,7 @@ export async function recoverRouteAfterRuin(world,proof,at,state=null,{endpoint=
    homeRecord.homeGroup=draw.homeGroup;
   }
   rig?.presented(submitted.relativeTime);
-  if(beforeRuin||home){
+  if(beforeRuin||home||refuge){
    const routeRecord=world.records.findLast(row=>row.committed&&row.kind==='animal-crop-route'&&
     sameNativeAnimalCropReference(row.resources.reference,source.preparedReference));
    assert(routeRecord);

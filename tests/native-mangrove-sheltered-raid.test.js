@@ -13,6 +13,7 @@ import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-fr
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {sameNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 import {sameNativeHomeRouteReference} from '../src/world/native-home-route.js';
+import {sameNativeHomeArrivalAttestation} from '../src/world/native-home-arrival.js';
 import {CENTER_COLLAPSE_SECONDS} from '../src/simulation/rules.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 
@@ -325,19 +326,30 @@ async function verifyCanyonRetreatReload(source,uninterrupted){
  }finally{await restored.close();}
 }
 
-for(const [loss,endpoint] of [[null,null],['before GO',null],['after GO',null],
- [null,'crosses'],[null,'waits'],['before GO','waits'],['after GO','crosses']])test(
- `Canyon center ruin preserves both Retreat26 and Home18 when it precedes the animal exit${loss?' with Draw loss '+loss:''}${endpoint?' at Home endpoint '+endpoint:''}`,async()=>{
+for(const [loss,endpoint,foreignRefuge] of [[null,null],['before GO',null],['after GO',null],
+ [null,'crosses'],[null,'waits'],['before GO','waits'],['after GO','crosses'],
+ [null,'retired'],['before GO','retired'],['after GO','retired'],[null,'retired',true]])test(
+ `Canyon center ruin ${foreignRefuge?'rejects a changed Home19 receipt':endpoint==='retired'?'preserves Retreat26 after Home19':'preserves both Retreat26 and Home18 when it precedes the animal exit'}${loss?' with Draw loss '+loss:''}${endpoint&&endpoint!=='retired'?' at Home endpoint '+endpoint:''}`,async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/native-canyon-pre-rhino-home.json.gz',import.meta.url))).toString();
  const saved=deserialize(source),options=savedNativeAuthorityOptions(source);
  const terrain={epoch:'canyon-paired-ruin',chunks:options.chunkKeys.map(key=>{
   const [cx,cz]=key.split(',').map(Number);return {cx,cz,revision:1};
  })};
- let retreat,ruin,proof,homeEnd,strike,arrival;
+ const retired=endpoint==='retired';
+ const collapseOffset=retired?.38:endpoint==='crosses'?.008:.16;
+ let retreat,ruin,proof,homeEnd,strike,arrival,homeRetirement,altered;
  const f=await nativeProductionAuthority(saved,{...options,getTerrainManifest:()=>terrain,
+  onPrepare(record){
+   if(!foreignRefuge||record.kind!=='center-ruin')return;
+   const source=structuredClone(record.resources.nativeCenterRuin);
+   source.refuge.reference.pose.runPhase+=.125;
+   source.refuge.preparedReference.pose.runPhase+=.125;
+   record.preparedCenterRuin=source;
+   altered=record;
+  },
   onReady(record,{signal}){
    if(endpoint&&!strike&&record.kind==='animal-crop-strike'){
-    const go=homeEnd-CENTER_COLLAPSE_SECONDS-record.resources.reference.duration+(endpoint==='crosses'?.008:.16);
+    const go=homeEnd-CENTER_COLLAPSE_SECONDS-record.resources.reference.duration+collapseOffset;
     return new Promise(release=>{strike={record,release,go};});
    }
    if(endpoint==='waits'&&!proof&&!arrival&&record.kind==='home-arrival')return new Promise(release=>{
@@ -349,6 +361,7 @@ for(const [loss,endpoint] of [[null,null],['before GO',null],['after GO',null],
    });
   },onCommit(record,receipt){
    if(record.kind==='center-ruin')proof=receipt.nativeCenterRuin;
+   if(record.kind==='home-arrival')homeRetirement=receipt.nativeHomeArrivalBinding;
    const home=receipt.nativeHomeRouteBinding?.reference;
    if(home?.sourceRequest?.homeFlightSourceSequence)homeEnd=home.endTime;
   },
@@ -381,11 +394,25 @@ for(const [loss,endpoint] of [[null,null],['before GO',null],['after GO',null],
       arrival.release();arrival.release=null;
      }
      assert.deepEqual(f.faults,[]);
-     assert.deepEqual((replacement??f).host.inspect().errors,[]);
+     const consumer=(replacement??f).host.inspect();
+     if(altered&&consumer.failed){
+      assert.equal(consumer.errors.length,1);
+      assert.match(consumer.errors[0],/Center ruin lacks its acquired animal clock or Home retirement/);
+      assert(!proof&&!altered.committed&&!events.some(event=>event.type==='StructureRuined'));
+      assert.deepEqual(consumer.nativeRouteFrame.worldBoundary,homeRetirement.reference.worldBoundary);
+      assert(!consumer.nativeRouteFrame.bindings.some(row=>row.nativeHome));
+      return;
+     }
+     assert.deepEqual(consumer.errors,[]);
      if(ruin?.release){
       const prepared=ruin.record.resources.nativeCenterRuin;
-      assert(prepared.home&&prepared.retreat);
-      assert.equal((replacement??f).host.inspect().nativeRouteFrame.worldBoundary.ticket,prepared.previous.ticket);
+      assert(prepared.retreat);
+      const active=(replacement??f).host.inspect().nativeRouteFrame;
+      assert.equal(active.worldBoundary.ticket,prepared.previous.ticket);
+      if(retired){
+       assert(sameNativeHomeArrivalAttestation(prepared.refuge,homeRetirement));
+       assert(!prepared.home&&!active.bindings.some(row=>row.nativeHome));
+      }else assert(prepared.home);
       assert(!settled&&!proof&&!ruin.record.committed);
       if(loss==='before GO'&&!replacement){
        const abandoned=ruin.record;
@@ -432,7 +459,8 @@ for(const [loss,endpoint] of [[null,null],['before GO',null],['after GO',null],
     const recovered=replacement.host.inspect().nativeRouteFrame;
     assert.deepEqual(recovered.worldBoundary,proof.acquired);
     assert.equal(recovered.clockElapsed,current.elapsed);
-    for(const role of ['nativeHome','nativeAnimalCrop']){
+    if(retired)assert(!recovered.bindings.some(row=>row.nativeHome));
+    for(const role of retired?['nativeAnimalCrop']:['nativeHome','nativeAnimalCrop']){
      const previous=ruinFrame.bindings.find(row=>row[role]);
      const restored=recovered.bindings.find(row=>row[role]);
      assert.equal(restored[role].bodyId,previous[role].bodyId);
@@ -454,9 +482,14 @@ for(const [loss,endpoint] of [[null,null],['before GO',null],['after GO',null],
   assert.equal(ruinFrame.clockElapsed,ruined.simulationTime);
   assert(ruined.simulationTime<end.simulationTime);
   const drawnReference=loss==='before GO'?'reference':'preparedReference';
-  assert(ruinFrame.bindings.some(row=>sameNativeHomeRouteReference(row.nativeHome,proof.prepared.home[drawnReference])));
+  if(retired){
+   assert(!ruinFrame.bindings.some(row=>row.nativeHome));
+   assert(sameNativeHomeArrivalAttestation(proof.prepared.refuge,homeRetirement));
+   assert.equal(f.records.filter(record=>record.kind==='home-arrival'&&record.committed).length,1);
+   assert.equal(proof.prepared.previous.ticket,homeRetirement.reference.worldBoundary.ticket);
+  }else assert(ruinFrame.bindings.some(row=>sameNativeHomeRouteReference(row.nativeHome,proof.prepared.home[drawnReference])));
   assert(ruinFrame.bindings.some(row=>sameNativeAnimalCropReference(row.nativeAnimalCrop,proof.prepared.retreat[drawnReference])));
-  if(endpoint){
+  if(endpoint&&!retired){
    const home=ruinFrame.bindings.find(row=>row.nativeHome);
    const {reference,preparedReference}=proof.prepared.home;
    const end=reference.endTime;

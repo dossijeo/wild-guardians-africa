@@ -1,6 +1,7 @@
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {copyNativeAnimalCropAttestation} from './native-animal-crop-resource.js';
 import {copyNativeHomeRouteAttestation} from './native-home-route.js';
+import {copyNativeHomeArrivalAttestation} from './native-home-arrival.js';
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
 const precedes=(a,b)=>a.authorityEpoch===b.authorityEpoch&&a.nativeSession===b.nativeSession&&a.ticket<b.ticket&&a.effectiveTime<=b.effectiveTime;
 const copyArray=(a,n,valid)=>{
@@ -26,14 +27,23 @@ export function centerSource(s){
       home.gateIds.length&&s.end>h.endTime)
      throw Error('Invalid center removal Home owner');
  }
+ const refuge=s.refuge===undefined?null:copyNativeHomeArrivalAttestation(s.refuge);
+ if(refuge){
+   const arrival=refuge.reference,h=arrival.sourceHome,r=route.reference;
+   if(home||retained||field!=='retreat'||h.gateIds.length||!h.reference.sourceRequest?.raidSpawnSequence||
+      arrival.actorId===r.actorId||arrival.bodyId===r.bodyId||!sameNativeWorldBoundary(previous,arrival.worldBoundary)||
+      !precedes(h.reference.worldBoundary,r.worldBoundary)||!precedes(r.worldBoundary,arrival.worldBoundary)||
+      h.assignmentSequence>=route.assignmentSequence||route.assignmentSequence>=refuge.retiredSequence||refuge.retiredSequence!==s.intent)
+     throw Error('Invalid center removal Home arrival');
+ }
  if(!boundary||!previous||!precedes(previous,boundary)||
-   (retained?!precedes(route.reference.worldBoundary,previous):!sameNativeWorldBoundary(route.reference.worldBoundary,previous))||
+   (!refuge&&(retained?!precedes(route.reference.worldBoundary,previous):!sameNativeWorldBoundary(route.reference.worldBoundary,previous)))||
    route.reference.purpose!==(field==='retreat'?'retreat':'center')||field!=='retreat'&&'structure-'+route.reference.targetId===s.center||
-   !nat(s.initialClock)||!nat(s.intent)||route.assignmentSequence!==s.intent||
+   !nat(s.initialClock)||!nat(s.intent)||!refuge&&route.assignmentSequence!==s.intent||
    !/^structure-[1-9]\d*$/.test(s.center)||!nat(s.polygon)||!s.polygon||
    !Number.isFinite(s.end)||s.end<=boundary.effectiveTime||s.end>boundary.effectiveTime+.020000001||
    field!=='approach'&&s.end>=route.reference.endTime)throw Error('Invalid center removal source');
- return Object.freeze({boundary,previous,[field]:route,...(home?{home}:{}),...(retained?{retainedGateIds:Object.freeze([...gateIds])}:{}),initialClock:s.initialClock,intent:s.intent,
+ return Object.freeze({boundary,previous,[field]:route,...(home?{home}:{}),...(refuge?{refuge}:{}),...(retained?{retainedGateIds:Object.freeze([...gateIds])}:{}),initialClock:s.initialClock,intent:s.intent,
    center:s.center,polygon:s.polygon,end:s.end,revisions:copyArray(s.revisions,3,nat),
    footprint:copyArray(s.footprint,48,x=>Number.isFinite(x)&&x===Math.fround(x))});
 }

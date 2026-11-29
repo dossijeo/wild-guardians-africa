@@ -889,7 +889,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
           Math.abs(wall.gateOpen-sampleNativeGateOpening(gate,at))<=1e-9;
       }));
     };
-    const arrival=source.refuge?.reference;
+    const ruinRefuge=ruin?.prepared.refuge??pendingRuin?.refuge;
+    const arrival=(source.refuge??ruinRefuge)?.reference;
     const ordinaryWorkers=grouped&&nativeOrdinaryRecoveryKinds(members.map(({profile})=>profile.kind),!!arrival);
     const homeSource=arrival&&nativeHomeRouteSource(arrival.sourceHome.reference);
     const destination=homeSource?.home;
@@ -897,6 +898,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(!arrival)return true;
       const worker=state.workers.find(worker=>worker.id==='worker-'+arrival.actorId);
       return worker?.status==='home'&&!worker.nativeRouteAdmission&&worker.heading===arrival.pose.yaw&&
+        (!ruinRefuge||workers?.get(worker.id)===null)&&
         (!ordinaryWorkers||!state.raid&&state.workers.length===2&&!worker.incapacitated&&workers?.get(worker.id)===null)&&
         (!stationaryRefuge||!state.raid&&state.workers.every(peer=>
          peer.status==='home'&&!peer.nativeRouteAdmission&&workers?.get(peer.id)===null)&&
@@ -1014,7 +1016,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       const admitted=await admitRecoveredNativeWorld(boundary,sequence,ownerSignal,state,{unacquiredFlight:!!unacquiredFlight&&boundary===null});
       if(!current())throw Error('Recovered route changed during frame admission');
       preparedNativeWorldBoundary=admitted;
-      const retained=ruin?.prepared.retreat??ruin?.prepared.strike;
+      const retained=ruin?.prepared.retreat??ruin?.prepared.strike??(ruinRefuge?pendingRuin?.retreat:null);
       if(retained)retainedCropWorld={worldBoundary:admitted,reference:retained.reference};
       if(encounter)recoveredFall={at,sequence,sample:encounter,current:fallCurrent,witness:null};
       if(unacquiredFlight)recoveredPendingFlight={sequence,proof:unacquiredFlight,current:unacquiredFlightCurrent};

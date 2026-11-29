@@ -41,7 +41,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    const route=records.findLast(item=>item.kind===(center.strike?'animal-crop-strike':'animal-crop-route')&&item.committed&&
     sameNativeAnimalCropReference(item.resources.reference,reference));
    if(!route)throw Error('Center fixture has no matching animal rig');
-   const metadata={nativeWorldBoundary:center.boundary,preparedCenterRuin:center,
+   const metadata={nativeWorldBoundary:center.boundary,preparedCenterRuin:record.preparedCenterRuin??center,
     clock:{...clock,elapsed:start,safeUntil:end,segments:[{start,end,rate:1,realDuration:end-start}]}};
    const home=center.home&&records.findLast(item=>item.kind==='home-route'&&item.committed);
    if(center.home&&!home)throw Error('Center fixture has no matching Home rig');

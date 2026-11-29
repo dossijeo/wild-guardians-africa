@@ -1722,7 +1722,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const kind=animal.status==='attacking'?27:26;
       const workersAtRefuge=game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id));
       const pending=centerRuinAdvance?.published&&centerRuinAdvance.uncommitted?.source;
-      const pendingRecovery=pending?.home||workersAtRefuge&&pending?.retainedGateIds;
+      const pendingRecovery=pending?.home||workersAtRefuge&&(pending?.retainedGateIds||pending?.refuge);
       const source=pendingRecovery?planner.nativePendingCenterRuinRecovery(pending):planner.nativeCenterRuinRouteRecovery();
       if(source?.execution.binding.reference.kind===kind&&(source.home||workersAtRefuge)){
         const members=[...(source.home?[{kind:18,actorId:source.home.actorId}]:[]),{kind,actorId:source.execution.actorId}];
@@ -2013,6 +2013,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const fence=await nativeIntentControl.fenceGpu();
       const draw=fence.recoveredSubmission;
       const live=recoveryGroup(route),rows=route.members?draw?.members:draw?[draw]:null;
+      const ruinRefuge=live?.ruin?.prepared.refuge??live?.pendingRuin?.refuge;
       if(!draw||draw.holdId!==holdId||nativeProduction.status().phase!=='suspended'||await nativeProduction.quiesce()!==receipt||
          draw.elapsed!==planner.nativeCausalClock().committedThrough||!Array.isArray(rows)||rows.length!==routes.length||
          !previous||JSON.stringify(previous)!==JSON.stringify(live)||
@@ -2022,6 +2023,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            !sameNativeWorldBoundary(draw.worldBoundary,live.pendingFlight.worldBoundary??null))||
          route.refuge&&(!routes.length||nativeOrdinaryRecoveryKinds(routes.map(({kind})=>kind),true))&&
            !sameNativeHomeArrivalAttestation(draw.refuge,live.refuge)||
+         ruinRefuge&&(!sameNativeHomeArrivalAttestation(draw.refuge,ruinRefuge)||
+           !sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary()))||
          !rows.every((row,i)=>sameHeld(nativeWorkerRouteRecoveryProfile(routes[i].kind),live.executions[i],row,draw.elapsed)))
         throw Error('Missing submitted worker route at recovery cut');
       if(route.encounter===true){

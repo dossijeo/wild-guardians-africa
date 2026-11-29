@@ -10,7 +10,7 @@ import {nativeFarmArrivalContinuesHeld,copyNativeFarmArrivalRouteReference,copyN
 import {copyNativeFarmArrivalRequestReference,sameNativeFarmArrivalRequestReference} from '../world/native-farm-arrival-request-reference.js';
 import {floorFloat32} from './float32-time.js';
 import {isNativeIdleStrollArrivalSource,nativeIdleCycleBodyState,nativeSettledIdleSourceMatches} from '../world/native-idle-cycle-body-source.js';
-import {copyNativeHomeArrivalReference,copyNativeHomeArrivalAttestation,sameNativeHomeArrivalReference} from '../world/native-home-arrival.js';
+import {copyNativeHomeArrivalReference,copyNativeHomeArrivalAttestation,sameNativeHomeArrivalAttestation,sameNativeHomeArrivalReference} from '../world/native-home-arrival.js';
 import {copyNativeHomeRouteReference,copyNativeHomeRouteAttestation,nativeHomeRouteAttestationCovers,nativeHomeRequestContinuesMovingHome,sameNativeHomeRouteReference} from '../world/native-home-route.js';
 import {sameNativeTaskSettlementAttestation as sameSettlementProof,sameNativeTaskSettlementReference} from '../world/native-task-settlement.js';
 import {copyNativeHomeRequestReference,sameNativeHomeRequestReference,nativeHomeRequestContinuesIdle,nativeHomeRequestContinuesInitialIdle,nativeHomeRequestContinuesFarmRequest,nativeHomeRequestContinuesIdleCycle,nativeHomeRequestContinuesHeldWorker,nativeHomeRequestContinuesRepairAction} from '../world/native-home-request-reference.js';
@@ -1104,6 +1104,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       counters.admissions++;return Object.freeze({reference,isPrepared:prepared,validateCommitted});
     },
 
+    centerRuinRefugeCurrent(proof){
+      const actor=proof.reference.actorId;
+      return !closed&&clock?.intentSequence===proof.retiredSequence&&sequence===proof.retiredSequence&&
+        !actors.has(actor)&&!active.has(actor)&&sameNativeHomeArrivalAttestation(retiredRefuge,proof);
+    },
     installRecoveredRefuge(value,boundary,workerProof=null){
       const proof=copyNativeHomeArrivalAttestation(value),r=proof.reference;
       const stationary=!workerProof&&matchesNativeStationaryRefuge(boundary,proof);

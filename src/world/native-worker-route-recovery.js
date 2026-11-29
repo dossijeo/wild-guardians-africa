@@ -466,7 +466,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    const proof=kind===27?copyStrikeAttestation(member.proof):copyCropAttestation(member.proof);
    const retained=prepared.retreat??prepared.approach??prepared.strike;
    const cutMatches=value.pendingRuin===undefined?verifiesCenter(prepared,world,value.ruin):
-     !!(prepared.retainedGateIds||home)&&sameNativeWorldBoundary(prepared.previous,world);
+     !!(prepared.retainedGateIds||home||prepared.refuge)&&sameNativeWorldBoundary(prepared.previous,world);
    if(!cutMatches||retained.assignmentSequence!==proof.assignmentSequence||retained.attackId!==proof.attackId||
       !sameNativeAnimalCropReference(retained.reference,proof.reference)||
       !sameNativeAnimalCropReference(retained.preparedReference,proof.preparedReference))

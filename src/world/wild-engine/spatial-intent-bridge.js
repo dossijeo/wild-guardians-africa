@@ -30,7 +30,7 @@ import {nativeIdleStrollStopCodec,nativeFarmArrivalStopCodec,nativeTaskRouteStop
 import {copyNativeIdleStrollStopReference,copyNativeIdleStrollStopProposal,copyNativeIdleStrollStopTicket,nativeIdleStrollStopTicketFromProposal,copyNativeIdleStrollStopAttestation,copyNativeIdleStrollStopProjection} from '../native-idle-stroll-stop.js';
 import {copyNativeIdleCycleBodySource,isNativeIdleStrollArrivalSource,nativeIdleCycleBodyState} from '../native-idle-cycle-body-source.js';
 import {copyNativeIdleStrollReference,copyNativeIdleStrollProposal,copyNativeIdleStrollAttestation,copyNativeIdleStrollHeldExecution,sameNativeIdleStrollAttestation,sameNativeIdleStrollReference,nativeIdleStrollContinuesNext,nativeIdleStrollContinuesRestoredRequest,nativeIdleStrollWalkRemaining,nativeIdleStrollApproachesAnchor} from '../native-idle-stroll.js';
-import {copyNativeHomeArrivalReference,copyNativeHomeArrivalProposal,copyNativeHomeArrivalAttestation,sameNativeHomeArrivalReference} from '../native-home-arrival.js';
+import {copyNativeHomeArrivalReference,copyNativeHomeArrivalProposal,copyNativeHomeArrivalAttestation,sameNativeHomeArrivalAttestation,sameNativeHomeArrivalReference} from '../native-home-arrival.js';
 import {createNativeResourceAdmission} from '../native-resource-admission.js';
 import {nativeTaskStartReferenceFromProposal} from '../native-task-start-reference.js';
 import {copyNativeTaskRequestReference} from '../native-task-request-reference.js';
@@ -1850,7 +1850,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   }
   function nativePendingCenterRuinRecovery(pendingRuin){
     const game=owningState,center=game.structures.find(row=>row.id===pendingRuin.center);
-    if(!(pendingRuin.retainedGateIds||pendingRuin.home)||!sameNativeWorldBoundary(pendingRuin.previous,nativeWorldBoundary())||
+    if(!(pendingRuin.retainedGateIds||pendingRuin.home||pendingRuin.refuge)||!sameNativeWorldBoundary(pendingRuin.previous,nativeWorldBoundary())||
        game.elapsed!==pendingRuin.boundary.effectiveTime||center?.kind!=='center'||center.status!=='collapsing'||
        session.centerPolygonId(center.id)!==pendingRuin.polygon||wasm.nav_intent_barrier_proposal_ticket()===1)return null;
     const source=centerRuinRecoverySource(pendingRuin,{pendingRuin});
@@ -1858,7 +1858,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   }
   function centerRuinRecoverySource(prepared,{ruin,pendingRuin}){
     const game=owningState,original=prepared.retreat??prepared.approach??prepared.strike;
-    if(!original)return null;
+    if(!original||prepared.refuge&&!sameNativeHomeArrivalAttestation(prepared.refuge,currentRefuge()))return null;
     const actorId='animal-'+original.reference.actorId;
     const animal=game.raid?.animals.find(row=>row.id===actorId);
     const worker=prepared.home&&animal?nativeRaidFlightMember(game,animal):null;
@@ -2063,12 +2063,15 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       sameNativeWorldBoundary(committedGateMotion.boundary,prior)&&
       sameNativeWorldBoundary(committedGateMotion.previous,ref?.worldBoundary)?committedGateMotion.gateIds:null;
     const retreat=actor?.status==='retreating'&&ref?.purpose==='retreat';
+    const arrived=retreat&&!flight&&!retainedGateIds?currentRefuge():null;
+    const retired=arrived&&arrived.reference.sourceHome.gateIds.length===0&&
+      sameNativeWorldBoundary(arrived.reference.worldBoundary,prior)?arrived:null;
     const approach=actor?.status==='walking'&&ref?.purpose==='center'&&actor.targetId==='structure-'+ref.targetId&&actor.targetId!==center.id;
     if(!ref||!actor||actor.id!=='animal-'+ref.actorId||!(retreat||approach||strike&&ref.purpose==='center'&&
        actor.targetId!==center.id&&nativeAnimalCropStrikeExecution(actor.id,{sharedCut:!!retainedGateIds,flightWorker:flight}))||
        flight&&(!home||retainedGateIds)||
        !state.structures.includes(center)||center.status!=='collapsing'||
-       !retainedGateIds&&!sameNativeWorldBoundary(ref.worldBoundary,prior)||
+       !retainedGateIds&&!retired&&!sameNativeWorldBoundary(ref.worldBoundary,prior)||
        typeof (strike?wasm.spatial_center_ruin_stage_strike:wasm.spatial_center_ruin_stage)!=='function')
       throw Error('Center ruin requires an acquired animal route');
     if(!retainedGateIds&&state.structures.some(gate=>{
@@ -2082,6 +2085,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const currentRoute=()=>{
       if(home&&(!sameNativeHomeRouteAttestation(home,nativeHomeRouteBinding(flight.id))||
           nativeHomeRouteExecution(flight.id)?.executedThrough!==state.elapsed))return false;
+      if(retired&&!sameNativeHomeArrivalAttestation(retired,currentRefuge()))return false;
       if(strike){
         if(activeAnimalStrike!==route||wasm.nav_animal_strike_snapshot(ref.actorId)!==1)return false;
         const row=new Float64Array(wasm.memory.buffer,wasm.nav_animal_strike_snapshot_ptr(),25);
@@ -2109,7 +2113,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     try{
       if(sid!==prior.nativeSession||at!==state.elapsed||kind!==4)throw Error('Reserved center ruin ticket differs from authority');
       const source=centerSource({boundary,previous:prior,[strike?'strike':retreat?'retreat':'approach']:route,initialClock,intent,center:center.id,polygon,end,
-        ...(home?{home}:{}),...(retainedGateIds?{retainedGateIds}:{}),footprint,revisions:header().slice(6)});
+        ...(home?{home}:{}),...(retired?{refuge:retired}:{}),...(retainedGateIds?{retainedGateIds}:{}),footprint,revisions:header().slice(6)});
       const resources=Object.freeze({kind:'native-center-ruin-proposal',version:1,worldBoundary:boundary,nativeCenterRuin:source});
       const valid=()=>!proof&&adoption.valid()&&currentRoute()&&state.elapsed===at&&sameNativeWorldBoundary(prior,nativeWorldBoundary())&&
         wasm.nav_intent_barrier_proposal_ticket()===1&&ticketRow().every((value,index)=>value===[sid,ticket,intent,at,initialClock,kind][index]);

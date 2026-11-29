@@ -163,7 +163,9 @@ export function createNativeIntentControlPublication({port,session,observe,
       if(draw){
         const members=recoveryMembers;
         const rows=recoveryBaseline?.version===2?draw.members:[draw];
-        const refuge=recoveryBaseline?.refuge&&(members?.length===0||nativeOrdinaryRecoveryKinds(members?.map(({kind})=>kind)??[],true));
+        const ruinRefuge=recoveryBaseline?.ruin?.prepared.refuge??recoveryBaseline?.pendingRuin?.refuge;
+        const refuge=ruinRefuge??(recoveryBaseline?.refuge&&(members?.length===0||
+          nativeOrdinaryRecoveryKinds(members?.map(({kind})=>kind)??[],true))?recoveryBaseline.refuge:null);
         const pendingFlight=recoveryBaseline?.pendingFlight;
         if(!members||draw.holdId!==recoveryBaseline.holdId||draw.consumerToken!==consumerToken||
            !Number.isSafeInteger(draw.frameSequence)||draw.frameSequence<1||draw.elapsed!==fence.effectiveTime||
@@ -171,7 +173,7 @@ export function createNativeIntentControlPublication({port,session,observe,
            (recoveryBaseline.encounter?!sameRecoveredEncounter(draw.encounter,recoveryBaseline.encounter):draw.encounter!==undefined)||
            (pendingFlight?!samePendingFlightRecovery(draw.pendingFlight,pendingFlight)||
              !sameNativeWorldBoundary(draw.worldBoundary,pendingFlight.worldBoundary??null):draw.pendingFlight!==undefined)||
-           (refuge?(!sameNativeHomeArrivalAttestation(draw.refuge,recoveryBaseline.refuge)||!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)):
+           (refuge?(!sameNativeHomeArrivalAttestation(draw.refuge,refuge)||!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)):
              draw.refuge!==undefined||!pendingFlight&&draw.worldBoundary!==undefined)||
            !Array.isArray(rows)||rows.length!==members.length||!members.every(({kind,proof,idleCyclePhase},i)=>{
              const row=rows[i],profile=nativeWorkerRouteRecoveryProfile(kind);
