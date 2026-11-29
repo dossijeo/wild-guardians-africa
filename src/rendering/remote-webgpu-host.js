@@ -89,7 +89,6 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       binding.epoch===boundary.effectiveTime&&sameNativeWorldBoundary(binding.nativeGate.worldBoundary,boundary);
   }
   function retainAcquiredCropClock(packet,reference){
-    if(reference.kind!==27&&reference.purpose!=='retreat')return;
     for(const binding of packet.admittedClockBindings){
       const registered=clockBindings.get(`${binding.id}:${binding.byteOffset}`);
       if(registered&&sameNativeAnimalCropReference(registered.nativeAnimalCrop,reference)&&

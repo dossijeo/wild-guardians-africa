@@ -14,7 +14,7 @@ import {createBakedWalkTexture} from '../../src/rendering/webgpu-baked-walk.js';
 import {createConfirmedTerrainSupport} from '../../src/rendering/confirmed-terrain-support.js';
 import {createWebGpuTerrainResidency} from '../../src/rendering/webgpu-terrain-residency.js';
 import {createConfirmedHistoricalClock} from '../../src/rendering/confirmed-historical-clock.js';
-export async function originalRig(state,manifest,{contention=null,onNativeCropStrikeRetired}={}){
+export async function originalRig(state,manifest,{contention=null,onNativeCropStrikeRetired,onNativeCropApproachInterrupted}={}){
  const module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??new URL('../../src/world/wild-engine/spatial-savanna.wasm',import.meta.url))),chunks=new Map();
  const session=createSpatialGameSession(module,state,{loaded:()=>chunks,onData:d=>chunks.set(d.cx+','+d.cz,d)});
  const scene=new Scene(),mat=new MeshBasicMaterial(),residency=createWebGpuTerrainResidency({scene,material:mat,waterMaterial:mat}),terrain=createConfirmedTerrainSupport({residency});
@@ -53,7 +53,7 @@ export async function originalRig(state,manifest,{contention=null,onNativeCropSt
    publish();
   },deferRelease(_root,op){op();}},
   renderer={backend:{isWebGPUBackend:true},library:{fromMaterial:()=>new MeshStandardNodeMaterial()}};
- const roster=createWebGpuAnimalRoster({scene,state,onNativeCropStrikeRetired,...(historical?{experimentalHistoricalMotion:{actorIds:[],clock:historical}}:{}),residency,renderer,bakedWalkBank:bank('gpu-walk'),bakedRunBank:bank('gpu-animal-run'),bakedAttackBank:bank('gpu-animal-attack',true),
+ const roster=createWebGpuAnimalRoster({scene,state,onNativeCropStrikeRetired,onNativeCropApproachInterrupted,...(historical?{experimentalHistoricalMotion:{actorIds:[],clock:historical}}:{}),residency,renderer,bakedWalkBank:bank('gpu-walk'),bakedRunBank:bank('gpu-animal-run'),bakedAttackBank:bank('gpu-animal-attack',true),
    assetBank:{async acquire(){return {model,clips:prepareAnimalClips(asset.animations),release(){}};},tick(){},dispose(){}},pipelineAdmission,onError:e=>{throw e;},onBakedWalkError:(_s,e)=>{throw e;}});
  roster.sync();let part=null,age=0,lastProof=null;
  const intact=()=>{for(const [mesh,g,p,n] of original){assert.equal(mesh.geometry,g);assert.equal(g.attributes.position,p);assert.equal(g.attributes.normal,n);}};
@@ -101,7 +101,7 @@ export async function originalRig(state,manifest,{contention=null,onNativeCropSt
     };
     return {commit,abort:()=>batcher.dispose()};
    }
-   return {prepareStop,nativeCropLease:roster.nativeCropLease,nativeCropReference:roster.nativeCropReference,async prepare(proposal,signal=new AbortController().signal){if(proposal.reference.kind===26)assert.equal(roster.nativeCropLease(),null);const support=terrain.prepareAnimalCrop(proposal,{terrainManifest:manifest});assert(support.valid());
+   return {setPoses:roster.setPoses,guardianRecoveryExitPending:roster.guardianRecoveryExitPending,prepareStop,nativeCropLease:roster.nativeCropLease,nativeCropReference:roster.nativeCropReference,async prepare(proposal,signal=new AbortController().signal){if(proposal.reference.kind===26)assert.equal(roster.nativeCropLease(),null);const support=terrain.prepareAnimalCrop(proposal,{terrainManifest:manifest});assert(support.valid());
    await assert.rejects(roster.prepareAnimalCrop(proposal,support,{signal:AbortSignal.abort(),getPickAge:()=>0}));
    if(contention==='successor-history'&&proposal.reference.kind===26&&lastProof?.reference.kind===27){
     // Same owner and target as the next admission, but the stationary

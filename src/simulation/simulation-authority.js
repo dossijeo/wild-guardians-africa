@@ -427,6 +427,42 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     installNativeProduction();
    }finally{if(nativeBodies!==bodies)bodies.dispose();}
   }
+  let nativeGuardianImpact=null;
+  function guardianImpactRoute(command){
+   const animal=game.raid?.animals[0];
+   if(!nativeBodies||animal?.id!==command.targetId||animal.status!=='entering'||
+      !nativeShelteredSavannaCropRaid(game,animal)||session.core.wasm.spatial_body_count()!==1||
+      !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
+   const route=planner.nativeAnimalCropRouteExecution(animal.id);
+   if(!route||route.bodyId!==nativeBodies.id(animal.id))return null;
+   return {animal,route};
+  }
+  function nativeGuardianImpactCurrent(state){
+   const record=nativeGuardianImpact,animal=state.raid?.animals[0];
+   return state===game&&!!record&&animal===record.animal&&nativeShelteredSavannaCropRaid(game,animal)&&
+    animal.magicImpact===record.impact&&animal.targetId===null&&animal.reservation===null&&animal.hitsRemaining===record.remaining&&
+    !planner.nativeAnimalCropState(animal.id)&&nativeBodies.id(animal.id)===record.route.bodyId&&physics?.supports(animal.id)&&
+    session.core.wasm.nav_intent_session()===record.route.binding.reference.worldBoundary.nativeSession&&
+    session.core.wasm.spatial_body_count()===1&&game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id));
+  }
+  function resumeNativeGuardianImpact(state,animal){
+   if(nativeGuardianImpact?.animal!==animal)return false;
+   if(!nativeGuardianImpactCurrent(state)||animal.magicDown||animal.recovery||animal.status!=='entering')
+    throw Error('Invalid current Guardian impact owner');
+   const selected=targetFor(game,animal,nav);
+   if(!selected?.target||selected.unknown)return true;
+   if(selected.native||selected.shieldId||!selected.approach.path?.length)throw Error('Guardian exit needs a certified route');
+   const body=nativeBodies.publish(animal.id,{x:animal.x,z:animal.z,radius:animal.radius,kind:1,flags:1});
+   if(body!==nativeGuardianImpact.route.bodyId)throw Error('Guardian exit changed its native body');
+   const admitted=selected.target===game.structures[0]?planner.requestNativeCenterBirth(game,animal,selected,body):
+    planner.requestNativeCropBirth(game,animal,selected,body);
+   if(!admitted)throw Error('Guardian exit could not declare the native successor');
+   assignRaidTarget(game,animal,{...selected,approach:{point:selected.approach.point,path:null}},nav);
+   nativeGuardianImpact=null;
+   return true;
+  }
+  nav.nativeGuardianImpactCurrent=nativeGuardianImpactCurrent;
+  nav.resumeNativeGuardianImpact=resumeNativeGuardianImpact;
   function prepareShelteredRaidAttack(event){
    const animal=game.raid?.animals[0],center=game.structures[0];
    const desertIntroductory=nativeDesertIntroductoryRaid(game,animal);
@@ -620,7 +656,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    }
    return {home,gates,gateIds,...(strike&&owners?{strike}:{})};
   }
-  function saveAvailable(refugeReturn=refugeReturnCheckpoint(),flight=null){return !game.pauses.includes('campaign-cinematic')&&(!savedEncounter||!!nativeBodies)&&
+  function saveAvailable(refugeReturn=refugeReturnCheckpoint(),flight=null){return !nativeGuardianImpact&&!game.pauses.includes('campaign-cinematic')&&(!savedEncounter||!!nativeBodies)&&
     !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight)&&confirmedStateSaveAvailable(game,{allowNativeRaidFlight:!!flight,allowNativeFarmStop:!!flight?.farmStop});}
   function nativeAnimalCheckpointState(refugeReturn,flight){
    const animal=game.raid?.animals[0];
@@ -2270,7 +2306,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       try{requireGuardianMetadata();const context=command.guardianContext;if(!context||typeof context!=='object'||Array.isArray(context))throw Error('Invalid guardian context');if(!guardianTerrainEpoch||context.epoch!==guardianTerrainEpoch)throw Error('Guardian terrain epoch unavailable or stale');const origin=withResidentChunks(()=>queryGuardianOrigin({state:game,nav,sequence,epoch:context.epoch,terrainManifest:guardianTerrainManifest,publication:context.publication,camera:context.camera,exclusions:context.exclusions,assets:guardianMetadata.assets,cropHeights:guardianMetadata.cropHeights,targetId:command.targetId}),commandLoadedChunks);selection={...selection,origin};}catch(error){rejection=String(error?.message??error);}
      }
      if(rejection||game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id))value=false;
-     else{if(!physics||!physics.supports(command.targetId))throw Error('Target is not supported by worker physics');if(!game.commandIds.includes(command.id))physics.assertEnvironment(command.targetId);value=cast(game,command.id,'attack',command.x,command.z,nav,{...selection,targetId:command.targetId});}
+     else{
+      if(!physics||!physics.supports(command.targetId))throw Error('Target is not supported by worker physics');
+      physics.assertEnvironment(command.targetId);
+      const source=guardianImpactRoute(command);
+      value=cast(game,command.id,'attack',command.x,command.z,nav,{...selection,targetId:command.targetId});
+      if(value&&source&&source.animal.magicHealth>0){
+       const {animal,route}=source;
+       const impact=animal.magicImpact;
+       nativeGuardianImpact={animal,route,impact,remaining:animal.hitsRemaining};
+       if(!nativeGuardianImpactCurrent(game))throw Error('Guardian hit did not release the exact approach');
+      }
+     }
     }else if(command.kind==='castShield'){
      if(typeof command.id!=='string'||!command.id||!Number.isFinite(command.x)||!Number.isFinite(command.z))throw TypeError('Invalid shield command');
      const owner=nativeStructurePreparation,prepared=nativeBodies&&owner?.command.kind==='castShield';

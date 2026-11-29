@@ -380,7 +380,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       isRevoked(){
         const record=actor?.revoked,proof=record?.cropBinding;
         return !closed&&clock?.nativeSession===r.worldBoundary.nativeSession&&r.worldBoundary.authorityEpoch===authorityEpoch&&
-          (proof?.reference.kind===27||!!record?.nativeEncounterExhaustion||proof?.reference.purpose==='retreat'&&record.safeUntil>=proof.reference.endTime||!!record?.nativeShieldCropStop)&&record.revokedSequence>proof.assignmentSequence&&
+          (proof?.reference.kind===27||proof?.reference.kind===26&&proof.reference.purpose!=='retreat'&&record.revokedState===5||!!record?.nativeEncounterExhaustion||proof?.reference.purpose==='retreat'&&record.safeUntil>=proof.reference.endTime||!!record?.nativeShieldCropStop)&&record.revokedSequence>proof.assignmentSequence&&
           cropClockMatches(record,r);
       },
       canQuiesceForRefugeReturn(next){

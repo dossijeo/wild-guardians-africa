@@ -1129,6 +1129,7 @@ export function updateRaid(s,dt,nav) {
     if(a.status==='gone')continue;
     if(a.magicDown){if(s.elapsed<a.magicDown.until)continue;delete a.magicDown;}
     if((a.magicStunUntil??0)>s.elapsed)continue;
+    if(nav.resumeNativeGuardianImpact?.(s,a))continue;
     if(nav.intentTaskPlanner?.hasRetreatEncounter?.(s,a)){
       if(a.targetId||a.reservation)release(s,a);
       publishRetreat(s,a,'budget-exhausted');

@@ -341,17 +341,19 @@ for(const [family,workers,catchup,label] of [
 function cropSurface(pump,waitForPublication,prepareResources){
  const source=readFileSync(new URL('../src/rendering/webgpu-world-surface.js',import.meta.url),'utf8');
  const entry=source.match(/  (?:async function prepareAnimalCropResources\b|const prepareNativeAnimalCropRouteResources\b)[\s\S]*?(?=  function prepareNativeFarmArrivalResources)/)[0];
- return Function('timelinePump','waitNativePublication','prepareNativeResources','copyNativeAnimalCropProposal',
+ return Function('timelinePump','waitNativePublication','prepareNativeResources','copyNativeAnimalCropProposal','roster',
   entry+';return [prepareNativeAnimalCropRouteResources,prepareNativeAnimalCropStrikeResources]')(
-  pump,waitForPublication,prepareResources,(p,kind)=>{assert.equal(p.kind,kind);return p;});
+  pump,waitForPublication,prepareResources,(p,kind)=>{assert.equal(p.kind,kind);return {...p,reference:{kind}};},null);
 }
 test('a native crop request keeps its source and successor on the ordinary publication stream',async()=>{
  const previews=[],f=preparedFixture({onPreview:p=>{if(p)previews.push(p.sequence);}});
  try{
   let receive;
   const source=new Promise(resolve=>{receive=resolve;});
-  const [route]=cropSurface(f.pump,()=>assert.fail('unexpected open interval'),async(_,options)=>{
-   assert.equal(options.minSequence,1);await source;
+  const [route]=cropSurface(f.pump,(sequence,_,canPrepare)=>{
+   assert.equal(sequence,1);assert.equal(canPrepare(),true);return source;
+  },(_,options)=>{
+   assert.equal(options.minSequence,1);
    assert.equal(f.pump.status().historicalPending,null,'historical playback has claimed the crop source');
    assert.deepEqual(f.seen.map(item=>item.sequence),[1,2]);
   });
