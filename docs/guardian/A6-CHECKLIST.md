@@ -1428,8 +1428,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   público de t205 conserva el tramo restante al centro, el tiempo de
   `attack-193` y tres salidas. La recarga en NVIDIA presentó los cinco
   cuerpos desde sus poses guardadas a edad cero, aplicó cinco golpes y
-  drenó tras las salidas. Quedan el derrumbe compartido, la sustitución
-  de Draw con el centro en curso y la cadencia integrada.
+  drenó tras las salidas. Al destruir Draw en t214,40, el sustituto
+  presentó los cuatro programas que seguían adquiridos en ese instante
+  antes de reanudar. La aproximación, el golpe y las dos retiradas
+  mantuvieron sus cuerpos y edades. Quedan el guardado y la recuperación
+  con cuerpos sin blanco, el derrumbe compartido y la cadencia integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

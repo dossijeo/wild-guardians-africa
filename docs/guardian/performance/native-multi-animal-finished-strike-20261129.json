@@ -936,8 +936,39 @@
       }
     },
     "heldRecoveryNegative": {"elapsed": 206.20000000003134, "centerHp": 264, "submittedOwners": 5, "heldSourceAvailable": false},
+    "terminalDrawReplacement": {
+      "commit": "3183a4d61ad118804ec0d06a27daa5fa95c46e3c",
+      "scope": "Loss after all surviving wave members acquired their programs. The replacement presents the existing clocks before authority releases the hold. The shared center survives all remaining hits.",
+      "exactDeterministic": {"elapsed": 205.1000000000311, "world": 10, "submittedPrograms": 5, "missingMemberRejected": true, "foreignCenterRejected": true, "attackId": "attack-193", "hitAt": 208.02000000003176},
+      "pendingStrikeControl": {"elapsed": 208.30000000003182, "actorId": 69, "bodyId": 4, "oldReadyAborted": true, "terminalApproachTicket": 12, "submittedPrograms": 4, "reacquiredStrikeTicket": 15},
+      "physical": {
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "losses": 1,
+        "heldAt": 214.4000000000332,
+        "recoveredWorldTicket": 11,
+        "replacementFrame": 1,
+        "publicationFloor": 196,
+        "submittedPrograms": [
+          {"actorId": 65, "bodyId": 1, "purpose": "retreat", "kind": 26, "ticket": 2, "age": 7.699999809265137},
+          {"actorId": 67, "bodyId": 2, "purpose": "retreat", "kind": 26, "ticket": 4, "age": 6.75},
+          {"actorId": 69, "bodyId": 4, "purpose": "center", "kind": 27, "ticket": 11, "age": 0.29999998211860657},
+          {"actorId": 70, "bodyId": 5, "purpose": "center", "kind": 26, "ticket": 9, "age": 1.149999976158142}
+        ],
+        "savedStrikeHitAt": 217.12000000003383,
+        "elapsedAtRaidEnded": 308.3399999999951,
+        "centerHp": 159,
+        "uniqueHitsAfterLoad": 5,
+        "departuresAfterLoad": 5,
+        "absenceFrame": 478,
+        "absenceBindings": 0,
+        "replacementDrained": true,
+        "errors": 0
+      },
+      "regression": {"passed": 103, "failed": 0, "skipped": 0}
+    },
+    "unassignedWaitersCheckpointNegative": {"elapsed": 0.4000000000000001, "firstFrame": 1, "actors": [68, 69, 70], "waitSince": 0.12, "savedWaitBindings": 3, "hasNativeWaveMarker": false, "saveAvailable": false},
     "terrainProof": "Both otherwise inaccessible stationary center sites are dry. The continuous proof bounds the terrain on the box enclosing each swept disc against the wet-ground threshold. The filtered sector search uses the same native predicate for alternative legs. A separate wet river point still cannot acquire a route.",
-    "open": ["Collapse during a shared attack", "Save with unassigned waiting members", "Terminal Draw recovery during shared center routes", "Ordinary activation and integrated cadence"],
+    "open": ["Collapse during a shared attack", "Save and terminal Draw recovery with unassigned waiting members", "Ordinary activation and integrated cadence"],
     "evidenceSHA256": {
       "center-wave-before.tap": "65bd709c4466cca82ac0249f0e12dd56c6f40b715ab6bfe9e720bf29e978198a",
       "center-wave-static.json": "c6784fb554cb8c3ecb8f13df1e5bff84e5b638849d74726617a1282c1e52f2f7",
@@ -956,7 +987,13 @@
       "center-wave-restore-exact.tap": "fc3a336aeb5840a608724dde59b1f1cbc7efc41948b379b98bff98c3789f7e47",
       "center-wave-restore-impact.tap": "a5c9eb8c69391af874b86a67f133e5ab2913142c50183dba5e1659a44d6e5d6b",
       "center-wave-held-recovery-cut.log": "942a5f7d6aeb57f0d7670834aa65e1747791b23ad49ee25fd63348cfb2b413f0",
-      "center-wave-restore-nvidia.json": "15bc9455a3a2ddf8212cf928f0a4152e7a03a96246a8447c26c66b3e10dddb7d"
+      "center-wave-restore-nvidia.json": "15bc9455a3a2ddf8212cf928f0a4152e7a03a96246a8447c26c66b3e10dddb7d",
+      "center-wave-terminal-before.tap": "8dd9a91176ce348ef2c702cbed1447e41fb9039d038eb11669cf09027fe5c0b7",
+      "center-wave-terminal-exact.tap": "27703abe064572d2e408533dc482ef798e7eb31994a5b5350c588670d3345d8a",
+      "center-wave-terminal-pending-strike.log": "68eea17ae3e7e49b2c232ea452dd90d50f9fddee14b1d933bdf05718a4835a1b",
+      "center-wave-terminal-impact.tap": "ded171e6d8c7276ef81243e581461fb57d9b6f052a6c9391d8f24d3e401f0177",
+      "center-wave-terminal-nvidia-live.json": "71a895352121d72bf65e780a5681d894f77e259538c176ef036009c995471a70",
+      "center-wave-wait-save-cut.json": "e0cb627aad2a9c5ccbbc20b5f7f89df4a9849066e3d77c6fdc3bb6c65314fb4b"
     }
   },
   "lastSurvivorReload": {
