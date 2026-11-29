@@ -1497,7 +1497,8 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   conservan su pose al reanudar el reloj y terminan tras adquirir su ruta.
   Con pérdida terminal en ese punto, el sustituto determinista exige los
   cuatro relojes antes de reanudar y conserva las dos solicitudes pendientes.
-  Queda la prueba física de este corte.
+  NVIDIA reanudó tras el primer cuadro retenido y el diario confirmó las
+  seis salidas. El cuadro final de ausencia y el drenaje siguen pendientes.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

@@ -1421,7 +1421,7 @@
         }
       },
       "sharedRuinWithPendingRetreats": {
-        "scope": "The shared ruin carries pending retreat identities alongside its acquired clocks. The 453 HP CPU run uses the private prior approach and collision replans and a controlled ordinary replacement, with production authority, the wire codec and a deterministic Draw queue. The v2 public cold reload and terminal Draw replacement on the deterministic Host are covered below. GPU scene validation at this mixed cut remains open.",
+        "scope": "The shared ruin carries pending retreat identities alongside its acquired clocks. The 453 HP CPU run uses the private prior approach and collision replans and a controlled ordinary replacement, with production authority, the wire codec and a deterministic Draw queue. The controls below cover v2 public cold reload, deterministic terminal Draw replacement and partial NVIDIA evidence at the mixed cut.",
         "preparedAt": 155.4200000000057,
         "ruinedAt": 155.4400000000057,
         "drawSequence": 45,
@@ -1501,6 +1501,20 @@
             "mixed-ruin-public-v2-terminal.log": "5e0265fcbfcf0ef94b0cf9c8c6061ada2b452845ea248e88ba73b2a66a1cbe1d",
             "check-mixed-ruin-v2-terminal.mjs": "d88e6ac4a1fda010481617eaf8e6f62a2df91cc36ab31c5666f59441a951a847",
             "v2-terminal-wave.tap": "fe876690028331e5f6289bdec13bd3b87541705050b93084e56a1da3f922b946"
+          }
+        },
+        "terminalAfterV2ReloadNvidia": {
+          "scope": "Hosted browser run from the same 453 HP v2 save. The harness widens only the diagnostic early-collapse qualification and gates dispatch after the fourth cold admission to inject terminal loss at the saved clock. It uses real NVIDIA Draw and the production recovery handshake. The progress log reached activation after the replacement frame passed the held-clock and pose checks. The final snapshot, absence frame, drain and full structured receipt are unverified.",
+          "at": 155.4400000000057,
+          "replacementActivated": true,
+          "observedDepartures": 6,
+          "lastConfirmedElapsed": 239.80000000004887,
+          "lastStage": "ordinary absence submit",
+          "browserClosedAtHarnessDeadline": true,
+          "evidenceSHA256": {
+            "mixed-ruin-public-v2-terminal-nvidia-held.log": "be3fbff5ced74f4af45b5c217df1d59fb44f8fa929dd2ae7f06c40b80e4eb4e1",
+            "mixed-ruin-public-v2-terminal-nvidia-held.json": "d5f8a81903494eed47f45da4077185ae4bd2d4d5298a6b9d22f23d989698cdff",
+            "mixed-ruin-v2-nvidia.mjs": "30d2aba1371355f744b5afc89140707a5f73306c027b0ba5882c9a0afa055652"
           }
         },
         "evidenceSHA256": {
