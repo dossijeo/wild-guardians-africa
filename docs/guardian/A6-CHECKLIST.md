@@ -1406,8 +1406,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   drenar, los otros siete conservan su fase y posición sin permiso de
   marcha. WASM y Draw comprueban por separado que una solicitud posterior
   de cultivo coincide con el cuerpo y la pose censados antes de
-  publicarla. Quedan la transición desde la espera hacia centro o retirada,
-  el guardado y la recuperación con miembros en espera.
+  publicarla. Cuando vence la espera ordinaria, el mismo cuerpo solicita
+  Retreat hacia la salida fijada al nacer y conserva sus golpes. NVIDIA
+  presentó las siete retiradas a edad cero, dibujó solo el corredor que
+  seguía hacia el cultivo y drenó. El checkpoint durante el primer READY
+  recuperó las siete retiradas en Draw determinista sin repetir el evento
+  de inicio. Quedan la selección de centro y el guardado y la recuperación
+  antes de que los miembros en espera soliciten su retirada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

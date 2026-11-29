@@ -800,12 +800,56 @@
     },
     "laterRequestControl": "WASM accepts an available crop for the same registered body after rechecking the frozen pose. Draw independently checks the body, pose, session, request sequence and target lease. The browser control stops before any waiter acquires a route.",
     "regression": {"passed": 48, "failed": 0, "skipped": 0},
-    "open": ["Retreat from waiting", "Center selection for the wave", "Save and Draw recovery with waiting members", "Ordinary activation and integrated cadence"],
+    "open": ["Center selection for the wave", "Save and Draw recovery before waiting members acquire a request", "Ordinary activation and integrated cadence"],
     "evidenceSHA256": {
       "wave-wait-base.tap": "ff5865ced54ee3a4b0ebd0ce40b6cd39e5f467a76f35baad5da79d54d67c78b6",
       "wave-wait-native-policy.tap": "a56bf4b5a27bc24ad4df415cc1c89878df9a49b5487dfd2bf37a4282b6a1a3a2",
       "wave-wait-nvidia-r2.json": "952ba2687f04000c27191b5491cd761b9fb65e116602ad9d76e094052982f471",
       "wave-wait-regression.tap": "47fe6ed4c7d438691e43e71e251ba5627bdff5f5d80edae041e63c1662c32245"
+    }
+  },
+  "waitingCropWaveRetreat": {
+    "commit": "75b667348",
+    "scope": "Same single-crop fixture. The test holds native production before birth until simulation time 73 so the existing crop lease remains occupied at the ordinary waiting limit. The candidate uses the same seven exits selected at RaidSpawned.",
+    "baseline": {"revision": "e41db492f", "error": "Native wave waiting body requires a prepared retreat"},
+    "deterministic": {"expiry": 90.08999999999912, "departures": 7, "hits": 0, "publicReloadDepartures": 7, "replayedRetreatEvents": 0, "replayedHits": 0},
+    "regression": {"passed": 57, "failed": 0, "skipped": 0},
+    "physical": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "spawn": 0.25,
+      "expiry": 90.2700000000012,
+      "heldAt": 93.50000000000102,
+      "heldRetreatReadyTicket": 3,
+      "actorIds": [64, 65, 66, 67, 68, 69, 70],
+      "bodyIds": [2, 3, 4, 5, 6, 7, 8],
+      "firstSubmitFramesByActor": [617, 654, 627, 629, 652, 639, 641],
+      "firstSubmitAges": [0, 0, 0, 0, 0, 0, 0],
+      "uncommittedPreparationRetries": 3,
+      "departures": 7,
+      "hits": 0,
+      "absenceFrame": 661,
+      "remainingBindings": 1,
+      "lastElapsed": 105.00000000000037,
+      "drawDrained": true,
+      "gpuErrors": 0,
+      "pageErrors": 0
+    },
+    "ordinaryCenterControl": {
+      "scope": "Same seed and pre-spawn fixture, with no living crops. The ordinary compatibility selector makes the center its only target. These are simulation results, without native graphical admission.",
+      "initialCenterAttackers": 5,
+      "initialWaiters": 3,
+      "laterCenterAttackers": [68, 69, 70],
+      "hits": 21,
+      "centerHp": [600, 159],
+      "departures": 8,
+      "endedBy": 217.75000000003737
+    },
+    "evidenceSHA256": {
+      "wave-wait-retreat-base.tap": "841d5b458bd4e434e36a8bcc486a915b4fe14401278eacda32d7963a3029396a",
+      "wave-wait-retreat-reload.tap": "68265d680c49041ea4b964f9721f8a22b285562aad00afe910285fb5e2fe2753",
+      "wave-wait-retreat-regression.tap": "2f58902e84795a8bc33389d73ac6e5a81423159fdfefd9643686e31ad47cb6c3",
+      "wave-wait-retreat-nvidia.json": "e3aafa4a2abcf3893b0f9346edc81e3047a692f978029282cb79a760e020b55d",
+      "center-wave-legacy.json": "083391c4967d493497e25db77db715686f4e5e9f9ef2256f30283a7644686ac8"
     }
   },
   "lastSurvivorReload": {
