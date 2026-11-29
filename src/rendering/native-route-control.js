@@ -161,6 +161,15 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
   let cropWaveBirth=null,lastCropWaveSpawn=0;
   // A completed strike is a source for another request, never a draw permit.
   const finishedCohortCrops=new Map();
+  function installWaitingWave({centerId,centerX,centerZ,bodies,raidSpawnSequence}){
+    const center={centerId,centerX,centerZ};
+    lastCropWaveSpawn=raidSpawnSequence;
+    for(const q of bodies){
+      cropCohortBodies.set(q.actorId,q.bodyId);
+      liveWaveWaiting.set(q.actorId,{...q,...center});
+      liveWaveCenters.set(q.actorId,center);
+    }
+  }
   if(pendingAnimalCropCohort!==null){
     if(actors.size||pendingAnimalCrop||restoredFlight||restoredRefugeReturn||recoveredAnimalId!=null||
        restoredRepairs.size||initialTime===null)
@@ -173,16 +182,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       cropCohortBodies.set(q.actorId,q.bodyId);
       if(version===2&&q.purpose!=='retreat')liveWaveCenters.set(q.actorId,q);
     }
-    if(waiting){
-      const {centerId,centerX,centerZ,bodies,raidSpawnSequence}=waiting;
-      const center={centerId,centerX,centerZ};
-      lastCropWaveSpawn=raidSpawnSequence;
-      for(const q of bodies){
-        cropCohortBodies.set(q.actorId,q.bodyId);
-        liveWaveWaiting.set(q.actorId,{...q,...center});
-        liveWaveCenters.set(q.actorId,center);
-      }
-    }
+    if(waiting)installWaitingWave(waiting);
   }
   if(recoveredCropWave){
     const {members,cropWave}=recoveredCropWave;
@@ -217,6 +217,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       recoverCohortOwner(ref);
       finishedCohortCrops.set(ref.actorId,{...proof,retiredAt:at});
     }
+    if(cropWave.waiting)installWaitingWave(cropWave.waiting);
   }
   let restoredRefuge=restoredRefugeReturn===null?null:copyRestoredRefugeReturn(restoredRefugeReturn);
   if(restoredRefuge&&(restoredRefuge.authorityEpoch!==authorityEpoch||restoredRefuge.nativeSession!==initialNativeSession||

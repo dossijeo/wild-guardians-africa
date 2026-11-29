@@ -3,6 +3,7 @@ import {centerSource,matchesCenterRuinCommit,verifiesCenter} from '../world/nati
 import {copyNativeRuinMotors,copyPendingFlightRecovery,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile} from '../world/native-worker-route-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
 import {nativeAnimalCropPublicationMatches,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
+import {savedNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
 import {spatialStructureBarriers} from '../world/wild-engine/spatial-wall-bridge.js';
@@ -934,14 +935,23 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const waveCurrent=()=>{
       if(!cropWave)return true;
       if(!nativeShelteredSavannaCropWave(state)||state.raid.id!==cropWave.raidId||state.elapsed!==cropWave.at)return false;
-      const center=state.structures[0];
+      const center=state.structures[0],waiting=cropWave.waiting;
       if(waveCenter&&(!nativeShelteredWaveCenter(state,center)||center.id!=='structure-'+waveCenter.centerId||
          center.x!==waveCenter.centerX||center.z!==waveCenter.centerZ))return false;
+      if(waiting&&(center.id!=='structure-'+waiting.centerId||center.x!==waiting.centerX||center.z!==waiting.centerZ))return false;
       const live=state.raid.animals.filter(animal=>animal.status!=='gone');
-      return live.length===members.length+cropWave.pending.length+cropWave.finished.length&&
+      return live.length===members.length+cropWave.pending.length+cropWave.finished.length+(waiting?.bodies.length??0)&&
         state.workers.every(worker=>workers?.get(worker.id)===null)&&
-        members.every(({execution,ref})=>live.some(animal=>animal.id==='animal-'+ref.actorId&&
-          animal.x===execution.x&&animal.z===execution.z&&animal.heading===execution.yaw&&animal.motionPhase===execution.phase))&&
+        (!waiting||waiting.bodies.every(row=>{
+          const animal=live.find(animal=>animal.id==='animal-'+row.actorId),origin=savedNativeWaveWait(state,animal);
+          return origin?.event===waiting.raidSpawnSequence&&origin.since===row.since&&
+            animal.x===row.x&&animal.z===row.z&&animal.radius===row.radius&&(animal.heading??0)===row.yaw&&
+            (animal.motionPhase??0)===row.phase&&animal.hitsRemaining===row.quota&&animal.exit.x===row.exitX&&animal.exit.z===row.exitZ;
+        }))&&members.every(({execution,ref})=>live.some(animal=>{
+          const origin=ref.kind===26&&ref.worldBoundary.effectiveTime===cropWave.at;
+          return animal.id==='animal-'+ref.actorId&&animal.x===execution.x&&animal.z===execution.z&&
+            (animal.heading??(origin?0:undefined))===execution.yaw&&(animal.motionPhase??(origin?0:undefined))===execution.phase;
+        }))&&
         cropWave.finished.every(({proof})=>live.some(animal=>{
           const ref=proof.reference;
           const continuing=ref.purpose==='center'&&animal.targetId==='structure-'+ref.targetId&&
@@ -951,7 +961,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
             animal.x===ref.x&&animal.z===ref.z&&animal.heading===ref.yaw&&animal.motionPhase===ref.phase;
         }))&&cropWave.pending.every(req=>live.some(animal=>{
           if(animal.id!=='animal-'+req.actorId||animal.x!==req.x||animal.z!==req.z||
-             animal.heading!==req.yaw||animal.motionPhase!==req.phase)return false;
+             (animal.heading??0)!==req.yaw||(animal.motionPhase??0)!==req.phase)return false;
           if(req.purpose==='retreat'){
             const exit=animal.exit??animal.spawn;
             return animal.status==='retreating'&&!animal.targetId&&exit?.x===req.targetX&&exit.z===req.targetZ;

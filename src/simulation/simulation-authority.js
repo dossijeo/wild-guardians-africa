@@ -1938,7 +1938,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!cut)return null;
     const members=cut.executions.map(({binding})=>({kind:binding.reference.kind,proof:binding}));
     const {cropWave}=copyNativeRecoveryGroup({version:2,members,cropWave:{
-      version:1,raidId:cut.raidId,at:cut.at,pending:cut.pending,finished:cut.finished
+      version:1,raidId:cut.raidId,at:cut.at,pending:cut.pending,finished:cut.finished,waiting:cut.waiting
     }},cut.worldBoundary);
     return {executions:cut.executions,cropWave,worldBoundary:cut.worldBoundary};
   }
@@ -2135,9 +2135,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!nativeProduction?.isQuiesced(receipt))return null;
       const group=heldCropWaveGroup();
       if(!group)return null;
-      const {executions,cropWave:{at,raidId,pending,finished},worldBoundary}=group;
+      const {executions,cropWave:{at,raidId,pending,finished,waiting},worldBoundary}=group;
       const members=executions.map(execution=>recoveryMember(execution.binding.reference.kind,execution,worldBoundary));
-      return structuredClone({at,raidId,pending,finished,worldBoundary,members});
+      return structuredClone({at,raidId,pending,finished,...(waiting?{waiting}:{}),worldBoundary,members});
     },
     needsCropWaveLossPublication(receipt){
       const loss=cropWaveSubmissionLoss;

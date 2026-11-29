@@ -7,7 +7,7 @@ import {copyNativeIdleCycleAttestation,copyNativeIdleCycleResources,sameNativeId
 import {copyNativeHomeRouteAttestation,copyNativeHomeRouteResources,sameNativeHomeRouteAttestation,sameNativeHomeRouteReference} from './native-home-route.js';
 import {copyNativeHomeArrivalAttestation} from './native-home-arrival.js';
 import {copyRecoveredGuardianFall} from './native-guardian-fall-recovery.js';
-import {copyNativeAnimalCropAttestation,copyPendingAnimalCrop,sameNativeAnimalCropReference} from './native-animal-crop-resource.js';
+import {copyAnimalWaveWaiting,copyNativeAnimalCropAttestation,copyPendingAnimalCrop,sameNativeAnimalCropReference} from './native-animal-crop-resource.js';
 import {copyNativeRoutePresentation,NATIVE_ROUTE_PRESENTATION_FIELDS,NATIVE_ROUTE_PRESENTATION_WIDTH} from './native-route-presentation.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {centerSource,verifiesCenter} from './native-center-ruin-source.js';
@@ -426,7 +426,7 @@ export function recoveredCropWaveEndpoint(proof,at){
 
 function copyCropWaveRecovery(value,world){
  const {cropWave,members}=value;
- const {at,raidId,pending,finished}=cropWave??{};
+ const {at,raidId,pending,finished,waiting}=cropWave??{};
  if(value.version!==2||cropWave?.version!==1||typeof raidId!=='string'||!raidId||
     !world||!Number.isFinite(at)||at<world.effectiveTime||!Array.isArray(members)||!members.length||
     !Array.isArray(pending)||!Array.isArray(finished)||members.length+pending.length+finished.length>64||
@@ -472,7 +472,10 @@ function copyCropWaveRecovery(value,world){
    claim(ref,binding.assignmentSequence,binding.attackId,{finished:true});
    return Object.freeze({proof:binding,at:finishedAt});
  });
- return {members:Object.freeze(acquired),cropWave:Object.freeze({version:1,raidId,at,pending:Object.freeze(requests),finished:Object.freeze(completed)})};
+ const standing=waiting===undefined?undefined:copyAnimalWaveWaiting(waiting,
+   [...acquired.map(({proof})=>proof.reference),...requests,...completed.map(({proof})=>proof.reference)],at,{recovery:true});
+ return {members:Object.freeze(acquired),cropWave:Object.freeze({version:1,raidId,at,pending:Object.freeze(requests),
+   finished:Object.freeze(completed),...(standing?{waiting:standing}:{})})};
 }
 
 // The current world can include an exact later mutation that retained the
