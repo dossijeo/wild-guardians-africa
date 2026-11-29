@@ -22,5 +22,37 @@
     "integrated": {"passed": 2, "failed": 0, "tapSHA256": "97f1e03bba3960e753749b03cd08b149d62c48efa1c5919fe569ade1b41be9e7"},
     "standaloneRegressions": {"passed": 56, "failed": 0, "skipped": 0, "tapSHA256": "7ce022c5d67214a1fedb4c47a8b11d3b693ba07fe380b36c7f168e4b4e82d4db"}
   },
+  "routeAdmissionCut": {
+    "revision": "e73fe5f235395a2f63d44120e513fb2846f8412a",
+    "scope": "The authentic eight-animal roster, distinct saved targets, all workers sheltered and twelve resident chunks. The component declares physical bodies and stages native routes directly. It contains no graphical admission, strike or change to the gameplay roster.",
+    "nativeApproachesRestored": 8,
+    "nativeResourceRequestsDeclared": 8,
+    "requestSequences": [9, 10, 11, 12, 13, 14, 15, 16],
+    "directIntentError": "Animal crop requires a fresh prepared graphical admission",
+    "route26AtSavedElapsed": {
+      "elapsed": 3429.9999999975803,
+      "forwardAdmitted": [5062, 5063],
+      "reverseAdmitted": [],
+      "reverseAdmittedAfterIsolatingDiagnostic": [5066, 5065, 5063, 5062],
+      "genuineInitialStationaryConflicts": [
+        {"actor": 5069, "bodyId": 5},
+        {"actor": 5068, "bodyId": 5},
+        {"actor": 5067, "bodyId": 3},
+        {"actor": 5064, "bodyId": 2}
+      ],
+      "laterAdmissionsAfterMovingReservedBodies": [
+        {"actor": 5064, "waitedGameSeconds": 9.25},
+        {"actor": 5068, "waitedGameSeconds": 14.75}
+      ],
+      "stillBlockedAfter18GameSeconds": [5069, 5067]
+    },
+    "cause": "stageAnimalRoute enters reserveRouteClear with the previous attempt's reservationResult. The reverse order carries a body-5 witness into independent requests. The control isolates the witness by clearing it between attempts with a deliberately invalid call that changes neither transition sequence nor reservations.",
+    "pendingRegression": "With an actual obstruction on the first of two independent saved approaches the test reaches the correct stationary-body witness. The other approach then incorrectly returns conflict in both canonical builds. A fix must clear only the per-attempt scratch witness and continue to reject the first route while its obstruction remains.",
+    "evidenceSHA256": {
+      "raid-reservation-admission-cut.mjs": "41d17e683ed07de4091a90df0241f6c3f11ca566562e6defaa4a198401c53835",
+      "raid-reservation-admission-cut.json": "cae49a3a59b94dc1aaf1f859e3e2771b586be0bf6be6263631af6f0134aff6ce",
+      "reservation-witness-before.tap": "7868cbc97001a78fe12da3bebfb7b63a35b2f348ad67fca438d333a728584bab"
+    }
+  },
   "remaining": "Cold restoration of the full eight-animal roster, authorizing multiple actors on the ordinary live authority path, and visual qualification are open. The real eight-animal save is rejected at native lifecycle bootstrap."
 }

@@ -1254,6 +1254,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   la misma sesión. WASM conserva los dos recibos terminales por actor en
   standalone y pthread. Retirar un cuerpo invalida su recibo sin retirar el del
   otro. La recarga de los ocho animales sigue rechazada en la autoridad.
+  El control de los ocho cuerpos distingue la colisión real del testigo
+  arrastrado por Route26 desde la solicitud anterior. Con el testigo aislado,
+  cuatro corredores adquieren reserva de inmediato y otros dos la adquieren
+  tras avanzar los cuerpos ya admitidos. Dos siguen bloqueados al cabo de
+  18 s de avance de rutas. El puente directo aún exige una sola petición.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
