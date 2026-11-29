@@ -553,7 +553,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        const source=facts.actors[i];
        return animal.status!=='entering'||animal.targetId||animal.reservation||animal.path||
         source.id!==animal.id||source.species!==animal.species||
-        animal.x!==source.spawn.x||animal.z!==source.spawn.z||animal.hitsRemaining!==source.hitsRemaining;
+        animal.x!==source.spawn.x||animal.z!==source.spawn.z||animal.hitsRemaining!==source.hitsRemaining||
+        animal.exit.x!==source.exit.x||animal.exit.z!==source.exit.z;
       })||Object.keys(raid.reservations).length)return;
    planner.flushWorldEvents();
    const before=animals.map(animal=>({...animal})),waitRevision=raid.waitRevision,rows=[];
@@ -572,7 +573,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     });
     if(!declared)throw Error('Native raid wave birth could not reserve every approach');
     const required=new Set();
-    for(const animal of animals)if(animal.targetId)addNativeWaveApproach(required,animal);
+    for(const animal of animals)if(animal.targetId)addNativeWaveCorridor(required,animal);
     liveCropWaveTerrain=[...required];
     activeCropWave=animals;
    }finally{
@@ -589,14 +590,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
    }
   }
-  function addNativeWaveApproach(required,animal){
-   const {path}=nativeAnimalCheckpointCorridor(animal,planner.nativeAnimalCropState(animal.id),{cropApproach:true});
+  function addNativeWaveCorridor(required,animal){
+   const motion=planner.nativeAnimalCropState(animal.id);
+   const {path}=nativeAnimalCheckpointCorridor(animal,motion,{cropApproach:!motion?.purpose,pendingRetreat:motion?.retreat});
    addRaidCorridorChunks(required,animal,path);
   }
-  nav.noteNativeWaveApproach=animal=>{
-   if(game.raid?.animals!==activeCropWave||!activeCropWave.includes(animal))throw Error('Another wave owns the native approach');
+  nav.noteNativeWaveCorridor=animal=>{
+   if(game.raid?.animals!==activeCropWave||!activeCropWave.includes(animal))throw Error('Another wave owns the native corridor');
    const required=new Set(liveCropWaveTerrain);
-   addNativeWaveApproach(required,animal);
+   addNativeWaveCorridor(required,animal);
    liveCropWaveTerrain=[...required];
   };
   function armLiveCenterClock(){

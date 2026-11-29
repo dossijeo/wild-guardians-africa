@@ -791,9 +791,9 @@ struct IntentState {
   std::map<uint64_t,uint64_t> coldAnimalBodies;
   std::map<uint64_t,uint64_t> animalBirthBodies;
   uint64_t animalBirthEvent=0;
-  struct AnimalWaveWait { uint64_t body,event; double at,x,z,radius,yaw,phase; };
+  struct AnimalWaveWait { uint64_t body,event; double at,x,z,radius,yaw,phase,exitX,exitZ; };
   std::map<uint64_t,AnimalWaveWait> animalWaveWaits;
-  std::array<double,9> animalWaveWaitResult{};
+  std::array<double,11> animalWaveWaitResult{};
   uint32_t plannedGraphRevision=0;
   int plannedProfile=-1;
   uint64_t routeQueries=0,candidates=0;
@@ -3957,7 +3957,7 @@ static int planAnimalRetreat(const std::shared_ptr<NativeAnimalRouteRequest>& re
   if(!integer(actorId)||!coordinate(startX)||!coordinate(startZ)||
      !coordinate(exitX)||!coordinate(exitZ))return -1;
   IntentState& s=state();const uint64_t actor=uint64_t(actorId);
-  if(!request&&s.finishedAnimalStrikes.count(actor))return -2;
+  if(!request&&(s.finishedAnimalStrikes.count(actor)||s.animalWaveWaits.count(actor)))return -2;
   const auto prior=s.activeIntents.find(actor);
   if(prior!=s.activeIntents.end()){
     if(request||prior->second.requiresResources||!prior->second.animal||prior->second.state==PlanningState::ActionActive)
@@ -4932,22 +4932,22 @@ static bool animalWaveWaitBodyCurrent(const IntentState& s,const IntentState::An
   return spatialReadBody(wait.body,body)&&body.kind==1&&body.flags==1&&body.x==wait.x&&body.z==wait.z&&body.r==wait.radius&&
     !s.reservedBodies.count(wait.body)&&!s.suspendedBodies.count(wait.body);
 }
-EMSCRIPTEN_KEEPALIVE int nav_animal_stage_wave_wait(double session,double event,double actor,double body,double yaw,double phase){
+EMSCRIPTEN_KEEPALIVE int nav_animal_stage_wave_wait(double session,double event,double actor,double body,double yaw,double phase,double exitX,double exitZ){
   auto& s=state();SpatialBodyView origin;
   if(session!=double(s.session)||event!=double(s.animalBirthEvent)||!integer(actor)||!integer(body)||
-     !std::isfinite(yaw)||!std::isfinite(phase)||phase<0)return -1;
+     !std::isfinite(yaw)||!std::isfinite(phase)||phase<0||!coordinate(exitX)||!coordinate(exitZ))return -1;
   const auto owner=s.animalBirthBodies.find(uint64_t(actor));
   if(owner==s.animalBirthBodies.end()||owner->second!=body||s.activeIntents.count(owner->first)||
      !spatialReadBody(owner->second,origin)||origin.kind!=1||origin.flags!=1)return -2;
   return s.animalWaveWaits.emplace(owner->first,IntentState::AnimalWaveWait{owner->second,s.animalBirthEvent,
-    s.effectiveTime,origin.x,origin.z,origin.r,yaw,phase}).second?1:-2;
+    s.effectiveTime,origin.x,origin.z,origin.r,yaw,phase,exitX,exitZ}).second?1:-2;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_wave_wait(double actor){
   auto& s=state();if(!integer(actor))return 0;
   const auto found=s.animalWaveWaits.find(uint64_t(actor));
   if(found==s.animalWaveWaits.end()||s.activeIntents.count(found->first)||!animalWaveWaitBodyCurrent(s,found->second))return 0;
   const auto& w=found->second;
-  s.animalWaveWaitResult={actor,double(w.body),double(w.event),w.at,w.x,w.z,w.radius,w.yaw,w.phase};
+  s.animalWaveWaitResult={actor,double(w.body),double(w.event),w.at,w.x,w.z,w.radius,w.yaw,w.phase,w.exitX,w.exitZ};
   return 1;
 }
 EMSCRIPTEN_KEEPALIVE const double* nav_animal_wave_wait_ptr(){return state().animalWaveWaitResult.data();}
@@ -4984,6 +4984,20 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_accept_wave_wait_crop(double actor,double ta
   if(q.body!=wait->second.body||q.sequence||q.target!=uint64_t(target)||q.at!=s.effectiveTime||!q.entering||q.attackCenter)return -2;
   q.sequence=emitIntentChange(s,intent);s.animalWaveWaits.erase(wait);s.entityRevision++;
   return 1;
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_wait_retreat(double session,double event,double actor){
+  auto& s=state();
+  if(session!=double(s.session)||!integer(event)||nav_animal_wave_wait(actor)!=1||!s.animalBirthBodies.empty())return -2;
+  const auto& wait=s.animalWaveWaits.at(uint64_t(actor));
+  if(event!=double(wait.event)||s.effectiveTime<=wait.at)return -2;
+  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
+  const auto request=std::make_shared<NativeAnimalRouteRequest>();
+  request->actor=uint64_t(actor);request->body=wait.body;request->at=s.effectiveTime;
+  request->x=wait.x;request->z=wait.z;request->radius=wait.radius;
+  request->heading=wait.yaw;request->phase=wait.phase;request->targetX=wait.exitX;request->targetZ=wait.exitZ;
+  const int result=planAnimalRetreat(request,actor,wait.x,wait.z,wait.exitX,wait.exitZ);
+  if(result==1)s.animalWaveWaits.erase(request->actor);
+  return result;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_finish_wave_birth(double session,double event,int commit){
   auto& s=state();

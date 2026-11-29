@@ -968,7 +968,17 @@ export function guardianRetreatWitness(state,animal){
 }
 export function nativeRetreatBudgetAllowed(state,animal){
  return animal.hitsRemaining===0||nativeShelteredSavannaCropRaid(state,animal)&&guardianRetreatWitness(state,animal)||
-  nativeCenterPresentationActor(state,animal)&&centerCollapseRetreatWitness(state,animal);
+  nativeCenterPresentationActor(state,animal)&&centerCollapseRetreatWitness(state,animal)||nativeWaveWaitRetreatWitness(state,animal);
+}
+export function nativeWaveWaitRetreatWitness(state,animal){
+ if(animal?.status!=='retreating'||animal.hitApplied!==false||animal.attackId||animal.targetId||animal.reservation||
+    !nativeShelteredSavannaCropWave(state)||!state.raid.animals.includes(animal))return false;
+ const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
+ if(!Array.isArray(spawn?.raidFacts.actors)||!spawn.raidFacts.actors.some(actor=>actor?.id===animal.id&&actor.species===animal.species&&
+   actor.hitsRemaining===animal.hitsRemaining&&actor.exit&&actor.exit.x===animal.exit?.x&&actor.exit.z===animal.exit?.z))return false;
+ return state.events.some(event=>event.type==='AnimalRetreating'&&event.targetId===animal.id&&event.species===animal.species&&
+   event.hitsRemaining===animal.hitsRemaining&&event.simulationTime>=spawn.simulationTime&&event.simulationTime<=state.elapsed&&
+   (event.reason==='waiting-expired-or-stage-blocked'||event.reason==='no-reachable-unleased-target'));
 }
 function centerCollapseRetreatWitness(state,animal){
  if(!animal.hitApplied||!animal.attackId||animal.targetId||animal.reservation||animal.hitsRemaining<=0)return false;
@@ -1047,11 +1057,13 @@ export function savedMovingHomeFlightRetreat(state,animal,worker){
 
 function retreatSubject(state,animal,peer){
  const wave=!peer&&nativeShelteredSavannaCropWave(state)&&state.raid.animals.includes(animal);
+ const unspent=wave&&!animal.hitApplied&&nativeWaveWaitRetreatWitness(state,animal);
  if(!animal||(state.biome!=='sabana'&&!nativeCenterAttackCohort(state,peer)&&!nativeDesertIntroductoryRaid(state,animal)&&!nativeShelteredCenterActor(state,animal))||
     !wave&&(state.raid?.animals.length!==1||state.raid.animals[0]!==animal||
       animal.species!=='warthog'&&!(peer?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal)))||animal.status!=='retreating'||
-    !(nativeRetreatBudgetAllowed(state,animal)||peer&&nativeCenterAttackCohort(state,peer)&&centerCollapseRetreatWitness(state,animal))||
-    !animal.hitApplied||animal.targetId||animal.reservation||animal.magicDown||
+    !unspent&&(!animal.hitApplied||!(nativeRetreatBudgetAllowed(state,animal)||
+      peer&&nativeCenterAttackCohort(state,peer)&&centerCollapseRetreatWitness(state,animal)))||
+    animal.targetId||animal.reservation||animal.magicDown||
     (animal.magicStunUntil??0)>state.elapsed||
     !state.workers.every(w=>w===peer||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission))return null;
  const exit=animal.exit??animal.spawn;
@@ -1236,6 +1248,21 @@ export function updateRaid(s,dt,nav) {
       }
       continue;
     }
+    if(!crop&&a.status==='retreating'&&nav.intentTaskPlanner?.nativeAnimalWaveWait?.(s,a)){
+      const exit=a.exit??a.spawn,prior=a.retreatRouteUnknown,sectors=nav.spatialSectorRevision?.(a.radius,false)??0;
+      if(prior?.sectors===sectors&&prior.topology===nav.version)continue;
+      const result=nav.intentTaskPlanner.requestNativeWaveWaitRetreat(s,a);
+      if(result==='busy')continue;
+      if(result==='unknown'||result==='blocked'){
+        a.retreatRouteUnknown={sectors,topology:nav.version,exitX:exit.x,exitZ:exit.z};
+        if(result==='unknown')nav.requestRaidConnectivity?.(a,exit,a.radius);
+        continue;
+      }
+      if(result!=='pending')throw Error('Native wave waiting body lost its retreat source');
+      delete a.retreatRouteUnknown;
+      nav.noteNativeWaveCorridor?.(a);
+      continue;
+    }
     if(crop){
       const source=nativeCropRouteSubject(s,a,nav.intentTaskPlanner?.nativeRaidFlightMember?.(s,a),crop);
       if(!source||!nativeCropOwnersMatch(source,a,crop)||crop.executedThrough!==s.elapsed)
@@ -1382,8 +1409,9 @@ export function updateRaid(s,dt,nav) {
       if(a.status==='waiting'){
         const wait=a.raidWait,progress=s.raid.waitProgress;
         if(s.elapsed-Math.max(wait.since,progress?.at??wait.since)>=RAID_WAIT_SECONDS||!nav.walkable(a.spawn.x,a.spawn.z,a.radius,null,false)){
-          if(waveWait)throw Error('Native wave waiting body requires a prepared retreat');
-          beginRetreat(s,a,nav,'waiting-expired-or-stage-blocked');continue;
+          if(waveWait)publishRetreat(s,a,'waiting-expired-or-stage-blocked');
+          else beginRetreat(s,a,nav,'waiting-expired-or-stage-blocked');
+          continue;
         }
         if(dist(a,a.spawn)>.08&&(a.path||s.elapsed>=wait.moveRetryAt)){
           try{
@@ -1421,17 +1449,15 @@ export function updateRaid(s,dt,nav) {
         }
         else if(occupiedEligibleGroup(s,a,p=>canAttackCrop(s,p)))
           enqueueWait(s,a,'contention');
-        else {
-          if(waveWait)throw Error('Native wave waiting body requires a prepared retreat');
-          beginRetreat(s,a,nav,'no-reachable-unleased-target');
-        }
+        else if(waveWait)publishRetreat(s,a,'no-reachable-unleased-target');
+        else beginRetreat(s,a,nav,'no-reachable-unleased-target');
         continue;
       }
       if(waveWait&&!nav.intentTaskPlanner.acceptNativeAnimalWaveWaitCrop(a,selected))
         throw Error('Native wave waiting body has no prepared target request');
       if(a.status==='waiting')a.status='entering';leaveWait(s.raid,a);
       target=assignRaidTarget(s,a,selected,nav);
-      if(waveWait){nav.noteNativeWaveApproach?.(a);continue;}
+      if(waveWait){nav.noteNativeWaveCorridor?.(a);continue;}
       if(successor){
         const request=nav.intentTaskPlanner.nativeAnimalCropState(a.id);
         const subject=nativeCropRouteSubject(s,a,nav.intentTaskPlanner?.nativeRaidFlightMember?.(s,a));

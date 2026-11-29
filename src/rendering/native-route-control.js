@@ -585,12 +585,14 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           event.farmArrivalRequest,event.idleCycle,event.idleCycleNext,event.nativeFarmArrival,event.nativeIdleStroll].some(Boolean))
         throw Error('Live crop wave request differs from the born cohort');
     }else if(waitingBody){
-      if(!cropBirth||birth!==undefined||guardianRetreat||actors.has(event.actorId)||current||handle||revoked||event.taskId||
+      const retreat=successor?.purpose==='retreat'&&!event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop;
+      if(!(cropBirth||retreat)||birth!==undefined||guardianRetreat||actors.has(event.actorId)||current||handle||revoked||event.taskId||
          event.type!=='IntentChanged'||event.state!==6||event.effectiveTime<=waitingBody.at||
          event.sequence!==successor.requestSequence||event.targetId!==successor.targetId||
          successor.authorityEpoch!==authorityEpoch||successor.nativeSession!==clock?.nativeSession||
          !['actorId','bodyId','x','z','radius','yaw','phase'].every(key=>successor[key]===waitingBody[key])||
-         [...actors.values()].some(owner=>owner.targetId===successor.targetId)||
+         (retreat?successor.targetX!==waitingBody.exitX||successor.targetZ!==waitingBody.exitZ:
+           [...actors.values()].some(owner=>owner.targetId===successor.targetId))||
          [event.nativeAnimalCrop,event.taskRequest,event.actionRequest,event.homeRequest,event.initialIdleRequest,event.idleStrollRequest,
           event.farmArrivalRequest,event.idleCycle,event.idleCycleNext].some(Boolean))
         throw Error('Live crop request differs from its waiting body');
@@ -849,7 +851,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       worker.encounterRecovery={hit:exhaustion.hit,body:exhaustion.workerBody,at:exhaustion.at};
     }
     if(homeRequest?.recoveryHit)delete actor.encounterRecovery;
-    if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||continuedEncounter||guardianRetreat||event.pendingAnimalCrop.previousShieldCrop?null:previousCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
+    if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||waitingBody||continuedEncounter||guardianRetreat||event.pendingAnimalCrop.previousShieldCrop?null:previousCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
     if(waveBirth){
       cropCohortBodies.set(waveBirth.actorId,waveBirth.bodyId);
       lastCropWaveSpawn=bornWave.raidSpawnSequence;

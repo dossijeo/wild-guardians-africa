@@ -129,8 +129,9 @@ test('a live wave waiting body can request only its exact original body and pose
   centerX:60,centerZ:0,targetX:62,targetZ:3,x:118,z:10,radius:1.1,yaw:0,phase:0,requestSequence:1};
  const change=(request,time)=>({...assigned(request.requestSequence,request.actorId),type:'IntentChanged',state:6,
   targetId:request.targetId,routeHandle:null,pendingAnimalCrop:request,effectiveTime:time});
- const standing={actorId:8,bodyId:3,x:122,z:10,radius:1.1,yaw:0,phase:0};
- const birth={version:1,raidSpawnSequence:65,at:10,requests:[q],waiting:[standing]};
+ const standing={actorId:8,bodyId:3,x:122,z:10,radius:1.1,yaw:0,phase:0,exitX:125,exitZ:10};
+ const retiring={...standing,actorId:9,bodyId:4,z:14,exitZ:14};
+ const birth={version:1,raidSpawnSequence:65,at:10,requests:[q],waiting:[standing,retiring]};
  assert.throws(()=>control.accept({...change(q,10),cropWaveBirth:{...birth,waiting:[{...standing,bodyId:q.bodyId}]}}),/invalid waiting body/);
  assert.equal(control.accept({...change(q,10),cropWaveBirth:birth}),true);
  assert.equal(control.acceptClock(clock(2,10,{intentSequence:1,reanchor:false})),true);
@@ -145,6 +146,17 @@ test('a live wave waiting body can request only its exact original body and pose
   {preparingWorldBoundary:worldBoundary});
  assert.equal(permit.isPrepared(),true);
  assert.equal(permit.isCurrent(),false);
+ const retreat={...q,...retiring,requestSequence:3,purpose:'retreat',targetId:null,centerId:null,centerX:null,centerZ:null,
+  targetX:retiring.exitX,targetZ:retiring.exitZ};
+ assert.throws(()=>control.accept(change({...retreat,targetZ:10},10.2)),/differs from its waiting body/);
+ assert.throws(()=>control.accept(change({...retreat,bodyId:standing.bodyId},10.2)),/differs from its waiting body/);
+ assert.equal(control.accept(change(retreat,10.2)),true);
+ assert.equal(control.acceptClock(clock(4,10.2,{intentSequence:3,reanchor:false})),true);
+ const exitWorld={...worldBoundary,effectiveTime:10.2};
+ const exitPermit=control.admitAnimalCrop({...retreat,kind:26,worldBoundary:exitWorld,sourceControlSequence:3,slot:2,generation:3,endTime:11},
+  {preparingWorldBoundary:exitWorld});
+ assert.equal(exitPermit.isPrepared(),true);
+ assert.equal(exitPermit.isCurrent(),false);
 });
 test('a live center birth requires a fresh actor in the same empty causal cohort',()=>{
   const config={authorityEpoch:'authority-a',initialTime:10};

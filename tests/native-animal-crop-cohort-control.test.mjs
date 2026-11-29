@@ -165,8 +165,8 @@ test('a native wave waiter retains its body and publishes only an accepted crop 
     assert.equal(w.nav_animal_begin_wave_birth(id,event,2),1);
     w.nav_intent_attack_blockers_ptr(0);w.nav_intent_attack_reserved_targets_ptr(0);
     assert.equal(w.nav_animal_plan_wave_birth_crop(63,37,z,radius,1,0,0,0,id,event,1,center,0,0),1);
-    assert.equal(w.nav_animal_stage_wave_wait(id,event,64,1,0,0),-2);
-    assert.equal(w.nav_animal_stage_wave_wait(id,event,64,2,0,0),1);
+    assert.equal(w.nav_animal_stage_wave_wait(id,event,64,1,0,0,41,z+3),-2);
+    assert.equal(w.nav_animal_stage_wave_wait(id,event,64,2,0,0,41,z+3),1);
     assert.equal(w.nav_animal_finish_wave_birth(id,event,1),1);
     const sequence=w.nav_intent_transition_sequence();
     assert.equal(w.spatial_body_upsert(2,41.1,z,radius,1,1),0);
@@ -179,6 +179,8 @@ test('a native wave waiter retains its body and publishes only an accepted crop 
     assert.equal(w.nav_intent_attack_cancel(64),1);
     assert.equal(w.nav_intent_transition_sequence(),sequence);
     assert.equal(w.nav_animal_wave_wait(64),1);
+    assert.equal(w.nav_animal_plan_wave_wait_retreat(id,event+1,64),-2);
+    assert.equal(w.nav_intent_plan_retreat(64,41,z,41,z+3),-2);
     assert.equal(plan(),1);
     assert.equal(w.nav_animal_accept_wave_wait_crop(64,target),1);
     assert.equal(w.nav_intent_transition_sequence(),sequence+1);
@@ -186,6 +188,101 @@ test('a native wave waiter retains its body and publishes only an accepted crop 
     assert.equal(w.nav_animal_crop_state(64),1);
     assert(w.nav_animal_pending_crop_points(64,id,sequence+1)>0);
   }finally{session.dispose();}
+});
+
+test('expired native wave waiters retreat on their own born bodies without spending a hit',async t=>{
+  const state=liveWave(),crops=state.plants.filter(plant=>plant.alive);
+  for(const plant of crops.slice(1))plant.alive=false;
+  const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
+  let releaseApproach,releaseRetreat;
+  const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true,
+    onReady:record=>{
+      if(record===run.records[0])return new Promise(resolve=>{releaseApproach=resolve;});
+      if(!releaseRetreat&&record.resources.reference.purpose==='retreat')return new Promise(resolve=>{releaseRetreat=resolve;});
+    }});
+  const retreats=[],departures=[],hits=[];
+  async function advance(command=step){
+    const next=await withDraw(run,run.command(command));
+    retreats.push(...next.events.filter(event=>event.type==='AnimalRetreating'));
+    hits.push(...next.events.filter(event=>event.type==='AnimalLogicalHit'));
+    departures.push(...next.presentationJournal.filter(event=>event.kind==='animalGone'));
+    for(const key of next.residency.missing)await run.command({kind:'addChunk',key});
+    return JSON.parse(next.snapshot);
+  }
+  try{
+    await advance();
+    const born=await advance();
+    const waiters=born.raid.animals.slice(1),at=waiters[0].raidWait.since;
+    await untilProduction(run,()=>releaseApproach);
+    // The crop lease stays occupied through the ordinary ninety-second wait.
+    let game=born;
+    for(let i=0;i<89;i++){
+      game=await advance({...step,seconds:1,steps:1});
+      await run.present();
+      await new Promise(resolve=>setImmediate(resolve));
+    }
+    assert(game.elapsed<at+90&&game.elapsed>at+88);
+    assert(game.raid.animals.slice(1).every(animal=>animal.status==='waiting'));
+    releaseApproach();
+    await untilProduction(run,()=>run.records[0].committed);
+    await withDraw(run,run.records[0].packet.presented);
+    for(let i=0;i<25&&!releaseRetreat;i++){
+      game=await advance();
+      await run.present();
+    }
+    await untilProduction(run,()=>releaseRetreat);
+    assert.equal(retreats.length,7);
+    assert(retreats.every(event=>event.reason==='waiting-expired-or-stage-blocked'&&
+      event.simulationTime>=at+90&&event.simulationTime<=at+90.021));
+    assert.equal(departures.length,0);
+    const held=await advance();
+    assert(!run.records.some(record=>record.cropBinding?.reference.purpose==='retreat'));
+    for(const [i,animal] of held.raid.animals.slice(1).entries()){
+      const before=waiters[i];
+      assert.deepEqual([animal.status,animal.x,animal.z,animal.motionPhase??0,animal.hitsRemaining,animal.hitApplied],
+        ['retreating',before.x,before.z,0,before.hitsRemaining,false]);
+    }
+    const checkpoint=await withDraw(run,run.command({kind:'snapshot',nativeAuthorityCheckpoint:true}));
+    const saved=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+    assert.equal(saved.saved,true);
+    assert.deepEqual(saved.state.workerNativeAuthorityCheckpoint.cropWave.actors,
+      [{id:born.raid.animals[0].id,mode:'approach'},...waiters.map(({id})=>({id,mode:'retreat'}))]);
+    releaseRetreat();
+    for(let i=0;i<160&&departures.length<7;i++){
+      game=await advance();
+      await run.present();
+    }
+    assert.deepEqual(departures.map(row=>row.actorId).sort(),waiters.map(a=>a.id).sort());
+    assert.deepEqual(hits,[]);
+    assert.equal(game.raid.animals[0].targetId,crops[0].id);
+    for(const [i,animal] of waiters.entries()){
+      const rows=run.records.filter(record=>record.cropBinding?.reference.actorId===Number(animal.id.slice(7)));
+      assert.equal(rows.length,1);
+      const {reference,assignmentSequence}=rows[0].cropBinding;
+      assert.deepEqual([reference.purpose,reference.bodyId,reference.x,reference.z,reference.phase,reference.targetX,reference.targetZ],
+        ['retreat',i+2,animal.x,animal.z,0,animal.exit.x,animal.exit.z]);
+      const {nativeSubmission}=await withDraw(run,rows[0].packet.presented);
+      assert.equal(nativeSubmission.assignment,assignmentSequence);
+      assert.equal(nativeSubmission.elapsed,reference.worldBoundary.effectiveTime);
+    }
+    assert.deepEqual(run.faults,[]);
+    assert.deepEqual(run.errors,[]);
+    const disk=serialize(saved.state);
+    const restored=await nativeProductionAuthority(deserialize(disk),{...savedNativeAuthorityOptions(disk),drawCropCohort:true});
+    try{
+      const exited=[];
+      for(let i=0;i<170&&exited.length<7;i++){
+        const result=await withDraw(restored,restored.command(step));
+        exited.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
+        assert(result.events.every(event=>event.type!=='AnimalRetreating'&&event.type!=='AnimalLogicalHit'));
+        await restored.present();
+      }
+      assert.deepEqual(exited.map(row=>row.actorId).sort(),waiters.map(a=>a.id).sort());
+      assert.deepEqual(restored.faults,[]);
+      assert.deepEqual(restored.errors,[]);
+    }finally{await restored.close();}
+    t.diagnostic(JSON.stringify({at:retreats[0].simulationTime,waiters:waiters.map(a=>a.id),departures:departures.length}));
+  }finally{releaseApproach?.();releaseRetreat?.();await run.close();}
 });
 
 test('qualified cold wave still requires each saved corridor and inactive worker', async () => {

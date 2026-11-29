@@ -14,7 +14,7 @@ import {copyNativeAnimalCropAttestation,copyNativeAnimalCropProposal,copyPending
 import {nativeMotionPresentationMatches} from '../native-motion-presentation-match.js';
 import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
-import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
+import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
 import {farmStopCutFromNative,savedRaidFlightHomeGateIds} from '../../simulation/native-raid-flight-checkpoint.js';
@@ -1693,9 +1693,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       for(const {animal,body} of rows){
         const selection=select(animal);
         if(selection==='contention'){
-          if(wasm.nav_animal_stage_wave_wait(sessionId,event,numericId(animal.id),body,animal.heading??0,animal.motionPhase??0)!==1)return false;
-          const {actorId,bodyId,x,z,radius,yaw,phase}=readNativeAnimalWaveWait(animal.id);
-          waiting.push({actorId,bodyId,x,z,radius,yaw,phase});
+          if(wasm.nav_animal_stage_wave_wait(sessionId,event,numericId(animal.id),body,animal.heading??0,animal.motionPhase??0,
+            animal.exit.x,animal.exit.z)!==1)return false;
+          const {actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ}=readNativeAnimalWaveWait(animal.id);
+          waiting.push({actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ});
         }else if(selection!==true)return false;
       }
       if(wasm.nav_animal_finish_wave_birth(sessionId,event,1)!==1)return false;
@@ -1714,15 +1715,29 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   };
   function readNativeAnimalWaveWait(actorId){
     if(wasm.nav_animal_wave_wait?.(numericId(actorId))!==1)return null;
-    const [actorIdNumber,bodyId,event,at,x,z,radius,yaw,phase]=new Float64Array(wasm.memory.buffer,wasm.nav_animal_wave_wait_ptr(),9);
-    return {actorId:actorIdNumber,bodyId,event,at,x,z,radius,yaw,phase};
+    const [actorIdNumber,bodyId,event,at,x,z,radius,yaw,phase,exitX,exitZ]=new Float64Array(wasm.memory.buffer,wasm.nav_animal_wave_wait_ptr(),11);
+    return {actorId:actorIdNumber,bodyId,event,at,x,z,radius,yaw,phase,exitX,exitZ};
   }
   const nativeAnimalWaveWait=(state,animal)=>{
     if(state!==owningState||liveAnimalWave?.raid!==state.raid||!nativeShelteredSavannaCropWave(state)||
-       !animal||!['entering','waiting'].includes(animal.status)||animal.targetId||animal.reservation||animal.path)return null;
+       !animal||!(['entering','waiting'].includes(animal.status)||nativeWaveWaitRetreatWitness(state,animal))||
+       animal.targetId||animal.reservation||animal.path)return null;
     const wait=readNativeAnimalWaveWait(animal.id);
     return wait&&wait.event===liveAnimalWave.cohort.raidSpawnSequence&&wait.x===animal.x&&wait.z===animal.z&&
-      wait.radius===animal.radius&&wait.yaw===(animal.heading??0)&&wait.phase===(animal.motionPhase??0)?wait:null;
+      wait.radius===animal.radius&&wait.yaw===(animal.heading??0)&&wait.phase===(animal.motionPhase??0)&&
+      wait.exitX===animal.exit?.x&&wait.exitZ===animal.exit?.z?wait:null;
+  };
+  const requestNativeWaveWaitRetreat=(state,animal)=>{
+    const wait=nativeAnimalWaveWait(state,animal);
+    if(!wait||animal.status!=='retreating')return 'unsupported';
+    session.actorSectorRevision({worker:false,species:animal.species});
+    const result=wasm.nav_animal_plan_wave_wait_retreat(wasm.nav_intent_session(),wait.event,wait.actorId);
+    if(result===-4)return 'busy';
+    if(result===3)return 'unknown';
+    if(result===0)return 'blocked';
+    if(result!==1)return 'unsupported';
+    animal.heading=wait.yaw;animal.motionPhase=wait.phase;
+    return 'pending';
   };
   const acceptNativeAnimalWaveWaitCrop=(animal,selected)=>selected?.native===true&&selected.target?.alive===true&&
     wasm.nav_animal_accept_wave_wait_crop(numericId(animal.id),numericId(selected.target.id))===1;
@@ -5199,7 +5214,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     projectRouteProgress,processEventBoundary,requestReroute,
     registerAttackIntent,requestNativeCenterBirth,requestNativeCropBirth,declareLiveAnimalWave,interruptNativeGuardianMotion,nativeGuardianApproachCurrent,nativePendingAnimalCrop:()=>readPendingAnimalCrop(false),requestNativeGuardianRetreat,
     requestNativeGuardianApproach,requestNativeCenterAfterCrop,planAttackCrop,planAttackWall,replanAttackRoute,
-    nativeAnimalWaveWait,acceptNativeAnimalWaveWaitCrop,
+    nativeAnimalWaveWait,acceptNativeAnimalWaveWaitCrop,requestNativeWaveWaitRetreat,
     planRetreatRoute,planHomeRoute,
     cancelHomeIntent:actorId=>wasm.nav_intent_cancel_home(numericId(actorId))===1,
     reconsiderWallOpportunity,wallOpportunityCandidates,
@@ -6790,6 +6805,11 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
       return requested;
     },
     nativeAnimalWaveWait:bridge.nativeAnimalWaveWait,
+    requestNativeWaveWaitRetreat:(...args)=>{
+      const result=bridge.requestNativeWaveWaitRetreat(...args);
+      if(result==='pending')pendingNativeChanges=true;
+      return result;
+    },
     acceptNativeAnimalWaveWaitCrop:(...args)=>{
       const accepted=bridge.acceptNativeAnimalWaveWaitCrop(...args);
       if(accepted)pendingNativeChanges=true;

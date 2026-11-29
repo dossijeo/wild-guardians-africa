@@ -131,12 +131,12 @@ export function copyLiveAnimalWaveBirth(source,context){
  const cohort=copyPendingAnimalCropCohort({version,requests},{...context,hasWaitingMembers:waiting.length>0});
  const actors=new Set(cohort.requests.map(q=>q.actorId)),bodies=new Set(cohort.requests.map(q=>q.bodyId));
  const standing=waiting.map(row=>{
-  const {actorId,bodyId,x,z,radius,yaw,phase}=row??{};
+  const {actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ}=row??{};
   if(!id(actorId)||!id(bodyId)||actors.has(actorId)||bodies.has(bodyId)||
-     ![x,z,radius,yaw,phase].every(Number.isFinite)||radius<=0||radius>2||phase<0)
+     ![x,z,radius,yaw,phase,exitX,exitZ].every(Number.isFinite)||radius<=0||radius>2||phase<0)
    throw Error('Live crop wave has an invalid waiting body');
   actors.add(actorId);bodies.add(bodyId);
-  return Object.freeze({actorId,bodyId,x,z,radius,yaw,phase});
+  return Object.freeze({actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ});
  });
  return Object.freeze({...cohort,at,raidSpawnSequence,...(standing.length?{waiting:Object.freeze(standing)}:{})});
 }
