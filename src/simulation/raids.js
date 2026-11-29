@@ -38,6 +38,7 @@ const APPROACH_SPEED=1.5;
 const cropTargetIndexes=new WeakMap();
 const raidRegionDecisions=new WeakMap();
 const reservationReconciliation=new WeakMap();
+const cropCenterSuccessorWait=new WeakMap();
 const RESERVATION_TARGET_EVENTS=new Set(['CropDestroyed','CropPicked',
   'StructureHit','StructureRuined','WallRemoved']);
 function reconcileRaidReservationsOnChange(s,nav){
@@ -490,8 +491,8 @@ export function targetFor(s,a,nav,nativeCropOnly=false) {
   const started=stats?performance.now():0;
   if(stats)stats.selections=(stats.selections??0)+1;
   try{
-    const protectedDesertFarm=nativeDesertIntroductoryRaid(s,a)&&nativeCenterAttackCohort(s);
-    const native=protectedDesertFarm?null:nav.intentTaskPlanner?.planAttackCrop?.(s,a);
+    const protectedFarm=nativeShelteredCropCenterSuccessor(s,a);
+    const native=protectedFarm?null:nav.intentTaskPlanner?.planAttackCrop?.(s,a);
     if(native&&stats){
       stats.nativeCropPlans=(stats.nativeCropPlans??0)+1;
       stats.nativeCropRegionQueries=(stats.nativeCropRegionQueries??0)+
@@ -933,6 +934,13 @@ export function nativeShelteredCenterActor(state,animal){
  return animal?.species==='warthog'&&(animal.targetId===center||state.events?.some(event=>
    event.type==='StructureHit'&&event.animalId===animal.id&&event.targetId===center));
 }
+export function nativeShelteredSavannaCropRaid(state,animal){
+ return state.biome==='sabana'&&state.raid?.daytime===false&&nativeShelteredCenterActor(state,animal);
+}
+export function nativeShelteredCropCenterSuccessor(state,animal){
+ return nativeCenterAttackCohort(state)&&(nativeDesertIntroductoryRaid(state,animal)||nativeShelteredSavannaCropRaid(state,animal))&&
+   !activeCrops(state.plants).some(plant=>canAttackCrop(state,plant));
+}
 export function nativeCenterPresentationActor(state,animal){
  if(nativeShelteredCenterActor(state,animal))return true;
  const worker=state.workers[0];
@@ -960,7 +968,8 @@ function centerCollapseRetreatWitness(state,animal){
 export function nativeAnimalCropPublicationMatches(state,{reference,attackId}){
  const animal=state.raid?.animals.find(candidate=>candidate.id==='animal-'+reference.actorId);
  const shelteredPurpose=reference.purpose==='center'||reference.purpose==='retreat';
- if(!animal||(animal.species!=='warthog'&&(!shelteredPurpose||!nativeCenterPresentationActor(state,animal))))return false;
+ if(!animal||animal.species!=='warthog'&&!(shelteredPurpose?
+   nativeCenterPresentationActor(state,animal):nativeShelteredSavannaCropRaid(state,animal)))return false;
  if(reference.purpose==='retreat')return animal.status==='retreating'&&!animal.targetId&&nativeRetreatBudgetAllowed(state,animal)&&
   (animal.exit??animal.spawn)?.x===reference.targetX&&(animal.exit??animal.spawn)?.z===reference.targetZ;
  const targetId=(reference.purpose==='center'?'structure-':'plant-')+reference.targetId;
@@ -974,8 +983,9 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
  const centerAttack=target?.kind==='center'&&(nativeCenterAttackCohort(state,flightWorker)||
   !flightWorker&&nativeShelteredCenterActor(state,animal));
  const desertCrop=!centerAttack&&nativeDesertIntroductoryRaid(state,animal)&&operational(state.structures[0]);
+ const savannaCrop=!centerAttack&&!flightWorker&&nativeShelteredSavannaCropRaid(state,animal);
  if((state.biome!=='sabana'&&!centerAttack&&!desertCrop)||
-    (animal?.species!=='warthog'&&!(centerAttack&&(flightWorker?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal))))||
+    (animal?.species!=='warthog'&&!savannaCrop&&!(centerAttack&&(flightWorker?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal))))||
     !state.workers.every(w=>w===flightWorker||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission)||
     !animal.approach||animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
     animal.hitsRemaining<=0)return null;
@@ -1136,14 +1146,15 @@ export function updateRaid(s,dt,nav) {
       if(selected)assignRaidTarget(s,a,{...selected,approach:{point:selected.approach.point,path:null}},nav);
       continue;
     }
-    if(successor&&nativeDesertIntroductoryRaid(s,a)&&nativeCenterAttackCohort(s)){
-      const epoch=waitEpoch(s,nav,a);
-      if(a.raidWait?.epoch===epoch&&s.elapsed<a.raidWait.retryAt)continue;
+    if(successor&&nativeShelteredCropCenterSuccessor(s,a)){
+      const epoch=waitEpoch(s,nav,a),wait=cropCenterSuccessorWait.get(a);
+      if(wait?.epoch===epoch&&s.elapsed<wait.retryAt)continue;
       const selected=targetFor(s,a,nav);
       if(!selected||selected.unknown){
-        a.raidWait={since:a.raidWait?.since??s.elapsed,epoch,retryAt:s.elapsed+8};
+        cropCenterSuccessorWait.set(a,{epoch,retryAt:s.elapsed+8});
         continue;
       }
+      cropCenterSuccessorWait.delete(a);
       if(!nav.intentTaskPlanner.requestNativeCenterAfterCrop(s,a,successor,selected))
         throw Error('Native crop strike lost its center successor');
       leaveWait(s.raid,a);

@@ -60,7 +60,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {sameCenter} from '../world/native-center-ruin-source.js';
-import {assignRaidTarget,targetFor,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
+import {assignRaidTarget,targetFor,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
 import {observePathMotion} from './locomotion.js';
 import {captureMotionPeers} from './worker-motion-peers.js';
@@ -118,10 +118,12 @@ function shelteredCenterRetreat(state){
 }
 function shelteredCropCheckpointAnimal(state,daytimeRefuge=false){
  const [animal]=state.raid?.animals??[];
- const savanna=daytimeRefuge&&state.biome==='sabana'&&state.raid?.daytime===true&&state.workers.length===1;
- if((!savanna&&!nativeDesertIntroductoryRaid(state,animal))||state.raid.animals.length!==1||
+ const savannaDay=daytimeRefuge&&state.biome==='sabana'&&state.raid?.daytime===true&&state.workers.length===1;
+ const savannaNight=nativeShelteredSavannaCropRaid(state,animal);
+ const supported=savannaNight||animal?.species==='warthog'&&(savannaDay||nativeDesertIntroductoryRaid(state,animal));
+ if(!supported||state.raid.animals.length!==1||
     state.workers.some(worker=>worker.status!=='home'||worker.hits!==0||worker.incapacitated)||
-    (savanna&&state.structures.length!==1)||!operational(state.structures[0])||state.spells.length||animal.species!=='warthog')return null;
+    (savannaDay&&state.structures.length!==1)||!operational(state.structures[0])||state.spells.length)return null;
  if(animal.status==='retreating'){
   const spawn=state.events.findLast(event=>event.type==='RaidSpawned');
   return spawn?.raidFacts?.id===state.raid.id&&nativeRetreatSubject(state,animal)&&state.events.some(event=>
@@ -437,7 +439,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const selected=targetFor(game,animal,nav);
    if(!selected?.target||selected.native||selected.shieldId||!selected.approach.path?.length)return;
    const centerAttack=selected.target===center;
-   if(!centerAttack&&(!desertIntroductory||!selected.target.alive))return;
+   if(!centerAttack&&(!(desertIntroductory||nativeShelteredSavannaCropRaid(game,animal))||!selected.target.alive))return;
    const body=nativeBodies.publish(animal.id,{x:animal.x,z:animal.z,radius:animal.radius,kind:1,flags:1});
    let declared=false;
    try{

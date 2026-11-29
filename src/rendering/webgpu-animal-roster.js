@@ -4,7 +4,7 @@ import {attachNativeSourcePresentation} from './native-source-presentation.js';
 import {createAnimalCropGpuMotion} from './native-gpu-motion.js';
 import {markRemoteAnimalCropNode} from './remote-clock-bindings.js';
 import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transform.js';
-import {centerSurvivesStrikes,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,raidStrikeClips} from '../simulation/raids.js';
+import {centerSurvivesStrikes,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeShelteredSavannaCropRaid,raidStrikeClips} from '../simulation/raids.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
 import {centerRuinApproachEndpoint,matchesNativeCenterEndpointPose,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile} from '../world/native-worker-route-recovery.js';
 import {createBakedWalkRetry} from './baked-walk-retry.js';
@@ -219,7 +219,8 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     entry.entity.hitsRemaining===1&&(entry.entity.exit??entry.entity.spawn)?.x===ref.targetX&&
     (entry.entity.exit??entry.entity.spawn)?.z===ref.targetZ;
   const source=()=>entry?.entity?.id===id&&(entry.entity.species==='warthog'||
-    ((center||ref.purpose==='retreat'&&!encounterRetreat)&&nativeCenterPresentationActor(state,entry.entity)))&&
+    (center||ref.purpose==='retreat'?
+      !encounterRetreat&&nativeCenterPresentationActor(state,entry.entity):nativeShelteredSavannaCropRaid(state,entry.entity)))&&
     (encounterRetreat?isEncounterRetreat():ref.purpose==='retreat'?
     entry.entity.status==='retreating'&&nativeRetreatBudgetAllowed(state,entry.entity)&&!entry.entity.targetId&&
     (entry.entity.exit??entry.entity.spawn)?.x===ref.targetX&&(entry.entity.exit??entry.entity.spawn)?.z===ref.targetZ:
@@ -270,9 +271,9 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     // crop request now owns further clip selection through GPU acquisition.
     await Promise.all([entry.runReady,entry.attackReady]);check();
     requestBakedWalk(id,entry);await entry.walkLoad;await entry.walkReady;check();
-    if(travel&&center&&entry.entity.status==='entering'&&nativeCenterPresentationActor(state,entry.entity)){
+    if(travel&&entry.entity.status==='entering'&&(center?nativeCenterPresentationActor(state,entry.entity):nativeShelteredSavannaCropRaid(state,entry.entity))){
      requestBakedRun(id,entry,pending);await entry.runReady;check();
-     if(!entry.runInstalled)throw Error('Native center birth lacks its original running rig');
+     if(!entry.runInstalled)throw Error('Native raid birth lacks its original running rig');
     }
    }
    oldBinding=entry.motionBinding;oldMotion=entry.motion;

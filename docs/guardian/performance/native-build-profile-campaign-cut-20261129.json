@@ -1,0 +1,76 @@
+{
+  "sourceCommit": "66ff10ff713a298e296461097cefa38727d05d4e",
+  "raw": {
+    "name": "native-menu-campaign-714-released-floor-product-profile-20261129-extended.json",
+    "sha256": "21c61b3097e64e30a604ce94760ae4cfe5b35621421a27e1e7a0232e3e18145d"
+  },
+  "profile": {
+    "selection": "VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE=true",
+    "presentation": "remote WebGPU Worker",
+    "hud": "compact"
+  },
+  "seed": 714,
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 123.92999999970198
+    }
+  },
+  "complete": false,
+  "day": 2,
+  "lastGameElapsed": 963.159428557583,
+  "resources": {
+    "id": 61,
+    "name": "prepareNativeAnimalCropRouteResources",
+    "source": 15629,
+    "boundary": {
+      "version": 1,
+      "authorityEpoch": "31ea1867-b8c5-435a-9afb-6744340fa594/1",
+      "nativeSession": 1,
+      "ticket": 120,
+      "effectiveTime": 953.7094285575917
+    },
+    "receivedMs": 0.285,
+    "atEntry": {
+      "applied": 15552,
+      "received": 15584
+    },
+    "appliedMs": 2717.025,
+    "atSource": {
+      "applied": 15629,
+      "received": 15650
+    },
+    "preparingMs": 2831.11,
+    "failure": {
+      "message": "Native resource preparation timed out",
+      "ms": 10027.81
+    },
+    "replyError": {
+      "message": "Prepared world frame unavailable",
+      "ms": 10048.735
+    }
+  },
+  "lastPresented": {
+    "sequence": 2455,
+    "clockElapsed": 953.7094285575917,
+    "presentationElapsed": 953.7094116210938,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "31ea1867-b8c5-435a-9afb-6744340fa594/1",
+      "nativeSession": 1,
+      "ticket": 119,
+      "effectiveTime": 892.4499999996685
+    },
+    "bindings": []
+  },
+  "unknown": "The trace does not identify the prepared Host packet wait or establish the reason it timed out."
+}

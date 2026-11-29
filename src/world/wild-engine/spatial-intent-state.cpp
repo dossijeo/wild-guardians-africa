@@ -4265,7 +4265,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_crop_birth(double session,double actor,
   if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
   const auto target=s.targets.find(uint64_t(targetId)),center=s.targets.find(uint64_t(centerId));
   SpatialBodyView origin;
-  if(spatial_world_biome()!=1||s.session!=session||!s.causalClock||!s.activeIntents.empty()||
+  const int biome=spatial_world_biome();
+  if((biome!=0&&biome!=1)||s.session!=session||!s.causalClock||!s.activeIntents.empty()||
      s.finishedAnimalStrike||target==s.targets.end()||!target->second.active||target->second.kind>=3||
      center==s.targets.end()||!intactAttackCenter(center->second)||spatial_body_count()!=1||
      !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||
@@ -4330,7 +4331,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_crop(double actor,double a
   if(!integer(actor)||!integer(attack)||!integer(centerId)||count<1||count>4096||
      !coordinate(approachX)||!coordinate(approachZ))return -1;
   if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
-  if(spatial_world_biome()!=1||!s.activeIntents.empty()||spatial_body_count()!=1||
+  const int biome=spatial_world_biome();
+  if((biome!=0&&biome!=1)||!s.activeIntents.empty()||spatial_body_count()!=1||
      nav_animal_finished_strike_snapshot(actor)!=1)return 0;
   const auto& finished=*s.finishedAnimalStrike;
   const auto center=s.targets.find(uint64_t(centerId));

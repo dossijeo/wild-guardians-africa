@@ -12,7 +12,7 @@ import {copyNativeAnimalCropAttestation,copyNativeAnimalCropProposal,sameNativeA
 import {nativeMotionPresentationMatches} from '../native-motion-presentation-match.js';
 import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
-import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
+import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
 import {farmStopCutFromNative,savedRaidFlightHomeGateIds} from '../../simulation/native-raid-flight-checkpoint.js';
@@ -671,10 +671,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
           hit:q.hit,spawn:raidFlight.event,from:q.from,at:q.at,x:q.x,z:q.z,yaw:q.yaw,phase:q.phase,first:q.first,exit:q.exit}:null;
       const encounterRetreat=q?.confirmed&&pendingCrop?.purpose==='retreat'&&pendingCrop.requestSequence===q.retreatRequest&&
         pendingCrop.actorId===q.animal&&pendingCrop.bodyId===q.animalBody;
-      const desertCropBirth=pendingCrop&&!pendingCrop.purpose&&!pendingCrop.previousStrike&&
-        nativeDesertIntroductoryRaid(owningState,owningState.raid?.animals[0]);
+      const shelteredCropBirth=pendingCrop&&!pendingCrop.purpose&&!pendingCrop.previousStrike&&
+        (nativeDesertIntroductoryRaid(owningState,owningState.raid?.animals[0])||
+         nativeShelteredSavannaCropRaid(owningState,owningState.raid?.animals[0]));
       return {...(exhausted?{nativeEncounterExhaustion:exhausted}:{}),
-        ...(encounterRetreat?{pendingAnimalCrop:pendingCrop,previousWorkerEncounter:q.hit}:{}),...(strollFlightSequence?{strollFlightSequence}:{}),...(initialIdleFlightSequence?{initialIdleFlightSequence}:{}),...(repairFlightSequence?{repairFlightSequence}:{}),...(shieldCropStop?{nativeShieldCropStop:shieldCropStop,nativeShieldCropPolygon:shieldCropStop.polygonId}:{}),...((pendingCrop?.previousStrike||pendingCrop?.previousShieldCrop||pendingCrop?.purpose==='center'||birth||desertCropBirth)&&pendingCrop.requestSequence===data[at+8]?
+        ...(encounterRetreat?{pendingAnimalCrop:pendingCrop,previousWorkerEncounter:q.hit}:{}),...(strollFlightSequence?{strollFlightSequence}:{}),...(initialIdleFlightSequence?{initialIdleFlightSequence}:{}),...(repairFlightSequence?{repairFlightSequence}:{}),...(shieldCropStop?{nativeShieldCropStop:shieldCropStop,nativeShieldCropPolygon:shieldCropStop.polygonId}:{}),...((pendingCrop?.previousStrike||pendingCrop?.previousShieldCrop||pendingCrop?.purpose==='center'||birth||shelteredCropBirth)&&pendingCrop.requestSequence===data[at+8]?
         {pendingAnimalCrop:pendingCrop,...(birth?{raidFlightBirth:birth}:{})}:{}),...(crop?{nativeAnimalCrop:crop}:{}),actorId:data[at],state:data[at+1],taskId:data[at+2]||null,
         targetId:data[at+3]||null,routeHandle:data[at+6]?
           routeHandle(data[at+4],data[at+5],data[at+6]):null,
@@ -1560,7 +1561,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   const requestNativeCenterAfterCrop=(state,animal,source,selected)=>{
     const finished=nativeFinishedAnimalCrop(state,animal),approach=selected?.approach,center=state.structures[0];
     if(!finished||finished.purpose||finished.shieldPolygon||source?.attackId!==finished.attackId||source.body!==finished.body||
-       !nativeDesertIntroductoryRaid(state,animal)||!nativeCenterAttackCohort(state)||
+       !nativeShelteredCropCenterSuccessor(state,animal)||
        selected?.target!==center||!nativeCenterAttackSite(state,center)||selected.native||selected.shieldId||!approach?.path?.length)return false;
     writeAttackRouteInput(animal,approach.path);
     return wasm.nav_animal_plan_center_after_crop?.(numericId(animal.id),finished.attackId,numericId(center.id),
@@ -1638,8 +1639,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const expected=r.purpose==='retreat'?exit?.x===r.targetX&&exit.z===r.targetZ:
       ['entering','walking'].includes(animal?.status)&&(r.purpose==='center'?
         recoveredCenterCurrent(r,animal,live,flightWorker):animal.targetId==='plant-'+r.targetId);
-    if((animal?.species!=='warthog'&&!((r.purpose==='center'||r.purpose==='retreat')&&
-       (flightWorker?nativeMovingHomeCenterRaid(owningState,animal):nativeShelteredCenterActor(owningState,animal))))||
+    const sheltered=r.purpose==='center'||r.purpose==='retreat'?
+      (flightWorker?nativeMovingHomeCenterRaid(owningState,animal):nativeShelteredCenterActor(owningState,animal)):
+      !flightWorker&&nativeShelteredSavannaCropRaid(owningState,animal);
+    if(animal?.species!=='warthog'&&!sheltered||
        !expected||animal.magicDown||live?.mode!==2||!endpoint&&(live.arrived||live.executedThrough>=r.endTime)||
        live.executedThrough!==owningState.elapsed||
        live.purpose!==r.purpose||live.body!==r.bodyId||live.target!==r.targetId||live.requestSequence!==r.requestSequence||
@@ -1914,9 +1917,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     if(!r||actorId!=='animal-'+r.actorId||
        !(sharedCut?nativeRecoveryCovers(nativeWorldBoundary(),r.worldBoundary):sameNativeWorldBoundary(r.worldBoundary,nativeWorldBoundary())))return null;
     const animal=owningState?.raid?.animals.find(value=>value.id===actorId);
-    if(!animal||animal.magicDown||
-       animal.species!=='warthog'&&!(r.purpose==='center'&&
-        (flightWorker?nativeMovingHomeCenterRaid(owningState,animal):nativeShelteredCenterActor(owningState,animal)))||
+    const sheltered=r.purpose==='center'?
+      (flightWorker?nativeMovingHomeCenterRaid(owningState,animal):nativeShelteredCenterActor(owningState,animal)):
+      !flightWorker&&nativeShelteredSavannaCropRaid(owningState,animal);
+    if(!animal||animal.magicDown||animal.species!=='warthog'&&!sheltered||
        animal.hitsRemaining<=0||owningState.raid.reservations[animal.reservation]!==actorId)return null;
     const live=nativeAnimalCropState(actorId),strike=live?.strike,saved=savedRaidStrike(animal);
     if(r.purpose==='center'?!recoveredCenterCurrent(r,animal,live,flightWorker):animal.targetId!=='plant-'+r.targetId)return null;
@@ -4549,7 +4553,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   };
   const requestNativeCropBirth=(state,animal,{target,approach,shieldId},body)=>{
     const center=state.structures[0];
-    if(state!==owningState||!nativeDesertIntroductoryRaid(state,animal)||!nativeCenterAttackSite(state,center)||
+    if(state!==owningState||!(nativeDesertIntroductoryRaid(state,animal)||nativeShelteredSavannaCropRaid(state,animal))||!nativeCenterAttackSite(state,center)||
        animal.status!=='entering'||!target?.alive||!canAttackCrop(state,target)||shieldId||!approach?.path?.length)return false;
     syncBoundaryTime();
     writeAttackRouteInput(animal,approach.path);

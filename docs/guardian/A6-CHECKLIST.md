@@ -1,5 +1,7 @@
 # Seguimiento de cierre de A6
 
+En Sabana 714, una segunda plantación pagada cambia el blanco de la hiena a `plant-14`. Con el trabajador en casa, NVIDIA presentó los siete programas del mismo cuerpo: cultivo, dos ataques al centro y Retreat. Verificó el inicio a edad cero, la ausencia final y el drenaje. El control CPU recarga también desde el primer READY retenido. La campaña continua con el perfil elegido en compilación sigue pendiente tras el plazo de Route26 de la segunda noche. [Caso del cultivo y corte de campaña](native-cold-worker-admission-20261126.md#selección-de-un-cultivo-tras-pagar-una-segunda-plantación).
+
 Gran Cañón 712 completó las cinco noches desde el selector en NVIDIA. Hubo cinco contrataciones, una entrega y 14 golpes. Cada animal conservó su cuerpo y los 33 primeros envíos de sus programas empezaron con edad cero. El envío 16781 presentó el derrumbe en su instante exacto con el rinoceronte todavía en Retreat. Draw presentó su ausencia en el envío 16783 y drenó después de la única derrota, con el trabajador ya en casa. El arnés seleccionó `nativeWorkerLifecycle`. La activación ordinaria y C4 siguen pendientes. [Recibo de campaña](performance/native-canyon-five-nights-20261129.json).
 
 En la apertura determinista de Gran Cañón 712, las cinco noches terminan con el centro aún en colapso a 125 HP y el trabajador moviéndose en Home18. El dibujo de ausencia del rinoceronte conserva el reloj de selección del civil. [Recibo determinista](performance/native-canyon-five-nights-20261129.json).

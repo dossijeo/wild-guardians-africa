@@ -1,0 +1,195 @@
+{
+  "seed": 714,
+  "day": 2,
+  "fixture": "tests/fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz",
+  "fixtureSha256": "66f0c73497b280293a1e71a7fbe85a7190f1c350952b75366ab17674adcc8577",
+  "wasm": {
+    "standalone": "82bb08a99eadd48ec7fff15a435b960bb8dac3ff8eebf4ea67fb485750d59db2",
+    "pthread": "ab608aa5458e6f5b0d19e6d451967c06b9a99035f0af0aaeb2961b23ddbe098b"
+  },
+  "raw": {
+    "name": "nvidia-paid-hyena.json",
+    "sha256": "6ac8d717e3df68359081aaf42a7d6aace3cc8efaeb410a46e141c0fbe5c11237"
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 106
+    }
+  },
+  "clock": "normal Hosted clock after public checkpoint",
+  "startAt": 951.9999999996617,
+  "bornAt": 953.6367856970746,
+  "draws": [
+    {
+      "kind": 26,
+      "purpose": "crop",
+      "actor": 21,
+      "body": 1,
+      "ticket": 2,
+      "frame": 35,
+      "logicalTime": 956.4894285575896,
+      "age": 0,
+      "executionEpoch": 956.4894285575896
+    },
+    {
+      "kind": 27,
+      "purpose": "crop",
+      "actor": 21,
+      "body": 1,
+      "ticket": 4,
+      "frame": 341,
+      "logicalTime": 1004.369428557546,
+      "age": 0,
+      "executionEpoch": 1004.369428557546
+    },
+    {
+      "kind": 26,
+      "purpose": "center",
+      "actor": 21,
+      "body": 1,
+      "ticket": 6,
+      "frame": 352,
+      "logicalTime": 1007.2094285575434,
+      "age": 0,
+      "executionEpoch": 1007.2094285575434
+    },
+    {
+      "kind": 27,
+      "purpose": "center",
+      "actor": 21,
+      "body": 1,
+      "ticket": 8,
+      "frame": 387,
+      "logicalTime": 1012.129428557539,
+      "age": 0,
+      "executionEpoch": 1012.129428557539
+    },
+    {
+      "kind": 26,
+      "purpose": "center",
+      "actor": 21,
+      "body": 1,
+      "ticket": 10,
+      "frame": 398,
+      "logicalTime": 1014.309428557537,
+      "age": 0,
+      "executionEpoch": 1014.309428557537
+    },
+    {
+      "kind": 27,
+      "purpose": "center",
+      "actor": 21,
+      "body": 1,
+      "ticket": 12,
+      "frame": 400,
+      "logicalTime": 1015.0094285575364,
+      "age": 0,
+      "executionEpoch": 1015.0094285575364
+    },
+    {
+      "kind": 26,
+      "purpose": "retreat",
+      "actor": 21,
+      "body": 1,
+      "ticket": 14,
+      "frame": 412,
+      "logicalTime": 1017.3494285575342,
+      "age": 0,
+      "executionEpoch": 1017.3494285575342
+    }
+  ],
+  "prepared": [
+    {
+      "ticket": 1,
+      "frame": 35,
+      "receiveToReadyMs": 42.4
+    },
+    {
+      "ticket": 3,
+      "frame": 341,
+      "receiveToReadyMs": 34.9
+    },
+    {
+      "ticket": 5,
+      "frame": 352,
+      "receiveToReadyMs": 30.7
+    },
+    {
+      "ticket": 7,
+      "frame": 387,
+      "receiveToReadyMs": 26.2
+    },
+    {
+      "ticket": 9,
+      "frame": 398,
+      "receiveToReadyMs": 42.7
+    },
+    {
+      "ticket": 11,
+      "frame": 400,
+      "receiveToReadyMs": 38
+    },
+    {
+      "ticket": 13,
+      "frame": 412,
+      "receiveToReadyMs": 26.5
+    }
+  ],
+  "hits": [
+    {
+      "target": "plant-14",
+      "attackId": "attack-43",
+      "at": 1005.9294285575446
+    },
+    {
+      "target": "structure-2",
+      "attackId": "attack-47",
+      "at": 1013.6894285575376
+    },
+    {
+      "target": "structure-2",
+      "attackId": "attack-50",
+      "at": 1016.5694285575349
+    }
+  ],
+  "destroyed": [
+    {
+      "id": "plant-14",
+      "at": 1005.9294285575446
+    }
+  ],
+  "centerHp": [
+    [
+      560,
+      535
+    ],
+    [
+      535,
+      510
+    ]
+  ],
+  "balance": {
+    "n": "290",
+    "d": "1"
+  },
+  "raidEndedAt": 1038.649428557515,
+  "firstAbsence": {
+    "kind": "night-animal-absence",
+    "ticket": 14,
+    "frame": 553,
+    "at": 1038.7494285575149
+  },
+  "drained": true,
+  "errors": [],
+  "scope": "Cold pre-raid checkpoint on NVIDIA. Pending READY reload was tested separately in CPU. Full menu campaign and frame cadence remain open."
+}

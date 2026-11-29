@@ -154,6 +154,14 @@ La repetición partió del checkpoint del día 2 a 953,25 s con un trabajador en
 
 El control CPU continúa la misma autoridad a lo largo de los dos turnos y las dos noches. Comprueba los tres retornos a la malla original de la hiena y el cambio a Running en el último, el mismo cuerpo y tres efectos distintos en el centro. Se reproduce con `node --test --test-name-pattern="the paid Savanna shift" tests/native-production-lifecycle.test.js`. Pasaron las 132 pruebas seleccionadas de ese ciclo, ataques al centro y a cultivos, huida y roster gráfico. El build de WebGPU Worker con Draw remoto terminó en 47,46 s.
 
+### Selección de un cultivo tras pagar una segunda plantación
+
+En otro guardado de Sabana 714, Game contrata a `worker-13` y compra un segundo plátano durante el día 2. Con el trabajador en casa, la hiena elige `plant-14`. El perfil nativo rechazaba esta cohorte antes de pedir READY. Ahora admite el cultivo y, una vez agotada la cuota de cultivos, vuelve a usar el selector ordinario para ir a `structure-2`. La autorización se limita a una sola bestia de una incursión nocturna introductoria de Sabana, con el centro operativo y los trabajadores refugiados.
+
+La regresión usa el guardado pagado, Game, WASM, el rig original y Draw con cola GPU determinista. Retiene el primer READY, comprueba pose, fase y cuota, guarda y recarga en otra época. Las siete adquisiciones presentan el mismo cuerpo a edad inicial cero. `attack-43` destruye `plant-14`. `attack-47` y `attack-50` reducen el centro de 560 a 510 HP. Retreat termina la incursión una sola vez. El primer plátano sigue vivo y el trabajador y el saldo coinciden con los del guardado. El control se reproduce con `node --test tests/native-sheltered-crop-raid.test.js`.
+
+NVIDIA Turing cargó el checkpoint anterior al nacimiento y siguió con el reloj normal de Hosted. Verificó los mismos tres ataques y las siete primeras presentaciones con edad cero en el cuerpo 1. El envío 553 presentó la ausencia a 1038,75 s y Draw drenó. Pasaron 113 pruebas del selector, del ciclo del trabajador y de los recursos gráficos. La recarga desde el READY retenido se verificó en CPU. [Recibo de NVIDIA](performance/native-savanna-hyena-paid-crop-20261129.json).
+
 ## Primera cosecha y entrega del tercer turno
 
 En el tercer turno, el plátano de Sabana 714 madura y el trabajador contratado toma la tarea ordinaria de cosecha. Con Harvest15 completado, la preimagen devuelve `−2` al preparar el corredor de la caja y no llega a solicitar READY16. Carry16 y la comprobación de ese corredor cuando cede otro trabajador reutilizan ahora el barrido continuo de trabajadores de Sabana. El corredor conserva el tipo de prueba para revalidarlo tras cambios de topología.
@@ -301,6 +309,10 @@ Una sola sesión de NVIDIA Turing colocó el centro de Mapungubwe y el cultivo d
 El león nació a 2137,81 s. La autoridad solicitó preparar el ticket 186 con mínimo 32672. Surface alcanzó esa publicación 4,932 s después de la solicitud y registró la propuesta en preparación a los 5,027 s. La autoridad agotó su plazo a los 10,011 s y el receptor informó la cancelación de la admisión gráfica. El último dibujo registrado conservó el ticket 185 y el león seguía en su pose de entrada. El recibo separa las dos esperas, pero no identifica qué operación dentro de la preparación gráfica seguía pendiente. La cuarta noche continua, la quinta y el drenaje permanecen sin acreditar en esta pasada. [Recibo y secuencias](performance/native-savanna-menu-campaign-nvidia-20261126.json).
 
 En la repetición instrumentada, Home19 presentó la ausencia del primer trabajador en el dibujo 1108. La partida quedó a 328,75 s, antes del nacimiento del primer animal, con `Recovery activation idle timeout`. Hosted conservaba la publicación 7213 y bloqueaba el despacho visual. El diario tenía base 7086, candidato 7151 y 127 entradas para un umbral de 128, sin estar saturado. El recibo final no conserva el ACK del candidato ni indica si el vigilante seguía en la barrera FIFO o en la espera posterior del checkpoint. Ese corte de recuperación queda separado del plazo del león. [Recibo del primer turno](performance/native-savanna-campaign-recovery-activation-nvidia-20261126.json).
+
+### Campaña con el perfil seleccionado en compilación
+
+NVIDIA comprobó que el perfil de arranque `VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE=true`, el HUD compacto y el reloj habitual de Hosted llegan desde el menú al turno pagado del día 2 y a Home19. La preparación 61 de Route26 en esa noche pidió la publicación 15629 para el ticket 120 a 953,71 s. Surface tenía aplicada la 15552 y recibida la 15584. Aplicó la 15629 a los 2,717 s e inició la captura. Draw todavía presentaba el ticket 119 cuando la autoridad agotó su plazo a los 10,028 s. El error `Prepared world frame unavailable` llegó después del timeout. El recibo no distingue la espera concreta del paquete preparado y queda pendiente completar el recorrido desde el menú con este perfil. [Recibo del corte](performance/native-build-profile-campaign-cut-20261129.json).
 
 ## Publicaciones durante la aproximación del búfalo
 
