@@ -753,6 +753,15 @@
       "gpuErrors": 0,
       "pageErrors": 0
     },
+    "ordinaryBirthTargetSelection": {
+      "scope": "The unchanged Game selector on the same pre-spawn fixture, with the number of live crops varied. Counts describe the first spawn step.",
+      "cases": [
+        {"liveCrops": 0, "cropTargets": 0, "centerTargets": 5, "noTarget": 3},
+        {"liveCrops": 1, "cropTargets": 1, "centerTargets": 0, "noTarget": 7},
+        {"liveCrops": 3, "cropTargets": 3, "centerTargets": 0, "noTarget": 5}
+      ],
+      "evidenceSHA256": "3569b614a3df3d951fe9624d0ea910f8ea8df346c8930d413395d7c8e594e708"
+    },
     "evidenceSHA256": {
       "live-wave-birth-full.json": "81a7e902adaa3f0af1560c6778375b33fbf7d87d843b5aabe4a02cd012ac5211",
       "live-wave-regression.tap": "fe4c4edd78756f6053d429abe39a12e82704a8e242d74e3a35f903e0037c4431",
@@ -768,5 +777,21 @@
       "live-wave-nvidia-peer-candidate.json": "644cf3bb1d07207c37bfd69fc9937838c3bd43a9154a2bf220f84222e41a0d91"
     }
   },
-  "remaining": "The qualified crop wave completes on NVIDIA from live birth, after public checkpoint reload, and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. Attribution of the earlier intermittent Strike27 rejection, other cuts without a restorable census, ordinary activation and integrated cadence qualification remain open."
+  "lastSurvivorReload": {
+    "commit": "a5273ab45",
+    "scope": "A public worker save from the eight-animal Sabana 712 crop wave at the final acquired retreat. The exact remaining roster enters the cold Draw protocol with one member. In NVIDIA Edge the real authority and Draw workers reload the saved session without the crop qualification flag.",
+    "saved": {"at": 3528.6999999979394, "actorId": 5069, "pose": [92, 46.0749592025732, 0, 32.93365374961767], "departedPeers": 7},
+    "physicalReload": {"readyTicket": 1, "acquiredTicket": 2, "bodyId": 1, "firstFrame": 88, "age": 0, "raidEndedAt": 3529.119999997941, "departures": 1, "replayedHits": 0, "ordinaryAbsenceFrame": 96, "ordinaryAbsenceBindings": 0, "drawDrained": true, "gpuErrors": 0, "pageErrors": 0},
+    "regression": {"passed": 45, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "sole-survivor-before.tap": "690f1d20089c9972284bc4abba7b8a86873498682a599a91bd64ad91df38d6f8",
+      "sole-survivor-candidate.tap": "c98c99fb9f1f9ebf511264b86c919fb1018f4c87e6baa05b29b0f7d9c5563b3d",
+      "sole-survivor-regression.tap": "1af4888e989d80667758c4e2e64b9a63257495f9355afa491fa23790c01f827c",
+      "sole-survivor-checkpoint.json": "3904b8cbec4ce4d82451fced4e09b11a45c77dafa71e289ad33279cea38ca678",
+      "sole-survivor-nvidia.json": "6b0bcf504cd6d5f75593b5017febc1257f7ed1f40b1ad1dd74167a3336ece8e4",
+      "spatial-savanna.wasm": "abd82a534b8b1ac94cffe238bdac3cde25c71fcda8a56db3dd73a55c4b8ddea1",
+      "spatial-threaded.wasm": "9d2d4d524be969640e65978905dcb52959235006c2f20aff7a28778cccb4f0d6"
+    }
+  },
+  "remaining": "The qualified crop wave completes on NVIDIA from live birth, after public checkpoint reload including the sole surviving retreat, and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. Attribution of the earlier intermittent Strike27 rejection, other cuts without a restorable census, ordinary activation and integrated cadence qualification remain open."
 }

@@ -1393,6 +1393,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   21 golpes únicos, ocho salidas, el cuadro sin animales y el drenaje del Draw
   original. Quedan la activación ordinaria, los cortes sin un censo
   recuperable y la cadencia integrada.
+  El guardado público admite también la oleada con un solo miembro vivo.
+  Al recargar la retirada de `animal-5069`, la declaración inicial de Draw
+  conserva el censo de la oleada y el corredor del disco. NVIDIA presenta
+  la pose guardada a edad cero, observa una sola salida y drena después
+  del cuadro de ausencia. La recarga mantiene el identificador de la
+  oleada y excluye del censo activo a los siete animales que ya salieron.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
