@@ -41,6 +41,22 @@
     "lastSimulationTime": 435.2018161888223,
     "openEvidence": "The trace does not identify the retired binding of the rejected ordinary packet or the outstanding preparation stage between source availability and the authority timeout."
   },
+  "retreatFromPublicCheckpoint": {
+    "scope": "Separate NVIDIA replay from the saved first-night refuge at 370 s. Source and scene history differ from the continuous menu run.",
+    "sameBodyForFiveSubmits": 1,
+    "firstAges": [0, 0, 0, 0, 0],
+    "preparationFromRosterStartMs": {
+      "rosterReady": 7.4,
+      "pipelineReady": 400.8,
+      "ordinaryFrameSettled": 406.4,
+      "capturePosted": 443.9,
+      "captureReady": 514.3
+    },
+    "retreatDraw": 266,
+    "absenceDraw": 341,
+    "drained": true,
+    "receiptSHA256": "ff5af9c9a0343c71eb5dec302226cc7fe45cdb5d63061d9f14a8cefa8f57a250"
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",
