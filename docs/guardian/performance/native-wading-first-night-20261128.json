@@ -249,6 +249,21 @@
         "selectorHarness": "dc8f8efecb4a1d1b9aa7918cee3a75f1b4b82ce11ba2fce8c12502d3c3a059ba"
       }
     },
+    "firstNightSelectorSuccess": {
+      "revision": "264f351fb207abde01553a683afe434fe77646b8",
+      "scope": "Fresh selector pass with sampled resource call stacks. It uses the same product profile and canonical WASM as the previous capture. The live receipt is frozen at the first RaidEnded and its submitted absence.",
+      "raidSpawnedAt": 533.5251867440143,
+      "animal": "animal-11",
+      "hits": [
+        {"attackId": "attack-32", "at": 586.1201493951655, "target": "structure-2", "beforeHp": 600, "afterHp": 580},
+        {"attackId": "attack-35", "at": 597.1201493951555, "target": "structure-2", "beforeHp": 580, "afterHp": 560}
+      ],
+      "raidEndedAt": 613.5401493951406,
+      "absence": {"draw": 1246, "ticket": 62, "bindings": [], "clock": 613.5401493951406},
+      "nextDay": 2,
+      "liveReceiptSHA256": "e6969b2d248c963f9d31cc41188a34244b3518f9c3fccdfb214f65123030781e",
+      "remaining": "The first night succeeds in this pass. A prior pass in the same scenario exhausted Route26's deadline. Comparing resource call sites, the rest of the campaign and its final drain require the extended receipt."
+    },
     "evidenceSha256": {
       "firstWater": "3c818d065fe9ec5dc9a5dd1a5e9d92d066767bf9232166250a58a02beef1529c",
       "extended": "894478ddd9eac43a5cb189e61ecf4c6a3327d17e9f21d9f1323c5c9217276ae4",
