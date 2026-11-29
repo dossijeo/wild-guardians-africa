@@ -540,7 +540,12 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
     // Covers the ordered transport prefix through postMessage. Draw ACK and
     // execution are independent and may require further producer activity.
     pendingFramePost:()=>pendingFrame?.timing.postCompletedAt===undefined?pendingFrame?.post??null:null,
-    whenFrameSettled:()=>pendingFrame?.promise??Promise.resolve(),
+    whenFrameSettled({nativeAnimalStrike}={}){
+      if(!pendingFrame)return Promise.resolve();
+      if(nativeAnimalStrike)send({type:'settle-before-native-strike',version:1,sequence:pendingFrame.sequence,
+        strike:copyNativeAnimalCropReference(nativeAnimalStrike,27)});
+      return pendingFrame.promise;
+    },
     async prepareNativeWorldFrame(metadata,{signal}={}){
       if(metadata?.nativeBarrierAdditionTemplate&&capabilities.nativeBarrierAdditionVersion!==1)throw Error('Draw owner does not support native solid additions');
       if(metadata?.nativeTaskRouteStopTemplate&&(capabilities.nativeTaskRouteStopVersion!==1||capabilities.nativeTaskRouteStopClockVersion!==1))throw Error('Draw owner does not support native Task stops');

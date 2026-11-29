@@ -764,7 +764,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
      if(!current()||participants.some(participant=>!participant.valid()))throw new DOMException('Native gate resources changed','AbortError');
      if(tickets.every(ticket=>ticket.valid()))break;
     }
-    try{await remoteGpu.whenFrameSettled();}catch(error){if(!['remote-frame-native-route-obsolete','remote-frame-native-mutation-obsolete','remote-frame-native-clock-obsolete'].includes(error?.code))throw error;}
+    try{await remoteGpu.whenFrameSettled(crop===27?{nativeAnimalStrike:resources.reference}:undefined);}catch(error){if(!['remote-frame-native-route-obsolete','remote-frame-native-mutation-obsolete','remote-frame-native-clock-obsolete'].includes(error?.code))throw error;}
     if(!current()||participants.some(participant=>!participant.valid())||tickets.some(ticket=>!ticket.valid()))throw Error('Native gate changed before frame capture');
     for(const participant of participants)participant.activate();
     remoteGpu.beginFrame({nativeWorldBoundary:boundary});

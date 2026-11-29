@@ -959,6 +959,8 @@ La repetición continua de Gran Río 712 desde el selector superó el corte de l
 
 La misma partida completó las tres primeras incursiones. En la cuarta, el segundo Strike27 del león esperó el envío ordinario 4987, ya admitido con los recursos listos. El reloj de dibujo quedó en 2184,29 s frente a los 2184,39 s que exigía ese envío. El Route26 que sostenía al animal al final de la aproximación seguía vigente. El envío quedó sin acuse al vencer la preparación y la partida se detuvo con el centro a 305 HP. Siguen pendientes el relevo desde esa pose y la quinta noche. [Corte de la cuarta noche](performance/native-inland-menu-first-worker-20261129.json).
 
+Durante Strike27, Surface puede indicar qué preparación espera el envío pendiente. Draw solo libera ese envío si lo cubre la autoridad, acredita la misma ruta y el mismo cuerpo y ya presentó su extremo. En NVIDIA, desde el guardado de la cuarta noche y con retraso de reloj controlado, descartó el paquete 270 y presentó el segundo golpe en el 271 a edad cero. El león completó los cuatro golpes sobre el cuerpo 2, dejó el centro en 185 HP, salió y Draw drenó. La ejecución continua desde el selector sigue pendiente. [Control del relevo](performance/native-inland-menu-first-worker-20261129.json).
+
 Avance de f-R4: [identidad de recursos ligada al commit nativo](f-r4-resource-boundary-20261113.md).
 Los paquetes que llegan tarde, los command buffers antiguos y los envíos directos
 no pueden adoptar la época nueva por su momento de recepción. En Desierto 983 se

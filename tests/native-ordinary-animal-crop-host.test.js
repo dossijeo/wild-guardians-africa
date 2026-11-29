@@ -635,6 +635,73 @@ for(const cut of ['source publication','later publication','uncovered future'])t
  }finally{allowSuccessor?.();await f.close();}
 });
 
+test('the second lion strike releases an ordinary frame on its already presented terminal route',async()=>{
+ const save=gunzipSync(readFileSync(new URL('./fixtures/gran-rio712-d4-native-home.json.gz',import.meta.url))).toString();
+ let wall=Number.MAX_SAFE_INTEGER,release,strike;
+ const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),drawNow:()=>wall,
+  onPrepare(record){
+   if(record.kind==='animal-crop-strike'&&f.records.filter(row=>row.kind===record.kind).length===2){
+    strike=record;
+    return new Promise(resolve=>{release=resolve;});
+   }
+  }});
+ const hits=[];
+ async function advance(){
+  const result=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+  hits.push(...result.events.filter(event=>event.type==='AnimalLogicalHit'));
+  await f.present();
+ }
+ try{
+  for(let i=0;i<900&&!strike;i++)await advance();
+  assert(strike);
+  assert.equal(hits.length,1);
+  const route=f.records.findLast(row=>row.kind==='animal-crop-route'&&row.committed);
+  const observed=f.host.inspect(),before=observed.nativeRouteFrame;
+  const reference=strike.resources.reference,at=reference.worldBoundary.effectiveTime;
+  assert.equal(reference.routeTicket,before.worldBoundary.ticket);
+  assert.equal(reference.bodyId,route.acquiredReference.bodyId);
+  assert.equal(route.acquiredReference.purpose,'center');
+  assert.equal(route.acquiredReference.endTime,route.acquiredReference.worldBoundary.effectiveTime);
+  assert.equal(before.bindings[0].relativeTime,0);
+  assert(at>before.clockElapsed);
+  const {anchorAbsoluteMs,anchorLogicalTime,rate}=observed.nativeCausalClock;
+  wall=anchorAbsoluteMs+(before.clockElapsed-anchorLogicalTime)*1000/rate+.01;
+  let settled;
+  const packet=submitAnimalFrame(f,route.cropGroup,{nativeWorldBoundary:before.worldBoundary,
+   clock:{...f.clock,elapsed:at,safeUntil:at,segments:[],paused:true}});
+  packet.then(value=>{settled=value;},error=>{settled=error;});
+  await flush();await f.host.idle();
+  const sequence=f.host.inspect().pendingSequence;
+  assert(Number.isSafeInteger(sequence));
+  await f.present();
+  assert.equal(settled,undefined,'the terminal route is still live');
+  assert.equal(f.client.whenFrameSettled({nativeAnimalStrike:{...reference,bodyId:reference.bodyId+1}}),packet);
+  await flush();await f.host.idle();await f.present();
+  assert.equal(settled,undefined,'another body cannot retire this ordinary frame');
+  assert.equal(f.host.inspect().pendingSequence,sequence);
+
+  release();
+  for(let i=0;i<16&&!settled;i++)await f.present();
+  assert.equal(settled?.code,'remote-frame-native-route-obsolete');
+  assert.equal(settled.cropHandoff,true);
+  assert.equal(settled.resourcePreparationsRetained,true);
+  assert(!f.host.inspect().frameTimings.some(row=>row.sequence===sequence&&row.firstDrawStartedAt!==undefined));
+  assert.equal(f.host.inspect().nativeRouteFrame.sequence,before.sequence);
+  assert.deepEqual(f.host.inspect().nativeCausalClock,observed.nativeCausalClock);
+
+  await untilProduction(f,()=>strike.committed);
+  await untilProduction(f,()=>f.host.inspect().nativeRouteFrame.worldBoundary.ticket===strike.acquiredReference.worldBoundary.ticket);
+  const binding=f.host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeAnimalCrop?.kind===27);
+  assert.equal(binding.nativeAnimalCrop.bodyId,reference.bodyId);
+  assert.equal(binding.relativeTime,0);
+  wall=Number.MAX_SAFE_INTEGER;
+  for(let i=0;i<70&&hits.length<2;i++)await advance();
+  assert.deepEqual(hits.map(row=>row.targetId),['structure-2','structure-2']);
+  assert.notEqual(hits[0].attackId,hits[1].attackId);
+  assert.deepEqual([...f.errors,...f.faults],[]);
+ }finally{release?.();wall=Number.MAX_SAFE_INTEGER;await f.present();await f.close();}
+});
+
 async function checkLateAnimalPacket(f,proof,record,retired){
  const {reference,preparedReference}=proof,metadata={nativeWorldBoundary:reference.worldBoundary,
    clock:{...f.clock,elapsed:reference.endTime,safeUntil:reference.endTime,paused:true,segments:[]}};

@@ -391,6 +391,14 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           successor.cropPredecessor===old&&request?.bodyId===old.bodyId&&request.requestSequence===successor.latestSequence&&
           request.requestSequence<=clock.intentSequence;
       },
+      canYieldToCropStrike(strike,at){
+        return r.kind===26&&current()&&strike.kind===27&&!strike.restore&&
+          strike.worldBoundary.authorityEpoch===r.worldBoundary.authorityEpoch&&
+          strike.worldBoundary.nativeSession===r.worldBoundary.nativeSession&&
+          actor.current.cropBinding.reference.endTime<=at&&at<=strike.worldBoundary.effectiveTime&&
+          strike.worldBoundary.effectiveTime<=clock.committedThrough&&
+          strike.sourceControlSequence<=clock.intentSequence&&sameCropSource(strike,actor);
+      },
       canQuiesceForRefugeReturn(next){
         const request=next?.sourceRequest,peer=request&&actors.get(request.actorId),retired=actor?.revoked;
         return r.purpose==='retreat'&&this.isRevoked()&&!active.has(r.actorId)&&!actors.has(r.actorId)&&

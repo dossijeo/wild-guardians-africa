@@ -458,6 +458,51 @@
     },
     "remaining": "The second lion strike was preparing from a valid arrived Route26, so the revocation-specific handoff could not free its ordinary frame. The fifth night and final drain are still unverified in this continuous run."
   },
+  "arrivedRouteStrikeSettlement": {
+    "integrationBase": "bffeb6d29",
+    "scope": "Cold public fourth-night Gran Rio 712 checkpoint, regular native worker lifecycle, canonical WASM and real Preparer and Draw Workers in Edge on NVIDIA Turing. The probe caps the wall estimate for one admitted ordinary frame during the second lion strike preparation. It does not change the native clock, mutation floor or ten-second preparation deadline.",
+    "contract": "Only the current acquired Route26, an exact Strike27 reference and an endpoint already sampled by Draw can release a covered ordinary packet blocked by its start time. The dropped packet is rejected and the succeeding strike keeps its own READY, GO and first-submit checks.",
+    "physical": {
+      "restoredElapsed": 2129.9999999985043,
+      "heldRoute26Draw": 269,
+      "body": 2,
+      "discardedOrdinaryFrame": 270,
+      "packetStart": 2165.549999998633,
+      "mutationFloor": 2165.499999998633,
+      "committedThroughAtFirstVeto": 2165.6499999986336,
+      "discardAfterFirstVetoMs": 800.465,
+      "preparedStrikeTicket": 14,
+      "firstStrikeDraw": 271,
+      "firstStrikeAge": 0,
+      "firstNativeDrawsAtZeroAge": 9,
+      "hitIds": ["attack-58", "attack-61", "attack-64", "attack-67"],
+      "centerHp": [345, 305, 265, 225, 185],
+      "raidEndedAt": 2189.8399999987214,
+      "absenceFrame": 417,
+      "absenceAt": 2189.8499999987216,
+      "drawDrainControlSequence": 25,
+      "runtimeErrors": [],
+      "browserNotice": "One console 404 on the harness page. No failing resource response was captured."
+    },
+    "startupContrast": "The first harness variant failed its restored Home cohort before the lion spawned. The passing variant uses the known moving-Home camera and startup ordering, waits for the restored Home publication and its first draw, and disables night fast-forward for that opening.",
+    "controls": {
+      "focal": "The deterministic Host uses the same saved roster and current Route26 endpoint. A structurally valid strike naming another body leaves the packet pending. With the correct body, the ordinary packet never submits, the direct causal clock stays identical, and the second strike hits the center once. The focal test fails with only the arrived-route handoff disabled.",
+      "focalPassed": 1,
+      "mutantFailed": 1,
+      "regressionPassed": 212,
+      "regressionFailed": 0
+    },
+    "evidenceSHA256": {
+      "arrived-lion-nvidia.json": "9b8fcc6d1d848e563143d03cb632373124f34b28fcccd94af0fa27a5705785f7",
+      "arrived-lion-nvidia.mjs": "c9aabdd3516cd3a971f2fc8fa48a6ed18766732f19a83e9d4cc43337c2844c58",
+      "arrived-lion-nvidia-startup-first-attempt.json": "3695dd4928c32fe8cdc71b862ca948d6fbb9ddf4a403803217ee3c01b19e3e8c",
+      "gran-rio712-d4-native-home.json.gz": "669d1cf2beae90662bd53e1f14ef7c6ab3e385ed87d8435b4d1fd771b5e0033f",
+      "arrived-lion-focused.tap": "3230acfa915b6d1b4259d88edf57969c32a3ede79f504992bea0f4ca60e3fda4",
+      "arrived-lion-mutant.tap": "64038ae200f795d68cca0f3606d184626f8eeff36ee6ddcf0948e6e4630f3e45",
+      "arrived-lion-regression.tap": "3f8fb4de54530ce8ee616b182df1b651dceb1afa1c12b56a97fb43b435b78e84"
+    },
+    "remaining": "The unforced selector campaign and the fifth night in the same session still require their own evidence. This controlled lag does not qualify presentation cadence."
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",
