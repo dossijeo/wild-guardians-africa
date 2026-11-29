@@ -421,7 +421,7 @@ export function samePendingFlightRecovery(a,b){
 
 export function recoveredCropWaveEndpoint(proof,at){
  const ref=proof?.reference;
- return ref?.kind===26&&!ref.purpose&&Number.isFinite(at)&&at>=ref.endTime;
+ return ref?.kind===26&&ref.purpose!=='retreat'&&Number.isFinite(at)&&at>=ref.endTime;
 }
 
 function copyCropWaveRecovery(value,world){
@@ -433,16 +433,23 @@ function copyCropWaveRecovery(value,world){
     ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight','guardianFall'].some(key=>value[key]!==undefined))
    throw Error('Invalid held crop wave');
  const actors=new Set(),bodies=new Set(),targets=new Set(),sequences=new Set(),attacks=new Set();
- function claim(ref,sequence,attack){
-   if(actors.has(ref.actorId)||bodies.has(ref.bodyId)||ref.targetId!==null&&targets.has(ref.targetId)||
+ let center=null;
+ function claim(ref,sequence,attack,{finished=false}={}){
+   const cropTarget=!ref.purpose&&!finished;
+   if(actors.has(ref.actorId)||bodies.has(ref.bodyId)||cropTarget&&targets.has(ref.targetId)||
       sequences.has(sequence)||attack!==undefined&&attacks.has(attack))throw Error('Duplicate held crop wave owner');
-   actors.add(ref.actorId);bodies.add(ref.bodyId);targets.add(ref.targetId);sequences.add(sequence);
+   if(ref.purpose!=='retreat'){
+     if(center&&['centerId','centerX','centerZ'].some(key=>center[key]!==ref[key]))throw Error('Held wave has another center');
+     center??=ref;
+   }
+   actors.add(ref.actorId);bodies.add(ref.bodyId);sequences.add(sequence);
+   if(cropTarget)targets.add(ref.targetId);
    if(attack!==undefined)attacks.add(attack);
  }
  const acquired=members.map(({kind,proof})=>{
    if(kind!==26&&kind!==27)throw Error('Held crop wave requires animal programs');
    const binding=nativeWorkerRouteRecoveryProfile(kind).copyAttestation(proof),ref=binding.reference;
-   if(!nativeRecoveryCovers(world,ref.worldBoundary)||ref.purpose==='center'||
+   if(!nativeRecoveryCovers(world,ref.worldBoundary)||
       (kind===27||ref.purpose==='retreat')&&at>=ref.endTime)
      throw Error('Held crop wave program differs from the committed world');
    claim(ref,binding.assignmentSequence,binding.attackId);
@@ -451,7 +458,7 @@ function copyCropWaveRecovery(value,world){
  const requests=pending.map(input=>{
    const ref=copyPendingAnimalCrop(input),previous=input.previousStrike;
    if(ref.authorityEpoch!==world.authorityEpoch||ref.nativeSession!==world.nativeSession||
-      ref.purpose==='center'||ref.restoredWorkerImpact||input.previousShieldCrop||ref.restore?.requestedAt>at||
+      ref.restoredWorkerImpact||input.previousShieldCrop||ref.restore?.requestedAt>at||
       (previous!==undefined&&(ref.restore||!Number.isSafeInteger(previous?.attackId)||previous.attackId<=0||
         !Number.isSafeInteger(previous.ticket)||previous.ticket<=0||previous.ticket>world.ticket)))
      throw Error('Held crop wave request differs from the committed world');
@@ -460,9 +467,9 @@ function copyCropWaveRecovery(value,world){
  });
  const completed=finished.map(({proof,at:finishedAt})=>{
    const binding=copyStrikeAttestation(proof),ref=binding.reference;
-   if(ref.purpose||!nativeRecoveryCovers(world,ref.worldBoundary)||!Number.isFinite(finishedAt)||
+   if(!nativeRecoveryCovers(world,ref.worldBoundary)||!Number.isFinite(finishedAt)||
       finishedAt<ref.endTime||finishedAt>at)throw Error('Invalid held crop wave retirement');
-   claim({...ref,targetId:null},binding.assignmentSequence,binding.attackId);
+   claim(ref,binding.assignmentSequence,binding.attackId,{finished:true});
    return Object.freeze({proof:binding,at:finishedAt});
  });
  return {members:Object.freeze(acquired),cropWave:Object.freeze({version:1,raidId,at,pending:Object.freeze(requests),finished:Object.freeze(completed)})};

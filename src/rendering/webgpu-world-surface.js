@@ -2,7 +2,7 @@ import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/na
 import {centerSource,matchesCenterRuinCommit,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeRuinMotors,copyPendingFlightRecovery,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile} from '../world/native-worker-route-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
-import {nativeAnimalCropPublicationMatches,nativeShelteredSavannaCropWave,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
 import {spatialStructureBarriers} from '../world/wild-engine/spatial-wall-bridge.js';
@@ -929,9 +929,14 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     if(unacquiredFlight&&(!grouped||members.length||!sameNativeWorldBoundary(boundary,unacquiredFlight.worldBoundary??null)))
       throw Error('Invalid pending flight world or route');
     const {ruin,pendingRuin,encounter,cropWave}=source;
+    const waveCenter=cropWave&&[...members.map(member=>member.ref),...cropWave.pending,
+      ...cropWave.finished.map(({proof})=>proof.reference)].find(ref=>ref.purpose==='center');
     const waveCurrent=()=>{
       if(!cropWave)return true;
       if(!nativeShelteredSavannaCropWave(state)||state.raid.id!==cropWave.raidId||state.elapsed!==cropWave.at)return false;
+      const center=state.structures[0];
+      if(waveCenter&&(!nativeShelteredWaveCenter(state,center)||center.id!=='structure-'+waveCenter.centerId||
+         center.x!==waveCenter.centerX||center.z!==waveCenter.centerZ))return false;
       const live=state.raid.animals.filter(animal=>animal.status!=='gone');
       return live.length===members.length+cropWave.pending.length+cropWave.finished.length&&
         state.workers.every(worker=>workers?.get(worker.id)===null)&&
@@ -939,8 +944,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
           animal.x===execution.x&&animal.z===execution.z&&animal.heading===execution.yaw&&animal.motionPhase===execution.phase))&&
         cropWave.finished.every(({proof})=>live.some(animal=>{
           const ref=proof.reference;
+          const continuing=ref.purpose==='center'&&animal.targetId==='structure-'+ref.targetId&&
+            state.raid.reservations[animal.reservation]===animal.id;
           return animal.id==='animal-'+ref.actorId&&animal.status==='walking'&&animal.hitApplied&&
-            animal.attackId==='attack-'+proof.attackId&&!animal.targetId&&!animal.reservation&&
+            animal.attackId==='attack-'+proof.attackId&&(continuing||!animal.targetId&&!animal.reservation)&&
             animal.x===ref.x&&animal.z===ref.z&&animal.heading===ref.yaw&&animal.motionPhase===ref.phase;
         }))&&cropWave.pending.every(req=>live.some(animal=>{
           if(animal.id!=='animal-'+req.actorId||animal.x!==req.x||animal.z!==req.z||
@@ -949,7 +956,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
             const exit=animal.exit??animal.spawn;
             return animal.status==='retreating'&&!animal.targetId&&exit?.x===req.targetX&&exit.z===req.targetZ;
           }
-          if(animal.targetId!=='plant-'+req.targetId||state.raid.reservations[animal.reservation]!==animal.id)return false;
+          const targetId=(req.purpose==='center'?'structure-':'plant-')+req.targetId;
+          if(animal.targetId!==targetId||state.raid.reservations[animal.reservation]!==animal.id)return false;
           if(!req.restore)return ['entering','walking'].includes(animal.status);
           const strike=savedRaidStrike(animal);
           return !!strike&&Object.keys(strike).every(key=>strike[key]===req.restore[key]);

@@ -180,19 +180,23 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(cropWave.at!==initialTime||actors.size!==active.size||active.size!==moving.length||
        cropCohortBodies.size||pendingAnimalCrop||restoredFlight||restoredRefugeReturn||restoredRepairs.size)
       throw Error('Held crop wave conflicts with the direct baseline');
+    function recoverCohortOwner(ref){
+      cropCohortBodies.set(ref.actorId,ref.bodyId);
+      if(ref.purpose!=='retreat')liveWaveCenters.set(ref.actorId,ref);
+    }
     for(const {kind,proof} of members){
       const ref=proof.reference;
       if(ref.worldBoundary.authorityEpoch!==authorityEpoch||ref.worldBoundary.nativeSession!==initialNativeSession||
          proof.assignmentSequence>initialSequence||actors.has(ref.actorId)!==(kind===26))
         throw Error('Held crop wave has another acquired assignment');
-      cropCohortBodies.set(ref.actorId,ref.bodyId);
+      recoverCohortOwner(ref);
     }
     for(const q of cropWave.pending){
       if(q.requestSequence>initialSequence||assignments.has(q.requestSequence)||actors.has(q.actorId))
         throw Error('Held crop wave has another pending assignment');
       const actor=actorContext(q.actorId);
       actor.state=6;actor.latestSequence=q.requestSequence;actor.targetId=q.targetId;actor.cropRequest=q;
-      cropCohortBodies.set(q.actorId,q.bodyId);
+      recoverCohortOwner(q);
     }
     for(const {proof,at} of cropWave.finished){
       const ref=proof.reference;
@@ -200,7 +204,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         throw Error('Held crop wave has another retired assignment');
       const actor=actorContext(ref.actorId);
       actor.state=5;actor.latestSequence=proof.assignmentSequence;
-      cropCohortBodies.set(ref.actorId,ref.bodyId);
+      recoverCohortOwner(ref);
       finishedCohortCrops.set(ref.actorId,{...proof,retiredAt:at});
     }
   }

@@ -1930,7 +1930,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const live=planner.nativeAnimalCropState(actorId);
     if(!live)return null;
     return (kind==='animal-crop-route'&&live.mode===1||kind==='animal-crop-strike'&&
-      (live.mode===5||live.mode===2&&!live.purpose&&live.arrived))?live.requestSequence:null;
+      (live.mode===5||live.mode===2&&live.purpose!=='retreat'&&live.arrived))?live.requestSequence:null;
   }
   function heldCropWaveGroup(){
     if(!game.raid||game.raid.animals!==activeCropWave||!civilShieldPhysicsAvailable())return null;
