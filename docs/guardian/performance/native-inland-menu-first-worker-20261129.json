@@ -69,6 +69,40 @@
     "outcome": "The exact source publication arrived. Task14 preparation was cancelled at the authority deadline while the pipeline path was still pending. This run ended before any Retreat request.",
     "receiptSHA256": "aa922d7ce5fe351fbf273a0a8979423d78a3d2f32f6b44558db3f9ce3d94c51a"
   },
+  "continuousRetestAfterFirstStrike": {
+    "revision": "f7520eb72b839ed0367c2d0f2ab0c7ea6267d184",
+    "firstTask": {
+      "request": 2,
+      "sourcePublication": 243,
+      "sourceAtMsFromSend": 3521.07,
+      "rosterPreparationMs": 3015.54,
+      "pipelinePreparationMs": 1267.38,
+      "readyAtMsFromSend": 7966.31
+    },
+    "revokedOrdinaryFrame": {
+      "sequence": 1254,
+      "worldTicket": 60,
+      "preparedStrikeTicket": 59,
+      "actor": 11,
+      "body": 2,
+      "clockBindingCount": 8,
+      "retainedPreparations": true,
+      "recoveryAfterRejectionMs": 10010.41
+    },
+    "successor": {
+      "purpose": "center",
+      "request": 31,
+      "proposedTicket": 61,
+      "sourcePublication": 7931,
+      "surfaceSourceWaitMs": 172.75,
+      "readyReplies": 0,
+      "authorityTimeoutSinceSendMs": 10006.83,
+      "lastSimulationTime": 424.70181618883186,
+      "centerHp": 580
+    },
+    "outcome": "The same route-obsolete recovery and preparation deadline also occur before the second approach. The pending packet was rejected with its uploads retained. The source publication was applied before the successor deadline.",
+    "receiptSHA256": "af48650933e92ff2c965c05c94be0d49dad18f7b161c44b1726b559ad57ec42f"
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",
