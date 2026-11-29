@@ -17,6 +17,7 @@ import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-se
 import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
 import {copyNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 import {createNativeIntentControlPublication} from '../src/simulation/native-intent-control-publication.js';
+import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url));
 const seed712Wave = () => deserialize(gunzipSync(read('tests/fixtures/sabana712-d6-native-multi-reservation.json.gz')).toString());
@@ -207,8 +208,9 @@ async function assertHeldWaveSource(t,run,cut){
     assert.equal(members.filter(row=>row.binding.reference.kind===27).length,1);
     assert(members.some(row=>row.binding.reference.kind===26));
     const live=frozen.raid.animals.filter(animal=>animal.status!=='gone');
-    assert.equal(members.length+source.pending.length,live.length);
-    assert.equal(new Set([...members,...source.pending].map(row=>row.bodyId)).size,live.length);
+    const finished=source.finished.map(({proof})=>proof.reference);
+    assert.equal(members.length+source.pending.length+finished.length,live.length);
+    assert.equal(new Set([...members,...source.pending,...finished].map(row=>row.bodyId)).size,live.length);
     for(const member of source.members){
       const {resources,execution}=member,{binding,actorId,bodyId}=execution,ref=binding.reference;
       const original=run.records.filter(row=>row.committed).findLast(row=>row.cropBinding?.reference.actorId===actorId).cropBinding;
@@ -225,16 +227,111 @@ async function assertHeldWaveSource(t,run,cut){
         assert(resources.presentation.rows.length>=16);
       }else assert.equal(execution.attackRemaining,animal.attackRemaining);
     }
-    for(const request of source.pending){
+    for(const request of [...source.pending,...finished]){
       const animal=live.find(row=>row.id===`animal-${request.actorId}`);
       assert.deepEqual([request.x,request.z,request.phase,request.yaw],[animal.x,animal.z,animal.motionPhase,animal.heading]);
     }
     t.diagnostic(JSON.stringify({cut,heldAt:source.at,world:source.worldBoundary.ticket,
       members:members.map(row=>[row.actorId,row.bodyId,row.binding.reference.kind,row.binding.reference.worldBoundary.ticket,row.arrived]),
-      pending:source.pending.map(row=>[row.actorId,row.bodyId,row.requestSequence])}));
+      pending:source.pending.map(row=>[row.actorId,row.bodyId,row.requestSequence]),finished:finished.map(row=>row.actorId)}));
   }finally{run.authority.resumeNativeIntentProduction(hold);}
   assert.equal(run.authority.captureHeldCropWave(hold),null);
 }
+
+test('a terminal Draw replacement submits every held crop clock before the wave continues',async t=>{
+  const run=await nativeProductionAuthority(seed712Wave(),{chunkKeys:waveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true});
+  const channel=new MessageChannel();
+  let draw;
+  const advance=()=>withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+  try{
+    await untilProduction(run,()=>run.records.some(row=>row.committed));
+    let strike,retiredActor;
+    for(let i=0;i<600&&(!strike||!retiredActor);i++){
+      const {snapshot}=await advance(),live=JSON.parse(snapshot).raid.animals;
+      strike=live.find(animal=>animal.status==='attacking'&&animal.attackRemaining>0);
+      retiredActor=live.find(animal=>animal.status==='walking'&&animal.hitApplied&&!animal.targetId);
+      await run.present();
+    }
+    assert(strike&&retiredActor,'The cut must include an active strike and a finished peer awaiting its next request');
+    await untilProduction(run,()=>!run.authority.nativeIntentProductionStatus().active);
+    const frozen=run.snapshot();
+    run.gpu.device.destroy();
+    run.retireResourceEndpoint();
+    const hold=await run.authority.quiesceNativeIntentProduction({forLostDraw:true});
+    const retired=await run.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
+    assert(retired.terminal&&retired.callbacksSettled);
+    const route=await run.authority.terminalWorkerRoute();
+    assert.equal(route.cropWave,frozen.raid.id);
+    assert(route.members.some(member=>member.kind===26)&&route.members.some(member=>member.kind===27));
+    draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
+      {intentControl:{port:channel.port2,session:'production-control',recoveryHold:30}});
+    const {recoveredWorkerRoute}=await run.authority.attachHeldWorkerRoute(channel.port1,'production-control',30,hold,route);
+    const {members,cropWave,worldBoundary}=recoveredWorkerRoute;
+    assert.equal(cropWave.at,frozen.elapsed);
+    assert.equal(members.length+cropWave.pending.length+cropWave.finished.length,
+      frozen.raid.animals.filter(animal=>animal.status!=='gone').length);
+    assert(cropWave.finished.some(({proof})=>proof.reference.actorId===Number(retiredActor.id.slice(7))));
+    const ballot={...recoveredWorkerRoute,members:members.map(({execution})=>({kind:execution.binding.reference.kind,proof:execution.binding}))};
+    const duplicate=structuredClone(ballot);
+    const duplicateProof=duplicate.cropWave.finished[0].proof;
+    duplicateProof.reference.bodyId=duplicateProof.preparedReference.bodyId=members[0].execution.bodyId;
+    assert.throws(()=>copyNativeRecoveryGroup(duplicate,worldBoundary),/Duplicate held crop wave owner/);
+    const premature=structuredClone(ballot);
+    premature.cropWave.finished[0].at=premature.cropWave.finished[0].proof.reference.worldBoundary.effectiveTime;
+    assert.throws(()=>copyNativeRecoveryGroup(premature,worldBoundary),/Invalid held crop wave retirement/);
+    const cropGroups=members.map(({execution:{binding}})=>{
+      const ref=binding.reference,epoch=ref.worldBoundary.effectiveTime;
+      const buffer=draw.client.device.createBuffer({size:16,usage:72});
+      draw.client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
+      draw.client.registerClockBinding(buffer,{byteOffset:0,epoch,semantic:'relative',nativeAnimalCrop:ref,
+        resourceEnd:ref.kind===26?nativeClockResourceEnd(epoch,ref.endTime):ref.endTime});
+      return {ref,group:draw.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]})};
+    });
+    const frame=groups=>draw.frame(3,{nativeWorldBoundary:worldBoundary,
+      clock:{...run.clock,elapsed:cropWave.at,safeUntil:cropWave.at,paused:true,segments:[]}},groups);
+    async function presentFrame(groups){
+      const pending=frame(groups.map(row=>row.group));
+      await flush();await draw.host.idle();draw.host.present();await pending;
+    }
+    await assert.rejects(run.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+    await presentFrame(cropGroups);
+    const witness=await run.authority.checkHeldDraw(30,hold,route);
+    assert.equal(witness.cropWaveId,cropWave.raidId);
+    assert.equal(witness.elapsed,frozen.elapsed);
+    assert.equal(witness.members.length,members.length);
+    const pick=captureNativeRoutePickFrame(draw.host.inspect());
+    for(const row of witness.members)assert.equal(pick.getAnimalCropAge(row.nativeAnimalCrop),row.relativeTime);
+    await presentFrame(cropGroups.slice(1));
+    await assert.rejects(run.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+    await presentFrame(cropGroups);
+    await run.authority.checkHeldDraw(30,hold,route);
+    await run.attachRecoveredResources(draw,{cropGroups});
+    assert(run.authority.resumeNativeIntentProduction(hold));
+    const hits=[];
+    const successor=()=>run.records.find(record=>record.committed&&record.cropBinding?.reference.kind===26&&
+      record.cropBinding.reference.actorId===Number(retiredActor.id.slice(7))&&
+      record.cropBinding.reference.worldBoundary.effectiveTime>=frozen.elapsed);
+    for(let i=0;i<110&&(!hits.length||!successor());i++){
+      const output=await advance();
+      assert(!output.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===retiredActor.attackId));
+      hits.push(...output.events.filter(event=>event.type==='AnimalLogicalHit'&&event.attackId===strike.attackId));
+      await run.present();
+    }
+    assert.equal(hits.length,1);
+    assert.equal(hits[0].targetId,strike.targetId);
+    assert.equal(successor()?.cropBinding.reference.bodyId,cropWave.finished.find(({proof})=>proof.reference.actorId===Number(retiredActor.id.slice(7))).proof.reference.bodyId);
+    assert.deepEqual(run.faults,[]);
+    assert.deepEqual(draw.errors,[]);
+    t.diagnostic(JSON.stringify({at:witness.elapsed,world:worldBoundary.ticket,kinds:witness.members.map(row=>row.kind),
+      pending:cropWave.pending.length,finished:cropWave.finished.length,hitAt:hits[0].simulationTime,attackId:strike.attackId}));
+  }catch(error){
+    t.diagnostic(JSON.stringify({errors:draw?.errors.map(value=>value.message),state:run.authority.nativeIntentProductionStatus(),
+      records:run.records.slice(-5).map(({kind,resources,committed,aborted})=>[kind,resources.reference.actorId,resources.worldBoundary.ticket,committed,aborted])}));
+    throw error;
+  }finally{
+    try{await run.close();}finally{draw?.client.dispose();await draw?.host.dispose();channel.port1.close();channel.port2.close();}
+  }
+});
 
 async function assertColdWaveHandoff(t,cut,snapshot){
   const state=deserialize(snapshot),options=savedNativeAuthorityOptions(snapshot);

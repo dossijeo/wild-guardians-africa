@@ -6,7 +6,7 @@ import {markRemoteAnimalCropNode} from './remote-clock-bindings.js';
 import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transform.js';
 import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,raidStrikeClips} from '../simulation/raids.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
-import {centerRuinApproachEndpoint,matchesNativeCenterEndpointPose,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,matchesNativeCenterEndpointPose,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint} from '../world/native-worker-route-recovery.js';
 import {createBakedWalkRetry} from './baked-walk-retry.js';
 import {admitRosterActor,disposePendingRosterActor,releaseRosterActor,releaseRosterMotion} from './webgpu-roster-admission.js';
 import {bindWebGpuActorMotion} from './webgpu-actor-motion-binding.js';
@@ -234,7 +234,8 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   const profile=nativeWorkerRouteRecoveryProfile(source.resources.kind),resources=profile.copyResources(source.resources,source.recoveryCut);
   const proof=resources[profile.bindingField],ref=proof.reference,execution=source.execution;
   const endpoint=execution?.arrived===true&&(source.recoveryCut?
-    centerRuinApproachEndpoint(source.ruin,source.recoveryCut,proof,execution.executedThrough,source.pendingRuin)||
+    source.cropWaveId&&recoveredCropWaveEndpoint(proof,execution.executedThrough)||
+      centerRuinApproachEndpoint(source.ruin,source.recoveryCut,proof,execution.executedThrough,source.pendingRuin)||
       nativeRaidFlightApproachEndpoint(source.recoveryCut,proof,execution.executedThrough,source.flightHome):
     nativeCenterApproachEndpoint(resources.worldBoundary,proof,execution.executedThrough))&&
     matchesNativeCenterEndpointPose(execution,resources.presentation);
@@ -248,7 +249,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   const support=terrain.prepareAnimalCrop(proposal,{terrainManifest:source.terrainManifest});
   let part,adopted=false;
   try{
-   part=await prepareAnimalCrop(proposal,support,{signal,getPickAge,recovery:{execution,isCurrent,attackId:proof.attackId}});
+   part=await prepareAnimalCrop(proposal,support,{signal,getPickAge,recovery:{execution,isCurrent,attackId:proof.attackId,cropWaveId:source.cropWaveId}});
    const {object,options}=part.request;
    const publish=()=>{
     if(!part.valid())throw Error('Recovered crop rig changed during admission');
@@ -264,7 +265,8 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   const center=ref.purpose==='center',targetId=(center?'structure-':'plant-')+ref.targetId;
   const names=travel?['Walking','Running']:[raidStrikeClips[ref.clip]],key=travel?'nativeAnimalCropRouteBinding':'nativeAnimalCropStrikeBinding';
   const heldApproach=encounterRetreat?.approach;
-  const shelteredWave=()=>!center&&!encounterRetreat&&!recovery&&nativeShelteredSavannaCropWave(state);
+  const shelteredWave=()=>!center&&!encounterRetreat&&nativeShelteredSavannaCropWave(state)&&
+    (!recovery||recovery.cropWaveId===state.raid.id);
   const isEncounterRetreat=()=>!!heldApproach&&travel&&ref.purpose==='retreat'&&!recovery&&
     encounterRetreat.version===1&&sameNativeAnimalCropReference(encounterRetreat.reference,ref)&&
     sameNativeAnimalCropReference(heldApproach.reference,previous?.proof?.reference)&&

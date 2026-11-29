@@ -167,7 +167,7 @@ export function createNativeIntentControlPublication({port,session,observe,
         const ruinRefuge=recoveryBaseline?.ruin?.prepared.refuge??recoveryBaseline?.pendingRuin?.refuge;
         const refuge=ruinRefuge??(recoveryBaseline?.refuge&&(members?.length===0||
           nativeOrdinaryRecoveryKinds(members?.map(({kind})=>kind)??[],true))?recoveryBaseline.refuge:null);
-        const pendingFlight=recoveryBaseline?.pendingFlight,guardianFall=recoveryBaseline?.guardianFall;
+        const {pendingFlight,guardianFall,cropWave}=recoveryBaseline??{};
         if(!members||draw.holdId!==recoveryBaseline.holdId||draw.consumerToken!==consumerToken||
            !Number.isSafeInteger(draw.frameSequence)||draw.frameSequence<1||draw.elapsed!==fence.effectiveTime||
            !matchesRecoveredRuinMotorSamples(draw.ruinMotorSamples,recoveryBaseline.ruinMotors,draw.elapsed)||
@@ -176,8 +176,10 @@ export function createNativeIntentControlPublication({port,session,observe,
              !sameNativeWorldBoundary(draw.worldBoundary,pendingFlight.worldBoundary??null):draw.pendingFlight!==undefined)||
            (guardianFall?!sameRecoveredGuardianFall(draw.guardianFall,guardianFall)||
              !sameNativeWorldBoundary(draw.worldBoundary,worldBoundary):draw.guardianFall!==undefined)||
+           (cropWave?draw.cropWaveId!==cropWave.raidId||draw.elapsed!==cropWave.at||
+             !sameNativeWorldBoundary(draw.worldBoundary,worldBoundary):draw.cropWaveId!==undefined)||
            (refuge?(!sameNativeHomeArrivalAttestation(draw.refuge,refuge)||!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)):
-             draw.refuge!==undefined||!pendingFlight&&!guardianFall&&draw.worldBoundary!==undefined)||
+             draw.refuge!==undefined||!pendingFlight&&!guardianFall&&!cropWave&&draw.worldBoundary!==undefined)||
            !Array.isArray(rows)||rows.length!==members.length||!members.every(({kind,proof,idleCyclePhase},i)=>{
              const row=rows[i],profile=nativeWorkerRouteRecoveryProfile(kind);
              if(row?.kind!==kind)return false;

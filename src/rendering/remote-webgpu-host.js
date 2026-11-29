@@ -1013,6 +1013,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             ...(ruinMotorSamples?{ruinMotorSamples}:{}),
             ...(proveAbsence?{refuge:recovered.refuge,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.pendingFlight?{pendingFlight:recovered.pendingFlight,worldBoundary:frameBoundary(active)}:{}),
+            ...(recovered.cropWave?{cropWaveId:recovered.cropWave.raidId,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.guardianFall?{guardianFall:recovered.guardianFall,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.encounter?{encounter:recovered.encounter}:{})};
           recovered=null;
@@ -1439,6 +1440,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       });
       if(preparing||!sameNativeWorldBoundary(packet.metadata.nativeWorldBoundary,nativeWorldBoundary)||
          packet.metadata.clock?.elapsed!==recovered.at||packet.metadata.clock?.safeUntil!==recovered.at||
+         recovered.cropWave&&preparedBindings.some(binding=>binding.nativeClockKey&&
+           !recovered.members.some(({profile,ref})=>recoveryBindingMatches(binding,profile,ref)))||
          recovered.pendingFlight&&(!samePendingFlightRecovery(packet.metadata.recoveredPendingFlight,recovered.pendingFlight)||
            preparedBindings.some(binding=>binding.nativeClockKey||binding.nativeBarrierAddition||binding.nativeRestoredWallRepair))||
          recovered.guardianFall&&(!sameRecoveredGuardianFall(packet.metadata.recoveredGuardianFall,recovered.guardianFall)||
@@ -2584,6 +2587,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             (!recoveredSubmission.pendingFlight||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&nativeRouteFrame.bindings.length===0&&
               samePendingFlightRecovery(active?.metadata.recoveredPendingFlight,recoveredSubmission.pendingFlight))&&
+            (!recoveredSubmission.cropWaveId||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
+              sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&
+              nativeRouteFrame.bindings.every(binding=>rows.some(row=>
+                recoveryBindingMatches(binding,nativeWorkerRouteRecoveryProfile(row.kind),row.nativeAnimalCrop))))&&
             (!recoveredSubmission.guardianFall||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&nativeRouteFrame.bindings.length===0&&
               sameRecoveredGuardianFall(nativeRouteFrame.recoveredGuardianFall,recoveredSubmission.guardianFall))&&
@@ -2642,12 +2649,14 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              !Number.isFinite(message.effectiveTime))throw Error('Invalid or repeated native intent baseline');
           if(message.pendingAnimalCropCohort!=null&&(message.worldBoundary!=null||recovery!==undefined))
             throw Error('Pending crop cohort requires a fresh draw baseline');
-           const recoverySource=cycleCount?copyNativeRecoveryGroup(recovery,copyNativeWorldBoundary(message.worldBoundary??null)):null;
+           const recoverySource=cycleCount||recovery?.cropWave!==undefined?
+             copyNativeRecoveryGroup(recovery,copyNativeWorldBoundary(message.worldBoundary??null)):null;
            const recoveryCycles=recoverySource?.members.filter(member=>member.kind===21).map(member=>member.proof)??[];
            const recoveredAnimalId=recovery?.version===2?recovery.members?.find(member=>member.kind===26||member.kind===27)?.proof?.reference?.actorId:
              [26,27].includes(recovery?.kind)?recovery.proof?.reference?.actorId:null;
            routeControl=createNativeRouteControl({authorityEpoch:message.authorityEpoch,
              restoredRefugeReturn:message.restoredRefugeReturn??null,restoredFlight:message.restoredFlight??null,initialNativeSession:message.clock?.nativeSession,recoveredAnimalId,nativeIdleCycles:recoveryCycles,pendingIdleCycleRequests:message.pendingIdleCycleRequests??[],
+             recoveredCropWave:recoverySource?.cropWave?recoverySource:null,
              recoveredFlightHome:message.restoredFlight&&recovery?.kind===18?recovery.proof:null,
              initialSequence:message.sequence,initialTime:message.effectiveTime,routes:message.routes,restoredWallRepairs:message.restoredWallRepairs??[],pendingTaskRequests:message.pendingTaskRequests??[],pendingActionRequests:message.pendingActionRequests??[],pendingHomeRequests:message.pendingHomeRequests??[],pendingInitialIdleRequests:message.pendingInitialIdleRequests??[],pendingIdleStrollRequests:message.pendingIdleStrollRequests??[],pendingAnimalCrop:message.pendingAnimalCrop??null,pendingAnimalCropCohort:message.pendingAnimalCropCohort??null,pendingFarmArrivalRequests:message.pendingFarmArrivalRequests===undefined?[]:message.pendingFarmArrivalRequests,pendingDeliveryRestores:message.pendingDeliveryRestores===undefined?[]:message.pendingDeliveryRestores});
            if(message.consumerToken!==undefined&&(typeof message.consumerToken!=='string'||!message.consumerToken))throw Error('Invalid native consumer identity');
@@ -2687,8 +2696,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 message.routes.length||message.pendingHomeRequests?.length!==1||
                 !samePendingFlightRecovery({...source.pendingFlight,home:message.pendingHomeRequests[0],animal:message.pendingAnimalCrop},source.pendingFlight)))
                throw Error('Pending flight differs from the direct control baseline');
-             const strikeHome=source.members.length===2&&source.members[1].kind===27?source.members[0].proof:null;
-             const movingCount=source.members.length-recoveryCycles.length-Number(!!strikeHome);
+             const strikeHome=source.members.length===2&&source.members[0].kind===18&&source.members[1].kind===27?source.members[0].proof:null;
+             const movingCount=source.members.length-recoveryCycles.length-source.members.filter(member=>member.kind===27).length;
              const members=source.members.map(({kind,proof,idleCyclePhase})=>({
                profile:nativeWorkerRouteRecoveryProfile(kind),assignmentSequence:nativeRecoverySequence(proof),proof,
                ref:proof.reference,gateIds:nativeRecoveryGates(proof),
@@ -2698,7 +2707,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              }));
              recovered={holdId:q.holdId,consumerToken:q.consumerToken,grouped,members,at:message.clock.committedThrough,
                refuge,ruinRefuge,refugeWorker:source.refuge&&source.ordinaryWorkers?source.members[0].proof:null,
-               encounter:source.encounter,ruinMotors:source.ruinMotors,pendingFlight:source.pendingFlight,guardianFall:source.guardianFall};
+               encounter:source.encounter,ruinMotors:source.ruinMotors,pendingFlight:source.pendingFlight,guardianFall:source.guardianFall,cropWave:source.cropWave};
            }
            if(worldBoundaryRequired)publishWorldBoundary();
            if(pending&&!frameWorldCurrent(pending)||admittingFrame&&!frameWorldCurrent(admittingFrame.packet))invalidatePendingNativeWorld('Prepared resources precede the native world baseline');

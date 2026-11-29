@@ -1356,10 +1356,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   recupera desde WASM los programas, poses y fases de los cuerpos que
   ejecutan marcha, golpe o retirada, junto con las solicitudes pendientes
   del mismo instante. Conserva los tickets originales aunque otro animal
-  haya adquirido después. Aún faltan la readmisión por el sustituto y su
-  primer dibujo. También quedan los cortes sin censo restituible, la
-  admisión desde el nacimiento y los controles integrados de picking y
-  cadencia.
+  haya adquirido después. En la recarga cualificada de Sabana 712,
+  NVIDIA sustituyó el dispositivo destruido con la autoridad retenida.
+  Su primer cuadro en 3452,55 conservó un golpe y tres marchas con las
+  edades adquiridas. Tres animales seguían pendientes y el golpe ya
+  consumado de la hiena autorizó su solicitud siguiente desde el mismo
+  cuerpo. La oleada terminó con 24 golpes únicos, ocho salidas, el
+  cuadro de ausencia y el drenaje. El control pausa Game antes de la
+  pérdida. Quedan la pérdida con preparación aún en vuelo, los cortes
+  sin censo restituible, la admisión desde el nacimiento y los controles
+  integrados de picking y cadencia.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

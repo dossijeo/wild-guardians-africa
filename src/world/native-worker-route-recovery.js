@@ -419,9 +419,59 @@ export function samePendingFlightRecovery(a,b){
  try{return JSON.stringify(copyPendingFlightRecovery(a))===JSON.stringify(copyPendingFlightRecovery(b));}catch{return false;}
 }
 
+export function recoveredCropWaveEndpoint(proof,at){
+ const ref=proof?.reference;
+ return ref?.kind===26&&!ref.purpose&&Number.isFinite(at)&&at>=ref.endTime;
+}
+
+function copyCropWaveRecovery(value,world){
+ const {cropWave,members}=value;
+ const {at,raidId,pending,finished}=cropWave??{};
+ if(value.version!==2||cropWave?.version!==1||typeof raidId!=='string'||!raidId||
+    !world||!Number.isFinite(at)||at<world.effectiveTime||!Array.isArray(members)||!members.length||
+    !Array.isArray(pending)||!Array.isArray(finished)||members.length+pending.length+finished.length>64||
+    ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight','guardianFall'].some(key=>value[key]!==undefined))
+   throw Error('Invalid held crop wave');
+ const actors=new Set(),bodies=new Set(),targets=new Set(),sequences=new Set(),attacks=new Set();
+ function claim(ref,sequence,attack){
+   if(actors.has(ref.actorId)||bodies.has(ref.bodyId)||ref.targetId!==null&&targets.has(ref.targetId)||
+      sequences.has(sequence)||attack!==undefined&&attacks.has(attack))throw Error('Duplicate held crop wave owner');
+   actors.add(ref.actorId);bodies.add(ref.bodyId);targets.add(ref.targetId);sequences.add(sequence);
+   if(attack!==undefined)attacks.add(attack);
+ }
+ const acquired=members.map(({kind,proof})=>{
+   if(kind!==26&&kind!==27)throw Error('Held crop wave requires animal programs');
+   const binding=nativeWorkerRouteRecoveryProfile(kind).copyAttestation(proof),ref=binding.reference;
+   if(!nativeRecoveryCovers(world,ref.worldBoundary)||ref.purpose==='center'||
+      (kind===27||ref.purpose==='retreat')&&at>=ref.endTime)
+     throw Error('Held crop wave program differs from the committed world');
+   claim(ref,binding.assignmentSequence,binding.attackId);
+   return Object.freeze({kind,proof:binding});
+ });
+ const requests=pending.map(input=>{
+   const ref=copyPendingAnimalCrop(input),previous=input.previousStrike;
+   if(ref.authorityEpoch!==world.authorityEpoch||ref.nativeSession!==world.nativeSession||
+      ref.purpose==='center'||ref.restoredWorkerImpact||input.previousShieldCrop||ref.restore?.requestedAt>at||
+      (previous!==undefined&&(ref.restore||!Number.isSafeInteger(previous?.attackId)||previous.attackId<=0||
+        !Number.isSafeInteger(previous.ticket)||previous.ticket<=0||previous.ticket>world.ticket)))
+     throw Error('Held crop wave request differs from the committed world');
+   claim(ref,ref.requestSequence,ref.restore?.attackId??previous?.attackId);
+   return previous?Object.freeze({...ref,previousStrike:Object.freeze({attackId:previous.attackId,ticket:previous.ticket})}):ref;
+ });
+ const completed=finished.map(({proof,at:finishedAt})=>{
+   const binding=copyStrikeAttestation(proof),ref=binding.reference;
+   if(ref.purpose||!nativeRecoveryCovers(world,ref.worldBoundary)||!Number.isFinite(finishedAt)||
+      finishedAt<ref.endTime||finishedAt>at)throw Error('Invalid held crop wave retirement');
+   claim({...ref,targetId:null},binding.assignmentSequence,binding.attackId);
+   return Object.freeze({proof:binding,at:finishedAt});
+ });
+ return {members:Object.freeze(acquired),cropWave:Object.freeze({version:1,raidId,at,pending:Object.freeze(requests),finished:Object.freeze(completed)})};
+}
+
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
+ if(value.cropWave!==undefined)return copyCropWaveRecovery(value,world);
  if(value.guardianFall!==undefined){
    if(value.version!==2||!Array.isArray(value.members)||value.members.length||
       ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight'].some(key=>value[key]!==undefined))

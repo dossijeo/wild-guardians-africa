@@ -27,7 +27,7 @@ import {copyNativeResumeReference,sameNativeResumeReference} from '../world/nati
 import {copyNativeSuspendedBodyReference,sameNativeSuspendedBodyReference} from '../world/native-suspended-body-reference.js';
 import {nativeIdleStrollStopCodec,nativeFarmArrivalStopCodec,nativeTaskRouteStopCodec,NATIVE_STOP_POSE_FIELDS} from '../world/native-worker-route-stop-codec.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeIdleCycleRecoveryPhase,copyRecoveredEncounterFall,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeStationaryRefuge,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeIdleCycleRecoveryPhase,copyRecoveredEncounterFall,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeStationaryRefuge,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {copyNativeTaskActionReference,nativeTaskActionActor} from '../world/native-task-action-presentation.js';
 import {copyNativeTaskActionRestoreReference,sameNativeTaskActionRestoreReference} from '../world/native-task-action-restore-reference.js';
 import {copyNativeTaskActionAttestation,nativeTaskActionAttestationCovers,sameNativeTaskActionAttestation as sameActionProof} from '../world/native-task-action-attestation.js';
@@ -53,7 +53,7 @@ function validHandle(handle,epoch){return handle?.authorityEpoch===epoch&&
 // movement model. It owns no independent body motion or collision simulation.
 // Admission resolves a stable record once. Revocation updates that exact record
 // even if preparation has not finished; drawing only reads its time limit.
-export function createNativeRouteControl({authorityEpoch,initialSequence=0,initialTime=null,routes=[],pendingTaskRequests=[],pendingActionRequests=[],pendingHomeRequests=[],pendingInitialIdleRequests=[],pendingIdleStrollRequests=[],pendingFarmArrivalRequests=[],pendingDeliveryRestores=[],pendingAnimalCrop=null,pendingAnimalCropCohort=null,nativeIdleCycles=[],pendingIdleCycleRequests=[],restoredWallRepairs=[],restoredRefugeReturn=null,restoredFlight=null,recoveredFlightHome=null,initialNativeSession=null,recoveredAnimalId=null}={}){
+export function createNativeRouteControl({authorityEpoch,initialSequence=0,initialTime=null,routes=[],pendingTaskRequests=[],pendingActionRequests=[],pendingHomeRequests=[],pendingInitialIdleRequests=[],pendingIdleStrollRequests=[],pendingFarmArrivalRequests=[],pendingDeliveryRestores=[],pendingAnimalCrop=null,pendingAnimalCropCohort=null,nativeIdleCycles=[],pendingIdleCycleRequests=[],restoredWallRepairs=[],restoredRefugeReturn=null,restoredFlight=null,recoveredFlightHome=null,initialNativeSession=null,recoveredAnimalId=null,recoveredCropWave=null}={}){
   if(typeof authorityEpoch!=='string'||!authorityEpoch||
      !Number.isSafeInteger(initialSequence)||initialSequence<0||
      initialTime!==null&&(!Number.isFinite(initialTime)||initialTime<0)||!Array.isArray(routes)||!Array.isArray(pendingTaskRequests)||!Array.isArray(pendingActionRequests)||!Array.isArray(pendingHomeRequests)||!Array.isArray(pendingInitialIdleRequests)||!Array.isArray(pendingIdleStrollRequests)||!Array.isArray(pendingFarmArrivalRequests)||!Array.isArray(pendingDeliveryRestores)||!Array.isArray(nativeIdleCycles)||!Array.isArray(pendingIdleCycleRequests))
@@ -156,6 +156,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     }
   }
   const cropCohortBodies=new Map();
+  // A completed strike is a source for another request, never a draw permit.
+  const finishedCohortCrops=new Map();
   if(pendingAnimalCropCohort!==null){
     if(actors.size||pendingAnimalCrop||restoredFlight||restoredRefugeReturn||recoveredAnimalId!=null||
        restoredRepairs.size||initialTime===null)
@@ -166,6 +168,36 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const actor=actorContext(q.actorId);
       actor.state=6;actor.latestSequence=q.requestSequence;actor.targetId=q.targetId;actor.cropRequest=q;
       cropCohortBodies.set(q.actorId,q.bodyId);
+    }
+  }
+  if(recoveredCropWave){
+    const {members,cropWave}=recoveredCropWave;
+    const moving=members.filter(member=>member.kind===26);
+    if(cropWave.at!==initialTime||actors.size!==active.size||active.size!==moving.length||
+       cropCohortBodies.size||pendingAnimalCrop||restoredFlight||restoredRefugeReturn||restoredRepairs.size)
+      throw Error('Held crop wave conflicts with the direct baseline');
+    for(const {kind,proof} of members){
+      const ref=proof.reference;
+      if(ref.worldBoundary.authorityEpoch!==authorityEpoch||ref.worldBoundary.nativeSession!==initialNativeSession||
+         proof.assignmentSequence>initialSequence||actors.has(ref.actorId)!==(kind===26))
+        throw Error('Held crop wave has another acquired assignment');
+      cropCohortBodies.set(ref.actorId,ref.bodyId);
+    }
+    for(const q of cropWave.pending){
+      if(q.requestSequence>initialSequence||assignments.has(q.requestSequence)||actors.has(q.actorId))
+        throw Error('Held crop wave has another pending assignment');
+      const actor=actorContext(q.actorId);
+      actor.state=6;actor.latestSequence=q.requestSequence;actor.targetId=q.targetId;actor.cropRequest=q;
+      cropCohortBodies.set(q.actorId,q.bodyId);
+    }
+    for(const {proof,at} of cropWave.finished){
+      const ref=proof.reference;
+      if(proof.assignmentSequence>=initialSequence||actors.has(ref.actorId))
+        throw Error('Held crop wave has another retired assignment');
+      const actor=actorContext(ref.actorId);
+      actor.state=5;actor.latestSequence=proof.assignmentSequence;
+      cropCohortBodies.set(ref.actorId,ref.bodyId);
+      finishedCohortCrops.set(ref.actorId,{...proof,retiredAt:at});
     }
   }
   let restoredRefuge=restoredRefugeReturn===null?null:copyRestoredRefugeReturn(restoredRefugeReturn);
@@ -448,9 +480,6 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       get executionEnd(){return current()?actor.current.cropBinding.reference.endTime:null;}});
   }
 
-  // A completed strike is a source for another request, never a draw permit.
-  // Other animals in a declared cohort can finish before its request arrives.
-  const finishedCohortCrops=new Map();
   let finishedCrop=null,retiredRefuge=null,cancelledCrop=null;
   function accept(event){
     if(closed)throw Error('Native route control is closed');
@@ -1309,7 +1338,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       }
       if(kind===27){
         const home=strikeHome?.reference,peer=home&&actors.get(home.actorId),peerRecord=peer?.current;
-        const peerCurrent=()=>!home?actors.size===0&&active.size===0:
+        const peerCurrent=()=>recoveredCropWave?sharedCut&&cropCohortBodies.get(ref.actorId)===ref.bodyId&&!actors.has(ref.actorId):
+          !home?actors.size===0&&active.size===0:
           sharedCut&&cohortSize===2&&movingCount===1&&actors.size===1&&active.size===1&&
           !!peerRecord&&actors.get(home.actorId)===peer&&peer.current===peerRecord&&active.get(home.actorId)===peerRecord&&
           peer.latestSequence===strikeHome.assignmentSequence&&matches(peerRecord,{actorId:home.actorId,
@@ -1318,7 +1348,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           home.actorId!==ref.actorId&&home.bodyId!==ref.bodyId&&ref.purpose==='center'&&
           (!ref.restore||ref.restore.requestedAt===home.sourceRequest.requestedAt);
         const current=()=>!closed&&!!clock&&peerCurrent()&&
-          proof.assignmentSequence===sequence&&clock.intentSequence===sequence&&clock.nativeSession===boundary.nativeSession&&
+          (recoveredCropWave?proof.assignmentSequence<=sequence:proof.assignmentSequence===sequence)&&
+          clock.intentSequence===sequence&&clock.nativeSession===boundary.nativeSession&&
           clock.committedThrough>=boundary.effectiveTime&&clock.committedThrough<ref.endTime;
         if(!(sharedCut?nativeRecoveryCovers(boundary,ref.worldBoundary):sameNativeWorldBoundary(boundary,ref.worldBoundary))||
            boundary.authorityEpoch!==authorityEpoch||!current())
@@ -1350,10 +1381,13 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const source=ref.worldBoundary;
       const endpoint=kind===18&&(cohortSize===1&&woundedHomeEndpoint(proof,clock?.committedThrough)||
         cohortSize===2&&centerRuinHomeEndpoint(ruin,boundary,proof,clock?.committedThrough,pendingRuin));
-      const approachEndpoint=kind===26&&(sharedCut&&(cohortSize===1||ruin||pendingRuin)?
+      const approachEndpoint=kind===26&&(recoveredCropWave?recoveredCropWaveEndpoint(proof,clock?.committedThrough):
+        sharedCut&&(cohortSize===1||ruin||pendingRuin)?
         centerRuinApproachEndpoint(ruin,boundary,proof,clock?.committedThrough,pendingRuin):
         (cohortSize===1||cohortSize===2&&!ordinaryWorkers)&&nativeCenterApproachEndpoint(boundary,proof,clock?.committedThrough));
-      if(closed||!clock||actors.size!==cohortSize+Number(pendingFlight)-Number(!!strikeHome)||active.size!==movingCount||proof.gateIds.length>profile.maxGates||
+      const cohortCurrent=recoveredCropWave?kind===26&&sharedCut&&cropCohortBodies.get(ref.actorId)===ref.bodyId:
+        actors.size===cohortSize+Number(pendingFlight)-Number(!!strikeHome)&&active.size===movingCount;
+      if(closed||!clock||!cohortCurrent||proof.gateIds.length>profile.maxGates||
          !record||active.get(ref.actorId)!==record||record.lastDrawTime!==null||actor.strollProof||actor.farmArrivalProof||actor.homeProof||
          kind===14&&!profile.sameAttestation(actor.startProof,proof)||
          kind===16&&!profile.sameAttestation(actor.consequenceProof,proof)||

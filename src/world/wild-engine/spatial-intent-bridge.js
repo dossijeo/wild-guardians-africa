@@ -813,8 +813,17 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const strolls=nativeIdleStrollBindings(),farmCount=wasm.nav_farm_arrival_route_binding_actors?.()??0,
       homes=nativeHomeRouteBindings();
     if(recoveredWorkerRoute?.version===2){
-      const {members,refuge:arrival,ruin,pendingRuin,ruinMotors,encounter,ordinaryWorkers,pendingFlight,guardianFall}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
-      if(guardianFall){
+      const {members,refuge:arrival,ruin,pendingRuin,ruinMotors,encounter,ordinaryWorkers,pendingFlight,guardianFall,cropWave}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
+      if(cropWave){
+        const live=nativeCropWaveRecoveryCut();
+        if(!live||live.at!==cropWave.at||live.raidId!==cropWave.raidId||strolls.length||farmCount||homes.length||
+           count!==members.filter(member=>member.kind===26).length||live.executions.length!==members.length||
+           !members.every(({kind,proof},i)=>kind===live.executions[i].binding.reference.kind&&
+             nativeWorkerRouteRecoveryProfile(kind).sameAttestation(live.executions[i].binding,proof))||
+           JSON.stringify(cropWave)!==JSON.stringify(copyNativeRecoveryGroup({version:2,members,
+             cropWave:{version:1,raidId:live.raidId,at:live.at,pending:live.pending,finished:live.finished}},live.worldBoundary).cropWave))
+          throw Error('Held crop wave changed before bootstrap');
+      }else if(guardianFall){
         const animal=owningState?.raid?.animals[0];
         const beforeImpact=guardianFall.phase==='before-impact',pending=guardianFall.pending;
         const phaseCurrent=beforeImpact?!animal?.magicDown&&animal?.targetId===null&&animal?.magicImpact?.at===guardianFall.hitAt&&
@@ -904,7 +913,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const recoveryKind=recoveredWorkerRoute?.kind,baselineCycles=recoveredCycle?[]:nativeIdleCycles;
     const recoveredAnimal=recoveredWorkerRoute?.version===2?recoveredWorkerRoute.members.find(member=>member.kind===26||member.kind===27)?.proof.reference.actorId??null:
       recoveryKind===26||recoveryKind===27?recoveredWorkerRoute.proof.reference.actorId:null;
-    const cropRequests=readPendingAnimalCrops(true,recoveredAnimal);
+    const cropRequests=recoveredWorkerRoute?.cropWave?[]:readPendingAnimalCrops(true,recoveredAnimal);
     const pendingAnimalCrop=cropRequests.length===1?cropRequests[0]:null;
     let pendingAnimalCropCohort=null;
     if(cropRequests.length>1){
@@ -2024,12 +2033,24 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const game=owningState,worldBoundary=nativeWorldBoundary(),clock=nativeCausalClock();
     if(!game?.raid||!worldBoundary||cropWaveWorld?.raid!==game.raid||!sameNativeWorldBoundary(cropWaveWorld.boundary,worldBoundary)||
        !clock||clock.committedThrough!==game.elapsed||clock.intentSequence!==wasm.nav_intent_transition_sequence()||
-       !game.workers.every(worker=>nativeWorkerHomeInactive(worker.id))||!nativeCropCohortCurrent(game,{nativeAnimalCropState}))return null;
-    const executions=[],pending=[],bodies=new Set();
+       !game.workers.every(worker=>nativeWorkerHomeInactive(worker.id))||
+       !nativeCropCohortCurrent(game,{nativeAnimalCropState,nativeFinishedAnimalCrop,nativeFinishedAnimalRetreat}))return null;
+    const executions=[],pending=[],finished=[],bodies=new Set();
     for(const animal of game.raid.animals){
       if(animal.status==='gone')continue;
       const live=nativeAnimalCropState(animal.id);
-      if(!live||live.purpose==='center'||bodies.has(live.body))return null;
+      if(!live){
+        const source=nativeFinishedAnimalCrop(game,animal)??nativeFinishedAnimalRetreat(game,animal);
+        const proof=acquiredAnimals.get(numericId(animal.id)),ref=proof?.reference;
+        if(!source||ref?.kind!==27||ref.purpose||source.attackId!==proof.attackId||source.body!==ref.bodyId||
+           !nativeRecoveryCovers(worldBoundary,ref.worldBoundary)||bodies.has(source.body)||
+           ['x','z','radius'].some(key=>animal[key]!==ref[key])||animal.heading!==ref.yaw||animal.motionPhase!==ref.phase)
+          return null;
+        const [,,,,,,,,,,at,,target]=new Float64Array(wasm.memory.buffer,wasm.nav_animal_strike_snapshot_ptr(),13);
+        if(target!==ref.targetId||at<ref.endTime||at>game.elapsed)return null;
+        bodies.add(source.body);finished.push({proof:{...proof,gateIds:[]},at});continue;
+      }
+      if(live.purpose==='center'||bodies.has(live.body))return null;
       bodies.add(live.body);
       if(live.mode===1||live.mode===5){
         const saved=live.mode===5?savedRaidStrike(animal):null;
@@ -2042,7 +2063,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       executions.push(execution);
     }
     if(!executions.length||bodies.size!==wasm.spatial_body_count())return null;
-    return {raidId:game.raid.id,at:game.elapsed,worldBoundary,executions,pending};
+    return {raidId:game.raid.id,at:game.elapsed,worldBoundary,executions,pending,finished};
   }
   function acquireNativeAnimalCrop({actorId,getPublication,prepareResources,signal=null},kind){
     if(typeof prepareResources!=='function')throw TypeError('Native crop action requires graphical preparation');
@@ -5115,11 +5136,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     cancelHomeIntent:actorId=>wasm.nav_intent_cancel_home(numericId(actorId))===1,
     reconsiderWallOpportunity,wallOpportunityCandidates,
     markAttackActive:actorId=>wasm.nav_intent_attack_action_active(numericId(actorId))===1,
-    finishAttackIntent(actorId){
-      const actor=numericId(actorId),result=wasm.nav_intent_attack_finished(actor);
-      if(result>=0)acquiredAnimals.delete(actor);
-      return result;
-    },
+    // The retired strike can still authorize its next native request.
+    // Readers of a drawable strike also require the live WASM action.
+    finishAttackIntent:actorId=>wasm.nav_intent_attack_finished(numericId(actorId)),
     cancelAttackIntent(actorId){
       const actor=numericId(actorId);
       if(wasm.nav_intent_attack_cancel(actor)!==1)return false;

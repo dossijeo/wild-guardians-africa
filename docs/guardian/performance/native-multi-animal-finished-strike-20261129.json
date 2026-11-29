@@ -596,5 +596,38 @@
     "regression": {"passed": 41, "failed": 0, "skipped": 0},
     "evidenceSHA256": {"held-wave-final.tap": "6f8f5eb3b93100640da9f01ce98dbfd21f069685cf682d71bb2fda720a7411dd"}
   },
-  "remaining": "The qualified crop wave completes on NVIDIA, including a public worker save and cold load at a supported cut. The held authority can capture the mixed source. Cuts without a restorable census, in-wave Draw replacement, ordinary live admission, full physical picking and integrated cadence qualification remain open."
+  "waveTerminalDraw": {
+    "base": "14ca98ec1",
+    "scope": "Edge and NVIDIA replaced a deliberately destroyed Draw after pausing the qualified Sabana 712 wave loaded from its saved strike and route cut. The authority kept its epoch, replayed the visual journal and waited for the replacement GPU fence before reopening dispatch. A completed strike kept its original owner for the successor request and contributed no draw clock.",
+    "physical": {
+      "heldAt": 3452.5499999976623,
+      "publication": 298,
+      "firstReplacementFrame": 1,
+      "worldTicket": 13,
+      "strike": {"actorId": 5063, "bodyId": 2, "attackId": 9137, "age": 0.7999999523162842},
+      "routes": [
+        {"actorId": 5065, "bodyId": 4, "worldTicket": 5, "age": 7.049999713897705},
+        {"actorId": 5066, "bodyId": 5, "worldTicket": 7, "age": 5.199999809265137},
+        {"actorId": 5068, "bodyId": 7, "worldTicket": 11, "age": 2.3499999046325684}
+      ],
+      "pendingBodies": [3, 6, 8],
+      "finishedAttack": 9133,
+      "hits": 24,
+      "uniqueHits": 24,
+      "departures": 8,
+      "raidEndedAt": 3561.019999998057,
+      "ordinaryAbsenceFrame": 406,
+      "ordinaryAbsenceBindings": 0,
+      "replacementDrained": true,
+      "gpuErrors": 0,
+      "pageErrors": 0
+    },
+    "negative": "The first physical cut blocked when the census included a completed strike still awaiting its next request. The deterministic control refuses a duplicate body, premature retirement and a GPU fence after an ordinary frame omitted a held clock. It checks matching submitted and picking ages, reacquisition of the retired strike's body and a single hit for the strike still in progress.",
+    "regression": {"passed": 83, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "wave-terminal-finished-nvidia.json": "1be8577379cd72d13fd3aa6bfef15f075b853c218ca7d9c18c25864f382acadb",
+      "wave-terminal-final.tap": "4693307e1bf42409c2e5b59e7040343b17dc6429edab73e13f597598bf62fe35"
+    }
+  },
+  "remaining": "The qualified crop wave completes on NVIDIA after public checkpoint reload and after terminal Draw replacement at a supported paused cut. Other loss cuts, cuts without a restorable census, ordinary live admission, full physical picking and integrated cadence qualification remain open."
 }

@@ -1,4 +1,4 @@
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeCenterEndpointPose,matchesNativeHomeEndpointPose,matchesNativeOrdinaryRefuge,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeCenterEndpointPose,matchesNativeHomeEndpointPose,matchesNativeOrdinaryRefuge,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeTaskActionActor} from '../world/native-task-action-presentation.js';
 import {copyNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {createFarVisualReplicaClient} from './far-visual-replica-client.js';
@@ -82,7 +82,8 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
              !Number.isSafeInteger(q.publicationSequence)||q.publicationSequence<1||q.publicationSequence!==next-queue.length-1||
              !Array.isArray(q.terrainManifest?.chunks))throw Error('Invalid replacement publication');
           const grouped=q.version===2,cut=grouped?copyNativeWorldBoundary(q.worldBoundary):null;
-          if(grouped&&(!q.pendingFlight&&cut?.authorityEpoch!==data.authorityEpoch||!Array.isArray(q.members)||![0,1,2].includes(q.members.length)))
+          if(grouped&&(!q.pendingFlight&&cut?.authorityEpoch!==data.authorityEpoch||!Array.isArray(q.members)||
+             q.members.length>(q.cropWave===undefined?2:64)))
             throw Error('Invalid replacement world cut');
           const flightHome=grouped&&q.members.length===2&&q.members[0]?.resources?.kind===18?q.members[0].execution?.binding:null;
           const members=(grouped?q.members:[q]).map(({execution,resources:input})=>{
@@ -92,7 +93,8 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
               centerRuinHomeEndpoint(q.ruin,cut,binding,execution.executedThrough,q.pendingRuin)&&
                 matchesNativeHomeEndpointPose(execution,resources.presentation):
               qualifyRaidEncounter&&woundedHomeEndpoint(binding,execution.executedThrough))||profile.kind===26&&(grouped?
-              centerRuinApproachEndpoint(q.ruin,cut,binding,execution.executedThrough,q.pendingRuin)||
+              q.cropWave!==undefined&&recoveredCropWaveEndpoint(binding,execution.executedThrough)||
+                centerRuinApproachEndpoint(q.ruin,cut,binding,execution.executedThrough,q.pendingRuin)||
                 nativeRaidFlightApproachEndpoint(cut,binding,execution.executedThrough,flightHome):
               nativeCenterApproachEndpoint(resources.worldBoundary,binding,execution.executedThrough))&&
               matchesNativeCenterEndpointPose(execution,resources.presentation));
@@ -113,7 +115,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
           let evidence={};
           if(grouped){
             const proofs=members.map(({execution,resources})=>({kind:resources.kind,proof:execution.binding}));
-            const {refuge,ruin,pendingRuin,ruinMotors,encounter,ordinaryWorkers,idleCyclePhases,pendingFlight}=copyNativeRecoveryGroup({...q,members:proofs},cut);
+            const {refuge,ruin,pendingRuin,ruinMotors,encounter,ordinaryWorkers,idleCyclePhases,pendingFlight,cropWave}=copyNativeRecoveryGroup({...q,members:proofs},cut);
             if(ordinaryWorkers&&!nativeWorkerLifecycle)throw Error('Ordinary worker recovery is unavailable');
             if(pendingFlight&&(!nativeWorkerLifecycle||pendingFlight.home.authorityEpoch!==data.authorityEpoch))
               throw Error('Pending flight belongs to another authority');
@@ -122,9 +124,10 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
                 if(!nativeWorkerLifecycle)throw Error('Ordinary Home recovery is unavailable');
               }else if(!qualifyRaidEncounter)throw Error('Wounded refuge recovery is unavailable');
             }
-            evidence={...(refuge?{refuge}:{}),...(ruin?{ruin}:{}),...(pendingRuin?{pendingRuin}:{}),...(ruinMotors?{ruinMotors}:{}),...(encounter?{encounter}:{}),...(idleCyclePhases?{idleCyclePhases}:{}),...(pendingFlight?{pendingFlight}:{})};
+            evidence={...(refuge?{refuge}:{}),...(ruin?{ruin}:{}),...(pendingRuin?{pendingRuin}:{}),...(ruinMotors?{ruinMotors}:{}),...(encounter?{encounter}:{}),...(idleCyclePhases?{idleCyclePhases}:{}),...(pendingFlight?{pendingFlight}:{}),...(cropWave?{cropWave}:{})};
             const at=members[0]?.execution.executedThrough??encounter?.at??pendingFlight?.at??cut.effectiveTime;
-            if(cut&&at<cut.effectiveTime||pendingRuin&&at!==pendingRuin.boundary.effectiveTime||!members.every(member=>member.execution.executedThrough===at))
+            if(cut&&at<cut.effectiveTime||pendingRuin&&at!==pendingRuin.boundary.effectiveTime||cropWave&&at!==cropWave.at||
+               !members.every(member=>member.execution.executedThrough===at))
               throw Error('Replacement samples span different times');
           }
           recoveredWorkerRoute=grouped?{...q,worldBoundary:cut,members,...evidence}:{...q,...members[0]};
