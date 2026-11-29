@@ -717,5 +717,33 @@
       "wave-terminal-final.tap": "4693307e1bf42409c2e5b59e7040343b17dc6429edab73e13f597598bf62fe35"
     }
   },
-  "remaining": "The qualified crop wave completes on NVIDIA after public checkpoint reload and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. The intermittent later Strike27 rejection, other cuts without a restorable census, initial live admission and integrated cadence qualification remain open."
+  "liveWaveBirth": {
+    "scope": "Sheltered Sabana crop wave from the pre-spawn night-six fixture, with native worker lifecycle and crop qualification, no gate, active worker or raid physics.",
+    "fixture": "tests/fixtures/raid-pressure-v3-saved-night6.json.gz",
+    "admissionCommit": "8c428913a",
+    "groundAtlasCommit": "63f38e537",
+    "baselineClockContinuationCommit": "7e8ff5b1e",
+    "spawn": {"eventId": "event-64", "elapsed": 0.05, "actors": [63, 64, 65, 66, 67, 68, 69, 70], "targets": [3, 5, 7, 11, 13, 17, 19, 25]},
+    "deterministicDraw": {"uniqueHits": 21, "retreatingActors": 8, "retreatAcquisitions": 8, "raidEndedAt": 299.71999999998843, "admissionRegressionsPassed": 46, "directedTestsPassed": 3},
+    "physicalReady": {
+      "scope": "Edge on NVIDIA with the same fixture. The first prepared Route26 passes uploads and the first-use fence. All eight actors retain their spawn poses while READY is held.",
+      "worldTicket": 1,
+      "preparedAt": 0.30000000000000004,
+      "subsequentRejection": {"committed": false, "mutationFloor": 6.299999999999946, "frameSafeUntil": 1.0500000000000007, "frameWorldBoundary": null, "preparedInterval": null},
+      "firstSubmitAfterCatchUp": {"actorId": 67, "bodyId": 5, "preparedTicket": 3, "acquiredTicket": 4, "frame": 44, "elapsed": 9.549999999999876, "age": 0},
+      "clockRegressionsPassed": 64,
+      "atlasRegressionsPassed": 198
+    },
+    "evidenceSHA256": {
+      "live-wave-birth-full.json": "81a7e902adaa3f0af1560c6778375b33fbf7d87d843b5aabe4a02cd012ac5211",
+      "live-wave-regression.tap": "fe4c4edd78756f6053d429abe39a12e82704a8e242d74e3a35f903e0037c4431",
+      "live-wave-directed.tap": "046ec9121e1dcb731c155c77806b139256343430e1e569739514831cd5dbd691",
+      "live-wave-atlas-regression.tap": "f92db1bfaa77891a04fa15329800017a31580243ff4ab4f53d520128fa3f14f7",
+      "live-wave-nvidia-atlas-red.json": "f86c8851b680a1445b1795b7984c3bd75e9a88bf1a97a3ecac1e95be6d53425c",
+      "live-wave-nvidia-clock-red.json": "ab6dc95c71e4939e59b3761ab4e63b5d77d56d2e5c1c19f78ce7e3f257650e27",
+      "live-wave-nvidia-clock-candidate.json": "711e6c0ede32f5f0e0f4e94ca2aeea26f945cdf043beacfd528d288b5e327081",
+      "live-wave-clock-regression.tap": "1cdcdec307b7e169d4185b1cee940f7cd3489793e0784c9daa606f15351c4f12"
+    }
+  },
+  "remaining": "The qualified crop wave completes on NVIDIA after public checkpoint reload and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. The live wave completes under deterministic Draw and reaches its first acquired Route26 submit on NVIDIA. The intermittent later Strike27 rejection, other cuts without a restorable census, physical live-wave completion and integrated cadence qualification remain open."
 }

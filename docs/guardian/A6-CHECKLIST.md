@@ -1377,9 +1377,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   el mismo Strike27 con edad cero a 3451,55, permite seleccionar los
   cuatro cuerpos recuperados y reanuda tras acreditar el envío. El golpe
   recuperado se liquida una vez. La oleada confirma 24 golpes únicos,
-  ocho salidas, el cuadro de ausencia y el drenaje. Quedan los cortes sin
-  un censo recuperable, la admisión desde el nacimiento y la cadencia
-  integrada.
+  ocho salidas, el cuadro de ausencia y el drenaje. Desde el nacimiento,
+  el control conectado de la sexta noche de Sabana declara los ocho cuerpos
+  y los mismos cultivos que Game antes de adquirir la primera ruta. Con
+  WASM y los puertos de producción, Draw determinista completa 21 golpes
+  únicos, ocho retiradas y `RaidEnded`. En NVIDIA se conservan las ocho
+  poses hasta READY. La preparación ya supera la primera subida del atlas
+  de contactos, con una textura propia por revisión. Tras cancelar la
+  primera propuesta, Surface alcanza el reloj confirmado sin presentar el
+  cuadro obsoleto. NVIDIA presenta la siguiente adquisición en el cuerpo 5
+  con edad cero. Quedan por acreditar el final del recorrido físico, los
+  cortes sin un censo recuperable y la cadencia integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
