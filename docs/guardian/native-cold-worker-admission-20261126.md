@@ -162,6 +162,8 @@ La regresión usa el guardado pagado, Game, WASM, el rig original y Draw con col
 
 NVIDIA Turing cargó el checkpoint anterior al nacimiento y siguió con el reloj normal de Hosted. Verificó los mismos tres ataques y las siete primeras presentaciones con edad cero en el cuerpo 1. El envío 553 presentó la ausencia a 1038,75 s y Draw drenó. Pasaron 113 pruebas del selector, del ciclo del trabajador y de los recursos gráficos. La recarga desde el READY retenido se verificó en CPU. [Recibo de NVIDIA](performance/native-savanna-hyena-paid-crop-20261129.json).
 
+Otro guardado cortó `attack-43` ya adquirido, con 0,842 s restantes. Al recargar desde esa acción estacionaria, el rig ya no tenía la admisión Running de la marcha anterior. El dueño de la preparación nativa instala ahora esa variante en el mismo actor antes del READY. En NVIDIA, el primer envío de la nueva época conservó el ataque y empezó a edad local cero. Tras los dos golpes al centro, la primera publicación de Retreat seleccionó las cuatro mallas Running originales. El envío 358 confirmó la ausencia a 1035,43 s y Draw drenó. El control CPU retiene sucesivamente el READY de la marcha y el del golpe restaurado. Pasaron 73 pruebas y la compilación WebGPU Worker con Draw remoto terminó en 56,30 s. [Recarga durante el golpe](performance/native-savanna-hyena-paid-crop-20261129.json).
+
 ## Primera cosecha y entrega del tercer turno
 
 En el tercer turno, el plátano de Sabana 714 madura y el trabajador contratado toma la tarea ordinaria de cosecha. Con Harvest15 completado, la preimagen devuelve `−2` al preparar el corredor de la caja y no llega a solicitar READY16. Carry16 y la comprobación de ese corredor cuando cede otro trabajador reutilizan ahora el barrido continuo de trabajadores de Sabana. El corredor conserva el tipo de prueba para revalidarlo tras cambios de topología.
@@ -313,6 +315,8 @@ En la repetición instrumentada, Home19 presentó la ausencia del primer trabaja
 ### Campaña con el perfil seleccionado en compilación
 
 NVIDIA comprobó que el perfil de arranque `VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE=true`, el HUD compacto y el reloj habitual de Hosted llegan desde el menú al turno pagado del día 2 y a Home19. La preparación 61 de Route26 en esa noche pidió la publicación 15629 para el ticket 120 a 953,71 s. Surface tenía aplicada la 15552 y recibida la 15584. Aplicó la 15629 a los 2,717 s e inició la captura. Draw todavía presentaba el ticket 119 cuando la autoridad agotó su plazo a los 10,028 s. El error `Prepared world frame unavailable` llegó después del timeout. El recibo no distingue la espera concreta del paquete preparado y queda pendiente completar el recorrido desde el menú con este perfil. [Recibo del corte](performance/native-build-profile-campaign-cut-20261129.json).
+
+La segunda pasada superó ese corte, completó tres noches y contrató al cuarto trabajador con saldo 711. Durante el león, la preparación 104 de Route26 pidió aplicar la publicación 33489. Surface la aplicó en 161 ms y acabó los pipelines a 836 ms. La captura quedó esperando el acuse del paquete ordinario anterior hasta el timeout a 10,007 s. El rechazo del Strike27 revocado llegó 125 ms después. El ticket 202 había atravesado la misma espera en 6,569 s y continuó. Las marcas ubican el bloqueo antes de la captura del ticket 206. Falta distinguir el envío y los créditos del productor de la admisión del paquete ordinario en Draw. [Recibo de la repetición](performance/native-build-profile-campaign-cut-20261129.json).
 
 ## Publicaciones durante la aproximación del búfalo
 

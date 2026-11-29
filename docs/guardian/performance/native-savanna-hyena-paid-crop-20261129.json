@@ -191,5 +191,58 @@
   },
   "drained": true,
   "errors": [],
-  "scope": "Cold pre-raid checkpoint on NVIDIA. Pending READY reload was tested separately in CPU. Full menu campaign and frame cadence remain open."
+  "scope": "Cold pre-raid checkpoint on NVIDIA. Pending READY reload was tested separately in CPU. Full menu campaign and frame cadence remain open.",
+  "activeStrikeReload": {
+    "raw": {
+      "name": "nvidia-active-hyena.json",
+      "sha256": "32ab3ac4ffab0ac7b97cf854d66716e22b6e51d1f978172b08e7749ddccfa52c"
+    },
+    "checkpointSha256": "bd52be03197da59b0a513dcffc2610dd10bd24d2565a44840bc1a6f59a8c5b8b",
+    "at": 1001.2094285575484,
+    "actor": "animal-21",
+    "attack": "attack-43",
+    "duration": 1.541666705161333,
+    "remaining": 0.8416667051619697,
+    "first": {
+      "ticket": 2,
+      "frame": 51,
+      "at": 1001.2094285575484,
+      "age": 0,
+      "body": 1
+    },
+    "returnRig": {
+      "kind": "ordinary-retreat-rig",
+      "id": "animal-21",
+      "at": 1013.5694285575372,
+      "installed": true,
+      "running": true,
+      "meshes": 4
+    },
+    "absence": {
+      "kind": "night-animal-absence",
+      "ticket": 12,
+      "frame": 358,
+      "at": 1035.4294285575174
+    },
+    "raidEndedAt": 1035.4294285575174,
+    "hits": [
+      [
+        "plant-14",
+        "attack-43",
+        1002.0694285575477
+      ],
+      [
+        "structure-2",
+        "attack-47",
+        1010.6294285575399
+      ],
+      [
+        "structure-2",
+        "attack-50",
+        1013.5494285575372
+      ]
+    ],
+    "drained": true,
+    "errors": []
+  }
 }
