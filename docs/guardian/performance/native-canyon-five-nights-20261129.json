@@ -90,11 +90,27 @@
       "typedRuinSha256": "2cd753dc875f047a1719566858b6883607dfe5985281994c2f703de929ccdbf8"
     },
     "drawReplacement": {
-      "scope": "Actual two-route authority with deterministic Draw and original rhino rig on the acquired cut. Physical device replacement across this paired ruin remains unverified.",
+      "scope": "Actual two-route authority with deterministic Draw and original rhino rig on the acquired cut. Physical device replacement covers the acquired ruin; the pending GO is still CPU-only.",
       "baseline": "The terminal route was null after the ruin even though both bodies were still live.",
       "beforeGo": "The abandoned packet rejects, the remainder is replayed, and one typed ruin is drawn with both bodies still bound.",
       "afterGo": "The first replacement frame retains the acquired ruin, original body IDs, execution origins and ages sampled at the recovery time.",
-      "selectedWithOccupiedGateRegressions": {"passed": 5, "failed": 0, "outsideFilter": 27}
+      "selectedWithOccupiedGateRegressions": {"passed": 5, "failed": 0, "outsideFilter": 27},
+      "nvidiaAfterGo": {
+        "worldTicket": 11,
+        "ruinAt": 2759.5699999981093,
+        "lossAndFirstReplacementClock": 2759.7999999981103,
+        "oldFrame": 197,
+        "firstReplacementFrame": 1,
+        "bodies": [1, 2],
+        "ages": [21.649999618530273, 2.0999999046325684],
+        "picked": ["worker-12", "animal-13"],
+        "home19Frame": 16,
+        "animalAbsenceFrame": 21,
+        "defeatAt": 2760.589999998113,
+        "drainedSameInstanceAsReplacementFirstFrame": true,
+        "drainControlSequence": 13,
+        "receiptSha256": "9e15c014e46b7c1daae23b6627e906e22b661fecc1a09a8b1313e69e879c0469"
+      }
     },
     "nvidia": {
       "strikeAt": 2756.169999998097,
