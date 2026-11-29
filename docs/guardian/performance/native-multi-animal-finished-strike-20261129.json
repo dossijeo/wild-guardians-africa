@@ -777,6 +777,37 @@
       "live-wave-nvidia-peer-candidate.json": "644cf3bb1d07207c37bfd69fc9937838c3bd43a9154a2bf220f84222e41a0d91"
     }
   },
+  "waitingCropWave": {
+    "commit": "5a575d5b6",
+    "scope": "Qualified live Sabana night-six wave with one living crop in the input fixture and sheltered workers. The test changes crop availability before loading the fixture.",
+    "fixture": "tests/fixtures/raid-pressure-v3-saved-night6.json.gz",
+    "baseline": {"revision": "cbffdaae2", "error": "Native raid wave birth could not reserve every approach"},
+    "physical": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "reservedTarget": "plant-3",
+      "firstHeldReady": {"ticket": 1, "at": 0.30000000000000004},
+      "firstSubmit": {"actorId": 63, "bodyId": 1, "preparedTicket": 7, "acquiredTicket": 8, "frame": 45, "elapsed": 12.749999999999808, "age": 0},
+      "stationaryActors": [64, 65, 66, 67, 68, 69, 70],
+      "stationaryX": [41, 45, 49, 53, 57, 61, 65],
+      "stationaryZ": 115.65,
+      "stationaryMotionPhase": 0,
+      "lastElapsed": 13.349999999999795,
+      "lastMovingAge": 0.4671999216079712,
+      "lastRouteBindingCount": 1,
+      "drawDrained": true,
+      "gpuErrors": 0,
+      "pageErrors": 0
+    },
+    "laterRequestControl": "WASM accepts an available crop for the same registered body after rechecking the frozen pose. Draw independently checks the body, pose, session, request sequence and target lease. The browser control stops before any waiter acquires a route.",
+    "regression": {"passed": 48, "failed": 0, "skipped": 0},
+    "open": ["Retreat from waiting", "Center selection for the wave", "Save and Draw recovery with waiting members", "Ordinary activation and integrated cadence"],
+    "evidenceSHA256": {
+      "wave-wait-base.tap": "ff5865ced54ee3a4b0ebd0ce40b6cd39e5f467a76f35baad5da79d54d67c78b6",
+      "wave-wait-native-policy.tap": "a56bf4b5a27bc24ad4df415cc1c89878df9a49b5487dfd2bf37a4282b6a1a3a2",
+      "wave-wait-nvidia-r2.json": "952ba2687f04000c27191b5491cd761b9fb65e116602ad9d76e094052982f471",
+      "wave-wait-regression.tap": "47fe6ed4c7d438691e43e71e251ba5627bdff5f5d80edae041e63c1662c32245"
+    }
+  },
   "lastSurvivorReload": {
     "commit": "a5273ab45",
     "scope": "A public worker save from the eight-animal Sabana 712 crop wave at the final acquired retreat. The exact remaining roster enters the cold Draw protocol with one member. In NVIDIA Edge the real authority and Draw workers reload the saved session without the crop qualification flag.",

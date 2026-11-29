@@ -1399,6 +1399,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   la pose guardada a edad cero, observa una sola salida y drena después
   del cuadro de ausencia. La recarga mantiene el identificador de la
   oleada y excluye del censo activo a los siete animales que ya salieron.
+  Con un solo cultivo vivo, el censo nativo conserva los siete cuerpos en
+  espera y reserva el corredor que eligió Game para el octavo. En NVIDIA,
+  los ocho conservan la pose mientras se retiene READY. El corredor de
+  `animal-63` se dibuja a edad cero y avanza en el mismo cuerpo. Al
+  drenar, los otros siete conservan su fase y posición sin permiso de
+  marcha. WASM y Draw comprueban por separado que una solicitud posterior
+  de cultivo coincide con el cuerpo y la pose censados antes de
+  publicarla. Quedan la transición desde la espera hacia centro o retirada,
+  el guardado y la recuperación con miembros en espera.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
