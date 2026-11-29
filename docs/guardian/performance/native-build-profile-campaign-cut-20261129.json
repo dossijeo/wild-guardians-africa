@@ -107,5 +107,205 @@
       "message": "Error: The acquired crop strike was revoked before this frame arrived"
     },
     "unknown": "The phase marks locate the wait before capture. They do not distinguish the outgoing port/credits from admission of the previous ordinary packet."
+  },
+  "restoredLionAfterFix": {
+    "revision": "b71f7ba6cc29bfcac86a0192883903e6db01ecda",
+    "raw": {
+      "name": "native-menu-campaign-714-released-floor-product-profile-lion-transport-20261129-extended.json",
+      "sha256": "62ba7349438b680169e09bf5a153bb55a14faa3d229335f23b7812f75b3914de"
+    },
+    "checkpoint": {
+      "name": "sabana-second-night-fourth-cut-diagnosis-save.json",
+      "sha256": "4a64bb230a2ddc6a3a187207247cf8f18b44b7a00ea17d76ddd44a6b18f8aa66",
+      "elapsed": 2137.4999999988336
+    },
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 92.99499999731779
+      }
+    },
+    "hits": [
+      {
+        "attackId": "attack-86",
+        "at": 2169.6487094518397,
+        "target": "structure-2"
+      },
+      {
+        "attackId": "attack-89",
+        "at": 2173.0987094518523,
+        "target": "structure-2"
+      },
+      {
+        "attackId": "attack-92",
+        "at": 2176.7987094518658,
+        "target": "structure-2"
+      },
+      {
+        "attackId": "attack-95",
+        "at": 2180.7987094518803,
+        "target": "structure-2"
+      }
+    ],
+    "draws": [
+      {
+        "frame": 40,
+        "ticket": 3,
+        "age": 0,
+        "executionEpoch": 2141.098709451736,
+        "kind": 26,
+        "purpose": "center",
+        "target": 2,
+        "body": 1
+      },
+      {
+        "frame": 146,
+        "ticket": 5,
+        "age": 0,
+        "executionEpoch": 2168.098709451834,
+        "kind": 27,
+        "purpose": "center",
+        "target": 2,
+        "body": 1
+      },
+      {
+        "frame": 153,
+        "ticket": 7,
+        "age": 0,
+        "executionEpoch": 2170.598709451843,
+        "kind": 26,
+        "purpose": "center",
+        "target": 2,
+        "body": 1
+      },
+      {
+        "frame": 155,
+        "ticket": 9,
+        "age": 0,
+        "executionEpoch": 2171.5487094518467,
+        "kind": 27,
+        "purpose": "center",
+        "target": 2,
+        "body": 1
+      },
+      {
+        "frame": 165,
+        "ticket": 11,
+        "age": 0,
+        "executionEpoch": 2174.148709451856,
+        "kind": 26,
+        "purpose": "center",
+        "target": 2,
+        "body": 1
+      },
+      {
+        "frame": 168,
+        "ticket": 13,
+        "age": 0,
+        "executionEpoch": 2175.24870945186,
+        "kind": 27,
+        "purpose": "center",
+        "target": 2,
+        "body": 1
+      },
+      {
+        "frame": 178,
+        "ticket": 15,
+        "age": 0,
+        "executionEpoch": 2177.7987094518694,
+        "kind": 26,
+        "purpose": "center",
+        "target": 2,
+        "body": 1
+      },
+      {
+        "frame": 181,
+        "ticket": 17,
+        "age": 0,
+        "executionEpoch": 2179.2487094518747,
+        "kind": 27,
+        "purpose": "center",
+        "target": 2,
+        "body": 1
+      },
+      {
+        "frame": 191,
+        "ticket": 19,
+        "age": 0,
+        "executionEpoch": 2181.7487094518838,
+        "kind": 26,
+        "purpose": "retreat",
+        "target": null,
+        "body": 1
+      }
+    ],
+    "firstAbsence": {
+      "sequence": 247,
+      "clockElapsed": 2194.4687094519295,
+      "presentationElapsed": 2194.468505859375,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "814e78f6-93ce-44f9-af99-3b1da578fc2e/1",
+        "nativeSession": 1,
+        "ticket": 19,
+        "effectiveTime": 2181.7487094518838
+      },
+      "bindings": []
+    },
+    "waits": [
+      {
+        "ticket": 2,
+        "priorOrdinaryFrameMs": 14.145
+      },
+      {
+        "ticket": 4,
+        "priorOrdinaryFrameMs": 48.11
+      },
+      {
+        "ticket": 6,
+        "priorOrdinaryFrameMs": 15.39
+      },
+      {
+        "ticket": 8,
+        "priorOrdinaryFrameMs": 40.1
+      },
+      {
+        "ticket": 10,
+        "priorOrdinaryFrameMs": 16.455
+      },
+      {
+        "ticket": 12,
+        "priorOrdinaryFrameMs": 26.09
+      },
+      {
+        "ticket": 14,
+        "priorOrdinaryFrameMs": 19.165
+      },
+      {
+        "ticket": 16,
+        "priorOrdinaryFrameMs": 27.955
+      },
+      {
+        "ticket": 18,
+        "priorOrdinaryFrameMs": 15.23
+      }
+    ],
+    "markedOrdinaryResourceWaits": 0,
+    "finalBalance": {
+      "n": "711",
+      "d": "1"
+    },
+    "drained": true,
+    "errors": [],
+    "scope": "Cold continuation from before the lion, not a continuation of the failing full campaign. No ordinary-packet resource wait reproduced. The input omitted the version of the existing Wild Engine world. The harness restored that version marker before using the regular loader."
   }
 }
