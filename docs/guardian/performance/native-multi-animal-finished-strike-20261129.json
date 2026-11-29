@@ -903,8 +903,41 @@
       "hasNativeWaveMarker": false,
       "coldNativeProbe": {"restoredRetreats": 3, "restoredStrikes": 1, "invalidSavedApproaches": 1, "cohortDeclareResult": -2}
     },
+    "publicCheckpointReload": {
+      "commit": "f37ff595318c7aa3d43cc942f105b1896cadf278",
+      "scope": "A public save at the shared surviving center cut. The saved cohort is restored by a new authority without the crop qualification flag. All five live members have issued native owners at this save.",
+      "elapsed": 205.00000000003106,
+      "centerHp": [264, 159],
+      "savedStrike": {"actorId": 69, "attackId": "attack-193", "remaining": 3.0083333320914676},
+      "savedApproach": {"actorId": 70, "priorPathPoints": 217, "savedRemainingPoints": 50},
+      "deterministic": {"hitAt": 209.120000000032, "departures": 5, "remainingHits": 5, "elapsedAtRaidEnded": 297.1400000000053},
+      "regression": {"passed": 64, "failed": 0, "skipped": 0},
+      "physical": {
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "restored": [
+          {"actorId": 65, "mode": "retreat", "bodyId": 1, "ticket": 2, "frame": 94, "age": 0},
+          {"actorId": 67, "mode": "retreat", "bodyId": 2, "ticket": 4, "frame": 96, "age": 0},
+          {"actorId": 68, "mode": "retreat", "bodyId": 3, "ticket": 6, "frame": 98, "age": 0},
+          {"actorId": 69, "mode": "strike", "bodyId": 4, "ticket": 11, "frame": 110, "age": 0},
+          {"actorId": 70, "mode": "approach", "bodyId": 5, "ticket": 9, "frame": 108, "age": 0}
+        ],
+        "hitAt": 217.920000000034,
+        "elapsedAtRaidEnded": 308.38999999999504,
+        "remainingHits": 5,
+        "departures": 5,
+        "absenceFrame": 582,
+        "absenceBindings": 0,
+        "drawDrained": true,
+        "errors": 0
+      },
+      "nativeBuildSHA256": {
+        "spatial-savanna.wasm": "7b5cf6a2d02ed3710c3cbf2ef718149b0085cff9665cf8d8af97640a46921f3b",
+        "spatial-threaded.wasm": "c2b0c425f1dd668968b395e23971ac76d92e10d54b5bc0c9884c0580b195092e"
+      }
+    },
+    "heldRecoveryNegative": {"elapsed": 206.20000000003134, "centerHp": 264, "submittedOwners": 5, "heldSourceAvailable": false},
     "terrainProof": "Both otherwise inaccessible stationary center sites are dry. The continuous proof bounds the terrain on the box enclosing each swept disc against the wet-ground threshold. The filtered sector search uses the same native predicate for alternative legs. A separate wet river point still cannot acquire a route.",
-    "open": ["Collapse during a shared attack", "Save and Draw recovery during shared center routes", "Ordinary activation and integrated cadence"],
+    "open": ["Collapse during a shared attack", "Save with unassigned waiting members", "Terminal Draw recovery during shared center routes", "Ordinary activation and integrated cadence"],
     "evidenceSHA256": {
       "center-wave-before.tap": "65bd709c4466cca82ac0249f0e12dd56c6f40b715ab6bfe9e720bf29e978198a",
       "center-wave-static.json": "c6784fb554cb8c3ecb8f13df1e5bff84e5b638849d74726617a1282c1e52f2f7",
@@ -917,7 +950,13 @@
       "center-peer-watermark-red.tap": "abc5b88e57f8b5c09ea435129e3a117c2e712630e90e2c390094bd5bef25cdc8",
       "center-peer-watermark-impact.tap": "7af7cba7834b3d482c20ce2c23f5cc3a679ca6326627b41b3265280e33bff314",
       "center-wave-save-cut.json": "11d801127800f839622bdc3b19533b1ee50c34f9813d20def6fbed682d6e1851",
-      "center-wave-save-native-cut.log": "c9680a5766d75bc476d95e2a925fb716b6c5069ef9623a5e37428c0e15a9b3ad"
+      "center-wave-save-native-cut.log": "c9680a5766d75bc476d95e2a925fb716b6c5069ef9623a5e37428c0e15a9b3ad",
+      "center-wave-public-save.json": "13f2fcc6aec1dfc9f3a0b2a985ee2ea1e1a903540f02353ee8c234e36fc56101",
+      "center-wave-restore-before.tap": "fae978e64bf1efeb1d8b920ae619f4f842e64aa9e5f27e886c07d7dc434d6c96",
+      "center-wave-restore-exact.tap": "fc3a336aeb5840a608724dde59b1f1cbc7efc41948b379b98bff98c3789f7e47",
+      "center-wave-restore-impact.tap": "a5c9eb8c69391af874b86a67f133e5ab2913142c50183dba5e1659a44d6e5d6b",
+      "center-wave-held-recovery-cut.log": "942a5f7d6aeb57f0d7670834aa65e1747791b23ad49ee25fd63348cfb2b413f0",
+      "center-wave-restore-nvidia.json": "15bc9455a3a2ddf8212cf928f0a4152e7a03a96246a8447c26c66b3e10dddb7d"
     }
   },
   "lastSurvivorReload": {

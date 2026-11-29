@@ -1424,9 +1424,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   confirmó 21 golpes, 50 primeros dibujos a edad cero, ocho salidas y el
   drenaje. El control de puertos forzó una revocación anterior a su reloj:
   Draw devuelve la preparación obsoleta para reintento y conserva la
-  exigencia del reloj confirmado antes de tomar la barrera. Quedan el
-  derrumbe compartido, la recuperación de las rutas al centro y la
-  cadencia integrada.
+  exigencia del reloj confirmado antes de tomar la barrera. El guardado
+  público de t205 conserva el tramo restante al centro, el tiempo de
+  `attack-193` y tres salidas. La recarga en NVIDIA presentó los cinco
+  cuerpos desde sus poses guardadas a edad cero, aplicó cinco golpes y
+  drenó tras las salidas. Quedan el derrumbe compartido, la sustitución
+  de Draw con el centro en curso y la cadencia integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
