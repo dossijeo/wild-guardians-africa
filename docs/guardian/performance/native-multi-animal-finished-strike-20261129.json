@@ -1388,6 +1388,38 @@
           "shared-collapse-active-peer-handoff-cut-453-live-projection.json": "c03b8ecaac226642f873f59373d0ee054f748aac61c7611bfe7abb0908b79f00"
         }
       },
+      "collisionStoppedRetreatPrototype": {
+        "scope": "453 HP sixth-night fixture with the private collapse admission and a diagnostic WASM. The paired run uses one binary, with retention off and on. The Draw run uses single substeps near the collapse and a fixture-controlled ordinary replacement to take out the revoked route. No product Surface or hardware evidence.",
+        "pairedRun": {
+          "stopAt": 152.42000000000417, "projectedContactAt": 158.80243475254494,
+          "stopped": {"actor": 64, "body": 2, "assignment": 63, "slot": 1, "generation": 19,
+            "pose": [12,66.696747840307,0,97.41485210151588], "exit": [41,118.65]},
+          "stationaryBlocker": {"actor": 69, "body": 7},
+          "baselinePublishedThrough": 152.40000000000416,
+          "retentionPublishedThrough": 153.00000000000446,
+          "validation": "The stop visitor predicts contact with the newly stationary disc at a later time. The older global reservation witness remains unchanged in both cases. With retention, the obsolete route is revoked and a stationary owner survives. Without the wire extension, Draw still rejects its next request."
+        },
+        "drawRun": {
+          "stopAt": 152.24000000000407, "projectedContactAt": 158.982434752545, "requestSequence": 78,
+          "ordinaryReplacement": {"publication": 914, "drawSequence": 40, "worldTicket": 75, "retainedActors": [66]},
+          "firstRetreatSubmit": {"drawSequence": 44, "worldTicket": 83, "assignment": 85, "actor": 64, "body": 2,
+            "clockAndExecutionEpoch": 154.6400000000053, "writtenAge": 0, "pose": [12,66.01274784030664,0,97.23485210151578]},
+          "publishedThrough": 155.2400000000056,
+          "wrongBlockerRejected": "Colliding retreat lacks its exact revoked route and stopped peer",
+          "nextVeto": "Center ruin requires every acquired wave retreat",
+          "ruinCensus": {"cutAt": 155.4200000000057, "ruinAt": 155.4400000000057, "acquiredActors": [64,66,68,69],
+            "pendingRetreats": [{"actor": 65, "body": 3, "requestSequence": 39}, {"actor": 67, "body": 5, "requestSequence": 34}]}
+        },
+        "evidenceSHA256": {
+          "spatial-savanna-retreat-hold.wasm": "b86133b7495e1a05eb77b6107b531c95b9da6f1be0684843c09469b3342011d8",
+          "shared-collapse-reservation-baseline-453.log": "76d9ee1f31d2557d9af8d2e8b818663e5efb798c9746df652c95de0f65c25dd8",
+          "shared-collapse-reservation-retained-453.log": "2aba1289bf1a64e94b132c802aad7a0f4c4ce583ecda1d7e0958d421751dc746",
+          "shared-collapse-reservation-retained-wire-publish-453.log": "11a3a5af189674d72705966ba2f5d8f487d37de4d65697f06a20d0921c016f4c",
+          "shared-collapse-reservation-retained-wire-publish-census-453.log": "c5c7af1c2667f04b1be2987caeeb05e196e63ecc3900ed7085ac24ffd0946039",
+          "shared-collapse-reservation-retained-wire-publish-wrong-blocker-453.log": "05a20d90599b7aec5d740f381d86b4df21b430a53fd2a5906996f160480ec3d7",
+          "reservation-comparison.json": "5fb02e81ca039052812db366e7a3bc396ac79591b9fbb70e18227c2de10eac04"
+        }
+      },
       "evidenceSHA256": {
         "shared-collapse-active-peer-legacy-453.json": "fd7ef29f9252791fd32200b04fe186ed1f9d5a0d081ab0422e6cab19af302d24",
         "shared-collapse-active-peer-reference-final.tap": "abe2e09d81be65838d331e8f55ecc9691b076f9373b537e5ae700344df729111",
