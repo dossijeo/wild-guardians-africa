@@ -133,6 +133,30 @@
       "receiptSha256": "cf15e8bd58835afd1fdb041628d1bcda2f67e2b430f8e7eeb60efa1f9ff36c2b"
     }
   },
+  "postRuinRetreatCheckpoint": {
+    "scope": "Public save after the acquired native Canyon ruin with Home18 and Retreat26 still active. Cold load with the original rigs on NVIDIA Turing, with Home and Retreat READY held separately. The continuous five-night selector run remains a separate qualification.",
+    "ruinAt": 2752.6557055845924,
+    "saveAt": 2752.6857055845926,
+    "centerHp": 0,
+    "removedPolygon": 9,
+    "remainingPolygonIds": [1, 2, 3, 4, 5, 6, 7, 8],
+    "animalHitsRemaining": 4,
+    "newExecutionOrigin": 2752.6857055845926,
+    "firstAges": [0, 0],
+    "bodies": [1, 2],
+    "picked": ["worker-12", "animal-13"],
+    "animalAbsenceFrame": 82,
+    "remainingHomeAgeAtDefeat": 0.23999999463558197,
+    "uninterruptedAndRestoredDefeatAt": 2752.9257055845933,
+    "restoredNewEvents": ["RaidEnded", "GameOver"],
+    "drainControlSequence": 7,
+    "consumerErrors": [],
+    "browserConsoleMessages": ["Failed to load resource: the server responded with a status of 404 (Not Found)"],
+    "focusedTests": {"passed": 3, "failed": 0, "outsideFilter": 4},
+    "checkpointSha256": "30a0cf9c0128690e249532c3aa8143f16118b062c0196ae7acb18a1cad40e78e",
+    "cpuReloadSha256": "3678b455599897859df72a380f466047fb5c10d2ff0b34180f9c5688469a4c24",
+    "nvidiaReceiptSha256": "f05bd2ca6c750639a36d9eea3ef3075475dadca37a5728b95a869868ad074eea"
+  },
   "wasmSha256": {
     "spatial-savanna.wasm": "87db2505e16c15ae045c47f2ea0b2da107e090b529bd220bb10ef6d86a089131",
     "spatial-threaded.wasm": "e2fe460e5a2455d49b51fcf8759ff1e261c1f1f1b44a609a63c7f52bf9b83c26"

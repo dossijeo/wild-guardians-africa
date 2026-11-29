@@ -281,10 +281,12 @@ async function verifyCanyonRetreatReload(source,uninterrupted){
  assert.equal(marker.retreat,true);
  assert.equal(animal.hitsRemaining,4);
  assert.equal(worker.nativeRouteAdmission,undefined);
- assert.equal(saved.structures[0].status,'collapsing');
- for(const changed of ['budget','countdown']){
+ const alreadyRuined=saved.structures[0].status==='ruined';
+ assert.equal(saved.structures[0].status,alreadyRuined?'ruined':'collapsing');
+ for(const changed of ['budget',alreadyRuined?'ruin position':'countdown']){
   const wrong=structuredClone(saved);
   if(changed==='budget')wrong.events.findLast(event=>event.type==='AnimalRetreating').hitsRemaining--;
+  else if(changed==='ruin position')wrong.events.findLast(event=>event.type==='StructureRuined').presentation.x+=.02;
   else wrong.structures[0].collapseRemaining+=.02;
   assert.throws(()=>nativeRaidFlightCheckpointActors(wrong,marker),/Native raid flight checkpoint differs/);
  }
@@ -313,6 +315,8 @@ async function verifyCanyonRetreatReload(source,uninterrupted){
   }
   assert.equal(current.elapsed,uninterrupted.elapsed);
   assert.equal(current.result,'defeat');
+  assert.equal(current.structures[0].status,uninterrupted.structures[0].status);
+  assert.equal(current.structures[0].hp,uninterrupted.structures[0].hp);
   assert.equal(current.structures[0].collapseRemaining,uninterrupted.structures[0].collapseRemaining);
   assert.deepEqual(emitted.filter(event=>['AnimalLogicalHit','StructureHit','StructureRuined','RaidEnded','GameOver'].includes(event.type)).map(event=>event.type),['RaidEnded','GameOver']);
   assert.deepEqual(restored.faults,[]);
@@ -335,7 +339,7 @@ for(const loss of [null,'before GO','after GO'])test(`Canyon center ruin preserv
   },onCommit(record,receipt){if(record.kind==='center-ruin')proof=receipt.nativeCenterRuin;},
  });
  const events=[];
- let ruinFrame,replacement;
+ let ruinFrame,replacement,checkpointAfterRuin;
  try{
   await untilProduction(f,()=>f.records.some(record=>record.kind==='home-route'&&record.committed));
   let current=f.snapshot();
@@ -381,6 +385,14 @@ for(const loss of [null,'before GO','after GO'])test(`Canyon center ruin preserv
    await f.present();
    const submitted=(replacement??f).host.inspect().nativeRouteFrame;
    if(proof&&submitted?.worldBoundary.ticket===proof.acquired.ticket)ruinFrame??=submitted;
+   if(!loss&&ruinFrame&&!checkpointAfterRuin){
+    const ack=await f.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+    const disk=prepareWorkerCheckpoint(ack,{slotId:saved.slotId,policy:{nativeAuthority:true},savedAt:0});
+    assert.equal(disk.saved,true);
+    assert.equal(disk.state.structures[0].status,'ruined');
+    assert(!disk.state.workerNativeAuthorityCheckpoint.spatialState.polygons.some(polygon=>polygon.id===proof.polygon));
+    checkpointAfterRuin=serialize(disk.state);
+   }
    if(loss==='after GO'&&ruinFrame&&!replacement){
     replacement=await recoverRouteAfterRuin(f,proof,current.elapsed,current);
     const recovered=replacement.host.inspect().nativeRouteFrame;
@@ -412,5 +424,9 @@ for(const loss of [null,'before GO','after GO'])test(`Canyon center ruin preserv
   assert.equal(current.result,'defeat');
   assert.equal(!!replacement,!!loss);
   assert.deepEqual(f.faults,[]);
+  if(!loss){
+   assert(checkpointAfterRuin);
+   await verifyCanyonRetreatReload(checkpointAfterRuin,current);
+  }
  }finally{retreat?.release?.();ruin?.release?.();await f.close();}
 });

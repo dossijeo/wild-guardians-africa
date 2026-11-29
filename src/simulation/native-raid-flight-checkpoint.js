@@ -1,6 +1,7 @@
 import {nativeCenterCollapseImpact,nativeCropRouteSubject,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {checkpointGateOpenings,nativeDesertRefugeLayout,refugeWorkerPose,sameCheckpointGateOpenings,sameRefugePose,validCheckpointGateOpening} from '../world/native-refuge-return.js';
 import {validGateOpening} from '../world/gate-passages.js';
+import {CENTER_COLLAPSE_SECONDS} from './rules.js';
 
 const poseFields=['x','z','yaw','runPhase','walkPhase','carryPhase','runRemaining'];
 const positive=value=>Number.isSafeInteger(value)&&value>0;
@@ -49,14 +50,25 @@ export function farmStopCutFromNative(row){
  return {startTime,pose:{x,z,yaw,runPhase,walkPhase,carryPhase,runRemaining},motionFlags,motors,endTime,waiting:waiting===1};
 }
 
+function completedCenterRuin(state,animal,center){
+ if(center.status!=='ruined'||center.hp!==0)return false;
+ const hit=state.events.findLast(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&event.targetId===center.id);
+ if(!hit)return false;
+ const ruin=state.events.findLast(event=>event.type==='StructureRuined'&&event.targetId===center.id&&event.structureKind==='center');
+ if(!ruin||ruin.presentation?.x!==center.x||ruin.presentation.z!==center.z||ruin.simulationTime>state.elapsed)return false;
+ const due=hit.simulationTime+CENTER_COLLAPSE_SECONDS;
+ return ruin.simulationTime>=due-1e-7&&ruin.simulationTime<=due+.0200001;
+}
+
 export function nativeRaidFlightCheckpointLayout(state){
  const [worker]=state.workers,animal=state.raid?.animals[0];
  const center=state.structures.find(structure=>structure.id===worker?.centerId);
  if(center?.kind!=='center'||state.spells.length)return null;
  const movingHome=nativeMovingHomeCenterRaid(state,animal);
- if(movingHome&&state.structures.length===1&&center.status==='collapsing'&&nativeCenterCollapseImpact(state,animal,center)&&
-    savedMovingHomeFlightRetreat(state,animal,worker))return {gates:[]};
- if(center.status!=='intact')return null;
+ if(center.status!=='intact'){
+  if(!movingHome||state.structures.length!==1||!savedMovingHomeFlightRetreat(state,animal,worker))return null;
+  return nativeCenterCollapseImpact(state,animal,center)||completedCenterRuin(state,animal,center)?{gates:[]}:null;
+ }
  if((state.biome==='sabana'||movingHome)&&state.structures.length===1)return {gates:[]};
  return nativeDesertRefugeLayout(state);
 }
