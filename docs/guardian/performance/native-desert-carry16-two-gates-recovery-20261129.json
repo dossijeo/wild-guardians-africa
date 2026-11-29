@@ -1,0 +1,143 @@
+{
+  "revision": "9ca48ad2d2e88c461ab600c35275bddadc00d2e0",
+  "scope": "Desert 983. Public checkpoint loaded with the explicit native profile, one worker and two fully open gates. Edge headless with real device destruction. Virtual Hosted steps of 50 ms, frozen during replacement.",
+  "hardware": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "loss": {
+    "kind": "device-destroy",
+    "at": 21.799999999999955,
+    "publicationFloor": 20,
+    "heldPublication": 20,
+    "oldDrawRetired": true,
+    "oldDrawDrained": true,
+    "oldResourceCallbacksSettled": true,
+    "oldFrame": 35,
+    "oldBindingTicket": 1
+  },
+  "recovery": {
+    "frame": 1,
+    "ticket": 2,
+    "worker": "worker-900011",
+    "body": 1,
+    "assignment": 2,
+    "routeHandle": {
+      "authorityEpoch": "3c9c1b8b-b939-4981-873b-e76b7c9b9928/1",
+      "session": 1,
+      "slot": 0,
+      "generation": 2
+    },
+    "epoch": 21.699999999999953,
+    "age": 0.09999999403953552,
+    "firstSubmitBeforeActivation": true,
+    "pick": {
+      "id": "worker-900011",
+      "x": -13.997264955168337,
+      "z": 13.584017507332305,
+      "clockBefore": 21.799999999999955,
+      "clockAfter": 21.799999999999955
+    },
+    "gates": [
+      {
+        "id": "structure-1000001",
+        "opening": 1,
+        "submittedTime": 21.79999999403949
+      },
+      {
+        "id": "structure-1000000",
+        "opening": 1,
+        "submittedTime": 21.79999999403949
+      }
+    ],
+    "attachments": [
+      {
+        "index": 0,
+        "geometry": 247,
+        "triangles": 640
+      },
+      {
+        "index": 1,
+        "geometry": 248,
+        "triangles": 1296
+      },
+      {
+        "index": 2,
+        "geometry": 249,
+        "triangles": 480
+      },
+      {
+        "index": 3,
+        "geometry": 250,
+        "triangles": 960
+      },
+      {
+        "index": 4,
+        "geometry": 251,
+        "triangles": 1296
+      },
+      {
+        "index": 5,
+        "geometry": 252,
+        "triangles": 864
+      },
+      {
+        "index": 6,
+        "geometry": 253,
+        "triangles": 432
+      },
+      {
+        "index": 7,
+        "geometry": 254,
+        "triangles": 5184
+      },
+      {
+        "index": 8,
+        "geometry": 255,
+        "triangles": 1728
+      }
+    ]
+  },
+  "delivery": {
+    "at": 30.300000000000075,
+    "crate": "crate-1000004",
+    "event": "event-29213",
+    "credit": {
+      "n": "14",
+      "d": "1"
+    },
+    "frame": 360,
+    "ticket": 4,
+    "deliveries": 1
+  },
+  "drain": {
+    "replacement": true
+  },
+  "errors": [],
+  "consoleErrors": [
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:5298/favicon.ico"
+    },
+    {
+      "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "url": "http://127.0.0.1:5298/favicon.ico"
+    },
+    {
+      "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+      "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+    }
+  ],
+  "httpErrors": [],
+  "evidence": {
+    "raw": "native-desert-carry16-two-gates-terminal-recovery-20261129-cargo-extended.json",
+    "rawSha256": "9e7e8caa18a592062504837f010186662c3a6446e2c5edaff08d7ab538d3a86b",
+    "inputSha256": "449cd993c037bc0a79c8166461b59cef090c6f3829b21912b0ff1f9adf96da75",
+    "harnessSha256": "dcb908ae85fcde98db8eeb92f8b537e4230071bc6241d458be5ce46be5a50a55",
+    "earlierHarnessFailure": {
+      "raw": "native-desert-carry16-two-gates-terminal-recovery-20261129-extended.json",
+      "sha256": "d0717a2fbac1e7d06b770d649a70ae55dc1f14f8a55b09786f11045d8c059fb2",
+      "reason": "Compared the preserved acquisition reference to the earlier preparation reference instead of testing both against the original binding."
+    }
+  }
+}
