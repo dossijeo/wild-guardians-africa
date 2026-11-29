@@ -254,6 +254,37 @@
       "receiptSHA256": "dffb84a949b78b6784b5b14fbabc2674df51c3b345f8e41f885239be390c39ee"
     }
   },
+  "continuousNvidiaThroughThirdNight": {
+    "revision": "368d690fe517275fa5f0702925dca5a4e3508963",
+    "scope": "The selector loads Gran Rio seed 712 with the authored paid millet and the ordinary historical roster. The harness selects nativeWorkerLifecycle. The same Draw presents the first three withdrawals and the next shift goes beyond the previous day-two Farm23 timeout.",
+    "absenceFrames": [1198, 2304, 3432],
+    "afterThirdNight": {"elapsed": 1766.538330833473, "centerHp": 345},
+    "earlyOrdinaryFrameDelay": {
+      "sequence": 1185,
+      "admittedToSubmitMs": 8234.6502,
+      "staleBindingOpportunities": 246,
+      "initialPermittedEstimate": 427.851816188829,
+      "advertisedSafeUntilAndPendingClock": 432.50181618882476,
+      "initialVeto": "causal-clock-veto",
+      "staleActiveAnimalKind": 27,
+      "scope": "The first veto sample identifies its clock operands. The wire does not include every later operand for this frame."
+    },
+    "fourthNightFailure": {
+      "request": 79,
+      "resource": "center Route26",
+      "body": 8,
+      "previousAcquiredStrikeTicket": 156,
+      "revokedOrdinaryFrame": 4619,
+      "requiredAndAppliedPublication": 31765,
+      "sourceReadyMs": 180.970,
+      "rosterMs": 4.020,
+      "frameSettlementWaitBeganMs": 833.305,
+      "timeoutMs": 10006.410,
+      "centerHpAtFailure": 265,
+      "scope": "The retirement signal was observed and the request passed source and roster. Its remaining wait was frame settlement. Packet-level clock instrumentation covered the first night and second hiring, so the exact late pending frame and its rejecting operand remain unproven. The later recovery fault followed authority failure."
+    },
+    "receiptSHA256": "fc209b55e528278f695a69b4f8972d3c0b8475f4721fccb71a5152bd1dcdf8c0"
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",
