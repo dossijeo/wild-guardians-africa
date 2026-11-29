@@ -3,6 +3,7 @@ import {copyTask25HomeSource,sameTask25HomeSource} from '../native-task25-home-r
 import {copyNativeTaskStartProposal} from '../native-task-start-presentation.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from '../../simulation/encounters.js';
 import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeWoundedRefuge,nativeCenterApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
+import {sameGuardianPendingRequest} from '../native-guardian-fall-recovery.js';
 import {sameNativeFarmArrivalRouteReference} from '../native-farm-arrival-route.js';
 import {centerSource,verifiesCenter} from '../native-center-ruin-source.js';
 import {copyNativeCenterPlacement} from '../native-center-placement.js';
@@ -802,9 +803,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       const {members,refuge:arrival,ruin,pendingRuin,ruinMotors,encounter,ordinaryWorkers,pendingFlight,guardianFall}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
       if(guardianFall){
         const animal=owningState?.raid?.animals[0];
-        if(count||strolls.length||farmCount||homes.length||!nativeGuardianApproachCurrent(guardianFall)||
-           animal?.id!==guardianFall.pose.actorId||animal.magicDown?.phase!==guardianFall.phase||animal.hitsRemaining!==guardianFall.quota||
-           owningState.elapsed!==guardianFall.at||nativeCausalClock()?.intentSequence!==guardianFall.revocation)
+        const pending=guardianFall.pending,sourceCurrent=pending?
+          !animal?.magicDown&&sameGuardianPendingRequest(readPendingAnimalCrop(false)??undefined,pending):
+          animal?.magicDown?.phase===guardianFall.phase&&nativeGuardianApproachCurrent(guardianFall);
+        if(count||strolls.length||farmCount||homes.length||!sourceCurrent||
+           animal?.id!==guardianFall.pose.actorId||animal.hitsRemaining!==guardianFall.quota||
+           owningState.elapsed!==guardianFall.at||nativeCausalClock()?.intentSequence!==(pending?.requestSequence??guardianFall.revocation))
           throw Error('Held Guardian interruption changed before bootstrap');
       }else if(pendingFlight){
         if(count||strolls.length||farmCount||homes.length||!samePendingFlightRecovery(pendingFlight,nativeRestoredPendingFlight()))
@@ -5007,7 +5011,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     startNativeTaskSettlementAfterGpuQuiescence,nativeTaskSettlementBinding,nativeTaskSettlementBindings,nativeSettledWorkerExecution,prepareNativeTaskSettlementProposal,captureNativeTaskSettlementProposal,revalidateNativeTaskSettlementProposal,cancelNativeTaskSettlementProposal,
     nativeTaskConsequenceBinding,nativeDeliveryExecution,restoredDeliveryRequestReference,declareRestoredDeliveries,startNativeTaskConsequenceAfterGpuQuiescence,prepareNativeTaskConsequenceProposal,captureNativeTaskConsequenceProposal,revalidateNativeTaskConsequenceProposal,cancelNativeTaskConsequenceProposal,
     projectRouteProgress,processEventBoundary,requestReroute,
-    registerAttackIntent,requestNativeCenterBirth,requestNativeCropBirth,interruptNativeGuardianMotion,nativeGuardianApproachCurrent,requestNativeGuardianRetreat,
+    registerAttackIntent,requestNativeCenterBirth,requestNativeCropBirth,interruptNativeGuardianMotion,nativeGuardianApproachCurrent,nativePendingAnimalCrop:()=>readPendingAnimalCrop(false),requestNativeGuardianRetreat,
     requestNativeGuardianApproach,requestNativeCenterAfterCrop,planAttackCrop,planAttackWall,replanAttackRoute,
     planRetreatRoute,planHomeRoute,
     cancelHomeIntent:actorId=>wasm.nav_intent_cancel_home(numericId(actorId))===1,
@@ -6440,6 +6444,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
       return interrupted;
     },
     nativeGuardianApproachCurrent:bridge.nativeGuardianApproachCurrent,
+    nativePendingAnimalCrop:bridge.nativePendingAnimalCrop,
     requestNativeGuardianRetreat(state,animal,source){
       if(pendingWorldEvents.length)flushWorldEvents();
       const result=bridge.requestNativeGuardianRetreat(state,animal,source);

@@ -3,7 +3,7 @@ import {nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-c
 import {centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeRecoveryGroup,matchesRecoveredRuinMotorSamples,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter} from '../world/native-worker-route-recovery.js';
 import {recoveredGuardianPoseUniforms,submittedGuardianPose,submittedRecoveryPose} from './remote-recovery-pose.js';
-import {sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
+import {sameGuardianPendingRequest,sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
 import {copyAnimalCropClock} from './remote-clock-bindings.js';
 import {copyRestoredWallRepairClock} from '../world/restored-wall-repair-reference.js';
@@ -2626,7 +2626,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              if(source.encounter?.version===3&&source.encounter.at!==message.clock.committedThrough)
                throw Error('Recovered pose differs from the held control clock');
              if(source.guardianFall&&(source.guardianFall.at!==message.clock.committedThrough||
-                source.guardianFall.revocation!==message.sequence||message.routes.length||message.pendingAnimalCrop))
+                (source.guardianFall.pending?.requestSequence??source.guardianFall.revocation)!==message.sequence||message.routes.length||
+                !sameGuardianPendingRequest(source.guardianFall.pending,message.pendingAnimalCrop)))
                throw Error('Guardian fall differs from the held control clock');
              if(source.pendingRuin&&source.pendingRuin.boundary.effectiveTime!==message.clock.committedThrough)
                throw Error('Pending center ruin differs from the held control clock');

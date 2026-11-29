@@ -131,7 +131,7 @@ export async function createWebGpuConfirmedAnimal({scene,residency,state,actorId
 
  function bakedRunningMeshes(){return bakedRun?.motionMeshes()??[];}
  function recoveredGuardianPoseCurrent(pose){
-  if(closed||!root.visible||!wasPhysical||wasVisualTransition||historicalPose||provisionalFall||reconcile||
+  if(closed||!root.visible||!wasPhysical||wasVisualTransition!==(pose?.visualTransition==='recovery-exit')||historicalPose||provisionalFall||reconcile||
      !sameRecoveredGuardianPose(getPose(),pose))return false;
   const expected=visualPose(pose),bones=validateConfirmedAnimalPose(model,expected);
   const matches=(node,value)=>[...node.position.toArray(),...node.quaternion.toArray(),...node.scale.toArray()]

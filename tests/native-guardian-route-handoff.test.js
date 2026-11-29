@@ -19,15 +19,24 @@ import {deserialize} from '../src/persistence/snapshots.js';
 import {confirmedAnimalPoses} from '../src/rendering/confirmed-animal-poses.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {loadAuthoredCenterTemplates} from '../src/simulation/authored-center-templates.js';
+import {copyRecoveredGuardianFall,sameGuardianPendingRequest} from '../src/world/native-guardian-fall-recovery.js';
 import {actorAsset} from './helpers/actor-geometry.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
-for(const phase of ['falling','rolling','recovering'])test(`the held Guardian fall in ${phase} replays and resumes after the skinned submit`,{timeout:20000},async()=>{
+for(const [phase,holdFirst] of [['falling',false],['rolling',false],['recovering',false],['recovery-exit',false],['recovery-exit',true]])
+test(`the held Guardian fall in ${phase} replays and resumes after the skinned submit (${holdFirst?'hold first':'retirement first'})`,{timeout:20000},async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
- let state=deserialize(source),active,journal,roster,stream,clock,draw,ports,awaitingSuccessor=false,successor,releaseSuccessor;
- const f=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(source),onPrepare(record){
+ const exiting=phase==='recovery-exit';
+ let state=deserialize(source),active,journal,roster,stream,clock,draw,ports,initialPrepared=false,retiredAttempt;
+ let awaitingSuccessor=false,successor,releaseSuccessor;
+ const f=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(source),onPrepare(record,{signal}){
+  if(exiting&&initialPrepared&&!awaitingSuccessor){
+   retiredAttempt=record;
+   if(!signal.aborted)return new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
+  }
+  initialPrepared=true;
   if(!awaitingSuccessor||successor)return;
   successor=record;return new Promise(resolve=>{releaseSuccessor=resolve;});
  }});
@@ -60,13 +69,15 @@ for(const phase of ['falling','rolling','recovering'])test(`the held Guardian fa
   journal.append(publication(hit),false);
   for(let step=0;step<150&&!active;step++){
    const result=await advance(),pose=confirmedAnimalPoses(result,state).get(animal.id);
-   if(pose&&!pose.visualTransition&&state.raid.animals[0].magicDown?.phase===phase)active=pose;
+   if(pose&&(pose.visualTransition??state.raid.animals[0].magicDown?.phase)===phase)active=pose;
   }
   assert(active);
-  assert.equal(state.raid.animals[0].magicDown.phase,phase);
+  assert.equal(active.visualTransition??state.raid.animals[0].magicDown?.phase,phase);
+  if(exiting)assert(retiredAttempt&&!retiredAttempt.committed);
   const at=state.elapsed;
+  const earlyHold=holdFirst?await f.authority.quiesceNativeIntentProduction({forLostDraw:true}):null;
   f.gpu.device.destroy();f.retireResourceEndpoint();await f.host.dispose();
-  const hold=await f.authority.quiesceNativeIntentProduction({forLostDraw:true});
+  const hold=earlyHold??await f.authority.quiesceNativeIntentProduction({forLostDraw:true});
   assert(hold);
   const retirement=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:60});
   assert(retirement.terminal&&retirement.callbacksSettled);
@@ -100,7 +111,7 @@ for(const phase of ['falling','rolling','recovering'])test(`the held Guardian fa
   let actor;
   for(let i=0;i<100&&!actor;i++){await new Promise(resolve=>setImmediate(resolve));actor=roster.get(animal.id);}
   assert.deepEqual(failures,[]);
-  assert(actor?.isPhysical()&&actor.root.visible);
+  assert(actor?.root.visible&&actor.recoveredGuardianPoseCurrent(active));
   const expected=normalizeConfirmedAnimalPose(asset.scene,active),bones=validateConfirmedAnimalPose(asset.scene,expected);
   const transform=node=>[...node.position.toArray(),...node.quaternion.toArray(),...node.scale.toArray()];
   assert.deepEqual(transform(actor.root),expected.root);
@@ -114,7 +125,8 @@ for(const phase of ['falling','rolling','recovering'])test(`the held Guardian fa
   const route=await f.authority.terminalWorkerRoute();
   assert.deepEqual(route,{version:2,guardianFall:true,actorId:Number(animal.id.slice(7)),members:[]});
   ports=new MessageChannel();
-  draw=await drawFixture({}, {intentControl:{port:ports.port2,session:'production-control',recoveryHold:60}});
+  draw=await drawFixture({capabilities:{width:20,height:10,format:'rgba8unorm',nativeAnimalCropVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:60}});
   const {recoveredWorkerRoute:replacement}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',60,hold,route);
   const {guardianFall,worldBoundary}=replacement;
   assert.deepEqual(guardianFall.pose,active);
@@ -122,6 +134,12 @@ for(const phase of ['falling','rolling','recovering'])test(`the held Guardian fa
   assert.equal(guardianFall.body,f.records[0].acquiredReference.bodyId);
   assert.equal(guardianFall.quota,animal.hitsRemaining);
   assert.equal(replacement.publicationSequence,retained.through);
+  if(exiting){
+   assert(sameGuardianPendingRequest(guardianFall.pending,{
+    ...retiredAttempt.resources.reference,authorityEpoch:worldBoundary.authorityEpoch,nativeSession:worldBoundary.nativeSession}));
+   assert.throws(()=>copyRecoveredGuardianFall({...guardianFall,pending:{...guardianFall.pending,bodyId:guardianFall.body+1}},worldBoundary),/Invalid held Guardian fall/);
+   assert.throws(()=>copyRecoveredGuardianFall({...guardianFall,pending:undefined},worldBoundary),/Invalid held Guardian fall/);
+  }
   const altered=structuredClone(guardianFall);altered.pose.root[0]+=1;
   assert.throws(()=>roster.restoreGuardianInterruption(altered),/lost its recovered actor/);
   roster.restoreGuardianInterruption(guardianFall);
@@ -185,6 +203,15 @@ for(const phase of ['falling','rolling','recovering'])test(`the held Guardian fa
    roster.setPoses(confirmedAnimalPoses(released,visible));roster.sync();
   }
   assert.equal(roster.guardianRecoveryExitPending(ref),false);
+  if(exiting){
+   assert.equal(ref.requestSequence,guardianFall.pending.requestSequence);
+   assert.notEqual(ref.worldBoundary.ticket,retiredAttempt.resources.reference.worldBoundary.ticket);
+   releaseSuccessor();
+   await untilProduction(f,()=>successor.committed);
+   assert.equal(successor.acquiredReference.requestSequence,guardianFall.pending.requestSequence);
+   assert.equal(successor.acquiredReference.bodyId,guardianFall.body);
+   assert.equal(retiredAttempt.committed,false);
+  }
   assert.deepEqual([...draw.errors,...f.faults],[]);
  }finally{
   releaseSuccessor?.();

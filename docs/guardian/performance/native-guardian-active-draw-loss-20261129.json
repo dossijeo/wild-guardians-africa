@@ -113,5 +113,39 @@
     "recoveryExit": { "at": 966.3999999996486, "publication": 148, "activePose": true, "transition": "recovery-exit", "pendingKind": "animal-crop-route", "target": "plant-14", "revocationSequence": 4, "pendingRequestSequence": 5, "cancelledPreparationTicket": 3, "terminalRoute": null, "artifactSha256": "06f7631c8a77f2b60fb0745ad5585fee0d4e4441a80de276f71f7b022f61324f", "directControlArtifactSha256": "c9459cfeb8737b7e3a3c5f78ddd9375dc30f475726d9b6d37a48f83fc5ece194" },
     "harnessSha256": "45a3c8733c571a00da6cc5eea6a20ecc1c394a122a49694edb6b4469ef409d8f"
   },
-  "pending": "Recuperar la pérdida anterior al impacto físico y la transición recovery-exit mientras se prepara el corredor. Quedan la calificación física de rolling, otras combinaciones de actores y la cadencia sostenida."
+  "exitWithPendingApproach": {
+    "scope": "Edge con NVIDIA Turing. Continuar, clic y destrucción explícita del GPUDevice al recibir la pose recovery-exit con Route26 ya declarado. La orden sigue pendiente en el primer envío del reemplazo.",
+    "sourcePublication": 420,
+    "hold": { "id": 139, "publicationFloor": 420, "terminal": true, "callbacksSettled": true },
+    "firstReplacementSubmit": { "frame": 1, "ticket": 2, "at": 972.3594285575747, "actor": "animal-21", "bodyId": 1, "phase": "recovery-exit", "quota": 3, "requestSequence": 5, "validatedSkinUniforms": 4 },
+    "successor": { "frame": 6, "ticket": 5, "at": 974.7094285575726, "requestSequence": 5, "bodyId": 1, "age": 0 },
+    "guardianHits": 1,
+    "animalHits": ["event-52", "event-55", "event-58"],
+    "raidEnded": { "event": "event-60", "at": 1062.309428557493 },
+    "absence": { "frame": 384, "at": 1062.5594285574928 },
+    "terminalDrainReceipts": 2,
+    "errors": [],
+    "artifact": "native-guardian-exit-held-20261129.json",
+    "artifactSha256": "957dac766b5c4af0eb305defc6309c38600b0e0c7d38c1e9627a908975ee9ee4",
+    "harnessSha256": "11245c6a9cc02ed5c36f87534422464a450c6930d4ab6ebeeef8df885ae81cb6",
+    "deterministic": { "heldPublication": 148, "requestSequence": 5, "cancelledPreparationTicket": 3, "scope": "El control retiene una preparación iniciada. Tanto con retirada primero como con hold primero, el fence conserva la pose y se adquiere una sola vez la misma solicitud con otro ticket. Un cuerpo distinto o una solicitud ausente se rechazan." },
+    "regression": { "passed": 146, "failed": 0, "productionBuild": "passed", "testLogSha256": "76c3a8cad0d5814230e33d8e04b61bf05b5b1013ce9cb9422dab03fd60823919" }
+  },
+  "exitWithPendingRetreat": {
+    "scope": "Edge con NVIDIA Turing. Continuar, primer Ataque por clic y segundo Ataque mediante Hosted. El GPUDevice se destruye al recibir la pose recovery-exit con la solicitud de Retreat del animal agotado ya declarada.",
+    "sourcePublication": 748,
+    "hold": { "id": 252, "publicationFloor": 751, "terminal": true, "callbacksSettled": true },
+    "firstReplacementSubmit": { "frame": 1, "ticket": 4, "at": 986.9094285575615, "actor": "animal-21", "bodyId": 1, "phase": "recovery-exit", "quota": 3, "requestSequence": 8, "validatedSkinUniforms": 4 },
+    "retreat": { "frame": 7, "ticket": 7, "at": 989.1594285575594, "requestSequence": 8, "bodyId": 1, "age": 0 },
+    "guardianHits": 2,
+    "animalAttackOutcomes": [],
+    "raidEnded": { "event": "event-51", "at": 991.809428557557 },
+    "absence": { "frame": 26, "at": 992.059428557557 },
+    "terminalDrainReceipts": 2,
+    "errors": [],
+    "artifact": "native-guardian-exhaustion-exit-held-20261129.json",
+    "artifactSha256": "6b191d2f1d400e1953b2a48cc0cd09fe667e872d335e3028dd3cc872a4294c6f",
+    "harnessSha256": "4ca872bcc4c35944d7e3346e129cbb48408451a966e0bd1666d896d54d981a96"
+  },
+  "pending": "Recuperar la pérdida anterior al impacto físico. Quedan la calificación física de rolling, otras combinaciones de actores y la cadencia sostenida."
 }

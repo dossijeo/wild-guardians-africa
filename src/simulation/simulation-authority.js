@@ -69,7 +69,7 @@ import {captureWorldMotion} from './worker-world-motion.js';
 import {workerPhysicsActivity} from './worker-physics-activity.js';
 import {queryGuardianOrigin,queryGuardianTutorialOrigin} from './guardian-origin-query.js';
 import {guardianImpactTime} from './guardian-timing.js';
-import {copyRecoveredGuardianFall,sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
+import {copyRecoveredGuardianFall,sameGuardianPendingRequest,sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
 import {nativeDesertRefugeLayout,sameCheckpointGateOpenings,validateRefugeReturnState} from '../world/native-refuge-return.js';
 import {GATE_MOVE_SECONDS} from './gates.js';
 import {captureNativeRaidFlightCheckpoint,nativeRaidFlightCheckpointActors,nativeRaidFlightCheckpointLayout} from './native-raid-flight-checkpoint.js';
@@ -286,7 +286,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    installNativeProduction();
   }
   function installNativeProduction(){
-   nativeProduction=createNativeIntentProduction({state:game,planner,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableIdleCycleSource:recoverableOrdinaryIdleSource,recoverableStoppedTaskSource:exactStoppedTaskRecovery,recoverableStoppedHomeSource:exactStoppedHomeRecovery,onError:error=>onNativeIntentControlError?.(error)});
+   nativeProduction=createNativeIntentProduction({state:game,planner,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableIdleCycleSource:recoverableOrdinaryIdleSource,recoverableStoppedTaskSource:exactStoppedTaskRecovery,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,onError:error=>onNativeIntentControlError?.(error)});
   }
   function prepareRaidFlightAnimal(event){
    const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
@@ -429,7 +429,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     installNativeProduction();
    }finally{if(nativeBodies!==bodies)bodies.dispose();}
   }
-  let nativeGuardianImpact=null;
+  let nativeGuardianImpact=null,nativeGuardianExit=null;
   function interruptNativeGuardianMotion(state,animal){
    if(state!==game||!nativeBodies||
       !nativeShelteredSavannaCropRaid(game,animal)||session.core.wasm.spatial_body_count()!==1||
@@ -440,6 +440,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const interrupted=planner.interruptNativeGuardianMotion(animal,motion);
    if(!interrupted)throw Error('Guardian hit did not release the acquired animal motion');
    const {reference,terminal,assignmentSequence}=motion.binding;
+   nativeGuardianExit=null;
    nativeGuardianImpact={animal,interrupted,impact:animal.magicImpact,remaining:animal.hitsRemaining,
      reference,assignmentSequence,terminalPhase:terminal?.phase??reference.phase};
    return true;
@@ -480,6 +481,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      throw Error('Guardian exit could not declare the native successor');
     assignRaidTarget(game,animal,{...selected,approach:{point:selected.approach.point,path:null}},nav);
    }
+   const pending=planner.nativePendingAnimalCrop();
+   if(pending?.actorId!==record.interrupted.actor||pending.bodyId!==body||
+      pending.requestSequence!==record.interrupted.revocation+1)
+    throw Error('Guardian exit lost the declared request');
+   nativeGuardianExit={...record,pending};
    nativeGuardianImpact=null;
    return true;
   }
@@ -1773,18 +1779,29 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return source;
   }
 
+  function currentGuardianExit(actorId){
+    const r=nativeGuardianExit,animal=game.raid?.animals[0];
+    if(!r||animal!==r.animal||actorId!==animal.id||animal.magicDown||animal.magicImpact!==r.impact||
+       animal.hitsRemaining!==r.remaining||!nativeShelteredSavannaCropRaid(game,animal)||!physics?.supports(actorId)||
+       !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||nativeBodies?.id(actorId)!==r.pending.bodyId||
+       !sameGuardianPendingRequest(planner.nativePendingAnimalCrop()??undefined,r.pending))return null;
+    return r;
+  }
   function guardianFallRecovery(){
-    if(!nativeGuardianImpactCurrent(game)||nativeProduction?.status().phase!=='suspended')return null;
-    const {animal,impact,interrupted,remaining,reference,assignmentSequence,terminalPhase}=nativeGuardianImpact;
-    const phase=animal.magicDown?.phase,at=game.elapsed,clock=planner.nativeCausalClock(),world=planner.nativeWorldResourceBoundary();
+    if(nativeProduction?.status().phase!=='suspended')return null;
+    const record=nativeGuardianImpactCurrent(game)?nativeGuardianImpact:currentGuardianExit(game.raid?.animals[0]?.id);
+    if(!record)return null;
+    const {animal,impact,interrupted,remaining,reference,assignmentSequence,terminalPhase,pending}=record;
+    const phase=pending?'recovery-exit':animal.magicDown?.phase,at=game.elapsed,clock=planner.nativeCausalClock(),world=planner.nativeWorldResourceBoundary();
     if(!phase||clock?.committedThrough!==at||!world)return null;
-    const pose=physics.poses({activeOnly:true})?.find(sample=>sample.actorId===animal.id&&sample.active&&!sample.visualTransition);
+    const pose=physics.poses({activeOnly:true})?.find(sample=>sample.actorId===animal.id&&sample.active&&
+      sample.visualTransition===(pending?'recovery-exit':undefined));
     if(!pose)return null;
     return copyRecoveredGuardianFall({version:1,...interrupted,at,phase,quota:remaining,hitAt:impact.at,
-      impactAt:guardianImpactTime(impact),reference,assignmentSequence,terminalPhase,pose},world);
+      impactAt:guardianImpactTime(impact),reference,assignmentSequence,terminalPhase,pose,...(pending?{pending}:{})},world);
   }
   function recoveryRoute(){
-    if(nativeGuardianImpact){
+    if(nativeGuardianImpact||currentGuardianExit(game.raid?.animals[0]?.id)){
       const fall=guardianFallRecovery();
       return fall?{version:2,guardianFall:true,actorId:fall.actor,members:[]}:null;
     }
@@ -2002,7 +2019,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
       if(shieldAdvance||centerRuinAdvance||nativeStructurePreparation||nativeResidencyAdvance)return Promise.reject(Error('Native production is held by a world mutation'));
       if(closed)return Promise.reject(Error('Simulation authority is closed'));
-      return nativeProduction?.quiesce({cancelHomePreparation:forLostDraw,cancelCenterPreparation:forLostDraw,cancelIdleSuccessor:forLostDraw,cancelStoppedTask:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
+      const guardian=forLostDraw&&currentGuardianExit(game.raid?.animals[0]?.id);
+      const cancelCrop=guardian?{kind:'animal-crop-route',actorId:guardian.animal.id,requestSequence:guardian.pending.requestSequence}:null;
+      return nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelCenterPreparation:forLostDraw,cancelIdleSuccessor:forLostDraw,cancelStoppedTask:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
     },
     resumeNativeIntentProduction(receipt){
       if(closed)throw Error('Simulation authority is closed');

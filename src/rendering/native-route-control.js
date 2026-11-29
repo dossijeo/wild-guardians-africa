@@ -1,5 +1,6 @@
 import {copyNativeShieldCropStop,sameNativeShieldCropStop} from '../world/native-shield-world.js';
 import {copyPendingAnimalCrop,animalCropMatchesRequest,copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,sameRestoredAnimalStrike} from '../world/native-animal-crop-resource.js';
+import {sameGuardianPendingRequest} from '../world/native-guardian-fall-recovery.js';
 import {copyRestoredWallRepairDeclaration,restoredWallRepairKey} from '../world/restored-wall-repair-reference.js';
 import {copyRestoredRefugeReturn,sameRefugePose} from '../world/native-refuge-return.js';
 import {WALL_REPAIR_DURATION} from '../simulation/structure-presentation.js';
@@ -1173,10 +1174,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       else worker.encounterRecovery={hit:fall.hit,body:fall.workerBody,at};
     },
     installRecoveredGuardianInterruption(fall){
-      if(closed||actors.size||active.size||clock?.committedThrough!==fall.at||sequence!==fall.revocation||
+      const pending=fall.pending,actor=actors.get(fall.actor),current=pending?
+        actors.size===1&&actor?.state===6&&sameGuardianPendingRequest(actor.cropRequest,pending):actors.size===0;
+      if(closed||!current||active.size||clock?.committedThrough!==fall.at||sequence!==(pending?.requestSequence??fall.revocation)||
          clock.nativeSession!==fall.session||authorityEpoch!==fall.reference.worldBoundary.authorityEpoch)
         throw Error('Recovered Guardian pose conflicts with the fresh baseline');
-      if(fall.retreat)cancelledCrop={reference:fall.reference,sequence:fall.revocation,at:fall.hitAt,terminalPhase:fall.terminalPhase};
+      if(fall.retreat&&!pending)cancelledCrop={reference:fall.reference,sequence:fall.revocation,at:fall.hitAt,terminalPhase:fall.terminalPhase};
     },
     installRecoveredEncounterPose(value){
       const pose=copyRecoveredEncounterPose(value);

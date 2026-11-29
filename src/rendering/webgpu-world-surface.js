@@ -897,7 +897,12 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const guardianCurrent=()=>{
       if(!guardianFall)return true;
       const [animal]=state.raid?.animals??[];
-      return state.raid?.animals.length===1&&animal.id===guardianFall.pose.actorId&&animal.magicDown?.phase===guardianFall.phase&&
+      const pending=guardianFall.pending,phaseCurrent=pending?!animal?.magicDown&&
+        (pending.purpose==='retreat'?animal?.status==='retreating'&&animal.targetId===null:
+         animal?.targetId===(pending.purpose==='center'?'structure-':'plant-')+pending.targetId)&&
+        animal.x===pending.x&&animal.z===pending.z&&animal.heading===pending.yaw&&animal.motionPhase===pending.phase:
+        animal?.magicDown?.phase===guardianFall.phase;
+      return state.raid?.animals.length===1&&animal.id===guardianFall.pose.actorId&&phaseCurrent&&
         animal.hitsRemaining===guardianFall.quota&&animal.magicImpact?.at===guardianFall.hitAt&&
         guardianImpactTime(animal.magicImpact)===guardianFall.impactAt;
     };
