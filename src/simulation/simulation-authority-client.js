@@ -48,10 +48,12 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
    if(data.kind==='nativeIntentProductionControlError'){item.reject(Error(data.message||'Native production control failed'));return true;}
    if(state!=='ready'||data.version!==1||data.holdId!==item.holdId||data.kind!==(item.action==='quiesce'?'nativeIntentProductionQuiesced':'nativeIntentProductionResumed')){const error=Error('Invalid native production response');item.reject(error);fail(error);return true;}
    if(item.withPublicationFloor){const sent=inflight?.sequence??next-queue.length-1,confirmed=sent-(inflight?1:0),floor=data.publicationFloor;if(floor!==null&&(!Number.isSafeInteger(floor)||floor<confirmed||floor>sent)){const error=Error('Invalid native publication floor response');item.reject(error);fail(error);return true;}}
-   if(data.terminal!==undefined&&(!item.forLostDraw||data.terminal!==true||data.publicationFloor===null)){
+   if(data.terminal!==undefined&&(!item.forLostDraw||data.terminal!==true||data.publicationFloor===null)||
+      data.cropWavePublication!==undefined&&(data.cropWavePublication!==true||data.terminal!==true)){
       const error=Error('Invalid terminal producer response');item.reject(error);fail(error);return true;
    }
-   item.resolve({version:1,holdId:item.holdId,...(data.terminal?{terminal:true}:{}),...(item.withPublicationFloor?{publicationFloor:data.publicationFloor}:{})});return true;
+   item.resolve({version:1,holdId:item.holdId,...(data.terminal?{terminal:true}:{}),
+     ...(data.cropWavePublication?{cropWavePublication:true}:{}),...(item.withPublicationFloor?{publicationFloor:data.publicationFloor}:{})});return true;
   }
   function rejectNativeResourceAttachment(error){const item=nativeResourceAttachment;nativeResourceAttachment=null;if(item){item.reject(error);item.port.close?.();}}
   function receiveNativeResourceAttachment(data){if(!['nativeResourcePreparationAttached','nativeResourcePreparationAttachError'].includes(data.kind))return false;const item=nativeResourceAttachment;if(!item){fail(Error('Unexpected native resource attachment'));return true;}nativeResourceAttachment=null;if(data.kind==='nativeResourcePreparationAttachError')item.reject(Error(data.message||'Native resource attachment failed'));else if(data.version!==1){const error=Error('Invalid native resource attachment');item.reject(error);fail(error);}else item.resolve({version:1,session});return true;}

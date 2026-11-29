@@ -1731,15 +1731,20 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
        !expected||animal.magicDown||live?.mode!==2||!endpoint&&(live.arrived||live.executedThrough>=r.endTime)||
        live.executedThrough!==owningState.elapsed||
        live.purpose!==r.purpose||live.body!==r.bodyId||live.target!==r.targetId||live.requestSequence!==r.requestSequence||
-       live.x!==animal.x||live.z!==animal.z||live.phase!==animal.motionPhase||live.yaw!==animal.heading||
+       live.x!==animal.x||live.z!==animal.z||live.phase!==animal.motionPhase||
        binding?.assignmentSequence!==proof.assignmentSequence||binding.routeHandle.slot!==r.slot||
        binding.routeHandle.generation!==r.generation||binding.bodyId!==r.bodyId||
        !sameNativeWorldBoundary(binding.worldBoundary,r.worldBoundary)||
        !sameNativeWorldBoundary(binding.preparedWorldBoundary,proof.preparedReference.worldBoundary))return null;
+    // Before the first advance the game still has the declared heading.
+    // The route already exposes its first tangent to the graphical clock.
+    const origin=wave&&!live.arrived&&live.executedThrough===r.worldBoundary.effectiveTime;
+    if(live.yaw!==animal.heading&&(!origin||animal.heading!==r.yaw||
+       readNativeRouteSample(binding.routeHandle,r.worldBoundary.effectiveTime,true)?.yaw!==live.yaw))return null;
     const end=readNativeRouteSample(binding.routeHandle,r.endTime,true);
     if(!end?.arrived||endpoint&&['x','z','yaw','phase'].some(key=>end[key]!==live[key]))return null;
     return {kind:'native-animal-crop-route-execution',actorId:r.actorId,bodyId:r.bodyId,arrived:!!endpoint,
-      executedThrough:live.executedThrough,x:live.x,z:live.z,yaw:live.yaw,phase:live.phase,
+      executedThrough:live.executedThrough,x:live.x,z:live.z,yaw:animal.heading,phase:live.phase,
       binding:{...proof,gateIds:[],terminal:{x:end.x,z:end.z,phase:end.phase}}};
   }
   function nativeEncounterFallRecovery(purpose){

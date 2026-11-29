@@ -10,7 +10,7 @@ const flightStopMarkers=new Set(['pending-farm-flight-stop','pending-idle-flight
 // Dispatch existing native requests at authority boundaries. Like DetourCrowd's
 // updateMoveRequest, requests stay on their agents and results revalidate their
 // source. There is no copied request queue, movement clock or retry timer here.
-export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableIdleCycleSource=()=>null,recoverableStoppedTaskSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,onError=()=>{}}){
+export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableIdleCycleSource=()=>null,recoverableStoppedTaskSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,onError=()=>{}}){
  if(!state||!planner||[bodyId,getPublication,getResources,publicationSequence,terrainManifest,onError].some(f=>typeof f!=='function'))throw TypeError('Invalid native intent production');
  let closed=false,fault=null,active=null,last=null,lastAnimalMotion=null,quiescence=null;
  const rejectedRuins=new Map();
@@ -170,7 +170,10 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
        if(typeof handle.commitAndWaitForSubmission!=='function')throw Error('Missing crop submission confirmation');
        return Object.assign(Object.create(handle),{commitAndWaitForSubmission(data){
         transaction.awaitingPresentation=true;
-        return handle.commitAndWaitForSubmission(data);
+        transaction.cropSubmission=data;
+        return handle.commitAndWaitForSubmission(data).catch(error=>{
+         transaction.cropSubmissionError=error;throw error;
+        });
        }});
       });
       return protectsSource?preparing.catch(error=>{
@@ -182,6 +185,12 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
      }});
     if(closed)return null;
     if((transaction.obsolete||retiredBeforeReady)&&result.status==='control-failed'){last={actorId:request.actorId,kind:request.kind,status:'cancelled'};return {...result,status:'cancelled'};}
+    if(result.status==='committed-control-failed'&&transaction.cropSubmissionError&&recoverCropWaveSubmission&&
+       await recoverCropWaveSubmission(transaction.cropSubmission,transaction.cropSubmissionError,publication,resources)){
+     last={actorId:request.actorId,kind:request.kind,status:'awaiting-replacement'};
+     lastAnimalMotion=null;
+     return {status:'awaiting-replacement'};
+    }
     // A stationary peer can block the first restored Retreat before the
     // clock has resumed. Try each other owner once at this publication.
     if(request.kind==='animal-crop-route'&&result.status==='blocked'&&state.raid?.animals.length>1){
@@ -276,6 +285,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   quiescence=null;if(!deferWake)wake();return true;
  }
  return {wake,quiesce,resume,isQuiesced:receipt=>!closed&&!fault&&quiescence?.settled===true&&quiescence.receipt===receipt,
+ pendingCropSubmission:()=>active?.cropSubmission??null,
  awaitingPresentation:()=>active?.awaitingPresentation?active.promise:null,unpublishedAnimalMotion:(actor,sequence)=>
   last?.status==='committed'&&last.actorId===actor&&last.publicationSequence===sequence?lastAnimalMotion:null,
  status:()=>({phase:closed?'closed':fault?'failed':quiescence?quiescence.settled?'suspended':'quiescing':active?'preparing':'idle',fault,active:active?{actorId:active.actorId,kind:active.kind}:null,last:last&&{...last}}),

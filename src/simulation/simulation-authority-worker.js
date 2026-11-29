@@ -67,7 +67,8 @@ self.onmessage=async ({data})=>{
      if(data.kind==='quiesceNativeIntentProduction'){
       if(nativeProductionHold)throw Error('Native production suspension already held');
       createdHold={id:data.id,receipt:null,settled:false};nativeProductionHold=createdHold;
-      const receipt=await source.quiesceNativeIntentProduction({forLostDraw:data.forLostDraw===true});
+      const receipt=await source.quiesceNativeIntentProduction({forLostDraw:data.forLostDraw===true,
+        ...(data.forLostDraw?{lossHoldId:data.id}:{})});
       if(authority!==source||nativeProductionHold!==createdHold)return;
       createdHold.receipt=receipt;
       // The checkpoint recovery path may consume a terminal callback receipt;
@@ -82,7 +83,9 @@ self.onmessage=async ({data})=>{
         createdHold.terminalRoute=await source.terminalWorkerRoute();
       if(authority!==source||nativeProductionHold!==createdHold)return;
       createdHold.settled=true;
-      postMessage({kind:'nativeIntentProductionQuiesced',session,id:data.id,version:1,holdId:createdHold.id,...(createdHold.terminalRoute?{terminal:true}:{}),...(data.withPublicationFloor===true?{publicationFloor}:{})});
+      const cropWavePublication=createdHold.terminalRoute?.cropWave&&source.needsCropWaveLossPublication(receipt);
+      postMessage({kind:'nativeIntentProductionQuiesced',session,id:data.id,version:1,holdId:createdHold.id,...(createdHold.terminalRoute?{terminal:true}:{}),
+        ...(cropWavePublication?{cropWavePublication:true}:{}),...(data.withPublicationFloor===true?{publicationFloor}:{})});
      }else{
       const hold=nativeProductionHold;
       if(!hold?.settled||data.holdId!==hold.id||!Number.isSafeInteger(data.holdId)||data.holdId<1||data.holdId>=data.id)throw Error('Native production hold is stale or unavailable');

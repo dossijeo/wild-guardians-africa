@@ -183,6 +183,7 @@ for(const [field,done,elapsed,remaining] of [
  ['encounterRecoveryCut',0,.02,.03],
  ['pendingRuinRecoveryCut',0,.02,.03],
  ['pendingRuinRecoveryCut',1,.05,.05],
+ ['cropWaveRecoveryCut',0,0,.05],
 ])test(`${field} preserves the interrupted timestep and later FIFO work (${remaining}s remaining)`,async()=>{
  let now=0,wake,allow=true,confirmed=0;
  const sent=[],publications=[];
@@ -222,11 +223,49 @@ for(const [field,done,elapsed,remaining] of [
    assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:remaining,nightFastForward:true});
    await complete(cursor++,{elapsed:.05});
   }
-  assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:.05,steps:2,nightFastForward:true});
-  await complete(cursor++,{elapsed:.15,stepsExecuted:2});
+  const remainingSteps=field==='cropWaveRecoveryCut'?3:2;
+  assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:.05,steps:remainingSteps,nightFastForward:true});
+  await complete(cursor++,{elapsed:.15,stepsExecuted:remainingSteps});
   assert.equal(sent[cursor].command.kind,'pause');
   await complete(cursor,{elapsed:.15});await pause;
   assert.equal(runtime.status().pendingSteps,0);
+ }finally{runtime.dispose();}
+});
+test('Hosted can journal an acquired crop while ordinary dispatch is frozen',async()=>{
+ let allow=true;
+ const submitted=[],received=[];
+ const world={createConfirmedReceiver(){return {
+  accept(message){received.push(message);return {accepted:true};},
+  status(){return {sequence:received.length,lastElapsed:received.at(-1)?.elapsed??0};}
+ };}};
+ const client={ready:Promise.resolve(),submit(command){
+  let resolve;
+  const result=new Promise(done=>{resolve=done;});
+  submitted.push({command,resolve});
+  return {accepted:true,result};
+ },dispose(){}};
+ const boundary={version:1,authorityEpoch:'authority',nativeSession:1,ticket:6,effectiveTime:10};
+ const runtime=createWorkerGameRuntime({client,world,session:'s',startupSuspended:true,canDispatch:()=>allow,
+  acceptNativeRecoveryCut(cut,sequence){
+   assert.deepEqual(cut,{version:1,holdId:7,worldBoundary:boundary,remainingSeconds:0});
+   assert.equal(sequence,2);
+   return true;
+  }});
+ const complete=(index,extra={})=>submitted[index].resolve({sequence:index+1,elapsed:10,events:[],residency:{missing:[]},...extra});
+ try{
+  const started=runtime.start();await flush();complete(0);await started;
+  allow=false;
+  const pause=runtime.submit({kind:'pause',reason:'menu'});
+  const captured=runtime.captureNativeCropLoss(7);
+  assert.deepEqual(submitted[1].command,{kind:'snapshot',nativeCropLossHold:7});
+  complete(1,{cropWaveRecoveryCut:{version:1,holdId:7,worldBoundary:boundary,remainingSeconds:0}});
+  await captured;
+  assert.equal(received[1].cropWaveRecoveryCut,undefined);
+  assert.equal(runtime.status().confirmedSequence,2);
+  assert.equal(submitted.length,2);
+  allow=true;runtime.resumeDispatch();
+  assert.equal(submitted[2].command.kind,'pause');
+  complete(2);await pause;
  }finally{runtime.dispose();}
 });
 test('batch window groups elapsed steps and commands flush earlier without losing order',async()=>{

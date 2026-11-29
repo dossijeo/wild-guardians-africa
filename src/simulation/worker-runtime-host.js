@@ -51,7 +51,8 @@ function prepareNativeRecoveryCheckpoint(data){
  if(!nativeResourceAttached)return Promise.resolve(null);
  if(nativeRecoveryHold)throw Object.assign(Error('Native recovery already in progress'),{code:'native-recovery-busy'});
  if(!Number.isSafeInteger(data.nativeResumeId)||data.nativeResumeId<=data.id)throw Error('Invalid native recovery release identity');
- const record={id:data.id,resumeId:data.nativeResumeId,holdId:null,floor:null,forLostDraw:data.kind==='markVisualLost',preparing:true,cancel:new AbortController(),waiting:null,promise:null};nativeRecoveryHold=record;
+ const forLostDraw=data.kind==='markVisualLost';
+ const record={id:data.id,resumeId:data.nativeResumeId,holdId:null,floor:null,forLostDraw,awaitingTerminal:forLostDraw,preparing:true,cancel:new AbortController(),waiting:null,promise:null};nativeRecoveryHold=record;
  record.promise=(async()=>{try{
   const receipt=await authorityClient.quiesceNativeIntentProduction(data.id,{withPublicationFloor:true,...(data.kind==='markVisualLost'?{forLostDraw:true}:{})});
   if(nativeRecoveryHold!==record||!runtime)throw Error('Native recovery preparation disposed');
@@ -62,9 +63,20 @@ function prepareNativeRecoveryCheckpoint(data){
   if(!Number.isSafeInteger(record.floor)||record.floor<0||!presentationTimeline||concurrentRecovery||!channel?.active||channel.detached&&!record.interruptionSequence||channel.recoveryFailure)throw Error('Native recovery requires a live checkpoint channel');
 
   if(data.kind==='markVisualLost'&&receipt.terminal===true){
+    if(receipt.cropWavePublication){
+      if(record.interruptionSequence!==undefined||record.floor!==sequence)
+        throw Error('Invalid crop loss publication floor');
+      record.floor++;
+      suspendRecoveryClock();
+      await runtime.captureNativeCropLoss(record.holdId);
+      if(nativeRecoveryHold!==record||record.interruptionSequence!==record.floor||sequence!==record.floor)
+        throw Error('Acquired crop loss publication did not reach the recovery journal');
+    }
     if(record.interruptionSequence!==undefined&&record.interruptionSequence!==record.floor)throw Error('Native recovery changed its interrupted publication');
-    record.terminal=true;recoveryFrozen=true;suspendRecoveryClock();return record;
+    record.terminal=true;record.awaitingTerminal=false;recoveryFrozen=true;suspendRecoveryClock();return record;
   }
+  record.awaitingTerminal=false;
+  resumeHostedDispatch();
   if(recoveryBase.sequence<=record.floor&&recoveryJournal.status().candidate===null&&!recoveryJournal.retryAfterRecovery())throw Error('Native recovery checkpoint renewal unavailable');
   await awaitRecoveryProgress({...recoveryTimeouts,readProgress:()=>{const s=recoveryJournal?.status();return [sequence,s?.base,s?.candidate,s?.through].join(':');},run:signal=>new Promise((resolve,reject)=>{
    const abort=()=>record.waiting?.reject(new DOMException('Native checkpoint wait aborted','AbortError')),finish=fn=>value=>{signal.removeEventListener('abort',abort);record.cancel.signal.removeEventListener('abort',abort);record.waiting=null;fn(value);};
@@ -109,7 +121,7 @@ self.onmessage=async({data})=>{
    // Attach renewal to an already ordered command. Never inject or prioritize
    // a snapshot: even sampling Rapier an extra time can affect rig state.
    const dispatchClient=recoveryJournal?{...client,submit(command){return client.submit(withPresentationRecoveryCheckpoint(command,recoveryJournal.status(),{frozen:recoveryFrozen&&!recoveryVisibilityFlushing,detached:visualStream?.status().detached===true}));}}:client;
-   runtime=createWorkerGameRuntime({...historicalPublicationRuntimeOptions(data.runtimeOptions??{},testHistoricalRecovery),captureClockSegments:presentationTimeline,client:dispatchClient,world,session,acceptNativeRecoveryCut,canDispatchChunks:()=>!nativeStructureBlocksChunks,canDispatch:command=>!recoveryFault&&!recoverySwitching&&(!recoveryFrozen||concurrentRecovery||recoveryVisibilityFlushing)&&!visualStream?.blocked()&&!client.terrainBlocked?.()&&!(command.visualTerrain===true&&(recoveryFrozen&&!recoveryVisibilityFlushing||recoveryJournal?.status().candidate!==null&&recoveryJournal?.status().candidate!==undefined)),onError:error=>{visualStream?.fail(error);postMessage({kind:'failure',session,message:String(error?.stack??error)});}});
+   runtime=createWorkerGameRuntime({...historicalPublicationRuntimeOptions(data.runtimeOptions??{},testHistoricalRecovery),captureClockSegments:presentationTimeline,client:dispatchClient,world,session,acceptNativeRecoveryCut,canDispatchChunks:()=>!nativeStructureBlocksChunks,canDispatch:command=>!nativeRecoveryHold?.awaitingTerminal&&!recoveryFault&&!recoverySwitching&&(!recoveryFrozen||concurrentRecovery||recoveryVisibilityFlushing)&&!visualStream?.blocked()&&!client.terrainBlocked?.()&&!(command.visualTerrain===true&&(recoveryFrozen&&!recoveryVisibilityFlushing||recoveryJournal?.status().candidate!==null&&recoveryJournal?.status().candidate!==undefined)),onError:error=>{visualStream?.fail(error);postMessage({kind:'failure',session,message:String(error?.stack??error)});}});
    const initial=await runtime.start();initializing=false;if(outbox)outbox.message({kind:'started',sequence:initial.sequence,status:runtime.status()});else postMessage({kind:'started',session,sequence:initial.sequence,status:runtime.status()});monitor=setInterval(()=>postMessage({kind:'status',session,status:{...runtime.status(),...(import.meta.env?.DEV&&authorityClient?.farQueryStatus?{farQuery:{...authorityClient.farQueryStatus(),blockers:runtime.farQueryBlockers()}}:{}),...(outbox?{outbox:outbox.status()}:{}),...(measureBacklog&&visualStream?{visualPublication:visualStream.status()}:{}),...(measureBacklog?{publicationBacklog:sequence-acknowledged,peakPublicationBacklog:peakBacklog}:{}),...(recoveryEnabled?{recoveryBaseSequence:recoveryBase?.sequence??null,recoveryBaseBytes,recoveryJournal:recoveryJournal?.status()??null,recoveryFault}:{})}}),250);return;
   }
   if(data?.session!==session||!runtime)throw Error('Invalid runtime host session');
