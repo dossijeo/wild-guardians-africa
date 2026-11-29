@@ -734,6 +734,25 @@
       "clockRegressionsPassed": 64,
       "atlasRegressionsPassed": 198
     },
+    "peerRetirementDuringOpportunity": {
+      "commit": "deaeabf63",
+      "physicalReproducer": {"rejectedAt": 145.60000000000306, "preparedTicket": 66, "candidateActorId": 68, "uniqueHits": 12, "retreatingActors": 3, "departures": 1, "error": "Invalid or unsafe native mutation quiescence boundary"},
+      "deterministicDraw": "Hold the mutation opportunity for a second Strike27 and let the peer finish before forwarding it. The old packet is discarded without a quiescence request. The same actor, body and request acquire a new ticket and Draw submits it.",
+      "selection": {"passed": 4, "failed": 0, "outsideFilter": 8}
+    },
+    "physicalCompletion": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "firstAcquisition": {"actorId": 67, "bodyId": 5, "ticket": 4, "at": 9.549999999999876, "frame": 43, "age": 0},
+      "acquisitionsWithExactOrigin": 50,
+      "uniqueHits": 21,
+      "departureOrder": [70, 67, 66, 69, 63, 68, 64, 65],
+      "raidEndedAt": 373.3199999999215,
+      "ordinaryAbsenceFrame": 2044,
+      "ordinaryAbsenceBindings": 0,
+      "originalDrawDrained": true,
+      "gpuErrors": 0,
+      "pageErrors": 0
+    },
     "evidenceSHA256": {
       "live-wave-birth-full.json": "81a7e902adaa3f0af1560c6778375b33fbf7d87d843b5aabe4a02cd012ac5211",
       "live-wave-regression.tap": "fe4c4edd78756f6053d429abe39a12e82704a8e242d74e3a35f903e0037c4431",
@@ -742,8 +761,12 @@
       "live-wave-nvidia-atlas-red.json": "f86c8851b680a1445b1795b7984c3bd75e9a88bf1a97a3ecac1e95be6d53425c",
       "live-wave-nvidia-clock-red.json": "ab6dc95c71e4939e59b3761ab4e63b5d77d56d2e5c1c19f78ce7e3f257650e27",
       "live-wave-nvidia-clock-candidate.json": "711e6c0ede32f5f0e0f4e94ca2aeea26f945cdf043beacfd528d288b5e327081",
-      "live-wave-clock-regression.tap": "1cdcdec307b7e169d4185b1cee940f7cd3489793e0784c9daa606f15351c4f12"
+      "live-wave-clock-regression.tap": "1cdcdec307b7e169d4185b1cee940f7cd3489793e0784c9daa606f15351c4f12",
+      "live-wave-nvidia-complete-candidate.json": "75792ecee0b8869efeaebd5d1c994d660b1705ec10f44cc199efbf2da556c676",
+      "live-wave-peer-before.tap": "54662d6251e33b50f476a31e40d1e9d7ccf71069a534515ff4ce42415ad3fcaa",
+      "live-wave-peer-final.tap": "49df2b5a48072d329d6ded01ee156dbec3d20e0ae54fca9081d65d5be3f5dc97",
+      "live-wave-nvidia-peer-candidate.json": "644cf3bb1d07207c37bfd69fc9937838c3bd43a9154a2bf220f84222e41a0d91"
     }
   },
-  "remaining": "The qualified crop wave completes on NVIDIA after public checkpoint reload and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. The live wave completes under deterministic Draw and reaches its first acquired Route26 submit on NVIDIA. The intermittent later Strike27 rejection, other cuts without a restorable census, physical live-wave completion and integrated cadence qualification remain open."
+  "remaining": "The qualified crop wave completes on NVIDIA from live birth, after public checkpoint reload, and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. Attribution of the earlier intermittent Strike27 rejection, other cuts without a restorable census, ordinary activation and integrated cadence qualification remain open."
 }

@@ -1386,8 +1386,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   de contactos, con una textura propia por revisión. Tras cancelar la
   primera propuesta, Surface alcanza el reloj confirmado sin presentar el
   cuadro obsoleto. NVIDIA presenta la siguiente adquisición en el cuerpo 5
-  con edad cero. Quedan por acreditar el final del recorrido físico, los
-  cortes sin un censo recuperable y la cadencia integrada.
+  con edad cero. Si termina el golpe de un compañero durante la espera de
+  una oportunidad de mutación, la autoridad descarta el paquete antes del
+  fence y vuelve a preparar la solicitud. Con esa corrección, NVIDIA
+  completa la oleada desde el nacimiento con 50 primeros envíos a edad cero,
+  21 golpes únicos, ocho salidas, el cuadro sin animales y el drenaje del Draw
+  original. Quedan la activación ordinaria, los cortes sin un censo
+  recuperable y la cadencia integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
