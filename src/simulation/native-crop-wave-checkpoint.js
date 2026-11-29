@@ -26,14 +26,16 @@ export function savedNativeWaveWait(state,animal){
 }
 
 export function nativeCropWaveCheckpoint(state){
- if(state.structures[0]?.status!=='intact'||!nativeShelteredSavannaCropWave(state)||!Number.isFinite(state.elapsed)||state.elapsed<0)return null;
+ if(!nativeShelteredSavannaCropWave(state)||!Number.isFinite(state.elapsed)||state.elapsed<0)return null;
  const {raid}=state,actors=[],ids=new Set(),targets=new Set(),attacks=new Set();
+ const centerCollapsed=state.structures[0].status!=='intact';
  if(typeof raid.id!=='string'||!raid.id||raid.animals.length>64)return null;
  for(const animal of raid.animals){
   const id=animal.id;
   if(ids.has(id)||!actorId(id))return null;
   ids.add(id);
   if(animal.status==='gone')continue;
+  if(centerCollapsed&&animal.status!=='retreating')return null;
   if(!Number.isFinite(animal.radius)||animal.radius<=0||animal.radius>2||animal.approachShieldId)return null;
   if(animal.status==='waiting'){
    if(!savedNativeWaveWait(state,animal))return null;

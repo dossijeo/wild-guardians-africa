@@ -208,6 +208,14 @@ for(const [name,initialHp,expectedHits,omitPeer] of [
   const step={kind:'advance',seconds:.10,steps:2,nightFastForward:false};
   const hits=[],ruins=[],departures=[],retreats=[];
   let game=state,frame=null,disk;
+  const ruinCheckpoints=new Map();
+  async function saveCheckpoint(){
+    let saved;
+    const save=createWorkerSaveCoordinator({runtime:{submit:command=>withDraw(run,run.command(command))},
+      repository:{async save(value){saved=serialize(value);}},slotId:state.slotId,checkpointPolicy:{nativeAuthority:true}});
+    assert.equal((await save.request()).saved,true);
+    return saved;
+  }
   try{
     for(let i=0;i<1900;i++){
       const advance=run.command(step);
@@ -219,14 +227,11 @@ for(const [name,initialHp,expectedHits,omitPeer] of [
       }
       const result=await withDraw(run,advance);
       game=JSON.parse(result.snapshot);
-      if(!omitPeer&&!unspent&&!disk&&game.structures[0].hp===138&&game.raid?.animals.some(animal=>animal.status==='attacking')){
-        const save=createWorkerSaveCoordinator({runtime:{submit:command=>withDraw(run,run.command(command))},
-          repository:{async save(value){disk=serialize(value);}},slotId:state.slotId,checkpointPolicy:{nativeAuthority:true}});
-        assert.equal((await save.request()).saved,true);
-      }
+      if(!omitPeer&&!unspent&&!disk&&game.structures[0].hp===138&&game.raid?.animals.some(animal=>animal.status==='attacking'))
+        disk=await saveCheckpoint();
       hits.push(...result.events.filter(event=>event.type==='AnimalLogicalHit'));
       ruins.push(...result.events.filter(event=>event.type==='StructureRuined'));
-    retreats.push(...result.events.filter(event=>event.type==='AnimalRetreating'));
+      retreats.push(...result.events.filter(event=>event.type==='AnimalRetreating'));
       departures.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
       for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
       await run.present();
@@ -236,6 +241,10 @@ for(const [name,initialHp,expectedHits,omitPeer] of [
         await withDraw(run,removal.packet.presented);
         frame=run.host.inspect().nativeRouteFrame;
       }
+      const center=game.structures[0];
+      if(unspent&&!ruinCheckpoints.has(center.status)&&game.raid?.animals.some(animal=>animal.status==='retreating'&&animal.hitsRemaining===1)&&
+        (center.status==='ruined'||center.status==='collapsing'&&center.collapseRemaining<2))
+        ruinCheckpoints.set(center.status,await saveCheckpoint());
       if(result.events.some(event=>event.type==='RaidEnded'))break;
     }
     assert(!omitPeer,'A frame missing a retreat peer must fail');
@@ -283,7 +292,82 @@ for(const [name,initialHp,expectedHits,omitPeer] of [
     assert.equal(game.structures[0].status,'collapsing');assert.equal(game.structures[0].hp,117);
   }finally{await run.close();}
   if(!omitPeer&&!unspent)await verifySharedRuinReload(disk,step);
+  if(unspent){
+    assert.deepEqual([...ruinCheckpoints.keys()],['collapsing','ruined']);
+    for(const saved of ruinCheckpoints.values())await verifySharedRetreatCheckpoint(t,saved,step);
+  }
 });
+
+async function verifySharedRetreatCheckpoint(t,disk,step){
+  const state=deserialize(disk),checkpoint=state.workerNativeAuthorityCheckpoint;
+  const {at,actors}=checkpoint.cropWave,center=state.structures[0],collapsing=center.status==='collapsing';
+  const polygonIds=checkpoint.spatialState.polygons.map(row=>row.id);
+  assert.equal(polygonIds.length,collapsing?1:0);
+  assert(actors.length>1&&actors.every(row=>row.mode==='retreat'));
+  let release;
+  const run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(disk),drawCropCohort:true,onReady(record){
+    if(record===run.records[0])return new Promise(resolve=>{release=resolve;});
+  }});
+  const withoutSnapshot={publish:false};
+  try{
+    let settled=false;
+    const first=run.command({...step,seconds:1});
+    void first.finally(()=>{settled=true;}).catch(()=>{});
+    await untilProduction(run,()=>release,withoutSnapshot);
+    assert.equal(settled,false);
+    assert.equal(run.records[0].resources.worldBoundary.effectiveTime,at);
+    assert.equal(run.records[0].committed,false);
+    release();
+    const cuts=[await withDraw(run,first,withoutSnapshot)];
+    for(let i=1;i<actors.length;i++)cuts.push(await withDraw(run,run.command(step),withoutSnapshot));
+    for(const cut of cuts){
+      assert.equal(cut.elapsed,at);
+      assert.equal(cut.stepsExecuted,0);
+      assert.equal(cut.centerMotionPublication.kind,26);
+      assert.equal(JSON.parse(cut.snapshot).structures[0].collapseRemaining,center.collapseRemaining);
+      assert.deepEqual(cut.events,[]);
+    }
+    assert.equal(new Set(cuts.map(row=>row.centerMotionPublication.actorId)).size,actors.length);
+    const acquired=run.records.filter(row=>row.committed&&row.cropBinding);
+    assert.equal(acquired.length,actors.length);
+    for(const row of acquired){
+      const {reference}=row.cropBinding,source=state.raid.animals.find(a=>a.id==='animal-'+reference.actorId);
+      assert.deepEqual([reference.x,reference.z,reference.yaw,reference.phase],[source.x,source.z,source.heading,source.motionPhase]);
+      assert.equal(reference.worldBoundary.effectiveTime,at);
+      assert.equal((await row.packet.presented).nativeSubmission.elapsed,at);
+    }
+    const events=[],gone=[];
+    let game=state;
+    for(let i=0;i<600&&game.raid;i++){
+      const result=await withDraw(run,run.command(step),withoutSnapshot);
+      events.push(...result.events);
+      gone.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
+      game=JSON.parse(result.snapshot);
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      await run.present();
+    }
+    assert(!events.some(event=>event.type==='StructureHit'||event.type==='AnimalLogicalHit'));
+    assert.equal(game.raid,null);
+    assert.equal(game.structures[0].status,'ruined');
+    assert.deepEqual(gone.map(row=>row.actorId).sort(),actors.map(row=>row.id).sort());
+    const removal=run.records.filter(row=>row.kind==='center-ruin');
+    const ruins=events.filter(event=>event.type==='StructureRuined');
+    assert.equal(removal.length,collapsing?1:0);
+    if(collapsing){
+      assert(removal[0].committed);
+      assert.equal(removal[0].commit.nativeCenterRuin.polygon,polygonIds[0]);
+      const time=ruins[0].simulationTime,end=at+center.collapseRemaining;
+      assert(time>=end-1e-8&&time<=end+.020000001);
+    }
+    assert.equal(ruins.length,removal.length);
+    const terminal=run.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).nativeAuthorityCheckpoint.spatialState;
+    assert.deepEqual(terminal.settlements,checkpoint.spatialState.settlements);
+    assert.deepEqual(terminal.polygons,[]);
+    assert.deepEqual(run.errors,[]);
+    assert.deepEqual(run.faults,[]);
+    t.diagnostic(JSON.stringify({restored:center.status,at,admissions:cuts.length,ruins:ruins.map(row=>row.simulationTime),departures:gone.length}));
+  }finally{release?.();await run.close();}
+}
 
 async function verifySharedRuinReload(disk,step){
   assert(disk,'Expected a public save before the final strike');
@@ -565,11 +649,11 @@ test('authority moves the saved Sabana wave only after each actor acquires Draw'
   }finally{deliver?.();await run.close();}
 });
 
-async function withDraw(run,value){
+async function withDraw(run,value,options){
   if(!(value instanceof Promise))return value;
   let settled=false;
   void value.finally(()=>{settled=true;}).catch(()=>{});
-  await untilProduction(run,()=>settled);
+  await untilProduction(run,()=>settled,options);
   return value;
 }
 

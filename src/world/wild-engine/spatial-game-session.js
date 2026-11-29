@@ -42,8 +42,8 @@ export function createSpatialGameSession(module,state,streamOptions){
   function installVillage(village,gameState,initial=false){
     if(village?.id==null||villages.has(village.id)||!Array.isArray(village.buildings))
       throw TypeError('Expected a new spatial village with buildings');
-    const activeCenters=gameState.structures.filter(s=>s.kind==='center'&&
-      s.villageId===village.id&&s.status!=='ruined');
+    const villageCenters=gameState.structures.filter(s=>s.kind==='center'&&s.villageId===village.id);
+    const activeCenters=villageCenters.filter(center=>center.status!=='ruined');
     const planned=village.center;
     const plannedCenters=planned&&Number.isFinite(planned.x)&&Number.isFinite(planned.z)&&
       !activeCenters.some(center=>Math.hypot(center.x-planned.x,center.z-planned.z)<.01&&
@@ -57,6 +57,9 @@ export function createSpatialGameSession(module,state,streamOptions){
       [planned]:[...activeCenters,...plannedCenters];
     const footprints=[...village.buildings.filter(b=>b.kind!=='Zona común').map(b=>b.footprint),
       ...terrainCenters.map(s=>centerFootprint(s,gameState).footprint)];
+    // Removing the only center's obstacle does not remove its terrain pad.
+    if(!footprints.length&&villageCenters.length===1&&villageCenters[0].status==='ruined')
+      footprints.push(centerFootprint(villageCenters[0],gameState).footprint);
     const points=footprints.flat();
     if(!points.length)throw TypeError('A spatial village needs physical buildings');
     const fittedEstuary=gameState.biome==='manglares'&&gameState.mangroveNetwork&&[1,2].includes(gameState.mangroveSettlementVersion);

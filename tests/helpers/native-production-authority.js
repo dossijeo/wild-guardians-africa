@@ -282,10 +282,10 @@ function prepareExistingGroup(g,group,metadata,signal,beforeDraw){
  return g.client.prepareNativeWorldFrame(metadata,{signal});
 }
 
-export async function untilProduction(f,condition){
+export async function untilProduction(f,condition,{publish=true}={}){
  for(let i=0;i<2000;i++){
   if(f.faults.length)throw Error(f.faults.join('\n'));if(condition())return;
-  const status=f.authority.nativeIntentProductionStatus();if(status.phase==='idle'&&status.last?.status==='committed')f.snapshot();
+  const status=f.authority.nativeIntentProductionStatus();if(publish&&status.phase==='idle'&&status.last?.status==='committed')f.snapshot();
   await f.present();await new Promise(resolve=>setImmediate(resolve));
  }
  throw Error('Native authority production did not reach boundary: '+JSON.stringify(f.authority.nativeIntentProductionStatus()));

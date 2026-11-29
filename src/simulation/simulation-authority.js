@@ -200,6 +200,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    });
   const savedCropWave=coldCropWave||legacyCropWave?game.raid.animals:null;
   let activeCropWave=savedCropWave,liveCropWaveTerrain=[];
+  let restoringCenterWave=!!coldCropWave&&game.structures[0].status!=='intact';
   if(savedRaidAnimal&&game.raid.daytime&&game.workers.length&&savedRefuge===undefined&&!savedFlight)
    throw Error('Saved daytime native raid has no refuge return');
   if(savedRefuge!==undefined&&(!savedRaidAnimal||savedCheckpoint.workerLifecycle!==1||savedEncounter))
@@ -2522,11 +2523,33 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          if(!completeStep(i))break;
        }
      };
+     async function restoreCenterWaveBeforeAdvance(){
+       // Submit and publish each restored owner at the saved cut. The next
+       // capture must see those peers before Game reaches the removal substep.
+       for(;;){
+         const binding=coldCropWave.actors.map(({id})=>nativeProduction.unpublishedAnimalMotion(id,sequence)).find(Boolean);
+         if(binding){
+           const ref=binding.reference;
+           if(ref.kind!==26||ref.purpose!=='retreat'||ref.worldBoundary.effectiveTime!==coldCropWave.at)
+             throw Error('Saved center wave gained a different retreat');
+           stepsExecuted=0;
+           centerMotionPublication={version:1,kind:26,actorId:ref.actorId,worldBoundary:ref.worldBoundary,remainingSeconds:command.seconds};
+           return;
+         }
+         if(coldCropWave.actors.every(({id})=>planner.nativeAnimalCropState(id)?.mode===2))break;
+         const result=await nativeProduction.wake();
+         if(closed||result?.status!=='committed'&&!(result?.status==='blocked'&&nativeProduction.status().active))
+           throw Error('Saved center wave requires its acquired retreats before advancing');
+       }
+       restoringCenterWave=false;
+       return runSteps(0);
+     }
      const finishCapture=()=>{activeHistoricalCapture=null;if(clockCapture){clockCapture.end=game.elapsed;clockCapture.endPauses=[...game.pauses];}if(worldCapture)worldMotionTrace=worldCapture.finish();if(start){const end={at:game.elapsed,x:trackedActor.x,z:trackedActor.z},segments=motionSegments;motionSegments=null;let x=start.x,z=start.z,continuous=true,timed=true,lastTime=start.at;for(const segment of segments){if(segment.x0!==x||segment.z0!==z)continuous=false;x=segment.x1;z=segment.z1;if(!Number.isFinite(segment.t0)||!Number.isFinite(segment.t1)||segment.t0<lastTime-1e-8||segment.t1<segment.t0||segment.t1>end.at+1e-8)timed=false;else lastTime=segment.t1;}if(end.x!==x||end.z!==z||!(game.raid?.animals??[]).includes(trackedActor)&&!game.workers.includes(trackedActor))continuous=false;motionTrace={actorId:trackedActor.id,start,end,segments,continuous,timed,...(peerCapture?peerCapture.finish():{})};}};
      activeHistoricalCapture=eventBoundaries;
      const closing=!nativeBoundaryPending&&unattendedGateMotors();
      let pending;
-     try{pending=restoringRefugeMotors&&!game.pauses.length?runGateMotionAdvance(restoreRefugeClosingGates).then(motion=>{
+     try{pending=restoringCenterWave&&!game.pauses.length?restoreCenterWaveBeforeAdvance():
+       restoringRefugeMotors&&!game.pauses.length?runGateMotionAdvance(restoreRefugeClosingGates).then(motion=>{
        if(!motion)return runSteps(0);
        stepsExecuted=0;centerMotionPublication={...motion,remainingSeconds:command.seconds};
      }):closing?runGateMotionAdvance(signal=>commitClosingGateMotion(closing.expected,closing.motors,signal)).then(()=>runSteps(0)):runSteps(0);}catch(error){finishCapture();throw error;}
