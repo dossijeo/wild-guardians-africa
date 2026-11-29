@@ -34,9 +34,10 @@ static bool finishedCenterFlightSource(const IntentState& s,const NativeAnimalRo
    (q.attackCenter||flightRetreat)&&!q.entering;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_route_version(){return 2;}
-EMSCRIPTEN_KEEPALIVE int nav_animal_route_request(double actor,double bodyId,double centerId,double entering,double heading,double phase){
+static int requestAnimalRoute(double actor,double bodyId,double centerId,double entering,double heading,double phase,bool deferRequest){
  auto& s=state();if(!integer(actor)||!integer(bodyId)||!integer(centerId)||(entering!=0&&entering!=1)||!std::isfinite(heading)||!std::isfinite(phase)||phase<0)return -1;
  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
+ if(deferRequest!=!s.animalBirthBodies.empty())return -2;
  if(!s.coldAnimalBodies.empty()&&!coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId)))return -2;
  const auto found=s.activeIntents.find(uint64_t(actor));if(found==s.activeIntents.end())return 0;
  auto& intent=found->second;const auto center=s.targets.find(uint64_t(centerId)),target=s.targets.find(intent.target);SpatialBodyView body;
@@ -58,7 +59,13 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_request(double actor,double bodyId,dou
  auto request=std::make_shared<NativeAnimalRouteRequest>();
  *request={intent.actor,intent.target,uint64_t(bodyId),uint64_t(centerId),0,s.effectiveTime,body.x,body.z,heading,body.r,phase,center->second.x,center->second.z,entering==1,target->second.x,target->second.z,attackCenter};
  intent.animalRouteRequest=request;intent.requiresResources=true;intent.state=PlanningState::AwaitingResources;route.pendingResources=true;intent.resourceRequestedAt=s.effectiveTime;
- request->sequence=emitIntentChange(s,intent);intent.resourceRequestSequence=request->sequence;s.entityRevision++;return 1;
+ if(!deferRequest){
+  request->sequence=emitIntentChange(s,intent);intent.resourceRequestSequence=request->sequence;s.entityRevision++;
+ }
+ return 1;
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_route_request(double actor,double bodyId,double centerId,double entering,double heading,double phase){
+ return requestAnimalRoute(actor,bodyId,centerId,entering,heading,phase,false);
 }
 // A save can read only the pending corridor for that actor and purpose.
 static const RouteSlot* pendingAnimalCorridor(double actor,double session,double requestSequence,bool retreat,bool center){

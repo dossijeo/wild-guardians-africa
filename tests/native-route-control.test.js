@@ -91,6 +91,37 @@ test('bootstrap accepts current native permissions without replaying retired ass
 
 const clock=(clockSequence=1,committedThrough=10,extra={})=>({protocolVersion:2,clockVersion:1,authorityEpoch:'authority-a',
  nativeSession:1,clockSequence,intentSequence:1,committedThrough,rate:1,paused:false,reanchor:true,anchorLogicalTime:10,anchorAbsoluteMs:1000,...extra});
+test('a live crop wave publishes its complete ordered census before the clock covers it',()=>{
+  const control=createNativeRouteControl({authorityEpoch:'authority-a',initialTime:10});
+  control.acceptClock(clock(1,10,{intentSequence:0}));
+  const request=(actorId,bodyId,targetId,requestSequence)=>({version:1,actorId,bodyId,targetId,centerId:4,
+    centerX:60,centerZ:0,targetX:60+bodyId,targetZ:3,x:110+bodyId*4,z:10,radius:1.1,yaw:0,phase:0,
+    authorityEpoch:'authority-a',nativeSession:1,requestSequence});
+  const first=request(7,2,12,1),second=request(8,3,13,2);
+  const change=q=>({...assigned(q.requestSequence,q.actorId),type:'IntentChanged',state:6,
+    targetId:q.targetId,routeHandle:null,pendingAnimalCrop:q});
+  const born={version:1,raidSpawnSequence:65,at:10,requests:[first,second]};
+  for(const cropWaveBirth of [{...born,requests:[first,{...second,bodyId:2}]},
+    {...born,requests:[first,{...second,targetId:12}]},
+    {...born,requests:[first,{...second,requestSequence:3}]}]){
+    assert.throws(()=>control.accept({...change(first),cropWaveBirth}),/crop cohort|wave has another/);
+    assert.equal(control.status().sequence,0);
+  }
+  assert.throws(()=>control.accept({...change({...first,bodyId:4}),cropWaveBirth:born}),/differs from the born cohort/);
+  assert.equal(control.accept({...change(first),cropWaveBirth:born}),true);
+  assert.throws(()=>control.acceptClock(clock(2,10,{reanchor:false})),/partial live crop wave/);
+  assert.throws(()=>control.accept(change({...second,x:121})),/differs from the born cohort/);
+  assert.equal(control.accept(change(second)),true);
+  assert.equal(control.acceptClock(clock(2,10,{intentSequence:2,reanchor:false})),true);
+  assert.equal(control.status().active,0);
+  for(const q of [first,second]){
+    const worldBoundary={version:1,authorityEpoch:'authority-a',nativeSession:1,ticket:1,effectiveTime:10};
+    const permit=control.admitAnimalCrop({...q,kind:26,worldBoundary,sourceControlSequence:2,slot:q.bodyId,
+      generation:2,endTime:12},{preparingWorldBoundary:worldBoundary});
+    assert.equal(permit.isPrepared(),true);
+    assert.equal(permit.isCurrent(),false);
+  }
+});
 test('a live center birth requires a fresh actor in the same empty causal cohort',()=>{
   const config={authorityEpoch:'authority-a',initialTime:10};
   const request={version:1,purpose:'center',actorId:7,bodyId:2,targetId:4,centerId:4,

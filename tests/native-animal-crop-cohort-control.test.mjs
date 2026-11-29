@@ -22,6 +22,84 @@ import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url));
 const seed712Wave = () => deserialize(gunzipSync(read('tests/fixtures/sabana712-d6-native-multi-reservation.json.gz')).toString());
 const waveChunks = Array.from({length:12},(_,i)=>`${1+i%3},${-1+Math.floor(i/3)}`);
+const liveWaveChunks = Array.from({length:25},(_,i)=>`${i%5},${Math.floor(i/5)-2}`);
+const liveWave = () => deserialize(gunzipSync(read('tests/fixtures/raid-pressure-v3-saved-night6.json.gz')).toString());
+
+test('a live crop wave keeps its born bodies stationary through corridor residency and first READY',async()=>{
+  const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
+  const legacy=await nativeProductionAuthority(liveWave(),{chunkKeys:liveWaveChunks});
+  let legacyTargets,legacySpawn;
+  try{
+    const waiting=legacy.command(step);
+    for(const key of waiting.residency.missing)legacy.command({kind:'addChunk',key});
+    const born=legacy.command(step);
+    legacySpawn=born.events.find(event=>event.type==='RaidSpawned');
+    legacyTargets=JSON.parse(born.snapshot).raid.animals.map(a=>a.targetId);
+  }finally{await legacy.close();}
+  let deliver,acquiredAdvance;
+  const run=await nativeProductionAuthority(liveWave(),{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,
+    qualifyAnimalCrop:true,drawCropCohort:true,
+    onReady:record=>record===run.records[0]?new Promise(resolve=>{deliver=resolve;}):undefined,
+    onCommit:record=>{if(record===run.records[0])acquiredAdvance=run.command(step);}});
+  const frozen=rows=>rows.map(({id,x,z,heading,motionPhase})=>[id,x,z,heading??0,motionPhase??0]);
+  try{
+    const waiting=run.command(step);
+    assert.deepEqual(waiting.residency.missing,['1,3']);
+    await run.command({kind:'addChunk',key:'1,3'});
+    const born=await run.command(step),state=JSON.parse(born.snapshot);
+    assert.deepEqual(born.events.find(event=>event.type==='RaidSpawned'),legacySpawn);
+    assert.deepEqual(state.raid.animals.map(a=>a.targetId),legacyTargets);
+    assert.equal(new Set(Object.values(state.raid.reservations)).size,8);
+    assert.deepEqual(born.residency.missing,['0,3']);
+    assert.deepEqual(run.records,[]);
+    const poses=frozen(state.raid.animals);
+    assert.deepEqual(poses,legacySpawn.raidFacts.actors.map(({id,spawn})=>[id,spawn.x,spawn.z,0,0]));
+    const noTerrain=await run.command(step);
+    assert.deepEqual(frozen(JSON.parse(noTerrain.snapshot).raid.animals),poses);
+    assert.deepEqual(run.records,[]);
+    await run.command({kind:'addChunk',key:'0,3'});
+    await untilProduction(run,()=>deliver);
+    const noReady=await run.command(step);
+    assert.deepEqual(frozen(JSON.parse(noReady.snapshot).raid.animals),poses);
+    assert.equal(run.records[0].committed,false);
+    deliver();
+    await untilProduction(run,()=>acquiredAdvance);
+    assert(acquiredAdvance instanceof Promise);
+    const advanced=await withDraw(run,acquiredAdvance);
+    const record=run.records[0],source=record.cropBinding;
+    const frame=(await record.packet.presented).nativeSubmission;
+    assert.equal(frame.assignment,source.assignmentSequence);
+    assert.equal(frame.elapsed,source.reference.worldBoundary.effectiveTime);
+    const mover=JSON.parse(advanced.snapshot).raid.animals;
+    const first=mover.findIndex(a=>a.id==='animal-'+source.reference.actorId);
+    assert(first>=0&&mover[first].motionPhase>0);
+    assert.equal(source.reference.bodyId,first+1);
+    assert.deepEqual(frozen(mover).filter((_,i)=>i!==first),poses.filter((_,i)=>i!==first));
+    assert.deepEqual(run.faults,[]);
+    assert.deepEqual(run.errors,[]);
+  }finally{deliver?.();await run.close();}
+});
+
+test('an incomplete live crop wave publishes no partial native census',async()=>{
+  const state=liveWave(),first=state.plants.find(plant=>plant.alive);
+  assert(first);
+  for(const plant of state.plants)if(plant!==first)plant.alive=false;
+  const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,
+    qualifyAnimalCrop:true,drawCropCohort:true});
+  const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
+  try{
+    const waiting=await run.command(step);
+    for(const key of waiting.residency.missing)await run.command({kind:'addChunk',key});
+    const before=run.host.inspect().nativeCausalClock;
+    await assert.rejects(async()=>run.command(step),/Native raid wave birth could not reserve every approach/);
+    await run.present();
+    const after=run.host.inspect().nativeCausalClock;
+    assert.equal(after.intentSequence,before.intentSequence);
+    assert.deepEqual(run.records,[]);
+    assert.deepEqual(run.errors,[]);
+    assert.deepEqual(run.faults,[]);
+  }finally{await run.close();}
+});
 
 test('qualified cold wave still requires each saved corridor and inactive worker', async () => {
   const state=seed712Wave(),options={chunkKeys:waveChunks,nativeWorkerLifecycle:true};

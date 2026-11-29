@@ -12,6 +12,18 @@ export function raidEntryChunks(entry, radii) {
   }
   return keys;
 }
+export function addRaidCorridorChunks(keys, animal, points) {
+  const margin = animal.radius + 1;
+  let previous = animal;
+  for (const point of points) {
+    for (let z = Math.floor((Math.min(previous.z, point.z) - margin + 24) / 48);
+      z <= Math.floor((Math.max(previous.z, point.z) + margin + 24) / 48); z++) {
+      for (let x = Math.floor((Math.min(previous.x, point.x) - margin + 24) / 48);
+        x <= Math.floor((Math.max(previous.x, point.x) + margin + 24) / 48); x++) keys.add(`${x},${z}`);
+    }
+    previous = point;
+  }
+}
 export function raidResidentDemand(state, nav) {
   const keys = new Set(), pending = nav.raidEntryDemand ?? nav.pendingRaidEntry;
   if(state.raid)for(const key of nav.raidConnectivityDemand??[])keys.add(key);

@@ -789,6 +789,8 @@ struct IntentState {
   std::array<double,8> clockResult{};
   std::array<double,128> coldAnimalBodyInput{};
   std::map<uint64_t,uint64_t> coldAnimalBodies;
+  std::map<uint64_t,uint64_t> animalBirthBodies;
+  uint64_t animalBirthEvent=0;
   uint32_t plannedGraphRevision=0;
   int plannedProfile=-1;
   uint64_t routeQueries=0,candidates=0;
@@ -2453,6 +2455,7 @@ void nav_intent_reset(){
   s.causalClock=s.clockPaused=false;s.clockReanchor=true;s.clockThrough=0;s.clockRate=1;
   s.clockSequence=s.clockIntentSequence=0;s.clockProofSequence=UINT64_MAX;s.clockResult.fill(0);
   s.coldAnimalBodies.clear();s.coldAnimalBodyInput.fill(0);
+  s.animalBirthBodies.clear();s.animalBirthEvent=0;
   s.stoppedReservationBodies.clear();s.stoppedGateRouteActors.clear();s.removingBodies.clear();
   s.executionAdvances=s.executionEvaluations=s.executionBodyUpdates=s.executionStopInvalidations=0;
   s.staticMutationCandidates=s.staticMutationSegments=s.staticMutationBodyChecks=0;
@@ -4661,7 +4664,7 @@ double* nav_intent_attack_reserved_targets_ptr(int count){
   IntentState& s=state();s.attackReservedTargets.resize(size_t(count));
   return s.attackReservedTargets.data();
 }
-struct AnimalCropStart { double body, center, yaw, phase; bool entering; };
+struct AnimalCropStart { double body, center, yaw, phase; bool entering; bool deferRequest=false; };
 static int planAttackCrop(double actorId,double startX,double startZ,
                                 double radius,int cropsEligible,int blockerCount,
                                 int reservedTargetCount,int timingMode,const AnimalCropStart* start){
@@ -4811,7 +4814,8 @@ static int planAttackCrop(double actorId,double startX,double startZ,
         // This actor has no executable assignment until the renderer is ready.
         // Publish only the resource request, after both leases have been attached.
         const double center=start->center?start->center:double(crop.id);
-        lastRegisterResult=nav_animal_route_request(actorId,start->body,center,start->entering, start->yaw,start->phase);
+        lastRegisterResult=requestAnimalRoute(actorId,start->body,center,start->entering,start->yaw,start->phase,
+          start->deferRequest);
         if(lastRegisterResult!=1){
           releaseIntent(s,actor,PlanningState::Cancelled,false);
           s.activeIntents.erase(actor);
@@ -4889,6 +4893,67 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_flight_crop(double actor,double x,doubl
      flightCropOriginClear(session,worker,seq,x,z,radius,2)!=1)return -2;
   const AnimalCropStart start{body,center,yaw,phase,true};
   return planAttackCrop(actor,x,z,radius,cropsEligible,blockers,reserved,0,&start);
+}
+// Share the roster input with cold loading. A live birth only uses it to
+// validate new bodies belonging to the current RaidSpawned boundary.
+EMSCRIPTEN_KEEPALIVE int nav_animal_begin_wave_birth(double session,double event,int count){
+  auto& s=state();
+  if(session!=double(s.session)||!integer(event)||count<2||count>int(s.coldAnimalBodyInput.size()/2))return -1;
+  if(spatial_world_biome()!=0||!s.causalClock||s.proposalOpen||s.barrierProposal.pending||
+     s.worldMutationPreview||!s.gates.empty()||!s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||
+     !s.animalBirthBodies.empty()||!s.coldAnimalBodies.empty()||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||
+     count!=spatial_body_count())return -2;
+  std::map<uint64_t,uint64_t> owners;
+  std::set<uint64_t> bodies;
+  for(int i=0;i<count;i++){
+    const double actor=s.coldAnimalBodyInput[2*i],id=s.coldAnimalBodyInput[2*i+1];
+    SpatialBodyView body;
+    if(!integer(actor)||!integer(id)||!owners.emplace(uint64_t(actor),uint64_t(id)).second||
+       !bodies.insert(uint64_t(id)).second||!spatialReadBody(uint64_t(id),body)||
+       body.kind!=1||body.flags!=1||!(body.r>0&&body.r<=2))return -2;
+  }
+  s.animalBirthBodies=std::move(owners);
+  s.animalBirthEvent=uint64_t(event);
+  return 1;
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_birth_crop(double actor,double x,double z,double radius,
+    int cropsEligible,int blockers,int reserved,int timed,double session,double event,double body,double center,double yaw,double phase){
+  auto& s=state();SpatialBodyView origin;
+  if(session!=double(s.session)||event!=double(s.animalBirthEvent)||timed!=0||
+     !integer(actor)||!integer(body)||!integer(center)||!std::isfinite(yaw)||!std::isfinite(phase)||phase<0)return -1;
+  const auto owner=s.animalBirthBodies.find(uint64_t(actor));
+  const auto target=s.targets.find(uint64_t(center));
+  if(owner==s.animalBirthBodies.end()||owner->second!=body||target==s.targets.end()||!intactAttackCenter(target->second)||
+     !spatialReadBody(uint64_t(body),origin)||origin.x!=x||origin.z!=z||origin.r!=radius)return -2;
+  const AnimalCropStart start{body,center,yaw,phase,true,true};
+  return planAttackCrop(actor,x,z,radius,cropsEligible,blockers,reserved,0,&start);
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_finish_wave_birth(double session,double event,int commit){
+  auto& s=state();
+  if(session!=double(s.session)||event!=double(s.animalBirthEvent)||s.animalBirthBodies.empty()||
+     (commit!=0&&commit!=1))return -1;
+  if(commit){
+    if(s.activeIntents.size()!=s.animalBirthBodies.size()||size_t(spatial_body_count())!=s.animalBirthBodies.size())return -2;
+    for(const auto& [actor,body]:s.animalBirthBodies){
+      const auto found=s.activeIntents.find(actor);
+      if(found==s.activeIntents.end()||!animalRouteRequestCurrent(s,found->second))return -2;
+      const auto& request=*found->second.animalRouteRequest;
+      if(request.body!=body||request.sequence||request.at!=s.effectiveTime||!request.entering||request.attackCenter)return -2;
+    }
+    for(const auto& [actor,body]:s.animalBirthBodies){
+      auto& intent=s.activeIntents.at(actor);
+      intent.resourceRequestSequence=emitIntentChange(s,intent);
+      intent.animalRouteRequest->sequence=intent.resourceRequestSequence;
+    }
+    s.entityRevision++;
+  }else{
+    for(const auto& [actor,body]:s.animalBirthBodies)if(s.activeIntents.count(actor)){
+      releaseIntent(s,actor,PlanningState::Cancelled,false);
+      s.activeIntents.erase(actor);
+    }
+  }
+  s.animalBirthBodies.clear();s.animalBirthEvent=0;
+  return 1;
 }
 int nav_intent_plan_attack_crop(double actorId,double startX,double startZ,
                                 double radius,int cropsEligible,int blockerCount,
@@ -5216,7 +5281,7 @@ int nav_intent_attack_cancel(double actorId){
   const auto found=s.activeIntents.find(actor);
   if(found==s.activeIntents.end()||!found->second.animal||
      (found->second.retreat&&found->second.requiresResources)||found->second.state==PlanningState::ActionActive)return 0;
-  releaseIntent(s,actor,PlanningState::Cancelled);
+  releaseIntent(s,actor,PlanningState::Cancelled,!s.animalBirthBodies.count(actor));
   s.activeIntents.erase(actor);
   return 1;
 }

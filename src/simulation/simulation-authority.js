@@ -51,7 +51,7 @@ import {createSpatialGameSession} from '../world/wild-engine/spatial-game-sessio
 import {createSpatialNavigationMovement,SpatialChunkUnavailable} from '../world/wild-engine/spatial-navigation-movement.js';
 import {createEventDrivenTaskPlanner} from '../world/wild-engine/spatial-intent-bridge.js';
 import {captureRaidWaitBindings,restoreRaidWaitBindings} from './raid-wait-handoff.js';
-import {raidEntryChunks,raidResidentDemand} from '../world/raid-entry-residency.js';
+import {addRaidCorridorChunks,raidEntryChunks,raidResidentDemand} from '../world/raid-entry-residency.js';
 import {copyNativeCenterPlacement} from '../world/native-center-placement.js';
 import {workerChunkDemand} from '../world/worker-chunk-residency.js';
 import {plantTouchTarget} from './plant-touch-target.js';
@@ -198,6 +198,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      endpoint.x===Math.fround(animal.approach.x)&&endpoint.z===Math.fround(animal.approach.z);
    });
   const savedCropWave=coldCropWave||legacyCropWave?game.raid.animals:null;
+  let activeCropWave=savedCropWave,liveCropWaveTerrain=[];
   if(savedRaidAnimal&&game.raid.daytime&&game.workers.length&&savedRefuge===undefined&&!savedFlight)
    throw Error('Saved daytime native raid has no refuge return');
   if(savedRefuge!==undefined&&(!savedRaidAnimal||savedCheckpoint.workerLifecycle!==1||savedEncounter))
@@ -314,7 +315,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    installNativeProduction();
   }
   function installNativeProduction(){
-   nativeProduction=createNativeIntentProduction({state:game,planner,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableIdleCycleSource:recoverableOrdinaryIdleSource,recoverableStoppedTaskSource:exactStoppedTaskRecovery,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,onError:error=>onNativeIntentControlError?.(error)});
+   nativeProduction=createNativeIntentProduction({state:game,planner,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>cropWaveTerrain().some(key=>!loaded.has(key))?null:getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableIdleCycleSource:recoverableOrdinaryIdleSource,recoverableStoppedTaskSource:exactStoppedTaskRecovery,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,onError:error=>onNativeIntentControlError?.(error)});
   }
   function prepareRaidFlightAnimal(event){
    const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
@@ -541,6 +542,55 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(declared)assignRaidTarget(game,animal,{...selected,approach:{point:selected.approach.point,path:null}},nav);
    }finally{if(!declared)nativeBodies.remove(animal.id);}
   }
+  function prepareShelteredRaidWave(event){
+   if(!qualifyAnimalCrop||!nativeWorkerLifecycle||!nativeBodies||!civilShieldPhysicsAvailable()||
+      !nativeShelteredSavannaCropWave(game)||activeCropWave===game.raid.animals||
+      session.core.wasm.spatial_body_count()!==0||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return;
+   const {raid}=game,{animals}=raid,facts=event.raidFacts;
+   const spawn=Number(event.id.slice(6));
+   if(!Number.isSafeInteger(spawn)||spawn<1||facts?.id!==raid.id||facts.actors?.length!==animals.length||
+      event.simulationTime!==game.elapsed||animals.some((animal,i)=>{
+       const source=facts.actors[i];
+       return animal.status!=='entering'||animal.targetId||animal.reservation||animal.path||
+        source.id!==animal.id||source.species!==animal.species||
+        animal.x!==source.spawn.x||animal.z!==source.spawn.z||animal.hitsRemaining!==source.hitsRemaining;
+      })||Object.keys(raid.reservations).length)return;
+   planner.flushWorldEvents();
+   const before=animals.map(animal=>({...animal})),waitRevision=raid.waitRevision,rows=[];
+   let declared=false;
+   try{
+    for(const animal of animals){
+     const body=nativeBodies.publish(animal.id,{x:animal.x,z:animal.z,radius:animal.radius,kind:1,flags:1});
+     rows.push({animal,body});
+    }
+    declared=planner.declareLiveAnimalWave(game,rows,spawn,animal=>{
+     const selected=targetFor(game,animal,nav,true);
+     if(!selected?.native||!selected.target?.alive||selected.shieldId)return false;
+     assignRaidTarget(game,animal,selected,nav);
+     return true;
+    });
+    if(!declared)throw Error('Native raid wave birth could not reserve every approach');
+    const required=new Set();
+    for(const animal of animals){
+     const {path}=nativeAnimalCheckpointCorridor(animal,planner.nativeAnimalCropState(animal.id),{cropApproach:true});
+     addRaidCorridorChunks(required,animal,path);
+    }
+    liveCropWaveTerrain=[...required];
+    activeCropWave=animals;
+   }finally{
+    if(!declared){
+     for(const {animal} of rows)nativeBodies.remove(animal.id);
+     for(let i=0;i<animals.length;i++){
+      const animal=animals[i],source=before[i];
+      for(const key of Object.keys(animal))if(!Object.hasOwn(source,key))delete animal[key];
+      Object.assign(animal,source);
+     }
+     for(const key of Object.keys(raid.reservations))delete raid.reservations[key];
+     if(waitRevision===undefined)delete raid.waitRevision;
+     else raid.waitRevision=waitRevision;
+    }
+   }
+  }
   function armLiveCenterClock(){
    const plan=game.dayPlan;
    if(liveCenterClockArmed||nativeBodies||game.raid||game.result||restoringPhysics||physicsInitializing||physics?.actorIds.length||
@@ -571,7 +621,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function setNavigationView(view){if(!view||!Array.isArray(view.bounds)||![view.eye?.x,view.eye?.z,view.target?.x,view.target?.z].every(Number.isFinite))throw TypeError('Invalid navigation view');nav.setActiveBounds(view.bounds);nav.setRaidView(view.eye,view.target);}
   if(navigationView!==null)setNavigationView(navigationView);
-  function residency(){const required=[...new Set([...raidResidentDemand(game,nav),...workerChunkDemand(game)])].sort();return {required,missing:required.filter(key=>!loaded.has(key))};}
+  function cropWaveTerrain(){return game.raid?.animals===activeCropWave?liveCropWaveTerrain:[];}
+  function residency(){const required=[...new Set([...raidResidentDemand(game,nav),...workerChunkDemand(game),...cropWaveTerrain()])].sort();return {required,missing:required.filter(key=>!loaded.has(key))};}
   // Cinematic presentation is not restorable; do not persist its transient pause.
   function settledGateCheckpointPose(gate){
    const pose=gateBindings?.read(gate.id);
@@ -713,14 +764,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    }
    return {home,gates,gateIds,...(strike&&owners?{strike}:{})};
   }
-  function saveAvailable(refugeReturn=refugeReturnCheckpoint(),flight=null,cropWave=null){return (cropWave||!savedCropWave||game.raid?.animals!==savedCropWave)&&
+  function saveAvailable(refugeReturn=refugeReturnCheckpoint(),flight=null,cropWave=null){return (cropWave||!activeCropWave||game.raid?.animals!==activeCropWave)&&
     !nativeGuardianImpact&&!game.pauses.includes('campaign-cinematic')&&(!savedEncounter||!!nativeBodies)&&
     !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight)&&confirmedStateSaveAvailable(game,{allowNativeRaidFlight:!!flight,allowNativeFarmStop:!!flight?.farmStop});}
   function nativeAnimalCheckpointState(refugeReturn,flight){
    const animal=game.raid?.animals[0];
    if(!nativeBodies||!animal)return game;
    if(game.raid.animals.length!==1){
-    if(game.raid.animals!==savedCropWave||!nativeCropCohortCurrent(game,planner))return game;
+    if(game.raid.animals!==activeCropWave||!nativeCropCohortCurrent(game,planner))return game;
     const animals=game.raid.animals.map(member=>{
      const motion=planner.nativeAnimalCropState(member.id);
      return nativeAnimalCheckpointCorridor(member,motion,{cropApproach:!motion?.purpose,pendingRetreat:motion?.purpose==='retreat'});
@@ -793,7 +844,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    return captureNativeRaidFlightCheckpoint(state,worker,animal,home.binding.reference.sourceRequest.raidSpawnSequence,path,gates,gateIds,null,strike);
   }
   stopSettlements=observeSettlements(game.ledger,(id,n,d)=>settlements.push({id,n,d,simulationTime:game.elapsed,eventSequence:game.sequence}));
-  stopEvents=observeGameEvents(game,event=>{if(event.type==='RaidSpawned'){prepareRaidFlightAnimal(event);prepareLiveCenterAttack(event);prepareShelteredRaidAttack(event);}events.push(structuredClone(event));if(trackMicroIncome&&(event.type==='Dawn'||event.type==='CrateDelivered'))trackIncome(game,[event]);if(activeHistoricalCapture)try{activeHistoricalCapture.event(game,event,events);}catch{activeHistoricalCapture.invalidate();}});
+  stopEvents=observeGameEvents(game,event=>{if(event.type==='RaidSpawned'){prepareRaidFlightAnimal(event);prepareLiveCenterAttack(event);prepareShelteredRaidAttack(event);prepareShelteredRaidWave(event);}events.push(structuredClone(event));if(trackMicroIncome&&(event.type==='Dawn'||event.type==='CrateDelivered'))trackIncome(game,[event]);if(activeHistoricalCapture)try{activeHistoricalCapture.event(game,event,events);}catch{activeHistoricalCapture.invalidate();}});
   const presentationJournal=createPresentationLifecycleJournal(game,observeGameEvents);
   function spellRejection(command,kind){
    if(game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id))return null;
@@ -1855,7 +1906,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       impactAt,reference,assignmentSequence,terminalPhase,pose,...(pending?{pending}:{})},world);
   }
   function recoverableCropWaveRequest(kind,actorId){
-    if(!game.raid||game.raid.animals!==savedCropWave||!civilShieldPhysicsAvailable()||
+    if(!game.raid||game.raid.animals!==activeCropWave||!civilShieldPhysicsAvailable()||
        !game.raid.animals.some(animal=>animal.id===actorId))return null;
     const live=planner.nativeAnimalCropState(actorId);
     if(!live)return null;
@@ -1863,7 +1914,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       (live.mode===5||live.mode===2&&!live.purpose&&live.arrived))?live.requestSequence:null;
   }
   function heldCropWaveGroup(){
-    if(!game.raid||game.raid.animals!==savedCropWave||!civilShieldPhysicsAvailable())return null;
+    if(!game.raid||game.raid.animals!==activeCropWave||!civilShieldPhysicsAvailable())return null;
     const cut=planner.nativeCropWaveRecoveryCut();
     if(!cut)return null;
     const members=cut.executions.map(({binding})=>({kind:binding.reference.kind,proof:binding}));
@@ -2547,7 +2598,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(owner.identity!==structureIdentity(command)||!owner.ready||!nativeCommandOwnerCurrent(owner)){value=false;rejection='El Escudo tiene otra preparación pendiente';}
       else if(owner.consume){const result=owner.consume();value=result.status==='committed';if(!value)rejection='El Escudo cambió durante su preparación: '+result.status;}
       else{value=false;rejection=owner.rejection??null;}
-     }else if(nativeBodies&&(qualifyAnimalCrop||game.raid?.animals===savedCropWave)&&game.raid?.animals.some(animal=>planner.nativeAnimalCropState(animal.id))){
+     }else if(nativeBodies&&(qualifyAnimalCrop||game.raid?.animals===activeCropWave)&&game.raid?.animals.some(animal=>planner.nativeAnimalCropState(animal.id))){
       value=false;rejection='El Escudo necesita preparar la presentación de la incursión';
      }else{rejection=spellRejection(command,'shield');value=rejection?false:cast(game,command.id,'shield',command.x,command.z,nav,command.selection??null);}
     }else if(command.kind==='castAgricultural'){
@@ -2800,7 +2851,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const restorableStrike=strikeSource&&(strikeSource.purpose==='center'||crop===strike&&!strikeSource.purpose)&&
       (strikeSource.mode===3&&strike.attackId==='attack-'+strikeSource.strike.attackId||
       strike===savedStrike&&strikeSource.mode===5&&strike.attackId==='attack-'+strikeSource.restore.attackId);
-    const cropWave=captureNativeCheckpoint&&game.raid?.animals===savedCropWave&&civilShieldPhysicsAvailable()&&
+    const cropWave=captureNativeCheckpoint&&game.raid?.animals===activeCropWave&&civilShieldPhysicsAvailable()&&
       game.raid.animals.every(animal=>animal.status==='gone'||[1,2,3,5].includes(planner.nativeAnimalCropState(animal.id)?.mode))?
       nativeCropWaveCheckpoint(snapshotState):null;
     const workerLifecycle=captureNativeCheckpoint&&(!!raidFlight||(nativeWorkerLifecycle||refugeReturn)&&(!game.raid||restorableRaidRoute||restorableStrike||cropWave))&&game.workers.every(worker=>
