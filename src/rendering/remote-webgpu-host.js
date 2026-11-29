@@ -1374,7 +1374,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
   }
   function requireCenterRuinClocks(packet,bindings,ruin){
     if(ruin?.retreatPeers){
-      const owners=centerRuinAnimalOwners(ruin),source=active?.admittedClockBindings.filter(b=>b.nativeAnimalCrop)??[];
+      const owners=centerRuinAnimalOwners(ruin);
+      const source=active?.admittedClockBindings.filter(binding=>binding.nativeAnimalCrop&&
+        (!binding.motionRecord?.completedCohortRetreatAt?.(ruin.boundary.effectiveTime)||
+          owners.some(owner=>owner.reference.actorId===binding.nativeAnimalCrop.actorId)))??[];
       const next=bindings.filter(b=>b.nativeAnimalCrop),matches=(binding,owner)=>
         binding.semantic==='relative'&&binding.motionRecord?.matchesCenterRuinOwner(owner);
       if(!active||!sameNativeWorldBoundary(frameBoundary(active),ruin.previous)||source.length!==next.length||
@@ -2258,8 +2261,13 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
            const expirySource=cropExpiry&&routeControl?.shieldCropExpirySource(cropExpiry);
            const cropTemplate=message.preparedAnimalCropRouteTemplate??message.preparedAnimalCropStrikeTemplate;
            function replacesRetiredCropPeer(binding){
-             if(!cropTemplate||!pending?.preparedUploadsComplete||
-                !sameNativeWorldBoundary(pending.preparedWorldBoundary,message.preparedWorldBoundary)||
+             if(!pending?.preparedUploadsComplete||
+                !sameNativeWorldBoundary(pending.preparedWorldBoundary,message.preparedWorldBoundary))return false;
+             const ruin=message.preparedCenterRuin;
+             if(ruin?.retreatPeers&&sameCenter(ruin,pending.metadata.preparedCenterRuin)&&
+                binding.motionRecord?.completedCohortRetreatAt?.(message.effectiveTime))
+               return !quiescenceBindings().some(b=>b.nativeAnimalCrop?.actorId===binding.nativeAnimalCrop.actorId);
+             if(!cropTemplate||
                 !sameNativeAnimalCropReference(pending.metadata.nativeAnimalCropTemplate,cropTemplate)||
                 !binding.motionRecord?.canQuiescePastCohortRetirement?.(cropTemplate,message.effectiveTime))return false;
              return !quiescenceBindings().some(b=>b.nativeAnimalCrop?.actorId===binding.nativeAnimalCrop.actorId);

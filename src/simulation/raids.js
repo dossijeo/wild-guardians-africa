@@ -953,10 +953,11 @@ function nativeShelteredWaveProfile(state){
 }
 export function nativeWaveCenterCollapseImpact(state,center){
  if(!center||center!==state.structures[0]||!nativeShelteredWaveProfile(state)||
-    !['collapsing','ruined'].includes(center.status)||state.raid.animals.some(animal=>animal.hitsRemaining!==0))return null;
+    !['collapsing','ruined'].includes(center.status))return null;
  for(const animal of state.raid.animals){
   const hit=nativeCenterCollapseImpact(state,animal,center,{ruined:center.status==='ruined'});
-  if(hit?.attackId===animal.attackId&&animal.hitApplied)return hit;
+  if(hit?.attackId===animal.attackId&&animal.hitApplied&&animal.hitsRemaining<=1&&
+     state.raid.animals.every(peer=>peer===animal||peer.hitsRemaining===0))return hit;
  }
  return null;
 }
@@ -972,8 +973,11 @@ export function nativeShelteredWaveCenter(state,target){
   budget+=damage*animal.hitsRemaining;
   smallest=Math.min(smallest,damage);
  }
- // The center may fall once every animal has exhausted its budget.
- return budget===0||target.hp-budget+smallest>collapseThreshold(target)+1e-9;
+ const threshold=collapseThreshold(target)+1e-9;
+ if(budget===0||target.hp-budget+smallest>threshold)return true;
+ // A wave without another target can also leave the collapsing hitter one
+ // unused strike. Its finished strike remains the source of its retreat.
+ return target.hp-budget+2*smallest>threshold&&!activeCrops(state.plants).some(crop=>canAttackCrop(state,crop));
 }
 export function nativeShelteredCropCenterSuccessor(state,animal){
  return (nativeShelteredWaveCenter(state,state.structures[0])&&state.raid.animals.includes(animal)||
@@ -998,7 +1002,9 @@ export function guardianRetreatWitness(state,animal){
 }
 export function nativeRetreatBudgetAllowed(state,animal){
  return animal.hitsRemaining===0||nativeShelteredSavannaCropRaid(state,animal)&&guardianRetreatWitness(state,animal)||
-  nativeCenterPresentationActor(state,animal)&&centerCollapseRetreatWitness(state,animal)||nativeWaveWaitRetreatWitness(state,animal);
+  (nativeCenterPresentationActor(state,animal)||
+   nativeShelteredSavannaCropWave(state)&&state.raid.animals.includes(animal))&&centerCollapseRetreatWitness(state,animal)||
+  nativeWaveWaitRetreatWitness(state,animal);
 }
 export function nativeWaveWaitRetreatWitness(state,animal){
  if(animal?.status!=='retreating'||animal.hitApplied!==false||animal.attackId||animal.targetId||animal.reservation||

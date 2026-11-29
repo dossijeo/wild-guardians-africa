@@ -192,22 +192,26 @@ test('a native wave shares the surviving center without sharing bodies or attack
   await assertColdCenterWaiters(t,waitingDisk);
 });
 
-for(const omitPeer of [false,true])test(omitPeer?'the shared center ruin rejects a frame missing a retreat peer':
-  'the final blow ruins the shared center while the native wave retains every retreat',async t=>{
+for(const [name,initialHp,expectedHits,omitPeer] of [
+  ['the final blow ruins the shared center while the native wave retains every retreat',558,21,false],
+  ['the shared center ruin rejects a frame missing a retreat peer',558,21,true],
+  ['the center hitter retires with its unused strike and the ruin omits only completed peers',537,20,false],
+])test(name,async t=>{
   const state=liveWave();
   for(const plant of state.plants)plant.alive=false;
-  state.structures[0].hp=558;
+  state.structures[0].hp=initialHp;
+  const unspent=expectedHits===20;
   const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,
     qualifyAnimalCrop:true,drawCropCohort:true,onPrepare(record){
       if(omitPeer&&record.kind==='center-ruin')record.omitClock='retreat-peer';
     }});
   const step={kind:'advance',seconds:.10,steps:2,nightFastForward:false};
-  const hits=[],ruins=[],departures=[];
+  const hits=[],ruins=[],departures=[],retreats=[];
   let game=state,frame=null,disk;
   try{
     for(let i=0;i<1900;i++){
       const advance=run.command(step);
-      if(omitPeer&&advance instanceof Promise){
+      if((omitPeer||unspent)&&advance instanceof Promise){
         let settled=false;
         void advance.finally(()=>{settled=true;}).catch(()=>{});
         await untilProduction(run,()=>settled||run.errors.length>0);
@@ -215,13 +219,14 @@ for(const omitPeer of [false,true])test(omitPeer?'the shared center ruin rejects
       }
       const result=await withDraw(run,advance);
       game=JSON.parse(result.snapshot);
-      if(!omitPeer&&!disk&&game.structures[0].hp===138&&game.raid?.animals.some(animal=>animal.status==='attacking')){
+      if(!omitPeer&&!unspent&&!disk&&game.structures[0].hp===138&&game.raid?.animals.some(animal=>animal.status==='attacking')){
         const save=createWorkerSaveCoordinator({runtime:{submit:command=>withDraw(run,run.command(command))},
           repository:{async save(value){disk=serialize(value);}},slotId:state.slotId,checkpointPolicy:{nativeAuthority:true}});
         assert.equal((await save.request()).saved,true);
       }
       hits.push(...result.events.filter(event=>event.type==='AnimalLogicalHit'));
       ruins.push(...result.events.filter(event=>event.type==='StructureRuined'));
+    retreats.push(...result.events.filter(event=>event.type==='AnimalRetreating'));
       departures.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
       for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
       await run.present();
@@ -239,7 +244,7 @@ for(const omitPeer of [false,true])test(omitPeer?'the shared center ruin rejects
     const source=removal.resources.nativeCenterRuin,owners=centerRuinAnimalOwners(source);
     assert(owners.length>=2);
     assert.throws(()=>centerSource({...source,retreatPeers:[source.retreat]}),/Duplicate center removal retreat owner/);
-    assert.deepEqual(hits.length,21);assert.equal(new Set(hits.map(hit=>hit.attackId)).size,21);
+    assert.equal(hits.length,expectedHits);assert.equal(new Set(hits.map(hit=>hit.attackId)).size,expectedHits);
     assert.equal(ruins.length,1);assert.equal(ruins[0].targetId,source.center);
     assert(hits.at(-1).simulationTime<ruins[0].simulationTime);
     assert.equal(ruins[0].simulationTime,source.end);
@@ -248,6 +253,19 @@ for(const omitPeer of [false,true])test(omitPeer?'the shared center ruin rejects
     assert.deepEqual(frame.worldBoundary,removal.commit.worldBoundary);
     assert.deepEqual(frame.bindings.map(row=>row.nativeAnimalCrop.bodyId).sort((a,b)=>a-b),
       owners.map(row=>row.reference.bodyId).sort((a,b)=>a-b));
+    if(unspent){
+      const departure=retreats.find(row=>row.hitsRemaining===1);
+      assert.equal(departure.reason,'no-reachable-unleased-target');
+      assert(retreats.every(row=>row===departure||row.hitsRemaining===0));
+      const actorId=Number(departure.targetId.slice(7));
+      const sourceStrike=run.records.find(record=>record.cropBinding?.attackId===Number(hits.at(-1).attackId.slice(7)));
+      const retreat=owners.find(owner=>owner.reference.actorId===actorId)?.reference;
+      assert.equal(sourceStrike.acquiredReference.actorId,actorId);
+      assert.deepEqual([retreat.bodyId,retreat.x,retreat.z,retreat.yaw,retreat.phase],
+        [sourceStrike.acquiredReference.bodyId,sourceStrike.acquiredReference.x,sourceStrike.acquiredReference.z,
+         sourceStrike.acquiredReference.yaw,sourceStrike.acquiredReference.phase]);
+      assert(owners.every(owner=>!departures.some(row=>row.actorId==='animal-'+owner.reference.actorId&&row.at<=source.boundary.effectiveTime)));
+    }
     assert.equal(new Set(departures.map(event=>event.actorId)).size,8);
     assert.equal(game.raid,null);assert.equal(game.structures[0].status,'ruined');assert.equal(game.structures[0].hp,0);
     await withDraw(run,run.drawCropCohort());
@@ -264,7 +282,7 @@ for(const omitPeer of [false,true])test(omitPeer?'the shared center ruin rejects
     assert.equal(removal.committed,false);assert.deepEqual(ruins,[]);
     assert.equal(game.structures[0].status,'collapsing');assert.equal(game.structures[0].hp,117);
   }finally{await run.close();}
-  if(!omitPeer)await verifySharedRuinReload(disk,step);
+  if(!omitPeer&&!unspent)await verifySharedRuinReload(disk,step);
 });
 
 async function verifySharedRuinReload(disk,step){

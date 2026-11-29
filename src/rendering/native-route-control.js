@@ -489,6 +489,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           Math.max(actor.revoked.revokedSequence,next.sourceControlSequence)<=clock.intentSequence&&
           next.worldBoundary.effectiveTime>=retiredAt&&next.worldBoundary.effectiveTime<=at;
       },
+      completedCohortRetreatAt(at){
+        return r.purpose==='retreat'&&cropCohortBodies.get(r.actorId)===r.bodyId&&this.isRevoked()&&
+          actor.closed&&!actors.has(r.actorId)&&actor.revoked.revokedState===5&&
+          actor.revoked.safeUntil<=at&&actor.revoked.revokedSequence<=clock.intentSequence&&clock.committedThrough>=at;
+      },
       canQuiesceFor(next){
         const record=actor?.revoked,last=record?.cropBinding,successor=actors.get(r.actorId);
 
