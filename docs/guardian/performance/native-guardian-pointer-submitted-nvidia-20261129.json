@@ -1,0 +1,89 @@
+{
+  "scope": "Partida de Sabana 714 en Edge. Continuar, panel de magia y clic de ratón reales. El arnés observa el recorrido y ajusta la cámara después del nacimiento.",
+  "artifact": {
+    "file": "native-guardian-pointer-original-receipt-20261129.json",
+    "sha256": "90cb150a4b8e4a7c1e928f03e032be9b7f8f7f2b4f8ad0bb6c82ebf1cdc58072"
+  },
+  "sourceMetadata": {
+    "wildEngineWorldVersion": 1
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "actor": "animal-21",
+  "originalInput": {
+    "trustedDown": true,
+    "trustedUp": true,
+    "position": [
+      566.3759155273438,
+      322.9581604003906
+    ],
+    "confirmedTime": 962.159428557584,
+    "frameToken": {
+      "sequence": 90,
+      "terrainGeneration": 9,
+      "selectableGeneration": 257,
+      "cameraVersion": 38,
+      "viewportVersion": 1
+    }
+  },
+  "submittedSource": {
+    "packet": 45,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "9ef6e72d-5505-49d6-958a-5900788b93f3/1",
+      "nativeSession": 1,
+      "ticket": 2,
+      "effectiveTime": 957.0594285575886
+    },
+    "clock": 962.159428557584,
+    "age": 5.099999904632568,
+    "bodyId": 1
+  },
+  "validatedAgainst": {
+    "packet": 52,
+    "frameToken": {
+      "sequence": 139,
+      "terrainGeneration": 9,
+      "selectableGeneration": 354,
+      "cameraVersion": 38,
+      "viewportVersion": 1
+    },
+    "clock": 963.155845755668,
+    "age": 6.09641695022583,
+    "retries": 6
+  },
+  "contact": {
+    "x": 72.04239178336572,
+    "y": 7.346487299891212,
+    "z": 14.917089707463425
+  },
+  "authoritativeCast": {
+    "id": "54d2816a-59ab-41e5-a64b-80a62f6a9e76",
+    "actor": "animal-21",
+    "value": 28,
+    "at": 963.6594285575826,
+    "orders": 1,
+    "hits": 1
+  },
+  "recovery": {
+    "body": 1,
+    "firstPacket": 102,
+    "firstAge": 0
+  },
+  "end": {
+    "raidEnded": 1061.7494285574935,
+    "absenceFrame": 368,
+    "drained": true
+  },
+  "previousCandidate": {
+    "file": "native-guardian-pointer-retry-20261129.json",
+    "sha256": "9c625643004cedb0e8f4abb895013006cc20f37e8809ca8b643b93db47db5840",
+    "selectableChangesBeforeRejection": 9,
+    "operator": "other-target"
+  },
+  "errors": [],
+  "verification": { "targetedNodePassed": 300, "productionBuild": true },
+  "limits": "La edad se acredita en el paquete de Draw citado por la selección. El control cubre una hiena sobre Route26 y un trabajador refugiado. No mide cadencia sostenida ni el relevo por pérdida de Draw durante Rapier."
+}

@@ -183,6 +183,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
   let previousOpportunityAt = null, opportunityCursor = 0;
   const presentationOpportunities = new Array(512);
   let nativeRouteFrame = null;
+  const guardianPointerFrames=[];
+  let guardianPointerOriginal=null;
   let hidden = !!initiallyHidden, hiddenStartedAt = initiallyHidden ? absoluteNow() : null;
   let resourceSliceStarted = absoluteNow(), queuedMessages = 0;
   let lastTransportSequence=0;
@@ -998,7 +1000,16 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           gateIds.every(id=>nativeRouteFrame.bindings.some(row=>row.nativeGate?.gateId===id&&row.elapsed===clockElapsed&&row.epoch===clockElapsed&&
             sameNativeWorldBoundary(row.nativeGate.worldBoundary,world)))?
           {version:1,sequence:active.sequence,worldBoundary:world,elapsed:clockElapsed,gateIds}:null;
-        port.postMessage({ type: 'presented', ...(nativeSubmission?{nativeSubmission}:{}), ...(gateMotionSubmission?{gateMotionSubmission}:{}), sequence: active.sequence, metadata: active.metadata, transportTiming: active.transportTiming, absoluteTime: absoluteNow(), backend: 'webgpu', replayFrames: metrics.replayFrames });
+        const guardianPointerSource=active.metadata.guardianPointerSource===true&&submitted?{
+          ...nativeRouteFrame,cameraVersion:camera?.version??active.metadata.cameraVersion,viewportVersion:active.metadata.viewportVersion
+        }:null;
+        const origin=active.metadata.guardianPointerOrigin;
+        if(guardianPointerOriginal?.sequence!==origin)guardianPointerOriginal=guardianPointerFrames.find(value=>value.sequence===origin)??null;
+        const original=guardianPointerSource&&guardianPointerOriginal;
+        if(guardianPointerSource){guardianPointerFrames.push(guardianPointerSource);if(guardianPointerFrames.length>8)guardianPointerFrames.shift();}
+        port.postMessage({ type: 'presented', ...(nativeSubmission?{nativeSubmission}:{}), ...(gateMotionSubmission?{gateMotionSubmission}:{}),
+          ...(guardianPointerSource?{guardianPointerSource:true}:{}),...(original?{guardianPointerOriginal:original,guardianPointerFrame:guardianPointerSource}:{}),
+          sequence: active.sequence, metadata: active.metadata, transportTiming: active.transportTiming, absoluteTime: absoluteNow(), backend: 'webgpu', replayFrames: metrics.replayFrames });
         releaseSnapshot(previous?.resourceSnapshot);
       }
       return submitted ? 'submitted' : 'no-submission';

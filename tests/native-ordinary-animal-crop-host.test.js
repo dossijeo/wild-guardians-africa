@@ -74,8 +74,10 @@ for(const retreat of [false,true])test(`an acquired ${retreat?'Retreat':'crop ro
   await assert.rejects(source.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
   draw.client.registerClockBinding(draw.buffer,
     {byteOffset:0,epoch,semantic:'relative',nativeAnimalCrop:ref,resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)});
-  const pending=draw.frame(3,metadata);
-  await flush();await draw.host.idle();draw.host.present();await pending;
+  const pending=draw.frame(3,{...metadata,guardianPointerSource:true,cameraVersion:1,viewportVersion:2});
+  await flush();await draw.host.idle();draw.host.present();
+  const sourceReceipt=await pending;
+  assert.equal(sourceReceipt.guardianPointerFrame,undefined);assert.equal(sourceReceipt.guardianPointerSource,true);
   const submitted=await source.authority.checkHeldDraw(30,hold,route);
   assert.equal(submitted.relativeTime,old.relativeTime);
   assert.equal(submitted.elapsed,at);
@@ -83,6 +85,14 @@ for(const retreat of [false,true])test(`an acquired ${retreat?'Retreat':'crop ro
   assert.equal(new Float32Array(draw.gpu.buffers[0].data.buffer)[0],old.relativeTime);
   const pick=captureNativeRoutePickFrame({nativeRouteFrame:draw.host.inspect().nativeRouteFrame});
   assert.equal(pick.getAnimalCropAge(ref),old.relativeTime);
+  const pointerDraw=draw.frame(3,{...metadata,guardianPointerSource:true,guardianPointerOrigin:sourceReceipt.sequence,
+   cameraVersion:1,viewportVersion:2});
+  await flush();await draw.host.idle();draw.host.present();
+  const pointerReceipt=await pointerDraw;
+  assert.equal(pointerReceipt.guardianPointerFrame.sequence,pointerReceipt.sequence);
+  assert.equal(pointerReceipt.guardianPointerOriginal.sequence,sourceReceipt.sequence);
+  assert.equal(pointerReceipt.guardianPointerOriginal.cameraVersion,1);assert.equal(pointerReceipt.guardianPointerOriginal.viewportVersion,2);
+  assert.equal(captureNativeRoutePickFrame({nativeRouteFrame:pointerReceipt.guardianPointerFrame}).getAnimalCropAge(ref),old.relativeTime);
   const admissions=source.records.filter(row=>row.committed).length;
   assert.equal(source.authority.resumeNativeIntentProduction(hold),true);
   if(retreat){

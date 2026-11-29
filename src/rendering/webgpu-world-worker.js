@@ -9,6 +9,7 @@ import {createWebGpuSurfaceOwner} from './webgpu-surface-owner.js';
 import {runWebGpuPreview} from './webgpu-preview-request.js';
 import {createTemporalRecoveryReceiver} from './temporal-recovery-receiver.js';
 import {beginWebGpuGuardianImpact} from './webgpu-guardian-impact.js';
+import {guardianFrameTokenMatches,pickSubmittedGuardian} from './guardian-native-pick.js';
 
 // Experimental presentation worker; it cannot advance the simulation.
 const inspectionGeneration=globalThis.crypto.randomUUID();
@@ -30,7 +31,37 @@ function armNativeRetry(){if(!rejectedNativeFrame||presentationHidden||nativeRet
 function clearNativeRetry(){nativeRetryGeneration++;if(nativeRetryTimer!==null)clearTimeout(nativeRetryTimer);nativeRetryTimer=null;rejectedNativeFrame=null;nativeRetryRemaining=10000;}
 function resumePreparation(){if(phase==='running'&&waitingForPreparation){waitingForPreparation=false;scheduleDraw(true);}}
 function scheduleDraw(immediate=false){waitingForPreparation=false;frameIsTask=immediate;frame=immediate?setTimeout(draw,0):requestAnimationFrame(draw);}
-function cancelDraw(){clearNativeRetry();if(frame!==null)(frameIsTask?clearTimeout:cancelAnimationFrame)(frame);frame=null;}let cameraMailbox=null,bootstrapStage=null,latestQuality='media',latestAwakeningSelection={selecting:false,targetId:null};
+function cancelDraw(){clearNativeRetry();cancelGuardianPick();guardianPickFrames.length=0;if(frame!==null)(frameIsTask?clearTimeout:cancelAnimationFrame)(frame);frame=null;}let cameraMailbox=null,bootstrapStage=null,latestQuality='media',latestAwakeningSelection={selecting:false,targetId:null};
+const guardianPickFrames=[];
+let guardianPick=null;
+function cancelGuardianPick(){
+ if(!guardianPick)return;
+ postMessage({kind:'pickError',id:guardianPick.id,message:'Stale WebGPU pick'});guardianPick=null;
+}
+function captureGuardianPickFrame(){
+ if(!presentationInputsEnabled||!remoteGpu)return null;
+ const reference=surface.nativeGuardianPickReference();
+ if(!reference)return null;
+ const token={sequence:surface.stream.status().sequence,terrainGeneration:surface.terrain.revisionGeneration(),
+  selectableGeneration:surface.selectableGeneration,cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion};
+ return {token,reference,worldBoundary:surface.nativeWorldBoundary};
+}
+function resolveGuardianPick(request,rendered,submission){
+ if(guardianPick!==request)return;
+ try{
+  if(!rendered||presentationHidden)throw Error('Stale WebGPU pick');
+  const result=pickSubmittedGuardian({surface,source:request.source,rendered,submission,
+   cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion,coordinate:request.coordinate});
+  guardianPick=null;
+  postMessage({kind:'pickResult',id:request.id,result});
+ }catch(error){
+  // Asset admission may change selectables during submission. Keep the same
+  // input for an ordinary draw of the admitted resources.
+  if(error.details?.condition==='selectable-generation')return;
+  guardianPick=null;
+  postMessage({kind:'pickError',id:request.id,message:String(error?.message??error),
+  ...(import.meta.env.DEV&&error?.message==='Stale WebGPU pick'?{reason:'frame',details:error.details??null}:{})});}
+}
 function updateSharedCamera(){if(!cameraMailbox)return;const next=cameraMailbox.read();if(!next||next.version<=latestCameraVersion)return;latestCameraVersion=next.version;latestCamera=next.pose;surface?.setCamera(latestCamera);}
 function fail(error){if(phase==='closed')return;const retain=recoveryEnabled&&typeof surface?.rebindTimelineRecovery==='function'&&isPreparedFrameInvalidation(error);if(phase==='failed'){if(!retain&&surface){retainedFailure=false;cancelNativeGatePreparations();owner.close().catch(()=>{});surface=null;postMessage({kind:'failure',message:String(error?.stack??error)});}return;}phase='failed';retainedFailure=retain;if(!retain)cancelNativeGatePreparations();settleNativeRouteFrames(error);temporalRecovery?.dispose();cancelDraw();if(!retain){owner.close().catch(()=>{});surface=null;}const code=error?.code;postMessage({kind:'failure',message:String(error?.stack??error),...(typeof code==='string'&&/^[a-z][a-z0-9-]{0,63}$/.test(code)?{code}:{})});}
 function openTemporalRecovery(){return createTemporalRecoveryReceiver({port:recoveryPort,session:recoverySession,signal:owner.signal,restoreCheckpoint:(checkpoint,options)=>surface.restoreTimelineCheckpoint(checkpoint,options),applyBoundary:(boundary,options)=>surface.applyTimelineRecoveryBoundary(boundary,options),onBoundary:events=>recoveryEvents.push(...events.map(event=>({id:event.id,type:event.type}))),onError:fail});}
@@ -52,7 +83,24 @@ async function draw(){if(phase!=='running')return;if(remoteGpu&&presentationHidd
   if(committedBoundaries>0&&surface.stream?.nextTimelineBoundary?.()){scheduleDraw(true);return;}
   waitingForPreparation=true;frame=null;return;
  }
- const nativeFrameRequests=[...nativeRouteFrames];surface.crops?.beginFrame();const preparedWaiting=surface.timelinePump?.status().preparedWaiting;if(remoteGpu&&preparedWaiting?.sealed&&preparedWaiting.held){scheduleDraw();return;}remoteGpu?.beginFrame({nativeWorldBoundary:surface.nativeWorldBoundary??null});if(surface.render()===false){remoteGpu?.cancelFrame();scheduleDraw();return;}for(const [id,previous] of cropFrames){const pending=surface.crops?.previewFramePending(id)===true,version=latestCameraVersion+':'+latestViewportVersion;if(!pending){notices.push({kind:'cropUnavailable',id});continue;}if(!surface.crops.previewRendered(id)){cropFrames.set(id,null);continue;}if(previous===version)notices.push({kind:'cropFrame',id,cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion});else cropFrames.set(id,version);}for(const [id,previous] of structureFrames){const status=surface.settlements?.previewStatus(id)??'unavailable',version=latestCameraVersion+':'+latestViewportVersion;if(status!=='pending'&&status!=='reconciled'){notices.push({kind:'structureUnavailable',id,reason:status});continue;}const visible=status==='reconciled'||surface.settlements?.previewVisible(id)===true;if(!visible){structureFrames.set(id,null);continue;}if(previous===version)notices.push({kind:'structureFrame',id,cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion});else structureFrames.set(id,version);}if(qaFrameTracking){const sequence=surface.stream?.status().sequence??-1,terrainGeneration=surface.terrain?.revisionGeneration?.()??-1,selectableGeneration=surface.selectableGeneration;if(sequence!==qaFrameSequence||terrainGeneration!==qaFrameTerrain||selectableGeneration!==qaFrameSelectable||latestCameraVersion!==qaFrameCameraVersion||latestViewportVersion!==qaFrameViewportVersion){qaFrameSequence=sequence;qaFrameTerrain=terrainGeneration;qaFrameSelectable=selectableGeneration;qaFrameCameraVersion=latestCameraVersion;qaFrameViewportVersion=latestViewportVersion;notices.push({cameraVersion:latestCameraVersion,...(latestViewportVersion?{viewportVersion:latestViewportVersion}:{}),kind:presentationInputsEnabled?'rendered-frame':recoveryPort?'recovery-frame':'qa-rendered-frame',sequence,terrainGeneration,selectableGeneration});}}if(remoteGpu){preparedFrame=surface.remoteFrameMetadata();await remoteGpu.endFrame({...preparedFrame,cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion});if(phase!=='running'||generation!==recoveryGeneration)return;settleNativeRouteFrames(null,nativeFrameRequests);clearNativeRetry();surface.finishNativeFrameContinuation?.();if(preparedFrame.preparedInterval)surface.sealPreparedFrame(preparedFrame.preparedInterval.token);}for(const notice of notices)postMessage({...notice,...(generation?{recoveryId:generation}:{})});if(!firstFrame){firstFrame=true;postMessage({kind:'firstFrame',...(generation?{recoveryId:generation}:{})});}scheduleDraw(!!preparedFrame?.preparedInterval);}catch(error){
+ const nativeFrameRequests=[...nativeRouteFrames];surface.crops?.beginFrame();const preparedWaiting=surface.timelinePump?.status().preparedWaiting;if(remoteGpu&&preparedWaiting?.sealed&&preparedWaiting.held){scheduleDraw();return;}remoteGpu?.beginFrame({nativeWorldBoundary:surface.nativeWorldBoundary??null});if(surface.render()===false){remoteGpu?.cancelFrame();scheduleDraw();return;}for(const [id,previous] of cropFrames){const pending=surface.crops?.previewFramePending(id)===true,version=latestCameraVersion+':'+latestViewportVersion;if(!pending){notices.push({kind:'cropUnavailable',id});continue;}if(!surface.crops.previewRendered(id)){cropFrames.set(id,null);continue;}if(previous===version)notices.push({kind:'cropFrame',id,cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion});else cropFrames.set(id,version);}for(const [id,previous] of structureFrames){const status=surface.settlements?.previewStatus(id)??'unavailable',version=latestCameraVersion+':'+latestViewportVersion;if(status!=='pending'&&status!=='reconciled'){notices.push({kind:'structureUnavailable',id,reason:status});continue;}const visible=status==='reconciled'||surface.settlements?.previewVisible(id)===true;if(!visible){structureFrames.set(id,null);continue;}if(previous===version)notices.push({kind:'structureFrame',id,cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion});else structureFrames.set(id,version);}if(qaFrameTracking){const sequence=surface.stream?.status().sequence??-1,terrainGeneration=surface.terrain?.revisionGeneration?.()??-1,selectableGeneration=surface.selectableGeneration;if(sequence!==qaFrameSequence||terrainGeneration!==qaFrameTerrain||selectableGeneration!==qaFrameSelectable||latestCameraVersion!==qaFrameCameraVersion||latestViewportVersion!==qaFrameViewportVersion){qaFrameSequence=sequence;qaFrameTerrain=terrainGeneration;qaFrameSelectable=selectableGeneration;qaFrameCameraVersion=latestCameraVersion;qaFrameViewportVersion=latestViewportVersion;notices.push({cameraVersion:latestCameraVersion,...(latestViewportVersion?{viewportVersion:latestViewportVersion}:{}),kind:presentationInputsEnabled?'rendered-frame':recoveryPort?'recovery-frame':'qa-rendered-frame',sequence,terrainGeneration,selectableGeneration});}}const guardianFrame=guardianPick||notices.some(notice=>notice.kind==='rendered-frame')?captureGuardianPickFrame():null;
+ if(remoteGpu){
+  preparedFrame=surface.remoteFrameMetadata();const pointer=guardianPick;
+  const submission=await remoteGpu.endFrame({...preparedFrame,cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion,
+   ...(guardianFrame?{guardianPointerSource:true,...(pointer?{guardianPointerOrigin:pointer.source.transportSequence}:{})}:{})});
+  if(phase!=='running'||generation!==recoveryGeneration)return;
+  if(guardianFrame&&submission.guardianPointerSource===true)guardianFrame.transportSequence=submission.sequence;
+  if(pointer)resolveGuardianPick(pointer,guardianFrame,submission);
+  settleNativeRouteFrames(null,nativeFrameRequests);clearNativeRetry();surface.finishNativeFrameContinuation?.();
+  if(preparedFrame.preparedInterval)surface.sealPreparedFrame(preparedFrame.preparedInterval.token);
+ }
+ for(const notice of notices){
+  if(guardianFrame?.transportSequence&&notice.kind==='rendered-frame'&&guardianFrameTokenMatches(notice,guardianFrame.token)){
+   guardianPickFrames.push(guardianFrame);if(guardianPickFrames.length>8)guardianPickFrames.shift();
+  }
+  postMessage({...notice,...(generation?{recoveryId:generation}:{})});
+ }
+ if(!firstFrame){firstFrame=true;postMessage({kind:'firstFrame',...(generation?{recoveryId:generation}:{})});}scheduleDraw(!!preparedFrame?.preparedInterval);}catch(error){
  if(phase!=='running'||generation!==recoveryGeneration)return;
  if(surface?.retainRejectedNativeFrame?.(error,preparedFrame)===true){
   clearNativeRetry();rejectedNativeFrame=error;armNativeRetry();
@@ -101,8 +149,17 @@ self.onmessage=async({data})=>{try{if(data?.kind!=='initialize')updateSharedCame
  if(data.kind==='guardian-guide-set'){try{if(!presentationInputsEnabled||phase!=='running'||!surface?.guardianAttack||!Number.isSafeInteger(data.generation)||data.generation<=guardianGuideGeneration)throw Error('Guardian guide unavailable or stale');guardianGuideGeneration=data.generation;surface.guardianAttack.setGuide(null);assertPickFrame(surface,data.frame,{cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion});if(!surface.guardianAttack.setGuide(data.guide))throw Error('Guardian guide unavailable');postMessage({kind:'guardianGuideResult',id:data.id});}catch(error){postMessage({kind:'guardianGuideError',id:data.id,message:String(error?.message??error)});}return;}
  if(data.kind==='guardian-context'||data.kind==='verify-guardian-frame'){try{if(!presentationInputsEnabled||phase!=='running'||!surface)throw Error('Guardian context unavailable');assertPickFrame(surface,data.frame,{cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion});if(data.kind==='guardian-context'){const result=surface.guardianContext?.();if(!result)throw Error('Guardian context unavailable');postMessage({kind:'guardianContextResult',id:data.id,result});}else postMessage({kind:'guardianFrameResult',id:data.id});}catch(error){postMessage({kind:'guardianFrameError',id:data.id,message:String(error?.message??error)});}return;}
  if(data.kind==='verify-pick'){try{if(!surface)throw Error('WebGPU picking unavailable');const result=await surface.withNativePickTime(()=>{if(!qaFrameTracking||phase!=='running')throw Error('Camera verification unavailable');assertPickFrame(surface,data.frame,{viewportVersion:latestViewportVersion});return verifyCameraPick({surface,coordinate:data.coordinate,cameraOld:data.cameraOld,cameraNew:data.cameraNew,restoreCamera:latestCamera??data.cameraNew,expected:data.expected});});postMessage({kind:'pickResult',id:data.id,result});}catch(error){postMessage({kind:'pickError',id:data.id,message:String(error?.message??error),...(import.meta.env.DEV&&error?.message==='Stale WebGPU pick'?{reason:'frame',details:error.details??null}:{})});}return;}
+ if(data.kind==='pick'){
+  cancelGuardianPick();
+  const source=data.strictGuardianFrame===true&&data.guardianContext===true&&phase==='running'&&!presentationHidden&&
+   guardianPickFrames.findLast(item=>guardianFrameTokenMatches(item.token,data.frame));
+  if(source&&data.frame.cameraVersion===latestCameraVersion&&(data.frame.viewportVersion??0)===latestViewportVersion){
+   guardianPick={id:data.id,coordinate:data.coordinate,source};
+   return;
+  }
+ }
  if(data.kind==='pick'){try{if(!surface?.pick)throw Error('WebGPU picking unavailable');const picked=await surface.withNativePickTime(()=>{if(data.guardianContext===true){if(!qaFrameTracking)throw Error('Guardian context unavailable');assertPickFrame(surface,data.frame,data.strictGuardianFrame===true?{cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion}:{viewportVersion:latestViewportVersion});}const restore=latestCamera;let result,guardianContext;try{if(data.camera)surface.setCamera(data.camera);result=surface.pick(data.coordinate);guardianContext=data.guardianContext===true?surface.guardianContext?.()??null:null;}finally{if(data.camera&&restore)surface.setCamera(restore);}return {...result,...(guardianContext?{guardianContext}:{})};});postMessage({kind:'pickResult',id:data.id,result:picked});}catch(error){postMessage({kind:'pickError',id:data.id,message:String(error?.message??error),...(import.meta.env.DEV&&error?.message==='Stale WebGPU pick'?{reason:'frame',details:error.details??null}:{})});}return;}
- if(data.kind==='presentation-visibility'){if(typeof data.hidden!=='boolean')throw Error('Invalid presentation visibility');presentationHidden=data.hidden;surface?.timelinePump?.setHistoricalVisibility(presentationHidden);if(presentationHidden)suspendNativeRetry();else{armNativeRetry();resumePreparation();if(phase==='running'&&frame===null)scheduleDraw();}return;}
+ if(data.kind==='presentation-visibility'){if(typeof data.hidden!=='boolean')throw Error('Invalid presentation visibility');presentationHidden=data.hidden;surface?.timelinePump?.setHistoricalVisibility(presentationHidden);if(presentationHidden){cancelGuardianPick();suspendNativeRetry();}else{armNativeRetry();resumePreparation();if(phase==='running'&&frame===null)scheduleDraw();}return;}
  if(data.kind==='prepareMicroevents'){try{if(phase!=='running'||!surface?.microevents)throw Error('Microevent presentation unavailable');await surface.microevents.prepare();if(phase==='running')postMessage({kind:'microeventPrepareResult'});}catch(error){if(phase==='running')postMessage({kind:'microeventPrepareError',message:String(error?.message??error)});}return;}
  if(data.kind==='microeventVisibility'){try{if(phase!=='running'||!surface?.microeventVisibility||!Number.isSafeInteger(data.id))throw Error('Microevent visibility unavailable');assertPickFrame(surface,data.frame,{cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion});postMessage({kind:'microeventVisibilityResult',id:data.id,visible:surface.microeventVisibility.visible(data.point)});}catch(error){postMessage({kind:'microeventVisibilityError',id:data.id,message:String(error?.message??error)});}return;}
  if(data.kind==='microeventFrame'){try{if(phase!=='running'||!surface?.microevents)throw Error('Microevent presentation unavailable');surface.microevents.update(data.frame);postMessage({kind:'microeventFrameAck',sequence:data.frame.sequence});}catch(error){surface?.microevents?.hide();postMessage({kind:'microeventFrameAck',sequence:data.frame?.sequence,error:true});postMessage({kind:'resourceError',resource:'microevents',message:String(error?.message??error)});}return;}
