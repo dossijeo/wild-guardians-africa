@@ -5,6 +5,7 @@ import {MessageChannel} from 'node:worker_threads';
 import {gunzipSync} from 'node:zlib';
 import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
 import {plant} from '../src/simulation/game.js';
+import {createPlant} from '../src/simulation/crops.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
@@ -14,6 +15,7 @@ import {nativeDeliveryProjectionMatches} from '../src/world/native-task-conseque
 import {nativeTaskSettlementProjectionMatches} from '../src/world/native-task-settlement.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
+import {nativeIdleCycleGameFixture} from './helpers/native-idle-cycle-game.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 
 async function openWorkerScenario(carry){
@@ -188,6 +190,108 @@ for(const kind of [14,15,16,17])test(`terminal Draw recovery preserves acquired 
   throw error;
  }finally{
   releaseFarm();releaseSuccessor();
+  try{await f.close();}finally{
+   if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
+   ports.port1.close();ports.port2.close();
+  }
+ }
+});
+
+for(const kind of [14,16])test(`terminal Draw recovery keeps both gate motors on the acquired ${kind===14?'Task14':'Carry16'} corridor`,{timeout:45000},async t=>{
+ const original=nativeIdleCycleGameFixture({peer:false,remaining:5});
+ const state=structuredClone(original.state);original.close();
+ const [worker]=state.workers,center=state.structures.find(row=>row.id===worker.centerId);
+ Object.assign(worker,{x:-14,z:5.7});
+ Object.assign(center,{x:-14,z:2});
+ Object.assign(state.plants.find(row=>row.id==='plant-900098'),{x:worker.x,z:worker.z});
+ const gate={id:'structure-1000000',created:29207,kind:'wall',material:'zarzas',gate:true,x:-14,z:8.2,yaw:0,
+  hp:60,maxHp:60,status:'intact',villageId:worker.villageId,cost:10,collapseRemaining:0,gateOpen:0};
+ state.structures.push(gate,{...gate,id:'structure-1000001',created:29208,z:11.1});state.nextId=1000002;
+ const crop=createPlant('plant-'+state.nextId++,'mijo',-14,13.8,center.id);
+ crop.growth=999999;
+ for(const slot of crop.water)slot.status='manual';
+ state.plants.push(crop);
+ const carry=kind===16,profile=nativeWorkerRouteRecoveryProfile(kind),ids=carry?[1000001,1000000]:[1000000,1000001];
+ const chunkKeys=[...Array.from({length:9},(_,i)=>[i%3-1,Math.floor(i/3)-1].join(',')),'2,-1','2,0','2,1'];
+ let acquired,replacement,attached=false;
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,onCommit(_record,data){acquired??=data[profile.bindingField];}});
+ const ports=new MessageChannel();
+ try{
+  await untilProduction(f,()=>f.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
+  assert.equal(f.command({kind:'harvest',id:'gated-recovery-harvest',targetId:crop.id}).value,true);
+  async function advance(){f.advance(.05);await f.present();return f.snapshot();}
+  let cut;
+  for(let i=0;i<400;i++){
+   const view=await advance();
+   assert.deepEqual(f.faults,[]);
+   if(view.workers[0].nativeRouteAdmission!==profile.admission||!acquired)continue;
+   const openings=ids.map(id=>view.structures.find(row=>row.id===`structure-${id}`).gateOpen);
+   if(carry?openings.every(opening=>opening===1):openings.some(opening=>opening>0&&opening<1)){
+    const frame=f.host.inspect().nativeRouteFrame;
+    if(frame?.bindings.some(row=>row[profile.clockField]&&row.relativeTime>0)){cut=view;break;}
+   }
+  }
+  assert(cut,'The cut must retain a moving worker and both gate reservations');
+  assert.deepEqual(acquired.gateIds,ids);
+  const held=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
+  f.gpu.device.destroy();f.retireResourceEndpoint();const hold=await held;
+  await untilProduction(f,()=>f.authority.nativeIntentControlStatus().current?.drained);
+  const terminal=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
+  assert(terminal.terminal&&terminal.callbacksSettled);
+  const route=await f.authority.terminalWorkerRoute();
+  assert.deepEqual(route,{kind,actorId:900011});
+  replacement=await drawFixture({capabilities:{nativeTaskStartVersion:1,nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,
+   nativeTaskConsequenceVersion:1,nativeTaskSettlementVersion:1,nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,
+   nativeIdleCycleIdlePhaseVersion:1,nativeIdleStrollVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+  const {recoveredWorkerRoute:{execution,resources}}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  const ref=acquired.reference,boundary=ref.worldBoundary,epoch=boundary.effectiveTime,at=cut.elapsed;
+  assert.equal(execution.executedThrough,at);
+  assert.deepEqual(execution.binding,acquired);
+  assert.deepEqual(resources.presentation.gates.map(gate=>gate.gateId),ids);
+  for(const key of ['x','z','walkPhase','carryPhase'])assert.equal(execution[key],cut.workers[0][key]);
+  const {client,host}=replacement;
+  function makeGroup(clock){
+   const buffer=client.device.createBuffer({size:16,usage:72});
+   client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
+   client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,...clock});
+   return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+  }
+  const actor=makeGroup({[profile.clockField]:ref,resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)});
+  const motors=ids.map(gateId=>makeGroup({nativeGate:{gateId,worldBoundary:boundary},resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)}));
+  function frame(groups){
+   return replacement.frame(0,{nativeWorldBoundary:boundary,clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
+  }
+  for(const motor of motors)await assert.rejects(frame([actor,motor]),/Replacement requires its bound worker clock/);
+  const drawing=frame([actor,...motors]);drawing.catch(()=>{});await flush();await host.idle();
+  await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
+  host.present();await drawing;
+  const witness=await f.authority.checkHeldDraw(30,hold,route),age=floorFloat32(at-epoch);
+  assert.equal(witness.relativeTime,age);
+  assert.deepEqual(witness.nativeGates,ids.map(gateId=>({nativeGate:{gateId,worldBoundary:boundary},gateElapsed:epoch+age})));
+  const pick=captureNativeRoutePickFrame(host.inspect());
+  for(const sample of witness.nativeGates)assert.equal(pick.getGateTime(sample.nativeGate,epoch),sample.gateElapsed);
+  assert.equal(carry?pick.getConsequenceTime(ref,epoch):pick.getStartTime(ref,epoch),epoch+age);
+  await f.attachRecoveredResources(replacement,{carryGateGroups:carry?motors:undefined});attached=true;
+  assert(f.authority.resumeNativeIntentProduction(hold));
+  let later;
+  for(let i=0;i<400;i++){
+   later=await advance();
+   if(later.events.some(event=>event.type==='CrateDelivered'))break;
+  }
+  const delivered=later.events.filter(event=>event.type==='CrateDelivered');
+  assert.equal(delivered.length,1);
+  assert.equal(later.workers[0].id,worker.id);
+  assert.equal(f.records.filter(record=>record.kind==='task-start'&&record.committed).length,1);
+  assert.equal(f.records.filter(record=>record.kind==='task-consequence'&&record.committed).length,1);
+  const crateId=delivered[0].targetId;
+  assert(later.crates.find(crate=>crate.id===crateId)?.delivered);
+  assert.deepEqual(Object.keys(later.ledger.entries).filter(key=>!cut.ledger.entries[key]),[`deliver:${crateId}`]);
+  assert.deepEqual(f.faults,[]);
+  t.diagnostic(JSON.stringify({at,ticket:boundary.ticket,body:execution.bodyId,age,
+   gates:ids.map(id=>[id,cut.structures.find(row=>row.id===`structure-${id}`).gateOpen]),
+   deliveredAt:delivered[0].simulationTime,crateId,credit:later.ledger.entries[`deliver:${crateId}`]}));
+ }finally{
   try{await f.close();}finally{
    if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
    ports.port1.close();ports.port2.close();

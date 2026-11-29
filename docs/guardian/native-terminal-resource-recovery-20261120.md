@@ -266,6 +266,10 @@ En NVIDIA Turing, el recorrido de menú de Sabana 714 con el perfil nativo de ca
 
 La compilación de WebGPU Worker con Draw remoto terminó en 47,77 s usando los archivos preparados para el commit. El caso físico cubre un civil en marcha sin portón ni incursión. Quedan por acreditar los Task14 con portones o compañeros activos.
 
+### Task14 y Carry16 con dos portones
+
+El control con Game, WASM y los dos puertos de producción pierde Draw en dos recorridos de la misma cosecha en Desierto. En Task14, a 10,30 s, el portón `structure-1000000` está a un sexto de apertura y `structure-1000001` espera cerrado. En Carry16, a 21,70 s y con la caja en tránsito, ambos portones siguen abiertos. El primer envío de cada sustituto conserva el cuerpo 1, la asignación y los dos motores, con una edad de 0,099999994 s. El fence de recuperación rechaza un dibujo sin cualquiera de los motores y también el paquete completo antes de que se someta. Picking lee los tres relojes presentados. Ambos recorridos reanudan y registran una sola entrega de `crate-1000004` y un abono de 14. Las 32 pruebas dirigidas pasaron con una cola GPU determinista. Quedan la comprobación física con ambos motores y los casos con compañeros activos.
+
 ## Reemplazo terminal durante Action15
 
 En el control de preimagen, el primer trabajador de Sabana ya presentaba Action15 con edad positiva a los 40,00 s. El Draw anterior drenó y liquidó sus callbacks. La autoridad todavía no podía entregar esa acción adquirida al sustituto.

@@ -147,7 +147,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   });
   const peer=latestPeer?.cropGraphics===graphics&&
    (latestPeer.kind!=='animal-crop-strike'||latestPeer.acquiredReference.endTime>resources.worldBoundary.effectiveTime)?latestPeer:null;
-  if((kind==='home-route'||kind==='task-start'||drawFarmGate&&kind==='farm-arrival')&&resources.gates.length)record.gateGroups=resources.gates.map(gate=>{
+  if((kind==='home-route'||kind==='task-start'||kind==='task-consequence'||drawFarmGate&&kind==='farm-arrival')&&resources.gates.length)record.gateGroups=resources.gates.map(gate=>{
    const buffer=graphics.client.device.createBuffer({size:16,usage:72});
    graphics.client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
    graphics.client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch:resources.startTime,
@@ -162,9 +162,14 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   if(farmGroup){
    const groups=new Map(farmGroups);groups.set(reference.actorId,farmGroup);
    packet=await prepareExistingGroup(graphics,[...groups.values()],{clock,nativeWorldBoundary:resources.worldBoundary,nativeFarmArrivalTemplate:reference},options.signal);
-  }else if((kind==='farm-arrival'||kind==='task-start')&&record.gateGroups?.length){
+  }else if((kind==='farm-arrival'||kind==='task-start'||kind==='task-consequence')&&record.gateGroups?.length){
    packet=await prepareExistingGroup(graphics,[graphics.group,...record.gateGroups],
-    {clock,nativeWorldBoundary:resources.worldBoundary,[kind==='task-start'?'nativeTaskStartTemplate':'nativeFarmArrivalTemplate']:reference},options.signal);
+    {clock,nativeWorldBoundary:resources.worldBoundary,
+     [kind==='task-start'?'nativeTaskStartTemplate':kind==='task-consequence'?'nativeTaskConsequenceTemplate':'nativeFarmArrivalTemplate']:reference},options.signal);
+  }else if(kind==='task-settlement'&&reference.sourceCarry.gateIds.length){
+   const carry=records.findLast(item=>item.kind==='task-consequence'&&item.committed);
+   packet=await prepareExistingGroup(graphics,[graphics.group,...(carry?.gateGroups??[])],
+    {clock,nativeWorldBoundary:resources.worldBoundary,nativeTaskSettlementTemplate:reference},options.signal);
   }else if(gateGroups?.length&&(kind==='home-route'||arrival)){
    const groups=arrival?[...gateGroups]:[record.homeGroup??graphics.group,...gateGroups];
    if(peer)groups.push(peer.cropGroup);
@@ -185,12 +190,15 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   snapshot(){return JSON.parse(authority.execute({kind:'snapshot',sequence:++sequence}).snapshot);},
   advance(seconds=.05){return JSON.parse(authority.execute({kind:'advance',sequence:++sequence,seconds,nightFastForward:false,steps:2}).snapshot);},
   async attach(){result.snapshot();await authority.attachNativeIntentControl(sourcePort,controlSession);await authority.attachNativeResourcePreparation(resourcePorts.port1,resourceSession);},
-  async attachRecoveredResources(replacement){
+  async attachRecoveredResources(replacement,{carryGateGroups}={}){
+   const carry=carryGateGroups&&records.findLast(item=>item.kind==='task-consequence'&&item.committed);
+   if(carryGateGroups&&carry?.gateGroups?.length!==carryGateGroups.length)throw Error('Replacement must restore all Carry gate groups');
    const ports=new MessageChannel(),nextEndpoint=openEndpoint(ports.port2),previous=graphics;
    graphics=replacement;
    try{await authority.attachNativeResourcePreparation(ports.port1,resourceSession);}
    catch(error){graphics=previous;nextEndpoint.dispose();ports.port1.close();ports.port2.close();throw error;}
    resourcePorts.port1.close();resourcePorts.port2.close();resourcePorts=ports;endpoint=nextEndpoint;
+   if(carry)carry.gateGroups=carryGateGroups;
   },
   async present(){await flush();await new Promise(resolve=>setImmediate(resolve));await graphics.host.idle();graphics.host.present();await flush();},
   async close(){
