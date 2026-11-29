@@ -503,6 +503,42 @@
     },
     "remaining": "The unforced selector campaign and the fifth night in the same session still require their own evidence. This controlled lag does not qualify presentation cadence."
   },
+  "selectorHiringStartupContrast": {
+    "revision": "1d83d921b0d3fe20186f55848448f0772d49cc75",
+    "scope": "Two fresh Gran Rio 712 runs from the paid selector with the native product profile. The second run waits during the ordinary hiring pause until Draw shows the current publication and startup admission is idle, then submits the same hire. Both runs keep the original authority deadline.",
+    "task14WithoutPreHireWait": {
+      "requestId": 2,
+      "minimumPublication": 245,
+      "rosterStartMs": 3526.0,
+      "rosterEndMs": 8065.225,
+      "captureStartMs": 9754.705,
+      "authorityTimeoutMs": 10015.67,
+      "captureReadyObserved": false,
+      "lastGameElapsed": 13.2,
+      "receipt": "native-gran-rio-menu-712-paid-millet-campaign-arrived-strike-continuous-extended.json",
+      "sha256": "1d4757a5a6eafb2f3d2ea67505130995edbac71da2e7986167ad6ef84995e2ab"
+    },
+    "task14WithPreHireWait": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "requestId": 2,
+      "minimumPublication": 248,
+      "rosterStartMs": 374.875,
+      "rosterEndMs": 2996.895,
+      "captureStartMs": 4188.695,
+      "readyReplyMs": 4310.655,
+      "commitMs": 4366.06,
+      "draw": {"frame": 75, "ticket": 4, "bodyId": 1, "firstAge": 0},
+      "action15Draw": {"frame": 252, "ticket": 6, "bodyId": 1, "firstAge": 0},
+      "firstWaterElapsed": 57.75000000000216,
+      "receipt": "native-gran-rio-menu-712-paid-millet-campaign-arrived-strike-settled-hiring-first-water.json",
+      "sha256": "1f85bbc19ce3f5b571257c46417b2f5e81f8f5d5094933fe69754fd4076bcd93"
+    },
+    "evidenceSHA256": {
+      "qualify-inland-settled-hiring.mjs": "16c6fc6edc721a5ddc511a460c4a2978dbe9dca02bc2bff3de37e37361516528",
+      "native-gran-rio-menu-712-paid-millet-campaign-arrived-strike-settled-hiring-run-config.json": "4d5ca9b8c1f3fdd1182b16c3c6078fd0b76e0c553714e988571fddcd4bc3db44"
+    },
+    "remaining": "Wall times use the producer's request timestamp. The two runs reach different publication floors. The second qualifies the first hire and watering under the controlled startup order. The capture tail of the first run and the full continuous campaign require separate evidence."
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",
