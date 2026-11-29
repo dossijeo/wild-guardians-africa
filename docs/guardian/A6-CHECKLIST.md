@@ -1478,8 +1478,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   retuvo el envío 85 antes de destruir Draw. El primer cuadro del sustituto
   presentó el mismo ticket 9 a t235,42 con los cuerpos 3 y 4. El cuerpo 2
   ya se había retirado. La autoridad completó las dos salidas restantes,
-  confirmó una sola derrota y el sustituto drenó. Quedan otros tipos de
-  relevo en la ruina y la cadencia integrada.
+  confirmó una sola derrota y el sustituto drenó. En la referencia legada
+  con 453 HP, una aproximación se abandona desde la pose del paso anterior
+  con la cuota intacta. Otro animal completa su ataque, falla contra el
+  centro que ya está cayendo y gasta su último golpe. La sonda que relaja
+  la guarda de admisión con 495 HP llega a una aproximación nativa aún
+  adquirida. Su pose WASM está un subpaso por delante de la de Game al
+  derrumbarse el objetivo. Quedan el relevo nativo de esos estados y la
+  cadencia integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

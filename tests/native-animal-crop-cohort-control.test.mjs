@@ -192,6 +192,67 @@ test('a native wave shares the surviving center without sharing bodies or attack
   await assertColdCenterWaiters(t,waitingDisk);
 });
 
+test('a wave collapse preserves an outstanding swing and abandons an approach without spending its quota',async()=>{
+  const state=liveWave();
+  for(const plant of state.plants)plant.alive=false;
+  state.structures[0].hp=453;
+  const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks});
+  const step={kind:'advance',seconds:.10,steps:2,nightFastForward:false},events=[],departures=[];
+  let before,cut,game=state;
+  try{
+    for(let i=0;i<1400;i++){
+      const center=game.structures[0];
+      const command=center.status==='intact'&&center.hp===138?{...step,seconds:.02,steps:1}:step;
+      const result=await run.command(command);
+      const previous=game;
+      game=JSON.parse(result.snapshot);
+      events.push(...result.events);
+      departures.push(...result.presentationJournal.filter(row=>row.kind==='animalGone'));
+      if(game.structures[0].status==='collapsing'&&previous.structures[0].status==='intact'){
+        before=previous;
+        cut=game;
+      }
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      if(result.events.some(row=>row.type==='RaidEnded'))break;
+    }
+    assert(before&&cut);
+    const swing=before.raid.animals.find(row=>row.id==='animal-68');
+    const approach=before.raid.animals.find(row=>row.id==='animal-70');
+    assert.equal(swing.status,'attacking');
+    assert.equal(approach.status,'walking');
+    assert.equal(swing.targetId,'structure-2');
+    assert.equal(approach.targetId,swing.targetId);
+    const stillSwinging=cut.raid.animals.find(row=>row.id===swing.id);
+    assert.deepEqual([stillSwinging.status,stillSwinging.attackId,stillSwinging.hitsRemaining],
+      ['attacking',swing.attackId,swing.hitsRemaining]);
+    const damage=events.filter(row=>row.type==='StructureHit'),collapse=damage.at(-1);
+    assert.equal(collapse.structureHit.previousHp,138);
+    assert.equal(collapse.structureHit.hp,117);
+    assert.equal(collapse.animalId,'animal-69');
+    const outcomes=events.filter(row=>row.type.startsWith('AnimalLogical')&&row.attackId===swing.attackId);
+    assert.equal(outcomes.length,1);
+    const [miss]=outcomes;
+    assert.equal(miss.type,'AnimalLogicalMiss');
+    assert.equal(miss.targetId,swing.targetId);
+    const [abandon]=events.filter(row=>row.type==='AnimalRetreating'&&row.targetId===approach.id);
+    assert.equal(abandon.simulationTime,collapse.simulationTime);
+    assert.equal(abandon.hitsRemaining,approach.hitsRemaining);
+    const departing=cut.raid.animals.find(row=>row.id===approach.id);
+    assert.equal(departing.status,'retreating');
+    assert.deepEqual([departing.x,departing.z,departing.motionPhase],[approach.x,approach.z,approach.motionPhase]);
+    const [leaveSwing]=events.filter(row=>row.type==='AnimalRetreating'&&row.targetId===swing.id);
+    assert.equal(leaveSwing.hitsRemaining,swing.hitsRemaining-1);
+    const ruins=events.filter(row=>row.type==='StructureRuined');
+    assert.equal(ruins.length,1);
+    assert(collapse.simulationTime<miss.simulationTime&&miss.simulationTime<leaveSwing.simulationTime&&
+      leaveSwing.simulationTime<ruins[0].simulationTime);
+    assert.deepEqual(departures.map(row=>row.actorId).sort(),before.raid.animals.map(row=>row.id).sort());
+    assert.equal(events.filter(row=>row.type==='RaidEnded').length,1);
+    assert.equal(game.raid,null);
+    assert.equal(game.structures[0].status,'ruined');
+  }finally{await run.close();}
+});
+
 for(const [name,initialHp,expectedHits,omitPeer] of [
   ['the final blow ruins the shared center while the native wave retains every retreat',558,21,false],
   ['the shared center ruin rejects a frame missing a retreat peer',558,21,true],

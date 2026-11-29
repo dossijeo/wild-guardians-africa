@@ -1322,6 +1322,36 @@
         "shared-ruin-coincident-public.json": "60e4da76def0335cc074bede96bc5b6491aad3f80507a05f81c4420a78435cbb"
       }
     },
+    "collapseWithOutstandingActions": {
+      "scope": "Saved sixth-night Sabana fixture with all crops unavailable. The legacy regression changes the center's starting HP and keeps the original animals, RNG and mechanics. The native diagnostic relaxes only the birth admission budget in a private loader.",
+      "legacyReference": {
+        "initialHp": 453,
+        "collapse": {"at": 146.260000000001, "hitter": "animal-69", "attackId": "attack-174", "previousHp": 138, "hp": 117},
+        "abandonedApproach": {"actor": "animal-70", "at": 146.260000000001, "hitsRemaining": 2, "poseUnchangedFromPreviousTick": true},
+        "committedSwing": {"actor": "animal-68", "attackId": "attack-177", "target": "structure-2", "missAt": 147.2200000000015, "retreatAt": 147.24000000000152, "hitsRemaining": 0},
+        "ruinedAt": 149.46000000000265, "departures": 8, "raidEnded": 1
+      },
+      "nativeBaseline": {
+        "initialHp": 495, "lastConfirmed": 0.09999999999999999,
+        "error": "Native raid wave birth could not reserve every approach"
+      },
+      "nativeDiagnostic": {
+        "live": {"collapseAt": 210.760000000034, "actor": 70, "body": 8, "assignment": 80, "slot": 3, "generation": 15,
+          "gamePose": [-9,25.337999999903303,49.74000000002545], "sampledPose": [-9,25.26199999990328,49.76000000002545], "hitsRemaining": 2},
+        "cold": {"savedAt": 208.800000000033, "collapseAt": 212.16000000003473, "actor": 70, "body": 4, "assignment": 12, "slot": 0, "generation": 3,
+          "gamePose": [-9,29.89799999990563,48.54000000002483], "sampledPose": [-9,29.821999999905593,48.56000000002484], "hitsRemaining": 2},
+        "poseFields": ["x","z","phase"], "routeMode": 2,
+        "error": "Native crop action lost the current game source"
+      },
+      "evidenceSHA256": {
+        "shared-collapse-active-peer-legacy-453.json": "fd7ef29f9252791fd32200b04fe186ed1f9d5a0d081ab0422e6cab19af302d24",
+        "shared-collapse-active-peer-reference-final.tap": "abe2e09d81be65838d331e8f55ecc9691b076f9373b537e5ae700344df729111",
+        "shared-collapse-active-peer-native.json": "f8af5dc4c76a731746834b687ac1c58097c904cb1bbebb328a5940831eb3f560c",
+        "shared-collapse-active-peer-ordered-cut.log": "41304647c235b15d330ece5eb5e2677dca0cc0baa79b7311327ba952211410bf",
+        "shared-collapse-active-peer-public.json": "3c1940df7545e476ffcfc253dc404a1aca937d27201a32fa000e8e54a100173e",
+        "shared-collapse-active-peer-cold-cut.log": "83e15faebaf0e01de341f3ebbeea729931d79e260c926ce395a96a9c7f667e6c"
+      }
+    },
     "terrainProof": "Both otherwise inaccessible stationary center sites are dry. The continuous proof bounds the terrain on the box enclosing each swept disc against the wet-ground threshold. The filtered sector search uses the same native predicate for alternative legs. A separate wet river point still cannot acquire a route.",
     "open": ["Shared collapse while another animal can still attack", "Terminal Draw recovery before the first wave acquisition with another world mutation already acquired", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
     "evidenceSHA256": {
