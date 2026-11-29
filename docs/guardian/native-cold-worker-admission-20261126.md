@@ -128,6 +128,12 @@ Con el HUD compacto de producto, los mismos controles llegaron al centro en el d
 
 Pasaron 178 pruebas de preparación, historial, construcción, ciclo de trabajador, recuperación y continuidad de animales. El build de WebGPU Worker con Draw remoto terminó en 54,24 s. Los controles nuevos se reproducen con `node --test tests/confirmed-timeline-pump.test.js tests/webgpu-settlement-admission.test.js`.
 
+## Selección del perfil en la compilación WebGPU
+
+`VITE_PRESENTATION_BACKEND=webgpu-worker` junto con `VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE=true` selecciona el perfil nativo al crear la autoridad de una partida nueva. La selección se fija antes de su primera publicación. Al cargar una partida, el perfil se obtiene de su checkpoint. El script de prueba solo fija la semilla y observa el estado y los envíos.
+
+En Sabana 714, Edge con NVIDIA Turing abrió una partida desde el selector con el HUD compacto, compró el centro y el cultivo, y contrató a `worker-6` por 40. Task14 se presentó en el dibujo 137 y Action15 en el 272. Ambos primeros envíos usaron el cuerpo 1 del mismo corredor, con edad cero. El riego de `plant-3` se registró una vez, a 61,45 s, y Draw drenó. El navegador usó el servidor de desarrollo de Vite. El build de producción con la misma opción terminó en 54,56 s y pasaron 30 pruebas de perfil y arranque. La selección por defecto y la aceptación del resto de la campaña y de C4 siguen pendientes. [Recibo de NVIDIA](performance/native-build-profile-first-worker-20261129.json).
+
 ## Del menú al segundo turno en una sola sesión
 
 La partida de Sabana 714 continuó con el HUD compacto, el perfil civil explícito y el reloj de Hosted. El trabajador `worker-6` regó `plant-3`, llegó a Home18 y conservó el cuerpo 1 en el dibujo 960. Home19 adquirió el ticket 50 a 294,90 s. Draw presentó la ausencia de su binding en el dibujo 1113 del mismo ticket.

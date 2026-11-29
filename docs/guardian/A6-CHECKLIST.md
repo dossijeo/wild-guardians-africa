@@ -1222,6 +1222,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
 - [ ] **A6-11 — Activación y retirada de duplicados.** Activar clases validadas en
   producto y retirar planners/ejecutores/guardas JS redundantes; conservar solo
   excepciones justificadas y auditar los puntos anteriores antes de cerrar A6.
+  La compilación WebGPU puede seleccionar el perfil nativo para partidas nuevas.
+  El selector de Sabana llegó al primer riego pagado con el HUD compacto, con
+  Task14 y Action15 en el mismo cuerpo y drenaje en NVIDIA. La opción queda
+  explícita mientras se comprueban los demás recorridos y la activación por defecto.
+  [Configuración y alcance](native-cold-worker-admission-20261126.md#selección-del-perfil-en-la-compilación-webgpu).
 
 ## Evidencia y siguiente avance
 

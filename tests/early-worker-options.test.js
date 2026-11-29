@@ -30,6 +30,16 @@ test('a product bootstrap can configure worker authority without QA flags',()=>{
  assert.deepEqual([options.runtimeOptions.maxBatchSteps,options.runtimeOptions.batchWindowSteps,options.runtimeOptions.coalescePublications,options.runtimeOptions.foldViews,options.runtimeOptions.backgroundViews],[16,2,true,true,true]);
 });
 
+test('a fresh native Worker startup carries its profile before the first publication',()=>{
+ const initial={snapshot:'{}',navigationView:{}};
+ const fresh=earlyWorkerOptions({initial,freshNativeWorkerLifecycle:true,hudOnly:true});
+ assert.equal(fresh.clientOptions.nativeWorkerLifecycle,true);
+ assert.equal(fresh.runtimeOptions.startupSuspended,true);
+ assert.equal(Object.hasOwn(initial,'nativeWorkerLifecycle'),false);
+ assert.equal(earlyWorkerOptions({initial}).clientOptions.nativeWorkerLifecycle,undefined);
+ assert.equal(earlyWorkerOptions({initial:{...initial,nativeWorkerLifecycle:true}}).clientOptions.nativeWorkerLifecycle,true);
+});
+
 test('diagnostic overrides preserve legacy publication and trace behaviour',()=>{
  const {clientOptions,runtimeOptions}=earlyWorkerOptions({initial:{},metadataOnlySpatial:true,diagnostics:{legacyPublications:true,viewAck:true,pathTrace:true,doubleDecode:true,guardianOrigin:true,plantDelay:true,structureDelay:true,sharedClips:true,sharedRigs:true,sharedGlb:true,activePoses:true,enabled:true,compactPaused:true,batchSteps:1,causalInput:true,coalesce:true,foldView:true,orderedViews:true}});
  assert.equal(clientOptions.checkpointRaidWaitsOnly,false);assert.equal(clientOptions.compactPresentationPaths,false);assert.equal(clientOptions.incrementalPublications,false);assert.equal(clientOptions.qaGuardianOrigin,true);assert.equal(clientOptions.guardianPlacement,false);assert.equal(clientOptions.qaPlantDelayMs,500);assert.equal(clientOptions.qaStructureDelayMs,500);assert.equal(clientOptions.compactPausedAcks,true);
