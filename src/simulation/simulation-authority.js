@@ -428,14 +428,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    }finally{if(nativeBodies!==bodies)bodies.dispose();}
   }
   let nativeGuardianImpact=null;
-  function interruptNativeGuardianApproach(state,animal){
-   if(state!==game||!nativeBodies||animal.magicHealth<=0||!['entering','walking'].includes(animal.status)||
+  function interruptNativeGuardianMotion(state,animal){
+   if(state!==game||!nativeBodies||animal.magicHealth<=0||
       !nativeShelteredSavannaCropRaid(game,animal)||session.core.wasm.spatial_body_count()!==1||
       !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return false;
-   const route=planner.nativeAnimalCropRouteExecution(animal.id);
-   if(!route||route.bodyId!==nativeBodies.id(animal.id))return false;
-   const interrupted=planner.interruptNativeGuardianApproach(animal,route);
-   if(!interrupted)throw Error('Guardian hit did not release the exact approach');
+   const motion=animal.status==='attacking'?planner.nativeAnimalCropStrikeExecution(animal.id):
+    planner.nativeAnimalCropRouteExecution(animal.id);
+   if(!motion||motion.bodyId!==nativeBodies.id(animal.id)||motion.binding.reference.purpose==='retreat')return false;
+   const interrupted=planner.interruptNativeGuardianMotion(animal,motion);
+   if(!interrupted)throw Error('Guardian hit did not release the acquired animal motion');
    nativeGuardianImpact={animal,interrupted,impact:animal.magicImpact,remaining:animal.hitsRemaining};
    return true;
   }
@@ -461,7 +462,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    nativeGuardianImpact=null;
    return true;
   }
-  nav.interruptNativeGuardianApproach=interruptNativeGuardianApproach;
+  nav.interruptNativeGuardianMotion=interruptNativeGuardianMotion;
   nav.nativeGuardianImpactCurrent=nativeGuardianImpactCurrent;
   nav.resumeNativeGuardianImpact=resumeNativeGuardianImpact;
   function prepareShelteredRaidAttack(event){

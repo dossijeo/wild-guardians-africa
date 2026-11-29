@@ -551,10 +551,10 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     }
     const crop=event.nativeAnimalCrop;
     if(crop)validateCropChange(event,current);
-    const restoredStrikeEnd=current?.issuedCrop?.restore&&event.type==='IntentChanged'&&event.state===5&&
+    const restoredStrikeRetirement=current?.issuedCrop?.restore&&event.type==='IntentChanged'&&event.state===5&&
       !handle&&!revoked&&!crop&&!event.taskId&&event.targetId===current.issuedCrop.targetId&&
-      current.cropBinding&&event.effectiveTime>=current.cropBinding.reference.endTime;
-    if(current&&!assigned&&!revoked&&crop?.kind!==27&&!restoredStrikeEnd)
+      current.cropBinding&&event.effectiveTime>=current.startTime;
+    if(current&&!assigned&&!revoked&&crop?.kind!==27&&!restoredStrikeRetirement)
       throw Error('Native intent transition omitted the active route revocation');
     if(current?.cropStrikeRecord?.lastDrawTime!=null&&event.effectiveTime<current.cropStrikeRecord.lastDrawTime)
       throw Error('Native strike revocation arrived after its submitted time');
@@ -718,7 +718,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     }
     if(homeRequest?.recoveryHit)delete actor.encounterRecovery;
     if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||continuedEncounter||event.pendingAnimalCrop.previousShieldCrop?null:finishedCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
-    if(current?.cropBinding?.reference.kind===27&&(restoredStrikeEnd||revoked&&event.type==='RouteInvalidated')&&
+    if(current?.cropBinding?.reference.kind===27&&(restoredStrikeRetirement||revoked&&event.type==='RouteInvalidated')&&
         event.effectiveTime>=current.cropBinding.reference.endTime){
       const birth=current.actor.raidFlightBirth;
       const home=current.cropBinding.reference.purpose==='center'&&liveCenterFlightHome(birth);
@@ -726,7 +726,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     }else if(!successor&&!(event.type==='IntentChanged'&&actor?.cropRequest&&event.state===5)){
       finishedCrop=null;
     }
-    if(current&&(revoked||restoredStrikeEnd)){
+    if(current&&(revoked||restoredStrikeRetirement)){
       if(movingHomeFlight)current.replacedCivilHome=oldHome;
       if(exhaustion)current.nativeEncounterExhaustion=Object.freeze({...exhaustion,first:Object.freeze({...exhaustion.first})});
       if(shieldStop){current.nativeShieldCropStop=shieldStop;current.nativeShieldCropPolygon=event.nativeShieldCropPolygon;}
@@ -751,7 +751,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       actor.current.issuedCrop=Object.freeze({...crop,...(crop.restore?{restore:actor.cropRequest.restore}:{})});
       if(crop.kind===27)actor.current.cropStrikeRecord={startTime:event.effectiveTime,safeUntil:Infinity,lastDrawTime:null};
     }
-    if(current?.cropStrikeRecord&&(revoked||restoredStrikeEnd)){
+    if(current?.cropStrikeRecord&&(revoked||restoredStrikeRetirement)){
       const strike=current.cropStrikeRecord;
       strike.safeUntil=Math.min(strike.safeUntil,event.effectiveTime);
     }

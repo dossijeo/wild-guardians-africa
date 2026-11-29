@@ -26,7 +26,7 @@ import {Quaternion,Raycaster,Vector3} from 'three';
 // Reconciles only confirmed roster changes; model preparation never mutates
 // simulation state. A pending creation cancelled by a later publication cannot
 // reappear when its resources finally finish loading.
-export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBank,pipelineAdmission=null,resourceRegistry=null,bakedWalk=null,bakedWalkBank=null,bakedRunBank=null,bakedAttackBank=null,bakedWalkSpecies=null,confirmedClock=null,experimentalHistoricalMotion=null,experimentalProvisionalFall=false,provisionalBakedFall=false,loadProvisionalFalls=()=>import('./baked-beast-fallbacks.js').then(m=>m.loadBakedFalls()),onlyActorId=null,walkRetryDelay=5000,historicalDiagnostics=import.meta.env?.DEV===true,onError=()=>{},onBakedWalkError=()=>{},onReady=()=>{},onSelectableChange=()=>{},onNativeCropStrikeRetired=()=>{},onNativeCropApproachInterrupted=()=>{},createAnimal=createWebGpuConfirmedAnimal}={}){
+export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBank,pipelineAdmission=null,resourceRegistry=null,bakedWalk=null,bakedWalkBank=null,bakedRunBank=null,bakedAttackBank=null,bakedWalkSpecies=null,confirmedClock=null,experimentalHistoricalMotion=null,experimentalProvisionalFall=false,provisionalBakedFall=false,loadProvisionalFalls=()=>import('./baked-beast-fallbacks.js').then(m=>m.loadBakedFalls()),onlyActorId=null,walkRetryDelay=5000,historicalDiagnostics=import.meta.env?.DEV===true,onError=()=>{},onBakedWalkError=()=>{},onReady=()=>{},onSelectableChange=()=>{},onNativeCropStrikeRetired=()=>{},onNativeCropInterrupted=()=>{},createAnimal=createWebGpuConfirmedAnimal}={}){
  if(!Number.isFinite(walkRetryDelay)||walkRetryDelay<0||typeof historicalDiagnostics!=='boolean'||typeof provisionalBakedFall!=='boolean'||typeof loadProvisionalFalls!=='function'||resourceRegistry!==null&&typeof resourceRegistry?.adopt!=='function'||!scene||!residency||!state||!assetBank||pipelineAdmission!==null&&typeof pipelineAdmission.prepare!=='function'||bakedWalkBank!==null&&(typeof bakedWalkBank.get!=='function'||!pipelineAdmission)||bakedRunBank!==null&&(typeof bakedRunBank.get!=='function'||!pipelineAdmission)||bakedAttackBank!==null&&(typeof bakedAttackBank.get!=='function'||!pipelineAdmission)||bakedWalkSpecies!==null&&(typeof bakedWalkSpecies!=='string'||!bakedWalkSpecies)||experimentalHistoricalMotion!==null&&(!experimentalHistoricalMotion||!experimentalHistoricalMotion.clock?.motionNode?.isNode||!pipelineAdmission||!bakedWalkBank)||typeof createAnimal!=='function'||typeof onError!=='function'||typeof onBakedWalkError!=='function'||typeof onReady!=='function')throw TypeError('Invalid animal roster');
  const selectedIds=[...(experimentalHistoricalMotion?.actorIds??(experimentalHistoricalMotion?[experimentalHistoricalMotion.actorId]:[]))];if(selectedIds.some(id=>typeof id!=='string'||!id)||new Set(selectedIds).size!==selectedIds.length)throw TypeError('Invalid historical actor selection');
  const motionPool=experimentalHistoricalMotion&&import.meta.env?.VITE_WEBGPU_SHARED_MOTION_POOL==='true'?createConfirmedGpuMotionPool({renderer,clock:experimentalHistoricalMotion.clock}):null,phasePool=experimentalHistoricalMotion&&import.meta.env?.VITE_WEBGPU_SHARED_PHASE_POOL==='true'?createConfirmedGpuPhasePool({renderer,clock:experimentalHistoricalMotion.clock}):null;
@@ -352,7 +352,9 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   }}
   for(const [id,entity] of desired){let entry=entries.get(id);if(entry){const statusChanged=entry.lastStatus!==entity.status;entry.lastStatus=entity.status;entry.entity=entity;
     const proof=entry.cropOwner?.proof,route=proof?.reference,impact=entity.magicImpact;
-    if(route?.kind===26&&route.purpose!=='retreat'&&impact&&entity.magicHealth>0&&
+    const interruptible=route?.kind===26?route.purpose!=='retreat':
+      route?.kind===27&&entity.attackId==='attack-'+proof.attackId&&entity.status==='walking'&&entity.hitApplied===true;
+    if(interruptible&&impact&&entity.magicHealth>0&&
        !entity.targetId&&!entity.reservation&&nativeShelteredSavannaCropRaid(state,entity)&&
        impact.at>=route.worldBoundary.effectiveTime&&impact.at<route.endTime&&
        state.events.some(event=>event.type==='GuardianMagicHit'&&event.targetId===id&&event.species===entity.species&&
@@ -360,7 +362,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
          ['x','y','z'].every(key=>event.presentation[key]===impact.point[key]))){
      entry.guardianInterruption={route,assignmentSequence:proof.assignmentSequence,at:impact.at};
      releaseCropOwner(entry);
-     onNativeCropApproachInterrupted(route);
+     onNativeCropInterrupted(route);
     }
     if(entry.cropOwner?.proof?.reference.kind===27&&(entity.attackId!==('attack-'+entry.cropOwner.proof.attackId)||entity.status!=='attacking'&&entity.hitApplied===true)&&
        state.elapsed>=entry.cropOwner.proof.reference.endTime){

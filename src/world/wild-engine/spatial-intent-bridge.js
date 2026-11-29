@@ -4560,12 +4560,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     return wasm.nav_animal_plan_crop_birth?.(wasm.nav_intent_session(),numericId(animal.id),numericId(target.id),
       numericId(center.id),body,approach.path.length,approach.point.x,approach.point.z,animal.heading??0,animal.motionPhase??0)===1;
   };
-  const interruptNativeGuardianApproach=(animal,route)=>{
-    const {reference,assignmentSequence}=route.binding;
-    const {nativeSession}=reference.worldBoundary;
+  const interruptNativeGuardianMotion=(animal,motion)=>{
+    const {reference,assignmentSequence,attackId}=motion.binding;
+    const {nativeSession,ticket}=reference.worldBoundary;
     const {actorId,bodyId,slot,generation}=reference;
-    const revocation=wasm.nav_animal_guardian_interrupt(nativeSession,actorId,bodyId,slot,generation,assignmentSequence,
-      animal.status==='entering'?1:0);
+    const revocation=reference.kind===27?
+      wasm.nav_animal_guardian_interrupt_strike(nativeSession,actorId,bodyId,ticket,attackId):
+      wasm.nav_animal_guardian_interrupt(nativeSession,actorId,bodyId,slot,generation,assignmentSequence,animal.status==='entering'?1:0);
     return revocation?Object.freeze({session:nativeSession,actor:actorId,body:bodyId,revocation}):null;
   };
   const nativeGuardianApproachCurrent=({session,actor,body,revocation})=>
@@ -4976,7 +4977,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     startNativeTaskSettlementAfterGpuQuiescence,nativeTaskSettlementBinding,nativeTaskSettlementBindings,nativeSettledWorkerExecution,prepareNativeTaskSettlementProposal,captureNativeTaskSettlementProposal,revalidateNativeTaskSettlementProposal,cancelNativeTaskSettlementProposal,
     nativeTaskConsequenceBinding,nativeDeliveryExecution,restoredDeliveryRequestReference,declareRestoredDeliveries,startNativeTaskConsequenceAfterGpuQuiescence,prepareNativeTaskConsequenceProposal,captureNativeTaskConsequenceProposal,revalidateNativeTaskConsequenceProposal,cancelNativeTaskConsequenceProposal,
     projectRouteProgress,processEventBoundary,requestReroute,
-    registerAttackIntent,requestNativeCenterBirth,requestNativeCropBirth,interruptNativeGuardianApproach,nativeGuardianApproachCurrent,
+    registerAttackIntent,requestNativeCenterBirth,requestNativeCropBirth,interruptNativeGuardianMotion,nativeGuardianApproachCurrent,
     requestNativeGuardianApproach,requestNativeCenterAfterCrop,planAttackCrop,planAttackWall,replanAttackRoute,
     planRetreatRoute,planHomeRoute,
     cancelHomeIntent:actorId=>wasm.nav_intent_cancel_home(numericId(actorId))===1,
@@ -6403,8 +6404,8 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
       if(requested)pendingNativeChanges=true;
       return requested;
     },
-    interruptNativeGuardianApproach(animal,route){
-      const interrupted=bridge.interruptNativeGuardianApproach(animal,route);
+    interruptNativeGuardianMotion(animal,motion){
+      const interrupted=bridge.interruptNativeGuardianMotion(animal,motion);
       if(interrupted){pendingNativeChanges=true;pendingAttackRoutes.delete(numericId(animal.id));}
       return interrupted;
     },

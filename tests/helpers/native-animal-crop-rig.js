@@ -14,7 +14,7 @@ import {createBakedWalkTexture} from '../../src/rendering/webgpu-baked-walk.js';
 import {createConfirmedTerrainSupport} from '../../src/rendering/confirmed-terrain-support.js';
 import {createWebGpuTerrainResidency} from '../../src/rendering/webgpu-terrain-residency.js';
 import {createConfirmedHistoricalClock} from '../../src/rendering/confirmed-historical-clock.js';
-export async function originalRig(state,manifest,{contention=null,onNativeCropStrikeRetired,onNativeCropApproachInterrupted}={}){
+export async function originalRig(state,manifest,{contention=null,onNativeCropStrikeRetired,onNativeCropInterrupted}={}){
  const module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??new URL('../../src/world/wild-engine/spatial-savanna.wasm',import.meta.url))),chunks=new Map();
  const session=createSpatialGameSession(module,state,{loaded:()=>chunks,onData:d=>chunks.set(d.cx+','+d.cz,d)});
  const scene=new Scene(),mat=new MeshBasicMaterial(),residency=createWebGpuTerrainResidency({scene,material:mat,waterMaterial:mat}),terrain=createConfirmedTerrainSupport({residency});
@@ -53,7 +53,7 @@ export async function originalRig(state,manifest,{contention=null,onNativeCropSt
    publish();
   },deferRelease(_root,op){op();}},
   renderer={backend:{isWebGPUBackend:true},library:{fromMaterial:()=>new MeshStandardNodeMaterial()}};
- const roster=createWebGpuAnimalRoster({scene,state,onNativeCropStrikeRetired,onNativeCropApproachInterrupted,...(historical?{experimentalHistoricalMotion:{actorIds:[],clock:historical}}:{}),residency,renderer,bakedWalkBank:bank('gpu-walk'),bakedRunBank:bank('gpu-animal-run'),bakedAttackBank:bank('gpu-animal-attack',true),
+ const roster=createWebGpuAnimalRoster({scene,state,onNativeCropStrikeRetired,onNativeCropInterrupted,...(historical?{experimentalHistoricalMotion:{actorIds:[],clock:historical}}:{}),residency,renderer,bakedWalkBank:bank('gpu-walk'),bakedRunBank:bank('gpu-animal-run'),bakedAttackBank:bank('gpu-animal-attack',true),
    assetBank:{async acquire(){return {model,clips:prepareAnimalClips(asset.animations),release(){}};},tick(){},dispose(){}},pipelineAdmission,onError:e=>{throw e;},onBakedWalkError:(_s,e)=>{throw e;}});
  roster.sync();let part=null,age=0,lastProof=null;
  const intact=()=>{for(const [mesh,g,p,n] of original){assert.equal(mesh.geometry,g);assert.equal(g.attributes.position,p);assert.equal(g.attributes.normal,n);}};
