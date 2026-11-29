@@ -406,7 +406,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
 
   // Keep only the immutable identity of the last completed strike. Its route
   // has already been revoked and cannot authorize another draw.
-  let finishedCrop=null,retiredRefuge=null;
+  let finishedCrop=null,retiredRefuge=null,cancelledCrop=null;
   function accept(event){
     if(closed)throw Error('Native route control is closed');
     if(event?.authorityEpoch!==authorityEpoch){counters.oldEpoch++;return false;}
@@ -477,10 +477,26 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(successor?.restoredWorkerImpact)throw Error('Restored worker impact requires a fresh baseline');
     let continuedEncounter=false,continuedFlight=null;
     const birth=event.raidFlightBirth;
+    const guardianRetreat=event.previousGuardianInterrupt!==undefined;
     const centerBirth=successor?.purpose==='center'&&!event.pendingAnimalCrop.previousStrike;
     const cropBirth=successor&&!successor.purpose&&!successor.restore&&
       !event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop;
-    if(birth!==undefined){
+    if(guardianRetreat){
+      const previous=cancelledCrop?.reference;
+      if(!previous||!clock||birth!==undefined||event.previousWorkerEncounter!==undefined||finishedCrop||actors.size||active.size||
+         event.previousGuardianInterrupt!==cancelledCrop.sequence||event.sequence!==cancelledCrop.sequence+1||
+         event.type!=='IntentChanged'||event.state!==6||handle||revoked||event.taskId||event.targetId||
+         !successor||successor.purpose!=='retreat'||successor.restore||successor.actorId!==event.actorId||
+         successor.authorityEpoch!==authorityEpoch||successor.nativeSession!==clock.nativeSession||
+         successor.requestSequence!==event.sequence||event.effectiveTime<=cancelledCrop.at||
+         ['actorId','bodyId','radius'].some(key=>successor[key]!==previous[key])||
+         (previous.kind===27?successor.phase!==previous.phase:
+           successor.phase<previous.phase||successor.phase>cancelledCrop.terminalPhase)||
+         [event.pendingAnimalCrop.previousStrike,event.pendingAnimalCrop.previousShieldCrop,event.nativeAnimalCrop,event.taskRequest,
+          event.actionRequest,event.initialIdleRequest,event.idleStrollRequest,event.homeRequest,event.farmArrivalRequest,
+          event.idleCycle,event.idleCycleNext,event.nativeFarmArrival,event.nativeIdleStroll].some(Boolean))
+        throw Error('Guardian retreat request lacks its cancelled native animal');
+    }else if(birth!==undefined){
       const peer=actors.get(birth?.workerActor),record=peer?.current,home=peer?.pendingHomeRequest;
       const prior=birth?.taskTicket!=null?record?.issuedStart:birth?.strollTicket!=null?record?.issuedStroll:record?.issuedFarmArrival;
       const ticket=birth?.taskTicket??birth?.strollTicket??birth?.farmTicket;
@@ -717,7 +733,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       worker.encounterRecovery={hit:exhaustion.hit,body:exhaustion.workerBody,at:exhaustion.at};
     }
     if(homeRequest?.recoveryHit)delete actor.encounterRecovery;
-    if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||continuedEncounter||event.pendingAnimalCrop.previousShieldCrop?null:finishedCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
+    if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||continuedEncounter||guardianRetreat||event.pendingAnimalCrop.previousShieldCrop?null:finishedCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
+    const cancelledReference=current?.cropBinding?.reference;
+    cancelledCrop=cancelledReference&&cancelledReference.purpose!=='retreat'&&event.state===5&&
+      (restoredStrikeRetirement||revoked&&event.type==='RouteInvalidated')&&event.effectiveTime===clock?.committedThrough&&
+      event.effectiveTime<cancelledReference.endTime?{reference:cancelledReference,sequence:event.sequence,
+       at:event.effectiveTime,terminalPhase:current.issuedCrop.terminal?.phase}:null;
     if(current?.cropBinding?.reference.kind===27&&(restoredStrikeRetirement||revoked&&event.type==='RouteInvalidated')&&
         event.effectiveTime>=current.cropBinding.reference.endTime){
       const birth=current.actor.raidFlightBirth;

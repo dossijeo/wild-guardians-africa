@@ -4,7 +4,7 @@ import {attachNativeSourcePresentation} from './native-source-presentation.js';
 import {createAnimalCropGpuMotion} from './native-gpu-motion.js';
 import {markRemoteAnimalCropNode} from './remote-clock-bindings.js';
 import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transform.js';
-import {centerSurvivesStrikes,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeShelteredSavannaCropRaid,raidStrikeClips} from '../simulation/raids.js';
+import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeShelteredSavannaCropRaid,raidStrikeClips} from '../simulation/raids.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
 import {centerRuinApproachEndpoint,matchesNativeCenterEndpointPose,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile} from '../world/native-worker-route-recovery.js';
 import {createBakedWalkRetry} from './baked-walk-retry.js';
@@ -74,17 +74,25 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
  // Only the single admitted raid body owns a crop program. Pending and
  // speculative preparations have no clock coverage.
  let admittedCrop=null,heldCrop=null;
- const hasNativeCropOwner=()=>!!(admittedCrop||heldCrop);
+ // Rapier owns the parked actor until its Guardian Retreat is ready. There
+ // is no draw lease here, but historical playback must leave the rig alone.
+ function hasNativeCropOwner(){
+  if(admittedCrop||heldCrop)return true;
+  for(const entry of entries.values())if(entry.guardianInterruption?.retreat)return true;
+  return false;
+ }
  const nativeCropReference=()=>admittedCrop?.proof.reference??null;
  function guardianRecoveryExitPending(reference){
-  if(reference.kind!==26||reference.purpose==='retreat')return false;
+  if(reference.kind!==26)return false;
   const id='animal-'+reference.actorId,entry=entries.get(id),record=entry?.guardianInterruption;
   if(!record||entry.entity?.magicImpact?.at!==record.at||poses.get(id)?.visualTransition!=='recovery-exit')return false;
   const old=record.route,next=reference.worldBoundary,previous=old.worldBoundary,entity=entry.entity;
+  const retreat=reference.purpose==='retreat',exit=entity.exit??entity.spawn;
+  if(retreat!==record.retreat||(retreat?(!guardianRetreatWitness(state,entity)||exit?.x!==reference.targetX||exit?.z!==reference.targetZ):
+    entity.targetId!==(reference.purpose==='center'?'structure-':'plant-')+reference.targetId))return false;
   return reference.bodyId===old.bodyId&&next.nativeSession===previous.nativeSession&&next.authorityEpoch===previous.authorityEpoch&&
    next.ticket>previous.ticket&&next.effectiveTime>=record.at&&reference.requestSequence>record.assignmentSequence&&
    (reference.slot!==old.slot||reference.generation!==old.generation)&&
-   entity.targetId===(reference.purpose==='center'?'structure-':'plant-')+reference.targetId&&
    entity.x===reference.x&&entity.z===reference.z&&(entity.motionPhase??0)===reference.phase&&
    (entity.heading??0)===reference.yaw;
  }
@@ -352,15 +360,16 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   }}
   for(const [id,entity] of desired){let entry=entries.get(id);if(entry){const statusChanged=entry.lastStatus!==entity.status;entry.lastStatus=entity.status;entry.entity=entity;
     const proof=entry.cropOwner?.proof,route=proof?.reference,impact=entity.magicImpact;
+    const retreat=!!route&&entity.magicHealth===0&&guardianRetreatWitness(state,entity);
     const interruptible=route?.kind===26?route.purpose!=='retreat':
-      route?.kind===27&&entity.attackId==='attack-'+proof.attackId&&entity.status==='walking'&&entity.hitApplied===true;
-    if(interruptible&&impact&&entity.magicHealth>0&&
+      route?.kind===27&&entity.attackId==='attack-'+proof.attackId&&(entity.status==='walking'||retreat)&&entity.hitApplied===true;
+    if(interruptible&&impact&&(entity.magicHealth>0||retreat)&&
        !entity.targetId&&!entity.reservation&&nativeShelteredSavannaCropRaid(state,entity)&&
        impact.at>=route.worldBoundary.effectiveTime&&impact.at<route.endTime&&
        state.events.some(event=>event.type==='GuardianMagicHit'&&event.targetId===id&&event.species===entity.species&&
          event.simulationTime===impact.at&&event.health===impact.health&&event.presentation?.cueAt===impact.impactAt&&
          ['x','y','z'].every(key=>event.presentation[key]===impact.point[key]))){
-     entry.guardianInterruption={route,assignmentSequence:proof.assignmentSequence,at:impact.at};
+     entry.guardianInterruption={route,assignmentSequence:proof.assignmentSequence,at:impact.at,retreat};
      releaseCropOwner(entry);
      onNativeCropInterrupted(route);
     }

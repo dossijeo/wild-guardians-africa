@@ -317,7 +317,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     normalizeNativeIntentRestoration(state,wasm);
     closeControlObservers('native-reset');
     wasm.nav_intent_reset();sequence=0;lastIntentSequence=0;
-    shieldCropRequest=null;issuedShieldCropStop=null;
+    shieldCropRequest=null;issuedShieldCropStop=null;guardianRetreatRequest=null;
     initialized=true;owningState=state;restoredWallRepairs=captureRestoredWallRepairs(state,epoch());
     try{
       syncBoundaryTime();
@@ -629,6 +629,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   };
   const releasePlantingSite=(reservationId,{committed=false}={})=>
     wasm.nav_intent_release_planting_site(reservationId,committed?1:0)===1;
+  let guardianRetreatRequest=null;
   const readIntentChanges=after=>{
     const count=wasm.nav_intent_change_count();
     if(!count)return [];
@@ -671,10 +672,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
           hit:q.hit,spawn:raidFlight.event,from:q.from,at:q.at,x:q.x,z:q.z,yaw:q.yaw,phase:q.phase,first:q.first,exit:q.exit}:null;
       const encounterRetreat=q?.confirmed&&pendingCrop?.purpose==='retreat'&&pendingCrop.requestSequence===q.retreatRequest&&
         pendingCrop.actorId===q.animal&&pendingCrop.bodyId===q.animalBody;
+      const guardianRetreat=pendingCrop?.purpose==='retreat'&&guardianRetreatRequest?.sequence===data[at+8]&&
+        pendingCrop.requestSequence===guardianRetreatRequest.sequence&&pendingCrop.actorId===guardianRetreatRequest.source.actor&&
+        pendingCrop.bodyId===guardianRetreatRequest.source.body;
       const shelteredCropBirth=pendingCrop&&!pendingCrop.purpose&&!pendingCrop.previousStrike&&
         (nativeDesertIntroductoryRaid(owningState,owningState.raid?.animals[0])||
          nativeShelteredSavannaCropRaid(owningState,owningState.raid?.animals[0]));
       return {...(exhausted?{nativeEncounterExhaustion:exhausted}:{}),
+        ...(guardianRetreat?{pendingAnimalCrop:pendingCrop,previousGuardianInterrupt:guardianRetreatRequest.source.revocation}:{}),
         ...(encounterRetreat?{pendingAnimalCrop:pendingCrop,previousWorkerEncounter:q.hit}:{}),...(strollFlightSequence?{strollFlightSequence}:{}),...(initialIdleFlightSequence?{initialIdleFlightSequence}:{}),...(repairFlightSequence?{repairFlightSequence}:{}),...(shieldCropStop?{nativeShieldCropStop:shieldCropStop,nativeShieldCropPolygon:shieldCropStop.polygonId}:{}),...((pendingCrop?.previousStrike||pendingCrop?.previousShieldCrop||pendingCrop?.purpose==='center'||birth||shelteredCropBirth)&&pendingCrop.requestSequence===data[at+8]?
         {pendingAnimalCrop:pendingCrop,...(birth?{raidFlightBirth:birth}:{})}:{}),...(crop?{nativeAnimalCrop:crop}:{}),actorId:data[at],state:data[at+1],taskId:data[at+2]||null,
         targetId:data[at+3]||null,routeHandle:data[at+6]?
@@ -4564,10 +4569,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const {reference,assignmentSequence,attackId}=motion.binding;
     const {nativeSession,ticket}=reference.worldBoundary;
     const {actorId,bodyId,slot,generation}=reference;
+    const exit=animal.magicHealth===0?(animal.exit??animal.spawn):null;
+    if(animal.magicHealth===0&&(!Number.isFinite(exit?.x)||!Number.isFinite(exit?.z)))return null;
+    const successor=[exit?1:0,exit?.x??0,exit?.z??0];
     const revocation=reference.kind===27?
-      wasm.nav_animal_guardian_interrupt_strike(nativeSession,actorId,bodyId,ticket,attackId):
-      wasm.nav_animal_guardian_interrupt(nativeSession,actorId,bodyId,slot,generation,assignmentSequence,animal.status==='entering'?1:0);
-    return revocation?Object.freeze({session:nativeSession,actor:actorId,body:bodyId,revocation}):null;
+      wasm.nav_animal_guardian_interrupt_strike(nativeSession,actorId,bodyId,ticket,attackId,...successor):
+      wasm.nav_animal_guardian_interrupt(nativeSession,actorId,bodyId,slot,generation,assignmentSequence,animal.status==='entering'?1:0,...successor);
+    return revocation?Object.freeze({session:nativeSession,actor:actorId,body:bodyId,revocation,retreat:!!exit}):null;
   };
   const nativeGuardianApproachCurrent=({session,actor,body,revocation})=>
     wasm.nav_animal_guardian_interrupt_current(session,actor,body,revocation)===1;
@@ -4580,6 +4588,22 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     writeAttackRouteInput(animal,approach.path);
     return wasm.nav_animal_plan_guardian_approach(source.session,source.actor,source.body,source.revocation,numericId(target.id),
       numericId(center.id),approach.path.length,approach.point.x,approach.point.z,animal.heading,animal.motionPhase)===1;
+  };
+  const requestNativeGuardianRetreat=(state,animal,source)=>{
+    const exit=nativeRetreatSubject(state,animal);
+    if(state!==owningState||!source.retreat||!exit||numericId(animal.id)!==source.actor||
+       !nativeGuardianApproachCurrent(source))throw Error('Guardian retreat lost its recovered body');
+    session.actorSectorRevision({worker:false,species:animal.species});
+    syncBoundaryTime();
+    const status=wasm.nav_animal_plan_guardian_retreat(source.session,source.actor,source.body,source.revocation,
+      exit.x,exit.z,animal.heading,animal.motionPhase);
+    if(status===3||status===0)return status===3?'unknown':'blocked';
+    if(status!==1)throw Error('Guardian retreat changed its recorded exit');
+    const request=nativeAnimalCropState(animal.id);
+    if(request?.mode!==1||!request.retreat||request.body!==source.body||request.requestSequence!==source.revocation+1)
+      throw Error('Guardian retreat lost its native request');
+    guardianRetreatRequest={sequence:request.requestSequence,source};
+    return 'pending';
   };
   const registerAttackIntent=(state,animal,target,path)=>{
     if(!initialized||!state.raid||animal.targetId!==target.id||
@@ -4977,7 +5001,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     startNativeTaskSettlementAfterGpuQuiescence,nativeTaskSettlementBinding,nativeTaskSettlementBindings,nativeSettledWorkerExecution,prepareNativeTaskSettlementProposal,captureNativeTaskSettlementProposal,revalidateNativeTaskSettlementProposal,cancelNativeTaskSettlementProposal,
     nativeTaskConsequenceBinding,nativeDeliveryExecution,restoredDeliveryRequestReference,declareRestoredDeliveries,startNativeTaskConsequenceAfterGpuQuiescence,prepareNativeTaskConsequenceProposal,captureNativeTaskConsequenceProposal,revalidateNativeTaskConsequenceProposal,cancelNativeTaskConsequenceProposal,
     projectRouteProgress,processEventBoundary,requestReroute,
-    registerAttackIntent,requestNativeCenterBirth,requestNativeCropBirth,interruptNativeGuardianMotion,nativeGuardianApproachCurrent,
+    registerAttackIntent,requestNativeCenterBirth,requestNativeCropBirth,interruptNativeGuardianMotion,nativeGuardianApproachCurrent,requestNativeGuardianRetreat,
     requestNativeGuardianApproach,requestNativeCenterAfterCrop,planAttackCrop,planAttackWall,replanAttackRoute,
     planRetreatRoute,planHomeRoute,
     cancelHomeIntent:actorId=>wasm.nav_intent_cancel_home(numericId(actorId))===1,
@@ -6410,6 +6434,12 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
       return interrupted;
     },
     nativeGuardianApproachCurrent:bridge.nativeGuardianApproachCurrent,
+    requestNativeGuardianRetreat(state,animal,source){
+      if(pendingWorldEvents.length)flushWorldEvents();
+      const result=bridge.requestNativeGuardianRetreat(state,animal,source);
+      if(result==='pending')pendingNativeChanges=true;
+      return result;
+    },
     requestNativeGuardianApproach(state,animal,selection,source){
       const requested=bridge.requestNativeGuardianApproach(state,animal,selection,source);
       if(requested)pendingNativeChanges=true;

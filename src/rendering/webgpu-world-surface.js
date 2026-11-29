@@ -667,7 +667,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    // A request can arrive before its source publication. Keep the pump free
    // to commit that source, without lending the roster to another interval.
    const prepare=async sequence=>{
-    if(kind===26&&resources.reference.purpose!=='retreat'){
+    if(kind===26){
      const floor=Math.max(sequence??-1,options.minSequence??-1);
      const signal=options.signal??new AbortController().signal;
      // Rapier still owns the displayed exit pose. Let ordinary publications

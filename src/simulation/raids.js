@@ -776,6 +776,7 @@ export function interruptAnimalAttack(s,a,nav) {
  if(!interrupted&&a.status==='attacking')nav?.intentTaskPlanner?.finishAttackIntent(a.id);
  release(s,a,interrupted?null:nav);a.destinationId=null;a.hitApplied=true;a.attackRemaining=0;
  if(a.status==='attacking')a.status='walking';
+ return !!interrupted;
 }
 export function retreatAnimal(s,a,reason='magic',nav={}) {
  release(s,a,nav);a.hitApplied=true;a.attackRemaining=0;beginRetreat(s,a,nav,reason);
@@ -947,8 +948,18 @@ export function nativeCenterPresentationActor(state,animal){
    worker?.status==='fleeing'&&['native-home','pending-raid-flight-resources'].includes(worker.nativeRouteAdmission)&&
    nativeCenterAttackCohort(state,worker);
 }
+export function guardianRetreatWitness(state,animal){
+ const impact=animal.magicImpact;
+ return animal.status==='retreating'&&animal.magicHealth===0&&impact?.health===0&&Number.isFinite(impact.impactAt)&&impact.point&&animal.hitApplied===true&&
+  !animal.targetId&&!animal.reservation&&state.events.some(event=>event.type==='GuardianMagicHit'&&
+   event.targetId===animal.id&&event.species===animal.species&&event.simulationTime===impact.at&&event.health===0&&
+   event.presentation?.cueAt===impact.impactAt&&['x','y','z'].every(key=>event.presentation[key]===impact.point[key]))&&
+  state.events.some(event=>event.type==='AnimalRetreating'&&event.targetId===animal.id&&event.species===animal.species&&
+   event.simulationTime===impact.at&&event.reason==='magic-resilience-exhausted'&&event.hitsRemaining===animal.hitsRemaining);
+}
 export function nativeRetreatBudgetAllowed(state,animal){
- return animal.hitsRemaining===0||nativeCenterPresentationActor(state,animal)&&centerCollapseRetreatWitness(state,animal);
+ return animal.hitsRemaining===0||nativeShelteredSavannaCropRaid(state,animal)&&guardianRetreatWitness(state,animal)||
+  nativeCenterPresentationActor(state,animal)&&centerCollapseRetreatWitness(state,animal);
 }
 function centerCollapseRetreatWitness(state,animal){
  if(!animal.hitApplied||!animal.attackId||animal.targetId||animal.reservation||animal.hitsRemaining<=0)return false;

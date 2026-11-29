@@ -124,6 +124,16 @@ test('a submitted crop ticket leaves queued pre-roll to the confirmed stream',()
  assert.equal(group.start(cached),false);
  terrainReady=true;assert.equal(pump.advance(),1);assert.equal(applied,1);
  assert.equal(current.sequence,124);assert.equal(clock.elapsed,end);
- lease=null;assert(group.certify(preview,{sequence:123,lastElapsed:start,closed:false}));
+ lease=null;
+ const source={sequence:123,lastElapsed:start,closed:false};
+ const certified=group.certify(preview,source);assert(certified);
+ // A Guardian impact may take the rig between certification and start,
+ // with no valid native draw lease until it finishes in Rapier.
+ actor.hasNativeCropOwner=()=>true;
+ assert.equal(group.canStart(certified),false);
+ assert.equal(group.start(certified),false);
+ assert.equal(group.certify(preview,source),null);
+ actor.hasNativeCropOwner=()=>false;
+ assert(group.certify(preview,source));
  pump.dispose();
 });

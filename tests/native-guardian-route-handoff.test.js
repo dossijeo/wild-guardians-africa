@@ -1,4 +1,5 @@
 import {createConfirmedTimelinePump} from '../src/rendering/confirmed-timeline-pump.js';
+import {createConfirmedHistoricalMotionGroup} from '../src/rendering/confirmed-historical-motion-group.js';
 import {copyNativeAnimalCropProposal,sameNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
 
@@ -154,6 +155,127 @@ for(const posture of ['entering','walking','attacking'])test(`Guardian impact ha
   assert.deepEqual(f.faults,[]);
   assert.deepEqual(f.host.inspect().errors,[]);
  }finally{outstanding?.catch(()=>{});surface.close();rig?.close();await f.close();}
+});
+
+test('Guardian exhaustion leaves through the native Retreat without spending the remaining attack budget',async()=>{
+ const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
+ const options=savedNativeAuthorityOptions(source),events=new Map(),acquired=[];
+ const manifest={epoch:'sheltered-guardian-exhaustion',chunks:options.chunkKeys.map(key=>{
+  const [cx,cz]=key.split(',').map(Number);return {cx,cz,revision:1};
+ })};
+ let state=deserialize(source),rig,poses=new Map(),retreatReady,releaseReady;
+ const surface=surfaceControl({getRig:()=>rig,getBoundary:()=>f.host.inspect().nativeRouteFrame.worldBoundary,
+  async prepare(resources){
+   assert(!poses.has('animal-'+resources.reference.actorId));
+   rig??=await originalRig(state,manifest,{onNativeCropInterrupted:surface.interrupt});
+   await rig.prepare(resources);
+  },readiness(){}
+ });
+ const f=await nativeProductionAuthority(state,{...options,getTerrainManifest:()=>manifest,
+  onPrepare(record,opts){return surface.prepare(record.resources,26,opts);},
+  onReady(record){if(record.resources.reference.purpose==='retreat'){
+   retreatReady=record;
+   return new Promise(resolve=>{releaseReady=resolve;});
+  }},
+  onCommit(_record,data){
+   const proof=data.nativeAnimalCropRouteBinding;
+   rig.commit(proof,data);acquired.push(proof);
+  }
+ });
+ function publish(reply){
+  state=JSON.parse(reply.snapshot);
+  for(const event of reply.events)events.set(event.id,event);
+  poses=confirmedAnimalPoses(reply,state);rig?.setPoses(poses);rig?.update(structuredClone(state));
+  surface.publish(reply.sequence);
+ }
+ async function advance(){
+  const reply=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+  for(const key of reply.residency?.missing??[])f.command({kind:'addChunk',key});
+  publish(reply);await f.present();
+ }
+ const fetchAsset=async path=>new Response(readFileSync(new URL('../public'+path,import.meta.url)));
+ async function withLocalAssets(action){
+  const original=globalThis.fetch;
+  try{globalThis.fetch=fetchAsset;return await action();}finally{globalThis.fetch=original;}
+ }
+ async function cast(id){
+  const animal=state.raid.animals[0],current=f.command({kind:'snapshot'});
+  const command={kind:'castAttack',id,targetId:animal.id,x:animal.x,z:animal.z};
+  await withLocalAssets(()=>f.authority.prepareBeastAttack({...command,sequence:current.sequence+1}));
+  const reply=f.command(command);assert.equal(reply.value,true,reply.rejection);publish(reply);
+  return reply;
+ }
+ async function drawWithoutAnimal(worldBoundary){
+  await f.present();
+  const at=state.elapsed,sent=f.frame(0,{nativeWorldBoundary:worldBoundary,
+   clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}});
+  await f.present();await sent;assert.deepEqual(f.host.inspect().nativeRouteFrame.bindings,[]);
+ }
+ try{
+  await withLocalAssets(async()=>f.authority.enableBeastPhysics(undefined,{allowEmpty:true,structureTemplates:await loadAuthoredCenterTemplates(state)}));
+  for(let step=0;step<500&&!(acquired.length&&state.raid?.animals[0].status==='walking');step++)await advance();
+  const animal=state.raid.animals[0],budget=animal.hitsRemaining;
+  assert.equal(animal.status,'walking');assert.equal(budget,3);assert.equal(acquired.length,1);
+  await cast('guardian-first-real-dose');
+  assert.equal(state.raid.animals[0].magicHealth,28);
+  await drawWithoutAnimal(acquired[0].reference.worldBoundary);
+  for(let step=0;step<500&&!(acquired[1]&&state.elapsed>acquired[1].reference.worldBoundary.effectiveTime+.15);step++)await advance();
+  const before=state.raid.animals[0],prior=acquired[1].reference;
+  assert.equal(before.status,'walking');assert.equal(before.hitsRemaining,budget);
+  const hit=await cast('guardian-exhausts-resistance'),after=state.raid.animals[0];
+  assert.equal(hit.saveAvailable,false);
+  assert.deepEqual(hit.events.map(event=>event.type),['GuardianMagicHit','AnimalRetreating','SpellActivated']);
+  assert.equal(hit.events[1].reason,'magic-resilience-exhausted');
+  assert.equal(after.magicHealth,0);assert.equal(after.hitsRemaining,budget);
+  assert.equal(after.status,'retreating');assert.equal(after.targetId,null);
+  assert.equal(rig.nativeCropLease(),null);
+  const historical=createConfirmedHistoricalMotionGroup({animals:rig,getSupport:()=>null,diagnostics:true});
+  assert.equal(historical.hasNativeCropOwner(),true);
+  assert.equal(historical.certify(null,null),null);
+  assert.equal(historical.lastRejection().reason,'animal-native-crop-owner');
+  await drawWithoutAnimal(prior.worldBoundary);
+  let ragdoll=false,checkedPending=false;
+  for(let step=0;step<500&&!retreatReady;step++){
+   await advance();
+   if(poses.get(animal.id)?.active&&poses.get(animal.id).visualTransition!=='recovery-exit')ragdoll=true;
+   const reference=f.records.at(-1)?.resources.reference;
+   if(surface.waiting()&&reference?.purpose==='retreat'&&rig.guardianRecoveryExitPending(reference)){
+    assert.equal(poses.get(animal.id).visualTransition,'recovery-exit');
+    assert.equal(rig.guardianRecoveryExitPending({...reference,targetX:reference.targetX+1}),false);
+    assert.equal(rig.guardianRecoveryExitPending({...reference,generation:prior.generation}),false);
+    checkedPending=true;
+   }
+  }
+  assert.equal(ragdoll,true);assert.equal(checkedPending,true);assert(retreatReady);
+  const {reference,rows}=retreatReady.resources;
+  assert.equal(reference.purpose,'retreat');assert.equal(reference.kind,26);
+  assert.equal(reference.bodyId,prior.bodyId);assert.equal(reference.actorId,prior.actorId);
+  assert.notEqual(reference.generation,prior.generation);
+  assert.deepEqual([reference.targetX,reference.targetZ],[after.exit.x,after.exit.z]);
+  const origin=[reference.x,reference.z,reference.yaw,reference.phase];
+  assert.deepEqual([rows[1],rows[2],rows[4]],[reference.x,reference.z,reference.phase]);
+  for(let step=0;step<3;step++)await advance();
+  const held=state.raid.animals[0];
+  assert.deepEqual([held.x,held.z,held.heading,held.motionPhase],origin);
+  assert.equal(held.motionPhase,after.motionPhase);
+  assert.equal(held.hitsRemaining,budget);assert.equal(acquired.length,2);
+  releaseReady();
+  await untilProduction(f,()=>retreatReady.committed&&f.host.inspect().nativeRouteFrame?.bindings.some(binding=>
+   binding.nativeAnimalCrop?.purpose==='retreat'));
+  const first=f.host.inspect().nativeRouteFrame.bindings.filter(binding=>binding.nativeAnimalCrop?.purpose==='retreat');
+  assert(first.length>0);assert(first.every(binding=>binding.relativeTime===0));
+  for(let step=0;step<1400&&state.raid;step++)await advance();
+  assert.equal(state.raid,null);
+  await drawWithoutAnimal(acquired[2].reference.worldBoundary);
+  assert.equal(historical.hasNativeCropOwner(),false);
+  assert.deepEqual(acquired.map(item=>item.reference.purpose),[undefined,undefined,'retreat']);
+  const types=[...events.values()].map(event=>event.type);
+  assert.equal(types.filter(type=>type==='AnimalRetreating').length,1);
+  assert.equal(types.filter(type=>type==='RaidEnded').length,1);
+  assert.equal(types.filter(type=>type==='GuardianMagicHit').length,2);
+  assert(!types.some(type=>type==='AnimalLogicalHit'||type==='AnimalLogicalMiss'));
+  assert.deepEqual(f.faults,[]);assert.deepEqual(f.host.inspect().errors,[]);
+ }finally{releaseReady?.();surface.close();rig?.close();await f.close();}
 });
 
 test('Guardian cancels a disk-restored strike without issuing its completed-strike receipt',async()=>{

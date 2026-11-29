@@ -429,7 +429,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   let nativeGuardianImpact=null;
   function interruptNativeGuardianMotion(state,animal){
-   if(state!==game||!nativeBodies||animal.magicHealth<=0||
+   if(state!==game||!nativeBodies||
       !nativeShelteredSavannaCropRaid(game,animal)||session.core.wasm.spatial_body_count()!==1||
       !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return false;
    const motion=animal.status==='attacking'?planner.nativeAnimalCropStrikeExecution(animal.id):
@@ -444,21 +444,38 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const record=nativeGuardianImpact,animal=state.raid?.animals[0];
    return state===game&&!!record&&animal===record.animal&&nativeShelteredSavannaCropRaid(game,animal)&&
     animal.magicImpact===record.impact&&animal.targetId===null&&animal.reservation===null&&animal.hitsRemaining===record.remaining&&
+    (record.interrupted.retreat?animal.magicHealth===0&&animal.status==='retreating':animal.magicHealth>0)&&
     nativeBodies.id(animal.id)===record.interrupted.body&&physics?.supports(animal.id)&&
     planner.nativeGuardianApproachCurrent(record.interrupted)&&game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id));
   }
   function resumeNativeGuardianImpact(state,animal){
-   if(nativeGuardianImpact?.animal!==animal)return false;
-   if(!nativeGuardianImpactCurrent(state)||animal.magicDown||animal.recovery||!['entering','walking'].includes(animal.status))
+   const record=nativeGuardianImpact;
+   if(record?.animal!==animal)return false;
+   if(!nativeGuardianImpactCurrent(state)||animal.magicDown||animal.recovery||
+      !record.interrupted.retreat&&!['entering','walking'].includes(animal.status))
     throw Error('Invalid current Guardian impact owner');
-   const selected=targetFor(game,animal,nav);
-   if(!selected?.target||selected.unknown)return true;
-   if(selected.native||selected.shieldId||!selected.approach.path?.length)throw Error('Guardian exit needs a certified route');
+   const selected=record.interrupted.retreat?null:targetFor(game,animal,nav);
+   if(!record.interrupted.retreat){
+    if(!selected?.target||selected.unknown)return true;
+    if(selected.native||selected.shieldId||!selected.approach.path?.length)throw Error('Guardian exit needs a certified route');
+   }
+   const exit=record.interrupted.retreat?nativeRetreatSubject(game,animal):null;
+   const sectors=exit?(nav.spatialSectorRevision?.(animal.radius,false)??0):0;
+   if(exit&&record.blocked?.sectors===sectors&&record.blocked.topology===nav.version)return true;
    const body=nativeBodies.publish(animal.id,{x:animal.x,z:animal.z,radius:animal.radius,kind:1,flags:1});
-   if(body!==nativeGuardianImpact.interrupted.body||
-      !planner.requestNativeGuardianApproach(game,animal,selected,nativeGuardianImpact.interrupted))
-    throw Error('Guardian exit could not declare the native successor');
-   assignRaidTarget(game,animal,{...selected,approach:{point:selected.approach.point,path:null}},nav);
+   if(body!==record.interrupted.body)throw Error('Guardian exit changed its native body');
+   if(record.interrupted.retreat){
+    const result=planner.requestNativeGuardianRetreat(game,animal,record.interrupted);
+    if(result!=='pending'){
+     record.blocked={sectors,topology:nav.version};
+     if(result==='unknown')nav.requestRaidConnectivity?.(animal,exit,animal.radius);
+     return true;
+    }
+   }else{
+    if(!planner.requestNativeGuardianApproach(game,animal,selected,record.interrupted))
+     throw Error('Guardian exit could not declare the native successor');
+    assignRaidTarget(game,animal,{...selected,approach:{point:selected.approach.point,path:null}},nav);
+   }
    nativeGuardianImpact=null;
    return true;
   }

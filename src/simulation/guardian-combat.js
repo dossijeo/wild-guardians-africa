@@ -15,11 +15,11 @@ export function applyGuardianAttack(state,animal,{nav,origin,contact,ground=0}={
  animal.magicHealth=Math.max(0,(animal.magicHealth??profile.resilience)-ATTACK.damage);
  animal.magicImpact={at:state.elapsed,impactAt:state.elapsed+GUARDIAN_ATTACK_TIMING.impact,point:{...at},direction,intensity:1,ground,health:animal.magicHealth,origin:{...from}};
  // The interruption validates the acquired motion at the pre-stun boundary.
- interruptAnimalAttack(state,animal,nav);
+ const interrupted=interruptAnimalAttack(state,animal,nav);
  // Even resistant species must stay at the selected contact through flight.
  // Their configured stun can be shorter than the shared presentation marker.
  animal.magicStunUntil=state.elapsed+Math.max(profile.stun,GUARDIAN_ATTACK_TIMING.impact);
  emit(state,'GuardianMagicHit',{targetId:animal.id,species:animal.species,damage:ATTACK.damage,health:animal.magicHealth,presentation:{x:at.x,y:at.y,z:at.z,elapsed:state.elapsed,cueAt:animal.magicImpact.impactAt,direction,origin:{...from}}});
- if(animal.magicHealth===0)retreatAnimal(state,animal,'magic-resilience-exhausted',nav);
+ if(animal.magicHealth===0)retreatAnimal(state,animal,'magic-resilience-exhausted',interrupted?undefined:nav);
  return animal.magicImpact;
 }

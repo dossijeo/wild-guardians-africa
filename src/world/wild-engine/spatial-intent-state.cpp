@@ -581,6 +581,7 @@ struct GuardianApproachInterrupt {
   uint64_t actor,body,revocation;
   double phase,radius;
   bool entering;
+  std::optional<std::array<double,2>> exit;
 };
 
 // Disposable first-impact experiment. No qualification or generated artefact in the product.
@@ -4231,14 +4232,18 @@ static bool guardianInterruptBoundary(const IntentState& s,double session){
     s.causalClock&&s.clockThrough==s.effectiveTime&&s.clockIntentSequence==s.intentSequence&&
     s.activeIntents.size()==1&&spatial_body_count()==1;
 }
-static double retainGuardianInterruption(IntentState& s,uint64_t actor,uint64_t body,double phase,double radius,bool entering){
+static double retainGuardianInterruption(IntentState& s,uint64_t actor,uint64_t body,double phase,double radius,bool entering,
+                                            double retreat,double exitX,double exitZ){
+  if((retreat!=0&&retreat!=1)||(retreat==1&&(!coordinate(exitX)||!coordinate(exitZ))))return 0;
+  std::optional<std::array<double,2>> exit;
+  if(retreat==1)exit=std::array<double,2>{exitX,exitZ};
   releaseIntent(s,actor,PlanningState::Cancelled);
   s.activeIntents.erase(actor);
-  s.guardianApproachInterrupt=GuardianApproachInterrupt{actor,body,s.intentSequence,phase,radius,entering};
+  s.guardianApproachInterrupt=GuardianApproachInterrupt{actor,body,s.intentSequence,phase,radius,entering,exit};
   return double(s.intentSequence);
 }
 EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt(double session,double actor,double body,double slot,
-    double generation,double assignment,double entering){
+    double generation,double assignment,double entering,double retreat,double exitX,double exitZ){
   auto& s=state();
   if(!integer(actor)||!integer(body)||!integer(slot,true)||!integer(generation)||!integer(assignment)||
      (entering!=0&&entering!=1)||!guardianInterruptBoundary(s,session)||slot>=s.routeSlots.size())return 0;
@@ -4251,9 +4256,11 @@ EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt(double session,double 
      intent.generation!=generation||!binding||binding->assignmentSequence!=assignment||
      !route.hasExecution||route.executionPose[6]!=0||route.executionPose[15]!=entering||
      !executionBindingCoherent(s,uint64_t(body),uint32_t(slot)))return 0;
-  return retainGuardianInterruption(s,uint64_t(actor),uint64_t(body),route.executionPose[3],binding->source->radius,entering==1);
+  return retainGuardianInterruption(s,uint64_t(actor),uint64_t(body),route.executionPose[3],binding->source->radius,
+    entering==1,retreat,exitX,exitZ);
 }
-EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_strike(double session,double actor,double body,double ticket,double attack){
+EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_strike(double session,double actor,double body,double ticket,double attack,
+    double retreat,double exitX,double exitZ){
   auto& s=state();
   if(!integer(actor)||!integer(body)||!integer(ticket)||!integer(attack)||
      !guardianInterruptBoundary(s,session)||nav_animal_strike_snapshot(actor)!=1)return 0;
@@ -4265,7 +4272,7 @@ EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt_strike(double session,
      s.effectiveTime<header[15]||s.effectiveTime>=header[16]||
      !spatialReadBody(source.body,held)||held.kind!=1||held.flags!=1||
      held.x!=header[11]||held.z!=header[12]||held.r!=source.radius)return 0;
-  return retainGuardianInterruption(s,uint64_t(actor),source.body,header[13],source.radius,false);
+  return retainGuardianInterruption(s,uint64_t(actor),source.body,header[13],source.radius,false,retreat,exitX,exitZ);
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_guardian_interrupt_current(double session,double actor,double body,double revocation){
   auto& s=state();
@@ -4280,6 +4287,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_approach(double session,double
   auto& s=state();
   if(s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview)return -4;
   if(!nav_animal_guardian_interrupt_current(session,actor,body,revocation)||
+     s.guardianApproachInterrupt->exit||
      !integer(targetId)||!integer(centerId)||count<1||count>4096||!coordinate(approachX)||!coordinate(approachZ)||
      !std::isfinite(yaw)||phase!=s.guardianApproachInterrupt->phase)return -2;
   const auto target=s.targets.find(uint64_t(targetId)),center=s.targets.find(uint64_t(centerId));
@@ -4291,6 +4299,22 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_approach(double session,double
   if(!spatialReadBody(uint64_t(body),origin))return -2;
   const int status=requestAnimalAttackRoute(actor,targetId,centerId,origin,body,count,approachX,approachZ,
     s.guardianApproachInterrupt->entering?1:0,yaw,phase);
+  if(status==1)s.guardianApproachInterrupt.reset();
+  return status;
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_retreat(double session,double actor,double body,double revocation,
+    double exitX,double exitZ,double yaw,double phase){
+  auto& s=state();const auto& source=s.guardianApproachInterrupt;
+  if(s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview)return -4;
+  if(!nav_animal_guardian_interrupt_current(session,actor,body,revocation)||!source->exit||
+     exitX!=(*source->exit)[0]||exitZ!=(*source->exit)[1]||!std::isfinite(yaw)||phase!=source->phase)return -2;
+  SpatialBodyView origin;
+  if(!spatialReadBody(source->body,origin))return -2;
+  const auto request=std::make_shared<NativeAnimalRouteRequest>();
+  request->actor=source->actor;request->body=source->body;request->at=s.effectiveTime;
+  request->x=origin.x;request->z=origin.z;request->heading=yaw;request->phase=phase;request->radius=source->radius;
+  request->targetX=exitX;request->targetZ=exitZ;
+  const int status=planAnimalRetreat(request,actor,origin.x,origin.z,exitX,exitZ);
   if(status==1)s.guardianApproachInterrupt.reset();
   return status;
 }
