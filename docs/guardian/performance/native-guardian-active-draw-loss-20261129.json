@@ -1,0 +1,32 @@
+{
+  "revision": "ca939171ec3fb5afc014bab8c2d3c7b4c9a5cb09",
+  "scope": "Sabana 714 con el trabajador refugiado. Pérdida terminal de Draw durante la caída de una hiena por un único Ataque del Guardián.",
+  "browser": {
+    "entry": "Continuar, panel de magia y clic de ratón reales en Edge. El arnés destruye el GPUDevice tras observar magicDown.",
+    "actor": "animal-21",
+    "hit": { "event": "event-45", "at": 964.359428557582, "health": 28 },
+    "impactAt": 964.599428557582,
+    "lossRequestedAt": 964.6594285575817,
+    "hold": { "id": 62, "publicationFloor": 235, "terminal": true, "callbacksSettled": true, "terminalRoute": null },
+    "clientAtCapture": { "confirmedSequence": 236, "confirmedElapsed": 965.459428557581, "recoveryStage": "mark-lost", "fault": null },
+    "result": "El arnés se detuvo al recibir la prueba de retirada sin asignación de reemplazo. El recorrido se cortó antes de registrar los datos del adaptador.",
+    "errors": [],
+    "artifact": "native-guardian-active-draw-loss-20261129.json",
+    "artifactSha256": "136e8aee023cc0877148c13a37b929c70a09ad356efb170876fbd8104707720c",
+    "harnessSha256": "f251c21778ca3b05ce8a3f25b888a53eb09408fc993f32f3c06568a93301b994"
+  },
+  "deterministic": {
+    "scope": "Game, WASM, Rapier y puertos de producción con una cola GPU determinista.",
+    "at": 957.9999999996562,
+    "actor": "animal-21",
+    "bodyId": 1,
+    "quota": 3,
+    "pose": { "phase": "falling", "root": [72.0766062545922, 7.836071491241455, 22.342307030826916, 0, 1, 0, 6.123233995736766e-17, 1, 1, 1], "model": [0, 0.022514283849728513, 0, 0, 0, 0, 1, 1, 1, 1], "bones": 23 },
+    "hold": { "production": "suspended", "publicationSequence": 63, "terminal": true, "callbacksSettled": true, "terminalRoute": null },
+    "faults": [],
+    "artifact": "guardian-recovery-cut.json",
+    "artifactSha256": "4af67373f76e50252c5dda1bc5b155f6f724ceaa5526b8d22ab59f9a2ce822f8",
+    "harnessSha256": "5a9fd5e9703c163e6edb7f35e3a19837524a4f0277703301894a8be08c532045"
+  },
+  "pending": "Acreditar la pose de Rapier en el primer envío del sustituto, reanudar la misma caída y comprobar el relevo posterior al corredor con el mismo cuerpo y la misma cuota."
+}
