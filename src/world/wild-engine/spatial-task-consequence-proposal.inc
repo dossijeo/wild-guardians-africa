@@ -29,6 +29,23 @@ static int prepareTaskDeliveryTiming(RouteSlot& route,uint64_t actor,const std::
  topology=lazy_route_revision();if(previous!=int(h[22]))spatial_select_nav_profile_index(previous);
  return result;
 }
+// A stationary Idle owner occupying the authored endpoint prevents every
+// delivery timetable. Moving bodies still use the full reservation proof.
+static bool taskDeliveryEndpointOccupied(const IntentState& s,uint64_t carrier,
+    const SpatialBodyView& physical,double x,double z){
+ for(const auto& [actor,intent]:s.activeIntents){
+  if(actor==carrier||intent.state!=PlanningState::StationaryActive||
+     (!intent.idleCycle&&!intent.initialIdleBodyBinding))continue;
+  const auto peer=s.workers.find(actor);
+  if(peer==s.workers.end()||!peer->second.bodyBound)continue;
+  SpatialBodyView body;
+  if(!spatialReadBody(peer->second.body,body)||!reservationParticipates(physical,body))continue;
+  // The accepted final point may differ from the authored endpoint by 1e-5.
+  if(std::hypot(x-body.x,z-body.z)+.00001>=physical.r+body.r)continue;
+  if(intent.idleCycle?nativeIdleCycleCurrent(s,intent):nativeInitialIdleBodyCurrent(s,intent))return true;
+ }
+ return false;
+}
 static int stageTaskConsequence(double actorId,double session,double actionSequence,double crateId,double centerId,double x,double z){
  auto& s=state();if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
  if(!integer(actorId)||session!=double(s.session)||!integer(actionSequence)||!integer(crateId)||!integer(centerId)||!coordinate(x)||!coordinate(z))return -1;
@@ -36,14 +53,17 @@ static int stageTaskConsequence(double actorId,double session,double actionSeque
  PendingTaskConsequenceDraft draft;draft.source=found->second.actionBinding;const auto& h=draft.source->actual;
  draft.motion.route.actor=uint64_t(actorId);draft.effect={1,h[2],h[3],crateId,centerId,x,z,actionSequence};
  if(!taskConsequenceSourceCurrent(s,draft))return -2;
- auto& motion=draft.motion;motion.body=uint64_t(h[4]);motion.slot=uint32_t(s.routeSlots.size());
+ auto& motion=draft.motion;motion.body=uint64_t(h[4]);
+ SpatialBodyView body;if(!spatialReadBody(motion.body,body))return -3;
+ s.reservationResult.fill(0);
+ if(taskDeliveryEndpointOccupied(s,uint64_t(actorId),body,x,z))return -8;
+ motion.slot=uint32_t(s.routeSlots.size());
  for(uint32_t i=0;i<s.routeSlots.size();i++)if(!s.routeSlots[i].active){motion.slot=i;break;}
  motion.generation=motion.slot<s.routeSlots.size()?s.routeSlots[motion.slot].generation:0;
  // Both consequence admission and Farm yielding prove the original full delivery path.
  int result=prepareTaskDeliveryTiming(motion.route,uint64_t(actorId),h,x,z,s.effectiveTime,motion.topology);
  if(result!=1)return result;
- SpatialBodyView body;if(!spatialReadBody(motion.body,body))return -3;
- s.reservationResult.fill(0);motion.gates=s.gates;result=proveGateRouteAdmission(s,found->second,motion.route,motion.body,body,motion.gates,motion.boundaries,false,draft.source.get());if(result!=1)return result;
+ motion.gates=s.gates;result=proveGateRouteAdmission(s,found->second,motion.route,motion.body,body,motion.gates,motion.boundaries,false,draft.source.get());if(result!=1)return result;
  result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;
  auto& p=s.barrierProposal;p.kind=16;captureNativeMotionRows(motion);const auto& route=motion.route;
  motion.header={1,actorId,double(motion.body),double(motion.generation),double(nextGateRouteGeneration(motion.generation)),double(route.profile),double(route.motionFlags),route.radius,

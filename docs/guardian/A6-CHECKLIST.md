@@ -1078,6 +1078,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   El control falla al dejar aparcada la primera solicitud bloqueada.
   Queda resolver el caso en que el bloqueador no abandona el corredor por su
   intención ordinaria. [Control de tráfico](../../tests/native-production-lifecycle.test.js).
+
+  Si un Idle20 o Idle21 vigente ocupa el destino exacto de la entrega, WASM
+  conserva la espera antes de planificar el corredor. Al adquirir el paseo
+  del bloqueador, Carry16 vuelve a comprobar la ruta completa. En el contraste
+  con los dos dueños activos, 136 intentos se resolvieron con la prueba de
+  ocupación y la entrega conservó el mismo instante, los mismos eventos y
+  el cobro único. Un Idle situado fuera del destino sigue admitiendo el
+  Carry de inmediato. Los controles standalone y pthread comprueban cero
+  barridos del corredor y ambos cuerpos inmóviles durante la espera. [Control de destino](../../tests/native-task-consequence-game.test.js).
 - [ ] **A6-04 — Mutaciones restantes del mundo.** Parcial:
   - [x] **A6-04.a — Overlays nativos.** Muros/polígonos, máscaras y lotes con
     preflight, revocación dirigida y cierre de paradas. Commit `4ea5d2334`.

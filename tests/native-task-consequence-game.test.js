@@ -8,6 +8,7 @@ import {microState} from '../src/microevents/economy.js';
 import {rational} from '../src/simulation/money.js';
 import {prepareHarvestConsequence} from '../src/simulation/game.js';
 import {createThreadedSpatialWorld} from '../src/world/wild-engine/spatial-thread-runtime.js';
+import {centerDeliveryPoint} from '../src/world/centers.js';
 
 // Source component contract only: a deterministic drain/retained-packet double.
 // It does not exercise a GPU queue, graphical resources or a consumer channel.
@@ -22,6 +23,55 @@ function sourceAdmission(f,{prepare=()=>{},drain=()=>{},receipt=record=>record}=
   onClock:c=>{status.clockSequence=c.clockSequence;status.sentSequence=c.intentSequence;status.sentTime=c.committedThrough;}});
  return {async run(signal=null){return f.planner.startNativeTaskConsequenceAfterGpuQuiescence({actorId:f.actor,getPublication:()=>source,signal,prepareResources:async data=>{await prepare(data);return {preparedWorldBoundary:data.resources.worldBoundary,preparedTaskConsequenceTemplate:nativeTaskConsequenceReferenceFromProposal(data.resources),valid:()=>!data.signal.aborted,commit(value){commits++;assert.equal(f.worker.status,'carrying');assert.equal(f.state.crates.length,1);assert.equal(f.target.alive,false);assert(value.nativeTaskConsequenceBinding);return true;},abort(){aborts++;}};}});},close:stop,get released(){return released;},counters:()=>({commits,aborts})};
 }
+
+for(const threaded of [false,true])test(`Carry waits on a stationary Idle at its endpoint before planning (${threaded?'pthread':'standalone'})`,async()=>{
+ let runtime;
+ try{
+  if(threaded){const {default:factory}=await import('../public/wild-engine/spatial-threaded.mjs');runtime=await createThreadedSpatialWorld(factory);}
+  for(const offset of [0,1]){
+   const f=nativeTaskConsequenceFixture({admitPeer:false,core:runtime?.core,configureSave(saved){
+    const [carrier,peer]=saved.workers;
+    const harvest=saved.tasks.find(task=>task.id===carrier.taskId);
+    const crop=saved.plants.find(plant=>plant.id===harvest.targetId);
+    const center=saved.structures.find(row=>row.id===carrier.centerId);
+    center.x=crop.x-6;center.z=crop.z;
+    const endpoint=centerDeliveryPoint(center,crop,saved);
+    saved.tasks=saved.tasks.filter(task=>task.id!==peer.taskId&&task.workerId!==peer.id);
+    Object.assign(peer,{x:Math.fround(endpoint.x),z:Math.fround(endpoint.z+offset),status:'idle',taskId:null,
+     crateId:null,path:null,gateWaiting:false,running:false,contractDay:saved.day,idleState:null});
+    delete peer.nativeRouteAdmission;
+   }});
+   try{
+    const {planner,state,w}=f,peer=state.workers[1];
+    const {request}=planner.requestNativeInitialIdleResources(state,peer,{initialize:true});
+    assert.equal(planner.commitNativeCausalClock().status,'committed');
+    const idle=planner.prepareNativeInitialIdleBodyProposal(request);
+    assert.equal(idle.status,'proposed');
+    assert.equal(w.nav_initial_idle_body_proposal_commit_bound(...f.tuple().slice(0,5),idle.proposal.ticket.ticket),1);
+    assert.equal(planner.commitNativeCausalClock().status,'committed');
+    assert(planner.projectNativeInitialIdleBody(state,peer));
+    assert.equal(planner.nativeInitialIdleBodyState(peer.id).bodyId,3);
+    const carrierBody=f.body(1),peerBody=f.body(3),ledger=structuredClone(state.ledger);
+    const clearance=w.spatial_execution_clearance_checks();
+    const carry=f.prepare();
+    if(offset===0){
+     assert.equal(carry.status,'blocked');
+     assert.equal(w.spatial_execution_clearance_checks(),clearance);
+     assert.equal(w.nav_intent_barrier_proposal_ticket(),0);
+    }else{
+     assert.equal(carry.status,'proposed');
+     assert(w.spatial_execution_clearance_checks()>clearance);
+     assert(planner.cancelNativeTaskConsequenceProposal(carry.proposal.ticket));
+    }
+    assert.deepEqual(f.body(1),carrierBody);
+    assert.deepEqual(f.body(3),peerBody);
+    assert.equal(f.target.alive,true);
+    assert.equal(state.crates.length,0);
+    assert.deepEqual(state.ledger,ledger);
+   }finally{f.close();}
+  }
+ }finally{await runtime?.dispose();}
+});
 
 test('the shared source admission projects Harvest exactly once before retaining its consequence resources',async()=>{
  const f=nativeTaskConsequenceFixture();let admission,stop;
