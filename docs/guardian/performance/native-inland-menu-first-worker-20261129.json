@@ -103,6 +103,50 @@
     "outcome": "The same route-obsolete recovery and preparation deadline also occur before the second approach. The pending packet was rejected with its uploads retained. The source publication was applied before the successor deadline.",
     "receiptSHA256": "af48650933e92ff2c965c05c94be0d49dad18f7b161c44b1726b559ad57ec42f"
   },
+  "firstTaskRigDependency": {
+    "baseline": {
+      "revision": "11722cd5234cc7d7baa8e2d15c863c1d13f69794",
+      "scope": "Fresh Edge session from the Gran Río 712 selector, with a paid Mapungubwe center, millet and one hired worker.",
+      "request": 2,
+      "ticket": 3,
+      "requiredPublication": 216,
+      "sourceAtMsFromSend": 2232.455,
+      "rosterStartMsFromSend": 2269.145,
+      "rosterEndMsFromSend": 9383.840,
+      "routePipelineStartMsFromSend": 9384.275,
+      "cancelledMsFromSend": 10009.750,
+      "queuedPlansAtMs": [[3302.715, 18], [4194.745, 17], [4960.390, 15]],
+      "workerRigObservedQueuedMs": 6804.585,
+      "workerRigObservedCompilingMs": 7527.550,
+      "outcome": "The authority deadline cancelled Task14 before READY. The roster interval includes time queued behind ordinary admission and time preparing the actor and its baked walk.",
+      "receiptSHA256": "773622c1bb54a2fbde2661c730566462ae0ea82483df468c27a92d8883dd1a05"
+    },
+    "regression": {
+      "scope": "The first Task14 on an actor without an acquired native program may claim that actor root in the existing pipeline queue. After two native dependencies the regular scheduler gets a turn when it has waiting work.",
+      "baselineOutcome": "The queued terrain plan started before the awaited worker plan.",
+      "integratedOutcome": "The in-flight plan finished. Queued worker plans took priority without starving terrain, and the cancelled claim lost priority.",
+      "passed": 184,
+      "failed": 0,
+      "skipped": 0,
+      "baselineTAPSHA256": "1f7c97b3abc8499d4db18d48e5aee8d7aa350cc04a38fd040e3aae6698884f82",
+      "candidateTAPSHA256": "27d4e463a1eb7f2281c1a2781cb8c9f8be77182bfbbeab57aef977466e9c3ef"
+    },
+    "nvidiaFirstWater": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "requiredPublication": 200,
+      "sourceAtMsFromSend": 1116.230,
+      "rosterStartMsFromSend": 1150.325,
+      "rosterEndMsFromSend": 3875.505,
+      "captureReadyMsFromSend": 5309.695,
+      "task": {"ticket": 3, "drawSequence": 62, "body": 1, "firstAge": 0},
+      "action": {"ticket": 5, "drawSequence": 238, "body": 1, "firstAge": 0},
+      "hiringEvent": "event-9",
+      "wateringEvent": "event-11",
+      "wateringElapsed": 61.7000000000025,
+      "receiptSHA256": "5997918a41e5cd9d4ba925559c5cd2f39c78f76d9320b66d9353430d3dbc8120",
+      "scopeNote": "The repeat reached the first watering from the selector. The source publication and the observed admission backlog differ from the failing run. The elapsed preparation times are individual observations. The two 404 console messages were for favicon.ico."
+    }
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",

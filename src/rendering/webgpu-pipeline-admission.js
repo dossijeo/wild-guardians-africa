@@ -72,7 +72,8 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
  const lights=new Map();let lightsRevision=0,structuralRevision=0;
  function addLight(light){if(!light?.isLight||!light.shadow)throw TypeError('Invalid admission shadow light');const count=lights.get(light)??0;lights.set(light,count+1);if(count===0){lightsRevision++;structuralRevision++;}}
  if(shadowLights===null)scene.traverse(node=>{if(node.isLight&&node.shadow)addLight(node);});else for(const light of shadowLights)addLight(light);
- let closed=false,generation=0,active=false,inflightCompiles=0,cancel,auxiliaryRevision=0,priorityBurst=0;const queue=[],targetWaiters=new Set(),compilingObjects=new Map(),compilationMembers=new Map(),uploadingObjects=new Map(),uploadBatch=new Set(),lifecycleSentinel={},auxiliaryTargets=new Map();let uploadScheduled=false,uploadActive=false;
+ let closed=false,generation=0,active=false,inflightCompiles=0,cancel,auxiliaryRevision=0,priorityBurst=0,nativeBurst=0;const queue=[],targetWaiters=new Set(),compilingObjects=new Map(),compilationMembers=new Map(),uploadingObjects=new Map(),uploadBatch=new Set(),lifecycleSentinel={},auxiliaryTargets=new Map();let uploadScheduled=false,uploadActive=false;
+ const nativeDependencies=new WeakMap();
  function frameTarget(){return renderer._getFrameBufferTarget?.()??renderer.getRenderTarget?.()??renderer.getOutputRenderTarget?.()??null;}
  let compilesStarted=0,compilesSettled=0;const compileStarts=new Map();
  const cancelled=new Promise(resolve=>{cancel=()=>resolve(Error('Pipeline admission cancelled'));});
@@ -100,12 +101,22 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
  }
  function pump(){
   if(closed||active||inflightCompiles||!queue.length)return;
-  // Preserve FIFO within each class; after at most two visible requests a
-  // waiting normal request gets a turn. The currently compiling item is never
-  // interrupted. With only normal requests this is identical to FIFO.
-  const visible=queue.findIndex(item=>item.priority==='visible'),normal=queue.findIndex(item=>item.priority!=='visible');
-  const selected=visible>=0&&(priorityBurst<2||normal<0)?visible:normal;
-  const [item]=queue.splice(selected,1);priorityBurst=item.priority==='visible'?Math.min(priorityBurst+1,2):0;if(item.onAbort)item.signal.removeEventListener('abort',item.onAbort);active=true;
+  // A live native proposal can depend on an already queued rig. Give its
+  // dependencies a turn without interrupting compilation or starving terrain.
+  let native=-1,visible=-1,normal=-1;
+  for(let i=0;i<queue.length;i++){
+   const item=queue[i];
+   if(nativeDependencies.has(item.object)){if(native<0)native=i;}
+   else if(item.priority==='visible'){if(visible<0)visible=i;}
+   else if(normal<0)normal=i;
+   if(native>=0&&visible>=0&&normal>=0)break;
+  }
+  const standard=visible>=0&&(priorityBurst<2||normal<0)?visible:normal;
+  const selected=native>=0&&(nativeBurst<2||standard<0)?native:standard;
+  const [item]=queue.splice(selected,1);
+  if(selected===native)nativeBurst=Math.min(nativeBurst+1,2);
+  else{nativeBurst=0;priorityBurst=item.priority==='visible'?Math.min(priorityBurst+1,2):0;}
+  if(item.onAbort)item.signal.removeEventListener('abort',item.onAbort);active=true;
   executePlan(item).then(result=>{
    if(!result?.shadowTarget){
     try{
@@ -301,6 +312,20 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
  function deferObjectRelease(object,release){let pending=compilingObjects.get(object)??uploadingObjects.get(object)?.releases;if(!pending)for(const [root,members] of compilationMembers)if(members.has(object)){pending=compilingObjects.get(root);break;}if(!pending)for(const record of uploadingObjects.values())if(record.members.has(object)){pending=record.releases;break;}if(pending)pending.push(()=>deferObjectRelease(object,release));else release();}
  function deferAll(release){const pending=[...compilingObjects.values(),...[...uploadingObjects.values()].map(record=>record.releases)];if(!pending.length){release();return;}let remaining=pending.length;for(const list of pending)list.push(()=>{if(--remaining===0)deferAll(release);});}
  return {
+  prioritizeNativeDependency(object,signal){
+   if(!object?.isObject3D||!(signal instanceof AbortSignal))throw TypeError('Invalid native admission dependency');
+   if(closed||signal.aborted)return ()=>{};
+   const owner=AbortSignal.any([signal,retirementOwner.signal]);
+   const claims=nativeDependencies.get(object)??new Set();
+   const release=()=>{
+    if(!claims.delete(release))return;
+    owner.removeEventListener('abort',release);
+    if(!claims.size)nativeDependencies.delete(object);
+   };
+   claims.add(release);nativeDependencies.set(object,claims);
+   owner.addEventListener('abort',release,{once:true});
+   return release;
+  },
   // Removal is immediate; release of the resources used by an active
   // compilation waits until Three's compilation promise actually settles.
   deferRelease(object,release){if(!object?.isObject3D||typeof release!=='function')throw TypeError('Invalid deferred release');trackUploads(object);deferObjectRelease(object,release);},
