@@ -577,6 +577,11 @@ struct FinishedAnimalStrike {
   std::shared_ptr<const NativeAnimalRouteRequest> covered;
   std::shared_ptr<const NativeHomeRouteBinding> flightHome;
 };
+struct GuardianApproachInterrupt {
+  uint64_t actor,body,revocation;
+  double phase,radius;
+  bool entering;
+};
 
 // Disposable first-impact experiment. No qualification or generated artefact in the product.
 struct HomeEncounterImpact {
@@ -752,6 +757,7 @@ struct IntentState {
   // Only the completed native attack attests this stationary body's handoff.
   // Keep the small terminal receipt after revoking the old route and bindings.
   std::optional<FinishedAnimalStrike> finishedAnimalStrike;
+  std::optional<GuardianApproachInterrupt> guardianApproachInterrupt;
   std::array<double,29> animalCropState{};
   std::array<double,12> stoppedShieldCropResult{};
   std::optional<StoppedShieldCrop> pendingShieldCropStop;
@@ -2335,6 +2341,7 @@ bool spatialIntentBodyCanChange(uint64_t id,const SpatialBodyView& proposed){
 }
 void spatialIntentBodyRemoving(uint64_t id){
   auto& s=state();SpatialBodyView previous;
+  if(s.guardianApproachInterrupt&&s.guardianApproachInterrupt->body==id)s.guardianApproachInterrupt.reset();
   if(const auto binding=s.gateBodyActors.find(id);binding!=s.gateBodyActors.end()){
     const auto intent=s.activeIntents.find(binding->second);
     if(intent!=s.activeIntents.end()&&(intent->second.actionBinding||intent->second.restoredActionSource||intent->second.homeRequest||intent->second.farmArrivalRequest||intent->second.initialIdleRequest||intent->second.initialIdleBodyBinding||intent->second.idleCycle||intent->second.heldIdleTaskSource||intent->second.strollRequest)){releaseIntent(s,intent->first,PlanningState::Cancelled);s.activeIntents.erase(intent);}
@@ -2346,6 +2353,7 @@ void spatialIntentBodyRemoving(uint64_t id){
 }
 void spatialIntentBodiesResetting(){
   auto& s=state();
+  s.guardianApproachInterrupt.reset();
   std::vector<uint64_t> actions;for(const auto& [actor,intent]:s.activeIntents)if(intent.actionBinding||intent.restoredActionSource||intent.settlementBinding||intent.homeRequest||intent.farmArrivalRequest||intent.initialIdleRequest||intent.initialIdleBodyBinding||intent.idleCycle||intent.heldIdleTaskSource||intent.strollRequest)actions.push_back(actor);
   std::sort(actions.begin(),actions.end());for(uint64_t actor:actions){releaseIntent(s,actor,PlanningState::Cancelled);s.activeIntents.erase(actor);}
   for(auto& [id,worker]:s.workers)worker.bodyBound=false;s.gateBodyActors.clear();
@@ -2392,7 +2400,7 @@ void nav_intent_reset(){
   s.gateSweepPairs=s.gateSweepEvaluations=s.gateSweepRejected=0;s.gateSweepResult.fill(0);
   s.session++;
   if(!s.session)s.session=1;
-  s.finishedAnimalStrike.reset();s.activeIntents.clear();s.byTarget.clear();s.byTask.clear();
+  s.finishedAnimalStrike.reset();s.guardianApproachInterrupt.reset();s.activeIntents.clear();s.byTarget.clear();s.byTask.clear();
   s.routeSubscribers.clear();s.changedRouteActors.clear();
   for(auto& actors:s.profileParticipants)actors.clear();
   for(auto& actors:s.waitingSubscribers)actors.clear();
@@ -4216,6 +4224,57 @@ static int requestAnimalAttackRoute(double actor,double target,double center,con
     s.activeIntents.erase(uint64_t(actor));
   }
   return request;
+}
+EMSCRIPTEN_KEEPALIVE double nav_animal_guardian_interrupt(double session,double actor,double body,double slot,
+    double generation,double assignment,double entering){
+  auto& s=state();
+  if(!integer(actor)||!integer(body)||!integer(slot,true)||!integer(generation)||!integer(assignment)||
+     (entering!=0&&entering!=1)||session!=double(s.session)||spatial_world_biome()!=0||
+     s.guardianApproachInterrupt||s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview||
+     !s.causalClock||s.clockThrough!=s.effectiveTime||s.clockIntentSequence!=s.intentSequence||
+     s.activeIntents.size()!=1||spatial_body_count()!=1||slot>=s.routeSlots.size())return 0;
+  const auto found=s.activeIntents.find(uint64_t(actor));
+  if(found==s.activeIntents.end())return 0;
+  const auto& intent=found->second;
+  const auto& route=s.routeSlots[size_t(slot)];
+  const auto& binding=route.animalRouteBinding;
+  if(!intent.animal||intent.retreat||intent.state!=PlanningState::RouteActive||intent.slot!=slot||
+     intent.generation!=generation||!binding||binding->assignmentSequence!=assignment||
+     !route.hasExecution||route.executionPose[6]!=0||route.executionPose[15]!=entering||
+     !executionBindingCoherent(s,uint64_t(body),uint32_t(slot)))return 0;
+  const GuardianApproachInterrupt source{uint64_t(actor),uint64_t(body),s.intentSequence+1,
+    route.executionPose[3],binding->source->radius,entering==1};
+  releaseIntent(s,source.actor,PlanningState::Cancelled);
+  s.activeIntents.erase(source.actor);
+  s.guardianApproachInterrupt=source;
+  return double(source.revocation);
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_guardian_interrupt_current(double session,double actor,double body,double revocation){
+  auto& s=state();
+  const auto& source=s.guardianApproachInterrupt;
+  SpatialBodyView current;
+  return source&&session==double(s.session)&&actor==double(source->actor)&&body==double(source->body)&&
+    revocation==double(source->revocation)&&s.activeIntents.empty()&&spatial_body_count()==1&&
+    spatialReadBody(source->body,current)&&current.kind==1&&current.flags==1&&current.r==source->radius;
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_approach(double session,double actor,double body,double revocation,
+    double targetId,double centerId,int count,double approachX,double approachZ,double yaw,double phase){
+  auto& s=state();
+  if(s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview)return -4;
+  if(!nav_animal_guardian_interrupt_current(session,actor,body,revocation)||
+     !integer(targetId)||!integer(centerId)||count<1||count>4096||!coordinate(approachX)||!coordinate(approachZ)||
+     !std::isfinite(yaw)||phase!=s.guardianApproachInterrupt->phase)return -2;
+  const auto target=s.targets.find(uint64_t(targetId)),center=s.targets.find(uint64_t(centerId));
+  if(target==s.targets.end()||!target->second.active||center==s.targets.end()||!intactAttackCenter(center->second)||
+     (target!=center&&target->second.kind>=3)||
+     s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
+     s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;
+  SpatialBodyView origin;
+  if(!spatialReadBody(uint64_t(body),origin))return -2;
+  const int status=requestAnimalAttackRoute(actor,targetId,centerId,origin,body,count,approachX,approachZ,
+    s.guardianApproachInterrupt->entering?1:0,yaw,phase);
+  if(status==1)s.guardianApproachInterrupt.reset();
+  return status;
 }
 // Cold admission of the approach retained by a confirmed first worker hit.
 EMSCRIPTEN_KEEPALIVE int nav_restore_encounter_approach(double session,double worker,double hit,double spawn,

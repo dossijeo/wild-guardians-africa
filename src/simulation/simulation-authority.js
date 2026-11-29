@@ -428,39 +428,40 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    }finally{if(nativeBodies!==bodies)bodies.dispose();}
   }
   let nativeGuardianImpact=null;
-  function guardianImpactRoute(command){
-   const animal=game.raid?.animals[0];
-   if(!nativeBodies||animal?.id!==command.targetId||animal.status!=='entering'||
+  function interruptNativeGuardianApproach(state,animal){
+   if(state!==game||!nativeBodies||animal.magicHealth<=0||!['entering','walking'].includes(animal.status)||
       !nativeShelteredSavannaCropRaid(game,animal)||session.core.wasm.spatial_body_count()!==1||
-      !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
+      !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return false;
    const route=planner.nativeAnimalCropRouteExecution(animal.id);
-   if(!route||route.bodyId!==nativeBodies.id(animal.id))return null;
-   return {animal,route};
+   if(!route||route.bodyId!==nativeBodies.id(animal.id))return false;
+   const interrupted=planner.interruptNativeGuardianApproach(animal,route);
+   if(!interrupted)throw Error('Guardian hit did not release the exact approach');
+   nativeGuardianImpact={animal,interrupted,impact:animal.magicImpact,remaining:animal.hitsRemaining};
+   return true;
   }
   function nativeGuardianImpactCurrent(state){
    const record=nativeGuardianImpact,animal=state.raid?.animals[0];
    return state===game&&!!record&&animal===record.animal&&nativeShelteredSavannaCropRaid(game,animal)&&
     animal.magicImpact===record.impact&&animal.targetId===null&&animal.reservation===null&&animal.hitsRemaining===record.remaining&&
-    !planner.nativeAnimalCropState(animal.id)&&nativeBodies.id(animal.id)===record.route.bodyId&&physics?.supports(animal.id)&&
-    session.core.wasm.nav_intent_session()===record.route.binding.reference.worldBoundary.nativeSession&&
-    session.core.wasm.spatial_body_count()===1&&game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id));
+    nativeBodies.id(animal.id)===record.interrupted.body&&physics?.supports(animal.id)&&
+    planner.nativeGuardianApproachCurrent(record.interrupted)&&game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id));
   }
   function resumeNativeGuardianImpact(state,animal){
    if(nativeGuardianImpact?.animal!==animal)return false;
-   if(!nativeGuardianImpactCurrent(state)||animal.magicDown||animal.recovery||animal.status!=='entering')
+   if(!nativeGuardianImpactCurrent(state)||animal.magicDown||animal.recovery||!['entering','walking'].includes(animal.status))
     throw Error('Invalid current Guardian impact owner');
    const selected=targetFor(game,animal,nav);
    if(!selected?.target||selected.unknown)return true;
    if(selected.native||selected.shieldId||!selected.approach.path?.length)throw Error('Guardian exit needs a certified route');
    const body=nativeBodies.publish(animal.id,{x:animal.x,z:animal.z,radius:animal.radius,kind:1,flags:1});
-   if(body!==nativeGuardianImpact.route.bodyId)throw Error('Guardian exit changed its native body');
-   const admitted=selected.target===game.structures[0]?planner.requestNativeCenterBirth(game,animal,selected,body):
-    planner.requestNativeCropBirth(game,animal,selected,body);
-   if(!admitted)throw Error('Guardian exit could not declare the native successor');
+   if(body!==nativeGuardianImpact.interrupted.body||
+      !planner.requestNativeGuardianApproach(game,animal,selected,nativeGuardianImpact.interrupted))
+    throw Error('Guardian exit could not declare the native successor');
    assignRaidTarget(game,animal,{...selected,approach:{point:selected.approach.point,path:null}},nav);
    nativeGuardianImpact=null;
    return true;
   }
+  nav.interruptNativeGuardianApproach=interruptNativeGuardianApproach;
   nav.nativeGuardianImpactCurrent=nativeGuardianImpactCurrent;
   nav.resumeNativeGuardianImpact=resumeNativeGuardianImpact;
   function prepareShelteredRaidAttack(event){
@@ -2309,14 +2310,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      else{
       if(!physics||!physics.supports(command.targetId))throw Error('Target is not supported by worker physics');
       physics.assertEnvironment(command.targetId);
-      const source=guardianImpactRoute(command);
       value=cast(game,command.id,'attack',command.x,command.z,nav,{...selection,targetId:command.targetId});
-      if(value&&source&&source.animal.magicHealth>0){
-       const {animal,route}=source;
-       const impact=animal.magicImpact;
-       nativeGuardianImpact={animal,route,impact,remaining:animal.hitsRemaining};
-       if(!nativeGuardianImpactCurrent(game))throw Error('Guardian hit did not release the exact approach');
-      }
      }
     }else if(command.kind==='castShield'){
      if(typeof command.id!=='string'||!command.id||!Number.isFinite(command.x)||!Number.isFinite(command.z))throw TypeError('Invalid shield command');

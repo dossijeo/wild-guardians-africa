@@ -4560,6 +4560,26 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     return wasm.nav_animal_plan_crop_birth?.(wasm.nav_intent_session(),numericId(animal.id),numericId(target.id),
       numericId(center.id),body,approach.path.length,approach.point.x,approach.point.z,animal.heading??0,animal.motionPhase??0)===1;
   };
+  const interruptNativeGuardianApproach=(animal,route)=>{
+    const {reference,assignmentSequence}=route.binding;
+    const {nativeSession}=reference.worldBoundary;
+    const {actorId,bodyId,slot,generation}=reference;
+    const revocation=wasm.nav_animal_guardian_interrupt(nativeSession,actorId,bodyId,slot,generation,assignmentSequence,
+      animal.status==='entering'?1:0);
+    return revocation?Object.freeze({session:nativeSession,actor:actorId,body:bodyId,revocation}):null;
+  };
+  const nativeGuardianApproachCurrent=({session,actor,body,revocation})=>
+    wasm.nav_animal_guardian_interrupt_current(session,actor,body,revocation)===1;
+  const requestNativeGuardianApproach=(state,animal,{target,approach},source)=>{
+    const center=state.structures[0];
+    if(state!==owningState||!nativeShelteredSavannaCropRaid(state,animal)||!nativeCenterAttackSite(state,center)||
+       (target!==center&&!canAttackCrop(state,target))||!approach.path?.length||
+       numericId(animal.id)!==source.actor||!nativeGuardianApproachCurrent(source))return false;
+    syncBoundaryTime();
+    writeAttackRouteInput(animal,approach.path);
+    return wasm.nav_animal_plan_guardian_approach(source.session,source.actor,source.body,source.revocation,numericId(target.id),
+      numericId(center.id),approach.path.length,approach.point.x,approach.point.z,animal.heading,animal.motionPhase)===1;
+  };
   const registerAttackIntent=(state,animal,target,path)=>{
     if(!initialized||!state.raid||animal.targetId!==target.id||
       !animal.reservation||state.raid.reservations[animal.reservation]!==animal.id)
@@ -4956,7 +4976,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     startNativeTaskSettlementAfterGpuQuiescence,nativeTaskSettlementBinding,nativeTaskSettlementBindings,nativeSettledWorkerExecution,prepareNativeTaskSettlementProposal,captureNativeTaskSettlementProposal,revalidateNativeTaskSettlementProposal,cancelNativeTaskSettlementProposal,
     nativeTaskConsequenceBinding,nativeDeliveryExecution,restoredDeliveryRequestReference,declareRestoredDeliveries,startNativeTaskConsequenceAfterGpuQuiescence,prepareNativeTaskConsequenceProposal,captureNativeTaskConsequenceProposal,revalidateNativeTaskConsequenceProposal,cancelNativeTaskConsequenceProposal,
     projectRouteProgress,processEventBoundary,requestReroute,
-    registerAttackIntent,requestNativeCenterBirth,requestNativeCropBirth,requestNativeCenterAfterCrop,planAttackCrop,planAttackWall,replanAttackRoute,
+    registerAttackIntent,requestNativeCenterBirth,requestNativeCropBirth,interruptNativeGuardianApproach,nativeGuardianApproachCurrent,
+    requestNativeGuardianApproach,requestNativeCenterAfterCrop,planAttackCrop,planAttackWall,replanAttackRoute,
     planRetreatRoute,planHomeRoute,
     cancelHomeIntent:actorId=>wasm.nav_intent_cancel_home(numericId(actorId))===1,
     reconsiderWallOpportunity,wallOpportunityCandidates,
@@ -6379,6 +6400,17 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
     },
     requestNativeCropBirth:(state,animal,selection,body)=>{
       const requested=bridge.requestNativeCropBirth(state,animal,selection,body);
+      if(requested)pendingNativeChanges=true;
+      return requested;
+    },
+    interruptNativeGuardianApproach(animal,route){
+      const interrupted=bridge.interruptNativeGuardianApproach(animal,route);
+      if(interrupted){pendingNativeChanges=true;pendingAttackRoutes.delete(numericId(animal.id));}
+      return interrupted;
+    },
+    nativeGuardianApproachCurrent:bridge.nativeGuardianApproachCurrent,
+    requestNativeGuardianApproach(state,animal,selection,source){
+      const requested=bridge.requestNativeGuardianApproach(state,animal,selection,source);
       if(requested)pendingNativeChanges=true;
       return requested;
     },

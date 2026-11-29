@@ -12,7 +12,7 @@ import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-ch
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority} from './helpers/native-production-authority.js';
 
-test('Guardian impact hands an acquired approach through Rapier and back to the same native body',async()=>{
+for(const posture of ['entering','walking'])test(`Guardian impact hands an acquired ${posture} approach through Rapier and back to the same native body`,async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
  const options=savedNativeAuthorityOptions(source);
  const manifest={epoch:'sheltered-guardian-impact',chunks:options.chunkKeys.map(key=>{
@@ -63,14 +63,14 @@ test('Guardian impact hands an acquired approach through Rapier and back to the 
   for(let step=0;step<500;step++){
    await advance();
    if(f.host.inspect().nativeRouteFrame?.bindings[0]?.relativeTime>.35&&
-      state.raid?.animals[0].status==='entering')break;
+      state.raid?.animals[0].status===posture)break;
   }
   assert.equal(acquired.length,1);
   const [first]=acquired,animal=state.raid.animals[0],record=f.records.find(entry=>entry.committed),
    {worldBoundary}=first.reference,budget=animal.hitsRemaining;
   const balance=structuredClone(state.ledger.balance);
   assert.equal(first.reference.kind,26);assert.equal(animal.species,'hyena');
-  assert.equal(animal.status,'entering');
+  assert.equal(animal.status,posture);
   assert.equal(animal.targetId,'plant-14');
   outstanding=f.frame(0,{nativeWorldBoundary:worldBoundary,clock:clock()},[record.cropGroup]);
   const obsolete=assert.rejects(outstanding,{code:'remote-frame-native-route-obsolete'});
@@ -124,6 +124,9 @@ test('Guardian impact hands an acquired approach through Rapier and back to the 
   assert.equal(successor.bodyId,first.reference.bodyId);
   assert.equal(successor.actorId,first.reference.actorId);
   assert.notEqual(successor.generation,first.reference.generation);
+  const program=f.records.find(entry=>entry.resources.reference===request.reference).resources;
+  assert.equal(program.rows[14],posture==='entering'?1:0);
+  if(posture==='walking')for(let i=14;i<program.rows.length;i+=16)assert.equal(program.rows[i],0);
   assert.equal(request.poses.get(animal.id).visualTransition,'recovery-exit');
   assert.equal(request.prepared.poses.has(animal.id),false);
   assert(request.prepared.at>request.at);

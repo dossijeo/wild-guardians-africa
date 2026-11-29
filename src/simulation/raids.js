@@ -775,7 +775,8 @@ export function interruptAnimalAttack(s,a,nav) {
  // Native cancellation deliberately refuses a committed strike. Finish its
  // ownership first; damage is emitted by updateRaid, not by this operation.
  if(a.status==='attacking')nav?.intentTaskPlanner?.finishAttackIntent(a.id);
- release(s,a,nav);a.destinationId=null;a.hitApplied=true;a.attackRemaining=0;
+ const interrupted=nav?.interruptNativeGuardianApproach?.(s,a);
+ release(s,a,interrupted?null:nav);a.destinationId=null;a.hitApplied=true;a.attackRemaining=0;
  if(a.status==='attacking')a.status='walking';
 }
 export function retreatAnimal(s,a,reason='magic',nav={}) {
