@@ -4190,7 +4190,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     return commitNativeWorldProposal(getPublication,()=>{if(!current())return -2;const p=prepareNativeHomeRouteProposal(source);
       if(flight&&p.status==='proposed'&&!flightRouteClear(p.proposal)){cancelNativeHomeRouteProposal(p.proposal.ticket);return 0;}
       return p.status==='proposed'?1:p.status==='busy'?-4:p.status==='conflict'?0:-2;},(mark,...boundary)=>{
-      if(!current()||flight&&!flightCandidateClear(boundary[0],boundary[1]))return {status:-2};const status=wasm.nav_home_route_proposal_commit_bound(...boundary,preparedTicket);if(status!==1)return {status};mark();if(fresh&&beginNativeRouteExecution().status!=='started')throw Error('Restored Home could not establish its native execution boundary');projectNativeHomeRouteExecution(state,worker,{nativeHomeRouteExecution});
+      if(!current()||flight&&!flightCandidateClear(boundary[0],boundary[1]))return {status:-2};
+      const status=wasm.nav_home_route_proposal_commit_bound(...boundary,preparedTicket);
+      if(status!==1)return {status};
+      mark();
+      // The preceding settlement may have released the last moving reservation.
+      if(beginNativeRouteExecution().status!=='started')throw Error('Native Home could not establish its execution boundary');
+      projectNativeHomeRouteExecution(state,worker,{nativeHomeRouteExecution});
       const binding=nativeHomeRouteBinding(actor),nativeRoute=Object.freeze({actorId:actor,routeHandle:binding.reference.expectedRouteHandle,assignmentSequence:binding.assignmentSequence}),resources=Object.freeze({version:1,kind:18,phase:'committed',worldBoundary:nativeWorldBoundary(),nativeRoute,nativeHomeRouteBinding:binding,presentation:captureNativeRoutePresentation(binding.reference.expectedRouteHandle)});mark({resources,nativeRoute,nativeHomeRouteBinding:binding});return {status:1,value:{resources,nativeRoute,nativeHomeRouteBinding:binding}};
     },prepareResources,signal,protocol);
   };

@@ -21,6 +21,25 @@
     "receiptSha256": "7b4eb5baae1ce100f1442efd6b1adb6df33d0b7ef3dc933da0188ad25ceb576e",
     "runnerSha256": "dccc7495155e846d0db67bf3b6e2304f56e8b5ef6561e8414df7cc454638f629"
   },
+  "postDeliveryHome": {
+    "physicalBaseline": {
+      "revision": "514e1c666fcf567236a4ad51bced714025f36e93",
+      "worker": "worker-6",
+      "delivery": {"eventId": "event-23", "crate": "crate-10", "ticket": 42, "at": 254.0000000000009},
+      "preparedHomeTicket": 43,
+      "lastConfirmedTime": 254.75000000000108,
+      "firstError": "Native production committed without a live graphical control: Cannot read properties of null (reading 'reference')",
+      "receipt": ".cache/canyon-campaign/native-gran-canon-menu-712-paid-millet-campaign-full-on-514e1c666-long-approach-extended.json",
+      "receiptSha256": "3b9f295bf8ade22102e9b46cce91e8a240f52fe5168a4ee37bdb5f3c8fb04064"
+    },
+    "regression": {
+      "test": "the return after the last delivery restarts native execution on the same worker",
+      "file": "tests/native-home-route-remote.test.js",
+      "baseline": "The shared Home transaction reports committed-control-failed with the same null reference after the last Delivery17 releases its moving reservation.",
+      "fixed": "After acquisition the native execution begins at the actual Home18 boundary. The same body and settlement own the origin, the first Draw submit uses age zero, picking advances and the ledger stays exact. The actual Host uses a deterministic queue.",
+      "impact": {"passed": 68, "failed": 0, "skipped": 0}
+    }
+  },
   "validation": [
     {"test": "the gran-canon introductory raids present every center strike and withdrawal", "file": "tests/native-mangrove-sheltered-raid.test.js", "passed": 1},
     {"test": "the paid Canyon worker flees from an acquired Home while the first-night warthog approaches the center", "file": "tests/native-canyon-first-night-flight.test.js", "passed": 1},
