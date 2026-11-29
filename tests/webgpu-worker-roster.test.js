@@ -14,6 +14,56 @@ import {createConfirmedHistoricalClock} from '../src/rendering/confirmed-histori
 import {MeshBasicNodeMaterial} from 'three/webgpu';
 import {actorTickState} from '../src/simulation/worker-actor-tick-states.js';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
+
+for(const readyWithRig of [true,false])test(`a native worker birth admits Walking ${readyWithRig?'with the first rig ticket':'after the rig if the bake is late'}`,async()=>{
+ const worker={id:'worker-6',profile:'youngMale',status:'waiting-task',nativeRouteAdmission:'pending-resources'};
+ const root=new Group(),geometry=new BoxGeometry(),material=new MeshBasicNodeMaterial(),walkMaterial=new MeshBasicNodeMaterial();
+ const original=new Mesh(geometry,material),walking=new Mesh(geometry,walkMaterial),bake={meta:{species:worker.profile,clip:'Walk_Skip'}};
+ const clock=createConfirmedHistoricalClock({initialElapsed:5});
+ root.add(original);
+ const admissions=[],errors=[];
+ let resolveBake,resolveRig,resolveTicket,loads=0,lateInstalls=0,replicas=0;
+ material._wgRegisterReplica=()=>{replicas++;return ()=>{replicas--;};};
+ const bakeReady=new Promise(resolve=>{resolveBake=resolve;});
+ const rigReady=new Promise(resolve=>{resolveRig=resolve;});
+ const roster=createWebGpuWorkerRoster({scene:new Group(),residency:{},state:{workers:[worker],tasks:[],elapsed:5},renderer:{backend:{isWebGPUBackend:true},library:{fromMaterial:m=>m.clone()}},
+  experimentalHistoricalMotion:{actorIds:[worker.id],clock},
+  assetBank:{dispose(){}},bakedWalkBank:{get(profile){assert.equal(profile,worker.profile);loads++;return bakeReady;}},
+  onError:error=>errors.push(error),onBakedWalkError:(_profile,error)=>errors.push(error),
+  pipelineAdmission:{prepare(){throw Error('Expected first rig ticket');},prepareTicket(object,{include}){
+   assert.equal(object,root);assert.equal(root.visible,false);admissions.push(include);
+   return new Promise(resolve=>{resolveTicket=()=>resolve({valid:()=>true});});
+  }},async createWorker({readInitialBakedWalk}){
+   await rigReady;
+   const initialBake=readInitialBakedWalk?.()??null;
+   assert.equal(initialBake,readyWithRig?bake:null);
+   if(initialBake)root.add(walking);
+   return {root,update(){root.visible=true;},admissionObjects:()=>initialBake?[original,walking]:[original],hasBakedWalking:()=>!!initialBake,
+    bakedWalkingReplicaSources:()=>initialBake?new Map([[walkMaterial,material]]):null,
+    installBakedWalk(value){assert.equal(value,bake);lateInstalls++;return true;},dispose(){}};
+  }});
+ try{
+  roster.sync();await flush();
+  assert.equal(loads,1,'the exact worker bake starts before the rig arrives');
+  assert.equal(roster.get(worker.id),null);
+  if(readyWithRig){resolveBake(bake);await flush();}
+  resolveRig();await flush();
+  assert.deepEqual(admissions,[readyWithRig?[original,walking]:[original]]);
+  assert.equal(replicas,readyWithRig?2:1);
+  assert.notEqual(original.material,material);
+  if(readyWithRig)assert.notEqual(walking.material,walkMaterial);
+  assert.equal(roster.get(worker.id),null);
+  resolveTicket();await flush();
+  assert.equal(roster.get(worker.id).root,root);
+  assert.equal(lateInstalls,0);
+  if(!readyWithRig){resolveBake(bake);await flush();}
+  assert.equal(loads,1);
+  assert.equal(lateInstalls,readyWithRig?0:1);
+  assert.deepEqual(errors,[]);
+ }finally{roster.dispose();resolveRig();resolveBake(bake);resolveTicket?.();clock.dispose();geometry.dispose();material.dispose();walkMaterial.dispose();}
+ assert.equal(replicas,0);
+});
+
 test('incapacitated worker requests the matching existing bake after physical recovery',async()=>{
  const worker={id:'w',profile:'youngMale',status:'incapacitated',incapacitated:true,running:false},state={workers:[worker],tasks:[]},loads=[],installs=[];
  const roster=createWebGpuWorkerRoster({scene:new Group(),residency:{},state,renderer:{backend:{isWebGPUBackend:true}},assetBank:{dispose(){}},pipelineAdmission:{prepare:async()=>{}},bakedIdleBank:{get:async()=>{loads.push('Idle');return {};}},bakedRunBank:{get:async()=>{loads.push('Run');return {};}},createWorker:async()=>({root:new Group(),update(){},installBakedIdle:async()=>{installs.push('Idle');return true;},installBakedRun:async()=>{installs.push('Run');return true;},dispose(){}})});

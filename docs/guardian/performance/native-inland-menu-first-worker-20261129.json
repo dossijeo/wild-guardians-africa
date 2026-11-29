@@ -221,6 +221,23 @@
       "receiptSHA256": "e3acbc79ce80c10971f9376c92cfb0e8b59d24a7f80f51fc0246e6bd61289b34"
     }
   },
+  "workerBirthWalkingAdmission": {
+    "scope": "A confirmed pending Task14 or Farm23 can load the exact worker's Walk_Skip in parallel with its rig. The first ordinary ticket covers both presentations when the bake arrives with the model. A late bake follows the existing installation and reuses the in-flight bank request. If historical motion is selected, both sets of material replicas retain their original material owners.",
+    "baselineFailures": 3,
+    "regression": {"passed": 196, "failed": 0, "skipped": 0},
+    "baselineTAPSHA256": "fbe0e082c2d4c635dfc6eb5f46aef8f078b5d56787f2e32a8ec050bcf196482f",
+    "candidateTAPSHA256": "3a66d3e36bba77bca5aacdaf95a0577004afbad363d206ed19f08b5843569133",
+    "physicalRehearsal": {
+      "scope": "Edge from the menu with an earlier candidate that bundled the clip only outside the historical roster. The recorded worker followed the separate admissions. This receipt triggered the historical integration in the tested candidate.",
+      "requiredPublication": 199,
+      "firstCaptureReadyMsFromSend": 8007.695,
+      "taskDraw": 97,
+      "actionDraw": 252,
+      "body": 1,
+      "confirmedWaterElapsed": 65.50000000000261,
+      "receiptSHA256": "4d64e98eac4aa68efbd40595b3b01f3c52809c6f83fd5c1546fcbb8c2fd85801"
+    }
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",

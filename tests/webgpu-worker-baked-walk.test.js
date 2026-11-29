@@ -12,6 +12,32 @@ import {createConfirmedGpuMotion} from '../src/rendering/confirmed-gpu-motion.js
 import {bindWebGpuActorMotion} from '../src/rendering/webgpu-actor-motion-binding.js';
 import {uniform} from 'three/tsl';
 
+test('the initial Walk_Skip uses the authored worker rig before its first ticket',async()=>{
+ const profile='youngMale',meta=JSON.parse(await readFile(`public/content/gpu-worker-walk/${profile}/walking.json`));
+ const bytes=await readFile(`public/content/gpu-worker-walk/${profile}/walking.bin`);
+ const bake=createBakedWorkerWalkTexture(meta,bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
+ const asset=await actorAsset(meta.source),library=JSON.parse(await readFile('public/content/worker-actions.json'))[profile];
+ const originals=[];asset.scene.traverse(node=>{if(node.isSkinnedMesh)originals.push(node);});
+ const worker={id:'worker-6',profile,status:'walking',walkPhase:.25,x:0,z:0};
+ const scene=new Scene(),renderer={backend:{isWebGPUBackend:true},library:{fromMaterial:()=>new MeshStandardNodeMaterial()}};
+ let releases=0;
+ const actor=await createWebGpuConfirmedWorker({scene,state:{workers:[worker],tasks:[],elapsed:.25},residency:{get:()=>null},
+  actorId:worker.id,renderer,readInitialBakedWalk:()=>bake,
+  assetBank:{async acquire(){return {model:asset.scene,clips:prepareWorkerClips(asset.animations),library,release(){releases++;}};}}});
+ try{
+  assert(actor.hasBakedWalking());
+  assert(actor.isBakedWalking());
+  const included=actor.admissionObjects(),replicas=included.filter(mesh=>!mesh.isSkinnedMesh);
+  assert.deepEqual(included.filter(mesh=>mesh.isSkinnedMesh),originals);
+  assert.deepEqual(replicas.map(mesh=>mesh.geometry),originals.map(mesh=>mesh.geometry));
+  assert(replicas.every(mesh=>mesh.visible));
+  worker.status='carrying';actor.update();
+  assert(!actor.isBakedWalking());
+  assert(originals.every(mesh=>mesh.visible));
+ }finally{actor.dispose();bake.dispose();}
+ assert.equal(releases,1);
+});
+
 test('late worker bake composes with an existing motion binding and rejects a stale admission',async()=>{
  const profile='youngMale',meta=JSON.parse(await readFile(`public/content/gpu-worker-walk/${profile}/walking.json`)),bytes=await readFile(`public/content/gpu-worker-walk/${profile}/walking.bin`),bake=createBakedWorkerWalkTexture(meta,bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)),asset=await actorAsset(meta.source),library=JSON.parse(await readFile('public/content/worker-actions.json'))[profile],scene=new Scene(),model=asset.scene,entity={id:'w',profile,status:'walking',walkPhase:.25,x:0,z:0},state={workers:[entity],tasks:[],elapsed:.25},renderer={backend:{isWebGPUBackend:true},library:{fromMaterial:()=>new MeshStandardNodeMaterial()}},actor=await createWebGpuConfirmedWorker({scene,residency:{get:()=>null},state,actorId:'w',renderer,assetBank:{async acquire(){return {model,clips:prepareWorkerClips(asset.animations),library,release(){}};}}});
  actor.root.visible=true;const motion=createConfirmedGpuMotion({actorId:'w',clock:uniform(0)});motion.bootstrap({at:0,x:0,y:0,z:0});const binding=bindWebGpuActorMotion({root:actor.root,renderer,motion,actorId:'w',getPickTime:()=>0});motion.reset();let finish,alternatives,source;model.traverse(node=>{if(!source&&node.isSkinnedMesh)source=node;});const original=source.material,admission={prepare(){throw Error('non-atomic');},prepareAndPublish(_root,options,publish){alternatives=options.materialAlternatives;return new Promise((resolve,reject)=>{finish=()=>{try{publish();resolve();}catch(error){reject(error);}};});}};
