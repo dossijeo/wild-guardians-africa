@@ -1438,6 +1438,21 @@
         "publishedPthreadSHA256": "3561a3ecebdc2f40b23f2c1265efb26a27f9aa1bb9d52c63f1b7f41099294237",
         "regression": {"controlAndHostPassed": 193, "centerRuinAndRecoveryPassed": 27, "fullyAcquiredWavePassed": 2,
           "failureCount": 0, "viteBuild": true, "standaloneAndPthreadABIUnchanged": true, "pthreadSharedMemorySmoke": true},
+        "publicReloadAfterRuin": {
+          "scope": "Public save from the 453 HP diagnostic run followed by a cold reload with the published standalone WASM. Only the legacy qualification of this early collapse is widened by the reload loader.",
+          "savedAt": 155.4400000000057, "polygonsAfterReload": 0, "savedRetreats": [64,65,66,67,68,69],
+          "reacquiredAtSavedTimeAndPose": [64,66,68,69], "notAcquired": [65,67],
+          "clockAfterFourAcquisitions": 155.4400000000057,
+          "error": "Saved center wave requires its acquired retreats before advancing",
+          "lastNativeDecision": {"actor": 67, "kind": "animal-crop-route", "status": "blocked"},
+          "drawFailed": false,
+          "evidenceSHA256": {
+            "mixed-ruin-public-after.json": "418bc93924e40e9c197c10e56c5b5799e4828849a613e88721c42af922fabca4",
+            "mixed-ruin-public-reload.json": "01c30d6c25d16db1e7fa6ae57407374a1bc9c023c1f1e0a94603a99e2fab8d9f",
+            "shared-collapse-ruin-mixed-public-save-453.log": "0016ad942032a4cd7bceb4bbcf2618feb62ca6e29646491921a67553d29d26fd",
+            "mixed-ruin-public-reload-canonical.log": "a8de1a75ea9ba075c8c4933a47f1aaa16e34398176e1a4e1fb0cfab85592c6d9"
+          }
+        },
         "evidenceSHA256": {
           "spatial-savanna-mixed-ruin.wasm": "a6323a0bab5e845c984b3703982c0d17889cc1e278e696cf5cc3ebbe30ce5971",
           "mixed-ruin-receipt.json": "9b61fcf2653c808e8695104bcc4e271f87e63ac574792f1422038e24b185f4c6",
