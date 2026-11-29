@@ -1261,6 +1261,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   cuatro corredores adquieren reserva de inmediato y otros dos la adquieren
   tras avanzar los cuerpos ya admitidos. Dos siguen bloqueados al cabo de
   18 s de avance de rutas. El puente directo aún exige una sola petición.
+  Route26 limpia ahora el testigo antes de evaluar la siguiente solicitud.
+  El recorrido inverso admite las cuatro rutas sin intervención externa y
+  atribuye cada rechazo a su cuerpo real. La regresión conserva el obstáculo
+  del otro corredor y pasa en standalone y pthread. Pasaron 62 pruebas.
   En Game los ocho animales se mueven desde el primer paso. Al cotejar los
   programas nativos por pares, seis se cruzan si parten a la vez y dos
   pares se bloquean en ambos órdenes de paso. Una espera intermedia separa

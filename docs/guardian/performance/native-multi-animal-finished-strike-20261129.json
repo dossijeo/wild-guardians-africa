@@ -47,11 +47,27 @@
       "stillBlockedAfter18GameSeconds": [5069, 5067]
     },
     "cause": "stageAnimalRoute enters reserveRouteClear with the previous attempt's reservationResult. The reverse order carries a body-5 witness into independent requests. The control isolates the witness by clearing it between attempts with a deliberately invalid call that changes neither transition sequence nor reservations.",
-    "pendingRegression": "With an actual obstruction on the first of two independent saved approaches the test reaches the correct stationary-body witness. The other approach then incorrectly returns conflict in both canonical builds. A fix must clear only the per-attempt scratch witness and continue to reject the first route while its obstruction remains.",
+    "regression": "With an actual obstruction on the first of two independent saved approaches the test reaches the correct stationary-body witness. Before the fix, the other approach incorrectly returns conflict in both builds. With the per-attempt reset it stages and can be cancelled, the first remains blocked by the original body, and removing that body allows both routes and both terminal strikes to complete.",
+    "correctedVerification": {
+      "baselineRevision": "0d2daeaf960f16108b90c0feb5c2e0beee81c84d",
+      "tests": {"passed": 62, "failed": 0, "skipped": 0},
+      "standaloneSHA256": "39a5ada96876fa0d1ffb0c8697b5e66e3f395390e53e5d5a35f5366de1d57266",
+      "pthreadSHA256": "21562701ee1178c7500ab5303280a4156fe5cda43e2a33039b3a87026825c29d",
+      "identicalImportAndExportNamesAndKinds": true,
+      "reverseAdmissionsWithoutExternalClear": [5066, 5065, 5063, 5062],
+      "reverseRejectedWitnesses": [
+        {"actor": 5069, "bodyId": 5},
+        {"actor": 5068, "bodyId": 5},
+        {"actor": 5067, "bodyId": 3},
+        {"actor": 5064, "bodyId": 2}
+      ]
+    },
     "evidenceSHA256": {
       "raid-reservation-admission-cut.mjs": "41d17e683ed07de4091a90df0241f6c3f11ca566562e6defaa4a198401c53835",
       "raid-reservation-admission-cut.json": "cae49a3a59b94dc1aaf1f859e3e2771b586be0bf6be6263631af6f0134aff6ce",
-      "reservation-witness-before.tap": "7868cbc97001a78fe12da3bebfb7b63a35b2f348ad67fca438d333a728584bab"
+      "reservation-witness-before.tap": "7868cbc97001a78fe12da3bebfb7b63a35b2f348ad67fca438d333a728584bab",
+      "reservation-witness-after.tap": "28f06077facd727e602ee843eb58dbf8652e5ce3494429b1f8f39d94e2950ec4",
+      "reservation-witness-after-eight.json": "1ef325aeda59c1ec50711ffcec21466068057904a7ad74b8fa1362cb27b8f87b"
     }
   },
   "jointTimingContrast": {

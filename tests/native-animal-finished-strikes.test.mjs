@@ -64,9 +64,32 @@ for (const pthread of [false, true]) test(`completed strikes preserve each termi
       assert.equal(planner.advanceNativeRouteExecution(time).status, 'advanced');
       syncClock();
     };
+    const [blocked, independent] = sources;
+    const nativeSession = w.nav_intent_session();
+    const pointCount = w.nav_animal_pending_crop_points(blocked.actor, nativeSession, blocked.requestSequence);
+    assert(pointCount > 0);
+    const pointData = w.nav_animal_pending_crop_points_ptr(blocked.actor, nativeSession, blocked.requestSequence);
+    const [blockX, blockZ] = new Float32Array(w.memory.buffer, pointData, pointCount * 2).slice(-2);
+    const obstruction = 91;
+    assert.equal(w.spatial_body_upsert(obstruction, blockX, blockZ, .28, 1, 1), 1);
+    syncClock();
+    const stage = source => w.nav_animal_route_proposal_stage(source.actor, nativeSession, source.requestSequence);
+    const conflict = () => Array.from(new Float64Array(w.memory.buffer, w.nav_intent_route_reservation_result_ptr(), 6));
+    assert.equal(stage(blocked), 0);
+    assert.deepEqual(conflict().slice(0, 2), [1, obstruction]);
+    assert.equal(w.nav_intent_route_reservation_count(), 0);
+    assert.equal(stage(independent), 1, 'A conflict on one approach cannot block an independent approach');
+    assert.deepEqual(conflict(), [0, 0, 0, 0, 0, 0]);
+    const independentDraft = proposal(26);
+    assert.equal(w.nav_animal_route_proposal_cancel(nativeSession, independentDraft[1]), 1);
+    assert.equal(stage(blocked), 0, 'The actual obstruction still blocks its own approach');
+    assert.deepEqual(conflict().slice(0, 2), [1, obstruction]);
+    assert.equal(w.nav_intent_route_reservation_count(), 0);
+    assert.equal(w.spatial_body_remove(obstruction), 1);
+
     const routes = sources.map(source => {
       syncClock();
-      assert.equal(w.nav_animal_route_proposal_stage(source.actor, w.nav_intent_session(), source.requestSequence), 1);
+      assert.equal(stage(source), 1);
       const receipt = proposal(26);
       const endTime = new Float64Array(w.memory.buffer, w.nav_animal_route_proposal_header_ptr(), 24)[11];
       assert.equal(w.nav_animal_route_proposal_commit_bound(...receipt, receipt[1]), 1);

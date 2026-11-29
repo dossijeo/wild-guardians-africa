@@ -324,6 +324,7 @@ static void captureAnimalRouteDraft(PendingNativeMotionDraft& d,uint64_t intents
 static int stageAnimalRoute(double actor,double session,double requestSequence,
     uint64_t encounterWorker=0,uint64_t homeAssignment=0,uint64_t raidEvent=0){
  auto& s=state();if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
+ s.reservationResult.fill(0);
  if(!integer(actor)||session!=double(s.session)||!integer(requestSequence))return -1;
  const auto found=s.activeIntents.find(uint64_t(actor));if(found==s.activeIntents.end()||!animalRouteRequestCurrent(s,found->second))return -2;
  const auto& intent=found->second;const auto q=intent.animalRouteRequest;
