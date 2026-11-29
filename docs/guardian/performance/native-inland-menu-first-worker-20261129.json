@@ -236,6 +236,22 @@
       "body": 1,
       "confirmedWaterElapsed": 65.50000000000261,
       "receiptSHA256": "4d64e98eac4aa68efbd40595b3b01f3c52809c6f83fd5c1546fcbb8c2fd85801"
+    },
+    "nvidiaHistoricalRoster": {
+      "revision": "f825035725992ba1654c8705ca01f3058cae3b70",
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "worker": "worker-6",
+      "requiredPublication": 219,
+      "loadStartedMsFromTaskRequest": 3148.400,
+      "rigBuiltWithWalkMsFromTaskRequest": 3756.030,
+      "initialBakeAdmittedWithRig": true,
+      "includedMeshCount": 8,
+      "rosterMsFromTaskRequest": [3193.410, 6305.145],
+      "captureReadyMsFromTaskRequest": 7874.440,
+      "draws": {"task": {"sequence": 66, "acquiredTicket": 4, "body": 1, "age": 0}, "action": {"sequence": 217, "acquiredTicket": 6, "body": 1, "age": 0}},
+      "confirmedWaterElapsed": 54.85000000000191,
+      "scopeNote": "This startup retained the normal backend and historical motion selection. Scene backlog and authority publication differ from the earlier rehearsal. Both console 404s were for favicon.ico.",
+      "receiptSHA256": "dffb84a949b78b6784b5b14fbabc2674df51c3b345f8e41f885239be390c39ee"
     }
   },
   "surfaceRegression": {
