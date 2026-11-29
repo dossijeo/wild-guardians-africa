@@ -319,6 +319,36 @@
     "receipt": "native-gran-rio-menu-712-paid-millet-campaign-product-profile-late-settlement-first-water.json",
     "receiptSHA256": "c1414ca64cb2e9a9c04b7036108eb9196097b73ad2500b7a8013dfc410c4405c"
   },
+  "productProfileFirstRetreatSettlement": {
+    "revision": "23ab7c2a004ca6c97b43316b94a82ffb30e9b294",
+    "scope": "The same selector run as profileSelectedFromBuildConfiguration, continued on its original NVIDIA Draw. The probe records the first rejection of each frame and its transport. It does not measure GPU execution or display scanout.",
+    "targetFrameIntervalMs": 16.666666666666668,
+    "source": {"request": 31, "ticket": 61, "preparedKind": 26, "minimumPublication": 8041, "at": 427.90181618882895},
+    "firstNight": {"actor": "animal-11", "species": "warthog", "centerHp": 560, "hitIds": ["attack-32", "attack-35"], "raidEnded": false},
+    "revokedPacket": {"sequence": 1246, "obsoleteAtMsFromRequest": 164.610, "obsoleteAckAtMsFromRequest": 165.840, "matched": true},
+    "ordinarySuccessorPacket": {
+      "sequence": 1247,
+      "worldTicket": 60,
+      "postedAtMsFromRequest": 461.540,
+      "receivedAtMsFromRequest": 474.795,
+      "resourcesWaited": false,
+      "admittedAtMsFromRequest": 569.255,
+      "firstRejectedOpportunityAtMsFromRequest": 578.970,
+      "firstClockVeto": {"clockEstimate": 414.4193752165758, "mutationFloor": 423.30181618883313, "afterApplyingFloor": 423.30181618883313, "packetStartAndCoverageEnd": 427.90181618882895, "routeStarts": []},
+      "staleFallback": {"sequence": 1245, "bindingKind": 27, "actor": 11, "preparedTicket": 59},
+      "settlementWaitAtMsFromRequest": 906.410,
+      "submittedBeforeTimeout": false,
+      "acknowledgedBeforeTimeout": false
+    },
+    "authorityTimeoutAtMsFromRequest": 10005.130,
+    "clockAtFailure": {"anchorLogicalTime": 370.50227023610705, "committedThrough": 431.6018161888256, "rate": 1, "paused": false},
+    "earlierPacket": {"sequence": 1233, "admissionToFirstSubmitMs": 5617.500, "initialVeto": "causal-clock-veto"},
+    "scopeOfDiagnosis": "The ordinary successor reached the Host and had its resources. The initial opportunity declined it because the causal time floor and estimate were below its start, then declined the revoked active fallback. The producer was still waiting for 1247 at the authority deadline. This identifies the first-night pairing. It supplies no missing Host evidence for packet 4620 on the fourth night.",
+    "receipt": "native-gran-rio-menu-712-paid-millet-campaign-product-profile-late-settlement-extended.json",
+    "receiptSHA256": "bf160a3078caa7b9f060766cc8bceab18cf9890f484039d5337c7e28e187ac7b",
+    "probeSHA256": "60440088012114ed19f9433672f4d439dd3364c32d547f55e2a959c569313c01",
+    "harnessSHA256": "9cf6a4278b55ededea7998df555951989684bd86b10cc7c1094f6b91410eaaef"
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",
