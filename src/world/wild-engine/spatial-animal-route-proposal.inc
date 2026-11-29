@@ -37,6 +37,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_version(){return 2;}
 EMSCRIPTEN_KEEPALIVE int nav_animal_route_request(double actor,double bodyId,double centerId,double entering,double heading,double phase){
  auto& s=state();if(!integer(actor)||!integer(bodyId)||!integer(centerId)||(entering!=0&&entering!=1)||!std::isfinite(heading)||!std::isfinite(phase)||phase<0)return -1;
  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
+ if(!s.coldAnimalBodies.empty()&&!coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId)))return -2;
  const auto found=s.activeIntents.find(uint64_t(actor));if(found==s.activeIntents.end())return 0;
  auto& intent=found->second;const auto center=s.targets.find(uint64_t(centerId)),target=s.targets.find(intent.target);SpatialBodyView body;
  if(intent.animalRouteRequest){

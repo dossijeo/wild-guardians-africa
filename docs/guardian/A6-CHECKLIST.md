@@ -1327,11 +1327,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   incursión, un dibujo ordinario sin permisos de animales y el drenaje.
   La captura de guardado ya copia los corredores nativos pendientes y
   restantes de la oleada y conserva los golpes en curso. El importador de
-  rutas leyó los dos cortes mixtos en una instancia WASM nueva. Las
-  declaraciones de golpe y retirada todavía rechazan varios cuerpos, por
-  lo que el guardado público sigue cerrado durante la oleada. Quedan esa
-  readmisión, la sustitución de Draw, la admisión desde el nacimiento y los
-  controles integrados de picking y cadencia.
+  rutas y el registro nativo de la cohorte declaran los ocho cuerpos en
+  ambos cortes mixtos en WASM standalone y pthread. El primer reloj queda
+  retenido hasta completar las declaraciones del instante guardado. En el
+  segundo corte, dos de las cuatro retiradas aún esperan a un cuerpo
+  estacionario cuya reserva cruza su corredor. La readmisión gráfica debe
+  poder avanzar cuando la reserva se resuelva. El guardado público de la
+  oleada sigue cerrado. Quedan la readmisión en autoridad y Draw, la
+  sustitución de Draw, la admisión desde el nacimiento y los controles
+  integrados de picking y cadencia.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

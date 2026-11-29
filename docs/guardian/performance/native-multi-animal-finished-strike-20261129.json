@@ -452,5 +452,23 @@
       "checkpoint-strike-route-retreat.json": "28caf8f3beee3a4d7556c11833eb9d8f653e7af297a5475c9e661d151ddecd41"
     }
   },
-  "remaining": "The qualified saved wave completes on NVIDIA. Native mixed-cohort readmission for public disk saves and replacement during the wave, ordinary live admission, picking verification in the full physical wave and integrated cadence qualification remain open."
+  "waveColdNativeDeclarations": {
+    "base": "12cee65f9",
+    "scope": "A fresh gate-free Savanna session declares the exact census of 2–64 animals and their own bodies. The initial causal clock requires every body to have declared its saved pose and resource request at the saved instant. The registry grants no route or drawing permissions. Existing geometry and reservation checks still apply to each proposal.",
+    "cuts": [
+      {"at": 3438.399999997611, "declaredApproaches": 7, "declaredStrikes": 1, "declaredRetreats": 0, "stagedStrikes": 1},
+      {"at": 3470.599999997728, "declaredApproaches": 3, "declaredStrikes": 1, "declaredRetreats": 4, "stagedStrikes": 1, "stagedRetreats": 2, "retreatsBlockedByStationaryBody": [{"actor": 5062, "body": 1, "blockingBody": 4}, {"actor": 5064, "body": 3, "blockingBody": 2}]}
+    ],
+    "checks": "Standalone and pthread give identical results. Both preserve the actor, body, pose and phase of each declaration, including the remaining strike duration. Wrong, duplicate and foreign bodies, a partial census, early clock commit and a different initial time are rejected. The startup registry is cleared by a reset or the first valid clock commit.",
+    "runtimeExportsAdded": ["nav_animal_cold_cohort_declare", "nav_animal_cold_cohort_input"],
+    "regression": {"passed": 58, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "standalone-declarations.json": "6f4f00cfc8167e0e3b678ceb2bb5e3c1fdfea68d36fece3e6b979683f72e180f",
+      "pthread-declarations.json": "6f4f00cfc8167e0e3b678ceb2bb5e3c1fdfea68d36fece3e6b979683f72e180f",
+      "abi.json": "d5599a5305c32a3bd3ef0083a2eec3cbdd28038627c436945faa1078859c3dec",
+      "impact.tap": "4205d0b12c76121c48d8c4c2b7dd397c4628466191ddd6d411c9862e7ff2d2e9"
+    },
+    "reproduce": "Run tests/native-animal-crop-cohort-control.test.mjs with the canonical standalone binary. The local checkpoint-cold-native.mjs in .cache/native-multi-animal/crop-control-cohort/ also accepts either the standalone wasm or the pthread mjs as its first argument and an output path as its second."
+  },
+  "remaining": "The qualified saved wave completes on NVIDIA. Public disk readmission still needs the versioned authority and Draw handoff and ordinary scheduling of the routes whose stationary peers block immediate staging. Replacement during the wave, ordinary live admission, picking verification in the full physical wave and integrated cadence qualification remain open."
 }

@@ -6,6 +6,7 @@ import {readFileSync} from 'node:fs';
 import {MessageChannel} from 'node:worker_threads';
 import {gunzipSync} from 'node:zlib';
 import {deserialize} from '../src/persistence/snapshots.js';
+import {savedRaidStrike} from '../src/simulation/raids.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {createNativeRouteControl} from '../src/rendering/native-route-control.js';
@@ -128,6 +129,7 @@ test('the saved Sabana wave presents concurrent routes and finishes all eight an
           const goal=leaving.exit??leaving.spawn;
           assert.deepEqual(disk.raid.animals.find(animal=>animal.id===leaving.id).path.at(-1),{x:Math.fround(goal.x),z:Math.fround(goal.z)});
         }
+        assertColdWaveDeclarations(deserialize(checkpoint.snapshot));
         checkpointCuts.add(cut);
       }
       await run.present();
@@ -178,6 +180,81 @@ test('the saved Sabana wave presents concurrent routes and finishes all eight an
       hits:hits.length,gone:gone.length,admissions:receipts.length,absence:absence.sequence}));
   }finally{await run.close();await frame;}
 });
+
+function assertColdWaveDeclarations(state){
+  const module=new WebAssembly.Module(read('src/world/wild-engine/spatial-savanna.wasm'));
+  const loaded=new Map(),session=createSpatialGameSession(module,state,{loaded:()=>loaded,onData:row=>loaded.set(row.cx+','+row.cz,row)});
+  try{
+    for(const key of waveChunks){
+      const [cx,cz]=key.split(',').map(Number);
+      if(session.core.selectChunk(cx,cz)<0)assert(session.core.addChunk(cx,cz)>=0);
+      session.stream.onData(session.core.chunkPayload());
+    }
+    const planner=createEventDrivenTaskPlanner(session),w=session.core.wasm,restored=planner.resetFromState(state);
+    assert.equal(restored.invalidSavedAnimalRoutes+restored.invalidSavedRetreatRoutes,0);
+    const actors=state.raid.animals.filter(animal=>animal.status!=='gone');
+    const nativeSession=w.nav_intent_session(),center=Number(state.structures[0].id.slice(10));
+    const rows=actors.map((animal,index)=>{
+      const actor=Number(animal.id.slice(7)),body=index+1;
+      assert.equal(w.spatial_body_upsert(body,animal.x,animal.z,animal.radius,1,1),1);
+      return {animal,actor,body};
+    });
+    const pairs=rows.flatMap(({actor,body})=>[actor,body]);
+    const input=new Float64Array(w.memory.buffer,w.nav_animal_cold_cohort_input(),pairs.length);
+    input.set(pairs);
+    const declare=(session=nativeSession,count=rows.length)=>w.nav_animal_cold_cohort_declare(session,count);
+    assert.equal(declare(nativeSession+1),-1);
+    assert.equal(declare(nativeSession,rows.length-1),-2);
+    input[3]=input[1];
+    assert.equal(declare(),-2);
+    input.set(pairs);
+    [input[1],input[3]]=[input[3],input[1]];
+    assert.equal(declare(),-2);
+    input.set(pairs);
+    assert.equal(declare(),1);
+    assert.equal(declare(),-2);
+    assert.equal(w.nav_intent_set_time(state.elapsed+.05),0);
+    assert.equal(w.nav_intent_clock_commit(1,1),-2);
+    assert.equal(w.nav_intent_clock_snapshot(),0);
+    for(const {animal,actor,body} of rows){
+      const {x,z,heading,motionPhase,radius}=animal;
+      session.actorSectorRevision({worker:false,species:animal.species});
+      const strike=savedRaidStrike(animal);
+      if(strike){
+        const request=id=>w.nav_animal_strike_restore_request(actor,nativeSession,id,center,
+          strike.attackId,strike.clip,strike.duration,strike.remaining,motionPhase,heading);
+        assert.equal(request(body%rows.length+1),-2);
+        assert.equal(request(body),1);
+      }else if(animal.status==='retreating'){
+        const exit=animal.exit??animal.spawn;
+        const request=id=>w.nav_animal_restore_retreat_request(actor,nativeSession,id,exit.x,exit.z,motionPhase,heading);
+        assert.equal(request(body%rows.length+1),-2);
+        assert.equal(request(body),1);
+      }else assert.equal(planner.requestNativeAnimalCropRoute(state,animal,body),true);
+      const motion=planner.nativeAnimalCropState(animal.id);
+      assert.equal(motion.mode,strike?5:1);
+      assert.deepEqual([motion.body,motion.x,motion.z,motion.yaw,motion.phase,motion.radius,motion.executedThrough],
+        [body,x,z,heading,motionPhase,radius,state.elapsed]);
+      if(strike)assert.deepEqual(motion.restore,{...strike,requestedAt:state.elapsed});
+    }
+    assert.equal(w.nav_intent_barrier_proposal_ticket(),0);
+    assert.equal(w.nav_intent_route_reservation_count(),0);
+    assert.equal(w.nav_intent_clock_commit(1,1),1);
+    assert.equal(declare(),-2);
+    const reopen=()=>{
+      planner.resetFromState(state);
+      for(const {animal,body} of rows)assert.equal(w.spatial_body_upsert(body,animal.x,animal.z,animal.radius,1,1),1);
+      new Float64Array(w.memory.buffer,w.nav_animal_cold_cohort_input(),pairs.length).set(pairs);
+      const epoch=w.nav_intent_session();
+      assert.equal(declare(epoch),1);
+      return epoch;
+    };
+    const abandoned=reopen();
+    const replacement=reopen();
+    assert.notEqual(abandoned,replacement);
+    assert.equal(declare(abandoned),-1);
+  }finally{session.dispose();}
+}
 
 test('a finished final strike waits to request Retreat while a peer owns the proposal slot',async()=>{
   const state=seed712Wave();

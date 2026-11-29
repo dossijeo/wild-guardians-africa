@@ -787,6 +787,8 @@ struct IntentState {
   double clockThrough=0,clockRate=1;
   uint64_t clockSequence=0,clockIntentSequence=0,clockProofSequence=UINT64_MAX;
   std::array<double,8> clockResult{};
+  std::array<double,128> coldAnimalBodyInput{};
+  std::map<uint64_t,uint64_t> coldAnimalBodies;
   uint32_t plannedGraphRevision=0;
   int plannedProfile=-1;
   uint64_t routeQueries=0,candidates=0;
@@ -809,6 +811,24 @@ bool integer(double value,bool allowZero=false){
     value<=maxId&&std::floor(value)==value;
 }
 bool coordinate(double value){return std::isfinite(value)&&std::abs(value)<2147483000.0;}
+static bool coldAnimalBodyMatches(const IntentState& s,uint64_t actor,uint64_t body){
+ const auto found=s.coldAnimalBodies.find(actor);
+ return found!=s.coldAnimalBodies.end()&&found->second==body;
+}
+static bool coldAnimalCohortReady(const IntentState& s){
+ if(s.coldAnimalBodies.empty())return true;
+ if(s.activeIntents.size()!=s.coldAnimalBodies.size()||size_t(spatial_body_count())!=s.coldAnimalBodies.size())return false;
+ for(const auto& [actor,id]:s.coldAnimalBodies){
+  const auto found=s.activeIntents.find(actor);
+  if(found==s.activeIntents.end()||found->second.state!=PlanningState::AwaitingResources)return false;
+  const auto& intent=found->second;
+  const auto q=intent.restoredAnimalStrike?intent.restoredAnimalStrike->source:intent.animalRouteRequest;
+  SpatialBodyView body;
+  if(!q||q->actor!=actor||q->body!=id||q->at!=s.effectiveTime||!spatialReadBody(id,body)||body.kind!=1||body.flags!=1||
+     body.x!=q->x||body.z!=q->z||body.r!=q->radius)return false;
+ }
+ return true;
+}
 bool nativeTaskActionBodyCurrent(const IntentState& s,const ActiveIntent& intent){
   if(!intent.actionBinding||intent.state!=PlanningState::ActionActive||intent.animal||intent.home||intent.retreat||!intent.requiresResources)return false;
   const auto& binding=*intent.actionBinding;const auto& h=binding.actual;
@@ -2432,6 +2452,7 @@ void nav_intent_reset(){
   s.executionWorldStamp.fill(0);s.executionResult.fill(0);
   s.causalClock=s.clockPaused=false;s.clockReanchor=true;s.clockThrough=0;s.clockRate=1;
   s.clockSequence=s.clockIntentSequence=0;s.clockProofSequence=UINT64_MAX;s.clockResult.fill(0);
+  s.coldAnimalBodies.clear();s.coldAnimalBodyInput.fill(0);
   s.stoppedReservationBodies.clear();s.stoppedGateRouteActors.clear();s.removingBodies.clear();
   s.executionAdvances=s.executionEvaluations=s.executionBodyUpdates=s.executionStopInvalidations=0;
   s.staticMutationCandidates=s.staticMutationSegments=s.staticMutationBodyChecks=0;
@@ -3185,8 +3206,7 @@ EMSCRIPTEN_KEEPALIVE double nav_intent_reconcile_candidate_count(){return double
 EMSCRIPTEN_KEEPALIVE int nav_intent_set_time(double elapsed){
   IntentState& s=state();
   if(!std::isfinite(elapsed)||elapsed<s.effectiveTime)return 0;
-  if(s.causalClock&&elapsed!=s.effectiveTime)return 0;
-  if(s.executionEnabled&&elapsed!=s.effectiveTime)return 0;
+  if(elapsed!=s.effectiveTime&&(s.causalClock||s.executionEnabled||!s.coldAnimalBodies.empty()))return 0;
   if(elapsed!=s.effectiveTime&&!gateStaticProofCurrent(s))return 0;
   s.effectiveTime=elapsed;return 1;
 }
@@ -3430,6 +3450,44 @@ int nav_animal_crop_state(double actor);
 #include "spatial-farm-arrival-route-proposal.inc"
 #include "spatial-home-arrival-proposal.inc"
 static bool restoredAnimalStrikeCurrent(const IntentState&,const ActiveIntent&,bool);
+// Pair the imported intents and bodies before any member declares resources.
+// The initial clock commit consumes this scope once every member is pending.
+EMSCRIPTEN_KEEPALIVE double* nav_animal_cold_cohort_input(){return state().coldAnimalBodyInput.data();}
+EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count){
+ auto& s=state();
+ if(session!=double(s.session)||count<2||count>int(s.coldAnimalBodyInput.size()/2))return -1;
+ if(spatial_world_biome()!=0||s.causalClock||s.executionEnabled||s.proposalOpen||s.barrierProposal.pending||
+    s.worldMutationPreview||!s.gates.empty()||!s.finishedAnimalStrikes.empty()||!s.coldAnimalBodies.empty()||
+    !s.reservedBodies.empty()||!s.suspendedBodies.empty()||size_t(count)!=s.activeIntents.size()||
+    count!=spatial_body_count())return -2;
+ std::map<uint64_t,uint64_t> owners;
+ std::set<uint64_t> bodies,targets;
+ for(int i=0;i<count;i++){
+  const double actor=s.coldAnimalBodyInput[2*i],id=s.coldAnimalBodyInput[2*i+1];
+  if(!integer(actor)||!integer(id))return -1;
+  if(!owners.emplace(uint64_t(actor),uint64_t(id)).second||!bodies.insert(uint64_t(id)).second)return -2;
+  const auto found=s.activeIntents.find(uint64_t(actor));
+  SpatialBodyView body;
+  if(found==s.activeIntents.end()||!spatialReadBody(uint64_t(id),body)||body.kind!=1||body.flags!=1||
+     !(body.r>0&&body.r<=2))return -2;
+  const auto& intent=found->second;
+  const auto target=s.targets.find(intent.target);
+  if(!intent.animal||intent.home||intent.task||intent.requiresResources||!intent.approachKnown||
+     (intent.retreat?intent.lease||intent.target:!intent.lease||target==s.targets.end()||
+      !target->second.active||target->second.kind>=3||!targets.insert(intent.target).second))return -2;
+  if(intent.state==PlanningState::ActionActive){
+   if(intent.retreat||intent.generation||body.x!=intent.approachX||body.z!=intent.approachZ||
+      float(body.r)!=intent.approachRadius)return -2;
+   continue;
+  }
+  if(intent.state!=PlanningState::RouteActive||intent.slot>=s.routeSlots.size())return -2;
+  const auto& route=s.routeSlots[intent.slot];
+  if(!route.active||route.actor!=intent.actor||route.generation!=intent.generation||
+     route.pendingResources||route.suspended||route.reserved||route.originX!=body.x||route.originZ!=body.z)return -2;
+ }
+ s.coldAnimalBodies=std::move(owners);
+ return 1;
+}
 #include "spatial-animal-route-proposal.inc"
 #include "spatial-animal-strike-proposal.inc"
 EMSCRIPTEN_KEEPALIVE double nav_intent_execution_advances(){return double(state().executionAdvances);}
@@ -4028,6 +4086,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_retreat_request(double actor,double 
   auto& s=state();SpatialBodyView body;
   if(!integer(actor)||session!=double(s.session)||!integer(bodyId)||!coordinate(exitX)||!coordinate(exitZ)||
      !std::isfinite(phase)||phase<0||!std::isfinite(yaw))return -1;
+  const bool coldCohort=coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId));
   const auto& encounter=s.restoredEncounterWorker;
   const bool encounterWorker=encounter&&
      nav_restored_encounter_worker_current(double(encounter->actor),double(encounter->hit))==1;
@@ -4039,7 +4098,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_retreat_request(double actor,double 
   }
   if(s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview||s.executionEnabled||
      !s.finishedAnimalStrikes.empty()||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||
-     spatial_body_count()!=(encounterWorker||restoredHome?2:1)||!spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||
+     (!coldCohort&&spatial_body_count()!=(encounterWorker||restoredHome?2:1))||
+     !spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||
      !(body.r>0&&body.r<=2))return -2;
   const auto request=std::make_shared<NativeAnimalRouteRequest>();
   request->actor=uint64_t(actor);request->body=uint64_t(bodyId);request->at=s.effectiveTime;
@@ -4050,7 +4110,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_retreat_request(double actor,double 
   // still needs this body's continuous sweep before it may request resources.
   if(s.activeIntents.empty())return planAnimalRetreat(request,actor,body.x,body.z,exitX,exitZ);
   const auto found=s.activeIntents.find(request->actor);
-  if(s.activeIntents.size()!=(restoredHome?2:1)||found==s.activeIntents.end())return -2;
+  if((!coldCohort&&s.activeIntents.size()!=(restoredHome?2:1))||found==s.activeIntents.end())return -2;
   auto& intent=found->second;
   if(!intent.animal||!intent.retreat||intent.lease||intent.target||intent.requiresResources||
      intent.state!=PlanningState::RouteActive||intent.slot>=s.routeSlots.size()||!intent.approachKnown||
