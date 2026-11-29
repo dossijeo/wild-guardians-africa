@@ -1456,8 +1456,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   con dos retiradas todavía visibles. El control determinista rechaza el
   paquete si falta un reloj. NVIDIA también recargó el guardado anterior
   al último golpe y dibujó tres retiradas en el mismo cuadro de la ruina.
-  Quedan el derrumbe con cuota sin gastar, los relevos que coinciden con la
-  ruina y la cadencia integrada.
+  Con 537 HP al inicio, el vigésimo golpe inicia el derrumbe y su autor
+  conserva un golpe al retirarse. El Host acepta omitir un corredor antiguo
+  tras comprobar su revocación y el reloj que confirma la salida. En la
+  recarga NVIDIA anterior al golpe, el cuerpo conservó su pose al iniciar
+  la retirada a edad cero. El paquete de la ruina retuvo los dos programas
+  vigentes y Draw drenó tras las cuatro salidas pendientes. Quedan la recarga
+  durante el derrumbe, los relevos que coinciden con la ruina y la cadencia
+  integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

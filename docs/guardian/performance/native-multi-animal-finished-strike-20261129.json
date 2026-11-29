@@ -1163,13 +1163,75 @@
         "retreatingPeers": [65,67,69],
         "error": "Native task game cohort contains an unsupported mover"
       },
+      "nativeWithRetreatSemanticsAndOldDraw": {
+        "lastConfirmedAt": 235.40000000004662,
+        "retreatOwnersAtRemoval": [69,70],
+        "error": "Center ruin lacks its acquired wave retreat clocks"
+      },
+      "validated": {
+        "scope": "One unused strike belongs to the center hitter. The remaining live peers are retreats. The Host accepts omission of completed peer routes only after causal retirement.",
+        "deterministic": {
+          "hits": 20,
+          "collapseHitAt": 232.220000000045,
+          "ruinAt": 235.42000000004663,
+          "ownersAtRuin": [69,70],
+          "departures": 8,
+          "raidEndedAt": 291.14000000002517,
+          "publicReload": {"savedAt": 229.20000000004345, "hits": 1, "ruinAt": 238.02000000004796, "departures": 4},
+          "focused": {"passed": 7, "failed": 0, "unselected": 228},
+          "related": {"passed": 212, "failed": 0, "skipped": 0}
+        },
+        "nvidiaTuringPublicReload": {
+          "savedAt": 229.20000000004345,
+          "hitAt": 237.97000000004545,
+          "attackId": "attack-203",
+          "hits": 1,
+          "retreatActor": 70,
+          "retreatBody": 4,
+          "retreatFrame": 106,
+          "retreatStartingAge": 0,
+          "quota": 1,
+          "ruinAt": 241.17000000004617,
+          "ruinFrame": 117,
+          "ruinTicket": 11,
+          "ruinActors": [69,70],
+          "departures": 4,
+          "raidEndedAt": 297.6400000000117,
+          "drained": true,
+          "errors": []
+        },
+        "uninterruptedNvidia": {
+          "hits": 13,
+          "departures": 8,
+          "centerHp": 264,
+          "raidEndedAt": 287.2199999999998,
+          "runtimeErrors": [],
+          "scope": "Three unassigned members chose to leave with their quota. The expected ruin did not occur and the ruin harness failed its ledger assertion."
+        }
+      },
+      "saveDuringCollapse": {
+        "at": 233.6000000000457,
+        "hp": 117,
+        "publicSaved": false,
+        "withSaveGuardRelaxed": "Cold admission reached the removal cut with one route still pending. Center ruin requires every acquired wave retreat."
+      },
       "evidenceSHA256": {
         "shared-collapse-before-final.json": "111f16963715d3f294bcc05639542041e2a6f1c5cbc7ecbf542796a8ede7b610",
-        "shared-collapse-before-final-admitted.json": "7bd7a632de0f7f64c28a4e1b7bade0183b99fdc4eeb99f0c91c730a631c12dcc"
+        "shared-collapse-before-final-admitted.json": "7bd7a632de0f7f64c28a4e1b7bade0183b99fdc4eeb99f0c91c730a631c12dcc",
+        "shared-collapse-before-final-terminal-probe.json": "bf61fc5594e0b859ff3c12845219758a8694ca4e351b8a28a71aac94eab8b969",
+        "shared-collapse-before-final-candidate.json": "95d9693d9cdad23e258e795c0d9bde48510789a97bb7742fb313c2139fb134aa",
+        "early-collapse-impact.tap": "1201eb320e08433c34435568aad100c12cdefd68397ce090dfb791bc795237db",
+        "early-collapse-related.tap": "1681b4b040d2b534b6d672ba9c03a44923bfb7ee5f30874b52e87e6706eeff32",
+        "early-collapse-pre-hit-public.json": "b8fb6668ec5f3e4fe6990365aa1a6da0537beca68d8531681d4a2a2e1aaccbe7",
+        "early-collapse-cold-cpu.json": "1329458038e1900e041c93b04e65e24f2b99e118766f39022827caa9f9cfa970",
+        "early-collapse-cold-nvidia.json": "a8c61807b2036f32091f6aa76a709d6973dcdedb475b62db4321e846dcd421f1",
+        "early-collapse-live-nvidia.json": "5dc0dd773b70a3cfda4cc72fb95ee8ecf09baff036449ba609c734b19dce43af",
+        "early-collapse-save-during.json": "51c2c8966ae2b554e8d75e4177f0fc21017b1730633590c601480d89b3c1b807",
+        "early-collapse-during-next-cpu.json": "5a9a365bc31e4580f8c34c813dfe1661b0b819478a41e8e55723813af5713ccb"
       }
     },
     "terrainProof": "Both otherwise inaccessible stationary center sites are dry. The continuous proof bounds the terrain on the box enclosing each swept disc against the wet-ground threshold. The filtered sector search uses the same native predicate for alternative legs. A separate wet river point still cannot acquire a route.",
-    "open": ["Shared collapse before the last blow, coincident route arrivals, and recovery during the removal mutation", "Terminal Draw recovery before the first wave acquisition with another world mutation already acquired", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
+    "open": ["Shared collapse while another animal can still attack, coincident route arrivals, public reload during the collapse, and recovery during the removal mutation", "Terminal Draw recovery before the first wave acquisition with another world mutation already acquired", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
     "evidenceSHA256": {
       "center-wave-before.tap": "65bd709c4466cca82ac0249f0e12dd56c6f40b715ab6bfe9e720bf29e978198a",
       "center-wave-static.json": "c6784fb554cb8c3ecb8f13df1e5bff84e5b638849d74726617a1282c1e52f2f7",
