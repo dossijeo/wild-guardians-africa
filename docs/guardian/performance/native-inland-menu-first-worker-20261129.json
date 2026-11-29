@@ -169,6 +169,45 @@
     "outcome": "The last draw and the two confirmed impacts belong to the original Draw. The largest measured interval, 8278.940 ms, is between awaiting the previous frame settlement and starting capture. Capture was requested shortly before the authority deadline. The receipt has no transport or acknowledgement record for that ordinary frame, and the capture marker does not prove the prepared packet reached the Host.",
     "receiptSHA256": "a4d716d9d77949499f7c6d7f9467edccd7be880d6968f6a4c166361d586942e1"
   },
+  "transportInstrumentedCampaign": {
+    "revision": "c02907fe831d32fc30da23e9fa626b1d71467fff",
+    "firstNight": {
+      "centerHp": 560,
+      "hitIds": ["attack-32", "attack-35"],
+      "retreatAcquiredTicket": 60,
+      "raidEndedElapsed": 440.1718161888178,
+      "absenceSequence": 1154,
+      "absenceClock": 444.0718161888187,
+      "cutSHA256": "612457f719ebc6e53ee1ac0991be8fa3f5f476bef2c0aef5da86fc2b4e0270ea"
+    },
+    "predecessorFrames": [
+      {"sequence": 1120, "successorRequest": 28, "msFromAdmissionToSubmit": 7370.240, "staleBindingOpportunities": 220},
+      {"sequence": 1127, "successorRequest": 30, "msFromAdmissionToSubmit": 7195.900, "staleBindingOpportunities": 215}
+    ],
+    "scopeNote": "Both predecessor packets were received and admitted early. The Host ultimately submitted each packet and acknowledged it. The trace identifies the stale-binding outcome while the packet was pending and does not identify which clock or binding veto selected that outcome. The second packet was acknowledged before the deadline in this run, allowing the complete first raid to be observed.",
+    "secondDayFarm": {
+      "request": 31,
+      "preparedTicket": 61,
+      "worker": "worker-12",
+      "requiredPublication": 8643,
+      "surfaceConfirmedAtEntry": 8524,
+      "surfaceReceivedAtEntry": 8556,
+      "sourceWaitSettledMsFromSend": 6802.465,
+      "resourcesStartedMsFromSend": 6901.920,
+      "timeoutMsFromSend": 10008.370,
+      "lastSimulationTime": 605.1999999999566,
+      "outcome": "The prior shift had no drawable worker. After the paid second hire, the new worker stayed at the refuge awaiting Farm23. The deadline cancelled pipeline admission."
+    },
+    "receiptSHA256": "ac6f5274905147d81be93447e4ed420c7ae6f74b25570e4491d8b292ed7965d5"
+  },
+  "sourceCatchupAfterHome": {
+    "scope": "The Surface entry gives the existing source catch-up to a new worker request while all confirmed workers are home and carry no native route admission. A returning worker with acquired Home18 still uses the ordinary path.",
+    "baseline": "A previous worker at home suppressed the catch-up floor for the next Farm23.",
+    "regression": {"passed": 59, "failed": 0, "skipped": 0},
+    "baselineTAPSHA256": "263ca28e4bdc79eb8606642f171dea88e012d1f37e2f146aaf46f0fe385d742d",
+    "candidateTAPSHA256": "f61083e64b83ad44c48b206c1fbfb065a751efa9239f30c5af36b91c2766edc",
+    "physicalSecondDay": "Pending a new continuous run."
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",

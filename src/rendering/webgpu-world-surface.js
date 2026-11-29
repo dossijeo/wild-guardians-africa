@@ -636,9 +636,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
   function prepareFirstNativeWorkerResources(resources,options){
    const prepare=()=>prepareNativeResources(resources,{...options,deferredStart:options.deferredStart??true});
    const behind=Number.isSafeInteger(options.minSequence)&&(stream?.status().sequence??-1)<options.minSequence;
-   if(!timelinePump||!behind||state.workers.length||state.raid?.animals.some(animal=>animal.status!=='gone'))return prepare();
-   // While the confirmed view still has no actors, let its current interval
-   // finish and apply following publications through the ordinary stream.
+   if(!timelinePump||!behind||state.workers.some(worker=>worker.status!=='home'||worker.nativeRouteAdmission!==undefined)||
+      state.raid?.animals.some(animal=>animal.status!=='gone'))return prepare();
+   // A confirmed Home19 may leave a worker in Game after Draw removed it.
+   // Finish the current interval and catch up before preparing the next rig.
    return timelinePump.withOrdinaryPublications(async sequence=>{
     if(Number.isSafeInteger(sequence))await waitNativePublication(sequence,options.signal??new AbortController().signal);
     return prepare();

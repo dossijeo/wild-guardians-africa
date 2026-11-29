@@ -296,7 +296,12 @@ test('remote resource preparation retains the confirmed boundary until ready ins
 
 // Exercise the actual Surface entry against the real pump. Only the
 // resource packet and the asynchronous stream/renderer endpoints are doubles.
-for(const family of ['TaskStart','FarmArrival'])test(`the first ${family} provides its source floor to the ordinary pump`,async()=>{
+for(const [family,workers,catchup,label] of [
+ ['TaskStart',[],true,'the first TaskStart provides a source floor'],
+ ['FarmArrival',[],true,'the first FarmArrival provides a source floor'],
+ ['FarmArrival',[{id:'worker-6',status:'home'}],true,'FarmArrival after Home19 provides a source floor'],
+ ['FarmArrival',[{id:'worker-6',status:'returning',nativeRouteAdmission:'native-home'}],false,'FarmArrival keeps the ordinary pump while a worker is returning'],
+])test(label,async()=>{
  const f=fixture(Array.from({length:260},(_,i)=>({sequence:i+1,elapsed:(i+1)/20})));
  const pump=createConfirmedTimelinePump({stream:f.stream});
  for(let remaining=159;remaining>0;)remaining-=pump.advance(Math.min(8,remaining));
@@ -307,7 +312,7 @@ for(const family of ['TaskStart','FarmArrival'])test(`the first ${family} provid
  let ready;
  const makeEntry=Function('timelinePump','stream','state','prepareNativeResources','copyNativeTaskStartProposal','copyNativeFarmArrivalRouteProposal','waitNativePublication',
   entry+';return [prepareNativeTaskStartResources,prepareNativeFarmArrivalResources]');
- const [task,farm]=makeEntry(pump,f.stream,{workers:[],raid:null},async(_,options)=>{
+ const [task,farm]=makeEntry(pump,f.stream,{workers,raid:null},async(_,options)=>{
   assert.equal(options.minSequence,254);
   assert.equal(options.deferredStart,true);
   if(f.stream.status().sequence<254)await new Promise((resolve,reject)=>{
@@ -319,13 +324,15 @@ for(const family of ['TaskStart','FarmArrival'])test(`the first ${family} provid
  const pending=(family==='TaskStart'?task:farm)({},{minSequence:254,signal:controller.signal});
  pending.catch(()=>{});
  try{
-  assert.equal(pump.hasNativePreparationBacklog(),true);
+  assert.equal(pump.hasNativePreparationBacklog(),catchup);
   const yields=[];
-  while(pump.hasNativePreparationBacklog())assert(await pump.advanceNativePreparationSource({isCurrent:()=>true,
-   yieldBetween:async()=>yields.push(f.stream.status().sequence)}));
+  if(catchup){
+   while(pump.hasNativePreparationBacklog())assert(await pump.advanceNativePreparationSource({isCurrent:()=>true,
+    yieldBetween:async()=>yields.push(f.stream.status().sequence)}));
+  }else for(let remaining=95;remaining>0;)remaining-=pump.advance(Math.min(8,remaining));
   ready();await pending;
   assert.deepEqual(committed,[254]);
-  assert(yields.length>0);
+  assert.equal(yields.length>0,catchup);
   assert.deepEqual(f.seen.slice(159).map(row=>row.sequence),Array.from({length:95},(_,i)=>160+i));
   assert.equal(f.stream.nextTimelineBoundary().sequence,255);
  }finally{controller.abort();await pending.catch(()=>{});pump.dispose();}
