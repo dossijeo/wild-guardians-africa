@@ -184,5 +184,28 @@
       "productionBuild": "passed"
     }
   },
-  "pending": "Quedan la calificación física de rolling, otras combinaciones de actores y la cadencia sostenida."
+  "rollingRecovery": {
+    "revision": "e589fface3df63956475a2d2ab0e819f9daaeea2",
+    "scope": "Continuar en Edge con NVIDIA Turing y Ataque mediante Hosted. El arnés destruye el GPUDevice al recibir rolling de la autoridad, con un trabajador refugiado y una hiena.",
+    "phasePublishedAt": 964.5594285575818,
+    "hold": { "id": 70, "publicationFloor": 313, "terminal": true, "callbacksSettled": true },
+    "replay": { "checkpoint": 196, "through": 313, "acknowledgementsIncludingCheckpoint": 118, "elapsedMs": 6548.579833984375 },
+    "firstReplacementSubmit": { "frame": 1, "ticket": 2, "at": 964.6094285575817, "actor": "animal-21", "bodyId": 1, "phase": "rolling", "quota": 3, "validatedSkinUniforms": 4, "nativeRouteClocks": 0 },
+    "successor": { "frame": 53, "ticket": 4, "at": 972.5094285575746, "bodyId": 1, "age": 0 },
+    "retreat": { "frame": 291, "ticket": 16, "at": 1026.2594285575258, "age": 0 },
+    "guardianHits": ["event-44"],
+    "animalHits": ["event-51", "event-54", "event-57"],
+    "raidEnded": { "event": "event-59", "at": 1043.3794285575102 },
+    "absence": { "frame": 363, "at": 1043.7794285575098 },
+    "terminalDrainReceipts": 2,
+    "errors": [],
+    "earlierAttempts": [
+      { "stage": "attachVisualRecovery seguía pendiente al vencer los 55 s del arnés", "publicationFloor": 281, "heldAt": 967.4594285575791, "firstReplacementSubmit": null, "artifactSha256": "f5068c92ddafaf24d865be262879f254f92d6edbee7b798de2647f38d1f9c997" },
+      { "stage": "Un intento por puntero no llegó a emitir GuardianMagicHit", "artifactSha256": "1d97e5dd5bde4aea4e5de7ebed29e8b67953d9ed8f0325770731956ee0a3be10" }
+    ],
+    "artifact": "native-guardian-rolling-loss-hosted-20261129.json",
+    "artifactSha256": "abe703df146125b55ea1a5b2b45f4ba47698ebaf685e97d65ac75f9a01f98c3e",
+    "harnessSha256": "5c2981fad977bc5e516c56c8e161e050f8b5bc9725d65f927f738dc739359f17"
+  },
+  "pending": "Quedan otras combinaciones de actores, la causa de la primera espera de attachVisualRecovery durante rolling y la cadencia sostenida."
 }
