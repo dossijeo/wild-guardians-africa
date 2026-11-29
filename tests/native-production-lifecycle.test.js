@@ -19,6 +19,7 @@ import {createSimulationAuthority} from '../src/simulation/simulation-authority.
 import {deserializeConfirmedState} from '../src/simulation/confirmed-live-state.js';
 import {createConfirmedStateReceiver} from '../src/simulation/confirmed-state-receiver.js';
 import {nativeIdleStrollGameSave} from './helpers/native-idle-stroll-restoration-game.js';
+import {nativeFarmArrivalRouteFixture} from './helpers/native-farm-arrival-route.js';
 import {nativeProductionAuthority} from './helpers/native-production-authority.js';
 import {createPlant,waterPlant} from '../src/simulation/crops.js';
 import {cropSpec} from '../src/simulation/rules.js';
@@ -29,6 +30,72 @@ import {originalRig} from './helpers/native-animal-crop-rig.js';
 
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 async function until(predicate,pump=flush){const end=Date.now()+8000;while(!predicate()){if(Date.now()>end)throw Error('Native production lifecycle fixture timed out');await pump();await flush();}}
+
+test('Carry rechecks a competing Farm reservation while both workers stay on shift',async()=>{
+ const opening=nativeFarmArrivalRouteFixture({peer:false});
+ const state=structuredClone(opening.state);
+ opening.close();
+ state.time=40;
+ const [carrier]=state.workers;
+ Object.assign(carrier,{profile:'youngFemale',x:-14,z:11.8});
+ state.people.find(person=>person.id===carrier.personId).profile=carrier.profile;
+ const person={id:'person-991001',profile:'youngMale',recoveryUntil:0};
+ state.people.push(person);
+ const peer={...structuredClone(carrier),id:'worker-900012',personId:person.id,profile:person.profile,z:13.4};
+ state.workers.push(peer);
+ const center=state.structures.find(row=>row.id===carrier.centerId);
+ const service=centerServicePoint(center,state,.8);
+ center.x+=-14-service.x;center.z+=3.2-service.z;
+ state.villages.find(village=>village.id===carrier.villageId).entry={x:-14,z:14.5};
+ state.structures.push({id:'structure-1000000',created:29207,kind:'wall',material:'zarzas',gate:true,
+  x:-14,z:8.2,yaw:0,maxHp:60,hp:60,status:'intact',villageId:carrier.villageId,cost:10,collapseRemaining:0});
+ state.nextId=Math.max(state.nextId,1000001);
+ const crop=createPlant('plant-'+state.nextId++,'mijo',-10.6,5.3,center.id);
+ crop.growth=cropSpec(crop.species).growth_seconds-9;
+ for(const need of crop.water)need.status='manual';
+ state.plants.push(crop);
+ const chunkKeys=[...Array.from({length:9},(_,i)=>[i%3-1,Math.floor(i/3)-1].join(',')),'2,-1','2,0','2,1'];
+ const commits={};
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,onCommit(record,receipt){
+  if(record.kind==='task-consequence')commits.carry=receipt.nativeTaskConsequenceBinding;
+  if(record.kind==='task-settlement')commits.settlement=receipt.nativeTaskSettlementBinding;
+ }});
+ try{
+  const pose=worker=>[worker.x,worker.z,worker.heading,worker.walkPhase,worker.runPhase,worker.carryPhase];
+  let blockedAt=null,heldPose,delivery=null,final;
+  for(let i=0;i<570&&!delivery;i++){
+   final=f.advance(.05);await f.present();
+   const last=f.authority.nativeIntentProductionStatus().last;
+   if(blockedAt===null&&last?.kind==='task-consequence'&&last.status==='blocked'){
+    blockedAt=final.elapsed;
+    heldPose=pose(final.workers[0]);
+    assert.equal(final.workers[0].nativeRouteAdmission,'native-action');
+    assert.equal(final.workers[1].nativeRouteAdmission,'native-farm-arrival');
+   }
+   if(heldPose&&!commits.carry){
+    assert.deepEqual(pose(final.workers[0]),heldPose);
+    assert.equal(final.plants.find(plant=>plant.id===crop.id).alive,true);
+    assert.equal(final.crates.length,0);
+   }
+   delivery=final.events.find(event=>event.type==='CrateDelivered');
+   assert.deepEqual(f.faults,[]);
+  }
+  assert.notEqual(blockedAt,null);
+  assert(delivery,'Carry still blocked after the peer moved on');
+  assert.equal(delivery.workerId,carrier.id);
+  assert.equal(final.events.filter(event=>event.type==='CrateDelivered').length,1);
+  assert(Object.hasOwn(final.ledger.entries,'deliver:'+delivery.targetId));
+  assert.equal(final.workers[1].nativeRouteAdmission,'native-idle-stroll');
+  assert.equal(final.workers[1].contractDay,final.day);
+  const {carry,settlement}=commits;
+  assert(carry.reference.worldBoundary.effectiveTime>blockedAt);
+  assert.equal(carry.reference.bodyId,1);
+  assert.equal(settlement.reference.bodyId,carry.reference.bodyId);
+  assert.equal(settlement.reference.crateId,Number(delivery.targetId.split('-').at(-1)));
+  assert.equal(settlement.reference.worldBoundary.effectiveTime,delivery.simulationTime);
+ }finally{await f.close();}
+});
+
 function clientFixture(){
  const sent=[],worker={postMessage:m=>sent.push(m),terminate(){this.terminated=true;}},client=createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session:'s',workerFactory:()=>worker});
  const receive=data=>worker.onmessage({data:{session:'s',...data}});receive({kind:'ready'});return {client,sent,worker,receive,dispose:()=>client.dispose()};

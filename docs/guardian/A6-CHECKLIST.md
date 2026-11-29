@@ -1067,6 +1067,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
 - [ ] **A6-03 — Resolución de tráfico.** Hay detección continua y cierre de
   paradas. Faltan esperas/cesiones de tráfico, desvíos y reanudación por eventos, sin
   inanición ni planner JS paralelo.
+
+  Con dos contratos activos en Desierto, la reserva de Farm23 bloquea el
+  relevo de Harvest15 a Carry16. El cultivo y la posición de trabajo se
+  conservan hasta que el segundo cuerpo entra en Idle22 y despeja el tramo.
+  WASM y el Host con cola determinista verifican el reintento, el mismo cuerpo
+  para el traslado y la entrega, y un único abono antes del fin del turno.
+  El control falla al dejar aparcada la primera solicitud bloqueada.
+  Queda resolver el caso en que el bloqueador no abandona el corredor por su
+  intención ordinaria. [Control de tráfico](../../tests/native-production-lifecycle.test.js).
 - [ ] **A6-04 — Mutaciones restantes del mundo.** Parcial:
   - [x] **A6-04.a — Overlays nativos.** Muros/polígonos, máscaras y lotes con
     preflight, revocación dirigida y cierre de paradas. Commit `4ea5d2334`.
