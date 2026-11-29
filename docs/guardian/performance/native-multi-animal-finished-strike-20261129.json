@@ -470,5 +470,27 @@
     },
     "reproduce": "Run tests/native-animal-crop-cohort-control.test.mjs with the canonical standalone binary. The local checkpoint-cold-native.mjs in .cache/native-multi-animal/crop-control-cohort/ also accepts either the standalone wasm or the pthread mjs as its first argument and an output path as its second."
   },
-  "remaining": "The qualified saved wave completes on NVIDIA. Public disk readmission still needs the versioned authority and Draw handoff and ordinary scheduling of the routes whose stationary peers block immediate staging. Replacement during the wave, ordinary live admission, picking verification in the full physical wave and integrated cadence qualification remain open."
+  "waveColdAuthorityAndDraw": {
+    "base": "7e767bcd6",
+    "scope": "The qualified worker checkpoint records the wave identity, saved time and modes of its living actors. Cold authority validates those rows against the saved Game and restores the world topology and native census. The fresh Draw baseline has version 2, with a pending request per body and a restored strike tied to the exact saved time. A blocked route lets the producer rotate to another owner without repeating the failed candidate at the same publication. Public save remains gated.",
+    "deterministicDraw": [
+      {"at": 3438.2999999976105, "savedStrike": "attack-9133", "hitAt": 3439.9499999976165, "hitsAfterLoad": 24, "departures": 8, "restoredRetreats": 0, "endedAt": 3527.199999997934},
+      {"at": 3464.6999999977065, "savedStrike": "attack-9172", "hitAt": 3466.5499999977133, "hitsAfterLoad": 13, "departures": 8, "restoredRetreats": 2, "endedAt": 3526.7999999979324}
+    ],
+    "checks": "Both cuts come from confirmed live checkpoints. The actual authority and both production ports restore onto a fresh Host with a deterministic GPU queue. A retained READY lets Game advance its clock without moving the pending bodies or spending the saved hit. The Host submits the reacquired strike at zero execution age with its saved clip progress. The strike hits the same target once, every still-live animal departs, and the ordinary packet after RaidEnded has no animal bindings. An altered attack ID and restoration without qualification are rejected.",
+    "nvidiaCutAt3470": {
+      "source": "Original captured Game snapshot at 3470.599999997728, with separately reconstructed native topology and checkpoint envelope, in Edge with authority, Preparer and NVIDIA Turing Draw Workers.",
+      "immediateAttach": "The initial scene was visible with 24 admissions still queued. The authority cancelled the first Retreat request after 9976.4 ms without READY.",
+      "afterStartupAdmissions": {"savedStrike": "attack-9197", "body": 5, "ticket": 6, "firstSubmitSequence": 141, "firstSubmitElapsed": 3476.69999999775, "hitAt": 3480.319999997763, "submissions": 21, "logicalHits": 7, "departures": 7, "ended": false},
+      "failure": "A late ordinary packet still contained a revoked acquired program at about 3537.85. The Preparer reported the frame obsolete error and stopped. The receipt does not identify which operation prevented a healthy rejection and retry. There was no RaidEnded, terminal absence, or physical drain proof."
+    },
+    "regression": {"cohortPassed": 5, "neighborPassed": 54, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "authority-handoff-final.tap": "25bd3060c4434e4d24573ac6b1b9f409bf8fba80ec0679b5800b88859ecddfb8",
+      "authority-handoff-neighbors-final.tap": "595f5cefb205aa6c02e809d72d25edcc9614d4feb13d6b09151e9ac9da73cf58",
+      "browser-strike-route-retreat-result.json": "ae4af57cb8a15973d2b374ccfc288c4d989720c7def867b59456455b4c6d9f39",
+      "browser-strike-route-retreat-warm-result.json": "e64348235ac9f7b5d031fcac6b9654d01d4037a55dc34d2e6c08e30a308c23f0"
+    }
+  },
+  "remaining": "The qualified original wave completes on NVIDIA. Cold mixed-wave readmission completes with a deterministic queue. The ordinary NVIDIA cold startup and late-packet rejection still fail in the mixed cut, so public disk saves, in-wave Draw replacement, ordinary live admission, full physical picking and integrated cadence qualification remain open."
 }

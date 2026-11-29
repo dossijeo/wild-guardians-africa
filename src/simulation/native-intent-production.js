@@ -14,6 +14,8 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
  if(!state||!planner||[bodyId,getPublication,getResources,publicationSequence,terrainManifest,onError].some(f=>typeof f!=='function'))throw TypeError('Invalid native intent production');
  let closed=false,fault=null,active=null,last=null,lastAnimalMotion=null,quiescence=null;
  const rejectedRuins=new Map();
+ const blockedCropActors=new Set();
+ let blockedCropPublication=-1;
  function next(onlyActor=null){
   for(const actorId of rejectedRuins.keys())if(!state.workers.some(w=>w.id===actorId&&w.nativeRouteAdmission==='native-action'))rejectedRuins.delete(actorId);
   // Rotate the existing roster after the last attempt. A blocked native source
@@ -24,6 +26,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
    for(let i=0;i<animals.length;i++){
     const animal=animals[(start+i)%animals.length],actorId=animal.id;
     if(onlyActor!==null&&onlyActor!==actorId)continue;
+    if(onlyActor===null&&blockedCropActors.has(actorId))continue;
     const r=planner.nativeAnimalCropState?.(actorId);
     const flight=planner.nativeRaidFlightMember?.(state,animal);
     // An arrived worker still owns its endpoint until Home19 retires it.
@@ -146,15 +149,17 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   // Geometry revisions come from the existing terrain publisher. A source
   // without that owner yet waits for a real boundary, not a fabricated stamp.
   const manifest=terrainManifest();if(!manifest)return Promise.resolve(null);
+  const minSequence=publicationSequence();
+  if(blockedCropPublication!==minSequence){blockedCropPublication=minSequence;blockedCropActors.clear();}
   const request=next();if(!request)return Promise.resolve(null);
   const wakeKey=request.kind==='ruined-wall-repair'?ruinedWallWakeKey?.(request.actorId):undefined;
-  const transaction={controller:new AbortController(),actorId:request.actorId,kind:request.kind,requestSequence:request.requestSequence,source:sourceIdentity(request),obsolete:false,promise:null,minSequence:publicationSequence()};active=transaction;
+  const transaction={controller:new AbortController(),actorId:request.actorId,kind:request.kind,requestSequence:request.requestSequence,source:sourceIdentity(request),obsolete:false,promise:null,minSequence};active=transaction;
   const recoverableSource=()=>protectedHomeSource(request.kind,request.actorId)??protectedCenterPreparationSource(request.kind,request.actorId)??
     protectedIdleSuccessorSource(request.kind,request.actorId)??protectedStoppedTaskSource(request.kind,request.actorId)??
     protectedStoppedHomeSource(request.kind,request.actorId)??
     (request.kind==='animal-crop-route'?recoverableGuardianExitSource(request.actorId):null);
   const protectsSource=recoverableSource()===transaction.source;
-  let retiredBeforeReady=false;
+  let retiredBeforeReady=false,tryCropPeer=false;
   if(['task-start','task-action','stationary-task','task-consequence','ruined-wall-repair'].includes(request.kind))transaction.taskId=state.workers.find(worker=>worker.id===request.actorId)?.taskId;
   transaction.promise=(async()=>{
    try{
@@ -177,6 +182,11 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
      }});
     if(closed)return null;
     if((transaction.obsolete||retiredBeforeReady)&&result.status==='control-failed'){last={actorId:request.actorId,kind:request.kind,status:'cancelled'};return {...result,status:'cancelled'};}
+    // A stationary peer can block the first restored Retreat before the
+    // clock has resumed. Try each other owner once at this publication.
+    if(request.kind==='animal-crop-route'&&result.status==='blocked'&&state.raid?.animals.length>1){
+     blockedCropActors.add(request.actorId);tryCropPeer=true;
+    }
     if(wakeKey!==undefined&&['unsupported','blocked'].includes(result.status))rejectedRuins.set(request.actorId,wakeKey);else rejectedRuins.delete(request.actorId);
     last={actorId:request.actorId,kind:request.kind,status:result.status,...(result.status==='committed'?{publicationSequence:publicationSequence()}:{}),...(result.error?{error:String(result.error)}:{})};
     lastAnimalMotion=result.status==='committed'?(result.nativeAnimalCropRouteBinding??result.nativeAnimalCropStrikeBinding??null):null;
@@ -190,7 +200,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   // publication of those values (e.g. pending20 -> acquired20 before21).
   // An invalidating command already published its replacement source, so its
   // coalesced wake can run as soon as the cancelled slot is released.
-  transaction.promise.then(()=>{if(!closed&&transaction.obsolete)wake();});
+  transaction.promise.then(()=>{if(!closed&&(transaction.obsolete||tryCropPeer))wake();});
   return transaction.promise;
  }
  function protectedHomeSource(kind,actorId){

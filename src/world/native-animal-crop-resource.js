@@ -103,22 +103,26 @@ export function copyPendingAnimalCrop(value){
    ...(value.purpose?{purpose:value.purpose}:{}),...(restore?{restore}:{}),
    ...(impact?{restoredWorkerImpact:Object.freeze({...impact})}:{}),...Object.fromEntries(requestFields.map(key=>[key,value[key]]))});
 }
-export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,sequence}){
- const requests=value?.requests;
- if(value?.version!==1||!id(nativeSession)||!id(sequence)||!Array.isArray(requests)||requests.length<2||requests.length>64)
+export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,sequence,effectiveTime}){
+ const {version,at,requests}=value??{},cold=version===2;
+ if(![1,2].includes(version)||(cold?!validTime(at)||at!==effectiveTime:at!==undefined)||
+    !id(nativeSession)||!id(sequence)||!Array.isArray(requests)||requests.length<2||requests.length>64)
    throw TypeError('Invalid pending crop cohort');
- const actors=new Set(),bodies=new Set(),targets=new Set(),sources=new Set();
+ const actors=new Set(),bodies=new Set(),targets=new Set(),sources=new Set(),attacks=new Set();
  const copies=[];
  for(const request of requests){
    const q=copyPendingAnimalCrop(request);
    if(q.authorityEpoch!==authorityEpoch||q.nativeSession!==nativeSession||q.requestSequence>sequence||
-      q.purpose||q.restore||q.restoredWorkerImpact||request.previousStrike!==undefined||request.previousShieldCrop!==undefined||
-      actors.has(q.actorId)||bodies.has(q.bodyId)||targets.has(q.targetId)||sources.has(q.requestSequence))
+      (q.purpose!==undefined&&(!cold||q.purpose!=='retreat'))||
+      (q.restore&&(!cold||q.restore.requestedAt!==at||attacks.has(q.restore.attackId)))||
+      q.restoredWorkerImpact||request.previousStrike!==undefined||request.previousShieldCrop!==undefined||
+      actors.has(q.actorId)||bodies.has(q.bodyId)||q.targetId!==null&&targets.has(q.targetId)||sources.has(q.requestSequence))
      throw Error('Pending crop cohort has another or duplicate owner');
    actors.add(q.actorId);bodies.add(q.bodyId);targets.add(q.targetId);sources.add(q.requestSequence);
+   if(q.restore)attacks.add(q.restore.attackId);
    copies.push(q);
  }
- return Object.freeze({version:1,requests:Object.freeze(copies)});
+ return Object.freeze({version,...(cold?{at}:{}),requests:Object.freeze(copies)});
 }
 export function animalCropMatchesRequest(r,q){
  return !!q&&r.purpose===q.purpose&&r.worldBoundary.authorityEpoch===q.authorityEpoch&&r.worldBoundary.nativeSession===q.nativeSession&&

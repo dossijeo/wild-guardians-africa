@@ -1331,11 +1331,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   ambos cortes mixtos en WASM standalone y pthread. El primer reloj queda
   retenido hasta completar las declaraciones del instante guardado. En el
   segundo corte, dos de las cuatro retiradas aún esperan a un cuerpo
-  estacionario cuya reserva cruza su corredor. La readmisión gráfica debe
-  poder avanzar cuando la reserva se resuelva. El guardado público de la
-  oleada sigue cerrado. Quedan la readmisión en autoridad y Draw, la
-  sustitución de Draw, la admisión desde el nacimiento y los controles
-  integrados de picking y cadencia.
+  estacionario cuya reserva cruza su corredor. El checkpoint cualificado
+  declara su censo a la nueva autoridad y Draw recibe una solicitud por
+  cuerpo. Si la primera está bloqueada, el productor prueba las demás
+  una vez en esa publicación. Con ambos puertos y GPU determinista, los
+  dos cortes completan la incursión, incluido el golpe guardado una sola
+  vez y el dibujo final sin permisos. En NVIDIA, una partida con cuatro
+  retiradas reacreditó el golpe guardado y presentó 21 adquisiciones
+  después de completar la admisión inicial de escena. Quedaron dos golpes
+  y una salida cuando falló la recuperación de un paquete revocado.
+  El arranque inmediato también agotó el plazo de la primera retirada.
+  Quedan el guardado público, la recarga completa en NVIDIA, la sustitución
+  de Draw, la admisión desde el nacimiento y los controles integrados de
+  picking y cadencia.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
