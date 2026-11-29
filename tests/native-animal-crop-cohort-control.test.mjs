@@ -295,8 +295,81 @@ for(const [name,initialHp,expectedHits,omitPeer] of [
   if(unspent){
     assert.deepEqual([...ruinCheckpoints.keys()],['collapsing','ruined']);
     for(const saved of ruinCheckpoints.values())await verifySharedRetreatCheckpoint(t,saved,step);
+    await verifySharedRuinTerminalLoss(t,ruinCheckpoints.get('collapsing'),step);
   }
 });
+
+async function verifySharedRuinTerminalLoss(t,disk,step){
+  const state=deserialize(disk),channel=new MessageChannel();
+  const holdId=30,withoutSnapshot={publish:false};
+  let interrupted,aborted=false,waiting;
+  const run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(disk),drawCropCohort:true,onReady(record,{signal}){
+    if(record.kind!=='center-ruin'||interrupted)return;
+    interrupted=record;
+    return new Promise((_,reject)=>signal.addEventListener('abort',()=>{
+      aborted=true;reject(new DOMException('Draw destroyed before center ruin GO','AbortError'));
+    },{once:true}));
+  }});
+  try{
+    for(let i=0;i<100&&!interrupted;i++){
+      const planned=run.command(step);
+      let settled=false;
+      if(planned instanceof Promise){
+        void planned.finally(()=>{settled=true;}).catch(()=>{});
+        await untilProduction(run,()=>settled||interrupted,withoutSnapshot);
+      }
+      if(interrupted){waiting=planned;break;}
+      const result=await planned;
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+    }
+    assert(interrupted&&waiting);
+    const {boundary,previous,end,polygon}=interrupted.resources.nativeCenterRuin;
+    const loss={forLostDraw:true,lossHoldId:holdId};
+    const holding=run.authority.quiesceNativeIntentProduction(loss);
+    run.gpu.device.destroy();run.retireResourceEndpoint();
+    const hold=await holding;
+    const retirement=run.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
+    retirement.catch(()=>{});
+    const frozen=await waiting;
+    const retired=await retirement;
+    assert(aborted&&retired.terminal&&retired.callbacksSettled);
+    assert.equal(interrupted.committed,false);
+    const cut=frozen.pendingRuinRecoveryCut;
+    assert.deepEqual(cut.worldBoundary,previous);
+    const saved=JSON.parse(frozen.snapshot);
+    assert.equal(saved.structures[0].status,'collapsing');
+    assert.equal(saved.elapsed,boundary.effectiveTime);
+    const route=await run.authority.terminalWorkerRoute();
+    assert.equal(route.cropWave,saved.raid.id);
+    const draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
+      {intentControl:{port:channel.port2,session:'production-control',recoveryHold:holdId}});
+    const {recoveredWorkerRoute}=await run.authority.attachHeldWorkerRoute(channel.port1,'production-control',holdId,hold,route);
+    const witness=await submitRecoveredWave(run,draw,hold,route,recoveredWorkerRoute);
+    const events=[],gone=[];
+    let game=saved;
+    for(let i=0;i<600&&game.raid;i++){
+      const command=i===0?{...step,seconds:cut.remainingSeconds,steps:1}:step;
+      const result=await withDraw(run,run.command(command),withoutSnapshot);
+      events.push(...result.events);
+      gone.push(...result.presentationJournal.filter(row=>row.kind==='animalGone').map(row=>row.actorId));
+      game=JSON.parse(result.snapshot);
+      await new Promise(resolve=>setImmediate(resolve));
+      await draw.host.idle();draw.host.present();
+    }
+    const [cancelled,committed,...others]=run.records.filter(row=>row.kind==='center-ruin');
+    assert.equal(cancelled,interrupted);assert.equal(others.length,0);
+    assert(committed.committed&&committed.commit.worldBoundary.ticket>boundary.ticket);
+    assert.equal(committed.commit.nativeCenterRuin.polygon,polygon);
+    assert.deepEqual(events.filter(event=>event.type==='StructureRuined').map(event=>event.simulationTime),[end]);
+    assert(!events.some(event=>event.type==='AnimalLogicalHit'||event.type==='StructureHit'));
+    assert.deepEqual(gone.sort(),route.members.map(row=>'animal-'+row.actorId).sort());
+    assert.equal(game.raid,null);
+    assert.equal(game.structures[0].status,'ruined');
+    assert.deepEqual(run.faults,[]);assert.deepEqual(draw.errors,[]);
+    t.diagnostic(JSON.stringify({terminalCut:witness.elapsed,replacement:witness.frameSequence,cancelled:boundary.ticket,
+      committed:committed.commit.worldBoundary.ticket,ruinAt:end,departures:gone.length}));
+  }finally{await run.close();channel.port1.close();channel.port2.close();}
+}
 
 async function verifySharedRetreatCheckpoint(t,disk,step){
   const state=deserialize(disk),checkpoint=state.workerNativeAuthorityCheckpoint;
