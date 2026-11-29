@@ -1466,8 +1466,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   en t233,60 antes de avanzar. La ruina conservó las dos retiradas vigentes
   y retiró su único polígono. La recarga desde la ruina presentó las dos
   salidas pendientes con la misma plataforma de terreno y sin polígono.
-  Ninguna recarga repitió un golpe. Quedan los relevos que coinciden con la
-  ruina, la pérdida de Draw durante la mutación y la cadencia integrada.
+  Ninguna recarga repitió un golpe. Al perder Draw con el READY retenido,
+  NVIDIA recuperó ambas retiradas en el envío 1. El ticket de reemplazo
+  aplicó la misma ruina en t235,42 y presentó las dos salidas pendientes
+  antes del drenaje. Quedan los relevos que coinciden con la ruina, la
+  pérdida de Draw después de GO y la cadencia integrada.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

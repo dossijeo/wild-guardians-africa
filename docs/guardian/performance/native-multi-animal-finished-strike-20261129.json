@@ -1249,6 +1249,19 @@
         "retreatActors": [69,70], "newTicket": 10, "removedAt": 235.42000000004663, "departures": 2,
         "newHits": 0, "faults": []
       },
+      "terminalDrawBeforeRuinGoNvidia": {
+        "cut": 235.4000000000461, "heldPublication": 43, "cancelledTicket": 9, "heldWorldTicket": 8,
+        "replacementFrame": 1, "presentedActorBodyAge": [[69,3,1.7999999523162842],[70,4,1.7999999523162842]],
+        "newTicket": 10, "removalFrame": 4, "removedAt": 235.42000000004612,
+        "departuresAfterCut": ["animal-69","animal-70"], "newHits": 0, "replacementDrained": true,
+        "expectedDeviceLossMessages": 2, "unexpectedErrors": 0
+      },
+      "coincidentRetreatArrivalCounterexample": {
+        "scope": "Controlled retreat origin on the saved corridor. Four retreats acquired at the saved clock before the removal cut.",
+        "actorId": 67, "routeEnd": 235.40999956637484, "lastConfirmed": 235.40000000004662,
+        "ruinSubstepEnd": 235.42000000004663, "ruinCommitted": false,
+        "error": "Center ruin requires every acquired wave retreat"
+      },
       "evidenceSHA256": {
         "shared-ruin-during-nvidia.json": "f92c2281a567cbc647c613662336d9b52d792f97378e279910ea375a40398f76",
         "shared-ruin-after-nvidia.json": "953bb997be6f831b1d7de81a46ed9cd7dfcab9469d48ddabab183446db91a73e",
@@ -1256,11 +1269,15 @@
         "shared-ruin-reload-related.tap": "c2cf5def604ddd043880419efd11d2524076a93242c925c41d38b2ffe46cc138",
         "early-collapse-during-restored-public.json": "40c662324188b187e8c5461b3bb012cfb319dd274f4c463a676aa2639bb90fbc",
         "early-collapse-after-restored-public.json": "1f92f0cd496ed0bf6c1acc454fa5eaf568edd883a51529db17526b7cbad3356f",
-        "shared-ruin-terminal-replacement.json": "6df77721009d0835c42b2e12fe77bd8f7d38b40b2d38dd21c0ddb3f31853840d"
+        "shared-ruin-terminal-replacement.json": "6df77721009d0835c42b2e12fe77bd8f7d38b40b2d38dd21c0ddb3f31853840d",
+        "shared-ruin-terminal-focused.tap": "548ed3dd45ab8517b62fbeb45e0f790fcc54975fe71b27d3b6d6722a3ccea9a2",
+        "shared-ruin-terminal-verified-nvidia.json": "842c53c5290113decb577756c4c02b05d04e270c02a2f61a8534ef87e71b0cbe",
+        "shared-ruin-coincident-cpu.json": "e9231dce59e675aac9358f2a8a1be799436db0a4cce7124d2312732bdfe00bd4",
+        "shared-ruin-coincident-public.json": "60e4da76def0335cc074bede96bc5b6491aad3f80507a05f81c4420a78435cbb"
       }
     },
     "terrainProof": "Both otherwise inaccessible stationary center sites are dry. The continuous proof bounds the terrain on the box enclosing each swept disc against the wet-ground threshold. The filtered sector search uses the same native predicate for alternative legs. A separate wet river point still cannot acquire a route.",
-    "open": ["Shared collapse while another animal can still attack, coincident route arrivals, and physical Draw recovery during the removal mutation", "Terminal Draw recovery before the first wave acquisition with another world mutation already acquired", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
+    "open": ["Shared collapse while another animal can still attack, coincident route arrivals, and Draw recovery after the removal GO and before its first submission", "Terminal Draw recovery before the first wave acquisition with another world mutation already acquired", "Physical replay of the alternative center-attack continuation after reloading unassigned waiters", "Ordinary activation and integrated cadence"],
     "evidenceSHA256": {
       "center-wave-before.tap": "65bd709c4466cca82ac0249f0e12dd56c6f40b715ab6bfe9e720bf29e978198a",
       "center-wave-static.json": "c6784fb554cb8c3ecb8f13df1e5bff84e5b638849d74726617a1282c1e52f2f7",
