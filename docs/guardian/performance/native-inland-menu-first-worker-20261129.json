@@ -57,6 +57,18 @@
     "drained": true,
     "receiptSHA256": "ff5af9c9a0343c71eb5dec302226cc7fe45cdb5d63061d9f14a8cefa8f57a250"
   },
+  "continuousRetestColdTask": {
+    "revision": "f7520eb72b839ed0367c2d0f2ab0c7ea6267d184",
+    "scope": "Repeat from the same Gran Río menu with the published catch-up fix and a fresh Edge session.",
+    "confirmedOnArrival": 139,
+    "receivedOnArrival": 171,
+    "requiredPublication": 210,
+    "surfaceSourceWaitMs": 1544.42,
+    "authorityTimeoutSinceSendMs": 10004.8,
+    "lastSimulationTime": 11.8,
+    "outcome": "The exact source publication arrived. Task14 preparation was cancelled at the authority deadline while the pipeline path was still pending. This run ended before any Retreat request.",
+    "receiptSHA256": "aa922d7ce5fe351fbf273a0a8979423d78a3d2f32f6b44558db3f9ce3d94c51a"
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",
