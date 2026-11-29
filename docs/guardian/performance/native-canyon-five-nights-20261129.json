@@ -66,6 +66,38 @@
     "lastWorldEffectiveTime": 2757.199999998101,
     "rawReceiptSha256": "69d3ed32445fd632018993c79fb1cfa4ce752eff04682727e5c60b0eddfd1347"
   },
+  "pairedRuin": {
+    "scope": "NVIDIA Turing cold load of the fifth-night native Home checkpoint. The harness holds the Retreat READY for 600 ms. It verifies the two retained clocks, the native removal before the animal exit, worker picking, both retirements and Draw drain. The active Retreat checkpoint and a continuous selector run remain unverified on hardware.",
+    "fixtureSHA256": "e87f2d6452a027a2e7dad0104789046ae75695546215dfc74351bd6a08a5249e",
+    "deterministicHost": {
+      "test": "Canyon center ruin preserves both Retreat26 and Home18 when it precedes the animal exit",
+      "heldRetreatGameSeconds": 0.55,
+      "passed": 1,
+      "pairedRuinAndStrikeReloadRegression": {"passed": 5, "failed": 0, "outsideFilter": 25},
+      "priorWorldWithoutTypedRuinSha256": "53c5e78bbca7566c51fbbb98a07d6808e0a1116525f9579df5940a5f6396cdd8",
+      "typedRuinSha256": "2cd753dc875f047a1719566858b6883607dfe5985281994c2f703de929ccdbf8"
+    },
+    "nvidia": {
+      "strikeAt": 2756.169999998097,
+      "centerHpAfterStrike": 125,
+      "ruinFrame": 188,
+      "ruinTicket": 11,
+      "removedPolygon": 9,
+      "ruinAt": 2759.3699999981086,
+      "homeBody": 1,
+      "homeAgeAtRuin": 21.219999313354492,
+      "retreatBody": 2,
+      "retreatAgeAtRuin": 1.5699999332427979,
+      "pickedWorker": "worker-12",
+      "home19Draw": 192,
+      "animalAbsenceDraw": 197,
+      "defeatAt": 2760.6899999981133,
+      "drainControlSequence": 13,
+      "consumerErrors": [],
+      "browserConsoleMessages": ["Failed to load resource: the server responded with a status of 404 (Not Found)"],
+      "receiptSha256": "cf15e8bd58835afd1fdb041628d1bcda2f67e2b430f8e7eeb60efa1f9ff36c2b"
+    }
+  },
   "wasmSha256": {
     "spatial-savanna.wasm": "87db2505e16c15ae045c47f2ea0b2da107e090b529bd220bb10ef6d86a089131",
     "spatial-threaded.wasm": "e2fe460e5a2455d49b51fcf8759ff1e261c1f1f1b44a609a63c7f52bf9b83c26"

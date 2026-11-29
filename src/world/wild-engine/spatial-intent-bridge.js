@@ -2065,7 +2065,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const approach=actor?.status==='walking'&&ref?.purpose==='center'&&actor.targetId==='structure-'+ref.targetId&&actor.targetId!==center.id;
     if(!ref||!actor||actor.id!=='animal-'+ref.actorId||!(retreat||approach||strike&&ref.purpose==='center'&&
        actor.targetId!==center.id&&nativeAnimalCropStrikeExecution(actor.id,{sharedCut:!!retainedGateIds,flightWorker:flight}))||
-       flight&&(!home||retreat||retainedGateIds)||
+       flight&&(!home||retainedGateIds)||
        !state.structures.includes(center)||center.status!=='collapsing'||
        !retainedGateIds&&!sameNativeWorldBoundary(ref.worldBoundary,prior)||
        typeof (strike?wasm.spatial_center_ruin_stage_strike:wasm.spatial_center_ruin_stage)!=='function')

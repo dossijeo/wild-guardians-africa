@@ -20,7 +20,7 @@ export function centerSource(s){
  const home=s.home===undefined?null:copyNativeHomeRouteAttestation(s.home);
  if(home){
    const h=home.reference,r=route.reference;
-   if(retained||field==='retreat'||!h.sourceRequest?.raidSpawnSequence||h.actorId===r.actorId||h.bodyId===r.bodyId||
+   if(retained||!h.sourceRequest?.raidSpawnSequence||h.actorId===r.actorId||h.bodyId===r.bodyId||
       !precedes(h.worldBoundary,r.worldBoundary)||home.assignmentSequence>=route.assignmentSequence||s.end>h.endTime)
      throw Error('Invalid center removal Home owner');
  }

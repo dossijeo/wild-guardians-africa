@@ -1319,7 +1319,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
   function requireCenterRuinClocks(packet,bindings,ruin){
     const home=ruin?.home,gateIds=home?.gateIds??ruin?.retainedGateIds;
     if(!gateIds)return;
-    const animal=home&&(ruin.approach??ruin.strike);
+    const animal=home&&(ruin.retreat??ruin.approach??ruin.strike);
     const missing=()=>Error(home?'Center ruin lacks its acquired animal, Home or crossing clocks':'Center ruin lacks its acquired motor clocks');
     if(!active||!sameNativeWorldBoundary(frameBoundary(active),ruin.previous))throw missing();
     const required=b=>b.nativeGate||home&&(b.nativeHome||b.nativeAnimalCrop);

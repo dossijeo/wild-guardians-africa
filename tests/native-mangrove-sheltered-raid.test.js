@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
@@ -8,6 +10,7 @@ import {nativeRaidFlightCheckpointActors} from '../src/simulation/native-raid-fl
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {sameNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
+import {sameNativeHomeRouteReference} from '../src/world/native-home-route.js';
 
 for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],['gran-canon',712]])test(`the ${biome} introductory raids present every center strike and withdrawal`,async()=>{
  const canyon=biome==='gran-canon',inland=biome==='gran-rio'||biome==='volcanes',strikes=[2,3,4,4,1];
@@ -313,3 +316,64 @@ async function verifyCanyonRetreatReload(source,uninterrupted){
   assert.deepEqual(restored.faults,[]);
  }finally{await restored.close();}
 }
+
+test('Canyon center ruin preserves both Retreat26 and Home18 when it precedes the animal exit',async()=>{
+ const source=gunzipSync(readFileSync(new URL('./fixtures/native-canyon-pre-rhino-home.json.gz',import.meta.url))).toString();
+ const saved=deserialize(source);
+ let retreat,ruin,proof;
+ const f=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(source),
+  onReady(record){
+   if(record.resources.reference?.purpose==='retreat')return new Promise(release=>{retreat={record,release};});
+   if(record.kind==='center-ruin')return new Promise(release=>{ruin={record,release};});
+  },onCommit(record,receipt){if(record.kind==='center-ruin')proof=receipt.nativeCenterRuin;},
+ });
+ const events=[];
+ let ruinFrame;
+ try{
+  await untilProduction(f,()=>f.records.some(record=>record.kind==='home-route'&&record.committed));
+  let current=f.snapshot();
+  for(let step=0;step<700&&!current.result;step++){
+   const pending=f.command({kind:'advance',seconds:current.raid?.animals.length ? .05 : 1,steps:1,nightFastForward:true});
+   if(pending instanceof Promise){
+    let settled=false;
+    pending.finally(()=>{settled=true;}).catch(()=>{});
+    for(let frame=0;frame<1000&&!settled;frame++){
+     await f.present();
+     assert.deepEqual(f.faults,[]);
+     assert.deepEqual(f.host.inspect().errors,[]);
+     if(ruin?.release){
+      const prepared=ruin.record.resources.nativeCenterRuin;
+      assert(prepared.home&&prepared.retreat);
+      assert.equal(f.host.inspect().nativeRouteFrame.worldBoundary.ticket,prepared.previous.ticket);
+      assert(!settled&&!proof&&!ruin.record.committed);
+      ruin.release();ruin.release=null;
+     }
+     const submitted=f.host.inspect().nativeRouteFrame;
+     if(proof&&submitted?.worldBoundary.ticket===proof.acquired.ticket)ruinFrame??=submitted;
+    }
+    assert(settled);
+   }
+   const result=await pending;
+   events.push(...result.events);
+   current=JSON.parse(result.snapshot);
+   await f.present();
+   const submitted=f.host.inspect().nativeRouteFrame;
+   if(proof&&submitted?.worldBoundary.ticket===proof.acquired.ticket)ruinFrame??=submitted;
+   if(retreat?.release&&current.elapsed>=retreat.record.resources.worldBoundary.effectiveTime+.55){
+    retreat.release();retreat.release=null;
+   }
+  }
+  assert(proof&&ruinFrame,`Ruin proof ${!!proof}, submitted ${!!ruinFrame}`);
+  const hit=events.find(event=>event.type==='StructureHit');
+  const [ruined]=events.filter(event=>event.type==='StructureRuined');
+  const end=events.find(event=>event.type==='RaidEnded');
+  assert.equal(hit.structureHit.hp,125);
+  assert.equal(ruined.simulationTime,proof.acquired.effectiveTime);
+  assert.equal(ruinFrame.clockElapsed,ruined.simulationTime);
+  assert(ruined.simulationTime<end.simulationTime);
+  assert(ruinFrame.bindings.some(row=>sameNativeHomeRouteReference(row.nativeHome,proof.prepared.home.preparedReference)));
+  assert(ruinFrame.bindings.some(row=>sameNativeAnimalCropReference(row.nativeAnimalCrop,proof.prepared.retreat.preparedReference)));
+  assert.equal(current.result,'defeat');
+  assert.deepEqual(f.faults,[]);
+ }finally{retreat?.release?.();ruin?.release?.();await f.close();}
+});

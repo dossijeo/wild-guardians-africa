@@ -2136,9 +2136,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const restoredCenter=restoredAnimal&&nativeCenterCheckpointSite(game,restoredAnimal,flight);
      const animal=game.raid?.animals[0],ordinaryPeer=ordinaryRaidFlight&&animal&&planner.nativeRaidFlightMember(game,animal);
      const ordinaryCenter=ordinaryRaidFlight&&animal&&nativeCenterCheckpointSite(game,animal,ordinaryPeer||null);
-     const inlandCenter=nativeWorkerLifecycle&&nativeInlandCenterBiome(game.biome)&&game.structures.length===1;
+     const movingCanyon=game.biome==='gran-canon'&&nativeMovingHomeCenterRaid(game,animal);
+     const singleCenterRaid=nativeWorkerLifecycle&&(nativeInlandCenterBiome(game.biome)||movingCanyon)&&game.structures.length===1;
      const shelteredCenter=nativeWorkerLifecycle&&['manglares','gran-canon'].includes(game.biome)&&nativeShelteredCenterActor(game,animal);
-     if(nativeBodies&&(qualifyAnimalCrop||restoredCenter||ordinaryCenter||inlandCenter||shelteredCenter))
+     if(nativeBodies&&(qualifyAnimalCrop||restoredCenter||ordinaryCenter||singleCenterRaid||shelteredCenter))
        options.prepareCenterRuin=prepareCenterRuin;
      if(nativeBodies&&(mixedFlight||savedFlight)&&game.raid)options.settleHomeBeforeCenterSuccessor=settleHomeBeforeCenterSuccessor;
      if(qualifyRaidEncounter&&qualifyFarmFlee&&qualifyAnimalCrop&&nativeBodies)options.prepareEncounterDraft=prepareEncounterDraft;
