@@ -498,13 +498,57 @@ async function waitForCropCommitWithoutDraw(done){
  for(let i=0;i<2000&&!done();i++)await new Promise(resolve=>setImmediate(resolve));
  assert(done(),'expected acquired crop receipt while RAF is withheld');
 }
-function submitAnimalFrame(f,bindGroup,metadata){
+function submitAnimalFrame(f,bindGroup,metadata,pipeline=f.pipeline){
  f.client.beginFrame(metadata);
  const encoder=f.client.device.createCommandEncoder(),pass=encoder.beginRenderPass({colorAttachments:[
    {view:f.client.context.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'}]});
- pass.setPipeline(f.pipeline);pass.setBindGroup(0,bindGroup);pass.draw(3);pass.end();
+ pass.setPipeline(pipeline);pass.setBindGroup(0,bindGroup);pass.draw(3);pass.end();
  f.client.device.queue.submit([encoder.finish()]);return f.client.endFrame();
 }
+
+test('direct strike revocation releases an ordinary frame waiting for a pipeline',async()=>{
+ const {s,chunkKeys}=fixture(),f=await nativeProductionAuthority(s,{qualifyAnimalCrop:true,chunkKeys});
+ const advance=()=>f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
+ let finishPipeline,receipt;
+ try{
+  await untilProduction(f,()=>f.records[0]?.committed);
+  let strike,state;
+  for(let i=0;i<600;i++){
+   state=JSON.parse(advance().snapshot);
+   await f.present();
+   strike=f.records.find(record=>record.kind==='animal-crop-strike'&&record.committed);
+   if(strike&&state.raid.animals[0].status==='attacking'&&state.raid.animals[0].attackRemaining<=.05000001)break;
+  }
+  assert(strike);
+  const before=f.host.inspect(),worldBoundary=before.nativeRouteFrame.worldBoundary;
+  assert.equal(before.nativeRouteFrame.bindings[0].nativeAnimalCrop.kind,27);
+  f.gpu.device.createRenderPipelineAsync=()=>new Promise(resolve=>{finishPipeline=resolve;});
+  const pipeline=f.client.device.createRenderPipeline({label:'pipeline for the still-live strike frame'});
+  const clock={...f.clock,elapsed:state.elapsed,safeUntil:state.elapsed+state.raid.animals[0].attackRemaining,paused:true,segments:[]};
+  let outcome=null;
+  receipt=submitAnimalFrame(f,strike.cropGroup,{nativeWorldBoundary:worldBoundary,clock},pipeline)
+   .then(result=>{outcome=result;},error=>{outcome=error;});
+  for(let i=0;i<100&&(!finishPipeline||!f.host.inspect().queuedMessages);i++)await flush();
+  assert(finishPipeline);
+  assert.equal(f.host.inspect().pendingResources,1);
+  assert.equal(f.host.inspect().pendingSequence,null);
+  assert.equal(outcome,null,'the acquired route must still wait for the pipeline');
+  const hit=advance();
+  assert(hit.events.some(event=>event.type==='AnimalLogicalHit'));
+  for(let i=0;i<100&&!outcome;i++)await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(outcome?.code,'remote-frame-native-route-obsolete');
+  assert.equal(outcome.resourcePreparationsRetained,true);
+  assert.equal(f.host.inspect().pendingResources,1);
+  assert.equal(f.host.inspect().nativeFrames,before.nativeFrames);
+  const replacement=f.frame(0,{nativeWorldBoundary:worldBoundary,clock:{...clock,elapsed:hit.elapsed,safeUntil:hit.elapsed}});
+  replacement.catch(()=>{});
+  await f.present();
+  await replacement;
+  assert.equal(f.host.inspect().nativeRouteFrame.bindings.length,0);
+  assert.equal(f.host.inspect().pendingResources,1);
+  assert.deepEqual(f.faults,[]);
+ }finally{finishPipeline?.({});await receipt;await f.close();}
+});
 
 async function checkLateAnimalPacket(f,proof,record,retired){
  const {reference,preparedReference}=proof,metadata={nativeWorldBoundary:reference.worldBoundary,

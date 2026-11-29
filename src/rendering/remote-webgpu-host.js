@@ -793,6 +793,12 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     }
     return originDraws;
   }
+  function cancelRevokedCropAdmission(){
+    const item=admittingFrame;
+    if(!item?.cropLeases?.some(lease=>lease.isRevoked())||hidden||nativeMutationHold||nativeConsumerRetirement)return;
+    item.revokedCrop=true;
+    item.cancel();
+  }
   function rejectRevokedPendingMotion(){
     if(pending&&!pending.preparedWorldBoundary&&pending.admittedClockBindings.some(b=>
         (b.nativeAnimalCrop||b.nativeHome)&&b.motionRecord?.isRevoked())){
@@ -1748,7 +1754,23 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         packet.references = await inspect(packetReferenceSteps(packet.operations));
         const readiness = waitForResources(packet.references);
         packet.transportTiming.resourcesWaitStartedAt = absoluteNow();
-        if (readiness) await Promise.race([readiness,cancelled]);
+        if(readiness){
+          if(!preparing&&active?.admittedClockBindings.some(binding=>binding.nativeAnimalCrop)){
+            // Match the physical generation used by the acquired clock.
+            // The pipeline may stay pending after that route is revoked.
+            const generations=snapshotResources(packet.references,{allowPending:true});
+            admission.cropLeases=active.admittedClockBindings.flatMap(binding=>{
+              const generation=active.resourceSnapshot.get(binding.id);
+              if(!binding.nativeAnimalCrop||!generation||generations.get(binding.id)!==generation)return [];
+              const live=clockBindings.get(`${binding.id}:${binding.byteOffset}`),lease=live?.acquiredCropLease;
+              return lease&&sameNativeAnimalCropReference(lease.reference,binding.nativeAnimalCrop)?[lease]:[];
+            });
+            cancelRevokedCropAdmission();
+          }
+          await Promise.race([readiness,cancelled]);
+          if(admission.revokedCrop)throw interrupted;
+          admission.cropLeases=null;
+        }
         if(stopped||failed||nativeConsumerRetirement)throw Error('Native GPU consumer is retiring or closed');
         if(!current()){
           rejectPreparedFrame({...packet,operations:message.packet.operations},'Native mutation invalidated the prepared frame');break;
@@ -1857,7 +1879,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         metrics.packets++; break;
         }catch(error){
           if(error===interrupted){
-            if(!stopped&&!failed&&!nativeConsumerRetirement)rejectPreparedFrame(message.packet,error.message);
+            if(!stopped&&!failed&&!nativeConsumerRetirement)rejectPreparedFrame(message.packet,
+              admission.revokedCrop?'Acquired crop program revoked during resource admission':error.message,
+              false,admission.revokedCrop?'native-route':'native-world');
             break;
           }
           if(preparing){preparedReady=true;reply(message,null,error);}throw error;
@@ -2611,8 +2635,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         }
         if(accepted){metrics.nativeIntentControlAppliedAt=absoluteNow();
           metrics.nativeIntentControlAppliedSequence=routeControl.status().sequence;}
-        if(accepted&&!hidden&&!nativeMutationHold&&!nativeConsumerRetirement)
+        if(accepted&&!hidden&&!nativeMutationHold&&!nativeConsumerRetirement){
           rejectRevokedPendingMotion();
+          cancelRevokedCropAdmission();
+        }
         settleNativeControl();
         intentControl.port.postMessage({type:'intent-control-applied',
           ...(intentControl.session?{session:intentControl.session}:{}),
