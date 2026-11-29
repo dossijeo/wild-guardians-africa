@@ -15,7 +15,7 @@ int spatial_walkable(int x,int z);
 int spatial_local_clear(float x,float z,float nx,float nz);
 int spatial_animal_attack_segment_clear(double x,double z,double nx,double nz,double radius);
 int lazy_route(int fromX,int fromZ,int toX,int toZ);
-int lazy_route_filtered(int fromX,int fromZ,int toX,int toZ,bool (*clear)(double,double,double,double));
+int lazy_route_filtered(int fromX,int fromZ,int toX,int toZ,bool (*clear)(double,double,double,double,double),double radius);
 int32_t* lazy_route_ptr();
 int lazy_connected_reason();
 int lazy_portal_world_points(int encoded,float* out);
@@ -283,10 +283,12 @@ static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double ani
         }
         out.points.clear();
         if(valid||attempt)break;
-        // The coarse raster deliberately leaves gate proxies open to workers.
-        // Find another graph path when its first choice intersects the actual
-        // leaf, keeping the clearance filter local to this query.
-        count=lazy_route_filtered(from.x,from.z,to.x,to.z,spatialGatePlanningClear);
+        // Reuse the graph with this query's exact clearance filter when an
+        // approximate grid leg intersects a moving gate or unproved terrain.
+        count=lazy_route_filtered(from.x,from.z,to.x,to.z,[](double x,double z,double nx,double nz,double radius){
+          return spatialGatePlanningClear(x,z,nx,nz)&&
+            (radius==0||spatial_animal_attack_segment_clear(x,z,nx,nz,radius)==1);
+        },animalRadius);
       }
     }
   }

@@ -23,6 +23,7 @@ static bool centerStrikeCohort(const IntentState& s,const RouteSlot& crop,
  const auto& animal=crop.animalRouteBinding->source;
  if(!animal->attackCenter||spatial_body_count()==1)return true;
  const int biome=spatial_world_biome();
+ if(biome==0&&liveAnimalWaveBody(s,crop.actor,animal->body))return true;
  if((biome!=1&&!separatedCenterFlightBiome(biome))||spatial_body_count()!=2||s.activeIntents.size()!=2||crop.centerEncounter)return false;
  for(const auto& [actor,intent]:s.activeIntents){
   if(actor==crop.actor)continue;

@@ -177,6 +177,29 @@ test('a live center birth requires a fresh actor in the same empty causal cohort
   assert.equal(empty.status().active,0);
   assert.throws(()=>empty.accept({...birth,sequence:2,pendingAnimalCrop:{...request,requestSequence:2}}),/empty causal cohort/);
 });
+
+test('live wave members can share only their original center',()=>{
+ const control=createNativeRouteControl({authorityEpoch:'authority-a',initialTime:10});
+ assert.equal(control.acceptClock(clock(1,10,{intentSequence:0})),true);
+ const first={version:1,authorityEpoch:'authority-a',nativeSession:1,purpose:'center',actorId:7,bodyId:2,
+  targetId:4,centerId:4,targetX:60,centerX:60,targetZ:0,centerZ:0,x:116,z:10,radius:1.1,yaw:0,phase:0,requestSequence:1};
+ const second={...first,actorId:8,bodyId:3,x:120,requestSequence:2};
+ const waiting={actorId:9,bodyId:4,x:124,z:10,radius:1.1,yaw:0,phase:0,exitX:124,exitZ:13};
+ const change=(q,at=10)=>({...assigned(q.requestSequence,q.actorId),type:'IntentChanged',state:6,
+  routeHandle:null,targetId:q.targetId,effectiveTime:at,pendingAnimalCrop:q});
+ const birth={version:1,raidSpawnSequence:65,at:10,requests:[first,second],waiting:[waiting]};
+ const foreign=q=>({...q,targetId:5,centerId:5});
+ assert.throws(()=>control.accept({...change(first),cropWaveBirth:{...birth,requests:[first,foreign(second)]}}),/another center/);
+ assert.equal(control.status().sequence,0);
+ assert.equal(control.accept({...change(first),cropWaveBirth:birth}),true);
+ assert.equal(control.accept(change(second)),true);
+ assert.equal(control.acceptClock(clock(2,10,{intentSequence:2,reanchor:false})),true);
+ const third={...first,...waiting,requestSequence:3};
+ assert.throws(()=>control.accept(change(foreign(third),10.05)),/differs from its waiting body/);
+ assert.equal(control.status().sequence,2);
+ assert.equal(control.accept(change(third,10.05)),true);
+ assert.equal(control.status().active,0);
+});
 test('the first-impact checkpoint creates a stationary worker owner only at a fresh baseline',()=>{
  const impact={version:1,actorId:9,bodyId:1,spawn:31,hit:32,at:9.5};
  const request={version:1,purpose:'center',actorId:7,bodyId:2,targetId:4,centerId:4,

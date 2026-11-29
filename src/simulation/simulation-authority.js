@@ -61,8 +61,9 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {sameCenter} from '../world/native-center-ruin-source.js';
-import {assignRaidTarget,targetFor,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
+import {assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
+import {occupiedEligibleGroup} from './raid-contention.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
 import {observePathMotion} from './locomotion.js';
 import {captureMotionPeers} from './worker-motion-peers.js';
@@ -566,7 +567,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
     declared=planner.declareLiveAnimalWave(game,rows,spawn,animal=>{
      const selected=targetFor(game,animal,nav);
-     if(selected?.unknown&&selected.waitReason==='contention')return 'contention';
+     if(selected?.unknown&&selected.waitReason==='contention'||!selected&&occupiedEligibleGroup(game,animal,plant=>canAttackCrop(game,plant)))
+      return 'contention';
+     if(selected?.target?.kind==='center'){
+      if(!planner.requestNativeWaveCenter(game,animal,selected))return false;
+      assignRaidTarget(game,animal,{...selected,approach:{point:selected.approach.point,path:null}},nav);
+      return true;
+     }
      if(!selected?.native||!selected.target?.alive||selected.shieldId)return false;
      assignRaidTarget(game,animal,selected,nav);
      return true;
@@ -592,7 +599,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function addNativeWaveCorridor(required,animal){
    const motion=planner.nativeAnimalCropState(animal.id);
-   const {path}=nativeAnimalCheckpointCorridor(animal,motion,{cropApproach:!motion?.purpose,pendingRetreat:motion?.retreat});
+   const {path}=nativeAnimalCheckpointCorridor(animal,motion,{cropApproach:!motion?.purpose,
+    centerApproach:motion?.purpose==='center',pendingRetreat:motion?.retreat});
    addRaidCorridorChunks(required,animal,path);
   }
   nav.noteNativeWaveCorridor=animal=>{

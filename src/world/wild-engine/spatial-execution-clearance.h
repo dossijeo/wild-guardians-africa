@@ -194,21 +194,49 @@ int executionSolids(ExecutionPoint a,ExecutionPoint b,double radius,bool gateCan
 }
 // 1 continuous static clearance, 0 blocked/unproven, -1 missing resident data,
 // -2 unsupported execution class, -3 invalid request. Never authorizes traffic.
-// The inland proof excludes the entire possible water footprint,
-// including dry parts of a bank. Height can only shrink the wet area.
-int executionInlandDry(ExecutionPoint a,ExecutionPoint b,double radius){
+// Bound the terrain over a rectangle enclosing the entire swept disc.
+// Each clipped terrain triangle is affine. Its minimum is a lattice
+// vertex, a box corner, or a triangle edge crossing the box boundary.
+int executionGroundAboveBox(ExecutionPoint min,ExecutionPoint max,double level){
+  for(int z=int(std::ceil(min.z));z<=int(std::floor(max.z));z++)
+    for(int x=int(std::ceil(min.x));x<=int(std::floor(max.x));x++){
+      double ground;
+      if(!executionLattice(x,z,ground))return -1;
+      if(ground<level)return 0;
+    }
+  const ExecutionPoint corners[]{{min.x,min.z},{max.x,min.z},{max.x,max.z},{min.x,max.z}};
+  for(size_t i=0;i<4;i++){
+    const auto a=corners[i],b=corners[(i+1)%4];
+    std::vector<double> knots{0,1};
+    executionTerrainKnots(knots,a,b,0,0,-std::numeric_limits<double>::infinity());
+    for(double t:knots){
+      double ground;
+      if(!executionSurface(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,ground))return -1;
+      if(ground<level)return 0;
+    }
+  }
+  return 1;
+}
+int executionInlandDry(ExecutionPoint a,ExecutionPoint b,double radius,bool proveGround=false){
   const double middleZ=(a.z+b.z)*.5,center=riverX(middleZ);
   const double reach=mainRiverReach(middleZ)+inlandRiverFrequency*inlandRiverAmplitude*(std::abs(b.z-a.z)*.5+radius);
-  if(std::min(a.x,b.x)-radius<=center+reach&&std::max(a.x,b.x)+radius>=center-reach)return 0;
+  const bool river=std::min(a.x,b.x)-radius<=center+reach&&std::max(a.x,b.x)+radius>=center-reach;
+  if(river&&!proveGround)return 0;
+  double waterCut=river?3.58:-std::numeric_limits<double>::infinity();
   const int minX=int(std::floor((std::min(a.x,b.x)-radius+24)/side)),maxX=int(std::floor((std::max(a.x,b.x)+radius+24)/side));
   const int minZ=int(std::floor((std::min(a.z,b.z)-radius+24)/side)),maxZ=int(std::floor((std::max(a.z,b.z)+radius+24)/side));
   for(int cz=minZ;cz<=maxZ;cz++)for(int cx=minX;cx<=maxX;cx++){
     const auto it=residentSpatial().find(chunkKey(cx,cz));
     if(it==residentSpatial().end())return -1;
     for(const Pond& pond:it->second.ponds)
-      if(executionPointDistance({pond.x,pond.z},a,b)<=radius+pond.radius)return 0;
+      if(executionPointDistance({pond.x,pond.z},a,b)<=radius+pond.radius){
+        if(!proveGround)return 0;
+        waterCut=std::max(waterCut,pond.level-.02);
+      }
   }
-  return 1;
+  return !std::isfinite(waterCut)?1:executionGroundAboveBox(
+    {std::min(a.x,b.x)-radius,std::min(a.z,b.z)-radius},
+    {std::max(a.x,b.x)+radius,std::max(a.z,b.z)+radius},waterCut+1e-8);
 }
 int executionSegmentClear(double x,double z,double nx,double nz,double radius,bool gateCandidate=false,bool animalAttack=false,bool workerFlight=false,bool workerWading=false){
   executionClearanceChecks++;
@@ -234,7 +262,7 @@ int executionSegmentClear(double x,double z,double nx,double nz,double radius,bo
   for(int i=0;i<pieces;i++){
     const double from=double(i)/pieces,to=double(i+1)/pieces;
     const ExecutionPoint a{x+(nx-x)*from,z+(nz-z)*from},b{x+(nx-x)*to,z+(nz-z)*to};
-    if(inlandAnimal||inlandWorker){const int dry=executionInlandDry(a,b,effectiveRadius);if(dry!=1)return dry;}
+    if(inlandAnimal||inlandWorker){const int dry=executionInlandDry(a,b,effectiveRadius,inlandAnimal&&worldBiome==0);if(dry!=1)return dry;}
     const int solid=executionSolids(a,b,effectiveRadius,gateCandidate);if(solid!=1)return solid;
     const int terrain=executionTerrain(a,b,radius,rounding,floor,canyonAnimal);if(terrain!=1)return terrain;
   }

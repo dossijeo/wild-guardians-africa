@@ -946,8 +946,14 @@ export function nativeShelteredSavannaCropWave(state){
    raid.animals.every(a=>['warthog','hyena'].includes(a.species)&&!a.magicDown&&
      !(a.magicStunUntil>state.elapsed)&&!a.magicImpact);
 }
+export function nativeShelteredWaveCenter(state,target){
+ return nativeShelteredSavannaCropWave(state)&&target===state.structures[0]&&
+   target.hp-state.raid.animals.reduce((damage,animal)=>damage+(animal.status==='gone'?0:
+     animalStructureDamage(animal)*animal.hitsRemaining),0)>collapseThreshold(target)+1e-9;
+}
 export function nativeShelteredCropCenterSuccessor(state,animal){
- return nativeCenterAttackCohort(state)&&(nativeDesertIntroductoryRaid(state,animal)||nativeShelteredSavannaCropRaid(state,animal))&&
+ return (nativeShelteredWaveCenter(state,state.structures[0])&&state.raid.animals.includes(animal)||
+   nativeCenterAttackCohort(state)&&(nativeDesertIntroductoryRaid(state,animal)||nativeShelteredSavannaCropRaid(state,animal)))&&
    !activeCrops(state.plants).some(plant=>canAttackCrop(state,plant));
 }
 export function nativeCenterPresentationActor(state,animal){
@@ -998,7 +1004,7 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId}){
  const animal=state.raid?.animals.find(candidate=>candidate.id==='animal-'+reference.actorId);
  const shelteredPurpose=reference.purpose==='center'||reference.purpose==='retreat';
  const wave=state.raid?.animals.length>1;
- if(!animal||(wave?reference.purpose==='center'||!nativeShelteredSavannaCropWave(state):animal.species!=='warthog'&&!(shelteredPurpose?
+ if(!animal||(wave?!nativeShelteredSavannaCropWave(state)||reference.purpose==='center'&&!nativeShelteredWaveCenter(state,state.structures[0]):animal.species!=='warthog'&&!(shelteredPurpose?
    nativeCenterPresentationActor(state,animal):nativeShelteredSavannaCropRaid(state,animal))))return false;
  if(reference.purpose==='retreat')return animal.status==='retreating'&&!animal.targetId&&nativeRetreatBudgetAllowed(state,animal)&&
   (animal.exit??animal.spawn)?.x===reference.targetX&&(animal.exit??animal.spawn)?.z===reference.targetZ;
@@ -1010,10 +1016,10 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId}){
 export function nativeCropRouteSubject(state,animal,flightWorker=null,native=null){
  const raid=state.raid;
  if(!animal?.targetId)return null;
- const wave=!flightWorker&&animal.targetId.startsWith('plant-')&&nativeShelteredSavannaCropWave(state)&&raid.animals.includes(animal);
+ const wave=!flightWorker&&nativeShelteredSavannaCropWave(state)&&raid.animals.includes(animal);
  if(!wave&&(raid?.animals.length!==1||raid.animals[0]!==animal))return null;
  const target=raidTarget(state,animal.targetId);
- const centerAttack=target?.kind==='center'&&(nativeCenterAttackCohort(state,flightWorker)||
+ const centerAttack=target?.kind==='center'&&(wave?nativeShelteredWaveCenter(state,target):nativeCenterAttackCohort(state,flightWorker)||
   !flightWorker&&nativeShelteredCenterActor(state,animal));
  const desertCrop=!centerAttack&&nativeDesertIntroductoryRaid(state,animal)&&operational(state.structures[0]);
  const savannaCrop=wave||!centerAttack&&!flightWorker&&nativeShelteredSavannaCropRaid(state,animal);
@@ -1186,7 +1192,9 @@ export function updateRaid(s,dt,nav) {
     }
     if(successor?.purpose==='center'){
       const selected=successor.collapsed?targetFor(s,a,nav):null;
-      if(!nav.intentTaskPlanner.requestNativeCenterSuccessor(s,a,successor,selected))throw Error('Native center strike lost its successor');
+      const next=nav.intentTaskPlanner.requestNativeCenterSuccessor(s,a,successor,selected);
+      if(next==='busy')continue;
+      if(!next)throw Error('Native center strike lost its successor');
       if(selected)assignRaidTarget(s,a,{...selected,approach:{point:selected.approach.point,path:null}},nav);
       continue;
     }
@@ -1199,8 +1207,9 @@ export function updateRaid(s,dt,nav) {
         continue;
       }
       cropSuccessorWait.delete(a);
-      if(!nav.intentTaskPlanner.requestNativeCenterAfterCrop(s,a,successor,selected))
-        throw Error('Native crop strike lost its center successor');
+      const next=nav.intentTaskPlanner.requestNativeCenterAfterCrop(s,a,successor,selected);
+      if(next==='busy')continue;
+      if(!next)throw Error('Native crop strike lost its center successor');
       leaveWait(s.raid,a);
       assignRaidTarget(s,a,{...selected,approach:{point:selected.approach.point,path:null}},nav);
       continue;
@@ -1453,8 +1462,13 @@ export function updateRaid(s,dt,nav) {
         else beginRetreat(s,a,nav,'no-reachable-unleased-target');
         continue;
       }
-      if(waveWait&&!nav.intentTaskPlanner.acceptNativeAnimalWaveWaitCrop(a,selected))
-        throw Error('Native wave waiting body has no prepared target request');
+      if(waveWait){
+        const accepted=selected.target.kind==='center'?nav.intentTaskPlanner.requestNativeWaveCenter(s,a,selected):
+          nav.intentTaskPlanner.acceptNativeAnimalWaveWaitCrop(a,selected);
+        if(accepted==='busy'){if(a.raidWait)a.raidWait.epoch=null;continue;}
+        if(!accepted)throw Error('Native wave waiting body has no prepared target request');
+        selected.approach={point:selected.approach.point,path:null};
+      }
       if(a.status==='waiting')a.status='entering';leaveWait(s.raid,a);
       target=assignRaidTarget(s,a,selected,nav);
       if(waveWait){nav.noteNativeWaveCorridor?.(a);continue;}

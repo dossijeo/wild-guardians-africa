@@ -157,6 +157,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
   }
   const cropCohortBodies=new Map();
   const liveWaveWaiting=new Map();
+  const liveWaveCenters=new Map();
   let cropWaveBirth=null,lastCropWaveSpawn=0;
   // A completed strike is a source for another request, never a draw permit.
   const finishedCohortCrops=new Map();
@@ -577,7 +578,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const waveBirth=bornWave?.requests[bornWave.index];
     const waitingBody=liveWaveWaiting.get(event.actorId);
     if(waveBirth){
-      if(!cropBirth||birth!==undefined||guardianRetreat||current||handle||revoked||event.taskId||
+      if(!(cropBirth||centerBirth)||birth!==undefined||guardianRetreat||current||handle||revoked||event.taskId||
          event.type!=='IntentChanged'||event.state!==6||event.effectiveTime!==bornWave.at||
          event.sequence!==waveBirth.requestSequence||event.actorId!==waveBirth.actorId||
          event.targetId!==waveBirth.targetId||JSON.stringify(successor)!==JSON.stringify(waveBirth)||
@@ -586,13 +587,14 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         throw Error('Live crop wave request differs from the born cohort');
     }else if(waitingBody){
       const retreat=successor?.purpose==='retreat'&&!event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop;
-      if(!(cropBirth||retreat)||birth!==undefined||guardianRetreat||actors.has(event.actorId)||current||handle||revoked||event.taskId||
+      if(!(cropBirth||centerBirth||retreat)||birth!==undefined||guardianRetreat||actors.has(event.actorId)||current||handle||revoked||event.taskId||
          event.type!=='IntentChanged'||event.state!==6||event.effectiveTime<=waitingBody.at||
          event.sequence!==successor.requestSequence||event.targetId!==successor.targetId||
          successor.authorityEpoch!==authorityEpoch||successor.nativeSession!==clock?.nativeSession||
          !['actorId','bodyId','x','z','radius','yaw','phase'].every(key=>successor[key]===waitingBody[key])||
          (retreat?successor.targetX!==waitingBody.exitX||successor.targetZ!==waitingBody.exitZ:
-           [...actors.values()].some(owner=>owner.targetId===successor.targetId))||
+           successor.centerId!==waitingBody.centerId||successor.centerX!==waitingBody.centerX||successor.centerZ!==waitingBody.centerZ||
+           !centerBirth&&[...actors.values()].some(owner=>owner.targetId===successor.targetId))||
          [event.nativeAnimalCrop,event.taskRequest,event.actionRequest,event.homeRequest,event.initialIdleRequest,event.idleStrollRequest,
           event.farmArrivalRequest,event.idleCycle,event.idleCycleNext].some(Boolean))
         throw Error('Live crop request differs from its waiting body');
@@ -670,8 +672,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const pairedRetreat=successor.purpose==='retreat'&&previousCrop?.reference.purpose==='center';
       if((successor.purpose==='center'||pairedRetreat)&&flight&&actors.size===1&&active.size===1&&liveCenterFlightHome(flight.birth)===flight.home)
         continuedFlight=flight.birth;
-      const cohort=cohortBody!==undefined&&cohortBody===successor.bodyId&&!successor.restore&&(!successor.purpose||successor.purpose==='retreat')&&
-        (successor.purpose==='retreat'||![...actors].some(([id,owner])=>id!==event.actorId&&owner.targetId===successor.targetId));
+      const cohortCenter=liveWaveCenters.get(event.actorId);
+      const cohort=cohortBody!==undefined&&cohortBody===successor.bodyId&&!successor.restore&&
+        (successor.purpose==='retreat'||(successor.purpose==='center'?
+          cohortCenter&&successor.centerId===cohortCenter.centerId&&successor.centerX===cohortCenter.centerX&&successor.centerZ===cohortCenter.centerZ:
+          ![...actors].some(([id,owner])=>id!==event.actorId&&owner.targetId===successor.targetId)));
       if(!previousCrop||event.pendingAnimalCrop.previousStrike?.attackId!==previousCrop.attackId||
          event.pendingAnimalCrop.previousStrike?.ticket!==previousCrop.reference.worldBoundary.ticket||current||
          (cohortBody===undefined?!continuedFlight&&(active.size||actors.size):!cohort)||event.type!=='IntentChanged'||event.state!==6||
@@ -854,11 +859,15 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(successor){actor.cropRequest=successor;actor.encounterRetreatRequest=continuedEncounter?successor:null;actor.cropPredecessor=birth||centerBirth||cropBirth||waitingBody||continuedEncounter||guardianRetreat||event.pendingAnimalCrop.previousShieldCrop?null:previousCrop.reference;if(birth)actor.raidFlightBirth=Object.freeze({...birth});else if(continuedFlight)actor.raidFlightBirth=continuedFlight;}
     if(waveBirth){
       cropCohortBodies.set(waveBirth.actorId,waveBirth.bodyId);
+      const {centerId,centerX,centerZ}=waveBirth;
+      const center={centerId,centerX,centerZ};
+      liveWaveCenters.set(waveBirth.actorId,center);
       lastCropWaveSpawn=bornWave.raidSpawnSequence;
       cropWaveBirth=++bornWave.index===bornWave.requests.length?null:bornWave;
       if(!cropWaveBirth)for(const q of bornWave.waiting??[]){
         cropCohortBodies.set(q.actorId,q.bodyId);
-        liveWaveWaiting.set(q.actorId,{...q,at:bornWave.at});
+        liveWaveWaiting.set(q.actorId,{...q,...center,at:bornWave.at});
+        liveWaveCenters.set(q.actorId,center);
       }
     }
     if(waitingBody)liveWaveWaiting.delete(event.actorId);

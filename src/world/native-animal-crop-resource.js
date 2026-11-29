@@ -103,7 +103,7 @@ export function copyPendingAnimalCrop(value){
    ...(value.purpose?{purpose:value.purpose}:{}),...(restore?{restore}:{}),
    ...(impact?{restoredWorkerImpact:Object.freeze({...impact})}:{}),...Object.fromEntries(requestFields.map(key=>[key,value[key]]))});
 }
-export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,sequence,effectiveTime,hasWaitingMembers=false}){
+export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,sequence,effectiveTime,hasWaitingMembers=false,liveWave=false}){
  const {version,at,requests}=value??{},cold=version===2;
  if(![1,2].includes(version)||(cold?!validTime(at)||at!==effectiveTime:at!==undefined)||
     !id(nativeSession)||!id(sequence)||!Array.isArray(requests)||requests.length<(cold||hasWaitingMembers?1:2)||requests.length>64)
@@ -113,12 +113,12 @@ export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,
  for(const request of requests){
    const q=copyPendingAnimalCrop(request);
    if(q.authorityEpoch!==authorityEpoch||q.nativeSession!==nativeSession||q.requestSequence>sequence||
-      (q.purpose!==undefined&&(!cold||q.purpose!=='retreat'))||
+      (q.purpose!==undefined&&!(cold&&q.purpose==='retreat'||liveWave&&q.purpose==='center'))||
       (q.restore&&(!cold||q.restore.requestedAt!==at||attacks.has(q.restore.attackId)))||
       q.restoredWorkerImpact||request.previousStrike!==undefined||request.previousShieldCrop!==undefined||
-      actors.has(q.actorId)||bodies.has(q.bodyId)||q.targetId!==null&&targets.has(q.targetId)||sources.has(q.requestSequence))
+      actors.has(q.actorId)||bodies.has(q.bodyId)||!q.purpose&&targets.has(q.targetId)||sources.has(q.requestSequence))
      throw Error('Pending crop cohort has another or duplicate owner');
-   actors.add(q.actorId);bodies.add(q.bodyId);targets.add(q.targetId);sources.add(q.requestSequence);
+   actors.add(q.actorId);bodies.add(q.bodyId);if(!q.purpose)targets.add(q.targetId);sources.add(q.requestSequence);
    if(q.restore)attacks.add(q.restore.attackId);
    copies.push(q);
  }
@@ -128,7 +128,10 @@ export function copyLiveAnimalWaveBirth(source,context){
  const {version,at,raidSpawnSequence,requests,waiting=[]}=source??{};
  if(version!==1||!validTime(at)||at!==context.effectiveTime||!id(raidSpawnSequence)||!Array.isArray(waiting)||
     !Array.isArray(requests)||requests.length+waiting.length>64)throw TypeError('Invalid live crop wave birth');
- const cohort=copyPendingAnimalCropCohort({version,requests},{...context,hasWaitingMembers:waiting.length>0});
+ const cohort=copyPendingAnimalCropCohort({version,requests},{...context,hasWaitingMembers:waiting.length>0,liveWave:true});
+ const center=cohort.requests[0];
+ if(cohort.requests.some(q=>q.centerId!==center.centerId||q.centerX!==center.centerX||q.centerZ!==center.centerZ||
+   !q.purpose&&q.targetId===q.centerId))throw Error('Live wave has another center');
  const actors=new Set(cohort.requests.map(q=>q.actorId)),bodies=new Set(cohort.requests.map(q=>q.bodyId));
  const standing=waiting.map(row=>{
   const {actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ}=row??{};

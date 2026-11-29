@@ -83,6 +83,7 @@ test('a live crop wave keeps its born bodies stationary through corridor residen
 test('an incomplete live crop wave publishes no partial native census',async()=>{
   const state=liveWave();
   for(const plant of state.plants)plant.alive=false;
+  state.structures[0].hp=200;
   const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,
     qualifyAnimalCrop:true,drawCropCohort:true});
   const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
@@ -98,6 +99,104 @@ test('an incomplete live crop wave publishes no partial native census',async()=>
     assert.deepEqual(run.errors,[]);
     assert.deepEqual(run.faults,[]);
   }finally{await run.close();}
+});
+
+test('a native wave shares the surviving center without sharing bodies or attack sites',async t=>{
+  const state=liveWave();
+  for(const plant of state.plants)plant.alive=false;
+  let release;
+  const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,
+    drawCropCohort:true,onReady:record=>record===run.records[0]?new Promise(resolve=>{release=resolve;}):undefined});
+  const changes=[],send=run.controlPort.postMessage;
+  run.controlPort.postMessage=event=>{if(event.type==='IntentChanged')changes.push(event);send(event);};
+  const step={kind:'advance',seconds:.10,steps:2,nightFastForward:false},hits=[],damage=[],gone=[];
+  async function advance(command=step){
+    const result=await withDraw(run,run.command(command));
+    hits.push(...result.events.filter(event=>event.type==='AnimalLogicalHit'||event.type==='AnimalLogicalMiss'));
+    damage.push(...result.events.filter(event=>event.type==='StructureHit'));
+    gone.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
+    for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+    return JSON.parse(result.snapshot);
+  }
+  try{
+    await advance();
+    let born=await advance();
+    if(!born.raid)born=await advance();
+    const center=born.structures[0],members=born.raid.animals;
+    const certificate=changes.find(change=>change.cropWaveBirth)?.cropWaveBirth;
+    assert.deepEqual(certificate.requests.map(q=>[q.actorId,q.bodyId,q.purpose,q.targetId]),
+      [[63,1],[64,2],[65,3],[66,4],[67,5]].map(([actor,body])=>[actor,body,'center',2]));
+    assert.deepEqual(certificate.waiting.map(q=>[q.actorId,q.bodyId]),[[68,6],[69,7],[70,8]]);
+    assert(members.slice(0,5).every(animal=>animal.targetId===center.id));
+    assert.equal(new Set(members.slice(0,5).map(animal=>animal.reservation)).size,5);
+    assert(members.slice(5).every(animal=>animal.status==='waiting'&&!animal.targetId));
+    await untilProduction(run,()=>release);
+    const held=await advance();
+    const pose=animal=>[animal.x,animal.z,animal.heading??0,animal.motionPhase??0];
+    assert.deepEqual(held.raid.animals.map(pose),members.map(pose));
+    assert.equal(run.records[0].committed,false);
+    release();
+    let game=held;
+    for(let i=0;i<1750&&game.raid;i++){
+      game=await advance();
+      if(run.faults.length)assert.fail(JSON.stringify({at:game.elapsed,faults:run.faults}));
+      await run.present();
+    }
+    assert.equal(game.raid,null,JSON.stringify({elapsed:game.elapsed,animals:game.raid?.animals.map(a=>[a.id,a.status,a.targetId,a.hitsRemaining]),
+      production:run.authority.nativeIntentProductionStatus(),committed:run.records.filter(row=>row.committed).map(row=>row.cropBinding.reference.actorId)}));
+    assert.equal(hits.length,21);
+    assert(hits.every(hit=>hit.type==='AnimalLogicalHit'&&hit.targetId===center.id));
+    assert.equal(new Set(hits.map(hit=>hit.attackId)).size,21);
+    assert.equal(damage.length,21);
+    assert.equal(game.structures[0].hp,159);
+    assert.equal(game.structures[0].status,'intact');
+    assert.deepEqual(gone.map(row=>row.actorId).sort(),members.map(row=>row.id).sort());
+    for(const [i,animal] of members.entries()){
+      const admissions=run.records.filter(row=>row.cropBinding?.reference.actorId===Number(animal.id.slice(7)));
+      assert(admissions.some(row=>row.cropBinding.reference.kind===27));
+      assert(admissions.every(row=>row.cropBinding.reference.bodyId===i+1));
+      const first=admissions[0];
+      assert.deepEqual([first.cropBinding.reference.purpose,first.cropBinding.reference.x,first.cropBinding.reference.z],
+        ['center',animal.spawn.x,animal.spawn.z]);
+      for(const row of admissions){
+        const {nativeSubmission}=await withDraw(run,row.packet.presented);
+        assert.equal(nativeSubmission.assignment,row.cropBinding.assignmentSequence);
+        assert.equal(nativeSubmission.elapsed,row.cropBinding.reference.worldBoundary.effectiveTime);
+      }
+    }
+    await withDraw(run,run.drawCropCohort());
+    assert.deepEqual(run.host.inspect().nativeRouteFrame.bindings,[]);
+    assert.deepEqual(run.faults,[]);
+    assert.deepEqual(run.errors,[]);
+    t.diagnostic(JSON.stringify({elapsed:game.elapsed,hp:game.structures[0].hp,hits:hits.length,departures:gone.length,
+      acquired:run.records.filter(row=>row.committed).length}));
+  }finally{release?.();await run.close();}
+});
+
+test('the native animal sweep proves the raised center bank and still rejects the river',()=>{
+  const state=liveWave(),loaded=new Map();
+  const session=createSpatialGameSession(new WebAssembly.Module(read('src/world/wild-engine/spatial-savanna.wasm')),state,{
+    loaded:()=>loaded,onData:row=>loaded.set(row.cx+','+row.cz,row)});
+  try{
+    for(const [cx,cz] of [[-1,0],[0,0],[-1,1],[0,1],[-1,-1],[0,-1]]){
+      if(session.core.selectChunk(cx,cz)<0)assert(session.core.addChunk(cx,cz)>=0);
+      session.stream.onData(session.core.chunkPayload());
+    }
+    createEventDrivenTaskPlanner(session).resetFromState(state);
+    const w=session.core.wasm,actor=901,body=1,radius=1.1;
+    session.actorSectorRevision({worker:false,species:'warthog'});
+    const proof=(x,z)=>{
+      w.nav_intent_reset();w.spatial_bodies_reset();
+      assert.equal(w.spatial_body_upsert(body,x,z,radius,1,1),1);
+      return w.nav_animal_restore_retreat_request(actor,w.nav_intent_session(),body,x,z,0,0);
+    };
+    const dry=[Math.fround(-13.207326910516542),Math.fround(3.554049294129257)];
+    assert.equal(w.spatial_fluid_level(...dry),0);
+    assert.equal(proof(...dry),1);
+    const wet=[-22,0];
+    assert(w.spatial_fluid_level(...wet)>0);
+    assert.notEqual(proof(...wet),1);
+  }finally{session.dispose();}
 });
 
 test('live crop wave contention keeps unassigned bodies at spawn during READY and acquired motion',async t=>{

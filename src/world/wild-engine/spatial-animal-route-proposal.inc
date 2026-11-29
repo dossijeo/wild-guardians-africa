@@ -326,8 +326,9 @@ static int prepareAnimalRouteDraft(IntentState& s,const ActiveIntent& intent,
 static bool prepareAnimalPeerDetour(IntentState& s,const ActiveIntent& intent,
     const std::shared_ptr<const NativeAnimalRouteRequest>& source,const SpatialBodyView& body,PendingNativeMotionDraft& draft){
  const auto conflict=s.reservationResult;
- if(spatial_world_biome()!=0||conflict[0]!=1||source->attackCenter||source->shieldPolygon||draft.route.points.empty()||
-    (!intent.retreat&&!finishedAnimalStrikeFor(s,source->actor)))return false;
+ const bool center=source->attackCenter&&liveAnimalWaveBody(s,source->actor,source->body);
+ if(spatial_world_biome()!=0||conflict[0]!=1||source->shieldPolygon||draft.route.points.empty()||
+    (!center&&(source->attackCenter||!intent.retreat&&!finishedAnimalStrikeFor(s,source->actor))))return false;
  // Waiting crop and retreat owners may block each other's original path.
  // Retain the exact leased endpoint; forecast crossings still wait.
  const auto peer=std::find_if(s.activeIntents.begin(),s.activeIntents.end(),[&](const auto& item){
@@ -336,27 +337,42 @@ static bool prepareAnimalPeerDetour(IntentState& s,const ActiveIntent& intent,
   return request&&request->body==uint64_t(conflict[1])&&!request->attackCenter&&
     !request->shieldPolygon&&animalRouteRequestCurrent(s,other);
  });
- if(peer==s.activeIntents.end())return false;
+ if(center?!std::any_of(s.liveAnimalWaveBodies.begin(),s.liveAnimalWaveBodies.end(),
+    [&](const auto& owner){return owner.second==uint64_t(conflict[1]);}):peer==s.activeIntents.end())return false;
  const int previous=lazy_selected_context();
  if(previous!=intent.profile)spatial_select_nav_profile_index(intent.profile);
  const auto& original=draft.route.points;
- const int count=spatial_body_detour(double(source->body),original[original.size()-2],original.back(),-1);
- if(previous!=intent.profile)spatial_select_nav_profile_index(previous);
- if(count<=0||count>4096)return false;
- const auto* points=spatial_bodies_result_ptr();
- PendingNativeMotionDraft candidate;
- candidate.route.points.assign(points,points+size_t(count)*2);
- const int timing=prepareAnimalRouteDraft(s,intent,source,candidate,s.effectiveTime);
- if(timing!=1){s.timingRejection=0;return false;}
- // The detour can enter different sectors. Certify the entire new corridor
- // against both live timetables and stationary bodies before issuing a ticket.
- s.reservationChecks++;
- s.reservationResult.fill(0);
- if(!reserveRouteClear(s,intent,candidate.route,source->body,body,true)){
-  s.reservationResult=conflict;return false;
+ const auto tryDetour=[&](size_t join){
+  const int count=spatial_body_detour(double(source->body),original[join],original[join+1],-1);
+  if(count<=0||size_t(count)+(original.size()-join-2)/2>4096)return false;
+  const auto* points=spatial_bodies_result_ptr();
+  PendingNativeMotionDraft candidate;
+  candidate.route.points.assign(points,points+size_t(count)*2);
+  candidate.route.points.insert(candidate.route.points.end(),original.begin()+join+2,original.end());
+  if(prepareAnimalRouteDraft(s,intent,source,candidate,s.effectiveTime)!=1)return false;
+  // The detour can enter different sectors. Check the entire candidate
+  // against both ongoing timetables and stationary bodies.
+  s.reservationChecks++;s.reservationResult.fill(0);
+  if(!reserveRouteClear(s,intent,candidate.route,source->body,body,true))return false;
+  draft=std::move(candidate);
+  return true;
+ };
+ // Bypass a stationary neighbor near the origin without losing the part
+ // of the certified center approach that avoids terrain and structures.
+ bool admitted=false;
+ if(center){
+  const auto pose=sampleRouteTiming(draft.route,conflict[3]);
+  const double firstJoin=pose[2]+source->radius*2;
+  for(size_t i=0,attempts=0;i+1<draft.route.distances.size()&&attempts<4;i++){
+   if(draft.route.distances[i]<firstJoin)continue;
+   attempts++;
+   if((admitted=tryDetour(i*2)))break;
+  }
  }
- draft=std::move(candidate);
- return true;
+ if(!admitted)admitted=tryDetour(original.size()-2);
+ if(previous!=intent.profile)spatial_select_nav_profile_index(previous);
+ if(!admitted){s.timingRejection=0;s.reservationResult=conflict;}
+ return admitted;
 }
 
 static void captureAnimalRouteDraft(PendingNativeMotionDraft& d,uint64_t intents){
@@ -375,7 +391,20 @@ static int stageAnimalRoute(double actor,double session,double requestSequence,
  if(q->sequence!=uint64_t(requestSequence)||s.restoredEncounterWorker&&
     s.restoredEncounterWorker->approach==q&&!restoredEncounterApproachCurrent(s,*q))return -2;
  PendingNativeMotionDraft d;d.route.points=s.routeSlots[intent.slot].points;
- int result=prepareAnimalRouteDraft(s,intent,q,d,s.effectiveTime);if(result!=1)return result;
+ int result=prepareAnimalRouteDraft(s,intent,q,d,s.effectiveTime);
+ bool alternatePath=false;
+ if(result==-7&&s.timingRejection==1&&q->attackCenter&&!d.route.points.empty()&&liveAnimalWaveBody(s,q->actor,q->body)){
+  const int previous=lazy_selected_context();if(previous!=intent.profile)spatial_select_nav_profile_index(intent.profile);
+  const int count=spatial_world_animal_retreat_route(float(q->x),float(q->z),d.route.points[d.route.points.size()-2],d.route.points.back(),q->radius);
+  if(count>0&&count<=4096){
+   const auto* points=spatial_world_route_ptr();
+   d.route.points.assign(points,points+size_t(count)*2);
+   result=prepareAnimalRouteDraft(s,intent,q,d,s.effectiveTime);
+   alternatePath=true;
+  }
+  if(previous!=intent.profile)spatial_select_nav_profile_index(previous);
+ }
+ if(result!=1)return result;
  SpatialBodyView body;if(!spatialReadBody(q->body,body))return -3;
 
  if(encounterWorker){
@@ -391,7 +420,7 @@ static int stageAnimalRoute(double actor,double session,double requestSequence,
     intent.actor,q->body,q->sequence,raidEvent,peer.slot,peer.generation,reachAt,collision?std::optional<double>{collisionAt}:std::nullopt};
  }
  s.reservationChecks++;
- if(!reserveRouteClear(s,intent,d.route,q->body,body)&&!prepareAnimalPeerDetour(s,intent,q,body,d))return 0;
+ if(!reserveRouteClear(s,intent,d.route,q->body,body,alternatePath)&&!prepareAnimalPeerDetour(s,intent,q,body,d))return 0;
  result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;
  auto& p=s.barrierProposal;p.kind=26;captureAnimalRouteDraft(d,p.intents);
  p.animalRoute=std::move(d);return 1;
