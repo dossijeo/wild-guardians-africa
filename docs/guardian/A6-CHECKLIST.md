@@ -1497,8 +1497,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   conservan su pose al reanudar el reloj y terminan tras adquirir su ruta.
   Con pérdida terminal en ese punto, el sustituto determinista exige los
   cuatro relojes antes de reanudar y conserva las dos solicitudes pendientes.
-  NVIDIA reanudó tras el primer cuadro retenido y el diario confirmó las
-  seis salidas. El cuadro final de ausencia y el drenaje siguen pendientes.
+  NVIDIA reanudó tras presentar los cuatro relojes a edad cero. Las dos
+  solicitudes conservaron sus cuerpos al readmitirse. El cuadro 116 confirmó
+  la ausencia tras las seis salidas, el checkpoint conservó cero polígonos y
+  Draw drenó. El derrumbe temprano conserva la calificación diagnóstica.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

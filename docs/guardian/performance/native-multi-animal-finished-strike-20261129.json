@@ -1421,7 +1421,7 @@
         }
       },
       "sharedRuinWithPendingRetreats": {
-        "scope": "The shared ruin carries pending retreat identities alongside its acquired clocks. The 453 HP CPU run uses the private prior approach and collision replans and a controlled ordinary replacement, with production authority, the wire codec and a deterministic Draw queue. The controls below cover v2 public cold reload, deterministic terminal Draw replacement and partial NVIDIA evidence at the mixed cut.",
+        "scope": "The shared ruin carries pending retreat identities alongside its acquired clocks. The 453 HP CPU run uses the private prior approach and collision replans and a controlled ordinary replacement, with production authority, the wire codec and a deterministic Draw queue. The controls below cover v2 public cold reload, deterministic terminal Draw replacement and NVIDIA recovery through the final absence submit and drain under the diagnostic qualification.",
         "preparedAt": 155.4200000000057,
         "ruinedAt": 155.4400000000057,
         "drawSequence": 45,
@@ -1525,6 +1525,42 @@
             "mixed-ruin-public-v2-terminal-nvidia-held.log": "be3fbff5ced74f4af45b5c217df1d59fb44f8fa929dd2ae7f06c40b80e4eb4e1",
             "mixed-ruin-public-v2-terminal-nvidia-held.json": "d5f8a81903494eed47f45da4077185ae4bd2d4d5298a6b9d22f23d989698cdff",
             "mixed-ruin-v2-nvidia.mjs": "30d2aba1371355f744b5afc89140707a5f73306c027b0ba5882c9a0afa055652"
+          }
+        },
+        "terminalAfterV2ReloadNvidiaBatched": {
+          "scope": "The same v2 save and early-collapse qualification overlay. The harness preserves 20 ms steps and uses the Hosted runtime's existing batch options, up to five steps and 100 ms of real-clock input per publication. It stops automatic dispatch after the fourth cold admission only to inject the real device loss at the saved clock. Acceptance uses the ordinary recovery handshake, authority and WebGPU scene. Cadence is unqualified.",
+          "boundedSingleStepContrast": {
+            "at": 200.7800000000289,
+            "pendingClockSteps": 6414,
+            "confirmedPublication": 2273,
+            "journalSaturated": false,
+            "departuresBeforeDeadline": 3,
+            "result": "The recovery handshake succeeded. The departure deadline elapsed while clock steps were still queued."
+          },
+          "adapter": {"vendor": "nvidia", "architecture": "turing"},
+          "savedAt": 155.4400000000057,
+          "firstDraw": {"frame": 1, "worldTicket": 8, "publicationFloor": 6, "actorsAndBodies": [[64, 1], [66, 3], [68, 5], [69, 6]], "age": 0},
+          "pendingAdmissions": [
+            {"actor": 65, "body": 2, "requestSequence": 8, "elapsed": 184.3400000000205, "frame": 34, "age": 0},
+            {"actor": 67, "body": 4, "requestSequence": 10, "elapsed": 187.78000000002226, "frame": 37, "age": 0}
+          ],
+          "departures": [66, 69, 64, 68, 65, 67],
+          "raidEndedAt": 242.4000000000502,
+          "raidEndedEvents": 1,
+          "defeats": 1,
+          "additionalHitsOrRuins": 0,
+          "absence": {"publication": 1102, "frame": 116, "bindings": 0},
+          "checkpoint": {"publication": 1112, "polygons": 0},
+          "replacementDrawDrained": true,
+          "gpuErrors": 0,
+          "pageErrors": 0,
+          "evidenceSHA256": {
+            "mixed-ruin-v2-nvidia-bounded.mjs": "977de8355cab2e1c804119cd910efaa9135aa5c7e0ab370bed8fa4bb06b28866",
+            "mixed-ruin-public-v2-terminal-nvidia-bounded.log": "0f085049d407b20c30055922f40951466ab2e8266d3d137e729ec206910ded1a",
+            "mixed-ruin-public-v2-terminal-nvidia-bounded.json": "ce06c15379c49c4d71386f8f34757469ac57bb40dd72b575ea509486e4479d8e",
+            "mixed-ruin-v2-nvidia-batched.mjs": "d12de15f64838d4c27a48c308b62e058088892c639b997c11635d324ced891d2",
+            "mixed-ruin-public-v2-terminal-nvidia-batched.log": "7525b4a5999443519cfe8bfd33496300f5eee038a33026a80fcf92ffc77cb0e6",
+            "mixed-ruin-public-v2-terminal-nvidia-batched.json": "8f1a69e759c67cc8d408f5dad0926862612dbeab2b1d85ff0f11917804a348b1"
           }
         },
         "evidenceSHA256": {
