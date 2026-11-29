@@ -24,7 +24,7 @@ import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
-test('the held Guardian fall replays and resumes only after the replacement submits its skinned pose',{timeout:20000},async()=>{
+for(const phase of ['falling','rolling','recovering'])test(`the held Guardian fall in ${phase} replays and resumes after the skinned submit`,{timeout:20000},async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
  let state=deserialize(source),active,journal,roster,stream,clock,draw,ports,awaitingSuccessor=false,successor,releaseSuccessor;
  const f=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(source),onPrepare(record){
@@ -58,12 +58,12 @@ test('the held Guardian fall replays and resumes only after the replacement subm
   const hit=f.command(command);
   assert.equal(hit.value,true,hit.rejection);
   journal.append(publication(hit),false);
-  for(let step=0;step<45&&!active;step++){
+  for(let step=0;step<150&&!active;step++){
    const result=await advance(),pose=confirmedAnimalPoses(result,state).get(animal.id);
-   if(pose&&!pose.visualTransition)active=pose;
+   if(pose&&!pose.visualTransition&&state.raid.animals[0].magicDown?.phase===phase)active=pose;
   }
   assert(active);
-  assert.equal(state.raid.animals[0].magicDown.phase,'falling');
+  assert.equal(state.raid.animals[0].magicDown.phase,phase);
   const at=state.elapsed;
   f.gpu.device.destroy();f.retireResourceEndpoint();await f.host.dispose();
   const hold=await f.authority.quiesceNativeIntentProduction({forLostDraw:true});
@@ -118,6 +118,7 @@ test('the held Guardian fall replays and resumes only after the replacement subm
   const {recoveredWorkerRoute:replacement}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',60,hold,route);
   const {guardianFall,worldBoundary}=replacement;
   assert.deepEqual(guardianFall.pose,active);
+  assert.equal(guardianFall.phase,phase);
   assert.equal(guardianFall.body,f.records[0].acquiredReference.bodyId);
   assert.equal(guardianFall.quota,animal.hitsRemaining);
   assert.equal(replacement.publicationSequence,retained.through);

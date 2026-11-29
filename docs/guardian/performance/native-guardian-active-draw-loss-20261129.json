@@ -65,5 +65,53 @@
     "encounterComparison": { "baselinePassed": 22, "candidatePassed": 22, "scope": "El contraste usa el cargador asíncrono de Node. La versión candidata carga el Host del checkout sin transformar su fuente." },
     "priorRevisionControl": { "revision": "13dc5ba57", "case": "the qualified Desert encounter waits for its submitted Retreat before the next substep", "error": "Native mutation fence closed: consumer-retired" }
   },
-  "pending": "Calificar la pérdida en los otros instantes del impacto, durante el agotamiento de resistencia y con otras combinaciones de actores. Este recibo tampoco califica cadencia sostenida."
+  "exhaustedRecovery": {
+    "revision": "438cf2a922104568da0a2d88eabd13fc64e3efda",
+    "scope": "Sabana 714 en Edge y NVIDIA Turing. Continuar, primer Ataque con clic y segundo Ataque mediante Hosted después de volver a Walking. Destrucción explícita del GPUDevice en la segunda caída.",
+    "guardianHits": [{ "event": "event-45", "at": 963.5094285575827, "health": 28 }, { "event": "event-47", "at": 974.7094285575726, "health": 0 }],
+    "retreatEvent": { "event": "event-48", "reason": "magic-resilience-exhausted", "unusedHits": 3 },
+    "hold": { "id": 155, "publicationFloor": 477, "terminal": true, "callbacksSettled": true },
+    "firstReplacementSubmit": { "frame": 1, "ticket": 4, "at": 975.2094285575721, "actor": "animal-21", "bodyId": 1, "phase": "falling", "quota": 3, "validatedSkinUniforms": 4 },
+    "retreat": { "frame": 74, "ticket": 6, "at": 986.7594285575616, "bodyId": 1, "age": 0 },
+    "raidEnded": { "event": "event-51", "at": 990.649428557558 },
+    "absence": { "frame": 98, "at": 990.949428557558 },
+    "animalAttackOutcomes": [],
+    "terminalDrainReceipts": 2,
+    "errors": [],
+    "artifact": "native-guardian-exhaustion-held-fall-20261129.json",
+    "artifactSha256": "ac2a33033ad6fa407482be3ee882a27db6f0a350917fea38df9e9e041d99de09",
+    "harnessSha256": "f2a1f16493c9d343229038c8d6e2ecce9f1337a855a459e4a3445e247b80398d"
+  },
+  "additionalPhaseControls": {
+    "scope": "Game, WASM, Rapier, glTF original y puertos de producción con cola GPU determinista. La prueba comprueba replay, bytes de piel, ausencia de un dibujo, fence antes del submit, reanudación y espera de recovery-exit.",
+    "phases": ["falling", "rolling", "recovering"],
+    "focusedTestsPassed": 18,
+    "test": "tests/native-guardian-route-handoff.test.js",
+    "testLogSha256": "ccaf8ca46c75db376bb23bd785c5c97e70cda13584f22c92b562c67a4848d791"
+  },
+  "kinematicRecovery": {
+    "revision": "438cf2a922104568da0a2d88eabd13fc64e3efda",
+    "scope": "Edge con NVIDIA Turing. Continuar y Ataque por clic reales. El arnés recibe la fase recovering de la autoridad y destruye el GPUDevice cuando la publicación correspondiente ya está confirmada.",
+    "phasePublishedAt": 968.5594285575781,
+    "hold": { "id": 85, "publicationFloor": 300, "terminal": true, "callbacksSettled": true },
+    "firstReplacementSubmit": { "frame": 1, "ticket": 2, "at": 968.6094285575781, "actor": "animal-21", "bodyId": 1, "phase": "recovering", "quota": 3, "validatedSkinUniforms": 4 },
+    "successor": { "frame": 40, "ticket": 4, "at": 975.0594285575722, "bodyId": 1, "age": 0 },
+    "guardianHits": ["event-45"],
+    "animalHits": ["event-51", "event-54", "event-57"],
+    "raidEnded": { "event": "event-59", "at": 1043.55942855751 },
+    "absence": { "frame": 336, "at": 1043.8094285575098 },
+    "terminalDrainReceipts": 2,
+    "errors": [],
+    "artifact": "native-guardian-kinematic-loss-authority-20261129.json",
+    "artifactSha256": "1484ec24a8598f005b1be31d279736f8daa0b15bef9b027391d24f4dd369ba6d",
+    "harnessSha256": "1964921d63e9045896006a392963d204a99538a234ef396e3498e045b12878f1"
+  },
+  "unsupportedCuts": {
+    "revision": "438cf2a922104568da0a2d88eabd13fc64e3efda",
+    "scope": "Game, WASM y Rapier con cola GPU determinista. Los dos holds conservan la cuota 3, el cuerpo 1 y el reloj de la autoridad. Los callbacks terminan y la autoridad no devuelve una asignación terminal.",
+    "beforeImpact": { "at": 957.6999999996565, "physicalCueAt": 957.9399999996565, "publication": 61, "activePose": false, "terminalRoute": null, "artifactSha256": "ad0c9e398db4a24b37162cdfb1fad778939092b2e5eaf990581bf8d466732598" },
+    "recoveryExit": { "at": 966.3999999996486, "publication": 148, "activePose": true, "transition": "recovery-exit", "pendingKind": "animal-crop-route", "target": "plant-14", "revocationSequence": 4, "pendingRequestSequence": 5, "cancelledPreparationTicket": 3, "terminalRoute": null, "artifactSha256": "06f7631c8a77f2b60fb0745ad5585fee0d4e4441a80de276f71f7b022f61324f", "directControlArtifactSha256": "c9459cfeb8737b7e3a3c5f78ddd9375dc30f475726d9b6d37a48f83fc5ece194" },
+    "harnessSha256": "45a3c8733c571a00da6cc5eea6a20ecc1c394a122a49694edb6b4469ef409d8f"
+  },
+  "pending": "Recuperar la pérdida anterior al impacto físico y la transición recovery-exit mientras se prepara el corredor. Quedan la calificación física de rolling, otras combinaciones de actores y la cadencia sostenida."
 }
