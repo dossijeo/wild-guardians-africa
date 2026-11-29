@@ -147,5 +147,42 @@
     "artifactSha256": "6b191d2f1d400e1953b2a48cc0cd09fe667e872d335e3028dd3cc872a4294c6f",
     "harnessSha256": "4ca872bcc4c35944d7e3346e129cbb48408451a966e0bd1666d896d54d981a96"
   },
-  "pending": "Recuperar la pérdida anterior al impacto físico. Quedan la calificación física de rolling, otras combinaciones de actores y la cadencia sostenida."
+  "beforeImpactRecovery": {
+    "scope": "Continuar y Ataque por clic reales en Edge con NVIDIA Turing. El arnés retiene el despacho de advance entre el clic y el primer dibujo del reemplazo para que la retirada del dispositivo caiga antes de Rapier. Los avances retenidos se despachan después de acreditar el reemplazo.",
+    "firstAttempt": {
+      "scope": "Sin retener advance, el hold llegó a falling. Este intento no alcanza el corte anterior al impacto.",
+      "hitAt": 964.1094285575822,
+      "physicalCueAt": 964.3494285575822,
+      "heldAt": 964.359428557582,
+      "artifactSha256": "9a12f4dfbb6198aea20b19c19ef7416b8dbc2d143c128d2987c1aab517ee37c9"
+    },
+    "source": { "sequence": 210, "hit": "event-45", "hitAt": 963.4094285575828, "physicalCueAt": 963.6494285575828 },
+    "hold": { "id": 56, "publicationFloor": 210, "terminal": true, "callbacksSettled": true },
+    "firstReplacementSubmit": { "frame": 1, "ticket": 2, "at": 963.4094285575828, "actor": "animal-21", "bodyId": 1, "phase": "before-impact", "quota": 3, "validatedSkinUniforms": 4, "nativeRouteClocks": 0 },
+    "firstPhysics": { "publication": 214, "at": 963.6594285575826, "phase": "falling", "bodyId": 1 },
+    "successor": { "frame": 75, "ticket": 4, "at": 975.2094285575721, "bodyId": 1, "age": 0 },
+    "retreat": { "frame": 360, "ticket": 16, "at": 1044.3594285575093, "age": 0 },
+    "guardianHits": ["event-45"],
+    "animalHits": ["event-52", "event-55", "event-58"],
+    "raidEnded": { "event": "event-60", "at": 1061.4494285574938 },
+    "absence": { "frame": 433, "at": 1061.7494285574935 },
+    "terminalDrainReceipts": 2,
+    "errors": [],
+    "artifact": "native-guardian-preimpact-exact-held-20261129.json",
+    "artifactSha256": "aacf3b7e4e9f274b5878ff096edffd025a54da814e3ab1ceef3a51d8f58ae4c1",
+    "harnessSha256": "fb1dea076ff9a68cbd93ae38ee2358df6b0ae333cc433ee2592e8d4edb5da989",
+    "deterministic": {
+      "scope": "Game, WASM, Rapier y rig original con cola GPU determinista. El reemplazo rechaza una pose marcada como activa antes de su instante, otro instante, bytes alterados y ausencia de un dibujo. El primer paso después del release sigue sin pose de Rapier. Al llegar la marca física reaparece el mismo cuerpo y el siguiente corredor conserva el propietario.",
+      "test": "tests/native-guardian-route-handoff.test.js"
+    },
+    "regression": {
+      "passed": 199,
+      "failed": 1,
+      "testLogSha256": "abdab5592a79e8116e2cfbd1f49db5d2f7d2e61712b02f8b145bbf675946c5c3",
+      "initialFailure": "El test de reintentos de descarga del roster, con actor doble, observó tres llamadas en su espera fija en lugar de cuatro.",
+      "isolatedRoster": { "passed": 57, "failed": 0, "testLogSha256": "f6591ec0407faab01902b5fa5b2ac6f22cce341d5d7f14f765ee4526ebaf2e88" },
+      "productionBuild": "passed"
+    }
+  },
+  "pending": "Quedan la calificación física de rolling, otras combinaciones de actores y la cadencia sostenida."
 }

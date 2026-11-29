@@ -1,4 +1,5 @@
 import {Group,AnimationMixer} from 'three';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {BeastCombatPhysics,beastPhysicsRuntime} from '../rendering/beast-combat-physics.js';
 import {loadRecoveryClips} from '../rendering/recovery-clips.js';
 import {prepareAnimalModel,animalGroundSamples,applyAnimalPose} from '../rendering/animal-actions.js';
@@ -59,13 +60,42 @@ export async function createWorkerBeastPhysics(game,nav,{actorId,actorIds=actorI
   if((state.raid?.animals??[]).some(a=>!ids.has(a.id)&&(a.magicDown||a.magicImpact&&state.elapsed-guardianImpactTime(a.magicImpact)<.5)))throw Error('Worker physics lacks another active ragdoll');
   if(loaded.some(({animal})=>{const hit=animal.magicImpact;return manager.entries.has(animal.id)||manager.baked.has(animal.id)||hit&&state.elapsed>=guardianImpactTime(hit)&&state.elapsed-guardianImpactTime(hit)<.5;}))assertEnvironment();
   for(const {animal,root,rig} of loaded)if(state.raid?.animals.includes(animal)){
-   manager.before(animal.id);restoreAnimalImpact(rig);captureAnimalImpact(rig,animal,state.elapsed);root.position.set(animal.x,nav.actorSurface(animal.x,animal.z),animal.z);applyAnimalPose(rig,animal,state.elapsed);if(!animal.magicDown)applyAnimalImpact(rig,animal,state.elapsed);root.rotation.y=animal.heading??0;if(animal.downHeading!==undefined&&(animal.fallRemaining>0||animal.recovery))root.rotation.y=animal.downHeading;else if(animal.path?.length){const next=animal.path[0];root.rotation.y=Math.atan2(next.x-animal.x,next.z-animal.z);}root.updateMatrixWorld(true);manager.render(animal.id);if(!animal.magicDown)supportAnimalOnTerrain(rig,(x,z)=>nav.actorSurface(x,z));
+   manager.before(animal.id);sampleBaseRig(animal,root,rig,state.elapsed);manager.render(animal.id);if(!animal.magicDown)supportAnimalOnTerrain(rig,(x,z)=>nav.actorSurface(x,z));
   }
   const result=rawStep(state,dt);lastCompletedStep=state.elapsed;completedSteps++;return result;
  };
+ function sampleBaseRig(animal,root,rig,at){
+  restoreAnimalImpact(rig);captureAnimalImpact(rig,animal,at);
+  root.position.set(animal.x,nav.actorSurface(animal.x,animal.z),animal.z);
+  applyAnimalPose(rig,animal,at);if(!animal.magicDown)applyAnimalImpact(rig,animal,at);
+  root.rotation.y=animal.heading??0;
+  if(animal.downHeading!==undefined&&(animal.fallRemaining>0||animal.recovery))root.rotation.y=animal.downHeading;
+  else if(animal.path?.length){const next=animal.path[0];root.rotation.y=Math.atan2(next.x-animal.x,next.z-animal.z);}
+  root.updateMatrixWorld(true);
+ }
+ function snapshotPose(actorId,root,model,active,transition){
+  const transform=node=>[...node.position.toArray(),...node.quaternion.toArray(),...node.scale.toArray()],bones=[];
+  model.traverse(node=>{if(node.isBone)bones.push({name:node.name,transform:transform(node)});});
+  return {actorId,root:transform(root),model:transform(model),bones,active,...(transition?{visualTransition:'recovery-exit'}:{})};
+ }
+ function pendingImpactPose(actorId){
+  const source=loaded.find(({animal})=>animal.id===actorId),animal=source?.animal,at=game.elapsed;
+  if(!animal||!game.raid?.animals.includes(animal)||animal.magicDown||source.rig.recoveryExit||
+     manager.entries.has(actorId)||manager.baked.has(actorId)||!animal.magicImpact||
+     !(at>=animal.magicImpact.at&&at<guardianImpactTime(animal.magicImpact)))return null;
+  // A newly admitted live rig need not have been sampled yet. Use its clips
+  // and skeleton without changing the mixer or pose that Rapier will consume.
+  const model=clone(source.rig.model),root=new Group(),mixer=new AnimationMixer(model),skeletons=new Set();root.add(model);
+  model.traverse(node=>{if(node.isSkinnedMesh)skeletons.add(node.skeleton);});
+  try{
+   const rig={model,mixer,clips:source.rig.clips,groundSamples:animalGroundSamples(model)};
+   sampleBaseRig(animal,root,rig,at);supportAnimalOnTerrain(rig,(x,z)=>nav.actorSurface(x,z));
+   return snapshotPose(actorId,root,model,false,false);
+  }finally{mixer.stopAllAction();mixer.uncacheRoot(model);for(const skeleton of skeletons)skeleton.dispose();}
+ }
  function poses({activeOnly=false}={}){const result=[];for(const {animal,root,rig} of loaded){
-  const actorId=animal.id,model=rig.model,physical=manager.entries.has(actorId)||manager.baked.has(actorId);let transition=!physical&&!!rig.recoveryExit;if(activeOnly&&!physical&&!transition)continue;if(physical||transition){manager.before(actorId);root.position.set(animal.x,nav.actorSurface(animal.x,animal.z),animal.z);root.updateMatrixWorld(true);manager.render(actorId);root.updateMatrixWorld(true);transition=!physical&&!!rig.recoveryExit;if(activeOnly&&!physical&&!transition)continue;}const transform=node=>[...node.position.toArray(),...node.quaternion.toArray(),...node.scale.toArray()],bones=[];model.traverse(node=>{if(node.isBone)bones.push({name:node.name,transform:transform(node)});});result.push({actorId,root:transform(root),model:transform(model),bones,active:physical||transition,...(transition?{visualTransition:'recovery-exit'}:{})});
+  const actorId=animal.id,model=rig.model,physical=manager.entries.has(actorId)||manager.baked.has(actorId);let transition=!physical&&!!rig.recoveryExit;if(activeOnly&&!physical&&!transition)continue;if(physical||transition){manager.before(actorId);root.position.set(animal.x,nav.actorSurface(animal.x,animal.z),animal.z);root.updateMatrixWorld(true);manager.render(actorId);root.updateMatrixWorld(true);transition=!physical&&!!rig.recoveryExit;if(activeOnly&&!physical&&!transition)continue;}result.push(snapshotPose(actorId,root,model,physical||transition,transition));
  }return result;}
- return {get actorId(){return loaded[0]?.animal.id;},get actorIds(){return [...ids];},supports:id=>ids.has(id),admit,manager,hasVisualTransition:()=>loaded.some(({animal,rig})=>game.raid?.animals?.includes(animal)&&!!rig.recoveryExit),assertEnvironment,checkpointFall(){if(!manager.canCheckpointFall())return null;return {version:1,actorIds:[...ids],fall:manager.checkpointFall()};},pose:()=>poses()[0],poses,postStepPoses(){if(disposed)throw Error('Worker physics disposed');if(lastCompletedStep!==game.elapsed)return {version:1,at:game.elapsed,step:completedSteps,complete:false,reason:'no-completed-physics-step',poses:[]};return {...snapshotWorkerRapierPoses({game,nav,manager,loaded,at:lastCompletedStep}),step:completedSteps};},dispose(){if(disposed)return;disposed=true;try{manager.dispose();}finally{try{structures?.dispose();}finally{releaseLoaded();}}}};
+ return {get actorId(){return loaded[0]?.animal.id;},get actorIds(){return [...ids];},supports:id=>ids.has(id),admit,manager,hasVisualTransition:()=>loaded.some(({animal,rig})=>game.raid?.animals?.includes(animal)&&!!rig.recoveryExit),assertEnvironment,checkpointFall(){if(!manager.canCheckpointFall())return null;return {version:1,actorIds:[...ids],fall:manager.checkpointFall()};},pose:()=>poses()[0],poses,pendingImpactPose,postStepPoses(){if(disposed)throw Error('Worker physics disposed');if(lastCompletedStep!==game.elapsed)return {version:1,at:game.elapsed,step:completedSteps,complete:false,reason:'no-completed-physics-step',poses:[]};return {...snapshotWorkerRapierPoses({game,nav,manager,loaded,at:lastCompletedStep}),step:completedSteps};},dispose(){if(disposed)return;disposed=true;try{manager.dispose();}finally{try{structures?.dispose();}finally{releaseLoaded();}}}};
  }catch(error){try{manager?.dispose();}catch{}try{structures?.dispose();}catch{}try{releaseLoaded();}catch{}throw error;}
 }

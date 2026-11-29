@@ -1792,13 +1792,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const record=nativeGuardianImpactCurrent(game)?nativeGuardianImpact:currentGuardianExit(game.raid?.animals[0]?.id);
     if(!record)return null;
     const {animal,impact,interrupted,remaining,reference,assignmentSequence,terminalPhase,pending}=record;
-    const phase=pending?'recovery-exit':animal.magicDown?.phase,at=game.elapsed,clock=planner.nativeCausalClock(),world=planner.nativeWorldResourceBoundary();
+    const at=game.elapsed,impactAt=guardianImpactTime(impact),clock=planner.nativeCausalClock(),world=planner.nativeWorldResourceBoundary();
+    const beforeImpact=!pending&&!animal.magicDown&&at>=impact.at&&at<impactAt;
+    const phase=pending?'recovery-exit':beforeImpact?'before-impact':animal.magicDown?.phase;
     if(!phase||clock?.committedThrough!==at||!world)return null;
-    const pose=physics.poses({activeOnly:true})?.find(sample=>sample.actorId===animal.id&&sample.active&&
+    const pose=beforeImpact?physics.pendingImpactPose(animal.id):physics.poses({activeOnly:true})?.find(sample=>sample.actorId===animal.id&&sample.active&&
       sample.visualTransition===(pending?'recovery-exit':undefined));
     if(!pose)return null;
     return copyRecoveredGuardianFall({version:1,...interrupted,at,phase,quota:remaining,hitAt:impact.at,
-      impactAt:guardianImpactTime(impact),reference,assignmentSequence,terminalPhase,pose,...(pending?{pending}:{})},world);
+      impactAt,reference,assignmentSequence,terminalPhase,pose,...(pending?{pending}:{})},world);
   }
   function recoveryRoute(){
     if(nativeGuardianImpact||currentGuardianExit(game.raid?.animals[0]?.id)){
@@ -2372,6 +2374,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!physics||!physics.supports(command.targetId))throw Error('Target is not supported by worker physics');
       physics.assertEnvironment(command.targetId);
       value=cast(game,command.id,'attack',command.x,command.z,nav,{...selection,targetId:command.targetId});
+      if(value&&nativeGuardianImpactCurrent(game)){
+       const clock=planner.nativeCausalClock();
+       // The hit revokes the old route immediately, before another tick can
+       // publish a watermark or start the scheduled physical impact.
+       const receipt=planner.commitNativeCausalClock({rate:clock.rate,paused:clock.paused});
+       if(!['committed','unchanged'].includes(receipt.status)||receipt.clock.intentSequence!==nativeGuardianImpact.interrupted.revocation)
+        throw Error('Native Guardian interruption lacks its causal clock');
+      }
      }
     }else if(command.kind==='castShield'){
      if(typeof command.id!=='string'||!command.id||!Number.isFinite(command.x)||!Number.isFinite(command.z))throw TypeError('Invalid shield command');

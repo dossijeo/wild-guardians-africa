@@ -892,6 +892,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       throw Error('Invalid pending flight world or route');
     const {ruin,pendingRuin,encounter}=source;
     const guardianFall=source.guardianFall===undefined?null:copyRecoveredGuardianFall(source.guardianFall,boundary);
+    const beforeGuardianImpact=guardianFall?.phase==='before-impact';
     if(guardianFall&&(!grouped||members.length||ruin||pendingRuin||encounter||unacquiredFlight||source.refuge))
       throw Error('Recovered Guardian fall cannot include another owner');
     const guardianCurrent=()=>{
@@ -901,6 +902,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
         (pending.purpose==='retreat'?animal?.status==='retreating'&&animal.targetId===null:
          animal?.targetId===(pending.purpose==='center'?'structure-':'plant-')+pending.targetId)&&
         animal.x===pending.x&&animal.z===pending.z&&animal.heading===pending.yaw&&animal.motionPhase===pending.phase:
+        beforeGuardianImpact?!animal?.magicDown&&animal?.targetId===null&&state.elapsed<guardianFall.impactAt:
         animal?.magicDown?.phase===guardianFall.phase;
       return state.raid?.animals.length===1&&animal.id===guardianFall.pose.actorId&&phaseCurrent&&
         animal.hitsRemaining===guardianFall.quota&&animal.magicImpact?.at===guardianFall.hitAt&&
@@ -988,7 +990,15 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     nativeRoutePreparations++;
     try{
       if(encounter)await waitNativePublication(sequence,ownerSignal??new AbortController().signal,fallCurrent);
-      if(guardianFall)await waitNativePublication(sequence,ownerSignal??new AbortController().signal,guardianPoseCurrent);
+      if(guardianFall){
+        const signal=ownerSignal??new AbortController().signal;
+        if(beforeGuardianImpact){
+          await waitNativePublication(sequence,signal,()=>guardianCurrent()&&!!guardianRig());
+          if(!current())throw Error('Recovered Guardian impact is no longer current');
+          guardianRig().restoreGuardianPrelude(guardianFall.pose,at);
+        }
+        await waitNativePublication(sequence,signal,guardianPoseCurrent);
+      }
       if(!current())throw Error('Recovered Fall is no longer current');
       for(const {resources,execution,profile,crop,ref} of members){
         const input={resources,execution,terrainManifest:source.terrainManifest,recoveryCut:grouped||pendingFlight?boundary:null,ruin,pendingRuin,flightHome};

@@ -2,6 +2,7 @@ import {stoppedGatePlateau,sameStop12Source,sameStop24Source} from "../native-st
 import {copyTask25HomeSource,sameTask25HomeSource} from '../native-task25-home-recovery.js';
 import {copyNativeTaskStartProposal} from '../native-task-start-presentation.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from '../../simulation/encounters.js';
+import {guardianImpactTime} from '../../simulation/guardian-timing.js';
 import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeWoundedRefuge,nativeCenterApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
 import {sameGuardianPendingRequest} from '../native-guardian-fall-recovery.js';
 import {sameNativeFarmArrivalRouteReference} from '../native-farm-arrival-route.js';
@@ -803,9 +804,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       const {members,refuge:arrival,ruin,pendingRuin,ruinMotors,encounter,ordinaryWorkers,pendingFlight,guardianFall}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
       if(guardianFall){
         const animal=owningState?.raid?.animals[0];
-        const pending=guardianFall.pending,sourceCurrent=pending?
+        const beforeImpact=guardianFall.phase==='before-impact',pending=guardianFall.pending;
+        const phaseCurrent=beforeImpact?!animal?.magicDown&&animal?.targetId===null&&animal?.magicImpact?.at===guardianFall.hitAt&&
+          guardianImpactTime(animal.magicImpact)===guardianFall.impactAt:animal?.magicDown?.phase===guardianFall.phase;
+        const sourceCurrent=pending?
           !animal?.magicDown&&sameGuardianPendingRequest(readPendingAnimalCrop(false)??undefined,pending):
-          animal?.magicDown?.phase===guardianFall.phase&&nativeGuardianApproachCurrent(guardianFall);
+          phaseCurrent&&nativeGuardianApproachCurrent(guardianFall);
         if(count||strolls.length||farmCount||homes.length||!sourceCurrent||
            animal?.id!==guardianFall.pose.actorId||animal.hitsRemaining!==guardianFall.quota||
            owningState.elapsed!==guardianFall.at||nativeCausalClock()?.intentSequence!==(pending?.requestSequence??guardianFall.revocation))

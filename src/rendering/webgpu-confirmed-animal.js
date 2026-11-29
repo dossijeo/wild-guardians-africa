@@ -27,7 +27,7 @@ export async function createWebGpuConfirmedAnimal({scene,residency,state,actorId
  if(signal?.aborted){shared?.release();progressive?.dispose();for(const resource of resources)resource.dispose();throw new DOMException('Character load cancelled','AbortError');}
  model.scale.setScalar(spec.presentation.scale);root.add(model);scene.add(root);const rest=[],meshRest=[];model.traverse(node=>{if(node===model||node.isBone)rest.push({node,position:node.position.clone(),quaternion:node.quaternion.clone(),scale:node.scale.clone()});if(node.isSkinnedMesh)meshRest.push({node,visible:node.visible});});
  let baked=null,pendingBaked=null,bakedMotion=null,pendingBakedMotion=null,bakedRun=null,pendingRun=null,bakedRunMotion=null,pendingRunMotion=null;const bakedAttacks=new Map(),pendingAttacks=new Map();const walkBake=readInitialBakedWalk?.()??(bakedWalk instanceof Map?bakedWalk.get(species):bakedWalk);if(walkBake?.meta?.species===species){try{baked=createBakedWalkPresentation({model,root,renderer,bake:walkBake,confirmedClock,phaseSource,resourceRegistry});}catch(error){onTextureError(error);}}
- let anatomic=null;if(experimentalPoseReconciliation&&anatomicSupportBank){try{anatomic=createAnatomicSupport({model,root,residency,bank:anatomicSupportBank,radius:spec.presentation.footprint.radius});}catch(error){onTextureError(error);}}
+ let guardianPrelude=null,anatomic=null;if(experimentalPoseReconciliation&&anatomicSupportBank){try{anatomic=createAnatomicSupport({model,root,residency,bank:anatomicSupportBank,radius:spec.presentation.footprint.radius});}catch(error){onTextureError(error);}}
  // QA-only conservative terrain support for a physical presentation. It does
  // not change the authoritative root or collider. Sampling cannot certify
  // obstacles, peers, unloaded chunks or unsampled triangles.
@@ -37,12 +37,26 @@ export async function createWebGpuConfirmedAnimal({scene,residency,state,actorId
  // They are not skin joints and need not exist in the visual GLB. All actual
  // rig bones still pass the strict identity/order validation unchanged.
  function visualPose(pose){return normalizeConfirmedAnimalPose(model,pose);}
+ function resetRig(){
+  action?.stop();key=null;root.quaternion.identity();root.scale.set(1,1,1);
+  for(const item of rest){item.node.position.copy(item.position);item.node.quaternion.copy(item.quaternion);item.node.scale.copy(item.scale);}
+ }
  function update(){
+  if(guardianPrelude){
+   const entity=getEntity();
+   if(!closed&&entity&&entity.status!=='gone'&&state.elapsed===guardianPrelude.at&&!getPose()&&!historicalPose){
+    root.visible=true;
+    applyConfirmedAnimalPose(root,model,guardianPrelude.visual);
+    applyActorExpression(expressionData,entity,'animal',state.elapsed);
+    return;
+   }
+   guardianPrelude=null;resetRig();
+  }
   if(closed)return;const pose=historicalPose??getPose(),entity=getEntity();if(!entity||entity.status==='gone'){provisionalFall?.restore();provisionalFall=null;fallToken=null;fallDecisionToken=null;fallDecisionClip=null;reconcile=null;root.visible=false;return;}if(entity.id!==actorId||entity.species!==species)throw Error('Confirmed animal identity or species changed');const elapsed=confirmedClock?.elapsed??state.elapsed,exit=pose?.visualTransition==='recovery-exit',exitImpact=exit?getProvisional(entity,state.elapsed):null,physical=pose&&!(exit&&exitImpact)?pose:null;if(physical&&!exit&&reconcileImpactPose&&!wasPhysical&&(provisionalFall||impactData.impactApplied)){const values=[];model.updateWorldMatrix(true,false);const worldPosition=model.getWorldPosition(new THREE.Vector3()),worldQuaternion=model.getWorldQuaternion(new THREE.Quaternion());model.traverse(node=>{if(node===model||node.isBone)values.push({node,position:node.position.clone(),quaternion:node.quaternion.clone()});});reconcile={at:clock(),values,worldPosition,worldQuaternion,anchored:false};}provisionalFall?.restore();
   root.visible=true;if(physical){provisionalFall=null;fallToken=null;fallDecisionToken=null;fallDecisionClip=null;baked?.disable();bakedRun?.disable();for(const item of bakedAttacks.values())item.candidate.disable();restoreAnimalImpact(impactData);if(!exit)onPhysical();if(physical.actorId!==actorId)throw Error('Confirmed animal pose belongs to another actor');applyConfirmedAnimalPose(root,model,visualPose(physical));if(reconcile){if(!reconcile.anchored){const item=reconcile.values[0],inverseRoot=root.getWorldQuaternion(new THREE.Quaternion()).invert();item.position.copy(root.worldToLocal(reconcile.worldPosition));item.quaternion.copy(inverseRoot.multiply(reconcile.worldQuaternion));reconcile.anchored=true;}const t=THREE.MathUtils.clamp((clock()-reconcile.at)/150,0,1),blend=t*t*(3-2*t);for(const item of reconcile.values){item.node.position.lerpVectors(item.position,item.node.position,blend);item.node.quaternion.slerp(item.quaternion,1-blend);}root.updateMatrixWorld(true);if(t>=1)reconcile=null;}if(experimentalPoseReconciliation&&!exit){if(anatomic)anatomic.apply();else supportPhysical();}applyActorExpression(expressionData,entity,'animal',elapsed);wasPhysical=true;wasVisualTransition=exit;return;}
   reconcile=null;
   if(nativePickVariant?.current()){root.visible=true;return;}
-  if(wasPhysical){action?.stop();key=null;root.quaternion.identity();root.scale.set(1,1,1);for(const item of rest){item.node.position.copy(item.position);item.node.quaternion.copy(item.quaternion);item.node.scale.copy(item.scale);}wasPhysical=false;wasVisualTransition=false;}
+  if(wasPhysical){resetRig();wasPhysical=false;wasVisualTransition=false;}
   const visualAnchor=getProvisionalAnchor();const hasTerrain=hasResidentActorTerrain(residency,visualAnchor?.x??entity.x,visualAnchor?.z??entity.z);root.visible=hasTerrain;
   if(hasTerrain)root.position.set(entity.x,sampleTerrain(entity.x,entity.z),entity.z);else root.position.set(entity.x,root.position.y,entity.z);root.rotation.y=entity.downHeading!==undefined&&(entity.fallRemaining>0||entity.recovery)?entity.downHeading:entity.path?.length?Math.atan2(entity.path[0].x-entity.x,entity.path[0].z-entity.z):entity.heading??0;
   if(visualAnchor){root.position.set(visualAnchor.x,visualAnchor.y,visualAnchor.z);root.rotation.y=visualAnchor.yaw;}
@@ -97,7 +111,7 @@ export async function createWebGpuConfirmedAnimal({scene,residency,state,actorId
   pendingAttacks.set(name,candidate);try{if(motionBinding)binding=motionBinding.extend(candidate.motionMeshes(),candidate.motionReplicaSources());const publish=()=>{if(closed||admissionSignal?.aborted||!isCurrent())throw new DOMException('Baked attack cancelled','AbortError');binding?.activate();bakedAttacks.set(name,{candidate,binding});try{update();}catch(error){bakedAttacks.delete(name);candidate.disable();throw error;}pendingAttacks.delete(name);};const options={signal:admissionSignal,include:candidate.admissionObjects(),...(binding?{materialAlternatives:binding.materialAlternatives()}: {})};if(typeof pipelineAdmission.prepareAndPublish==='function')await pipelineAdmission.prepareAndPublish(root,options,publish);else{await pipelineAdmission.prepare(root,options);publish();}return true;}
   finally{if(pendingAttacks.get(name)===candidate){pendingAttacks.delete(name);const release=()=>{binding?.dispose();candidate.dispose();};if(typeof pipelineAdmission.deferRelease==='function')pipelineAdmission.deferRelease(root,release);else release();}}
  }
- function nativeVariantSourceSafe(){return !closed&&!historicalPose&&!getPose()&&!getProvisional(getEntity(),state.elapsed)&&!wasPhysical&&!provisionalFall&&!reconcile;}
+ function nativeVariantSourceSafe(){return !closed&&!historicalPose&&!getPose()&&!getProvisional(getEntity(),state.elapsed)&&!guardianPrelude&&!wasPhysical&&!provisionalFall&&!reconcile;}
  function prepareNativeMotionVariant(nextPhaseSource,{clipBakes=[],clip=null}={}){
   if(clip!==null&&!['Walking','Running',...bakedAttacks.keys()].includes(clip))throw Error('Unsupported native locomotion clip');
   const selected=clip==='Walking'?baked:clip==='Running'?bakedRun:clip!==null?bakedAttacks.get(clip)?.candidate:baked?.isEnabled()?baked:bakedRun?.isEnabled()?bakedRun:[...bakedAttacks.values()].find(item=>item.candidate.isEnabled())?.candidate,
@@ -130,14 +144,28 @@ export async function createWebGpuConfirmedAnimal({scene,residency,state,actorId
  }
 
  function bakedRunningMeshes(){return bakedRun?.motionMeshes()??[];}
+ function restoreGuardianPrelude(pose,at){
+  if(pose?.active!==false||pose.actorId!==actorId||pose.visualTransition!==undefined||state.elapsed!==at||
+     !nativeVariantSourceSafe()||nativePickVariant?.current()||getEntity()?.id!==actorId)
+   throw Error('Invalid recovered Guardian pre-impact rig');
+  const visual=visualPose({...pose,active:true});
+  validateConfirmedAnimalPose(model,visual);
+  baked?.disable();bakedRun?.disable();for(const item of bakedAttacks.values())item.candidate.disable();
+  restoreAnimalImpact(impactData);
+  guardianPrelude={at,pose,visual};
+  update();
+ }
  function recoveredGuardianPoseCurrent(pose){
-  if(closed||!root.visible||!wasPhysical||wasVisualTransition!==(pose?.visualTransition==='recovery-exit')||historicalPose||provisionalFall||reconcile||
-     !sameRecoveredGuardianPose(getPose(),pose))return false;
-  const expected=visualPose(pose),bones=validateConfirmedAnimalPose(model,expected);
+  if(closed||!root.visible||historicalPose||provisionalFall||reconcile)return false;
+  const prelude=pose?.active===false;
+  const owns=prelude?guardianPrelude?.at===state.elapsed&&!getPose()&&sameRecoveredGuardianPose(guardianPrelude.pose,pose):
+   wasPhysical&&wasVisualTransition===(pose?.visualTransition==='recovery-exit')&&sameRecoveredGuardianPose(getPose(),pose);
+  if(!owns)return false;
+  const expected=prelude?guardianPrelude.visual:visualPose(pose),bones=validateConfirmedAnimalPose(model,expected);
   const matches=(node,value)=>[...node.position.toArray(),...node.quaternion.toArray(),...node.scale.toArray()]
     .every((n,i)=>n===value[i]);
   return matches(root,expected.root)&&matches(model,expected.model)&&bones.every((bone,i)=>matches(bone,expected.bones[i].transform));
  }
  function preparePick(){if(nativePickVariant?.current())return nativePickVariant.preparePick();for(const item of bakedAttacks.values())if(item.candidate.isEnabled())return item.candidate.preparePick();return bakedRun?.isEnabled()?bakedRun.preparePick():baked?.isEnabled()?baked.preparePick():()=>{};}
- return {root,update,recoveredGuardianPoseCurrent,bakedRunningMeshes,hasBakedWalking:()=>baked!==null,bakedWalkingReplicaSources:()=>baked?.motionReplicaSources()??null,prepareNativeMotionVariant,setHistoricalPose(pose){if(closed)throw Error('Animal disposed');validateConfirmedAnimalPose(model,visualPose(pose));historicalPose=pose;update();},clearHistoricalPose(){historicalPose=null;},preparePick,installBakedWalk,installBakedRun,installBakedAttack,admissionObjects:()=>[...(baked?.admissionObjects()??[]),...(bakedRun?.admissionObjects()??[]),...[...bakedAttacks.values()].flatMap(item=>item.candidate.admissionObjects())],...(import.meta.env?.DEV?{auditPoseForQa(){const pose=historicalPose??getPose();if(!pose||!wasPhysical||wasVisualTransition)return null;const normalized=visualPose(pose),bones=validateConfirmedAnimalPose(model,normalized),diff=(node,v)=>{const actual=[...node.position.toArray(),...node.quaternion.toArray(),...node.scale.toArray()];return Math.max(...actual.map((x,i)=>Math.abs(x-v[i])));};return {actorId,historical:historicalPose!==null,expectedBones:normalized.bones.length,visualBones:bones.length,maxError:Math.max(diff(root,normalized.root),diff(model,normalized.model),...bones.map((bone,i)=>diff(bone,normalized.bones[i].transform)))};}}:{}),validatePose(pose){validateConfirmedAnimalPose(model,visualPose(pose));},isPhysical(){return wasPhysical&&!wasVisualTransition;},isBakedWalking(){return baked?.isEnabled()??false;},isBakedRunning(){return bakedRun?.isEnabled()??false;},isBakedAttacking(){return [...bakedAttacks.values()].some(item=>item.candidate.isEnabled());},bakedAttackClip(){for(const [name,item] of bakedAttacks)if(item.candidate.isEnabled())return name;return null;},isProvisionalFalling(){return !!provisionalFall;},isReconciling(){return !!reconcile;},tick(now){progressive?.tick(now);},dispose(){if(closed)return;closed=true;nativePickVariant?.dispose();provisionalFall?.restore();for(const item of bakedAttacks.values()){item.binding?.dispose();item.candidate.dispose();}bakedAttacks.clear();pendingRunMotion?.dispose();pendingRun?.dispose();bakedRunMotion?.dispose();bakedRun?.dispose();pendingBakedMotion?.dispose();pendingBakedMotion=null;pendingBaked?.dispose();pendingBaked=null;bakedMotion?.dispose();bakedMotion=null;baked?.dispose();scene.remove(root);mixer.stopAllAction();mixer.uncacheRoot(model);shared?.release();progressive?.dispose();for(const resource of resources)resource.dispose();}};
+ return {root,update,restoreGuardianPrelude,recoveredGuardianPoseCurrent,bakedRunningMeshes,hasBakedWalking:()=>baked!==null,bakedWalkingReplicaSources:()=>baked?.motionReplicaSources()??null,prepareNativeMotionVariant,setHistoricalPose(pose){if(closed)throw Error('Animal disposed');validateConfirmedAnimalPose(model,visualPose(pose));historicalPose=pose;update();},clearHistoricalPose(){historicalPose=null;},preparePick,installBakedWalk,installBakedRun,installBakedAttack,admissionObjects:()=>[...(baked?.admissionObjects()??[]),...(bakedRun?.admissionObjects()??[]),...[...bakedAttacks.values()].flatMap(item=>item.candidate.admissionObjects())],...(import.meta.env?.DEV?{auditPoseForQa(){const pose=historicalPose??getPose();if(!pose||!wasPhysical||wasVisualTransition)return null;const normalized=visualPose(pose),bones=validateConfirmedAnimalPose(model,normalized),diff=(node,v)=>{const actual=[...node.position.toArray(),...node.quaternion.toArray(),...node.scale.toArray()];return Math.max(...actual.map((x,i)=>Math.abs(x-v[i])));};return {actorId,historical:historicalPose!==null,expectedBones:normalized.bones.length,visualBones:bones.length,maxError:Math.max(diff(root,normalized.root),diff(model,normalized.model),...bones.map((bone,i)=>diff(bone,normalized.bones[i].transform)))};}}:{}),validatePose(pose){validateConfirmedAnimalPose(model,visualPose(pose));},isPhysical(){return wasPhysical&&!wasVisualTransition;},isBakedWalking(){return baked?.isEnabled()??false;},isBakedRunning(){return bakedRun?.isEnabled()??false;},isBakedAttacking(){return [...bakedAttacks.values()].some(item=>item.candidate.isEnabled());},bakedAttackClip(){for(const [name,item] of bakedAttacks)if(item.candidate.isEnabled())return name;return null;},isProvisionalFalling(){return !!provisionalFall;},isReconciling(){return !!reconcile;},tick(now){progressive?.tick(now);},dispose(){if(closed)return;closed=true;nativePickVariant?.dispose();provisionalFall?.restore();for(const item of bakedAttacks.values()){item.binding?.dispose();item.candidate.dispose();}bakedAttacks.clear();pendingRunMotion?.dispose();pendingRun?.dispose();bakedRunMotion?.dispose();bakedRun?.dispose();pendingBakedMotion?.dispose();pendingBakedMotion=null;pendingBaked?.dispose();pendingBaked=null;bakedMotion?.dispose();bakedMotion=null;baked?.dispose();scene.remove(root);mixer.stopAllAction();mixer.uncacheRoot(model);shared?.release();progressive?.dispose();for(const resource of resources)resource.dispose();}};
 }

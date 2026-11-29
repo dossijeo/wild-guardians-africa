@@ -25,10 +25,10 @@ import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
-for(const [phase,holdFirst] of [['falling',false],['rolling',false],['recovering',false],['recovery-exit',false],['recovery-exit',true]])
+for(const [phase,holdFirst] of [['before-impact',false],['falling',false],['rolling',false],['recovering',false],['recovery-exit',false],['recovery-exit',true]])
 test(`the held Guardian fall in ${phase} replays and resumes after the skinned submit (${holdFirst?'hold first':'retirement first'})`,{timeout:20000},async()=>{
  const source=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d2-before-hyena-paid-crop-raid.json.gz',import.meta.url))).toString();
- const exiting=phase==='recovery-exit';
+ const beforeImpact=phase==='before-impact',exiting=phase==='recovery-exit';
  let state=deserialize(source),active,journal,roster,stream,clock,draw,ports,initialPrepared=false,retiredAttempt;
  let awaitingSuccessor=false,successor,releaseSuccessor;
  const f=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(source),onPrepare(record,{signal}){
@@ -67,12 +67,19 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   const hit=f.command(command);
   assert.equal(hit.value,true,hit.rejection);
   journal.append(publication(hit),false);
-  for(let step=0;step<150&&!active;step++){
+  state=JSON.parse(hit.snapshot);
+  const impactAt=state.raid.animals[0].magicImpact.impactAt;
+  for(let step=0;!beforeImpact&&step<150&&!active;step++){
    const result=await advance(),pose=confirmedAnimalPoses(result,state).get(animal.id);
    if(pose&&(pose.visualTransition??state.raid.animals[0].magicDown?.phase)===phase)active=pose;
   }
-  assert(active);
-  assert.equal(active.visualTransition??state.raid.animals[0].magicDown?.phase,phase);
+  if(beforeImpact){
+   assert(state.elapsed<impactAt);
+   assert.equal(confirmedAnimalPoses(hit,state).has(animal.id),false);
+  }else{
+   assert(active);
+   assert.equal(active.visualTransition??state.raid.animals[0].magicDown?.phase,phase);
+  }
   if(exiting)assert(retiredAttempt&&!retiredAttempt.committed);
   const at=state.elapsed;
   const earlyHold=holdFirst?await f.authority.quiesceNativeIntentProduction({forLostDraw:true}):null;
@@ -111,16 +118,6 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   let actor;
   for(let i=0;i<100&&!actor;i++){await new Promise(resolve=>setImmediate(resolve));actor=roster.get(animal.id);}
   assert.deepEqual(failures,[]);
-  assert(actor?.root.visible&&actor.recoveredGuardianPoseCurrent(active));
-  const expected=normalizeConfirmedAnimalPose(asset.scene,active),bones=validateConfirmedAnimalPose(asset.scene,expected);
-  const transform=node=>[...node.position.toArray(),...node.quaternion.toArray(),...node.scale.toArray()];
-  assert.deepEqual(transform(actor.root),expected.root);
-  assert.deepEqual(transform(asset.scene),expected.model);
-  assert.equal(bones.length,21);
-  assert.deepEqual(bones.map(transform),expected.bones.map(bone=>bone.transform));
-  const meshes=[];actor.root.traverse(node=>{if(node.isSkinnedMesh&&node.visible)meshes.push(node);});
-  assert.equal(meshes.length,4);
-  for(const mesh of meshes){mesh.skeleton.update();assert(mesh.skeleton.boneMatrices.every(Number.isFinite));}
 
   const route=await f.authority.terminalWorkerRoute();
   assert.deepEqual(route,{version:2,guardianFall:true,actorId:Number(animal.id.slice(7)),members:[]});
@@ -129,7 +126,29 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:60}});
   const {recoveredWorkerRoute:replacement}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',60,hold,route);
   const {guardianFall,worldBoundary}=replacement;
+  if(beforeImpact){
+   assert.equal(guardianFall.pose.active,false);
+   assert.equal(guardianFall.impactAt,impactAt);
+   assert.equal(guardianFall.pose.root[0],visible.raid.animals[0].x);
+   assert.equal(guardianFall.pose.root[2],visible.raid.animals[0].z);
+   assert.throws(()=>copyRecoveredGuardianFall({...guardianFall,at:impactAt},worldBoundary),/Invalid held Guardian fall/);
+   assert.throws(()=>copyRecoveredGuardianFall({...guardianFall,pose:{...guardianFall.pose,active:true}},worldBoundary),/Invalid held Guardian fall/);
+   assert.throws(()=>actor.restoreGuardianPrelude(guardianFall.pose,at+.05),/Invalid recovered Guardian pre-impact rig/);
+   actor.restoreGuardianPrelude(guardianFall.pose,at);
+   active=guardianFall.pose;
+   assert.equal(actor.isPhysical(),false);
+  }
   assert.deepEqual(guardianFall.pose,active);
+  assert(actor?.root.visible&&actor.recoveredGuardianPoseCurrent(active));
+  const expected=normalizeConfirmedAnimalPose(asset.scene,{...active,active:true}),bones=validateConfirmedAnimalPose(asset.scene,expected);
+  const transform=node=>[...node.position.toArray(),...node.quaternion.toArray(),...node.scale.toArray()];
+  assert.deepEqual(transform(actor.root),expected.root);
+  assert.deepEqual(transform(asset.scene),expected.model);
+  assert.equal(bones.length,21);
+  assert.deepEqual(bones.map(transform),expected.bones.map(bone=>bone.transform));
+  const meshes=[];actor.root.traverse(node=>{if(node.isSkinnedMesh&&node.visible)meshes.push(node);});
+  assert.equal(meshes.length,4);
+  for(const mesh of meshes){mesh.skeleton.update();assert(mesh.skeleton.boneMatrices.every(Number.isFinite));}
   assert.equal(guardianFall.phase,phase);
   assert.equal(guardianFall.body,f.records[0].acquiredReference.bodyId);
   assert.equal(guardianFall.quota,animal.hitsRemaining);
@@ -184,11 +203,25 @@ test(`the held Guardian fall in ${phase} replays and resumes after the skinned s
   assert.equal(resumed.elapsed,at+.05);
   assert.equal(resumed.events.some(event=>event.type==='GuardianMagicHit'),false);
   assert.notDeepEqual(confirmedAnimalPoses(resumed,JSON.parse(resumed.snapshot)).get(animal.id),active);
+  if(beforeImpact){
+   assert(resumed.elapsed<impactAt);
+   Object.assign(visible,JSON.parse(resumed.snapshot));clock.commit(visible.elapsed);
+   const early=confirmedAnimalPoses(resumed,visible);
+   assert.equal(early.has(animal.id),false);
+   roster.setPoses(early);roster.sync();
+   assert.equal(actor.recoveredGuardianPoseCurrent(active),false);
+  }
   let published=resumed;
+  let firstPhysicsAt=null;
   for(let i=0;i<150&&!successor;i++){
    published=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+   if(beforeImpact){
+    assert.equal(published.events.some(event=>event.type==='GuardianMagicHit'),false);
+    if(firstPhysicsAt===null&&confirmedAnimalPoses(published,JSON.parse(published.snapshot)).get(animal.id)?.active)firstPhysicsAt=published.elapsed;
+   }
    await f.present();
   }
+  if(beforeImpact)assert(firstPhysicsAt>=impactAt&&firstPhysicsAt<=impactAt+.10);
   const ref=successor?.resources.reference;
   assert.equal(ref?.bodyId,guardianFall.body);
   const exit=confirmedAnimalPoses(published,JSON.parse(published.snapshot));
