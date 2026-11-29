@@ -1166,8 +1166,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     consumidores/relevo e integración física/gráfica de producto con personajes.
 - [ ] **A6-05 — Todas las intenciones, perfiles y biomas.** Completar animales
   (entrada, ataque, objetivo, retirada) y trabajadores (tareas, entrega/carga,
-  regreso/huida, recuperación), además de impactos/ragdoll delimitados. La
-  prueba estática continua actual sigue limitada a Desierto.
+  regreso/huida, recuperación), además de impactos/ragdoll delimitados.
+  El barrido continuo ya admite clases específicas fuera de Desierto. Las
+  pruebas de Farm23 en Manglares y Gran Cañón verifican el apoyo y el veto de
+  sólidos. Las de Route26 cubren la aproximación al centro en Gran Río,
+  Volcanes y Gran Cañón, tanto en standalone como en pthread, y rechazan un
+  nuevo sólido interpuesto. Quedan las cohortes fuera de esos dominios,
+  incluidos ataques a cultivos con otras especies y olas de varios animales.
+  [Controles WASM](../../tests/spatial-execution-clearance.test.js).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el
   canal independiente; f-R1 ya resuelve la frontera del cohort nativo opt-in.
