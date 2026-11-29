@@ -1420,6 +1420,36 @@
           "reservation-comparison.json": "5fb02e81ca039052812db366e7a3bc396ac79591b9fbb70e18227c2de10eac04"
         }
       },
+      "sharedRuinWithPendingRetreats": {
+        "scope": "The shared ruin now carries pending retreat identities alongside its acquired clocks. The 453 HP CPU run still uses the private prior approach and collision replans and a controlled ordinary replacement, with production authority, the wire codec and a deterministic Draw queue. GPU scene and public recovery of this mixed cut remain open.",
+        "preparedAt": 155.4200000000057,
+        "ruinedAt": 155.4400000000057,
+        "drawSequence": 45,
+        "worldTicket": 84,
+        "polygon": 1,
+        "overlayRevision": [2,3],
+        "acquiredActors": [64,66,68,69],
+        "pendingRetreats": [{"actor": 65, "body": 3, "requestSequence": 39}, {"actor": 67, "body": 5, "requestSequence": 34}],
+        "pendingIdentityPreservedThroughGO": true,
+        "omittedPendingRequestRejected": "Center ruin lacks its exact pending retreat census",
+        "raidEndedAt": 258.06000000005525,
+        "departures": [63,70,66,69,64,68,65,67],
+        "publishedStandaloneSHA256": "c94f867de23214e70ed265c6905c5c0a170221908e86c2f5d9669e97b42ab6f6",
+        "publishedPthreadSHA256": "3561a3ecebdc2f40b23f2c1265efb26a27f9aa1bb9d52c63f1b7f41099294237",
+        "regression": {"controlAndHostPassed": 193, "centerRuinAndRecoveryPassed": 27, "fullyAcquiredWavePassed": 2,
+          "failureCount": 0, "viteBuild": true, "standaloneAndPthreadABIUnchanged": true, "pthreadSharedMemorySmoke": true},
+        "evidenceSHA256": {
+          "spatial-savanna-mixed-ruin.wasm": "a6323a0bab5e845c984b3703982c0d17889cc1e278e696cf5cc3ebbe30ce5971",
+          "mixed-ruin-receipt.json": "9b61fcf2653c808e8695104bcc4e271f87e63ac574792f1422038e24b185f4c6",
+          "shared-collapse-ruin-mixed-clock-cut-453.log": "930682332f6566e0718c99589640827ad4fe284b7be83eddcb40fce2125c1d77",
+          "shared-collapse-active-peer-handoff-wire-453-live-projection-reservation-retained-wire-publish-mixed-census-cut-omit-pending.json": "76bfad4070567ed640b5794284793b58df5f7040751b67b1c9bb2e0a208d4039",
+          "control.tap": "6081bfef0ec102b38abea536f512dedc3bec593a6a4ee31dec37fcece8c3f12f",
+          "mixed-regression.tap": "a1100463ae080349e254ae275b93dcb80913a0325322b56cae60d208e8b2c952",
+          "wave-regression.tap": "068ab0caa74067100136aa668f6d86634025699835adb9f1eb7d619b03ef1d84",
+          "pthread-smoke.log": "144cddc95315da7a40391c31143fb9b899531045472a6028a833e1160aafd325",
+          "vite.log": "9c83f96f3bdfd572a580f8b437c08d3914d20d9f26b719a210a18b0595eff1e7"
+        }
+      },
       "evidenceSHA256": {
         "shared-collapse-active-peer-legacy-453.json": "fd7ef29f9252791fd32200b04fe186ed1f9d5a0d081ab0422e6cab19af302d24",
         "shared-collapse-active-peer-reference-final.tap": "abe2e09d81be65838d331e8f55ecc9691b076f9373b537e5ae700344df729111",

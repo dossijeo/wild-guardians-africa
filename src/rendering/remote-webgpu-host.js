@@ -1374,6 +1374,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
   }
   function requireCenterRuinClocks(packet,bindings,ruin,{committing=false}={}){
     if(ruin?.retreatPeers){
+      if(!routeControl.centerRuinPendingRetreatsCurrent(ruin))throw Error('Center ruin lacks its exact pending retreat census');
       const owners=centerRuinAnimalOwners(ruin);
       const retiring=new Set(centerRuinRetirements(ruin).map(owner=>owner.reference.actorId));
       const source=active?.admittedClockBindings.filter(binding=>binding.nativeAnimalCrop&&

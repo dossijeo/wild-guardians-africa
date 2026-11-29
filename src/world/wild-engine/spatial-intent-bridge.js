@@ -2346,8 +2346,22 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   function prepareNativeCenterRuin(center,end,{wave=false}={}){
     const state=owningState;
     const raid=state.raid;
-    const members=wave?raid.animals.filter(animal=>animal.status!=='gone')
+    const waveAnimals=wave?raid.animals.filter(animal=>animal.status!=='gone')
       .sort((a,b)=>numericId(a.id)-numericId(b.id)):null;
+    const pendingRetreat=(animal)=>{
+      const motion=nativeAnimalCropState(animal.id),exit=animal.exit??animal.spawn;
+      if(animal.status!=='retreating'||animal.targetId||animal.reservation||!nativeRetreatBudgetAllowed(state,animal)||
+         motion?.mode!==1||motion.purpose!=='retreat'||motion.executedThrough!==state.elapsed||
+         motion.x!==animal.x||motion.z!==animal.z||motion.yaw!==animal.heading||motion.phase!==animal.motionPhase||
+         motion.radius!==animal.radius||motion.targetX!==exit?.x||motion.targetZ!==exit?.z)return null;
+      return pendingAnimalCropReference(motion);
+    };
+    const pending=new Map();
+    const members=waveAnimals?.filter(animal=>{
+      const request=pendingRetreat(animal);
+      if(!request)return true;
+      pending.set(animal,request);return false;
+    });
     const actor=wave?members[0]:state?.raid?.animals[0],strike=actor?.status==='attacking';
     const waveRoutes=members?.map(animal=>acquiredAnimals.get(numericId(animal.id)));
     const flight=actor&&nativeRaidFlightMember(state,actor),home=flight&&nativeHomeRouteBinding(flight.id);
@@ -2386,9 +2400,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         q.routeHandle.slot===ref.slot&&q.routeHandle.generation===ref.generation&&
         sameNativeWorldBoundary(q.worldBoundary,ref.worldBoundary)&&sameNativeWorldBoundary(q.preparedWorldBoundary,proof.preparedReference.worldBoundary);
     };
+    const pendingCurrent=()=>[...pending].every(([animal,request])=>
+      JSON.stringify(pendingRetreat(animal))===JSON.stringify(request));
     const currentRoute=()=>{
-      if(wave)return state.raid===raid&&raid.animals.filter(animal=>animal.status!=='gone').length===members.length&&
-        members.every(waveMemberCurrent);
+      if(wave)return state.raid===raid&&raid.animals.filter(animal=>animal.status!=='gone').length===waveAnimals.length&&
+        members.every(waveMemberCurrent)&&pendingCurrent();
       if(home&&(!sameNativeHomeRouteAttestation(home,nativeHomeRouteBinding(flight.id))||
           nativeHomeRouteExecution(flight.id)?.executedThrough!==state.elapsed))return false;
       if(retired&&!sameNativeHomeArrivalAttestation(retired,currentRefuge()))return false;
@@ -2419,11 +2435,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     try{
       if(sid!==prior.nativeSession||at!==state.elapsed||kind!==4)throw Error('Reserved center ruin ticket differs from authority');
       const source=centerSource({boundary,previous:prior,[strike?'strike':retreat?'retreat':'approach']:route,initialClock,intent,center:center.id,polygon,end,
-        ...(wave?{retreatPeers:waveRoutes.slice(1)}:{}),...(home?{home}:{}),...(retired?{refuge:retired}:{}),...(retainedGateIds?{retainedGateIds}:{}),footprint,revisions:header().slice(6)});
+        ...(wave?{retreatPeers:waveRoutes.slice(1)}:{}),...(pending.size?{pendingRetreats:[...pending.values()]}:{}),
+        ...(home?{home}:{}),...(retired?{refuge:retired}:{}),...(retainedGateIds?{retainedGateIds}:{}),footprint,revisions:header().slice(6)});
       const departing=new Set(centerRuinRetirements(source).map(owner=>owner.reference.actorId));
       const finishedRoutes=()=>!departing.size?currentRoute():
-        (state.raid===raid||state.raid===null&&departing.size===members.length)&&
-        raid.animals.filter(animal=>animal.status!=='gone').length===members.length-departing.size&&members.every((animal,i)=>{
+        (state.raid===raid||state.raid===null&&departing.size===waveAnimals.length)&&pendingCurrent()&&
+        raid.animals.filter(animal=>animal.status!=='gone').length===waveAnimals.length-departing.size&&members.every((animal,i)=>{
           const ref=waveRoutes[i].reference;
           return departing.has(ref.actorId)?animal.status==='gone'&&!acquiredAnimals.has(ref.actorId)&&
             !nativeAnimalCropState(animal.id)&&animal.x===Math.fround(ref.targetX)&&animal.z===Math.fround(ref.targetZ):

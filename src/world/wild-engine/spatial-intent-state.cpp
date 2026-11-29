@@ -526,6 +526,7 @@ struct PendingBarrierProposal {
     struct WaveRetreat {
       uint64_t actor,body,slot,generation;
       std::shared_ptr<const NativeAnimalRouteBinding> binding;
+      std::shared_ptr<const NativeAnimalRouteRequest> pending;
     };
     uint64_t actor,body,slot,generation,assignment,routeTicket;
     double end;
@@ -2134,10 +2135,12 @@ static const RouteSlot* centerRuinHomeRoute(const IntentState& s,const PendingBa
   const auto& route=s.routeSlots[worker->second.slot];
   return route.homeBinding==c.home?&route:nullptr;
 }
+static bool animalRouteRequestCurrent(const IntentState&,const ActiveIntent&,bool);
 static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierProposal::CenterCollapse& c){
   const size_t count=c.wave.size();
   if(!count||count!=s.liveAnimalWaveBodies.size()||count!=s.activeIntents.size()||
-     count!=s.reservedBodies.size()||count!=size_t(spatial_body_count())||!s.gates.empty())return false;
+     count!=size_t(spatial_body_count())||!s.gates.empty())return false;
+  size_t moving=0;
   for(const auto& member:c.wave){
     const auto owner=s.liveAnimalWaveBodies.find(member.actor);
     const auto found=s.activeIntents.find(member.actor);
@@ -2146,12 +2149,21 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
     const auto& intent=found->second;
     const auto& route=s.routeSlots[member.slot];
     if(!intent.retreat||intent.animalStrike||intent.slot!=member.slot||intent.generation!=member.generation||
-       route.actor!=member.actor||route.generation!=member.generation||route.reservationBody!=member.body||
+       route.actor!=member.actor||route.generation!=member.generation)return false;
+    if(member.pending){
+      const auto& q=*member.pending;
+      if(member.binding||route.animalRouteBinding||intent.animalRouteRequest!=member.pending||
+         q.body!=member.body||q.actor!=member.actor||q.target||q.center||!q.sequence||
+         q.at>s.clockThrough||!animalRouteRequestCurrent(s,intent,true))return false;
+      continue;
+    }
+    moving++;
+    if(route.reservationBody!=member.body||
        !route.hasExecution||!route.gateReservations.empty()||!executionBindingCoherent(s,member.body,member.slot)||
        !member.binding||route.animalRouteBinding!=member.binding||!member.binding->source||
        member.binding->source->target)return false;
   }
-  return true;
+  return moving!=0&&moving==s.reservedBodies.size();
 }
 static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::CenterCollapse& c){
   if(s.gateMotionProposal.pending||!s.executionEnabled||s.clockPaused||!s.causalClock)return false;
@@ -2247,8 +2259,9 @@ int stageCenterRuinWave(const SpatialWorldProposalInput& input,const SpatialStat
     if(it==s.activeIntents.end()||it->second.slot>=s.routeSlots.size())return -2;
     const auto& intent=it->second;
     const auto& binding=s.routeSlots[intent.slot].animalRouteBinding;
-    if(!binding||binding->actual.header[11]<=s.effectiveTime)return -2;
-    c.wave.push_back({actor,body,intent.slot,intent.generation,binding});
+    const auto& pending=intent.animalRouteRequest;
+    if(binding?bool(pending)||binding->actual.header[11]<=s.effectiveTime:!pending)return -2;
+    c.wave.push_back({actor,body,intent.slot,intent.generation,binding,pending});
   }
   if(c.wave.empty()||!centerRuinSourceCurrent(s,c))return -2;
   const int ok=spatialIntentStageWorld(input,&shape,1,true);
@@ -2265,6 +2278,7 @@ int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalI
   uint64_t moved=0;
   if(!c.wave.empty()){
     for(const auto& member:c.wave){
+      if(member.pending)continue;
       const auto& route=s.routeSlots[member.slot];
       const auto start=sampleRouteTiming(route,p.at),expected=sampleRouteTiming(route,end);
       if(route.executionPose!=expected)return -2;

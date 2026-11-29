@@ -1489,6 +1489,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   la retirada del cuerpo 4 a edad cero desde su pose anterior al impacto.
   Se confirma una ruina y las cuatro salidas pendientes. Quedan el relevo
   ordinario en Surface, el ataque que sigue en curso y la prueba física.
+  La ruina puede conservar cuatro retiradas adquiridas y dos solicitudes
+  pendientes en el mismo subpaso. El control CPU, con los relevos previos
+  del prototipo, muestra la ruina y las ocho salidas. Draw veta la omisión
+  de un cuerpo pendiente. Quedan recuperación y prueba física de este corte.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

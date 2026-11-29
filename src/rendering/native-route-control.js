@@ -1312,6 +1312,19 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       return !closed&&clock?.intentSequence===proof.retiredSequence&&sequence===proof.retiredSequence&&
         !actors.has(actor)&&!active.has(actor)&&sameNativeHomeArrivalAttestation(retiredRefuge,proof);
     },
+    centerRuinPendingRetreatsCurrent(ruin){
+      if(closed||!clock||liveWaveWaiting.size)return false;
+      const expected=new Map((ruin.pendingRetreats??[]).map(request=>[request.actorId,request]));
+      for(const [id,body] of cropCohortBodies){
+        const actor=actors.get(id);
+        if(actor?.state!==6||actor.closed||!actor.cropRequest)continue;
+        const request=expected.get(id);
+        if(!request||actor.current||active.has(id)||request.bodyId!==body||
+           actor.latestSequence!==request.requestSequence||JSON.stringify(request)!==JSON.stringify(copyPendingAnimalCrop(actor.cropRequest)))return false;
+        expected.delete(id);
+      }
+      return expected.size===0;
+    },
     installRecoveredRefuge(value,boundary,workerProof=null){
       const proof=copyNativeHomeArrivalAttestation(value),r=proof.reference;
       const stationary=!workerProof&&matchesNativeStationaryRefuge(boundary,proof);

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRouteControl} from '../src/rendering/native-route-control.js';
 import {evaluateRemoteClock} from '../src/rendering/remote-presentation-clock.js';
+import {centerRuinAnimalOwners,centerSource,sameCenter} from '../src/world/native-center-ruin-source.js';
 
 const handle=(generation=1,authorityEpoch='authority-a')=>({authorityEpoch,
   session:1,slot:0,generation});
@@ -91,6 +92,34 @@ test('bootstrap accepts current native permissions without replaying retired ass
 
 const clock=(clockSequence=1,committedThrough=10,extra={})=>({protocolVersion:2,clockVersion:1,authorityEpoch:'authority-a',
  nativeSession:1,clockSequence,intentSequence:1,committedThrough,rate:1,paused:false,reanchor:true,anchorLogicalTime:10,anchorAbsoluteMs:1000,...extra});
+test('shared ruin proves the exact pending retreats separately from acquired Draw clocks',()=>{
+ const pending=(actorId,bodyId,requestSequence)=>({version:1,authorityEpoch:'authority-a',nativeSession:1,
+  purpose:'retreat',actorId,bodyId,requestSequence,x:actorId,z:60,yaw:0,phase:4,radius:1.1,
+  targetX:actorId,targetZ:110,targetId:null,centerId:null,centerX:null,centerZ:null});
+ const pendingRetreats=[pending(8,3,1),pending(9,4,2)];
+ const previous={version:1,authorityEpoch:'authority-a',nativeSession:1,ticket:1,effectiveTime:10};
+ const reference={...pending(7,2,3),worldBoundary:previous,sourceControlSequence:3,kind:26,slot:0,generation:4,endTime:15};
+ const retreat={version:1,reference,preparedReference:reference,assignmentSequence:4};
+ const input={boundary:{...previous,ticket:2},previous,initialClock:1,intent:4,center:'structure-4',polygon:9,
+  end:10.02,footprint:Array(48).fill(1),revisions:[1,2,3],retreat,retreatPeers:[],pendingRetreats};
+ const source=centerSource(input);
+ assert.equal(centerRuinAnimalOwners(source).length,1);
+ assert(Object.isFrozen(source.pendingRetreats)&&source.pendingRetreats.every(Object.isFrozen));
+ for(const bad of [{pendingRetreats:[]},{pendingRetreats:[pending(7,3,1)]},{pendingRetreats:[pending(8,2,1)]},
+  {pendingRetreats:[pending(8,3,4)]},{pendingRetreats:[pending(8,3,5)]},{pendingRetreats:[...pendingRetreats].reverse()},
+  {pendingRetreats:[{...pendingRetreats[0],nativeSession:2}]},{retreatPeers:undefined}])
+   assert.throws(()=>centerSource({...input,...bad}),/Invalid center removal pending retreat/);
+ const control=createNativeRouteControl({authorityEpoch:'authority-a',initialTime:10,initialSequence:4,initialNativeSession:1,
+  pendingAnimalCropCohort:{version:2,at:10,requests:pendingRetreats}});
+ control.acceptClock(clock(1,10,{intentSequence:4}));
+ assert.equal(control.centerRuinPendingRetreatsCurrent(source),true);
+ for(const changed of [undefined,pendingRetreats.slice(1),[{...pendingRetreats[0],phase:5},pendingRetreats[1]],
+  [{...pendingRetreats[0],targetZ:120},pendingRetreats[1]],[...pendingRetreats,pending(10,5,3)]]){
+   const other=centerSource({...input,pendingRetreats:changed});
+   assert.equal(sameCenter(source,other),false);
+   assert.equal(control.centerRuinPendingRetreatsCurrent(other),false);
+ }
+});
 test('a live crop wave publishes its complete ordered census before the clock covers it',()=>{
   const control=createNativeRouteControl({authorityEpoch:'authority-a',initialTime:10});
   control.acceptClock(clock(1,10,{intentSequence:0}));
