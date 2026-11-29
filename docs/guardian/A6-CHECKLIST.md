@@ -1495,7 +1495,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   de un cuerpo pendiente. Al volver a cargar el checkpoint público v2 en
   CPU, se readmiten las cuatro rutas adquiridas a t155,44. Las otras dos
   conservan su pose al reanudar el reloj y terminan tras adquirir su ruta.
-  Quedan el reemplazo de Draw y la prueba física de este corte.
+  Con pérdida terminal en ese punto, el sustituto determinista exige los
+  cuatro relojes antes de reanudar y conserva las dos solicitudes pendientes.
+  Queda la prueba física de este corte.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

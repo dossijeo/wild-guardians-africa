@@ -381,6 +381,7 @@ async function verifySharedPendingRetreatCheckpoint(t,disk,step,waiting){
   state.workerNativeAuthorityCheckpoint.cropWave=checkpoint;
   const source=serialize(state);
   const run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(source),attach:false,drawCropCohort:true});
+  const channel=new MessageChannel(),holdId=30,loss={forLostDraw:true,lossHoldId:holdId};
   const withoutSnapshot={publish:false};
   const pose=animal=>[animal.x,animal.z,animal.heading,animal.motionPhase];
   const held=state.raid.animals.find(animal=>animal.id===waiting);
@@ -401,6 +402,28 @@ async function verifySharedPendingRetreatCheckpoint(t,disk,step,waiting){
     }
     assert.deepEqual([...acquired].sort(),old.actors.map(row=>row.id).filter(id=>id!==waiting).sort());
     assert(!run.records.some(row=>'animal-'+row.resources.reference?.actorId===waiting));
+
+    const holding=run.authority.quiesceNativeIntentProduction(loss);
+    run.gpu.device.destroy();run.retireResourceEndpoint();
+    const hold=await holding;
+    const retired=await run.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
+    assert(retired.terminal&&retired.callbacksSettled);
+    const route=await run.authority.terminalWorkerRoute();
+    assert.equal(route?.cropWave,checkpoint.raidId);
+    assert.deepEqual(route.members.map(({actorId})=>'animal-'+actorId).sort(),[...acquired].sort());
+    const heldWave=run.authority.captureHeldCropWave(hold);
+    assert.equal(heldWave.at,checkpoint.at);
+    assert.equal(heldWave.pending.length,1);
+    const [pending]=heldWave.pending;
+    assert.equal('animal-'+pending.actorId,waiting);
+    assert.deepEqual([pending.x,pending.z,pending.yaw,pending.phase],pose(held));
+    const draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
+      {intentControl:{port:channel.port2,session:'production-control',recoveryHold:holdId}});
+    const {recoveredWorkerRoute}=await run.authority.attachHeldWorkerRoute(channel.port1,'production-control',holdId,hold,route);
+    assert.deepEqual(recoveredWorkerRoute.cropWave.pending,[pending]);
+    const witness=await submitRecoveredWave(run,draw,hold,route,recoveredWorkerRoute);
+    assert.equal(witness.frameSequence,1);
+    assert.deepEqual(witness.members.map(({nativeAnimalCrop})=>'animal-'+nativeAnimalCrop.actorId).sort(),[...acquired].sort());
     let resumed=await withDraw(run,run.command(step),withoutSnapshot);
     assert(resumed.elapsed>checkpoint.at);
     assert.deepEqual(pose(JSON.parse(resumed.snapshot).raid.animals.find(animal=>animal.id===waiting)),pose(held));
@@ -416,12 +439,19 @@ async function verifySharedPendingRetreatCheckpoint(t,disk,step,waiting){
     }
     assert.deepEqual(departures.sort(),old.actors.map(({id})=>id).sort());
     const late=run.records.find(row=>row.committed&&'animal-'+row.cropBinding?.reference.actorId===waiting);
-    assert(late?.cropBinding.reference.worldBoundary.effectiveTime>checkpoint.at);
-    assert.deepEqual([late.cropBinding.reference.x,late.cropBinding.reference.z,late.cropBinding.reference.yaw,late.cropBinding.reference.phase],pose(held));
-    assert.equal((await late.packet.presented).nativeSubmission.elapsed,late.cropBinding.reference.worldBoundary.effectiveTime);
+    const ref=late?.cropBinding.reference;
+    assert(ref?.worldBoundary.effectiveTime>checkpoint.at);
+    assert.deepEqual([ref.x,ref.z,ref.yaw,ref.phase],pose(held));
+    assert.equal(ref.requestSequence,pending.requestSequence);
+    assert.equal(ref.bodyId,pending.bodyId);
+    assert.equal((await late.packet.presented).nativeSubmission.elapsed,ref.worldBoundary.effectiveTime);
+    await withDraw(run,run.drawCropCohort(),withoutSnapshot);
+    assert.deepEqual(draw.host.inspect().nativeRouteFrame.bindings,[]);
     assert.deepEqual(run.faults,[]);
-    t.diagnostic(JSON.stringify({pending:waiting,at:checkpoint.at,acquiredAt:late.cropBinding.reference.worldBoundary.effectiveTime,departures}));
-  }finally{await run.close();}
+    assert.deepEqual(draw.errors,[]);
+    t.diagnostic(JSON.stringify({pending:waiting,at:checkpoint.at,replacement:witness.frameSequence,
+      request:pending.requestSequence,body:pending.bodyId,acquiredAt:ref.worldBoundary.effectiveTime,departures}));
+  }finally{await run.close();channel.port1.close();channel.port2.close();}
 }
 
 function coincidentRetreatCheckpoint(disk){

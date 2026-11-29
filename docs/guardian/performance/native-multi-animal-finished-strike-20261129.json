@@ -1421,7 +1421,7 @@
         }
       },
       "sharedRuinWithPendingRetreats": {
-        "scope": "The shared ruin carries pending retreat identities alongside its acquired clocks. The 453 HP CPU run uses the private prior approach and collision replans and a controlled ordinary replacement, with production authority, the wire codec and a deterministic Draw queue. The v2 public cold reload is covered below. Terminal Draw replacement and GPU scene validation at this mixed cut remain open.",
+        "scope": "The shared ruin carries pending retreat identities alongside its acquired clocks. The 453 HP CPU run uses the private prior approach and collision replans and a controlled ordinary replacement, with production authority, the wire codec and a deterministic Draw queue. The v2 public cold reload and terminal Draw replacement on the deterministic Host are covered below. GPU scene validation at this mixed cut remains open.",
         "preparedAt": 155.4200000000057,
         "ruinedAt": 155.4400000000057,
         "drawSequence": 45,
@@ -1482,6 +1482,25 @@
             "v2-wave-final.tap": "09dcc75078e9c67eba6377bae27b0b28902405219217fa44a37a1fe907dd7f9b",
             "v2-core-serial.tap": "5dc902bb5b28836e0544c4cddfef4530079d08f7deeb1d05604df166ca683789",
             "v2-harvest-head.tap": "ebd98c8a191bb2f4e4a7a7edd1fc71db746d3fbd2eec1f2eccea776acb1c2012"
+          }
+        },
+        "terminalAfterV2Reload": {
+          "scope": "Terminal Draw loss just after the four recovered acquisitions at the saved time. Real WASM, production authority and protocol, and the deterministic Draw queue. The same diagnostic qualification as the v2 reload applies to the 453 HP save. The in-scope wave regression separately exercises the same handoff and the late request's body and sequence.",
+          "at": 155.4400000000057,
+          "replacementFrame": 1,
+          "acquiredActors": [64, 66, 68, 69],
+          "pending": [{"actor": 65, "body": 2, "requestSequence": 8}, {"actor": 67, "body": 4, "requestSequence": 10}],
+          "pendingPosePreserved": true,
+          "partialReplacementFrameRejected": true,
+          "departures": 6,
+          "raidEndedAt": 237.06000000004747,
+          "absenceDrawBindings": 0,
+          "regressionPassed": 2,
+          "evidenceSHA256": {
+            "mixed-ruin-public-v2-terminal.json": "7fd13bc51addc3eda61919af23bb4f2d14918384564c278bffeb2d9279fa2172",
+            "mixed-ruin-public-v2-terminal.log": "5e0265fcbfcf0ef94b0cf9c8c6061ada2b452845ea248e88ba73b2a66a1cbe1d",
+            "check-mixed-ruin-v2-terminal.mjs": "d88e6ac4a1fda010481617eaf8e6f62a2df91cc36ab31c5666f59441a951a847",
+            "v2-terminal-wave.tap": "fe876690028331e5f6289bdec13bd3b87541705050b93084e56a1da3f922b946"
           }
         },
         "evidenceSHA256": {
