@@ -539,6 +539,40 @@
     },
     "remaining": "Wall times use the producer's request timestamp. The two runs reach different publication floors. The second qualifies the first hire and watering under the controlled startup order. The capture tail of the first run and the full continuous campaign require separate evidence."
   },
+  "continuousProductSelectorCampaign": {
+    "runtimeRevision": "1d83d921b0d3fe20186f55848448f0772d49cc75",
+    "scope": "Fresh Gran Rio 712 from the ordinary selector in Edge with NVIDIA Turing. Vite configuration selects the native worker profile. The QA runner pays for the original center and millet and waits for publication 193 and idle startup admission during the first hiring pause. It retains the normal authority preparation deadline. The campaign runs continuously with one authority epoch and one Draw, without restoring a save or injecting Draw clock lag.",
+    "startup": {"firstHireGameTime": 6.599999999999939, "wallWaitAtHiringPauseMs": 4396.855000004172, "visibleFrame": 71, "minimumPublication": 193, "queuedAdmissions": 0, "queuedUploads": 0},
+    "wallMilliseconds": 2061559,
+    "authorityEpochCount": 1,
+    "drawInstanceCount": 1,
+    "nativeSession": 1,
+    "paidHires": 5,
+    "crateDeliveries": 1,
+    "distinctLogicalHits": 14,
+    "nativeAnimalFirstProgramsAtZeroAge": 33,
+    "nights": [
+      {"species": "warthog", "actor": "animal-11", "body": 2, "programs": 5, "hits": 2, "hpAfterHits": 560, "raidEndedAt": 436.7218161888209, "absenceFrame": 1261},
+      {"species": "hyena", "actor": "animal-13", "body": 4, "programs": 7, "hits": 3, "hpAfterHits": 485, "raidEndedAt": 1080.6765619668329, "absenceFrame": 2652},
+      {"species": "buffalo", "actor": "animal-15", "body": 6, "programs": 9, "hits": 4, "hpAfterHits": 345, "raidEndedAt": 1706.3483308335128, "absenceFrame": 4030},
+      {"species": "lion", "actor": "animal-17", "body": 8, "programs": 9, "hits": 4, "hpAfterHits": 185, "raidEndedAt": 2210.6624758152316, "absenceFrame": 5328},
+      {"species": "rhino", "actor": "animal-19", "body": 10, "programs": 3, "hits": 1, "hpAfterHits": 125, "raidEndedAt": 2794.3557055870224, "absenceFrame": 6472}
+    ],
+    "lionAttacks": ["attack-87", "attack-90", "attack-93", "attack-96"],
+    "arrivedRouteStrikeHandoffs": [
+      {"discardedOrdinaryFrame": 1243, "matchedObsoleteAck": true, "preparedTicket": 58, "acquiredTicket": 59, "firstDraw": 1244, "actor": 11, "body": 2, "firstAge": 0},
+      {"discardedOrdinaryFrame": 5305, "matchedObsoleteAck": true, "preparedTicket": 158, "acquiredTicket": 159, "firstDraw": 5306, "actor": 17, "body": 8, "firstAge": 0},
+      {"discardedOrdinaryFrame": 5311, "matchedObsoleteAck": true, "preparedTicket": 162, "acquiredTicket": 163, "firstDraw": 5312, "actor": 17, "body": 8, "firstAge": 0}
+    ],
+    "ruin": {"kind": 4, "ticket": 190, "at": 2783.205705586982, "frame": 6463, "retreatActor": 19, "retreatBody": 10, "retreatAge": 0.019999999552965164, "centerFinalHp": 0},
+    "terminal": {"result": "defeat", "gameOverEvents": 1, "at": 2794.3557055870224, "lastDraw": 6476, "drainEvents": 1, "runtimeErrors": [], "favicon404s": 2},
+    "evidenceSHA256": {
+      "native-gran-rio-menu-712-paid-millet-campaign-arrived-strike-settled-hiring-extended.json": "1e435a22acf72ad33475b0aefd982f68c52c3e478c64f38489933c5d010bebe8",
+      "gran-rio-712-settled-hiring-campaign-verified.json": "346b54b6b757e7c80f9520b893488041d2a2eb20d9daeadb3ec1312f1cb95613",
+      "verify-inland-selector-campaign.mjs": "f268e3458f18269fda6c2b18ae34dcc524a2ea4884c032e4cdd7f8f53726da92"
+    },
+    "remaining": "This run qualifies the continuous scenario with the pre-hire startup order above. The earlier cold admission timeout without that wait, the default profile rollout, other biomes' end-to-end coverage and C4 cadence remain separate."
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",
