@@ -1137,6 +1137,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Queda resolver el caso en que el bloqueador no abandona el corredor por su
   intención ordinaria. [Control de tráfico](../../tests/native-production-lifecycle.test.js).
 
+  En el control aislado de la sexta oleada de Sabana, los tres golpes de 5063
+  dejan a 5067 esperando. La salida original de 5063 también queda bloqueada
+  por el cuerpo de 5067. Route26 puede usar el desvío nativo tras comprobar
+  todo el corredor contra terreno y reservas. Conserva el cuerpo y la salida
+  original. 5067 adquiere su mismo cultivo antes de que 5063 llegue al extremo.
+  Standalone y pthread rechazan el desvío con la salida ocupada. Queda
+  acreditar el tráfico y la presentación de la oleada completa.
+  [Recibo de los dos animales](performance/native-multi-animal-finished-strike-20261129.json).
+
   Si un Idle20 o Idle21 vigente ocupa el destino exacto de la entrega, WASM
   conserva la espera antes de planificar el corredor. Al adquirir el paseo
   del bloqueador, Carry16 vuelve a comprobar la ruta completa. En el contraste

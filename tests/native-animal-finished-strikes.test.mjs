@@ -3,10 +3,11 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {gunzipSync} from 'node:zlib';
 import {deserialize} from '../src/persistence/snapshots.js';
-import {previewRaidStrike} from '../src/simulation/raids.js';
+import {assignRaidTarget,previewRaidStrike,projectAcquiredRaidStrike,targetFor,updateRaid} from '../src/simulation/raids.js';
 import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-session.js';
 import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
 import {createThreadedSpatialWorld} from '../src/world/wild-engine/spatial-thread-runtime.js';
+import {createSpatialNavigationMovement} from '../src/world/wild-engine/spatial-navigation-movement.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url));
 const fixture = './fixtures/sabana712-d6-native-multi-reservation.json.gz';
@@ -67,7 +68,7 @@ async function withSavedAnimalPair(pthread, actors, check) {
     const nativeSession = w.nav_intent_session();
     const stage = source => w.nav_animal_route_proposal_stage(source.actor, nativeSession, source.requestSequence);
     const conflict = () => Array.from(new Float64Array(w.memory.buffer, w.nav_intent_route_reservation_result_ptr(), 6));
-    await check({state, w, planner, sources, nativeSession, stage, conflict, syncClock, proposal, advance});
+    await check({state, w, planner, session, sources, nativeSession, stage, conflict, syncClock, proposal, advance});
   } finally {
     session?.dispose();
     await thread?.dispose();
@@ -205,5 +206,108 @@ for (const pthread of [false, true]) {
       assert.equal(stage(follower), 0);
       assert.deepEqual(conflict().slice(0, 3), [2, leader.body, leader.actor]);
       assert.equal(w.nav_intent_route_reservation_count(), 1);
+    }));
+
+  test(`a retiring animal can leave around a peer with a pending crop route (${runtime})`, () =>
+    withSavedAnimalPair(pthread,[5063,5067],({state,w,planner,session,sources,nativeSession,stage,conflict,syncClock,proposal,advance})=>{
+      const [leader,waiting]=sources;
+      const {animal}=leader, waitingTarget=waiting.animal.targetId,waitingReservation=waiting.animal.reservation;
+      const nav=createSpatialNavigationMovement(session,state);
+      nav.intentTaskPlanner=planner;
+      const stop=planner.observeWorld(state),animals=state.raid.animals;
+      const row=(ptr,count)=>Array.from(new Float64Array(w.memory.buffer,ptr,count));
+      const commitRoute=(ticket,prepared=ticket[1])=>{
+        const header=row(w.nav_animal_route_proposal_header_ptr(),24);
+        assert.equal(w.nav_animal_route_proposal_commit_bound(...ticket,prepared),1);
+        assert.equal(planner.beginNativeRouteExecution().status,'started');
+        syncClock();
+        return header[11];
+      };
+      try{
+        const waitingOrigin=planner.nativeAnimalCropState(waiting.animal.id);
+        syncClock();
+        assert.equal(stage(leader),1);
+        advance(commitRoute(proposal(26)));
+        // Run the real Game strike/hit rules for this actor only. The waiting
+        // peer keeps its body, request and crop reservation in the same world.
+        state.raid.animals=[animal];
+        const crops=['plant-4522','plant-4517','plant-4705'];
+        for(const crop of crops){
+          assert.equal(animal.targetId,crop);
+          const {x,z,yaw,phase,arrived}=planner.nativeAnimalCropState(animal.id);
+          assert(arrived);
+          Object.assign(animal,{x,z,heading:yaw,motionPhase:phase,status:'walking'});
+          const clip=previewRaidStrike(state,animal),source=planner.nativeAnimalRouteBinding(animal.id),attack=state.sequence;
+          assert.equal(w.nav_animal_strike_proposal_stage(leader.actor,nativeSession,source.assignmentSequence,clip.index,clip.duration),1);
+          const ticket=proposal(27);
+          assert.equal(w.nav_animal_strike_proposal_commit_bound(...ticket,ticket[1],attack),1);
+          assert.equal(w.nav_animal_strike_snapshot(leader.actor),1);
+          const a=row(w.nav_animal_strike_snapshot_ptr(),25);
+          projectAcquiredRaidStrike(state,animal,{actor:a[1],body:a[2],target:a[3],clip:a[7],duration:a[8],
+            targetX:a[9],targetZ:a[10],x:a[11],z:a[12],yaw:a[14],at:a[15],attackId:attack});
+          advance(a[16]);
+          updateRaid(state,a[8],nav);
+          assert.equal(animal.targetId,null);
+          assert.equal(state.events.filter(e=>e.type==='AnimalLogicalHit'&&e.attackId==='attack-'+attack&&e.targetId===crop).length,1);
+          assert.equal(stage(waiting),0,'Ending a strike leaves the body in the way');
+          planner.flushWorldEvents();
+          advance(state.elapsed+.05);
+          if(!animal.hitsRemaining)break;
+          const selected=targetFor(state,animal,nav,true);
+          assert(selected?.native);
+          assignRaidTarget(state,animal,selected,nav);
+          const next=planner.nativeAnimalCropState(animal.id);
+          syncClock();
+          assert.equal(next.body,leader.body);
+          assert.equal(w.nav_animal_route_proposal_stage(leader.actor,nativeSession,next.requestSequence),1);
+          advance(commitRoute(proposal(26)));
+        }
+        assert.equal(animal.hitsRemaining,0);
+        assert.equal(planner.requestNativeRetreat(state,animal),'pending');
+        const retreat=planner.nativeAnimalCropState(animal.id);
+        const stageRetreat=()=>w.nav_animal_route_proposal_stage(leader.actor,nativeSession,retreat.requestSequence);
+        const originalLength=w.nav_animal_pending_retreat_points(leader.actor,nativeSession,retreat.requestSequence);
+        assert(originalLength>0);
+        const foreignBody=91,exit=[Math.fround(retreat.targetX),Math.fround(retreat.targetZ)];
+        assert.equal(w.spatial_body_upsert(foreignBody,...exit,.28,0,1),1);
+        syncClock();
+        assert.equal(stageRetreat(),0,'The detour cannot go through an occupied exit');
+        assert.deepEqual(conflict().slice(0,2),[1,waiting.body]);
+        assert.equal(w.spatial_body_remove(foreignBody),1);
+        syncClock();
+        assert.equal(stageRetreat(),1,'The established retreat can move around the pending animal');
+        const originalTicket=proposal(26);
+        assert.equal(w.nav_animal_route_proposal_cancel(nativeSession,originalTicket[1]),1);
+        assert.deepEqual(planner.nativeAnimalCropState(animal.id),retreat);
+        assert.equal(stageRetreat(),1);
+        const ready=proposal(26),count=w.nav_animal_route_proposal_points(nativeSession,ready[1]);
+        const points=Array.from(new Float32Array(w.memory.buffer,w.nav_animal_route_proposal_points_ptr(),count*2));
+        assert(count>originalLength);
+        assert.deepEqual(points.slice(-2),exit);
+        assert.equal(w.nav_animal_route_proposal_revalidate(nativeSession,ready[1]),1);
+        const go=proposal(26);
+        assert(go[1]>ready[1]);
+        assert.equal(row(w.nav_animal_route_proposal_time_translation_ptr(nativeSession,go[1]),11)[9],1);
+        const end=commitRoute(go,ready[1]);
+        assert.equal(planner.finishNativeRetreat(animal,planner.nativeAnimalCropState(animal.id)),false);
+        advance(end-.4);
+        assert.equal(planner.nativeAnimalCropState(animal.id).arrived,false);
+        const pending=planner.nativeAnimalCropState(waiting.animal.id);
+        for(const key of ['body','target','x','z','phase','requestSequence'])assert.equal(pending[key],waitingOrigin[key]);
+        assert.equal(waiting.animal.targetId,waitingTarget);
+        assert.equal(waiting.animal.reservation,waitingReservation);
+        assert.equal(stage(waiting),1,'The follower can leave while the detouring body is still moving');
+        const followerEnd=commitRoute(proposal(26));
+        advance(end);
+        const arrived=planner.nativeAnimalCropState(animal.id);
+        assert.deepEqual([arrived.body,arrived.x,arrived.z,arrived.arrived],[leader.body,...exit,true]);
+        assert(planner.nativeAnimalCropState(waiting.animal.id).phase>waitingOrigin.phase);
+        assert.equal(planner.finishNativeRetreat(animal,arrived),true);
+        assert.equal(w.spatial_body_remove(leader.body),1);
+        syncClock();
+        advance(followerEnd);
+        const arrives=planner.nativeAnimalCropState(waiting.animal.id);
+        assert.deepEqual([arrives.body,arrives.target,arrives.arrived],[waiting.body,numericId(waitingTarget),true]);
+      }finally{state.raid.animals=animals;stop();}
     }));
 }

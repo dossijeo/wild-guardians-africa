@@ -315,6 +315,40 @@ static int prepareAnimalRouteDraft(IntentState& s,const ActiveIntent& intent,
  d.route.runSpeed=d.route.runDistance>0?3.8:0;result=routeTimingRepresentable(d.route);if(result!=1){recordTimingResult(s,result);return -7;}
  return 1;
 }
+static bool prepareAnimalRetreatDetour(IntentState& s,const ActiveIntent& intent,
+    const std::shared_ptr<const NativeAnimalRouteRequest>& source,const SpatialBodyView& body,PendingNativeMotionDraft& draft){
+ const auto conflict=s.reservationResult;
+ if(!intent.retreat||spatial_world_biome()!=0||conflict[0]!=1)return false;
+ // Only a peer waiting for its native crop route can justify diverting an
+ // established retreat. Forecast crossings and foreign bodies wait as before.
+ const auto peer=std::find_if(s.activeIntents.begin(),s.activeIntents.end(),[&](const auto& item){
+  const auto& other=item.second;
+  const auto& request=other.animalRouteRequest;
+  return request&&request->body==uint64_t(conflict[1])&&!request->attackCenter&&
+    !request->shieldPolygon&&!other.retreat&&animalRouteRequestCurrent(s,other);
+ });
+ if(peer==s.activeIntents.end())return false;
+ const int previous=lazy_selected_context();
+ if(previous!=intent.profile)spatial_select_nav_profile_index(intent.profile);
+ const int count=spatial_body_detour(double(source->body),float(source->targetX),float(source->targetZ),-1);
+ if(previous!=intent.profile)spatial_select_nav_profile_index(previous);
+ if(count<=0||count>4096)return false;
+ const auto* points=spatial_bodies_result_ptr();
+ PendingNativeMotionDraft candidate;
+ candidate.route.points.assign(points,points+size_t(count)*2);
+ const int timing=prepareAnimalRouteDraft(s,intent,source,candidate,s.effectiveTime);
+ if(timing!=1){s.timingRejection=0;return false;}
+ // The detour can enter different sectors. Certify the entire new corridor
+ // against both live timetables and stationary bodies before issuing a ticket.
+ s.reservationChecks++;
+ s.reservationResult.fill(0);
+ if(!reserveRouteClear(s,intent,candidate.route,source->body,body,true)){
+  s.reservationResult=conflict;return false;
+ }
+ draft=std::move(candidate);
+ return true;
+}
+
 static void captureAnimalRouteDraft(PendingNativeMotionDraft& d,uint64_t intents){
  captureNativeMotionRows(d);const auto& r=d.route;
  const auto& q=*d.animalRouteSource;
@@ -346,7 +380,8 @@ static int stageAnimalRoute(double actor,double session,double requestSequence,
   d.route.centerEncounter=CenterEncounterPermit{encounterWorker,home->reservationBody,homeAssignment,
     intent.actor,q->body,q->sequence,raidEvent,peer.slot,peer.generation,reachAt,collision?std::optional<double>{collisionAt}:std::nullopt};
  }
- s.reservationChecks++;if(!reserveRouteClear(s,intent,d.route,q->body,body))return 0;
+ s.reservationChecks++;
+ if(!reserveRouteClear(s,intent,d.route,q->body,body)&&!prepareAnimalRetreatDetour(s,intent,q,body,d))return 0;
  result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;
  auto& p=s.barrierProposal;p.kind=26;captureAnimalRouteDraft(d,p.intents);
  p.animalRoute=std::move(d);return 1;

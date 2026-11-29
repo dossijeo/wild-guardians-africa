@@ -219,5 +219,31 @@
       "multi-crop-roster-regression.tap": "73e9b41f79d347c435accda2e567c9bf5c8d71f981a6b49ad24fa1359325c0e0"
     }
   },
-  "remaining": "Cold restoration of the full eight-animal roster, authorizing multiple actors on the ordinary live authority path, and visual qualification are open. The real eight-animal save is rejected at native lifecycle bootstrap. The private Draw control does not implement the producer or traffic arbitration for the full wave."
+  "retreatAroundPendingCrop": {
+    "base": "f45e985ab",
+    "scope": "Isolated animals 5063 and 5067 from the saved Savanna wave. Game processes 5063's three crop hits and selects its two successor targets while 5067 keeps its native request in the same WASM session. The harness stages and commits the programs directly.",
+    "hits": [
+      {"attack": "attack-9133", "target": "plant-4522"},
+      {"attack": "attack-9137", "target": "plant-4517"},
+      {"attack": "attack-9141", "target": "plant-4705"}
+    ],
+    "baseline": "Finishing a strike frees its crop but keeps the body at the approach. The two crop successors leave the follower blocked. The leader's original retreat then intersects the follower's stationary body and cannot acquire.",
+    "detour": {"actor": 5063, "bodyId": 1, "segments": 8, "exit": [98.2829360961914, 38.300086975097656], "arrivesAt": 3455.7511490004595},
+    "followerRechecked": {"actor": 5067, "bodyId": 2, "target": "plant-4483", "firstSuccessfulSampleAt": 3455.2820160202846, "stepSeconds": 0.05},
+    "controls": ["An occupied exit still rejects the retreat.", "Cancellation preserves the held origin.", "Revalidation binds the same route to the newly acquired ticket.", "The follower can acquire before the first animal arrives. Its body, target, source request and phase remain intact while it waits.", "The leader can finish only at the original exit."],
+    "standaloneSHA256": "4088d8221453a6ef9ad2f5d49bd9f908831b0c2e80136d9f808accdb03346aec",
+    "pthreadSHA256": "50a81958614e49ae440f500f340d823c8a2a4e436353a9943c15622f9e827a0b",
+    "identicalImportExportNamesAndKinds": true,
+    "pthreadLoaderByteIdentical": true,
+    "tests": {"baseFailed": 2, "privateCandidatePassed": 19, "installedDistinctPassed": 66, "installedFailed": 0},
+    "evidenceSHA256": {
+      "pair-terminal-release.mjs": "69a484a32eee3047ca7186a91317607e7f4c3c96dd228fa975d5cd277d559612",
+      "pair-terminal-release.json": "93c558a0224f5146861e59f874affcde329bb070387c91c790255ee1bffde93e",
+      "pair-terminal-release-after.json": "c5e563c2861bba753588f3d44a17229106e2c327ba8d1e1107bd7d330115b9e1",
+      "retreat-detour-base.tap": "b50b26cf3bf37200ab62aa30089800146c1164b9cd921c3c4e5ae59f151848ad",
+      "retreat-detour-installed.tap": "df69eda4c101cfd64eb4ab0868f775fe4333b047a26e7e2c5557210c94f0b155",
+      "retreat-detour-body-regression.tap": "6d9bc7cddc2343b4977c047051f8590593e90a8af1cc22b75fa267ed8ddf7d17"
+    }
+  },
+  "remaining": "Cold restoration of the full eight-animal roster, authorizing multiple actors on the ordinary live authority path, traffic arbitration for the full wave, and visual qualification are open. The real eight-animal save is rejected at native lifecycle bootstrap. The isolated two-body retreat proof uses the same kernel, with no whole-wave scheduling claim."
 }
