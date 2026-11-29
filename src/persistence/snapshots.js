@@ -151,7 +151,14 @@ export function validateSnapshot(state,{livePhysics=false}={}) {
       const movingHomeFlight=nativeMovingHomeCenterRaid(state)&&Number.isSafeInteger(state.raid.introCropLimit)&&
         state.raid.animals?.length===1&&state.workers.length===1&&
         ['pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission);
-      const liveRaidFlight=livePhysics&&(state.raid?.daytime===true||movingHomeFlight)&&worker.status==='fleeing'&&worker.path===null&&!worker.taskId&&!worker.crateId&&
+      // Retreat can trigger defeat before Home19 or the last center's ruin.
+      // The terminal live frame still owns the frozen Home18 at that clock.
+      const raidEnded=livePhysics&&state.events?.at(-2),gameOver=livePhysics&&state.events?.at(-1);
+      const defeatedFlight=!state.raid&&state.result==='defeat'&&state.biome==='gran-canon'&&state.workers.length===1&&
+        worker.nativeRouteAdmission==='native-home'&&state.structures.length===1&&state.structures[0].kind==='center'&&
+        ['collapsing','ruined'].includes(state.structures[0].status)&&raidEnded?.type==='RaidEnded'&&gameOver?.type==='GameOver'&&
+        raidEnded.simulationTime===state.elapsed&&gameOver.simulationTime===state.elapsed;
+      const liveRaidFlight=livePhysics&&(state.raid?.daytime===true||movingHomeFlight||defeatedFlight)&&worker.status==='fleeing'&&worker.path===null&&!worker.taskId&&!worker.crateId&&
         !worker.incapacitated&&!worker.recovery&&!worker.fallRemaining&&!worker.raidReturn&&
         ['pending-farm-flight-restore','pending-farm-flight-stop','pending-idle-flight-stop','pending-task-flight-stop','pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission);
       const recoveringHome=livePhysics&&!state.raid&&worker.status==='incapacitated'&&worker.incapacitated===true&&worker.hits===2&&

@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
-import {deserialize,serialize} from '../src/persistence/snapshots.js';
+import {deserialize,serialize,validateSnapshot} from '../src/persistence/snapshots.js';
 import {nativeRaidFlightCheckpointActors} from '../src/simulation/native-raid-flight-checkpoint.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {sameNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 
-for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712]])test(`the ${biome} introductory raids present every center strike and withdrawal`,async()=>{
- const inland=biome!=='manglares',strikes=[2,3,4,4,1];
+for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],['gran-canon',712]])test(`the ${biome} introductory raids present every center strike and withdrawal`,async()=>{
+ const canyon=biome==='gran-canon',inland=biome==='gran-rio'||biome==='volcanes',strikes=[2,3,4,4,1];
  const opening=await createSpatialCampaignOpening({seed,biome,culture:'mapungubwe',slotId:`${biome}-first-night`,
   ...(biome==='manglares'?{mangroveNetwork:true,mangroveSettlementVersion:2}:{})});
  const state=opening.state,[center]=state.structures,[village]=state.villages;
@@ -25,7 +25,7 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712]])
  const f=await nativeProductionAuthority(state,{chunkKeys,navigationView,nativeWorkerLifecycle:true,
   async onReady(record){
    if(record.kind==='animal-crop-route'&&!held){held=record;await ready;}
-   if(record.kind==='home-route'&&record.resources.nativeHome.sourceRequest?.homeFlightSourceSequence&&!heldFlight)
+   if(!canyon&&record.kind==='home-route'&&record.resources.nativeHome.sourceRequest?.homeFlightSourceSequence&&!heldFlight)
     await new Promise(resolve=>{heldFlight={record,release:resolve};});
    if(record.kind==='center-ruin')await new Promise(resolve=>{heldRuin={record,release:resolve};});
   },onCommit(record,receipt){
@@ -70,13 +70,19 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712]])
   return result;
  };
  const advance=seconds=>submit({kind:'advance',seconds,steps:1,nightFastForward:true});
- async function presentAbsence(elapsed){
+ async function presentAbsence(state){
+  const {elapsed}=state;
   const {client,host}=f,nativeWorldBoundary=client.requiredNativeWorldBoundary();
   const previous=host.inspect().nativeRouteFrame;
   assert(previous.bindings.some(binding=>binding.nativeAnimalCrop?.purpose==='retreat'));
+  const worker=state.workers[0];
+  const home=canyon&&state.result==='defeat'&&worker?.nativeRouteAdmission==='native-home'?
+   f.records.findLast(record=>record.kind==='home-route'&&record.committed&&record.resources.nativeHome.actorId===Number(worker.id.split('-').at(-1))):null;
   client.beginFrame({nativeWorldBoundary});
   const encoder=client.device.createCommandEncoder();
-  encoder.beginRenderPass({colorAttachments:[{view:client.context.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'}]}).end();
+  const pass=encoder.beginRenderPass({colorAttachments:[{view:client.context.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'}]});
+  if(home){pass.setPipeline(f.pipeline);pass.setBindGroup(0,home.homeGroup??f.group);pass.draw(3);}
+  pass.end();
   client.device.queue.submit([encoder.finish()]);
   const frame=client.endFrame({nativeWorldBoundary,clock:{...f.clock,elapsed,safeUntil:elapsed,segments:[],paused:true}});
   let settled=false;
@@ -86,7 +92,13 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712]])
   const draw=host.inspect().nativeRouteFrame;
   assert.equal(draw.clockElapsed,elapsed);
   assert(draw.sequence>previous.sequence);
-  assert.deepEqual(draw.bindings,[]);
+  if(home){
+   assert.equal(draw.bindings.length,1);
+   const [binding]=draw.bindings;
+   assert.equal(binding.nativeHome.bodyId,home.resources.nativeHome.bodyId);
+   assert(binding.relativeTime>0);
+   assert.equal(captureNativeRoutePickFrame(host.inspect()).getHomeElapsed(binding.nativeHome),binding.relativeTime);
+  }else assert.deepEqual(draw.bindings,[]);
  }
  try{
   if(inland){
@@ -151,11 +163,14 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712]])
    }
    const result=await advance(current.time<1||current.raid?.animals.length ? .05 : 1);
    current=JSON.parse(result.snapshot);
-   if(result.events.some(event=>event.type==='RaidEnded'))await presentAbsence(current.elapsed);
+   if(result.events.some(event=>event.type==='RaidEnded')){
+    if(canyon&&current.result==='defeat')assert.equal(result.saveAvailable,false);
+    await presentAbsence(current);
+   }
    for(const key of result.residency?.missing??[])await submit({kind:'addChunk',key});
    if(result.events.some(event=>event.type==='RaidSpawned')){
     const [worker]=current.workers,[animal]=current.raid.animals;
-    if(inland&&(current.day===4||current.day===5&&worker.status==='fleeing')){
+    if(inland&&(current.day===4||current.day===5&&worker.status==='fleeing')||canyon&&[1,4,5].includes(current.day)){
      assert.equal(worker.status,'fleeing');
      assert.equal(worker.nativeRouteAdmission,'pending-raid-flight-resources');
     }else{
@@ -197,10 +212,23 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712]])
    assert.equal(savedFlight.animal.species,'lion');
    assert(savedFlight.marker.homePath.length);
   }
-  assert(checkedRuin&&ruin&&ruinFrame);
-  assert.equal(ruinFrame.clockElapsed,ruin.acquired.effectiveTime);
-  assert(sameNativeAnimalCropReference(ruinFrame.bindings.find(row=>row.nativeAnimalCrop)?.nativeAnimalCrop,ruin.prepared.retreat.preparedReference));
-  assert.deepEqual(events.filter(event=>event.type==='StructureRuined').map(event=>[event.targetId,event.simulationTime]),[[center.id,ruin.acquired.effectiveTime]]);
+  if(canyon){
+   assert(sharedDraw&&savedFlight);
+   assert.equal(savedFlight.animal.species,'lion');
+   assert.equal(current.structures[0].status,'collapsing');
+   assert(current.structures[0].collapseRemaining>0);
+   assert.equal(current.workers[0].nativeRouteAdmission,'native-home');
+   assert(!events.some(event=>event.type==='StructureRuined'));
+   assert.throws(()=>validateSnapshot(current),/Solicitud de recursos nativa inválida/);
+   const forged=structuredClone(current);
+   forged.events.at(-1).simulationTime-=.01;
+   assert.throws(()=>validateSnapshot(forged,{livePhysics:true}),/Solicitud de recursos nativa inválida/);
+  }else{
+   assert(checkedRuin&&ruin&&ruinFrame);
+   assert.equal(ruinFrame.clockElapsed,ruin.acquired.effectiveTime);
+   assert(sameNativeAnimalCropReference(ruinFrame.bindings.find(row=>row.nativeAnimalCrop)?.nativeAnimalCrop,ruin.prepared.retreat.preparedReference));
+   assert.deepEqual(events.filter(event=>event.type==='StructureRuined').map(event=>[event.targetId,event.simulationTime]),[[center.id,ruin.acquired.effectiveTime]]);
+  }
   assert.equal(events.findLast(event=>event.type==='AnimalRetreating').hitsRemaining,4);
   assert.equal(events.filter(event=>event.type==='GameOver').length,1);
   const acquired=f.records.filter(record=>record.committed&&record.kind.startsWith('animal-crop'));
@@ -222,7 +250,7 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712]])
   const damage=events.filter(event=>event.type==='StructureHit');
   const hp=[600,580,560,535,510,485,450,415,380,345,305,265,225,185,125].slice(0,total+1);
   assert.deepEqual(damage.map(event=>[event.structureHit.previousHp,event.structureHit.hp]),hp.slice(1).map((n,i)=>[hp[i],n]));
-  assert.equal(current.structures[0].hp,0);
+  assert.equal(current.structures[0].hp,canyon?125:0);
  assert.deepEqual(events.filter(event=>event.type==='RaidSpawned').map(event=>event.raidFacts.actors.map(actor=>actor.species)),
   [['warthog'],['hyena'],['buffalo'],['lion'],['rhino']].slice(0,strikes.length));
   assert.equal(events.filter(e=>e.type==='RaidEnded').length,strikes.length);

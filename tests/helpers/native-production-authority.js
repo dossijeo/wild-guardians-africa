@@ -137,8 +137,9 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
     graphics.client.registerClockBinding(buffer,{byteOffset,semantic:'relative',epoch,resourceEnd,nativeAnimalCrop:ref});
   }
   const homeSource=kind==='home-route'?reference.sourceRequest:arrival?reference.sourceHome.reference.sourceRequest:null;
+  // The arrival can overlap the strike that replaced the windup route.
   const peer=homeSource?.raidSpawnSequence&&!homeSource.recoveryHit&&records.findLast(r=>{
-   if(r.kind!=='animal-crop-route'||!r.committed)return false;
+   if(!r.committed||r.kind!=='animal-crop-route'&&!(arrival&&r.kind==='animal-crop-strike'))return false;
    const world=r.resources.reference.worldBoundary;
    return world.authorityEpoch===homeSource.authorityEpoch&&world.nativeSession===homeSource.nativeSession&&
     world.effectiveTime>=homeSource.requestedAt;

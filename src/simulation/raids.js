@@ -796,7 +796,7 @@ export function nativeDesertShelteredCenterRaid(state,animal){
 }
 export const nativeInlandCenterBiome=biome=>biome==='gran-rio'||biome==='volcanes';
 export function nativeMovingHomeCenterRaid(state,animal=state.raid?.animals?.[0]){
- return state.raid?.daytime===false&&(state.biome==='gran-canon'?animal?.species==='warthog':
+ return state.raid?.daytime===false&&(state.biome==='gran-canon'?['warthog','lion','rhino'].includes(animal?.species):
    nativeInlandCenterBiome(state.biome)&&['lion','rhino'].includes(animal?.species));
 }
 // The first native crop cohort has one mobile body and only inactive workers.
@@ -805,7 +805,7 @@ export function nativeCenterAttackCohort(state,flightWorker=null){
  const inland=nativeInlandCenterBiome(state.biome),mangroves=state.biome==='manglares',species=state.raid?.animals?.[0]?.species;
  if(inland||mangroves||state.biome==='gran-canon')return (!flightWorker||nativeMovingHomeCenterRaid(state))&&state.raid?.daytime===false&&
    state.raid.animals.length===1&&Number.isSafeInteger(state.raid.introCropLimit)&&
-   (species==='warthog'||(inland||mangroves)&&['hyena','buffalo','lion','rhino'].includes(species))&&
+   ['warthog','hyena','buffalo','lion','rhino'].includes(species)&&
    state.structures.length===1&&state.structures[0].kind==='center'&&
    !activeCrops(state.plants).some(crop=>canAttackCrop(state,crop))&&
    state.workers.every(worker=>worker===flightWorker||worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission);
@@ -942,7 +942,7 @@ export function nativeCenterPresentationActor(state,animal){
 }
 export function nativeRetreatBudgetAllowed(state,animal){
  if(animal.hitsRemaining===0)return true;
- if(!nativeShelteredCenterActor(state,animal)||!animal.hitApplied||!animal.attackId||
+ if(!nativeCenterPresentationActor(state,animal)||!animal.hitApplied||!animal.attackId||
     animal.targetId||animal.reservation||animal.hitsRemaining<=0)return false;
  const center=state.structures[0],retreating=animal.status==='retreating';
  if(!retreating&&(animal.status!=='walking'||center.status!=='collapsing'||

@@ -1,0 +1,50 @@
+{
+  "biome": "gran-canon",
+  "seed": 712,
+  "culture": "mapungubwe",
+  "profile": "nativeWorkerLifecycle",
+  "scope": "Authored opening, paid hires, Game, WASM, production authority and Draw Host with a deterministic GPU queue. The control covers the continuous five-night campaign. Physical rendering and ordinary profile selection remain unverified for this campaign.",
+  "validation": [
+    {"test": "the gran-canon introductory raids present every center strike and withdrawal", "file": "tests/native-mangrove-sheltered-raid.test.js", "passed": 1},
+    {"test": "the paid Canyon worker flees from an acquired Home while the first-night warthog approaches the center", "file": "tests/native-canyon-first-night-flight.test.js", "passed": 1},
+    {"test": "authored civilian clearance and first-night Route26 in standalone and pthread", "file": "tests/spatial-execution-clearance.test.js", "passed": 4}
+  ],
+  "nights": [
+    {"species": "warthog", "strikes": 2, "hpAfterHits": 560, "absenceFrame": 14},
+    {"species": "hyena", "strikes": 3, "hpAfterHits": 485, "absenceFrame": 29},
+    {"species": "buffalo", "strikes": 4, "hpAfterHits": 345, "absenceFrame": 46},
+    {"species": "lion", "strikes": 4, "hpAfterHits": 185, "absenceFrame": 64},
+    {"species": "rhino", "strikes": 1, "hpAfterHits": 125, "absenceFrame": 75}
+  ],
+  "observedContinuousCut": {
+    "paidHires": 5,
+    "firstAnimalSubmissions": 33,
+    "allFirstAgesZero": true,
+    "sharedLionFrame": {"sequence": 54, "homeAge": 0.19999998807907104, "animalAge": 0},
+    "terminal": {
+      "elapsed": 2752.5757055845947,
+      "result": "defeat",
+      "centerStatus": "collapsing",
+      "centerHp": 125,
+      "collapseRemaining": 0.1800000000000029,
+      "worker": "worker-12",
+      "workerAdmission": "native-home",
+      "workerPose": [-48, 88.2653147242467],
+      "saveAvailable": false
+    }
+  },
+  "testsRetain": [
+    "Home18 and Route26 share an admitted packet on distinct bodies",
+    "the fourth-night moving Home and lion can be captured as a public checkpoint",
+    "the fifth-night absence packet keeps the acquired Home clock and its exact picking age",
+    "a changed GameOver timestamp and a public save of the frozen Home still reject"
+  ],
+  "wasmSha256": {
+    "spatial-savanna.wasm": "87db2505e16c15ae045c47f2ea0b2da107e090b529bd220bb10ef6d86a089131",
+    "spatial-threaded.wasm": "e2fe460e5a2455d49b51fcf8759ff1e261c1f1f1b44a609a63c7f52bf9b83c26"
+  },
+  "diagnosticSha256": {
+    "moving-continuous-cut.json": "6a6e4fee8141b15ee3e54b161151b79b4563d4d9dc9e00923dbcffe6083dd52c",
+    "moving-moving-replay.json": "6c8be1968b214a262ead7d05ed91cd59aadfdb071e3466a03161b430aa566be7"
+  }
+}

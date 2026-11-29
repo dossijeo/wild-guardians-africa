@@ -300,7 +300,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(nativeGateOwners.length||!civilShieldPhysicsAvailable()||!moving||moving.arrived||moving.executedThrough!==game.elapsed||
        worker.status!=='fleeing'||worker.taskId||worker.crateId||worker.incapacitated||worker.recovery||worker.fallRemaining||worker.raidReturn||
        worker.heading!==moving.yaw||['x','z','runPhase','walkPhase','carryPhase','runRemaining'].some(key=>worker[key]!==moving[key])||
-       !operational(center)||!(nativeInlandCenterBiome(game.biome)&&animal.species==='rhino'||
+       !operational(center)||!((nativeInlandCenterBiome(game.biome)||game.biome==='gran-canon')&&animal.species==='rhino'||
        centerSurvivesStrikes(center,animal,animal.hitsRemaining)))return;
     const handle=moving.nativeRoute.routeHandle;
     if(session.core.wasm.nav_flight_center_origin_clear(handle.session,moving.actorId,moving.nativeRoute.assignmentSequence,animal.x,animal.z,animal.radius)!==1)return;
@@ -2137,8 +2137,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const animal=game.raid?.animals[0],ordinaryPeer=ordinaryRaidFlight&&animal&&planner.nativeRaidFlightMember(game,animal);
      const ordinaryCenter=ordinaryRaidFlight&&animal&&nativeCenterCheckpointSite(game,animal,ordinaryPeer||null);
      const inlandCenter=nativeWorkerLifecycle&&nativeInlandCenterBiome(game.biome)&&game.structures.length===1;
-     const mangroveCenter=nativeWorkerLifecycle&&game.biome==='manglares'&&nativeShelteredCenterActor(game,animal);
-     if(nativeBodies&&(qualifyAnimalCrop||restoredCenter||ordinaryCenter||inlandCenter||mangroveCenter))
+     const shelteredCenter=nativeWorkerLifecycle&&['manglares','gran-canon'].includes(game.biome)&&nativeShelteredCenterActor(game,animal);
+     if(nativeBodies&&(qualifyAnimalCrop||restoredCenter||ordinaryCenter||inlandCenter||shelteredCenter))
        options.prepareCenterRuin=prepareCenterRuin;
      if(nativeBodies&&(mixedFlight||savedFlight)&&game.raid)options.settleHomeBeforeCenterSuccessor=settleHomeBeforeCenterSuccessor;
      if(qualifyRaidEncounter&&qualifyFarmFlee&&qualifyAnimalCrop&&nativeBodies)options.prepareEncounterDraft=prepareEncounterDraft;
