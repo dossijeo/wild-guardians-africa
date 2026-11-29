@@ -103,10 +103,10 @@ export function copyPendingAnimalCrop(value){
    ...(value.purpose?{purpose:value.purpose}:{}),...(restore?{restore}:{}),
    ...(impact?{restoredWorkerImpact:Object.freeze({...impact})}:{}),...Object.fromEntries(requestFields.map(key=>[key,value[key]]))});
 }
-export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,sequence,effectiveTime}){
+export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,sequence,effectiveTime,hasWaitingMembers=false}){
  const {version,at,requests}=value??{},cold=version===2;
  if(![1,2].includes(version)||(cold?!validTime(at)||at!==effectiveTime:at!==undefined)||
-    !id(nativeSession)||!id(sequence)||!Array.isArray(requests)||requests.length<(cold?1:2)||requests.length>64)
+    !id(nativeSession)||!id(sequence)||!Array.isArray(requests)||requests.length<(cold||hasWaitingMembers?1:2)||requests.length>64)
    throw TypeError('Invalid pending crop cohort');
  const actors=new Set(),bodies=new Set(),targets=new Set(),sources=new Set(),attacks=new Set();
  const copies=[];
@@ -123,6 +123,22 @@ export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,
    copies.push(q);
  }
  return Object.freeze({version,...(cold?{at}:{}),requests:Object.freeze(copies)});
+}
+export function copyLiveAnimalWaveBirth(source,context){
+ const {version,at,raidSpawnSequence,requests,waiting=[]}=source??{};
+ if(version!==1||!validTime(at)||at!==context.effectiveTime||!id(raidSpawnSequence)||!Array.isArray(waiting)||
+    !Array.isArray(requests)||requests.length+waiting.length>64)throw TypeError('Invalid live crop wave birth');
+ const cohort=copyPendingAnimalCropCohort({version,requests},{...context,hasWaitingMembers:waiting.length>0});
+ const actors=new Set(cohort.requests.map(q=>q.actorId)),bodies=new Set(cohort.requests.map(q=>q.bodyId));
+ const standing=waiting.map(row=>{
+  const {actorId,bodyId,x,z,radius,yaw,phase}=row??{};
+  if(!id(actorId)||!id(bodyId)||actors.has(actorId)||bodies.has(bodyId)||
+     ![x,z,radius,yaw,phase].every(Number.isFinite)||radius<=0||radius>2||phase<0)
+   throw Error('Live crop wave has an invalid waiting body');
+  actors.add(actorId);bodies.add(bodyId);
+  return Object.freeze({actorId,bodyId,x,z,radius,yaw,phase});
+ });
+ return Object.freeze({...cohort,at,raidSpawnSequence,...(standing.length?{waiting:Object.freeze(standing)}:{})});
 }
 export function animalCropMatchesRequest(r,q){
  return !!q&&r.purpose===q.purpose&&r.worldBoundary.authorityEpoch===q.authorityEpoch&&r.worldBoundary.nativeSession===q.nativeSession&&

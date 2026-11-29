@@ -81,9 +81,8 @@ test('a live crop wave keeps its born bodies stationary through corridor residen
 });
 
 test('an incomplete live crop wave publishes no partial native census',async()=>{
-  const state=liveWave(),first=state.plants.find(plant=>plant.alive);
-  assert(first);
-  for(const plant of state.plants)if(plant!==first)plant.alive=false;
+  const state=liveWave();
+  for(const plant of state.plants)plant.alive=false;
   const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,
     qualifyAnimalCrop:true,drawCropCohort:true});
   const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
@@ -99,6 +98,94 @@ test('an incomplete live crop wave publishes no partial native census',async()=>
     assert.deepEqual(run.errors,[]);
     assert.deepEqual(run.faults,[]);
   }finally{await run.close();}
+});
+
+test('live crop wave contention keeps unassigned bodies at spawn during READY and acquired motion',async t=>{
+  const state=liveWave(),crops=state.plants.filter(plant=>plant.alive);
+  const first=crops[0];
+  for(const plant of crops.slice(1))plant.alive=false;
+  const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
+  let deliver;
+  const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true,
+    onReady:row=>row===run.records[0]?new Promise(resolve=>{deliver=resolve;}):undefined});
+  const changes=[],send=run.controlPort.postMessage;
+  run.controlPort.postMessage=event=>{if(event.type==='IntentChanged')changes.push(event);send(event);};
+  try{
+    const initial=await run.command(step);
+    for(const key of initial.residency.missing)await run.command({kind:'addChunk',key});
+    const born=await run.command(step),spawn=born.events.find(event=>event.type==='RaidSpawned');
+    const game=JSON.parse(born.snapshot),certificate=changes.find(change=>change.cropWaveBirth)?.cropWaveBirth;
+    assert(spawn&&certificate);
+    assert.equal(certificate.requests.length,1);
+    assert.equal(certificate.waiting.length,7);
+    assert.equal(game.raid.animals[0].targetId,first.id);
+    const pose=({id,x,z,motionPhase,heading})=>[id,x,z,motionPhase??0,heading??0];
+    const waiting=game.raid.animals.slice(1),bornPoses=waiting.map(pose);
+    assert(waiting.every(animal=>animal.status==='waiting'&&animal.raidWait.reason==='contention'&&!animal.targetId));
+    assert.deepEqual(certificate.waiting.map(q=>['animal-'+q.actorId,q.x,q.z,q.phase,q.yaw]),bornPoses);
+    assert.equal(new Set([...certificate.requests,...certificate.waiting].map(q=>q.bodyId)).size,8);
+    assert.deepEqual(born.events.filter(event=>event.type==='AnimalTargetUnavailable').map(event=>event.targetId),waiting.map(a=>a.id));
+    for(const key of born.residency.missing)await run.command({kind:'addChunk',key});
+    await untilProduction(run,()=>deliver);
+    const held=await withDraw(run,run.command(step));
+    assert.deepEqual(JSON.parse(held.snapshot).raid.animals.slice(1).map(pose),bornPoses);
+    assert.equal(run.records[0].committed,false);
+    deliver();
+    await untilProduction(run,()=>run.records[0].committed);
+    const route=run.records[0],reference=route.acquiredReference;
+    assert.equal((await withDraw(run,route.packet.presented)).nativeSubmission.assignment,route.cropBinding.assignmentSequence);
+    const moved=await withDraw(run,run.command(step)),members=JSON.parse(moved.snapshot).raid.animals;
+    assert(members[0].motionPhase>0);
+    assert.deepEqual(members.slice(1).map(pose),bornPoses);
+    assert.equal(run.records.length,1);
+    assert.deepEqual(run.faults,[]);
+    assert.deepEqual(run.errors,[]);
+    t.diagnostic(JSON.stringify({waiting:certificate.waiting.map(q=>q.actorId),actor:reference.actorId,body:reference.bodyId,target:reference.targetId}));
+  }finally{deliver?.();await run.close();}
+});
+
+test('a native wave waiter retains its body and publishes only an accepted crop request',()=>{
+  const state=liveWave(),module=new WebAssembly.Module(read('src/world/wild-engine/spatial-savanna.wasm'));
+  const loaded=new Map(),session=createSpatialGameSession(module,state,{loaded:()=>loaded,onData:row=>loaded.set(row.cx+','+row.cz,row)});
+  try{
+    for(const key of [...liveWaveChunks,'0,3','1,3']){
+      const [cx,cz]=key.split(',').map(Number);
+      if(session.core.selectChunk(cx,cz)<0)assert(session.core.addChunk(cx,cz)>=0);
+      session.stream.onData(session.core.chunkPayload());
+    }
+    const planner=createEventDrivenTaskPlanner(session),w=session.core.wasm;
+    planner.resetFromState(state);
+    assert.equal(planner.commitNativeCausalClock().status,'committed');
+    session.actorSectorRevision({worker:false,species:'warthog'});
+    const id=w.nav_intent_session(),event=64,center=Number(state.structures[0].id.slice(10));
+    const z=115.65,radius=1.1;
+    assert.equal(w.spatial_body_upsert(1,37,z,radius,1,1),1);
+    assert.equal(w.spatial_body_upsert(2,41,z,radius,1,1),1);
+    new Float64Array(w.memory.buffer,w.nav_animal_cold_cohort_input(),4).set([63,1,64,2]);
+    assert.equal(w.nav_animal_begin_wave_birth(id,event,2),1);
+    w.nav_intent_attack_blockers_ptr(0);w.nav_intent_attack_reserved_targets_ptr(0);
+    assert.equal(w.nav_animal_plan_wave_birth_crop(63,37,z,radius,1,0,0,0,id,event,1,center,0,0),1);
+    assert.equal(w.nav_animal_stage_wave_wait(id,event,64,1,0,0),-2);
+    assert.equal(w.nav_animal_stage_wave_wait(id,event,64,2,0,0),1);
+    assert.equal(w.nav_animal_finish_wave_birth(id,event,1),1);
+    const sequence=w.nav_intent_transition_sequence();
+    assert.equal(w.spatial_body_upsert(2,41.1,z,radius,1,1),0);
+    assert.equal(w.nav_animal_plan_wave_wait_crop(64,41.1,z,radius,1,0,0,0,center),-2);
+    const plan=()=>w.nav_animal_plan_wave_wait_crop(64,41,z,radius,1,0,0,0,center);
+    assert.equal(plan(),1);
+    assert.equal(w.nav_intent_transition_sequence(),sequence);
+    const target=new Float64Array(w.memory.buffer,w.nav_intent_attack_result_ptr(),2)[1];
+    assert.equal(w.nav_animal_accept_wave_wait_crop(64,target+1),-2);
+    assert.equal(w.nav_intent_attack_cancel(64),1);
+    assert.equal(w.nav_intent_transition_sequence(),sequence);
+    assert.equal(w.nav_animal_wave_wait(64),1);
+    assert.equal(plan(),1);
+    assert.equal(w.nav_animal_accept_wave_wait_crop(64,target),1);
+    assert.equal(w.nav_intent_transition_sequence(),sequence+1);
+    assert.equal(w.nav_animal_wave_wait(64),0);
+    assert.equal(w.nav_animal_crop_state(64),1);
+    assert(w.nav_animal_pending_crop_points(64,id,sequence+1)>0);
+  }finally{session.dispose();}
 });
 
 test('qualified cold wave still requires each saved corridor and inactive worker', async () => {

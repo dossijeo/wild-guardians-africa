@@ -791,6 +791,9 @@ struct IntentState {
   std::map<uint64_t,uint64_t> coldAnimalBodies;
   std::map<uint64_t,uint64_t> animalBirthBodies;
   uint64_t animalBirthEvent=0;
+  struct AnimalWaveWait { uint64_t body,event; double at,x,z,radius,yaw,phase; };
+  std::map<uint64_t,AnimalWaveWait> animalWaveWaits;
+  std::array<double,9> animalWaveWaitResult{};
   uint32_t plannedGraphRevision=0;
   int plannedProfile=-1;
   uint64_t routeQueries=0,candidates=0;
@@ -2363,12 +2366,18 @@ SpatialStaticTicket spatialIntentStaticBefore(const SpatialStaticMutation* shape
 void spatialIntentStaticCommitted(const SpatialStaticTicket& ticket){staticMutationCommitted(state(),ticket);}
 bool spatialIntentBodyCanChange(uint64_t id,const SpatialBodyView& proposed){
   auto& s=state();if(!nativeTaskActionBodyCanChange(s,id,proposed)||!gateMechanismBodyCanChange(s,proposed)||!gateMotionBodyCanChange(s,proposed)||!reservationBodyCanChange(s,id,proposed))return false;
+  for(const auto& [actor,wait]:s.animalWaveWaits)if(wait.body==id&&
+     (proposed.x!=wait.x||proposed.z!=wait.z||proposed.r!=wait.radius||proposed.kind!=1||proposed.flags!=1))return false;
   if(s.bodyDomainActive){SpatialBodyView previous;const bool exists=spatialReadBody(id,previous);
     updateResidencyPinRevision(s,exists?&previous:nullptr,&proposed);}
   return true;
 }
 void spatialIntentBodyRemoving(uint64_t id){
   auto& s=state();SpatialBodyView previous;
+  for(auto wait=s.animalWaveWaits.begin();wait!=s.animalWaveWaits.end();){
+    if(wait->second.body==id)wait=s.animalWaveWaits.erase(wait);
+    else ++wait;
+  }
   for(auto strike=s.finishedAnimalStrikes.begin();strike!=s.finishedAnimalStrikes.end();){
     if(strike->second.body==id)strike=s.finishedAnimalStrikes.erase(strike);
     else ++strike;
@@ -2385,6 +2394,7 @@ void spatialIntentBodyRemoving(uint64_t id){
 }
 void spatialIntentBodiesResetting(){
   auto& s=state();
+  s.animalWaveWaits.clear();
   s.finishedAnimalStrikes.clear();
   s.guardianApproachInterrupt.reset();
   std::vector<uint64_t> actions;for(const auto& [actor,intent]:s.activeIntents)if(intent.actionBinding||intent.restoredActionSource||intent.settlementBinding||intent.homeRequest||intent.farmArrivalRequest||intent.initialIdleRequest||intent.initialIdleBodyBinding||intent.idleCycle||intent.heldIdleTaskSource||intent.strollRequest)actions.push_back(actor);
@@ -2456,6 +2466,7 @@ void nav_intent_reset(){
   s.clockSequence=s.clockIntentSequence=0;s.clockProofSequence=UINT64_MAX;s.clockResult.fill(0);
   s.coldAnimalBodies.clear();s.coldAnimalBodyInput.fill(0);
   s.animalBirthBodies.clear();s.animalBirthEvent=0;
+  s.animalWaveWaits.clear();s.animalWaveWaitResult.fill(0);
   s.stoppedReservationBodies.clear();s.stoppedGateRouteActors.clear();s.removingBodies.clear();
   s.executionAdvances=s.executionEvaluations=s.executionBodyUpdates=s.executionStopInvalidations=0;
   s.staticMutationCandidates=s.staticMutationSegments=s.staticMutationBodyChecks=0;
@@ -4901,7 +4912,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_begin_wave_birth(double session,double event
   if(session!=double(s.session)||!integer(event)||count<2||count>int(s.coldAnimalBodyInput.size()/2))return -1;
   if(spatial_world_biome()!=0||!s.causalClock||s.proposalOpen||s.barrierProposal.pending||
      s.worldMutationPreview||!s.gates.empty()||!s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||
-     !s.animalBirthBodies.empty()||!s.coldAnimalBodies.empty()||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||
+     !s.animalBirthBodies.empty()||!s.animalWaveWaits.empty()||!s.coldAnimalBodies.empty()||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||
      count!=spatial_body_count())return -2;
   std::map<uint64_t,uint64_t> owners;
   std::set<uint64_t> bodies;
@@ -4916,6 +4927,30 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_begin_wave_birth(double session,double event
   s.animalBirthEvent=uint64_t(event);
   return 1;
 }
+static bool animalWaveWaitBodyCurrent(const IntentState& s,const IntentState::AnimalWaveWait& wait){
+  SpatialBodyView body;
+  return spatialReadBody(wait.body,body)&&body.kind==1&&body.flags==1&&body.x==wait.x&&body.z==wait.z&&body.r==wait.radius&&
+    !s.reservedBodies.count(wait.body)&&!s.suspendedBodies.count(wait.body);
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_stage_wave_wait(double session,double event,double actor,double body,double yaw,double phase){
+  auto& s=state();SpatialBodyView origin;
+  if(session!=double(s.session)||event!=double(s.animalBirthEvent)||!integer(actor)||!integer(body)||
+     !std::isfinite(yaw)||!std::isfinite(phase)||phase<0)return -1;
+  const auto owner=s.animalBirthBodies.find(uint64_t(actor));
+  if(owner==s.animalBirthBodies.end()||owner->second!=body||s.activeIntents.count(owner->first)||
+     !spatialReadBody(owner->second,origin)||origin.kind!=1||origin.flags!=1)return -2;
+  return s.animalWaveWaits.emplace(owner->first,IntentState::AnimalWaveWait{owner->second,s.animalBirthEvent,
+    s.effectiveTime,origin.x,origin.z,origin.r,yaw,phase}).second?1:-2;
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_wave_wait(double actor){
+  auto& s=state();if(!integer(actor))return 0;
+  const auto found=s.animalWaveWaits.find(uint64_t(actor));
+  if(found==s.animalWaveWaits.end()||s.activeIntents.count(found->first)||!animalWaveWaitBodyCurrent(s,found->second))return 0;
+  const auto& w=found->second;
+  s.animalWaveWaitResult={actor,double(w.body),double(w.event),w.at,w.x,w.z,w.radius,w.yaw,w.phase};
+  return 1;
+}
+EMSCRIPTEN_KEEPALIVE const double* nav_animal_wave_wait_ptr(){return state().animalWaveWaitResult.data();}
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_birth_crop(double actor,double x,double z,double radius,
     int cropsEligible,int blockers,int reserved,int timed,double session,double event,double body,double center,double yaw,double phase){
   auto& s=state();SpatialBodyView origin;
@@ -4928,19 +4963,48 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_birth_crop(double actor,double x,d
   const AnimalCropStart start{body,center,yaw,phase,true,true};
   return planAttackCrop(actor,x,z,radius,cropsEligible,blockers,reserved,0,&start);
 }
+EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_wait_crop(double actor,double x,double z,double radius,
+    int cropsEligible,int blockers,int reserved,int timed,double center){
+  auto& s=state();
+  if(timed!=0||!integer(center)||nav_animal_wave_wait(actor)!=1||!s.animalBirthBodies.empty())return -2;
+  const auto& wait=s.animalWaveWaits.at(uint64_t(actor));
+  const auto target=s.targets.find(uint64_t(center));
+  if(x!=wait.x||z!=wait.z||radius!=wait.radius||target==s.targets.end()||!intactAttackCenter(target->second))return -2;
+  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return 4;
+  const AnimalCropStart start{double(wait.body),center,wait.yaw,wait.phase,true,true};
+  return planAttackCrop(actor,x,z,radius,cropsEligible,blockers,reserved,0,&start);
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_accept_wave_wait_crop(double actor,double target){
+  auto& s=state();if(!integer(actor)||!integer(target)||!s.animalBirthBodies.empty())return -1;
+  const auto wait=s.animalWaveWaits.find(uint64_t(actor));
+  const auto found=s.activeIntents.find(uint64_t(actor));
+  if(wait==s.animalWaveWaits.end()||found==s.activeIntents.end()||!animalWaveWaitBodyCurrent(s,wait->second)||
+     !animalRouteRequestCurrent(s,found->second))return -2;
+  auto& intent=found->second;auto& q=*intent.animalRouteRequest;
+  if(q.body!=wait->second.body||q.sequence||q.target!=uint64_t(target)||q.at!=s.effectiveTime||!q.entering||q.attackCenter)return -2;
+  q.sequence=emitIntentChange(s,intent);s.animalWaveWaits.erase(wait);s.entityRevision++;
+  return 1;
+}
 EMSCRIPTEN_KEEPALIVE int nav_animal_finish_wave_birth(double session,double event,int commit){
   auto& s=state();
   if(session!=double(s.session)||event!=double(s.animalBirthEvent)||s.animalBirthBodies.empty()||
      (commit!=0&&commit!=1))return -1;
   if(commit){
-    if(s.activeIntents.size()!=s.animalBirthBodies.size()||size_t(spatial_body_count())!=s.animalBirthBodies.size())return -2;
+    if(s.activeIntents.empty()||s.activeIntents.size()+s.animalWaveWaits.size()!=s.animalBirthBodies.size()||
+       size_t(spatial_body_count())!=s.animalBirthBodies.size())return -2;
     for(const auto& [actor,body]:s.animalBirthBodies){
+      const auto wait=s.animalWaveWaits.find(actor);
+      if(wait!=s.animalWaveWaits.end()){
+        if(wait->second.body!=body||s.activeIntents.count(actor)||!animalWaveWaitBodyCurrent(s,wait->second))return -2;
+        continue;
+      }
       const auto found=s.activeIntents.find(actor);
       if(found==s.activeIntents.end()||!animalRouteRequestCurrent(s,found->second))return -2;
       const auto& request=*found->second.animalRouteRequest;
       if(request.body!=body||request.sequence||request.at!=s.effectiveTime||!request.entering||request.attackCenter)return -2;
     }
     for(const auto& [actor,body]:s.animalBirthBodies){
+      if(s.animalWaveWaits.count(actor))continue;
       auto& intent=s.activeIntents.at(actor);
       intent.resourceRequestSequence=emitIntentChange(s,intent);
       intent.animalRouteRequest->sequence=intent.resourceRequestSequence;
@@ -4951,6 +5015,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_finish_wave_birth(double session,double even
       releaseIntent(s,actor,PlanningState::Cancelled,false);
       s.activeIntents.erase(actor);
     }
+    s.animalWaveWaits.clear();
   }
   s.animalBirthBodies.clear();s.animalBirthEvent=0;
   return 1;
@@ -5281,7 +5346,7 @@ int nav_intent_attack_cancel(double actorId){
   const auto found=s.activeIntents.find(actor);
   if(found==s.activeIntents.end()||!found->second.animal||
      (found->second.retreat&&found->second.requiresResources)||found->second.state==PlanningState::ActionActive)return 0;
-  releaseIntent(s,actor,PlanningState::Cancelled,!s.animalBirthBodies.count(actor));
+  releaseIntent(s,actor,PlanningState::Cancelled,!s.animalBirthBodies.count(actor)&&!s.animalWaveWaits.count(actor));
   s.activeIntents.erase(actor);
   return 1;
 }

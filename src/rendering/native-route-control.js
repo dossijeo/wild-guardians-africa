@@ -1,5 +1,5 @@
 import {copyNativeShieldCropStop,sameNativeShieldCropStop} from '../world/native-shield-world.js';
-import {copyPendingAnimalCrop,copyPendingAnimalCropCohort,animalCropMatchesRequest,copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,sameRestoredAnimalStrike} from '../world/native-animal-crop-resource.js';
+import {copyPendingAnimalCrop,copyPendingAnimalCropCohort,copyLiveAnimalWaveBirth,animalCropMatchesRequest,copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,sameRestoredAnimalStrike} from '../world/native-animal-crop-resource.js';
 import {sameGuardianPendingRequest} from '../world/native-guardian-fall-recovery.js';
 import {copyRestoredWallRepairDeclaration,restoredWallRepairKey} from '../world/restored-wall-repair-reference.js';
 import {copyRestoredRefugeReturn,sameRefugePose} from '../world/native-refuge-return.js';
@@ -156,6 +156,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     }
   }
   const cropCohortBodies=new Map();
+  const liveWaveWaiting=new Map();
   let cropWaveBirth=null,lastCropWaveSpawn=0;
   // A completed strike is a source for another request, never a draw permit.
   const finishedCohortCrops=new Map();
@@ -561,18 +562,20 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     let startingWaveBirth=null;
     if(event.cropWaveBirth!==undefined){
       const source=event.cropWaveBirth,last=event.sequence+(source?.requests?.length??0)-1;
-      if(!clock||cropWaveBirth||actors.size||active.size||finishedCrop||
+      if(!clock||cropWaveBirth||actors.size||active.size||finishedCrop||liveWaveWaiting.size||
          !id(source?.raidSpawnSequence)||source.raidSpawnSequence<=lastCropWaveSpawn||
          source.at!==event.effectiveTime||source.at<clock.committedThrough)
         throw Error('Live crop wave requires a fresh causal cohort');
-      const cohort=copyPendingAnimalCropCohort({version:source.version,requests:source.requests},
+      const cohort=copyLiveAnimalWaveBirth(source,
         {authorityEpoch,nativeSession:clock.nativeSession,sequence:last,effectiveTime:source.at});
-      if(cohort.requests.some((q,i)=>q.requestSequence!==event.sequence+i||cropCohortBodies.has(q.actorId)))
+      if(cohort.requests.some((q,i)=>q.requestSequence!==event.sequence+i||cropCohortBodies.has(q.actorId))||
+         cohort.waiting?.some(q=>cropCohortBodies.has(q.actorId)))
         throw Error('Live crop wave has another sequence or body owner');
-      startingWaveBirth={...cohort,at:source.at,index:0,raidSpawnSequence:source.raidSpawnSequence};
+      startingWaveBirth={...cohort,index:0};
     }
     const bornWave=startingWaveBirth??cropWaveBirth;
     const waveBirth=bornWave?.requests[bornWave.index];
+    const waitingBody=liveWaveWaiting.get(event.actorId);
     if(waveBirth){
       if(!cropBirth||birth!==undefined||guardianRetreat||current||handle||revoked||event.taskId||
          event.type!=='IntentChanged'||event.state!==6||event.effectiveTime!==bornWave.at||
@@ -581,6 +584,16 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          [event.nativeAnimalCrop,event.taskRequest,event.actionRequest,event.homeRequest,event.initialIdleRequest,event.idleStrollRequest,
           event.farmArrivalRequest,event.idleCycle,event.idleCycleNext,event.nativeFarmArrival,event.nativeIdleStroll].some(Boolean))
         throw Error('Live crop wave request differs from the born cohort');
+    }else if(waitingBody){
+      if(!cropBirth||birth!==undefined||guardianRetreat||actors.has(event.actorId)||current||handle||revoked||event.taskId||
+         event.type!=='IntentChanged'||event.state!==6||event.effectiveTime<=waitingBody.at||
+         event.sequence!==successor.requestSequence||event.targetId!==successor.targetId||
+         successor.authorityEpoch!==authorityEpoch||successor.nativeSession!==clock?.nativeSession||
+         !['actorId','bodyId','x','z','radius','yaw','phase'].every(key=>successor[key]===waitingBody[key])||
+         [...actors.values()].some(owner=>owner.targetId===successor.targetId)||
+         [event.nativeAnimalCrop,event.taskRequest,event.actionRequest,event.homeRequest,event.initialIdleRequest,event.idleStrollRequest,
+          event.farmArrivalRequest,event.idleCycle,event.idleCycleNext].some(Boolean))
+        throw Error('Live crop request differs from its waiting body');
     }else if(guardianRetreat){
       const previous=cancelledCrop?.reference;
       if(!previous||!clock||birth!==undefined||event.previousWorkerEncounter!==undefined||finishedCrop||actors.size||active.size||
@@ -841,7 +854,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       cropCohortBodies.set(waveBirth.actorId,waveBirth.bodyId);
       lastCropWaveSpawn=bornWave.raidSpawnSequence;
       cropWaveBirth=++bornWave.index===bornWave.requests.length?null:bornWave;
+      if(!cropWaveBirth)for(const q of bornWave.waiting??[]){
+        cropCohortBodies.set(q.actorId,q.bodyId);
+        liveWaveWaiting.set(q.actorId,{...q,at:bornWave.at});
+      }
     }
+    if(waitingBody)liveWaveWaiting.delete(event.actorId);
     const cancelledReference=current?.cropBinding?.reference;
     cancelledCrop=cancelledReference&&cancelledReference.purpose!=='retreat'&&event.state===5&&
       (restoredStrikeRetirement||revoked&&event.type==='RouteInvalidated')&&event.effectiveTime===clock?.committedThrough&&

@@ -564,17 +564,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      rows.push({animal,body});
     }
     declared=planner.declareLiveAnimalWave(game,rows,spawn,animal=>{
-     const selected=targetFor(game,animal,nav,true);
+     const selected=targetFor(game,animal,nav);
+     if(selected?.unknown&&selected.waitReason==='contention')return 'contention';
      if(!selected?.native||!selected.target?.alive||selected.shieldId)return false;
      assignRaidTarget(game,animal,selected,nav);
      return true;
     });
     if(!declared)throw Error('Native raid wave birth could not reserve every approach');
     const required=new Set();
-    for(const animal of animals){
-     const {path}=nativeAnimalCheckpointCorridor(animal,planner.nativeAnimalCropState(animal.id),{cropApproach:true});
-     addRaidCorridorChunks(required,animal,path);
-    }
+    for(const animal of animals)if(animal.targetId)addNativeWaveApproach(required,animal);
     liveCropWaveTerrain=[...required];
     activeCropWave=animals;
    }finally{
@@ -591,6 +589,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
    }
   }
+  function addNativeWaveApproach(required,animal){
+   const {path}=nativeAnimalCheckpointCorridor(animal,planner.nativeAnimalCropState(animal.id),{cropApproach:true});
+   addRaidCorridorChunks(required,animal,path);
+  }
+  nav.noteNativeWaveApproach=animal=>{
+   if(game.raid?.animals!==activeCropWave||!activeCropWave.includes(animal))throw Error('Another wave owns the native approach');
+   const required=new Set(liveCropWaveTerrain);
+   addNativeWaveApproach(required,animal);
+   liveCropWaveTerrain=[...required];
+  };
   function armLiveCenterClock(){
    const plan=game.dayPlan;
    if(liveCenterClockArmed||nativeBodies||game.raid||game.result||restoringPhysics||physicsInitializing||physics?.actorIds.length||

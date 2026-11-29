@@ -1072,6 +1072,7 @@ export function nativeCropCohortCurrent(state,planner){
  return nativeCropActorCurrent(state,state.raid?.animals[0],planner);
 }
 function nativeCropActorCurrent(state,animal,planner){
+ if(animal&&planner?.nativeAnimalWaveWait?.(state,animal))return true;
  const native=animal&&planner?.nativeAnimalCropState?.(animal.id);
  const subject=animal&&nativeCropRouteSubject(state,animal,planner?.nativeRaidFlightMember?.(state,animal),native);
  if((!subject||subject.purpose==='center')&&animal?.hitApplied&&(nativeRetreatBudgetAllowed(state,animal)?
@@ -1374,12 +1375,14 @@ export function updateRaid(s,dt,nav) {
     if(a.hitsRemaining<=0)continue;
     let target=raidTarget(s,a.targetId);
     if(!target) {
+      const waveWait=nav.intentTaskPlanner?.nativeAnimalWaveWait?.(s,a);
       if(!successor&&a.status!=='waiting')release(s,a,nav);
       // Search independent targets before staging. Each waiting actor retries
       // its own bounded search; an unreachable queue head cannot block peers.
       if(a.status==='waiting'){
         const wait=a.raidWait,progress=s.raid.waitProgress;
         if(s.elapsed-Math.max(wait.since,progress?.at??wait.since)>=RAID_WAIT_SECONDS||!nav.walkable(a.spawn.x,a.spawn.z,a.radius,null,false)){
+          if(waveWait)throw Error('Native wave waiting body requires a prepared retreat');
           beginRetreat(s,a,nav,'waiting-expired-or-stage-blocked');continue;
         }
         if(dist(a,a.spawn)>.08&&(a.path||s.elapsed>=wait.moveRetryAt)){
@@ -1401,7 +1404,7 @@ export function updateRaid(s,dt,nav) {
       }
       const retryEpoch=successor?waitEpoch(s,nav,a):null,wait=successor?cropSuccessorWait.get(a):null;
       if(wait?.epoch===retryEpoch&&s.elapsed<wait.retryAt)continue;
-      const selected=targetFor(s,a,nav,!!successor);
+      const selected=waveWait?.at===s.elapsed?{unknown:true,waitReason:'contention'}:targetFor(s,a,nav,!!successor);
       if(successor&&(!selected||selected.unknown)){
         // The finished strike still owns this stationary pose. The ordinary
         // contention queue can move waiting animals and must not take it.
@@ -1418,11 +1421,17 @@ export function updateRaid(s,dt,nav) {
         }
         else if(occupiedEligibleGroup(s,a,p=>canAttackCrop(s,p)))
           enqueueWait(s,a,'contention');
-        else beginRetreat(s,a,nav,'no-reachable-unleased-target');
+        else {
+          if(waveWait)throw Error('Native wave waiting body requires a prepared retreat');
+          beginRetreat(s,a,nav,'no-reachable-unleased-target');
+        }
         continue;
       }
+      if(waveWait&&!nav.intentTaskPlanner.acceptNativeAnimalWaveWaitCrop(a,selected))
+        throw Error('Native wave waiting body has no prepared target request');
       if(a.status==='waiting')a.status='entering';leaveWait(s.raid,a);
       target=assignRaidTarget(s,a,selected,nav);
+      if(waveWait){nav.noteNativeWaveApproach?.(a);continue;}
       if(successor){
         const request=nav.intentTaskPlanner.nativeAnimalCropState(a.id);
         const subject=nativeCropRouteSubject(s,a,nav.intentTaskPlanner?.nativeRaidFlightMember?.(s,a));
