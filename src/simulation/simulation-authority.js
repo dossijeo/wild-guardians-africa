@@ -792,7 +792,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(game.raid.animals!==activeCropWave||!nativeCropCohortCurrent(game,planner))return game;
     const animals=game.raid.animals.map(member=>{
      const motion=planner.nativeAnimalCropState(member.id);
-     return nativeAnimalCheckpointCorridor(member,motion,{cropApproach:!motion?.purpose,pendingRetreat:motion?.purpose==='retreat'});
+     return nativeAnimalCheckpointCorridor(member,motion,{centerApproach:motion?.purpose==='center',
+       cropApproach:!motion?.purpose,pendingRetreat:motion?.purpose==='retreat'});
     });
     return animals.some((member,i)=>member!==game.raid.animals[i])?{...game,raid:{...game.raid,animals}}:game;
    }

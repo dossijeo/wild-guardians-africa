@@ -3475,6 +3475,7 @@ int nav_animal_crop_state(double actor);
 #include "spatial-farm-arrival-route-proposal.inc"
 #include "spatial-home-arrival-proposal.inc"
 static bool restoredAnimalStrikeCurrent(const IntentState&,const ActiveIntent&,bool);
+static bool intactAttackCenter(const Target&);
 // Pair the imported intents and bodies before any member declares resources.
 // The initial clock commit consumes this scope once every member is pending.
 EMSCRIPTEN_KEEPALIVE double* nav_animal_cold_cohort_input(){return state().coldAnimalBodyInput.data();}
@@ -3482,11 +3483,13 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count
  auto& s=state();
  if(session!=double(s.session)||count<1||count>int(s.coldAnimalBodyInput.size()/2))return -1;
  if(spatial_world_biome()!=0||s.causalClock||s.executionEnabled||s.proposalOpen||s.barrierProposal.pending||
-    s.worldMutationPreview||!s.gates.empty()||!s.finishedAnimalStrikes.empty()||!s.coldAnimalBodies.empty()||
+    s.worldMutationPreview||!s.gates.empty()||!s.finishedAnimalStrikes.empty()||!s.coldAnimalBodies.empty()||!s.liveAnimalWaveBodies.empty()||
     !s.reservedBodies.empty()||!s.suspendedBodies.empty()||size_t(count)!=s.activeIntents.size()||
     count!=spatial_body_count())return -2;
  std::map<uint64_t,uint64_t> owners;
  std::set<uint64_t> bodies,targets;
+ uint64_t center=0;
+ std::vector<const ActiveIntent*> sites;
  for(int i=0;i<count;i++){
   const double actor=s.coldAnimalBodyInput[2*i],id=s.coldAnimalBodyInput[2*i+1];
   if(!integer(actor)||!integer(id))return -1;
@@ -3497,9 +3500,19 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_cold_cohort_declare(double session,int count
      !(body.r>0&&body.r<=2))return -2;
   const auto& intent=found->second;
   const auto target=s.targets.find(intent.target);
+  const bool atCenter=target!=s.targets.end()&&intactAttackCenter(target->second);
   if(!intent.animal||intent.home||intent.task||intent.requiresResources||!intent.approachKnown||
      (intent.retreat?intent.lease||intent.target:!intent.lease||target==s.targets.end()||
-      !target->second.active||target->second.kind>=3||!targets.insert(intent.target).second))return -2;
+      !target->second.active||(!atCenter&&(target->second.kind>=3||!targets.insert(intent.target).second))))return -2;
+  if(!intent.retreat){
+   if(atCenter){if(center&&center!=intent.target)return -2;center=intent.target;}
+   for(const auto* site:sites){
+    if(!atCenter&&site->target!=center)continue;
+    if(std::hypot(double(site->approachX)-intent.approachX,double(site->approachZ)-intent.approachZ)<
+       double(site->approachRadius)+intent.approachRadius+.1)return -2;
+   }
+   sites.push_back(&intent);
+  }
   if(intent.state==PlanningState::ActionActive){
    if(intent.retreat||intent.generation||body.x!=intent.approachX||body.z!=intent.approachZ||
       float(body.r)!=intent.approachRadius)return -2;

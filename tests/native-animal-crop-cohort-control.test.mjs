@@ -104,7 +104,7 @@ test('an incomplete live crop wave publishes no partial native census',async()=>
 test('a native wave shares the surviving center without sharing bodies or attack sites',async t=>{
   const state=liveWave();
   for(const plant of state.plants)plant.alive=false;
-  let release;
+  let release,disk,actorCount;
   const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,
     drawCropCohort:true,onReady:record=>record===run.records[0]?new Promise(resolve=>{release=resolve;}):undefined});
   const changes=[],send=run.controlPort.postMessage;
@@ -141,6 +141,15 @@ test('a native wave shares the surviving center without sharing bodies or attack
       game=await advance();
       if(run.faults.length)assert.fail(JSON.stringify({at:game.elapsed,faults:run.faults}));
       await run.present();
+      const active=game.raid?.animals.filter(animal=>animal.status!=='gone');
+      if(!disk&&active?.length>=3&&active.every(animal=>animal.status==='retreating'||animal.targetId===center.id)&&
+         active.some(animal=>animal.status==='attacking')&&active.some(animal=>animal.status==='retreating')&&
+         active.some(animal=>['entering','walking'].includes(animal.status))){
+        const save=createWorkerSaveCoordinator({runtime:{submit:command=>withDraw(run,run.command(command))},
+          repository:{async save(value){disk=serialize(value);}},slotId:state.slotId,checkpointPolicy:{nativeAuthority:true}});
+        assert.equal((await save.request()).saved,true,'Shared center approaches must be restorable');
+        actorCount=active.length;
+      }
     }
     assert.equal(game.raid,null,JSON.stringify({elapsed:game.elapsed,animals:game.raid?.animals.map(a=>[a.id,a.status,a.targetId,a.hitsRemaining]),
       production:run.authority.nativeIntentProductionStatus(),committed:run.records.filter(row=>row.committed).map(row=>row.cropBinding.reference.actorId)}));
@@ -171,6 +180,8 @@ test('a native wave shares the surviving center without sharing bodies or attack
     t.diagnostic(JSON.stringify({elapsed:game.elapsed,hp:game.structures[0].hp,hits:hits.length,departures:gone.length,
       acquired:run.records.filter(row=>row.committed).length}));
   }finally{release?.();await run.close();}
+  assert(disk,'Expected a save with a center approach, strike and retreats');
+  await assertColdWaveHandoff(t,'strike-route-retreat',disk,{actorCount,centerHp:159});
 });
 
 test('the native animal sweep proves the raised center bank and still rejects the river',()=>{
@@ -933,13 +944,13 @@ for(const interruptedAdvance of [false,true])test(`replacement submits the acqui
   }
 });
 
-async function assertColdWaveHandoff(t,cut,snapshot){
+async function assertColdWaveHandoff(t,cut,snapshot,{actorCount=8,centerHp}={}){
   const state=deserialize(snapshot),options=savedNativeAuthorityOptions(snapshot);
   const {actors,at}=state.workerNativeAuthorityCheckpoint.cropWave;
   const saved=actors.find(actor=>actor.mode==='strike');
   const originals=new Map(state.raid.animals.map(animal=>[animal.id,animal]));
   const strike=originals.get(saved.id);
-  assert.equal(actors.length,8);
+  assert.equal(actors.length,actorCount);
   const retreatIds=actors.filter(row=>row.mode==='retreat').map(row=>row.id);
   assert.deepEqual(retreatIds,state.raid.animals.filter(animal=>animal.status==='retreating').map(animal=>animal.id));
   assert.equal(retreatIds.length>0,cut==='strike-route-retreat');
@@ -993,6 +1004,11 @@ async function assertColdWaveHandoff(t,cut,snapshot){
     assert(hit.simulationTime>=reference.endTime&&hit.simulationTime-reference.endTime<=.05);
     assert.equal(sim.raid,null,JSON.stringify({cut,elapsed:sim.elapsed,actors:sim.raid?.animals.map(a=>[a.id,a.status,a.x,a.z,a.targetId,a.hitsRemaining]),
       production:run.authority.nativeIntentProductionStatus(),admitted:run.records.filter(record=>record.committed).length}));
+    if(centerHp!==undefined){
+      assert.equal(reference.purpose,'center');
+      assert(hits.every(event=>event.type==='AnimalLogicalHit'&&event.targetId===strike.targetId));
+      assert.equal(sim.structures.find(structure=>structure.id===strike.targetId).hp,centerHp);
+    }
     assert.equal(ends.length,1);
     assert.equal(hits.length,state.raid.animals.reduce((total,animal)=>total+animal.hitsRemaining,0));
     assert.equal(new Set(hits.map(event=>event.attackId)).size,hits.length);

@@ -113,7 +113,7 @@ export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,
  for(const request of requests){
    const q=copyPendingAnimalCrop(request);
    if(q.authorityEpoch!==authorityEpoch||q.nativeSession!==nativeSession||q.requestSequence>sequence||
-      (q.purpose!==undefined&&!(cold&&q.purpose==='retreat'||liveWave&&q.purpose==='center'))||
+      (q.purpose!==undefined&&!(cold&&q.purpose==='retreat'||(cold||liveWave)&&q.purpose==='center'))||
       (q.restore&&(!cold||q.restore.requestedAt!==at||attacks.has(q.restore.attackId)))||
       q.restoredWorkerImpact||request.previousStrike!==undefined||request.previousShieldCrop!==undefined||
       actors.has(q.actorId)||bodies.has(q.bodyId)||!q.purpose&&targets.has(q.targetId)||sources.has(q.requestSequence))
@@ -122,6 +122,10 @@ export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,
    if(q.restore)attacks.add(q.restore.attackId);
    copies.push(q);
  }
+ const center=cold&&copies.find(q=>q.purpose!=='retreat');
+ if(center&&copies.some(q=>q.purpose!=='retreat'&&
+   (q.centerId!==center.centerId||q.centerX!==center.centerX||q.centerZ!==center.centerZ)))
+   throw Error('Saved wave has another center');
  return Object.freeze({version,...(cold?{at}:{}),requests:Object.freeze(copies)});
 }
 export function copyLiveAnimalWaveBirth(source,context){

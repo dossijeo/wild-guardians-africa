@@ -22,8 +22,8 @@ export function nativeCropWaveCheckpoint(state){
    continue;
   }
   const subject=nativeCropRouteSubject(state,animal);
-  if(!subject||subject.purpose||targets.has(subject.target.id))return null;
-  targets.add(subject.target.id);
+  if(!subject||!subject.purpose&&targets.has(subject.target.id))return null;
+  if(!subject.purpose)targets.add(subject.target.id);
   if(animal.status==='attacking'){
    const strike=savedRaidStrike(animal);
    if(!strike||strike.attackId>=state.sequence||attacks.has(strike.attackId))return null;

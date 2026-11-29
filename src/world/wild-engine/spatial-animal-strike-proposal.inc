@@ -89,7 +89,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_restore_request(double actor,double s
    flightHome=peer.homeRequest;
   }
  }else if((s.activeIntents.size()!=1||spatial_body_count()!=1)&&
-          (attackCenter||!coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId))))return -2;
+          !coldAnimalBodyMatches(s,uint64_t(actor),uint64_t(bodyId)))return -2;
  SpatialBodyView body;
  if(!intent.animal||!intent.lease||!intent.approachKnown||intent.state!=PlanningState::ActionActive||
     intent.generation||intent.requiresResources||intent.restoredAnimalStrike||intent.animalStrike||

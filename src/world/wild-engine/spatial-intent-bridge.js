@@ -938,7 +938,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
              return !exit||exit.x!==q.targetX||exit.z!==q.targetZ;
            }
            const strike=q.restore&&cold&&savedRaidStrike(a);
-           return a.targetId!=='plant-'+q.targetId||!a.reservation||raid.reservations[a.reservation]!==a.id||
+           if(q.purpose==='center'&&(!cold||nativeCropRouteSubject(owningState,a)?.purpose!=='center'))return true;
+           const targetId=(q.purpose==='center'?'structure-':'plant-')+q.targetId;
+           return a.targetId!==targetId||
+             !a.reservation||raid.reservations[a.reservation]!==a.id||
              (q.restore&&(!strike||!sameRestoredAnimalStrike(q.restore,{...strike,requestedAt:elapsed})));
          }))throw Error('Pending crop cohort requires a fresh sheltered baseline');
       pendingAnimalCropCohort=copyPendingAnimalCropCohort(cold?{version:2,at:elapsed,requests:cropRequests}:{version:1,requests:cropRequests},
@@ -1546,7 +1549,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     if(state!==owningState||!wasm.nav_animal_strike_restore_request||!Number.isSafeInteger(bodyId)||bodyId<1)return false;
     const subject=nativeCropRouteSubject(state,animal,flightWorker),saved=savedRaidStrike(animal);
     const refugeOwnsAnimal=restoredRefuge?.raid===state.raid&&restoredRefuge?.saved.animalId===numericId(animal.id);
-    if(!subject||subject.purpose==='center'&&!refugeOwnsAnimal&&!flightWorker&&!nativeShelteredCenterActor(state,animal)||!saved||saved.attackId>=state.sequence||
+    if(!subject||subject.purpose==='center'&&!refugeOwnsAnimal&&!flightWorker&&!nativeShelteredCenterActor(state,animal)&&
+       !nativeShelteredWaveCenter(state,subject.target)||!saved||saved.attackId>=state.sequence||
        !Number.isFinite(animal.heading)||!Number.isFinite(animal.motionPhase))return false;
     syncBoundaryTime();
     return wasm.nav_animal_strike_restore_request(numericId(animal.id),wasm.nav_intent_session(),bodyId,numericId(subject.center.id),
