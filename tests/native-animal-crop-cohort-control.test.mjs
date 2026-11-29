@@ -296,8 +296,10 @@ for(const [name,initialHp,expectedHits,omitPeer] of [
     assert.deepEqual([...ruinCheckpoints.keys()],['collapsing','ruined']);
     for(const saved of ruinCheckpoints.values())await verifySharedRetreatCheckpoint(t,saved,step);
     const collapsing=ruinCheckpoints.get('collapsing');
-    await verifySharedRetreatCheckpoint(t,coincidentRetreatCheckpoint(collapsing),step,{coincidentActor:'animal-67'});
+    const coincident=coincidentRetreatCheckpoint(collapsing);
+    await verifySharedRetreatCheckpoint(t,coincident,step,{coincidentActor:'animal-67'});
     await verifySharedRuinTerminalLoss(t,collapsing,step);
+    await verifySharedRuinTerminalLossAfterGo(t,coincident,step);
   }
 });
 
@@ -382,6 +384,85 @@ async function verifySharedRuinTerminalLoss(t,disk,step){
     assert.deepEqual(run.faults,[]);assert.deepEqual(draw.errors,[]);
     t.diagnostic(JSON.stringify({terminalCut:witness.elapsed,replacement:witness.frameSequence,cancelled:boundary.ticket,
       committed:committed.commit.worldBoundary.ticket,ruinAt:end,departures:gone.length}));
+  }finally{await run.close();channel.port1.close();channel.port2.close();}
+}
+
+async function verifySharedRuinTerminalLossAfterGo(t,disk,step){
+  const channel=new MessageChannel(),holdId=30,loss={forLostDraw:true,lossHoldId:holdId};
+  let ready,committed,cut;
+  const run=await nativeProductionAuthority(deserialize(disk),{...savedNativeAuthorityOptions(disk),drawCropCohort:true,
+    onReady(record){if(record.kind==='center-ruin')ready=record;},
+    onCommit(record){if(record.kind==='center-ruin')committed=record;}});
+  try{
+    async function pumpOriginal(){
+      await flush();await new Promise(resolve=>setImmediate(resolve));await run.host.idle();
+      if(!ready)run.host.present();
+    }
+    for(let i=0;i<180&&!committed;i++){
+      const next=run.command({...step,seconds:.02,steps:1});
+      if(next instanceof Promise){
+        let settled=false;
+        void next.finally(()=>{settled=true;}).catch(()=>{});
+        for(let turn=0;turn<2000&&!settled;turn++)await pumpOriginal();
+        assert(settled);
+      }
+      cut=await next;
+      for(const key of cut.residency.missing)await run.command({kind:'addChunk',key});
+      if(!committed)await pumpOriginal();
+    }
+    assert(committed&&committed===ready);
+    const boundary=committed.commit.worldBoundary,saved=JSON.parse(cut.snapshot);
+    assert.equal(cut.elapsed,boundary.effectiveTime);
+    assert.equal(saved.structures[0].status,'ruined');
+    assert.deepEqual(cut.events.filter(row=>row.type==='StructureRuined').map(row=>row.simulationTime),[cut.elapsed]);
+    assert.deepEqual(cut.presentationJournal.filter(row=>row.kind==='animalGone').map(row=>[row.actorId,row.at]),[['animal-67',cut.elapsed]]);
+    // Receive the direct GO while withholding the original consumer's next RAF.
+    for(let i=0;i<4;i++)await pumpOriginal();
+    const original=run.host.inspect();
+    assert.equal(original.nativeMutationHold,null);
+    assert.equal(original.nativeCausalClock.committedThrough,cut.elapsed);
+    assert.equal(original.pendingSequence,committed.packet.sequence);
+    assert.deepEqual(original.nativeRouteFrame.worldBoundary,committed.resources.nativeCenterRuin.previous);
+    const holding=run.authority.quiesceNativeIntentProduction(loss);
+    run.gpu.device.destroy();run.retireResourceEndpoint();
+    const hold=await holding;
+    const retired=await run.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
+    await assert.rejects(committed.packet.presented,/WebGPU device lost/);
+    assert(retired.terminal&&retired.callbacksSettled);
+
+    const route=await run.authority.terminalWorkerRoute();
+    assert.equal(route.cropWave,saved.raid.id);
+    const draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
+      {intentControl:{port:channel.port2,session:'production-control',recoveryHold:holdId}});
+    const {recoveredWorkerRoute}=await run.authority.attachHeldWorkerRoute(channel.port1,'production-control',holdId,hold,route);
+    assert.deepEqual(recoveredWorkerRoute.worldBoundary,boundary);
+    const survivors=saved.raid.animals.filter(row=>row.status==='retreating').map(row=>Number(row.id.slice(7))).sort((a,b)=>a-b);
+    assert.deepEqual(route.members.map(row=>row.actorId).sort((a,b)=>a-b),survivors);
+    const witness=await submitRecoveredWave(run,draw,hold,route,recoveredWorkerRoute);
+    assert.equal(witness.frameSequence,1);
+    assert.equal(witness.elapsed,cut.elapsed);
+    assert.deepEqual(witness.worldBoundary,boundary);
+
+    const events=[],gone=[];
+    let game=saved;
+    for(let i=0;i<700&&game.raid;i++){
+      const result=await withDraw(run,run.command(step),{publish:false});
+      game=JSON.parse(result.snapshot);
+      events.push(...result.events);
+      gone.push(...result.presentationJournal.filter(row=>row.kind==='animalGone'));
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      await run.present();
+    }
+    assert.equal(game.raid,null);
+    assert.equal(game.structures[0].status,'ruined');
+    assert(!events.some(row=>row.type==='StructureRuined'||row.type==='StructureHit'||row.type==='AnimalLogicalHit'));
+    assert.deepEqual(gone.map(row=>Number(row.actorId.slice(7))).sort((a,b)=>a-b),survivors);
+    assert.deepEqual(run.records.filter(row=>row.kind==='center-ruin'),[committed]);
+    const checkpoint=run.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).nativeAuthorityCheckpoint.spatialState;
+    assert.deepEqual(checkpoint.polygons,[]);
+    assert.deepEqual(run.faults,[]);assert.deepEqual(draw.errors,[]);
+    t.diagnostic(JSON.stringify({afterRuinGo:cut.elapsed,retiredFrame:original.pendingSequence,firstReplacement:witness.frameSequence,
+      ticket:boundary.ticket,survivors,departures:gone.length}));
   }finally{await run.close();channel.port1.close();channel.port2.close();}
 }
 
