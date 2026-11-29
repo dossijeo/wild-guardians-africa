@@ -85,6 +85,9 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
       if(source.waitForMutationOpportunity)await source.waitForMutationOpportunity({signal:preparationController.signal,preparedWorldBoundary});
       if(epoch()!==owner||getPublication()!==source||source.status().closed||!coversGpuConsumers(source))return outcome('control-replaced');
       if(preparationController.signal.aborted||preparedResources&&preparedResources.valid()!==true)throw Error('Native prepared resources became stale');
+      // A crop peer can retire while Draw is finding its next opportunity.
+      // Discard the old roster before requesting a physical hold for it.
+      if(protocol?.confirmCropMotion&&(!worldUnchanged()||!protocol.retained(nativeSession,ticket)))return outcome('stale');
       const quiescence=protocol?.deferred?source.status():{sentSequence:sequence,sentTime:time,clockSequence};
       const preparedShieldCropExpiry=protocol?.preparedShieldCropExpiry;
       receipt=await source.quiesceGpuForMutation(preparedWorldBoundary?{preparedWorldBoundary,

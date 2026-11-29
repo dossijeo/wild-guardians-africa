@@ -154,6 +154,51 @@ async function withDraw(run,value){
   return value;
 }
 
+test('a peer strike that ends during the mutation opportunity invalidates the uncommitted crop packet',async()=>{
+ const run=await nativeProductionAuthority(seed712Wave(),{chunkKeys:waveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true});
+ const send=run.controlPort.postMessage;
+ let held=null,watched=null,quiesced=false;
+ run.controlPort.postMessage=message=>{
+  if(!watched&&message.type==='IntentMutationOpportunity'){
+   const proposal=run.records.findLast(row=>row.resources.worldBoundary.ticket===message.preparedWorldBoundary?.ticket),
+     active=run.host.inspect().nativeRouteFrame?.bindings??[],
+     peer=proposal?.kind==='animal-crop-strike'&&run.records.findLast(row=>row.kind==='animal-crop-strike'&&row.committed&&
+       row.acquiredReference.actorId!==proposal.resources.reference.actorId&&
+       row.acquiredReference.endTime>proposal.resources.worldBoundary.effectiveTime&&
+       active.some(binding=>binding.nativeAnimalCrop?.actorId===row.acquiredReference.actorId&&binding.nativeAnimalCrop.kind===27));
+   if(peer){held=message;watched={proposal,peer};return;}
+  }
+  if(watched&&message.type==='IntentMutationQuiesce'&&message.preparedWorldBoundary.ticket===held.preparedWorldBoundary.ticket)quiesced=true;
+  send(message);
+ };
+ const step=()=>withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+ try{
+  for(let i=0;i<1200&&!watched;i++){await step();await run.present();}
+  assert(watched,'Expected another Strike27 to prepare while a peer was drawing');
+  const {proposal,peer}=watched;
+  assert(!proposal.committed&&!proposal.aborted);
+  const events=[];
+  for(let i=0;i<70&&!events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId==='attack-'+peer.cropBinding.attackId);i++)
+   events.push(...(await step()).events);
+  assert(events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId==='attack-'+peer.cropBinding.attackId));
+  assert(run.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop?.actorId===peer.acquiredReference.actorId&&row.nativeAnimalCrop.kind===27));
+  send(held);
+  await untilProduction(run,()=>proposal.aborted||run.faults.length);
+  assert.equal(quiesced,false,'A stale packet must not request a physical hold');
+  assert(proposal.aborted&&!proposal.committed);
+  const old=proposal.resources.reference;
+  const replacement=()=>run.records.find(row=>row.committed&&row.kind==='animal-crop-strike'&&
+   row.acquiredReference.actorId===old.actorId&&row.acquiredReference.requestSequence===old.requestSequence);
+  for(let i=0;i<320&&!replacement();i++){await step();await run.present();}
+  assert(replacement(),'The original strike request should acquire a fresh packet');
+  assert.equal(replacement().acquiredReference.bodyId,old.bodyId);
+  assert(replacement().acquiredReference.worldBoundary.ticket>old.worldBoundary.ticket);
+  assert.equal((await withDraw(run,replacement().packet.presented)).nativeSubmission.assignment,replacement().cropBinding.assignmentSequence);
+  assert.deepEqual(run.faults,[]);
+  assert.deepEqual(run.errors,[]);
+ }finally{await run.close();}
+});
+
 test('the saved Sabana wave presents concurrent routes and finishes all eight animals', async t => {
   const state=seed712Wave();
   const run=await nativeProductionAuthority(state,{chunkKeys:waveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true});
