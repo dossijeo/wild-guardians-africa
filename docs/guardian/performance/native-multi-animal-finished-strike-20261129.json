@@ -400,5 +400,39 @@
       "surface-retreat-slot.json": "04e23a57c13e70694baa96bddb9ec6c83348a3f4048a15c3b95e5479f36704a0"
     }
   },
-  "remaining": "The qualified Game control completed the saved wave. Draw still rejects a prepared packet carrying a revoked peer. Full Surface and NVIDIA qualification, recovery and default activation remain open."
+  "surfaceRetiredPeerRecapture": {
+    "base": "e5d035c96",
+    "change": "Draw recognizes a revoked terminal peer only through the exact previously acquired clock and the declared native cohort. It rejects the prepared packet without submitting it. When the existing upload-retention path succeeds, Surface waits until the confirmed roster detaches that reference, then captures a fresh packet for the same proposal. Native revalidation and acquisition stay in the authority.",
+    "deterministicControls": "A real revoked strike is placed in the encoded packet of a different cohort animal. The old consumer rejects with Animal crop preparation lacks its current native source. The candidate rejects without presenting or closing the device, then admits a clean packet. A separate Surface control verifies the confirmed-roster wait, one recapture per retired ticket, cancellation and the unqualified path.",
+    "physical": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "reaccreditedRetiredPeerCaptures": 10,
+      "nativeSubmissions": 56,
+      "routeSubmissions": 32,
+      "strikeSubmissions": 24,
+      "retreatSubmissions": 8,
+      "distinctBodies": 8,
+      "confirmedHits": 24,
+      "confirmedDepartures": 8,
+      "raidEndedEvents": 1,
+      "raidEndedAt": 3578.649999998121,
+      "firstNativeDrawSequence": 55,
+      "lastNativeDrawSequence": 402,
+      "ordinaryAbsenceDrawSequence": 580,
+      "ordinaryAbsenceBindings": 0,
+      "drained": true,
+      "sourceOrPageErrors": 0,
+      "gpuErrors": 0
+    },
+    "regression": {"passed": 227, "failed": 0, "skipped": 0},
+    "evidenceSHA256": {
+      "prepared-peer-red.tap": "76a9b7550cf9041f891890f072cd1344217452a9a4aada85d687196dd90eefef",
+      "prepared-peer-host.tap": "9677735d9b3bba576d5cc311d468ce1f024a73581761835a7ee3c750eb0ef4b9",
+      "prepared-peer-surface.tap": "77010528591dc8bbb50ab40d8958aec232a424d2bb002e66a045b04b662ab638",
+      "prepared-peer-impact.tap": "88dab8113eb1da7b9b3d7c7270a8e3556f2d3d7a9a61985ca4b480c6a05476c4",
+      "surface-recapture-peer.json": "454361f4979bc11322482e0ed3e71570a4925cdb613aded953bba098fb0ab048"
+    },
+    "reproduce": "With Vite on 127.0.0.1:5218 and local Edge/Playwright, run .cache/tooling/node20.exe .cache/native-multi-animal/crop-control-cohort/surface-physical.mjs <new receipt path>. The sibling surface-browser.js and surface-worker.js use the original test fixture and the production Workers with observers."
+  },
+  "remaining": "The qualified saved wave completes on NVIDIA. Public checkpoint and replacement during the wave, ordinary live admission, picking verification in the full physical wave and integrated cadence qualification remain open."
 }

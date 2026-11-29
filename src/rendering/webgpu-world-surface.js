@@ -673,16 +673,29 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    // A request can arrive before its source publication. Keep the pump free
    // to commit that source, without lending the roster to another interval.
    const prepare=async sequence=>{
+    const signal=options.signal??new AbortController().signal;
     if(kind===26){
      const floor=Math.max(sequence??-1,options.minSequence??-1);
-     const signal=options.signal??new AbortController().signal;
      // Rapier still owns the displayed exit pose. Let ordinary publications
      // retire it before freezing the source used to prepare the native rig.
      await waitNativePublication(floor,signal,()=>!roster?.guardianRecoveryExitPending(resources.reference));
     }else if(Number.isSafeInteger(sequence)){
-     await waitNativePublication(sequence,options.signal??new AbortController().signal);
+     await waitNativePublication(sequence,signal);
     }
-    return prepareNativeResources(resources,{...options,deferredStart:true});
+    const retiredTickets=new Set();
+    for(;;){
+     try{return await prepareNativeResources(resources,{...options,deferredStart:true});}
+     catch(error){
+      const peer=error.retiredCropPeer,ticket=peer?.worldBoundary.ticket;
+      if(!options.confirmCropMotion||!peer||retiredTickets.has(ticket)||signal.aborted)throw error;
+      retiredTickets.add(ticket);
+      // The failed capture released its hold. Wait for the confirmed roster
+      // to detach the exact clock discarded by Draw before encoding again.
+      await waitNativePublication(options.minSequence??-1,signal,()=>
+        !sameNativeAnimalCropReference(roster.nativeCropReference(peer.actorId,{prepared:true}),peer)&&
+        !sameNativeAnimalCropReference(roster.nativeCropReference(peer.actorId),peer));
+     }
+    }
    };
    return timelinePump?timelinePump.withOrdinaryPublications(prepare,{minSequence:options.minSequence}):prepare(null);
   }

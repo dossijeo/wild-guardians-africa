@@ -1320,10 +1320,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   conserva las escrituras de la escena hasta el fotograma que las posee.
   Si el golpe final coincide con una propuesta retenida de otro animal,
   el primero conserva el cuerpo y el recibo del golpe hasta poder pedir su
-  salida. La última pasada en NVIDIA confirmó cinco golpes y localizó otro
-  bloqueo: el paquete del facóquero 5065 aún llevaba un golpe de la hiena
-  5062 que Draw ya sabía revocado. Quedan la corrección de esa admisión,
-  la recuperación y la validación de toda la oleada.
+  salida. Draw descarta el paquete preparado que conserva el permiso revocado
+  de otro cuerpo de la misma oleada. Surface confirma primero la retirada
+  del permiso exacto y captura otro paquete. NVIDIA verificó diez rechazos
+  de ese tipo, 56 adquisiciones, 24 golpes, ocho retiradas, el fin de la
+  incursión, un dibujo ordinario sin permisos de animales y el drenaje.
+  Quedan el guardado y la sustitución durante la oleada, la admisión ordinaria
+  desde el nacimiento y los controles integrados de picking y cadencia.
   [Control de los recibos](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-06 — Reloj causal y aplicación física/gráfica.** Coordinar avance,
   pausa, velocidad, comandos, revocación y ACK. Existen el log versionado y el

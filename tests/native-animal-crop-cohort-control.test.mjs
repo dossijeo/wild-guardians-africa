@@ -452,7 +452,21 @@ test('Draw admits saved crop requests and preserves each finished strike through
       const status=w.nav_animal_route_proposal_stage(q.actorId,q.nativeSession,q.requestSequence);
       if(status!==1){assert.equal(status,0);continue;}
       const ticket=readTicket(26);
-      admittedRetreats.push(await acquire(captureRequest(q,ticket),ticket));
+      const reference=captureRequest(q,ticket);
+      if(!admittedRetreats.length){
+        const retired=strikes.find(item=>item.proof.reference.actorId!==q.actorId);
+        const before=graphics.gpu.canvasSubmissions.length;
+        await assert.rejects(encode(true,reference.worldBoundary,
+          [...acquired.map(item=>item.group),retired.group,createBinding(reference)],reference),error=>{
+          assert.deepEqual(error.retiredCropPeer,retired.proof.preparedReference);
+          return true;
+        });
+        assert.equal(graphics.gpu.canvasSubmissions.length,before);
+        assert.equal(graphics.host.inspect().pendingSequence,null);
+        assert.deepEqual(graphics.host.inspect().errors,[]);
+        assert.equal(w.nav_intent_barrier_proposal_ticket(),1);
+      }
+      admittedRetreats.push(await acquire(reference,ticket));
     }
     assert(admittedRetreats.length>0,'At least one completed strike has a clear exit');
     assert(graphics.host.inspect().nativeRouteFrame.bindings.every(row=>row.nativeAnimalCrop?.kind!==27));

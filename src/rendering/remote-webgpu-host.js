@@ -1553,9 +1553,12 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
            !(packet.metadata.clock?.safeUntil>=r.worldBoundary.effectiveTime))throw Error('Animal crop clock exceeds its declared world');
         const registered=clockBindings.get(`${binding.id}:${binding.byteOffset}`);
         const prior=registered?.acquiredCropLease;
-        if(!preparing&&prior?.isRevoked()&&sameNativeAnimalCropReference(prior.reference,r)){
+        if(prior&&sameNativeAnimalCropReference(prior.reference,r)&&prior.isRevoked()&&
+           (!preparing||prior.retiredCohortPeerAt(packet.metadata.nativeAnimalCropTemplate)!==null)){
           const error=Error('The acquired crop strike was revoked before this frame arrived');
-          error.code='native-route-admission-obsolete';throw error;
+          error.code='native-route-admission-obsolete';
+          if(preparing)error.retiredCropPeer=r;
+          throw error;
         }
         const motionRecord=admitMotion(original,'admitAnimalCrop',r);
         if(preparing&&!motionRecord.isCurrent()&&!sameNativeAnimalCropReference(r,packet.metadata.nativeAnimalCropTemplate)||
@@ -1860,7 +1863,12 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           // The same healthy-device preparation retention applies when direct
           // route control overtakes a packet on the resource channel. It grants
           // no route/time and does not turn this into a physical world change.
-          rejectPreparedFrame({...packet,operations:message.packet.operations},error.message,false,'native-route');break;
+          const retained=rejectPreparedFrame({...packet,operations:message.packet.operations},error.message,false,'native-route');
+          if(preparing&&retained&&error.retiredCropPeer){
+            reply(message,{version:1,sequence:packet.sequence,worldBoundary:boundary,retiredCropPeer:error.retiredCropPeer});
+            preparedReady=true;
+          }
+          break;
         }
         classifyResourceOwnership(packet);
         {const pause=checkpoint();if(pause)await pause;}

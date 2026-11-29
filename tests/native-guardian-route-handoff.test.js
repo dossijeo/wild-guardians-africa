@@ -564,6 +564,55 @@ test('Guardian cancels a disk-restored strike without issuing its completed-stri
  }finally{await f.close();}
 });
 
+test('Surface recaptures a crop proposal only after the exact retired peer leaves its confirmed roster',async()=>{
+ const boundary={version:1,authorityEpoch:'crop-wave',nativeSession:1,ticket:10,effectiveTime:14};
+ const reference={version:1,kind:27,worldBoundary:boundary,actorId:12,bodyId:2,slot:1,generation:3,
+  sourceControlSequence:8,requestSequence:4,routeTicket:9,routeAssignment:6,endTime:15.5,clip:0,duration:1.5,
+  radius:1.1,x:91,z:8,yaw:0,phase:2,targetId:21,centerId:1,targetX:92,targetZ:8,centerX:83,centerZ:0};
+ const proposal={version:1,kind:'native-animal-crop-strike-proposal',worldBoundary:boundary,reference,authorizedAutonomy:false};
+ const peer={...reference,actorId:11,bodyId:1,targetId:20,slot:0,routeTicket:1,endTime:13.5,
+  worldBoundary:{...boundary,ticket:3,effectiveTime:12}};
+ const rejection=Object.assign(Error('retired peer'),{retiredCropPeer:peer});
+ const options={confirmCropMotion:true,minSequence:7};
+ let livePeer=peer,attempts=0,failCapture=true,lastTicket;
+ const surface=surfaceControl({getRig:()=>({nativeCropReference:(actor,options)=>actor===peer.actorId&&options?.prepared?livePeer:null}),
+  async prepare(resources){
+   attempts++;
+   lastTicket=resources.worldBoundary.ticket;
+   if(failCapture)throw rejection;
+   return 'ready';
+  }});
+ try{
+  surface.publish(7);
+  const retained=surface.prepare(proposal,27,options);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(surface.waiting(),1);
+  surface.publish(8);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(attempts,1);
+  livePeer=null;
+  failCapture=false;
+  surface.publish(9);
+  assert.equal(await retained,'ready');
+  assert.equal(attempts,2);
+  assert.equal(lastTicket,boundary.ticket);
+  failCapture=true;
+  await assert.rejects(surface.prepare(proposal,27,options),error=>error===rejection);
+  assert.equal(attempts,4,'a repeated rejection for the same peer must stop the recapture');
+  await assert.rejects(surface.prepare(proposal,27,{minSequence:7}),error=>error===rejection);
+  assert.equal(attempts,5);
+  livePeer=peer;
+  surface.publish(10);
+  const controller=new AbortController(),cancelled=surface.prepare(proposal,27,{...options,signal:controller.signal});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(surface.waiting(),1);
+  controller.abort();
+  await assert.rejects(cancelled,{name:'AbortError'});
+  assert.equal(attempts,6);
+  assert.equal(surface.waiting(),0);
+ }finally{surface.close();}
+});
+
 function surfaceControl({getRig,getBoundary,prepare,readiness}){
  const source=readFileSync(new URL('../src/rendering/webgpu-world-surface.js',import.meta.url),'utf8');
  const slice=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));

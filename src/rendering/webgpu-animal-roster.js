@@ -81,7 +81,11 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   }
   return false;
  }
- function nativeCropReference(){
+ function nativeCropReference(actorId=null,{prepared=false}={}){
+  if(actorId!==null){
+   const proof=entries.get('animal-'+actorId)?.cropOwner?.proof;
+   return (prepared?proof?.preparedReference:proof?.reference)??null;
+  }
   // Single-actor consumers must not mistake another animal's grant for theirs.
   let reference=null;
   for(const {cropOwner} of entries.values()){
