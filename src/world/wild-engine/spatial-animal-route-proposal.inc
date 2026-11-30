@@ -9,6 +9,15 @@ static bool animalRouteDestinationCurrent(const IntentState& s,const ActiveInten
    target->second.x==q.targetX&&target->second.z==q.targetZ&&center!=s.targets.end()&&center->second.active&&
    center->second.x==q.centerX&&center->second.z==q.centerZ;
 }
+static bool committedWaveStrikeLostCenter(const IntentState& s,const ActiveIntent& intent,const NativeAnimalRouteRequest& q){
+ if(!q.attackCenter||q.target!=q.center||q.target!=intent.target||q.actor!=intent.actor||
+    intent.lease||!intent.tacticalPending||intent.state!=PlanningState::ActionActive||
+    !intent.animalStrike||intent.animalStrike->source().get()!=&q||!liveAnimalWaveBody(s,q.actor,q.body))return false;
+ const auto center=s.targets.find(q.center);
+ return center!=s.targets.end()&&center->second.kind==4&&center->second.damageKnown&&
+   (center->second.status==1||center->second.status==2)&&center->second.x==q.targetX&&center->second.z==q.targetZ&&
+   q.targetX==q.centerX&&q.targetZ==q.centerZ;
+}
 static bool animalRouteRequestCurrent(const IntentState& s,const ActiveIntent& intent,bool requireShield=true){
  const auto& q=intent.animalRouteRequest;SpatialBodyView body;
  if(!q||!intent.animal||intent.home||intent.task||!intent.requiresResources||intent.state!=PlanningState::AwaitingResources||intent.slot>=s.routeSlots.size())return false;
@@ -545,7 +554,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_crop_state(double actor){
  const auto binding=route.animalRouteBinding;
  const auto source=intent.animalRouteRequest?intent.animalRouteRequest:binding?binding->source:nullptr;
  if(!source)return 0;
- if(!animalRouteDestinationCurrent(s,intent,*source)||source->actor!=intent.actor||source->target!=intent.target||
+ if((!animalRouteDestinationCurrent(s,intent,*source)&&!committedWaveStrikeLostCenter(s,intent,*source))||
+    source->actor!=intent.actor||source->target!=intent.target||
     !route.active||route.actor!=intent.actor||route.generation!=intent.generation)return -1;
  const int mode=intent.animalRouteRequest?1:intent.animalStrike?3:2;
  SpatialBodyView body;if(!spatialReadBody(source->body,body)||body.kind!=1||body.flags!=1||body.r!=source->radius)return -1;

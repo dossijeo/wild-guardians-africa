@@ -1496,7 +1496,7 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   la recarga presentó el cuerpo 4 a edad cero en el cuadro 130 y la ruina
   en el 133 con cuatro retiradas activas. Tras las cuatro salidas, el
   cuadro 316 quedó sin enlaces de animal y Draw drenó. Quedan el arranque
-  desde el nacimiento y el ataque que sigue en curso.
+  desde el nacimiento y el golpe que alcanza el subpaso de la ruina.
   En la recarga de 453 HP, el permiso del animal que espera en su punto de
   nacimiento sigue vigente al caer el centro. WASM conserva también el
   cuerpo de la retirada que predice un cruce con la aproximación detenida.
@@ -1506,6 +1506,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
   las siete salidas. El cuadro final 486 quedó sin enlaces y Draw drenó.
+  Otra recarga de la oleada de 453 HP conserva dos golpes adquiridos sobre
+  el mismo centro. El golpe que todavía corre al caer el centro mantiene
+  su reloj hasta el fallo confirmado. Draw conserva el cuerpo y Game
+  consume una sola carga de ataque, sin otro cambio de HP. El control CPU
+  acredita una sola ruina y confirma las cinco salidas del guardado.
+  NVIDIA confirmó el fallo, la retirada a edad cero sobre el mismo
+  cuerpo y el cuadro de ruina. El arnés terminó con cuatro salidas y
+  el quinto cuerpo todavía avanzando.
   La ruina puede conservar cuatro retiradas adquiridas y dos solicitudes
   pendientes en el mismo subpaso. El control CPU, con los relevos previos
   del prototipo, muestra la ruina y las ocho salidas. Draw veta la omisión

@@ -3,6 +3,67 @@
   "fixture": "tests/fixtures/sabana712-d6-native-multi-reservation.json.gz",
   "fixtureSHA256": "fb2fc1dd416086539159976f3d2d791d70a66112d5f24f9a01deb01311dc439d",
   "test": "tests/native-animal-finished-strikes.test.mjs",
+  "sharedCenterOverlappingStrikes": {
+    "integrationBase": "caef0fb9ded17661d16fff2097976acf9813e8fe",
+    "fixture": "tests/fixtures/sabana712-d6-center-overlapping-strikes.json.gz",
+    "fixtureSha256": "fcb16983eb03d326097019ec94ab4bab97f9f192dc927e6fa3a2b05a8249ac51",
+    "savedAt": 212.12000000001697,
+    "scope": "A valid public checkpoint with two concurrently acquired center strikes. The diagnostic birth gate and a held READY create the initial ordering. Reload uses production admission with the deterministic Draw host.",
+    "test": "tests/native-animal-crop-cohort-control.test.mjs",
+    "previousWasm": {
+      "error": "Native crop route lost its reserved source",
+      "tapSha256": "0127e7a9bc89a82d5bcaf9335047a43d1e4c585055b8fc44346a87ea2f673dae"
+    },
+    "coldWasm": {
+      "attackThatStartsCollapse": {"actor": 69, "attackId": 195, "beforeHp": 138, "afterHp": 117},
+      "outstandingAttack": {"actor": 68, "attackId": 196, "body": 3, "result": "AnimalLogicalMiss", "quotaBefore": 1, "quotaAfter": 0},
+      "presentedOutstandingStrikeDuringCollapse": true,
+      "rejectsChangedAttackAndOrigin": true,
+      "completedDepartures": 5,
+      "ruins": 1,
+      "finalAnimalBindings": 0,
+      "tapSha256": "8199b7a947287438ee4e1d192079664f5ca725d8408e9cbd386cc9b4fc573188"
+    },
+    "canonicalRegression": {
+      "passed": 8,
+      "failed": 0,
+      "nameFiltered": 23,
+      "tapSha256": "f0b460d832ae886d9fe8fc3497a08a59ea5ed86d6b38f59ff20773fc2d7770df"
+    },
+    "nvidiaPartial": {
+      "receiptSha256": "d360e8c3441c7f0ab9c57f0191cc18ee7f70ff5760fa44bb61fb9f586f7c421e",
+      "schedulerStepSeconds": 0.02,
+      "hit": {"actor": 69, "attackId": 195, "at": 215.26000000001858, "afterHp": 117},
+      "miss": {"actor": 68, "attackId": 196, "at": 215.3200000000186, "body": 3, "quotaAfter": 0},
+      "firstRetreat": {"frame": 180, "ticket": 9, "body": 3, "age": 0},
+      "ruin": {"frame": 184, "at": 218.46000000002022},
+      "departures": [70, 68, 65, 69],
+      "lastElapsed": 278.2200000000192,
+      "lastRetreat": {"actor": 67, "body": 2, "plannedEnd": 325.02023907666694},
+      "scope": "The browser observed both attack outcomes and submitted the retreat and the ruin. The harness reached its wall-time limit with the last retreat still executing. No frame from the narrow interval between hit and miss was captured. The final absence and drain were not reached.",
+      "errors": [],
+      "hostFailed": false,
+      "gpuErrors": 0
+    },
+    "controlledBirth": {
+      "initialCenterHp": 453,
+      "baselineReceiptSha256": "f49d16ce97262ee4799c55e545fac80f270eac8c2ffc8d6c14427b3293be8edd",
+      "candidateReceiptSha256": "a83174ce27485ab51253b130c28e007042df81862809ae8b2fa61917ccdb803e",
+      "scope": "Private birth gate plus delayed preparation. Draw uses a deterministic queue. The candidate completed the opposite ordering, with animal 68 hitting and animal 69 missing with quota remaining.",
+      "completedDepartures": 8
+    },
+    "strikeSpanningRuin": {
+      "scope": "Controlled variation of saved clip and remaining time. The acquired strike is drawn at the start of collapse and is still active at the intended polygon removal. The engine refuses to prepare that mixed ruin.",
+      "lastPublication": 215.44000000001867,
+      "strikeEndTime": 215.80833333210853,
+      "error": "Center ruin requires an acquired animal route",
+      "receiptSha256": "e5c92ded53411b3b230d08ae06ebb0f53615b5b15343929c8e47f96d83b661c3"
+    },
+    "builds": {
+      "standalone": "710b4008df6e155d1001e1ac36bfdd8b8183704fea026afe7b9a688dee549c29",
+      "pthreadWasm": "ebad2fc6d491287bf4228b099ab1e1a91989b8f148a8c1ea4f7d6f30eaf14b23"
+    }
+  },
   "sharedCenterRetreatConflict": {
     "integrationBase": "e18ee379cbc939bbe11d432add13a649226a98c7",
     "fixture": "tests/fixtures/sabana712-d6-center-retreat-conflict.json.gz",

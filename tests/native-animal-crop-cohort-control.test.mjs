@@ -9,7 +9,7 @@ import {gunzipSync} from 'node:zlib';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from '../src/simulation/native-crop-wave-checkpoint.js';
-import {nativeWaveApproachRetirement,savedRaidStrike} from '../src/simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,nativeWaveApproachRetirement,savedRaidStrike} from '../src/simulation/raids.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {createNativeRouteControl} from '../src/rendering/native-route-control.js';
@@ -251,6 +251,76 @@ test('a wave collapse preserves an outstanding swing and abandons an approach wi
     assert.equal(events.filter(row=>row.type==='RaidEnded').length,1);
     assert.equal(game.raid,null);
     assert.equal(game.structures[0].status,'ruined');
+  }finally{await run.close();}
+});
+
+test('two saved center strikes keep the second Draw clock until its single miss',async()=>{
+  const disk=gunzipSync(read('tests/fixtures/sabana712-d6-center-overlapping-strikes.json.gz')).toString();
+  const state=deserialize(disk),options=savedNativeAuthorityOptions(disk);
+  const run=await nativeProductionAuthority(state,{...options,drawCropCohort:true});
+  const attack=(id,game=state)=>game.raid.animals.find(animal=>animal.id==='animal-'+id);
+  const outstanding=attack(68),first=attack(69);
+  const strikeRecord=id=>run.records.find(row=>row.committed&&row.kind==='animal-crop-strike'&&row.acquiredReference?.actorId===id);
+  const events=[],gone=[];
+  let collapse,miss,game=state;
+  try{
+    await untilProduction(run,()=>strikeRecord(68)&&strikeRecord(69));
+    const second=strikeRecord(68).cropBinding;
+    const r=second.reference;
+    assert.equal(second.attackId,Number(outstanding.attackId.slice(7)));
+    assert.equal(strikeRecord(69).cropBinding.attackId,Number(first.attackId.slice(7)));
+    assert(strikeRecord(69).acquiredReference.endTime<r.endTime);
+    for(let i=0;i<620&&game.raid;i++){
+      const command={kind:'advance',seconds:miss ? .10 : .02,steps:miss?2:1,nightFastForward:false};
+      const result=await withDraw(run,run.command(command));
+      game=JSON.parse(result.snapshot);
+      events.push(...result.events);
+      gone.push(...result.presentationJournal.filter(row=>row.kind==='animalGone'));
+      const hit=result.events.find(row=>row.type==='StructureHit');
+      if(hit){
+        assert.equal(collapse,undefined);
+        collapse=hit;
+        assert.deepEqual([hit.animalId,hit.structureHit.previousHp,hit.structureHit.hp],['animal-69',138,117]);
+        const stillSwinging=attack(68,game);
+        assert.equal(game.structures[0].status,'collapsing');
+        assert.deepEqual([stillSwinging.status,stillSwinging.attackId,stillSwinging.hitsRemaining,stillSwinging.x,
+          stillSwinging.z,stillSwinging.heading,stillSwinging.motionPhase],
+          ['attacking',outstanding.attackId,outstanding.hitsRemaining,r.x,r.z,r.yaw,r.phase]);
+        assert(nativeAnimalCropPublicationMatches(game,second));
+        assert.equal(nativeAnimalCropPublicationMatches(game,{...second,attackId:second.attackId+1}),false);
+        assert.equal(nativeAnimalCropPublicationMatches(game,{...second,reference:{...r,x:r.x+.25}}),false);
+        await withDraw(run,run.drawCropCohort());
+        const frame=run.host.inspect().nativeRouteFrame;
+        const active=frame.bindings.filter(row=>row.nativeAnimalCrop?.kind===27);
+        assert.equal(active.length,1);
+        assert.equal(active[0].nativeAnimalCrop.actorId,68);
+        assert.equal(active[0].nativeAnimalCrop.bodyId,r.bodyId);
+        assert.deepEqual(active[0].nativeAnimalCrop,second.preparedReference);
+        assert.equal(active[0].executionEpoch,r.worldBoundary.effectiveTime);
+        assert(active[0].relativeTime>0);
+      }
+      miss??=result.events.find(row=>row.type==='AnimalLogicalMiss'&&row.attackId===outstanding.attackId);
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      await run.present();
+      assert.deepEqual(run.faults,[]);
+    }
+    assert(collapse&&miss);
+    assert.equal(miss.targetId,'structure-2');
+    assert(miss.simulationTime>=r.endTime&&miss.simulationTime-r.endTime<.020000001);
+    assert.deepEqual(events.filter(row=>row.attackId===outstanding.attackId&&row.type.startsWith('AnimalLogical')),[miss]);
+    const retreat=events.find(row=>row.type==='AnimalRetreating'&&row.targetId===outstanding.id);
+    assert.equal(retreat.hitsRemaining,outstanding.hitsRemaining-1);
+    assert(retreat.simulationTime>miss.simulationTime);
+    const successor=run.records.find(row=>row.committed&&row.acquiredReference?.actorId===68&&row.acquiredReference.purpose==='retreat');
+    assert.equal(successor.acquiredReference.bodyId,r.bodyId);
+    assert.deepEqual(['x','z','yaw','phase'].map(key=>successor.acquiredReference[key]),['x','z','yaw','phase'].map(key=>r[key]));
+    assert.equal(events.filter(row=>row.type==='StructureHit').length,1);
+    assert.equal(events.filter(row=>row.type==='StructureRuined').length,1);
+    assert.deepEqual(gone.map(row=>row.actorId).sort(),state.raid.animals.filter(row=>row.status!=='gone').map(row=>row.id).sort());
+    assert.equal(game.raid,null);
+    await withDraw(run,run.drawCropCohort());
+    assert.deepEqual(run.host.inspect().nativeRouteFrame.bindings,[]);
+    assert.deepEqual(run.errors,[]);
   }finally{await run.close();}
 });
 

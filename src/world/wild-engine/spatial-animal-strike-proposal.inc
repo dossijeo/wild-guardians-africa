@@ -51,9 +51,10 @@ EMSCRIPTEN_KEEPALIVE int nav_center_flight_strike_ready(double actor,double sess
 }
 static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent& intent,bool acquired){
  const auto& restored=intent.restoredAnimalStrike;
- if(!restored||!intent.animal||!intent.lease||intent.generation||
+ if(!restored||!intent.animal||intent.generation||
     intent.state!=(acquired?PlanningState::ActionActive:PlanningState::AwaitingResources))return false;
  const auto& q=*restored->source;
+ if(!intent.lease&&(!acquired||!committedWaveStrikeLostCenter(s,intent,q)))return false;
  const auto target=s.targets.find(q.target),center=s.targets.find(q.center);
  SpatialBodyView body;
  return q.actor==intent.actor&&q.target==intent.target&&q.sequence==intent.resourceRequestSequence&&
