@@ -70,11 +70,16 @@ function packNativeMotion(support,presentation,actorId,identity,originYaw=presen
   if(!data.subarray(offset,offset+NATIVE_ROUTE_GPU_WIDTH).every(Number.isFinite))throw TypeError('Native route intervals cannot be represented on GPU');
   if(row>0){
    const previousOffset=offset-NATIVE_ROUTE_GPU_WIDTH,previousAge=data[previousOffset];
-   // Two interior cuts can round up to the same age at the same packed pose.
-   // The upper-bound lookup selects their last row, preserving right continuity.
-   if(age<previousAge||age===previousAge&&age!==duration&&(data[offset+1]!==data[previousOffset+1]||
-      data[offset+2]!==data[previousOffset+2]||data[offset+3]!==data[previousOffset+3]))
-    throw TypeError('Native route intervals cannot be represented on GPU');
+   if(age<previousAge)throw TypeError('Native route intervals cannot be represented on GPU');
+   if(age===previousAge&&age!==duration&&(data[offset+1]!==data[previousOffset+1]||
+      data[offset+2]!==data[previousOffset+2]||data[offset+3]!==data[previousOffset+3])){
+    // Keep both sides of a terrain crossing that round up to the same age.
+    // The upper-bound lookup skips the interval, so require the native speed
+    // limit and the confirmed terrain height tolerance on the omitted span.
+    const {t0,t1,x0,y0,z0,x1,y1,z1}=segments[row-1];
+    if(Math.hypot(x1-x0,z1-z0)>data[previousOffset+16]*(t1-t0)+1e-8||Math.abs(y1-y0)>.0001)
+     throw TypeError('Native route intervals cannot be represented on GPU');
+   }
   }
  }
  for(let i=0;i<segments.length;i++){

@@ -1726,6 +1726,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   disponibles y sin programas de movimiento adquiridos. El mismo cuerpo
   adquirió Retreat a edad cero tras la espera. Draw presentó la ausencia
   al terminar la incursión y ambos consumidores drenaron.
+  En una pasada continua NVIDIA, una ruta de la primera oleada agotó la
+  representación de sus intervalos en la textura. Otra planificación válida
+  llegó a `RaidEnded` con 17 salidas y 70 golpes. El arnés se detuvo después
+  del último evento, antes de comprobar ausencia y drenaje. El control con
+  WASM reproduce el mismo rechazo cuando dos cruces de triángulo distintos
+  comparten una edad Float32. La tabla conserva los dos extremos y el veto
+  a desplazamientos que excedan la velocidad nativa o la tolerancia de altura.
+  Falta el cierre físico de la pasada con ese cambio.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó

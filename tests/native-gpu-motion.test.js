@@ -81,6 +81,51 @@ test('a terminal terrain crossing within one Float32 clock step keeps the exact 
  }finally{f.close();}
 });
 
+test('coincident packed ages preserve the two sides of an interior terrain crossing',()=>{
+ const f=fixture();
+ try{
+  f.session.actorSectorRevision({worker:true});
+  const origin=f.point(-6,0),corner={x:Math.round(f.point(0,0).x),z:Math.round(f.point(0,0).z)};
+  const diagonalStart={x:corner.x-.25,z:corner.z-.25};
+  // Move one Float32 step off the corner so the three crossings have distinct times.
+  const end={x:corner.x+.25,z:corner.z+.2500000298023224};
+  const points=[diagonalStart,end];
+  const ptr=f.w.nav_intent_attack_route_input_ptr(points.length);
+  new Float32Array(f.w.memory.buffer,ptr,points.length*2).set(points.flatMap(p=>[p.x,p.z]));
+  assert.equal(f.w.nav_intent_restore_home(900011,origin.x,origin.z,end.x,end.z,points.length),1);
+  const native=f.bridge.intentChanges().at(-1).routeHandle;
+  const prepared=f.bridge.prepareNativeRouteMotion(native,{radius:.28});
+  assert.equal(prepared.status,'prepared');
+  const packet=f.bridge.captureNativeRoutePresentation(prepared.routeHandle);
+  const support=f.terrain.prepareNativeRoute(packet,{terrainManifest:f.manifest});
+  const {segments}=support.actor;
+  const crossing=segments.findIndex((part,i)=>i>0&&
+   ceilFloat32(part.t0-packet.startTime)===ceilFloat32(segments[i-1].t0-packet.startTime)&&
+   Math.fround(part.z0)!==Math.fround(segments[i-1].z0));
+  assert(crossing>0);
+
+  const table=prepareNativeRouteGpuTable(support),age=ceilFloat32(segments[crossing].t0-packet.startTime);
+  assert.equal(table.count,segments.length+1);
+  assert(age>0&&age<table.duration);
+  assert.equal(table.data[(crossing-1)*gpuWidth],age);
+  assert.equal(table.data[crossing*gpuWidth],age);
+  assert.notEqual(table.data[(crossing-1)*gpuWidth+3],table.data[crossing*gpuWidth+3]);
+  for(const at of [segments[crossing].t0-.001,segments[crossing].t0+.001]){
+   const sample=sampleNativeRouteGpuTable(table,at),expected=f.bridge.sampleNativeRoute(prepared.routeHandle,at);
+   assert(Math.hypot(sample.x-expected.x,sample.z-expected.z)<.00001);
+   assert(Math.abs(sample.y-f.residency.surface(sample.x,sample.z))<.000003);
+   assert.equal(sample.arrived,0);
+  }
+  const final=sampleNativeRouteGpuTable(table,nativeClockResourceEnd(packet.startTime,packet.endTime));
+  assert.deepEqual([final.x,final.z,final.arrived],[Math.fround(end.x),Math.fround(end.z),1]);
+
+  const vertical=segments.slice(),left=vertical[crossing-1],right=vertical[crossing];
+  vertical[crossing-1]={...left,y1:left.y1+1};
+  vertical[crossing]={...right,y0:right.y0+1};
+  assert.throws(()=>prepareNativeRouteGpuTable({...support,actor:{...support.actor,segments:vertical}}),/represented on GPU/);
+ }finally{f.close();}
+});
+
 test('native and historical paths share exclusive material ownership and restore the original graph',()=>{
  const f=fixture(),material=new MeshBasicNodeMaterial(),historical=createConfirmedGpuMotion({actorId:'other',clock:uniform(0)});try{const native=createNativeGpuMotion({actorId:'worker-900011',support:f.support}),previous=material.positionNode;try{native.bind(material);assert.throws(()=>historical.bind(material),/already owned/);native.unbind(material);assert.equal(material.positionNode,previous);historical.bind(material);assert.throws(()=>native.bind(material),/already owned/);historical.unbind(material);native.bind(material);native.dispose();assert.equal(material.positionNode,previous);assert.throws(()=>native.bind(material),/disposed/);}finally{native.dispose();}}finally{historical.dispose();material.dispose();f.close();}
 });

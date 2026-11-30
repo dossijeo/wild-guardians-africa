@@ -641,6 +641,29 @@
         "receiptSha256": "be2169663798eee34c2b1773dcf02e428f49719516715d9e5ec9653abe4cc8ad",
         "staleFrameRejectionSha256": "ec9e99bc5b9b4cba2dc55d1b017fd013e178ec9f906e3eaec7d4ce2ca27b509d"
       },
+      "day35ContinuousNvidiaBaseline": {
+        "scope": "Edge and NVIDIA Turing from the public checkpoint before the first birth. One load from Continue and no reload between the two planned waves.",
+        "firstAttempt": {
+          "elapsed": 4071.1079999990707, "confirmedSequence": 10347, "departures": 10,
+          "error": "Native route intervals cannot be represented on GPU",
+          "receiptSha256": "dc5353f86d7f5829a015c9d93884ff24e26ed4684244a35281f495b7a1c585fb"
+        },
+        "instrumentedRepeat": {
+          "births": [3600.009999997357,4119.29799999967], "departures": 17, "logicalHits": 70,
+          "initialAgeBindings": 159, "rhinoBody": 17, "rhinoFirstRouteFrame": 864, "rhinoRetreatFrame": 1030,
+          "raidEndedAt": 4204.748000001535, "centerHp": 600,
+          "receiptSha256": "fac17accfda86653730003065a3f4d8fadca0cbc094fefda82aee25210a6361d",
+          "limit": "The numerical rejection did not recur in this schedule. The harness compared the last departure's enclosing publication time with the birth event's simulation time. Its assertion stopped the final absence and drain checks after Game ended the raid."
+        }
+      },
+      "interiorTerrainKnotPacking": {
+        "scope": "Deterministic control with Game's actual WASM route, canonical ground triangles, production table packing and the picking decoder. The diagnostic establishes a cause of the same rejection, but the original NVIDIA payload was not recorded.",
+        "sharedPackedAge": 5.483117580413818, "secondsBetweenCrossings": 9.75621361476442e-9,
+        "baselineRejected": true, "nativeSpeedAndHeightChecksRetained": true, "preservesEveryKnot": true,
+        "packingTests": {"passed": 123, "failed": 0, "sha256": "d3d7297efd93ab010f16db796badddce69c67c72379e6b47681c66d4ed6138ab"},
+        "productWebGpuBuild": "passed",
+        "limit": "The controlled input demonstrates the representation and preserves the negative cases for movement and height. Complete physical validation of this change remains open."
+      },
       "day35Nvidia": {
         "scope": "Public intermission save through Continue with the camera view persisted by the authority. This view chooses a supported entrance and immediately leases the first approach.",
         "adapter": {"vendor": "nvidia", "architecture": "turing"},
