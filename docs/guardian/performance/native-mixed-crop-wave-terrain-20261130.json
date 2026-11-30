@@ -112,6 +112,24 @@
       "browserErrors": 0,
       "rawReceiptSha256": "1779c87f34c422af8fd393cbf2e4d37641331f9f8703e68ceeca19cc335cbe8d"
     },
-    "limit": "The physical test ended at the first draw of the reacquired route. Terminal Draw replacement for this exact waiting cut, the earlier action-source ordering and ordinary mixed-wave activation remain open."
+    "limit": "The physical test ended at the first draw of the reacquired route. Physical Draw replacement, the earlier action-source ordering and ordinary mixed-wave activation remain open."
+  },
+  "terminalDrawAfterCropLoss": {
+    "scope": "Game, WASM and production ports with a deterministic GPU queue. The control deliberately destroyed the moving actor's leased crop before Game reconciled it.",
+    "withAcquiredPeer": {
+      "cut": 0.40000000000000013,
+      "preservedActor": "animal-64",
+      "preservedBody": 2,
+      "boundPeersInReplacement": 1,
+      "firstAdvanceAfterReplacement": 0.5000000000000002,
+      "receiptSha256": "1882baca8352bdbc838a43aee1582bc5aadffaf1b39962c2762f884a234bc8a6"
+    },
+    "beforePeerAcquisition": {
+      "cut": 0.30000000000000004,
+      "terminalCallbacksSettled": true,
+      "previouslyAcquiredActor": "animal-64",
+      "open": "The authority offers no recovery source after the only acquired route is revoked, with other requests still pending.",
+      "receiptSha256": "cc0a07ec72f99961e7253eca37943fdf2019355c7424ab838cc5fa0988dbae76"
+    }
   }
 }

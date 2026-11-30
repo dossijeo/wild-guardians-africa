@@ -1608,9 +1608,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   pose, fase y cuota, y NVIDIA dibujó la ruta a `plant-17` con el mismo
   cuerpo 2 y edad cero en el cuadro 423. La sesión drenó. El Host
   determinista también aceptó la pérdida de un segundo cultivo tras
-  recargar. Quedan abiertas la recuperación de una pérdida terminal
-  de Draw en esta espera, la discrepancia de autoridad a t91,90 y
-  la activación ordinaria de la oleada mixta.
+  recargar. Al perder Draw a t0,40 con otro animal ya en marcha, un
+  sustituto determinista presentó ese enlace y permitió avanzar hasta
+  t0,50 con el cuerpo 2 aún en la misma pose. A t0,30, entre la
+  revocación de la única ruta y el siguiente GO, la autoridad válida
+  aún carece de una oferta de recuperación. Quedan abiertas esa
+  frontera, la comprobación física del sustituto, la discrepancia de
+  autoridad a t91,90 y la activación ordinaria de la oleada mixta.
   [Recibo acotado](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
