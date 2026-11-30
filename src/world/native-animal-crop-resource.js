@@ -131,7 +131,7 @@ export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,
     waiting!==undefined&&(!cold||!Array.isArray(waiting?.bodies)||waiting.bodies.length===0)||
     raidSpawnSequence!==undefined&&(!cold||!id(raidSpawnSequence)||waiting!==undefined)||
     !id(nativeSession)||!Array.isArray(requests)||(!id(sequence)&&!(waiting&&requests.length===0&&sequence===0))||
-    requests.length<(waiting?0:cold||hasWaitingMembers?1:2)||requests.length+(waiting?.bodies.length??0)>64)
+    requests.length<(waiting?0:cold||hasWaitingMembers||liveWave?1:2)||requests.length+(waiting?.bodies.length??0)>64)
    throw TypeError('Invalid pending crop cohort');
  const actors=new Set(),bodies=new Set(),targets=new Set(),sources=new Set(),attacks=new Set();
  const copies=[];

@@ -1,4 +1,4 @@
-import {nativeCropRouteSubject,nativeRetreatSubject,nativeShelteredSavannaCropWave,savedRaidStrike} from './raids.js';
+import {nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredSavannaCropWave,savedRaidStrike} from './raids.js';
 
 const actorId=id=>typeof id==='string'&&/^animal-[1-9]\d*$/.test(id)&&Number.isSafeInteger(Number(id.slice(7)));
 const endsAt=(path,point)=>Array.isArray(path)&&path.length>0&&path.length<=4096&&
@@ -7,14 +7,16 @@ const endsAt=(path,point)=>Array.isArray(path)&&path.length>0&&path.length<=4096
 const eventSequence=id=>typeof id==='string'&&/^event-[1-9]\d*$/.test(id)&&Number.isSafeInteger(Number(id.slice(6)))?Number(id.slice(6)):null;
 
 export function savedNativeWaveBirth(state){
- const raid=state.raid;
- if(!raid||!Array.isArray(raid.animals))return null;
- const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===raid?.id);
+ const raid=state.raid,animals=nativePressureWaveMembers(raid);
+ if(!animals)return null;
+ const index=raid.waveIndex??0;
+ const spawn=state.events.findLast(event=>event.type===(index?'RaidWaveSpawned':'RaidSpawned')&&
+  event.raidFacts?.id===raid.id&&(event.raidFacts.waveIndex??0)===index);
  const sequence=eventSequence(spawn?.id),members=spawn?.raidFacts.actors;
  if(!sequence||sequence>=state.sequence||!Number.isFinite(spawn.simulationTime)||spawn.simulationTime<0||spawn.simulationTime>state.elapsed||
-    !Array.isArray(members)||members.length!==raid.animals.length||new Set(members.map(row=>row?.id)).size!==members.length)return null;
+    !Array.isArray(members)||members.length!==animals.length||new Set(members.map(row=>row?.id)).size!==members.length)return null;
  const byId=new Map(members.map(row=>[row?.id,row]));
- for(const animal of raid.animals){
+ for(const animal of animals){
   const source=byId.get(animal.id);
   if(!source||source.species!==animal.species||!Number.isSafeInteger(source.hitsRemaining)||!Number.isSafeInteger(animal.hitsRemaining)||
      animal.hitsRemaining<0||source.hitsRemaining<animal.hitsRemaining||
@@ -52,6 +54,12 @@ export function savedNativeWaveWait(state,animal){
 export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set()){
  if(!nativeShelteredSavannaCropWave(state)||!Number.isFinite(state.elapsed)||state.elapsed<0)return null;
  const {raid}=state,actors=[],ids=new Set(),targets=new Set(),attacks=new Set();
+ if(raid.pendingWavePlan){
+  const lastActorId=raid.animals.at(-1).id;
+  return !pendingRetreats.size&&actorId(lastActorId)&&nativeShelteredPendingPressureWave(state)?{
+   version:3,raidId:raid.id,at:state.elapsed,actors:[],nextWaveIndex:raid.pendingWavePlan.index,lastActorId
+  }:null;
+ }
  const centerCollapsed=state.structures[0].status!=='intact';
  if(pendingRetreats.size&&!centerCollapsed)return null;
  if(typeof raid.id!=='string'||!raid.id||raid.animals.length>64)return null;
@@ -93,13 +101,15 @@ export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set()){
 }
 
 export function validateNativeCropWaveCheckpoint(value,state=null){
- const {version,raidId,at,actors,pendingRetreats}=value??{};
- if(![1,2].includes(version)||typeof raidId!=='string'||!raidId||!Number.isFinite(at)||at<0||
-    !Array.isArray(actors)||!actors.length||actors.length>64||new Set(actors.map(row=>row?.id)).size!==actors.length||
+ const {version,raidId,at,actors,pendingRetreats,nextWaveIndex,lastActorId}=value??{};
+ if(![1,2,3].includes(version)||typeof raidId!=='string'||!raidId||!Number.isFinite(at)||at<0||
+    !Array.isArray(actors)||(version===3?actors.length!==0:!actors.length)||actors.length>64||new Set(actors.map(row=>row?.id)).size!==actors.length||
     actors.some(row=>!actorId(row?.id)||
       !['approach','strike','retreat','waiting'].includes(row.mode)||(row.mode==='strike'?
        !Number.isSafeInteger(row.attackId)||row.attackId<=0:row.attackId!==undefined)))
   throw TypeError('Invalid native crop wave checkpoint');
+ if(version===3?(!Number.isSafeInteger(nextWaveIndex)||nextWaveIndex<1||!actorId(lastActorId)):
+    nextWaveIndex!==undefined||lastActorId!==undefined)throw TypeError('Invalid native wave handoff checkpoint');
  let pending;
  if(version===2){
   if(!Array.isArray(pendingRetreats)||!pendingRetreats.length||pendingRetreats.length>actors.length)
@@ -111,7 +121,8 @@ export function validateNativeCropWaveCheckpoint(value,state=null){
  }else if(pendingRetreats!==undefined)throw TypeError('Invalid pending wave retreats');
  if(state){
   const expected=nativeCropWaveCheckpoint(state,pending);
-  if(!expected||raidId!==expected.raidId||at!==expected.at||actors.length!==expected.actors.length||
+  if(!expected||version!==expected.version||raidId!==expected.raidId||at!==expected.at||actors.length!==expected.actors.length||
+     nextWaveIndex!==expected.nextWaveIndex||lastActorId!==expected.lastActorId||
      actors.some((row,i)=>row.id!==expected.actors[i].id||row.mode!==expected.actors[i].mode||row.attackId!==expected.actors[i].attackId))
    throw Error('Native crop wave checkpoint has another source');
  }

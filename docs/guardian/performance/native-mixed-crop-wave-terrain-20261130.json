@@ -422,7 +422,27 @@
       "fault": "Native task game cohort contains an unsupported mover",
       "receiptSha256": "45d8cf9248421fdf644e97bd780fec9de83f986fe30b9d00b96d0b267a4a9844"
     },
-    "open": "The next live wave needs a new birth owner in the same raid. The public save at the no-body boundary and the single-member admission remain unqualified."
+    "day38Handoff": {
+      "scope": "Sabana 712, a planned wave of 16 and one later warthog. The center remains operational. The two public saves were captured with the last first-wave retreat running and with the next plan pending after all bodies had left. NVIDIA used Continue and the ordinary native profile for both.",
+      "cpu": {
+        "continuous": {"births": 2, "departures": 17, "acquisitions": 164, "hits": 73, "raidEndedAt": 3872.7199999983163, "sha256": "e15dbec949be1746726f5c0ace3114ff41fa19cfa0ad66f61457a1f29d21867c"},
+        "retreatInProgress": {"departures": 2, "acquisitions": 10, "raidEndedAt": 3873.0199999983497, "sha256": "baf75c20fead468b3e1aa04ef3f09c42503cc5fb5120363986ca679783de1635"},
+        "emptyRegistry": {"departures": 1, "acquisitions": 9, "raidEndedAt": 3872.869999998317, "sha256": "61d4667487525176769b68f4e65ed276d6b5378e9c4d017a753baa553c6a8e59"},
+        "focusedPassed": 2
+      },
+      "nvidia": {
+        "retreatInProgress": {"oldActor": "animal-5387", "oldBody": 1, "newActor": "animal-5393", "newBody": 2, "birthAt": 3741.969999997873, "acquisitionsAtZeroAge": 10, "hits": 4, "absenceFrame": 264, "raidEndedAt": 3803.839999998098, "sha256": "e443b27de80e3faffa4d26b38cd05f6f0b659e083346438c3e35c69508c23aea"},
+        "emptyRegistry": {"newActor": "animal-5393", "newBody": 1, "birthAt": 3738.2999999978274, "acquisitionsAtZeroAge": 9, "hits": 4, "absenceFrame": 205, "raidEndedAt": 3806.2399999980744, "sha256": "ffa06e414e1128308675028cf65721013cd42d820f993ab028ea6dd24befd749"},
+        "bothDrained": true,
+        "gpuErrors": 0,
+        "browserErrors": 0
+      },
+      "productionBuildPassed": true,
+      "regressionControls": {"focusedPassed": 6, "centerAndRuinFailuresReproducedOnBase": 6, "base": "93eaf5f7f"},
+      "standaloneSha256": "7d643012ec0a016ed068b6a16b1f45f66afa31d37e25824720508e7a9b809452",
+      "pthreadSha256": "0c6d510df69ba03f12e84e214218a31e63ee0cd461efcf68fbb25d6377b486ac"
+    },
+    "open": "A follow-on wave after center collapse, rhino waves, replacement of Draw in the gap and integrated cadence remain unqualified."
   },
   "ordinaryCropSweep": {
     "scope": "Day 44, paid crop setup, 11 animals selected by the ordinary profile before the lion enters the pressure plan. The accepted route keeps the same body, request and crop lease.",

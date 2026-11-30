@@ -61,7 +61,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
-import {assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
+import {assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {occupiedEligibleGroup} from './raid-contention.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
@@ -201,6 +201,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      endpoint.x===Math.fround(animal.approach.x)&&endpoint.z===Math.fround(animal.approach.z);
    });
   const savedCropWave=coldCropWave||legacyCropWave?game.raid.animals:null;
+  const waitingForNextWave=coldCropWave?.version===3;
   const savedPendingRetreats=new Set(coldCropWave?.pendingRetreats);
   const savedAcquiredRetreats=coldCropWave?.actors.filter(({id})=>!savedPendingRetreats.has(id));
   let activeCropWave=savedCropWave,liveCropWaveTerrain=[];
@@ -305,14 +306,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!requested)throw Error('Saved native animal request rejected');
    }
    const publishAnimalBody=({id,x,z,radius})=>nativeBodies.publish(id,{x,z,radius,kind:1,flags:1});
-   if(coldCropWave){
+   if(coldCropWave&&!waitingForNextWave){
     const actors=new Map(savedCropWave.map(animal=>[animal.id,animal]));
     const cohort=coldCropWave.actors.map(({id,mode})=>{
      const animal=actors.get(id);
      return {animal,body:publishAnimalBody(animal),mode};
     });
     planner.declareColdAnimalWave(game,cohort);
-   }else for(const animal of savedCropWave??[]){
+   }else for(const animal of legacyCropWave?savedCropWave:[]){
     if(!planner.requestNativeAnimalCropRoute(game,animal,publishAnimalBody(animal)))
      throw Error(`Saved native crop request rejected for ${animal.id}`);
    }
@@ -550,11 +551,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function prepareShelteredRaidWave(event){
    if(!nativeWorkerLifecycle||!nativeBodies||!civilShieldPhysicsAvailable()||
-      !nativeShelteredSavannaCropWave(game)||!operational(game.structures[0])||activeCropWave===game.raid.animals||
+      !nativeShelteredSavannaCropWave(game)||!operational(game.structures[0])||
       session.core.wasm.spatial_body_count()!==0||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return;
-   const {raid}=game,{animals}=raid,facts=event.raidFacts;
+   const {raid}=game,facts=event.raidFacts,index=raid.waveIndex??0;
+   if(index>0?(event.type!=='RaidWaveSpawned'||activeCropWave!==raid.animals):
+      (event.type!=='RaidSpawned'||activeCropWave===raid.animals))return;
+   const animals=nativePressureWaveMembers(raid);
    const spawn=Number(event.id.slice(6));
-   if(!Number.isSafeInteger(spawn)||spawn<1||facts?.id!==raid.id||facts.actors?.length!==animals.length||
+   if(!Number.isSafeInteger(spawn)||spawn<1||facts?.id!==raid.id||(facts.waveIndex??0)!==index||facts.actors?.length!==animals.length||
       event.simulationTime!==game.elapsed||animals.some((animal,i)=>{
        const source=facts.actors[i];
        return animal.status!=='entering'||animal.targetId||animal.reservation||animal.path||
@@ -587,7 +591,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const required=new Set();
     for(const animal of animals)if(animal.targetId)addNativeWaveCorridor(required,animal);
     liveCropWaveTerrain=[...required];
-    activeCropWave=animals;
+    activeCropWave=raid.animals;
    }finally{
     if(!declared){
      for(const {animal} of rows)nativeBodies.remove(animal.id);
@@ -877,7 +881,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    return captureNativeRaidFlightCheckpoint(state,worker,animal,home.binding.reference.sourceRequest.raidSpawnSequence,path,gates,gateIds,null,strike);
   }
   stopSettlements=observeSettlements(game.ledger,(id,n,d)=>settlements.push({id,n,d,simulationTime:game.elapsed,eventSequence:game.sequence}));
-  stopEvents=observeGameEvents(game,event=>{if(event.type==='RaidSpawned'){prepareRaidFlightAnimal(event);prepareLiveCenterAttack(event);prepareShelteredRaidAttack(event);prepareShelteredRaidWave(event);}events.push(structuredClone(event));if(trackMicroIncome&&(event.type==='Dawn'||event.type==='CrateDelivered'))trackIncome(game,[event]);if(activeHistoricalCapture)try{activeHistoricalCapture.event(game,event,events);}catch{activeHistoricalCapture.invalidate();}});
+  stopEvents=observeGameEvents(game,event=>{if(event.type==='RaidSpawned'){prepareRaidFlightAnimal(event);prepareLiveCenterAttack(event);prepareShelteredRaidAttack(event);prepareShelteredRaidWave(event);}else if(event.type==='RaidWaveSpawned')prepareShelteredRaidWave(event);events.push(structuredClone(event));if(trackMicroIncome&&(event.type==='Dawn'||event.type==='CrateDelivered'))trackIncome(game,[event]);if(activeHistoricalCapture)try{activeHistoricalCapture.event(game,event,events);}catch{activeHistoricalCapture.invalidate();}});
   const presentationJournal=createPresentationLifecycleJournal(game,observeGameEvents);
   function spellRejection(command,kind){
    if(game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id))return null;
@@ -2989,7 +2993,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(captureNativeCheckpoint&&game.raid?.animals===activeCropWave&&civilShieldPhysicsAvailable()){
       const pendingRetreats=new Set(),centerCollapsed=game.structures[0].status!=='intact';
       const current=game.raid.animals.every(animal=>{
-        if(animal.status==='gone')return true;
+        if(animal.status==='gone')return nativeBodies.id(animal.id)===undefined&&!planner.nativeAnimalCropState(animal.id);
         const motion=planner.nativeAnimalCropState(animal.id);
         // A second save made during cold bootstrap must preserve the disk
         // cut's distinction while the acquired programs regain permissions.
@@ -2997,7 +3001,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           pendingRetreats.add(animal.id);
         return [1,2,3,5].includes(motion?.mode)||animal.status==='waiting'&&planner.nativeAnimalWaveWait(game,animal);
       });
-      if(current)cropWave=nativeCropWaveCheckpoint(snapshotState,pendingRetreats);
+      if(current&&(!game.raid.pendingWavePlan||session.core.wasm.spatial_body_count()===0))
+        cropWave=nativeCropWaveCheckpoint(snapshotState,pendingRetreats);
     }
     const workerLifecycle=captureNativeCheckpoint&&(!!raidFlight||(nativeWorkerLifecycle||refugeReturn)&&(!game.raid||restorableRaidRoute||restorableStrike||cropWave))&&game.workers.every(worker=>
       nativeMarkers.has(worker.nativeRouteAdmission)||raidFlight?.homePending&&worker.nativeRouteAdmission==='pending-raid-flight-resources'||

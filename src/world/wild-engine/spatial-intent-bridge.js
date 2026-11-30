@@ -15,7 +15,7 @@ import {nativeMotionPresentationMatches} from '../native-motion-presentation-mat
 import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
 import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
-import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit} from '../../simulation/raids.js';
+import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit} from '../../simulation/raids.js';
 import {savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
@@ -1757,13 +1757,15 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     }
     const center=state.structures[0],restored=waiting.length?{raidSpawnSequence,centerId:numericId(center.id),
       centerX:center.x,centerZ:center.z,bodies:waiting}:null;
-    if(raidSpawnSequence)liveAnimalWave={raid:state.raid,cohort:{requests:[],waiting,raidSpawnSequence}};
+    if(raidSpawnSequence)liveAnimalWave={raid:state.raid,index:state.raid.waveIndex??0,cohort:{requests:[],waiting,raidSpawnSequence}};
     coldAnimalWave={raid:state.raid,at:state.elapsed,waiting:restored,raidSpawnSequence};
   };
   const declareLiveAnimalWave=(state,rows,event,select)=>{
+    const members=nativePressureWaveMembers(state.raid),index=state.raid?.waveIndex??0;
+    const prior=liveAnimalWave?.raid===state.raid?liveAnimalWave:null;
     if(state!==owningState||!nativeShelteredSavannaCropWave(state)||animalBirthDraft||
-       liveAnimalWave?.raid===state.raid||!wasm.nav_animal_begin_wave_birth||
-       rows.length!==state.raid.animals.length||rows.some(({animal},i)=>animal!==state.raid.animals[i]))
+       prior&&(index!==prior.index+1||event<=prior.cohort.raidSpawnSequence)||!wasm.nav_animal_begin_wave_birth||
+       !members||rows.length!==members.length||rows.some(({animal},i)=>animal!==members[i]))
       throw Error('Invalid native live crop wave source');
     syncBoundaryTime();
     const sessionId=wasm.nav_intent_session();
@@ -1789,7 +1791,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       if(requests.length+waiting.length!==rows.length)throw Error('Native live wave lost its admitted bodies');
       const at=state.elapsed,cohort=copyLiveAnimalWaveBirth({version:1,requests,waiting,raidSpawnSequence:event,at},{
         authorityEpoch:epoch(),nativeSession:sessionId,sequence:wasm.nav_intent_transition_sequence(),effectiveTime:at});
-      liveAnimalWave={raid:state.raid,cohort};
+      liveAnimalWave={raid:state.raid,index,cohort};
       return true;
     }finally{
       animalBirthDraft=null;

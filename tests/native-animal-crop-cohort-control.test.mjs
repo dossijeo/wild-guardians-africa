@@ -218,6 +218,53 @@ for(const [expectedDay,title] of [
   }finally{await run.close();}
 });
 
+for(const beforeDeparture of [true,false])test(`the last native departure releases the next planned wave (retreat in progress=${beforeDeparture})`,async()=>{
+  const fixture=beforeDeparture?'sabana712-d38-before-native-wave-handoff':'sabana712-d38-native-wave-handoff';
+  const disk=gunzipSync(read(`tests/fixtures/${fixture}.json.gz`)).toString(),state=deserialize(disk);
+  const run=await nativeProductionAuthority(state,{...savedNativeAuthorityOptions(disk),emptyBeastPhysics:true,drawCropCohort:true});
+  const gone=[],declared=[],post=run.controlPort.postMessage;
+  run.controlPort.postMessage=message=>{if(message.cropWaveBirth)declared.push(message.cropWaveBirth);post(message);};
+  try{
+    if(!beforeDeparture){
+      const gap=run.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+      assert.equal(gap.saveAvailable,true);
+      assert.deepEqual(gap.nativeAuthorityCheckpoint.cropWave,{version:3,raidId:state.raid.id,at:gap.elapsed,
+        actors:[],nextWaveIndex:1,lastActorId:state.raid.animals.at(-1).id});
+      const saved=prepareWorkerCheckpoint(gap,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+      saved.state.workerNativeAuthorityCheckpoint.cropWave.nextWaveIndex++;
+      assert.throws(()=>savedNativeAuthorityOptions(serialize(saved.state)),/checkpoint has another source/);
+    }
+    let birth;
+    for(let i=0;i<240&&!birth;i++){
+      const result=await withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}),{publish:false});
+      gone.push(...result.presentationJournal.filter(e=>e.kind==='animalGone').map(e=>e.actorId));
+      birth=result.events.find(event=>event.type==='RaidWaveSpawned');
+      assert(!result.events.some(event=>event.type==='RaidEnded'||event.type==='RaidSpawned'));
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      await run.present();
+    }
+    assert(birth,'The scheduler did not publish the next birth');
+    const previous=state.raid.animals.filter(a=>a.status!=='gone');
+    assert.deepEqual(gone,previous.map(a=>a.id));
+    assert.equal(birth.raidFacts.id,state.raid.id);
+    assert.equal(birth.raidFacts.waveIndex,1);
+    assert.deepEqual(birth.raidFacts.actors.map(actor=>actor.species),['warthog']);
+    const actor=Number(birth.raidFacts.actors[0].id.slice(7));
+    const row=()=>run.records.find(record=>record.committed&&record.acquiredReference?.actorId===actor);
+    await untilProduction(run,()=>!!row(),{publish:false});
+    assert.equal(declared.length,1);
+    assert.equal(declared[0].raidSpawnSequence,Number(birth.id.slice(6)));
+    assert.deepEqual(declared[0].requests.map(request=>request.actorId),[actor]);
+    const route=row(),{nativeSubmission}=await withDraw(run,route.packet.presented,{publish:false});
+    assert.equal(nativeSubmission.assignment,route.cropBinding.assignmentSequence);
+    assert.equal(route.acquiredReference.bodyId,declared[0].requests[0].bodyId);
+    if(beforeDeparture)assert.notEqual(route.acquiredReference.bodyId,run.records.find(record=>
+      record.acquiredReference?.actorId===Number(previous[0].id.slice(7))).acquiredReference.bodyId);
+    assert.deepEqual(run.faults,[]);
+    assert.deepEqual(run.errors,[]);
+  }finally{await run.close();}
+});
+
 test('an intact center at its collapse threshold publishes no partial native census',async()=>{
   const state=liveWave();
   for(const plant of state.plants)plant.alive=false;

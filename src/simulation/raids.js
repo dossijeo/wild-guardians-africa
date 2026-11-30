@@ -380,7 +380,7 @@ export function spawnRaid(s,plan,nav,daytime=false) {
   randomInt(s,0,3);delete nav.raidEntryFailure;delete nav.raidEntryDemand;
   const animals=specs.map(({spec,radius},i)=>({id:`animal-${s.nextId++}`,species:spec.id,...entries[i],spawn:{...entries[i]},exit:{...exits[i]},radius,
     hitsRemaining:plan.actors?.[i]?.hits??(plan.introductory&&!daytime?spec.hit_budget_min:randomInt(s,spec.hit_budget_min,spec.hit_budget_max)),...(plan.actors?.[i]?.damageProfile?{damageProfile:structuredClone(plan.actors[i].damageProfile)}:{}),status:'entering',targetId:null,reservation:null,path:null,attackRemaining:0,attackId:null,hitApplied:false}));
-  if(wave){previous.animals.push(...animals);previous.waveIndex=plan.index;delete previous.pendingWavePlan;}
+  if(wave){previous.animals.push(...animals);previous.waveIndex=plan.index;delete previous.pendingWavePlan;observeWaitProgress(s);}
   else s.raid={id:`raid-${s.day}-${daytime?'day':'night'}`,animals,encounters:[],reservations:{},daytime,...(plan.pressureVersion===1?{waves:structuredClone(plan.waves),waveIndex:0,pressureFacts:structuredClone(plan.pressureFacts)}:{})};
   if(plan.introductory&&!daytime){
     const count=activeCrops(s.plants).filter(p=>p.alive).length;
@@ -946,17 +946,43 @@ export function nativeShelteredCenterActor(state,animal){
 export function nativeShelteredSavannaCropRaid(state,animal){
  return state.biome==='sabana'&&state.raid?.daytime===false&&nativeShelteredCenterActor(state,animal);
 }
+function nativeShelteredWaveSpecies(species){return ['warthog','hyena','buffalo','lion'].includes(species);}
+export function nativePressureWaveMembers(raid){
+ const {animals,waves,waveIndex}=raid??{};
+ if(!waves?.length||!animals?.length)return null;
+ if(waves.length===1)return animals.length>1&&!raid.pendingWavePlan?animals:null;
+ if(!Number.isSafeInteger(waveIndex)||waveIndex<0||waveIndex>=waves.length||
+    waves.some(wave=>!Array.isArray(wave)||!wave.length||wave.length>16||wave.some(actor=>!nativeShelteredWaveSpecies(actor?.species))))return null;
+ let total=0,first=0;
+ for(let i=0;i<waves.length;i++){
+  if(i<waveIndex)first+=waves[i].length;
+  total+=waves[i].length;
+ }
+ const wave=waves[waveIndex];
+ if(waves[0].length<2||total>64||animals.length!==first+wave.length)return null;
+ for(let i=0;i<first;i++)if(animals[i].status!=='gone')return null;
+ const current=first===0?animals:animals.slice(first);
+ return current.every((animal,i)=>animal.species===wave[i].species)?current:null;
+}
+export function nativeShelteredPendingPressureWave(state){
+ const next=eligiblePendingRaidWavePlan(state),raid=state.raid;
+ return !!next&&nativeShelteredWaveProfile(state)&&operational(state.structures[0])&&
+   next.index===raid.waveIndex+1&&next.actors.length===raid.waves[next.index]?.length&&
+   next.actors.every((entry,i)=>entry.species===raid.waves[next.index][i].species);
+}
 function nativeShelteredWaveProfile(state){
  const {raid,structures,workers,spells}=state;
  return state.biome==='sabana'&&raid?.daytime===false&&raid.pressureFacts?.introductory===false&&
-   raid.animals.length>1&&raid.waves?.length===1&&!raid.pendingWavePlan&&spells.length===0&&
+   spells.length===0&&
    structures.length===1&&structures[0].kind==='center'&&
    workers.every(w=>w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission&&!w.incapacitated&&!w.hits)&&
-   raid.animals.every(a=>['warthog','hyena','buffalo','lion'].includes(a.species)&&!a.magicDown&&
+   nativePressureWaveMembers(raid)?.every(a=>nativeShelteredWaveSpecies(a.species)&&!a.magicDown&&
      !(a.magicStunUntil>state.elapsed)&&!a.magicImpact);
 }
 function waveBirth(state,animal){
- const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
+ const index=state.raid.waveIndex??0;
+ const spawn=state.events.findLast(event=>event.type===(index?'RaidWaveSpawned':'RaidSpawned')&&
+   event.raidFacts?.id===state.raid.id&&(event.raidFacts.waveIndex??0)===index);
  if(!Array.isArray(spawn?.raidFacts.actors))return null;
  const source=spawn.raidFacts.actors.find(actor=>actor?.id===animal.id&&actor.species===animal.species&&
    actor.exit&&actor.exit.x===animal.exit?.x&&actor.exit.z===animal.exit?.z);
@@ -1106,7 +1132,7 @@ export function nativeWaveCenterCollapseImpact(state,center){
      animal.hitsRemaining>1&&activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))continue;
   const hit=nativeCenterCollapseImpact(state,animal,center,{ruined:center.status==='ruined'});
   if(hit?.attackId===animal.attackId&&
-     state.raid.animals.every(peer=>{
+     nativePressureWaveMembers(state.raid).every(peer=>{
        if(peer===animal||peer.hitsRemaining===0)return true;
        if(waveCenterApproach(state,peer,center,hit.simulationTime)||unspentWaveWaitAtSpawn(state,peer)||
           waveCenterStrike(state,peer,center)||waveCenterMiss(state,peer,center,hit))return true;
@@ -1320,7 +1346,7 @@ function nativeRetreatOwnersMatch(state,animal,native,planner){
    animal.radius===native.radius&&exit.x===native.targetX&&exit.z===native.targetZ;
 }
 export function nativeCropCohortCurrent(state,planner){
- if(state.raid?.animals.length>1)return nativeShelteredSavannaCropWave(state)&&state.raid.animals.every(animal=>animal.status==='gone'?
+ if(state.raid?.animals.length>1)return (state.raid.pendingWavePlan?nativeShelteredPendingPressureWave(state):nativeShelteredSavannaCropWave(state))&&state.raid.animals.every(animal=>animal.status==='gone'?
    !planner?.nativeAnimalCropState?.(animal.id):nativeCropActorCurrent(state,animal,planner));
  return nativeCropActorCurrent(state,state.raid?.animals[0],planner);
 }

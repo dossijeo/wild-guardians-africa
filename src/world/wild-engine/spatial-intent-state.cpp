@@ -5170,10 +5170,10 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_flight_crop(double actor,double x,doubl
   return planAttackCrop(actor,x,z,radius,cropsEligible,blockers,reserved,0,&start);
 }
 // Share the roster input with cold loading. A live birth only uses it to
-// validate new bodies belonging to the current RaidSpawned boundary.
+// validate new bodies belonging to the current wave birth boundary.
 EMSCRIPTEN_KEEPALIVE int nav_animal_begin_wave_birth(double session,double event,int count){
   auto& s=state();
-  if(session!=double(s.session)||!integer(event)||count<2||count>int(s.coldAnimalBodyInput.size()/2))return -1;
+  if(session!=double(s.session)||!integer(event)||event<=double(s.liveAnimalWaveEvent)||count<1||count>int(s.coldAnimalBodyInput.size()/2))return -1;
   if(spatial_world_biome()!=0||!s.causalClock||s.proposalOpen||s.barrierProposal.pending||
      s.worldMutationPreview||!s.gates.empty()||!s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||
      !s.animalBirthBodies.empty()||!s.liveAnimalWaveBodies.empty()||!s.animalWaveWaits.empty()||!s.coldAnimalBodies.empty()||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||

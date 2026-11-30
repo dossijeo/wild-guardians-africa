@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+El perfil ordinario de Sabana admite el relevo entre oleadas con centro operativo y civiles refugiados. En el día 38, NVIDIA recargó tanto la última retirada del primer grupo como el guardado entre oleadas. El segundo grupo adquirió su propio cuerpo, confirmó cuatro golpes y drenó después de la ausencia. [Recibos y límites](performance/native-mixed-crop-wave-terrain-20261130.json).
+
 En la oleada nocturna única de Sabana con civiles refugiados, el perfil ordinario admite al león. NVIDIA completó el día 45 desde «Continuar», con las doce retiradas, 99 adquisiciones a edad cero y ausencia antes del drenaje. En el control del este, WASM conserva el corredor de salida al rodear un cuerpo inmóvil y revalida el paso frente a las demás reservas. [Recibos de la oleada](performance/native-mixed-crop-wave-terrain-20261130.json).
 
 La sexta noche de Sabana completó en NVIDIA la oleada de cultivos desde el nacimiento, con el perfil nativo de la prueba. Game eligió los ocho objetivos y los cuerpos conservaron la pose de nacimiento mientras se retuvo el primer READY. Game confirmó 21 golpes únicos y ocho salidas. El Draw original presentó 50 adquisiciones a edad cero, dibujó la ausencia y drenó. Quedan la activación ordinaria, los cortes sin censo recuperable y la calificación de cadencia. [Control de la oleada](performance/native-multi-animal-finished-strike-20261129.json).

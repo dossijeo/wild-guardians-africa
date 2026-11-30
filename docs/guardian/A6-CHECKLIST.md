@@ -1665,8 +1665,8 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   adquisiciones a edad cero. El león conservó el cuerpo 8 en su
   primera marcha, sus golpes y su retirada. Se confirmaron 43 golpes
   únicos, las doce retiradas y `RaidEnded` a t296,04. El cuadro 612
-  confirmó la ausencia y Draw drenó. Siguen pendientes las noches
-  con varias oleadas y la calificación de cadencia.
+  confirmó la ausencia y Draw drenó. La calificación de cadencia
+  sigue pendiente.
   [Recibos del león](performance/native-mixed-crop-wave-terrain-20261130.json).
   El candidato con rinoceronte del día 18 completó las 16 retiradas en
   CPU con Draw determinista. En NVIDIA, tras orientar la cámara hacia
@@ -1680,9 +1680,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   pendiente el grupo siguiente. Al volver a habilitar el reloj desde
   ese corte, Game emitió `RaidWaveSpawned` para el facóquero. El
   siguiente subpaso rechazó al actor porque aún carecía de un dueño
-  nativo. Quedan la admisión del segundo nacimiento y el guardado
-  público entre oleadas.
+  nativo. Ese corte aisló la admisión del segundo nacimiento y
+  el guardado público entre oleadas.
   [Corte entre oleadas](performance/native-mixed-crop-wave-terrain-20261130.json).
+  El perfil ordinario de Sabana ya admite la siguiente oleada cuando
+  el centro sigue operativo y el grupo anterior ha salido. El plan del
+  día 38 dio 16 animales y un facóquero posterior. NVIDIA recargó la
+  última retirada de la primera oleada y, por separado, el guardado
+  entre ambas. En la primera recarga el cuerpo 1 salió y el cuerpo 2
+  adquirió la marcha del facóquero. La segunda recarga comenzó con
+  el registro vacío. Ambas confirmaron los cuatro golpes, las edades
+  iniciales a cero, la ausencia y el drenaje. Quedan el centro ya
+  derrumbado, el rinoceronte y la pérdida de Draw entre las oleadas.
+  [Recibos de las recargas](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
   las siete salidas. El cuadro final 486 quedó sin enlaces y Draw drenó.
