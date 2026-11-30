@@ -548,7 +548,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    }finally{if(!declared)nativeBodies.remove(animal.id);}
   }
   function prepareShelteredRaidWave(event){
-   if(!qualifyAnimalCrop||!nativeWorkerLifecycle||!nativeBodies||!civilShieldPhysicsAvailable()||
+   if(!nativeWorkerLifecycle||!nativeBodies||!civilShieldPhysicsAvailable()||
       !nativeShelteredSavannaCropWave(game)||!operational(game.structures[0])||activeCropWave===game.raid.animals||
       session.core.wasm.spatial_body_count()!==0||!game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return;
    const {raid}=game,{animals}=raid,facts=event.raidFacts;

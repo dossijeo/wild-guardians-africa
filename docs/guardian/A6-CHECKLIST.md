@@ -1573,6 +1573,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   t183,47, ocho salidas y drenaje. Las dos recapturas observadas llevan el
   reloj de un golpe terminado. La recaptura del reloj de aproximación queda
   acreditada en el control determinista.
+  El perfil ordinario de autoridad admite esta oleada refugiada sin
+  `qualifyAnimalCrop`. Con Rapier inicializado y sin cuerpos registrados,
+  el control conserva las ocho poses hasta READY y completa las variantes
+  con centro intacto o derrumbado. En la de centro intacto también valida
+  recarga del checkpoint público y reemplazo de Draw.
   [Controles del relevo](performance/native-multi-animal-finished-strike-20261129.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y

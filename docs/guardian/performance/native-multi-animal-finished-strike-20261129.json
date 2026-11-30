@@ -2286,5 +2286,18 @@
       "receiptSha256": "1fd3ffd29bd0b1053d2a740f57ade0afd865c459dac355bfaa0942dd02f905ad"
     }
   },
-  "remaining": "The qualified crop wave completes on NVIDIA from live birth, after public checkpoint reload including the sole surviving retreat, and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. Attribution of the earlier intermittent Strike27 rejection, other cuts without a restorable census, ordinary activation and integrated cadence qualification remain open."
+  "ordinaryShelteredWave": {
+    "base": "95304ace78c89fbfb36c9d9f7c9132f7bf643bba",
+    "scope": "Native worker lifecycle, empty registered Rapier animal set, no animal qualification flag. Existing live-wave transaction and Game raid predicates own admission. Cold compatibility profiles and other raid families are outside this comparison.",
+    "baseline": {"through": 0.09999999999999999, "error": "Native task game cohort contains an unsupported mover", "pending": 0, "waiting": 0, "receiptSha256": "10448d2dff63e02bc2e16628714d90803638cdcd4e09fd117f13bf7b09cad553"},
+    "deterministic": {
+      "testsPassed": 7, "testsFailed": 0, "excludedByNameFilter": 42,
+      "tapSha256": "7b86c5a80761bb46aba0a1ce6dd2cdc4a9cea55796dd0117a98114d818c3c8b2",
+      "birth": "Same RaidSpawned event and crop targets as Game's original path. All poses remain at spawn until corridor residency and first READY resolve.",
+      "survivingCenter": {"hp": 159, "uniqueHits": 21, "departures": 8, "acquisitions": 50, "publicCheckpointAndReplacement": true},
+      "collapseRuns": [{"initialHp": 453, "ruinTime": 209.02000000003312, "departures": 8}, {"initialHp": 200, "ruinTime": 76.36000000000195, "departures": 8}, {"initialHp": 200, "ruinTime": 76.52000000000196, "departures": 8}]
+    },
+    "startupRegression": {"testsPassed": 20, "testsFailed": 0, "tapSha256": "44fafe131f1e3501eaf51e542aa60cfceb6a77592ec5f4f7ebe9c3af7cff9cf7"}
+  },
+  "remaining": "The qualified crop wave completes on NVIDIA from live birth, after public checkpoint reload including the sole surviving retreat, and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. Attribution of the earlier intermittent Strike27 rejection, other cuts without a restorable census, ordinary menu validation and integrated cadence qualification remain open."
 }

@@ -28,7 +28,7 @@ const waveChunks = Array.from({length:12},(_,i)=>`${1+i%3},${-1+Math.floor(i/3)}
 const liveWaveChunks = Array.from({length:25},(_,i)=>`${i%5},${Math.floor(i/5)-2}`);
 const liveWave = () => deserialize(gunzipSync(read('tests/fixtures/raid-pressure-v3-saved-night6.json.gz')).toString());
 
-test('a live crop wave keeps its born bodies stationary through corridor residency and first READY',async()=>{
+test('an ordinary live crop wave keeps its born bodies stationary through corridor residency and first READY',async()=>{
   const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
   const legacy=await nativeProductionAuthority(liveWave(),{chunkKeys:liveWaveChunks});
   let legacyTargets,legacySpawn;
@@ -41,7 +41,7 @@ test('a live crop wave keeps its born bodies stationary through corridor residen
   }finally{await legacy.close();}
   let deliver,acquiredAdvance;
   const run=await nativeProductionAuthority(liveWave(),{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,
-    qualifyAnimalCrop:true,drawCropCohort:true,
+    emptyBeastPhysics:true,drawCropCohort:true,
     onReady:record=>record===run.records[0]?new Promise(resolve=>{deliver=resolve;}):undefined,
     onCommit:record=>{if(record===run.records[0])acquiredAdvance=run.command(step);}});
   const frozen=rows=>rows.map(({id,x,z,heading,motionPhase})=>[id,x,z,heading??0,motionPhase??0]);
@@ -140,11 +140,11 @@ test('the cold wave publishes all demanded chunks before its route uses their ma
  }finally{hold?.();await run.close();}
 });
 
-test('a native wave shares the surviving center without sharing bodies or attack sites',async t=>{
+test('an ordinary native wave shares the surviving center without sharing bodies or attack sites',async t=>{
   const state=liveWave();
   for(const plant of state.plants)plant.alive=false;
   let release,disk,actorCount,waitingDisk;
-  const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,
+  const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,emptyBeastPhysics:true,
     drawCropCohort:true,onReady:record=>record===run.records[0]?new Promise(resolve=>{release=resolve;}):undefined});
   const changes=[],send=run.controlPort.postMessage;
   run.controlPort.postMessage=event=>{if(event.type==='IntentChanged')changes.push(event);send(event);};
@@ -230,13 +230,13 @@ test('a native wave shares the surviving center without sharing bodies or attack
   await assertColdCenterWaiters(t,waitingDisk);
 });
 
-for(const [hp,seconds] of [[453,.10],[200,.10],[200,.125]])test(`a native center wave starting at ${hp} HP presents the ruin and all departures with ${seconds}s steps`,async t=>{
+for(const [hp,seconds] of [[453,.10],[200,.10],[200,.125]])test(`an ordinary native center wave starting at ${hp} HP presents the ruin and all departures with ${seconds}s steps`,async t=>{
   const state=liveWave();
   for(const plant of state.plants)plant.alive=false;
   state.structures[0].hp=hp;
   const step={kind:'advance',seconds,steps:2,nightFastForward:false},remainders=[],events=[],departures=[],retreats=[],stoppedApproaches=[];
   let recaptured=false;
-  const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true,
+  const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true,
     onPrepare(record){
       const reference=record.resources.reference;
       if(hp!==453||recaptured||reference?.purpose!=='retreat')return;
