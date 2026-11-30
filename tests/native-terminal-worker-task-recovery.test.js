@@ -395,10 +395,12 @@ for(const movingGate of [false,true])test(`a public Carry16 checkpoint restores 
   assert.equal(before.workers[0].nativeRouteAdmission,'pending-delivery-resources');
   assert.deepEqual(before.crates,saved.state.crates);
   assert.deepEqual(openings(before),savedOpenings);
-  let startBake,finishBake;
+  let startBake,finishBake,finishWalk;
   const bakeStarted=new Promise(resolve=>startBake=resolve),bakeHeld=new Promise(resolve=>finishBake=resolve);
+  const walkHeld=new Promise(resolve=>finishWalk=resolve);
   const graphics=await nativeWorkerGraphicsFixture({...nativeIdleCycleGameFixture({peer:false}),
-   state:before,worker:before.workers[0],actor:worker.id},{beforeCarryAdmission(){startBake();return bakeHeld;}});
+   state:before,worker:before.workers[0],actor:worker.id},{coldWalk:movingGate,
+   beforeBake(clip){if(movingGate&&clip==='Walk_Skip')return walkHeld;},beforeCarryAdmission(){startBake();return bakeHeld;}});
   try{
    await bakeStarted;
    const rig=graphics.roster.get(worker.id),support=graphics.terrain.prepareNativeTaskConsequenceProposal(ready.resources,{terrainManifest:graphics.manifest});
@@ -410,14 +412,19 @@ for(const movingGate of [false,true])test(`a public Carry16 checkpoint restores 
    await new Promise(resolve=>setImmediate(resolve));
    try{if(completed)await proposal;assert.equal(completed,false);}
    finally{finishBake();}
-   const part=await proposal;
+   let timer;
+   const waitingForWalk=Symbol();
+   let part;
+   try{part=movingGate?await Promise.race([proposal,new Promise(resolve=>{timer=setTimeout(resolve,2000,waitingForWalk);})]):await proposal;}
+   finally{clearTimeout(timer);}
+   assert.notEqual(part,waitingForWalk,'A blocked Walking bake must not delay preparing the restored Carry');
    assert(part.valid());
    assert.equal(graphics.carries,1);
    assert.equal(graphics.roster.get(worker.id),rig);
    assert.equal(part.request.options.include.filter(mesh=>Number.isInteger(mesh._wgWalkAttachmentIndex)).length,9);
    assert(part.cancel());
    assert.deepEqual(graphics.errors,[]);
-  }finally{finishBake();graphics.close();}
+  }finally{finishBake();finishWalk();graphics.close();}
   for(let i=0;i<4;i++){cold.advance(.05);await cold.present();}
   const waiting=cold.snapshot();
   assert(waiting.elapsed>before.elapsed);

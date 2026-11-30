@@ -169,6 +169,27 @@
       "harnessSha256": "0b3b189f47213498c07d353916feae7745b82eeaefa76f922285602700d3fe25"
     }
   },
+  "coldMovingGateWithIdlePeer": {
+    "baseline": "0e9d3312caf54c69155cbb306ca2878ee1dec19e",
+    "scope": "Public checkpoint from the live Desert 983 scenario with two workers. Real NVIDIA device, native profile and application load path. Virtual Hosted clock frozen through the first shared draw, then advanced in 50 ms steps. The timings are preparation stage durations for these attempts.",
+    "baselinePreparation": { "rigMilliseconds": 5589, "failedStage": "pipeline admission", "requestTimeoutMilliseconds": 10000, "rawSha256": "7d0f4af6de39183d267fb4df5dd762e886331bbf4dc6736b23a8a3f8a4700790" },
+    "finalPreparation": { "rigMilliseconds": 2134.715, "surfaceReadySinceRequestMilliseconds": 7754.960, "requestTimeoutMilliseconds": 10000 },
+    "coldDraw": {
+      "frame": 19, "worldTicket": 6, "elapsed": 14.799999999999898, "openingsByGateId": [0, 0.16666666666666313],
+      "carry": { "actor": 900011, "body": 1, "age": 0, "picked": "worker-900011" },
+      "idle": { "actor": 1000004, "body": 2, "age": 0, "savedRestElapsed": 5.299999999999902, "picked": "worker-1000004" },
+      "gateIds": [1000001, 1000000], "gateSamples": [14.799999999999898, 14.799999999999898]
+    },
+    "delivery": { "event": "event-29213", "at": 24.599999999999994, "crate": "crate-1000006", "frame": 426, "ticket": 8, "credit": { "n": "14", "d": "1" }, "count": 1, "finalOpenings": [1, 1], "drawDrained": true, "pageErrors": [] },
+    "regression": { "test": "tests/native-terminal-worker-task-recovery.test.js", "passed": 183, "failed": 0, "skipped": 0, "sha256": "b1ad8cbe09e2b9b4ff54100d42b0cca27dfa8dd52b1ebd0e36ce171b7f2fae8e", "baselineSha256": "83eeff24bb446351a845a85d79fd35d2ff866dc73617fc9c00cc9f0e682f7205" },
+    "productionBuild": { "modules": 759, "seconds": 52.13, "sha256": "f541e248af56c2a8dfaf5b267d211de88f6a3f19c4ac8d11fdd5b2358ae54681" },
+    "evidence": {
+      "raw": "native-desert-carry16-idle21-moving-gate-cold-final-20261130-extended.json",
+      "rawSha256": "08ecdf2820f3f07c4a9db53d758be2b92e9934b787d5349615262d9fca724af0",
+      "inputSha256": "23bf7fe19a424179f74b6505d358b6e54f8cb1936dec6b64abb80ec9edaee829",
+      "harnessSha256": "d93e412c1202939877a7417ba38e08d6708136125b8b8ffed87543bd5e3dd3ae"
+    }
+  },
   "evidence": {
     "raw": "native-desert-carry16-two-gates-terminal-recovery-20261129-cargo-extended.json",
     "rawSha256": "9e7e8caa18a592062504837f010186662c3a6446e2c5edaff08d7ab538d3a86b",
