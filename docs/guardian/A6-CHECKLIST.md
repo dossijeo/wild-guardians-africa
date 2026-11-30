@@ -1668,6 +1668,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   confirmó la ausencia y Draw drenó. Siguen pendientes las noches
   con varias oleadas y la calificación de cadencia.
   [Recibos del león](performance/native-mixed-crop-wave-terrain-20261130.json).
+  El candidato con rinoceronte del día 18 completó las 16 retiradas en
+  CPU con Draw determinista. En NVIDIA, tras orientar la cámara hacia
+  el centro, la oleada completa nació y confirmó cuatro golpes. Otro
+  Strike27 agotó el plazo después de dos recapturas. Un recorrido
+  instrumentado se detuvo antes, esperando la publicación de Route26.
+  El perfil ordinario sigue sin incluir al rinoceronte en esta oleada.
+  [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
   las siete salidas. El cuadro final 486 quedó sin enlaces y Draw drenó.

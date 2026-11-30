@@ -359,6 +359,49 @@
     },
     "open": "Multiple scheduled waves and cadence acceptance remain open."
   },
+  "rhinoWaveCandidate": {
+    "scope": "Sabana 712, day 18, 56 paid yuca, 147 coins and no active worker contracts after Dawn. The pressure planner selects one wave of 16. The test enables the rhino in the sheltered wave only.",
+    "deterministicDraw": {
+      "acquisitions": 138,
+      "uniqueHits": 60,
+      "uniqueMisses": 1,
+      "departures": 16,
+      "rhino": {"actor": "animal-5390", "bodyId": 14, "acquisitions": 11},
+      "raidEnded": {"id": "event-9831", "at": 3736.689999997854},
+      "receiptSha256": "bd45f50e19deee13ffc58f0dc9ddccedd1d170e5fb4bda1485b73519979fd2bc"
+    },
+    "originalView": {
+      "elapsed": 3641.499999997357,
+      "nightPlanPending": true,
+      "births": 0,
+      "message": "La incursión espera una entrada físicamente exterior transitable para su grupo completo.",
+      "snapshotSha256": "dfe91d5c03484d5bb298bea09b59c291e9f3b940f426cf6d2b901179dd90cf00"
+    },
+    "westCpuView": {
+      "bounds": [-120, -120, 120, 120],
+      "entryX": -115.2,
+      "unknownTargetRoutes": 16,
+      "result": "The exterior entry exists. The native wave projection rejects a birth with all 16 target routes still unknown."
+    },
+    "centeredNvidia": {
+      "view": {"eye": [83, -8], "target": [83, 0], "bounds": [-24, -120, 216, 120]},
+      "births": 16,
+      "confirmedHits": 4,
+      "elapsed": 3676.9579999976368,
+      "confirmedSequence": 1038,
+      "lastObservedPreparation": {"kind": 27, "ticket": 32, "actor": 5386, "recapturePeers": [28, 30]},
+      "fault": "Native resource preparation timed out",
+      "receiptSha256": "08f97b1bf9c6b478305bd5c2dcf2bda67f0efd88b7ed03e4aee3625c5ea413b8"
+    },
+    "centeredAdmissionProbe": {
+      "lastConfirmedElapsed": 3633.85799999748,
+      "outstanding": {"kind": 26, "ticket": 14, "actor": 5386, "minimumPublication": 454, "appliedAtRequest": 399},
+      "observed": "The run stopped advancing before the source became visible. Draw logged two drains before the stop. This run never reached the strike recaptures from the previous receipt.",
+      "terminatedByHarnessOperator": true,
+      "logSha256": "65abddac093ec9398d0760c88fc4a42afc0a7259151c70c7f1d1658569a2387d"
+    },
+    "open": "Ordinary rhino eligibility remains disabled pending a complete physical run. The route publication wait and the later strike timeout are separate observed cuts."
+  },
   "ordinaryCropSweep": {
     "scope": "Day 44, paid crop setup, 11 animals selected by the ordinary profile before the lion enters the pressure plan. The accepted route keeps the same body, request and crop lease.",
     "firstRequest": {"actor": "animal-95", "bodyId": 1, "requestSequence": 1, "target": "plant-63", "cropPosition": [4, 6]},
