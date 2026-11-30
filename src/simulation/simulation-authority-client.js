@@ -84,7 +84,8 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
              !Number.isSafeInteger(q.publicationSequence)||q.publicationSequence<1||q.publicationSequence!==next-queue.length-1||
              !Array.isArray(q.terrainManifest?.chunks))throw Error('Invalid replacement publication');
           const grouped=q.version===2,cut=grouped?copyNativeWorldBoundary(q.worldBoundary):null;
-          if(grouped&&(!q.pendingFlight&&q.cropWave?.unacquired!==true&&cut?.authorityEpoch!==data.authorityEpoch||!Array.isArray(q.members)||
+          const emptyWorld=cut===null&&(q.pendingFlight||q.cropWave?.unacquired===true||q.cropWave?.intermission);
+          if(grouped&&(!emptyWorld&&cut?.authorityEpoch!==data.authorityEpoch||!Array.isArray(q.members)||
              q.members.length>(q.cropWave===undefined?2:64)))
             throw Error('Invalid replacement world cut');
           const flightHome=grouped&&q.members.length===2&&q.members[0]?.resources?.kind===18?q.members[0].execution?.binding:null;
@@ -123,6 +124,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
               throw Error('Pending flight belongs to another authority');
             if(cropWave?.unacquired&&(!nativeWorkerLifecycle||cropWave.pending[0].authorityEpoch!==data.authorityEpoch))
               throw Error('Unacquired crop wave belongs to another authority');
+            if(cropWave?.intermission&&!nativeWorkerLifecycle)throw Error('Crop wave intermission recovery is unavailable');
             if(refuge&&members.length===0){
               if(matchesNativeOrdinaryRefuge(cut,refuge)){
                 if(!nativeWorkerLifecycle)throw Error('Ordinary Home recovery is unavailable');

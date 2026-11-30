@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createSimulationAuthorityClient} from '../src/simulation/simulation-authority-client.js';import {createMainSnapshotEncoder} from '../src/simulation/main-thread-snapshot-transport.js';
-function fixture(capacity=2){const sent=[],worker={postMessage:m=>sent.push(m),terminate(){this.terminated=true;}},client=createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session:'s',capacity,workerFactory:()=>worker});return {client,worker,sent,receive:data=>worker.onmessage({data})};}
+function fixture(capacity=2,options={}){const sent=[],worker={postMessage:m=>sent.push(m),terminate(){this.terminated=true;}},client=createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session:'s',capacity,...options,workerFactory:()=>worker});return {client,worker,sent,receive:data=>worker.onmessage({data})};}
 
 test('resource attachment bypasses the in-flight command without reserving a game sequence',async()=>{
  const f=fixture(4);f.receive({kind:'ready',session:'s'});await f.client.ready;
@@ -40,6 +40,34 @@ test('native control can attach while terrain blocks simulation, and disposal re
  assert.equal(sent.at(-1).kind,'attachNativeIntentControl');
  client.dispose();assert.deepEqual((await settled).map(item=>item.status),['rejected','rejected']);
  assert.equal(port.closed,true);assert.equal(worker.terminated,true);
+});
+test('the authority client validates the empty wave intermission and its replacement world boundary',async()=>{
+ const cropWave={version:1,raidId:'raid-38-night',at:80,pending:[],finished:[],
+  intermission:{nextWaveIndex:1,lastActorId:'animal-14'}};
+ const committed={version:1,authorityEpoch:'native/1',nativeSession:1,ticket:20,effectiveTime:79};
+ for(const {enabled=true,cut=null,wave=cropWave,error} of [
+  {},{cut:committed},{cut:{...committed,authorityEpoch:'foreign/1'},error:/Invalid replacement world cut/},
+  {wave:{...cropWave,intermission:undefined},error:/Invalid replacement world cut/},
+  {wave:{...cropWave,pending:[{}]},error:/Invalid held crop wave/},
+  {enabled:false,error:/Intermission recovery is unavailable/i},
+ ]){
+  const f=fixture(2,{nativeWorkerLifecycle:enabled});
+  try{
+   f.receive({kind:'ready',session:'s'});await f.client.ready;
+   const publication=f.client.submit({kind:'snapshot'});
+   f.receive({kind:'result',session:'s',sequence:1});await publication.result;
+   const attached=f.client.attachNativeIntentControl({postMessage(){}},{recoveryHold:30});
+   f.receive({kind:'nativeIntentControlAttached',session:'s',authorityEpoch:'native/1',sequence:12,
+    recoveredWorkerRoute:{version:2,holdId:30,publicationSequence:1,terrainManifest:{chunks:[]},worldBoundary:cut,members:[],cropWave:wave}});
+   if(error)await assert.rejects(attached,error);
+   else{
+    const result=(await attached).recoveredWorkerRoute;
+    assert.deepEqual(result.worldBoundary,cut);
+    assert.deepEqual(result.cropWave,wave);
+    assert.deepEqual(result.members,[]);
+   }
+  }finally{f.client.dispose();}
+ }
 });
 test('authority client forwards the product diagnostic selection without changing defaults',()=>{for(const [option,expected] of [[undefined,undefined],[false,false],[true,undefined]]){const sent=[],worker={postMessage:message=>sent.push(message),terminate(){}},client=createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session:'s',...(option===undefined?{}:{captureHyenaDiagnostics:option}),workerFactory:()=>worker});client.ready.catch(()=>{});assert.equal(sent[0].captureHyenaDiagnostics,expected);client.dispose();}assert.throws(()=>createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session:'s',captureHyenaDiagnostics:'false'}),/Invalid/);});
 test('world observation is sent only when explicitly requested',()=>{const sent=[],worker={postMessage:message=>sent.push(message),terminate(){}},client=createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session:'s',observeWorldMotion:true,workerFactory:()=>worker});assert.equal(sent[0].observeWorldMotion,true);client.ready.catch(()=>{});client.dispose();const standard=fixture();assert.equal(standard.sent[0].observeWorldMotion,undefined);standard.client.ready.catch(()=>{});standard.client.dispose();assert.throws(()=>createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session:'s',observeWorldMotion:'yes',workerFactory:()=>worker}),/authority client/);});

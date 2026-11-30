@@ -1982,7 +1982,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const members=cut.executions.map(({binding})=>({kind:binding.reference.kind,proof:binding}));
     const {cropWave}=copyNativeRecoveryGroup({version:2,members,cropWave:{
       version:1,raidId:cut.raidId,at:cut.at,pending:cut.pending,finished:cut.finished,waiting:cut.waiting,raidSpawnSequence:cut.raidSpawnSequence,
-      ...(cut.unacquired?{unacquired:true}:{}),...(cut.stationary?{stationary:true}:{})
+      ...(cut.unacquired?{unacquired:true}:{}),...(cut.stationary?{stationary:true}:{}),
+      ...(cut.intermission?{intermission:cut.intermission}:{})
     }},cut.worldBoundary);
     return {executions:cut.executions,cropWave,worldBoundary:cut.worldBoundary};
   }
@@ -2034,7 +2035,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const [animal]=game.raid.animals;
       if(game.raid.animals.length>1){
         const wave=heldCropWaveGroup();
-        return wave?{version:2,cropWave:wave.cropWave.raidId,members:wave.executions.map(({actorId,binding})=>({kind:binding.reference.kind,actorId}))}:null;
+        return wave?{version:2,cropWave:wave.cropWave.raidId,members:wave.executions.map(({actorId,binding})=>({kind:binding.reference.kind,actorId})),
+          ...(wave.cropWave.intermission?{intermission:wave.cropWave.intermission}:{})}:null;
       }
       if(!civilShieldPhysicsAvailable()||game.raid.animals.length!==1)return null;
       const kind=animal.status==='attacking'?27:26;
@@ -2125,6 +2127,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(route.cropWave){
       const wave=heldCropWaveGroup();
       return wave?.cropWave.raidId===route.cropWave&&route.members.length===wave.executions.length&&
+        route.intermission?.nextWaveIndex===wave.cropWave.intermission?.nextWaveIndex&&
+        route.intermission?.lastActorId===wave.cropWave.intermission?.lastActorId&&
         route.members.every(({kind,actorId},i)=>wave.executions[i].actorId===actorId&&
           wave.executions[i].binding.reference.kind===kind)?wave:null;
     }
@@ -2193,10 +2197,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!nativeProduction?.isQuiesced(receipt))return null;
       const group=heldCropWaveGroup();
       if(!group)return null;
-      const {executions,cropWave:{at,raidId,pending,finished,waiting,unacquired},worldBoundary}=group;
+      const {executions,cropWave:{at,raidId,pending,finished,waiting,unacquired,intermission},worldBoundary}=group;
       const members=executions.map(execution=>recoveryMember(execution.binding.reference.kind,execution,worldBoundary));
       return structuredClone({at,raidId,pending,finished,...(waiting?{waiting}:{}),
-        ...(unacquired?{unacquired:true}:{}),worldBoundary,members});
+        ...(unacquired?{unacquired:true}:{}),...(intermission?{intermission}:{}),worldBoundary,members});
     },
     needsCropWaveLossPublication(receipt){
       const loss=cropWaveSubmissionLoss;

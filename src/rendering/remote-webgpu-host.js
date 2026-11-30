@@ -1,7 +1,7 @@
 import {recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
 import {nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
 import {centerRuinAnimalOwners,centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
-import {copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery} from '../world/native-worker-route-recovery.js';
+import {copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
 import {recoveredGuardianPoseUniforms,submittedGuardianPose,submittedRecoveryPose} from './remote-recovery-pose.js';
 import {sameGuardianPendingRequest,sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
@@ -999,7 +999,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             ...(samples.length===1?samples[0]:samples.length?{nativeGates:samples}:{})};
         });
         const finishedBodies=recoveredCropWaveFinishedBodies(recovered.cropWave);
-        const stationaryWave=recovered.cropWave?.unacquired||recovered.cropWave?.stationary;
+        const stationaryWave=requiresStationaryCropWaveProof(recovered.cropWave);
         if((encounter?.version!==3||recoveredPose)&&(!recovered.guardianFall||recoveredGuardian)&&members.every(Boolean)&&
            matchesStationaryCropWaveRecovery(active.metadata.recoveredStationaryCropWave,recovered.cropWave,frameBoundary(active))&&
            matchesRecoveredCropWaveFinishedBodies(active.metadata.recoveredFinishedCropBodies,finishedBodies)&&
@@ -1483,7 +1483,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       });
       const missingFinishedBodies=!matchesRecoveredCropWaveFinishedBodies(packet.metadata.recoveredFinishedCropBodies,
         recoveredCropWaveFinishedBodies(recovered.cropWave));
-      const stationaryWave=recovered.cropWave?.unacquired||recovered.cropWave?.stationary;
+      const stationaryWave=requiresStationaryCropWaveProof(recovered.cropWave);
       if(preparing||missingFinishedBodies||!sameNativeWorldBoundary(packet.metadata.nativeWorldBoundary,nativeWorldBoundary)||
          packet.metadata.clock?.elapsed!==recovered.at||packet.metadata.clock?.safeUntil!==recovered.at||
          recovered.cropWave&&preparedBindings.some(binding=>binding.nativeClockKey&&

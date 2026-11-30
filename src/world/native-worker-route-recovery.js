@@ -426,16 +426,23 @@ export function recoveredCropWaveEndpoint(proof,at){
 
 function copyCropWaveRecovery(value,world){
  const {cropWave,members}=value;
- const {at,raidId,pending,finished,waiting,unacquired,stationary,raidSpawnSequence}=cropWave??{};
+ const {at,raidId,pending,finished,waiting,unacquired,stationary,raidSpawnSequence,intermission}=cropWave??{};
  if(value.version!==2||cropWave?.version!==1||typeof raidId!=='string'||!raidId||
     !Number.isFinite(at)||at<0||!Array.isArray(members)||
     raidSpawnSequence!==undefined&&(!Number.isSafeInteger(raidSpawnSequence)||raidSpawnSequence<=0||waiting!==undefined)||
     !Array.isArray(pending)||!Array.isArray(finished)||members.length+pending.length+finished.length>64||
     stationary!==undefined&&(stationary!==true||unacquired!==undefined||!world||members.length!==0)||
-    (unacquired===true?world!==null||members.length||!pending.length||finished.length:
-      unacquired!==undefined||!world||at<world.effectiveTime||!members.length&&
-        stationary!==true&&(waiting!==undefined||pending.length+finished.length===0||pending.some(ref=>ref?.purpose!=='retreat')||
-         finished.some(row=>row?.proof?.reference?.purpose!=='center')))||
+    (intermission!==undefined?
+      !intermission||typeof intermission!=='object'||Object.keys(intermission).length!==2||
+        !Number.isSafeInteger(intermission.nextWaveIndex)||intermission.nextWaveIndex<1||
+        typeof intermission.lastActorId!=='string'||!/^animal-[1-9]\d*$/.test(intermission.lastActorId)||
+        !Number.isSafeInteger(Number(intermission.lastActorId.slice(7)))||
+        members.length||pending.length||finished.length||waiting!==undefined||raidSpawnSequence!==undefined||
+        unacquired!==undefined||stationary!==undefined||world!==null&&(!world||world.effectiveTime>at):
+      unacquired===true?world!==null||members.length||!pending.length||finished.length:
+        unacquired!==undefined||!world||at<world.effectiveTime||!members.length&&
+          stationary!==true&&(waiting!==undefined||pending.length+finished.length===0||pending.some(ref=>ref?.purpose!=='retreat')||
+           finished.some(row=>row?.proof?.reference?.purpose!=='center')))||
     ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight','guardianFall'].some(key=>value[key]!==undefined))
    throw Error('Invalid held crop wave');
  const actors=new Set(),bodies=new Set(),targets=new Set(),sequences=new Set(),attacks=new Set();
@@ -485,11 +492,16 @@ function copyCropWaveRecovery(value,world){
  if(stationary&&!standing?.bodies.some(row=>row.loss))throw Error('Stationary crop wave requires a confirmed crop loss');
  return {members:Object.freeze(acquired),cropWave:Object.freeze({version:1,raidId,at,pending:Object.freeze(requests),
    finished:Object.freeze(completed),...(standing?{waiting:standing}:{}),...(raidSpawnSequence?{raidSpawnSequence}:{}),
-   ...(unacquired?{unacquired:true}:{}),...(stationary?{stationary:true}:{})})};
+   ...(unacquired?{unacquired:true}:{}),...(stationary?{stationary:true}:{}),
+   ...(intermission?{intermission:Object.freeze({nextWaveIndex:intermission.nextWaveIndex,lastActorId:intermission.lastActorId})}:{})})};
+}
+
+export function requiresStationaryCropWaveProof(wave){
+ return !!(wave?.unacquired||wave?.stationary||wave?.intermission);
 }
 
 export function matchesStationaryCropWaveRecovery(a,b,world){
- if(!b?.unacquired&&!b?.stationary)return a===undefined;
+ if(!requiresStationaryCropWaveProof(b))return a===undefined;
  try{
    const copy=cropWave=>copyCropWaveRecovery({version:2,members:[],cropWave},world).cropWave;
    return JSON.stringify(copy(a))===JSON.stringify(copy(b));

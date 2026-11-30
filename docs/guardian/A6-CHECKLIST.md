@@ -1691,7 +1691,7 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   adquirió la marcha del facóquero. La segunda recarga comenzó con
   el registro vacío. Ambas confirmaron los cuatro golpes, las edades
   iniciales a cero, la ausencia y el drenaje. Quedan el centro ya
-  derrumbado, el rinoceronte y la pérdida de Draw entre las oleadas.
+  derrumbado y el rinoceronte.
   [Recibos de las recargas](performance/native-mixed-crop-wave-terrain-20261130.json).
   Al derrumbarse el centro, Wild Engine liquida las aproximaciones del
   mismo golpe antes de comprobar los cruces del resto de corredores.
@@ -1702,9 +1702,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   el sufijo del 70 por un cruce previsto siete segundos más tarde.
   El control corregido conserva ambos cuerpos y poses en la retirada,
   confirma la ruina y completa las ocho salidas con Draw determinista.
-  Las recargas físicas se detuvieron antes del golpe. Entre oleadas,
-  el control de pérdida terminal conserva el checkpoint y el recibo del
-  Draw retirado, pero todavía devuelve `terminalRoute: null`.
+  Las recargas físicas se detuvieron antes del golpe.
+  Entre oleadas, la autoridad entrega el plan pendiente y el registro
+  vacío al Draw sustituto. La escena se acredita con el reloj retenido
+  y un fence sobre el cuadro realmente sometido. El control físico del
+  día 38 tuvo dos fences sobre el cuadro 1 y el primer corredor nuevo
+  en el 6, seguido de cuatro golpes, salida y drenaje. El control CPU
+  cubre la pérdida tras el último Retreat adquirido y rechaza un cambio
+  de plan, cuerpo anterior o recibo sin submit.
+  La separación entre preparación de Surface y envío del cuadro sigue
+  el orden de `configure` y `get_current_texture` de
+  [wgpu Surface](https://github.com/gfx-rs/wgpu/blob/trunk/wgpu/src/api/surface.rs).
   [Recibos y límites](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y

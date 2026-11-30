@@ -265,6 +265,98 @@ for(const beforeDeparture of [true,false])test(`the last native departure releas
   }finally{await run.close();}
 });
 
+for(const liveCut of [false,true])test(`terminal Draw recovery holds the empty wave census until the replacement submits it (live=${liveCut})`,async()=>{
+  const file=liveCut?'sabana712-d38-before-native-wave-handoff':'sabana712-d38-native-wave-handoff';
+  const disk=gunzipSync(read(`tests/fixtures/${file}.json.gz`)).toString(),options=savedNativeAuthorityOptions(disk);
+  const state=deserialize(disk),channel=new MessageChannel();
+  const run=await nativeProductionAuthority(state,{...options,
+    chunkKeys:liveCut?options.chunkKeys.filter(key=>!key.startsWith('5,')):options.chunkKeys,
+    navigationView:liveCut?null:options.navigationView,
+    emptyBeastPhysics:true,drawCropCohort:true});
+  let draw;
+  try{
+    if(liveCut){
+      const retreat=()=>run.records.find(record=>record.committed&&record.acquiredReference?.purpose==='retreat');
+      await untilProduction(run,()=>!!retreat(),{publish:false});
+      await withDraw(run,retreat().packet.presented,{publish:false});
+      let gap,latest;
+      for(let i=0;i<600&&!gap;i++){
+        const result=await withDraw(run,run.command({kind:'advance',seconds:.02,steps:1,nightFastForward:false}),{publish:false});
+        latest=result;
+        gap=JSON.parse(result.snapshot).raid?.pendingWavePlan;
+        await run.present();
+      }
+      const live=JSON.parse(latest.snapshot);
+      assert.equal(gap?.index,1,JSON.stringify({elapsed:live.elapsed,steps:latest.stepsExecuted,missing:latest.residency.missing,
+        plan:live.raid?.waveIndex,animals:live.raid?.animals.filter(animal=>animal.status!=='gone').map(({id,status,x,z})=>({id,status,x,z})),
+        production:run.authority.nativeIntentProductionStatus()}));
+    }
+    const before=run.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+    const {raidId,at,nextWaveIndex,lastActorId}=before.nativeAuthorityCheckpoint.cropWave;
+    run.gpu.device.destroy();
+    run.retireResourceEndpoint();
+    const hold=await run.authority.quiesceNativeIntentProduction({forLostDraw:true});
+    const retired=await run.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
+    assert(retired.terminal&&retired.callbacksSettled);
+    const route=await run.authority.terminalWorkerRoute();
+    const intermission={nextWaveIndex,lastActorId};
+    assert.deepEqual(route,{version:2,cropWave:raidId,members:[],intermission});
+    const attach=proof=>run.authority.attachHeldWorkerRoute(channel.port1,'production-control',30,hold,proof);
+    await assert.rejects(attach({...route,intermission:{...intermission,nextWaveIndex:2}}),/Expected current native recovery assignments/);
+    draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
+      {intentControl:{port:channel.port2,session:'production-control',recoveryHold:30}});
+    const {recoveredWorkerRoute:recovered}=await attach(route);
+    const {cropWave,worldBoundary}=recovered;
+    if(liveCut)assert.equal(worldBoundary.ticket,run.records[0].acquiredReference.worldBoundary.ticket);
+    else assert.equal(worldBoundary,null);
+    assert.deepEqual(cropWave,{version:1,raidId,at,pending:[],finished:[],intermission});
+    assert.deepEqual(recovered.members,[]);
+    await assert.rejects(run.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+    function submit(proof){
+      return draw.frame(3,{nativeWorldBoundary:worldBoundary,
+        ...(proof?{recoveredStationaryCropWave:proof}:{}),
+        clock:{...run.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},[]);
+    }
+    for(const proof of [undefined,{...cropWave,intermission:{...intermission,lastActorId:'animal-1'}}]){
+      await assert.rejects(submit(proof),/Replacement requires its bound worker clock/);
+      assert.equal(draw.gpu.canvasSubmissions.length,0);
+    }
+    const presenting=submit(cropWave);
+    await flush();await draw.host.idle();
+    await assert.rejects(run.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+    assert.equal(run.authority.nativeIntentProductionStatus().phase,'suspended');
+    draw.host.present();
+    await presenting;
+    const evidence=await run.authority.checkHeldDraw(30,hold,route);
+    assert.deepEqual(evidence.stationaryCropWave,cropWave);
+    assert.deepEqual(evidence.members,[]);
+    assert.equal(evidence.elapsed,at);
+    assert.equal(evidence.frameSequence,draw.host.inspect().nativeRouteFrame.sequence);
+    assert.deepEqual(draw.host.inspect().nativeRouteFrame.bindings,[]);
+    await run.attachRecoveredResources(draw,{cropGroups:[]});
+    assert(run.authority.resumeNativeIntentProduction(hold));
+    if(liveCut)run.command({kind:'setNavigationView',view:options.navigationView});
+    const births=[];
+    for(let i=0;i<120&&!births.length;i++){
+      const result=await withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}),{publish:false});
+      births.push(...result.events.filter(event=>event.type==='RaidWaveSpawned'));
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      await run.present();
+    }
+    assert.equal(births.length,1);
+    assert.equal(births[0].raidFacts.waveIndex,nextWaveIndex);
+    const actorId=Number(births[0].raidFacts.actors[0].id.slice(7));
+    const acquisition=()=>run.records.find(record=>record.committed&&record.acquiredReference?.actorId===actorId);
+    await untilProduction(run,()=>!!acquisition(),{publish:false});
+    const routeDraw=await withDraw(run,acquisition().packet.presented,{publish:false});
+    assert.equal(routeDraw.nativeSubmission.assignment,acquisition().cropBinding.assignmentSequence);
+    assert.deepEqual(run.faults,[]);
+    assert.deepEqual(draw.errors,[]);
+  }finally{
+    try{await run.close();}finally{draw?.client.dispose();await draw?.host.dispose();channel.port1.close();channel.port2.close();}
+  }
+});
+
 test('an intact center at its collapse threshold publishes no partial native census',async()=>{
   const state=liveWave();
   for(const plant of state.plants)plant.alive=false;

@@ -16,7 +16,7 @@ import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,c
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
 import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit} from '../../simulation/raids.js';
-import {savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
+import {nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
 import {farmStopCutFromNative,savedRaidFlightHomeGateIds} from '../../simulation/native-raid-flight-checkpoint.js';
@@ -877,7 +877,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
            JSON.stringify(cropWave)!==JSON.stringify(copyNativeRecoveryGroup({version:2,members,
              cropWave:{version:1,raidId:live.raidId,at:live.at,pending:live.pending,finished:live.finished,
                waiting:live.waiting,raidSpawnSequence:live.raidSpawnSequence,...(live.unacquired?{unacquired:true}:{}),
-               ...(live.stationary?{stationary:true}:{})}},live.worldBoundary).cropWave))
+               ...(live.stationary?{stationary:true}:{}),...(live.intermission?{intermission:live.intermission}:{})}},live.worldBoundary).cropWave))
           throw Error('Held crop wave changed before bootstrap');
       }else if(guardianFall){
         const animal=owningState?.raid?.animals[0];
@@ -2279,13 +2279,18 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
 
   function nativeCropWaveRecoveryCut(){
     const game=owningState,worldBoundary=nativeWorldBoundary(),clock=nativeCausalClock();
-    if(!game?.raid)return null;
-    const birth=liveAnimalWave?.raid===game.raid?liveAnimalWave.cohort:null;
-    const unacquired=worldBoundary===null&&cropWaveWorld?.raid!==game.raid&&!!birth?.requests.length;
-    if(!unacquired&&(!worldBoundary||cropWaveWorld?.raid!==game.raid||!sameNativeWorldBoundary(cropWaveWorld.boundary,worldBoundary))||
-       !clock||clock.committedThrough!==game.elapsed||clock.intentSequence!==wasm.nav_intent_transition_sequence()||
+    if(!game?.raid||!clock||clock.committedThrough!==game.elapsed||clock.intentSequence!==wasm.nav_intent_transition_sequence()||
        !game.workers.every(worker=>nativeWorkerHomeInactive(worker.id))||
        !nativeCropCohortCurrent(game,{nativeAnimalCropState,nativeAnimalWaveWait,nativeFinishedAnimalCrop,nativeFinishedAnimalRetreat}))return null;
+    if(game.raid.pendingWavePlan){
+      const checkpoint=nativeCropWaveCheckpoint(game);
+      if(checkpoint?.version!==3||wasm.spatial_body_count()!==0)return null;
+      const {raidId,at,nextWaveIndex,lastActorId}=checkpoint;
+      return {raidId,at,worldBoundary,executions:[],pending:[],finished:[],intermission:{nextWaveIndex,lastActorId}};
+    }
+    const birth=liveAnimalWave?.raid===game.raid?liveAnimalWave.cohort:null;
+    const unacquired=worldBoundary===null&&cropWaveWorld?.raid!==game.raid&&!!birth?.requests.length;
+    if(!unacquired&&(!worldBoundary||cropWaveWorld?.raid!==game.raid||!sameNativeWorldBoundary(cropWaveWorld.boundary,worldBoundary)))return null;
     const executions=[],pending=[],finished=[],standing=[],bodies=new Set();
     const center=game.structures[0],sharedCenter=nativeShelteredWaveCenter(game,center);
     let raidSpawnSequence;
