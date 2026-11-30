@@ -1,4 +1,4 @@
-import {nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredSavannaCropWave,savedRaidStrike} from './raids.js';
+import {nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeShelteredPendingPressureWave,nativeShelteredSavannaCropWave,nativeWaveWaitRetreatWitness,savedRaidStrike} from './raids.js';
 
 const actorId=id=>typeof id==='string'&&/^animal-[1-9]\d*$/.test(id)&&Number.isSafeInteger(Number(id.slice(7)));
 const endsAt=(path,point)=>Array.isArray(path)&&path.length>0&&path.length<=4096&&
@@ -24,6 +24,17 @@ export function savedNativeWaveBirth(state){
        source.spawn[key]!==animal.spawn?.[key]||source.exit[key]!==animal.exit?.[key]))return null;
  }
  return {sequence,at:spawn.simulationTime,members:byId};
+}
+
+export function matchesNativeWaveBirthRetreat(state,birth,animal,request){
+ const origin=birth?.members.get(animal?.id);
+ return !!origin&&request?.purpose==='retreat'&&animal.id==='animal-'+request.actorId&&
+   animal.hitApplied===false&&!animal.attackId&&!animal.path&&!animal.approach&&
+   animal.hitsRemaining===origin.hitsRemaining&&nativeWaveWaitRetreatWitness(state,animal)&&
+   request.phase===0&&(animal.motionPhase??0)===0&&(animal.heading??0)===request.yaw&&
+   animal.radius===request.radius&&animal.x===request.x&&animal.z===request.z&&
+   request.x===origin.spawn.x&&request.z===origin.spawn.z&&
+   request.targetX===origin.exit.x&&request.targetZ===origin.exit.z;
 }
 
 export function savedNativeWaveWait(state,animal){

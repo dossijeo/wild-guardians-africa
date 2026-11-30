@@ -427,13 +427,15 @@ export function recoveredCropWaveEndpoint(proof,at){
 function copyCropWaveRecovery(value,world){
  const {cropWave,members}=value;
  const {at,raidId,pending,finished,waiting,unacquired,stationary,waitingBirthAt,pendingBirthAt,raidSpawnSequence,intermission}=cropWave??{};
+ const departingBirthWaiters=pendingBirthAt!==undefined&&Array.isArray(pending)&&
+   pending.length>0&&pending.every(ref=>ref?.purpose==='retreat');
  if(value.version!==2||cropWave?.version!==1||typeof raidId!=='string'||!raidId||
     !Number.isFinite(at)||at<0||!Array.isArray(members)||
     raidSpawnSequence!==undefined&&(!Number.isSafeInteger(raidSpawnSequence)||raidSpawnSequence<=0||waiting!==undefined)||
     !Array.isArray(pending)||!Array.isArray(finished)||members.length+pending.length+finished.length>64||
     stationary!==undefined&&(stationary!==true||unacquired!==undefined||!world||members.length!==0)||
-    pendingBirthAt!==undefined&&(unacquired!==true||!world||!Number.isFinite(pendingBirthAt)||
-      pendingBirthAt<world.effectiveTime||pendingBirthAt>at||!raidSpawnSequence&&!waiting)||
+    pendingBirthAt!==undefined&&(unacquired!==true||!world||!Number.isFinite(pendingBirthAt)||pendingBirthAt<0||
+      !departingBirthWaiters&&pendingBirthAt<world.effectiveTime||world.effectiveTime>at||pendingBirthAt>at||!raidSpawnSequence&&!waiting)||
     (waitingBirthAt!==undefined?
       !Number.isFinite(waitingBirthAt)||waitingBirthAt<0||waitingBirthAt>at||
         !waiting||members.length||pending.length||finished.length||unacquired!==undefined||stationary!==undefined||
@@ -479,7 +481,7 @@ function copyCropWaveRecovery(value,world){
    const ref=copyPendingAnimalCrop(input),previous=input.previousStrike;
    if(ref.authorityEpoch!==session.authorityEpoch||ref.nativeSession!==session.nativeSession||
       ref.restoredWorkerImpact||input.previousShieldCrop||ref.restore?.requestedAt>at||
-      unacquired&&(ref.restore||previous!==undefined||ref.purpose==='retreat')||
+      unacquired&&(ref.restore||previous!==undefined||ref.purpose==='retreat'&&!departingBirthWaiters)||
       pendingBirthAt!==undefined&&ref.phase!==0||
       (previous!==undefined&&(ref.restore||!Number.isSafeInteger(previous?.attackId)||previous.attackId<=0||
         !Number.isSafeInteger(previous.ticket)||previous.ticket<=0||previous.ticket>world.ticket)))

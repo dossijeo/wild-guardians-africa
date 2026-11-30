@@ -16,7 +16,7 @@ import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,c
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
 import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit} from '../../simulation/raids.js';
-import {nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
+import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
 import {farmStopCutFromNative,savedRaidFlightHomeGateIds} from '../../simulation/native-raid-flight-checkpoint.js';
@@ -2357,10 +2357,19 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       center.status==='intact'&&born?.sequence===raidSpawnSequence&&standing.every(row=>!row.loss&&row.at>=born.at&&
         row.x===born.members.get('animal-'+row.actorId)?.spawn.x&&row.z===born.members.get('animal-'+row.actorId)?.spawn.z);
     // The inherited world is still drawable while the new wave's first route is only a proposal.
-    const pendingBirth=!!worldBoundary&&liveWave?.index>0&&center.status==='intact'&&!!birth?.requests.length&&
-      born?.sequence===birth.raidSpawnSequence&&born.at===birth.at&&worldBoundary.effectiveTime<=born.at&&
+    const laterBirth=!!worldBoundary&&liveWave?.index>0&&center.status==='intact'&&!!born&&
+      born.sequence===birth.raidSpawnSequence&&born.at===birth.at;
+    const bornPending=laterBirth&&birth.requests.length>0&&worldBoundary.effectiveTime<=born.at&&
       sameNativeWorldBoundary(liveWave.previousWorld,worldBoundary)&&pending.every(row=>row.phase===0&&
         row.x===born.members.get('animal-'+row.actorId)?.spawn.x&&row.z===born.members.get('animal-'+row.actorId)?.spawn.z);
+    // An ordinary wait can admit terrain before its first departure proposal.
+    // The replacement replays the latest committed world and the same original bodies.
+    const originalWaiting=row=>birth.waiting.some(source=>['actorId','bodyId','x','z','radius','yaw','phase'].every(key=>source[key]===row[key]));
+    const departingBirthWaiters=laterBirth&&!birth.requests.length&&pending.length>0&&
+      nativeRecoveryCovers(worldBoundary,liveWave.previousWorld)&&pending.length+standing.length===birth.waiting.length&&
+      standing.every(originalWaiting)&&pending.every(row=>originalWaiting(row)&&matchesNativeWaveBirthRetreat(
+        game,born,game.raid.animals.find(animal=>animal.id==='animal-'+row.actorId),row));
+    const pendingBirth=bornPending||departingBirthWaiters;
     const unacquired=!waitingBirth&&(pendingBirth||worldBoundary===null&&cropWaveWorld?.raid!==game.raid&&!!birth?.requests.length);
     if(!waitingBirth&&!unacquired&&(!worldBoundary||cropWaveWorld?.raid!==game.raid||
        !sameNativeWorldBoundary(cropWaveWorld.boundary,worldBoundary)))return null;
@@ -2370,9 +2379,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       nativeWaveCenterCollapseImpact(game,center);
     const stationary=!unacquired&&executions.length===0&&center.status==='intact'&&standing.some(row=>row.loss);
     if(bodies.size!==wasm.spatial_body_count()||
-       (unacquired?executions.length||finished.length||pending.length!==birth.requests.length||
+       (unacquired?executions.length||finished.length||!departingBirthWaiters&&(pending.length!==birth.requests.length||
          standing.length!==(birth.waiting?.length??0)||pending.some(ref=>ref.restore||
-           !birth.requests.some(request=>Object.keys(request).every(key=>request[key]===ref[key]))):
+           !birth.requests.some(request=>Object.keys(request).every(key=>request[key]===ref[key])))):
          !executions.length&&!stationaryRuin&&!stationary&&!waitingBirth))return null;
     const waiting=standing.length?{raidSpawnSequence,bodies:standing,centerId:numericId(center.id),centerX:center.x,centerZ:center.z}:undefined;
     return {raidId:game.raid.id,at:game.elapsed,worldBoundary,executions,pending,finished,waiting,

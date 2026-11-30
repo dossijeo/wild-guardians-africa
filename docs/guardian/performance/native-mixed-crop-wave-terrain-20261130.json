@@ -828,6 +828,18 @@
         "logSha256": "2c0e435221d521f2c7d8295dbf9e7a237e490b4a39adbfdd52026ad06a043433",
         "saveSha256": "78e36bcfdff67790f46039f7e34bc9bc15385c9c6475d66472bb7c6f6b447cca"
       },
+      "day35LiveWaitRetreatAfterTerrain": {
+        "scope": "The saved last-retreat checkpoint enters the next wave on the same Game, WASM and authority. The new body waits for terrain at its birth pose and times out under the ordinary raid rules. The first retreat READY is held while the consumer is lost.",
+        "cpu": {
+          "bornAt":3709.249999997754,"terrainTickets":[3,18],"world":18,"heldAt":3799.349999998082,
+          "actor":5393,"body":2,"position":[-19.2,-16],"phase":0,"cancelledReady":19,"retry":21,"firstAge":0,
+          "departedAt":3800.249999998085,"animalOutcomes":0,"raidEnded":1,
+          "baseline":"The old Draw drained and its READY cancelled. The authority returned no terminal route for the still-stationary body.",
+          "beforeTapSha256":"07835bc9f124214322bf05a460ab18a74f075e2af28677a68016c6e824dee0ab",
+          "focusedPassed":4,"focusedTapSha256":"8e85e114ca89c6f684affec051658418abfe4002a67d4bbd454e024c21127452",
+          "productWebGpuBuild":"passed"
+        }
+      },
       "remaining": "Physical loss while the later rhino still has no target after the live handoff, loss after an intervening world mutation while the first READY is pending, and integrated cadence still need qualification. The original campaign payload for the Float32 rejection was never captured."
     },
     "day38Handoff": {

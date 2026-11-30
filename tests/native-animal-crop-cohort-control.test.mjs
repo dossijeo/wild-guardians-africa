@@ -20,6 +20,8 @@ import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-se
 import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
 import {copyAnimalWaveWaiting,copyNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 import {createNativeIntentControlPublication} from '../src/simulation/native-intent-control-publication.js';
+import {createTerrainPublication} from '../src/simulation/terrain-publication.js';
+import {createConfirmedTerrainReceiver} from '../src/rendering/confirmed-terrain-receiver.js';
 import {copyNativeRecoveryGroup,matchesStationaryCropWaveRecovery,recoveredCropWaveFinishedBodies} from '../src/world/native-worker-route-recovery.js';
 import {centerRuinAnimalOwners,centerRuinClockRevocations,centerRuinRetirements,centerRuinStrikeCompletions,centerSource} from '../src/world/native-center-ruin-source.js';
 
@@ -3172,6 +3174,112 @@ test('terminal loss before the first READY of a later rhino preserves the acquir
       cancelled:old.worldBoundary.ticket,firstFrame:first.frameSequence,firstAge:0,
       retry:retry.acquiredReference.worldBoundary.ticket,hit:outcomes[0].attackId}));
   }finally{await run.close();}
+});
+
+test('a live birth waiter recovers its first pending retreat after terrain commits',async t=>{
+  const disk=gunzipSync(read('tests/fixtures/sabana712-d35-before-rhino-live-handoff.json.gz')).toString();
+  const initial=deserialize(disk),channel=new MessageChannel(),{port1,port2}=new MessageChannel();
+  const session='waiting-rhino-terrain',epoch='waiting-rhino-cut',errors=[],terrainWorlds=[],births=[],departures=[];
+  const producer=createTerrainPublication({port:port1,session,epoch,retainRevisions:true});
+  let run,held,aborted=false;
+  const receiver=createConfirmedTerrainReceiver({port:port2,session,confirmedElapsed:initial.elapsed,
+    retainRevisions:true,autoBootstrap:true,residency:{replace(){},remove(){}},validateRevision(){},
+    onError:error=>errors.push(String(error)),prepareGraphicalBatch:()=>({valid:()=>true,commit:()=>true,abort(){}}),
+    async prepareGraphicalProposal(messages,{signal,proposedWorldBoundary:boundary}){
+      assert(messages.length>0);
+      const {client,pipeline,group,clock}=run,at=boundary.effectiveTime;
+      client.beginFrame({nativeWorldBoundary:boundary});
+      const encoder=client.device.createCommandEncoder(),pass=encoder.beginRenderPass({colorAttachments:[{
+        view:client.context.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'
+      }]});
+      pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.draw(3);pass.end();client.device.queue.submit([encoder.finish()]);
+      const packet=await client.prepareNativeWorldFrame({nativeWorldBoundary:boundary,
+        clock:{...clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},{signal});
+      packet.presented.catch(()=>{});terrainWorlds.push(boundary);
+      return {canonicalPropsUnmasked:true,preparedWorldBoundary:packet.preparedWorldBoundary,
+        valid:packet.valid,commit:()=>packet.commit(boundary),abort:packet.abort};
+    }
+  });
+  const publish=async result=>{
+    assert(producer.commit(result.sequence),producer.status().failure);
+    await untilProduction(run,()=>receiver.ready(result.sequence),{publish:false});
+    receiver.confirm(result.sequence,result.elapsed);
+    return result;
+  };
+  const command=async value=>publish(await withDraw(run,run.command(value),{publish:false}));
+  const advance=()=>command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+  try{
+    run=await nativeProductionAuthority(initial,{...savedNativeAuthorityOptions(disk),attach:false,emptyBeastPhysics:true,
+      drawCropCohort:true,retainTerrainHistory:true,getTerrainManifest:producer.manifest,onTerrainChunk:producer.stage,
+      prepareNativeTerrainResources:producer.prepareNativeWorldResources,onReady(record,{signal}){
+        if(held||record.resources?.reference?.actorId!==5393||record.resources.reference.purpose!=='retreat')return;
+        held=record;
+        return new Promise((_,reject)=>signal.addEventListener('abort',()=>{
+          aborted=true;reject(new DOMException('Loss with the first retreat READY held','AbortError'));
+        },{once:true}));
+      }});
+    await publish({sequence:0,elapsed:initial.elapsed});await run.attach();await publish({sequence:1,elapsed:initial.elapsed});
+    let origin,elapsed;
+    for(let i=0;i<1200&&!held;i++){
+      const result=await advance();elapsed=result.elapsed;
+      births.push(...result.events.filter(event=>event.type==='RaidWaveSpawned'));
+      const gone=result.presentationJournal.filter(row=>row.kind==='animalGone');departures.push(...gone);
+      const animal=JSON.parse(result.snapshot).raid?.animals.find(row=>row.id==='animal-5393');
+      if(animal?.status==='waiting')origin??=animal;
+      if(gone.length)await withDraw(run,run.drawCropCohort(),{publish:false});
+      for(const key of result.residency.missing)await command({kind:'addChunk',key});
+      await run.present();
+    }
+    assert(held&&!held.committed&&origin);
+    assert.equal(births.length,1);assert.equal(departures.length,1);
+    const [birth]=births,[former]=departures,old=held.resources.reference,world=terrainWorlds.at(-1);
+    assert.equal(former.actorId,'animal-5378');assert(former.at<=birth.simulationTime);
+    assert(world.effectiveTime>birth.simulationTime&&world.ticket<old.worldBoundary.ticket);
+    assert.deepEqual([old.x,old.z,old.phase],[origin.x,origin.z,origin.motionPhase??0]);
+    assert.deepEqual(run.host.inspect().nativeRouteFrame.worldBoundary,world);
+    assert.deepEqual(run.host.inspect().nativeRouteFrame.bindings,[]);
+    run.gpu.device.destroy();run.retireResourceEndpoint();
+    const hold=await run.authority.quiesceNativeIntentProduction({forLostDraw:true});
+    const drained=await run.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true});
+    assert(drained.terminal&&drained.callbacksSettled&&aborted);
+    const route=await run.authority.terminalWorkerRoute();
+    assert.deepEqual(route,{version:2,cropWave:birth.raidFacts.id,members:[],pendingBirthAt:birth.simulationTime});
+    const attach=proof=>run.authority.attachHeldWorkerRoute(channel.port1,'production-control',30,hold,proof);
+    await assert.rejects(attach({...route,pendingBirthAt:elapsed}),/Expected current native recovery assignments/);
+    const draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
+      {intentControl:{port:channel.port2,session:'production-control',recoveryHold:30}});
+    const {recoveredWorkerRoute:recovered}=await attach(route),{cropWave}=recovered;
+    assert.deepEqual(recovered.worldBoundary,world);
+    const [pending]=cropWave.pending;
+    assert.equal(cropWave.pending.length,1);
+    for(const field of ['actorId','bodyId','requestSequence','x','z','phase','purpose','targetX','targetZ'])assert.equal(pending[field],old[field]);
+    assert.throws(()=>copyNativeRecoveryGroup(recovered,{...world,effectiveTime:elapsed+.05}),/Invalid held crop wave/);
+    assert.throws(()=>copyNativeRecoveryGroup({...recovered,cropWave:{...cropWave,pending:[{...pending,phase:1}]}},world),
+      /Held crop wave request differs/);
+    const wrong=draw.frame(3,{nativeWorldBoundary:old.worldBoundary,recoveredStationaryCropWave:cropWave,
+      clock:{...run.clock,elapsed,safeUntil:elapsed,paused:true,segments:[]}},[]);
+    await assert.rejects(wrong,/Native mutation invalidated the prepared frame/);
+    assert.equal(draw.gpu.canvasSubmissions.length,0);
+    await submitRecoveredWave(run,draw,hold,route,recovered);
+    const acquired=()=>run.records.find(row=>row.committed&&row.acquiredReference?.actorId===old.actorId);
+    await untilProduction(run,()=>!!acquired(),{publish:false});
+    const retry=acquired();await withDraw(run,retry.packet.presented,{publish:false});
+    assert(retry.acquiredReference.worldBoundary.ticket>old.worldBoundary.ticket);
+    assert.equal(retry.acquiredReference.bodyId,old.bodyId);
+    assert.equal(retry.acquiredReference.requestSequence,old.requestSequence);
+    assert.equal(captureNativeRoutePickFrame(draw.host.inspect()).getAnimalCropAge(retry.cropBinding.preparedReference),0);
+    const events=[],gone=[];
+    for(let i=0;i<100&&!events.some(event=>event.type==='RaidEnded');i++){
+      const result=await advance();events.push(...result.events);gone.push(...result.presentationJournal.filter(row=>row.kind==='animalGone'));
+      await run.present();
+    }
+    assert.deepEqual(gone.map(row=>row.actorId),[origin.id]);
+    assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
+    assert(!events.some(event=>event.type==='AnimalLogicalHit'||event.type==='AnimalLogicalMiss'));
+    assert.deepEqual([...errors,...run.errors,...run.faults,...draw.errors],[]);
+    t.diagnostic(JSON.stringify({birth:birth.simulationTime,world:world.ticket,held:elapsed,body:pending.bodyId,
+      cancelled:old.worldBoundary.ticket,retry:retry.acquiredReference.worldBoundary.ticket,departed:gone[0].at}));
+  }finally{await run?.close();producer.dispose();receiver.dispose();channel.port1.close();channel.port2.close();}
 });
 
 test('terminal Draw replacement keeps the unassigned bodies of a live center wave',async t=>{

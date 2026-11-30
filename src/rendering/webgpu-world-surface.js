@@ -3,7 +3,7 @@ import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,matchesCe
 import {copyNativeRecoveryGroup,copyNativeRuinMotors,copyPendingFlightRecovery,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
 import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
-import {nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
+import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
 import {spatialStructureBarriers} from '../world/wild-engine/spatial-wall-bridge.js';
@@ -975,9 +975,9 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(!nativeShelteredSavannaCropWave(state)||state.raid.id!==cropWave.raidId||state.elapsed!==cropWave.at)return false;
       const center=state.structures[0],waiting=cropWave.waiting;
       if((cropWave.stationary||waitingBirth||pendingBirth)&&center.status!=='intact')return false;
-      if(waitingBirth&&savedNativeWaveBirth(state)?.at!==cropWave.waitingBirthAt)return false;
+      const birth=waitingBirth||pendingBirth||cropWave.raidSpawnSequence?savedNativeWaveBirth(state):null;
+      if(waitingBirth&&birth?.at!==cropWave.waitingBirthAt)return false;
       if(pendingBirth){
-        const birth=savedNativeWaveBirth(state);
         if(!(state.raid.waveIndex>0)||birth?.at!==cropWave.pendingBirthAt||cropWave.pending.some(req=>{
           const born=birth.members.get('animal-'+req.actorId);
           return !born||born.spawn.x!==req.x||born.spawn.z!==req.z;
@@ -995,7 +995,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
         }
       }
       if(waiting&&(center.id!=='structure-'+waiting.centerId||center.x!==waiting.centerX||center.z!==waiting.centerZ))return false;
-      if(cropWave.raidSpawnSequence&&savedNativeWaveBirth(state)?.sequence!==cropWave.raidSpawnSequence)return false;
+      if(cropWave.raidSpawnSequence&&birth?.sequence!==cropWave.raidSpawnSequence)return false;
       const live=state.raid.animals.filter(animal=>animal.status!=='gone');
       return live.length===members.length+cropWave.pending.length+cropWave.finished.length+(waiting?.bodies.length??0)&&
         state.workers.every(worker=>workers?.get(worker.id)===null)&&
@@ -1022,6 +1022,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
              (animal.heading??0)!==req.yaw||(animal.motionPhase??0)!==req.phase)return false;
           if(req.purpose==='retreat'){
             const exit=animal.exit??animal.spawn;
+            if(pendingBirth&&!matchesNativeWaveBirthRetreat(state,birth,animal,req))return false;
             return animal.status==='retreating'&&!animal.targetId&&exit?.x===req.targetX&&exit.z===req.targetZ;
           }
           const targetId=(req.purpose==='center'?'structure-':'plant-')+req.targetId;
