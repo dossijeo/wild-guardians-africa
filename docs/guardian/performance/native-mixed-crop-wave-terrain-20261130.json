@@ -671,7 +671,21 @@
         "terminalCallbacksSettled": true, "phaseAfterQuiesce": "suspended", "recoveryOffer": null,
         "receiptSha256": "40d6d4e764ec20730476b58c04eb780423d57715d60db3f47c43914d4c2681c3"
       },
-      "remaining": "Device loss during the stationary wait, the full two-wave physical runs and cadence still need qualification."
+      "stationaryDeviceLossRecovery": {
+        "scope": "Ordinary startup through Continue from a public day 35 save during the western rhino wait. Explicit device destruction while waiting, followed by automatic replacement and ordinary advance through the timeout, Retreat and RaidEnded. The CPU control also holds the live body born after the first wave.",
+        "adapter": "NVIDIA Turing", "actor": 5393, "body": 1, "pose": [-19.2, -16, 0], "phase": 0, "quota": 7,
+        "birthAt": 3738.86999999769, "lossRequestedAt": 3740.069999997694, "heldAt": 3741.069999997698,
+        "basePublication": 1, "heldPublication": 37, "worldAtHold": null,
+        "replacementFrame": 1, "acceptedFences": 2, "heldBindings": 0, "visibleRigMeshesSubmitted": true,
+        "retreat": {"requestedAt": 3828.889999998017, "acquiredAt": 3835.8199999980425, "frame": 859, "age": 0},
+        "raidEndedAt": 3836.7199999980458, "hitOutcomes": 0, "finalFrame": 863, "finalBindings": 0, "drains": 2, "gpuErrors": 0,
+        "cpu": {"cohortControlsPassed": 4, "clientAndDrawControlsPassed": 45, "productBuild": "passed",
+          "negatives": ["changed birth", "missing draw witness", "foreign body", "changed pose", "resume before submit", "wrong world boundary"]},
+        "saveSha256": "f2dda7d608a444bfc6cf8aa70df30d13878f6f5bead6c0efada4652b7cb44920",
+        "receiptSha256": "2b8d1f89f58eab5c09173b607004faa8121a8cf1043f3859e7959a2286372840",
+        "logSha256": "e0596be48a51042df07e89a271058ab2aaa0980b67b34cdc89ce8fea2c501f92"
+      },
+      "remaining": "Full two-wave physical runs from before the first birth, live device loss across the two-wave transition, and integrated cadence still need qualification."
     },
     "day38Handoff": {
       "scope": "Sabana 712, a planned wave of 16 and one later warthog. The center remains operational. The two public saves were captured with the last first-wave retreat running and with the next plan pending after all bodies had left. NVIDIA used Continue and the ordinary native profile for both.",

@@ -1720,7 +1720,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   nacimiento. En la partida continua, Draw presentó la ausencia del primer
   grupo antes de admitir los 16 tickets de terreno. NVIDIA, desde el guardado
   entre oleadas y con entrada transitable, confirmó siete golpes, ausencia y
-  drenaje. Queda la pérdida de Draw durante esa espera.
+  drenaje. Desde el guardado público durante la espera, NVIDIA perdió
+  Draw y presentó el mismo cuerpo y pose en el cuadro 1 del sustituto.
+  Ambos fences acreditaron la escena inmóvil a 3741,07 s con siete golpes
+  disponibles y sin programas de movimiento adquiridos. El mismo cuerpo
+  adquirió Retreat a edad cero tras la espera. Draw presentó la ausencia
+  al terminar la incursión y ambos consumidores drenaron.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó

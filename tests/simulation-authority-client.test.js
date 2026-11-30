@@ -41,15 +41,24 @@ test('native control can attach while terrain blocks simulation, and disposal re
  client.dispose();assert.deepEqual((await settled).map(item=>item.status),['rejected','rejected']);
  assert.equal(port.closed,true);assert.equal(worker.terminated,true);
 });
-test('the authority client validates the empty wave intermission and its replacement world boundary',async()=>{
+test('the authority client validates stationary wave recovery and its replacement world boundary',async()=>{
  const cropWave={version:1,raidId:'raid-38-night',at:80,pending:[],finished:[],
   intermission:{nextWaveIndex:1,lastActorId:'animal-14'}};
+ const waitingWave={version:1,raidId:cropWave.raidId,at:80,pending:[],finished:[],waitingBirthAt:78,
+  waiting:{raidSpawnSequence:20,centerId:2,centerX:1,centerZ:2,bodies:[
+   {actorId:14,bodyId:3,x:10,z:4,radius:1.55,yaw:0,phase:0,exitX:12,exitZ:4,at:78,since:78,quota:7}
+  ]}};
  const committed={version:1,authorityEpoch:'native/1',nativeSession:1,ticket:20,effectiveTime:79};
  for(const {enabled=true,cut=null,wave=cropWave,error} of [
   {},{cut:committed},{cut:{...committed,authorityEpoch:'foreign/1'},error:/Invalid replacement world cut/},
   {wave:{...cropWave,intermission:undefined},error:/Invalid replacement world cut/},
   {wave:{...cropWave,pending:[{}]},error:/Invalid held crop wave/},
   {enabled:false,error:/Intermission recovery is unavailable/i},
+  {wave:waitingWave},{wave:waitingWave,cut:committed},
+  {wave:waitingWave,cut:{...committed,effectiveTime:81},error:/Invalid held crop wave/},
+  {wave:waitingWave,cut:{},error:/Invalid native world resource boundary/},
+  {wave:{...waitingWave,waiting:undefined},error:/Invalid held crop wave/},
+  {wave:waitingWave,enabled:false,error:/Waiting crop wave recovery is unavailable/},
  ]){
   const f=fixture(2,{nativeWorkerLifecycle:enabled});
   try{

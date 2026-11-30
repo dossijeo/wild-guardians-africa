@@ -400,6 +400,73 @@ test('a later rhino with unknown approach retains its body while terrain is admi
   }finally{await run.close();}
 });
 
+test('terminal Draw loss restores a rhino waiting at its birth before it owns a route',async()=>{
+  const disk=gunzipSync(read('tests/fixtures/sabana712-d35-before-rhino-second-wave.json.gz')).toString();
+  const options=savedNativeAuthorityOptions(disk),channel=new MessageChannel();
+  const run=await nativeProductionAuthority(deserialize(disk),{...options,emptyBeastPhysics:true,drawCropCohort:true,
+    prepareNativeTerrainResources(){throw Error('No graphical terrain ticket has acquired yet');}});
+  const advance={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
+  let draw;
+  try{
+    let actor,birth,elapsed;
+    for(let i=0;i<20&&actor?.status!=='waiting';i++){
+      const result=await withDraw(run,run.command(advance),{publish:false});
+      birth??=result.events.find(event=>event.type==='RaidWaveSpawned');
+      const state=JSON.parse(result.snapshot);
+      [actor]=state.raid.animals.filter(animal=>animal.status!=='gone');
+      elapsed=state.elapsed;
+      if(actor?.status!=='waiting')for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      await run.present();
+    }
+    assert.equal(actor.status,'waiting');
+    assert.equal(actor.raidWait.reason,'unknown');
+    assert.equal(run.records.length,0);
+    run.gpu.device.destroy();run.retireResourceEndpoint();
+    const hold=await run.authority.quiesceNativeIntentProduction({forLostDraw:true});
+    const retired=await run.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
+    assert(retired.terminal&&retired.callbacksSettled);
+    const route=await run.authority.terminalWorkerRoute(),waitingBirthAt=birth.simulationTime;
+    assert.deepEqual(route,{version:2,cropWave:'raid-35-night',members:[],waitingBirthAt});
+    const holdId=30,attach=proof=>run.authority.attachHeldWorkerRoute(channel.port1,'production-control',holdId,hold,proof);
+    await assert.rejects(attach({...route,waitingBirthAt:elapsed}),/Expected current native recovery assignments/);
+    draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
+      {intentControl:{port:channel.port2,session:'production-control',recoveryHold:holdId}});
+    const {recoveredWorkerRoute:recovered}=await attach(route),{cropWave,worldBoundary}=recovered;
+    assert.equal(worldBoundary,null);
+    assert.deepEqual(recovered.members,[]);
+    assert.equal(cropWave.at,elapsed);
+    assert.equal(cropWave.waitingBirthAt,waitingBirthAt);
+    const [body]=cropWave.waiting.bodies;
+    assert.deepEqual([body.actorId,body.x,body.z,body.phase,body.since,body.quota],
+      [Number(actor.id.slice(7)),actor.x,actor.z,0,actor.raidWait.since,actor.hitsRemaining]);
+    const submit=proof=>draw.frame(3,{nativeWorldBoundary:worldBoundary,
+      ...(proof?{recoveredStationaryCropWave:proof}:{}),clock:{...run.clock,elapsed,safeUntil:elapsed,paused:true,segments:[]}},[]);
+    for(const proof of [undefined,{...cropWave,waiting:{...cropWave.waiting,bodies:[{...body,bodyId:body.bodyId+1}]}},
+      {...cropWave,waiting:{...cropWave.waiting,bodies:[{...body,x:body.x+.125}]}}]){
+      await assert.rejects(submit(proof),/Replacement requires its bound worker clock/);
+      assert.equal(draw.gpu.canvasSubmissions.length,0);
+    }
+    const presenting=submit(cropWave);
+    await flush();await draw.host.idle();
+    await assert.rejects(run.authority.checkHeldDraw(holdId,hold,route),/Missing submitted worker route/);
+    assert.equal(run.authority.nativeIntentProductionStatus().phase,'suspended');
+    draw.host.present();await presenting;
+    const evidence=await run.authority.checkHeldDraw(holdId,hold,route);
+    assert.deepEqual(evidence.stationaryCropWave,cropWave);
+    assert.equal(evidence.elapsed,elapsed);
+    assert.deepEqual(draw.host.inspect().nativeRouteFrame.bindings,[]);
+    await run.attachRecoveredResources(draw,{cropGroups:[]});
+    assert(run.authority.resumeNativeIntentProduction(hold));
+    const continued=await withDraw(run,run.command(advance),{publish:false});
+    assert(continued.elapsed>elapsed);
+    const waiting=JSON.parse(continued.snapshot).raid.animals.at(-1);
+    assert.equal(waiting.status,'waiting');
+    assert.deepEqual([waiting.x,waiting.z,waiting.hitsRemaining],[body.x,body.z,body.quota]);
+    assert.deepEqual(run.faults,[]);
+    assert.deepEqual(run.errors,[]);
+  }finally{await run.close();}
+});
+
 for(const liveCut of [false,true])test(`terminal Draw recovery holds the empty wave census until the replacement submits it (live=${liveCut})`,async()=>{
   const file=liveCut?'sabana712-d38-before-native-wave-handoff':'sabana712-d38-native-wave-handoff';
   const disk=gunzipSync(read(`tests/fixtures/${file}.json.gz`)).toString(),options=savedNativeAuthorityOptions(disk);

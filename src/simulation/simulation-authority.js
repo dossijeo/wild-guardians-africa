@@ -1986,6 +1986,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const {cropWave}=copyNativeRecoveryGroup({version:2,members,cropWave:{
       version:1,raidId:cut.raidId,at:cut.at,pending:cut.pending,finished:cut.finished,waiting:cut.waiting,raidSpawnSequence:cut.raidSpawnSequence,
       ...(cut.unacquired?{unacquired:true}:{}),...(cut.stationary?{stationary:true}:{}),
+      ...(cut.waitingBirthAt!==undefined?{waitingBirthAt:cut.waitingBirthAt}:{}),
       ...(cut.intermission?{intermission:cut.intermission}:{})
     }},cut.worldBoundary);
     return {executions:cut.executions,cropWave,worldBoundary:cut.worldBoundary};
@@ -2039,6 +2040,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(game.raid.animals.length>1){
         const wave=heldCropWaveGroup();
         return wave?{version:2,cropWave:wave.cropWave.raidId,members:wave.executions.map(({actorId,binding})=>({kind:binding.reference.kind,actorId})),
+          ...(wave.cropWave.waitingBirthAt!==undefined?{waitingBirthAt:wave.cropWave.waitingBirthAt}:{}),
           ...(wave.cropWave.intermission?{intermission:wave.cropWave.intermission}:{})}:null;
       }
       if(!civilShieldPhysicsAvailable()||game.raid.animals.length!==1)return null;
@@ -2130,6 +2132,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(route.cropWave){
       const wave=heldCropWaveGroup();
       return wave?.cropWave.raidId===route.cropWave&&route.members.length===wave.executions.length&&
+        route.waitingBirthAt===wave.cropWave.waitingBirthAt&&
         route.intermission?.nextWaveIndex===wave.cropWave.intermission?.nextWaveIndex&&
         route.intermission?.lastActorId===wave.cropWave.intermission?.lastActorId&&
         route.members.every(({kind,actorId},i)=>wave.executions[i].actorId===actorId&&
@@ -2200,10 +2203,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!nativeProduction?.isQuiesced(receipt))return null;
       const group=heldCropWaveGroup();
       if(!group)return null;
-      const {executions,cropWave:{at,raidId,pending,finished,waiting,unacquired,intermission},worldBoundary}=group;
+      const {executions,cropWave:{at,raidId,pending,finished,waiting,unacquired,waitingBirthAt,intermission},worldBoundary}=group;
       const members=executions.map(execution=>recoveryMember(execution.binding.reference.kind,execution,worldBoundary));
       return structuredClone({at,raidId,pending,finished,...(waiting?{waiting}:{}),
-        ...(unacquired?{unacquired:true}:{}),...(intermission?{intermission}:{}),worldBoundary,members});
+        ...(unacquired?{unacquired:true}:{}),
+        ...(waitingBirthAt!==undefined?{waitingBirthAt}:{}),...(intermission?{intermission}:{}),worldBoundary,members});
     },
     needsCropWaveLossPublication(receipt){
       const loss=cropWaveSubmissionLoss;

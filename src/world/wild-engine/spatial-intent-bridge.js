@@ -880,7 +880,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
            JSON.stringify(cropWave)!==JSON.stringify(copyNativeRecoveryGroup({version:2,members,
              cropWave:{version:1,raidId:live.raidId,at:live.at,pending:live.pending,finished:live.finished,
                waiting:live.waiting,raidSpawnSequence:live.raidSpawnSequence,...(live.unacquired?{unacquired:true}:{}),
-               ...(live.stationary?{stationary:true}:{}),...(live.intermission?{intermission:live.intermission}:{})}},live.worldBoundary).cropWave))
+               ...(live.stationary?{stationary:true}:{}),...(live.waitingBirthAt!==undefined?{waitingBirthAt:live.waitingBirthAt}:{}),
+               ...(live.intermission?{intermission:live.intermission}:{})}},live.worldBoundary).cropWave))
           throw Error('Held crop wave changed before bootstrap');
       }else if(guardianFall){
         const animal=owningState?.raid?.animals[0];
@@ -2299,8 +2300,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       return {raidId,at,worldBoundary,executions:[],pending:[],finished:[],intermission:{nextWaveIndex,lastActorId}};
     }
     const birth=liveAnimalWave?.raid===game.raid?liveAnimalWave.cohort:null;
-    const unacquired=worldBoundary===null&&cropWaveWorld?.raid!==game.raid&&!!birth?.requests.length;
-    if(!unacquired&&(!worldBoundary||cropWaveWorld?.raid!==game.raid||!sameNativeWorldBoundary(cropWaveWorld.boundary,worldBoundary)))return null;
+    const born=savedNativeWaveBirth(game);
     const executions=[],pending=[],finished=[],standing=[],bodies=new Set();
     const center=game.structures[0],sharedCenter=nativeShelteredWaveCenter(game,center);
     let raidSpawnSequence;
@@ -2351,6 +2351,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       if(!execution)return null;
       executions.push(execution);
     }
+    const waitingBirth=standing.length>0&&!executions.length&&!pending.length&&!finished.length&&
+      center.status==='intact'&&born?.sequence===raidSpawnSequence&&standing.every(row=>!row.loss&&row.at>=born.at&&
+        row.x===born.members.get('animal-'+row.actorId)?.spawn.x&&row.z===born.members.get('animal-'+row.actorId)?.spawn.z);
+    const unacquired=!waitingBirth&&worldBoundary===null&&cropWaveWorld?.raid!==game.raid&&!!birth?.requests.length;
+    if(!waitingBirth&&!unacquired&&(!worldBoundary||cropWaveWorld?.raid!==game.raid||
+       !sameNativeWorldBoundary(cropWaveWorld.boundary,worldBoundary)))return null;
     const stationaryRuin=!unacquired&&!executions.length&&standing.length===0&&pending.length+finished.length>0&&
       pending.every(ref=>ref.purpose==='retreat')&&finished.every(row=>row.proof.reference.purpose==='center'&&
         (nativeCenterRuinPriorStrikeMatches(game,row)||nativeCenterRuinCompletedStrikeMatches(game,row)))&&
@@ -2360,11 +2366,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
        (unacquired?executions.length||finished.length||pending.length!==birth.requests.length||
          standing.length!==(birth.waiting?.length??0)||pending.some(ref=>ref.restore||
            !birth.requests.some(request=>Object.keys(request).every(key=>request[key]===ref[key]))):
-         !executions.length&&!stationaryRuin&&!stationary))return null;
+         !executions.length&&!stationaryRuin&&!stationary&&!waitingBirth))return null;
     const waiting=standing.length?{raidSpawnSequence,bodies:standing,centerId:numericId(center.id),centerX:center.x,centerZ:center.z}:undefined;
     return {raidId:game.raid.id,at:game.elapsed,worldBoundary,executions,pending,finished,waiting,
       ...(!waiting&&birth?.raidSpawnSequence?{raidSpawnSequence:birth.raidSpawnSequence}:{}),
-      ...(unacquired?{unacquired:true}:{}),...(stationary?{stationary:true}:{})};
+      ...(unacquired?{unacquired:true}:{}),...(stationary?{stationary:true}:{}),
+      ...(waitingBirth?{waitingBirthAt:born.at}:{})};
   }
   function acquireNativeAnimalCrop({actorId,getPublication,prepareResources,signal=null},kind){
     if(typeof prepareResources!=='function')throw TypeError('Native crop action requires graphical preparation');
