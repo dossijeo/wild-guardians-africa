@@ -556,7 +556,40 @@
       "attackOutcomes": 61, "raidEndedAt": 3734.199999997845,
       "receiptSha256": "af65c01a9fc3c58e1002518af50ac7129891bfb3ddb1dbd2000934cdc79b8780"
     },
-    "open": "The earlier crop-world refusal did not recur in the completed run. Its original guard operands remain unknown. The first strike survived terminal Draw loss and hit once in each run. The terminal-cut packing failure now has an independent fix and hardware control. The repeat of the recovered wave reached the harness wall limit with five animals still alive. Exact packing operands of the first recovered wave, later acquire eligibility, RaidEnded after replacement, later waves with a rhino, and cadence remain unqualified."
+    "completedStrikeDeviceLossNvidia": {
+      "revision": "c72c62e0c748e0ccb2c7f64518d5faf364ee5fe2",
+      "scope": "Ordinary Continue on the authentic Sabana 712 day 18 save. The browser explicitly destroys Draw during the rhino's first submitted strike. The product restores the replay and resources using its normal terminal recovery path. Diagnostic probes record route staging, terrain residency and the pending body census.",
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "loss": {"frame": 180, "worldTicket": 54, "firstSubmitElapsed": 3701.1079999977246},
+      "recovery": {
+        "heldElapsed": 3701.3579999977255, "basePublication": 1951, "replayedThrough": 2004,
+        "pending": [[5382,6,6],[5387,11,11],[5388,12,12],[5391,15,15]],
+        "finishedPrograms": 10, "replacementFrame": 1, "acceptedFences": [1,2],
+        "submittedPrograms": [
+          {"actor": 5389, "body": 13, "kind": 26, "age": 2.8499999046325684},
+          {"actor": 5390, "body": 14, "kind": 27, "age": 0.25}
+        ]
+      },
+      "restoredStrike": {"id": "attack-9595", "target": "plant-5267", "hitAt": 3702.6579999977303, "hitCount": 1},
+      "rhino": {
+        "actor": 5390, "body": 14,
+        "ageZeroApproachTickets": [36,78,116,154,188], "ageZeroStrikeTickets": [54,105,128,163,196],
+        "ageZeroRetreatTicket": 205, "retreatFrame": 310
+      },
+      "outcome": {
+        "nativeSubmissions": 139, "departures": 16, "logicalHits": 61, "logicalMisses": 0,
+        "duplicateAttackOutcomes": 0, "centerHp": 600,
+        "raidEnded": {"id": "event-9837", "elapsed": 4113.997999999554},
+        "observedAbsenceFrame": 748, "absenceBindingCount": 0,
+        "pendingFrame": null, "retainedOperationsBeforeDrain": 0,
+        "authorityFault": null, "gpuErrors": 0, "pageErrors": 0,
+        "packingRefusals": 0, "cropWorldRefusals": 0, "observedDrains": 2
+      },
+      "receiptSha256": "9f69e83281a6c0476d97912ccc3e139a666cafe3c18758cb76c073bdcdbf2794",
+      "logSha256": "94cf692dc3848891128c0e6a3a5c00c9e8bc9312ad16be535005ecde151b72de",
+      "harnessSha256": "85e461a43771049b291132ad516221f3236b50d9cfb62549c21ef9c578d31ef3"
+    },
+    "open": "One recovered ordinary wave now reaches RaidEnded, absence and drain on NVIDIA. The earlier crop-world refusal and the first recovered wave's packing refusal still lack their original guard operands. This run has a different preparation schedule from the earlier repeat that reached the wall limit, so it does not identify why those five actors were still alive. Later waves with a rhino and cadence remain unqualified."
   },
   "multipleWaveBoundary": {
     "scope": "Sabana 712, day 35, same paid field. The pressure planner schedules 16 animals and a later single warthog. The ordinary branch rejects the roster before acquiring the first wave.",

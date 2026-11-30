@@ -1699,13 +1699,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   se destruyó durante el primer Strike27 del rinoceronte. El cuadro 1
   del sustituto acreditó el cuerpo 14 a edad 0,45 s en ambos fences.
   Game confirmó `attack-9641` una sola vez y avanzó 52,45 s antes
-  de rechazar el empaquetado GPU de otra ruta. Quedan abiertas esa
-  ruta, el drenaje del sustituto y la cadencia. La repetición recuperó
+  de rechazar el empaquetado GPU de otra ruta. Quedaron sin capturar
+  los operandos del rechazo. La siguiente repetición recuperó
   diez programas y seis peticiones pendientes. El rinoceronte conservó
   `attack-9607` a edad 0,20 s y acertó una vez. El límite del arnés
   llegó a t4117,86 con once retiradas y cinco animales aún activos.
   El último GO fue a t4016,86. El reloj de Game seguía avanzando y la
   sonda de empaquetado no registró ningún rechazo.
+  En la repetición sobre `c72c62e0c`, ambos fences acreditaron dos
+  programas en el cuadro 1 del sustituto, incluido el primer Strike27
+  del rinoceronte a edad 0,25 s. Game confirmó `attack-9595` una vez,
+  las 16 retiradas y `RaidEnded` a t4113,998. El cuadro 748 presentó
+  la ausencia y el sustituto drenó. Los otros cortes de recuperación,
+  las oleadas posteriores con rinoceronte y la cadencia siguen abiertos.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó
