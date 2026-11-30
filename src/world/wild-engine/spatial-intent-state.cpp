@@ -5324,10 +5324,21 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_center(double session,double event
 EMSCRIPTEN_KEEPALIVE int nav_animal_finish_wave_birth(double session,double event,int commit){
   auto& s=state();
   if(session!=double(s.session)||event!=double(s.animalBirthEvent)||s.animalBirthBodies.empty()||
-     (commit!=0&&commit!=1))return -1;
+     commit<0||commit>2)return -1;
+  const bool retreatOnly=commit==2;
   if(commit){
-    if(s.activeIntents.empty()||s.activeIntents.size()+s.animalWaveWaits.size()!=s.animalBirthBodies.size()||
+    if(s.activeIntents.empty()!=retreatOnly||s.activeIntents.size()+s.animalWaveWaits.size()!=s.animalBirthBodies.size()||
        size_t(spatial_body_count())!=s.animalBirthBodies.size())return -2;
+    if(retreatOnly){
+      int ruinedCenters=0;
+      for(const auto& [id,target]:s.targets){
+        if(target.kind==4){
+          if(!target.damageKnown||target.status!=2||target.hp!=0)return -2;
+          ruinedCenters++;
+        }else if(target.active&&(target.kind==1||target.kind==2||target.kind==3))return -2;
+      }
+      if(ruinedCenters!=1)return -2;
+    }
     for(const auto& [actor,body]:s.animalBirthBodies){
       const auto wait=s.animalWaveWaits.find(actor);
       if(wait!=s.animalWaveWaits.end()){
@@ -5344,6 +5355,13 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_finish_wave_birth(double session,double even
       auto& intent=s.activeIntents.at(actor);
       intent.resourceRequestSequence=emitIntentChange(s,intent);
       intent.animalRouteRequest->sequence=intent.resourceRequestSequence;
+    }
+    if(retreatOnly){
+      // The stationary roster has no route request to carry its birth.
+      ActiveIntent notice;
+      notice.actor=s.animalBirthBodies.begin()->first;
+      notice.topology=lazy_route_revision();
+      emitIntentChange(s,notice);
     }
     s.liveAnimalWaveBodies=std::move(s.animalBirthBodies);
     s.liveAnimalWaveEvent=s.animalBirthEvent;

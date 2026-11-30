@@ -265,6 +265,78 @@ for(const beforeDeparture of [true,false])test(`the last native departure releas
   }finally{await run.close();}
 });
 
+test('the second planned wave has stationary native bodies and retreats after the only center falls',async()=>{
+  const state=deserialize(gunzipSync(read('tests/fixtures/sabana712-d38-before-two-wave-raid.json.gz')).toString());
+  assert.deepEqual(state.nightPlan.waves.map(wave=>wave.length),[16,1]);
+  // Keep the authored plan and reproduce the same post-loss empty target set.
+  state.plants=[];
+  state.tasks=[];
+  state.structures[0].hp=145;
+  const chunkKeys=Array.from({length:42},(_,i)=>`${i%6},${Math.floor(i/6)-3}`);
+  const run=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true});
+  const commands=[],events=[],departures=[],declarations=[],requests=[],post=run.controlPort.postMessage;
+  run.controlPort.postMessage=message=>{
+    if(message.cropWaveBirth)declarations.push(message);
+    if(message.pendingAnimalCrop?.purpose==='retreat')requests.push(message);
+    post(message);
+  };
+  try{
+    for(let i=0;i<360&&!events.some(event=>event.type==='RaidEnded');i++){
+      const command=commands.shift()??{kind:'advance',seconds:departures.length<15?.05:.02,
+        steps:departures.length<15?2:1,nightFastForward:false};
+      const result=await withDraw(run,run.command(command),{publish:false});
+      assert.deepEqual(result.residency.missing,[]);
+      const cut=result.centerMotionPublication;
+      if(cut){
+        const whole=command.steps-result.stepsExecuted-(cut.remainingSeconds>0?1:0);
+        if(cut.remainingSeconds>0)commands.push({...command,seconds:cut.remainingSeconds,steps:1});
+        if(whole)commands.push({...command,steps:whole});
+      }
+      events.push(...result.events);
+      departures.push(...result.presentationJournal.filter(event=>event.kind==='animalGone').map(event=>event.actorId));
+      await run.present();
+      assert.deepEqual(run.faults,[]);
+    }
+    assert.equal(declarations.length,2);
+    const birth=events.find(event=>event.type==='RaidWaveSpawned');
+    assert(birth);
+    const [animal]=birth.raidFacts.actors,actorId=Number(animal.id.slice(7));
+    const stationary=declarations[1];
+    assert.equal(stationary.effectiveTime,birth.simulationTime);
+    assert.equal(stationary.cropWaveBirth.raidSpawnSequence,Number(birth.id.slice(6)));
+    assert.deepEqual(stationary.cropWaveBirth.requests,[]);
+    const [body]=stationary.cropWaveBirth.waiting;
+    assert.deepEqual([body.actorId,body.x,body.z,body.phase,body.exitX,body.exitZ],
+      [actorId,animal.spawn.x,animal.spawn.z,0,animal.exit.x,animal.exit.z]);
+    const retreat=events.find(event=>event.type==='AnimalRetreating'&&event.targetId===animal.id);
+    assert.equal(retreat.reason,'no-reachable-unleased-target');
+    assert.equal(retreat.hitsRemaining,animal.hitsRemaining);
+    assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
+    assert.equal(events.filter(event=>event.type==='StructureRuined').length,1);
+    assert.equal(departures.length,17);
+    assert.equal(departures.at(-1),animal.id);
+    const routes=run.records.filter(record=>record.acquiredReference?.actorId===actorId);
+    assert.equal(routes.length,1);
+    const row=routes[0],ref=row.acquiredReference;
+    assert.deepEqual([ref.kind,ref.purpose,ref.bodyId,ref.x,ref.z,ref.phase],
+      [26,'retreat',body.bodyId,body.x,body.z,body.phase]);
+    const {nativeSubmission}=await withDraw(run,row.packet.presented,{publish:false});
+    assert.equal(nativeSubmission.assignment,row.cropBinding.assignmentSequence);
+    const request=requests.find(message=>message.actorId===actorId);
+    const epoch=stationary.authorityEpoch,at=stationary.effectiveTime;
+    const mirror=createNativeRouteControl({authorityEpoch:epoch,initialSequence:stationary.sequence-1,initialTime:at});
+    mirror.acceptClock({protocolVersion:2,clockVersion:1,authorityEpoch:epoch,nativeSession:ref.worldBoundary.nativeSession,
+      clockSequence:1,intentSequence:stationary.sequence-1,committedThrough:at,rate:1,paused:false,reanchor:true,
+      anchorAbsoluteMs:0,anchorLogicalTime:at},{baseline:true});
+    assert.throws(()=>mirror.accept({...stationary,targetId:2}),/Stationary crop birth cannot authorize an intent/);
+    assert.equal(mirror.accept(stationary),true);
+    assert.throws(()=>mirror.accept({...request,pendingAnimalCrop:{...request.pendingAnimalCrop,bodyId:body.bodyId+1}}),
+      /Live crop request differs from its waiting body/);
+    assert.equal(mirror.accept(request),true);
+    assert.deepEqual(run.errors,[]);
+  }finally{await run.close();}
+});
+
 for(const liveCut of [false,true])test(`terminal Draw recovery holds the empty wave census until the replacement submits it (live=${liveCut})`,async()=>{
   const file=liveCut?'sabana712-d38-before-native-wave-handoff':'sabana712-d38-native-wave-handoff';
   const disk=gunzipSync(read(`tests/fixtures/${file}.json.gz`)).toString(),options=savedNativeAuthorityOptions(disk);

@@ -966,9 +966,14 @@ export function nativePressureWaveMembers(raid){
 }
 export function nativeShelteredPendingPressureWave(state){
  const next=eligiblePendingRaidWavePlan(state),raid=state.raid;
- return !!next&&nativeShelteredWaveProfile(state)&&operational(state.structures[0])&&
+ return !!next&&nativeShelteredWaveProfile(state)&&(operational(state.structures[0])||nativeRuinedPressureWave(state))&&
    next.index===raid.waveIndex+1&&next.actors.length===raid.waves[next.index]?.length&&
    next.actors.every((entry,i)=>entry.species===raid.waves[next.index][i].species);
+}
+export function nativeRuinedPressureWave(state){
+ const {raid,structures,plants}=state,center=structures[0];
+ return !!raid&&(raid.waveIndex>0||!!raid.pendingWavePlan)&&center?.status==='ruined'&&center.hp===0&&
+   activeCrops(plants).length===0;
 }
 function nativeShelteredWaveProfile(state){
  const {raid,structures,workers,spells}=state;
@@ -1145,7 +1150,8 @@ export function nativeWaveCenterCollapseImpact(state,center){
  return null;
 }
 export function nativeShelteredSavannaCropWave(state){
- return nativeShelteredWaveProfile(state)&&(operational(state.structures[0])||!!nativeWaveCenterCollapseImpact(state,state.structures[0]));
+ return nativeShelteredWaveProfile(state)&&(operational(state.structures[0])||nativeRuinedPressureWave(state)||
+   !!nativeWaveCenterCollapseImpact(state,state.structures[0]));
 }
 export function nativeShelteredWaveCenter(state,target){
  if(!nativeShelteredWaveProfile(state)||target!==state.structures[0]||!operational(target))return false;
@@ -1725,7 +1731,8 @@ export function updateRaid(s,dt,nav) {
       }
       const retryEpoch=successor?waitEpoch(s,nav,a):null,wait=successor?cropSuccessorWait.get(a):null;
       if(wait?.epoch===retryEpoch&&s.elapsed<wait.retryAt)continue;
-      const selected=waveWait?.at===s.elapsed?{unknown:true,waitReason:'contention'}:targetFor(s,a,nav,!!successor);
+      const selected=waveWait?.at===s.elapsed&&!nativeRuinedPressureWave(s)?
+        {unknown:true,waitReason:'contention'}:targetFor(s,a,nav,!!successor);
       if(successor&&(!selected||selected.unknown)){
         // The finished strike still owns this stationary pose. The ordinary
         // contention queue can move waiting animals and must not take it.

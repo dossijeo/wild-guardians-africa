@@ -702,7 +702,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       !event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop;
     let startingWaveBirth=null;
     if(event.cropWaveBirth!==undefined){
-      const source=event.cropWaveBirth,last=event.sequence+(source?.requests?.length??0)-1;
+      const source=event.cropWaveBirth,last=event.sequence+Math.max((source?.requests?.length??0)-1,0);
       if(!clock||cropWaveBirth||actors.size||active.size||finishedCrop||liveWaveWaiting.size||
          !id(source?.raidSpawnSequence)||source.raidSpawnSequence<=lastCropWaveSpawn||
          source.at!==event.effectiveTime||source.at<clock.committedThrough)
@@ -712,6 +712,20 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(cohort.requests.some((q,i)=>q.requestSequence!==event.sequence+i||cropCohortBodies.has(q.actorId))||
          cohort.waiting?.some(q=>cropCohortBodies.has(q.actorId)))
         throw Error('Live crop wave has another sequence or body owner');
+      if(!cohort.requests.length){
+        if(event.type!=='IntentChanged'||event.state!==0||event.taskId!==null||event.targetId!==null||handle||revoked||
+           event.actorId!==Math.min(...cohort.waiting.map(row=>row.actorId))||
+           Object.keys(event).some(key=>!['actorId','state','taskId','targetId','routeHandle','revokedRouteHandle',
+             'topologyRevision','sequence','effectiveTime','type','protocolVersion','authorityEpoch','session','cropWaveBirth'].includes(key)))
+          throw Error('Stationary crop birth cannot authorize an intent');
+        for(const q of cohort.waiting){
+          cropCohortBodies.set(q.actorId,q.bodyId);
+          liveWaveWaiting.set(q.actorId,{...q,at:cohort.at,retreatOnly:true});
+        }
+        lastCropWaveSpawn=cohort.raidSpawnSequence;
+        sequence=event.sequence;effectiveTime=event.effectiveTime;counters.accepted++;
+        return true;
+      }
       startingWaveBirth={...cohort,index:0};
     }
     const bornWave=startingWaveBirth??cropWaveBirth;
@@ -727,7 +741,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         throw Error('Live crop wave request differs from the born cohort');
     }else if(waitingBody){
       const retreat=successor?.purpose==='retreat'&&!event.pendingAnimalCrop.previousStrike&&!event.pendingAnimalCrop.previousShieldCrop;
-      if(!(cropBirth||centerBirth||retreat)||waitingBody.collapse&&!retreat||birth!==undefined||guardianRetreat||actors.has(event.actorId)||current||handle||revoked||event.taskId||
+      if(!(cropBirth||centerBirth||retreat)||(waitingBody.collapse||waitingBody.retreatOnly)&&!retreat||birth!==undefined||guardianRetreat||actors.has(event.actorId)||current||handle||revoked||event.taskId||
          event.type!=='IntentChanged'||event.state!==6||event.effectiveTime<=waitingBody.at||
          event.sequence!==successor.requestSequence||event.targetId!==successor.targetId||
          successor.authorityEpoch!==authorityEpoch||successor.nativeSession!==clock?.nativeSession||
