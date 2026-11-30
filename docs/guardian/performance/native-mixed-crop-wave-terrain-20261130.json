@@ -504,7 +504,25 @@
       "receiptSha256": "7ad57a2180d7526fe7a4d78e2e2b8be30dc322a336070f8227afa1e31164571b",
       "logSha256": "aa1a8d0ee69636df8d924bcd760103134cbedc303c5a77f1edbaee07def09ce9"
     },
-    "open": "The earlier crop-world refusal did not recur in the completed run. Its original guard operands remain unknown. The first strike survived terminal Draw loss and hit once, but the later GPU route packing failure stopped the run. Rhino in later waves, the recovered run through RaidEnded, and cadence remain unqualified."
+    "strikeDeviceLossRepeatNvidia": {
+      "scope": "Same published product and saved 16-animal wave. The test adds a diagnostic that records the full rows if GPU interval packing rejects.",
+      "triggerElapsed": 3729.0579999978263,
+      "originalFrame": 227, "worldTicket": 81,
+      "basePublication": 2601, "replayedThrough": 2672, "heldElapsed": 3729.257999997827,
+      "activePrograms": 10,
+      "pendingActors": [5377,5378,5382,5384,5388,5391],
+      "replacementFrame": 1, "acceptedFences": [1,2],
+      "rhino": {"actor": 5390, "body": 14, "strike": "attack-9607", "age": 0.19999998807907104, "hitAt": 3732.7779999978397, "hitCount": 1},
+      "nativeSubmissions": 120, "logicalHits": 54, "centerHp": 600,
+      "lastNativeAcquisitionAt": 4016.8579999988733,
+      "lastObservedElapsed": 4117.857999999638, "departures": 11,
+      "remainingActors": [[5378,"walking"],[5386,"entering"],[5388,"walking"],[5389,"retreating"],[5390,"retreating"]],
+      "packingRefusals": 0, "authorityFault": null, "pageErrors": 0,
+      "ended": false, "drained": false, "harnessWallLimitMs": 710000,
+      "receiptSha256": "82203adc54f5ec3fb9f49ffe6fe3ec9ff13c938df09df2ae490cb3b5a1cfef7b",
+      "logSha256": "9979946a372708e6966e9e5a92d05bb61e71c11d07b8835678330789c9ddbe27"
+    },
+    "open": "The earlier crop-world refusal did not recur in the completed run. Its original guard operands remain unknown. The first strike survived terminal Draw loss and hit once in each run. GPU route packing refused one route in the first run. The repeat did not reproduce that refusal and reached the harness wall limit with five animals still alive. The later acquire eligibility of those actors, the recovered run through RaidEnded, later waves with a rhino, and cadence remain unqualified."
   },
   "multipleWaveBoundary": {
     "scope": "Sabana 712, day 35, same paid field. The pressure planner schedules 16 animals and a later single warthog. The ordinary branch rejects the roster before acquiring the first wave.",

@@ -1700,7 +1700,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   del sustituto acreditó el cuerpo 14 a edad 0,45 s en ambos fences.
   Game confirmó `attack-9641` una sola vez y avanzó 52,45 s antes
   de rechazar el empaquetado GPU de otra ruta. Quedan abiertas esa
-  ruta, el drenaje del sustituto y la cadencia.
+  ruta, el drenaje del sustituto y la cadencia. La repetición recuperó
+  diez programas y seis peticiones pendientes. El rinoceronte conservó
+  `attack-9607` a edad 0,20 s y acertó una vez. El límite del arnés
+  llegó a t4117,86 con once retiradas y cinco animales aún activos.
+  El último GO fue a t4016,86. El reloj de Game seguía avanzando y la
+  sonda de empaquetado no registró ningún rechazo.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó
