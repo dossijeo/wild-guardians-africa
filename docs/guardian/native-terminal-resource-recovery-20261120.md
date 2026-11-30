@@ -270,7 +270,17 @@ Los controles fijan los dos órdenes de retirada. Uno suspende producción con e
 
 En Edge con NVIDIA Turing, el arnés de Sabana 714 retuvo antes de READY la preparación original de Idle20, ticket 13, y destruyó el dispositivo a los 79,95 s. El cuadro 1 del sustituto presentó la última edad de Action15 junto a los relojes de Farm23 e Idle21. El selector reconoció a los tres trabajadores antes de activar la autoridad. El ticket 15 de Idle20 reutilizó el cuerpo 3 y se presentó en el cuadro 9. Game registró a los 81,75 s un solo riego de `plant-3`, el saldo quedó en 450 y Draw drenó. [Recibo](performance/native-savanna-ended-action15-idle20-loss-20261201.json).
 
-Pasaron 357 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. Sigue pendiente el relevo de una cosecha terminada a Carry16. En el control del tercer amanecer, a los 1234,80 s, `worker-16` conserva la última pose de cosecha, `plant-3` sigue viva y Carry16 espera READY en el ticket 9. Cerrar primero el preparador todavía interrumpe la recuperación.
+Pasaron 357 pruebas dirigidas y el build de WebGPU Worker con Draw remoto.
+
+## Reemplazo tras completar la cosecha con Carry16 pendiente
+
+En el control del tercer amanecer, a los 1234,80 s, `worker-16` conserva la última pose de cosecha, `plant-3` sigue viva y Carry16 espera READY en el ticket 9. Cerrar primero el preparador interrumpía la recuperación. El mismo caso también encontró un rechazo en el arranque del sustituto al intentar acreditar la Action15 terminada de un trabajador sin compañeros.
+
+La autoridad conserva la Action15 agotada si la cosecha y el centro permiten la consecuencia de Carry16. Tanto el arranque del sustituto como su primer envío cotejan la acción con su cuerpo y reloj. Tras reanudar, el preparador nuevo recibe otro ticket. Game crea la caja cuando ese ticket adquiere Carry16 y el paso habitual de Delivery17 abona la entrega. Los controles cubren la retirada del preparador antes de READY y la suspensión de la autoridad con READY retenido.
+
+En Edge con NVIDIA Turing, el corte a los 1275,45 s dejó sin adquirir el ticket 9. El cuadro 1 del sustituto conservó el ticket 8 de Action15 y su edad final. El picking leyó esa edad antes de reanudar y devolvió la planta, que seguía viva en la misma posición. Después, Carry16 adquirió el ticket 11 sobre el cuerpo 1 y el picker seleccionó a `worker-16` con la caja. Game registró una sola recogida de `plant-3` y una entrega de `crate-18` por 321. El saldo quedó en 751 y Draw drenó. [Recibo](performance/native-savanna-ended-harvest15-carry16-loss-20261201.json).
+
+Pasaron 328 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. A6-07 sigue abierto. El control de reparación sólida reproduce el siguiente fallo a los 17,10 s. La pared `structure-749` conserva 0 HP y el cobro sigue pendiente mientras espera el ticket 10 de adición. Retirar el preparador en ese corte aún interrumpe la recuperación.
 
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 

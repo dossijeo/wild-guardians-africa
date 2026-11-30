@@ -7,7 +7,7 @@ const id=n=>Number.isSafeInteger(n)&&n>0;
 const sameRoute=(a,b)=>a.actorId===b.actorId&&a.assignmentSequence===b.assignmentSequence&&['authorityEpoch','session','slot','generation'].every(k=>a.routeHandle[k]===b.routeHandle[k]);
 export const nativeTaskActionActor=request=>request.sourceRequest?.actorId??request.nativeRoute.actorId;
 export const nativeTaskActionRemainingDuration=request=>request.duration-(request.initialElapsed??0);
-export const nativeStationaryTaskActionKind=kind=>kind==='initial'||kind==='water'||kind==='repair';
+export const nativeRecoverableCompletedTaskActionKind=kind=>kind==='harvest'||kind==='initial'||kind==='water'||kind==='repair';
 export function copyNativeTaskActionProgress(value){
  if(!value||typeof value!=='object'||Array.isArray(value)||value.version!==1||Object.keys(value).some(k=>!['version','kind','duration','elapsed'].includes(k))||!NATIVE_TASK_ACTION_KINDS.includes(value.kind)||!Number.isFinite(value.duration)||value.duration<0||value.duration>3600||(value.kind==='repair'?value.duration!==0:value.duration<=0)||!Number.isFinite(value.elapsed)||value.elapsed<0||value.elapsed>value.duration)throw TypeError('Invalid native task action progress');
  return Object.freeze({version:1,kind:value.kind,duration:value.duration,elapsed:value.elapsed});

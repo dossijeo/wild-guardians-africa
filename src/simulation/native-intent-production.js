@@ -11,7 +11,7 @@ const flightStopMarkers=new Set(['pending-farm-flight-stop','pending-idle-flight
 // Dispatch existing native requests at authority boundaries. Like DetourCrowd's
 // updateMoveRequest, requests stay on their agents and results revalidate their
 // source. There is no copied request queue, movement clock or retry timer here.
-export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableIdleCycleSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,onError=()=>{}}){
+export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableCivilSuccessorSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,onError=()=>{}}){
  if(!state||!planner||[bodyId,getPublication,getResources,publicationSequence,terrainManifest,onError].some(f=>typeof f!=='function'))throw TypeError('Invalid native intent production');
  let closed=false,fault=null,active=null,last=null,lastAnimalMotion=null,quiescence=null;
  const rejectedRuins=new Map();
@@ -159,7 +159,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   const wakeKey=request.kind==='ruined-wall-repair'?ruinedWallWakeKey?.(request.actorId):undefined;
   const transaction={controller:new AbortController(),actorId:request.actorId,kind:request.kind,requestSequence:request.requestSequence,source:sourceIdentity(request),obsolete:false,promise:null,minSequence};active=transaction;
   const recoverableSource=()=>protectedHomeSource(request.kind,request.actorId)??protectedCenterPreparationSource(request.kind,request.actorId)??
-    protectedIdleSuccessorSource(request.kind,request.actorId)??protectedTaskStartSource(request.kind,request.actorId)??
+    protectedCivilSuccessorSource(request.kind,request.actorId)??protectedTaskStartSource(request.kind,request.actorId)??
     protectedDeliveryRestoreSource(request.kind,request.actorId)??
     protectedStoppedHomeSource(request.kind,request.actorId)??recoverableCropWaveRequest(request.kind,request.actorId)??
     (request.kind==='animal-crop-route'?recoverableGuardianExitSource(request.actorId):null);
@@ -261,8 +261,8 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     planner.nativeAnimalCropRouteExecution?.(actorId,{allowArrivedCenter:true});
   return execution?.arrived&&actorId==='animal-'+execution.actorId?execution.binding.reference.requestSequence:null;
  }
- function protectedIdleSuccessorSource(kind,actorId){
-  return ['initial-idle-body','idle-cycle','idle-stroll','stationary-task'].includes(kind)?recoverableIdleCycleSource(actorId,kind):null;
+ function protectedCivilSuccessorSource(kind,actorId){
+  return ['initial-idle-body','idle-cycle','idle-stroll','stationary-task','task-consequence'].includes(kind)?recoverableCivilSuccessorSource(actorId,kind):null;
  }
  function protectedTaskStartSource(kind,actorId){
   if(kind!=='task-start')return null;
@@ -278,7 +278,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   const proof=recoverableStoppedHomeSource(actorId);
   return proof?JSON.stringify(proof.request):null;
  }
- function quiesce({cancelTaskStartPreparation=false,cancelDeliveryRestorePreparation=false,cancelStoppedHome=false,cancelTask=null,cancelCrop=null,cancelHomeArrival=null,cancelHomePreparation=false,cancelCenterPreparation=false,cancelIdleSuccessor=false}={}){
+ function quiesce({cancelTaskStartPreparation=false,cancelDeliveryRestorePreparation=false,cancelStoppedHome=false,cancelTask=null,cancelCrop=null,cancelHomeArrival=null,cancelHomePreparation=false,cancelCenterPreparation=false,cancelCivilSuccessor=false}={}){
   if(closed||fault)return Promise.reject(Error(fault?'Native intent production failed: '+fault:'Native intent production closed'));
   if(quiescence)return quiescence.promise;
   if(active&&!active.promise)return Promise.reject(Error('Native intent production operation is not ready'));
@@ -291,7 +291,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
        active.source===sourceIdentity({kind:'home-arrival',actorId:cancelHomeArrival})||
      cancelHomePreparation&&active?.source&&protectedHomeSource(active.kind,active.actorId)===active.source||
      cancelCenterPreparation&&active?.source&&protectedCenterPreparationSource(active.kind,active.actorId)===active.source||
-     cancelIdleSuccessor&&active?.source&&protectedIdleSuccessorSource(active.kind,active.actorId)===active.source||
+     cancelCivilSuccessor&&active?.source&&protectedCivilSuccessorSource(active.kind,active.actorId)===active.source||
      cancelStoppedHome&&active?.source&&protectedStoppedHomeSource(active.kind,active.actorId)===active.source||
      cancelDeliveryRestorePreparation&&active?.source&&protectedDeliveryRestoreSource(active.kind,active.actorId)===active.source||
      cancelTaskStartPreparation&&active?.source&&protectedTaskStartSource(active.kind,active.actorId)===active.source)){

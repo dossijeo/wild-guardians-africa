@@ -1,4 +1,4 @@
-import {copyNativeTaskActionReference,sameNativeTaskActionReference,nativeTaskActionSuccessor,nativeTaskActionReferenceFromProposal,nativeTaskActionActor,nativeStationaryTaskActionKind} from './native-task-action-presentation.js';
+import {copyNativeTaskActionReference,sameNativeTaskActionReference,nativeTaskActionSuccessor,nativeTaskActionReferenceFromProposal,nativeTaskActionActor,nativeRecoverableCompletedTaskActionKind} from './native-task-action-presentation.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {nativeEntityNumericId} from './native-entity-id.js';
 
@@ -22,7 +22,7 @@ export function nativeTaskActionRecoverySampleMatches(execution,ref){
  const completed=at>=ref.endTime;
  const elapsed=completed?q.duration:Math.min(q.duration,(q.initialElapsed??0)+(at-ref.startTime));
  return execution.completed===completed&&execution.elapsed===elapsed&&execution.remaining===Math.max(0,ref.endTime-at)&&
-   (!completed||nativeStationaryTaskActionKind(q.actionKind));
+   (!completed||nativeRecoverableCompletedTaskActionKind(q.actionKind));
 }
 
 export function nativeTaskActionProjectionMatches(execution,worker,task,at){

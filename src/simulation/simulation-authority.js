@@ -328,7 +328,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    installNativeProduction();
   }
   function installNativeProduction(){
-   nativeProduction=createNativeIntentProduction({state:game,planner,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>cropWaveTerrain().some(key=>!loaded.has(key))?null:getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableIdleCycleSource:recoverableOrdinaryIdleSource,recoverableTaskStartSource,recoverableDeliveryRestoreSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,canPrepareAnimal:id=>!restoringCenterWave||!savedPendingRetreats.has(id),onError:error=>onNativeIntentControlError?.(error)});
+   nativeProduction=createNativeIntentProduction({state:game,planner,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>cropWaveTerrain().some(key=>!loaded.has(key))?null:getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableCivilSuccessorSource:recoverableOrdinaryCivilSuccessorSource,recoverableTaskStartSource,recoverableDeliveryRestoreSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,canPrepareAnimal:id=>!restoringCenterWave||!savedPendingRetreats.has(id),onError:error=>onNativeIntentControlError?.(error)});
   }
   function prepareRaidFlightAnimal(event){
    const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
@@ -1943,8 +1943,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!q)return null;
       const id=nativeTaskActionActor(q),worker=game.workers.find(worker=>worker.id==='worker-'+id);
       const task=game.tasks.find(task=>task.id===worker?.taskId);
-      if(!nativeTaskActionProjectionMatches(execution,worker,task,game.elapsed)||
-         execution.completed&&!prepareNativeStationaryTaskConsequence(game,worker,execution.binding,nav))return null;
+      if(!nativeTaskActionProjectionMatches(execution,worker,task,game.elapsed))return null;
+      if(execution.completed){
+        const consequenceCurrent=q.actionKind==='harvest'?planner.hasNativeHarvestDeliverySource(id,execution.binding):
+          !!prepareNativeStationaryTaskConsequence(game,worker,execution.binding,nav);
+        if(!consequenceCurrent)return null;
+      }
       return {...execution,actorId:id,bodyId:q.bodyId};
     }
     if(kind===14){
@@ -2056,11 +2060,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     catch{return null;}
     return {members,executions,...(refuge?{refuge}:{})};
   }
-  function recoverableOrdinaryIdleSource(actorId,kind){
-    if(kind==='stationary-task'){
+  function recoverableOrdinaryCivilSuccessorSource(actorId,kind){
+    if(kind==='stationary-task'||kind==='task-consequence'){
       const route=recoveryRoute(),source=route&&recoveryGroup(route)?.executions.find(row=>row.kind==='native-task-action-execution'&&
         actorId==='worker-'+row.actorId);
-      return source?.completed?JSON.stringify(source.binding):null;
+      const harvest=source?.binding.reference.request.actionKind==='harvest';
+      return source?.completed&&harvest===(kind==='task-consequence')?JSON.stringify(source.binding):null;
     }
     const pending=pendingWorkerRecovery()?.pendingWorkers.idle;
     if(pending&&actorId==='worker-'+pending.actorId)return JSON.stringify(pending);
@@ -2509,7 +2514,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const requestSequence=active&&recoverableCropWaveRequest(active.kind,active.actorId);
       const cancelCrop=guardian?{kind:'animal-crop-route',actorId:guardian.animal.id,requestSequence:guardian.pending.requestSequence}:
         requestSequence?{...active,requestSequence}:null;
-      return nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelCenterPreparation:forLostDraw,cancelIdleSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
+      return nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelCenterPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
     },
     resumeNativeIntentProduction(receipt){
       if(closed)throw Error('Simulation authority is closed');

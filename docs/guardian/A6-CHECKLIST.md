@@ -1997,6 +1997,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   de Idle20 en el mismo cuerpo y un solo efecto. Los controles cubren ambos
   órdenes de retirada del preparador y suspensión de la autoridad.
   [Recibo](performance/native-savanna-ended-action15-idle20-loss-20261201.json).
+  Con la cosecha terminada y Carry16 aún pendiente, NVIDIA confirmó la edad
+  terminal de Action15, un nuevo ticket sobre el mismo cuerpo, el picking
+  tras retirar la planta y un solo abono de la caja.
+  [Recibo](performance/native-savanna-ended-harvest15-carry16-loss-20261201.json).
   En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,

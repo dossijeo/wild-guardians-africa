@@ -28,7 +28,7 @@ import {copyNativeSuspendedBodyReference,sameNativeSuspendedBodyReference} from 
 import {nativeIdleStrollStopCodec,nativeFarmArrivalStopCodec,nativeTaskRouteStopCodec,NATIVE_STOP_POSE_FIELDS} from '../world/native-worker-route-stop-codec.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeIdleCycleRecoveryPhase,copyRecoveredEncounterFall,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeStationaryRefuge,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
-import {copyNativeTaskActionReference,nativeTaskActionActor,nativeStationaryTaskActionKind} from '../world/native-task-action-presentation.js';
+import {copyNativeTaskActionReference,nativeTaskActionActor,nativeRecoverableCompletedTaskActionKind} from '../world/native-task-action-presentation.js';
 import {copyNativeTaskActionRestoreReference,sameNativeTaskActionRestoreReference} from '../world/native-task-action-restore-reference.js';
 import {copyNativeTaskActionAttestation,nativeTaskActionAttestationCovers,sameNativeTaskActionAttestation as sameActionProof} from '../world/native-task-action-attestation.js';
 import {sameNativeTaskActionReference} from '../world/native-task-action-presentation.js';
@@ -1550,7 +1550,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           cohortSize===1&&sameNativeWorldBoundary(boundary,ref.worldBoundary);
         if(!boundariesMatch||
            boundary.authorityEpoch!==authorityEpoch||clock?.nativeSession!==boundary.nativeSession||
-           !(at>=ref.startTime&&(at<ref.endTime||nativeStationaryTaskActionKind(ref.request.actionKind)))||!current())
+           !(at>=ref.startTime&&(at<ref.endTime||nativeRecoverableCompletedTaskActionKind(ref.request.actionKind)))||!current())
           throw Error('Recovered action conflicts with the fresh control baseline');
         return ()=>{if(!current())throw Error('Recovered action was revoked before materialization');};
       }

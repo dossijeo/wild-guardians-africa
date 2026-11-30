@@ -11,6 +11,7 @@ import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {nativeWorkerRouteRecoveryProfile} from '../src/world/native-worker-route-recovery.js';
 import {nativeTaskActionProjectionMatches} from '../src/world/native-task-action-attestation.js';
+import {nativeTaskActionRemainingDuration} from '../src/world/native-task-action-presentation.js';
 import {nativeDeliveryProjectionMatches} from '../src/world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../src/world/native-task-settlement.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
@@ -35,18 +36,33 @@ async function openWorkerScenario(carry){
  }finally{opening.dispose();}
 }
 
-for(const kind of [14,15,16,17])test(`terminal Draw recovery preserves acquired phase ${kind} through one ${kind>=16?'crate delivery':'watering action'}`,{timeout:45000},async()=>{
- const profile=nativeWorkerRouteRecoveryProfile(kind),action=kind===15,carry=kind===16,settlement=kind===17,paid=carry||settlement,stationary=action||settlement;
+const workerTaskRecoveryCases=[
+ ...[14,15,16,17].map(kind=>({kind,label:`preserves acquired phase ${kind} through one ${kind>=16?'crate delivery':'watering action'}`})),
+ ...['hold first','preparer first'].map(loss=>({kind:15,loss,label:`preserves finished harvest Action15 before Carry16 (${loss})`}))
+];
+for(const {kind,loss,label} of workerTaskRecoveryCases)test(`terminal Draw recovery ${label}`,{timeout:45000},async()=>{
+ const profile=nativeWorkerRouteRecoveryProfile(kind),action=kind===15,carry=kind===16,settlement=kind===17,
+  paid=carry||settlement||!!loss,stationary=action||settlement;
  const {state,options}=await openWorkerScenario(paid);
- let releaseFarm,releaseSuccessor,acquired,successor,reacquired;
+ let releaseFarm,releaseSuccessor,acquired,successor,reacquired,reacquiredCarry;
  const farmReady=new Promise(resolve=>releaseFarm=resolve);
  const successorReady=new Promise(resolve=>releaseSuccessor=resolve);
+ const holdCarry=record=>{
+  if(successor||record.kind!=='task-consequence')return;
+  successor=record;
+  return successorReady;
+ };
  const f=await nativeProductionAuthority(state,{...options,
+  onPrepare(record){if(loss==='preparer first')return holdCarry(record);},
   onReady(record){
    if(!paid&&record.kind==='farm-arrival')return farmReady;
    if(settlement&&acquired&&!successor&&record.kind==='idle-stroll'){successor=record;return successorReady;}
+   if(loss==='hold first')return holdCarry(record);
   },
-  onCommit(_record,receipt){acquired??=receipt[profile.bindingField];if(successor)reacquired??=receipt.nativeIdleStrollBinding;}});
+  onCommit(_record,receipt){
+   acquired??=receipt[profile.bindingField];
+   if(successor){reacquired??=receipt.nativeIdleStrollBinding;reacquiredCarry??=receipt.nativeTaskConsequenceBinding;}
+  }});
  const ports=new MessageChannel();
  let replacement,attached=false;
  try{
@@ -65,7 +81,7 @@ for(const kind of [14,15,16,17])test(`terminal Draw recovery preserves acquired 
    if(current.workers[0]?.nativeRouteAdmission==='pending-resources')releaseFarm();
    const frame=f.host.inspect().nativeRouteFrame;
    const earliest=action&&acquired?acquired.reference.request.duration*(3.8/7.2):0;
-   if(acquired&&(!settlement||successor)&&current.workers[0]?.nativeRouteAdmission===profile.admission&&
+   if(acquired&&(!(settlement||loss)||successor)&&current.workers[0]?.nativeRouteAdmission===profile.admission&&
       frame?.bindings.some(row=>row[profile.clockField]&&row.relativeTime>earliest)){
     cut=current;
     break;
@@ -73,14 +89,24 @@ for(const kind of [14,15,16,17])test(`terminal Draw recovery preserves acquired 
   }
   assert(cut,`The paid phase ${kind} never appeared with positive age`);
   if(settlement)assert.equal(successor.committed,false);
-  const holding=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
-  f.retireResourceEndpoint();
-  releaseSuccessor();
-  const hold=await holding;
-  f.gpu.device.destroy();
+  const suspend=()=>f.authority.quiesceNativeIntentProduction({forLostDraw:true});
+  const retire=()=>{f.retireResourceEndpoint();releaseSuccessor();};
+  let hold;
+  if(loss==='preparer first'){
+   f.gpu.device.destroy();retire();
+   await untilProduction(f,()=>!f.authority.nativeIntentProductionStatus().active,{publish:false});
+   hold=await suspend();
+  }else if(loss){
+   hold=await suspend();
+   f.gpu.device.destroy();retire();
+  }else{
+   const holding=suspend();retire();hold=await holding;
+   f.gpu.device.destroy();
+  }
   await untilProduction(f,()=>f.authority.nativeIntentControlStatus().current?.drained);
   const terminal=await f.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true});
   assert(terminal.terminal&&terminal.callbacksSettled);
+  if(loss==='hold first')await assert.rejects(successor.packet.presented);
   const route=await f.authority.terminalWorkerRoute();
   assert.deepEqual(route,{kind,actorId:paid?16:6});
   replacement=await drawFixture({capabilities:{nativeTaskStartVersion:1,nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,
@@ -100,7 +126,13 @@ for(const kind of [14,15,16,17])test(`terminal Draw recovery preserves acquired 
    assert(!nativeTaskActionProjectionMatches(execution,{...worker,actionRemaining:worker.actionRemaining+.05},task,cut.elapsed));
    assert.throws(()=>profile.copyResources({...resources,worldBoundary:{...resources.worldBoundary,
     ticket:resources.worldBoundary.ticket+1}}),/Native action resource boundary mismatch/);
-   assert.equal(cut.events.filter(event=>event.type==='WaterSatisfied').length,0);
+   assert.equal(execution.completed,!!loss);
+   if(loss){
+    assert.equal(ref.request.actionKind,'harvest');
+    assert.equal(successor.committed,false);
+    assert(cut.plants.find(plant=>plant.id===task.targetId).alive);
+    assert.equal(cut.crates.length,0);
+   }else assert.equal(cut.events.filter(event=>event.type==='WaterSatisfied').length,0);
   }else if(settlement){
    const worker=cut.workers[0],crate=cut.crates.find(crate=>crate.id===`crate-${ref.crateId}`);
    const center=cut.structures.find(center=>center.id===worker.centerId);
@@ -147,17 +179,20 @@ for(const kind of [14,15,16,17])test(`terminal Draw recovery preserves acquired 
   const pending=frame(true);pending.catch(()=>{});await flush();await host.idle();
   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
   host.present();await pending;
-  const witness=await f.authority.checkHeldDraw(30,hold,route),age=floorFloat32(cut.elapsed-epoch);
+  const witness=await f.authority.checkHeldDraw(30,hold,route),
+    age=floorFloat32(loss?nativeTaskActionRemainingDuration(ref.request):cut.elapsed-epoch);
   assert.equal(witness.relativeTime,age);
   assert.equal(witness.assignmentSequence,action?acquired.actionSequence:settlement?acquired.settlementSequence:acquired.assignmentSequence);
   assert.deepEqual(witness[profile.clockField],ref);
   const pick=captureNativeRoutePickFrame(host.inspect());
   assert.equal(action?pick.getActionElapsed(ref):settlement?pick.getSettlementElapsed(ref):carry?pick.getConsequenceTime(ref,epoch):pick.getStartTime(ref,epoch),stationary?age:epoch+age);
   await f.attachRecoveredResources(replacement);attached=true;
+  if(loss)assert.deepEqual(f.snapshot().crates,[]);
   assert(f.authority.resumeNativeIntentProduction(hold));
 
   let later;
-  const crateId=settlement?`crate-${ref.crateId}`:carry?cut.workers[0].crateId:null;
+  const crateId=loss?`crate-${successor.resources.nativeConsequence.crateId}`:
+    settlement?`crate-${ref.crateId}`:carry?cut.workers[0].crateId:null;
   const consequence=paid?event=>event.type==='CrateDelivered'&&event.targetId===crateId:event=>event.type==='WaterSatisfied';
   const laterAdmission=settlement?'native-idle-stroll':'native-idle';
   for(let i=0;i<300;i++){
@@ -176,6 +211,13 @@ for(const kind of [14,15,16,17])test(`terminal Draw recovery preserves acquired 
    assert(crate.delivered);
    assert.equal(crate.carrierId,null);
    assert.deepEqual(later.ledger.entries,{...cut.ledger.entries,[`deliver:${crateId}`]:{n:'321',d:'1'}});
+   if(loss){
+    assert.deepEqual(later.events.filter(event=>event.type==='CropPicked'&&event.targetId===`plant-${ref.request.targetId}`)
+      .map(event=>event.crateId),[crateId]);
+    assert.deepEqual(reacquiredCarry.reference.sourceAction,acquired);
+    assert.equal(reacquiredCarry.reference.bodyId,execution.bodyId);
+    assert(reacquiredCarry.reference.worldBoundary.ticket>successor.resources.worldBoundary.ticket);
+   }
    if(settlement){
     await untilProduction(f,()=>reacquired);
     const stroll=f.authority.nativeIntentControlStatus().current;
