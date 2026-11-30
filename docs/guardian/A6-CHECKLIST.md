@@ -1556,7 +1556,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   La corrida larga con la misma elegibilidad confirmó 28 primeros envíos a
   edad cero, 11 golpes únicos y dos salidas. El arnés agotó su espera a
   t279,20, con 222 HP en el centro y sin un fallo de autoridad registrado.
-  Quedan la ruina, las salidas restantes y el drenaje de la corrida completa.
+  La repetición con el agrupamiento de avances del juego completó la oleada
+  a t309,65. NVIDIA presentó 43 adquisiciones a edad cero, la ruina con cinco
+  rutas activas y una retirada pendiente, y la ausencia tras las ocho salidas.
+  Game registró 16 golpes y un fallo. Draw drenó. La elegibilidad todavía
+  se adelanta en el arnés de esa pasada.
   [Controles del relevo](performance/native-multi-animal-finished-strike-20261129.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y

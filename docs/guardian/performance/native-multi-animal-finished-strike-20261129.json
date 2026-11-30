@@ -2220,6 +2220,21 @@
         "stop": "Timed out: native wave completion", "elapsed": 279.2, "pendingSteps": 3221,
         "authorityFault": null, "gameErrors": 0, "pageErrors": 0
       },
+      "productStepNvidiaRun": {
+        "revision": "23aff2f506ba7b5719c93815dc4dd5d96477ea76",
+        "scope": "Sabana 712, 453 initial HP, native qualification profile and harness-only early birth eligibility. Hosted clock used the game batching defaults and a two-step window. This run qualifies the completed sequence with the early eligibility override.",
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "first": {"actor": 64, "body": 2, "frame": 44, "elapsed": 9.75, "ticket": 4, "age": 0},
+        "submittedAcquisitions": 43, "allFirstAgesZero": true, "uniqueHits": 16, "uniqueMisses": 1,
+        "collapse": {"actor": 68, "fromHp": 138, "toHp": 117, "elapsed": 205.82000000001676,
+          "stoppedApproach": {"actor": 70, "body": 8, "remainingHits": 2, "retreatTicket": 115}},
+        "ruin": {"elapsed": 209.0200000000175, "ticket": 118, "frame": 834,
+          "retainedRouteActors": [65,66,67,69,70], "pendingRetreat": {"actor": 68, "body": 6, "ticketWhenAdmitted": 120}},
+        "raidEnded": {"elapsed": 309.6499999999794, "hp": 0, "departureActors": [64,63,65,67,70,66,69,68],
+          "finalFrame": 1386, "animalBindings": 0, "pendingSteps": 0},
+        "drained": true, "hostFailed": false, "authorityFault": null, "pageErrors": 0,
+        "receiptSHA256": "8ee39c48cf449860126677de83482bfc4fd3fa63534745ad0c8861cd38f06747"
+      },
       "evidenceSHA256": {
         "birth-453-grouped-admission-nvidia.json": "30aed4e93a18de4a5d87ee9d9459dd54402ea0ada001048b346db8235325e372",
         "birth-453-joint-admission-nvidia.json": "7493fb6fbcc497a13dd23a199204c6fda335e8b38d27263015f6dbac1a3091a4",
