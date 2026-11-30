@@ -573,6 +573,27 @@
     },
     "remaining": "This run qualifies the continuous scenario with the pre-hire startup order above. The earlier cold admission timeout without that wait, the default profile rollout, other biomes' end-to-end coverage and C4 cadence remain separate."
   },
+  "immediateProductSelectorHire": {
+    "runtimeRevision": "a685a36ee78c08021e828634e594e49d1b9ed465",
+    "scope": "Fresh Gran Rio 712 in Edge on NVIDIA Turing. Vite selected the native WebGPU Worker and remote Draw. The runner bought the center and millet and confirmed hiring as soon as the public button was enabled, with no publication or pipeline pre-wait and the normal preparation deadline.",
+    "firstHire": {"event": "event-9", "elapsed": 9.299999999999882, "cost": 40, "worker": "worker-6"},
+    "cancelledFarm23": {"requestId": 1, "minimumPublication": 233, "appliedAtCancellation": 163, "receivedAtCancellation": 195, "result": "Native publication wait cancelled"},
+    "task14": {
+      "requestId": 2,
+      "minimumPublication": 234,
+      "appliedSourceSlices": [187, 204, 234],
+      "readyFromRequestMs": 5738.445,
+      "draw": {"frame": 69, "ticket": 4, "bodyId": 1, "firstAge": 0}
+    },
+    "action15Draw": {"frame": 241, "ticket": 6, "bodyId": 1, "firstAge": 0},
+    "firstWater": {"event": "event-11", "elapsed": 61.100000000002446, "worker": "worker-6", "target": "plant-3"},
+    "startupErrors": {"page": 0, "http": 0, "consoleFavicon404s": 2},
+    "evidenceSHA256": {
+      "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-first-water.json": "a68e17ba70c8f41cd3c238a0e38ad14e2a4c6e97562f78e3f7a7d343d362a2e9",
+      "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-run-config.json": "27a5e43f5e77656830cfc0e4471d956c54b3811292cead669d5ac5f621b40439",
+      "qualify-inland-immediate-hiring-20261130.mjs": "12e5860b5e3b74b7ea69606dacbb16597bb737e5a0983235974e2b3b5ddede43"
+    }
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",
