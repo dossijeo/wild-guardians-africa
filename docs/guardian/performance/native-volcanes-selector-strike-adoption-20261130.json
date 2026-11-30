@@ -62,10 +62,32 @@
     "sameAuthorityEpochThroughAbsence": true,
     "recoveryTriggersThroughFirstNight": 0,
     "secondPaidHire": { "day": 2, "elapsed": 599.9999999999613 },
-    "scope": "The first night and transition into day 2. Terminal campaign and device drain remain under observation.",
+    "scope": "First-night cut from the continuous campaign recorded below.",
     "evidenceSha256": {
       "native-volcanes-menu-712-paid-millet-campaign-selector-native-7cf3ad6-20261130-first-water.json": "b58a515004fc8058630d227264d268e7501f4a6f8dca394271c5922a63889079",
       "native-volcanes-menu-712-paid-millet-campaign-selector-native-7cf3ad6-20261130-night-one.json": "6648930ede7b03206e70d507e2ac4765ed06d8d7604d32be2cab8fe008d99752"
+    }
+  },
+  "nvidiaContinuousCampaign": {
+    "revision": "7cf3ad6a8f9ee481a749136b74060915c75e4595",
+    "adapter": { "vendor": "nvidia", "architecture": "turing" },
+    "profile": "Product native Worker from the public selector, Volcanes seed 712",
+    "paidHires": 5,
+    "crateDeliveries": 1,
+    "uniqueHits": 14,
+    "nativeAnimalProgramsStartingAtAgeZero": 33,
+    "nights": [
+      { "species": "warthog", "actor": "animal-11", "body": 2, "programs": 5, "hits": 2, "hpAfterHits": 560, "raidEndedAt": 436.9418161888207, "absenceFrame": 1379 },
+      { "species": "hyena", "actor": "animal-13", "body": 4, "programs": 7, "hits": 3, "hpAfterHits": 485, "raidEndedAt": 1071.776561966841, "absenceFrame": 2657 },
+      { "species": "buffalo", "actor": "animal-15", "body": 6, "programs": 9, "hits": 4, "hpAfterHits": 345, "raidEndedAt": 1701.3183308335074, "absenceFrame": 4240 },
+      { "species": "lion", "actor": "animal-17", "body": 8, "programs": 9, "hits": 4, "hpAfterHits": 185, "raidEndedAt": 2201.032475815181, "absenceFrame": 5525 },
+      { "species": "rhino", "actor": "animal-19", "body": 10, "programs": 3, "hits": 1, "hpAfterHits": 125, "raidEndedAt": 2786.5557055869326, "absenceFrame": 6985 }
+    ],
+    "centerRuin": { "ticket": 191, "frame": 6978, "elapsed": 2776.255705586895, "retreatActor": 19, "retreatBody": 10, "retreatAge": 0.8699999451637268 },
+    "terminal": { "result": "defeat", "centerHp": 0, "elapsed": 2786.5557055869326, "draws": 1, "authorityEpochs": 1, "recoveryTriggers": 0, "watchdogsSettledAfterStrikeAdoption": 5, "gpuDrainFrame": 6991 },
+    "scope": "Functional qualification of the uninterrupted campaign and drain. C4 cadence remains open.",
+    "evidenceSha256": {
+      "native-volcanes-menu-712-paid-millet-campaign-selector-native-7cf3ad6-20261130-extended.json": "d730ac4e78fbd5386cbc180c34a3929b829579bc7238ed2f2764dd9f101b3fed"
     }
   },
   "baselineEvidenceSha256": {
