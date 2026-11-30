@@ -26,12 +26,21 @@ let nativeResourceSession=null;
 function settleNativeRouteFrames(error=null,requests=nativeRouteFrames){for(const item of requests){nativeRouteFrames.delete(item);if(error)item.reject(error);else if(surface?.nativeRouteCurrent(item.actorId,item.ref)===item.expected)item.resolve(item.result);else item.reject(Error('Native route superseded before its consumer frame'));}}
 const structureFrames=new Map(),cropFrames=new Map();const owner=createWebGpuSurfaceOwner();let phase='new',surface=null,frame=null,latestCamera=null,latestSize=null,firstFrame=false,actorTextured=false,actorTextureError=null,guardianError=null,inspectWorkerState=false,workRecovery=false,recoveryEnabled=false,recoveryPort=null,recoverySession=null,recoveryId=0,recoveryGeneration=0,retainedFailure=false,recoveryStaged=[],recoveryEvents=[],temporalRecovery=null,qaFrameTracking=false,presentationInputsEnabled=false,qaFrameSequence=-1,qaFrameTerrain=-1,qaFrameSelectable=-1,latestCameraVersion=0,qaFrameCameraVersion=-1,latestViewportVersion=0,qaFrameViewportVersion=-1,guardianGuideGeneration=0,presentationHidden=false;
 let remoteGpu=null,frameIsTask=false,waitingForPreparation=false,rejectedNativeFrame=null,nativeRetryTimer=null,nativeRetryRemaining=10000,nativeRetryStarted=0,nativeRetryGeneration=0;
+let frameCheckpointRequest=null,recoveryCheckpoint=null;
 function suspendNativeRetry(){if(nativeRetryTimer===null)return;nativeRetryGeneration++;clearTimeout(nativeRetryTimer);nativeRetryTimer=null;nativeRetryRemaining=Math.max(0,nativeRetryRemaining-(performance.now()-nativeRetryStarted));}
 function armNativeRetry(){if(!rejectedNativeFrame||presentationHidden||nativeRetryTimer!==null)return;nativeRetryStarted=performance.now();const generation=++nativeRetryGeneration,error=rejectedNativeFrame;nativeRetryTimer=setTimeout(()=>{if(generation!==nativeRetryGeneration)return;nativeRetryTimer=null;if(phase==='running')fail(error);},nativeRetryRemaining);}
 function clearNativeRetry(){nativeRetryGeneration++;if(nativeRetryTimer!==null)clearTimeout(nativeRetryTimer);nativeRetryTimer=null;rejectedNativeFrame=null;nativeRetryRemaining=10000;}
-function resumePreparation(){if(phase==='running'&&waitingForPreparation){waitingForPreparation=false;scheduleDraw(true);}}
+function resumePreparation(){
+ if(phase!=='running')return;
+ if(frameCheckpointRequest&&!frameCheckpointRequest.checkpoint&&!presentationHidden){
+  const checkpoint=surface.stream?.queuedRecoveryCheckpoint();
+  if(checkpoint!=null&&checkpoint>frameCheckpointRequest.source&&remoteGpu.settleBeforeRecoveryCheckpoint(checkpoint))
+   frameCheckpointRequest.checkpoint=checkpoint;
+ }
+ if(waitingForPreparation){waitingForPreparation=false;scheduleDraw(true);}
+}
 function scheduleDraw(immediate=false){waitingForPreparation=false;frameIsTask=immediate;frame=immediate?setTimeout(draw,0):requestAnimationFrame(draw);}
-function cancelDraw(){clearNativeRetry();cancelGuardianPick();guardianPickFrames.length=0;if(frame!==null)(frameIsTask?clearTimeout:cancelAnimationFrame)(frame);frame=null;}let cameraMailbox=null,bootstrapStage=null,latestQuality='media',latestAwakeningSelection={selecting:false,targetId:null};
+function cancelDraw(){frameCheckpointRequest=recoveryCheckpoint=null;clearNativeRetry();cancelGuardianPick();guardianPickFrames.length=0;if(frame!==null)(frameIsTask?clearTimeout:cancelAnimationFrame)(frame);frame=null;}let cameraMailbox=null,bootstrapStage=null,latestQuality='media',latestAwakeningSelection={selecting:false,targetId:null};
 const guardianPickFrames=[];
 let guardianPick=null;
 function cancelGuardianPick(){
@@ -72,6 +81,21 @@ async function rebindRecovery(data){let started=false;try{
  }catch(error){if(started&&phase!=='closed'){phase='failed';retainedFailure=false;cancelDraw();cancelNativeGatePreparations();temporalRecovery?.dispose();owner.close().catch(()=>{});surface=null;}for(const port of [data.terrainPort,data.presentationPort,data.recoveryPort])try{port?.close?.();}catch{}postMessage({kind:'recovery-rebind-error',id:data.id,message:String(error?.message??error)});}}
 
 async function draw(){if(phase!=='running')return;if(remoteGpu&&presentationHidden){scheduleDraw();return;}const generation=recoveryGeneration;let preparedFrame=null;try{const notices=[];updateSharedCamera();const pump=surface.timelinePump;
+ if(recoveryCheckpoint!==null){
+  const checkpoint=recoveryCheckpoint;
+  // The obsolete receipt freed the only ordinary recording slot. Apply the
+  // queued checkpoint in order before recording another packet that can wait.
+  if(surface.stream.status().sequence<checkpoint){
+   const applied=await pump.withOrdinaryPublications(()=>pump.advance(),{minSequence:checkpoint});
+   if(phase!=='running'||generation!==recoveryGeneration)return;
+   if(surface.stream.status().sequence<checkpoint){
+    if(applied&&surface.stream.nextTimelineBoundary())scheduleDraw(true);
+    else{waitingForPreparation=true;frame=null;}
+    return;
+   }
+  }
+  recoveryCheckpoint=null;
+ }
  const committedBoundaries=remoteGpu&&pump?.hasNativePreparationBacklog?.()
   ?await pump.advanceNativePreparationSource({
    yieldBetween:()=>new Promise(resolve=>setTimeout(resolve,0)),
@@ -86,9 +110,15 @@ async function draw(){if(phase!=='running')return;if(remoteGpu&&presentationHidd
  const nativeFrameRequests=[...nativeRouteFrames];surface.crops?.beginFrame();const preparedWaiting=surface.timelinePump?.status().preparedWaiting;if(remoteGpu&&preparedWaiting?.sealed&&preparedWaiting.held){scheduleDraw();return;}remoteGpu?.beginFrame({nativeWorldBoundary:surface.nativeWorldBoundary??null});if(surface.render()===false){remoteGpu?.cancelFrame();scheduleDraw();return;}for(const [id,previous] of cropFrames){const pending=surface.crops?.previewFramePending(id)===true,version=latestCameraVersion+':'+latestViewportVersion;if(!pending){notices.push({kind:'cropUnavailable',id});continue;}if(!surface.crops.previewRendered(id)){cropFrames.set(id,null);continue;}if(previous===version)notices.push({kind:'cropFrame',id,cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion});else cropFrames.set(id,version);}for(const [id,previous] of structureFrames){const status=surface.settlements?.previewStatus(id)??'unavailable',version=latestCameraVersion+':'+latestViewportVersion;if(status!=='pending'&&status!=='reconciled'){notices.push({kind:'structureUnavailable',id,reason:status});continue;}const visible=status==='reconciled'||surface.settlements?.previewVisible(id)===true;if(!visible){structureFrames.set(id,null);continue;}if(previous===version)notices.push({kind:'structureFrame',id,cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion});else structureFrames.set(id,version);}if(qaFrameTracking){const sequence=surface.stream?.status().sequence??-1,terrainGeneration=surface.terrain?.revisionGeneration?.()??-1,selectableGeneration=surface.selectableGeneration;if(sequence!==qaFrameSequence||terrainGeneration!==qaFrameTerrain||selectableGeneration!==qaFrameSelectable||latestCameraVersion!==qaFrameCameraVersion||latestViewportVersion!==qaFrameViewportVersion){qaFrameSequence=sequence;qaFrameTerrain=terrainGeneration;qaFrameSelectable=selectableGeneration;qaFrameCameraVersion=latestCameraVersion;qaFrameViewportVersion=latestViewportVersion;notices.push({cameraVersion:latestCameraVersion,...(latestViewportVersion?{viewportVersion:latestViewportVersion}:{}),kind:presentationInputsEnabled?'rendered-frame':recoveryPort?'recovery-frame':'qa-rendered-frame',sequence,terrainGeneration,selectableGeneration});}}const guardianFrame=guardianPick||notices.some(notice=>notice.kind==='rendered-frame')?captureGuardianPickFrame():null;
  if(remoteGpu){
   preparedFrame=surface.remoteFrameMetadata();const pointer=guardianPick;
-  const submission=await remoteGpu.endFrame({...preparedFrame,cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion,
+  const submissionPending=remoteGpu.endFrame({...preparedFrame,cameraVersion:latestCameraVersion,viewportVersion:latestViewportVersion,
    ...(guardianFrame?{guardianPointerSource:true,...(pointer?{guardianPointerOrigin:pointer.source.transportSequence}:{})}:{})});
+  if(preparedFrame.nativeWorldBoundary&&preparedFrame.clock&&!preparedFrame.preparedInterval&&!pointer&&surface.stream){
+   frameCheckpointRequest={source:surface.stream.status().sequence,checkpoint:null};
+   resumePreparation();
+  }
+  const submission=await submissionPending;
   if(phase!=='running'||generation!==recoveryGeneration)return;
+  frameCheckpointRequest=null;
   if(guardianFrame&&submission.guardianPointerSource===true)guardianFrame.transportSequence=submission.sequence;
   if(pointer)resolveGuardianPick(pointer,guardianFrame,submission);
   settleNativeRouteFrames(null,nativeFrameRequests);clearNativeRetry();surface.finishNativeFrameContinuation?.();
@@ -102,7 +132,11 @@ async function draw(){if(phase!=='running')return;if(remoteGpu&&presentationHidd
  }
  if(!firstFrame){firstFrame=true;postMessage({kind:'firstFrame',...(generation?{recoveryId:generation}:{})});}scheduleDraw(!!preparedFrame?.preparedInterval);}catch(error){
  if(phase!=='running'||generation!==recoveryGeneration)return;
- if(surface?.retainRejectedNativeFrame?.(error,preparedFrame)===true){
+ const checkpoint=frameCheckpointRequest?.checkpoint;
+ frameCheckpointRequest=null;
+ const yielded=checkpoint!=null&&error?.code==='remote-frame-native-route-obsolete'&&error.resourcePreparationsRetained===true&&error.checkpointSequence===checkpoint;
+ if(yielded||surface?.retainRejectedNativeFrame?.(error,preparedFrame)===true){
+  if(yielded)recoveryCheckpoint=checkpoint;
   clearNativeRetry();rejectedNativeFrame=error;armNativeRetry();
   for(const id of cropFrames.keys())cropFrames.set(id,null);for(const id of structureFrames.keys())structureFrames.set(id,null);
   qaFrameSequence=qaFrameTerrain=qaFrameSelectable=qaFrameCameraVersion=qaFrameViewportVersion=-1;

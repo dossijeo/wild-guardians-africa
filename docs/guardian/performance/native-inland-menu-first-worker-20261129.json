@@ -701,6 +701,63 @@
         "inland-night-gran-rio-public-save.json": "4dd67a8717aaef8ec9e1a91cf7cb535a26cf605f2ffcd51860e9f8d3606713bd"
       }
     },
+    "recoveryCheckpointFrameYield": {
+      "scope": "An ordinary packet waiting for the causal clock during a still-current Strike27 can yield its recording slot for a recovery-only checkpoint already in the confirmed publication queue.",
+      "invariants": [
+        "Draw keeps the current strike, committed world and causal lease. It retires the exact ordinary packet without submitting it.",
+        "The producer applies the checkpoint in its original publication order and only the stream's normal checkpoint acknowledgement releases authority admission.",
+        "A drawable ordinary packet continues to submit. Prepared world packets, historical intervals, Guardian pointer transactions and packets with non-retainable preparation work cannot use this settlement."
+      ],
+      "deterministicControl": {
+        "scope": "Game and WASM with the fourth-night lion save, production Host and confirmed stream, and deterministic GPU and wall clock. A reduced journal watermark recreates the earlier authority stop with four publications.",
+        "checkpoint": 3,
+        "blockedBeforeCheckpointAcknowledgement": true,
+        "ordinaryPacketSubmitted": false,
+        "currentStrikeRetained": true,
+        "oneShotCopyRemainedPendingAndSubmittedWhenDrawable": true,
+        "distinctHitsAfterResuming": 2,
+        "negativeWithoutYield": "No obsolescence receipt identifying checkpoint 3."
+      },
+      "regression": {
+        "files": ["native-ordinary-animal-crop-host.test.js", "confirmed-timeline-pump.test.js", "confirmed-native-source-checkpoint.test.js", "visual-publication-stream.test.js", "presentation-recovery-journal.test.js", "remote-webgpu.test.js"],
+        "passed": 334,
+        "failed": 0,
+        "skipped": 0,
+        "tapSHA256": "3b0a8f3dfa54b2b796560eac74adf816f2fd736dc0dfefcedf8533f980782313",
+        "lateOwnerValidation": {"passed": 1, "tapSHA256": "68d7f74142370198074b4cae559b3a3373dfe65be23ddfa3470a5e7e687652d8"}
+      },
+      "productionBuild": {
+        "profile": "webgpu-worker with remote Draw and native workers",
+        "passed": true,
+        "compiledHostContainsPacketOwnershipGuard": true,
+        "logSHA256": "6d752622f21219e3242e73bf8410d8dd439d8a0747dc53b0a17c084898adb2ce"
+      },
+      "selectorNvidia": {
+        "scope": "Edge on NVIDIA Turing, Gran Rio 712 from the selector, immediate paid hiring, original deadline and ordinary first night. Probes record real admissions and acknowledgements without forcing the checkpoint or the causal clock. The final generation cleanup, protection for non-retainable work and packet ownership check were verified separately.",
+        "strikeFrames": [1260, 1267],
+        "bothStartAges": [0, 0],
+        "yieldedOrdinaryFrame": 1268,
+        "publicationAtRecording": 7980,
+        "checkpointSequence": 7996,
+        "sameWorldTicket": 60,
+        "resourcesReadyBeforeVeto": true,
+        "causalFloor": 419.55181618883654,
+        "frameRequestedElapsed": 419.75181618883636,
+        "ordinaryFrameSubmitted": false,
+        "matchedObsolescenceAcknowledgement": true,
+        "nextAppliedPublication": 7999,
+        "producerRetryToNextAppliedMs": 77.305,
+        "hitIds": ["attack-32", "attack-35"],
+        "centerFinalHp": 560,
+        "animalAbsenceFrame": 1279,
+        "dawnElapsed": 599.9999999999613,
+        "drainFrame": 1398,
+        "recoveryAttempts": 0,
+        "receipt": "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-checkpoint-yield-20261130-extended.json",
+        "evidenceSHA256": "a2f46456a4d9d006febc24da4c4c30a7532d361734e38caed5054a94e825edba"
+      },
+      "chromiumReference": "https://chromium.googlesource.com/chromium/src/+/c370dac8ec6123480b37969f075d24cdd3c927f8/components/viz/service/frame_sinks/compositor_frame_sink_support.cc"
+    },
     "evidenceSHA256": {
       "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-first-water.json": "a68e17ba70c8f41cd3c238a0e38ad14e2a4c6e97562f78e3f7a7d343d362a2e9",
       "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-run-config.json": "27a5e43f5e77656830cfc0e4471d956c54b3811292cead669d5ac5f621b40439",

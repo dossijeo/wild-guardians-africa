@@ -833,6 +833,22 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     rejectPreparedFrame(packet,obsoleteRoute?'Ordinary frame yielded to the native crop successor':'Ordinary frame yielded to the native strike from an arrived route',true,'native-route',null,true);
     releaseSnapshot(packet.resourceSnapshot);
   }
+  function retireForRecoveryCheckpoint(packet,permit){
+    // Keep replaying the acquired strike. Its ordinary successor can wait on
+    // wall time while the producer must apply an already received checkpoint.
+    if(!packet.waitingRecoveryCheckpoint||packet.preparedWorldBoundary||packet.metadata.preparedInterval||
+       packet.metadata.guardianPointerOrigin!==undefined||packet.hasCompute||permit.paused||
+       permit.safeUntil<packet.metadata.clock.elapsed||!active||!frameWorldCurrent(active)||
+       !frameWorldCurrent(packet)||active.nativeMutationEpoch!==packet.nativeMutationEpoch||
+       !active.clockBindings.some(binding=>binding.nativeAnimalCrop?.kind===27&&binding.motionRecord?.isCurrent()&&
+         packet.admittedClockBindings.some(next=>sameNativeAnimalCropReference(next.nativeAnimalCrop,binding.nativeAnimalCrop))))return false;
+    const retained=rejectPreparedFrame(packet,'Ordinary frame yielded to a received recovery checkpoint',true,'native-route',
+      null,false,packet.waitingRecoveryCheckpoint);
+    if(!retained)return false;
+    pending=null;
+    releaseSnapshot(packet.resourceSnapshot);
+    return true;
+  }
   function present() {
     if (stopped || failed) return;
     frameHandle = requestFrame(present);
@@ -897,7 +913,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         if(nativeMutationFloor!==null&&(permit.safeUntil<nativeMutationFloor||next.admittedClockBindings.some(binding=>
              binding.routeRecord&&binding.routeRecord.safeUntil<nativeMutationFloor&&!retainedCompletedEndpoint(binding,nativeMutationFloor)))||bounded<next.metadata.clock.elapsed||
            next.admittedClockBindings.some(binding=>binding.routeRecord&&binding.routeRecord.startTime>bounded)){
-          if(bounded<next.metadata.clock.elapsed)retireCropHandoff(pending,permit);
+          if(bounded<next.metadata.clock.elapsed&&!retireForRecoveryCheckpoint(pending,permit))
+            retireCropHandoff(pending,permit);
           next=null;
         }
       }
@@ -1156,7 +1173,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     if(closeImages)closePreparationImages(stagedOperations);stagedOperations=[];retainedPreparationOperationCount=0;releaseSnapshot(old);
     for(const entry of pendingRetirement)tryRetire(entry);
   }
-  function rejectPreparedFrame(packet,reason,wasPending=false,cause='native-world',clockRejection=null,cropHandoff=false){
+  function rejectPreparedFrame(packet,reason,wasPending=false,cause='native-world',clockRejection=null,cropHandoff=false,checkpointSequence=null){
     if(!wasPending)validateOperations(packet.operations);
     const groups=wasPending?[{operations:packet.operations,source:packet.resourceSnapshot},{operations:stagedOperations,source:retainedPreparationSnapshot}]:
       [{operations:stagedOperations,source:retainedPreparationSnapshot},{operations:packet.operations,source:null}];
@@ -1171,6 +1188,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       validateOperations(operations);
       if(operations.length>maxFrameOperations||packetBytes(operations)>maxFrameBytes)retained=false;
     }catch{retained=false;}
+    if(!retained&&checkpointSequence!==null)return false;
     if(retained){
       pinSnapshot(snapshot);const old=retainedPreparationSnapshot;retainedPreparationSnapshot=snapshot;stagedOperations=operations;retainedPreparationOperationCount=operations.length;releaseSnapshot(old);
     }else{
@@ -1179,7 +1197,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       discardRetainedPreparations(false);
     }
     port.postMessage({type:'frame-obsolete',sequence:packet.sequence,reason,cause,resourcePreparationsRetained:retained,
-      ...(clockRejection?{clockRejection}:{}),...(cropHandoff?{cropHandoff:true}:{})});
+      ...(clockRejection?{clockRejection}:{}),...(cropHandoff?{cropHandoff:true}:{}),
+      ...(checkpointSequence===null?{}:{checkpointSequence})});
     return retained;
   }
   function retainedPreparationsFor(operations){
@@ -1827,9 +1846,16 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           pending.waitingNativeStrike=copyNativeAnimalCropReference(message.strike,27);
         break;
       }
+      case 'settle-before-recovery-checkpoint': {
+        if(message.version!==1||!Number.isSafeInteger(message.checkpointSequence)||message.checkpointSequence<1)
+          throw Error('Invalid recovery checkpoint settlement request');
+        if(pending?.sequence===message.sequence&&!pending.preparedWorldBoundary)
+          pending.waitingRecoveryCheckpoint=message.checkpointSequence;
+        break;
+      }
       case 'prepare-world-frame':
       case 'frame': {
-        if(['preparedClockBindings','preparedCameraBindings','preparedWorldBoundary','preparedUploadsComplete','initializedPreparation','drawnPipelines','firstUseTracked','preparedHomeArrivalLease','admittedActionRecord','admittedWorldBoundary','admittedResumeBinding','admittedMotionBinding','admittedClockBindings','admittedClockCoverageEnd','admittedBarrierAdditionBinding','admittedBarrierClockCoverageEnd','admittedRestoredRepairCoverageEnd','waitingNativeStrike'].some(key=>Object.hasOwn(message.packet??{},key)))throw Error('A producer cannot supply native execution bindings');
+        if(['preparedClockBindings','preparedCameraBindings','preparedWorldBoundary','preparedUploadsComplete','initializedPreparation','drawnPipelines','firstUseTracked','preparedHomeArrivalLease','admittedActionRecord','admittedWorldBoundary','admittedResumeBinding','admittedMotionBinding','admittedClockBindings','admittedClockCoverageEnd','admittedBarrierAdditionBinding','admittedBarrierClockCoverageEnd','admittedRestoredRepairCoverageEnd','waitingNativeStrike','waitingRecoveryCheckpoint'].some(key=>Object.hasOwn(message.packet??{},key)))throw Error('A producer cannot supply native execution bindings');
         if (producerEndedFrames) throw Error('Renderer has ended frame production');
         const preparing=message.type==='prepare-world-frame';
         if(preparing&&message.version!==1)throw Error('Unsupported prepared world frame version');

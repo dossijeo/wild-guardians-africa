@@ -477,6 +477,8 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
       if (pendingFrame?.sequence === message.sequence) {
         const error=Error(message.reason || 'Remote frame invalidated by a native world mutation');
         error.code=message.cause==='native-clock'?'remote-frame-native-clock-obsolete':message.cause==='native-route'?'remote-frame-native-route-obsolete':'remote-frame-native-mutation-obsolete';
+        if(message.cause==='native-route'&&Number.isSafeInteger(message.checkpointSequence))
+          error.checkpointSequence=message.checkpointSequence;
         error.resourcePreparationsRetained=message.resourcePreparationsRetained===true;
         if(message.cause==='native-route'&&message.cropHandoff===true)error.cropHandoff=true;
         if(message.cause==='native-clock')error.clockRejection=message.clockRejection;
@@ -531,7 +533,7 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
       packet.width = canvas.width; packet.height = canvas.height;
       metrics.framesPublished++;
       const promise=new Promise((resolve, reject) => {
-        pendingFrame = { sequence: packet.sequence, resolve, reject, retained, timing };
+        pendingFrame = { sequence: packet.sequence, resolve, reject, retained, timing, ordinary: true };
         pendingFrame.post = send({ type: 'frame', packet });
         timing.endFrameReturnedAt = absoluteNow();
       });
@@ -545,6 +547,12 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
       if(nativeAnimalStrike)send({type:'settle-before-native-strike',version:1,sequence:pendingFrame.sequence,
         strike:copyNativeAnimalCropReference(nativeAnimalStrike,27)});
       return pendingFrame.promise;
+    },
+    settleBeforeRecoveryCheckpoint(checkpointSequence){
+      if(!Number.isSafeInteger(checkpointSequence)||checkpointSequence<1)throw TypeError('Invalid recovery checkpoint');
+      if(!pendingFrame?.ordinary)return false;
+      send({type:'settle-before-recovery-checkpoint',version:1,sequence:pendingFrame.sequence,checkpointSequence});
+      return true;
     },
     async prepareNativeWorldFrame(metadata,{signal}={}){
       if(metadata?.nativeBarrierAdditionTemplate&&capabilities.nativeBarrierAdditionVersion!==1)throw Error('Draw owner does not support native solid additions');

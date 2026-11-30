@@ -15,6 +15,12 @@ import {copyNativeAnimalCropAttestation,nativeAnimalStrikeClipAge} from '../src/
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {nativeWorkerRouteRecoveryProfile} from '../src/world/native-worker-route-recovery.js';
+import {openVisualStream} from '../src/simulation/visual-publication-stream.js';
+import {createPresentationRecoveryJournal} from '../src/simulation/presentation-recovery-journal.js';
+import {serializeConfirmedState} from '../src/simulation/confirmed-live-state.js';
+import {createConfirmedPresentationStream} from '../src/rendering/confirmed-presentation-stream.js';
+import {createConfirmedPresentationClock} from '../src/rendering/confirmed-presentation-clock.js';
+import {createConfirmedTimelinePump} from '../src/rendering/confirmed-timeline-pump.js';
 function fixture(){
 const s=deserialize(gunzipSync(readFileSync('tests/fixtures/sabana712-d1-native-active-raid.json.gz')).toString());
 const {chunkKeys}=JSON.parse(readFileSync('docs/guardian/performance/native-ordinary-attack-crops-20261121.json'));
@@ -535,13 +541,115 @@ async function waitForCropCommitWithoutDraw(done){
  for(let i=0;i<2000&&!done();i++)await new Promise(resolve=>setImmediate(resolve));
  assert(done(),'expected acquired crop receipt while RAF is withheld');
 }
-function submitAnimalFrame(f,bindGroup,metadata,pipeline=f.pipeline){
+function submitAnimalFrame(f,bindGroup,metadata,pipeline=f.pipeline,encodeBeforeDraw=null){
  f.client.beginFrame(metadata);
- const encoder=f.client.device.createCommandEncoder(),pass=encoder.beginRenderPass({colorAttachments:[
+ const encoder=f.client.device.createCommandEncoder();
+ encodeBeforeDraw?.(encoder);
+ const pass=encoder.beginRenderPass({colorAttachments:[
    {view:f.client.context.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'}]});
  pass.setPipeline(pipeline);pass.setBindGroup(0,bindGroup);pass.draw(3);pass.end();
  f.client.device.queue.submit([encoder.finish()]);return f.client.endFrame();
 }
+
+test('the pending ordinary strike frame yields to a received recovery checkpoint',async()=>{
+ const save=gunzipSync(readFileSync(new URL('./fixtures/gran-rio712-d4-native-home.json.gz',import.meta.url))).toString();
+ let wall=Number.MAX_SAFE_INTEGER;
+ const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),drawNow:()=>wall});
+ const view=deserialize(save),clock=createConfirmedPresentationClock(view.elapsed);
+ const journal=createPresentationRecoveryJournal({capacity:8,highWatermark:4});
+ const messages=[],faults=[],checkpoints=[],session='pending-strike-checkpoint';
+ const publicationPort={postMessage:message=>messages.push(message),start(){},close(){}};
+ const receiverPort={postMessage:data=>publicationPort.onmessage({data}),start(){},close(){}};
+ const source=openVisualStream(publicationPort,session,()=>{},{timelineHandshake:true,receiptAcknowledgements:true,
+  workRecovery:true,recoveryJournal:journal,onCheckpointAcknowledged:value=>checkpoints.push(value.sequence)});
+ const stream=createConfirmedPresentationStream({port:receiverPort,session,state:view,presentationClock:clock,
+  terrain:{ready:()=>true,confirm(){}},timeline:{manualBoundaries:true,checkpoints:true,handshake:true,maxPublications:8,maxBytes:50000000},
+  onError:error=>faults.push(error),prepareWorkCheckpoint:message=>({version:1,sequence:message.sequence,effects:[]})});
+ const pump=createConfirmedTimelinePump({stream});
+ const hits=[];
+ function deliver(){
+  for(const data of messages.splice(0))receiverPort.onmessage({data});
+  assert.deepEqual(faults,[]);
+ }
+ function publish(sequence,checkpoint=false){
+  source.publish({session,sequence,elapsed:view.elapsed,snapshot:serializeConfirmedState(view),events:[],physicsPose:null,
+   ...(checkpoint?{terrainCheckpoint:{sequence,chunks:[],recoveryOnly:true}}:{})},true);
+  deliver();
+ }
+ async function advance(){
+  assert.equal(source.blocked(),false);
+  const result=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+  hits.push(...result.events.filter(event=>event.type==='AnimalLogicalHit'));
+  await f.present();
+ }
+ try{
+  deliver();publish(1,true);
+  assert.equal(pump.advance(),1);
+  await flush();
+  assert.equal(journal.status().base,1);
+  for(let i=0;i<900;i++){
+   await advance();
+   const strikes=f.records.filter(record=>record.kind==='animal-crop-strike'&&record.committed);
+   if(strikes.length===2&&f.host.inspect().nativeRouteFrame?.worldBoundary.ticket===strikes[1].acquiredReference.worldBoundary.ticket)break;
+  }
+  assert.equal(hits.length,1);
+  const inspection=f.host.inspect(),before=inspection.nativeRouteFrame;
+  const strike=f.records.findLast(record=>record.kind==='animal-crop-strike'&&record.committed);
+  assert.equal(f.records.filter(record=>record.kind==='animal-crop-strike'&&record.committed).length,2);
+  assert.equal(before.worldBoundary.ticket,strike.acquiredReference.worldBoundary.ticket);
+  const {anchorAbsoluteMs,anchorLogicalTime,rate}=inspection.nativeCausalClock,go=before.clockElapsed;
+  wall=anchorAbsoluteMs+(go-anchorLogicalTime)*1000/rate+.01;
+  for(let i=0;i<4;i++)await advance();
+  const at=f.snapshot().elapsed;
+  assert(at>go);
+  publish(2);assert.equal(pump.advance(),1);
+  let outcome;
+  const packet=submitAnimalFrame(f,strike.cropGroup,{nativeWorldBoundary:before.worldBoundary,
+   clock:{...f.clock,elapsed:at,safeUntil:at,segments:[],paused:true}});
+  packet.then(value=>{outcome=value;},error=>{outcome=error;});
+  await f.present();
+  const sequence=f.host.inspect().pendingSequence;
+  assert(Number.isSafeInteger(sequence));
+  assert.equal(stream.queuedRecoveryCheckpoint(),null);
+
+  publish(3,true);publish(4);
+  assert.equal(stream.queuedRecoveryCheckpoint(),3);
+  assert.equal(source.status().acknowledged,2);
+  assert.equal(source.blocked(),true);
+  assert.equal(outcome,undefined);
+  assert.equal(f.client.settleBeforeRecoveryCheckpoint(stream.queuedRecoveryCheckpoint()),true);
+  await f.present();
+  assert.equal(outcome?.checkpointSequence,3);
+  assert.equal(outcome?.code,'remote-frame-native-route-obsolete');
+  assert.equal(outcome?.resourcePreparationsRetained,true);
+  assert.equal(f.host.inspect().nativeRouteFrame.sequence,before.sequence);
+  assert(!f.host.inspect().frameTimings.some(row=>row.sequence===sequence&&row.firstDrawStartedAt!==undefined));
+  assert.equal(source.blocked(),true,'a dropped packet cannot acknowledge a checkpoint');
+
+  assert.equal(await pump.withOrdinaryPublications(()=>pump.advance(),{minSequence:3}),1);
+  await flush();
+  assert.deepEqual(checkpoints,[1,3]);
+  assert.equal(source.blocked(),false);
+  assert.equal(stream.queuedRecoveryCheckpoint(),null);
+  const from=f.client.device.createBuffer({size:4,usage:4}),to=f.client.device.createBuffer({size:4,usage:8});
+  const current=submitAnimalFrame(f,strike.cropGroup,{nativeWorldBoundary:before.worldBoundary,
+   clock:{...f.clock,elapsed:at,safeUntil:at,segments:[],paused:true}},f.pipeline,
+   encoder=>encoder.copyBufferToBuffer(from,0,to,0,4));
+  await f.present();
+  const copying=f.host.inspect().pendingSequence;
+  assert(Number.isSafeInteger(copying));
+  assert.equal(f.client.settleBeforeRecoveryCheckpoint(3),true);
+  await f.present();
+  assert.equal(f.host.inspect().pendingSequence,copying,'a one-shot copy cannot yield to a checkpoint');
+  wall=Number.MAX_SAFE_INTEGER;
+  await f.present();
+  assert.equal((await current).type,'presented');
+  for(let i=0;i<65&&hits.length<2;i++)await advance();
+  assert.equal(hits.length,2);
+  assert.equal(new Set(hits.map(hit=>hit.attackId)).size,2);
+  assert.deepEqual(faults,[]);
+ }finally{pump.dispose();stream.dispose();clock.dispose();source.close();journal.dispose();await f.close();}
+});
 
 test('direct strike revocation releases an ordinary frame waiting for a pipeline',async()=>{
  const {s,chunkKeys}=fixture(),f=await nativeProductionAuthority(s,{qualifyAnimalCrop:true,chunkKeys});
