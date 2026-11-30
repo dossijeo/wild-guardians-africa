@@ -2200,7 +2200,7 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
   const size_t count=c.wave.size();
   if(!count||count!=s.liveAnimalWaveBodies.size()||
      count!=size_t(spatial_body_count())||!s.gates.empty())return false;
-  size_t acquired=0,reserved=0,active=0;
+  size_t reserved=0,active=0;
   for(const auto& member:c.wave){
     const auto owner=s.liveAnimalWaveBodies.find(member.actor);
     const auto found=s.activeIntents.find(member.actor);
@@ -2223,7 +2223,6 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
          strike.header[15]>s.effectiveTime||strike.header[16]<=s.clockThrough||
          !committedWaveStrikeLostCenter(s,intent,source)||
          nav_animal_crop_state(double(member.actor))!=3||nav_animal_strike_snapshot(double(member.actor))!=1)return false;
-      acquired++;
       if(!strike.restored)reserved++;
       continue;
     }
@@ -2238,17 +2237,25 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
          q.at>s.clockThrough||!animalRouteRequestCurrent(s,intent,true))return false;
       continue;
     }
-    acquired++;reserved++;
+    reserved++;
     if(route.reservationBody!=member.body||
        !route.hasExecution||!route.gateReservations.empty()||!executionBindingCoherent(s,member.body,member.slot)||
        !member.binding||route.animalRouteBinding!=member.binding||!member.binding->source||
        member.binding->source->target)return false;
   }
-  return acquired!=0&&reserved==s.reservedBodies.size()&&active==s.activeIntents.size();
+  return reserved==s.reservedBodies.size()&&active==s.activeIntents.size();
 }
 static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::CenterCollapse& c){
-  if(s.gateMotionProposal.pending||!s.executionEnabled||s.clockPaused||!s.causalClock)return false;
-  if(!c.wave.empty())return centerRuinWaveCurrent(s,c);
+  if(s.gateMotionProposal.pending||s.clockPaused||!s.causalClock)return false;
+  if(!c.wave.empty()){
+    // A restored wave can finish its strikes before any Retreat has started
+    // route execution. The exact census already proves each body is held.
+    const bool stationary=std::all_of(c.wave.begin(),c.wave.end(),[](const auto& member){
+      return member.pending||member.finishedStrike;
+    });
+    return (s.executionEnabled||stationary)&&centerRuinWaveCurrent(s,c);
+  }
+  if(!s.executionEnabled)return false;
   const size_t bodies=c.home?2:1;
   if(s.activeIntents.size()!=bodies||spatial_body_count()!=bodies)return false;
   const auto* home=centerRuinHomeRoute(s,c);

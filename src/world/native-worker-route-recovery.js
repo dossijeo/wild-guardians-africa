@@ -431,7 +431,9 @@ function copyCropWaveRecovery(value,world){
     !Number.isFinite(at)||at<0||!Array.isArray(members)||
     !Array.isArray(pending)||!Array.isArray(finished)||members.length+pending.length+finished.length>64||
     (unacquired===true?world!==null||members.length||!pending.length||finished.length:
-      unacquired!==undefined||!world||at<world.effectiveTime||!members.length)||
+      unacquired!==undefined||!world||at<world.effectiveTime||!members.length&&
+        (waiting!==undefined||pending.length+finished.length===0||pending.some(ref=>ref?.purpose!=='retreat')||
+         finished.some(row=>row?.proof?.reference?.purpose!=='center')))||
     ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight','guardianFall'].some(key=>value[key]!==undefined))
    throw Error('Invalid held crop wave');
  const actors=new Set(),bodies=new Set(),targets=new Set(),sequences=new Set(),attacks=new Set();

@@ -15,7 +15,7 @@ import {nativeMotionPresentationMatches} from '../native-motion-presentation-mat
 import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
 import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
-import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeWaveCollapseHit} from '../../simulation/raids.js';
+import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit} from '../../simulation/raids.js';
 import {savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
@@ -2302,10 +2302,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       if(!execution)return null;
       executions.push(execution);
     }
+    const stationaryRuin=!unacquired&&!executions.length&&standing.length===0&&pending.length+finished.length>0&&
+      pending.every(ref=>ref.purpose==='retreat')&&finished.every(row=>row.proof.reference.purpose==='center'&&
+        (nativeCenterRuinPriorStrikeMatches(game,row)||nativeCenterRuinCompletedStrikeMatches(game,row)))&&
+      nativeWaveCenterCollapseImpact(game,center);
     if(bodies.size!==wasm.spatial_body_count()||
        (unacquired?executions.length||finished.length||pending.length!==birth.requests.length||
          standing.length!==(birth.waiting?.length??0)||pending.some(ref=>ref.restore||
-           !birth.requests.some(request=>Object.keys(request).every(key=>request[key]===ref[key]))):!executions.length))return null;
+           !birth.requests.some(request=>Object.keys(request).every(key=>request[key]===ref[key]))):!executions.length&&!stationaryRuin))return null;
     const waiting=standing.length?{raidSpawnSequence,bodies:standing,centerId:numericId(center.id),centerX:center.x,centerZ:center.z}:undefined;
     return {raidId:game.raid.id,at:game.elapsed,worldBoundary,executions,pending,finished,waiting,...(unacquired?{unacquired:true}:{})};
   }
@@ -2500,14 +2504,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const retired=arrived&&arrived.reference.sourceHome.gateIds.length===0&&
       sameNativeWorldBoundary(arrived.reference.worldBoundary,prior)?arrived:null;
     const approach=actor?.status==='walking'&&ref?.purpose==='center'&&actor.targetId==='structure-'+ref.targetId&&actor.targetId!==center.id;
-    if(ref?.kind!==(strike?27:26)||!(wave||retreat||approach||strike&&ref.purpose==='center'&&
-       actor.targetId!==center.id&&nativeAnimalCropStrikeExecution(actor.id,{sharedCut:!!retainedGateIds,flightWorker:flight}))||
+    if(!wave&&(ref?.kind!==(strike?27:26)||!(retreat||approach||strike&&ref.purpose==='center'&&
+       actor.targetId!==center.id&&nativeAnimalCropStrikeExecution(actor.id,{sharedCut:!!retainedGateIds,flightWorker:flight})))||
        flight&&(!home||retainedGateIds)||
        !state.structures.includes(center)||center.status!=='collapsing'||
        !wave&&!retainedGateIds&&!retired&&!sameNativeWorldBoundary(ref.worldBoundary,prior)||
        typeof (wave?wasm.spatial_center_ruin_stage_wave:strike?wasm.spatial_center_ruin_stage_strike:wasm.spatial_center_ruin_stage)!=='function')
       throw Error('Center ruin requires an acquired animal route');
-    if(wave&&(!members.length||!members.every((animal,i)=>{
+    if(wave&&(!waveAnimals.length||!members.every((animal,i)=>{
       const ref=waveRoutes[i]?.reference;
       if(!ref||!nativeRecoveryCovers(prior,ref.worldBoundary))return false;
       if(ref.kind===26)return animal.status==='retreating'&&ref.purpose==='retreat'&&state.elapsed<ref.endTime;
@@ -2522,7 +2526,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       const row=new Float64Array(wasm.memory.buffer,wasm.nav_gate_result_ptr(),14);
       return row[1]!==row[2]||row[4]>state.elapsed;
     }))throw Error('Center ruin requires its acquired motor programs');
-    const handle=strike?null:routeHandle(ref.worldBoundary.nativeSession,ref.slot,ref.generation);
+    const handle=wave||strike?null:routeHandle(ref.worldBoundary.nativeSession,ref.slot,ref.generation);
     const waveMemberCurrent=(animal,i)=>{
       const proof=waveRoutes[i],ref=proof.reference;
       if(acquiredAnimals.get(ref.actorId)!==proof)return false;
@@ -2575,7 +2579,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const centerId=numericId(center.id),staged=wave?wasm.spatial_center_ruin_stage_wave(centerId,polygon,end):strike?
       wasm.spatial_center_ruin_stage_strike(centerId,polygon,ref.actorId,ref.bodyId,route.assignmentSequence,ref.worldBoundary.ticket,route.attackId,end):
       wasm.spatial_center_ruin_stage(centerId,polygon,ref.actorId,ref.bodyId,ref.slot,ref.generation,route.assignmentSequence,ref.worldBoundary.ticket,end);
-    if(staged!==1)throw Error('Center ruin could not reserve its native substep');
+    if(staged!==1)throw Error('Center ruin could not reserve its native substep: '+staged);
     const ticketRow=()=>Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6));
     if(wasm.nav_intent_barrier_proposal_ticket()!==1)throw Error('Reserved center ruin ticket unavailable');
     const [sid,ticket,intent,at,initialClock,kind]=ticketRow(),boundary=Object.freeze({...prior,ticket,effectiveTime:at});
@@ -2584,7 +2588,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     try{
       if(sid!==prior.nativeSession||at!==state.elapsed||kind!==4)throw Error('Reserved center ruin ticket differs from authority');
       const otherStrikes=strikeOwners?.filter(owner=>owner!==primary);
-      const source=centerSource({boundary,previous:prior,[strike?'strike':retreat?'retreat':'approach']:route,initialClock,intent,center:center.id,polygon,end,
+      const source=centerSource({boundary,previous:prior,...(route?{[strike?'strike':retreat?'retreat':'approach']:route}:{}),initialClock,intent,center:center.id,polygon,end,
         ...(wave?{retreatPeers:retreatOwners.filter(owner=>owner!==primary)}:{}),
         ...(otherStrikes?.length?{strikePeers:otherStrikes}:{}),...(pending.size?{pendingRetreats:[...pending.values()]}:{}),
         ...(finished.size?{finishedStrikes:[...finished.values()]}:{}),

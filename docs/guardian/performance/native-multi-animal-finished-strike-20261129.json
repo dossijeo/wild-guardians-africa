@@ -2108,5 +2108,48 @@
       "spatial-threaded.wasm": "a54e7a843ef1f8fb92790a080c63df3ec1095aa1cca60264dc32725a15cdbdbe"
     }
   },
+  "sharedRuinWithoutAcquiredMotion": {
+    "scope": "The saved Sabana 712 center wave reaches the ruin before any Retreat GO. The original clip attack-196 has already resolved and its body is still resident. The other four bodies have pending Retreat requests.",
+    "baseline": "The held first Retreat READY leaves no acquired route at the ruin. A second native check required route execution even though the entire census had stationary owners and a causal clock.",
+    "deterministic": {
+      "selectedPasses": 9, "newStationaryCases": 3, "routeAndSurfacePasses": 20, "failures": 0,
+      "missAt": 215.44000000001867, "ruinAt": 215.46000000001868,
+      "heldBody": 3, "pendingActors": [65, 67, 69, 70], "ruinBindings": 0,
+      "liveAndReplacementDepartures": 5, "omittedPendingRequestRejected": true
+    },
+    "liveNvidia": {
+      "adapter": "NVIDIA GeForce GTX 1660", "wallClockScale": 1, "readyHeldByHarness": false,
+      "ruinAt": 215.46000000001868, "ruinTicket": 6, "ruinFrame": 130, "ruinBindings": 0,
+      "pendingActors": [65, 67, 69, 70], "heldActor": 68, "heldBody": 3, "visibleMeshes": 4,
+      "retainedBodyPoseAndPhase": true, "firstRetreatAt": 230.06000000002615, "firstRetreatFrame": 147,
+      "firstRetreatTicket": 13, "pausedAt": 230.10000000002617, "drained": true, "gpuErrors": 0, "pageErrors": 0
+    },
+    "terminalNvidia": {
+      "adapter": "NVIDIA GeForce GTX 1660", "deviceLoss": "destroyed",
+      "originalFrameHeldBeforeSubmit": 133, "replacementFrame": 1, "replacementFloor": 78,
+      "ruinAt": 215.46000000001868, "ruinTicket": 6, "replacementBindings": 0,
+      "pendingActors": [65, 67, 69, 70], "finishedActor": 68, "finishedAttack": 196,
+      "ruinEvents": 1, "departures": [65, 67, 68, 69, 70], "finishedAt": 289.2200000000092,
+      "finalBindings": 0, "drained": true, "replacementGpuErrors": 0, "unexpectedPageErrors": 0
+    },
+    "earlyBirthCpuRetest": {
+      "initialHp": 135, "scope": "Seed 712 with the early birth eligibility override isolated to the harness. The harness replays the remaining real time of every publication cut.",
+      "ruinAt": 71.5600000000029, "ruinFrame": 17, "ruinTicket": 31,
+      "ruinPrograms": [63, 64, 66, 67, 69, 70], "pendingRetreats": [65], "departures": 8,
+      "raidEndedAt": 182.06000000001933
+    },
+    "evidenceSHA256": {
+      "stationary-ruin-native-cut.tap": "b97d837d96f1f1980d879df53a1897006efa6245fb6d497ea7729a15f47d377e",
+      "stationary-ruin-final.tap": "ad1f9910de2e972b50f1b66d2a4ebd58604532f34d85c0c9796e6ed927dc7a2e",
+      "stationary-ruin-impact.tap": "fb8b809ad977cf591d9cbf1ba1767a51a6ff1d6acd0500d8f7980ec4e38396d6",
+      "stationary-ruin-route-and-surface.tap": "ada6c0119d428e5ef3189b19b7c5cb9998053d7c029ba220e52464cff0b227bc",
+      "stationary-ruin-nvidia.json": "06d333ea61dd737abb66c5591845f6acb36b5b3b2edef3065ed973361447e9bb",
+      "stationary-ruin-recovery-final-nvidia.json": "ef27853dbbbecd7cfe1f6be68c8bc3bc0959550141d29481a82fe7f52d8bb8ce",
+      "stationary-ruin-early-birth-135.json": "25f3e49760acfaed848ac8a7af565b9a9b005c0e0ed003148e0eecf41ddc0320",
+      "web-build.log": "fc4695c749bc403002f593f61601483b034eb3aad12ed1ccd44335789bde753a",
+      "spatial-savanna.wasm": "f3667c34fe6ed93c00fe82a89c86daa1fbe65f1016c8a1ef0c737ebf9dd0e631",
+      "spatial-threaded.wasm": "74637e6cad144a4214948a7f433a3795f3c07e53e70ef44630b51488a496e419"
+    }
+  },
   "remaining": "The qualified crop wave completes on NVIDIA from live birth, after public checkpoint reload including the sole surviving retreat, and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. Attribution of the earlier intermittent Strike27 rejection, other cuts without a restorable census, ordinary activation and integrated cadence qualification remain open."
 }

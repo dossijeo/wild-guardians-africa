@@ -468,11 +468,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           ref.purpose==='retreat'&&record.safeUntil>=ref.endTime||
           !!(record.nativeEncounterExhaustion||record.nativeShieldCropStop||record.waveCollapseStop);
       },
-      hasPendingCropSuccessor(at){
+      hasPendingCropSuccessor(at,requestSequence){
         if(!this.isRevoked())return false;
         const record=actor.revoked,old=record.cropBinding.reference,successor=actors.get(r.actorId),request=successor?.cropRequest;
         return old.kind===27&&record.safeUntil<=at&&successor?.state===6&&!successor.current&&
           successor.cropPredecessor===old&&request?.bodyId===old.bodyId&&request.requestSequence===successor.latestSequence&&
+          (requestSequence===undefined||request.requestSequence===requestSequence&&record.revokedSequence<requestSequence)&&
           request.requestSequence<=clock.intentSequence;
       },
       canYieldToCropStrike(strike,at){

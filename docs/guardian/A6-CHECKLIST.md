@@ -1521,8 +1521,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   preparar el cuadro de ruina. Con el comienzo acompasado por el arnés,
   NVIDIA dibujó las cuatro mallas del cuerpo inmóvil en el cuadro 151.
   Retreat debutó en el cuadro 193 con el mismo cuerpo, pose y fase de
-  origen. Draw drenó sin errores. Queda pendiente el orden en que todos los cuerpos
-  están quietos y el primer Retreat aún espera GO al vencer el centro.
+  origen. Draw drenó sin errores. Cuando todos los cuerpos están quietos
+  y el primer Retreat aún espera GO, la autoridad usa el censo de cuerpos
+  y solicitudes pendientes. NVIDIA presentó la ruina a t215,46 en el
+  cuadro 130, sin enlaces de movimiento. El mismo cuerpo 3 adquirió su
+  retirada y la presentó en el cuadro 147. Draw drenó sin errores.
+  Al destruir Draw tras GO y antes del primer envío, el sustituto
+  presentó la misma ruina en su cuadro 1 a t215,46. Conservó las cuatro
+  solicitudes y el cuerpo del golpe terminado. La incursión confirmó
+  cinco salidas, una sola ruina y drenaje a t289,22.
   El contraste físico de arranque con 453 HP se detiene antes de la ruina.
   El primer Route26 espera 5,41 s la publicación 9, prepara el rig en
   3,94 s y agota el plazo durante la admisión de pipelines. Al empezar

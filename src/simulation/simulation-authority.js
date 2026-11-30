@@ -1154,7 +1154,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       // Expose a completed strike before Surface records its stationary body.
       if(draft.priorStrikePublication)return draft.priorStrikePublication;
       const {resources}=draft,source=resources.nativeCenterRuin;
-      const confirmCenterRuin=wave&&centerRuinAnimalOwners(source).some(owner=>owner.reference.endTime>source.end);
+      const programs=centerRuinAnimalOwners(source);
+      const confirmCenterRuin=wave&&(!programs.length||programs.some(owner=>owner.reference.endTime>source.end));
       owner.uncommitted={at,worldBoundary:source.previous,source};
       prepared=await owner.resources.prepareNativeGateResources(resources,{signal,minSequence:sequence,confirmCenterRuin});
       if(!current()||!draft.valid()||!prepared.valid()||!sameCenter(prepared.preparedCenterRuin,source)||
