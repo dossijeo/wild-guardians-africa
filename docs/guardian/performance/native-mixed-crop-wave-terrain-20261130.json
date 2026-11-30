@@ -634,6 +634,18 @@
           "productWebGpuBuild": "passed"
         }
       },
+      "day36ContinuousNvidia": {
+        "scope": "Ordinary Sabana 712 runtime from Continue on Edge with NVIDIA Turing. One uninterrupted runtime and no injected device loss. The second wave was born in the same publication as the last first-wave departure, after it in the journal.",
+        "births": [{"event": 9550, "at": 3600.009999997357, "count": 16}, {"event": 9877, "at": 4205.078000001541, "count": 1}],
+        "departures": 17, "nativeAcquisitionsAtAgeZero": 159, "logicalHits": 71, "logicalMisses": 0,
+        "rhino": {"actor": 5382, "body": 6, "quota": 8, "firstRouteFrame": 435, "firstRelativeAge": 0},
+        "raidEndedAt": 4271.948000003001, "centerHp": 600,
+        "absenceFrame": 1164, "finalBindings": 0, "drainAcknowledgements": 2, "gpuErrors": 0, "pageErrors": 0,
+        "externalImageRetirementWitnesses": 0, "collapsedInteriorClockSpans": 0,
+        "receiptSha256": "a67bb40bb6ec0a07036138ee64ee5cae022165f53b259f0fcd81015584bf858c",
+        "logSha256": "7241c0c06eb3d3efbfa12dbfea8df5bb3c8f21c43f50309f8d5fc171667e479e",
+        "saveSha256": "a10625cdd4639cb0fcc8a9e39fbdf997bd0daad91d758d281121e5a83fa263f4"
+      },
       "day35Waiting": {
         "scope": "CPU with Game, WASM, ordered terrain publication and deterministic Draw. The checkpoint restores the empty registry between waves and the exterior birth uses the west entrance.",
         "birth": {"actor": 5393, "body": 1, "event": 9827, "x": -19.2, "z": -16, "phase": 0, "quota": 7},
@@ -782,7 +794,7 @@
         "logSha256": "2c0e435221d521f2c7d8295dbf9e7a237e490b4a39adbfdd52026ad06a043433",
         "saveSha256": "78e36bcfdff67790f46039f7e34bc9bc15385c9c6475d66472bb7c6f6b447cca"
       },
-      "remaining": "Day 36 from before the first birth, physical loss while the later rhino still has no target after the live handoff, loss after an intervening world mutation while the first READY is pending, physical reproduction of the interior Float32 collision, and integrated cadence still need qualification."
+      "remaining": "Physical loss while the later rhino still has no target after the live handoff, loss after an intervening world mutation while the first READY is pending, physical reproduction of the interior Float32 collision or the deferred external image retirement, and integrated cadence still need qualification."
     },
     "day38Handoff": {
       "scope": "Sabana 712, a planned wave of 16 and one later warthog. The center remains operational. The two public saves were captured with the last first-wave retreat running and with the next plan pending after all bodies had left. NVIDIA used Continue and the ordinary native profile for both.",

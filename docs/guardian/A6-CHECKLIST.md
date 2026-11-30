@@ -1739,6 +1739,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   70 golpes únicos. El cuadro 1135 presentó la ausencia y se confirmaron dos
   drenajes. Esa planificación siguió con el mismo Draw y no produjo cortes
   interiores que compartieran una edad Float32.
+  NVIDIA completó también el día 36 desde antes del nacimiento, con el
+  rinoceronte en la primera oleada. El diario ordenó la salida del último
+  cuerpo del primer grupo antes del segundo nacimiento en la misma publicación.
+  Hubo 17 retiradas, 71 golpes únicos, 159 adquisiciones a edad cero y dos
+  drenajes. El cuadro 1164 presentó la ausencia. La copia de imagen externa
+  que bloqueó el fence de retirada en el primer intento quedó reproducida en
+  los controles de reemplazo y cierre de la cola. La pasada completa no
+  volvió a encontrar ese caso.
   Desde el guardado público de la última retirada anterior al nacimiento,
   NVIDIA perdió Draw con el primer READY del rinoceronte retenido. El
   sustituto conservó el ticket de mundo 3 y ambos fences acreditaron el
