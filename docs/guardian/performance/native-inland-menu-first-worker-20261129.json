@@ -824,10 +824,18 @@
   },
   "centerRuinPendingFrameHandoff": {
     "baselineRevision": "20a78be71ec37f2f19d66de5250c3e4fe9c7c42c",
+    "integratedRevision": "3d953f30f0601ed85184f898e97cd1fed98fd145",
     "contract": "A typed center ruin retaining Retreat may settle the ordinary predecessor only after a causal-clock veto, while both packets and the clock attest the retained world and animal. Draw keeps the active frame and preserves recoverable uploads. The ruin still needs its ordinary preparation, acquisition and submission receipts.",
     "deterministic": {
       "case": "Real Desert night 5 save with WASM and the production Host. The former implementation keeps the ordinary packet pending. The new control rejects the stale clock request, then returns the same packet for the valid request without presenting it. The ruin keeps the same body and the exact StructureRuined time.",
       "baselineTAPSHA256": "5310b1d41275e7a8d0ae51c99109d63bffc2ab7076c8a442f89e76897d38b11c",
+      "regression": {
+        "files": ["native-center-ruin.test.js","native-center-ruin-moving-gates.test.js","native-mixed-center-ruin.test.js","native-ordinary-animal-crop-host.test.js","remote-webgpu.test.js","remote-frame-time-guard.test.js","confirmed-native-source-checkpoint.test.js","native-build-surface-entry.test.js"],
+        "passed": 308,
+        "failed": 0,
+        "skipped": 0,
+        "tapSHA256": "39103b6ad3ff21d624b91cb6edaa4fc2670ae42dee383c19764012ce26c92410"
+      },
       "buildLogSHA256": "17a2258fb1251e3b940e063f0a29d011301d5e3718bccb2d2ac1f673a200ff6d"
     },
     "nvidia": {
