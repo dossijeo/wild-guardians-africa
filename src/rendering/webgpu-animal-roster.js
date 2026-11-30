@@ -488,7 +488,8 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
      const stop=approach?nativeWaveApproachRetirement(state,entity):
        nativeWaveRetreatStop(state,entity,route,proof.assignmentSequence);
      if(stop?.bodyId===route.bodyId&&stop.assignmentSequence===proof.assignmentSequence&&
-        (!approach||stop.center==='structure-'+route.targetId)&&stop.at>=route.worldBoundary.effectiveTime&&stop.at<=route.endTime&&
+        (!approach||stop.center==='structure-'+route.targetId)&&stop.at>=route.worldBoundary.effectiveTime&&
+        (stop.at<=route.endTime||approach&&matchesNativeCenterEndpointPose(stop,entry.cropOwner.support.presentation))&&
         entity.x===stop.x&&entity.z===stop.z&&entity.heading===stop.yaw&&entity.motionPhase===stop.phase){
       const {cropWaveId}=entry.cropOwner;
       releaseCropOwner(entry);

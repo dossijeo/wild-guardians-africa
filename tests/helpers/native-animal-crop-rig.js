@@ -14,12 +14,13 @@ import {createBakedWalkTexture} from '../../src/rendering/webgpu-baked-walk.js';
 import {createConfirmedTerrainSupport} from '../../src/rendering/confirmed-terrain-support.js';
 import {createWebGpuTerrainResidency} from '../../src/rendering/webgpu-terrain-residency.js';
 import {createConfirmedHistoricalClock} from '../../src/rendering/confirmed-historical-clock.js';
-export async function originalRig(state,manifest,{contention=null,onNativeCropStrikeRetired,onNativeCropInterrupted}={}){
+export async function originalRig(state,manifest,{contention=null,actorId=null,onNativeCropStrikeRetired,onNativeCropInterrupted}={}){
  const module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??new URL('../../src/world/wild-engine/spatial-savanna.wasm',import.meta.url))),chunks=new Map();
  const session=createSpatialGameSession(module,state,{loaded:()=>chunks,onData:d=>chunks.set(d.cx+','+d.cz,d)});
  const scene=new Scene(),mat=new MeshBasicMaterial(),residency=createWebGpuTerrainResidency({scene,material:mat,waterMaterial:mat}),terrain=createConfirmedTerrainSupport({residency});
  for(const c of manifest.chunks){session.core.addChunk(c.cx,c.cz);session.core.selectChunk(c.cx,c.cz);residency.replace(session.core.chunkPayload(),1,manifest.epoch);}
- const animal=state.raid.animals[0],savedStatus=animal.status;
+ const readActor=()=>actorId===null?state.raid?.animals[0]:state.raid?.animals.find(row=>row.id===actorId);
+ const animal=readActor(),savedStatus=animal.status;
  const asset=await actorAsset('public'+ANIMAL_ACTIONS.animals[animal.species].url),model=asset.scene,original=[];
  model.traverse(n=>{if(n.isSkinnedMesh)original.push([n,n.geometry,n.geometry.attributes.position,n.geometry.attributes.normal]);});
  assert(original.length>0);
@@ -56,13 +57,13 @@ export async function originalRig(state,manifest,{contention=null,onNativeCropSt
    publish();
   },deferRelease(_root,op){op();}},
   renderer={backend:{isWebGPUBackend:true},library:{fromMaterial:()=>new MeshStandardNodeMaterial()}};
- const roster=createWebGpuAnimalRoster({scene,state,onNativeCropStrikeRetired,onNativeCropInterrupted,...(historical?{experimentalHistoricalMotion:{actorIds:[],clock:historical}}:{}),residency,renderer,bakedWalkBank:bank('gpu-walk'),bakedRunBank:bank('gpu-animal-run'),bakedAttackBank:bank('gpu-animal-attack',true),
+ const roster=createWebGpuAnimalRoster({scene,state,onlyActorId:actorId,onNativeCropStrikeRetired,onNativeCropInterrupted,...(historical?{experimentalHistoricalMotion:{actorIds:[],clock:historical}}:{}),residency,renderer,bakedWalkBank:bank('gpu-walk'),bakedRunBank:bank('gpu-animal-run'),bakedAttackBank:bank('gpu-animal-attack',true),
    assetBank:{async acquire(){return {model,clips:prepareAnimalClips(asset.animations),release(){}};},tick(){},dispose(){}},pipelineAdmission,onError:e=>{throw e;},onBakedWalkError:(_s,e)=>{throw e;}});
  roster.sync();let part=null,age=0,lastProof=null;
  const intact=()=>{for(const [mesh,g,p,n] of original){assert.equal(mesh.geometry,g);assert.equal(g.attributes.position,p);assert.equal(g.attributes.normal,n);}};
  let preparedReturn=null,centerReturns=0,runningReturns=0;
  function historicalObservation(displacement,validSupport=true){
-   const entity=state.raid.animals[0],root=roster.get(animal.id).root;
+   const entity=readActor(),root=roster.get(animal.id).root;
    const start=state.elapsed,end=start+.05,y=root.position.y;
     const p={actorId:entity.id,startStatus:entity.status,endStatus:entity.status,continuous:true,timed:true,
      start:{at:start,x:entity.x,z:entity.z},end:{at:end,x:entity.x+displacement,z:entity.z}};
@@ -146,7 +147,7 @@ export async function originalRig(state,manifest,{contention=null,onNativeCropSt
      const {object,options}=request;
      assert.equal(object,root);
      if(request!==part.request){
-      const subject=state.raid.animals[0],target=state.structures.find(item=>item.id===subject.targetId);
+      const subject=readActor(),target=state.structures.find(item=>item.id===subject.targetId);
       for(const mesh of options.include){
        const alternate=options.materialAlternatives.find(item=>item.mesh===mesh);
        if(!alternate)assert(subject.hitsRemaining===1||!centerSurvivesStrikes(target,subject,1),'only a last or collapsing strike may prepare Running');
@@ -207,11 +208,11 @@ export async function originalRig(state,manifest,{contention=null,onNativeCropSt
     const actor=roster.get(animal.id),visible=[];
     actor.root.traverseVisible(mesh=>{if(mesh.isMesh&&!mesh.userData.wgCpuPickProxy)visible.push(mesh);});
     if(actor.isBakedRunning()){
-     assert.equal(s.raid.animals[0].status,'retreating');assert(nativeRetreatBudgetAllowed(s,s.raid.animals[0]));runningReturns++;
+     const subject=readActor();assert.equal(subject.status,'retreating');assert(nativeRetreatBudgetAllowed(s,subject));runningReturns++;
     }else assert(actor.isBakedWalking());
     assert.equal(visible.length,original.length);
     for(const mesh of visible)assert(preparedReturn.get(mesh)===mesh.material,'first ordinary draw needs the exact prepared return material');
     preparedReturn=null;centerReturns++;
-   }if(!s.raid){assert.equal(roster.get(animal.id),null);assert.equal(roster.nativeCropLease(),null);return;}intact();if(lastProof?.reference.kind===27&&s.raid.animals[0]?.hitApplied&&s.raid.animals[0]?.status!=='attacking')assert.equal(roster.nativeCropLease(),null);},
+   }if(!s.raid){assert.equal(roster.get(animal.id),null);assert.equal(roster.nativeCropLease(),null);return;}intact();const subject=readActor();if(lastProof?.reference.kind===27&&subject?.hitApplied&&subject.status!=='attacking')assert.equal(roster.nativeCropLease(),null);},
   close(){releaseWalk();lateHistory?.resolve();part?.cancel();roster.dispose();terrain.dispose();residency.dispose();mat.dispose();for(const value of owned.values())value.dispose();session.dispose();}};
 }

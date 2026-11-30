@@ -3,6 +3,7 @@ import test from 'node:test';
 import {createWorkerSaveCoordinator} from '../src/persistence/worker-save.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
+import {originalRig} from './helpers/native-animal-crop-rig.js';
 import {readFileSync} from 'node:fs';
 import {MessageChannel} from 'node:worker_threads';
 import {gunzipSync} from 'node:zlib';
@@ -1254,6 +1255,63 @@ for(const wrongBlocker of [false,true])test(wrongBlocker
     assert.equal(game.raid,null);
     assert.deepEqual(run.errors,[]);
   }finally{await run.close();}
+});
+
+test('a shared center collapse detaches an arrived approach only at its admitted terminal pose',async()=>{
+  const disk=gunzipSync(read('tests/fixtures/sabana712-d6-center-collapse-approach.json.gz')).toString();
+  const state=deserialize(disk),options=savedNativeAuthorityOptions(disk),id='animal-70';
+  const actor=state.raid.animals.find(row=>row.id===id);
+  // Start just inside the existing approach so this body arrives before the
+  // already acquired strike of its peer finishes. Its own strike has no GO.
+  Object.assign(actor,{x:-10,z:4.30,path:actor.path.slice(-2)});
+  let releaseStrike;
+  const holdStrike=new Promise(resolve=>{releaseStrike=resolve;});
+  const run=await nativeProductionAuthority(state,{...options,drawCropCohort:true,onReady(record){
+    const ref=record.resources.reference;
+    if(ref?.actorId===70&&ref.kind===27)return holdStrike;
+  }});
+  const retired=[],manifest={epoch:'arrived-approach',chunks:options.chunkKeys.map(key=>{
+    const [cx,cz]=key.split(',').map(Number);return {cx,cz,revision:1};
+  })};
+  let rig,approach,resting,confirmed,retirement;
+  try{
+    for(let i=0;i<170&&!retirement;i++){
+      const result=await withDraw(run,run.command({kind:'advance',seconds:.02,steps:1,nightFastForward:false}),{publish:false});
+      const game=JSON.parse(result.snapshot);
+      approach??=run.records.find(row=>row.committed&&row.acquiredReference?.actorId===70&&row.acquiredReference.purpose==='center');
+      if(approach&&result.elapsed>=approach.acquiredReference.endTime&&game.structures[0].status==='intact')resting??=game;
+      retirement=result.events.find(row=>row.type==='AnimalRetreating'&&row.targetId===id);
+      if(retirement)confirmed=game;
+      await run.present();
+      assert.deepEqual(run.errors,[]);
+      assert.deepEqual(run.faults,[]);
+    }
+    assert(approach&&resting&&retirement);
+    assert(!run.records.some(row=>row.committed&&row.acquiredReference?.actorId===70&&row.acquiredReference.kind===27));
+    const proof=approach.cropBinding,ref=proof.reference,stop=retirement.centerApproachStop;
+    assert(stop.at>ref.endTime);
+    assert.equal(stop.assignmentSequence,proof.assignmentSequence);
+    assert.equal(stop.bodyId,ref.bodyId);
+    assert.deepEqual(nativeWaveApproachRetirement(confirmed,confirmed.raid.animals.find(row=>row.id===id)),stop);
+    rig=await originalRig(structuredClone(state),manifest,{actorId:id,onNativeCropStrikeRetired:(...args)=>retired.push(args)});
+    await rig.prepare(approach.resources);
+    rig.commit(proof,{nativeAnimalCropRouteBinding:proof});
+    rig.update(resting);
+    assert.deepEqual(rig.nativeCropReference(70),ref);
+    // A consistent but different published pose cannot retire this endpoint.
+    const wrong=structuredClone(confirmed);
+    const wrongStop=wrong.events.find(row=>row.id===retirement.id).centerApproachStop;
+    wrongStop.x+=.125;
+    wrong.raid.animals.find(row=>row.id===id).x=wrongStop.x;
+    rig.update(wrong);
+    assert.deepEqual(rig.nativeCropReference(70),ref);
+    assert.deepEqual(retired,[]);
+    rig.update(confirmed);
+    assert.equal(rig.nativeCropReference(70),null);
+    assert.equal(rig.nativeCropReference(70,{prepared:true}),null);
+    rig.update(confirmed);
+    assert.deepEqual(retired,[[ref,state.raid.id,stop]]);
+  }finally{releaseStrike();rig?.close();await run.close();}
 });
 
 test('a shared center collapse retires the pending approach before a late READY can move it',async()=>{

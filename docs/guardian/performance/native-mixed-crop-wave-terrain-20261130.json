@@ -604,7 +604,7 @@
     },
     "standaloneSha256": "7b76ac0f0ffd4b9405cebc17f8ae363e9125aeda04ae0386423236d62b7028ca",
     "pthreadSha256": "43f41000b2aef8035783d161f1b09f695090b01d3ef9580f14847cdb2aef6771",
-    "open": "The GPU replay starts after the ruin. A live physical run across both waves, follow-on waves with surviving targets, loss during stationary birth, and cadence are unqualified."
+    "open": "This GPU replay starts after the ruin. See continuousCenterWaveAdmission for the run across both waves. Follow-on waves with surviving targets, loss during stationary birth, and cadence are unqualified."
   },
   "continuousCenterWaveAdmission": {
     "scope": "The same Sabana 712 night 38 control starts before RaidSpawned and loads through Continue. The controlled save preserves the 16+1 pressure plan, removes crops from the test and sets the only center to 145 HP. Both NVIDIA runs approach with the ordinary native profile. Timings are the measured pair, with different queue depths and delivery times.",
@@ -649,9 +649,36 @@
       "elapsedAtTimeout": 3628.2579999974596,
       "outcome": "Surface entered its retired-peer recapture wait and preparation timed out before StructureRuined. The collapse hit occurred 1.750332334140694 logical seconds after the peer's retimed endpoint. The roster's retirement check bounds the cut by the route end. The trace does not show whether the exact stop and endpoint pose already reached the roster."
     },
+    "arrivedApproachRetirement": {
+      "referencePattern": "DetourCrowd clears the target independently from the agent's physical position. The roster here checks the authoritative retirement and the exact final pose in the retained native route table before releasing an arrived approach.",
+      "sourceReference": "https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourCrowd/Source/DetourCrowd.cpp#L609-L625",
+      "cpu": {
+        "scope": "Original Sabana night 6 save with the center approach shortened to the final two rows. The real strike of animal-69 finishes after animal-70 has reached its endpoint. Keep the latter's own strike from acquiring.",
+        "actor": "animal-70", "body": 4, "assignment": 12,
+        "routeEnd": 209.62993109946834, "revokedAt": 210.30000000003378,
+        "baselineRetainedOwner": true, "candidateRetiredOwnerOnce": true,
+        "forgedStopAndEntityPoseRejected": true,
+        "receiptSha256": "54478b73ea213d20d2f3be87806a8e46da823d33855dd550b8d4ed116bebbd33"
+      },
+      "regressions": {"waveControlsPassed": 4, "rosterAndDrawControlsPassed": 78, "originalRigControlsPassed": 2, "productionBuildPassed": true},
+      "nvidia": {
+        "firstWaveAt": 3600.009999997357, "firstWaveActors": 16,
+        "arrivedPeer": "animal-5380", "arrivedPeerBody": 4, "arrivedPeerAssignment": 11,
+        "arrivedPeerRouteEnd": 3620.707667663298, "arrivedPeerRevokedAt": 3624.557999997446,
+        "arrivedPeerRosterObservedAt": 3624.6079999974463,
+        "hit": "attack-9581", "firstWaveHits": 1,
+        "ruinTicket": 43, "ruinFrame": 103, "ruinAt": 3627.757999997458,
+        "lastFirstWaveDepartureAt": 3647.5079999975296, "secondWaveAt": 3647.5079999975296,
+        "secondWaveActor": "animal-5393", "secondWaveBody": 17, "secondWaveQuota": 4, "secondWaveHits": 0,
+        "secondWaveRetreatTicket": 48, "secondWaveRetreatFrame": 150, "secondWaveRetreatFirstAge": 0,
+        "raidEndedAt": 3660.527999997577, "departures": 17, "nativeSubmissions": 21,
+        "finalAbsenceFrame": 162, "gpuErrors": 0, "pageErrors": 0, "drained": true,
+        "receiptSha256": "d510d7b1a1e9c727c590c1e8967ee7243fd4834ebb118c01c7d255a814b42dbd"
+      }
+    },
     "regressions": {"pipelineAndRosterPassed": 165, "originalRigPassed": 5, "baselinePriorityAssertionFailed": true},
     "inputSha256": "e8b3c1b2b9cae617313e1c11bca13b490944313902e9340da409f7d7ea772b67",
-    "open": "Complete the physical two-wave run after diagnosing the retired-peer recapture. These traces do not qualify cadence."
+    "open": "The controlled two-wave physical run is complete. Waves with surviving targets, loss during stationary birth, the separate stationary-wave recovery assertion, and cadence are unqualified."
   },
   "ordinaryCropSweep": {
     "scope": "Day 44, paid crop setup, 11 animals selected by the ordinary profile before the lion enters the pressure plan. The accepted route keeps the same body, request and crop lease.",
