@@ -167,10 +167,12 @@ export function createNativeIntentControlPublication({port,session,observe,
         const ruinRefuge=recoveryBaseline?.ruin?.prepared.refuge??recoveryBaseline?.pendingRuin?.refuge;
         const refuge=ruinRefuge??(recoveryBaseline?.refuge&&(members?.length===0||
           nativeOrdinaryRecoveryKinds(members?.map(({kind})=>kind)??[],true))?recoveryBaseline.refuge:null);
-        const {pendingFlight,guardianFall,cropWave}=recoveryBaseline??{};
+        const {pendingFlight,guardianFall,cropWave,gateMotion}=recoveryBaseline??{};
         if(!members||draw.holdId!==recoveryBaseline.holdId||draw.consumerToken!==consumerToken||
            !Number.isSafeInteger(draw.frameSequence)||draw.frameSequence<1||draw.elapsed!==fence.effectiveTime||
            !matchesRecoveredRuinMotorSamples(draw.ruinMotorSamples,recoveryBaseline.ruinMotors,draw.elapsed)||
+           !matchesRecoveredRuinMotorSamples(draw.gateMotorSamples,gateMotion,draw.elapsed)||
+           gateMotion&&!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)||
            (recoveryBaseline.encounter?!sameRecoveredEncounter(draw.encounter,recoveryBaseline.encounter):draw.encounter!==undefined)||
            (pendingFlight?!samePendingFlightRecovery(draw.pendingFlight,pendingFlight)||
              !sameNativeWorldBoundary(draw.worldBoundary,pendingFlight.worldBoundary??null):draw.pendingFlight!==undefined)||
@@ -181,7 +183,7 @@ export function createNativeIntentControlPublication({port,session,observe,
            !matchesStationaryCropWaveRecovery(draw.stationaryCropWave,cropWave,worldBoundary)||
            !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(cropWave))||
            (refuge?(!sameNativeHomeArrivalAttestation(draw.refuge,refuge)||!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)):
-             draw.refuge!==undefined||!pendingFlight&&!guardianFall&&!cropWave&&draw.worldBoundary!==undefined)||
+             draw.refuge!==undefined||!pendingFlight&&!guardianFall&&!cropWave&&!gateMotion&&draw.worldBoundary!==undefined)||
            !Array.isArray(rows)||rows.length!==members.length||!members.every(({kind,proof,idleCyclePhase},i)=>{
              const row=rows[i],profile=nativeWorkerRouteRecoveryProfile(kind);
              if(row?.kind!==kind)return false;

@@ -301,6 +301,16 @@ export function copyNativeRuinMotors(value,prepared){
  return motors;
 }
 
+function copyNativeRecoveredGateMotion(value,world,proof){
+ const motors=copyNativeGateMotionResources(value),ref=proof?.reference;
+ if(ref?.kind!==26||ref.purpose!=='center'||motors.phase!=='committed'||
+    !sameNativeWorldBoundary(motors.worldBoundary,world)||!nativeRecoveryCovers(world,ref.worldBoundary)||
+    world.ticket<=ref.worldBoundary.ticket||world.effectiveTime!==ref.worldBoundary.effectiveTime||
+    !motors.gates.some(gate=>gate.endTime>world.effectiveTime)||motors.gates.some(gate=>gate.rows.at(-1)!==0))
+  throw Error('Recovered closing motors differ from their acquired approach');
+ return motors;
+}
+
 export const nativeRecoverySequence=proof=>proof.cycleSequence??proof.actionSequence??proof.settlementSequence??proof.revokedSequence??proof.assignmentSequence;
 export const nativeRecoveryGates=proof=>proof.gateIds??[];
 export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false){
@@ -540,6 +550,13 @@ export function matchesRecoveredCropWaveFinishedBodies(rows,expected){
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
+ if(value.gateMotion!==undefined){
+   if(value.version!==2||!Array.isArray(value.members)||value.members.length!==1||value.members[0]?.kind!==26||
+      ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight','guardianFall','cropWave'].some(key=>value[key]!==undefined))
+     throw Error('Closing motor recovery requires its own acquired approach');
+   const proof=copyCropAttestation(value.members[0].proof),gateMotion=copyNativeRecoveredGateMotion(value.gateMotion,world,proof);
+   return {members:[{kind:26,proof}],gateMotion};
+ }
  if(value.cropWave!==undefined)return copyCropWaveRecovery(value,world);
  if(value.guardianFall!==undefined){
    if(value.version!==2||!Array.isArray(value.members)||value.members.length||

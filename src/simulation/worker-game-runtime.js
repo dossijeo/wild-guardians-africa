@@ -87,7 +87,9 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    const pendingRuin=result.pendingRuinRecoveryCut!==undefined;
    const cut=pendingRuin?result.pendingRuinRecoveryCut:result.encounterRecoveryCut,motion=result.centerMotionPublication;
    const cropWaveCut=result.cropWaveRecoveryCut;
-   if(pendingRuin&&result.encounterRecoveryCut!==undefined||cropWaveCut!==undefined&&(cut!==undefined||motion!==undefined))
+   const gateMotionCut=result.gateMotionRecoveryCut;
+   if(pendingRuin&&result.encounterRecoveryCut!==undefined||cropWaveCut!==undefined&&(cut!==undefined||motion!==undefined)||
+      gateMotionCut!==undefined&&(cut!==undefined||motion!==undefined||cropWaveCut!==undefined))
     throw Error('Conflicting native advance recovery cuts');
    if(motion!==undefined){
     const boundary=copyNativeWorldBoundary(motion?.worldBoundary),remaining=motion?.remainingSeconds,done=result.stepsExecuted;
@@ -125,17 +127,18 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
      if(remaining)queue.unshift({kind:'steps',count:1,seconds:remaining,fast:item.fast});
     }
     delete result[pendingRuin?'pendingRuinRecoveryCut':'encounterRecoveryCut'];
-   }else if(cropWaveCut!==undefined){
-    const cut=cropWaveCut,boundary=copyNativeWorldBoundary(cut?.worldBoundary);
-    const snapshot=item.cropRecoverySnapshot===true&&command.nativeCropLossHold===cut?.holdId;
+   }else if(cropWaveCut!==undefined||gateMotionCut!==undefined){
+    const cut=cropWaveCut??gateMotionCut,boundary=copyNativeWorldBoundary(cut?.worldBoundary);
+    const snapshot=cropWaveCut!==undefined&&item.cropRecoverySnapshot===true&&command.nativeCropLossHold===cut?.holdId;
     if((!snapshot&&item.kind!=='steps')||cut?.version!==1||!Number.isSafeInteger(cut.holdId)||cut.holdId<1||
        !boundary||boundary.effectiveTime!==result.elapsed||result.unchanged||
        (snapshot?cut.remainingSeconds!==0||result.stepsExecuted!==undefined:
         cut.remainingSeconds!==command.seconds||(command.steps===undefined?result.stepsExecuted!==undefined:result.stepsExecuted!==0))||
        acceptNativeRecoveryCut?.(cut,result.sequence)!==true)
-      throw Error('Invalid acquired crop loss publication');
+      throw Error(gateMotionCut===undefined?'Invalid acquired crop loss publication':'Invalid closing gate loss publication');
     if(!snapshot)queue.unshift({kind:'steps',count:planned,seconds:item.seconds,fast:item.fast});
-    delete result.cropWaveRecoveryCut;
+    if(gateMotionCut===undefined)delete result.cropWaveRecoveryCut;
+    else delete result.gateMotionRecoveryCut;
    }else if(item.cropRecoverySnapshot){
     throw Error('Missing acquired crop loss publication');
    }else if(planned>1&&(!Number.isSafeInteger(result.stepsExecuted)||result.stepsExecuted<1||result.stepsExecuted>planned||result.stepsExecuted<planned&&!result.residency?.missing?.length)){
@@ -148,7 +151,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     publication=copyPublication(result,{omit:['snapshot','liveSnapshot'],add:{snapshot:result.liveSnapshot}});
    }
    const accepted=publication.unchanged===true?receiver.acceptUnchanged(publication,meta):receiver.accept(publication,meta);if(!accepted.accepted)throw Error('Confirmed scene publication rejected: '+accepted.reason);
-   if(motion===undefined&&cut===undefined&&cropWaveCut===undefined&&planned>1&&result.stepsExecuted<planned)queue.unshift({kind:'steps',count:planned-result.stepsExecuted,fast:item.fast});
+   if(motion===undefined&&cut===undefined&&cropWaveCut===undefined&&gateMotionCut===undefined&&planned>1&&result.stepsExecuted<planned)queue.unshift({kind:'steps',count:planned-result.stepsExecuted,fast:item.fast});
    if(placementDeferred)queue.unshift(item);
    if(diagnostics&&!placementDeferred){const label=command.kind==='tutorialCommand'?`${command.kind}:${command.action}`:command.kind;completedKinds[label]=(completedKinds[label]??0)+1;if(result.diagnostics?.kind==='castAttack')lastAttackDiagnostic=result.diagnostics;}
    confirmed=publication;if(onConfirmedState)try{onConfirmedState(result.sequence);}catch(error){try{onPresentationError(error instanceof Error?error:Error(String(error)));}catch{}}if(onConfirmedEvents&&result.events?.length)try{onConfirmedEvents(result.events);}catch(error){try{onPresentationError(error instanceof Error?error:Error(String(error)));}catch{}}

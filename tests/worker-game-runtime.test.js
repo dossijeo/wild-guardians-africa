@@ -213,12 +213,14 @@ for(const kind of [26,27])test('publishing center motion '+kind+' preserves ever
   assert.equal(runtime.status().pendingSteps,0);
  }finally{runtime.dispose();}
 });
-for(const [field,done,elapsed,remaining] of [
+for(const [field,done,elapsed,remaining,batch=3] of [
  ['encounterRecoveryCut',0,.02,.03],
  ['pendingRuinRecoveryCut',0,.02,.03],
  ['pendingRuinRecoveryCut',1,.05,.05],
  ['cropWaveRecoveryCut',0,0,.05],
-])test(`${field} preserves the interrupted timestep and later FIFO work (${remaining}s remaining)`,async()=>{
+ ['gateMotionRecoveryCut',0,0,.05],
+ ['gateMotionRecoveryCut',0,0,.05,1],
+])test(`${field} preserves the interrupted timestep and later FIFO work (${remaining}s remaining in a ${batch}-step batch)`,async()=>{
  let now=0,wake,allow=true,confirmed=0;
  const sent=[],publications=[];
  const client={ready:Promise.resolve(),submit(command){
@@ -231,7 +233,7 @@ for(const [field,done,elapsed,remaining] of [
   accept(message){confirmed=message.sequence;publications.push(message);return {accepted:true};},
   status(){return {sequence:confirmed,lastElapsed:publications.at(-1)?.elapsed??0};}
  };}};
- const runtime=createWorkerGameRuntime({client,world,session:'s',stepSeconds:.05,maxBatchSteps:3,
+ const runtime=createWorkerGameRuntime({client,world,session:'s',stepSeconds:.05,maxBatchSteps:batch,
   now:()=>now,schedule:callback=>(wake=callback,1),cancel(){},canDispatch:()=>allow,
   acceptNativeRecoveryCut(cut,sequence){
    assert.equal(sequence,2);assert.equal(cut.holdId,7);
@@ -243,10 +245,10 @@ for(const [field,done,elapsed,remaining] of [
  };
  try{
   const started=runtime.start();await flush();await complete(0);await started;
-  now=150;wake();assert.equal(sent[1].command.steps,3);
+  now=150;wake();assert.equal(sent[1].command.steps,batch===1?undefined:batch);
   const pause=runtime.submit({kind:'pause',reason:'menu'});
   const worldBoundary={version:1,authorityEpoch:'authority',nativeSession:1,ticket:11,effectiveTime:field==='encounterRecoveryCut'?elapsed:0};
-  await complete(1,{elapsed,stepsExecuted:done,[field]:{version:1,holdId:7,worldBoundary,remainingSeconds:remaining}});
+  await complete(1,{elapsed,...(batch===1?{}:{stepsExecuted:done}),[field]:{version:1,holdId:7,worldBoundary,remainingSeconds:remaining}});
   assert.equal(runtime.status().confirmedElapsed,elapsed);
   assert.equal(runtime.status().pendingSteps,3-done);
   assert.equal(publications[1][field],undefined);
@@ -257,9 +259,13 @@ for(const [field,done,elapsed,remaining] of [
    assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:remaining,nightFastForward:true});
    await complete(cursor++,{elapsed:.05});
   }
-  const remainingSteps=field==='cropWaveRecoveryCut'?3:2;
-  assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:.05,steps:remainingSteps,nightFastForward:true});
-  await complete(cursor++,{elapsed:.15,stepsExecuted:remainingSteps});
+  let remainingSteps=3-done-Number(remaining<.05);
+  while(remainingSteps){
+   const next=Math.min(remainingSteps,batch);
+   assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:.05,...(next>1?{steps:next}:{}),nightFastForward:true});
+   remainingSteps-=next;
+   await complete(cursor++,{elapsed:(3-remainingSteps)/20,...(next>1?{stepsExecuted:next}:{})});
+  }
   assert.equal(sent[cursor].command.kind,'pause');
   await complete(cursor,{elapsed:.15});await pause;
   assert.equal(runtime.status().pendingSteps,0);

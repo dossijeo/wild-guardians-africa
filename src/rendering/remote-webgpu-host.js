@@ -1011,7 +1011,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       if(submitted)nativeRouteFrame={sequence:active.sequence,clockElapsed,...(recoveredPose?{recoveredEncounterPose:{...pose,...recoveredPose}}:{}),...(recoveredGuardian?{recoveredGuardianFall:guardianFall}:{}),...(active.admittedRestoredRepairCoverageEnd!=null?{authorityEpoch:routeControl.status().authorityEpoch}:{}),...(clockElapsed===null?{}:{presentationElapsed:floorFloat32((active.admittedMotionBinding||active.admittedBarrierAdditionBinding||active.admittedBarrierClockCoverageEnd!=null||active.admittedRestoredRepairCoverageEnd!=null)?Math.min(clockElapsed,active.metadata.clock.safeUntil):clockElapsed)}),worldBoundary:frameBoundary(active),bindings:Array.from(nativeTimes.values())};
       metrics.nativeFrames++;
       if(recovered&&submitted&&nativeRouteFrame?.sequence===active.sequence&&nativeRouteFrame.clockElapsed===recovered.at){
-        const ruinMotorSamples=recovered.ruinMotors?.gates.map(gate=>{
+        const motors=recovered.gateMotion??recovered.ruinMotors;
+        const motorSamples=motors?.gates.map(gate=>{
           const row=nativeRouteFrame.bindings.find(b=>recoveryGateMatches(b,gate.gateId,gate.worldBoundary));
           return row&&{nativeGate:row.nativeGate,gateElapsed:row.elapsed};
         });
@@ -1040,7 +1041,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
            matchesStationaryCropWaveRecovery(active.metadata.recoveredStationaryCropWave,recovered.cropWave,frameBoundary(active))&&
            matchesRecoveredCropWaveFinishedBodies(active.metadata.recoveredFinishedCropBodies,finishedBodies)&&
            (!(recovered.pendingFlight||stationaryWave)||nativeRouteFrame.bindings.length===0)&&
-           matchesRecoveredRuinMotorSamples(ruinMotorSamples,recovered.ruinMotors,recovered.at)){
+           matchesRecoveredRuinMotorSamples(motorSamples,motors,recovered.at)){
           if(recovered.refuge)routeControl.installRecoveredRefuge(recovered.refuge,frameBoundary(active),recovered.refugeWorker);
           if(encounter?.version===3)routeControl.installRecoveredEncounterPose(encounter);
           else if(recovered.encounter)routeControl.installRecoveredEncounterFall(recovered.encounter,recovered.members[0].ref);
@@ -1050,7 +1051,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           const proveAbsence=recovered.refuge&&(members.length===0||recovered.refugeWorker||recovered.ruinRefuge);
           recoveredSubmission={holdId:recovered.holdId,consumerToken:recovered.consumerToken,frameSequence:active.sequence,
             elapsed:recovered.at,...(recovered.grouped?{members}:members[0]),
-            ...(ruinMotorSamples?{ruinMotorSamples}:{}),
+            ...(recovered.ruinMotors?{ruinMotorSamples:motorSamples}:{}),
+            ...(recovered.gateMotion?{gateMotorSamples:motorSamples,worldBoundary:frameBoundary(active)}:{}),
             ...(proveAbsence?{refuge:recovered.refuge,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.pendingFlight?{pendingFlight:recovered.pendingFlight,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.cropWave?{cropWaveId:recovered.cropWave.raidId,worldBoundary:frameBoundary(active)}:{}),
@@ -1522,7 +1524,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     const preparedBindings=(packet.preparedClockBindings??Array.from(clockBindings.values())).filter(binding=>packet.resourceSnapshot.has(binding.id));
     if(preparing)requireCenterRuinClocks(packet,preparedBindings,packet.metadata.preparedCenterRuin);
     if(recovered) {
-      const motors=recovered.ruinMotors;
+      const motors=recovered.gateMotion??recovered.ruinMotors;
       const requiredGate=(b,gate)=>recoveryGateMatches(b,gate.gateId,gate.worldBoundary)&&
         b.resourceEnd===nativeClockResourceEnd(gate.startTime,gate.endTime);
       const missingRuinMotors=motors&&(!motors.gates.every(gate=>preparedBindings.some(b=>requiredGate(b,gate)))||
@@ -2710,10 +2712,12 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             throw Error('Invalid native GPU fence boundary');
           lastNativeGpuFence=message.fenceId;nativeGpuFences.add(message.fenceId);
           const rows=recoveredSubmission?.members??[recoveredSubmission];
+          const motorSamples=recoveredSubmission?.gateMotorSamples??recoveredSubmission?.ruinMotorSamples;
           const recoveredAtFence=recoveredSubmission?.elapsed===message.effectiveTime&&
-            (!recoveredSubmission.ruinMotorSamples||recoveredSubmission.ruinMotorSamples.every(gate=>
+            (!motorSamples||motorSamples.every(gate=>
               nativeRouteFrame?.bindings.some(b=>recoveryGateMatches(b,gate.nativeGate.gateId,gate.nativeGate.worldBoundary)&&
                 b.elapsed===gate.gateElapsed)))&&
+            (!recoveredSubmission.gateMotorSamples||sameNativeWorldBoundary(nativeRouteFrame?.worldBoundary,recoveredSubmission.worldBoundary))&&
             (!recoveredSubmission.refuge||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&
               !includesRecoveredWorkerClock(nativeRouteFrame.bindings,recoveredSubmission.refuge.reference.actorId))&&
@@ -2829,6 +2833,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                throw Error('Guardian fall differs from the held control clock');
              if(source.pendingRuin&&source.pendingRuin.boundary.effectiveTime!==message.clock.committedThrough)
                throw Error('Pending center ruin differs from the held control clock');
+             if(source.gateMotion&&source.gateMotion.worldBoundary.effectiveTime!==message.clock.committedThrough)
+               throw Error('Closing motor acquisition differs from the held control clock');
              if(source.pendingFlight&&(source.pendingFlight.at!==message.clock.committedThrough||!message.restoredFlight||
                 message.routes.length||message.pendingHomeRequests?.length!==1||
                 !samePendingFlightRecovery({...source.pendingFlight,home:message.pendingHomeRequests[0],animal:message.pendingAnimalCrop},source.pendingFlight)))
@@ -2844,7 +2850,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              }));
              recovered={holdId:q.holdId,consumerToken:q.consumerToken,grouped,members,at:message.clock.committedThrough,
                refuge,ruinRefuge,refugeWorker:source.refuge&&source.ordinaryWorkers?source.members[0].proof:null,
-               encounter:source.encounter,ruinMotors:source.ruinMotors,pendingFlight:source.pendingFlight,guardianFall:source.guardianFall,cropWave:source.cropWave};
+               encounter:source.encounter,ruinMotors:source.ruinMotors,gateMotion:source.gateMotion,pendingFlight:source.pendingFlight,guardianFall:source.guardianFall,cropWave:source.cropWave};
            }
            if(worldBoundaryRequired)publishWorldBoundary();
            if(pending&&!frameWorldCurrent(pending)||admittingFrame&&!frameWorldCurrent(admittingFrame.packet))invalidatePendingNativeWorld('Prepared resources precede the native world baseline');

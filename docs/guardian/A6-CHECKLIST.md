@@ -1953,6 +1953,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,
   la autoridad sigue suspendida. [Recibo](performance/native-multi-animal-finished-strike-20261129.json).
+  En la recarga de Desierto 983 a los 48,90 s, el sustituto recupera también
+  los dos cierres independientes. NVIDIA confirmó un ticket nuevo si la pérdida
+  ocurrió con READY retenido y la conservación del ticket si GO ya estaba aplicado.
+  En ambos cortes el avance conservó el cuerpo, presentó la ruina con los dos
+  relojes de puerta y completó el golpe pendiente, Idle civil y el drenaje.
+  [Recibos y controles](performance/native-desert-center-ruin-moving-gates-disk-20261128.json).
 - [ ] **A6-08 — Personajes con planes completos en GPU.** Posición, orientación,
   altura y animación autorizadas, admisión segura tras esperas de recursos y sin
   publicaciones periódicas de posición JS necesarias para locomoción.

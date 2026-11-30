@@ -80,6 +80,47 @@
     "controlSha256": "387a866ca5b94b8795257fadf4429262f7e0eb5b7e1ff579d7e1f6cff530869b",
     "receiptSha256": "79da28e7c1a1f8eb745b785681fc8db2999a617cf40bd7b84365884cbfcbda95"
   },
+  "coldReloadDeviceLossRecovery": {
+    "scope": "The public save at 48.90000000000154 s before polygon removal. Both cuts destroy the real Draw device in Edge/NVIDIA. The replacement verifies the original approach and uses the ordinary Hosted recovery and resource endpoints. The four combinations of cut and retirement order are covered with a deterministic GPU queue.",
+    "actorId": 1000003,
+    "bodyId": 1,
+    "approachTicket": 2,
+    "firstClock": 48.90000000000154,
+    "firstAnimalAge": 0,
+    "gateIds": [1000000, 1000001],
+    "firstGateAges": [0, 0],
+    "savedOpenings": [0.833333333333319, 0.833333333333319],
+    "cases": [
+      {
+        "cut": "READY retained; authority claims hold before device destruction",
+        "originalMotorTicket": 3,
+        "replacementMotorTicket": 4,
+        "firstRecoveredFrame": 1,
+        "firstCombinedFrame": 3,
+        "ruin": { "ticket": 5, "frame": 8, "at": 49.2600000000016, "smokeInstances": 66, "debrisInstances": 270 },
+        "bothClosedObservedAt": 53.32000000000223,
+        "remainingHitAt": 69.76000000000275,
+        "raidEndedAt": 78.66000000000098,
+        "sha256": "a1766f9d77b1ef4587b9c23dd8bc218dce37862fe2425f9babe32805d32a400b"
+      },
+      {
+        "cut": "GO applied before first submission; device destroyed before authority claims hold",
+        "originalMotorTicket": 3,
+        "replacementMotorTicket": 3,
+        "firstRecoveredFrame": 1,
+        "firstCombinedFrame": 1,
+        "ruin": { "ticket": 4, "frame": 7, "at": 49.2600000000016, "smokeInstances": 66, "debrisInstances": 270 },
+        "bothClosedObservedAt": 53.400000000002244,
+        "remainingHitAt": 69.78000000000274,
+        "raidEndedAt": 78.78000000000095,
+        "sha256": "14422b8e36fabea9940472692557fd9354b162186906b502adb5d7b0fd85ff04"
+      }
+    ],
+    "terminal": { "ruinEventsPerCase": 1, "remainingAttackId": "attack-29219", "remainingTarget": "structure-2", "civilianReturnedToNativeIdle": true, "drained": true, "unexpectedErrors": [] },
+    "control": "tests/native-refuge-closing-gates-recovery.test.js",
+    "integratedRegression": { "passed": 65, "failed": 0, "skipped": 0, "sha256": "89a76a95374c557b8e30c7603fbc9c93e1db969e16a038a47f6e7906a77d2545" },
+    "productionBuild": { "modules": 759, "seconds": 57.69, "sha256": "51a0a6f66df4bba099f56afea1d9b5976da55428413b4f45e3460895c1da68ed" }
+  },
   "evidenceSha256": {
     "center-closing-gates-final-disk-nvidia.json": "9055f89b394e91dd30f4cdc026ca87528f984e3b8566b1ac4bd9109c0d2d30cc",
     "center-closing-gates-disk-nvidia.failure.json": "a080ebc2f17c15016bdba657a583992e949094b0e5a8324c94835000df798a6a",

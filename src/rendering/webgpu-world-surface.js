@@ -1053,6 +1053,9 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const guardianRig=()=>roster?.get(guardianFall.pose.actorId);
     const guardianPoseCurrent=()=>guardianCurrent()&&guardianRig()?.recoveredGuardianPoseCurrent(guardianFall.pose)===true;
     const ruinMotors=copyNativeRuinMotors(source.ruinMotors,ruin?.prepared??pendingRuin);
+    const gateMotion=source.gateMotion===undefined?null:copyNativeRecoveryGroup({...source,members:members.map(({profile,execution})=>
+      ({kind:profile.kind,proof:execution.binding}))},boundary).gateMotion;
+    const motors=gateMotion??ruinMotors;
     const stationaryRefuge=!!source.refuge&&members.length===0;
     const stationary=encounter?.version===3,at=members[0]?.execution.executedThrough??encounter?.at??
       unacquiredFlight?.at??guardianFall?.at??cropWave?.at??state.elapsed;
@@ -1076,12 +1079,13 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       const center=state.structures.find(row=>row.id===(ruin??pendingRuin).center);
       const centerCurrent=pendingRuin?center?.status==='collapsing'&&at===pendingRuin.boundary.effectiveTime:
         center?.status==='ruined'&&center.hp===0;
-      return center?.kind==='center'&&centerCurrent&&(!ruinMotors||ruinMotors.gates.every(gate=>{
-        const wall=state.structures.find(row=>row.id===gate.entityId);
-        return wall?.gate===true&&wall.status==='intact'&&wall.hp===wall.maxHp&&!wall.wallPresentation&&
-          Math.abs(wall.gateOpen-sampleNativeGateOpening(gate,at))<=1e-9;
-      }));
+      return center?.kind==='center'&&centerCurrent;
     };
+    const motorsCurrent=()=>!motors||(gateMotion===null||gateMotion.worldBoundary.effectiveTime===at)&&motors.gates.every(gate=>{
+      const wall=state.structures.find(row=>row.id===gate.entityId);
+      return wall?.gate===true&&wall.status==='intact'&&wall.hp===wall.maxHp&&!wall.wallPresentation&&
+        Math.abs(wall.gateOpen-sampleNativeGateOpening(gate,at))<=1e-9;
+    });
     const ruinRefuge=ruin?.prepared.refuge??pendingRuin?.refuge;
     const arrival=(source.refuge??ruinRefuge)?.reference;
     const ordinaryWorkers=grouped&&nativeOrdinaryRecoveryKinds(members.map(({profile})=>profile.kind),!!arrival);
@@ -1123,7 +1127,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       (!replayed||nativeRecoveryCovers(boundary,replayed));
     let recoveredStoppedGatesCurrent=()=>true;
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
-      stream.status().sequence===sequence&&state.elapsed===at&&refugeCurrent()&&ruinCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&guardianCurrent()&&waveCurrent()&&
+      stream.status().sequence===sequence&&state.elapsed===at&&refugeCurrent()&&ruinCurrent()&&motorsCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&guardianCurrent()&&waveCurrent()&&
       replayMatches&&recoveredStoppedGatesCurrent()&&sameNativeWorldBoundary(preparedNativeWorldBoundary,replayed)&&
       sameNativeWorldBoundary(remoteGpu.requiredNativeWorldBoundary(),boundary);
     if(!Number.isSafeInteger(recoveryHold)||recoveryHold<1||!remoteGpu||
@@ -1193,15 +1197,15 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
               getPickTime:(gate,epoch)=>nativePickFrame.getGateTime(gate,epoch)})});
         }
       }
-      if(ruinMotors){
-        const gatesReady=settlements.nativeGatePreparationReadiness(ruinMotors);
+      if(motors){
+        const gatesReady=settlements.nativeGatePreparationReadiness(motors);
         await waitNativePublication(sequence,ownerSignal??new AbortController().signal,gatesReady);
-        if(!current()||ownerSignal?.aborted)throw Error('Recovered center ruin motors are stale');
-        const parts=settlements.prepareNativeGateMotors(ruinMotors,{signal:ownerSignal,
+        if(!current()||ownerSignal?.aborted)throw Error('Recovered gate motors are stale');
+        const parts=settlements.prepareNativeGateMotors(motors,{signal:ownerSignal,
           getPickTime:(gate,epoch)=>nativePickFrame.getGateTime(gate,epoch)});
         try{
           await pipelineAdmission.prepareManyAndPublish(parts.map(part=>part.request),()=>{
-            if(!current()||parts.some(part=>!part.valid()))throw Error('Recovered center ruin motor owners changed');
+            if(!current()||parts.some(part=>!part.valid()))throw Error('Recovered gate motor owners changed');
             for(const part of parts)part.activate();
             for(const part of parts)part.finalize();
           });

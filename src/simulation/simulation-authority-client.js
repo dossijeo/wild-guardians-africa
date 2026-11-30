@@ -119,7 +119,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
           let evidence={};
           if(grouped){
             const proofs=members.map(({execution,resources})=>({kind:resources.kind,proof:execution.binding}));
-            const {refuge,ruin,pendingRuin,ruinMotors,encounter,ordinaryWorkers,idleCyclePhases,pendingFlight,cropWave}=copyNativeRecoveryGroup({...q,members:proofs},cut);
+            const {refuge,ruin,pendingRuin,ruinMotors,gateMotion,encounter,ordinaryWorkers,idleCyclePhases,pendingFlight,cropWave}=copyNativeRecoveryGroup({...q,members:proofs},cut);
             if(ordinaryWorkers&&!nativeWorkerLifecycle)throw Error('Ordinary worker recovery is unavailable');
             if(pendingFlight&&(!nativeWorkerLifecycle||pendingFlight.home.authorityEpoch!==data.authorityEpoch))
               throw Error('Pending flight belongs to another authority');
@@ -132,9 +132,10 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
                 if(!nativeWorkerLifecycle)throw Error('Ordinary Home recovery is unavailable');
               }else if(!qualifyRaidEncounter)throw Error('Wounded refuge recovery is unavailable');
             }
-            evidence={...(refuge?{refuge}:{}),...(ruin?{ruin}:{}),...(pendingRuin?{pendingRuin}:{}),...(ruinMotors?{ruinMotors}:{}),...(encounter?{encounter}:{}),...(idleCyclePhases?{idleCyclePhases}:{}),...(pendingFlight?{pendingFlight}:{}),...(cropWave?{cropWave}:{})};
+            evidence={...(refuge?{refuge}:{}),...(ruin?{ruin}:{}),...(pendingRuin?{pendingRuin}:{}),...(ruinMotors?{ruinMotors}:{}),...(gateMotion?{gateMotion}:{}),...(encounter?{encounter}:{}),...(idleCyclePhases?{idleCyclePhases}:{}),...(pendingFlight?{pendingFlight}:{}),...(cropWave?{cropWave}:{})};
             const at=members[0]?.execution.executedThrough??encounter?.at??pendingFlight?.at??cropWave?.at??cut?.effectiveTime;
             if(cut&&at<cut.effectiveTime||pendingRuin&&at!==pendingRuin.boundary.effectiveTime||cropWave&&at!==cropWave.at||
+               gateMotion&&at!==gateMotion.worldBoundary.effectiveTime||
                !members.every(member=>member.execution.executedThrough===at))
               throw Error('Replacement samples span different times');
           }
