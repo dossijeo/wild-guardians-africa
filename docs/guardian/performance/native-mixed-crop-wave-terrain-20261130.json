@@ -1,0 +1,41 @@
+{
+  "seed": 712,
+  "day": 53,
+  "biome": "sabana",
+  "scope": "Saved settlement and crops with the mixed wave selected by the daily pressure plan. Both runs use a private species allowlist that admits buffalo.",
+  "terrainRefusal": {
+    "actor": "animal-68",
+    "start": {"at": 72.05000000000224, "x": 2.299999952316284, "z": -3.122849275568831e-16},
+    "edge": {"at": 72.05000000000224, "x": 2.299999952316284, "z": 0},
+    "height": 3.6572799682617188,
+    "fix": "38c4e45c8",
+    "regression": {"beforeFocusedFailures": 1, "afterSelectionPassed": 43}
+  },
+  "deterministicHost": {
+    "acquisitions": 76,
+    "destroyedCrops": 30,
+    "uniqueHits": 33,
+    "animalExits": 9,
+    "raidEnded": true,
+    "elapsed": 339.28999999995244,
+    "centerHP": 457
+  },
+  "physical": {
+    "entry": "Continue via a public save slot",
+    "gpu": "NVIDIA GeForce GTX 1660",
+    "firstSubmissionsAtZeroAge": 73,
+    "destroyedCrops": 30,
+    "uniqueHits": 32,
+    "animalExits": 8,
+    "remainingActor": "animal-70",
+    "status": "walking",
+    "lastAttack": {"id": "attack-157", "at": 124.29999999999927, "target": "plant-57"},
+    "elapsed": 454.29999999984784,
+    "centerHP": 505,
+    "authorityFault": null,
+    "browserErrors": 0,
+    "raidEnded": false,
+    "drainQualified": false,
+    "rawReceiptSha256": "5883fda6130e42b0301ac41c3c6b81c4e7a0f4de570be2c41306a8438239780f"
+  }
+}

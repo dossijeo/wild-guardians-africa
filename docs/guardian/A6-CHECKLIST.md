@@ -1591,7 +1591,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   en los dos sentidos, valida los tramos geométricos y empaqueta el corredor
   para Draw. También rechaza tramos con un desplazamiento real sin tiempo
   representable. La selección de soporte, roster, Surface y recuperación
-  pasó 43 pruebas. Sigue abierta la calificación de la oleada mixta completa.
+  pasó 43 pruebas. La nueva pasada desde «Continuar», con la habilitación
+  privada de búfalo, alcanzó 73 primeros envíos a edad cero, 30 cultivos
+  destruidos, 32 golpes únicos y ocho salidas. A t454,30, `animal-70`
+  seguía en `walking` después del cuarto golpe, `attack-157`, a t124,30.
+  No se confirmó `RaidEnded`. El recorrido con el Host determinista sí
+  confirmó nueve salidas y 33 golpes a t339,29. Queda abierto el último
+  relevo en NVIDIA y la activación de la oleada mixta.
+  [Recibo acotado](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
   las siete salidas. El cuadro final 486 quedó sin enlaces y Draw drenó.
