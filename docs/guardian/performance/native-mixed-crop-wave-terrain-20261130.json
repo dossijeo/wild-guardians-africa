@@ -400,6 +400,14 @@
       "terminatedByHarnessOperator": true,
       "logSha256": "65abddac093ec9398d0760c88fc4a42afc0a7259151c70c7f1d1658569a2387d"
     },
+    "privateLocomotionTextureUpload": {
+      "scope": "NVIDIA via Continue from the same centered save and the same private Rhino eligibility overlay. The candidate selects the existing private texture submission for the animal Walking and Running banks.",
+      "base": {"rhinoOrderingErrors": 2, "error": "Cannot order uncommitted published resource mutations", "confirmedHits": 4, "lastDraw": 126, "lastElapsed": 3677.95799999764, "sha256": "61e8f9566976da71b0dfdf20d8ab92cd806cb6eb0ff03d7ce2b1023cbc24b218"},
+      "candidate": {"rhinoOrderingErrors": 0, "walkingBytesOrdered": 160512, "runningBytesOrdered": 102144, "confirmedHits": 4, "lastDraw": 120, "lastElapsed": 3673.05799999762, "sha256": "2883a63672ed3abfaf6cb7a16177ef18b0aab1b198c1d4bd964047497f1cb"},
+      "retiredPeerTickets": [20, 23, 28, 30],
+      "relatedCpuTestsPassed": 268,
+      "remainingFault": "Both runs time out after Strike27 for actor 5386 retries captures that retained the retired programs from actors 5384 and 5385. The two renderer drains from the separate stalled run did not occur in this pair."
+    },
     "open": "Ordinary rhino eligibility remains disabled pending a complete physical run. The route publication wait and the later strike timeout are separate observed cuts."
   },
   "multipleWaveBoundary": {
