@@ -1,5 +1,5 @@
 import {copyNativeAnimalCropAttestation,sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
-import {centerSource,sameCenter,matchesCenterRuinCommit} from '../world/native-center-ruin-source.js';
+import {centerSource,sameCenter,matchesCenterRuinCommit,matchesCenterRuinSubmission} from '../world/native-center-ruin-source.js';
 import {copyNativeShieldWorld,sameNativeShieldWorld} from '../world/native-shield-world.js';
 import {terrainStopProposalProtocol,hasOtherTerrainStopField} from '../simulation/terrain-stop-reservation.js';
 import {sameNativeWorldBoundary} from '../world/native-world-boundary.js';
@@ -17,7 +17,7 @@ export function createNativeResourcePreparationReceiver({prepare,isRunning,canFl
  function abortHandle(item){try{item.controller.abort();item.handle?.abort();}catch(cause){closed=true;const error=Error('Native resource cleanup failed: '+String(cause?.message??cause),{cause});onError(error);throw error;}}
  function cancel(){const old=entry;entry=null;if(old)abortHandle(old);}
  function accept(data){
-  if(!prepareKinds.has(data?.kind)&&!refreshKinds.has(data?.kind)&&!['captureNativeShieldResources','commitNativeGateResources','commitEncounterRetreatResources','commitGateMotionWithSubmission','commitCropMotionWithSubmission','abortNativeGateResources','flushNativeResources'].includes(data?.kind))return false;
+  if(!prepareKinds.has(data?.kind)&&!refreshKinds.has(data?.kind)&&!['captureNativeShieldResources','commitNativeGateResources','commitEncounterRetreatResources','commitGateMotionWithSubmission','commitCropMotionWithSubmission','commitCenterRuinWithSubmission','abortNativeGateResources','flushNativeResources'].includes(data?.kind))return false;
   if(!Number.isSafeInteger(data.id)||data.id<1)throw TypeError('Invalid native resource request');
   if(data.kind==='flushNativeResources'){
    // A retained failed renderer can drain the original endpoint while new
@@ -57,6 +57,11 @@ export function createNativeResourcePreparationReceiver({prepare,isRunning,canFl
        throw Error('Gate motor submission class mismatch');
       item.gateMotion=copyNativeGateMotionResources(data.resources);
       if(item.gateMotion.phase!=='proposal'||!item.gateMotion.gates.length)throw Error('Expected a retained gate motor proposal');
+    }
+    if(data.confirmCenterRuin!==undefined){
+      if(data.confirmCenterRuin!==true||!item.center?.retreatPeers||item.encounter||item.cropMotion||item.gateMotion)
+        throw Error('Center ruin submission class mismatch');
+      item.confirmCenterRuin=true;
     }
     item.handle=await prepare(data.kind,data.resources,{...(item.encounter?{encounterRetreat:item.encounter}:{}),...(item.gateMotion?{confirmGateMotion:true}:{}),...(item.cropMotion?{confirmCropMotion:true}:{}),signal:item.controller.signal,minSequence:data.minSequence,terrainManifest:data.terrainManifest,deferredStart:data.deferredStart,...(item.barrier?{nativeBarrierWallEntities:data.nativeBarrierWallEntities}:{})});
     if(closed||item.controller.signal.aborted||entry!==item)throw new DOMException('Native gate preparation cancelled','AbortError');
@@ -102,11 +107,14 @@ export function createNativeResourcePreparationReceiver({prepare,isRunning,canFl
    if(!!item.encounter!==(data.kind==='commitEncounterRetreatResources'))throw Error('Encounter commit class mismatch');
    if(!!item.gateMotion!==(data.kind==='commitGateMotionWithSubmission'))throw Error('Gate motor commit class mismatch');
    if(!!item.cropMotion!==(data.kind==='commitCropMotionWithSubmission'))throw Error('Crop submission commit class mismatch');
-   if(item.encounter||item.gateMotion||item.cropMotion){
-    const label=item.gateMotion?'Gate motor':item.cropMotion?'Crop':'Encounter';
+   if(!!item.confirmCenterRuin!==(data.kind==='commitCenterRuinWithSubmission'))throw Error('Center ruin submission commit class mismatch');
+   if(item.encounter||item.gateMotion||item.cropMotion||item.confirmCenterRuin){
+    const label=item.confirmCenterRuin?'Center ruin':item.gateMotion?'Gate motor':item.cropMotion?'Crop':'Encounter';
     const cropKind=item.cropMotion||(item.encounter?26:0);
     const binding=cropKind&&copyNativeAnimalCropAttestation(cropKind===26?data.commit.nativeAnimalCropRouteBinding:data.commit.nativeAnimalCropStrikeBinding,cropKind);
-    const boundary=binding?binding.reference.worldBoundary:item.gateMotion.worldBoundary,sequence=item.handle.preparedFrameSequence;
+    if(item.confirmCenterRuin&&!matchesCenterRuinCommit(item.center,data.commit))throw Error('Center ruin commit differs from retained template');
+    const boundary=item.confirmCenterRuin?data.commit.worldBoundary:binding?binding.reference.worldBoundary:item.gateMotion.worldBoundary;
+    const sequence=item.handle.preparedFrameSequence;
     if(!sameNativeWorldBoundary(boundary,data.commit.worldBoundary)||binding&&(item.encounter&&boundary.effectiveTime!==item.encounter.source.at||
        !sameNativeAnimalCropReference(binding.preparedReference,item.resources.reference))||
        !Number.isSafeInteger(sequence)||sequence<1||!item.handle.presented?.then)
@@ -119,13 +127,12 @@ export function createNativeResourcePreparationReceiver({prepare,isRunning,canFl
     }
     let cancel;
     const cancelled=new Promise(resolve=>{cancel=()=>resolve(null);});
-    submission={id:item.id,cancel,pendingMessage:item.gateMotion?'Gate motor submission is already pending':
-      item.cropMotion?'Crop submission is already pending':'Encounter submission request is already pending'};
+    submission={id:item.id,cancel,pendingMessage:label+' submission is already pending'};
     inflight++;onCommit();
     return Promise.race([item.handle.presented,cancelled]).then(draw=>{
       if(draw===null||closed)return;
-      const value=item.gateMotion?draw.gateMotionSubmission:draw.nativeSubmission;
-      if(draw.sequence!==sequence||(item.gateMotion?!matchesNativeGateMotionSubmission(value,item.gateMotion,sequence):
+      const value=item.confirmCenterRuin?draw.centerRuinSubmission:item.gateMotion?draw.gateMotionSubmission:draw.nativeSubmission;
+      if(draw.sequence!==sequence||(item.confirmCenterRuin?!matchesCenterRuinSubmission(value,sequence,boundary):item.gateMotion?!matchesNativeGateMotionSubmission(value,item.gateMotion,sequence):
          value?.version!==1||value.sequence!==sequence||value.assignment!==binding.assignmentSequence||
          value.elapsed!==boundary.effectiveTime||!sameNativeWorldBoundary(value.worldBoundary,boundary)))
         throw Error(item.gateMotion?'Draw did not submit the acquired gate motor packet':label+' draw did not submit the acquired packet');
@@ -145,7 +152,7 @@ export function createNativeResourcePreparationReceiver({prepare,isRunning,canFl
   if(item.barrier!==(item.handle.preparedBarrierAdditionTemplate!==undefined))throw Error('Native solid addition receipt has another family');
   if(!!item.center!==(item.handle.preparedCenterRuin!==undefined)||item.center&&(!sameCenter(item.center,item.handle.preparedCenterRuin)||
      !sameNativeWorldBoundary(item.center.boundary,item.handle.preparedWorldBoundary)))throw Error('Center ruin resource receipt differs from retained template');
-  return {...(item.encounter||item.gateMotion||item.cropMotion?{preparedFrameSequence:item.handle.preparedFrameSequence}:{}),...(item.center?{preparedCenterRuin:item.handle.preparedCenterRuin}:{}),...(item.handle.preparedAnimalCropRouteTemplate?{preparedAnimalCropRouteTemplate:item.handle.preparedAnimalCropRouteTemplate}:{}),...(item.handle.preparedAnimalCropStrikeTemplate?{preparedAnimalCropStrikeTemplate:item.handle.preparedAnimalCropStrikeTemplate}:{}),...(item.barrier?{preparedBarrierAdditionTemplate:item.handle.preparedBarrierAdditionTemplate}:{}),...(field&&item.handle[field]?{[field]:item.handle[field]}:{}),...(item.handle.preparedFarmArrivalTemplate?{preparedFarmArrivalTemplate:item.handle.preparedFarmArrivalTemplate}:{}),...(item.handle.preparedIdleStrollTemplate?{preparedIdleStrollTemplate:item.handle.preparedIdleStrollTemplate}:{}),...(item.handle.preparedHomeArrivalTemplate?{preparedHomeArrivalTemplate:item.handle.preparedHomeArrivalTemplate}:{}),...(item.handle.preparedHomeRouteTemplate?{preparedHomeRouteTemplate:item.handle.preparedHomeRouteTemplate}:{}),worldBoundary:item.resources.worldBoundary,preparedWorldBoundary:item.handle.preparedWorldBoundary,...(item.handle.preparedResumeTemplate?{preparedResumeTemplate:item.handle.preparedResumeTemplate}:{}),...(item.handle.preparedTaskStartTemplate?{preparedTaskStartTemplate:item.handle.preparedTaskStartTemplate}:{}),...(item.handle.preparedTaskActionTemplate?{preparedTaskActionTemplate:item.handle.preparedTaskActionTemplate}:{}),...(item.handle.preparedTaskSettlementTemplate?{preparedTaskSettlementTemplate:item.handle.preparedTaskSettlementTemplate}:{}),...(item.handle.preparedInitialIdleBodyTemplate?{preparedInitialIdleBodyTemplate:item.handle.preparedInitialIdleBodyTemplate}:{}),...(item.handle.preparedIdleCycleTemplate?{preparedIdleCycleTemplate:item.handle.preparedIdleCycleTemplate}:{}),...(item.handle.preparedTaskConsequenceTemplate?{preparedTaskConsequenceTemplate:item.handle.preparedTaskConsequenceTemplate}:{})};}
+  return {...(item.encounter||item.gateMotion||item.cropMotion||item.confirmCenterRuin?{preparedFrameSequence:item.handle.preparedFrameSequence}:{}),...(item.center?{preparedCenterRuin:item.handle.preparedCenterRuin}:{}),...(item.handle.preparedAnimalCropRouteTemplate?{preparedAnimalCropRouteTemplate:item.handle.preparedAnimalCropRouteTemplate}:{}),...(item.handle.preparedAnimalCropStrikeTemplate?{preparedAnimalCropStrikeTemplate:item.handle.preparedAnimalCropStrikeTemplate}:{}),...(item.barrier?{preparedBarrierAdditionTemplate:item.handle.preparedBarrierAdditionTemplate}:{}),...(field&&item.handle[field]?{[field]:item.handle[field]}:{}),...(item.handle.preparedFarmArrivalTemplate?{preparedFarmArrivalTemplate:item.handle.preparedFarmArrivalTemplate}:{}),...(item.handle.preparedIdleStrollTemplate?{preparedIdleStrollTemplate:item.handle.preparedIdleStrollTemplate}:{}),...(item.handle.preparedHomeArrivalTemplate?{preparedHomeArrivalTemplate:item.handle.preparedHomeArrivalTemplate}:{}),...(item.handle.preparedHomeRouteTemplate?{preparedHomeRouteTemplate:item.handle.preparedHomeRouteTemplate}:{}),worldBoundary:item.resources.worldBoundary,preparedWorldBoundary:item.handle.preparedWorldBoundary,...(item.handle.preparedResumeTemplate?{preparedResumeTemplate:item.handle.preparedResumeTemplate}:{}),...(item.handle.preparedTaskStartTemplate?{preparedTaskStartTemplate:item.handle.preparedTaskStartTemplate}:{}),...(item.handle.preparedTaskActionTemplate?{preparedTaskActionTemplate:item.handle.preparedTaskActionTemplate}:{}),...(item.handle.preparedTaskSettlementTemplate?{preparedTaskSettlementTemplate:item.handle.preparedTaskSettlementTemplate}:{}),...(item.handle.preparedInitialIdleBodyTemplate?{preparedInitialIdleBodyTemplate:item.handle.preparedInitialIdleBodyTemplate}:{}),...(item.handle.preparedIdleCycleTemplate?{preparedIdleCycleTemplate:item.handle.preparedIdleCycleTemplate}:{}),...(item.handle.preparedTaskConsequenceTemplate?{preparedTaskConsequenceTemplate:item.handle.preparedTaskConsequenceTemplate}:{})};}
  return {accept,whenCallbacksSettled,dispose(){if(closed)return;closed=true;submission?.cancel();cancel();},status:()=>({closed,pending:entry?.id??null,lastId,inflight,flushing:flushId})};
 }
 

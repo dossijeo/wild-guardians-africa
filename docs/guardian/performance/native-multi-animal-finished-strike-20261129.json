@@ -2040,5 +2040,27 @@
       "early-native-from-birth-135-draw.log": "ee95ba092d45038d1e63e04b22ddf45edc54631c3dd45f0545403033d80fd1b8"
     }
   },
+  "firstSharedRuinSubmission": {
+    "scope": "Shared center ruin with acquired programs still current after polygon removal. The authority publishes the exact ruin first and waits for the Host to submit that packet before running another step. Hosted queues the unconsumed part of the step ahead of later steps and commands.",
+    "targetedRegression": {"drawAndAuthority": 7, "wireAndRuntime": 76, "failures": 0},
+    "deterministicHold": {"elapsed": 215.46000000001868, "frame": 6, "nextStrikeEndsAt": 215.4800000000187,
+      "departures": 5, "baseline": "The next advance resolves while Draw still holds the old packet."},
+    "liveDrawWebGpu": {"hostAdapter": "NVIDIA GeForce GTX 1660", "frame": 134, "worldTicket": 9,
+      "submittedAt": 215.46000000001868, "followingElapsed": 220.50000000002126,
+      "drained": true, "pageErrors": 0, "scope": "Live first-submit receipt and a later confirmed publication, then pause and drain."},
+    "terminalDrawWebGpu": {"hostAdapter": "NVIDIA GeForce GTX 1660", "expectedDeviceLoss": "destroyed",
+      "blockedOriginalFrame": 130, "worldTicket": 9, "elapsed": 215.46000000001868, "replacementFrame": 1,
+      "strikeMissAt": 215.82000000001887, "ruinEvents": 1, "departures": 5, "finishedAt": 290.2000000000083,
+      "drained": true, "gpuErrors": 0},
+    "remaining": "The private 135-HP early birth run still reaches a different pre-READY rejection: Center ruin requires every acquired wave program. The 453-HP cold first-route admission also remains open. Neither run qualifies a continuous early collapse from birth.",
+    "evidenceSHA256": {
+      "ruin-submission-before.tap": "1760e8db60be346a4bf88c85449dd75aa07052bd1bd6e7f86a3d0177824ecb3d",
+      "ruin-submission-canonical.tap": "265de574deda909a2466d48c7c609f81dceef3fa50bc9069970409d7f689f83b",
+      "ruin-submission-wire-and-runtime.tap": "65d79ac9633c848bcd1a7f92e9c301aa383b479a8bbb0448b18beab5efb6cefe",
+      "ruin-submission-live-cut-nvidia.json": "94ace26b7db0d0c01f24bbd207cf0324e2409f8be833e99573209f534b6aca61",
+      "ruin-submission-gate-loss-nvidia.json": "25de066347b99aa71aad389b69a5df5d3a58445cc9043e2e8981f76040e4a39f",
+      "early-native-from-birth-135-first-submit.json": "5f196c4b00369558cbb8cfd9867a3d0f99b65b87f04c03404dbab13018ef4051"
+    }
+  },
   "remaining": "The qualified crop wave completes on NVIDIA from live birth, after public checkpoint reload including the sole surviving retreat, and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. Attribution of the earlier intermittent Strike27 rejection, other cuts without a restorable census, ordinary activation and integrated cadence qualification remain open."
 }

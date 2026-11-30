@@ -314,7 +314,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
      preparedFrame=await remoteGpu.prepareNativeWorldFrame({...metadata,...(stopTemplate?{[stopProtocol.wireTemplateField]:stopTemplate}:{}),...(barrierTemplate?{nativeBarrierAdditionTemplate:barrierTemplate}:{})},{signal:proposalSignal});
     }catch(error){remoteGpu.cancelFrame();throw error;}
    }}catch(error){raw?.abort();preparedFrame?.abort();unblock();throw error;}
-   return {get presented(){return preparedFrame?.presented;},canonicalPropsUnmasked:raw?.canonicalPropsUnmasked??true,...(plant?{nativePlantSuppression:plant}:{}),...(village?{nativeVillageFoundation:village}:{}),...(stopTemplate?{[stopProtocol.preparedTemplateField]:stopTemplate}:{}),...(preparedFrame?{preparedWorldBoundary:preparedFrame.preparedWorldBoundary}:{}),valid:()=>active&&unchanged()&&(!raw||raw.valid()===true)&&(!preparedFrame||preparedFrame.valid()),
+   return {get presented(){return preparedFrame?.presented;},get preparedFrameSequence(){return preparedFrame?.sequence;},canonicalPropsUnmasked:raw?.canonicalPropsUnmasked??true,...(plant?{nativePlantSuppression:plant}:{}),...(village?{nativeVillageFoundation:village}:{}),...(stopTemplate?{[stopProtocol.preparedTemplateField]:stopTemplate}:{}),...(preparedFrame?{preparedWorldBoundary:preparedFrame.preparedWorldBoundary}:{}),valid:()=>active&&unchanged()&&(!raw||raw.valid()===true)&&(!preparedFrame||preparedFrame.valid()),
     commit(data={}){const {worldBoundary=proposedWorldBoundary}=data;if(!active||!unchanged({applying:true})){raw?.abort();preparedFrame?.abort();active=false;unblock();throw Error('Native terrain proposal suppression became stale');}active=false;
      if(center)try{
       const final=copyNativeCenterPlacement(data.nativeCenterPlacement,{committed:true});
@@ -628,7 +628,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
      ...(ruin?{nativeCenterRuin:ruin}:shield?{nativeShieldProposal:proposal,shieldGeometry}:barrier?{nativeBarrierAdditionTemplate:template,nativeBarrierWallEntities}:{stopEffects:proposal,[stop.wireTemplateField]:template}),proposalOwner:item});
     if(!current()||!raw.valid()){raw.abort();throw Error('Direct native resources became stale');}
     item.descriptor.phase='ready';
-    return {canonicalPropsUnmasked:true,preparedWorldBoundary:raw.preparedWorldBoundary,...(preparedField?{[preparedField]:template}:{}),valid:()=>current()&&item.descriptor.phase==='ready'&&raw.valid(),abort:cancel,
+    return {canonicalPropsUnmasked:true,preparedWorldBoundary:raw.preparedWorldBoundary,...(ruin?{preparedFrameSequence:raw.preparedFrameSequence,presented:raw.presented}:{}),...(preparedField?{[preparedField]:template}:{}),valid:()=>current()&&item.descriptor.phase==='ready'&&raw.valid(),abort:cancel,
      commit(data){
       if(!current()||!raw.valid())throw Error('Direct native resources not retained');
       if(hasOtherTerrainStopField(data,'bindingField',stop))throw Error('Native stopped Surface mixes final source families');

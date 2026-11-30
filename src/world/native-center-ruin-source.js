@@ -107,3 +107,8 @@ export function matchesCenterRuinCommit(source,{resources,worldBoundary,nativeCe
   Array.isArray(resources.chunks)&&resources.chunks.length===0&&Array.isArray(resources.removed)&&resources.removed.length===0&&
   verifiesCenter(source,worldBoundary,resources.nativeCenterRuin);
 }
+
+export function matchesCenterRuinSubmission(receipt,sequence,boundary){
+ return !!boundary&&Number.isSafeInteger(sequence)&&sequence>0&&receipt?.version===1&&receipt.sequence===sequence&&receipt.elapsed===boundary.effectiveTime&&
+  sameNativeWorldBoundary(receipt.worldBoundary,boundary);
+}

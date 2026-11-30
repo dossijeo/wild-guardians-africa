@@ -1506,8 +1506,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Draw ya admite el relevo desde el cuadro que conserva el corredor
   detenido. Verifica la revocación, el cuerpo y la petición siguiente antes
   de cambiar de programa. El contraste de 135 HP desde el nacimiento
-  conserva un bloqueo distinto: una retirada que termina después de la
-  ruina puede invalidar su primer cuadro antes de que Draw lo presente.
+  reprodujo que una retirada que termina después de la ruina podía
+  invalidar su primer cuadro antes de que Draw lo presentara. La autoridad
+  publica ahora la ruina y retiene el subpaso siguiente hasta que Draw
+  acredita el envío exacto. En NVIDIA, el Draw vivo acreditó el cuadro 134
+  a t215,46 y la autoridad continuó hasta t220,50. Destruir el Draw original tras GO
+  conservó el ticket 9 en el primer cuadro del sustituto y la oleada
+  completó las cinco salidas pendientes. El ensayo de 135 HP aún puede
+  detenerse antes de READY si la ruina llega con programas sin adquirir.
   El contraste físico de arranque con 453 HP se detiene antes de la ruina.
   El primer Route26 espera 5,41 s la publicación 9, prepara el rig en
   3,94 s y agota el plazo durante la admisión de pipelines. Al empezar

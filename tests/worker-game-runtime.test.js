@@ -231,6 +231,48 @@ for(const [field,done,elapsed,remaining] of [
   assert.equal(runtime.status().pendingSteps,0);
  }finally{runtime.dispose();}
 });
+for(const {done,remaining,elapsed,nextCount} of [
+ {done:1,remaining:.017,elapsed:.083,nextCount:1},
+ {done:1,remaining:0,elapsed:.05,nextCount:2}
+])test(`Hosted publishes a center ruin and requeues ${remaining}s of its interrupted step`,async()=>{
+ let now=0,wake;
+ const sent=[],accepted=[];
+ const client={ready:Promise.resolve(),submit(command){
+  let resolve;const result=new Promise(done=>{resolve=done;});
+  sent.push({command,resolve});return {accepted:true,result};
+ },dispose(){}};
+ const world={createConfirmedReceiver(){return {
+  accept(result){accepted.push(result);return {accepted:true};},
+  status(){return {sequence:accepted.length,lastElapsed:accepted.at(-1)?.elapsed??0};}
+ };}};
+ const runtime=createWorkerGameRuntime({client,world,session:'s',stepSeconds:.05,maxBatchSteps:3,
+  now:()=>now,schedule:callback=>(wake=callback,1),cancel(){}});
+ const reply=async(index,extra={})=>{
+  sent[index].resolve({sequence:index+1,elapsed:0,events:[],residency:{missing:[]},...extra});
+  await flush();
+ };
+ try{
+  const started=runtime.start();await flush();await reply(0);await started;
+  now=150;wake();assert.equal(sent[1].command.steps,3);
+  const pause=runtime.submit({kind:'pause',reason:'menu'});
+  const worldBoundary={version:1,authorityEpoch:'authority',nativeSession:1,ticket:5,effectiveTime:elapsed};
+  const nativeWorldResources=[{kind:4,nativeCenterRuin:{acquired:worldBoundary},worldBoundary}];
+  await reply(1,{elapsed,stepsExecuted:done,nativeWorldResources,
+   centerMotionPublication:{kind:4,version:1,worldBoundary,remainingSeconds:remaining}});
+  assert.equal(accepted[1].centerMotionPublication,undefined);
+  assert.deepEqual(accepted[1].nativeWorldResources,nativeWorldResources);
+  let cursor=2;
+  if(remaining){
+   assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:remaining,nightFastForward:true});
+   await reply(cursor++,{elapsed:.10});
+  }
+  assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:.05,nightFastForward:true,...(nextCount>1?{steps:nextCount}:{})});
+  await reply(cursor++,{elapsed:.15,stepsExecuted:nextCount});
+  assert.equal(sent[cursor].command.kind,'pause');
+  await reply(cursor,{elapsed:.15});await pause;
+  assert.equal(runtime.status().pendingSteps,0);
+ }finally{runtime.dispose();}
+});
 test('Hosted can journal an acquired crop while ordinary dispatch is frozen',async()=>{
  let allow=true;
  const submitted=[],received=[];

@@ -65,7 +65,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    const packet=await prepareExistingGroup(graphics,groups,metadata,options.signal,record.beforeDraw);
    packet.presented.catch(()=>{});record.packet=packet;
    try{await onReady(record,options);}catch(error){packet.abort();throw error;}
-   return {preparedWorldBoundary:packet.preparedWorldBoundary,preparedCenterRuin:center,valid:packet.valid,
+   return {preparedWorldBoundary:packet.preparedWorldBoundary,preparedCenterRuin:center,preparedFrameSequence:packet.sequence,presented:packet.presented,valid:packet.valid,
     commit(data){record.commit=data;record.committed=packet.commit(data.worldBoundary,data.nativeCenterRuin);if(record.committed)onCommit?.(record,data);return record.committed;},
     abort(){record.aborted=true;packet.abort();}};
   }

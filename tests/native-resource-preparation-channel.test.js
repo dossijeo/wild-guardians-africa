@@ -49,6 +49,35 @@ for(const [late,description] of [[false,'the exact first draw'],[true,'a draw af
  }finally{draw.resolve(null);f.close();}
 });
 
+for(const mismatch of [null,'sequence','elapsed'])test('center ruin submission validates '+(mismatch??'the exact first draw'),async()=>{
+ const reference={version:1,kind:26,worldBoundary:boundary,sourceControlSequence:3,endTime:15,
+  purpose:'retreat',actorId:7,bodyId:2,targetId:null,centerId:null,requestSequence:3,slot:0,generation:4,
+  radius:1.1,x:7,z:60,phase:4,yaw:0,targetX:7,targetZ:110,centerX:null,centerZ:null};
+ const center={boundary:{...boundary,ticket:4},previous:boundary,initialClock:1,intent:4,center:'structure-4',polygon:9,
+  end:10.02,footprint:Array(48).fill(1),revisions:[1,2,3],retreat:{version:1,reference,preparedReference:reference,assignmentSequence:4},retreatPeers:[]};
+ const acquired={...center.boundary,effectiveTime:center.end},nativeCenterRuin={prepared:center,acquired,
+  center:center.center,polygon:center.polygon,status:'ruined',revisions:[1,3,3]};
+ const proposal={kind:'native-center-ruin-proposal',version:1,worldBoundary:center.boundary,nativeCenterRuin:center};
+ const commit={worldBoundary:acquired,nativeCenterRuin,resources:{kind:4,version:1,phase:'committed',nativeSession:1,
+  ticket:acquired.ticket,effectiveTime:acquired.effectiveTime,chunks:[],removed:[],nativeCenterRuin}};
+ const started=deferred(),draw=deferred();
+ const f=setup({prepare:async()=>({preparedWorldBoundary:center.boundary,preparedCenterRuin:center,
+  preparedFrameSequence:7,presented:draw.promise,valid:()=>true,commit(){started.resolve();return true;},abort(){}})});
+ try{
+  const handle=await f.connection.prepareNativeGateResources(proposal,{confirmCenterRuin:true});
+  assert.equal(handle.preparedFrameSequence,7);
+  assert.equal(handle.commit(commit),false);
+  const confirmed=handle.commitAndWaitForSubmission(commit);
+  confirmed.catch(()=>{});await started.promise;
+  assert.equal(f.connection.status().pending,1);
+  const receipt={version:1,sequence:mismatch==='sequence'?8:7,worldBoundary:acquired,elapsed:mismatch==='elapsed'?10.03:center.end};
+  draw.resolve({sequence:7,centerRuinSubmission:receipt});
+  if(mismatch)await assert.rejects(confirmed,/Center ruin draw did not submit/);
+  else assert.deepEqual(await confirmed,receipt);
+  await f.connection.flush();assert.deepEqual(f.errors,[]);
+ }finally{draw.resolve(null);f.close();}
+});
+
 test('private Shield geometry cannot commit, and a different spell cannot claim its captured slot',async()=>{
  const source={spell:{id:'spell-7',kind:'shield',x:1,z:2,radius:1.95,remaining:20},polygonId:null};
  let aborted=0;

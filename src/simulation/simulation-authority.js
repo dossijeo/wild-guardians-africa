@@ -60,7 +60,7 @@ import {tutorialHandTarget} from '../tutorial/tutorial-hand-target.js';
 import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
-import {sameCenter} from '../world/native-center-ruin-source.js';
+import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
 import {assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {occupiedEligibleGroup} from './raid-contention.js';
@@ -1037,7 +1037,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     owner.control===nativeIntentControl&&owner.resources===nativeResourcePreparation&&!!owner.control&&!owner.control.status().closed&&owner.resources?.status().phase==='running';
 
 
-  let shieldAdvance=null,centerRuinAdvance=null,encounterDraftAdvance=null;
+  let shieldAdvance=null,centerRuinAdvance=null,encounterDraftAdvance=null,centerRuinSubmission=null;
   function waitForAdvanceLossClaim(owner,error){
     return new Promise((resolve,reject)=>{
       const finish=reason=>{clearTimeout(timer);owner.waitingForLossClaim=null;reason?reject(reason):resolve();};
@@ -1151,8 +1151,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       planner.flushTaskEvents();
       draft=planner.prepareNativeCenterRuin(center,end,{wave});
       const {resources}=draft,source=resources.nativeCenterRuin;
+      const confirmCenterRuin=wave&&centerRuinAnimalOwners(source).some(owner=>owner.reference.endTime>source.end);
       owner.uncommitted={at,worldBoundary:source.previous,source};
-      prepared=await owner.resources.prepareNativeGateResources(resources,{signal,minSequence:sequence});
+      prepared=await owner.resources.prepareNativeGateResources(resources,{signal,minSequence:sequence,confirmCenterRuin});
       if(!current()||!draft.valid()||!prepared.valid()||!sameCenter(prepared.preparedCenterRuin,source)||
          !sameNativeWorldBoundary(prepared.preparedWorldBoundary,source.boundary))
         throw Error('Native center ruin lost its prepared resource');
@@ -1161,7 +1162,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       owner.fenceSettled=new Promise(resolve=>{finishFence=resolve;});
       try{
         hold=await nativeIntentControl.quiesceGpuForMutation({preparedWorldBoundary:source.boundary,preparedCenterRuin:source,signal});
-        if(!current()||!draft.valid()||!prepared.valid()){
+        if(!current()||!draft.valid()||!prepared.valid()||confirmCenterRuin&&hold.preparedFrameSequence!==prepared.preparedFrameSequence){
           if(!closed)nativeIntentControl.releaseGpuAfterMutation(hold,{committed:false});
           throw Error('Native center ruin changed before its substep');
         }
@@ -1169,9 +1170,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       owner.uncommitted=null;advanceSubstep(draft.consume);
       const result=draft.finish();
       planner.flushNativeIntentControl();
-      if(!prepared.commit(result))throw Error('Native center ruin did not commit its graphical resources');
+      if(confirmCenterRuin){
+        owner.commit=result;
+        owner.submitted=prepared.commitAndWaitForSubmission(result);
+        owner.submitted.catch(()=>{});
+      }else if(!prepared.commit(result))throw Error('Native center ruin did not commit its graphical resources');
       nativeIntentControl.releaseGpuAfterMutation(hold,{committed:true,worldBoundary:result.worldBoundary,
         acquiredCenterRuin:result.nativeCenterRuin});
+      if(confirmCenterRuin)return {kind:4,version:1,worldBoundary:result.worldBoundary};
     }catch(error){
       prepared?.abort();
       const cancelled=draft?.cancel();
@@ -1187,6 +1193,20 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       owner.failure=error;
       throw error;
     }
+  }
+  function retainCenterRuinSubmission(owner){
+    centerRuinSubmission=owner;
+    owner.presentation=owner.submitted.then(async()=>{
+      // A terminal recovery claim owns the hold even if Draw submitted just
+      // before it was lost. It must still prove the replacement.
+      if(cropWaveSubmissionLoss?.data===owner.commit){
+        if(!await recoverCropWaveSubmission(owner.commit,Error('Center ruin Draw retired'),owner.consumer,owner.resources))
+          throw Error('Center ruin loss did not secure its committed frame');
+      }else if(!closed)nativeProduction.resume(owner.receipt);
+    },async error=>{
+      if(!await recoverCropWaveSubmission(owner.commit,error,owner.consumer,owner.resources))throw error;
+    }).then(()=>{if(centerRuinSubmission===owner)centerRuinSubmission=null;});
+    owner.presentation.catch(error=>{if(!closed)onNativeIntentControlError?.(error);});
   }
   function civilShieldPhysicsAvailable(){return !restoringPhysics&&!physicsInitializing&&!physics?.actorIds.length;}
   function captureShieldExpiryWorker(worker){
@@ -1672,7 +1692,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     },{label:'Native shield',rejection:'El Escudo cambió durante su preparación'});
   }
   async function prepareNativeStructureCommand(command){
-    if(closed||shieldAdvance||centerRuinAdvance||nativeStructurePreparation||nativeStructureFailure||nativeResidencyAdvance)throw Error('Native structure preparation unavailable');
+    if(centerRuinSubmission)await centerRuinSubmission.presentation;
+    if(closed||shieldAdvance||centerRuinAdvance||nativeStructurePreparation||nativeStructureFailure||nativeResidencyAdvance||cropWaveSubmissionLoss?.retired)throw Error('Native structure preparation unavailable');
     const captured=structuredClone(command),owner={command:captured,identity:structureIdentity(captured),receipt:null,ready:false,controller:new AbortController(),control:nativeIntentControl,resources:nativeResourcePreparation};nativeStructurePreparation=owner;
     try{
       if(captured.kind==='bless')return await prepareNativeBlessingCommand(owner);
@@ -1950,8 +1971,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function cropWaveSubmissionSource(data){
     if(!data)return null;
     const group=heldCropWaveGroup(),proof=data.nativeAnimalCropRouteBinding??data.nativeAnimalCropStrikeBinding;
-    if(!group||!proof||!sameNativeWorldBoundary(group.worldBoundary,data.worldBoundary)||
-       !sameNativeWorldBoundary(proof.reference.worldBoundary,data.worldBoundary)||group.cropWave.at!==data.worldBoundary.effectiveTime)
+    if(!group||!sameNativeWorldBoundary(group.worldBoundary,data.worldBoundary)||group.cropWave.at!==data.worldBoundary.effectiveTime)
+      return null;
+    if(data.nativeCenterRuin)return (centerRuinSubmission?.commit===data||cropWaveSubmissionLoss?.data===data)&&
+      matchesCenterRuinCommit(data.nativeCenterRuin.prepared,data)?group:null;
+    if(!proof||!sameNativeWorldBoundary(proof.reference.worldBoundary,data.worldBoundary))
       return null;
     return group.executions.some(({binding})=>binding.assignmentSequence===proof.assignmentSequence&&binding.attackId===proof.attackId&&
       sameNativeAnimalCropReference(binding.reference,proof.reference)&&
@@ -2184,6 +2208,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(lossHoldId!==null&&(!forLostDraw||!Number.isSafeInteger(lossHoldId)||lossHoldId<1))
         throw TypeError('Invalid encounter recovery hold');
       if(allowRetired&&nativeProduction&&nativeProduction.status().phase!=='suspended')return Promise.reject(Error('Native resource retirement requires suspended production'));
+      const presentingRuin=forLostDraw&&centerRuinSubmission;
+      if(presentingRuin){
+        await presentingRuin.presentation;
+        return presentingRuin.resources.settleForRecovery({waitForRetirement:true});
+      }
       const encounter=forLostDraw&&encounterDraftAdvance?.acquired;
       const ruin=forLostDraw&&centerRuinAdvance?.lossRequested&&centerRuinAdvance.uncommitted;
       if(encounter||ruin){
@@ -2222,9 +2251,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
       if(shieldAdvance||centerRuinAdvance||nativeStructurePreparation||nativeResidencyAdvance)return Promise.reject(Error('Native production is held by a world mutation'));
       if(closed)return Promise.reject(Error('Simulation authority is closed'));
+      if(centerRuinSubmission&&!forLostDraw)return centerRuinSubmission.presentation.then(()=>authority.quiesceNativeIntentProduction());
       if(forLostDraw&&lossHoldId!==null){
         if(!Number.isSafeInteger(lossHoldId)||lossHoldId<1)throw Error('Invalid crop submission loss identity');
-        const loss=holdCropWaveSubmission(nativeProduction?.pendingCropSubmission());
+        const commit=centerRuinSubmission?.commit;
+        const loss=holdCropWaveSubmission(commit??nativeProduction?.pendingCropSubmission());
+        if(commit&&!loss)throw Error('Center ruin lacks its committed recovery cut');
         if(loss){
           if(loss.holdId!==null&&loss.holdId!==lossHoldId)throw Error('Crop submission loss already has a hold');
           loss.holdId=lossHoldId;
@@ -2240,6 +2272,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     },
     resumeNativeIntentProduction(receipt){
       if(closed)throw Error('Simulation authority is closed');
+      if(centerRuinSubmission)throw Error('Center ruin still awaits its submitted frame');
       const owner=encounterDraftAdvance??centerRuinAdvance;
       if(owner&&(owner.receipt!==receipt||!owner.replacementProved))
         throw Error('Interrupted advance still owns native production');
@@ -2418,6 +2451,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(centerRuinAdvance)throw centerRuinAdvance.failure??Error('Native center ruin owns this advance');
     if(closed)throw Error('Simulation authority is closed');if(nativeProduction?.status().fault)throw Error('Native intent production failed: '+nativeProduction.status().fault);if(physicsInitializing)throw Error('Worker physics is initializing');
     if(!command||command.sequence!==sequence+1)throw Error('Simulation command out of order');
+    if(centerRuinSubmission&&command.kind!=='snapshot')return centerRuinSubmission.presentation.then(()=>authority.execute(command));
     // The committed crop packet includes current peers. A tick could finish
     // one of them before Draw samples this acquisition and invalidate it.
     const presentation=command.kind==='advance'&&nativeProduction?.awaitingPresentation();
@@ -2503,7 +2537,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          const boundary=advanceReal(game,command.seconds,nav,options);
          if(boundary)return boundary.then(stopped=>{
            if(stopped?.centerMotionPublication){
-             stepsExecuted=i;
+             if(stopped.centerMotionPublication.kind===4&&!stopped.remainingSeconds)completeStep(i);
+             else stepsExecuted=i;
              centerMotionPublication={...stopped.centerMotionPublication,remainingSeconds:stopped.remainingSeconds};
              return;
            }
@@ -2572,7 +2607,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            result.stepsExecuted=stepsExecuted;
            owner.published=recoveryCut;
          }else if(shieldAdvance||centerRuinAdvance||owner){
-           nativeProduction.resume((shieldAdvance??centerRuinAdvance??owner).receipt);
+           if(centerRuinAdvance?.submitted)retainCenterRuinSubmission(centerRuinAdvance);
+           else nativeProduction.resume((shieldAdvance??centerRuinAdvance??owner).receipt);
            shieldAdvance=centerRuinAdvance=encounterDraftAdvance=null;
          }
          owner?.lossClaim?.resolve();
@@ -2945,7 +2981,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
    },
    publishResidentTerrainForQa(publish){if(closed||typeof publish!=='function')throw TypeError('Invalid terrain bootstrap');const selected=session.core.currentChunk();try{for(const key of loaded.keys()){const [x,z]=parseSimulationChunkKey(key);if(session.core.selectChunk(x,z)<0)throw Error('Resident native chunk disappeared: '+key);publish(withMud(session.core.chunkPayload()),game.elapsed);}}finally{if(selected&&session.core.selectChunk(selected.cx,selected.cz)<0)throw Error('Could not restore selected native chunk');}},
-    dispose(){if(closed)return;closed=true;nativeResidencyAdvance?.abort();(encounterDraftAdvance??centerRuinAdvance)?.waitingForLossClaim?.(Error('Simulation authority closed'));cropWaveSubmissionLoss?.waitingForLossClaim?.(Error('Simulation authority closed'));gateMotionAdvance?.abort();shieldAdvance?.controller.abort();centerRuinAdvance?.controller.abort();nativeStructurePreparation?.controller.abort();nativeProduction?.dispose();nativeResourcePreparation?.dispose();nativeIntentControl?.dispose();presentationJournal.dispose();stopMotion?.();stopEvents?.();stopSettlements?.();stopTasks?.();stopWorld?.();try{physics?.dispose();}finally{try{nativeBodies?.dispose();}finally{session.dispose();}}},
+    dispose(){if(closed)return;closed=true;nativeResidencyAdvance?.abort();(encounterDraftAdvance??centerRuinAdvance)?.waitingForLossClaim?.(Error('Simulation authority closed'));cropWaveSubmissionLoss?.waitingForLossClaim?.(Error('Simulation authority closed'));gateMotionAdvance?.abort();shieldAdvance?.controller.abort();centerRuinAdvance?.controller.abort();centerRuinSubmission?.controller.abort();nativeStructurePreparation?.controller.abort();nativeProduction?.dispose();nativeResourcePreparation?.dispose();nativeIntentControl?.dispose();presentationJournal.dispose();stopMotion?.();stopEvents?.();stopSettlements?.();stopTasks?.();stopWorld?.();try{physics?.dispose();}finally{try{nativeBodies?.dispose();}finally{session.dispose();}}},
   };
   return authority;
  }catch(error){nativeProduction?.dispose();nativeResourcePreparation?.dispose();nativeIntentControl?.dispose();stopEvents?.();stopSettlements?.();stopTasks?.();stopWorld?.();try{nativeBodies?.dispose();}finally{session?.dispose();}throw error;}

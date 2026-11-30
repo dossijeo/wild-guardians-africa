@@ -327,13 +327,14 @@ test('two saved center strikes keep the second Draw clock until its single miss'
 
 for(const [name,scenario] of [
   ['the ruin packet retains a saved strike that ends after polygon removal','present'],
+  ['the first ruin submit precedes any further wave tick','withheld'],
   ['the ruin packet rejects an omitted acquired strike','omit'],
   ['terminal Draw recovery preserves the strike in a committed ruin packet','recover'],
   ['the ruin packet completes a strike and retains its body in the same substep','same-step'],
   ['the ruin packet rejects a live clock for a strike completing in the same substep','same-step-clock'],
   ['terminal Draw recovery keeps the body after the strike completes in the ruin substep','same-step-recover'],
 ])test(name,async t=>{
-  const omitStrike=scenario==='omit',recovering=scenario.endsWith('recover');
+  const omitStrike=scenario==='omit',recovering=scenario.endsWith('recover'),withheld=scenario==='withheld';
   const finishesAtRuin=scenario.startsWith('same-step'),extraClock=scenario==='same-step-clock';
   const disk=gunzipSync(read('tests/fixtures/sabana712-d6-center-overlapping-strikes.json.gz')).toString();
   const state=deserialize(disk);
@@ -343,14 +344,14 @@ for(const [name,scenario] of [
   hitter.attackRemaining=.14;
   striker.animation='Weapon_Combo';
   striker.attackDuration=ANIMAL_ACTIONS.animals[striker.species].clips[striker.animation].duration;
-  striker.attackRemaining=finishesAtRuin?3.331:striker.attackDuration-.02;
+  striker.attackRemaining=finishesAtRuin?3.331:withheld?3.351:striker.attackDuration-.02;
   const options=savedNativeAuthorityOptions(disk);
-  let readyRuin,draw,channel,recoveredFrame;
+  let readyRuin,draw,channel,recoveredFrame,heldFrame,heldTickChecked=false;
   const run=await nativeProductionAuthority(state,{...options,drawCropCohort:true,onPrepare(record){
     if(omitStrike&&record.kind==='center-ruin')record.omitClock='strike-peer';
     if(extraClock&&record.kind==='center-ruin')record.includeCompletedStrike=true;
   },onReady(record){
-    if(recovering&&record.kind==='center-ruin')readyRuin=record;
+    if((recovering||withheld)&&record.kind==='center-ruin')readyRuin=record;
   }});
   const events=[],departures=[];
   let game=state,frame=null,source=null;
@@ -366,7 +367,8 @@ for(const [name,scenario] of [
         await untilProduction(run,()=>settled||run.errors.length>0,{publish:false});
         if(run.errors.length)throw run.errors[0];
       }
-      if(recovering&&!draw&&pending instanceof Promise){
+      const keepDraw=(recovering||withheld)&&!draw&&!heldTickChecked;
+      if(keepDraw&&pending instanceof Promise){
         let settled=false;
         void pending.finally(()=>{settled=true;}).catch(()=>{});
         for(let i=0;i<2000&&!settled;i++){
@@ -375,11 +377,33 @@ for(const [name,scenario] of [
         }
         assert(settled,'The authority must publish the ruin without presenting it on the old Draw');
       }
-      const result=recovering&&!draw?await pending:await withDraw(run,pending,{publish:!draw});
+      const result=keepDraw?await pending:await withDraw(run,pending,{publish:!draw});
+      let heldAdvanceResult;
       game=JSON.parse(result.snapshot);
       events.push(...result.events);
       departures.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
       if(result.events.some(event=>event.type==='StructureHit'))await withDraw(run,run.drawCropCohort());
+      if(withheld&&result.events.some(event=>event.type==='StructureRuined')){
+        assert(readyRuin);
+        const at=result.elapsed,next=run.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
+        let settled=false;
+        void Promise.resolve(next).finally(()=>{settled=true;}).catch(()=>{});
+        for(let i=0;i<6;i++){await flush();await new Promise(resolve=>setImmediate(resolve));await run.host.idle();}
+        assert(readyRuin.committed);
+        assert.equal(settled,false);
+        assert.equal(run.authority.nativeIntentProductionStatus().publicationSequence,result.sequence);
+        assert.equal(run.host.inspect().nativeCausalClock.committedThrough,at);
+        const submitted=await withDraw(run,readyRuin.packet.presented);
+        assert.deepEqual(submitted.centerRuinSubmission,{version:1,sequence:readyRuin.packet.sequence,
+          worldBoundary:readyRuin.commit.worldBoundary,elapsed:at});
+        heldFrame=run.host.inspect().nativeRouteFrame;
+        heldAdvanceResult=await withDraw(run,next);
+        assert.equal(heldAdvanceResult.stepsExecuted,1);
+        assert(Math.abs(heldAdvanceResult.elapsed-at-.05)<1e-9);
+        const [miss]=heldAdvanceResult.events.filter(event=>event.type==='AnimalLogicalMiss'&&event.attackId===striker.attackId);
+        assert(miss&&Math.abs(miss.simulationTime-at-.02)<1e-9);
+        heldTickChecked=true;
+      }
       if(recovering&&!draw&&result.events.some(event=>event.type==='StructureRuined')){
         assert(readyRuin);
         for(let i=0;i<5;i++){await flush();await new Promise(resolve=>setImmediate(resolve));await run.host.idle();}
@@ -387,12 +411,23 @@ for(const [name,scenario] of [
         const previous=run.host.inspect();
         assert.equal(previous.pendingSequence,readyRuin.packet.sequence);
         assert.deepEqual(previous.nativeRouteFrame.worldBoundary,readyRuin.resources.nativeCenterRuin.previous);
+        const queued=run.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
+        queued.catch(()=>{});
         const holdId=30,loss={forLostDraw:true,lossHoldId:holdId};
-        const holding=run.authority.quiesceNativeIntentProduction(loss);
+        let holding=finishesAtRuin?null:run.authority.quiesceNativeIntentProduction(loss);
         run.gpu.device.destroy();run.retireResourceEndpoint();
+        if(!holding){
+          await assert.rejects(readyRuin.packet.presented,/WebGPU device lost/);
+          holding=run.authority.quiesceNativeIntentProduction(loss);
+        }
         const hold=await holding,retired=await run.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
         await assert.rejects(readyRuin.packet.presented,/WebGPU device lost/);
         assert(retired.terminal&&retired.callbacksSettled);
+        const interrupted=await queued;
+        assert.equal(interrupted.elapsed,result.elapsed);
+        assert.equal(interrupted.stepsExecuted,0);
+        assert.deepEqual(interrupted.events,[]);
+        assert.deepEqual(interrupted.cropWaveRecoveryCut,{version:1,holdId,worldBoundary:readyRuin.commit.worldBoundary,remainingSeconds:.05});
         const route=await run.authority.terminalWorkerRoute();
         assert.equal(route?.cropWave,state.raid.id);
         const committed=readyRuin.resources.nativeCenterRuin,revoking=new Set(centerRuinClockRevocations(committed));
@@ -426,7 +461,7 @@ for(const [name,scenario] of [
         assert.deepEqual(centerRuinStrikeCompletions(source),finishesAtRuin?[proof]:[]);
         assert.throws(()=>centerSource({...source,strikePeers:[proof,proof]}),/Duplicate center removal wave owner/);
         const host=draw?.host??run.host;
-        frame=recoveredFrame??host.inspect().nativeRouteFrame;
+        frame=recoveredFrame??heldFrame??host.inspect().nativeRouteFrame;
         assert.deepEqual(frame.worldBoundary,removal.commit.worldBoundary);
         assert.equal(frame.clockElapsed,source.end);
         const row=frame.bindings.find(binding=>binding.nativeAnimalCrop?.kind===27);
@@ -441,11 +476,17 @@ for(const [name,scenario] of [
         assert.deepEqual([active.attackId,active.hitsRemaining,active.x,active.z,active.heading,active.motionPhase],
           [striker.attackId,striker.hitsRemaining-Number(finishesAtRuin),ref.x,ref.z,ref.yaw,ref.phase]);
       }
+      if(heldAdvanceResult){
+        game=JSON.parse(heldAdvanceResult.snapshot);
+        events.push(...heldAdvanceResult.events);
+        departures.push(...heldAdvanceResult.presentationJournal.filter(event=>event.kind==='animalGone'));
+      }
       for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
       await run.present();
       assert.deepEqual(run.faults,[]);
     }
     assert(!omitStrike&&!extraClock,'A ruin packet with the wrong strike clocks must fail');
+    if(withheld)assert.equal(heldTickChecked,true);
     const ruins=events.filter(event=>event.type==='StructureRuined'),hits=events.filter(event=>event.type==='StructureHit');
     const resolution=events.filter(event=>event.attackId===striker.attackId&&event.type.startsWith('AnimalLogical'));
     assert.equal(ruins.length,1);

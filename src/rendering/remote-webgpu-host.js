@@ -1038,6 +1038,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             row.executionEpoch===clockElapsed&&row.relativeTime===0)?
           {version:1,sequence:active.sequence,worldBoundary:frameBoundary(active),elapsed:clockElapsed,assignment:crop.assignmentSequence}:null;
         const gateIds=active.metadata?.preparedGateMotorIds,world=frameBoundary(active);
+        const ruin=active.metadata?.preparedCenterRuin;
+        const centerRuinSubmission=submitted&&active.initializedPreparation&&ruin&&
+          clockElapsed===ruin.end&&world?.effectiveTime===ruin.end&&sameNativeWorldBoundary(world,active.admittedWorldBoundary)?
+          {version:1,sequence:active.sequence,worldBoundary:world,elapsed:clockElapsed}:null;
         const gateMotionSubmission=submitted&&world&&clockElapsed===world.effectiveTime&&Array.isArray(gateIds)&&gateIds.length&&
           nativeRouteFrame.bindings.filter(row=>row.nativeGate&&sameNativeWorldBoundary(row.nativeGate.worldBoundary,world)).length===gateIds.length&&
           gateIds.every(id=>nativeRouteFrame.bindings.some(row=>row.nativeGate?.gateId===id&&row.elapsed===clockElapsed&&row.epoch===clockElapsed&&
@@ -1051,6 +1055,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         const original=guardianPointerSource&&guardianPointerOriginal;
         if(guardianPointerSource){guardianPointerFrames.push(guardianPointerSource);if(guardianPointerFrames.length>8)guardianPointerFrames.shift();}
         port.postMessage({ type: 'presented', ...(nativeSubmission?{nativeSubmission}:{}), ...(gateMotionSubmission?{gateMotionSubmission}:{}),
+          ...(centerRuinSubmission?{centerRuinSubmission}:{}),
           ...(guardianPointerSource?{guardianPointerSource:true}:{}),...(original?{guardianPointerOriginal:original,guardianPointerFrame:guardianPointerSource}:{}),
           sequence: active.sequence, metadata: active.metadata, transportTiming: active.transportTiming, absoluteTime: absoluteNow(), backend: 'webgpu', replayFrames: metrics.replayFrames });
         releaseSnapshot(previous?.resourceSnapshot);

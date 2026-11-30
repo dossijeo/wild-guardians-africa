@@ -1,6 +1,6 @@
 import {copyPublication} from './confirmed-snapshot-handoff.js';
 import {validateTutorialUpdateStatus} from '../tutorial/update-status.js';
-import {copyNativeWorldBoundary} from '../world/native-world-boundary.js';
+import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 // Coordinates one authoritative Worker with a presentation-only WorldScene.
 // Its timer is independent of rendering; it never advances the game locally.
 export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,nightFastForward=true,captureClockSegments=false,maxCommands=128,controlReserve=8,maxBatchSteps=1,batchWindowSteps=1,diagnostics=false,startupCommand=null,startupSuspended=false,now=()=>performance.now(),schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id),onError=()=>{},onConfirmedEvents=null,onConfirmedState=null,onPresentationError=onError,canDispatch=()=>true,canDispatchChunks=()=>true,acceptNativeRecoveryCut=null}){
@@ -79,17 +79,22 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     throw Error('Conflicting native advance recovery cuts');
    if(motion!==undefined){
     const boundary=copyNativeWorldBoundary(motion?.worldBoundary),remaining=motion?.remainingSeconds,done=result.stepsExecuted;
+    const ruin=motion?.kind===4;
     const attack=motion?.kind===27?Number.isSafeInteger(motion.attackId)&&motion.attackId>0:motion?.attackId===undefined;
-    if(item.kind!=='steps'||motion?.version!==1||![26,27].includes(motion.kind)||!attack||
-       !Number.isSafeInteger(motion.actorId)||motion.actorId<1||!boundary||!Number.isFinite(result.elapsed)||boundary.effectiveTime>result.elapsed||
-       !Number.isSafeInteger(done)||done<0||done>=planned||
-       !Number.isFinite(remaining)||remaining<=0||remaining>command.seconds||result.unchanged||cut!==undefined)
+    if(item.kind!=='steps'||motion?.version!==1||![4,26,27].includes(motion.kind)||!attack||
+       !boundary||!Number.isFinite(result.elapsed)||boundary.effectiveTime>result.elapsed||!Number.isSafeInteger(done)||
+       !Number.isFinite(remaining)||remaining>command.seconds||result.unchanged||cut!==undefined||
+       (ruin?motion.actorId!==undefined||boundary.effectiveTime!==result.elapsed||remaining<0||remaining>=command.seconds||
+         done<(remaining?0:1)||done>planned-(remaining?1:0)||!Array.isArray(result.nativeWorldResources)||
+         !result.nativeWorldResources.some(resource=>resource.kind===4&&sameNativeWorldBoundary(resource.worldBoundary,boundary)&&
+           sameNativeWorldBoundary(resource.nativeCenterRuin?.acquired,boundary)):
+         !Number.isSafeInteger(motion.actorId)||motion.actorId<1||done<0||done>=planned||remaining<=0))
      throw Error('Invalid center motion publication boundary');
     if(remaining===command.seconds)queue.unshift({kind:'steps',count:planned-done,seconds:item.seconds,fast:item.fast});
     else{
-     const full=planned-done-1;
-     if(full)queue.unshift({kind:'steps',count:full,fast:item.fast});
-     queue.unshift({kind:'steps',count:1,seconds:remaining,fast:item.fast});
+     const full=planned-done-(remaining?1:0);
+     if(full)queue.unshift({kind:'steps',count:full,seconds:item.seconds,fast:item.fast});
+     if(remaining)queue.unshift({kind:'steps',count:1,seconds:remaining,fast:item.fast});
     }
     delete result.centerMotionPublication;
    }else if(cut!==undefined){

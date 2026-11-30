@@ -1,5 +1,5 @@
 import {copyNativeAnimalCropAttestation,sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
-import {centerSource,sameCenter,matchesCenterRuinCommit} from '../world/native-center-ruin-source.js';
+import {centerSource,sameCenter,matchesCenterRuinCommit,matchesCenterRuinSubmission} from '../world/native-center-ruin-source.js';
 import {copyNativeShieldWorld,sameNativeShieldWorld} from '../world/native-shield-world.js';
 import {terrainStopProposalProtocol,hasOtherTerrainStopField} from './terrain-stop-reservation.js';
 import {nativeResourceAdmissionProfile} from '../world/native-resource-admission-profiles.js';
@@ -50,7 +50,7 @@ export function createNativeResourcePreparationClient({allocateId,pending,postMe
    }};
   }catch(error){abort();throw error;}
  }
- async function prepareNativeResources(resources,{signal,minSequence=-1,terrainManifest,deferredStart=false,nativeBarrierWallEntities,encounterRetreat,confirmGateMotion=false,confirmCropMotion=false}={},resourceKind=null,geometryId=null){
+ async function prepareNativeResources(resources,{signal,minSequence=-1,terrainManifest,deferredStart=false,nativeBarrierWallEntities,encounterRetreat,confirmGateMotion=false,confirmCropMotion=false,confirmCenterRuin=false}={},resourceKind=null,geometryId=null){
   const resumed=resourceKind!==null,stop=resumed?null:terrainStopProposalProtocol(resources);
   const barrier=resourceKind==='barrier-addition';
   const ruin=resources?.kind==='native-center-ruin-proposal';
@@ -69,12 +69,14 @@ export function createNativeResourcePreparationClient({allocateId,pending,postMe
      resources.phase!=='proposal'||!resources.gates?.length))throw Error('Submission confirmation requires a gate motor proposal');
   if(typeof confirmCropMotion!=='boolean'||confirmCropMotion&&(encounterRetreat||!['animal-crop-route','animal-crop-strike'].includes(resourceKind)))
     throw Error('Submission confirmation requires an animal crop proposal');
-  const submission=encounterRetreat||confirmGateMotion||confirmCropMotion;
-  const submissionOwner=confirmGateMotion?'Gate motor':confirmCropMotion?'Crop':'Encounter';
+  if(typeof confirmCenterRuin!=='boolean'||confirmCenterRuin&&(!center?.retreatPeers||confirmGateMotion||confirmCropMotion||encounterRetreat))
+    throw Error('Submission confirmation requires a shared center ruin proposal');
+  const submission=encounterRetreat||confirmGateMotion||confirmCropMotion||confirmCenterRuin;
+  const submissionOwner=confirmCenterRuin?'Center ruin':confirmGateMotion?'Gate motor':confirmCropMotion?'Crop':'Encounter';
   const id=geometryId??allocateId();let stage='preparing';
   const abort=()=>{if(stage==='committed'||stage==='aborted')return;stage='aborted';signal?.removeEventListener('abort',abort);const request=pending.get(id);pending.delete(id);request?.reject(new DOMException('Native gate preparation cancelled','AbortError'));try{postMessage({kind:'abortNativeGateResources',id});}catch{}};
   signal?.addEventListener('abort',abort,{once:true});
-  try{let prepared=await request(id,{kind:geometryId!==null?'captureNativeShieldResources':resumed?`prepareNative${resourceClass}Resources`:'prepareNativeGateResources',id,resources,minSequence,...(resumed?{terrainManifest,...(deferredStart?{deferredStart:true}:{})}: {}),...(barrier?{nativeBarrierWallEntities}:{}),...(encounterRetreat?{encounterRetreat}:{}),...(confirmGateMotion?{confirmGateMotion:true}:{}),...(confirmCropMotion?{confirmCropMotion:true}:{})});
+  try{let prepared=await request(id,{kind:geometryId!==null?'captureNativeShieldResources':resumed?`prepareNative${resourceClass}Resources`:'prepareNativeGateResources',id,resources,minSequence,...(resumed?{terrainManifest,...(deferredStart?{deferredStart:true}:{})}: {}),...(barrier?{nativeBarrierWallEntities}:{}),...(encounterRetreat?{encounterRetreat}:{}),...(confirmGateMotion?{confirmGateMotion:true}:{}),...(confirmCropMotion?{confirmCropMotion:true}:{}),...(confirmCenterRuin?{confirmCenterRuin:true}:{})});
    if(stage==='aborted')throw new DOMException('Native gate preparation cancelled','AbortError');
    if(ruin!==(prepared?.preparedCenterRuin!==undefined)||ruin&&!sameCenter(center,prepared.preparedCenterRuin))throw Error('Invalid center ruin resource receipt');
    if(hasOtherTerrainStopField(prepared,'preparedTemplateField',stop))throw Error('Native stop receipt has another family');if(barrier!==(prepared.preparedBarrierAdditionTemplate!==undefined))throw Error('Native solid addition receipt has another family');if(!prepared.preparedWorldBoundary||!sameNativeWorldBoundary(copyNativeWorldBoundary(prepared.preparedWorldBoundary),copyNativeWorldBoundary(resources.worldBoundary)))throw Error('Native gate lacks its prepared command receipt');stage='ready';if((deferredStart||stop)&&!same(prepared[templateKey],preparedStop??preparedBarrier??reference(resources)))throw Error('Native resume lacks its prepared template receipt');
@@ -87,13 +89,13 @@ export function createNativeResourcePreparationClient({allocateId,pending,postMe
     const boundary=copyNativeWorldBoundary(commit.worldBoundary);
     if(binding?(!sameNativeAnimalCropReference(binding.preparedReference,resources.reference)||
        !sameNativeWorldBoundary(binding.reference.worldBoundary,boundary)||encounterRetreat&&boundary.effectiveTime!==encounterRetreat.source.at):
-       !sameNativeWorldBoundary(boundary,resources.worldBoundary))
+       confirmCenterRuin?!matchesCenterRuinCommit(center,commit):!sameNativeWorldBoundary(boundary,resources.worldBoundary))
        throw Error(submissionOwner+' commit differs from its retained packet');
     stage='submitting';
     try{
-      const value=await request(id,{kind:confirmGateMotion?'commitGateMotionWithSubmission':confirmCropMotion?'commitCropMotionWithSubmission':'commitEncounterRetreatResources',id,commit});
+      const value=await request(id,{kind:confirmCenterRuin?'commitCenterRuinWithSubmission':confirmGateMotion?'commitGateMotionWithSubmission':confirmCropMotion?'commitCropMotionWithSubmission':'commitEncounterRetreatResources',id,commit});
       const sequence=prepared.preparedFrameSequence;
-      if(stage!=='submitting'||signal?.aborted||(confirmGateMotion?!matchesNativeGateMotionSubmission(value,resources,sequence):
+      if(stage!=='submitting'||signal?.aborted||(confirmCenterRuin?!matchesCenterRuinSubmission(value,sequence,boundary):confirmGateMotion?!matchesNativeGateMotionSubmission(value,resources,sequence):
          value?.version!==1||value.sequence!==sequence||value.assignment!==binding.assignmentSequence||
          !sameNativeWorldBoundary(copyNativeWorldBoundary(value.worldBoundary),boundary)||value.elapsed!==boundary.effectiveTime))
         throw Error('Invalid '+submissionOwner.toLowerCase()+' submission receipt');
