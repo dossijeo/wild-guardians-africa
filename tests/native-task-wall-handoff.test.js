@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {createPlant} from '../src/simulation/crops.js';
 import {rational} from '../src/simulation/money.js';
 import {validateConfirmedMotion} from '../src/rendering/confirmed-motion-validation.js';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
+import {serialize} from '../src/persistence/snapshots.js';
+import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {nativeIdleCycleGameFixture} from './helpers/native-idle-cycle-game.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
@@ -26,20 +29,21 @@ function world(){
 const chunkKeys=[...Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`),'2,-1','2,0','2,1'];
 const wall={kind:'buildWallChain',id:'wall-crossing-leased-task14',material:'zarzas',
  points:[[-17,9.2],[-11,9.2]],options:{smooth:false,snap:false}};
+const pose=worker=>['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining'].map(key=>worker[key]);
+
+async function drawUntilSettled(authority,promise){
+ let settled=false;
+ promise.then(()=>settled=true,()=>settled=true);
+ await untilProduction(authority,()=>settled,{publish:false});
+ return promise;
+}
 
 for(const cancel of [false,true])test(`a ${cancel?'cancelled':'paid'} wall preserves the acquired Task14 and delivers its crop once`,async()=>{
  const {state,workerId,targetId}=world();
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,observeWorldMotion:true});
  const starts=()=>f.records.filter(row=>row.kind==='task-start'&&row.committed);
  const subject=()=>f.snapshot().workers.find(row=>row.id===workerId);
- const pose=worker=>['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining'].map(key=>worker[key]);
  const step=()=>f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
- async function drawUntilSettled(promise){
-  let settled=false;
-  promise.then(()=>settled=true,()=>settled=true);
-  await untilProduction(f,()=>settled,{publish:false});
-  return promise;
- }
  try{
   await untilProduction(f,()=>f.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
   assert(f.command({kind:'harvest',id:'harvest-for-wall-test',targetId}).value);
@@ -49,14 +53,14 @@ for(const cancel of [false,true])test(`a ${cancel?'cancelled':'paid'} wall prese
   assert.equal(subject().nativeRouteAdmission,'native-task');
   if(!cancel)f.command({kind:'pause',reason:'tutorial-action'});
   const before=f.snapshot(),[moving]=before.workers;
-  await drawUntilSettled(f.authority.prepareNativeStructureCommand(wall));
+  await drawUntilSettled(f,f.authority.prepareNativeStructureCommand(wall));
   const held=f.snapshot();
   assert.equal(f.records.filter(row=>row.kind==='task-route-stop'&&row.committed).length,1);
   assert.deepEqual(pose(held.workers[0]),pose(moving));
   assert.equal(held.workers[0].taskId,moving.taskId);
   assert.equal(held.ledger.entries[wall.id],undefined);
 
-  const command=cancel?null:await drawUntilSettled(f.structureCommand(wall));
+  const command=cancel?null:await drawUntilSettled(f,f.structureCommand(wall));
   const after=command?JSON.parse(command.snapshot):held;
   if(command){
    assert(command.value);
@@ -101,4 +105,71 @@ for(const cancel of [false,true])test(`a ${cancel?'cancelled':'paid'} wall prese
   assert.deepEqual([replacement.origin.x,replacement.origin.z],[moving.x,moving.z]);
   assert.deepEqual(f.host.inspect().errors,[]);
  }finally{await f.close();}
+});
+
+test('a public checkpoint keeps Task25 assigned when the restored service route is still blocked',async()=>{
+ const {state,workerId,targetId}=world();
+ const barrier={...wall,id:'block-the-crop-service-point',
+  points:[[[-16.5,11.13],[-11.5,11.13]],[[-16.5,12.47],[-11.5,12.47]]]};
+ const source=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
+ const subject=authority=>authority.snapshot().workers.find(row=>row.id===workerId);
+ const starts=authority=>authority.records.filter(row=>row.kind==='task-start');
+ const step=authority=>authority.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+ let restored;
+ try{
+  await untilProduction(source,()=>source.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
+  assert(source.command({kind:'harvest',id:'harvest-before-blocked-save',targetId}).value);
+  for(let i=0;i<100&&subject(source).nativeRouteAdmission!=='native-task';i++){
+   source.advance(.05);await source.present();
+  }
+  assert.equal(subject(source).nativeRouteAdmission,'native-task');
+  source.advance(.025);await source.present();
+  const moving=subject(source);
+  await drawUntilSettled(source,source.authority.prepareNativeStructureCommand(barrier));
+  const purchase=await drawUntilSettled(source,source.structureCommand(barrier));
+  assert.equal(purchase.value,true);
+  await source.authority.finishNativeStructureCommand(barrier);
+  assert.equal(source.records.filter(row=>row.kind==='task-route-stop'&&row.committed).length,1);
+  for(let i=0;i<8;i++){
+   await step(source);await source.present();
+   assert.deepEqual(pose(subject(source)),pose(moving));
+   assert.equal(starts(source).length,1);
+  }
+  const checkpoint=source.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  const disk=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+  assert.equal(disk.saved,true);
+  const saved=disk.state;
+  assert(Object.hasOwn(saved.ledger.entries,barrier.id));
+  assert.equal(saved.structures.length,state.structures.length+6);
+  const obstruction=saved.structures.find(row=>row.kind==='wall'&&row.x===-14&&row.z===11.13);
+  assert(obstruction);
+  restored=await nativeProductionAuthority(saved,savedNativeAuthorityOptions(serialize(saved)));
+  for(let i=0;i<8;i++){
+   const packet=await step(restored);await restored.present();
+   const snapshot=JSON.parse(packet.snapshot),[worker]=snapshot.workers;
+   assert.equal(worker.nativeRouteAdmission,'pending-resources');
+   assert.equal(worker.taskId,moving.taskId);
+   assert.equal(snapshot.tasks.find(row=>row.id===moving.taskId).workerId,workerId);
+   assert.deepEqual(pose(worker),pose(moving));
+   assert.equal(starts(restored).length,0);
+  }
+  const opening=restored.command({kind:'removeWall',id:'open-the-restored-service-point',targetId:obstruction.id});
+  assert.equal(opening.value,true);
+  assert(!JSON.parse(opening.snapshot).structures.some(row=>row.id===obstruction.id));
+
+  const deliveries=[];
+  for(let i=0;i<320&&!deliveries.length;i++){
+   const packet=await step(restored);await restored.present();
+   deliveries.push(...packet.events.filter(event=>event.type==='CrateDelivered'));
+  }
+  assert.equal(deliveries.length,1);
+  assert.equal(deliveries[0].workerId,workerId);
+  assert.equal(starts(restored).length,1);
+  const [first]=starts(source),[replacement]=starts(restored);
+  assert(replacement.committed);
+  for(const key of ['actorId','taskId','targetId'])assert.equal(replacement.resources[key],first.resources[key]);
+  assert.deepEqual(replacement.resources.origin,{x:moving.x,z:moving.z});
+  assert.notEqual(replacement.resources.worldBoundary.authorityEpoch,first.resources.worldBoundary.authorityEpoch);
+  assert.deepEqual([...source.faults,...restored.faults,...restored.host.inspect().errors],[]);
+ }finally{await restored?.close();await source.close();}
 });
