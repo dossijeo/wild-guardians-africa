@@ -335,6 +335,81 @@ for(const {kind,movingGate,withIdlePeer} of gatedRecoveryCuts)test(`terminal Dra
  }
 });
 
+test('a public Task14 checkpoint plans through the installed gate leaves with an Idle21 peer',{timeout:45000},async()=>{
+ const {state,worker,crop,chunkKeys}=gatedHarvest({withIdlePeer:true});
+ const peer=state.workers[1],ids=[1000000,1000001];
+ const openings=snapshot=>snapshot.structures.filter(row=>row.gate).map(row=>row.gateOpen);
+ const live=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
+ let saved,original;
+ try{
+  await untilProduction(live,()=>live.records.filter(row=>row.kind==='idle-cycle'&&row.committed).length===2);
+  assert(live.command({kind:'harvest',id:'gated-cold-task-harvest',targetId:crop.id}).value);
+  for(let i=0;i<80;i++){
+   live.advance(.05);await live.present();
+   const snapshot=live.snapshot(),[first,second]=openings(snapshot);
+   if(snapshot.workers[0].nativeRouteAdmission!=='native-task'||snapshot.workers[1].nativeRouteAdmission!=='native-idle'||
+      !snapshot.workers[0].gateWaiting||!(first>0&&first<1)||second!==0)continue;
+   original=live.records.find(row=>row.kind==='task-start'&&row.committed).resources;
+   live.command({kind:'setNavigationView',view:{bounds:[-36,-24,36,42],eye:{x:-14,z:36},target:{x:-14,z:13}}});
+   saved=prepareWorkerCheckpoint(live.command({kind:'snapshot',nativeAuthorityCheckpoint:true}),
+    {slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+   break;
+  }
+  assert(saved?.saved);
+ }finally{await live.close();}
+
+ const snapshot=serialize(saved.state),options=savedNativeAuthorityOptions(snapshot);
+ const [savedWorker,savedPeer]=saved.state.workers,savedOpenings=openings(saved.state);
+ let release,ready;
+ const retained=new Promise(resolve=>release=resolve);
+ const cold=await nativeProductionAuthority(saved.state,{...options,onReady(record){
+  if(record.kind==='task-start'&&!ready){ready=record;return retained;}
+ }});
+ try{
+  await untilProduction(cold,()=>ready);
+  const {resources}=ready;
+  assert.notEqual(resources.worldBoundary.authorityEpoch,original.worldBoundary.authorityEpoch);
+  assert.equal(resources.taskId,original.taskId);
+  assert.equal(resources.targetId,original.targetId);
+  assert.deepEqual(resources.origin,{x:savedWorker.x,z:savedWorker.z});
+  assert.deepEqual(Array.from(resources.rows.slice(8,11)),[savedWorker.runPhase,savedWorker.walkPhase,savedWorker.carryPhase]);
+  assert.equal(resources.rows[13],savedWorker.runRemaining);
+  assert.deepEqual(resources.gates.map(gate=>gate.gateId),ids);
+  assert.deepEqual(resources.gates.map(gate=>gate.rows[1]),savedOpenings);
+  assert(resources.gates[0].rows[2]>saved.state.elapsed);
+  assert.equal(cold.snapshot().workers[0].nativeRouteAdmission,'pending-resources');
+  assert.deepEqual(openings(cold.snapshot()),savedOpenings);
+  assert.equal(ready.committed,false);
+
+  release();
+  await untilProduction(cold,()=>ready.committed&&cold.host.inspect().nativeRouteFrame?.bindings.some(row=>row.nativeStart));
+  await ready.packet.presented;
+  const {bindings}=cold.host.inspect().nativeRouteFrame,frameTask=bindings.find(row=>row.nativeStart);
+  assert.equal(frameTask.relativeTime,0);
+  assert.deepEqual(bindings.filter(row=>row.nativeGate).map(row=>[row.nativeGate.gateId,row.elapsed]),
+   ids.map(id=>[id,frameTask.elapsed]));
+  await untilProduction(cold,()=>cold.snapshot().workers[1].nativeRouteAdmission==='native-idle');
+  const restored=cold.snapshot();
+  for(const field of ['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining']){
+   assert.equal(restored.workers[0][field],savedWorker[field]);
+   assert.equal(restored.workers[1][field],savedPeer[field]);
+  }
+  let final,delivery;
+  for(let i=0;i<470;i++){
+   cold.advance(.05);await cold.present();final=cold.snapshot();
+   delivery=final.events.find(row=>row.type==='CrateDelivered');
+   if(delivery)break;
+  }
+  assert.equal(delivery?.workerId,worker.id);
+  assert.equal(final.crates.find(row=>row.id===delivery.targetId)?.sourcePlantId,crop.id);
+  assert.deepEqual(final.ledger.entries,{...saved.state.ledger.entries,[`deliver:${delivery.targetId}`]:{n:'14',d:'1'}});
+  assert.deepEqual(final.workers.map(row=>row.id),[worker.id,peer.id]);
+  assert.deepEqual(openings(final),[1,1]);
+  assert.equal(cold.records.filter(row=>row.kind==='task-start'&&row.committed).length,1);
+  assert.deepEqual(cold.faults,[]);
+ }finally{release();await cold.close();}
+});
+
 for(const movingGate of [false,true])test(`a public Carry16 checkpoint restores the same cargo with ${movingGate?'a gate opening':'both gates open'}`, {timeout:45000}, async()=>{
  const {state,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:movingGate});
  const navigationView={bounds:[-36,-24,36,42],eye:{x:-14,z:36},target:{x:-14,z:13}};

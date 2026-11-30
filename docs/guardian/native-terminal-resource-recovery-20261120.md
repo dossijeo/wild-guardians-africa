@@ -276,6 +276,16 @@ En NVIDIA Turing, Desierto 983 perdió Draw durante Task14, a 10,50 s. El consum
 
 Al perder Draw a 10,40 s, el trabajador de Task14 estaba cruzando el primer portón al 8,33 % de apertura y la segunda hoja seguía cerrada. La autoridad reconstruyó el grupo desde las filas adquiridas en WASM y retuvo la publicación 37. Antes de reanudar, el primer envío del sustituto en NVIDIA conservó los cuerpos 1 y 2, el ticket 10 y ambos motores. Picking seleccionó a los dos trabajadores en ese mismo corte. Después, Game registró una sola entrega de `crate-1000006` a 30,90 s y un solo abono de 14. El sustituto drenó. Este recorrido acredita el reemplazo del Draw con la autoridad viva. [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
 
+### Recarga de Task14 con un portón abriendo e Idle21
+
+En un guardado público de la misma geometría a 10,50 s, la primera hoja estaba al 16,67 % y la segunda seguía cerrada. Antes del cambio, el planificador restauraba la asignación y calculaba el corredor antes de instalar los mecanismos. La ruta resultante atravesaba la hoja abierta de la primera puerta y el barrido continuo de admisión la rechazaba. La tarea seguía detenida después de avanzar unos diez segundos.
+
+La recarga conserva la asignación y la pose de espera antes de crear los cuerpos. Después de instalar los mecanismos, WASM calcula el corredor por el paso autorizado y prepara otro Task14 con el tiempo, las fases y las aperturas guardadas. El control retiene el READY y comprueba que la asignación sigue pendiente hasta adquirirlo. El primer envío escribe edad cero para Task14 y comparte la muestra de reloj con ambos motores. La nueva sesión conserva al compañero en Idle21.
+
+En Edge con NVIDIA Turing, el dibujo 21 presentó ambos trabajadores y los dos motores a 10,50 s. Los dos relojes de actor empezaron a edad cero y picking devolvió a los dos trabajadores. Tras reanudar, el dibujo 774 presentó Delivery17. Game registró una sola cosecha, una entrega a 30,95 s y un abono de 14. Draw drenó. El arnés usa el perfil nativo explícito, mantiene el reloj detenido hasta el primer dibujo conjunto y avanza en pasos de 0,05 s. [Recibo de la recarga](performance/native-desert-task14-two-gates-recovery-20261129.json).
+
+La pérdida de Draw durante la readmisión fría sigue abierta. El control determinista pierde el dispositivo con Task14 pendiente de READY y reproduce `Native resource preparer closed` mientras el segundo trabajador todavía solicita Idle20.
+
 ### Recarga fría durante Carry16 con dos portones
 
 En otro corte de la misma cosecha, el guardado se tomó durante Harvest15, a 19,40 s y con 0,30 s del clip ya consumidos. El primer envío en NVIDIA conservó el cuerpo 1 y esa fase. Su nuevo reloj relativo comenzó en cero. Picking seleccionó a `worker-900011` con el reloj retenido y ambos portones seguían abiertos. Carry16 presentó en el envío 162 los dos motores. Delivery17 registró una sola caja y un abono de 14 a 30,75 s. Draw drenó. Esta prueba recarga la acción desde disco con pasos controlados de 0,05 s. [Recibo de Harvest15 en NVIDIA](performance/native-desert-harvest15-cold-two-gates-20261129.json).

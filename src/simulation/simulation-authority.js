@@ -257,7 +257,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       ...(resources.nativeShield?{nativeShield:resources.nativeShield}:{}),...(resources.nativeCenterRuin?{nativeCenterRuin:resources.nativeCenterRuin}:{}),
       ...(resources.nativeCenterPlacement?{nativeCenterPlacement:resources.nativeCenterPlacement}:{}),
       ...(resources.nativeVillageFoundation?{nativeVillageFoundation:resources.nativeVillageFoundation}:{})});
-  }});planner.resetFromState(game,{restoredEncounterApproach:savedEncounter?.version===3||restoringFarmFlight,refugeReturn:savedRefuge??null});
+  }});
+  const deferSavedTaskRoutes=!!nativeBodies&&nativeGateOwners.length>0&&game.workers.some(worker=>
+    worker.nativeRouteAdmission==='pending-resources'||worker.nativeRouteAdmission==='native-task');
+  planner.resetFromState(game,{restoredEncounterApproach:savedEncounter?.version===3||restoringFarmFlight,refugeReturn:savedRefuge??null,deferSavedTaskRoutes});
   if(restoringFarmFlight)planner.declareRestoredRaidFlightFarm(game,savedFlight);
   else if(savedFlight)planner.declareRestoredRaidFlightHome(game,savedFlight);
   nativeIntentControl=createNativeIntentControlCohort({observe:planner.observeNativeIntentControl,
@@ -292,6 +295,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
     nav.projectNativeGateLeaves=projectNativeGateLeaves;
     nav.projectNativeGateLeaves();
+    if(deferSavedTaskRoutes)planner.planRestoredTaskRoutes();
     const savedRaid=savedFlight?.marker??savedRefuge;
     if(savedRaid&&!sameCheckpointGateOpenings(nativeGateOwners,savedRaid))
      throw Error('Saved raid lost its gate openings during bootstrap');

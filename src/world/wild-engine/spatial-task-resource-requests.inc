@@ -56,7 +56,7 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_require_route_resources(double actor){
      found->second.state!=PlanningState::NeedsPlan)return 0;
   found->second.requiresResources=true;return 1;
 }
-// A cold assignment without a route still owns the saved animation pose.
+// A cold assignment awaiting route planning still owns the saved animation pose.
 // Record it only before the first physical body or execution clock exists.
 EMSCRIPTEN_KEEPALIVE int nav_intent_restore_waiting_task_motion(double actor,double yaw,
  double run,double walk,double carry,double remaining){
@@ -66,7 +66,8 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_restore_waiting_task_motion(double actor,dou
  const auto found=s.activeIntents.find(uint64_t(actor));if(found==s.activeIntents.end())return -2;
  auto& intent=found->second;
  if(intent.animal||intent.home||intent.generation||!intent.requiresResources||!intent.lease||!intent.task||!intent.target||
-    intent.restoredWaitingTaskMotion||(intent.state!=PlanningState::WaitingBlocked&&intent.state!=PlanningState::WaitingUnknown))return -2;
+    intent.restoredWaitingTaskMotion||(intent.state!=PlanningState::NeedsPlan&&
+      intent.state!=PlanningState::WaitingBlocked&&intent.state!=PlanningState::WaitingUnknown))return -2;
  intent.restoredWaitingTaskMotion=std::array<double,5>{yaw,run,walk,carry,remaining};return 1;
 }
 // Bootstrap projection of pending request identities; no points or permission.

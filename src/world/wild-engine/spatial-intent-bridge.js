@@ -514,7 +514,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         approach:{x:data[at+6],z:data[at+7]}};
     });
   };
-  const restoreAssignedTasks=state=>{
+  const planRestoredTaskRoutes=()=>{
+    session.actorSectorRevision({worker:true});
+    return wasm.nav_intent_replan_pending_routes();
+  };
+  const restoreAssignedTasks=(state,deferRoutes=false)=>{
     if(!initialized)throw Error('Reset the native intent session first');
     const workers=new Map(state.workers.map(worker=>[worker.id,worker]));
     for(const task of state.tasks)if(task.workerId){
@@ -535,8 +539,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       const action=copyNativeTaskActionProgress(worker.nativeTaskAction);
       if(wasm.nav_intent_restore_task_action(numericId(worker.id),NATIVE_TASK_ACTION_KINDS.indexOf(action.kind),action.duration,action.elapsed,worker.heading,worker.runPhase??0,worker.walkPhase??0,worker.carryPhase??0,worker.runRemaining??0)!==1)throw Error('Native restored action declaration rejected');
     }
-    const routed=restored?wasm.nav_intent_replan_pending_routes():0;
-    for(const worker of state.workers)if(worker.nativeRouteAdmission==='pending-resources'&&!pendingTaskRoute(worker.id)){
+    // The cold gate bootstrap still needs to install the leaf and check it
+    // against the restored bodies. Declare their pose before bodies exist, and
+    // wait for the real gate geometry before selecting a corridor.
+    const routed=restored&&!deferRoutes?wasm.nav_intent_replan_pending_routes():0;
+    for(const worker of state.workers)if(worker.nativeRouteAdmission==='pending-resources'&&(deferRoutes||!pendingTaskRoute(worker.id))){
       if(wasm.nav_intent_restore_waiting_task_motion?.(numericId(worker.id),worker.heading??0,worker.runPhase??0,
         worker.walkPhase??0,worker.carryPhase??0,worker.runRemaining)!==1)throw Error('Native saved waiting Task lost its pose');
     }
@@ -5638,7 +5645,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   };
   const api={get authorityEpoch(){return epoch();},resetFromState,applyEvents,applyCommittedEvents,planTasks,
     nativeIntentControlBaseline,nativeWorldResourceBoundary,observeNativeIntentControl,flushNativeIntentControl,nativeCausalClock,commitNativeCausalClock,nativeWoundedRefugeRecovery,nativeOrdinaryRefugeRecovery,
-    restoreAssignedTasks,restoreAttackIntents,restoreRetreatIntents,
+    restoreAssignedTasks,planRestoredTaskRoutes,restoreAttackIntents,restoreRetreatIntents,
     restoreHomeIntents,restoreFarmArrivalIntents,restoreInitialIdleIntents,restoreIdleStrollIntents,declareNativeInitialIdleRequest,declareNativeFarmArrivalRequest,
     proposalRoute,pendingTaskRoute,nativeTaskStartBinding,startNativeTaskRouteAfterGpuQuiescence,
     getDamagedWalls:()=>getDamaged('wall'),
@@ -5694,7 +5701,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   // Timestamp at authoritative mutation boundaries, not when a renderer or a
   // delayed resource job drains the log. Read-only route access stays untouched.
   for(const name of ['applyEvents','applyCommittedEvents','planTasks',
-    'restoreAssignedTasks','restoreAttackIntents','restoreRetreatIntents',
+    'restoreAssignedTasks','planRestoredTaskRoutes','restoreAttackIntents','restoreRetreatIntents',
     'restoreHomeIntents','restoreInitialIdleIntents','findPlantingSite','releasePlantingSite',
     'processEventBoundary','requestReroute','registerAttackIntent','planAttackCrop',
     'planAttackWall','replanAttackRoute','planRetreatRoute','planHomeRoute',
@@ -5763,7 +5770,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
     else eligible.delete(id);
     projectedPositions.set(id,[worker.x,worker.z]);
   };
-  const resetFromState=(state,{restoredEncounterApproach=false,refugeReturn=null}={})=>{
+  const resetFromState=(state,{restoredEncounterApproach=false,refugeReturn=null,deferSavedTaskRoutes=false}={})=>{
     normalizeNativeIntentRestoration(state,session.core.wasm);
     initialized=false;
     sourceState=state;
@@ -5773,7 +5780,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
       observedTaskState=null;
     }
     const result=bridge.resetFromState(state,refugeReturn);
-    const restored=bridge.restoreAssignedTasks(state);
+    const restored=bridge.restoreAssignedTasks(state,deferSavedTaskRoutes);
     const restoredAnimals=restoredEncounterApproach?{pendingAttackRouteResults:[]}:bridge.restoreAttackIntents(state);
     const restoredRetreats=bridge.restoreRetreatIntents(state);
     const restoredHomes=bridge.restoreHomeIntents(state);
@@ -7122,7 +7129,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
       if(!stopTaskObserver)observedTaskState=null;
     };
   };
-  return {resetFromState,applyEvents,observeTasks,observeWorld,
+  return {resetFromState,planRestoredTaskRoutes:bridge.planRestoredTaskRoutes,applyEvents,observeTasks,observeWorld,
     observeCropProtection,observeStructureCondition,
     getUnprotectedCropGroups:bridge.getUnprotectedCropGroups,
     getDamagedWalls:()=>{flushWorldEvents();return bridge.getDamagedWalls();},

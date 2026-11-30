@@ -86,6 +86,43 @@
       "baselineTestSha256": "e1473b834dbc1267086952cdf353eb72bfe53f12898bb7e6482d0f32d9a9ff31"
     }
   },
+  "coldMovingGateWithIdlePeer": {
+    "baseline": "1bdf22aaf1da1dd99976f31d0fe2f5a921dae16b",
+    "scope": "Public Desert 983 checkpoint with Task14 waiting on an opening gate and a second worker in Idle21. New Edge session on NVIDIA Turing with the native lifecycle profile. Hosted time remains frozen throughout reacquisition and picking and then advances in 50 ms steps.",
+    "baselineRejection": { "nativeStage": -7, "gate": 1000000, "body": 1, "reason": "overlap", "taskStatus": "blocked" },
+    "coldDraw": {
+      "frame": 21,
+      "worldTicket": 6,
+      "elapsed": 10.49999999999999,
+      "openingsByGateId": [0.16666666666666313, 0],
+      "task": { "actor": 900011, "body": 1, "ticket": 2, "age": 0, "picked": "worker-900011" },
+      "idle": { "actor": 1000004, "body": 2, "ticket": 6, "age": 0, "picked": "worker-1000004" },
+      "gateIds": [1000000, 1000001],
+      "gateSamples": [10.49999999999999, 10.49999999999999]
+    },
+    "delivery": { "event": "event-29213", "at": 30.950000000000085, "crate": "crate-1000006", "frame": 774, "ticket": 12, "credit": { "n": "14", "d": "1" }, "count": 1, "finalOpenings": [1, 1], "drawDrained": true, "pageErrors": [] },
+    "wasm": {
+      "standaloneSha256": "3fa6bc7969b971ae649014408e5b9d75b61f8c3ba018904ff969ec3dda02f909",
+      "pthreadSha256": "c2da3199bbc7e465b29c9d452361a4e0d425f8f4007e898aba291ba751af0fd3"
+    },
+    "abiComparison": { "passed": 4, "failed": 0, "sha256": "5ea6f6e34b36d5b30a3a426c8785fea4d2f736d6d2a6f707b7b85a5457a908ea" },
+    "regression": { "passed": 137, "failed": 0, "skipped": 0, "sha256": "ca8470b669b724e2e4eacbd577e0c59a477bda4771d58e5b6fb0400d5f60dcbb" },
+    "productionBuild": { "modules": 759, "seconds": 55.94, "sha256": "df45a783f33f806c3966998b25607df62b3df8f21ab544ca32fd197b5aed905d" },
+    "pendingDrawLoss": {
+      "scope": "Deterministic Host and the same public checkpoint with Task14 READY retained and Idle20 unacquired.",
+      "result": "Native resource preparer closed",
+      "probeSha256": "4fcc454abf7612a96346ce7f956cfa1af3a188fadf174e5ddca6bfa6b22b56c3",
+      "receiptSha256": "4420f6d545bff6dc4b96348df6f2e3d9bfd86ac89409c25b00fef3950f375ac4"
+    },
+    "evidence": {
+      "raw": "native-desert-task14-idle21-moving-gate-cold-20261130-extended.json",
+      "rawSha256": "49cc0eafc6ae1458e72a49e2a993d58c5fa2676174ed5bb5f4c051d0f493a7ea",
+      "inputSha256": "08d03fae28f63c2ac9447e3536094a5656fa45263062acfb0b7a98fa296daece",
+      "harnessSha256": "0e374e7b05e064f8398156ebc8d82ff5e93e8d533b74cc2408d125ff7465db86",
+      "baselineTestSha256": "adeffe6a57af792291987d4b2ec2baab4c487e48afc622781d86ef905ec6b41e",
+      "stageComparisonSha256": "45c4b4d95d21277a71756626bf1db31e8be828980aec763917b95de6e1949f91"
+    }
+  },
   "evidence": {
     "raw": "native-desert-moving-task14-two-gates-recovery-20261129-delivery-extended.json",
     "rawSha256": "de618708a12c1c6b95692f917bf43d9559e2ec9a299b91431b12d9b85892ed6d",
