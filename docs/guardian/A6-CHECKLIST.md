@@ -1772,6 +1772,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   mundo de la propuesta cancelada. El roster frío acredita el rig original
   con su clip de carrera en esa pose y rechaza una posición o una intención
   ajenas.
+  En NVIDIA, el arnés entregó la vista de navegación cuando el rinoceronte
+  ya estaba en espera. Tras comprometer el mundo 19, perdió Draw con el
+  READY 20 de Retreat retenido. Ambos fences del sustituto acreditaron el
+  rig y la pose del cuerpo 2 en el cuadro 1. El ticket 22 salió en el cuadro
+  3 a edad cero. Game confirmó la salida y el fin de la incursión con
+  siete golpes sin gastar. En la repetición el sustituto volvió a presentar
+  Retreat. Llegó el amanecer y la pausa de contratación con la activación
+  aún pendiente y 379 pasos por procesar a los 35 s de espera. Quedan la
+  publicación del canvas, el cuadro final de ausencia y el drenaje.
+  En un control CPU distinto, la pérdida ocurrió después de comprometer
+  terreno mientras el rinoceronte aún esperaba sin propuesta. El sustituto
+  acreditó el mundo 5 y el mismo cuerpo con su cuota intacta. Pudo volver
+  a avanzar y rechazó un mundo o una pose ajenos.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó

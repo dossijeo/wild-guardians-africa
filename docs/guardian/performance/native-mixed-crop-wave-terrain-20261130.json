@@ -842,9 +842,36 @@
           "rosterPassed":78,"rosterTapSha256":"fd5ade4152669751ba4e5703bb86f0aa52b87611a18513fe36ea84860841341e",
           "focusedPassed":4,"focusedTapSha256":"c8c701adba467173ae453da5d2dcf55d1f709521235e77c7f484b5d439b558aa",
           "productWebGpuBuild":"passed"
+        },
+        "nvidia": {
+          "mode": "Continue in Edge on NVIDIA. The observation harness deferred the navigation view until the ordinary simulation had put the later rhino in its wait, then sent the view without changing the wait duration or pose.",
+          "birthAt":3713.1999999977684,"body":2,"pose":[-19.2,-16,0],"retreatQuota":7,
+          "world":{"ticket":19,"at":3713.899999997771},
+          "cancelledReady":{"ticket":20,"frame":973,"at":3803.249999998096},
+          "loss":{"at":3809.84999999812,"previousDraw":972,"deviceDestroyed":true},
+          "replacement":{"frame":1,"acceptedFences":2,"time":3809.84999999812,"bindings":0,"stationaryRig":true},
+          "retry":{"ticket":22,"frame":3,"at":3809.9499999981203,"body":2,"firstAge":0},
+          "departedAt":3810.8499999981236,"raidEnded":1,"animalOutcomes":0,
+          "scopeLimit": "The application binding was still null after RaidEnded. This receipt has no final absence draw or disposal acknowledgement.",
+          "receiptSha256":"909b6e50525ad902933b52796421f0685d2594fc66b9b42cc0b5996882da4bae",
+          "logSha256":"4adee206ae90a92de863c83083ca799fa39049b503bf681d95b9dc72c930b7ad"
+        },
+        "activationCutNvidia": {
+          "retiredReady":20,"heldAt":3814.9499999981385,"world":19,"replacementFrame":1,
+          "acceptedFences":2,"retryTicket":22,"retryFrame":3,"retryAge":0,"body":2,
+          "raidEndedAt":3815.949999998142,"pausedForHiring":true,
+          "pendingRecovery":"activateVisualRecovery","pendingStepsAfter35Seconds":379,
+          "scopeLimit":"The replacement drew Retreat and Game closed the raid. The observer still found no published replacement canvas after 35 seconds of waiting. The status coincided with the hiring pause and outstanding queue work; it does not identify the in-flight command or prove a deadlock.",
+          "receiptSha256":"f6c22b3ca9cd5ded84203e3cd330a723d78b5464d213c7f02ffebedcc27da2ab"
+        },
+        "waitingBeforeAnyProposalCpu": {
+          "birthAt":3709.249999997754,"world":5,"heldAt":3709.299999997754,
+          "body":2,"pending":0,"continuedAt":3709.3499999977544,
+          "control":"Authority, terrain publication, deterministic Draw Host and original rig. The replacement rejects a different world ticket and a changed pose, attests the original stationed rhino and resumes with the same body and quota while it is still waiting.",
+          "tapSha256":"20707aeb056f54911d63dadb8df08f284f9357501d00a0c11933599447436423"
         }
       },
-      "remaining": "Physical loss while the later rhino still has no target after the live handoff, loss after an intervening world mutation while the first READY is pending, and integrated cadence still need qualification. The original campaign payload for the Float32 rejection was never captured."
+      "remaining": "The final absence draw and disposal after the recovered Retreat, physical loss while the later rhino is still waiting and has no proposal after a terrain commit, and integrated cadence still need qualification. The original campaign payload for the Float32 rejection was never captured."
     },
     "day38Handoff": {
       "scope": "Sabana 712, a planned wave of 16 and one later warthog. The center remains operational. The two public saves were captured with the last first-wave retreat running and with the next plan pending after all bodies had left. NVIDIA used Continue and the ordinary native profile for both.",
