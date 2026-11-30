@@ -999,6 +999,8 @@ En la primera pasada de Volcanes 712 desde el selector, Draw presentó el segund
 
 La repetición de Volcanes en NVIDIA confirmó el cierre del temporizador al aplicar la publicación 8000, con el Route26 del ticket 58 y el Strike27 del 60 sobre el mismo cuerpo. La misma partida completó las cinco noches con cinco contrataciones pagadas, una entrega, 14 impactos únicos y 33 primeros envíos nativos de las bestias a edad cero. El paquete 6978 presentó la ruina con el Retreat del rinoceronte en el cuerpo 10. Draw presentó la ausencia en el 6985 y drenó en el 6991, con la misma época de autoridad y cero activaciones de Recovery. Queda abierta la validación de cadencia C4. [Recibo continuo de Volcanes](performance/native-volcanes-selector-strike-adoption-20261130.json).
 
+En las ventanas instrumentadas de Volcanes, Draw presentó 706 paquetes ordinarios y acusó la obsolescencia de otros 22. Los tres admitidos con mayor espera antes de su primer dibujo tardaron entre 7,06 y 8,62 s. Desde el primer veto, el tiempo hasta alcanzar el reloj exigido por cada paquete, estimado a velocidad 1×, quedó a entre 14,5 y 40,7 ms del tiempo observado. La espera de recursos de esos tres paquetes fue inferior a 0,06 ms. Las marcas capturan la liquidación de cada paquete y omiten los dibujos repetidos durante la espera. [Corte del reloj y alcance](performance/native-volcanes-selector-strike-adoption-20261130.json).
+
 Avance de f-R4: [identidad de recursos ligada al commit nativo](f-r4-resource-boundary-20261113.md).
 Los paquetes que llegan tarde, los command buffers antiguos y los envíos directos
 no pueden adoptar la época nueva por su momento de recepción. En Desierto 983 se

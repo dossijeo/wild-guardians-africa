@@ -85,6 +85,19 @@
     ],
     "centerRuin": { "ticket": 191, "frame": 6978, "elapsed": 2776.255705586895, "retreatActor": 19, "retreatBody": 10, "retreatAge": 0.8699999451637268 },
     "terminal": { "result": "defeat", "centerHp": 0, "elapsed": 2786.5557055869326, "draws": 1, "authorityEpochs": 1, "recoveryTriggers": 0, "watchdogsSettledAfterStrikeAdoption": 5, "gpuDrainFrame": 6991 },
+    "instrumentedSettlementWindows": {
+      "scope": "Ordinary frame transport and the first presentation or rejection of each sampled packet. Replayed draws are outside this series.",
+      "packets": 728,
+      "presented": 706,
+      "obsoleteAcknowledged": 22,
+      "distinctClockVetoes": 71,
+      "longestAdmittedToPresent": [
+        { "sequence": 5514, "ticket": 166, "admittedToPresentMs": 8623.570, "firstVetoToPresentMs": 8608.820, "projectedWaitAtOneXMs": 8568.186, "resourceWaitMs": 0.040 },
+        { "sequence": 1368, "ticket": 62, "admittedToPresentMs": 7753.815, "firstVetoToPresentMs": 7743.515, "projectedWaitAtOneXMs": 7722.461, "resourceWaitMs": 0.045 },
+        { "sequence": 6975, "ticket": 190, "admittedToPresentMs": 7060.100, "firstVetoToPresentMs": 7046.475, "projectedWaitAtOneXMs": 7032.004, "resourceWaitMs": 0.055 }
+      ],
+      "projection": "At the first clock veto, subtract the displayed estimate before the mutation floor from the clock required by the pending packet and convert logical seconds to milliseconds at rate 1. This accounts for the observed wait within 14.5 to 40.7 ms in these three cuts. The receipt contains no every-RAF series for these waits."
+    },
     "scope": "Functional qualification of the uninterrupted campaign and drain. C4 cadence remains open.",
     "evidenceSha256": {
       "native-volcanes-menu-712-paid-millet-campaign-selector-native-7cf3ad6-20261130-extended.json": "d730ac4e78fbd5386cbc180c34a3929b829579bc7238ed2f2764dd9f101b3fed"
