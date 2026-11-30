@@ -112,12 +112,12 @@ test('shared ruin proves the exact pending retreats separately from acquired Dra
  const control=createNativeRouteControl({authorityEpoch:'authority-a',initialTime:10,initialSequence:4,initialNativeSession:1,
   pendingAnimalCropCohort:{version:2,at:10,requests:pendingRetreats}});
  control.acceptClock(clock(1,10,{intentSequence:4}));
- assert.equal(control.centerRuinPendingRetreatsCurrent(source),true);
+ assert.equal(control.centerRuinStationaryMembersCurrent(source),true);
  for(const changed of [undefined,pendingRetreats.slice(1),[{...pendingRetreats[0],phase:5},pendingRetreats[1]],
   [{...pendingRetreats[0],targetZ:120},pendingRetreats[1]],[...pendingRetreats,pending(10,5,3)]]){
    const other=centerSource({...input,pendingRetreats:changed});
    assert.equal(sameCenter(source,other),false);
-   assert.equal(control.centerRuinPendingRetreatsCurrent(other),false);
+   assert.equal(control.centerRuinStationaryMembersCurrent(other),false);
  }
 });
 test('a live crop wave publishes its complete ordered census before the clock covers it',()=>{

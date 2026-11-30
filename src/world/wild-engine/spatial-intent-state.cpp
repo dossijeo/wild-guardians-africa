@@ -529,6 +529,7 @@ struct PendingBarrierProposal {
       std::shared_ptr<const NativeAnimalRouteBinding> binding;
       std::shared_ptr<const NativeAnimalRouteRequest> pending;
       std::shared_ptr<const NativeAnimalStrike> strike;
+      std::optional<std::array<double,13>> finishedStrike;
     };
     uint64_t actor,body,slot,generation,assignment,routeTicket;
     double end;
@@ -2184,15 +2185,33 @@ static const RouteSlot* centerRuinHomeRoute(const IntentState& s,const PendingBa
 }
 static bool animalRouteRequestCurrent(const IntentState&,const ActiveIntent&,bool);
 static bool committedWaveStrikeLostCenter(const IntentState&,const ActiveIntent&,const NativeAnimalRouteRequest&);
+static std::optional<std::array<double,13>> centerRuinFinishedStrike(const IntentState& s,uint64_t actor,uint64_t body,uint64_t center){
+  const auto* finished=finishedAnimalStrikeFor(s,actor);
+  SpatialBodyView position;
+  if(!finished||finished->session!=s.session||finished->actor!=actor||finished->body!=body||
+     finished->target!=center||finished->center!=center||finished->covered||finished->flightHome||
+     finished->at>s.clockThrough||s.reservedBodies.count(body)||!spatialReadBody(body,position)||
+     position.kind!=1||position.flags!=1||position.x!=finished->x||position.z!=finished->z||position.r!=finished->radius)
+    return std::nullopt;
+  return std::array<double,13>{double(s.session),double(actor),double(body),double(center),double(finished->target),
+    double(finished->attack),double(finished->ticket),finished->x,finished->z,finished->radius,finished->phase,finished->yaw,finished->at};
+}
 static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierProposal::CenterCollapse& c){
   const size_t count=c.wave.size();
-  if(!count||count!=s.liveAnimalWaveBodies.size()||count!=s.activeIntents.size()||
+  if(!count||count!=s.liveAnimalWaveBodies.size()||
      count!=size_t(spatial_body_count())||!s.gates.empty())return false;
-  size_t acquired=0,reserved=0;
+  size_t acquired=0,reserved=0,active=0;
   for(const auto& member:c.wave){
     const auto owner=s.liveAnimalWaveBodies.find(member.actor);
     const auto found=s.activeIntents.find(member.actor);
-    if(owner==s.liveAnimalWaveBodies.end()||owner->second!=member.body||found==s.activeIntents.end())return false;
+    if(owner==s.liveAnimalWaveBodies.end()||owner->second!=member.body)return false;
+    if(member.finishedStrike){
+      if(found!=s.activeIntents.end()||centerRuinFinishedStrike(s,member.actor,member.body,c.waveCenter)!=member.finishedStrike)
+        return false;
+      continue;
+    }
+    if(found==s.activeIntents.end())return false;
+    active++;
     const auto& intent=found->second;
     if(intent.slot!=member.slot||intent.generation!=member.generation)return false;
     if(member.strike){
@@ -2225,7 +2244,7 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
        !member.binding||route.animalRouteBinding!=member.binding||!member.binding->source||
        member.binding->source->target)return false;
   }
-  return acquired!=0&&reserved==s.reservedBodies.size();
+  return acquired!=0&&reserved==s.reservedBodies.size()&&active==s.activeIntents.size();
 }
 static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::CenterCollapse& c){
   if(s.gateMotionProposal.pending||!s.executionEnabled||s.clockPaused||!s.causalClock)return false;
@@ -2318,7 +2337,12 @@ int stageCenterRuinWave(const SpatialWorldProposalInput& input,const SpatialStat
   PendingBarrierProposal::CenterCollapse c{};c.end=end;c.waveCenter=uint64_t(center);
   for(const auto& [actor,body]:s.liveAnimalWaveBodies){
     const auto it=s.activeIntents.find(actor);
-    if(it==s.activeIntents.end())return -2;
+    if(it==s.activeIntents.end()){
+      const auto finished=centerRuinFinishedStrike(s,actor,body,c.waveCenter);
+      if(!finished)return -2;
+      c.wave.push_back({actor,body,0,0,nullptr,nullptr,nullptr,finished});
+      continue;
+    }
     const auto& intent=it->second;
     if(intent.animalStrike){
       c.wave.push_back({actor,body,intent.slot,intent.generation,nullptr,nullptr,intent.animalStrike});
@@ -2357,7 +2381,7 @@ int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalI
   };
   if(!c.wave.empty()){
     for(const auto& member:c.wave){
-      if(member.pending||member.strike)continue;
+      if(member.pending||member.strike||member.finishedStrike)continue;
       if(!checkAdvance(s.routeSlots[member.slot]))return -2;
     }
   }else if(!c.strike&&!checkAdvance(s.routeSlots[c.slot]))return -2;

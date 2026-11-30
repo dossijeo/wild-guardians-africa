@@ -1516,6 +1516,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   habilitada en el arnés y 135 HP, un recorrido determinista presentó la
   ruina en el cuadro 17 a t71,56 y confirmó ocho salidas. Otro orden
   de preparación aún se detuvo antes de READY por el censo de programas.
+  El censo reconoce ahora el cuerpo de un golpe que termina un subpaso
+  antes de la ruina. Un avance agrupado publica su resolución antes de
+  preparar el cuadro de ruina. Con el comienzo acompasado por el arnés,
+  NVIDIA dibujó las cuatro mallas del cuerpo inmóvil en el cuadro 151.
+  Retreat debutó en el cuadro 193 con el mismo cuerpo, pose y fase de
+  origen. Draw drenó sin errores. Queda pendiente el orden en que todos los cuerpos
+  están quietos y el primer Retreat aún espera GO al vencer el centro.
   El contraste físico de arranque con 453 HP se detiene antes de la ruina.
   El primer Route26 espera 5,41 s la publicación 9, prepara el rig en
   3,94 s y agota el plazo durante la admisión de pipelines. Al empezar

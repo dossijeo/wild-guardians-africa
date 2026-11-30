@@ -16,15 +16,20 @@ export function centerSource(s){
   route=copyNativeAnimalCropAttestation(s[field],field==='strike'?27:26);
  const peers=s.retreatPeers,wave=peers!==undefined,strikePeers=s.strikePeers;
  const pending=s.pendingRetreats;
+ const finished=s.finishedStrikes;
  if(wave&&(!boundary||!previous||!Array.isArray(peers)||peers.length>63||field==='approach'||s.home!==undefined||
     s.refuge!==undefined||s.retainedGateIds!==undefined))throw Error('Invalid center removal retreat cohort');
  if(strikePeers!==undefined&&(!wave||!Array.isArray(strikePeers)||!strikePeers.length||strikePeers.length+peers.length>63))
    throw Error('Invalid center removal strike cohort');
  if(pending!==undefined&&(!wave||!Array.isArray(pending)||!pending.length||pending.length+peers.length+(strikePeers?.length??0)>63))
    throw Error('Invalid center removal pending retreat cohort');
+ if(finished!==undefined&&(!wave||!Array.isArray(finished)||!finished.length||finished.length+(pending?.length??0)+peers.length+(strikePeers?.length??0)>63))
+   throw Error('Invalid center removal finished strike cohort');
  const retreats=wave&&Object.freeze(peers.map(peer=>copyNativeAnimalCropAttestation(peer,26)));
  const strikes=strikePeers===undefined?null:Object.freeze(strikePeers.map(peer=>copyNativeAnimalCropAttestation(peer,27)));
  const requests=pending===undefined?null:Object.freeze(pending.map(copyPendingAnimalCrop));
+ const terminal=finished===undefined?null:Object.freeze(finished.map(value=>Object.freeze({
+   proof:copyNativeAnimalCropAttestation(value?.proof,27),at:value?.at})));
  const gateIds=s.retainedGateIds;
  const retained=gateIds!==undefined;
  if(retained&&(!Array.isArray(gateIds)||!gateIds.length||gateIds.length>1024||
@@ -61,10 +66,10 @@ export function centerSource(s){
       owners.some(owner=>owner.assignmentSequence>s.intent||
         !(sameNativeWorldBoundary(owner.reference.worldBoundary,previous)||precedes(owner.reference.worldBoundary,previous))))
      throw Error('Invalid center removal wave owner');
+   const actors=new Set(owners.map(owner=>owner.reference.actorId));
+   const bodies=new Set(owners.map(owner=>owner.reference.bodyId));
+   const sequences=new Set(owners.map(owner=>owner.assignmentSequence));
    if(requests){
-     const actors=new Set(owners.map(owner=>owner.reference.actorId));
-     const bodies=new Set(owners.map(owner=>owner.reference.bodyId));
-     const sequences=new Set(owners.map(owner=>owner.assignmentSequence));
      for(const [i,request] of requests.entries()){
        if(request.purpose!=='retreat'||request.authorityEpoch!==boundary.authorityEpoch||request.nativeSession!==boundary.nativeSession||
           request.requestSequence>s.intent||(i>0&&request.actorId<=requests[i-1].actorId)||
@@ -72,6 +77,16 @@ export function centerSource(s){
          throw Error('Invalid center removal pending retreat owner');
        actors.add(request.actorId);bodies.add(request.bodyId);sequences.add(request.requestSequence);
      }
+   }
+   const attacks=new Set(swings.map(owner=>owner.attackId));
+   for(const [i,{proof,at}] of (terminal??[]).entries()){
+     const {reference:r,assignmentSequence,attackId}=proof;
+     if(r.purpose!=='center'||'structure-'+r.targetId!==s.center||r.targetId!==r.centerId||
+        !Number.isFinite(at)||at<r.endTime||at>boundary.effectiveTime||assignmentSequence>=s.intent||
+        !(sameNativeWorldBoundary(r.worldBoundary,previous)||precedes(r.worldBoundary,previous))||
+        (i>0&&r.actorId<=terminal[i-1].proof.reference.actorId)||actors.has(r.actorId)||bodies.has(r.bodyId)||
+        sequences.has(assignmentSequence)||attacks.has(attackId))throw Error('Invalid center removal finished strike owner');
+     actors.add(r.actorId);bodies.add(r.bodyId);sequences.add(assignmentSequence);attacks.add(attackId);
    }
  }
  if(!boundary||!previous||!precedes(previous,boundary)||
@@ -81,7 +96,7 @@ export function centerSource(s){
    !/^structure-[1-9]\d*$/.test(s.center)||!nat(s.polygon)||!s.polygon||
    !Number.isFinite(s.end)||s.end<=boundary.effectiveTime||s.end>boundary.effectiveTime+.020000001||
    !wave&&field!=='approach'&&s.end>=route.reference.endTime)throw Error('Invalid center removal source');
- return Object.freeze({boundary,previous,[field]:route,...(wave?{retreatPeers:retreats}:{}),...(strikes?{strikePeers:strikes}:{}),...(requests?{pendingRetreats:requests}:{}),...(home?{home}:{}),...(refuge?{refuge}:{}),...(retained?{retainedGateIds:Object.freeze([...gateIds])}:{}),initialClock:s.initialClock,intent:s.intent,
+ return Object.freeze({boundary,previous,[field]:route,...(wave?{retreatPeers:retreats}:{}),...(strikes?{strikePeers:strikes}:{}),...(requests?{pendingRetreats:requests}:{}),...(terminal?{finishedStrikes:terminal}:{}),...(home?{home}:{}),...(refuge?{refuge}:{}),...(retained?{retainedGateIds:Object.freeze([...gateIds])}:{}),initialClock:s.initialClock,intent:s.intent,
    center:s.center,polygon:s.polygon,end:s.end,revisions:copyArray(s.revisions,3,nat),
    footprint:copyArray(s.footprint,48,x=>Number.isFinite(x)&&x===Math.fround(x))});
 }

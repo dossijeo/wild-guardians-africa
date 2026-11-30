@@ -1382,10 +1382,11 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
   }
   function requireCenterRuinClocks(packet,bindings,ruin,{committing=false}={}){
     if(ruin?.retreatPeers){
-      if(!routeControl.centerRuinPendingRetreatsCurrent(ruin))throw Error('Center ruin lacks its exact pending retreat census');
+      if(!routeControl.centerRuinStationaryMembersCurrent(ruin))throw Error('Center ruin lacks its exact stationary wave census');
       const owners=centerRuinAnimalOwners(ruin);
       const revoked=new Set(centerRuinClockRevocations(ruin).map(owner=>owner.reference.actorId));
       const source=active?.admittedClockBindings.filter(binding=>binding.nativeAnimalCrop&&
+        !ruin.finishedStrikes?.some(row=>binding.motionRecord?.matchesCenterRuinPriorStrike?.(row))&&
         (!binding.motionRecord?.completedCohortRetreatAt?.(ruin.boundary.effectiveTime)||
           owners.some(owner=>owner.reference.actorId===binding.nativeAnimalCrop.actorId)))??[];
       const retained=source.filter(binding=>!revoked.has(binding.nativeAnimalCrop.actorId));
@@ -2284,7 +2285,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 !sameNativeWorldBoundary(pending.preparedWorldBoundary,message.preparedWorldBoundary))return false;
              const ruin=message.preparedCenterRuin;
              if(ruin?.retreatPeers&&sameCenter(ruin,pending.metadata.preparedCenterRuin)&&
-                binding.motionRecord?.completedCohortRetreatAt?.(message.effectiveTime))
+                (binding.motionRecord?.completedCohortRetreatAt?.(message.effectiveTime)||
+                 ruin.finishedStrikes?.some(row=>binding.motionRecord?.matchesCenterRuinPriorStrike?.(row))))
                return !quiescenceBindings().some(b=>b.nativeAnimalCrop?.actorId===binding.nativeAnimalCrop.actorId);
              if(!cropTemplate||
                 !sameNativeAnimalCropReference(pending.metadata.nativeAnimalCropTemplate,cropTemplate)||

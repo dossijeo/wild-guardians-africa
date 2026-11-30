@@ -152,6 +152,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   let nativeIntentControl=null;
   let nativeResourcePreparation=null;
   let pendingNativeWorldResources=[];
+  let publishedElapsed=game.elapsed;
   let cropWaveSubmissionLoss=null;
   let nativeBodies=null,nativeProduction=null,nativeBirthRevision=null,nativeBirthsPending=false,gateBindings=null;
   let repairFlightProposal=null;
@@ -1149,7 +1150,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       // Cold readmission can leave a worker planning notice for the next tick.
       // Freeze the removal only after applying changes from the current cut.
       planner.flushTaskEvents();
-      draft=planner.prepareNativeCenterRuin(center,end,{wave});
+      draft=planner.prepareNativeCenterRuin(center,end,{wave,publishedThrough:publishedElapsed});
+      // Expose a completed strike before Surface records its stationary body.
+      if(draft.priorStrikePublication)return draft.priorStrikePublication;
       const {resources}=draft,source=resources.nativeCenterRuin;
       const confirmCenterRuin=wave&&centerRuinAnimalOwners(source).some(owner=>owner.reference.endTime>source.end);
       owner.uncommitted={at,worldBoundary:source.previous,source};
@@ -2901,7 +2904,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const batchInvalidation=motionTrace&&(events.length>0||!motionTrace.continuous||!motionTrace.timed||peerGap||topologyChanged);
     const motionInvalidation=batchInvalidation?{actorId:motionTrace.actorId,...motionTrace.start,reason:events.length?'simulation-event':!motionTrace.continuous?'unobserved-motion':!motionTrace.timed?'untimed-motion':peerGap?'peer-motion-unknown':'topology-changed',eventTypes:events.map(e=>e.type),actorRelated:events.some(e=>[e.actorId,e.targetId,e.workerId,e.animalId].includes(motionTrace.actorId)),topologyChanged:!!topologyChanged}:invalidated?{actorId:previousTrackedActor.id,at:game.elapsed,x:previousTrackedActor.x,z:previousTrackedActor.z,reason:command.kind}:null;
     if(worldMotionTrace&&terrainGeneration!==reportedTerrainGeneration)worldMotionTrace.terrainChanged=true;
-    sequence=command.sequence;const emitted=events,emittedSettlements=settlements;events=[];settlements=[];const lifecycle=presentationJournal.drain();
+    sequence=command.sequence;publishedElapsed=game.elapsed;const emitted=events,emittedSettlements=settlements;events=[];settlements=[];const lifecycle=presentationJournal.drain();
     const resident=residency(),presentationWorkerHeadings=presentationHeadings?.capture(game);let pausedPoses;
     // Only authority can certify that skipping future paused ticks removes no work.
     // Remain conservative when a physics registry or a navigation service exists.

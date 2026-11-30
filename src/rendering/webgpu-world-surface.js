@@ -2,7 +2,7 @@ import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/na
 import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,matchesCenterRuinCommit,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeRuinMotors,copyPendingFlightRecovery,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies} from '../world/native-worker-route-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
-import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
 import {savedNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
@@ -226,6 +226,11 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    if(nativeShieldProposal&&(barrierTemplate||stopTemplate||messages.length||!retainsNativeAssignments&&!nativeShieldProposal.nativeShieldCropStop))throw Error('Native shield requires its retained geometry-only proposal');
    if(nativeCenterRuin&&(nativeShieldProposal||barrierTemplate||stopTemplate||messages.length||!retainsNativeAssignments||
       !sameNativeWorldBoundary(nativeCenterRuin.boundary,proposedWorldBoundary)))throw Error('Native center ruin requires its own geometry-only proposal');
+   if(nativeCenterRuin?.finishedStrikes?.some(row=>{
+      const actorId=row.proof.reference.actorId;
+      return !nativeCenterRuinPriorStrikeMatches(state,row)||!roster?.get('animal-'+actorId)?.root.visible||
+        !!roster.nativeCropReference(actorId);
+   }))throw Error('Native center ruin lacks its stationary strike bodies');
    if(stopTemplate&&messages.length)throw Error('Native moving stop cannot prepare terrain geometry');
    if(stopEffects?.gateEffects.rows.length&&!stopEffects?.routeEffects.rows.length)throw Error('Native stop requires a coordinated terrain/body/motor batch');
    const routesRetainable=()=>{const status=workers?.status();return !status?.nativePreparing&&(!status?.native||retainsNativeAssignments||!!stopEffects?.routeEffects.rows.length);};
@@ -957,7 +962,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
           // A retained strike can outlast the center and its target lease.
           const programs=members.filter(({ref})=>ref.purpose==='center');
           if(cropWave.pending.some(ref=>ref.purpose==='center')||
-             cropWave.finished.some(row=>row.proof.reference.purpose==='center'&&!nativeCenterRuinCompletedStrikeMatches(state,row))||
+             cropWave.finished.some(row=>row.proof.reference.purpose==='center'&&
+               !nativeCenterRuinCompletedStrikeMatches(state,row)&&!nativeCenterRuinPriorStrikeMatches(state,row))||
              programs.some(({execution,ref})=>ref.kind!==27||!nativeAnimalCropPublicationMatches(state,execution.binding)))return false;
         }
       }

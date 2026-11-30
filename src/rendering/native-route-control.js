@@ -454,6 +454,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           finished?.retiredSequence===revoked.revokedSequence&&finished.retiredAt===at&&
           matchesCenterRuinProof(revoked,proof);
       },
+      matchesCenterRuinPriorStrike({proof,at}){
+        const finished=finishedCohortCrops.get(r.actorId),revoked=actor.revoked;
+        return r.kind===27&&this.isRevoked()&&actor.closed&&!actors.has(r.actorId)&&
+          finished?.retiredSequence===revoked.revokedSequence&&finished.retiredAt===at&&matchesCenterRuinProof(revoked,proof);
+      },
       isRevoked(){
         const record=actor?.revoked,proof=record?.cropBinding;
         if(closed||clock?.nativeSession!==r.worldBoundary.nativeSession||r.worldBoundary.authorityEpoch!==authorityEpoch||
@@ -1380,18 +1385,29 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       return !closed&&clock?.intentSequence===proof.retiredSequence&&sequence===proof.retiredSequence&&
         !actors.has(actor)&&!active.has(actor)&&sameNativeHomeArrivalAttestation(retiredRefuge,proof);
     },
-    centerRuinPendingRetreatsCurrent(ruin){
+    centerRuinStationaryMembersCurrent(ruin){
       if(closed||!clock||liveWaveWaiting.size)return false;
       const expected=new Map((ruin.pendingRetreats??[]).map(request=>[request.actorId,request]));
+      const finished=new Map((ruin.finishedStrikes??[]).map(row=>[row.proof.reference.actorId,row]));
       for(const [id,body] of cropCohortBodies){
         const actor=actors.get(id);
+        const retired=finishedCohortCrops.get(id);
+        // A typed request supersedes the stationary receipt in the census.
+        if(retired?.retiredAt<=ruin.boundary.effectiveTime&&(!actor||actor.state===5&&retired.retiredSequence===undefined)){
+          const row=finished.get(id),proof=row?.proof;
+          if(!proof||actor?.current||actor?.cropRequest||active.has(id)||body!==proof.reference.bodyId||retired.retiredAt!==row.at||
+             retired.retiredSequence>ruin.intent||retired.assignmentSequence!==proof.assignmentSequence||retired.attackId!==proof.attackId||
+             !sameNativeAnimalCropReference(retired.reference,proof.reference)||
+             !sameNativeAnimalCropReference(retired.preparedReference,proof.preparedReference))return false;
+          finished.delete(id);
+        }
         if(actor?.state!==6||actor.closed||!actor.cropRequest)continue;
         const request=expected.get(id);
         if(!request||actor.current||active.has(id)||request.bodyId!==body||
            actor.latestSequence!==request.requestSequence||JSON.stringify(request)!==JSON.stringify(copyPendingAnimalCrop(actor.cropRequest)))return false;
         expected.delete(id);
       }
-      return expected.size===0;
+      return expected.size===0&&finished.size===0;
     },
     installRecoveredRefuge(value,boundary,workerProof=null){
       const proof=copyNativeHomeArrivalAttestation(value),r=proof.reference;

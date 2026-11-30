@@ -333,9 +333,15 @@ for(const [name,scenario] of [
   ['the ruin packet completes a strike and retains its body in the same substep','same-step'],
   ['the ruin packet rejects a live clock for a strike completing in the same substep','same-step-clock'],
   ['terminal Draw recovery keeps the body after the strike completes in the ruin substep','same-step-recover'],
+  ['the ruin packet retains the stationary body of an earlier finished strike','prior-present'],
+  ['a batched advance publishes its earlier finished strike before preparing the ruin','prior-batched'],
+  ['terminal Draw recovery keeps an earlier finished strike in the committed ruin','prior-recover'],
+  ['the ruin packet rejects an earlier finished strike at a different time','prior-forged'],
 ])test(name,async t=>{
   const omitStrike=scenario==='omit',recovering=scenario.endsWith('recover'),withheld=scenario==='withheld';
   const finishesAtRuin=scenario.startsWith('same-step'),extraClock=scenario==='same-step-clock';
+  const priorStrike=scenario.startsWith('prior-'),stationaryStrike=finishesAtRuin||priorStrike;
+  const forgedStrike=scenario==='prior-forged',batchStrike=scenario==='prior-batched';
   const disk=gunzipSync(read('tests/fixtures/sabana712-d6-center-overlapping-strikes.json.gz')).toString();
   const state=deserialize(disk);
   const hitter=state.raid.animals.find(animal=>animal.id==='animal-69');
@@ -344,24 +350,33 @@ for(const [name,scenario] of [
   hitter.attackRemaining=.14;
   striker.animation='Weapon_Combo';
   striker.attackDuration=ANIMAL_ACTIONS.animals[striker.species].clips[striker.animation].duration;
-  striker.attackRemaining=finishesAtRuin?3.331:withheld?3.351:striker.attackDuration-.02;
+  striker.attackRemaining=priorStrike?3.311:finishesAtRuin?3.331:withheld?3.351:striker.attackDuration-.02;
   const options=savedNativeAuthorityOptions(disk);
   let readyRuin,draw,channel,recoveredFrame,heldFrame,heldTickChecked=false;
   const run=await nativeProductionAuthority(state,{...options,drawCropCohort:true,onPrepare(record){
     if(omitStrike&&record.kind==='center-ruin')record.omitClock='strike-peer';
     if(extraClock&&record.kind==='center-ruin')record.includeCompletedStrike=true;
+    if(forgedStrike&&record.kind==='center-ruin'){
+      const source=record.resources.nativeCenterRuin;
+      record.preparedCenterRuin={...source,finishedStrikes:source.finishedStrikes.map(row=>({...row,at:row.at-.005}))};
+    }
   },onReady(record){
     if((recovering||withheld)&&record.kind==='center-ruin')readyRuin=record;
   }});
   const events=[],departures=[];
   let game=state,frame=null,source=null;
+  let catchupSeconds=null,priorPublication=null;
   const firstStrike=()=>run.records.find(record=>record.acquiredReference?.kind===27&&record.acquiredReference.actorId===68);
   try{
     await untilProduction(run,()=>run.records.filter(record=>record.acquiredReference?.kind===27).length===2);
     for(let i=0;i<750&&game.raid;i++){
       const waitingForMiss=!events.some(event=>event.type==='AnimalLogicalMiss'&&event.attackId===striker.attackId);
-      const pending=run.command({kind:'advance',seconds:waitingForMiss ? .02 : .10,steps:waitingForMiss?1:2,nightFastForward:false});
-      if((omitStrike||extraClock)&&pending instanceof Promise){
+      const singleStep=waitingForMiss||priorStrike&&!frame;
+      const crossesBoth=batchStrike&&!priorPublication&&game.elapsed>=215.38;
+      const seconds=catchupSeconds??(singleStep&&!crossesBoth?.02:.10);
+      catchupSeconds=null;
+      const pending=run.command({kind:'advance',seconds,steps:singleStep?1:2,nightFastForward:false});
+      if((omitStrike||extraClock||forgedStrike)&&pending instanceof Promise){
         let settled=false;
         void pending.finally(()=>{settled=true;}).catch(()=>{});
         await untilProduction(run,()=>settled||run.errors.length>0,{publish:false});
@@ -382,6 +397,18 @@ for(const [name,scenario] of [
       game=JSON.parse(result.snapshot);
       events.push(...result.events);
       departures.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
+      if(crossesBoth){
+        const cut=result.centerMotionPublication;
+        assert.equal(cut.kind,27);
+        assert.equal(cut.actorId,68);
+        assert.equal(result.stepsExecuted,0);
+        assert(cut.remainingSeconds>0&&cut.remainingSeconds<seconds);
+        assert(result.events.some(event=>event.type==='AnimalLogicalMiss'&&event.attackId===striker.attackId));
+        assert.equal(game.structures[0].status,'collapsing');
+        assert(!run.records.some(record=>record.kind==='center-ruin'));
+        priorPublication=result.elapsed;
+        catchupSeconds=cut.remainingSeconds;
+      }
       if(result.events.some(event=>event.type==='StructureHit'))await withDraw(run,run.drawCropCohort());
       if(withheld&&result.events.some(event=>event.type==='StructureRuined')){
         assert(readyRuin);
@@ -434,7 +461,7 @@ for(const [name,scenario] of [
         const retained=centerRuinAnimalOwners(committed).filter(owner=>!revoking.has(owner));
         const owners=route.members.map(({kind,actorId})=>[kind,actorId]).sort((a,b)=>a[1]-b[1]);
         assert.deepEqual(owners,retained.map(({reference:r})=>[r.kind,r.actorId]).sort((a,b)=>a[1]-b[1]));
-        assert.deepEqual(owners.filter(([kind])=>kind===27),finishesAtRuin?[]:[[27,68]]);
+        assert.deepEqual(owners.filter(([kind])=>kind===27),stationaryStrike?[]:[[27,68]]);
         assert(owners.some(([kind])=>kind===26));
         channel=new MessageChannel();
         draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
@@ -444,9 +471,9 @@ for(const [name,scenario] of [
         assert.deepEqual(recoveredWorkerRoute.cropWave.pending.map(({actorId,bodyId,requestSequence})=>[actorId,bodyId,requestSequence]),
           (committed.pendingRetreats??[]).map(({actorId,bodyId,requestSequence})=>[actorId,bodyId,requestSequence]));
         assert.deepEqual(recoveredWorkerRoute.cropWave.finished.map(({proof,at})=>[proof.reference.actorId,proof.reference.bodyId,proof.attackId,at]),
-          finishesAtRuin?[[68,3,196,committed.end]]:[]);
-        const witness=await submitRecoveredWave(run,draw,hold,route,recoveredWorkerRoute,{omitActor:finishesAtRuin?undefined:68});
-        assert.equal(witness.frameSequence,finishesAtRuin?3:1);
+          priorStrike?[[68,3,196,committed.boundary.effectiveTime]]:finishesAtRuin?[[68,3,196,committed.end]]:[]);
+        const witness=await submitRecoveredWave(run,draw,hold,route,recoveredWorkerRoute,{omitActor:stationaryStrike?undefined:68});
+        assert.equal(witness.frameSequence,stationaryStrike?3:1);
         recoveredFrame=draw.host.inspect().nativeRouteFrame;
       }
       const removal=run.records.find(record=>record.kind==='center-ruin'&&record.committed);
@@ -455,7 +482,11 @@ for(const [name,scenario] of [
         source=removal.resources.nativeCenterRuin;
         const proof=firstStrike().cropBinding,ref=proof.reference;
         const owners=centerRuinAnimalOwners(source);
-        assert.deepEqual(owners.find(owner=>owner.reference.kind===27),proof);
+        if(priorStrike){
+          assert.deepEqual(source.finishedStrikes,[{proof,at:source.boundary.effectiveTime}]);
+          assert(!owners.some(owner=>owner.reference.actorId===68));
+          assert.throws(()=>centerSource({...source,finishedStrikes:[{proof,at:source.end}]}),/Invalid center removal finished strike owner/);
+        }else assert.deepEqual(owners.find(owner=>owner.reference.kind===27),proof);
         assert(owners.some(owner=>owner.reference.kind===26));
         assert.deepEqual(centerRuinRetirements(source).filter(owner=>owner.reference.kind===27),[]);
         assert.deepEqual(centerRuinStrikeCompletions(source),finishesAtRuin?[proof]:[]);
@@ -465,16 +496,16 @@ for(const [name,scenario] of [
         assert.deepEqual(frame.worldBoundary,removal.commit.worldBoundary);
         assert.equal(frame.clockElapsed,source.end);
         const row=frame.bindings.find(binding=>binding.nativeAnimalCrop?.kind===27);
-        if(finishesAtRuin)assert.equal(row,undefined);
+        if(stationaryStrike)assert.equal(row,undefined);
         else{
           assert.deepEqual(row.nativeAnimalCrop,recovering?ref:proof.preparedReference);
           assert.equal(row.executionEpoch,ref.worldBoundary.effectiveTime);
           assert.equal(captureNativeRoutePickFrame(host.inspect()).getAnimalCropAge(row.nativeAnimalCrop),row.relativeTime);
         }
         const active=game.raid.animals.find(animal=>animal.id===striker.id);
-        assert((finishesAtRuin?['walking','retreating']:['attacking']).includes(active.status));
+        assert((stationaryStrike?['walking','retreating']:['attacking']).includes(active.status));
         assert.deepEqual([active.attackId,active.hitsRemaining,active.x,active.z,active.heading,active.motionPhase],
-          [striker.attackId,striker.hitsRemaining-Number(finishesAtRuin),ref.x,ref.z,ref.yaw,ref.phase]);
+          [striker.attackId,striker.hitsRemaining-Number(stationaryStrike),ref.x,ref.z,ref.yaw,ref.phase]);
       }
       if(heldAdvanceResult){
         game=JSON.parse(heldAdvanceResult.snapshot);
@@ -485,7 +516,7 @@ for(const [name,scenario] of [
       await run.present();
       assert.deepEqual(run.faults,[]);
     }
-    assert(!omitStrike&&!extraClock,'A ruin packet with the wrong strike clocks must fail');
+    assert(!omitStrike&&!extraClock&&!forgedStrike,'A ruin packet with the wrong strike evidence must fail');
     if(withheld)assert.equal(heldTickChecked,true);
     const ruins=events.filter(event=>event.type==='StructureRuined'),hits=events.filter(event=>event.type==='StructureHit');
     const resolution=events.filter(event=>event.attackId===striker.attackId&&event.type.startsWith('AnimalLogical'));
@@ -500,6 +531,10 @@ for(const [name,scenario] of [
     if(finishesAtRuin){
       assert.equal(miss.simulationTime,source.end);
       assert(events.indexOf(ruins[0])<events.indexOf(miss));
+    }else if(priorStrike){
+      assert.equal(miss.simulationTime,source.boundary.effectiveTime);
+      assert(events.indexOf(miss)<events.indexOf(ruins[0]));
+      if(batchStrike)assert.equal(priorPublication,miss.simulationTime);
     }else assert(miss.simulationTime>source.end);
     const retreat=run.records.find(record=>record.acquiredReference?.purpose==='retreat'&&record.acquiredReference.actorId===68);
     const ref=firstStrike().acquiredReference;
@@ -511,10 +546,10 @@ for(const [name,scenario] of [
     assert.deepEqual(draw?.errors??run.errors,[]);
     t.diagnostic(JSON.stringify({ruin:source.end,frame:frame.sequence,miss:miss.simulationTime,body:ref.bodyId,departures:departures.length}));
   }catch(error){
-    if(!omitStrike&&!extraClock)throw error;
-    assert.match(error.message,/Center ruin lacks its acquired wave retreat clocks/);
+    if(!omitStrike&&!extraClock&&!forgedStrike)throw error;
+    assert.match(error.message,forgedStrike?/Center ruin lacks its exact stationary wave census/:/Center ruin lacks its acquired wave retreat clocks/);
     const removal=run.records.find(record=>record.kind==='center-ruin');
-    assert.equal(centerRuinAnimalOwners(removal.resources.nativeCenterRuin).filter(owner=>owner.reference.kind===27).length,1);
+    assert.equal(centerRuinAnimalOwners(removal.resources.nativeCenterRuin).filter(owner=>owner.reference.kind===27).length,forgedStrike?0:1);
     assert.equal(removal.committed,false);
     assert.equal(game.structures[0].status,'collapsing');
     assert.equal(game.structures[0].hp,117);

@@ -2067,5 +2067,46 @@
       "early-native-from-birth-135-first-submit.json": "5f196c4b00369558cbb8cfd9867a3d0f99b65b87f04c03404dbab13018ef4051"
     }
   },
+  "stationaryStrikeBeforeSharedRuin": {
+    "scope": "Saved Sabana 712 center wave with original Game, WASM and Draw protocol. The second strike finishes one simulation substep before the center polygon is removed.",
+    "baseline": "The pre-READY census rejects the wave with Center ruin requires every acquired wave program. The finished strike has no active intent and its body is still resident.",
+    "contract": "The finished strike enters the world proposal as a stationary body with its exact native receipt and corresponding Game event. A batched advance publishes the finished strike before recording the ruin. Game requests the stationary body's Retreat after the ruin substep, from the same body, pose and phase.",
+    "deterministic": {
+      "selectedPasses": 12, "routeAndSurfacePasses": 20, "failures": 0, "attackId": 196, "bodyId": 3,
+      "missAt": 215.44000000001867, "ruinAt": 215.46000000001868, "departures": 5,
+      "terminalReplacement": true, "forgedTimeRejected": true, "batchedAdvanceRemainderPreserved": true
+    },
+    "wallClockControl": {
+      "adapter": "NVIDIA GeForce GTX 1660", "wallClockScale": 0.25, "simulationSubstepSeconds": 0.02,
+      "ruinFrame": 156, "worldTicket": 9, "submitsAt": 215.46000000001868,
+      "stationaryActor": 68, "visibleMeshes": 4, "stationaryActorBindings": 0,
+      "retreatRequestedAt": 215.4800000000187, "gpuErrors": 0,
+      "scope": "The live Draw certifies the exact ruin frame. The bounded follow-up stops at 221.44 while actor 68's Retreat is pending."
+    },
+    "pacedStartWithOrdinaryContinuation": {
+      "adapter": "NVIDIA GeForce GTX 1660", "initialWallClockScale": 0.25, "scaleWindowMs": 15000, "simulationSubstepSeconds": 0.02,
+      "ruinFrame": 151, "ruinTicket": 9, "ruinAt": 215.46000000001868,
+      "stationaryActor": 68, "bodyId": 3, "visibleMeshes": 4, "stationaryActorBindings": 0,
+      "retreatRequestedAt": 215.4800000000187, "firstRetreatSubmittedAt": 229.9600000000261,
+      "firstRetreatFrame": 193, "retreatTicket": 11, "retainedBodyPoseAndPhase": true,
+      "pausedAt": 230.04000000002614, "drained": true, "gpuErrors": 0, "pageErrors": 0
+    },
+    "unpacedCut": {
+      "at": 215.44000000001867, "centerStatus": "collapsing", "retreatReadyActor": 69,
+      "result": "The peer's prepared Retreat is aborted before acquisition and the wave reaches the ruin with stationary bodies only. The acquired program requirement rejects this distinct order before READY. The deterministic control reproduces the same error while retaining the peer's READY through the preceding strike resolution."
+    },
+    "evidenceSHA256": {
+      "ruin-prior-finished-strike-before.tap": "6115b44b9ab7ee230d0f406efb5688cad1deaced0a4a81f2e866e355df10172d",
+      "ruin-prior-final.tap": "7ded7199d4b91b703cb830e33cfe0c7b64b26048562942b2c880250bba978888",
+      "ruin-prior-batched.tap": "2a427d2b3cc80dee2d8125ff091cd87dece65518d6682f0065181c5b0126220b",
+      "ruin-prior-surface-control-final.tap": "f1b8eb7a5e100df980f0f2ad5fb36c1a57f6b5af0aeae141c8b5dc15bb2b90a7",
+      "ruin-no-acquired-retreat.tap": "5200a86ebc57b1e8df1feded57a06aa77ceef606223bc4100e1678e03f0568b5",
+      "ruin-prior-finished-strike-nvidia.json": "883d2ea7db698349bcee2ba6a749ea7072c2a9e29b04dbd56f61b86835c4b8c8",
+      "ruin-prior-finished-strike-paced-nvidia.json": "3ddd9b911882c9a5276cdd791c45fcda94c3d278feaae8f5726437568cf9c10a",
+      "ruin-prior-finished-strike-resume-nvidia.json": "37dcb58faa377d6b63549d696d29af22f5cfe9f44c8c880bb344eeb6cc2efd14",
+      "spatial-savanna.wasm": "8d163bd17c376b7142e329a56849d4bab5ce7235ef1dc765c30fe3bede3073f8",
+      "spatial-threaded.wasm": "a54e7a843ef1f8fb92790a080c63df3ec1095aa1cca60264dc32725a15cdbdbe"
+    }
+  },
   "remaining": "The qualified crop wave completes on NVIDIA from live birth, after public checkpoint reload including the sole surviving retreat, and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. Attribution of the earlier intermittent Strike27 rejection, other cuts without a restorable census, ordinary activation and integrated cadence qualification remain open."
 }

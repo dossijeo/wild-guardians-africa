@@ -7,6 +7,8 @@ const surfaceSource=readFileSync(new URL('../src/rendering/webgpu-world-surface.
 import * as stops from '../src/simulation/terrain-stop-reservation.js';
 import * as boundaries from '../src/world/native-world-boundary.js';
 import * as shieldCodec from '../src/world/native-shield-world.js';
+import * as centerRuinCodec from '../src/world/native-center-ruin-source.js';
+import {nativeCenterRuinPriorStrikeMatches} from '../src/simulation/raids.js';
 import {copyNativeGateMotionResources} from '../src/world/native-gate-motion-resources.js';
 import {assertNativeTerrainPresentationSupport} from '../src/rendering/native-terrain-presentation-support.js';
 import {createChunkPublicationCoordinator} from '../src/rendering/webgpu-chunk-publication.js';
@@ -28,7 +30,7 @@ function surface(f,{barrierTemplate,prepareNativeWallAdditions,shield=false,time
  const admission={...f.admission,prepareManyAndPublish(){throw Error('Unexpected eager publication');},prepareTicket:async()=>{compiled++;return {valid:()=>true};},completePreparation:async()=>{}};
  const coordinator=createChunkPublicationCoordinator({admission,onError:e=>errors.push(e)});
  const camera=new PerspectiveCamera(),agricultureVfx=shield&&createWebGpuAgricultureVfx({scene:f.scene,state:f.state,residency:f.residency,pipelineAdmission:admission,includeShield:true,onError:error=>errors.push(error)});
- const injected={...stops,...boundaries,...barrierCodec,...shieldCodec,spatialStructureBarriers,copyNativeGateMotionResources,assertNativeTerrainPresentationSupport,camera,agricultureVfx,
+ const injected={...stops,...boundaries,...barrierCodec,...shieldCodec,...centerRuinCodec,nativeCenterRuinPriorStrikeMatches,spatialStructureBarriers,copyNativeGateMotionResources,assertNativeTerrainPresentationSupport,camera,agricultureVfx,
   state:f.state,roster:null,workers:f.roster,scene:f.scene,residency:f.residency,terrainSupport:f.terrain,
   settlements:{prepareVillageTerrain:()=>[],prepareNativeGateMotors:()=>[],prepareNativeWallAdditions},crops:null,crates:null,
   chunkCoordinator:coordinator,pipelineAdmission:admission,renderer:{shadowMap:{}},sun:{shadow:{}},
