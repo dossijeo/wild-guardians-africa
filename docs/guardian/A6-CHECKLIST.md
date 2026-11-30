@@ -1584,6 +1584,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   16 golpes únicos, un fallo y la retirada de los ocho cuerpos.
   Draw confirmó su ausencia en el cuadro 403 y drenó sin errores.
   [Controles del relevo](performance/native-multi-animal-finished-strike-20261129.json).
+  La calificación privada de la oleada mixta del día 53 de Sabana712
+  aisló un rechazo de terreno en NVIDIA al preparar la ruta del animal 68.
+  El corte de celda en z=0 redondeaba al mismo instante que el inicio de
+  la ruta. La prueba dirigida conserva la hora y la pose de ambos extremos
+  en los dos sentidos, valida los tramos geométricos y empaqueta el corredor
+  para Draw. También rechaza tramos con un desplazamiento real sin tiempo
+  representable. La selección de soporte, roster, Surface y recuperación
+  pasó 43 pruebas. Sigue abierta la calificación de la oleada mixta completa.
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
   las siete salidas. El cuadro final 486 quedó sin enlaces y Draw drenó.

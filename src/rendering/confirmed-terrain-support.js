@@ -145,12 +145,21 @@ export function createConfirmedTerrainSupport({residency,biome,maxPieces=16384,m
    // coordinate and the exact native endpoints/times. Reusing it on both sides
    // avoids selecting the adjacent chunk after a rounded parameter round-trip.
    const points=unique.map(cut=>{const x=cut.x??(x0+(x1-x0)*cut.t),z=cut.z??(cut.sum===undefined?z0+(z1-z0)*cut.t:cut.sum-x);return {x,z,at:cut.t===0?t0:cut.t===1?t1:t0+(t1-t0)*cut.t};});
+   let start=points[0];
    for(let i=1;i<points.length;i++){
     if(++count>maxPieces)return false;const a=points[i-1],b=points[i],mx=(a.x+b.x)*.5,mz=(a.z+b.z)*.5,entry=entryAt(Math.floor((mx+24)/48),Math.floor((mz+24)/48)),from=sample(a.x,a.z,wade),to=sample(b.x,b.z,wade);
     if(!entry||!from||!to)return false;
     const y0=residency.surfaceInChunk(entry.cx,entry.cz,a.x,a.z),y1=residency.surfaceInChunk(entry.cx,entry.cz,b.x,b.z);
-    if(!Number.isFinite(y0)||!Number.isFinite(y1)||Math.abs(y0-from.ground)>heightTolerance||Math.abs(y1-to.ground)>heightTolerance||b.at<=a.at)return false;
+    if(!Number.isFinite(y0)||!Number.isFinite(y1)||Math.abs(y0-from.ground)>heightTolerance||Math.abs(y1-to.ground)>heightTolerance||b.at<a.at)return false;
     retainPoint(entry,a.x,a.z,y0);retainPoint(entry,b.x,b.z,y1);
+    if(b.at===a.at){
+     // Check both incident triangles even when no time exists between two
+     // cuts. Only coalesce coordinate roundoff with the same packed height.
+     const roundoff=Number.EPSILON*Math.max(1,Math.abs(x0),Math.abs(z0),Math.abs(x1),Math.abs(z1));
+     if(wade||Math.abs(start.x-b.x)>roundoff||Math.abs(start.z-b.z)>roundoff||
+        Math.fround(sample(start.x,start.z).height)!==Math.fround(to.height))return false;
+     continue;
+    }
     const water=wade&&waterAt(entry);if(wade&&!water)return false;
     const span=water&&workerWaterCut(water,a,b,y0,y1);
     if(water&&!span)return false;
@@ -167,7 +176,13 @@ export function createConfirmedTerrainSupport({residency,biome,maxPieces=16384,m
      if(++count>maxPieces||at<=a.at||at>=b.at)return false;
      out.push(Object.freeze({t0:a.at,t1:at,x0:a.x,z0:a.z,y0:from.height,x1:x,z1:z,y1:floor}),
       Object.freeze({t0:at,t1:b.at,x0:x,z0:z,y0:floor,x1:b.x,z1:b.z,y1:to.height}));
-    }else out.push(Object.freeze({t0:a.at,t1:b.at,x0:a.x,z0:a.z,y0:from.height,x1:b.x,z1:b.z,y1:to.height}));
+    }else{
+     const end=b.at===t1?points.at(-1):b;
+     const first=start===a?from:sample(start.x,start.z,wade),last=end===b?to:sample(end.x,end.z,wade);
+     if(!first||!last)return false;
+     out.push(Object.freeze({t0:start.at,t1:end.at,x0:start.x,z0:start.z,y0:first.height,x1:end.x,z1:end.z,y1:last.height}));
+    }
+    start=b;
    }return true;
   }
   for(const actor of trace.actors){if(wanted&&!wanted.has(actor?.actorId))continue;const physical=physicalIds.includes(actor?.actorId);if(typeof actor?.actorId!=='string'||!actor.actorId||ids.has(actor.actorId)||!physical&&actor.continuous!==true||actor.timed!==true||!Array.isArray(actor.segments)||actor.start?.at!==trace.start||actor.end?.at!==trace.end)return null;ids.add(actor.actorId);if(physical){for(const frame of trace.physicsPoseSamples.samples){const pose=frame.poses?.find(p=>p.actorId===actor.actorId),box=frame.bounds?.find(b=>b.actorId===actor.actorId);if(!pose||!box||!sample(pose.root[0],pose.root[2]))return null;const x0=Math.floor((box.minX+24)/48),x1=Math.floor((box.maxX+24)/48),z0=Math.floor((box.minZ+24)/48),z1=Math.floor((box.maxZ+24)/48);if(![x0,x1,z0,z1].every(Number.isSafeInteger)||(x1-x0+1)*(z1-z0+1)>maxPieces-count)return null;for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){if(++count>maxPieces||!entryAt(x,z))return null;}}actors.push(Object.freeze({actorId:actor.actorId,physical:true,segments:Object.freeze([])}));continue;}sourceSegments+=actor.segments.length;if(sourceSegments>sourceLimit)return null;let x=actor.start.x,z=actor.start.z,t=trace.start;const wade=!!waterSupport&&(nativeWorker||exactManifest&&actor.actorId.startsWith('worker-')),initial=sample(x,z,wade),segments=[];if(!initial)return null;

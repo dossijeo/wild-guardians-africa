@@ -8,10 +8,49 @@ import {createWebGpuTerrainResidency} from '../src/rendering/webgpu-terrain-resi
 import {createActorTerrainSampler} from '../src/rendering/webgpu-actor-terrain.js';
 import {createConfirmedTerrainSupport} from '../src/rendering/confirmed-terrain-support.js';
 import {createConfirmedMotionFeed} from '../src/rendering/confirmed-motion-feed.js';
+import {prepareAnimalCropGpuTable} from '../src/rendering/native-route-gpu-table.js';
 
 function chunk(cx=0,cz=0){const positions=new Float32Array(49*49*3),colors=new Float32Array(positions.length),indices=new Uint16Array(48*48*6);for(let z=0;z<49;z++)for(let x=0;x<49;x++){const i=(z*49+x)*3;positions.set([x-24,Math.sin((x+cx*48)*.4)*Math.cos((z+cz*48)*.3)*2,z-24],i);}for(let z=0;z<48;z++)for(let x=0;x<48;x++){const a=z*49+x,k=(z*48+x)*6;indices.set([a,a+49,a+1,a+1,a+49,a+50],k);}return {authority:'spatial-wasm',cx,cz,terrain:{positions,colors,indices}};}
 function preview(x0=.2,z0=.1,x1=2.7,z1=1.7){return {sequence:1,start:0,end:2,safeForAutonomousPlayback:false,reasons:['visual-time-and-support-unverified'],trace:{start:0,end:2,terrainManifest:{epoch:'e',chunks:[{cx:0,cz:0,revision:1}]},actors:[{actorId:'a',continuous:true,timed:true,start:{at:0,x:x0,z:z0},end:{at:2,x:x1,z:z1},segments:[{t0:.25,t1:1.75,x0,z0,x1,z1}]}]}};}
 function setup(options={}){const scene=new THREE.Scene(),material=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),residency=createWebGpuTerrainResidency({scene,material});residency.replace(chunk(),1,'e');const support=createConfirmedTerrainSupport({residency,...options});return {scene,material,residency,support,close(){support.dispose();residency.dispose();material.dispose();}};}
+
+test('native crop routes retain exact endpoints when an edge cut rounds to the same time',()=>{
+ const f=setup();
+ const startTime=72.05000000000224,endTime=74.01880668983479;
+ const worldBoundary={version:1,authorityEpoch:'test',nativeSession:1,ticket:55,effectiveTime:startTime};
+ const terrainManifest={epoch:'e',chunks:[{cx:0,cz:0,revision:1}]};
+ const near=[2.299999952316284,-3.122849275568831e-16],far=[3.7712690830230713,2.5606281757354736];
+ function offer(start,end,arrival=endTime){
+  const [x,z]=start,distance=Math.hypot(end[0]-x,end[1]-z),radius=1.1;
+  const reference={version:1,kind:26,worldBoundary,endTime:arrival,sourceControlSequence:52,actorId:68,bodyId:6,
+   targetId:43,centerId:2,requestSequence:49,slot:8,generation:107,radius,x,z,phase:0,yaw:0,
+   targetX:8,targetZ:2,centerX:-12,centerZ:0};
+  return {version:1,kind:'native-animal-crop-route-proposal',worldBoundary,reference,startTime,endTime:arrival,
+   rowWidth:16,motionMode:'animal',motionFlags:0,radius,profile:0,authorizedAutonomy:false,gates:[],
+   rows:Float64Array.of(startTime,...start,0,0,0,0,0,0,0,0,0,0,0,0,1.5,
+    arrival,...end,distance,distance/1.5,0,1,1,0,0,0,0,distance,0,0,0)};
+ }
+ try{
+  for(const [start,end] of [[near,far],[far,near]]){
+   const proposal=offer(start,end),proof=f.support.prepareAnimalCrop(proposal,{terrainManifest});
+   assert.ok(proof?.valid());
+   const pieces=proof.actor.segments;
+   assert.deepEqual([pieces[0].x0,pieces[0].z0],[...start]);
+   assert.deepEqual([pieces.at(-1).x1,pieces.at(-1).z1],[...end]);
+   assert.equal(pieces[0].t0,startTime);
+   assert.equal(pieces.at(-1).t1,endTime);
+   for(const [i,p] of pieces.entries()){
+    assert.ok(p.t0<p.t1);
+    if(i)assert.deepEqual([p.t0,p.x0,p.z0],[pieces[i-1].t1,pieces[i-1].x1,pieces[i-1].z1]);
+    assert.ok(Math.abs(f.residency.surface((p.x0+p.x1)/2,(p.z0+p.z1)/2)-(p.y0+p.y1)/2)<1e-6);
+   }
+   assert.equal(prepareAnimalCropGpuTable(proof).count,pieces.length+1);
+  }
+  assert.equal(f.support.prepareAnimalCrop(offer(near,far,startTime+2**-46),{terrainManifest}),null);
+  f.residency.get(0,0).visible=false;
+  assert.equal(f.support.prepareAnimalCrop(offer(near,far),{terrainManifest}),null);
+ }finally{f.close();}
+});
 
 test('grid intersections preserve exact chunk-plane coordinates and source endpoints without rounding into the wrong mesh',()=>{
  const f=setup();try{f.residency.replace(chunk(0,1),1,'e');const input=preview(-11.75,-17.8,-11.75,32.20000076293945);input.trace.terrainManifest.chunks.push({cx:0,cz:1,revision:1});const result=f.support.prepare(input);assert(result?.valid());const pieces=result.actors[0].segments;assert(pieces.some(piece=>piece.z1===24));assert(pieces.some(piece=>piece.z0===24));assert.equal(pieces[0].z0,-17.8);assert.equal(pieces.at(-1).z1,32.20000076293945);assert.equal(pieces.at(-1).t1,input.end);for(let i=1;i<pieces.length;i++){assert.equal(pieces[i].x0,pieces[i-1].x1);assert.equal(pieces[i].z0,pieces[i-1].z1);assert.equal(pieces[i].t0,pieces[i-1].t1);}for(const piece of pieces){const x=(piece.x0+piece.x1)*.5,z=(piece.z0+piece.z1)*.5;assert(Math.abs(f.residency.surface(x,z)-(piece.y0+piece.y1)*.5)<1e-6);}}finally{f.close();}
