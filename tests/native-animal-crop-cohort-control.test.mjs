@@ -1772,6 +1772,59 @@ test('a remote stationary peer can be bypassed without replacing the crop approa
   }finally{session.dispose();}
 });
 
+test('a native retreat can bypass a stationary wave peer and keep its exit corridor',()=>{
+  const state=liveWave(),module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??
+    new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
+  const loaded=new Map(),session=createSpatialGameSession(module,state,{loaded:()=>loaded,onData:row=>loaded.set(`${row.cx},${row.cz}`,row)});
+  try{
+    for(let x=0;x<5;x++)for(let z=-3;z<=3;z++){
+      if(session.core.selectChunk(x,z)<0)assert(session.core.addChunk(x,z)>=0);
+      session.stream.onData(session.core.chunkPayload());
+    }
+    const planner=createEventDrivenTaskPlanner(session),w=session.core.wasm;
+    const doubles=(ptr,count)=>Array.from(new Float64Array(w.memory.buffer,ptr,count));
+    const points=(ptr,count)=>Array.from(new Float32Array(w.memory.buffer,ptr,2*count));
+    planner.resetFromState(state);
+    assert.equal(planner.commitNativeCausalClock().status,'committed');
+    session.actorSectorRevision({worker:false,species:'warthog'});
+    const id=w.nav_intent_session(),event=64,center=Number(state.structures[0].id.slice(10));
+    const actor=95,body=1,peer=103,peerBody=9,entrant=101,entrantBody=7;
+    const origin={x:10,z:Math.fround(-1.7),phase:79.36675877007617},exit={x:118.65,z:-52};
+    assert.equal(w.spatial_body_upsert(body,origin.x,origin.z,1.1,1,1),1);
+    assert.equal(w.spatial_body_upsert(peerBody,Math.fround(3.215),Math.fround(-3.35966),.97,1,1),1);
+    assert.equal(w.spatial_body_upsert(entrantBody,115.65,-26,1.1,1,1),1);
+    new Float64Array(w.memory.buffer,w.nav_animal_cold_cohort_input(),6).set([actor,body,entrant,entrantBody,peer,peerBody]);
+    assert.equal(w.nav_animal_begin_wave_birth(id,event,3),1);
+    assert.equal(w.nav_animal_stage_wave_wait(id,event,actor,body,0,origin.phase,exit.x,exit.z),1);
+    assert.equal(w.nav_animal_stage_wave_wait(id,event,peer,peerBody,0,0,118.65,-20),1);
+    w.nav_intent_attack_blockers_ptr(0);w.nav_intent_attack_reserved_targets_ptr(0);
+    assert.equal(w.nav_animal_plan_wave_birth_crop(entrant,115.65,-26,1.1,1,0,0,0,id,event,entrantBody,center,0,0),1);
+    assert.equal(w.nav_animal_finish_wave_birth(id,event,1),1);
+    state.elapsed+=.05;
+    assert.equal(planner.advanceNativeRouteExecution(state.elapsed).status,'advanced');
+    assert.equal(planner.commitNativeCausalClock().status,'committed');
+    assert.equal(w.nav_animal_plan_wave_wait_retreat(id,event,actor),1);
+    assert.equal(planner.commitNativeCausalClock().status,'committed');
+    const sequence=w.nav_intent_transition_sequence();
+    const count=w.nav_animal_pending_retreat_points(actor,id,sequence);
+    assert(count>200);
+    const source=points(w.nav_animal_pending_retreat_points_ptr(actor,id,sequence),count);
+    assert.equal(w.nav_animal_route_proposal_stage(actor,id,sequence),1);
+    assert.equal(w.nav_intent_barrier_proposal_ticket(),1);
+    const [,ticket]=doubles(w.nav_intent_barrier_proposal_ticket_ptr(),6);
+    const header=doubles(w.nav_animal_route_proposal_header_ptr(),24);
+    assert.deepEqual([header[1],header[2],header[8],header[9],header[21]],[actor,body,origin.x,origin.z,sequence]);
+    const detour=points(w.nav_animal_route_proposal_points_ptr(),w.nav_animal_route_proposal_points(id,ticket));
+    assert.notDeepEqual(detour,source);
+    assert.deepEqual(detour.slice(-400),source.slice(-400));
+    assert.deepEqual(detour.slice(-2),[Math.fround(exit.x),exit.z]);
+    assert.equal(w.nav_animal_route_proposal_cancel(id,ticket),1);
+    assert.deepEqual(points(w.nav_animal_pending_retreat_points_ptr(actor,id,sequence),count),source);
+    assert.equal(w.nav_animal_wave_wait(peer),1);
+    assert.equal(w.nav_intent_route_reservation_count(),0);
+  }finally{session.dispose();}
+});
+
 test('expired native wave waiters retreat on their own born bodies without spending a hit',async t=>{
   const state=liveWave(),crops=state.plants.filter(plant=>plant.alive);
   for(const plant of crops.slice(1))plant.alive=false;

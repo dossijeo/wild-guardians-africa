@@ -341,9 +341,9 @@ static int prepareAnimalRouteDraft(IntentState& s,const ActiveIntent& intent,
 static bool prepareAnimalPeerDetour(IntentState& s,const ActiveIntent& intent,
     const std::shared_ptr<const NativeAnimalRouteRequest>& source,const SpatialBodyView& body,PendingNativeMotionDraft& draft){
  const auto conflict=s.reservationResult;
- const bool waveApproach=!intent.retreat&&liveAnimalWaveBody(s,source->actor,source->body);
+ const bool waveBody=liveAnimalWaveBody(s,source->actor,source->body);
  if(spatial_world_biome()!=0||conflict[0]!=1||source->shieldPolygon||draft.route.points.empty()||
-    (!waveApproach&&(source->attackCenter||!intent.retreat&&!finishedAnimalStrikeFor(s,source->actor))))return false;
+    (!waveBody&&(source->attackCenter||!intent.retreat&&!finishedAnimalStrikeFor(s,source->actor))))return false;
  // Waiting crop and retreat owners may block each other's original path.
  // Retain the exact leased endpoint; forecast crossings still wait.
  const auto peer=std::find_if(s.activeIntents.begin(),s.activeIntents.end(),[&](const auto& item){
@@ -352,7 +352,7 @@ static bool prepareAnimalPeerDetour(IntentState& s,const ActiveIntent& intent,
   return request&&request->body==uint64_t(conflict[1])&&!request->attackCenter&&
     !request->shieldPolygon&&animalRouteRequestCurrent(s,other);
  });
- if(waveApproach?!std::any_of(s.liveAnimalWaveBodies.begin(),s.liveAnimalWaveBodies.end(),
+ if(waveBody?!std::any_of(s.liveAnimalWaveBodies.begin(),s.liveAnimalWaveBodies.end(),
     [&](const auto& owner){return owner.second==uint64_t(conflict[1]);}):peer==s.activeIntents.end())return false;
  const int previous=lazy_selected_context();
  if(previous!=intent.profile)spatial_select_nav_profile_index(intent.profile);
@@ -375,9 +375,9 @@ static bool prepareAnimalPeerDetour(IntentState& s,const ActiveIntent& intent,
   return true;
  };
  // Bypass a stationary neighbor near the origin without losing the part
- // of the original approach that avoids terrain and structures.
+ // of the leased approach or retreat that avoids terrain and structures.
  bool admitted=false;
- if(waveApproach){
+ if(waveBody){
   const auto pose=sampleRouteTiming(draft.route,conflict[3]);
   const double firstJoin=pose[2]+source->radius*2;
   for(size_t i=0,attempts=0;i+1<draft.route.distances.size()&&attempts<4;i++){
@@ -389,7 +389,7 @@ static bool prepareAnimalPeerDetour(IntentState& s,const ActiveIntent& intent,
  if(!admitted)admitted=tryDetour(0,original.size()-2);
  // A distant conflict may be behind terrain already avoided by the route.
  // Keep that prefix and detour just around the stationary conflict.
- if(!admitted&&waveApproach){
+ if(!admitted&&waveBody){
   SpatialBodyView blocker;
   if(spatialReadBody(uint64_t(conflict[1]),blocker)){
    const auto& distances=draft.route.distances;

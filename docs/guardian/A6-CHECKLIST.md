@@ -1646,9 +1646,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   día 44 adquiere la petición 1 sobre el cuerpo 1 y `plant-63`.
   La caché conserva la geometría bajo la revisión exacta del mundo y
   vuelve a comprobar la reserva temporal. El candidato con león del
-  día 45 confirmó las doce retiradas y drenó en NVIDIA. La entrada
-  desde el este sigue bloqueada en CPU por reservas; la habilitación
-  ordinaria del león queda pendiente.
+  día 45 confirmó las doce retiradas y drenó en NVIDIA. En la copia
+  de las posiciones bloqueadas al este, el desvío local admitió ocho
+  de nueve retiradas. Conserva el corredor de salida y vuelve a
+  comprobar la geometría y las reservas temporales. Otro recorrido
+  completo de entrada por el este, con distinto orden de adquisición,
+  logró las doce retiradas a t323,64 en CPU. La habilitación ordinaria
+  del león espera el recorrido en NVIDIA con este cambio integrado.
   [Recibo acotado](performance/native-mixed-crop-wave-terrain-20261130.json).
   Una actualización de cámara puede llegar después de que GO27 asigne
   el `attackId` y antes del primer dibujo del golpe. En esa ventana,

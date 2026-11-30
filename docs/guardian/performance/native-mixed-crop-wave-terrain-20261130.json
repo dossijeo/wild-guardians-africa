@@ -309,9 +309,35 @@
         "conflictingAcquiredRoute": {"actor": "animal-102", "bodyId": 8, "slot": 0, "generation": 15, "firstProjectedConflict": 251.91471965682055, "reservationReason": 2},
         "receiptSha256": "e7cded2eef7527e4fd2143463aca12d90b5104d3bddc4c9f615bd64d3d36780a",
         "limit": "This ordering reached six departures. Its future conflict describes this observed request. The run that stalled through 500 seconds did not record its reservation operands."
+      },
+      "stationaryRetreatReplay": {
+        "scope": "Nine route preparations from a copy of the positions recorded in the stalled run at 500 seconds. Each blocking body remains stationary. Preparation preserves the original body and exit, and cancellation leaves the source corridor and reservation count unchanged.",
+        "admittedBefore": 0,
+        "admittedAfter": 8,
+        "beforeSha256": "eea634ad610b01d84056b5b70c80f8d0c5aa49ce1869adef103066d984e40ef9",
+        "afterSha256": "a6e8229eab8b32e966f330dade411cf11058573f89686a4ca48a97ba9409c187",
+        "focusedRegressionsPassed": 117,
+        "standaloneSha256": "a8d40cef12058dccfca0dde51f021b906adad710aca2006f165533ab51b98558",
+        "pthreadSha256": "30f7b87ba094c2df7eafbb5e04db433ff393a8cf97976eafc9b0b6474855f4e2"
+      },
+      "completedEastOrder": {
+        "scope": "Game and WASM with deterministic Draw. Same east approach, different acquisition order from the original stalled run.",
+        "acquisitions": 98,
+        "uniqueHits": 42,
+        "uniqueMisses": 1,
+        "departures": 12,
+        "raidEnded": {"id": "event-284", "at": 323.6399999999667},
+        "faults": 0,
+        "receiptSha256": "31217095eedd8b38058d6a8bb62898a09739fcd0960febab65875f6b79d768d2"
+      },
+      "publicCheckpointAt230": {
+        "expectedRemainingDepartures": 6,
+        "baseSha256": "3291715cf563cd747af9a30221085bc432a3bd3e68f4ea89383497584f25ebfe",
+        "candidateSha256": "9f49ec06689ba93eb564e161130b1c25eb763d953da7304e2b9ddc7e4185d108",
+        "limit": "Both versions restore all six and finish. Acquisition order varies, so these receipts do not measure a performance change."
       }
     },
-    "open": "Ordinary lion eligibility remains pending the reservation diagnosis."
+    "open": "Ordinary lion eligibility awaits an integrated NVIDIA run with the stationary retreat fix."
   },
   "ordinaryCropSweep": {
     "scope": "Day 44, paid crop setup, 11 animals selected by the ordinary profile before the lion enters the pressure plan. The accepted route keeps the same body, request and crop lease.",
