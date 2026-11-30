@@ -1707,9 +1707,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   vacío al Draw sustituto. La escena se acredita con el reloj retenido
   y un fence sobre el cuadro realmente sometido. El control físico del
   día 38 tuvo dos fences sobre el cuadro 1 y el primer corredor nuevo
-  en el 6, seguido de cuatro golpes, salida y drenaje. El control CPU
-  cubre la pérdida tras el último Retreat adquirido y rechaza un cambio
-  de plan, cuerpo anterior o recibo sin submit.
+  en el 6, seguido de cuatro golpes, salida y drenaje. En vivo, el
+  arnés retrasó la región de entrada `5,0`. Tras perder Draw después
+  de la última salida, el cuadro 1 del sustituto conservó el ticket
+  mundial 2. El cuerpo nuevo apareció en el cuadro 67 y se confirmaron
+  otros cuatro golpes, ausencia y drenaje. El control CPU rechaza
+  cambios de plan, de identidad del último actor y recibos sin submit.
   La separación entre preparación de Surface y envío del cuadro sigue
   el orden de `configure` y `get_current_texture` de
   [wgpu Surface](https://github.com/gfx-rs/wgpu/blob/trunk/wgpu/src/api/surface.rs).

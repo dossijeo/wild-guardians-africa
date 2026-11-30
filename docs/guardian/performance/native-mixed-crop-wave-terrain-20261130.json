@@ -542,10 +542,34 @@
           "pageErrors": 0,
           "receiptSha256": "124426385deeb3135f51733cfafa04d3489f859559f4e321ee136c695d6916c6",
           "clientNegativeReceiptSha256": "7f882f876f106c4975d171c8dbf5b84f64224b35790e91533d87fc46c83e4eeb"
+        },
+        "liveNvidia": {
+          "adapter": "NVIDIA Turing",
+          "startingCheckpointSha256": "b944470e7e395ab6ddc58a9a038081067106f25185ee13944906db179fec6259",
+          "delayedRegionUntilActivation": "5,0",
+          "oldBody": 1,
+          "oldRetreatFrame": 68,
+          "retainedWorldTicket": 2,
+          "heldAt": 3739.619999997826,
+          "publicationFloor": 518,
+          "replacementFrame": 1,
+          "nativeBindings": 0,
+          "fences": 2,
+          "nextActor": "animal-5393",
+          "nextBody": 2,
+          "nextFirstFrame": 67,
+          "birthAt": 3739.619999997826,
+          "hits": 4,
+          "departures": 2,
+          "raidEndedAt": 3799.259999997772,
+          "finalAbsenceFrame": 758,
+          "replacementDrained": true,
+          "pageErrors": 0,
+          "receiptSha256": "cc02bcc44897d3447e6eedb69c0a2380caf0fe18401821f6a02fe16104ae63d7"
         }
       }
     },
-    "open": "A follow-on wave after center collapse, rhino waves, physical replacement immediately after the previous live retreat, and integrated cadence remain unqualified."
+    "open": "A follow-on wave after center collapse, rhino waves and integrated cadence remain unqualified."
   },
   "ordinaryCropSweep": {
     "scope": "Day 44, paid crop setup, 11 animals selected by the ordinary profile before the lion enters the pressure plan. The accepted route keeps the same body, request and crop lease.",
