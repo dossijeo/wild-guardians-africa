@@ -617,6 +617,19 @@
       "skipped": 0,
       "tapSHA256": "0229f0cdadf550ced6a3cc82989eb8f4caaf004980eafaa0c67e604902870ed5"
     },
+    "firstNightSavedControl": {
+      "scope": "NVIDIA Turing with the current WASM, a fresh authority from a public first-night Home save, night fast-forward and the first Route26 READY held. This is a separate start with different strike times.",
+      "savedElapsed": 369.99999999997897,
+      "bodyId": 1,
+      "nativeFirstDraws": [35, 190, 227, 229, 266],
+      "allFirstAgesZero": true,
+      "centerHpAfterHits": [580, 560],
+      "animalAbsence": {"frame": 342, "elapsed": 419.4218161888388},
+      "dawnElapsed": 599.999999999963,
+      "drained": true,
+      "receipt": "gran-rio-immediate-strike-cut-nvidia.json",
+      "evidenceSHA256": "9fcbee53432d0a33c8cea024ace1d48108dc56a810a9fe4b0a8849fc2b61e641"
+    },
     "evidenceSHA256": {
       "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-first-water.json": "a68e17ba70c8f41cd3c238a0e38ad14e2a4c6e97562f78e3f7a7d343d362a2e9",
       "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-run-config.json": "27a5e43f5e77656830cfc0e4471d956c54b3811292cead669d5ac5f621b40439",
