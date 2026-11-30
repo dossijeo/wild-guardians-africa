@@ -5,7 +5,7 @@ import {MessageChannel} from 'node:worker_threads';
 import {gunzipSync} from 'node:zlib';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
-import {nativeIdleCyclePhaseOffset} from '../src/rendering/native-farm-idle-phase.js';
+import {nativeFarmIdlePhaseOffset,nativeIdleCyclePhaseOffset} from '../src/rendering/native-farm-idle-phase.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {createSimulationAuthorityClient} from '../src/simulation/simulation-authority-client.js';
@@ -13,6 +13,8 @@ import {plant} from '../src/simulation/game.js';
 import {copyNativeRecoveryGroup,copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,requiresStationaryCropWaveProof} from '../src/world/native-worker-route-recovery.js';
 import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
 import {nativeIdleCycleBodyState} from '../src/world/native-idle-cycle-body-source.js';
+import {nativeTaskActionActor} from '../src/world/native-task-action-presentation.js';
+import {nativeTaskActionProjectionMatches} from '../src/world/native-task-action-attestation.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {nativeIdleCycleGameFixture} from './helpers/native-idle-cycle-game.js';
@@ -199,9 +201,11 @@ for(const loss of ['stroll','cycle','preparer first','hold first','acquired succ
 
 const paidCases=[
  ...[0,1,2].map(strolls=>({strolls,label:`all three paid Idle bodies with ${strolls} in Idle22`})),
- {label:'three paid workers in Idle22, Farm23 and Task14',roles:['native-idle-stroll','native-farm-arrival','native-task']}
+ {label:'three paid workers in Idle22, Farm23 and Task14',roles:['native-idle-stroll','native-farm-arrival','native-task']},
+ {label:'three paid workers in inherited Idle21, completed Farm23 and ongoing Action15',
+  roles:['native-idle','native-farm-arrival','native-action'],ongoingAction:true}
 ];
-for(const {strolls,label,roles} of paidCases)test(`terminal Draw recovery requires ${label}`,async()=>{
+for(const {strolls,label,roles,ongoingAction=false} of paidCases)test(`terminal Draw recovery requires ${label}`,async()=>{
  const opening=await createSpatialCampaignOpening({seed:714});
  const {state,nav,loaded}=opening;
  const chunkKeys=[...loaded.keys()];
@@ -232,14 +236,15 @@ for(const {strolls,label,roles} of paidCases)test(`terminal Draw recovery requir
    await f.present();
    const cut=f.snapshot();
    const acquired=new Set(f.records.filter(row=>row.kind==='idle-cycle'&&row.committed).map(row=>row.resources.nativeIdleCycle.actorId));
-   if(roles?cut.workers.map(w=>w.nativeRouteAdmission).join()===roles.join():
+   if(roles?cut.workers.map(w=>w.nativeRouteAdmission).join()===roles.join()&&
+       (!ongoingAction||cut.workers[2].nativeTaskAction?.elapsed>0):
       cut.workers.filter(w=>w.nativeRouteAdmission==='native-idle-stroll').length===strolls&&
       cut.workers.filter(w=>w.nativeRouteAdmission==='native-idle'&&w.idleState&&acquired.has(Number(w.id.slice(7)))).length===3-strolls){
     frozen=cut;break;
    }
   }
   assert(frozen,'Three paid workers must acquire the requested programs together');
-  const expected=roles?[{kind:23,actorId:actorIds[1]},{kind:14,actorId:actorIds[2]},{kind:22,actorId:actorIds[0]}]:
+  const expected=roles?[{kind:23,actorId:actorIds[1]},{kind:ongoingAction?15:14,actorId:actorIds[2]},{kind:ongoingAction?21:22,actorId:actorIds[0]}]:
    frozen.workers.map((worker,i)=>({kind:worker.nativeRouteAdmission==='native-idle-stroll'?22:21,actorId:actorIds[i]}));
   const holding=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
   f.gpu.device.destroy();f.retireResourceEndpoint();
@@ -250,25 +255,38 @@ for(const {strolls,label,roles} of paidCases)test(`terminal Draw recovery requir
   const route=await f.authority.terminalWorkerRoute();
   assert.deepEqual(route?.members,expected);
   if(strolls===0)assert(route.idleCyclePhases?.some(phase=>phase.actorId===actorIds[2]));
+  if(ongoingAction)assert.deepEqual(route.idleCyclePhases?.map(phase=>phase.actorId),[actorIds[0]]);
   replacement=await drawFixture({capabilities:{nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1,nativeIdleStrollVersion:1,
-   nativeFarmArrivalVersion:1,nativeTaskStartVersion:1,nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,
+   nativeFarmArrivalVersion:1,nativeFarmArrivalIdlePhaseVersion:1,nativeTaskStartVersion:1,nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,
    nativeInitialIdleBodyVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
   const references=source.members.map(({execution})=>execution.binding.reference);
-  assert.deepEqual(references.map(ref=>ref.actorId),expected.map(row=>row.actorId));
-  assert.equal(new Set(references.map(ref=>ref.bodyId)).size,3);
+  assert.deepEqual(references.map(ref=>ref.request?nativeTaskActionActor(ref.request):ref.actorId),expected.map(row=>row.actorId));
+  assert.equal(new Set(references.map(ref=>ref.request?.bodyId??ref.bodyId)).size,3);
   assert.deepEqual(source.idleCyclePhases,route.idleCyclePhases);
   for(const [i,{execution,resources}] of source.members.entries()){
    const worker=frozen.workers.find(row=>row.id==='worker-'+execution.actorId);
+   if(resources.kind===15){
+    const task=frozen.tasks.find(row=>row.id===worker.taskId);
+    assert(nativeTaskActionProjectionMatches(execution,worker,task,frozen.elapsed));
+    assert(execution.elapsed>0);
+    continue;
+   }
    const pose=resources.kind===21?nativeIdleCycleBodyState(references[i].sourceBody).pose:execution.pose??execution;
    assert.deepEqual([worker.x,worker.z,worker.heading,worker.walkPhase,worker.carryPhase,worker.runPhase],
     [pose.x,pose.z,pose.yaw,pose.walkPhase,pose.carryPhase,pose.runPhase]);
    if(resources.kind===21)assert.deepEqual(execution.idleState,worker.idleState);
    else assert.deepEqual(resources.presentation.worldBoundary,source.worldBoundary);
   }
+  if(ongoingAction){
+   const farm=source.members[0].execution;
+   assert(farm.arrived&&farm.currentSpeed===0&&farm.executedThrough>references[0].endTime);
+   assert.deepEqual({x:farm.x,z:farm.z},references[0].destination);
+   assert(!frozen.events.some(event=>event.type==='WaterSatisfied'));
+  }
   await validateCivilRecoveryClient(source);
-  if(roles){
+  if(roles&&!ongoingAction){
    const claimingSameGate=source.members.map(({resources,execution})=>({kind:resources.kind,
     proof:resources.kind===22?execution.binding:{...execution.binding,gateIds:[99999]}}));
    assert.throws(()=>copyNativeRecoveryGroup({version:2,members:claimingSameGate},source.worldBoundary),/distinct current assignments/);
@@ -279,12 +297,15 @@ for(const {strolls,label,roles} of paidCases)test(`terminal Draw recovery requir
    const buffer=client.device.createBuffer({size:16,usage:72}),epoch=ref.worldBoundary.effectiveTime;
    client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
    const field=nativeWorkerRouteRecoveryProfile(kind).clockField;
-   const route={[field]:ref,...(kind===21?{}:{resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)})};
+   const route={[field]:ref,...([15,21].includes(kind)?{}:{resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)})};
    client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,...route});
-   if(withPhase)client.registerClockBinding(buffer,{byteOffset:4,semantic:'idle-offset',epoch,period,nativeIdleCycle:ref});
+   if(withPhase)client.registerClockBinding(buffer,{byteOffset:4,semantic:'idle-offset',epoch,period,[field]:ref});
    return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
   }
-  const groups=references.map((ref,i)=>group(ref,expected[i].kind,expected[i].kind===21&&!!ref.sourceCycleSequence));
+  const groups=references.map((ref,i)=>{
+   const {kind}=expected[i];
+   return group(ref,kind,kind===21&&!!ref.sourceCycleSequence||kind===23&&ongoingAction);
+  });
   function frame(bindings){
    client.beginFrame(metadata);
    const encoder=client.device.createCommandEncoder(),pass=encoder.beginRenderPass({colorAttachments:[{
@@ -306,10 +327,14 @@ for(const {strolls,label,roles} of paidCases)test(`terminal Draw recovery requir
   for(const [i,ref] of references.entries()){
    const row=witness.members[i],phase=route.idleCyclePhases?.find(item=>item.actorId===ref.actorId),kind=expected[i].kind;
    const epoch=ref.worldBoundary.effectiveTime;
-   const getter={14:'getStartExecutionTime',21:'getIdleCycleExecutionTime',22:'getStrollExecutionTime',23:'getFarmArrivalExecutionTime'}[kind];
+   const getter={14:'getStartExecutionTime',15:'getActionExecutionTime',21:'getIdleCycleExecutionTime',
+    22:'getStrollExecutionTime',23:'getFarmArrivalExecutionTime'}[kind];
    assert.deepEqual(row[nativeWorkerRouteRecoveryProfile(kind).clockField],ref);
-   assert.equal(row.relativeTime,floorFloat32(at-epoch));
+   const routeAt=kind===23&&ongoingAction?nativeClockResourceEnd(epoch,ref.endTime):at;
+   assert.equal(row.relativeTime,floorFloat32(routeAt-epoch));
    assert.equal(pick[getter](ref,epoch),epoch+row.relativeTime);
+   if(kind===23&&ongoingAction)assert.equal(pick.getFarmArrivalIdleOffset(ref,epoch,period),nativeFarmIdlePhaseOffset({
+    elapsed:at,executionEpoch:epoch,relativeTime:row.relativeTime,duration:floorFloat32(ref.endTime-epoch),period}));
    if(phase)assert.equal(pick.getIdleCyclePhaseOffset(ref,period),nativeIdleCyclePhaseOffset({elapsed:at,
     executionEpoch:ref.worldBoundary.effectiveTime,relativeTime:row.relativeTime,duration:ref.duration,period,phaseDelay:phase.phaseDelay}));
   }
@@ -322,8 +347,9 @@ for(const {strolls,label,roles} of paidCases)test(`terminal Draw recovery requir
   assert.deepEqual(resumed.ledger,frozen.ledger);
   for(const [i,worker] of resumed.workers.entries()){
    const before=frozen.workers[i],moved=worker.x!==before.x||worker.z!==before.z;
-   assert.equal(moved,before.nativeRouteAdmission!=='native-idle');
+   assert.equal(moved,!ongoingAction&&before.nativeRouteAdmission!=='native-idle');
   }
+  if(ongoingAction)assert(resumed.workers[2].nativeTaskAction.elapsed>frozen.workers[2].nativeTaskAction.elapsed);
   if(roles){
    let completed=resumed;
    for(let i=0;i<800&&!completed.events.some(event=>event.type==='WaterSatisfied');i++){
@@ -349,10 +375,13 @@ async function validateCivilRecoveryClient(source){
   !sameNativeWorldBoundary(resources.worldBoundary,worldBoundary));
  const staleMembers=stalePresentation&&source.members.map(member=>member!==stalePresentation?member:{...member,
   resources:{...member.resources,presentation:{...member.resources.presentation,worldBoundary:member.resources.worldBoundary}}});
+ const completedFarm=source.members.find(({resources,execution})=>resources.kind===23&&execution.arrived);
  for(const {members,error} of [
   {members:source.members},
   {members:[source.members[0],source.members[0],source.members[2]],error:/distinct current assignments|retired phase/},
-  {members:[...source.members.slice(0,2),{resources:{kind:15}}],error:/Invalid replacement world cut/},
+  {members:[...source.members.slice(0,2),{resources:{kind:17}}],error:/Invalid replacement world cut/},
+  ...(completedFarm?[{members:source.members.map(member=>member!==completedFarm?member:{...member,
+   execution:{...member.execution,walkPhase:member.execution.walkPhase+1}}),error:/Invalid replacement committed assignment/}]:[]),
   ...(staleMembers?[{members:staleMembers,error:/resource association mismatch/}]:[]),
  ]){
   const worker={postMessage(){},terminate(){}};

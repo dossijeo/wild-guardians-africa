@@ -1988,6 +1988,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   tickets, el picking retenido, la reanudación, un solo riego y drenaje.
   El contrato rechaza dos rutas que reclaman el mismo motor.
   [Recibo](performance/native-savanna-farm23-task14-idle22-terminal-20261201.json).
+  Con Action15 en curso, Farm23 retenido en destino e Idle21 con fase
+  heredada, NVIDIA confirmó los tres relojes en el primer cuadro del
+  sustituto, el picking retenido, un solo riego y drenaje.
+  [Recibo](performance/native-savanna-action15-completed-farm23-idle21-terminal-20261201.json).
   En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,

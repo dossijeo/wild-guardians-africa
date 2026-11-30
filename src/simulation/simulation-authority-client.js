@@ -1,4 +1,4 @@
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeCenterEndpointPose,matchesNativeHomeEndpointPose,matchesNativeOrdinaryRefuge,MAX_RECOVERED_WORKERS,nativeCenterApproachEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeCenterEndpointPose,matchesNativeOrdinaryRefuge,matchesNativeWorkerEndpointPose,MAX_RECOVERED_WORKERS,nativeCenterApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeTaskActionActor} from '../world/native-task-action-presentation.js';
 import {nativeInitialIdleRecoverySampleMatches} from '../world/native-initial-idle-body.js';
 import {copyNativeWorldBoundary} from '../world/native-world-boundary.js';
@@ -97,8 +97,10 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             const binding=resources[profile.bindingField],ref=binding.reference;
             const endpoint=execution?.arrived===true&&(profile.kind===18&&(grouped?
               centerRuinHomeEndpoint(q.ruin,cut,binding,execution.executedThrough,q.pendingRuin)&&
-                matchesNativeHomeEndpointPose(execution,resources.presentation):
-              qualifyRaidEncounter&&woundedHomeEndpoint(binding,execution.executedThrough))||profile.kind===26&&(grouped?
+                matchesNativeWorkerEndpointPose(execution,resources.presentation):
+              qualifyRaidEncounter&&woundedHomeEndpoint(binding,execution.executedThrough))||
+              profile.kind===23&&nativeFarmRecoveryAtEndpoint(execution,execution.executedThrough,ref)&&
+                matchesNativeWorkerEndpointPose(execution,resources.presentation)||profile.kind===26&&(grouped?
               q.cropWave!==undefined&&recoveredCropWaveEndpoint(binding,execution.executedThrough)||
                 centerRuinApproachEndpoint(q.ruin,cut,binding,execution.executedThrough,q.pendingRuin)||
                 nativeRaidFlightApproachEndpoint(cut,binding,execution.executedThrough,flightHome):

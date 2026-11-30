@@ -250,7 +250,17 @@ Pasaron 395 pruebas dirigidas, contando la repetición de la suite Farm23 con el
 
 En Edge con NVIDIA Turing se recargó el checkpoint público con `wildEngineWorldVersion` 1. Al destruir el dispositivo, el cuadro 1 del sustituto presentó Idle22, Farm23 y Task14 a los 34,60 s, con los tickets 2, 4 y 6. El encuadre amplio permitió seleccionar a los tres cuerpos antes de reanudar. El dibujo ordinario siguiente conservó los tres programas. `worker-10` regó `plant-3` una sola vez a los 86,35 s. Se conservó el saldo de 450 y Draw drenó. El arnés avanzó con entradas de 50 ms hasta reanudar y de 150 ms hasta el riego. [Recibo](performance/native-savanna-farm23-task14-idle22-terminal-20261201.json).
 
-En el corte de los 73,95 s, después de que Task14 cede a Action15 y con Farm23 e Idle21 todavía vigentes, la pérdida aún devuelve un descriptor vacío. A6-07 sigue abierto.
+## Reemplazo durante Action15 con Farm23 en destino
+
+En la misma apertura, la pérdida de Draw durante el riego dejaba vacío el descriptor de recuperación. El cuerpo de Farm23 ya estaba quieto en el destino y conservaba la ruta adquirida. Otro cuerpo ejecutaba Action15 y el tercero conservaba un Idle21 con fase heredada. La autoridad reúne las tres asignaciones y comprueba la última pose de Farm23 contra la última fila de su tabla. El sustituto presenta el extremo de Farm23 a su edad final, la edad de Action15 en el corte y la fase de Idle21 recibida del Draw retirado.
+
+El control con Game, WASM y ambos puertos rechaza la omisión de cualquiera de los tres relojes, la pérdida de la fase heredada y una pose final de Farm23 alterada. El fence exige el envío efectivo. Al reanudar, Action15 sigue a la edad acreditada y `worker-10` riega `plant-3` una sola vez. Los tres cuerpos conservan sus posiciones en los dos primeros subpasos y el saldo queda intacto.
+
+Pasaron 384 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. El control de los tres relojes volvió a pasar después de limitar la edad de Farm23 al menor valor entre la hora retenida y el final de su tabla gráfica.
+
+En Edge con NVIDIA Turing se recargó el checkpoint público anterior y se dejó que Task14 cediera a Action15. El arnés completó en memoria `wildEngineWorldVersion` con la versión 1. Al destruir Draw a los 75,45 s, el cuadro 1 del sustituto presentó los tickets 10, 4 y 12 con los mismos cuerpos. Farm23 mantuvo su última pose y su reloj de reposo. El picker seleccionó a los tres antes de reanudar. Action15 tenía una edad de 0,15 s en el primer cuadro y siguió hasta un solo `WaterSatisfied` a los 82,35 s. El saldo quedó en 450 y Draw drenó.
+
+En otra pasada, el corte a los 85,50 s encontró Action15 agotada y la petición de Idle20 del riego esperando la publicación 827. Surface seguía en la 781. Al destruir Draw se cerró el preparador y la autoridad falló antes de abrir la recuperación. Con Game y WASM, retener esa preparación antes de READY y cerrar primero el preparador reproduce el fallo a los 78,90 s, con el riego aún pendiente. Ese caso y la aceptación completa de A6-07 siguen abiertos. [Recibo](performance/native-savanna-action15-completed-farm23-idle21-terminal-20261201.json).
 
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 

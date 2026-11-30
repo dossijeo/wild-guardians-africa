@@ -10,7 +10,7 @@ import {nativeTaskActionActor} from '../world/native-task-action-presentation.js
 import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeCenterApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
 import {sameNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
 import {nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
@@ -1899,6 +1899,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const handle=kind===26?planner.nativeAnimalRouteBinding('animal-'+ref.actorId)?.routeHandle:ref.expectedRouteHandle;
     const presentation=handle&&planner.captureNativeRoutePresentation(handle);
     if(presentation?.gates.length&&!recoveryGateCurrent(kind,execution,presentation))throw Error('Recovered gate motor has changed');
+    if(kind===23&&execution.arrived&&(!presentation||!matchesNativeWorkerEndpointPose(execution,presentation)))
+      throw Error('Recovered Farm endpoint differs from its admitted route');
     const resources=profile.copyResources({version:1,kind,phase:'committed',worldBoundary:boundary,
       [profile.bindingField]:binding,...(kind===12?{strollTemplate:execution.strollTemplate}:kind===24?{farmTemplate:execution.farmTemplate}:
         kind===25?{taskTemplate:execution.taskTemplate}:[15,17,20,21,27].includes(kind)?{}:{nativeRoute:presentation?.nativeRoute,presentation})},cut);
@@ -1978,7 +1980,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         nativeWorkerRouteRecoveryProfile(21).sameAttestation(next?.sourceCycle,execution.binding);
     }
     const world=planner.nativeWorldResourceBoundary();
-    return (!execution.arrived||kind===18&&(
+    return (!execution.arrived||kind===23&&nativeFarmRecoveryAtEndpoint(execution,game.elapsed)||kind===18&&(
       centerRuinHomeEndpoint(ruin,world,execution.binding,game.elapsed,pendingRuin)||
       qualifyRaidEncounter&&game.workers.length===1&&woundedHomeExecutionAtEndpoint(game,game.workers[0],execution))||kind===26&&
       (cropWave||centerRuinApproachEndpoint(ruin,world,execution.binding,game.elapsed,pendingRuin)||nativeCenterApproachEndpoint(world,execution.binding,game.elapsed)))&&
@@ -2040,13 +2042,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const shelteredId=refuge?'worker-'+refuge.reference.actorId:null;
     const workers=game.workers.filter(worker=>worker.id!==shelteredId)
       .map(({id,nativeRouteAdmission})=>({id,kind:nativeRouteAdmission==='native-task'?14:nativeRouteAdmission==='native-delivery'?16:
-        nativeRouteAdmission==='native-home'?18:nativeRouteAdmission==='native-farm-arrival'?23:
+        nativeRouteAdmission==='native-action'?15:nativeRouteAdmission==='native-home'?18:nativeRouteAdmission==='native-farm-arrival'?23:
         nativeRouteAdmission==='native-idle'?(planner.nativeInitialIdleBodyState(id)?20:21):nativeRouteAdmission==='native-idle-stroll'?22:null}))
       .sort((a,b)=>Number([20,21,22].includes(a.kind))-Number([20,21,22].includes(b.kind)));
     const kinds=workers.map(({kind})=>kind);
     if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge))return null;
     const executions=workers.map(({id,kind})=>recoveryExecution({kind,actorId:id}));
-    if(executions.some((row,i)=>!row||row.arrived||row.executedThrough!==game.elapsed||!recoverableExecution(kinds[i],row)))return null;
+    if(executions.some((row,i)=>!row||row.arrived&&kinds[i]!==23||row.executedThrough!==game.elapsed||!recoverableExecution(kinds[i],row)))return null;
     const members=executions.map(({actorId},i)=>({kind:kinds[i],actorId}));
     const proofs=members.map(({kind},i)=>({kind,proof:executions[i].binding}));
     try{copyNativeRecoveryGroup({version:2,members:proofs,refuge:refuge??undefined},planner.nativeWorldResourceBoundary(),{awaitingIdleCyclePhase:true});}
@@ -2653,9 +2655,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           profile.stopProjectionMatches(row,after.binding)&&after.executedThrough===elapsed&&
           recoveredStoppedGateSamplesMatch(row.stoppedGates??[],after.binding);
         const reference=after.binding.reference,start=reference.worldBoundary.effectiveTime;
-        const terminal=after.arrived&&(profile.kind===18||profile.kind===26);
-        const age=profile.kind===21&&after.finished?reference.duration:
-          (terminal?nativeClockResourceEnd(start,reference.endTime):elapsed)-start;
+        const terminal=after.arrived&&[18,23,26].includes(profile.kind);
+        const resourceEnd=terminal?nativeClockResourceEnd(start,reference.endTime):elapsed;
+        const sampleTime=profile.kind===23?Math.min(elapsed,resourceEnd):resourceEnd;
+        const age=profile.kind===21&&after.finished?reference.duration:sampleTime-start;
         return row.relativeTime===recoveryFloorFloat32(age)&&recoverableExecution(profile.kind,after,live.ruin,live.pendingRuin,live.cropWave);
       }
     },

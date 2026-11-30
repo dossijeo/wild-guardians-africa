@@ -20,7 +20,7 @@ import {RECOVERY_EXIT_SECONDS,WORKER_RECOVERY,woundedHomeSourceCurrent} from '..
 import {copyNativeHomeRequestReference,sameNativeHomeRequestReference} from './native-home-request-reference.js';
 import {copyNativeTaskStartAttestation} from './native-task-start-attestation.js';
 import {copyNativeTaskActionAttestation,copyNativeTaskActionResources,sameNativeTaskActionAttestation} from './native-task-action-attestation.js';
-import {sameNativeTaskActionReference} from './native-task-action-presentation.js';
+import {nativeTaskActionActor,sameNativeTaskActionReference} from './native-task-action-presentation.js';
 import {copyNativeTaskConsequenceAttestation,sameNativeTaskConsequenceReference} from './native-task-consequence.js';
 import {copyNativeTaskSettlementAttestation,copyNativeTaskSettlementResources,sameNativeTaskSettlementAttestation,sameNativeTaskSettlementReference} from './native-task-settlement.js';
 import {sameNativeTaskStartReference} from './native-task-start-reference.js';
@@ -68,11 +68,16 @@ export function matchesNativeCenterEndpointPose(execution,presentation){
  return centerEndpointPose.every(([field,offset])=>execution[field]===presentation.rows.at(offset));
 }
 
-const homeEndpointPose=['x','z','yaw','runPhase','walkPhase','carryPhase','runRemaining'].map(field=>
+const workerEndpointPose=['x','z','yaw','runPhase','walkPhase','carryPhase','runRemaining'].map(field=>
  [field,NATIVE_ROUTE_PRESENTATION_FIELDS.indexOf(field)-NATIVE_ROUTE_PRESENTATION_WIDTH]);
-export function matchesNativeHomeEndpointPose(execution,presentation){
+export function matchesNativeWorkerEndpointPose(execution,presentation){
  return execution.running===false&&execution.currentSpeed===0&&
-   homeEndpointPose.every(([field,offset])=>execution[field]===presentation.rows.at(offset));
+   workerEndpointPose.every(([field,offset])=>execution[field]===presentation.rows.at(offset));
+}
+
+export function nativeFarmRecoveryAtEndpoint(execution,at,ref=execution?.binding?.reference){
+ return execution?.arrived===true&&execution.executedThrough===at&&at>=ref?.endTime&&
+   execution.running===false&&execution.currentSpeed===0&&execution.x===ref.destination.x&&execution.z===ref.destination.z;
 }
 
 export function matchesNativeWoundedRefuge(world,refuge){
@@ -328,7 +333,7 @@ export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false){
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
  if(kinds.length===1)return first===20||first===21;
  if(!kinds.length||kinds.length>MAX_RECOVERED_WORKERS)return false;
- for(const kind of kinds)if(![14,16,18,20,21,22,23].includes(kind))return false;
+ for(const kind of kinds)if(![14,15,16,18,20,21,22,23].includes(kind))return false;
  return true;
 }
 
@@ -699,7 +704,8 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
     retreat&&refs[0].sourceRequest.recoveryHit||
     (strike||retreat)&&(!sameNativeWorldBoundary(world,refs[1].worldBoundary)||
       members[0].proof.assignmentSequence>=members[1].proof.assignmentSequence)||
-    new Set(refs.map(ref=>ref.actorId)).size!==members.length||new Set(refs.map(ref=>ref.bodyId)).size!==members.length||
+    new Set(refs.map((ref,i)=>members[i].kind===15?nativeTaskActionActor(ref.request):ref.actorId)).size!==members.length||
+    new Set(refs.map((ref,i)=>members[i].kind===15?ref.request.bodyId:ref.bodyId)).size!==members.length||
     new Set(members.map(({proof})=>nativeRecoverySequence(proof))).size!==members.length||
     !members.every(({proof})=>nativeRecoveryCovers(world,proof.reference.worldBoundary))||
     !refuge&&members.filter(({proof})=>sameNativeWorldBoundary(world,proof.reference.worldBoundary)).length!==1)

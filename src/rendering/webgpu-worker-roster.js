@@ -10,7 +10,7 @@ import {createNativeIdleCycleGpuMotion} from './native-idle-cycle-gpu-motion.js'
 import {copyNativeHomeArrivalProposal,copyNativeHomeArrivalAttestation,sameNativeHomeArrivalReference,nativeHomeArrivalSuccessor,nativeHomeArrivalPresentationMatches} from '../world/native-home-arrival.js';
 import {copyNativeFarmArrivalRouteProposal,copyNativeFarmArrivalRouteAttestation,copyNativeFarmArrivalRouteResources,sameNativeFarmArrivalRouteAttestation,nativeFarmArrivalRoutePresentationMatches} from '../world/native-farm-arrival-route.js';
 import {nativeFarmArrivalState,nativeFarmArrivalHeldState,nativeFarmArrivalBoundState,nativeFarmFlightState} from '../world/native-farm-arrival-state.js';
-import {centerRuinHomeEndpoint,matchesNativeHomeEndpointPose,nativeWorkerRouteRecoveryProfile,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinHomeEndpoint,matchesNativeWorkerEndpointPose,nativeFarmRecoveryAtEndpoint,nativeWorkerRouteRecoveryProfile,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {createNativeFarmArrivalGpuMotion} from './native-gpu-motion.js';
 import {copyNativeHomeRouteProposal,copyNativeHomeRouteAttestation,sameNativeHomeRouteReference,nativeHomeRoutePresentationMatches,nativeHomeRouteSource,nativeHomeRequestContinuesMovingHome} from '../world/native-home-route.js';
 import {createNativeHomeRouteGpuMotion} from './native-gpu-motion.js';
@@ -288,9 +288,10 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
          typeof options.isCurrent!=='function')throw Error('Recovery requires a fresh worker');
       const current=()=>{try{
         const worker=entry.entity,e=source.execution;
-        const endpoint=home&&state.workers.length===1&&(woundedHomeExecutionAtEndpoint(state,worker,e)||
+        const endpoint=farm&&nativeFarmRecoveryAtEndpoint(e,state.elapsed)&&matchesNativeWorkerEndpointPose(e,resources.presentation)||
+          home&&state.workers.length===1&&(woundedHomeExecutionAtEndpoint(state,worker,e)||
           centerRuinHomeEndpoint(source.ruin,source.recoveryCut,b,state.elapsed,source.pendingRuin)&&
-          matchesNativeHomeEndpointPose(e,resources.presentation));
+          matchesNativeWorkerEndpointPose(e,resources.presentation));
         if(e.kind!==profile.executionKind||e.arrived&&!endpoint||e.actorId!==r.actorId||e.bodyId!==r.bodyId||
            !profile.sameAttestation(e.binding,b)||state.elapsed!==e.executedThrough||
            !home&&!task&&!carry&&entry.profile!==(farm?r.sourceRequest.workerProfile:r.workerProfile)||
@@ -325,13 +326,13 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
         }
         if(farm){
           const {pose,goal,centerId}=nativeFarmArrivalBoundState(state,worker);
-          const request=r.sourceRequest,refugeMatches=request.version===2?
+          const request=r.sourceRequest,refugeMatches=request.version===2&&!endpoint?
             worker.raidReturn===true&&worker.nativeRefugeSequence===request.refugeSequence:
             !worker.raidReturn&&worker.nativeRefugeSequence===undefined;
           return refugeMatches&&centerId===request.centerId&&Object.keys(goal).every(k=>goal[k]===request.goal[k])&&
             (worker.radius===undefined||worker.radius===request.pose.radius)&&
             Object.keys(pose).every(k=>pose[k]===e[k])&&worker.running===e.running&&
-            worker.gateWaiting===(e.currentSpeed===0);
+            worker.gateWaiting===(!e.arrived&&e.currentSpeed===0);
         }
         const {pose,idleState}=nativeIdleStrollLiveState(state,worker);
         return Object.keys(pose).every(k=>pose[k]===e.pose[k])&&idleState.rng===e.walkState.rng&&

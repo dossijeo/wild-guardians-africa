@@ -929,12 +929,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       }else if(ordinaryWorkers){
         const cycles=nativeIdleCycleBindings(),initialBodies=members.filter(member=>member.kind===20)
           .map(({proof})=>nativeInitialIdleBodyState(proof.reference.actorId)?.binding).filter(Boolean);
-        const farms=nativeFarmArrivalRouteBindings();
-        const byKind={14:nativeStartedRoutes,16:nativeConsequences,18:homes,20:initialBodies,21:cycles,22:strolls,23:farms};
+        const farms=nativeFarmArrivalRouteBindings(),actions=nativeTaskActionBindings();
+        const byKind={14:nativeStartedRoutes,15:actions,16:nativeConsequences,18:homes,20:initialBodies,21:cycles,22:strolls,23:farms};
         recoveredCycle=cycles.length!==0;
         if(!nativeWorkerLifecycle||owningState?.raid||farms.length!==farmCount||
            count!==nativeStartedRoutes.length+nativeConsequences.length+homes.length+strolls.length+farms.length||
-           owningState?.workers.length!==members.length+(arrival?1:0)||count+cycles.length+initialBodies.length!==members.length||
+           owningState?.workers.length!==members.length+(arrival?1:0)||count+cycles.length+initialBodies.length+actions.length!==members.length||
            arrival&&JSON.stringify(arrival)!==JSON.stringify(nativeOrdinaryRefugeRecovery({withActivePeer:true}))||
            !members.every(({kind,proof})=>byKind[kind].some(binding=>nativeWorkerRouteRecoveryProfile(kind).sameAttestation(binding,proof))))
           throw Error('Held worker routes changed before bootstrap');

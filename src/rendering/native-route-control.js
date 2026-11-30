@@ -1544,9 +1544,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(kind===15){
         const actor=actors.get(nativeTaskActionActor(ref.request)),record=actor?.actionRecord,at=clock?.committedThrough;
         const current=()=>!!clock&&clock.committedThrough===at&&clock.intentSequence===sequence&&
-          actors.size===1&&active.size===0&&actor?.actionRecord===record&&record?.lastDrawTime===null&&
+          actors.size===cohortSize&&active.size===movingCount&&actor?.actionRecord===record&&record?.lastDrawTime===null&&
           actionCurrent(ref,actor)&&sameActionProof(actor.actionProof,proof);
-        if(sharedCut||cohortSize!==1||!sameNativeWorldBoundary(boundary,ref.worldBoundary)||
+        const boundariesMatch=sharedCut?ordinaryWorkers&&nativeRecoveryCovers(boundary,ref.worldBoundary):
+          cohortSize===1&&sameNativeWorldBoundary(boundary,ref.worldBoundary);
+        if(!boundariesMatch||
            boundary.authorityEpoch!==authorityEpoch||clock?.nativeSession!==boundary.nativeSession||
            !(at>=ref.startTime&&at<ref.endTime)||!current())
           throw Error('Recovered action conflicts with the fresh control baseline');
@@ -1675,7 +1677,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          actor.latestSequence!==proof.assignmentSequence||!matches(record,{actorId:ref.actorId,assignmentSequence:proof.assignmentSequence,routeHandle:handle})||
          !(sharedCut?nativeRecoveryCovers(boundary,source):sameNativeWorldBoundary(boundary,source))||record.startTime!==source.effectiveTime||
          clock.nativeSession!==boundary.nativeSession||clock.intentSequence!==sequence||
-         clock.committedThrough<record.startTime||clock.committedThrough>ref.endTime&&!endpoint&&!approachEndpoint)
+         clock.committedThrough<record.startTime||clock.committedThrough>ref.endTime&&kind!==23&&!endpoint&&!approachEndpoint)
         throw Error('Recovered worker route conflicts with the fresh control baseline');
       // While this source is waiting, an ordinary route selector cannot use the slot.
       record.recoveringWorkerRoute=true;
