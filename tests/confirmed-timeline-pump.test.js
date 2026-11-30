@@ -338,19 +338,19 @@ for(const [family,workers,catchup,label] of [
  }finally{controller.abort();await pending.catch(()=>{});pump.dispose();}
 });
 
-function cropSurface(pump,waitForPublication,prepareResources){
+function cropSurface({pump,stream},waitForPublication,prepareResources){
  const source=readFileSync(new URL('../src/rendering/webgpu-world-surface.js',import.meta.url),'utf8');
  const entry=source.match(/  (?:async function prepareAnimalCropResources\b|const prepareNativeAnimalCropRouteResources\b)[\s\S]*?(?=  function prepareNativeFarmArrivalResources)/)[0];
- return Function('timelinePump','waitNativePublication','prepareNativeResources','copyNativeAnimalCropProposal','roster',
+ return Function('timelinePump','stream','waitNativePublication','prepareNativeResources','copyNativeAnimalCropProposal','roster',
   entry+';return [prepareNativeAnimalCropRouteResources,prepareNativeAnimalCropStrikeResources]')(
-  pump,waitForPublication,prepareResources,(p,kind)=>{assert.equal(p.kind,kind);return {...p,reference:{kind}};},null);
+  pump,stream,waitForPublication,prepareResources,(p,kind)=>{assert.equal(p.kind,kind);return {...p,reference:{kind}};},null);
 }
 test('a native crop request keeps its source and successor on the ordinary publication stream',async()=>{
  const previews=[],f=preparedFixture({onPreview:p=>{if(p)previews.push(p.sequence);}});
  try{
   let receive;
   const source=new Promise(resolve=>{receive=resolve;});
-  const [route]=cropSurface(f.pump,(sequence,_,canPrepare)=>{
+  const [route]=cropSurface(f,(sequence,_,canPrepare)=>{
    assert.equal(sequence,1);assert.equal(canPrepare(),true);return source;
   },(_,options)=>{
    assert.equal(options.minSequence,1);
@@ -366,7 +366,7 @@ test('native preparation drains an already owned historical token and releases e
  const f=preparedFixture(),controller=new AbortController();let observed=false;
  try{
   assert.equal(f.pump.advance(),0);const token=f.pump.preparedInterval();
-  const [,strike]=cropSurface(f.pump,(sequence,signal)=>{
+  const [,strike]=cropSurface(f,(sequence,signal)=>{
    assert.equal(sequence,1);observed=true;
    return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
   },()=>assert.fail('the request is still waiting on its source'));
@@ -384,7 +384,7 @@ test('an open token finishes on its own clock before the crop roster is claimed'
  const f=preparedFixture();let committed,claims=0;
  try{
   f.pump.advance();const original=f.pump.preparedInterval();
-  const [prepare]=cropSurface(f.pump,sequence=>{
+  const [prepare]=cropSurface(f,sequence=>{
    assert.equal(sequence,original.sequence);return new Promise(resolve=>{committed=resolve;});
   },()=>{
    assert.equal(f.pump.status().historicalPending,null);claims++;
