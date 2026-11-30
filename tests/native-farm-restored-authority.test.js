@@ -6,11 +6,23 @@ import {serialize} from '../src/persistence/snapshots.js';
 import {serializeConfirmedState} from '../src/simulation/confirmed-live-state.js';
 
 for(const profile of PROFILES)for(const mode of ['pending','moving','held'])for(const approach of [false,true])test(`${profile.id} ordinary authority restores ${mode} Farm then automatically produces23→${approach?'22→21':'21'}`,async()=>{
- const saved=save({profile:profile.id,mode,approach}),old=saved.worker;const f=await fixture(saved.state,{attach:false});try{
+ const saved=save({profile:profile.id,mode,approach}),old=saved.worker;
+ let acquired;
+ const f=await fixture(saved.state,{attach:false,onCommit(record,data){
+  if(record.kind==='farm-arrival')acquired=data.resources.presentation;
+ }});try{
   assert.equal(f.authority.nativeIntentProductionStatus().phase,'idle');const before=f.snapshot().workers[0];assert.equal(before.nativeRouteAdmission,'pending-farm-arrival-resources');assert.equal(f.records.length,0);
   for(const k of ['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining'])assert.equal(before[k],old[k],k);
   await f.attach();await until(f,()=>f.records.some(r=>r.kind==='farm-arrival'&&r.committed));await f.present();const farm=f.records[0],q=farm.resources.sourceRequest,first=f.snapshot();assert.equal(q.bodyId,1);assert.notEqual(q.authorityEpoch,saved.oldEpoch);assert.equal(first.workers[0].nativeRouteAdmission,'native-farm-arrival');
-  for(const k of ['x','z','runPhase','walkPhase','carryPhase','runRemaining'])assert.equal(first.workers[0][k],old[k],k);assert.equal(q.pose.yaw,old.heading);assert(Math.abs(first.workers[0].heading-farm.resources.rows[5])<1e-12,'acquired heading comes from the actual native motion row');
+  for(const k of ['x','z','runPhase','walkPhase','carryPhase','runRemaining'])assert.equal(first.workers[0][k],old[k],k);
+  assert.equal(first.elapsed,acquired.startTime);
+  assert.equal(q.pose.yaw,old.heading);
+  assert.equal(first.workers[0].heading,q.pose.yaw,'the acquired origin keeps the authoritative saved heading');
+  const firstKnot=acquired.rows[acquired.rowWidth],increment=Math.min(.01,(firstKnot-acquired.startTime)/4);
+  assert(increment>0);
+  const moving=f.advance(increment);await f.present();
+  assert(moving.elapsed>first.elapsed&&moving.elapsed<firstKnot);
+  assert(Math.abs(moving.workers[0].heading-acquired.rows[5])<1e-12,'positive age uses the right-hand heading of the actual first interval');
   for(let i=0;i<350&&!f.records.some(r=>r.kind==='idle-cycle'&&r.committed);i++){f.advance();await f.present();}
   await until(f,()=>f.records.some(r=>r.kind==='idle-cycle'&&r.committed));const end=f.snapshot();assert.equal(end.workers[0].nativeRouteAdmission,'native-idle');assert.equal(end.rng,first.rng);assert.deepEqual(f.records.filter(r=>r.committed).map(r=>r.kind),['farm-arrival',...(approach?['idle-stroll']:[]),'idle-cycle']);assert.equal(f.records.filter(r=>r.kind==='farm-arrival').length,1);
   for(const r of f.records)assert.equal((r.resources.nativeFarmArrival?.bodyId??r.resources.nativeIdleStroll?.bodyId??r.resources.nativeIdleCycle?.sourceBody.bodyId),1);assert.deepEqual(f.faults,[]);assert.deepEqual(f.errors,[]);
