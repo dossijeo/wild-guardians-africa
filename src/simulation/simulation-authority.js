@@ -2,7 +2,8 @@ import {copyStop12Source,copyStop24Source,recoveredStoppedGateSamplesMatch} from
 import {copyTask25HomeSource} from '../world/native-task25-home-recovery.js';
 import {sameNativeIdleStrollAttestation} from '../world/native-idle-stroll.js';
 import {sameNativeIdleCycleAttestation} from '../world/native-idle-cycle.js';
-import {sameNativeInitialIdleBodyReference} from '../world/native-initial-idle-body.js';
+import {nativeInitialIdleRecoverySampleMatches,sameNativeInitialIdleBodyReference} from '../world/native-initial-idle-body.js';
+import {nativeInitialIdleRetainedState} from '../world/native-initial-idle-state.js';
 import {sameNativeRouteReference} from '../world/native-route-reference.js';
 import {nativeTaskActionProjectionMatches} from '../world/native-task-action-attestation.js';
 import {nativeTaskActionActor} from '../world/native-task-action-presentation.js';
@@ -1900,7 +1901,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(presentation?.gates.length&&!recoveryGateCurrent(kind,execution,presentation))throw Error('Recovered gate motor has changed');
     const resources=profile.copyResources({version:1,kind,phase:'committed',worldBoundary:boundary,
       [profile.bindingField]:binding,...(kind===12?{strollTemplate:execution.strollTemplate}:kind===24?{farmTemplate:execution.farmTemplate}:
-        kind===25?{taskTemplate:execution.taskTemplate}:kind===15||kind===17||kind===21||kind===27?{}:{nativeRoute:presentation?.nativeRoute,presentation})},cut);
+        kind===25?{taskTemplate:execution.taskTemplate}:[15,17,20,21,27].includes(kind)?{}:{nativeRoute:presentation?.nativeRoute,presentation})},cut);
     return {execution,resources};
   }
   function recoveryExecution({kind,actorId}){
@@ -1950,12 +1951,25 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          !sameNativeRouteReference(execution.nativeRoute,{actorId:ref.actorId,assignmentSequence:binding.assignmentSequence,routeHandle:ref.expectedRouteHandle}))return null;
       return {...execution,actorId:ref.actorId,binding};
     }
+    if(kind===20){
+      const body=planner.nativeInitialIdleBodyState(actorId);
+      if(!body||nativeBodies.id('worker-'+body.actorId)!==body.bodyId||body.executedThrough!==game.elapsed)return null;
+      const worker=game.workers.find(row=>row.id==='worker-'+body.actorId);
+      if(worker?.nativeRouteAdmission!=='native-idle'||worker.centerId!=='structure-'+body.centerId||
+         worker.profile!==body.binding.reference.sourceRequest.workerProfile)return null;
+      try{
+        const {pose,idleState}=nativeInitialIdleRetainedState(game,worker,{canonical:true});
+        if(!Object.keys(pose).every(key=>body[key]===pose[key])||JSON.stringify(idleState)!==JSON.stringify(body.idleState))return null;
+      }catch{return null;}
+      return {kind:'native-initial-idle-body-execution',...body};
+    }
     return kind===27?planner.nativeAnimalCropStrikeExecution('animal-'+actorId):
       kind===26?planner.nativeAnimalCropRouteExecution('animal-'+actorId,{allowArrivedCenter:true}):
       kind===18?planner.nativeHomeRouteExecution(actorId):kind===21?planner.nativeIdleCycleExecution(actorId):
       kind===22?planner.nativeIdleStrollExecution(actorId):planner.nativeFarmArrivalRouteExecution(actorId);
   }
   function recoverableExecution(kind,execution,ruin,pendingRuin,cropWave){
+    if(kind===20)return execution.executedThrough===game.elapsed&&nativeInitialIdleRecoverySampleMatches(execution,execution.binding);
     if(kind===21){
       if(execution.executedThrough!==game.elapsed)return false;
       if(!execution.finished)return execution.nextStatus===0&&execution.endTime>game.elapsed;
@@ -2013,8 +2027,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const shelteredId=refuge?'worker-'+refuge.reference.actorId:null;
     const workers=game.workers.filter(worker=>worker.id!==shelteredId)
       .map(({id,nativeRouteAdmission})=>({id,kind:nativeRouteAdmission==='native-task'?14:nativeRouteAdmission==='native-delivery'?16:
-        nativeRouteAdmission==='native-home'?18:nativeRouteAdmission==='native-idle'?21:nativeRouteAdmission==='native-idle-stroll'?22:null}))
-      .sort((a,b)=>Number([21,22].includes(a.kind))-Number([21,22].includes(b.kind)));
+        nativeRouteAdmission==='native-home'?18:nativeRouteAdmission==='native-idle'?(planner.nativeInitialIdleBodyState(id)?20:21):nativeRouteAdmission==='native-idle-stroll'?22:null}))
+      .sort((a,b)=>Number([20,21,22].includes(a.kind))-Number([20,21,22].includes(b.kind)));
     const kinds=workers.map(({kind})=>kind);
     if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge))return null;
     const executions=workers.map(({id,kind})=>recoveryExecution({kind,actorId:id}));
@@ -2029,7 +2043,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const pending=pendingWorkerRecovery()?.pendingWorkers.idle;
     if(pending&&actorId==='worker-'+pending.actorId)return JSON.stringify(pending);
     const group=ordinaryWorkerRecovery();
-    const cycle=group?.executions[group.members.findIndex(member=>member.kind===21&&'worker-'+member.actorId===actorId)];
+    const index=group?.members.findIndex(member=>[20,21].includes(member.kind)&&'worker-'+member.actorId===actorId);
+    const cycle=group?.executions[index];
+    if(group?.members[index]?.kind===20)return JSON.stringify(cycle.binding);
     if(cycle?.finished)return JSON.stringify(cycle.binding);
     const settlement=recoveryExecution({kind:17,actorId});
     if(!settlement)return null;

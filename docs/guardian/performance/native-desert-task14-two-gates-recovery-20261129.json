@@ -257,5 +257,109 @@
       "inputSha256": "08d03fae28f63c2ac9447e3536094a5656fa45263062acfb0b7a98fa296daece",
       "harnessSha256": "f7757a0fdea18c546ff6ce21863900a5d83ad54bab5652f6dcbdae9eb497aae6"
     }
+  },
+  "coldAcquiredTaskAndIdleCycleReadyLoss": {
+    "baseline": "793575716eb791180a37899c79d6352257bc6ed8",
+    "scope": "Public Desert 983 checkpoint on Edge/NVIDIA Turing, explicit native worker profile. Draw device destroyed after Task14 and Idle20 submit, while the first Idle21 READY is retained.",
+    "baselineRejection": "Native resource preparer closed",
+    "loss": {
+      "originalFrame": 18,
+      "idleCycleRequestId": 3,
+      "cancelledReadyTicket": 5,
+      "holdId": 8,
+      "publicationFloor": 4,
+      "originalDrawDrained": true
+    },
+    "firstReplacement": {
+      "frame": 1,
+      "elapsed": 10.49999999999999,
+      "beforeActivation": true,
+      "task": {
+        "ticket": 2,
+        "bodyId": 1,
+        "age": 0
+      },
+      "idle": {
+        "ticket": 4,
+        "bodyId": 2,
+        "age": 0
+      },
+      "gateIds": [
+        1000000,
+        1000001
+      ],
+      "gateSamples": [
+        10.49999999999999,
+        10.49999999999999
+      ],
+      "openingsByGateId": [
+        0.16666666666666313,
+        0
+      ]
+    },
+    "readmission": {
+      "idle21Ticket": 7,
+      "firstJointFrame": 3,
+      "picked": [
+        "worker-900011",
+        "worker-1000004"
+      ],
+      "pickingAfterReveal": true
+    },
+    "delivery": {
+      "event": "event-29213",
+      "at": 30.850000000000083,
+      "crate": "crate-1000006",
+      "frame": 763,
+      "ticket": 13,
+      "credit": {
+        "n": "14",
+        "d": "1"
+      },
+      "count": 1,
+      "finalOpenings": [
+        1,
+        1
+      ],
+      "replacementDrained": true,
+      "pageErrors": [],
+      "consoleDiagnostics": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:5298/favicon.ico"
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+          "url": "http://127.0.0.1:5298/favicon.ico"
+        },
+        {
+          "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+          "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+        }
+      ]
+    },
+    "regression": {
+      "passed": 253,
+      "failed": 0,
+      "skipped": 0,
+      "sha256": "273d676edac114a3411c76805d1c759c2a2bd0c00ccd0757c5db1c1caa84db3e"
+    },
+    "productionBuild": {
+      "modules": 760,
+      "seconds": 83,
+      "sha256": "d750729046f74266c407e64f80ed3e2aef633d57628df38659a55b0336a27aeb"
+    },
+    "evidence": {
+      "raw": "native-desert-task14-idle20-acquired-idle21-ready-loss-20261130-final-extended.json",
+      "rawSha256": "0bab5e3cbb355f0b76ac562d66f6ec0bd99a2ce3f325221edc85530954b61d49",
+      "harnessSha256": "7c373c6c7fcdde0d0e0812a8579e739814fd3efe9464fe3e2799a7478d2b786c",
+      "firstPass": "native-desert-task14-idle20-acquired-idle21-ready-loss-20261130-extended.json",
+      "firstPassSha256": "2111babc12e94c8120408d70de69c6e9d7798d715f7ba84afb8b3eebcacb714d",
+      "firstPassScope": "Recovered GPU submit passed. The pre-reveal camera put both picks outside the view.",
+      "revealViewPickTrialCounts": [
+        0,
+        0
+      ]
+    }
   }
 }

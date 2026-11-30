@@ -1180,6 +1180,11 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
           await workers.prepareRecoveredStoppedWorker({...input,terrain:terrainSupport},{signal:ownerSignal,isCurrent:current,
             ...(gates?{prepareGateParticipants:gates.prepare}:{}),
             getProjection:(selector,epoch)=>nativePickFrame.getStoppedBody(selector,epoch)});
+        }else if(profile.kind===20){
+          const support=terrainSupport.prepareNativeInitialIdleBody(ref);
+          if(!support?.valid())throw Error('Recovered initial Idle terrain is unavailable');
+          await workers.prepareRecoveredInitialIdleBody(input,support,{signal:ownerSignal,isCurrent:current,
+            getPickAge:reference=>nativePickFrame.getInitialIdleBodyElapsed(reference)});
         }else if(profile.kind===21){
           const support=terrainSupport.prepareNativeIdleCycle(ref);
           if(!support?.valid())throw Error('Recovered Idle terrain is unavailable');
@@ -1218,7 +1223,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(!current()||!members.every(({crop,actorId,resources,profile,ref})=>
         crop?sameNativeAnimalCropReference(roster.nativeCropReference(ref.actorId),ref):profile.kind===15?workers.recoveredTaskActionCurrent(actorId,ref):
           profile.kind===17?workers.recoveredTaskSettlementCurrent(actorId,ref):profile.stopProjectionMatches?workers.recoveredStoppedWorkerCurrent(actorId,ref,profile):profile.kind===21?workers.recoveredIdleCycleCurrent(actorId,ref):
-          workers.nativeRouteCurrent(actorId,resources.nativeRoute)))
+          profile.kind===20?workers.recoveredInitialIdleBodyCurrent(actorId,ref):workers.nativeRouteCurrent(actorId,resources.nativeRoute)))
         throw Error('Replayed rig is no longer current');
       const finishedRows=recoveredCropWaveFinishedBodies(cropWave);
       const finishedRigs=finishedRows?await Promise.all(cropWave.finished.map(({proof})=>roster.prepareRecoveredStationaryCrop(proof.reference,

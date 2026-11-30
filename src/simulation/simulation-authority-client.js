@@ -1,5 +1,6 @@
 import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeCenterEndpointPose,matchesNativeHomeEndpointPose,matchesNativeOrdinaryRefuge,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeTaskActionActor} from '../world/native-task-action-presentation.js';
+import {nativeInitialIdleRecoverySampleMatches} from '../world/native-initial-idle-body.js';
 import {copyNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {createFarVisualReplicaClient} from './far-visual-replica-client.js';
 import {createMainSnapshotDecoder} from './main-thread-snapshot-transport.js';
@@ -102,12 +103,13 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
                 nativeRaidFlightApproachEndpoint(cut,binding,execution.executedThrough,flightHome):
               nativeCenterApproachEndpoint(resources.worldBoundary,binding,execution.executedThrough))&&
               matchesNativeCenterEndpointPose(execution,resources.presentation));
-            const cycle=profile.kind===21,action=profile.kind===15,settlement=profile.kind===17,stopped=!!profile.stopProjectionMatches;
-            const end=cycle?ref.worldBoundary.effectiveTime+ref.duration:settlement||stopped?Infinity:ref.endTime;
+            const cycle=profile.kind===21,initialBody=profile.kind===20,action=profile.kind===15,settlement=profile.kind===17,stopped=!!profile.stopProjectionMatches;
+            const end=cycle?ref.worldBoundary.effectiveTime+ref.duration:settlement||initialBody||stopped?Infinity:ref.endTime;
             const cycleEnd=cycle&&execution?.finished===true&&execution.nextStatus===1&&
               Number.isSafeInteger(execution.nextSequence)&&execution.nextSequence>binding.cycleSequence&&execution.executedThrough>=end;
             if((cycle?execution?.endTime!==end||!cycleEnd&&(execution?.finished!==false||execution.nextStatus!==0):
-                action?execution?.completed!==false:settlement?!!ref.home||grouped:stopped?grouped||execution?.executedThrough<binding.request.requestedAt:!endpoint&&execution?.arrived!==false)||!Number.isFinite(execution.executedThrough)||
+                initialBody?!grouped||!nativeInitialIdleRecoverySampleMatches(execution,binding):action?execution?.completed!==false:
+                settlement?!!ref.home||grouped:stopped?grouped||execution?.executedThrough<binding.request.requestedAt:!endpoint&&execution?.arrived!==false)||!Number.isFinite(execution.executedThrough)||
                execution.kind!==profile.executionKind||resources.worldBoundary.authorityEpoch!==data.authorityEpoch||
                (action?nativeTaskActionActor(ref.request):ref.actorId)!==execution.actorId||
                (action?ref.request.bodyId:ref.bodyId)!==execution.bodyId||

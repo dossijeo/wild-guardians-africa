@@ -310,7 +310,15 @@ En Edge con NVIDIA Turing, el Draw original presentó Task14 en el envío 16. Al
 
 Pasaron 251 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. Otro control determinista avanzó dos subpasos antes de perder Draw con el mismo READY retenido. El sustituto conservó el ticket de Task14, escribió una edad de 0,099999994 s y acreditó el primer portón al 33,33 %. Idle20 recuperó su solicitud a continuación.
 
-El corte posterior sigue abierto. En el control determinista, Task14 e Idle20 ya estaban adquiridos, y se retuvo el READY 5 de Idle21. Al retirar Draw, la suspensión falló con `Native resource preparer closed` a los mismos 10,50 s. Este corte requiere recuperar también el permiso del cuerpo Idle20.
+### Pérdida de Draw con Task14 e Idle20 adquiridas e Idle21 pendiente
+
+En la preimagen, la suspensión fallaba con `Native resource preparer closed` al destruir Draw a los 10,50 s con el primer READY de Idle21 retenido. El corte conserva dos cuerpos adquiridos. La autoridad coteja el cuerpo estacionario, la pose, las fases y el estado privado de Idle20 con la proyección de Game. El sustituto reconstruye su variante del rig junto al corredor de Task14 y sus dos motores. El primer envío y el fence deben acreditar los dos permisos a la misma hora antes de volver a conectar el preparador.
+
+El control con Game, WASM y cola determinista cubre ambos órdenes de suspensión y retirada. El Host rechaza un paquete al que le falte uno de los trabajadores o uno de los motores, y el fence rechaza acreditar la preparación antes de su envío. Idle21 adquiere con un ticket nuevo sobre el permiso original de Idle20. El mismo corredor de Task14 termina en una sola entrega de 14 monedas. [Recibos y controles](performance/native-desert-task14-two-gates-recovery-20261129.json).
+
+En Edge con NVIDIA Turing, el dibujo 18 del consumidor original presentó Task14 e Idle20. La pérdida del dispositivo canceló el READY 5 de Idle21. El envío 1 del sustituto acreditó los tickets 2 y 4, los mismos cuerpos a edad cero y los motores a 10,50 s, con aperturas del 16,67 % y 0. Idle21 adquirió el ticket 7 tras reanudar. La cámara de carga dejaba ambos trabajadores fuera de vista, por lo que el picking de los dos se comprobó después de la revelación. El envío 763 presentó Delivery17 a 30,85 s con un único abono de 14 monedas y ambas hojas abiertas. Draw drenó sin errores de página. [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
+
+Pasaron 253 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. Este corte acredita la cohorte Task14 e Idle20 de Desierto 983 con el perfil nativo explícito. A6-07 sigue abierto.
 
 ### Recarga fría durante Carry16 con dos portones
 

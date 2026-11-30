@@ -53,10 +53,10 @@ function validHandle(handle,epoch){return handle?.authorityEpoch===epoch&&
 // movement model. It owns no independent body motion or collision simulation.
 // Admission resolves a stable record once. Revocation updates that exact record
 // even if preparation has not finished; drawing only reads its time limit.
-export function createNativeRouteControl({authorityEpoch,initialSequence=0,initialTime=null,routes=[],pendingTaskRequests=[],pendingActionRequests=[],pendingHomeRequests=[],pendingInitialIdleRequests=[],pendingIdleStrollRequests=[],pendingFarmArrivalRequests=[],pendingDeliveryRestores=[],pendingAnimalCrop=null,pendingAnimalCropCohort=null,nativeIdleCycles=[],pendingIdleCycleRequests=[],restoredWallRepairs=[],restoredRefugeReturn=null,restoredFlight=null,recoveredFlightHome=null,initialNativeSession=null,recoveredAnimalId=null,recoveredCropWave=null}={}){
+export function createNativeRouteControl({authorityEpoch,initialSequence=0,initialTime=null,routes=[],pendingTaskRequests=[],pendingActionRequests=[],pendingHomeRequests=[],pendingInitialIdleRequests=[],pendingIdleStrollRequests=[],pendingFarmArrivalRequests=[],pendingDeliveryRestores=[],pendingAnimalCrop=null,pendingAnimalCropCohort=null,recoveredInitialIdleBodies=[],nativeIdleCycles=[],pendingIdleCycleRequests=[],restoredWallRepairs=[],restoredRefugeReturn=null,restoredFlight=null,recoveredFlightHome=null,initialNativeSession=null,recoveredAnimalId=null,recoveredCropWave=null}={}){
   if(typeof authorityEpoch!=='string'||!authorityEpoch||
      !Number.isSafeInteger(initialSequence)||initialSequence<0||
-     initialTime!==null&&(!Number.isFinite(initialTime)||initialTime<0)||!Array.isArray(routes)||!Array.isArray(pendingTaskRequests)||!Array.isArray(pendingActionRequests)||!Array.isArray(pendingHomeRequests)||!Array.isArray(pendingInitialIdleRequests)||!Array.isArray(pendingIdleStrollRequests)||!Array.isArray(pendingFarmArrivalRequests)||!Array.isArray(pendingDeliveryRestores)||!Array.isArray(nativeIdleCycles)||!Array.isArray(pendingIdleCycleRequests))
+     initialTime!==null&&(!Number.isFinite(initialTime)||initialTime<0)||!Array.isArray(routes)||!Array.isArray(pendingTaskRequests)||!Array.isArray(pendingActionRequests)||!Array.isArray(pendingHomeRequests)||!Array.isArray(pendingInitialIdleRequests)||!Array.isArray(pendingIdleStrollRequests)||!Array.isArray(pendingFarmArrivalRequests)||!Array.isArray(pendingDeliveryRestores)||!Array.isArray(recoveredInitialIdleBodies)||!Array.isArray(nativeIdleCycles)||!Array.isArray(pendingIdleCycleRequests))
     throw TypeError('Invalid native route control identity');
   if(!Array.isArray(restoredWallRepairs))throw TypeError('Invalid restored wall Repair baseline');
   const restoredRepairs=new Map();
@@ -104,6 +104,16 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const actor=actorContext(request.actorId);actor.state=6;actor.latestSequence=request.requestSequence;actor.pendingFarmArrivalRequest=request;assignments.add(request.requestSequence);strollBodies.add(request.bodyId);
   }
   const cycleBodies=new Set(strollBodies);
+  // The held baseline identifies the body. Its Draw lease is installed only with the replacement packet.
+  for(const input of recoveredInitialIdleBodies){
+    const binding=copyNativeInitialIdleBodyAttestation(input),r=binding.reference,at=r.worldBoundary.effectiveTime;
+    if(actors.has(r.actorId)||cycleBodies.has(r.bodyId)||assignments.has(binding.bodySequence)||r.worldBoundary.authorityEpoch!==authorityEpoch||
+       r.worldBoundary.nativeSession!==initialNativeSession||binding.bodySequence>initialSequence||r.sourceControlSequence!==binding.bodySequence-1||
+       initialTime===null||at>initialTime)throw Error('Invalid recovered initial Idle baseline');
+    const actor=actorContext(r.actorId);actor.state=7;actor.latestSequence=binding.bodySequence;
+    actor.initialIdleBodySource={binding,bodySequence:binding.bodySequence,at,request:r.sourceRequest};
+    cycleBodies.add(r.bodyId);assignments.add(binding.bodySequence);
+  }
   for(const input of nativeIdleCycles){const binding=copyNativeIdleCycleAttestation(input),r=binding.reference;
     if(actors.has(r.actorId)||cycleBodies.has(r.bodyId)||assignments.has(binding.cycleSequence)||r.worldBoundary.authorityEpoch!==authorityEpoch||binding.cycleSequence>initialSequence||r.sourceControlSequence!==binding.cycleSequence-1||initialTime===null||r.worldBoundary.effectiveTime>initialTime)throw TypeError('Invalid native Idle cycle baseline');
     const actor=actorContext(r.actorId);actor.state=7;actor.latestSequence=binding.cycleSequence;actor.idleCycleSource={binding,fromBaseline:true,phaseUntil:Infinity};cycleBodies.add(r.bodyId);assignments.add(binding.cycleSequence);
@@ -1265,6 +1275,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
   }
   function initialBodyState(actor,proof){return actor.state===7&&stationarySequenceCurrent(actor,20,proof.bodySequence)||actor.state===6&&actor.latestSequence>proof.bodySequence&&(actor.pendingTaskRequest?.requestSequence===actor.latestSequence||actor.pendingHomeRequest?.requestSequence===actor.latestSequence);}
   function initialBodyRecordCurrent(reference,actor){const proof=actor?.initialIdleBodyProof,record=actor?.initialIdleBodyRecord;return !closed&&!!clock&&!!actor&&!actor.closed&&actors.get(reference.actorId)===actor&&actor.current===null&&!!proof&&!!record&&record.bodySequence===proof.bodySequence&&proof.bodySequence<=clock.intentSequence&&initialBodyState(actor,proof);}
+  function installInitialIdleBodyRecord(actor,value){
+    const r=value.reference;
+    actor.initialIdleBodySource.request=r.sourceRequest;actor.initialIdleBodyProof=value;
+    actor.initialIdleBodyRecord={actorId:r.actorId,bodyId:r.bodyId,bodySequence:value.bodySequence,startTime:r.worldBoundary.effectiveTime,safeUntil:Infinity,lastDrawTime:null};
+  }
   function cycleHomeMatches(request,proof){return nativeHomeRequestContinuesIdleCycle(request,proof);}
   function cycleState(actor,proof){return actor.state===7&&(stationarySequenceCurrent(actor,21,proof.cycleSequence)||actor.pendingIdleCycleRequest?.sourceCycle.cycleSequence===proof.cycleSequence&&actor.latestSequence===actor.pendingIdleCycleRequest.requestSequence)||actor.state===6&&actor.latestSequence>proof.cycleSequence&&(actor.pendingTaskRequest?.requestSequence===actor.latestSequence||actor.pendingHomeRequest?.requestSequence===actor.latestSequence);}
   function cycleRecordCurrent(reference,actor){const proof=actor?.idleCycleProof,record=actor?.idleCycleRecord;return !closed&&!!clock&&!!actor&&!actor.closed&&actors.get(reference.actorId)===actor&&actor.current===null&&!!proof&&!!record&&actor.idleCycleSource?.binding===proof&&record.cycleSequence===proof.cycleSequence&&proof.cycleSequence<=clock.intentSequence&&cycleState(actor,proof);}
@@ -1400,9 +1415,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         ids.add(r.actorId);bodies.add(r.bodyId);staged.push({actor,value});
       }
       for(const {actor,value} of staged){
-        const r=value.reference;
-        if(r.cancellationSource?.phase===25){actor.revoked=null;actor.proof=null;actor.stoppedProjection=null;}
-        actor.initialIdleBodySource.request=r.sourceRequest;actor.initialIdleBodyProof=value;actor.initialIdleBodyRecord={actorId:r.actorId,bodyId:r.bodyId,bodySequence:value.bodySequence,startTime:r.worldBoundary.effectiveTime,safeUntil:Infinity,lastDrawTime:null};
+        if(value.reference.cancellationSource?.phase===25){actor.revoked=null;actor.proof=null;actor.stoppedProjection=null;}
+        installInitialIdleBodyRecord(actor,value);
       }return staged.length;
     },
     admitInitialIdleBody(value,{preparingWorldBoundary=null}={}){
@@ -1548,6 +1562,20 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
            !(at>=ref.worldBoundary.effectiveTime)||!current())
           throw Error('Recovered delivery settlement conflicts with the fresh control baseline');
         return ()=>{if(!current())throw Error('Recovered delivery settlement was revoked before materialization');};
+      }
+      if(kind===20){
+        const actor=actors.get(ref.actorId),source=actor?.initialIdleBodySource,at=clock?.committedThrough;
+        const current=()=>!closed&&!!clock&&clock.intentSequence===sequence&&clock.committedThrough===at&&
+          !!actor&&!actor.closed&&actors.get(ref.actorId)===actor&&actor.initialIdleBodySource===source&&
+          actor.current===null&&!actor.initialIdleBodyProof&&!actor.initialIdleBodyRecord&&initialBodyState(actor,proof);
+        if(!ordinaryWorkers||!sharedCut||actors.size!==cohortSize||active.size!==movingCount||
+           !profile.sameAttestation(source?.binding,proof)||!nativeRecoveryCovers(boundary,ref.worldBoundary)||
+           clock?.nativeSession!==boundary.nativeSession||!(at>=ref.worldBoundary.effectiveTime)||!current())
+          throw Error('Recovered initial Idle body conflicts with the fresh control baseline');
+        return ()=>{
+          if(!current())throw Error('Recovered initial Idle body was revoked before materialization');
+          installInitialIdleBodyRecord(actor,proof);
+        };
       }
       if(kind===21){
         const actor=actors.get(ref.actorId),source=actor?.idleCycleSource,at=clock?.committedThrough,start=ref.worldBoundary.effectiveTime;

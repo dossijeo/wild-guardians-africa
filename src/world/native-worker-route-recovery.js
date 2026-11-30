@@ -4,6 +4,7 @@ import {copyTask25HomeSource,copyTask25HomeResources,sameTask25HomeSource,sameTa
 import {copyNativeFarmArrivalRouteAttestation,copyNativeFarmArrivalRouteResources,sameNativeFarmArrivalRouteAttestation,sameNativeFarmArrivalRouteReference} from './native-farm-arrival-route.js';
 import {copyNativeIdleStrollAttestation,copyNativeIdleStrollResources,sameNativeIdleStrollAttestation,sameNativeIdleStrollReference} from './native-idle-stroll.js';
 import {copyNativeIdleCycleAttestation,copyNativeIdleCycleResources,sameNativeIdleCycleAttestation,sameNativeIdleCycleReference} from './native-idle-cycle.js';
+import {copyNativeInitialIdleBodyAttestation,copyNativeInitialIdleBodyResources,sameNativeInitialIdleBodyAttestation,sameNativeInitialIdleBodyReference} from './native-initial-idle-body.js';
 import {copyNativeHomeRouteAttestation,copyNativeHomeRouteResources,sameNativeHomeRouteAttestation,sameNativeHomeRouteReference} from './native-home-route.js';
 import {copyNativeHomeArrivalAttestation} from './native-home-arrival.js';
 import {copyRecoveredGuardianFall} from './native-guardian-fall-recovery.js';
@@ -221,6 +222,13 @@ const profiles=new Map([
   copyResources:copyNativeHomeRouteResources,copyAttestation:copyNativeHomeRouteAttestation,
   sameAttestation:sameNativeHomeRouteAttestation,sameReference:sameNativeHomeRouteReference
  })],
+ [20,Object.freeze({
+  kind:20,admission:'native-idle',executionKind:'native-initial-idle-body-execution',maxGates:0,
+  bindingField:'nativeInitialIdleBodyBinding',clockField:'nativeInitialIdleBody',
+  obsoleteCode:'native-initial-idle-body-admission-obsolete',
+  copyResources:copyNativeInitialIdleBodyResources,copyAttestation:copyNativeInitialIdleBodyAttestation,
+  sameAttestation:sameNativeInitialIdleBodyAttestation,sameReference:sameNativeInitialIdleBodyReference
+ })],
  [21,Object.freeze({
   kind:21,admission:'native-idle',executionKind:'native-idle-cycle-execution',maxGates:0,
   bindingField:'nativeIdleCycleBinding',clockField:'nativeIdleCycle',
@@ -312,13 +320,13 @@ function copyNativeRecoveredGateMotion(value,world,proof){
  return motors;
 }
 
-export const nativeRecoverySequence=proof=>proof.cycleSequence??proof.actionSequence??proof.settlementSequence??proof.revokedSequence??proof.assignmentSequence;
+export const nativeRecoverySequence=proof=>proof.bodySequence??proof.cycleSequence??proof.actionSequence??proof.settlementSequence??proof.revokedSequence??proof.assignmentSequence;
 export const nativeRecoveryGates=proof=>proof.gateIds??[];
 export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false){
  const [first,second]=kinds;
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
  return kinds.length===1&&first===21||kinds.length===2&&
-   ([14,16,21].includes(first)&&second===21||first===18&&[21,22].includes(second));
+   (first===14&&second===20||[14,16,21].includes(first)&&second===21||first===18&&[21,22].includes(second));
 }
 
 export function copyNativeIdleCycleRecoveryPhase(value){

@@ -1542,7 +1542,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           if(stoppedGates.some(gate=>!preparedBindings.some(binding=>nativeStoppedGateClockMatches(binding,gate,proof.proof.preparedReference)))||
              preparedBindings.some(binding=>predecessor.gateIds.includes(binding.nativeGate?.gateId)))return true;
         }
-        const end=stopped?Number.MAX_SAFE_INTEGER:[15,17,21].includes(profile.kind)?undefined:profile.kind===27?ref.endTime:nativeClockResourceEnd(epoch,ref.endTime);
+        const end=stopped?Number.MAX_SAFE_INTEGER:[15,17,20,21].includes(profile.kind)?undefined:profile.kind===27?ref.endTime:nativeClockResourceEnd(epoch,ref.endTime);
         return !preparedBindings.some(b=>recoveryBindingMatches(b,profile,ref)&&b.epoch===epoch&&b.resourceEnd===end)||
           profile.kind===21&&ref.sourceCycleSequence!==0&&!preparedBindings.some(b=>recoveredIdleOffsetMatches(b,ref)&&b.epoch===epoch)||
           !gateIds.every(id=>preparedBindings.some(b=>recoveryGateMatches(b,id,ref.worldBoundary)&&
@@ -2789,6 +2789,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           const recovery=message.recoveredWorkerRoute;
           const recoveryMembers=message.recoveredWorkerRoute?.members;
           const cycleCount=Array.isArray(recoveryMembers)?recoveryMembers.filter(member=>member?.kind===21).length:0;
+          const initialCount=Array.isArray(recoveryMembers)?recoveryMembers.filter(member=>member?.kind===20).length:0;
           if(message.nativeIdleCycles!==undefined&&(!Array.isArray(message.nativeIdleCycles)||message.nativeIdleCycles.length)||
              message.pendingIdleCycleRequests!==undefined&&(!Array.isArray(message.pendingIdleCycleRequests)||
                message.pendingIdleCycleRequests.length>cycleCount))throw Error('Native Idle cycles require prepared graphical admission');
@@ -2803,13 +2804,14 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              !Number.isFinite(message.effectiveTime))throw Error('Invalid or repeated native intent baseline');
           if(message.pendingAnimalCropCohort!=null&&(message.worldBoundary!=null||recovery!==undefined))
             throw Error('Pending crop cohort requires a fresh draw baseline');
-           const recoverySource=cycleCount||recovery?.cropWave!==undefined?
+           const recoverySource=cycleCount||initialCount||recovery?.cropWave!==undefined?
              copyNativeRecoveryGroup(recovery,copyNativeWorldBoundary(message.worldBoundary??null)):null;
            const recoveryCycles=recoverySource?.members.filter(member=>member.kind===21).map(member=>member.proof)??[];
+           const recoveryInitialBodies=recoverySource?.members.filter(member=>member.kind===20).map(member=>member.proof)??[];
            const recoveredAnimalId=recovery?.version===2?recovery.members?.find(member=>member.kind===26||member.kind===27)?.proof?.reference?.actorId:
              [26,27].includes(recovery?.kind)?recovery.proof?.reference?.actorId:null;
            routeControl=createNativeRouteControl({authorityEpoch:message.authorityEpoch,
-             restoredRefugeReturn:message.restoredRefugeReturn??null,restoredFlight:message.restoredFlight??null,initialNativeSession:message.clock?.nativeSession,recoveredAnimalId,nativeIdleCycles:recoveryCycles,pendingIdleCycleRequests:message.pendingIdleCycleRequests??[],
+             restoredRefugeReturn:message.restoredRefugeReturn??null,restoredFlight:message.restoredFlight??null,initialNativeSession:message.clock?.nativeSession,recoveredAnimalId,recoveredInitialIdleBodies:recoveryInitialBodies,nativeIdleCycles:recoveryCycles,pendingIdleCycleRequests:message.pendingIdleCycleRequests??[],
              recoveredCropWave:recoverySource?.cropWave?recoverySource:null,
              recoveredFlightHome:message.restoredFlight&&recovery?.kind===18?recovery.proof:null,
              initialSequence:message.sequence,initialTime:message.effectiveTime,routes:message.routes,restoredWallRepairs:message.restoredWallRepairs??[],pendingTaskRequests:message.pendingTaskRequests??[],pendingActionRequests:message.pendingActionRequests??[],pendingHomeRequests:message.pendingHomeRequests??[],pendingInitialIdleRequests:message.pendingInitialIdleRequests??[],pendingIdleStrollRequests:message.pendingIdleStrollRequests??[],pendingAnimalCrop:message.pendingAnimalCrop??null,pendingAnimalCropCohort:message.pendingAnimalCropCohort??null,pendingFarmArrivalRequests:message.pendingFarmArrivalRequests===undefined?[]:message.pendingFarmArrivalRequests,pendingDeliveryRestores:message.pendingDeliveryRestores===undefined?[]:message.pendingDeliveryRestores});
@@ -2859,7 +2861,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                   request:message.pendingTaskRequests[0]}}:{}),idle:message.pendingInitialIdleRequests[0]},source.pendingWorkers)))
                throw Error('Pending workers differ from the direct control baseline');
              const strikeHome=source.members.length===2&&source.members[0].kind===18&&source.members[1].kind===27?source.members[0].proof:null;
-             const movingCount=source.members.length-recoveryCycles.length-source.members.filter(member=>member.kind===27).length;
+             const movingCount=source.members.length-recoveryCycles.length-recoveryInitialBodies.length-source.members.filter(member=>member.kind===27).length;
              const members=source.members.map(({kind,proof,idleCyclePhase})=>({
                profile:nativeWorkerRouteRecoveryProfile(kind),assignmentSequence:nativeRecoverySequence(proof),proof,
                ref:proof.reference,gateIds:nativeRecoveryGates(proof),

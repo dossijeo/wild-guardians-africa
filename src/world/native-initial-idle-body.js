@@ -104,6 +104,17 @@ export function copyNativeInitialIdleBodyAttestation(value){
  return Object.freeze({kind:value.kind,version:1,projectionVersion:1,bodySequence:value.bodySequence,reference,preparedReference});
 }
 export const nativeInitialIdleBodyAttestationCovers=(proof,reference)=>sameNativeInitialIdleBodyReference(proof?.reference,reference)||sameNativeInitialIdleBodyReference(proof?.preparedReference,reference);
+export function sameNativeInitialIdleBodyAttestation(a,b){
+ return !!a&&!!b&&a.kind===b.kind&&a.version===b.version&&a.bodySequence===b.bodySequence&&a.projectionVersion===b.projectionVersion&&
+  sameNativeInitialIdleBodyReference(a.reference,b.reference)&&sameNativeInitialIdleBodyReference(a.preparedReference,b.preparedReference);
+}
+export function nativeInitialIdleRecoverySampleMatches(execution,proof){
+ const r=proof.reference,q=r.sourceRequest;
+ return execution?.kind==='native-initial-idle-body-execution'&&execution.actorId===r.actorId&&execution.bodyId===r.bodyId&&
+  execution.centerId===q.centerId&&Number.isFinite(execution.executedThrough)&&execution.executedThrough>=r.worldBoundary.effectiveTime&&
+  sameNativeInitialIdleBodyAttestation(execution.binding,proof)&&cancellationPoseFields.every(key=>execution[key]===q.pose[key])&&
+  JSON.stringify(execution.idleState)===JSON.stringify(q.idleState);
+}
 export function nativeInitialIdleBodyReferenceCovered(reference,boundary){const w=reference.worldBoundary;return !!boundary&&w.authorityEpoch===boundary.authorityEpoch&&w.nativeSession===boundary.nativeSession&&boundary.ticket>=w.ticket&&boundary.effectiveTime>=w.effectiveTime;}
 export function copyNativeInitialIdleBodyResources(value){
  if(value?.version!==1||value.kind!==20||value.phase!=='committed'||Object.keys(value).some(k=>!['version','kind','phase','worldBoundary','nativeInitialIdleBodyBinding'].includes(k)))throw TypeError('Invalid native initial Idle body resources');
