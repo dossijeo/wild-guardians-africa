@@ -1530,7 +1530,7 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   presentó la misma ruina en su cuadro 1 a t215,46. Conservó las cuatro
   solicitudes y el cuerpo del golpe terminado. La incursión confirmó
   cinco salidas, una sola ruina y drenaje a t289,22.
-  El contraste físico de arranque con 453 HP se detiene antes de la ruina.
+  El primer contraste físico de arranque con 453 HP se detuvo antes de la ruina.
   La publicación 9 llega a Surface 2 ms después de la solicitud Route26.
   Surface tarda 5,23 s en poder usarla. Las publicaciones 6–9 esperan
   cuatro revisiones gráficas de terreno ordenadas mientras Draw sigue
@@ -1553,6 +1553,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   READY llega en 8,10 s con las ocho poses de nacimiento intactas.
   El primer GO que llega a NVIDIA es del actor 64, cuerpo 2, a edad cero.
   El arnés con la elegibilidad anticipada confirma ese dibujo y drena.
+  La corrida larga con la misma elegibilidad confirmó 28 primeros envíos a
+  edad cero, 11 golpes únicos y dos salidas. El arnés agotó su espera a
+  t279,20, con 222 HP en el centro y sin un fallo de autoridad registrado.
+  Quedan la ruina, las salidas restantes y el drenaje de la corrida completa.
   [Controles del relevo](performance/native-multi-animal-finished-strike-20261129.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y

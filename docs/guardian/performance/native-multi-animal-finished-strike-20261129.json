@@ -2212,9 +2212,19 @@
         "drained": true, "pageErrors": 0
       },
       "directedRegression": {"pass": 223, "fail": 0, "skipped": 0},
+      "webGpuProductionBuild": {"passed": true, "assetPackagingCompleted": true},
+      "longNvidiaRun": {
+        "scope": "Same harness eligibility override, all requests and submissions recorded. The harness stopped while Game was still running; other local verification jobs were also active for part of this run.",
+        "firstReadyMs": 7895.1, "firstFrame": 60, "submittedAcquisitions": 28, "allFirstAgesZero": true,
+        "uniqueHits": 11, "centerHp": 222, "departures": [64,63], "ended": false, "ruins": 0,
+        "stop": "Timed out: native wave completion", "elapsed": 279.2, "pendingSteps": 3221,
+        "authorityFault": null, "gameErrors": 0, "pageErrors": 0
+      },
       "evidenceSHA256": {
         "birth-453-grouped-admission-nvidia.json": "30aed4e93a18de4a5d87ee9d9459dd54402ea0ada001048b346db8235325e372",
         "birth-453-joint-admission-nvidia.json": "7493fb6fbcc497a13dd23a199204c6fda335e8b38d27263015f6dbac1a3091a4",
+        "birth-453-joint-full-nvidia.json": "8261f0d5132155df73e6c96fc8da485ed495c6045487302cec91f399b6f33c3d",
+        "joint-admission-full-build.log": "3ab2b54ed56d365b7e95e1f8009acf9ee4b1b638eb3fc1b87e6390102235dbd8",
         "joint-admission-impact.tap": "3899161c8d417a53218d58ed1d7ff4f2c792d0f8b5206613d6f772635b65977c"
       }
     },

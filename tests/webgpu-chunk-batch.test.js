@@ -17,19 +17,21 @@ function presentationFixture(){
  return {...f,parts,old,unchanged};
 }
 
-for(const changed of [false,true])test(`detached chunks share one color and shadow admission ${changed?'and reject a changed mesh':'before atomic attachment'}`,async()=>{
- const scene=new Scene(),camera=new PerspectiveCamera(),sun=new DirectionalLight(),passes=[];
+for(const changed of [false,true])test(`detached chunks share color, shadow and auxiliary admission ${changed?'and reject a changed mesh':'before atomic attachment'}`,async()=>{
+ const scene=new Scene(),camera=new PerspectiveCamera(),sun=new DirectionalLight(),passes=[],auxiliary=new RenderTarget(8,8);
  sun.castShadow=true;sun.shadow.map=new RenderTarget(8,8);scene.add(sun);
- let parts;
+ let parts,target=null;
  function record(pass,group){
   assert.deepEqual([...scene.children],[sun]);
   assert.equal(group.parent,null);
   assert.deepEqual(group.children,parts.map(part=>part.object));
   passes.push(pass);return Promise.resolve();
  }
- const renderer={backend:{isWebGPUBackend:true},compileAsync:group=>record('color',group),
+ const renderer={backend:{isWebGPUBackend:true},getRenderTarget:()=>target,setRenderTarget:value=>{target=value;},
+  compileAsync:group=>record(target===auxiliary?'auxiliary':'color',group),
   compileShadowAsync:group=>record('shadow',group)};
  const admission=createWebGpuPipelineAdmission({renderer,scene,camera,includeShadowPass:true});
+ const releaseAuxiliary=admission.registerAuxiliaryTarget(auxiliary);
  const f=fixture({admission,scene});
  parts=['0,0','1,0'].flatMap(key=>['terrain','biome'].map(side=>{
   const part=f.part(key,side),mesh=new Mesh();mesh.castShadow=true;part.object.add(mesh);
@@ -37,7 +39,7 @@ for(const changed of [false,true])test(`detached chunks share one color and shad
  }));
  try{
   const batch=await f.coordinator.prepareBatch(parts,{scene,groupDetached:true});
-  assert.deepEqual(passes,['color','shadow']);
+  assert.deepEqual(passes,['color','shadow','auxiliary']);assert.equal(target,null);
   assert(parts.every(part=>part.object.parent===null));
   if(changed){
    parts[2].object.children[0].geometry=new BufferGeometry();
@@ -46,7 +48,7 @@ for(const changed of [false,true])test(`detached chunks share one color and shad
   }else{
    assert.equal(batch.commit(),true);assert.deepEqual(scene.children,[sun,...parts.map(part=>part.object)]);
   }
- }finally{f.coordinator.dispose();admission.dispose();sun.shadow.map.dispose();}
+ }finally{f.coordinator.dispose();releaseAuxiliary();admission.dispose();auxiliary.dispose();sun.shadow.map.dispose();}
 });
 
 test('prepared recording selects only the candidate graph and restores it before logical commit',async()=>{
