@@ -291,7 +291,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       }
       return animalCropMatchesRequest(r,actor.cropRequest);
     }
-    const rec=actor.current,b=rec?.cropBinding,source=b?.reference,t=rec?.issuedCrop?.terminal;
+    const rec=actor.current;
+    return sameStrikeApproach(r,rec?.cropBinding,rec?.issuedCrop?.terminal);
+  }
+  function sameStrikeApproach(r,b,t){
+    const source=b?.reference;
     return source?.kind===26&&source.purpose===r.purpose&&b.assignmentSequence===r.routeAssignment&&source.worldBoundary.ticket===r.routeTicket&&
       source.endTime<=r.worldBoundary.effectiveTime&&t&&['x','z','phase'].every(k=>r[k]===t[k])&&
       ['bodyId','targetId','centerId','slot','generation','radius','requestSequence','targetX','targetZ','centerX','centerZ'].every(k=>r[k]===source[k]);
@@ -433,7 +437,16 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const pending=()=>!!(live()&&sequence>=r.sourceControlSequence&&clock.committedThrough>=r.worldBoundary.effectiveTime&&
       sameNativeWorldBoundary(preparingWorldBoundary,r.worldBoundary)&&actor.state===(r.kind===26||r.restore?6:1)&&sameCropSource(r,actor));
     const draft=()=>!!(live()&&encounterRetreatDraft&&sameNativeWorldBoundary(preparingWorldBoundary,r.worldBoundary)&&heldEncounterCropDraft(encounterRetreatDraft,r,actor));
-    if(!current()&&!pending()&&!draft())throw Error('Animal crop preparation lacks its current native source');
+    if(!current()&&!pending()&&!draft()){
+      const stopped=liveWaveWaiting.get(r.actorId),previous=stopped?.revokedCenterApproach;
+      if(!closed&&previous&&r.kind===27&&!r.restore&&sameNativeWorldBoundary(preparingWorldBoundary,r.worldBoundary)&&
+         r.worldBoundary.authorityEpoch===authorityEpoch&&r.worldBoundary.nativeSession===clock?.nativeSession&&
+         r.worldBoundary.ticket>r.routeTicket&&r.worldBoundary.effectiveTime<=stopped.at&&
+         r.sourceControlSequence>=r.routeAssignment&&r.sourceControlSequence<previous.sequence&&
+         sameStrikeApproach(r,previous.binding,previous.terminal))
+        throw Object.assign(Error('Center collapse revoked the prepared strike approach'),{code:'native-route-admission-obsolete'});
+      throw Error('Animal crop preparation lacks its current native source');
+    }
     const matchesCenterRuinProof=(record,proof)=>{
       const own=record.cropBinding;
       return own.attackId===proof.attackId&&own.assignmentSequence===proof.assignmentSequence&&
@@ -499,7 +512,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         const ended=(source.kind===27||source.purpose==='retreat'&&retired.revokedState===5&&actor.closed)&&retired.safeUntil>=source.endTime;
         // The stop keeps a body at its cut, but the buffer for its old route
         // can leave the active packet once a peer's prepared packet omits it.
-        return (ended||stopped?.bodyId===r.bodyId&&stopped.at===retired.safeUntil&&retired.safeUntil<source.endTime)&&
+        return (ended||stopped?.bodyId===r.bodyId&&stopped.at===retired.safeUntil)&&
           next.worldBoundary.authorityEpoch===authorityEpoch&&next.worldBoundary.nativeSession===clock.nativeSession&&
           next.sourceControlSequence<=sequence&&
           sameCropSource(next,actors.get(next.actorId))?retired.safeUntil:null;
@@ -612,7 +625,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
          ![cut.x,cut.z,cut.yaw,cut.phase,cut.exitX,cut.exitZ].every(Number.isFinite)||cut.phase<prior.phase||
          liveWaveWaiting.has(prior.actorId))throw Error('Wave collapse wait did not continue an exact acquired approach');
       collapsedApproach={actorId:event.actorId,bodyId:prior.bodyId,radius:prior.radius,at:cut.at,
-        x:cut.x,z:cut.z,yaw:cut.yaw,phase:cut.phase,exitX:cut.exitX,exitZ:cut.exitZ,collapse:true};
+        x:cut.x,z:cut.z,yaw:cut.yaw,phase:cut.phase,exitX:cut.exitX,exitZ:cut.exitZ,collapse:true,
+        ...(!pending?{revokedCenterApproach:{binding:current.cropBinding,terminal:current.issuedCrop.terminal,sequence:event.sequence}}:{})};
     }
     if(event.waveRetreatCut!==undefined){
       const cut=event.waveRetreatCut,prior=current?.cropBinding?.reference,blocker=liveWaveWaiting.get(cut?.blocker);

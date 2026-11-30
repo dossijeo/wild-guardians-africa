@@ -5215,7 +5215,12 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_wait_retreat(double session,double
   request->x=wait.x;request->z=wait.z;request->radius=wait.radius;
   request->heading=wait.yaw;request->phase=wait.phase;request->targetX=wait.exitX;request->targetZ=wait.exitZ;
   const int result=planAnimalRetreat(request,actor,wait.x,wait.z,wait.exitX,wait.exitZ);
-  if(result==1)s.animalWaveWaits.erase(request->actor);
+  if(result==1){
+    // The retained body owns this retreat even if an interrupted approach
+    // had not yet consumed the actor's previous strike.
+    s.finishedAnimalStrikes.erase(request->actor);
+    s.animalWaveWaits.erase(request->actor);
+  }
   return result;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_center(double session,double event,double actor,double body,

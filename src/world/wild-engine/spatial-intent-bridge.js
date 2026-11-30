@@ -1873,6 +1873,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     writeAttackRouteInput(animal,approach.path);
     const result=wasm.nav_animal_plan_wave_center(wasm.nav_intent_session(),event,numericId(animal.id),body,
       numericId(target.id),approach.path.length,approach.point.x,approach.point.z,animal.heading??0,animal.motionPhase??0);
+    if(result===1){animal.heading??=0;animal.motionPhase??=0;}
     return result===-4&&!draft?'busy':result===1;
   };
   const finishNativeRetreat=(animal,native)=>{

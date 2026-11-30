@@ -582,8 +582,9 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
            ready.sequence===packet.sequence&&sameNativeWorldBoundary(ready.worldBoundary,worldBoundary)){
           const peer=copyNativeAnimalCropReference(ready.retiredCropPeer,ready.retiredCropPeer.kind);
           const target=packet.metadata.nativeAnimalCropTemplate,priorWorld=peer.worldBoundary;
+          // Draw can also attest a center approach revoked by the collapse cut.
           if(!target||peer.actorId===target.actorId||peer.bodyId===target.bodyId||
-             (peer.kind!==27&&peer.purpose!=='retreat')||priorWorld.authorityEpoch!==worldBoundary.authorityEpoch||
+             (peer.kind!==27&&peer.purpose!=='retreat'&&peer.purpose!=='center')||priorWorld.authorityEpoch!==worldBoundary.authorityEpoch||
              priorWorld.nativeSession!==worldBoundary.nativeSession||priorWorld.ticket>=worldBoundary.ticket)
             throw Error('Prepared world rejection names an unrelated crop peer');
           throw Object.assign(Error('Prepared world frame included a retired crop peer'),{retiredCropPeer:peer});

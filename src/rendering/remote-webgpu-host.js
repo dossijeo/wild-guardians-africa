@@ -1604,7 +1604,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         const prior=registered?.acquiredCropLease;
         if(prior&&sameNativeAnimalCropReference(prior.reference,r)&&prior.isRevoked()&&
            (!preparing||prior.retiredCohortPeerAt(packet.metadata.nativeAnimalCropTemplate)!==null)){
-          const error=Error('The acquired crop strike was revoked before this frame arrived');
+          const error=Error('The acquired animal clock was revoked before this frame arrived');
           error.code='native-route-admission-obsolete';
           if(preparing)error.retiredCropPeer=r;
           throw error;

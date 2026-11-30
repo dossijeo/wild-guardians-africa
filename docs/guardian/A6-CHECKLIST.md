@@ -1561,6 +1561,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   rutas activas y una retirada pendiente, y la ausencia tras las ocho salidas.
   Game registró 16 golpes y un fallo. Draw drenó. La elegibilidad todavía
   se adelanta en el arnés de esa pasada.
+  Game admite ahora el derrumbe temprano de esta oleada nocturna sin
+  cultivos elegibles. La prueba de 200 HP acredita la retirada de un animal
+  que ya había golpeado y preparaba otra aproximación. Su cuerpo pasa
+  del reposo confirmado a Retreat con la misma pose y fase. La de 453 HP
+  obliga a recapturar un cuadro que aún contiene una aproximación revocada.
+  Host y cliente acuerdan el retiro del enlace exacto. Ambos recorridos
+  deterministas presentan una sola ruina y las ocho salidas.
+  En NVIDIA, la repetición de 453 HP usa la regla de Game con el perfil de
+  calificación. Presenta 41 primeros dibujos a edad cero, una ruina a
+  t183,47, ocho salidas y drenaje. Las dos recapturas observadas llevan el
+  reloj de un golpe terminado. La recaptura del reloj de aproximación queda
+  acreditada en el control determinista.
   [Controles del relevo](performance/native-multi-animal-finished-strike-20261129.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y

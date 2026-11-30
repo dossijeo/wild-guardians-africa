@@ -955,27 +955,49 @@ function nativeShelteredWaveProfile(state){
    raid.animals.every(a=>['warthog','hyena'].includes(a.species)&&!a.magicDown&&
      !(a.magicStunUntil>state.elapsed)&&!a.magicImpact);
 }
+function waveBirth(state,animal){
+ const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
+ if(!Array.isArray(spawn?.raidFacts.actors))return null;
+ const source=spawn.raidFacts.actors.find(actor=>actor?.id===animal.id&&actor.species===animal.species&&
+   actor.exit&&actor.exit.x===animal.exit?.x&&actor.exit.z===animal.exit?.z);
+ return source?{spawn,source}:null;
+}
 function waveUnspentOrigin(state,animal){
  if(animal.hitApplied!==false||animal.attackId)return null;
- const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
- return Array.isArray(spawn?.raidFacts.actors)&&spawn.raidFacts.actors.some(actor=>actor?.id===animal.id&&actor.species===animal.species&&
-   actor.hitsRemaining===animal.hitsRemaining&&actor.exit&&actor.exit.x===animal.exit?.x&&actor.exit.z===animal.exit?.z)?spawn:null;
+ const birth=waveBirth(state,animal);
+ return birth?.source.hitsRemaining===animal.hitsRemaining?birth.spawn:null;
 }
-function unspentCenterApproach(state,peer,center){
+function waveSpentCenterOrigin(state,animal,center,before){
+ if(!animal.hitApplied||!animal.attackId||!(animal.hitsRemaining>0))return null;
+ const birth=waveBirth(state,animal);
+ if(!birth||birth.source.hitsRemaining<=animal.hitsRemaining)return null;
+ let spent=0,lastAttack;
+ for(let i=state.events.indexOf(birth.spawn)+1;i<state.events.length;i++){
+   const damage=state.events[i];
+   if(damage.simulationTime>=before)break;
+   if(damage.type!=='StructureHit'||damage.animalId!==animal.id||damage.targetId!==center.id||
+      damage.structureHit?.kind!=='center'||!(damage.structureHit.hp<damage.structureHit.previousHp))continue;
+   const hit=state.events[i+1];
+   if(hit?.type!=='AnimalLogicalHit'||hit.targetId!==center.id||hit.species!==animal.species||
+      hit.simulationTime!==damage.simulationTime||hit.presentation?.target?.kind!=='center'||hit.presentation.shield!==null)return null;
+   lastAttack=hit.attackId;spent++;
+ }
+ return lastAttack===animal.attackId&&spent===birth.source.hitsRemaining-animal.hitsRemaining?birth.spawn:null;
+}
+function waveCenterApproach(state,peer,center,impactAt){
  return ['entering','walking'].includes(peer.status)&&peer.targetId===center.id&&
    peer.reservation===targetReservationKey(center,peer)&&
    (!operational(center)||state.raid.reservations[peer.reservation]===peer.id)&&
-   !!waveUnspentOrigin(state,peer);
+   !!(waveUnspentOrigin(state,peer)||waveSpentCenterOrigin(state,peer,center,impactAt));
 }
-function unspentWaveRetreatFact(state,animal){
- if(!['retreating','gone'].includes(animal.status)||animal.targetId||animal.reservation)return null;
- const spawn=waveUnspentOrigin(state,animal);
- if(!spawn)return null;
+function waveRetreatFact(state,animal,spawn){
+ if(!spawn||!['retreating','gone'].includes(animal.status)||animal.targetId||animal.reservation)return null;
  return state.events.findLast(event=>event.type==='AnimalRetreating'&&event.targetId===animal.id&&
    event.species===animal.species&&event.hitsRemaining===animal.hitsRemaining&&
    (event.reason==='waiting-expired-or-stage-blocked'||event.reason==='no-reachable-unleased-target')&&
    event.simulationTime>=spawn.simulationTime&&event.simulationTime<=state.elapsed)??null;
 }
+function unspentWaveRetreatFact(state,animal){return waveRetreatFact(state,animal,waveUnspentOrigin(state,animal));}
 function unspentWaveWaitAtSpawn(state,animal){
  if(!['entering','waiting'].includes(animal.status)||animal.targetId||animal.reservation||animal.path||
     animal.approach||(animal.motionPhase??0)!==0)return false;
@@ -1039,11 +1061,13 @@ function waveStrikeAfterCollapse(state,animal,committed){
 }
 export function nativeWaveApproachRetirement(state,animal){
  if(!state.raid?.animals.includes(animal))return null;
- const event=unspentWaveRetreatFact(state,animal),source=event?.centerApproachStop;
+ const birth=waveBirth(state,animal);
+ const event=waveRetreatFact(state,animal,birth?.spawn),source=event?.centerApproachStop;
  if(source?.version!==1)return null;
  const center=state.structures[0],hitter=state.raid.animals.find(peer=>peer.id===source.hitter),
    impact=nativeCenterCollapseImpact(state,hitter,center,{ruined:center?.status==='ruined'});
  return !!impact&&hitter!==animal&&source.center===center.id&&source.attackId===impact.attackId&&
+   (waveUnspentOrigin(state,animal)||waveSpentCenterOrigin(state,animal,center,impact.simulationTime))&&
    source.at===impact.simulationTime&&source.at<=event.simulationTime&&
    Number.isSafeInteger(source.bodyId)&&source.bodyId>0&&
    (source.pendingRequestSequence===undefined?Number.isSafeInteger(source.assignmentSequence)&&source.assignmentSequence>0:
@@ -1075,11 +1099,10 @@ export function nativeWaveCenterCollapseImpact(state,center){
   if(hit?.attackId===animal.attackId&&
      state.raid.animals.every(peer=>{
        if(peer===animal||peer.hitsRemaining===0)return true;
-       if(unspentCenterApproach(state,peer,center)||unspentWaveWaitAtSpawn(state,peer)||
+       if(waveCenterApproach(state,peer,center,hit.simulationTime)||unspentWaveWaitAtSpawn(state,peer)||
           waveCenterStrike(state,peer,center)||waveCenterMiss(state,peer,center,hit))return true;
        const retreat=unspentWaveRetreatFact(state,peer);
-       if(!retreat)return false;
-       if(!retreat.centerApproachStop)return true;
+       if(retreat&&!retreat.centerApproachStop)return true;
        const stop=nativeWaveApproachRetirement(state,peer);
        return stop?.attackId===hit.attackId&&stop.at===hit.simulationTime;
      }))return hit;
@@ -1100,21 +1123,9 @@ export function nativeShelteredWaveCenter(state,target){
  }
  const threshold=collapseThreshold(target)+1e-9;
  if(budget===0||target.hp-budget+smallest>threshold)return true;
- // A wave without another target can also leave the collapsing hitter one
- // unused strike. Its finished strike remains the source of its retreat.
- if(activeCrops(state.plants).some(crop=>canAttackCrop(state,crop)))return false;
- if(target.hp-budget+2*smallest>threshold)return true;
- // A saved wave can already contain the collapsing strike, first
- // approaches and bodies held at their spawn. Execution checks each owner.
- const live=state.raid.animals.filter(peer=>peer.hitsRemaining>0&&peer.status!=='gone');
- let hitter,strike;
- for(const peer of live){
-   const swing=waveCenterStrike(state,peer,target);
-   if(swing&&(!strike||swing.remaining<strike.remaining)){hitter=peer;strike=swing;}
- }
- return !!strike&&target.hp-animalStructureDamage(hitter)<=threshold&&live.every(peer=>peer===hitter||
-     waveCenterStrike(state,peer,target)||unspentWaveWaitAtSpawn(state,peer)||peer.approach&&unspentCenterApproach(state,peer,target)&&
-     dist(peer,peer.approach)>(strike.remaining+.020000001)*RETREAT_SPEED);
+ // With no eligible crop, the collapse substep can keep each committed
+ // strike and stop every remaining center approach before issuing retreats.
+ return target.hp>threshold&&!activeCrops(state.plants).some(crop=>canAttackCrop(state,crop));
 }
 export function nativeShelteredCropCenterSuccessor(state,animal){
  return (nativeShelteredWaveCenter(state,state.structures[0])&&state.raid.animals.includes(animal)||
@@ -1152,7 +1163,7 @@ function nativeWaveCenterMissRetreat(state,animal){
 }
 export function nativeWaveWaitRetreatWitness(state,animal){
  return animal?.status==='retreating'&&state.raid?.animals.includes(animal)&&
-   !!unspentWaveRetreatFact(state,animal)&&nativeShelteredSavannaCropWave(state);
+   !!(unspentWaveRetreatFact(state,animal)||nativeWaveApproachRetirement(state,animal))&&nativeShelteredSavannaCropWave(state);
 }
 function centerCollapseRetreatWitness(state,animal){
  if(!animal.hitApplied||!animal.attackId||animal.targetId||animal.reservation||animal.hitsRemaining<=0)return false;

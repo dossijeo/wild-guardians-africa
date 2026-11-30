@@ -83,10 +83,10 @@ test('a live crop wave keeps its born bodies stationary through corridor residen
   }finally{deliver?.();await run.close();}
 });
 
-test('an incomplete live crop wave publishes no partial native census',async()=>{
+test('an intact center at its collapse threshold publishes no partial native census',async()=>{
   const state=liveWave();
   for(const plant of state.plants)plant.alive=false;
-  state.structures[0].hp=200;
+  state.structures[0].hp=126;
   const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,
     qualifyAnimalCrop:true,drawCropCohort:true});
   const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
@@ -228,6 +228,98 @@ test('a native wave shares the surviving center without sharing bodies or attack
   await assertColdWaveHandoff(t,'strike-route-retreat',disk,{actorCount,centerHp:159});
   await assertCenterWaveRecovery(t,disk);
   await assertColdCenterWaiters(t,waitingDisk);
+});
+
+for(const [hp,seconds] of [[453,.10],[200,.10],[200,.125]])test(`a native center wave starting at ${hp} HP presents the ruin and all departures with ${seconds}s steps`,async t=>{
+  const state=liveWave();
+  for(const plant of state.plants)plant.alive=false;
+  state.structures[0].hp=hp;
+  const step={kind:'advance',seconds,steps:2,nightFastForward:false},remainders=[],events=[],departures=[],retreats=[],stoppedApproaches=[];
+  let recaptured=false;
+  const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,drawCropCohort:true,
+    onPrepare(record){
+      const reference=record.resources.reference;
+      if(hp!==453||recaptured||reference?.purpose!=='retreat')return;
+      const stopped=stoppedApproaches.find(event=>event.actorId!==reference.actorId&&event.waveApproachCut.handle);
+      if(!stopped)return;
+      const old=run.records.find(item=>item.cropBinding?.reference.actorId===stopped.actorId&&
+        item.cropBinding.assignmentSequence===stopped.waveApproachCut.assignmentSequence);
+      assert(old);
+      record.retiredCrop=old;
+      record.checkRetiredCropCapture=(error,submissions)=>{
+        assert.equal(submissions,0);
+        assert.deepEqual(error?.retiredCropPeer,old.cropBinding.preparedReference,error?.message);
+        recaptured=true;
+      };
+    }});
+  const send=run.controlPort.postMessage;
+  run.controlPort.postMessage=message=>{
+    if(message.pendingAnimalCrop?.purpose==='retreat')retreats.push(message);
+    if(message.waveApproachCut)stoppedApproaches.push(message);
+    send(message);
+  };
+  let game=state,spentApproach=false;
+  try{
+    for(let i=0;i<1900;i++){
+      const command=remainders.shift()??step;
+      const result=await withDraw(run,run.command(command));
+      const cut=result.centerMotionPublication;
+      if(cut){
+        const full=(command.steps??1)-result.stepsExecuted-(cut.remainingSeconds>0?1:0);
+        if(cut.remainingSeconds>0)remainders.push({...step,seconds:cut.remainingSeconds,steps:1});
+        if(full)remainders.push({...step,seconds:command.seconds,steps:full});
+      }
+      game=JSON.parse(result.snapshot);
+      events.push(...result.events);
+      departures.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
+      for(const event of result.events.filter(event=>event.centerApproachStop)){
+        const actor=game.raid.animals.find(animal=>animal.id===event.targetId);
+        assert.deepEqual(nativeWaveApproachRetirement(game,actor),event.centerApproachStop);
+        if(actor.hitApplied){
+          spentApproach=true;
+          const invalid=structuredClone(game),foreign=invalid.raid.animals.find(animal=>animal.id===actor.id);
+          foreign.attackId='attack-10000000';
+          assert.equal(nativeWaveApproachRetirement(invalid,foreign),null);
+        }
+      }
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      await run.present();
+      assert.deepEqual(run.faults,[],run.errors.map(error=>String(error?.stack??error)).join('\n'));
+      if(result.events.some(event=>event.type==='RaidEnded'))break;
+    }
+    const births=events.filter(event=>event.type==='RaidSpawned');
+    const ruins=events.filter(event=>event.type==='StructureRuined');
+    assert.equal(births.length,1);
+    assert.equal(ruins.length,1);
+    assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
+    assert.deepEqual(departures.map(event=>event.actorId).sort(),births[0].raidFacts.actors.map(actor=>actor.id).sort());
+    assert.equal(game.raid,null);
+    if(hp===453)assert(recaptured,'A stale center approach from a distinct peer must require recapture');
+    assert.deepEqual([game.structures[0].status,game.structures[0].hp],['ruined',0]);
+    const outcomes=events.filter(event=>['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type));
+    assert(outcomes.length>0);
+    assert.equal(new Set(outcomes.map(event=>event.attackId)).size,outcomes.length);
+    const records=run.records.filter(record=>record.kind==='center-ruin'&&record.committed);
+    assert.equal(records.length,1);
+    const {centerRuinSubmission}=await withDraw(run,records[0].packet.presented);
+    assert.equal(centerRuinSubmission.elapsed,ruins[0].simulationTime);
+    for(const event of events.filter(event=>event.centerApproachStop)){
+      const cut=event.centerApproachStop,actorId=Number(event.targetId.slice(7));
+      const request=retreats.find(row=>row.actorId===actorId&&row.effectiveTime>cut.at);
+      assert(request);
+      assert.equal(request.pendingAnimalCrop.previousStrike,undefined);
+      assert.equal(request.pendingAnimalCrop.bodyId,cut.bodyId);
+      const replacement=run.records.find(({acquiredReference:r})=>r?.purpose==='retreat'&&r.actorId===actorId&&r.worldBoundary.effectiveTime>=cut.at);
+      assert(replacement);
+      for(const key of ['bodyId','x','z','yaw','phase'])assert.equal(replacement.acquiredReference[key],cut[key]);
+      const {nativeSubmission}=await withDraw(run,replacement.packet.presented);
+      assert.equal(nativeSubmission.elapsed,replacement.acquiredReference.worldBoundary.effectiveTime);
+    }
+    await withDraw(run,run.drawCropCohort());
+    assert.deepEqual(run.host.inspect().nativeRouteFrame.bindings,[]);
+    assert.deepEqual(run.errors,[]);
+    t.diagnostic(JSON.stringify({hp,seconds,ruin:ruins[0].simulationTime,departures:departures.length,spentApproach}));
+  }finally{await run.close();}
 });
 
 test('a wave collapse preserves an outstanding swing and abandons an approach without spending its quota',async()=>{
@@ -1199,6 +1291,11 @@ async function verifySharedRuinTerminalLossAfterGo(t,disk,step){
     const retired=await run.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
     await assert.rejects(committed.packet.presented,/WebGPU device lost/);
     assert(retired.terminal&&retired.callbacksSettled);
+    if(run.authority.needsCropWaveLossPublication(hold)){
+      const published=await run.command({kind:'snapshot',nativeCropLossHold:holdId});
+      assert.deepEqual(published.cropWaveRecoveryCut,{version:1,holdId,worldBoundary:boundary,remainingSeconds:0});
+      assert.equal(published.elapsed,cut.elapsed);
+    }
 
     const route=await run.authority.terminalWorkerRoute();
     assert.equal(route.cropWave,saved.raid.id);

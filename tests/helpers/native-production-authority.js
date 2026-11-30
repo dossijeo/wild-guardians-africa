@@ -177,9 +177,16 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   let packet;
   if(crop&&drawCropCohort){
    const at=resources.worldBoundary.effectiveTime;
-   packet=await prepareExistingGroup(graphics,[...cropCohortGroups(reference.actorId),cropGroup],
-    {nativeAnimalCropTemplate:reference,nativeWorldBoundary:resources.worldBoundary,
-     clock:{...clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},options.signal);
+   const groups=[...cropCohortGroups(reference.actorId),cropGroup];
+   const metadata={nativeAnimalCropTemplate:reference,nativeWorldBoundary:resources.worldBoundary,
+    clock:{...clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
+   if(record.retiredCrop){
+    const submissions=graphics.gpu.canvasSubmissions.length;
+    const failure=await prepareExistingGroup(graphics,[record.retiredCrop.cropGroup,...groups],metadata,options.signal)
+     .then(()=>null,error=>error);
+    record.checkRetiredCropCapture(failure,graphics.gpu.canvasSubmissions.length-submissions);
+   }
+   packet=await prepareExistingGroup(graphics,groups,metadata,options.signal);
   }else if(farmGroup){
    const groups=new Map(farmGroups);groups.set(reference.actorId,farmGroup);
    packet=await prepareExistingGroup(graphics,[...groups.values()],{clock,nativeWorldBoundary:resources.worldBoundary,nativeFarmArrivalTemplate:reference},options.signal);

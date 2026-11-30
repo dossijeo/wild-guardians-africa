@@ -2248,5 +2248,43 @@
       "birth-453-terrain-bootstrap-nvidia.json": "7c4d0e52d8a72d4097aad98957b9e4faae6ec38c65523525b78ff900f8a61f5d"
     }
   },
+  "earlyCenterGameAdmission": {
+    "base": "592e2c8eb07aac20b1fd356199e9e452c8629e04",
+    "fixture": "tests/fixtures/raid-pressure-v3-saved-night6.json.gz",
+    "fixtureSha256": "d3b86dd55d2725208fbbc6afa5381f9c8f05e3c20e9742a99fa6fea643968872",
+    "scope": "Qualifying native worker lifecycle and animal cohort, with Game's eligibility predicate. No active eligible crop. The test adjusts initial center HP and uses the original saved raid plan.",
+    "references": ["DetourCrowd 1.6.0, DetourCrowd.cpp::requestMoveTarget replaces the queued path request on the same agent", "Game's consecutive StructureHit and AnimalLogicalHit facts", "Draw's existing exact retired-peer receipt and recapture"],
+    "previousFailures": {
+      "native": {"actor": 67, "body": 5, "oldAttack": 105, "oldStrikeTicket": 18, "error": "Live crop request differs from its waiting body", "tapSha256": "c69c1f7699a7882132365c78164fb05ac5a9c1a404147b15e783bd2a3bf8203d"},
+      "transport": {"error": "Prepared world rejection names an unrelated crop peer", "deterministicTapSha256": "e8f36845dfa483825ce52b720b43f5956b1ad93765a6a632d6f91046e2aaaf83", "nvidiaReceiptSha256": "82998ba31569359a5b2eeee8c81b0d775a731d718ff29445e1d2c2e6320b0d97", "nvidiaStoppedAt": 213.15000000001842}
+    },
+    "wasmSha256": {"standalone": "3f9bb15d23e60450eac2feefac2c18ba2477f12d0d4cdaf4b21037b0a41dbcc0", "pthread": "8f14ba0278c4859d5c68ecd9df2b8e697312745c4f544567fed69982c4f95a25"},
+    "deterministic": {
+      "passed": 5, "failed": 0, "excludedByNameFilter": 44,
+      "tapSha256": "df80da48a6cf62be43d470c799f5aa050385abb14ee75c181de3ac7e609f2ce5",
+      "staleDrawThrowsExactPeerWithoutSubmitting": true,
+      "recaptureCompletesSameWave": true,
+      "runs": [
+        {"centerHp": 453, "stepSeconds": 0.1, "ruinTime": 209.02000000003312, "departures": 8},
+        {"centerHp": 200, "stepSeconds": 0.1, "ruinTime": 76.36000000000195, "departures": 8, "stoppedApproachHadPriorHit": true},
+        {"centerHp": 200, "stepSeconds": 0.125, "ruinTime": 76.52000000000196, "departures": 8, "stoppedApproachHadPriorHit": true}
+      ]
+    },
+    "controlRegression": {"passed": 61, "failed": 0, "tapSha256": "183700cd5d2bd35cb66e6a1cc37e99e04e8bb9d9e6df8a97f9aebb6e3e6a05a4"},
+    "wasmCompatibility": {"passed": 4, "failed": 0, "tapSha256": "50729745193963c716c8012498c6a8b3668e8e18a5c21e49b58b420c50bf89ff"},
+    "nvidia": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "centerHp": 453, "usesGameEligibility": true, "qualificationProfile": true,
+      "first": {"actor": 63, "body": 1, "ticket": 2, "frame": 44, "elapsed": 6.54999999999994, "age": 0},
+      "submittedAcquisitions": 41, "allFirstAgesZero": true, "uniqueHits": 16, "misses": 0,
+      "collapse": {"elapsed": 180.27000000001095, "actor": 68, "attackId": "attack-188", "fromHp": 138, "toHp": 117},
+      "stoppedApproach": {"actor": 69, "body": 7, "assignment": 65, "retreatTicket": 95, "retreatFrame": 693, "firstAge": 0},
+      "ruin": {"elapsed": 183.47000000001168, "ticket": 98, "frame": 699, "retainedRetreatActors": [64, 66, 68, 69, 70], "pendingRetreatActors": [65, 67]},
+      "retiredPeerClocksInRejectedCaptures": [{"frame": 374, "kind": 27, "actor": 65}, {"frame": 465, "kind": 27, "actor": 64}],
+      "raidEnded": {"elapsed": 287.1199999999999, "finalHp": 0, "departures": [63, 66, 70, 64, 69, 68, 65, 67], "finalFrame": 1268, "animalBindings": 0, "pendingSteps": 0},
+      "drained": true, "pageErrors": [], "authorityFault": null,
+      "receiptSha256": "1fd3ffd29bd0b1053d2a740f57ade0afd865c459dac355bfaa0942dd02f905ad"
+    }
+  },
   "remaining": "The qualified crop wave completes on NVIDIA from live birth, after public checkpoint reload including the sole surviving retreat, and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. Attribution of the earlier intermittent Strike27 rejection, other cuts without a restorable census, ordinary activation and integrated cadence qualification remain open."
 }
