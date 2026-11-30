@@ -416,6 +416,14 @@
       "scopeOfAttribution": "Surface reported no publication hold at either wait. The receipt does not distinguish waiting for a presented frame from other Surface publication pacing.",
       "receiptSha256": "0999ac6d923dcc32a9baabf24affcecd90d879503b49c384475dca806a2d6919"
     },
+    "strike32PublicationPacing": {
+      "scope": "Centered NVIDIA run with integrated locomotion uploads and the private Rhino eligibility overlay. The new marks trace publication arrival, application and ordinary frame settlement.",
+      "firstRetiredPeer": {"appliedBeforeWait": 1026, "receivedBeforeWait": 1030, "appliedAfterDrain": 1030, "drainMilliseconds": 27.44, "eventPublication": 1031, "arrivalFromWaitMilliseconds": 6035.56, "releaseFromWaitMilliseconds": 6937.96},
+      "secondRetiredPeer": {"appliedBeforeWait": 1031, "receivedBeforeWait": 1040, "appliedAfterDrain": 1040, "drainMilliseconds": 77.33, "eventPublication": 1041, "arrivalFromWaitMilliseconds": 8428.9, "arrivedAfterAuthorityTimeout": true},
+      "pacingReceiptSha256": "cf55ee125e8b8569a3dcbc973264587b804e4b949f10464221a444d3164daebf",
+      "producerControl": {"sequence": 913, "elapsed": 3667.157999997601, "advanceRealMilliseconds": 4510.92, "updateRaidMilliseconds": 4506.31, "terminalError": "Native crop terrain unavailable", "receiptSha256": "e19f8a76a82c3f8cec1d4359b1cc62398b1c0b969e2aa72254d66f33dd175ebe"},
+      "scopeOfAttribution": "Surface had no queued successor after each drain. The producer control saw a long synchronous raid update before a separate terrain failure. It did not reach the two retirement waits in this run."
+    },
     "open": "Ordinary rhino eligibility remains disabled pending a complete physical run. The route publication wait and the later strike timeout are separate observed cuts."
   },
   "multipleWaveBoundary": {
