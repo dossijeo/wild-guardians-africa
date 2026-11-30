@@ -1050,6 +1050,18 @@ diagnóstico, no aceptación con personajes. Si la autoridad no publica avances,
 el dibujo se detiene: la existencia de una ruta futura no concede tiempo no
 ejecutado. No se activa este modo en gameplay ni se retira el fallback protegido.
 
+El gate D de la ruta del facóquero cuenta también con dos bloqueos
+síncronos del Preparador en NVIDIA. Durante el primero, el canal directo
+retiró la generación 3 y Draw presentó el Escudo ya preparado en el
+cuadro 51, a 39,70 ms del inicio del bloqueo. Hubo 15 envíos y ninguno
+usó la ruta retirada después de la revocación. Durante el segundo,
+el cuadro 53 se reprodujo 15 veces y el reloj de su nueva ruta avanzó
+de 375,95 a 376,45 s dentro del horizonte autorizado. La misma partida
+confirmó una activación, el mismo cuerpo y cultivo, y drenó. La prueba
+usa la calificación de Escudo y mide envíos del Host a 30 Hz. El cierre
+de f-R4 y la validación de 60 FPS siguen pendientes.
+[Recibo y trazas](performance/native-shield-raid-crop-reroute-nvidia-20261126.json).
+
 **Alcance del cierre de f-R2:** las cuatro familias del criterio usan una
 propuesta nativa no efectiva y el mismo commit condicionado: barreras individuales
 y en lotes, polígonos y permeabilidad; altas/bajas de residencia y publicación

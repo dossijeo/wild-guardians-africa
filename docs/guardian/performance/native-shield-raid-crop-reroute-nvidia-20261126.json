@@ -310,6 +310,44 @@
     "receiptSha256": "95c606b4df5b210a09a7378098457d5ebf138fac2a1b335665d18e177ac19d2c",
     "fixedBy": "Use the existing hosted preparation flag and reject unprepared casts when a native raid route owns the actor."
   },
+  "synchronousPreparationStalls20261130": {
+    "revision": "09b6eede86b5b87648a910dd80733dc256969d48",
+    "scope": "The hosted Shield qualification reuses the original Sabana save, facóquero rig, renderer, Authority and Draw. The real Prepare Worker runs the existing test-only busy loop. The first block begins on delivery of the held READY with the clock suspended. The second begins on the fresh Route26 with the clock running.",
+    "wasm": {
+      "standalone": "6042feb04f2e14f8336f89ef2d858a67afdc8666c763061ee1dbd484134a3c68",
+      "pthread": "33efdc6b60515d0ab9b847aedd5fa4cbcd7359cc4ea0938a5be167204d16f8b2"
+    },
+    "device": {"vendor": "nvidia", "architecture": "turing", "edge": "158.0.4370.45", "canvas": [640,480], "refreshHz": 30},
+    "firstRun": {
+      "wallMs": 500.10009765625, "revocationAfterStartMs": 35.7001953125,
+      "firstNewSubmitAfterStartMs": 38.300048828125, "firstNewFrame": 48,
+      "submissionsDuringBlock": 15, "oldSubmissionsAfterRevocation": 0, "drained": true,
+      "receiptSha256": "880ea0db79cf0a0bfb0e02eefc33cf0edb5272f16afb5877200e3f6866afca8c",
+      "traceSha256": "b8711e711df6c83a2303d0a5abf80a54af2df21119179a8b177963190c36ed4e"
+    },
+    "secondRun": {
+      "revocationBlock": {
+        "wallMs": 500, "revocationAfterStartMs": 37.199951171875,
+        "at": 375.0000000000071, "actor": 396, "body": 1, "slot": 0, "generation": 3,
+        "oldTicket": 2, "newTicket": 3, "polygonId": 10,
+        "firstNewSubmitAfterStartMs": 39.699951171875, "firstNewFrame": 51,
+        "submissionsDuringBlock": 15, "oldSubmissionsAfterRevocation": 0
+      },
+      "movingBlock": {
+        "wallMs": 500, "ticket": 5, "generation": 8, "actor": 396, "body": 1, "target": 373,
+        "samePacketSequence": 53, "allReplays": true, "replayCount": 15,
+        "firstClockElapsed": 375.95000000000624, "lastClockElapsed": 376.4500000000058,
+        "pastSafeUntil": 0, "backwardSamples": 0, "maxSubmitIntervalMs": 33.400146484375
+      },
+      "checkpoint": {"sequence": 88, "elapsed": 379.1000000000034},
+      "shieldActivations": 1, "gpuErrors": 0, "pageErrors": 0, "drained": true,
+      "receiptSha256": "0238a69af8c2e8f45a612c7857a98c9d1f9703bedf3473eac17da05114f258a2",
+      "traceSha256": "be9f2dfcc986e649aabd5fa515fa4b4980a67c1f6257318b0664d4b2c5c3eb26"
+    },
+    "traceCompleteness": {"runs": 2, "lostEventsReported": false},
+    "frameTargetMs": 16.666666666666668,
+    "open": "This evidence covers gate D for the qualified facóquero and Shield path. Other mutations, ordinary Shield activation, and integrated 60 FPS acceptance remain open. Timing comes from Host submissions."
+  },
   "trace": {
     "anchor": 1795651609548,
     "complete": true,
