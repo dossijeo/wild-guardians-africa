@@ -2985,7 +2985,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }else if(command.kind!=='snapshot')throw TypeError('Unknown simulation command');
     return publishResult();
     function publishResult(){
-     admitPendingNativeBirths();planner.flushNativeIntentControl();
+     admitPendingNativeBirths();
+     if(command.kind==='pause'||command.kind==='resume'){
+      const clock=planner.nativeCausalClock(),paused=game.pauses.length>0||!!game.result;
+      // The command runs without a simulation step. Publish its policy at
+      // the boundary already executed by the native owner.
+      if(clock?.committedThrough===game.elapsed&&clock.paused!==paused){
+       const receipt=planner.commitNativeCausalClock({rate:clock.rate,paused});
+       if(receipt.status==='invalid')throw Error('Native pause policy could not commit its causal boundary');
+      }
+     }
+     planner.flushNativeIntentControl();
      const tutorialOnly=['tutorialStart','tutorialCommand','tutorialActionPause','tutorialGuideTarget'].includes(command.kind),suspensionChanged=wasSuspended!==(game.pauses.length>0||!!game.result);
     const invalidated=previousTrackedActor&&!plantPlacementRegions&&!plantTerrainRetry&&!villagePlacementRegions&&!villageTerrainRetry&&command.kind!=='advance'&&!['snapshot','setNavigationView','raidCameraFocus','previewVillage'].includes(command.kind)&&(command.kind!=='trackPathMotion'||value===true)&&(!tutorialOnly||suspensionChanged);
     // Until event-level dependencies and continuous contacts are certified,

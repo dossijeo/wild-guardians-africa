@@ -786,5 +786,29 @@
     ],
     "authorizedAutonomy": false,
     "authorizedPassage": false
+  },
+  "menuPauseDuringTask14": {
+    "baseline": "84da9be5b",
+    "scope": "Game and production WASM with the native worker lifecycle, a fractional Desierto gate on an acquired Task14 route, the direct intent channel and a deterministic Draw queue.",
+    "baselineFailure": "Game adds the menu pause while the Draw clock still reports paused false.",
+    "pauseAt": 10.839999999999982,
+    "gateOpeningAtPause": 0.23333333333332837,
+    "pausedAdvanceRequests": 10,
+    "pausedRequestsChangedPoseOrGate": false,
+    "overlappingReasons": ["menu", "visibility"],
+    "clockChangesForFirstPauseAndLastResume": 2,
+    "resumeAt": 10.839999999999982,
+    "firstResumedAdvanceThrough": 10.93999999999998,
+    "gateOpeningAfterAdvancing": 0.3999999999999915,
+    "policy": "Explicit pause or resume commits at the last executed native time with its existing rate. An incomplete cohort still obeys the native clock guard.",
+    "regressionPassed": 27,
+    "productionWebGpuBuild": true,
+    "evidenceSHA256": {
+      "task14-menu-pause-before.tap": "3f35817e3af045ea4267f5c17bb9a0bed0f4b1cce053f05bbeba5d5daded6509",
+      "task14-menu-pause-regression.tap": "40ee6b9bf48e29e7f473bca52afb8ebe38f942baa3c1c1136776000636b807ed",
+      "task14-menu-pause-final.tap": "3cf479af55b636218ddce26b373a442614988902d4ee51369e595d93c5c1edc9",
+      "task14-menu-pause-build.log": "442d10f9974430a5d2ad70e049a85302aa13ffb722a25468fe958fd9dcb9ff70"
+    },
+    "reference": "https://github.com/godotengine/godot/blob/4.4-stable/scene/main/scene_tree.cpp#L905-L921"
   }
 }

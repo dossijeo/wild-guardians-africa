@@ -42,7 +42,7 @@ test('a retimed Task14 with a real gate acquires only its exact attested motion'
  const chunkKeys=[...Array.from({length:9},(_,i)=>[i%3-1,Math.floor(i/3)-1].join(',')),'2,-1','2,0','2,1'];
  let release,heldAt,acquired;
  const hold=new Promise(resolve=>{release=resolve;});
- const f=await nativeProductionAuthority(state,{chunkKeys,
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,
   async onReady(record){if(record.kind==='task-start'&&heldAt===undefined){heldAt=f.snapshot().elapsed;await hold;}},
   onCommit(record,data){if(record.kind==='task-start')acquired={record,data};}
  });
@@ -69,5 +69,50 @@ test('a retimed Task14 with a real gate acquires only its exact attested motion'
    const presentation=structuredClone(actual);change(presentation.gates[0]);
    assert.throws(()=>validate({...data,resources:{...data.resources,presentation}}),/committed resources/);
   }
+
+  const gateIn=view=>view.structures.find(row=>row.id==='structure-1000000');
+  const workerIn=view=>view.workers.find(row=>row.id===worker.id);
+  const motorIn=frame=>frame.bindings.find(row=>row.nativeGate?.gateId===1000000);
+  let partial;
+  for(let i=0;i<140&&!partial;i++){
+   const view=f.advance(.02);
+   await f.present();
+   if(gateIn(view).gateOpen>0&&gateIn(view).gateOpen<1)partial=view;
+  }
+  assert(partial,'The acquired route must be opening the gate');
+  const initial=f.host.inspect();
+  assert(motorIn(initial.nativeRouteFrame));
+  assert.equal(initial.nativeCausalClock.paused,false);
+  assert(f.command({kind:'pause',reason:'menu'}).pauses.includes('menu'));
+  await f.present();
+  const paused=f.host.inspect(),pauseClock=paused.nativeCausalClock;
+  assert.equal(pauseClock.paused,true);
+  assert.equal(pauseClock.committedThrough,partial.elapsed);
+  assert.equal(pauseClock.clockSequence,initial.nativeCausalClock.clockSequence+1);
+  assert.equal(pauseClock.rate,initial.nativeCausalClock.rate);
+  assert.deepEqual(motorIn(paused.nativeRouteFrame),motorIn(initial.nativeRouteFrame));
+
+  f.command({kind:'pause',reason:'visibility'});
+  assert.deepEqual(f.command({kind:'resume',reason:'menu'}).pauses,['visibility']);
+  for(let i=0;i<10;i++){f.advance(.05);await f.present();}
+  const held=f.snapshot(),heldDraw=f.host.inspect();
+  assert.equal(held.elapsed,partial.elapsed);
+  assert.equal(gateIn(held).gateOpen,gateIn(partial).gateOpen);
+  assert.deepEqual(workerIn(held),workerIn(partial));
+  assert.deepEqual(heldDraw.nativeCausalClock,pauseClock);
+  assert.deepEqual(motorIn(heldDraw.nativeRouteFrame),motorIn(paused.nativeRouteFrame));
+
+  assert.deepEqual(f.command({kind:'resume',reason:'visibility'}).pauses,[]);
+  await f.present();
+  const resumed=f.host.inspect();
+  assert.equal(resumed.nativeCausalClock.paused,false);
+  assert.equal(resumed.nativeCausalClock.committedThrough,partial.elapsed);
+  assert.equal(resumed.nativeCausalClock.rate,pauseClock.rate);
+  assert.equal(resumed.nativeCausalClock.clockSequence,pauseClock.clockSequence+1);
+  const advanced=f.advance(.05);
+  await f.present();
+  assert(advanced.elapsed>held.elapsed);
+  assert(gateIn(advanced).gateOpen>gateIn(held).gateOpen);
+  assert.deepEqual(f.faults,[]);
  }finally{release();await f.close();}
 });
