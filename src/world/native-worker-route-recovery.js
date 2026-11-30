@@ -325,7 +325,7 @@ export const nativeRecoveryGates=proof=>proof.gateIds??[];
 export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false){
  const [first,second]=kinds;
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
- return kinds.length===1&&first===21||kinds.length===2&&
+ return kinds.length===1&&[20,21].includes(first)||kinds.length===2&&
    (first===14&&second===20||[14,16,21].includes(first)&&second===21||first===18&&[21,22].includes(second));
 }
 
@@ -604,8 +604,10 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  const ordinaryWorkers=value.version===2&&Array.isArray(value.members)&&value.ruin===undefined&&
    value.pendingRuin===undefined&&value.encounter===undefined&&nativeOrdinaryRecoveryKinds(value.members.map(member=>member?.kind),value.refuge!==undefined);
  if(value.idleCyclePhases!==undefined&&!ordinaryWorkers)throw Error('Idle cycle phases require their recovered cycles');
- if(value.version===undefined&&value.members===undefined&&value.refuge===undefined&&value.ruin===undefined&&value.pendingRuin===undefined&&value.encounter===undefined)
+ if(value.version===undefined&&value.members===undefined&&value.refuge===undefined&&value.ruin===undefined&&value.pendingRuin===undefined&&value.encounter===undefined){
+   if(value.kind===20)throw Error('Initial Idle recovery requires its held membership');
    return {members:[{kind:value.kind,proof:nativeWorkerRouteRecoveryProfile(value.kind).copyAttestation(value.proof)}]};
+ }
  if(value.version!==2||!Array.isArray(value.members))throw Error('Invalid recovery membership');
  if(value.encounter!==undefined){
    if(value.encounter?.version===3){

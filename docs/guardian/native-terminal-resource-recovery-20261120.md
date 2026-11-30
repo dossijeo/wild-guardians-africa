@@ -310,6 +310,16 @@ En Edge con NVIDIA Turing, el Draw original presentó Task14 en el envío 16. Al
 
 Pasaron 251 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. Otro control determinista avanzó dos subpasos antes de perder Draw con el mismo READY retenido. El sustituto conservó el ticket de Task14, escribió una edad de 0,099999994 s y acreditó el primer portón al 33,33 %. Idle20 recuperó su solicitud a continuación.
 
+### Pérdida de Draw con un único Idle20 e Idle21 pendiente
+
+En un guardado público de Sabana 714, el único trabajador ya había terminado el paseo. Al recargar se adquirió Idle20 y se retuvo el primer READY de Idle21. Destruir Draw en ese punto fallaba con `Native resource preparer closed`. La autoridad incluye ahora el permiso de Idle20 en el contrato de recuperación de un solo trabajador. El Draw sustituto tiene que presentar ese cuerpo en su frontera adquirida antes de que la autoridad reintente Idle21.
+
+El control con Game, WASM y cola determinista rechaza la prueba sin el grupo retenido, con un mundo futuro o con un paquete que omite el reloj del cuerpo. También comprueba que la espera del primer envío mantiene la autoridad suspendida. Tras avanzar con Idle21 pendiente, el sustituto conserva la edad de Idle20 y el picking lee el mismo valor. Solo Idle21 adquiere de nuevo y el trabajador conserva su posición y saldo.
+
+En Edge con NVIDIA Turing, el dibujo 53 presentó Idle20 antes de perder el dispositivo. El cuadro 1 del sustituto conservó el ticket 2 y el cuerpo 1 a 69,00 s. Picking seleccionó a `worker-6` en la pose retenida entre los cuadros 1 y 2, antes de reanudar. Se canceló el READY 3 y el cuadro 4 presentó Idle21 a edad cero con el ticket 5. Game avanzó hasta 69,25 s con un saldo de 510 y ambos Draw confirmaron el drenaje. [Recibo de Sabana](performance/native-savanna-single-idle20-recovery-20261130.json).
+
+Pasaron 63 pruebas y el build de WebGPU Worker. En los controles del mismo trabajador, la región que necesita el poblado se instala antes de conectar Draw. El corte físico acredita un trabajador sin portones ni incursión.
+
 ### Pérdida de Draw con Task14 e Idle20 adquiridas e Idle21 pendiente
 
 En la preimagen, la suspensión fallaba con `Native resource preparer closed` al destruir Draw a los 10,50 s con el primer READY de Idle21 retenido. El corte conserva dos cuerpos adquiridos. La autoridad coteja el cuerpo estacionario, la pose, las fases y el estado privado de Idle20 con la proyección de Game. El sustituto reconstruye su variante del rig junto al corredor de Task14 y sus dos motores. El primer envío y el fence deben acreditar los dos permisos a la misma hora antes de volver a conectar el preparador.
