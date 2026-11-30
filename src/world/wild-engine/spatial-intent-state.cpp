@@ -433,7 +433,7 @@ struct RouteSlot {
   bool gateAdmitted=false;
   bool resumable=false,suspended=false;
   double suspendedAt=0;
-  bool stoppedTaskForHome=false;
+  bool stoppedTaskForHome=false,stoppedTaskReplanWaiting=false;
   // Cumulative distance, motion time, run/walk/carry phases and distances.
   // The suffix has local timing/distances; these offsets never advance at rest.
   std::array<double,7> motionOffset{};
@@ -1266,7 +1266,7 @@ void releaseRoute(IntentState& s,ActiveIntent& intent){
         s.reservedBodies.erase(route.reservationBody);route.reserved=false;
       }
       if(route.suspended)s.suspendedBodies.erase(route.reservationBody);
-      route.suspended=route.resumable=false;route.motionOffset.fill(0);route.suspendedAt=0;route.stoppedTaskForHome=false;
+      route.suspended=route.resumable=false;route.motionOffset.fill(0);route.suspendedAt=0;route.stoppedTaskForHome=route.stoppedTaskReplanWaiting=false;
       route.centerEncounter.reset();route.animalRouteBinding.reset();route.startBinding.reset();route.consequenceBinding.reset();route.homeBinding.reset();route.idleStrollBinding.reset();route.farmArrivalBinding.reset();route.active=route.pendingResources=false;route.points.clear();route.distances.clear();route.timingMode=0;
       route.holds.clear();route.waitGate=0;route.gateCandidate=route.workerDrySweep=route.workerWadingSweep=route.animalAttackSweep=false;route.departureTime=0;
       route.gateReservations.clear();route.gateAdmitted=false;
@@ -1295,7 +1295,7 @@ bool suspendRoute(IntentState& s,ActiveIntent& intent){
   s.suspendedBodies.emplace(route.reservationBody,intent.slot);
   if(s.executionEnabled)s.stoppedReservationBodies.insert(route.reservationBody);
   route.gateReservations.clear();route.gateAdmitted=false;
-  route.executionPose=pose;route.hasExecution=true;route.suspended=true;route.suspendedAt=s.effectiveTime;
+  route.executionPose=pose;route.hasExecution=true;route.suspended=true;route.suspendedAt=s.effectiveTime;route.stoppedTaskReplanWaiting=false;
   if(!++route.generation)route.generation=1;
   intent.generation=route.generation;intent.state=PlanningState::WaitingBlocked;
   intent.runBudget=pose[14];s.bodyDomainActive=true;s.residencyPinRevision++;s.routeSuspensions++;return true;
@@ -3907,6 +3907,71 @@ int nav_intent_route_progress(double actorId,double x,double z,int count){
   if(intent.animal){intent.routeStartX=float(x);intent.routeStartZ=float(z);}
   return 1;
 }
+// Replan the assigned task once the mutation owning this Stop25 settles.
+// Keep the executed disc while there is no route and transfer only its final
+// pose to the ordinary Task14 request when a replacement corridor is found.
+EMSCRIPTEN_KEEPALIVE int nav_intent_replan_stopped_task(double actor,double session,double assignment,double generation){
+  auto& s=state();
+  if(!integer(actor)||!integer(session)||!integer(assignment)||!integer(generation)||
+     generation>=double(UINT32_MAX))return -1;
+  if(session!=double(s.session))return -2;
+  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
+  const auto found=s.activeIntents.find(uint64_t(actor));
+  if(found==s.activeIntents.end())return -2;
+  auto& intent=found->second;
+  NativeTaskCancellationSource source;
+  if(!captureTaskCancellationSource(s,intent,source)||source.values[1]!=25||
+     source.values[6]!=assignment||source.values[8]!=generation)return -2;
+  const auto worker=s.workers.find(intent.actor);
+  const auto task=s.tasks.find(intent.task);
+  const auto target=s.targets.find(intent.target);
+  if(worker==s.workers.end()||worker->second.eligible||task==s.tasks.end()||
+     target==s.targets.end()||!target->second.active)return -2;
+  const auto originalProfile=lazy_selected_context();
+  if(originalProfile!=intent.profile)spatial_select_nav_profile_index(intent.profile);
+  s.planningCallsByActor[intent.actor]++;
+  auto corridor=findServiceRoute(worker->second,target->second,task->second.kind);
+  s.routeQueries+=corridor.queries;
+  const auto revision=lazy_route_revision();
+  if(originalProfile!=intent.profile)spatial_select_nav_profile_index(originalProfile);
+  if(corridor.points.empty()){
+    s.routeSlots[intent.slot].stoppedTaskReplanWaiting=true;
+    intent.topology=revision;
+    return corridor.unknown?3:2;
+  }
+
+  const auto& row=source.values;
+  auto pose=std::make_shared<NativeWorkerPoseResourceRequest>();
+  pose->actor=intent.actor;pose->session=s.session;pose->sequence=uint64_t(row[6]);
+  pose->body=uint64_t(row[9]);pose->at=row[10];pose->profile=intent.profile;
+  pose->x=row[11];pose->z=row[12];pose->yaw=row[13];pose->radius=row[14];
+  pose->runPhase=row[15];pose->walkPhase=row[16];pose->carryPhase=row[17];
+  pose->runRemaining=row[18];pose->bodyFlags=int(row[19]);
+  const auto slot=intent.slot;
+  releaseRoute(s,intent);
+  auto& route=s.routeSlots[slot];
+  const auto nextGeneration=route.generation?route.generation:1;
+  route=RouteSlot{};
+  route.generation=nextGeneration;
+  route.actor=intent.actor;
+  route.originX=pose->x;route.originZ=pose->z;
+  route.points=std::move(corridor.points);
+  route.active=true;route.pendingResources=true;
+  intent.slot=slot;intent.generation=route.generation;
+  intent.routeCursor=0;intent.timingMode=0;
+  intent.state=PlanningState::AwaitingResources;intent.topology=revision;
+  intent.heldIdleTaskSource=std::move(pose);
+  emitIntentChange(s,intent);
+  s.entityRevision++;
+  return 1;
+}
+EMSCRIPTEN_KEEPALIVE int nav_intent_stopped_task_replan_waiting(double actor){
+  if(!integer(actor))return 0;
+  const auto& s=state();
+  const auto found=s.activeIntents.find(uint64_t(actor));
+  if(found==s.activeIntents.end()||!intentHasSuspendedRoute(s,found->second))return 0;
+  return s.routeSlots[found->second.slot].stoppedTaskReplanWaiting?1:0;
+}
 int nav_intent_reconcile_topology(){
   IntentState& s=state();const int originalProfile=lazy_selected_context();
   // Synchronize each participating native profile once. Sector commits enqueue
@@ -3918,13 +3983,17 @@ int nav_intent_reconcile_topology(){
   candidates.swap(s.changedRouteActors);
   s.reconcileCandidates+=candidates.size();
   std::vector<std::pair<uint64_t,uint32_t>> affected;
+  std::vector<uint64_t> stoppedTasks;
   for(uint64_t actor:candidates){
     const auto found=s.activeIntents.find(actor);
     if(found==s.activeIntents.end())continue;
     ActiveIntent& intent=found->second;
     // Retained suffixes are re-proved by an explicit native resume event, not
     // converted into generic planner requests by an unrelated sector update.
-    if(intentHasSuspendedRoute(s,intent))continue;
+    if(intentHasSuspendedRoute(s,intent)){
+      if(s.routeSlots[intent.slot].stoppedTaskReplanWaiting)stoppedTasks.push_back(actor);
+      continue;
+    }
     if(lazy_selected_context()!=intent.profile)
       spatial_select_nav_profile_index(intent.profile);
     const uint32_t revision=lazy_route_revision();
@@ -3958,7 +4027,19 @@ int nav_intent_reconcile_topology(){
     stopRouteForEvent(s,intent);
     intent.topology=revision;emitIntentChange(s,intent);s.invalidations++;
   }
-  return int(affected.size());
+  int replanned=0;
+  for(uint64_t actor:stoppedTasks){
+    const auto found=s.activeIntents.find(actor);
+    if(found==s.activeIntents.end())continue;
+    const auto& intent=found->second;
+    if(lazy_selected_context()!=intent.profile)spatial_select_nav_profile_index(intent.profile);
+    if(intent.topology==lazy_route_revision())continue;
+    const int result=nav_intent_replan_stopped_task(double(actor),double(s.session),double(intent.assignmentSequence),double(intent.generation));
+    if(result==1)replanned++;
+    if(result==-4)s.changedRouteActors.insert(actor);
+  }
+  if(lazy_selected_context()!=originalProfile)spatial_select_nav_profile_index(originalProfile);
+  return int(affected.size())+replanned;
 }
 // Replan an invalidated animal route from its confirmed continuous position.
 // A failed route to one interaction point cannot certify the target blocked:
