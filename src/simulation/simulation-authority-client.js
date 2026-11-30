@@ -1,4 +1,4 @@
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeCenterEndpointPose,matchesNativeHomeEndpointPose,matchesNativeOrdinaryRefuge,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeCenterEndpointPose,matchesNativeHomeEndpointPose,matchesNativeOrdinaryRefuge,MAX_RECOVERED_IDLE_BODIES,nativeCenterApproachEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeTaskActionActor} from '../world/native-task-action-presentation.js';
 import {nativeInitialIdleRecoverySampleMatches} from '../world/native-initial-idle-body.js';
 import {copyNativeWorldBoundary} from '../world/native-world-boundary.js';
@@ -88,7 +88,8 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
           const emptyWorld=cut===null&&(q.pendingFlight||q.pendingWorkers||q.cropWave?.unacquired===true||q.cropWave?.intermission||
             q.worldBoundary===null&&q.cropWave?.waitingBirthAt!==undefined);
           if(grouped&&(!emptyWorld&&cut?.authorityEpoch!==data.authorityEpoch||!Array.isArray(q.members)||
-             q.members.length>(q.cropWave===undefined?2:64)))
+             q.members.length>(q.cropWave===undefined?MAX_RECOVERED_IDLE_BODIES:64)||q.cropWave===undefined&&q.members.length>2&&
+             !nativeOrdinaryRecoveryKinds(q.members.map(member=>member?.resources?.kind),q.refuge!==undefined)))
             throw Error('Invalid replacement world cut');
           const flightHome=grouped&&q.members.length===2&&q.members[0]?.resources?.kind===18?q.members[0].execution?.binding:null;
           const members=(grouped?q.members:[q]).map(({execution,resources:input})=>{

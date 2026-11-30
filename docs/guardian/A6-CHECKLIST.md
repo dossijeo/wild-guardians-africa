@@ -1975,6 +1975,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
 - [ ] **A6-07 — Pérdida de canal y recuperación.** Desconexión silenciosa,
   retrasos, sustitución de Workers y recuperación gráfica sin permisos inseguros
   ni resurrección de generaciones.
+  Tres trabajadores contratados en Sabana recuperan sus ciclos Idle21 en el
+  primer cuadro del sustituto. NVIDIA confirmó los tres relojes, el picking
+  previo a la reanudación, el saldo y el drenaje. El control de CPU exige además
+  la fase heredada del ciclo que ya tenía un sucesor adquirido.
+  [Recibo](performance/native-savanna-three-idle21-terminal-20261201.json).
   En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,

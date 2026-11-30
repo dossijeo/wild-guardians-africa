@@ -322,12 +322,15 @@ function copyNativeRecoveredGateMotion(value,world,proof){
 
 export const nativeRecoverySequence=proof=>proof.bodySequence??proof.cycleSequence??proof.actionSequence??proof.settlementSequence??proof.revokedSequence??proof.assignmentSequence;
 export const nativeRecoveryGates=proof=>proof.gateIds??[];
+export const MAX_RECOVERED_IDLE_BODIES=32768;
 export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false){
  const [first,second]=kinds;
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
  const stationaryIdle=kind=>kind===20||kind===21;
- return kinds.length===1&&stationaryIdle(first)||kinds.length===2&&
-   ((stationaryIdle(first)||[14,16].includes(first))&&stationaryIdle(second)||first===18&&[21,22].includes(second));
+ if(kinds.length===2&&([14,16].includes(first)&&stationaryIdle(second)||first===18&&[21,22].includes(second)))return true;
+ if(!kinds.length||kinds.length>MAX_RECOVERED_IDLE_BODIES)return false;
+ for(const kind of kinds)if(!stationaryIdle(kind))return false;
+ return true;
 }
 
 export function copyNativeIdleCycleRecoveryPhase(value){
@@ -699,6 +702,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
     new Set(members.map(({proof})=>nativeRecoverySequence(proof))).size!==members.length||
     !members.every(({proof})=>nativeRecoveryCovers(world,proof.reference.worldBoundary))||
     !refuge&&members.filter(({proof})=>sameNativeWorldBoundary(world,proof.reference.worldBoundary)).length!==1)
-   throw Error('Mixed recovery requires two current assignments at one world cut');
+   throw Error(members.length===2?'Mixed recovery requires two current assignments at one world cut':
+     'Recovery requires distinct current assignments at one world cut');
  return ordinaryWorkers?{members,ordinaryWorkers:true,...(refuge?{refuge}:{}),...(idleCyclePhases.length?{idleCyclePhases}:{})}:{members};
 }

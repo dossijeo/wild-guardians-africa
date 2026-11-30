@@ -224,6 +224,16 @@ Pasaron 149 pruebas dirigidas de recuperación, transporte, fases y admisión, i
 
 En NVIDIA Turing, el primer envío del sustituto presentó a `worker-6` y `worker-8` en los cuerpos 1 y 2, con las adquisiciones 6 y 8 a la hora retenida de 249,50 s. Los dos ciclos se adquirieron a 248,25 s y presentaron una edad de 1,25 s. El picker seleccionó a ambos actores antes de activar. La partida siguió hasta 249,70 s y drenó con saldo 480. El hardware cubre dos primeros ciclos. La sonda de las dos primeras pasadas exigía edades distintas y confundía una referencia preparada con el commit. El recibo final comprueba cada referencia contra su adquisición y conserva ambos intentos anteriores. [Recibo de NVIDIA](performance/native-savanna-two-idle21-recovery-20261127.json).
 
+## Reemplazo con tres trabajadores en Idle21
+
+En la apertura de Sabana 714, Game contrata a tres personas distintas por 100 monedas. Los tres llegan a Idle21 a los 91,80 s. En la preimagen el dispositivo drena y la autoridad devuelve un descriptor vacío. La recuperación de trabajadores estacionarios comprueba ahora el conjunto completo de cuerpos y permisos de la simulación. El cliente y Draw exigen todos los relojes en la misma frontera. Cada fase heredada conserva el actor, el cuerpo y el ciclo que acredita el consumidor retirado.
+
+El control con Game, WASM y ambos puertos rechaza la omisión de cualquiera de los tres relojes, una fase heredada ausente, una asignación repetida y un miembro de otra clase. El fence mantiene la suspensión hasta que Draw somete el cuadro completo. Después, Game ejecuta los dos pasos solicitados con la misma plantilla y el mismo saldo.
+
+En Edge con NVIDIA Turing se recargó el checkpoint público tras completar `wildEngineWorldVersion` con la versión vigente 1. Se destruyó el dispositivo con los tres Idle21 adquiridos. El cuadro 1 del sustituto presentó los cuerpos 1, 2 y 3 con los tickets originales 8, 10 y 12 a los 94,05 s. Picking seleccionó a los tres trabajadores antes de activar la partida. El reemplazo siguió hasta los 101,25 s con saldo 450 y drenó. La fase heredada se verificó en el control de CPU. [Recibo y alcance](performance/native-savanna-three-idle21-terminal-20261201.json).
+
+En un corte anterior de la misma apertura, a los 84,45 s, `worker-8` sigue en Idle22 y sus dos compañeros están en Idle21. Draw drena pero ese grupo aún devuelve un descriptor vacío. A6-07 sigue abierto.
+
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 
 En la recarga pública de Sabana 714, el primer READY de Idle21 puede llegar con los dos cuerpos en Idle20. El siguiente READY puede llegar con el primer trabajador ya en Idle21 y el segundo aún en Idle20. En ambos cortes la preimagen falla al cerrar el preparador. La autoridad conserva ahora la pareja de permisos vigentes y el Host exige los dos relojes en el mismo envío del sustituto.

@@ -2033,7 +2033,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function ordinaryWorkerRecovery(){
     const count=game.workers.length;
-    if(!nativeWorkerLifecycle||game.raid||![1,2].includes(count)||!civilShieldPhysicsAvailable()||
+    if(!nativeWorkerLifecycle||game.raid||count===0||!civilShieldPhysicsAvailable()||
        game.workers.some(worker=>worker.incapacitated))return null;
     const bodies=session.core.wasm.spatial_body_count(),refuge=bodies<count?planner.nativeOrdinaryRefugeRecovery({withActivePeer:true}):null;
     if(bodies!==count-(refuge?1:0))return null;
@@ -2069,8 +2069,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return group.executions.flatMap(({binding},i)=>route.members?.[i].kind===21&&binding.reference.sourceCycleSequence?[binding]:[]);
   }
   function retiredCyclePhases(cycles,retirement){
-    const phases=cycles.map(cycle=>retirement.idleCyclePhases?.find(phase=>nativeIdleCycleRecoveryPhaseMatches(phase,cycle)));
-    return phases.every(Boolean)?phases:null;
+    if(!cycles.length)return [];
+    const retired=new Map(retirement.idleCyclePhases?.map(phase=>[phase.actorId,phase]));
+    const phases=cycles.map(cycle=>retired.get(cycle.reference.actorId));
+    return phases.every((phase,i)=>nativeIdleCycleRecoveryPhaseMatches(phase,cycles[i]))?phases:null;
   }
   function exactStoppedHomeRecovery(actorId){
     if(!nativeWorkerLifecycle||game.raid||game.workers.length!==1||!civilShieldPhysicsAvailable()||

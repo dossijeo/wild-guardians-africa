@@ -8,6 +8,8 @@ import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end
 import {nativeIdleCyclePhaseOffset} from '../src/rendering/native-farm-idle-phase.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
+import {createSimulationAuthorityClient} from '../src/simulation/simulation-authority-client.js';
+import {plant} from '../src/simulation/game.js';
 import {copyNativeRecoveryGroup,copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,requiresStationaryCropWaveProof} from '../src/world/native-worker-route-recovery.js';
 import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
 import {nativeIdleCycleBodyState} from '../src/world/native-idle-cycle-body-source.js';
@@ -15,6 +17,7 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {nativeIdleCycleGameFixture} from './helpers/native-idle-cycle-game.js';
 import {centerServicePoint} from '../src/world/centers.js';
+import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
 
 async function assertRecoveredSurfaceWaitsForGates(source,homeBoundary,ids){
  const surface=readFileSync(new URL('../src/rendering/webgpu-world-surface.js',import.meta.url),'utf8');
@@ -193,6 +196,136 @@ for(const loss of ['stroll','cycle','preparer first','hold first','acquired succ
   try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
  }
 });
+
+test('terminal Draw recovery requires all three paid Idle21 bodies and the inherited phase',async()=>{
+ const opening=await createSpatialCampaignOpening({seed:714});
+ const {state,nav,loaded}=opening;
+ const chunkKeys=[...loaded.keys()];
+ try{
+  state.tutorial.step='plant';
+  const center=state.structures.find(s=>s.kind==='center');
+  assert(plant(state,'three-paid-crop','platano',center.x+4,center.z-7,nav));
+ }finally{opening.dispose();}
+ const manifest={epoch:'three-paid-recovery',chunks:chunkKeys.map(key=>{
+  const [cx,cz]=key.split(',').map(Number);return {cx,cz,revision:1};
+ })};
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,getTerrainManifest:()=>manifest});
+ const ports=new MessageChannel();
+ let replacement,attached=false;
+ try{
+  f.command({kind:'setNavigationView',view:{bounds:[24,-48,144,48],eye:{x:76,z:30},target:{x:75,z:-4}}});
+  f.command({kind:'openInitialHiring'});
+  const hired=f.command({kind:'hire',id:'three-paid-hire',selection:{youngMale:1,olderFemale:2}});
+  const initial=JSON.parse(hired.snapshot);
+  const workerIds=initial.workers.map(w=>w.id);
+  const actorIds=workerIds.map(id=>Number(id.slice(7)));
+  assert.equal(new Set(initial.workers.map(w=>w.personId)).size,3);
+  assert.deepEqual(initial.ledger.entries['three-paid-hire'],{n:'-100',d:'1'});
+  let frozen;
+  for(let i=0;i<800;i++){
+   const result=await f.command({kind:'advance',seconds:.025,steps:6,nightFastForward:false});
+   for(const key of result.residency?.missing??[])f.command({kind:'addChunk',key});
+   await f.present();
+   const cut=f.snapshot();
+   const acquired=new Set(f.records.filter(row=>row.kind==='idle-cycle'&&row.committed).map(row=>row.resources.nativeIdleCycle.actorId));
+   if(acquired.size===3&&cut.workers.every(w=>w.nativeRouteAdmission==='native-idle'&&w.idleState)){frozen=cut;break;}
+  }
+  assert(frozen,'Three paid workers must reach acquired Idle21 together');
+  const holding=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
+  f.gpu.device.destroy();f.retireResourceEndpoint();
+  const hold=await holding;
+  await untilProduction(f,()=>f.authority.nativeIntentControlStatus().current?.drained);
+  const retirement=await f.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true});
+  assert(retirement.terminal&&retirement.callbacksSettled);
+  const route=await f.authority.terminalWorkerRoute();
+  assert.deepEqual(route?.members,actorIds.map(actorId=>({kind:21,actorId})));
+  assert(route.idleCyclePhases?.some(phase=>phase.actorId===actorIds[2]));
+  replacement=await drawFixture({capabilities:{nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+  const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  const references=source.members.map(({execution})=>execution.binding.reference);
+  assert.deepEqual(references.map(ref=>ref.actorId),actorIds);
+  assert.equal(new Set(references.map(ref=>ref.bodyId)).size,3);
+  assert.deepEqual(source.idleCyclePhases,route.idleCyclePhases);
+  for(const [i,{execution}] of source.members.entries()){
+   const worker=frozen.workers[i],pose=nativeIdleCycleBodyState(references[i].sourceBody).pose;
+   assert.deepEqual([worker.x,worker.z,worker.heading,worker.walkPhase,worker.carryPhase,worker.runPhase],
+    [pose.x,pose.z,pose.yaw,pose.walkPhase,pose.carryPhase,pose.runPhase]);
+   assert.deepEqual(execution.idleState,worker.idleState);
+  }
+  await validateStationaryRecoveryClient(source);
+  const {client,host,pipeline,gpu}=replacement,at=frozen.elapsed,period=3.8;
+  const metadata={nativeWorldBoundary:source.worldBoundary,clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
+  function group(ref,withPhase){
+   const buffer=client.device.createBuffer({size:16,usage:72}),epoch=ref.worldBoundary.effectiveTime;
+   client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
+   client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,nativeIdleCycle:ref});
+   if(withPhase)client.registerClockBinding(buffer,{byteOffset:4,semantic:'idle-offset',epoch,period,nativeIdleCycle:ref});
+   return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+  }
+  const groups=references.map(ref=>group(ref,!!ref.sourceCycleSequence));
+  function frame(bindings){
+   client.beginFrame(metadata);
+   const encoder=client.device.createCommandEncoder(),pass=encoder.beginRenderPass({colorAttachments:[{
+    view:client.context.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'}]});
+   pass.setPipeline(pipeline);for(const bindGroup of bindings){pass.setBindGroup(0,bindGroup);pass.draw(3);}pass.end();
+   client.device.queue.submit([encoder.finish()]);return client.endFrame();
+  }
+  const before=gpu.canvasSubmissions.length;
+  for(const i of groups.keys())await assert.rejects(frame(groups.filter((_,index)=>index!==i)),/Replacement requires its bound worker clock/);
+  const inherited=references.findIndex(ref=>ref.sourceCycleSequence);
+  await assert.rejects(frame(groups.map((binding,i)=>i===inherited?group(references[i],false):binding)),/Replacement requires its bound worker clock/);
+  assert.equal(gpu.canvasSubmissions.length,before);
+  const drawing=frame(groups);drawing.catch(()=>{});await flush();await host.idle();
+  await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+  host.present();await drawing;
+  const witness=await f.authority.checkHeldDraw(30,hold,route);
+  assert.equal(witness.elapsed,at);
+  const pick=captureNativeRoutePickFrame(host.inspect());
+  for(const [i,ref] of references.entries()){
+   const row=witness.members[i],phase=route.idleCyclePhases.find(item=>item.actorId===ref.actorId);
+   assert.deepEqual(row.nativeIdleCycle,ref);
+   assert.equal(row.relativeTime,floorFloat32(at-ref.worldBoundary.effectiveTime));
+   assert.equal(pick.getIdleCycleElapsed(ref),row.relativeTime);
+   assert.equal(pick.getIdleCycleExecutionTime(ref),ref.worldBoundary.effectiveTime+row.relativeTime);
+   if(phase)assert.equal(pick.getIdleCyclePhaseOffset(ref,period),nativeIdleCyclePhaseOffset({elapsed:at,
+    executionEpoch:ref.worldBoundary.effectiveTime,relativeTime:row.relativeTime,duration:ref.duration,period,phaseDelay:phase.phaseDelay}));
+  }
+  await f.attachRecoveredResources(replacement);attached=true;
+  assert(f.authority.resumeNativeIntentProduction(hold));
+  const result=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+  assert.equal(result.stepsExecuted,2);
+  const resumed=JSON.parse(result.snapshot);
+  assert.deepEqual(resumed.workers.map(w=>w.id),workerIds);
+  assert.deepEqual(resumed.ledger,frozen.ledger);
+  assert.deepEqual(f.faults,[]);
+ }finally{
+  try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
+ }
+});
+
+async function validateStationaryRecoveryClient(source){
+ const {holdId,worldBoundary}=source;
+ for(const {members,error} of [
+  {members:source.members},
+  {members:[source.members[0],source.members[0],source.members[2]],error:/distinct current assignments|retired phase/},
+  {members:[...source.members.slice(0,2),{resources:{kind:18}}],error:/Invalid replacement world cut/},
+ ]){
+  const worker={postMessage(){},terminate(){}};
+  const receive=data=>worker.onmessage({data:{session:'stationary-recovery',...data}});
+  const client=createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session:'stationary-recovery',
+   nativeWorkerLifecycle:true,workerFactory:()=>worker});
+  try{
+   receive({kind:'ready'});await client.ready;
+   const snapshot=client.submit({kind:'snapshot'});receive({kind:'result',sequence:1});await snapshot.result;
+   const attached=client.attachNativeIntentControl({postMessage(){}},{recoveryHold:holdId});
+   receive({kind:'nativeIntentControlAttached',authorityEpoch:worldBoundary.authorityEpoch,sequence:30,
+    recoveredWorkerRoute:{...source,members,publicationSequence:1}});
+   if(error)await assert.rejects(attached,error);
+   else assert.deepEqual((await attached).recoveredWorkerRoute.members,members);
+  }finally{client.dispose();}
+ }
+}
 
 test('terminal Draw recovery requires both civil clocks and both Home18 gate motors',async()=>{
  const original=nativeIdleCycleGameFixture({peer:true,remaining:14}),state=structuredClone(original.state);original.close();
