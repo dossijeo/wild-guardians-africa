@@ -717,6 +717,22 @@
         "receiptSha256": "2b8d1f89f58eab5c09173b607004faa8121a8cf1043f3859e7959a2286372840",
         "logSha256": "e0596be48a51042df07e89a271058ab2aaa0980b67b34cdc89ce8fea2c501f92"
       },
+      "stationaryDeviceLossAfterLiveHandoffCpu": {
+        "scope": "Public checkpoint with the last retreat of the first day 35 wave. The test advances through its departure and the second birth without reloading or connecting a new authority. The old world ticket survives the loss of Draw while the new actor has no route.",
+        "departed": {"actor": 5378, "body": 1, "at": 3709.1499999977536},
+        "waiting": {"actor": 5393, "body": 2, "bornAt": 3709.1499999977536, "heldAt": 3709.199999997754},
+        "worldTicket": 2, "replacementFrame": 6, "resumedAt": 3709.249999997754,
+        "rejects": ["missing inherited world", "former body in the new census", "recovery before submit"],
+        "tests": {"passed": 5, "failed": 0, "sha256": "bd6030273786c7c874f187fe443b56a799395907776b2cedddb1e5172245473"},
+        "fixtureSha256": "cabd40ee797297f46eedb88b9dfc12d91c799eca15bebdd7c727458448ab9e58"
+      },
+      "pendingFirstReadyAfterLiveHandoffBaseline": {
+        "scope": "The same restored final retreat with the view set from the center. The rhino selects a crop and its first READY is held when the original Draw is destroyed. The authority drains the lost preparation and retains the prior world. No recovery offer is returned.",
+        "actor": 5393, "body": 2, "target": 4826, "priorWorldTicket": 2, "cancelledReadyTicket": 3,
+        "bornAt": 3709.1499999977536, "heldAt": 3709.199999997754,
+        "terminalOffer": null,
+        "receiptSha256": "3372d4e1807b96c70aa4aef70cea86adb967f7e23530f7fe0031bdff2eae3eca"
+      },
       "remaining": "Full two-wave physical runs from before the first birth, live device loss across the two-wave transition, and integrated cadence still need qualification."
     },
     "day38Handoff": {
