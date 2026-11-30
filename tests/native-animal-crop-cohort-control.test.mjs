@@ -338,6 +338,68 @@ test('the second planned wave has stationary native bodies and retreats after th
   }finally{await run.close();}
 });
 
+test('a later rhino with unknown approach retains its body while terrain is admitted',async()=>{
+  const disk=gunzipSync(read('tests/fixtures/sabana712-d35-before-rhino-second-wave.json.gz')).toString();
+  const state=deserialize(disk),options=savedNativeAuthorityOptions(disk);
+  assert.deepEqual(state.raid.pendingWavePlan.group,['rhino']);
+  const run=await nativeProductionAuthority(state,{...options,emptyBeastPhysics:true,drawCropCohort:true,
+    prepareNativeTerrainResources(){throw Error('No graphical route or terrain ticket has acquired yet');}});
+  const declarations=[],departures=[],events=[],admitted=new Set(),send=run.controlPort.postMessage;
+  run.controlPort.postMessage=message=>{if(message.cropWaveBirth)declarations.push(message.cropWaveBirth);send(message);};
+  const advance={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
+  let origin,quota,checkpoint;
+  try{
+    for(let i=0;i<1100&&!events.some(event=>event.type==='RaidEnded');i++){
+      const result=await withDraw(run,run.command(advance),{publish:false});
+      events.push(...result.events);
+      departures.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
+      const live=JSON.parse(result.snapshot);
+      const animal=live.raid?.waveIndex===1?live.raid.animals.at(-1):null;
+      if(animal?.status==='waiting'){
+        assert.equal(animal.targetId,null);
+        assert.equal(animal.reservation,null);
+        if(!origin){
+          [{waiting:[origin]}]=declarations;
+          quota=animal.hitsRemaining;
+          checkpoint=await withDraw(run,run.command({kind:'snapshot',nativeAuthorityCheckpoint:true}),{publish:false});
+        }
+        assert.deepEqual([animal.x,animal.z,animal.motionPhase??0,animal.hitsRemaining],
+          [origin.x,origin.z,origin.phase,quota]);
+        assert(!run.records.some(record=>record.committed));
+      }
+      for(const key of result.residency.missing){
+        const added=await withDraw(run,run.command({kind:'addChunk',key}),{publish:false});
+        if(added.value)admitted.add(key);
+      }
+      await run.present();
+    }
+    assert.equal(declarations.length,1);
+    const [{requests,waitingCenter,raidSpawnSequence}]=declarations;
+    const birth=events.find(event=>event.type==='RaidWaveSpawned');
+    assert.equal(raidSpawnSequence,Number(birth.id.slice(6)));
+    const [animal]=birth.raidFacts.actors;
+    assert.deepEqual(requests,[]);
+    assert.deepEqual(waitingCenter,{centerId:2,centerX:83,centerZ:0});
+    assert.deepEqual([origin.radius,origin.x,origin.z,origin.phase,quota],
+      [ANIMAL_ACTIONS.animals.rhino.presentation.footprint.radius,animal.spawn.x,animal.spawn.z,0,animal.hitsRemaining]);
+    assert(checkpoint.saveAvailable);
+    assert.deepEqual(checkpoint.nativeAuthorityCheckpoint.cropWave.actors,[{id:animal.id,mode:'waiting'}]);
+    assert(admitted.has('-1,-1'));
+    const [route]=run.records.filter(record=>record.committed);
+    assert.equal(run.records.filter(record=>record.committed).length,1);
+    const ref=route.acquiredReference;
+    assert.deepEqual([ref.bodyId,ref.x,ref.z,ref.phase,ref.purpose,ref.targetX,ref.targetZ],
+      [origin.bodyId,origin.x,origin.z,0,'retreat',animal.exit.x,animal.exit.z]);
+    const {nativeSubmission}=await withDraw(run,route.packet.presented,{publish:false});
+    assert.equal(nativeSubmission.assignment,route.cropBinding.assignmentSequence);
+    assert.deepEqual(departures.map(event=>event.actorId),[animal.id]);
+    assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
+    assert(!events.some(event=>event.type==='AnimalLogicalHit'));
+    assert.deepEqual(run.faults,[]);
+    assert.deepEqual(run.errors,[]);
+  }finally{await run.close();}
+});
+
 for(const liveCut of [false,true])test(`terminal Draw recovery holds the empty wave census until the replacement submits it (live=${liveCut})`,async()=>{
   const file=liveCut?'sabana712-d38-before-native-wave-handoff':'sabana712-d38-native-wave-handoff';
   const disk=gunzipSync(read(`tests/fixtures/${file}.json.gz`)).toString(),options=savedNativeAuthorityOptions(disk);
@@ -539,6 +601,8 @@ test('the ordinary Sabana pressure plan admits a born rhino at its original radi
     assert.equal(nativeShelteredSavannaCropWave(secondRhino),false);
     const laterWave=structuredClone(live);
     laterWave.raid.waves.push([{species:'warthog'}]);
+    assert(nativeShelteredSavannaCropWave(laterWave));
+    laterWave.raid.waves[1]=[{species:'rhino'},{species:'rhino'}];
     assert.equal(nativeShelteredSavannaCropWave(laterWave),false);
     const rhino=spawn.raidFacts.actors.find(actor=>actor.species==='rhino');
     const born=declarations[0].requests.find(row=>row.actorId===Number(rhino.id.slice(7)));

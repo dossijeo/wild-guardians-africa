@@ -578,6 +578,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     declared=planner.declareLiveAnimalWave(game,rows,spawn,animal=>{
      if(retreatOnly)return 'stationary';
      const selected=targetFor(game,animal,nav);
+     if(selected?.unknown&&selected.waitReason!=='contention')return 'unknown';
      if(selected?.unknown&&selected.waitReason==='contention'||!selected&&occupiedEligibleGroup(game,animal,plant=>canAttackCrop(game,plant)))
       return 'contention';
      if(selected?.target?.kind==='center'){

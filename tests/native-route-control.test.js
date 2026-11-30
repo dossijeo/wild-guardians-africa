@@ -187,6 +187,34 @@ test('a live wave waiting body can request only its exact original body and pose
  assert.equal(exitPermit.isPrepared(),true);
  assert.equal(exitPermit.isCurrent(),false);
 });
+test('a stationary wave with a center can prepare a route only from its published body',()=>{
+ const control=createNativeRouteControl({authorityEpoch:'authority-a',initialTime:10});
+ control.acceptClock(clock(1,10,{intentSequence:0}));
+ const actorId=8,bodyId=3;
+ const body={actorId,bodyId,x:122,z:10,radius:1.2,yaw:0,phase:0,exitX:125,exitZ:10};
+ const center={centerId:4,centerX:60,centerZ:0};
+ const cropWaveBirth={version:1,raidSpawnSequence:65,at:10,requests:[],waiting:[body],waitingCenter:center};
+ const birth={...assigned(1,actorId,null),type:'IntentChanged',state:0,taskId:null,targetId:null,cropWaveBirth};
+ const request={version:1,authorityEpoch:'authority-a',nativeSession:1,...body,...center,
+  targetId:13,targetX:64,targetZ:3,requestSequence:2};
+ const change=q=>({...assigned(2,actorId,null),type:'IntentChanged',state:6,
+  targetId:q.targetId,pendingAnimalCrop:q,effectiveTime:10.1});
+ assert.throws(()=>control.accept({...birth,cropWaveBirth:{...cropWaveBirth,waitingCenter:{...center,centerId:0}}}),/Invalid waiting crop wave center/);
+ assert.throws(()=>control.accept({...birth,targetId:13}),/Stationary crop birth cannot authorize an intent/);
+ assert.equal(control.accept(birth),true);
+ assert.equal(control.status().active,0);
+ assert.equal(control.acceptClock(clock(2,10,{intentSequence:1,reanchor:false})),true);
+ for(const wrong of [{bodyId:2},{x:121},{phase:.01},{centerId:5},{centerZ:1}])
+  assert.throws(()=>control.accept(change({...request,...wrong})),/differs from its waiting body/);
+ assert.equal(control.accept(change(request)),true);
+ assert.equal(control.acceptClock(clock(3,10.1,{intentSequence:2,reanchor:false})),true);
+ const worldBoundary={version:1,authorityEpoch:'authority-a',nativeSession:1,ticket:1,effectiveTime:10.1};
+ const permit=control.admitAnimalCrop({...request,kind:26,worldBoundary,sourceControlSequence:2,slot:1,generation:3,endTime:12},
+  {preparingWorldBoundary:worldBoundary});
+ assert.equal(permit.isPrepared(),true);
+ assert.equal(permit.isCurrent(),false);
+});
+
 test('a live center birth requires a fresh actor in the same empty causal cohort',()=>{
   const config={authorityEpoch:'authority-a',initialTime:10};
   const request={version:1,purpose:'center',actorId:7,bodyId:2,targetId:4,centerId:4,

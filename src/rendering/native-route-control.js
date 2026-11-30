@@ -720,7 +720,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           throw Error('Stationary crop birth cannot authorize an intent');
         for(const q of cohort.waiting){
           cropCohortBodies.set(q.actorId,q.bodyId);
-          liveWaveWaiting.set(q.actorId,{...q,at:cohort.at,retreatOnly:true});
+          const center=cohort.waitingCenter;
+          liveWaveWaiting.set(q.actorId,{...q,at:cohort.at,...(center??{retreatOnly:true})});
+          if(center)liveWaveCenters.set(q.actorId,center);
         }
         lastCropWaveSpawn=cohort.raidSpawnSequence;
         sequence=event.sequence;effectiveTime=event.effectiveTime;counters.accepted++;

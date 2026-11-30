@@ -589,7 +589,7 @@
       "logSha256": "94cf692dc3848891128c0e6a3a5c00c9e8bc9312ad16be535005ecde151b72de",
       "harnessSha256": "85e461a43771049b291132ad516221f3236b50d9cfb62549c21ef9c578d31ef3"
     },
-    "open": "One recovered ordinary wave now reaches RaidEnded, absence and drain on NVIDIA. The earlier crop-world refusal and the first recovered wave's packing refusal still lack their original guard operands. This run has a different preparation schedule from the earlier repeat that reached the wall limit, so it does not identify why those five actors were still alive. Later waves with a rhino and cadence remain unqualified."
+    "open": "One recovered ordinary wave now reaches RaidEnded, absence and drain on NVIDIA. The earlier crop-world refusal and the first recovered wave's packing refusal still lack their original guard operands. This run has a different preparation schedule from the earlier repeat that reached the wall limit, so it does not identify why those five actors were still alive. Recovery during a later rhino wave and cadence remain unqualified."
   },
   "multipleWaveBoundary": {
     "scope": "Sabana 712, day 35, same paid field. The pressure planner schedules 16 animals and a later single warthog. The ordinary branch rejects the roster before acquiring the first wave.",
@@ -610,6 +610,57 @@
       "publishedBirth": false,
       "fault": "Native task game cohort contains an unsupported mover",
       "receiptSha256": "45d8cf9248421fdf644e97bd780fec9de83f986fe30b9d00b96d0b267a4a9844"
+    },
+    "rhinoPlannedWaves": {
+      "scope": "Ordinary sheltered Sabana 712 pressure plans from the paid field. The planner selects 16 plus 1 on days 35 and 36, placing the only rhino in the second and first wave respectively. The birth certificate keeps the center and the exact standing body when the route query is unknown. Both native runtime builds retain their exports.",
+      "day36ContinuousCpu": {
+        "births": 2, "departures": 17, "nativeAcquisitions": 159, "logicalHits": 71,
+        "elapsedAtEnd": 3941.21999999855, "centerHp": 600,
+        "receiptSha256": "deab8a5a656f955e5f43fa5477bd05152c39afee24c602a70e2a66855a0a8001"
+      },
+      "day35Waiting": {
+        "scope": "CPU with Game, WASM, ordered terrain publication and deterministic Draw. The checkpoint restores the empty registry between waves and the exterior birth uses the west entrance.",
+        "birth": {"actor": 5393, "body": 1, "event": 9827, "x": -19.2, "z": -16, "phase": 0, "quota": 7},
+        "regionsAdmitted": 17, "retreatFromSameBodyAndPose": true,
+        "elapsedAtEnd": 3829.8199999980206, "damageEvents": 0,
+        "publicWaitingCheckpoint": true,
+        "receiptSha256": "7aca1c24b8b8ab112de1fa08c78d7a586647f9e23bd99c4fb8e83c3ead5a761b",
+        "regressionFixtureSha256": "87fd0bacfb2f0028d877cb40a37fad3e80d4b8109f0c5139a996508c3b04c068"
+      },
+      "day35LiveTerrain": {
+        "scope": "CPU from the public checkpoint with the last native first-wave Retreat still running. The terrain producer and receiver prepare 16 ordered world tickets against a deterministic Draw. The rhino keeps body 2 and phase zero through admission and waits until the ordinary deadline to retreat.",
+        "birthAt": 3709.249999997754, "terrainTickets": [3,18], "retreatTicket": 20,
+        "departures": [5378,5393], "elapsedAtEnd": 3800.249999998085,
+        "receiptSha256": "2d601c204f417bd5cce5cfea2e1631c14f40aa3c5c81c077bf29722163dfe14e"
+      },
+      "day35ContinuousCpu": {
+        "scope": "From before the first birth. The deterministic Draw submits the ordinary absence of the first cohort before the first terrain mutation of the stationary second wave. Keeping the earlier Draw packet active reproduces the unsafe mutation fence, which remains enforced.",
+        "births": 2, "departures": 17, "logicalHits": 62, "nativeAcquisitions": 143,
+        "rhino": {"actor": 5393, "body": 17, "x": -19.2, "z": -16, "phase": 0, "quota": 7},
+        "terrainTickets": [285,300], "retreatTicket": 302, "elapsedAtEnd": 3800.1599999980726,
+        "receiptSha256": "be2169663798eee34c2b1773dcf02e428f49719516715d9e5ec9653abe4cc8ad",
+        "staleFrameRejectionSha256": "ec9e99bc5b9b4cba2dc55d1b017fd013e178ec9f906e3eaec7d4ce2ca27b509d"
+      },
+      "day35Nvidia": {
+        "scope": "Public intermission save through Continue with the camera view persisted by the authority. This view chooses a supported entrance and immediately leases the first approach.",
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "birth": {"actor": 5393, "body": 1, "event": 9827, "x": 9.801561525771088, "z": 25.495736726949872},
+        "nativeSubmissions": 15, "initialAge": 0, "logicalHits": 7, "duplicateAttackOutcomes": 0,
+        "retreatFrame": 353, "absenceFrame": 452, "elapsedAtEnd": 3905.539999998296,
+        "centerHp": 600, "gpuErrors": 0, "pageErrors": 0, "drained": true,
+        "receiptSha256": "714e9f633d6edd3e519dc6ff6d1a70bb2e15200b2b85f061a4b24480bd5f81cc",
+        "logSha256": "077e1f08c20c051790d995103154bb41baa383b8fed15953f688654764d8186e",
+        "saveSha256": "34afee21a21cf05972acc4b39abf039e7e011593147de3336fb913d5365d29b7"
+      },
+      "build": {
+        "standaloneSha256": "2ba50f0745a3995364366197c115b030bb721cce5aa02977a9dd35d8ce96177f",
+        "pthreadSha256": "5136efc7b98ecc772c37a78317607f57463fcd28cbc0097f55192c91adceb4e6",
+        "sameExports": {"standalone": 944, "pthread": 965},
+        "productWebGpuBuild": "passed", "focusedPassed": 9, "focusedFailed": 0,
+        "standaloneRegressionFailsWithBaseWasm": true,
+        "preexistingCase": "The center hitter retires with its unused strike and the ruin omits only completed peers. The isolated baseline and candidate both observe gone where the test expects retreating."
+      },
+      "remaining": "Device loss during the stationary wait, the full two-wave physical runs and cadence still need qualification."
     },
     "day38Handoff": {
       "scope": "Sabana 712, a planned wave of 16 and one later warthog. The center remains operational. The two public saves were captured with the last first-wave retreat running and with the next plan pending after all bodies had left. NVIDIA used Continue and the ordinary native profile for both.",

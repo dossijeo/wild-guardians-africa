@@ -946,13 +946,22 @@ export function nativeShelteredCenterActor(state,animal){
 export function nativeShelteredSavannaCropRaid(state,animal){
  return state.biome==='sabana'&&state.raid?.daytime===false&&nativeShelteredCenterActor(state,animal);
 }
-function nativeShelteredWaveSpecies(species){return ['warthog','hyena','buffalo','lion'].includes(species);}
+function nativeShelteredWaveSpecies(species,hasRhino){
+ return ['warthog','hyena','buffalo','lion'].includes(species)||hasRhino&&species==='rhino';
+}
+function nativeShelteredWaveHasRhino(animals){
+ return animals.length<=16&&animals.filter(animal=>animal?.species==='rhino').length===1;
+}
 export function nativePressureWaveMembers(raid){
  const {animals,waves,waveIndex}=raid??{};
  if(!waves?.length||!animals?.length)return null;
  if(waves.length===1)return animals.length>1&&!raid.pendingWavePlan?animals:null;
  if(!Number.isSafeInteger(waveIndex)||waveIndex<0||waveIndex>=waves.length||
-    waves.some(wave=>!Array.isArray(wave)||!wave.length||wave.length>16||wave.some(actor=>!nativeShelteredWaveSpecies(actor?.species))))return null;
+    waves.some(wave=>{
+     if(!Array.isArray(wave)||!wave.length||wave.length>16)return true;
+     const hasRhino=nativeShelteredWaveHasRhino(wave);
+     return wave.some(actor=>!nativeShelteredWaveSpecies(actor?.species,hasRhino));
+    }))return null;
  let total=0,first=0;
  for(let i=0;i<waves.length;i++){
   if(i<waveIndex)first+=waves[i].length;
@@ -984,8 +993,8 @@ function nativeShelteredWaveProfile(state){
  if(!sheltered)return false;
  const members=nativePressureWaveMembers(raid);
  if(!members)return false;
- const singleRhino=raid.waves.length===1&&members.length<=16&&members.filter(a=>a.species==='rhino').length===1;
- return members.every(a=>(nativeShelteredWaveSpecies(a.species)||(singleRhino&&a.species==='rhino'))&&!a.magicDown&&
+ const hasRhino=nativeShelteredWaveHasRhino(members);
+ return members.every(a=>nativeShelteredWaveSpecies(a.species,hasRhino)&&!a.magicDown&&
      !(a.magicStunUntil>state.elapsed)&&!a.magicImpact);
 }
 function waveBirth(state,animal){

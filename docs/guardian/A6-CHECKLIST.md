@@ -1711,7 +1711,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   del rinoceronte a edad 0,25 s. Game confirmó `attack-9595` una vez,
   las 16 retiradas y `RaidEnded` a t4113,998. El cuadro 748 presentó
   la ausencia y el sustituto drenó. Los otros cortes de recuperación,
-  las oleadas posteriores con rinoceronte y la cadencia siguen abiertos.
+  las partidas físicas completas de dos oleadas y la cadencia siguen abiertos.
+  Las dos oleadas de Sabana admiten un rinoceronte por grupo con el centro
+  operativo. Si el segundo nacimiento pide terreno, se publica el cuerpo
+  inmóvil. Al vencer la espera ordinaria adquiere Retreat desde la misma pose
+  y conserva la cuota. CPU acreditó las regiones desde el guardado entre
+  oleadas, desde el último Retreat en marcha y desde antes del primer
+  nacimiento. En la partida continua, Draw presentó la ausencia del primer
+  grupo antes de admitir los 16 tickets de terreno. NVIDIA, desde el guardado
+  entre oleadas y con entrada transitable, confirmó siete golpes, ausencia y
+  drenaje. Queda la pérdida de Draw durante esa espera.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó

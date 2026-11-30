@@ -1780,23 +1780,28 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     let committed=false;
     try{
       const waiting=[];
+      let waitingForTerrain=false;
       for(const {animal,body} of rows){
         const selection=select(animal);
-        if(selection===(retreatOnly?'stationary':'contention')){
+        if(retreatOnly?selection==='stationary':selection==='contention'||selection==='unknown'){
           if(wasm.nav_animal_stage_wave_wait(sessionId,event,numericId(animal.id),body,animal.heading??0,animal.motionPhase??0,
             animal.exit.x,animal.exit.z)!==1)return false;
           const {actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ}=readNativeAnimalWaveWait(animal.id);
           waiting.push({actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ});
+          if(selection==='unknown')waitingForTerrain=true;
         }else if(retreatOnly||selection!==true)return false;
       }
-      if(wasm.nav_animal_finish_wave_birth(sessionId,event,retreatOnly?2:1)!==1)return false;
+      const stationary=waiting.length===rows.length;
+      const waitingCenter=stationary&&waitingForTerrain?state.structures[0]:null;
+      if(wasm.nav_animal_finish_wave_birth(sessionId,event,retreatOnly?2:waitingCenter?3:1)!==1)return false;
       committed=true;
       const requests=readPendingAnimalCrops(true).sort((a,b)=>a.requestSequence-b.requestSequence);
       if(requests.length+waiting.length!==rows.length)throw Error('Native live wave lost its admitted bodies');
       const at=state.elapsed,sequence=wasm.nav_intent_transition_sequence();
-      const cohort=copyLiveAnimalWaveBirth({version:1,requests,waiting,raidSpawnSequence:event,at},{
+      const cohort=copyLiveAnimalWaveBirth({version:1,requests,waiting,raidSpawnSequence:event,at,
+        ...(waitingCenter?{waitingCenter:{centerId:numericId(waitingCenter.id),centerX:waitingCenter.x,centerZ:waitingCenter.z}}:{})},{
         authorityEpoch:epoch(),nativeSession:sessionId,sequence,effectiveTime:at});
-      liveAnimalWave={raid:state.raid,index,cohort,...(retreatOnly?{stationarySequence:sequence}:{})};
+      liveAnimalWave={raid:state.raid,index,cohort,...(stationary?{stationarySequence:sequence}:{})};
       return true;
     }finally{
       animalBirthDraft=null;

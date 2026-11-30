@@ -5329,10 +5329,11 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_wave_center(double session,double event
 EMSCRIPTEN_KEEPALIVE int nav_animal_finish_wave_birth(double session,double event,int commit){
   auto& s=state();
   if(session!=double(s.session)||event!=double(s.animalBirthEvent)||s.animalBirthBodies.empty()||
-     commit<0||commit>2)return -1;
+     commit<0||commit>3)return -1;
   const bool retreatOnly=commit==2;
+  const bool stationary=commit>=2;
   if(commit){
-    if(s.activeIntents.empty()!=retreatOnly||s.activeIntents.size()+s.animalWaveWaits.size()!=s.animalBirthBodies.size()||
+    if(s.activeIntents.empty()!=stationary||s.activeIntents.size()+s.animalWaveWaits.size()!=s.animalBirthBodies.size()||
        size_t(spatial_body_count())!=s.animalBirthBodies.size())return -2;
     if(retreatOnly){
       int ruinedCenters=0;
@@ -5343,6 +5344,14 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_finish_wave_birth(double session,double even
         }else if(target.active&&(target.kind==1||target.kind==2||target.kind==3))return -2;
       }
       if(ruinedCenters!=1)return -2;
+    }
+    if(commit==3){
+      int centers=0;
+      for(const auto& [id,target]:s.targets)if(target.kind==4){
+        if(!target.active||!target.damageKnown||target.status!=0||!(target.hp>0))return -2;
+        centers++;
+      }
+      if(centers!=1)return -2;
     }
     for(const auto& [actor,body]:s.animalBirthBodies){
       const auto wait=s.animalWaveWaits.find(actor);
@@ -5361,7 +5370,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_finish_wave_birth(double session,double even
       intent.resourceRequestSequence=emitIntentChange(s,intent);
       intent.animalRouteRequest->sequence=intent.resourceRequestSequence;
     }
-    if(retreatOnly){
+    if(stationary){
       // The stationary roster has no route request to carry its birth.
       ActiveIntent notice;
       notice.actor=s.animalBirthBodies.begin()->first;

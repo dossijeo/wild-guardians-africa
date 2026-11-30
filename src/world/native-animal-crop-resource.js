@@ -156,20 +156,28 @@ export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,
   ...(raidSpawnSequence?{raidSpawnSequence}:{})});
 }
 export function copyLiveAnimalWaveBirth(source,context){
- const {version,at,raidSpawnSequence,requests,waiting=[]}=source??{};
+ const {version,at,raidSpawnSequence,requests,waiting=[],waitingCenter}=source??{};
  if(version!==1||!validTime(at)||at!==context.effectiveTime||!id(raidSpawnSequence)||!Array.isArray(waiting)||
     !Array.isArray(requests)||requests.length+waiting.length>64)throw TypeError('Invalid live crop wave birth');
  if(!requests.length){
   if(!id(context.nativeSession)||!id(context.sequence)||!waiting.length||waiting.some(row=>row?.phase!==0))
    throw TypeError('Invalid stationary crop wave birth');
-  return Object.freeze({version,at,raidSpawnSequence,requests:Object.freeze([]),waiting:copyWaveWaitingBodies(waiting,requests)});
+  const center=waitingCenter===undefined?null:copyWaitingCenter(waitingCenter);
+  return Object.freeze({version,at,raidSpawnSequence,requests:Object.freeze([]),waiting:copyWaveWaitingBodies(waiting,requests),
+   ...(center?{waitingCenter:center}:{})});
  }
+ if(waitingCenter!==undefined)throw TypeError('Live crop requests already name their center');
  const cohort=copyPendingAnimalCropCohort({version,requests},{...context,hasWaitingMembers:waiting.length>0,liveWave:true});
  const center=cohort.requests[0];
  if(cohort.requests.some(q=>q.centerId!==center.centerId||q.centerX!==center.centerX||q.centerZ!==center.centerZ||
    !q.purpose&&q.targetId===q.centerId))throw Error('Live wave has another center');
  const standing=copyWaveWaitingBodies(waiting,cohort.requests);
  return Object.freeze({...cohort,at,raidSpawnSequence,...(standing.length?{waiting:standing}:{})});
+}
+function copyWaitingCenter(value){
+ const {centerId,centerX,centerZ}=value??{};
+ if(!id(centerId)||!Number.isFinite(centerX)||!Number.isFinite(centerZ))throw TypeError('Invalid waiting crop wave center');
+ return Object.freeze({centerId,centerX,centerZ});
 }
 export function animalCropMatchesRequest(r,q){
  return !!q&&r.purpose===q.purpose&&r.worldBoundary.authorityEpoch===q.authorityEpoch&&r.worldBoundary.nativeSession===q.nativeSession&&
