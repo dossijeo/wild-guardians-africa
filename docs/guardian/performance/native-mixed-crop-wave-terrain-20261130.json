@@ -408,6 +408,14 @@
       "relatedCpuTestsPassed": 268,
       "remainingFault": "Both runs time out after Strike27 for actor 5386 retries captures that retained the retired programs from actors 5384 and 5385. The two renderer drains from the separate stalled run did not occur in this pair."
     },
+    "strike32PeerRetirement": {
+      "scope": "Integrated private locomotion uploads, centered NVIDIA run with the private Rhino eligibility overlay. Same fourth confirmed hit and same two recaptures for request 32.",
+      "request": {"kind": 27, "ticket": 32, "actor": 5386, "minimumPublication": 1096, "appliedAtReceipt": 1070, "initialPipelineMilliseconds": 284.18},
+      "firstPeer": {"preparedTicket": 28, "acquiredTicket": 29, "appliedAtWait": 1096, "receivedAtWait": 1097, "appliedAtRelease": 1098, "waitMilliseconds": 7085.36},
+      "secondPeer": {"preparedTicket": 30, "acquiredTicket": 31, "appliedAtWait": 1098, "receivedAtWait": 1110, "result": "Authority timed out before the wait completed."},
+      "scopeOfAttribution": "Surface reported no publication hold at either wait. The receipt does not distinguish waiting for a presented frame from other Surface publication pacing.",
+      "receiptSha256": "0999ac6d923dcc32a9baabf24affcecd90d879503b49c384475dca806a2d6919"
+    },
     "open": "Ordinary rhino eligibility remains disabled pending a complete physical run. The route publication wait and the later strike timeout are separate observed cuts."
   },
   "multipleWaveBoundary": {
