@@ -10,38 +10,56 @@ import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 
-test('terminal replacement needs both acquired Idle21 clocks in one submit',async()=>{
+for(const expectedKinds of [[20,20],[21,20],[21,21]])test(`terminal replacement needs the acquired Idle ${expectedKinds.join('/')} clocks in one submit`,async()=>{
  const saved=gunzipSync(readFileSync(new URL('./fixtures/sabana714-d1-two-paid-workers-before-home.json.gz',import.meta.url))).toString();
  const options=savedNativeAuthorityOptions(saved),bindings=new Map();
- const f=await nativeProductionAuthority(JSON.parse(saved),{...options,onCommit(_record,commit){
-  const binding=commit.nativeIdleCycleBinding;
-  if(binding)bindings.set(binding.reference.actorId,binding);
- }});
+ const cycleCount=expectedKinds.filter(kind=>kind===21).length,holdReady=cycleCount<2;
+ let ready,release,preparedCycles=0;
+ const retained=new Promise(resolve=>release=resolve);
+ const f=await nativeProductionAuthority(JSON.parse(saved),{...options,
+  onCommit(_record,commit){
+   const binding=commit.nativeIdleCycleBinding??commit.nativeInitialIdleBodyBinding;
+   if(binding)bindings.set(binding.reference.actorId,binding);
+  },
+  onReady(record){
+   if(holdReady&&!ready&&record.kind==='idle-cycle'&&preparedCycles++===cycleCount){
+    ready=record;return retained;
+   }
+  }
+ });
  const ports=new MessageChannel();
  let replacement,attached=false,state;
  try{
   f.command({kind:'setNavigationView',view:options.navigationView});
-  for(let i=0;i<250;i++){
-   const step=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:true});
-   for(const key of step.residency?.missing??[])f.command({kind:'addChunk',key});
-   await f.present();
-   const current=f.snapshot();
-   if(bindings.size===2&&current.workers.every(worker=>worker.nativeRouteAdmission==='native-idle')){state=current;break;}
+  if(holdReady){
+   await untilProduction(f,()=>ready);
+   const before=f.snapshot();
+   assert(f.advance(.05).elapsed>before.elapsed);
+  }else{
+   for(let i=0;i<250;i++){
+    await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:true});await f.present();
+    if([...bindings.values()].filter(binding=>binding.cycleSequence).length===2)break;
+   }
   }
-  assert(state,'The two workers never acquired their ordinary schedules together');
+  state=f.snapshot();
+  assert.equal(bindings.size,2);
+  assert.deepEqual(state.workers.map(w=>[w.nativeRouteAdmission,bindings.get(Number(w.id.slice(7)))?.cycleSequence?21:20]),
+   expectedKinds.map(kind=>['native-idle',kind]));
   const holding=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
-  f.retireResourceEndpoint();
+  f.retireResourceEndpoint();release();
   const hold=await holding;
   f.gpu.device.destroy();
   await untilProduction(f,()=>f.authority.nativeIntentControlStatus().current?.drained);
   const retired=await f.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true});
   assert(retired.terminal&&retired.callbacksSettled);
+  if(ready){assert.equal(ready.committed,false);await assert.rejects(ready.packet.presented);}
   const route=await f.authority.terminalWorkerRoute();
-  assert.deepEqual(route?.members,[{kind:21,actorId:6},{kind:21,actorId:8}]);
-  replacement=await drawFixture({capabilities:{nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1}},
+  assert.deepEqual(route?.members,expectedKinds.map((kind,i)=>({kind,actorId:[6,8][i]})));
+  replacement=await drawFixture({capabilities:{nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
-  const proofs={version:2,members:source.members.map(({execution})=>({kind:21,proof:execution.binding})),idleCyclePhases:source.idleCyclePhases};
+  const proofs={version:2,members:source.members.map(({execution,resources})=>({kind:resources.kind,proof:execution.binding})),
+   idleCyclePhases:source.idleCyclePhases};
   const cut=source.worldBoundary,at=state.elapsed;
   assert.equal(copyNativeRecoveryGroup(proofs,cut).ordinaryWorkers,true);
   assert.throws(()=>copyNativeRecoveryGroup({...proofs,members:[proofs.members[0],proofs.members[0]]},cut),/two current assignments/);
@@ -52,12 +70,13 @@ test('terminal replacement needs both acquired Idle21 clocks in one submit',asyn
   const groups=source.members.map(({execution,resources})=>{
    assert.equal(execution.executedThrough,at);
    assert.deepEqual(execution.binding,bindings.get(execution.actorId));
-   assert.deepEqual(resources.nativeIdleCycleBinding,execution.binding);
+   const cycle=resources.kind===21;
+   assert.deepEqual(resources[cycle?'nativeIdleCycleBinding':'nativeInitialIdleBodyBinding'],execution.binding);
    const ref=execution.binding.reference,epoch=ref.worldBoundary.effectiveTime;
    const buffer=client.device.createBuffer({size:16,usage:72});
    client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
-   client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,nativeIdleCycle:ref});
-   client.registerClockBinding(buffer,{byteOffset:4,semantic:'idle-offset',epoch,period:3.8,nativeIdleCycle:ref});
+   client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,[cycle?'nativeIdleCycle':'nativeInitialIdleBody']:ref});
+   if(cycle)client.registerClockBinding(buffer,{byteOffset:4,semantic:'idle-offset',epoch,period:3.8,nativeIdleCycle:ref});
    return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
   });
   function frame(clockGroups){
@@ -74,16 +93,25 @@ test('terminal replacement needs both acquired Idle21 clocks in one submit',asyn
   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
   host.present();await submitted;
   const result=await f.authority.checkHeldDraw(30,hold,route),pick=captureNativeRoutePickFrame(host.inspect());
-  const ages=source.members.map(({execution},i)=>{
+  const ages=source.members.map(({execution,resources},i)=>{
    const ref=execution.binding.reference,age=floorFloat32(at-ref.worldBoundary.effectiveTime);
    assert.equal(result.members[i].relativeTime,age);
-   assert.deepEqual(result.members[i].nativeIdleCycle,ref);
-   assert.equal(pick.getIdleCycleElapsed(ref),age);
+   const cycle=resources.kind===21;
+   assert.deepEqual(result.members[i][cycle?'nativeIdleCycle':'nativeInitialIdleBody'],ref);
+   assert.equal(cycle?pick.getIdleCycleElapsed(ref):pick.getInitialIdleBodyElapsed(ref),age);
    return age;
   });
-  assert.notEqual(...ages);
+  if(!holdReady)assert.notEqual(...ages);
   await f.attachRecoveredResources(replacement);attached=true;
   assert(f.authority.resumeNativeIntentProduction(hold));
+  if(holdReady){
+   await untilProduction(f,()=>f.records.filter(row=>row.kind==='idle-cycle'&&row.committed).length===2);
+   const retried=f.records.find(row=>row!==ready&&row.committed&&row.kind==='idle-cycle'&&
+     row.resources.nativeIdleCycle.actorId===ready.resources.nativeIdleCycle.actorId);
+   assert(retried.resources.worldBoundary.ticket>ready.resources.worldBoundary.ticket);
+   assert.deepEqual(retried.resources.nativeIdleCycle.sourceBody,ready.resources.nativeIdleCycle.sourceBody);
+   assert.equal(f.records.filter(row=>row.kind==='initial-idle-body'&&row.committed).length,2);
+  }
   const after=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
   assert.equal(after.stepsExecuted,2);
   const later=JSON.parse(after.snapshot);
@@ -96,6 +124,7 @@ test('terminal replacement needs both acquired Idle21 clocks in one submit',asyn
   assert.deepEqual(later.ledger,state.ledger);
   assert.deepEqual(f.faults,[]);
  }finally{
+  release();
   try{await f.close();}finally{
    if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
    ports.port1.close();ports.port2.close();

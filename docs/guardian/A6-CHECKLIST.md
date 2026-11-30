@@ -124,6 +124,8 @@ Sabana 714 recuperó un Idle21 adquirido después de que Home19 retirara al otro
 
 Sabana 714 recuperó dos trabajadores con Idle21 adquirido en el mismo corte. NVIDIA confirmó ambos cuerpos y ambos picks antes de reanudar. El control CPU rechaza un primer envío parcial. [Pruebas y alcance](native-terminal-resource-recovery-20261120.md#reemplazo-con-dos-trabajadores-en-idle21).
 
+En la recarga de dos trabajadores de Sabana 714, NVIDIA recuperó tanto dos Idle20 adquiridos como un Idle21 con un compañero en Idle20. Picking confirmó ambos cuerpos antes de reanudar y las dos pasadas drenaron con el mismo saldo. [Recibos y alcance](native-terminal-resource-recovery-20261120.md#pérdida-de-draw-con-dos-trabajadores-en-idle20-o-idle21).
+
 Sabana 714 recuperó al único trabajador desde el primer Idle21 en NVIDIA. El sustituto presentó el mismo cuerpo y el picking lo seleccionó al reloj retenido antes de reanudar. Los casos con sucesor pendiente o adquirido pasan en CPU. [Recibo y alcance](native-terminal-resource-recovery-20261120.md#reemplazo-con-un-solo-trabajador-en-idle21).
 
 Sabana 714 recuperó también al único trabajador desde Idle20 con el primer READY de Idle21 retenido. En NVIDIA el picking confirmó el cuerpo antes de reanudar. Idle21 adquirió con un ticket nuevo, Game volvió a avanzar y ambos Draw drenaron. [Recibo y alcance](native-terminal-resource-recovery-20261120.md#pérdida-de-draw-con-un-único-idle20-e-idle21-pendiente).

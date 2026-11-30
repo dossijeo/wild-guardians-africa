@@ -325,8 +325,10 @@ export const nativeRecoveryGates=proof=>proof.gateIds??[];
 export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false){
  const [first,second]=kinds;
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
- return kinds.length===1&&[20,21].includes(first)||kinds.length===2&&
-   (first===14&&second===20||[14,16,21].includes(first)&&second===21||first===18&&[21,22].includes(second));
+ const stationaryIdle=kind=>kind===20||kind===21;
+ return kinds.length===1&&stationaryIdle(first)||kinds.length===2&&
+   (stationaryIdle(first)&&stationaryIdle(second)||first===14&&second===20||
+    [14,16].includes(first)&&second===21||first===18&&[21,22].includes(second));
 }
 
 export function copyNativeIdleCycleRecoveryPhase(value){

@@ -1,0 +1,242 @@
+{
+  "baseline": "a406c4d783a8f53645818c79927987c7a6f6cdef",
+  "scope": "Public Sabana 714 checkpoint with two paid stationary workers and no raid or gates. Edge/NVIDIA Turing, one explicit device loss per READY cut.",
+  "baselineRejection": "Native intent production failed: Native resource preparer closed",
+  "cases": [
+    {
+      "heldKinds": [
+        20,
+        20
+      ],
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "original": {
+        "frame": 80,
+        "worldTicket": 4,
+        "cancelledReadyTicket": 5
+      },
+      "recovery": {
+        "holdId": 8,
+        "floor": 94,
+        "publication": 94,
+        "at": 248.2500000000264,
+        "callbacksSettled": true,
+        "originalDrained": true,
+        "firstReplacementFrame": 1,
+        "worldTicket": 4,
+        "beforeActivation": true,
+        "clocks": [
+          {
+            "actor": 6,
+            "kind": "nativeInitialIdleBody",
+            "ticket": 2,
+            "bodyId": 1,
+            "age": 0
+          },
+          {
+            "actor": 8,
+            "kind": "nativeInitialIdleBody",
+            "ticket": 4,
+            "bodyId": 2,
+            "age": 0
+          }
+        ],
+        "picks": [
+          {
+            "actor": "worker-6",
+            "pose": {
+              "x": 86.2247543334961,
+              "z": -4.770469665527344
+            },
+            "frames": [
+              1,
+              2
+            ],
+            "result": "worker-6"
+          },
+          {
+            "actor": "worker-8",
+            "pose": {
+              "x": 87.99832916259766,
+              "z": -7.253439426422119
+            },
+            "frames": [
+              2,
+              3
+            ],
+            "result": "worker-8"
+          }
+        ]
+      },
+      "resumed": {
+        "at": 248.80000000002653,
+        "bothCyclesFrame": 7,
+        "newCycleTickets": [
+          7,
+          9
+        ],
+        "ledgerBalance": "480",
+        "drainAcknowledgements": 2,
+        "pageErrors": [],
+        "httpErrors": [],
+        "consoleDiagnostics": [
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:5298/favicon.ico"
+          },
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:5298/favicon.ico"
+          },
+          {
+            "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+            "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+          }
+        ]
+      },
+      "evidence": {
+        "raw": "native-savanna-stationary-pair-0-ready-loss-20261130-qualified-extended.json",
+        "rawSha256": "706b2cd9f70bb4b6b4fe12a397ecda9a0d5a43f2b9f2e9b0a6ff73fc52b29ff1",
+        "priorHarnessCut": "native-savanna-stationary-pair-0-ready-loss-20261130-extended.json",
+        "priorHarnessCutSha256": "99effe4f82ddcd7ea5b892ae6768f0bc243f21b4a687bbc7d53c6de2eaac9091"
+      }
+    },
+    {
+      "heldKinds": [
+        21,
+        20
+      ],
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "original": {
+        "frame": 93,
+        "worldTicket": 6,
+        "cancelledReadyTicket": 7
+      },
+      "recovery": {
+        "holdId": 9,
+        "floor": 126,
+        "publication": 126,
+        "at": 248.2500000000264,
+        "callbacksSettled": true,
+        "originalDrained": true,
+        "firstReplacementFrame": 1,
+        "worldTicket": 6,
+        "beforeActivation": true,
+        "clocks": [
+          {
+            "actor": 6,
+            "kind": "nativeIdleCycle",
+            "ticket": 6,
+            "bodyId": 1,
+            "age": 0
+          },
+          {
+            "actor": 8,
+            "kind": "nativeInitialIdleBody",
+            "ticket": 4,
+            "bodyId": 2,
+            "age": 0
+          }
+        ],
+        "picks": [
+          {
+            "actor": "worker-6",
+            "pose": {
+              "x": 86.2247543334961,
+              "z": -4.770469665527344
+            },
+            "frames": [
+              1,
+              2
+            ],
+            "result": "worker-6"
+          },
+          {
+            "actor": "worker-8",
+            "pose": {
+              "x": 87.99832916259766,
+              "z": -7.253439426422119
+            },
+            "frames": [
+              2,
+              3
+            ],
+            "result": "worker-8"
+          }
+        ]
+      },
+      "resumed": {
+        "at": 248.45000000002645,
+        "bothCyclesFrame": 5,
+        "newCycleTickets": [
+          9
+        ],
+        "ledgerBalance": "480",
+        "drainAcknowledgements": 2,
+        "pageErrors": [],
+        "httpErrors": [],
+        "consoleDiagnostics": [
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:5298/favicon.ico"
+          },
+          {
+            "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+            "url": "http://127.0.0.1:5298/favicon.ico"
+          },
+          {
+            "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+            "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+          }
+        ]
+      },
+      "evidence": {
+        "raw": "native-savanna-stationary-pair-1-ready-loss-20261130-qualified-extended.json",
+        "rawSha256": "139fab29933496a482a62c0fd13a649fb9e17fe6733cf93a7217c43dd72ff5ff",
+        "priorHarnessCut": "native-savanna-stationary-pair-1-ready-loss-20261130-extended.json",
+        "priorHarnessCutSha256": "a70c0215eb40c619b2e0bb19d29137f559c155d92d3a8450ae0936103a106d6f"
+      }
+    }
+  ],
+  "cpuScope": "Game, WASM and both production ports. The holds cross an ordinary advance with READY retained. Draw rejects one clock, a duplicated assignment and an unrelated world. It requires the complete submit before granting the fence. Both cancelled cases reacquire Idle21 from the same source.",
+  "regression": {
+    "passed": 79,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "8a048ca874f2dd2560bf4a40bec52d01b150dd3b3e906402a0e5427581e25b5d"
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 55.14,
+    "sha256": "3991b46ec362c54838cb541c8cbb6d6fda9d5cc897312fff81752659d1b96d76"
+  },
+  "nextKnownFailure": {
+    "scope": "Cold Desert 983 public Carry16 checkpoint with a second worker and two gate motors. Carry16 is acquired before the preparer closes.",
+    "at": 14.799999999999898,
+    "heldPreparedTickets": [
+      3,
+      5
+    ],
+    "initialIdleAcquiredByCut": [
+      false,
+      true
+    ],
+    "error": "Native intent production failed: Native resource preparer closed",
+    "probeSha256": "3ce26af03f3eaf07b3c282b499ed275f4c9b40ad6b83bbbdd09b5b75cae50ebf",
+    "logSha256": "8b4c4c183dedfa02d813ff9148753870321f76da430245614c419442d897796a",
+    "saveSha256": "23bf7fe19a424179f74b6505d358b6e54f8cb1936dec6b64abb80ec9edaee829"
+  },
+  "evidence": {
+    "saveSha256": "dd6006d1012e91791bec19ecfd7c386d0aa384d84e24c05d57969bef7352f757",
+    "harnessSha256": "b591040c9326767d4b4315194086097ea22ef37010f1e6e8c8f0ed26df32b2b7",
+    "baselineProbeSha256": "9b6078e71e8af8f298f9e606a4378ef6e1b6d84505c4ed07b3b573abcffcd3b6",
+    "baselineLogSha256": "0687eb7cccd4c7d896fe7b9f0e1dfe7e1699aa935ce044639b5b97e2a21581a4",
+    "baselineFocalSha256": "a6abcf3f46df5f70b8d2dcf47791205e023d6547f58355d3962588c2fae4c56e",
+    "priorHarnessCutScope": "Both replacement submits and picks were observed. The QA client then asked for a snapshot while recovery was still blocking ordinary commands."
+  }
+}

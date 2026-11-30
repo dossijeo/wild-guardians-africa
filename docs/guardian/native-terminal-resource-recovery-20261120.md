@@ -224,6 +224,14 @@ Pasaron 149 pruebas dirigidas de recuperación, transporte, fases y admisión, i
 
 En NVIDIA Turing, el primer envío del sustituto presentó a `worker-6` y `worker-8` en los cuerpos 1 y 2, con las adquisiciones 6 y 8 a la hora retenida de 249,50 s. Los dos ciclos se adquirieron a 248,25 s y presentaron una edad de 1,25 s. El picker seleccionó a ambos actores antes de activar. La partida siguió hasta 249,70 s y drenó con saldo 480. El hardware cubre dos primeros ciclos. La sonda de las dos primeras pasadas exigía edades distintas y confundía una referencia preparada con el commit. El recibo final comprueba cada referencia contra su adquisición y conserva ambos intentos anteriores. [Recibo de NVIDIA](performance/native-savanna-two-idle21-recovery-20261127.json).
 
+## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
+
+En la recarga pública de Sabana 714, el primer READY de Idle21 puede llegar con los dos cuerpos en Idle20. El siguiente READY puede llegar con el primer trabajador ya en Idle21 y el segundo aún en Idle20. En ambos cortes la preimagen falla al cerrar el preparador. La autoridad conserva ahora la pareja de permisos vigentes y el Host exige los dos relojes en el mismo envío del sustituto.
+
+El control con Game, WASM y cola determinista avanza el reloj antes de la pérdida y conserva la edad de cada cuerpo. Rechaza una asignación repetida, una frontera mundial ajena y los cuadros con un solo trabajador. El fence mantiene la suspensión hasta que Draw somete el cuadro completo. Se cancela el READY antiguo y el nuevo ticket de Idle21 conserva la fuente exacta del cuerpo. Ambos trabajadores mantienen sus posiciones y el saldo al reanudar.
+
+En NVIDIA Turing, el cuadro 1 del sustituto presentó los cuerpos 1 y 2 a 248,25 s en ambas pasadas. Con dos Idle20 se canceló el READY 5 y los primeros ciclos adquirieron los tickets 7 y 9. Con Idle21 e Idle20 se conservó el ciclo adquirido en el ticket 6, se canceló el READY 7 y solo el segundo trabajador adquirió con el ticket 9. Picking confirmó a `worker-6` y `worker-8` antes de liberar la suspensión. Las dos partidas volvieron a avanzar con saldo 480 y dos acuses de drenaje en cada una. Pasaron 79 pruebas dirigidas y el build de WebGPU Worker. [Recibos de Sabana](performance/native-savanna-stationary-pair-ready-loss-20261130.json).
+
 ## Reemplazo con un trabajador refugiado y otro activo
 
 A 292,60 s, el control de preimagen conserva a `worker-6` en Idle21 y ya ha retirado por Home19 el cuerpo 2 de `worker-8`. El dispositivo anterior drena y la autoridad devuelve un descriptor vacío. La recuperación combina la retirada exacta con la adquisición del cuerpo activo. Comprueba la identidad de ambos, el orden de sus secuencias y la frontera en la que se acredita el primer envío. El retiro puede preceder a una adquisición posterior del trabajador activo.
