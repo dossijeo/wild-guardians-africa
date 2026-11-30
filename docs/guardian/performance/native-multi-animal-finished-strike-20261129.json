@@ -3,6 +3,45 @@
   "fixture": "tests/fixtures/sabana712-d6-native-multi-reservation.json.gz",
   "fixtureSHA256": "fb2fc1dd416086539159976f3d2d791d70a66112d5f24f9a01deb01311dc439d",
   "test": "tests/native-animal-finished-strikes.test.mjs",
+  "sharedCenterRuinWithStrike": {
+    "integrationBase": "8f0eee377ab56d6b121b00bc0728280fca206620",
+    "fixture": "tests/fixtures/sabana712-d6-center-overlapping-strikes.json.gz",
+    "scope": "The same public checkpoint with controlled remaining times and an existing attack clip so the acquired strike ends after polygon removal. The test does not cover a strike that ends in the same world mutation substep.",
+    "test": "tests/native-animal-crop-cohort-control.test.mjs",
+    "baseline": {"lastPublication": 215.44000000001867, "error": "Center ruin requires an acquired animal route", "receiptSha256": "e5c92ded53411b3b230d08ae06ebb0f53615b5b15343929c8e47f96d83b661c3"},
+    "wasmAndDraw": {
+      "ruin": {"at": 215.46000000001868, "frame": 6, "retainedBody": 3, "attackId": 196},
+      "miss": {"at": 215.82000000001887, "attackId": 196},
+      "pickingMatchesSubmittedAge": true,
+      "rejectsMissingStrikeClock": true,
+      "completedDepartures": 5,
+      "receiptSha256": "293f2fdf9706bc46ae3cb5f252f6d052e9779d89f8114fc38af384af36afc884"
+    },
+    "regressions": {
+      "selectedCohortTests": {"passed": 10, "failed": 0, "nameFiltered": 23, "tapSha256": "17f10ad6fa30c2adee3d3ee70a38efcfc51ab82984dbe54a6cc0c8bf1758f55e"},
+      "finishedStrikeBothRuntimes": {"passed": 2, "failed": 0, "nameFiltered": 6, "tapSha256": "c36e67128082bb70cb432b04494b9e22d64c2830d4a6ab4c05341685fd4f0507"}
+    },
+    "nvidia": {
+      "adapter": "nvidia turing",
+      "receiptSha256": "6db0dbcf86d7b5ac4044f2bf0792fe5939902ba2462dbb4a57f6436743bd3152",
+      "hitAt": 212.26000000001704,
+      "firstSurvivingStrikeFrame": 127,
+      "ruin": {"at": 215.46000000001868, "frame": 134, "ticket": 9, "retainedActor": 68, "retainedBody": 3, "attackId": 196, "age": 3.3399999141693115, "plannedStrikeEnd": 215.80833333210853},
+      "missAt": 215.82000000001887,
+      "retreat": {"frame": 158, "ticket": 11, "body": 3, "age": 0},
+      "departures": [70, 69, 68, 65, 67],
+      "finalElapsed": 291.10000000000747,
+      "finalFrame": 263,
+      "finalAnimalBindings": 0,
+      "drained": true,
+      "errors": []
+    },
+    "builds": {
+      "standalone": "2c1dd6c2094caacb3aafb4fba2ecfa6ba7a9dea6be572bae1f341e15d5494831",
+      "pthreadWasm": "99e862707cd6f9d552669af9eda98bed8b1b5d292249500dfe173027b53a0708",
+      "pthreadModule": "1f39fbbd0a606d17f746b63d15d5d98fb895f61cea74470c23f10a62e0e86a45"
+    }
+  },
   "sharedCenterOverlappingStrikes": {
     "integrationBase": "caef0fb9ded17661d16fff2097976acf9813e8fe",
     "fixture": "tests/fixtures/sabana712-d6-center-overlapping-strikes.json.gz",

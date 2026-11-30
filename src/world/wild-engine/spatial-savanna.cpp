@@ -3211,7 +3211,7 @@ static int stageCenterRuinResources(int center,int polygon,double actor,double b
      worldProposalFloatInput.empty()||it->second.xy!=worldProposalFloatInput)return -2;
   const SpatialWorldProposalInput input{4,0,{}, {polygon}};
   const auto shape=polygonMutation(it->second);
-  const int ok=wave?stageCenterRuinWave(input,shape,end):
+  const int ok=wave?stageCenterRuinWave(input,shape,center,end):
     attackId==0?stageCenterRuin(input,shape,center,actor,body,slot,generation,assignment,resourceTicket,end):
     stageCenterRuinStrike(input,shape,center,actor,body,assignment,resourceTicket,attackId,end);
   if(ok!=1)return ok;

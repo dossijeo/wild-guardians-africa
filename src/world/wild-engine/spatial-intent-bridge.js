@@ -2449,8 +2449,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       if(!request)return true;
       pending.set(animal,request);return false;
     });
-    const actor=wave?members[0]:state?.raid?.animals[0],strike=actor?.status==='attacking';
     const waveRoutes=members?.map(animal=>acquiredAnimals.get(numericId(animal.id)));
+    const retreatOwners=waveRoutes?.filter(proof=>proof?.reference.kind===26);
+    const strikeOwners=waveRoutes?.filter(proof=>proof?.reference.kind===27);
+    const primary=wave?(retreatOwners[0]??strikeOwners[0]):null;
+    const actor=wave?members.find(animal=>numericId(animal.id)===primary?.reference.actorId):raid?.animals[0],
+      strike=actor?.status==='attacking';
     const flight=actor&&nativeRaidFlightMember(state,actor),home=flight&&nativeHomeRouteBinding(flight.id);
     const route=actor&&acquiredAnimals.get(numericId(actor.id)),ref=route?.reference;
     const prior=nativeWorldBoundary(),retainedGateIds=committedGateMotion&&
@@ -2461,7 +2465,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const retired=arrived&&arrived.reference.sourceHome.gateIds.length===0&&
       sameNativeWorldBoundary(arrived.reference.worldBoundary,prior)?arrived:null;
     const approach=actor?.status==='walking'&&ref?.purpose==='center'&&actor.targetId==='structure-'+ref.targetId&&actor.targetId!==center.id;
-    if(ref?.kind!==(strike?27:26)||!(retreat||approach||strike&&ref.purpose==='center'&&
+    if(ref?.kind!==(strike?27:26)||!(wave||retreat||approach||strike&&ref.purpose==='center'&&
        actor.targetId!==center.id&&nativeAnimalCropStrikeExecution(actor.id,{sharedCut:!!retainedGateIds,flightWorker:flight}))||
        flight&&(!home||retainedGateIds)||
        !state.structures.includes(center)||center.status!=='collapsing'||
@@ -2470,8 +2474,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       throw Error('Center ruin requires an acquired animal route');
     if(wave&&(!members.length||!members.every((animal,i)=>{
       const ref=waveRoutes[i]?.reference;
-      return animal.status==='retreating'&&ref?.kind===26&&ref.purpose==='retreat'&&state.elapsed<ref.endTime&&nativeRecoveryCovers(prior,ref.worldBoundary);
-    })))throw Error('Center ruin requires every acquired wave retreat');
+      if(!ref||!nativeRecoveryCovers(prior,ref.worldBoundary))return false;
+      if(ref.kind===26)return animal.status==='retreating'&&ref.purpose==='retreat'&&state.elapsed<ref.endTime;
+      const live=nativeAnimalCropState(animal.id);
+      return ref.kind===27&&ref.purpose==='center'&&ref.targetId===numericId(center.id)&&ref.endTime>end&&
+        nativeCropRouteSubject(state,animal,null,live)?.target===center;
+    })))throw Error('Center ruin requires every acquired wave program');
     if(!retainedGateIds&&state.structures.some(gate=>{
       if(!gate.gate||gate.status==='ruined')return false;
       if(home?.gateIds.includes(numericId(gate.id)))return false;
@@ -2481,8 +2489,21 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     }))throw Error('Center ruin requires its acquired motor programs');
     const handle=strike?null:routeHandle(ref.worldBoundary.nativeSession,ref.slot,ref.generation);
     const waveMemberCurrent=(animal,i)=>{
-      const proof=waveRoutes[i],ref=proof.reference,q=nativeAnimalRouteBinding(animal.id);
-      return animal.status==='retreating'&&acquiredAnimals.get(ref.actorId)===proof&&q?.purpose==='retreat'&&
+      const proof=waveRoutes[i],ref=proof.reference;
+      if(acquiredAnimals.get(ref.actorId)!==proof)return false;
+      if(ref.kind===27){
+        const swing=savedRaidStrike(animal),live=nativeAnimalCropState(animal.id),action=live?.strike;
+        if(!swing||swing.attackId!==proof.attackId||swing.clip!==ref.clip||swing.duration!==ref.duration||
+           animal.targetId!==center.id||animal.x!==ref.x||animal.z!==ref.z||animal.heading!==ref.yaw||
+           animal.motionPhase!==ref.phase||live?.mode!==3||live.body!==ref.bodyId||live.target!==ref.targetId||
+           live.x!==ref.x||live.z!==ref.z||live.yaw!==ref.yaw||live.phase!==ref.phase||
+           action.ticket!==ref.worldBoundary.ticket||action.at!==ref.worldBoundary.effectiveTime||
+           action.attackId!==proof.attackId||action.endTime!==ref.endTime)return false;
+        const row=new Float64Array(wasm.memory.buffer,wasm.nav_animal_strike_snapshot_ptr(),25);
+        return row[22]===proof.preparedReference.worldBoundary.ticket&&row[23]===proof.preparedReference.worldBoundary.effectiveTime;
+      }
+      const q=nativeAnimalRouteBinding(animal.id);
+      return animal.status==='retreating'&&q?.purpose==='retreat'&&
         q.actorId===ref.actorId&&q.bodyId===ref.bodyId&&q.assignmentSequence===proof.assignmentSequence&&
         q.routeHandle.slot===ref.slot&&q.routeHandle.generation===ref.generation&&
         sameNativeWorldBoundary(q.worldBoundary,ref.worldBoundary)&&sameNativeWorldBoundary(q.preparedWorldBoundary,proof.preparedReference.worldBoundary);
@@ -2521,8 +2542,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     let proof=null;
     try{
       if(sid!==prior.nativeSession||at!==state.elapsed||kind!==4)throw Error('Reserved center ruin ticket differs from authority');
+      const otherStrikes=strikeOwners?.filter(owner=>owner!==primary);
       const source=centerSource({boundary,previous:prior,[strike?'strike':retreat?'retreat':'approach']:route,initialClock,intent,center:center.id,polygon,end,
-        ...(wave?{retreatPeers:waveRoutes.slice(1)}:{}),...(pending.size?{pendingRetreats:[...pending.values()]}:{}),
+        ...(wave?{retreatPeers:retreatOwners.filter(owner=>owner!==primary)}:{}),
+        ...(otherStrikes?.length?{strikePeers:otherStrikes}:{}),...(pending.size?{pendingRetreats:[...pending.values()]}:{}),
         ...(home?{home}:{}),...(retired?{refuge:retired}:{}),...(retainedGateIds?{retainedGateIds}:{}),footprint,revisions:header().slice(6)});
       const departing=new Set(centerRuinRetirements(source).map(owner=>owner.reference.actorId));
       const finishedRoutes=()=>!departing.size?currentRoute():

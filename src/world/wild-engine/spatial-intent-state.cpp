@@ -33,6 +33,7 @@ extern "C" {
 int spatial_body_remove(double);
 int spatial_body_count();
 int nav_animal_strike_snapshot(double);
+int nav_animal_crop_state(double);
 int spatial_world_route_cached(float,float,float,float);
 int spatial_world_animal_retreat_route(float,float,float,float,double);
 const float* spatial_world_route_ptr();
@@ -523,17 +524,19 @@ struct PendingHomeArrivalDraft {
 };
 struct PendingBarrierProposal {
   struct CenterCollapse {
-    struct WaveRetreat {
+    struct WaveMember {
       uint64_t actor,body,slot,generation;
       std::shared_ptr<const NativeAnimalRouteBinding> binding;
       std::shared_ptr<const NativeAnimalRouteRequest> pending;
+      std::shared_ptr<const NativeAnimalStrike> strike;
     };
     uint64_t actor,body,slot,generation,assignment,routeTicket;
     double end;
     std::shared_ptr<const NativeAnimalRouteBinding> binding;
     std::shared_ptr<const NativeAnimalStrike> strike;
     std::shared_ptr<const NativeHomeRouteBinding> home;
-    std::vector<WaveRetreat> wave;
+    std::vector<WaveMember> wave;
+    uint64_t waveCenter=0;
   };
   std::optional<CenterCollapse> centerCollapse;
   std::optional<NativeAnimalStrike> animalStrike;
@@ -2180,19 +2183,32 @@ static const RouteSlot* centerRuinHomeRoute(const IntentState& s,const PendingBa
   return route.homeBinding==c.home?&route:nullptr;
 }
 static bool animalRouteRequestCurrent(const IntentState&,const ActiveIntent&,bool);
+static bool committedWaveStrikeLostCenter(const IntentState&,const ActiveIntent&,const NativeAnimalRouteRequest&);
 static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierProposal::CenterCollapse& c){
   const size_t count=c.wave.size();
   if(!count||count!=s.liveAnimalWaveBodies.size()||count!=s.activeIntents.size()||
      count!=size_t(spatial_body_count())||!s.gates.empty())return false;
-  size_t moving=0;
+  size_t acquired=0,reserved=0;
   for(const auto& member:c.wave){
     const auto owner=s.liveAnimalWaveBodies.find(member.actor);
     const auto found=s.activeIntents.find(member.actor);
-    if(owner==s.liveAnimalWaveBodies.end()||owner->second!=member.body||found==s.activeIntents.end()||
-       member.slot>=s.routeSlots.size())return false;
+    if(owner==s.liveAnimalWaveBodies.end()||owner->second!=member.body||found==s.activeIntents.end())return false;
     const auto& intent=found->second;
+    if(intent.slot!=member.slot||intent.generation!=member.generation)return false;
+    if(member.strike){
+      const auto& strike=*member.strike;
+      const auto& source=*strike.source();
+      if(intent.animalStrike!=member.strike||source.body!=member.body||source.target!=c.waveCenter||
+         strike.header[15]>s.effectiveTime||strike.header[16]<=c.end||
+         !committedWaveStrikeLostCenter(s,intent,source)||
+         nav_animal_crop_state(double(member.actor))!=3||nav_animal_strike_snapshot(double(member.actor))!=1)return false;
+      acquired++;
+      if(!strike.restored)reserved++;
+      continue;
+    }
+    if(member.slot>=s.routeSlots.size())return false;
     const auto& route=s.routeSlots[member.slot];
-    if(!intent.retreat||intent.animalStrike||intent.slot!=member.slot||intent.generation!=member.generation||
+    if(!intent.retreat||intent.animalStrike||
        route.actor!=member.actor||route.generation!=member.generation)return false;
     if(member.pending){
       const auto& q=*member.pending;
@@ -2201,13 +2217,13 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
          q.at>s.clockThrough||!animalRouteRequestCurrent(s,intent,true))return false;
       continue;
     }
-    moving++;
+    acquired++;reserved++;
     if(route.reservationBody!=member.body||
        !route.hasExecution||!route.gateReservations.empty()||!executionBindingCoherent(s,member.body,member.slot)||
        !member.binding||route.animalRouteBinding!=member.binding||!member.binding->source||
        member.binding->source->target)return false;
   }
-  return moving!=0&&moving==s.reservedBodies.size();
+  return acquired!=0&&reserved==s.reservedBodies.size();
 }
 static bool centerRuinSourceCurrent(IntentState& s,const PendingBarrierProposal::CenterCollapse& c){
   if(s.gateMotionProposal.pending||!s.executionEnabled||s.clockPaused||!s.causalClock)return false;
@@ -2294,18 +2310,23 @@ int stageCenterRuinStrike(const SpatialWorldProposalInput& input,const SpatialSt
   if(ok==1)s.barrierProposal.centerCollapse=c;
   return ok;
 }
-int stageCenterRuinWave(const SpatialWorldProposalInput& input,const SpatialStaticMutation& shape,double end){
+int stageCenterRuinWave(const SpatialWorldProposalInput& input,const SpatialStaticMutation& shape,int center,double end){
   auto& s=state();
   if(!std::isfinite(end)||end<=s.effectiveTime||end>s.effectiveTime+.020000001)return -1;
-  PendingBarrierProposal::CenterCollapse c{};c.end=end;
+  PendingBarrierProposal::CenterCollapse c{};c.end=end;c.waveCenter=uint64_t(center);
   for(const auto& [actor,body]:s.liveAnimalWaveBodies){
     const auto it=s.activeIntents.find(actor);
-    if(it==s.activeIntents.end()||it->second.slot>=s.routeSlots.size())return -2;
+    if(it==s.activeIntents.end())return -2;
     const auto& intent=it->second;
+    if(intent.animalStrike){
+      c.wave.push_back({actor,body,intent.slot,intent.generation,nullptr,nullptr,intent.animalStrike});
+      continue;
+    }
+    if(intent.slot>=s.routeSlots.size())return -2;
     const auto& binding=s.routeSlots[intent.slot].animalRouteBinding;
     const auto& pending=intent.animalRouteRequest;
     if(binding?bool(pending)||binding->actual.header[11]<=s.effectiveTime:!pending)return -2;
-    c.wave.push_back({actor,body,intent.slot,intent.generation,binding,pending});
+    c.wave.push_back({actor,body,intent.slot,intent.generation,binding,pending,nullptr});
   }
   if(c.wave.empty()||!centerRuinSourceCurrent(s,c))return -2;
   const int ok=spatialIntentStageWorld(input,&shape,1,true);
@@ -2334,7 +2355,7 @@ int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalI
   };
   if(!c.wave.empty()){
     for(const auto& member:c.wave){
-      if(member.pending)continue;
+      if(member.pending||member.strike)continue;
       if(!checkAdvance(s.routeSlots[member.slot]))return -2;
     }
   }else if(!c.strike&&!checkAdvance(s.routeSlots[c.slot]))return -2;
@@ -3580,7 +3601,6 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_route_execution(double session,double slot,d
 }
 EMSCRIPTEN_KEEPALIVE const double* nav_intent_route_execution_ptr(){return state().executionResult.data();}
 #include "spatial-task-cancellation-source.inc"
-int nav_animal_crop_state(double actor);
 #include "spatial-task-execution.inc"
 #include "spatial-task-action-proposal.inc"
 #include "spatial-task-consequence-proposal.inc"

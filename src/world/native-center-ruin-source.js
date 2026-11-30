@@ -14,13 +14,16 @@ export function centerSource(s){
  const [field]=fields;
  const boundary=copyNativeWorldBoundary(s?.boundary),previous=copyNativeWorldBoundary(s?.previous),
   route=copyNativeAnimalCropAttestation(s[field],field==='strike'?27:26);
- const peers=s.retreatPeers,wave=peers!==undefined;
+ const peers=s.retreatPeers,wave=peers!==undefined,strikePeers=s.strikePeers;
  const pending=s.pendingRetreats;
- if(wave&&(!boundary||!previous||!Array.isArray(peers)||peers.length>63||field!=='retreat'||s.home!==undefined||
+ if(wave&&(!boundary||!previous||!Array.isArray(peers)||peers.length>63||field==='approach'||s.home!==undefined||
     s.refuge!==undefined||s.retainedGateIds!==undefined))throw Error('Invalid center removal retreat cohort');
- if(pending!==undefined&&(!wave||!Array.isArray(pending)||!pending.length||pending.length+peers.length>63))
+ if(strikePeers!==undefined&&(!wave||!Array.isArray(strikePeers)||!strikePeers.length||strikePeers.length+peers.length>63))
+   throw Error('Invalid center removal strike cohort');
+ if(pending!==undefined&&(!wave||!Array.isArray(pending)||!pending.length||pending.length+peers.length+(strikePeers?.length??0)>63))
    throw Error('Invalid center removal pending retreat cohort');
  const retreats=wave&&Object.freeze(peers.map(peer=>copyNativeAnimalCropAttestation(peer,26)));
+ const strikes=strikePeers===undefined?null:Object.freeze(strikePeers.map(peer=>copyNativeAnimalCropAttestation(peer,27)));
  const requests=pending===undefined?null:Object.freeze(pending.map(copyPendingAnimalCrop));
  const gateIds=s.retainedGateIds;
  const retained=gateIds!==undefined;
@@ -45,13 +48,19 @@ export function centerSource(s){
      throw Error('Invalid center removal Home arrival');
  }
  if(wave){
-   const owners=[route,...retreats];
-   for(const key of ['actorId','bodyId','slot'])if(new Set(owners.map(owner=>owner.reference[key])).size!==owners.length)
-     throw Error('Duplicate center removal retreat owner');
-   if(owners.some((owner,i)=>owner.reference.purpose!=='retreat'||owner.assignmentSequence>s.intent||
-     owner.reference.endTime<=boundary.effectiveTime||i>0&&owner.reference.actorId<=owners[i-1].reference.actorId||
-     !(sameNativeWorldBoundary(owner.reference.worldBoundary,previous)||precedes(owner.reference.worldBoundary,previous))))
-     throw Error('Invalid center removal retreat owner');
+   const travel=field==='retreat'?[route,...retreats]:retreats;
+   const swings=field==='strike'?[route,...(strikes??[])]:strikes??[];
+   const owners=[...travel,...swings],slots=owners.map(owner=>owner.reference.slot).filter(Number.isSafeInteger);
+   if(['actorId','bodyId'].some(key=>new Set(owners.map(owner=>owner.reference[key])).size!==owners.length)||
+      new Set(slots).size!==slots.length||new Set(owners.map(owner=>owner.assignmentSequence)).size!==owners.length||
+      new Set(swings.map(owner=>owner.attackId)).size!==swings.length)
+     throw Error(swings.length?'Duplicate center removal wave owner':'Duplicate center removal retreat owner');
+   const ordered=group=>group.every((owner,i)=>!i||owner.reference.actorId>group[i-1].reference.actorId);
+   if(!ordered(travel)||!ordered(swings)||travel.some(owner=>owner.reference.purpose!=='retreat'||owner.reference.endTime<=boundary.effectiveTime)||
+      swings.some(({reference})=>reference.purpose!=='center'||'structure-'+reference.targetId!==s.center||reference.endTime<=s.end)||
+      owners.some(owner=>owner.assignmentSequence>s.intent||
+        !(sameNativeWorldBoundary(owner.reference.worldBoundary,previous)||precedes(owner.reference.worldBoundary,previous))))
+     throw Error('Invalid center removal wave owner');
    if(requests){
      const actors=new Set(owners.map(owner=>owner.reference.actorId));
      const bodies=new Set(owners.map(owner=>owner.reference.bodyId));
@@ -67,18 +76,18 @@ export function centerSource(s){
  }
  if(!boundary||!previous||!precedes(previous,boundary)||
    (!wave&&!refuge&&(retained?!precedes(route.reference.worldBoundary,previous):!sameNativeWorldBoundary(route.reference.worldBoundary,previous)))||
-   route.reference.purpose!==(field==='retreat'?'retreat':'center')||field!=='retreat'&&'structure-'+route.reference.targetId===s.center||
+   route.reference.purpose!==(field==='retreat'?'retreat':'center')||!wave&&field!=='retreat'&&'structure-'+route.reference.targetId===s.center||
    !nat(s.initialClock)||!nat(s.intent)||!wave&&!refuge&&route.assignmentSequence!==s.intent||
    !/^structure-[1-9]\d*$/.test(s.center)||!nat(s.polygon)||!s.polygon||
    !Number.isFinite(s.end)||s.end<=boundary.effectiveTime||s.end>boundary.effectiveTime+.020000001||
    !wave&&field!=='approach'&&s.end>=route.reference.endTime)throw Error('Invalid center removal source');
- return Object.freeze({boundary,previous,[field]:route,...(wave?{retreatPeers:retreats}:{}),...(requests?{pendingRetreats:requests}:{}),...(home?{home}:{}),...(refuge?{refuge}:{}),...(retained?{retainedGateIds:Object.freeze([...gateIds])}:{}),initialClock:s.initialClock,intent:s.intent,
+ return Object.freeze({boundary,previous,[field]:route,...(wave?{retreatPeers:retreats}:{}),...(strikes?{strikePeers:strikes}:{}),...(requests?{pendingRetreats:requests}:{}),...(home?{home}:{}),...(refuge?{refuge}:{}),...(retained?{retainedGateIds:Object.freeze([...gateIds])}:{}),initialClock:s.initialClock,intent:s.intent,
    center:s.center,polygon:s.polygon,end:s.end,revisions:copyArray(s.revisions,3,nat),
    footprint:copyArray(s.footprint,48,x=>Number.isFinite(x)&&x===Math.fround(x))});
 }
-export const centerRuinAnimalOwners=source=>[source.retreat??source.approach??source.strike,...(source.retreatPeers??[])];
+export const centerRuinAnimalOwners=source=>[source.retreat??source.approach??source.strike,...(source.retreatPeers??[]),...(source.strikePeers??[])];
 export const centerRuinRetirements=source=>source?.retreatPeers?
-  centerRuinAnimalOwners(source).filter(({reference})=>reference.endTime<=source.end):[];
+  centerRuinAnimalOwners(source).filter(({reference})=>reference.kind===26&&reference.endTime<=source.end):[];
 export function sameCenter(a,b){return !!a&&!!b&&JSON.stringify(centerSource(a))===JSON.stringify(centerSource(b));}
 export function verifiesCenter(s,boundary,proof){
  if(!s||!proof||!sameCenter(s,proof.prepared)||!sameNativeWorldBoundary(boundary,proof.acquired)||

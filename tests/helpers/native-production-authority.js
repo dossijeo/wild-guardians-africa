@@ -49,7 +49,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    const center=resources.nativeCenterRuin,start=center.boundary.effectiveTime,end=center.end;
    const retiring=new Set(centerRuinRetirements(center));
    const owners=centerRuinAnimalOwners(center).filter(owner=>!retiring.has(owner));
-   const routes=owners.map(({preparedReference})=>records.findLast(item=>item.kind===(center.strike?'animal-crop-strike':'animal-crop-route')&&item.committed&&
+   const routes=owners.map(({preparedReference})=>records.findLast(item=>item.kind===(preparedReference.kind===27?'animal-crop-strike':'animal-crop-route')&&item.committed&&
     sameNativeAnimalCropReference(item.resources.reference,preparedReference)));
    if(routes.some(route=>!route))throw Error('Center fixture has no matching animal rig');
    const metadata={nativeWorldBoundary:center.boundary,preparedCenterRuin:record.preparedCenterRuin??center,
@@ -57,7 +57,9 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    const home=center.home&&records.findLast(item=>item.kind==='home-route'&&item.committed);
    if(center.home&&!home)throw Error('Center fixture has no matching Home rig');
    const homeGroups=home?[...(record.omitClock==='Home'?[]:[home.homeGroup??graphics.group]),...(home.gateGroups??[])]:[];
-   const animalGroups=record.omitClock==='animal'?[]:routes.slice(0,record.omitClock==='retreat-peer'?-1:routes.length).map(route=>route.cropGroup);
+   const included=record.omitClock==='strike-peer'?routes.filter(route=>route.kind!=='animal-crop-strike'):
+    routes.slice(0,record.omitClock==='retreat-peer'?-1:routes.length);
+   const animalGroups=record.omitClock==='animal'?[]:included.map(route=>route.cropGroup);
    const groups=[...animalGroups,...homeGroups,...(record.retainedGateGroups??[])];
    const packet=await prepareExistingGroup(graphics,groups,metadata,options.signal,record.beforeDraw);
    packet.presented.catch(()=>{});record.packet=packet;
