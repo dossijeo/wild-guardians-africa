@@ -158,5 +158,37 @@
         "receiptSha256": "689fdddf22d0c41a86ba30b6650900a771afd238c5b53b4950e8498a93d3e046"
       }
     }
+  },
+  "peerCropLossInStrikeSubstep": {
+    "scope": "Game, WASM and deterministic Draw. The control applies additional peripheral crop damage at the end of a real native strike, before the victim's turn in the same raid update.",
+    "at": 51.950000000001666,
+    "attack": "attack-66",
+    "victim": "animal-67",
+    "crop": "plant-13",
+    "before": {
+      "error": "Native crop action lost the current game source",
+      "lastPublication": 51.90000000000166,
+      "receiptSha256": "04851ab3c39e7708253e9463a647b2308d00ab673c92726aaafaf0d9c63d01c8"
+    },
+    "after": {
+      "lossEvent": "event-70",
+      "revocationSequence": 20,
+      "retainedBodyId": 5,
+      "phase": 2.1500000000001833,
+      "nextTarget": "plant-29",
+      "logicalHitsForStrike": 1,
+      "lastPublication": 70.90000000000231,
+      "authorityFaults": 0,
+      "drawErrors": 0,
+      "receiptSha256": "fbc0b2f8089f686de2637af90ff50e299c9798fc1920931bb0e75988e2d3b56c"
+    },
+    "limit": "This proves the ordering under controlled damage. The original failure at t91.90 omitted the rejected actor and lease."
+  },
+  "firstPhysicalAttemptAfterPeerCropLossFix": {
+    "entry": "Continue on NVIDIA",
+    "lastObservedElapsed": 2.999999999999998,
+    "nativeSubmissions": 0,
+    "error": "Native resource preparation timed out",
+    "receiptSha256": "b9997b0f35538c76d848be9e5d7bde43329a8cc88e11f8baa96303fa262df079"
   }
 }

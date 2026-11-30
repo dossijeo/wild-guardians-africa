@@ -1616,9 +1616,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   reanudar. Tras destruir el dispositivo en el control físico a
   t6,35, NVIDIA presentó el primer cuadro del sustituto sin enlaces
   de movimiento. El cuerpo 1 conservó la pose y la cuota. El mismo
-  consumidor presentó después el GO5 del cuerpo 3 y drenó. Quedan
-  abiertas la discrepancia de autoridad a t91,90 y la activación
-  ordinaria de la oleada mixta.
+  consumidor presentó después el GO5 del cuerpo 3 y drenó.
+  Un control posterior reprodujo el rechazo de autoridad al perder
+  el cultivo de un animal durante el turno de un compañero en el
+  mismo subpaso. Tras reconciliar la pérdida en ese punto, WASM
+  revocó el enlace y conservó el cuerpo 5. Game pidió otra ruta
+  desde la misma pose y confirmó un único golpe. Sigue pendiente
+  contrastarlo en una oleada completa. El primer intento en NVIDIA
+  agotó el plazo de preparación antes de la primera adquisición.
+  La activación ordinaria sigue pendiente.
   [Recibo acotado](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
