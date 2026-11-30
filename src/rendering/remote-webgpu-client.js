@@ -1,4 +1,4 @@
-import {verifiesCenter} from '../world/native-center-ruin-source.js';
+import {centerSource,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
 import {copyAnimalCropClock} from './remote-clock-bindings.js';
 import {copyRestoredWallRepairClock} from '../world/restored-wall-repair-reference.js';
@@ -481,6 +481,8 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
           error.checkpointSequence=message.checkpointSequence;
         error.resourcePreparationsRetained=message.resourcePreparationsRetained===true;
         if(message.cause==='native-route'&&message.cropHandoff===true)error.cropHandoff=true;
+        if(message.cause==='native-route'&&message.centerRuinHandoff)
+          error.centerRuinHandoff=copyNativeWorldBoundary(message.centerRuinHandoff);
         if(message.cause==='native-clock')error.clockRejection=message.clockRejection;
         pendingFrame.reject(error);releaseReferences(pendingFrame.retained);pendingFrame=null;
       }
@@ -542,10 +544,12 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
     // Covers the ordered transport prefix through postMessage. Draw ACK and
     // execution are independent and may require further producer activity.
     pendingFramePost:()=>pendingFrame?.timing.postCompletedAt===undefined?pendingFrame?.post??null:null,
-    whenFrameSettled({nativeAnimalStrike}={}){
+    whenFrameSettled({nativeAnimalStrike,nativeCenterRuin}={}){
       if(!pendingFrame)return Promise.resolve();
       if(nativeAnimalStrike)send({type:'settle-before-native-strike',version:1,sequence:pendingFrame.sequence,
         strike:copyNativeAnimalCropReference(nativeAnimalStrike,27)});
+      if(nativeCenterRuin&&pendingFrame.ordinary)send({type:'settle-before-native-center-ruin',version:1,
+        sequence:pendingFrame.sequence,ruin:centerSource(nativeCenterRuin)});
       return pendingFrame.promise;
     },
     settleBeforeRecoveryCheckpoint(checkpointSequence){

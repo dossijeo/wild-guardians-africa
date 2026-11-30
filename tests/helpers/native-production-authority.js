@@ -44,9 +44,10 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    const record={kind:'center-ruin',resources,minSequence:options.minSequence,committed:false,aborted:false};
    records.push(record);
    await onPrepare(record);
-   await graphics.client.whenFrameSettled();
-   if(options.signal.aborted)throw new DOMException('Preparation cancelled','AbortError');
    const center=resources.nativeCenterRuin,start=center.boundary.effectiveTime,end=center.end;
+   try{await graphics.client.whenFrameSettled({nativeCenterRuin:center});}
+   catch(error){if(!['remote-frame-native-route-obsolete','remote-frame-native-mutation-obsolete','remote-frame-native-clock-obsolete'].includes(error?.code))throw error;}
+   if(options.signal.aborted)throw new DOMException('Preparation cancelled','AbortError');
    const revoked=new Set(centerRuinClockRevocations(center));
    const owners=centerRuinAnimalOwners(center).filter(owner=>!revoked.has(owner)||
     record.includeCompletedStrike&&centerRuinStrikeCompletions(center).includes(owner));
@@ -224,8 +225,8 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   async structureCommand(command){const captured={...command,sequence:++sequence};await authority.beginNativeStructureCommand(captured);return authority.execute(captured);},
   snapshot(){return JSON.parse(result.command({kind:'snapshot'}).snapshot);},
   advance(seconds=.05){return JSON.parse(result.command({kind:'advance',seconds,nightFastForward:false,steps:2}).snapshot);},
-  drawCropCohort(){
-   const latest=records.findLast(record=>record.cropBinding||record.kind==='center-ruin'&&record.committed),at=confirmed.elapsed;
+  drawCropCohort(at=confirmed.elapsed){
+   const latest=records.findLast(record=>record.cropBinding||record.kind==='center-ruin'&&record.committed);
    const metadata={nativeWorldBoundary:latest.cropBinding?.reference.worldBoundary??latest.commit.worldBoundary,
     clock:{...clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
    encodeExistingGroup(graphics,cropCohortGroups(),metadata);

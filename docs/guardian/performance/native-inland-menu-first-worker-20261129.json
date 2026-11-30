@@ -822,6 +822,44 @@
       "qualify-gran-rio-five-nights-immediate.mjs": "5ce79e0b11efc7019a2f95ce4279f187a50d411de1b4fc7a45bd0343798fa0f1"
     }
   },
+  "centerRuinPendingFrameHandoff": {
+    "baselineRevision": "20a78be71ec37f2f19d66de5250c3e4fe9c7c42c",
+    "contract": "A typed center ruin retaining Retreat may settle the ordinary predecessor only after a causal-clock veto, while both packets and the clock attest the retained world and animal. Draw keeps the active frame and preserves recoverable uploads. The ruin still needs its ordinary preparation, acquisition and submission receipts.",
+    "deterministic": {
+      "case": "Real Desert night 5 save with WASM and the production Host. The former implementation keeps the ordinary packet pending. The new control rejects the stale clock request, then returns the same packet for the valid request without presenting it. The ruin keeps the same body and the exact StructureRuined time.",
+      "baselineTAPSHA256": "5310b1d41275e7a8d0ae51c99109d63bffc2ab7076c8a442f89e76897d38b11c",
+      "buildLogSHA256": "17a2258fb1251e3b940e063f0a29d011301d5e3718bccb2d2ac1f673a200ff6d"
+    },
+    "nvidia": {
+      "scope": "Edge on NVIDIA Turing, original Gran Rio 712 public save at 2761.8857055846834 with Retreat and a collapsing center. The second pass caps only Draw's eligibility clock for the confirmed ordinary packet at the ruin boundary. The preparation, authority, GPU submission, gameplay and drain use their normal paths.",
+      "normal": {"retreatFrame":61,"firstAge":0,"ruinFrame":82,"absenceFrame":148},
+      "lagged": {
+        "retreatFrame":68,
+        "firstAge":0,
+        "activeFrameAtRejection":87,
+        "discardedOrdinaryFrame":88,
+        "discardedOrdinaryFrameSubmitted":false,
+        "ordinaryTime":2765.035705584695,
+        "boundedClock":2765.0347055846946,
+        "matchedRetainedAcknowledgement":true,
+        "ruinFrame":89,
+        "absenceFrame":158
+      },
+      "retainedBody": 1,
+      "ruinTicket": 3,
+      "ruinAt": 2765.055705584695,
+      "gameOverAt": 2775.255705584732,
+      "drainObservedInBothPasses": true,
+      "faults": [],
+      "consoleNotes": "Each pass recorded one unidentified browser 404 diagnostic. Captured HTTP response failures and authority/Draw errors were empty.",
+      "evidenceSHA256": {
+        "gran-rio-ruin-pending-nvidia.json": "21bb820785fafe4e0e1c0b5a8ddc4bf055ddea9ef39a1a26122559258a4c6d88",
+        "gran-rio-ruin-pending-nvidia-lagged.json": "672ffe8b84a14d22a5dd6d13eb9981be22068d9f337715fcd2a3ce270fe154c2",
+        "gran-rio-ruin-pending-nvidia-run.mjs": "eb8eaf5511d70994a5bec05050e6404b880bc1dd3d89e5b676de3057267efc47"
+      }
+    },
+    "reference": "https://chromium.googlesource.com/chromium/src/+/c370dac8ec6123480b37969f075d24cdd3c927f8/components/viz/service/frame_sinks/compositor_frame_sink_support.cc#746"
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",

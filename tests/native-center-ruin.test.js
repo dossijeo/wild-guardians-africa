@@ -169,6 +169,68 @@ function beforeRaid() {
   return state;
 }
 
+test('a center ruin can keep Retreat while a clock-blocked ordinary frame yields its slot',async()=>{
+ const checkpoint=new URL('./fixtures/desierto712-d5-enclosed-rhino-before-raid.json.gz',import.meta.url);
+ const raw=gunzipSync(readFileSync(checkpoint)).toString(),initial=deserialize(raw);
+ let drawTime=Number.MAX_SAFE_INTEGER,fixture,ordinary,ordinaryResult,oldWorld;
+ fixture=await nativeProductionAuthority(initial,{...savedNativeAuthorityOptions(raw),drawNow:()=>drawTime,
+  async onPrepare(record){
+   if(record.kind!=='center-ruin')return;
+   const ruin=record.resources.nativeCenterRuin;
+   oldWorld=fixture.host.inspect().nativeRouteFrame;
+   assert(oldWorld.bindings.some(row=>row.nativeAnimalCrop?.purpose==='retreat'));
+   assert.deepEqual(oldWorld.worldBoundary,ruin.previous);
+   assert(oldWorld.clockElapsed<ruin.boundary.effectiveTime);
+   ordinary=fixture.drawCropCohort(ruin.boundary.effectiveTime);
+   ordinary.then(value=>ordinaryResult=value,error=>ordinaryResult=error);
+   fixture.client.whenFrameSettled({nativeCenterRuin:{...ruin,initialClock:ruin.initialClock-1}}).catch(()=>{});
+   await fixture.present();
+   const waiting=fixture.host.inspect();
+   assert(Number.isSafeInteger(waiting.pendingSequence));
+   assert.equal(waiting.activeSequence,oldWorld.sequence);
+   assert.equal(ordinaryResult,undefined,'a stale direct clock cannot release the pending frame');
+   record.ordinarySequence=waiting.pendingSequence;
+  },
+ });
+ try{
+  const events=[];
+  for(let i=0;i<700&&!fixture.records.some(row=>row.kind==='center-ruin'&&row.committed);i++){
+   const pending=fixture.command({kind:'advance',seconds:.05,steps:4,nightFastForward:true});
+   if(pending instanceof Promise){
+    let done=false;
+    pending.then(()=>done=true,()=>done=true);
+    await untilProduction(fixture,()=>done,{publish:false});
+   }
+   const publication=await pending;
+   events.push(...publication.events);
+   await fixture.present();
+   const {nativeRouteFrame,nativeCausalClock}=fixture.host.inspect();
+   if(drawTime===Number.MAX_SAFE_INTEGER&&nativeRouteFrame?.bindings.some(row=>row.nativeAnimalCrop?.purpose==='retreat')){
+    const {anchorAbsoluteMs,anchorLogicalTime,rate}=nativeCausalClock;
+    drawTime=anchorAbsoluteMs+(nativeRouteFrame.clockElapsed-anchorLogicalTime)*1000/rate+.01;
+   }
+  }
+  const record=fixture.records.find(row=>row.kind==='center-ruin');
+  assert(record?.committed);
+  await record.packet.presented;
+  assert(ordinary);
+  assert.equal(ordinaryResult?.code,'remote-frame-native-route-obsolete');
+  assert.equal(ordinaryResult.resourcePreparationsRetained,true);
+  assert.deepEqual(ordinaryResult.centerRuinHandoff,record.resources.nativeCenterRuin.boundary);
+  const inspection=fixture.host.inspect(),frame=inspection.nativeRouteFrame;
+  assert(!inspection.frameTimings.some(row=>row.sequence===record.ordinarySequence&&row.firstDrawStartedAt!==undefined));
+  assert.deepEqual(frame.worldBoundary,record.commit.worldBoundary);
+  assert.equal(frame.clockElapsed,record.resources.nativeCenterRuin.end);
+  assert.equal(frame.bindings.find(row=>row.nativeAnimalCrop?.purpose==='retreat').nativeAnimalCrop.bodyId,
+   oldWorld.bindings.find(row=>row.nativeAnimalCrop?.purpose==='retreat').nativeAnimalCrop.bodyId);
+  assert.deepEqual(events.filter(event=>event.type==='StructureRuined').map(event=>event.simulationTime),[frame.clockElapsed]);
+  assert.deepEqual(fixture.faults,[]);
+  assert.deepEqual(fixture.errors,[]);
+ }finally{
+  await fixture.close();
+ }
+});
+
 function beforeIntroductoryDesertNight() {
   const state = deserialize(recorded.state);
   state.initialPreparation = false;

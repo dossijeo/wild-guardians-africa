@@ -292,7 +292,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    try{if(remoteGpu){
     const boundary=copyNativeWorldBoundary(proposedWorldBoundary);if(!boundary)throw Error('Native terrain frame requires a proposed boundary');
     nativeRoutePreparations++;blocked=true;
-    try{await remoteGpu.whenFrameSettled();}catch(error){if(!['remote-frame-native-route-obsolete','remote-frame-native-mutation-obsolete','remote-frame-native-clock-obsolete'].includes(error?.code))throw error;}
+    try{await remoteGpu.whenFrameSettled({nativeCenterRuin});}catch(error){if(!['remote-frame-native-route-obsolete','remote-frame-native-mutation-obsolete','remote-frame-native-clock-obsolete'].includes(error?.code))throw error;}
     if(!unchanged()||raw&&raw.valid()!==true)throw Error('Native terrain changed before recording');
     const departingRoots=centerRuinRetirements(nativeCenterRuin).map(({reference})=>{
      const {actorId}=reference,root=roster?.get('animal-'+actorId)?.root;
@@ -387,7 +387,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
   }
   function retainRejectedNativeFrame(error,metadata){
    if(remoteGpu&&error?.code==='remote-frame-native-route-obsolete'&&error.resourcePreparationsRetained===true){
-    if(!error.cropHandoff)nativeRouteRejected=metadata?.nativeRouteResourceRevision===undefined||metadata.nativeRouteResourceRevision===nativeRouteResourceRevision;
+    if(!error.cropHandoff&&!error.centerRuinHandoff)nativeRouteRejected=metadata?.nativeRouteResourceRevision===undefined||metadata.nativeRouteResourceRevision===nativeRouteResourceRevision;
     return true;
    }
    if(!remoteGpu||!temporal||!Number.isSafeInteger(renderer.info.frame)||renderer.info.frame<0)return false;

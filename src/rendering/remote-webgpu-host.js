@@ -843,8 +843,27 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
        !active.clockBindings.some(binding=>binding.nativeAnimalCrop?.kind===27&&binding.motionRecord?.isCurrent()&&
          packet.admittedClockBindings.some(next=>sameNativeAnimalCropReference(next.nativeAnimalCrop,binding.nativeAnimalCrop))))return false;
     const retained=rejectPreparedFrame(packet,'Ordinary frame yielded to a received recovery checkpoint',true,'native-route',
-      null,false,packet.waitingRecoveryCheckpoint);
+      null,false,{checkpointSequence:packet.waitingRecoveryCheckpoint});
     if(!retained)return false;
+    pending=null;
+    releaseSnapshot(packet.resourceSnapshot);
+    return true;
+  }
+  function retireForCenterRuin(packet,permit){
+    const ruin=packet.waitingCenterRuin,clock=packet.metadata.clock;
+    if(!ruin?.retreat||centerRuinClockRevocations(ruin).length||
+       packet.preparedWorldBoundary||packet.metadata.preparedInterval||
+       packet.metadata.guardianPointerOrigin!==undefined||packet.hasCompute||permit.paused||
+       permit.safeUntil<clock.elapsed||clock.elapsed>ruin.boundary.effectiveTime||
+       !active||!frameWorldCurrent(active)||!frameWorldCurrent(packet)||
+       active.nativeMutationEpoch!==packet.nativeMutationEpoch||
+       !sameNativeWorldBoundary(frameBoundary(packet),ruin.previous)||
+       !centerRuinSourceCurrent(ruin,routeControl.status()))return false;
+    try{requireCenterRuinClocks(packet,packet.admittedClockBindings,ruin);}catch{return false;}
+    // The staged ruin needs the slot held by this unpresented predecessor.
+    // Leave the current Retreat on screen and keep the recoverable uploads.
+    if(!rejectPreparedFrame(packet,'Ordinary frame yielded to a prepared center ruin',true,'native-route',
+       null,false,{centerRuinHandoff:ruin.boundary}))return false;
     pending=null;
     releaseSnapshot(packet.resourceSnapshot);
     return true;
@@ -913,7 +932,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         if(nativeMutationFloor!==null&&(permit.safeUntil<nativeMutationFloor||next.admittedClockBindings.some(binding=>
              binding.routeRecord&&binding.routeRecord.safeUntil<nativeMutationFloor&&!retainedCompletedEndpoint(binding,nativeMutationFloor)))||bounded<next.metadata.clock.elapsed||
            next.admittedClockBindings.some(binding=>binding.routeRecord&&binding.routeRecord.startTime>bounded)){
-          if(bounded<next.metadata.clock.elapsed&&!retireForRecoveryCheckpoint(pending,permit))
+          if(bounded<next.metadata.clock.elapsed&&!retireForRecoveryCheckpoint(pending,permit)&&!retireForCenterRuin(pending,permit))
             retireCropHandoff(pending,permit);
           next=null;
         }
@@ -1173,7 +1192,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     if(closeImages)closePreparationImages(stagedOperations);stagedOperations=[];retainedPreparationOperationCount=0;releaseSnapshot(old);
     for(const entry of pendingRetirement)tryRetire(entry);
   }
-  function rejectPreparedFrame(packet,reason,wasPending=false,cause='native-world',clockRejection=null,cropHandoff=false,checkpointSequence=null){
+  function rejectPreparedFrame(packet,reason,wasPending=false,cause='native-world',clockRejection=null,cropHandoff=false,yieldProof=null){
     if(!wasPending)validateOperations(packet.operations);
     const groups=wasPending?[{operations:packet.operations,source:packet.resourceSnapshot},{operations:stagedOperations,source:retainedPreparationSnapshot}]:
       [{operations:stagedOperations,source:retainedPreparationSnapshot},{operations:packet.operations,source:null}];
@@ -1188,7 +1207,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       validateOperations(operations);
       if(operations.length>maxFrameOperations||packetBytes(operations)>maxFrameBytes)retained=false;
     }catch{retained=false;}
-    if(!retained&&checkpointSequence!==null)return false;
+    if(!retained&&yieldProof)return false;
     if(retained){
       pinSnapshot(snapshot);const old=retainedPreparationSnapshot;retainedPreparationSnapshot=snapshot;stagedOperations=operations;retainedPreparationOperationCount=operations.length;releaseSnapshot(old);
     }else{
@@ -1198,7 +1217,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     }
     port.postMessage({type:'frame-obsolete',sequence:packet.sequence,reason,cause,resourcePreparationsRetained:retained,
       ...(clockRejection?{clockRejection}:{}),...(cropHandoff?{cropHandoff:true}:{}),
-      ...(checkpointSequence===null?{}:{checkpointSequence})});
+      ...yieldProof});
     return retained;
   }
   function retainedPreparationsFor(operations){
@@ -1366,6 +1385,11 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     for(const id of source.gateIds)if(!bindings.some(b=>!b.nativeRoute&&(b.nativeGate?.gateId===id&&nativeGateReferenceCovered(b.nativeGate,reference.worldBoundary)||isNativeStoppedGate(b.nativeStopped)&&b.nativeStopped.gateId===id&&nativeGateReferenceCovered({gateId:id,worldBoundary:b.nativeStopped.stop.worldBoundary},reference.worldBoundary))))
       throw Error(reference.sourceHome?'Native Home absence gate graphics are not prepared':'Native settlement gate graphics are not prepared');
   }
+  function centerRuinSourceCurrent(ruin,status){
+    return sameNativeWorldBoundary(ruin.previous,nativeWorldBoundary)&&
+      ruin.intent===status.sequence&&ruin.initialClock===status.clock.clockSequence&&
+      ruin.boundary.effectiveTime<=status.clock.committedThrough;
+  }
   function validatePreparedWorldBoundary(packet){
     const boundary=copyNativeWorldBoundary(packet.metadata?.nativeWorldBoundary??null),status=routeControl?.status(),clock=packet.metadata?.clock;
     if(!worldBoundaryRequired||!status?.clock||!clock||!boundary||boundary.authorityEpoch!==status.authorityEpoch||
@@ -1389,8 +1413,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     if(packet.metadata.preparedCenterRuin){
       const ruin=centerSource(packet.metadata.preparedCenterRuin);
       if(Object.keys(packet.metadata).some(key=>key.endsWith('Template'))||
-         !sameNativeWorldBoundary(ruin.boundary,boundary)||!sameNativeWorldBoundary(ruin.previous,nativeWorldBoundary)||
-         ruin.intent!==status.sequence||ruin.initialClock!==status.clock.clockSequence||
+         !sameNativeWorldBoundary(ruin.boundary,boundary)||!centerRuinSourceCurrent(ruin,status)||
          packet.metadata.clock.elapsed!==ruin.boundary.effectiveTime||packet.metadata.clock.safeUntil!==ruin.end)
         throw Error('Invalid retained center ruin source');
     }
@@ -1846,6 +1869,12 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           pending.waitingNativeStrike=copyNativeAnimalCropReference(message.strike,27);
         break;
       }
+      case 'settle-before-native-center-ruin': {
+        if(message.version!==1)throw Error('Unsupported native center ruin settlement version');
+        if(pending?.sequence===message.sequence&&!pending.preparedWorldBoundary)
+          pending.waitingCenterRuin=centerSource(message.ruin);
+        break;
+      }
       case 'settle-before-recovery-checkpoint': {
         if(message.version!==1||!Number.isSafeInteger(message.checkpointSequence)||message.checkpointSequence<1)
           throw Error('Invalid recovery checkpoint settlement request');
@@ -1855,7 +1884,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       }
       case 'prepare-world-frame':
       case 'frame': {
-        if(['preparedClockBindings','preparedCameraBindings','preparedWorldBoundary','preparedUploadsComplete','initializedPreparation','drawnPipelines','firstUseTracked','preparedHomeArrivalLease','admittedActionRecord','admittedWorldBoundary','admittedResumeBinding','admittedMotionBinding','admittedClockBindings','admittedClockCoverageEnd','admittedBarrierAdditionBinding','admittedBarrierClockCoverageEnd','admittedRestoredRepairCoverageEnd','waitingNativeStrike','waitingRecoveryCheckpoint'].some(key=>Object.hasOwn(message.packet??{},key)))throw Error('A producer cannot supply native execution bindings');
+        if(['preparedClockBindings','preparedCameraBindings','preparedWorldBoundary','preparedUploadsComplete','initializedPreparation','drawnPipelines','firstUseTracked','preparedHomeArrivalLease','admittedActionRecord','admittedWorldBoundary','admittedResumeBinding','admittedMotionBinding','admittedClockBindings','admittedClockCoverageEnd','admittedBarrierAdditionBinding','admittedBarrierClockCoverageEnd','admittedRestoredRepairCoverageEnd','waitingNativeStrike','waitingRecoveryCheckpoint','waitingCenterRuin'].some(key=>Object.hasOwn(message.packet??{},key)))throw Error('A producer cannot supply native execution bindings');
         if (producerEndedFrames) throw Error('Renderer has ended frame production');
         const preparing=message.type==='prepare-world-frame';
         if(preparing&&message.version!==1)throw Error('Unsupported prepared world frame version');

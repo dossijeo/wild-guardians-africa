@@ -985,6 +985,8 @@ La sesión continua de Gran Río 712 completó cuatro noches y cinco contratacio
 
 El control con Game, WASM y la cola determinista reproduce que una ruina preparada espera al paquete ordinario del Retreat mientras Draw sigue presentando el anterior. Adelantar solo el reloj de Draw permitió enviar ese paquete y completar la misma propuesta de ruina. [Control del corte](performance/native-inland-menu-first-worker-20261129.json).
 
+La propuesta de ruina que conserva Retreat puede devolver un paquete ordinario bloqueado por el reloj de Draw. El consumidor verifica el mismo mundo, el cuerpo y la secuencia directa, mantiene el paquete activo y conserva las subidas recuperables. NVIDIA presentó la ruina y GameOver desde el guardado de Gran Río en dos pasadas. Con atraso inducido, Draw devolvió el paquete 88 sin someterlo y presentó la ruina en el 89 a los 2765,0557 s. Ambas pasadas drenaron. Falta el contraste continuo desde el selector. [Controles y alcance](performance/native-inland-menu-first-worker-20261129.json) · [Gestión del rechazo de cuadros en Chromium](https://chromium.googlesource.com/chromium/src/+/c370dac8ec6123480b37969f075d24cdd3c927f8/components/viz/service/frame_sinks/compositor_frame_sink_support.cc#746).
+
 Avance de f-R4: [identidad de recursos ligada al commit nativo](f-r4-resource-boundary-20261113.md).
 Los paquetes que llegan tarde, los command buffers antiguos y los envíos directos
 no pueden adoptar la época nueva por su momento de recepción. En Desierto 983 se
