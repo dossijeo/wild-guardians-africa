@@ -1801,8 +1801,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   mundo 6 y el cuerpo 2. Se canceló el ticket 7 antes de GO. La secuencia
   112 devolvió el alta a la cola y la 113 adquirió la región con el ticket 8
   en el mismo instante lógico. La partida siguió con el rinoceronte en
-  espera y ambos Draw drenaron. Queda por calificar la pérdida después del
-  GO de terreno y antes de enviar su cuadro.
+  espera y ambos Draw drenaron. En el corte posterior al GO, el Draw
+  anterior perdió el dispositivo antes de someter el cuadro 102 del
+  mundo 7. El sustituto acreditó ese mismo mundo y el cuerpo 2 en
+  ambos fences. La región `-2,1` se comprometió una sola vez, en la
+  secuencia 107, y ambos Draw drenaron. Sigue abierta la pérdida con
+  el fence previo al GO ya solicitado.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó

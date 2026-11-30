@@ -922,9 +922,30 @@
             "logSha256":"34459bff2931386bd0dd80fe57b01b3b3cc9d8ebec60905fff7776842329f3e9",
             "saveSha256":"518cea74c6961ba66819fadc84ec10e746dee6726446bd674c5168bf5971dc52"
           }
+        },
+        "lossAfterTerrainGo":{
+          "scope":"The original Draw accepted the committed mutation release for the new region and then lost its actual NVIDIA device before the prepared canvas packet could submit. The replacement must replay the committed region, not defer or acquire it again.",
+          "nvidia":{
+            "birthAt":3711.8999999977636,"body":2,"position":[-19.2,-16],"phase":0,"quota":7,
+            "priorWorld":6,"priorWorldAt":3711.949999997764,"lastOriginalFrame":101,
+            "acquiredWorld":7,"goAt":3711.999999997764,"lostPacket":102,"region":"-2,1","regionPublication":107,
+            "regionCommits":1,"deferredCommands":0,
+            "replayBase":66,"replacementPublication":108,"replacementAt":3712.049999997764,
+            "replacementFrame":1,"acceptedFences":2,"continuedWaitingAt":3727.0499999978188,
+            "finalFrame":182,"finalWorld":19,"disposeAcknowledgements":2,"gpuErrorsOnReplacement":0,"pageErrors":0,
+            "receiptSha256":"63884f686f8e5b0bedcdb9285eddbc6b762abb02b5f30137652541079b473715",
+            "logSha256":"b8d68ac6408b8b1b15e4d263b87364f6a3d23b2699491012e518e184b09de5f8",
+            "saveSha256":"518cea74c6961ba66819fadc84ec10e746dee6726446bd674c5168bf5971dc52"
+          },
+          "cpu":{
+            "priorWorld":5,"acquiredWorld":6,"goAt":3709.299999997754,"body":2,
+            "firstRegionRevision":1,"continuedWaitingAt":3709.3499999977544,
+            "checks":"The deterministic control closes the old terrain receiver before it can adopt the lost packet. It rejects presenting the old world in the replacement and refuses the recovery fence until a frame of the acquired world submits. The manifest and body have the original committed identities.",
+            "tapSha256":"460cd9ba2903e4f474ef43335f7824339812dd6fa449881f1f2a0560557c1d27"
+          }
         }
       },
-      "remaining": "Qualify the distinct loss after a terrain GO and before its packet submits, and measure activation latency and integrated cadence. The original campaign payload for the Float32 rejection was never captured."
+      "remaining": "Qualify the distinct loss while the retained terrain packet waits for its pre-GO queue fence, and measure activation latency and integrated cadence. The original campaign payload for the Float32 rejection was never captured."
     },
     "day38Handoff": {
       "scope": "Sabana 712, a planned wave of 16 and one later warthog. The center remains operational. The two public saves were captured with the last first-wave retreat running and with the next plan pending after all bodies had left. NVIDIA used Continue and the ordinary native profile for both.",
