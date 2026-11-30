@@ -112,7 +112,7 @@
       "browserErrors": 0,
       "rawReceiptSha256": "1779c87f34c422af8fd393cbf2e4d37641331f9f8703e68ceeca19cc335cbe8d"
     },
-    "limit": "The physical test ended at the first draw of the reacquired route. Physical Draw replacement, the earlier action-source ordering and ordinary mixed-wave activation remain open."
+    "limit": "The physical test ended at the first draw of the reacquired route. The earlier action-source ordering and ordinary mixed-wave activation remain open."
   },
   "terminalDrawAfterCropLoss": {
     "scope": "Game, WASM and production ports with a deterministic GPU queue. The control deliberately destroyed the moving actor's leased crop before Game reconciled it.",
@@ -128,8 +128,35 @@
       "cut": 0.30000000000000004,
       "terminalCallbacksSettled": true,
       "previouslyAcquiredActor": "animal-64",
-      "open": "The authority offers no recovery source after the only acquired route is revoked, with other requests still pending.",
-      "receiptSha256": "cc0a07ec72f99961e7253eca37943fdf2019355c7424ab838cc5fa0988dbae76"
+      "before": "The authority offered no recovery source after the only acquired route was revoked, with other requests still pending.",
+      "beforeReceiptSha256": "cc0a07ec72f99961e7253eca37943fdf2019355c7424ab838cc5fa0988dbae76",
+      "after": {
+        "replacementFrame": 4,
+        "worldTicket": 2,
+        "bindingCount": 0,
+        "firstAdvanceAfterReplacement": 0.40000000000000013,
+        "rejected": ["missing loss proof", "different loss event", "fence before submit", "subsequent packet missing proof at the held cut"],
+        "receiptSha256": "35a847e5dfed3fc2f9abc7998d4b74e33599fc0b6d3ed40bd815e2dda00370c3"
+      },
+      "physical": {
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "deviceLoss": "outgoing WebGPU device explicitly destroyed",
+        "actor": "animal-63",
+        "bodyId": 1,
+        "crop": "plant-3",
+        "lossEvent": "event-65",
+        "lossAt": 6.319999999999945,
+        "cut": 6.349999999999945,
+        "replacementFrame": 1,
+        "worldTicket": 2,
+        "bindingCount": 0,
+        "nextAcquisition": {"actor": "animal-65", "bodyId": 3, "ticket": 5, "frame": 4, "at": 8.299999999999903},
+        "replacementDrained": true,
+        "replacementGpuErrors": 0,
+        "retiredDeviceNotices": 4,
+        "unexpectedPageErrors": 0,
+        "receiptSha256": "689fdddf22d0c41a86ba30b6650900a771afd238c5b53b4950e8498a93d3e046"
+      }
     }
   }
 }

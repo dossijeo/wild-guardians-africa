@@ -1610,11 +1610,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   determinista también aceptó la pérdida de un segundo cultivo tras
   recargar. Al perder Draw a t0,40 con otro animal ya en marcha, un
   sustituto determinista presentó ese enlace y permitió avanzar hasta
-  t0,50 con el cuerpo 2 aún en la misma pose. A t0,30, entre la
-  revocación de la única ruta y el siguiente GO, la autoridad válida
-  aún carece de una oferta de recuperación. Quedan abiertas esa
-  frontera, la comprobación física del sustituto, la discrepancia de
-  autoridad a t91,90 y la activación ordinaria de la oleada mixta.
+  t0,50 con el cuerpo 2 aún en la misma pose. Entre la revocación de
+  la única ruta y el siguiente GO, el candidato privado conserva
+  el ticket mundial y exige la prueba del cultivo perdido antes de
+  reanudar. Tras destruir el dispositivo en el control físico a
+  t6,35, NVIDIA presentó el primer cuadro del sustituto sin enlaces
+  de movimiento. El cuerpo 1 conservó la pose y la cuota. El mismo
+  consumidor presentó después el GO5 del cuerpo 3 y drenó. Quedan
+  abiertas la discrepancia de autoridad a t91,90 y la activación
+  ordinaria de la oleada mixta.
   [Recibo acotado](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
