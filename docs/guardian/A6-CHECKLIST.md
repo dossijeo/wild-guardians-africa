@@ -1683,8 +1683,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   un rinoceronte en una única oleada protegida de Sabana de hasta 16
   animales. La prueba de nacimiento en Game, WASM y Draw comprueba
   el radio y los 16 cuerpos distintos, y rechaza un segundo
-  rinoceronte u otra oleada. Quedan abiertas la pérdida de Draw en
-  esta oleada y su cadencia.
+  rinoceronte u otra oleada. Con el perfil publicado, el dispositivo
+  se destruyó durante el primer Strike27 del rinoceronte. El cuadro 1
+  del sustituto acreditó el cuerpo 14 a edad 0,45 s en ambos fences.
+  Game confirmó `attack-9641` una sola vez y avanzó 52,45 s antes
+  de rechazar el empaquetado GPU de otra ruta. Quedan abiertas esa
+  ruta, el drenaje del sustituto y la cadencia.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó

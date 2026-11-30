@@ -480,7 +480,31 @@
       "logSha256": "3e025944d23a3f862a8c9ca2e2030a36146e54f975507fb002784b8a2e4ed134"
     },
     "eligibility": "The ordinary sheltered Sabana profile allows one rhino in a single wave of at most 16 animals. A real Game and WASM birth test with Draw checks its spawn, radius, first acquisition and distinct bodies, and rejects a second rhino and a later wave.",
-    "open": "The earlier crop-world refusal did not recur in the completed run. Its original guard operands remain unknown. Rhino in later waves, Draw replacement during this wave and cadence remain unqualified."
+    "strikeDeviceLossNvidia": {
+      "revision": "09b6eede86b5b87648a910dd80733dc256969d48",
+      "scope": "Ordinary protected single wave via Continue with the published species eligibility and original WASM, renderer and rig. The test explicitly destroys Draw during the first submitted rhino strike and the application runs its normal recovery.",
+      "triggerElapsed": 3764.5579999979554,
+      "originalFrame": 278,
+      "body": 14,
+      "actor": 5390,
+      "attackId": "attack-9641",
+      "worldTicket": 101,
+      "basePublication": 3316,
+      "replayedThrough": 3354,
+      "heldElapsed": 3764.707999997956,
+      "pendingActorIds": [5378,5379,5382],
+      "finishedActors": 12,
+      "replacementFrame": 1,
+      "fences": [1,2],
+      "submittedRelativeAge": 0.44999998807907104,
+      "result": {"kind": "AnimalLogicalHit", "count": 1, "target": "plant-5267", "at": 3767.477999997966},
+      "laterFailure": {"elapsed": 3817.157999998147, "message": "Native route intervals cannot be represented on GPU", "exactRejectedRowsCaptured": false},
+      "deterministicTerrainPackingContrast": {"actualRouteProposals": 80, "rejected": 0, "through": 3720.099999997794, "scope": "Independent shorter CPU history without Draw loss. It does not replay the rejected proposal."},
+      "completed": false,
+      "receiptSha256": "7ad57a2180d7526fe7a4d78e2e2b8be30dc322a336070f8227afa1e31164571b",
+      "logSha256": "aa1a8d0ee69636df8d924bcd760103134cbedc303c5a77f1edbaee07def09ce9"
+    },
+    "open": "The earlier crop-world refusal did not recur in the completed run. Its original guard operands remain unknown. The first strike survived terminal Draw loss and hit once, but the later GPU route packing failure stopped the run. Rhino in later waves, the recovered run through RaidEnded, and cadence remain unqualified."
   },
   "multipleWaveBoundary": {
     "scope": "Sabana 712, day 35, same paid field. The pressure planner schedules 16 animals and a later single warthog. The ordinary branch rejects the roster before acquiring the first wave.",
