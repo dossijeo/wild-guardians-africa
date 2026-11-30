@@ -1651,6 +1651,7 @@ function expireNativeWorkerContracts(s,nav){
     else if(w.status==='arriving'&&w.nativeRouteAdmission==='native-farm-arrival'&&!nativeCompletedFarmArrival(w,planner)){if(!planner.projectNativeFarmArrivalExecution(s,w))throw Error('Expired Farm has no current native body');if(planner.nativeWorkerTaskEligible?.(w.id))notifyWorkerPlanningChange(s,w);}
     else if(w.status==='arriving'&&(w.nativeRouteAdmission==='native-farm-arrival-held'||nativeCompletedFarmArrival(w,planner)))planner.requestNativeFarmHome(s,w);
     else if(w.status==='waiting-task'&&w.nativeRouteAdmission==='pending-resources')planner.requestNativePendingTaskHome?.(s,w);
+    else if(w.status==='walking'&&w.nativeRouteAdmission==='native-task'&&planner.nativeTaskReplanWaiting?.(w.id))planner.requestNativeBlockedTaskHome(s,w);
     else if(w.status==='idle'&&(w.nativeRouteAdmission==='pending-idle-resources'||w.nativeRouteAdmission==='pending-stroll-resources'||planner.nativeInitialIdleBodyState?.(w.id)||planner.nativeIdleCycleExecution?.(w.id)||planner.nativeIdleStrollHeldExecution?.(w.id)||planner.nativeIdleStrollExecution?.(w.id)?.arrived||planner.nativeSettledWorkerExecution?.(w.id)))planner.requestNativeIdleHome(s,w);
   }
 }

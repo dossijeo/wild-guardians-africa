@@ -29,6 +29,8 @@ function world(){
 const chunkKeys=[...Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`),'2,-1','2,0','2,1'];
 const wall={kind:'buildWallChain',id:'wall-crossing-leased-task14',material:'zarzas',
  points:[[-17,9.2],[-11,9.2]],options:{smooth:false,snap:false}};
+const blockedServiceWall={...wall,id:'block-the-crop-service-point',
+ points:[[[-16.5,11.13],[-11.5,11.13]],[[-16.5,12.47],[-11.5,12.47]]]};
 const pose=worker=>['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining'].map(key=>worker[key]);
 
 async function drawUntilSettled(authority,promise){
@@ -36,6 +38,23 @@ async function drawUntilSettled(authority,promise){
  promise.then(()=>settled=true,()=>settled=true);
  await untilProduction(authority,()=>settled,{publish:false});
  return promise;
+}
+
+async function blockAssignedCrop(f,targetId){
+ await untilProduction(f,()=>f.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
+ assert(f.command({kind:'harvest',id:'harvest-before-blocked-save',targetId}).value);
+ for(let i=0;i<100&&f.snapshot().workers[0].nativeRouteAdmission!=='native-task';i++){
+  f.advance(.05);await f.present();
+ }
+ assert.equal(f.snapshot().workers[0].nativeRouteAdmission,'native-task');
+ f.advance(.025);await f.present();
+ const moving=f.snapshot().workers[0];
+ await drawUntilSettled(f,f.authority.prepareNativeStructureCommand(blockedServiceWall));
+ const purchase=await drawUntilSettled(f,f.structureCommand(blockedServiceWall));
+ assert.equal(purchase.value,true);
+ await f.authority.finishNativeStructureCommand(blockedServiceWall);
+ assert.equal(f.records.filter(row=>row.kind==='task-route-stop'&&row.committed).length,1);
+ return moving;
 }
 
 for(const cancel of [false,true])test(`a ${cancel?'cancelled':'paid'} wall preserves the acquired Task14 and delivers its crop once`,async()=>{
@@ -109,27 +128,13 @@ for(const cancel of [false,true])test(`a ${cancel?'cancelled':'paid'} wall prese
 
 test('a public checkpoint keeps Task25 assigned when the restored service route is still blocked',async()=>{
  const {state,workerId,targetId}=world();
- const barrier={...wall,id:'block-the-crop-service-point',
-  points:[[[-16.5,11.13],[-11.5,11.13]],[[-16.5,12.47],[-11.5,12.47]]]};
  const source=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
  const subject=authority=>authority.snapshot().workers.find(row=>row.id===workerId);
  const starts=authority=>authority.records.filter(row=>row.kind==='task-start');
  const step=authority=>authority.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
  let restored;
  try{
-  await untilProduction(source,()=>source.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
-  assert(source.command({kind:'harvest',id:'harvest-before-blocked-save',targetId}).value);
-  for(let i=0;i<100&&subject(source).nativeRouteAdmission!=='native-task';i++){
-   source.advance(.05);await source.present();
-  }
-  assert.equal(subject(source).nativeRouteAdmission,'native-task');
-  source.advance(.025);await source.present();
-  const moving=subject(source);
-  await drawUntilSettled(source,source.authority.prepareNativeStructureCommand(barrier));
-  const purchase=await drawUntilSettled(source,source.structureCommand(barrier));
-  assert.equal(purchase.value,true);
-  await source.authority.finishNativeStructureCommand(barrier);
-  assert.equal(source.records.filter(row=>row.kind==='task-route-stop'&&row.committed).length,1);
+  const moving=await blockAssignedCrop(source,targetId);
   for(let i=0;i<8;i++){
    await step(source);await source.present();
    assert.deepEqual(pose(subject(source)),pose(moving));
@@ -139,7 +144,7 @@ test('a public checkpoint keeps Task25 assigned when the restored service route 
   const disk=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
   assert.equal(disk.saved,true);
   const saved=disk.state;
-  assert(Object.hasOwn(saved.ledger.entries,barrier.id));
+  assert(Object.hasOwn(saved.ledger.entries,blockedServiceWall.id));
   assert.equal(saved.structures.length,state.structures.length+6);
   const obstruction=saved.structures.find(row=>row.kind==='wall'&&row.x===-14&&row.z===11.13);
   assert(obstruction);
@@ -172,4 +177,48 @@ test('a public checkpoint keeps Task25 assigned when the restored service route 
   assert.notEqual(replacement.resources.worldBoundary.authorityEpoch,first.resources.worldBoundary.authorityEpoch);
   assert.deepEqual([...source.faults,...restored.faults,...restored.host.inspect().errors],[]);
  }finally{await restored?.close();await source.close();}
+});
+
+test('an acquired Task25 returns home when its shift ends with the service route still blocked',async()=>{
+ const {state,workerId,targetId}=world();
+ state.time=248;
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
+ try{
+  const moving=await blockAssignedCrop(f,targetId);
+  let expiry;
+  for(let i=0;i<360&&!f.records.some(row=>row.kind==='home-arrival'&&row.committed);i++){
+   const packet=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+   const snapshot=JSON.parse(packet.snapshot),[worker]=snapshot.workers;
+   assert(!packet.events.some(event=>event.type==='CropHarvested'||event.type==='CrateDelivered'));
+   if(snapshot.time<250){
+    assert.equal(worker.taskId,moving.taskId);
+    assert.deepEqual(pose(worker),pose(moving));
+    assert.equal(worker.pathVersion,moving.pathVersion);
+    assert.equal(snapshot.tasks.find(row=>row.id===moving.taskId).workerId,workerId);
+   }else if(!expiry){
+    assert.equal(worker.nativeRouteAdmission,'pending-home-resources');
+    assert.equal(worker.taskId,null);
+    assert.equal(snapshot.tasks.find(row=>row.id===moving.taskId).workerId,null);
+    assert.deepEqual(pose(worker),pose(moving));
+    expiry=snapshot.elapsed-(snapshot.time-250);
+   }
+   await f.present();
+   assert.deepEqual(f.faults,[]);
+  }
+  const [moved,stopped,home,arrival]=['task-start','task-route-stop','home-route','home-arrival'].map(kind=>{
+   const records=f.records.filter(row=>row.kind===kind&&row.committed);
+   assert.equal(records.length,1,kind);
+   return records[0].resources;
+  });
+  assert.equal(home.bodyId,moved.bodyId);
+  assert.equal(arrival.nativeHomeArrival.bodyId,moved.bodyId);
+  assert.deepEqual(home.origin,{x:moving.x,z:moving.z});
+  assert(Math.abs(home.sourceRequest.requestedAt-expiry)<1e-9);
+  assert(home.worldBoundary.ticket>stopped.worldBoundary.ticket);
+  const finished=f.snapshot();
+  assert.equal(finished.workers[0].status,'home');
+  assert(finished.plants.find(row=>row.id===targetId).alive);
+  assert.equal(finished.structures.length,state.structures.length+6);
+  assert.deepEqual(f.host.inspect().errors,[]);
+ }finally{await f.close();}
 });

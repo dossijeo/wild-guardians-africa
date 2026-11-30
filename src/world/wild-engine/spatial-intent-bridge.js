@@ -4563,6 +4563,16 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     return request;
   };
 
+  const declareNativeTaskHomeFromHeld=(source,home,raidSpawnSequence=0)=>{
+    if(typeof wasm.nav_intent_stopped_task_home_request!=='function')throw Error('Rebuild native Task stop Home request');
+    const args=[source.actorId,source.nativeSession,source.sourceSequence,source.routeGeneration,home.villageId,home.x,home.z];
+    const status=raidSpawnSequence?wasm.nav_intent_task_flight_request(...args,raidSpawnSequence,1):wasm.nav_intent_stopped_task_home_request(...args);
+    if(status!==1)throw Error('Native Task stop Home request rejected');
+    const request=nativeHomeRequestReference(source.actorId);
+    if(!request||request.bodyId!==source.bodyId||Object.keys(source.pose).some(key=>request.pose[key]!==source.pose[key]))
+      throw Error('Native Task stop Home lost its actual pose');
+    return request;
+  };
   const requestNativeTaskHomeFromStop=(actorId,taskId,targetId,stop,home,raidSpawnSequence=0)=>{
     if(stop?.kind!==nativeTaskRouteStopCodec.attestationKind||stop.version!==1||stop.projectionVersion!==1||!stop.projection)
       throw Error('Native Task stop receipt is required for Home');
@@ -4570,19 +4580,19 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const proof=nativeTaskRouteStopBinding(stop.reference,stop.preparedReference),actor=numericId(actorId);
     if(!proof||proof.reference.sourceRoute.actorId!==actor||!sameNativeWorldBoundary(proof.reference.worldBoundary,nativeWorldBoundary()))
       throw Error('Native Task stop receipt no longer owns the committed body');
-    if(wasm.nav_intent_actor(actor)!==1)throw Error('Native Task stop lost its assignment');
-    const [,,nativeTask,nativeTarget]=new Float64Array(wasm.memory.buffer,wasm.nav_intent_actor_ptr(),4);
-    if(nativeTask!==numericId(taskId)||nativeTarget!==numericId(targetId))throw Error('Native Task stop differs from the Game assignment');
-    const held=nativeSuspendedGateRoute(actor),handle=held.resumeHandle;
-    if(typeof wasm.nav_intent_stopped_task_home_request!=='function')throw Error('Rebuild native Task stop Home request');
-    const args=[actor,handle.session,proof.reference.sourceRoute.assignmentSequence,handle.generation,home.villageId,home.x,home.z];
-    const status=raidSpawnSequence?wasm.nav_intent_task_flight_request(...args,raidSpawnSequence,1):wasm.nav_intent_stopped_task_home_request(...args);
-    if(status!==1)throw Error('Native Task stop Home request rejected');
-    const request=nativeHomeRequestReference(actor);
-    if(!request||request.bodyId!==held.bodyId||request.pose.radius!==held.radius||
-       ['x','z','yaw','runPhase','walkPhase','carryPhase','runRemaining'].some(key=>request.pose[key]!==held.pose[key]))
-      throw Error('Native Task stop Home lost its actual pose');
-    return request;
+    const source=nativeTaskCancellationSource(actor),held=nativeSuspendedGateRoute(actor);
+    if(source?.phase!==25||source.taskId!==numericId(taskId)||source.targetId!==numericId(targetId)||
+       source.sourceSequence!==proof.reference.sourceRoute.assignmentSequence||source.routeGeneration!==held?.resumeHandle.generation)
+      throw Error('Native Task stop differs from the Game assignment');
+    return declareNativeTaskHomeFromHeld(source,home,raidSpawnSequence);
+  };
+  const requestNativeTaskHomeFromBlocked=(actorId,taskId,targetId,home)=>{
+    syncBoundaryTime();
+    const source=nativeTaskCancellationSource(actorId);
+    if(source?.phase!==25||source.taskId!==numericId(taskId)||source.targetId!==numericId(targetId)||
+       wasm.nav_intent_stopped_task_replan_waiting?.(source.actorId)!==1)
+      throw Error('Native blocked Task Home requires its retained assignment');
+    return declareNativeTaskHomeFromHeld(source,home);
   };
   const requestNativeIdleCycleHome=(source,home,raidSpawnSequence=0)=>{
     const held=copyNativeIdleCycleAttestation(source),r=held.reference;
@@ -5614,7 +5624,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     nativeIdleStrollFailedRestReference,startNativeIdleStrollAfterGpuQuiescence,nativeIdleStrollBinding,nativeIdleStrollBindings,nativeIdleStrollExecution,nativeIdleStrollHeldExecution,prepareNativeIdleStrollStopProposal,captureNativeIdleStrollStopProposal,revalidateNativeIdleStrollStopProposal,cancelNativeIdleStrollStopProposal,nativeIdleStrollStopBinding,prepareNativeFarmArrivalStopProposal,captureNativeFarmArrivalStopProposal,revalidateNativeFarmArrivalStopProposal,cancelNativeFarmArrivalStopProposal,nativeFarmArrivalStopBinding,prepareNativeIdleStrollProposal,captureNativeIdleStrollProposal,revalidateNativeIdleStrollProposal,cancelNativeIdleStrollProposal,
     prepareNativeTaskRouteStopProposal,captureNativeTaskRouteStopProposal,revalidateNativeTaskRouteStopProposal,cancelNativeTaskRouteStopProposal,nativeTaskRouteStopBinding,
     stopNativeTaskRouteAfterGpuQuiescence,
-    requestNativeTaskHomeFromCompletion,requestNativeTaskHomeFromStop,requestNativeRepairFlight,
+    requestNativeTaskHomeFromCompletion,requestNativeTaskHomeFromStop,requestNativeTaskHomeFromBlocked,requestNativeRepairFlight,
     nativeIdleCycleBinding,nativeIdleCycleBindings,nativeIdleCycleNextRequest,nativeIdleCycleExecution,prepareNativeIdleCycleProposal,startNativeIdleCycleAfterGpuQuiescence,captureNativeIdleCycleProposal,revalidateNativeIdleCycleProposal,cancelNativeIdleCycleProposal,
     prepareNativeFarmArrivalContinuationProposal,prepareNativeFarmArrivalRouteProposal,captureNativeFarmArrivalRouteProposal,revalidateNativeFarmArrivalRouteProposal,cancelNativeFarmArrivalRouteProposal,nativeFarmArrivalRouteSourceRequestReference,nativeFarmArrivalRouteBinding,nativeFarmArrivalRouteBindings,nativeFarmArrivalRouteExecution,nativeFarmArrivalHeldExecution,
     nativeFarmArrivalRequestReference,nativeFarmArrivalRequestReferences,nativeFarmArrivalDeclarationReference,nativeFarmArrivalIdleSource,nativeSettlementIdleSource,
@@ -6176,7 +6186,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
     // changed graph revision has now been validated, including the routes
     // whose replacement or waiting state will be delivered below.
     for(const worker of state.workers)if(worker.path&&
-      (worker.taskId&&worker.status==='walking'||
+      (worker.taskId&&worker.status==='walking'&&!bridge.nativeTaskReplanWaiting(worker.id)||
        homeRoutes.has(numericId(worker.id))))worker.pathVersion=version;
     for(const animal of state.raid?.animals??[])
       if(animal.path&&animal.status!=='attacking'&&
@@ -6544,7 +6554,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
     return result;
   };
 
-  const requestNativeTaskHome=(state,worker,stop,completed=null)=>{
+  const requestNativeTaskHome=(state,worker,stop,execution=null)=>{
     if(state!==sourceState&&state!==observedTaskState)throw Error('Native Task Home belongs to another game');
     if(!state.workers.includes(worker)||worker.status!=='walking'||worker.nativeRouteAdmission!=='native-task'||!worker.taskId||
        worker.crateId||worker.incapacitated||worker.recovery||worker.recoveryExitRemaining||worker.fallRemaining||worker.raidReturn||state.raid||
@@ -6554,7 +6564,9 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
     const village=state.villages.find(value=>value.id===worker.villageId),home=village?.entry??village;
     if(!task||task.workerId!==worker.id||task.centerId!==worker.centerId||!home)throw Error('Native Task Home lost its assignment or village');
     const goal={villageId:numericId(village.id),x:home.x,z:home.z};
-    const request=completed?bridge.requestNativeTaskHomeFromCompletion(worker.id,task.id,task.targetId,completed,goal):bridge.requestNativeTaskHomeFromStop(worker.id,task.id,task.targetId,stop,goal);
+    const request=execution?.held?bridge.requestNativeTaskHomeFromBlocked(worker.id,task.id,task.targetId,goal):
+      execution?bridge.requestNativeTaskHomeFromCompletion(worker.id,task.id,task.targetId,execution,goal):
+      bridge.requestNativeTaskHomeFromStop(worker.id,task.id,task.targetId,stop,goal);
     if(!request)return null;
     releaseTask(state,worker);
     cancelIdle(worker);
@@ -6567,6 +6579,13 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
     return request;
   };
   const requestNativeStoppedTaskHome=(state,worker,stop)=>requestNativeTaskHome(state,worker,stop);
+  const requestNativeBlockedTaskHome=(state,worker)=>{
+    const execution=nativeTaskReturnSource(worker.id);
+    if(!execution?.held||!bridge.nativeTaskReplanWaiting(worker.id))throw Error('Blocked Task Home requires its retained Stop25');
+    const request=requestNativeTaskHome(state,worker,null,execution);
+    if(request)flushTaskEvents();
+    return request;
+  };
   const requestNativeCompletedTaskHome=(state,worker)=>{
     const execution=nativeTaskReturnSource(worker.id);if(!execution?.arrived)throw Error('Completed Task Home requires its executed endpoint');
     const request=requestNativeTaskHome(state,worker,null,execution);
@@ -7381,7 +7400,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
     async startNativeIdleStrollAfterGpuQuiescence(options){const owner=bridge.authorityEpoch,result=await bridge.startNativeIdleStrollAfterGpuQuiescence(options,terminalIdleAdmissionCurrent(options));if(bridge.authorityEpoch===owner&&result.resources){pendingNativeChanges=true;const state=sourceState??observedTaskState,worker=state?.workers.find(w=>numericId(w.id)===result.nativeIdleStrollBinding.reference.actorId);if(worker)projectNativeIdleStroll(state,worker);}return result;},
     prepareNativeFarmArrivalStopProposal:bridge.prepareNativeFarmArrivalStopProposal,captureNativeFarmArrivalStopProposal:bridge.captureNativeFarmArrivalStopProposal,revalidateNativeFarmArrivalStopProposal:bridge.revalidateNativeFarmArrivalStopProposal,cancelNativeFarmArrivalStopProposal:bridge.cancelNativeFarmArrivalStopProposal,nativeFarmArrivalStopBinding:bridge.nativeFarmArrivalStopBinding,
     prepareNativeTaskRouteStopProposal:bridge.prepareNativeTaskRouteStopProposal,captureNativeTaskRouteStopProposal:bridge.captureNativeTaskRouteStopProposal,revalidateNativeTaskRouteStopProposal:bridge.revalidateNativeTaskRouteStopProposal,cancelNativeTaskRouteStopProposal:bridge.cancelNativeTaskRouteStopProposal,nativeTaskRouteStopBinding:bridge.nativeTaskRouteStopBinding,
-    nativeTaskReturnSource,nativeTaskRouteStopRequest,stopNativeTaskForHomeAfterGpuQuiescence,replanStoppedNativeTask,nativeTaskReplanWaiting:bridge.nativeTaskReplanWaiting,
+    nativeTaskReturnSource,nativeTaskRouteStopRequest,stopNativeTaskForHomeAfterGpuQuiescence,replanStoppedNativeTask,requestNativeBlockedTaskHome,nativeTaskReplanWaiting:bridge.nativeTaskReplanWaiting,
     stopNativeTaskRouteAfterGpuQuiescence:bridge.stopNativeTaskRouteAfterGpuQuiescence,
     prepareNativeIdleStrollStopProposal:bridge.prepareNativeIdleStrollStopProposal,captureNativeIdleStrollStopProposal:bridge.captureNativeIdleStrollStopProposal,revalidateNativeIdleStrollStopProposal:bridge.revalidateNativeIdleStrollStopProposal,cancelNativeIdleStrollStopProposal:bridge.cancelNativeIdleStrollStopProposal,nativeIdleStrollStopBinding:bridge.nativeIdleStrollStopBinding,
     nativeIdleStrollDeclarationReference:bridge.nativeIdleStrollDeclarationReference,projectNativeIdleStrollRequest,projectNativeIdleStrollDeclaration,
