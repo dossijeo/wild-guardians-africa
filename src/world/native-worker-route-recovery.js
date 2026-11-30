@@ -327,8 +327,7 @@ export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false){
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
  const stationaryIdle=kind=>kind===20||kind===21;
  return kinds.length===1&&stationaryIdle(first)||kinds.length===2&&
-   (stationaryIdle(first)&&stationaryIdle(second)||first===14&&second===20||
-    [14,16].includes(first)&&second===21||first===18&&[21,22].includes(second));
+   ((stationaryIdle(first)||[14,16].includes(first))&&stationaryIdle(second)||first===18&&[21,22].includes(second));
 }
 
 export function copyNativeIdleCycleRecoveryPhase(value){
@@ -570,14 +569,15 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
      if(world!==null||value.members.length)throw Error('Pending workers require an unacquired world');
      return {members:[],pendingWorkers};
    }
-   if(value.members.length!==1||value.members[0]?.kind!==14)throw Error('Pending Idle requires its acquired Task');
-   const proof=nativeWorkerRouteRecoveryProfile(14).copyAttestation(value.members[0].proof),ref=proof.reference;
+   const [member]=value.members;
+   if(value.members.length!==1||![14,16].includes(member?.kind))throw Error('Pending Idle requires its acquired worker route');
+   const {kind}=member,proof=nativeWorkerRouteRecoveryProfile(kind).copyAttestation(member.proof),ref=proof.reference;
    const {idle,at,gates}=pendingWorkers;
    if(!world||!sameNativeWorldBoundary(world,ref.worldBoundary)||idle.authorityEpoch!==world.authorityEpoch||
-      idle.nativeSession!==world.nativeSession||at<world.effectiveTime||at>=ref.endTime||
+      idle.nativeSession!==world.nativeSession||at<world.effectiveTime||at>=ref.endTime||kind===16&&!ref.sourceRestore||
       ref.actorId===idle.actorId||ref.bodyId===idle.bodyId||!proof.gateIds.length||
-      !proof.gateIds.every(id=>gates.some(gate=>gate.gateId===id)))throw Error('Pending Idle differs from the acquired Task cut');
-   return {members:[{kind:14,proof}],pendingWorkers};
+      !proof.gateIds.every(id=>gates.some(gate=>gate.gateId===id)))throw Error('Pending Idle differs from the acquired worker cut');
+   return {members:[{kind,proof}],pendingWorkers};
  }
  if(value.gateMotion!==undefined){
    if(value.version!==2||!Array.isArray(value.members)||value.members.length!==1||value.members[0]?.kind!==26||

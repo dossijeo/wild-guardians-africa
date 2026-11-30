@@ -1985,7 +1985,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       recoveryGateCurrent(kind,execution);
   }
   function pendingWorkerRecovery(){
-    if(!deferSavedTaskRoutes||game.raid||!civilShieldPhysicsAvailable()||game.workers.length!==2||
+    if(!nativeWorkerLifecycle||!nativeBodies||!nativeGateOwners.length||game.raid||!civilShieldPhysicsAvailable()||game.workers.length!==2||
        session.core.wasm.spatial_body_count()!==2)return null;
     const peer=game.workers.find(row=>row.nativeRouteAdmission==='pending-idle-resources');
     const idle=peer&&planner.nativeInitialIdleRequestReference(peer.id);
@@ -1995,14 +1995,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const at=game.elapsed,world=planner.nativeWorldResourceBoundary(),worker=game.workers.find(row=>row!==peer);
     const gateSamples=gates.map(({gateId,opening})=>({gateId,opening})).sort((a,b)=>a.gateId-b.gateId);
     if(world){
-      const execution=recoveryExecution({kind:14,actorId:worker.id});
-      if(!execution||!recoverableExecution(14,execution))return null;
+      const kind=worker.nativeRouteAdmission==='native-delivery'?16:14;
+      if(kind===14&&!deferSavedTaskRoutes)return null;
+      const execution=recoveryExecution({kind,actorId:worker.id});
+      if(!execution||!recoverableExecution(kind,execution))return null;
       const pendingWorkers=copyPendingWorkerRecovery({version:2,at,idle,gates:gateSamples});
-      try{copyNativeRecoveryGroup({version:2,pendingWorkers,members:[{kind:14,proof:execution.binding}]},world);}
+      try{copyNativeRecoveryGroup({version:2,pendingWorkers,members:[{kind,proof:execution.binding}]},world);}
       catch{return null;}
-      return pendingWorkerRecoveryMatches(game,pendingWorkers)?{executions:[execution],pendingWorkers}:null;
+      return pendingWorkerRecoveryMatches(game,pendingWorkers)?
+        {members:[{kind,actorId:execution.actorId}],executions:[execution],pendingWorkers}:null;
     }
-    if(!planner.nativePendingTaskHomeSource(game,worker)?.restoredHome)return null;
+    if(!deferSavedTaskRoutes||!planner.nativePendingTaskHomeSource(game,worker)?.restoredHome)return null;
     const request=planner.pendingTaskRoute(worker.id);
     if(!request||request.requestedAt!==at||idle.requestedAt!==at)return null;
     const {x,z,heading:yaw,runPhase,walkPhase,carryPhase,runRemaining}=worker;
@@ -2010,7 +2013,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       task:{request:{...request,kind:'native-task-route-request-reference'},bodyId:nativeBodies.id(worker.id),
         pose:{x,z,yaw,runPhase,walkPhase,carryPhase,runRemaining}},
       gates:gateSamples});
-    return pendingWorkerRecoveryMatches(game,pendingWorkers)?{executions:[],pendingWorkers}:null;
+    return pendingWorkerRecoveryMatches(game,pendingWorkers)?{members:[],executions:[],pendingWorkers}:null;
   }
   function recoverableTaskStartSource(actorId){
     const stopped=exactStoppedTaskRecovery(actorId);
@@ -2236,7 +2239,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(nativeWorkerLifecycle&&civilShieldPhysicsAvailable()&&planner.nativeOrdinaryRefugeRecovery())
       return {version:2,refuge:true,members:[]};
     const pendingWorkers=pendingWorkerRecovery();
-    if(pendingWorkers)return {version:2,pendingWorkers:true,members:pendingWorkers.executions.map(({actorId})=>({kind:14,actorId}))};
+    if(pendingWorkers)return {version:2,pendingWorkers:true,members:pendingWorkers.members};
     const ordinary=ordinaryWorkerRecovery();
     if(ordinary)return {version:2,members:ordinary.members,...(ordinary.refuge?{refuge:true}:{})};
     if(game.workers.length!==1)return null;
@@ -2301,8 +2304,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
     if(route.pendingWorkers){
       const pending=pendingWorkerRecovery();
-      return pending&&pending.executions.length===route.members.length&&
-        pending.executions.every(({actorId},i)=>route.members[i].kind===14&&route.members[i].actorId===actorId)?pending:null;
+      return pending&&pending.members.length===route.members.length&&
+        pending.members.every(({kind,actorId},i)=>route.members[i].kind===kind&&route.members[i].actorId===actorId)?pending:null;
     }
     if(route.encounter==='stationary'){
       const encounter=planner.nativeStationaryEncounterRecovery();

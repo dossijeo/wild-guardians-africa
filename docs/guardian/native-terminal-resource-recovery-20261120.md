@@ -368,6 +368,16 @@ El propietario del rig mantiene ahora la descarga de Walking en paralelo y aplaz
 
 En la repetición final, el rig tardó 2,13 s y Surface obtuvo READY 7,75 s después de la solicitud. El dibujo 19 presentó Carry16 e Idle21 con relojes relativos de edad cero, ambos a los 14,80 s. Idle conservó los 5,30 s ya transcurridos de su descanso. Picking devolvió a los dos trabajadores y ambos motores conservaron sus aperturas. Tras reanudar, Delivery17 presentó en el dibujo 426 la única entrega de `crate-1000006` por 14 monedas, con ambas hojas abiertas y drenaje confirmado. Pasaron 183 pruebas. [Recibo de la recarga y límites del cronometraje](performance/native-desert-carry16-two-gates-recovery-20261129.json).
 
+### Pérdida de Draw con Carry16 adquirida y READY de Idle20 o Idle21 retenido
+
+En el guardado público de Desierto 983 a 14,80 s, Carry16 ya conserva un corredor con la misma caja y una hoja al 16,67 %. El cierre del preparador fallaba en dos puntos. El primer READY aún representaba una solicitud de Idle20 en espera. Al retener el siguiente READY, Idle20 ya era un cuerpo adquirido y todavía esperaba Idle21.
+
+La autoridad conserva el acta de Carry16, su caja y los motores en ambos cortes. Si Idle20 sigue pendiente, conserva la solicitud exacta y la ausencia de su reloj en el primer cuadro. Si ya fue adquirida, exige también el reloj de ese cuerpo. Los controles de CPU rechazan un motor ausente, una prueba de espera adulterada y el fence anterior al envío. Cubren ambos órdenes de suspensión y cierre del preparador. Tras acreditar el sustituto, se descarta el READY retirado, se prepara otro y se abona una sola vez la caja guardada.
+
+En NVIDIA Turing, el cuadro 1 del sustituto presentó Carry16 con el ticket 2, el cuerpo 1, ambos motores y las nueve piezas de `crate-1000006` en las dos pasadas. Al perder Draw con READY 3, Idle20 adquirió después con el ticket 5. Con READY 5 retenido, el primer cuadro del sustituto presentó también Idle20 con su ticket original 4 y luego Idle21 adquirió con el ticket 7. El picking comprobó a ambos trabajadores después de revelar la escena. Delivery17 confirmó un único ingreso de 14 monedas a los 24,60 s en los cuadros 415 y 437, respectivamente. Ambos sustitutos drenaron. Pasaron 246 pruebas dirigidas y el build de WebGPU Worker. [Recibos de NVIDIA](performance/native-desert-carry16-idle-ready-loss-20261130.json).
+
+En otro control determinista del mismo guardado, el cierre del preparador aún falla cuando se retiene el primer READY de Carry16, antes de que haya un corredor adquirido. La caja sigue asignada al trabajador en ese corte. [Reproducción del corte pendiente](performance/native-desert-carry16-idle-ready-loss-20261130.json).
+
 ## Reemplazo terminal durante Action15
 
 En el control de preimagen, el primer trabajador de Sabana ya presentaba Action15 con edad positiva a los 40,00 s. El Draw anterior drenó y liquidó sus callbacks. La autoridad todavía no podía entregar esa acción adquirida al sustituto.
