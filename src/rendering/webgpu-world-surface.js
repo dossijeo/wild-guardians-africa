@@ -713,8 +713,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    // to commit that source, without lending the roster to another interval.
    const prepare=async sequence=>{
     const signal=options.signal??new AbortController().signal;
+    const floor=Math.max(sequence??-1,options.minSequence??-1);
+    const releaseRig=kind===26&&stream.status().sequence<floor?roster?.initialCropRouteRig(resources.reference,signal):null;
+    try{
     if(kind===26){
-     const floor=Math.max(sequence??-1,options.minSequence??-1);
      // Rapier still owns the displayed exit pose. Let ordinary publications
      // retire it before freezing the source used to prepare the native rig.
      await waitNativePublication(floor,signal,()=>!roster?.guardianRecoveryExitPending(resources.reference));
@@ -735,6 +737,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
         !sameNativeAnimalCropReference(roster.nativeCropReference(peer.actorId),peer));
      }
     }
+    }finally{releaseRig?.();}
    };
    return timelinePump?timelinePump.withOrdinaryPublications(prepare,{minSequence:options.minSequence}):prepare(null);
   }

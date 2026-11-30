@@ -82,6 +82,60 @@ for(const readyWithRig of [true,false])test(`sheltered nocturnal Walking uses ${
  }finally{roster.dispose();source.geometry.dispose();source.material.dispose();}
 });
 
+for(const mode of ['ready','late','different pose','cancelled','unrequested'])test(`only the current born route can include locomotion in its first rig ticket (${mode})`,async()=>{
+ const animal={id:'animal-21',species:'warthog',status:'entering',targetId:'structure-2',hitsRemaining:1,x:4,z:7};
+ const center={id:'structure-2',kind:'center',status:'intact',hp:600,maxHp:600,x:10,z:10};
+ const state={biome:'sabana',structures:[center],plants:[],workers:[],spells:[],elapsed:1,
+  raid:{daytime:false,pressureFacts:{introductory:false},waves:[{}],animals:[animal,{...animal,id:'animal-22'}]}};
+ const sourceRequest={kind:26,purpose:'center',actorId:21,targetId:2,targetX:10,targetZ:10,x:4,z:7,phase:0};
+ const abort=new AbortController(),readyWithRig=!['late','cancelled'].includes(mode),initial=['ready','late'].includes(mode);
+ const root=new Group(),source=new Mesh(new BoxGeometry(),new MeshBasicMaterial()),walking=new Mesh(source.geometry,source.material),running=new Mesh(source.geometry,source.material);
+ root.add(source,walking,running);
+ const baked={meta:{species:'warthog'}},run={meta:{species:'warthog',clip:'Running'}},admissions=[],errors=[];
+ let finishBake,finishRun,finishRig,finishAdmission,loads=0,runLoads=0,lateInstalls=0,lateRuns=0;
+ const bakeReady=new Promise(resolve=>{finishBake=resolve;});
+ const runReady=new Promise(resolve=>{finishRun=resolve;});
+ const rigReady=new Promise(resolve=>{finishRig=resolve;});
+ const roster=createWebGpuAnimalRoster({scene:new Scene(),state,residency:{},onlyActorId:animal.id,assetBank:{tick(){},dispose(){}},
+  bakedWalkBank:{get(species){assert.equal(species,'warthog');loads++;return bakeReady;}},
+  bakedRunBank:{get(species){assert.equal(species,'warthog');runLoads++;return runReady;}},
+  pipelineAdmission:{prepare(){throw Error('Expected the initial pipeline ticket');},prepareTicket(object,{include}){
+   assert.equal(object,root);assert.equal(root.visible,false);admissions.push(include);
+   return new Promise(resolve=>{finishAdmission=()=>resolve({valid:()=>true});});
+  }},onError:error=>errors.push(error),async createAnimal({loadInitialBakedLocomotion}){
+   assert.equal(typeof loadInitialBakedLocomotion,'function');
+   await rigReady;
+   const locomotion=await loadInitialBakedLocomotion(),selected=locomotion?.walk??null,selectedRun=locomotion?.run??null;
+   assert.equal(selected,initial?baked:null);
+   assert.equal(selectedRun,initial?run:null);
+   return {root,update(){root.visible=true;},hasBakedWalking:()=>!!selected,bakedRunningMeshes:()=>selectedRun?[running]:[],
+    admissionObjects:()=>selected?[source,walking,running]:[source],
+    installBakedWalk(value){assert.equal(value,baked);lateInstalls++;return true;},
+    installBakedRun(value){assert.equal(value,run);lateRuns++;return true;},dispose(){}};
+  }});
+ try{
+  const release=mode==='unrequested'?null:roster.initialCropRouteRig({...sourceRequest,x:mode==='different pose'?5:4},abort.signal);
+  assert.equal(typeof release,mode==='unrequested'?'object':'function');
+  roster.sync();
+  await flush();
+  assert.equal(loads,1);assert.equal(runLoads,1);assert.equal(roster.get(animal.id),null);assert.deepEqual(admissions,[]);
+  if(readyWithRig){finishBake(baked);finishRun(run);await flush();}
+  finishRig();await flush();
+  if(!readyWithRig){
+   assert.deepEqual(admissions,[]);
+   if(mode==='cancelled')abort.abort();else{finishBake(baked);finishRun(run);}
+   await flush();
+  }
+  assert.deepEqual(admissions,[initial?[source,walking,running]:[source]]);assert.equal(roster.get(animal.id),null);
+  finishAdmission();await flush();
+  assert.equal(roster.get(animal.id).root,root);assert(root.visible);
+  if(mode==='cancelled'){finishBake(baked);finishRun(run);await flush();}
+  assert.equal(loads,initial?1:2);assert.equal(lateInstalls,initial?0:1);assert.deepEqual(errors,[]);
+  assert.equal(runLoads,initial?1:2);assert.equal(lateRuns,initial?0:1);
+  release?.();
+ }finally{abort.abort();roster.dispose();source.geometry.dispose();source.material.dispose();}
+});
+
 test('a demanded attack clip survives strike rollover and stays reusable after the actor stops attacking',async()=>{
  for(const nextStatus of ['attacking','walking']){
   const animal={id:'a',species:'hyena',status:'attacking',animation:'Weapon_Combo',attackId:'first'},state={raid:{animals:[animal]}},installed=new Set(),root=new Group();let finish,attempts=0,loads=0;

@@ -1547,7 +1547,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   mientras la oleada aún no tiene una frontera de mundo adquirida. El
   productor espera el manifiesto que incluye todo el lote. En NVIDIA el
   lote llega en la publicación 6, antes en cuatro cortes (6–9), pero las
-  admisiones de terreno aún suman 5,21 s. El primer Route26 sigue pendiente.
+  admisiones individuales de terreno suman 5,21 s. Una admisión conjunta
+  de las mallas nuevas baja ese tramo a 1,03 s en el control aislado.
+  Junto a Walking y Running en el primer ticket del actor solicitado,
+  READY llega en 8,10 s con las ocho poses de nacimiento intactas.
+  El primer GO que llega a NVIDIA es del actor 64, cuerpo 2, a edad cero.
+  El arnés con la elegibilidad anticipada confirma ese dibujo y drena.
   [Controles del relevo](performance/native-multi-animal-finished-strike-20261129.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y

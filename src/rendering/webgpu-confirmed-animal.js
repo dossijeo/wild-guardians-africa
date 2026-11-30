@@ -17,16 +17,24 @@ import {applyActorExpression} from './actor-expression.js';
 
 // Experimental single confirmed animal, owned entirely by the render Worker.
 // This does not implement combat physics or production grounding.
-export async function createWebGpuConfirmedAnimal({scene,residency,state,actorId,signal,renderer=null,packageUrl=null,assetBank=null,bakedWalk=null,readInitialBakedWalk=null,confirmedClock=null,phaseSource=null,resourceRegistry=null,anatomicSupportBank=null,experimentalPoseReconciliation=false,reconcileImpactPose=experimentalPoseReconciliation,clock=()=>performance.now(),getEntity=()=>state.raid?.animals.find(item=>item.id===actorId),getPose=()=>null,getProvisional=()=>null,getProvisionalAnchor=()=>null,getFalls=()=>null,onPhysical=()=>{},onTextured=()=>{},onTextureError=()=>{},configureMaterial=()=>{}}={}){
+export async function createWebGpuConfirmedAnimal({scene,residency,state,actorId,signal,renderer=null,packageUrl=null,assetBank=null,bakedWalk=null,readInitialBakedWalk=null,loadInitialBakedLocomotion=null,confirmedClock=null,phaseSource=null,resourceRegistry=null,anatomicSupportBank=null,experimentalPoseReconciliation=false,reconcileImpactPose=experimentalPoseReconciliation,clock=()=>performance.now(),getEntity=()=>state.raid?.animals.find(item=>item.id===actorId),getPose=()=>null,getProvisional=()=>null,getProvisionalAnchor=()=>null,getFalls=()=>null,onPhysical=()=>{},onTextured=()=>{},onTextureError=()=>{},configureMaterial=()=>{}}={}){
  if(!scene?.isScene||!residency||!state||typeof actorId!=='string'||!actorId||typeof getEntity!=='function'||signal&&typeof signal.addEventListener!=='function'||confirmedClock!==null&&(!confirmedClock.node?.isNode||!Number.isFinite(confirmedClock.elapsed)))throw TypeError('Invalid confirmed animal');
  const animal=getEntity(),species=animal?.species,spec=animal?.id===actorId&&ANIMAL_ACTIONS.animals[species];if(!spec)throw Error('Confirmed animal unavailable');
  if(signal?.aborted)throw new DOMException('Character load cancelled','AbortError');const manager=new THREE.LoadingManager(),abort=()=>manager.abort();signal?.addEventListener('abort',abort,{once:true});let gltf,progressive,shared;
  try{if(assetBank)shared=await assetBank.acquire(species);else if(packageUrl){progressive=await openProgressiveWebGpuCharacter({renderer,packageUrl,species,signal,onTextured,onError:onTextureError,configureMaterial});gltf=progressive.preview;}else gltf=await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).loadAsync(spec.url);}finally{signal?.removeEventListener('abort',abort);}
  const model=shared?.model??gltf.scene,clips=shared?.clips??prepareAnimalClips(gltf.animations),mixer=new THREE.AnimationMixer(model),root=new THREE.Group(),sampleTerrain=createActorTerrainSampler(residency),resources=new Set(),impactData={model},expressionData={model};let action=null,key=null,closed=false,wasPhysical=false,wasVisualTransition=false,provisionalFall=null,fallToken=null,fallDecisionToken=null,fallDecisionClip=null,reconcile=null,historicalPose=null,nativePickVariant=null;
  if(!progressive&&!shared)model.traverse(object=>{if(!object.isMesh)return;resources.add(object.geometry);for(const material of Array.isArray(object.material)?object.material:[object.material]){resources.add(material);for(const value of Object.values(material))if(value?.isTexture)resources.add(value);}});
+ let locomotion=null;
+ try{const loading=loadInitialBakedLocomotion?.();if(loading)locomotion=await loading;}
+ catch(error){shared?.release();progressive?.dispose();for(const resource of resources)resource.dispose();throw error;}
  if(signal?.aborted){shared?.release();progressive?.dispose();for(const resource of resources)resource.dispose();throw new DOMException('Character load cancelled','AbortError');}
  model.scale.setScalar(spec.presentation.scale);root.add(model);scene.add(root);const rest=[],meshRest=[];model.traverse(node=>{if(node===model||node.isBone)rest.push({node,position:node.position.clone(),quaternion:node.quaternion.clone(),scale:node.scale.clone()});if(node.isSkinnedMesh)meshRest.push({node,visible:node.visible});});
- let baked=null,pendingBaked=null,bakedMotion=null,pendingBakedMotion=null,bakedRun=null,pendingRun=null,bakedRunMotion=null,pendingRunMotion=null;const bakedAttacks=new Map(),pendingAttacks=new Map();const walkBake=readInitialBakedWalk?.()??(bakedWalk instanceof Map?bakedWalk.get(species):bakedWalk);if(walkBake?.meta?.species===species){try{baked=createBakedWalkPresentation({model,root,renderer,bake:walkBake,confirmedClock,phaseSource,resourceRegistry});}catch(error){onTextureError(error);}}
+ let baked=null,pendingBaked=null,bakedMotion=null,pendingBakedMotion=null,bakedRun=null,pendingRun=null,bakedRunMotion=null,pendingRunMotion=null;const bakedAttacks=new Map(),pendingAttacks=new Map();const walkBake=locomotion?.walk??readInitialBakedWalk?.()??(bakedWalk instanceof Map?bakedWalk.get(species):bakedWalk);if(walkBake?.meta?.species===species){try{baked=createBakedWalkPresentation({model,root,renderer,bake:walkBake,confirmedClock,phaseSource,resourceRegistry});}catch(error){onTextureError(error);}}
+ const runBake=locomotion?.run;
+ if(runBake?.meta?.species===species&&runBake?.meta?.clip==='Running'){
+  try{bakedRun=createBakedWalkPresentation({model,root,renderer,bake:runBake,confirmedClock,phaseSource,resourceRegistry});}
+  catch(error){onTextureError(error);}
+ }
  let guardianPrelude=null,anatomic=null;if(experimentalPoseReconciliation&&anatomicSupportBank){try{anatomic=createAnatomicSupport({model,root,residency,bank:anatomicSupportBank,radius:spec.presentation.footprint.radius});}catch(error){onTextureError(error);}}
  // QA-only conservative terrain support for a physical presentation. It does
  // not change the authoritative root or collider. Sampling cannot certify
@@ -77,7 +85,7 @@ export async function createWebGpuConfirmedAnimal({scene,residency,state,actorId
   applyActorExpression(expressionData,provisional?.animal??entity,'animal',
     provisional?.elapsed??elapsed);
  }
- try{update();progressive?.start();}catch(error){baked?.dispose();scene.remove(root);shared?.release();progressive?.dispose();for(const resource of resources)resource.dispose();throw error;}
+ try{update();progressive?.start();}catch(error){bakedRun?.dispose();baked?.dispose();scene.remove(root);shared?.release();progressive?.dispose();for(const resource of resources)resource.dispose();throw error;}
  async function installBakedWalk(bake,{pipelineAdmission,signal:admissionSignal,motionBinding=null,isCurrent=()=>true}={}){
   if(closed||baked||pendingBaked)return false;if(typeof isCurrent!=='function'||motionBinding!==null&&(typeof motionBinding.originalMaterial!=='function'||typeof motionBinding.extend!=='function'||typeof pipelineAdmission?.prepareAndPublish!=='function'))throw TypeError('Invalid baked motion admission');if(bake?.meta?.species!==species||typeof pipelineAdmission?.prepare!=='function')throw TypeError('Invalid baked walking admission');if(admissionSignal?.aborted)throw new DOMException('Baked walking cancelled','AbortError');
   // The candidate must use the same authored root transform as an actor
