@@ -1041,7 +1041,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         if((encounter?.version!==3||recoveredPose)&&(!recovered.guardianFall||recoveredGuardian)&&members.every(Boolean)&&
            matchesStationaryCropWaveRecovery(active.metadata.recoveredStationaryCropWave,recovered.cropWave,frameBoundary(active))&&
            matchesRecoveredCropWaveFinishedBodies(active.metadata.recoveredFinishedCropBodies,finishedBodies)&&
-           (!(recovered.pendingFlight||recovered.pendingWorkers||stationaryWave)||nativeRouteFrame.bindings.length===0)&&
+           (!(recovered.pendingFlight||recovered.pendingWorkers?.version===1||stationaryWave)||nativeRouteFrame.bindings.length===0)&&
            matchesRecoveredRuinMotorSamples(motorSamples,motors,recovered.at)){
           if(recovered.refuge)routeControl.installRecoveredRefuge(recovered.refuge,frameBoundary(active),recovered.refugeWorker);
           if(encounter?.version===3)routeControl.installRecoveredEncounterPose(encounter);
@@ -1560,7 +1560,11 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
          recovered.pendingFlight&&(!samePendingFlightRecovery(packet.metadata.recoveredPendingFlight,recovered.pendingFlight)||
            preparedBindings.some(binding=>binding.nativeClockKey||binding.nativeBarrierAddition||binding.nativeRestoredWallRepair))||
          recovered.pendingWorkers&&(!samePendingWorkerRecovery(packet.metadata.recoveredPendingWorkers,recovered.pendingWorkers)||
-           preparedBindings.some(binding=>binding.nativeClockKey||binding.nativeBarrierAddition||binding.nativeRestoredWallRepair))||
+           preparedBindings.some(binding=>binding.nativeBarrierAddition||binding.nativeRestoredWallRepair||binding.nativeClockKey&&
+             !recovered.members.some(({profile,ref,gateIds})=>recoveryBindingMatches(binding,profile,ref)||
+               binding.semantic==='origin-modulo'&&binding.epoch===ref.worldBoundary.effectiveTime&&
+                 profile.sameReference(binding[profile.clockField],ref)||
+               gateIds.some(id=>recoveryGateMatches(binding,id,ref.worldBoundary)))))||
          recovered.guardianFall&&(!sameRecoveredGuardianFall(packet.metadata.recoveredGuardianFall,recovered.guardianFall)||
            !recoveredGuardianPoseUniforms(packet.metadata.guardianPoseWitness,recovered.guardianFall.pose.bones.length)||
            preparedBindings.some(binding=>binding.nativeClockKey||binding.nativeBarrierAddition||binding.nativeRestoredWallRepair))||
@@ -2730,7 +2734,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&nativeRouteFrame.bindings.length===0&&
               samePendingFlightRecovery(active?.metadata.recoveredPendingFlight,recoveredSubmission.pendingFlight))&&
             (!recoveredSubmission.pendingWorkers||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
-              nativeRouteFrame.worldBoundary===null&&nativeRouteFrame.bindings.length===0&&
+              sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&
+              (recoveredSubmission.pendingWorkers.version===1?nativeRouteFrame.bindings.length===0:
+                !includesRecoveredWorkerClock(nativeRouteFrame.bindings,recoveredSubmission.pendingWorkers.idle.actorId))&&
               samePendingWorkerRecovery(active?.metadata.recoveredPendingWorkers,recoveredSubmission.pendingWorkers))&&
             (!recoveredSubmission.cropWaveId||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&
@@ -2847,9 +2853,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 !samePendingFlightRecovery({...source.pendingFlight,home:message.pendingHomeRequests[0],animal:message.pendingAnimalCrop},source.pendingFlight)))
                throw Error('Pending flight differs from the direct control baseline');
              if(source.pendingWorkers&&(source.pendingWorkers.at!==message.clock.committedThrough||
-                message.routes.length||message.pendingTaskRequests?.length!==1||message.pendingInitialIdleRequests?.length!==1||
-                !samePendingWorkerRecovery({...source.pendingWorkers,task:{...source.pendingWorkers.task,
-                  request:message.pendingTaskRequests[0]},idle:message.pendingInitialIdleRequests[0]},source.pendingWorkers)))
+                message.routes.length!==source.members.length||(message.pendingTaskRequests?.length??0)!==Number(!!source.pendingWorkers.task)||
+                message.pendingInitialIdleRequests?.length!==1||
+                !samePendingWorkerRecovery({...source.pendingWorkers,...(source.pendingWorkers.task?{task:{...source.pendingWorkers.task,
+                  request:message.pendingTaskRequests[0]}}:{}),idle:message.pendingInitialIdleRequests[0]},source.pendingWorkers)))
                throw Error('Pending workers differ from the direct control baseline');
              const strikeHome=source.members.length===2&&source.members[0].kind===18&&source.members[1].kind===27?source.members[0].proof:null;
              const movingCount=source.members.length-recoveryCycles.length-source.members.filter(member=>member.kind===27).length;
@@ -2857,7 +2864,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                profile:nativeWorkerRouteRecoveryProfile(kind),assignmentSequence:nativeRecoverySequence(proof),proof,
                ref:proof.reference,gateIds:nativeRecoveryGates(proof),
                install:routeControl.prepareRecoveredWorkerRoute(kind,proof,nativeWorldBoundary,
-                 {cohortSize:source.members.length,movingCount,sharedCut:grouped,ruin:source.ruin,pendingRuin:source.pendingRuin,
+                 {cohortSize:source.members.length+Number(source.pendingWorkers?.version===2),movingCount,sharedCut:grouped,ruin:source.ruin,pendingRuin:source.pendingRuin,
                    ordinaryWorkers:source.ordinaryWorkers===true,idleCyclePhase,strikeHome})
              }));
              recovered={holdId:q.holdId,consumerToken:q.consumerToken,grouped,members,at:message.clock.committedThrough,

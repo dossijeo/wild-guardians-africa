@@ -915,7 +915,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         if(count||strolls.length||farmCount||homes.length||!samePendingFlightRecovery(pendingFlight,nativeRestoredPendingFlight()))
           throw Error('Held flight requests changed before bootstrap');
       }else if(pendingWorkers){
-        if(count||strolls.length||farmCount||homes.length||!pendingWorkerRecoveryMatches(owningState,pendingWorkers))
+        const task=members[0]?.proof;
+        if(count!==members.length||strolls.length||farmCount||homes.length||!pendingWorkerRecoveryMatches(owningState,pendingWorkers)||
+           task&&(nativeStartedRoutes.length!==1||!nativeWorkerRouteRecoveryProfile(14).sameAttestation(nativeStartedRoutes[0],task)))
           throw Error('Held worker requests changed before bootstrap');
       }else if(encounter?.version===3){
         if(count||strolls.length||farmCount||homes.length||!sameRecoveredEncounter(encounter,nativeStationaryEncounterRecovery()))

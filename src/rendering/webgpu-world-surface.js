@@ -958,7 +958,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const unacquiredFlight=source.pendingFlight===undefined?null:copyPendingFlightRecovery(source.pendingFlight);
     if(unacquiredFlight&&(!grouped||members.length||!sameNativeWorldBoundary(boundary,unacquiredFlight.worldBoundary??null)))
       throw Error('Invalid pending flight world or route');
-    const pendingWorkers=source.pendingWorkers===undefined?null:copyNativeRecoveryGroup(source,boundary).pendingWorkers;
+    const pendingWorkers=source.pendingWorkers===undefined?null:copyNativeRecoveryGroup({...source,
+      members:members.map(({profile,execution})=>({kind:profile.kind,proof:execution.binding}))},boundary).pendingWorkers;
     const pendingWorkersCurrent=()=>!pendingWorkers||pendingWorkerRecoveryMatches(state,pendingWorkers);
     const {ruin,pendingRuin,encounter,cropWave}=source;
     const intermission=cropWave?.intermission===undefined?null:copyNativeRecoveryGroup(source,boundary).cropWave.intermission;
@@ -1240,7 +1241,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(retained)retainedCropWorld={worldBoundary:admitted,reference:retained.reference};
       if(encounter)recoveredFall={at,sequence,sample:encounter,current:fallCurrent,witness:null};
       if(unacquiredFlight)recoveredPendingFlight={sequence,proof:unacquiredFlight,current:unacquiredFlightCurrent};
-      if(pendingWorkers)recoveredPendingWorkers={proof:pendingWorkers,current:pendingWorkersCurrent};
+      if(pendingWorkers)recoveredPendingWorkers={boundary,proof:pendingWorkers,current:pendingWorkersCurrent};
       if(requiresStationaryCropWaveProof(cropWave))recoveredStationaryWave={sequence,boundary:admitted,proof:cropWave,current:waveCurrent,
         ...(stationaryRigs?{rigs:stationaryRigs,drawn:false}:{})};
       if(finishedRows)recoveredFinishedWave={at,worldBoundary:admitted,rows:finishedRows,rigs:finishedRigs,drawn:false};
@@ -1293,7 +1294,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    const flight=recoveredPendingFlight?.sequence===stream?.status().sequence&&recoveredPendingFlight?.current()&&
      sameNativeWorldBoundary(boundary,recoveredPendingFlight.proof.worldBoundary??null)?recoveredPendingFlight.proof:null;
    const waiting=recoveredPendingWorkers;
-   const pendingWorkers=!preparedNative&&boundary===null&&waiting?.current()?waiting.proof:null;
+   const pendingWorkers=!preparedNative&&waiting?.current()&&sameNativeWorldBoundary(boundary,waiting.boundary)?waiting.proof:null;
    const wave=recoveredStationaryWave;
    const stationaryWave=wave?.sequence===stream?.status().sequence&&wave?.current()&&(!wave.rigs||wave.drawn)&&
      sameNativeWorldBoundary(boundary,wave.boundary)?wave.proof:null;

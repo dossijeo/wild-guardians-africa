@@ -298,6 +298,20 @@ En Edge con NVIDIA Turing se destruyó el dispositivo con el READY del ticket 1 
 
 Pasaron 249 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. Se reutilizaron ambos binarios WASM.
 
+### Pérdida de Draw con Task14 adquirida e Idle20 pendiente
+
+El mismo guardado permite perder Draw después del primer envío de Task14, mientras el preparador retiene el READY de Idle20. En la preimagen el cierre del preparador falla la producción. El sustituto ahora reconstruye los recursos del corredor y de los motores que Task14 ya adquirió. La solicitud del compañero conserva su cuerpo, pose y fases hasta que obtiene un ticket nuevo.
+
+El control directo exige la asignación original, ambos motores y la solicitud Idle20 del otro cuerpo en la misma frontera. El primer envío y el fence deben acreditar el reloj relativo de Task14. Su uniforme de fase de reposo puede acompañarlo si pertenece exactamente a esa ruta. El contraste instrumentado en NVIDIA aisló ese uniforme como el operando que rechazaba el primer envío cuando solo se reconocía el reloj relativo.
+
+DetourCrowd vuelve a cotejar el corredor actual con el punto de origen de cada resultado diferido antes de adoptarlo. Aquí el corredor ya adquirido sigue en WASM y solo se vuelve a preparar el recurso de la solicitud pendiente. [DetourCrowd 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourCrowd/Source/DetourCrowd.cpp#L749-L792).
+
+En Edge con NVIDIA Turing, el Draw original presentó Task14 en el envío 16. Al destruir el dispositivo se canceló el READY 3 de Idle20. El envío 1 del sustituto conservó el ticket 2, el reloj relativo a edad cero, los dos motores a 10,50 s y la solicitud del cuerpo 2. La autoridad siguió retenida hasta confirmar ese envío. Idle20 adquirió el ticket 5 y el envío 4 presentó ambos trabajadores tras adquirir Idle21. Picking identificó a los dos. El envío 753 confirmó una sola entrega de 14 monedas a 30,95 s y ambos portones abiertos. El sustituto drenó sin errores de página. [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
+
+Pasaron 251 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. Otro control determinista avanzó dos subpasos antes de perder Draw con el mismo READY retenido. El sustituto conservó el ticket de Task14, escribió una edad de 0,099999994 s y acreditó el primer portón al 33,33 %. Idle20 recuperó su solicitud a continuación.
+
+El corte posterior sigue abierto. En el control determinista, Task14 e Idle20 ya estaban adquiridos, y se retuvo el READY 5 de Idle21. Al retirar Draw, la suspensión falló con `Native resource preparer closed` a los mismos 10,50 s. Este corte requiere recuperar también el permiso del cuerpo Idle20.
+
 ### Recarga fría durante Carry16 con dos portones
 
 En otro corte de la misma cosecha, el guardado se tomó durante Harvest15, a 19,40 s y con 0,30 s del clip ya consumidos. El primer envío en NVIDIA conservó el cuerpo 1 y esa fase. Su nuevo reloj relativo comenzó en cero. Picking seleccionó a `worker-900011` con el reloj retenido y ambos portones seguían abiertos. Carry16 presentó en el envío 162 los dos motores. Delivery17 registró una sola caja y un abono de 14 a 30,75 s. Draw drenó. Esta prueba recarga la acción desde disco con pasos controlados de 0,05 s. [Recibo de Harvest15 en NVIDIA](performance/native-desert-harvest15-cold-two-gates-20261129.json).

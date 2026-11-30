@@ -552,10 +552,22 @@ export function matchesRecoveredCropWaveFinishedBodies(rows,expected){
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
  if(value.pendingWorkers!==undefined){
-   if(value.version!==2||world!==null||!Array.isArray(value.members)||value.members.length||
+   if(value.version!==2||!Array.isArray(value.members)||
       Object.keys(value).some(key=>!['version','holdId','consumerToken','members','pendingWorkers','publicationSequence','worldBoundary','terrainManifest'].includes(key)))
-     throw Error('Pending workers require an unacquired world');
-   return {members:[],pendingWorkers:copyPendingWorkerRecovery(value.pendingWorkers)};
+     throw Error('Invalid pending worker group');
+   const pendingWorkers=copyPendingWorkerRecovery(value.pendingWorkers);
+   if(pendingWorkers.version===1){
+     if(world!==null||value.members.length)throw Error('Pending workers require an unacquired world');
+     return {members:[],pendingWorkers};
+   }
+   if(value.members.length!==1||value.members[0]?.kind!==14)throw Error('Pending Idle requires its acquired Task');
+   const proof=nativeWorkerRouteRecoveryProfile(14).copyAttestation(value.members[0].proof),ref=proof.reference;
+   const {idle,at,gates}=pendingWorkers;
+   if(!world||!sameNativeWorldBoundary(world,ref.worldBoundary)||idle.authorityEpoch!==world.authorityEpoch||
+      idle.nativeSession!==world.nativeSession||at<world.effectiveTime||at>=ref.endTime||
+      ref.actorId===idle.actorId||ref.bodyId===idle.bodyId||!proof.gateIds.length||
+      !proof.gateIds.every(id=>gates.some(gate=>gate.gateId===id)))throw Error('Pending Idle differs from the acquired Task cut');
+   return {members:[{kind:14,proof}],pendingWorkers};
  }
  if(value.gateMotion!==undefined){
    if(value.version!==2||!Array.isArray(value.members)||value.members.length!==1||value.members[0]?.kind!==26||

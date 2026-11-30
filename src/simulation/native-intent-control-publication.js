@@ -177,7 +177,8 @@ export function createNativeIntentControlPublication({port,session,observe,
            (recoveryBaseline.encounter?!sameRecoveredEncounter(draw.encounter,recoveryBaseline.encounter):draw.encounter!==undefined)||
            (pendingFlight?!samePendingFlightRecovery(draw.pendingFlight,pendingFlight)||
              !sameNativeWorldBoundary(draw.worldBoundary,pendingFlight.worldBoundary??null):draw.pendingFlight!==undefined)||
-           (pendingWorkers?!samePendingWorkerRecovery(draw.pendingWorkers,pendingWorkers)||draw.worldBoundary!==null:draw.pendingWorkers!==undefined)||
+           (pendingWorkers?!samePendingWorkerRecovery(draw.pendingWorkers,pendingWorkers)||
+             !sameNativeWorldBoundary(draw.worldBoundary,worldBoundary):draw.pendingWorkers!==undefined)||
            (guardianFall?!sameRecoveredGuardianFall(draw.guardianFall,guardianFall)||
              !sameNativeWorldBoundary(draw.worldBoundary,worldBoundary):draw.guardianFall!==undefined)||
            (cropWave?draw.cropWaveId!==cropWave.raidId||draw.elapsed!==cropWave.at||

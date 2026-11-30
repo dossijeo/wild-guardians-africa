@@ -261,7 +261,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   return execution?.arrived&&actorId==='animal-'+execution.actorId?execution.binding.reference.requestSequence:null;
  }
  function protectedIdleSuccessorSource(kind,actorId){
-  return kind==='idle-cycle'||kind==='idle-stroll'?recoverableIdleCycleSource(actorId):null;
+  return ['initial-idle-body','idle-cycle','idle-stroll'].includes(kind)?recoverableIdleCycleSource(actorId):null;
  }
  function protectedTaskStartSource(kind,actorId){
   if(kind!=='task-start')return null;

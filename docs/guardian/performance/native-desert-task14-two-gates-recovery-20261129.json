@@ -185,5 +185,77 @@
       "inputSha256": "08d03fae28f63c2ac9447e3536094a5656fa45263062acfb0b7a98fa296daece",
       "harnessSha256": "b285c70b29d11417c88d2f2270c673e819dc6c36db975ae8a0fe25b07d94f0cb"
     }
+  },
+  "coldAcquiredTaskIdleReadyLoss": {
+    "baseline": "37f63e2c92ab88a88874fc58657b5ea8fa6f496b",
+    "scope": "Same public Desert 983 checkpoint on Edge/NVIDIA Turing. Task14 is acquired and submitted with both motors. Original Draw is destroyed while the prepared Idle20 response is retained. The explicit native profile advances in 50 ms steps after recovering both workers.",
+    "baselineRejections": {
+      "authority": "Native resource preparer closed while Idle20 READY is held",
+      "graphicsBeforeOriginPhaseAdmission": "Replacement requires its bound worker clock at the loss cut"
+    },
+    "loss": {
+      "originalFrame": 16,
+      "idleRequestId": 2,
+      "cancelledReadyTicket": 3,
+      "holdId": 7,
+      "publicationFloor": 3,
+      "originalDrawDrained": true
+    },
+    "firstReplacement": {
+      "frame": 1,
+      "elapsed": 10.49999999999999,
+      "beforeActivation": true,
+      "retainedTaskTicket": 2,
+      "taskAge": 0,
+      "taskBody": 1,
+      "pendingIdleBody": 2,
+      "gateIds": [1000000, 1000001],
+      "gateSamples": [10.49999999999999, 10.49999999999999],
+      "openingsByGateId": [0.16666666666666313, 0]
+    },
+    "readmission": {
+      "idle20Ticket": 5,
+      "idle21Ticket": 7,
+      "firstJointFrame": 4,
+      "picked": ["worker-900011", "worker-1000004"]
+    },
+    "delivery": {
+      "event": "event-29213",
+      "at": 30.950000000000085,
+      "crate": "crate-1000006",
+      "frame": 753,
+      "ticket": 13,
+      "credit": { "n": "14", "d": "1" },
+      "count": 1,
+      "finalOpenings": [1, 1],
+      "replacementDrained": true,
+      "pageErrors": []
+    },
+    "nextCut": {
+      "scope": "After Task14 and Idle20 are acquired, with the first Idle21 READY retained. Deterministic authority and Draw.",
+      "at": 10.49999999999999,
+      "idleCycleReadyTicket": 5,
+      "result": "Native resource preparer closed",
+      "probeSha256": "a0ebbad5471ce1d9fd88891fb5aece8fd7bffa76878a82458ab598b1bb1ab5ba",
+      "logSha256": "5cf0d4d2f37b3c293254f7745e952a9be13162374b0003bdd205d3f67a39c675"
+    },
+    "advancedCut": {
+      "scope": "Same cut after two 50 ms steps, deterministic GPU queue.",
+      "elapsed": 10.599999999999987,
+      "taskAge": 0.09999999403953552,
+      "firstGateOpening": 0.33333333333332626,
+      "retainedTaskTicket": 2,
+      "logSha256": "b24e10136e9415f5519469805289c705c1a2328ea28573af370583467f738b10"
+    },
+    "regression": { "passed": 251, "failed": 0, "skipped": 0, "sha256": "3071417c645e3a6dc0424fe4625e83ac6aa4a1b26f76441eb78cdc25704ccc22" },
+    "productionBuild": { "modules": 760, "seconds": 55.94, "sha256": "6b7ea4d21dd1d4d689de1b1f45b3f9caa297b8646365cbb32d600b7e94ac9ab4" },
+    "evidence": {
+      "raw": "native-desert-task14-acquired-idle20-ready-loss-20261130-final-extended.json",
+      "rawSha256": "afc32e9a5d1b221343f4517a5ac797c808243e1f69d7e41f7ec2173f77b30db0",
+      "baselineProbeSha256": "7b0f3af6e9b258e0fadd2a0fa50c287b6ed0be45c76c179c9a25f5b0d391d8d8",
+      "originPhaseRejectionSha256": "a292afb90efd49eb29c859b8426d9e14fb422ffec8c654708e67eda7cc831f88",
+      "inputSha256": "08d03fae28f63c2ac9447e3536094a5656fa45263062acfb0b7a98fa296daece",
+      "harnessSha256": "f7757a0fdea18c546ff6ce21863900a5d83ad54bab5652f6dcbdae9eb497aae6"
+    }
   }
 }

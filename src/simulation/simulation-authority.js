@@ -1972,26 +1972,36 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function pendingWorkerRecovery(){
     if(!deferSavedTaskRoutes||game.raid||!civilShieldPhysicsAvailable()||game.workers.length!==2||
-       planner.nativeWorldResourceBoundary()!==null||session.core.wasm.spatial_body_count()!==2)return null;
-    const worker=game.workers.find(row=>row.nativeRouteAdmission==='pending-resources');
+       session.core.wasm.spatial_body_count()!==2)return null;
     const peer=game.workers.find(row=>row.nativeRouteAdmission==='pending-idle-resources');
-    if(!worker||!peer||!planner.nativePendingTaskHomeSource(game,worker)?.restoredHome)return null;
-    const request=planner.pendingTaskRoute(worker.id),idle=planner.nativeInitialIdleRequestReference(peer.id);
-    if(!request||!idle||nativeBodies.id(peer.id)!==idle.bodyId||
-       request.requestedAt!==game.elapsed||idle.requestedAt!==game.elapsed)return null;
+    const idle=peer&&planner.nativeInitialIdleRequestReference(peer.id);
+    if(!idle||nativeBodies.id(peer.id)!==idle.bodyId)return null;
     const gates=nativeGateOwners.map(gate=>planner.nativeGateMechanismPose(gate.id));
     if(gates.some(gate=>gate?.sampledAt!==game.elapsed))return null;
+    const at=game.elapsed,world=planner.nativeWorldResourceBoundary(),worker=game.workers.find(row=>row!==peer);
+    const gateSamples=gates.map(({gateId,opening})=>({gateId,opening})).sort((a,b)=>a.gateId-b.gateId);
+    if(world){
+      const execution=recoveryExecution({kind:14,actorId:worker.id});
+      if(!execution||!recoverableExecution(14,execution))return null;
+      const pendingWorkers=copyPendingWorkerRecovery({version:2,at,idle,gates:gateSamples});
+      try{copyNativeRecoveryGroup({version:2,pendingWorkers,members:[{kind:14,proof:execution.binding}]},world);}
+      catch{return null;}
+      return pendingWorkerRecoveryMatches(game,pendingWorkers)?{executions:[execution],pendingWorkers}:null;
+    }
+    if(!planner.nativePendingTaskHomeSource(game,worker)?.restoredHome)return null;
+    const request=planner.pendingTaskRoute(worker.id);
+    if(!request||request.requestedAt!==at||idle.requestedAt!==at)return null;
     const {x,z,heading:yaw,runPhase,walkPhase,carryPhase,runRemaining}=worker;
-    const proof=copyPendingWorkerRecovery({version:1,at:game.elapsed,idle,
+    const pendingWorkers=copyPendingWorkerRecovery({version:1,at,idle,
       task:{request:{...request,kind:'native-task-route-request-reference'},bodyId:nativeBodies.id(worker.id),
         pose:{x,z,yaw,runPhase,walkPhase,carryPhase,runRemaining}},
-      gates:gates.map(({gateId,opening})=>({gateId,opening})).sort((a,b)=>a.gateId-b.gateId)});
-    return pendingWorkerRecoveryMatches(game,proof)?proof:null;
+      gates:gateSamples});
+    return pendingWorkerRecoveryMatches(game,pendingWorkers)?{executions:[],pendingWorkers}:null;
   }
   function recoverableTaskStartSource(actorId){
     const stopped=exactStoppedTaskRecovery(actorId);
     if(stopped)return stopped;
-    const pending=pendingWorkerRecovery()?.task;
+    const pending=pendingWorkerRecovery()?.pendingWorkers.task;
     return pending&&actorId==='worker-'+pending.request.actorId?pending:null;
   }
   function ordinaryWorkerRecovery(){
@@ -2016,6 +2026,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return {members,executions,...(refuge?{refuge}:{})};
   }
   function recoverableOrdinaryIdleSource(actorId){
+    const pending=pendingWorkerRecovery()?.pendingWorkers.idle;
+    if(pending&&actorId==='worker-'+pending.actorId)return JSON.stringify(pending);
     const group=ordinaryWorkerRecovery();
     const cycle=group?.executions[group.members.findIndex(member=>member.kind===21&&'worker-'+member.actorId===actorId)];
     if(cycle?.finished)return JSON.stringify(cycle.binding);
@@ -2207,7 +2219,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
     if(nativeWorkerLifecycle&&civilShieldPhysicsAvailable()&&planner.nativeOrdinaryRefugeRecovery())
       return {version:2,refuge:true,members:[]};
-    if(pendingWorkerRecovery())return {version:2,pendingWorkers:true,members:[]};
+    const pendingWorkers=pendingWorkerRecovery();
+    if(pendingWorkers)return {version:2,pendingWorkers:true,members:pendingWorkers.executions.map(({actorId})=>({kind:14,actorId}))};
     const ordinary=ordinaryWorkerRecovery();
     if(ordinary)return {version:2,members:ordinary.members,...(ordinary.refuge?{refuge:true}:{})};
     if(game.workers.length!==1)return null;
@@ -2271,8 +2284,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return pendingFlight&&route.members.length===0?{executions:[],pendingFlight}:null;
     }
     if(route.pendingWorkers){
-      const pendingWorkers=pendingWorkerRecovery();
-      return pendingWorkers&&route.members.length===0?{executions:[],pendingWorkers}:null;
+      const pending=pendingWorkerRecovery();
+      return pending&&pending.executions.length===route.members.length&&
+        pending.executions.every(({actorId},i)=>route.members[i].kind===14&&route.members[i].actorId===actorId)?pending:null;
     }
     if(route.encounter==='stationary'){
       const encounter=planner.nativeStationaryEncounterRecovery();
@@ -2566,7 +2580,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            !sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary()))||
          route.pendingFlight&&(!samePendingFlightRecovery(draw.pendingFlight,live.pendingFlight)||
            !sameNativeWorldBoundary(draw.worldBoundary,live.pendingFlight.worldBoundary??null))||
-         route.pendingWorkers&&(!samePendingWorkerRecovery(draw.pendingWorkers,live.pendingWorkers)||draw.worldBoundary!==null)||
+         route.pendingWorkers&&(!samePendingWorkerRecovery(draw.pendingWorkers,live.pendingWorkers)||
+           !sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary()))||
          route.refuge&&(!routes.length||nativeOrdinaryRecoveryKinds(routes.map(({kind})=>kind),true))&&
            !sameNativeHomeArrivalAttestation(draw.refuge,live.refuge)||
          ruinRefuge&&(!sameNativeHomeArrivalAttestation(draw.refuge,ruinRefuge)||
@@ -3129,9 +3144,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return publishResult();
     function publishResult(){
      admitPendingNativeBirths();
-     // Publish an acquired Task at a paused boundary. A sample that already
-     // describes the actor's old state must remain paired with that state.
-     if(game.pauses.length&&!worldMotionTrace&&!motionTrace&&game.workers.some(worker=>worker.nativeRouteAdmission==='pending-resources'&&
+     // Publish the acquired Task at a paused or cold-load boundary. A motion
+     // sample already describing the preceding state must stay paired with it.
+     const coldTaskWithIdlePeer=command.kind==='snapshot'&&deferSavedTaskRoutes&&game.workers.length===2&&
+       game.workers.some(worker=>worker.nativeRouteAdmission==='pending-idle-resources');
+     if((game.pauses.length||coldTaskWithIdlePeer)&&!worldMotionTrace&&!motionTrace&&game.workers.some(worker=>worker.nativeRouteAdmission==='pending-resources'&&
         planner.nativeTaskExecution(worker.id)?.executedThrough===game.elapsed))planner.reconcileWorkerRoutes(game,{navVersion:nav.version});
      if(command.kind==='pause'||command.kind==='resume'){
       const clock=planner.nativeCausalClock(),paused=game.pauses.length>0||!!game.result;
