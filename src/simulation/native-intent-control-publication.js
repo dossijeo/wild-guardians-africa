@@ -1,6 +1,6 @@
 import {copyNativeShieldCropExpiry,sameNativeShieldCropExpiry} from '../world/native-shield-world.js';
 import {centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
-import {copyNativeIdleCycleRecoveryPhase,copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,MAX_RECOVERED_IDLE_BODIES,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery} from '../world/native-worker-route-recovery.js';
+import {copyNativeIdleCycleRecoveryPhase,copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,MAX_RECOVERED_WORKERS,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery} from '../world/native-worker-route-recovery.js';
 import {sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
 import {samePendingWorkerRecovery} from '../world/native-pending-worker-recovery.js';
 import {copyNativeBarrierAdditionReference,sameNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation} from '../world/native-barrier-addition.js';
@@ -120,7 +120,7 @@ export function createNativeIntentControlPublication({port,session,observe,
       }
       let idleCyclePhases;
       if(data.idleCyclePhases!==undefined)try{
-        if(!Array.isArray(data.idleCyclePhases)||data.idleCyclePhases.length>MAX_RECOVERED_IDLE_BODIES||!Number.isSafeInteger(data.sequence)||data.sequence>sentSequence)
+        if(!Array.isArray(data.idleCyclePhases)||data.idleCyclePhases.length>MAX_RECOVERED_WORKERS||!Number.isSafeInteger(data.sequence)||data.sequence>sentSequence)
           throw Error('Invalid retired Idle cycles');
         idleCyclePhases=Object.freeze(data.idleCyclePhases.map(copyNativeIdleCycleRecoveryPhase));
         const actors=new Set(),bodies=new Set();

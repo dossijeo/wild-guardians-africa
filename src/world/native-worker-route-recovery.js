@@ -322,15 +322,13 @@ function copyNativeRecoveredGateMotion(value,world,proof){
 
 export const nativeRecoverySequence=proof=>proof.bodySequence??proof.cycleSequence??proof.actionSequence??proof.settlementSequence??proof.revokedSequence??proof.assignmentSequence;
 export const nativeRecoveryGates=proof=>proof.gateIds??[];
-export const MAX_RECOVERED_IDLE_BODIES=32768;
+export const MAX_RECOVERED_WORKERS=32768;
 export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false){
- const [first,second]=kinds;
+ const [first]=kinds;
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
- const stationaryIdle=kind=>kind===20||kind===21;
- if(kinds.length===1)return stationaryIdle(first);
- if(kinds.length===2&&([14,16].includes(first)&&stationaryIdle(second)||first===18&&[21,22].includes(second)))return true;
- if(!kinds.length||kinds.length>MAX_RECOVERED_IDLE_BODIES)return false;
- for(const kind of kinds)if(!stationaryIdle(kind)&&kind!==22)return false;
+ if(kinds.length===1)return first===20||first===21;
+ if(!kinds.length||kinds.length>MAX_RECOVERED_WORKERS)return false;
+ for(const kind of kinds)if(![14,16,18,20,21,22,23].includes(kind))return false;
  return true;
 }
 
@@ -691,8 +689,10 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  const refs=members.map(member=>member.proof.reference);
  const strike=!ordinaryWorkers&&members[1].kind===27;
  const retreat=!ordinaryWorkers&&refs[1].purpose==='retreat';
- // The moving member owns the motors at its own acquired boundary.
- if((ordinaryWorkers?members.some(({kind,proof})=>(nativeRecoveryGates(proof).length&&(![14,16,18].includes(kind)||!!refuge))||kind===18&&
+ // Each moving member must own distinct motors at its own acquired boundary.
+ const civilianMotors=ordinaryWorkers?members.flatMap(({proof})=>nativeRecoveryGates(proof)):[];
+ if((ordinaryWorkers?new Set(civilianMotors).size!==civilianMotors.length||
+    members.some(({kind,proof})=>(nativeRecoveryGates(proof).length&&(![14,16,18,23].includes(kind)||!!refuge))||kind===18&&
     (proof.reference.sourceRequest?.raidSpawnSequence||proof.reference.sourceRequest?.recoveryHit)):
     !refs[0].sourceRequest?.raidSpawnSequence)||
     strike&&(refs[1].purpose!=='center'||refs[1].restore&&refs[1].restore.requestedAt!==refs[0].sourceRequest?.requestedAt)||

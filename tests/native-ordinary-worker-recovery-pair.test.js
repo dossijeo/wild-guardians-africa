@@ -197,7 +197,11 @@ for(const loss of ['stroll','cycle','preparer first','hold first','acquired succ
  }
 });
 
-for(const strolls of [0,1,2])test(`terminal Draw recovery requires all three paid Idle bodies with ${strolls} in Idle22`,async()=>{
+const paidCases=[
+ ...[0,1,2].map(strolls=>({strolls,label:`all three paid Idle bodies with ${strolls} in Idle22`})),
+ {label:'three paid workers in Idle22, Farm23 and Task14',roles:['native-idle-stroll','native-farm-arrival','native-task']}
+];
+for(const {strolls,label,roles} of paidCases)test(`terminal Draw recovery requires ${label}`,async()=>{
  const opening=await createSpatialCampaignOpening({seed:714});
  const {state,nav,loaded}=opening;
  const chunkKeys=[...loaded.keys()];
@@ -228,13 +232,15 @@ for(const strolls of [0,1,2])test(`terminal Draw recovery requires all three pai
    await f.present();
    const cut=f.snapshot();
    const acquired=new Set(f.records.filter(row=>row.kind==='idle-cycle'&&row.committed).map(row=>row.resources.nativeIdleCycle.actorId));
-   if(cut.workers.filter(w=>w.nativeRouteAdmission==='native-idle-stroll').length===strolls&&
+   if(roles?cut.workers.map(w=>w.nativeRouteAdmission).join()===roles.join():
+      cut.workers.filter(w=>w.nativeRouteAdmission==='native-idle-stroll').length===strolls&&
       cut.workers.filter(w=>w.nativeRouteAdmission==='native-idle'&&w.idleState&&acquired.has(Number(w.id.slice(7)))).length===3-strolls){
     frozen=cut;break;
    }
   }
-  assert(frozen,'Three paid workers must reach the requested acquired Idle programs together');
-  const expected=frozen.workers.map((worker,i)=>({kind:worker.nativeRouteAdmission==='native-idle-stroll'?22:21,actorId:actorIds[i]}));
+  assert(frozen,'Three paid workers must acquire the requested programs together');
+  const expected=roles?[{kind:23,actorId:actorIds[1]},{kind:14,actorId:actorIds[2]},{kind:22,actorId:actorIds[0]}]:
+   frozen.workers.map((worker,i)=>({kind:worker.nativeRouteAdmission==='native-idle-stroll'?22:21,actorId:actorIds[i]}));
   const holding=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
   f.gpu.device.destroy();f.retireResourceEndpoint();
   const hold=await holding;
@@ -243,28 +249,37 @@ for(const strolls of [0,1,2])test(`terminal Draw recovery requires all three pai
   assert(retirement.terminal&&retirement.callbacksSettled);
   const route=await f.authority.terminalWorkerRoute();
   assert.deepEqual(route?.members,expected);
-  if(!strolls)assert(route.idleCyclePhases?.some(phase=>phase.actorId===actorIds[2]));
-  replacement=await drawFixture({capabilities:{nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1,nativeIdleStrollVersion:1}},
+  if(strolls===0)assert(route.idleCyclePhases?.some(phase=>phase.actorId===actorIds[2]));
+  replacement=await drawFixture({capabilities:{nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1,nativeIdleStrollVersion:1,
+   nativeFarmArrivalVersion:1,nativeTaskStartVersion:1,nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,
+   nativeInitialIdleBodyVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
   const references=source.members.map(({execution})=>execution.binding.reference);
-  assert.deepEqual(references.map(ref=>ref.actorId),actorIds);
+  assert.deepEqual(references.map(ref=>ref.actorId),expected.map(row=>row.actorId));
   assert.equal(new Set(references.map(ref=>ref.bodyId)).size,3);
   assert.deepEqual(source.idleCyclePhases,route.idleCyclePhases);
   for(const [i,{execution,resources}] of source.members.entries()){
-   const worker=frozen.workers[i],pose=resources.kind===22?execution.pose??execution:nativeIdleCycleBodyState(references[i].sourceBody).pose;
+   const worker=frozen.workers.find(row=>row.id==='worker-'+execution.actorId);
+   const pose=resources.kind===21?nativeIdleCycleBodyState(references[i].sourceBody).pose:execution.pose??execution;
    assert.deepEqual([worker.x,worker.z,worker.heading,worker.walkPhase,worker.carryPhase,worker.runPhase],
     [pose.x,pose.z,pose.yaw,pose.walkPhase,pose.carryPhase,pose.runPhase]);
    if(resources.kind===21)assert.deepEqual(execution.idleState,worker.idleState);
    else assert.deepEqual(resources.presentation.worldBoundary,source.worldBoundary);
   }
-  await validateIdleRecoveryClient(source);
+  await validateCivilRecoveryClient(source);
+  if(roles){
+   const claimingSameGate=source.members.map(({resources,execution})=>({kind:resources.kind,
+    proof:resources.kind===22?execution.binding:{...execution.binding,gateIds:[99999]}}));
+   assert.throws(()=>copyNativeRecoveryGroup({version:2,members:claimingSameGate},source.worldBoundary),/distinct current assignments/);
+  }
   const {client,host,pipeline,gpu}=replacement,at=frozen.elapsed,period=3.8;
   const metadata={nativeWorldBoundary:source.worldBoundary,clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
   function group(ref,kind,withPhase){
    const buffer=client.device.createBuffer({size:16,usage:72}),epoch=ref.worldBoundary.effectiveTime;
    client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
-   const route=kind===22?{nativeStroll:ref,resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)}:{nativeIdleCycle:ref};
+   const field=nativeWorkerRouteRecoveryProfile(kind).clockField;
+   const route={[field]:ref,...(kind===21?{}:{resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)})};
    client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,...route});
    if(withPhase)client.registerClockBinding(buffer,{byteOffset:4,semantic:'idle-offset',epoch,period,nativeIdleCycle:ref});
    return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
@@ -289,11 +304,12 @@ for(const strolls of [0,1,2])test(`terminal Draw recovery requires all three pai
   assert.equal(witness.elapsed,at);
   const pick=captureNativeRoutePickFrame(host.inspect());
   for(const [i,ref] of references.entries()){
-   const row=witness.members[i],phase=route.idleCyclePhases?.find(item=>item.actorId===ref.actorId),walking=expected[i].kind===22;
-   assert.deepEqual(row[walking?'nativeStroll':'nativeIdleCycle'],ref);
-   assert.equal(row.relativeTime,floorFloat32(at-ref.worldBoundary.effectiveTime));
-   assert.equal(pick[walking?'getStrollElapsed':'getIdleCycleElapsed'](ref),row.relativeTime);
-   assert.equal(pick[walking?'getStrollExecutionTime':'getIdleCycleExecutionTime'](ref),ref.worldBoundary.effectiveTime+row.relativeTime);
+   const row=witness.members[i],phase=route.idleCyclePhases?.find(item=>item.actorId===ref.actorId),kind=expected[i].kind;
+   const epoch=ref.worldBoundary.effectiveTime;
+   const getter={14:'getStartExecutionTime',21:'getIdleCycleExecutionTime',22:'getStrollExecutionTime',23:'getFarmArrivalExecutionTime'}[kind];
+   assert.deepEqual(row[nativeWorkerRouteRecoveryProfile(kind).clockField],ref);
+   assert.equal(row.relativeTime,floorFloat32(at-epoch));
+   assert.equal(pick[getter](ref,epoch),epoch+row.relativeTime);
    if(phase)assert.equal(pick.getIdleCyclePhaseOffset(ref,period),nativeIdleCyclePhaseOffset({elapsed:at,
     executionEpoch:ref.worldBoundary.effectiveTime,relativeTime:row.relativeTime,duration:ref.duration,period,phaseDelay:phase.phaseDelay}));
   }
@@ -306,7 +322,20 @@ for(const strolls of [0,1,2])test(`terminal Draw recovery requires all three pai
   assert.deepEqual(resumed.ledger,frozen.ledger);
   for(const [i,worker] of resumed.workers.entries()){
    const before=frozen.workers[i],moved=worker.x!==before.x||worker.z!==before.z;
-   assert.equal(moved,expected[i].kind===22);
+   assert.equal(moved,before.nativeRouteAdmission!=='native-idle');
+  }
+  if(roles){
+   let completed=resumed;
+   for(let i=0;i<800&&!completed.events.some(event=>event.type==='WaterSatisfied');i++){
+    const report=await f.command({kind:'advance',seconds:.025,steps:6,nightFastForward:false});
+    for(const key of report.residency?.missing??[])f.command({kind:'addChunk',key});
+    await f.present();
+    completed=f.snapshot();
+   }
+   const watering=completed.events.filter(event=>event.type==='WaterSatisfied');
+   assert.deepEqual(watering.map(event=>[event.workerId,event.targetId]),[[workerIds[2],'plant-3']]);
+   assert.equal(completed.plants.find(plant=>plant.id==='plant-3').water[0].status,'manual');
+   assert.deepEqual(completed.ledger,frozen.ledger);
   }
   assert.deepEqual(f.faults,[]);
  }finally{
@@ -314,17 +343,17 @@ for(const strolls of [0,1,2])test(`terminal Draw recovery requires all three pai
  }
 });
 
-async function validateIdleRecoveryClient(source){
+async function validateCivilRecoveryClient(source){
  const {holdId,worldBoundary}=source;
- const stalePresentation=source.members.find(({resources})=>resources.kind===22&&
+ const stalePresentation=source.members.find(({resources})=>[22,23].includes(resources.kind)&&
   !sameNativeWorldBoundary(resources.worldBoundary,worldBoundary));
  const staleMembers=stalePresentation&&source.members.map(member=>member!==stalePresentation?member:{...member,
   resources:{...member.resources,presentation:{...member.resources.presentation,worldBoundary:member.resources.worldBoundary}}});
  for(const {members,error} of [
   {members:source.members},
   {members:[source.members[0],source.members[0],source.members[2]],error:/distinct current assignments|retired phase/},
-  {members:[...source.members.slice(0,2),{resources:{kind:18}}],error:/Invalid replacement world cut/},
-  ...(staleMembers?[{members:staleMembers,error:/Idle stroll resource association mismatch/}]:[]),
+  {members:[...source.members.slice(0,2),{resources:{kind:15}}],error:/Invalid replacement world cut/},
+  ...(staleMembers?[{members:staleMembers,error:/resource association mismatch/}]:[]),
  ]){
   const worker={postMessage(){},terminate(){}};
   const receive=data=>worker.onmessage({data:{session:'stationary-recovery',...data}});

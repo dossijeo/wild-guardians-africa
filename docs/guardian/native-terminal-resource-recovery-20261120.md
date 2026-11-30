@@ -240,7 +240,17 @@ El control de CPU rechaza la omisión de cualquiera de los tres relojes, una ide
 
 En Edge con NVIDIA Turing se recargó el checkpoint público con `wildEngineWorldVersion` 1 y se avanzó en pasos controlados de 50 ms. Al destruir el dispositivo, el cuadro 1 del sustituto presentó los tres cuerpos a los 82,45 s con los tickets originales 2, 4 y 8. Picking seleccionó a los tres antes de activar la partida, tras centrar la cámara para incluir al trabajador que quedaba fuera de la vista inicial. El siguiente dibujo ordinario acreditó los mismos programas. A los 82,60 s habían avanzado los dos trabajadores en Idle22, el tercero conservaba su posición y el saldo seguía en 450. Draw drenó. [Recibo](performance/native-savanna-idle22-cohort-terminal-20261201.json).
 
-En el corte civil de los 34,35 s de la misma apertura, con Idle22, Farm23 y Task14 simultáneos, el descriptor sigue vacío tras el drenaje. A6-07 sigue abierto.
+## Reemplazo de tres rutas civiles antes de regar
+
+A los 34,35 s de la misma apertura, el Draw anterior drenaba con Idle22, Farm23 y Task14 adquiridos y la autoridad devolvía un descriptor vacío. La recuperación reúne ahora las rutas civiles vigentes con sus cuerpos y secuencias exactos. El sustituto reconstruye las tablas de ruta del mundo retenido y conserva cada ticket de adquisición. El contrato rechaza que dos rutas reclamen el mismo motor de portón.
+
+El control con Game, WASM y ambos puertos rechaza la omisión de cualquiera de los tres relojes, una prueba de Farm marcada con el corte anterior y el fence mientras el primer cuadro espera RAF. Después del envío, los tres trabajadores avanzan desde sus poses retenidas. La tarea original termina con un solo riego de `plant-3` y el saldo queda intacto.
+
+Pasaron 395 pruebas dirigidas, contando la repetición de la suite Farm23 con el oráculo corregido, y el build de WebGPU Worker. Ocho casos reproducían en la preimagen una expectativa de rumbo anterior al contrato de edad cero. El control coteja ahora el rumbo guardado en el origen y el rumbo del tramo nativo a edad positiva.
+
+En Edge con NVIDIA Turing se recargó el checkpoint público con `wildEngineWorldVersion` 1. Al destruir el dispositivo, el cuadro 1 del sustituto presentó Idle22, Farm23 y Task14 a los 34,60 s, con los tickets 2, 4 y 6. El encuadre amplio permitió seleccionar a los tres cuerpos antes de reanudar. El dibujo ordinario siguiente conservó los tres programas. `worker-10` regó `plant-3` una sola vez a los 86,35 s. Se conservó el saldo de 450 y Draw drenó. El arnés avanzó con entradas de 50 ms hasta reanudar y de 150 ms hasta el riego. [Recibo](performance/native-savanna-farm23-task14-idle22-terminal-20261201.json).
+
+En el corte de los 73,95 s, después de que Task14 cede a Action15 y con Farm23 e Idle21 todavía vigentes, la pérdida aún devuelve un descriptor vacío. A6-07 sigue abierto.
 
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 

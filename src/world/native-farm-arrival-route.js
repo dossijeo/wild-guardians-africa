@@ -101,10 +101,17 @@ export function nativeFarmArrivalRoutePresentationMatches(prepared,actual,value)
  const b=copyNativeFarmArrivalRouteAttestation(value),r=b.reference,route=actual?.nativeRoute;
  return sameNativeFarmArrivalRouteReference(b.preparedReference,prepared.nativeFarmArrival)&&route?.actorId===r.actorId&&route.assignmentSequence===b.assignmentSequence&&sameHandle(route.routeHandle,r.expectedRouteHandle)&&actual.startTime===r.worldBoundary.effectiveTime&&actual.endTime===r.endTime&&sourceSamplesMatch(actual.rows,r)&&nativeMotionPresentationMatches(prepared,actual,b.gateIds);
 }
-export function copyNativeFarmArrivalRouteResources(value){
+export function copyNativeFarmArrivalRouteResources(value,cut=null){
  if(value?.version!==1||value.kind!==23||value.phase!=='committed'||!only(value,['version','kind','phase','worldBoundary','nativeRoute','nativeFarmArrivalBinding','presentation']))throw TypeError('Invalid native farm arrival resources');
  const worldBoundary=copyNativeWorldBoundary(value.worldBoundary),nativeRoute=copyNativeRouteReference(value.nativeRoute),nativeFarmArrivalBinding=copyNativeFarmArrivalRouteAttestation(value.nativeFarmArrivalBinding),presentation=copyNativeRoutePresentation(value.presentation),r=nativeFarmArrivalBinding.reference;
- if(!sameNativeWorldBoundary(worldBoundary,r.worldBoundary)||!sameNativeWorldBoundary(presentation.worldBoundary,worldBoundary)||nativeRoute.actorId!==r.actorId||nativeRoute.assignmentSequence!==nativeFarmArrivalBinding.assignmentSequence||!sameHandle(nativeRoute.routeHandle,r.expectedRouteHandle)||JSON.stringify(presentation.nativeRoute)!==JSON.stringify(nativeRoute)||presentation.startTime!==r.worldBoundary.effectiveTime||presentation.endTime!==r.endTime||presentation.profile!==r.sourceRequest.profile||presentation.radius!==r.sourceRequest.pose.radius||presentation.motionMode!=='worker'||presentation.motionFlags!==r.motionFlags||!sourceSamplesMatch(presentation.rows,r)||presentation.gates.length!==nativeFarmArrivalBinding.gateIds.length||presentation.gates.some(g=>!nativeFarmArrivalBinding.gateIds.includes(g.gateId)))throw TypeError('Native farm arrival resource association mismatch');
+ if(!sameNativeWorldBoundary(worldBoundary,r.worldBoundary)||!sameNativeWorldBoundary(presentation.worldBoundary,cut??worldBoundary)||
+    nativeRoute.actorId!==r.actorId||nativeRoute.assignmentSequence!==nativeFarmArrivalBinding.assignmentSequence||
+    !sameHandle(nativeRoute.routeHandle,r.expectedRouteHandle)||JSON.stringify(presentation.nativeRoute)!==JSON.stringify(nativeRoute)||
+    presentation.startTime!==r.worldBoundary.effectiveTime||presentation.endTime!==r.endTime||
+    presentation.profile!==r.sourceRequest.profile||presentation.radius!==r.sourceRequest.pose.radius||
+    presentation.motionMode!=='worker'||presentation.motionFlags!==r.motionFlags||!sourceSamplesMatch(presentation.rows,r)||
+    presentation.gates.length!==nativeFarmArrivalBinding.gateIds.length||presentation.gates.some(g=>!nativeFarmArrivalBinding.gateIds.includes(g.gateId)))
+  throw TypeError('Native farm arrival resource association mismatch');
  return Object.freeze({version:1,kind:23,phase:'committed',worldBoundary,nativeRoute,nativeFarmArrivalBinding,presentation});
 }
 

@@ -1984,6 +1984,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   envío del sustituto, el picking retenido, la continuación de ambos corredores
   y el drenaje. El control de CPU cubre también un Idle22 y dos Idle21.
   [Recibo](performance/native-savanna-idle22-cohort-terminal-20261201.json).
+  Con Idle22, Farm23 y Task14 adquiridos, NVIDIA confirmó los tres
+  tickets, el picking retenido, la reanudación, un solo riego y drenaje.
+  El contrato rechaza dos rutas que reclaman el mismo motor.
+  [Recibo](performance/native-savanna-farm23-task14-idle22-terminal-20261201.json).
   En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,

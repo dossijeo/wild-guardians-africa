@@ -2040,7 +2040,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const shelteredId=refuge?'worker-'+refuge.reference.actorId:null;
     const workers=game.workers.filter(worker=>worker.id!==shelteredId)
       .map(({id,nativeRouteAdmission})=>({id,kind:nativeRouteAdmission==='native-task'?14:nativeRouteAdmission==='native-delivery'?16:
-        nativeRouteAdmission==='native-home'?18:nativeRouteAdmission==='native-idle'?(planner.nativeInitialIdleBodyState(id)?20:21):nativeRouteAdmission==='native-idle-stroll'?22:null}))
+        nativeRouteAdmission==='native-home'?18:nativeRouteAdmission==='native-farm-arrival'?23:
+        nativeRouteAdmission==='native-idle'?(planner.nativeInitialIdleBodyState(id)?20:21):nativeRouteAdmission==='native-idle-stroll'?22:null}))
       .sort((a,b)=>Number([20,21,22].includes(a.kind))-Number([20,21,22].includes(b.kind)));
     const kinds=workers.map(({kind})=>kind);
     if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge))return null;
