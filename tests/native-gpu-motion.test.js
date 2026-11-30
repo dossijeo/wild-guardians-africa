@@ -50,6 +50,37 @@ test('full route lookup packs more than 256 height intervals without truncation 
  const f=fixture();try{const points=Array.from({length:130},(_,i)=>f.point(i%2?5:-5,0)),origin=f.point(-6,0),end=points.at(-1),ptr=f.w.nav_intent_attack_route_input_ptr(points.length);new Float32Array(f.w.memory.buffer,ptr,points.length*2).set(points.flatMap(p=>[p.x,p.z]));assert.equal(f.w.nav_intent_restore_home(900011,origin.x,origin.z,end.x,end.z,points.length),1);const raw=f.bridge.intentChanges().at(-1).routeHandle,prepared=f.bridge.prepareNativeRouteMotion(raw,{radius:.28}),packet=f.bridge.captureNativeRoutePresentation(prepared.routeHandle),support=f.terrain.prepareNativeRoute(packet,{terrainManifest:f.manifest}),table=prepareNativeRouteGpuTable(support);assert(table.count>256);assert.equal(table.count,support.actor.segments.length+1);assert.equal(table.width,256*5);assert(table.height<256);assert.equal(table.data[(table.count-1)*gpuWidth],floorFloat32(packet.endTime-packet.startTime));for(let i=0;i<table.count-1;i++)assert.equal(table.data[i*gpuWidth],ceilFloat32(support.actor.segments[i].t0-packet.startTime));const final=sampleNativeRouteGpuTable(table,nativeClockResourceEnd(packet.startTime,packet.endTime));assert.equal(final.arrived,1);assert.equal(final.currentSpeed,0);assert.equal(final.firstRemainingPoint,points.length);for(let i=0;i<30;i++){const at=packet.startTime+(packet.endTime-packet.startTime)*i/29,actual=sampleNativeRouteGpuTable(table,at),expected=f.bridge.sampleNativeRoute(prepared.routeHandle,at);assert(Math.abs(actual.x-expected.x)<.002);assert(Math.abs(actual.z-expected.z)<.00001);}}finally{f.close();}
 });
 
+test('a terminal terrain crossing within one Float32 clock step keeps the exact endpoint',()=>{
+ const f=fixture();
+ try{
+  const origin=f.point(-6,0),edge=Math.ceil(f.point(0,0).x);
+  const neighbor=new Float32Array([edge]),bits=new Uint32Array(neighbor.buffer);
+  bits[0]+=edge>0?-1:1;
+  const end={x:neighbor[0],z:origin.z};
+  const points=[...Array.from({length:130},(_,i)=>f.point(i%2?5:-5,0)),end];
+  const ptr=f.w.nav_intent_attack_route_input_ptr(points.length);
+  new Float32Array(f.w.memory.buffer,ptr,points.length*2).set(points.flatMap(p=>[p.x,p.z]));
+  assert.equal(f.w.nav_intent_restore_home(900011,origin.x,origin.z,end.x,end.z,points.length),1);
+  const raw=f.bridge.intentChanges().at(-1).routeHandle;
+  const prepared=f.bridge.prepareNativeRouteMotion(raw,{radius:.28});
+  const packet=f.bridge.captureNativeRoutePresentation(prepared.routeHandle);
+  const support=f.terrain.prepareNativeRoute(packet,{terrainManifest:f.manifest});
+  const last=support.actor.segments.at(-1),duration=floorFloat32(packet.endTime-packet.startTime);
+  assert.equal(last.x0,edge);
+  assert.equal(last.x1,end.x);
+  assert(ceilFloat32(last.t0-packet.startTime)>duration);
+
+  const table=prepareNativeRouteGpuTable(support);
+  assert.equal(table.count,support.actor.segments.length+1);
+  assert.equal(table.data[(table.count-2)*gpuWidth],duration);
+  assert.equal(table.data[(table.count-1)*gpuWidth],duration);
+  assert.equal(sampleNativeRouteGpuTable(table,packet.endTime).arrived,0);
+  const pose=sampleNativeRouteGpuTable(table,nativeClockResourceEnd(packet.startTime,packet.endTime));
+  assert.deepEqual([pose.arrived,pose.currentSpeed,pose.x,pose.y,pose.z],
+   [1,0,end.x,Math.fround(support.actor.endHeight),Math.fround(end.z)]);
+ }finally{f.close();}
+});
+
 test('native and historical paths share exclusive material ownership and restore the original graph',()=>{
  const f=fixture(),material=new MeshBasicNodeMaterial(),historical=createConfirmedGpuMotion({actorId:'other',clock:uniform(0)});try{const native=createNativeGpuMotion({actorId:'worker-900011',support:f.support}),previous=material.positionNode;try{native.bind(material);assert.throws(()=>historical.bind(material),/already owned/);native.unbind(material);assert.equal(material.positionNode,previous);historical.bind(material);assert.throws(()=>native.bind(material),/already owned/);historical.unbind(material);native.bind(material);native.dispose();assert.equal(material.positionNode,previous);assert.throws(()=>native.bind(material),/disposed/);}finally{native.dispose();}}finally{historical.dispose();material.dispose();f.close();}
 });

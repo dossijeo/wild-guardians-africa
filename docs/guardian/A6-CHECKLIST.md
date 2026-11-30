@@ -1813,6 +1813,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
 - [ ] **A6-08 — Personajes con planes completos en GPU.** Posición, orientación,
   altura y animación autorizadas, admisión segura tras esperas de recursos y sin
   publicaciones periódicas de posición JS necesarias para locomoción.
+  Si un último corte de terreno redondea por encima de la duración Float32,
+  la tabla conserva las dos filas a la edad terminal. El margen de reloj
+  mantiene la llegada después del tiempo nativo y la búsqueda selecciona
+  la pose final exacta. Las 88 pruebas pasaron. En NVIDIA el rig original
+  usó 2.723 filas, mantuvo el reloj y drenó. Se comprobaron la llegada y la
+  velocidad a partir del reloj realmente enviado y su decodificador CPU.
+  El caso es independiente del rechazo no capturado tras recuperar al rinoceronte.
+  [Contraste WASM y NVIDIA](performance/native-mixed-crop-wave-terrain-20261130.json).
 - [ ] **A6-09 — Aceptación integrada real.** WASM/WebGPU con animales y
   trabajadores: obstáculos, tráfico, puertas, bloqueo síncrono de preparación
   de 500 ms, pausa/velocidad, acciones, guardado/restauración y device loss.

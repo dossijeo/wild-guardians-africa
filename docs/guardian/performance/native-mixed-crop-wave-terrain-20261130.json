@@ -522,7 +522,41 @@
       "receiptSha256": "82203adc54f5ec3fb9f49ffe6fe3ec9ff13c938df09df2ae490cb3b5a1cfef7b",
       "logSha256": "9979946a372708e6966e9e5a92d05bb61e71c11d07b8835678330789c9ddbe27"
     },
-    "open": "The earlier crop-world refusal did not recur in the completed run. Its original guard operands remain unknown. The first strike survived terminal Draw loss and hit once in each run. GPU route packing refused one route in the first run. The repeat did not reproduce that refusal and reached the harness wall limit with five animals still alive. The later acquire eligibility of those actors, the recovered run through RaidEnded, later waves with a rhino, and cadence remain unqualified."
+    "terminalTerrainPacking": {
+      "base": "727b0b4444e168cfff77d54fc6b10f1f1ec101ed",
+      "scope": "Independent reproducible route packing failure with WASM and canonical terrain. The original rejected rows from the recovered rhino wave are unavailable.",
+      "nativeRoute": {
+        "startTime": 10, "finalTerrainCutAt": 1209.2591458779793, "endAt": 1209.2591467610112,
+        "finalTerrainCutX": -11, "endpointX": -11.000000953674316,
+        "previousRoundedAge": 1199.2591552734375, "endpointRoundedAge": 1199.259033203125,
+        "baselineError": "Native route intervals cannot be represented on GPU"
+      },
+      "contract": "Cap terminal terrain cuts at the packed duration and keep all rows. The existing upper-bound lookup reaches the exact last pose after the retained time margin. Interior coincident ages with different packed positions still reject. The physical clock and terrain certificates remain authoritative.",
+      "sourceReference": "The installed Three r180 Interpolant.evaluate uses the same upper-bound interval selection. The route shader and CPU mirror already use this lookup.",
+      "regression": {
+        "beforeFailed": 1, "afterPassed": 88, "afterFailed": 0, "afterSkipped": 0,
+        "beforeSha256": "9a7bf0c6a05e9bbb21782025e5e5d0ac3a0c89a78c8116ed62d8dab0c3a504aa",
+        "afterSha256": "2c80a4f518f25322e00ff517e921e6e8176194fc2f07625c924b6df64c5e0879",
+        "productWebGpuBuild": "passed"
+      },
+      "nvidia": {
+        "scope": "Original work rig, real Draw and a second WASM route with its endpoint one Float32 position step beyond a terrain cut. Values come from the submitted clock and its CPU mirror, with the real canvas submission separately witnessed.",
+        "vendor": "nvidia", "architecture": "turing", "rows": 2723, "initialRigUnchanged": true,
+        "logicalEndpoint": 1209.259374583209, "frame": 2,
+        "before": {"arrived": 0, "decodedAge": 1199.2586669921875},
+        "after": {"arrived": 1, "speed": 0, "decodedAge": 1199.25927734375, "position": [12.999999046325684,5.732336902618409,-11.800000190734863]},
+        "firstRenderFactories": 0, "gpuErrors": 0, "drained": true,
+        "receiptSha256": "526c1bc9e3e0893c8288ff02938aaac6dfb444a6a5fa601b9e95cc8990b4ef30"
+      }
+    },
+    "deterministicStrikeRecovery": {
+      "scope": "Same paid field, authority WASM, Draw protocol and a deterministic GPU queue. The faster preparation schedule produces a different recovery census and different timings from the browser.",
+      "heldElapsed": 3648.2999999975327, "restoredPrograms": 6, "pendingRequests": 2,
+      "restoredAttack": "attack-9751", "hitAt": 3649.749999997538, "hitCount": 1,
+      "attackOutcomes": 61, "raidEndedAt": 3734.199999997845,
+      "receiptSha256": "af65c01a9fc3c58e1002518af50ac7129891bfb3ddb1dbd2000934cdc79b8780"
+    },
+    "open": "The earlier crop-world refusal did not recur in the completed run. Its original guard operands remain unknown. The first strike survived terminal Draw loss and hit once in each run. The terminal-cut packing failure now has an independent fix and hardware control. The repeat of the recovered wave reached the harness wall limit with five animals still alive. Exact packing operands of the first recovered wave, later acquire eligibility, RaidEnded after replacement, later waves with a rhino, and cadence remain unqualified."
   },
   "multipleWaveBoundary": {
     "scope": "Sabana 712, day 35, same paid field. The pressure planner schedules 16 animals and a later single warthog. The ordinary branch rejects the roster before acquiring the first wave.",

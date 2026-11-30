@@ -54,22 +54,25 @@ function packNativeMotion(support,presentation,actorId,identity,originYaw=presen
  const {rows:source,startTime:epoch,endTime}=presentation,{segments,startHeight,endHeight}=support.actor;
  if(presentation.executionScope==='unadmitted-desert-gate-candidate'||segments.length>16384||![startHeight,endHeight].every(Number.isFinite)||support.actor.actorId!==String(actorId))throw TypeError('Unusable native route support');
  const count=segments.length+1,columns=Math.min(count,256),width=columns*5,height=Math.ceil(count/columns),data=new Float32Array(width*height*4),duration=floorFloat32(endTime-epoch);
+ if(duration===0&&endTime>epoch)throw TypeError('Native route intervals cannot be represented on GPU');
  let cursor=0,previous=epoch,x=source[1],y=startHeight,z=source[2];
  function write(row,at,xx,yy,zz,interior){
   while(cursor+sourceWidth<source.length&&source[cursor+sourceWidth]<=interior)cursor+=sourceWidth;
   const next=Math.min(cursor+sourceWidth,source.length-sourceWidth),span=source[next]-source[cursor],fraction=span>0?Math.max(0,Math.min(1,(at-source[cursor])/span)):0;
   const interpolate=column=>source[cursor+column]+(source[next+column]-source[cursor+column])*fraction,offset=row*NATIVE_ROUTE_GPU_WIDTH;
-  // The decoder clamps to the finite Float32 duration. The final row must use
-  // that same endpoint; its four-ulp clock margin still prevents early arrival.
+  // A terrain cut can round up past the floored duration. Pack it at the
+  // endpoint, where the decoder selects the last row at that age. The clock
+  // margin exceeds the rounding error and keeps arrival at or after native time.
   // Keep the handed-off yaw at age zero and the right-hand heading throughout
   // the first travel interval. Both fit in the existing packed row.
-  data.set([row===count-1?duration:ceilFloat32(at-epoch),xx,yy,zz,interpolate(3),interpolate(4),source[cursor+5],source[cursor+6],source[cursor+7],interpolate(8),interpolate(9),interpolate(10),interpolate(11),interpolate(12),interpolate(13),source[cursor+14],source[cursor+15],row===0?originYaw:0,0,0],offset);
+  const age=row===count-1?duration:Math.min(ceilFloat32(at-epoch),duration);
+  data.set([age,xx,yy,zz,interpolate(3),interpolate(4),source[cursor+5],source[cursor+6],source[cursor+7],interpolate(8),interpolate(9),interpolate(10),interpolate(11),interpolate(12),interpolate(13),source[cursor+14],source[cursor+15],row===0?originYaw:0,0,0],offset);
   if(!data.subarray(offset,offset+NATIVE_ROUTE_GPU_WIDTH).every(Number.isFinite))throw TypeError('Native route intervals cannot be represented on GPU');
   if(row>0){
-   const previousOffset=offset-NATIVE_ROUTE_GPU_WIDTH,age=data[offset],previousAge=data[previousOffset];
+   const previousOffset=offset-NATIVE_ROUTE_GPU_WIDTH,previousAge=data[previousOffset];
    // Two interior cuts can round up to the same age at the same packed pose.
    // The upper-bound lookup selects their last row, preserving right continuity.
-   if(age<previousAge||age===previousAge&&(row===count-1||data[offset+1]!==data[previousOffset+1]||
+   if(age<previousAge||age===previousAge&&age!==duration&&(data[offset+1]!==data[previousOffset+1]||
       data[offset+2]!==data[previousOffset+2]||data[offset+3]!==data[previousOffset+3]))
     throw TypeError('Native route intervals cannot be represented on GPU');
   }
