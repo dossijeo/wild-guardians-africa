@@ -37,8 +37,11 @@ export async function originalRig(state,manifest,{contention=null,onNativeCropSt
   const p='public/content/'+prefix+'/'+species+'/'+(attack?name+'/':'')+'walking';if(!owned.has(p)){
    const bytes=readFileSync(p+'.bin');owned.set(p,createBakedWalkTexture(JSON.parse(readFileSync(p+'.json')),bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength)));
   }return owned.get(p);}};}
- let recoveryRequests=null;
- const pipelineAdmission={prepare:async()=>{},async prepareTicket(){
+ let recoveryRequests=null,priorityRoot=null;
+ const pipelineAdmission={prepare:async()=>{},prioritizeNativeDependency(root){
+   assert.equal(priorityRoot,null);priorityRoot=root;
+   return ()=>{assert.equal(priorityRoot,root);priorityRoot=null;};
+  },async prepareTicket(){
    if(holdWalking&&rootAdmitted&&!holdingWalk){holdingWalk=true;walkStarted();await walkGate;}
    rootAdmitted=true;return {valid:()=>true};
   },async prepareAndPublish(object,options,publish){
@@ -127,7 +130,7 @@ export async function originalRig(state,manifest,{contention=null,onNativeCropSt
    part=await roster.prepareAnimalCrop(proposal,support,{signal,getPickAge:()=>age});assert(part.valid());
    if(proposal.reference.kind===26&&contention==='historical'){
     const first=lateHistory;
-    assert.equal(first.signal.aborted,true);part.cancel();assert(!part.valid());
+    assert.equal(first.signal.aborted,true);part.cancel();assert(!part.valid());assert.equal(priorityRoot,null);
     await new Promise(resolve=>setImmediate(resolve));
     assert.notEqual(lateHistory,first);assert(!lateHistory.signal.aborted);
     first.resolve();await Promise.resolve();intact();
@@ -137,6 +140,7 @@ export async function originalRig(state,manifest,{contention=null,onNativeCropSt
    }
    if(proposal.reference.kind===27&&proposal.reference.purpose==='center'){
     const requests=part.requests??[part.request],root=roster.get(animal.id).root;
+    assert.equal(priorityRoot,root,'both Strike27 tickets depend on the already resident rig');
     preparedReturn=new Map();
     for(const request of requests){
      const {object,options}=request;
@@ -158,7 +162,7 @@ export async function originalRig(state,manifest,{contention=null,onNativeCropSt
    part.activate();assert(part.valid());part.rollback();assert(part.valid());part.activate();part.withSourcePresentation(()=>intact());assert(part.valid());},
   commit(proof,data){const field=proof.reference.kind===26?'nativeAnimalCropRouteBinding':'nativeAnimalCropStrikeBinding';
     const other=structuredClone(data);other[field].preparedReference.bodyId++;assert.throws(()=>part.validateCommit(other));
-    assert(part.validateCommit(data));part.finalize(data);lastProof=proof;if(postStrike&&proof.reference.kind===26)roster.setHistoricalActors([animal.id]);assert.deepEqual(roster.nativeCropLease(),{start:proof.reference.worldBoundary.effectiveTime,end:proof.reference.endTime});intact();age=0;part=null;
+    assert(part.validateCommit(data));part.finalize(data);assert.equal(priorityRoot,null);lastProof=proof;if(postStrike&&proof.reference.kind===26)roster.setHistoricalActors([animal.id]);assert.deepEqual(roster.nativeCropLease(),{start:proof.reference.worldBoundary.effectiveTime,end:proof.reference.endTime});intact();age=0;part=null;
     const chunk=Math.floor((proof.reference.x+24)/48)+','+Math.floor((proof.reference.z+24)/48);
     assert.throws(()=>roster.prepareCropTerrainRetention({changedKeys:new Set([chunk]),get:()=>null}));
     const [retained]=roster.prepareCropTerrainRetention({changedKeys:new Set()});assert(retained.valid());retained.cancel();},

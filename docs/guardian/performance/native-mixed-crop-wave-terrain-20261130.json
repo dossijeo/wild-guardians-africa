@@ -606,6 +606,53 @@
     "pthreadSha256": "43f41000b2aef8035783d161f1b09f695090b01d3ef9580f14847cdb2aef6771",
     "open": "The GPU replay starts after the ruin. A live physical run across both waves, follow-on waves with surviving targets, loss during stationary birth, and cadence are unqualified."
   },
+  "continuousCenterWaveAdmission": {
+    "scope": "The same Sabana 712 night 38 control starts before RaidSpawned and loads through Continue. The controlled save preserves the 16+1 pressure plan, removes crops from the test and sets the only center to 145 HP. Both NVIDIA runs approach with the ordinary native profile. Timings are the measured pair, with different queue depths and delivery times.",
+    "firstStrike": {"request": 6, "ticket": 10, "actor": "animal-5378", "kind": 27},
+    "baseline": {
+      "commit": "8682d71c9",
+      "pipelineEntryAfterRequestMs": 1162.929931640625,
+      "queuedAtEntry": 64,
+      "otherSelectionsBeforeTimeout": 45,
+      "strikeRigSelectedBeforeTimeout": false,
+      "nativeSubmissions": 3,
+      "hits": 0,
+      "receiptSha256": "56234e682335eeb9b15c73ff6d19e83cbfd6c46a6c44cd7fc6d40cb0a2b46aaa"
+    },
+    "priority": {
+      "pipelineEntryAfterRequestMs": 2372.39990234375,
+      "queuedAtEntry": 28,
+      "rootSelectedAfterRequestMs": 2555.264892578125,
+      "otherSelectionsBeforeFirstRoot": 0,
+      "captureReadyAfterRequestMs": 4789.5048828125,
+      "strikeGoTicket": 11,
+      "strikeFirstFrame": 103,
+      "strikeFirstAge": 0,
+      "hit": "attack-9581",
+      "hitAt": 3625.107999997448,
+      "target": "structure-2",
+      "centerHpAtCut": 124,
+      "shutdownDrained": true,
+      "receiptSha256": "e85015fdaf0d404e6751dbc5103d3132eed61a9ee1b7f3e50179fc485db3cf6a"
+    },
+    "nextCut": {
+      "request": 8,
+      "ticket": 13,
+      "actor": "animal-5381",
+      "purpose": "retreat",
+      "pipelineReadyAfterRequestMs": 2512.74462890625,
+      "captureStartAfterRequestMs": 2737.9248046875,
+      "retiredPeer": "animal-5380",
+      "retiredPeerPreparedTicket": 6,
+      "retiredPeerAcquiredTicket": 7,
+      "retiredPeerRetimedEnd": 3623.3576676633074,
+      "elapsedAtTimeout": 3628.2579999974596,
+      "outcome": "Surface entered its retired-peer recapture wait and preparation timed out before StructureRuined. The collapse hit occurred 1.750332334140694 logical seconds after the peer's retimed endpoint. The roster's retirement check bounds the cut by the route end. The trace does not show whether the exact stop and endpoint pose already reached the roster."
+    },
+    "regressions": {"pipelineAndRosterPassed": 165, "originalRigPassed": 5, "baselinePriorityAssertionFailed": true},
+    "inputSha256": "e8b3c1b2b9cae617313e1c11bca13b490944313902e9340da409f7d7ea772b67",
+    "open": "Complete the physical two-wave run after diagnosing the retired-peer recapture. These traces do not qualify cadence."
+  },
   "ordinaryCropSweep": {
     "scope": "Day 44, paid crop setup, 11 animals selected by the ordinary profile before the lion enters the pressure plan. The accepted route keeps the same body, request and crop lease.",
     "firstRequest": {"actor": "animal-95", "bodyId": 1, "requestSequence": 1, "target": "plant-63", "cropPosition": [4, 6]},

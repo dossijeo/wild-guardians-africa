@@ -99,7 +99,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
  function prioritizeCropDependency(entry,actor=entry.actor??entry.pendingActor){
   if(!actor?.root?.isObject3D)return;
   const pending=entry.cropPending;
-  if(pending?.needsRig&&!pending.releasePriority)
+  if(pending&&!pending.releasePriority)
    pending.releasePriority=pipelineAdmission?.prioritizeNativeDependency?.(actor.root,pending.signal);
   const id=entry.entity?.id,initial=initialCropRigRequests.get(id);
   if(initial&&!initial.releasePriority&&matchesInitialCropRig(id,entry))
@@ -373,7 +373,9 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
       previous.proof.reference.bodyId===ref.bodyId&&previous.proof.reference.purpose===ref.purpose);
   if(!source()||entry.cropPending||!support?.valid()||signal?.aborted||!pipelineAdmission||!bakedWalkBank||!bakedRunBank||!travel&&!bakedAttackBank)
     throw Error('Animal crop source or original clip bank unavailable');
-  const pending={needsRig:!previous&&!entry.cropStopOwner&&!recovery,signal};let oldBinding,oldMotion;
+  // The original rig can already be resident while a route or strike still
+  // needs its own pipeline tickets. Keep that same root's claim through READY.
+  const pending={signal};let oldBinding,oldMotion;
   let activated=false,finished=false,owner=null,variant=null,binding=null,motion=null;
   entry.cropPending=pending;
   const current=()=>!closed&&!finished&&!signal.aborted&&entries.get(id)===entry&&entry.cropPending===pending&&source()&&support.valid();
