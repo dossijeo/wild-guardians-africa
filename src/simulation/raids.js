@@ -952,7 +952,7 @@ function nativeShelteredWaveProfile(state){
    raid.animals.length>1&&raid.waves?.length===1&&!raid.pendingWavePlan&&spells.length===0&&
    structures.length===1&&structures[0].kind==='center'&&
    workers.every(w=>w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission&&!w.incapacitated&&!w.hits)&&
-   raid.animals.every(a=>['warthog','hyena','buffalo'].includes(a.species)&&!a.magicDown&&
+   raid.animals.every(a=>['warthog','hyena','buffalo','lion'].includes(a.species)&&!a.magicDown&&
      !(a.magicStunUntil>state.elapsed)&&!a.magicImpact);
 }
 function waveBirth(state,animal){

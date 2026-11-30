@@ -1651,8 +1651,7 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   de nueve retiradas. Conserva el corredor de salida y vuelve a
   comprobar la geometría y las reservas temporales. Otro recorrido
   completo de entrada por el este, con distinto orden de adquisición,
-  logró las doce retiradas a t323,64 en CPU. La habilitación ordinaria
-  del león espera el recorrido en NVIDIA con este cambio integrado.
+  logró las doce retiradas a t323,64 en CPU.
   [Recibo acotado](performance/native-mixed-crop-wave-terrain-20261130.json).
   Una actualización de cámara puede llegar después de que GO27 asigne
   el `attackId` y antes del primer dibujo del golpe. En esa ventana,
@@ -1661,6 +1660,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   secuencia, el tiempo o las pausas. El control con WASM y ambos puertos
   reproduce ese orden y comprueba que llega el ataque adquirido.
   Pasaron las 67 pruebas dirigidas de admisión y publicación.
+  El perfil ordinario ya admite al león en la misma clase de oleada.
+  En NVIDIA, «Continuar» completó el día 45. Draw presentó 99
+  adquisiciones a edad cero. El león conservó el cuerpo 8 en su
+  primera marcha, sus golpes y su retirada. Se confirmaron 43 golpes
+  únicos, las doce retiradas y `RaidEnded` a t296,04. El cuadro 612
+  confirmó la ausencia y Draw drenó. Siguen pendientes las noches
+  con varias oleadas y la calificación de cadencia.
+  [Recibos del león](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
   las siete salidas. El cuadro final 486 quedó sin enlaces y Draw drenó.

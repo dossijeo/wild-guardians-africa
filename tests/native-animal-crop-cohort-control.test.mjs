@@ -155,9 +155,10 @@ test('an ordinary live crop wave keeps its born bodies stationary through corrid
 for(const [expectedDay,title] of [
   [53,'the ordinary Sabana pressure plan declares its buffalo in the native crop wave'],
   [44,'an ordinary Sabana crop approach can replace an unswept graph route without changing its target'],
+  [45,'the ordinary Sabana pressure plan declares its lion in the native crop wave'],
 ])test(title,async()=>{
   let state=liveWave();
-  if(expectedDay===44){
+  if(expectedDay!==53){
     const nightTime=state.time;
     state.time=0;
     const setup=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks});
@@ -179,6 +180,7 @@ for(const [expectedDay,title] of [
   assert.equal(state.day,expectedDay);
   assert.equal(state.nightPlan.waves.length,1);
   assert(state.nightPlan.group.includes('buffalo'));
+  assert.equal(state.nightPlan.group.includes('lion'),expectedDay===45);
   const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,
     emptyBeastPhysics:true,drawCropCohort:true});
   const declarations=[],send=run.controlPort.postMessage;

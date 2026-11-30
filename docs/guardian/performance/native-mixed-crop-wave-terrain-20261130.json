@@ -337,7 +337,27 @@
         "limit": "Both versions restore all six and finish. Acquisition order varies, so these receipts do not measure a performance change."
       }
     },
-    "open": "Ordinary lion eligibility awaits an integrated NVIDIA run with the stationary retreat fix."
+    "hudAdmissionBoundary": {
+      "before": {"elapsed": 54.35000000000187, "confirmedSequence": 923, "fault": "Invalid unchanged HUD publication", "receiptSha256": "a159504274859cdab03bdb6cf738aeb05cbd280cf38859fc6bfdd9c5e7194cba"},
+      "scope": "A camera update arrives after the authority assigns the strike's attackId and before Draw presents the GO. The authority now sends a full publication when the Game sequence, clock or pauses differ from its last full publication.",
+      "focusedRegressionsPassed": 67
+    },
+    "ordinaryNvidia": {
+      "scope": "Day 45 opened with Continue under the ordinary single-wave Sabana profile, with the stationary retreat and HUD corrections. The different east-side schedule remains a separate CPU control.",
+      "acquisitionsAtZeroAge": 99,
+      "lion": {"actor": "animal-102", "bodyId": 8, "firstRouteFrame": 68, "firstStrikeFrame": 105, "retreatFrame": 590},
+      "uniqueHits": 43,
+      "destroyedCrops": 45,
+      "retreats": 12,
+      "raidEnded": {"id": "event-300", "at": 296.0399999999918},
+      "absenceFrame": 612,
+      "absenceBindings": 0,
+      "drained": true,
+      "gpuErrors": 0,
+      "browserErrors": 0,
+      "receiptSha256": "f7e96424f3480b926c652497729e3b756dfef85b92910a871a48255723a4b918"
+    },
+    "open": "Multiple scheduled waves and cadence acceptance remain open."
   },
   "ordinaryCropSweep": {
     "scope": "Day 44, paid crop setup, 11 animals selected by the ordinary profile before the lion enters the pressure plan. The accepted route keeps the same body, request and crop lease.",
