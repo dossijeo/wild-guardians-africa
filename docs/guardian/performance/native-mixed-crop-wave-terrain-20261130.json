@@ -439,6 +439,19 @@
       "regression": "The exact obstructing cell and segment fail in the base. The candidate passes both directions, retains exact endpoint poses and times, and rejects unrepresentable traversal and hidden geometry. Terrain support suite 17/17.",
       "receiptsSha256": {"replay": "7e3afb2cbb37457761cabb0639ed7db74cd6af5571f18295dae443682954a340", "baseTap": "be060eca86dfd8354e5374f78fcedd5035c7786be1e85d82d250a2f1289642c8", "candidateTap": "e3038d6f024d82e153415ccafd26075414eff374ec648222db750509d9152ed8"}
     },
+    "admissionAndTerrainNvidia": {
+      "scope": "Centered Continue run with both published fixes and the private eligibility overlay. This is a functional run, with the CPU regression running during part of startup.",
+      "deferredStrikeActor": {"actor": 5386, "body": 10, "ticket": 33, "firstFrame": 128, "elapsed": 3666.7079999975995, "age": 0},
+      "formerlyRejectedRouteActor": {"actor": 5389, "body": 13, "ticket": 52, "firstFrame": 180, "elapsed": 3698.207999997714, "age": 0},
+      "terrainRefusals": 0,
+      "rhino": {"actor": 5390, "body": 14, "ageZeroRouteTickets": [36,101,142,192], "ageZeroStrikeTickets": [54,122,163,209]},
+      "ageZeroRetreatActors": [5392,5385,5386],
+      "lastFailure": {"message": "Animal crop clock exceeds its declared world", "lastGameElapsed": 3907.107999998474, "precedingTemplate": 214, "precedingRecapturedPeers": [208,212], "operativeGuardInputsCaptured": false},
+      "ended": false,
+      "drained": false,
+      "logSha256": "d795c7ababaa7a13e17e37a1e94539288491dd43273ef02b68fb47296f01e837",
+      "cpuRegression": {"passed": 47, "failed": 1, "unchosen": 41, "baseAlsoFails": "an ordinary native wave shares the surviving center without sharing bodies or attack sites", "tapSha256": "f2e2b564b379fe1160b2bbd6f59090e2d82b1c79bac37008da821c4b9c949240", "baselineSameFailureSha256": "53588fb8d8673ecceaa8bc625482cb5144cb6122ff277b1e06c1a6843165f902"}
+    },
     "open": "Ordinary rhino eligibility remains disabled pending a complete physical run. The route publication wait and the later strike timeout are separate observed cuts."
   },
   "multipleWaveBoundary": {
