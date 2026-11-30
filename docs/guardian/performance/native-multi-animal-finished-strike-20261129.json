@@ -2020,6 +2020,19 @@
       "pendingDraw": 17,
       "result": "The authority retired a retained retreat after GO and before the first submit of the ruin frame. Draw rejected the stale binding. Seven of eight animals left."
     },
+    "coldEarlyBirthBrowserCut": {
+      "scope": "Instrumented Edge WebGPU run on the GTX 1660 host, seed 712, with the wave birth eligibility override isolated to the harness and initial center HP 453.",
+      "request": {"id": 1, "kind": 26, "actorId": 63, "bodyId": 1, "time": 0.30, "minimumPublication": 9},
+      "outerSourceWait": {"startMsAfterReceipt": 3.0, "applied": 5, "received": 8, "floor": 9, "historicalToken": null, "guardianExitClear": true, "endMsAfterReceipt": 5408.4, "appliedAtEnd": 16, "receivedAtEnd": 40},
+      "rigPreparationMs": 3938.5,
+      "pipelinesEnteredMsAfterReceipt": 9352.1,
+      "authorityTimeoutMsAfterReceipt": 9994.4,
+      "result": "The first Route26 timed out in pipeline preparation before READY and before the ruin. The source wait consumed over five seconds while the committed publication was below the required floor. The timing does not identify the work that delayed the ordinary publication turn.",
+      "evidenceSHA256": {
+        "early-native-from-birth-453-nvidia-phases.json": "0e6a4a3c7f042d19afd25a67904392196c2d890e92120aed50f7b907eec78df2",
+        "early-native-from-birth-453-nvidia-floor.json": "290cdf0122d47e09a743c656c6fa14ba171ddb0828764dbd024483adbb860269"
+      }
+    },
     "evidenceSHA256": {
       "stopped-owner-before.tap": "bb38a8d6fea38f0a0b4b814a48253293d97038a5688d33585c2d6ac506dc22bb",
       "stopped-owner-after.tap": "fa5120c9ea12ba1a0205039173659b8eeb35fb9559b4eec83b1954729c96ceaa",

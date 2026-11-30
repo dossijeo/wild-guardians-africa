@@ -1508,6 +1508,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   de cambiar de programa. El contraste de 135 HP desde el nacimiento
   conserva un bloqueo distinto: una retirada que termina después de la
   ruina puede invalidar su primer cuadro antes de que Draw lo presente.
+  El contraste físico de arranque con 453 HP se detiene antes de la ruina.
+  El primer Route26 espera 5,41 s la publicación 9, prepara el rig en
+  3,94 s y agota el plazo durante la admisión de pipelines. Al empezar
+  la espera, Surface tenía aplicada la publicación 5 y recibida la 8.
   [Controles del relevo](performance/native-multi-animal-finished-strike-20261129.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
