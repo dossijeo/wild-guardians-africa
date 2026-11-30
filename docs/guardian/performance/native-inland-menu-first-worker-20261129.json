@@ -682,6 +682,25 @@
         "gran-rio-checkpoint-pressure-84e840.json": "2d5c6d8b44662eb128fdf7eee470adb2551a08e1f890bc59a5d7147b90c735bc"
       }
     },
+    "causalFrameCheckpointControl": {
+      "scope": "Game and WASM from the public first-night Home save, production Draw Host, deterministic GPU queue and wall clock, and the production source stream and journal with synthetic publications. The test gates Game steps with the stream's admission result as Hosted does.",
+      "strikeGo": 395.74999999995555,
+      "ordinaryFrame": 5,
+      "ordinaryFrameStart": 396.0499999999553,
+      "authorityStoppedAt": 399.24999999995237,
+      "checkpoint": 7931,
+      "hitCountWhileBlocked": 1,
+      "hitCountAfterCheckpointAck": 2,
+      "secondHitAt": 400.24999999995146,
+      "ordinaryFrameSubmitted": false,
+      "ordinaryFrameResolution": "remote-frame-native-route-obsolete",
+      "remaining": "The control reproduces the wait on both sides before revocation. It injects the checkpoint ACK to test causality and does not qualify a recovery mechanism for a real producer.",
+      "evidenceSHA256": {
+        "replay-gran-rio-host-and-checkpoint.mjs": "5bfa7695a820de91952b0865ffae0a6b43b779544156f256dee56540770644c2",
+        "gran-rio-host-and-checkpoint-65b32d.log": "be2db5e3926949c4b8f5de0ccf79d2654c26d9dcf9bf019d3a9cb4a83b3039a8",
+        "inland-night-gran-rio-public-save.json": "4dd67a8717aaef8ec9e1a91cf7cb535a26cf605f2ffcd51860e9f8d3606713bd"
+      }
+    },
     "evidenceSHA256": {
       "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-first-water.json": "a68e17ba70c8f41cd3c238a0e38ad14e2a4c6e97562f78e3f7a7d343d362a2e9",
       "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-run-config.json": "27a5e43f5e77656830cfc0e4471d956c54b3811292cead669d5ac5f621b40439",

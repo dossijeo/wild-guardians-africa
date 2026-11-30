@@ -971,6 +971,8 @@ La continuación del mismo arranque entregó una caja. El facóquero hizo un pri
 
 La repetición instrumentada de contratación inmediata sí completó la primera noche en NVIDIA, con dos golpes, el centro a 560 HP, la retirada en el envío 1264 y el drenaje del Draw original. Antes de grabar el primer paquete ordinario posterior al segundo Strike27, Surface aplicó la publicación 7931. Draw esperó el reloj causal con los recursos listos y, al terminar el golpe, devolvió ese paquete por revocación. El control con el canal y el diario de producto reproduce el otro orden con 127 entradas y el candidato 7931 aún sin acuse. La autoridad bloquea nuevas publicaciones antes de saturarse, y solo se desbloquea al confirmar 7931. La captura fallida no conserva qué paquete ordinario mantenía ocupado al productor. [Comparación y control de admisión](performance/native-inland-menu-first-worker-20261129.json).
 
+Un control con Game, WASM y el Host de Draw reproduce ambas esperas. La autoridad queda detenida antes del segundo impacto y el Host retiene el paquete ordinario sin dibujarlo. Al entregar el acuse de 7931 desde el arnés, Game avanza, registra el segundo golpe una vez y Draw devuelve el paquete revocado. La prueba usa cola GPU y reloj deterministas. Queda desbloquear la aplicación del checkpoint desde el productor real. [Control del orden de publicación y dibujo](performance/native-inland-menu-first-worker-20261129.json).
+
 Avance de f-R4: [identidad de recursos ligada al commit nativo](f-r4-resource-boundary-20261113.md).
 Los paquetes que llegan tarde, los command buffers antiguos y los envíos directos
 no pueden adoptar la época nueva por su momento de recepción. En Desierto 983 se
