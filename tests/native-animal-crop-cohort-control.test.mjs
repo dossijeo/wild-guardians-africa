@@ -3346,7 +3346,8 @@ test('a finished final strike waits to request Retreat while a peer owns the pro
 test('Draw admits saved crop requests and preserves each finished strike through the next request', async t => {
   const fixture = 'tests/fixtures/sabana712-d6-native-multi-reservation.json.gz';
   const state = deserialize(gunzipSync(read(fixture)).toString());
-  const wasm = new WebAssembly.Module(read('src/world/wild-engine/spatial-savanna.wasm'));
+  const wasm = new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??
+    new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
   const chunks = new Map();
   const session = createSpatialGameSession(wasm, state, {loaded: () => chunks,
     onData: row => chunks.set(`${row.cx},${row.cz}`, row)});
@@ -3582,6 +3583,7 @@ test('Draw admits saved crop requests and preserves each finished strike through
     assert.equal(graphics.host.inspect().nativeRouteFrame.bindings.filter(row=>row.nativeAnimalCrop?.kind===27).length,2);
     await advance(Math.max(...strikes.map(({proof})=>proof.reference.endTime)));
     const departureOrder=[...strikes].reverse();
+    let peerTicket;
     for(const [index,{proof}] of departureOrder.entries()){
       holdClocks=index===1;
       assert.equal(w.nav_intent_attack_finished(proof.reference.actorId),0);
@@ -3589,10 +3591,30 @@ test('Draw admits saved crop requests and preserves each finished strike through
       const actor=animals.get(proof.reference.actorId);
       assert.equal(w.nav_animal_finished_strike_snapshot(proof.reference.actorId),1);
       session.actorSectorRevision({worker:false,species:actor.species});
+      if(index===1){
+        const terminal=readDoubles(w.nav_animal_strike_snapshot_ptr(),13);
+        const [,,actorId,,,x,z,radius]=terminal;
+        assert.deepEqual(readTicket(26),peerTicket);
+        const calls=w.nav_intent_actor_planning_calls(actorId);
+        w.nav_intent_attack_blockers_ptr(0);
+        w.nav_intent_attack_reserved_targets_ptr(0);
+        assert.equal(w.nav_animal_plan_finished_crop(actorId,x,z,radius,1,0,0,0),3);
+        assert.equal(w.nav_intent_actor_planning_calls(actorId),calls,'a live peer ticket precludes a crop search');
+        assert.deepEqual(readDoubles(w.nav_intent_attack_result_ptr(),13),[3,...new Array(12).fill(0)]);
+        assert.deepEqual(readTicket(26),peerTicket);
+        assert.equal(w.nav_animal_finished_strike_snapshot(actorId),1);
+        assert.deepEqual(readDoubles(w.nav_animal_strike_snapshot_ptr(),13),terminal);
+        assert.equal(w.nav_animal_route_proposal_cancel(peerTicket[0],peerTicket[1]),1);
+      }
       assert.equal(w.nav_animal_plan_finished_retreat(proof.reference.actorId,proof.attackId,actor.exit.x,actor.exit.z),1,
         `${actor.id} can plan its saved exit at ${actor.exit.x},${actor.exit.z}`);
       commitClock();
-      if(!holdClocks)await awaitClock();
+      if(!holdClocks){
+        await awaitClock();
+        const {pendingAnimalCrop:peer}=transitions.find(event=>event.pendingAnimalCrop?.purpose==='retreat');
+        assert.equal(w.nav_animal_route_proposal_stage(peer.actorId,peer.nativeSession,peer.requestSequence),1);
+        peerTicket=readTicket(26);
+      }
     }
     const successors=transitions.filter(event=>event.pendingAnimalCrop?.purpose==='retreat');
     assert.deepEqual(successors.map(event=>[event.actorId,event.pendingAnimalCrop.bodyId,event.pendingAnimalCrop.previousStrike]),

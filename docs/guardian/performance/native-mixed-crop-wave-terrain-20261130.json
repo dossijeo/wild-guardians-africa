@@ -424,6 +424,14 @@
       "producerControl": {"sequence": 913, "elapsed": 3667.157999997601, "advanceRealMilliseconds": 4510.92, "updateRaidMilliseconds": 4506.31, "terminalError": "Native crop terrain unavailable", "receiptSha256": "e19f8a76a82c3f8cec1d4359b1cc62398b1c0b969e2aa72254d66f33dd175ebe"},
       "scopeOfAttribution": "Surface had no queued successor after each drain. The producer control saw a long synchronous raid update before a separate terrain failure. It did not reach the two retirement waits in this run."
     },
+    "finishedCropSearchWhilePeerHoldsSlot": {
+      "scope": "The real paid day-18 field, canonical Game and WASM with private Rhino eligibility, driven through the deterministic Draw fixture. Native timing separates site construction, route lookup, and registration.",
+      "before": {"actor": 5380, "elapsed": 3606.639999997381, "routes": 419, "positiveRouteResults": 418, "searchMilliseconds": 1814.15, "routeMilliseconds": 1684.11, "siteMilliseconds": 0.02, "lastRegistration": -4, "peerTicketPresent": true, "profileLogSha256": "8bf492f9f0d8013f7c266277e885b4facabf8e8752d0b07535c563e23c1d803a"},
+      "rejectedHypothesis": "Retaining exact geometry caches for intact groups saved 134 ms across six comparable searches. The longest still exceeded 1.8 s and the unpaced Draw runs acquired different counts. That experiment was discarded.",
+      "candidate": {"busyFinishedSearches": 24, "routesDuringBusySearches": 0, "regionsDuringBusySearches": 0, "maxBusyMilliseconds": 0.0383, "confirmedHits": 53, "acquisitions": 123, "resumedAfterRelease": true, "receiptSha256": "d24535adb04976891a1908472d9677ff54ee6b79536696a82e1dfa1c9765d544"},
+      "controlledRegression": "A real retained peer Retreat proposal stays unchanged when a finished strike tries to select a new crop. The unguarded build increments that actor's planning counter. The guarded build preserves the counter and exact finished pose with zero route and region queries, then the original test acquires the next Retreat.",
+      "physicalCandidate": {"elapsed": 3664.80799999759, "confirmedHits": 3, "firstFailure": "Native crop terrain unavailable", "offer": {"actor": 5389, "kind": 26, "ticket": 34}, "terrainRefusal": "time-roundoff", "start": [85.1, -21.1], "firstCut": [85.09999999999998, -21.09999999999998], "bothAt": 3664.607999997592, "receiptSha256": "6817ae6860c212bab7527f01f389c9a6ee3bc6d904f225b98a89195d550e4ecd"}
+    },
     "open": "Ordinary rhino eligibility remains disabled pending a complete physical run. The route publication wait and the later strike timeout are separate observed cuts."
   },
   "multipleWaveBoundary": {

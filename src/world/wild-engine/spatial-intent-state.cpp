@@ -4951,7 +4951,7 @@ double* nav_intent_attack_reserved_targets_ptr(int count){
 struct AnimalCropStart { double body, center, yaw, phase; bool entering; bool deferRequest=false; };
 static int planAttackCrop(double actorId,double startX,double startZ,
                                 double radius,int cropsEligible,int blockerCount,
-                                int reservedTargetCount,int timingMode,const AnimalCropStart* start){
+                                int reservedTargetCount,int timingMode,const AnimalCropStart* start,bool finishedStrike=false){
   IntentState& s=state();s.attackResult.fill(0);s.timingRejection=0;
   if(!integer(actorId)||!coordinate(startX)||!coordinate(startZ)||
      !std::isfinite(radius)||radius<=0||radius>2||
@@ -4977,6 +4977,11 @@ static int planAttackCrop(double actorId,double startX,double startZ,
   }
   const uint64_t actor=uint64_t(actorId);
   if(s.activeIntents.count(actor))return -2;
+  // A strike successor cannot declare a route until the other proposal leaves the slot.
+  if(finishedStrike&&cropsEligible&&(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)){
+    s.attackResult[0]=3;
+    return 3;
+  }
   s.planningCallsByActor[actor]++;
   if(!cropsEligible)return 0;
   rebuildCropGroups(s);
@@ -5166,7 +5171,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_crop(double actor,double x,dou
   const auto& finished=state().finishedAnimalStrikes.at(uint64_t(actor));
   if(x!=finished.x||z!=finished.z||radius!=finished.radius||timed!=0)return -2;
   const AnimalCropStart start{double(finished.body),finished.center==finished.target?0.:double(finished.center),finished.yaw,finished.phase,false};
-  return planAttackCrop(actor,x,z,radius,cropsEligible,blockers,reserved,0,&start);
+  return planAttackCrop(actor,x,z,radius,cropsEligible,blockers,reserved,0,&start,true);
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_flight_crop(double actor,double x,double z,double radius,
  int cropsEligible,int blockers,int reserved,int timed,double session,double worker,double seq,double body,double center,double yaw,double phase){
