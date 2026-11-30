@@ -76,5 +76,42 @@
     "error": "Native crop action lost the current game source",
     "rawReceiptSha256": "f42b61d357b865996076956201af142e0b2a0b8bf502a43e2d465424d121cf1a",
     "detail": "This run does not retain the exact rejected operand. The later full run did not reproduce the error. The earlier run with a remaining buffalo also did not retain its final native request."
+  },
+  "coldReloadAfterCropLoss": {
+    "scope": "The private mixed wave candidate was supplied a public save made with Game and WASM. The control destroyed the crop of a moving actor through the game's crop damage owner. The cold browser run resumed that save through Continue.",
+    "saveBeforeFix": "Unavailable while the moved actor waited for a new target",
+    "saveAt": 0.40000000000000013,
+    "loss": {
+      "at": 0.32000000000000006,
+      "event": "event-65",
+      "actor": "animal-64",
+      "bodyId": 2,
+      "target": "plant-5",
+      "position": [39.93461325816888, 115.68873724296735],
+      "heading": -1.0359596098303256,
+      "phase": 0.020000000000000018,
+      "hitsRemaining": 4
+    },
+    "deterministicHost": {
+      "restoredTarget": "plant-17",
+      "secondLossAfterReload": {"actor": "animal-65", "bodyId": 3, "target": "plant-7", "at": 0.4500000000000002},
+      "rejectedAlterations": ["position", "phase", "event", "crop", "birth", "live target"],
+      "selectedRegressionPassed": 8,
+      "reloadReceiptSha256": "9d0716091e88fbf89e8a63f52e1276a3cff109485c942bcff6c01a1554208774",
+      "secondLossReceiptSha256": "db5d515d8af5a2694cab443052906b9409f8f57b96261722fd8011f2bae282ec"
+    },
+    "physical": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "target": "plant-17",
+      "readyTicket": 94,
+      "acquiredTicket": 95,
+      "submission": 423,
+      "at": 182.2500000000114,
+      "bindingAge": 0,
+      "drained": true,
+      "browserErrors": 0,
+      "rawReceiptSha256": "1779c87f34c422af8fd393cbf2e4d37641331f9f8703e68ceeca19cc335cbe8d"
+    },
+    "limit": "The physical test ended at the first draw of the reacquired route. Terminal Draw replacement for this exact waiting cut, the earlier action-source ordering and ordinary mixed-wave activation remain open."
   }
 }

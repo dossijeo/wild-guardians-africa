@@ -1602,9 +1602,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   al centro en la secuencia de Strike del cuadro 413 y su Retreat en el
   440. Registró 75 adquisiciones a edad cero, 32 golpes, un fallo y las
   nueve retiradas. `RaidEnded` llegó a t218,97 y el cuadro 540 quedó sin
-  enlaces de animales antes del drenaje. Sigue abierta la discrepancia
-  de autoridad que apareció en otro orden de ataques a t91,90, además
-  de la activación ordinaria y la recarga de esta combinación.
+  enlaces de animales antes del drenaje. En un control posterior,
+  Game y WASM guardaron la oleada a t0,40 después de forzar la pérdida
+  de `plant-5` mientras `animal-64` avanzaba. «Continuar» conservó su
+  pose, fase y cuota, y NVIDIA dibujó la ruta a `plant-17` con el mismo
+  cuerpo 2 y edad cero en el cuadro 423. La sesión drenó. El Host
+  determinista también aceptó la pérdida de un segundo cultivo tras
+  recargar. Quedan abiertas la recuperación de una pérdida terminal
+  de Draw en esta espera, la discrepancia de autoridad a t91,90 y
+  la activación ordinaria de la oleada mixta.
   [Recibo acotado](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
