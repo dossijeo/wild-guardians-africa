@@ -864,14 +864,45 @@
           "scopeLimit":"The replacement drew Retreat and Game closed the raid. The observer still found no published replacement canvas after 35 seconds of waiting. The status coincided with the hiring pause and outstanding queue work; it does not identify the in-flight command or prove a deadlock.",
           "receiptSha256":"f6c22b3ca9cd5ded84203e3cd330a723d78b5464d213c7f02ffebedcc27da2ab"
         },
+        "completedNvidia": {
+          "birthAt":3712.599999997766,"body":2,"position":[-19.2,-16],"phase":0,"quota":7,
+          "world":19,"worldAt":3713.2999999977687,"discardedReady":20,"discardedReadyAt":3802.649999998094,
+          "lossAt":3810.0499999981207,"replayBase":1026,"publication":1153,
+          "replacementFrame":1,"acceptedFences":2,"replacementBindings":0,
+          "retry":22,"retryFrame":4,"retryAt":3810.149999998121,"firstAge":0,
+          "departedAt":3811.0499999981243,"raidEndedAt":3811.0499999981243,"animalOutcomes":0,
+          "activation": {
+            "pausedForHiring":true,"pendingStepObservations":[2976,2606,2232,1856,1476,1108,728,342],
+            "minimumWaitBetweenObservationsMs":5000,"publishedCanvas":true,
+            "cpuPausedBacklog":{"preservedSteps":380,"worldTimeUnchanged":true,"tapSha256":"329b2484bf30662a566b4ce0bd8f080f1ed7374994d8e167ac4ba5098cf44c5f"},
+            "relatedRegressions":{"passed":46,"tapSha256":"84ad7d8456d150c82b6039ae272ef38f8cc7db6c3e7f75e7d3b202b8122f322b"}
+          },
+          "absenceFrame":215,"finalBindings":0,"disposeAcknowledgements":2,"gpuErrorsOnReplacement":0,"pageErrors":0,
+          "scope":"Same live checkpoint and controlled navigation-view delivery as the earlier captures. Periodic inspection recorded outstanding steps while the candidate canvas was hidden. This receipt verifies recovery and drainage. Activation latency and integrated frame cadence remain open.",
+          "receiptSha256":"056f8a6f69f5c091ffc9a5acd570ac3884fa7a2c201a4ce34ecb6c9c36545cdc",
+          "logSha256":"8bf8d1a26561a1bde28c805ade97c163aa73a89c6d76e0c9e80c5900fbb8ddca",
+          "saveSha256":"518cea74c6961ba66819fadc84ec10e746dee6726446bd674c5168bf5971dc52"
+        },
         "waitingBeforeAnyProposalCpu": {
           "birthAt":3709.249999997754,"world":5,"heldAt":3709.299999997754,
           "body":2,"pending":0,"continuedAt":3709.3499999977544,
           "control":"Authority, terrain publication, deterministic Draw Host and original rig. The replacement rejects a different world ticket and a changed pose, attests the original stationed rhino and resumes with the same body and quota while it is still waiting.",
           "tapSha256":"20707aeb056f54911d63dadb8df08f284f9357501d00a0c11933599447436423"
+        },
+        "lossWithNextTerrainPending": {
+          "nvidia":{"birthAt":3711.8999999977636,"world":6,"worldAt":3711.949999997764,
+            "lossAt":3711.999999997764,"frame":92,"status":"waiting","actor":5393,"pose":[-19.2,-16,0],
+            "recovery":"Native production is held by a world mutation",
+            "authority":"Native terrain addition control-failed: Native terrain proposal preparation timed out",
+            "replacementOffered":false,
+            "receiptSha256":"8f64b0aed6191c18185d461ef5b4dab90fb2819dd4b7bdcf87b2e8e87b405580",
+            "logSha256":"6f3d2486da9f7f0c7bf366bcf969081202f7e3c4238d78432468fc7f7a9ca241"},
+          "cpu":{"committedWorld":5,"heldTerrainReady":6,"requestedRegion":"3,-3","sameRejection":true,
+            "tapSha256":"e3149d662c487e4fd8a9d8d4bca1311c5b106ec4a93c7b9bd130c87b6a4762a5"},
+          "scope":"The NVIDIA run lost Draw while the rhino was still waiting and a later terrain addition was open. The deterministic control holds a real terrain READY on the same saved game and reproduces the authority's loss refusal. The physical receipt does not establish that the open terrain request had already reached READY."
         }
       },
-      "remaining": "The final absence draw and disposal after the recovered Retreat, physical loss while the later rhino is still waiting and has no proposal after a terrain commit, and integrated cadence still need qualification. The original campaign payload for the Float32 rejection was never captured."
+      "remaining": "Recover a lost Draw while the next terrain addition is preparing, qualify physical loss with a stationary rhino after a terrain commit, and measure activation latency and integrated cadence. The original campaign payload for the Float32 rejection was never captured."
     },
     "day38Handoff": {
       "scope": "Sabana 712, a planned wave of 16 and one later warthog. The center remains operational. The two public saves were captured with the last first-wave retreat running and with the next plan pending after all bodies had left. NVIDIA used Continue and the ordinary native profile for both.",

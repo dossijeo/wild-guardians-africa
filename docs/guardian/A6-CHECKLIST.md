@@ -1779,12 +1779,21 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   3 a edad cero. Game confirmó la salida y el fin de la incursión con
   siete golpes sin gastar. En la repetición el sustituto volvió a presentar
   Retreat. Llegó el amanecer y la pausa de contratación con la activación
-  aún pendiente y 379 pasos por procesar a los 35 s de espera. Quedan la
-  publicación del canvas, el cuadro final de ausencia y el drenaje.
+  aún pendiente y 379 pasos por procesar a los 35 s de espera. Otra pasada
+  siguió la cola durante esa pausa. Pasó de 2.976 a 342 pasos entre las
+  muestras y luego se publicó el canvas. NVIDIA presentó la ausencia en
+  el cuadro 215 y confirmó dos ACK de drenaje. En el control CPU se
+  conservaron los 380 pasos en cola sin cambiar el reloj con contratación
+  activa. La latencia de activación y la cadencia integrada quedan abiertas.
   En un control CPU distinto, la pérdida ocurrió después de comprometer
   terreno mientras el rinoceronte aún esperaba sin propuesta. El sustituto
   acreditó el mundo 5 y el mismo cuerpo con su cuota intacta. Pudo volver
   a avanzar y rechazó un mundo o una pose ajenos.
+  El intento NVIDIA de ese corte perdió Draw mientras se preparaba la
+  siguiente región. La autoridad rechazó la suspensión por mutación abierta y
+  agotó el plazo de preparación. El control CPU reproduce ese rechazo con el
+  READY 6 de la región siguiente retenido y el mundo 5 aún vigente. Queda
+  recuperar esa alta de terreno sin consumir el ticket cancelado.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó
