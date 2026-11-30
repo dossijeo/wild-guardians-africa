@@ -154,10 +154,13 @@ export function createConfirmedTerrainSupport({residency,biome,maxPieces=16384,m
     retainPoint(entry,a.x,a.z,y0);retainPoint(entry,b.x,b.z,y1);
     if(b.at===a.at){
      // Check both incident triangles even when no time exists between two
-     // cuts. Use the route table's positional continuity tolerance and
-     // require the same packed height before coalescing them.
-     if(wade||Math.abs(start.x-b.x)>1e-8||Math.abs(start.z-b.z)>1e-8||
-        Math.fround(sample(start.x,start.z).height)!==Math.fround(to.height))return false;
+     // cuts. Interpolating a coincident point can straddle a Float32 midpoint
+     // by a Float64 rounding unit. Keep the already selected endpoint height.
+     if(wade||Math.abs(start.x-b.x)>1e-8||Math.abs(start.z-b.z)>1e-8)return false;
+     const height=sample(start.x,start.z)?.height;
+     const sameHeight=Math.fround(height)===Math.fround(to.height)||
+       Math.abs(height-to.height)<=Number.EPSILON*Math.max(1,Math.abs(height),Math.abs(to.height));
+     if(!sameHeight)return false;
      continue;
     }
     const water=wade&&waterAt(entry);if(wade&&!water)return false;

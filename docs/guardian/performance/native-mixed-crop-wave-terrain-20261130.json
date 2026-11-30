@@ -432,6 +432,13 @@
       "controlledRegression": "A real retained peer Retreat proposal stays unchanged when a finished strike tries to select a new crop. The unguarded build increments that actor's planning counter. The guarded build preserves the counter and exact finished pose with zero route and region queries, then the original test acquires the next Retreat.",
       "physicalCandidate": {"elapsed": 3664.80799999759, "confirmedHits": 3, "firstFailure": "Native crop terrain unavailable", "offer": {"actor": 5389, "kind": 26, "ticket": 34}, "terrainRefusal": "time-roundoff", "start": [85.1, -21.1], "firstCut": [85.09999999999998, -21.09999999999998], "bothAt": 3664.607999997592, "receiptSha256": "6817ae6860c212bab7527f01f389c9a6ee3bc6d904f225b98a89195d550e4ecd"}
     },
+    "roundedDiagonalSupport": {
+      "unpackedHeights": [7.356063604354858, 7.3560636043548575],
+      "packedHeights": [7.3560638427734375, 7.356063365936279],
+      "replay": "The complete physical ticket 34 against original terrain receives valid support with 67 pieces. The diagonal cut lies within the existing positional bound and the heights differ by one Float64 rounding unit. The endpoint and both incident triangle checks retain their original provenance.",
+      "regression": "The exact obstructing cell and segment fail in the base. The candidate passes both directions, retains exact endpoint poses and times, and rejects unrepresentable traversal and hidden geometry. Terrain support suite 17/17.",
+      "receiptsSha256": {"replay": "7e3afb2cbb37457761cabb0639ed7db74cd6af5571f18295dae443682954a340", "baseTap": "be060eca86dfd8354e5374f78fcedd5035c7786be1e85d82d250a2f1289642c8", "candidateTap": "e3038d6f024d82e153415ccafd26075414eff374ec648222db750509d9152ed8"}
+    },
     "open": "Ordinary rhino eligibility remains disabled pending a complete physical run. The route publication wait and the later strike timeout are separate observed cuts."
   },
   "multipleWaveBoundary": {

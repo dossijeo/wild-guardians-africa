@@ -14,14 +14,20 @@ function chunk(cx=0,cz=0){const positions=new Float32Array(49*49*3),colors=new F
 function preview(x0=.2,z0=.1,x1=2.7,z1=1.7){return {sequence:1,start:0,end:2,safeForAutonomousPlayback:false,reasons:['visual-time-and-support-unverified'],trace:{start:0,end:2,terrainManifest:{epoch:'e',chunks:[{cx:0,cz:0,revision:1}]},actors:[{actorId:'a',continuous:true,timed:true,start:{at:0,x:x0,z:z0},end:{at:2,x:x1,z:z1},segments:[{t0:.25,t1:1.75,x0,z0,x1,z1}]}]}};}
 function setup(options={}){const scene=new THREE.Scene(),material=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),residency=createWebGpuTerrainResidency({scene,material});residency.replace(chunk(),1,'e');const support=createConfirmedTerrainSupport({residency,...options});return {scene,material,residency,support,close(){support.dispose();residency.dispose();material.dispose();}};}
 
-for(const {startTime,endTime,far} of [
+for(const {startTime,endTime,far,near=[2.299999952316284,-3.122849275568831e-16],tile=null} of [
  {startTime:72.05000000000224,endTime:74.01880668983479,far:[3.7712690830230713,2.5606281757354736]},
  {startTime:131.79999999999993,endTime:133.67803335544738,far:[5.069764137268066,.5139817595481873]},
+ {startTime:3664.607999997592,endTime:3673.838823648457,near:[85.1,-21.1],far:[77.60531616210938,-9.457493782043457],
+  tile:[[85,-22,7.409917831420898],[85,-21,7.350892066955566],[86,-22,7.402607440948486],[86,-21,7.345178604125977]]},
 ])test(`native crop routes retain exact endpoints when an edge cut rounds to ${startTime}`,()=>{
  const f=setup();
  const worldBoundary={version:1,authorityEpoch:'test',nativeSession:1,ticket:55,effectiveTime:startTime};
- const terrainManifest={epoch:'e',chunks:[{cx:0,cz:0,revision:1}]};
- const near=[2.299999952316284,-3.122849275568831e-16];
+ const cx=tile?2:0,terrainManifest={epoch:'e',chunks:[{cx,cz:0,revision:1}]};
+ if(tile){
+  const ground=chunk(cx);
+  for(const [x,z,height] of tile)ground.terrain.positions[((z+24)*49+x-(cx*48-24))*3+1]=height;
+  f.residency.replace(ground,1,'e');
+ }
  function offer(start,end,arrival=endTime){
   const [x,z]=start,distance=Math.hypot(end[0]-x,end[1]-z),radius=1.1;
   const reference={version:1,kind:26,worldBoundary,endTime:arrival,sourceControlSequence:52,actorId:68,bodyId:6,
@@ -48,8 +54,8 @@ for(const {startTime,endTime,far} of [
    }
    assert.equal(prepareAnimalCropGpuTable(proof).count,pieces.length+1);
   }
-  assert.equal(f.support.prepareAnimalCrop(offer(near,far,startTime+2**-45),{terrainManifest}),null);
-  f.residency.get(0,0).visible=false;
+  assert.equal(f.support.prepareAnimalCrop(offer(near,far,startTime+Number.EPSILON*startTime),{terrainManifest}),null);
+  f.residency.get(cx,0).visible=false;
   assert.equal(f.support.prepareAnimalCrop(offer(near,far),{terrainManifest}),null);
  }finally{f.close();}
 });
