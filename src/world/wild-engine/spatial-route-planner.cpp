@@ -37,7 +37,11 @@ struct WorldRoute {
   const float* view=nullptr;
   int reason=0,graphReason=0;
 };
-struct RouteKey {uint32_t x,z,tx,tz,revision;int profile;uint64_t world;};
+struct RouteKey {
+  uint32_t x,z,tx,tz,revision;
+  int profile;
+  uint64_t world,animalRadius,terrain,residency;
+};
 struct CacheEntry {
   RouteKey key{};
   std::vector<float> points;
@@ -56,6 +60,7 @@ struct RouteBatch {
 };
 RouteBatch& batch(){static RouteBatch* value=new RouteBatch();return *value;}
 uint32_t bits(float value){uint32_t result;std::memcpy(&result,&value,sizeof(result));return result;}
+uint64_t bits(double value){uint64_t result;std::memcpy(&result,&value,sizeof(result));return result;}
 uint64_t mix(uint64_t x){
   x^=x>>30;x*=0xbf58476d1ce4e5b9ULL;
   x^=x>>27;x*=0x94d049bb133111ebULL;
@@ -66,10 +71,12 @@ size_t slotFor(const RouteKey& key){
   h^=mix((uint64_t(key.tx)<<32)|key.tz);
   h^=mix((uint64_t(key.revision)<<32)|uint32_t(key.profile));
   h^=mix(key.world);
+  h^=mix(key.animalRadius)^mix(key.terrain)^mix(key.residency);
   return size_t(h)&(cacheCapacity-1);
 }
 bool equal(const RouteKey& a,const RouteKey& b){return a.x==b.x&&a.z==b.z&&
-  a.tx==b.tx&&a.tz==b.tz&&a.revision==b.revision&&a.profile==b.profile&&a.world==b.world;}
+  a.tx==b.tx&&a.tz==b.tz&&a.revision==b.revision&&a.profile==b.profile&&a.world==b.world&&
+  a.animalRadius==b.animalRadius&&a.terrain==b.terrain&&a.residency==b.residency;}
 bool clearWorld(Point a,Point b){
   if(!spatialGatePlanningClear(a.x,a.z,b.x,b.z))return false;
   const float length=distance(a,b);
@@ -325,19 +332,15 @@ static int findWorldRoute(float fromX,float fromZ,float toX,float toZ,double ani
 int spatial_world_route(float fromX,float fromZ,float toX,float toZ){
   return findWorldRoute(fromX,fromZ,toX,toZ,0);
 }
-// The compatibility route may have a corner shortcut that the timed animal
-// sweep rejects. Reuse its sector search with the original grid legs and the
-// execution predicate before choosing among those same routes.
-int spatial_world_animal_retreat_route(float fromX,float fromZ,float toX,float toZ,double radius){
-  return findWorldRoute(fromX,fromZ,toX,toZ,radius);
-}
 const float* spatial_world_route_ptr(){return result().view;}
 // 1 start connector, 2 end connector, 3 graph, 4 invalid coordinates.
 int spatial_world_route_reason(){return result().reason;}
 int spatial_world_route_graph_reason(){return result().graphReason;}
-int spatial_world_route_cached(float fromX,float fromZ,float toX,float toZ){
+static int findCachedWorldRoute(float fromX,float fromZ,float toX,float toZ,double animalRadius){
+  const bool swept=animalRadius>0;
   const RouteKey key{bits(fromX),bits(fromZ),bits(toX),bits(toZ),
-    lazy_route_revision(),lazy_selected_context(),spatial_execution_revision(2)};
+    lazy_route_revision(),lazy_selected_context(),spatial_execution_revision(2),bits(animalRadius),
+    swept?spatial_execution_revision(0):0,swept?spatial_execution_revision(1):0};
   CacheEntry& entry=cache().entries[slotFor(key)];
   if(entry.valid&&equal(entry.key,key)){
     cache().hits++;
@@ -346,16 +349,24 @@ int spatial_world_route_cached(float fromX,float fromZ,float toX,float toZ){
     return entry.outcome;
   }
   cache().misses++;
-  const int outcome=spatial_world_route(fromX,fromZ,toX,toZ);
-  // Unknown means incomplete connectivity or an invalid connector. It is
-  // deliberately never retained as a negative physical proof.
-  if(outcome<0)return outcome;
+  const int outcome=findWorldRoute(fromX,fromZ,toX,toZ,animalRadius);
+  // Never keep an unknown result. Cache swept paths only when the search
+  // proved a complete route through the resident terrain.
+  if(outcome<0||(swept&&outcome==0))return outcome;
   if(entry.valid)cache().evictions++;
   entry.key=key;entry.valid=true;entry.outcome=outcome;
   entry.reason=result().reason;entry.graphReason=result().graphReason;
   entry.points=result().points;
   result().view=entry.points.data();
   return outcome;
+}
+int spatial_world_route_cached(float fromX,float fromZ,float toX,float toZ){
+  return findCachedWorldRoute(fromX,fromZ,toX,toZ,0);
+}
+// Cache the static swept path. The route proposal performs its own current
+// body, time and reservation checks on every attempt.
+int spatial_world_animal_retreat_route(float fromX,float fromZ,float toX,float toZ,double radius){
+  return findCachedWorldRoute(fromX,fromZ,toX,toZ,radius);
 }
 uint64_t spatial_route_cache_hits(){return cache().hits;}
 uint64_t spatial_route_cache_misses(){return cache().misses;}

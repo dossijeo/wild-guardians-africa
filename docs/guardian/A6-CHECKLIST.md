@@ -1641,6 +1641,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   33 golpes únicos, 30 cultivos destruidos y las nueve retiradas.
   `RaidEnded` llegó a t245,00. El cuadro 603 quedó sin enlaces antes
   del drenaje, con cero errores de GPU o del navegador.
+  Cuando el barrido continuo rechaza un tramo de aproximación, WASM
+  busca otra ruta al mismo destino reservado. El control ordinario del
+  día 44 adquiere la petición 1 sobre el cuerpo 1 y `plant-63`.
+  La caché conserva la geometría bajo la revisión exacta del mundo y
+  vuelve a comprobar la reserva temporal. El candidato con león del
+  día 45 confirmó las doce retiradas y drenó en NVIDIA. La entrada
+  desde el este sigue bloqueada en CPU por reservas; la habilitación
+  ordinaria del león queda pendiente.
   [Recibo acotado](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y

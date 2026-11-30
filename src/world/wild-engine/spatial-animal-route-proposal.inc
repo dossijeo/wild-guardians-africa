@@ -423,7 +423,10 @@ static int stageAnimalRoute(double actor,double session,double requestSequence,
  PendingNativeMotionDraft d;d.route.points=s.routeSlots[intent.slot].points;
  int result=prepareAnimalRouteDraft(s,intent,q,d,s.effectiveTime);
  bool alternatePath=false;
- if(result==-7&&s.timingRejection==1&&q->attackCenter&&!d.route.points.empty()&&liveAnimalWaveBody(s,q->actor,q->body)){
+ // A reserved approach may contain coarse graph edges that fail the body sweep.
+ // Search with that sweep enabled while preserving the reserved endpoint.
+ if(result==-7&&s.timingRejection==1&&!intent.retreat&&!q->shieldPolygon&&
+    !d.route.points.empty()&&liveAnimalWaveBody(s,q->actor,q->body)){
   const int previous=lazy_selected_context();if(previous!=intent.profile)spatial_select_nav_profile_index(intent.profile);
   const int count=spatial_world_animal_retreat_route(float(q->x),float(q->z),d.route.points[d.route.points.size()-2],d.route.points.back(),q->radius);
   if(count>0&&count<=4096){

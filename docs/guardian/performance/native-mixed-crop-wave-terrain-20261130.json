@@ -264,5 +264,54 @@
     "regression": {"focalTestsPassed": 5, "focalTestsOutsideFilter": 50, "regressionTestsPassed": 72},
     "receipt": "ordinary-mixed-menu-buffalo-enabled.json",
     "receiptSha256": "2db4811ffd3fb16c6b5eb1bb9b1676e45c55062723a95279015a73613e68e350"
+  },
+  "lionWaveTerrainControl": {
+    "scope": "The saved day-six Sabana settlement paid for 16 cassava plants through Game during a controlled daytime setup. With an identical crop inventory across the pressure samples, the ordinary planner selected a day-45 wave with 12 animals, including one lion. This control starts before RaidSpawned with the planned wave and does not replay days 6 through 44.",
+    "birthWithoutLionSupport": "Native task game cohort contains an unsupported mover",
+    "firstCropRoute": {
+      "actor": "animal-95",
+      "bodyId": 1,
+      "requestSequence": 1,
+      "target": "plant-63",
+      "cropPosition": [4, 6],
+      "stageBefore": -7,
+      "timingRejectionBefore": 1,
+      "stageAfter": 1
+    },
+    "sameReservationAttempts": {
+      "matched": 12,
+      "blockedByCurrentReservations": 10,
+      "uncachedWallMsRange": [327.51, 738.35],
+      "cachedWallMsRange": [16.84, 22.72],
+      "sameAcquisitions": 6,
+      "scope": "Instrumented Node calls to the native stage over the first 3.6 simulation seconds. The current reservation witnesses match exactly. The figures measure these calls, with deterministic Draw and without a GPU frame time claim."
+    },
+    "physicalQualification": {
+      "scope": "Continue on NVIDIA Turing with the candidate lion eligibility and both rebuilt WASM variants.",
+      "acquisitionsAtZeroAge": 99,
+      "lion": {"actor": "animal-102", "bodyId": 8, "firstRouteFrame": 70, "firstStrikeFrame": 110, "retreatFrame": 615},
+      "uniqueHits": 43,
+      "destroyedCrops": 46,
+      "retreats": 12,
+      "raidEnded": {"id": "event-299", "at": 321.3899999999687},
+      "absenceFrame": 632,
+      "drained": true,
+      "gpuErrors": 0,
+      "browserErrors": 0,
+      "receiptSha256": "6bb4d622f046fd744721886d38460dee378589127cb096ec53e01c3bdaf5b340"
+    },
+    "open": "The east-side birth in the deterministic control reached 73 acquisitions and 36 hits. No subsequent acquisition or departure was observed between simulation seconds 180 and 360. Ordinary lion eligibility remains pending the reservation diagnosis."
+  },
+  "ordinaryCropSweep": {
+    "scope": "Day 44, paid crop setup, 11 animals selected by the ordinary profile before the lion enters the pressure plan. The accepted route keeps the same body, request and crop lease.",
+    "firstRequest": {"actor": "animal-95", "bodyId": 1, "requestSequence": 1, "target": "plant-63", "cropPosition": [4, 6]},
+    "stageBefore": -7,
+    "timingRejectionBefore": 1,
+    "stageAfter": 1,
+    "firstAcquisitionAt": 0.40000000000000013,
+    "acquisitionsBy1_2s": {"before": 2, "after": 3},
+    "regressions": {"focalPassed": 4, "otherPassed": 136, "baselineFocalFailed": 1},
+    "standaloneSha256": "90d5d998f714f386b30a9b728a2e8a16fbf2949e586df96f4bdec466d9a80b46",
+    "pthreadSha256": "803a7e9d6c7f744d68c500cb5487e04c084a9b3e9c6bad60f23dee7e64bb75dc"
   }
 }

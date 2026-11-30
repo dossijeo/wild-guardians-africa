@@ -152,12 +152,33 @@ test('an ordinary live crop wave keeps its born bodies stationary through corrid
   }finally{deliver?.();await run.close();}
 });
 
-test('the ordinary Sabana pressure plan declares its buffalo in the native crop wave',async()=>{
-  const state=liveWave();
+for(const [expectedDay,title] of [
+  [53,'the ordinary Sabana pressure plan declares its buffalo in the native crop wave'],
+  [44,'an ordinary Sabana crop approach can replace an unswept graph route without changing its target'],
+])test(title,async()=>{
+  let state=liveWave();
+  if(expectedDay===44){
+    const nightTime=state.time;
+    state.time=0;
+    const setup=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks});
+    try{
+      let planted=0;
+      for(const z of [6,8,10,12])for(const x of [4,6,8,10,12,14]){
+        if(planted===16)break;
+        const result=setup.command({kind:'plant',id:`wave-yuca-${x}-${z}`,species:'yuca',x,z});
+        if(result.value===true)planted++;
+      }
+      assert.equal(planted,16);
+      state=setup.snapshot();
+      state.time=nightTime;
+      assert.deepEqual(state.ledger.balance,{n:'358',d:'1'});
+    }finally{await setup.close();}
+  }
   do{state.day++;state.nightPlan=null;planNight(state);}
-  while(state.day<53&&!state.nightPlan.waves.flat().some(({species})=>species==='buffalo'));
+  while(state.day<expectedDay);
+  assert.equal(state.day,expectedDay);
   assert.equal(state.nightPlan.waves.length,1);
-  assert(state.nightPlan.waves[0].some(({species})=>species==='buffalo'));
+  assert(state.nightPlan.group.includes('buffalo'));
   const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,
     emptyBeastPhysics:true,drawCropCohort:true});
   const declarations=[],send=run.controlPort.postMessage;
@@ -172,6 +193,7 @@ test('the ordinary Sabana pressure plan declares its buffalo in the native crop 
     assert(spawn,'Expected the authored pressure wave');
     await untilProduction(run,()=>declarations.length&&run.records.some(row=>row.committed));
     assert.equal(declarations.length,1);
+    assert.deepEqual(spawn.raidFacts.actors.map(actor=>actor.species),state.nightPlan.group);
     const owners=[...declarations[0].requests,...(declarations[0].waiting??[])];
     assert.equal(owners.length,spawn.raidFacts.actors.length);
     assert.equal(new Set(owners.map(owner=>owner.bodyId)).size,owners.length);
@@ -183,6 +205,13 @@ test('the ordinary Sabana pressure plan declares its buffalo in the native crop 
     const first=run.records.find(row=>row.committed);
     const {nativeSubmission}=await withDraw(run,first.packet.presented);
     assert.equal(nativeSubmission.assignment,first.cropBinding.assignmentSequence);
+    if(expectedDay===44){
+      const {actorId,bodyId,targetId,targetX,targetZ}=first.cropBinding.reference;
+      const owner=declarations[0].requests[0];
+      assert.equal(actorId,Number(spawn.raidFacts.actors[0].id.slice(7)));
+      assert.deepEqual([actorId,bodyId,targetId,targetX,targetZ],
+        [owner.actorId,owner.bodyId,owner.targetId,owner.targetX,owner.targetZ]);
+    }
     assert.deepEqual(run.faults,[]);
   }finally{await run.close();}
 });
