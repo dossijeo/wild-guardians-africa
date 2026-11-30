@@ -2052,13 +2052,18 @@
       "blockedOriginalFrame": 130, "worldTicket": 9, "elapsed": 215.46000000001868, "replacementFrame": 1,
       "strikeMissAt": 215.82000000001887, "ruinEvents": 1, "departures": 5, "finishedAt": 290.2000000000083,
       "drained": true, "gpuErrors": 0},
-    "remaining": "The private 135-HP early birth run still reaches a different pre-READY rejection: Center ruin requires every acquired wave program. The 453-HP cold first-route admission also remains open. Neither run qualifies a continuous early collapse from birth.",
+    "earlyBirthCpuProbe": {"initialHp": 135, "profile": "Wave birth eligibility overridden only in the test loader",
+      "structureHits": 1, "pendingRetreatActor": 65, "ruinEvents": 1, "ruinSubmit": 17, "ticket": 31,
+      "ruinElapsed": 71.5600000000029, "nearbyRetreatOwner": 69, "departures": 8,
+      "raidEndedAt": 182.0000000000193, "scope": "Game and WASM run from RaidSpawned through raid end with the deterministic GPU queue and replayed timestep remainder."},
+    "remaining": "Another 135-HP schedule reaches the pre-READY rejection Center ruin requires every acquired wave program. The 453-HP cold first-route admission also remains open. Early birth is still outside production qualification.",
     "evidenceSHA256": {
       "ruin-submission-before.tap": "1760e8db60be346a4bf88c85449dd75aa07052bd1bd6e7f86a3d0177824ecb3d",
       "ruin-submission-canonical.tap": "265de574deda909a2466d48c7c609f81dceef3fa50bc9069970409d7f689f83b",
       "ruin-submission-wire-and-runtime.tap": "65d79ac9633c848bcd1a7f92e9c301aa383b479a8bbb0448b18beab5efb6cefe",
       "ruin-submission-live-cut-nvidia.json": "94ace26b7db0d0c01f24bbd207cf0324e2409f8be833e99573209f534b6aca61",
       "ruin-submission-gate-loss-nvidia.json": "25de066347b99aa71aad389b69a5df5d3a58445cc9043e2e8981f76040e4a39f",
+      "early-native-from-birth-135-census.json": "fac1bce089719ec5e9d7a92df2ccbda76d1bc0dd08c3cbd78ae9c2d766513036",
       "early-native-from-birth-135-first-submit.json": "5f196c4b00369558cbb8cfd9867a3d0f99b65b87f04c03404dbab13018ef4051"
     }
   },

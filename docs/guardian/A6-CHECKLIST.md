@@ -1512,8 +1512,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   acredita el envío exacto. En NVIDIA, el Draw vivo acreditó el cuadro 134
   a t215,46 y la autoridad continuó hasta t220,50. Destruir el Draw original tras GO
   conservó el ticket 9 en el primer cuadro del sustituto y la oleada
-  completó las cinco salidas pendientes. El ensayo de 135 HP aún puede
-  detenerse antes de READY si la ruina llega con programas sin adquirir.
+  completó las cinco salidas pendientes. Con admisión de nacimiento
+  habilitada en el arnés y 135 HP, un recorrido determinista presentó la
+  ruina en el cuadro 17 a t71,56 y confirmó ocho salidas. Otro orden
+  de preparación aún se detuvo antes de READY por el censo de programas.
   El contraste físico de arranque con 453 HP se detiene antes de la ruina.
   El primer Route26 espera 5,41 s la publicación 9, prepara el rig en
   3,94 s y agota el plazo durante la admisión de pipelines. Al empezar
