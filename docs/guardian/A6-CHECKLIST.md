@@ -995,6 +995,8 @@ La propuesta de ruina que conserva Retreat puede devolver un paquete ordinario b
 
 La siguiente corrida de Gran Río 712 desde el selector completó las cinco noches en NVIDIA con cinco contrataciones pagadas, una entrega y una sola derrota. Conservó Draw y la época de autoridad. Confirmó 14 golpes y los 33 primeros envíos de programas nativos de las bestias a edad cero. El paquete 5889 presentó la ruina kind4 con el Retreat del rinoceronte en el cuerpo 10. Draw presentó la ausencia en el 5898 y drenó. En ese recorrido se devolvieron diez paquetes ordinarios durante Route26 o Strike27. La devolución de un predecesor de la ruina se validó en la pasada dirigida desde el guardado. C4 sigue abierto. [Recibo continuo y límites](performance/native-inland-menu-first-worker-20261129.json).
 
+Volcanes 712 llegó desde el selector al primer riego y al segundo Strike27 de la primera noche en NVIDIA. El Draw presentó el golpe a edad cero y Surface confirmó su adopción en la publicación 8219. Mientras el siguiente paquete ordinario esperaba el reloj, venció el temporizador del paquete 1392 devuelto antes del golpe. El Worker resuelve ahora ese temporizador tras la presentación y adopción del Strike27 de la misma ruta. El control determinista conserva el temporizador de una ruta ajena. Pasaron 92 pruebas. Queda la repetición física del recorrido continuo. [Corte y control del temporizador](performance/native-volcanes-selector-strike-adoption-20261130.json).
+
 Avance de f-R4: [identidad de recursos ligada al commit nativo](f-r4-resource-boundary-20261113.md).
 Los paquetes que llegan tarde, los command buffers antiguos y los envíos directos
 no pueden adoptar la época nueva por su momento de recepción. En Desierto 983 se

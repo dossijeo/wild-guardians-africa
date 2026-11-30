@@ -1,0 +1,55 @@
+{
+  "scope": "Volcanes 712 from the public selector in Edge on NVIDIA Turing, with the application's native Worker profile, one paid center, millet and immediate paid hiring. The base run stopped in the first night.",
+  "baseline": "0bf0145a288013d2e1ad88690e848d4ce04fdfc1",
+  "firstWater": {
+    "event": "event-11",
+    "elapsed": 64.70000000000266,
+    "taskFrame": 90,
+    "actionFrame": 280
+  },
+  "secondStrike": {
+    "actorId": 11,
+    "bodyId": 2,
+    "attackId": 35,
+    "sourceRouteTicket": 60,
+    "rejectedOrdinaryFrame": 1392,
+    "rejectedPublication": 8178,
+    "preparedTicket": 61,
+    "acquiredTicket": 62,
+    "submittedFrame": 1393,
+    "firstAge": 0,
+    "executionOrigin": 426.4018161888303,
+    "appliedPublicationAtAdoption": 8219
+  },
+  "followingOrdinaryFrame": {
+    "frame": 1394,
+    "publication": 8222,
+    "resourcesReady": true,
+    "requiredElapsed": 426.6018161888301,
+    "estimatedElapsedAtFirstVeto": 414.87639548024765,
+    "boundedElapsedAtFirstVeto": 426.4018161888303,
+    "millisecondsFromRecoveryTriggerToPresent": 2390.06,
+    "producerReceivedPresentation": true
+  },
+  "recovery": {
+    "code": "remote-frame-native-route-obsolete",
+    "message": "Ordinary frame yielded to the native strike from an arrived route",
+    "millisecondsFromRejectedOrdinaryFrameReceipt": 10019.02,
+    "millisecondsFromStrikeSubmit": 9710.905,
+    "floor": 8318,
+    "acknowledged": 8222,
+    "lastReceived": 8254,
+    "checkpointCandidate": 8256,
+    "error": "Recovery activation idle timeout"
+  },
+  "control": {
+    "test": "tests/webgpu-retained-worker.test.js",
+    "scope": "Production Worker with a controlled clock, simulated Surface adoption and a held ordinary draw. The matching Strike27 adoption clears its watchdog. An unrelated route ticket leaves the watchdog armed.",
+    "integrationPass": 92,
+    "integrationFail": 0
+  },
+  "baselineEvidenceSha256": {
+    "native-volcanes-menu-712-paid-millet-campaign-selector-native-0bf0145-20261130-first-water.json": "8f575aa1adc327dbe94dc3016bf4675ab8c6ce623c255efa1d668afc95c3463f",
+    "native-volcanes-menu-712-paid-millet-campaign-selector-native-0bf0145-20261130-extended.json": "57ba5ea19978f9030b4300ba189b67245b7a0960045bcae77579130eef5b0595"
+  }
+}
