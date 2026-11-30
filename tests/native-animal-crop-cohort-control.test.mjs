@@ -2288,6 +2288,69 @@ async function submitRecoveredWave(run,draw,hold,route,recovered,{omitActor}={})
   return witness;
 }
 
+for(const failAgain of [false,true])test(`a live wave retries its timed out first route once (${failAgain?'second timeout':'successful retry'})`,async()=>{
+  const state=liveWave();
+  for(const plant of state.plants)plant.alive=false;
+  const deliveries=[];
+  let first,second,finishAbort,finishFailure;
+  const cancellation=new Promise(resolve=>{finishAbort=resolve;}),failure=new Promise(resolve=>{finishFailure=resolve;});
+  const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,qualifyAnimalCrop:true,
+    drawCropCohort:true,onNativeIntentControlError:finishFailure,onReady(record,{signal}){
+      if(!first){
+        first=record;
+        signal.addEventListener('abort',finishAbort,{once:true});
+      }else if(failAgain&&!second)second=record;
+      else return;
+      return new Promise(resolve=>{deliveries.push(resolve);});
+    }});
+  async function advance(){
+    const result=await withDraw(run,run.command({kind:'advance',seconds:.10,steps:2,nightFastForward:false}));
+    for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+    return result;
+  }
+  try{
+    await advance();
+    const start=await advance();
+    if(!JSON.parse(start.snapshot).raid)await advance();
+    await untilProduction(run,()=>first);
+    const before=run.snapshot(),ref=first.resources.reference;
+    const byId=game=>game.raid.animals.find(animal=>animal.id==='animal-'+ref.actorId);
+    const pose=animal=>[animal.x,animal.z,animal.heading,animal.motionPhase,animal.hitsRemaining];
+    await Promise.race([cancellation,new Promise((_,reject)=>{
+      setTimeout(()=>reject(Error('Original READY was never cancelled')),12000).unref();
+    })]);
+    assert.equal(first.committed,false);
+    deliveries[0]();
+    if(failAgain){
+      const error=await Promise.race([failure,new Promise((_,reject)=>{
+        setTimeout(()=>reject(Error('Second timeout did not fail')),12000).unref();
+      })]);
+      assert.match(String(error),/Native resource preparation timed out/);
+      assert.equal(run.records.length,2);
+      for(const key of ['requestSequence','actorId','bodyId','x','z','yaw','phase'])
+        assert.equal(second.resources.reference[key],ref[key]);
+      assert.equal(second.committed,false);
+      assert.equal(run.authority.nativeIntentProductionStatus().phase,'failed');
+      assert.throws(()=>run.snapshot(),/Native intent production failed/);
+      assert.equal(run.host.inspect().nativeRouteFrame?.bindings.length??0,0);
+      return;
+    }
+    await untilProduction(run,()=>run.records.some(row=>row!==first&&row.committed));
+    const retry=run.records.find(row=>row!==first&&row.committed);
+    assert.equal(retry.resources.reference.actorId,ref.actorId);
+    assert.equal(retry.resources.reference.bodyId,ref.bodyId);
+    assert.equal(retry.resources.reference.requestSequence,ref.requestSequence);
+    assert(retry.resources.worldBoundary.ticket>first.resources.worldBoundary.ticket);
+    assert.equal(first.committed,false);
+    assert.deepEqual(run.faults,[]);
+    assert.deepEqual(run.errors,[]);
+    assert.deepEqual(pose(byId(run.snapshot())),pose(byId(before)));
+    const presented=await withDraw(run,retry.packet.presented);
+    assert.equal(presented.nativeSubmission.elapsed,before.elapsed);
+    assert.equal(presented.nativeSubmission.worldBoundary.ticket,retry.cropBinding.reference.worldBoundary.ticket);
+  }finally{for(const deliver of deliveries)deliver();await run.close();}
+});
+
 test('terminal loss before the first READY recovers the live center wave without a world ticket',async t=>{
   const state=liveWave();
   for(const plant of state.plants)plant.alive=false;

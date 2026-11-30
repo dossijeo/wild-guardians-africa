@@ -9,8 +9,9 @@ import {matchesNativeGateMotionSubmission} from '../world/native-gate-motion-res
 
 // The existing retained-resource protocol, shared by presentation coordination
 // and the authority's direct preparation connection. No device or scene owner.
+export const NATIVE_RESOURCE_PREPARATION_TIMEOUT='native-resource-preparation-timeout';
 export function createNativeResourcePreparationClient({allocateId,pending,postMessage,isRunning,hasDirectControl,timeoutMs=0}){
- function request(id,message){return new Promise((resolve,reject)=>{let timer;const settle=fn=>value=>{clearTimeout(timer);fn(value);};pending.set(id,{resolve:settle(resolve),reject:settle(reject)});if(timeoutMs){timer=setTimeout(()=>{const item=pending.get(id);pending.delete(id);item?.reject(Error('Native resource preparation timed out'));},timeoutMs);timer.unref?.();}try{postMessage(message);}catch(error){const item=pending.get(id);pending.delete(id);item.reject(error);}});}
+ function request(id,message){return new Promise((resolve,reject)=>{let timer;const settle=fn=>value=>{clearTimeout(timer);fn(value);};pending.set(id,{resolve:settle(resolve),reject:settle(reject)});if(timeoutMs){timer=setTimeout(()=>{const item=pending.get(id);pending.delete(id);item?.reject(Object.assign(Error('Native resource preparation timed out'),{code:NATIVE_RESOURCE_PREPARATION_TIMEOUT}));},timeoutMs);timer.unref?.();}try{postMessage(message);}catch(error){const item=pending.get(id);pending.delete(id);item.reject(error);}});}
  function prepareNativeGateResources(resources,options){return prepareNativeResources(resources,options);}
  function prepareNativeBarrierAdditionResources(resources,options={}){if(resources?.kind!=='native-barrier-addition-proposal')return Promise.reject(TypeError('Expected native solid addition proposal'));return prepareNativeResources(resources,{...options,deferredStart:true},'barrier-addition');}
  function prepareNativeResumeResources(resources,options){if(resources?.kind!=='native-route-resume-proposal')return Promise.reject(TypeError('Expected native resume proposal'));return prepareNativeResources(resources,options,'resume');}

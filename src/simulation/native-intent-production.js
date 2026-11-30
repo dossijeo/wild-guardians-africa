@@ -4,6 +4,7 @@ import {contractExpired,PROFILES} from './workforce.js';
 import {isIntactRepairTarget} from './rules.js';
 import {woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {sameNativeHomeRouteAttestation} from '../world/native-home-route.js';
+import {NATIVE_RESOURCE_PREPARATION_TIMEOUT} from './native-resource-preparation-client.js';
 const profileEnd=new Map(PROFILES.map(p=>[p.id,p.end]));
 const flightStopMarkers=new Set(['pending-farm-flight-stop','pending-idle-flight-stop','pending-task-flight-stop']);
 
@@ -14,6 +15,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
  if(!state||!planner||[bodyId,getPublication,getResources,publicationSequence,terrainManifest,onError].some(f=>typeof f!=='function'))throw TypeError('Invalid native intent production');
  let closed=false,fault=null,active=null,last=null,lastAnimalMotion=null,quiescence=null;
  const rejectedRuins=new Map();
+ const retriedCropPreparation=new WeakMap();
  const blockedCropActors=new Set();
  let blockedCropPublication=-1;
  function next(onlyActor=null){
@@ -135,8 +137,8 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   }
  }
  function reportError(error){fault=String(error?.message??error);try{onError(error);}catch{}}
- function wake(){try{return dispatch();}catch(error){if(!closed)reportError(error);return Promise.resolve(null);}}
- function dispatch(){
+ function wake(retryActor=null){try{return dispatch(retryActor);}catch(error){if(!closed)reportError(error);return Promise.resolve(null);}}
+ function dispatch(retryActor){
   if(closed||fault)return Promise.resolve(null);
   if(active){
    if(active.awaitingPresentation)return active.promise;
@@ -152,7 +154,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   const manifest=terrainManifest();if(!manifest)return Promise.resolve(null);
   const minSequence=publicationSequence();
   if(blockedCropPublication!==minSequence){blockedCropPublication=minSequence;blockedCropActors.clear();}
-  const request=next();if(!request)return Promise.resolve(null);
+  const request=next(retryActor)??(retryActor===null?null:next());if(!request)return Promise.resolve(null);
   const wakeKey=request.kind==='ruined-wall-repair'?ruinedWallWakeKey?.(request.actorId):undefined;
   const transaction={controller:new AbortController(),actorId:request.actorId,kind:request.kind,requestSequence:request.requestSequence,source:sourceIdentity(request),obsolete:false,promise:null,minSequence};active=transaction;
   const recoverableSource=()=>protectedHomeSource(request.kind,request.actorId)??protectedCenterPreparationSource(request.kind,request.actorId)??
@@ -160,7 +162,9 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     protectedStoppedHomeSource(request.kind,request.actorId)??recoverableCropWaveRequest(request.kind,request.actorId)??
     (request.kind==='animal-crop-route'?recoverableGuardianExitSource(request.actorId):null);
   const protectsSource=recoverableSource()===transaction.source;
-  let retiredBeforeReady=false,tryCropPeer=false;
+  const cropWaveRoute=request.kind==='animal-crop-route'&&Number.isSafeInteger(request.requestSequence)&&
+    recoverableCropWaveRequest(request.kind,request.actorId)===transaction.source;
+  let retiredBeforeReady=false,tryCropPeer=false,timedOutBeforeReady=false,retryCropRoute=false;
   if(['task-start','task-action','stationary-task','task-consequence','ruined-wall-repair'].includes(request.kind))transaction.taskId=state.workers.find(worker=>worker.id===request.actorId)?.taskId;
   transaction.promise=(async()=>{
    try{
@@ -177,15 +181,29 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
         });
        }});
       });
-      return protectsSource?preparing.catch(error=>{
+      return protectsSource||cropWaveRoute?preparing.catch(error=>{
        // Only an explicit retirement before READY can dispose this unacquired ticket.
        // The held request or acquired endpoint still owns the body and pose.
-       retiredBeforeReady=resources.retirementObserved()&&recoverableSource()===transaction.source;
+       retiredBeforeReady=protectsSource&&resources.retirementObserved()&&recoverableSource()===transaction.source;
+       timedOutBeforeReady=cropWaveRoute&&error.code===NATIVE_RESOURCE_PREPARATION_TIMEOUT;
        throw error;
       }):preparing;
      }});
     if(closed)return null;
     if((transaction.obsolete||retiredBeforeReady)&&result.status==='control-failed'){last={actorId:request.actorId,kind:request.kind,status:'cancelled'};return {...result,status:'cancelled'};}
+    if(timedOutBeforeReady&&result.status==='control-failed'&&!quiescence&&getPublication()===publication&&getResources()===resources&&
+       !publication.status().closed&&resources.status().phase==='running'&&
+       recoverableCropWaveRequest(request.kind,request.actorId)===transaction.source){
+     const actor=state.raid?.animals.find(animal=>animal.id===request.actorId);
+     if(actor&&retriedCropPreparation.get(actor)!==transaction.source){
+      // The old proposal has been cancelled. Reprepare from the same live
+      // request with a fresh ticket and its own READY and submission receipts.
+      retriedCropPreparation.set(actor,transaction.source);retryCropRoute=true;
+      last={actorId:request.actorId,kind:request.kind,status:'retrying-preparation'};
+      lastAnimalMotion=null;
+      return {status:'retrying-preparation'};
+     }
+    }
     if(result.status==='committed-control-failed'&&transaction.cropSubmissionError&&recoverCropWaveSubmission&&
        await recoverCropWaveSubmission(transaction.cropSubmission,transaction.cropSubmissionError,publication,resources)){
      last={actorId:request.actorId,kind:request.kind,status:'awaiting-replacement'};
@@ -210,7 +228,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   // publication of those values (e.g. pending20 -> acquired20 before21).
   // An invalidating command already published its replacement source, so its
   // coalesced wake can run as soon as the cancelled slot is released.
-  transaction.promise.then(()=>{if(!closed&&(transaction.obsolete||tryCropPeer))wake();});
+  transaction.promise.then(()=>{if(!closed&&(transaction.obsolete||tryCropPeer||retryCropRoute))wake(retryCropRoute?request.actorId:null);});
   return transaction.promise;
  }
  function protectedHomeSource(kind,actorId){

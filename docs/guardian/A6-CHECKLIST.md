@@ -1627,8 +1627,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   adquisiciones a edad cero, 33 golpes y las nueve retiradas.
   `RaidEnded` llegó a t215,94 y Draw presentó el cuadro 507 sin
   enlaces antes del drenaje. El orden de ataques difirió del rojo
-  anterior. La habilitación de búfalo sigue siendo privada y la
-  preparación en frío conserva un caso de timeout abierto.
+  anterior. Un control en NVIDIA retuvo el READY de la primera
+  marcha hasta agotar el plazo. La autoridad canceló ese paquete
+  e hizo un reintento para la misma petición y el mismo cuerpo.
+  Draw presentó el cuadro 51 con el GO4 a edad cero y drenó.
+  El control de CPU comprueba que un segundo timeout falla
+  sin otro intento ni cuerpo en movimiento.
   [Recibo acotado](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y

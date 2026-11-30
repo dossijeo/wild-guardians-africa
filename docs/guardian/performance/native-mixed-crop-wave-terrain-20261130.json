@@ -224,6 +224,25 @@
       "hostPublicationAndSurfaceTestsPassed": 196,
       "raidSimulationTestsPassed": 57
     },
-    "limit": "The run passed the earlier elapsed time but did not reproduce its exact order of attacks. The first admitted route fits the existing deadline in this run. Reproducibility of cold admission and ordinary activation of buffalo remain open."
+    "limit": "The run passed the earlier elapsed time but did not reproduce its exact order of attacks. The first admitted route fits the existing deadline in this run. The private allowlist was required in this revision."
+  },
+  "coldRouteReadyTimeout": {
+    "scope": "Continue on NVIDIA with the first stable crop READY withheld on the original graphics port until the regular authority deadline. The original READY is sent after the abort. Both the duration limit and the normal GO checks remain in use.",
+    "actor": "animal-64",
+    "bodyId": 2,
+    "requestSequence": 2,
+    "expiredReadyTicket": 2,
+    "replacementReadyTicket": 3,
+    "acquiredTicket": 4,
+    "firstSubmission": 51,
+    "firstBindingAge": 0,
+    "drained": true,
+    "gpuErrors": 0,
+    "browserErrors": 0,
+    "deterministicControls": {
+      "before": "The first timeout failed the native producer.",
+      "after": "The first timeout re-prepares the exact request. The second timeout fails without creating a third offer or drawing a moving body."
+    },
+    "receiptSha256": "b136486c1c35a13ef92db51df6ea852ce0a379a29c6493b114bfa40cda37fad8"
   }
 }
