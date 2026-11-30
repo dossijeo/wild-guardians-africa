@@ -319,17 +319,19 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
    if(!adopted)throw Error('Recovered crop rig was not admitted');
   }finally{if(!adopted)part?.cancel();}
  }
- async function prepareRecoveredStationaryCrop(ref,{signal,isCurrent,waiting=false}){
+ async function prepareRecoveredStationaryCrop(ref,{signal,isCurrent,waiting=false,pending=false}){
   const id='animal-'+ref.actorId,entry=entries.get(id);
   if(!entry)throw Error('Recovered stationary animal has no roster entry');
   await entry.ready;
   requestBakedWalk(id,entry);await entry.walkLoad;await entry.walkReady;
-  const actor=entry.actor;
+  const actor=entry.actor,status=entry.entity?.status,running=pending&&status==='entering';
+  if(running){requestBakedRun(id,entry);await entry.runReady;}
   const current=()=>!closed&&!signal?.aborted&&isCurrent()&&entries.get(id)===entry&&
-   entry.actor===actor&&actor?.root.visible&&actor.isBakedWalking()&&!entry.cropOwner&&!entry.cropPending&&
+   entry.actor===actor&&actor?.root.visible&&(running?actor.isBakedRunning():actor.isBakedWalking())&&!entry.cropOwner&&!entry.cropPending&&
    (!waiting||entry.entity?.status==='waiting'&&!entry.entity.path)&&
+   (!pending||['entering','walking'].includes(status)&&entry.entity?.status===status&&!entry.entity.path)&&
    actor.root.position.x===ref.x&&actor.root.position.z===ref.z&&actor.root.rotation.y===ref.yaw;
-  if(!current())throw Error('Recovered animal is missing its stationary walking rig');
+  if(!current())throw Error('Recovered animal is missing its stationary rig');
   return {root:actor.root,current};
  }
  async function prepareAnimalCrop(packet,support,{signal,getPickAge,recovery=null,encounterRetreat=null}){

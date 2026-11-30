@@ -1739,6 +1739,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   70 golpes únicos. El cuadro 1135 presentó la ausencia y se confirmaron dos
   drenajes. Esa planificación siguió con el mismo Draw y no produjo cortes
   interiores que compartieran una edad Float32.
+  Desde el guardado público de la última retirada anterior al nacimiento,
+  NVIDIA perdió Draw con el primer READY del rinoceronte retenido. El
+  sustituto conservó el ticket de mundo 3 y ambos fences acreditaron el
+  mismo cuerpo pendiente en el cuadro 1. La autoridad descartó el READY 4.
+  El ticket 6 readmitió la misma solicitud a edad cero. Se confirmaron siete
+  golpes únicos, Retreat, ausencia en el cuadro 157 y dos drenajes.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó

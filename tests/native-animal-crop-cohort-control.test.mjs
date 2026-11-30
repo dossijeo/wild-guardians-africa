@@ -3087,6 +3087,93 @@ test('terminal loss before the first READY recovers the live center wave without
   }finally{await run.close();channel.port1.close();channel.port2.close();}
 });
 
+test('terminal loss before the first READY of a later rhino preserves the acquired world and its pending crop',async t=>{
+  const disk=gunzipSync(read('tests/fixtures/sabana712-d35-before-rhino-live-handoff.json.gz')).toString();
+  const channel=new MessageChannel();
+  const view={bounds:[-24,-96,204,108],eye:{x:83,z:-8},target:{x:83,z:0}};
+  let interrupted,aborted=false,draw;
+  const run=await nativeProductionAuthority(deserialize(disk),{...savedNativeAuthorityOptions(disk),
+    emptyBeastPhysics:true,drawCropCohort:true,onReady(record,{signal}){
+      if(interrupted||record.resources?.reference?.actorId!==5393)return;
+      interrupted=record;
+      return new Promise((_,reject)=>signal.addEventListener('abort',()=>{
+        aborted=true;reject(new DOMException('Original Draw lost with READY held','AbortError'));
+      },{once:true}));
+    }});
+  const advance=()=>withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}),{publish:false});
+  try{
+    await untilProduction(run,()=>run.records[0]?.committed,{publish:false});
+    const prior=run.records[0].acquiredReference;
+    await withDraw(run,run.records[0].packet.presented,{publish:false});
+    await withDraw(run,run.command({kind:'setNavigationView',view}),{publish:false});
+    let birth,departure,elapsed;
+    for(let i=0;i<100&&!interrupted;i++){
+      const result=await advance();
+      elapsed=result.elapsed;
+      birth??=result.events.find(event=>event.type==='RaidWaveSpawned');
+      const gone=result.presentationJournal.find(row=>row.kind==='animalGone');
+      if(gone){departure=gone;await withDraw(run,run.drawCropCohort(),{publish:false});}
+      await run.present();
+    }
+    assert(birth&&departure&&interrupted);
+    assert.equal(departure.actorId,'animal-'+prior.actorId);
+    assert(departure.at<=birth.simulationTime);
+    assert.equal(interrupted.committed,false);
+    const old=interrupted.resources.reference,bornAt=birth.simulationTime,worldBoundary=prior.worldBoundary;
+    assert.notEqual(old.bodyId,prior.bodyId);
+    assert(old.worldBoundary.ticket>worldBoundary.ticket);
+    run.gpu.device.destroy();run.retireResourceEndpoint();
+    const hold=await run.authority.quiesceNativeIntentProduction({forLostDraw:true});
+    const retired=await run.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true});
+    assert(retired.terminal&&retired.callbacksSettled&&aborted);
+    const route=await run.authority.terminalWorkerRoute();
+    assert.deepEqual(route,{version:2,cropWave:birth.raidFacts.id,members:[],pendingBirthAt:bornAt});
+    const attach=proof=>run.authority.attachHeldWorkerRoute(channel.port1,'production-control',30,hold,proof);
+    await assert.rejects(attach({...route,pendingBirthAt:elapsed}),/Expected current native recovery assignments/);
+    draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
+      {intentControl:{port:channel.port2,session:'production-control',recoveryHold:30}});
+    const {recoveredWorkerRoute:recovered}=await attach(route),{cropWave}=recovered;
+    assert.deepEqual(recovered.worldBoundary,worldBoundary);
+    assert.deepEqual(recovered.members,[]);
+    assert.equal(cropWave.pendingBirthAt,bornAt);
+    assert.equal(cropWave.unacquired,true);
+    assert.equal(cropWave.at,elapsed);
+    const [pending]=cropWave.pending;
+    assert.equal(cropWave.pending.length,1);
+    for(const field of ['actorId','bodyId','requestSequence','targetId','x','z','yaw','phase'])assert.equal(pending[field],old[field]);
+    assert.throws(()=>copyNativeRecoveryGroup(recovered,old.worldBoundary),/Invalid held crop wave/);
+    const submit=(proof,boundary=worldBoundary)=>draw.frame(3,{nativeWorldBoundary:boundary,recoveredStationaryCropWave:proof,
+      clock:{...run.clock,elapsed,safeUntil:elapsed,paused:true,segments:[]}},[]);
+    await assert.rejects(submit(cropWave,old.worldBoundary),/Native mutation invalidated the prepared frame/);
+    const forged={...cropWave,pending:[{...pending,bodyId:prior.bodyId}]};
+    await assert.rejects(submit(forged),/Replacement requires its bound worker clock/);
+    assert.equal(draw.gpu.canvasSubmissions.length,0);
+    const first=await submitRecoveredWave(run,draw,hold,route,recovered);
+    const reacquired=()=>run.records.find(row=>row.committed&&row.acquiredReference?.actorId===old.actorId);
+    await untilProduction(run,()=>!!reacquired(),{publish:false});
+    const retry=reacquired();
+    const {nativeSubmission}=await withDraw(run,retry.packet.presented,{publish:false});
+    assert.equal(retry.acquiredReference.bodyId,old.bodyId);
+    assert.equal(retry.acquiredReference.requestSequence,old.requestSequence);
+    assert(retry.acquiredReference.worldBoundary.ticket>old.worldBoundary.ticket);
+    assert.equal(nativeSubmission.elapsed,retry.acquiredReference.worldBoundary.effectiveTime);
+    assert.equal(captureNativeRoutePickFrame(draw.host.inspect()).getAnimalCropAge(retry.cropBinding.preparedReference),0);
+    const outcomes=[];
+    for(let i=0;i<600&&!outcomes.length;i++){
+      const result=await advance();
+      outcomes.push(...result.events.filter(event=>event.type==='AnimalLogicalHit'));
+      await run.present();
+    }
+    assert.equal(outcomes.length,1);
+    assert.equal(outcomes[0].targetId,'plant-'+pending.targetId);
+    assert.deepEqual(run.faults,[]);
+    assert.deepEqual(run.errors,[]);
+    t.diagnostic(JSON.stringify({bornAt,held:elapsed,body:pending.bodyId,priorWorld:worldBoundary.ticket,
+      cancelled:old.worldBoundary.ticket,firstFrame:first.frameSequence,firstAge:0,
+      retry:retry.acquiredReference.worldBoundary.ticket,hit:outcomes[0].attackId}));
+  }finally{await run.close();}
+});
+
 test('terminal Draw replacement keeps the unassigned bodies of a live center wave',async t=>{
   const state=liveWave();
   for(const plant of state.plants)plant.alive=false;

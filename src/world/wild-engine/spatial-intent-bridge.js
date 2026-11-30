@@ -881,6 +881,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
              cropWave:{version:1,raidId:live.raidId,at:live.at,pending:live.pending,finished:live.finished,
                waiting:live.waiting,raidSpawnSequence:live.raidSpawnSequence,...(live.unacquired?{unacquired:true}:{}),
                ...(live.stationary?{stationary:true}:{}),...(live.waitingBirthAt!==undefined?{waitingBirthAt:live.waitingBirthAt}:{}),
+               ...(live.pendingBirthAt!==undefined?{pendingBirthAt:live.pendingBirthAt}:{}),
                ...(live.intermission?{intermission:live.intermission}:{})}},live.worldBoundary).cropWave))
           throw Error('Held crop wave changed before bootstrap');
       }else if(guardianFall){
@@ -1774,6 +1775,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       throw Error('Invalid native live crop wave source');
     syncBoundaryTime();
     const sessionId=wasm.nav_intent_session();
+    const previousWorld=index>0?nativeWorldBoundary():null;
     new Float64Array(wasm.memory.buffer,wasm.nav_animal_cold_cohort_input(),rows.length*2)
       .set(rows.flatMap(({animal,body})=>[numericId(animal.id),body]));
     if(wasm.nav_animal_begin_wave_birth(sessionId,event,rows.length)!==1)return false;
@@ -1802,7 +1804,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       const cohort=copyLiveAnimalWaveBirth({version:1,requests,waiting,raidSpawnSequence:event,at,
         ...(waitingCenter?{waitingCenter:{centerId:numericId(waitingCenter.id),centerX:waitingCenter.x,centerZ:waitingCenter.z}}:{})},{
         authorityEpoch:epoch(),nativeSession:sessionId,sequence,effectiveTime:at});
-      liveAnimalWave={raid:state.raid,index,cohort,...(stationary?{stationarySequence:sequence}:{})};
+      liveAnimalWave={raid:state.raid,index,cohort,previousWorld,...(stationary?{stationarySequence:sequence}:{})};
       return true;
     }finally{
       animalBirthDraft=null;
@@ -2299,7 +2301,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       const {raidId,at,nextWaveIndex,lastActorId}=checkpoint;
       return {raidId,at,worldBoundary,executions:[],pending:[],finished:[],intermission:{nextWaveIndex,lastActorId}};
     }
-    const birth=liveAnimalWave?.raid===game.raid?liveAnimalWave.cohort:null;
+    const liveWave=liveAnimalWave?.raid===game.raid?liveAnimalWave:null,birth=liveWave?.cohort;
     const born=savedNativeWaveBirth(game);
     const executions=[],pending=[],finished=[],standing=[],bodies=new Set();
     const center=game.structures[0],sharedCenter=nativeShelteredWaveCenter(game,center);
@@ -2354,7 +2356,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const waitingBirth=standing.length>0&&!executions.length&&!pending.length&&!finished.length&&
       center.status==='intact'&&born?.sequence===raidSpawnSequence&&standing.every(row=>!row.loss&&row.at>=born.at&&
         row.x===born.members.get('animal-'+row.actorId)?.spawn.x&&row.z===born.members.get('animal-'+row.actorId)?.spawn.z);
-    const unacquired=!waitingBirth&&worldBoundary===null&&cropWaveWorld?.raid!==game.raid&&!!birth?.requests.length;
+    // The inherited world is still drawable while the new wave's first route is only a proposal.
+    const pendingBirth=!!worldBoundary&&liveWave?.index>0&&center.status==='intact'&&!!birth?.requests.length&&
+      born?.sequence===birth.raidSpawnSequence&&born.at===birth.at&&worldBoundary.effectiveTime<=born.at&&
+      sameNativeWorldBoundary(liveWave.previousWorld,worldBoundary)&&pending.every(row=>row.phase===0&&
+        row.x===born.members.get('animal-'+row.actorId)?.spawn.x&&row.z===born.members.get('animal-'+row.actorId)?.spawn.z);
+    const unacquired=!waitingBirth&&(pendingBirth||worldBoundary===null&&cropWaveWorld?.raid!==game.raid&&!!birth?.requests.length);
     if(!waitingBirth&&!unacquired&&(!worldBoundary||cropWaveWorld?.raid!==game.raid||
        !sameNativeWorldBoundary(cropWaveWorld.boundary,worldBoundary)))return null;
     const stationaryRuin=!unacquired&&!executions.length&&standing.length===0&&pending.length+finished.length>0&&
@@ -2371,6 +2378,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     return {raidId:game.raid.id,at:game.elapsed,worldBoundary,executions,pending,finished,waiting,
       ...(!waiting&&birth?.raidSpawnSequence?{raidSpawnSequence:birth.raidSpawnSequence}:{}),
       ...(unacquired?{unacquired:true}:{}),...(stationary?{stationary:true}:{}),
+      ...(pendingBirth?{pendingBirthAt:born.at}:{}),
       ...(waitingBirth?{waitingBirthAt:born.at}:{})};
   }
   function acquireNativeAnimalCrop({actorId,getPublication,prepareResources,signal=null},kind){

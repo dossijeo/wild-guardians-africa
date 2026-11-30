@@ -426,12 +426,14 @@ export function recoveredCropWaveEndpoint(proof,at){
 
 function copyCropWaveRecovery(value,world){
  const {cropWave,members}=value;
- const {at,raidId,pending,finished,waiting,unacquired,stationary,waitingBirthAt,raidSpawnSequence,intermission}=cropWave??{};
+ const {at,raidId,pending,finished,waiting,unacquired,stationary,waitingBirthAt,pendingBirthAt,raidSpawnSequence,intermission}=cropWave??{};
  if(value.version!==2||cropWave?.version!==1||typeof raidId!=='string'||!raidId||
     !Number.isFinite(at)||at<0||!Array.isArray(members)||
     raidSpawnSequence!==undefined&&(!Number.isSafeInteger(raidSpawnSequence)||raidSpawnSequence<=0||waiting!==undefined)||
     !Array.isArray(pending)||!Array.isArray(finished)||members.length+pending.length+finished.length>64||
     stationary!==undefined&&(stationary!==true||unacquired!==undefined||!world||members.length!==0)||
+    pendingBirthAt!==undefined&&(unacquired!==true||!world||!Number.isFinite(pendingBirthAt)||
+      pendingBirthAt<world.effectiveTime||pendingBirthAt>at||!raidSpawnSequence&&!waiting)||
     (waitingBirthAt!==undefined?
       !Number.isFinite(waitingBirthAt)||waitingBirthAt<0||waitingBirthAt>at||
         !waiting||members.length||pending.length||finished.length||unacquired!==undefined||stationary!==undefined||
@@ -443,7 +445,7 @@ function copyCropWaveRecovery(value,world){
         !Number.isSafeInteger(Number(intermission.lastActorId.slice(7)))||
         members.length||pending.length||finished.length||waiting!==undefined||raidSpawnSequence!==undefined||
         unacquired!==undefined||stationary!==undefined||world!==null&&(!world||world.effectiveTime>at):
-      unacquired===true?world!==null||members.length||!pending.length||finished.length:
+      unacquired===true?pendingBirthAt===undefined&&world!==null||members.length||!pending.length||finished.length:
         unacquired!==undefined||!world||at<world.effectiveTime||!members.length&&
           stationary!==true&&(waiting!==undefined||pending.length+finished.length===0||pending.some(ref=>ref?.purpose!=='retreat')||
            finished.some(row=>row?.proof?.reference?.purpose!=='center')))||
@@ -472,12 +474,13 @@ function copyCropWaveRecovery(value,world){
    claim(ref,binding.assignmentSequence,binding.attackId);
    return Object.freeze({kind,proof:binding});
  });
- const session=unacquired?copyPendingAnimalCrop(pending[0]):world;
+ const session=unacquired&&!world?copyPendingAnimalCrop(pending[0]):world;
  const requests=pending.map(input=>{
    const ref=copyPendingAnimalCrop(input),previous=input.previousStrike;
    if(ref.authorityEpoch!==session.authorityEpoch||ref.nativeSession!==session.nativeSession||
       ref.restoredWorkerImpact||input.previousShieldCrop||ref.restore?.requestedAt>at||
       unacquired&&(ref.restore||previous!==undefined||ref.purpose==='retreat')||
+      pendingBirthAt!==undefined&&ref.phase!==0||
       (previous!==undefined&&(ref.restore||!Number.isSafeInteger(previous?.attackId)||previous.attackId<=0||
         !Number.isSafeInteger(previous.ticket)||previous.ticket<=0||previous.ticket>world.ticket)))
      throw Error('Held crop wave request differs from the committed world');
@@ -496,10 +499,13 @@ function copyCropWaveRecovery(value,world){
  if(stationary&&!standing?.bodies.some(row=>row.loss))throw Error('Stationary crop wave requires a confirmed crop loss');
  if(waitingBirthAt!==undefined&&standing.bodies.some(row=>row.loss||row.at<waitingBirthAt))
    throw Error('Waiting crop wave requires its original birth poses');
+ if(pendingBirthAt!==undefined&&standing?.bodies.some(row=>row.loss||row.at<pendingBirthAt))
+   throw Error('Pending crop wave requires its original waiting poses');
  return {members:Object.freeze(acquired),cropWave:Object.freeze({version:1,raidId,at,pending:Object.freeze(requests),
    finished:Object.freeze(completed),...(standing?{waiting:standing}:{}),...(raidSpawnSequence?{raidSpawnSequence}:{}),
    ...(unacquired?{unacquired:true}:{}),...(stationary?{stationary:true}:{}),
    ...(waitingBirthAt!==undefined?{waitingBirthAt}:{}),
+   ...(pendingBirthAt!==undefined?{pendingBirthAt}:{}),
    ...(intermission?{intermission:Object.freeze({nextWaveIndex:intermission.nextWaveIndex,lastActorId:intermission.lastActorId})}:{})})};
 }
 

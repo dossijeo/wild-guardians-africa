@@ -748,7 +748,25 @@
         "terminalOffer": null,
         "receiptSha256": "3372d4e1807b96c70aa4aef70cea86adb967f7e23530f7fe0031bdff2eae3eca"
       },
-      "remaining": "Day 36 from before the first birth, device loss after the live handoff before the rhino's first READY, physical reproduction of the interior Float32 collision, and integrated cadence still need qualification."
+      "pendingFirstReadyAfterLiveHandoffRecovery": {
+        "scope": "Continue from the public checkpoint of the last first-wave retreat. Edge/NVIDIA Turing starts the later rhino in the same runtime. The authority has received the first READY but has not acquired its packet when the original Draw is destroyed. Replacement rendering records the rig meshes in an ordinary draw before the held timeline resumes.",
+        "bornAt": 3712.9999999977676, "heldAt": 3717.2999999977833,
+        "pending": {"actor": 5393, "body": 2, "target": 4531, "request": 5, "pose": [83,-8.121428571428599,0], "phase": 0},
+        "inheritedWorldTicket": 3, "cancelledReadyTicket": 4,
+        "replacementFrame": 1, "acceptedFences": 2, "heldBindings": 0, "visibleRigMeshesSubmitted": true,
+        "retry": {"ticket": 6, "at": 3717.3999999977837, "frame": 3, "firstAge": 0},
+        "logicalHits": 7, "duplicateAttackOutcomes": 0, "retreatFrame": 145,
+        "absenceFrame": 157, "finalBindings": 0, "drainAcknowledgements": 2, "gpuErrors": 0, "pageErrors": 0,
+        "cpu": {"referenceWorldTicket": 2, "cancelledReadyTicket": 3, "body": 2,
+          "firstRetryTicket": 5, "firstPickAge": 0, "targetHit": 4826,
+          "cohortsPassed": 6, "cohortsSha256": "1cd2daec77db1db26362ef83873308d8eb745972715c165e5c831d3389d6f04f",
+          "graphicsPassed": 116, "graphicsSha256": "fda7d7ca82f9fc0bd88c0d79b83b64ed9019e3b0ccb1541f4859bda7ca4faedc",
+          "productWebGpuBuild": "passed"},
+        "receiptSha256": "ce51ebb5182ac9371749cae0bf099d7429dc5cfb965a3f1513d2a01cadc5bd54",
+        "logSha256": "2c0e435221d521f2c7d8295dbf9e7a237e490b4a39adbfdd52026ad06a043433",
+        "saveSha256": "78e36bcfdff67790f46039f7e34bc9bc15385c9c6475d66472bb7c6f6b447cca"
+      },
+      "remaining": "Day 36 from before the first birth, physical loss while the later rhino still has no target after the live handoff, loss after an intervening world mutation while the first READY is pending, physical reproduction of the interior Float32 collision, and integrated cadence still need qualification."
     },
     "day38Handoff": {
       "scope": "Sabana 712, a planned wave of 16 and one later warthog. The center remains operational. The two public saves were captured with the last first-wave retreat running and with the next plan pending after all bodies had left. NVIDIA used Continue and the ordinary native profile for both.",
