@@ -14,12 +14,14 @@ function chunk(cx=0,cz=0){const positions=new Float32Array(49*49*3),colors=new F
 function preview(x0=.2,z0=.1,x1=2.7,z1=1.7){return {sequence:1,start:0,end:2,safeForAutonomousPlayback:false,reasons:['visual-time-and-support-unverified'],trace:{start:0,end:2,terrainManifest:{epoch:'e',chunks:[{cx:0,cz:0,revision:1}]},actors:[{actorId:'a',continuous:true,timed:true,start:{at:0,x:x0,z:z0},end:{at:2,x:x1,z:z1},segments:[{t0:.25,t1:1.75,x0,z0,x1,z1}]}]}};}
 function setup(options={}){const scene=new THREE.Scene(),material=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),residency=createWebGpuTerrainResidency({scene,material});residency.replace(chunk(),1,'e');const support=createConfirmedTerrainSupport({residency,...options});return {scene,material,residency,support,close(){support.dispose();residency.dispose();material.dispose();}};}
 
-test('native crop routes retain exact endpoints when an edge cut rounds to the same time',()=>{
+for(const {startTime,endTime,far} of [
+ {startTime:72.05000000000224,endTime:74.01880668983479,far:[3.7712690830230713,2.5606281757354736]},
+ {startTime:131.79999999999993,endTime:133.67803335544738,far:[5.069764137268066,.5139817595481873]},
+])test(`native crop routes retain exact endpoints when an edge cut rounds to ${startTime}`,()=>{
  const f=setup();
- const startTime=72.05000000000224,endTime=74.01880668983479;
  const worldBoundary={version:1,authorityEpoch:'test',nativeSession:1,ticket:55,effectiveTime:startTime};
  const terrainManifest={epoch:'e',chunks:[{cx:0,cz:0,revision:1}]};
- const near=[2.299999952316284,-3.122849275568831e-16],far=[3.7712690830230713,2.5606281757354736];
+ const near=[2.299999952316284,-3.122849275568831e-16];
  function offer(start,end,arrival=endTime){
   const [x,z]=start,distance=Math.hypot(end[0]-x,end[1]-z),radius=1.1;
   const reference={version:1,kind:26,worldBoundary,endTime:arrival,sourceControlSequence:52,actorId:68,bodyId:6,
@@ -46,7 +48,7 @@ test('native crop routes retain exact endpoints when an edge cut rounds to the s
    }
    assert.equal(prepareAnimalCropGpuTable(proof).count,pieces.length+1);
   }
-  assert.equal(f.support.prepareAnimalCrop(offer(near,far,startTime+2**-46),{terrainManifest}),null);
+  assert.equal(f.support.prepareAnimalCrop(offer(near,far,startTime+2**-45),{terrainManifest}),null);
   f.residency.get(0,0).visible=false;
   assert.equal(f.support.prepareAnimalCrop(offer(near,far),{terrainManifest}),null);
  }finally{f.close();}

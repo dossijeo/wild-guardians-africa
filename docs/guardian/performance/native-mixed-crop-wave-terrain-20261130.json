@@ -11,6 +11,14 @@
     "fix": "38c4e45c8",
     "regression": {"beforeFocusedFailures": 1, "afterSelectionPassed": 43}
   },
+  "secondTerrainRefusal": {
+    "actor": "animal-68",
+    "start": {"at": 131.79999999999993, "x": 2.299999952316284, "z": -3.122849275568831e-16},
+    "edge": {"at": 131.79999999999993, "x": 2.299999952316286, "z": 0},
+    "failureElapsed": 131.99999999999997,
+    "regression": {"beforeFocusedFailures": 1, "afterSelectionPassed": 44},
+    "rawReceiptSha256": "56f789a03462006840e684a8f887e3fa103fac9533684cef0af2609c60714304"
+  },
   "deterministicHost": {
     "acquisitions": 76,
     "destroyedCrops": 30,

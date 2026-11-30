@@ -154,9 +154,9 @@ export function createConfirmedTerrainSupport({residency,biome,maxPieces=16384,m
     retainPoint(entry,a.x,a.z,y0);retainPoint(entry,b.x,b.z,y1);
     if(b.at===a.at){
      // Check both incident triangles even when no time exists between two
-     // cuts. Only coalesce coordinate roundoff with the same packed height.
-     const roundoff=Number.EPSILON*Math.max(1,Math.abs(x0),Math.abs(z0),Math.abs(x1),Math.abs(z1));
-     if(wade||Math.abs(start.x-b.x)>roundoff||Math.abs(start.z-b.z)>roundoff||
+     // cuts. Use the route table's positional continuity tolerance and
+     // require the same packed height before coalescing them.
+     if(wade||Math.abs(start.x-b.x)>1e-8||Math.abs(start.z-b.z)>1e-8||
         Math.fround(sample(start.x,start.z).height)!==Math.fround(to.height))return false;
      continue;
     }
