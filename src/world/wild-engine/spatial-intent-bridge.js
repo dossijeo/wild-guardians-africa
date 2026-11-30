@@ -15,7 +15,7 @@ import {nativeMotionPresentationMatches} from '../native-motion-presentation-mat
 import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
 import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
-import {nativeWaveCollapseHit} from '../../simulation/raids.js';
+import {nativeCenterRuinCompletedStrikeMatches,nativeWaveCollapseHit} from '../../simulation/raids.js';
 import {savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
@@ -2268,12 +2268,20 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       if(!live){
         const source=nativeFinishedAnimalCrop(game,animal)??nativeFinishedAnimalRetreat(game,animal);
         const proof=acquiredAnimals.get(numericId(animal.id)),ref=proof?.reference;
-        if(!source||ref?.kind!==27||ref.purpose==='center'&&!sharedCenter||source.attackId!==proof.attackId||source.body!==ref.bodyId||
+        if(!source||ref?.kind!==27||source.attackId!==proof.attackId||source.body!==ref.bodyId||
            !nativeRecoveryCovers(worldBoundary,ref.worldBoundary)||bodies.has(source.body)||
            ['x','z','radius'].some(key=>animal[key]!==ref[key])||animal.heading!==ref.yaw||animal.motionPhase!==ref.phase)
           return null;
         const [,,,,,,,,,,at,,target]=new Float64Array(wasm.memory.buffer,wasm.nav_animal_strike_snapshot_ptr(),13);
         if(target!==ref.targetId||at<ref.endTime||at>game.elapsed)return null;
+        if(ref.purpose==='center'&&!sharedCenter){
+          const ruin=committedCenterRuin;
+          if(!ruin||at!==ruin.acquired.effectiveTime||session.centerPolygonId(center.id)||
+             !nativeRecoveryCovers(worldBoundary,ruin.acquired)||!nativeCenterRuinCompletedStrikeMatches(game,{proof,at})||
+             !centerRuinStrikeCompletions(ruin.prepared).some(owner=>owner.attackId===proof.attackId&&
+               owner.assignmentSequence===proof.assignmentSequence&&sameNativeAnimalCropReference(owner.reference,ref)&&
+               sameNativeAnimalCropReference(owner.preparedReference,proof.preparedReference)))return null;
+        }
         bodies.add(source.body);finished.push({proof:{...proof,gateIds:[]},at});continue;
       }
       if(live.purpose==='center'&&!sharedCenter&&live.mode!==3||bodies.has(live.body))return null;

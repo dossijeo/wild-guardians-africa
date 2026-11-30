@@ -1,7 +1,7 @@
 import {recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
 import {nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
 import {centerRuinAnimalOwners,centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
-import {copyNativeRecoveryGroup,matchesRecoveredRuinMotorSamples,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,sameUnacquiredCropWaveRecovery} from '../world/native-worker-route-recovery.js';
+import {copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,sameUnacquiredCropWaveRecovery} from '../world/native-worker-route-recovery.js';
 import {recoveredGuardianPoseUniforms,submittedGuardianPose,submittedRecoveryPose} from './remote-recovery-pose.js';
 import {sameGuardianPendingRequest,sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
@@ -998,7 +998,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             ...(stoppedGates.length?{stoppedGates}:{}),
             ...(samples.length===1?samples[0]:samples.length?{nativeGates:samples}:{})};
         });
+        const finishedBodies=recoveredCropWaveFinishedBodies(recovered.cropWave);
         if((encounter?.version!==3||recoveredPose)&&(!recovered.guardianFall||recoveredGuardian)&&members.every(Boolean)&&
+           matchesRecoveredCropWaveFinishedBodies(active.metadata.recoveredFinishedCropBodies,finishedBodies)&&
            (!(recovered.pendingFlight||recovered.cropWave?.unacquired)||nativeRouteFrame.bindings.length===0)&&
            matchesRecoveredRuinMotorSamples(ruinMotorSamples,recovered.ruinMotors,recovered.at)){
           if(recovered.refuge)routeControl.installRecoveredRefuge(recovered.refuge,frameBoundary(active),recovered.refugeWorker);
@@ -1015,6 +1017,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             ...(recovered.pendingFlight?{pendingFlight:recovered.pendingFlight,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.cropWave?{cropWaveId:recovered.cropWave.raidId,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.cropWave?.unacquired?{unacquiredCropWave:recovered.cropWave}:{}),
+            ...(finishedBodies?{finishedCropBodies:finishedBodies}:{}),
             ...(recovered.guardianFall?{guardianFall:recovered.guardianFall,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.encounter?{encounter:recovered.encounter}:{})};
           recovered=null;
@@ -1465,7 +1468,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           !gateIds.every(id=>preparedBindings.some(b=>recoveryGateMatches(b,id,ref.worldBoundary)&&
             b.resourceEnd===nativeClockResourceEnd(b.epoch,ref.endTime)));
       });
-      if(preparing||!sameNativeWorldBoundary(packet.metadata.nativeWorldBoundary,nativeWorldBoundary)||
+      const missingFinishedBodies=!matchesRecoveredCropWaveFinishedBodies(packet.metadata.recoveredFinishedCropBodies,
+        recoveredCropWaveFinishedBodies(recovered.cropWave));
+      if(preparing||missingFinishedBodies||!sameNativeWorldBoundary(packet.metadata.nativeWorldBoundary,nativeWorldBoundary)||
          packet.metadata.clock?.elapsed!==recovered.at||packet.metadata.clock?.safeUntil!==recovered.at||
          recovered.cropWave&&preparedBindings.some(binding=>binding.nativeClockKey&&
            !recovered.members.some(({profile,ref})=>recoveryBindingMatches(binding,profile,ref)))||
@@ -1482,7 +1487,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              (nativeHome?.actorId??nativeRoute?.actorId)===recovered.encounter.workerId))||
          missingRuinMotors||missing)
         throw Object.assign(Error('Replacement requires its bound worker clock at the loss cut'),
-          {code:missingRuinMotors||recovered.pendingFlight||recovered.guardianFall||recovered.cropWave?.unacquired?
+          {code:missingRuinMotors||missingFinishedBodies||recovered.pendingFlight||recovered.guardianFall||recovered.cropWave?.unacquired?
             'native-route-admission-obsolete':(missing??recovered.members[0])?.profile.obsoleteCode});
       for(const member of recovered.members)if(member.install){member.install();member.install=null;}
     }
@@ -2630,6 +2635,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 recoveryBindingMatches(binding,nativeWorkerRouteRecoveryProfile(row.kind),row.nativeAnimalCrop))))&&
             (!recoveredSubmission.unacquiredCropWave||
               sameUnacquiredCropWaveRecovery(active?.metadata.recoveredUnacquiredCropWave,recoveredSubmission.unacquiredCropWave))&&
+            matchesRecoveredCropWaveFinishedBodies(active?.metadata.recoveredFinishedCropBodies,recoveredSubmission.finishedCropBodies)&&
             (!recoveredSubmission.guardianFall||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&nativeRouteFrame.bindings.length===0&&
               sameRecoveredGuardianFall(nativeRouteFrame.recoveredGuardianFall,recoveredSubmission.guardianFall))&&

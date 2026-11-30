@@ -9,7 +9,7 @@ import {nativeTaskActionActor} from '../world/native-task-action-presentation.js
 import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesRecoveredRuinMotorSamples,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,sameUnacquiredCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,samePendingFlightRecovery,sameRecoveredEncounter,sameUnacquiredCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
 import {sameNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
 import {nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
@@ -2330,6 +2330,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          !previous||JSON.stringify(previous)!==JSON.stringify(live)||
          live.cropWave&&(!sameNativeWorldBoundary(draw.worldBoundary,live.worldBoundary)||draw.cropWaveId!==route.cropWave)||
          live.cropWave?.unacquired&&!sameUnacquiredCropWaveRecovery(draw.unacquiredCropWave,live.cropWave)||
+         !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(live.cropWave))||
          !matchesRecoveredRuinMotorSamples(draw.ruinMotorSamples,live.ruinMotors,draw.elapsed)||
          route.encounter&&!sameRecoveredEncounter(draw.encounter,live.encounter)||
          route.guardianFall&&(!sameRecoveredGuardianFall(draw.guardianFall,live.guardianFall)||

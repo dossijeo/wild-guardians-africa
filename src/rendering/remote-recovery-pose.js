@@ -44,6 +44,26 @@ export function captureRemoteGuardianPose(backend,root,camera,render){
  }finally{backend.draw=draw;for(const [mesh,culled] of meshes)mesh.frustumCulled=culled;}
 }
 
+export function captureRecoveredStationaryBodies(backend,roots,camera,render){
+ const draw=backend.draw,meshes=new Map(),seen=new Set();
+ const populated=roots.map(root=>{
+  const before=meshes.size;
+  root.traverseVisible(mesh=>{
+   if(mesh.isMesh&&mesh.material?.visible!==false){meshes.set(mesh,mesh.frustumCulled);mesh.frustumCulled=false;}
+  });
+  return meshes.size>before;
+ });
+ backend.draw=function(object,...args){
+  const result=draw.call(this,object,...args);
+  if(object.camera===camera&&meshes.has(object.object))seen.add(object.object);
+  return result;
+ };
+ try{
+  const rendered=render();
+  return {rendered,complete:populated.every(Boolean)&&seen.size===meshes.size};
+ }finally{backend.draw=draw;for(const [mesh,culled] of meshes)mesh.frustumCulled=culled;}
+}
+
 export function recoveredGuardianPoseUniforms(witness,boneCount){
  if(!Array.isArray(witness)||!witness.length||witness.length>32)return null;
  const rows=new Map();

@@ -19,8 +19,8 @@ import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-se
 import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
 import {copyNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 import {createNativeIntentControlPublication} from '../src/simulation/native-intent-control-publication.js';
-import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
-import {centerRuinAnimalOwners,centerRuinRetirements,centerRuinStrikeCompletions,centerSource} from '../src/world/native-center-ruin-source.js';
+import {copyNativeRecoveryGroup,recoveredCropWaveFinishedBodies} from '../src/world/native-worker-route-recovery.js';
+import {centerRuinAnimalOwners,centerRuinClockRevocations,centerRuinRetirements,centerRuinStrikeCompletions,centerSource} from '../src/world/native-center-ruin-source.js';
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url));
 const seed712Wave = () => deserialize(gunzipSync(read('tests/fixtures/sabana712-d6-native-multi-reservation.json.gz')).toString());
@@ -331,8 +331,9 @@ for(const [name,scenario] of [
   ['terminal Draw recovery preserves the strike in a committed ruin packet','recover'],
   ['the ruin packet completes a strike and retains its body in the same substep','same-step'],
   ['the ruin packet rejects a live clock for a strike completing in the same substep','same-step-clock'],
+  ['terminal Draw recovery keeps the body after the strike completes in the ruin substep','same-step-recover'],
 ])test(name,async t=>{
-  const omitStrike=scenario==='omit',recovering=scenario==='recover';
+  const omitStrike=scenario==='omit',recovering=scenario.endsWith('recover');
   const finishesAtRuin=scenario.startsWith('same-step'),extraClock=scenario==='same-step-clock';
   const disk=gunzipSync(read('tests/fixtures/sabana712-d6-center-overlapping-strikes.json.gz')).toString();
   const state=deserialize(disk);
@@ -394,11 +395,11 @@ for(const [name,scenario] of [
         assert(retired.terminal&&retired.callbacksSettled);
         const route=await run.authority.terminalWorkerRoute();
         assert.equal(route?.cropWave,state.raid.id);
-        const committed=readyRuin.resources.nativeCenterRuin,retiring=new Set(centerRuinRetirements(committed));
-        const retained=centerRuinAnimalOwners(committed).filter(owner=>!retiring.has(owner));
+        const committed=readyRuin.resources.nativeCenterRuin,revoking=new Set(centerRuinClockRevocations(committed));
+        const retained=centerRuinAnimalOwners(committed).filter(owner=>!revoking.has(owner));
         const owners=route.members.map(({kind,actorId})=>[kind,actorId]).sort((a,b)=>a[1]-b[1]);
         assert.deepEqual(owners,retained.map(({reference:r})=>[r.kind,r.actorId]).sort((a,b)=>a[1]-b[1]));
-        assert.deepEqual(owners.filter(([kind])=>kind===27),[[27,68]]);
+        assert.deepEqual(owners.filter(([kind])=>kind===27),finishesAtRuin?[]:[[27,68]]);
         assert(owners.some(([kind])=>kind===26));
         channel=new MessageChannel();
         draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
@@ -407,8 +408,10 @@ for(const [name,scenario] of [
         assert.deepEqual(recoveredWorkerRoute.worldBoundary,readyRuin.commit.worldBoundary);
         assert.deepEqual(recoveredWorkerRoute.cropWave.pending.map(({actorId,bodyId,requestSequence})=>[actorId,bodyId,requestSequence]),
           (committed.pendingRetreats??[]).map(({actorId,bodyId,requestSequence})=>[actorId,bodyId,requestSequence]));
-        const witness=await submitRecoveredWave(run,draw,hold,route,recoveredWorkerRoute,{omitActor:68});
-        assert.equal(witness.frameSequence,1);
+        assert.deepEqual(recoveredWorkerRoute.cropWave.finished.map(({proof,at})=>[proof.reference.actorId,proof.reference.bodyId,proof.attackId,at]),
+          finishesAtRuin?[[68,3,196,committed.end]]:[]);
+        const witness=await submitRecoveredWave(run,draw,hold,route,recoveredWorkerRoute,{omitActor:finishesAtRuin?undefined:68});
+        assert.equal(witness.frameSequence,finishesAtRuin?3:1);
         recoveredFrame=draw.host.inspect().nativeRouteFrame;
       }
       const removal=run.records.find(record=>record.kind==='center-ruin'&&record.committed);
@@ -1858,25 +1861,40 @@ async function submitRecoveredWave(run,draw,hold,route,recovered,{omitActor}={})
       resourceEnd:ref.kind===26?nativeClockResourceEnd(epoch,ref.endTime):ref.endTime});
     return {ref,group:draw.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]})};
   });
-  async function presentFrame(groups,proof){
+  async function presentFrame(groups,proof,finished){
     const pending=draw.frame(3,{nativeWorldBoundary:worldBoundary,
       ...(proof?{recoveredUnacquiredCropWave:proof}:{}),
+      ...(finished?{recoveredFinishedCropBodies:finished}:{}),
       clock:{...run.clock,elapsed:cropWave.at,safeUntil:cropWave.at,paused:true,segments:[]}},groups.map(row=>row.group));
+    pending.catch(()=>{});
     await flush();await draw.host.idle();draw.host.present();await pending;
   }
   const stationary=cropWave.unacquired?cropWave:null;
+  const finished=recoveredCropWaveFinishedBodies(cropWave);
   await assert.rejects(run.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
-  await presentFrame(cropGroups,stationary);
+  if(finished){
+    const forged=finished.map(row=>({...row,bodyId:row.bodyId+1}));
+    for(const proof of [undefined,forged]){
+      await assert.rejects(presentFrame(cropGroups,stationary,proof),/Replacement requires its bound worker clock/);
+      await assert.rejects(run.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+    }
+  }
+  await presentFrame(cropGroups,stationary,finished);
   const witness=await run.authority.checkHeldDraw(30,hold,route);
   assert.equal(witness.cropWaveId,cropWave.raidId);
   assert.equal(witness.elapsed,cropWave.at);
   assert.equal(witness.members.length,members.length);
   if(stationary)assert.deepEqual(witness.unacquiredCropWave,stationary);
+  assert.deepEqual(witness.finishedCropBodies,finished);
   const pick=captureNativeRoutePickFrame(draw.host.inspect());
   for(const row of witness.members)assert.equal(pick.getAnimalCropAge(row.nativeAnimalCrop),row.relativeTime);
-  await presentFrame(omitActor===undefined?cropGroups.slice(1):cropGroups.filter(({ref})=>ref.actorId!==omitActor));
+  if(finished){
+    await presentFrame(cropGroups,stationary);
+    await assert.rejects(run.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+  }
+  await presentFrame(omitActor===undefined?cropGroups.slice(1):cropGroups.filter(({ref})=>ref.actorId!==omitActor),null,finished);
   await assert.rejects(run.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
-  await presentFrame(cropGroups,stationary);
+  await presentFrame(cropGroups,stationary,finished);
   await run.authority.checkHeldDraw(30,hold,route);
   await run.attachRecoveredResources(draw,{cropGroups});
   assert(run.authority.resumeNativeIntentProduction(hold));

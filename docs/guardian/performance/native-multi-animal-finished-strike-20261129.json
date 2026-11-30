@@ -98,6 +98,45 @@
       "drained": true,
       "unexpectedErrors": [],
       "receiptSha256": "2e1c9d127327d0bd9901c0f3ea28a01e5c43e2b0033aa87924e283f0a2510a0b"
+    },
+    "terminalDrawRecovery": {
+      "integrationBase": "45ba1030604865b54c00c8b8105e8fede9bfda6d",
+      "scope": "Destroy the first Draw after the coincident miss and ruin commit, before its prepared removal packet submits. Resume the original authority only after the replacement submits both the stationary rig and the retained retreat clocks.",
+      "baseline": {"terminalRouteAvailable": false, "tapSha256": "0bd91b074e36cdb7ac7c4af52dc78fdf12808234f61c4c49cf7e24ea3c5b1150"},
+      "focusedTests": {
+        "passed": 3,
+        "failed": 0,
+        "excludedByNameFilter": 36,
+        "rejectsMissingOrWrongFinishedBody": true,
+        "rejectsLaterSubmitWithoutTheFinishedBodyWitness": true,
+        "requiresAllVisibleStationaryMeshesInMainDraw": true,
+        "tapSha256": "e2a5c82058287109952b802d923b4f7afa1c2b79b8d806fbce2cd3dc47073eba"
+      },
+      "regression": {
+        "passed": 12,
+        "failed": 0,
+        "excludedByNameFilter": 27,
+        "tapSha256": "517ec980c97141d54ead4911f93aff376f3f063ba4c4a192234de3c6f6702c0d"
+      },
+      "nvidia": {
+        "adapterArchitecture": "turing",
+        "lastOriginalFrame": 135,
+        "originalDeviceLossObserved": true,
+        "originalRuinSubmitted": false,
+        "firstReplacementFrame": 1,
+        "polygonRemovalTicket": 9,
+        "stationaryBody": {"actor": 68, "body": 3, "attackId": 196, "at": 215.46000000001868, "x": -9.96364688873291, "z": 3.4131052494049072, "yaw": -2.6036564802972113, "phase": 65.37613562811845},
+        "retainedClockActors": [69, 70],
+        "pendingRetreatActors": [65, 67],
+        "retreatTicket": 11,
+        "retreatKeepsBodyAndPose": true,
+        "completedDepartures": 5,
+        "finalFrame": 174,
+        "finalAnimalBindings": 0,
+        "drained": true,
+        "unexpectedErrors": [],
+        "receiptSha256": "982498d77c9ad994b09983ace2e8a173bb20e5f916d683acef07df5e3299a5a4"
+      }
     }
   },
   "sharedCenterRuinWithStrike": {

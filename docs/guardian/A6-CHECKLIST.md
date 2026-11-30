@@ -1533,7 +1533,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   después el fallo a t215,46. NVIDIA presentó la pose inmóvil en el cuadro
   136. El cuerpo 3 conservó su posición, orientación y fase al adquirir la
   retirada. Se confirmaron las cinco salidas y Draw drenó tras el cuadro
-  307. Queda verificar la pérdida de Draw en este corte coincidente.
+  307. Al destruir Draw después de confirmar la ruina y antes de dibujarla,
+  el primer cuadro del sustituto en NVIDIA presentó el cuerpo inmóvil y
+  las dos retiradas que seguían activas. Recuperó también las dos
+  solicitudes pendientes. El cuerpo 3 mantuvo la pose y la fase al
+  readquirir Retreat. Se confirmaron las cinco salidas y el sustituto
+  drenó tras el cuadro 174.
   La ruina puede conservar cuatro retiradas adquiridas y dos solicitudes
   pendientes en el mismo subpaso. El control CPU, con los relevos previos
   del prototipo, muestra la ruina y las ocho salidas. Draw veta la omisión
@@ -1555,6 +1560,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
 - [ ] **A6-07 — Pérdida de canal y recuperación.** Desconexión silenciosa,
   retrasos, sustitución de Workers y recuperación gráfica sin permisos inseguros
   ni resurrección de generaciones.
+  En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
+  cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
+  omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,
+  la autoridad sigue suspendida. [Recibo](performance/native-multi-animal-finished-strike-20261129.json).
 - [ ] **A6-08 — Personajes con planes completos en GPU.** Posición, orientación,
   altura y animación autorizadas, admisión segura tras esperas de recursos y sin
   publicaciones periódicas de posición JS necesarias para locomoción.

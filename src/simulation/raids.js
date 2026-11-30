@@ -1001,6 +1001,21 @@ function waveCenterMiss(state,animal,center,impact){
    event.hitsRemaining===animal.hitsRemaining&&event.simulationTime>=miss.simulationTime&&
    event.simulationTime<=state.elapsed)?miss:null;
 }
+export function nativeCenterRuinCompletedStrikeMatches(state,{proof,at}){
+ const {reference,attackId}=proof,center=state.structures[0];
+ if(reference.kind!==27||reference.purpose!=='center'||
+    center?.status!=='ruined'||center.hp!==0||center.id!=='structure-'+reference.targetId||
+    reference.centerId!==reference.targetId||center.x!==reference.centerX||center.z!==reference.centerZ||
+    center.x!==reference.targetX||center.z!==reference.targetZ||reference.endTime>at||state.elapsed<at)return false;
+ const impact=nativeWaveCenterCollapseImpact(state,center);
+ const animal=impact&&state.raid.animals.find(candidate=>candidate.id==='animal-'+reference.actorId);
+ if(animal?.status!=='walking'||animal.attackId!=='attack-'+attackId||animal.x!==reference.x||animal.z!==reference.z||
+    animal.radius!==reference.radius||animal.heading!==reference.yaw||animal.motionPhase!==reference.phase||
+    reference.worldBoundary.effectiveTime>=impact.simulationTime)return false;
+ const miss=waveCenterMiss(state,animal,center,impact);
+ const ruin=state.events.find(event=>event.type==='StructureRuined'&&event.targetId===center.id&&event.simulationTime===at);
+ return !!ruin&&miss?.simulationTime===at&&state.events.indexOf(ruin)<state.events.indexOf(miss);
+}
 function waveStrikeAfterCollapse(state,animal,committed){
  const center=state.structures[0],impact=nativeWaveCenterCollapseImpact(state,center);
  const swing=impact&&waveCenterStrike(state,animal,center);

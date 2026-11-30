@@ -490,6 +490,20 @@ export function sameUnacquiredCropWaveRecovery(a,b){
  }catch{return false;}
 }
 
+export function recoveredCropWaveFinishedBodies(wave){
+ if(!wave?.finished?.length)return undefined;
+ return wave.finished.map(({proof:{reference,attackId},at})=>{
+   const {actorId,bodyId,x,z,yaw,phase}=reference;
+   return {actorId,bodyId,x,z,yaw,phase,attackId,at};
+ });
+}
+
+export function matchesRecoveredCropWaveFinishedBodies(rows,expected){
+ if(!expected)return rows===undefined;
+ return Array.isArray(rows)&&rows.length===expected.length&&expected.every((row,i)=>
+   Object.keys(row).every(key=>rows[i]?.[key]===row[key]));
+}
+
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
