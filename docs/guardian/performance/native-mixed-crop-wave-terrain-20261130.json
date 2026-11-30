@@ -300,7 +300,18 @@
       "browserErrors": 0,
       "receiptSha256": "6bb4d622f046fd744721886d38460dee378589127cb096ec53e01c3bdaf5b340"
     },
-    "open": "The east-side birth in the deterministic control reached 73 acquisitions and 36 hits. No subsequent acquisition or departure was observed between simulation seconds 180 and 360. Ordinary lion eligibility remains pending the reservation diagnosis."
+    "eastSideReservationControls": {
+      "stalled": {"lastAcquisitionAt": 154.300000000005, "lastObservedElapsed": 499.999999999806, "acquisitions": 73, "hits": 36, "departures": 0, "receiptSha256": "44f5ed13856ddf4991c1b8ad4557f2b86de364a747396b26081135ccf3ea99e8"},
+      "instrumentedOrder": {
+        "observedElapsed": 210.4000000000178,
+        "departures": 6,
+        "waitingRetreat": {"actor": "animal-104", "bodyId": 10, "requestSequence": 163},
+        "conflictingAcquiredRoute": {"actor": "animal-102", "bodyId": 8, "slot": 0, "generation": 15, "firstProjectedConflict": 251.91471965682055, "reservationReason": 2},
+        "receiptSha256": "e7cded2eef7527e4fd2143463aca12d90b5104d3bddc4c9f615bd64d3d36780a",
+        "limit": "This ordering reached six departures. Its future conflict describes this observed request. The run that stalled through 500 seconds did not record its reservation operands."
+      }
+    },
+    "open": "Ordinary lion eligibility remains pending the reservation diagnosis."
   },
   "ordinaryCropSweep": {
     "scope": "Day 44, paid crop setup, 11 animals selected by the ordinary profile before the lion enters the pressure plan. The accepted route keeps the same body, request and crop lease.",
