@@ -444,7 +444,8 @@
     },
     "centerCollapseBaselineCut": {
       "base": "93eaf5f7f",
-      "centerHpBeforeLethalHit": 453,
+      "centerHpAtScenarioStart": 453,
+      "centerHpBeforeLethalHit": 138,
       "committedThrough": 152.40000000000416,
       "impactAt": 152.42000000000417,
       "finishedAttack": 184,
@@ -454,8 +455,62 @@
       "bodyStillRegistered": true,
       "routeAfterCollapse": null,
       "waitAfterCollapse": null,
-      "failedPredicateIdentified": false,
-      "receiptSha256": "b92445e7af44736b23ebf76afff2f71ae40915a03c70680c6f08c9c44e65f353"
+      "failedPredicateIdentified": true,
+      "conflict": {
+        "stoppedPeer": "animal-69",
+        "stoppedBodyId": 7,
+        "contactOnDiscardedRouteAt": 159.48947365790207,
+        "lostApproachSlot": 6,
+        "lostApproachGeneration": 3,
+        "physicalPoseUnchanged": true,
+        "failedChecks": ["slot", "generation", "currentRoute"],
+        "receiptSha256": "95173ea455d4b50f2f33d727d255c930f6e9538c84b8ca5bcf709693991e4912"
+      },
+      "receiptSha256": "b92445e7af44736b23ebf76afff2f71ae40915a03c70680c6f08c9c44e65f353",
+      "corrected": {
+        "sharedImpactAt": 152.42000000000417,
+        "heldActors": ["animal-69", "animal-70"],
+        "ruinAt": 155.6200000000058,
+        "departures": 8,
+        "draw": "Deterministic consumer with exact retreat submissions",
+        "receiptSha256": "01aff0e6b35bf76e3ea25edd60bb41fa7a5c02e7c9bcfe213c9d5a22e948de6e",
+        "productionBuildPassed": true,
+        "cohortRegressions": {"selected": 7, "passed": 7, "receiptSha256": "0ac3717329c16547fdd3b74bbc67bf8da70173e3e4df7a95431d4838b4399823"},
+        "nativeOwnerRegressions": {"passed": 40, "skipped": 0, "receiptSha256": "0310544d57a051253619532cfc60b584c05a68d2cf1fc1604ddb696fb28b0f77"},
+        "regression453Hp": {
+          "baseFailed": true,
+          "baseReceiptSha256": "fd7578de6e14dd4128af97d5c8b7dc588c479ebbe4bd1cdc000c5f604ce7b4ec",
+          "passed": true,
+          "receiptSha256": "561abb28f38d948010f70c50cd6015e5e608cce58d531ad187ddc04a756af01e"
+        },
+        "standaloneSha256": "184d161f527c9f72597c0a5c131dba974c7aa78a13129bcd6245d9f6febd2690",
+        "pthreadSha256": "1215dd0aa1f0d51d1db5ef9c0b997c6f6141e2cc0d74749a71edaba7431f4cf9"
+      },
+      "coldNvidia": {
+        "checkpointAt": 152.40000000000416,
+        "checkpointSha256": "713ece7f82964dafe7781195fcffe14826c4be3c93de900844886720eaaed487",
+        "savedPrograms": 7,
+        "allProgramsWait": {"submitted": 6, "missingActor": "animal-65", "receiptSha256": "6a0665132fbe8ec94bca1ebb150460fd5f626a5b8b7298b9217b92594e00440f"},
+        "impactOwnersWait": {"submitted": 1, "receiptSha256": "3f1c51408ed5ada7acc321381d8f7586d64c8d7d37121ee7a756a05a2637586c"},
+        "impactReached": false,
+        "limit": "Neither run left the suspended restore setup before the harness wait expired."
+      }
+    },
+    "intermissionRecoveryCut": {
+      "case": "Cold restore of the empty day 38 native wave registry before the planned next birth, followed by terminal Draw loss",
+      "heldAt": 3738.2999999978274,
+      "nextWaveIndex": 1,
+      "checkpointUnchanged": true,
+      "retiredCallbacksSettled": true,
+      "terminalRoute": null,
+      "receiptSha256": "af36ab65b9c14f1d5dca7099b14ec83da5bb55e55b8c692e0706319bb8b40a54",
+      "hostedFailure": {
+        "message": "Recovery activation idle timeout",
+        "onlyCheckpointSequence": 1,
+        "holdId": 30,
+        "resumeId": 31,
+        "receiptSha256": "862aebbf85bda4bcfbfd9662327a2d36364d7e2dd4aa271e379f36670eef77d1"
+      }
     },
     "open": "A follow-on wave after center collapse, rhino waves, replacement of Draw in the gap and integrated cadence remain unqualified."
   },

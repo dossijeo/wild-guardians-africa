@@ -476,7 +476,14 @@ for(const [hp,seconds] of [[453,.10],[200,.10],[200,.125]])test(`an ordinary nat
     assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
     assert.deepEqual(departures.map(event=>event.actorId).sort(),births[0].raidFacts.actors.map(actor=>actor.id).sort());
     assert.equal(game.raid,null);
-    if(hp===453)assert(recaptured,'A stale center approach from a distinct peer must require recapture');
+    if(hp===453){
+      assert(recaptured,'A stale center approach from a distinct peer must require recapture');
+      const stop=events.find(event=>event.targetId==='animal-70'&&event.centerApproachStop)?.centerApproachStop;
+      assert(stop,'The later approach must retain its executed pose at the collapse');
+      const direct=stoppedApproaches.find(row=>row.actorId===70&&row.waveApproachCut.at===stop.at)?.waveApproachCut;
+      assert(direct,'Draw must receive the exact retirement of the later approach');
+      for(const key of ['bodyId','x','z','yaw','phase'])assert.equal(direct[key],stop[key]);
+    }
     assert.deepEqual([game.structures[0].status,game.structures[0].hp],['ruined',0]);
     const outcomes=events.filter(event=>['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type));
     assert(outcomes.length>0);

@@ -1693,6 +1693,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   iniciales a cero, la ausencia y el drenaje. Quedan el centro ya
   derrumbado, el rinoceronte y la pérdida de Draw entre las oleadas.
   [Recibos de las recargas](performance/native-mixed-crop-wave-terrain-20261130.json).
+  Al derrumbarse el centro, Wild Engine liquida las aproximaciones del
+  mismo golpe antes de comprobar los cruces del resto de corredores.
+  El orden conserva la posición acreditada antes de replanificar, como
+  `dtCrowd::checkPathValidity` en
+  [DetourCrowd 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourCrowd/Source/DetourCrowd.cpp).
+  En el control de Sabana 712, retirar primero al animal 69 invalidaba
+  el sufijo del 70 por un cruce previsto siete segundos más tarde.
+  El control corregido conserva ambos cuerpos y poses en la retirada,
+  confirma la ruina y completa las ocho salidas con Draw determinista.
+  Las recargas físicas se detuvieron antes del golpe. Entre oleadas,
+  el control de pérdida terminal conserva el checkpoint y el recibo del
+  Draw retirado, pero todavía devuelve `terminalRoute: null`.
+  [Recibos y límites](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
   las siete salidas. El cuadro final 486 quedó sin enlaces y Draw drenó.

@@ -1410,6 +1410,11 @@ void invalidateDependents(IntentState& s,const Change& change){
     if(owners==s.byTarget.end())return;
     std::vector<uint64_t> actors(owners->second.begin(),owners->second.end());
     std::sort(actors.begin(),actors.end());
+    // Resolve the center's entire approach cut before testing stopped bodies
+    // against still-executing routes. A peer's discarded suffix cannot block
+    // that peer from retaining its own, already executed collapse pose.
+    const bool deferStops=change.assigned==1&&!s.waveApproachCuts.empty()&&!s.drainingStops;
+    if(deferStops)s.drainingStops=true;
     for(uint64_t actor:actors){
       const auto active=s.activeIntents.find(actor);
       if(active==s.activeIntents.end()||!active->second.animal)continue;
@@ -1441,6 +1446,10 @@ void invalidateDependents(IntentState& s,const Change& change){
         releaseIntent(s,actor,PlanningState::Cancelled);
         s.activeIntents.erase(actor);
       }
+    }
+    if(deferStops){
+      s.drainingStops=false;
+      drainStoppedReservations(s);
     }
     return;
   }
