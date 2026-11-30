@@ -438,9 +438,24 @@
         "browserErrors": 0
       },
       "productionBuildPassed": true,
-      "regressionControls": {"focusedPassed": 6, "centerAndRuinFailuresReproducedOnBase": 6, "base": "93eaf5f7f"},
+      "regressionControls": {"focusedPassed": 6, "broadPassed": 90, "broadTotal": 96, "centerAndRuinFailuresReproducedOnBase": 6, "base": "93eaf5f7f"},
       "standaloneSha256": "7d643012ec0a016ed068b6a16b1f45f66afa31d37e25824720508e7a9b809452",
       "pthreadSha256": "0c6d510df69ba03f12e84e214218a31e63ee0cd461efcf68fbb25d6377b486ac"
+    },
+    "centerCollapseBaselineCut": {
+      "base": "93eaf5f7f",
+      "centerHpBeforeLethalHit": 453,
+      "committedThrough": 152.40000000000416,
+      "impactAt": 152.42000000000417,
+      "finishedAttack": 184,
+      "waitingActor": "animal-70",
+      "bodyId": 8,
+      "assignmentSequence": 68,
+      "bodyStillRegistered": true,
+      "routeAfterCollapse": null,
+      "waitAfterCollapse": null,
+      "failedPredicateIdentified": false,
+      "receiptSha256": "b92445e7af44736b23ebf76afff2f71ae40915a03c70680c6f08c9c44e65f353"
     },
     "open": "A follow-on wave after center collapse, rhino waves, replacement of Draw in the gap and integrated cadence remain unqualified."
   },
