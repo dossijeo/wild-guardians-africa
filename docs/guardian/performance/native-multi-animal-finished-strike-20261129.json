@@ -2172,6 +2172,23 @@
       "rigWaitMs": 2037.3, "clipWaitMs": 3937.6, "pipelineStartAfterMs": 6468.9, "pipelineEndAfterMs": 9426.2,
       "captureStartAfterMs": 9728, "authorityTimeoutAfterMs": 10029.9, "ready": false, "go": false
     },
+    "pairedLocomotionDiscriminator": {
+      "scope": "Same saved wave, 453 HP and original terrain demand. The experimental first rig ticket includes the authored source, Walking and Running. The focused variant limits that change to the actor in the actual pending Route26 and uses the existing bounded native dependency priority.",
+      "wholeWave": {"sourceWaitMs": 9754.1, "rigTicketMeshCount": 12, "ready": false, "go": false},
+      "requestedActorOnly": {
+        "sourceWaitMs": 8146.9, "regularRigTicketStartedAfterMs": 410, "regularRigTicketPreparedAfterMs": 3781.6,
+        "rigAndClipWaitAfterSourceMs": 1, "routeTicketQueuedAfterMs": 8175.8, "routeTicketStartedAfterMs": 8846.5,
+        "authorityTimeoutAfterMs": 9960.6, "ready": false, "go": false
+      },
+      "deterministic": {"tests": 72, "pass": 72, "fail": 0},
+      "disposition": "Neither variant qualified the first physical submission. The requested actor eliminated its two late clip admissions, but the longer serialized terrain wait consumed the gain. The patch is retained privately and was reverted from product sources.",
+      "evidenceSHA256": {
+        "birth-453-wave-rig-nvidia.json": "e062923901069fabba911434a6a4be8b55c5ce005d027ae48e8adfcb6debdb50",
+        "birth-453-priority-locomotion-nvidia.json": "d7d06073edae7ebced9051753318394b0922c39de184a18a582a6c0736b97edf",
+        "birth-453-paired-locomotion.patch": "05dd8ac613b1f90318271c34172f4679a611dce8bb98cb73c5472a3c0138a310",
+        "birth-453-paired-locomotion.tap": "66e9cf6c4cdb9be1b5856e7dafcd6907eb16807eec23294ff057cee5326519a9"
+      }
+    },
     "evidenceSHA256": {
       "birth-453-terrain-baseline-nvidia.json": "a86c483c1cf0e4f73818a9881983a48e922a4dd4b43369ec9aa085a1b739150e",
       "birth-453-terrain-bootstrap-nvidia.json": "7c4d0e52d8a72d4097aad98957b9e4faae6ec38c65523525b78ff900f8a61f5d"
