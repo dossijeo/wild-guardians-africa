@@ -1578,6 +1578,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   el control conserva las ocho poses hasta READY y completa las variantes
   con centro intacto o derrumbado. En la de centro intacto también valida
   recarga del checkpoint público y reemplazo de Draw.
+  La recarga desde «Continuar» con 453 HP completó la oleada en NVIDIA
+  con la autoridad ordinaria. El cuadro 351 presentó la ruina a t127,77,
+  con el mismo tiempo del evento de Game. Se observaron 43 adquisiciones,
+  16 golpes únicos, un fallo y la retirada de los ocho cuerpos.
+  Draw confirmó su ausencia en el cuadro 403 y drenó sin errores.
   [Controles del relevo](performance/native-multi-animal-finished-strike-20261129.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y

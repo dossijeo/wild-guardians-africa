@@ -2297,7 +2297,27 @@
       "survivingCenter": {"hp": 159, "uniqueHits": 21, "departures": 8, "acquisitions": 50, "publicCheckpointAndReplacement": true},
       "collapseRuns": [{"initialHp": 453, "ruinTime": 209.02000000003312, "departures": 8}, {"initialHp": 200, "ruinTime": 76.36000000000195, "departures": 8}, {"initialHp": 200, "ruinTime": 76.52000000000196, "departures": 8}]
     },
-    "startupRegression": {"testsPassed": 20, "testsFailed": 0, "tapSha256": "44fafe131f1e3501eaf51e542aa60cfceb6a77592ec5f4f7ebe9c3af7cff9cf7"}
+    "startupRegression": {"testsPassed": 20, "testsFailed": 0, "tapSha256": "44fafe131f1e3501eaf51e542aa60cfceb6a77592ec5f4f7ebe9c3af7cff9cf7"},
+    "publicMenu": {
+      "revision": "1b9ac7c21e20aad77b5d35124d2ea0cf524dd008",
+      "scope": "Main application and Continue menu, IndexedDB slot written by the public save repository. A real authority captured the native checkpoint and navigation view from the sixth-night fixture with center HP set to 453, tutorial completed and crops inactive. WebGPU worker and native worker lifecycle build profile. Observational browser hooks only, no QA qualification flag.",
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "spawn": {"event": "event-64", "elapsed": 0},
+      "firstRoute": {"actor": 64, "body": 2, "age": 0, "ticket": 3, "frame": 43, "elapsed": 3.749999999999995},
+      "firstStrike": {"actor": 64, "body": 2, "age": 0, "ticket": 13, "frame": 112, "elapsed": 35.15000000000023},
+      "distinctAcquisitionSubmissions": 43,
+      "uniqueHits": 16,
+      "misses": 1,
+      "ruin": {"event": "event-178", "elapsed": 127.76999999999907, "ticket": 97, "frame": 351},
+      "retreatActors": [63, 64, 65, 66, 67, 68, 69, 70],
+      "sameBodiesThroughRetreat": true,
+      "abandonedExits": 0,
+      "raidEnd": {"event": "event-180", "elapsed": 144.19000000000275, "result": "defeat", "finalFrame": 403, "finalAnimalBindings": 0},
+      "drained": true, "gpuErrors": 0, "pageErrors": [], "authorityFault": null,
+      "checkpointSha256": "e02c3c7f88406bd8e1a1516a37d2d7b285ad2841951c31e22755f3f94fe338fe",
+      "receiptSha256": "22e4c8cc7d3a7bafa06717c86b43261bd93184ae879315b63371cd411c013880",
+      "auditSha256": "af10cd4e3fdd74f24de4eaab7e1471ae372856e230a65ab3f387b27366124672"
+    }
   },
-  "remaining": "The qualified crop wave completes on NVIDIA from live birth, after public checkpoint reload including the sole surviving retreat, and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. Attribution of the earlier intermittent Strike27 rejection, other cuts without a restorable census, ordinary menu validation and integrated cadence qualification remain open."
+  "remaining": "The qualified crop wave completes on NVIDIA from live birth, after public checkpoint reload including the sole surviving retreat, and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. The sheltered Sabana center wave with 453 HP completes through Continue. Ordinary menu validation of other wave profiles, continuous campaigns, attribution of the earlier intermittent Strike27 rejection, other cuts without a restorable census and integrated cadence qualification remain open."
 }
