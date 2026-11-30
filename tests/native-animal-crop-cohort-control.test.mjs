@@ -1697,10 +1697,10 @@ for(const [name,initialHp,expectedHits,omitPeer] of [
     await verifySharedRetreatCheckpoint(t,collapsing,step);
     const restoredOwners=await verifySharedRetreatCheckpoint(t,ruined,step);
     await verifySharedPendingRetreatCheckpoint(t,ruined,step,restoredOwners.at(-1));
-    const coincident=coincidentRetreatCheckpoint(collapsing);
-    await verifySharedRetreatCheckpoint(t,coincident,step,{coincidentActor:'animal-67'});
+    const {disk:coincident,actorId}=coincidentRetreatCheckpoint(collapsing);
+    await verifySharedRetreatCheckpoint(t,coincident,step,{coincidentActor:actorId});
     await verifySharedRuinTerminalLoss(t,collapsing,step);
-    await verifySharedRuinTerminalLossAfterGo(t,coincident,step);
+    await verifySharedRuinTerminalLossAfterGo(t,coincident,step,actorId);
   }
 });
 
@@ -1791,15 +1791,26 @@ async function verifySharedPendingRetreatCheckpoint(t,disk,step,waiting){
 }
 
 function coincidentRetreatCheckpoint(disk){
-  const state=deserialize(disk),actor=state.raid.animals.find(row=>row.id==='animal-67');
-  const exit=Math.fround(actor.exit.z);
-  assert.equal(actor.x,actor.exit.x);
-  // Put the animal on its existing straight exit corridor, just before the collapse deadline.
-  actor.z=Math.fround(exit-3.8*(state.structures[0].collapseRemaining-.005));
-  const first=Math.ceil(actor.z);
-  actor.path=Array.from({length:Math.ceil(exit)-first},(_,i)=>({x:actor.x,z:first+i}));
-  actor.path.push({x:actor.x,z:exit});
-  return serialize(state);
+  const state=deserialize(disk);
+  const distance=3.8*(state.structures[0].collapseRemaining-.005);
+  assert(distance>0);
+  // Use an active retreat and shorten its saved corridor so it ends in the collapse substep.
+  for(const actor of state.raid.animals){
+    if(actor.status!=='retreating'||!actor.path?.length)continue;
+    const points=[{x:actor.x,z:actor.z},...actor.path];
+    let remaining=distance;
+    for(let i=points.length-1;i>0;i--){
+      const from=points[i-1],to=points[i];
+      const length=Math.hypot(to.x-from.x,to.z-from.z);
+      if(remaining>length){remaining-=length;continue;}
+      const fraction=remaining/length;
+      actor.x=Math.fround(to.x+(from.x-to.x)*fraction);
+      actor.z=Math.fround(to.z+(from.z-to.z)*fraction);
+      actor.path=points.slice(i);
+      return {disk:serialize(state),actorId:actor.id};
+    }
+  }
+  assert.fail('No active retreat has enough corridor left to coincide with the collapse');
 }
 
 async function verifySharedRuinTerminalLoss(t,disk,step){
@@ -1874,7 +1885,7 @@ async function verifySharedRuinTerminalLoss(t,disk,step){
   }finally{await run.close();channel.port1.close();channel.port2.close();}
 }
 
-async function verifySharedRuinTerminalLossAfterGo(t,disk,step){
+async function verifySharedRuinTerminalLossAfterGo(t,disk,step,coincidentActor){
   const channel=new MessageChannel(),holdId=30,loss={forLostDraw:true,lossHoldId:holdId};
   let ready,committed,cut;
   const run=await nativeProductionAuthority(deserialize(disk),{...savedNativeAuthorityOptions(disk),drawCropCohort:true,
@@ -1902,7 +1913,7 @@ async function verifySharedRuinTerminalLossAfterGo(t,disk,step){
     assert.equal(cut.elapsed,boundary.effectiveTime);
     assert.equal(saved.structures[0].status,'ruined');
     assert.deepEqual(cut.events.filter(row=>row.type==='StructureRuined').map(row=>row.simulationTime),[cut.elapsed]);
-    assert.deepEqual(cut.presentationJournal.filter(row=>row.kind==='animalGone').map(row=>[row.actorId,row.at]),[['animal-67',cut.elapsed]]);
+    assert.deepEqual(cut.presentationJournal.filter(row=>row.kind==='animalGone').map(row=>[row.actorId,row.at]),[[coincidentActor,cut.elapsed]]);
     // Receive the direct GO while withholding the original consumer's next RAF.
     for(let i=0;i<4;i++)await pumpOriginal();
     const original=run.host.inspect();

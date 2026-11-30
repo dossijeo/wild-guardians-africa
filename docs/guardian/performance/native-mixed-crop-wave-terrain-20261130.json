@@ -663,6 +663,15 @@
           "isolatedCandidateTapSha256": "6773bf4d73aa99cc9319027f16d6331536e86e073df503511e7d9becd2902603"},
         "preexistingCase": "The center hitter retires with its unused strike and the ruin omits only completed peers. The isolated baseline and candidate both observe gone where the test expects retreating."
       },
+      "sameStepRuinControl": {
+        "cause": "The test tried to shorten animal-67's route even when the authentic collapsing checkpoint already recorded it as gone. The control now shortens the saved route of a live retreat and uses that actor for both assertions.",
+        "selectedActor": 65, "lastVisibleFrameAt": 214.80000000003608,
+        "routeEnd": 214.8149998313854, "ruinAndDepartureAt": 214.8200000000361,
+        "replacementFrame": 1, "replacementSurvivors": [69,70],
+        "baselineDiagnosticSha256": "f7548d47f2867312bca5c84adae0712838ab8cd26d06df83a4ec05d4372ae8ce",
+        "candidateDiagnosticSha256": "cd4ebc82ce7258adb38e5c3c53983ca81938e0b4a609d70d6639914a5206027f",
+        "focused": {"passed": 3, "failed": 0, "sha256": "93070ed53289272aa78dcea433044a5b60eed944040e92b8296e280097293038"}
+      },
       "stationaryDeviceLossBaseline": {
         "revision": "e8224e85a5248a67ad16841b26dc3972163d877f",
         "scope": "Game, WASM and deterministic Draw from the day 35 intermission checkpoint. Explicit terminal device loss while the rhino is waiting for terrain before its first route.",
