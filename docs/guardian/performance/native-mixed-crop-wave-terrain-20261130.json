@@ -836,7 +836,11 @@
           "departedAt":3800.249999998085,"animalOutcomes":0,"raidEnded":1,
           "baseline":"The old Draw drained and its READY cancelled. The authority returned no terminal route for the still-stationary body.",
           "beforeTapSha256":"07835bc9f124214322bf05a460ab18a74f075e2af28677a68016c6e824dee0ab",
-          "focusedPassed":4,"focusedTapSha256":"8e85e114ca89c6f684affec051658418abfe4002a67d4bbd454e024c21127452",
+          "protocolPassed":110,"protocolTapSha256":"2867400854bca0bdfa050c7c757966fe4ee485cb0c6016173a82b9af27e974b3",
+          "originalRig":"A cold roster checks the pending retreat and restores the exact birth transform with the original Running bank. It rejects a different pose and an approach request for the same actor.",
+          "rosterBaselineTapSha256":"6fc98ca34670b67c00d255cdcd2ec693113bdd95a199ea0ea7c9c9680b29b423",
+          "rosterPassed":78,"rosterTapSha256":"fd5ade4152669751ba4e5703bb86f0aa52b87611a18513fe36ea84860841341e",
+          "focusedPassed":4,"focusedTapSha256":"c8c701adba467173ae453da5d2dcf55d1f709521235e77c7f484b5d439b558aa",
           "productWebGpuBuild":"passed"
         }
       },

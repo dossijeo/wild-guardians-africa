@@ -324,12 +324,14 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   if(!entry)throw Error('Recovered stationary animal has no roster entry');
   await entry.ready;
   requestBakedWalk(id,entry);await entry.walkLoad;await entry.walkReady;
-  const actor=entry.actor,status=entry.entity?.status,running=pending&&status==='entering';
+  const actor=entry.actor,status=entry.entity?.status,retreat=ref.purpose==='retreat';
+  const pendingStatus=retreat?status==='retreating':['entering','walking'].includes(status);
+  const running=pending&&pendingStatus&&status!=='walking';
   if(running){requestBakedRun(id,entry);await entry.runReady;}
   const current=()=>!closed&&!signal?.aborted&&isCurrent()&&entries.get(id)===entry&&
    entry.actor===actor&&actor?.root.visible&&(running?actor.isBakedRunning():actor.isBakedWalking())&&!entry.cropOwner&&!entry.cropPending&&
    (!waiting||entry.entity?.status==='waiting'&&!entry.entity.path)&&
-   (!pending||['entering','walking'].includes(status)&&entry.entity?.status===status&&!entry.entity.path)&&
+   (!pending||pendingStatus&&entry.entity?.status===status&&!entry.entity.path)&&
    actor.root.position.x===ref.x&&actor.root.position.z===ref.z&&actor.root.rotation.y===ref.yaw;
   if(!current())throw Error('Recovered animal is missing its stationary rig');
   return {root:actor.root,current};

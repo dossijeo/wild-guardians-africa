@@ -3219,12 +3219,13 @@ test('a live birth waiter recovers its first pending retreat after terrain commi
         },{once:true}));
       }});
     await publish({sequence:0,elapsed:initial.elapsed});await run.attach();await publish({sequence:1,elapsed:initial.elapsed});
-    let origin,elapsed;
+    let origin,elapsed,presentation;
     for(let i=0;i<1200&&!held;i++){
       const result=await advance();elapsed=result.elapsed;
       births.push(...result.events.filter(event=>event.type==='RaidWaveSpawned'));
       const gone=result.presentationJournal.filter(row=>row.kind==='animalGone');departures.push(...gone);
-      const animal=JSON.parse(result.snapshot).raid?.animals.find(row=>row.id==='animal-5393');
+      presentation=JSON.parse(result.snapshot);
+      const animal=presentation.raid?.animals.find(row=>row.id==='animal-5393');
       if(animal?.status==='waiting')origin??=animal;
       if(gone.length)await withDraw(run,run.drawCropCohort(),{publish:false});
       for(const key of result.residency.missing)await command({kind:'addChunk',key});
@@ -3256,6 +3257,15 @@ test('a live birth waiter recovers its first pending retreat after terrain commi
     assert.throws(()=>copyNativeRecoveryGroup(recovered,{...world,effectiveTime:elapsed+.05}),/Invalid held crop wave/);
     assert.throws(()=>copyNativeRecoveryGroup({...recovered,cropWave:{...cropWave,pending:[{...pending,phase:1}]}},world),
       /Held crop wave request differs/);
+    const rig=await originalRig(presentation,producer.manifest(),{actorId:origin.id});
+    try{
+      const options={pending:true,isCurrent:()=>true};
+      await assert.rejects(rig.prepareRecoveredStationaryCrop({...pending,x:pending.x+.125},options),/missing its stationary rig/);
+      await assert.rejects(rig.prepareRecoveredStationaryCrop({...pending,purpose:undefined},options),/missing its stationary rig/);
+      const resident=await rig.prepareRecoveredStationaryCrop(pending,options);
+      assert.equal(resident.current(),true);
+      assert.deepEqual([resident.root.position.x,resident.root.position.z,resident.root.rotation.y],[pending.x,pending.z,pending.yaw]);
+    }finally{rig.close();}
     const wrong=draw.frame(3,{nativeWorldBoundary:old.worldBoundary,recoveredStationaryCropWave:cropWave,
       clock:{...run.clock,elapsed,safeUntil:elapsed,paused:true,segments:[]}},[]);
     await assert.rejects(wrong,/Native mutation invalidated the prepared frame/);

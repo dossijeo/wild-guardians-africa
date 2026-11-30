@@ -1769,7 +1769,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   y la autoridad descartó el ticket 19. La misma solicitud salió con el
   ticket 21 a edad cero. Game registró una salida y un fin de incursión con
   la cuota intacta. La prueba rechaza la revisión futura, otra fase y el
-  mundo de la propuesta cancelada.
+  mundo de la propuesta cancelada. El roster frío acredita el rig original
+  con su clip de carrera en esa pose y rechaza una posición o una intención
+  ajenas.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó
