@@ -6,7 +6,7 @@ import {nativeInitialIdleRecoverySampleMatches,sameNativeInitialIdleBodyReferenc
 import {nativeInitialIdleRetainedState} from '../world/native-initial-idle-state.js';
 import {sameNativeRouteReference} from '../world/native-route-reference.js';
 import {nativeTaskActionProjectionMatches} from '../world/native-task-action-attestation.js';
-import {nativeTaskActionActor} from '../world/native-task-action-presentation.js';
+import {nativeTaskActionActor,nativeTaskActionRemainingDuration} from '../world/native-task-action-presentation.js';
 import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
@@ -43,7 +43,7 @@ import {deserialize} from '../persistence/snapshots.js';
 import {serializeConfirmedState,serializeConfirmedPresentationState,prepareConfirmedStateTransport,deserializeConfirmedState,confirmedStateSaveAvailable} from './confirmed-live-state.js';
 import {encodePhysicsCheckpoint} from './physics-checkpoint-codec.js';
 import {pausedAuthorityQuiescent} from './paused-authority-quiescence.js';
-import {prepareNativeRuinedWallRepair,projectNativeRuinedWallRepair,advanceReal,cast,previewSpell,spellRadius,previewVillage,plant,projectNewPlant,PlantPlacementError,validatePlant,validatePlantPurchase,harvest,requestRepair,validateHarvest,validateRepair,hire,hireAdditional,validateHire,validateHireAdditional,openInitialHiring,wallCapacity,previewWallChain,buildWallChain,commitStructurePlacement,prepareStructurePlacement,coincidentRuins,StructurePlacementError,observeGameEvents,pause,removeWall,resume,bless,continuePostgame} from './game.js';
+import {prepareNativeStationaryTaskConsequence,prepareNativeRuinedWallRepair,projectNativeRuinedWallRepair,advanceReal,cast,previewSpell,spellRadius,previewVillage,plant,projectNewPlant,PlantPlacementError,validatePlant,validatePlantPurchase,harvest,requestRepair,validateHarvest,validateRepair,hire,hireAdditional,validateHire,validateHireAdditional,openInitialHiring,wallCapacity,previewWallChain,buildWallChain,commitStructurePlacement,prepareStructurePlacement,coincidentRuins,StructurePlacementError,observeGameEvents,pause,removeWall,resume,bless,continuePostgame} from './game.js';
 import {previewBlessing} from './blessings.js';
 import {AWAKENINGS} from './awakening-config.js';
 import {awakeningState} from './awakenings.js';
@@ -1943,7 +1943,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!q)return null;
       const id=nativeTaskActionActor(q),worker=game.workers.find(worker=>worker.id==='worker-'+id);
       const task=game.tasks.find(task=>task.id===worker?.taskId);
-      if(!nativeTaskActionProjectionMatches(execution,worker,task,game.elapsed))return null;
+      if(!nativeTaskActionProjectionMatches(execution,worker,task,game.elapsed)||
+         execution.completed&&!prepareNativeStationaryTaskConsequence(game,worker,execution.binding,nav))return null;
       return {...execution,actorId:id,bodyId:q.bodyId};
     }
     if(kind===14){
@@ -2055,7 +2056,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     catch{return null;}
     return {members,executions,...(refuge?{refuge}:{})};
   }
-  function recoverableOrdinaryIdleSource(actorId){
+  function recoverableOrdinaryIdleSource(actorId,kind){
+    if(kind==='stationary-task'){
+      const route=recoveryRoute(),source=route&&recoveryGroup(route)?.executions.find(row=>row.kind==='native-task-action-execution'&&
+        actorId==='worker-'+row.actorId);
+      return source?.completed?JSON.stringify(source.binding):null;
+    }
     const pending=pendingWorkerRecovery()?.pendingWorkers.idle;
     if(pending&&actorId==='worker-'+pending.actorId)return JSON.stringify(pending);
     const group=ordinaryWorkerRecovery();
@@ -2658,7 +2664,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         const terminal=after.arrived&&[18,23,26].includes(profile.kind);
         const resourceEnd=terminal?nativeClockResourceEnd(start,reference.endTime):elapsed;
         const sampleTime=profile.kind===23?Math.min(elapsed,resourceEnd):resourceEnd;
-        const age=profile.kind===21&&after.finished?reference.duration:sampleTime-start;
+        const age=profile.kind===15&&after.completed?nativeTaskActionRemainingDuration(reference.request):
+          profile.kind===21&&after.finished?reference.duration:sampleTime-start;
         return row.relativeTime===recoveryFloorFloat32(age)&&recoverableExecution(profile.kind,after,live.ruin,live.pendingRuin,live.cropWave);
       }
     },

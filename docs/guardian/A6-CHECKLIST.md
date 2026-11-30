@@ -1992,6 +1992,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   heredada, NVIDIA confirmó los tres relojes en el primer cuadro del
   sustituto, el picking retenido, un solo riego y drenaje.
   [Recibo](performance/native-savanna-action15-completed-farm23-idle21-terminal-20261201.json).
+  Con Action15 agotada e Idle20 aún sin adquirir, el sustituto acredita la
+  última muestra antes de reactivar el riego. NVIDIA confirmó el nuevo ticket
+  de Idle20 en el mismo cuerpo y un solo efecto. Los controles cubren ambos
+  órdenes de retirada del preparador y suspensión de la autoridad.
+  [Recibo](performance/native-savanna-ended-action15-idle20-loss-20261201.json).
   En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,

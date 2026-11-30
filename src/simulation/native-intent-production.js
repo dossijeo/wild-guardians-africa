@@ -262,7 +262,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   return execution?.arrived&&actorId==='animal-'+execution.actorId?execution.binding.reference.requestSequence:null;
  }
  function protectedIdleSuccessorSource(kind,actorId){
-  return ['initial-idle-body','idle-cycle','idle-stroll'].includes(kind)?recoverableIdleCycleSource(actorId):null;
+  return ['initial-idle-body','idle-cycle','idle-stroll','stationary-task'].includes(kind)?recoverableIdleCycleSource(actorId,kind):null;
  }
  function protectedTaskStartSource(kind,actorId){
   if(kind!=='task-start')return null;

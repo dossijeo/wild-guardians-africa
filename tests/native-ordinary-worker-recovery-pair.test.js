@@ -13,7 +13,7 @@ import {plant} from '../src/simulation/game.js';
 import {copyNativeRecoveryGroup,copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,requiresStationaryCropWaveProof} from '../src/world/native-worker-route-recovery.js';
 import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
 import {nativeIdleCycleBodyState} from '../src/world/native-idle-cycle-body-source.js';
-import {nativeTaskActionActor} from '../src/world/native-task-action-presentation.js';
+import {nativeTaskActionActor,nativeTaskActionRemainingDuration} from '../src/world/native-task-action-presentation.js';
 import {nativeTaskActionProjectionMatches} from '../src/world/native-task-action-attestation.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
@@ -203,9 +203,13 @@ const paidCases=[
  ...[0,1,2].map(strolls=>({strolls,label:`all three paid Idle bodies with ${strolls} in Idle22`})),
  {label:'three paid workers in Idle22, Farm23 and Task14',roles:['native-idle-stroll','native-farm-arrival','native-task']},
  {label:'three paid workers in inherited Idle21, completed Farm23 and ongoing Action15',
-  roles:['native-idle','native-farm-arrival','native-action'],ongoingAction:true}
+  roles:['native-idle','native-farm-arrival','native-action'],hasAction:true},
+ ...['hold first','preparer first'].map(loss=>({
+  label:`three paid workers with completed Action15 and unacquired Idle20 (${loss})`,
+  roles:['native-idle','native-farm-arrival','native-action'],hasAction:true,loss
+ }))
 ];
-for(const {strolls,label,roles,ongoingAction=false} of paidCases)test(`terminal Draw recovery requires ${label}`,async()=>{
+for(const {strolls,label,roles,hasAction=false,loss} of paidCases)test(`terminal Draw recovery requires ${label}`,async()=>{
  const opening=await createSpatialCampaignOpening({seed:714});
  const {state,nav,loaded}=opening;
  const chunkKeys=[...loaded.keys()];
@@ -217,7 +221,15 @@ for(const {strolls,label,roles,ongoingAction=false} of paidCases)test(`terminal 
  const manifest={epoch:'three-paid-recovery',chunks:chunkKeys.map(key=>{
   const [cx,cz]=key.split(',').map(Number);return {cx,cz,revision:1};
  })};
- const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,getTerrainManifest:()=>manifest});
+ let successor,release;
+ const retained=new Promise(resolve=>{release=resolve;});
+ const holdSuccessor=record=>{
+  if(successor||record.kind!=='initial-idle-body'||record.resources.nativeInitialIdleBody?.actorId!==10)return;
+  successor=record;
+  return retained;
+ };
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,getTerrainManifest:()=>manifest,
+  ...(loss==='preparer first'?{onPrepare:holdSuccessor}:loss?{onReady:holdSuccessor}:{})});
  const ports=new MessageChannel();
  let replacement,attached=false;
  try{
@@ -236,26 +248,38 @@ for(const {strolls,label,roles,ongoingAction=false} of paidCases)test(`terminal 
    await f.present();
    const cut=f.snapshot();
    const acquired=new Set(f.records.filter(row=>row.kind==='idle-cycle'&&row.committed).map(row=>row.resources.nativeIdleCycle.actorId));
+   const action=cut.workers[2].nativeTaskAction;
    if(roles?cut.workers.map(w=>w.nativeRouteAdmission).join()===roles.join()&&
-       (!ongoingAction||cut.workers[2].nativeTaskAction?.elapsed>0):
+       (!hasAction||action?.elapsed>0&&(loss?!!successor&&action.elapsed===action.duration:action.elapsed<action.duration)):
       cut.workers.filter(w=>w.nativeRouteAdmission==='native-idle-stroll').length===strolls&&
       cut.workers.filter(w=>w.nativeRouteAdmission==='native-idle'&&w.idleState&&acquired.has(Number(w.id.slice(7)))).length===3-strolls){
     frozen=cut;break;
    }
   }
   assert(frozen,'Three paid workers must acquire the requested programs together');
-  const expected=roles?[{kind:23,actorId:actorIds[1]},{kind:ongoingAction?15:14,actorId:actorIds[2]},{kind:ongoingAction?21:22,actorId:actorIds[0]}]:
+  const expected=roles?[{kind:23,actorId:actorIds[1]},{kind:hasAction?15:14,actorId:actorIds[2]},{kind:hasAction?21:22,actorId:actorIds[0]}]:
    frozen.workers.map((worker,i)=>({kind:worker.nativeRouteAdmission==='native-idle-stroll'?22:21,actorId:actorIds[i]}));
-  const holding=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
-  f.gpu.device.destroy();f.retireResourceEndpoint();
-  const hold=await holding;
+  const suspend=()=>f.authority.quiesceNativeIntentProduction({forLostDraw:true});
+  const retire=()=>{f.gpu.device.destroy();f.retireResourceEndpoint();release();};
+  let hold;
+  if(loss==='preparer first'){
+   retire();
+   await untilProduction(f,()=>!f.authority.nativeIntentProductionStatus().active,{publish:false});
+   hold=await suspend();
+  }else if(loss){
+   hold=await suspend();
+   retire();
+  }else{
+   const holding=suspend();retire();hold=await holding;
+  }
   await untilProduction(f,()=>f.authority.nativeIntentControlStatus().current?.drained);
   const retirement=await f.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true});
   assert(retirement.terminal&&retirement.callbacksSettled);
+  if(loss==='hold first')await assert.rejects(successor.packet.presented);
   const route=await f.authority.terminalWorkerRoute();
   assert.deepEqual(route?.members,expected);
   if(strolls===0)assert(route.idleCyclePhases?.some(phase=>phase.actorId===actorIds[2]));
-  if(ongoingAction)assert.deepEqual(route.idleCyclePhases?.map(phase=>phase.actorId),[actorIds[0]]);
+  if(hasAction)assert.deepEqual(route.idleCyclePhases?.map(phase=>phase.actorId),[actorIds[0]]);
   replacement=await drawFixture({capabilities:{nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1,nativeIdleStrollVersion:1,
    nativeFarmArrivalVersion:1,nativeFarmArrivalIdlePhaseVersion:1,nativeTaskStartVersion:1,nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,
    nativeInitialIdleBodyVersion:1}},
@@ -271,6 +295,7 @@ for(const {strolls,label,roles,ongoingAction=false} of paidCases)test(`terminal 
     const task=frozen.tasks.find(row=>row.id===worker.taskId);
     assert(nativeTaskActionProjectionMatches(execution,worker,task,frozen.elapsed));
     assert(execution.elapsed>0);
+    assert.equal(execution.completed,!!loss);
     continue;
    }
    const pose=resources.kind===21?nativeIdleCycleBodyState(references[i].sourceBody).pose:execution.pose??execution;
@@ -279,14 +304,14 @@ for(const {strolls,label,roles,ongoingAction=false} of paidCases)test(`terminal 
    if(resources.kind===21)assert.deepEqual(execution.idleState,worker.idleState);
    else assert.deepEqual(resources.presentation.worldBoundary,source.worldBoundary);
   }
-  if(ongoingAction){
+  if(hasAction){
    const farm=source.members[0].execution;
    assert(farm.arrived&&farm.currentSpeed===0&&farm.executedThrough>references[0].endTime);
    assert.deepEqual({x:farm.x,z:farm.z},references[0].destination);
    assert(!frozen.events.some(event=>event.type==='WaterSatisfied'));
   }
   await validateCivilRecoveryClient(source);
-  if(roles&&!ongoingAction){
+  if(roles&&!hasAction){
    const claimingSameGate=source.members.map(({resources,execution})=>({kind:resources.kind,
     proof:resources.kind===22?execution.binding:{...execution.binding,gateIds:[99999]}}));
    assert.throws(()=>copyNativeRecoveryGroup({version:2,members:claimingSameGate},source.worldBoundary),/distinct current assignments/);
@@ -304,7 +329,7 @@ for(const {strolls,label,roles,ongoingAction=false} of paidCases)test(`terminal 
   }
   const groups=references.map((ref,i)=>{
    const {kind}=expected[i];
-   return group(ref,kind,kind===21&&!!ref.sourceCycleSequence||kind===23&&ongoingAction);
+   return group(ref,kind,kind===21&&!!ref.sourceCycleSequence||kind===23&&hasAction);
   });
   function frame(bindings){
    client.beginFrame(metadata);
@@ -330,15 +355,20 @@ for(const {strolls,label,roles,ongoingAction=false} of paidCases)test(`terminal 
    const getter={14:'getStartExecutionTime',15:'getActionExecutionTime',21:'getIdleCycleExecutionTime',
     22:'getStrollExecutionTime',23:'getFarmArrivalExecutionTime'}[kind];
    assert.deepEqual(row[nativeWorkerRouteRecoveryProfile(kind).clockField],ref);
-   const routeAt=kind===23&&ongoingAction?nativeClockResourceEnd(epoch,ref.endTime):at;
-   assert.equal(row.relativeTime,floorFloat32(routeAt-epoch));
+   const routeAt=kind===23&&hasAction?nativeClockResourceEnd(epoch,ref.endTime):at;
+   const expectedAge=kind===15&&loss?nativeTaskActionRemainingDuration(ref.request):routeAt-epoch;
+   assert.equal(row.relativeTime,floorFloat32(expectedAge));
    assert.equal(pick[getter](ref,epoch),epoch+row.relativeTime);
-   if(kind===23&&ongoingAction)assert.equal(pick.getFarmArrivalIdleOffset(ref,epoch,period),nativeFarmIdlePhaseOffset({
+   if(kind===23&&hasAction)assert.equal(pick.getFarmArrivalIdleOffset(ref,epoch,period),nativeFarmIdlePhaseOffset({
     elapsed:at,executionEpoch:epoch,relativeTime:row.relativeTime,duration:floorFloat32(ref.endTime-epoch),period}));
    if(phase)assert.equal(pick.getIdleCyclePhaseOffset(ref,period),nativeIdleCyclePhaseOffset({elapsed:at,
     executionEpoch:ref.worldBoundary.effectiveTime,relativeTime:row.relativeTime,duration:ref.duration,period,phaseDelay:phase.phaseDelay}));
   }
   await f.attachRecoveredResources(replacement);attached=true;
+  if(loss){
+   assert.equal(successor.committed,false);
+   assert(!f.snapshot().events.some(event=>event.type==='WaterSatisfied'));
+  }
   assert(f.authority.resumeNativeIntentProduction(hold));
   const result=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
   assert.equal(result.stepsExecuted,2);
@@ -347,9 +377,9 @@ for(const {strolls,label,roles,ongoingAction=false} of paidCases)test(`terminal 
   assert.deepEqual(resumed.ledger,frozen.ledger);
   for(const [i,worker] of resumed.workers.entries()){
    const before=frozen.workers[i],moved=worker.x!==before.x||worker.z!==before.z;
-   assert.equal(moved,!ongoingAction&&before.nativeRouteAdmission!=='native-idle');
+   assert.equal(moved,!hasAction&&before.nativeRouteAdmission!=='native-idle');
   }
-  if(ongoingAction)assert(resumed.workers[2].nativeTaskAction.elapsed>frozen.workers[2].nativeTaskAction.elapsed);
+  if(hasAction&&!loss)assert(resumed.workers[2].nativeTaskAction.elapsed>frozen.workers[2].nativeTaskAction.elapsed);
   if(roles){
    let completed=resumed;
    for(let i=0;i<800&&!completed.events.some(event=>event.type==='WaterSatisfied');i++){
@@ -362,9 +392,21 @@ for(const {strolls,label,roles,ongoingAction=false} of paidCases)test(`terminal 
    assert.deepEqual(watering.map(event=>[event.workerId,event.targetId]),[[workerIds[2],'plant-3']]);
    assert.equal(completed.plants.find(plant=>plant.id==='plant-3').water[0].status,'manual');
    assert.deepEqual(completed.ledger,frozen.ledger);
+   if(loss){
+    const reacquired=()=>f.records.find(row=>row.kind==='initial-idle-body'&&
+      row.resources.nativeInitialIdleBody?.actorId===actorIds[2]&&row.committed);
+    await untilProduction(f,()=>!!reacquired());
+    const retry=reacquired();
+    assert.notEqual(retry,successor);
+    assert.equal(retry.resources.nativeInitialIdleBody.bodyId,references[1].request.bodyId);
+    assert(retry.resources.worldBoundary.ticket>successor.resources.worldBoundary.ticket);
+    await f.present();
+    await retry.packet.presented;
+   }
   }
   assert.deepEqual(f.faults,[]);
  }finally{
+  release();
   try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
  }
 });
@@ -376,12 +418,15 @@ async function validateCivilRecoveryClient(source){
  const staleMembers=stalePresentation&&source.members.map(member=>member!==stalePresentation?member:{...member,
   resources:{...member.resources,presentation:{...member.resources.presentation,worldBoundary:member.resources.worldBoundary}}});
  const completedFarm=source.members.find(({resources,execution})=>resources.kind===23&&execution.arrived);
+ const completedAction=source.members.find(({resources,execution})=>resources.kind===15&&execution.completed);
  for(const {members,error} of [
   {members:source.members},
   {members:[source.members[0],source.members[0],source.members[2]],error:/distinct current assignments|retired phase/},
   {members:[...source.members.slice(0,2),{resources:{kind:17}}],error:/Invalid replacement world cut/},
   ...(completedFarm?[{members:source.members.map(member=>member!==completedFarm?member:{...member,
    execution:{...member.execution,walkPhase:member.execution.walkPhase+1}}),error:/Invalid replacement committed assignment/}]:[]),
+  ...(completedAction?[{members:source.members.map(member=>member!==completedAction?member:{...member,
+   execution:{...member.execution,completed:false}}),error:/Invalid replacement committed assignment/}]:[]),
   ...(staleMembers?[{members:staleMembers,error:/resource association mismatch/}]:[]),
  ]){
   const worker={postMessage(){},terminate(){}};

@@ -260,7 +260,17 @@ Pasaron 384 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. El co
 
 En Edge con NVIDIA Turing se recargó el checkpoint público anterior y se dejó que Task14 cediera a Action15. El arnés completó en memoria `wildEngineWorldVersion` con la versión 1. Al destruir Draw a los 75,45 s, el cuadro 1 del sustituto presentó los tickets 10, 4 y 12 con los mismos cuerpos. Farm23 mantuvo su última pose y su reloj de reposo. El picker seleccionó a los tres antes de reanudar. Action15 tenía una edad de 0,15 s en el primer cuadro y siguió hasta un solo `WaterSatisfied` a los 82,35 s. El saldo quedó en 450 y Draw drenó.
 
-En otra pasada, el corte a los 85,50 s encontró Action15 agotada y la petición de Idle20 del riego esperando la publicación 827. Surface seguía en la 781. Al destruir Draw se cerró el preparador y la autoridad falló antes de abrir la recuperación. Con Game y WASM, retener esa preparación antes de READY y cerrar primero el preparador reproduce el fallo a los 78,90 s, con el riego aún pendiente. Ese caso y la aceptación completa de A6-07 siguen abiertos. [Recibo](performance/native-savanna-action15-completed-farm23-idle21-terminal-20261201.json).
+En otra pasada, el corte a los 85,50 s encontró Action15 agotada y la petición de Idle20 del riego esperando la publicación 827. Surface seguía en la 781. Al destruir Draw se cerró el preparador y la autoridad falló antes de abrir la recuperación. Con Game y WASM, retener esa preparación antes de READY y cerrar primero el preparador reproduce el fallo a los 78,90 s, con el riego aún pendiente. [Recibo original](performance/native-savanna-action15-completed-farm23-idle21-terminal-20261201.json).
+
+## Reemplazo tras completar Action15 con Idle20 pendiente
+
+La pérdida puede cancelar la preparación de Idle20 si la autoridad conserva la Action15 terminada, su cuerpo y el paso de Game que todavía debe aplicar el riego. El sustituto acredita los tres cuerpos en el corte, con la última muestra de Action15, el extremo de Farm23 y la fase heredada de Idle21. Tras reanudar, el sucesor se prepara con otro ticket sobre el mismo cuerpo y Game aplica el efecto una sola vez. Este recorrido usa el mismo dueño de las consecuencias estacionarias y conserva la tarea hasta el GO de Idle20.
+
+Los controles fijan los dos órdenes de retirada. Uno suspende producción con el READY retenido y exige que el cuadro antiguo se descarte. El otro cierra primero el preparador con la solicitud aún pendiente. Ambos exigen el envío efectivo del sustituto, rechazan una muestra de Action15 que se declare aún en curso después de su fin y verifican el nuevo GO y un solo `WaterSatisfied`. A6-07 sigue abierto.
+
+En Edge con NVIDIA Turing, el arnés de Sabana 714 retuvo antes de READY la preparación original de Idle20, ticket 13, y destruyó el dispositivo a los 79,95 s. El cuadro 1 del sustituto presentó la última edad de Action15 junto a los relojes de Farm23 e Idle21. El selector reconoció a los tres trabajadores antes de activar la autoridad. El ticket 15 de Idle20 reutilizó el cuerpo 3 y se presentó en el cuadro 9. Game registró a los 81,75 s un solo riego de `plant-3`, el saldo quedó en 450 y Draw drenó. [Recibo](performance/native-savanna-ended-action15-idle20-loss-20261201.json).
+
+Pasaron 357 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. Sigue pendiente el relevo de una cosecha terminada a Carry16. En el control del tercer amanecer, a los 1234,80 s, `worker-16` conserva la última pose de cosecha, `plant-3` sigue viva y Carry16 espera READY en el ticket 9. Cerrar primero el preparador todavía interrumpe la recuperación.
 
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 

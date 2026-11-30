@@ -1,4 +1,4 @@
-import {copyNativeTaskActionReference,sameNativeTaskActionReference,nativeTaskActionSuccessor,nativeTaskActionReferenceFromProposal,nativeTaskActionActor} from './native-task-action-presentation.js';
+import {copyNativeTaskActionReference,sameNativeTaskActionReference,nativeTaskActionSuccessor,nativeTaskActionReferenceFromProposal,nativeTaskActionActor,nativeStationaryTaskActionKind} from './native-task-action-presentation.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {nativeEntityNumericId} from './native-entity-id.js';
 
@@ -16,10 +16,18 @@ export function sameNativeTaskActionAttestation(a,b){
    sameNativeTaskActionReference(a.reference,b.reference)&&sameNativeTaskActionReference(a.preparedReference,b.preparedReference);
 }
 
+export function nativeTaskActionRecoverySampleMatches(execution,ref){
+ const at=execution?.executedThrough,q=ref?.request;
+ if(execution?.kind!=='native-task-action-execution'||!q||!Number.isFinite(at)||at<ref.startTime)return false;
+ const completed=at>=ref.endTime;
+ const elapsed=completed?q.duration:Math.min(q.duration,(q.initialElapsed??0)+(at-ref.startTime));
+ return execution.completed===completed&&execution.elapsed===elapsed&&execution.remaining===Math.max(0,ref.endTime-at)&&
+   (!completed||nativeStationaryTaskActionKind(q.actionKind));
+}
+
 export function nativeTaskActionProjectionMatches(execution,worker,task,at){
  const ref=execution?.binding?.reference,q=ref?.request,action=worker?.nativeTaskAction;
- return !!q&&!!worker&&!!task&&execution.kind==='native-task-action-execution'&&execution.completed===false&&
-   execution.executedThrough===at&&at>=ref.startTime&&at<ref.endTime&&
+ return !!worker&&!!task&&nativeTaskActionRecoverySampleMatches(execution,ref)&&execution.executedThrough===at&&
    worker.id===`worker-${nativeTaskActionActor(q)}`&&worker.status==='acting'&&worker.nativeRouteAdmission==='native-action'&&
    worker.taskId===task.id&&task.workerId===worker.id&&nativeEntityNumericId(task.id)===q.taskId&&
    task.kind===q.actionKind&&nativeEntityNumericId(task.targetId)===q.targetId&&

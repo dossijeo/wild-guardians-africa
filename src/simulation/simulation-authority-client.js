@@ -1,5 +1,6 @@
 import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeCenterEndpointPose,matchesNativeOrdinaryRefuge,matchesNativeWorkerEndpointPose,MAX_RECOVERED_WORKERS,nativeCenterApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeTaskActionActor} from '../world/native-task-action-presentation.js';
+import {nativeTaskActionRecoverySampleMatches} from '../world/native-task-action-attestation.js';
 import {nativeInitialIdleRecoverySampleMatches} from '../world/native-initial-idle-body.js';
 import {copyNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {createFarVisualReplicaClient} from './far-visual-replica-client.js';
@@ -111,12 +112,12 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             const cycleEnd=cycle&&execution?.finished===true&&execution.nextStatus===1&&
               Number.isSafeInteger(execution.nextSequence)&&execution.nextSequence>binding.cycleSequence&&execution.executedThrough>=end;
             if((cycle?execution?.endTime!==end||!cycleEnd&&(execution?.finished!==false||execution.nextStatus!==0):
-                initialBody?!grouped||!nativeInitialIdleRecoverySampleMatches(execution,binding):action?execution?.completed!==false:
+                initialBody?!grouped||!nativeInitialIdleRecoverySampleMatches(execution,binding):action?!nativeTaskActionRecoverySampleMatches(execution,ref):
                 settlement?!!ref.home||grouped:stopped?grouped||execution?.executedThrough<binding.request.requestedAt:!endpoint&&execution?.arrived!==false)||!Number.isFinite(execution.executedThrough)||
                execution.kind!==profile.executionKind||resources.worldBoundary.authorityEpoch!==data.authorityEpoch||
                (action?nativeTaskActionActor(ref.request):ref.actorId)!==execution.actorId||
                (action?ref.request.bodyId:ref.bodyId)!==execution.bodyId||
-               execution.executedThrough<ref.worldBoundary.effectiveTime||!endpoint&&!cycleEnd&&execution.executedThrough>=end||
+               execution.executedThrough<ref.worldBoundary.effectiveTime||!action&&!endpoint&&!cycleEnd&&execution.executedThrough>=end||
                !profile.sameAttestation(binding,execution.binding))
               throw Error('Invalid replacement committed assignment');
             return {execution,resources};
