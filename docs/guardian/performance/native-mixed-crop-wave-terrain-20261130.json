@@ -2,7 +2,7 @@
   "seed": 712,
   "day": 53,
   "biome": "sabana",
-  "scope": "Saved settlement and crops with the mixed wave selected by the daily pressure plan. Both runs use a private species allowlist that admits buffalo.",
+  "scope": "Saved settlement and crops with the mixed wave selected by the daily pressure plan. The candidate runs use a private species allowlist that admits buffalo.",
   "terrainRefusal": {
     "actor": "animal-68",
     "start": {"at": 72.05000000000224, "x": 2.299999952316284, "z": -3.122849275568831e-16},
@@ -45,5 +45,36 @@
     "raidEnded": false,
     "drainQualified": false,
     "rawReceiptSha256": "5883fda6130e42b0301ac41c3c6b81c4e7a0f4de570be2c41306a8438239780f"
+  },
+  "physicalAfterCoincidentCuts": {
+    "entry": "Continue via the same public save slot with the private mixed wave candidate",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "firstSubmissionsAtZeroAge": 75,
+    "destroyedCrops": 30,
+    "distinctAttacks": 33,
+    "hits": 32,
+    "misses": 1,
+    "distinctRetreats": 9,
+    "buffalo": {
+      "actor": "animal-70",
+      "bodyId": 8,
+      "centerApproachSubmission": 371,
+      "centerStrikeSubmission": 413,
+      "centerHit": "attack-190",
+      "retreatSubmission": 440
+    },
+    "centerHP": 491,
+    "raidEnded": {"id": "event-208", "at": 218.97000000001975},
+    "absenceSubmission": 540,
+    "drained": true,
+    "authorityFault": null,
+    "browserErrors": 0,
+    "rawReceiptSha256": "de243e60a2b510492265b8ad577720a1f82a23f249d824cd8a275a0e778f3a13"
+  },
+  "unresolvedPhysicalOrdering": {
+    "elapsed": 91.9000000000011,
+    "error": "Native crop action lost the current game source",
+    "rawReceiptSha256": "f42b61d357b865996076956201af142e0b2a0b8bf502a43e2d465424d121cf1a",
+    "detail": "This run does not retain the exact rejected operand. The later full run did not reproduce the error. The earlier run with a remaining buffalo also did not retain its final native request."
   }
 }

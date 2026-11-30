@@ -1596,8 +1596,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   destruidos, 32 golpes únicos y ocho salidas. A t454,30, `animal-70`
   seguía en `walking` después del cuarto golpe, `attack-157`, a t124,30.
   No se confirmó `RaidEnded`. El recorrido con el Host determinista sí
-  confirmó nueve salidas y 33 golpes a t339,29. Queda abierto el último
-  relevo en NVIDIA y la activación de la oleada mixta.
+  confirmó nueve salidas y 33 golpes a t339,29. Después del ajuste
+  `8cc4c12a1`, otra pasada con la misma partida presentó el nuevo
+  destino de `animal-70` sobre el cuerpo 8 en el cuadro 371, su golpe
+  al centro en la secuencia de Strike del cuadro 413 y su Retreat en el
+  440. Registró 75 adquisiciones a edad cero, 32 golpes, un fallo y las
+  nueve retiradas. `RaidEnded` llegó a t218,97 y el cuadro 540 quedó sin
+  enlaces de animales antes del drenaje. Sigue abierta la discrepancia
+  de autoridad que apareció en otro orden de ataques a t91,90, además
+  de la activación ordinaria y la recarga de esta combinación.
   [Recibo acotado](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
