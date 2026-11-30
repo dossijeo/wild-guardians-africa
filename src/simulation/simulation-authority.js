@@ -328,7 +328,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    installNativeProduction();
   }
   function installNativeProduction(){
-   nativeProduction=createNativeIntentProduction({state:game,planner,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>cropWaveTerrain().some(key=>!loaded.has(key))?null:getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableIdleCycleSource:recoverableOrdinaryIdleSource,recoverableTaskStartSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,canPrepareAnimal:id=>!restoringCenterWave||!savedPendingRetreats.has(id),onError:error=>onNativeIntentControlError?.(error)});
+   nativeProduction=createNativeIntentProduction({state:game,planner,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>cropWaveTerrain().some(key=>!loaded.has(key))?null:getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableIdleCycleSource:recoverableOrdinaryIdleSource,recoverableTaskStartSource,recoverableDeliveryRestoreSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,canPrepareAnimal:id=>!restoringCenterWave||!savedPendingRetreats.has(id),onError:error=>onNativeIntentControlError?.(error)});
   }
   function prepareRaidFlightAnimal(event){
    const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
@@ -2005,6 +2005,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return pendingWorkerRecoveryMatches(game,pendingWorkers)?
         {members:[{kind,actorId:execution.actorId}],executions:[execution],pendingWorkers}:null;
     }
+    if(worker.nativeRouteAdmission==='pending-delivery-resources'){
+      const delivery=planner.restoredDeliveryRequestReference(worker.id);
+      if(!delivery||delivery.requestedAt!==at||idle.requestedAt!==at||nativeBodies.id(worker.id)!==delivery.bodyId)return null;
+      const pendingWorkers=copyPendingWorkerRecovery({version:1,at,delivery,idle,gates:gateSamples});
+      return pendingWorkerRecoveryMatches(game,pendingWorkers)?{members:[],executions:[],pendingWorkers}:null;
+    }
     if(!deferSavedTaskRoutes||!planner.nativePendingTaskHomeSource(game,worker)?.restoredHome)return null;
     const request=planner.pendingTaskRoute(worker.id);
     if(!request||request.requestedAt!==at||idle.requestedAt!==at)return null;
@@ -2020,6 +2026,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(stopped)return stopped;
     const pending=pendingWorkerRecovery()?.pendingWorkers.task;
     return pending&&actorId==='worker-'+pending.request.actorId?pending:null;
+  }
+  function recoverableDeliveryRestoreSource(actorId){
+    const delivery=pendingWorkerRecovery()?.pendingWorkers.delivery;
+    return delivery&&actorId==='worker-'+delivery.actorId?JSON.stringify(delivery):null;
   }
   function ordinaryWorkerRecovery(){
     const count=game.workers.length;
@@ -2488,7 +2498,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const requestSequence=active&&recoverableCropWaveRequest(active.kind,active.actorId);
       const cancelCrop=guardian?{kind:'animal-crop-route',actorId:guardian.animal.id,requestSequence:guardian.pending.requestSequence}:
         requestSequence?{...active,requestSequence}:null;
-      return nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelCenterPreparation:forLostDraw,cancelIdleSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
+      return nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelCenterPreparation:forLostDraw,cancelIdleSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
     },
     resumeNativeIntentProduction(receipt){
       if(closed)throw Error('Simulation authority is closed');

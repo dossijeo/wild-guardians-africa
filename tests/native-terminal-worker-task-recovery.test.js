@@ -359,31 +359,36 @@ async function saveWorkerRouteAtOpeningGateWithIdlePeer(carry=false){
  return {saved,original,worker,peer:state.workers[1],crop};
 }
 
-for(const loss of [null,'hold first','preparer first'])test(
- `a public Task14 checkpoint plans through the installed gate leaves with an Idle21 peer${loss?` after READY loss (${loss})`:''}`,
+for(const kind of [14,16])for(const loss of [null,'hold first','preparer first'])test(
+ `a public ${kind===14?'Task14':'Carry16'} checkpoint plans through the installed gate leaves with an Idle21 peer${loss?` after READY loss (${loss})`:''}`,
  {timeout:45000},async()=>{
- const {saved,original,worker,peer,crop}=await saveWorkerRouteAtOpeningGateWithIdlePeer();
+ const carry=kind===16,routeKind=carry?'task-consequence':'task-start',clockField=carry?'nativeConsequence':'nativeStart';
+ const {saved,original,worker,peer,crop}=await saveWorkerRouteAtOpeningGateWithIdlePeer(carry);
  const ids=[1000000,1000001],openings=gateOpenings;
  const snapshot=serialize(saved.state),options=savedNativeAuthorityOptions(snapshot);
  const [savedWorker,savedPeer]=saved.state.workers,savedOpenings=openings(saved.state);
  let release,ready,replacement,attached=false,ports;
  const retained=new Promise(resolve=>release=resolve);
  const cold=await nativeProductionAuthority(saved.state,{...options,onReady(record){
-  if(record.kind==='task-start'&&!ready){ready=record;return retained;}
+  if(record.kind===routeKind&&!ready){ready=record;return retained;}
  }});
  try{
   await untilProduction(cold,()=>ready);
   const {resources}=ready;
   assert.notEqual(resources.worldBoundary.authorityEpoch,original.worldBoundary.authorityEpoch);
-  assert.equal(resources.taskId,original.taskId);
-  assert.equal(resources.targetId,original.targetId);
+  if(carry)assert.equal(resources.crateId,original.crateId);
+  else{
+   assert.equal(resources.taskId,original.taskId);
+   assert.equal(resources.targetId,original.targetId);
+  }
   assert.deepEqual(resources.origin,{x:savedWorker.x,z:savedWorker.z});
   assert.deepEqual(Array.from(resources.rows.slice(8,11)),[savedWorker.runPhase,savedWorker.walkPhase,savedWorker.carryPhase]);
   assert.equal(resources.rows[13],savedWorker.runRemaining);
-  assert.deepEqual(resources.gates.map(gate=>gate.gateId),ids);
-  assert.deepEqual(resources.gates.map(gate=>gate.rows[1]),savedOpenings);
+  const gateIds=resources.gates.map(gate=>gate.gateId);
+  assert.deepEqual([...gateIds].sort((a,b)=>a-b),ids);
+  assert.deepEqual(resources.gates.map(gate=>gate.rows[1]),gateIds.map(id=>savedOpenings[ids.indexOf(id)]));
   assert(resources.gates[0].rows[2]>saved.state.elapsed);
-  assert.equal(cold.snapshot().workers[0].nativeRouteAdmission,'pending-resources');
+  assert.equal(cold.snapshot().workers[0].nativeRouteAdmission,carry?'pending-delivery-resources':'pending-resources');
   assert.deepEqual(openings(cold.snapshot()),savedOpenings);
   assert.equal(ready.committed,false);
 
@@ -411,10 +416,13 @@ for(const loss of [null,'hold first','preparer first'])test(
    const proof=source.pendingWorkers,{client,host,gpu,pipeline,group}=replacement;
    assert.equal(source.worldBoundary,null);
    assert.deepEqual(proof.gates.map(row=>[row.gateId,row.opening]),ids.map((id,i)=>[id,savedOpenings[i]]));
-   assert.equal(proof.task.request.taskId,resources.taskId);
-   assert.equal(proof.task.request.targetId,resources.targetId);
+   if(carry)assert.deepEqual(proof.delivery,resources.nativeConsequence.sourceRestore);
+   else{
+    assert.equal(proof.task.request.taskId,resources.taskId);
+    assert.equal(proof.task.request.targetId,resources.targetId);
+   }
    assert.equal(proof.idle.actorId,Number(peer.id.slice(7)));
-   assert.notEqual(proof.task.bodyId,proof.idle.bodyId);
+   assert.notEqual((proof.delivery??proof.task).bodyId,proof.idle.bodyId);
    assert.equal(proof.at,at);
    function draw(pending){
     const metadata={clock:{...cold.clock,elapsed:at,safeUntil:at,paused:true,segments:[]},nativeWorldBoundary:null,
@@ -428,14 +436,20 @@ for(const loss of [null,'hold first','preparer first'])test(
    await assert.rejects(cold.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
    const before=gpu.canvasSubmissions.length;
    const wrong=structuredClone(proof);
-   wrong.gates[0].opening=0;
-   for(const pending of [undefined,wrong])await assert.rejects(draw(pending),/bound worker clock|obsolete/i);
+   wrong.gates.find(gate=>gate.opening>0).opening=0;
+   const rejected=[undefined,wrong];
+   if(carry){
+    const wrongCargo=structuredClone(proof);
+    wrongCargo.delivery.crateId+=100;
+    rejected.push(wrongCargo);
+   }
+   for(const pending of rejected)await assert.rejects(draw(pending),/bound worker clock|obsolete/i);
    assert.equal(gpu.canvasSubmissions.length,before);
    const submitted=draw(proof);
    submitted.catch(()=>{});
-   await untilProduction({faults:cold.faults,authority:cold.authority,present:async()=>{
-    await flush();await host.idle();host.present();await flush();
-   }},()=>host.inspect().nativeRouteFrame,{publish:false});
+   await flush();await host.idle();
+   await assert.rejects(cold.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+   host.present();
    await submitted;
    assert.deepEqual(host.inspect().nativeRouteFrame.bindings,[]);
    const checked=await cold.authority.checkHeldDraw(30,hold,route);
@@ -445,17 +459,19 @@ for(const loss of [null,'hold first','preparer first'])test(
    cold.authority.resumeNativeIntentProduction(hold);
    await untilProduction(cold,()=>ready);
    assert.notEqual(ready.resources.worldBoundary.ticket,originalReady.resources.worldBoundary.ticket);
-   assert.deepEqual(ready.resources.sourceRequestHandle,originalReady.resources.sourceRequestHandle);
+   if(carry)assert.deepEqual(ready.resources.nativeConsequence.sourceRestore,proof.delivery);
+   else assert.deepEqual(ready.resources.sourceRequestHandle,originalReady.resources.sourceRequestHandle);
   }else release();
   const activeHost=replacement?.host??cold.host;
-  await untilProduction(cold,()=>ready.committed&&activeHost.inspect().nativeRouteFrame?.bindings.some(row=>row.nativeStart));
+  await untilProduction(cold,()=>ready.committed&&activeHost.inspect().nativeRouteFrame?.bindings.some(row=>row[clockField]));
   await ready.packet.presented;
-  const {bindings}=activeHost.inspect().nativeRouteFrame,frameTask=bindings.find(row=>row.nativeStart);
-  assert.equal(frameTask.relativeTime,0);
+  const {bindings}=activeHost.inspect().nativeRouteFrame,frameRoute=bindings.find(row=>row[clockField]);
+  assert.equal(frameRoute.relativeTime,0);
   assert.deepEqual(bindings.filter(row=>row.nativeGate).map(row=>[row.nativeGate.gateId,row.elapsed]),
-   ids.map(id=>[id,frameTask.elapsed]));
+   gateIds.map(id=>[id,frameRoute.elapsed]));
   await untilProduction(cold,()=>cold.snapshot().workers[1].nativeRouteAdmission==='native-idle');
   const restored=cold.snapshot();
+  if(carry)assert.deepEqual(restored.crates,saved.state.crates);
   for(const field of ['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining']){
    assert.equal(restored.workers[0][field],savedWorker[field]);
    assert.equal(restored.workers[1][field],savedPeer[field]);
@@ -467,11 +483,12 @@ for(const loss of [null,'hold first','preparer first'])test(
    if(delivery)break;
   }
   assert.equal(delivery?.workerId,worker.id);
+  if(carry)assert.equal(delivery.targetId,savedWorker.crateId);
   assert.equal(final.crates.find(row=>row.id===delivery.targetId)?.sourcePlantId,crop.id);
   assert.deepEqual(final.ledger.entries,{...saved.state.ledger.entries,[`deliver:${delivery.targetId}`]:{n:'14',d:'1'}});
   assert.deepEqual(final.workers.map(row=>row.id),[worker.id,peer.id]);
   assert.deepEqual(openings(final),[1,1]);
-  assert.equal(cold.records.filter(row=>row.kind==='task-start'&&row.committed).length,1);
+  assert.equal(cold.records.filter(row=>row.kind===routeKind&&row.committed).length,1);
   assert.deepEqual(cold.faults,[]);
  }finally{
   release();

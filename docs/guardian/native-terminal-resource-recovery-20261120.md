@@ -376,7 +376,11 @@ La autoridad conserva el acta de Carry16, su caja y los motores en ambos cortes.
 
 En NVIDIA Turing, el cuadro 1 del sustituto presentó Carry16 con el ticket 2, el cuerpo 1, ambos motores y las nueve piezas de `crate-1000006` en las dos pasadas. Al perder Draw con READY 3, Idle20 adquirió después con el ticket 5. Con READY 5 retenido, el primer cuadro del sustituto presentó también Idle20 con su ticket original 4 y luego Idle21 adquirió con el ticket 7. El picking comprobó a ambos trabajadores después de revelar la escena. Delivery17 confirmó un único ingreso de 14 monedas a los 24,60 s en los cuadros 415 y 437, respectivamente. Ambos sustitutos drenaron. Pasaron 246 pruebas dirigidas y el build de WebGPU Worker. [Recibos de NVIDIA](performance/native-desert-carry16-idle-ready-loss-20261130.json).
 
-En otro control determinista del mismo guardado, el cierre del preparador aún falla cuando se retiene el primer READY de Carry16, antes de que haya un corredor adquirido. La caja sigue asignada al trabajador en ese corte. [Reproducción del corte pendiente](performance/native-desert-carry16-idle-ready-loss-20261130.json).
+### Pérdida de Draw antes del primer GO de Carry16
+
+En el mismo guardado a los 14,80 s, retener el primer READY de Carry16 y cerrar el preparador provocaba un fallo de producción. La caja ya pertenecía al trabajador y tanto Carry16 como Idle20 esperaban admisión. La autoridad conserva ahora ambas solicitudes exactas, la caja y la apertura de los dos motores. El sustituto acredita ese estado en su primer envío, sin relojes de ruta. En CPU se probaron ambos órdenes de suspensión y cierre del preparador. El Host rechazó una caja distinta, una apertura alterada y un fence anterior al envío.
+
+En Edge con NVIDIA Turing se perdió el dispositivo con el READY 1 aún retenido. El cuadro 1 del sustituto presentó el corte antes de reactivar la autoridad. Carry16 adquirió el ticket 5 y el compañero llegó a Idle21 con el ticket 3. El cuadro 8 presentó las edades iniciales en cero y el picking devolvió a los dos trabajadores. Delivery17 confirmó una sola entrega de `crate-1000006` por 14 monedas a los 24,55 s en el cuadro 406. Las dos hojas quedaron abiertas y el sustituto drenó. [Recibo de la pérdida y readmisión](performance/native-desert-carry16-first-ready-loss-20261201.json).
 
 ## Reemplazo terminal durante Action15
 
