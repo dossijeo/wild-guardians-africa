@@ -1495,8 +1495,8 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   de la ruina y coteja ese cambio con las muestras autorizadas. En NVIDIA,
   la recarga presentó el cuerpo 4 a edad cero en el cuadro 130 y la ruina
   en el 133 con cuatro retiradas activas. Tras las cuatro salidas, el
-  cuadro 316 quedó sin enlaces de animal y Draw drenó. Quedan el arranque
-  desde el nacimiento y la recuperación de un golpe durante la ruina.
+  cuadro 316 quedó sin enlaces de animal y Draw drenó. Queda el arranque
+  desde el nacimiento de la oleada.
   En la recarga de 453 HP, el permiso del animal que espera en su punto de
   nacimiento sigue vigente al caer el centro. WASM conserva también el
   cuerpo de la retirada que predice un cruce con la aproximación detenida.
@@ -1522,6 +1522,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   NVIDIA presentó la ruina en el cuadro 134 con Strike27 y dos retiradas.
   El atacante volvió a usar el cuerpo 3 a edad cero en el cuadro 158.
   Las cinco salidas quedaron confirmadas y Draw drenó tras el cuadro 263.
+  Si el Draw original se pierde tras adquirir la ruina y antes de
+  presentarla, el sustituto recibe el golpe, las retiradas y las
+  solicitudes pendientes. El control determinista rechaza su cuadro
+  si falta el reloj del golpe. En NVIDIA, el primer cuadro del sustituto
+  presentó la ruina a t215,46 con el golpe sobre el cuerpo 3. Game reanudó
+  desde ese instante, confirmó un solo fallo y completó las cinco salidas.
+  El cuadro 178 quedó sin enlaces de animal y el sustituto drenó.
+  Sigue pendiente el fin del golpe dentro del mismo subpaso de la ruina.
   La ruina puede conservar cuatro retiradas adquiridas y dos solicitudes
   pendientes en el mismo subpaso. El control CPU, con los relevos previos
   del prototipo, muestra la ruina y las ocho salidas. Draw veta la omisión

@@ -3,6 +3,55 @@
   "fixture": "tests/fixtures/sabana712-d6-native-multi-reservation.json.gz",
   "fixtureSHA256": "fb2fc1dd416086539159976f3d2d791d70a66112d5f24f9a01deb01311dc439d",
   "test": "tests/native-animal-finished-strikes.test.mjs",
+  "sharedCenterRuinStrikeTerminalRecovery": {
+    "integrationBase": "98bd4ac0edd45c931dc3c7e188bb75ea2d818d18",
+    "fixture": "tests/fixtures/sabana712-d6-center-overlapping-strikes.json.gz",
+    "test": "tests/native-animal-crop-cohort-control.test.mjs",
+    "scope": "Terminal loss after the polygon removal GO, before the original Draw submits it. The controlled strike still has time remaining at the recovery boundary.",
+    "authorityBaseline": {"at": 215.46000000001868, "retired": true, "heldActor": 68, "terminalCohort": null, "receiptSha256": "bafa778e3cc1f652e7f8efe8dee076ee0725b2097f9dc5b1f94a69d54b80ed71"},
+    "beforeSurfaceFix": {"error": "Route recovery needs its replayed publication and current Draw", "receiptSha256": "0365ddc6603765753c89d098d9e0ff3b95ddd1fea9f3fda5453e9502c05822bf"},
+    "wasmAndDraw": {
+      "at": 215.46000000001868,
+      "firstReplacementFrame": 1,
+      "retainedStrike": {"actor": 68, "body": 3, "attackId": 196, "age": 3.3399999141693115},
+      "rejectsMissingStrikeClockBeforeResume": true,
+      "pickingMatchesSubmittedAge": true,
+      "singleMissAt": 215.82000000001887,
+      "completedDepartures": 5,
+      "finalAnimalBindings": 0,
+      "tapSha256": "0d52e5dacc4715c858fc45a97dd5ddb01624aa95e89e9b65ed494abf0ee516aa"
+    },
+    "targetedRegression": {
+      "passed": 12,
+      "failed": 0,
+      "excludedByNameFilter": 22,
+      "tapSha256": "01845c154189a759f905a2e7b87545a52e676d798c841498591cd66467f00cf6"
+    },
+    "nvidia": {
+      "adapterArchitecture": "turing",
+      "at": 215.46000000001868,
+      "lastOriginalFrame": 138,
+      "originalRuinSubmitted": false,
+      "firstReplacementFrame": 1,
+      "polygonRemovalTicket": 9,
+      "retainedStrike": {"actor": 68, "body": 3, "attackId": 196, "age": 3.3399999141693115},
+      "retainedRetreats": [{"actor": 69, "body": 4}, {"actor": 70, "body": 5}],
+      "pendingRetreats": [{"actor": 65, "body": 1}, {"actor": 67, "body": 2}],
+      "singleMissAt": 215.82000000001887,
+      "completedDepartures": 5,
+      "finalFrame": 178,
+      "finalAnimalBindings": 0,
+      "drained": true,
+      "unexpectedErrors": [],
+      "receiptSha256": "b6df64e852197c1661f18f720e680e0747a5c78c7c6cf2d6e79af21b5225e9e5"
+    },
+    "sameSubstepStrikeCompletion": {
+      "status": "open",
+      "lastCommittedTime": 215.44000000001867,
+      "error": "Center ruin requires every acquired wave program",
+      "receiptSha256": "410100a48750d9c6d9c249e925fa03aed37aca83b893e17b2e6ea6a92be65c07"
+    }
+  },
   "sharedCenterRuinWithStrike": {
     "integrationBase": "8f0eee377ab56d6b121b00bc0728280fca206620",
     "fixture": "tests/fixtures/sabana712-d6-center-overlapping-strikes.json.gz",

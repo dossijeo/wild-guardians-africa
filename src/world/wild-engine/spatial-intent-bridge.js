@@ -1910,9 +1910,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       x:h[9],z:h[10],yaw:h[11],phase:h[12],arrived:h[13]===1,running:h[14]===1,speed:h[15],
       executedThrough:h[16],targetX:h[17],targetZ:h[18],requestSequence:h[19],...(h[20]>0?{previousStrike:{attackId:h[20],ticket:h[21]}}:{})};
   };
-  function recoveredCenterCurrent(reference,animal,live,flightWorker=null){
+  function recoveredCenterCurrent(reference,animal,live,flightWorker=null,retainedWaveStrike=false){
     const target=nativeCropRouteSubject(owningState,animal,flightWorker,live)?.target;
-    return target?.kind==='center'&&target.status==='intact'&&target.id==='structure-'+reference.targetId&&
+    return target?.kind==='center'&&(target.status==='intact'||retainedWaveStrike)&&target.id==='structure-'+reference.targetId&&
       target.x===reference.targetX&&target.z===reference.targetZ&&
       live?.center===reference.centerId&&live.centerX===target.x&&live.centerZ===target.z&&
       live.targetX===target.x&&live.targetZ===target.z;
@@ -2216,10 +2216,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const sheltered=wave||(r.purpose==='center'?
       (flightWorker?nativeMovingHomeCenterRaid(owningState,animal):nativeShelteredCenterActor(owningState,animal)):
       !flightWorker&&nativeShelteredSavannaCropRaid(owningState,animal));
-    if(!animal||animal.magicDown||animal.species!=='warthog'&&!sheltered||
-       animal.hitsRemaining<=0||owningState.raid.reservations[animal.reservation]!==actorId)return null;
+    if(!animal||animal.magicDown||animal.species!=='warthog'&&!sheltered||animal.hitsRemaining<=0)return null;
+    const center=owningState.structures[0];
+    const retainedWaveStrike=wave&&r.purpose==='center'&&center?.id==='structure-'+r.targetId&&
+      (center.status==='collapsing'&&!!session.centerPolygonId(center.id)||center.status==='ruined'&&!session.centerPolygonId(center.id));
+    if(!retainedWaveStrike&&owningState.raid.reservations[animal.reservation]!==actorId)return null;
     const live=nativeAnimalCropState(actorId),strike=live?.strike,saved=savedRaidStrike(animal);
-    if(r.purpose==='center'?!recoveredCenterCurrent(r,animal,live,flightWorker):animal.targetId!=='plant-'+r.targetId)return null;
+    if(r.purpose==='center'?!recoveredCenterCurrent(r,animal,live,flightWorker,retainedWaveStrike):animal.targetId!=='plant-'+r.targetId)return null;
     const at=live?.executedThrough,epoch=r.worldBoundary.effectiveTime;
     const remaining=at===epoch?r.restore?.remaining??r.duration:r.endTime-at;
     if(live?.mode!==3||live.purpose!==r.purpose||at!==owningState.elapsed||at<epoch||!(remaining>0)||
@@ -2273,7 +2276,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         if(target!==ref.targetId||at<ref.endTime||at>game.elapsed)return null;
         bodies.add(source.body);finished.push({proof:{...proof,gateIds:[]},at});continue;
       }
-      if(live.purpose==='center'&&!sharedCenter||bodies.has(live.body))return null;
+      if(live.purpose==='center'&&!sharedCenter&&live.mode!==3||bodies.has(live.body))return null;
       bodies.add(live.body);
       if(live.mode===1||live.mode===5){
         const saved=live.mode===5?savedRaidStrike(animal):null;

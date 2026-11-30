@@ -325,8 +325,12 @@ test('two saved center strikes keep the second Draw clock until its single miss'
   }finally{await run.close();}
 });
 
-for(const omitStrike of [false,true])test(omitStrike?'the ruin packet rejects an omitted acquired strike':
-  'the ruin packet retains a saved strike that ends after polygon removal',async t=>{
+for(const [name,scenario] of [
+  ['the ruin packet retains a saved strike that ends after polygon removal','present'],
+  ['the ruin packet rejects an omitted acquired strike','omit'],
+  ['terminal Draw recovery preserves the strike in a committed ruin packet','recover'],
+])test(name,async t=>{
+  const omitStrike=scenario==='omit',recovering=scenario==='recover';
   const disk=gunzipSync(read('tests/fixtures/sabana712-d6-center-overlapping-strikes.json.gz')).toString();
   const state=deserialize(disk);
   const hitter=state.raid.animals.find(animal=>animal.id==='animal-69');
@@ -337,8 +341,11 @@ for(const omitStrike of [false,true])test(omitStrike?'the ruin packet rejects an
   striker.attackDuration=ANIMAL_ACTIONS.animals[striker.species].clips[striker.animation].duration;
   striker.attackRemaining=striker.attackDuration-.02;
   const options=savedNativeAuthorityOptions(disk);
+  let readyRuin,draw,channel,recoveredFrame;
   const run=await nativeProductionAuthority(state,{...options,drawCropCohort:true,onPrepare(record){
     if(omitStrike&&record.kind==='center-ruin')record.omitClock='strike-peer';
+  },onReady(record){
+    if(recovering&&record.kind==='center-ruin')readyRuin=record;
   }});
   const events=[],departures=[];
   let game=state,frame=null,source=null;
@@ -354,14 +361,55 @@ for(const omitStrike of [false,true])test(omitStrike?'the ruin packet rejects an
         await untilProduction(run,()=>settled||run.errors.length>0,{publish:false});
         if(run.errors.length)throw run.errors[0];
       }
-      const result=await withDraw(run,pending);
+      if(recovering&&!draw&&pending instanceof Promise){
+        let settled=false;
+        void pending.finally(()=>{settled=true;}).catch(()=>{});
+        for(let i=0;i<2000&&!settled;i++){
+          await flush();await new Promise(resolve=>setImmediate(resolve));await run.host.idle();
+          if(!readyRuin)run.host.present();
+        }
+        assert(settled,'The authority must publish the ruin without presenting it on the old Draw');
+      }
+      const result=recovering&&!draw?await pending:await withDraw(run,pending,{publish:!draw});
       game=JSON.parse(result.snapshot);
       events.push(...result.events);
       departures.push(...result.presentationJournal.filter(event=>event.kind==='animalGone'));
       if(result.events.some(event=>event.type==='StructureHit'))await withDraw(run,run.drawCropCohort());
+      if(recovering&&!draw&&result.events.some(event=>event.type==='StructureRuined')){
+        assert(readyRuin);
+        for(let i=0;i<5;i++){await flush();await new Promise(resolve=>setImmediate(resolve));await run.host.idle();}
+        assert(readyRuin.committed);
+        const previous=run.host.inspect();
+        assert.equal(previous.pendingSequence,readyRuin.packet.sequence);
+        assert.deepEqual(previous.nativeRouteFrame.worldBoundary,readyRuin.resources.nativeCenterRuin.previous);
+        const holdId=30,loss={forLostDraw:true,lossHoldId:holdId};
+        const holding=run.authority.quiesceNativeIntentProduction(loss);
+        run.gpu.device.destroy();run.retireResourceEndpoint();
+        const hold=await holding,retired=await run.authority.flushNativeResourcePreparation({...loss,allowRetired:true});
+        await assert.rejects(readyRuin.packet.presented,/WebGPU device lost/);
+        assert(retired.terminal&&retired.callbacksSettled);
+        const route=await run.authority.terminalWorkerRoute();
+        assert.equal(route?.cropWave,state.raid.id);
+        const committed=readyRuin.resources.nativeCenterRuin,retiring=new Set(centerRuinRetirements(committed));
+        const retained=centerRuinAnimalOwners(committed).filter(owner=>!retiring.has(owner));
+        const owners=route.members.map(({kind,actorId})=>[kind,actorId]).sort((a,b)=>a[1]-b[1]);
+        assert.deepEqual(owners,retained.map(({reference:r})=>[r.kind,r.actorId]).sort((a,b)=>a[1]-b[1]));
+        assert.deepEqual(owners.filter(([kind])=>kind===27),[[27,68]]);
+        assert(owners.some(([kind])=>kind===26));
+        channel=new MessageChannel();
+        draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
+          {intentControl:{port:channel.port2,session:'production-control',recoveryHold:holdId}});
+        const {recoveredWorkerRoute}=await run.authority.attachHeldWorkerRoute(channel.port1,'production-control',holdId,hold,route);
+        assert.deepEqual(recoveredWorkerRoute.worldBoundary,readyRuin.commit.worldBoundary);
+        assert.deepEqual(recoveredWorkerRoute.cropWave.pending.map(({actorId,bodyId,requestSequence})=>[actorId,bodyId,requestSequence]),
+          (committed.pendingRetreats??[]).map(({actorId,bodyId,requestSequence})=>[actorId,bodyId,requestSequence]));
+        const witness=await submitRecoveredWave(run,draw,hold,route,recoveredWorkerRoute,{omitActor:68});
+        assert.equal(witness.frameSequence,1);
+        recoveredFrame=draw.host.inspect().nativeRouteFrame;
+      }
       const removal=run.records.find(record=>record.kind==='center-ruin'&&record.committed);
       if(removal&&!frame){
-        await withDraw(run,removal.packet.presented);
+        if(!recoveredFrame)await withDraw(run,removal.packet.presented);
         source=removal.resources.nativeCenterRuin;
         const proof=firstStrike().cropBinding,ref=proof.reference;
         const owners=centerRuinAnimalOwners(source);
@@ -369,13 +417,14 @@ for(const omitStrike of [false,true])test(omitStrike?'the ruin packet rejects an
         assert(owners.some(owner=>owner.reference.kind===26));
         assert.deepEqual(centerRuinRetirements(source).filter(owner=>owner.reference.kind===27),[]);
         assert.throws(()=>centerSource({...source,strikePeers:[proof,proof]}),/Duplicate center removal wave owner/);
-        frame=run.host.inspect().nativeRouteFrame;
+        const host=draw?.host??run.host;
+        frame=recoveredFrame??host.inspect().nativeRouteFrame;
         assert.deepEqual(frame.worldBoundary,removal.commit.worldBoundary);
         assert.equal(frame.clockElapsed,source.end);
         const row=frame.bindings.find(binding=>binding.nativeAnimalCrop?.kind===27);
-        assert.deepEqual(row.nativeAnimalCrop,proof.preparedReference);
+        assert.deepEqual(row.nativeAnimalCrop,recovering?ref:proof.preparedReference);
         assert.equal(row.executionEpoch,ref.worldBoundary.effectiveTime);
-        assert.equal(captureNativeRoutePickFrame(run.host.inspect()).getAnimalCropAge(row.nativeAnimalCrop),row.relativeTime);
+        assert.equal(captureNativeRoutePickFrame(host.inspect()).getAnimalCropAge(row.nativeAnimalCrop),row.relativeTime);
         const active=game.raid.animals.find(animal=>animal.id===striker.id);
         assert.deepEqual([active.status,active.attackId,active.hitsRemaining,active.x,active.z,active.heading,active.motionPhase],
           ['attacking',striker.attackId,striker.hitsRemaining,ref.x,ref.z,ref.yaw,ref.phase]);
@@ -401,8 +450,8 @@ for(const omitStrike of [false,true])test(omitStrike?'the ruin packet rejects an
     assert.deepEqual(departures.map(event=>event.actorId).sort(),state.raid.animals.filter(animal=>animal.status!=='gone').map(animal=>animal.id).sort());
     assert.equal(game.raid,null);
     await withDraw(run,run.drawCropCohort());
-    assert.deepEqual(run.host.inspect().nativeRouteFrame.bindings,[]);
-    assert.deepEqual(run.errors,[]);
+    assert.deepEqual((draw?.host??run.host).inspect().nativeRouteFrame.bindings,[]);
+    assert.deepEqual(draw?.errors??run.errors,[]);
     t.diagnostic(JSON.stringify({ruin:source.end,frame:frame.sequence,miss:miss.simulationTime,body:ref.bodyId,departures:departures.length}));
   }catch(error){
     if(!omitStrike)throw error;
@@ -412,7 +461,7 @@ for(const omitStrike of [false,true])test(omitStrike?'the ruin packet rejects an
     assert.equal(removal.committed,false);
     assert.equal(game.structures[0].status,'collapsing');
     assert.equal(game.structures[0].hp,117);
-  }finally{await run.close();}
+  }finally{await run.close();channel?.port1.close();channel?.port2.close();}
 });
 
 for(const [name,approachFirst,lateResources] of [
@@ -1786,7 +1835,7 @@ test('terminal loss cancels an outstanding crop preparation and preserves its na
   }finally{await run.close();}
 });
 
-async function submitRecoveredWave(run,draw,hold,route,recovered){
+async function submitRecoveredWave(run,draw,hold,route,recovered,{omitActor}={}){
   const {members,cropWave,worldBoundary}=recovered;
   const cropGroups=members.map(({execution:{binding}})=>{
     const ref=binding.reference,epoch=ref.worldBoundary.effectiveTime;
@@ -1812,7 +1861,7 @@ async function submitRecoveredWave(run,draw,hold,route,recovered){
   if(stationary)assert.deepEqual(witness.unacquiredCropWave,stationary);
   const pick=captureNativeRoutePickFrame(draw.host.inspect());
   for(const row of witness.members)assert.equal(pick.getAnimalCropAge(row.nativeAnimalCrop),row.relativeTime);
-  await presentFrame(cropGroups.slice(1));
+  await presentFrame(omitActor===undefined?cropGroups.slice(1):cropGroups.filter(({ref})=>ref.actorId!==omitActor));
   await assert.rejects(run.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
   await presentFrame(cropGroups,stationary);
   await run.authority.checkHeldDraw(30,hold,route);

@@ -265,8 +265,10 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   const center=ref.purpose==='center',targetId=(center?'structure-':'plant-')+ref.targetId;
   const names=travel?['Walking','Running']:[raidStrikeClips[ref.clip]],key=travel?'nativeAnimalCropRouteBinding':'nativeAnimalCropStrikeBinding';
   const heldApproach=encounterRetreat?.approach;
+  const recoveredWaveStrike=()=>center&&!travel&&recovery?.cropWaveId&&recovery.cropWaveId===state.raid?.id&&
+    nativeAnimalCropPublicationMatches(state,{reference:ref,attackId:recovery.attackId});
   const shelteredWave=()=>!encounterRetreat&&nativeShelteredSavannaCropWave(state)&&
-    (!center||nativeShelteredWaveCenter(state,state.structures[0]))&&
+    (!center||nativeShelteredWaveCenter(state,state.structures[0])||recoveredWaveStrike())&&
     (!recovery||recovery.cropWaveId===state.raid.id);
   const isEncounterRetreat=()=>!!heldApproach&&travel&&ref.purpose==='retreat'&&!recovery&&
     encounterRetreat.version===1&&sameNativeAnimalCropReference(encounterRetreat.reference,ref)&&
@@ -284,7 +286,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     (encounterRetreat?isEncounterRetreat():ref.purpose==='retreat'?
     entry.entity.status==='retreating'&&nativeRetreatBudgetAllowed(state,entry.entity)&&!entry.entity.targetId&&
     (entry.entity.exit??entry.entity.spawn)?.x===ref.targetX&&(entry.entity.exit??entry.entity.spawn)?.z===ref.targetZ:
-    entry.entity.targetId===targetId&&(!center||state.structures.some(target=>target.id===targetId&&
+    entry.entity.targetId===targetId&&(!center||recoveredWaveStrike()||state.structures.some(target=>target.id===targetId&&
       target.kind==='center'&&target.status==='intact'&&target.x===ref.targetX&&target.z===ref.targetZ)))&&
     !entry.entity.magicDown&&!poses.has(id)&&!provisional.byTarget.has(id)&&!historyRun&&
     (recovery?!previous&&recovery.isCurrent()&&state.elapsed===recovery.execution.executedThrough&&

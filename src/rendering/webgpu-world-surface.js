@@ -945,8 +945,16 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(!cropWave)return true;
       if(!nativeShelteredSavannaCropWave(state)||state.raid.id!==cropWave.raidId||state.elapsed!==cropWave.at)return false;
       const center=state.structures[0],waiting=cropWave.waiting;
-      if(waveCenter&&(!nativeShelteredWaveCenter(state,center)||center.id!=='structure-'+waveCenter.centerId||
-         center.x!==waveCenter.centerX||center.z!==waveCenter.centerZ))return false;
+      if(waveCenter){
+        if(center.id!=='structure-'+waveCenter.centerId||center.x!==waveCenter.centerX||center.z!==waveCenter.centerZ)return false;
+        if(!nativeShelteredWaveCenter(state,center)){
+          // A retained strike can outlast the center and its target lease.
+          const programs=members.filter(({ref})=>ref.purpose==='center');
+          if(!programs.length||cropWave.pending.some(ref=>ref.purpose==='center')||
+             cropWave.finished.some(({proof})=>proof.reference.purpose==='center')||
+             programs.some(({execution,ref})=>ref.kind!==27||!nativeAnimalCropPublicationMatches(state,execution.binding)))return false;
+        }
+      }
       if(waiting&&(center.id!=='structure-'+waiting.centerId||center.x!==waiting.centerX||center.z!==waiting.centerZ))return false;
       const live=state.raid.animals.filter(animal=>animal.status!=='gone');
       return live.length===members.length+cropWave.pending.length+cropWave.finished.length+(waiting?.bodies.length??0)&&
