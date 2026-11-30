@@ -200,11 +200,11 @@ for(const kind of [14,15,16,17])test(`terminal Draw recovery preserves acquired 
  }
 });
 
-function gatedHarvest(){
+function gatedHarvest({gatesOnReturnOnly=false}={}){
  const original=nativeIdleCycleGameFixture({peer:false,remaining:5});
  const state=structuredClone(original.state);original.close();
  const [worker]=state.workers,center=state.structures.find(row=>row.id===worker.centerId);
- Object.assign(worker,{x:-14,z:5.7});
+ Object.assign(worker,{x:-14,z:gatesOnReturnOnly?15.5:5.7});
  Object.assign(center,{x:-14,z:2});
  Object.assign(state.plants.find(row=>row.id==='plant-900098'),{x:worker.x,z:worker.z});
  const gate={id:'structure-1000000',created:29207,kind:'wall',material:'zarzas',gate:true,x:-14,z:8.2,yaw:0,
@@ -218,8 +218,9 @@ function gatedHarvest(){
  return {state,worker,crop,chunkKeys};
 }
 
-for(const kind of [14,16])test(`terminal Draw recovery keeps both gate motors on the acquired ${kind===14?'Task14':'Carry16'} corridor`,{timeout:45000},async t=>{
- const {state,worker,crop,chunkKeys}=gatedHarvest();
+const gatedRecoveryCuts=[{kind:14},{kind:16},{kind:16,movingGate:true}];
+for(const {kind,movingGate} of gatedRecoveryCuts)test(`terminal Draw recovery keeps both gate motors on the acquired ${kind===14?'Task14':'Carry16'} corridor${movingGate?' while the first gate opens':''}`,{timeout:45000},async t=>{
+ const {state,worker,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:movingGate});
  const carry=kind===16,profile=nativeWorkerRouteRecoveryProfile(kind),ids=carry?[1000001,1000000]:[1000000,1000001];
  let acquired,replacement,attached=false;
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,onCommit(_record,data){acquired??=data[profile.bindingField];}});
@@ -234,7 +235,8 @@ for(const kind of [14,16])test(`terminal Draw recovery keeps both gate motors on
    assert.deepEqual(f.faults,[]);
    if(view.workers[0].nativeRouteAdmission!==profile.admission||!acquired)continue;
    const openings=ids.map(id=>view.structures.find(row=>row.id===`structure-${id}`).gateOpen);
-   if(carry?openings.every(opening=>opening===1):openings.some(opening=>opening>0&&opening<1)){
+   const opening=carry&&!movingGate?openings.every(opening=>opening===1):openings[0]>0&&openings[0]<1&&openings[1]===0;
+   if(opening){
     const frame=f.host.inspect().nativeRouteFrame;
     if(frame?.bindings.some(row=>row[profile.clockField]&&row.relativeTime>0)){cut=view;break;}
    }
@@ -307,10 +309,11 @@ for(const kind of [14,16])test(`terminal Draw recovery keeps both gate motors on
  }
 });
 
-test('a public Carry16 checkpoint acquires the same cargo and crosses both gates after cold load', {timeout:45000}, async()=>{
- const {state,crop,chunkKeys}=gatedHarvest();
+for(const movingGate of [false,true])test(`a public Carry16 checkpoint restores the same cargo with ${movingGate?'a gate opening':'both gates open'}`, {timeout:45000}, async()=>{
+ const {state,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:movingGate});
  const navigationView={bounds:[-36,-24,36,42],eye:{x:-14,z:36},target:{x:-14,z:13}};
  const live=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
+ const openings=snapshot=>snapshot.structures.filter(row=>row.gate).map(row=>row.gateOpen);
  let saved,original;
  try{
   await untilProduction(live,()=>live.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
@@ -320,6 +323,8 @@ test('a public Carry16 checkpoint acquires the same cargo and crosses both gates
    const frame=live.host.inspect().nativeRouteFrame;
    const owner=frame?.bindings.find(row=>row.nativeConsequence&&row.relativeTime>0);
    if(!owner)continue;
+   const [inner,outer]=openings(live.snapshot());
+   if(movingGate&&!(inner===0&&outer>0&&outer<1))continue;
    live.command({kind:'setNavigationView',view:navigationView});
    const result=live.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
    saved=prepareWorkerCheckpoint(result,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
@@ -330,6 +335,9 @@ test('a public Carry16 checkpoint acquires the same cargo and crosses both gates
  }finally{await live.close();}
 
  const snapshot=serialize(saved.state),options=savedNativeAuthorityOptions(snapshot),[worker]=saved.state.workers;
+ const savedOpenings=openings(saved.state);
+ if(movingGate){assert.equal(savedOpenings[0],0);assert(Math.abs(savedOpenings[1]-1/6)<1e-10);}
+ else assert.deepEqual(savedOpenings,[1,1]);
  assert.deepEqual(options.navigationView,navigationView);
  const forged=structuredClone(saved.state);
  forged.workers[0].deliveryApproach.x+=.5;
@@ -346,11 +354,21 @@ test('a public Carry16 checkpoint acquires the same cargo and crosses both gates
   assert.notEqual(ref.worldBoundary.authorityEpoch,original.worldBoundary.authorityEpoch);
   assert.deepEqual(ref.destination,original.destination);
   assert.deepEqual(ready.resources.gates.map(g=>g.gateId),[1000001,1000000]);
+  assert.deepEqual(ready.resources.gates.map(g=>g.rows[1]),savedOpenings.slice().reverse());
+  if(movingGate){
+   const [outer,inner]=ready.resources.gates;
+   assert.equal(outer.rows[0],saved.state.elapsed);
+   assert(Math.abs(outer.rows[2]-outer.rows[0]-.5)<1e-10);
+   assert.equal(outer.rows[3],1);
+   assert(inner.rows[2]>outer.rows[2]);
+   assert.equal(inner.rows[3],0);
+  }
   for(const field of ['x','z','runPhase','walkPhase','carryPhase','runRemaining'])assert.equal(p[field],worker[field]);
   assert.equal(p.yaw,worker.heading);
   const before=cold.snapshot();
   assert.equal(before.workers[0].nativeRouteAdmission,'pending-delivery-resources');
   assert.deepEqual(before.crates,saved.state.crates);
+  assert.deepEqual(openings(before),savedOpenings);
   let startBake,finishBake;
   const bakeStarted=new Promise(resolve=>startBake=resolve),bakeHeld=new Promise(resolve=>finishBake=resolve);
   const graphics=await nativeWorkerGraphicsFixture({...nativeIdleCycleGameFixture({peer:false}),
@@ -380,6 +398,7 @@ test('a public Carry16 checkpoint acquires the same cargo and crosses both gates
   assert.deepEqual(waiting.workers,before.workers);
   assert.deepEqual(waiting.crates,before.crates);
   assert.deepEqual(waiting.ledger,before.ledger);
+  assert.deepEqual(openings(waiting),savedOpenings);
   assert.equal(acquired,undefined);
   release();await untilProduction(cold,()=>acquired);
   assert(acquired.reference.worldBoundary.effectiveTime>=waiting.elapsed);
@@ -388,8 +407,10 @@ test('a public Carry16 checkpoint acquires the same cargo and crosses both gates
   await untilProduction(cold,()=>cold.host.inspect().nativeRouteFrame?.bindings.some(row=>row.nativeConsequence));
   await carry.packet.presented;
   const frame=cold.host.inspect().nativeRouteFrame;
-  assert.equal(frame.bindings.find(row=>row.nativeConsequence).relativeTime,0);
-  assert.deepEqual(frame.bindings.filter(row=>row.nativeGate).map(row=>row.nativeGate.gateId),[1000001,1000000]);
+  const cargo=frame.bindings.find(row=>row.nativeConsequence),motors=frame.bindings.filter(row=>row.nativeGate);
+  assert.equal(cargo.relativeTime,0);
+  assert.deepEqual(motors.map(row=>row.nativeGate.gateId),[1000001,1000000]);
+  assert(motors.every(row=>row.elapsed===cargo.elapsed));
   let final;
   for(let i=0;i<400;i++){
    cold.advance(.05);await cold.present();final=cold.snapshot();

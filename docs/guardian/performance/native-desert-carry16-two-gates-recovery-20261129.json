@@ -129,6 +129,22 @@
     }
   ],
   "httpErrors": [],
+  "movingGateColdReloadAndLoss": {
+    "revision": "47e52222b831e62bd91fae64b8a98c2ff89837f7",
+    "scope": "Desert 983 with one civilian on the crop side at the start of the deterministic fixture. Only the return with the crate requires crossing the two closed gates. The public checkpoint comes from that actual native route. Edge uses the explicit native profile and controlled 50 ms Hosted steps.",
+    "savedGateOrder": [1000000, 1000001],
+    "coldReload": { "at": 14.599999999999902, "openings": [0, 0.16666666666666313], "frame": 21, "ticket": 2, "body": 1, "relativeTime": 0, "picked": "worker-900011" },
+    "deviceLoss": { "at": 14.749999999999899, "openings": [0, 0.4166666666666578], "publicationFloor": 21, "heldPublication": 21, "originalDrawClosed": true, "originalDrawDrained": true, "resourceCallbacksSettled": true },
+    "replacement": { "frame": 1, "clock": 14.749999999999899, "ticket": 2, "body": 1, "relativeTime": 0.14999999105930328, "gateClockSamples": [14.749999991059205, 14.749999991059205], "sameAuthorityEpoch": true, "picked": "worker-900011", "cargoPieces": 9 },
+    "delivery": { "at": 24.34999999999999, "crate": "crate-1000004", "event": "event-29213", "credit": { "n": "14", "d": "1" }, "frame": 415, "ticket": 4, "deliveries": 1, "finalOpenings": [1, 1], "replacementDrained": true },
+    "regression": { "test": "tests/native-terminal-worker-task-recovery.test.js", "passed": 22, "failed": 0, "skipped": 0, "sha256": "8513541ed3af4ca72a17af4f2d97928f86de136b76ef4b8547a3326c7e573e06" },
+    "evidence": {
+      "raw": "native-desert-carry16-moving-gate-cold-loss-20261130-extended.json",
+      "rawSha256": "689c04e157ddbef524a5043f111d36e3d70f5f6ab285a9c4243dfb74c9581b58",
+      "inputSha256": "315c5e6807cfdabf408962f25bb6736f10d9a84f966a14e4d7f0d888168a081e",
+      "harnessSha256": "ef95a8669aa6d7a7f7647135f023686f895efebdfaaca6d6832e0783b492ea2a"
+    }
+  },
   "evidence": {
     "raw": "native-desert-carry16-two-gates-terminal-recovery-20261129-cargo-extended.json",
     "rawSha256": "9e7e8caa18a592062504837f010186662c3a6446e2c5edaff08d7ab538d3a86b",
