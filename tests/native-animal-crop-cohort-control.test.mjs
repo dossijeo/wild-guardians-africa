@@ -9,7 +9,7 @@ import {gunzipSync} from 'node:zlib';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {nativeCropWaveCheckpoint,savedNativeWaveWait,validateNativeCropWaveCheckpoint} from '../src/simulation/native-crop-wave-checkpoint.js';
-import {nativeAnimalCropPublicationMatches,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,savedRaidStrike} from '../src/simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,planNight,savedRaidStrike} from '../src/simulation/raids.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
@@ -150,6 +150,41 @@ test('an ordinary live crop wave keeps its born bodies stationary through corrid
     assert.deepEqual(run.faults,[]);
     assert.deepEqual(run.errors,[]);
   }finally{deliver?.();await run.close();}
+});
+
+test('the ordinary Sabana pressure plan declares its buffalo in the native crop wave',async()=>{
+  const state=liveWave();
+  do{state.day++;state.nightPlan=null;planNight(state);}
+  while(state.day<53&&!state.nightPlan.waves.flat().some(({species})=>species==='buffalo'));
+  assert.equal(state.nightPlan.waves.length,1);
+  assert(state.nightPlan.waves[0].some(({species})=>species==='buffalo'));
+  const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,
+    emptyBeastPhysics:true,drawCropCohort:true});
+  const declarations=[],send=run.controlPort.postMessage;
+  run.controlPort.postMessage=message=>{if(message.cropWaveBirth)declarations.push(message.cropWaveBirth);send(message);};
+  try{
+    let spawn;
+    for(let i=0;i<16&&!spawn;i++){
+      const result=await withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      spawn=result.events.find(event=>event.type==='RaidSpawned');
+    }
+    assert(spawn,'Expected the authored pressure wave');
+    await untilProduction(run,()=>declarations.length&&run.records.some(row=>row.committed));
+    assert.equal(declarations.length,1);
+    const owners=[...declarations[0].requests,...(declarations[0].waiting??[])];
+    assert.equal(owners.length,spawn.raidFacts.actors.length);
+    assert.equal(new Set(owners.map(owner=>owner.bodyId)).size,owners.length);
+    for(const {id,spawn:point,species} of spawn.raidFacts.actors){
+      const body=owners.find(owner=>owner.actorId===Number(id.slice(7)));
+      assert(body,`Missing ${species} body for ${id}`);
+      assert.deepEqual([body.x,body.z,body.phase],[point.x,point.z,0]);
+    }
+    const first=run.records.find(row=>row.committed);
+    const {nativeSubmission}=await withDraw(run,first.packet.presented);
+    assert.equal(nativeSubmission.assignment,first.cropBinding.assignmentSequence);
+    assert.deepEqual(run.faults,[]);
+  }finally{await run.close();}
 });
 
 test('an intact center at its collapse threshold publishes no partial native census',async()=>{

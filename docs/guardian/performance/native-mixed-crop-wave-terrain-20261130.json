@@ -2,7 +2,7 @@
   "seed": 712,
   "day": 53,
   "biome": "sabana",
-  "scope": "Saved settlement and crops with the mixed wave selected by the daily pressure plan. The candidate runs use a private species allowlist that admits buffalo.",
+  "scope": "Saved settlement and crops with the mixed wave selected by the daily pressure plan. The early qualification runs use a private species allowlist. The final run uses the ordinary Sabana profile.",
   "terrainRefusal": {
     "actor": "animal-68",
     "start": {"at": 72.05000000000224, "x": 2.299999952316284, "z": -3.122849275568831e-16},
@@ -244,5 +244,25 @@
       "after": "The first timeout re-prepares the exact request. The second timeout fails without creating a third offer or drawing a moving body."
     },
     "receiptSha256": "b136486c1c35a13ef92db51df6ea852ce0a379a29c6493b114bfa40cda37fad8"
+  },
+  "ordinaryBuffaloWave": {
+    "scope": "Continue on day 53 with the ordinary Sabana pressure plan and canonical WASM. One night wave, one center, no active spells and all civilians sheltered. The harness observes the production selection and neither overrides it nor withholds READY.",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "firstSubmissionsAtZeroAge": 76,
+    "uniqueHits": 33,
+    "misses": 0,
+    "destroyedCrops": 30,
+    "distinctRetreats": 9,
+    "buffalo": {"actor": "animal-70", "bodyId": 8, "firstCropApproachFrame": 58, "firstCropStrikeFrame": 83, "retreatFrame": 533},
+    "centerHP": 486,
+    "raidEnded": {"id": "event-216", "at": 245.00000000002566},
+    "absenceSubmission": 603,
+    "drained": true,
+    "authorityFault": null,
+    "gpuErrors": 0,
+    "browserErrors": 0,
+    "regression": {"focalTestsPassed": 5, "focalTestsOutsideFilter": 50, "regressionTestsPassed": 72},
+    "receipt": "ordinary-mixed-menu-buffalo-enabled.json",
+    "receiptSha256": "2db4811ffd3fb16c6b5eb1bb9b1676e45c55062723a95279015a73613e68e350"
   }
 }

@@ -1633,6 +1633,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Draw presentó el cuadro 51 con el GO4 a edad cero y drenó.
   El control de CPU comprueba que un segundo timeout falla
   sin otro intento ni cuerpo en movimiento.
+  El perfil ordinario ya incluye al búfalo en esta oleada nocturna de
+  Sabana con un solo centro y los civiles refugiados. La partida del
+  día 53 se abrió desde «Continuar» en NVIDIA con la selección ordinaria.
+  Draw presentó 76 adquisiciones a edad cero. El búfalo conservó el
+  cuerpo 8 en sus aproximaciones, golpes y retirada. Game confirmó
+  33 golpes únicos, 30 cultivos destruidos y las nueve retiradas.
+  `RaidEnded` llegó a t245,00. El cuadro 603 quedó sin enlaces antes
+  del drenaje, con cero errores de GPU o del navegador.
   [Recibo acotado](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
