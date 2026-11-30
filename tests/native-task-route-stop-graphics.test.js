@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {nativeFarmArrivedTaskGraphicsFixture} from './helpers/native-farm-arrived-task-graphics.js';
+import {nativeIdleCurrentTaskPolicy} from './helpers/native-idle-current-task.js';
 import {NATIVE_STOP_POSE_FIELDS} from '../src/world/native-worker-route-stop-codec.js';
 import {floorFloat32} from '../src/float32-time.js';
 import {releaseTask} from '../src/simulation/tasks.js';
@@ -162,4 +163,88 @@ for(const homeBeforeReceipt of [false,true])test(`Task25 retains the existing ri
   assert.deepEqual(f.body(1),atCommit);
   assert.deepEqual(f.errors,[]);
  }finally{returning?.cancel();stopped?.cancel();task?.cancel();f.close();}
+});
+
+for(const mirrorFirst of [false,true])test(`the assigned Task14 preserves its original rig after Stop25, mirror first ${mirrorFirst}`,async()=>{
+ const f=await nativeFarmArrivedTaskGraphicsFixture();
+ let moving,stop,next;
+ try{
+  moving=await f.roster.prepareNativeTaskStartProposal(f.support,{getPickTime:f.getPickTime});
+  moving.activate();
+  const original=f.commitTask();
+  moving.finalize(original);
+  f.planner.reconcileWorkerRoutes(f.nativeState,{navVersion:1});
+  f.advance(.08);
+  assert(f.planner.projectNativeTaskExecution(f.nativeState,f.worker));
+  f.sync();f.flush();
+  const actor=f.roster.get(f.actor),root=actor.root,geometry=meshes(root);
+  const assigned=f.worker.taskId,body=f.body(1),stopProposal=f.planner.prepareNativeTaskRouteStopProposal(f.nativeActor);
+  assert.equal(stopProposal.status,'proposed');
+  const {proposal,ticket}=stopProposal,view={get:(x,z)=>f.residency.get(x,z),changedKeys:new Set()};
+  let visiblePose;
+  const prepared=await f.roster.prepareNativeTerrainStops(view,{
+   stopEffects:proposal,boundary:proposal.worldBoundary,nativeTaskRouteStopTemplate:proposal.nativeStop,
+   prepareBodySupport:(reference,pose)=>f.terrain.prepareNativeBody(reference,pose),getPickTime:f.getPickTime,
+   getStoppedProjection(_selector,epoch){assert(visiblePose);return {...visiblePose,relativeTime:floorFloat32(visiblePose.at-epoch)};}
+  });
+  assert.equal(prepared.parts.length,1);[stop]=prepared.parts;
+  stop.capturePresentation(()=>{});
+  assert.equal(f.w.spatial_world_proposal_stop_commit_bound(...f.tuple().slice(0,5),ticket.ticket),1);
+  assert.equal(f.planner.commitNativeCausalClock().status,'committed');
+  const {nativeStop,routeEffects,gateEffects}=proposal;
+  const actual=f.planner.nativeTaskRouteStopBinding(nativeStop,nativeStop,{projection:{version:1,routeEffects,gateEffects}});
+  assert(actual);
+  const held=f.planner.nativeTaskCancellationSource(f.nativeActor);
+  assert.equal(held.phase,25);
+  assert.deepEqual(f.body(1),body);
+  function replan(){
+   assert(f.planner.projectNativeTaskExecution(f.nativeState,f.worker)?.held);
+   assert.equal(f.w.nav_intent_replan_stopped_task(held.actorId,held.nativeSession,held.sourceSequence,held.routeGeneration+1),-2);
+   assert.equal(f.planner.replanStoppedNativeTask(f.nativeState,{...held,targetId:held.targetId+1}),false);
+   assert.deepEqual(f.planner.nativeTaskCancellationSource(held.actorId),held);
+   assert.equal(f.planner.replanStoppedNativeTask(f.nativeState,held),true);
+   f.planner.flushTaskEvents();
+   f.planner.flushNativeIntentControl();
+   assert.equal(f.planner.commitNativeCausalClock().status,'committed');
+   assert.equal(f.worker.taskId,assigned);
+   assert.equal(f.worker.nativeRouteAdmission,'pending-resources');
+   f.sync();
+  }
+  if(mirrorFirst)replan();
+  assert.equal(stop.acceptNativeStopBinding(actual),true);
+  stop.activate();stop.attach();
+  const retirement=stop.finalize();retirement.retire();retirement.notify();
+  const at=actual.reference.worldBoundary.effectiveTime;
+  visiblePose={at,age:floorFloat32(at-f.proposal.startTime)};
+  for(const [key,index] of Object.entries(NATIVE_STOP_POSE_FIELDS))visiblePose[key]=Math.fround(actual.projection.routeEffects.rows[8+index]);
+  const restore=actor.preparePick();restore();
+  if(!mirrorFirst)replan();
+  const request=f.planner.pendingTaskRoute(f.nativeActor);
+  assert.equal(request.taskId,Number(assigned.split('-').at(-1)));
+  const replacement=f.planner.prepareNativeTaskStartProposal(request,nativeIdleCurrentTaskPolicy(f));
+  assert.equal(replacement.status,'proposed');
+  const resources=replacement.proposal,support=f.supportFor(resources);
+  assert(support?.valid());
+  next=await f.roster.prepareNativeTaskStartProposal(support,{getPickTime:f.getPickTime});
+  assert(next.valid());
+  const projectedTask=f.state.tasks.find(row=>row.id===assigned),owner=projectedTask.workerId;
+  projectedTask.workerId=null;
+  assert.equal(next.valid(),false);
+  projectedTask.workerId=owner;
+  assert(next.valid());
+  next.activate();
+  const acquired=f.commitTask(resources);
+  next.finalize(acquired);
+  f.planner.reconcileWorkerRoutes(f.nativeState,{navVersion:1});
+  f.sync();f.flush();
+  assert.equal(f.roster.get(f.actor),actor);
+  assert.equal(actor.root,root);
+  assert.equal(f.acquires,1);
+  for(const item of geometry)assert.equal(item.node.geometry,item.geometry);
+  assert.equal(acquired.nativeTaskStartBinding.reference.bodyId,held.bodyId);
+  assert.equal(acquired.nativeTaskStartBinding.reference.taskId,held.taskId);
+  assert.equal(acquired.nativeTaskStartBinding.reference.targetId,held.targetId);
+  assert.deepEqual(f.body(1),body);
+  assert.deepEqual(f.errors,[]);
+ }finally{next?.cancel();stop?.cancel();moving?.cancel();f.close();}
 });

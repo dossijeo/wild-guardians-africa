@@ -5139,6 +5139,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     wasm.nav_intent_replan_pending_routes();
     return true;
   };
+  const replanStoppedTask=source=>{
+    syncBoundaryTime();session.actorSectorRevision({worker:true});
+    const status=wasm.nav_intent_replan_stopped_task(source.actorId,source.nativeSession,source.sourceSequence,source.routeGeneration);
+    return status===1;
+  };
   const writeAttackRouteInput=(animal,path)=>{
     if(!Array.isArray(path)||path.length>4096||
       path.some(point=>!Number.isFinite(point.x)||!Number.isFinite(point.z)))
@@ -5636,6 +5641,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     },
     retireActor:actorId=>wasm.nav_intent_retire_actor(numericId(actorId))===1,
     reconcileTopology:()=>wasm.nav_intent_reconcile_topology(),
+    replanStoppedTask,nativeTaskReplanWaiting:actor=>wasm.nav_intent_stopped_task_replan_waiting?.(typeof actor==='number'?actor:numericId(actor))===1,
     replanPendingRoutes:()=>wasm.nav_intent_replan_pending_routes(),
     markActionActive:actorId=>wasm.nav_intent_action_active(numericId(actorId))===1,
     finishAction:actorId=>wasm.nav_intent_finish(numericId(actorId))===1,
@@ -6219,6 +6225,21 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
     const source=bridge.nativeTaskCancellationSource(worker.id);
     return source?.phase===25?{...source,...source.pose,held:true,arrived:false,running:false,currentSpeed:0,executedThrough:state.elapsed}:null;
   };
+  function projectReplannedTaskRequest(state,worker){
+    Object.assign(worker,{status:'waiting-task',nativeRouteAdmission:'pending-resources',
+      path:null,taskApproach:null,destinationId:null,running:false,gateWaiting:false});
+    notifyWorkerPlanningChange(state,worker);
+  }
+  const replanStoppedNativeTask=(state,source)=>{
+    if(state!==sourceState&&state!==observedTaskState)throw Error('Native stopped Task belongs to another game');
+    const worker=state.workers.find(row=>numericId(row.id)===source.actorId);
+    if(!worker||!nativeStoppedTaskExecution(state,worker)||contractExpired(worker,state)||
+       state.time>=profileEnd.get(worker.profile)||
+       !sameNativeTaskCancellationSource(bridge.nativeTaskCancellationSource(worker.id),source)||!bridge.replanStoppedTask(source))return false;
+    projectReplannedTaskRequest(state,worker);
+    pendingNativeChanges=true;
+    return true;
+  };
   const projectNativeDeliveryExecution=(state,worker)=>{
     if(state!==sourceState&&state!==observedTaskState)throw Error('Native delivery projection belongs to another game');
     const execution=bridge.nativeDeliveryExecution(worker.id);if(!execution)return null;
@@ -6585,6 +6606,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
       if(worker&&bridge.nativeHomeRouteExecution(worker.id)){projectNativeHomeExecution(state,worker);continue;}
       if(['pending-idle-flight-stop','pending-task-flight-stop'].includes(worker?.nativeRouteAdmission)&&projectRaidFlightStop(state,worker))continue;
       if(worker&&bridge.nativeIdleStrollHeldExecution(worker.id)){projectNativeIdleStroll(state,worker);continue;}
+      if(worker&&change.state===4&&nativeStoppedTaskExecution(state,worker)){projectNativeTaskExecution(state,worker);continue;}
       if(worker&&bridge.nativeIdleCycleExecution(worker.id)){projectNativeIdleCycle(state,worker);continue;}
       if(worker&&bridge.nativeInitialIdleBodyState?.(worker.id)){projectNativeInitialIdleBody(state,worker);continue;}
       if(worker&&change.state===7){if(!projectNativeSettledWorkerExecution(state,worker))throw Error('Native idle transition lost its body');continue;}
@@ -6705,6 +6727,10 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
       }
       if(!worker||!worker.taskId||numericId(worker.taskId)!==change.taskId)continue;
       const task=tasks.get(change.taskId);
+      if(change.state===6&&!change.actionRequest&&worker.nativeRouteAdmission==='native-task'&&
+         task?.workerId===worker.id&&bridge.pendingTaskRoute(worker.id)){
+        projectReplannedTaskRequest(state,worker);continue;
+      }
       if(change.state===6&&change.actionRequest){
         const action=copyNativeTaskActionProgress(worker.nativeTaskAction);
         if(!task||task.workerId!==worker.id||task.kind!==action.kind||change.actionRequest.taskId!==change.taskId||change.actionRequest.targetId!==numericId(task.targetId))throw Error('Native restored action projection is stale');
@@ -7355,7 +7381,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
     async startNativeIdleStrollAfterGpuQuiescence(options){const owner=bridge.authorityEpoch,result=await bridge.startNativeIdleStrollAfterGpuQuiescence(options,terminalIdleAdmissionCurrent(options));if(bridge.authorityEpoch===owner&&result.resources){pendingNativeChanges=true;const state=sourceState??observedTaskState,worker=state?.workers.find(w=>numericId(w.id)===result.nativeIdleStrollBinding.reference.actorId);if(worker)projectNativeIdleStroll(state,worker);}return result;},
     prepareNativeFarmArrivalStopProposal:bridge.prepareNativeFarmArrivalStopProposal,captureNativeFarmArrivalStopProposal:bridge.captureNativeFarmArrivalStopProposal,revalidateNativeFarmArrivalStopProposal:bridge.revalidateNativeFarmArrivalStopProposal,cancelNativeFarmArrivalStopProposal:bridge.cancelNativeFarmArrivalStopProposal,nativeFarmArrivalStopBinding:bridge.nativeFarmArrivalStopBinding,
     prepareNativeTaskRouteStopProposal:bridge.prepareNativeTaskRouteStopProposal,captureNativeTaskRouteStopProposal:bridge.captureNativeTaskRouteStopProposal,revalidateNativeTaskRouteStopProposal:bridge.revalidateNativeTaskRouteStopProposal,cancelNativeTaskRouteStopProposal:bridge.cancelNativeTaskRouteStopProposal,nativeTaskRouteStopBinding:bridge.nativeTaskRouteStopBinding,
-    nativeTaskReturnSource,nativeTaskRouteStopRequest,stopNativeTaskForHomeAfterGpuQuiescence,
+    nativeTaskReturnSource,nativeTaskRouteStopRequest,stopNativeTaskForHomeAfterGpuQuiescence,replanStoppedNativeTask,nativeTaskReplanWaiting:bridge.nativeTaskReplanWaiting,
     stopNativeTaskRouteAfterGpuQuiescence:bridge.stopNativeTaskRouteAfterGpuQuiescence,
     prepareNativeIdleStrollStopProposal:bridge.prepareNativeIdleStrollStopProposal,captureNativeIdleStrollStopProposal:bridge.captureNativeIdleStrollStopProposal,revalidateNativeIdleStrollStopProposal:bridge.revalidateNativeIdleStrollStopProposal,cancelNativeIdleStrollStopProposal:bridge.cancelNativeIdleStrollStopProposal,nativeIdleStrollStopBinding:bridge.nativeIdleStrollStopBinding,
     nativeIdleStrollDeclarationReference:bridge.nativeIdleStrollDeclarationReference,projectNativeIdleStrollRequest,projectNativeIdleStrollDeclaration,

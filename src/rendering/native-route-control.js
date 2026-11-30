@@ -931,7 +931,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const heldHomeSource=homeRequest&&actor?.stoppedProjection?stoppedHomeSource(actor):null;
     const heldTaskHome=homeRequest&&stoppedTaskHomeMatches(actor,homeRequest);
     if(homeRequest&&stoppedRouteSourceRequired&&!heldTaskHome&&(!heldHomeSource||!nativeHomeRequestContinuesHeldWorker(homeRequest,heldHomeSource)))throw Error('Native Home differs from its actual stopped worker body');
-    const heldTaskSource=taskRequest?stoppedHomeSource(actor):null;
+    const heldTaskSource=taskRequest&&(stoppedHomeSource(actor)||stoppedTaskReplanMatches(actor,taskRequest));
     if(taskRequest&&stoppedRouteSourceRequired&&!heldTaskSource)throw Error('Native task request lacks its actual stopped worker body');
     const keepStoppedBody=!!(heldHomeSource||heldTaskHome||heldTaskSource)&&!current&&event.type==='IntentChanged'&&event.state===6;
     const keepIdleCycle=!!actor?.idleCycleSource&&!current&&event.type==='IntentChanged'&&(pendingTaskCancellation?.owner.kind===21||!!idleCycleNext||event.state===6&&!!(taskRequest||homeRequest)&&[6,7].includes(actor.state));
@@ -1126,6 +1126,16 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     return !!record&&sameNativeFarmArrivalRequestReference(reference.sourceRequest,record.sourceFarmArrivalRequest)&&JSON.stringify(reference.sourceHeld)===JSON.stringify(record.sourceFarmArrivalHeld??undefined);
   }
   function stoppedHomeSource(actor){return stoppedWorkerSource(actor,strollStopFamily)??stoppedWorkerSource(actor,farmStopFamily);}
+  function stoppedTaskReplanMatches(actor,request){
+    const record=actor?.revoked,projection=actor?.stoppedProjection,proof=record?.stopProof,body=actor?.proof;
+    const r=record?.issuedStart?.reference,h=body?.nativeRoute.routeHandle,requestHandle=request.requestHandle;
+    return !!r&&!!h&&proof?.kind===taskStopFamily.codec.attestationKind&&projection?.proof===proof&&
+      matches(record,proof.reference.sourceRoute)&&matches(record,body.nativeRoute)&&suspendedCurrent(body,record,actor)&&
+      record.taskStopBodyId===body.bodyId&&request.actorId===body.nativeRoute.actorId&&
+      request.taskId===r.taskId&&request.targetId===r.targetId&&request.requestSequence>record.revokedSequence&&
+      request.requestedAt>=body.suspendedAt&&requestHandle.authorityEpoch===h.authorityEpoch&&requestHandle.session===h.session&&
+      requestHandle.slot===h.slot&&requestHandle.generation>body.resumeGeneration;
+  }
   function stoppedTaskHomeMatches(actor,request){
     const record=actor?.revoked,projection=actor?.stoppedProjection,proof=record?.stopProof,body=actor?.proof;
     if(proof?.kind!==taskStopFamily.codec.attestationKind||projection?.proof!==proof||!body||

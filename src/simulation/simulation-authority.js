@@ -151,7 +151,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   let guardianMetadata=null,guardianMetadataFailure=null,guardianTerrainEpoch=null,guardianTerrainManifest=null,activeHistoricalCapture=null;
   let nativeIntentControl=null;
   let nativeResourcePreparation=null;
-  let pendingNativeWorldResources=[];
+  let pendingNativeWorldResources=[],stoppedTaskProjectionUnpublished=false;
   let publishedElapsed=game.elapsed;
   let publishedGameSequence=null,publishedPauses=[];
   let cropWaveSubmissionLoss=null;
@@ -1642,23 +1642,38 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
 
   async function stopNativeStructureActors(owner,impact){
     if(impact.status!=='ready')throw Error('Native structure stop query '+impact.status);
-      // Reject unsupported consumers before stopping any actor. No JS route
-      // approximation may decide whether a native trajectory is affected.
-      for(const actor of impact.actors)if(!planner.nativeFarmArrivalRouteBinding(actor))throw Error('Native structure preflight requires an unsupported route stop');
-      for(const actor of impact.actors){
-        if(planner.nativeFarmArrivalHeldExecution(actor))continue;
-        if(!planner.nativeFarmArrivalRouteBinding(actor))throw Error('Native structure route source changed');
-        const resources=nativeResourcePreparation,manifest=getTerrainManifest?.(),minSequence=sequence;
-        if(!resources||!manifest)throw Error('Native structure preparation lacks its resource owner');
-        const stopped=await planner.stopNativeFarmArrivalAfterGpuQuiescence({actorId:actor,getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
-          prepareResources:({resources:proposal,signal})=>resources.prepareNativeGateResources(proposal,{signal,minSequence,terrainManifest:manifest})});
-        if(stopped.status!=='committed'){
-          const error=Error('Native structure stop '+stopped.status+(stopped.error?': '+stopped.error:''));
-          if(stopped.status==='committed-control-failed'){nativeStructureFailure=error;onNativeIntentControlError?.(error);}
-          throw error;
-        }
-        for(const worker of game.workers)if(planner.nativeFarmArrivalHeldExecution(worker.id))planner.projectNativeFarmArrivalExecution(game,worker);
+    // Resolve the whole cohort before stopping the first actor. The native
+    // impact query is the only owner that decides which routes cross the work.
+    const sources=impact.actors.map(actor=>{
+      const farm=planner.nativeFarmArrivalRouteBinding(actor);
+      const task=!farm&&owner.command?planner.nativeTaskExecution(actor):null;
+      if(!farm&&task?.arrived!==false)throw Error('Native structure preflight requires an unsupported route stop');
+      return {actor,farm,task};
+    });
+    for(const {actor,farm,task} of sources){
+      if(farm&&planner.nativeFarmArrivalHeldExecution(actor))continue;
+      const currentTask=task&&planner.nativeTaskExecution(actor);
+      if(farm?!sameNativeFarmArrivalRouteAttestation(farm,planner.nativeFarmArrivalRouteBinding(actor)):
+        !currentTask||currentTask.arrived||!sameNativeRouteReference(task.nativeRoute,currentTask.nativeRoute))
+        throw Error('Native structure route source changed');
+      const resources=nativeResourcePreparation,manifest=getTerrainManifest?.(),minSequence=sequence;
+      if(!resources||!manifest)throw Error('Native structure preparation lacks its resource owner');
+      const stop=farm?planner.stopNativeFarmArrivalAfterGpuQuiescence:planner.stopNativeTaskRouteAfterGpuQuiescence;
+      const stopped=await stop({actorId:actor,getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
+        prepareResources:({resources:proposal,signal})=>resources.prepareNativeGateResources(proposal,{signal,minSequence,terrainManifest:manifest})});
+      if(stopped.status!=='committed'){
+        const error=Error('Native structure stop '+stopped.status+(stopped.error?': '+stopped.error:''));
+        if(stopped.status==='committed-control-failed'){nativeStructureFailure=error;onNativeIntentControlError?.(error);}
+        throw error;
       }
+      if(task){
+        const worker=game.workers.find(item=>item.id==='worker-'+actor);
+        const execution=worker&&planner.projectNativeTaskExecution(game,worker);
+        const witness=planner.nativeTaskCancellationSource(actor);
+        if(!execution?.held||witness?.phase!==25||witness.bodyId!==task.bodyId)throw Error('Native structure lost its stopped Task');
+        (owner.stoppedTasks??=[]).push(witness);
+      }else for(const worker of game.workers)if(planner.nativeFarmArrivalHeldExecution(worker.id))planner.projectNativeFarmArrivalExecution(game,worker);
+    }
   }
   function quoteNativeGateRemoval(command){
     if(typeof command.id!=='string'||!command.id||typeof command.targetId!=='string'||!command.targetId)throw TypeError('Invalid wall removal command');
@@ -1791,10 +1806,28 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(closed||nativeStructurePreparation!==owner)throw Error('Native structure command retired before execution');
     if(owner.failure)throw owner.failure;
   }
+  function replanStructureTasks(owner){
+    const sources=owner.stoppedTasks;
+    if(!sources?.length)return false;
+    owner.stoppedTasks=[];
+    let changed=false;
+    for(const source of sources)if(planner.replanStoppedNativeTask(game,source))changed=true;
+    if(changed){
+      planner.flushTaskEvents();planner.flushNativeIntentControl();
+      const clock=planner.nativeCausalClock();
+      if(!['committed','unchanged'].includes(planner.commitNativeCausalClock({rate:clock.rate,paused:clock.paused}).status))
+        throw Error('Native stopped Task replan lost its causal boundary');
+    }
+    return changed;
+  }
   async function releaseNativeStructureCommand(owner){
     if(!owner.consumed)owner.controller.abort();
-    try{await owner.completion;}finally{owner.controller.abort();if(nativeStructurePreparation===owner)nativeStructurePreparation=null;}
-    if(!closed&&!nativeStructureFailure&&nativeProduction&&owner.receipt!==null)nativeProduction.resume(owner.receipt);
+    let complete;
+    try{complete=await owner.completion;}finally{owner.controller.abort();if(nativeStructurePreparation===owner)nativeStructurePreparation=null;}
+    if(!closed&&!nativeStructureFailure&&nativeProduction&&owner.receipt!==null){
+      if((complete?.status==='committed'||!owner.consumed)&&replanStructureTasks(owner))stoppedTaskProjectionUnpublished=true;
+      nativeProduction.resume(owner.receipt);
+    }
     return {version:1};
   }
   function finishNativeStructureCommand(command){
@@ -2571,7 +2604,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       throw Error('Restored Farm flight lacks its native pair');
      restoringFarmFlight=false;
     }
-    const nativeBoundaryPending=pendingNativeWorldResources.length>0||lastNative?.publicationSequence===sequence;
+    const nativeBoundaryPending=stoppedTaskProjectionUnpublished||pendingNativeWorldResources.length>0||lastNative?.publicationSequence===sequence;
     let value=null,rejection=null,plantPlacementRegions=null,plantTerrainRetry=null,villagePlacementRegions=null,villageTerrainRetry=null,stepsExecuted=null,motionTrace=null,worldMotionTrace=null,motionTopologyBefore=null;const eventBoundaries=captureHistoricalEvents&&command.kind==='advance'?createHistoricalEventBoundaryCapture(game):null,commandLoadedChunks=[],previousTrackedActor=trackedActor,wasSuspended=game.pauses.length>0||!!game.result,clockCapture=command.captureClockSegments===true?{version:1,start:game.elapsed,end:game.elapsed,startPauses:[...game.pauses],endPauses:null,complete:true,segments:[]}:null;
     // trackIncome([]) can repair a stale day even when the game is paused.
     // A native owner may commit Game changes asynchronously, including while
@@ -2885,7 +2918,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(nativeStructureFailure)throw nativeStructureFailure;
       if(!owner?.ready||owner.identity!==structureIdentity(command)||owner.control!==nativeIntentControl||owner.resources!==nativeResourcePreparation||owner.control.status().closed||owner.resources?.status().phase!=='running'){value=false;rejection='La construcción necesita su preparación nativa';}
       else if(owner.rejection||!owner.consume){value=false;rejection=owner.rejection??'La construcción ya no tiene una preparación vigente';}
-      else{const result=owner.consume();if(result.status==='committed-control-failed')throw Error(result.error);value=result.status==='committed';if(!value)rejection='La construcción cambió durante su preparación: '+result.status;}
+      else{
+       const result=owner.consume();
+       if(result.status==='committed-control-failed')throw Error(result.error);
+       value=result.status==='committed';
+       if(value)replanStructureTasks(owner);
+       else rejection='La construcción cambió durante su preparación: '+result.status;
+      }
      }else{
      const prepared=quoteStructureCommand(command,commandLoadedChunks);rejection=prepared.rejection??null;
      if(prepared.plan&&!rejection){
@@ -2980,12 +3019,22 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      if(!duplicate&&!rejection&&nativeBodies&&nativeGateOwners.includes(target)){
       const owner=nativeStructurePreparation;if(nativeStructureFailure)throw nativeStructureFailure;
       if(!owner?.ready||owner.identity!==structureIdentity(command)||!nativeCommandOwnerCurrent(owner)||owner.rejection||!owner.consume){value=false;rejection=owner?.rejection??'La retirada de la puerta necesita preparación nativa';}
-      else{const result=owner.consume();if(result.status==='committed-control-failed')throw Error(result.error);value=result.status==='committed';if(!value)rejection='La retirada cambió durante su preparación: '+result.status;}
+      else{
+       const result=owner.consume();
+       if(result.status==='committed-control-failed')throw Error(result.error);
+       value=result.status==='committed';
+       if(value)replanStructureTasks(owner);
+       else rejection='La retirada cambió durante su preparación: '+result.status;
+      }
      }else value=rejection?false:removeWall(game,command.id,command.targetId,nav);
     }else if(command.kind!=='snapshot')throw TypeError('Unknown simulation command');
     return publishResult();
     function publishResult(){
      admitPendingNativeBirths();
+     // Publish an acquired Task at a paused boundary. A sample that already
+     // describes the actor's old state must remain paired with that state.
+     if(game.pauses.length&&!worldMotionTrace&&!motionTrace&&game.workers.some(worker=>worker.nativeRouteAdmission==='pending-resources'&&
+        planner.nativeTaskExecution(worker.id)?.executedThrough===game.elapsed))planner.reconcileWorkerRoutes(game,{navVersion:nav.version});
      if(command.kind==='pause'||command.kind==='resume'){
       const clock=planner.nativeCausalClock(),paused=game.pauses.length>0||!!game.result;
       // The command runs without a simulation step. Publish its policy at
@@ -3005,6 +3054,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const batchInvalidation=motionTrace&&(events.length>0||!motionTrace.continuous||!motionTrace.timed||peerGap||topologyChanged);
     const motionInvalidation=batchInvalidation?{actorId:motionTrace.actorId,...motionTrace.start,reason:events.length?'simulation-event':!motionTrace.continuous?'unobserved-motion':!motionTrace.timed?'untimed-motion':peerGap?'peer-motion-unknown':'topology-changed',eventTypes:events.map(e=>e.type),actorRelated:events.some(e=>[e.actorId,e.targetId,e.workerId,e.animalId].includes(motionTrace.actorId)),topologyChanged:!!topologyChanged}:invalidated?{actorId:previousTrackedActor.id,at:game.elapsed,x:previousTrackedActor.x,z:previousTrackedActor.z,reason:command.kind}:null;
     if(worldMotionTrace&&terrainGeneration!==reportedTerrainGeneration)worldMotionTrace.terrainChanged=true;
+    stoppedTaskProjectionUnpublished=false;
     sequence=command.sequence;const emitted=events,emittedSettlements=settlements;events=[];settlements=[];const lifecycle=presentationJournal.drain();
     const resident=residency(),presentationWorkerHeadings=presentationHeadings?.capture(game);let pausedPoses;
     // Only authority can certify that skipping future paused ticks removes no work.

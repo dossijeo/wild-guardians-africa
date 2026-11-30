@@ -85,7 +85,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     const stopRequest=planner.nativeTaskRouteStopRequest?.(actorId);
     if(stopRequest)return {actorId,kind:'task-route-stop',operation:'stopNativeTaskForHomeAfterGpuQuiescence',prepare:'prepareNativeGateResources',stopRequest};
     const stopped=planner.nativeTaskCancellationSource?.(actorId);
-    if(stopped?.phase===25)return {actorId,kind:'stopped-task-idle',operation:'startNativeInitialIdleBodyAfterGpuQuiescence',prepare:'prepareNativeInitialIdleBodyResources',returnStoppedTaskToIdle:true,stopped};
+    if(stopped?.phase===25&&!planner.nativeTaskReplanWaiting?.(actorId))return {actorId,kind:'stopped-task-idle',operation:'startNativeInitialIdleBodyAfterGpuQuiescence',prepare:'prepareNativeInitialIdleBodyResources',returnStoppedTaskToIdle:true,stopped};
     // A completed expired Task waits for its native Home request; never start
     // a newly prepared action after the ordinary shift has ended.
     if(contractExpired(worker,state)||state.time>=profileEnd.get(worker.profile))return null;
