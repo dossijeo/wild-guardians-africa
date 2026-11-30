@@ -997,6 +997,8 @@ La siguiente corrida de Gran Río 712 desde el selector completó las cinco noch
 
 Volcanes 712 llegó desde el selector al primer riego y al segundo Strike27 de la primera noche en NVIDIA. El Draw presentó el golpe a edad cero y Surface confirmó su adopción en la publicación 8219. Mientras el siguiente paquete ordinario esperaba el reloj, venció el temporizador del paquete 1392 devuelto antes del golpe. El Worker resuelve ahora ese temporizador tras la presentación y adopción del Strike27 de la misma ruta. El control determinista conserva el temporizador de una ruta ajena. Pasaron 92 pruebas. Queda la repetición física del recorrido continuo. [Corte y control del temporizador](performance/native-volcanes-selector-strike-adoption-20261130.json).
 
+La repetición de Volcanes en NVIDIA confirmó el cierre del temporizador al aplicar la publicación 8000, con el Route26 del ticket 58 y el Strike27 del 60 sobre el mismo cuerpo. Hubo dos golpes distintos al centro, que quedó a 560 HP. Draw presentó la ausencia en el envío 1379. Se mantuvo la época de autoridad, Recovery no se activó y la misma partida llegó a la segunda contratación. Siguen en verificación las noches restantes y el drenaje de la campaña. [Recibo de la primera noche](performance/native-volcanes-selector-strike-adoption-20261130.json).
+
 Avance de f-R4: [identidad de recursos ligada al commit nativo](f-r4-resource-boundary-20261113.md).
 Los paquetes que llegan tarde, los command buffers antiguos y los envíos directos
 no pueden adoptar la época nueva por su momento de recepción. En Desierto 983 se

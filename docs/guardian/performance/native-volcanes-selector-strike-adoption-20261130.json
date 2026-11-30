@@ -48,6 +48,26 @@
     "integrationPass": 92,
     "integrationFail": 0
   },
+  "nvidiaFirstNightRepeat": {
+    "revision": "7cf3ad6a8f9ee481a749136b74060915c75e4595",
+    "adapter": { "vendor": "nvidia", "architecture": "turing" },
+    "firstWater": { "event": "event-11", "elapsed": 56.80000000000208, "taskFrame": 60, "actionFrame": 237 },
+    "resolvedWatchdog": { "actorId": 11, "bodyId": 2, "routeTicket": 58, "strikeTicket": 60, "strikeOrigin": 420.10181618883604, "adoptedPublication": 8000 },
+    "hits": [
+      { "attackId": "attack-32", "target": "structure-2", "elapsed": 417.2018161888387, "hp": 580 },
+      { "attackId": "attack-35", "target": "structure-2", "elapsed": 424.6518161888319, "hp": 560 }
+    ],
+    "raidEnded": { "event": "event-39", "elapsed": 436.9418161888207 },
+    "firstAnimalAbsence": { "actorId": 11, "frame": 1379, "elapsed": 437.99181618882096 },
+    "sameAuthorityEpochThroughAbsence": true,
+    "recoveryTriggersThroughFirstNight": 0,
+    "secondPaidHire": { "day": 2, "elapsed": 599.9999999999613 },
+    "scope": "The first night and transition into day 2. Terminal campaign and device drain remain under observation.",
+    "evidenceSha256": {
+      "native-volcanes-menu-712-paid-millet-campaign-selector-native-7cf3ad6-20261130-first-water.json": "b58a515004fc8058630d227264d268e7501f4a6f8dca394271c5922a63889079",
+      "native-volcanes-menu-712-paid-millet-campaign-selector-native-7cf3ad6-20261130-night-one.json": "6648930ede7b03206e70d507e2ac4765ed06d8d7604d32be2cab8fe008d99752"
+    }
+  },
   "baselineEvidenceSha256": {
     "native-volcanes-menu-712-paid-millet-campaign-selector-native-0bf0145-20261130-first-water.json": "8f575aa1adc327dbe94dc3016bf4675ab8c6ce623c255efa1d668afc95c3463f",
     "native-volcanes-menu-712-paid-millet-campaign-selector-native-0bf0145-20261130-extended.json": "57ba5ea19978f9030b4300ba189b67245b7a0960045bcae77579130eef5b0595"
