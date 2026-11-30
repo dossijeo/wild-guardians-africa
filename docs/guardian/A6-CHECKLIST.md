@@ -2001,6 +2001,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   terminal de Action15, un nuevo ticket sobre el mismo cuerpo, el picking
   tras retirar la planta y un solo abono de la caja.
   [Recibo](performance/native-savanna-ended-harvest15-carry16-loss-20261201.json).
+  Con la acción de reparar terminada y la adición de pared sólida pendiente,
+  NVIDIA confirmó el picking del sustituto sobre Action15, un solo obstáculo
+  nuevo, un solo cobro y la vuelta a Idle con el mismo cuerpo. El corte con
+  un segundo civil detenido por Stop24 sigue abierto.
+  [Recibo](performance/native-desert-solid-repair-terminal-loss-20261201.json).
   En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,

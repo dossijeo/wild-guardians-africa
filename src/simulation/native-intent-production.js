@@ -1,7 +1,7 @@
 import {WORKER_SPATIAL_PROFILE} from '../world/wild-engine/spatial-movement-profiles.js';
 import {urgentWork} from './locomotion.js';
 import {contractExpired,PROFILES} from './workforce.js';
-import {isIntactRepairTarget} from './rules.js';
+import {isIntactRepairTarget,isRuinedSolidRepairTarget} from './rules.js';
 import {woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {sameNativeHomeRouteAttestation} from '../world/native-home-route.js';
 import {NATIVE_RESOURCE_PREPARATION_TIMEOUT} from './native-resource-preparation-client.js';
@@ -105,7 +105,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     if(action?.completed){
      const {actionKind:kind,targetId}=action.binding.reference.request;
      if(kind==='harvest')return {actorId,kind:'task-consequence',operation:'startNativeTaskConsequenceAfterGpuQuiescence',prepare:'prepareNativeTaskConsequenceResources'};
-     if(restoreRuinedWall&&kind==='repair'&&state.structures.some(target=>target.id===`structure-${targetId}`&&target.kind==='wall'&&!target.gate&&target.hp===0&&target.status==='ruined')){const wakeKey=ruinedWallWakeKey?.(actorId);if(onlyActor===null&&wakeKey!==undefined&&rejectedRuins.get(actorId)===wakeKey)continue;return {actorId,kind:'ruined-wall-repair',prepare:'prepareNativeBarrierAdditionResources'};}
+     if(restoreRuinedWall&&kind==='repair'&&state.structures.some(target=>target.id===`structure-${targetId}`&&isRuinedSolidRepairTarget(target))){const wakeKey=ruinedWallWakeKey?.(actorId);if(onlyActor===null&&wakeKey!==undefined&&rejectedRuins.get(actorId)===wakeKey)continue;return {actorId,kind:'ruined-wall-repair',prepare:'prepareNativeBarrierAdditionResources'};}
      const intactRepair=kind==='repair'&&state.structures.some(target=>target.id===`structure-${targetId}`&&isIntactRepairTarget(target));
      if(stationaryTaskNavigation&&(intactRepair||['initial','water'].includes(kind)))return {actorId,kind:'stationary-task',operation:'startNativeInitialIdleBodyAfterGpuQuiescence',prepare:'prepareNativeInitialIdleBodyResources',stationaryTaskNavigation};
     }
@@ -262,7 +262,8 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   return execution?.arrived&&actorId==='animal-'+execution.actorId?execution.binding.reference.requestSequence:null;
  }
  function protectedCivilSuccessorSource(kind,actorId){
-  return ['initial-idle-body','idle-cycle','idle-stroll','stationary-task','task-consequence'].includes(kind)?recoverableCivilSuccessorSource(actorId,kind):null;
+  return ['initial-idle-body','idle-cycle','idle-stroll','stationary-task','task-consequence','ruined-wall-repair'].includes(kind)?
+   recoverableCivilSuccessorSource(actorId,kind):null;
  }
  function protectedTaskStartSource(kind,actorId){
   if(kind!=='task-start')return null;

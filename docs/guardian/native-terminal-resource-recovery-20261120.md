@@ -280,7 +280,17 @@ La autoridad conserva la Action15 agotada si la cosecha y el centro permiten la 
 
 En Edge con NVIDIA Turing, el corte a los 1275,45 s dejó sin adquirir el ticket 9. El cuadro 1 del sustituto conservó el ticket 8 de Action15 y su edad final. El picking leyó esa edad antes de reanudar y devolvió la planta, que seguía viva en la misma posición. Después, Carry16 adquirió el ticket 11 sobre el cuerpo 1 y el picker seleccionó a `worker-16` con la caja. Game registró una sola recogida de `plant-3` y una entrega de `crate-18` por 321. El saldo quedó en 751 y Draw drenó. [Recibo](performance/native-savanna-ended-harvest15-carry16-loss-20261201.json).
 
-Pasaron 328 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. A6-07 sigue abierto. El control de reparación sólida reproduce el siguiente fallo a los 17,10 s. La pared `structure-749` conserva 0 HP y el cobro sigue pendiente mientras espera el ticket 10 de adición. Retirar el preparador en ese corte aún interrumpe la recuperación.
+Pasaron 328 pruebas dirigidas y el build de WebGPU Worker con Draw remoto.
+
+## Reemplazo tras completar la acción de reparar una pared sólida
+
+A los 17,10 s de la partida de Desierto, el trabajador ya había acabado Action15 pero la pared `structure-749` seguía a 0 HP y la adición esperaba READY con el ticket 10. Cerrar primero el preparador interrumpía la recuperación. Ahora la autoridad reconoce la acción completada como fuente de la reparación pendiente si el dueño original vuelve a validar el acceso, la pared y el pago.
+
+El sustituto sólo puede acreditar la acción y su cuerpo hasta que la autoridad reanude. Los dos órdenes de retirada conservan la ruina, la lista de obstáculos y el saldo. Después de reanudar, el preparador recibe un ticket nuevo. El trabajador vuelve a Idle sobre el mismo cuerpo.
+
+En Edge con NVIDIA Turing, la pérdida canceló el ticket 11 antes de READY. A los 18,25 s, el primer cuadro del sustituto presentó la Action15 del ticket 8 en el cuerpo 1. Picking leyó la edad terminal 0 y seleccionó a `worker-900011` con la pared aún a 0 HP. El ticket 15 añadió un solo obstáculo y Game registró un único `RepairApplied` por 10 monedas. La pared recuperó 100 HP, el trabajador volvió a Idle y Draw drenó. Pasaron 297 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. [Recibo](performance/native-desert-solid-repair-terminal-loss-20261201.json).
+
+Con otro trabajador en Farm23, el control de CPU emite el descriptor de los dos cuerpos si la pérdida precede al GO de Stop24. Después de ese GO, cerrar el preparador mientras espera la adición de pared todavía interrumpe la recuperación con el trabajador en `native-farm-arrival-held`. A6-07 sigue abierto.
 
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 

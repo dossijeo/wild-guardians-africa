@@ -1,0 +1,136 @@
+{
+  "baseline": "7d09e06c135459c2aae90ec0056558247233c2f0",
+  "scope": "One civil worker in Desert, completed Repair Action15, solid wall addition held before READY. No gate or raid. WebGPU Worker with remote Draw and explicit device destruction.",
+  "deterministic": {
+    "bothRetirementOrders": true,
+    "unsubmittedReplacementRejected": true,
+    "baselineFailure": "Native resource preparer closed",
+    "baselineTapSha256": "96860dc371fed22d959b972a19b4fae9794e7ef94481d6aaeec9ee25594b117b"
+  },
+  "nvidia": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "wall": "structure-749",
+    "actor": "worker-900011",
+    "bodyId": 1,
+    "abandoned": {
+      "ticket": 11,
+      "at": 18.099999999999902,
+      "minPublication": 195
+    },
+    "retiredFloor": 200,
+    "heldAt": 18.249999999999904,
+    "firstReplacementFrame": 1,
+    "actionTicket": 8,
+    "actionEnd": 18.099999999999902,
+    "age": 0,
+    "picking": {
+      "sampledFrame": 1,
+      "age": 0,
+      "actor": "worker-900011"
+    },
+    "addition": {
+      "ticket": 15,
+      "at": 18.249999999999904,
+      "firstFrame": 8,
+      "obstaclesBefore": 114,
+      "obstaclesAfter": 115
+    },
+    "repair": {
+      "id": "event-29212",
+      "type": "RepairApplied",
+      "workerId": "worker-900011",
+      "targetId": "structure-749",
+      "repair": {
+        "taskId": "task-1000000",
+        "paymentId": "repair:task-1000000",
+        "paidCoins": 10,
+        "previousHp": 0,
+        "previousStatus": "ruined",
+        "restoredHp": 100,
+        "maxHp": 100
+      },
+      "presentation": {
+        "elapsed": 18.249999999999904,
+        "x": -12.24666690826416,
+        "z": 4.199999809265137,
+        "yaw": 0.8471215927652702,
+        "structure": {
+          "x": -10.8,
+          "z": 4.2
+        }
+      },
+      "simulationTime": 18.249999999999904
+    },
+    "wallHp": 100,
+    "balance": {
+      "n": "99990",
+      "d": "1"
+    },
+    "idleTicket": 17,
+    "drainCount": 2,
+    "pageErrors": [],
+    "httpErrors": [],
+    "consoleDiagnostics": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+      }
+    ]
+  },
+  "mixedFarm": {
+    "beforeStop": {
+      "at": 10.879999999999981,
+      "descriptor": {
+        "version": 2,
+        "members": [
+          {
+            "kind": 15,
+            "actorId": 900011
+          },
+          {
+            "kind": 23,
+            "actorId": 900012
+          }
+        ]
+      },
+      "sha256": "6c76532fde4364e47bc14e73c306b5c77d8558f7f44acc0d2cd27134c1c33cf4"
+    },
+    "afterStop": {
+      "at": 10.95999999999998,
+      "failure": "Native resource preparer closed",
+      "sha256": "3019ace68f7fac3ca900783060f89ca615da57a572b88be5c42ee0527722f23b"
+    }
+  },
+  "regression": {
+    "passed": 297,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "460207d31ba704c753f34c4294cc025aa5db75f4d7250906ff65a8d122a194fe"
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 61,
+    "sha256": "bbbde3b8a8fc30460441c23dcc21abd2aed91b1d961e01ba9b99465eafd4d8c0"
+  },
+  "evidence": {
+    "raw": "native-desert-solid-repair-terminal-loss-20261201-r2-extended.json",
+    "rawSha256": "ecbc978eb219705ced008073fbec4300683749a52081bbdd0161d8bdda56c60a",
+    "harnessSha256": "cd6b19a4e7b54200a7d3f73c1b7ab7c95db0383e50c798d773e4b75fd94f4b61",
+    "archiveSha256": "7b51e733d2600b93345eea87a25e7029169584a6d859696825480940f1f9592a",
+    "initialAttempt": {
+      "result": "Public checkpoint lacked navigationView",
+      "sha256": "026d092c3cb211a31a392191e22b94a71acb62344b398c4f02c2efb8e33aae50"
+    }
+  }
+}

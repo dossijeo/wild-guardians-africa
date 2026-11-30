@@ -47,7 +47,7 @@ import {prepareNativeStationaryTaskConsequence,prepareNativeRuinedWallRepair,pro
 import {previewBlessing} from './blessings.js';
 import {AWAKENINGS} from './awakening-config.js';
 import {awakeningState} from './awakenings.js';
-import {operational,permission} from './rules.js';
+import {isRuinedSolidRepairTarget,operational,permission} from './rules.js';
 import {ensurePurchaseBudget,RESERVE_MESSAGE} from './budget.js';
 import {createSpatialGameSession} from '../world/wild-engine/spatial-game-session.js';
 import {createSpatialNavigationMovement,SpatialChunkUnavailable} from '../world/wild-engine/spatial-navigation-movement.js';
@@ -1906,6 +1906,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         kind===25?{taskTemplate:execution.taskTemplate}:[15,17,20,21,27].includes(kind)?{}:{nativeRoute:presentation?.nativeRoute,presentation})},cut);
     return {execution,resources};
   }
+  function completedActionConsequenceKind(request){
+    if(request.actionKind==='harvest')return 'task-consequence';
+    if(request.actionKind==='repair'&&isRuinedSolidRepairTarget(game.structures.find(target=>target.id==='structure-'+request.targetId)))
+      return 'ruined-wall-repair';
+    return 'stationary-task';
+  }
   function recoveryExecution({kind,actorId}){
     if(kind===25){
       const source=exactStoppedHomeRecovery(typeof actorId==='number'?'worker-'+actorId:actorId);
@@ -1945,8 +1951,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const task=game.tasks.find(task=>task.id===worker?.taskId);
       if(!nativeTaskActionProjectionMatches(execution,worker,task,game.elapsed))return null;
       if(execution.completed){
-        const consequenceCurrent=q.actionKind==='harvest'?planner.hasNativeHarvestDeliverySource(id,execution.binding):
-          !!prepareNativeStationaryTaskConsequence(game,worker,execution.binding,nav);
+        const consequence=completedActionConsequenceKind(q);
+        const consequenceCurrent=consequence==='task-consequence'?planner.hasNativeHarvestDeliverySource(id,execution.binding):
+          consequence==='ruined-wall-repair'?prepareNativeRuinedWallRepair(game,worker,execution.binding,nav):
+          prepareNativeStationaryTaskConsequence(game,worker,execution.binding,nav);
         if(!consequenceCurrent)return null;
       }
       return {...execution,actorId:id,bodyId:q.bodyId};
@@ -2061,11 +2069,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return {members,executions,...(refuge?{refuge}:{})};
   }
   function recoverableOrdinaryCivilSuccessorSource(actorId,kind){
-    if(kind==='stationary-task'||kind==='task-consequence'){
+    if(kind==='stationary-task'||kind==='task-consequence'||kind==='ruined-wall-repair'){
       const route=recoveryRoute(),source=route&&recoveryGroup(route)?.executions.find(row=>row.kind==='native-task-action-execution'&&
         actorId==='worker-'+row.actorId);
-      const harvest=source?.binding.reference.request.actionKind==='harvest';
-      return source?.completed&&harvest===(kind==='task-consequence')?JSON.stringify(source.binding):null;
+      return source?.completed&&completedActionConsequenceKind(source.binding.reference.request)===kind?
+        JSON.stringify(source.binding):null;
     }
     const pending=pendingWorkerRecovery()?.pendingWorkers.idle;
     if(pending&&actorId==='worker-'+pending.actorId)return JSON.stringify(pending);
