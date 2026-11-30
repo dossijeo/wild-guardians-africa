@@ -678,7 +678,7 @@
     },
     "regressions": {"pipelineAndRosterPassed": 165, "originalRigPassed": 5, "baselinePriorityAssertionFailed": true},
     "inputSha256": "e8b3c1b2b9cae617313e1c11bca13b490944313902e9340da409f7d7ea772b67",
-    "open": "The controlled two-wave physical run is complete. Waves with surviving targets, loss during stationary birth, the separate stationary-wave recovery assertion, and cadence are unqualified."
+    "open": "The controlled two-wave physical run is complete. Waves with surviving targets, loss during stationary birth, and cadence are unqualified."
   },
   "ordinaryCropSweep": {
     "scope": "Day 44, paid crop setup, 11 animals selected by the ordinary profile before the lion enters the pressure plan. The accepted route keeps the same body, request and crop lease.",

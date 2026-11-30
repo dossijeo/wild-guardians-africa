@@ -2138,6 +2138,18 @@
       "ruinPrograms": [63, 64, 66, 67, 69, 70], "pendingRetreats": [65], "departures": 8,
       "raidEndedAt": 182.06000000001933
     },
+    "currentRecoveryRegression": {
+      "base": "78220381a",
+      "before": "The resumed save already reacquires Retreat for animals 65 and 67. Animal 70 acquires and departs before the ruin. The stationary tests rejected the two valid retained routes, and the omission negative emptied the sole pending list before it could exercise the exact census check.",
+      "stationary": {"departBeforeRuin": [65, 67], "acquiredAtRuin": [], "pendingAtRuin": [69, 70], "finishedStrike": 196, "replacementSubmitsWithoutBindings": true},
+      "mixed": {"acquiredAtRuin": [65, 67], "pendingAtRuin": [69], "finishedStrike": 196, "replacementSubmitsRetainedRoutes": true},
+      "omission": "Removing one of the two actual pending routes rejects the exact census before commit.",
+      "focusedPassed": 4,
+      "relatedPassed": 16,
+      "relatedReceiptSha256": "7227cee079b795ca07532d05d5ac707ff07e7c47febe87ee372e36988b6efd9f",
+      "physicalScope": "The terminal NVIDIA receipt above predates this retest. This pass exercises Game, WASM, resource ports and deterministic Draw.",
+      "receiptSha256": "efb11e163ce412b7eb9ceddaaebf3e819ba86a2c2aa788073857d0c4921bbea9"
+    },
     "evidenceSHA256": {
       "stationary-ruin-native-cut.tap": "b97d837d96f1f1980d879df53a1897006efa6245fb6d497ea7729a15f47d377e",
       "stationary-ruin-final.tap": "ad1f9910de2e972b50f1b66d2a4ebd58604532f34d85c0c9796e6ed927dc7a2e",

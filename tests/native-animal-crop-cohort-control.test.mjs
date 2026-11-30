@@ -821,9 +821,11 @@ for(const [name,scenario] of [
   ['the ruin packet rejects an earlier finished strike at a different time','prior-forged'],
   ['a stationary wave submits the ruin before any retreat is acquired','prior-no-programs'],
   ['terminal Draw recovery restores the stationary wave after the ruin','prior-no-programs-recover'],
+  ['terminal Draw recovery restores acquired and pending retreats together after the ruin','prior-mixed-programs-recover'],
   ['a stationary wave rejects a missing retreat request in the ruin packet','prior-no-programs-omit'],
 ])test(name,async t=>{
-  const noPrograms=scenario.startsWith('prior-no-programs'),omitPending=scenario==='prior-no-programs-omit';
+  const noPrograms=scenario.startsWith('prior-no-programs'),mixedRecovery=scenario==='prior-mixed-programs-recover',
+    omitPending=scenario==='prior-no-programs-omit';
   const omitStrike=scenario==='omit',recovering=scenario.endsWith('recover'),withheld=scenario==='withheld'||scenario==='prior-no-programs';
   const finishesAtRuin=scenario.startsWith('same-step'),extraClock=scenario==='same-step-clock';
   const priorStrike=scenario.startsWith('prior-'),stationaryStrike=finishesAtRuin||priorStrike;
@@ -837,10 +839,16 @@ for(const [name,scenario] of [
   striker.animation='Weapon_Combo';
   striker.attackDuration=ANIMAL_ACTIONS.animals[striker.species].clips[striker.animation].duration;
   striker.attackRemaining=priorStrike?3.311:finishesAtRuin?3.331:withheld?3.351:striker.attackDuration-.02;
+  if(noPrograms)for(const actor of state.raid.animals.filter(row=>['animal-65','animal-67'].includes(row.id))){
+    // These saved retreats reacquire at startup. Start on their saved suffix
+    // so they finish before the stationary ruin and release both bodies.
+    const [origin,...path]=actor.path.slice(-3);
+    Object.assign(actor,{x:origin.x,z:origin.z,path});
+  }
   const options=savedNativeAuthorityOptions(disk);
   let readyRuin,draw,channel,recoveredFrame,heldFrame,heldTickChecked=false;
   let waitingRetreat,releaseRetreat;
-  const retreatReady=noPrograms?new Promise(resolve=>{releaseRetreat=resolve;}):null;
+  const retreatReady=noPrograms||mixedRecovery?new Promise(resolve=>{releaseRetreat=resolve;}):null;
   const rejectedPacket=omitStrike||extraClock||forgedStrike||omitPending;
   const run=await nativeProductionAuthority(state,{...options,drawCropCohort:true,onPrepare(record){
     if(omitStrike&&record.kind==='center-ruin')record.omitClock='strike-peer';
@@ -855,7 +863,8 @@ for(const [name,scenario] of [
     }
   },onReady(record){
     if((recovering||withheld)&&record.kind==='center-ruin')readyRuin=record;
-    if(noPrograms&&!waitingRetreat&&record.resources.reference?.actorId===69&&record.resources.reference.purpose==='retreat'){
+    const ref=record.resources.reference;
+    if(retreatReady&&!waitingRetreat&&ref?.purpose==='retreat'&&(ref.actorId===69||noPrograms&&ref.actorId===70)){
       waitingRetreat=record;
       return retreatReady;
     }
@@ -967,6 +976,10 @@ for(const [name,scenario] of [
         assert.deepEqual(owners,retained.map(({reference:r})=>[r.kind,r.actorId]).sort((a,b)=>a[1]-b[1]));
         assert.deepEqual(owners.filter(([kind])=>kind===27),stationaryStrike?[]:[[27,68]]);
         assert.equal(owners.some(([kind])=>kind===26),!noPrograms);
+        if(mixedRecovery){
+          assert.deepEqual(owners,[[26,65],[26,67]]);
+          assert.deepEqual(committed.pendingRetreats.map(row=>row.actorId),[69]);
+        }
         channel=new MessageChannel();
         draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
           {intentControl:{port:channel.port2,session:'production-control',recoveryHold:holdId}});
@@ -994,7 +1007,8 @@ for(const [name,scenario] of [
         assert.equal(owners.some(owner=>owner.reference.kind===26),!noPrograms);
         if(noPrograms){
           assert.deepEqual(owners,[]);
-          assert.deepEqual(source.pendingRetreats.map(row=>row.actorId),[65,67,69,70]);
+          assert.deepEqual(source.pendingRetreats.map(row=>row.actorId),[69,70]);
+          assert.deepEqual(departures.filter(row=>row.at<source.end).map(row=>row.actorId).sort(),['animal-65','animal-67']);
           assert(!waitingRetreat.committed);
         }
         assert.deepEqual(centerRuinRetirements(source).filter(owner=>owner.reference.kind===27),[]);
