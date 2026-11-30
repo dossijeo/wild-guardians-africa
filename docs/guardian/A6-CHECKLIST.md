@@ -1543,6 +1543,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   menos de 1 ms, pero la espera de fuente subió de 5,23 a 8,15 s y Route26
   volvió a expirar. No se integró la variante. Los tickets de terreno y del
   rig compiten por la misma cola de admisión.
+  La autoridad confirma ahora los cuatro chunks como una sola publicación
+  mientras la oleada aún no tiene una frontera de mundo adquirida. El
+  productor espera el manifiesto que incluye todo el lote. En NVIDIA el
+  lote llega en la publicación 6, antes en cuatro cortes (6–9), pero las
+  admisiones de terreno aún suman 5,21 s. El primer Route26 sigue pendiente.
   [Controles del relevo](performance/native-multi-animal-finished-strike-20261129.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y

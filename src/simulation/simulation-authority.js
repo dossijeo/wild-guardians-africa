@@ -51,7 +51,7 @@ import {createSpatialGameSession} from '../world/wild-engine/spatial-game-sessio
 import {createSpatialNavigationMovement,SpatialChunkUnavailable} from '../world/wild-engine/spatial-navigation-movement.js';
 import {createEventDrivenTaskPlanner} from '../world/wild-engine/spatial-intent-bridge.js';
 import {captureRaidWaitBindings,restoreRaidWaitBindings} from './raid-wait-handoff.js';
-import {addRaidCorridorChunks,raidEntryChunks,raidResidentDemand} from '../world/raid-entry-residency.js';
+import {addRaidCorridorChunks,raidEntryChunks,raidResidentDemand,MAX_COLD_RAID_CHUNK_BATCH} from '../world/raid-entry-residency.js';
 import {copyNativeCenterPlacement} from '../world/native-center-placement.js';
 import {workerChunkDemand} from '../world/worker-chunk-residency.js';
 import {plantTouchTarget} from './plant-touch-target.js';
@@ -140,12 +140,12 @@ function shelteredCropCheckpointAnimal(state,daytimeRefuge=false){
  return restorable&&subject?.target.id.startsWith('plant-')?animal:null;
 }
 
-export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorkerLifecycle=false,qualifyFarmFlee=false,qualifyAnimalCrop=false,qualifyRaidEncounter=false,recoverEncounterLoss=false,qualifyShieldExpiry=false,qualifyRunningShield=false,nativeBootstrap=null,raidWaitBindings=null,navigationView=null,compactViewAcks=false,compactPausedAcks=false,compactPhysicsPoses=false,checkpointRaidWaitsOnly=false,compactPresentationPaths=false,prepareTransportSnapshots=false,observeWorldMotion=false,captureHistoricalEvents=false,captureHyenaDiagnostics=true,presentationWorkerHeadingSeed=null,restoringPhysics=false,mudPresentation=false,onTerrainChunk=null,onNativeIntentControlError=null,getTerrainManifest=null,prepareNativeTerrainResources=null}={}){
+export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorkerLifecycle=false,qualifyFarmFlee=false,qualifyAnimalCrop=false,qualifyRaidEncounter=false,recoverEncounterLoss=false,qualifyShieldExpiry=false,qualifyRunningShield=false,nativeBootstrap=null,raidWaitBindings=null,navigationView=null,compactViewAcks=false,compactPausedAcks=false,compactPhysicsPoses=false,checkpointRaidWaitsOnly=false,compactPresentationPaths=false,prepareTransportSnapshots=false,observeWorldMotion=false,captureHistoricalEvents=false,captureHyenaDiagnostics=true,presentationWorkerHeadingSeed=null,restoringPhysics=false,mudPresentation=false,retainTerrainHistory=false,onTerrainChunk=null,onNativeIntentControlError=null,getTerrainManifest=null,prepareNativeTerrainResources=null}={}){
   if(onNativeIntentControlError!==null&&typeof onNativeIntentControlError!=='function')throw TypeError('Invalid native intent control error handler');
   if(getTerrainManifest!==null&&typeof getTerrainManifest!=='function')throw TypeError('Invalid native terrain manifest provider');
   if(prepareNativeTerrainResources!==null&&typeof prepareNativeTerrainResources!=='function')throw TypeError('Invalid native terrain preparation');
   if(typeof nativeWorkerLifecycle!=='boolean')throw TypeError('Invalid native worker lifecycle option');
- if(!(module instanceof WebAssembly.Module)||typeof snapshot!=='string'||!Array.isArray(chunkKeys)||new Set(chunkKeys).size!==chunkKeys.length||typeof checkpointRaidWaitsOnly!=='boolean'||typeof compactPresentationPaths!=='boolean'||typeof prepareTransportSnapshots!=='boolean'||typeof observeWorldMotion!=='boolean'||typeof captureHistoricalEvents!=='boolean'||typeof captureHyenaDiagnostics!=='boolean'||typeof mudPresentation!=='boolean'||onTerrainChunk!==null&&typeof onTerrainChunk!=='function')throw TypeError('Invalid simulation authority initialization');
+ if(!(module instanceof WebAssembly.Module)||typeof snapshot!=='string'||!Array.isArray(chunkKeys)||new Set(chunkKeys).size!==chunkKeys.length||typeof checkpointRaidWaitsOnly!=='boolean'||typeof compactPresentationPaths!=='boolean'||typeof prepareTransportSnapshots!=='boolean'||typeof observeWorldMotion!=='boolean'||typeof captureHistoricalEvents!=='boolean'||typeof captureHyenaDiagnostics!=='boolean'||typeof mudPresentation!=='boolean'||typeof retainTerrainHistory!=='boolean'||onTerrainChunk!==null&&typeof onTerrainChunk!=='function')throw TypeError('Invalid simulation authority initialization');
  for(const key of chunkKeys)parseSimulationChunkKey(key);
  const tutorialGuideTracker=createTutorialGuideRevision(),game=(restoringPhysics?deserializeConfirmedState:deserialize)(snapshot),loaded=new Map(),savedWaitBindings=game.workerRaidWaitBindings??null,presentationHeadings=presentationWorkerHeadingSeed===null?null:createPresentationWorkerHeadings(presentationWorkerHeadingSeed,{initialWorkerIds:game.workers.map(worker=>worker.id)});const savedCheckpoint=game.workerNativeAuthorityCheckpoint,savedEncounter=savedCheckpoint?.encounter;delete game.workerRaidWaitBindings;delete game.workerPhysicsCheckpoint;delete game.workerNativeAuthorityCheckpoint;let session,stopTasks,stopWorld,stopEvents,stopSettlements,physics=null,physicsInitializing=false,tutorial=null,closed=false,sequence=0,events=[],settlements=[],trackMicroIncome=false,trackedActor=null,trackMotionPeers=false,trackWorldMotion=observeWorldMotion,stopMotion=null,motionSegments=null,terrainGeneration=0,reportedTerrainGeneration=0;
   let guardianMetadata=null,guardianMetadataFailure=null,guardianTerrainEpoch=null,guardianTerrainManifest=null,activeHistoricalCapture=null;
@@ -644,7 +644,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function setNavigationView(view){if(!view||!Array.isArray(view.bounds)||![view.eye?.x,view.eye?.z,view.target?.x,view.target?.z].every(Number.isFinite))throw TypeError('Invalid navigation view');nav.setActiveBounds(view.bounds);nav.setRaidView(view.eye,view.target);}
   if(navigationView!==null)setNavigationView(navigationView);
   function cropWaveTerrain(){return game.raid?.animals===activeCropWave?liveCropWaveTerrain:[];}
-  function residency(){const required=[...new Set([...raidResidentDemand(game,nav),...workerChunkDemand(game),...cropWaveTerrain()])].sort();return {required,missing:required.filter(key=>!loaded.has(key))};}
+  let coldWaveTerrainPublication=null;
+  function residency(){
+   const wave=cropWaveTerrain();
+   const required=[...new Set([...raidResidentDemand(game,nav),...workerChunkDemand(game),...wave])].sort();
+   const missing=required.filter(key=>!loaded.has(key));
+   const production=missing.length>1&&missing.length<=MAX_COLD_RAID_CHUNK_BATCH&&
+    retainTerrainHistory&&prepareNativeTerrainResources&&wave.some(key=>!loaded.has(key))?nativeProduction?.status():null;
+   const coldWaveBatch=production?.phase==='idle'&&!planner.nativeWorldResourceBoundary();
+   return {required,missing,...(coldWaveBatch?{coldWaveBatch:true}:{})};
+  }
   // Cinematic presentation is not restorable; do not persist its transient pause.
   function settledGateCheckpointPose(gate){
    const pose=gateBindings?.read(gate.id);
@@ -2164,6 +2173,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   const authority={
     prepareNativeStructureCommand,beginNativeStructureCommand,finishNativeStructureCommand,
 
+    confirmColdWaveTerrainPublication(through){
+      if(closed||coldWaveTerrainPublication===null||through!==sequence||through!==coldWaveTerrainPublication.sequence)
+        throw Error('Cold raid terrain publication changed before confirmation');
+      const manifest=getTerrainManifest?.();
+      if(!manifest?.epoch||!Array.isArray(manifest.chunks)||coldWaveTerrainPublication.keys.some(key=>
+        !manifest.chunks.some(({cx,cz,revision})=>`${cx},${cz}`===key&&Number.isSafeInteger(revision)&&revision>0)))
+        throw Error('Cold raid terrain manifest does not contain the confirmed batch');
+      coldWaveTerrainPublication=null;
+      nativeProduction.wake();
+    },
+
     captureHeldCropWave(receipt){
       if(!nativeProduction?.isQuiesced(receipt))return null;
       const group=heldCropWaveGroup();
@@ -2455,6 +2475,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(centerRuinAdvance)throw centerRuinAdvance.failure??Error('Native center ruin owns this advance');
     if(closed)throw Error('Simulation authority is closed');if(nativeProduction?.status().fault)throw Error('Native intent production failed: '+nativeProduction.status().fault);if(physicsInitializing)throw Error('Worker physics is initializing');
     if(!command||command.sequence!==sequence+1)throw Error('Simulation command out of order');
+    if(coldWaveTerrainPublication!==null)throw Error('Cold raid terrain publication is not confirmed');
     if(centerRuinSubmission&&command.kind!=='snapshot')return centerRuinSubmission.presentation.then(()=>authority.execute(command));
     // The committed crop packet includes current peers. A tick could finish
     // one of them before Draw samples this acquisition and invalidate it.
@@ -2872,6 +2893,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       catch(error){rejection=String(error?.message??error);value=false;}
       if(plan){for(const key of plan.addedChunks){if(addResidentChunk(key))commandLoadedChunks.push(key);}value=applyVillageIsolatedPlan(game,nav,plan,{residentChunks:[...loaded.keys()]});if(value!==plan.value||serializeConfirmedState(game)!==plan.snapshot||JSON.stringify(events)!==JSON.stringify(plan.events))throw Error('Village preparation diverged from authority');}
      }
+    }else if(command.kind==='addChunks'){
+     const {keys}=command;
+     if(!Array.isArray(keys)||keys.length<2||keys.length>MAX_COLD_RAID_CHUNK_BATCH||new Set(keys).size!==keys.length)
+      throw TypeError('Invalid cold raid terrain batch');
+     for(const key of keys)parseSimulationChunkKey(key);
+     const resident=residency();
+     if(!resident.coldWaveBatch||keys.length!==resident.missing.length||keys.some((key,index)=>key!==resident.missing[index])){
+      value=false;
+      const result=publishResult();result.deferredTerrainBatch=true;return result;
+     }
+     // All additions precede the next simulation step, at one timestamp. The
+     // terrain publisher commits their manifest before native production wakes.
+     for(const key of keys)addResidentChunk(key);
+     coldWaveTerrainPublication={sequence:command.sequence,keys:keys.slice()};
+     value=true;
     }else if(command.kind==='addChunk'){
      const [cx,cz]=parseSimulationChunkKey(command.key);
      if(loaded.has(command.key))value=false;
@@ -2981,7 +3017,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       result.cropWaveRecoveryCut={version:1,holdId,worldBoundary,remainingSeconds:command.kind==='advance'?command.seconds:0};
       cropLoss.publishedSequence=sequence;
     }
-    if(tutorial)result.tutorialUpdate=tutorial.updateStatus(projectedPaths?JSON.stringify(game):result.liveSnapshot??result.snapshot);if(pendingNativeWorldResources.length){result.nativeWorldResources=pendingNativeWorldResources;pendingNativeWorldResources=[];}hasPublishedSnapshot=true;nativeProduction?.wake();return result;
+    if(tutorial)result.tutorialUpdate=tutorial.updateStatus(projectedPaths?JSON.stringify(game):result.liveSnapshot??result.snapshot);if(pendingNativeWorldResources.length){result.nativeWorldResources=pendingNativeWorldResources;pendingNativeWorldResources=[];}hasPublishedSnapshot=true;if(coldWaveTerrainPublication===null)nativeProduction?.wake();return result;
     }
    },
    publishResidentTerrainForQa(publish){if(closed||typeof publish!=='function')throw TypeError('Invalid terrain bootstrap');const selected=session.core.currentChunk();try{for(const key of loaded.keys()){const [x,z]=parseSimulationChunkKey(key);if(session.core.selectChunk(x,z)<0)throw Error('Resident native chunk disappeared: '+key);publish(withMud(session.core.chunkPayload()),game.elapsed);}}finally{if(selected&&session.core.selectChunk(selected.cx,selected.cz)<0)throw Error('Could not restore selected native chunk');}},

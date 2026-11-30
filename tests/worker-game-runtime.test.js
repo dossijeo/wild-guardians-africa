@@ -101,6 +101,40 @@ test('a deferred chunk publishes its route source and retries before later chunk
  }finally{runtime.dispose();}
 });
 
+for(const acquired of [true,false])test(`cold raid demand ${acquired?'publishes one batch':'returns to ordered singleton requests'}`,async()=>{
+ const keys=['-1,0','-1,1','-1,2','0,3'],sent=[],published=[];
+ const client={ready:Promise.resolve(),submit(command){
+  let complete;
+  const result=new Promise(resolve=>{complete=resolve;});
+  sent.push({command,complete});return {accepted:true,result};
+ },dispose(){}},world={createConfirmedReceiver(){return {
+  accept(message){assert.equal(message.deferredTerrainBatch,undefined);published.push(message.sequence);return {accepted:true};},
+  status(){return {sequence:published.at(-1)??0,lastElapsed:0};}
+ };}};
+ const runtime=createWorkerGameRuntime({client,world,session:'wave',startupSuspended:true});
+ async function complete(index,missing,extra={}){
+  sent[index].complete({sequence:index+1,residency:{missing,...(missing.length>1?{coldWaveBatch:true}:{})},...extra});await flush();
+ }
+ try{
+  const started=runtime.start();await flush();await complete(0,keys);await started;
+  assert.deepEqual(sent[1].command,{kind:'addChunks',keys});
+  await assert.rejects(runtime.submit({kind:'addChunks',keys}),/Invalid external/);
+  const pause=runtime.submit({kind:'pause',reason:'menu'});
+  if(acquired)await complete(1,[],{value:true});
+  else{
+   await complete(1,keys,{value:false,deferredTerrainBatch:true});
+   for(const [index,key] of keys.entries()){
+    assert.deepEqual(sent[index+2].command,{kind:'addChunk',key});
+    await complete(index+2,keys.slice(index+1),{value:true});
+   }
+  }
+  const next=acquired?2:keys.length+2;
+  assert.equal(sent[next].command.kind,'pause');await complete(next,[]);await pause;
+  assert.equal(runtime.status().pendingChunks,0);assert.equal(runtime.status().fault,null);
+  assert.deepEqual(published,Array.from({length:next+1},(_,index)=>index+1));
+ }finally{runtime.dispose();}
+});
+
 test('a held structure can use the FIFO while a demanded chunk and its remaining step wait',async()=>{
  let time=0,wake,sequence=0,canLoad=true;
  const sent=[],client={ready:Promise.resolve(),submit(command){

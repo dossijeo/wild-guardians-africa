@@ -104,6 +104,42 @@ test('an incomplete live crop wave publishes no partial native census',async()=>
   }finally{await run.close();}
 });
 
+test('the cold wave publishes all demanded chunks before its route uses their manifest',async()=>{
+ const state=liveWave();for(const plant of state.plants)plant.alive=false;
+ const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false},staged=[];
+ let manifest={epoch:'wave-terrain',chunks:[]},routeSource,hold;
+ const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,
+  qualifyAnimalCrop:true,drawCropCohort:true,retainTerrainHistory:true,getTerrainManifest:()=>manifest,
+  prepareNativeTerrainResources(){throw Error('Cold residency unexpectedly needs a native world mutation');},
+  onTerrainChunk({cx,cz},at){staged.push({cx,cz,revision:1,at});},
+  onReady(record,options){routeSource={minSequence:options.minSequence,manifest:options.terrainManifest};return new Promise(resolve=>{hold=resolve;});}});
+ try{
+  const waiting=await run.command(step);
+  for(const key of waiting.residency.missing)await run.command({kind:'addChunk',key});
+  const born=await run.command(step),keys=born.residency.missing;
+  assert.equal(born.residency.coldWaveBatch,true);
+  assert.deepEqual(keys,['-1,0','-1,1','-1,2','0,3']);
+  const prefix=staged.slice();
+  const stale=await run.command({kind:'addChunks',keys:keys.slice(0,-1)});
+  assert.equal(stale.deferredTerrainBatch,true);assert.deepEqual(staged,prefix);
+  manifest={...manifest,chunks:prefix.map(({cx,cz,revision})=>({cx,cz,revision}))};
+  const batch=await run.command({kind:'addChunks',keys});
+  const additions=staged.slice(prefix.length);
+  assert.deepEqual(additions.map(({cx,cz})=>`${cx},${cz}`),keys);
+  assert(additions.every(({at})=>at===born.elapsed));
+  assert.deepEqual(batch.residency.missing,[]);assert.equal(batch.value,true);
+  assert.equal(batch.elapsed,born.elapsed);assert.deepEqual(JSON.parse(batch.snapshot).raid,JSON.parse(born.snapshot).raid);
+  await run.present();assert.deepEqual(run.records,[]);
+  assert.throws(()=>run.authority.confirmColdWaveTerrainPublication(batch.sequence),/manifest does not contain/);
+  manifest={...manifest,chunks:staged.map(({cx,cz,revision})=>({cx,cz,revision}))};
+  run.authority.confirmColdWaveTerrainPublication(batch.sequence);
+  assert.throws(()=>run.authority.confirmColdWaveTerrainPublication(batch.sequence),/changed before confirmation/);
+  await untilProduction(run,()=>hold);
+  assert.deepEqual(routeSource,{minSequence:batch.sequence,manifest});
+  assert.equal(run.records[0].committed,false);assert.deepEqual(run.faults,[]);
+ }finally{hold?.();await run.close();}
+});
+
 test('a native wave shares the surviving center without sharing bodies or attack sites',async t=>{
   const state=liveWave();
   for(const plant of state.plants)plant.alive=false;

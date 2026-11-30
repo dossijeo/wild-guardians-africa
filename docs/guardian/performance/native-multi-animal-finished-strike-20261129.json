@@ -2189,6 +2189,19 @@
         "birth-453-paired-locomotion.tap": "66e9cf6c4cdb9be1b5856e7dafcd6907eb16807eec23294ff057cee5326519a9"
       }
     },
+    "singleColdTerrainPublication": {
+      "scope": "Same four authority-demanded chunks and 453 HP fixture. Stage all revisions at the same simulation time with no acquired native world. Start route production only after terrain history commits the complete manifest.",
+      "keys": ["-1,0", "-1,1", "-1,2", "0,3"],
+      "baseline": {"publications": [6,7,8,9], "sourceWaitMs": 5594.9, "graphicalAdmissionMs": [757.2,1359,1356.9,1362.7], "go": false},
+      "batched": {"publications": [6], "sourceWaitMs": 5427.8, "biomeSlotWaitMs": 1.3, "graphicalAdmissionMs": 5214.4, "go": false},
+      "deterministic": {"focusedPasses": 4, "regressionPasses": 119, "failed": 0, "rejectsBeforeManifestCommit": true, "staleBatchFallsBackToOrderedChunks": true},
+      "evidenceSHA256": {
+        "birth-453-terrain-batch-base.json": "3f61884c06fd32aa0208497594df9b666407eac33fad61016a36aade302303dd",
+        "birth-453-terrain-batch-candidate.json": "25ada5b2e3dff041e6e8112cccc40831e87c018da410fd122395434032d81b94",
+        "cold-wave-batch-focus.tap": "2e35298aea98d3d87ef90c474dde95c958ce6698d1a92c09d34ec47cad0c995b",
+        "cold-wave-batch-impact.tap": "6eb87463e9987616a0ca89b38dea011ed972834d468fa76b2afb6e77be05b6c7"
+      }
+    },
     "evidenceSHA256": {
       "birth-453-terrain-baseline-nvidia.json": "a86c483c1cf0e4f73818a9881983a48e922a4dd4b43369ec9aa085a1b739150e",
       "birth-453-terrain-bootstrap-nvidia.json": "7c4d0e52d8a72d4097aad98957b9e4faae6ec38c65523525b78ff900f8a61f5d"

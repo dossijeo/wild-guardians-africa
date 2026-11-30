@@ -1,4 +1,6 @@
 // Finite sparse residency demand; never fills the expanded active rectangle.
+export const MAX_COLD_RAID_CHUNK_BATCH=16;
+
 export function raidEntryChunks(entry, radii) {
   const keys = new Set();
   if (!entry) return keys;

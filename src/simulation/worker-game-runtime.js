@@ -1,6 +1,7 @@
 import {copyPublication} from './confirmed-snapshot-handoff.js';
 import {validateTutorialUpdateStatus} from '../tutorial/update-status.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
+import {MAX_COLD_RAID_CHUNK_BATCH} from '../world/raid-entry-residency.js';
 // Coordinates one authoritative Worker with a presentation-only WorldScene.
 // Its timer is independent of rendering; it never advances the game locally.
 export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,nightFastForward=true,captureClockSegments=false,maxCommands=128,controlReserve=8,maxBatchSteps=1,batchWindowSteps=1,diagnostics=false,startupCommand=null,startupSuspended=false,now=()=>performance.now(),schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id),onError=()=>{},onConfirmedEvents=null,onConfirmedState=null,onPresentationError=onError,canDispatch=()=>true,canDispatchChunks=()=>true,acceptNativeRecoveryCut=null}){
@@ -18,6 +19,10 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
  function addDemands(result,placementRegions=[]){
   const missing=result.residency?.missing;if(!Array.isArray(missing))throw TypeError('Missing authority residency');
   const add=[];for(const key of [...placementRegions,...missing]){if(typeof key!=='string'||!/^(-?\d+),(-?\d+)$/.test(key))throw TypeError('Invalid authority residency');if(!pendingChunks.has(key)){pendingChunks.add(key);add.push({kind:'chunk',key});}}
+  if(result.residency.coldWaveBatch===true&&!placementRegions.length&&add.length===missing.length&&
+     add.length>1&&add.length<=MAX_COLD_RAID_CHUNK_BATCH){
+   queue.unshift({kind:'chunks',keys:add.map(({key})=>key)});return;
+  }
   queue.unshift(...add);
  }
  function pump(){
@@ -25,7 +30,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
   // An earlier residency request also holds clock steps that depend on it.
   // Foreground commands can finish the proposal that is delaying the request.
   const waitingPlacement=item=>item.placementTerrainRetry==='owner'||!!item.placementRegions;
-  const needsTerrain=item=>item.kind==='chunk'||waitingPlacement(item);
+  const needsTerrain=item=>item.kind==='chunk'||item.kind==='chunks'||waitingPlacement(item);
   let index=0;
   if(needsTerrain(queue[0])&&!canDispatchChunks()){
    const preservePlacementOrder=queue.some(waitingPlacement);
@@ -33,7 +38,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
      (!preservePlacementOrder||item.nativeTerrainOwner));
   }
   if(index<0)return;
-  const item=queue[index];if(item.kind==='barrier'){queue.splice(index,1);item.resolve();return;}const planned=item.kind==='steps'?Math.min(item.count,maxBatchSteps):0,command=item.kind==='steps'?{kind:'advance',seconds:item.seconds??stepSeconds,nightFastForward:item.fast,...(captureClockSegments?{captureClockSegments:true}:{}),...(planned>1?{steps:planned}:{})}:item.kind==='chunk'?{kind:'addChunk',key:item.key}:item.command;
+  const item=queue[index];if(item.kind==='barrier'){queue.splice(index,1);item.resolve();return;}const planned=item.kind==='steps'?Math.min(item.count,maxBatchSteps):0,command=item.kind==='steps'?{kind:'advance',seconds:item.seconds??stepSeconds,nightFastForward:item.fast,...(captureClockSegments?{captureClockSegments:true}:{}),...(planned>1?{steps:planned}:{})}:item.kind==='chunk'?{kind:'addChunk',key:item.key}:item.kind==='chunks'?{kind:'addChunks',keys:item.keys}:item.command;
   if(!item.cropRecoverySnapshot&&!canDispatch(command))return;
   if(item.kind==='steps'){item.count-=planned;if(!item.count)queue.splice(index,1);}else queue.splice(index,1);
   let request;try{request=client.submit(command);if(!request.accepted)throw Error('Worker command not admitted: '+request.reason);busy=true;activeItem=item;activeSteps=planned;}
@@ -72,6 +77,13 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
      throw Error('Invalid deferred terrain demand');
     delete result.deferredTerrainChunk;
    }
+   const deferredBatch=result.deferredTerrainBatch;
+   if(deferredBatch!==undefined){
+    if(item.kind!=='chunks'||deferredBatch!==true||result.value!==false||result.unchanged===true)
+     throw Error('Invalid deferred terrain batch');
+    delete result.deferredTerrainBatch;
+   }else if(item.kind==='chunks'&&(result.value!==true||result.unchanged===true||
+      item.keys.some(key=>result.residency?.missing?.includes(key))))throw Error('Incomplete terrain batch');
    const pendingRuin=result.pendingRuinRecoveryCut!==undefined;
    const cut=pendingRuin?result.pendingRuinRecoveryCut:result.encounterRecoveryCut,motion=result.centerMotionPublication;
    const cropWaveCut=result.cropWaveRecoveryCut;
@@ -141,8 +153,10 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    if(diagnostics&&!placementDeferred){const label=command.kind==='tutorialCommand'?`${command.kind}:${command.action}`:command.kind;completedKinds[label]=(completedKinds[label]??0)+1;if(result.diagnostics?.kind==='castAttack')lastAttackDiagnostic=result.diagnostics;}
    confirmed=publication;if(onConfirmedState)try{onConfirmedState(result.sequence);}catch(error){try{onPresentationError(error instanceof Error?error:Error(String(error)));}catch{}}if(onConfirmedEvents&&result.events?.length)try{onConfirmedEvents(result.events);}catch(error){try{onPresentationError(error instanceof Error?error:Error(String(error)));}catch{}}
    if(item.kind==='chunk'&&deferredChunk===undefined)pendingChunks.delete(item.key);
+   if(item.kind==='chunks'&&!deferredBatch)for(const key of item.keys)pendingChunks.delete(key);
    addDemands(result,placementRegions);
    if(deferredChunk!==undefined)queue.unshift(item);
+   if(deferredBatch)queue.unshift(...item.keys.map(key=>({kind:'chunk',key})));
    if(item.kind==='command'&&!placementDeferred)item.resolve(result);busy=false;activeItem=null;activeSteps=0;if(quiet&&!queue.some(queued=>queued.kind==='command')&&!pendingChunks.size)pausedQuiescent=true;pump();
   }).catch(error=>{busy=false;if(item.kind==='command')item.reject(error);activeItem=null;fail(error);});
  }
@@ -155,7 +169,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
  }
  function submit(command,{backgroundView=false,presentationInput=undefined,nativeTerrainOwner=false}={}){
   if(!running||closed||fault)return Promise.reject(fault??Error('Worker runtime is not running'));
-  if(!command||typeof command!=='object'||Array.isArray(command)||['advance','addChunk'].includes(command.kind))return Promise.reject(TypeError('Invalid external worker runtime command'));
+  if(!command||typeof command!=='object'||Array.isArray(command)||['advance','addChunk','addChunks'].includes(command.kind))return Promise.reject(TypeError('Invalid external worker runtime command'));
   if(typeof nativeTerrainOwner!=='boolean')return Promise.reject(TypeError('Invalid native terrain owner claim'));
   if(backgroundView&&command.kind!=='setNavigationView')return Promise.reject(TypeError('Invalid background view'));
   if(presentationInput!==undefined&&(!Number.isSafeInteger(presentationInput)||presentationInput<1||backgroundView))return Promise.reject(TypeError('Invalid presentation input'));
