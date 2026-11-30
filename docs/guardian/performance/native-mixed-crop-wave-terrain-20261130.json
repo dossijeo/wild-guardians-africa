@@ -658,7 +658,18 @@
         "sameExports": {"standalone": 944, "pthread": 965},
         "productWebGpuBuild": "passed", "focusedPassed": 9, "focusedFailed": 0,
         "standaloneRegressionFailsWithBaseWasm": true,
+        "broaderRegression": {"passed": 83, "failed": 1, "skipped": 0, "tapSha256": "15378ab816919975981254ec3c4db951c02bfd0e9bf3e98c145daba3bf1276b2",
+          "isolatedBaseTapSha256": "09f5b221918781c79be0c3b57e78cb4ab33b1bc583ed07b3c84117a7a4a92cb8",
+          "isolatedCandidateTapSha256": "6773bf4d73aa99cc9319027f16d6331536e86e073df503511e7d9becd2902603"},
         "preexistingCase": "The center hitter retires with its unused strike and the ruin omits only completed peers. The isolated baseline and candidate both observe gone where the test expects retreating."
+      },
+      "stationaryDeviceLossBaseline": {
+        "revision": "e8224e85a5248a67ad16841b26dc3972163d877f",
+        "scope": "Game, WASM and deterministic Draw from the day 35 intermission checkpoint. Explicit terminal device loss while the rhino is waiting for terrain before its first route.",
+        "heldAt": 3738.91999999769, "actor": 5393, "body": 1, "phase": 0,
+        "missingRegions": ["-1,-1","-1,1"], "publicSaveAvailable": true,
+        "terminalCallbacksSettled": true, "phaseAfterQuiesce": "suspended", "recoveryOffer": null,
+        "receiptSha256": "40d6d4e764ec20730476b58c04eb780423d57715d60db3f47c43914d4c2681c3"
       },
       "remaining": "Device loss during the stationary wait, the full two-wave physical runs and cadence still need qualification."
     },
