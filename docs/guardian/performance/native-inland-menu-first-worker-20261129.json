@@ -630,6 +630,58 @@
       "receipt": "gran-rio-immediate-strike-cut-nvidia.json",
       "evidenceSHA256": "9fcbee53432d0a33c8cea024ace1d48108dc56a810a9fe4b0a8849fc2b61e641"
     },
+    "firstNightImmediateRepeat": {
+      "runtimeRevision": "84e840c87e25b237d0000a131785c0f116b33240",
+      "scope": "NVIDIA Turing from the same ordinary Gran Rio selector with immediate paid hiring. Frame, causal clock and producer readiness probes are enabled. The product code is unchanged between the two tested revisions.",
+      "firstHireAt": 7.299999999999924,
+      "firstWaterAt": 54.80000000000191,
+      "strikeFrames": [1238, 1246],
+      "strikesAtZeroAge": true,
+      "strikeHitTimes": [410.0018161888452, 423.05181618883336],
+      "centerFinalHp": 560,
+      "afterSecondStrike": {
+        "firstOrdinaryFrame": 1247,
+        "appliedPublicationBeforeRecording": 7931,
+        "recordedElapsed": 418.8018161888372,
+        "causalFloor": 418.5018161888375,
+        "wallDerivedElapsedAtFirstVeto": 407.45341525563833,
+        "resourcesWereReady": true,
+        "vetoFromStrikeSubmitMs": 557.06,
+        "revocationFromStrikeSubmitMs": 4246.155,
+        "ordinaryFrameSubmitted": false
+      },
+      "raidEndedAt": 435.3418161888222,
+      "animalAbsence": {"frame": 1264, "elapsed": 436.14181618882236},
+      "dawnElapsed": 599.9999999999613,
+      "drainFrame": 1371,
+      "visualRecoveries": 0,
+      "evidenceSHA256": {
+        "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-strike-cut-84e840-20261130-extended.json": "cf49f0cc7efca19c0e55435c22917a7be7e3fb70c9b70879de0f7250d36fe2ac",
+        "immediate-hiring-strike-cut-84e840-analysis.json": "4fe833442b6332aec33559efbaa79821b468e65df535f0dc121463b95839ca93",
+        "extract-gran-rio-selector-strike-cut.mjs": "cc47b57263b80e02d3f971e43b41dae092b1ca914ac57ea719ab1d0bf007c9fb"
+      }
+    },
+    "checkpointPressureControl": {
+      "scope": "Production visual stream and recovery journal with the failed run's exact sequence numbers, receipt window and unapplied checkpoint. Synthetic snapshots and no graphics.",
+      "base": 7866,
+      "candidate": 7931,
+      "applied": 7924,
+      "received": 7956,
+      "through": 7993,
+      "entries": 127,
+      "blockedBeforeSaturation": true,
+      "ordinaryAcknowledgements7925Through7930ReleasedAdmission": false,
+      "checkpointAcknowledgement7931ReleasedAdmission": true,
+      "remainingEntries": 62,
+      "streamAndJournalRegression": {"passed": 78, "failed": 0, "skipped": 0, "tapSHA256": "13f2b7ce339ecc21e3b781a9075f6f67374e4b1369713f16c4ee11a0b16b6bab"},
+      "failedRunSecondStrikeExecutionEnd": 422.093483013209,
+      "failedRunAuthorityStoppedAt": 421.0518161888352,
+      "remaining": "This reproduces the authority's admission stop. The failed NVIDIA run lacks ordinary-frame transport markers, so the cause of the producer's earlier stop still needs direct evidence or a controlled integrated reproduction.",
+      "evidenceSHA256": {
+        "replay-gran-rio-checkpoint-pressure.mjs": "762d2a893fcb3d5da5deb4d76e460c973fba18ae6154a62de040fb34281aa533",
+        "gran-rio-checkpoint-pressure-84e840.json": "2d5c6d8b44662eb128fdf7eee470adb2551a08e1f890bc59a5d7147b90c735bc"
+      }
+    },
     "evidenceSHA256": {
       "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-first-water.json": "a68e17ba70c8f41cd3c238a0e38ad14e2a4c6e97562f78e3f7a7d343d362a2e9",
       "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-run-config.json": "27a5e43f5e77656830cfc0e4471d956c54b3811292cead669d5ac5f621b40439",
