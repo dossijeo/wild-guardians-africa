@@ -2932,13 +2932,19 @@ test('terminal Draw replacement keeps the unassigned bodies of a live center wav
 
 async function assertCenterWaveRecovery(t,disk){
   const saved=deserialize(disk),actors=saved.workerNativeAuthorityCheckpoint.cropWave.actors;
+  const blockedActorId='animal-65';
+  assert.equal(actors.find(row=>row.id===blockedActorId)?.mode,'retreat');
+  const expectedAcquisitions=actors.filter(row=>row.id!==blockedActorId).map(row=>Number(row.id.slice(7))).sort((a,b)=>a-b);
   const run=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(disk),drawCropCohort:true});
   const channel=new MessageChannel();
   let draw;
   const advance=()=>withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
   try{
-    await untilProduction(run,()=>new Set(run.records.filter(row=>row.committed)
-      .map(row=>row.cropBinding.reference.actorId)).size===actors.length);
+    const committed=()=>new Set(run.records.filter(row=>row.committed).map(row=>row.cropBinding.reference.actorId));
+    await untilProduction(run,()=>{
+      const acquired=committed();
+      return expectedAcquisitions.every(actorId=>acquired.has(actorId));
+    });
     await advance();
     await run.present();
     const frozen=run.snapshot(),oldFrame=run.host.inspect().nativeRouteFrame;
@@ -2954,9 +2960,15 @@ async function assertCenterWaveRecovery(t,disk){
       {intentControl:{port:channel.port2,session:'production-control',recoveryHold:30}});
     const {recoveredWorkerRoute}=await run.authority.attachHeldWorkerRoute(channel.port1,'production-control',30,hold,route);
     const {members,cropWave,worldBoundary}=recoveredWorkerRoute;
-    assert.deepEqual(cropWave.pending,[]);assert.deepEqual(cropWave.finished,[]);
+    const blockedActor=active.find(row=>row.id===blockedActorId);
+    const blockedId=Number(blockedActorId.slice(7));
+    assert.deepEqual(cropWave.pending.map(row=>[row.actorId,row.purpose]),[[blockedId,'retreat']]);
+    assert.deepEqual(cropWave.finished,[]);
+    const {x,z,yaw,phase}=cropWave.pending[0];
+    assert.deepEqual([x,z,yaw,phase],[blockedActor.x,blockedActor.z,blockedActor.heading,blockedActor.motionPhase]);
+    assert(!oldFrame.bindings.some(row=>row.nativeAnimalCrop?.actorId===blockedId));
     assert.equal(cropWave.at,frozen.elapsed);
-    assert.equal(members.length,active.length);
+    assert.deepEqual(members.map(row=>row.execution.actorId).sort((a,b)=>a-b),expectedAcquisitions);
     for(const {execution} of members){
       const {actorId,x,z,yaw,phase,binding}=execution;
       const animal=active.find(row=>row.id==='animal-'+actorId);
@@ -2987,7 +2999,7 @@ async function assertCenterWaveRecovery(t,disk){
     assert.equal(continuation()?.acquiredReference.bodyId,binding.reference.bodyId);
     assert.deepEqual(run.faults,[]);assert.deepEqual(draw.errors,[]);
     t.diagnostic(JSON.stringify({centerRecovery:{elapsed:frozen.elapsed,world:worldBoundary.ticket,
-      members:witness.members.length,hitId,hitAt:hits[0].simulationTime}}));
+      members:witness.members.length,pendingRetreat:blockedActorId,hitId,hitAt:hits[0].simulationTime}}));
   }finally{
     try{await run.close();}finally{draw?.client.dispose();await draw?.host.dispose();channel.port1.close();channel.port2.close();}
   }
