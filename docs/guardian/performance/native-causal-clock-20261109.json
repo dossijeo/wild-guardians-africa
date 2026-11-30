@@ -803,11 +803,33 @@
     "policy": "Explicit pause or resume commits at the last executed native time with its existing rate. An incomplete cohort still obeys the native clock guard.",
     "regressionPassed": 27,
     "productionWebGpuBuild": true,
+    "nvidia": {
+      "revision": "f56e6f773",
+      "scope": "Desierto two-gate save, original scene and worker, WebGPU build profile selected by Vite, NVIDIA Turing in Edge. The harness supplies fixed wall-clock steps and issues the Hosted menu and visibility commands.",
+      "worker": "worker-900011",
+      "workerPosition": [-14, 5.7],
+      "ticket": 6,
+      "pauseAt": 10.44999999999999,
+      "gateOpenings": [0.08333333333333157, 0],
+      "pausedFrame": 44,
+      "visibilityHoldFrame": 53,
+      "resumedFrame": 55,
+      "directClockSequenceDuringBothHolds": 34,
+      "resumeClockSequence": 35,
+      "drawAgeThroughout": 0.04999999701976776,
+      "deliveryAt": 31.000000000000085,
+      "deliveries": 1,
+      "drainObserved": true,
+      "errors": [],
+      "httpErrors": []
+    },
     "evidenceSHA256": {
       "task14-menu-pause-before.tap": "3f35817e3af045ea4267f5c17bb9a0bed0f4b1cce053f05bbeba5d5daded6509",
       "task14-menu-pause-regression.tap": "40ee6b9bf48e29e7f473bca52afb8ebe38f942baa3c1c1136776000636b807ed",
       "task14-menu-pause-final.tap": "3cf479af55b636218ddce26b373a442614988902d4ee51369e595d93c5c1edc9",
-      "task14-menu-pause-build.log": "442d10f9974430a5d2ad70e049a85302aa13ffb722a25468fe958fd9dcb9ff70"
+      "task14-menu-pause-build.log": "442d10f9974430a5d2ad70e049a85302aa13ffb722a25468fe958fd9dcb9ff70",
+      "native-desert-task14-two-gates-menu-pause-20261130-extended.json": "ee7ace550041302dc1e733a1d40fc5dbf9c240ab0de33c8ae41f6fab66fa78a2",
+      "probe-desert-task14-menu-pause.mjs": "92ad1710c20ac1aec2f5578946f84847b9ae85005a791c1786625548ce4bfc69"
     },
     "reference": "https://github.com/godotengine/godot/blob/4.4-stable/scene/main/scene_tree.cpp#L905-L921"
   }

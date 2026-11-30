@@ -802,7 +802,19 @@
         "ready": false,
         "timeoutAfterMs": 10004.890
       },
-      "remaining": "The run reached the correct source publication. Draw had admitted the last ordinary frame and vetoed its first presentation by the causal clock. No center-ruin READY, GO, validated defeat or final drain. The trace does not isolate the awaiting call inside Surface preparation."
+      "remaining": "The run reached the correct source publication. Draw had admitted the last ordinary frame and vetoed its first presentation by the causal clock. No center-ruin READY, GO, validated defeat or final drain. The trace does not isolate the awaiting call inside Surface preparation.",
+      "deterministicControl": {
+        "scope": "Gran Rio public save with the center collapsing and Rhino Retreat already in progress. Game, WASM, production ports and Host use a deterministic GPU queue. The test prepares the exact typed ruin at its ordinary simulation boundary and holds only Draw wall time after the restored Retreat first presents.",
+        "activeFrame": 1,
+        "pendingFrame": 2,
+        "pendingFrameSubmittedWhileClockLagged": false,
+        "ruinReadyWhileClockLagged": false,
+        "advancingDrawWallTimeAllowsSameRuin": true,
+        "ruinTicket": 3,
+        "ruinTime": 2765.055705584695,
+        "controlSourceSha256": "574b6b9d3f5a5488b0299d3f6dab740fe857ed92e4220d73a873e4ea22e86a2f",
+        "controlLogSha256": "0b9bfba45ea355ffbdd324bac71a6eb170802f14461a8ced3b9a3d2cb3adb7a7"
+      }
     },
     "evidenceSHA256": {
       "native-gran-rio-menu-712-paid-millet-campaign-immediate-five-nights-84da9-20261130-extended.json": "83f7d19f6624ff5ee1a2914dd5f439f8b658b0d7a3e3bf9c9cf6fa632302998b",
