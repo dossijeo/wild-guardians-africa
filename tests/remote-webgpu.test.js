@@ -2357,6 +2357,37 @@ test('private VFX upload cannot cross an unclassified queued encoder submission'
   assert.equal(f.host.inspect().failed,false);
 });
 
+for(const foreign of [false,true])test(`private atlas mipmaps ${foreign?'reject a mixed submission':'submit before their unrelated world suffix'}`,async()=>{
+  const f=await storageFixture('storage'),queue=f.client.device.queue,record=textureCopies(f);
+  try{
+    const shown=f.render();await flush();await f.host.idle();f.host.present();await shown;
+    queue.writeBuffer(f.storage,0,new Uint32Array([31]));
+    const atlas=f.client.device.createTexture({size:[2,2],mipLevelCount:2,format:'rgba8unorm',usage:23});
+    const unrelated=foreign?f.client.device.createTexture({size:[2,2],mipLevelCount:2,format:'rgba8unorm',usage:23}):null;
+    queue.writeTexture({texture:atlas},new Uint8Array(16).fill(27),{bytesPerRow:8},[2,2]);
+    const encodeMips=texture=>f.client.withTexturePreparation(texture,'mipmaps',()=>{
+      const encoder=f.client.device.createCommandEncoder(),pass=encoder.beginRenderPass({colorAttachments:[{
+        view:texture.createView({baseMipLevel:1,mipLevelCount:1}),loadOp:'clear',storeOp:'store'
+      }]});
+      pass.setPipeline(f.pipeline);pass.draw(4,1,0,0);pass.end();return encoder.finish();
+    });
+    queue.submit([encodeMips(atlas),...(unrelated?[encodeMips(unrelated)]:[])]);
+    await assert.rejects(queue.onResourceSubmissionOrdered(),/uncommitted published/);
+    const submitCount=f.gpu.submitted.length;
+    const firstPrivateCall=f.gpu.calls.length;
+    if(foreign)await assert.rejects(queue.onPrivateTextureSubmissionOrdered(atlas),/independent unpublished/);
+    else await queue.onPrivateTextureSubmissionOrdered(atlas);
+    assert.equal(f.gpu.submitted.length,submitCount+(foreign?0:1));
+    if(!foreign)assert.deepEqual(f.gpu.calls.slice(firstPrivateCall).filter(([name])=>name==='writeTexture'||name==='submit').map(([name])=>name),
+      ['writeTexture','submit']);
+    assert.equal(record.textures[0].levels[0][0],foreign?0:27);
+    assert.equal(new Uint32Array(f.gpu.buffers[1].data.buffer)[0],1);
+    await assert.rejects(queue.onResourceSubmissionOrdered(),/uncommitted published/);
+    await assert.rejects(queue.onSubmittedWorkDone(),/uncommitted/);
+    assert.equal(f.host.inspect().failed,false);
+  }finally{f.client.dispose();await f.host.dispose();}
+});
+
 for(const ending of ['present','end-frame-production'])for(const kind of ['uniform','texture','external image'])test(`deferred retirement protects an unrelated unowned ${kind} through ${ending}`,async t=>{
  const f=await nativePreparationFixture(),queue=f.client.device.queue;
  const completions=[],errors=[],physicalFence=f.gpu.device.queue.onSubmittedWorkDone;

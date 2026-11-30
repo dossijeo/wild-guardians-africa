@@ -658,6 +658,18 @@
         "logSha256": "7241c0c06eb3d3efbfa12dbfea8df5bb3c8f21c43f50309f8d5fc171667e479e",
         "saveSha256": "a10625cdd4639cb0fcc8a9e39fbdf997bd0daad91d758d281121e5a83fa263f4"
       },
+      "farAtlasDuringRetainedFrame": {
+        "scope": "The live Savanna handoff qualification delays the camera hint until the next animal has entered its genuine wait. The previous retreat's scene can be superseded while the far-atlas owner loads day and night images.",
+        "baseline": {"at":3712.449999997767,"retainedOperations":74,"texture":"Texture:11725","usage":23,
+          "suffix":["copyExternalImageToTexture","mipmaps"],"privateAtFailure":true,
+          "globalOrderRejected":true,"retirementBlockedByVerifiedMipSubmission":true,
+          "receiptSha256":"3d80e264536eda610e6446669fad290c3343815b9cfef348eafa26a0e44427fb"},
+        "candidate": {"adapter":"NVIDIA Turing","copyThenMipPasses":[10,10],"unrelatedOperationsRetained":[74,81],
+          "previousAnimalDeparted":5378,"nextAnimalWaitingAt":[-19.2,-16],
+          "cutSha256":"05cabcd699c960d51e92fe2a54e54ee67be91397d87b770091c5fab66891160f"},
+        "tests": {"focusedBaselineFailedPositive":true,"mixedBatchRejected":true,"relatedPassed":293,
+          "sha256":"0d5100d6d5dd999dfcfd0de70ff781f7513ea7a6a1618d168c974e656607c318"}
+      },
       "day35Waiting": {
         "scope": "CPU with Game, WASM, ordered terrain publication and deterministic Draw. The checkpoint restores the empty registry between waves and the exterior birth uses the west entrance.",
         "birth": {"actor": 5393, "body": 1, "event": 9827, "x": -19.2, "z": -16, "phase": 0, "quota": 7},

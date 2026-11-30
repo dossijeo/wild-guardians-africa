@@ -1254,25 +1254,38 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       return dependencies.get(target) === entry; // drawCommandsCurrent also validates the filter's commands.
     });
   }
-  // A fresh VFX texture is not visible until its owner publishes the material.
-  // Only independent, standalone pixel writes can cross a staged frame here.
+  function privateUploadMipmapBatch(op,key,entry) {
+    return !entry.frameOwned&&op.args[0].length>0&&op.args[0].every(buffer=>{
+      const scope=buffer.texturePreparation;
+      return scope?.operation==='mipmaps'&&scope.texture?.[REF]===key&&
+        snapshotResources(references(buffer.__remoteCommands)).get(key)===entry;
+    });
+  }
+  // A fresh texture stays private until its owner publishes the material.
+  // Keep its uploads and certified mip passes in order while unrelated work waits.
   async function orderPrivateTextureUpload(key) {
     const entry = privateTexture(key);
     if (!entry) return false;
     if (!stagedOperations.length) return entry.pixelUploadSubmitted === true;
     const uploads = [], retained = [];
+    let pixelsOrdered = entry.pixelUploadSubmitted === true;
     for (const [i, op] of stagedOperations.entries()) {
       const target = op.method === 'writeTexture' ? op.args[0].texture :
         op.method === 'copyExternalImageToTexture' ? op.args[1].texture : null;
       if (target?.[REF] === key) {
         if (i < retainedPreparationOperationCount) return false;
         uploads.push(op);
+        pixelsOrdered = true;
       } else {
         if (op.method === 'submit') {
           // A submission may observe a texture through a view or bind group.
           // Unclassified GPU work may also carry query or readback side effects.
-          if (!op.args[0].every(buffer => validRemoteTexturePreparation(buffer, id => resources.get(id))) ||
-              retainClosure(references(op)).has(key)) return false;
+          if (!op.args[0].every(buffer => validRemoteTexturePreparation(buffer, id => resources.get(id)))) return false;
+          if (retainClosure(references(op)).has(key)) {
+            if (i < retainedPreparationOperationCount || !pixelsOrdered || !privateUploadMipmapBatch(op,key,entry)) return false;
+            uploads.push(op);
+            continue;
+          }
         } else if (!target && op.method !== 'writeBuffer') return false;
         retained.push(op);
       }
@@ -1284,7 +1297,14 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     for (const [index, op] of uploads.entries()) {
       try {
         if (op.method === 'copyExternalImageToTexture') await uploadExternalImage(op);
-        else resourceJob(op.method, 'queue', () => applyQueue(op));
+        else {
+          if (op.method === 'submit') {
+            while (nativeMutationHold) await waitMutationSubmission();
+            if (privateTexture(key)!==entry || !privateUploadMipmapBatch(op,key,entry))
+              throw Error('Private texture generation changed before mipmap submission');
+          }
+          resourceJob(op.method, 'queue', () => applyQueue(op));
+        }
       } catch (error) {
         closePreparationImages(uploads.slice(index + 1));
         throw error;
