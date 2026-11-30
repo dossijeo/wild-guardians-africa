@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {PerspectiveCamera,Vector3} from 'three';
 import {playWorkerLoadingReveal,runPausedWorkerLoadingReveal} from '../src/app/worker-loading-reveal.js';
 import {createConfirmedCameraTerrain} from '../src/app/confirmed-camera-terrain.js';
+import {createWebGpuAutoRecovery} from '../src/app/webgpu-auto-recovery.js';
 
 function fixture(){const camera=new PerspectiveCamera(),controls={target:new Vector3(0,0,0),enabled:true};camera.position.set(4,7,12);camera.lookAt(controls.target);let time=0,ready=false,draws=0;const events=[],client={status:()=>({phase:'running',backend:'WebGPU'}),hasCurrentFrame:()=>ready},view={client,sync(){events.push(['sync',controls.target.clone()]);ready=false;}},world={camera,controls,webGpuWorld:view,cinematic:false,disposed:false};return {world,events,nextFrame:async()=>{time+=100;draws++;ready=true;return time;},get draws(){return draws;}};}
 
@@ -21,4 +22,58 @@ test('a paused reveal waits until the published terrain sequence is confirmed',a
 test('resource preparation has a separate deadline from camera acknowledgement',async()=>{
  const f=fixture();await playWorkerLoadingReveal({world:f.world,nextFrame:f.nextFrame,hidden:()=>false,reducedMotion:true,timeoutMs:200,terrainTimeoutMs:2000,sceneReady:()=>f.draws>=12});assert.ok(f.draws>=12);assert.equal(f.world.cinematic,false);
  const stalled=fixture();await assert.rejects(playWorkerLoadingReveal({world:stalled.world,nextFrame:stalled.nextFrame,hidden:()=>false,timeoutMs:200,terrainTimeoutMs:400,sceneReady:()=>false}),/terrain/);assert.equal(stalled.world.controls.enabled,true);
+});
+
+test('loading reveal keeps its pause across Draw loss and finishes on the replacement',async()=>{
+ const f=fixture(),replacement=fixture(),original=f.world.webGpuWorld,commands=[];
+ const eye=f.world.camera.position.toArray(),target=f.world.controls.target.toArray();
+ let acknowledge,notifyMark,sky=0;
+ const marked=new Promise(resolve=>{notifyMark=resolve;});
+ const release=new Promise(resolve=>{acknowledge=resolve;});
+ f.world.autoGpuRecovery=createWebGpuAutoRecovery({isCurrent:()=>true,markLost:async()=>{
+  notifyMark();await release;
+ },recover:async()=>{f.world.webGpuWorld=replacement.world.webGpuWorld;}});
+ const runtime={async submit(command){commands.push(command.kind);return {};}};
+ const pending=runPausedWorkerLoadingReveal({runtime,isCurrent:()=>true,play:()=>playWorkerLoadingReveal({
+  world:f.world,onSky:()=>{sky++;},hidden:()=>false,reducedMotion:true,nextFrame:()=>{
+   if(f.world.webGpuWorld===original&&sky){
+    f.world.webGpuWorld=null;
+    assert.equal(f.world.autoGpuRecovery.trigger(Error('WebGPU device lost: test')),true);
+   }
+   return f.world.webGpuWorld===original?f.nextFrame():replacement.nextFrame();
+  }
+ })});
+ await marked;
+ assert.deepEqual(commands,['pause']);
+ acknowledge();
+ await pending;
+ assert.deepEqual(commands,['pause','resume']);
+ assert.equal(sky,1);
+ assert.equal(f.world.webGpuWorld,replacement.world.webGpuWorld);
+ assert.ok(replacement.draws>=8);
+ assert.deepEqual(f.world.camera.position.toArray(),eye);
+ assert.deepEqual(f.world.controls.target.toArray(),target);
+ assert.equal(f.world.controls.enabled,true);
+});
+
+test('loading reveal does not restart after its owner is abandoned during replacement',async()=>{
+ const f=fixture(),replacement=fixture(),abort=new AbortController();
+ let acknowledge,notifyMark,sky=0;
+ const marked=new Promise(resolve=>{notifyMark=resolve;});
+ const pending=new Promise(resolve=>{acknowledge=resolve;});
+ f.world.autoGpuRecovery=createWebGpuAutoRecovery({isCurrent:()=>!abort.signal.aborted,markLost:async()=>{
+  notifyMark();await pending;
+ },recover:async()=>{f.world.webGpuWorld=replacement.world.webGpuWorld;}});
+ const reveal=playWorkerLoadingReveal({world:f.world,signal:abort.signal,hidden:()=>false,onSky:()=>{sky++;},nextFrame:()=>{
+  f.world.webGpuWorld=null;
+  assert.equal(f.world.autoGpuRecovery.trigger(Error('WebGPU device lost: test')),true);
+  return f.nextFrame();
+ }});
+ await marked;
+ abort.abort();
+ acknowledge();
+ await assert.rejects(reveal,{name:'AbortError'});
+ assert.equal(sky,0);
+ assert.equal(replacement.draws,0);
+ assert.equal(f.world.controls.enabled,true);
 });

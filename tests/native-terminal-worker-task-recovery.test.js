@@ -335,7 +335,9 @@ for(const {kind,movingGate,withIdlePeer} of gatedRecoveryCuts)test(`terminal Dra
  }
 });
 
-test('a public Task14 checkpoint plans through the installed gate leaves with an Idle21 peer',{timeout:45000},async()=>{
+for(const loss of [null,'hold first','preparer first'])test(
+ `a public Task14 checkpoint plans through the installed gate leaves with an Idle21 peer${loss?` after READY loss (${loss})`:''}`,
+ {timeout:45000},async()=>{
  const {state,worker,crop,chunkKeys}=gatedHarvest({withIdlePeer:true});
  const peer=state.workers[1],ids=[1000000,1000001];
  const openings=snapshot=>snapshot.structures.filter(row=>row.gate).map(row=>row.gateOpen);
@@ -360,7 +362,7 @@ test('a public Task14 checkpoint plans through the installed gate leaves with an
 
  const snapshot=serialize(saved.state),options=savedNativeAuthorityOptions(snapshot);
  const [savedWorker,savedPeer]=saved.state.workers,savedOpenings=openings(saved.state);
- let release,ready;
+ let release,ready,replacement,attached=false,ports;
  const retained=new Promise(resolve=>release=resolve);
  const cold=await nativeProductionAuthority(saved.state,{...options,onReady(record){
   if(record.kind==='task-start'&&!ready){ready=record;return retained;}
@@ -381,10 +383,70 @@ test('a public Task14 checkpoint plans through the installed gate leaves with an
   assert.deepEqual(openings(cold.snapshot()),savedOpenings);
   assert.equal(ready.committed,false);
 
-  release();
-  await untilProduction(cold,()=>ready.committed&&cold.host.inspect().nativeRouteFrame?.bindings.some(row=>row.nativeStart));
+  if(loss){
+   const originalReady=ready,at=saved.state.elapsed;
+   if(loss==='preparer first'){
+    cold.retireResourceEndpoint();release();
+    await untilProduction(cold,()=>!cold.authority.nativeIntentProductionStatus().active);
+   }
+   const holding=cold.authority.quiesceNativeIntentProduction({forLostDraw:true});
+   if(loss==='hold first'){cold.retireResourceEndpoint();release();}
+   cold.gpu.device.destroy();
+   const hold=await holding;
+   const retired=await cold.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
+   assert(retired.terminal&&retired.callbacksSettled);
+   await assert.rejects(originalReady.packet.presented);
+   assert.equal(originalReady.committed,false);
+   const route=await cold.authority.terminalWorkerRoute();
+   assert.deepEqual(route,{version:2,pendingWorkers:true,members:[]});
+   ports=new MessageChannel();
+   replacement=await drawFixture({capabilities:{nativeTaskStartVersion:1,nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,
+    nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,nativeTaskConsequenceVersion:1,nativeTaskSettlementVersion:1}},
+    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+   const {recoveredWorkerRoute:source}=await cold.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+   const proof=source.pendingWorkers,{client,host,gpu,pipeline,group}=replacement;
+   assert.equal(source.worldBoundary,null);
+   assert.deepEqual(proof.gates.map(row=>[row.gateId,row.opening]),ids.map((id,i)=>[id,savedOpenings[i]]));
+   assert.equal(proof.task.request.taskId,resources.taskId);
+   assert.equal(proof.task.request.targetId,resources.targetId);
+   assert.equal(proof.idle.actorId,Number(peer.id.slice(7)));
+   assert.notEqual(proof.task.bodyId,proof.idle.bodyId);
+   assert.equal(proof.at,at);
+   function draw(pending){
+    const metadata={clock:{...cold.clock,elapsed:at,safeUntil:at,paused:true,segments:[]},nativeWorldBoundary:null,
+     ...(pending?{recoveredPendingWorkers:pending}:{})};
+    client.beginFrame(metadata);
+    const encoder=client.device.createCommandEncoder(),pass=encoder.beginRenderPass({
+     colorAttachments:[{view:client.context.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'}]});
+    pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.draw(3);pass.end();client.device.queue.submit([encoder.finish()]);
+    return client.endFrame(metadata);
+   }
+   await assert.rejects(cold.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+   const before=gpu.canvasSubmissions.length;
+   const wrong=structuredClone(proof);
+   wrong.gates[0].opening=0;
+   for(const pending of [undefined,wrong])await assert.rejects(draw(pending),/bound worker clock|obsolete/i);
+   assert.equal(gpu.canvasSubmissions.length,before);
+   const submitted=draw(proof);
+   submitted.catch(()=>{});
+   await untilProduction({faults:cold.faults,authority:cold.authority,present:async()=>{
+    await flush();await host.idle();host.present();await flush();
+   }},()=>host.inspect().nativeRouteFrame,{publish:false});
+   await submitted;
+   assert.deepEqual(host.inspect().nativeRouteFrame.bindings,[]);
+   const checked=await cold.authority.checkHeldDraw(30,hold,route);
+   assert.deepEqual(checked.pendingWorkers,proof);
+   await cold.attachRecoveredResources(replacement);attached=true;
+   ready=null;
+   cold.authority.resumeNativeIntentProduction(hold);
+   await untilProduction(cold,()=>ready);
+   assert.notEqual(ready.resources.worldBoundary.ticket,originalReady.resources.worldBoundary.ticket);
+   assert.deepEqual(ready.resources.sourceRequestHandle,originalReady.resources.sourceRequestHandle);
+  }else release();
+  const activeHost=replacement?.host??cold.host;
+  await untilProduction(cold,()=>ready.committed&&activeHost.inspect().nativeRouteFrame?.bindings.some(row=>row.nativeStart));
   await ready.packet.presented;
-  const {bindings}=cold.host.inspect().nativeRouteFrame,frameTask=bindings.find(row=>row.nativeStart);
+  const {bindings}=activeHost.inspect().nativeRouteFrame,frameTask=bindings.find(row=>row.nativeStart);
   assert.equal(frameTask.relativeTime,0);
   assert.deepEqual(bindings.filter(row=>row.nativeGate).map(row=>[row.nativeGate.gateId,row.elapsed]),
    ids.map(id=>[id,frameTask.elapsed]));
@@ -407,7 +469,13 @@ test('a public Task14 checkpoint plans through the installed gate leaves with an
   assert.deepEqual(openings(final),[1,1]);
   assert.equal(cold.records.filter(row=>row.kind==='task-start'&&row.committed).length,1);
   assert.deepEqual(cold.faults,[]);
- }finally{release();await cold.close();}
+ }finally{
+  release();
+  try{await cold.close();}finally{
+   if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
+   ports?.port1.close();ports?.port2.close();
+  }
+ }
 });
 
 for(const movingGate of [false,true])test(`a public Carry16 checkpoint restores the same cargo with ${movingGate?'a gate opening':'both gates open'}`, {timeout:45000}, async()=>{

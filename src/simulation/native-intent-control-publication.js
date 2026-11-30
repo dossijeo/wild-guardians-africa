@@ -2,6 +2,7 @@ import {copyNativeShieldCropExpiry,sameNativeShieldCropExpiry} from '../world/na
 import {centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeIdleCycleRecoveryPhase,copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery} from '../world/native-worker-route-recovery.js';
 import {sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
+import {samePendingWorkerRecovery} from '../world/native-pending-worker-recovery.js';
 import {copyNativeBarrierAdditionReference,sameNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation} from '../world/native-barrier-addition.js';
 import {copyNativeTaskRouteStopAttestation,copyNativeTaskRouteStopReference,sameNativeTaskRouteStopReference} from '../world/native-task-route-stop.js';
 import {copyNativeFarmArrivalStopReference,sameNativeFarmArrivalStopReference,copyNativeFarmArrivalStopAttestation} from '../world/native-farm-arrival-stop.js';
@@ -167,7 +168,7 @@ export function createNativeIntentControlPublication({port,session,observe,
         const ruinRefuge=recoveryBaseline?.ruin?.prepared.refuge??recoveryBaseline?.pendingRuin?.refuge;
         const refuge=ruinRefuge??(recoveryBaseline?.refuge&&(members?.length===0||
           nativeOrdinaryRecoveryKinds(members?.map(({kind})=>kind)??[],true))?recoveryBaseline.refuge:null);
-        const {pendingFlight,guardianFall,cropWave,gateMotion}=recoveryBaseline??{};
+        const {pendingFlight,pendingWorkers,guardianFall,cropWave,gateMotion}=recoveryBaseline??{};
         if(!members||draw.holdId!==recoveryBaseline.holdId||draw.consumerToken!==consumerToken||
            !Number.isSafeInteger(draw.frameSequence)||draw.frameSequence<1||draw.elapsed!==fence.effectiveTime||
            !matchesRecoveredRuinMotorSamples(draw.ruinMotorSamples,recoveryBaseline.ruinMotors,draw.elapsed)||
@@ -176,6 +177,7 @@ export function createNativeIntentControlPublication({port,session,observe,
            (recoveryBaseline.encounter?!sameRecoveredEncounter(draw.encounter,recoveryBaseline.encounter):draw.encounter!==undefined)||
            (pendingFlight?!samePendingFlightRecovery(draw.pendingFlight,pendingFlight)||
              !sameNativeWorldBoundary(draw.worldBoundary,pendingFlight.worldBoundary??null):draw.pendingFlight!==undefined)||
+           (pendingWorkers?!samePendingWorkerRecovery(draw.pendingWorkers,pendingWorkers)||draw.worldBoundary!==null:draw.pendingWorkers!==undefined)||
            (guardianFall?!sameRecoveredGuardianFall(draw.guardianFall,guardianFall)||
              !sameNativeWorldBoundary(draw.worldBoundary,worldBoundary):draw.guardianFall!==undefined)||
            (cropWave?draw.cropWaveId!==cropWave.raidId||draw.elapsed!==cropWave.at||
@@ -183,7 +185,7 @@ export function createNativeIntentControlPublication({port,session,observe,
            !matchesStationaryCropWaveRecovery(draw.stationaryCropWave,cropWave,worldBoundary)||
            !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(cropWave))||
            (refuge?(!sameNativeHomeArrivalAttestation(draw.refuge,refuge)||!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)):
-             draw.refuge!==undefined||!pendingFlight&&!guardianFall&&!cropWave&&!gateMotion&&draw.worldBoundary!==undefined)||
+             draw.refuge!==undefined||!pendingFlight&&!pendingWorkers&&!guardianFall&&!cropWave&&!gateMotion&&draw.worldBoundary!==undefined)||
            !Array.isArray(rows)||rows.length!==members.length||!members.every(({kind,proof,idleCyclePhase},i)=>{
              const row=rows[i],profile=nativeWorkerRouteRecoveryProfile(kind);
              if(row?.kind!==kind)return false;

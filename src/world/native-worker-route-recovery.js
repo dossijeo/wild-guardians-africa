@@ -24,6 +24,7 @@ import {copyNativeTaskConsequenceAttestation,sameNativeTaskConsequenceReference}
 import {copyNativeTaskSettlementAttestation,copyNativeTaskSettlementResources,sameNativeTaskSettlementAttestation,sameNativeTaskSettlementReference} from './native-task-settlement.js';
 import {sameNativeTaskStartReference} from './native-task-start-reference.js';
 import {copyNativeRouteReference,sameNativeRouteReference} from './native-route-reference.js';
+import {copyPendingWorkerRecovery} from './native-pending-worker-recovery.js';
 
 export function woundedHomeEndpoint(binding,at){
  const {reference,gateIds}=binding??{},request=reference?.sourceRequest;
@@ -550,6 +551,12 @@ export function matchesRecoveredCropWaveFinishedBodies(rows,expected){
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
+ if(value.pendingWorkers!==undefined){
+   if(value.version!==2||world!==null||!Array.isArray(value.members)||value.members.length||
+      Object.keys(value).some(key=>!['version','holdId','consumerToken','members','pendingWorkers','publicationSequence','worldBoundary','terrainManifest'].includes(key)))
+     throw Error('Pending workers require an unacquired world');
+   return {members:[],pendingWorkers:copyPendingWorkerRecovery(value.pendingWorkers)};
+ }
  if(value.gateMotion!==undefined){
    if(value.version!==2||!Array.isArray(value.members)||value.members.length!==1||value.members[0]?.kind!==26||
       ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight','guardianFall','cropWave'].some(key=>value[key]!==undefined))

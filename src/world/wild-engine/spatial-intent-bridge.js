@@ -38,6 +38,7 @@ import {copyNativeHomeArrivalReference,copyNativeHomeArrivalProposal,copyNativeH
 import {createNativeResourceAdmission} from '../native-resource-admission.js';
 import {nativeTaskStartReferenceFromProposal} from '../native-task-start-reference.js';
 import {copyNativeTaskRequestReference} from '../native-task-request-reference.js';
+import {pendingWorkerRecoveryMatches} from '../native-pending-worker-recovery.js';
 import {copyNativeTaskActionRestoreReference} from '../native-task-action-restore-reference.js';
 import {copyNativeTaskActionProgress,nativeTaskActionActor,copyNativeTaskActionRequest,copyNativeTaskActionProposal,nativeTaskActionReferenceFromProposal,sameNativeTaskActionRequest,NATIVE_TASK_ACTION_KINDS} from '../native-task-action-presentation.js';
 import {copyNativeTaskActionAttestation} from '../native-task-action-attestation.js';
@@ -884,7 +885,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const nativeStartedRoutes=activeActors.map(nativeTaskStartBinding).filter(Boolean);
     const nativeConsequences=activeActors.map(nativeTaskConsequenceBinding).filter(Boolean);
     if(recoveredWorkerRoute?.version===2){
-      const {members,refuge:arrival,ruin,pendingRuin,ruinMotors,gateMotion,encounter,ordinaryWorkers,pendingFlight,guardianFall,cropWave}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
+      const {members,refuge:arrival,ruin,pendingRuin,ruinMotors,gateMotion,encounter,ordinaryWorkers,pendingFlight,pendingWorkers,guardianFall,cropWave}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
       if(cropWave){
         const live=nativeCropWaveRecoveryCut();
         if(!live||live.at!==cropWave.at||live.raidId!==cropWave.raidId||strolls.length||farmCount||homes.length||
@@ -913,6 +914,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       }else if(pendingFlight){
         if(count||strolls.length||farmCount||homes.length||!samePendingFlightRecovery(pendingFlight,nativeRestoredPendingFlight()))
           throw Error('Held flight requests changed before bootstrap');
+      }else if(pendingWorkers){
+        if(count||strolls.length||farmCount||homes.length||!pendingWorkerRecoveryMatches(owningState,pendingWorkers))
+          throw Error('Held worker requests changed before bootstrap');
       }else if(encounter?.version===3){
         if(count||strolls.length||farmCount||homes.length||!sameRecoveredEncounter(encounter,nativeStationaryEncounterRecovery()))
           throw Error('Held stationary encounter changed before bootstrap');

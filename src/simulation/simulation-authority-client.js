@@ -84,7 +84,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
              !Number.isSafeInteger(q.publicationSequence)||q.publicationSequence<1||q.publicationSequence!==next-queue.length-1||
              !Array.isArray(q.terrainManifest?.chunks))throw Error('Invalid replacement publication');
           const grouped=q.version===2,cut=grouped?copyNativeWorldBoundary(q.worldBoundary):null;
-          const emptyWorld=cut===null&&(q.pendingFlight||q.cropWave?.unacquired===true||q.cropWave?.intermission||
+          const emptyWorld=cut===null&&(q.pendingFlight||q.pendingWorkers||q.cropWave?.unacquired===true||q.cropWave?.intermission||
             q.worldBoundary===null&&q.cropWave?.waitingBirthAt!==undefined);
           if(grouped&&(!emptyWorld&&cut?.authorityEpoch!==data.authorityEpoch||!Array.isArray(q.members)||
              q.members.length>(q.cropWave===undefined?2:64)))
@@ -119,10 +119,12 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
           let evidence={};
           if(grouped){
             const proofs=members.map(({execution,resources})=>({kind:resources.kind,proof:execution.binding}));
-            const {refuge,ruin,pendingRuin,ruinMotors,gateMotion,encounter,ordinaryWorkers,idleCyclePhases,pendingFlight,cropWave}=copyNativeRecoveryGroup({...q,members:proofs},cut);
+            const {refuge,ruin,pendingRuin,ruinMotors,gateMotion,encounter,ordinaryWorkers,idleCyclePhases,pendingFlight,pendingWorkers,cropWave}=copyNativeRecoveryGroup({...q,members:proofs},cut);
             if(ordinaryWorkers&&!nativeWorkerLifecycle)throw Error('Ordinary worker recovery is unavailable');
             if(pendingFlight&&(!nativeWorkerLifecycle||pendingFlight.home.authorityEpoch!==data.authorityEpoch))
               throw Error('Pending flight belongs to another authority');
+            if(pendingWorkers&&(!nativeWorkerLifecycle||pendingWorkers.idle.authorityEpoch!==data.authorityEpoch))
+              throw Error('Pending workers belong to another authority');
             if(cropWave?.unacquired&&(!nativeWorkerLifecycle||cropWave.pending[0].authorityEpoch!==data.authorityEpoch))
               throw Error('Unacquired crop wave belongs to another authority');
             if(cropWave?.intermission&&!nativeWorkerLifecycle)throw Error('Crop wave intermission recovery is unavailable');
@@ -132,8 +134,8 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
                 if(!nativeWorkerLifecycle)throw Error('Ordinary Home recovery is unavailable');
               }else if(!qualifyRaidEncounter)throw Error('Wounded refuge recovery is unavailable');
             }
-            evidence={...(refuge?{refuge}:{}),...(ruin?{ruin}:{}),...(pendingRuin?{pendingRuin}:{}),...(ruinMotors?{ruinMotors}:{}),...(gateMotion?{gateMotion}:{}),...(encounter?{encounter}:{}),...(idleCyclePhases?{idleCyclePhases}:{}),...(pendingFlight?{pendingFlight}:{}),...(cropWave?{cropWave}:{})};
-            const at=members[0]?.execution.executedThrough??encounter?.at??pendingFlight?.at??cropWave?.at??cut?.effectiveTime;
+            evidence={...(refuge?{refuge}:{}),...(ruin?{ruin}:{}),...(pendingRuin?{pendingRuin}:{}),...(ruinMotors?{ruinMotors}:{}),...(gateMotion?{gateMotion}:{}),...(encounter?{encounter}:{}),...(idleCyclePhases?{idleCyclePhases}:{}),...(pendingFlight?{pendingFlight}:{}),...(pendingWorkers?{pendingWorkers}:{}),...(cropWave?{cropWave}:{})};
+            const at=members[0]?.execution.executedThrough??encounter?.at??pendingFlight?.at??pendingWorkers?.at??cropWave?.at??cut?.effectiveTime;
             if(cut&&at<cut.effectiveTime||pendingRuin&&at!==pendingRuin.boundary.effectiveTime||cropWave&&at!==cropWave.at||
                gateMotion&&at!==gateMotion.worldBoundary.effectiveTime||
                !members.every(member=>member.execution.executedThrough===at))

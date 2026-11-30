@@ -1,6 +1,7 @@
 import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,matchesCenterRuinCommit,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeRecoveryGroup,copyNativeRuinMotors,copyPendingFlightRecovery,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
+import {pendingWorkerRecoveryMatches} from '../world/native-pending-worker-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
 import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
@@ -944,7 +945,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    }},frame=>withSubmittedPickTime(frame,operation));
   }
 
-  let firstReplacementFrame=null,recoveredFall=null,recoveredPendingFlight=null,recoveredGuardian=null,recoveredStationaryWave=null,recoveredFinishedWave=null;
+  let firstReplacementFrame=null,recoveredFall=null,recoveredPendingFlight=null,recoveredPendingWorkers=null,recoveredGuardian=null,recoveredStationaryWave=null,recoveredFinishedWave=null;
   async function prepareRecoveredWorkerRoute(source,ownerSignal){
     const grouped=source?.version===2,inputs=grouped?source.members:[source],sequence=source?.publicationSequence;
     const members=inputs.map(({resources,execution})=>{
@@ -957,6 +958,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const unacquiredFlight=source.pendingFlight===undefined?null:copyPendingFlightRecovery(source.pendingFlight);
     if(unacquiredFlight&&(!grouped||members.length||!sameNativeWorldBoundary(boundary,unacquiredFlight.worldBoundary??null)))
       throw Error('Invalid pending flight world or route');
+    const pendingWorkers=source.pendingWorkers===undefined?null:copyNativeRecoveryGroup(source,boundary).pendingWorkers;
+    const pendingWorkersCurrent=()=>!pendingWorkers||pendingWorkerRecoveryMatches(state,pendingWorkers);
     const {ruin,pendingRuin,encounter,cropWave}=source;
     const intermission=cropWave?.intermission===undefined?null:copyNativeRecoveryGroup(source,boundary).cropWave.intermission;
     const waitingBirth=cropWave?.waitingBirthAt!==undefined;
@@ -1058,7 +1061,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const motors=gateMotion??ruinMotors;
     const stationaryRefuge=!!source.refuge&&members.length===0;
     const stationary=encounter?.version===3,at=members[0]?.execution.executedThrough??encounter?.at??
-      unacquiredFlight?.at??guardianFall?.at??cropWave?.at??state.elapsed;
+      unacquiredFlight?.at??pendingWorkers?.at??guardianFall?.at??cropWave?.at??state.elapsed;
     const fallCurrent=()=>workers?.get('worker-'+encounter.workerId)?.recoveredFallCurrent(encounter)===true;
     const approach=encounter?.version===2;
     const hitAt=approach||stationary?encounter.impactAt:boundary?.effectiveTime;
@@ -1127,7 +1130,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       (!replayed||nativeRecoveryCovers(boundary,replayed));
     let recoveredStoppedGatesCurrent=()=>true;
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
-      stream.status().sequence===sequence&&state.elapsed===at&&refugeCurrent()&&ruinCurrent()&&motorsCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&guardianCurrent()&&waveCurrent()&&
+      stream.status().sequence===sequence&&state.elapsed===at&&refugeCurrent()&&ruinCurrent()&&motorsCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&pendingWorkersCurrent()&&guardianCurrent()&&waveCurrent()&&
       replayMatches&&recoveredStoppedGatesCurrent()&&sameNativeWorldBoundary(preparedNativeWorldBoundary,replayed)&&
       sameNativeWorldBoundary(remoteGpu.requiredNativeWorldBoundary(),boundary);
     if(!Number.isSafeInteger(recoveryHold)||recoveryHold<1||!remoteGpu||
@@ -1229,7 +1232,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       // Re-establish the full-scene proof against the newly installed materials.
       nativeWorldFrameAdmission=null;
       const admitted=await admitRecoveredNativeWorld(boundary,sequence,ownerSignal,state,
-        {unacquired:boundary===null&&(!!unacquiredFlight||requiresStationaryCropWaveProof(cropWave))});
+        {unacquired:boundary===null&&(!!unacquiredFlight||!!pendingWorkers||requiresStationaryCropWaveProof(cropWave))});
       if(!current()||guardianFall&&!guardianPoseCurrent()||finishedRigs.some(rig=>!rig.current())||stationaryRigs?.some(rig=>!rig.current()))throw Error('Recovered route changed during frame admission');
       preparedNativeWorldBoundary=admitted;
       if(cropWave)cohortCropWorld={raidId:cropWave.raidId,boundary:admitted};
@@ -1237,6 +1240,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(retained)retainedCropWorld={worldBoundary:admitted,reference:retained.reference};
       if(encounter)recoveredFall={at,sequence,sample:encounter,current:fallCurrent,witness:null};
       if(unacquiredFlight)recoveredPendingFlight={sequence,proof:unacquiredFlight,current:unacquiredFlightCurrent};
+      if(pendingWorkers)recoveredPendingWorkers={proof:pendingWorkers,current:pendingWorkersCurrent};
       if(requiresStationaryCropWaveProof(cropWave))recoveredStationaryWave={sequence,boundary:admitted,proof:cropWave,current:waveCurrent,
         ...(stationaryRigs?{rigs:stationaryRigs,drawn:false}:{})};
       if(finishedRows)recoveredFinishedWave={at,worldBoundary:admitted,rows:finishedRows,rigs:finishedRigs,drawn:false};
@@ -1269,6 +1273,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    for(const root of hidden??[])root.visible=false;
    try{settlements?.prepare(camera);depthController?.afterPrepare({get needsSoftDepth(){return !!(agricultureVfx?.needsSoftDepth||settlements?.needsSoftDepth);},setSoftDepthEnabled(value){agricultureVfx?.setSoftDepthEnabled(value);settlements?.setSoftDepthEnabled(value);}});blessingVfx?.prepare(camera);if(waterReflection){waterReflection.render(renderer,scene,camera);waterReflectionFrames++;}crops?.startMainDraw();try{renderer.render(scene,camera);}finally{crops?.endMainDraw();}pipelineAdmission?.notifyShadowTargets();if(blessingVfx?.hasConfirmedGlowSources||blessingVfx?.hasVisibleParticles)blessingGlow?.render();return true;}finally{for(const root of hidden??[])root.visible=true;remoteCameraEnvelope?.end();}}
   function retireRecoveredPose(){
+   if(recoveredPendingWorkers&&!recoveredPendingWorkers.current())recoveredPendingWorkers=null;
    if(recoveredFinishedWave&&(state.elapsed!==recoveredFinishedWave.at||
       !sameNativeWorldBoundary(preparedNativeWorldBoundary,recoveredFinishedWave.worldBoundary)))recoveredFinishedWave=null;
    if(recoveredStationaryWave&&(state.elapsed!==recoveredStationaryWave.proof.at||
@@ -1287,6 +1292,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    if(pose&&!pose.current())throw Error('Recovered frame lost its encounter pose');
    const flight=recoveredPendingFlight?.sequence===stream?.status().sequence&&recoveredPendingFlight?.current()&&
      sameNativeWorldBoundary(boundary,recoveredPendingFlight.proof.worldBoundary??null)?recoveredPendingFlight.proof:null;
+   const waiting=recoveredPendingWorkers;
+   const pendingWorkers=!preparedNative&&boundary===null&&waiting?.current()?waiting.proof:null;
    const wave=recoveredStationaryWave;
    const stationaryWave=wave?.sequence===stream?.status().sequence&&wave?.current()&&(!wave.rigs||wave.drawn)&&
      sameNativeWorldBoundary(boundary,wave.boundary)?wave.proof:null;
@@ -1295,6 +1302,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    if(guardian&&!guardian.current())throw Error('Recovered frame lost its Guardian pose');
    return {nativeWorldBoundary:boundary,...(pose?{recoveredEncounterFall:pose.sample}:{}),
     ...(flight?{recoveredPendingFlight:flight}:{}),
+    ...(pendingWorkers?{recoveredPendingWorkers:pendingWorkers}:{}),
     ...(stationaryWave?{recoveredStationaryCropWave:stationaryWave}:{}),
     ...(finished?{recoveredFinishedCropBodies:finished}:{}),
     ...(guardian?{recoveredGuardianFall:guardian.proof,guardianPoseWitness:guardian.witness}:{}),

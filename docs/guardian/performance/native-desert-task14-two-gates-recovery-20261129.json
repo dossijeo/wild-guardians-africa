@@ -128,5 +128,62 @@
     "rawSha256": "de618708a12c1c6b95692f917bf43d9559e2ec9a299b91431b12d9b85892ed6d",
     "inputSha256": "83ef378fb3271aaf929561c355e0a9c4d97956829979b2e828192bf0e5d745f7",
     "harnessSha256": "9a0465bedfe089cb7b80df9d2aa2e9627cc67cb6666f82a5a549bea2f493d7af"
+  },
+  "coldReadyLossWithIdlePeer": {
+    "baseline": "39ea3f32d1ea5e2f194ee5e59cb8e9c394d8b45a",
+    "scope": "Public Desert 983 checkpoint on Edge/NVIDIA Turing, explicit native lifecycle, original Draw destroyed during loading with Task14 READY retained and Idle20 unacquired. Hosted advances in 50 ms steps after reacquisition and picking.",
+    "baselineRejections": {
+      "authority": "Native resource preparer closed",
+      "loadingRevealWithAuthorityProof": "Loading reveal cancelled"
+    },
+    "loss": {
+      "taskRequestId": 1,
+      "cancelledReadyTicket": 1,
+      "holdId": 6,
+      "publicationFloor": 2,
+      "originalDrawDrained": true,
+      "resourceCallbacksSettled": true
+    },
+    "firstReplacement": {
+      "frame": 1,
+      "elapsed": 10.49999999999999,
+      "worldBoundary": null,
+      "acquiredBindingCount": 0,
+      "beforeActivation": true,
+      "bodyIds": [1, 2],
+      "gateIds": [1000000, 1000001],
+      "openingsByGateId": [0.16666666666666313, 0]
+    },
+    "readmission": {
+      "idle20Ticket": 3,
+      "task14Ticket": 5,
+      "idle21Ticket": 7,
+      "firstJointFrame": 6,
+      "ages": [0, 0],
+      "gateSamples": [10.49999999999999, 10.49999999999999],
+      "picked": ["worker-900011", "worker-1000004"]
+    },
+    "delivery": {
+      "event": "event-29213",
+      "at": 30.900000000000084,
+      "crate": "crate-1000006",
+      "frame": 771,
+      "ticket": 13,
+      "credit": { "n": "14", "d": "1" },
+      "count": 1,
+      "finalOpenings": [1, 1],
+      "replacementDrained": true,
+      "pageErrors": []
+    },
+    "regression": { "passed": 249, "failed": 0, "skipped": 0, "sha256": "372d3f0d7bffcc55c6a94946a05badce8ecc25983394034f8279eee610ee3eec" },
+    "productionBuild": { "modules": 760, "seconds": 55.0, "sha256": "52a5f0d0f7104f43bbb2ff8646335188d0d846b0c64baa98a68be386ccd58a48" },
+    "evidence": {
+      "raw": "native-desert-task14-idle20-cold-ready-loss-20261130-reveal-extended.json",
+      "rawSha256": "c237d99bc69f41456525bc80553def3956ca4582d889f5861814e7bd239ec1c6",
+      "loadingBaselineSha256": "6b017c6f2bbc3812548a04b9d8f1060a397cf80be8eec9f628cb91f79e3f6b86",
+      "baselineTestSha256": "3019be788f57359beca2a1b325ec70493497f8357635f7c78bfb4a1c6f5aac26",
+      "inputSha256": "08d03fae28f63c2ac9447e3536094a5656fa45263062acfb0b7a98fa296daece",
+      "harnessSha256": "b285c70b29d11417c88d2f2270c673e819dc6c36db975ae8a0fe25b07d94f0cb"
+    }
   }
 }

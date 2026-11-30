@@ -284,7 +284,19 @@ La recarga conserva la asignación y la pose de espera antes de crear los cuerpo
 
 En Edge con NVIDIA Turing, el dibujo 21 presentó ambos trabajadores y los dos motores a 10,50 s. Los dos relojes de actor empezaron a edad cero y picking devolvió a los dos trabajadores. Tras reanudar, el dibujo 774 presentó Delivery17. Game registró una sola cosecha, una entrega a 30,95 s y un abono de 14. Draw drenó. El arnés usa el perfil nativo explícito, mantiene el reloj detenido hasta el primer dibujo conjunto y avanza en pasos de 0,05 s. [Recibo de la recarga](performance/native-desert-task14-two-gates-recovery-20261129.json).
 
-La pérdida de Draw durante la readmisión fría sigue abierta. El control determinista pierde el dispositivo con Task14 pendiente de READY y reproduce `Native resource preparer closed` mientras el segundo trabajador todavía solicita Idle20.
+### Pérdida de Draw con Task14 e Idle20 pendientes en la recarga
+
+El control de la preimagen retiene el READY de Task14 al cargar ese mismo guardado. Al retirar Draw, la preparación se cancela y la producción falla con `Native resource preparer closed`, mientras el compañero todavía solicita Idle20. En Edge, la pérdida real también mostró que la revelación inicial cancelaba la carga al cambiar de vista aunque el reemplazo ya estuviera en curso.
+
+La autoridad conserva las dos solicitudes, los cuerpos y las aperturas del guardado. Cancela el ticket antiguo tras perder el dispositivo y exige que el primer envío del sustituto acredite ambas poses y los portones a la hora del corte. El Host comprueba la misma prueba en el fence antes de reanudar. Las dos adquisiciones se preparan después con permisos propios. La revelación espera al sustituto manteniendo su pausa y termina con un dibujo de su nueva vista.
+
+En Chromium, `LayerTreeHost` mantiene el nuevo `LayerTreeFrameSink` separado del actual hasta que recibe la confirmación de inicialización. Aquí se conserva esa separación entre vista candidata y vista publicada mediante Recovery. La prueba de poses, portones y primer envío sigue a cargo de los puertos de Wild Engine y Draw. [Implementación de Chromium](https://chromium.googlesource.com/chromium/src/+/c12ec9eedc27e721f93de806016cfcf26225fde9/cc/trees/layer_tree_host.cc#470).
+
+Con Game, WASM y cola determinista se probaron los dos órdenes entre suspensión y retirada del preparador. Un paquete sin la prueba conjunta o con otra apertura se rechaza. El consumidor antiguo drena y el ticket retenido queda cancelado. Nativo y Draw conservan cuerpo y fases al volver a adquirir Task14 y el compañero entra en Idle21. [Recibos de la pérdida y la recarga](performance/native-desert-task14-two-gates-recovery-20261129.json).
+
+En Edge con NVIDIA Turing se destruyó el dispositivo con el READY del ticket 1 retenido a 10,50 s. El primer envío del sustituto presentó los cuerpos 1 y 2 y las aperturas de 16,67 % y 0 antes de activar la autoridad. En el dibujo 6, Task14 e Idle21 compartían ese tiempo con los dos motores y ambos relojes de actor empezaban a edad cero. Picking identificó a `worker-900011` y `worker-1000004`. Tras avanzar en pasos de 0,05 s, se cosechó y entregó una sola caja por 14 monedas a 30,90 s y el sustituto drenó. Hubo dos avisos de favicon y el aviso de la pérdida provocada, con cero errores de página. Este corte cubre la pérdida antes de adquirir cualquiera de las dos solicitudes. [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
+
+Pasaron 249 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. Se reutilizaron ambos binarios WASM.
 
 ### Recarga fría durante Carry16 con dos portones
 

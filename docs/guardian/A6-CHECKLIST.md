@@ -937,6 +937,8 @@ Con Task14 e Idle21 adquiridos a la vez, NVIDIA confirmó que el primer envío d
 
 La recarga pública de Task14 con Idle21 conserva las fases y la primera apertura del 16,67 %. WASM instala los mecanismos antes de planificar el corredor del guardado. NVIDIA presentó ambos cuerpos a edad cero, confirmó el picking y una sola entrega y drenó. [Recorrido y alcance](native-terminal-resource-recovery-20261120.md#recarga-de-task14-con-un-portón-abriendo-e-idle21).
 
+Al perder Draw durante esa recarga con Task14 e Idle20 aún pendientes, el sustituto presentó el corte guardado antes de activar la autoridad. La revelación esperó al sustituto. NVIDIA confirmó las nuevas admisiones, el picking de ambos trabajadores y una sola entrega al terminar. [Recorrido y alcance](native-terminal-resource-recovery-20261120.md#pérdida-de-draw-con-task14-e-idle20-pendientes-en-la-recarga).
+
 En Carry16, NVIDIA recargó el guardado con la primera hoja al 16,67 % y perdió Draw cuando llegó al 41,67 %, con la segunda cerrada. El primer envío del sustituto conservó cuerpo, ticket y ambos relojes. Picking seleccionó al trabajador y se dibujaron las nueve piezas de la caja. Se completó una entrega de 14 monedas y el sustituto drenó. [Recarga y pérdida durante la apertura](performance/native-desert-carry16-two-gates-recovery-20261129.json).
 
 Con un compañero en Idle21, el control exige que un único envío de reemplazo acredite ambos cuerpos y los dos motores de Carry16. En NVIDIA el primer envío conservó las dos edades y la apertura del 8,33 %. Picking seleccionó a ambos trabajadores y Delivery17 registró una sola entrega antes del drenaje. [Recibo de Carry16 con Idle21](performance/native-desert-carry16-two-gates-recovery-20261129.json).
