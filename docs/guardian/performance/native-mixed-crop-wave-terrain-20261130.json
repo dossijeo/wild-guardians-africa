@@ -402,6 +402,28 @@
     },
     "open": "Ordinary rhino eligibility remains disabled pending a complete physical run. The route publication wait and the later strike timeout are separate observed cuts."
   },
+  "multipleWaveBoundary": {
+    "scope": "Sabana 712, day 35, same paid field. The pressure planner schedules 16 animals and a later single warthog. The ordinary branch rejects the roster before acquiring the first wave.",
+    "ordinaryRejectionSha256": "fe2f6670030dae0dd491feabdad8d55fbc54ebc512eb5aa564116c3454dd4eb0",
+    "firstWaveControl": {
+      "temporarySource": "Allow the first planned wave to reuse the single-wave owner in the deterministic Draw control.",
+      "departures": 16,
+      "remainingBodies": 0,
+      "raidEnded": false,
+      "elapsed": 3739.7999999978656,
+      "secondPlanPending": true,
+      "saveAvailable": false,
+      "snapshotSha256": "c9e796ce7c9da0000e0a2a6089cd63a4c79d42cd95e4527358254d7095bfe70f"
+    },
+    "secondWaveControl": {
+      "temporarySource": "Restore the empty registry and let the existing scheduler consume its pending plan.",
+      "birth": {"event": "event-9883", "actor": "animal-5393", "at": 3739.8199999978656},
+      "publishedBirth": false,
+      "fault": "Native task game cohort contains an unsupported mover",
+      "receiptSha256": "45d8cf9248421fdf644e97bd780fec9de83f986fe30b9d00b96d0b267a4a9844"
+    },
+    "open": "The next live wave needs a new birth owner in the same raid. The public save at the no-body boundary and the single-member admission remain unqualified."
+  },
   "ordinaryCropSweep": {
     "scope": "Day 44, paid crop setup, 11 animals selected by the ordinary profile before the lion enters the pressure plan. The accepted route keeps the same body, request and crop lease.",
     "firstRequest": {"actor": "animal-95", "bodyId": 1, "requestSequence": 1, "target": "plant-63", "cropPosition": [4, 6]},

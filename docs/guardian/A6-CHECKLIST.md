@@ -1675,6 +1675,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   instrumentado se detuvo antes, esperando la publicación de Route26.
   El perfil ordinario sigue sin incluir al rinoceronte en esta oleada.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
+  El plan del día 35 programa 16 animales y un facóquero posterior.
+  En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó
+  pendiente el grupo siguiente. Al volver a habilitar el reloj desde
+  ese corte, Game emitió `RaidWaveSpawned` para el facóquero. El
+  siguiente subpaso rechazó al actor porque aún carecía de un dueño
+  nativo. Quedan la admisión del segundo nacimiento y el guardado
+  público entre oleadas.
+  [Corte entre oleadas](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
   las siete salidas. El cuadro final 486 quedó sin enlaces y Draw drenó.
