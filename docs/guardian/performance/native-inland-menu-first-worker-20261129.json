@@ -764,6 +764,52 @@
       "qualify-inland-immediate-hiring-20261130.mjs": "12e5860b5e3b74b7ea69606dacbb16597bb737e5a0983235974e2b3b5ddede43"
     }
   },
+  "continuousImmediateHiringCampaign": {
+    "revision": "84da9be5b4d07a6d368ebb6877474973c8d18da4",
+    "scope": "Edge on NVIDIA Turing, Gran Rio 712 from the selector, with immediate paid hiring and the explicit Vite native WebGPU profile. The probes recorded the campaign with the original resource deadline, without injecting a clock or waiting before hiring.",
+    "paidHires": 5,
+    "distinctSubmittedDraws": 1,
+    "distinctSubmittedAuthorityEpochs": 1,
+    "completedNights": [
+      {"day":1,"species":"warthog","hits":2,"centerHp":560,"raidEndedAt":442.54181618881563,"absenceFrame":1613},
+      {"day":2,"species":"hyena","hits":3,"centerHp":485,"raidEndedAt":1082.6065619668311,"absenceFrame":2843},
+      {"day":3,"species":"buffalo","hits":4,"centerHp":345,"raidEndedAt":1701.8683308335192,"absenceFrame":4203},
+      {"day":4,"species":"lion","hits":4,"centerHp":185,"raidEndedAt":2211.492475815232,"absenceFrame":5544}
+    ],
+    "observedCheckpointYield": {"frame":5529,"checkpoint":33086},
+    "fifthNight": {
+      "species": "rhino",
+      "centerHpAfterHit": 125,
+      "strike": {"frame":6609,"ticket":187,"body":10,"age":0},
+      "retreat": {"frame":6612,"ticket":189,"body":10,"age":0},
+      "cut": {
+        "proposal": "native-center-ruin-proposal",
+        "request": 96,
+        "ticket": 190,
+        "requestedPublication": 40908,
+        "sourceHeldAfterMs": 306.905,
+        "sourceElapsed": 2780.335705586973,
+        "proposalTime": 2780.385705586973,
+        "lastPresentedOrdinaryFrame": 6614,
+        "pendingOrdinaryFrame": 6615,
+        "causalVetoAfterMs": 616.060,
+        "causalEstimatedTime": 2770.3986971689874,
+        "boundedTime": 2779.9357055869714,
+        "causalCeiling": 2780.385705586973,
+        "recoveryBase": 40886,
+        "recoveryCandidate": null,
+        "recoveryEntries": 22,
+        "ready": false,
+        "timeoutAfterMs": 10004.890
+      },
+      "remaining": "The run reached the correct source publication. Draw had admitted the last ordinary frame and vetoed its first presentation by the causal clock. No center-ruin READY, GO, validated defeat or final drain. The trace does not isolate the awaiting call inside Surface preparation."
+    },
+    "evidenceSHA256": {
+      "native-gran-rio-menu-712-paid-millet-campaign-immediate-five-nights-84da9-20261130-extended.json": "83f7d19f6624ff5ee1a2914dd5f439f8b658b0d7a3e3bf9c9cf6fa632302998b",
+      "native-gran-rio-menu-712-paid-millet-campaign-immediate-five-nights-84da9-20261130-run-config.json": "7df849822907159c98a178d7a71653bd7cdd217a5910f0d38e58affa25e09663",
+      "qualify-gran-rio-five-nights-immediate.mjs": "5ce79e0b11efc7019a2f95ce4279f187a50d411de1b4fc7a45bd0343798fa0f1"
+    }
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",

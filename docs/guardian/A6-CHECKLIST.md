@@ -979,6 +979,8 @@ Si Surface ya recibió un checkpoint de recuperación y Draw espera el reloj con
 
 En NVIDIA, la primera noche desde el selector con contratación inmediata ejercitó esta retirada durante el segundo golpe. Draw devolvió el envío 1268 al recibir la solicitud del checkpoint 7996. El productor aplicó hasta 7999 unos 77 ms después de recibir la retirada. Ambos golpes empezaron a edad cero, el centro quedó a 560 HP, Draw acreditó la ausencia del facóquero y la partida llegó al amanecer con el mismo consumidor. La comprobación cubre una noche y el orden causal de la reparación. C4 sigue pendiente. [Recibo físico](performance/native-inland-menu-first-worker-20261129.json).
 
+La sesión continua de Gran Río 712 completó cuatro noches y cinco contrataciones inmediatas con el mismo Draw y la misma época. En la quinta presentó el golpe y Retreat del rinoceronte con el cuerpo 10, ambos a edad cero. La preparación de la ruina agotó el plazo antes de READY. Surface ya tenía la publicación 40908 a los 307 ms. El paquete ordinario 6615 quedó admitido y el reloj de Draw lo vetó a los 616 ms. El diario conservaba 22 entradas sin checkpoint candidato. Quedan por resolver la espera de la preparación y por verificar el derrumbe, GameOver y el drenaje de esa sesión. [Recibo de la campaña](performance/native-inland-menu-first-worker-20261129.json).
+
 Avance de f-R4: [identidad de recursos ligada al commit nativo](f-r4-resource-boundary-20261113.md).
 Los paquetes que llegan tarde, los command buffers antiguos y los envíos directos
 no pueden adoptar la época nueva por su momento de recepción. En Desierto 983 se
