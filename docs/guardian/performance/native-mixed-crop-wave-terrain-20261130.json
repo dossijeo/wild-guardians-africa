@@ -899,10 +899,32 @@
             "logSha256":"6f3d2486da9f7f0c7bf366bcf969081202f7e3c4238d78432468fc7f7a9ca241"},
           "cpu":{"committedWorld":5,"heldTerrainReady":6,"requestedRegion":"3,-3","sameRejection":true,
             "tapSha256":"e3149d662c487e4fd8a9d8d4bca1311c5b106ec4a93c7b9bd130c87b6a4762a5"},
-          "scope":"The NVIDIA run lost Draw while the rhino was still waiting and a later terrain addition was open. The deterministic control holds a real terrain READY on the same saved game and reproduces the authority's loss refusal. The physical receipt does not establish that the open terrain request had already reached READY."
+          "scope":"The NVIDIA run lost Draw while the rhino was still waiting and a later terrain addition was open. The deterministic control holds a real terrain READY on the same saved game and reproduces the authority's loss refusal. The physical receipt does not establish that the open terrain request had already reached READY.",
+          "recoveredCpu":{
+            "at":3709.299999997754,"body":2,"committedWorld":5,"cancelledReady":6,
+            "requestedRegion":"3,-3","retriedWorld":7,"continuedAt":3709.3499999977544,
+            "checks":"The interrupted command returns the existing deferred-region acknowledgement. Its checkpoint retains the old topology and no new revision. The loss hold waits even after the GPU drain when the old preparation endpoint has yet to retire. The replacement gets no release before its first submitted frame and acquires the same region at revision one under a new ticket.",
+            "beforeTapSha256":"263644bad206a8d4c27065db7dfc2802b722051afee4a33e83d22acf4f837461",
+            "focusedPassed":2,"focusedTapSha256":"4b8633bb58a51506867eb8ed3a9555e166511deda0c4873e8bd96e5bfe4a4348",
+            "relatedPassed":82,"relatedTapSha256":"d5aab42e12f8127ae62edb89776feab2960aa804811e7196491912dcf6db0c18",
+            "productWebGpuBuild":"passed"
+          },
+          "recoveredNvidia":{
+            "birthAt":3712.299999997765,"committedWorld":6,"committedAt":3712.3499999977653,
+            "lastOriginalFrame":97,"discardedReady":{"ticket":7,"packet":98,"at":3712.3999999977655},
+            "region":"-2,1","deferredSequence":112,"replayBase":66,"replacementFrame":1,
+            "acceptedFences":2,"body":2,"position":[-19.2,-16],"phase":0,"quota":7,
+            "retriedWorld":8,"retriedAt":3712.3999999977655,"retrySequence":113,
+            "continuedWaitingAt":3731.6499999978355,"finalFrame":200,"finalWorld":20,
+            "disposeAcknowledgements":2,"gpuErrorsOnReplacement":0,"pageErrors":0,
+            "mode":"Public Continue on Edge/NVIDIA with the controlled navigation view used above. QA held the original prepared terrain packet before sending READY to the authority. An earlier probe also held the successor's preparation and could not qualify the retry. The recorded run held only ticket 7 and verified one abort and ordinary FIFO retry. Cadence was not measured.",
+            "receiptSha256":"b1b1c3db2c2c9897dd702e4f33c0841eb6abcff5a9f46783f9cf4bebf71bd3a3",
+            "logSha256":"34459bff2931386bd0dd80fe57b01b3b3cc9d8ebec60905fff7776842329f3e9",
+            "saveSha256":"518cea74c6961ba66819fadc84ec10e746dee6726446bd674c5168bf5971dc52"
+          }
         }
       },
-      "remaining": "Recover a lost Draw while the next terrain addition is preparing, qualify physical loss with a stationary rhino after a terrain commit, and measure activation latency and integrated cadence. The original campaign payload for the Float32 rejection was never captured."
+      "remaining": "Qualify the distinct loss after a terrain GO and before its packet submits, and measure activation latency and integrated cadence. The original campaign payload for the Float32 rejection was never captured."
     },
     "day38Handoff": {
       "scope": "Sabana 712, a planned wave of 16 and one later warthog. The center remains operational. The two public saves were captured with the last first-wave retreat running and with the next plan pending after all bodies had left. NVIDIA used Continue and the ordinary native profile for both.",

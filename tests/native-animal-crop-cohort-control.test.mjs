@@ -3176,26 +3176,32 @@ test('terminal loss before the first READY of a later rhino preserves the acquir
   }finally{await run.close();}
 });
 
-test('a live birth waiter recovers its first pending retreat after terrain commits',async t=>{
+for(const loseDuringTerrain of [false,true])test(loseDuringTerrain?
+ 'a live birth waiter recovers when the next terrain region loses Draw before GO':
+ 'a live birth waiter recovers its first pending retreat after terrain commits',async t=>{
   const disk=gunzipSync(read('tests/fixtures/sabana712-d35-before-rhino-live-handoff.json.gz')).toString();
   const initial=deserialize(disk),channel=new MessageChannel(),{port1,port2}=new MessageChannel();
   const session='waiting-rhino-terrain',epoch='waiting-rhino-cut',errors=[],terrainWorlds=[],births=[],departures=[];
   const producer=createTerrainPublication({port:port1,session,epoch,retainRevisions:true});
-  let run,held,aborted=false;
+  let run,terrainDraw,held,aborted=false,holdTerrain=false,terrainReady,releaseTerrain;
   const receiver=createConfirmedTerrainReceiver({port:port2,session,confirmedElapsed:initial.elapsed,
     retainRevisions:true,autoBootstrap:true,residency:{replace(){},remove(){}},validateRevision(){},
     onError:error=>errors.push(String(error)),prepareGraphicalBatch:()=>({valid:()=>true,commit:()=>true,abort(){}}),
     async prepareGraphicalProposal(messages,{signal,proposedWorldBoundary:boundary}){
       assert(messages.length>0);
-      const {client,pipeline,group,clock}=run,at=boundary.effectiveTime;
+      const {client,pipeline,group}=terrainDraw??run,at=boundary.effectiveTime;
+      const clock={...run.clock,elapsed:at,safeUntil:at,paused:true,segments:[]};
       client.beginFrame({nativeWorldBoundary:boundary});
       const encoder=client.device.createCommandEncoder(),pass=encoder.beginRenderPass({colorAttachments:[{
         view:client.context.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'
       }]});
       pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.draw(3);pass.end();client.device.queue.submit([encoder.finish()]);
-      const packet=await client.prepareNativeWorldFrame({nativeWorldBoundary:boundary,
-        clock:{...clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},{signal});
+      const packet=await client.prepareNativeWorldFrame({nativeWorldBoundary:boundary,clock},{signal});
       packet.presented.catch(()=>{});terrainWorlds.push(boundary);
+      if(holdTerrain){
+        terrainReady={boundary,packet,signal};
+        await new Promise(resolve=>{releaseTerrain=resolve;});
+      }
       return {canonicalPropsUnmasked:true,preparedWorldBoundary:packet.preparedWorldBoundary,
         valid:packet.valid,commit:()=>packet.commit(boundary),abort:packet.abort};
     }
@@ -3230,6 +3236,86 @@ test('a live birth waiter recovers its first pending retreat after terrain commi
       if(gone.length)await withDraw(run,run.drawCropCohort(),{publish:false});
       for(const key of result.residency.missing)await command({kind:'addChunk',key});
       await run.present();
+      if(loseDuringTerrain&&origin&&terrainWorlds.at(-1)?.effectiveTime>births[0]?.simulationTime)break;
+    }
+    if(loseDuringTerrain){
+      const [birth]=births,world=terrainWorlds.at(-1),key='3,-3';
+      const hasRegion=()=>producer.manifest().chunks.some(row=>row.cx===3&&row.cz===-3);
+      assert(origin&&birth&&departures[0]?.at<=birth.simulationTime&&!held&&!hasRegion());
+      assert(world.effectiveTime>birth.simulationTime);
+      holdTerrain=true;
+      const adding=run.command({kind:'addChunk',key,visualTerrain:true,visualRecoveryOnly:true});
+      adding.catch(()=>{});
+      await untilProduction(run,()=>!!terrainReady,{publish:false});
+      const stale=terrainReady;
+      assert(stale.boundary.ticket>world.ticket);
+      assert.equal(stale.boundary.effectiveTime,elapsed);
+      await assert.rejects(run.authority.quiesceNativeIntentProduction(),/Native production is held by a world mutation/);
+      assert.equal(stale.signal.aborted,false);
+
+      run.gpu.device.destroy();
+      let holdSettled=false;
+      const suspending=run.authority.quiesceNativeIntentProduction({forLostDraw:true});
+      suspending.then(()=>{holdSettled=true;},()=>{holdSettled=true;});
+      const deferred=await publish(await Promise.race([adding,suspending.then(()=>{
+        throw Error('The terrain demand must defer before the terminal hold settles');
+      })]));
+      assert.equal(deferred.deferredTerrainChunk,key);
+      assert.equal(deferred.value,false);
+      assert.equal(deferred.elapsed,elapsed);
+      assert.deepEqual(deferred.terrainCheckpoint.nativeWorldBoundary,world);
+      assert.equal(deferred.nativeWorldResources,undefined);
+      assert.equal(hasRegion(),false);
+      await assert.rejects(stale.packet.presented);
+      assert.equal(stale.signal.aborted,true);
+      assert.equal(stale.packet.valid(),false);
+      await untilProduction(run,()=>run.authority.nativeIntentControlStatus().current?.drained,{publish:false});
+      assert.equal(holdSettled,false,'A GPU drain alone cannot retire resource callbacks');
+      assert.equal(run.authority.nativeIntentProductionStatus().phase,'suspended');
+      run.retireResourceEndpoint();
+      const hold=await suspending;
+      releaseTerrain();
+      holdTerrain=false;
+
+      const route=await run.authority.terminalWorkerRoute();
+      assert.deepEqual(route,{version:2,cropWave:birth.raidFacts.id,members:[],waitingBirthAt:birth.simulationTime});
+      const draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
+        {intentControl:{port:channel.port2,session:'production-control',recoveryHold:30}});
+      const {recoveredWorkerRoute:recovered}=await run.authority.attachHeldWorkerRoute(channel.port1,'production-control',30,hold,route);
+      const {cropWave}=recovered,[body]=cropWave.waiting.bodies;
+      assert.deepEqual(recovered.worldBoundary,world);
+      assert.deepEqual(cropWave.pending,[]);
+      assert.deepEqual([body.actorId,body.x,body.z,body.quota],[5393,origin.x,origin.z,origin.hitsRemaining]);
+      const heldFrame=draw.frame(3,{nativeWorldBoundary:world,recoveredStationaryCropWave:cropWave,
+        clock:{...run.clock,elapsed,safeUntil:elapsed,paused:true,segments:[]}},[]);
+      heldFrame.catch(()=>{});
+      await flush();await draw.host.idle();
+      await assert.rejects(run.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+      draw.host.present();await heldFrame;
+      const witness=await run.authority.checkHeldDraw(30,hold,route);
+      assert.deepEqual(witness.stationaryCropWave,cropWave);
+      await run.attachRecoveredResources(draw,{cropGroups:[]});
+      terrainDraw=draw;
+      assert(run.authority.resumeNativeIntentProduction(hold));
+
+      const retry=await command({kind:'addChunk',key});
+      assert.equal(retry.value,true);
+      assert.equal(retry.elapsed,elapsed);
+      assert.equal(retry.deferredTerrainChunk,undefined);
+      const acquired=terrainWorlds.at(-1);
+      assert(acquired.ticket>stale.boundary.ticket);
+      assert.deepEqual(receiver.admittedBoundary(retry.sequence).nativeWorldBoundary,acquired);
+      assert.deepEqual(producer.manifest().chunks.filter(row=>row.cx===3&&row.cz===-3).map(row=>row.revision),[1]);
+      await run.present();
+      assert.deepEqual(draw.host.inspect().nativeRouteFrame.worldBoundary,acquired);
+      assert.deepEqual(draw.host.inspect().nativeRouteFrame.bindings,[]);
+      const continued=await advance(),next=JSON.parse(continued.snapshot).raid.animals.at(-1);
+      assert(continued.elapsed>elapsed);
+      assert.deepEqual([next.id,next.status,next.x,next.z,next.hitsRemaining],[origin.id,'waiting',body.x,body.z,body.quota]);
+      assert.deepEqual([...errors,...run.errors,...run.faults,...draw.errors],[]);
+      t.diagnostic(JSON.stringify({birth:birth.simulationTime,at:elapsed,world:world.ticket,cancelled:stale.boundary.ticket,
+        acquired:acquired.ticket,body:body.bodyId,continued:continued.elapsed}));
+      return;
     }
     assert(held&&!held.committed&&origin);
     assert.equal(births.length,1);assert.equal(departures.length,1);
@@ -3289,7 +3375,7 @@ test('a live birth waiter recovers its first pending retreat after terrain commi
     assert.deepEqual([...errors,...run.errors,...run.faults,...draw.errors],[]);
     t.diagnostic(JSON.stringify({birth:birth.simulationTime,world:world.ticket,held:elapsed,body:pending.bodyId,
       cancelled:old.worldBoundary.ticket,retry:retry.acquiredReference.worldBoundary.ticket,departed:gone[0].at}));
-  }finally{await run?.close();producer.dispose();receiver.dispose();channel.port1.close();channel.port2.close();}
+  }finally{releaseTerrain?.();await run?.close();producer.dispose();receiver.dispose();channel.port1.close();channel.port2.close();}
 });
 
 test('terminal Draw replacement keeps the unassigned bodies of a live center wave',async t=>{

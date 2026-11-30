@@ -1792,8 +1792,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   El intento NVIDIA de ese corte perdió Draw mientras se preparaba la
   siguiente región. La autoridad rechazó la suspensión por mutación abierta y
   agotó el plazo de preparación. El control CPU reproduce ese rechazo con el
-  READY 6 de la región siguiente retenido y el mundo 5 aún vigente. Queda
-  recuperar esa alta de terreno sin consumir el ticket cancelado.
+  READY 6 de la región siguiente retenido y el mundo 5 aún vigente. Con la
+  corrección, el alta vuelve a la cola existente y el control conserva el
+  mundo 5 y el cuerpo 2. El drenaje de Draw y la retirada de los callbacks
+  se acreditan por separado. El sustituto presenta el mundo 5 antes de
+  reintentar la misma región con el ticket 7. NVIDIA confirmó el mismo
+  orden con la región `-2,1`. Los dos fences del sustituto acreditaron el
+  mundo 6 y el cuerpo 2. Se canceló el ticket 7 antes de GO. La secuencia
+  112 devolvió el alta a la cola y la 113 adquirió la región con el ticket 8
+  en el mismo instante lógico. La partida siguió con el rinoceronte en
+  espera y ambos Draw drenaron. Queda por calificar la pérdida después del
+  GO de terreno y antes de enviar su cuadro.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó
