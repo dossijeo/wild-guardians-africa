@@ -2357,10 +2357,27 @@ test('private VFX upload cannot cross an unclassified queued encoder submission'
   assert.equal(f.host.inspect().failed,false);
 });
 
-for(const ending of ['present','end-frame-production'])for(const kind of ['uniform','texture'])test(`deferred retirement protects an unrelated unowned ${kind} through ${ending}`,async()=>{
+for(const ending of ['present','end-frame-production'])for(const kind of ['uniform','texture','external image'])test(`deferred retirement protects an unrelated unowned ${kind} through ${ending}`,async t=>{
  const f=await nativePreparationFixture(),queue=f.client.device.queue;
  const completions=[],errors=[],physicalFence=f.gpu.device.queue.onSubmittedWorkDone;
- const textures=kind==='texture'?textureCopies(f):null;
+ const textures=kind==='uniform'?null:textureCopies(f);
+ let closedImages=0;
+ if(kind==='external image'){
+  const originalCanvas=globalThis.OffscreenCanvas,originalBitmap=globalThis.createImageBitmap;
+  const originalClose=Object.getOwnPropertyDescriptor(Blob.prototype,'close');
+  t.after(()=>{
+   globalThis.OffscreenCanvas=originalCanvas;
+   globalThis.createImageBitmap=originalBitmap;
+   if(originalClose)Object.defineProperty(Blob.prototype,'close',originalClose);
+   else delete Blob.prototype.close;
+  });
+  // The loopback clones the payload. Use a native cloneable object to observe the Host's close.
+  const captured=new Blob([new Uint8Array([57])],{type:'image/test'});
+  Blob.prototype.close=function(){assert.equal(this.type,'image/test');if(this!==captured)closedImages++;};
+  globalThis.OffscreenCanvas=class {};
+  globalThis.createImageBitmap=async()=>captured;
+  f.gpu.device.queue.copyExternalImageToTexture=(_,destination)=>{destination.texture.levels[0][0]=57;};
+ }
  const admission=createWebGpuPipelineAdmission({renderer:{backend:{isWebGPUBackend:true,device:f.client.device},compileAsync:async()=>{}},scene:new Scene(),camera:new PerspectiveCamera(),onFatal:e=>errors.push(e)});
  try{
   const vertex=f.client.device.createBuffer({size:16,usage:44});
@@ -2371,7 +2388,8 @@ for(const ending of ['present','end-frame-production'])for(const kind of ['unifo
   let readUpload;
   if(textures){
    const unrelated=f.client.device.createTexture({size:[1,1],format:'rgba8unorm',usage:23});
-   queue.writeTexture({texture:unrelated},new Uint8Array([57,0,0,0]),{bytesPerRow:4},[1,1]);
+   if(kind==='external image')queue.copyExternalImageToTexture({source:new globalThis.OffscreenCanvas()},{texture:unrelated},[1,1]);
+   else queue.writeTexture({texture:unrelated},new Uint8Array([57,0,0,0]),{bytesPerRow:4},[1,1]);
    readUpload=()=>textures.textures[0].levels[0][0];
   }else{
    const unrelated=f.client.device.createBuffer({size:112,usage:76,label:'bindingBuffer_object'});
@@ -2388,6 +2406,7 @@ for(const ending of ['present','end-frame-production'])for(const kind of ['unifo
   f.host.present();await flush();await f.host.idle();
   assert.equal(completions.length,0);assert.equal(released,false);assert.equal(new Uint32Array(displayed.data.buffer)[0],3);
   assert.equal(readUpload(),0);
+  assert.equal(closedImages,0);
   if(ending==='present'){
    const next=unpublishedFenceVertexDraw(f,vertex,{clock:f.clock,nativeWorldBoundary:committed.worldBoundary});
    await flush();await f.host.idle();f.host.present();await next;
@@ -2400,6 +2419,7 @@ for(const ending of ['present','end-frame-production'])for(const kind of ['unifo
   await until(()=>completions.length>0);assert.equal(released,false);
   for(const complete of completions.splice(0))complete();await release;
   if(ending!=='present'){assert.equal(new Uint32Array(displayed.data.buffer)[0],3);assert.equal(readUpload(),0);}
+  assert.equal(closedImages,kind==='external image'?1:0);
   assert.deepEqual(errors,[]);assert.equal(f.host.inspect().failed,false);
  }finally{admission.dispose();f.gpu.device.queue.onSubmittedWorkDone=physicalFence;for(const done of completions)done();f.close();}
 });

@@ -618,6 +618,22 @@
         "elapsedAtEnd": 3941.21999999855, "centerHp": 600,
         "receiptSha256": "deab8a5a656f955e5f43fa5477bd05152c39afee24c602a70e2a66855a0a8001"
       },
+      "day36ExternalImageRetirement": {
+        "baseline": {
+          "adapter": "NVIDIA Turing via Edge", "failureAt": 3626.157999997452,
+          "immediateFlushBlockedOn": "copyExternalImageToTexture",
+          "error": "A fence cannot cover uncommitted changes to a published frame; publish the next frame first.",
+          "nativeSubmissionsBeforeStop": 5, "remainingAnimals": 16, "drainAcknowledgements": 2,
+          "scope": "The original log identifies the operation that prevented immediate submission of the retained writes. It does not record the destination generation. The browser was closed after the runtime drained and stopped progressing.",
+          "logSha256": "628e0a9c6863d6110a8b176b7bb55a9522513c127dc5e658632ec41b63c3ca7d"
+        },
+        "cpu": {
+          "scope": "A private external image follows retained writes from a rejected native frame. Retirement waits for the replacement submit and native fence, or closes the image without uploading after frame production ends. General fences and immediate retirement still reject while the upload is unpublished.",
+          "focusedBefore": {"failed": 2, "sha256": "bbe199a5d57c62dc9b4514f33773fde3c9d89e78826e4333c450939e2a6af74f"},
+          "relatedAfter": {"passed": 284, "sha256": "6b9dccacd294ef2c3604621d39a0dfa44d368776a243061dd8155488d5039c5a"},
+          "productWebGpuBuild": "passed"
+        }
+      },
       "day35Waiting": {
         "scope": "CPU with Game, WASM, ordered terrain publication and deterministic Draw. The checkpoint restores the empty registry between waves and the exterior birth uses the west entrance.",
         "birth": {"actor": 5393, "body": 1, "event": 9827, "x": -19.2, "z": -16, "phase": 0, "quota": 7},

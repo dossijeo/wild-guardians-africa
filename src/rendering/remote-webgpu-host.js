@@ -1223,8 +1223,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           if (!resource || resource.pending || resource.retired || resource.nativeDestroyed ||
               resource.retirementRequested || resource.producerReleased) return false;
           const bufferWrite = operation.method === 'writeBuffer' && resource.kind === 'createBuffer';
-          const textureWrite = operation.method === 'writeTexture' && !resource.frameOwned && privateTexture(id) === resource;
-          if (!bufferWrite && !textureWrite) return false;
+          const textureUpload = (operation.method === 'writeTexture' || operation.method === 'copyExternalImageToTexture') &&
+            !resource.frameOwned && privateTexture(id) === resource;
+          if (!bufferWrite && !textureUpload) return false;
           disposition = 'uncommitted-upload';
         }
       }
