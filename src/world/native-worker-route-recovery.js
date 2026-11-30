@@ -317,7 +317,7 @@ export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false){
  const [first,second]=kinds;
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
  return kinds.length===1&&first===21||kinds.length===2&&
-   (first===21&&second===21||first===18&&[21,22].includes(second));
+   ([16,21].includes(first)&&second===21||first===18&&[21,22].includes(second));
 }
 
 export function copyNativeIdleCycleRecoveryPhase(value){
@@ -656,9 +656,8 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  const refs=members.map(member=>member.proof.reference);
  const strike=!ordinaryWorkers&&members[1].kind===27;
  const retreat=!ordinaryWorkers&&refs[1].purpose==='retreat';
- // In a live civil pair, Home18 is the only member that can own motor
- // programs. Its submitted gate clocks stay tied to its acquired boundary.
- if((ordinaryWorkers?members.some(({kind,proof})=>(nativeRecoveryGates(proof).length&&(kind!==18||!!refuge))||kind===18&&
+ // The moving member owns the motors at its own acquired boundary.
+ if((ordinaryWorkers?members.some(({kind,proof})=>(nativeRecoveryGates(proof).length&&(![16,18].includes(kind)||!!refuge))||kind===18&&
     (proof.reference.sourceRequest?.raidSpawnSequence||proof.reference.sourceRequest?.recoveryHit)):
     !refs[0].sourceRequest?.raidSpawnSequence)||
     strike&&(refs[1].purpose!=='center'||refs[1].restore&&refs[1].restore.requestedAt!==refs[0].sourceRequest?.requestedAt)||

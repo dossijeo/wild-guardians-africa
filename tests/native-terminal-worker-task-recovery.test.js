@@ -200,7 +200,7 @@ for(const kind of [14,15,16,17])test(`terminal Draw recovery preserves acquired 
  }
 });
 
-function gatedHarvest({gatesOnReturnOnly=false}={}){
+function gatedHarvest({gatesOnReturnOnly=false,withIdlePeer=false}={}){
  const original=nativeIdleCycleGameFixture({peer:false,remaining:5});
  const state=structuredClone(original.state);original.close();
  const [worker]=state.workers,center=state.structures.find(row=>row.id===worker.centerId);
@@ -214,26 +214,33 @@ function gatedHarvest({gatesOnReturnOnly=false}={}){
  crop.growth=999999;
  for(const slot of crop.water)slot.status='manual';
  state.plants.push(crop);
+ if(withIdlePeer){
+  const anchor=createPlant('plant-'+state.nextId++,'mijo',-22,6,center.id);
+  anchor.water[0].status='manual';state.plants.push(anchor);
+  state.workers.push({...structuredClone(worker),id:'worker-'+state.nextId++,personId:'person-7',x:anchor.x,z:anchor.z,
+   idleState:{...worker.idleState,anchorId:'farm-'+anchor.id,remaining:12}});
+ }
  const chunkKeys=[...Array.from({length:9},(_,i)=>[i%3-1,Math.floor(i/3)-1].join(',')),'2,-1','2,0','2,1'];
  return {state,worker,crop,chunkKeys};
 }
 
-const gatedRecoveryCuts=[{kind:14},{kind:16},{kind:16,movingGate:true}];
-for(const {kind,movingGate} of gatedRecoveryCuts)test(`terminal Draw recovery keeps both gate motors on the acquired ${kind===14?'Task14':'Carry16'} corridor${movingGate?' while the first gate opens':''}`,{timeout:45000},async t=>{
- const {state,worker,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:movingGate});
+const gatedRecoveryCuts=[{kind:14},{kind:16},{kind:16,movingGate:true},{kind:16,movingGate:true,withIdlePeer:true}];
+for(const {kind,movingGate,withIdlePeer} of gatedRecoveryCuts)test(`terminal Draw recovery keeps both gate motors on the acquired ${kind===14?'Task14':'Carry16'} corridor${movingGate?' while the first gate opens':''}${withIdlePeer?' with an Idle21 peer':''}`,{timeout:45000},async t=>{
+ const {state,worker,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:movingGate,withIdlePeer});
+ const peer=state.workers[1];
  const carry=kind===16,profile=nativeWorkerRouteRecoveryProfile(kind),ids=carry?[1000001,1000000]:[1000000,1000001];
  let acquired,replacement,attached=false;
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,onCommit(_record,data){acquired??=data[profile.bindingField];}});
  const ports=new MessageChannel();
  try{
-  await untilProduction(f,()=>f.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
+  await untilProduction(f,()=>f.records.filter(row=>row.kind==='initial-idle-body'&&row.committed).length===state.workers.length);
   assert.equal(f.command({kind:'harvest',id:'gated-recovery-harvest',targetId:crop.id}).value,true);
   async function advance(){f.advance(.05);await f.present();return f.snapshot();}
   let cut;
   for(let i=0;i<400;i++){
    const view=await advance();
    assert.deepEqual(f.faults,[]);
-   if(view.workers[0].nativeRouteAdmission!==profile.admission||!acquired)continue;
+   if(view.workers[0].nativeRouteAdmission!==profile.admission||!acquired||peer&&view.workers[1].nativeRouteAdmission!=='native-idle')continue;
    const openings=ids.map(id=>view.structures.find(row=>row.id===`structure-${id}`).gateOpen);
    const opening=carry&&!movingGate?openings.every(opening=>opening===1):openings[0]>0&&openings[0]<1&&openings[1]===0;
    if(opening){
@@ -249,37 +256,55 @@ for(const {kind,movingGate} of gatedRecoveryCuts)test(`terminal Draw recovery ke
   const terminal=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
   assert(terminal.terminal&&terminal.callbacksSettled);
   const route=await f.authority.terminalWorkerRoute();
-  assert.deepEqual(route,{kind,actorId:900011});
+  assert.deepEqual(route,peer?{version:2,members:[{kind,actorId:900011},{kind:21,actorId:Number(peer.id.slice(7))}]}:{kind,actorId:900011});
   replacement=await drawFixture({capabilities:{nativeTaskStartVersion:1,nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,
    nativeTaskConsequenceVersion:1,nativeTaskSettlementVersion:1,nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,
    nativeIdleCycleIdlePhaseVersion:1,nativeIdleStrollVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
-  const {recoveredWorkerRoute:{execution,resources}}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  const {execution,resources}=source.members?.[0]??source;
+  const idle=source.members?.[1].execution;
+  const idleRef=idle?.binding.reference;
+  const idleEpoch=idleRef?.worldBoundary.effectiveTime;
   const ref=acquired.reference,boundary=ref.worldBoundary,epoch=boundary.effectiveTime,at=cut.elapsed;
   assert.equal(execution.executedThrough,at);
   assert.deepEqual(execution.binding,acquired);
   assert.deepEqual(resources.presentation.gates.map(gate=>gate.gateId),ids);
   for(const key of ['x','z','walkPhase','carryPhase'])assert.equal(execution[key],cut.workers[0][key]);
   const {client,host}=replacement;
-  function makeGroup(clock){
+  function makeGroup(clock,clockEpoch=epoch){
    const buffer=client.device.createBuffer({size:16,usage:72});
    client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
-   client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,...clock});
+   client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch:clockEpoch,...clock});
+   if(clock.nativeIdleCycle)client.registerClockBinding(buffer,{byteOffset:4,semantic:'idle-offset',epoch:clockEpoch,period:3.8,...clock});
    return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
   }
   const actor=makeGroup({[profile.clockField]:ref,resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)});
   const motors=ids.map(gateId=>makeGroup({nativeGate:{gateId,worldBoundary:boundary},resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)}));
+  const peers=idle?[makeGroup({nativeIdleCycle:idleRef},idleEpoch)]:[];
   function frame(groups){
-   return replacement.frame(0,{nativeWorldBoundary:boundary,clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
+   return replacement.frame(0,{nativeWorldBoundary:source.worldBoundary??boundary,clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
   }
-  for(const motor of motors)await assert.rejects(frame([actor,motor]),/Replacement requires its bound worker clock/);
-  const drawing=frame([actor,...motors]);drawing.catch(()=>{});await flush();await host.idle();
+  for(const motor of motors)await assert.rejects(frame([actor,motor,...peers]),/Replacement requires its bound worker clock/);
+  if(idle){
+   await assert.rejects(frame([actor,...motors]),/Replacement requires its bound worker clock/);
+   await assert.rejects(frame([...motors,...peers]),/Replacement requires its bound worker clock/);
+  }
+  const drawing=frame([actor,...motors,...peers]);drawing.catch(()=>{});await flush();await host.idle();
   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
   host.present();await drawing;
-  const witness=await f.authority.checkHeldDraw(30,hold,route),age=floorFloat32(at-epoch);
+  const receipt=await f.authority.checkHeldDraw(30,hold,route),age=floorFloat32(at-epoch);
+  const witness=receipt.members?.[0]??receipt;
   assert.equal(witness.relativeTime,age);
   assert.deepEqual(witness.nativeGates,ids.map(gateId=>({nativeGate:{gateId,worldBoundary:boundary},gateElapsed:epoch+age})));
   const pick=captureNativeRoutePickFrame(host.inspect());
+  if(idle){
+   assert.notEqual(idle.bodyId,execution.bodyId);
+   assert.equal(idle.executedThrough,at);
+   assert.equal(receipt.members[1].relativeTime,floorFloat32(at-idleEpoch));
+   assert.deepEqual(receipt.members[1].nativeIdleCycle,idleRef);
+   assert.equal(pick.getIdleCycleElapsed(idleRef),receipt.members[1].relativeTime);
+  }
   for(const sample of witness.nativeGates)assert.equal(pick.getGateTime(sample.nativeGate,epoch),sample.gateElapsed);
   assert.equal(carry?pick.getConsequenceTime(ref,epoch):pick.getStartTime(ref,epoch),epoch+age);
   await f.attachRecoveredResources(replacement,{carryGateGroups:carry?motors:undefined});attached=true;
@@ -292,6 +317,7 @@ for(const {kind,movingGate} of gatedRecoveryCuts)test(`terminal Draw recovery ke
   const delivered=later.events.filter(event=>event.type==='CrateDelivered');
   assert.equal(delivered.length,1);
   assert.equal(later.workers[0].id,worker.id);
+  if(peer)assert.equal(later.workers[1].id,peer.id);
   assert.equal(f.records.filter(record=>record.kind==='task-start'&&record.committed).length,1);
   assert.equal(f.records.filter(record=>record.kind==='task-consequence'&&record.committed).length,1);
   const crateId=delivered[0].targetId;

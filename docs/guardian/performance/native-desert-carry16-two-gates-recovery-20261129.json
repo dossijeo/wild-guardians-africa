@@ -145,6 +145,30 @@
       "harnessSha256": "ef95a8669aa6d7a7f7647135f023686f895efebdfaaca6d6832e0783b492ea2a"
     }
   },
+  "movingGateWithIdlePeer": {
+    "baseline": "87ba24fef07a4b37d6627bf94cd3e2f107595126",
+    "scope": "Desert 983 with two civilians at separate positions. Worker 900011 carries a crate across two gates. Worker 1000004 retains the acquired Idle21 schedule. Edge with the explicit native profile and controlled 50 ms Hosted steps.",
+    "baselineRejection": "The lost Draw retires; terminalWorkerRoute returns null for the Carry16 and Idle21 pair.",
+    "loss": { "at": 15.099999999999891, "openingsByGateId": [0, 0.08333333333333157], "beforeFrame": 210, "holdId": 133, "heldPublication": 232, "publicationFloor": 232, "originalDrawDrained": true, "resourceCallbacksSettled": true },
+    "firstReplacement": {
+      "frame": 1,
+      "worldTicket": 14,
+      "beforeActivation": true,
+      "carry": { "actor": 900011, "body": 1, "age": 0.04999999701976776, "picked": "worker-900011", "cargoPieces": 9 },
+      "idle": { "actor": 1000004, "body": 2, "age": 5.099999904632568, "picked": "worker-1000004" },
+      "gateIds": [1000001, 1000000],
+      "gateSamples": [15.09999999701966, 15.09999999701966]
+    },
+    "delivery": { "event": "event-29213", "at": 24.95, "crate": "crate-1000006", "frame": 376, "ticket": 16, "credit": { "n": "14", "d": "1" }, "count": 1, "finalOpenings": [1, 1], "replacementDrained": true, "pageErrors": [] },
+    "regression": { "test": "tests/native-terminal-worker-task-recovery.test.js", "passed": 28, "failed": 0, "skipped": 0, "sha256": "b66992308e02a3eb7cc134e68b77d237ec726c192c80e352f32d56d7163ebbe7", "baselineSha256": "401add6b63d560f8ae06fa6f73f4e0d1d63f2a4fea360899dd4b255a051792a0" },
+    "productionBuild": { "modules": 759, "seconds": 49.79, "sha256": "41fd980561287fe80024810909c85a8e88816838e3ac739265ac005a5ba828cc" },
+    "evidence": {
+      "raw": "native-desert-carry16-idle21-moving-gate-loss-20261130-extended.json",
+      "rawSha256": "577f1348199b0e673bbd4a0d7d7f6710b2accff0c9dc4751abfb55e18c169a13",
+      "inputSha256": "49dbace83167aa1ed730b15d5d24ccf41d328eb3933c217911abce9882263982",
+      "harnessSha256": "0b3b189f47213498c07d353916feae7745b82eeaefa76f922285602700d3fe25"
+    }
+  },
   "evidence": {
     "raw": "native-desert-carry16-two-gates-terminal-recovery-20261129-cargo-extended.json",
     "rawSha256": "9e7e8caa18a592062504837f010186662c3a6446e2c5edaff08d7ab538d3a86b",
