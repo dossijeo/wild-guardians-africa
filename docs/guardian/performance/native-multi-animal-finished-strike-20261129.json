@@ -2151,5 +2151,31 @@
       "spatial-threaded.wasm": "74637e6cad144a4214948a7f433a3795f3c07e53e70ef44630b51488a496e419"
     }
   },
+  "earlyCenterBirthSourceTerrain": {
+    "base": "4056655005199dc6386e39cd1be4a1036e909772",
+    "scope": "NVIDIA, Sabana 712 saved night 6, 453 HP, early center birth enabled by the harness. The second run adds the four observed keys to the initial residency request as a diagnostic control.",
+    "commonRoute": {"actor": 63, "body": 1, "origin": [37, 115.65], "phase": 0, "target": 2, "targetPosition": [-12, 0], "effectiveTime": 0.3},
+    "normalResidency": {
+      "source": {"appliedAtRequest": 5, "receivedAtRequest": 8, "required": 9, "receivedAfterMs": 2, "waitMs": 5234.6},
+      "blockingRevisions": [
+        {"sequence": 6, "key": "-1,0", "prepareMs": 382.3},
+        {"sequence": 7, "key": "-1,1", "prepareMs": 1575},
+        {"sequence": 8, "key": "-1,2", "prepareMs": 1354.2},
+        {"sequence": 9, "key": "0,3", "prepareMs": 1301.6}
+      ],
+      "drawAcknowledgementsContinued": true, "checkpointPending": false, "reconciliationHeld": false,
+      "initialRigAlreadyReadyAtSource": true, "clipWaitMs": 3973.9, "pipelineStartAfterMs": 9239.9, "authorityTimeoutAfterMs": 9957.4,
+      "ready": false, "go": false
+    },
+    "keysInBootstrap": {
+      "source": {"appliedAtRequest": 2, "receivedAtRequest": 4, "required": 5, "waitMs": 459.7},
+      "rigWaitMs": 2037.3, "clipWaitMs": 3937.6, "pipelineStartAfterMs": 6468.9, "pipelineEndAfterMs": 9426.2,
+      "captureStartAfterMs": 9728, "authorityTimeoutAfterMs": 10029.9, "ready": false, "go": false
+    },
+    "evidenceSHA256": {
+      "birth-453-terrain-baseline-nvidia.json": "a86c483c1cf0e4f73818a9881983a48e922a4dd4b43369ec9aa085a1b739150e",
+      "birth-453-terrain-bootstrap-nvidia.json": "7c4d0e52d8a72d4097aad98957b9e4faae6ec38c65523525b78ff900f8a61f5d"
+    }
+  },
   "remaining": "The qualified crop wave completes on NVIDIA from live birth, after public checkpoint reload including the sole surviving retreat, and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. Attribution of the earlier intermittent Strike27 rejection, other cuts without a restorable census, ordinary activation and integrated cadence qualification remain open."
 }

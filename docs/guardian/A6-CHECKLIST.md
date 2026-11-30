@@ -1531,9 +1531,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   solicitudes y el cuerpo del golpe terminado. La incursión confirmó
   cinco salidas, una sola ruina y drenaje a t289,22.
   El contraste físico de arranque con 453 HP se detiene antes de la ruina.
-  El primer Route26 espera 5,41 s la publicación 9, prepara el rig en
-  3,94 s y agota el plazo durante la admisión de pipelines. Al empezar
-  la espera, Surface tenía aplicada la publicación 5 y recibida la 8.
+  La publicación 9 llega a Surface 2 ms después de la solicitud Route26.
+  Surface tarda 5,23 s en poder usarla. Las publicaciones 6–9 esperan
+  cuatro revisiones gráficas de terreno ordenadas mientras Draw sigue
+  confirmando paquetes. Un control que carga esos cuatro chunks durante
+  el arranque reduce la espera de fuente a 460 ms y conserva cuerpo,
+  origen, fase y destino. Aun así agota el plazo tras iniciar la captura:
+  queda pendiente el coste del rig, los pipelines y el paquete preparado.
   [Controles del relevo](performance/native-multi-animal-finished-strike-20261129.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
