@@ -1675,7 +1675,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   el centro, la oleada completa nació y confirmó cuatro golpes. Otro
   Strike27 agotó el plazo después de dos recapturas. Un recorrido
   instrumentado se detuvo antes, esperando la publicación de Route26.
-  El perfil ordinario sigue sin incluir al rinoceronte en esta oleada.
+  La repetición completa desde «Continuar» en NVIDIA terminó a
+  t4128,298 con 60 golpes, un fallo, 16 retiradas y el centro a 600 HP.
+  El rinoceronte conservó el cuerpo 14, con cinco marchas, cinco
+  ataques y Retreat a edad inicial cero. El cuadro 870 confirmó la
+  ausencia y Draw drenó sin errores. El perfil ordinario admite
+  un rinoceronte en una única oleada protegida de Sabana de hasta 16
+  animales. La prueba de nacimiento en Game, WASM y Draw comprueba
+  el radio y los 16 cuerpos distintos, y rechaza un segundo
+  rinoceronte u otra oleada. Quedan abiertas la pérdida de Draw en
+  esta oleada y su cadencia.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó

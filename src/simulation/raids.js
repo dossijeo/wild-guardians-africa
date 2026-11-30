@@ -977,11 +977,15 @@ export function nativeRuinedPressureWave(state){
 }
 function nativeShelteredWaveProfile(state){
  const {raid,structures,workers,spells}=state;
- return state.biome==='sabana'&&raid?.daytime===false&&raid.pressureFacts?.introductory===false&&
+ const sheltered=state.biome==='sabana'&&raid?.daytime===false&&raid.pressureFacts?.introductory===false&&
    spells.length===0&&
    structures.length===1&&structures[0].kind==='center'&&
-   workers.every(w=>w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission&&!w.incapacitated&&!w.hits)&&
-   nativePressureWaveMembers(raid)?.every(a=>nativeShelteredWaveSpecies(a.species)&&!a.magicDown&&
+   workers.every(w=>w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission&&!w.incapacitated&&!w.hits);
+ if(!sheltered)return false;
+ const members=nativePressureWaveMembers(raid);
+ if(!members)return false;
+ const singleRhino=raid.waves.length===1&&members.length<=16&&members.filter(a=>a.species==='rhino').length===1;
+ return members.every(a=>(nativeShelteredWaveSpecies(a.species)||(singleRhino&&a.species==='rhino'))&&!a.magicDown&&
      !(a.magicStunUntil>state.elapsed)&&!a.magicImpact);
 }
 function waveBirth(state,animal){

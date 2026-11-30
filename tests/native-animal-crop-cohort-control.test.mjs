@@ -10,7 +10,7 @@ import {gunzipSync} from 'node:zlib';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {nativeCropWaveCheckpoint,savedNativeWaveWait,validateNativeCropWaveCheckpoint} from '../src/simulation/native-crop-wave-checkpoint.js';
-import {nativeAnimalCropPublicationMatches,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,planNight,savedRaidStrike} from '../src/simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,nativeShelteredSavannaCropWave,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,planNight,savedRaidStrike} from '../src/simulation/raids.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
@@ -485,6 +485,75 @@ test('the cold wave publishes all demanded chunks before its route uses their ma
   assert.deepEqual(routeSource,{minSequence:batch.sequence,manifest});
   assert.equal(run.records[0].committed,false);assert.deepEqual(run.faults,[]);
  }finally{hold?.();await run.close();}
+});
+
+test('the ordinary Sabana pressure plan admits a born rhino at its original radius',async()=>{
+  const completedNight=deserialize(gunzipSync(read('tests/fixtures/sabana712-d6-native-multi-reservation-after-raid.json.gz')).toString());
+  const setup=await nativeProductionAuthority(completedNight,{chunkKeys:liveWaveChunks});
+  let state;
+  try{
+    const dawn=await setup.command({kind:'advance',seconds:.2,steps:256,nightFastForward:true});
+    assert(JSON.parse(dawn.snapshot).pauses.includes('hiring'));
+    await setup.command({kind:'hire',id:'rhino-field-decline-hiring',selection:{}});
+    let paid=0;
+    for(const z of [11,13,15,17,19,-11,-13,-15,-17,-19])for(const x of [77,79,81,83,85,87,89,91,93,95,97]){
+      if(paid===56)break;
+      const result=await setup.command({kind:'plant',id:`rhino-field-${x}-${z}`,species:'yuca',x,z});
+      if(result.value===true)paid++;
+    }
+    state=setup.snapshot();
+    assert.equal(paid,56);
+    assert.equal(state.workers.length,0);
+    assert.deepEqual(state.ledger.balance,{n:'147',d:'1'});
+  }finally{await setup.close();}
+  while(state.day<=18){
+    state.nightPlan=null;
+    planNight(state);
+    if(state.day===18)break;
+    state.day++;
+  }
+  assert.equal(state.nightPlan.waves.length,1);
+  assert.equal(state.nightPlan.group.length,16);
+  assert.equal(state.nightPlan.group.filter(species=>species==='rhino').length,1);
+  state.time=state.nightPlan.at-.01;
+  const run=await nativeProductionAuthority(state,{chunkKeys:liveWaveChunks,nativeWorkerLifecycle:true,
+    emptyBeastPhysics:true,drawCropCohort:true});
+  const declarations=[],send=run.controlPort.postMessage;
+  run.controlPort.postMessage=message=>{if(message.cropWaveBirth)declarations.push(message.cropWaveBirth);send(message);};
+  try{
+    let spawn,admitted;
+    for(let i=0;i<16&&!admitted;i++){
+      const result=await withDraw(run,run.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+      for(const key of result.residency.missing)await run.command({kind:'addChunk',key});
+      spawn??=result.events.find(event=>event.type==='RaidSpawned');
+      await run.present();
+      admitted=run.records.find(row=>row.committed&&row.cropBinding);
+    }
+    assert(spawn,'Expected the pressure-selected raid');
+    assert(admitted,'The wave did not acquire a movement program');
+    assert.equal(declarations.length,1);
+    const live=run.snapshot();
+    assert(nativeShelteredSavannaCropWave(live));
+    const secondRhino=structuredClone(live);
+    secondRhino.raid.animals.find(animal=>animal.species!=='rhino').species='rhino';
+    assert.equal(nativeShelteredSavannaCropWave(secondRhino),false);
+    const laterWave=structuredClone(live);
+    laterWave.raid.waves.push([{species:'warthog'}]);
+    assert.equal(nativeShelteredSavannaCropWave(laterWave),false);
+    const rhino=spawn.raidFacts.actors.find(actor=>actor.species==='rhino');
+    const born=declarations[0].requests.find(row=>row.actorId===Number(rhino.id.slice(7)));
+    assert(born,'Expected the original rhino body in the birth record');
+    assert.deepEqual([born.x,born.z,born.phase,born.radius],[rhino.spawn.x,rhino.spawn.z,0,
+      ANIMAL_ACTIONS.animals.rhino.presentation.footprint.radius]);
+    const owners=[...declarations[0].requests,...(declarations[0].waiting??[])];
+    assert.equal(owners.length,16);
+    assert.equal(new Set(owners.map(row=>row.bodyId)).size,16);
+    assert.equal(owners.find(row=>row.actorId===admitted.cropBinding.reference.actorId).bodyId,admitted.cropBinding.reference.bodyId);
+    const {nativeSubmission}=await withDraw(run,admitted.packet.presented);
+    assert.equal(nativeSubmission.assignment,admitted.cropBinding.assignmentSequence);
+    assert.deepEqual(run.faults,[]);
+    assert.deepEqual(run.errors,[]);
+  }finally{await run.close();}
 });
 
 test('an ordinary native wave shares the surviving center without sharing bodies or attack sites',async t=>{
