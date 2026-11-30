@@ -868,6 +868,38 @@
     },
     "reference": "https://chromium.googlesource.com/chromium/src/+/c370dac8ec6123480b37969f075d24cdd3c927f8/components/viz/service/frame_sinks/compositor_frame_sink_support.cc#746"
   },
+  "fullNativeGranRioSelectorCampaign": {
+    "revision": "3d953f30f0601ed85184f898e97cd1fed98fd145",
+    "scope": "Gran Rio seed 712 from the selector, with the native worker profile enabled by the actual Vite configuration. A paid millet purchase and immediate paid hire through the public controls begin the run. No initial save, injected wall clock, or harness override of the authority profile.",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "elapsed": 2792.235705587025,
+    "wallMilliseconds": 2055010,
+    "distinctSubmittedDraws": 1,
+    "distinctSubmittedAuthorityEpochs": 1,
+    "paidHires": 5,
+    "crateDeliveries": 1,
+    "nativeAnimalProgramsWithFirstAgeZero": 33,
+    "uniqueLogicalHits": 14,
+    "nights": [
+      {"species":"warthog","actor":"animal-11","body":2,"programs":5,"hits":2,"hpAfterHits":560,"raidEndedAt":441.2418161888168,"absenceFrame":1221},
+      {"species":"hyena","actor":"animal-13","body":4,"programs":7,"hits":3,"hpAfterHits":485,"raidEndedAt":1076.7865619668364,"absenceFrame":2268},
+      {"species":"buffalo","actor":"animal-15","body":6,"programs":9,"hits":4,"hpAfterHits":345,"raidEndedAt":1705.7483308335088,"absenceFrame":3609},
+      {"species":"lion","actor":"animal-17","body":8,"programs":9,"hits":4,"hpAfterHits":185,"raidEndedAt":2213.942475815238,"absenceFrame":4824},
+      {"species":"rhino","actor":"animal-19","body":10,"programs":3,"hits":1,"hpAfterHits":125,"raidEndedAt":2792.235705587025,"absenceFrame":5898}
+    ],
+    "ruin": {"ticket":189,"at":2781.3057055869854,"frame":5889,"retreatActor":19,"retreatBody":10,"retreatAge":0.019999999552965164,"centerHp":0},
+    "terminal": {"result":"defeat","gameOverCount":1,"lastDraw":5903,"drainCount":1,"visualRecoveryCount":0,"errors":[]},
+    "clockBlockedOrdinaryPacketsReturned": {"kind26":7,"kind27":3,"matchedAndRetained":10,"kind4":0},
+    "limits": "The continuous run verifies selector through defeat and drain. The kind4 rejection itself is covered by the separate lagged-clock save in centerRuinPendingFrameHandoff. This run does not measure C4 cadence or cover the other biome and Game paths.",
+    "browserDiagnostics": {"favicon404":2,"otherCapturedHttpFailures":0},
+    "evidenceSHA256": {
+      "native-gran-rio-menu-712-paid-millet-campaign-immediate-five-nights-ruin-yield-3d953-20261130-extended.json":"672b36084124476cc66ad909f265bcd554565366f0ec179ae08b9f217df74675",
+      "native-gran-rio-menu-712-paid-millet-campaign-immediate-five-nights-ruin-yield-3d953-20261130-run-config.json":"be86e381cd03768aa17190392b59d5c9e5e36939c8452e299261ef2a6f87fc8d",
+      "immediate-five-nights-ruin-yield-3d953-verified.json":"993f16d88f4187c27142eb74373af63c15b1949e3bed603f77bd4d94c394d40f",
+      "verify-gran-rio-ruin-yield.mjs":"71577c1e4c1157863be608f16e152235edf5e8959752d64ee07d052e7267bc89",
+      "qualify-gran-rio-five-nights-ruin-yield.mjs":"331dbc5b6a86118a0a41b8fd5ce53112f7d5bf598b5bd7db392113599abd742d"
+    }
+  },
   "surfaceRegression": {
     "before": "Neither Task14 nor Farm23 registered the catch-up target.",
     "after": "Both apply exactly 160 through 254 in ordered slices with task yields, leaving 255 queued.",
