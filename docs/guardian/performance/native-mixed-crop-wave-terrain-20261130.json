@@ -632,6 +632,18 @@
           "focusedBefore": {"failed": 2, "sha256": "bbe199a5d57c62dc9b4514f33773fde3c9d89e78826e4333c450939e2a6af74f"},
           "relatedAfter": {"passed": 284, "sha256": "6b9dccacd294ef2c3604621d39a0dfa44d368776a243061dd8155488d5039c5a"},
           "productWebGpuBuild": "passed"
+        },
+        "isolatedNvidia": {
+          "scope": "Real WASM residency commit, the product remote client and Host on MessagePorts, an actual ImageBitmap captured from OffscreenCanvas, and NVIDIA Turing readback. This uses a minimal scene and does not identify the destination generation from the original full-game failure.",
+          "base": "d86048450", "candidate": "5e38b8d20", "cases": 4,
+          "beforeEveryCase": {"newPixel": [0,0,0,0], "oldVertexBytes": [3,0,0,0], "copies": 0},
+          "baseRetirementRefusals": 2, "generalAndImmediateFenceRefusals": 8,
+          "replace": {"deferredAfter": 2, "pixel": [57,105,134,255], "copies": 1, "replacementSubmitted": true},
+          "endFrameProduction": {"deferredAfter": 2, "pixel": [0,0,0,0], "copies": 0, "replacementSubmitted": false},
+          "adapter": {"vendor":"nvidia","architecture":"turing"}, "drainedCases": 4, "gpuErrors": 0,
+          "qualificationScript": ".cache/native-multi-animal/crop-control-cohort/external-image-retirement-nvidia.mjs",
+          "scriptSha256": "78677fa7b10c2871e928920e230080331801ca33e6015d59e5448194461f30d0",
+          "receiptSha256": "3d39a6358f839e072105172bd5e1f14eaf7232d51d60b1426ccaa585bbe999ef"
         }
       },
       "day36ContinuousNvidia": {
@@ -794,7 +806,7 @@
         "logSha256": "2c0e435221d521f2c7d8295dbf9e7a237e490b4a39adbfdd52026ad06a043433",
         "saveSha256": "78e36bcfdff67790f46039f7e34bc9bc15385c9c6475d66472bb7c6f6b447cca"
       },
-      "remaining": "Physical loss while the later rhino still has no target after the live handoff, loss after an intervening world mutation while the first READY is pending, physical reproduction of the interior Float32 collision or the deferred external image retirement, and integrated cadence still need qualification."
+      "remaining": "Physical loss while the later rhino still has no target after the live handoff, loss after an intervening world mutation while the first READY is pending, physical reproduction of the interior Float32 collision, and integrated cadence still need qualification."
     },
     "day38Handoff": {
       "scope": "Sabana 712, a planned wave of 16 and one later warthog. The center remains operational. The two public saves were captured with the last first-wave retreat running and with the next plan pending after all bodies had left. NVIDIA used Continue and the ordinary native profile for both.",

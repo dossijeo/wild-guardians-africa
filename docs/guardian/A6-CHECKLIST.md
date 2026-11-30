@@ -1746,7 +1746,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   drenajes. El cuadro 1164 presentó la ausencia. La copia de imagen externa
   que bloqueó el fence de retirada en el primer intento quedó reproducida en
   los controles de reemplazo y cierre de la cola. La pasada completa no
-  volvió a encontrar ese caso.
+  volvió a encontrar ese caso. En el contraste aislado sobre NVIDIA, la
+  preimagen rechazó ambos fences de retirada. Con el cambio, el reemplazo
+  subió una vez el píxel exacto `[57,105,134,255]` tras esperar su envío. El
+  cierre descartó el bitmap sin subirlo. En los cuatro casos se conservó el
+  vértice publicado durante la espera, se mantuvieron los rechazos de los
+  fences inmediatos y la cola drenó sin errores.
   Desde el guardado público de la última retirada anterior al nacimiento,
   NVIDIA perdió Draw con el primer READY del rinoceronte retenido. El
   sustituto conservó el ticket de mundo 3 y ambos fences acreditaron el
