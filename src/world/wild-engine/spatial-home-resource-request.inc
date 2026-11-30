@@ -331,6 +331,45 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_stopped_task_home_request(double actor,doubl
     double generation,double village,double homeX,double homeZ){
   return requestStoppedTaskHome(actor,session,assignment,generation,village,homeX,homeZ,0);
 }
+// A restored waiting assignment never acquired a route in this session. Its
+// bound, unreserved disc can declare Home without an invented Stop25.
+EMSCRIPTEN_KEEPALIVE int nav_intent_restored_waiting_task_home(double actor,double session,double taskId,double targetId,
+    double x,double z,double yaw,double run,double walk,double carry,double remaining,
+    double village,double homeX,double homeZ,int declare){
+  auto& s=state();
+  if(!integer(actor)||session!=double(s.session)||!integer(taskId)||!integer(targetId)||
+     !integer(village)||!coordinate(homeX)||!coordinate(homeZ)||(declare!=0&&declare!=1))return -1;
+  const auto found=s.activeIntents.find(uint64_t(actor));if(found==s.activeIntents.end())return 0;
+  auto& intent=found->second;
+  if(!intent.restoredWaitingTaskMotion)return 0;
+  if(*intent.restoredWaitingTaskMotion!=std::array<double,5>{yaw,run,walk,carry,remaining}||
+     intent.task!=uint64_t(taskId)||intent.target!=uint64_t(targetId)||!intent.requiresResources||!intent.lease||
+     intent.animal||intent.home||intent.delivery||intent.actionBinding||intent.restoredActionSource||intent.heldIdleTaskSource)return -2;
+  const bool waiting=!intent.generation&&(intent.state==PlanningState::WaitingBlocked||intent.state==PlanningState::WaitingUnknown);
+  const bool pending=intent.state==PlanningState::AwaitingResources&&
+    pendingTaskRoute(session,intent.slot,intent.generation,double(intent.resourceRequestSequence));
+  if(!waiting&&!pending)return -2;
+  const auto worker=s.workers.find(intent.actor);const auto task=s.tasks.find(intent.task);SpatialBodyView body;
+  if(worker==s.workers.end()||task==s.tasks.end()||task->second.assigned!=intent.actor||task->second.target!=intent.target||
+     task->second.center!=worker->second.center||worker->second.eligible||worker->second.actionActive||worker->second.inactiveSequence||
+     !worker->second.bodyBound||!worker->second.body||!spatialReadBody(worker->second.body,body)||body.kind!=0||
+     !(body.flags&1)||(body.flags&2)||body.x!=x||body.z!=z||worker->second.x!=x||worker->second.z!=z||
+     s.reservedBodies.count(worker->second.body)||s.suspendedBodies.count(worker->second.body))return -2;
+  if(!declare)return 1;
+  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
+  auto request=std::make_shared<NativeHomeResourceRequest>();
+  request->actor=intent.actor;request->session=s.session;request->village=uint64_t(village);
+  request->homeX=homeX;request->homeZ=homeZ;request->at=s.effectiveTime;
+  request->body=worker->second.body;request->radius=body.r;request->profile=intent.profile;request->bodyFlags=body.flags;
+  request->x=x;request->z=z;request->yaw=yaw;request->runPhase=run;request->walkPhase=walk;
+  request->carryPhase=carry;request->runRemaining=remaining;
+  task->second.assigned=0;
+  releaseIntent(s,intent.actor,PlanningState::Cancelled,false);
+  intent.lease=false;intent.home=true;intent.state=PlanningState::AwaitingResources;
+  intent.approachKnown=true;intent.approachX=float(homeX);intent.approachZ=float(homeZ);intent.approachRadius=0;
+  intent.homeRequest=std::move(request);intent.homeRequest->sequence=s.intentSequence+1;
+  emitIntentChange(s,intent);s.entityRevision++;return 1;
+}
 EMSCRIPTEN_KEEPALIVE int nav_intent_task_flight_request(double actor,double session,double assignment,
     double generation,double village,double homeX,double homeZ,double event,int stopped){
   if(!integer(event)||spatial_world_biome()!=1||(stopped!=0&&stopped!=1))return -1;

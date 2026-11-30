@@ -361,6 +361,7 @@ struct ActiveIntent {
   int dependencyProfile=-1;
   std::set<std::pair<int,int>> routeSectors;
   bool requiresResources=false;uint64_t resourceRequestSequence=0;double resourceRequestedAt=0;
+  std::optional<std::array<double,5>> restoredWaitingTaskMotion;
   std::optional<std::array<double,16>> pendingTaskCancellation;
   uint64_t assignmentSequence=0;
   double assignedAt=0;
@@ -1320,7 +1321,7 @@ void releaseIntent(IntentState& s,uint64_t actor,PlanningState next,bool notify=
     }
   }
   intent.blockedCropGroups.clear();
-  releaseRoute(s,intent);intent.state=next;
+  releaseRoute(s,intent);intent.restoredWaitingTaskMotion.reset();intent.state=next;
   if(notify)emitIntentChange(s,intent);
   intent.task=0;intent.target=0;if(notify)s.invalidations++;
 }

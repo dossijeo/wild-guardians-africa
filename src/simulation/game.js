@@ -1794,6 +1794,8 @@ function updateWorkers(s,dt,nav) {
         if(execution.arrived)nav.intentTaskPlanner.requestNativeCompletedTaskHome(s,w);
         continue;
       }
+      if(ended&&nativeExecutionActive&&w.nativeRouteAdmission==='pending-resources'&&
+         nav.intentTaskPlanner.nativePendingTaskHomeSource?.(s,w)?.restoredHome)continue;
       if(ended&&!['acting','carrying'].includes(w.status)) {cancelIdle(w);releaseTask(s,w);w.status='returning';w.path=null;notifyWorkerPlanningChange(s,w);continue;}
       if(w.status==='arriving') {
         let arrivalMark=workerProfile?performance.now():0;

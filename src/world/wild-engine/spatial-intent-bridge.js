@@ -536,6 +536,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       if(wasm.nav_intent_restore_task_action(numericId(worker.id),NATIVE_TASK_ACTION_KINDS.indexOf(action.kind),action.duration,action.elapsed,worker.heading,worker.runPhase??0,worker.walkPhase??0,worker.carryPhase??0,worker.runRemaining??0)!==1)throw Error('Native restored action declaration rejected');
     }
     const routed=restored?wasm.nav_intent_replan_pending_routes():0;
+    for(const worker of state.workers)if(worker.nativeRouteAdmission==='pending-resources'&&!pendingTaskRoute(worker.id)){
+      if(wasm.nav_intent_restore_waiting_task_motion?.(numericId(worker.id),worker.heading??0,worker.runPhase??0,
+        worker.walkPhase??0,worker.carryPhase??0,worker.runRemaining)!==1)throw Error('Native saved waiting Task lost its pose');
+    }
     return {restored,routed};
   };
   const pendingTaskRoute=actorId=>{
@@ -4594,6 +4598,19 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       throw Error('Native blocked Task Home requires its retained assignment');
     return declareNativeTaskHomeFromHeld(source,home);
   };
+  const restoredWaitingTaskHome=(worker,task,home,declare=false)=>{
+    if(declare)syncBoundaryTime();
+    const actor=numericId(worker.id);
+    const status=wasm.nav_intent_restored_waiting_task_home?.(actor,wasm.nav_intent_session(),numericId(task.id),numericId(task.targetId),
+      worker.x,worker.z,worker.heading??0,worker.runPhase??0,worker.walkPhase??0,worker.carryPhase??0,worker.runRemaining,
+      home.villageId,home.x,home.z,declare?1:0);
+    if(!declare)return status===1;
+    if(status===-4)return null;
+    if(status!==1)throw Error('Native restored waiting Task Home source changed');
+    const request=nativeHomeRequestReference(actor);
+    if(!request)throw Error('Native restored waiting Task lost its Home declaration');
+    return request;
+  };
   const requestNativeIdleCycleHome=(source,home,raidSpawnSequence=0)=>{
     const held=copyNativeIdleCycleAttestation(source),r=held.reference;
     if(r.worldBoundary.authorityEpoch!==epoch()||JSON.stringify(nativeIdleCycleBinding(r.actorId))!==JSON.stringify(held))throw Error('Native Idle cycle Home source is not current');
@@ -5624,7 +5641,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     nativeIdleStrollFailedRestReference,startNativeIdleStrollAfterGpuQuiescence,nativeIdleStrollBinding,nativeIdleStrollBindings,nativeIdleStrollExecution,nativeIdleStrollHeldExecution,prepareNativeIdleStrollStopProposal,captureNativeIdleStrollStopProposal,revalidateNativeIdleStrollStopProposal,cancelNativeIdleStrollStopProposal,nativeIdleStrollStopBinding,prepareNativeFarmArrivalStopProposal,captureNativeFarmArrivalStopProposal,revalidateNativeFarmArrivalStopProposal,cancelNativeFarmArrivalStopProposal,nativeFarmArrivalStopBinding,prepareNativeIdleStrollProposal,captureNativeIdleStrollProposal,revalidateNativeIdleStrollProposal,cancelNativeIdleStrollProposal,
     prepareNativeTaskRouteStopProposal,captureNativeTaskRouteStopProposal,revalidateNativeTaskRouteStopProposal,cancelNativeTaskRouteStopProposal,nativeTaskRouteStopBinding,
     stopNativeTaskRouteAfterGpuQuiescence,
-    requestNativeTaskHomeFromCompletion,requestNativeTaskHomeFromStop,requestNativeTaskHomeFromBlocked,requestNativeRepairFlight,
+    requestNativeTaskHomeFromCompletion,requestNativeTaskHomeFromStop,requestNativeTaskHomeFromBlocked,restoredWaitingTaskHome,requestNativeRepairFlight,
     nativeIdleCycleBinding,nativeIdleCycleBindings,nativeIdleCycleNextRequest,nativeIdleCycleExecution,prepareNativeIdleCycleProposal,startNativeIdleCycleAfterGpuQuiescence,captureNativeIdleCycleProposal,revalidateNativeIdleCycleProposal,cancelNativeIdleCycleProposal,
     prepareNativeFarmArrivalContinuationProposal,prepareNativeFarmArrivalRouteProposal,captureNativeFarmArrivalRouteProposal,revalidateNativeFarmArrivalRouteProposal,cancelNativeFarmArrivalRouteProposal,nativeFarmArrivalRouteSourceRequestReference,nativeFarmArrivalRouteBinding,nativeFarmArrivalRouteBindings,nativeFarmArrivalRouteExecution,nativeFarmArrivalHeldExecution,
     nativeFarmArrivalRequestReference,nativeFarmArrivalRequestReferences,nativeFarmArrivalDeclarationReference,nativeFarmArrivalIdleSource,nativeSettlementIdleSource,
@@ -6438,13 +6455,23 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
        worker.fallRemaining||worker.raidReturn||worker.running!==false||worker.gateWaiting!==false)return null;
     const task=state.tasks.find(row=>row.id===worker.taskId),village=state.villages.find(row=>row.id===worker.villageId),home=village?.entry??village;
     if(task?.workerId!==worker.id||task.centerId!==worker.centerId||!home)return null;
+    const restoredHome={villageId:numericId(village.id),x:home.x,z:home.z};
+    if(bridge.restoredWaitingTaskHome(worker,task,restoredHome))return {task,restoredHome};
     const request=bridge.pendingTaskRoute(worker.id);
     return request?.taskId===numericId(task.id)&&request.targetId===numericId(task.targetId)&&bridge.pendingTaskShiftEnd(request,worker)?request:null;
   };
   const requestNativePendingTaskHome=(state,worker)=>{
     const source=nativePendingTaskHomeSource(state,worker);
-    if(!source||!contractExpired(worker,state)&&state.time<(profileEnd.get(worker.profile)??0)||
-       !bridge.pendingTaskShiftEnd(source,worker,true))throw Error('Expired provisional Task lost its native stationary owner');
+    if(!source||!contractExpired(worker,state)&&state.time<(profileEnd.get(worker.profile)??0))throw Error('Expired provisional Task lost its native stationary owner');
+    if(source.restoredHome){
+      const request=bridge.restoredWaitingTaskHome(worker,source.task,source.restoredHome,true);
+      if(!request)return null;
+      releaseTask(state,worker);cancelIdle(worker);
+      Object.assign(worker,{status:'returning',path:null,destinationId:null,nativeRouteAdmission:'pending-home-resources',running:false,gateWaiting:false});
+      notifyWorkerPlanningChange(state,worker);flushTaskEvents();pendingNativeChanges=true;
+      return request;
+    }
+    if(!bridge.pendingTaskShiftEnd(source,worker,true))throw Error('Expired provisional Task lost its native stationary owner');
     // Draw reads the cancellation while the stationary owner still matches it.
     // The next intent event can then name that same body as the Home source.
     bridge.flushNativeIntentControl();

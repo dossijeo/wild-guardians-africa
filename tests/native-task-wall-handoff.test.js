@@ -179,22 +179,49 @@ test('a public checkpoint keeps Task25 assigned when the restored service route 
  }finally{await restored?.close();await source.close();}
 });
 
-test('an acquired Task25 returns home when its shift ends with the service route still blocked',async()=>{
+for(const mode of ['live','restored','reopened before READY'])test(`blocked Task25 returns home when its shift ends (${mode})`,async()=>{
+ const cold=mode!=='live',retainTask=mode==='reopened before READY';
  const {state,workerId,targetId}=world();
  state.time=248;
- const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
+ const source=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
+ let f=source;
+ let releaseReady,taskReady;
+ const ready=retainTask?new Promise(resolve=>releaseReady=resolve):null;
  try{
-  const moving=await blockAssignedCrop(f,targetId);
-  let expiry;
+  const moving=await blockAssignedCrop(source,targetId);
+  const stopped=source.records.find(row=>row.kind==='task-route-stop'&&row.committed).resources;
+  if(cold){
+   const checkpoint=source.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+   const disk=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+   assert.equal(disk.saved,true);
+   f=await nativeProductionAuthority(disk.state,{...savedNativeAuthorityOptions(serialize(disk.state)),
+    onReady(record){if(retainTask&&record.kind==='task-start'){taskReady=record;return ready;}}});
+  }
+  if(retainTask){
+   const obstruction=f.snapshot().structures.find(row=>row.kind==='wall'&&row.x===-14&&row.z===11.13);
+   assert(obstruction);
+   assert.equal(f.command({kind:'removeWall',id:'reopen-before-early-home',targetId:obstruction.id}).value,true);
+   await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+   await untilProduction(f,()=>taskReady);
+   assert.equal(taskReady.committed,false);
+  }
+  let expiry,deferredTask=false;
   for(let i=0;i<360&&!f.records.some(row=>row.kind==='home-arrival'&&row.committed);i++){
    const packet=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
    const snapshot=JSON.parse(packet.snapshot),[worker]=snapshot.workers;
    assert(!packet.events.some(event=>event.type==='CropHarvested'||event.type==='CrateDelivered'));
+   if(snapshot.time>=250&&retainTask)releaseReady();
    if(snapshot.time<250){
     assert.equal(worker.taskId,moving.taskId);
     assert.deepEqual(pose(worker),pose(moving));
-    assert.equal(worker.pathVersion,moving.pathVersion);
+    assert.equal(worker.nativeRouteAdmission,cold?'pending-resources':'native-task');
+    if(!cold)assert.equal(worker.pathVersion,moving.pathVersion);
     assert.equal(snapshot.tasks.find(row=>row.id===moving.taskId).workerId,workerId);
+   }else if(!expiry&&retainTask&&worker.nativeRouteAdmission==='pending-resources'){
+    assert.equal(worker.taskId,moving.taskId);
+    assert.deepEqual(pose(worker),pose(moving));
+    assert.equal(taskReady.committed,false);
+    deferredTask=true;
    }else if(!expiry){
     assert.equal(worker.nativeRouteAdmission,'pending-home-resources');
     assert.equal(worker.taskId,null);
@@ -205,20 +232,30 @@ test('an acquired Task25 returns home when its shift ends with the service route
    await f.present();
    assert.deepEqual(f.faults,[]);
   }
-  const [moved,stopped,home,arrival]=['task-start','task-route-stop','home-route','home-arrival'].map(kind=>{
+  const [home,arrival]=['home-route','home-arrival'].map(kind=>{
    const records=f.records.filter(row=>row.kind===kind&&row.committed);
    assert.equal(records.length,1,kind);
    return records[0].resources;
   });
-  assert.equal(home.bodyId,moved.bodyId);
-  assert.equal(arrival.nativeHomeArrival.bodyId,moved.bodyId);
+  assert.equal(arrival.nativeHomeArrival.bodyId,home.bodyId);
   assert.deepEqual(home.origin,{x:moving.x,z:moving.z});
-  assert(Math.abs(home.sourceRequest.requestedAt-expiry)<1e-9);
-  assert(home.worldBoundary.ticket>stopped.worldBoundary.ticket);
+  if(retainTask){
+   assert(deferredTask);
+   assert(home.sourceRequest.requestedAt>=expiry);
+   assert.equal(taskReady.committed,false);
+   assert.equal(taskReady.aborted,true);
+  }else assert(Math.abs(home.sourceRequest.requestedAt-expiry)<1e-9);
+  assert.deepEqual(f.records.filter(row=>row.committed).map(row=>row.kind),cold?['home-route','home-arrival']:
+   ['initial-idle-body','task-start','task-route-stop','barrier-addition','home-route','home-arrival']);
+  if(cold)assert.notEqual(home.worldBoundary.authorityEpoch,stopped.worldBoundary.authorityEpoch);
+  else{
+   assert.equal(home.bodyId,source.records.find(row=>row.kind==='task-start'&&row.committed).resources.bodyId);
+   assert(home.worldBoundary.ticket>stopped.worldBoundary.ticket);
+  }
   const finished=f.snapshot();
   assert.equal(finished.workers[0].status,'home');
   assert(finished.plants.find(row=>row.id===targetId).alive);
-  assert.equal(finished.structures.length,state.structures.length+6);
+  assert.equal(finished.structures.length,state.structures.length+(retainTask?5:6));
   assert.deepEqual(f.host.inspect().errors,[]);
- }finally{await f.close();}
+ }finally{releaseReady?.();if(f!==source)await f.close();await source.close();}
 });

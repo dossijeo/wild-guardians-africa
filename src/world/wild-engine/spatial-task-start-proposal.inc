@@ -30,6 +30,7 @@ static int stageNativeTaskStartProposal(double session,double slot,double genera
   if(intent.initialIdleBodyBinding){const auto& r=*intent.initialIdleBodyBinding->source;if(!nativeInitialIdleBodyCurrent(s,intent)||phaseSeed!=std::array<double,3>{r.runPhase,r.walkPhase,r.carryPhase}||runBudget!=r.runRemaining)return -3;}
   if(intent.idleCycle){const auto& q=intent.idleCycle->binding->source;if(!nativeIdleCycleBodyCurrent(s,intent)||phaseSeed!=std::array<double,3>{q.runPhase,q.walkPhase,q.carryPhase}||runBudget!=q.runRemaining)return -3;}
   if(intent.heldIdleTaskSource){const auto& q=*intent.heldIdleTaskSource;if(!nativeHeldIdleTaskBodyCurrent(s,intent)||phaseSeed!=std::array<double,3>{q.runPhase,q.walkPhase,q.carryPhase}||runBudget!=q.runRemaining)return -3;}
+  if(intent.restoredWaitingTaskMotion){const auto& q=*intent.restoredWaitingTaskMotion;if(phaseSeed!=std::array<double,3>{q[1],q[2],q[3]}||runBudget!=q[4])return -3;}
   PendingNativeMotionDraft draft;draft.slot=uint32_t(slot);draft.generation=uint32_t(generation);draft.body=uint64_t(bodyId);
   draft.taskIdentity={double(intent.task),double(intent.target)};draft.taskPhaseSeed=phaseSeed;draft.stationarySource=intent.settlementBinding;draft.initialIdleBodySource=intent.initialIdleBodyBinding;draft.idleCycleSource=intent.idleCycle;draft.heldIdleTaskSource=intent.heldIdleTaskSource;draft.route.points=source->points;
   const int previous=lazy_selected_context();if(previous!=intent.profile)spatial_select_nav_profile_index(intent.profile);
@@ -105,6 +106,7 @@ EMSCRIPTEN_KEEPALIVE int nav_task_start_proposal_commit(double session,double ti
   auto draft=std::move(*s.barrierProposal.start);clearWorldMutationProposal(s.barrierProposal);
   auto& intent=s.activeIntents.at(draft.route.actor);intent.topology=draft.topology;
   publishGateRouteAdmission(s,intent,draft.slot,draft.route,draft.body,draft.gates,draft.boundaries);
+  intent.restoredWaitingTaskMotion.reset();
   nav_intent_route_timing(session,double(draft.slot),double(s.routeSlots[draft.slot].generation));return 1;
 }
 EMSCRIPTEN_KEEPALIVE int nav_task_start_proposal_revalidate(double session,double ticket){
