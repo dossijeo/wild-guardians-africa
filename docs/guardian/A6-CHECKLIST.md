@@ -1805,8 +1805,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   anterior perdió el dispositivo antes de someter el cuadro 102 del
   mundo 7. El sustituto acreditó ese mismo mundo y el cuerpo 2 en
   ambos fences. La región `-2,1` se comprometió una sola vez, en la
-  secuencia 107, y ambos Draw drenaron. Sigue abierta la pérdida con
-  el fence previo al GO ya solicitado.
+  secuencia 107, y ambos Draw drenaron. Con el fence previo al GO ya
+  solicitado, NVIDIA perdió el dispositivo con el ticket 7 sin acuse.
+  El sustituto acreditó el mundo 6 y el mismo cuerpo en ambos fences.
+  Las secuencias 104 y 105 aplazaron y retomaron `-2,1` en el mismo
+  instante lógico con un solo GO, el del ticket 8. Volvió a avanzar con
+  el rinoceronte en espera y los dos Draw drenaron. Los controles CPU
+  ejercitan tanto la solicitud de recuperación que llega primero como
+  el retiro directo que llega primero, además del resultado tardío del
+  fence cancelado. El contrato usa recibos independientes para el retiro
+  de Draw, los callbacks y el commit. [Código de cola de Dawn](https://dawn.googlesource.com/dawn.git/+/86eac5e50fd3e8cfb6da1c9bd7ace2d00f439846/src/dawn/native/Queue.cpp#143).
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó

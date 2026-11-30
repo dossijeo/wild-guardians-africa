@@ -943,9 +943,34 @@
             "checks":"The deterministic control closes the old terrain receiver before it can adopt the lost packet. It rejects presenting the old world in the replacement and refuses the recovery fence until a frame of the acquired world submits. The manifest and body have the original committed identities.",
             "tapSha256":"460cd9ba2903e4f474ef43335f7824339812dd6fa449881f1f2a0560557c1d27"
           }
+        },
+        "lossDuringTerrainFence":{
+          "scope":"The original NVIDIA Draw requested the native queue fence with the region packet prepared. The device was destroyed before Draw acknowledged the hold. The authority retains its command and production suspension across either ordering of the app loss claim and direct consumer retirement.",
+          "reference":"Dawn Queue.cpp, revision 86eac5e50fd3e8cfb6da1c9bd7ace2d00f439846, SubmittedWorkDone and APIOnSubmittedWorkDoneF. Queue completion and device loss have separate handling. Wild Guardians uses its existing connection-bound retirement, preparation callback and native commit receipts.",
+          "nvidia":{
+            "birthAt":3712.7499999977667,"priorWorld":6,"priorAt":3712.799999997767,"originalFrame":105,
+            "fence":{"holdId":5,"ticket":7,"preparedFrame":106,"at":3712.849999997767,"acknowledged":false},
+            "body":2,"position":[-19.2,-16],"phase":0,"quota":7,"region":"-2,1","deferredSequence":104,
+            "replayBase":66,"replacementFrame":1,"acceptedFences":2,"retriedWorld":8,"retrySequence":105,
+            "continuedWaitingAt":3733.2499999978413,"finalFrame":211,"finalWorld":20,
+            "disposeAcknowledgements":2,"gpuErrorsOnReplacement":0,"pageErrors":0,
+            "receiptSha256":"0878c105400a06138af6cc0cc07e5cafbdd31997e6db998b043b55754e43b2a4",
+            "logSha256":"15cc2dda964c39aff99e4d6942047c229e1b874f760881715521c1ef926bef47",
+            "saveSha256":"518cea74c6961ba66819fadc84ec10e746dee6726446bd674c5168bf5971dc52"
+          },
+          "cpu":{
+            "priorWorld":5,"cancelledTicket":6,"retriedWorld":7,"body":2,"region":"3,-3",
+            "orders":["app loss claim first","connection-bound Draw retirement first"],
+            "coversLateFenceSettlement":true,"firstRegionRevision":1,
+            "beforeTapSha256":"1d0f9157883b1e1f3ce9beb320a1fff43774764eecb66d1d9b547b959262bfa0",
+            "retireFirstBeforeTapSha256":"7ec0d7ce648c53da4ecb81ac995449ea1429786ed4874b81a6975d3b89b2ae34",
+            "focusedPassed":4,"focusedTapSha256":"f32c98f6991808eefcfeb370543d6e5bdac5e066cc47de5f860180b14279284b",
+            "relatedPassed":82,"relatedTapSha256":"0600c6ae529ec054b986259ad01888d5acf5033a8245edb38fa36517f32af9ad",
+            "productWebGpuBuild":"passed"
+          }
         }
       },
-      "remaining": "Qualify the distinct loss while the retained terrain packet waits for its pre-GO queue fence, and measure activation latency and integrated cadence. The original campaign payload for the Float32 rejection was never captured."
+      "remaining": "Measure activation latency and integrated cadence. The original campaign payload for the Float32 rejection was never captured. These loss cuts cover the stationary later rhino and a streamed region in the ordinary Day 35 run."
     },
     "day38Handoff": {
       "scope": "Sabana 712, a planned wave of 16 and one later warthog. The center remains operational. The two public saves were captured with the last first-wave retreat running and with the next plan pending after all bodies had left. NVIDIA used Continue and the ordinary native profile for both.",

@@ -932,7 +932,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!prepareNativeTerrainResources||nativeStructurePreparation||
        ['quiescing','suspended'].includes(nativeProduction?.status().phase))
       throw Error('Native terrain addition requires the world resource owner');
-    const owner={controller:new AbortController(),preparingRegion:false,loss:null,receipt:null,done:null};
+    const owner={controller:new AbortController(),regionWorld:null,lossRequested:false,receipt:null,done:null};
     nativeResidencyAdvance=owner;
     owner.done=finishNativeTerrainMutation(owner,prepareMutation,publish,{addWithoutWorld,plantProjection,village});
     return owner.done;
@@ -953,12 +953,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       needsPublication=nativeProduction?.status().last?.publicationSequence===sequence;
       if(!needsPublication&&addWithoutWorld&&!planner.nativeWorldResourceBoundary())added=addWithoutWorld();
       else if(!needsPublication){
+        if(addWithoutWorld)owner.regionWorld=planner.nativeWorldResourceBoundary();
         const result=await planner.mutateNativeWorldAfterGpuQuiescence({mutation:prepareMutation(),
           getPublication:()=>nativeIntentControl,signal:owner.controller.signal,village,prepareResources:async options=>{
-            let prepared;
-            owner.preparingRegion=addWithoutWorld!==null;
-            try{prepared=await prepareNativeTerrainResources(decorated?decorate(options):options);}
-            finally{owner.preparingRegion=false;}
+            const prepared=await prepareNativeTerrainResources(decorated?decorate(options):options);
             if(!prepared?.preparedWorldBoundary){
               prepared?.abort?.();
               throw Error('Native terrain addition requires a retained command packet');
@@ -970,27 +968,37 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
             }}:prepared;
           }});
         if(result.status==='committed')added=true;
-        else if(owner.loss&&result.status==='control-failed'&&sameNativeWorldBoundary(owner.loss.world,planner.nativeWorldResourceBoundary()))
+        else if(owner.regionWorld&&result.status==='control-failed'&&
+          sameNativeWorldBoundary(owner.regionWorld,planner.nativeWorldResourceBoundary())&&
+          (owner.lossRequested||nativeIntentControl.connections().current?.drained)){
+          // Direct retirement can cancel the fence before the app claims the
+          // loss. Keep this command and its suspended producer until then.
+          if(!owner.lossRequested)await waitForAdvanceLossClaim(owner,Error('Native terrain addition '+result.status+(result.error?': '+result.error:'')));
           needsPublication=true;
+        }
         else if(village&&result.status!=='committed-control-failed'&&!closed)failed=result;
         else throw Error('Native terrain addition '+result.status+(result.error?': '+result.error:''));
       }
     }finally{
       nativeResidencyAdvance=null;
-      if(owner.receipt&&!owner.loss&&!closed)nativeProduction.resume(owner.receipt,{deferWake:true});
+      if(owner.receipt&&!owner.lossRequested&&!closed)nativeProduction.resume(owner.receipt,{deferWake:true});
     }
     return publish(added,needsPublication,failed);
   }
   async function suspendInterruptedTerrain(owner){
-    const world=planner.nativeWorldResourceBoundary(),resources=nativeResourcePreparation;
-    owner.loss={world};
-    // Cancel the speculative region before it can reach the GPU fence. The
-    // ordinary deferred-chunk result keeps the demand ahead of later FIFO work.
+    const resources=nativeResourcePreparation;
+    owner.lossRequested=true;
+    // Cancel the uncommitted region, keeping the existing demand at the head
+    // of the queue. A lost Draw can still own the pending mutation fence.
     owner.controller.abort();
-    const [result,,callbacks]=await Promise.all([owner.done,nativeIntentControl.waitForTerminalDraw(),
-      resources.settleForRecovery({waitForRetirement:true})]);
+    owner.waitingForLossClaim?.();
+    const completed=owner.done.then(async result=>{
+      await nativeIntentControl.waitForTerminalDraw();
+      return result;
+    });
+    const [result,callbacks]=await Promise.all([completed,resources.settleForRecovery({waitForRetirement:true})]);
     if(closed||resources!==nativeResourcePreparation||!callbacks.terminal||!callbacks.callbacksSettled||
-       !result.deferredTerrainChunk||!sameNativeWorldBoundary(world,planner.nativeWorldResourceBoundary())||
+       !result.deferredTerrainChunk||!sameNativeWorldBoundary(owner.regionWorld,planner.nativeWorldResourceBoundary())||
        !nativeProduction.isQuiesced(owner.receipt))throw Error('Native terrain loss changed its held source');
     return owner.receipt;
   }
@@ -2315,8 +2323,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(!owner.fenceSettled)owner.controller.abort();
         return Promise.resolve(owner.receipt);
       }
-      if(forLostDraw&&!closed&&nativeResidencyAdvance?.preparingRegion&&nativeResidencyAdvance.receipt&&
-         !nativeResidencyAdvance.loss&&nativeResourcePreparation)
+      if(forLostDraw&&!closed&&nativeResidencyAdvance?.regionWorld&&nativeResidencyAdvance.receipt&&
+         !nativeResidencyAdvance.lossRequested&&nativeResourcePreparation&&
+         sameNativeWorldBoundary(nativeResidencyAdvance.regionWorld,planner.nativeWorldResourceBoundary()))
         return suspendInterruptedTerrain(nativeResidencyAdvance);
       if(shieldAdvance||centerRuinAdvance||nativeStructurePreparation||nativeResidencyAdvance)return Promise.reject(Error('Native production is held by a world mutation'));
       if(closed)return Promise.reject(Error('Simulation authority is closed'));
@@ -3072,7 +3081,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
    },
    publishResidentTerrainForQa(publish){if(closed||typeof publish!=='function')throw TypeError('Invalid terrain bootstrap');const selected=session.core.currentChunk();try{for(const key of loaded.keys()){const [x,z]=parseSimulationChunkKey(key);if(session.core.selectChunk(x,z)<0)throw Error('Resident native chunk disappeared: '+key);publish(withMud(session.core.chunkPayload()),game.elapsed);}}finally{if(selected&&session.core.selectChunk(selected.cx,selected.cz)<0)throw Error('Could not restore selected native chunk');}},
-    dispose(){if(closed)return;closed=true;nativeResidencyAdvance?.controller.abort();(encounterDraftAdvance??centerRuinAdvance)?.waitingForLossClaim?.(Error('Simulation authority closed'));cropWaveSubmissionLoss?.waitingForLossClaim?.(Error('Simulation authority closed'));gateMotionAdvance?.abort();shieldAdvance?.controller.abort();centerRuinAdvance?.controller.abort();centerRuinSubmission?.controller.abort();nativeStructurePreparation?.controller.abort();nativeProduction?.dispose();nativeResourcePreparation?.dispose();nativeIntentControl?.dispose();presentationJournal.dispose();stopMotion?.();stopEvents?.();stopSettlements?.();stopTasks?.();stopWorld?.();try{physics?.dispose();}finally{try{nativeBodies?.dispose();}finally{session.dispose();}}},
+    dispose(){if(closed)return;closed=true;nativeResidencyAdvance?.controller.abort();nativeResidencyAdvance?.waitingForLossClaim?.(Error('Simulation authority closed'));(encounterDraftAdvance??centerRuinAdvance)?.waitingForLossClaim?.(Error('Simulation authority closed'));cropWaveSubmissionLoss?.waitingForLossClaim?.(Error('Simulation authority closed'));gateMotionAdvance?.abort();shieldAdvance?.controller.abort();centerRuinAdvance?.controller.abort();centerRuinSubmission?.controller.abort();nativeStructurePreparation?.controller.abort();nativeProduction?.dispose();nativeResourcePreparation?.dispose();nativeIntentControl?.dispose();presentationJournal.dispose();stopMotion?.();stopEvents?.();stopSettlements?.();stopTasks?.();stopWorld?.();try{physics?.dispose();}finally{try{nativeBodies?.dispose();}finally{session.dispose();}}},
   };
   return authority;
  }catch(error){nativeProduction?.dispose();nativeResourcePreparation?.dispose();nativeIntentControl?.dispose();stopEvents?.();stopSettlements?.();stopTasks?.();stopWorld?.();try{nativeBodies?.dispose();}finally{session?.dispose();}throw error;}

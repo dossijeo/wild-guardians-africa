@@ -3176,14 +3176,15 @@ test('terminal loss before the first READY of a later rhino preserves the acquir
   }finally{await run.close();}
 });
 
-for(const loseDuringTerrain of [false,true])test(loseDuringTerrain?
- 'a live birth waiter recovers when the next terrain region loses Draw before GO':
+for(const loss of [null,'before READY','during the pre-GO fence','after the pre-GO fence retires'])test(loss?
+ `a live birth waiter recovers when the next terrain region loses Draw ${loss}`:
  'a live birth waiter recovers its first pending retreat after terrain commits',async t=>{
+  const loseDuringTerrain=loss!==null;
   const disk=gunzipSync(read('tests/fixtures/sabana712-d35-before-rhino-live-handoff.json.gz')).toString();
   const initial=deserialize(disk),channel=new MessageChannel(),{port1,port2}=new MessageChannel();
   const session='waiting-rhino-terrain',epoch='waiting-rhino-cut',errors=[],terrainWorlds=[],births=[],departures=[];
   const producer=createTerrainPublication({port:port1,session,epoch,retainRevisions:true});
-  let run,terrainDraw,held,aborted=false,holdTerrain=false,terrainReady,releaseTerrain;
+  let run,terrainDraw,held,aborted=false,holdTerrain=false,terrainReady,releaseTerrain,releaseFence;
   const receiver=createConfirmedTerrainReceiver({port:port2,session,confirmedElapsed:initial.elapsed,
     retainRevisions:true,autoBootstrap:true,residency:{replace(){},remove(){}},validateRevision(){},
     onError:error=>errors.push(String(error)),prepareGraphicalBatch:()=>({valid:()=>true,commit:()=>true,abort(){}}),
@@ -3253,7 +3254,32 @@ for(const loseDuringTerrain of [false,true])test(loseDuringTerrain?
       await assert.rejects(run.authority.quiesceNativeIntentProduction(),/Native production is held by a world mutation/);
       assert.equal(stale.signal.aborted,false);
 
+      if(loss!=='before READY'){
+        const transport=run.controlPort,send=transport.postMessage,queue=run.gpu.device.queue;
+        const onSubmittedWorkDone=queue.onSubmittedWorkDone;
+        transport.postMessage=message=>{
+          if(message.type==='IntentMutationQuiesce'&&message.preparedWorldBoundary?.ticket===stale.boundary.ticket){
+            queue.onSubmittedWorkDone=()=>{
+              queue.onSubmittedWorkDone=onSubmittedWorkDone;
+              return new Promise(resolve=>{releaseFence=resolve;});
+            };
+          }
+          send(message);
+        };
+        try{
+          releaseTerrain();
+          await untilProduction(run,()=>!!releaseFence,{publish:false});
+        }finally{transport.postMessage=send;queue.onSubmittedWorkDone=onSubmittedWorkDone;}
+        assert.equal(run.host.inspect().nativeMutationHold!==null,true);
+        assert.deepEqual(run.host.inspect().nativeRouteFrame.worldBoundary,world);
+        assert.equal(hasRegion(),false);
+      }
+
       run.gpu.device.destroy();
+      if(loss==='after the pre-GO fence retires'){
+        await untilProduction(run,()=>run.authority.nativeIntentControlStatus().current?.drained,{publish:false});
+        await flush();
+      }
       let holdSettled=false;
       const suspending=run.authority.quiesceNativeIntentProduction({forLostDraw:true});
       suspending.then(()=>{holdSettled=true;},()=>{holdSettled=true;});
@@ -3274,8 +3300,10 @@ for(const loseDuringTerrain of [false,true])test(loseDuringTerrain?
       assert.equal(run.authority.nativeIntentProductionStatus().phase,'suspended');
       run.retireResourceEndpoint();
       const hold=await suspending;
+      releaseFence?.();
       releaseTerrain();
       holdTerrain=false;
+      await flush();
 
       const route=await run.authority.terminalWorkerRoute();
       assert.deepEqual(route,{version:2,cropWave:birth.raidFacts.id,members:[],waitingBirthAt:birth.simulationTime});
@@ -3313,7 +3341,7 @@ for(const loseDuringTerrain of [false,true])test(loseDuringTerrain?
       assert(continued.elapsed>elapsed);
       assert.deepEqual([next.id,next.status,next.x,next.z,next.hitsRemaining],[origin.id,'waiting',body.x,body.z,body.quota]);
       assert.deepEqual([...errors,...run.errors,...run.faults,...draw.errors],[]);
-      t.diagnostic(JSON.stringify({birth:birth.simulationTime,at:elapsed,world:world.ticket,cancelled:stale.boundary.ticket,
+      t.diagnostic(JSON.stringify({loss,birth:birth.simulationTime,at:elapsed,world:world.ticket,cancelled:stale.boundary.ticket,
         acquired:acquired.ticket,body:body.bodyId,continued:continued.elapsed}));
       return;
     }
@@ -3375,7 +3403,7 @@ for(const loseDuringTerrain of [false,true])test(loseDuringTerrain?
     assert.deepEqual([...errors,...run.errors,...run.faults,...draw.errors],[]);
     t.diagnostic(JSON.stringify({birth:birth.simulationTime,world:world.ticket,held:elapsed,body:pending.bodyId,
       cancelled:old.worldBoundary.ticket,retry:retry.acquiredReference.worldBoundary.ticket,departed:gone[0].at}));
-  }finally{releaseTerrain?.();await run?.close();producer.dispose();receiver.dispose();channel.port1.close();channel.port2.close();}
+  }finally{releaseFence?.();releaseTerrain?.();await run?.close();producer.dispose();receiver.dispose();channel.port1.close();channel.port2.close();}
 });
 
 test('terminal Draw replacement keeps the unassigned bodies of a live center wave',async t=>{
