@@ -456,9 +456,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       },
       isRevoked(){
         const record=actor?.revoked,proof=record?.cropBinding;
-        return !closed&&clock?.nativeSession===r.worldBoundary.nativeSession&&r.worldBoundary.authorityEpoch===authorityEpoch&&
-          (proof?.reference.kind===27||proof?.reference.kind===26&&proof.reference.purpose!=='retreat'&&record.revokedState===5||!!record?.nativeEncounterExhaustion||proof?.reference.purpose==='retreat'&&record.safeUntil>=proof.reference.endTime||!!record?.nativeShieldCropStop)&&record.revokedSequence>proof.assignmentSequence&&
-          cropClockMatches(record,r);
+        if(closed||clock?.nativeSession!==r.worldBoundary.nativeSession||r.worldBoundary.authorityEpoch!==authorityEpoch||
+           !proof||record.revokedSequence<=proof.assignmentSequence||!cropClockMatches(record,r))return false;
+        const ref=proof.reference;
+        return ref.kind===27||ref.kind===26&&ref.purpose!=='retreat'&&record.revokedState===5||
+          ref.purpose==='retreat'&&record.safeUntil>=ref.endTime||
+          !!(record.nativeEncounterExhaustion||record.nativeShieldCropStop||record.waveCollapseStop);
       },
       hasPendingCropSuccessor(at){
         if(!this.isRevoked())return false;
@@ -477,7 +480,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       },
       canQuiesceForRefugeReturn(next){
         const request=next?.sourceRequest,peer=request&&actors.get(request.actorId),retired=actor?.revoked;
-        return r.purpose==='retreat'&&this.isRevoked()&&!active.has(r.actorId)&&!actors.has(r.actorId)&&
+        return r.purpose==='retreat'&&this.isRevoked()&&retired.safeUntil>=r.endTime&&!active.has(r.actorId)&&!actors.has(r.actorId)&&
           request?.version===2&&request.refugeSequence<retired.revokedSequence&&retired.revokedSequence<request.requestSequence&&
           r.actorId!==request.actorId&&r.bodyId!==request.bodyId&&peer?.pendingFarmArrivalRequest&&farmArrivalRequestCurrent(peer.pendingFarmArrivalRequest,peer)&&
           sameNativeFarmArrivalRequestReference(request,peer.pendingFarmArrivalRequest);
@@ -486,8 +489,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         if(!next||next.actorId===r.actorId||next.bodyId===r.bodyId||
            cropCohortBodies.get(r.actorId)!==r.bodyId||cropCohortBodies.get(next.actorId)!==next.bodyId||!this.isRevoked())return null;
         const retired=actor.revoked,source=retired.cropBinding.reference;
-        if(source.kind!==27&&!(source.purpose==='retreat'&&retired.revokedState===5&&actor.closed))return null;
-        return retired.safeUntil>=source.endTime&&
+        const stopped=retired.waveCollapseStop;
+        const ended=(source.kind===27||source.purpose==='retreat'&&retired.revokedState===5&&actor.closed)&&retired.safeUntil>=source.endTime;
+        // The stop keeps a body at its cut, but the buffer for its old route
+        // can leave the active packet once a peer's prepared packet omits it.
+        return (ended||stopped?.bodyId===r.bodyId&&stopped.at===retired.safeUntil&&retired.safeUntil<source.endTime)&&
           next.worldBoundary.authorityEpoch===authorityEpoch&&next.worldBoundary.nativeSession===clock.nativeSession&&
           next.sourceControlSequence<=sequence&&
           sameCropSource(next,actors.get(next.actorId))?retired.safeUntil:null;
@@ -503,11 +509,18 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       completedCohortRetreatAt(at){
         return r.purpose==='retreat'&&cropCohortBodies.get(r.actorId)===r.bodyId&&this.isRevoked()&&
           actor.closed&&!actors.has(r.actorId)&&actor.revoked.revokedState===5&&
-          actor.revoked.safeUntil<=at&&actor.revoked.revokedSequence<=clock.intentSequence&&clock.committedThrough>=at;
+          actor.revoked.safeUntil>=r.endTime&&actor.revoked.safeUntil<=at&&
+          actor.revoked.revokedSequence<=clock.intentSequence&&clock.committedThrough>=at;
       },
       canQuiesceFor(next){
         const record=actor?.revoked,last=record?.cropBinding,successor=actors.get(r.actorId);
-
+        const stopped=record?.waveCollapseStop;
+        if(stopped&&this.isRevoked())return stopped.bodyId===r.bodyId&&stopped.at===record.safeUntil&&
+          next?.kind===26&&next.purpose==='retreat'&&next.actorId===r.actorId&&next.bodyId===r.bodyId&&
+          successor?.state===6&&!successor.current&&record.revokedSequence<successor.cropRequest?.requestSequence&&
+          record.revokedSequence<=clock.intentSequence&&next.sourceControlSequence<=clock.intentSequence&&
+          stopped.at<next.worldBoundary.effectiveTime&&next.worldBoundary.effectiveTime<=clock.committedThrough&&
+          sameCropSource(next,successor);
         if(record?.nativeEncounterExhaustion&&last?.reference.purpose==='center')return cropClockMatches(record,r)&&successor?.state===6&&
           successor.encounterRetreatRequest===successor.cropRequest&&next?.kind===26&&next.purpose==='retreat'&&animalCropMatchesRequest(next,successor.cropRequest);
         return last?.reference.kind===27&&cropClockMatches(record,r)&&
@@ -971,6 +984,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     }
     if(current&&(revoked||restoredStrikeRetirement)){
       if(movingHomeFlight)current.replacedCivilHome=oldHome;
+      if(collapsedApproach)current.waveCollapseStop=Object.freeze(collapsedApproach);
       if(exhaustion)current.nativeEncounterExhaustion=Object.freeze({...exhaustion,first:Object.freeze({...exhaustion.first})});
       if(shieldStop){current.nativeShieldCropStop=shieldStop;current.nativeShieldCropPolygon=event.nativeShieldCropPolygon;}
       current.revokedSequence=event.sequence;current.revokedAt=event.effectiveTime;current.revokedState=Number.isInteger(event.state)?event.state:null;

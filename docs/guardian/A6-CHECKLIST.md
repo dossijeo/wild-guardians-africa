@@ -1503,6 +1503,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Draw veta el relevo si el cuerpo del bloqueador difiere. En CPU, el
   reemplazo empieza a edad cero, la ruina se aplica una vez y se confirman
   las siete salidas que conservaba el guardado.
+  Draw ya admite el relevo desde el cuadro que conserva el corredor
+  detenido. Verifica la revocación, el cuerpo y la petición siguiente antes
+  de cambiar de programa. El contraste de 135 HP desde el nacimiento
+  conserva un bloqueo distinto: una retirada que termina después de la
+  ruina puede invalidar su primer cuadro antes de que Draw lo presente.
+  [Controles del relevo](performance/native-multi-animal-finished-strike-20261129.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
   las siete salidas. El cuadro final 486 quedó sin enlaces y Draw drenó.

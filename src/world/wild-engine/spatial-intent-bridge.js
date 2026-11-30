@@ -2448,7 +2448,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       .sort((a,b)=>numericId(a.id)-numericId(b.id)):null;
     const pendingRetreat=(animal)=>{
       const motion=nativeAnimalCropState(animal.id),exit=animal.exit??animal.spawn;
-      if(animal.status!=='retreating'||animal.targetId||animal.reservation||!nativeRetreatBudgetAllowed(state,animal)||
+      if(animal.status!=='retreating'||animal.targetId||animal.reservation||
          motion?.mode!==1||motion.purpose!=='retreat'||motion.executedThrough!==state.elapsed||
          motion.x!==animal.x||motion.z!==animal.z||motion.yaw!==animal.heading||motion.phase!==animal.motionPhase||
          motion.radius!==animal.radius||motion.targetX!==exit?.x||motion.targetZ!==exit?.z)return null;
@@ -2456,6 +2456,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     };
     const pending=new Map();
     const members=waveAnimals?.filter(animal=>{
+      if(!nativeRetreatBudgetAllowed(state,animal))return true;
       const request=pendingRetreat(animal);
       if(!request)return true;
       pending.set(animal,request);return false;
@@ -2519,11 +2520,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         q.routeHandle.slot===ref.slot&&q.routeHandle.generation===ref.generation&&
         sameNativeWorldBoundary(q.worldBoundary,ref.worldBoundary)&&sameNativeWorldBoundary(q.preparedWorldBoundary,proof.preparedReference.worldBoundary);
     };
-    const pendingCurrent=()=>[...pending].every(([animal,request])=>
-      JSON.stringify(pendingRetreat(animal))===JSON.stringify(request));
-    const currentRoute=()=>{
+    const pendingCurrent=(atRuin=false)=>[...pending].every(([animal,request])=>
+      (atRuin||nativeRetreatBudgetAllowed(state,animal))&&JSON.stringify(pendingRetreat(animal))===JSON.stringify(request));
+    const currentRoute=(atRuin=false)=>{
       if(wave)return state.raid===raid&&raid.animals.filter(animal=>animal.status!=='gone').length===waveAnimals.length&&
-        members.every(waveMemberCurrent)&&pendingCurrent();
+        members.every(waveMemberCurrent)&&pendingCurrent(atRuin);
       if(home&&(!sameNativeHomeRouteAttestation(home,nativeHomeRouteBinding(flight.id))||
           nativeHomeRouteExecution(flight.id)?.executedThrough!==state.elapsed))return false;
       if(retired&&!sameNativeHomeArrivalAttestation(retired,currentRefuge()))return false;
@@ -2587,7 +2588,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         wasm.nav_intent_barrier_proposal_ticket()===1&&ticketRow().every((value,index)=>value===[sid,ticket,intent,at,initialClock,kind][index]);
       return {resources,valid,cancel:()=>!proof&&wasm.nav_intent_barrier_proposal_cancel(sid,ticket)===1,
         consume(){
-          if(proof||state.elapsed!==end||!adoption.valid()||!currentRoute()||
+          // The countdown has reached zero, but Game emits StructureRuined
+          // after this call. Keep the pending requests proved at READY.
+          if(proof||state.elapsed!==end||!adoption.valid()||!currentRoute(true)||
             !sameNativeWorldBoundary(prior,nativeWorldBoundary()))
             throw Error('Center ruin lost its exact native substep');
           const consumed=wasm.spatial_center_ruin_consume(sid,ticket,end);

@@ -2003,5 +2003,29 @@
       "spatial-threaded.wasm": "9d2d4d524be969640e65978905dcb52959235006c2f20aff7a28778cccb4f0d6"
     }
   },
+  "stoppedCenterWaveHandoff": {
+    "scope": "Saved Sabana 712 center wave, production authority, WASM and Host, real resource and intent ports, fixture bindings and deterministic GPU queue. Draw still owns the last packet with the stopped route as the next retreat prepares.",
+    "priorResult": "Native mutation fence closed: consumer-retired",
+    "contracts": [
+      "A revocation identifying a stationary collapse stop lets the next prepared packet omit that clock. It does not certify that the stopped body has departed.",
+      "An exact successor retains body, pose and phase and submits at relative age zero.",
+      "A pending retreat at center polygon removal retains the exact native request during the synchronous consume. The budget is checked before the cut and after StructureRuined."
+    ],
+    "earlyBirthStress": {
+      "initialHp": 135,
+      "scope": "Private candidate with relaxed wave birth eligibility. It is outside the production qualification.",
+      "ruinTime": 71.56,
+      "retreatRetiredAt": 71.58,
+      "retreatActor": "animal-69",
+      "pendingDraw": 17,
+      "result": "The authority retired a retained retreat after GO and before the first submit of the ruin frame. Draw rejected the stale binding. Seven of eight animals left."
+    },
+    "evidenceSHA256": {
+      "stopped-owner-before.tap": "bb38a8d6fea38f0a0b4b814a48253293d97038a5688d33585c2d6ac506dc22bb",
+      "stopped-owner-after.tap": "fa5120c9ea12ba1a0205039173659b8eeb35fb9559b4eec83b1954729c96ceaa",
+      "stopped-owner-canonical.tap": "2af22ecad09b261a18ebcaba87f5d9e12053fcf60c58e57e296d4b5ec23b56a8",
+      "early-native-from-birth-135-draw.log": "ee95ba092d45038d1e63e04b22ddf45edc54631c3dd45f0545403033d80fd1b8"
+    }
+  },
   "remaining": "The qualified crop wave completes on NVIDIA from live birth, after public checkpoint reload including the sole surviving retreat, and after terminal Draw replacement at paused, undelivered-READY and acquired Strike27 cuts. Route26 at a lost first submit has deterministic coverage. Attribution of the earlier intermittent Strike27 rejection, other cuts without a restorable census, ordinary activation and integrated cadence qualification remain open."
 }

@@ -550,8 +550,10 @@ for(const [name,approachFirst,lateResources] of [
         assert.deepEqual(nativeWaveApproachRetirement(saved,retiring),stop);
         saved.events.find(event=>event.id===fact.id).centerApproachStop.attackId='attack-1';
         assert.equal(nativeWaveApproachRetirement(saved,retiring),null);
-        await withDraw(run,run.drawCropCohort());
-        assert(!run.host.inspect().nativeRouteFrame.bindings.some(row=>[69,70].includes(row.nativeAnimalCrop?.actorId)));
+        if(!approachFirst){
+          await withDraw(run,run.drawCropCohort());
+          assert(!run.host.inspect().nativeRouteFrame.bindings.some(row=>[69,70].includes(row.nativeAnimalCrop?.actorId)));
+        }else assert(run.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop?.actorId===70));
       }
       if(lateResources&&result.events.some(row=>row.type==='StructureRuined')){
         const before=previous.raid.animals.find(animal=>animal.id===id);
@@ -627,8 +629,8 @@ for(const wrongBlocker of [false,true])test(wrongBlocker
         result=await withDraw(run,run.command({kind:'advance',seconds:beforeCollapse ? .02 : .10,
           steps:beforeCollapse?1:2,nightFastForward:false}));
         if(result.events.some(event=>event.type==='AnimalRetreatRouteStopped')){
-          await withDraw(run,run.drawCropCohort());
-          assert(!run.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop?.actorId===64));
+          if(wrongBlocker)await withDraw(run,run.drawCropCohort());
+          else assert(run.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop?.actorId===64));
         }
         await run.present();
         if(run.faults.length)throw Error(run.faults.join('\n'));
