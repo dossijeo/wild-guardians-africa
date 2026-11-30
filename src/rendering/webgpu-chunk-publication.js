@@ -41,7 +41,7 @@ export function createChunkPublicationCoordinator({admission,onError=()=>{},boot
  // Compile all members while their chunks are reserved; commit remains a
  // synchronous operation so no render or unrelated task observes a prefix.
  // Owners must provide genuinely reversible activation and finalization.
- async function prepareBatch(parts,{signal,scene,requireShadowTarget=false,dependents=[]}={}){
+ async function prepareBatch(parts,{signal,scene,requireShadowTarget=false,dependents=[],groupDetached=false}={}){
   if(closed||typeof admission.prepareTicket!=='function'||!scene?.isScene||!Array.isArray(parts)||!parts.length&&(!Array.isArray(dependents)||!dependents.length)||typeof requireShadowTarget!=='boolean'||signal!==undefined&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Invalid chunk batch preparation');
   const groups=new Map();for(const part of parts){if(typeof part?.key!=='string'||!part.key||!Number.isSafeInteger(part.revision)||part.revision<1||part.epoch!==null&&(typeof part.epoch!=='string'||!part.epoch)||!Number.isSafeInteger(part.publicationOrder)||part.publicationOrder<1||!['terrain','biome'].includes(part.side)||!part.object?.isObject3D||!part.signal||typeof part.signal.addEventListener!=='function'||['activate','attach','rollback','finalize','rollbackFinalized','cancel','eventRoots'].some(name=>typeof part[name]!=='function'))throw TypeError('Invalid chunk batch participant');let group=groups.get(part.key);if(!group){group={epoch:part.epoch,revision:part.revision,order:part.publicationOrder,sides:new Set()};groups.set(part.key,group);}if(group.epoch!==part.epoch||group.revision!==part.revision||group.order!==part.publicationOrder||group.sides.has(part.side))throw Error('Conflicting chunk batch participants');group.sides.add(part.side);}
   for(const [key,group] of groups){const previous=published.get(key),seen=latestOrders.get(key);if(group.sides.size!==2||reservations.has(key)||[...entries.values()].some(entry=>entry.key===key)||seen&&group.order<=seen.order||previous?.explicit&&group.order<=previous.order)throw Error('Chunk batch unavailable');}
@@ -59,8 +59,23 @@ export function createChunkPublicationCoordinator({admission,onError=()=>{},boot
    // This batch is required to publish a confirmed terrain boundary or a
    // requested native mutation. Use the existing bounded visible class;
    // unrelated ordinary preparation retains its FIFO and fairness turns.
-   const tickets=[];for(const {part,object} of requests){if(!active||controller.signal.aborted)throw new DOMException('Chunk batch cancelled','AbortError');tickets.push(await admission.prepareTicket(object,{signal:controller.signal,priority:'visible',include:part.include??[],...(part.materialAlternatives?{materialAlternatives:part.materialAlternatives}:{}),...(requireShadowTarget?{requireShadowTarget:true}:{})}));}if(!active||closed||!ownersCurrent()||tickets.some(ticket=>typeof ticket?.valid!=='function'||!ticket.valid()))throw Error('Chunk batch admission became stale');
-   const valid=()=>active&&!closed&&!controller.signal.aborted&&ownersCurrent()&&tickets.every(ticket=>ticket.valid());
+   const tickets=[];
+   const detached=groupDetached&&!dependents.length&&typeof admission.prepareDetachedWorldTicket==='function'&&
+    requests.length===parts.length&&requests.every(({part,object})=>object===part.object&&object.isGroup&&object.parent===null&&
+     object.visible&&!part.include?.length&&!part.materialAlternatives?.length&&!part.capturePresentation);
+   let batchTicket=null;
+   if(detached){
+    assertNoSynchronousObservers(scene,parts);
+    batchTicket=await admission.prepareDetachedWorldTicket(requests.map(({object})=>object),{signal:controller.signal,requireShadowTarget});
+   }else for(const {part,object} of requests){
+    if(!active||controller.signal.aborted)throw new DOMException('Chunk batch cancelled','AbortError');
+    tickets.push(await admission.prepareTicket(object,{signal:controller.signal,priority:'visible',include:part.include??[],...(part.materialAlternatives?{materialAlternatives:part.materialAlternatives}:{}),...(requireShadowTarget?{requireShadowTarget:true}:{})}));
+   }
+   const ticketsValid=(afterAttach=false)=>batchTicket?
+    (afterAttach?batchTicket.validAfterAttach():batchTicket.valid()):tickets.every((ticket,index)=>afterAttach?
+     (ticket.validAfterAttach?.({materialsPublished:!!requests[index].part.materialAlternatives?.length})??ticket.valid()):ticket?.valid?.()===true);
+   const valid=()=>active&&!closed&&!controller.signal.aborted&&ownersCurrent()&&ticketsValid();
+   if(!valid())throw Error('Chunk batch admission became stale');
    // Select prepared objects for one synchronous recording, then restore the
    // exact live graph. Logical ownership and the batch reservation stay intact.
    function capturePresentation(record){
@@ -90,7 +105,7 @@ export function createChunkPublicationCoordinator({admission,onError=()=>{},boot
     if(committing||!valid()){cancel();throw Error('Chunk batch admission became stale');}
     const attached=[],finalizing=[],notifications=[];
     const assertCurrent=()=>{if(closed||controller.signal.aborted)throw Error('Chunk batch admission became stale');};
-    const assertValid=(afterAttach=false)=>{assertCurrent();if(!ownersCurrent()||tickets.some((ticket,index)=>!(afterAttach?ticket.validAfterAttach?.({materialsPublished:!!requests[index].part.materialAlternatives?.length})??ticket.valid():ticket.valid())))throw Error('Chunk batch admission became stale');};
+    const assertValid=(afterAttach=false)=>{assertCurrent();if(!ownersCurrent()||!ticketsValid(afterAttach))throw Error('Chunk batch admission became stale');};
     committing=true;try{
      assertNoSynchronousObservers(scene,parts);
      // These opt-in owner phases must be synchronous and reversible, without

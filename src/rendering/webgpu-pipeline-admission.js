@@ -1,3 +1,4 @@
+import {Group} from 'three';
 import {webGpuTextureBinding} from './webgpu-texture-binding.js';
 import {compileWithAdmissionSceneLighting} from './webgpu-admission-scene.js';
 
@@ -26,7 +27,7 @@ function sceneInputs(scene,camera,renderer,values){
  if(scene.overrideMaterial)materialInputs(scene.overrideMaterial,values);
  scene.traverseVisible?.(node=>{if(node.isLight&&node.layers.test(camera.layers))values.push(node,node.castShadow,node.layers.mask,node.shadow?.map??null);});
 }
-function pipelineInputs(object,target,camera,renderer,include=[],attachedRootParent=undefined,scene=null){
+function pipelineInputs(object,target,camera,renderer,include=[],attachedRootParent=undefined,scene=null,batchRoots=null){
  const included=new Set(include);
  const values=renderPassInputs(target,camera,renderer);
  function attributeLayout(attribute){
@@ -35,8 +36,8 @@ function pipelineInputs(object,target,camera,renderer,include=[],attachedRootPar
   // deliberately excluded so ordinary updates do not cause recompilation.
   values.push(attribute,attribute?.array?.constructor,attribute?.itemSize,attribute?.normalized,attribute?.gpuType,attribute?.offset,attribute?.data?.stride,attribute?.isInstancedBufferAttribute,attribute?.data?.isInstancedInterleavedBuffer,attribute?.meshPerAttribute,attribute?.data?.meshPerAttribute);
  }
- object.traverse(node=>{
-  values.push(node,node===object&&attachedRootParent!==undefined?attachedRootParent:node.parent,included.has(node)?true:node.visible,node.layers.mask,node.castShadow,node.receiveShadow);
+ function nodeInputs(node,root,parent){
+  values.push(node,node===root&&parent!==undefined?parent:node.parent,included.has(node)?true:node.visible,node.layers.mask,node.castShadow,node.receiveShadow);
   if(!(node.isMesh||node.isLine||node.isPoints))return;
   const geometry=node.geometry,materials=Array.isArray(node.material)?node.material:[node.material];
   values.push(geometry,node.isInstancedMesh,node.isSkinnedMesh,node.skeleton?.bones?.length,materials.length);
@@ -48,7 +49,11 @@ function pipelineInputs(object,target,camera,renderer,include=[],attachedRootPar
   for(const [name,attribute] of Object.entries(geometry?.attributes??{}).sort(([a],[b])=>a.localeCompare(b))){values.push(name);attributeLayout(attribute);}
   for(const [name,attributes] of Object.entries(geometry?.morphAttributes??{}).sort(([a],[b])=>a.localeCompare(b))){values.push(name,attributes.length);for(const attribute of attributes)attributeLayout(attribute);}
   values.push(geometry?.morphTargetsRelative);
- });
+ }
+ // Each batch member keeps its complete structural inputs. Its root parent
+ // moves from a private compilation group to the same scene as a single ticket.
+ if(batchRoots)for(const root of batchRoots)root.traverse(node=>nodeInputs(node,root,null));
+ else object.traverse(node=>nodeInputs(node,object,attachedRootParent));
  sceneInputs(scene,camera,renderer,values);
  return values;
 }
@@ -69,6 +74,7 @@ function withMaterialAlternatives(alternatives,fn){
 export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=>{},shadowLights=null,includeShadowPass=false,sharedSceneLighting=true,pendingFramePost=null}){
  if(pendingFramePost!==null&&typeof pendingFramePost!=='function'||!renderer?.backend?.isWebGPUBackend||typeof renderer.compileAsync!=='function'||!scene?.isScene||!camera?.isCamera||typeof onFatal!=='function'||shadowLights!==null&&!Array.isArray(shadowLights)||typeof includeShadowPass!=='boolean'||typeof sharedSceneLighting!=='boolean'||includeShadowPass&&typeof renderer.compileShadowAsync!=='function')throw TypeError('Invalid pipeline admission');
  const retirementOwner=new AbortController();
+ const detachedBatch=Symbol('detached batch roots');
  const lights=new Map();let lightsRevision=0,structuralRevision=0;
  function addLight(light){if(!light?.isLight||!light.shadow)throw TypeError('Invalid admission shadow light');const count=lights.get(light)??0;lights.set(light,count+1);if(count===0){lightsRevision++;structuralRevision++;}}
  if(shadowLights===null)scene.traverse(node=>{if(node.isLight&&node.shadow)addLight(node);});else for(const light of shadowLights)addLight(light);
@@ -125,7 +131,8 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
      if(!result?.valid?.()){enqueue(item);return;}
      // The validity check and publication share one synchronous turn. No
      // frame or other task can change the compiled inputs between them.
-     item.publish?.();item.resolve(item.returnTicket?{valid:result.valid,validAfterAttach:result.validAfterAttach}:undefined);
+     item.publish?.();item.resolve(item.returnTicket?{valid:result.valid,validAfterAttach:result.validAfterAttach,
+      ...(result.validDetached?{validDetached:result.validDetached}:{})}:undefined);
     }catch(error){item.reject(error);}
     return;
    }
@@ -148,11 +155,12 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
   const worldPass=item.target===undefined&&item.passCamera===camera&&item.targetScene===scene;
   for(;;){
    const revision=auxiliaryRevision;
-   const result=await execute(item.object,item.signal,item.version,item.include,item.target,item.shadowPass,item.passCamera,item.targetScene,null,item.requireShadowTarget,item.materialAlternatives);
+   const result=await execute(item.object,item.signal,item.version,item.include,item.target,item.shadowPass,item.passCamera,item.targetScene,null,item.requireShadowTarget,item.materialAlternatives,item.batchRoots);
    if(result?.shadowTarget||!worldPass)return result;
    const passes=[result],targets=[...auxiliaryTargets.keys()];
-   for(const target of targets){if(revision!==auxiliaryRevision)break;passes.push(await execute(item.object,item.signal,item.version,item.include,target,false,camera,scene,()=>revision===auxiliaryRevision,false,item.materialAlternatives));}
-   if(revision===auxiliaryRevision&&passes.length===targets.length+1&&passes.every(pass=>pass?.valid?.()))return {valid:()=>revision===auxiliaryRevision&&passes.every(pass=>pass.valid()),validAfterAttach:options=>revision===auxiliaryRevision&&passes.every(pass=>pass.validAfterAttach?.(options))};
+   for(const target of targets){if(revision!==auxiliaryRevision)break;passes.push(await execute(item.object,item.signal,item.version,item.include,target,false,camera,scene,()=>revision===auxiliaryRevision,false,item.materialAlternatives,item.batchRoots));}
+   if(revision===auxiliaryRevision&&passes.length===targets.length+1&&passes.every(pass=>pass?.valid?.()))return {valid:()=>revision===auxiliaryRevision&&passes.every(pass=>pass.valid()),validAfterAttach:options=>revision===auxiliaryRevision&&passes.every(pass=>pass.validAfterAttach?.(options)),
+    ...(item.batchRoots?{validDetached:()=>revision===auxiliaryRevision&&passes.every(pass=>pass.validDetached())}:{})};
   }
  }
  function backgroundInputs(node){
@@ -213,11 +221,15 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
   targetWaiters.add(waiter);notifyShadowTargets();
   try{await waitForCompilation(pending,signal);}finally{targetWaiters.delete(waiter);}
  }
- async function execute(object,signal,version,include,requestedTarget,shadowPass,passCamera,targetScene,isCurrent=null,requireShadowTarget=false,alternatives=[]){
+ async function execute(object,signal,version,include,requestedTarget,shadowPass,passCamera,targetScene,isCurrent=null,requireShadowTarget=false,alternatives=[],batchRoots=null){
   // Included alternatives may be nested below hidden groups. The render
   // list needs the complete path, not just the requested leaf, to be visible
   // during synchronous compilation setup. Never touch a reparented object.
   if(signal?.aborted)throw new DOMException('Pipeline admission cancelled','AbortError');
+  const rootsAt=parent=>batchRoots.every(root=>root.parent===parent);
+  const assertBatch=()=>{if(batchRoots&&!rootsAt(object))throw Object.assign(Error('Detached admission roots changed'),{code:'admission-stale'});};
+  const readInputs=(target,parent=undefined)=>pipelineInputs(object,target,passCamera,renderer,include,parent,targetScene,batchRoots);
+  assertBatch();
   const paths=new Set();for(const node of include){let parent=node;while(parent&&parent!==object){paths.add(parent);parent=parent.parent;}if(parent!==object)throw TypeError('Admission visibility changed ownership');}
   try{
     if(isCurrent&&!isCurrent())return;
@@ -232,8 +244,8 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
      // Three's ordinary render may use an intermediate output target; compile
      // for that same target, and restore state before the draw loop resumes.
      target=currentTarget();
-     baseInputs=pipelineInputs(object,target,passCamera,renderer,include,undefined,targetScene);
-     withMaterialAlternatives(alternatives,()=>{inputs=pipelineInputs(object,target,passCamera,renderer,include,undefined,targetScene);
+     baseInputs=readInputs(target);
+     withMaterialAlternatives(alternatives,()=>{inputs=readInputs(target);
      if(requestedTarget!==undefined)renderer.setMRT?.(null);
      if(target)renderer.setRenderTarget(target);
      // Three r180 updates shadow nodes during compileAsync. Prevent that
@@ -251,13 +263,14 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
      if(requestedTarget!==undefined&&previousMrt!==undefined)renderer.setMRT(previousMrt);
     }
     await waitForCompilation(pending,signal,{serial:true,object});
+    assertBatch();
     if(isCurrent&&!isCurrent())return;
     if(signal?.aborted)throw new DOMException('Pipeline admission cancelled','AbortError');
     if(renderer._isDeviceLost===true)throw Error('WebGPU device lost during pipeline admission');
     if(closed||version!==generation)throw Error('Pipeline admission cancelled');
     // A light may have been added or removed while the driver compiled. The
     // completed pipeline describes the old scene and cannot admit the object.
-    if(lightsChanged()||(!sameInputs(baseInputs,pipelineInputs(object,currentTarget(),passCamera,renderer,include,undefined,targetScene))||!withMaterialAlternatives(alternatives,()=>sameInputs(inputs,pipelineInputs(object,currentTarget(),passCamera,renderer,include,undefined,targetScene)))))return execute(object,signal,version,include,requestedTarget,shadowPass,passCamera,targetScene,isCurrent,requireShadowTarget,alternatives);
+    if(lightsChanged()||(!sameInputs(baseInputs,readInputs(currentTarget()))||!withMaterialAlternatives(alternatives,()=>sameInputs(inputs,readInputs(currentTarget())))))return execute(object,signal,version,include,requestedTarget,shadowPass,passCamera,targetScene,isCurrent,requireShadowTarget,alternatives,batchRoots);
     const shadowTargets=[];
     if(shadowPass){
      let castsShadow=false;object.traverse(node=>{if((node.isMesh||node.isLine||node.isPoints)&&node.castShadow)castsShadow=true;});
@@ -266,7 +279,7 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
        if(!light.castShadow||!light.visible)continue;
        if(!light.shadow.map){if(requireShadowTarget)throw Object.assign(Error('Required shadow target is not available after preparation'),{code:'shadow-target-unavailable'});return {shadowTarget:waitForShadowTarget(light,signal,lightVersion)};}
        if(closed||version!==generation)throw Error('Pipeline admission cancelled');
-       if(lightsChanged())return execute(object,signal,version,include,requestedTarget,shadowPass,passCamera,targetScene,isCurrent,requireShadowTarget,alternatives);
+       if(lightsChanged())return execute(object,signal,version,include,requestedTarget,shadowPass,passCamera,targetScene,isCurrent,requireShadowTarget,alternatives,batchRoots);
        if(!light.castShadow||!light.visible)continue;
        // The owner may change this selection while a previous pass compiles.
        const target=light.shadow.map,visible=object.visible,shadowIncluded=[...paths].map(node=>[node,node.visible]),culling=[],shadows=[];let shadowPending;
@@ -284,10 +297,11 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
         for(const [shadow,autoUpdate,needsUpdate] of shadows){shadow.autoUpdate=autoUpdate;shadow.needsUpdate=needsUpdate;}
        }
        await waitForCompilation(shadowPending,signal,{serial:true,object});
+       assertBatch();
        if(signal?.aborted)throw new DOMException('Pipeline admission cancelled','AbortError');
        if(renderer._isDeviceLost===true)throw Error('WebGPU device lost during shadow admission');
        if(closed||version!==generation)throw Error('Pipeline admission cancelled');
-       if(lightsChanged()||target!==light.shadow.map||!sameInputs(baseInputs,pipelineInputs(object,currentTarget(),passCamera,renderer,include,undefined,targetScene))||!withMaterialAlternatives(alternatives,()=>sameInputs(inputs,pipelineInputs(object,currentTarget(),passCamera,renderer,include,undefined,targetScene))))return execute(object,signal,version,include,requestedTarget,shadowPass,passCamera,targetScene,isCurrent,requireShadowTarget,alternatives);
+       if(lightsChanged()||target!==light.shadow.map||!sameInputs(baseInputs,readInputs(currentTarget()))||!withMaterialAlternatives(alternatives,()=>sameInputs(inputs,readInputs(currentTarget()))))return execute(object,signal,version,include,requestedTarget,shadowPass,passCamera,targetScene,isCurrent,requireShadowTarget,alternatives,batchRoots);
       }
      }
     }
@@ -298,9 +312,11 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
      if(closed||lostError||renderer._initialized===false||renderer._isDeviceLost===true||version!==generation||signal?.aborted||isCurrent&&!isCurrent()||lightsChanged()||shadowTargets.some(([light,map])=>light.shadow.map!==map))return false;
      // An explicit atomic publisher may install only this exact compiled set.
      // Compare the complete prepared inputs, never waive geometry/pass checks.
-     if(materialsPublished)return alternatives.length>0&&alternatives.every(item=>item.mesh.material===item.material)&&sameInputs(inputs,pipelineInputs(object,currentTarget(),passCamera,renderer,include,attachedRootParent,targetScene));
-     return sameInputs(baseInputs,pipelineInputs(object,currentTarget(),passCamera,renderer,include,attachedRootParent,targetScene))&&withMaterialAlternatives(alternatives,()=>sameInputs(inputs,pipelineInputs(object,currentTarget(),passCamera,renderer,include,attachedRootParent,targetScene)));
+     if(materialsPublished)return alternatives.length>0&&alternatives.every(item=>item.mesh.material===item.material)&&sameInputs(inputs,readInputs(currentTarget(),attachedRootParent));
+     return sameInputs(baseInputs,readInputs(currentTarget(),attachedRootParent))&&withMaterialAlternatives(alternatives,()=>sameInputs(inputs,readInputs(currentTarget(),attachedRootParent)));
     };
+    if(batchRoots)return {valid:()=>rootsAt(object)&&valid(),validDetached:()=>rootsAt(null)&&valid(),
+     validAfterAttach:()=>rootsAt(targetScene)&&valid()};
     return {valid:()=>valid(),validAfterAttach:({materialsPublished=false}={})=>typeof materialsPublished==='boolean'&&(originalParent!==null&&object.parent===originalParent?valid(undefined,materialsPublished):originalParent===null&&object.parent===targetScene&&valid(null,materialsPublished))};
   }catch(error){
    if(error?.name==='GPUPipelineError'){const layouts=[];object.traverse(node=>{if(node.geometry)layouts.push({name:node.name||node.type,attributes:Object.keys(node.geometry.attributes),material:node.material?.name||node.material?.type});});error=Object.assign(new Error(error.message+' '+JSON.stringify(layouts),{cause:error}),{name:error.name});}
@@ -362,7 +378,7 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
    if(signal?.aborted)return Promise.reject(new DOMException('Pipeline admission cancelled','AbortError'));
    return new Promise((resolve,reject)=>enqueue({backgroundNode,expectedNode:scene.backgroundNode,expectedBackground:scene.background,signal,version:generation,publish,resolve,reject,onAbort:null}));
   },
-  prepare(object,{signal,include=[],target=undefined,shadowPass=includeShadowPass,passCamera=camera,targetScene=scene,publish=null,returnTicket=false,requireShadowTarget=false,materialAlternatives=[],priority='normal'}={}){
+  prepare(object,{signal,include=[],target=undefined,shadowPass=includeShadowPass,passCamera=camera,targetScene=scene,publish=null,returnTicket=false,requireShadowTarget=false,materialAlternatives=[],priority='normal',[detachedBatch]:batchRoots=null}={}){
    if(closed)return Promise.reject(Error('Pipeline admission closed'));
    if(!object?.isObject3D)return Promise.reject(TypeError('Invalid admission object'));
    if(!passCamera?.isCamera||!targetScene?.isObject3D)return Promise.reject(TypeError('Invalid admission pass context'));
@@ -375,10 +391,22 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
    // Admission is the structural mutation boundary, including newly added
    // fields that were not present when an earlier key recipe was captured.
    if(renderer._wgMaterialKeys){const materials=new Set();object.traverse(node=>{for(const material of Array.isArray(node.material)?node.material:[node.material])if(material)materials.add(material);});for(const item of materialAlternatives)for(const material of Array.isArray(item.material)?item.material:[item.material])materials.add(material);for(const material of materials)renderer._wgMaterialKeys.invalidate(material);}
-   return new Promise((resolve,reject)=>enqueue({object,signal,include:[...new Set(include)],target,shadowPass,passCamera,targetScene,publish,returnTicket,requireShadowTarget,priority,materialAlternatives:materialAlternatives.map(item=>({mesh:item.mesh,material:item.material,original:item.mesh.material,root:object})),version:generation,resolve,reject,onAbort:null}));
+   return new Promise((resolve,reject)=>enqueue({object,signal,include:[...new Set(include)],target,shadowPass,passCamera,targetScene,publish,returnTicket,requireShadowTarget,priority,batchRoots,materialAlternatives:materialAlternatives.map(item=>({mesh:item.mesh,material:item.material,original:item.mesh.material,root:object})),version:generation,resolve,reject,onAbort:null}));
   },
   prepareAndPublish(object,options,publish){return this.prepare(object,{...options,publish});},
   prepareTicket(object,options){return this.prepare(object,{...options,returnTicket:true});},
+  async prepareDetachedWorldTicket(roots,{signal,requireShadowTarget=false}={}){
+   if(!Array.isArray(roots)||roots.length<2||new Set(roots).size!==roots.length||
+      roots.some(root=>!root?.isGroup||root.parent!==null||!root.visible||
+        root._listeners?.added?.length||root._listeners?.removed?.length))
+    throw TypeError('Invalid detached world admission');
+   const group=new Group(),members=roots.slice();
+   try{
+    group.add(...members);
+    const ticket=await this.prepareTicket(group,{signal,requireShadowTarget,priority:'visible',[detachedBatch]:members});
+    return {valid:ticket.validDetached,validAfterAttach:ticket.validAfterAttach};
+   }finally{for(const root of members)if(root.parent===group)group.remove(root);}
+  },
   async prepareManyAndPublish(requests,publish){
    if(!Array.isArray(requests)||typeof publish!=='function'||requests.some(request=>!request?.object?.isObject3D))throw TypeError('Invalid admission group');
    const tickets=Array(requests.length).fill(null);

@@ -35,7 +35,9 @@ export async function prepareWebGpuTemporalTerrain(messages,{signal,scene,reside
   }
   const proposedView={get(cx,cz){const key=`${cx},${cz}`;return surfaceMeshes.has(key)?surfaceMeshes.get(key):(residency.getVisible??residency.get).call(residency,cx,cz);},changedKeys:new Set(surfaceMeshes.keys())};
   if(prepareDependents){const preparedDependents=await prepareDependents(proposedView,{signal});if(!Array.isArray(preparedDependents))throw TypeError('Invalid prepared terrain dependents');dependents=preparedDependents;}if(validatePresentationSupport)validatePresentationSupport(proposedView,dependents);check();
-  const parts=tokens.map(token=>token.participant()),rawBatch=await coordinator.prepareBatch(parts,{signal,scene,...(dependents.length?{dependents}:{}),...(requireShadowTarget?{requireShadowTarget:true}:{})});
+  const groupDetached=sequence>0&&!requireShadowTarget&&messages.length>1&&messages.every(message=>
+   message.revision===1&&!message.payload.removed)&&!tokens.some(token=>token.retained||token.visualReadmission);
+  const parts=tokens.map(token=>token.participant()),rawBatch=await coordinator.prepareBatch(parts,{signal,scene,...(groupDetached?{groupDetached:true}:{}),...(dependents.length?{dependents}:{}),...(requireShadowTarget?{requireShadowTarget:true}:{})});
   if(!rawBatch||typeof rawBatch.commit!=='function'||typeof rawBatch.abort!=='function')throw TypeError('Invalid prepared temporal batch');
   const batch=Object.isExtensible(rawBatch)&&!Object.hasOwn(rawBatch,'canonicalPropsUnmasked')?rawBatch:{valid:()=>rawBatch.valid?.()===true,commit:()=>rawBatch.commit(),abort:()=>rawBatch.abort(),...(typeof rawBatch.capturePresentation==='function'?{capturePresentation:record=>rawBatch.capturePresentation(record)}:{})};
   Object.defineProperty(batch,'canonicalPropsUnmasked',{value:canonicalPropsUnmasked});

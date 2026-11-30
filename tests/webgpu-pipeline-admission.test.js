@@ -7,6 +7,28 @@ import {uniform} from 'three/tsl';
 import {createWebGpuPipelineAdmission} from '../src/rendering/webgpu-pipeline-admission.js';
 import {closeWebGpuRenderer} from '../src/rendering/webgpu-world-surface.js';
 
+test('cancelling a detached world admission releases its roots after the outstanding compile',async()=>{
+ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),controller=new AbortController();
+ const roots=[new THREE.Group(),new THREE.Group()],calls=[];
+ let started,complete;
+ const entered=new Promise(resolve=>{started=resolve;});
+ const renderer={backend:{isWebGPUBackend:true},compileAsync(group){
+  assert.deepEqual(group.children,roots);started();
+  return new Promise(resolve=>{complete=resolve;});
+ }};
+ const admission=createWebGpuPipelineAdmission({renderer,scene,camera});
+ try{
+  const pending=admission.prepareDetachedWorldTicket(roots,{signal:controller.signal});
+  const rejection=assert.rejects(pending,{name:'AbortError'});
+  await entered;
+  admission.deferRelease(roots[0],()=>calls.push('released'));
+  controller.abort();await rejection;
+  assert(roots.every(root=>root.parent===null));assert.deepEqual(calls,[]);
+  complete();await Promise.resolve();assert.deepEqual(calls,['released']);
+  assert.deepEqual(scene.children,[]);
+ }finally{complete?.();admission.dispose();}
+});
+
 test('resource completion waits for its queue prefix while later preparations remain independent',async()=>{
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),calls=[];let finish;
  const renderer={backend:{isWebGPUBackend:true,device:{queue:{onSubmittedWorkDone(){calls.push('fence');return new Promise(resolve=>{finish=resolve;});}}}},compileAsync(object){calls.push(object.name);return Promise.resolve();}},admission=createWebGpuPipelineAdmission({renderer,scene,camera}),first=new THREE.Group(),second=new THREE.Group();first.name='first';second.name='second';
