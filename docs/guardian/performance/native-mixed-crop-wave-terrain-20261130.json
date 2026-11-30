@@ -664,6 +664,21 @@
         "productWebGpuBuild": "passed",
         "limit": "The controlled input demonstrates the representation and preserves the negative cases for movement and height. Complete physical validation of this change remains open."
       },
+      "day35ContinuousNvidia": {
+        "revision": "e286eaa2e4ea37ca4719fa215beb7e7b1cc6edb2",
+        "scope": "Ordinary Edge/NVIDIA Turing run from Continue before the first birth. Same authority through both planned waves. The harness reads the native lifecycle journal's times and order, then inspects the submitted absence and drains before auditing the receipt.",
+        "births": [{"at": 3600.009999997357, "count": 16}, {"at": 4188.778000001186, "count": 1, "publication": 12937}],
+        "lastFirstWaveDepartureAt": 4188.778000001186, "departureBeforeBirthInJournal": true,
+        "acquisitionsAtAgeZero": 158, "logicalHits": 70, "logicalMisses": 0, "duplicateAttackOutcomes": 0,
+        "rhino": {"actor": 5393, "body": 17, "quotaAtBirth": 7, "firstFrame": 924, "firstAge": 0,
+          "firstAcquiredAt": 4194.758000001317, "retreatFrame": 1104},
+        "departures": 17, "raidEndedAt": 4283.978000003264, "centerHp": 600,
+        "finalFrame": 1135, "finalBindings": 0, "drainAcknowledgements": 2, "gpuErrors": 0, "pageErrors": 0,
+        "limit": "No interior cuts shared a packed age in this schedule. Draw was not lost. This run is functional evidence and does not measure C4.",
+        "receiptSha256": "2c898df824947cf35ed63fdbea3d0cea0c64c3df1376121cd6e665ddd36a984c",
+        "logSha256": "b24f57fe804418181a9bc582af62dbe16cf18d29fe5a843b5fda982e67d5f954",
+        "saveSha256": "1bbf8dddb5be55b549846ebf5595881edf58e1fe45863319fa1d1965a5952d4b"
+      },
       "day35Nvidia": {
         "scope": "Public intermission save through Continue with the camera view persisted by the authority. This view chooses a supported entrance and immediately leases the first approach.",
         "adapter": {"vendor": "nvidia", "architecture": "turing"},
@@ -733,7 +748,7 @@
         "terminalOffer": null,
         "receiptSha256": "3372d4e1807b96c70aa4aef70cea86adb967f7e23530f7fe0031bdff2eae3eca"
       },
-      "remaining": "Full two-wave physical runs from before the first birth, live device loss across the two-wave transition, and integrated cadence still need qualification."
+      "remaining": "Day 36 from before the first birth, device loss after the live handoff before the rhino's first READY, physical reproduction of the interior Float32 collision, and integrated cadence still need qualification."
     },
     "day38Handoff": {
       "scope": "Sabana 712, a planned wave of 16 and one later warthog. The center remains operational. The two public saves were captured with the last first-wave retreat running and with the next plan pending after all bodies had left. NVIDIA used Continue and the ordinary native profile for both.",

@@ -1733,7 +1733,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   WASM reproduce el mismo rechazo cuando dos cruces de triángulo distintos
   comparten una edad Float32. La tabla conserva los dos extremos y el veto
   a desplazamientos que excedan la velocidad nativa o la tolerancia de altura.
-  Falta el cierre físico de la pasada con ese cambio.
+  Con ese cambio, NVIDIA terminó ambas oleadas desde el primer nacimiento.
+  El diario confirmó la salida del último cuerpo de la primera oleada antes
+  del nacimiento del rinoceronte en la misma publicación. Hubo 17 salidas y
+  70 golpes únicos. El cuadro 1135 presentó la ausencia y se confirmaron dos
+  drenajes. Esa planificación siguió con el mismo Draw y no produjo cortes
+  interiores que compartieran una edad Float32.
   [Controles y cortes](performance/native-mixed-crop-wave-terrain-20261130.json).
   El plan del día 35 programa 16 animales y un facóquero posterior.
   En CPU, la primera oleada de prueba retiró sus 16 cuerpos y dejó
