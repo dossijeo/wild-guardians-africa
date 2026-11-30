@@ -27,7 +27,7 @@ for(const ids of [[5065,5066],[5062,5063]])test(`retiring crop rig ${ids[0]} pre
   const session=createSpatialGameSession(wasm,state,{loaded:()=>chunks,onData:row=>chunks.set(row.cx+','+row.cz,row)});
   const residency=createWebGpuTerrainResidency({scene,material,waterMaterial:material});
   const terrain=createConfirmedTerrainSupport({residency,biome:state.biome});
-  const manifest={epoch:'saved-pair',chunks:[]}, owned=new Map();
+  const manifest={epoch:'saved-pair',chunks:[]}, owned=new Map(),retired=[];
   function bank(prefix){
    return {async get(species){
     const path='public/content/'+prefix+'/'+species+'/walking';
@@ -61,6 +61,7 @@ for(const ids of [[5065,5066],[5062,5063]])test(`retiring crop rig ${ids[0]} pre
    }
    roster=createWebGpuAnimalRoster({scene,state,residency,renderer,pipelineAdmission,assetBank,
     bakedWalkBank:bank('gpu-walk'),bakedRunBank:bank('gpu-animal-run'),
+    onNativeCropStrikeRetired:(reference,raidId,fact)=>retired.push({reference,raidId,fact}),
     onError:error=>{throw error;},onBakedWalkError:(_species,error)=>{throw error;}});
    roster.sync();
    const references=[];
@@ -97,6 +98,22 @@ for(const ids of [[5065,5066],[5062,5063]])test(`retiring crop rig ${ids[0]} pre
    assert.equal(terrainRetention.length,2);terrainRetention.forEach(p=>{assert(p.valid());p.cancel();});
    const leaseBefore=roster.nativeCropLease(), uniqueBefore=roster.nativeCropReference();
    const survivor=roster.get(participants[1].id);
+   if(ids[0]===5065){
+    const actor=participants[0],targetId=actor.targetId,crop=state.plants.find(plant=>plant.id===targetId),rig=roster.get(actor.id);
+    crop.alive=false;
+    delete state.raid.reservations[actor.reservation];
+    Object.assign(actor,{status:'waiting',targetId:null,reservation:null});
+    roster.sync();
+    assert.deepEqual(roster.nativeCropReference(ids[0]),references[0],'losing the Game row alone must not retire a rig');
+    assert.deepEqual(retired,[]);
+    const fact={type:'CropDestroyed',targetId,simulationTime:state.elapsed};
+    state.events.push(fact);
+    roster.sync();
+    assert.equal(roster.get(actor.id),rig);
+    assert.equal(roster.nativeCropReference(ids[0]),null);
+    assert.deepEqual(retired,[{reference:references[0],raidId:state.raid.id,fact}]);
+    assert.deepEqual(roster.nativeCropReference(ids[1]),references[1]);
+   }
    state.raid.animals=participants.slice(1);
    delete state.raid.reservations[participants[0].reservation];
    roster.sync();

@@ -8,8 +8,8 @@ import {MessageChannel} from 'node:worker_threads';
 import {gunzipSync} from 'node:zlib';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
-import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from '../src/simulation/native-crop-wave-checkpoint.js';
-import {nativeAnimalCropPublicationMatches,nativeWaveApproachRetirement,savedRaidStrike} from '../src/simulation/raids.js';
+import {nativeCropWaveCheckpoint,savedNativeWaveWait,validateNativeCropWaveCheckpoint} from '../src/simulation/native-crop-wave-checkpoint.js';
+import {nativeAnimalCropPublicationMatches,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,savedRaidStrike} from '../src/simulation/raids.js';
 import {ANIMAL_ACTIONS} from '../src/simulation/animal-actions-data.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
@@ -17,9 +17,9 @@ import {createNativeRouteControl} from '../src/rendering/native-route-control.js
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-session.js';
 import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
-import {copyNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
+import {copyAnimalWaveWaiting,copyNativeAnimalCropReference} from '../src/world/native-animal-crop-resource.js';
 import {createNativeIntentControlPublication} from '../src/simulation/native-intent-control-publication.js';
-import {copyNativeRecoveryGroup,recoveredCropWaveFinishedBodies} from '../src/world/native-worker-route-recovery.js';
+import {copyNativeRecoveryGroup,matchesStationaryCropWaveRecovery,recoveredCropWaveFinishedBodies} from '../src/world/native-worker-route-recovery.js';
 import {centerRuinAnimalOwners,centerRuinClockRevocations,centerRuinRetirements,centerRuinStrikeCompletions,centerSource} from '../src/world/native-center-ruin-source.js';
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url));
@@ -27,6 +27,75 @@ const seed712Wave = () => deserialize(gunzipSync(read('tests/fixtures/sabana712-
 const waveChunks = Array.from({length:12},(_,i)=>`${1+i%3},${-1+Math.floor(i/3)}`);
 const liveWaveChunks = Array.from({length:25},(_,i)=>`${i%5},${Math.floor(i/5)-2}`);
 const liveWave = () => deserialize(gunzipSync(read('tests/fixtures/raid-pressure-v3-saved-night6.json.gz')).toString());
+
+test('a moved crop waiter can reload only from its confirmed loss and exact stopped pose',()=>{
+  const state=liveWave(),crop=state.plants[0];
+  const animal={id:'animal-64',species:'warthog',radius:1.1,x:39.93,z:115.69,heading:-1.035,motionPhase:.02,
+    status:'waiting',hitsRemaining:3,attackId:'attack-62',hitApplied:true,attackRemaining:0,
+    spawn:{x:40,z:115.65},exit:{x:40,z:118.65},raidWait:{reason:'contention',since:8,retryAt:16,moveRetryAt:8}};
+  const other={...animal,id:'animal-65',status:'gone',spawn:{x:44,z:115.65},exit:{x:44,z:118.65}};
+  state.elapsed=8.4;state.sequence=100;
+  state.raid={id:'raid-6-night',daytime:false,pressureFacts:{introductory:false},waves:[{}],
+    animals:[animal,other],reservations:{},waitQueue:[animal.id]};
+  state.events=[{id:'event-60',type:'RaidSpawned',simulationTime:1,raidFacts:{id:state.raid.id,
+    actors:[animal,other].map(({id,species,spawn,exit})=>({id,species,spawn,exit,hitsRemaining:4}))}},
+  {id:'event-65',type:'CropDestroyed',targetId:crop.id,simulationTime:8}];
+  crop.alive=false;
+  animal.nativeCropLossWait={version:1,eventId:'event-65',raidSpawnSequence:60,cropId:crop.id,
+    at:8,x:animal.x,z:animal.z,yaw:animal.heading,phase:animal.motionPhase,quota:3};
+  const origin=savedNativeWaveWait(state,animal);
+  assert.deepEqual(origin,{event:60,since:8,loss:{eventSequence:65,at:8}});
+  const checkpoint=nativeCropWaveCheckpoint(state);
+  assert.deepEqual(checkpoint?.actors,[{id:animal.id,mode:'waiting'}]);
+  assert.equal(validateNativeCropWaveCheckpoint(checkpoint,state),checkpoint);
+  for(const mutate of [
+    a=>{delete a.nativeCropLossWait;},a=>{a.motionPhase=0;},a=>{a.x+=.1;},
+    a=>{a.nativeCropLossWait.eventId='event-61';},a=>{a.nativeCropLossWait.quota++;},
+    (_a,s)=>{s.events[1].targetId='plant-1';},(_a,s)=>{s.events[0].raidFacts.actors[0].species='hyena';},
+  ]){
+    const changed=structuredClone(state),a=changed.raid.animals[0];
+    mutate(a,changed);
+    assert.equal(savedNativeWaveWait(changed,a),null);
+    assert.throws(()=>validateNativeCropWaveCheckpoint(checkpoint,changed),/another source/);
+  }
+  const standing={actorId:64,bodyId:2,x:animal.x,z:animal.z,radius:animal.radius,yaw:animal.heading,phase:animal.motionPhase,
+    exitX:animal.exit.x,exitZ:animal.exit.z,at:8,since:8,quota:3,loss:origin.loss};
+  const group={raidSpawnSequence:60,centerId:2,centerX:state.structures[0].x,centerZ:state.structures[0].z,bodies:[standing]};
+  assert.deepEqual(copyAnimalWaveWaiting(group,[],state.elapsed,{recovery:true}).bodies,[standing]);
+  for(const loss of [undefined,{eventSequence:60,at:8},{eventSequence:65,at:8.1}])
+    assert.throws(()=>copyAnimalWaveWaiting({...group,bodies:[{...standing,loss}]},[],state.elapsed,{recovery:true}),/invalid waiting/i);
+  const world={version:1,authorityEpoch:'stationary-crop-test',nativeSession:1,ticket:2,effectiveTime:7};
+  const offer={version:2,members:[],cropWave:{version:1,raidId:state.raid.id,at:state.elapsed,
+    pending:[],finished:[],waiting:group,stationary:true}};
+  const stationary=copyNativeRecoveryGroup(offer,world).cropWave;
+  assert(matchesStationaryCropWaveRecovery(stationary,offer.cropWave,world));
+  assert(!matchesStationaryCropWaveRecovery(undefined,stationary,world));
+  assert(!matchesStationaryCropWaveRecovery(stationary,undefined,world));
+  assert(!matchesStationaryCropWaveRecovery(stationary,offer.cropWave,null));
+  assert(!matchesStationaryCropWaveRecovery(stationary,offer.cropWave,{...world,effectiveTime:9}));
+  const forged=structuredClone(stationary);
+  forged.waiting.bodies[0].loss.eventSequence++;
+  assert(!matchesStationaryCropWaveRecovery(forged,stationary,world));
+  assert.throws(()=>copyNativeRecoveryGroup({...offer,cropWave:{...offer.cropWave,unacquired:true}},world),/Invalid held crop wave/);
+  assert.throws(()=>copyNativeRecoveryGroup({...offer,cropWave:{...offer.cropWave,waiting:undefined}},world),/requires a confirmed crop loss/);
+});
+
+test('the crop roster retires a captured approach only after the confirmed loss of its own crop',()=>{
+  const reference={kind:26,actorId:67,radius:1.1,targetId:33,targetX:12,targetZ:-4,phase:2,
+    worldBoundary:{effectiveTime:55.60}};
+  const crop={id:'plant-33',alive:false,x:12,z:-4};
+  const loss={type:'CropDestroyed',targetId:crop.id,simulationTime:63.82};
+  const state={elapsed:63.84,plants:[crop],events:[loss]};
+  const actor={id:'animal-67',radius:1.1,status:'waiting',targetId:null,reservation:null,motionPhase:3};
+  assert.equal(nativeWaveCropLossRetirement(state,actor,reference),loss);
+  assert.equal(nativeWaveCropLossRetirement(state,{...actor,id:'animal-68'},reference),null);
+  assert.equal(nativeWaveCropLossRetirement(state,{...actor,reservation:'crop:plant-33'},reference),null);
+  assert.equal(nativeWaveCropLossRetirement(state,{...actor,targetId:crop.id},reference),null);
+  assert.equal(nativeWaveCropLossRetirement({...state,plants:[{...crop,alive:true}]},actor,reference),null);
+  assert.equal(nativeWaveCropLossRetirement({...state,events:[{...loss,targetId:'plant-35'}]},actor,reference),null);
+  assert.equal(nativeWaveCropLossRetirement({...state,elapsed:63.80},actor,reference),null);
+  assert.equal(nativeWaveCropLossRetirement(state,actor,{...reference,worldBoundary:{effectiveTime:63.83}}),null);
+});
 
 test('an ordinary live crop wave keeps its born bodies stationary through corridor residency and first READY',async()=>{
   const step={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
@@ -1517,7 +1586,8 @@ test('live crop wave contention keeps unassigned bodies at spawn during READY an
 });
 
 test('a native wave waiter retains its body and publishes only an accepted crop request',()=>{
-  const state=liveWave(),module=new WebAssembly.Module(read('src/world/wild-engine/spatial-savanna.wasm'));
+  const state=liveWave(),module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??
+    new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
   const loaded=new Map(),session=createSpatialGameSession(module,state,{loaded:()=>loaded,onData:row=>loaded.set(row.cx+','+row.cz,row)});
   try{
     for(const key of [...liveWaveChunks,'0,3','1,3']){
@@ -1559,6 +1629,82 @@ test('a native wave waiter retains its body and publishes only an accepted crop 
     assert.equal(w.nav_animal_wave_wait(64),0);
     assert.equal(w.nav_animal_crop_state(64),1);
     assert(w.nav_animal_pending_crop_points(64,id,sequence+1)>0);
+
+    // A confirmed crop loss retains the other actor's exact pending body in
+    // the same transaction as target removal, without touching this request.
+    assert.equal(w.nav_animal_crop_state(63),1);
+    const snapshot=()=>Array.from(new Float64Array(w.memory.buffer,w.nav_animal_crop_state_ptr(),20));
+    const before=snapshot(),target63=before[4],request63=before[19];
+    assert.notEqual(target63,target);
+    const next=w.nav_intent_last_sequence()+1;
+    const row=[0,2,target63,63,37,z+3,1,event,state.elapsed,request63];
+    const apply=rows=>{
+      const ptr=w.nav_intent_changes_ptr(rows.length);
+      new Float64Array(w.memory.buffer,ptr,rows.length*10).set(rows.flat());
+      return w.nav_intent_apply_changes(next,rows.length);
+    };
+    for(const [index,bad] of [[3,64],[6,2],[7,event+1],[8,state.elapsed+.05],[9,request63+1]]){
+      const changed=[...row];changed[index]=bad;
+      assert.equal(apply([changed]),0);
+      assert.equal(w.nav_intent_last_sequence(),next-1);
+      assert.equal(w.nav_animal_wave_wait(63),0);
+      assert.equal(w.nav_animal_crop_state(63),1);
+      assert.deepEqual(snapshot(),before);
+    }
+    assert.equal(apply([row,row]),0);
+    assert.equal(apply([row]),1);
+    assert.equal(w.nav_animal_crop_state(63),0);
+    assert.equal(w.nav_animal_wave_wait(63),1);
+    assert.deepEqual(Array.from(new Float64Array(w.memory.buffer,w.nav_animal_wave_wait_ptr(),11)),
+      [63,1,event,state.elapsed,37,z,radius,0,0,37,z+3]);
+    assert(w.nav_animal_pending_crop_points(64,id,sequence+1)>0);
+    assert.equal(w.spatial_body_upsert(1,37.1,z,radius,1,1),0);
+  }finally{session.dispose();}
+});
+
+test('a remote stationary peer can be bypassed without replacing the crop approach',()=>{
+  const state=liveWave(),module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??
+    new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
+  const loaded=new Map(),session=createSpatialGameSession(module,state,{loaded:()=>loaded,onData:row=>loaded.set(row.cx+','+row.cz,row)});
+  try{
+    for(const key of [...liveWaveChunks,'0,3','1,3']){
+      const [cx,cz]=key.split(',').map(Number);
+      if(session.core.selectChunk(cx,cz)<0)assert(session.core.addChunk(cx,cz)>=0);
+      session.stream.onData(session.core.chunkPayload());
+    }
+    const planner=createEventDrivenTaskPlanner(session),w=session.core.wasm;
+    planner.resetFromState(state);
+    assert.equal(planner.commitNativeCausalClock().status,'committed');
+    session.actorSectorRevision({worker:false,species:'warthog'});
+    const id=w.nav_intent_session(),center=Number(state.structures[0].id.slice(10)),event=64;
+    const actor=65,body=3,peer=63,peerBody=1;
+    assert.equal(w.spatial_body_upsert(body,44,115.65,1.1,1,1),1);
+    assert.equal(w.spatial_body_upsert(peerBody,4.38754940032959,-2.550929307937622,.9,1,1),1);
+    new Float64Array(w.memory.buffer,w.nav_animal_cold_cohort_input(),4).set([actor,body,peer,peerBody]);
+    assert.equal(w.nav_animal_begin_wave_birth(id,event,2),1);
+    const reserved=state.plants.filter(plant=>plant.alive&&plant.id!=='plant-7').map(plant=>Number(plant.id.slice(6)));
+    new Float64Array(w.memory.buffer,w.nav_intent_attack_blockers_ptr(2),6)
+      .set([4.38754940032959,-2.550929307937622,1,6.849999904632568,-2.527756690979004,1.2]);
+    new Float64Array(w.memory.buffer,w.nav_intent_attack_reserved_targets_ptr(reserved.length),reserved.length).set(reserved);
+    assert.equal(w.nav_animal_plan_wave_birth_crop(actor,44,115.65,1.1,1,2,reserved.length,0,id,event,body,center,0,0),1);
+    assert.equal(w.nav_animal_stage_wave_wait(id,event,peer,peerBody,0,0,36,118.65),1);
+    assert.equal(w.nav_animal_finish_wave_birth(id,event,1),1);
+    assert.equal(planner.commitNativeCausalClock().status,'committed');
+    const request=w.nav_intent_transition_sequence(),count=w.nav_animal_pending_crop_points(actor,id,request);
+    const source=[...new Float32Array(w.memory.buffer,w.nav_animal_pending_crop_points_ptr(actor,id,request),count*2)];
+    assert.equal(count,205);
+    assert.deepEqual(source.slice(-2),[Math.fround(9.7),-4]);
+    assert.equal(w.nav_animal_route_proposal_stage(actor,id,request),1);
+    assert.equal(w.nav_intent_barrier_proposal_ticket(),1);
+    const [,ticket]=new Float64Array(w.memory.buffer,w.nav_intent_barrier_proposal_ticket_ptr(),6);
+    const pointCount=w.nav_animal_route_proposal_points(id,ticket);
+    const points=[...new Float32Array(w.memory.buffer,w.nav_animal_route_proposal_points_ptr(),pointCount*2)];
+    assert.notDeepEqual(points,source);
+    assert.deepEqual(points.slice(0,380),source.slice(0,380));
+    assert.deepEqual(points.slice(-2),source.slice(-2));
+    assert.equal(w.nav_animal_route_proposal_cancel(id,ticket),1);
+    assert.equal(w.nav_animal_wave_wait(peer),1);
+    assert.equal(w.nav_animal_pending_crop_points(actor,id,request),count);
   }finally{session.dispose();}
 });
 
@@ -2102,13 +2248,13 @@ async function submitRecoveredWave(run,draw,hold,route,recovered,{omitActor}={})
   });
   async function presentFrame(groups,proof,finished){
     const pending=draw.frame(3,{nativeWorldBoundary:worldBoundary,
-      ...(proof?{recoveredUnacquiredCropWave:proof}:{}),
+      ...(proof?{recoveredStationaryCropWave:proof}:{}),
       ...(finished?{recoveredFinishedCropBodies:finished}:{}),
       clock:{...run.clock,elapsed:cropWave.at,safeUntil:cropWave.at,paused:true,segments:[]}},groups.map(row=>row.group));
     pending.catch(()=>{});
     await flush();await draw.host.idle();draw.host.present();await pending;
   }
-  const stationary=cropWave.unacquired?cropWave:null;
+  const stationary=cropWave.unacquired||cropWave.stationary?cropWave:null;
   const finished=recoveredCropWaveFinishedBodies(cropWave);
   await assert.rejects(run.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
   if(finished){
@@ -2123,7 +2269,7 @@ async function submitRecoveredWave(run,draw,hold,route,recovered,{omitActor}={})
   assert.equal(witness.cropWaveId,cropWave.raidId);
   assert.equal(witness.elapsed,cropWave.at);
   assert.equal(witness.members.length,members.length);
-  if(stationary)assert.deepEqual(witness.unacquiredCropWave,stationary);
+  if(stationary)assert.deepEqual(witness.stationaryCropWave,stationary);
   assert.deepEqual(witness.finishedCropBodies,finished);
   const pick=captureNativeRoutePickFrame(draw.host.inspect());
   for(const row of witness.members)assert.equal(pick.getAnimalCropAge(row.nativeAnimalCrop),row.relativeTime);
@@ -2629,7 +2775,7 @@ function assertColdWaveDeclarations(state){
     const pairs=rows.flatMap(({actor,body})=>[actor,body]);
     const input=new Float64Array(w.memory.buffer,w.nav_animal_cold_cohort_input(),pairs.length);
     input.set(pairs);
-    const declare=(session=nativeSession,count=rows.length)=>w.nav_animal_cold_cohort_declare(session,count);
+    const declare=(session=nativeSession,count=rows.length)=>w.nav_animal_cold_cohort_declare(session,count,0);
     assert.equal(declare(nativeSession+1),-1);
     assert.equal(declare(nativeSession,rows.length-1),-2);
     input[3]=input[1];

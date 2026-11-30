@@ -400,7 +400,7 @@ export function spawnRaid(s,plan,nav,daytime=false) {
 }
 function release(s,a,nav) {nav?.intentTaskPlanner?.cancelAttackIntent(a.id);if(a.reservation&&s.raid.reservations[a.reservation]===a.id){delete s.raid.reservations[a.reservation];s.raid.waitRevision=((s.raid.waitRevision??0)+1)>>>0;}a.reservation=null;a.targetId=null;a.path=null;a.approach=null;a.approachShieldId=null;}
 function publishRetreat(s,a,reason,centerApproachStop=null){
-  leaveWait(s.raid,a);a.status='retreating';delete a.retreatRouteUnknown;
+  leaveWait(s.raid,a);a.status='retreating';delete a.retreatRouteUnknown;delete a.nativeCropLossWait;
   emit(s,'AnimalRetreating',{targetId:a.id,species:a.species,
     hitsRemaining:a.hitsRemaining,reason,...(centerApproachStop?{centerApproachStop}:{})});
 }
@@ -1059,6 +1059,15 @@ function waveStrikeAfterCollapse(state,animal,committed){
  return swing&&committed&&swing.attackId===committed.attackId&&swing.duration===committed.duration&&
    swing.clip===committed.clip&&committed.at<impact.simulationTime?center:null;
 }
+function waveStrikeAfterCropLoss(state,animal,committed){
+ const {attackId,clip,duration,at}=committed??{};
+ if(animal.status!=='attacking'||animal.hitApplied!==false||animal.attackId!=='attack-'+attackId||
+    animal.animation!==raidStrikeClips[clip]||animal.attackDuration!==duration||
+    animal.approachShieldId||!animal.approach||!Number.isFinite(at))return null;
+ const target=state.plants.find(plant=>plant.id===animal.targetId&&plant.alive===false);
+ return target&&state.events.some(event=>(event.type==='CropDestroyed'||event.type==='CropPicked')&&
+   event.targetId===target.id&&event.simulationTime>=at&&event.simulationTime<=state.elapsed)?target:null;
+}
 export function nativeWaveApproachRetirement(state,animal){
  if(!state.raid?.animals.includes(animal))return null;
  const birth=waveBirth(state,animal);
@@ -1190,6 +1199,16 @@ export function nativeWaveRetreatStop(state,animal,reference,assignmentSequence)
    stop.slot===reference.slot&&stop.generation===reference.generation&&stop.exitX===reference.targetX&&stop.exitZ===reference.targetZ&&
    stop.at===fact.simulationTime&&stop.at>=reference.worldBoundary.effectiveTime&&stop.at<reference.endTime?stop:null;
 }
+export function nativeWaveCropLossRetirement(state,animal,reference){
+ if(reference?.kind!==26||reference.purpose||animal.id!=='animal-'+reference.actorId||
+    !['entering','walking','waiting','retreating'].includes(animal.status)||
+    animal.radius!==reference.radius||!Number.isFinite(animal.motionPhase)||animal.motionPhase<reference.phase)return null;
+ const targetId='plant-'+reference.targetId;
+ if(animal.targetId===targetId||animal.reservation==='crop:'+targetId||
+    !state.plants.some(crop=>crop.id===targetId&&crop.alive===false&&crop.x===reference.targetX&&crop.z===reference.targetZ))return null;
+ return state.events.findLast(event=>(event.type==='CropDestroyed'||event.type==='CropPicked')&&event.targetId===targetId&&
+   event.simulationTime>=reference.worldBoundary.effectiveTime&&event.simulationTime<=state.elapsed)??null;
+}
 export function nativeAnimalCropPublicationMatches(state,{reference,attackId,assignmentSequence}){
  const animal=state.raid?.animals.find(candidate=>candidate.id==='animal-'+reference.actorId);
  const shelteredPurpose=reference.purpose==='center'||reference.purpose==='retreat';
@@ -1208,7 +1227,14 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
   (animal.exit??animal.spawn)?.x===reference.targetX&&(animal.exit??animal.spawn)?.z===reference.targetZ&&
   !nativeWaveRetreatStop(state,animal,reference,assignmentSequence);
  const targetId=(reference.purpose==='center'?'structure-':'plant-')+reference.targetId;
- if(reference.purpose!=='center'&&!state.plants?.some(plant=>plant.id===targetId&&plant.alive))return false;
+ if(reference.purpose!=='center'&&!state.plants?.some(plant=>plant.id===targetId&&plant.alive)){
+   if(!wave||reference.kind!==27||reference.shieldPolygon||!operational(state.structures[0])||state.elapsed>=reference.endTime)return false;
+   const {worldBoundary:{effectiveTime:at},clip,duration}=reference;
+   const target=waveStrikeAfterCropLoss(state,animal,{attackId,clip,duration,at});
+   return !!target&&target.id===targetId&&target.x===reference.targetX&&target.z===reference.targetZ&&
+     animal.radius===reference.radius&&animal.x===reference.x&&animal.z===reference.z&&
+     animal.heading===reference.yaw&&animal.motionPhase===reference.phase;
+ }
  return animal.targetId===targetId&&(reference.kind===26?['entering','walking'].includes(animal.status):
   animal.status==='attacking'&&animal.attackId==='attack-'+attackId);
 }
@@ -1224,6 +1250,10 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
    return center?{target:center,center,purpose:'center'}:null;
  }
  const target=raidTarget(state,animal.targetId);
+ if(!target&&wave&&native?.mode===3&&!native.purpose&&!native.shieldPolygon&&operational(state.structures[0])){
+   const lost=waveStrikeAfterCropLoss(state,animal,native.strike);
+   if(lost)return {target:lost,center:state.structures[0]};
+ }
  const centerAttack=target?.kind==='center'&&(wave?nativeShelteredWaveCenter(state,target):nativeCenterAttackCohort(state,flightWorker)||
   !flightWorker&&nativeShelteredCenterActor(state,animal));
  const desertCrop=!centerAttack&&nativeDesertIntroductoryRaid(state,animal)&&operational(state.structures[0]);
@@ -1358,6 +1388,7 @@ export function projectAcquiredRaidStrike(state,animal,proof){
 
 export function assignRaidTarget(s,a,selected,nav){
   const target=selected.target;
+  delete a.nativeCropLossWait;
   a.targetId=target.id;a.reservation=selected.reservation;s.raid.reservations[a.reservation]=a.id;
   s.raid.waitRevision=((s.raid.waitRevision??0)+1)>>>0;
   a.approach=selected.approach.point;a.approachShieldId=selected.shieldId;
@@ -1569,6 +1600,18 @@ export function updateRaid(s,dt,nav) {
       }
       for(const {animal,stop} of nav.intentTaskPlanner?.flushNativeWaveCollapse?.(s,a)??[])
         emit(s,'AnimalRetreatRouteStopped',{targetId:animal.id,species:animal.species,retreatStop:stop});
+      // Peripheral damage can take a peer's crop before that peer's turn.
+      // Resolve the confirmed cut at the same time as the loss.
+      const lostCrops=crop?.mode===3?nav.intentTaskPlanner.flushNativeWaveCropLoss?.(s,nav.version):null;
+      for(const {actorId,waveCropLoss} of lostCrops??[]){
+        const peer=s.raid.animals.find(animal=>animal.id==='animal-'+actorId);
+        if(!peer||nav.intentTaskPlanner.nativeAnimalWaveWait(s,peer)?.at!==waveCropLoss.at)
+          throw Error('Confirmed crop loss has no waiting body');
+        emit(s,'AnimalTargetUnavailable',{targetId:peer.id,species:peer.species,hitsRemaining:peer.hitsRemaining});
+        enqueueWait(s,peer,'contention');
+        peer.raidWait.epoch=waitEpoch(s,nav,peer);
+        peer.raidWait.retryAt=s.elapsed+8;
+      }
       // Finish the committed animation before spending another hit or retreating.
       continue;
     }
@@ -1626,6 +1669,7 @@ export function updateRaid(s,dt,nav) {
     let target=raidTarget(s,a.targetId);
     if(!target) {
       const waveWait=nav.intentTaskPlanner?.nativeAnimalWaveWait?.(s,a);
+      if(a.status==='waiting'&&waveWait?.at===s.elapsed)continue;
       if(!successor&&a.status!=='waiting')release(s,a,nav);
       // Search independent targets before staging. Each waiting actor retries
       // its own bounded search; an unreachable queue head cannot block peers.
@@ -1636,7 +1680,7 @@ export function updateRaid(s,dt,nav) {
           else beginRetreat(s,a,nav,'waiting-expired-or-stage-blocked');
           continue;
         }
-        if(dist(a,a.spawn)>.08&&(a.path||s.elapsed>=wait.moveRetryAt)){
+        if(!waveWait&&dist(a,a.spawn)>.08&&(a.path||s.elapsed>=wait.moveRetryAt)){
           try{
             walkTo(s,a,{...a.spawn,id:'wait-'+a.id},dt,nav,{speed:1.5,worker:false});
             if(!a.path)wait.moveRetryAt=s.elapsed+1;

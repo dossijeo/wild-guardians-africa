@@ -190,5 +190,40 @@
     "nativeSubmissions": 0,
     "error": "Native resource preparation timed out",
     "receiptSha256": "b9997b0f35538c76d848be9e5d7bde43329a8cc88e11f8baa96303fa262df079"
+  },
+  "completePhysicalWaveAfterPeerCropLossFix": {
+    "entry": "Continue with the private mixed species allowlist",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "firstRouteProposal": {
+      "actor": "animal-64",
+      "ticket": 2,
+      "requiredPublication": 29,
+      "publicationVisibleMs": 186.52,
+      "rigMs": 4648.09,
+      "pipelineMs": 1748.23,
+      "captureReadyMs": 6999.06
+    },
+    "firstSubmissionsAtZeroAge": 75,
+    "uniqueHits": 33,
+    "misses": 0,
+    "destroyedCrops": 30,
+    "distinctRetreats": 9,
+    "buffalo": {"actor": "animal-70", "bodyId": 8, "centerApproachFrame": 341, "centerStrikeFrame": 384, "retreatFrame": 397},
+    "centerHP": 510,
+    "raidEnded": {"id": "event-208", "at": 215.94000000001907},
+    "absenceSubmission": 507,
+    "drained": true,
+    "authorityFault": null,
+    "gpuErrors": 0,
+    "browserErrors": 0,
+    "receiptSha256": "52957c453e74591d015cffc71852c9e83952b0c97475e41dfb4bb7c3dd53c18a",
+    "regression": {
+      "canonicalCohortTestsPassed": 10,
+      "cohortTestsOutsideFilter": 44,
+      "canonicalReceiptSha256": "63ca6f1dfcf1814d750f6bcc283d75d643286b4c8c4ec915b8e2e12ec8a78be2",
+      "hostPublicationAndSurfaceTestsPassed": 196,
+      "raidSimulationTestsPassed": 57
+    },
+    "limit": "The run passed the earlier elapsed time but did not reproduce its exact order of attacks. The first admitted route fits the existing deadline in this run. Reproducibility of cold admission and ordinary activation of buffalo remain open."
   }
 }

@@ -9,7 +9,7 @@ import {nativeTaskActionActor} from '../world/native-task-action-presentation.js
 import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,samePendingFlightRecovery,sameRecoveredEncounter,sameUnacquiredCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
 import {sameNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
 import {nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
@@ -1976,8 +1976,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!cut)return null;
     const members=cut.executions.map(({binding})=>({kind:binding.reference.kind,proof:binding}));
     const {cropWave}=copyNativeRecoveryGroup({version:2,members,cropWave:{
-      version:1,raidId:cut.raidId,at:cut.at,pending:cut.pending,finished:cut.finished,waiting:cut.waiting,
-      ...(cut.unacquired?{unacquired:true}:{})
+      version:1,raidId:cut.raidId,at:cut.at,pending:cut.pending,finished:cut.finished,waiting:cut.waiting,raidSpawnSequence:cut.raidSpawnSequence,
+      ...(cut.unacquired?{unacquired:true}:{}),...(cut.stationary?{stationary:true}:{})
     }},cut.worldBoundary);
     return {executions:cut.executions,cropWave,worldBoundary:cut.worldBoundary};
   }
@@ -2386,7 +2386,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          draw.elapsed!==planner.nativeCausalClock().committedThrough||!Array.isArray(rows)||rows.length!==routes.length||
          !previous||JSON.stringify(previous)!==JSON.stringify(live)||
          live.cropWave&&(!sameNativeWorldBoundary(draw.worldBoundary,live.worldBoundary)||draw.cropWaveId!==route.cropWave)||
-         live.cropWave?.unacquired&&!sameUnacquiredCropWaveRecovery(draw.unacquiredCropWave,live.cropWave)||
+         !matchesStationaryCropWaveRecovery(draw.stationaryCropWave,live.cropWave,live.worldBoundary)||
          !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(live.cropWave))||
          !matchesRecoveredRuinMotorSamples(draw.ruinMotorSamples,live.ruinMotors,draw.elapsed)||
          route.encounter&&!sameRecoveredEncounter(draw.encounter,live.encounter)||

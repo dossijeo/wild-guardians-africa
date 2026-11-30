@@ -18,6 +18,15 @@ static bool committedWaveStrikeLostCenter(const IntentState& s,const ActiveInten
    (center->second.status==1||center->second.status==2)&&center->second.x==q.targetX&&center->second.z==q.targetZ&&
    q.targetX==q.centerX&&q.targetZ==q.centerZ;
 }
+static bool committedWaveStrikeLostCrop(const IntentState& s,const ActiveIntent& intent,const NativeAnimalRouteRequest& q){
+ if(q.attackCenter||q.shieldPolygon||!q.target||q.target==q.center||q.target!=intent.target||q.actor!=intent.actor||
+    intent.lease||!intent.tacticalPending||intent.state!=PlanningState::ActionActive||
+    !intent.animalStrike||intent.animalStrike->source().get()!=&q||!liveAnimalWaveBody(s,q.actor,q.body)||
+    s.targets.count(q.target))return false;
+ const auto center=s.targets.find(q.center);
+ return center!=s.targets.end()&&intactAttackCenter(center->second)&&
+   center->second.x==q.centerX&&center->second.z==q.centerZ;
+}
 static bool animalRouteRequestCurrent(const IntentState& s,const ActiveIntent& intent,bool requireShield=true){
  const auto& q=intent.animalRouteRequest;SpatialBodyView body;
  if(!q||!intent.animal||intent.home||intent.task||!intent.requiresResources||intent.state!=PlanningState::AwaitingResources||intent.slot>=s.routeSlots.size())return false;
@@ -332,9 +341,9 @@ static int prepareAnimalRouteDraft(IntentState& s,const ActiveIntent& intent,
 static bool prepareAnimalPeerDetour(IntentState& s,const ActiveIntent& intent,
     const std::shared_ptr<const NativeAnimalRouteRequest>& source,const SpatialBodyView& body,PendingNativeMotionDraft& draft){
  const auto conflict=s.reservationResult;
- const bool center=source->attackCenter&&liveAnimalWaveBody(s,source->actor,source->body);
+ const bool waveApproach=!intent.retreat&&liveAnimalWaveBody(s,source->actor,source->body);
  if(spatial_world_biome()!=0||conflict[0]!=1||source->shieldPolygon||draft.route.points.empty()||
-    (!center&&(source->attackCenter||!intent.retreat&&!finishedAnimalStrikeFor(s,source->actor))))return false;
+    (!waveApproach&&(source->attackCenter||!intent.retreat&&!finishedAnimalStrikeFor(s,source->actor))))return false;
  // Waiting crop and retreat owners may block each other's original path.
  // Retain the exact leased endpoint; forecast crossings still wait.
  const auto peer=std::find_if(s.activeIntents.begin(),s.activeIntents.end(),[&](const auto& item){
@@ -343,17 +352,19 @@ static bool prepareAnimalPeerDetour(IntentState& s,const ActiveIntent& intent,
   return request&&request->body==uint64_t(conflict[1])&&!request->attackCenter&&
     !request->shieldPolygon&&animalRouteRequestCurrent(s,other);
  });
- if(center?!std::any_of(s.liveAnimalWaveBodies.begin(),s.liveAnimalWaveBodies.end(),
+ if(waveApproach?!std::any_of(s.liveAnimalWaveBodies.begin(),s.liveAnimalWaveBodies.end(),
     [&](const auto& owner){return owner.second==uint64_t(conflict[1]);}):peer==s.activeIntents.end())return false;
  const int previous=lazy_selected_context();
  if(previous!=intent.profile)spatial_select_nav_profile_index(intent.profile);
  const auto& original=draft.route.points;
- const auto tryDetour=[&](size_t join){
-  const int count=spatial_body_detour(double(source->body),original[join],original[join+1],-1);
-  if(count<=0||size_t(count)+(original.size()-join-2)/2>4096)return false;
+ const auto tryDetour=[&](size_t first,size_t join){
+  const double x=first?original[first-2]:source->x,z=first?original[first-1]:source->z;
+  const int count=spatialBodyDetourFrom(source->body,x,z,original[join],original[join+1],-1);
+  if(count<=0||size_t(count)+(first+original.size()-join-2)/2>4096)return false;
   const auto* points=spatial_bodies_result_ptr();
   PendingNativeMotionDraft candidate;
-  candidate.route.points.assign(points,points+size_t(count)*2);
+  candidate.route.points.assign(original.begin(),original.begin()+first);
+  candidate.route.points.insert(candidate.route.points.end(),points,points+size_t(count)*2);
   candidate.route.points.insert(candidate.route.points.end(),original.begin()+join+2,original.end());
   if(prepareAnimalRouteDraft(s,intent,source,candidate,s.effectiveTime)!=1)return false;
   // The detour can enter different sectors. Check the entire candidate
@@ -364,18 +375,31 @@ static bool prepareAnimalPeerDetour(IntentState& s,const ActiveIntent& intent,
   return true;
  };
  // Bypass a stationary neighbor near the origin without losing the part
- // of the certified center approach that avoids terrain and structures.
+ // of the original approach that avoids terrain and structures.
  bool admitted=false;
- if(center){
+ if(waveApproach){
   const auto pose=sampleRouteTiming(draft.route,conflict[3]);
   const double firstJoin=pose[2]+source->radius*2;
   for(size_t i=0,attempts=0;i+1<draft.route.distances.size()&&attempts<4;i++){
    if(draft.route.distances[i]<firstJoin)continue;
    attempts++;
-   if((admitted=tryDetour(i*2)))break;
+   if((admitted=tryDetour(0,i*2)))break;
   }
  }
- if(!admitted)admitted=tryDetour(original.size()-2);
+ if(!admitted)admitted=tryDetour(0,original.size()-2);
+ // A distant conflict may be behind terrain already avoided by the route.
+ // Keep that prefix and detour just around the stationary conflict.
+ if(!admitted&&waveApproach){
+  SpatialBodyView blocker;
+  if(spatialReadBody(uint64_t(conflict[1]),blocker)){
+   const auto& distances=draft.route.distances;
+   const double hit=sampleRouteTiming(draft.route,conflict[3])[2],reach=2*(body.r+blocker.r);
+   const size_t first=std::upper_bound(distances.begin(),distances.end(),hit-reach)-distances.begin();
+   const size_t join=std::lower_bound(distances.begin(),distances.end(),hit+reach)-distances.begin();
+   for(size_t i=join;first&&i<distances.size()&&i-join<4;i++)
+    if((admitted=tryDetour(first*2,i*2)))break;
+  }
+ }
  if(previous!=intent.profile)spatial_select_nav_profile_index(previous);
  if(!admitted){s.timingRejection=0;s.reservationResult=conflict;}
  return admitted;
@@ -554,7 +578,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_crop_state(double actor){
  const auto binding=route.animalRouteBinding;
  const auto source=intent.animalRouteRequest?intent.animalRouteRequest:binding?binding->source:nullptr;
  if(!source)return 0;
- if((!animalRouteDestinationCurrent(s,intent,*source)&&!committedWaveStrikeLostCenter(s,intent,*source))||
+ if((!animalRouteDestinationCurrent(s,intent,*source)&&!committedWaveStrikeLostCenter(s,intent,*source)&&
+     !committedWaveStrikeLostCrop(s,intent,*source))||
     source->actor!=intent.actor||source->target!=intent.target||
     !route.active||route.actor!=intent.actor||route.generation!=intent.generation)return -1;
  const int mode=intent.animalRouteRequest?1:intent.animalStrike?3:2;

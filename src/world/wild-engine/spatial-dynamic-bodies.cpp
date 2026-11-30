@@ -273,17 +273,17 @@ int spatial_mobility_step(int count){
  spatial_select_nav_profile_index(previous);return count;
 }
 #endif
-// Experimental local detour; callers select the appropriate native navigation
-// profile before invoking it. Returns -1 for invalid inputs, 0 when no route
-// exists, otherwise the number of point pairs exposed through the result ptr.
-int spatial_body_detour(double id,double gx,double gz,int mask){
- if(!validId(id)||!std::isfinite(gx)||!std::isfinite(gz))return -1;
- auto found=bodies.find(uint64_t(id));if(found==bodies.end())return -1;
+}
+// Read-only local detour for an existing disc. A route splice may start from
+// a later point on the corridor without moving the registered body.
+int spatialBodyDetourFrom(uint64_t id,double x,double z,double gx,double gz,int mask){
+ if(!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(gx)||!std::isfinite(gz))return -1;
+ auto found=bodies.find(id);if(found==bodies.end())return -1;
  const Body actor=found->second;struct Point{double x,z;};
- std::vector<Point> nodes{{actor.x,actor.z},{gx,gz}};
+ std::vector<Point> nodes{{x,z},{gx,gz}};
  constexpr double pi=3.14159265358979323846;
  const auto clear=[&](Point a,Point b){
-  const BlockedEdge key{uint64_t(id),actor.revision,{bits(a.x),bits(a.z),bits(b.x),bits(b.z)},mask};auto cached=blockedEdges.find(key);
+  const BlockedEdge key{id,actor.revision,{bits(a.x),bits(a.z),bits(b.x),bits(b.z)},mask};auto cached=blockedEdges.find(key);
   if(cached!=blockedEdges.end()){
    auto witness=bodies.find(cached->second.id);
    if(witness!=bodies.end()&&(witness->second.revision==cached->second.revision||(blockedEdgeRechecks++,witnessBlocks(actor,witness->second,a.x,a.z,b.x,b.z,mask)))){cached->second.revision=witness->second.revision;blockedEdgeHits++;return false;}
@@ -294,12 +294,12 @@ int spatial_body_detour(double id,double gx,double gz,int mask){
   return clear;
  };
  const auto terrain=[](Point a,Point b){return cachedTerrainSegment(a.x,a.z,b.x,b.z);};
- const double dx=gx-actor.x,dz=gz-actor.z,len2=dx*dx+dz*dz;
- std::vector<uint64_t> ordered;const double bound=actor.r+maxRadius+.1;visitBox(std::min(actor.x,gx)-bound,std::min(actor.z,gz)-bound,std::max(actor.x,gx)+bound,std::max(actor.z,gz)+bound,[&](uint64_t otherId,const Body&){ordered.push_back(otherId);return false;});std::sort(ordered.begin(),ordered.end());
+ const double dx=gx-x,dz=gz-z,len2=dx*dx+dz*dz;
+ std::vector<uint64_t> ordered;const double bound=actor.r+maxRadius+.1;visitBox(std::min(x,gx)-bound,std::min(z,gz)-bound,std::max(x,gx)+bound,std::max(z,gz)+bound,[&](uint64_t otherId,const Body&){ordered.push_back(otherId);return false;});std::sort(ordered.begin(),ordered.end());
  for(const auto otherId:ordered){const auto& b=bodies.at(otherId);
-  if(otherId==uint64_t(id)||!participates(actor,b,mask))continue;
-  const double t=len2?std::clamp(((b.x-actor.x)*dx+(b.z-actor.z)*dz)/len2,0.,1.):0.;
-  if(std::hypot(actor.x+t*dx-b.x,actor.z+t*dz-b.z)>=actor.r+b.r+.1)continue;
+  if(otherId==id||!participates(actor,b,mask))continue;
+  const double t=len2?std::clamp(((b.x-x)*dx+(b.z-z)*dz)/len2,0.,1.):0.;
+  if(std::hypot(x+t*dx-b.x,z+t*dz-b.z)>=actor.r+b.r+.1)continue;
   const double r=(actor.r+b.r+.02)/std::cos(pi/16);
   for(int i=0;i<16;i++){const double angle=i*pi/8;Point p{b.x+std::sin(angle)*r,b.z+std::cos(angle)*r};if(clear(p,p)&&terrain(p,p))nodes.push_back(p);}
  }
@@ -315,4 +315,8 @@ int spatial_body_detour(double id,double gx,double gz,int mask){
  result.clear();return 0;
 }
 
+extern "C" int spatial_body_detour(double id,double gx,double gz,int mask){
+ if(!validId(id))return -1;
+ const auto found=bodies.find(uint64_t(id));if(found==bodies.end())return -1;
+ return spatialBodyDetourFrom(found->first,found->second.x,found->second.z,gx,gz,mask);
 }

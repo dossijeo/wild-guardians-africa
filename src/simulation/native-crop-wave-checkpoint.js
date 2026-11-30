@@ -4,25 +4,49 @@ const actorId=id=>typeof id==='string'&&/^animal-[1-9]\d*$/.test(id)&&Number.isS
 const endsAt=(path,point)=>Array.isArray(path)&&path.length>0&&path.length<=4096&&
  path.every(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.z))&&
  path.at(-1).x===Math.fround(point?.x)&&path.at(-1).z===Math.fround(point?.z);
+const eventSequence=id=>typeof id==='string'&&/^event-[1-9]\d*$/.test(id)&&Number.isSafeInteger(Number(id.slice(6)))?Number(id.slice(6)):null;
+
+export function savedNativeWaveBirth(state){
+ const raid=state.raid;
+ if(!raid||!Array.isArray(raid.animals))return null;
+ const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===raid?.id);
+ const sequence=eventSequence(spawn?.id),members=spawn?.raidFacts.actors;
+ if(!sequence||sequence>=state.sequence||!Number.isFinite(spawn.simulationTime)||spawn.simulationTime<0||spawn.simulationTime>state.elapsed||
+    !Array.isArray(members)||members.length!==raid.animals.length||new Set(members.map(row=>row?.id)).size!==members.length)return null;
+ const byId=new Map(members.map(row=>[row?.id,row]));
+ for(const animal of raid.animals){
+  const source=byId.get(animal.id);
+  if(!source||source.species!==animal.species||!Number.isSafeInteger(source.hitsRemaining)||!Number.isSafeInteger(animal.hitsRemaining)||
+     animal.hitsRemaining<0||source.hitsRemaining<animal.hitsRemaining||
+     ['x','z'].some(key=>!Number.isFinite(source.spawn?.[key])||!Number.isFinite(source.exit?.[key])||
+       source.spawn[key]!==animal.spawn?.[key]||source.exit[key]!==animal.exit?.[key]))return null;
+ }
+ return {sequence,at:spawn.simulationTime,members:byId};
+}
 
 export function savedNativeWaveWait(state,animal){
  const wait=animal?.raidWait;
  if(animal?.status!=='waiting'||animal.targetId||animal.reservation||animal.path||animal.approach||
-    animal.attackId||animal.hitApplied!==false||animal.attackRemaining!==0||animal.hitsRemaining<=0||
+    animal.attackRemaining!==0||animal.hitsRemaining<=0||
     !wait||!['contention','unknown'].includes(wait.reason)||!state.raid.waitQueue?.includes(animal.id)||
-    ![wait.since,wait.retryAt,wait.moveRetryAt,animal.heading??0,animal.motionPhase??0].every(Number.isFinite)||
-    wait.since<0||wait.since>state.elapsed||wait.retryAt<wait.since||wait.moveRetryAt<wait.since||
-    (animal.motionPhase??0)!==0)return null;
- const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
- const member=spawn?.raidFacts.actors?.find(row=>row.id===animal.id);
- const event=Number(spawn?.id?.slice(6));
- if(!Number.isSafeInteger(event)||event<=0||spawn.id!=='event-'+event||event>=state.sequence||
-    !Number.isFinite(spawn.simulationTime)||spawn.simulationTime>wait.since||!member||
-    member.species!==animal.species||member.hitsRemaining!==animal.hitsRemaining||
-    !member.spawn||!member.exit||['x','z'].some(key=>!Number.isFinite(member.spawn[key])||
-      !Number.isFinite(member.exit[key])||animal[key]!==member.spawn[key]||
-      animal.spawn?.[key]!==member.spawn[key]||animal.exit?.[key]!==member.exit[key]))return null;
- return {event,since:wait.since};
+    ![wait.since,wait.retryAt,wait.moveRetryAt,animal.x,animal.z,animal.heading??0,animal.motionPhase??0].every(Number.isFinite)||
+    wait.since<0||wait.since>state.elapsed||wait.retryAt<wait.since||wait.moveRetryAt<wait.since)return null;
+ const birth=savedNativeWaveBirth(state),member=birth?.members.get(animal.id);
+ if(!member||birth.at>wait.since)return null;
+ const loss=animal.nativeCropLossWait;
+ if(loss){
+  const cut=eventSequence(loss.eventId),event=state.events.find(row=>row.id===loss.eventId);
+  const crop=state.plants.find(plant=>plant.id===loss.cropId);
+  if(loss.version!==1||loss.raidSpawnSequence!==birth.sequence||!cut||cut<=birth.sequence||cut>=state.sequence||
+     !['CropDestroyed','CropPicked'].includes(event?.type)||event.targetId!==loss.cropId||event.simulationTime!==loss.at||
+     !Number.isFinite(loss.at)||loss.at<birth.at||loss.at>wait.since||crop?.alive!==false||
+     loss.x!==animal.x||loss.z!==animal.z||loss.yaw!==animal.heading||loss.phase!==animal.motionPhase||loss.phase<0||
+     loss.quota!==animal.hitsRemaining)return null;
+  return {event:birth.sequence,since:wait.since,loss:{eventSequence:cut,at:loss.at}};
+ }
+ if(animal.attackId||animal.hitApplied!==false||(animal.motionPhase??0)!==0||
+    member.hitsRemaining!==animal.hitsRemaining||animal.x!==member.spawn.x||animal.z!==member.spawn.z)return null;
+ return {event:birth.sequence,since:wait.since};
 }
 
 export function nativeCropWaveCheckpoint(state,pendingRetreats=new Set()){

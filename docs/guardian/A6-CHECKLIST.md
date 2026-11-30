@@ -1621,10 +1621,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   el cultivo de un animal durante el turno de un compañero en el
   mismo subpaso. Tras reconciliar la pérdida en ese punto, WASM
   revocó el enlace y conservó el cuerpo 5. Game pidió otra ruta
-  desde la misma pose y confirmó un único golpe. Sigue pendiente
-  contrastarlo en una oleada completa. El primer intento en NVIDIA
-  agotó el plazo de preparación antes de la primera adquisición.
-  La activación ordinaria sigue pendiente.
+  desde la misma pose y confirmó un único golpe. El primer intento
+  en NVIDIA agotó el plazo antes de la primera adquisición. El
+  siguiente recorrido instrumentado desde «Continuar» presentó 75
+  adquisiciones a edad cero, 33 golpes y las nueve retiradas.
+  `RaidEnded` llegó a t215,94 y Draw presentó el cuadro 507 sin
+  enlaces antes del drenaje. El orden de ataques difirió del rojo
+  anterior. La habilitación de búfalo sigue siendo privada y la
+  preparación en frío conserva un caso de timeout abierto.
   [Recibo acotado](performance/native-mixed-crop-wave-terrain-20261130.json).
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y

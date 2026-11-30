@@ -426,13 +426,15 @@ export function recoveredCropWaveEndpoint(proof,at){
 
 function copyCropWaveRecovery(value,world){
  const {cropWave,members}=value;
- const {at,raidId,pending,finished,waiting,unacquired}=cropWave??{};
+ const {at,raidId,pending,finished,waiting,unacquired,stationary,raidSpawnSequence}=cropWave??{};
  if(value.version!==2||cropWave?.version!==1||typeof raidId!=='string'||!raidId||
     !Number.isFinite(at)||at<0||!Array.isArray(members)||
+    raidSpawnSequence!==undefined&&(!Number.isSafeInteger(raidSpawnSequence)||raidSpawnSequence<=0||waiting!==undefined)||
     !Array.isArray(pending)||!Array.isArray(finished)||members.length+pending.length+finished.length>64||
+    stationary!==undefined&&(stationary!==true||unacquired!==undefined||!world||members.length!==0)||
     (unacquired===true?world!==null||members.length||!pending.length||finished.length:
       unacquired!==undefined||!world||at<world.effectiveTime||!members.length&&
-        (waiting!==undefined||pending.length+finished.length===0||pending.some(ref=>ref?.purpose!=='retreat')||
+        stationary!==true&&(waiting!==undefined||pending.length+finished.length===0||pending.some(ref=>ref?.purpose!=='retreat')||
          finished.some(row=>row?.proof?.reference?.purpose!=='center')))||
     ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight','guardianFall'].some(key=>value[key]!==undefined))
    throw Error('Invalid held crop wave');
@@ -480,14 +482,16 @@ function copyCropWaveRecovery(value,world){
  });
  const standing=waiting===undefined?undefined:copyAnimalWaveWaiting(waiting,
    [...acquired.map(({proof})=>proof.reference),...requests,...completed.map(({proof})=>proof.reference)],at,{recovery:true});
+ if(stationary&&!standing?.bodies.some(row=>row.loss))throw Error('Stationary crop wave requires a confirmed crop loss');
  return {members:Object.freeze(acquired),cropWave:Object.freeze({version:1,raidId,at,pending:Object.freeze(requests),
-   finished:Object.freeze(completed),...(standing?{waiting:standing}:{}),...(unacquired?{unacquired:true}:{})})};
+   finished:Object.freeze(completed),...(standing?{waiting:standing}:{}),...(raidSpawnSequence?{raidSpawnSequence}:{}),
+   ...(unacquired?{unacquired:true}:{}),...(stationary?{stationary:true}:{})})};
 }
 
-export function sameUnacquiredCropWaveRecovery(a,b){
- if(a?.unacquired!==true||b?.unacquired!==true)return false;
+export function matchesStationaryCropWaveRecovery(a,b,world){
+ if(!b?.unacquired&&!b?.stationary)return a===undefined;
  try{
-   const copy=cropWave=>copyCropWaveRecovery({version:2,members:[],cropWave},null).cropWave;
+   const copy=cropWave=>copyCropWaveRecovery({version:2,members:[],cropWave},world).cropWave;
    return JSON.stringify(copy(a))===JSON.stringify(copy(b));
  }catch{return false;}
 }

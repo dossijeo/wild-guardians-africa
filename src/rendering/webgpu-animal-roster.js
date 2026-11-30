@@ -4,7 +4,7 @@ import {attachNativeSourcePresentation} from './native-source-presentation.js';
 import {createAnimalCropGpuMotion} from './native-gpu-motion.js';
 import {markRemoteAnimalCropNode} from './remote-clock-bindings.js';
 import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transform.js';
-import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,nativeWaveRetreatStop,raidStrikeClips} from '../simulation/raids.js';
+import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,nativeWaveRetreatStop,raidStrikeClips} from '../simulation/raids.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
 import {centerRuinStrikeCompletions,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {centerRuinApproachEndpoint,matchesNativeCenterEndpointPose,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint} from '../world/native-worker-route-recovery.js';
@@ -473,7 +473,15 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   }}
   for(const [id,entity] of desired){let entry=entries.get(id);if(entry){const statusChanged=entry.lastStatus!==entity.status;entry.lastStatus=entity.status;entry.entity=entity;
     const proof=entry.cropOwner?.proof,route=proof?.reference,impact=entity.magicImpact;
-    if(route?.kind===26&&entity.status==='retreating'&&entry.cropOwner.cropWaveId===state.raid.id){
+    if(route?.kind===26&&!route.purpose&&entry.cropOwner.cropWaveId===state.raid.id){
+     const loss=nativeWaveCropLossRetirement(state,entity,route);
+     if(loss){
+      const {cropWaveId}=entry.cropOwner;
+      releaseCropOwner(entry);
+      onNativeCropStrikeRetired(route,cropWaveId,loss);
+     }
+    }
+    if(entry.cropOwner&&route?.kind===26&&entity.status==='retreating'&&entry.cropOwner.cropWaveId===state.raid.id){
      const approach=route.purpose==='center';
      const stop=approach?nativeWaveApproachRetirement(state,entity):
        nativeWaveRetreatStop(state,entity,route,proof.assignmentSequence);

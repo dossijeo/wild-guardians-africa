@@ -106,27 +106,30 @@ export function copyPendingAnimalCrop(value){
 function copyWaveWaitingBodies(rows,requests,cut=null,recovery=false){
  const actors=new Set(requests.map(q=>q.actorId)),bodies=new Set(requests.map(q=>q.bodyId));
  return Object.freeze(rows.map(row=>{
-  const {actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ,at,since,quota}=row??{};
+  const {actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ,at,since,quota,loss}=row??{};
   if(!id(actorId)||!id(bodyId)||actors.has(actorId)||bodies.has(bodyId)||
      ![x,z,radius,yaw,phase,exitX,exitZ].every(Number.isFinite)||radius<=0||radius>2||phase<0||
      (cut===null?at!==undefined:!validTime(at)||at>cut)||
-     (recovery?(!validTime(since)||since<at||since>cut||!id(quota)||phase!==0):since!==undefined||quota!==undefined))
+     (loss===undefined?cut!==null&&phase!==0:cut===null||!id(loss?.eventSequence)||loss.at!==at)||
+     (recovery?(!validTime(since)||since<at||since>cut||!id(quota)):since!==undefined||quota!==undefined))
     throw Error('Crop wave has an invalid waiting body');
   actors.add(actorId);bodies.add(bodyId);
-  return Object.freeze({actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ,...(cut===null?{}:{at}),...(recovery?{since,quota}:{})});
+  return Object.freeze({actorId,bodyId,x,z,radius,yaw,phase,exitX,exitZ,...(cut===null?{}:{at}),...(recovery?{since,quota}:{}),
+   ...(loss?{loss:Object.freeze({eventSequence:loss.eventSequence,at:loss.at})}:{})});
  }));
 }
 export function copyAnimalWaveWaiting(value,requests,cut,{recovery=false}={}){
  const {raidSpawnSequence,centerId,centerX,centerZ,bodies}=value??{};
  if(!validTime(cut)||!id(raidSpawnSequence)||!id(centerId)||![centerX,centerZ].every(Number.isFinite)||
-    !Array.isArray(bodies)||!bodies.length||bodies.length+requests.length>64||requests.some(q=>q.purpose!=='retreat'&&
+    !Array.isArray(bodies)||!bodies.length||bodies.length+requests.length>64||bodies.some(row=>row?.loss?.eventSequence<=raidSpawnSequence)||requests.some(q=>q.purpose!=='retreat'&&
       (q.centerId!==centerId||q.centerX!==centerX||q.centerZ!==centerZ)))throw Error('Saved wave has an invalid waiting origin');
  return Object.freeze({raidSpawnSequence,centerId,centerX,centerZ,bodies:copyWaveWaitingBodies(bodies,requests,cut,recovery)});
 }
 export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,sequence,effectiveTime,hasWaitingMembers=false,liveWave=false}){
- const {version,at,requests,waiting}=value??{},cold=version===2;
+ const {version,at,requests,waiting,raidSpawnSequence}=value??{},cold=version===2;
  if(![1,2].includes(version)||(cold?!validTime(at)||at!==effectiveTime:at!==undefined)||
     waiting!==undefined&&(!cold||!Array.isArray(waiting?.bodies)||waiting.bodies.length===0)||
+    raidSpawnSequence!==undefined&&(!cold||!id(raidSpawnSequence)||waiting!==undefined)||
     !id(nativeSession)||!Array.isArray(requests)||(!id(sequence)&&!(waiting&&requests.length===0&&sequence===0))||
     requests.length<(waiting?0:cold||hasWaitingMembers?1:2)||requests.length+(waiting?.bodies.length??0)>64)
    throw TypeError('Invalid pending crop cohort');
@@ -149,7 +152,8 @@ export function copyPendingAnimalCropCohort(value,{authorityEpoch,nativeSession,
    (q.centerId!==center.centerId||q.centerX!==center.centerX||q.centerZ!==center.centerZ)))
    throw Error('Saved wave has another center');
  const held=waiting&&copyAnimalWaveWaiting(waiting,copies,at);
- return Object.freeze({version,...(cold?{at}:{}),requests:Object.freeze(copies),...(held?{waiting:held}:{})});
+ return Object.freeze({version,...(cold?{at}:{}),requests:Object.freeze(copies),...(held?{waiting:held}:{}),
+  ...(raidSpawnSequence?{raidSpawnSequence}:{})});
 }
 export function copyLiveAnimalWaveBirth(source,context){
  const {version,at,raidSpawnSequence,requests,waiting=[]}=source??{};

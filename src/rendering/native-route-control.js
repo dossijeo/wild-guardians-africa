@@ -174,7 +174,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(actors.size||pendingAnimalCrop||restoredFlight||restoredRefugeReturn||recoveredAnimalId!=null||
        restoredRepairs.size||initialTime===null)
       throw Error('Pending crop cohort conflicts with its native baseline');
-    const {version,requests,waiting}=copyPendingAnimalCropCohort(pendingAnimalCropCohort,
+    const {version,requests,waiting,raidSpawnSequence}=copyPendingAnimalCropCohort(pendingAnimalCropCohort,
       {authorityEpoch,nativeSession:initialNativeSession,sequence:initialSequence,effectiveTime:initialTime});
     for(const q of requests){
       const actor=actorContext(q.actorId);
@@ -183,6 +183,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(version===2&&q.purpose!=='retreat')liveWaveCenters.set(q.actorId,q);
     }
     if(waiting)installWaitingWave(waiting);
+    else if(raidSpawnSequence)lastCropWaveSpawn=raidSpawnSequence;
   }
   if(recoveredCropWave){
     const {members,cropWave}=recoveredCropWave;
@@ -219,6 +220,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       finishedCohortCrops.set(ref.actorId,{...proof,retiredAt:at});
     }
     if(cropWave.waiting)installWaitingWave(cropWave.waiting);
+    else if(cropWave.raidSpawnSequence)lastCropWaveSpawn=cropWave.raidSpawnSequence;
   }
   let restoredRefuge=restoredRefugeReturn===null?null:copyRestoredRefugeReturn(restoredRefugeReturn);
   if(restoredRefuge&&(restoredRefuge.authorityEpoch!==authorityEpoch||restoredRefuge.nativeSession!==initialNativeSession||
@@ -508,7 +510,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         if(!next||next.actorId===r.actorId||next.bodyId===r.bodyId||
            cropCohortBodies.get(r.actorId)!==r.bodyId||cropCohortBodies.get(next.actorId)!==next.bodyId||!this.isRevoked())return null;
         const retired=actor.revoked,source=retired.cropBinding.reference;
-        const stopped=retired.waveCollapseStop;
+        const stopped=retired.waveCollapseStop??retired.waveCropLossStop;
         const ended=(source.kind===27||source.purpose==='retreat'&&retired.revokedState===5&&actor.closed)&&retired.safeUntil>=source.endTime;
         // The stop keeps a body at its cut, but the buffer for its old route
         // can leave the active packet once a peer's prepared packet omits it.
@@ -533,9 +535,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       },
       canQuiesceFor(next){
         const record=actor?.revoked,last=record?.cropBinding,successor=actors.get(r.actorId);
-        const stopped=record?.waveCollapseStop;
+        const stopped=record?.waveCollapseStop??record?.waveCropLossStop;
         if(stopped&&this.isRevoked())return stopped.bodyId===r.bodyId&&stopped.at===record.safeUntil&&
-          next?.kind===26&&next.purpose==='retreat'&&next.actorId===r.actorId&&next.bodyId===r.bodyId&&
+          next?.kind===26&&(!record.waveCollapseStop||next.purpose==='retreat')&&next.actorId===r.actorId&&next.bodyId===r.bodyId&&
           successor?.state===6&&!successor.current&&record.revokedSequence<successor.cropRequest?.requestSequence&&
           record.revokedSequence<=clock.intentSequence&&next.sourceControlSequence<=clock.intentSequence&&
           stopped.at<next.worldBoundary.effectiveTime&&next.worldBoundary.effectiveTime<=clock.committedThrough&&
@@ -628,9 +630,33 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         x:cut.x,z:cut.z,yaw:cut.yaw,phase:cut.phase,exitX:cut.exitX,exitZ:cut.exitZ,collapse:true,
         ...(!pending?{revokedCenterApproach:{binding:current.cropBinding,terminal:current.issuedCrop.terminal,sequence:event.sequence}}:{})};
     }
+    let cropLossWait=null;
+    if(event.waveCropLoss!==undefined){
+      const cut=event.waveCropLoss,pending=cut?.requestSequence!==undefined;
+      const request=actors.get(event.actorId)?.cropRequest;
+      const prior=pending?request:current?.cropBinding?.reference;
+      const center=liveWaveCenters.get(event.actorId);
+      const exact=pending?
+        event.type==='IntentChanged'&&!current&&!revoked&&request?.requestSequence===cut.requestSequence&&
+          actors.get(event.actorId).latestSequence===cut.requestSequence&&request.nativeSession===clock?.nativeSession&&
+          !cut.handle&&cut.assignmentSequence===undefined&&['x','z','yaw','phase'].every(key=>cut[key]===request[key]):
+        event.type==='RouteInvalidated'&&!!revoked&&prior?.kind===26&&
+          prior.worldBoundary.nativeSession===clock?.nativeSession&&current.assignmentSequence===cut?.assignmentSequence&&
+          cut.handle&&sameHandle(revoked,cut.handle)&&cut.phase>=prior.phase;
+      if(!cut||cut.version!==1||!exact||!center||collapsedApproach||event.state!==5||event.taskId||handle||
+         event.pendingAnimalCrop||event.nativeAnimalCrop||event.nativeEncounterExhaustion||shieldStop||
+         prior.purpose||prior.shieldPolygon||prior.bodyId!==cut.bodyId||prior.actorId!==event.actorId||
+         event.targetId!==prior.targetId||cut.actorId!==event.actorId||cropCohortBodies.get(cut.actorId)!==cut.bodyId||
+         cut.event!==lastCropWaveSpawn||cut.radius!==prior.radius||cut.at!==event.effectiveTime||
+         cut.at<clock?.committedThrough||liveWaveWaiting.has(cut.actorId)||
+         ![cut.x,cut.z,cut.yaw,cut.phase,cut.exitX,cut.exitZ].every(Number.isFinite))
+        throw Error('Crop loss did not continue the exact waiting body');
+      cropLossWait={...center,actorId:cut.actorId,bodyId:cut.bodyId,radius:cut.radius,at:cut.at,
+        x:cut.x,z:cut.z,yaw:cut.yaw,phase:cut.phase,exitX:cut.exitX,exitZ:cut.exitZ};
+    }
     if(event.waveRetreatCut!==undefined){
       const cut=event.waveRetreatCut,prior=current?.cropBinding?.reference,blocker=liveWaveWaiting.get(cut?.blocker);
-      if(!cut||cut.version!==1||collapsedApproach||event.type!=='RouteInvalidated'||event.state!==5||
+      if(!cut||cut.version!==1||collapsedApproach||cropLossWait||event.type!=='RouteInvalidated'||event.state!==5||
          event.taskId||event.targetId||event.pendingAnimalCrop||event.nativeAnimalCrop||event.nativeEncounterExhaustion||shieldStop||
          !revoked||handle||prior?.kind!==26||prior.purpose!=='retreat'||prior.actorId!==event.actorId||
          prior.actorId!==cut.actorId||prior.bodyId!==cut.bodyId||prior.slot!==cut.slot||prior.generation!==cut.generation||
@@ -986,6 +1012,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     }
     if(waitingBody)liveWaveWaiting.delete(event.actorId);
     if(collapsedApproach)liveWaveWaiting.set(event.actorId,collapsedApproach);
+    if(cropLossWait)liveWaveWaiting.set(event.actorId,cropLossWait);
     const cancelledReference=current?.cropBinding?.reference;
     cancelledCrop=cancelledReference&&cancelledReference.purpose!=='retreat'&&event.state===5&&
       (restoredStrikeRetirement||revoked&&event.type==='RouteInvalidated')&&event.effectiveTime===clock?.committedThrough&&
@@ -998,13 +1025,14 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const finished={...current.cropBinding,retiredSequence:event.sequence,retiredAt:event.effectiveTime,...(home?{flight:{birth,home}}:{})};
       if(cohortBody!==undefined)finishedCohortCrops.set(event.actorId,finished);
       else finishedCrop=finished;
-    }else if(!successor&&!(event.type==='IntentChanged'&&actor?.cropRequest&&event.state===5)){
+    }else if(!successor&&(cropLossWait||!(event.type==='IntentChanged'&&actor?.cropRequest&&event.state===5))){
       if(cohortBody!==undefined)finishedCohortCrops.delete(event.actorId);
       else finishedCrop=null;
     }
     if(current&&(revoked||restoredStrikeRetirement)){
       if(movingHomeFlight)current.replacedCivilHome=oldHome;
       if(collapsedApproach)current.waveCollapseStop=Object.freeze(collapsedApproach);
+      if(cropLossWait)current.waveCropLossStop=Object.freeze(cropLossWait);
       if(exhaustion)current.nativeEncounterExhaustion=Object.freeze({...exhaustion,first:Object.freeze({...exhaustion.first})});
       if(shieldStop){current.nativeShieldCropStop=shieldStop;current.nativeShieldCropPolygon=event.nativeShieldCropPolygon;}
       current.revokedSequence=event.sequence;current.revokedAt=event.effectiveTime;current.revokedState=Number.isInteger(event.state)?event.state:null;
