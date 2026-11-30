@@ -702,7 +702,17 @@
         "baselineRejected": true, "nativeSpeedAndHeightChecksRetained": true, "preservesEveryKnot": true,
         "packingTests": {"passed": 123, "failed": 0, "sha256": "d3d7297efd93ab010f16db796badddce69c67c72379e6b47681c66d4ed6138ab"},
         "productWebGpuBuild": "passed",
-        "limit": "The controlled input demonstrates the representation and preserves the negative cases for movement and height. Complete physical validation of this change remains open."
+        "isolatedNvidia": {
+          "scope": "Replay of the exact terrain-supported WASM route in the production native material graph on an NVIDIA Turing GPU. The harness supplies the five clock values directly and reads position, raw age and arrival from an RGBA32Float render target. This does not exercise the live clock channel, roster or campaign layout.",
+          "baseline": "e4c610755", "candidate": "e286eaa2e", "baselineRejected": true,
+          "rows": 17, "samples": 5, "maxPositionErrorMeters": 9.007254968416374e-7,
+          "sharedAgePosition": [-12,16.018951416015625,1.4901161193847656e-8],
+          "sharedAgePositionExact": true, "sampledRawAgesExact": true, "arrivalFlags": [0,0,0,0,1],
+          "terminalPositionExact": true, "gpuValidationErrors": 0,
+          "qualificationScript": ".cache/native-multi-animal/crop-control-cohort/interior-clock-nvidia.mjs",
+          "scriptSha256": "f4a4bcc4b1fe3dc42c08c1ffbda647cb1f51cec4b72b30aae409e3ceb18bcd2b",
+          "receiptSha256": "3f3eb5781369ac3c523ef5e448ec9893a881047b090a1a1f78fc111a90ca5f89"
+        }
       },
       "day35ContinuousNvidia": {
         "revision": "e286eaa2e4ea37ca4719fa215beb7e7b1cc6edb2",
@@ -806,7 +816,7 @@
         "logSha256": "2c0e435221d521f2c7d8295dbf9e7a237e490b4a39adbfdd52026ad06a043433",
         "saveSha256": "78e36bcfdff67790f46039f7e34bc9bc15385c9c6475d66472bb7c6f6b447cca"
       },
-      "remaining": "Physical loss while the later rhino still has no target after the live handoff, loss after an intervening world mutation while the first READY is pending, physical reproduction of the interior Float32 collision, and integrated cadence still need qualification."
+      "remaining": "Physical loss while the later rhino still has no target after the live handoff, loss after an intervening world mutation while the first READY is pending, and integrated cadence still need qualification. The original campaign payload for the Float32 rejection was never captured."
     },
     "day38Handoff": {
       "scope": "Sabana 712, a planned wave of 16 and one later warthog. The center remains operational. The two public saves were captured with the last first-wave retreat running and with the next plan pending after all bodies had left. NVIDIA used Continue and the ordinary native profile for both.",

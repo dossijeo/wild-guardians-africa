@@ -1733,6 +1733,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   WASM reproduce el mismo rechazo cuando dos cruces de triángulo distintos
   comparten una edad Float32. La tabla conserva los dos extremos y el veto
   a desplazamientos que excedan la velocidad nativa o la tolerancia de altura.
+  En un dibujo aislado en NVIDIA, la preimagen rechazó la ruta exacta. Con el
+  cambio, el material nativo leyó las 17 filas y devolvió la pose exacta a la
+  edad compartida. Las cinco muestras tuvieron un error de posición inferior a
+  una micra y la llegada solo se activó en la última. El arnés fijó las edades
+  de ese dibujo de diagnóstico.
   Con ese cambio, NVIDIA terminó ambas oleadas desde el primer nacimiento.
   El diario confirmó la salida del último cuerpo de la primera oleada antes
   del nacimiento del rinoceronte en la misma publicación. Hubo 17 salidas y
