@@ -51,6 +51,70 @@ async function movingTask(profile,onReady,nativeWorkerLifecycle=false,onCommit,g
 }
 const pose=w=>[w.x,w.z,w.heading,w.runPhase,w.walkPhase,w.carryPhase];
 
+test('night speed changes keep the acquired Home18 corridor and the opening gate on the same clock',async()=>{
+ const seed=nativeIdleCycleGameFixture({peer:false,remaining:5,profile:'olderFemale'});
+ const state=structuredClone(seed.state);seed.close();
+ const [worker]=state.workers,village=state.villages.find(row=>row.id===worker.villageId);
+ Object.assign(state.structures.find(row=>row.id===worker.centerId),{x:-14,z:2});
+ Object.assign(worker,{x:-14,z:11.5,status:'returning',nativeRouteAdmission:'pending-home-resources',taskId:null,
+  path:null,running:false,gateWaiting:false,idleState:null,destinationId:null,taskApproach:null});
+ Object.assign(state,{time:300,pauses:[],raid:null,dayPlan:{done:true},nightPlan:{done:true},tasks:[]});
+ village.entry={x:-14,z:4.6};
+ const gateId=state.nextId++;
+ state.structures.push({id:`structure-${gateId}`,created:state.sequence,kind:'wall',material:'zarzas',gate:true,
+  x:-14,z:8.2,yaw:0,hp:60,maxHp:60,status:'intact',villageId:village.id,cost:10,collapseRemaining:0,gateOpen:0});
+ const chunkKeys=[...Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`),'2,-1','2,0','2,1'];
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
+ const gate=view=>view.structures.find(row=>row.id===`structure-${gateId}`);
+ async function step(nightFastForward){
+  const packet=await f.command({kind:'advance',seconds:.02,steps:1,nightFastForward,captureClockSegments:true});
+  await f.present();
+  return {packet,state:JSON.parse(packet.snapshot),...f.host.inspect()};
+ }
+ function witness(draw){
+  const {nativeRouteFrame:frame,nativeCausalClock:clock}=draw;
+  const motor=frame.bindings.find(row=>row.nativeGate?.gateId===gateId&&row.semantic==='relative');
+  const home=frame.bindings.find(row=>row.nativeHome&&row.semantic==='relative');
+  assert(motor&&home);
+  assert.deepEqual(motor.nativeGate.worldBoundary,home.nativeHome.worldBoundary);
+  assert.equal(motor.elapsed,home.elapsed);
+  assert(motor.elapsed<=clock.committedThrough);
+  assert(clock.committedThrough-motor.elapsed<1e-6);
+  assert.equal(clock.committedThrough,draw.state.elapsed);
+  return {motor,home,clock};
+ }
+ try{
+  await untilProduction(f,()=>f.records.some(row=>row.kind==='home-route'&&row.committed));
+  let base;
+  for(let i=0;i<60;i++){
+   const draw=await step(false);
+   if(gate(draw.state).gateOpen>0&&draw.state.workers[0].gateWaiting){base=draw;break;}
+  }
+  assert(base&&gate(base.state).gateOpen<1);
+  const first=witness(base);
+  assert.equal(first.clock.rate,1);
+  let previous=base;
+  for(const [speed,delta] of [[5,.1],[1,.02]]){
+   const draw=await step(speed===5),sample=witness(draw);
+   assert.equal(sample.clock.rate,speed);
+   assert.equal(sample.clock.anchorLogicalTime,previous.state.elapsed);
+   assert.deepEqual(sample.motor.nativeGate,first.motor.nativeGate);
+   assert.deepEqual(sample.home.nativeHome,first.home.nativeHome);
+   assert.deepEqual(draw.packet.clockSegments.segments.map(part=>part.rate),[speed]);
+   assert(Math.abs(draw.state.elapsed-previous.state.elapsed-delta)<1e-9);
+   assert(Math.abs(gate(draw.state).gateOpen-gate(previous.state).gateOpen-delta/.6)<1e-9);
+   assert.deepEqual(pose(draw.state.workers[0]),pose(base.state.workers[0]));
+   previous=draw;
+  }
+  for(let i=0;i<130&&!f.records.some(row=>row.kind==='home-arrival'&&row.committed);i++)await step(true);
+  const arrivals=f.records.filter(row=>row.kind==='home-arrival'&&row.committed);
+  assert.equal(arrivals.length,1);
+  assert.equal(arrivals[0].resources.nativeHomeArrival.bodyId,first.home.nativeHome.bodyId);
+  assert.equal(f.snapshot().workers[0].status,'home');
+  assert.deepEqual([...f.faults,...f.host.inspect().errors],[]);
+ }finally{await f.close();}
+});
+
 test('a watering action acquired before shift end settles to the same native body and goes home',async()=>{
  const profile=PROFILES.find(p=>p.id==='youngMale');
  const source=nativeIdleCycleGameFixture({mode:'rest',remaining:5,profile:profile.id,peer:false});
