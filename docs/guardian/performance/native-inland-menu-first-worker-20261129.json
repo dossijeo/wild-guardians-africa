@@ -588,6 +588,35 @@
     "action15Draw": {"frame": 241, "ticket": 6, "bodyId": 1, "firstAge": 0},
     "firstWater": {"event": "event-11", "elapsed": 61.100000000002446, "worker": "worker-6", "target": "plant-3"},
     "startupErrors": {"page": 0, "http": 0, "consoleFavicon404s": 2},
+    "firstNightContinuation": {
+      "crateDeliveredAt": 221.25000000002026,
+      "raidSpawnedAt": 370.50227023610705,
+      "firstStrike": {"frame": 1191, "ticket": 55, "bodyId": 2, "firstAge": 0, "attackId": "attack-32", "hitAt": 407.00181618884795, "centerHp": 580},
+      "secondStrike": {"frame": 1200, "ticket": 59, "bodyId": 2, "firstAge": 0, "firstSubmitAt": 417.55181618883836},
+      "recovery": {
+        "triggerCode": "remote-frame-native-route-obsolete",
+        "triggerMessage": "Ordinary frame yielded to the native strike from an arrived route",
+        "firstSubmitToTriggerMs": 9501.825,
+        "publicationFloor": 7993,
+        "appliedAcknowledgement": 7924,
+        "lastReceived": 7956,
+        "journalEntries": 127,
+        "journalSaturated": false,
+        "terminalMode": false,
+        "stoppedAt": 421.0518161888352,
+        "error": "Recovery activation idle timeout"
+      },
+      "remaining": "Draw submitted the second prepared Strike27. The receipt does not show what prevented the producer from advancing its ordinary frames before recovery. It reaches neither the second hit nor animal absence and drain.",
+      "receipt": "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-extended.json",
+      "evidenceSHA256": "1b732f85e1ba0dbe87730e37e05074f413edbb50a2c2551b1e42937b5bb62d28"
+    },
+    "integratedRegression": {
+      "files": ["confirmed-native-source-checkpoint.test.js", "confirmed-timeline-pump.test.js", "native-ordinary-animal-crop-host.test.js"],
+      "passed": 74,
+      "failed": 0,
+      "skipped": 0,
+      "tapSHA256": "0229f0cdadf550ced6a3cc82989eb8f4caaf004980eafaa0c67e604902870ed5"
+    },
     "evidenceSHA256": {
       "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-first-water.json": "a68e17ba70c8f41cd3c238a0e38ad14e2a4c6e97562f78e3f7a7d343d362a2e9",
       "native-gran-rio-menu-712-paid-millet-campaign-immediate-hiring-a685-20261130-run-config.json": "27a5e43f5e77656830cfc0e4471d956c54b3811292cead669d5ac5f621b40439",

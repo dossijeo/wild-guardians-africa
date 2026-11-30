@@ -967,6 +967,8 @@ La repetición de Gran Río 712 desde el selector completó cinco noches en NVID
 
 El 30 de noviembre se repitió la primera contratación de Gran Río 712 en NVIDIA con el perfil nativo seleccionado por Vite. El arnés confirmó la compra al quedar habilitado el botón, con el plazo ordinario y sin la espera previa. Se canceló Farm23 con la fuente todavía pendiente. Task14 alcanzó su publicación 234 en tres turnos, recibió READY a los 5,74 s y se dibujó en el envío 69. Action15 se dibujó en el 241. Ambos empezaron a edad cero en el mismo cuerpo. Game confirmó un solo pago de contratación y el primer riego de `plant-3`. La campaña previa de cinco noches conserva su alcance y C4 sigue pendiente. [Recibo de contratación inmediata](performance/native-inland-menu-first-worker-20261129.json).
 
+La continuación del mismo arranque entregó una caja. El facóquero hizo un primer golpe y dejó el centro a 580 HP. Draw sometió el segundo Strike27 a edad cero en el envío 1200, sobre el mismo cuerpo. Unos 9,50 s después, el rechazo del paquete ordinario que cedió paso a ese golpe activó la recuperación visual. La autoridad quedó en 421,05 s, con suelo de publicación 7993 y último acuse de Surface en 7924. La recuperación agotó su plazo de activación. Queda localizar la condición que frenó el paquete ordinario posterior al segundo GO. [Recibo del corte en la primera noche](performance/native-inland-menu-first-worker-20261129.json).
+
 Avance de f-R4: [identidad de recursos ligada al commit nativo](f-r4-resource-boundary-20261113.md).
 Los paquetes que llegan tarde, los command buffers antiguos y los envíos directos
 no pueden adoptar la época nueva por su momento de recepción. En Desierto 983 se
