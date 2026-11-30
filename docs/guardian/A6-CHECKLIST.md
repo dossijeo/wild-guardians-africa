@@ -1650,6 +1650,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   desde el este sigue bloqueada en CPU por reservas; la habilitación
   ordinaria del león queda pendiente.
   [Recibo acotado](performance/native-mixed-crop-wave-terrain-20261130.json).
+  Una actualización de cámara puede llegar después de que GO27 asigne
+  el `attackId` y antes del primer dibujo del golpe. En esa ventana,
+  el acuse compacto enviaba al HUD una secuencia de Game distinta de
+  la publicada. La autoridad envía un estado completo si cambian esa
+  secuencia, el tiempo o las pausas. El control con WASM y ambos puertos
+  reproduce ese orden y comprueba que llega el ataque adquirido.
+  Pasaron las 67 pruebas dirigidas de admisión y publicación.
   En NVIDIA, la recarga canceló la aproximación aún pendiente del animal 69,
   presentó su retirada con el cuerpo 6 a edad cero y confirmó la ruina y
   las siete salidas. El cuadro final 486 quedó sin enlaces y Draw drenó.
