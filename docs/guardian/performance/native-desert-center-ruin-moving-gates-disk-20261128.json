@@ -68,6 +68,18 @@
     "finalRegression": { "passed": 78, "failed": 0, "skipped": 0 },
     "build": "Vite WebGPU worker with remote Draw, 755 modules"
   },
+  "coldReloadDeviceLossBaseline": {
+    "revision": "7cf3ad6a8f9ee481a749136b74060915c75e4595",
+    "scope": "The public save from reloadBeforeRemoval, Game, WASM and both production ports, with a deterministic GPU queue. The original Draw displayed the restored animal at ticket 2 and never submitted the gate packet at ticket 3. Both cuts preserved elapsed 48.90000000000154 and the saved openings.",
+    "cases": [
+      { "cut": "READY still retained", "holdRequestedFirst": true, "gateCommitted": false, "gateAborted": true, "authorityPhaseAfterAdvance": "idle", "retirementError": "Native resource retirement requires suspended production", "replacementSource": null },
+      { "cut": "READY still retained", "holdRequestedFirst": false, "gateCommitted": false, "gateAborted": true, "authorityPhaseAfterAdvance": "suspended", "retirementAcknowledged": true, "replacementSource": { "kind": 26, "actorId": 1000003 } },
+      { "cut": "GO applied before first submission", "holdRequestedFirst": true, "gateCommitted": true, "gateAborted": false, "authorityPhaseAfterAdvance": "idle", "retirementError": "Native resource retirement requires suspended production", "replacementSource": null },
+      { "cut": "GO applied before first submission", "holdRequestedFirst": false, "gateCommitted": true, "gateAborted": false, "authorityPhaseAfterAdvance": "suspended", "retirementAcknowledged": true, "replacementSource": null }
+    ],
+    "controlSha256": "387a866ca5b94b8795257fadf4429262f7e0eb5b7e1ff579d7e1f6cff530869b",
+    "receiptSha256": "79da28e7c1a1f8eb745b785681fc8db2999a617cf40bd7b84365884cbfcbda95"
+  },
   "evidenceSha256": {
     "center-closing-gates-final-disk-nvidia.json": "9055f89b394e91dd30f4cdc026ca87528f984e3b8566b1ac4bd9109c0d2d30cc",
     "center-closing-gates-disk-nvidia.failure.json": "a080ebc2f17c15016bdba657a583992e949094b0e5a8324c94835000df798a6a",
