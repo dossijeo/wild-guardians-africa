@@ -933,6 +933,8 @@ dependencias con A6-01/02/06/07/08/09; no se cuentan otra vez como trabajo nuevo
 
 La pérdida de Draw durante Task14 y Carry16 con dos portones conserva el cuerpo, la asignación y ambos motores en el control con Game, WASM y cola determinista. En NVIDIA, el sustituto de Task14 presentó los dos relojes a 10,50 s, seleccionó al mismo trabajador y presentó Delivery17 antes de drenar. [Pruebas de reemplazo](native-terminal-resource-recovery-20261120.md#task14-y-carry16-con-dos-portones) · [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
 
+Con Task14 e Idle21 adquiridos a la vez, NVIDIA confirmó que el primer envío del reemplazo conservó ambos trabajadores y los dos motores antes de reanudar. Picking confirmó los dos cuerpos y la partida terminó con una sola entrega. [Recorrido y alcance](native-terminal-resource-recovery-20261120.md#task14-con-un-compañero-en-idle21).
+
 En Carry16, NVIDIA recargó el guardado con la primera hoja al 16,67 % y perdió Draw cuando llegó al 41,67 %, con la segunda cerrada. El primer envío del sustituto conservó cuerpo, ticket y ambos relojes. Picking seleccionó al trabajador y se dibujaron las nueve piezas de la caja. Se completó una entrega de 14 monedas y el sustituto drenó. [Recarga y pérdida durante la apertura](performance/native-desert-carry16-two-gates-recovery-20261129.json).
 
 Con un compañero en Idle21, el control exige que un único envío de reemplazo acredite ambos cuerpos y los dos motores de Carry16. En NVIDIA el primer envío conservó las dos edades y la apertura del 8,33 %. Picking seleccionó a ambos trabajadores y Delivery17 registró una sola entrega antes del drenaje. [Recibo de Carry16 con Idle21](performance/native-desert-carry16-two-gates-recovery-20261129.json).

@@ -873,6 +873,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     let recoveredCycle=false;
     const strolls=nativeIdleStrollBindings(),farmCount=wasm.nav_farm_arrival_route_binding_actors?.()??0,
       homes=nativeHomeRouteBindings();
+    const activeActors=Array.from({length:count},(_,i)=>data[i*6]);
+    const nativeStartedRoutes=activeActors.map(nativeTaskStartBinding).filter(Boolean);
+    const nativeConsequences=activeActors.map(nativeTaskConsequenceBinding).filter(Boolean);
     if(recoveredWorkerRoute?.version===2){
       const {members,refuge:arrival,ruin,pendingRuin,ruinMotors,gateMotion,encounter,ordinaryWorkers,pendingFlight,guardianFall,cropWave}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
       if(cropWave){
@@ -910,10 +913,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         if(count||strolls.length||farmCount||homes.length||JSON.stringify(arrival)!==JSON.stringify(nativeWoundedRefugeRecovery()??nativeOrdinaryRefugeRecovery()))
           throw Error('Held Home absence changed before bootstrap');
       }else if(ordinaryWorkers){
-        const deliveries=Array.from({length:count},(_,i)=>nativeTaskConsequenceBinding(data[i*6])).filter(Boolean);
-        const cycles=nativeIdleCycleBindings(),byKind={16:deliveries,18:homes,21:cycles,22:strolls};
+        const cycles=nativeIdleCycleBindings(),byKind={14:nativeStartedRoutes,16:nativeConsequences,18:homes,21:cycles,22:strolls};
         recoveredCycle=cycles.length!==0;
-        if(!nativeWorkerLifecycle||owningState?.raid||count!==deliveries.length+homes.length+strolls.length||farmCount||
+        if(!nativeWorkerLifecycle||owningState?.raid||count!==nativeStartedRoutes.length+nativeConsequences.length+homes.length+strolls.length||farmCount||
            owningState?.workers.length!==members.length+(arrival?1:0)||count+cycles.length!==members.length||
            arrival&&JSON.stringify(arrival)!==JSON.stringify(nativeOrdinaryRefugeRecovery({withActivePeer:true}))||
            !members.every(({kind,proof})=>byKind[kind].some(binding=>nativeWorkerRouteRecoveryProfile(kind).sameAttestation(binding,proof))))
@@ -977,7 +979,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const clock=nativeCausalClock();
     if(clock&&(clock.intentSequence!==wasm.nav_intent_transition_sequence()||clock.committedThrough!==wasm.nav_intent_effective_time()))
       throw Error('Commit the native causal clock before attaching a new draw consumer');
-    const pendingTaskRequests=nativeTaskRequestReferences(),pendingActionRequests=nativeTaskActionRestoreReferences(),pendingHomeRequests=nativeHomeRequestReferences(),pendingInitialIdleRequests=nativeInitialIdleRequestReferences(),pendingIdleStrollRequests=nativeIdleStrollRequestReferences(),pendingFarmArrivalRequests=nativeFarmArrivalRequestReferences(),nativeIdleCycles=nativeIdleCycleBindings(),cycleActors=new Set(nativeIdleCycles.map(value=>value.reference.actorId)),pendingIdleCycleRequests=nativeIdleCycles.map(value=>nativeIdleCycleNextRequest(value.reference.actorId)).filter(Boolean),nativeInitialIdleBodies=nativeInitialIdleBodyBindings().filter(value=>!cycleActors.has(value.reference.actorId)),nativeStartedRoutes=Array.from({length:count},(_,i)=>nativeTaskStartBinding(data[i*6])).filter(Boolean),nativeActions=nativeTaskActionBindings(),nativeHomes=recoveredWorkerRoute?.kind===18||recoveredWorkerRoute?.version===2?[]:homes,nativeSettlements=nativeTaskSettlementBindings(),nativeConsequences=Array.from({length:count},(_,i)=>nativeTaskConsequenceBinding(data[i*6])).filter(Boolean);
+    const pendingTaskRequests=nativeTaskRequestReferences(),pendingActionRequests=nativeTaskActionRestoreReferences(),pendingHomeRequests=nativeHomeRequestReferences(),pendingInitialIdleRequests=nativeInitialIdleRequestReferences(),pendingIdleStrollRequests=nativeIdleStrollRequestReferences(),pendingFarmArrivalRequests=nativeFarmArrivalRequestReferences(),nativeIdleCycles=nativeIdleCycleBindings(),cycleActors=new Set(nativeIdleCycles.map(value=>value.reference.actorId)),pendingIdleCycleRequests=nativeIdleCycles.map(value=>nativeIdleCycleNextRequest(value.reference.actorId)).filter(Boolean),nativeInitialIdleBodies=nativeInitialIdleBodyBindings().filter(value=>!cycleActors.has(value.reference.actorId)),nativeActions=nativeTaskActionBindings(),nativeHomes=recoveredWorkerRoute?.kind===18||recoveredWorkerRoute?.version===2?[]:homes,nativeSettlements=nativeTaskSettlementBindings();
     const recoveryKind=recoveredWorkerRoute?.kind,baselineCycles=recoveredCycle?[]:nativeIdleCycles;
     const recoveredAnimal=recoveredWorkerRoute?.version===2?recoveredWorkerRoute.members.find(member=>member.kind===26||member.kind===27)?.proof.reference.actorId??null:
       recoveryKind===26||recoveryKind===27?recoveredWorkerRoute.proof.reference.actorId:null;

@@ -224,7 +224,7 @@ function gatedHarvest({gatesOnReturnOnly=false,withIdlePeer=false}={}){
  return {state,worker,crop,chunkKeys};
 }
 
-const gatedRecoveryCuts=[{kind:14},{kind:16},{kind:16,movingGate:true},{kind:16,movingGate:true,withIdlePeer:true}];
+const gatedRecoveryCuts=[{kind:14},{kind:14,withIdlePeer:true},{kind:16},{kind:16,movingGate:true},{kind:16,movingGate:true,withIdlePeer:true}];
 for(const {kind,movingGate,withIdlePeer} of gatedRecoveryCuts)test(`terminal Draw recovery keeps both gate motors on the acquired ${kind===14?'Task14':'Carry16'} corridor${movingGate?' while the first gate opens':''}${withIdlePeer?' with an Idle21 peer':''}`,{timeout:45000},async t=>{
  const {state,worker,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:movingGate,withIdlePeer});
  const peer=state.workers[1];

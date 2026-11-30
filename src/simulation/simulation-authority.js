@@ -1973,12 +1973,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(bodies!==count-(refuge?1:0))return null;
     const shelteredId=refuge?'worker-'+refuge.reference.actorId:null;
     const workers=game.workers.filter(worker=>worker.id!==shelteredId)
-      .sort((a,b)=>Number(['native-home','native-delivery'].includes(b.nativeRouteAdmission))-
-        Number(['native-home','native-delivery'].includes(a.nativeRouteAdmission)));
-    const kinds=workers.map(({nativeRouteAdmission})=>nativeRouteAdmission==='native-delivery'?16:nativeRouteAdmission==='native-home'?18:
-      nativeRouteAdmission==='native-idle'?21:nativeRouteAdmission==='native-idle-stroll'?22:null);
+      .map(({id,nativeRouteAdmission})=>({id,kind:nativeRouteAdmission==='native-task'?14:nativeRouteAdmission==='native-delivery'?16:
+        nativeRouteAdmission==='native-home'?18:nativeRouteAdmission==='native-idle'?21:nativeRouteAdmission==='native-idle-stroll'?22:null}))
+      .sort((a,b)=>Number([21,22].includes(a.kind))-Number([21,22].includes(b.kind)));
+    const kinds=workers.map(({kind})=>kind);
     if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge))return null;
-    const executions=workers.map(({id},i)=>recoveryExecution({kind:kinds[i],actorId:id}));
+    const executions=workers.map(({id,kind})=>recoveryExecution({kind,actorId:id}));
     if(executions.some((row,i)=>!row||row.arrived||row.executedThrough!==game.elapsed||!recoverableExecution(kinds[i],row)))return null;
     const members=executions.map(({actorId},i)=>({kind:kinds[i],actorId}));
     const proofs=members.map(({kind},i)=>({kind,proof:executions[i].binding}));

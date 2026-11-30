@@ -61,6 +61,31 @@
     "replacement": true
   },
   "errors": [],
+  "movingGateWithIdlePeer": {
+    "baseline": "927b6fe6915f24b680506c4c24b16e2b867402ca",
+    "scope": "Loaded Desert 983 regression scenario with two civilians. One crosses the first gate on Task14 and the other retains an acquired Idle21. Actual device destruction, explicit native profile and controlled 50 ms Hosted steps.",
+    "baselineRejection": "The authority returns no recovery route for the acquired Task14 and Idle21 pair.",
+    "loss": { "at": 10.399999999999991, "openingsByGateId": [0.08333333333333157, 0], "beforeFrame": 37, "holdId": 32, "heldPublication": 37, "publicationFloor": 37, "originalDrawDrained": true, "resourceCallbacksSettled": true },
+    "firstReplacement": {
+      "frame": 1,
+      "worldTicket": 10,
+      "beforeActivation": true,
+      "task": { "actor": 900011, "body": 1, "age": 0.04999999701976776, "picked": "worker-900011" },
+      "idle": { "actor": 1000004, "body": 2, "age": 0.3999999761581421, "picked": "worker-1000004" },
+      "gateIds": [1000000, 1000001],
+      "gateSamples": [10.39999999701976, 10.39999999701976]
+    },
+    "delivery": { "event": "event-29213", "at": 30.900000000000084, "crate": "crate-1000006", "frame": 703, "ticket": 16, "credit": { "n": "14", "d": "1" }, "count": 1, "finalOpenings": [1, 1], "replacementDrained": true, "pageErrors": [] },
+    "regression": { "passed": 98, "failed": 0, "skipped": 0, "sha256": "e990dc4a8ff1237997bd6590700726bb43deba6b5146d3ebcff95742ef44a4f4" },
+    "productionBuild": { "modules": 759, "seconds": 52.66, "sha256": "7c234fecb4aaea00de1caecf26eeb5e116dd2163481035e1044be90e35b2cf4b" },
+    "evidence": {
+      "raw": "native-desert-task14-idle21-moving-gate-loss-20261130-extended.json",
+      "rawSha256": "570e7ad6503be7897156308f7d16fa62471fc00eeb180da5fb8bb0f7a649de93",
+      "inputSha256": "5ebcc4da63983a09eea7d229b67dcc63a638e3c19d5ae9e0917f59711a4cb8f7",
+      "harnessSha256": "9ee7bbd7b894a6885792be879abe9291f17f2a8b0e31f929edd092a2a8cbfe99",
+      "baselineTestSha256": "e1473b834dbc1267086952cdf353eb72bfe53f12898bb7e6482d0f32d9a9ff31"
+    }
+  },
   "evidence": {
     "raw": "native-desert-moving-task14-two-gates-recovery-20261129-delivery-extended.json",
     "rawSha256": "de618708a12c1c6b95692f917bf43d9559e2ec9a299b91431b12d9b85892ed6d",
