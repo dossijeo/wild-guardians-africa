@@ -327,9 +327,10 @@ export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false){
  const [first,second]=kinds;
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
  const stationaryIdle=kind=>kind===20||kind===21;
+ if(kinds.length===1)return stationaryIdle(first);
  if(kinds.length===2&&([14,16].includes(first)&&stationaryIdle(second)||first===18&&[21,22].includes(second)))return true;
  if(!kinds.length||kinds.length>MAX_RECOVERED_IDLE_BODIES)return false;
- for(const kind of kinds)if(!stationaryIdle(kind))return false;
+ for(const kind of kinds)if(!stationaryIdle(kind)&&kind!==22)return false;
  return true;
 }
 

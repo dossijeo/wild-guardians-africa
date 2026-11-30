@@ -1980,6 +1980,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   previo a la reanudación, el saldo y el drenaje. El control de CPU exige además
   la fase heredada del ciclo que ya tenía un sucesor adquirido.
   [Recibo](performance/native-savanna-three-idle21-terminal-20261201.json).
+  Con dos Idle22 y un Idle21, NVIDIA confirmó los tres tickets en el primer
+  envío del sustituto, el picking retenido, la continuación de ambos corredores
+  y el drenaje. El control de CPU cubre también un Idle22 y dos Idle21.
+  [Recibo](performance/native-savanna-idle22-cohort-terminal-20261201.json).
   En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,

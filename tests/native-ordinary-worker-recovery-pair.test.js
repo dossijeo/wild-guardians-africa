@@ -197,7 +197,7 @@ for(const loss of ['stroll','cycle','preparer first','hold first','acquired succ
  }
 });
 
-test('terminal Draw recovery requires all three paid Idle21 bodies and the inherited phase',async()=>{
+for(const strolls of [0,1,2])test(`terminal Draw recovery requires all three paid Idle bodies with ${strolls} in Idle22`,async()=>{
  const opening=await createSpatialCampaignOpening({seed:714});
  const {state,nav,loaded}=opening;
  const chunkKeys=[...loaded.keys()];
@@ -228,9 +228,13 @@ test('terminal Draw recovery requires all three paid Idle21 bodies and the inher
    await f.present();
    const cut=f.snapshot();
    const acquired=new Set(f.records.filter(row=>row.kind==='idle-cycle'&&row.committed).map(row=>row.resources.nativeIdleCycle.actorId));
-   if(acquired.size===3&&cut.workers.every(w=>w.nativeRouteAdmission==='native-idle'&&w.idleState)){frozen=cut;break;}
+   if(cut.workers.filter(w=>w.nativeRouteAdmission==='native-idle-stroll').length===strolls&&
+      cut.workers.filter(w=>w.nativeRouteAdmission==='native-idle'&&w.idleState&&acquired.has(Number(w.id.slice(7)))).length===3-strolls){
+    frozen=cut;break;
+   }
   }
-  assert(frozen,'Three paid workers must reach acquired Idle21 together');
+  assert(frozen,'Three paid workers must reach the requested acquired Idle programs together');
+  const expected=frozen.workers.map((worker,i)=>({kind:worker.nativeRouteAdmission==='native-idle-stroll'?22:21,actorId:actorIds[i]}));
   const holding=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
   f.gpu.device.destroy();f.retireResourceEndpoint();
   const hold=await holding;
@@ -238,32 +242,34 @@ test('terminal Draw recovery requires all three paid Idle21 bodies and the inher
   const retirement=await f.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true});
   assert(retirement.terminal&&retirement.callbacksSettled);
   const route=await f.authority.terminalWorkerRoute();
-  assert.deepEqual(route?.members,actorIds.map(actorId=>({kind:21,actorId})));
-  assert(route.idleCyclePhases?.some(phase=>phase.actorId===actorIds[2]));
-  replacement=await drawFixture({capabilities:{nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1}},
+  assert.deepEqual(route?.members,expected);
+  if(!strolls)assert(route.idleCyclePhases?.some(phase=>phase.actorId===actorIds[2]));
+  replacement=await drawFixture({capabilities:{nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1,nativeIdleStrollVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
   const references=source.members.map(({execution})=>execution.binding.reference);
   assert.deepEqual(references.map(ref=>ref.actorId),actorIds);
   assert.equal(new Set(references.map(ref=>ref.bodyId)).size,3);
   assert.deepEqual(source.idleCyclePhases,route.idleCyclePhases);
-  for(const [i,{execution}] of source.members.entries()){
-   const worker=frozen.workers[i],pose=nativeIdleCycleBodyState(references[i].sourceBody).pose;
+  for(const [i,{execution,resources}] of source.members.entries()){
+   const worker=frozen.workers[i],pose=resources.kind===22?execution.pose??execution:nativeIdleCycleBodyState(references[i].sourceBody).pose;
    assert.deepEqual([worker.x,worker.z,worker.heading,worker.walkPhase,worker.carryPhase,worker.runPhase],
     [pose.x,pose.z,pose.yaw,pose.walkPhase,pose.carryPhase,pose.runPhase]);
-   assert.deepEqual(execution.idleState,worker.idleState);
+   if(resources.kind===21)assert.deepEqual(execution.idleState,worker.idleState);
+   else assert.deepEqual(resources.presentation.worldBoundary,source.worldBoundary);
   }
-  await validateStationaryRecoveryClient(source);
+  await validateIdleRecoveryClient(source);
   const {client,host,pipeline,gpu}=replacement,at=frozen.elapsed,period=3.8;
   const metadata={nativeWorldBoundary:source.worldBoundary,clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
-  function group(ref,withPhase){
+  function group(ref,kind,withPhase){
    const buffer=client.device.createBuffer({size:16,usage:72}),epoch=ref.worldBoundary.effectiveTime;
    client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
-   client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,nativeIdleCycle:ref});
+   const route=kind===22?{nativeStroll:ref,resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)}:{nativeIdleCycle:ref};
+   client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,...route});
    if(withPhase)client.registerClockBinding(buffer,{byteOffset:4,semantic:'idle-offset',epoch,period,nativeIdleCycle:ref});
    return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
   }
-  const groups=references.map(ref=>group(ref,!!ref.sourceCycleSequence));
+  const groups=references.map((ref,i)=>group(ref,expected[i].kind,expected[i].kind===21&&!!ref.sourceCycleSequence));
   function frame(bindings){
    client.beginFrame(metadata);
    const encoder=client.device.createCommandEncoder(),pass=encoder.beginRenderPass({colorAttachments:[{
@@ -273,21 +279,21 @@ test('terminal Draw recovery requires all three paid Idle21 bodies and the inher
   }
   const before=gpu.canvasSubmissions.length;
   for(const i of groups.keys())await assert.rejects(frame(groups.filter((_,index)=>index!==i)),/Replacement requires its bound worker clock/);
-  const inherited=references.findIndex(ref=>ref.sourceCycleSequence);
-  await assert.rejects(frame(groups.map((binding,i)=>i===inherited?group(references[i],false):binding)),/Replacement requires its bound worker clock/);
+  const inherited=references.findIndex((ref,i)=>expected[i].kind===21&&ref.sourceCycleSequence);
+  if(inherited>=0)await assert.rejects(frame(groups.map((binding,i)=>i===inherited?group(references[i],21,false):binding)),/Replacement requires its bound worker clock/);
   assert.equal(gpu.canvasSubmissions.length,before);
-  const drawing=frame(groups);drawing.catch(()=>{});await flush();await host.idle();
+  const drawing=frame(groups);drawing.catch(()=>{});await client.pendingFramePost();await flush();await host.idle();
   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
   host.present();await drawing;
   const witness=await f.authority.checkHeldDraw(30,hold,route);
   assert.equal(witness.elapsed,at);
   const pick=captureNativeRoutePickFrame(host.inspect());
   for(const [i,ref] of references.entries()){
-   const row=witness.members[i],phase=route.idleCyclePhases.find(item=>item.actorId===ref.actorId);
-   assert.deepEqual(row.nativeIdleCycle,ref);
+   const row=witness.members[i],phase=route.idleCyclePhases?.find(item=>item.actorId===ref.actorId),walking=expected[i].kind===22;
+   assert.deepEqual(row[walking?'nativeStroll':'nativeIdleCycle'],ref);
    assert.equal(row.relativeTime,floorFloat32(at-ref.worldBoundary.effectiveTime));
-   assert.equal(pick.getIdleCycleElapsed(ref),row.relativeTime);
-   assert.equal(pick.getIdleCycleExecutionTime(ref),ref.worldBoundary.effectiveTime+row.relativeTime);
+   assert.equal(pick[walking?'getStrollElapsed':'getIdleCycleElapsed'](ref),row.relativeTime);
+   assert.equal(pick[walking?'getStrollExecutionTime':'getIdleCycleExecutionTime'](ref),ref.worldBoundary.effectiveTime+row.relativeTime);
    if(phase)assert.equal(pick.getIdleCyclePhaseOffset(ref,period),nativeIdleCyclePhaseOffset({elapsed:at,
     executionEpoch:ref.worldBoundary.effectiveTime,relativeTime:row.relativeTime,duration:ref.duration,period,phaseDelay:phase.phaseDelay}));
   }
@@ -298,18 +304,27 @@ test('terminal Draw recovery requires all three paid Idle21 bodies and the inher
   const resumed=JSON.parse(result.snapshot);
   assert.deepEqual(resumed.workers.map(w=>w.id),workerIds);
   assert.deepEqual(resumed.ledger,frozen.ledger);
+  for(const [i,worker] of resumed.workers.entries()){
+   const before=frozen.workers[i],moved=worker.x!==before.x||worker.z!==before.z;
+   assert.equal(moved,expected[i].kind===22);
+  }
   assert.deepEqual(f.faults,[]);
  }finally{
   try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
  }
 });
 
-async function validateStationaryRecoveryClient(source){
+async function validateIdleRecoveryClient(source){
  const {holdId,worldBoundary}=source;
+ const stalePresentation=source.members.find(({resources})=>resources.kind===22&&
+  !sameNativeWorldBoundary(resources.worldBoundary,worldBoundary));
+ const staleMembers=stalePresentation&&source.members.map(member=>member!==stalePresentation?member:{...member,
+  resources:{...member.resources,presentation:{...member.resources.presentation,worldBoundary:member.resources.worldBoundary}}});
  for(const {members,error} of [
   {members:source.members},
   {members:[source.members[0],source.members[0],source.members[2]],error:/distinct current assignments|retired phase/},
   {members:[...source.members.slice(0,2),{resources:{kind:18}}],error:/Invalid replacement world cut/},
+  ...(staleMembers?[{members:staleMembers,error:/Idle stroll resource association mismatch/}]:[]),
  ]){
   const worker={postMessage(){},terminate(){}};
   const receive=data=>worker.onmessage({data:{session:'stationary-recovery',...data}});

@@ -232,7 +232,15 @@ El control con Game, WASM y ambos puertos rechaza la omisión de cualquiera de l
 
 En Edge con NVIDIA Turing se recargó el checkpoint público tras completar `wildEngineWorldVersion` con la versión vigente 1. Se destruyó el dispositivo con los tres Idle21 adquiridos. El cuadro 1 del sustituto presentó los cuerpos 1, 2 y 3 con los tickets originales 8, 10 y 12 a los 94,05 s. Picking seleccionó a los tres trabajadores antes de activar la partida. El reemplazo siguió hasta los 101,25 s con saldo 450 y drenó. La fase heredada se verificó en el control de CPU. [Recibo y alcance](performance/native-savanna-three-idle21-terminal-20261201.json).
 
-En un corte anterior de la misma apertura, a los 84,45 s, `worker-8` sigue en Idle22 y sus dos compañeros están en Idle21. Draw drena pero ese grupo aún devuelve un descriptor vacío. A6-07 sigue abierto.
+## Reemplazo con Idle22 e Idle21 simultáneos
+
+En dos cortes de la misma apertura, la preimagen drenaba Draw y devolvía un descriptor vacío. A los 84,45 s, `worker-8` estaba en Idle22 y sus compañeros en Idle21. A los 82,20 s, `worker-6` y `worker-8` aún caminaban en Idle22 y `worker-10` estaba en Idle21. El corte común identifica ahora cada adquisición y las tablas de ruta que WASM reconstruye para ese corte. Los corredores conservan el ticket, los nudos y la edad con que entraron al relevo.
+
+El control de CPU rechaza la omisión de cualquiera de los tres relojes, una identidad repetida y una tabla marcada con un corte anterior. El fence también rechaza el paquete válido mientras espera su primer envío. Después de presentar los tres cuerpos, el avance mueve solo a quienes estaban en Idle22 y mantiene los tres contratos y el saldo. Pasaron 316 pruebas dirigidas y el build de WebGPU Worker.
+
+En Edge con NVIDIA Turing se recargó el checkpoint público con `wildEngineWorldVersion` 1 y se avanzó en pasos controlados de 50 ms. Al destruir el dispositivo, el cuadro 1 del sustituto presentó los tres cuerpos a los 82,45 s con los tickets originales 2, 4 y 8. Picking seleccionó a los tres antes de activar la partida, tras centrar la cámara para incluir al trabajador que quedaba fuera de la vista inicial. El siguiente dibujo ordinario acreditó los mismos programas. A los 82,60 s habían avanzado los dos trabajadores en Idle22, el tercero conservaba su posición y el saldo seguía en 450. Draw drenó. [Recibo](performance/native-savanna-idle22-cohort-terminal-20261201.json).
+
+En el corte civil de los 34,35 s de la misma apertura, con Idle22, Farm23 y Task14 simultáneos, el descriptor sigue vacío tras el drenaje. A6-07 sigue abierto.
 
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 

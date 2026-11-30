@@ -1,0 +1,197 @@
+{
+  "baseline": "3e461699b8024964199a077787a8ea3ead51fbf4",
+  "scope": "Three paid Sabana 714 workers, two acquired Idle22 strolls and one acquired Idle21. Cold public reload in Edge/NVIDIA with wildEngineWorldVersion:1 supplied to the archived input. Explicit device destruction. The harness steps the Hosted clock by 50 ms after admission. No gate or raid.",
+  "deterministic": {
+    "cuts": [
+      {
+        "at": 84.44999999999939,
+        "members": [
+          {
+            "kind": 21,
+            "age": 0,
+            "actor": 6
+          },
+          {
+            "kind": 22,
+            "age": 2.249999761581421,
+            "actor": 8
+          },
+          {
+            "kind": 21,
+            "age": 4.949999809265137,
+            "actor": 10
+          }
+        ],
+        "resume": 84.54999999999939
+      },
+      {
+        "at": 82.20000000000016,
+        "members": [
+          {
+            "kind": 22,
+            "age": 0.8999999761581421,
+            "actor": 6
+          },
+          {
+            "kind": 22,
+            "age": 0,
+            "actor": 8
+          },
+          {
+            "kind": 21,
+            "age": 2.6999998092651367,
+            "actor": 10
+          }
+        ],
+        "resume": 82.30000000000015
+      }
+    ],
+    "requiresAllThreeClocks": true,
+    "rejectsBeforeSubmit": true,
+    "rejectsStaleStrollPresentationCut": true,
+    "baselineMissingDescriptor": true
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "physical": {
+    "oldFrame": 72,
+    "holdId": 25,
+    "publicationFloor": 28,
+    "originalDrained": true,
+    "callbacksSettled": true,
+    "at": 82.45000000000014,
+    "firstReplacementFrame": 1,
+    "worldTicket": 8,
+    "clocks": [
+      {
+        "actor": 6,
+        "kind": "nativeStroll",
+        "ticket": 2,
+        "bodyId": 1,
+        "age": 0.2499999850988388
+      },
+      {
+        "actor": 8,
+        "kind": "nativeStroll",
+        "ticket": 4,
+        "bodyId": 2,
+        "age": 0.2499999850988388
+      },
+      {
+        "actor": 10,
+        "kind": "nativeIdleCycle",
+        "ticket": 8,
+        "bodyId": 3,
+        "age": 0.2499999850988388
+      }
+    ],
+    "picks": [
+      "worker-6",
+      "worker-8",
+      "worker-10"
+    ],
+    "positions": [
+      {
+        "actorId": "worker-6",
+        "atCut": {
+          "x": 88.19149207296964,
+          "z": -6.842763776745511
+        },
+        "afterResume": {
+          "x": 88.32318731675163,
+          "z": -6.748422042792818
+        }
+      },
+      {
+        "actorId": "worker-8",
+        "atCut": {
+          "x": 88,
+          "z": 1.730506401062027
+        },
+        "afterResume": {
+          "x": 88,
+          "z": 1.5685064010620362
+        }
+      },
+      {
+        "actorId": "worker-10",
+        "atCut": {
+          "x": 86.1122055053711,
+          "z": -7.522230625152588
+        },
+        "afterResume": {
+          "x": 86.1122055053711,
+          "z": -7.522230625152588
+        }
+      }
+    ],
+    "beforeActivation": true,
+    "resumed": {
+      "at": 82.60000000000014,
+      "frame": 186,
+      "ledgerPreserved": true
+    },
+    "replacementDrained": true,
+    "pageErrors": [],
+    "httpErrors": [],
+    "consoleDiagnostics": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+      }
+    ]
+  },
+  "initialPass": {
+    "raw": "native-savanna-two-idle22-peer-terminal-20261201-extended.json",
+    "sha256": "08975ec6edd63356271f82494916171cf3edfefc8166547d14df339b12a76198",
+    "result": "Replacement submitted all three clocks. The original camera excluded worker-8 from the pick trials. The completed pass centres the camera before loss."
+  },
+  "remainingCut": {
+    "at": 34.34999999999964,
+    "workers": [
+      [
+        "worker-6",
+        "native-idle-stroll"
+      ],
+      [
+        "worker-8",
+        "native-farm-arrival"
+      ],
+      [
+        "worker-10",
+        "native-task"
+      ]
+    ],
+    "terminal": true,
+    "recoveryDescriptor": null,
+    "sha256": "2377837137ac8244245401c7315ca93ae110cdf2197ba2db058cb36551eeaf75"
+  },
+  "regression": {
+    "passed": 316,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "dd23d669702029dc631003ac836b64beabcc6f6df06ce11f70e0cbd9a56594bb"
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 66,
+    "sha256": "ac765ec4619b0fbf09d9e935f5eba7ef2cbca341fb5e01eae5dbcb7cf36a3abd"
+  },
+  "evidence": {
+    "raw": "native-savanna-two-idle22-peer-terminal-20261201-resumed-extended.json",
+    "rawSha256": "111af598eb36afd26e95c46b65ea455685377b44fda566ad1c6aabc008dedbd1",
+    "saveSha256": "4a96408436b2d6ddff75ffdd91ec1959532a657d82f8fe79e9beff460f9247c9",
+    "harnessSha256": "f43e7c845552bb53d4d82953d50d6b264eb14803bcbfc40ac4f558ecf2c9ff69",
+    "baselineTapSha256": "c27765a6b14f2a6015d70e16acdde53b3cf455dd0dda516bfa71e4496a6d56ad"
+  }
+}
