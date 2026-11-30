@@ -1529,7 +1529,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   presentó la ruina a t215,46 con el golpe sobre el cuerpo 3. Game reanudó
   desde ese instante, confirmó un solo fallo y completó las cinco salidas.
   El cuadro 178 quedó sin enlaces de animal y el sustituto drenó.
-  Sigue pendiente el fin del golpe dentro del mismo subpaso de la ruina.
+  Si Strike27 acaba dentro del mismo subpaso, Game confirma la ruina y
+  después el fallo a t215,46. NVIDIA presentó la pose inmóvil en el cuadro
+  136. El cuerpo 3 conservó su posición, orientación y fase al adquirir la
+  retirada. Se confirmaron las cinco salidas y Draw drenó tras el cuadro
+  307. Queda verificar la pérdida de Draw en este corte coincidente.
   La ruina puede conservar cuatro retiradas adquiridas y dos solicitudes
   pendientes en el mismo subpaso. El control CPU, con los relevos previos
   del prototipo, muestra la ruina y las ocho salidas. Draw veta la omisión

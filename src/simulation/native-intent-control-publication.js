@@ -1,5 +1,5 @@
 import {copyNativeShieldCropExpiry,sameNativeShieldCropExpiry} from '../world/native-shield-world.js';
-import {centerRuinRetirements,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
+import {centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeIdleCycleRecoveryPhase,copyNativeRecoveryGroup,matchesRecoveredRuinMotorSamples,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,sameUnacquiredCropWaveRecovery} from '../world/native-worker-route-recovery.js';
 import {sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
 import {copyNativeBarrierAdditionReference,sameNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation} from '../world/native-barrier-addition.js';
@@ -378,7 +378,7 @@ export function createNativeIntentControlPublication({port,session,observe,
         nativeConsequences,nativeSettlements,nativeInitialIdleBodies,nativeIdleCycles,nativeStrollStops,nativeFarmArrivalStops,
         nativeTaskRouteStops,nativeStrolls,nativeHomes,nativeAnimalCropRoutes,nativeAnimalCropStrikes,nativeFarmArrivals,nativeHomeArrivals];
       if(!committed||!verifiesCenter(hold.preparedCenterRuin,nextBoundary,acquiredCenterRuin)||
-         clock.clockSequence!==hold.clockSequence+1||sentSequence!==hold.sequence+centerRuinRetirements(hold.preparedCenterRuin).length||
+         clock.clockSequence!==hold.clockSequence+1||sentSequence!==hold.sequence+centerRuinClockRevocations(hold.preparedCenterRuin).length||
          companions.some(items=>items?.length))
         throw Error('Center ruin acquisition differs from the reserved substep');
     }

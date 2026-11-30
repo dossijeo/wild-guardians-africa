@@ -1,6 +1,6 @@
 import {recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
 import {nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
-import {centerRuinAnimalOwners,centerRuinRetirements,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
+import {centerRuinAnimalOwners,centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeRecoveryGroup,matchesRecoveredRuinMotorSamples,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,sameUnacquiredCropWaveRecovery} from '../world/native-worker-route-recovery.js';
 import {recoveredGuardianPoseUniforms,submittedGuardianPose,submittedRecoveryPose} from './remote-recovery-pose.js';
 import {sameGuardianPendingRequest,sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
@@ -1376,16 +1376,20 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     if(ruin?.retreatPeers){
       if(!routeControl.centerRuinPendingRetreatsCurrent(ruin))throw Error('Center ruin lacks its exact pending retreat census');
       const owners=centerRuinAnimalOwners(ruin);
-      const retiring=new Set(centerRuinRetirements(ruin).map(owner=>owner.reference.actorId));
+      const revoked=new Set(centerRuinClockRevocations(ruin).map(owner=>owner.reference.actorId));
       const source=active?.admittedClockBindings.filter(binding=>binding.nativeAnimalCrop&&
         (!binding.motionRecord?.completedCohortRetreatAt?.(ruin.boundary.effectiveTime)||
           owners.some(owner=>owner.reference.actorId===binding.nativeAnimalCrop.actorId)))??[];
-      const retained=source.filter(binding=>!retiring.has(binding.nativeAnimalCrop.actorId));
+      const retained=source.filter(binding=>!revoked.has(binding.nativeAnimalCrop.actorId));
       const next=bindings.filter(b=>b.nativeAnimalCrop),matches=(binding,owner)=>
         binding.semantic==='relative'&&binding.motionRecord?.matchesCenterRuinOwner(owner);
       if(!active||!sameNativeWorldBoundary(frameBoundary(active),ruin.previous)||retained.length!==next.length||
-         owners.some(owner=>!source.some(binding=>committing&&retiring.has(owner.reference.actorId)?
-           binding.semantic==='relative'&&binding.motionRecord?.matchesCenterRuinRetirement(owner,ruin.end,ruin.intent):matches(binding,owner)))||
+         owners.some(owner=>!source.some(binding=>{
+           if(!committing||!revoked.has(owner.reference.actorId))return matches(binding,owner);
+           if(binding.semantic!=='relative')return false;
+           return owner.reference.kind===27?binding.motionRecord?.matchesCenterRuinStrikeCompletion(owner,ruin.end,ruin.intent):
+             binding.motionRecord?.matchesCenterRuinRetirement(owner,ruin.end,ruin.intent);
+         }))||
          retained.some(old=>{
            const replacement=next.find(b=>b.id===old.id&&b.byteOffset===old.byteOffset);
            const oldBuffer=active.resourceSnapshot.get(old.id),newBuffer=packet.resourceSnapshot.get(old.id);
@@ -2306,8 +2310,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 ruin.intent!==message.sequence||ruin.initialClock!==message.clockSequence)
                throw Error('Center ruin hold has another source');
              const relatives=quiescenceBindings().filter(binding=>binding.semantic==='relative'&&binding.nativeAnimalCrop);
-             const departing=new Set(centerRuinRetirements(ruin));
-             const owners=centerRuinAnimalOwners(ruin).filter(owner=>!departing.has(owner));
+             const revoked=new Set(centerRuinClockRevocations(ruin));
+             const owners=centerRuinAnimalOwners(ruin).filter(owner=>!revoked.has(owner));
              if(owners.some(owner=>!relatives.some(binding=>binding.motionRecord?.matchesCenterRuinOwner(owner)))||
                 relatives.some(binding=>!owners.some(owner=>binding.motionRecord?.matchesCenterRuinOwner(owner))))
                throw Error('Center ruin hold lost its animal route');
@@ -2445,7 +2449,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                if(!pending||pending.sequence!==hold.preparedFrameSequence||other.some(key=>message[key]?.length)||
                   !sameCenter(hold.preparedCenterRuin,pending.metadata.preparedCenterRuin)||
                   !verifiesCenter(hold.preparedCenterRuin,boundary,message.acquiredCenterRuin)||
-                  status.clock.clockSequence!==hold.clockSequence+1||status.sequence!==hold.sequence+centerRuinRetirements(hold.preparedCenterRuin).length||
+                  status.clock.clockSequence!==hold.clockSequence+1||status.sequence!==hold.sequence+centerRuinClockRevocations(hold.preparedCenterRuin).length||
                   !sameNativeWorldBoundary(hold.preparedCenterRuin.previous,nativeWorldBoundary))
                  throw Error('Center ruin GO lacks the reserved packet or clock');
                requireCenterRuinClocks(pending,pending.preparedClockBindings,hold.preparedCenterRuin,{committing:true});

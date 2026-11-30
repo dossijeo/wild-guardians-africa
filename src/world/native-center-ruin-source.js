@@ -57,7 +57,7 @@ export function centerSource(s){
      throw Error(swings.length?'Duplicate center removal wave owner':'Duplicate center removal retreat owner');
    const ordered=group=>group.every((owner,i)=>!i||owner.reference.actorId>group[i-1].reference.actorId);
    if(!ordered(travel)||!ordered(swings)||travel.some(owner=>owner.reference.purpose!=='retreat'||owner.reference.endTime<=boundary.effectiveTime)||
-      swings.some(({reference})=>reference.purpose!=='center'||'structure-'+reference.targetId!==s.center||reference.endTime<=s.end)||
+      swings.some(({reference})=>reference.purpose!=='center'||'structure-'+reference.targetId!==s.center||reference.endTime<=boundary.effectiveTime)||
       owners.some(owner=>owner.assignmentSequence>s.intent||
         !(sameNativeWorldBoundary(owner.reference.worldBoundary,previous)||precedes(owner.reference.worldBoundary,previous))))
      throw Error('Invalid center removal wave owner');
@@ -88,6 +88,10 @@ export function centerSource(s){
 export const centerRuinAnimalOwners=source=>[source.retreat??source.approach??source.strike,...(source.retreatPeers??[]),...(source.strikePeers??[])];
 export const centerRuinRetirements=source=>source?.retreatPeers?
   centerRuinAnimalOwners(source).filter(({reference})=>reference.kind===26&&reference.endTime<=source.end):[];
+// A completed strike drops its clock and keeps its stationary body.
+export const centerRuinStrikeCompletions=source=>source?.retreatPeers?
+  centerRuinAnimalOwners(source).filter(({reference})=>reference.kind===27&&reference.endTime<=source.end):[];
+export const centerRuinClockRevocations=source=>[...centerRuinRetirements(source),...centerRuinStrikeCompletions(source)];
 export function sameCenter(a,b){return !!a&&!!b&&JSON.stringify(centerSource(a))===JSON.stringify(centerSource(b));}
 export function verifiesCenter(s,boundary,proof){
  if(!s||!proof||!sameCenter(s,proof.prepared)||!sameNativeWorldBoundary(boundary,proof.acquired)||

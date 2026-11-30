@@ -446,6 +446,14 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         return this.completedCohortRetreatAt(at)&&actor.revoked.revokedAt===at&&actor.revoked.revokedSequence>sequence&&
           matchesCenterRuinProof(actor.revoked,proof);
       },
+      matchesCenterRuinStrikeCompletion(proof,at,sequence){
+        const finished=finishedCohortCrops.get(r.actorId),revoked=actor.revoked;
+        return r.kind===27&&r.purpose==='center'&&cropCohortBodies.get(r.actorId)===r.bodyId&&this.isRevoked()&&
+          actor.closed&&!actors.has(r.actorId)&&revoked.revokedState===5&&revoked.revokedAt===at&&
+          revoked.revokedSequence>sequence&&revoked.revokedSequence<=clock.intentSequence&&clock.committedThrough===at&&
+          finished?.retiredSequence===revoked.revokedSequence&&finished.retiredAt===at&&
+          matchesCenterRuinProof(revoked,proof);
+      },
       isRevoked(){
         const record=actor?.revoked,proof=record?.cropBinding;
         return !closed&&clock?.nativeSession===r.worldBoundary.nativeSession&&r.worldBoundary.authorityEpoch===authorityEpoch&&

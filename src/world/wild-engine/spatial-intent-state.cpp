@@ -2198,8 +2198,10 @@ static bool centerRuinWaveCurrent(const IntentState& s,const PendingBarrierPropo
     if(member.strike){
       const auto& strike=*member.strike;
       const auto& source=*strike.source();
+      // The action must still own the body at the committed start. Game may
+      // finish it after applying the ruin and before publishing the end clock.
       if(intent.animalStrike!=member.strike||source.body!=member.body||source.target!=c.waveCenter||
-         strike.header[15]>s.effectiveTime||strike.header[16]<=c.end||
+         strike.header[15]>s.effectiveTime||strike.header[16]<=s.clockThrough||
          !committedWaveStrikeLostCenter(s,intent,source)||
          nav_animal_crop_state(double(member.actor))!=3||nav_animal_strike_snapshot(double(member.actor))!=1)return false;
       acquired++;
