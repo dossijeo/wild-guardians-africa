@@ -2083,7 +2083,8 @@ export function advanceReal(s,seconds,nav,options={}) {
   let left=seconds;
   const finishCarryRaid=()=>{
     const pending=options.finishCarryRaid?.();
-    return pending?.then(()=>left>1e-9?advanceReal(s,left,nav,options):undefined);
+    return pending?.then(cut=>cut?{carryRaidRecoveryCut:cut,remainingSeconds:left}:
+      left>1e-9?advanceReal(s,left,nav,options):undefined);
   };
   while(left>1e-9 && !s.pauses.length&&!s.result) {
     const retirement=options.settleHomeBeforeCenterSuccessor?.();

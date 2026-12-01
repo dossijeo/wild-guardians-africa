@@ -231,6 +231,8 @@ for(const [field,done,elapsed,remaining,batch=3] of [
  ['cropWaveRecoveryCut',0,0,.05],
  ['gateMotionRecoveryCut',0,0,.05],
  ['gateMotionRecoveryCut',0,0,.05,1],
+ ['carryRaidRecoveryCut',1,.07,.03],
+ ['carryRaidRecoveryCut',1,.05,0],
 ])test(`${field} preserves the interrupted timestep and later FIFO work (${remaining}s remaining in a ${batch}-step batch)`,async()=>{
  let now=0,wake,allow=true,confirmed=0;
  const sent=[],publications=[];
@@ -259,18 +261,19 @@ for(const [field,done,elapsed,remaining,batch=3] of [
   now=150;wake();assert.equal(sent[1].command.steps,batch===1?undefined:batch);
   const pause=runtime.submit({kind:'pause',reason:'menu'});
   const worldBoundary={version:1,authorityEpoch:'authority',nativeSession:1,ticket:11,effectiveTime:field==='encounterRecoveryCut'?elapsed:0};
-  await complete(1,{elapsed,...(batch===1?{}:{stepsExecuted:done}),[field]:{version:1,holdId:7,worldBoundary,remainingSeconds:remaining}});
+  await complete(1,{elapsed,...(batch===1?{}:{stepsExecuted:done}),[field]:{version:1,holdId:7,worldBoundary,
+   ...(field==='carryRaidRecoveryCut'?{at:elapsed}:{}),remainingSeconds:remaining}});
   assert.equal(runtime.status().confirmedElapsed,elapsed);
   assert.equal(runtime.status().pendingSteps,3-done);
   assert.equal(publications[1][field],undefined);
   now=5000;wake();assert.equal(sent.length,2);
   allow=true;runtime.resumeClockCapture();runtime.resumeDispatch();
   let cursor=2;
-  if(remaining<.05){
+  if(remaining>0&&remaining<.05){
    assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:remaining,nightFastForward:true});
-   await complete(cursor++,{elapsed:.05});
+   await complete(cursor++,{elapsed:(done+1)*.05});
   }
-  let remainingSteps=3-done-Number(remaining<.05);
+  let remainingSteps=3-done-Number(remaining>0&&remaining<.05);
   while(remainingSteps){
    const next=Math.min(remainingSteps,batch);
    assert.deepEqual(sent[cursor].command,{kind:'advance',seconds:.05,...(next>1?{steps:next}:{}),nightFastForward:true});

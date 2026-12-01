@@ -184,11 +184,22 @@
     "checks": "The latest raid marker applies only to the scheduled raid. A new Draw after it has no animal binding or animal in the confirmed Game. The ledger remains unchanged, the crate is dropped once and never delivered, and Draw drains. The harness advances a controlled clock, so this run does not measure cadence."
   },
   "retainedStopDeviceLoss": {
-    "scope": "Production authority and both ports. GPU and device loss are deterministic doubles.",
-    "result": "Destroy Draw and retire the preparer while the exact Stop25 READY is withheld. The direct port drains, the prepared draw rejects, Stop25 never commits and Home18 is never requested. The authority refuses the recovery hold because the suspended advance still owns the world mutation.",
-    "evidence": {"file": ".cache/carry-flight-handoff/product/live-loss.json", "sha256": "0512fa9b4c79c1b17ed617ae7d3a213ea4b0d65cd3c4fd0bd5d76a806f3b3ae3"}
+    "baseline": {"file": ".cache/carry-flight-handoff/product/live-loss.json", "sha256": "0512fa9b4c79c1b17ed617ae7d3a213ea4b0d65cd3c4fd0bd5d76a806f3b3ae3", "result": "After both old ports retire with READY withheld, the authority refuses recovery because the advance owns the world mutation."},
+    "scope": "Production Game, WASM and authority with real message ports. The terminal render queue and device loss are deterministic doubles.",
+    "cut": "Defer the Game spawn and crate drop until the native stop acquires. Lose Draw before READY reaches the authority. The old ports retire without acquiring the stop. Publish the exact clock with the original carried crate and pending day plan, then reconstruct Carry16 on the existing terminal recovery path.",
+    "result": "Both orders pass, with the recovery hold requested first or the preparer retired first. An unfenced replacement cannot resume. The replacement submits original Carry16 on the same body and with both gate bindings at the exact age. The retried Stop25 uses the same event, crate and semantic time. The runtime consumes the interrupted fraction and following whole steps once. In both tests the worker reaches Home19, the raid ends, the crate drops once, and the ledger is unchanged.",
+    "tests": ["tests/native-terminal-worker-task-recovery.test.js", "tests/worker-game-runtime.test.js"],
+    "nvidia": {
+      "file": "D:/wild-guardians-qa/native-desert-carry-stop-ready-loss-20261201-c-extended.json",
+      "sha256": "03d533057133ffd3f286a5ec5cc85fa33d495af36794dd4fe6ff1816d2ff495c",
+      "harness": {"file": ".cache/carry-disk/carry-stop-loss-nvidia.mjs", "sha256": "171f56ed056f941d460941c1f8abb7ca2e5684b076b280dd04ead1b977d7b46e"},
+      "cut": {"time": 15.25, "withheldPreparedTicket": 3, "retiredPublication": 42, "replacementSubmit": 1, "carryTicket": 2, "body": 1, "carryAge": 0.6499999761581421, "gates": [1000000, 1000001], "pickedWorker": "worker-900011"},
+      "retry": {"stoppedSubmit": 30, "committedTicket": 5, "crateId": "crate-1000004", "dropCount": 1, "deliveryCount": 0, "ledgerUnchanged": true, "home18Submit": 31, "home19Submit": 311},
+      "raid": {"hits": ["attack-29217", "attack-29220", "attack-29223", "attack-29226"], "retreatSubmit": 811, "raidEnded": "event-29230", "raidEndedTime": 61.47, "firstAbsenceSubmit": 965, "firstAbsenceClock": 61.55, "drained": true},
+      "scope": "Edge with a real NVIDIA device, app recovery, original rig and picking. The harness destroyed Draw with Stop25 READY held in the preparer. It uses a controlled simulation clock."
+    }
   },
-  "acceptanceRemaining": "Verify device-loss recovery while Stop25 is retained and cover mixed Desert crop targets independently of the center-only raid controls.",
+  "acceptanceRemaining": "Verify device loss after Stop25 acquires and before its first submission. Cover mixed Desert crop targets independently of the center-only raid controls.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
     "semanticControl": {"file": ".cache/carry-raid-opening-drop-only.json", "sha256": "68ab051e8521dec9f4c458b29425fa2c2c36dcc25300f30e9889de79fb465b77"},

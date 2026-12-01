@@ -376,27 +376,47 @@ export function spawnRaid(s,plan,nav,daytime=false) {
   if(!entries){if(nav.raidEntryFailure?.key!==selectionKey){nav.raidEntryFailure={key:selectionKey,version:nav.version,group:[...group],bounds:[...bounds]};if(!s.messages.at(-1)?.text.includes('incursión espera una entrada físicamente exterior'))notice(s,'La incursión espera una entrada físicamente exterior transitable para su grupo completo.');}return false;}
   nav.raidEntryDemand={entry,radii:specs.map(v=>v.radius),key:selectionKey};
   if(nav.raidEntryResident&&!nav.raidEntryResident(entry,specs.map(v=>v.radius)))return false;
-  if(entry.selectionBounds)nav.setActiveBounds?.(includeRaidBounds(bounds,raidEntryChunks(entry,specs.map(v=>v.radius))));
-  randomInt(s,0,3);delete nav.raidEntryFailure;delete nav.raidEntryDemand;
-  const animals=specs.map(({spec,radius},i)=>({id:`animal-${s.nextId++}`,species:spec.id,...entries[i],spawn:{...entries[i]},exit:{...exits[i]},radius,
-    hitsRemaining:plan.actors?.[i]?.hits??(plan.introductory&&!daytime?spec.hit_budget_min:randomInt(s,spec.hit_budget_min,spec.hit_budget_max)),...(plan.actors?.[i]?.damageProfile?{damageProfile:structuredClone(plan.actors[i].damageProfile)}:{}),status:'entering',targetId:null,reservation:null,path:null,attackRemaining:0,attackId:null,hitApplied:false}));
-  if(wave){previous.animals.push(...animals);previous.waveIndex=plan.index;delete previous.pendingWavePlan;observeWaitProgress(s);}
-  else s.raid={id:`raid-${s.day}-${daytime?'day':'night'}`,animals,encounters:[],reservations:{},daytime,...(plan.pressureVersion===1?{waves:structuredClone(plan.waves),waveIndex:0,pressureFacts:structuredClone(plan.pressureFacts)}:{})};
-  if(plan.introductory&&!daytime){
-    const count=activeCrops(s.plants).filter(p=>p.alive).length;
-    s.raid.introPlantCount=count;s.raid.introCropLimit=Math.max(0,Math.min(count-1,Math.ceil(count*.2)));s.raid.introCropsDestroyed=0;
+  const [carrier]=s.workers;
+  if(nav.deferCarryRaidSpawn&&!wave&&daytime&&group.length===1&&group[0]==='warthog'&&
+     s.workers.length===1&&carrier.nativeRouteAdmission==='native-delivery'&&carrier.crateId){
+    // This spawn emits the one drop and the raid notice before RaidSpawned.
+    const at=s.elapsed,sequence=s.sequence,raidSpawnSequence=sequence+2,rng=s.rng,nextId=s.nextId;
+    const valid=()=>s.elapsed===at&&s.sequence===sequence&&s.rng===rng&&s.nextId===nextId&&
+      !s.raid&&s.dayPlan===plan&&!plan.done;
+    if(nav.deferCarryRaidSpawn({carrier,at,raidSpawnSequence,valid,commit(){
+      if(!valid())throw Error('Deferred Carry raid lost its Game spawn');
+      plan.done=commitSpawn();
+      const event=s.events.at(-1);
+      if(event?.type!=='RaidSpawned'||event.id!=='event-'+raidSpawnSequence||event.simulationTime!==at)
+        throw Error('Deferred Carry raid emitted a different spawn');
+      return event;
+    }}))return false;
   }
-  for(const w of wave?[]:s.workers) {
-    cancelIdle(w);
-    releaseTask(s,w);w.path=null;w.hits=0;
-    if(w.crateId)dropCarriedCrate(s,w);
-    if(w.status!=='home')w.status='fleeing';
-    notifyWorkerPlanningChange(s,w);
+  return commitSpawn();
+
+  function commitSpawn(){
+    if(entry.selectionBounds)nav.setActiveBounds?.(includeRaidBounds(bounds,raidEntryChunks(entry,specs.map(v=>v.radius))));
+    randomInt(s,0,3);delete nav.raidEntryFailure;delete nav.raidEntryDemand;
+    const animals=specs.map(({spec,radius},i)=>({id:`animal-${s.nextId++}`,species:spec.id,...entries[i],spawn:{...entries[i]},exit:{...exits[i]},radius,
+      hitsRemaining:plan.actors?.[i]?.hits??(plan.introductory&&!daytime?spec.hit_budget_min:randomInt(s,spec.hit_budget_min,spec.hit_budget_max)),...(plan.actors?.[i]?.damageProfile?{damageProfile:structuredClone(plan.actors[i].damageProfile)}:{}),status:'entering',targetId:null,reservation:null,path:null,attackRemaining:0,attackId:null,hitApplied:false}));
+    if(wave){previous.animals.push(...animals);previous.waveIndex=plan.index;delete previous.pendingWavePlan;observeWaitProgress(s);}
+    else s.raid={id:`raid-${s.day}-${daytime?'day':'night'}`,animals,encounters:[],reservations:{},daytime,...(plan.pressureVersion===1?{waves:structuredClone(plan.waves),waveIndex:0,pressureFacts:structuredClone(plan.pressureFacts)}:{})};
+    if(plan.introductory&&!daytime){
+      const count=activeCrops(s.plants).filter(p=>p.alive).length;
+      s.raid.introPlantCount=count;s.raid.introCropLimit=Math.max(0,Math.min(count-1,Math.ceil(count*.2)));s.raid.introCropsDestroyed=0;
+    }
+    for(const w of wave?[]:s.workers) {
+      cancelIdle(w);
+      releaseTask(s,w);w.path=null;w.hits=0;
+      if(w.crateId)dropCarriedCrate(s,w);
+      if(w.status!=='home')w.status='fleeing';
+      notifyWorkerPlanningChange(s,w);
+    }
+    replaceTasks(s,s.tasks.filter(t=>t.kind!=='repair'));
+    if(!wave)notice(s,RAID_NOTICE_TEXT,animals[0].id);
+    const exposed=activeCrops(s.plants).filter(p=>p.alive);
+    emit(s,wave?'RaidWaveSpawned':'RaidSpawned',{raidFacts:{id:s.raid.id,day:s.day,daytime,elapsed:s.elapsed,waveIndex:s.raid.waveIndex??0,pressureFacts:s.raid.pressureFacts??null,exposedLiving:exposed.length,exposedWounded:exposed.filter(p=>(p.attackHits??0)>0).length,actors:animals.map(a=>({id:a.id,species:a.species,hitsRemaining:a.hitsRemaining,...(a.damageProfile?{damageProfile:structuredClone(a.damageProfile)}:{}),spawn:{...a.spawn},exit:{...a.exit}}))}});return true;
   }
-  replaceTasks(s,s.tasks.filter(t=>t.kind!=='repair'));
-  if(!wave)notice(s,RAID_NOTICE_TEXT,animals[0].id);
-  const exposed=activeCrops(s.plants).filter(p=>p.alive);
-  emit(s,wave?'RaidWaveSpawned':'RaidSpawned',{raidFacts:{id:s.raid.id,day:s.day,daytime,elapsed:s.elapsed,waveIndex:s.raid.waveIndex??0,pressureFacts:s.raid.pressureFacts??null,exposedLiving:exposed.length,exposedWounded:exposed.filter(p=>(p.attackHits??0)>0).length,actors:animals.map(a=>({id:a.id,species:a.species,hitsRemaining:a.hitsRemaining,...(a.damageProfile?{damageProfile:structuredClone(a.damageProfile)}:{}),spawn:{...a.spawn},exit:{...a.exit}}))}});return true;
 }
 function release(s,a,nav) {nav?.intentTaskPlanner?.cancelAttackIntent(a.id);if(a.reservation&&s.raid.reservations[a.reservation]===a.id){delete s.raid.reservations[a.reservation];s.raid.waitRevision=((s.raid.waitRevision??0)+1)>>>0;}a.reservation=null;a.targetId=null;a.path=null;a.approach=null;a.approachShieldId=null;}
 function publishRetreat(s,a,reason,centerApproachStop=null){

@@ -84,11 +84,11 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     delete result.deferredTerrainBatch;
    }else if(item.kind==='chunks'&&(result.value!==true||result.unchanged===true||
       item.keys.some(key=>result.residency?.missing?.includes(key))))throw Error('Incomplete terrain batch');
-   const pendingRuin=result.pendingRuinRecoveryCut!==undefined;
-   const cut=pendingRuin?result.pendingRuinRecoveryCut:result.encounterRecoveryCut,motion=result.centerMotionPublication;
+   const pendingRuin=result.pendingRuinRecoveryCut!==undefined,carryRaid=result.carryRaidRecoveryCut!==undefined;
+   const cut=carryRaid?result.carryRaidRecoveryCut:pendingRuin?result.pendingRuinRecoveryCut:result.encounterRecoveryCut,motion=result.centerMotionPublication;
    const cropWaveCut=result.cropWaveRecoveryCut;
    const gateMotionCut=result.gateMotionRecoveryCut;
-   if(pendingRuin&&result.encounterRecoveryCut!==undefined||cropWaveCut!==undefined&&(cut!==undefined||motion!==undefined)||
+   if(carryRaid&&(pendingRuin||result.encounterRecoveryCut!==undefined)||pendingRuin&&result.encounterRecoveryCut!==undefined||cropWaveCut!==undefined&&(cut!==undefined||motion!==undefined)||
       gateMotionCut!==undefined&&(cut!==undefined||motion!==undefined||cropWaveCut!==undefined))
     throw Error('Conflicting native advance recovery cuts');
    if(motion!==undefined){
@@ -117,7 +117,8 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     const boundary=copyNativeWorldBoundary(cut?.worldBoundary),remaining=cut?.remainingSeconds,done=result.stepsExecuted;
     if(item.kind!=='steps'||cut?.version!==1||!Number.isSafeInteger(cut.holdId)||cut.holdId<1||
        !boundary||!Number.isFinite(result.elapsed)||!Number.isFinite(remaining)||
-       (pendingRuin?boundary.effectiveTime>result.elapsed||remaining<=0||remaining>command.seconds:
+       (carryRaid?cut.at!==result.elapsed||boundary.effectiveTime>cut.at||remaining<0||remaining>command.seconds:
+        pendingRuin?boundary.effectiveTime>result.elapsed||remaining<=0||remaining>command.seconds:
         boundary.effectiveTime!==result.elapsed||remaining<0||remaining>=command.seconds)||
        !Number.isSafeInteger(done)||done<(remaining?0:1)||done>planned-(remaining?1:0)||result.unchanged||
        acceptNativeRecoveryCut?.(cut,result.sequence)!==true)
@@ -128,7 +129,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
      if(full)queue.unshift({kind:'steps',count:full,seconds:item.seconds,fast:item.fast});
      if(remaining)queue.unshift({kind:'steps',count:1,seconds:remaining,fast:item.fast});
     }
-    delete result[pendingRuin?'pendingRuinRecoveryCut':'encounterRecoveryCut'];
+    delete result[carryRaid?'carryRaidRecoveryCut':pendingRuin?'pendingRuinRecoveryCut':'encounterRecoveryCut'];
    }else if(cropWaveCut!==undefined||gateMotionCut!==undefined){
     const cut=cropWaveCut??gateMotionCut,boundary=copyNativeWorldBoundary(cut?.worldBoundary);
     const snapshot=cropWaveCut!==undefined&&item.cropRecoverySnapshot===true&&command.nativeCropLossHold===cut?.holdId;
