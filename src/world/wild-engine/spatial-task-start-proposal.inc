@@ -14,6 +14,29 @@ static bool taskStartBodyCurrent(IntentState& s,const PendingNativeMotionDraft& 
     intent.heldIdleTaskSource==draft.heldIdleTaskSource&&(!draft.heldIdleTaskSource||nativeHeldIdleTaskBodyCurrent(s,intent));
 }
 EMSCRIPTEN_KEEPALIVE int nav_task_start_proposal_version(){return 1;}
+static bool readStationaryTaskBlocker(const IntentState& s,uint64_t blockerId,
+    const SpatialBodyView& worker,SpatialBodyView& blocker){
+  return blockerId&&!s.reservedBodies.count(blockerId)&&!s.suspendedBodies.count(blockerId)&&
+    spatialReadBody(blockerId,blocker)&&blocker.kind==0&&reservationParticipates(worker,blocker);
+}
+static bool taskEndpointOverlaps(const RouteSlot& route,double radius,const SpatialBodyView& blocker){
+  return !route.points.empty()&&
+    std::hypot(route.points[route.points.size()-2]-blocker.x,route.points.back()-blocker.z)<=radius+blocker.r;
+}
+// Only a previously witnessed endpoint conflict can put this request to sleep.
+// A reservation on the blocker wakes proof immediately, before it moves.
+EMSCRIPTEN_KEEPALIVE int nav_task_start_endpoint_waiting(double actor,double bodyId){
+  const auto& s=state();
+  if(!integer(actor)||!integer(bodyId))return 0;
+  const auto intent=s.activeIntents.find(uint64_t(actor));
+  if(intent==s.activeIntents.end())return 0;
+  const auto route=currentTaskResourceRoute(s,intent->second);
+  if(!route||!route->taskEndpointBlocker||route->taskEndpointBlocker==uint64_t(bodyId))return 0;
+  const auto worker=s.workers.find(uint64_t(actor));SpatialBodyView body,blocker;
+  return worker!=s.workers.end()&&worker->second.body==uint64_t(bodyId)&&gateBody(worker->second,body)&&
+    body.x==route->originX&&body.z==route->originZ&&
+    readStationaryTaskBlocker(s,route->taskEndpointBlocker,body,blocker)&&taskEndpointOverlaps(*route,body.r,blocker);
+}
 static int stageNativeTaskStartProposal(double session,double slot,double generation,double requestSequence,
     double bodyId,double radius,int flags,double runBudget,const std::array<double,3>& phaseSeed){
   auto& s=state();if(s.barrierProposal.pending||s.worldMutationPreview)return -4;
@@ -32,6 +55,8 @@ static int stageNativeTaskStartProposal(double session,double slot,double genera
   if(intent.heldIdleTaskSource){const auto& q=*intent.heldIdleTaskSource;if(!nativeHeldIdleTaskBodyCurrent(s,intent)||phaseSeed!=std::array<double,3>{q.runPhase,q.walkPhase,q.carryPhase}||runBudget!=q.runRemaining)return -3;}
   if(intent.restoredWaitingTaskMotion){const auto& q=*intent.restoredWaitingTaskMotion;if(phaseSeed!=std::array<double,3>{q[1],q[2],q[3]}||runBudget!=q[4])return -3;}
   PendingNativeMotionDraft draft;draft.slot=uint32_t(slot);draft.generation=uint32_t(generation);draft.body=uint64_t(bodyId);
+  auto& endpointBlocker=s.routeSlots[draft.slot].taskEndpointBlocker;
+  endpointBlocker=0;
   draft.taskIdentity={double(intent.task),double(intent.target)};draft.taskPhaseSeed=phaseSeed;draft.stationarySource=intent.settlementBinding;draft.initialIdleBodySource=intent.initialIdleBodyBinding;draft.idleCycleSource=intent.idleCycle;draft.heldIdleTaskSource=intent.heldIdleTaskSource;draft.route.points=source->points;
   const int previous=lazy_selected_context();
   const auto selectProfile=[&](int profile){if(lazy_selected_context()!=profile)spatial_select_nav_profile_index(profile);};
@@ -54,9 +79,9 @@ static int stageNativeTaskStartProposal(double session,double slot,double genera
     const auto blockerId=uint64_t(witness[1]);
     SpatialBodyView blocker;
     const auto& original=draft.route.points;
-    if(!original.empty()&&!s.reservedBodies.count(blockerId)&&!s.suspendedBodies.count(blockerId)&&
-       spatialReadBody(blockerId,blocker)&&blocker.kind==0&&
-       std::hypot(original[original.size()-2]-blocker.x,original.back()-blocker.z)>radius+blocker.r){
+    const bool stationary=readStationaryTaskBlocker(s,blockerId,body,blocker);
+    if(stationary&&taskEndpointOverlaps(draft.route,radius,blocker))endpointBlocker=blockerId;
+    if(stationary&&!endpointBlocker&&!original.empty()){
       // Rejoin the current route just beyond the stationary disc. Keep the
       // destination and gate sequence, and certify the whole new timetable.
       const auto& distances=draft.route.distances;

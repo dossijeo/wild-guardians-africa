@@ -93,8 +93,10 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
    }
    if(marker==='pending-resources'){
     if((contractExpired(worker,state)||state.time>=profileEnd.get(worker.profile))&&planner.nativePendingTaskHomeSource?.(state,worker)?.restoredHome)continue;
-    const request=planner.pendingTaskRoute(actorId),id=bodyId(actorId);
-    if(request&&id!==undefined)return {actorId,kind:'task-start',operation:'startNativeTaskRouteAfterGpuQuiescence',prepare:'prepareNativeTaskStartResources',request,policy:{bodyId:id,radius:WORKER_SPATIAL_PROFILE.radius,urgent:urgentWork(state,worker),runRemaining:worker.runRemaining,runPhase:worker.runPhase??0,walkPhase:worker.walkPhase??0,carryPhase:worker.carryPhase??0}};
+    const id=bodyId(actorId);
+    if(id===undefined||onlyActor===null&&planner.nativeTaskStartEndpointWaiting?.(actorId,id))continue;
+    const request=planner.pendingTaskRoute(actorId);
+    if(request)return {actorId,kind:'task-start',operation:'startNativeTaskRouteAfterGpuQuiescence',prepare:'prepareNativeTaskStartResources',request,policy:{bodyId:id,radius:WORKER_SPATIAL_PROFILE.radius,urgent:urgentWork(state,worker),runRemaining:worker.runRemaining,runPhase:worker.runPhase??0,walkPhase:worker.walkPhase??0,carryPhase:worker.carryPhase??0}};
    }
    if((marker==='native-task'||marker==='pending-action-resources')&&!planner.nativeTaskActionBinding(actorId)){
     const request=planner.nativeTaskActionRequest(actorId);if(request)return {actorId,kind:'task-action',operation:'startNativeTaskActionAfterGpuQuiescence',prepare:'prepareNativeTaskActionResources',request};

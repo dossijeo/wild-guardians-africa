@@ -443,6 +443,7 @@ struct RouteSlot {
   int timingMode=0,profile=0;
   int motionFlags=0;double runDistance=0,runSpeed=0,runBudget=0;
   uint32_t generation=0;bool active=false,pendingResources=false;
+  uint64_t taskEndpointBlocker=0;
   // Admission fence in the existing slot, not a duplicate trajectory store.
   bool reserved=false;uint64_t reservationBody=0;
   bool hasExecution=false;
@@ -1267,6 +1268,7 @@ void releaseRoute(IntentState& s,ActiveIntent& intent){
         s.reservedBodies.erase(route.reservationBody);route.reserved=false;
       }
       if(route.suspended)s.suspendedBodies.erase(route.reservationBody);
+      route.taskEndpointBlocker=0;
       route.suspended=route.resumable=false;route.motionOffset.fill(0);route.suspendedAt=0;route.stoppedTaskForHome=route.stoppedTaskReplanWaiting=false;
       route.centerEncounter.reset();route.animalRouteBinding.reset();route.startBinding.reset();route.consequenceBinding.reset();route.homeBinding.reset();route.idleStrollBinding.reset();route.farmArrivalBinding.reset();route.active=route.pendingResources=false;route.points.clear();route.distances.clear();route.timingMode=0;
       route.holds.clear();route.waitGate=0;route.gateCandidate=route.workerDrySweep=route.workerWadingSweep=route.animalAttackSweep=false;route.departureTime=0;

@@ -4,6 +4,7 @@ import {nativeTaskRequestFixture} from './helpers/native-task-resource-requests.
 import {createSpatialGateIntents} from '../src/world/wild-engine/spatial-gate-intents.js';
 import {createThreadedSpatialWorld} from '../src/world/wild-engine/spatial-thread-runtime.js';
 import {createPlant} from '../src/simulation/crops.js';
+import {createNativeIntentProduction} from '../src/simulation/native-intent-production.js';
 import {nativeIdleCycleGameFixture} from './helpers/native-idle-cycle-game.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
@@ -16,6 +17,43 @@ function assertBodyClearance(origin,points,blocker,radius){
   x=points[i];z=points[i+1];
  }
 }
+
+test('Task14 production leaves a witnessed endpoint alone until the blocker changes',async()=>{
+ const workers=[1,2].map(n=>({id:'worker-'+n,profile:'youngMale',status:'waiting-task',taskId:'task-'+n,
+  nativeRouteAdmission:n===1?'pending-resources':undefined}));
+ const state={workers,tasks:[],time:1,pauses:[]};
+ const requests=new Map(workers.map((worker,i)=>[worker.id,{requestHandle:{slot:i},requestSequence:i+1}]));
+ const attempts=[];
+ let parked=false,sequence=1;
+ const planner={
+  pendingTaskRoute:actor=>requests.get(actor),
+  nativeTaskStartEndpointWaiting:(actor,body)=>actor===workers[0].id&&body===1&&parked,
+  async startNativeTaskRouteAfterGpuQuiescence({actorId,request}){
+   attempts.push({actorId,request,sequence});
+   if(actorId===workers[0].id&&sequence===1){parked=true;return {status:'blocked'};}
+   return {status:'committed'};
+  }
+ };
+ const production=createNativeIntentProduction({state,planner,bodyId:actor=>Number(actor.slice(7)),
+  getPublication:()=>({status:()=>({coherent:true})}),getResources:()=>({status:()=>({phase:'running'})}),
+  publicationSequence:()=>sequence,terrainManifest:()=>({})});
+ try{
+  assert.equal((await production.wake()).status,'blocked');
+  sequence=2;
+  assert.equal(await production.wake(),null);
+  workers[1].nativeRouteAdmission='pending-resources';
+  sequence=3;
+  assert.equal((await production.wake()).status,'committed');
+  workers[1].nativeRouteAdmission=undefined;
+  sequence=4;
+  assert.equal(await production.wake(),null);
+  parked=false;
+  sequence=5;
+  assert.equal((await production.wake()).status,'committed');
+  assert.deepEqual(attempts.map(({actorId,sequence})=>[actorId,sequence]),[['worker-1',1],['worker-2',3],['worker-1',5]]);
+  assert.equal(attempts[2].request,attempts[0].request);
+ }finally{production.dispose();}
+});
 
 for(const threaded of [false,true])test(`Task14 bypasses a parked worker before the same gate (${threaded?'pthread':'standalone'})`,async()=>{
  let runtime,f;
@@ -43,6 +81,7 @@ for(const threaded of [false,true])test(`Task14 bypasses a parked worker before 
   assert.deepEqual(direct.proposal.gates.map(g=>g.gateId),[990001]);
   assert(planner.cancelNativeTaskStartProposal(direct.proposal.ticket));
   const destination=request.points.slice(-2);
+  assert.equal(planner.nativeTaskStartEndpointWaiting(worker.id,1),false);
   const x=(request.origin.x+destination[0])/2,z=(request.origin.z+destination[1])/2;
   assert.equal(w.spatial_body_upsert(4,x,z,.28,0,1),1);
   const body=f.body(1),blocker=f.body(4);
@@ -58,6 +97,7 @@ for(const threaded of [false,true])test(`Task14 bypasses a parked worker before 
   assert.deepEqual(f.body(4),blocker);
   assert.equal(service.read(gate.id).opening,0);
   assert.equal(planner.nativeTaskStartBinding(worker.id),null);
+  assert.equal(planner.nativeTaskStartEndpointWaiting(worker.id,1),false);
 
   f.advance(state.elapsed+.05);
   const refreshed=planner.revalidateNativeTaskStartProposal(bypass.proposal.ticket);
@@ -72,8 +112,14 @@ for(const threaded of [false,true])test(`Task14 bypasses a parked worker before 
   assert.deepEqual(f.body(1),body);
   assert.equal(service.read(gate.id).opening,0);
   assert.deepEqual(planner.pendingTaskRoute(worker.id),request);
+  assert.equal(planner.nativeTaskStartEndpointWaiting(worker.id,1),true);
+  assert.equal(planner.nativeTaskStartEndpointWaiting(worker.id,4),false);
+  assert.equal(planner.nativeTaskStartEndpointWaiting('worker-999999',1),false);
+  f.advance(state.elapsed+.05);
+  assert.equal(planner.nativeTaskStartEndpointWaiting(worker.id,1),true);
 
   assert.equal(w.spatial_body_upsert(4,x,z,.28,0,1),1);
+  assert.equal(planner.nativeTaskStartEndpointWaiting(worker.id,1),false);
   const retry=planner.prepareNativeTaskStartProposal(request,policy);
   assert.equal(retry.status,'proposed');
   const tuple=new Float64Array(w.memory.buffer,w.nav_intent_barrier_proposal_ticket_ptr(),6).slice();
@@ -81,6 +127,7 @@ for(const threaded of [false,true])test(`Task14 bypasses a parked worker before 
   assert.equal(planner.beginNativeRouteExecution().status,'started');
   assert.equal(planner.commitNativeCausalClock().status,'committed');
   const acquired=planner.nativeTaskStartBinding(worker.id);
+  assert.equal(planner.nativeTaskStartEndpointWaiting(worker.id,1),false);
   assert.equal(acquired.reference.bodyId,1);
   assert.equal(acquired.reference.requestSequence,request.requestSequence);
   assert.deepEqual(acquired.gateIds,[990001]);

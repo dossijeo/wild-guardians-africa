@@ -1230,6 +1230,24 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   [Regresión de cosecha con tráfico y portón](../../tests/migration-harvest-acceptance.pending.test.js) ·
   [Recibo de NVIDIA](performance/native-desert-occupied-crop-yield-20261201.json).
 
+  Si la prueba de Task14 identifica un cuerpo estacionario cuyo disco
+  cubre el punto de llegada, WASM recuerda ese bloqueo en el slot de la
+  solicitud vigente. En cada publicación la autoridad comprueba la
+  ocupación antes de volver a preparar. El cambio de posición, la retirada
+  del cuerpo o una nueva reserva de movimiento reabren la prueba completa.
+  Otro trabajador puede adquirir mientras la primera asignación espera.
+  Con Game, WASM y Draw determinista, los intentos para la misma solicitud
+  pasaron de 214 a 61. Los 41 conflictos con una trayectoria activa
+  siguieron comprobándose y la adquisición ocurrió en el mismo instante
+  simulado. El control de standalone y pthread comprueba que un obstáculo
+  en mitad del corredor conserva la opción del desvío.
+  En NVIDIA, la espera quedó registrada a 25,60 s y se levantó a
+  41,75 s tras adquirir Idle22. Task14 y Carry16 dibujaron su primera
+  muestra con edad cero. El mismo trabajador entregó por el portón
+  1000000 y obtuvo un abono a 62,45 s. Draw drenó.
+  [Pruebas de tráfico de Task14](../../tests/native-task-start-traffic.test.js) ·
+  [Recibo de la espera y reanudación](performance/native-desert-task14-endpoint-wait-20261201.json).
+
   Cuando el conflicto de Task14 corresponde a un trabajador estacionario
   en mitad del corredor, WASM puede rodearlo con un desvío local y volver
   a la ruta original. La propuesta conserva la tarea, el extremo y los

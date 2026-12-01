@@ -72,8 +72,9 @@ test('Idle yields the occupied crop at the first WATCH boundary and Carry delive
     assert(final.elapsed<watchEnd+1,'The pending harvest must obtain a yield on the first WATCH boundary');
    const last=f.authority.nativeIntentProductionStatus().last;
    const start=commits.get('task-start');
-   if(!start&&last?.actorId===worker.id&&last.kind==='task-start'&&last.status==='blocked'){
+   if(!start&&last?.actorId===worker.id&&last.kind==='task-start'&&last.status==='blocked')
     waiting??={at:final.elapsed,pose:pose(harvester),taskId:harvester.taskId};
+   if(!start&&waiting){
     assert.equal(harvester.nativeRouteAdmission,'pending-resources');
     assert.deepEqual(pose(harvester),waiting.pose);
     assert.equal(final.tasks.find(task=>task.id===waiting.taskId)?.workerId,worker.id);
