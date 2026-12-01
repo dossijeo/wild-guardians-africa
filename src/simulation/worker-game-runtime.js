@@ -41,7 +41,7 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
   const item=queue[index];if(item.kind==='barrier'){queue.splice(index,1);item.resolve();return;}const planned=item.kind==='steps'?Math.min(item.count,maxBatchSteps):0,command=item.kind==='steps'?{kind:'advance',seconds:item.seconds??stepSeconds,nightFastForward:item.fast,...(captureClockSegments?{captureClockSegments:true}:{}),...(planned>1?{steps:planned}:{})}:item.kind==='chunk'?{kind:'addChunk',key:item.key}:item.kind==='chunks'?{kind:'addChunks',keys:item.keys}:item.command;
   if(!item.cropRecoverySnapshot&&!canDispatch(command))return;
   if(item.kind==='steps'){item.count-=planned;if(!item.count)queue.splice(index,1);}else queue.splice(index,1);
-  let request;try{request=client.submit(command);if(!request.accepted)throw Error('Worker command not admitted: '+request.reason);busy=true;activeItem=item;activeSteps=planned;}
+  let request;try{request=client.submit(command);if(!request.accepted)throw request.error??Error('Worker command not admitted: '+request.reason);busy=true;activeItem=item;activeSteps=planned;}
   catch(error){if(item.kind==='command')item.reject(error);fail(error);return;}
   request.result.then(result=>{
    if(closed||fault)return;

@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createSimulationAuthorityClient} from '../src/simulation/simulation-authority-client.js';import {createMainSnapshotEncoder} from '../src/simulation/main-thread-snapshot-transport.js';
+import {createWorkerGameRuntime} from '../src/simulation/worker-game-runtime.js';
 function fixture(capacity=2,options={}){const sent=[],worker={postMessage:m=>sent.push(m),terminate(){this.terminated=true;}},client=createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session:'s',capacity,...options,workerFactory:()=>worker});return {client,worker,sent,receive:data=>worker.onmessage({data})};}
 
 test('resource attachment bypasses the in-flight command without reserving a game sequence',async()=>{
@@ -149,6 +150,25 @@ test('worker command error terminates authority and cannot publish another journ
  f.receive({kind:'error',session:'s',sequence:1,message:'command failed after partial work'});
  assert.deepEqual((await results).map(r=>r.status),['rejected','rejected']);assert.equal(f.worker.terminated,true);assert.equal(f.client.submit({kind:'snapshot'}).reason,'failed');
  assert.equal(f.sent.filter(m=>m.kind==='command').length,1);
+});
+test('Hosted dispatch reports a native authority failure between commands',async()=>{
+ const f=fixture(),failures=[];
+ const world={createConfirmedReceiver:()=>({accept:()=>({accepted:true}),status:()=>({sequence:1,lastElapsed:0})})};
+ const runtime=createWorkerGameRuntime({client:f.client,world,session:'s',now:()=>0,schedule:()=>1,cancel(){},
+  onError:error=>failures.push(error)});
+ try{
+  const started=runtime.start();
+  f.receive({kind:'ready',session:'s'});
+  await new Promise(resolve=>setImmediate(resolve));
+  f.receive({kind:'result',session:'s',sequence:1,residency:{missing:[]},events:[]});
+  await started;
+  assert.equal(f.client.status().inflight,null);
+  f.receive({kind:'nativeIntentControlFailure',session:'s',message:'Native mutation fence timed out'});
+  await assert.rejects(runtime.submit({kind:'snapshot'}),{message:'Native mutation fence timed out'});
+  assert.deepEqual(failures.map(error=>error.message),['Native mutation fence timed out']);
+  assert.equal(runtime.status().running,false);
+  assert.equal(f.sent.filter(message=>message.kind==='command').length,1);
+ }finally{runtime.dispose();}
 });
 test('terrain journal is delivered before its matching command result',async()=>{
  const sent=[],seen=[],worker={postMessage:m=>sent.push(m),terminate(){}},client=createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session:'s',onTerrainJournal:(sequence,chunks)=>seen.push({sequence,chunks}),workerFactory:()=>worker});
