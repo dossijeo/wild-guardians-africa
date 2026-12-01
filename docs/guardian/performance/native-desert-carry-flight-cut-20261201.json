@@ -153,15 +153,27 @@
       "result": "After Home18 and the center approach are acquired, Home19 retires the worker body. Four distinct strike IDs lower structure-2 from 600 to 520 HP. A separate Retreat26 acquires and Game emits one RaidEnded at 54.715. Across the raid Game emits one crate drop and no delivery.",
       "file": ".cache/carry-flight-handoff/product/live-south-full.json",
       "sha256": "9a36e951b7885d0c3976681dee163a70f83f999fa4b7db7a616888f7005853cd"
+    },
+    "northEntry": {
+      "rejection": "The original northern route ends with two unsupported segments near the lower gate. Canonical sweep returns -2 for [-12,6] to [-13,6] and for the final segment to [-12.900574,5.568138].",
+      "scope": "A gated Carry evacuation retains the ordinary target and uses its existing alternate service points if the original corridor fails the same native sweep. Valid original approaches retain their priority.",
+      "result": "The northern regression acquires Route26 at approach-structure-2-direct-1, completes four hits at the same center, retreats and emits one RaidEnded. The unchanged southern control still uses direct-0.",
+      "sweepProbe": {"file": ".cache/carry-flight-handoff/product/live-north-swells.log", "sha256": "f34ac052b41fb8217bb33c0738290f98653099e26361500cf78e4a0048fa6233"}
     }
   },
   "pipelineAdoption": {
     "nvidiaBefore": {"file": "D:/wild-guardians-qa/native-desert-carry-flight-south-20261201-b-extended.json", "sha256": "fe4907bdfbb95f6a34fd862ba18e905e9711e84107f7d14fd22f15cfa8d1bff2", "preparedTicket": 3, "committedTicket": 4, "firstSubmit": 78, "time": 14.8},
     "cause": "The Host submitted the Stop25 packet, but the batch then failed its post-attach ticket check. The original worker's four Carry meshes and nine carried-crate meshes were visible in the ticket input and hidden by the incoming Idle variant.",
     "change": "Prepare color, shadow and auxiliary passes with the exact outgoing Carry meshes hidden. After each synchronous compile setup restore the live graph. The acquired ticket requires those same meshes to be hidden after attach and still checks all material, geometry, scene and unrelated visibility inputs.",
-    "cpu": "The original Carry scene and loose crate reproduce the stale ticket with production pipeline admission and a double for the renderer. The same test now adopts and preserves the loose crate. Color, shadow and auxiliary tests also reject a source mesh that remains visible or an unrelated changed mesh. Rendering admission selection 141/141."
+    "cpu": "The original Carry scene and loose crate reproduce the stale ticket with production pipeline admission and a double for the renderer. The same test now adopts and preserves the loose crate. Color, shadow and auxiliary tests also reject a source mesh that remains visible or an unrelated changed mesh. Rendering admission selection 141/141 and final authority/graphics selection 36/36. Two other negatives in the broad selection reproduce their same failures at 235759818, before this integration."
   },
-  "acceptanceRemaining": "The north entry still rejects its center Route26 in native timing. Verify the complete WorldSurface packet and separated south entry on physical WebGPU, including the first Draw with the loose crate, Home19, raid continuation and drain. Device-loss recovery during the retained Carry cut remains open.",
+  "southNvidia": {
+    "file": "D:/wild-guardians-qa/native-desert-carry-flight-south-20261201-e-extended.json",
+    "sha256": "423b2beb045d21c06b925b016fdfaa935d2b840827998c5c72f5aa5b697a0387",
+    "qualified": "NVIDIA Turing restores Carry on body 1 and picks its original worker. Stop25 at 14.8 submits the stopped pose and both gate openings [.5,0]. The prepared packet contains crate-1000004 at [-14,13.8]. Home18 and Home19 submit. The same warthog strikes the center four times and enters Retreat26 with its own clock.",
+    "cut": "The run reaches elapsed 55.35 with no runtime fault. Its QA timeout stops the run before the installed Retreat ends at 57.1213, so this receipt does not establish RaidEnded or the ordinary successor."
+  },
+  "acceptanceRemaining": "Qualify full physical raid completion and the northern alternate corridor, and verify device-loss recovery while Stop25 is retained.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
     "semanticControl": {"file": ".cache/carry-raid-opening-drop-only.json", "sha256": "68ab051e8521dec9f4c458b29425fa2c2c36dcc25300f30e9889de79fb465b77"},

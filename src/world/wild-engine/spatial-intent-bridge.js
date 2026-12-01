@@ -1189,7 +1189,25 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     pair.requestSequence=nativeAnimalCropState(animal.id)?.requestSequence;
     return !!pair.requestSequence;
   }
-  function declareRaidFlightPair(state,animal,worker,event,body,paceCenter,select,nav){
+  function carryCenterApproach(animal,target,approach,nav){
+    if(!approach?.path?.length)return approach;
+    session.actorSectorRevision({worker:false,species:animal.species});
+    const clear=(from,to)=>wasm.spatial_execution_segment_clear(
+      from===animal?from.x:Math.fround(from.x),from===animal?from.z:Math.fround(from.z),
+      Math.fround(to.x),Math.fround(to.z),animal.radius)===1;
+    let from=animal;
+    for(const to of approach.path){
+      if(!clear(from,to)){
+        // The original target retains its priority. Reuse its bounded
+        // alternate service points with the same sweep that stages Route26.
+        return reachableApproach(animal,target,{...nav,
+          segmentClear:(start,end,...options)=>nav.segmentClear(start,end,...options)&&clear(start,end)})??approach;
+      }
+      from=to;
+    }
+    return approach;
+  }
+  function declareRaidFlightPair(state,animal,worker,event,body,paceCenter,select,nav,carryAtGates=false){
     const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(state,animal);
     if(!(movingHome||qualifyFarmFlee&&state.raid?.daytime&&animal.species==='warthog')||state!==owningState||
        state.raid.animals[0]!==animal||state.workers[0]!==worker||!Number.isSafeInteger(event)||event<=0||!Number.isSafeInteger(body)||body<=0)return false;
@@ -1208,8 +1226,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     raidFlight=pair;
     let selected;
     try{
-      const result=nativeRaidFlightMember(state,animal)&&select();
+      let result=nativeRaidFlightMember(state,animal)&&select();
       if(!result||result.shieldId)return null;
+      if(carryAtGates&&pair.centerAttack&&result.target?.kind==='center')
+        result={...result,approach:carryCenterApproach(animal,result.target,result.approach,nav)};
       const centerSelected=centerCohort&&nativeLiveCenterAttackSite(state,animal,result.target,result.approach?.point,
         wasm.nav_animal_plan_center_after_collapse?nav:null);
       if(centerSelected&&!pair.requestSequence)pair.centerAttack=true;

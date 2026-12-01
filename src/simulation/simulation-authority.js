@@ -419,7 +419,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const body=nativeBodies.publish(animal.id,{x:animal.x,z:animal.z,radius:animal.radius,kind:1,flags:1});
    let selected;
    try{
-    selected=planner.declareRaidFlightPair(game,animal,worker,raidSpawnSequence,body,paceCenter,()=>movingHomeTarget??targetFor(game,animal,nav,!centerCohort),nav);
+    selected=planner.declareRaidFlightPair(game,animal,worker,raidSpawnSequence,body,paceCenter,
+     ()=>movingHomeTarget??targetFor(game,animal,nav,!centerCohort),nav,!!carryStop&&nativeGateOwners.length>0);
     if(selected)assignRaidTarget(game,animal,selected,nav);
    }finally{if(!selected)nativeBodies.remove(animal.id);}
    return selected;

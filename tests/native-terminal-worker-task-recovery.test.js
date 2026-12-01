@@ -292,9 +292,9 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
   assert(save,'expected Carry with a moving gate');
   assert.deepEqual(original.faults,[]);
  }finally{await original.close();}
- for(const {delay,mode,finishRaid} of [
-  {delay:.2,mode:'moving gate, then center raid and retreat',finishRaid:true},
-  {delay:.65,mode:'open gate'},
+ for(const {delay,mode,southEntry} of [
+  {delay:.2,mode:'moving gate, then center raid and retreat',southEntry:true},
+  {delay:.65,mode:'open gate, then alternate approach to the same center'},
   {delay:.2,mode:'cancelled READY'}
  ]){
   await t.test(mode,async()=>{
@@ -315,7 +315,7 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
    });
    try{
     await untilProduction(world,()=>world.records.some(row=>row.kind==='task-consequence'&&row.committed));
-    if(finishRaid)world.command({kind:'setNavigationView',view:{bounds:[-36,-36,36,32],eye:{x:-14,z:-34},target:{x:-14,z:-5}}});
+    if(southEntry)world.command({kind:'setNavigationView',view:{bounds:[-36,-36,36,32],eye:{x:-14,z:-34},target:{x:-14,z:-5}}});
     for(let i=0;i<Math.floor((delay-.055)/.025);i++)await world.command({kind:'advance',seconds:.025,nightFastForward:false});
     const start=world.snapshot().elapsed;
     let completed=false;
@@ -349,6 +349,7 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
     assert(Math.abs(reply.elapsed-start-.15)<1e-9);
     assert.deepEqual(snapshot.ledger,initial.ledger);
     assert.equal(snapshot.raid.animals[0].targetId,'structure-2');
+    assert.equal(snapshot.raid.animals[0].approach.id,`approach-structure-2-direct-${southEntry?0:1}`);
     assert.equal(snapshot.crates.find(crate=>crate.id===drop.targetId).delivered,false);
     await world.present();
     await stop.packet.presented;
@@ -375,18 +376,16 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
     const settled=JSON.parse(next.snapshot);
     assert.equal(settled.workers[0].status,'home');
     assert.deepEqual(settled.ledger,initial.ledger);
-    if(finishRaid){
-     for(let i=0;i<650&&!events.some(event=>event.type==='RaidEnded');i++)await advanceRaid();
-     assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
-     const hits=events.filter(event=>event.type==='AnimalLogicalHit');
-     assert.equal(hits.length,4);
-     assert.equal(new Set(hits.map(hit=>hit.attackId)).size,4);
-     assert(hits.every(hit=>hit.targetId==='structure-2'));
-     assert.deepEqual(events.filter(event=>event.type==='StructureHit').map(hit=>hit.structureHit.hp),[580,560,540,520]);
-     assert(world.records.some(row=>row.kind==='animal-crop-route'&&row.committed&&row.resources.reference.purpose==='retreat'));
-     assert.equal(events.filter(event=>event.type==='CrateDropped').length,1);
-     assert.equal(events.filter(event=>event.type==='CrateDelivered').length,0);
-    }
+    for(let i=0;i<650&&!events.some(event=>event.type==='RaidEnded');i++)await advanceRaid();
+    assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
+    const hits=events.filter(event=>event.type==='AnimalLogicalHit');
+    assert.equal(hits.length,4);
+    assert.equal(new Set(hits.map(hit=>hit.attackId)).size,4);
+    assert(hits.every(hit=>hit.targetId==='structure-2'));
+    assert.deepEqual(events.filter(event=>event.type==='StructureHit').map(hit=>hit.structureHit.hp),[580,560,540,520]);
+    assert(world.records.some(row=>row.kind==='animal-crop-route'&&row.committed&&row.resources.reference.purpose==='retreat'));
+    assert.equal(events.filter(event=>event.type==='CrateDropped').length,1);
+    assert.equal(events.filter(event=>event.type==='CrateDelivered').length,0);
     assert.deepEqual(world.faults,[]);
    }finally{accept?.();await world.close();}
   });
