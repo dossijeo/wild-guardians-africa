@@ -189,6 +189,66 @@
       "home19-raid-boundary-before.log": "7f4e29e762a10522c2406bc70200f90ac3b3ef3a5dcebcc11b88e9eab68e190e"
     }
   },
+  "homeArrivalRaidBoundary": {
+    "revision": "525e3741d56287492b310449790f97f041ef5574",
+    "scope": "Desert 712, one civilian, one enclosed center and the original first night schedule. The CPU controls cross the gate and reload after crossing it. The physical run continues the public checkpoint after crossing the gate and delays the real Home19 READY reply.",
+    "deterministic": {
+      "tests": ["native-desert-gated-night-flight.test.js", "native-refuge-closing-gates-recovery.test.js", "worker-game-runtime.test.js"],
+      "regression": {"passed": 62, "failed": 0, "skipped": 0},
+      "held": "With READY retained, a queued batch publishes no birth. Home19 retires the original body at the endpoint, the gate motor acquires at the same clock, and the twelve steps yield one birth. Hosted also replays the partial step before a subsequent pause."
+    },
+    "browserInitialAttempt": {
+      "sourceHomeGateIds": [],
+      "failedSequence": 78,
+      "error": "Native task game cohort contains an unsupported mover",
+      "diagnostic": "Requiring a gate row in the restored route excluded a valid Home18 that began beyond the open gate. The revised path checks the issued Home endpoint and the current gate layout."
+    },
+    "browser": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "loadedAt": 274.4000000000114,
+      "readyHeldMilliseconds": 572.025146484375,
+      "endpointPublication": 74,
+      "retirementPublication": 75,
+      "interruptedStepRemainingSeconds": 0.030000000000000002,
+      "retirementStepsExecuted": 0,
+      "bodyId": 1,
+      "sourceHomeGateIds": [],
+      "homeArrivalAcquiredTicket": 4,
+      "homeAbsenceDraw": 41,
+      "homeAbsenceClock": 274.77000000001107,
+      "closingTicket": 5,
+      "closingFirstDraw": 43,
+      "closingStartedAt": 274.77000000001107,
+      "spawn": {"id": "event-36", "clock": 275.00000000001086},
+      "approach": {"bodyId": 2, "worldTicket": 6, "firstDrawAge": 0},
+      "hits": [{"attackId": "attack-38", "clock": 321.2499999999688}, {"attackId": "attack-41", "clock": 328.4999999999622}],
+      "centerHp": 560,
+      "ledgerUnchanged": true,
+      "finalGateOpening": 0,
+      "raidEndedAt": 343.83999999994825,
+      "animalAbsenceFrame": 432,
+      "drainedAfterAbsence": true,
+      "pageErrors": 0
+    },
+    "lossBeforeHome19Go": {
+      "fixture": "The same checkpoint and a deterministic device destroyed while Home19 READY is retained.",
+      "lastPublishedClock": 274.77000000001107,
+      "bodyId": 1,
+      "preparedTicket": 3,
+      "committed": false,
+      "advanceError": "Night raid requires the published Home endpoint to retire",
+      "productionError": "Native resource preparer closed"
+    },
+    "evidence": {
+      "home19-raid-boundary-final.tap": "605675e2f1f539de5a15693f5b2f2a2be0350581a23762984cfdbbc1b768277d",
+      "home19-boundary-near-home.save.json": "849dcf2f67b01bbb77b7ac4edc8b852fb5428310888c63f01accedd6827cf9eb",
+      "desert-night-home19-boundary-nvidia.mjs": "372ab3d678993e73b9c2eee0342479ff30a89bd23237fd6b585ea91ba062a6b6",
+      "native-desert-night-home19-boundary-20261201-extended.json": "7d4049529382e844cc5cea97dd929a2fbc65a14de826e60955834a5e6aa1b54a",
+      "native-desert-night-home19-boundary-no-gate-rows-20261201-extended.json": "14707bedfb61283157cb640d51da8c9c4cbbe52923d04ca19ba4bf81d28f134b",
+      "home19-loss-at-endpoint.mjs": "ccbe566e9c35696b17b1814fa8f6b8ddc367dcb6c17194ee52411645ac4fb19a",
+      "home19-loss-at-endpoint.tap": "ee7d9f3b143fcf0d186e48e9cffc62ce0336ef67ff5dc2a192703b76ff096bcb"
+    }
+  },
   "evidence": {
     "closing-loss-final.tap": "18266afd386886cbae1fdce19dd4e5acd5d07ee3fb5e7fc28d9ab8026e1e1642",
     "closing-loss-live-verify.log": "237f2399a733a285f29aacae20de66de24c6569ca9ba4c9b36d0d7b441d07792",
