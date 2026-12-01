@@ -415,6 +415,14 @@ function reportAuthorityFailure(owner,ownerState,failure){
   if(owner!==world||ownerState!==state)return;
   const failedRuntime=failedAuthorityRuntime(owner);
   if(failedRuntime){
+    if(screen==='loading'){
+      queueMicrotask(()=>{
+        if(owner!==world||ownerState!==state||screen!=='loading')return;
+        loadingProgress?.fail(failure);
+        cancelLoading(failure);
+      });
+      return;
+    }
     closeAuthorityFailurePresentation(owner);
     runtimeErrorWorld=owner;
     if(screen==='game')showAuthorityFailureDialog(failedRuntime);

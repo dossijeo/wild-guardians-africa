@@ -44,7 +44,7 @@ self.onmessage=async ({data})=>{
   if(data?.session!==session)throw Error('Simulation session mismatch');
   if(data?.kind==='dispose'){nativeProductionHold=null;terrainPublication?.dispose();authority?.dispose();authority=null;close();return;}
   if(data.kind==='authorityProbe'){
-   if(!authority||!Number.isSafeInteger(data.id)||data.id<1)throw Error('Invalid simulation authority probe');
+   if(!session||!Number.isSafeInteger(data.id)||data.id<1)throw Error('Invalid simulation authority probe');
    postMessage({kind:'authorityProbeResult',session,id:data.id});
    return;
   }

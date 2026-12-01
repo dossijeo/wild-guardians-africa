@@ -1,9 +1,9 @@
 // Ordinary replies already prove that the authority can service its port.
-// Only send a probe when a ready authority has been quiet.
+// Only send a probe when the worker channel has been quiet.
 const PROBE_IDLE_MS=2000;
 const PROBE_TIMEOUT_MS=20000;
 
-export function watchAuthorityWorker({sendProbe,onFailure,now=()=>performance.now(),schedule=setTimeout,cancel=clearTimeout}){
+export function watchWorkerLiveness({sendProbe,onFailure,workerName,now=()=>performance.now(),schedule=setTimeout,cancel=clearTimeout}){
  let timer=null,closed=false,lastActivity=now(),nextProbe=1,pending=null;
 
  function dispose(){
@@ -32,7 +32,7 @@ export function watchAuthorityWorker({sendProbe,onFailure,now=()=>performance.no
   }
   if(pending!==null){
    if(at>=Math.max(lastActivity,pending.sentAt)+PROBE_TIMEOUT_MS){
-    fail(Error('Simulation authority stopped responding'));
+    fail(Error(workerName+' stopped responding'));
     return;
    }
   }else if(at>=lastActivity+PROBE_IDLE_MS){

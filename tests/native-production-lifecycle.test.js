@@ -155,9 +155,13 @@ function adapter(harness){
  harness.postMessage=data=>{harness.messages.push(data);if(!api.closed)queueMicrotask(()=>api.onmessage?.({data}));};harness.close=()=>{api.closed=true;};return api;
 }
 async function sourceFixture(options={}){
- const {state=nativeIdleStrollGameSave().state,...nativeOptions}=options,snapshot=serialize(state);let onSourceError=()=>{},created=0;
+ const {state=nativeIdleStrollGameSave().state,authorityModuleGate=null,...nativeOptions}=options,snapshot=serialize(state);let onSourceError=()=>{},created=0;
  const native=await nativeProductionAuthority(state,{...nativeOptions,attach:false,transportSession:'s',onNativeIntentControlError:error=>onSourceError(error)}),wasm=readFileSync('src/world/wild-engine/spatial-savanna.wasm'),originalFetch=globalThis.fetch;
- const source={self:{},messages:[],fetch:async url=>url==='native-lifecycle-wasm'?{ok:true,arrayBuffer:async()=>wasm.buffer.slice(wasm.byteOffset,wasm.byteOffset+wasm.byteLength)}:originalFetch(url),createAuthority(...args){
+ const source={self:{},messages:[],async fetch(url){
+  if(url!=='native-lifecycle-wasm')return originalFetch(url);
+  if(authorityModuleGate)await authorityModuleGate;
+  return {ok:true,arrayBuffer:async()=>wasm.buffer.slice(wasm.byteOffset,wasm.byteOffset+wasm.byteLength)};
+ },createAuthority(...args){
   assert.equal(args[3].nativeWorkerLifecycle,nativeOptions.nativeWorkerLifecycle===true);
   created++;onSourceError=args[3].onNativeIntentControlError;return native.authority;
  }},sourceWorker=adapter(source);
@@ -171,7 +175,14 @@ async function fullFixture(options={}){
  try{
   await loadWorker('host',host);
   runtime=createWorkerHostedRuntime({world:{createConfirmedReceiver:()=>receiver},session:'s',clientOptions:{snapshot,nativeWorkerLifecycle:options.nativeWorkerLifecycle===true,nativeAuthorityCheckpoints:options.nativeAuthorityCheckpoints===true,nativeBootstrap:options.nativeBootstrap??null,chunkKeys:options.chunkKeys??Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`)},runtimeOptions:{startupSuspended:true},workerFactory:()=>hostWorker});
-  if(options.prepareOnly)await runtime.prepare();else await runtime.start();
+  if(options.prepareOnly){
+   const preparing=runtime.prepare();
+   if(options.duringPrepare){
+    preparing.catch(()=>{});
+    await options.duringPrepare({runtime,source,sourceWorker,host,hostWorker,created:base.created});
+   }
+   await preparing;
+  }else await runtime.start();
   return {runtime,native,source,host,sourceWorker,hostWorker,state,created:base.created,close};
  }catch(error){await close();throw error;}
 }
@@ -211,6 +222,32 @@ test('Hosted probes the parked authority without advancing the command sequence'
   const snapshot=await f.runtime.submit({kind:'snapshot'});
   assert.equal(snapshot.sequence,before+1);
   assert.deepEqual(commands(),[...original,before+1]);
+ }finally{await f.close();}
+});
+
+test('Hosted and authority probes get replies before the WASM startup completes',async()=>{
+ let release;
+ const gate=new Promise(resolve=>{release=resolve;});
+ const f=await fullFixture({prepareOnly:true,authorityModuleGate:gate,async duringPrepare({runtime,source,sourceWorker,host,hostWorker,created}){
+  try{
+   const result=(worker,kind)=>worker.messages.find(message=>message.kind===kind);
+   await until(()=>result(host,'hostProbeResult')&&result(source,'authorityProbeResult'),()=>new Promise(resolve=>setTimeout(resolve,25)));
+   for(const [sent,worker,kind] of [[hostWorker.sent,host,'hostProbe'],[sourceWorker.sent,source,'authorityProbe']]){
+    const {data:probe}=sent.find(({data})=>data.kind===kind);
+    assert.deepEqual(result(worker,kind+'Result'),{kind:kind+'Result',session:'s',id:probe.id});
+   }
+   assert.equal(created(),0);
+   assert.equal(runtime.status().running,false);
+   assert.equal(runtime.status().fault,null);
+   assert(!sourceWorker.sent.some(({data})=>data.kind==='command'));
+   assert(!host.messages.some(({kind})=>kind==='authorityPrepared'||kind==='publication'));
+  }finally{release();}
+ }});
+ try{
+  assert.equal(f.created(),1);
+  const first=await f.runtime.start();
+  assert.equal(first.elapsed,f.state.elapsed);
+  assert.equal(f.runtime.status().fault,null);
  }finally{await f.close();}
 });
 

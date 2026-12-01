@@ -113,6 +113,11 @@ function openHostedVisualStream(port){let proposedBaseBytes=0,preflightSequence=
 self.onmessage=async({data})=>{
  if(hostFailed&&data?.kind!=='dispose')return;
  try{
+  if(data?.kind==='hostProbe'){
+   if(!session||data.session!==session||!Number.isSafeInteger(data.id)||data.id<1)throw Error('Invalid Hosted worker probe');
+   postMessage({kind:'hostProbeResult',session,id:data.id});
+   return;
+  }
   if(data?.kind==='prepareAuthority'){
    if(initializing||runtime||preparedAuthority||typeof data.session!=='string'||!data.session||!data.clientOptions||data.clientOptions.terrainPort)throw Error('Invalid authority preparation');
    preparedRecovery=resolvePresentationRecoveryOptions({visualRecovery:data.recovery});preparedHistory=terrainHistorySignature(data.clientOptions.terrainHistory);preparedHistoricalRecovery=data.historicalRecovery===true||data.testHistoricalRecovery===true;if(data.historicalRecovery!==undefined&&data.historicalRecovery!==true||data.historicalRecovery===true&&data.testHistoricalRecovery!==undefined||data.testHistoricalRecovery!==undefined&&(!historicalRecoveryHarnessEnabled||data.testHistoricalRecovery!==true)||preparedHistoricalRecovery&&(data.presentationTimeline!==true||!preparedRecovery.enabled||!preparedRecovery.work||preparedRecovery.concurrent||preparedRecovery.backpressure||preparedRecovery.compactTicks)||data.presentationTimeline!==undefined&&typeof data.presentationTimeline!=='boolean'||(data.presentationTimeline===true)!==(preparedHistory!==null)||preparedHistory&&preparedRecovery.enabled&&!preparedHistoricalRecovery)throw Error('Incomplete historical presentation configuration');initializing=true;session=data.session;const client=authorityClient=createSimulationAuthorityClient({...data.clientOptions,session,canDispatchFar:()=>runtime?.canDispatchFarQuery?.()??true,allowTerrainBootstrap:true,onTerrainPressure:()=>runtime?.resumeDispatch(),onTerminalFailure:reportHostFailure,superviseWorker:true,...(preparedHistoricalRecovery?{recoverHistoricalTerrainFailures:true,onTerrainFailure:error=>postMessage({kind:'terrainRecoveryRequired',session,message:String(error?.message??error)})}:{}),...(preparedRecovery.enabled?{onTerrainJournal:recordTerrainJournal}:{})});preparedAuthority=client;

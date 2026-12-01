@@ -1,5 +1,5 @@
 export function failedAuthorityRuntime(owner){
- const runtime=owner?.workerRuntime,status=runtime?.status();
+ const runtime=owner?.workerRuntime??owner?.earlyNativeRuntime?.runtime,status=runtime?.status();
  return status?.running===false&&status.closed===false&&status.fault?runtime:null;
 }
 

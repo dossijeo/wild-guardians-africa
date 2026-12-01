@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {watchAuthorityWorker} from '../src/simulation/authority-worker-liveness.js';
+import {watchWorkerLiveness} from '../src/simulation/worker-liveness.js';
 
 function fixture({send}={}){
  let now=0,next=1;
  const timers=new Map(),probes=[],failures=[];
- const supervision=watchAuthorityWorker({
+ const supervision=watchWorkerLiveness({
+  workerName:'Simulation authority',
   now:()=>now,
   schedule(callback,delay){const id=next++;timers.set(id,{callback,at:now+delay});return id;},
   cancel:id=>timers.delete(id),
