@@ -1,0 +1,93 @@
+{
+  "revision": "d7a8e21f899f295053c07cae0187c307a2b9b95c",
+  "baseRevision": "c1589aec782a4623625abaa7de5b29d97cd1bc76",
+  "fixture": "Desert 983 continued during the original gated Harvest15",
+  "fixtureSha256": "f8c9b05cb6f5dc7d55e70ee580dbce0cf0459a205dedef89261e8a0ece963ece",
+  "browser": {
+    "name": "Microsoft Edge",
+    "backend": "WebGPU Worker",
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "controls": "Both independent browser runs used the same saved game. After startup QA disabled tutorial guidance dispatch, resumed the ordinary clock, and retained exactly one advance after receipt in the authority Worker but before its Game handler. Hosted threw a real exception. The replacement alone was briefly held to compare its first draw at the recovered time.",
+  "base": {
+    "rawSha256": "0f5f7c9068627cdbf7222c72fff28b49f95676b74eb654c17150977001401e4f",
+    "cut": {
+      "sequence": 175,
+      "elapsed": 23.449999999999978
+    },
+    "savedElapsed": 22.89999999999997,
+    "unclaimedAdvanceSequence": 176,
+    "unclaimedAdvanceTicket": null,
+    "pendingWindowCommands": [],
+    "hostedBusy": true,
+    "hostedPendingClockSteps": 2,
+    "pauses": [],
+    "checkpointTicket": 364,
+    "windowFenceValue": 366,
+    "advanceReceiptToFailureMs": 4.550048828125,
+    "usedSavedGameFallback": true
+  },
+  "candidate": {
+    "rawSha256": "38d1a79df6a2c180c764cd1c085a9e91a9530fbace10496df4433ce04246797f",
+    "cut": {
+      "sequence": 166,
+      "elapsed": 23.49999999999998
+    },
+    "savedElapsed": 22.89999999999997,
+    "unclaimedAdvanceSequence": 167,
+    "unclaimedAdvanceTicket": 696,
+    "pendingWindowCommands": [],
+    "hostedBusy": true,
+    "hostedPendingClockSteps": 3,
+    "pauses": [],
+    "checkpointTicket": 692,
+    "windowFenceValue": 698,
+    "advanceReceiptToFailureMs": 3.199951171875,
+    "usedSavedGameFallback": false,
+    "draw": {
+      "sequence": 17,
+      "elapsed": 23.49999999999998,
+      "bodyId": 1,
+      "age": 0,
+      "epoch": "38b5fdcf-474a-4295-afa4-59cd3ea2ad13/1",
+      "pose": {
+        "x": -14,
+        "z": 11.800000190734863
+      },
+      "walkPhase": 19.070768976570378,
+      "runPhase": 23.25,
+      "carryPhase": 9.5,
+      "actionRemaining": 1.69999999999999
+    },
+    "faultToFirstDrawMs": 14827.659912109375,
+    "retiredDrawDrainedBeforeReplacement": true,
+    "replacementDrained": true,
+    "settlement": {
+      "picks": 1,
+      "deliveries": 1,
+      "time": 39.55000000000074,
+      "credit": {
+        "n": "14",
+        "d": "1"
+      },
+      "balance": {
+        "n": "177",
+        "d": "1"
+      }
+    }
+  },
+  "initialRun": {
+    "rawSha256": "e618d326a2c9ff049419507a6d3eaf22c8e88a481d604c09410bdc2ed699d28d",
+    "scope": "With tutorial guidance still issuing commands, the replacement did not start. The initial QA marks did not capture the queue inside Window at failure, so this run does not identify which eligibility check rejected the cut."
+  },
+  "regression": {
+    "testsPassed": 177,
+    "testsFailed": 0,
+    "testsSkipped": 0,
+    "testLogSha256": "8e0b7a1a804dd7571b08653491e651a78e1a98896938879bd0a91334be072713",
+    "productionBuild": true,
+    "buildLogSha256": "7428bda99de8258012a8424922289eb2a3fce61fa01a3ddfe81668c10882c9ed"
+  },
+  "scope": "The tested case is Hosted loss with exactly one dispatched advance still unclaimed by the authority and a restorable running capture already accepted by Window. The real Worker and WASM test released the late command after sealing and checked that a read at the same sequence returned the preceding time. The deterministic controls keep fallback for a claimed advance, a later mutation, a pending player command or a queued advance on a paused receipt."
+}

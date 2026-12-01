@@ -2385,9 +2385,20 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Hosted a t23,90 sin pausa ni comandos en curso, reconstruyó Harvest15
   en la misma pose con edad cero y completó una sola recolección y una
   entrega de 14. El primer dibujo del sustituto llegó 15,13 s después del
-  fallo. Ambos consumidores drenaron. Quedan abiertos los cortes con
-  trabajo en vuelo y los estados sin captura restaurable.
+  fallo. Ambos consumidores drenaron.
   [Pérdida de Hosted durante Harvest15](performance/native-gated-harvest-hosted-running-20261201.json).
+
+  El relevo de Hosted también puede usar la captura vigente cuando el
+  siguiente `advance` ha llegado a la autoridad y aún espera su entrada
+  a Game. La ventana y la autoridad compiten por el mismo token. Si la
+  ventana lo sella primero, el comando tardío pierde el permiso de
+  ejecutarse. En Edge con NVIDIA Turing, la base ofreció el guardado y
+  la revisión nueva retomó Harvest15 en la pose confirmada, abonó una
+  sola entrega de 14 y drenó ambos consumidores. El control de Worker
+  y WASM verificó que el reloj anterior queda intacto al liberar el
+  mensaje retenido. Quedan abiertos los cortes después de reclamar el
+  avance y los estados sin captura restaurable.
+  [Relevo con un avance recibido y sin reclamar](performance/native-gated-harvest-hosted-unclaimed-20261201.json).
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
