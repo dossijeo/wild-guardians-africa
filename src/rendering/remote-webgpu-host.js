@@ -148,6 +148,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
   }
   let nativeConsumerRetirement=null;
   let nativeConsumerToken=null,nativeRetirementNotified=false,deviceIsLost=false,nativeDrainPromise=null;
+  let uninstalledNativeBaseline=null;
   let retiredIdleCyclePhases=[];
   function disposeNativeRouteControl(){
     if(routeControl&&!routeControl.status().closed)retiredIdleCyclePhases=routeControl.idleCycleRecoveryPhases();
@@ -158,9 +159,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
   function drainNativeSubmissions(){return nativeDrainPromise??=Promise.resolve().then(()=>device.queue.onSubmittedWorkDone());}
   function notifyNativeRetired(){
     if(nativeRetirementNotified)return;nativeRetirementNotified=true;
-    try{if(routeControl)intentControl.port.postMessage({type:'intent-control-retired',protocolVersion:2,
-      session:intentControl.session,authorityEpoch:routeControl.status().authorityEpoch,
-      sequence:routeControl.status().sequence,consumerToken:nativeConsumerToken,drained:true,
+    const control=routeControl?.status()??uninstalledNativeBaseline;
+    try{if(control)intentControl.port.postMessage({type:'intent-control-retired',protocolVersion:2,
+      session:intentControl.session,authorityEpoch:control.authorityEpoch,
+      sequence:control.sequence,consumerToken:nativeConsumerToken,drained:true,
       ...(retiredIdleCyclePhases.length?{idleCyclePhases:retiredIdleCyclePhases}:{})});}catch{}
     intentControl?.port.close?.();
   }
@@ -283,7 +285,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     // A validation failure stops drawing, not completion of accepted GPU work.
     // Keep its resources until explicit disposal and certify only the real
     // queue completion (or the existing explicit device-loss proof).
-    if(routeControl&&nativeConsumerToken)drainNativeSubmissions().then(notifyNativeRetired,error=>{if(deviceIsLost)notifyNativeRetired();else errors.push(error?.stack||String(error));});
+    if((routeControl||uninstalledNativeBaseline)&&nativeConsumerToken)
+      drainNativeSubmissions().then(notifyNativeRetired,error=>{if(deviceIsLost)notifyNativeRetired();else errors.push(error?.stack||String(error));});
     port.postMessage({ type: 'error', error: error?.stack || String(error) });
   }
   function references(value, result = new Set()) {
@@ -2830,6 +2833,13 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           if(message.nativeHomes!==undefined&&(!Array.isArray(message.nativeHomes)||message.nativeHomes.length))throw Error('Native Home routes require prepared graphical admission');
           if(routeControl||message.protocolVersion!==2||!Array.isArray(message.routes)||
              !Number.isFinite(message.effectiveTime))throw Error('Invalid or repeated native intent baseline');
+          if(message.consumerToken!==undefined&&(typeof message.consumerToken!=='string'||!message.consumerToken))throw Error('Invalid native consumer identity');
+          nativeConsumerToken=message.consumerToken??null;
+          // Recovery proof validation can fail before the route store exists.
+          // Retain the connection identity for the real queue completion receipt.
+          if(nativeConsumerToken&&typeof message.authorityEpoch==='string'&&message.authorityEpoch&&
+             Number.isSafeInteger(message.sequence)&&message.sequence>=0)
+            uninstalledNativeBaseline={authorityEpoch:message.authorityEpoch,sequence:message.sequence};
           if(message.pendingAnimalCropCohort!=null&&(message.worldBoundary!=null||recovery!==undefined))
             throw Error('Pending crop cohort requires a fresh draw baseline');
            const recoverySource=recovery?.version===2?
@@ -2854,8 +2864,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              recoveredCropWave:recoverySource?.cropWave?recoverySource:null,
              recoveredFlightHome:message.restoredFlight&&recovery?.kind===18?recovery.proof:null,
              initialSequence:message.sequence,initialTime:message.effectiveTime,routes:message.routes,restoredWallRepairs:message.restoredWallRepairs??[],pendingTaskRequests:message.pendingTaskRequests??[],pendingActionRequests:message.pendingActionRequests??[],pendingHomeRequests:message.pendingHomeRequests??[],pendingInitialIdleRequests:message.pendingInitialIdleRequests??[],pendingIdleStrollRequests:message.pendingIdleStrollRequests??[],pendingAnimalCrop:message.pendingAnimalCrop??null,pendingAnimalCropCohort:message.pendingAnimalCropCohort??null,pendingFarmArrivalRequests:message.pendingFarmArrivalRequests===undefined?[]:message.pendingFarmArrivalRequests,pendingDeliveryRestores:message.pendingDeliveryRestores===undefined?[]:message.pendingDeliveryRestores});
-           if(message.consumerToken!==undefined&&(typeof message.consumerToken!=='string'||!message.consumerToken))throw Error('Invalid native consumer identity');
-           nativeConsumerToken=message.consumerToken??null;
+           uninstalledNativeBaseline=null;
            nativeMutationOpportunityEnabled=message.mutationOpportunityVersion===1;
            if(message.clock)routeControl.acceptClock(message.clock,{baseline:true});
            if(message.worldBoundaryVersion!==undefined&&message.worldBoundaryVersion!==1)throw Error('Unsupported native world resource boundary');

@@ -436,6 +436,9 @@ for(const [profile,mode] of [['qualification','exact'],['qualification','fractio
     replacement=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeAnimalCropVersion:1}},
       {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
     if(mode==='foreign refuge'){
+      let releaseDrain,drainRequested=false,settled=false;
+      const completion=new Promise(resolve=>{releaseDrain=resolve;});
+      replacement.gpu.device.queue.onSubmittedWorkDone=()=>{drainRequested=true;return completion;};
       const accept=ports.port2.onmessage;
       ports.port2.onmessage=event=>{
         if(event.data.type!=='IntentBaseline')return accept(event);
@@ -443,12 +446,19 @@ for(const [profile,mode] of [['qualification','exact'],['qualification','fractio
         data.recoveredWorkerRoute.refuge.reference.worldBoundary.ticket++;
         accept({data});
       };
-      await assert.rejects(f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route),
-        /Native intent control closed: consumer-retired/);
-      await flush();
-      assert(replacement.errors.some(error=>/Crop recovery differs from the acquired refuge cut/.test(error.message)));
-      assert.equal(replacement.host.inspect().nativeRouteFrame,null);
-      assert.equal(f.snapshot().elapsed,at);
+      const attachment=f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+      attachment.finally(()=>{settled=true;}).catch(()=>{});
+      try{
+        for(let i=0;i<100&&!replacement.errors.length;i++)await new Promise(resolve=>setImmediate(resolve));
+        assert(replacement.errors.some(error=>/Crop recovery differs from the acquired refuge cut/.test(error.message)));
+        assert.equal(replacement.host.inspect().nativeRouteFrame,null);
+        assert.equal(f.snapshot().elapsed,at);
+        assert(drainRequested,'Rejected Draw must request actual GPU queue completion');
+        assert.equal(settled,false);
+        assert.equal(f.authority.nativeIntentProductionStatus().phase,'suspended');
+      }finally{releaseDrain();}
+      await assert.rejects(attachment,/Native intent control closed: consumer-retired/);
+      assert.equal(f.authority.nativeIntentProductionStatus().phase,'suspended');
       return;
     }
     const {recoveredWorkerRoute:q}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);

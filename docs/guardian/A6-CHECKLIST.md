@@ -2237,6 +2237,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   La recarga del archivo público en otra autoridad presentó ambas edades en
   cero, confirmó un único Home19, cuatro golpes al centro y el regreso a Idle.
   [Recibo y alcance](performance/native-desert-silent-home19-20261201.json).
+
+  En el control de refugio ajeno de Sabana, Draw rechazaba el reemplazo
+  antes de instalar el registro de rutas. La autoridad agotaba el plazo sin
+  recibir la retirada. Draw conserva ahora la identidad del canal mientras
+  valida la recuperación y acredita su retirada al completar la cola GPU.
+  El control retiene esa finalización y verifica que la autoridad sigue en
+  el mismo reloj, con la producción suspendida y sin un dibujo del sustituto.
+  Pasaron 244 pruebas de Sabana, autoridad, canal directo y transporte WebGPU.
+  [Regresión del refugio ajeno](../../tests/native-farm-raid-flight-savanna.test.js).
+
   En Gran Cañón 712, la pérdida de Draw durante el golpe al cultivo conserva
   Home18 y Strike27 en la misma época. El sustituto de NVIDIA presentó ambos
   cuerpos en su primer cuadro a t376,3018, con edades heredadas de 5,60 y
