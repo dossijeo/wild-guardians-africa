@@ -9,6 +9,7 @@ import {copyNativeIdleStrollStopReference} from '../src/world/native-idle-stroll
 import {copyNativeFarmArrivalStopReference} from '../src/world/native-farm-arrival-stop.js';
 import {nativeFarmArrivalStopSourceFixture} from './helpers/native-farm-arrival-stop-source.js';
 import {nativeIdleStrollSourceFixture} from './helpers/native-idle-stroll-source.js';
+import {nativeTaskConsequenceFixture} from './helpers/native-task-consequence.js';
 
 // Native source component only. Direct trusted ABI commits below are not GPU
 // receipts, production admission or acceptance of Game's shift-end transition.
@@ -27,8 +28,90 @@ async function fixture(threaded,run){let runtime,f;try{
  await run({...f,actor,execution,route:execution.nativeRoute});
  }finally{f?.close();await runtime?.dispose();}}
 
+async function carryFixture(threaded,run){
+ let runtime,f;
+ try{
+  if(threaded){
+   const {default:factory}=await import('../public/wild-engine/spatial-threaded.mjs');
+   runtime=await createThreadedSpatialWorld(factory,{wasmBinary:fs.readFileSync(new URL('../public/wild-engine/spatial-threaded.wasm',import.meta.url))});
+  }
+  f=nativeTaskConsequenceFixture({core:runtime?.core,admitPeer:false});
+  const proposal=f.prepare();
+  assert.equal(proposal.status,'proposed');
+  assert.equal(f.commitSourceOnly(proposal.proposal),1);
+  assert.equal(f.planner.commitNativeCausalClock().status,'committed');
+  f.advance(.05);
+  const carry=f.planner.nativeDeliveryExecution(f.actor);
+  assert(carry&&!carry.arrived);
+  await run(f,carry);
+ }finally{f?.close();await runtime?.dispose();}
+}
+
+function stageCarryStop(f,route,crate,event,capture=true){
+ const input=[...identity(route),...words(crate),...words(event)];
+ f.w.spatial_world_proposal_float_ptr(0);
+ const buffer=f.w.spatial_world_proposal_int_ptr(input.length);
+ new Int32Array(f.w.memory.buffer,buffer,input.length).set(input);
+ const stage=capture?f.w.spatial_world_proposal_stage_resources:f.w.spatial_world_proposal_stage;
+ return stage(25,1,0,input.length);
+}
+
 for(const threaded of [false,true]){
  const engine=threaded?'pthread':'standalone';
+ test(`${engine} qualified Carry stop transfers only its crate and raid event to Home`,async()=>carryFixture(threaded,(f,carry)=>{
+  const {w}=f,r=carry.nativeRoute,h=r.routeHandle,event=2**32+303,body=f.body(carry.bodyId);
+  const village=f.state.villages[0],goal=village.entry??village;
+  const request=(crate=carry.crateId,spawn=event,generation=h.generation+1)=>
+   w.nav_intent_stopped_delivery_flight_request(r.actorId,h.session,r.assignmentSequence,generation,crate,1,goal.x,goal.z,spawn);
+  assert.equal(stage(f,r),0,'plain Task stop must not consume Carry');
+  assert.equal(stageCarryStop(f,r,carry.crateId,event,false),-1);
+  assert.equal(stageCarryStop(f,r,carry.crateId+1,event),0);
+  assert.equal(stageCarryStop(f,r,carry.crateId,0),0);
+  assert.equal(request(),-2);
+  assert.equal(stageCarryStop(f,r,carry.crateId,event),1);
+  const cancelled=tuple(f);
+  assert.equal(w.nav_intent_barrier_proposal_cancel(...cancelled.slice(0,2)),1);
+  w.spatial_world_proposal_resource_release(...cancelled.slice(0,2));
+  assert.equal(request(),-2);
+  assert.deepEqual(f.planner.nativeDeliveryExecution(f.actor),carry);
+
+  assert.equal(stageCarryStop(f,r,carry.crateId,event),1);
+  const t=tuple(f),args=[...t.slice(0,2),r.actorId,h.slot,h.generation,r.assignmentSequence];
+  assert.equal(w.nav_task_route_stop_proposal_source_matches(...args),0);
+  assert.equal(w.nav_carry_flight_stop_proposal_source_matches(...args,carry.crateId,event),1);
+  assert.equal(w.nav_carry_flight_stop_proposal_source_matches(...args,carry.crateId,event-2**32),0);
+  assert.equal(w.nav_carry_flight_stop_proposal_source_matches(...args,carry.crateId+1,event),0);
+  assert.equal(w.spatial_world_proposal_commit(...t.slice(0,5)),-1);
+  assert.equal(w.spatial_world_proposal_stop_commit_bound(...t.slice(0,5),cancelled[1]),-9);
+  const frozen=effects(f,t).slice(8,26);
+  assert.equal(w.spatial_world_proposal_stop_commit_bound(...t.slice(0,5),t[1]),1);
+  assert.equal(f.planner.nativeDeliveryExecution(f.actor),null);
+  assert.equal(request(carry.crateId+1),-2);
+  assert.equal(request(carry.crateId,event-2**32),-2);
+  assert.equal(request(carry.crateId,event,h.generation),-2);
+  assert.equal(w.nav_intent_task_flight_request(r.actorId,h.session,r.assignmentSequence,h.generation+1,1,goal.x,goal.z,event,1),-2);
+  assert.equal(request(),1);
+  assert.equal(request(),1);
+  assert.deepEqual(f.body(carry.bodyId),body);
+  const home=f.planner.nativeHomeRequestReference(f.actor);
+  assert.equal(home.bodyId,carry.bodyId);
+  assert.equal(home.raidSpawnSequence,event);
+  assert.equal(home.requestedAt,t[3]);
+  assert.deepEqual(home.pose,{x:frozen[0],z:frozen[1],yaw:frozen[4],radius:body[3],
+   runPhase:frozen[9],walkPhase:frozen[10],carryPhase:frozen[11],runRemaining:frozen[14]});
+  assert.equal(f.planner.commitNativeCausalClock().status,'committed');
+  assert.equal(w.nav_intent_game_execution_state(),1);
+ }));
+ test(`${engine} a Carry flight stop cannot move to another cut after preparation`,async()=>carryFixture(threaded,(f,carry)=>{
+  assert.equal(stageCarryStop(f,carry.nativeRoute,carry.crateId,303),1);
+  const t=tuple(f);
+  f.advance(.05);
+  assert.equal(f.w.spatial_world_proposal_revalidate_stop(...t.slice(0,2)),-2);
+  assert.equal(f.w.nav_intent_barrier_proposal_ticket(),0);
+  assert(f.planner.nativeDeliveryExecution(f.actor));
+  assert.equal(f.planner.nativeSuspendedGateRoute(f.actor),null);
+ }));
+
  test(`${engine} typed Task stop refreshes the exact issued ticket and verifies its final held pose`,async()=>fixture(threaded,f=>{
   tick(f.state,.1,f.nav);
   const p=f.planner.prepareNativeTaskRouteStopProposal(f.actor);
@@ -216,6 +299,7 @@ for(const threaded of [false,true]){
   const body=f.body(1),peer=f.body(3);
   for(const route of [{...f.route,assignmentSequence:f.route.assignmentSequence+1},{...f.route,actorId:f.route.actorId+1},{...f.route,routeHandle:{...f.route.routeHandle,session:f.route.routeHandle.session+1}},{...f.route,routeHandle:{...f.route.routeHandle,generation:f.route.routeHandle.generation+1}}]){assert.equal(stage(f,route),0);assert.equal(f.w.nav_intent_barrier_proposal_ticket(),0);}
   for(const kind of [12,24])assert.equal(stage(f,f.route,kind),0);
+  assert.equal(stageCarryStop(f,f.route,1,303),0);
   assert.deepEqual(f.body(1),body);assert.deepEqual(f.body(3),peer);assert.deepEqual(f.planner.nativeTaskExecution(f.actor),f.execution);
  }));
  test(`${engine} rejects an unprepared stop receipt and cannot commit the same Task stop twice`,async()=>fixture(threaded,f=>{

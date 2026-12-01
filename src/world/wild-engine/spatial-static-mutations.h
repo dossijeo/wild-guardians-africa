@@ -47,6 +47,7 @@ bool spatialShieldPolygonAbsent(int polygon);
 bool spatialIntentCaptureShieldCropStop(const SpatialShieldCropStop&);
 int spatialIntentStageShieldCrop(const SpatialWorldProposalInput&,const SpatialStaticMutation*,const SpatialShieldCropRoute&);
 int spatialIntentTakeWorld(double,double,double,double,double,SpatialWorldProposalInput&,bool allowGate=false);
+constexpr int spatialCarryFlightStopMode=1;
 int spatialIntentRevalidateBarrierAddition(double,double,const SpatialStaticMutation*,int,std::array<double,8>&);
 int spatialIntentTakeBarrierAddition(double,double,double,double,double,double,SpatialWorldProposalInput&,std::array<double,5>&,bool allowGate=false);
 int spatialIntentGateEnclosureTravel(const std::array<double,7>&,const std::vector<float>&);

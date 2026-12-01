@@ -3168,7 +3168,8 @@ int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captur
     return -1;
 #endif
   }else if(kind==12||kind==24||kind==25){
-    if(mode||floatCount||intCount!=8)return -1;
+    const bool carryFlight=kind==25&&mode==spatialCarryFlightStopMode;
+    if((carryFlight?!captureResources:mode!=0)||floatCount||intCount!=(carryFlight?12:8))return -1;
     for(int i:{1,3,7})if(ids[i]<0||ids[i]>0x1fffff)return -1;
     if((!ids[0]&&!ids[1])||(!ids[2]&&!ids[3])||!ids[5]||(!ids[6]&&!ids[7]))return -1;
   }else if(kind==spatialVillageFoundationKind){

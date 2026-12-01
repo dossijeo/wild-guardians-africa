@@ -444,6 +444,7 @@ struct RouteSlot {
   bool resumable=false,suspended=false;
   double suspendedAt=0;
   bool stoppedTaskForHome=false,stoppedTaskReplanWaiting=false;
+  uint64_t stoppedDeliveryCrate=0,stoppedDeliveryRaid=0;
   // Cumulative distance, motion time, run/walk/carry phases and distances.
   // The suffix has local timing/distances; these offsets never advance at rest.
   std::array<double,7> motionOffset{};
@@ -973,9 +974,9 @@ static std::shared_ptr<const NativeWorkerPoseResourceRequest> captureHeldWorkerT
 }
 bool nativeHeldFarmArrivalBodyCurrent(const IntentState& s,const ActiveIntent& intent);
 static const RouteSlot* stoppedTaskHomeSource(const IntentState& s,const ActiveIntent& intent,
-    uint64_t assignment,uint32_t generation,SpatialBodyView& body){
+    uint64_t assignment,uint32_t generation,SpatialBodyView& body,bool delivery=false){
   if(!assignment||!generation||intent.assignmentSequence!=assignment||intent.generation!=generation||
-     intent.slot>=s.routeSlots.size()||!intent.requiresResources||intent.animal||intent.delivery||intent.retreat||
+     intent.slot>=s.routeSlots.size()||!intent.requiresResources||intent.animal||intent.delivery!=delivery||intent.retreat||
      intent.actionBinding||intent.restoredActionSource)return nullptr;
   const auto& route=s.routeSlots[intent.slot];
   if(!route.stoppedTaskForHome||!route.active||!route.suspended||!route.resumable||route.reserved||
@@ -1000,6 +1001,13 @@ static bool stoppedTaskHomeRequestCurrent(const IntentState& s,const ActiveInten
      request.idleStrollSourceSequence||request.farmArrivalSourceSequence||
      request.strollRequestSourceSequence||request.farmRequestSourceSequence||
      request.at<route->suspendedAt||request.sequence<=intent.assignmentSequence)return false;
+  if(route->stoppedDeliveryCrate){
+    const auto& carry=route->consequenceBinding;
+    if(!carry||carry->assignmentSequence!=request.stoppedTaskSourceSequence||
+       carry->actual.effect[3]!=double(route->stoppedDeliveryCrate)||
+       !request.raidSpawnSequence||request.raidSpawnSequence!=route->stoppedDeliveryRaid||
+       request.at!=route->suspendedAt)return false;
+  }
   const auto& pose=route->executionPose;
   return request.body==route->reservationBody&&request.profile==route->profile&&
     request.x==pose[0]&&request.z==pose[1]&&request.yaw==pose[4]&&request.runPhase==pose[9]&&
@@ -1282,6 +1290,7 @@ void releaseRoute(IntentState& s,ActiveIntent& intent){
       route.taskEndpointBlocker=0;
       route.taskGateWait.reset();
       route.suspended=route.resumable=false;route.motionOffset.fill(0);route.suspendedAt=0;route.stoppedTaskForHome=route.stoppedTaskReplanWaiting=false;
+      route.stoppedDeliveryCrate=route.stoppedDeliveryRaid=0;
       route.centerEncounter.reset();route.animalRouteBinding.reset();route.startBinding.reset();route.consequenceBinding.reset();route.homeBinding.reset();route.idleStrollBinding.reset();route.farmArrivalBinding.reset();route.active=route.pendingResources=false;route.points.clear();route.distances.clear();route.timingMode=0;
       route.holds.clear();route.waitGate=0;route.gateCandidate=route.workerDrySweep=route.workerWadingSweep=route.animalAttackSweep=false;route.departureTime=0;
       route.gateReservations.clear();route.gateAdmitted=false;
@@ -1837,21 +1846,36 @@ int spatialIntentBeginWorldPreview(){
 }
 void spatialIntentEndWorldPreview(){state().worldMutationPreview=false;}
 int spatialIntentStopWorkerRoute(const SpatialWorldProposalInput& input){
- if((input.kind!=12&&input.kind!=24&&input.kind!=25)||input.mode||!input.floats.empty()||input.integers.size()!=8)return -1;
+ const bool carryFlight=input.kind==25&&input.mode==spatialCarryFlightStopMode;
+ if((input.kind!=12&&input.kind!=24&&input.kind!=25)||(!carryFlight&&input.mode)||
+    !input.floats.empty()||input.integers.size()!=(carryFlight?12:8))return -1;
  const auto& ids=input.integers;
  for(int i:{1,3,7})if(ids[i]<0||ids[i]>0x1fffff)return -1;
  const auto id=[&](int offset){return uint64_t(uint32_t(ids[offset]))|(uint64_t(uint32_t(ids[offset+1]))<<32);};
  auto& s=state();const uint64_t session=id(0),actor=id(2),assignment=id(6);const uint32_t slot=uint32_t(ids[4]),generation=uint32_t(ids[5]);
  if(!session||!actor||!assignment||!generation)return -1;
+ uint64_t crate=0,event=0;
+ if(carryFlight){
+   for(int i:{9,11})if(ids[i]<0||ids[i]>0x1fffff)return -1;
+   crate=id(8);event=id(10);
+   if(!crate||!event||spatial_world_biome()!=1)return -1;
+ }
  if(session!=s.session)return 0;
  const auto found=s.activeIntents.find(actor);
- if(found==s.activeIntents.end()||(input.kind==24?!nativeFarmArrivalBodyCurrent(s,found->second):input.kind==12?!currentIdleStroll(double(actor)):!executedTaskRoute(s,actor))||found->second.assignmentSequence!=assignment||found->second.slot!=slot||found->second.generation!=generation||!routeCanSuspend(s,found->second))return 0;
+ if(found==s.activeIntents.end())return 0;
+ auto& intent=found->second;
+ if(intent.assignmentSequence!=assignment||intent.slot!=slot||intent.generation!=generation||!routeCanSuspend(s,intent))return 0;
+ const bool current=carryFlight?intent.carriedTarget==crate&&nativeDeliveryBodyCurrent(s,intent):
+   input.kind==24?nativeFarmArrivalBodyCurrent(s,intent):input.kind==12?bool(currentIdleStroll(double(actor))):bool(executedTaskRoute(s,actor));
+ if(!current)return 0;
  // The existing world preflight expands the same held-disc/gate stop closure.
  // Neither preview nor resource capture mutates this actor or its trajectory.
  if(s.worldMutationPreview){s.worldPreviewStoppedRoutes.insert(actor);s.worldPreviewRetainsRoutes=false;return 1;}
- if(!suspendRoute(s,found->second))return 0;
- s.routeSlots[found->second.slot].stoppedTaskForHome=input.kind==25;
- emitIntentChange(s,found->second);drainStoppedReservations(s);s.entityRevision++;return 1;
+ if(!suspendRoute(s,intent))return 0;
+ auto& route=s.routeSlots[intent.slot];
+ route.stoppedTaskForHome=input.kind==25;
+ route.stoppedDeliveryCrate=crate;route.stoppedDeliveryRaid=event;
+ emitIntentChange(s,intent);drainStoppedReservations(s);s.entityRevision++;return 1;
 }
 // Transient consequence rows on the existing proposal, never another world or
 // route store. Expand the same held-disc/gate closure using shared predicates.
@@ -1998,7 +2022,8 @@ static bool retainCompletedFarmStopMotorProjection(const IntentState& s,const st
 int spatialIntentRevalidateWorkerRouteStop(double session,double ticket,std::array<double,8>& translation){
   auto& s=state();auto& p=s.barrierProposal;
   if(!integer(session)||!integer(ticket)||!p.pending||(p.kind!=12&&p.kind!=24&&p.kind!=25)||!p.workerRouteStop||session!=double(p.session)||ticket!=double(p.ticket))return -1;
-  if(p.session!=s.session||p.facts!=s.sequence||p.intents!=s.intentSequence||p.gates!=s.gateRevision||p.world!=executionWorldStamp()){
+  if(p.session!=s.session||p.facts!=s.sequence||p.intents!=s.intentSequence||p.gates!=s.gateRevision||p.world!=executionWorldStamp()||
+     (p.kind==25&&p.worldInput.mode==spatialCarryFlightStopMode&&p.at!=s.effectiveTime)){
     clearWorldMutationProposal(p);return -2;
   }
   // Entity/body revisions advance on execution ticks. Reprove the current
@@ -2022,6 +2047,12 @@ int spatialIntentTakeWorkerRouteStop(double session,double ticket,double sequenc
   const auto& origin=*p.workerRouteStop;
   if(preparedTicket!=double(p.ticket)&&(preparedTicket!=double(origin.preparedTicket)||origin.translation[0]!=1||origin.translation[5]!=1))return -9;
   const std::array<double,5> proof{1,preparedTicket,preparedTicket==double(p.ticket)?p.at:origin.preparedAt,double(p.ticket),p.at};
+  if(p.kind==25&&p.worldInput.mode==spatialCarryFlightStopMode){
+    const int result=takeWorldMutationBoundary(session,ticket,sequence,time,clockSequence,25);
+    if(result!=1)return result;
+    auto& proposal=state().barrierProposal;
+    out=std::move(proposal.worldInput);clearWorldMutationProposal(proposal);receipt=proof;return 1;
+  }
   const int result=spatialIntentTakeWorld(session,ticket,sequence,time,clockSequence,out);if(result==1)receipt=proof;return result;
 }
 extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_idle_stroll_stop_proposal_translation_ptr(double session,double ticket){
@@ -2032,14 +2063,25 @@ extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_farm_arrival_stop_proposal_tra
   const auto& p=state().barrierProposal;return p.pending&&p.kind==24&&p.workerRouteStop&&session==double(p.session)&&ticket==double(p.ticket)&&p.workerRouteStop->translation[0]==1?p.workerRouteStop->translation.data():nullptr;
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_task_route_stop_proposal_version(){return 1;}
-extern "C" EMSCRIPTEN_KEEPALIVE int nav_task_route_stop_proposal_source_matches(double session,double ticket,double actor,double slot,double generation,double assignment){
+static const SpatialWorldProposalInput* workerRouteStopSource(double session,double ticket,double actor,double slot,double generation,double assignment,int mode){
   const auto& p=state().barrierProposal;
-  if(!p.pending||p.kind!=25||!p.workerRouteStop||session!=double(p.session)||ticket!=double(p.ticket))return 0;
+  if(!p.pending||p.kind!=25||!p.workerRouteStop||session!=double(p.session)||ticket!=double(p.ticket)||
+     p.worldInput.mode!=mode)return nullptr;
   const auto& ids=p.worldInput.integers;
-  if(ids.size()!=8)return 0;
+  if(ids.size()!=(mode==spatialCarryFlightStopMode?12:8))return nullptr;
   const auto id=[&](int offset){return uint64_t(uint32_t(ids[offset]))|(uint64_t(uint32_t(ids[offset+1]))<<32);};
   return session==double(id(0))&&actor==double(id(2))&&slot==double(uint32_t(ids[4]))&&
-         generation==double(uint32_t(ids[5]))&&assignment==double(id(6));
+         generation==double(uint32_t(ids[5]))&&assignment==double(id(6))?&p.worldInput:nullptr;
+}
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_task_route_stop_proposal_source_matches(double session,double ticket,double actor,double slot,double generation,double assignment){
+  return workerRouteStopSource(session,ticket,actor,slot,generation,assignment,0)!=nullptr;
+}
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_carry_flight_stop_proposal_source_matches(double session,double ticket,double actor,double slot,double generation,double assignment,double crate,double event){
+  const auto* input=workerRouteStopSource(session,ticket,actor,slot,generation,assignment,spatialCarryFlightStopMode);
+  if(!input)return 0;
+  const auto& ids=input->integers;
+  const auto id=[&](int offset){return uint64_t(uint32_t(ids[offset]))|(uint64_t(uint32_t(ids[offset+1]))<<32);};
+  return crate==double(id(8))&&event==double(id(10));
 }
 extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_task_route_stop_proposal_translation_ptr(double session,double ticket){
   const auto& p=state().barrierProposal;return p.pending&&p.kind==25&&p.workerRouteStop&&session==double(p.session)&&ticket==double(p.ticket)&&p.workerRouteStop->translation[0]==1?p.workerRouteStop->translation.data():nullptr;
@@ -2047,6 +2089,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_task_route_stop_proposal_trans
 
 int spatialIntentTakeWorld(double session,double ticket,double sequence,double time,double clockSequence,SpatialWorldProposalInput& out,bool allowGate){
   if(state().barrierProposal.centerCollapse)return -1;
+  const auto& input=state().barrierProposal.worldInput;
+  if(input.kind==25&&input.mode==spatialCarryFlightStopMode)return -1;
   const auto& draft=state().barrierProposal.barrierAddition;if(draft&&!draft->gate.empty()&&!allowGate)return -1;
   const int result=takeWorldMutationBoundary(session,ticket,sequence,time,clockSequence,2);if(result!=1)return result;
   auto& p=state().barrierProposal;out=std::move(p.worldInput);clearWorldMutationProposal(p);return 1;

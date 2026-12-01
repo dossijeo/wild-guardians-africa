@@ -280,9 +280,9 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_completed_task_home_request(double actor,dou
   return requestCompletedTaskHome(actor,session,assignment,generation,village,homeX,homeZ,0);
 }
 
-// Transfer the live Task claim after the prepared stop has retained its body.
+// Both sources retain the physical owner from their prepared Stop25.
 static int requestStoppedTaskHome(double actor,double session,double assignment,
-    double generation,double village,double homeX,double homeZ,uint64_t raidSpawnSequence){
+    double generation,double village,double homeX,double homeZ,uint64_t raidSpawnSequence,uint64_t carriedTarget=0){
   auto& s=state();
   if(!integer(actor)||session!=double(s.session)||!integer(assignment)||!integer(generation)||
      generation>double(UINT32_MAX)||!integer(village)||!coordinate(homeX)||!coordinate(homeZ))return -1;
@@ -292,16 +292,27 @@ static int requestStoppedTaskHome(double actor,double session,double assignment,
   if(intent.homeRequest){
     const auto& request=*intent.homeRequest;
     if(request.stoppedTaskSourceSequence!=uint64_t(assignment)||
-       request.stoppedTaskSourceGeneration!=uint32_t(generation)||request.raidSpawnSequence!=raidSpawnSequence||!nativeHomeRequestBodyCurrent(s,intent))return -2;
+       request.stoppedTaskSourceGeneration!=uint32_t(generation)||request.raidSpawnSequence!=raidSpawnSequence||
+       !nativeHomeRequestBodyCurrent(s,intent)||s.routeSlots[intent.slot].stoppedDeliveryCrate!=carriedTarget)return -2;
     return request.village==uint64_t(village)&&request.homeX==homeX&&request.homeZ==homeZ?1:-3;
   }
   if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
-  if(intent.home||intent.state!=PlanningState::WaitingBlocked||!intent.task||!intent.target||!intent.lease)return -2;
+  if(intent.home||intent.state!=PlanningState::WaitingBlocked||!intent.target)return -2;
   SpatialBodyView body;
-  const auto* route=stoppedTaskHomeSource(s,intent,uint64_t(assignment),uint32_t(generation),body);
+  const auto* route=stoppedTaskHomeSource(s,intent,uint64_t(assignment),uint32_t(generation),body,carriedTarget!=0);
+  if(!route||route->stoppedDeliveryCrate!=carriedTarget)return -2;
   const auto task=s.tasks.find(intent.task);
   const auto worker=s.workers.find(intent.actor);
-  if(!route||task==s.tasks.end()||task->second.assigned!=intent.actor||
+  if(carriedTarget){
+    const auto& carry=route->consequenceBinding;
+    const auto cargo=s.targets.find(carriedTarget),center=s.targets.find(intent.target);
+    if(intent.task||intent.lease||!raidSpawnSequence||route->stoppedDeliveryRaid!=raidSpawnSequence||
+       intent.carriedTarget!=carriedTarget||!carry||carry->assignmentSequence!=uint64_t(assignment)||
+       carry->actual.effect[3]!=double(carriedTarget)||carry->actual.effect[4]!=double(intent.target)||
+       route->suspendedAt!=s.effectiveTime||worker->second.center!=intent.target||cargo==s.targets.end()||
+       cargo->second.kind!=0||cargo->second.active||cargo->second.x!=body.x||cargo->second.z!=body.z||
+       center==s.targets.end()||center->second.kind!=4||!center->second.active||center->second.status!=0)return -2;
+  }else if(!intent.task||!intent.lease||task==s.tasks.end()||task->second.assigned!=intent.actor||
      task->second.target!=intent.target||task->second.center!=worker->second.center)return -2;
   const auto& pose=route->executionPose;
   auto request=std::make_shared<NativeHomeResourceRequest>();
@@ -317,7 +328,9 @@ static int requestStoppedTaskHome(double actor,double session,double assignment,
   if(taskOwners!=s.byTask.end()){taskOwners->second.erase(intent.actor);if(taskOwners->second.empty())s.byTask.erase(taskOwners);}
   const auto targetOwners=s.byTarget.find(intent.target);
   if(targetOwners!=s.byTarget.end()){targetOwners->second.erase(intent.actor);if(targetOwners->second.empty())s.byTarget.erase(targetOwners);}
-  task->second.assigned=0;
+  if(carriedTarget){
+    intent.delivery=false;intent.carriedTarget=0;intent.restoredDelivery.reset();
+  }else task->second.assigned=0;
   worker->second.eligible=false;
   intent.task=0;intent.target=0;intent.lease=false;intent.home=true;
   intent.state=PlanningState::AwaitingResources;intent.approachKnown=true;
@@ -330,6 +343,11 @@ static int requestStoppedTaskHome(double actor,double session,double assignment,
 EMSCRIPTEN_KEEPALIVE int nav_intent_stopped_task_home_request(double actor,double session,double assignment,
     double generation,double village,double homeX,double homeZ){
   return requestStoppedTaskHome(actor,session,assignment,generation,village,homeX,homeZ,0);
+}
+EMSCRIPTEN_KEEPALIVE int nav_intent_stopped_delivery_flight_request(double actor,double session,double assignment,
+    double generation,double crate,double village,double homeX,double homeZ,double event){
+  if(spatial_world_biome()!=1||!integer(event)||!integer(crate))return -1;
+  return requestStoppedTaskHome(actor,session,assignment,generation,village,homeX,homeZ,uint64_t(event),uint64_t(crate));
 }
 // A restored waiting assignment never acquired a route in this session. Its
 // bound, unreserved disc can declare Home without an invented Stop25.
@@ -373,8 +391,8 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_restored_waiting_task_home(double actor,doub
 EMSCRIPTEN_KEEPALIVE int nav_intent_task_flight_request(double actor,double session,double assignment,
     double generation,double village,double homeX,double homeZ,double event,int stopped){
   if(!integer(event)||spatial_world_biome()!=1||(stopped!=0&&stopped!=1))return -1;
-  const auto request=stopped?requestStoppedTaskHome:requestCompletedTaskHome;
-  return request(actor,session,assignment,generation,village,homeX,homeZ,uint64_t(event));
+  if(stopped)return requestStoppedTaskHome(actor,session,assignment,generation,village,homeX,homeZ,uint64_t(event));
+  return requestCompletedTaskHome(actor,session,assignment,generation,village,homeX,homeZ,uint64_t(event));
 }
 // A committed Repair action owns a stationary body, independently of the
 // proposed wall restoration. A pending kind2 may be retired only by its owner.

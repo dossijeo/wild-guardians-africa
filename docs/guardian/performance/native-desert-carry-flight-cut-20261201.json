@@ -92,6 +92,31 @@
       "early.json": "b905d13d1abd27f808a48ddeacdd7a14ff3e8c65d671589167e32590b03f6c8e"
     }
   },
+  "canonicalNativeHandoff": {
+    "scope": "Native Stop25 source and Home request. The authority still needs to bind the normal RaidSpawned and CrateDropped publication to the prepared Draw packet.",
+    "stage": "Kind25 mode1 requires resource capture and the acquired Carry route identity plus the exact crate and raid event. Existing mode0 remains the Task source. The two sources reject each other.",
+    "commit": "Only the bound stop entry point can consume mode1. Its stage cannot be translated to a different effective time. The stopped route retains the crate and event separately from the route identity.",
+    "home": "Only that stopped delivery can establish Home. The test checks cancellation, mismatched crate and event including a high 32-bit event word, generic commit, foreign prepared ticket, same-request repetition and preservation of body and phases.",
+    "abi": {
+      "additions": ["nav_carry_flight_stop_proposal_source_matches", "nav_intent_stopped_delivery_flight_request"],
+      "previousStandaloneExportsAndImportsPreserved": true,
+      "previousPthreadPublicFunctionsPreserved": true,
+      "standaloneExports": 953,
+      "pthreadPublicFunctions": 959
+    },
+    "binarySha256": {
+      "src/world/wild-engine/spatial-savanna.wasm": "9765da3061747013893288b44d663b3c1c3a8ec66004cc47bf8036ae32909346",
+      "public/wild-engine/spatial-threaded.wasm": "752bd2768cfe33b591dd2d3d9d18e0845463ae2e1da84ba96f73e46e1d6b2f02",
+      "public/wild-engine/spatial-threaded.mjs": "e20a20cedbdcf8467f785a97d9dc79d400ff0ac3fef977bf79475fe523e91a4a"
+    },
+    "checks": ["Native route stop suite on standalone and pthread", "The directed Desert probes acquire Home at both gate cuts using canonical standalone", "The early-crate negative remains rejected with canonical standalone"],
+    "desertProbeSha256": {
+      ".cache/carry-flight-handoff/product/loader.mjs": "619cadedaaee1f0f2aff16b6e3ac1f5b0019a690b1aa6433c0f75f397fae68ac",
+      ".cache/carry-flight-handoff/product/desert-0.json": "fe0e56d2c260c22cd5c0e347b46d06d4cd123b4b2ab3e2ed7e32dbc05a487efc",
+      ".cache/carry-flight-handoff/product/desert-1.json": "8586f1b60b9b0a3100b498aa4f12e214016693a66c1f70374ce5a07c5feef096",
+      ".cache/carry-flight-handoff/product/drop-early.json": "24cbe01f48bc04e75f2bc0a660bdb54ff60968c497d56cd6e9787f7c3c66ef87"
+    }
+  },
   "acceptanceRemaining": "Coordinate the exact Carry16 retirement, dropped crate and affected gate resources with the existing publication boundary. Then verify one drop, no delivery credit, Home18 on the same actor and body, Home19, raid continuation and drain. Test both a moving and a settled gate with retained or cancelled READY before physical acceptance.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
