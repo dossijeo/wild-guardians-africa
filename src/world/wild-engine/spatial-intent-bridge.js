@@ -20,7 +20,7 @@ import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBi
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
 import {farmStopCutFromNative,savedRaidFlightHomeGateIds} from '../../simulation/native-raid-flight-checkpoint.js';
-import {captureRestoredWallRepairs} from '../restored-wall-repair-reference.js';
+import {captureRestoredWallRepairs,recoveredWallRepairDeclaration,recoveredWallRepairProjectionMatches} from '../restored-wall-repair-reference.js';
 import {copyNativeBarrierAdditions,copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionAttestation,copyNativeBarrierAdditionResources,nativeBarrierAdditionSuccessor} from '../native-barrier-addition.js';
 import {copyNativeIdleStrollFailedRestReference} from '../native-idle-stroll-failed-rest-reference.js';
 import {copyNativeIdleStrollRequestReference,copyNativeIdleStrollDeclarationReference,sameNativeIdleStrollRequestReference} from '../native-idle-stroll-request-reference.js';
@@ -878,7 +878,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const count=wasm.nav_intent_control_snapshot();
     if(count<0)throw Error('Native intent control baseline is incoherent');
     const data=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_intent_control_snapshot_ptr(),count*6));
-    let recoveredCycle=false,recoveredHeldFarms=0;
+    let recoveredCycle=false,recoveredHeldFarms=0,wallRepairs=restoredWallRepairs;
     const recoveredInitialActors=new Set();
     const strolls=nativeIdleStrollBindings(),farmCount=wasm.nav_farm_arrival_route_binding_actors?.()??0,
       homes=nativeHomeRouteBindings();
@@ -886,7 +886,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const nativeStartedRoutes=activeActors.map(nativeTaskStartBinding).filter(Boolean);
     const nativeConsequences=activeActors.map(nativeTaskConsequenceBinding).filter(Boolean);
     if(recoveredWorkerRoute?.version===2){
-      const {members,refuge:arrival,ruin,pendingRuin,ruinMotors,gateMotion,encounter,ordinaryWorkers,pendingFlight,pendingWorkers,guardianFall,cropWave}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
+      const {members,refuge:arrival,ruin,pendingRuin,ruinMotors,gateMotion,encounter,ordinaryWorkers,pendingFlight,pendingWorkers,guardianFall,cropWave,repairedWall}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
       if(cropWave){
         const live=nativeCropWaveRecoveryCut();
         if(!live||live.at!==cropWave.at||live.raidId!==cropWave.raidId||strolls.length||farmCount||homes.length||
@@ -942,6 +942,15 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
            !members.every(({kind,proof})=>byKind[kind].some(binding=>nativeWorkerRouteRecoveryProfile(kind).sameAttestation(binding,proof))))
           throw Error('Held worker routes changed before bootstrap');
         recoveredHeldFarms=heldFarms.length;
+        if(repairedWall){
+          const id=repairedWall.reference.entityId,wall=owningState.structures.find(item=>item.id===id);
+          const installed=session.wallBarrierIds(id);
+          if(owningState.elapsed!==repairedWall.at||installed.length!==1||installed[0]!==repairedWall.barrier.nativeIds[0]||
+             !recoveredWallRepairProjectionMatches(wall,repairedWall))throw Error('Acquired Repair changed before bootstrap');
+          const declaration=recoveredWallRepairDeclaration(repairedWall);
+          wallRepairs=restoredWallRepairs.filter(item=>item.reference.entityId!==id);
+          if(declaration)wallRepairs.push(declaration);
+        }
         for(const binding of initialBodies)recoveredInitialActors.add(binding.reference.actorId);
       }else{
         const single=encounter?nativeEncounterFallRecovery(encounter.version===2?'center':'retreat'):
@@ -1056,7 +1065,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       raidSpawnSequence:raidFlight.event}:null;
     return {...(recoveredWorkerRoute?{recoveredWorkerRoute}:{}),...(pendingAnimalCrop?{pendingAnimalCrop}:{}),...(pendingAnimalCropCohort?{pendingAnimalCropCohort}:{}),
       ...(pendingDeliveryRestores.length?{pendingDeliveryRestores}:{}),
-      ...(restoredRefugeReturn?{restoredRefugeReturn}:{}),...(restoredFlight?{restoredFlight}:{}),type:'IntentBaseline',protocolVersion:2,authorityEpoch:epoch(),...(restoredWallRepairs.length?{restoredWallRepairs}:{}),worldBoundary:nativeWorldBoundary(),...(clock?{clock}:{}),
+      ...(restoredRefugeReturn?{restoredRefugeReturn}:{}),...(restoredFlight?{restoredFlight}:{}),type:'IntentBaseline',protocolVersion:2,authorityEpoch:epoch(),...(wallRepairs.length?{restoredWallRepairs:wallRepairs}:{}),worldBoundary:nativeWorldBoundary(),...(clock?{clock}:{}),
       sequence:wasm.nav_intent_transition_sequence(),effectiveTime:wasm.nav_intent_effective_time(),...(pendingTaskRequests.length?{pendingTaskRequests}:{}),...(pendingActionRequests.length?{pendingActionRequests}:{}),...(pendingHomeRequests.length?{pendingHomeRequests}:{}),...(pendingInitialIdleRequests.length?{pendingInitialIdleRequests}:{}),...(pendingIdleStrollRequests.length?{pendingIdleStrollRequests}:{}),...(pendingFarmArrivalRequests.length?{pendingFarmArrivalRequests}:{}),...(nativeInitialIdleBodies.length?{nativeInitialIdleBodies}:{}),...(baselineCycles.length?{nativeIdleCycles:baselineCycles}:{}),...(pendingIdleCycleRequests.length?{pendingIdleCycleRequests}:{}),...(nativeStartedRoutes.length?{nativeStartedRoutes}:{}),...(nativeActions.length?{nativeActions}:{}),...(nativeConsequences.length?{nativeConsequences}:{}),...(nativeSettlements.length?{nativeSettlements}:{}),...(nativeHomes.length?{nativeHomes}:{}),
       routes:Array.from({length:count},(_,index)=>{
         const at=index*6;

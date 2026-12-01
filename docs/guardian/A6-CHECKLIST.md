@@ -2008,8 +2008,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Con Stop24 ya adquirido y la pared pendiente, NVIDIA presentó ambos
   cuerpos y confirmó el picking antes de reanudar. La reparación se aplicó
   antes de que Farm retomara la marcha, con un solo Stop24 y un solo cobro.
-  La pérdida después de adquirir la pared sigue abierta.
   [Recibo](performance/native-desert-stopped-farm-repair-terminal-loss-20261201.json).
+  Con la pared ya adquirida y el corredor nuevo de Farm pendiente, NVIDIA
+  presentó los dos cuerpos y la edad de la animación de la pared. El corredor
+  se adquirió con un nuevo ticket sobre el mismo cuerpo. Queda el corte tras
+  adquirir ese corredor mientras la pared sigue animándose.
+  [Recibo](performance/native-desert-farm-after-repair-terminal-loss-20261201.json).
   En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,

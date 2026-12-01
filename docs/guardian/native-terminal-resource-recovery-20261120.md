@@ -298,7 +298,13 @@ En Edge con NVIDIA Turing, el cuadro 1 del sustituto presentó ambos cuerpos a l
 
 Pasaron 364 de 366 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. Los dos fallos se reproducen también en la preimagen. El arnés de Stop24 con Task14 pendiente pide terreno durante el avance y carece del preparador de esos recursos.
 
-A6-07 sigue abierto para la pérdida después del GO de adición. El siguiente control de CPU llega a 100 HP y saldo 99.990 con Farm aún detenido, pero cerrar el preparador mientras espera el corredor nuevo todavía interrumpe el relevo.
+## Reemplazo tras adquirir la pared y antes de reanudar Farm
+
+En el siguiente corte de Desierto, el polígono ya se había instalado y la pared estaba a 100 HP, con el saldo a 99.990. El preparador perdió la primera solicitud de continuación de Farm. Ahora se cancela ese ticket y se acredita el polígono adquirido, el débito, la Action15 terminada y la pose detenida por Stop24. Mientras la animación de la pared sigue en curso, los fences exigen el reloj de esa misma curva en el cuadro presentado. El control de CPU cubre también la pérdida después de que termine la animación.
+
+En Edge con NVIDIA Turing, el cuadro 1 del sustituto presentó los dos cuerpos y la curva de la pared a los 11,55 s, con una edad de 0,05 s desde el origen. Picking reconoció a ambos trabajadores antes de reanudar. Se conservó el ticket 16 de la pared y se canceló el 17 de la continuación. Farm adquirió el ticket 23 sobre el cuerpo 2, desde la pose retenida. El obstáculo y el único cobro de 10 monedas se conservaron y Draw drenó. Pasaron 405 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. [Recibo](performance/native-desert-farm-after-repair-terminal-loss-20261201.json).
+
+A6-07 sigue abierto. Después del GO de la continuación de Farm, un control de CPU todavía logra acreditar el envío del sustituto mientras la pared sigue animándose aunque falte su reloj. En ese corte el preparador ya espera el Idle20 del reparador.
 
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 

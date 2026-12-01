@@ -26,6 +26,7 @@ import {copyNativeTaskSettlementAttestation,copyNativeTaskSettlementResources,sa
 import {sameNativeTaskStartReference} from './native-task-start-reference.js';
 import {copyNativeRouteReference,sameNativeRouteReference} from './native-route-reference.js';
 import {copyPendingWorkerRecovery} from './native-pending-worker-recovery.js';
+import {copyRecoveredWallRepair} from './restored-wall-repair-reference.js';
 
 export function woundedHomeEndpoint(binding,at){
  const {reference,gateIds}=binding??{},request=reference?.sourceRequest;
@@ -567,6 +568,8 @@ export function matchesRecoveredCropWaveFinishedBodies(rows,expected){
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
+ if(value.repairedWall!==undefined&&['pendingWorkers','gateMotion','cropWave','guardianFall','pendingFlight','ruin','pendingRuin','encounter','refuge']
+   .some(key=>value[key]!==undefined))throw Error('Acquired Repair recovery requires its civil cohort');
  if(value.pendingWorkers!==undefined){
    if(value.version!==2||!Array.isArray(value.members)||
       Object.keys(value).some(key=>!['version','holdId','consumerToken','members','pendingWorkers','publicationSequence','worldBoundary','terrainManifest'].includes(key)))
@@ -672,12 +675,18 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  if(!ordinaryWorkers&&(value.members.length!==2||value.members[0]?.kind!==18||![26,27].includes(value.members[1]?.kind)))
    throw Error('Invalid mixed recovery membership');
  const members=value.members.map(({kind,proof})=>({kind,proof:nativeWorkerRouteRecoveryProfile(kind).copyAttestation(proof)}));
+ const repairedWall=value.repairedWall===undefined?null:copyRecoveredWallRepair(value.repairedWall,world);
  const refuge=value.refuge===undefined?null:copyNativeHomeArrivalAttestation(value.refuge);
  if(refuge&&!matchesNativeOrdinaryRefugeContinuation(world,refuge,members[0].proof))
    throw Error('Civil recovery differs from the acquired refuge cut');
  let idleCyclePhases=[];
  if(ordinaryWorkers){
    if(members.some(({kind,proof})=>kind===24&&!proof.held))throw Error('Grouped Stop24 requires a held Farm arrival');
+   if(repairedWall&&(!members.some(({kind,proof})=>kind===24&&proof.held.executedThrough===repairedWall.at)||
+     !members.some(({kind,proof})=>kind===15&&proof.reference.request.actionKind==='repair'&&
+       'structure-'+proof.reference.request.targetId===repairedWall.reference.entityId&&
+       proof.reference.endTime<=repairedWall.reference.at&&proof.actionSequence<=repairedWall.barrier.reference.sourceControlSequence)))
+     throw Error('Acquired Repair recovery lost its completed action or held Farm');
    const inherited=members.filter(({kind,proof})=>kind===21&&proof.reference.sourceCycleSequence!==0);
    if(value.idleCyclePhases!==undefined){
      if(!Array.isArray(value.idleCyclePhases)||value.idleCyclePhases.length!==inherited.length)
@@ -710,8 +719,10 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
     new Set(refs.map((ref,i)=>members[i].kind===15?ref.request.bodyId:ref.bodyId)).size!==members.length||
     new Set(members.map(({proof})=>nativeRecoverySequence(proof))).size!==members.length||
     !members.every(({proof})=>nativeRecoveryCovers(world,proof.reference.worldBoundary))||
-    !refuge&&members.filter(({proof})=>sameNativeWorldBoundary(world,proof.reference.worldBoundary)).length!==1)
+    !refuge&&members.filter(({proof})=>sameNativeWorldBoundary(world,proof.reference.worldBoundary)).length!==Number(!repairedWall)||
+    repairedWall&&!ordinaryWorkers)
    throw Error(members.length===2?'Mixed recovery requires two current assignments at one world cut':
      'Recovery requires distinct current assignments at one world cut');
- return ordinaryWorkers?{members,ordinaryWorkers:true,...(refuge?{refuge}:{}),...(idleCyclePhases.length?{idleCyclePhases}:{})}:{members};
+ return ordinaryWorkers?{members,ordinaryWorkers:true,...(refuge?{refuge}:{}),...(repairedWall?{repairedWall}:{}),
+   ...(idleCyclePhases.length?{idleCyclePhases}:{})}:{members};
 }

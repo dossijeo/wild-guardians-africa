@@ -1,0 +1,218 @@
+{
+  "baseline": "1707f1bfae66fd761cd23f259aa7eaad6428446b",
+  "scope": "One repairer and one affected civil Farm arrival in Desert. QA retains the first Farm continuation before READY after the wall addition has been acquired and submitted, then explicitly destroys Draw. The physical run cuts inside the wall morph. No raid or gate exercises in this run.",
+  "deterministic": {
+    "bothRetirementOrders": true,
+    "bothWorkersRequired": true,
+    "unsubmittedReplacementRejected": true,
+    "expiredMorphNeedsNoClock": true,
+    "wallClockRequiredAtBothFences": true,
+    "alteredPoseRejected": true,
+    "baselineFailure": "Native resource preparer closed",
+    "baselineTapSha256": "bfd1acf53edd886b35e66f15d4a703904bc5f0c0349d2541b8b30f15e50a3da2"
+  },
+  "nvidia": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "wall": "structure-749",
+    "abandoned": {
+      "ticket": 17,
+      "at": 11.549999999999967,
+      "minPublication": 91
+    },
+    "retiredFloor": 93,
+    "heldAt": 11.549999999999967,
+    "firstReplacementFrame": 1,
+    "action": {
+      "ticket": 10,
+      "bodyId": 1,
+      "actor": "worker-900011",
+      "age": 0,
+      "sampledFrame": 1
+    },
+    "stoppedFarm": {
+      "ticket": 13,
+      "bodyId": 2,
+      "actor": "worker-900012",
+      "projection": {
+        "age": 1.2999999523162842,
+        "x": -14,
+        "z": 10.395999908447266,
+        "yaw": 3.1415927410125732,
+        "phase": 1.2999999523162842,
+        "runPhase": 23.25,
+        "walkPhase": 9.074999809265137,
+        "carryPhase": 9.5,
+        "arrived": 0
+      },
+      "retiredHandle": {
+        "authorityEpoch": "d35271c9-45f9-4202-adfb-2fd2704c8ed8/1",
+        "session": 1,
+        "slot": 0,
+        "generation": 2
+      },
+      "resumeGeneration": 3,
+      "stopCount": 1
+    },
+    "wallRestored": {
+      "nativeId": 115,
+      "ticket": 16,
+      "origin": 11.499999999999968,
+      "heldAt": 11.549999999999967,
+      "age": 0.04999999701976776,
+      "obstacleCount": 115,
+      "priorFrame": 108
+    },
+    "continuation": {
+      "ticket": 23,
+      "at": 11.89999999999996,
+      "bodyId": 2,
+      "sourceHeld": {
+        "kind": "native-farm-arrival-held-source",
+        "version": 1,
+        "sourceSequence": 6,
+        "resumeHandle": {
+          "authorityEpoch": "d35271c9-45f9-4202-adfb-2fd2704c8ed8/1",
+          "session": 1,
+          "slot": 0,
+          "generation": 3
+        },
+        "suspendedAt": 11.299999999999972,
+        "pose": {
+          "x": -14,
+          "z": 10.396000000000031,
+          "yaw": 3.141592653589793,
+          "radius": 0.28,
+          "runPhase": 23.25,
+          "walkPhase": 9.074999999999958,
+          "carryPhase": 9.5,
+          "runRemaining": 40
+        }
+      }
+    },
+    "repair": {
+      "id": "event-29210",
+      "type": "RepairApplied",
+      "workerId": "worker-900011",
+      "targetId": "structure-749",
+      "repair": {
+        "taskId": "task-1000000",
+        "paymentId": "repair:task-1000000",
+        "paidCoins": 10,
+        "previousHp": 0,
+        "previousStatus": "ruined",
+        "restoredHp": 100,
+        "maxHp": 100
+      },
+      "presentation": {
+        "elapsed": 11.499999999999968,
+        "x": -12.553333282470703,
+        "z": 8.199999809265137,
+        "yaw": -1.5707965799827845,
+        "structure": {
+          "x": -14,
+          "z": 8.2
+        }
+      },
+      "simulationTime": 11.499999999999968
+    },
+    "wallHp": 100,
+    "balance": {
+      "n": "99990",
+      "d": "1"
+    },
+    "idleTicket": 19,
+    "drainCount": 1,
+    "pageErrors": [],
+    "httpErrors": [],
+    "consoleDiagnostics": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+      }
+    ]
+  },
+  "nextCut": {
+    "cut": {
+      "elapsed": 10.89999999999998,
+      "workers": [
+        [
+          "worker-900011",
+          "native-action"
+        ],
+        [
+          "worker-900012",
+          "native-farm-arrival"
+        ]
+      ],
+      "wall": {
+        "from": 0,
+        "to": 1,
+        "at": 10.839999999999982
+      },
+      "barrierTicket": 15,
+      "pendingTicket": 18
+    },
+    "route": {
+      "version": 2,
+      "members": [
+        {
+          "kind": 15,
+          "actorId": 900011
+        },
+        {
+          "kind": 23,
+          "actorId": 900012
+        }
+      ]
+    },
+    "submitted": {
+      "world": {
+        "version": 1,
+        "authorityEpoch": "c54a8f30-3dc2-45cd-9222-9dde13b272b6/1",
+        "nativeSession": 1,
+        "ticket": 17,
+        "effectiveTime": 10.879999999999981
+      },
+      "frame": 1,
+      "boundClocks": [
+        [
+          "nativeAction"
+        ],
+        [
+          "nativeFarmArrival"
+        ]
+      ],
+      "missingWallClockAccepted": true
+    },
+    "faults": [],
+    "sha256": "a2c33a5f4bbe4618b1d344e8da1c513e0a3f4c2b987524b30129d99cd46b9205"
+  },
+  "regression": {
+    "passed": 405,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "9b0f44e444f5617a684e14fa66a0c99a136d1405108929096d1924cc48234f7d"
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 61,
+    "sha256": "d5471d52ab5dc1109cdb263884eef833c88f8eec8c40741473e94765e0055d31"
+  },
+  "evidence": {
+    "raw": "native-desert-farm-after-repair-terminal-loss-20261201-extended.json",
+    "rawSha256": "279277caca16c8147294feaa73cf0dbbbc7c3809936165207e990eae6fbd8a10",
+    "harnessSha256": "68ef0e9e00eca5761e4e5b5d779e2d604325debe4cee5ff39145a67c9d327fdf",
+    "archiveSha256": "45a2c560db92a111ac4b0133041f40457c07b4caa70f6aca6f473a853cb8cfa8"
+  }
+}

@@ -267,7 +267,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   return execution?.arrived&&actorId==='animal-'+execution.actorId?execution.binding.reference.requestSequence:null;
  }
  function protectedCivilSuccessorSource(kind,actorId){
-  return ['initial-idle-body','idle-cycle','idle-stroll','stationary-task','task-consequence','ruined-wall-repair'].includes(kind)?
+  return ['initial-idle-body','idle-cycle','idle-stroll','stationary-task','task-consequence','ruined-wall-repair','farm-arrival-continuation'].includes(kind)?
    recoverableCivilSuccessorSource(actorId,kind):null;
  }
  function protectedTaskStartSource(kind,actorId){
