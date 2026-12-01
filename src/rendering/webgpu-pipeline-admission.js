@@ -27,7 +27,7 @@ function sceneInputs(scene,camera,renderer,values){
  if(scene.overrideMaterial)materialInputs(scene.overrideMaterial,values);
  scene.traverseVisible?.(node=>{if(node.isLight&&node.layers.test(camera.layers))values.push(node,node.castShadow,node.layers.mask,node.shadow?.map??null);});
 }
-function pipelineInputs(object,target,camera,renderer,include=[],attachedRootParent=undefined,scene=null,batchRoots=null){
+function pipelineInputs(object,target,camera,renderer,include=[],attachedRootParent=undefined,scene=null,batchRoots=null,hidden=null){
  const included=new Set(include);
  const values=renderPassInputs(target,camera,renderer);
  function attributeLayout(attribute){
@@ -37,7 +37,7 @@ function pipelineInputs(object,target,camera,renderer,include=[],attachedRootPar
   values.push(attribute,attribute?.array?.constructor,attribute?.itemSize,attribute?.normalized,attribute?.gpuType,attribute?.offset,attribute?.data?.stride,attribute?.isInstancedBufferAttribute,attribute?.data?.isInstancedInterleavedBuffer,attribute?.meshPerAttribute,attribute?.data?.meshPerAttribute);
  }
  function nodeInputs(node,root,parent){
-  values.push(node,node===root&&parent!==undefined?parent:node.parent,included.has(node)?true:node.visible,node.layers.mask,node.castShadow,node.receiveShadow);
+  values.push(node,node===root&&parent!==undefined?parent:node.parent,hidden?.has(node)?false:included.has(node)?true:node.visible,node.layers.mask,node.castShadow,node.receiveShadow);
   if(!(node.isMesh||node.isLine||node.isPoints))return;
   const geometry=node.geometry,materials=Array.isArray(node.material)?node.material:[node.material];
   values.push(geometry,node.isInstancedMesh,node.isSkinnedMesh,node.skeleton?.bones?.length,materials.length);
@@ -155,10 +155,10 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
   const worldPass=item.target===undefined&&item.passCamera===camera&&item.targetScene===scene;
   for(;;){
    const revision=auxiliaryRevision;
-   const result=await execute(item.object,item.signal,item.version,item.include,item.target,item.shadowPass,item.passCamera,item.targetScene,null,item.requireShadowTarget,item.materialAlternatives,item.batchRoots);
+   const result=await execute(item.object,item.signal,item.version,item.include,item.target,item.shadowPass,item.passCamera,item.targetScene,null,item.requireShadowTarget,item.materialAlternatives,item.batchRoots,item.hideOnPublish);
    if(result?.shadowTarget||!worldPass)return result;
    const passes=[result],targets=[...auxiliaryTargets.keys()];
-   for(const target of targets){if(revision!==auxiliaryRevision)break;passes.push(await execute(item.object,item.signal,item.version,item.include,target,false,camera,scene,()=>revision===auxiliaryRevision,false,item.materialAlternatives,item.batchRoots));}
+   for(const target of targets){if(revision!==auxiliaryRevision)break;passes.push(await execute(item.object,item.signal,item.version,item.include,target,false,camera,scene,()=>revision===auxiliaryRevision,false,item.materialAlternatives,item.batchRoots,item.hideOnPublish));}
    if(revision===auxiliaryRevision&&passes.length===targets.length+1&&passes.every(pass=>pass?.valid?.()))return {valid:()=>revision===auxiliaryRevision&&passes.every(pass=>pass.valid()),validAfterAttach:options=>revision===auxiliaryRevision&&passes.every(pass=>pass.validAfterAttach?.(options)),
     ...(item.batchRoots?{validDetached:()=>revision===auxiliaryRevision&&passes.every(pass=>pass.validDetached())}:{})};
   }
@@ -221,14 +221,22 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
   targetWaiters.add(waiter);notifyShadowTargets();
   try{await waitForCompilation(pending,signal);}finally{targetWaiters.delete(waiter);}
  }
- async function execute(object,signal,version,include,requestedTarget,shadowPass,passCamera,targetScene,isCurrent=null,requireShadowTarget=false,alternatives=[],batchRoots=null){
+ async function execute(object,signal,version,include,requestedTarget,shadowPass,passCamera,targetScene,isCurrent=null,requireShadowTarget=false,alternatives=[],batchRoots=null,hideOnPublish=[]){
   // Included alternatives may be nested below hidden groups. The render
   // list needs the complete path, not just the requested leaf, to be visible
   // during synchronous compilation setup. Never touch a reparented object.
   if(signal?.aborted)throw new DOMException('Pipeline admission cancelled','AbortError');
   const rootsAt=parent=>batchRoots.every(root=>root.parent===parent);
   const assertBatch=()=>{if(batchRoots&&!rootsAt(object))throw Object.assign(Error('Detached admission roots changed'),{code:'admission-stale'});};
-  const readInputs=(target,parent=undefined)=>pipelineInputs(object,target,passCamera,renderer,include,parent,targetScene,batchRoots);
+  const hidden=hideOnPublish.length?new Set(hideOnPublish):null;
+  const readInputs=(target,parent=undefined,published=false)=>pipelineInputs(object,target,passCamera,renderer,include,parent,targetScene,batchRoots,published?hidden:null);
+  const withHiddenSource=compile=>{
+   if(!hidden)return compile();
+   const visibility=hideOnPublish.map(node=>node.visible);
+   for(const node of hideOnPublish)node.visible=false;
+   try{return compile();}finally{hideOnPublish.forEach((node,index)=>{node.visible=visibility[index];});}
+  };
+  const retry=()=>execute(object,signal,version,include,requestedTarget,shadowPass,passCamera,targetScene,isCurrent,requireShadowTarget,alternatives,batchRoots,hideOnPublish);
   assertBatch();
   const paths=new Set();for(const node of include){let parent=node;while(parent&&parent!==object){paths.add(parent);parent=parent.parent;}if(parent!==object)throw TypeError('Admission visibility changed ownership');}
   try{
@@ -245,7 +253,7 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
      // for that same target, and restore state before the draw loop resumes.
      target=currentTarget();
      baseInputs=readInputs(target);
-     withMaterialAlternatives(alternatives,()=>{inputs=readInputs(target);
+     withMaterialAlternatives(alternatives,()=>{inputs=readInputs(target,undefined,true);
      if(requestedTarget!==undefined)renderer.setMRT?.(null);
      if(target)renderer.setRenderTarget(target);
      // Three r180 updates shadow nodes during compileAsync. Prevent that
@@ -253,7 +261,7 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
      // the shader graph; restore all flags before the next visible frame.
      for(const light of lights.keys()){const shadow=light.shadow;shadows.push([shadow,shadow.autoUpdate,shadow.needsUpdate]);shadow.autoUpdate=false;shadow.needsUpdate=false;}
      object.traverse(node=>{if(node.isMesh||node.isLine||node.isPoints){culling.push([node,node.frustumCulled]);node.frustumCulled=false;}});
-     for(const [node] of included)node.visible=true;object.visible=true;pending=sharedSceneLighting?compileWithAdmissionSceneLighting(renderer,object,passCamera,targetScene,()=>renderer.compileAsync(object,passCamera,targetScene)):renderer.compileAsync(object,passCamera,targetScene);});
+     for(const [node] of included)node.visible=true;object.visible=true;pending=withHiddenSource(()=>sharedSceneLighting?compileWithAdmissionSceneLighting(renderer,object,passCamera,targetScene,()=>renderer.compileAsync(object,passCamera,targetScene)):renderer.compileAsync(object,passCamera,targetScene));});
     }finally{
      object.visible=visible;
      for(const [node,value] of included)node.visible=value;
@@ -270,7 +278,7 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
     if(closed||version!==generation)throw Error('Pipeline admission cancelled');
     // A light may have been added or removed while the driver compiled. The
     // completed pipeline describes the old scene and cannot admit the object.
-    if(lightsChanged()||(!sameInputs(baseInputs,readInputs(currentTarget()))||!withMaterialAlternatives(alternatives,()=>sameInputs(inputs,readInputs(currentTarget())))))return execute(object,signal,version,include,requestedTarget,shadowPass,passCamera,targetScene,isCurrent,requireShadowTarget,alternatives,batchRoots);
+    if(lightsChanged()||(!sameInputs(baseInputs,readInputs(currentTarget()))||!withMaterialAlternatives(alternatives,()=>sameInputs(inputs,readInputs(currentTarget(),undefined,true)))))return retry();
     const shadowTargets=[];
     if(shadowPass){
      let castsShadow=false;object.traverse(node=>{if((node.isMesh||node.isLine||node.isPoints)&&node.castShadow)castsShadow=true;});
@@ -279,7 +287,7 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
        if(!light.castShadow||!light.visible)continue;
        if(!light.shadow.map){if(requireShadowTarget)throw Object.assign(Error('Required shadow target is not available after preparation'),{code:'shadow-target-unavailable'});return {shadowTarget:waitForShadowTarget(light,signal,lightVersion)};}
        if(closed||version!==generation)throw Error('Pipeline admission cancelled');
-       if(lightsChanged())return execute(object,signal,version,include,requestedTarget,shadowPass,passCamera,targetScene,isCurrent,requireShadowTarget,alternatives,batchRoots);
+       if(lightsChanged())return retry();
        if(!light.castShadow||!light.visible)continue;
        // The owner may change this selection while a previous pass compiles.
        const target=light.shadow.map,visible=object.visible,shadowIncluded=[...paths].map(node=>[node,node.visible]),culling=[],shadows=[];let shadowPending;
@@ -291,7 +299,7 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
         // RenderObjects also keys shadow bindings by the scene/camera lights
         // node. Compile against the same node as ShadowNode.renderShadow.
         const compileShadow=()=>renderer.compileShadowAsync(object,targetScene,passCamera,light);
-        shadowPending=withMaterialAlternatives(alternatives,()=>compileWithAdmissionSceneLighting(renderer,object,light.shadow.camera,targetScene,compileShadow));
+        shadowPending=withMaterialAlternatives(alternatives,()=>withHiddenSource(()=>compileWithAdmissionSceneLighting(renderer,object,light.shadow.camera,targetScene,compileShadow)));
        }finally{
         object.visible=visible;for(const [node,value] of shadowIncluded)node.visible=value;for(const [node,value] of culling)node.frustumCulled=value;
         for(const [shadow,autoUpdate,needsUpdate] of shadows){shadow.autoUpdate=autoUpdate;shadow.needsUpdate=needsUpdate;}
@@ -301,19 +309,20 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
        if(signal?.aborted)throw new DOMException('Pipeline admission cancelled','AbortError');
        if(renderer._isDeviceLost===true)throw Error('WebGPU device lost during shadow admission');
        if(closed||version!==generation)throw Error('Pipeline admission cancelled');
-       if(lightsChanged()||target!==light.shadow.map||!sameInputs(baseInputs,readInputs(currentTarget()))||!withMaterialAlternatives(alternatives,()=>sameInputs(inputs,readInputs(currentTarget()))))return execute(object,signal,version,include,requestedTarget,shadowPass,passCamera,targetScene,isCurrent,requireShadowTarget,alternatives,batchRoots);
+       if(lightsChanged()||target!==light.shadow.map||!sameInputs(baseInputs,readInputs(currentTarget()))||!withMaterialAlternatives(alternatives,()=>sameInputs(inputs,readInputs(currentTarget(),undefined,true))))return retry();
       }
      }
     }
-    // Only the expected scene attachment may change after preparation.
-    // Descendant ownership, geometry, materials and pass state remain strict.
+    // Publication may attach the root and apply the exact admitted material
+    // and mesh selection. The remaining pipeline inputs still have to match.
     const originalParent=baseInputs[renderPassInputs(target,passCamera,renderer).length+1];
     const valid=(attachedRootParent=undefined,materialsPublished=false)=>{
      if(closed||lostError||renderer._initialized===false||renderer._isDeviceLost===true||version!==generation||signal?.aborted||isCurrent&&!isCurrent()||lightsChanged()||shadowTargets.some(([light,map])=>light.shadow.map!==map))return false;
      // An explicit atomic publisher may install only this exact compiled set.
      // Compare the complete prepared inputs, never waive geometry/pass checks.
-     if(materialsPublished)return alternatives.length>0&&alternatives.every(item=>item.mesh.material===item.material)&&sameInputs(inputs,readInputs(currentTarget(),attachedRootParent));
-     return sameInputs(baseInputs,readInputs(currentTarget(),attachedRootParent))&&withMaterialAlternatives(alternatives,()=>sameInputs(inputs,readInputs(currentTarget(),attachedRootParent)));
+     if(materialsPublished)return alternatives.length>0&&alternatives.every(item=>item.mesh.material===item.material)&&
+      hideOnPublish.every(node=>node.visible===false)&&sameInputs(inputs,readInputs(currentTarget(),attachedRootParent,true));
+     return sameInputs(baseInputs,readInputs(currentTarget(),attachedRootParent))&&withMaterialAlternatives(alternatives,()=>sameInputs(inputs,readInputs(currentTarget(),attachedRootParent,true)));
     };
     if(batchRoots)return {valid:()=>rootsAt(object)&&valid(),validDetached:()=>rootsAt(null)&&valid(),
      validAfterAttach:()=>rootsAt(targetScene)&&valid()};
@@ -378,20 +387,24 @@ export function createWebGpuPipelineAdmission({renderer,scene,camera,onFatal=()=
    if(signal?.aborted)return Promise.reject(new DOMException('Pipeline admission cancelled','AbortError'));
    return new Promise((resolve,reject)=>enqueue({backgroundNode,expectedNode:scene.backgroundNode,expectedBackground:scene.background,signal,version:generation,publish,resolve,reject,onAbort:null}));
   },
-  prepare(object,{signal,include=[],target=undefined,shadowPass=includeShadowPass,passCamera=camera,targetScene=scene,publish=null,returnTicket=false,requireShadowTarget=false,materialAlternatives=[],priority='normal',[detachedBatch]:batchRoots=null}={}){
+  prepare(object,{signal,include=[],hideOnPublish=[],target=undefined,shadowPass=includeShadowPass,passCamera=camera,targetScene=scene,publish=null,returnTicket=false,requireShadowTarget=false,materialAlternatives=[],priority='normal',[detachedBatch]:batchRoots=null}={}){
    if(closed)return Promise.reject(Error('Pipeline admission closed'));
    if(!object?.isObject3D)return Promise.reject(TypeError('Invalid admission object'));
    if(!passCamera?.isCamera||!targetScene?.isObject3D)return Promise.reject(TypeError('Invalid admission pass context'));
    if(target!==undefined&&(!target?.isRenderTarget||typeof renderer.setRenderTarget!=='function'||typeof renderer.getRenderTarget!=='function')||typeof shadowPass!=='boolean'||shadowPass&&typeof renderer.compileShadowAsync!=='function')return Promise.reject(TypeError('Invalid admission target or shadow pass'));
    if(!Array.isArray(include)||include.some(node=>{if(!node?.isObject3D)return true;if(node===object)return false;for(let parent=node.parent;parent;parent=parent.parent)if(parent===object)return false;return true;}))return Promise.reject(TypeError('Invalid admission visibility'));
    if(!Array.isArray(materialAlternatives)||materialAlternatives.some(item=>{if(!item?.mesh?.isMesh||!item.material||!item.mesh.material||Array.isArray(item.material)!==Array.isArray(item.mesh.material)||(Array.isArray(item.material)?item.material.some(value=>!value?.isMaterial):!item.material.isMaterial)||Array.isArray(item.material)&&item.material.length!==item.mesh.material.length)return true;for(let parent=item.mesh;parent;parent=parent.parent)if(parent===object)return false;return true;})||new Set(materialAlternatives.map(item=>item.mesh)).size!==materialAlternatives.length)return Promise.reject(TypeError('Invalid admission material alternatives'));
+   if(!Array.isArray(hideOnPublish)||hideOnPublish.length&&(!returnTicket||!materialAlternatives.length||
+      new Set(hideOnPublish).size!==hideOnPublish.length||hideOnPublish.some(node=>!node?.isMesh||node===object||node.children.length||
+       include.includes(node)||materialAlternatives.some(item=>item.mesh===node)||object.getObjectById(node.id)!==node)))
+    return Promise.reject(TypeError('Invalid admission outgoing meshes'));
    if(signal!==undefined&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))return Promise.reject(TypeError('Invalid admission signal'));
    if(publish!==null&&typeof publish!=='function'||typeof returnTicket!=='boolean'||typeof requireShadowTarget!=='boolean'||publish!==null&&returnTicket||!['normal','visible'].includes(priority))return Promise.reject(TypeError('Invalid admission publication'));
    if(signal?.aborted)return Promise.reject(new DOMException('Pipeline admission cancelled','AbortError'));
    // Admission is the structural mutation boundary, including newly added
    // fields that were not present when an earlier key recipe was captured.
    if(renderer._wgMaterialKeys){const materials=new Set();object.traverse(node=>{for(const material of Array.isArray(node.material)?node.material:[node.material])if(material)materials.add(material);});for(const item of materialAlternatives)for(const material of Array.isArray(item.material)?item.material:[item.material])materials.add(material);for(const material of materials)renderer._wgMaterialKeys.invalidate(material);}
-   return new Promise((resolve,reject)=>enqueue({object,signal,include:[...new Set(include)],target,shadowPass,passCamera,targetScene,publish,returnTicket,requireShadowTarget,priority,batchRoots,materialAlternatives:materialAlternatives.map(item=>({mesh:item.mesh,material:item.material,original:item.mesh.material,root:object})),version:generation,resolve,reject,onAbort:null}));
+   return new Promise((resolve,reject)=>enqueue({object,signal,include:[...new Set(include)],hideOnPublish:[...hideOnPublish],target,shadowPass,passCamera,targetScene,publish,returnTicket,requireShadowTarget,priority,batchRoots,materialAlternatives:materialAlternatives.map(item=>({mesh:item.mesh,material:item.material,original:item.mesh.material,root:object})),version:generation,resolve,reject,onAbort:null}));
   },
   prepareAndPublish(object,options,publish){return this.prepare(object,{...options,publish});},
   prepareTicket(object,options){return this.prepare(object,{...options,returnTicket:true});},

@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {nativeTaskConsequenceGraphicsFixture,nativeWorkerGraphicsFixture} from './helpers/native-task-consequence-graphics.js';
 import {nativeTaskConsequenceFixture} from './helpers/native-task-consequence.js';
 import {createNativeAdmissionVertical} from './helpers/native-admission-vertical.js';
-import {Group} from 'three';
+import {Group,PerspectiveCamera} from 'three';
 import {createWebGpuCrateRoster} from '../src/rendering/webgpu-crate-roster.js';
 import {createChunkPublicationCoordinator} from '../src/rendering/webgpu-chunk-publication.js';
+import {createWebGpuPipelineAdmission} from '../src/rendering/webgpu-pipeline-admission.js';
 import {dropCarriedCrate,projectNativeHarvestConsequence} from '../src/simulation/game.js';
 
 test('a fresh Carry consumer prepares and picks the attached crate on the acquired corridor',async()=>{
@@ -79,10 +80,9 @@ test('the prepared Carry flight replaces the nine attached crate pieces with one
  const crateRoster=createWebGpuCrateRoster({scene:f.scene,state:f.state,residency:f.residency,assetBank:{
   async acquireCrate(){return {model:new Group(),release(){}};}
  }});
- const coordinator=createChunkPublicationCoordinator({admission:{
-  prepareManyAndPublish(){throw Error('Use the native Stop25 batch');},
-  async prepareTicket(){return {valid:()=>true};}
- }});
+ const admission=createWebGpuPipelineAdmission({scene:f.scene,camera:new PerspectiveCamera(),
+  renderer:{backend:{isWebGPUBackend:true},compileAsync:async()=>{}}});
+ const coordinator=createChunkPublicationCoordinator({admission});
  let batch,submittedPose=null;
  try{
   const carry=await f.roster.prepareNativeTaskConsequenceProposal(f.support,{getPickTime:f.getPickTime});
@@ -151,7 +151,7 @@ test('the prepared Carry flight replaces the nine attached crate pieces with one
   assert.equal(loose.object.parent,f.scene);
   assert.equal(crateRoster.status().count,1);
   assert.deepEqual(f.errors,[]);
- }finally{batch?.abort();coordinator.dispose();crateRoster.dispose();f.close();}
+ }finally{batch?.abort();coordinator.dispose();admission.dispose();crateRoster.dispose();f.close();}
 });
 
 test('only a prepared Carry leaves its compiled materials resident while a fresh binding is admitted',async()=>{

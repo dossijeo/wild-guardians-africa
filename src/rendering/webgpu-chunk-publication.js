@@ -69,7 +69,9 @@ export function createChunkPublicationCoordinator({admission,onError=()=>{},boot
     batchTicket=await admission.prepareDetachedWorldTicket(requests.map(({object})=>object),{signal:controller.signal,requireShadowTarget});
    }else for(const {part,object} of requests){
     if(!active||controller.signal.aborted)throw new DOMException('Chunk batch cancelled','AbortError');
-    tickets.push(await admission.prepareTicket(object,{signal:controller.signal,priority:'visible',include:part.include??[],...(part.materialAlternatives?{materialAlternatives:part.materialAlternatives}:{}),...(requireShadowTarget?{requireShadowTarget:true}:{})}));
+    tickets.push(await admission.prepareTicket(object,{signal:controller.signal,priority:'visible',include:part.include??[],
+     ...(part.hideOnPublish?{hideOnPublish:part.hideOnPublish}:{}),...(part.materialAlternatives?{materialAlternatives:part.materialAlternatives}:{}),
+     ...(requireShadowTarget?{requireShadowTarget:true}:{})}));
    }
    const ticketsValid=(afterAttach=false)=>batchTicket?
     (afterAttach?batchTicket.validAfterAttach():batchTicket.valid()):tickets.every((ticket,index)=>afterAttach?

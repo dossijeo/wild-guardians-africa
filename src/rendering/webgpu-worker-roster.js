@@ -1042,10 +1042,14 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
      variant=entry.actor.prepareNativeMotionVariant(phases,{clipBakes,clip:carrying?'Carry_Crate':carryDrop||entry.actor.isBakedIdle?.()?'Idle':null});binding=previous.binding.prepareReplacement({motion,getPickTime:pickTime,materialAlternatives:variant.materialAlternatives,replicaSources:variant.replicaSources,meshes:variant.materialAlternatives.map(item=>item.mesh)});
      candidate={...previous,motion,variant,binding,support:foot,...(template?{nativeStopped:selector}:{}),...(carryDrop?{crateId:null}:{}),suspended:reference,start:reference.suspendedAt,end:Number.MAX_SAFE_INTEGER,preparedIdle:!carrying,gateParticipants:[]};
     }catch(error){binding?.dispose();variant?.dispose();motion.dispose();throw error;}
-    const alternatives=binding.materialAlternatives(),valid=()=>active&&ownerCurrent()&&entry.nativeState===(attached?candidate:previous)&&(activated||capturing||previous.motion.valid())&&(attached?variant.current()&&binding.current():variant.valid()&&(capturing||binding.canActivate()));
+    const alternatives=binding.materialAlternatives(),incoming=alternatives.map(item=>item.mesh);
+    const hideOnPublish=carryDrop?previous.variant.materialAlternatives.map(item=>item.mesh)
+      .filter(mesh=>mesh.visible&&!incoming.includes(mesh)):null;
+    const valid=()=>active&&ownerCurrent()&&entry.nativeState===(attached?candidate:previous)&&(activated||capturing||previous.motion.valid())&&(attached?variant.current()&&binding.current():variant.valid()&&(capturing||binding.canActivate()));
     const check=()=>{if(!valid())throw Error('Native stopped worker presentation became stale');};
     function rollback(){if(!attached)return;binding.rollbackActivation();variant.rollbackActivation();entry.nativeState=previous;entry.motion=previous.motion;entry.motionBinding=previous.binding;attached=false;}
-    const part={object:entry.actor.root,signal:entry.controller.signal,include:alternatives.map(item=>item.mesh),materialAlternatives:alternatives,valid,nativeBodyTerrainSupport:{entity,support:foot,reference:foot.reference},eventRoots:()=>[entry.actor.root],presentation:()=>({show:[],hide:[]}),
+    const part={object:entry.actor.root,signal:entry.controller.signal,include:incoming,materialAlternatives:alternatives,
+     ...(hideOnPublish?{hideOnPublish}:{}),valid,nativeBodyTerrainSupport:{entity,support:foot,reference:foot.reference},eventRoots:()=>[entry.actor.root],presentation:()=>({show:[],hide:[]}),
      capturePresentation(record){
       capturing=true;
       try{

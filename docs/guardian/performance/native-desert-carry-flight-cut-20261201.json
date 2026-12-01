@@ -155,6 +155,12 @@
       "sha256": "9a36e951b7885d0c3976681dee163a70f83f999fa4b7db7a616888f7005853cd"
     }
   },
+  "pipelineAdoption": {
+    "nvidiaBefore": {"file": "D:/wild-guardians-qa/native-desert-carry-flight-south-20261201-b-extended.json", "sha256": "fe4907bdfbb95f6a34fd862ba18e905e9711e84107f7d14fd22f15cfa8d1bff2", "preparedTicket": 3, "committedTicket": 4, "firstSubmit": 78, "time": 14.8},
+    "cause": "The Host submitted the Stop25 packet, but the batch then failed its post-attach ticket check. The original worker's four Carry meshes and nine carried-crate meshes were visible in the ticket input and hidden by the incoming Idle variant.",
+    "change": "Prepare color, shadow and auxiliary passes with the exact outgoing Carry meshes hidden. After each synchronous compile setup restore the live graph. The acquired ticket requires those same meshes to be hidden after attach and still checks all material, geometry, scene and unrelated visibility inputs.",
+    "cpu": "The original Carry scene and loose crate reproduce the stale ticket with production pipeline admission and a double for the renderer. The same test now adopts and preserves the loose crate. Color, shadow and auxiliary tests also reject a source mesh that remains visible or an unrelated changed mesh. Rendering admission selection 141/141."
+  },
   "acceptanceRemaining": "The north entry still rejects its center Route26 in native timing. Verify the complete WorldSurface packet and separated south entry on physical WebGPU, including the first Draw with the loose crate, Home19, raid continuation and drain. Device-loss recovery during the retained Carry cut remains open.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},

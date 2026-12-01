@@ -57,6 +57,39 @@ for(const sharedSceneLighting of [false,true])for(const outcome of ['resolve','r
  }finally{finish?.();admission.dispose();object.geometry.dispose();object.material.dispose();light.shadow.map.dispose();}
 });
 
+test('a ticket validates the exact outgoing meshes across color, shadow and auxiliary passes',async()=>{
+ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),light=new THREE.DirectionalLight();
+ const root=new THREE.Group(),source=new THREE.Mesh(),incoming=new THREE.Mesh(),other=new THREE.Mesh();
+ const material=new THREE.MeshBasicMaterial(),shadowMap=new THREE.RenderTarget(4,4),auxiliary=new THREE.RenderTarget(4,4);
+ root.add(source,incoming,other);scene.add(root,light);
+ incoming.visible=false;source.castShadow=incoming.castShadow=true;light.castShadow=true;light.shadow.map=shadowMap;
+ let target=null;const passes=[];
+ function check(label){
+  passes.push(label);assert(!source.visible);assert(incoming.visible);assert.equal(incoming.material,material);
+ }
+ const admission=createWebGpuPipelineAdmission({scene,camera,shadowLights:[light],includeShadowPass:true,
+  renderer:{backend:{isWebGPUBackend:true},getRenderTarget:()=>target,setRenderTarget:value=>{target=value;},
+   async compileAsync(){check(target===auxiliary?'auxiliary':'color');},async compileShadowAsync(){check('shadow');}}});
+ const unregister=admission.registerAuxiliaryTarget(auxiliary);
+ try{
+  const options={include:[incoming],hideOnPublish:[source],materialAlternatives:[{mesh:incoming,material}]};
+  await assert.rejects(admission.prepareTicket(root,{...options,hideOnPublish:[incoming]}),/Invalid admission outgoing meshes/);
+  const ticket=await admission.prepareTicket(root,options);
+  assert.deepEqual(passes,['color','shadow','auxiliary']);
+  assert(source.visible&&!incoming.visible&&ticket.valid());
+  source.visible=false;
+  assert.equal(ticket.valid(),false);
+  source.visible=true;
+  incoming.visible=true;incoming.material=material;
+  const published={materialsPublished:true};
+  assert.equal(ticket.validAfterAttach(published),false);
+  source.visible=false;
+  assert(ticket.validAfterAttach(published));
+  other.visible=false;
+  assert.equal(ticket.validAfterAttach(published),false);
+ }finally{unregister();admission.dispose();shadowMap.dispose();auxiliary.dispose();material.dispose();}
+});
+
 test('stable key admission invalidates object materials and supports the independent sky transaction',async()=>{
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),material=new THREE.MeshBasicMaterial(),mesh=new THREE.Mesh(new THREE.BoxGeometry(),material),invalidated=[];
  const renderer={backend:{isWebGPUBackend:true},_wgMaterialKeys:{invalidate:m=>invalidated.push(m)},compileAsync:async()=>{}},admission=createWebGpuPipelineAdmission({renderer,scene,camera});
