@@ -177,9 +177,9 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    if(dispatchTicket!==undefined&&(!result.authorityRecovery||!validAuthorityDispatchTicket(dispatchTicket)))
     throw Error('Invalid authority dispatch ticket');
    if(result.authorityRecovery!==undefined){
-    if(command.kind!=='advance'||result.unchanged===true)throw Error('Unexpected paused authority recovery receipt');
+    if(command.kind!=='advance'||result.unchanged===true)throw Error('Unexpected authority recovery receipt');
     const recovery=dispatchTicket===undefined?result.authorityRecovery:{...result.authorityRecovery,ticket:dispatchTicket};
-    meta.authorityRecovery=validateAuthorityRecoveryPublication(recovery,publication);
+    meta.authorityRecovery=validateAuthorityRecoveryPublication(recovery,publication,{allowLiveSnapshot:true});
     publication=copyPublication(publication,{omit:['authorityRecovery','hostedDispatchTicket']});
    }
    const accepted=publication.unchanged===true?receiver.acceptUnchanged(publication,meta):receiver.accept(publication,meta);if(!accepted.accepted)throw Error('Confirmed scene publication rejected: '+accepted.reason);

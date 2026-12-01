@@ -3,14 +3,17 @@ import {validAuthorityDispatchTicket} from './authority-dispatch-fence.js';
 // This receipt accompanies the confirmed publication on the way to Window.
 // The capture has its own sequence. Later receipts can reference that capture
 // only after the authority has compared the state at both boundaries.
-export function validateAuthorityRecoveryPublication(value,publication){
- const {base,checkpoint,ticket}=value??{};
+export function validateAuthorityRecoveryPublication(value,publication,{allowLiveSnapshot=false}={}){
+ const {base,checkpoint,ticket,running}=value??{};
+ const descriptor=checkpoint&&Object.getOwnPropertyDescriptor(checkpoint,'snapshot');
+ const snapshotPresent=typeof descriptor?.value==='string'||typeof descriptor?.get==='function';
  if(!Number.isSafeInteger(base)||base<1||base>publication.sequence||
-    !Array.isArray(publication.pauses)||!publication.pauses.includes('menu')||
+    !Array.isArray(publication.pauses)||(running===true?publication.pauses.length!==0||base!==publication.sequence:
+      running!==undefined||!publication.pauses.includes('menu'))||
     (base===publication.sequence)!==(checkpoint!==undefined)||
     ticket!==undefined&&!validAuthorityDispatchTicket(ticket)||
-    checkpoint!==undefined&&(typeof checkpoint?.snapshot!=='string'||
-     !checkpoint.nativeAuthorityCheckpoint||typeof checkpoint.nativeAuthorityCheckpoint!=='object'||
+    checkpoint!==undefined&&(!snapshotPresent&&!(running&&allowLiveSnapshot&&descriptor===undefined)||
+     !checkpoint?.nativeAuthorityCheckpoint||typeof checkpoint.nativeAuthorityCheckpoint!=='object'||
      !Array.isArray(checkpoint.raidWaitBindings)))
    throw Error('Invalid authority recovery receipt');
  return value;

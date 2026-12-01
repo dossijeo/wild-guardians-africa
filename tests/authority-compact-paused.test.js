@@ -73,3 +73,26 @@ test('paused recovery reuses a complete cut and refreshes it after a navigation 
   assert.equal(advance().authorityRecovery,undefined);
  }finally{authority.dispose();opening.session.dispose();}
 });
+
+test('ordinary advances carry an exact recoverable cut using their published Game state',async()=>{
+ const slotId='running-restart',opening=await createSpatialCampaignOpening({seed:712,biome:'sabana',culture:'suajili',slotId});
+ const authority=createSimulationAuthority(module,serialize(opening.state),[...opening.loaded.keys()],{
+  runningAuthorityRecovery:true,prepareTransportSnapshots:true});
+ let sequence=0;
+ const execute=command=>authority.execute({...command,sequence:++sequence});
+ const advance=()=>execute({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+ const prepare=packet=>prepareWorkerCheckpoint(packet,{slotId,policy:{nativeAuthority:true,physics:false},savedAt:1});
+ try{
+  execute({kind:'snapshot'});
+  const first=advance(),next=advance();
+  assert(next.elapsed>first.elapsed);
+  const recovery=next.authorityRecovery;
+  assert.equal(recovery.base,next.sequence);
+  assert.equal(recovery.running,true);
+  assert.equal(recovery.checkpoint.snapshot,undefined);
+  const restored=prepare({...recovery.checkpoint,sequence:next.sequence,saveAvailable:true,snapshot:next.snapshot});
+  const explicit=prepare(execute({kind:'snapshot',nativeAuthorityCheckpoint:true}));
+  assert.equal(restored.elapsed,next.elapsed);
+  assert.deepEqual(restored.state,explicit.state);
+ }finally{authority.dispose();opening.session.dispose();}
+});

@@ -58,7 +58,7 @@ export function createHostPublicationQueue({session,send,diagnostics=false,foldV
  const quietKeys=new Set(['kind','session','sequence','value','stepsExecuted','residency','physicsPose','physicsPoses','physicsOwnerSummary','elapsed','pauses','events','presentationJournal','presentationJournalVersion','presentationWorkerHeadings','raidWaitBindings','saveAvailable','snapshot','terrainChanged','motionTrace','motionInvalidation','presentationPaths','hudProjection','tutorialGuideRevision','tutorialUpdate','farVisualRevision','authorityRecovery']);
  const backgroundKeys=new Set(['kind','session','sequence','value','unchanged','slotId','stateSequence','elapsed','pauses','events','residency','saveAvailable','terrainChanged','tutorialGuideRevision','tutorialUpdate','farVisualRevision']);
  const foldViewKeys=new Set([...backgroundKeys,'pausedAdvance','stepsExecuted']);
- const replaceable=item=>eligible(item)&&!item.publication.authorityRecovery?.checkpoint&&item.publication.events.length===0&&!(item.publication.presentationJournal?.length)&&!item.publication.motionInvalidation&&Object.keys(item.publication).every(key=>quietKeys.has(key));
+ const replaceable=item=>eligible(item)&&(!item.publication.authorityRecovery?.checkpoint||item.publication.authorityRecovery.running===true)&&item.publication.events.length===0&&!(item.publication.presentationJournal?.length)&&!item.publication.motionInvalidation&&Object.keys(item.publication).every(key=>quietKeys.has(key));
  // Folding a subsequent unchanged receipt retains this entire publication,
  // including event and invalidation boundaries. Unlike replacing a tick with
  // a later state, it does not move those facts to a different simulation time.

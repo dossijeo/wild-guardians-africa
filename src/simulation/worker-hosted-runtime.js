@@ -10,6 +10,7 @@ import {historicalRecoveryHarnessEnabled} from './historical-recovery-harness.js
 import {watchWorkerLiveness} from './worker-liveness.js';
 import {validateAuthorityRecoveryPublication} from './authority-recovery-publication.js';
 import {createAuthorityDispatchFence} from './authority-dispatch-fence.js';
+import {createRunningAuthorityRecoveryDecoder} from './running-authority-recovery-transport.js';
 // Presentation receives confirmed publications asynchronously. It does not
 // own the simulation clock, queue, or nested simulation Worker.
 export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,clientOptions,runtimeOptions={},maxPending=256,controlReserve=8,onError=()=>{},onViewError=onError,onConfirmedEvents=null,onConfirmedState=null,onVisualBackpressure=null,onTerrainRecoveryRequired=null,terrainPort=null,presentationPort=null,workerFactory=()=>new Worker(new URL('./worker-runtime-host.js',import.meta.url),{type:'module'})}){
@@ -28,6 +29,7 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
  const hudOnly=runtimeOptions.mainThreadHudOnly===true,initialHudState=hudOnly?((({sequence,elapsed,slotId})=>({sequence,elapsed,slotId}))(JSON.parse(clientOptions.snapshot))):null;let decodedHud=null,priorHudElapsed=null;const hudReceiver=runtimeOptions.hudEntityDeltas===true?createConfirmedHudReceiver({session,...(hudOnly?{initialState:initialHudState}:{}),onPublication:view=>{decodedHud=view;}}):null;
  const recoveryReplies={markVisualLost:'visualRecoveryLost',prepareVisualRecovery:'visualRecoveryPrepared',attachVisualRecovery:'visualRecoveryAttached',cancelVisualRecovery:'visualRecoveryCancelled',rejectVisualRecovery:'visualRecoveryRejected',finishVisualRecoveryConfirmed:'visualRecoveryFinished',stageRecoveryVisibility:'visualRecoveryVisibilityStaged',activateVisualRecovery:'visualRecoveryActivated'};
  const worker=workerFactory(),receiver=confirmedReceiver??world.createConfirmedReceiver(session),pending=new Map(),expiredRecovery=new Map(),receptionSamples=[],mainDecoder=!hudOnly&&runtimeOptions.mainThreadProjection===true&&runtimeOptions.coalescePublications===true?createMainSnapshotDecoder():null;let phase='new',next=1,resolveStart,rejectStart,resolvePrepare,rejectPrepare,lastStatus={},lastPublication=null,lastAttackDiagnostic=null,lastGuideVersion=0,fault=null,visualDispatchFault=null,visualDispatchEpoch=0,liveness=null,authorityCheckpoint=null,authorityCheckpointThrough=null,authorityCheckpointTicket=null;
+ const runningRecoveryDecoder=createRunningAuthorityRecoveryDecoder();
  const dispatchFence=clientOptions.nativeAuthorityCheckpoints===true&&globalThis.crossOriginIsolated===true&&
    typeof SharedArrayBuffer==='function'?createAuthorityDispatchFence():null;
  function startLiveness(){
@@ -41,7 +43,7 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
     currentStatus().sequence===authorityCheckpointThrough;
   const supplied=authorityCut?.sequence===authorityCheckpointThrough&&authorityCut?.elapsed===authorityCheckpoint?.elapsed;
   if(!exact||!supplied&&!(lostHosted&&dispatchFence?.seal(authorityCheckpointTicket)))authorityCheckpoint=null;
-  fault=error instanceof Error?error:Error(String(error));phase='failed';liveness?.dispose();rejectPrepare?.(fault);rejectStart?.(fault);for(const p of pending.values())p.reject(fault);pending.clear();expiredRecovery.clear();mainDecoder?.dispose();hudReceiver?.dispose();lastPublication=null;worker.terminate();try{onError(fault);}catch{}}
+  fault=error instanceof Error?error:Error(String(error));phase='failed';liveness?.dispose();rejectPrepare?.(fault);rejectStart?.(fault);for(const p of pending.values())p.reject(fault);pending.clear();expiredRecovery.clear();mainDecoder?.dispose();hudReceiver?.dispose();runningRecoveryDecoder.dispose();lastPublication=null;worker.terminate();try{onError(fault);}catch{}}
  worker.onmessage=({data})=>{if(phase==='closed'||phase==='failed')return;try{
   if(data?.session!==session)throw Error('Runtime host session mismatch');
   if(data.kind==='hostProbeResult'){
@@ -55,11 +57,12 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
   if(data.kind==='failure'){fail(Error(data.message),data.authorityCut);return;}
   if(data.kind==='authorityPrepared'&&phase==='preparing'){phase='prepared';resolvePrepare();return;}
   if(data.kind==='publication'){
-   const raw=data.publication,recovery=raw?.authorityRecovery===undefined?null:validateAuthorityRecoveryPublication(raw.authorityRecovery,raw);
+   const raw=data.publication,recovery=raw?.authorityRecovery===undefined?null:
+     validateAuthorityRecoveryPublication(runningRecoveryDecoder.decode(raw.authorityRecovery,raw.sequence),raw);
    const p=recovery?copyPublication(raw,{omit:['authorityRecovery']}):raw;
    if(p?.tutorialUpdate!==undefined)validateTutorialUpdateStatus(p.tutorialUpdate);if(p?.tutorialGuideRevision!==undefined&&(!Number.isSafeInteger(p.tutorialGuideRevision)||p.tutorialGuideRevision<1||p.tutorialGuideRevision<lastGuideVersion))throw Error('Invalid tutorial guide revision');let hud=hudReceiver?decodedHud:null;if(p?.hudProjection!==undefined){if(p.unchanged===true)throw Error('Invalid confirmed HUD publication');hud=validateConfirmedHudSchema(p.hudProjection,p.sequence);}const settlements=validateConfirmedSettlements(p?.settlements,{start:hudOnly?priorHudElapsed:receiver.status().lastElapsed,end:p?.elapsed});if(p?.unchanged===true&&settlements.length)throw Error('Settlement on unchanged publication');const firstSequence=data.firstSequence??p?.sequence;if(firstSequence!==p?.sequence&&(!runtimeOptions.coalescePublications||data.tick!==true&&!(runtimeOptions.backgroundViews&&data.backgroundView&&p?.unchanged)))throw Error('Invalid coalesced publication');const accepted=hudOnly?{accepted:true}:p?.unchanged?receiver.acceptUnchanged(p,{firstSequence}):receiver.accept(p,{firstSequence});if(!accepted.accepted)throw Error('Hosted publication rejected: '+accepted.reason);lastPublication=p;
    if(recovery?.checkpoint){
-    authorityCheckpoint={...recovery.checkpoint,sequence:p.sequence,elapsed:p.elapsed,saveAvailable:true};
+    authorityCheckpoint=copyPublication(recovery.checkpoint,{add:{sequence:p.sequence,elapsed:p.elapsed,saveAvailable:true}});
     authorityCheckpointThrough=p.sequence;
    }else if(authorityCheckpoint&&recovery?.base===authorityCheckpoint.sequence&&p.elapsed===authorityCheckpoint.elapsed){
     authorityCheckpointThrough=p.sequence;
@@ -168,6 +171,6 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
   setNavigationView(view){if(visualDispatchFault)throw visualDispatchFault;if(phase!=='running'||!runtimeOptions.backgroundViews)throw Error('Background navigation view unavailable');worker.postMessage({kind:'view',session,command:{kind:'setNavigationView',view}});},
   setNightFastForward(value){if(visualDispatchFault)throw visualDispatchFault;if(phase!=='running'||typeof value!=='boolean')throw TypeError('Invalid hosted runtime speed');worker.postMessage({kind:'speed',session,value});},
   status(){const current=currentStatus(),recoveryRequests=[...pending.values()].filter(item=>item.kind==='visualRecovery').map(item=>item.request);return {...lastStatus,...(recoveryRequests.length?{pendingRecoveryRequests:recoveryRequests}:{}),running:phase==='running',closed:phase==='closed',fault:fault?.message??null,...(visualDispatchFault?{visualDispatchBlocked:true,visualDispatchReason:visualDispatchFault.message}:{}),confirmedSequence:current.sequence,confirmedElapsed:current.lastElapsed,tutorialGuideRevision:lastPublication?.tutorialGuideRevision??null,tutorialUpdate:lastPublication?.tutorialUpdate??null,saveAvailable:lastPublication?.saveAvailable??false,...(runtimeOptions.diagnostics===true?{reception:receptionStats()}:{}),...(lastAttackDiagnostic?{lastAttackDiagnostic}:{})};},
-  dispose(){if(phase==='closed')return;liveness?.dispose();authorityCheckpoint=null;if(phase==='failed'){phase='closed';return;}const error=Error('Hosted runtime disposed');if(phase==='preparing')rejectPrepare?.(error);if(phase==='starting')rejectStart?.(error);for(const p of pending.values())p.reject(error);pending.clear();expiredRecovery.clear();mainDecoder?.dispose();hudReceiver?.dispose();lastPublication=null;try{worker.postMessage({kind:'dispose',session});}catch{}worker.terminate();phase='closed';},
+  dispose(){if(phase==='closed')return;liveness?.dispose();authorityCheckpoint=null;if(phase==='failed'){phase='closed';return;}const error=Error('Hosted runtime disposed');if(phase==='preparing')rejectPrepare?.(error);if(phase==='starting')rejectStart?.(error);for(const p of pending.values())p.reject(error);pending.clear();expiredRecovery.clear();mainDecoder?.dispose();hudReceiver?.dispose();runningRecoveryDecoder.dispose();lastPublication=null;try{worker.postMessage({kind:'dispose',session});}catch{}worker.terminate();phase='closed';},
  };
 }

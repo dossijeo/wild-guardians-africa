@@ -151,12 +151,12 @@ function shelteredCropCheckpointAnimal(state,daytimeRefuge=false){
  return restorable&&subject?.target.id.startsWith('plant-')?animal:null;
 }
 
-export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorkerLifecycle=false,qualifyFarmFlee=false,qualifyAnimalCrop=false,qualifyRaidEncounter=false,recoverEncounterLoss=false,qualifyShieldExpiry=false,qualifyRunningShield=false,nativeBootstrap=null,raidWaitBindings=null,navigationView=null,compactViewAcks=false,compactPausedAcks=false,compactPhysicsPoses=false,checkpointRaidWaitsOnly=false,compactPresentationPaths=false,prepareTransportSnapshots=false,pausedAuthorityRecovery=false,beforeNativeProductionDispatch=null,observeWorldMotion=false,captureHistoricalEvents=false,captureHyenaDiagnostics=true,presentationWorkerHeadingSeed=null,restoringPhysics=false,mudPresentation=false,retainTerrainHistory=false,onTerrainChunk=null,onNativeIntentControlError=null,getTerrainManifest=null,prepareNativeTerrainResources=null}={}){
+export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorkerLifecycle=false,qualifyFarmFlee=false,qualifyAnimalCrop=false,qualifyRaidEncounter=false,recoverEncounterLoss=false,qualifyShieldExpiry=false,qualifyRunningShield=false,nativeBootstrap=null,raidWaitBindings=null,navigationView=null,compactViewAcks=false,compactPausedAcks=false,compactPhysicsPoses=false,checkpointRaidWaitsOnly=false,compactPresentationPaths=false,prepareTransportSnapshots=false,pausedAuthorityRecovery=false,runningAuthorityRecovery=false,beforeNativeProductionDispatch=null,observeWorldMotion=false,captureHistoricalEvents=false,captureHyenaDiagnostics=true,presentationWorkerHeadingSeed=null,restoringPhysics=false,mudPresentation=false,retainTerrainHistory=false,onTerrainChunk=null,onNativeIntentControlError=null,getTerrainManifest=null,prepareNativeTerrainResources=null}={}){
   if(onNativeIntentControlError!==null&&typeof onNativeIntentControlError!=='function')throw TypeError('Invalid native intent control error handler');
   if(getTerrainManifest!==null&&typeof getTerrainManifest!=='function')throw TypeError('Invalid native terrain manifest provider');
   if(prepareNativeTerrainResources!==null&&typeof prepareNativeTerrainResources!=='function')throw TypeError('Invalid native terrain preparation');
   if(typeof nativeWorkerLifecycle!=='boolean')throw TypeError('Invalid native worker lifecycle option');
- if(!(module instanceof WebAssembly.Module)||typeof snapshot!=='string'||!Array.isArray(chunkKeys)||new Set(chunkKeys).size!==chunkKeys.length||typeof checkpointRaidWaitsOnly!=='boolean'||typeof compactPresentationPaths!=='boolean'||typeof prepareTransportSnapshots!=='boolean'||typeof pausedAuthorityRecovery!=='boolean'||typeof observeWorldMotion!=='boolean'||typeof captureHistoricalEvents!=='boolean'||typeof captureHyenaDiagnostics!=='boolean'||typeof mudPresentation!=='boolean'||typeof retainTerrainHistory!=='boolean'||onTerrainChunk!==null&&typeof onTerrainChunk!=='function')throw TypeError('Invalid simulation authority initialization');
+ if(!(module instanceof WebAssembly.Module)||typeof snapshot!=='string'||!Array.isArray(chunkKeys)||new Set(chunkKeys).size!==chunkKeys.length||typeof checkpointRaidWaitsOnly!=='boolean'||typeof compactPresentationPaths!=='boolean'||typeof prepareTransportSnapshots!=='boolean'||typeof pausedAuthorityRecovery!=='boolean'||typeof runningAuthorityRecovery!=='boolean'||typeof observeWorldMotion!=='boolean'||typeof captureHistoricalEvents!=='boolean'||typeof captureHyenaDiagnostics!=='boolean'||typeof mudPresentation!=='boolean'||typeof retainTerrainHistory!=='boolean'||onTerrainChunk!==null&&typeof onTerrainChunk!=='function')throw TypeError('Invalid simulation authority initialization');
  for(const key of chunkKeys)parseSimulationChunkKey(key);
  const tutorialGuideTracker=createTutorialGuideRevision(),game=(restoringPhysics?deserializeConfirmedState:deserialize)(snapshot),loaded=new Map(),savedWaitBindings=game.workerRaidWaitBindings??null,presentationHeadings=presentationWorkerHeadingSeed===null?null:createPresentationWorkerHeadings(presentationWorkerHeadingSeed,{initialWorkerIds:game.workers.map(worker=>worker.id)});const savedCheckpoint=game.workerNativeAuthorityCheckpoint,savedEncounter=savedCheckpoint?.encounter;delete game.workerRaidWaitBindings;delete game.workerPhysicsCheckpoint;delete game.workerNativeAuthorityCheckpoint;let session,stopTasks,stopWorld,stopEvents,stopSettlements,physics=null,physicsInitializing=false,tutorial=null,closed=false,sequence=0,events=[],settlements=[],trackMicroIncome=false,trackedActor=null,trackMotionPeers=false,trackWorldMotion=observeWorldMotion,stopMotion=null,motionSegments=null,terrainGeneration=0,reportedTerrainGeneration=0;
   let guardianMetadata=null,guardianMetadataFailure=null,guardianTerrainEpoch=null,guardianTerrainManifest=null,activeHistoricalCapture=null;
@@ -164,7 +164,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   let nativeResourcePreparation=null;
   let pendingNativeWorldResources=[],stoppedTaskProjectionUnpublished=false,publishedNightHomeEndpoint=null;
   let nightHomeAdvance=null,nightHomeLoss=null,gatedRefugeHold=null;
-  let publishedElapsed=game.elapsed,pausedRecoveryEnabled=pausedAuthorityRecovery,pausedRecovery=null;
+  let publishedElapsed=game.elapsed,pausedRecoveryEnabled=pausedAuthorityRecovery,pausedRecovery=null,runningRecoveryTopology=null;
   let publishedGameSequence=null,publishedPauses=[];
   let cropWaveSubmissionLoss=null;
   let nativeBodies=null,nativeProduction=null,nativeBirthRevision=null,nativeBirthsPending=false,gateBindings=null;
@@ -3893,7 +3893,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const pauseCapture=checkpointPause&&!nativeStructurePreparation&&!nativeResidencyAdvance&&!nativeProduction?.status().active;
     const refugeReturn=refugeReturnCheckpoint();
     const flight=liveRaidFlightCheckpointOwners();
-    function checkpointState(requested,native=command.nativeAuthorityCheckpoint===true){
+    function checkpointState(requested,native=command.nativeAuthorityCheckpoint===true,topology=null){
      const encounter=requested?planner.encounterCheckpoint(native):null;
      const captureNativeCheckpoint=requested&&native&&
        !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight);
@@ -3943,7 +3943,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        raidFlight?.farmStop&&worker.nativeRouteAdmission==='pending-farm-flight-stop'||
        planner.nativeWorkerHomeInactive(worker.id));
      if(captureNativeCheckpoint&&refugeReturn&&!workerLifecycle)throw Error('Native refuge return lost its restorable animal');
-     const nativeAuthorityCheckpoint=captureNativeCheckpoint?{...captureNativeTopology(),...(encounter?{encounter}:{}),...(workerLifecycle?{workerLifecycle:1}:{}),...(refugeReturn?{refugeReturn}:{}),...(raidFlight?{raidFlight}:{}),...(workerLifecycle&&nightGateClosing?{nightGateClosing}:{}),...(workerLifecycle&&cropWave?{cropWave}:{}),chunkKeys:session.core.captureResidentChunks().keys,navigationView:nav.activeBounds&&nav.raidView?{bounds:[...nav.activeBounds],eye:{...nav.raidView.eye},target:{...nav.raidView.target}}:null}:null;
+     const nativeAuthorityCheckpoint=captureNativeCheckpoint?{...(topology?.world??captureNativeTopology()),...(encounter?{encounter}:{}),...(workerLifecycle?{workerLifecycle:1}:{}),...(refugeReturn?{refugeReturn}:{}),...(raidFlight?{raidFlight}:{}),...(workerLifecycle&&nightGateClosing?{nightGateClosing}:{}),...(workerLifecycle&&cropWave?{cropWave}:{}),chunkKeys:topology?.chunkKeys??session.core.captureResidentChunks().keys,navigationView:topology?topology.navigationView:nav.activeBounds&&nav.raidView?{bounds:[...nav.activeBounds],eye:{...nav.raidView.eye},target:{...nav.raidView.target}}:null}:null;
      return {encounter,captureNativeCheckpoint,civilCheckpoint,snapshotState,activeNightClosing,workerLifecycle,nativeAuthorityCheckpoint};
     }
     let checkpoint;
@@ -3981,11 +3981,28 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     publishedElapsed=game.elapsed;publishedGameSequence=game.sequence;publishedPauses=[...game.pauses];
     hasPublishedSnapshot=true;if(coldWaveTerrainPublication===null)nativeProduction?.wake();
     if(checkpointPause)pausedRecoveryEnabled=true;
-    const recoveryAdvance=pausedRecoveryEnabled&&command.kind==='advance'&&game.pauses.includes('menu')&&
-      !terrainCheckpoint&&!projectedPaths&&!nativeBoundaryPending&&!resident.missing.length&&
-      !emitted.length&&!emittedSettlements.length&&!lifecycle.length&&civilShieldPhysicsAvailable()&&
-      !nativeStructurePreparation&&!nativeResidencyAdvance&&(!nativeProduction||nativeProduction.status().phase==='idle');
-    if(recoveryAdvance)try{
+    const restorableAdvance=command.kind==='advance'&&!terrainCheckpoint&&!projectedPaths&&!nativeBoundaryPending&&
+      !resident.missing.length&&civilShieldPhysicsAvailable()&&!nativeStructurePreparation&&!nativeResidencyAdvance&&
+      (!nativeProduction||nativeProduction.status().phase==='idle');
+    if(runningAuthorityRecovery&&restorableAdvance&&!game.pauses.length&&!game.result&&stepsExecuted===(command.steps??1))try{
+     const wasm=session.core.wasm,navigationView=nav.activeBounds&&nav.raidView?
+       {bounds:[...nav.activeBounds],eye:{...nav.raidView.eye},target:{...nav.raidView.target}}:null;
+     // Native leaf motion can update the collision proxies inside an advance
+     // without a wall-mirror edit. Include the projected mechanism samples.
+     const gateOpenings=nativeGateOwners.map(gate=>[gate.id,gate.gateOpen,gate.gateOpenDirection,gate.gateOpenDegrees]);
+     const revision=JSON.stringify([nav.version,session.topologySource.revision(),session.core.chunkRevision(),
+       terrainGeneration,wasm.spatial_next_barrier_id(),wasm.spatial_next_polygon_id(),navigationView,gateOpenings]);
+     if(runningRecoveryTopology?.revision!==revision)
+      runningRecoveryTopology={revision,world:captureNativeTopology(),chunkKeys:session.core.captureResidentChunks().keys,navigationView};
+     const current=checkpointState(true,true,runningRecoveryTopology);
+     if(current.nativeAuthorityCheckpoint&&canSave(current)){
+      const checkpoint={nativeAuthorityCheckpoint:current.nativeAuthorityCheckpoint,raidWaitBindings:captureRaidWaitBindings(game,nav)};
+      if(current.snapshotState!==game)checkpoint.snapshot=serializeConfirmedState(current.snapshotState);
+      result.authorityRecovery={base:sequence,running:true,checkpoint};
+     }
+    }catch{runningRecoveryTopology=null;}
+    if(pausedRecoveryEnabled&&restorableAdvance&&game.pauses.includes('menu')&&
+       !emitted.length&&!emittedSettlements.length&&!lifecycle.length)try{
      // Paused advances still service authority maintenance. Compare the full
      // published Game state and native owners before reusing a cold capture.
      const state=preparedState?.fields??result.snapshot;

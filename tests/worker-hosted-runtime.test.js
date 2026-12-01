@@ -7,6 +7,7 @@ import {resolvePresentationRecoveryOptions} from '../src/simulation/presentation
 import {openVisualStream} from '../src/simulation/visual-publication-stream.js';
 import {createPresentationRecoveryJournal} from '../src/simulation/presentation-recovery-journal.js';
 import {createAuthorityDispatchFence} from '../src/simulation/authority-dispatch-fence.js';
+import {createRunningAuthorityRecoveryEncoder} from '../src/simulation/running-authority-recovery-transport.js';
 
 for(const kind of ['snapshot','pause'])test(`hosted ${kind} checkpoint replies keep the restore snapshot out of the confirmed receiver`,async()=>{
  const messages=[],received=[],worker={postMessage:message=>messages.push(message),terminate(){}};
@@ -123,6 +124,46 @@ test('the host forwards the independent resource attachment without publishing s
  const start=runtime.start();worker.onmessage({data:{kind:'publication',session:'s',publication:{sequence:1,elapsed:0,events:[]}}});worker.onmessage({data:{kind:'started',session:'s',sequence:1,status:{}}});await start;
  const port={postMessage(){}},attached=runtime.attachNativeResourcePreparation(port),request=messages.at(-1);assert.equal(request.message.kind,'attachNativeResourcePreparation');assert.deepEqual(request.transfer,[port]);
  worker.onmessage({data:{kind:'nativeResourcePreparationAttached',session:'s',id:request.message.id,version:1}});assert.deepEqual(await attached,{version:1,session:'s'});runtime.dispose();
+});
+
+test('running recovery follows delivered sequences through the private delta stream',async()=>{
+ const encoder=createRunningAuthorityRecoveryEncoder(),received=[];
+ let sequence=0;
+ const worker={postMessage(){},terminate(){}};
+ const receiver={accept(publication){sequence=publication.sequence;received.push(publication);return {accepted:true};},
+  acceptUnchanged(){throw Error('Unexpected unchanged publication');},status:()=>({sequence,lastElapsed:10})};
+ const runtime=createWorkerHostedRuntime({confirmedReceiver:receiver,session:'s',clientOptions:{},
+  runtimeOptions:{coalescePublications:true},workerFactory:()=>worker});
+ const send=data=>worker.onmessage({data:{session:'s',...data}});
+ try{
+  const start=runtime.start();
+  send({kind:'publication',publication:{sequence:1,elapsed:0,events:[]}});
+  send({kind:'started',sequence:1,status:{}});await start;
+  const padding='live-state'.repeat(5000),metadata={nativeAuthorityCheckpoint:{version:3},raidWaitBindings:[]};
+  function packet(sequence){
+   const snapshot=JSON.stringify({elapsed:sequence,workers:[{id:'worker-1',x:sequence}],padding});
+   return {sequence,elapsed:sequence,pauses:[],events:[],snapshot,
+    authorityRecovery:{base:sequence,running:true,checkpoint:metadata}};
+  }
+  const first=encoder(packet(2));
+  assert.equal(typeof first.authorityRecovery.checkpoint.snapshot,'string');
+  send({kind:'publication',publication:first});
+  const live=packet(4);
+  const cold={...JSON.parse(live.snapshot),workers:[{id:'worker-1',x:4,path:[{x:6,z:2}]}]};
+  live.authorityRecovery.checkpoint={...metadata,snapshot:JSON.stringify(cold)};
+  const last=encoder(live),wire=last.authorityRecovery.checkpoint;
+  assert.equal(wire.snapshot,undefined);
+  assert.equal(wire.snapshotDelta.baseSequence,2);
+  assert(JSON.stringify(wire).length<500);
+  send({kind:'publication',tick:true,firstSequence:3,publication:last});
+  send({kind:'failure',message:'authority closed',authorityCut:{sequence:4,elapsed:4}});
+  const checkpoint=runtime.takeAuthorityRecoveryCheckpoint();
+  assert.equal(checkpoint.sequence,4);
+  assert.deepEqual(JSON.parse(checkpoint.snapshot),cold);
+  assert.deepEqual(JSON.parse(received.at(-1).snapshot),JSON.parse(live.snapshot));
+  assert.deepEqual(checkpoint.nativeAuthorityCheckpoint,metadata.nativeAuthorityCheckpoint);
+  assert(received.every(p=>p.authorityRecovery===undefined));
+ }finally{runtime.dispose();}
 });
 
 test('host exposes validated tutorial revisions and rejects stale revisions',async()=>{const worker={postMessage(){},terminate(){}},receiver={accept(p){this.sequence=p.sequence;return {accepted:true};},acceptUnchanged(p){this.sequence=p.sequence;return {accepted:true};},status(){return {sequence:this.sequence??0,lastElapsed:0};}},runtime=createWorkerHostedRuntime({confirmedReceiver:receiver,session:'s',clientOptions:{},workerFactory:()=>worker}),ready=runtime.start();worker.onmessage({data:{kind:'publication',session:'s',publication:{sequence:1,elapsed:0,events:[],tutorialGuideRevision:4}}});worker.onmessage({data:{kind:'started',session:'s',sequence:1,status:{}}});await ready;assert.equal(runtime.status().tutorialGuideRevision,4);worker.onmessage({data:{kind:'publication',session:'s',publication:{sequence:2,elapsed:0,events:[],unchanged:true,tutorialGuideRevision:5}}});assert.equal(runtime.status().tutorialGuideRevision,5);worker.onmessage({data:{kind:'publication',session:'s',publication:{sequence:3,elapsed:0,events:[],tutorialGuideRevision:4}}});assert.match(runtime.status().fault,/Invalid tutorial guide revision/);runtime.dispose();});
