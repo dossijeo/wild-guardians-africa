@@ -1,0 +1,90 @@
+{
+  "revision": "5e6cf38b94b2769bd4257d91a7e901cc7199cbdf",
+  "baseRevision": "0e9ca8c9a6f3187681842a085799bb1e6d126e1f",
+  "fixture": "Desert 983 continued during the original gated Harvest15",
+  "fixtureSha256": "f8c9b05cb6f5dc7d55e70ee580dbce0cf0459a205dedef89261e8a0ece963ece",
+  "browser": {
+    "name": "Microsoft Edge",
+    "backend": "WebGPU Worker",
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "controls": "Independent runs from the same public checkpoint; Escape used the normal menu pause with the scheduler and tutorial still active. The exception was raised in the actual authority Worker after the same idle observation window. The scheduler did not receive any QA hold for the measured pause.",
+  "base": {
+    "rawSha256": "23600b352b4fbeb800b0149920fa527e7c652cc36c07107cd09e7bafaf44231f",
+    "commands": {
+      "advance": 18,
+      "tutorialCommand": 5,
+      "pause": 1,
+      "tutorialActionPause": 2,
+      "snapshot": 1
+    },
+    "initialPauseSequence": 180,
+    "cut": {
+      "sequence": 203,
+      "elapsed": 23.449999999999978
+    },
+    "usedSavedGameFallback": true
+  },
+  "candidate": {
+    "rawSha256": "36f995daa3e9f31e48c45b60127fab8a30796e5e69bd6f115b22dc0640b7e0fc",
+    "commands": {
+      "tutorialCommand": 5,
+      "pause": 1,
+      "advance": 17,
+      "tutorialActionPause": 2,
+      "snapshot": 1
+    },
+    "initialPauseSequence": 184,
+    "cut": {
+      "sequence": 207,
+      "elapsed": 23.54999999999998
+    },
+    "captures": [
+      186,
+      189,
+      192,
+      194,
+      197
+    ],
+    "compactReferenceCount": 11,
+    "finalReference": {
+      "sequence": 207,
+      "base": 197
+    },
+    "actionRemaining": 1.6499999999999893,
+    "draw": {
+      "sequence": 15,
+      "elapsed": 23.54999999999998,
+      "bodyId": 1,
+      "age": 0,
+      "epoch": "ca8568f6-2d89-44b4-b8f9-cddb1f854318/1"
+    },
+    "timeFromExceptionToFirstDrawMs": 14623.655029296875,
+    "keptMenuPause": true,
+    "retiredDrawDrainedBeforeReplacement": true,
+    "replacementDrained": true,
+    "settlement": {
+      "picks": 1,
+      "deliveries": 1,
+      "time": 39.0500000000007,
+      "credit": {
+        "n": "14",
+        "d": "1"
+      },
+      "balance": {
+        "n": "177",
+        "d": "1"
+      }
+    }
+  },
+  "regression": {
+    "testsPassed": 164,
+    "testsFailed": 0,
+    "testsSkipped": 0,
+    "testLogSha256": "3cfc8672dbf3c216c42af19e22e5bddb2db11294a487bb9637ca5e3f873a63b5",
+    "productionBuild": true,
+    "buildLogSha256": "43352238e1f62fc316170170c02369dfafbf1b908c0840bfcd089e5235a8df34"
+  },
+  "scope": "The attested capture is offered only from eligible menu-paused advances with no unresolved native ownership or residency demand. Unproven cuts retain the ordinary saved-game fallback. The active gameplay clock and loss of the Hosted scheduler remain separate cases."
+}

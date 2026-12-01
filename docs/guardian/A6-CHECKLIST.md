@@ -2353,6 +2353,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   posterior a la pausa y la pérdida durante el avance ordinario.
   [Captura en la pausa del jugador](performance/native-gated-harvest-authority-menu-checkpoint-20261201.json).
 
+  Los avances con la pausa de menú activa pueden acreditar una captura
+  nueva o confirmar que la anterior cubre la publicación actual.
+  La autoridad compara el estado completo de Game y las revisiones
+  nativas. La captura viaja a la ventana y queda fuera del diario de Draw.
+  En Edge con NVIDIA Turing y el planificador activo, la revisión
+  anterior ofreció volver al guardado al fallar en la secuencia 203.
+  La nueva acreditó la captura 197 hasta el corte 207, retomó Harvest15
+  a t23,55 y abonó una sola entrega. Se comprobaron también la renovación
+  tras un cambio de vista y el rechazo de una referencia ajena. La pérdida
+  con el juego avanzando y la pérdida del propio Hosted siguen abiertas.
+  [Contraste con mantenimiento durante la pausa](performance/native-gated-harvest-authority-menu-live-20261201.json).
+
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
   cuerpos y el portón en el paquete 121, con reloj limitado a t13,95. Hosted
