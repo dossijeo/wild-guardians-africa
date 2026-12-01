@@ -1532,6 +1532,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   durante Route26 y Strike27 conservaron la pose y el golpe restaurado
   produjo exactamente un impacto.
   [Recibos de Manglares y Gran Cañón](performance/native-manglares-canyon-first-night-crop-20261201.json).
+  En Gran Cañón 712, la contratación de una mujer mayor hace que la
+  incursión empiece mientras vuelve al poblado. El facóquero elige
+  `plant-3`. WASM comprueba la separación de ambos corredores, incluso
+  con el animal inmóvil antes de GO, y vuelve a comprobarla al adquirir
+  su marcha y su golpe. Al recargar justo antes del nacimiento, la
+  autoridad publica el Home civil adquirido al tiempo guardado. El
+  runtime repone todos los pasos antes de publicar la huida. NVIDIA
+  presentó Home18 junto con Route26 y Strike27. Home19 retiró solo el
+  cuerpo civil y el golpe siguió activo. Se confirmaron un golpe al
+  cultivo, uno al centro y el drenaje. En CPU, una recarga durante el
+  golpe conjunto reconstruyó ambos relojes y aplicó cada golpe una vez.
+  Quedan los corredores con encuentros y la cadencia.
+  [Recibo de la huida y ataque al cultivo](performance/native-canyon-moving-home-crop-20261201.json).
   Manglares 123 completó cinco incursiones desde el selector en NVIDIA con el
   perfil explícito. Se confirmaron 14 golpes únicos, 33 adquisiciones a edad
   cero, un cuerpo por animal y el derrumbe durante la retirada del rinoceronte.

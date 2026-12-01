@@ -495,7 +495,7 @@ export function targetFor(s,a,nav,nativeCropOnly=false) {
   const started=stats?performance.now():0;
   if(stats)stats.selections=(stats.selections??0)+1;
   try{
-    const protectedFarm=nativeShelteredCropCenterSuccessor(s,a);
+    const protectedFarm=nativeShelteredCropCenterSuccessor(s,a,nav.intentTaskPlanner?.nativeRaidFlightMember?.(s,a));
     const native=protectedFarm?null:nav.intentTaskPlanner?.planAttackCrop?.(s,a);
     if(native&&stats){
       stats.nativeCropPlans=(stats.nativeCropPlans??0)+1;
@@ -820,6 +820,11 @@ export function nativeShelteredNightCenterTarget(state,animal,target){
 }
 export function nativeShelteredSingleCenterNight(state,animal){
  return nativeSingleCenterNight(state)&&state.raid.animals[0]===animal&&state.workers.every(shelteredWorker);
+}
+export function nativeMovingHomeCropRaid(state,animal,worker){
+ return state.biome==='gran-canon'&&nativeSingleCenterNight(state)&&state.raid.animals[0]===animal&&
+   animal.species==='warthog'&&state.workers.length===1&&state.workers[0]===worker&&
+   worker?.status==='fleeing'&&worker.centerId===state.structures[0].id;
 }
 // The first native crop cohort has one mobile body and only inactive workers.
 // A different encounter, protection or reservation requires a new admission.
@@ -1199,9 +1204,9 @@ export function nativeShelteredWaveCenter(state,target){
  // strike and stop every remaining center approach before issuing retreats.
  return target.hp>threshold&&!activeCrops(state.plants).some(crop=>canAttackCrop(state,crop));
 }
-export function nativeShelteredCropCenterSuccessor(state,animal){
+export function nativeShelteredCropCenterSuccessor(state,animal,flightWorker=null){
  return (nativeShelteredWaveCenter(state,state.structures[0])&&state.raid.animals.includes(animal)||
-   nativeShelteredSingleCenterNight(state,animal)&&operational(state.structures[0])||
+   (nativeShelteredSingleCenterNight(state,animal)||nativeMovingHomeCropRaid(state,animal,flightWorker))&&operational(state.structures[0])||
    nativeCenterAttackCohort(state)&&(nativeDesertIntroductoryRaid(state,animal)||nativeShelteredSavannaCropRaid(state,animal)))&&
    !activeCrops(state.plants).some(plant=>canAttackCrop(state,plant));
 }
@@ -1323,7 +1328,8 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
   !flightWorker&&nativeShelteredCenterActor(state,animal));
  const desertCrop=!centerAttack&&nativeDesertIntroductoryRaid(state,animal)&&operational(state.structures[0]);
  const savannaCrop=wave||!centerAttack&&!flightWorker&&nativeShelteredSavannaCropRaid(state,animal);
- const shelteredCrop=!centerAttack&&!flightWorker&&nativeShelteredSingleCenterNight(state,animal)&&operational(state.structures[0]);
+ const shelteredCrop=!centerAttack&&(flightWorker?nativeMovingHomeCropRaid(state,animal,flightWorker):
+   nativeShelteredSingleCenterNight(state,animal))&&operational(state.structures[0]);
  if((state.biome!=='sabana'&&!centerAttack&&!desertCrop&&!shelteredCrop)||
     (animal?.species!=='warthog'&&!savannaCrop&&!shelteredCrop&&!(centerAttack&&(flightWorker?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal))))||
     !state.workers.every(w=>w===flightWorker||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission)||
@@ -1508,7 +1514,7 @@ export function updateRaid(s,dt,nav) {
       if(selected)assignRaidTarget(s,a,{...selected,approach:{point:selected.approach.point,path:null}},nav);
       continue;
     }
-    if(successor&&nativeShelteredCropCenterSuccessor(s,a)){
+    if(successor&&nativeShelteredCropCenterSuccessor(s,a,nav.intentTaskPlanner?.nativeRaidFlightMember?.(s,a))){
       const epoch=waitEpoch(s,nav,a),wait=cropSuccessorWait.get(a);
       if(wait?.epoch===epoch&&s.elapsed<wait.retryAt)continue;
       const selected=targetFor(s,a,nav);

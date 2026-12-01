@@ -148,9 +148,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
        home.raidSpawnSequence!==restoredFlight.raidSpawnSequence||home.nativeSession!==initialNativeSession||
        q.nativeSession!==initialNativeSession||q.actorId!==restoredFlight.animalActor||q.actorId===home.actorId||
        q.bodyId===home.bodyId||q.requestSequence<=home.requestSequence||q.purpose==='retreat'&&!coldRetreat||
-       q.restore&&(q.purpose!=='center'||q.restore.requestedAt!==home.requestedAt)||
+       q.restore&&q.restore.requestedAt!==home.requestedAt||
        q.previousStrike||q.previousShieldCrop||q.restoredWorkerImpact||
-       flightHome&&(q.purpose!=='center'&&!coldRetreat||q.requestSequence>=flightHome.assignmentSequence||!matches(peer?.current,{actorId:flightRef.actorId,
+       flightHome&&(q.requestSequence>=flightHome.assignmentSequence||!matches(peer?.current,{actorId:flightRef.actorId,
          assignmentSequence:flightHome.assignmentSequence,routeHandle:flightRef.expectedRouteHandle}))))
       throw Error('Invalid restored native flight cohort');
     if((actors.size&&restoredFlight===null)||q.authorityEpoch!==authorityEpoch||initialTime===null||q.requestSequence>initialSequence||
@@ -292,9 +292,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(birth){
         const peer=actors.get(birth.workerActor);
         let home=peer?.pendingHomeRequest;
+        const moving=peer?.homeProof?.reference,arrived=retiredRefuge?.reference;
+        const movingFlight=moving?.sourceRequest?.homeFlightSourceSequence||
+          arrived?.actorId===birth.workerActor&&arrived.sourceHome.reference.sourceRequest?.homeFlightSourceSequence;
         if(r.purpose==='center'||r.purpose==='retreat'&&(birth.restored||actor.cropPredecessor?.purpose==='center')||
-           birth.restored&&(!home||!homeRequestCurrent(home,peer))){
-          const moving=peer?.homeProof?.reference,arrived=retiredRefuge?.reference;
+           (birth.restored||movingFlight)&&(!home||!homeRequestCurrent(home,peer))){
           home=moving&&homeRecordCurrent(moving,peer)?moving.sourceRequest:
             !peer&&arrived?.actorId===birth.workerActor?arrived.sourceHome.reference.sourceRequest:null;
         }else if(!homeRequestCurrent(home,peer))return false;
@@ -836,7 +838,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     }else if(successor){
       const flight=previousCrop?.flight;
       const pairedRetreat=successor.purpose==='retreat'&&previousCrop?.reference.purpose==='center';
-      if((successor.purpose==='center'||pairedRetreat)&&flight&&actors.size===1&&active.size===1&&liveCenterFlightHome(flight.birth)===flight.home)
+      const pairedCrop=!successor.purpose&&(flight?.birth.restored||flight?.home.reference.sourceRequest?.homeFlightSourceSequence);
+      if((successor.purpose==='center'||pairedCrop||pairedRetreat)&&flight&&actors.size===1&&active.size===1&&liveCenterFlightHome(flight.birth)===flight.home)
         continuedFlight=flight.birth;
       const cohortCenter=liveWaveCenters.get(event.actorId);
       const cohort=cohortBody!==undefined&&cohortBody===successor.bodyId&&!successor.restore&&
@@ -1047,7 +1050,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(current?.cropBinding?.reference.kind===27&&(restoredStrikeRetirement||revoked&&event.type==='RouteInvalidated')&&
         event.effectiveTime>=current.cropBinding.reference.endTime){
       const birth=current.actor.raidFlightBirth;
-      const home=current.cropBinding.reference.purpose==='center'&&liveCenterFlightHome(birth);
+      const peerHome=liveCenterFlightHome(birth);
+      const home=peerHome&&(current.cropBinding.reference.purpose==='center'||birth?.restored||
+        peerHome.reference.sourceRequest?.homeFlightSourceSequence)?peerHome:null;
       const finished={...current.cropBinding,retiredSequence:event.sequence,retiredAt:event.effectiveTime,...(home?{flight:{birth,home}}:{})};
       if(cohortBody!==undefined)finishedCohortCrops.set(event.actorId,finished);
       else finishedCrop=finished;

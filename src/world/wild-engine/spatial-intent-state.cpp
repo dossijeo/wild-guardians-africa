@@ -4863,6 +4863,23 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_flight_center(double session,double act
      flightCropOriginClear(session,worker,sourceSequence,origin.x,origin.z,origin.r,2,biome)!=1)return -2;
   return requestAnimalAttackRoute(actor,targetId,targetId,origin,bodyId,count,approachX,approachZ,1,yaw,phase);
 }
+EMSCRIPTEN_KEEPALIVE int nav_animal_plan_moving_home_crop(double session,double actor,double targetId,double centerId,
+    double bodyId,int count,double approachX,double approachZ,double yaw,double phase,double worker,double sourceSequence){
+  auto& s=state();
+  if(!integer(session)||!integer(actor)||!integer(targetId)||!integer(centerId)||!integer(bodyId)||actor==worker||
+     count<1||count>4096||!coordinate(approachX)||!coordinate(approachZ)||
+     !std::isfinite(yaw)||!std::isfinite(phase)||phase<0)return -1;
+  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
+  const auto target=s.targets.find(uint64_t(targetId)),center=s.targets.find(uint64_t(centerId));
+  SpatialBodyView origin;
+  if(spatial_world_biome()!=5||!s.causalClock||s.activeIntents.size()!=1||!s.finishedAnimalStrikes.empty()||
+     target==s.targets.end()||!target->second.active||target->second.kind>=3||center==s.targets.end()||!intactAttackCenter(center->second)||
+     !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||origin.r!=1.1||
+     flightCropOriginClear(session,worker,sourceSequence,origin.x,origin.z,origin.r,2,5)!=1||
+     s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
+     s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;
+  return requestAnimalAttackRoute(actor,targetId,centerId,origin,bodyId,count,approachX,approachZ,1,yaw,phase);
+}
 // A center can survive a strike. Its next action starts at the same validated
 // site, with a fresh preparation and the previous action's same physical body.
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_center(double actorId,double attackId,double targetId,double approachX,double approachZ){
@@ -4907,7 +4924,11 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_after_crop(double actor,double a
   const int biome=spatial_world_biome();
   if((biome<0||biome>5)||nav_animal_finished_strike_snapshot(actor)!=1)return 0;
   const auto& finished=s.finishedAnimalStrikes.at(uint64_t(actor));
-  if((!s.activeIntents.empty()||spatial_body_count()!=1)&&
+  const auto& home=finished.flightHome;
+  const bool canyonFlight=biome==5&&s.activeIntents.size()==1&&spatial_body_count()==2&&home&&home->requestSource&&
+     movingHomeFlightSource(*home->requestSource)&&nativeHomeBodyCurrent(s,s.activeIntents.begin()->second)&&
+     s.routeSlots[s.activeIntents.begin()->second.slot].homeBinding==home;
+  if((!s.activeIntents.empty()||spatial_body_count()!=1)&&!canyonFlight&&
      (biome!=0||!liveAnimalWaveBody(s,uint64_t(actor),finished.body)))return 0;
   const auto center=s.targets.find(uint64_t(centerId));
   SpatialBodyView origin;

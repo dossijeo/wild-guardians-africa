@@ -1,4 +1,4 @@
-import {nativeCenterCollapseImpact,nativeCropRouteSubject,nativeMovingHomeCenterRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
+import {nativeCenterCollapseImpact,nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {checkpointGateOpenings,nativeDesertRefugeLayout,refugeWorkerPose,sameCheckpointGateOpenings,sameRefugePose,validCheckpointGateOpening} from '../world/native-refuge-return.js';
 import {validGateOpening} from '../world/gate-passages.js';
 import {CENTER_COLLAPSE_SECONDS} from './rules.js';
@@ -118,13 +118,14 @@ export function nativeRaidFlightCheckpointActors(state,marker){
  const layout=nativeRaidFlightCheckpointLayout(state);
  const subject=animal&&nativeCropRouteSubject(state,animal,worker);
  const strike=value.strike,action=strike&&animal&&savedRaidStrike(animal);
- const movingHome=nativeMovingHomeCenterRaid(state,animal),daytime=!movingHome;
+ const movingHome=nativeMovingHomeCenterRaid(state,animal),movingCrop=subject&&!subject.purpose&&nativeMovingHomeCropRaid(state,animal,worker);
+ const daytime=!movingHome;
  const exit=value.retreat?savedMovingHomeFlightRetreat(state,animal,worker):null;
  if(!layout||!sameCheckpointGateOpenings(layout.gates,value)||
     state.elapsed!==value.at||state.raid?.daytime!==daytime||state.raid.animals.length!==1||
     state.workers.length!==1||!movingHome&&animal?.species!=='warthog'||
-    movingHome&&(!value.homePath?.length||!value.retreat&&subject?.purpose!=='center')||
-    (strike?state.biome!=='desierto'&&!movingHome||subject?.purpose!=='center'||!action||
+    movingHome&&(!value.homePath?.length||!value.retreat&&subject?.purpose!=='center'&&!movingCrop)||
+    (strike?state.biome!=='desierto'&&!movingHome||subject?.purpose!=='center'&&!movingCrop||!action||
       !Object.keys(strike).every(key=>strike[key]===action[key])||strike.attackId>=state.sequence||
       state.events.some(event=>event.attackId===animal.attackId&&['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type))||
       animal.x!==Math.fround(animal.approach.x)||animal.z!==Math.fround(animal.approach.z):

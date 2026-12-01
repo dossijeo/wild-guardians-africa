@@ -15,14 +15,14 @@ static const RouteSlot* animalStrikeRoute(const IntentState& s,uint64_t actor,ui
     body.z!=route.executionPose[1]||body.r!=route.radius)return nullptr;
  return &route;
 }
-// A second body can share a center strike only through the Home route that
-// admitted this approach during the same raid. The held strike pose must stay
+// A shared strike retains the Home route that admitted its approach during
+// the same raid. The held strike pose must stay
 // clear for the Home suffix, including its endpoint and gate waits.
 static bool centerStrikeCohort(const IntentState& s,const RouteSlot& crop,
     std::shared_ptr<const NativeHomeRouteBinding>& home){
  const auto& animal=crop.animalRouteBinding->source;
- if(!animal->attackCenter||spatial_body_count()==1)return true;
  const int biome=spatial_world_biome();
+ if((!animal->attackCenter&&biome!=5)||spatial_body_count()==1)return true;
  if(biome==0&&liveAnimalWaveBody(s,crop.actor,animal->body))return true;
  if((biome!=1&&!separatedCenterFlightBiome(biome))||spatial_body_count()!=2||s.activeIntents.size()!=2||crop.centerEncounter)return false;
  for(const auto& [actor,intent]:s.activeIntents){
@@ -45,7 +45,7 @@ EMSCRIPTEN_KEEPALIVE int nav_center_flight_strike_ready(double actor,double sess
  const auto& s=state();
  if(session!=double(s.session)||!integer(actor)||!integer(assignment))return -1;
  const auto* route=animalStrikeRoute(s,uint64_t(actor),uint64_t(assignment));
- if(!route||!route->animalRouteBinding->source->attackCenter)return 0;
+ if(!route||(!route->animalRouteBinding->source->attackCenter&&spatial_world_biome()!=5))return 0;
  std::shared_ptr<const NativeHomeRouteBinding> home;
  return centerStrikeCohort(s,*route,home)&&home?1:0;
 }
@@ -82,7 +82,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_restore_request(double actor,double s
  const bool attackCenter=target!=s.targets.end()&&target->first==uint64_t(centerId)&&intactAttackCenter(target->second);
  std::shared_ptr<const NativeHomeResourceRequest> flightHome;
  const int biome=spatial_world_biome();
- if(s.activeIntents.size()==2&&spatial_body_count()==2&&attackCenter&&(biome==1||separatedCenterFlightBiome(biome))){
+ if(s.activeIntents.size()==2&&spatial_body_count()==2&&(attackCenter||biome==5)&&(biome==1||separatedCenterFlightBiome(biome))){
   for(const auto& [key,peer]:s.activeIntents){
    if(key==uint64_t(actor))continue;
    if(!nativeHomeRequestBodyCurrent(s,peer)||!peer.homeRequest->raidSpawnSequence||peer.homeRequest->body==uint64_t(bodyId)||

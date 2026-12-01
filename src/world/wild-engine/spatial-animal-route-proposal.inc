@@ -43,10 +43,12 @@ static bool animalRouteRequestCurrent(const IntentState& s,const ActiveIntent& i
 static bool finishedCenterFlightSource(const IntentState& s,const NativeAnimalRouteRequest& q,
     const NativeHomeRouteBinding* home){
  const auto* h=finishedAnimalStrikeFor(s,q.actor);
- const bool flightRetreat=separatedCenterFlightBiome(spatial_world_biome())&&!q.target&&!q.center&&h&&h->target&&h->target==h->center;
+ const int biome=spatial_world_biome();
+ const bool flightCrop=biome==5&&h&&q.target&&q.center==h->center&&!q.shieldPolygon;
+ const bool flightRetreat=separatedCenterFlightBiome(biome)&&!q.target&&!q.center&&h&&h->target&&h->target==h->center;
  return home&&h&&h->flightHome.get()==home&&h->session==s.session&&h->actor==q.actor&&h->body==q.body&&
    h->at<=q.at&&h->x==q.x&&h->z==q.z&&h->radius==q.radius&&h->yaw==q.heading&&h->phase==q.phase&&
-   (q.attackCenter||flightRetreat)&&!q.entering;
+   (q.attackCenter||flightCrop||flightRetreat)&&!q.entering;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_route_version(){return 2;}
 static int requestAnimalRoute(double actor,double bodyId,double centerId,double entering,double heading,double phase,bool deferRequest){
@@ -508,7 +510,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
  const auto& source=*pending.animalRouteSource;
  const auto& home=pending.animalFlightHome;
  const auto* finished=finishedAnimalStrikeFor(s,source.actor);
- if(separatedCenterFlightBiome(spatial_world_biome())&&spatial_body_count()>1&&(source.attackCenter||source.restoredFlightHome)&&!home){
+ const int biome=spatial_world_biome();
+ if(separatedCenterFlightBiome(biome)&&spatial_body_count()>1&&(biome==5||source.attackCenter||source.restoredFlightHome)&&!home){
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }
  if(home){
@@ -716,9 +719,9 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
  const auto& restored=ai.restoredAnimalStrike;
  if((mode<1||mode>3)&&!(p.kind==18&&mode==5&&restored)||(!retreat&&s.animalCropState[4]<=0)||!flightAnimalRadius(biome,s.animalCropState[8]))return -2;
  const bool center=s.animalCropState[22]==1;
- if((biome==1||separated)&&!center&&!retreat)return -2;
+ if((biome==1||separated&&biome!=5)&&!center&&!retreat)return -2;
  const auto* ar=restored?nullptr:&s.routeSlots[ai.slot];
- ReservationPath crop{mode==1&&!center&&!restoredRetreat?nullptr:ar,s.animalCropState[9],s.animalCropState[10]};
+ ReservationPath crop{mode==1&&!center&&!restoredRetreat&&biome!=5?nullptr:ar,s.animalCropState[9],s.animalCropState[10]};
  const RouteSlot* hr=nullptr;auto source=std::shared_ptr<const NativeHomeResourceRequest>(wi.homeRequest);
  if(source){if(!nativeHomeRequestBodyCurrent(s,wi))return -2;}
  else{
@@ -771,7 +774,7 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
    return hr&&c.worker==wi.actor&&c.animal==ai.actor&&c.homeAssignment==wi.assignmentSequence&&c.spawn==uint64_t(event)&&
      centerEncounterHome(s,ai,*ai.animalRouteRequest,c.worker,c.homeAssignment,c.spawn)==hr?1:-2;
   }
-  if(center&&hr){
+  if((center||separated)&&hr){
    if(nav_center_flight_animal_ready(worker,animal,double(ai.animalRouteRequest->sequence),event)!=1)return 0;
    if(separated?!separatedFlightRoutes(home,crop,reach):
       centerFlightClearAt(*hr,*crop.route,{crop.route->originX,crop.route->originZ},reach,s.effectiveTime)>s.effectiveTime)return 0;

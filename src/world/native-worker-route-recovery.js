@@ -456,7 +456,7 @@ export function copyPendingFlightRecovery(value){
  const at=value.at,world=value.worldBoundary===undefined?null:copyNativeWorldBoundary(value.worldBoundary);
  const coldRetreat=animal.purpose==='retreat'&&value.worldBoundary===undefined&&!home.homeFlightSourceSequence&&!animal.restore;
  if(value.version!==1||Object.keys(value).some(key=>!['version','at','home','animal','worldBoundary'].includes(key))||
-    !Number.isFinite(at)||at<home.requestedAt||home.version!==2||animal.purpose!=='center'&&!coldRetreat||
+    !Number.isFinite(at)||at<home.requestedAt||home.version!==2||animal.purpose==='retreat'&&!coldRetreat||
     animal.authorityEpoch!==home.authorityEpoch||animal.nativeSession!==home.nativeSession||
     animal.actorId===home.actorId||animal.bodyId===home.bodyId||animal.requestSequence<=home.requestSequence||
     animal.restore&&(animal.restore.requestedAt!==at||animal.restore.requestedAt!==home.requestedAt)||
@@ -740,7 +740,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
     members.some(({kind,proof})=>(nativeRecoveryGates(proof).length&&(![14,16,18,23].includes(kind)||!!refuge))||kind===18&&
     (proof.reference.sourceRequest?.raidSpawnSequence||proof.reference.sourceRequest?.recoveryHit)):
     !refs[0].sourceRequest?.raidSpawnSequence)||
-    strike&&(refs[1].purpose!=='center'||refs[1].restore&&refs[1].restore.requestedAt!==refs[0].sourceRequest?.requestedAt)||
+    strike&&refs[1].restore&&refs[1].restore.requestedAt!==refs[0].sourceRequest?.requestedAt||
     retreat&&refs[0].sourceRequest.recoveryHit||
     (strike||retreat)&&(!sameNativeWorldBoundary(world,refs[1].worldBoundary)||
       members[0].proof.assignmentSequence>=members[1].proof.assignmentSequence)||

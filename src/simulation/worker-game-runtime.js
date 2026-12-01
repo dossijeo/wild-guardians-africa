@@ -94,10 +94,12 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    if(motion!==undefined){
     const boundary=copyNativeWorldBoundary(motion?.worldBoundary),remaining=motion?.remainingSeconds,done=result.stepsExecuted;
     const ruin=motion?.kind===4;
+    const restoredHome=motion?.kind===18;
     const attack=motion?.kind===27?Number.isSafeInteger(motion.attackId)&&motion.attackId>0:motion?.attackId===undefined;
-    if(item.kind!=='steps'||motion?.version!==1||![4,26,27].includes(motion.kind)||!attack||
+    if(item.kind!=='steps'||motion?.version!==1||![4,18,26,27].includes(motion.kind)||!attack||
        !boundary||!Number.isFinite(result.elapsed)||boundary.effectiveTime>result.elapsed||!Number.isSafeInteger(done)||
        !Number.isFinite(remaining)||remaining>command.seconds||result.unchanged||cut!==undefined||
+       restoredHome&&(done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed)||
        (ruin?motion.actorId!==undefined||boundary.effectiveTime!==result.elapsed||remaining<0||remaining>=command.seconds||
          done<(remaining?0:1)||done>planned-(remaining?1:0)||!Array.isArray(result.nativeWorldResources)||
          !result.nativeWorldResources.some(resource=>resource.kind===4&&sameNativeWorldBoundary(resource.worldBoundary,boundary)&&

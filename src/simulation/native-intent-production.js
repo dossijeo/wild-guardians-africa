@@ -5,6 +5,7 @@ import {isIntactRepairTarget,isRuinedSolidRepairTarget} from './rules.js';
 import {woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {sameNativeHomeRouteAttestation} from '../world/native-home-route.js';
 import {NATIVE_RESOURCE_PREPARATION_TIMEOUT} from './native-resource-preparation-client.js';
+import {nativeMovingHomeCropRaid} from './raids.js';
 const profileEnd=new Map(PROFILES.map(p=>[p.id,p.end]));
 const flightStopMarkers=new Set(['pending-farm-flight-stop','pending-idle-flight-stop','pending-task-flight-stop']);
 
@@ -33,16 +34,17 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     if(onlyActor===null&&blockedCropActors.has(actorId))continue;
     const r=planner.nativeAnimalCropState?.(actorId);
     const flight=planner.nativeRaidFlightMember?.(state,animal);
+    const sharedFlight=r&&flight&&(r.purpose==='center'||nativeMovingHomeCropRaid(state,animal,flight));
     // An arrived worker still owns its endpoint until Home19 retires it.
     // The waiting animal must leave that preparation its turn.
     const strikeReady=r?.mode===2&&!r.retreat&&r.arrived;
-    const arrivedHome=(r?.mode===1||strikeReady&&r.purpose==='center')&&flight?.nativeRouteAdmission==='native-home'&&planner.nativeHomeRouteExecution(flight.id)?.arrived;
+    const arrivedHome=(r?.mode===1||strikeReady&&sharedFlight)&&flight?.nativeRouteAdmission==='native-home'&&planner.nativeHomeRouteExecution(flight.id)?.arrived;
     const waitingForHome=arrivedHome||flightStopMarkers.has(flight?.nativeRouteAdmission)||
       r?.retreat&&flight?.nativeRouteAdmission==='pending-raid-flight-resources'||
-      r?.purpose==='center'&&(flight?.nativeRouteAdmission==='pending-raid-flight-resources'||
+      sharedFlight&&(flight.nativeRouteAdmission==='pending-raid-flight-resources'||
         r.mode===1&&planner.nativeCenterFlightAnimalReady?.(state,animal,r.requestSequence)===false);
     if(r?.mode===1&&!waitingForHome)return {actorId,kind:'animal-crop-route',operation:'startNativeAnimalCropRouteAfterGpuQuiescence',prepare:'prepareNativeAnimalCropRouteResources',requestSequence:r.requestSequence};
-    if(r?.mode===5&&!waitingForHome||strikeReady&&(!(r.purpose==='center'&&flight)||!arrivedHome&&planner.nativeCenterFlightStrikeReady?.(state,animal,r.requestSequence)))
+    if(r?.mode===5&&!waitingForHome||strikeReady&&(!sharedFlight||!arrivedHome&&planner.nativeCenterFlightStrikeReady?.(state,animal,r.requestSequence)))
       return {actorId,kind:'animal-crop-strike',operation:'startNativeAnimalCropStrikeAfterGpuQuiescence',prepare:'prepareNativeAnimalCropStrikeResources',requestSequence:r.requestSequence};
    }
   }

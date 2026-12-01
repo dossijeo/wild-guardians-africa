@@ -64,7 +64,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
-import {assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
+import {assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {occupiedEligibleGroup} from './raid-contention.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
@@ -177,6 +177,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   if(savedFlightMarker!==undefined&&(savedWorkerLifecycle!==1||savedRefuge!==undefined||savedEncounter))
    throw Error('Saved native raid flight has another owner');
   const savedFlight=savedFlightMarker===undefined?null:nativeRaidFlightCheckpointActors(game,savedFlightMarker);
+  const restoredCivilHomes=new Set(savedWorkerLifecycle===1&&!game.raid&&!savedFlight?
+   game.workers.filter(worker=>worker.nativeRouteAdmission==='native-home'&&worker.status==='returning'):[]);
   let restoringFarmFlight=!!savedFlight?.marker.farmStop;
   const savedCrop=savedWorkerLifecycle===1?shelteredCropCheckpointAnimal(game,savedRefuge!==undefined):null;
   const savedRetreat=savedWorkerLifecycle===1?(savedFlight?.marker.retreat?savedFlight.animal:null)??shelteredCenterRetreat(game)??(savedCrop?.status==='retreating'?savedCrop:null):null;
@@ -341,9 +343,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const [animal]=game.raid.animals,[worker]=game.workers;
    const raidSpawnSequence=Number(event.id.split('-').at(-1));
    if(!movingHome&&animal.species!=='warthog'||animal.targetId||animal.status!=='entering'||nativeBodies.id(animal.id)!==undefined)return;
-   const centerCohort=nativeCenterAttackCohort(game,worker);
+   const centerCohort=nativeCenterAttackCohort(game,worker),movingCrop=movingHome&&nativeMovingHomeCropRaid(game,animal,worker);
    const desertCenter=game.biome==='desierto'&&centerCohort;
-   if(game.biome!=='sabana'&&!desertCenter&&!(movingHome&&centerCohort))return;
+   if(game.biome!=='sabana'&&!desertCenter&&!(movingHome&&centerCohort)&&!movingCrop)return;
    let movingHomeTarget;
    if(movingHome){
     const moving=planner.nativeHomeRouteExecution(worker.id),center=game.structures[0];
@@ -355,7 +357,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const handle=moving.nativeRoute.routeHandle;
     if(session.core.wasm.nav_flight_center_origin_clear(handle.session,moving.actorId,moving.nativeRoute.assignmentSequence,animal.x,animal.z,animal.radius)!==1)return;
     movingHomeTarget=targetFor(game,animal,nav);
-    if(movingHomeTarget?.target!==center||movingHomeTarget.native||movingHomeTarget.shieldId||!movingHomeTarget.approach.path?.length||
+    if(!movingHomeTarget||!(movingHomeTarget.target===center?centerCohort:movingCrop&&canAttackCrop(game,movingHomeTarget.target))||
+       movingHomeTarget.native||movingHomeTarget.shieldId||!movingHomeTarget.approach.path?.length||
        !planner.requestNativeMovingHomeFlight(moving,raidSpawnSequence))return;
     Object.assign(worker,{nativeRouteAdmission:'pending-raid-flight-resources',destinationId:null,running:false,gateWaiting:false});
    }
@@ -1177,7 +1180,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const active=nativeProduction?.status().active;
     if(active?.kind!=='home-arrival')return null;
     const animal=game.raid?.animals[0],peer=animal&&planner.nativeRaidFlightMember(game,animal);
-    if(peer?.id!==active.actorId||planner.nativeFinishedAnimalCrop(game,animal)?.purpose!=='center')return null;
+    const finished=peer?.id===active.actorId&&planner.nativeFinishedAnimalCrop(game,animal);
+    if(!finished||finished.purpose!=='center'&&!nativeMovingHomeCropRaid(game,animal,peer))return null;
     // The in-flight arrival may describe the just-revoked strike. Free its
     // proposal before declaring the successor. The next confirmed publication
     // lets the producer prepare Home19 again against the current owners.
@@ -2878,7 +2882,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      if(nativeBodies&&(qualifyAnimalCrop||restoredCenter||ordinaryCenter||singleCenterRaid||shelteredCenter||
         game.raid&&game.raid.animals===activeCropWave))
        options.prepareCenterRuin=prepareCenterRuin;
-     if(nativeBodies&&(mixedFlight||savedFlight)&&game.raid)options.settleHomeBeforeCenterSuccessor=settleHomeBeforeCenterSuccessor;
+     if(nativeBodies&&(mixedFlight||savedFlight||movingCanyon)&&game.raid)options.settleHomeBeforeCenterSuccessor=settleHomeBeforeCenterSuccessor;
      if(qualifyRaidEncounter&&qualifyFarmFlee&&qualifyAnimalCrop&&nativeBodies)options.prepareEncounterDraft=prepareEncounterDraft;
      const completeStep=i=>{
        peerCapture?.checkpoint();worldCapture?.checkpoint();if(trackMicroIncome)trackIncome(game,[]);
@@ -2886,6 +2890,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        return stepsExecuted<steps&&!residency().missing.length;
      };
      let recoveryCut=null,centerMotionPublication=null,pendingRuinRecovery=false,gateMotionRecoveryCut=null;
+     for(const worker of restoredCivilHomes)if(!game.workers.includes(worker)||worker.status!=='returning')restoredCivilHomes.delete(worker);
+     const restoredCivilHome=game.pauses.length?null:restoredCivilHomes.values().next().value;
      const runSteps=first=>{
        if(restoringFarmFlight){stepsExecuted=0;return;}
        if(savedFlight?.marker.strike&&restoredAnimal&&planner.nativeAnimalCropState(restoredAnimal.id)?.mode===5){stepsExecuted=0;return;}
@@ -2942,11 +2948,26 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        restoringCenterWave=false;
        return runSteps(0);
      }
+     async function publishRestoredCivilHome(){
+       // The next raid can replace the civil route with its flight request.
+       // Publish the acquired Home at the saved clock before that can happen.
+       const worker=restoredCivilHome;
+       if(!planner.nativeHomeRouteExecution(worker.id)){
+         const acquired=await nativeProduction.wake(worker.id);
+         if(closed||acquired?.status!=='committed')throw Error('Saved civil Home requires an acquired route before advancing');
+       }
+       const reference=planner.nativeHomeRouteExecution(worker.id)?.binding.reference;
+       if(worker.nativeRouteAdmission!=='native-home'||reference?.worldBoundary.effectiveTime!==game.elapsed)
+         throw Error('Saved civil Home lost its acquired clock');
+       restoredCivilHomes.delete(worker);
+       stepsExecuted=0;
+       centerMotionPublication={version:1,kind:18,actorId:reference.actorId,worldBoundary:reference.worldBoundary,remainingSeconds:command.seconds};
+     }
      const finishCapture=()=>{activeHistoricalCapture=null;if(clockCapture){clockCapture.end=game.elapsed;clockCapture.endPauses=[...game.pauses];}if(worldCapture)worldMotionTrace=worldCapture.finish();if(start){const end={at:game.elapsed,x:trackedActor.x,z:trackedActor.z},segments=motionSegments;motionSegments=null;let x=start.x,z=start.z,continuous=true,timed=true,lastTime=start.at;for(const segment of segments){if(segment.x0!==x||segment.z0!==z)continuous=false;x=segment.x1;z=segment.z1;if(!Number.isFinite(segment.t0)||!Number.isFinite(segment.t1)||segment.t0<lastTime-1e-8||segment.t1<segment.t0||segment.t1>end.at+1e-8)timed=false;else lastTime=segment.t1;}if(end.x!==x||end.z!==z||!(game.raid?.animals??[]).includes(trackedActor)&&!game.workers.includes(trackedActor))continuous=false;motionTrace={actorId:trackedActor.id,start,end,segments,continuous,timed,...(peerCapture?peerCapture.finish():{})};}};
      activeHistoricalCapture=eventBoundaries;
      const closing=!nativeBoundaryPending&&unattendedGateMotors();
      let pending;
-     try{pending=restoringCenterWave&&!game.pauses.length?restoreCenterWaveBeforeAdvance():
+     try{pending=restoredCivilHome?publishRestoredCivilHome():restoringCenterWave&&!game.pauses.length?restoreCenterWaveBeforeAdvance():
        restoringRefugeMotors&&!game.pauses.length?runGateMotionAdvance(restoreRefugeClosingGates).then(motion=>{
        if(!motion)return runSteps(0);
        stepsExecuted=0;

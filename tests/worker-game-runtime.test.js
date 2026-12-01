@@ -175,7 +175,7 @@ test('a held structure can use the FIFO while a demanded chunk and its remaining
  }finally{runtime.dispose();}
 });
 
-for(const kind of [26,27])test('publishing center motion '+kind+' preserves every step before a pending pause',async()=>{
+for(const kind of [18,26,27])test('publishing native motion '+kind+' preserves every step before a pending pause',async()=>{
  let now=0,wake,sequence=0,elapsed=12;
  const sent=[],seen=[],client={ready:Promise.resolve(),submit(command){
   let resolve;
@@ -200,6 +200,17 @@ for(const kind of [26,27])test('publishing center motion '+kind+' preserves ever
   pause.catch(()=>{});
   assert.equal(sent[1].command.steps,2);
   const worldBoundary={version:1,authorityEpoch:'s',nativeSession:1,ticket:27,effectiveTime:12};
+  if(kind===18){
+   await reply(1,{elapsed:12,stepsExecuted:0,centerMotionPublication:{version:1,kind,actorId:5,worldBoundary,remainingSeconds:.05}});
+   assert.deepEqual(sent[2].command,sent[1].command);
+   assert.equal(runtime.status().pendingSteps,2);
+   await reply(2,{elapsed:12.1,stepsExecuted:2});
+   assert.equal(sent[3].command.kind,'pause');
+   await reply(3);await pause;
+   assert.deepEqual(seen,[12,12,12.1,12.1]);
+   assert.equal(runtime.status().pendingSteps,0);
+   return;
+  }
   await reply(1,{elapsed:12.02,stepsExecuted:0,centerMotionPublication:{version:1,kind,actorId:5,
    ...(kind===27?{attackId:10}:{}),worldBoundary,remainingSeconds:.03}});
   assert.deepEqual(sent[2].command,{kind:'advance',seconds:.03,nightFastForward:true});

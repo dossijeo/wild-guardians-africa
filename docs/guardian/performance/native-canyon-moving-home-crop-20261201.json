@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "4e3511c25023934845e1117e97c20073f1470acb",
+  "nativeBinaries": {
+    "standaloneSha256": "d5adc6e870e32739358c725032389e8799b6191f1d69662eed033ce2bb1f10e4",
+    "pthreadSha256": "a480abf64e74d2e1fd931b26aa9dc45702e5065cfac1d6c7bf52451ad322ec34"
+  },
+  "scenario": {
+    "biome": "gran-canon",
+    "seed": "712",
+    "worker": "worker-8",
+    "profile": "olderFemale",
+    "checkpointAt": 370.4999999999774,
+    "checkpointSha256": "a527f21842517d60e15ccd45c96d6b814c8c7d5fd87ae0b2c6dbbec44ebad6ad",
+    "plots": [
+      {
+        "id": "plant-3",
+        "species": "platano",
+        "x": -35.136985778808594,
+        "z": 148.57230564951897
+      },
+      {
+        "id": "plant-5",
+        "species": "platano",
+        "x": -25.136985778808594,
+        "z": 142.57230564951897
+      }
+    ],
+    "ledger": {
+      "spatial-opening-center": {
+        "n": "-800",
+        "d": "1"
+      },
+      "initial-platano--4-10": {
+        "n": "-150",
+        "d": "1"
+      },
+      "initial-platano-6-4": {
+        "n": "-150",
+        "d": "1"
+      },
+      "paid-mixed-trial": {
+        "n": "-30",
+        "d": "1"
+      }
+    }
+  },
+  "baseline": {
+    "reportSha256": "3ffe532dabaf78e66d46cccf880e62ac41e866a39b858d5a3f671e30ac5b4c38",
+    "error": "Error: Native task game cohort contains an unsupported mover",
+    "target": "plant-3",
+    "selectorReportSha256": "ca4c77eb76f0d977d420217ef0d8ceb2c82ad37316fb461c5cec31b56bef8b47"
+  },
+  "separation": {
+    "homePreparedSha256": "518c66fb29d7f795c85ff00778a503524ccabe22e7a4cc80a96496b1e565b520",
+    "homeMaxZ": 93.28175979629134,
+    "cropMinZ": 149.91314921233152,
+    "lowerBound": 56.63138941604018,
+    "encounterReach": 2.2
+  },
+  "nvidiaContinue": {
+    "reportSha256": "170fcf77b74adacdad824653f3eb08034c83b02d84844a7d0f8c705bc4914291",
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "workerBody": 1,
+    "animalBody": 2,
+    "sharedApproach": {
+      "drawSequence": 32,
+      "worldTicket": 6,
+      "homeAge": 1.649999976158142
+    },
+    "sharedStrike": {
+      "homeAge": 5.499999523162842
+    },
+    "acquired": [
+      {
+        "kind": 26,
+        "purpose": "crop",
+        "targetId": 3,
+        "age": 0,
+        "ticket": 6,
+        "drawSequence": 32
+      },
+      {
+        "kind": 27,
+        "purpose": "crop",
+        "targetId": 3,
+        "age": 0,
+        "ticket": 8,
+        "drawSequence": 37
+      },
+      {
+        "kind": 26,
+        "purpose": "center",
+        "targetId": 2,
+        "age": 0,
+        "ticket": 12,
+        "drawSequence": 79
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "targetId": 2,
+        "age": 0,
+        "ticket": 14,
+        "drawSequence": 175
+      },
+      {
+        "kind": 26,
+        "purpose": "retreat",
+        "targetId": null,
+        "age": 0,
+        "ticket": 16,
+        "drawSequence": 222
+      }
+    ],
+    "hits": [
+      {
+        "targetId": "plant-3",
+        "attackId": "attack-24",
+        "simulationTime": 380.8018161888718
+      },
+      {
+        "targetId": "structure-2",
+        "attackId": "attack-29",
+        "simulationTime": 397.75181618885637
+      }
+    ],
+    "homeArrival": {
+      "ticket": 10,
+      "drawSequence": 61,
+      "at": 379.10181618887333
+    },
+    "centerHp": 580,
+    "remainingCrops": [
+      "plant-5"
+    ],
+    "raidEnded": 401.6718161888528,
+    "absenceFrame": 252,
+    "drained": true
+  },
+  "cpuStrikeRestore": {
+    "reportSha256": "b5e0976089a762840b6e42f5bcc2d41f8a0acbeb94507514b0d8c0c6a1f7faba",
+    "checkpointAt": 371.7999999999762,
+    "hits": [
+      [
+        "attack-23",
+        "plant-3"
+      ],
+      [
+        "attack-27",
+        "structure-2"
+      ]
+    ],
+    "ages": [
+      {
+        "kind": "home",
+        "age": 0
+      },
+      {
+        "kind": "crop-strike",
+        "age": 0
+      }
+    ]
+  },
+  "scope": [
+    "A fresh deterministic campaign hires and pays the worker and buys the two plots. NVIDIA starts using Continue before the raid with the saved civil Home already in motion.",
+    "The checkpoint during the joint crop strike was restored with deterministic Draw in CPU. NVIDIA evidence covers pre-raid Continue, the complete mixed raid and drain. Overlapping encounter corridors and frame cadence are outside the evidence."
+  ]
+}
