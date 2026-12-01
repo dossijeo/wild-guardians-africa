@@ -3,7 +3,7 @@ import {copyTask25HomeSource,sameTask25HomeSource} from '../native-task25-home-r
 import {copyNativeTaskStartProposal} from '../native-task-start-presentation.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from '../../simulation/encounters.js';
 import {guardianImpactTime} from '../../simulation/guardian-timing.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeWoundedRefuge,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeWoundedRefuge,nativeAnimalApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
 import {sameGuardianPendingRequest} from '../native-guardian-fall-recovery.js';
 import {sameNativeFarmArrivalRouteReference} from '../native-farm-arrival-route.js';
 import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,verifiesCenter} from '../native-center-ruin-source.js';
@@ -1001,7 +1001,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       const execution=action?nativeTaskActionExecution(nativeTaskActionActor(recoveredWorkerRoute.proof.reference.request)):
         settlement?nativeSettledWorkerExecution(recoveredWorkerRoute.proof.reference.actorId):
         strike?nativeAnimalCropStrikeExecution('animal-'+recoveredWorkerRoute.proof?.reference?.actorId):
-        crop?nativeAnimalCropRouteExecution('animal-'+data[0],{allowArrivedCenter:true}):profile.kind===18?nativeHomeRouteExecution(data[0]):
+        crop?nativeAnimalCropRouteExecution('animal-'+data[0],{allowArrivedApproach:true}):profile.kind===18?nativeHomeRouteExecution(data[0]):
         profile.kind===22?nativeIdleStrollExecution(data[0]):task?nativeTaskExecution(data[0]):
         carry?nativeDeliveryExecution(data[0]):nativeFarmArrivalRouteExecution(data[0]);
       const binding=task?nativeTaskStartBinding(data[0]):execution?.binding;
@@ -2022,20 +2022,24 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       live?.center===reference.centerId&&live.centerX===target.x&&live.centerZ===target.z&&
       live.targetX===target.x&&live.targetZ===target.z;
   }
-  function nativeAnimalCropRouteExecution(actorId,{sharedCut=false,flightWorker=null,flightHome=null,ruin=null,pendingRuin=null,allowArrivedCenter=false,wave=false}={}){
+  function nativeAnimalCropRouteExecution(actorId,{sharedCut=false,flightWorker=null,flightHome=null,ruin=null,pendingRuin=null,allowArrivedApproach=false,wave=false}={}){
     const proof=acquiredAnimals.get(numericId(actorId)),r=proof?.reference;
-    if(r?.kind!==26||actorId!=='animal-'+r.actorId||
-       !(sharedCut?nativeRecoveryCovers(nativeWorldBoundary(),r.worldBoundary):sameNativeWorldBoundary(r.worldBoundary,nativeWorldBoundary())))return null;
+    if(r?.kind!==26||actorId!=='animal-'+r.actorId)return null;
+    const world=nativeWorldBoundary();
+    if(!(sharedCut?nativeRecoveryCovers(world,r.worldBoundary):sameNativeWorldBoundary(r.worldBoundary,world)))return null;
     const animal=owningState?.raid?.animals.find(row=>row.id===actorId);
     const live=animal&&nativeAnimalCropState(actorId),binding=live&&nativeAnimalRouteBinding(actorId);
     const origin=wave&&!live?.arrived&&live?.executedThrough===r.worldBoundary.effectiveTime;
     const heading=animal?.heading??(origin?0:undefined),phase=animal?.motionPhase??(origin?0:undefined);
-    const crop=live?.arrived&&!r.purpose&&flightHome&&nativeMovingHomeCropRaid(owningState,animal,flightWorker)&&
-      nativeRaidFlightApproachEndpoint(nativeWorldBoundary(),proof,live.executedThrough,flightHome)&&
+    const arrived=live?.arrived&&allowArrivedApproach&&nativeAnimalApproachEndpoint(world,proof,live.executedThrough);
+    const crop=live?.arrived&&!r.purpose&&!live.shieldPolygon&&(flightHome?
+      nativeMovingHomeCropRaid(owningState,animal,flightWorker)&&nativeRaidFlightApproachEndpoint(world,proof,live.executedThrough,flightHome):
+      arrived&&!flightWorker&&nativeWorkerLifecycle&&owningState.raid?.daytime===false&&wasm.spatial_body_count()===1&&
+      owningState.workers.every(worker=>nativeWorkerHomeInactive(worker.id)))&&
       nativeCropRouteSubject(owningState,animal,flightWorker,live)?.target;
     const cropEndpoint=crop?.id==='plant-'+r.targetId&&crop.x===r.targetX&&crop.z===r.targetZ;
-    const endpoint=live?.arrived&&(centerRuinApproachEndpoint(ruin,nativeWorldBoundary(),proof,live.executedThrough,pendingRuin)||
-      allowArrivedCenter&&nativeCenterApproachEndpoint(nativeWorldBoundary(),proof,live.executedThrough)||cropEndpoint||wave&&r.purpose!=='retreat');
+    const endpoint=live?.arrived&&(centerRuinApproachEndpoint(ruin,world,proof,live.executedThrough,pendingRuin)||
+      arrived&&r.purpose==='center'||cropEndpoint||wave&&r.purpose!=='retreat');
     const exit=r.purpose==='retreat'?(nativeRetreatSubject(owningState,animal,flightWorker)??encounterRetreatOwner(owningState,animal,live)?.exit):null;
     const expected=r.purpose==='retreat'?exit?.x===r.targetX&&exit.z===r.targetZ:
       ['entering','walking'].includes(animal?.status)&&(r.purpose==='center'?
@@ -2122,7 +2126,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const home=nativeHomeRouteExecution(worker.id);
     // The animal can wait at its certified approach while Home is still moving.
     const crop=kind===27?nativeAnimalCropStrikeExecution(animal.id,{flightWorker:worker}):
-      nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,flightWorker:worker,flightHome:home?.binding,allowArrivedCenter:true});
+      nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,flightWorker:worker,flightHome:home?.binding,allowArrivedApproach:true});
     const cut=nativeWorldBoundary(),homeWorld=home?.binding.reference.worldBoundary,cropWorld=crop?.binding.reference.worldBoundary;
     if(!home||home.arrived||home.executedThrough!==game.elapsed||!crop||crop.binding.reference.purpose==='retreat'&&!nativeMovingHomeCenterRaid(game,animal)||
        !nativeRecoveryCovers(cut,homeWorld)||!nativeRecoveryCovers(cut,cropWorld)||

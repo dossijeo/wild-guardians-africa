@@ -27,7 +27,7 @@ import {copyNativeResumeReference,sameNativeResumeReference} from '../world/nati
 import {copyNativeSuspendedBodyReference,sameNativeSuspendedBodyReference} from '../world/native-suspended-body-reference.js';
 import {nativeIdleStrollStopCodec,nativeFarmArrivalStopCodec,nativeTaskRouteStopCodec,NATIVE_STOP_POSE_FIELDS} from '../world/native-worker-route-stop-codec.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeIdleCycleRecoveryPhase,copyRecoveredEncounterFall,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeStationaryRefuge,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeRaidFlightApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeIdleCycleRecoveryPhase,copyRecoveredEncounterFall,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeStationaryRefuge,nativeAnimalApproachEndpoint,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeRaidFlightApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {copyNativeTaskActionReference,nativeTaskActionActor,nativeRecoverableCompletedTaskActionKind} from '../world/native-task-action-presentation.js';
 import {copyNativeTaskActionRestoreReference,sameNativeTaskActionRestoreReference} from '../world/native-task-action-restore-reference.js';
 import {copyNativeTaskActionAttestation,nativeTaskActionAttestationCovers,sameNativeTaskActionAttestation as sameActionProof} from '../world/native-task-action-attestation.js';
@@ -1699,9 +1699,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         matches(active.get(peerHome.actorId),{actorId:peerHome.actorId,assignmentSequence:approachHome.assignmentSequence,
           routeHandle:peerHome.expectedRouteHandle});
       const approachEndpoint=kind===26&&(recoveredCropWave?recoveredCropWaveEndpoint(proof,clock?.committedThrough):
-        sharedCut&&(cohortSize===1||ruin||pendingRuin)?
-        centerRuinApproachEndpoint(ruin,boundary,proof,clock?.committedThrough,pendingRuin):
-        flightCropEndpoint||(cohortSize===1||cohortSize===2&&!ordinaryWorkers)&&nativeCenterApproachEndpoint(boundary,proof,clock?.committedThrough));
+        !sharedCut?cohortSize===1&&nativeAnimalApproachEndpoint(boundary,proof,clock?.committedThrough):
+        cohortSize===1||ruin||pendingRuin?centerRuinApproachEndpoint(ruin,boundary,proof,clock?.committedThrough,pendingRuin):
+        flightCropEndpoint||cohortSize===2&&!ordinaryWorkers&&nativeCenterApproachEndpoint(boundary,proof,clock?.committedThrough));
       const cohortCurrent=recoveredCropWave?kind===26&&sharedCut&&cropCohortBodies.get(ref.actorId)===ref.bodyId:
         actors.size===cohortSize+Number(pendingFlight)-Number(!!strikeHome)&&active.size===movingCount;
       if(closed||!clock||!cohortCurrent||proof.gateIds.length>profile.maxGates||

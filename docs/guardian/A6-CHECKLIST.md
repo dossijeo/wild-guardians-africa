@@ -2215,6 +2215,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   el corredor en otra época, a edad cero y desde la misma pose y fase.
   NVIDIA confirmó los dos golpes y presentó la ausencia en el cuadro 293.
   [Recibo](performance/native-canyon-moving-home-crop-arrival-20261201.json).
+  Con los civiles ya refugiados, el sustituto también puede conservar la
+  llegada al cultivo. En Manglares 123 confirmó el extremo de Route26 a
+  t563,3701, canceló el ticket pendiente 4 y adquirió el golpe con el 6.
+  Game confirmó un golpe al cultivo y otro al centro. El cuadro 130
+  presentó la ausencia y Draw drenó. El control de Desierto con un portón
+  pagado comprueba la misma muestra para picking. Gran Río, Volcanes y
+  Gran Cañón confirman la selección del corredor terminal en CPU.
+  [Recibo y alcance](performance/native-sheltered-crop-arrival-recovery-20261201.json).
   Tres trabajadores contratados en Sabana recuperan sus ciclos Idle21 en el
   primer cuadro del sustituto. NVIDIA confirmó los tres relojes, el picking
   previo a la reanudación, el saldo y el drenaje. El control de CPU exige además

@@ -7,7 +7,7 @@ import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transf
 import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,nativeWaveRetreatStop,raidStrikeClips} from '../simulation/raids.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
 import {centerRuinStrikeCompletions,verifiesCenter} from '../world/native-center-ruin-source.js';
-import {centerRuinApproachEndpoint,matchesNativeCenterEndpointPose,nativeCenterApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,matchesNativeAnimalEndpointPose,nativeAnimalApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint} from '../world/native-worker-route-recovery.js';
 import {createBakedWalkRetry} from './baked-walk-retry.js';
 import {admitRosterActor,disposePendingRosterActor,releaseRosterActor,releaseRosterMotion} from './webgpu-roster-admission.js';
 import {bindWebGpuActorMotion} from './webgpu-actor-motion-binding.js';
@@ -296,8 +296,8 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     source.cropWaveId&&recoveredCropWaveEndpoint(proof,execution.executedThrough)||
       centerRuinApproachEndpoint(source.ruin,source.recoveryCut,proof,execution.executedThrough,source.pendingRuin)||
       nativeRaidFlightApproachEndpoint(source.recoveryCut,proof,execution.executedThrough,source.flightHome):
-    nativeCenterApproachEndpoint(resources.worldBoundary,proof,execution.executedThrough))&&
-    matchesNativeCenterEndpointPose(execution,resources.presentation);
+    nativeAnimalApproachEndpoint(resources.worldBoundary,proof,execution.executedThrough))&&
+    matchesNativeAnimalEndpointPose(execution,resources.presentation);
   if(execution?.kind!==profile.executionKind||execution.arrived!==false&&!endpoint||execution.actorId!==ref.actorId||
      execution.bodyId!==ref.bodyId||!profile.sameAttestation(proof,execution.binding)||
      execution.executedThrough<ref.worldBoundary.effectiveTime||execution.executedThrough>=ref.endTime&&!endpoint||
@@ -495,7 +495,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
        nativeWaveRetreatStop(state,entity,route,proof.assignmentSequence);
      if(stop?.bodyId===route.bodyId&&stop.assignmentSequence===proof.assignmentSequence&&
         (!approach||stop.center==='structure-'+route.targetId)&&stop.at>=route.worldBoundary.effectiveTime&&
-        (stop.at<=route.endTime||approach&&matchesNativeCenterEndpointPose(stop,entry.cropOwner.support.presentation))&&
+        (stop.at<=route.endTime||approach&&matchesNativeAnimalEndpointPose(stop,entry.cropOwner.support.presentation))&&
         entity.x===stop.x&&entity.z===stop.z&&entity.heading===stop.yaw&&entity.motionPhase===stop.phase){
       const {cropWaveId}=entry.cropOwner;
       releaseCropOwner(entry);

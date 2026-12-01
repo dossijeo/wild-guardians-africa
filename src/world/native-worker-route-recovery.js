@@ -52,24 +52,26 @@ export function centerRuinApproachEndpoint(ruin,world,binding,at,pendingRuin=nul
 }
 
 export function nativeCenterApproachEndpoint(world,binding,at){
+ return binding?.reference?.purpose==='center'&&nativeAnimalApproachEndpoint(world,binding,at);
+}
+
+export function nativeAnimalApproachEndpoint(world,binding,at){
  const ref=binding?.reference;
- return ref?.kind===26&&ref.purpose==='center'&&Number.isFinite(at)&&at>=ref.endTime&&
+ return ref?.kind===26&&(ref.purpose===undefined||ref.purpose==='center')&&Number.isFinite(at)&&at>=ref.endTime&&
    sameNativeWorldBoundary(world,ref.worldBoundary);
 }
 
 export function nativeRaidFlightApproachEndpoint(world,binding,at,home){
  const peer=home?.reference,ref=binding?.reference;
- const crop=ref?.kind===26&&!ref.purpose&&Number.isFinite(at)&&at>=ref.endTime&&
-   sameNativeWorldBoundary(world,ref.worldBoundary)&&home?.assignmentSequence<binding.assignmentSequence&&
-   peer?.sourceRequest?.requestSequence<ref.requestSequence;
- return (crop||nativeCenterApproachEndpoint(world,binding,at))&&!!peer?.sourceRequest?.raidSpawnSequence&&
+ return nativeAnimalApproachEndpoint(world,binding,at)&&!!peer?.sourceRequest?.raidSpawnSequence&&
+   (ref.purpose==='center'||home.assignmentSequence<binding.assignmentSequence&&peer.sourceRequest.requestSequence<ref.requestSequence)&&
    peer.actorId!==ref.actorId&&peer.bodyId!==ref.bodyId&&at<peer.endTime&&
    nativeRecoveryCovers(world,peer.worldBoundary)&&!sameNativeWorldBoundary(world,peer.worldBoundary);
 }
 
-const centerEndpointPose=['x','z','phase','yaw'].map(field=>[field,NATIVE_ROUTE_PRESENTATION_FIELDS.indexOf(field)-NATIVE_ROUTE_PRESENTATION_WIDTH]);
-export function matchesNativeCenterEndpointPose(execution,presentation){
- return centerEndpointPose.every(([field,offset])=>execution[field]===presentation.rows.at(offset));
+const animalEndpointPose=['x','z','phase','yaw'].map(field=>[field,NATIVE_ROUTE_PRESENTATION_FIELDS.indexOf(field)-NATIVE_ROUTE_PRESENTATION_WIDTH]);
+export function matchesNativeAnimalEndpointPose(execution,presentation){
+ return animalEndpointPose.every(([field,offset])=>execution[field]===presentation.rows.at(offset));
 }
 
 const workerEndpointPose=['x','z','yaw','runPhase','walkPhase','carryPhase','runRemaining'].map(field=>

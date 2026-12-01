@@ -267,7 +267,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   if(pending?.mode===5&&actorId==='animal-'+pending.actor)return pending.requestSequence;
   const execution=planner.nativeCenterRuinRouteRecovery?.()?.execution??
     planner.nativeRaidFlightRecoveryExecutions?.()?.[1]??
-    planner.nativeAnimalCropRouteExecution?.(actorId,{allowArrivedCenter:true});
+    planner.nativeAnimalCropRouteExecution?.(actorId,{allowArrivedApproach:true});
   return execution?.arrived&&actorId==='animal-'+execution.actorId?execution.binding.reference.requestSequence:null;
  }
  function protectedCivilSuccessorSource(kind,actorId){
