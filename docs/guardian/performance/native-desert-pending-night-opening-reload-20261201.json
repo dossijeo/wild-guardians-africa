@@ -1,0 +1,156 @@
+{
+  "revision": "5824b2886093fc6161b0939d19c772e65ca97aa1",
+  "scope": "Desert 712, public Continue save taken after RaidSpawned while Home18 was awaiting admission and the prior Home gate was still opening. The NVIDIA run used the configured native worker profile and the ordinary Hosted clock in the working checkout, which contained unrelated local rendering edits. Its assertion harness retained only the Home18 READY reply.",
+  "checkpoint": {
+    "version": 4,
+    "at": 252.11600000000513,
+    "spawnEvent": "event-35",
+    "spawnAt": 252.01999999999967,
+    "gate": {
+      "id": "structure-7",
+      "opening": 0.33193686600877,
+      "reservedByHome": false
+    },
+    "motor": {
+      "gateId": 7,
+      "from": 0,
+      "target": 1,
+      "start": 251.91683788039987,
+      "end": 252.51683788039986
+    },
+    "pose": {
+      "x": 98.19047595948908,
+      "z": -8,
+      "yaw": -1.5707963267948966,
+      "runPhase": 0,
+      "walkPhase": 79.02017860369007,
+      "carryPhase": 0,
+      "runRemaining": 105.80409353316266
+    },
+    "homePathSaved": false
+  },
+  "cpu": {
+    "baselineRejection": "physics-active",
+    "focused": {
+      "tests": 51,
+      "pass": 51,
+      "fail": 0,
+      "skipped": 0
+    },
+    "latestCut": {
+      "tests": 3,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 2
+    },
+    "fixedStepHits": [
+      {
+        "attackId": "attack-36",
+        "targetId": "structure-2"
+      },
+      {
+        "attackId": "attack-39",
+        "targetId": "structure-2"
+      }
+    ]
+  },
+  "pendingLossCut": {
+    "route": {
+      "version": 2,
+      "pendingFlight": true,
+      "members": []
+    },
+    "pendingKeys": [
+      "version",
+      "at",
+      "home",
+      "animal"
+    ],
+    "gate": {
+      "id": "structure-7",
+      "opening": 0.33193686600877,
+      "reservedByHome": false
+    },
+    "acceptedWithoutGateBinding": true
+  },
+  "nvidia": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "heldAt": 252.11600000000513,
+    "heldMilliseconds": 700.824951171875,
+    "preparedMotorRows": [
+      252.11600000000513,
+      0.33193686600877,
+      252.51683788039986,
+      1,
+      262.6363045505833,
+      1
+    ],
+    "homeFirstSubmit": {
+      "sequence": 92,
+      "at": 252.11600000000513,
+      "homeAge": 0,
+      "gateElapsed": 252.11600000000513,
+      "bodyId": 1
+    },
+    "animalFirstSubmit": {
+      "sequence": 102,
+      "at": 254.36600000000564,
+      "age": 0,
+      "bodyId": 2
+    },
+    "openingSamples": [
+      {
+        "sequence": 92,
+        "gateElapsed": 252.21599999404467
+      },
+      {
+        "sequence": 98,
+        "gateElapsed": 252.41599998212374
+      }
+    ],
+    "finalOpening": 1,
+    "home19At": 263.86599999999885,
+    "hits": [
+      {
+        "attackId": "attack-38",
+        "targetId": "structure-2",
+        "simulationTime": 298.16599999996765
+      },
+      {
+        "attackId": "attack-42",
+        "targetId": "structure-2",
+        "simulationTime": 305.31599999996115
+      }
+    ],
+    "centerHp": 560,
+    "raidEndedAt": 328.53599999994003,
+    "absence": {
+      "sequence": 504,
+      "at": 328.68599999994007
+    },
+    "drained": true,
+    "pageErrors": [],
+    "consoleDiagnostics": [
+      {
+        "path": "/favicon.ico",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      },
+      {
+        "path": "/favicon.ico",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      }
+    ]
+  },
+  "sha256": {
+    "browser": "bbfad496136cc6b491d220cf9dcfb4b24bc68ef1d493b525220bdf0920d7d64b",
+    "checkpoint": "80dd986b478db32960727e63969f0ea7eba490fe80ae52849e5e7efd731296bc",
+    "negative": "7760fa67821f99e34e4d714c67df20b7cf157ffafed6b00d90e96f33f1d1cf6b",
+    "focus": "e59dfb3f663b9ca39d0226052843b8c65147ae4a54d519c6aeef8eb6f0b9a640",
+    "latestCut": "298bb08fe5c9eaa3ed47e8dc02daa3219a02b29cebe7e26aa211293552073e2f",
+    "fixedStepHits": "e16fa46b0b6f0385decb90fbe8cdd74653c36cf37f731c5ad2c2509b9dcec5c7",
+    "lossCut": "a3736e1ec0b8c508eca295ad3c303134ed31a48a65b330d456cc733354bab7d4"
+  }
+}
