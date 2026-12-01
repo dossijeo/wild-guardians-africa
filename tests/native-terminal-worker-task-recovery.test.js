@@ -294,7 +294,7 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
   assert(save,'expected Carry with a moving gate');
   assert.deepEqual(original.faults,[]);
  }finally{await original.close();}
- for(const {delay,mode,southEntry,loss,afterGo,cropTarget,closeCrop} of [
+ for(const {delay,mode,southEntry,loss,afterGo,cropTarget,closeCrop,refugeLoss} of [
   {delay:.2,mode:'moving gate, then center raid and retreat',southEntry:true},
   {delay:.65,mode:'open gate, then alternate approach to the same center'},
   {delay:.2,mode:'cancelled READY'},
@@ -304,6 +304,8 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
   {delay:.65,mode:'terminal loss after GO with one settled gate',loss:'preparer first',afterGo:true},
   {delay:.2,mode:'south crop waits for Home19',southEntry:true,cropTarget:true},
   {delay:.65,mode:'north crop moves alongside Home18',cropTarget:true},
+  {delay:.65,mode:'north crop recovers from Draw loss after Home19 while walking',cropTarget:true,refugeLoss:26},
+  {delay:.65,mode:'north crop recovers from Draw loss after Home19 during its strike',cropTarget:true,refugeLoss:27},
   {delay:.65,mode:'a completed crop strike waits for the worker still moving Home',cropTarget:true,closeCrop:true},
   {delay:.2,mode:'south crop survives loss before Stop25 GO',southEntry:true,cropTarget:true,loss:'hold first'},
   {delay:.65,mode:'north crop survives loss after Stop25 GO',cropTarget:true,loss:'preparer first',afterGo:true}
@@ -315,7 +317,7 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
    if(!cropTarget)anchor.alive=false;
    if(closeCrop)Object.assign(anchor,{x:-7,z:20});
    initial.dayPlan={at:initial.time+delay,done:false,group:['warthog']};
-   let stop,accept,refuse,replacement,attached=false,ports;
+   let stop,accept,refuse,replacement,attached=false,ports,recoveredCrop,refugeBinding;
    const world=await nativeProductionAuthority(initial,{
     ...savedNativeAuthorityOptions(save),nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true,
     async onPrepare(record){
@@ -332,7 +334,8 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
      if(stop||record.kind!=='task-route-stop'||!record.resources.nativeStop.carryFlight)return;
      stop=record;
      return new Promise((resolve,reject)=>{accept=resolve;refuse=reject;});
-    }
+    },
+    onCommit(_record,receipt){refugeBinding=receipt.nativeHomeArrivalBinding??refugeBinding;}
    });
    try{
     await untilProduction(world,()=>world.records.some(row=>row.kind==='task-consequence'&&row.committed));
@@ -511,16 +514,60 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
     assert(activeHost.inspect().nativeRouteFrame.bindings.some(row=>row.nativeStopped?.kind==='native-task-route-stopped-body'));
     const events=[...reply.events];
     const cropSaves=new Map();
+    async function recoverCrop(current){
+     const [animal]=current.raid.animals,at=current.elapsed,actorId=Number(animal.id.slice(7));
+     const record=world.records.findLast(row=>row.cropBinding?.reference.actorId===actorId);
+     const proof=record?.cropBinding;
+     if(!refugeBinding||proof?.reference.kind!==refugeLoss||!(at>proof.reference.worldBoundary.effectiveTime&&at<proof.reference.endTime))return;
+     await record.packet.presented;
+     world.gpu.device.destroy();
+     world.retireResourceEndpoint();
+     const hold=await world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+     const retired=await world.authority.flushNativeResourcePreparation({allowRetired:true});
+     assert(retired.terminal&&retired.callbacksSettled);
+     const route=await world.authority.terminalWorkerRoute();
+     assert.deepEqual(route,{version:2,refuge:true,members:[{kind:refugeLoss,actorId}]});
+     ports=new MessageChannel();
+     replacement=await drawFixture({capabilities:{nativeHomeArrivalVersion:1,nativeAnimalCropVersion:1}},
+      {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
+     const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+     const [{execution}]=source.members,{reference:ref}=execution.binding,epoch=ref.worldBoundary.effectiveTime;
+     assert.equal(execution.executedThrough,at);
+     assert.deepEqual(ref,proof.reference);
+     assert.deepEqual(execution.binding.preparedReference,record.resources.reference);
+     assert.equal(execution.binding.assignmentSequence,proof.assignmentSequence);
+     if(refugeLoss===27)assert.equal(`attack-${execution.binding.attackId}`,animal.attackId);
+     assert.deepEqual(source.refuge,refugeBinding);
+     assert.notEqual(ref.bodyId,source.refuge.reference.bodyId);
+     const {client,host,buffer,group}=replacement;
+     client.registerClockBinding(buffer,{byteOffset:0,epoch,semantic:'relative',nativeAnimalCrop:ref,
+      resourceEnd:ref.kind===26?nativeClockResourceEnd(epoch,ref.endTime):ref.endTime});
+     await assert.rejects(world.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+     const frame=replacement.frame(0,{nativeWorldBoundary:source.worldBoundary,
+      clock:{...world.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}});
+     await flush();await host.idle();host.present();await frame;
+     const {members}=await world.authority.checkHeldDraw(30,hold,route),age=floorFloat32(at-epoch);
+     assert.deepEqual(members,[{kind:refugeLoss,assignmentSequence:proof.assignmentSequence,nativeAnimalCrop:ref,relativeTime:age}]);
+     assert.equal(captureNativeRoutePickFrame(host.inspect()).getAnimalCropAge(ref),age);
+     assert.deepEqual(world.snapshot().raid.animals[0],animal);
+     await world.attachRecoveredResources(replacement,{cropGroups:[{ref,group}]});
+     attached=true;
+     assert(world.authority.resumeNativeIntentProduction(hold));
+     activeHost=host;
+     recoveredCrop={attackId:animal.attackId,bodyId:ref.bodyId};
+    }
     async function advanceRaid(){
      await world.present();
      const next=await world.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
      events.push(...next.events);
-     if(cropTarget&&!southEntry&&!closeCrop&&!loss&&cropSaves.size<3){
+     if(cropTarget&&!southEntry&&!closeCrop&&!loss&&(refugeLoss?!recoveredCrop:cropSaves.size<3)){
       const current=JSON.parse(next.snapshot),animal=current.raid?.animals[0],worker=current.workers[0];
       const route=world.records.some(row=>row.kind==='animal-crop-route'&&row.committed);
       const cut=animal?.targetId!==anchor.id||!route?null:worker.nativeRouteAdmission==='native-home'?'paired approach':
        worker.status!=='home'?null:animal.status==='attacking'?'refuge strike':'refuge approach';
-      if(cut&&!cropSaves.has(cut)){
+      if(refugeLoss){
+       if(cut===(refugeLoss===26?'refuge approach':'refuge strike'))await recoverCrop(current);
+      }else if(cut&&!cropSaves.has(cut)){
        const disk=prepareWorkerCheckpoint(world.command({kind:'snapshot',nativeAuthorityCheckpoint:true}),
         {slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
        assert.equal(disk.saved,true,`${cut}: ${disk.reason}`);
@@ -568,7 +615,12 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
     assert.equal(events.filter(event=>event.type==='CrateDropped').length,1);
     assert.equal(events.filter(event=>event.type==='CrateDelivered').length,0);
     assert.deepEqual(world.faults,[]);
-    if(cropTarget&&!southEntry&&!closeCrop&&!loss){
+    if(refugeLoss){
+     assert(recoveredCrop);
+     assert(routes.every(row=>row.resources.reference.bodyId===recoveredCrop.bodyId));
+     if(refugeLoss===27)assert.equal(hits[0].attackId,recoveredCrop.attackId);
+    }
+    if(cropTarget&&!southEntry&&!closeCrop&&!loss&&!refugeLoss){
      assert.deepEqual([...cropSaves.keys()],['paired approach','refuge approach','refuge strike']);
      for(const [cut,save] of cropSaves){
       const saved=deserialize(save),animal=saved.raid.animals[0];

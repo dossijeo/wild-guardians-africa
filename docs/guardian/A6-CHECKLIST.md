@@ -1514,6 +1514,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Tras Home19, el guardado público del norte conserva al trabajador refugiado y las aperturas asentadas de ambos portones. El control determinista recarga por separado la marcha al cultivo y Strike27 ya adquirido. Este último conserva el mismo `attackId` y el tiempo restante. Ambas recargas completan los cuatro golpes y `RaidEnded`; la caja conserva su estado guardado. [Recibos de las recargas](performance/native-desert-carry-flight-cut-20261201.json).
 
   NVIDIA recargó el golpe al cultivo a t25,325. El primer dibujo de Strike27 conservó `attack-29213`, pose, fase y 1,4417 s restantes, con el trabajador ya en casa. El golpe guardado se aplicó una vez y el centro recibió los otros tres. Se confirmaron `RaidEnded` a t56,915, el dibujo 629 sin el animal y el drenaje. [Recibo físico de Strike27 restaurado](performance/native-desert-carry-flight-cut-20261201.json).
+
+  Tras Home19, dos pérdidas de Draw en vivo, una durante Route26 hacia el cultivo y otra durante Strike27, conservaron el recibo del refugio y el cuerpo del animal en el control determinista. El sustituto presentó la edad exacta antes de liberar la autoridad. Ambos recorridos completaron los cuatro golpes y `RaidEnded`, con una sola caída de caja. [Controles de sustitución en vivo](performance/native-desert-carry-flight-cut-20261201.json).
+
+  NVIDIA confirmó los dos cortes en la entrada norte. El primer dibujo del sustituto presentó Route26 a t23,20 con el ticket de Home19 y la edad 6,55 s del corredor original, o Strike27 a t25,75 con 0,20 s del mismo `attackId`. El picking recuperó el mismo facóquero. Ambas pasadas conservaron el saldo, confirmaron los cuatro golpes, la primera ausencia del animal y los dos drenajes. [Recibos de Route26 y Strike27](performance/native-desert-carry-flight-cut-20261201.json).
   El barrido continuo ya admite clases específicas fuera de Desierto. Las
   pruebas de Farm23 en Manglares y Gran Cañón verifican el apoyo y el veto de
   sólidos. Las de Route26 cubren la aproximación al centro en Gran Río,

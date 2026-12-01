@@ -308,6 +308,54 @@
         "pageErrors": 0
       }
     },
+    "liveRefugeRecovery": {
+      "revision": "aa0056221208d2dd8a53ae5def9711ddf71c61af",
+      "deterministic": {
+        "file": ".cache/carry-flight-handoff/product/desert-refuge-live-final.tap",
+        "sha256": "007469d1047d24bd5c2bb4e53566a88932524be4ac2b27ce8db0331ff9ea3fd7",
+        "passed": 15,
+        "scope": "Game, WASM and the production transport with a deterministic GPU queue. Two live replacement runs begin after an acquired Home19 with the northern worker already at refuge. One loses Draw during the approach to the crop and one during the acquired crop strike. The replacement preserves the exact Home19 proof, animal body, acquired and prepared references, submitted clock and picking age before resuming. Both runs complete the four original hits and RaidEnded. The strike cut preserves the attack ID. Each run has one crate drop and no delivery."
+      },
+      "hardwareApproach": {
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-live-route-20261201-extended.json",
+        "sha256": "8cd7ba9f9ddb014a6faa7ba2d4e8cb407038a3ddc366841be75c00eb88c949e6",
+        "scope": "The same Edge and NVIDIA harness loses Draw during the moving crop approach. The first replacement submission uses the Home19 world boundary and carries the original animal motion ticket. Picking returns the same animal. The worker remains at refuge and only the four planned strikes occur. Both consumers drain.",
+        "home19": 23.15,
+        "firstReplacementSubmit": 1,
+        "worldTicket": 10,
+        "motionTicket": 8,
+        "animalBody": 2,
+        "time": 23.2,
+        "relativeTime": 6.549999713897705,
+        "pickedAnimal": "animal-1000005",
+        "hits": ["attack-29216", "attack-29220", "attack-29223", "attack-29226"],
+        "raidEnded": 57.29,
+        "firstAbsence": 632,
+        "drainsObserved": 2,
+        "pageErrors": 0,
+        "browserDiagnostics": "Two favicon 404s and the expected device-loss message."
+      },
+      "hardwareStrike": {
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-live-strike-20261201-r2-extended.json",
+        "sha256": "984176f11607e726d46ccc992e28a4f101fc7568dc4ed1a95a0748927c8bcc04",
+        "harness": {"file": ".cache/carry-disk/carry-crop-refuge-live-nvidia.mjs", "sha256": "c45a5b7e4b9ecf154ff10614d32e3b790e357d1eb2bfc4a28ea801b9e5209013"},
+        "scope": "Edge and NVIDIA via the ordinary app and the northern gated Carry checkpoint, with controlled simulation time. Draw loses its device after the crop strike is already presenting. The original Draw names the prepared reference and the replacement names the matching acquired reference from the same commit receipt. The replacement renders at the held age, with no Home binding, and picking returns the same animal. The save is used only to start the scenario. The loss is recovered live.",
+        "home19": 23.15,
+        "firstReplacementSubmit": 1,
+        "ticket": 12,
+        "animalBody": 2,
+        "time": 25.75,
+        "relativeTime": 0.19999998807907104,
+        "pickedAnimal": "animal-1000005",
+        "attackId": "attack-29216",
+        "hits": ["attack-29216", "attack-29220", "attack-29223", "attack-29226"],
+        "raidEnded": 57.44,
+        "firstAbsence": 596,
+        "drainsObserved": 2,
+        "pageErrors": 0,
+        "browserDiagnostics": "Two favicon 404s and the expected device-loss message."
+      }
+    },
     "requiredWitness": "The animal can wait at its native birth pose while Home18 advances. Preserve the crop selected by Game and certify the replacement approach against the native resident sweep. Validate overlap on the actual native Home suffix, including gate holds. If the endpoint remains inside the encounter radius, require acknowledged Home19 before using that approach. Keep the same animal and attack reservation through the crop strike, subsequent target selection and retreat.",
     "probe": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.mjs", "sha256": "5ea64a3ee2e542f92df0f2d0e8c6ad9c2277db0106c489ca460ac696c935200c"},
     "receipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.tap", "sha256": "41c8c069bef9f1dff2ade15a0a577ba47f8c839434cd01daaeb4be3a34c0d57c"},
@@ -316,7 +364,7 @@
     "overlapProbe": {"file": ".cache/carry-flight-handoff/product/desert-crop-overlap.mjs", "sha256": "3311d4b90b6606abdee28651b89ac71418e217c4aa028e411ff365a50481e195"},
     "overlapReceipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-overlap.json", "sha256": "282c92c7be056fa556a4902033f97ed856251fdf997ebd4ae43669c6dff96e67"}
   },
-  "acceptanceRemaining": "Expand the ordinary mixed case to other targets and body encounters. Qualify Draw replacement beyond Home19 during the active crop phase and the other gate orderings on NVIDIA. Measure the full integrated presentation cadence.",
+  "acceptanceRemaining": "Expand the ordinary mixed case to other targets and body encounters. Qualify more gate orderings and loss during the crop-to-strike handoff on NVIDIA. Measure the full integrated presentation cadence.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
     "semanticControl": {"file": ".cache/carry-raid-opening-drop-only.json", "sha256": "68ab051e8521dec9f4c458b29425fa2c2c36dcc25300f30e9889de79fb465b77"},
