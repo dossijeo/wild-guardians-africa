@@ -1318,11 +1318,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   caja y el reloj de la hoja. Al reanudar, las dos entregas se confirman
   a los 34,30 y 65,60 s, con ocho adquisiciones dibujadas y dos abonos.
   NVIDIA presentó las ocho fases sobre el mismo cuerpo tras la espera
-  del portón. La pausa se confirmó a los 30,50 s y las dos entregas a los
-  41,35 y 74,85 s. Se conservaron las 56 mallas de los dos rigs y Draw
-  drenó sin errores. Ambos trabajadores ya estaban contratados al inicio
-  de esa pasada física.
-  [Dos cosechas consecutivas en NVIDIA](performance/native-desert-gate-egress-two-harvests-20261201.json).
+  del portón. La primera pasada arrancó con ambos trabajadores ya
+  contratados. En la segunda, Game confirmó también la contratación
+  adicional, el débito de 24 y la cancelación del READY de Farm23 antes
+  del relevo a Task14. El recién contratado usó el cuerpo 2 en las dos
+  vueltas. La pausa se confirmó a los 28,60 s y las dos entregas a los
+  39,50 y 72,40 s. Se conservaron las 56 mallas de los dos rigs y Draw
+  drenó sin errores. El perfil nativo se habilitó expresamente en ambas
+  pasadas.
+  [Dos cosechas con contratación en NVIDIA](performance/native-desert-gate-egress-paid-two-harvests-20261201.json) ·
+  [Control previo con ambos trabajadores contratados](performance/native-desert-gate-egress-two-harvests-20261201.json).
 
   Una sola cosecha pasó por cuatro guardados públicos y recargas sucesivas
   con Game, WASM y Draw determinista. Los cortes quedaron en el portón
