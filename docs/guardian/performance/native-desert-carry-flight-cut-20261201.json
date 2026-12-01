@@ -147,9 +147,15 @@
     "home": "The submitted stop contains the held body. Both controls acquire Home18 on that body with the exact RaidSpawned identity, acquire Home19, and complete a further two steps. The crate remains undelivered and the ledger is unchanged.",
     "negative": "Refusing READY aborts the packet. Its presentation promise rejects, no Home acquires and the failed advance cannot publish the partial state. On 235759818 the same regression reaches the unsupported native projection before any Stop25 preparation.",
     "test": "node --test --test-name-pattern=\"a Desert raid stops gated Carry16\" tests/native-terminal-worker-task-recovery.test.js",
-    "animalProbe": {"file": ".cache/carry-flight-handoff/product/live-animal-probe.log", "sha256": "431ce24462c212404c58ff4fa659714556cd29feb977d2670173decbca158762", "routeStage": -7, "timingRejection": 3}
+    "animalProbe": {"file": ".cache/carry-flight-handoff/product/live-animal-probe.log", "sha256": "431ce24462c212404c58ff4fa659714556cd29feb977d2670173decbca158762", "routeStage": -7, "timingRejection": 3},
+    "southEntry": {
+      "scope": "The moving-leaf regression uses a different ordinary navigation view at the same Carry checkpoint. The warthog spawns south of the gates at approximately [-14, -23.42]. The gates and center footprint are unchanged.",
+      "result": "After Home18 and the center approach are acquired, Home19 retires the worker body. Four distinct strike IDs lower structure-2 from 600 to 520 HP. A separate Retreat26 acquires and Game emits one RaidEnded at 54.715. Across the raid Game emits one crate drop and no delivery.",
+      "file": ".cache/carry-flight-handoff/product/live-south-full.json",
+      "sha256": "9a36e951b7885d0c3976681dee163a70f83f999fa4b7db7a616888f7005853cd"
+    }
   },
-  "acceptanceRemaining": "The animal selects structure-2 in these two cases, but its Route26 is not acquired. Reproduce the admission result, then verify the complete WorldSurface packet on physical WebGPU, including the first Draw with the loose crate, Home19, raid continuation and drain. Device-loss recovery during the retained Carry cut remains open.",
+  "acceptanceRemaining": "The north entry still rejects its center Route26 in native timing. Verify the complete WorldSurface packet and separated south entry on physical WebGPU, including the first Draw with the loose crate, Home19, raid continuation and drain. Device-loss recovery during the retained Carry cut remains open.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
     "semanticControl": {"file": ".cache/carry-raid-opening-drop-only.json", "sha256": "68ab051e8521dec9f4c458b29425fa2c2c36dcc25300f30e9889de79fb465b77"},
