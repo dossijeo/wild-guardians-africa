@@ -1298,10 +1298,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   terminar WATCH a 13,00 s y se presentó a los 14,90 s sin controlar la hoja.
   Los dos rigs conservaron sus 56 mallas. Task14 y Carry16 cruzaron el
   portón 1000000 y la entrega se confirmó una vez a los 42,75 s. Draw drenó
-  sin errores. El primer envío observado de Task14 junto a la hoja tenía
-  edad 0,05 s; queda pendiente la comprobación de su primera muestra.
+  sin errores. El primer envío de Task14 en esa pasada usó una edad de
+  0,05 s. En la repetición, con el primer dibujo retenido hasta que el
+  reloj avanzó 0,10 s, el mismo cuerpo se presentó con edad cero. El
+  replay del mismo cuadro avanzó a 0,15 s con la hoja acreditada. El
+  control determinista comprueba la edad escrita en ambos uniformes y
+  la lectura de picking, también al cambiar a la referencia adquirida.
+  La repetición confirmó un solo abono y el drenaje.
   [Controles de salida ocupada](../../tests/native-task-start-traffic.test.js) ·
-  [Recibo de NVIDIA](performance/native-desert-task14-gate-egress-20261201.json).
+  [Salida ocupada en NVIDIA](performance/native-desert-task14-gate-egress-20261201.json) ·
+  [Primer dibujo retrasado en NVIDIA](performance/native-desert-task14-first-origin-20261201.json).
 
   En el control aislado de la sexta oleada de Sabana, los tres golpes de 5063
   dejan a 5067 esperando. La salida original de 5063 también queda bloqueada

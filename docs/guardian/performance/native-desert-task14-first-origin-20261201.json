@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "6771327e15c8528d54107526af922df033fd4e8c",
+  "snapshotSha256": "e66ad35eed57cbbabd6084ed247920c3167c8b153b5d038eaef8634a9fe8e63b",
+  "receivedReportSha256": "7af9853eea29d4ae5e97006babb904705065ff96160681e4e44cf5c88ac3ead2",
+  "hostSha256": "9aa97a5d0ff5a22c32fb34572884d739291708d9aef40ae18c44f56d7f19719a",
+  "wasm": {
+    "standaloneSha256": "b0779c36ef31eeda6f0adf770f7bc2d2d39439c9cb2d33af00ad52adeedd1af7",
+    "threadedSha256": "2271d0016d63bd30f61006f9a869ce2414c2b3eee53f91ca2af92f11af766b94"
+  },
+  "scenario": {
+    "biome": "desierto",
+    "gateId": 1000000,
+    "harvester": "worker-900011",
+    "yieldingWorker": "worker-900012",
+    "viewport": [
+      640,
+      480
+    ],
+    "quality": "muy_baja",
+    "browser": "Edge",
+    "execution": "Hosted Web Worker, standalone WASM, WebGPU remote Draw"
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "actorRoots": [
+    {
+      "root": 714,
+      "retainedMeshes": 28
+    },
+    {
+      "root": 715,
+      "retainedMeshes": 28
+    }
+  ],
+  "oracle": {
+    "name": "First acquired Task14 submit with the committed clock at least 0.09s later",
+    "priorPhysicalReceipt": "native-desert-task14-gate-egress-20261201.json",
+    "priorObservedAge": 0.04999999701976776,
+    "regression": "tests/native-admission-vertical.test.js"
+  },
+  "acquired": {
+    "version": 1,
+    "authorityEpoch": "c598f382-087a-4fad-8104-fe7c358fd4e3/1",
+    "nativeSession": 1,
+    "ticket": 11,
+    "effectiveTime": 17.24999999999989
+  },
+  "delays": [
+    {
+      "kind": "qa-delay-first-task14-draw",
+      "ticket": 11,
+      "through": 17.24999999999989,
+      "origin": 17.24999999999989
+    }
+  ],
+  "first": {
+    "kind": "physical-crop-idle-yield-draw",
+    "ticket": 11,
+    "sequence": 60,
+    "elapsed": 17.34999999999989,
+    "executionEpoch": 17.24999999999989,
+    "start": true,
+    "carry": false,
+    "settled": false,
+    "gates": [
+      1000000
+    ],
+    "stroll": 900012,
+    "body": 1,
+    "relativeTime": 0
+  },
+  "progressed": {
+    "kind": "physical-crop-idle-yield-draw",
+    "ticket": 11,
+    "sequence": 60,
+    "elapsed": 17.399999999999892,
+    "executionEpoch": 17.24999999999989,
+    "start": true,
+    "carry": false,
+    "settled": false,
+    "gates": [
+      1000000
+    ],
+    "stroll": 900012,
+    "body": 1,
+    "relativeTime": 0.14999999105930328
+  },
+  "settlement": {
+    "gameEvent": {
+      "id": "event-29210",
+      "type": "CrateDelivered",
+      "workerId": "worker-900011",
+      "targetId": "crate-1000005",
+      "species": "mijo",
+      "multiplyIncome": {
+        "n": "0",
+        "d": "1"
+      },
+      "simulationTime": 42.95000000000103
+    },
+    "confirmedLedgerEntryId": "deliver:crate-1000005"
+  },
+  "final": {
+    "sequence": 257,
+    "failed": false,
+    "gpuErrors": 0,
+    "drawErrors": [],
+    "drained": true
+  },
+  "errors": {
+    "page": [],
+    "console": [],
+    "resource": []
+  },
+  "limits": [
+    "The audit retains only the first Task14 Draw opportunity until the causal clock has advanced.",
+    "Picking, replay at the same clock, both uniform offsets and prepared/acquired aliases are verified with a deterministic GPU queue.",
+    "No save/recovery or display-cadence qualification."
+  ]
+}

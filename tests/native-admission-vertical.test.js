@@ -6,6 +6,9 @@ import {createNativeAdmissionVertical} from './helpers/native-admission-vertical
 import {registerNativeAdmissionContract} from './helpers/native-admission-contract.js';
 import {tick} from '../src/simulation/game.js';
 import {releaseTask,notifyWorkerPlanningChange} from '../src/simulation/tasks.js';
+import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
+import {nativeTaskStartReferenceFromProposal} from '../src/world/native-task-start-reference.js';
+import {flush} from './helpers/remote-webgpu-fixture.js';
 
 // Two different native operations consume the same production vertical and
 // the same failure/progress contract. New task kinds reuse the action adapter.
@@ -27,6 +30,74 @@ for(const kind of ['task-start','task-action'])registerNativeAdmissionContract(k
       async close(){await vertical.close();native.close();}
     };
   }catch(error){await vertical?.close();native.close();throw error;}
+});
+
+test('a late first Task14 submit presents its acquired origin before the same route clock advances',async()=>{
+  const native=nativeTaskRequestFixture({bindBodies:true});let vertical;
+  try{
+    native.claim();
+    const planner=native.planner,actor=native.state.workers[0].id;
+    const advance=dt=>{
+      native.state.elapsed+=dt;
+      assert.equal(planner.advanceNativeRouteExecution(native.state.elapsed).status,'advanced');
+      assert.equal(planner.commitNativeCausalClock().status,'committed');
+    };
+    const register=(client,buffer,reference,byteOffset)=>{
+      client.registerClockBinding(buffer,{byteOffset,epoch:reference.worldBoundary.effectiveTime,
+        semantic:'relative',resourceEnd:reference.endTime,nativeStart:reference});
+    };
+    vertical=await createNativeAdmissionVertical({planner,elapsed:native.state.elapsed,kind:'task-start',
+      onPrepare({client,buffer,resources}){register(client,buffer,nativeTaskStartReferenceFromProposal(resources),4);},
+      onReady(){advance(.1);}
+    });
+    const {host,gpu,client,buffer}=vertical;
+    const outcome=await vertical.run(options=>planner.startNativeTaskRouteAfterGpuQuiescence({...options,
+      request:planner.pendingTaskRoute(actor),policy:{bodyId:1,radius:.28,urgent:true,runRemaining:4}}));
+    assert.equal(outcome.status,'committed');
+    const {reference,preparedReference}=planner.nativeTaskStartBinding(actor),origin=reference.worldBoundary.effectiveTime;
+    assert(origin>preparedReference.worldBoundary.effectiveTime);
+    const prior=host.inspect().nativeRouteFrame,submitted=gpu.canvasSubmissions.length;
+    advance(.05);await flush();await host.idle();
+    assert.deepEqual(host.inspect().nativeRouteFrame,prior);
+    assert.equal(gpu.canvasSubmissions.length,submitted);
+
+    const queue=gpu.device.queue,write=queue.writeBuffer,writes=[];
+    queue.writeBuffer=(target,offset,data,...range)=>{
+      if(data instanceof Float32Array&&data.length===1)writes.push({target,offset,value:data[0]});
+      return write.call(queue,target,offset,data,...range);
+    };
+    const sample=(ref,expected)=>{
+      const inspection=host.inspect(),frame=inspection.nativeRouteFrame;
+      const row=frame.bindings.find(row=>row.nativeStart);
+      assert.equal(frame.worldBoundary.ticket,reference.worldBoundary.ticket);
+      assert.equal(row.relativeTime,expected);
+      const first=writes.findLast(row=>row.offset===0),alias=writes.findLast(row=>row.offset===4);
+      assert(first&&alias&&first.target===alias.target);
+      assert.deepEqual([first.value,alias.value],[expected,expected]);
+      writes.length=0;
+      const pick=captureNativeRoutePickFrame(inspection);
+      assert.equal(pick.getStartExecutionTime(ref,ref.worldBoundary.effectiveTime),origin+expected);
+    };
+    await vertical.present();
+    assert(host.inspect().nativeRouteFrame.clockElapsed>origin);
+    sample(preparedReference,0);
+    host.present();
+    sample(preparedReference,0);
+    advance(.15);await flush();await host.idle();host.present();
+    const advanced=host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeStart).relativeTime;
+    assert(advanced>0);
+    sample(preparedReference,advanced);
+
+    for(const offset of [0,4])register(client,buffer,reference,offset);
+    const elapsed=native.state.elapsed;
+    const ordinary=vertical.frame(0,{nativeWorldBoundary:reference.worldBoundary,
+      clock:{version:1,epoch:0,elapsed,safeUntil:elapsed,anchorAbsoluteMs:0,paused:true,segments:[]}});
+    await flush();await host.idle();host.present();await ordinary;
+    const next=host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeStart).relativeTime;
+    assert(next>=advanced);
+    sample(reference,next);
+    assert.deepEqual(vertical.errors,[]);
+  }finally{await vertical?.close();native.close();}
 });
 
 test('one resident vertical admits a real route, its arrival and its action without replacing owners',{timeout:15000},async()=>{
