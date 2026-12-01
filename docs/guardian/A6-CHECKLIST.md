@@ -2420,6 +2420,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   [Recibo](performance/native-gated-harvest-terminal-publication-20261201.json) ·
   [Propagación de excepciones de Workers](https://html.spec.whatwg.org/multipage/webappapis.html#report-an-exception).
 
+  Si la autoridad alcanza a enviar el resultado completo de un `advance`
+  restaurable, marca su token después del envío. Al recibir primero el
+  error de ese Worker, Hosted espera únicamente el resultado de ese
+  token. Una vez aplicado, acredita la nueva secuencia antes de notificar
+  el fallo. Edge con NVIDIA Turing confirmó el relevo de Harvest15 con
+  ese orden y una sola entrega de 14. Una admisión posterior invalida
+  el token. Si falta el resultado, el plazo de supervisión conserva la
+  excepción original y ofrece volver al guardado. Sigue abierto el
+  avance perdido antes de enviar un resultado restaurable.
+  [Recibo del resultado enviado antes del fallo](performance/native-gated-harvest-posted-result-20261201.json).
+
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
   cuerpos y el portón en el paquete 121, con reloj limitado a t13,95. Hosted
