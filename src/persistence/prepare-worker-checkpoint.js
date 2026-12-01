@@ -1,6 +1,6 @@
 import {deserialize,validateSnapshot} from './snapshots.js';
 import {confirmedStateSaveAvailable,deserializeConfirmedState} from '../simulation/confirmed-live-state.js';
-import {validateNativeAuthorityCheckpoint} from '../simulation/native-authority-checkpoint.js';
+import {validateNativeAuthorityCheckpoint,validateNightGateClosing} from '../simulation/native-authority-checkpoint.js';
 import {validateRaidWaitBindings} from '../simulation/raid-wait-handoff.js';
 import {nativeEncounterCheckpointActors} from '../simulation/native-encounter-checkpoint.js';
 import {validateRefugeReturnState} from '../world/native-refuge-return.js';
@@ -15,6 +15,8 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
  if(!result.saveAvailable&&!physical)return {saved:false,reason:'physics-active',sequence:result.sequence};
  if(!policy.nativeAuthority&&result.nativeAuthorityCheckpoint?.cropWave!==undefined)
   throw Error('Native crop wave requires a native checkpoint policy');
+ if(!policy.nativeAuthority&&result.nativeAuthorityCheckpoint?.nightGateClosing!==undefined)
+  throw Error('Night gate closing requires a native checkpoint policy');
  const checkpoint=policy.nativeAuthority?validateNativeAuthorityCheckpoint(result.nativeAuthorityCheckpoint):null;
  const encounterHome=checkpoint?.encounter?.version===2;
  const flight=checkpoint?.raidFlight;
@@ -28,6 +30,10 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
  }
  if(checkpoint?.encounter)nativeEncounterCheckpointActors(state,checkpoint.encounter);
  if(checkpoint?.refugeReturn)validateRefugeReturnState(state,checkpoint.refugeReturn);
+ if(checkpoint?.nightGateClosing){
+  if(physical)throw Error('Night gate closing does not persist beast physics');
+  validateNightGateClosing(state,checkpoint.nightGateClosing);
+ }
  if(checkpoint?.cropWave){
   if(physical)throw Error('Native crop wave does not persist beast physics');
   validateNativeCropWaveCheckpoint(checkpoint.cropWave,state);

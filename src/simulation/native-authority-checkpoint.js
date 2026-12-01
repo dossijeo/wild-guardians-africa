@@ -6,9 +6,32 @@ import {validateRaidWaitBindings} from './raid-wait-handoff.js';
 import {deserialize} from '../persistence/snapshots.js';
 import {deserializeConfirmedState} from './confirmed-live-state.js';
 import {copyNativeEncounterCheckpoint,nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
-import {copyRefugeReturnCheckpoint,validateRefugeReturnState} from '../world/native-refuge-return.js';
+import {copyClosingGateCut,copyRefugeReturnCheckpoint,nativeDesertRefugeLayout,sameCheckpointGateOpenings,validateRefugeReturnState} from '../world/native-refuge-return.js';
 import {copyNativeRaidFlightCheckpoint,nativeRaidFlightCheckpointActors} from './native-raid-flight-checkpoint.js';
 import {validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
+import {nativeDesertShelteredCenterRaid} from './raids.js';
+
+function copyNightGateClosing(value){
+ const {version,at,gates,motors,animalId,spawnId}=value??{};
+ if(version!==1||typeof animalId!=='string'||!/^animal-[1-9]\d*$/.test(animalId)||
+    typeof spawnId!=='string'||!/^event-[1-9]\d*$/.test(spawnId))
+  throw Error('Invalid night gate closing owner');
+ const closing=copyClosingGateCut(gates,at,motors);
+ return Object.freeze({version,at,animalId,spawnId,gates:Object.freeze(gates.map(({id,opening})=>Object.freeze({id,opening}))),motors:closing});
+}
+
+export function validateNightGateClosing(state,value){
+ const cut=copyNightGateClosing(value),animal=state.raid?.animals[0],layout=nativeDesertRefugeLayout(state);
+ const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid?.id);
+ if(!layout||!sameCheckpointGateOpenings(layout.gates,cut)||cut.at!==state.elapsed||
+    !nativeDesertShelteredCenterRaid(state,animal)||!['entering','walking'].includes(animal.status)||
+    animal.id!==cut.animalId||animal.targetId!==state.structures[0].id||!animal.path?.length||
+    spawn?.id!==cut.spawnId||spawn.simulationTime>cut.at||spawn.raidFacts.day!==state.day||
+    spawn.raidFacts.actors?.some(actor=>actor.id===animal.id&&actor.species===animal.species)!==true||
+    state.events.some(event=>event.type==='RaidEnded'&&event.simulationTime>=spawn.simulationTime))
+  throw Error('Night gate closing differs from the saved raid');
+ return cut;
+}
 
 // The Worker reconstructs authorized Game topology before restoring saved proxy
 // identities. Its final verification still requires every native field and ID.
@@ -41,6 +64,12 @@ export function validateNativeAuthorityCheckpoint(checkpoint){
    throw Error('Native crop wave has another checkpoint owner');
   validateNativeCropWaveCheckpoint(checkpoint.cropWave);
  }
+ if(checkpoint.nightGateClosing!==undefined){
+  if(checkpoint.version<3||checkpoint.workerLifecycle!==1||
+     ['encounter','refugeReturn','raidFlight','cropWave'].some(key=>checkpoint[key]!==undefined))
+   throw Error('Night gate closing has another checkpoint owner');
+  copyNightGateClosing(checkpoint.nightGateClosing);
+ }
  const v=checkpoint.navigationView;
  if(v!==null&&(!v||!Array.isArray(v.bounds)||v.bounds.length!==4||!v.bounds.every(Number.isFinite)||![v.eye?.x,v.eye?.z,v.target?.x,v.target?.z].every(Number.isFinite)))throw TypeError('Invalid native navigation view');
  return checkpoint;
@@ -54,6 +83,10 @@ export function savedNativeAuthorityOptions(snapshot){
  if(checkpoint.encounter!==undefined)nativeEncounterCheckpointActors(state,checkpoint.encounter);
  if(checkpoint.refugeReturn!==undefined)validateRefugeReturnState(state,checkpoint.refugeReturn);
  if(checkpoint.raidFlight!==undefined)nativeRaidFlightCheckpointActors(state,checkpoint.raidFlight);
+ if(checkpoint.nightGateClosing!==undefined){
+  if(raw.workerPhysicsCheckpoint)throw Error('Night gate closing does not restore beast physics');
+  validateNightGateClosing(state,checkpoint.nightGateClosing);
+ }
  if(checkpoint.cropWave!==undefined){
   if(raw.workerPhysicsCheckpoint)throw Error('Native crop wave does not restore beast physics');
   validateNativeCropWaveCheckpoint(checkpoint.cropWave,state);

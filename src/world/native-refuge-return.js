@@ -48,6 +48,25 @@ export function refugeGateFields(gates){
   return rows.length>1?{version:2,gates:rows}:{version:1,...(rows.length?{gate:rows[0]}:{})};
 }
 
+export function copyClosingGateCut(gates,at,motors){
+  if(!Array.isArray(gates)||!gates.length||gates.length>1024||!gates.every(validCheckpointGateOpening)||
+     new Set(gates.map(row=>row.id)).size!==gates.length||
+     !Number.isFinite(at)||at<0||!Array.isArray(motors)||!motors.length||motors.length>gates.length)
+    throw Error('Invalid saved refuge gate motors');
+  const owners=new Map(gates.map(row=>[row.id,row.opening]));
+  const closing=motors.map(({id,from,target,start,end}={})=>{
+    const opening=owners.get(id);
+    if(!(opening>0)||!validGateOpening(from)||from<opening||target!==0||!Number.isFinite(start)||start<0||start>at||
+       !Number.isFinite(end)||end<=at||end!==start+from*GATE_MOVE_SECONDS||
+       Math.abs(opening-(from-(at-start)/GATE_MOVE_SECONDS))>1e-9)
+      throw Error('Invalid saved refuge gate motors');
+    owners.delete(id);
+    return Object.freeze({id,from,target,start,end});
+  });
+  if([...owners.values()].some(opening=>opening!==0))throw Error('Invalid saved refuge gate motors');
+  return Object.freeze(closing);
+}
+
 export function copyRefugeReturnCheckpoint(value){
   const {version,actorId,animalId,spawnSequence,personId,contractDay,centerId,villageId,pose,gate,gates,at,motors}=value??{};
   if(![1,2,3].includes(version)||![actorId,animalId,spawnSequence].every(id)||actorId===animalId||
@@ -59,22 +78,7 @@ export function copyRefugeReturnCheckpoint(value){
      version!==3&&(at!==undefined||motors!==undefined))
     throw TypeError('Invalid native refuge return checkpoint');
   const copyGate=({id,opening})=>Object.freeze({id,opening});
-  let closing;
-  if(version===3){
-    if(!Number.isFinite(at)||at<0||!Array.isArray(motors)||!motors.length||motors.length>gates.length)
-      throw Error('Invalid saved refuge gate motors');
-    const owners=new Map(gates.map(row=>[row.id,row.opening]));
-    closing=motors.map(({id,from,target,start,end}={})=>{
-      const opening=owners.get(id);
-      if(!(opening>0)||!validGateOpening(from)||from<opening||target!==0||!Number.isFinite(start)||start<0||start>at||
-         !Number.isFinite(end)||end<=at||end!==start+from*GATE_MOVE_SECONDS||
-         Math.abs(opening-(from-(at-start)/GATE_MOVE_SECONDS))>1e-9)
-        throw Error('Invalid saved refuge gate motors');
-      owners.delete(id);
-      return Object.freeze({id,from,target,start,end});
-    });
-    if([...owners.values()].some(opening=>opening!==0))throw Error('Invalid saved refuge gate motors');
-  }
+  const closing=version===3?copyClosingGateCut(gates,at,motors):null;
   return Object.freeze({version,actorId,animalId,spawnSequence,personId,contractDay,centerId,villageId,pose:copyPose(pose),
     ...(gates?{gates:Object.freeze(gates.map(copyGate))}:gate?{gate:copyGate(gate)}:{}),
     ...(closing?{at,motors:Object.freeze(closing)}:{})});
