@@ -2235,7 +2235,25 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(!restoredFlightAnimalPending())return null;
     const home=nativeRaidFlightPendingCheckpoint({withStrike:true});
     if(!home||!f.cold&&!home.homeFlightSourceSequence)return null;
-    return copyPendingFlightRecovery({version:1,at:owningState.elapsed,home,animal:readPendingAnimalCrop(),...(world?{worldBoundary:world}:{})});
+    const at=owningState.elapsed,saved=f.homeOpening?.pending?f.homeOpening:null;
+    const gateIds=saved?saved.motors.map(motor=>motor.gateId):nativeRaidFlightPendingGateIds(home)??[];
+    const openingGates=[];
+    for(const id of gateIds){
+      const pose=nativeGateMechanismPose('structure-'+id),wall=owningState.structures.find(row=>row.id===pose?.entityId);
+      if(!pose||wall?.gate!==true||wall.status!=='intact'||wall.hp!==wall.maxHp||wall.wallPresentation||
+         pose.sampledAt!==at||pose.opening!==wall.gateOpen)return null;
+      if(saved){
+        if(at!==saved.at||pose.opening!==saved.gates.find(row=>row.id===pose.entityId)?.opening)return null;
+      }else{
+        if(wasm.nav_gate_state(id)!==1)return null;
+        const motor=new Float64Array(wasm.memory.buffer,wasm.nav_gate_result_ptr(),14);
+        if(motor[2]!==1||motor[4]<=at||!(pose.opening>motor[11]&&pose.opening<1))continue;
+      }
+      const {gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees}=pose;
+      openingGates.push({gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees});
+    }
+    return copyPendingFlightRecovery({version:1,at,home,animal:readPendingAnimalCrop(),...(world?{worldBoundary:world}:{}),
+      ...(openingGates.length?{openingGates}:{})});
   }
   function nativeRaidFlightFarmCheckpoint(){
     const game=owningState,animal=game?.raid?.animals[0],worker=animal&&nativeRaidFlightMember(game,animal);

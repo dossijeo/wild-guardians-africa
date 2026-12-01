@@ -11,8 +11,8 @@ import {gateTravelRadians} from '../world/gate-passages.js';
 
 // One rigid leaf on the existing wall mesh. The existing actor clock is shared
 // as data; neither this owner nor its input proxy advances an authoritative motor.
-export function createNativeGateGpuBinding({wall,presentation,motion,getPickTime,presentationClock=null,getPresentationTime=null}={}){
- let packet=copyNativeGatePresentation(presentation,presentation);const installed=motion?.status?.().installed;
+export function createNativeGateGpuBinding({wall,presentation,motion,getPickTime,presentationClock=null,getPresentationTime=null,recoveredOpening=false}={}){
+ let packet=copyNativeGatePresentation(presentation,{...presentation,recoveredOpening});const installed=motion?.status?.().installed;
  if(packet.worldBoundary&&(installed?.nativeGate?.gateId!==packet.gateId||JSON.stringify(installed.nativeGate.worldBoundary)!==JSON.stringify(packet.worldBoundary)))throw Error('Native gate clock world mismatch');
  if(!wall?.isObject3D||wall.entityId!==packet.entityId||wall.nativeGateBinding||!wall.gate||!Number.isFinite(wall.visual)||wall.visual<=0||wall.visual>1||wall.target!==wall.visual||wall.lastStatus!=='intact'||wall.parts?.length!==(wall.visual===1?1:2)||typeof getPickTime!=='function'||!motion?.timeNode?.isNode||JSON.stringify(installed?.nativeRoute)!==JSON.stringify(packet.nativeRoute)||installed.start.at!==packet.startTime||installed.end.at!==packet.endTime)throw Error('Native gate graphics unavailable');
  const visual=wall.visual,parts=wall.parts.slice(),stages=wallStages({material:wall.nativeGateMaterial,kind:'gate',visual});
@@ -41,7 +41,7 @@ export function createNativeGateGpuBinding({wall,presentation,motion,getPickTime
  const proxy=new Mesh(geometry,original),rotation=new Matrix4();let disposed=false,activated=false,committed=false;
  proxy.getVertexPosition=(index,target)=>{if(repairLayer)repairLayer.position(0,index,target);else target.fromBufferAttribute(geometry.attributes.wgGatePosition,index);if(packet.leafFlags[index])target.sub(hinge).applyMatrix4(rotation).add(hinge);return target;};
  function sample(at){
-  if(motion.stoppedSelector)return motion.sampleOpening();
+  if(motion.stoppedSelector||recoveredOpening)return motion.sampleOpening();
   if(!Number.isFinite(at)||at<packet.startTime)throw Error('Native gate input frame unavailable');
   const raw=floorFloat32(at-packet.startTime),time=Math.max(0,Math.min(Math.fround(raw-Math.fround(Math.max(Math.abs(raw),1)*.000000476837158203125)),duration));
   let value=rows[0].y;for(let i=1;i<packet.rows.length/2;i++){const a=rows[i-1],b=rows[i],t=Math.max(0,Math.min(1,(time-a.x)/Math.max(1e-30,b.x-a.x)));value=value+(b.y-value)*t;}return value;

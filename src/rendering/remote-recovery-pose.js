@@ -21,6 +21,29 @@ export function captureRemoteRecoveryPose(backend,meshes,camera,render){
  try{return {rendered:render(),witness};}finally{backend.draw=original;}
 }
 
+export function captureRecoveredGateOpenings(backend,gates,camera,render){
+ const draw=backend.draw,witness=new Map(),meshes=new Map(gates.map(gate=>[gate.mesh,{...gate,culled:gate.mesh.frustumCulled}]));
+ for(const mesh of meshes.keys())mesh.frustumCulled=false;
+ backend.draw=function(object,...args){
+  const result=draw.call(this,object,...args);
+  const gate=object.camera===camera&&meshes.get(object.object);
+  if(!gate||witness.has(gate.gateId))return result;
+  for(const group of object.getBindings())for(const binding of group.bindings){
+   if(!binding.isNodeUniformsGroup)continue;
+   const opening=binding.uniforms.find(value=>value.nodeUniform?.node===gate.openingNode);
+   const id=this.get(binding).buffer?.[resourceKey];
+   if(opening?.itemSize===1&&typeof id==='string'){
+    witness.set(gate.gateId,{gateId:gate.gateId,id,offset:opening.offset*4});return result;
+   }
+  }
+  return result;
+ };
+ try{
+  const rendered=render();
+  return {rendered,witness:witness.size===gates.length?gates.map(gate=>witness.get(gate.gateId)):null};
+ }finally{backend.draw=draw;for(const [mesh,gate] of meshes)mesh.frustumCulled=gate.culled;}
+}
+
 export function captureRemoteGuardianPose(backend,root,camera,render){
  // A replacement must submit the rig even if the current camera would cull it.
  const meshes=new Map(),draw=backend.draw,uniforms=[];
@@ -116,9 +139,34 @@ export function submittedGuardianPose(op,snapshot,required,gpuWrittenBuffers){
 export function submittedRecoveryPose(op,snapshot,value,phase){
  const {id,phaseOffset,weightOffset}=value??{},buffer=snapshot.get(id);
  if(!buffer?.uniformShadow||phaseOffset===weightOffset||
-    ![phaseOffset,weightOffset].every(offset=>Number.isSafeInteger(offset)&&offset>=0&&offset%4===0&&offset+4<=buffer.uniformShadow.length))return null;
+    ![phaseOffset,weightOffset].every(offset=>uniformOffset(buffer,offset)))return null;
  const bytes=new DataView(buffer.uniformShadow.buffer,buffer.uniformShadow.byteOffset,buffer.uniformShadow.byteLength);
  if(bytes.getFloat32(phaseOffset,true)!==phase||bytes.getFloat32(weightOffset,true)!==0)return null;
+ return submittedUniform(op,snapshot,id,buffer,[phaseOffset,weightOffset])?{phase,weight:0}:null;
+}
+
+export function recoveredGateOpeningUniforms(witness,expected){
+ if(!Array.isArray(witness)||witness.length!==expected.length)return null;
+ const offsets=new Set();
+ for(const [i,row] of witness.entries()){
+  if(row?.gateId!==expected[i].gateId||typeof row.id!=='string'||!Number.isSafeInteger(row.offset)||row.offset<0||row.offset%4)return null;
+  const key=JSON.stringify([row.id,row.offset]);
+  if(offsets.has(key))return null;
+  offsets.add(key);
+ }
+ return witness.map(({gateId,id,offset},i)=>({gateId,id,offset,opening:Math.fround(expected[i].opening)}));
+}
+
+export function submittedGateOpening(op,snapshot,{id,offset,opening},gpuWrittenBuffers){
+ const buffer=snapshot.get(id);
+ if(!buffer?.uniformShadow||gpuWrittenBuffers.has(id)||!uniformOffset(buffer,offset))return false;
+ const bytes=new DataView(buffer.uniformShadow.buffer,buffer.uniformShadow.byteOffset,buffer.uniformShadow.byteLength);
+ return bytes.getFloat32(offset,true)===opening&&submittedUniform(op,snapshot,id,buffer,[offset]);
+}
+
+const uniformOffset=(buffer,offset)=>Number.isSafeInteger(offset)&&offset>=0&&offset%4===0&&offset+4<=buffer.uniformShadow.length;
+
+function submittedUniform(op,snapshot,id,buffer,offsets){
  for(const commandBuffer of op.args[0]){
   if(commandBuffer.texturePreparation)continue;
   for(const pass of commandBuffer.__remoteCommands){
@@ -130,14 +178,14 @@ export function submittedRecoveryPose(op,snapshot,value,phase){
      const usesBuffer=group?.kind==='createBindGroup'&&(!args[2]||args[2].every(offset=>offset===0))&&
        group.dependencyEntries.get(id)===buffer&&group.descriptor.entries.some(({resource})=>{
         const begin=resource.offset??0,end=begin+(resource.size??buffer.uniformShadow.length-begin);
-        return resource.buffer?.[resourceKey]===id&&[phaseOffset,weightOffset].every(offset=>offset>=begin&&offset+4<=end);
+        return resource.buffer?.[resourceKey]===id&&offsets.every(offset=>offset>=begin&&offset+4<=end);
        });
      bound.set(args[0],usesBuffer);
     }else if((method==='draw'||method==='drawIndexed')&&args[0]>0&&(args[1]??1)>0&&[...bound.values()].some(Boolean)){
-     return {phase,weight:0};
+     return true;
     }else if(method==='executeBundles')bound.clear();
    }
   }
  }
- return null;
+ return false;
 }

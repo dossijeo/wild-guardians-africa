@@ -231,6 +231,8 @@ for(const [field,done,elapsed,remaining,batch=3] of [
  ['cropWaveRecoveryCut',0,0,.05],
  ['gateMotionRecoveryCut',0,0,.05],
  ['gateMotionRecoveryCut',0,0,.05,1],
+ ['pendingFlightRecoveryCut',0,0,.05],
+ ['pendingFlightRecoveryCut',0,0,.05,1],
  ['carryRaidRecoveryCut',1,.07,.03],
  ['carryRaidRecoveryCut',1,.05,0],
 ])test(`${field} preserves the interrupted timestep and later FIFO work (${remaining}s remaining in a ${batch}-step batch)`,async()=>{
@@ -261,7 +263,8 @@ for(const [field,done,elapsed,remaining,batch=3] of [
   now=150;wake();assert.equal(sent[1].command.steps,batch===1?undefined:batch);
   const pause=runtime.submit({kind:'pause',reason:'menu'});
   const worldBoundary={version:1,authorityEpoch:'authority',nativeSession:1,ticket:11,effectiveTime:field==='encounterRecoveryCut'?elapsed:0};
-  await complete(1,{elapsed,...(batch===1?{}:{stepsExecuted:done}),[field]:{version:1,holdId:7,worldBoundary,
+  await complete(1,{elapsed,...(batch===1?{}:{stepsExecuted:done}),[field]:{version:1,holdId:7,
+   ...(field==='pendingFlightRecoveryCut'?{pendingAt:elapsed,worldBoundary:null}:{worldBoundary}),
    ...(field==='carryRaidRecoveryCut'?{at:elapsed}:{}),remainingSeconds:remaining}});
   assert.equal(runtime.status().confirmedElapsed,elapsed);
   assert.equal(runtime.status().pendingSteps,3-done);

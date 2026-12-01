@@ -8,6 +8,7 @@ import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-ch
 import {planNight} from '../src/simulation/raids.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
+import {fixture,flush,pair} from './helpers/remote-webgpu-fixture.js';
 
 const gateOf=state=>state.structures.find(s=>s.id==='structure-7');
 
@@ -32,6 +33,80 @@ async function saveCheckpoint(world,slotId){
  const disk=prepareWorkerCheckpoint(snapshot,{slotId,policy:{nativeAuthority:true},savedAt:0});
  assert.equal(disk.saved,true,disk.reason);
  return disk.state;
+}
+
+async function recoverPendingOpening(disk){
+ let held,replacement;
+ const world=await open(serialize(disk),{onReady(record,{signal}){
+  if(record.kind==='home-route'&&!held){
+   held=record;
+   return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Preparation cancelled','AbortError')),{once:true}));
+  }
+ }});
+ try{
+  await untilProduction(world,()=>held?.packet);
+  const command={kind:'advance',seconds:.05,steps:2,nightFastForward:false};
+  const advance=world.command(command);
+  advance.catch(()=>{});
+  world.gpu.device.destroy();world.retireResourceEndpoint();
+  const hold=await world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+  const cut=await advance;
+  assert.equal(cut.elapsed,disk.elapsed);
+  assert.equal(cut.stepsExecuted,0);
+  assert.deepEqual(cut.pendingFlightRecoveryCut,{version:1,holdId:30,pendingAt:disk.elapsed,worldBoundary:null,remainingSeconds:.05});
+  const retired=await world.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
+  assert(retired.terminal&&retired.callbacksSettled);
+  await assert.rejects(held.packet.presented);
+  assert.equal(held.committed,false);
+  const route=await world.authority.terminalWorkerRoute();
+  assert.deepEqual(route,{version:2,pendingFlight:true,members:[]});
+  const [authorityPort,drawPort]=pair();
+  replacement=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeAnimalCropVersion:1}},
+    {intentControl:{port:drawPort,session:'production-control',recoveryHold:30},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
+  const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(authorityPort,'production-control',30,hold,route);
+  const flight=source.pendingFlight,[gate]=flight.openingGates;
+  assert.equal(flight.at,disk.elapsed);
+  assert.equal(gate.gateId,7);
+  assert.equal(gate.opening,gateOf(disk).gateOpen);
+  const clock={version:1,epoch:0,elapsed:flight.at,safeUntil:flight.at,anchorAbsoluteMs:0,paused:true,segments:[]};
+  const metadata={clock,nativeWorldBoundary:null,recoveredPendingFlight:flight};
+  const proof={...metadata,recoveredFlightGateWitness:[{gateId:gate.gateId,id:replacement.buffer.__remoteGpuId,offset:0}]};
+  const other=replacement.client.device.createBuffer({size:16,usage:72});
+  const unused=replacement.client.device.createBindGroup({entries:[{binding:0,resource:{buffer:other}}]});
+  async function present(value,settings,groups){
+   const packet=replacement.frame(value,settings,groups);
+   await flush();await replacement.host.idle();replacement.host.present();await packet;
+  }
+  const check=()=>world.authority.checkHeldDraw(30,hold,route);
+  await present(gate.opening,metadata);
+  await assert.rejects(check(),/Missing submitted worker route/);
+  await present(0,proof);
+  await assert.rejects(check(),/Missing submitted worker route/);
+  await present(gate.opening,proof,[unused]);
+  await assert.rejects(check(),/Missing submitted worker route/);
+  await present(gate.opening,proof);
+  assert.deepEqual((await check()).flightGateOpenings,[{gateId:gate.gateId,opening:Math.fround(gate.opening)}]);
+  await present(gate.opening,metadata);
+  await assert.rejects(check(),/Missing submitted worker route/);
+  await present(gate.opening,proof);
+  await check();
+  await world.attachRecoveredResources(replacement);
+  assert(world.authority.resumeNativeIntentProduction(hold));
+  await untilProduction(world,()=>world.records.some(row=>row.kind==='home-route'&&row.committed));
+  const resumed=world.records.find(row=>row.kind==='home-route'&&row.committed);
+  assert.notEqual(resumed.resources.worldBoundary.ticket,held.resources.worldBoundary.ticket);
+  assert.deepEqual(resumed.resources.gates[0].rows,held.resources.gates[0].rows);
+  assert.equal(world.snapshot().elapsed,disk.elapsed);
+  const acquired=await world.command(command);
+  assert.equal(acquired.elapsed,disk.elapsed);
+  assert.equal(acquired.stepsExecuted,0);
+  assert.equal(acquired.centerMotionPublication.kind,18);
+  assert.equal(acquired.centerMotionPublication.remainingSeconds,.05);
+  await world.present();
+  const progressed=await world.command(command);
+  assert.equal(progressed.stepsExecuted,2);
+  assert(Math.abs(progressed.elapsed-disk.elapsed-.1)<1e-9);
+ }finally{await world.close();replacement?.client.dispose();await replacement?.host.dispose();}
 }
 
 async function saveCivilHome(initial){
@@ -301,4 +376,5 @@ test('a Desert night raid keeps the civil opening motor while Home18 waits for R
   assert.deepEqual(events.filter(event=>event.type==='AnimalLogicalHit').map(({attackId,targetId})=>({attackId,targetId})),liveHits);
   assert.notEqual(shared.home.nativeHome.worldBoundary.authorityEpoch,held.record.resources.worldBoundary.authorityEpoch);
  }finally{coldReady?.release();await restored.close();}
+ await recoverPendingOpening(disk);
 });

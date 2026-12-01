@@ -8,8 +8,9 @@ import {gateMeshPrototype} from './helpers/gate-mesh-source.js';
 import {NativeWall} from '../src/rendering/walls.js';
 import {createNativeGateGpuBinding} from '../src/rendering/native-gate-gpu-binding.js';
 import {copyNativeRoutePresentation} from '../src/world/native-route-presentation.js';
-import {createNativeGateGpuClock} from '../src/rendering/native-gate-gpu-clock.js';
+import {createNativeGateGpuClock,createRecoveredGateOpening} from '../src/rendering/native-gate-gpu-clock.js';
 import {installRemoteClockBindings} from '../src/rendering/remote-clock-bindings.js';
+import {captureRecoveredGateOpenings} from '../src/rendering/remote-recovery-pose.js';
 import {nativeGateCollisionProxies} from '../src/world/wild-engine/spatial-wall-bridge.js';
 
 function fixture({material='zarzas',reversing=false,yaw=0}={}){
@@ -23,6 +24,21 @@ function fixture({material='zarzas',reversing=false,yaw=0}={}){
  return {...f,packet,gate,entity,wall,parent,binding,motion,set pickTime(value){at=value;},close(){binding.dispose();wall.dispose();prototype.material.dispose();f.session.dispose();}};
 }
 const near=(a,b,tolerance=3e-6)=>assert(Math.abs(a-b)<=tolerance,`${a} != ${b}`);
+
+test('opening recovery captures the exact gate uniform on the main camera draw',()=>{
+ const motion=createRecoveredGateOpening(.33193686600877,252.116),camera={},shadowCamera={},mesh={frustumCulled:true};
+ const gates=[{gateId:7,mesh,openingNode:motion.openingNode}];
+ const binding={isNodeUniformsGroup:true,uniforms:[motion.openingNode,uniform(motion.sampleOpening())].map((node,i)=>
+  ({nodeUniform:{node},itemSize:1,offset:i+3}))};
+ const calls=[],draw=object=>calls.push(object),backend={draw,get:()=>({buffer:{__remoteGpuId:'Buffer:1'}})};
+ const render=camera=>()=>{assert.equal(mesh.frustumCulled,false);backend.draw({object:mesh,camera,getBindings:()=>[{bindings:[binding]}]});return true;};
+ assert.deepEqual(captureRecoveredGateOpenings(backend,gates,camera,render(shadowCamera)),{rendered:true,witness:null});
+ assert.deepEqual(captureRecoveredGateOpenings(backend,gates,camera,render(camera)),
+  {rendered:true,witness:[{gateId:7,id:'Buffer:1',offset:12}]});
+ assert.equal(calls.length,2);
+ assert.equal(mesh.frustumCulled,true);
+ assert.equal(backend.draw,draw);
+});
 
 test('native route capture includes each reserved gate and preserves the native motor and authority',()=>{
  const f=nativeGateCrossingFixture({materials:['zarzas','empalizada'],positions:[-3,3]});try{

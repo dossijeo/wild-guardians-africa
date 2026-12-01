@@ -9,6 +9,12 @@ import {sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {markRemoteStoppedNode,markRemoteClockNode} from './remote-clock-bindings.js';
 import {floorFloat32} from './float32-time.js';
 
+export function createRecoveredGateOpening(opening,at){
+ const cut=Object.freeze({at}),value=Math.fround(opening);
+ return Object.freeze({openingNode:uniform(value),timeNode:float(0),sampleOpening:()=>value,
+   status:()=>({installed:{start:cut,end:cut}})});
+}
+
 // Same finite consumer time and float32 margin as native locomotion. The
 // world's prepared boundary protects this motor even when no actor owns it.
 export function createNativeGateGpuClock(presentation,{stopTemplate=null,getStoppedProjection=null,recoveredStop=null}={}){

@@ -485,20 +485,40 @@ export function copyPendingFlightRecovery(value){
  const home=copyNativeHomeRequestReference(value?.home),animal=copyPendingAnimalCrop(value?.animal);
  const at=value.at,world=value.worldBoundary===undefined?null:copyNativeWorldBoundary(value.worldBoundary);
  const coldRetreat=animal.purpose==='retreat'&&value.worldBoundary===undefined&&!home.homeFlightSourceSequence&&!animal.restore;
- if(value.version!==1||Object.keys(value).some(key=>!['version','at','home','animal','worldBoundary'].includes(key))||
+ const gates=value.openingGates;
+ if(value.version!==1||Object.keys(value).some(key=>!['version','at','home','animal','worldBoundary','openingGates'].includes(key))||
     !Number.isFinite(at)||at<home.requestedAt||home.version!==2||animal.purpose==='retreat'&&!coldRetreat||
     animal.authorityEpoch!==home.authorityEpoch||animal.nativeSession!==home.nativeSession||
     animal.actorId===home.actorId||animal.bodyId===home.bodyId||animal.requestSequence<=home.requestSequence||
     animal.restore&&(animal.restore.requestedAt!==at||animal.restore.requestedAt!==home.requestedAt)||
     animal.restoredWorkerImpact||value.animal.previousStrike||value.animal.previousShieldCrop||
     value.worldBoundary!==undefined&&(!world||!home.homeFlightSourceSequence||animal.restore||
-      world.authorityEpoch!==home.authorityEpoch||world.nativeSession!==home.nativeSession||world.effectiveTime>home.requestedAt))
+      world.authorityEpoch!==home.authorityEpoch||world.nativeSession!==home.nativeSession||world.effectiveTime>home.requestedAt)||
+    gates!==undefined&&(animal.purpose!=='center'||animal.restore||!Array.isArray(gates)||!gates.length||gates.length>1024||
+      new Set(gates.map(gate=>gate?.gateId)).size!==gates.length))
    throw Error('Invalid pending flight recovery');
- return Object.freeze({version:1,at,home,animal,...(world?{worldBoundary:world}:{})});
+ const openingGates=gates?.map(gate=>{
+  const {gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees}=gate??{};
+  if(![gateId,mechanism].every(id=>Number.isSafeInteger(id)&&id>0)||![1,2,3].includes(modelId)||!(opening>0&&opening<1)||
+     !Array.isArray(rootMatrix)||rootMatrix.length!==16||!rootMatrix.every(Number.isFinite)||
+     openingDirection!==undefined&&openingDirection!==-1||
+     openingDegrees!==undefined&&(!Number.isInteger(openingDegrees)||openingDegrees<1||openingDegrees>=90))
+    throw Error('Invalid pending flight gate');
+  return Object.freeze({gateId,mechanism,modelId,opening,rootMatrix:Object.freeze(rootMatrix.slice()),
+    ...(openingDirection===undefined?{}:{openingDirection}),...(openingDegrees===undefined?{}:{openingDegrees})});
+ });
+ return Object.freeze({version:1,at,home,animal,...(world?{worldBoundary:world}:{}),
+   ...(openingGates?{openingGates:Object.freeze(openingGates)}:{})});
 }
 
 export function samePendingFlightRecovery(a,b){
  try{return JSON.stringify(copyPendingFlightRecovery(a))===JSON.stringify(copyPendingFlightRecovery(b));}catch{return false;}
+}
+
+export function matchesRecoveredFlightGateOpenings(samples,flight){
+ const gates=flight?.openingGates;
+ return gates===undefined||Array.isArray(samples)&&samples.length===gates.length&&gates.every((gate,i)=>
+   samples[i]?.gateId===gate.gateId&&samples[i].opening===Math.fround(gate.opening));
 }
 
 export function recoveredCropWaveEndpoint(proof,at){

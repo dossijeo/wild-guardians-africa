@@ -8,6 +8,7 @@ import {copyNativeWorldStopEffects} from '../world/native-suspended-body-referen
 import {NativeWall} from './walls.js';
 import {createWebGpuReplacementSlot} from './webgpu-replacement-slot.js';
 import {createNativeGateGpuBinding,bindRestoredGateRepair} from './native-gate-gpu-binding.js';
+import {createRecoveredGateOpening} from './native-gate-gpu-clock.js';
 
 // Keep the current confirmed visual until the actual next topology is ready.
 // This owns presentation only; the simulation never waits for admission.
@@ -167,7 +168,18 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
   mesh.updateWorldMatrix(true,false);
   return mesh.matrixWorld.elements.every((value,i)=>Math.abs(value-presentation.rootMatrix[i])<=1e-5);
  }
- function prepareNativeGate({presentation,motion,getPickTime,signal,recoveredStop=false}){
+ function prepareRecoveredGateOpening(gate,at,signal){
+  const wall=slot.active,part=wall?.parts[0],hinge=part?.bridge.leaf?.hinge;
+  if(!hinge)throw Error('Recovered gate has no authored hinge');
+  const presentation={...gate,kind:'native-gate-presentation',version:1,entityId:'structure-'+gate.gateId,
+    authorizedAutonomy:false,hinge:[hinge[0],0,hinge[1]],positions:part.bridge.pos,leafFlags:part.bridge.leafFlags,
+    startTime:at,endTime:at,rows:Float64Array.of(at,gate.opening)};
+  if(wall.nativeGpuGate||!recoveredStoppedGateCurrent(presentation,gate.opening))
+   throw Error('Recovered opening has no exact replayed wall');
+  const motion=createRecoveredGateOpening(gate.opening,at);
+  return prepareNativeGate({presentation,motion,signal,getPickTime:()=>at,recoveredOpening:true});
+ }
+ function prepareNativeGate({presentation,motion,getPickTime,signal,recoveredStop=false,recoveredOpening=false}){
   if(closed||signal?.aborted||!slot.upToDate||gatePreparation)throw Error('Native gate wall owner unavailable');
   const resident=slot.active?.nativeGpuGate;
   if(recoveredStop){
@@ -177,11 +189,12 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
    if(!resident)throw Error('Native stopped gate has no resident source');
    resident.captureRetention(presentation,presentation.worldBoundary);
   }
-  const wall=slot.active,binding=createNativeGateGpuBinding({wall,presentation,motion,getPickTime,presentationClock,getPresentationTime});let previous=wall.nativeGpuGate??wall.nativeGpuRepair??null;
+  const wall=slot.active,binding=createNativeGateGpuBinding({wall,presentation,motion,getPickTime,presentationClock,getPresentationTime,recoveredOpening});let previous=wall.nativeGpuGate??wall.nativeGpuRepair??null;
   let finished=false,activated=false;
   const current=()=>!closed&&!finished&&!signal?.aborted&&gatePreparation===participant&&slot.upToDate&&slot.active===wall&&(activated?binding.current():binding.canActivate());
   const retire=value=>{if(!value)return;const release=()=>value.dispose();if(typeof pipelineAdmission.deferRelease==='function')pipelineAdmission.deferRelease(wall,release);else release();};
   const participant={request:{object:wall,options:{signal,include:binding.materialAlternatives.map(r=>r.mesh),materialAlternatives:binding.materialAlternatives}},valid:current,
+   ...(recoveredOpening?{openingWitness:{gateId:presentation.gateId,mesh:binding.mesh,openingNode:motion.openingNode,current:binding.current}}:{}),
    rollback(){if(!current())throw Error('Native gate rollback unavailable');if(activated){binding.rollback();activated=false;}},
    retarget(presentation,options){if(!current()||activated)throw Error('Native gate retarget unavailable');return binding.retarget(presentation,options);},
    activate(){if(!current()||activated)throw Error('Native gate preparation became stale');binding.activate();activated=true;},
@@ -197,5 +210,5 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
     rollback(){if(activated){binding.rollback();activated=false;}},finalize(){check();if(!activated||finalized)throw Error('Native gate chunk not attached');if(motion.stoppedSelector&&!motion.readyToCommit())throw Error('Native stopped gate lacks its final receipt');finalized=true;return {retire(){check();participant.finalize();active=false;},notify(){}};},rollbackFinalized(){finalized=false;},cancel(){if(!active)return false;active=false;participant.cancel();return true;}};
   };gatePreparation=participant;return participant;
  }
- return {group:slot.group,initialParticipant,update,prepareNativeRepair,recoveredRepairReady,captureNativeRemoval,prepareNativeGate,prepareNativeGateRetention,prepareNativeTerminalGateRetention,recoveredStoppedGateCurrent,get nativeGateLease(){return slot.active?.nativeGpuGate?.lease??null;},get ready(){return slot.ready;},get upToDate(){return slot.upToDate;},get parts(){return slot.active?.parts??[];},dispose(){if(closed)return;gatePreparation?.cancel();closed=true;slot.dispose();}};
+ return {group:slot.group,initialParticipant,update,prepareNativeRepair,recoveredRepairReady,captureNativeRemoval,prepareNativeGate,prepareRecoveredGateOpening,prepareNativeGateRetention,prepareNativeTerminalGateRetention,recoveredStoppedGateCurrent,get nativeGateLease(){return slot.active?.nativeGpuGate?.lease??null;},get ready(){return slot.ready;},get upToDate(){return slot.upToDate;},get parts(){return slot.active?.parts??[];},dispose(){if(closed)return;gatePreparation?.cancel();closed=true;slot.dispose();}};
 }

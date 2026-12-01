@@ -1,10 +1,10 @@
 import {recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
 import {carryStopSubmission,nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
 import {centerRuinAnimalOwners,centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
-import {copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
+import {copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredRuinMotorSamples,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
 import {matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
 import {samePendingWorkerRecovery} from '../world/native-pending-worker-recovery.js';
-import {recoveredGuardianPoseUniforms,submittedGuardianPose,submittedRecoveryPose} from './remote-recovery-pose.js';
+import {recoveredGateOpeningUniforms,recoveredGuardianPoseUniforms,submittedGateOpening,submittedGuardianPose,submittedRecoveryPose} from './remote-recovery-pose.js';
 import {sameGuardianPendingRequest,sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
 import {copyAnimalCropClock} from './remote-clock-bindings.js';
@@ -1029,16 +1029,23 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       const guardianUniforms=guardianFall?.at===clockElapsed&&sameRecoveredGuardianFall(active.metadata.recoveredGuardianFall,guardianFall)?
         recoveredGuardianPoseUniforms(active.metadata.guardianPoseWitness,guardianFall.pose.bones.length):null;
       const guardianDrawn=guardianUniforms?new Set():null;
+      const pendingFlight=recovered?.pendingFlight??recoveredSubmission?.pendingFlight;
+      const gateUniforms=pendingFlight?.openingGates&&pendingFlight.at===clockElapsed&&
+        samePendingFlightRecovery(active.metadata.recoveredPendingFlight,pendingFlight)?
+        recoveredGateOpeningUniforms(active.metadata.recoveredFlightGateWitness,pendingFlight.openingGates):null;
+      const gateDrawn=gateUniforms?new Set():null;
       for (const op of active.operations) {
-        let witness=null,guardianWitness=null;
+        let witness=null,guardianWitness=null,gateWitness=null;
         if(op.method==='submit'){
           originDraws=patchPresentation(clockElapsed,camera,nativeTimes,originDraws,gateReplay);
           if(pose&&!active.gpuWrittenBuffers.has(active.metadata.recoveryPoseWitness?.id))
             witness=submittedRecoveryPose(op,active.resourceSnapshot,active.metadata.recoveryPoseWitness,pose.phase);
           if(guardianUniforms)guardianWitness=submittedGuardianPose(op,active.resourceSnapshot,guardianUniforms,active.gpuWrittenBuffers);
+          if(gateUniforms)gateWitness=gateUniforms.filter(gate=>submittedGateOpening(op,active.resourceSnapshot,gate,active.gpuWrittenBuffers));
         }
         if(applyQueue(op, !next,active.initializedPreparation)===true){submitted=true;if(witness)recoveredPose=witness;
-          if(guardianWitness)for(const id of guardianWitness)guardianDrawn.add(id);}
+          if(guardianWitness)for(const id of guardianWitness)guardianDrawn.add(id);
+          if(gateWitness)for(const {gateId} of gateWitness)gateDrawn.add(gateId);}
       }
       // Publish input witnesses only after the actual command submissions have
       // succeeded. A preparation, rejected frame or failed submit is no image.
@@ -1049,6 +1056,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       if(submitted&&!active.firstUseTracked){for(const pipeline of active.drawnPipelines)pipeline.firstUseSubmitted=true;active.firstUseTracked=true;}
       const recoveredGuardian=guardianDrawn!==null&&guardianDrawn.size===guardianUniforms.size;
       if(submitted)nativeRouteFrame={sequence:active.sequence,clockElapsed,...(recoveredPose?{recoveredEncounterPose:{...pose,...recoveredPose}}:{}),...(recoveredGuardian?{recoveredGuardianFall:guardianFall}:{}),...(active.admittedRestoredRepairCoverageEnd!=null?{authorityEpoch:routeControl.status().authorityEpoch}:{}),...(clockElapsed===null?{}:{presentationElapsed:floorFloat32((gateReplay||active.admittedMotionBinding||active.admittedBarrierAdditionBinding||active.admittedBarrierClockCoverageEnd!=null||active.admittedRestoredRepairCoverageEnd!=null)?Math.min(clockElapsed,active.metadata.clock.safeUntil):clockElapsed)}),worldBoundary:frameBoundary(active),bindings:Array.from(nativeTimes.values())};
+      if(submitted&&gateDrawn&&gateDrawn.size===gateUniforms.length)
+        nativeRouteFrame.recoveredFlightGateOpenings=gateUniforms.map(({gateId,opening})=>({gateId,opening}));
       metrics.nativeFrames++;
       if(recovered&&submitted&&nativeRouteFrame?.sequence===active.sequence&&nativeRouteFrame.clockElapsed===recovered.at){
         const motors=recovered.gateMotion??recovered.ruinMotors;
@@ -1082,6 +1091,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
            matchesStationaryCropWaveRecovery(active.metadata.recoveredStationaryCropWave,recovered.cropWave,frameBoundary(active))&&
            matchesRecoveredCropWaveFinishedBodies(active.metadata.recoveredFinishedCropBodies,finishedBodies)&&
            (!(recovered.pendingFlight||recovered.pendingGateMotion||recovered.pendingWorkers?.version===1||stationaryWave)||nativeRouteFrame.bindings.length===0)&&
+           matchesRecoveredFlightGateOpenings(nativeRouteFrame.recoveredFlightGateOpenings,recovered.pendingFlight)&&
            (!recovered.pendingGateMotion||matchesPendingGateDraw(active.metadata.recoveredPendingGateMotion,recovered.pendingGateMotion))&&
            matchesRecoveredRuinMotorSamples(motorSamples,motors,recovered.at)&&
            recoveredWallRepairSampleMatches(wallSample,recovered.repairedWall)){
@@ -1099,7 +1109,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             ...(recovered.gateMotion?{gateMotorSamples:motorSamples,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.pendingGateMotion?{pendingGateMotion:recovered.pendingGateMotion,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.refuge?{refuge:recovered.refuge,worldBoundary:frameBoundary(active)}:{}),
-            ...(recovered.pendingFlight?{pendingFlight:recovered.pendingFlight,worldBoundary:frameBoundary(active)}:{}),
+            ...(recovered.pendingFlight?{pendingFlight:recovered.pendingFlight,worldBoundary:frameBoundary(active),
+              ...(recovered.pendingFlight.openingGates?{flightGateOpenings:nativeRouteFrame.recoveredFlightGateOpenings}:{})}:{}),
             ...(recovered.pendingWorkers?{pendingWorkers:recovered.pendingWorkers,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.cropWave?{cropWaveId:recovered.cropWave.raidId,worldBoundary:frameBoundary(active)}:{}),
             ...(stationaryWave?{stationaryCropWave:recovered.cropWave}:{}),
@@ -2795,7 +2806,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             (!recoveredSubmission.encounter||sameRecoveredEncounter(active?.metadata.recoveredEncounterFall,recoveredSubmission.encounter))&&
             (!recoveredSubmission.pendingFlight||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&nativeRouteFrame.bindings.length===0&&
-              samePendingFlightRecovery(active?.metadata.recoveredPendingFlight,recoveredSubmission.pendingFlight))&&
+              samePendingFlightRecovery(active?.metadata.recoveredPendingFlight,recoveredSubmission.pendingFlight)&&
+              matchesRecoveredFlightGateOpenings(nativeRouteFrame.recoveredFlightGateOpenings,recoveredSubmission.pendingFlight))&&
             (!recoveredSubmission.pendingWorkers||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&
               (recoveredSubmission.pendingWorkers.version===1?nativeRouteFrame.bindings.length===0:
