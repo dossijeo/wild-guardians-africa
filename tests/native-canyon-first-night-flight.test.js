@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
-import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
+import {canyonOpening} from './helpers/native-canyon-opening.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
@@ -12,18 +12,6 @@ import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery
 import {nativeRaidFlightCheckpointActors} from '../src/simulation/native-raid-flight-checkpoint.js';
 
 const pose=actor=>[actor.x,actor.z,actor.heading,actor.runPhase,actor.walkPhase,actor.carryPhase,actor.runRemaining];
-
-async function canyonOpening(slotId,{seed=712,culture='mapungubwe'}={}){
- const opening=await createSpatialCampaignOpening({seed,biome:'gran-canon',culture,slotId});
- const center=opening.state.structures[0];
- const cx=Math.floor((center.x+24)/48),cz=Math.floor((center.z+24)/48);
- const bounds=[(cx-2)*48-24,(cz-2)*48-24,(cx+2)*48+24,(cz+2)*48+24];
- opening.nav.setActiveBounds(bounds);
- const navigationView={bounds,eye:opening.nav.raidView.eye,target:opening.nav.raidView.target};
- const chunkKeys=opening.session.core.captureResidentChunks().keys;
- await opening.dispose();
- return {state:opening.state,center,chunkKeys,navigationView};
-}
 
 test('the paid Canyon worker flees from an acquired Home while the first-night warthog approaches the center',{timeout:90000},async()=>{
  const opening=await canyonOpening('canyon-first-night-flight');

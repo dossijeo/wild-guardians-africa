@@ -64,7 +64,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
-import {assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
+import {assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeMovingHomeCenterRaid,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {occupiedEligibleGroup} from './raid-contention.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
@@ -540,7 +540,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const animal=game.raid?.animals[0],center=game.structures[0];
    const desertIntroductory=nativeDesertIntroductoryRaid(game,animal);
    if(!nativeWorkerLifecycle||!nativeBodies||game.raid?.daytime!==false||
-      (!nativeDesertShelteredCenterRaid(game,animal)&&!nativeShelteredCenterActor(game,animal))||
+      (!nativeDesertShelteredCenterRaid(game,animal)&&!nativeShelteredCenterActor(game,animal)&&
+       !nativeShelteredNightCenterTarget(game,animal,center))||
       restoringPhysics||physicsInitializing||physics?.actorIds.length||
       game.raid.id!==event.raidFacts?.id||event.simulationTime!==game.elapsed||
       !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||session.core.wasm.spatial_body_count()!==0)return;

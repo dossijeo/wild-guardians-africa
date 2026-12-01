@@ -804,16 +804,27 @@ export function nativeMovingHomeCenterRaid(state,animal=state.raid?.animals?.[0]
  return state.raid?.daytime===false&&(state.biome==='gran-canon'?['warthog','lion','rhino'].includes(animal?.species):
    nativeInlandCenterBiome(state.biome)&&['lion','rhino'].includes(animal?.species));
 }
+function nativeSingleCenterNight(state){
+ const {biome,raid,structures}=state;
+ return (nativeInlandCenterBiome(biome)||biome==='manglares'||biome==='gran-canon')&&raid?.daytime===false&&
+   raid.animals.length===1&&Number.isSafeInteger(raid.introCropLimit)&&
+   ['warthog','hyena','buffalo','lion','rhino'].includes(raid.animals[0]?.species)&&
+   structures.length===1&&structures[0].kind==='center';
+}
+const shelteredWorker=worker=>worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission;
+
+// After the ordinary selector runs, an attackable crop outside the selected
+// approach does not invalidate a center target. All civil bodies must be home.
+export function nativeShelteredNightCenterTarget(state,animal,target){
+ return nativeSingleCenterNight(state)&&state.raid.animals[0]===animal&&target===state.structures[0]&&
+   state.workers.every(shelteredWorker);
+}
 // The first native crop cohort has one mobile body and only inactive workers.
 // A different encounter, protection or reservation requires a new admission.
 export function nativeCenterAttackCohort(state,flightWorker=null){
- const inland=nativeInlandCenterBiome(state.biome),mangroves=state.biome==='manglares',species=state.raid?.animals?.[0]?.species;
- if(inland||mangroves||state.biome==='gran-canon')return (!flightWorker||nativeMovingHomeCenterRaid(state))&&state.raid?.daytime===false&&
-   state.raid.animals.length===1&&Number.isSafeInteger(state.raid.introCropLimit)&&
-   ['warthog','hyena','buffalo','lion','rhino'].includes(species)&&
-   state.structures.length===1&&state.structures[0].kind==='center'&&
+ if(nativeSingleCenterNight(state))return (!flightWorker||nativeMovingHomeCenterRaid(state))&&
    !activeCrops(state.plants).some(crop=>canAttackCrop(state,crop))&&
-   state.workers.every(worker=>worker===flightWorker||worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission);
+   state.workers.every(worker=>worker===flightWorker||shelteredWorker(worker));
  if(state.biome==='sabana')return state.structures.length===1&&state.structures[0].kind==='center'&&
    (state.raid?.daytime===true?state.workers.length===1:
      !flightWorker&&state.raid?.daytime===false&&Number.isSafeInteger(state.raid.introCropLimit))&&
@@ -937,7 +948,12 @@ export function nativeShelteredCenterActor(state,animal){
    !animal.targetId&&state.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
     event.targetId===center.id&&event.presentation?.target?.kind==='center'));
  }
- if(!nativeCenterAttackCohort(state))return false;
+ if(!nativeCenterAttackCohort(state)){
+  const center=state.structures[0];
+  return nativeShelteredNightCenterTarget(state,animal,center)&&(animal.targetId===center.id||
+   !animal.targetId&&state.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
+    event.targetId===center.id&&event.presentation?.target?.kind==='center'));
+ }
  if(!raid.daytime)return ['warthog','hyena','buffalo','lion','rhino'].includes(animal?.species);
  const center=state.structures[0].id;
  return animal?.species==='warthog'&&(animal.targetId===center||state.events?.some(event=>

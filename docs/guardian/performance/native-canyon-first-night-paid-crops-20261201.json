@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "37442391ddbd8d30ea782e226bdbb7910aaddc7f",
+  "rawReportSha256": "4bac934d471946293476bca94b54d485abc612bee7f3c49f5b17a84787738d65",
+  "snapshotSha256": "157dc30750baf35d71f90677d618e654075e419aba48d54ec730eb1924777b9c",
+  "baselineSha256": "67cf24414fc431396073d8cb2f5b0662f513e8fce6cfc92d43254c829f4d9538",
+  "scenario": {
+    "biome": "gran-canon",
+    "seed": "712",
+    "culture": "mapungubwe",
+    "day": 1,
+    "checkpointAt": 370.4999999999774,
+    "worker": "worker-8",
+    "workerStatus": "home",
+    "plots": [
+      {
+        "id": "plant-3",
+        "species": "platano"
+      },
+      {
+        "id": "plant-5",
+        "species": "platano"
+      }
+    ],
+    "ledger": {
+      "spatial-opening-center": {
+        "n": "-800",
+        "d": "1"
+      },
+      "initial-platano-6-4": {
+        "n": "-150",
+        "d": "1"
+      },
+      "initial-platano--6--7": {
+        "n": "-150",
+        "d": "1"
+      },
+      "paid-young-male": {
+        "n": "-40",
+        "d": "1"
+      }
+    },
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "restore": "Continue from the public save immediately before the first raid"
+  },
+  "baseline": {
+    "time": 370.4999999999774,
+    "error": "Error: Native task game cohort contains an unsupported mover"
+  },
+  "movingRouteRestore": {
+    "checkpoint": 371.09999999997683,
+    "ageBefore": 0.29999998211860657,
+    "ageAfter": 0,
+    "target": "structure-2",
+    "crops": [
+      "plant-3",
+      "plant-5"
+    ],
+    "samePose": true,
+    "newEpoch": true,
+    "logSha256": "7e69b3c7f7afa5669a0ecab1ec93bd037fc137fa1f25027b92e78bb149ef4385"
+  },
+  "native": {
+    "spawnTime": 370.50227023610705,
+    "target": "structure-2",
+    "body": 1,
+    "acquired": [
+      {
+        "kind": 26,
+        "purpose": "center",
+        "age": 0,
+        "drawSequence": 24,
+        "worldTicket": 3
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "age": 0,
+        "drawSequence": 98,
+        "worldTicket": 5
+      },
+      {
+        "kind": 26,
+        "purpose": "center",
+        "age": 0,
+        "drawSequence": 139,
+        "worldTicket": 7
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "age": 0,
+        "drawSequence": 141,
+        "worldTicket": 9
+      },
+      {
+        "kind": 26,
+        "purpose": "retreat",
+        "age": 0,
+        "drawSequence": 187,
+        "worldTicket": 11
+      }
+    ],
+    "hits": [
+      {
+        "attackId": "attack-19",
+        "simulationTime": 393.0018161888607
+      },
+      {
+        "attackId": "attack-23",
+        "simulationTime": 399.40181618885487
+      }
+    ],
+    "centerHp": 560,
+    "remainingCrops": [
+      "plant-3",
+      "plant-5"
+    ],
+    "raidEnded": 403.0718161888515,
+    "absenceFrame": 216,
+    "drained": true
+  },
+  "limits": [
+    "The deterministic authority run starts a fresh game with paid crops and paid hiring. The hardware run starts from its pre-raid checkpoint.",
+    "The selector chose the center. Native crop-target admission in this biome and default activation for new games remain open."
+  ]
+}

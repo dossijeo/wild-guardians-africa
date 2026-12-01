@@ -1494,6 +1494,21 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   nuevo sólido interpuesto. Quedan las cohortes fuera de esos dominios,
   incluidos ataques a cultivos con otras especies y olas de varios animales.
   [Controles WASM](../../tests/spatial-execution-clearance.test.js).
+  En Gran Cañón 712, una apertura con contratación y dos plátanos pagados
+  dejaba al trabajador en el refugio antes de la primera incursión. Game
+  elegía el centro y la autoridad rechazaba la cohorte por la mera presencia
+  de cultivos elegibles. La autoridad admite ahora la elección concreta del
+  centro con los trabajadores refugiados y entrega la petición al mismo
+  dueño nativo. El contraste sigue el patrón de separar objetivo y corredor
+  de `requestMoveTarget` y `update` en [DetourCrowd 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourCrowd/Source/DetourCrowd.cpp#L566-L591).
+  El control desde partida nueva retiene READY, confirma la pose inicial y
+  completa los dos golpes y la salida sin perder cultivos ni saldo.
+  Desde el guardado anterior a la incursión, NVIDIA presentó cinco
+  adquisiciones a edad cero sobre un solo cuerpo. Dos golpes dejaron el
+  centro en 560 HP. Draw presentó la ausencia y drenó con ambos cultivos
+  vivos. El control de CPU también recargó el corredor ya iniciado a
+  371,10 s. La nueva época conservó objetivo, posición y fase.
+  [Recibo desde Continuar](performance/native-canyon-first-night-paid-crops-20261201.json).
   Manglares 123 completó cinco incursiones desde el selector en NVIDIA con el
   perfil explícito. Se confirmaron 14 golpes únicos, 33 adquisiciones a edad
   cero, un cuerpo por animal y el derrumbe durante la retirada del rinoceronte.
