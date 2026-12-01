@@ -18,7 +18,7 @@ test('the paid Canyon worker flees from an acquired Home while the first-night w
  const opening=await canyonOpening('canyon-first-night-flight');
  const {center,chunkKeys,navigationView}=opening;
  let held,heldVerified=false,disk,oldEpoch;
- const control=[],events=[];
+ const control=[],events=[],clockSegments=[],permits=[];
  const authority=await nativeProductionAuthority(opening.state,{chunkKeys,navigationView,nativeWorkerLifecycle:true,
   onReady(record){
    if(record.kind==='home-route'&&record.resources.nativeHome.sourceRequest?.homeFlightSourceSequence&&!held)
@@ -27,9 +27,14 @@ test('the paid Canyon worker flees from an acquired Home while the first-night w
  const post=authority.controlPort.postMessage;
  authority.controlPort.postMessage=message=>{
   if(message.type==='RouteInvalidated'||message.type==='ActorRetired')control.push(message);
+  if(message.type==='IntentClock')permits.push(message);
   post(message);
  };
- const note=result=>{events.push(...result.events);return JSON.parse(result.snapshot);};
+ const note=result=>{
+  events.push(...result.events);
+  if(result.clockSegments?.complete)clockSegments.push(...result.clockSegments.segments);
+  return JSON.parse(result.snapshot);
+ };
  try{
   note(await authority.command({kind:'pause',reason:'hiring'}));
   const hired=await authority.command({kind:'hire',id:'paid-canyon-flight',selection:{olderFemale:1}});
@@ -68,7 +73,7 @@ test('the paid Canyon worker flees from an acquired Home while the first-night w
    }
 
    const seconds=state.elapsed<1||state.raid?0.05:1;
-   const advance=await authority.command({kind:'advance',seconds,steps:1,nightFastForward:true});
+   const advance=await authority.command({kind:'advance',seconds,steps:1,nightFastForward:true,captureClockSegments:true});
    state=note(advance);
    for(const key of advance.residency?.missing??[])assert.equal((await authority.command({kind:'addChunk',key})).rejection,undefined);
    if(state.raid&&state.workers[0]?.status==='home'&&!atRefuge)atRefuge=state.workers[0];
@@ -77,6 +82,22 @@ test('the paid Canyon worker flees from an acquired Home while the first-night w
   const home=held.record.resources.nativeHome,source=home.sourceRequest;
   const revoked=control.find(event=>event.type==='RouteInvalidated'&&event.sequence===source.requestSequence);
   const spawn=events.find(event=>event.type==='RaidSpawned');
+  const end=events.find(event=>event.type==='RaidEnded');
+  const epsilon=1e-8;
+  const atRate=(time,edge,rate)=>clockSegments.some(segment=>Math.abs(segment[edge]-time)<epsilon&&segment.rate===rate);
+  assert(atRate(spawn.simulationTime,'end',5));
+  assert(atRate(spawn.simulationTime,'start',1));
+  assert(atRate(end.simulationTime,'end',1));
+  assert(atRate(end.simulationTime,'start',5));
+  const during=permits.filter(permit=>permit.committedThrough>spawn.simulationTime+epsilon&&permit.committedThrough<end.simulationTime-epsilon);
+  assert(during.length>1&&during.every(permit=>permit.rate===1));
+  for(const [event,rate] of [[spawn,1],[end,5]]){
+   const entry=permits.find(permit=>permit.rate===rate&&Math.abs(permit.committedThrough-event.simulationTime)<epsilon);
+   assert(entry,`Missing ${rate}× clock at ${event.type}`);
+   assert.equal(entry.anchorLogicalTime,entry.committedThrough);
+  }
+  assert(permits.some(permit=>permit.rate===5&&permit.committedThrough<spawn.simulationTime-epsilon));
+  assert(permits.some(permit=>permit.rate===5&&permit.committedThrough>end.simulationTime+epsilon));
   assert.equal(revoked.actorId,source.actorId);
   assert.equal(source.raidSpawnSequence,Number(spawn.id.split('-').at(-1)));
   assert.equal(source.requestedAt,spawn.simulationTime);

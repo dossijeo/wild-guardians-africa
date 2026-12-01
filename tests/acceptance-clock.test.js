@@ -32,9 +32,10 @@ test('QA-011: one real frame straddling raid arrival matches two frames split at
   assert.equal(whole.events.length,split.events.length);
   for(let i=0;i<whole.events.length;i++){
     const a=structuredClone(whole.events[i]),b=structuredClone(split.events[i]);
+    close(a.simulationTime,b.simulationTime);
+    delete a.simulationTime;delete b.simulationTime;
     if(a.raidFacts||b.raidFacts){
-      // Native elapsed time is already checked with epsilon above. Fractional
-      // frame boundaries also reach observer metadata; keep every other field exact.
+      // The same elapsed time also reaches the event payload.
       close(a.raidFacts.elapsed,b.raidFacts.elapsed);
       delete a.raidFacts.elapsed;delete b.raidFacts.elapsed;
     }

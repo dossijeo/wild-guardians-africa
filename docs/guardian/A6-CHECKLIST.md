@@ -2396,9 +2396,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   con Home19, cuatro golpes al centro, regreso a Idle y drenaje. Los 32
   intervalos interiores superaron 16,67 ms, con un máximo de 33,50 ms entre
   inicios de envío. La prueba cubre esta huida diurna y la pérdida explícita
-  de Draw; el cambio de velocidad en la misma incursión y la validación
-  general de A6-09 quedan abiertos.
+  de Draw. La validación general de A6-09 queda abierta.
   [Recibo de la huida mixta con bloqueo](performance/native-desert-mixed-opening-stall-20261201.json).
+
+  La aceleración nocturna de Game rige en los tramos sin incursión. Desde
+  Continuar en Gran Cañón 712, NVIDIA presentó al trabajador de Home18 a ×5
+  antes de `RaidSpawned` y a ×1 junto al facóquero. La solicitud de activar y
+  desactivar la aceleración durante la incursión conservó ×1 y ambos cuerpos.
+  El permiso directo volvió a ×5 en `RaidEnded` y el cuadro 136 presentó la
+  ausencia del facóquero con esa tasa. Se confirmaron dos impactos y drenaje.
+  El control de CPU también exige que los tramos de avance y los reanclajes
+  directos coincidan con los dos hechos del diario.
+  [Recibo del reloj de la incursión nocturna](performance/native-canyon-mixed-night-rate-20261201.json).
 - [ ] **A6-10 — Costes estructurales.** Medir separadamente planificación,
   validación, contactos, preparación, dibujo CPU y GPU, comparando locomoción sin
   eventos con cambios estructurales. Los contadores nativos son evidencia
