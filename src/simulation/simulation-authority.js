@@ -2555,10 +2555,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!civilShieldPhysicsAvailable()||game.raid.animals.length!==1)return null;
       const kind=animal.status==='attacking'?27:26;
       const workersAtRefuge=game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id));
-      if(workersAtRefuge&&hasNightClosingGate()){
-        const source=planner.nativeRefugeClosingGateRecovery({retainedNight:true});
-        return source?{version:2,gateMotion:true,members:source.execution?[{kind:26,actorId:source.execution.actorId}]:[]}:null;
-      }
+      const closing=workersAtRefuge&&planner.nativeRefugeClosingGateRecovery({retainedNight:true});
+      if(closing)return {version:2,gateMotion:true,members:closing.execution?[{kind:26,actorId:closing.execution.actorId}]:[]};
+      if(workersAtRefuge&&hasNightClosingGate())return null;
       const pending=centerRuinAdvance?.published&&centerRuinAdvance.uncommitted?.source;
       const pendingRecovery=pending?.home||workersAtRefuge&&(pending?.retainedGateIds||pending?.refuge);
       const source=pendingRecovery?planner.nativePendingCenterRuinRecovery(pending):planner.nativeCenterRuinRouteRecovery();
@@ -2637,15 +2636,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return {kind,actorId:reference.actorId};
   }
   function recoveryGroup(route){
-    if(!gateMotionLoss&&!route.gateMotion&&hasNightClosingGate()&&game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))
+    if(!gateMotionLoss&&!route.gateMotion&&game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))&&
+       (hasNightClosingGate()||planner.nativeRefugeClosingGateRecovery({retainedNight:true})?.gateMotion.pendingApproach))
       return null;
     if(route.pendingGateMotion===true){
       const source=pendingGateMotionSource(gateMotionLoss);
       return source&&route.members?.length===0?{executions:[],pendingGateMotion:source}:null;
     }
     if(route.gateMotion===true){
-      const source=gateMotionLoss?.acquired?planner.nativeRefugeClosingGateRecovery():
-        hasNightClosingGate()?planner.nativeRefugeClosingGateRecovery({retainedNight:true}):null;
+      const source=planner.nativeRefugeClosingGateRecovery({retainedNight:!gateMotionLoss?.acquired});
       const [member]=route.members;
       if(!source)return null;
       if(!source.execution)return (gateMotionLoss?.unattended||source.gateMotion.pendingApproach)&&route.members.length===0?

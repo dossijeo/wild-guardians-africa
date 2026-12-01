@@ -948,7 +948,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       }else if(gateMotion&&members.length===0){
         const source=nativeRefugeClosingGateRecovery({retainedNight:!!gateMotion.pendingApproach});
         if(count||strolls.length||farmCount||homes.length||!source||source.execution||
-           gateMotion.heldAt!==source.gateMotion.heldAt||
+           gateMotion.heldAt!==source.gateMotion.heldAt||gateMotion.pendingAt!==source.gateMotion.pendingAt||
            !samePendingAnimalCrop(gateMotion.pendingApproach,source.gateMotion.pendingApproach)||
            !sameNativeWorldBoundary(gateMotion.previousWorldBoundary??null,source.gateMotion.previousWorldBoundary??null)||
            !sameNativeGatePresentations(gateMotion.gates,source.gateMotion.gates))
@@ -2428,17 +2428,20 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
        !game.workers.every(worker=>nativeWorkerHomeInactive(worker.id))||
        !motion.resources.gates.every(gate=>currentGateMotorPresentation(game,gate)))return null;
     if(retainedNight){
-      if(!nativeWorkerLifecycle||!nativeDesertShelteredCenterRaid(game,animal)||wasm.spatial_body_count()!==1||
-         !nativeRefugeClosingGatePrograms({night:true}).length)return null;
+      if(!nativeWorkerLifecycle||!nativeDesertShelteredCenterRaid(game,animal)||wasm.spatial_body_count()!==1)return null;
       const execution=nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,allowInitialTangent:true});
       if(!execution){
         const pending=nativeAnimalCropState(animal.id),request=pendingAnimalCropReference(pending);
-        if(pending?.mode!==1||!sameNativeWorldBoundary(world,motion.boundary)||!nativePendingNightCenterMatches(game,request))return null;
+        const born=game.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===game.raid.id);
+        const pendingAt=born?.simulationTime;
+        if(pending?.mode!==1||!sameNativeWorldBoundary(world,motion.boundary)||!nativePendingNightCenterMatches(game,request)||
+           !born?.raidFacts.actors.some(actor=>actor.id===animal.id)||
+           !motion.resources.gates.some(gate=>gate.rows.length===4&&gate.startTime<=pendingAt&&pendingAt<gate.endTime))return null;
         const {gateMotion}=copyNativeRecoveryGroup({version:2,members:[],gateMotion:{...motion.resources,
-          heldAt:game.elapsed,pendingApproach:request,previousWorldBoundary:motion.previous}},world);
+          heldAt:game.elapsed,pendingAt,pendingApproach:request,previousWorldBoundary:motion.previous}},world);
         return {gateMotion};
       }
-      if(execution.binding.reference.purpose!=='center')return null;
+      if(execution.binding.reference.purpose!=='center'||!nativeRefugeClosingGatePrograms({night:true}).length)return null;
       const {gateMotion}=copyNativeRecoveryGroup({version:2,members:[{kind:26,proof:execution.binding}],
         gateMotion:{...motion.resources,heldAt:game.elapsed}},world);
       return {execution,gateMotion};

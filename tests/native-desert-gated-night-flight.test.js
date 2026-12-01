@@ -8,6 +8,7 @@ import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-ch
 import {planNight} from '../src/simulation/raids.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
+import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture,flush,pair} from './helpers/remote-webgpu-fixture.js';
 
@@ -599,7 +600,7 @@ test('a public Desert night checkpoint and terminal Draw loss continue the closi
  }finally{motorReady?.release();await cold.close();coldReplacement?.client.dispose();await coldReplacement?.host.dispose();}
 });
 
-test('terminal Draw loss cancels an unacquired night approach and keeps the closing motor',{timeout:90000},async()=>{
+for(const alreadyClosed of [false,true])test(`terminal Draw loss cancels an unacquired night approach (${alreadyClosed?'motor ended during preparation':'motor still closing'})`,{timeout:90000},async()=>{
  const checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
  checkpoint.time=321.5;
  checkpoint.nightPlan.at=346.25;
@@ -618,10 +619,15 @@ test('terminal Draw loss cancels an unacquired night approach and keeps the clos
   }
   assert(spawn);
   await untilProduction(world,()=>offers[0]?.record.packet);
-  const [old]=offers,state=world.snapshot(),at=state.elapsed,[animal]=state.raid.animals;
+  const [old]=offers;
   const closing=world.records.find(record=>record.kind==='gate-motion'&&record.committed).resources;
+  if(alreadyClosed){
+   for(let i=0;i<30&&world.snapshot().elapsed<closing.gates[0].endTime+.04;i++)await advanceDrawing(world,step);
+   assert(world.snapshot().elapsed>closing.gates[0].endTime);
+  }
+  const state=world.snapshot(),at=state.elapsed,[animal]=state.raid.animals;
   const opening=gateOf(state).gateOpen,oldRef=old.record.resources.reference;
-  assert(opening>0&&opening<1);
+  assert(alreadyClosed?opening===0:opening>0&&opening<1);
   assert.equal(animal.path,null);
   assert.equal(old.record.committed,false);
   world.gpu.device.destroy();world.retireResourceEndpoint();old.release();
@@ -640,7 +646,10 @@ test('terminal Draw loss cancels an unacquired night approach and keeps the clos
   assert.deepEqual(source.members,[]);
   assert.deepEqual(source.worldBoundary,closing.worldBoundary);
   assert.equal(source.gateMotion.heldAt,at);
+  assert.equal(source.gateMotion.pendingAt,spawn.simulationTime);
   const request=source.gateMotion.pendingApproach,[gate]=source.gateMotion.gates;
+  assert.throws(()=>copyNativeRecoveryGroup({...source,gateMotion:{...source.gateMotion,pendingAt:gate.endTime}},source.worldBoundary),
+   /differ from their pending night approach/);
   assert.deepEqual([request.actorId,request.bodyId,request.requestSequence],[oldRef.actorId,oldRef.bodyId,oldRef.requestSequence]);
   assert.deepEqual([request.x,request.z,request.yaw,request.phase],[animal.x,animal.z,animal.heading??0,animal.motionPhase??0]);
   const gateRef={gateId:gate.gateId,worldBoundary:gate.worldBoundary};
@@ -659,7 +668,8 @@ test('terminal Draw loss cancels an unacquired night approach and keeps the clos
   const drawing=await world.authority.checkHeldDraw(42,hold,route);
   assert.deepEqual(drawing.members,[]);
   assert.deepEqual(drawing.pendingNightApproach,request);
-  assert.deepEqual(drawing.gateMotorSamples,[{nativeGate:gateRef,gateElapsed:gate.startTime+floorFloat32(at-gate.startTime)}]);
+  const sampleTime=Math.min(at,nativeClockResourceEnd(gate.startTime,gate.endTime));
+  assert.deepEqual(drawing.gateMotorSamples,[{nativeGate:gateRef,gateElapsed:gate.startTime+floorFloat32(sampleTime-gate.startTime)}]);
   await world.attachRecoveredResources(replacement);
   assert(world.authority.resumeNativeIntentProduction(hold));
   await untilProduction(world,()=>offers[1]?.record.packet);
