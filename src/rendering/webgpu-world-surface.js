@@ -1102,8 +1102,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(!arrival)return true;
       const worker=state.workers.find(worker=>worker.id==='worker-'+arrival.actorId);
       return worker?.status==='home'&&!worker.nativeRouteAdmission&&worker.heading===arrival.pose.yaw&&
-        (!ruinRefuge||workers?.get(worker.id)===null)&&
-        (!ordinaryWorkers||!state.raid&&state.workers.length===2&&!worker.incapacitated&&workers?.get(worker.id)===null)&&
+        workers?.get(worker.id)===null&&
+        (!ordinaryWorkers||!state.raid&&state.workers.length===2&&!worker.incapacitated)&&
         (!stationaryRefuge||!state.raid&&state.workers.every(peer=>
          peer.status==='home'&&!peer.nativeRouteAdmission&&workers?.get(peer.id)===null)&&
          (homeSource.recoveryHit?worker.incapacitated===true&&worker.hits===2:!worker.incapacitated))&&

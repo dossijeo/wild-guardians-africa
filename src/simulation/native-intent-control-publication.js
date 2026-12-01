@@ -1,6 +1,6 @@
 import {copyNativeShieldCropExpiry,sameNativeShieldCropExpiry} from '../world/native-shield-world.js';
 import {centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
-import {copyNativeIdleCycleRecoveryPhase,copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,MAX_RECOVERED_WORKERS,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery} from '../world/native-worker-route-recovery.js';
+import {copyNativeIdleCycleRecoveryPhase,copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,MAX_RECOVERED_WORKERS,nativeRecoveryCovers,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery} from '../world/native-worker-route-recovery.js';
 import {sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
 import {samePendingWorkerRecovery} from '../world/native-pending-worker-recovery.js';
 import {copyNativeBarrierAdditionReference,sameNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation} from '../world/native-barrier-addition.js';
@@ -167,8 +167,7 @@ export function createNativeIntentControlPublication({port,session,observe,
         const members=recoveryMembers;
         const rows=recoveryBaseline?.version===2?draw.members:[draw];
         const ruinRefuge=recoveryBaseline?.ruin?.prepared.refuge??recoveryBaseline?.pendingRuin?.refuge;
-        const refuge=ruinRefuge??(recoveryBaseline?.refuge&&(members?.length===0||
-          nativeOrdinaryRecoveryKinds(members?.map(({kind})=>kind)??[],true))?recoveryBaseline.refuge:null);
+        const refuge=ruinRefuge??recoveryBaseline?.refuge;
         const {pendingFlight,pendingWorkers,guardianFall,cropWave,gateMotion,repairedWall}=recoveryBaseline??{};
         if(!members||draw.holdId!==recoveryBaseline.holdId||draw.consumerToken!==consumerToken||
            !Number.isSafeInteger(draw.frameSequence)||draw.frameSequence<1||draw.elapsed!==fence.effectiveTime||

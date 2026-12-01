@@ -398,15 +398,23 @@ export function matchesNativeOrdinaryRefugeContinuation(world,refuge,proof){
 }
 
 export function matchesNativeRefugeRecovery(world,{reference:home,retiredSequence},{reference:animal,assignmentSequence}){
- if(!home.sourceHome.reference.sourceRequest?.raidSpawnSequence||animal.actorId===home.actorId||animal.bodyId===home.bodyId)return false;
+ const departure=home.sourceHome,request=departure.reference.sourceRequest;
+ if(!request?.raidSpawnSequence||animal.actorId===home.actorId||animal.bodyId===home.bodyId)return false;
  if(sameNativeWorldBoundary(world,animal.worldBoundary)){
    return nativeRecoveryCovers(world,home.worldBoundary)&&world.ticket>home.worldBoundary.ticket&&
      !animal.restore&&assignmentSequence>retiredSequence;
  }
- // Home19 may itself be the last world operation, retaining the approach
- // that was acquired before the worker reached the refuge.
- return animal.kind===26&&animal.purpose!=='retreat'&&sameNativeWorldBoundary(world,home.worldBoundary)&&
-   nativeRecoveryCovers(world,animal.worldBoundary)&&assignmentSequence<retiredSequence;
+ if(!sameNativeWorldBoundary(world,home.worldBoundary)||!nativeRecoveryCovers(world,animal.worldBoundary)||
+    assignmentSequence>=retiredSequence)return false;
+ if(animal.kind===26)return animal.purpose!=='retreat';
+ // The last operation can retire Home while the independently acquired
+ // strike still owns its body and clock.
+ return animal.kind===27&&departure.assignmentSequence<assignmentSequence&&
+   animal.worldBoundary.ticket>departure.reference.worldBoundary.ticket&&
+   nativeRecoveryCovers(animal.worldBoundary,departure.reference.worldBoundary)&&world.effectiveTime<animal.endTime&&
+   (animal.restore?animal.restore.requestedAt===request.requestedAt:
+     animal.purpose==='center'||!!request.homeFlightSourceSequence&&request.requestSequence<animal.requestSequence&&
+       departure.assignmentSequence<animal.routeAssignment);
 }
 
 export function copyRecoveredEncounterFall(value){

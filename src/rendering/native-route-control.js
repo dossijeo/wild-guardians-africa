@@ -27,7 +27,7 @@ import {copyNativeResumeReference,sameNativeResumeReference} from '../world/nati
 import {copyNativeSuspendedBodyReference,sameNativeSuspendedBodyReference} from '../world/native-suspended-body-reference.js';
 import {nativeIdleStrollStopCodec,nativeFarmArrivalStopCodec,nativeTaskRouteStopCodec,NATIVE_STOP_POSE_FIELDS} from '../world/native-worker-route-stop-codec.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeIdleCycleRecoveryPhase,copyRecoveredEncounterFall,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeStationaryRefuge,nativeAnimalApproachEndpoint,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeRaidFlightApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeIdleCycleRecoveryPhase,copyRecoveredEncounterFall,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeRefugeRecovery,matchesNativeStationaryRefuge,nativeAnimalApproachEndpoint,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeRaidFlightApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {copyNativeTaskActionReference,nativeTaskActionActor,nativeRecoverableCompletedTaskActionKind} from '../world/native-task-action-presentation.js';
 import {copyNativeTaskActionRestoreReference,sameNativeTaskActionRestoreReference} from '../world/native-task-action-restore-reference.js';
 import {copyNativeTaskActionAttestation,nativeTaskActionAttestationCovers,sameNativeTaskActionAttestation as sameActionProof} from '../world/native-task-action-attestation.js';
@@ -1544,7 +1544,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       worker.state=0;
       worker.encounterRecovery={hit:pose.hit,body:pose.workerBody,at:pose.impactAt};
     },
-    prepareRecoveredWorkerRoute(kind,input,boundary,{cohortSize=1,movingCount=cohortSize,sharedCut=false,ruin=null,pendingRuin=null,ordinaryWorkers=false,idleCyclePhase=null,strikeHome=null,approachHome=null}={}) {
+    prepareRecoveredWorkerRoute(kind,input,boundary,{cohortSize=1,movingCount=cohortSize,sharedCut=false,ruin=null,pendingRuin=null,ordinaryWorkers=false,idleCyclePhase=null,strikeHome=null,approachHome=null,refuge=null}={}) {
       const profile=nativeWorkerRouteRecoveryProfile(kind),proof=profile.copyAttestation(input),ref=proof.reference;
       if(kind===15){
         const actor=actors.get(nativeTaskActionActor(ref.request)),record=actor?.actionRecord,at=clock?.committedThrough;
@@ -1650,6 +1650,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         const restoredFlight=!!ref.restore&&ref.restore.requestedAt===request?.requestedAt;
         const movingHomeCrop=!ref.purpose&&(restoredFlight||!!request?.homeFlightSourceSequence&&
           request.requestSequence<ref.requestSequence&&strikeHome.assignmentSequence<ref.routeAssignment);
+        const retiredHome=sharedCut&&cohortSize===1&&!home&&refuge?.retiredSequence===sequence&&
+          matchesNativeRefugeRecovery(boundary,refuge,proof);
         const peerCurrent=()=>recoveredCropWave?sharedCut&&cropCohortBodies.get(ref.actorId)===ref.bodyId&&!actors.has(ref.actorId):
           !home?actors.size===0&&active.size===0:
           sharedCut&&cohortSize===2&&movingCount===1&&actors.size===1&&active.size===1&&
@@ -1660,7 +1662,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           home.actorId!==ref.actorId&&home.bodyId!==ref.bodyId&&(ref.purpose==='center'||movingHomeCrop)&&
           (!ref.restore||restoredFlight);
         const current=()=>!closed&&!!clock&&peerCurrent()&&
-          (recoveredCropWave?proof.assignmentSequence<=sequence:proof.assignmentSequence===sequence)&&
+          (recoveredCropWave?proof.assignmentSequence<=sequence:proof.assignmentSequence===sequence||retiredHome)&&
           clock.intentSequence===sequence&&clock.nativeSession===boundary.nativeSession&&
           clock.committedThrough>=boundary.effectiveTime&&clock.committedThrough<ref.endTime;
         if(!(sharedCut?nativeRecoveryCovers(boundary,ref.worldBoundary):sameNativeWorldBoundary(boundary,ref.worldBoundary))||

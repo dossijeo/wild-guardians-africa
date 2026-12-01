@@ -2323,17 +2323,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(fall)return {version:2,encounter:approach?'approach':'retreat',members:[{kind:26,actorId:fall.execution.actorId}]};
       }
       const movingHomeFlight=!workersAtRefuge&&nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
-      if(mixedFlight||savedFlight||movingHomeFlight){
-        if(workersAtRefuge){
-          const sheltered=planner.nativeRefugeCropRecovery(kind);
-          if(sheltered)return {version:2,refuge:true,members:[{kind,actorId:sheltered.execution.actorId}]};
-        }else{
-          const pair=planner.nativeRaidFlightRecoveryExecutions(kind);
-          if(pair)return {version:2,members:pair.map(({actorId},i)=>({kind:i===0?18:kind,actorId}))};
-          const waiting=(savedFlight||movingHomeFlight)&&planner.nativeRestoredFlightMotion();
-          if(waiting)return {kind:18,actorId:waiting.home.actorId};
-          if((savedFlight||movingHomeFlight)&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
-        }
+      if(workersAtRefuge){
+        const sheltered=planner.nativeRefugeCropRecovery(kind);
+        if(sheltered)return {version:2,refuge:true,members:[{kind,actorId:sheltered.execution.actorId}]};
+      }else if(mixedFlight||savedFlight||movingHomeFlight){
+        const pair=planner.nativeRaidFlightRecoveryExecutions(kind);
+        if(pair)return {version:2,members:pair.map(({actorId},i)=>({kind:i===0?18:kind,actorId}))};
+        const waiting=(savedFlight||movingHomeFlight)&&planner.nativeRestoredFlightMotion();
+        if(waiting)return {kind:18,actorId:waiting.home.actorId};
+        if((savedFlight||movingHomeFlight)&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
       }
       if(!workersAtRefuge)return null;
       if(!qualifyAnimalCrop){
@@ -2724,8 +2722,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            !sameNativeWorldBoundary(draw.worldBoundary,live.pendingFlight.worldBoundary??null))||
          route.pendingWorkers&&(!samePendingWorkerRecovery(draw.pendingWorkers,live.pendingWorkers)||
            !sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary()))||
-         route.refuge&&(!routes.length||nativeOrdinaryRecoveryKinds(routes.map(({kind})=>kind),true))&&
-           !sameNativeHomeArrivalAttestation(draw.refuge,live.refuge)||
+         route.refuge&&(!sameNativeHomeArrivalAttestation(draw.refuge,live.refuge)||
+           !sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary()))||
          ruinRefuge&&(!sameNativeHomeArrivalAttestation(draw.refuge,ruinRefuge)||
            !sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary()))||
          !rows.every((row,i)=>sameHeld(nativeWorkerRouteRecoveryProfile(routes[i].kind),live.executions[i],row,draw.elapsed)))

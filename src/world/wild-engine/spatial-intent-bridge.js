@@ -2256,12 +2256,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     return matchesNativeWoundedRefuge(nativeWorldBoundary(),issued)?issued:null;
   }
   function nativeRefugeCropRecovery(kind){
-    const raid=owningState?.raid;
-    if(!qualifyFarmFlee||!raid?.daytime||raid.animals.length!==1)return null;
+    const game=owningState,raid=game?.raid,animal=raid?.animals[0];
+    if(raid?.animals.length!==1||
+       (raid.daytime?!qualifyFarmFlee:!nativeWorkerLifecycle||!nativeMovingHomeCenterRaid(game,animal)||
+         !nativeShelteredSingleCenterNight(game,animal)||wasm.spatial_body_count()!==1))return null;
     const issued=currentRefuge();
     if(!issued)return null;
-    const actorId=raid.animals[0].id;
-    const execution=kind===27?nativeAnimalCropStrikeExecution(actorId):nativeAnimalCropRouteExecution(actorId,{sharedCut:true});
+    const execution=kind===27?nativeAnimalCropStrikeExecution(animal.id,{sharedCut:true}):
+      nativeAnimalCropRouteExecution(animal.id,{sharedCut:true});
     return execution&&matchesNativeRefugeRecovery(nativeWorldBoundary(),issued,execution.binding)?{execution,refuge:issued}:null;
   }
   function nativeCenterRuinRouteRecovery(){

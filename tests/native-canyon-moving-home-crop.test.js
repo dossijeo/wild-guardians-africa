@@ -5,7 +5,8 @@ import {serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
-import {nativeRaidFlightApproachEndpoint} from '../src/world/native-worker-route-recovery.js';
+import {sameNativeHomeArrivalAttestation} from '../src/world/native-home-arrival.js';
+import {matchesNativeRefugeRecovery,nativeRaidFlightApproachEndpoint} from '../src/world/native-worker-route-recovery.js';
 import {canyonOpening} from './helpers/native-canyon-opening.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
@@ -157,6 +158,8 @@ test('Canyon admits the selected live crop while the paid worker flees from an a
   assert.equal(restored.raid.animals[0].attackId,null);
   await finishCropRaid(atCrop,[saved.plants[0].id,center.id]);
  }finally{await atCrop.close();}
+
+ await recoverStrikeAfterHomeArrival(prebirth,[saved.plants[0].id,center.id]);
 });
 
 async function finishCropRaid(game,targets){
@@ -234,4 +237,105 @@ async function recoverCropEndpoint(game,heldStrike){
   assert.deepEqual(game.faults,[]);
   return saved.state;
  }finally{if(!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
+}
+
+async function recoverStrikeAfterHomeArrival(prebirth,targets){
+ let release,held,flight,saved;
+ const game=await nativeProductionAuthority(prebirth,{...savedNativeAuthorityOptions(serialize(prebirth)),onCommit(record,data){
+  if(record.kind==='home-route'&&data.nativeHomeRouteBinding.reference.sourceRequest?.raidSpawnSequence)
+   flight=data.nativeHomeRouteBinding.reference;
+ },onReady(record){
+  if(record.kind==='animal-crop-strike'&&!record.resources.reference.purpose&&!held){
+   held=record;
+   return new Promise(resolve=>release=resolve);
+  }
+ }});
+ try{
+  let arrival;
+  for(let i=0;i<240&&!arrival;i++){
+   await game.present();
+   const reply=await game.command({kind:'advance',steps:2,seconds:.05,nightFastForward:false});
+   for(const chunk of reply.residency?.missing??[])await game.command({kind:'addChunk',key:chunk});
+   if(release&&flight&&reply.elapsed>=flight.endTime-3.2){release();release=null;}
+   arrival=game.records.find(record=>record.kind==='home-arrival'&&record.committed);
+  }
+  assert(arrival&&held?.committed);
+  await game.present();await arrival.packet.presented;
+  const before=game.snapshot(),animal=before.raid.animals[0],worker=before.workers[0],at=before.elapsed;
+  const old=game.host.inspect().nativeRouteFrame,{home,animal:strike}=bindings(old);
+  assert(!home&&strike?.nativeAnimalCrop.kind===27&&old.worldBoundary.ticket>held.acquiredReference.worldBoundary.ticket);
+  assert.equal(worker.status,'home');
+  assert.equal(animal.status,'attacking');
+  assert.equal(animal.hitApplied,false);
+  assert(at<held.acquiredReference.endTime);
+  const checkpoint=await game.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  const disk=prepareWorkerCheckpoint(checkpoint,{slotId:before.slotId,policy:{nativeAuthority:true},savedAt:0});
+  assert.equal(disk.saved,true,disk.reason);
+  saved=disk.state;
+  assert.equal(saved.workerNativeAuthorityCheckpoint.raidFlight,undefined);
+  assert.deepEqual(animalPose(saved.raid.animals[0]),animalPose(animal));
+  assert.equal(saved.raid.animals[0].attackRemaining,animal.attackRemaining);
+
+  game.gpu.device.destroy();game.retireResourceEndpoint();
+  const hold=await game.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+  const retired=await game.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:30});
+  assert(retired.terminal&&retired.callbacksSettled);
+  const route=await game.authority.terminalWorkerRoute();
+  assert.deepEqual(route,{version:2,refuge:true,members:[{kind:27,actorId:strike.nativeAnimalCrop.actorId}]});
+  const ports=new MessageChannel();
+  const replacement=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeAnimalCropVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+  let attached=false;
+  try{
+   const {recoveredWorkerRoute:source}=await game.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+   const [{execution}]=source.members,proof=execution.binding,ref=proof.reference,epoch=ref.worldBoundary.effectiveTime;
+   const {worldBoundary,refuge}=source,retiredBody=refuge.reference.bodyId;
+   assert.deepEqual(worldBoundary,old.worldBoundary);
+   assert.equal(retiredBody,arrival.resources.nativeHomeArrival.bodyId);
+   assert.notEqual(ref.bodyId,retiredBody);
+   assert.equal(ref.bodyId,strike.nativeAnimalCrop.bodyId);
+   assert.equal('attack-'+proof.attackId,animal.attackId);
+   assert.deepEqual([execution.x,execution.z,execution.yaw,execution.phase],animalPose(animal));
+   assert.equal(execution.attackRemaining,animal.attackRemaining);
+   assert(matchesNativeRefugeRecovery(worldBoundary,refuge,proof));
+   assert(!matchesNativeRefugeRecovery({...worldBoundary,ticket:worldBoundary.ticket+1},refuge,proof));
+   assert(!matchesNativeRefugeRecovery(worldBoundary,refuge,{...proof,assignmentSequence:refuge.retiredSequence}));
+   assert(!matchesNativeRefugeRecovery(worldBoundary,refuge,{...proof,reference:{...ref,bodyId:retiredBody}}));
+   assert(!matchesNativeRefugeRecovery(worldBoundary,refuge,{...proof,reference:{...ref,endTime:worldBoundary.effectiveTime}}));
+   await assert.rejects(game.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
+
+   const buffer=replacement.client.device.createBuffer({size:16,usage:72});
+   const group=replacement.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+   replacement.client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,resourceEnd:ref.endTime,nativeAnimalCrop:ref});
+   const submitted=replacement.frame(0,{nativeWorldBoundary:worldBoundary,
+    clock:{...game.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},[group]);
+   await flush();await replacement.host.idle();replacement.host.present();await submitted;
+   const witness=await game.authority.checkHeldDraw(30,hold,route);
+   assert(sameNativeHomeArrivalAttestation(witness.refuge,refuge));
+   assert.deepEqual(witness.worldBoundary,worldBoundary);
+   assert.equal(witness.members[0].relativeTime,floorFloat32(at-epoch));
+   assert(!bindings(replacement.host.inspect().nativeRouteFrame).home);
+   assert.deepEqual(workerPose(game.snapshot().workers[0]),workerPose(worker));
+   await game.attachRecoveredResources(replacement,{cropGroups:[{ref,group}]});attached=true;
+   assert(game.authority.resumeNativeIntentProduction(hold));
+   await finishCropRaid(game,targets);
+   const final=game.snapshot();
+   assert.equal(final.events.filter(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId).length,1);
+   assert.equal(final.workers[0].status,'home');
+   assert.equal(final.structures[0].hp,580);
+  }finally{if(!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
+ }finally{release?.();await game.close();}
+
+ const cold=await nativeProductionAuthority(saved,savedNativeAuthorityOptions(serialize(saved)));
+ try{
+  await untilProduction(cold,()=>cold.records.some(record=>record.kind==='animal-crop-strike'&&record.committed));
+  const original=saved.raid.animals[0],restored=cold.snapshot();
+  const {home,animal}=bindings(cold.host.inspect().nativeRouteFrame);
+  assert(!home&&animal?.nativeAnimalCrop.kind===27);
+  assert.equal(restored.workers[0].status,'home');
+  assert.deepEqual(animalPose(restored.raid.animals[0]),animalPose(original));
+  assert.equal(restored.raid.animals[0].attackId,original.attackId);
+  assert.equal(restored.raid.animals[0].attackRemaining,original.attackRemaining);
+  await finishCropRaid(cold,targets);
+ }finally{await cold.close();}
 }

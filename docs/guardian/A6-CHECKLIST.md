@@ -2223,6 +2223,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   pagado comprueba la misma muestra para picking. Gran Río, Volcanes y
   Gran Cañón confirman la selección del corredor terminal en CPU.
   [Recibo y alcance](performance/native-sheltered-crop-arrival-recovery-20261201.json).
+  En Gran Cañón 712, Home19 retiró el cuerpo 1 durante el golpe al cultivo.
+  Al perder Draw, el primer envío del sustituto conservó el Strike27 del
+  cuerpo 2 a edad 2,80 s y acreditó la ausencia del cuerpo retirado. Game
+  confirmó `attack-24` una vez, golpeó el centro y terminó la incursión.
+  NVIDIA presentó la ausencia final en el cuadro 176 y ambos Draw drenaron.
+  El control determinista recarga además el guardado público de ese punto
+  y conserva la pose y el tiempo restante del golpe.
+  [Recibo y alcance](performance/native-canyon-post-home19-strike-recovery-20261201.json).
   Tres trabajadores contratados en Sabana recuperan sus ciclos Idle21 en el
   primer cuadro del sustituto. NVIDIA confirmó los tres relojes, el picking
   previo a la reanudación, el saldo y el drenaje. El control de CPU exige además
