@@ -12,7 +12,7 @@ import {nativeTaskActionActor,nativeTaskActionRemainingDuration} from '../world/
 import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference,samePendingAnimalCrop} from '../world/native-animal-crop-resource.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredRuinMotorSamples,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {copyPendingGateMotion,matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
 import {sameNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
@@ -162,7 +162,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   let nativeIntentControl=null;
   let nativeResourcePreparation=null;
   let pendingNativeWorldResources=[],stoppedTaskProjectionUnpublished=false,publishedNightHomeEndpoint=null;
-  let nightHomeAdvance=null,nightHomeLoss=null;
+  let nightHomeAdvance=null,nightHomeLoss=null,gatedRefugeHold=null;
   let publishedElapsed=game.elapsed;
   let publishedGameSequence=null,publishedPauses=[];
   let cropWaveSubmissionLoss=null;
@@ -961,6 +961,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    return !!owner&&owner.at===game.elapsed&&recoverableNightHomeArrivalSource(owner.worker,planner.nativeHomeRouteExecution(owner.worker.id))&&
       sameNativeHomeRouteAttestation(owner.execution.binding,publishedNightHomeEndpoint.binding)&&
       sameNativeWorldBoundary(owner.worldBoundary,planner.nativeWorldResourceBoundary());
+  }
+  function heldGatedRefuge(){
+   const current=!closed&&gatedRefugeHold&&civilShieldPhysicsAvailable()&&planner.nativeGatedRefugeRecovery();
+   return current&&sameNativeHomeArrivalAttestation(current.refuge,gatedRefugeHold.source.refuge)&&
+      JSON.stringify(current.refugeGates)===JSON.stringify(gatedRefugeHold.source.refugeGates)?current:null;
   }
   function liveRaidFlightCheckpointOwners(){
    const admission=game.workers[0]?.nativeRouteAdmission;
@@ -2557,6 +2562,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function recoveryRoute(){
     if(nightHomeLoss)return nightHomeLossCurrent(nightHomeLoss)?{kind:18,actorId:nightHomeLoss.execution.actorId,nightHomeAt:nightHomeLoss.at}:null;
+    if(gatedRefugeHold)return heldGatedRefuge()?{version:2,refuge:true,refugeGates:true,members:[]}:null;
     if(carryRaidLoss){
       const {nativeRoute}=carryRaidLoss;
       return carrySpawnRecoveryCurrent(carryRaidLoss)?{kind:carryRecoveryKind(carryRaidLoss),actorId:nativeRoute.actorId}:null;
@@ -2667,6 +2673,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return {kind,actorId:reference.actorId};
   }
   function recoveryGroup(route){
+    if(route.refugeGates||gatedRefugeHold){
+      const source=route.refugeGates===true&&route.version===2&&route.refuge===true&&route.members?.length===0&&heldGatedRefuge();
+      return source?{executions:[],...source}:null;
+    }
     if(!gateMotionLoss&&!route.gateMotion&&game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))&&
        (hasNightClosingGate()||planner.nativeRefugeClosingGateRecovery({retainedNight:true})?.gateMotion.pendingApproach))
       return null;
@@ -2960,7 +2970,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const requestSequence=active&&recoverableCropWaveRequest(active.kind,active.actorId);
       const cancelCrop=guardian?{kind:'animal-crop-route',actorId:guardian.animal.id,requestSequence:guardian.pending.requestSequence}:
         requestSequence?{...active,requestSequence}:null;
-      return nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelAnimalPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
+      const refuge=forLostDraw&&!gateMotionAdvance&&Number.isSafeInteger(lossHoldId)&&lossHoldId>0&&civilShieldPhysicsAvailable()&&planner.nativeGatedRefugeRecovery();
+      const quiescence=nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelAnimalPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
+      if(!refuge)return quiescence;
+      if(gatedRefugeHold)return Promise.reject(Error('Gated refuge already has a recovery hold'));
+      gatedRefugeHold={source:refuge,holdId:lossHoldId,receipt:null,replacementProved:false};
+      return quiescence.then(receipt=>{
+        if(!receipt||!heldGatedRefuge())throw Error('Gated refuge changed before retirement');
+        gatedRefugeHold.receipt=receipt;
+        return receipt;
+      });
     },
     resumeNativeIntentProduction(receipt){
       if(closed)throw Error('Simulation authority is closed');
@@ -2974,6 +2993,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(nightHomeLoss&&(nightHomeLoss.receipt!==receipt||!nightHomeLoss.replacementProved||!nightHomeLossCurrent(nightHomeLoss)||
          nativeResourcePreparation?.status().phase!=='running'||nativeIntentControl.connections().current?.closed!==false))
         throw Error('Replacement has not submitted the held night Home endpoint');
+      if(gatedRefugeHold&&(gatedRefugeHold.receipt!==receipt||!gatedRefugeHold.replacementProved||!heldGatedRefuge()||
+         nativeResourcePreparation?.status().phase!=='running'||nativeIntentControl.connections().current?.closed!==false))
+        throw Error('Replacement has not submitted the held gated refuge');
       const owner=encounterDraftAdvance??centerRuinAdvance;
       if(owner&&(owner.receipt!==receipt||!owner.replacementProved))
         throw Error('Interrupted advance still owns native production');
@@ -2989,6 +3011,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(resumed&&cropLoss)cropWaveSubmissionLoss=null;
         if(resumed&&gateMotionLoss)gateMotionLoss=null;
         if(resumed&&nightHomeLoss)nightHomeLoss=null;
+        if(resumed&&gatedRefugeHold)gatedRefugeHold=null;
         if(resumed&&carryRaidLoss)carryRaidLoss=null;
         return resumed;
       }
@@ -3038,6 +3061,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
 
       const proofs=executions.map((execution,i)=>({kind:routes[i].kind,proof:execution.binding}));
       const evidence={...(group.refuge?{refuge:group.refuge}:{}),...(group.ruin?{ruin:group.ruin}:{}),
+        ...(group.refugeGates?{refugeGates:group.refugeGates}:{}),
         ...(group.repairedWall?{repairedWall:group.repairedWall}:{}),
         ...(group.pendingRuin?{pendingRuin:group.pendingRuin}:{}),
         ...(group.pendingFlight?{pendingFlight:group.pendingFlight}:{}),...(group.pendingWorkers?{pendingWorkers:group.pendingWorkers}:{}),...(group.guardianFall?{guardianFall:group.guardianFall}:{}),
@@ -3047,6 +3071,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(gateMotionLoss)gateMotionLoss.replacementProved=false;
       if(carryRaidLoss)carryRaidLoss.replacementProved=false;
       if(nightHomeLoss)nightHomeLoss.replacementProved=false;
+      if(gatedRefugeHold)gatedRefugeHold.replacementProved=false;
       const nightHome=group.nightHomeAt===undefined?{}:{nightHomeAt:group.nightHomeAt};
       const attachment=await nativeIntentControl.attach(port,transportSession,
         route.members?{version:2,holdId,members:proofs,...evidence}:{holdId,...proofs[0],...nightHome});
@@ -3069,6 +3094,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(gateMotionLoss)gateMotionLoss.replacementProved=false;
       if(carryRaidLoss)carryRaidLoss.replacementProved=false;
       if(nightHomeLoss)nightHomeLoss.replacementProved=false;
+      if(gatedRefugeHold)gatedRefugeHold.replacementProved=false;
       const cropLoss=cropWaveSubmissionLoss?.retired?cropWaveSubmissionLoss:null;
       if(cropLoss)cropLoss.replacementProved=false;
       const routes=route.members??[route],previous=recoveryGroup(route);
@@ -3100,6 +3126,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            !sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary()))||
          route.refuge&&(!sameNativeHomeArrivalAttestation(draw.refuge,live.refuge)||
            !sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary()))||
+         !matchesRecoveredGateOpenings(draw.refugeGateOpenings,live.refugeGates)||
          ruinRefuge&&(!sameNativeHomeArrivalAttestation(draw.refuge,ruinRefuge)||
            !sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary()))||
          !rows.every((row,i)=>sameHeld(nativeWorkerRouteRecoveryProfile(routes[i].kind),live.executions[i],row,draw.elapsed)))
@@ -3125,6 +3152,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            live.nightHomeAt!==nightHomeLoss.at||!sameNativeWorldBoundary(draw.nativeHome?.worldBoundary,nightHomeLoss.worldBoundary))
           throw Error('Invalid replacement proof for the held night Home endpoint');
         nightHomeLoss.replacementProved=true;
+      }
+      if(gatedRefugeHold){
+        if(gatedRefugeHold.holdId!==holdId||gatedRefugeHold.receipt!==receipt||!live.refugeGates)
+          throw Error('Invalid replacement proof for the held gated refuge');
+        gatedRefugeHold.replacementProved=true;
       }
       if(carryRaidLoss){
         if(carryRaidLoss.lossHoldId!==holdId||carryRaidLoss.receipt!==receipt||route.kind!==carryRecoveryKind(carryRaidLoss)||
@@ -3194,6 +3226,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    async prepareBeastAttack(command){if(closed||physicsInitializing||!physics)throw Error('Worker physics unavailable');if(!command||command.kind!=='castAttack'||command.sequence!==sequence+1||typeof command.id!=='string'||!command.id||typeof command.targetId!=='string'||!command.targetId||!Number.isFinite(command.x)||!Number.isFinite(command.z))throw TypeError('Invalid attack command');if(game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id)||spellRejection(command,'attack'))return false;if(!physics.supports(command.targetId)){physicsInitializing=true;try{return await physics.admit(command.targetId);}finally{physicsInitializing=false;}}return false;},
    execute(command){
     if(nightHomeAdvance||nightHomeLoss&&command?.kind!=='snapshot')throw Error('Night Home owns the interrupted advance');
+    if(gatedRefugeHold&&command?.kind!=='snapshot')throw Error('Gated refuge is held for visual recovery');
     if(nativeResidencyAdvance)throw Error('Native terrain addition owns this command');
     if(gateMotionAdvance)throw Error('Native closing motors own this advance');
     if(shieldAdvance)throw shieldAdvance.failure??Error('Native shield expiry owns this advance');

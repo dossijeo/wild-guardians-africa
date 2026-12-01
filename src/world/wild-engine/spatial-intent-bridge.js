@@ -3,7 +3,7 @@ import {copyTask25HomeSource,sameTask25HomeSource} from '../native-task25-home-r
 import {copyNativeTaskStartProposal} from '../native-task-start-presentation.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from '../../simulation/encounters.js';
 import {guardianImpactTime} from '../../simulation/guardian-timing.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeWoundedRefuge,nativeAnimalApproachEndpoint,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeWoundedRefuge,nativeAnimalApproachEndpoint,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
 import {sameGuardianPendingRequest} from '../native-guardian-fall-recovery.js';
 import {sameNativeFarmArrivalRouteReference} from '../native-farm-arrival-route.js';
 import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,verifiesCenter} from '../native-center-ruin-source.js';
@@ -19,7 +19,7 @@ import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatche
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
 import {nativePendingNightCenterMatches} from '../../simulation/raids.js';
 import {samePendingAnimalCrop} from '../native-animal-crop-resource.js';
-import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
+import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,nativeDesertRefugeLayout,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
 import {farmStopCutFromNative,savedRaidFlightHomeGateIds} from '../../simulation/native-raid-flight-checkpoint.js';
 import {captureRestoredWallRepairs,recoveredWallRepairDeclaration,recoveredWallRepairProjectionMatches,recoveredWallRepairs} from '../restored-wall-repair-reference.js';
@@ -896,7 +896,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const nativeStartedRoutes=activeActors.map(nativeTaskStartBinding).filter(Boolean);
     const nativeConsequences=activeActors.map(nativeTaskConsequenceBinding).filter(Boolean);
     if(recoveredWorkerRoute?.version===2){
-      const {members,refuge:arrival,ruin,pendingRuin,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,pendingFlight,pendingWorkers,guardianFall,cropWave,repairedWall}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
+      const {members,refuge:arrival,refugeGates,ruin,pendingRuin,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,pendingFlight,pendingWorkers,guardianFall,cropWave,repairedWall}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
       if(cropWave){
         const live=nativeCropWaveRecoveryCut();
         if(!live||live.at!==cropWave.at||live.raidId!==cropWave.raidId||strolls.length||farmCount||homes.length||
@@ -957,7 +957,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         if(count||strolls.length||farmCount||homes.length||!sameRecoveredEncounter(encounter,nativeStationaryEncounterRecovery()))
           throw Error('Held stationary encounter changed before bootstrap');
       }else if(arrival&&members.length===0){
-        if(count||strolls.length||farmCount||homes.length||JSON.stringify(arrival)!==JSON.stringify(nativeWoundedRefugeRecovery()??nativeOrdinaryRefugeRecovery()))
+        const gated=refugeGates&&nativeGatedRefugeRecovery();
+        const proof=refugeGates?gated?.refuge:nativeWoundedRefugeRecovery()??nativeOrdinaryRefugeRecovery();
+        if(count||strolls.length||farmCount||homes.length||!sameNativeHomeArrivalAttestation(arrival,proof)||
+           refugeGates&&JSON.stringify(refugeGates)!==JSON.stringify(gated?.refugeGates))
           throw Error('Held Home absence changed before bootstrap');
       }else if(ordinaryWorkers){
         const cycles=nativeIdleCycleBindings(),initialBodies=members.filter(member=>member.kind===20)
@@ -2339,6 +2342,26 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const issued=currentRefuge(ordinaryRefuge,{wholeRoster:true});
     const cut=withActivePeer?issued?.reference.worldBoundary:nativeWorldBoundary();
     return matchesNativeOrdinaryRefuge(cut,issued)?issued:null;
+  }
+  function nativeGatedRefugeRecovery(){
+    const game=owningState,world=nativeWorldBoundary();
+    if(!nativeWorkerLifecycle||!game||game.raid||!ordinaryRefuge||game.result||game.initialPreparation||
+       world?.effectiveTime!==game.elapsed||wasm.spatial_body_count()!==0||
+       game.workers.some(worker=>worker.incapacitated||!nativeWorkerHomeInactive(worker.id)))return null;
+    const refuge=currentRefuge(ordinaryRefuge,{wholeRoster:true});
+    const layout=nativeDesertRefugeLayout(game);
+    if(!sameNativeWorldBoundary(world,refuge?.reference.worldBoundary)||!layout?.gates.some(gate=>gate.gateOpen>0))return null;
+    const refugeGates=[];
+    for(const entity of layout.gates){
+      const pose=nativeGateMechanismPose(entity.id);
+      if(!pose||pose.sampledAt!==game.elapsed||pose.opening!==entity.gateOpen||entity.wallPresentation||
+         wasm.nav_gate_state(pose.gateId)!==1)return null;
+      const motion=new Float64Array(wasm.memory.buffer,wasm.nav_gate_result_ptr(),14);
+      if(motion[2]!==pose.opening||motion[4]>game.elapsed)return null;
+      const {gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees}=pose;
+      refugeGates.push({gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees});
+    }
+    return {refuge,refugeGates:copyGatedRefugeOpenings(refugeGates,world,refuge)};
   }
   function nativeWoundedRefugeRecovery(){
     if(!qualifyRaidEncounter||owningState?.raid||!refuge?.worker.incapacitated||refuge.worker.hits!==2)return null;
@@ -5921,7 +5944,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     return {restoredIdleStrollIds:workers.map(w=>w.id)};
   };
   const api={get authorityEpoch(){return epoch();},resetFromState,applyEvents,applyCommittedEvents,planTasks,
-    nativeIntentControlBaseline,nativeWorldResourceBoundary,observeNativeIntentControl,flushNativeIntentControl,nativeCausalClock,commitNativeCausalClock,nativeWoundedRefugeRecovery,nativeOrdinaryRefugeRecovery,
+    nativeIntentControlBaseline,nativeWorldResourceBoundary,observeNativeIntentControl,flushNativeIntentControl,nativeCausalClock,commitNativeCausalClock,nativeWoundedRefugeRecovery,nativeOrdinaryRefugeRecovery,nativeGatedRefugeRecovery,
     restoreAssignedTasks,planRestoredTaskRoutes,restoreAttackIntents,restoreRetreatIntents,
     restoreHomeIntents,restoreFarmArrivalIntents,restoreInitialIdleIntents,restoreIdleStrollIntents,declareNativeInitialIdleRequest,declareNativeFarmArrivalRequest,
     proposalRoute,pendingTaskRoute,nativeTaskStartEndpointWaiting,nativeTaskStartBinding,startNativeTaskRouteAfterGpuQuiescence,
@@ -7686,7 +7709,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
       return result;
     },
     get authorityEpoch(){return bridge.authorityEpoch;},
-    nativeIntentControlBaseline:bridge.nativeIntentControlBaseline,nativeWoundedRefugeRecovery:bridge.nativeWoundedRefugeRecovery,nativeOrdinaryRefugeRecovery:bridge.nativeOrdinaryRefugeRecovery,
+    nativeIntentControlBaseline:bridge.nativeIntentControlBaseline,nativeWoundedRefugeRecovery:bridge.nativeWoundedRefugeRecovery,nativeOrdinaryRefugeRecovery:bridge.nativeOrdinaryRefugeRecovery,nativeGatedRefugeRecovery:bridge.nativeGatedRefugeRecovery,
     nativeWorldResourceBoundary:bridge.nativeWorldResourceBoundary,
     addNativeBarrierAfterGpuQuiescence:bridge.addNativeBarrierAfterGpuQuiescence,
     mutateNativeOverlayAfterGpuQuiescence:bridge.mutateNativeOverlayAfterGpuQuiescence,

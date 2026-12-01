@@ -136,7 +136,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
           let evidence={};
           if(grouped){
             const proofs=members.map(({execution,resources})=>({kind:resources.kind,proof:execution.binding}));
-            const {refuge,ruin,pendingRuin,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,idleCyclePhases,pendingFlight,pendingWorkers,cropWave,repairedWall}=copyNativeRecoveryGroup({...q,members:proofs},cut);
+            const {refuge,refugeGates,ruin,pendingRuin,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,idleCyclePhases,pendingFlight,pendingWorkers,cropWave,repairedWall}=copyNativeRecoveryGroup({...q,members:proofs},cut);
             const preparedGate=pendingGateMotion?.proposal.worldBoundary;
             if(preparedGate&&(!nativeWorkerLifecycle||preparedGate.authorityEpoch!==data.authorityEpoch))
               throw Error('Pending closing gates belong to another authority');
@@ -150,11 +150,11 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             if(cropWave?.intermission&&!nativeWorkerLifecycle)throw Error('Crop wave intermission recovery is unavailable');
             if(cropWave?.waitingBirthAt!==undefined&&!nativeWorkerLifecycle)throw Error('Waiting crop wave recovery is unavailable');
             if(refuge&&members.length===0){
-              if(matchesNativeOrdinaryRefuge(cut,refuge)){
+              if(refugeGates||matchesNativeOrdinaryRefuge(cut,refuge)){
                 if(!nativeWorkerLifecycle)throw Error('Ordinary Home recovery is unavailable');
               }else if(!qualifyRaidEncounter)throw Error('Wounded refuge recovery is unavailable');
             }
-            evidence={...(refuge?{refuge}:{}),...(ruin?{ruin}:{}),...(pendingRuin?{pendingRuin}:{}),...(ruinMotors?{ruinMotors}:{}),...(gateMotion?{gateMotion}:{}),...(pendingGateMotion?{pendingGateMotion}:{}),...(encounter?{encounter}:{}),...(idleCyclePhases?{idleCyclePhases}:{}),...(pendingFlight?{pendingFlight}:{}),...(pendingWorkers?{pendingWorkers}:{}),...(cropWave?{cropWave}:{}),...(repairedWall?{repairedWall}:{})};
+            evidence={...(refuge?{refuge}:{}),...(refugeGates?{refugeGates}:{}),...(ruin?{ruin}:{}),...(pendingRuin?{pendingRuin}:{}),...(ruinMotors?{ruinMotors}:{}),...(gateMotion?{gateMotion}:{}),...(pendingGateMotion?{pendingGateMotion}:{}),...(encounter?{encounter}:{}),...(idleCyclePhases?{idleCyclePhases}:{}),...(pendingFlight?{pendingFlight}:{}),...(pendingWorkers?{pendingWorkers}:{}),...(cropWave?{cropWave}:{}),...(repairedWall?{repairedWall}:{})};
             const at=members[0]?.execution.executedThrough??encounter?.at??pendingFlight?.at??pendingWorkers?.at??cropWave?.at??
               gateMotion?.heldAt??preparedGate?.effectiveTime??cut?.effectiveTime;
             if(cut&&at<cut.effectiveTime||pendingRuin&&at!==pendingRuin.boundary.effectiveTime||cropWave&&at!==cropWave.at||

@@ -136,6 +136,24 @@ export function matchesNativeStationaryRefuge(world,refuge){
  return matchesNativeWoundedRefuge(world,refuge)||matchesNativeOrdinaryRefuge(world,refuge);
 }
 
+export function copyGatedRefugeOpenings(gates,world,refuge){
+ const arrival=refuge?.reference,home=arrival?.sourceHome;
+ if(!sameNativeWorldBoundary(world,arrival?.worldBoundary)||!home||home.reference.sourceRequest?.raidSpawnSequence||
+    home.reference.sourceRequest?.recoveryHit||!Array.isArray(gates)||!gates.length||gates.length>1024||
+    new Set(gates.map(gate=>gate?.gateId)).size!==gates.length||!gates.some(gate=>gate?.opening>0)||
+    !home.gateIds.every(id=>gates.some(gate=>gate?.gateId===id)))throw Error('Invalid gated refuge openings');
+ return Object.freeze(gates.map(gate=>{
+  const {gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees}=gate??{};
+  if(![gateId,mechanism].every(id=>Number.isSafeInteger(id)&&id>0)||![1,2,3].includes(modelId)||
+     !Number.isFinite(opening)||opening<0||opening>1||!Array.isArray(rootMatrix)||rootMatrix.length!==16||
+     !rootMatrix.every(Number.isFinite)||openingDirection!==undefined&&openingDirection!==-1||
+     openingDegrees!==undefined&&(!Number.isInteger(openingDegrees)||openingDegrees<1||openingDegrees>=90))
+    throw Error('Invalid gated refuge leaf');
+  return Object.freeze({gateId,mechanism,modelId,opening,rootMatrix:Object.freeze(rootMatrix.slice()),
+   ...(openingDirection===undefined?{}:{openingDirection}),...(openingDegrees===undefined?{}:{openingDegrees})});
+ }));
+}
+
 export function woundedHomeExecutionAtEndpoint(state,worker,execution){
  if(execution?.arrived!==true||execution.executedThrough!==state.elapsed||
     !woundedHomeEndpoint(execution.binding,state.elapsed))return false;
@@ -565,7 +583,10 @@ export function samePendingFlightRecovery(a,b){
 }
 
 export function matchesRecoveredFlightGateOpenings(samples,flight){
- const gates=flight?.openingGates;
+ return matchesRecoveredGateOpenings(samples,flight?.openingGates);
+}
+
+export function matchesRecoveredGateOpenings(samples,gates){
  return gates===undefined||Array.isArray(samples)&&samples.length===gates.length&&gates.every((gate,i)=>
    samples[i]?.gateId===gate.gateId&&samples[i].opening===Math.fround(gate.opening));
 }
@@ -691,6 +712,13 @@ export function matchesRecoveredCropWaveFinishedBodies(rows,expected){
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
+ if(value.refugeGates!==undefined){
+   if(value.version!==2||!Array.isArray(value.members)||value.members.length||
+      Object.keys(value).some(key=>!['version','holdId','consumerToken','members','refuge','refugeGates','publicationSequence','worldBoundary','terrainManifest'].includes(key)))
+     throw Error('Gated refuge recovery needs its stationary world');
+   const refuge=copyNativeHomeArrivalAttestation(value.refuge);
+   return {members:[],refuge,refugeGates:copyGatedRefugeOpenings(value.refugeGates,world,refuge)};
+ }
  if(value.nightHomeAt!==undefined){
    const {kind,nightHomeAt}=value;
    if(kind!==18||Object.keys(value).some(key=>!['kind','proof','holdId','consumerToken','nightHomeAt'].includes(key)))

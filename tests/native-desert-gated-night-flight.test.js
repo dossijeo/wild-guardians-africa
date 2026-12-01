@@ -505,13 +505,10 @@ test('live Draw loss before flight Home18 GO preserves the acquired world and in
  }finally{await world.close();replacement?.client.dispose();await replacement?.host.dispose();}
 });
 
-for(const {beyondGate,loss} of [
- {beyondGate:false,loss:false},{beyondGate:true,loss:false},{beyondGate:false,loss:true},{beyondGate:true,loss:true}
-])test(`a Desert night batch publishes an arrived Home before spawning the raid (${beyondGate?'reloaded beyond the gate':'crosses the gate'}, ${loss?'Draw loss':'delayed READY'})`,{timeout:90000},async()=>{
+async function beforeNightClosing(step,beyondGate){
  let checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
  checkpoint.time=321.5;
  checkpoint.nightPlan.at=346.25;
- const step={kind:'advance',seconds:.05,steps:1,nightFastForward:false};
  if(beyondGate){
   const approach=await open(serialize(checkpoint));
   try{
@@ -526,6 +523,14 @@ for(const {beyondGate,loss} of [
    assert(checkpoint.time>=345.65-1e-8);
   }finally{await approach.close();}
  }
+ return checkpoint;
+}
+
+for(const {beyondGate,loss} of [
+ {beyondGate:false,loss:false},{beyondGate:true,loss:false},{beyondGate:false,loss:true},{beyondGate:true,loss:true}
+])test(`a Desert night batch publishes an arrived Home before spawning the raid (${beyondGate?'reloaded beyond the gate':'crosses the gate'}, ${loss?'Draw loss':'delayed READY'})`,{timeout:90000},async()=>{
+ const step={kind:'advance',seconds:.05,steps:1,nightFastForward:false};
+ const checkpoint=await beforeNightClosing(step,beyondGate);
  let arrival,replacement;
  const world=await open(serialize(checkpoint),{onReady(record,{signal}){
   if(record.kind==='home-arrival'&&!arrival)return new Promise((release,reject)=>{
@@ -645,6 +650,92 @@ for(const {beyondGate,loss} of [
   assert.deepEqual(world.faults,[]);
   assert.deepEqual(world.errors,[]);
  }finally{arrival?.release();await world.close();}
+});
+
+for(const beyondGate of [false,true])test(`Draw loss after Home19 preserves the open leaf before its closing GO (${beyondGate?'reloaded beyond the gate':'crosses the gate'})`,{timeout:90000},async()=>{
+ const step={kind:'advance',seconds:.05,steps:1,nightFastForward:false};
+ const checkpoint=await beforeNightClosing(step,beyondGate);
+ const world=await open(serialize(checkpoint));
+ let replacement;
+ try{
+  let arrived;
+  for(let turn=0;turn<520&&!arrived;turn++){
+   const result=await advanceDrawing(world,step);
+   if(result.centerMotionPublication?.phase==='retired')arrived=result;
+  }
+  assert(arrived);
+  const at=arrived.elapsed,{retirement:source}=arrived.centerMotionPublication;
+  const state=JSON.parse(arrived.snapshot),boundary=source.reference.worldBoundary;
+  assert.equal(state.workers[0].status,'home');
+  assert.equal(gateOf(state).gateOpen,1);
+  assert.equal(source.reference.sourceHome.gateIds.length,beyondGate?0:1);
+  await untilProduction(world,()=>world.records.some(row=>row.kind==='home-arrival'&&row.committed)&&
+   world.host.inspect().nativeRouteFrame?.worldBoundary?.ticket===boundary.ticket);
+  assert(!world.records.some(row=>row.kind==='gate-motion'));
+  const previous=world.host.inspect().nativeRouteFrame;
+  assert.equal(previous.clockElapsed,at);
+  assert(!previous.bindings.some(row=>row.nativeHome));
+
+  world.gpu.device.destroy();world.retireResourceEndpoint();
+  const hold=await world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+  const callbacks=await world.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
+  assert(callbacks.terminal&&callbacks.callbacksSettled);
+  const route=await world.authority.terminalWorkerRoute();
+  assert.deepEqual(route,{version:2,refuge:true,refugeGates:true,members:[]});
+  const [authorityPort,drawPort]=pair();
+  replacement=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeAnimalCropVersion:1}},
+   {intentControl:{port:drawPort,session:'production-control',recoveryHold:30},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
+  await assert.rejects(world.authority.attachHeldWorkerRoute(authorityPort,'production-control',30,hold,{version:2,refuge:true,members:[]}),
+   /Expected current native recovery assignments/);
+  const {recoveredWorkerRoute:recovered}=await world.authority.attachHeldWorkerRoute(authorityPort,'production-control',30,hold,route);
+  assert.deepEqual(recovered.refuge,source);
+  assert.deepEqual(recovered.worldBoundary,boundary);
+  const [gate]=recovered.refugeGates;
+  assert.equal(gate.gateId,7);
+  assert.equal(gate.opening,1);
+  const metadata={nativeWorldBoundary:boundary,clock:{version:1,epoch:0,elapsed:at,safeUntil:at,anchorAbsoluteMs:0,paused:true,segments:[]}};
+  const settings={...metadata,recoveredRefugeGateWitness:[{gateId:7,id:replacement.buffer.__remoteGpuId,offset:0}]};
+  const other=replacement.client.device.createBuffer({size:16,usage:72});
+  const unused=replacement.client.device.createBindGroup({entries:[{binding:0,resource:{buffer:other}}]});
+  async function submit(value,frame=metadata,groups){
+   const packet=replacement.frame(value,frame,groups);
+   packet.catch(()=>{});
+   await flush();await replacement.host.idle();replacement.host.present();return await packet;
+  }
+  const check=()=>world.authority.checkHeldDraw(30,hold,route);
+  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held gated refuge/);
+  await assert.rejects(submit(1),/Replacement requires its bound worker clock/);
+  await submit(0,settings);
+  await assert.rejects(check(),/Missing submitted worker route/);
+  await submit(1,settings,[unused]);
+  await assert.rejects(check(),/Missing submitted worker route/);
+  await submit(1,settings);
+  const shown=await check();
+  assert.deepEqual(shown.refugeGateOpenings,[{gateId:7,opening:1}]);
+  assert.deepEqual(shown.refuge,source);
+  await submit(0,settings);
+  await assert.rejects(check(),/Missing submitted worker route/);
+  await submit(1,settings);
+  await check();
+  await world.attachRecoveredResources(replacement);
+  assert(world.authority.resumeNativeIntentProduction(hold));
+  const command={...step,steps:12};
+  const replay=await advanceDrawing(world,command);
+  const [spawn]=replay.events.filter(event=>event.type==='RaidSpawned');
+  assert(spawn);
+  assert(Math.abs(spawn.simulationTime-(checkpoint.elapsed+checkpoint.nightPlan.at-checkpoint.time))<1e-8);
+  assert.equal(replay.stepsExecuted,command.steps);
+  assert(Math.abs(replay.elapsed-(at+.6))<1e-8);
+  assert.equal(JSON.parse(replay.snapshot).workers[0].status,'home');
+  const closing=world.records.find(row=>row.kind==='gate-motion'&&row.committed);
+  assert.equal(closing.resources.worldBoundary.effectiveTime,at);
+  assert.equal(world.records.filter(row=>row.kind==='home-arrival'&&row.committed).length,1);
+  await untilProduction(world,()=>world.records.some(row=>row.kind==='animal-crop-route'&&row.committed));
+  const next=await advanceDrawing(world,step);
+  assert(!next.events.some(event=>event.type==='RaidSpawned'));
+  assert.deepEqual(world.faults,[]);
+  assert.deepEqual(replacement.errors,[]);
+ }finally{await world.close();replacement?.client.dispose();await replacement?.host.dispose();}
 });
 
 test('a public Desert night checkpoint and terminal Draw loss continue the closing motor acquired before RaidSpawned',{timeout:90000},async()=>{

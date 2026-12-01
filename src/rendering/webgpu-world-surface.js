@@ -955,7 +955,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    }},frame=>withSubmittedPickTime(frame,operation));
   }
 
-  let firstReplacementFrame=null,recoveredFall=null,recoveredPendingFlight=null,recoveredPendingWorkers=null,recoveredPendingGateMotion=null,recoveredGuardian=null,recoveredStationaryWave=null,recoveredFinishedWave=null;
+  let firstReplacementFrame=null,recoveredFall=null,recoveredPendingFlight=null,recoveredGatedRefuge=null,recoveredPendingWorkers=null,recoveredPendingGateMotion=null,recoveredGuardian=null,recoveredStationaryWave=null,recoveredFinishedWave=null;
   let recoveredPendingNightApproach=null;
   async function prepareRecoveredWorkerRoute(source,ownerSignal){
     const grouped=source?.version===2,inputs=grouped?source.members:[source],sequence=source?.publicationSequence;
@@ -1073,14 +1073,17 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const gateMotion=source.gateMotion===undefined?null:copyNativeRecoveryGroup({...source,members:members.map(({profile,execution})=>
       ({kind:profile.kind,proof:execution.binding}))},boundary).gateMotion;
     const pendingGateMotion=source.pendingGateMotion===undefined?null:copyNativeRecoveryGroup(source,boundary).pendingGateMotion;
+    const refugeGates=source.refugeGates===undefined?null:copyNativeRecoveryGroup(source,boundary).refugeGates;
     const gateOwnersReady=pendingGateMotion&&settlements.recoveredPendingGateOwners(pendingGateMotion.proposal);
-    const openingOwners=unacquiredFlight?.openingGates&&settlements.recoveredFlightOpeningOwners(unacquiredFlight.openingGates);
+    const openings=refugeGates??unacquiredFlight?.openingGates;
+    const openingOwners=openings&&settlements.recoveredGateOpeningOwners(openings);
     const motors=gateMotion??ruinMotors;
     const pendingNightApproach=gateMotion?.pendingApproach;
     const pendingNightCurrent=()=>nativePendingNightCenterMatches(state,pendingNightApproach);
     const stationaryRefuge=!!source.refuge&&members.length===0;
     const stationary=encounter?.version===3,at=members[0]?.execution.executedThrough??encounter?.at??
-      unacquiredFlight?.at??pendingWorkers?.at??guardianFall?.at??cropWave?.at??pendingGateMotion?.proposal.worldBoundary.effectiveTime??state.elapsed;
+      unacquiredFlight?.at??pendingWorkers?.at??guardianFall?.at??cropWave?.at??pendingGateMotion?.proposal.worldBoundary.effectiveTime??
+      (refugeGates?boundary.effectiveTime:state.elapsed);
     const fallCurrent=()=>workers?.get('worker-'+encounter.workerId)?.recoveredFallCurrent(encounter)===true;
     const approach=encounter?.version===2;
     const hitAt=approach||stationary?encounter.impactAt:boundary?.effectiveTime;
@@ -1125,6 +1128,12 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
         worker.villageId==='village-'+destination.villageId&&worker.x===destination.x&&worker.z===destination.z&&
         ['runPhase','walkPhase','carryPhase','runRemaining'].every(key=>worker[key]===arrival.pose[key]);
     };
+    const refugeGateStateCurrent=()=>{
+      if(!refugeGates)return true;
+      const gates=state.structures.filter(row=>row.gate&&row.status!=='ruined');
+      return state.biome==='desierto'&&gates.length===refugeGates.length&&refugeGates.every(gate=>gates.some(row=>
+        row.id==='structure-'+gate.gateId&&row.gateOpen===gate.opening&&row.status==='intact'&&row.hp===row.maxHp&&!row.wallPresentation));
+    };
     const unacquiredFlightCurrent=()=>{
       if(!unacquiredFlight)return true;
       const {home,animal}=unacquiredFlight,worker=state.workers[0],beast=state.raid?.animals[0];
@@ -1157,7 +1166,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       (!replayed||nativeRecoveryCovers(boundary,replayed));
     const recoveredStops=[];
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
-      stream.status().sequence===sequence&&state.elapsed===at&&refugeCurrent()&&ruinCurrent()&&motorsCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&pendingWorkersCurrent()&&guardianCurrent()&&waveCurrent()&&
+      stream.status().sequence===sequence&&state.elapsed===at&&refugeCurrent()&&refugeGateStateCurrent()&&ruinCurrent()&&motorsCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&pendingWorkersCurrent()&&guardianCurrent()&&waveCurrent()&&
       (!pendingNightApproach||pendingNightCurrent())&&
       (!nightHome||nativeNightHomeExecutionAtEndpoint(state,state.workers[0],members[0].execution))&&
       (!(unattendedMotors||pendingGateMotion)||!state.raid&&state.workers.every(worker=>worker.status==='home'))&&
@@ -1174,11 +1183,11 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(gateOwnersReady)await waitNativePublication(sequence,ownerSignal??new AbortController().signal,gateOwnersReady);
       if(openingOwners){
         await waitNativePublication(sequence,ownerSignal??new AbortController().signal,openingOwners.current);
-        if(!current()||ownerSignal?.aborted)throw Error('Recovered flight gate opening source changed');
+        if(!current()||ownerSignal?.aborted)throw Error('Recovered gate opening source changed');
         const parts=openingOwners.prepare(at,ownerSignal);
         try{
           await pipelineAdmission.prepareManyAndPublish(parts.map(part=>part.request),()=>{
-            if(!current()||!openingOwners.current()||parts.some(part=>!part.valid()))throw Error('Recovered flight gate owners changed');
+            if(!current()||!openingOwners.current()||parts.some(part=>!part.valid()))throw Error('Recovered gate owners changed');
             for(const part of parts)part.activate();
             for(const part of parts)part.finalize();
           });
@@ -1299,6 +1308,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       if(retained)retainedCropWorld={worldBoundary:admitted,reference:retained.reference};
       if(encounter)recoveredFall={at,sequence,sample:encounter,current:fallCurrent,witness:null};
       if(unacquiredFlight)recoveredPendingFlight={sequence,proof:unacquiredFlight,openingWitnesses,witness:null,current:unacquiredFlightCurrent};
+      if(refugeGates)recoveredGatedRefuge={sequence,boundary,openingWitnesses,witness:null,current:()=>refugeCurrent()&&refugeGateStateCurrent()};
       if(pendingGateMotion)recoveredPendingGateMotion={sequence,boundary,sample:pendingGateDrawSample(pendingGateMotion),current:gateOwnersReady};
       if(pendingNightRig)recoveredPendingNightApproach={at,sequence,boundary,proof:pendingNightApproach,rigs:[pendingNightRig],drawn:false};
       if(pendingWorkers)recoveredPendingWorkers={boundary,proof:pendingWorkers,current:pendingWorkersCurrent};
@@ -1356,6 +1366,9 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    if(pose&&!pose.current())throw Error('Recovered frame lost its encounter pose');
    const flight=recoveredPendingFlight?.sequence===stream?.status().sequence&&recoveredPendingFlight?.current()&&
      sameNativeWorldBoundary(boundary,recoveredPendingFlight.proof.worldBoundary??null)?recoveredPendingFlight.proof:null;
+   const gatedRefuge=recoveredGatedRefuge;
+   const refugeGateWitness=firstReplacementFrame&&!preparedNative&&gatedRefuge?.sequence===stream?.status().sequence&&
+     sameNativeWorldBoundary(boundary,gatedRefuge.boundary)&&gatedRefuge.current()?gatedRefuge.witness:null;
    const waiting=recoveredPendingWorkers;
    const pendingWorkers=!preparedNative&&waiting?.current()&&sameNativeWorldBoundary(boundary,waiting.boundary)?waiting.proof:null;
    const closing=recoveredPendingGateMotion;
@@ -1372,6 +1385,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    if(guardian&&!guardian.current())throw Error('Recovered frame lost its Guardian pose');
    return {nativeWorldBoundary:boundary,...(pose?{recoveredEncounterFall:pose.sample}:{}),
     ...(flight?{recoveredPendingFlight:flight,...(recoveredPendingFlight.witness?{recoveredFlightGateWitness:recoveredPendingFlight.witness}:{})}:{}),
+    ...(refugeGateWitness?{recoveredRefugeGateWitness:refugeGateWitness}:{}),
     ...(pendingGateMotion?{recoveredPendingGateMotion:pendingGateMotion}:{}),
     ...(pendingNightApproach?{recoveredPendingNightApproach:pendingNightApproach}:{}),
     ...(pendingWorkers?{recoveredPendingWorkers:pendingWorkers}:{}),
@@ -1381,12 +1395,12 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     ...(pose?.witness?{recoveryPoseWitness:pose.witness}:{}),nativeRouteResourceRevision,preparedInterval:timelinePump?.preparedInterval?.()??null,clock:remoteClockLease(preparedNative),cameraSafe:cameraBlockers.length===0,cameraBlockers,cameraEnvelope:remoteEnvelope};}
   function renderCurrentScene(){
    retireRecoveredPose();
-   const flight=recoveredPendingFlight;
-   if(flight?.openingWitnesses&&flight.sequence===stream?.status().sequence&&flight.current()){
-    if(flight.openingWitnesses.some(gate=>!gate.current()))throw Error('Recovered flight gate changed before draw');
-    const {rendered,witness}=captureRecoveredGateOpenings(renderer.backend,flight.openingWitnesses,camera,renderScene);
-    if(rendered&&!witness)throw Error('Recovered flight gate opening has no drawn uniform');
-    flight.witness=witness;
+   const opening=firstReplacementFrame&&recoveredGatedRefuge||recoveredPendingFlight;
+   if(opening?.openingWitnesses&&opening.sequence===stream?.status().sequence&&opening.current()){
+    if(opening.openingWitnesses.some(gate=>!gate.current()))throw Error('Recovered gate changed before draw');
+    const {rendered,witness}=captureRecoveredGateOpenings(renderer.backend,opening.openingWitnesses,camera,renderScene);
+    if(rendered&&!witness)throw Error('Recovered gate opening has no drawn uniform');
+    opening.witness=witness;
     return rendered;
    }
    const stationaryBodies=recoveredPendingNightApproach??recoveredFinishedWave??(recoveredStationaryWave?.rigs?recoveredStationaryWave:null);
