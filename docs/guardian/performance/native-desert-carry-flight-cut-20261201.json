@@ -40,6 +40,58 @@
     "cancelPreservesCarryWorldClock": true,
     "limit": "The probe stages and cancels. It carries no commit or Draw permission. Canonical code and binaries are unchanged."
   },
+  "privateNativeHandoff": {
+    "baseCommit": "807659e94c3a54d219fc152dacc0fa32add2ffd5",
+    "scope": "The real Game and Draw test Host acquire Carry16 from the same save and produce the drop and raid facts. After that cut the probe invokes native Stop25 and Home18 directly against a private standalone, without prepared Draw packets for those two acquisitions.",
+    "body": 1,
+    "crate": "crate-1000004",
+    "raidSpawnEvent": "event-29212",
+    "home": {"villageId": 1, "x": -5.800000000000001, "z": 0.2},
+    "order": ["CrateDropped and RaidSpawned at the existing Game boundary", "Commit Stop25 against its own prepared ticket", "Declare Home from the stopped Carry and dormant native crate", "Apply the single queued CrateDropped fact to WASM", "Commit the causal clock at the same time", "Stage and commit Home18", "Begin native route execution"],
+    "rows": [
+      {
+        "raidDelay": 0.2,
+        "elapsed": 14.799999999999905,
+        "stopTicket": 4,
+        "homeTicket": 5,
+        "committedGateOpenings": [[1000001, 0.5000000000000012], [1000000, 0]],
+        "homeOrigin": [-14, 13.800000190734863, 3.1289300706129217],
+        "phases": [23.25, 9.48611084620158, 9.5],
+        "homePositionAfter005": [-13.924114822096836, 13.707040845994243]
+      },
+      {
+        "raidDelay": 0.65,
+        "elapsed": 15.249999999999911,
+        "stopTicket": 4,
+        "homeTicket": 5,
+        "committedGateOpenings": [[1000000, 0]],
+        "homeOrigin": [-13.997948716376253, 13.638013178182938, 3.1289300706129217],
+        "phases": [23.25, 9.48611084620158, 9.725000000000012],
+        "homePositionAfter005": [-13.916420914108325, 13.549960821841031]
+      }
+    ],
+    "preserved": "Both Home acquisitions carry the exact stopped pose, all three phases, and run budget 40. Native Home moves the single body by 0.12 m over the next 0.05 s at 2.4 m/s. Carry is no longer executable and the dropped crate remains undelivered without a ledger change.",
+    "negativeControls": {
+      "canonicalStopStage": 0,
+      "foreignRouteGenerationStage": 0,
+      "wrongPreparedTicketCommit": -9,
+      "homeBeforeCommittedStop": "Reject before commit and after cancellation. Cancelling leaves Carry executable.",
+      "foreignHome": "Wrong session, assignment, held generation, crate, missing raid event and the Task flight entry point all reject. Exact repetition is idempotent and a different event or refuge cannot claim the request.",
+      "flushDropBeforeHome": "The production flush consumes exactly one crate fact, but the prototype's Home declaration then rejects with -2 because the crate is already active. The successful order preserves the same Home request across that flush."
+    },
+    "validation": "Four verified runs on 807659e94: canonical comparison, two positive native cuts and the early-crate negative. One-day raid scheduling and removal of the stale presentation marker are test overlays.",
+    "evidenceRoot": ".cache/carry-flight-handoff/",
+    "evidenceSha256": {
+      "build.py": "7e6a11dc941d952607e1a4e6626815e7c5a5ba75ed59dd9c8e16069a493f99a2",
+      "loader.mjs": "9d1e11c3a09e15dbf7dd672970e7c9994df9718bb347351f5067a22cbf2c759c",
+      "control.mjs": "9f4b311394072f112ece0c51bee2e999dc206c21bb5297960697d7204ed69356",
+      "spatial-savanna.wasm": "a3b42b7b8e19557e8aaaa5592ec323aaff8819e0a53051589f2c144c66b847f8",
+      "base.json": "f361ae40e1fe3e04019e5b311d01a1074f456b1fa6a701073d095706f6063134",
+      "candidate-0.json": "8f8bb7520c2b3cbc01a165c3bd240e6d4fa00307e9ac2cfbf880ed159c971d3d",
+      "candidate-1.json": "a4fb805a6dfb387a6fcce2fcfb03425722cedee585682a4204cd5ba66bbb0739",
+      "early.json": "b905d13d1abd27f808a48ddeacdd7a14ff3e8c65d671589167e32590b03f6c8e"
+    }
+  },
   "acceptanceRemaining": "Coordinate the exact Carry16 retirement, dropped crate and affected gate resources with the existing publication boundary. Then verify one drop, no delivery credit, Home18 on the same actor and body, Home19, raid continuation and drain. Test both a moving and a settled gate with retained or cancelled READY before physical acceptance.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
