@@ -52,5 +52,44 @@
     "native-desert-pending-night-opening-loss-final-20261201-extended.json": "72fa0311fd2bea3ddfc5b002521ad922d53f5db4b12adfaad4e28152074a089f",
     "harness": ".cache/carry-disk/desert-night-opening-loss-nvidia.mjs",
     "harnessSha256": "2ed93a62f54e32356f21128fb63ae65411d2fa3b011e958bd811a7c184448f92"
+  },
+  "liveHandoff": {
+    "revision": "641e7b93fbce0136d4bf120a273ce236f079ceaa",
+    "scope": "Edge and NVIDIA Turing. Begin from the ordinary civil Home checkpoint at 250.25 s. Keep the same authority and native epoch through RaidSpawned and device destruction. The successful loss is injected on receipt of the next Home18 preparation before its READY. The earlier attempt lost Draw after the gate finished opening.",
+    "nightSpawnAt": 251.75000000002646,
+    "pendingHomeTicket": 3,
+    "pendingHomeTicketAcquired": false,
+    "inheritedMotorEnd": 252.26683788039986,
+    "recoveryHold": 18,
+    "publicationFloor": 66,
+    "previousDrawDrained": true,
+    "resourceCallbacksSettled": true,
+    "firstReplacementSubmit": {
+      "sequence": 1,
+      "clock": 252.25000000002657,
+      "retainedWorldTicket": 2,
+      "retainedWorldEffectiveTime": 250.2500000000268,
+      "actorClockBindings": 0,
+      "gateUniforms": [{"gateId": 7, "opening": 0.9719368815422058}]
+    },
+    "home": {"goTicket": 5, "frame": 3, "gateTemplateTicket": 4, "bodyId": 1, "firstAge": 0, "clock": 252.25000000002657},
+    "approach": {"goTicket": 7, "frame": 4, "firstAge": 0},
+    "gateFinalOpening": 1,
+    "samplesBetweenHomeGoAndMotorEnd": 0,
+    "homeArrival": {"goTicket": 9, "clock": 262.9000000000212},
+    "hits": [{"attackId": "attack-39", "clock": 298.64999999998867}, {"attackId": "attack-43", "clock": 306.0999999999819}],
+    "centerHp": 560,
+    "raidEndedAt": 329.4199999999607,
+    "firstRecordedAnimalAbsenceFrame": 460,
+    "replacementDrawDrained": true,
+    "pageErrors": 0,
+    "cpuNightFlightTestsPassed": 4,
+    "evidence": {
+      "native-desert-live-night-opening-loss-20261201-extended.json": "257f7d09c570935e51212adbfbdb62c711653a37abc3e8b3367ff834a51af641",
+      "native-desert-live-night-opening-loss-request-20261201-extended.json": "f119f781e6d679adae5f6866546daeddebb75f8ad8c473b0ac31055d2b24ec22",
+      "moving-night.save.json": "010c279da111253066d1f441f2ba12e8f3e4c34729ddd88958eed6d2cde522ab",
+      "harness": ".cache/carry-disk/desert-night-live-opening-loss-nvidia.mjs",
+      "harnessSha256": "721df36ca758bf73fcf1d7b51615eeecd584a43f9a647a3bf75b97d6ad392c8f"
+    }
   }
 }
