@@ -55,11 +55,11 @@ function addSecondGate(state){
  state.nextId=1000002;
 }
 
-for(const [scenario,{gateCount,maturity,taskReady,stoppedGateIds}] of Object.entries({
- 'one opening gate':{gateCount:1,maturity:.5,taskReady:true,stoppedGateIds:[1000000]},
- 'an opening gate and a future gate':{gateCount:2,maturity:.5,taskReady:true,stoppedGateIds:[1000000,1000001]},
- 'one settled gate':{gateCount:1,maturity:4,taskReady:true,stoppedGateIds:[]},
- 'a settled gate and a future gate':{gateCount:2,maturity:2.1,taskReady:false,stoppedGateIds:[1000001]},
+for(const [scenario,{gateCount,maturity,stoppedGateIds,taskGateIds}] of Object.entries({
+ 'one opening gate':{gateCount:1,maturity:.5,stoppedGateIds:[1000000]},
+ 'an opening gate and a future gate':{gateCount:2,maturity:.5,stoppedGateIds:[1000000,1000001]},
+ 'one settled gate':{gateCount:1,maturity:4,stoppedGateIds:[]},
+ 'a settled gate and a future gate':{gateCount:2,maturity:2.1,stoppedGateIds:[1000001],taskGateIds:[1000000]},
 }))test('Stop24 presents the stopped worker with '+scenario,async()=>{
  let stop,task,releaseStop,releaseTask,commit;
  const stopHeld=new Promise(resolve=>{releaseStop=resolve;});
@@ -99,13 +99,13 @@ for(const [scenario,{gateCount,maturity,taskReady,stoppedGateIds}] of Object.ent
   let submitted;
   stop.packet.presented.then(frame=>{submitted=frame;},()=>{});
   releaseStop();
-  const successorWaiting=()=>taskReady?task:f.authority.nativeIntentProductionStatus().last?.status==='blocked';
-  for(let i=0;i<9&&!successorWaiting();i++)await advance();
-  await untilProduction(f,()=>successorWaiting()&&commit&&submitted);
+  for(let i=0;i<9&&!task;i++)await advance();
+  await untilProduction(f,()=>task&&commit&&submitted);
   const cut=f.snapshot();
   assert.equal(cut.workers[0].nativeRouteAdmission,'pending-resources');
-  if(taskReady)assert.equal(task.committed,false);
-  else assert.equal(task,undefined);
+  assert.equal(task.committed,false);
+  assert.equal(task.resources.bodyId,1);
+  if(taskGateIds)assert.deepEqual(task.resources.gates.map(gate=>gate.gateId),taskGateIds);
   const actual=commit.nativeFarmArrivalStopBinding.projection.gateEffects.rows;
   assert.deepEqual(projectedGateIds(actual),stoppedGateIds);
   const frozenOpenings=openings(cut);
@@ -137,7 +137,7 @@ async function replaceStoppedFarm(f,task,releaseTask,oldFrame){
  const holding=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
  f.gpu.device.destroy();f.retireResourceEndpoint();releaseTask();
  const hold=await holding;
- if(task)assert(task.aborted&&!task.committed);
+ assert(task.aborted&&!task.committed);
  await untilProduction(f,()=>f.authority.nativeIntentControlStatus().current?.drained);
  const terminal=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
  assert(terminal.terminal&&terminal.callbacksSettled);
@@ -249,12 +249,11 @@ async function replaceStoppedFarm(f,task,releaseTask,oldFrame){
   }
   await f.attachRecoveredResources(replacement);attached=true;
   assert(f.authority.resumeNativeIntentProduction(hold));
-  if(task){
-   const successor=()=>f.records.find(record=>record.kind==='task-start'&&record.committed);
-   await untilProduction(f,successor);
-   assert.equal(successor().resources.bodyId,1);
-   assert(successor().resources.worldBoundary.ticket>task.resources.worldBoundary.ticket);
-  }
+  const successor=()=>f.records.find(record=>record.kind==='task-start'&&record.committed);
+  await untilProduction(f,successor);
+  assert.equal(successor().resources.bodyId,1);
+  assert(successor().resources.worldBoundary.ticket>task.resources.worldBoundary.ticket);
+  assert.deepEqual(successor().resources.gates.map(gate=>gate.gateId),task.resources.gates.map(gate=>gate.gateId));
   const resumed=f.advance(.025);
   assert(resumed.elapsed>at);
   assert.equal(resumed.workers[0].id,worker.id);

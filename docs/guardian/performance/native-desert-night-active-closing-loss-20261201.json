@@ -356,7 +356,7 @@
         "passed": 109,
         "failed": 1,
         "skipped": 0,
-        "baselineFailure": "Stop24 with a settled gate and a future gate times out waiting for TaskStart at publication 53. Same result in a focused retry and with the four unchanged source modules from b22f148a4."
+        "baselineFailure": "The Stop24 test expected a blocked Task14 at publication 53. The same timeout reproduced with the unchanged source modules from b22f148a4. A later trace identified a prepared Task14 whose READY the test itself was holding. The corrected test is recorded in native-gated-stop24-task14-terminal-recovery-20261127.json."
       },
       "browser": {
         "adapter": {"vendor": "nvidia", "architecture": "turing"},

@@ -221,5 +221,17 @@
     "lastStage": "Native resource preparer closed",
     "configuration": "ordinary-start seed without saved native worker lifecycle flag"
   },
+  "taskReadinessRecheck": {
+    "productRevision": "f2a79f871527c6f030def2f4d61c287918a9672a",
+    "fixture": "Two gates in Desert. The first is fully open and the second is still at zero when Stop24 takes over the Farm body. The millet matures 2.1 seconds into the run.",
+    "diagnosis": "The former test waited for a blocked Task14 after it had already intercepted and held the prepared ticket 5. Stop24 had committed and submitted successfully; the pending Task14 named body 1 and only gate 1000000. The test now requires cancellation, retains the existing replacement Draw and picking checks, then requires a fresh Task14 ticket for the same body and gate selection.",
+    "focused": {"passed": 4, "failed": 0},
+    "regression": {"passed": 123, "failed": 0, "skipped": 0},
+    "evidence": {
+      "stop24-task-inspect.tap": "6b12c90e52e705d3a45f63ab80fced374e9bd6356633ef30eb1c79d5cb8ae1e6",
+      "stop24-task-current-oracle.tap": "b7346b8c996e582d5838f849e842d550b025f4ea8775b2932533785870f5750f",
+      "two-gate-ready-regression.tap": "3dc0dd5c531b73463113c9a6a63dd4b7e09d5a1c39d5ced0a31283cf38265866"
+    }
+  },
   "limits": "With one gate, hardware held the Task14 request before READY and then reacquired Task14. With two, the fixture was already blocked before READY and resumed with the same stopped actor. Deterministic Host tests cover held READY with two gates, missing motor on the final fence, and partial-opening and settled gates."
 }
