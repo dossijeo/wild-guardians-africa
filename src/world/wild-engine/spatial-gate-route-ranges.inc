@@ -32,7 +32,12 @@ int gateCircleRange(double ax,double az,double bx,double bz,double x,double z,do
   if(projection < -radius-boundaryError || projection > length+radius+boundaryError)return 0;
   // Near-tangent roots are ill-conditioned. Leave the old protected route
   // untouched instead of inventing a timing boundary from rounding noise.
-  if(std::abs(perpendicular-radius)<=boundaryError)return -1;
+  if(std::abs(perpendicular-radius)<=boundaryError){
+    // The closest point on the supporting line can lie past either end.
+    // A finite segment proven outside the circle needs no root at all.
+    const double outside=std::max({0.0,-projection,projection-length});
+    return std::hypot(perpendicular,outside)>radius+boundaryError?0:-1;
+  }
   if(strict?perpendicular>=radius:perpendicular>radius)return 0;
   const double inset=std::sqrt(std::max(0.0,(radius-perpendicular)*(radius+perpendicular))),
     from=std::max(0.0,(projection-inset)/length),to=std::min(1.0,(projection+inset)/length);

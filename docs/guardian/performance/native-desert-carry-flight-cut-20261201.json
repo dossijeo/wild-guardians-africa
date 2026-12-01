@@ -407,6 +407,33 @@
         "browserDiagnostics": "Two favicon 404s and the expected device-loss message."
       }
     },
+    "civilReturn": {
+      "baselineRevision": "069fa156bc01ddf817831d0c801f2e7f0009152e",
+      "baseline": {"file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-menu-civil-20261201-extended.json", "sha256": "52d1260ca71cca0556a2d54e7e8682f56a00b9b70a278117fc6b7ee0bd2017c0", "raidEnded": 74.49, "lastConfirmedTime": 159.9, "contractEndTimeOfDay": 250, "scope": "The prior menu continuation completed the recovered raid. Beyond RaidEnded it never prepared Farm23. At shift expiry the authority threw Native pending Farm Home lost its actual body."},
+      "geometry": {"file": ".cache/carry-flight-handoff/product/desert-civil-return-geometry.log", "sha256": "7a797cdf3e1fa8af86d20bf3a5af2143f9dce2ba5a7d8c1804545f3524a2bf09", "origin": [-5.8, 0.2], "servicePoint": [-9.045001220703124, 2], "radius": 2, "nearTangentRouteLegs": [[[-7, 0], [-8, 0]], [[-8, 0], [-9, 0]]], "oldStage": -6, "newStage": 1},
+      "correction": "For an ambiguous near-tangent root, the circle query first proves whether the closest point of the finite segment lies strictly outside. That case needs no timing root. An ambiguous touch still fails closed. A version-2 pending civil Farm request can redirect to Home at contract expiry through the same matching-body and pose proof as the version-1 request.",
+      "proofs": [
+        {"file": ".cache/carry-flight-handoff/product/desert-civil-return-after.log", "sha256": "84ad240d92f247da2f4ee262ee7b4e92c4f102003009fe4a80e81f40bf836411", "scope": "Same gated Carry save, deterministic GPU queue. The original source opens no Farm resources. The corrected WASM prepares Farm23 and the returning worker reaches its next farm assignment."},
+        {"file": ".cache/carry-flight-handoff/product/desert-civil-expiry-passing.log", "sha256": "2b09c6d53c4509397941d9ad8bd9b1a6ded0b88b4a063d5664224c271e146bf9", "scope": "Retain the old WASM geometry to keep Farm pending until expiry. The corrected transition requests Home at 250 time-of-day, acquires it on the pending Farm body 3 and then confirms Home19 at 250.2."},
+        {"file": ".cache/carry-flight-handoff/product/desert-civil-main-after.tap", "sha256": "492bcbff35ac83e3e671d50c486e21f3533b08cc7a3bb9b74f30857d06a11055", "passed": 16},
+        {"file": ".cache/carry-flight-handoff/product/desert-civil-adjacent.tap", "sha256": "36f399022a5ec969dde78999b2829b3ae7e9fdf3961c3e90b2662a40ebdaa07c", "passed": 63}
+      ],
+      "hardware": {
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-menu-civil-20261201-fixed-extended.json",
+        "sha256": "427b7895c1be66a1cc275c681b7a982f1597948472fa4694b652fdf4b0b4098c",
+        "harness": {"file": ".cache/carry-disk/carry-crop-refuge-menu-civil-nvidia.mjs", "sha256": "9ff46adde257f3935a658a98b89998fd79ca7a25b0dba7fe8de05406c118c511"},
+        "scope": "The same saved raid runs from Continuar on NVIDIA Turing and the normal Hosted clock, with the original Strike27 READY withheld to cause the device loss. After recovery and RaidEnded, the new Farm23 uses Home19's exact retirement sequence. The first draw presents age zero. The confirmed finish clears raidReturn and selects the next farm task. Task14 admission is outside the sampled endpoint.",
+        "raidEnded": 75.84,
+        "firstAbsence": 218,
+        "farm": {"time": 80.2, "ticket": 29, "draw": 219, "age": 0, "refugeSequence": 8, "bodyId": 3, "routeEnd": 83.24013801300968},
+        "final": {"time": 83.45, "worker": "worker-900011", "status": "waiting-task", "taskId": "task-1000006", "balance": 163, "crateDrops": 1, "crateDeliveries": 0},
+        "drainsObserved": 2,
+        "pageErrors": 0
+      },
+      "standaloneSha256": "8bcd4d2d2c63f65993a8ec9fbe54cf9ea9e290a26b1ca0149dd42ee5e1eed919",
+      "pthreadSha256": "59218ef359fb2af212e8974d06f28777eec28c4071f4f8a0373df98b8e9016e3",
+      "abi": "Both complete import and export lists match the baseline exactly. The pthread loader module is byte-identical."
+    },
     "requiredWitness": "The animal can wait at its native birth pose while Home18 advances. Preserve the crop selected by Game and certify the replacement approach against the native resident sweep. Validate overlap on the actual native Home suffix, including gate holds. If the endpoint remains inside the encounter radius, require acknowledged Home19 before using that approach. Keep the same animal and attack reservation through the crop strike, subsequent target selection and retreat.",
     "probe": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.mjs", "sha256": "5ea64a3ee2e542f92df0f2d0e8c6ad9c2277db0106c489ca460ac696c935200c"},
     "receipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.tap", "sha256": "41c8c069bef9f1dff2ade15a0a577ba47f8c839434cd01daaeb4be3a34c0d57c"},

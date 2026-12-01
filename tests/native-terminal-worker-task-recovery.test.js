@@ -318,7 +318,7 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
    if(!cropTarget)anchor.alive=false;
    if(closeCrop)Object.assign(anchor,{x:-7,z:20});
    initial.dayPlan={at:initial.time+delay,done:false,group:['warthog']};
-   let stop,accept,refuse,replacement,attached=false,ports,recoveredCrop,refugeBinding,heldStrike;
+   let stop,accept,refuse,replacement,attached=false,ports,recoveredCrop,refugeBinding,heldStrike,civilFarmBinding;
    const world=await nativeProductionAuthority(initial,{
     ...savedNativeAuthorityOptions(save),nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true,
     async onPrepare(record){
@@ -340,7 +340,11 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
      stop=record;
      return new Promise((resolve,reject)=>{accept=resolve;refuse=reject;});
     },
-    onCommit(_record,receipt){refugeBinding=receipt.nativeHomeArrivalBinding??refugeBinding;}
+    onCommit(_record,receipt){
+     refugeBinding=receipt.nativeHomeArrivalBinding??refugeBinding;
+     const farm=receipt.nativeFarmArrivalBinding;
+     if(farm?.reference.sourceRequest.version===2)civilFarmBinding=farm;
+    }
    });
    try{
     await untilProduction(world,()=>world.records.some(row=>row.kind==='task-consequence'&&row.committed));
@@ -650,6 +654,23 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
     assert.equal(events.filter(event=>event.type==='CrateDropped').length,1);
     assert.equal(events.filter(event=>event.type==='CrateDelivered').length,0);
     assert.deepEqual(world.faults,[]);
+    if(cropTarget&&!southEntry&&!closeCrop&&!loss&&!refugeLoss){
+     const end=events.find(event=>event.type==='RaidEnded');
+     let returned;
+     for(let i=0;i<120&&!returned;i++){
+      const current=JSON.parse((await advanceRaid()).snapshot),civil=current.workers[0];
+      if(civilFarmBinding&&!civil.raidReturn&&(civil.nativeRouteAdmission==='native-idle'||civil.taskId))returned=current;
+     }
+     const farm=civilFarmBinding?.reference;
+     assert(farm,'The civilian must acquire Farm23 after RaidEnded');
+     assert.equal(farm.sourceRequest.refugeSequence,refugeBinding.retiredSequence);
+     assert.equal(farm.actorId,refugeBinding.reference.actorId);
+     assert.notEqual(farm.bodyId,refugeBinding.reference.bodyId);
+     assert.equal(farm.motionFlags,0);
+     assert(farm.worldBoundary.effectiveTime>=end.simulationTime);
+     assert(returned,'The civilian must complete the native return before resuming the farm cycle');
+     assert.deepEqual(returned.ledger,initial.ledger);
+    }
     if(refugeLoss){
      assert(recoveredCrop);
      assert(routes.every(row=>row.resources.reference.bodyId===recoveredCrop.bodyId));

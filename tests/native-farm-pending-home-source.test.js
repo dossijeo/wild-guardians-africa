@@ -3,9 +3,28 @@ import {nativeFarmArrivalRouteFixture as fixture} from './helpers/native-farm-ar
 import {createThreadedSpatialWorld} from '../src/world/wild-engine/spatial-thread-runtime.js';
 import {PROFILES} from '../src/simulation/workforce.js';import {tick} from '../src/simulation/game.js';
 import * as homeReferences from '../src/world/native-home-request-reference.js';
+import {copyNativeFarmArrivalRequestReference} from '../src/world/native-farm-arrival-request-reference.js';
 
 async function core(threaded){if(!threaded)return null;const {default:factory}=await import('../public/wild-engine/spatial-threaded.mjs');return createThreadedSpatialWorld(factory);}
 function tuple(f){assert.equal(f.w.nav_intent_barrier_proposal_ticket(),1);return Array.from(new Float64Array(f.w.memory.buffer,f.w.nav_intent_barrier_proposal_ticket_ptr(),6));}
+
+test('a pending civil Farm return can redirect only its matching physical body to Home',()=>{
+ const f=fixture();
+ try{
+  const first=f.planner.nativeFarmArrivalRequestReference(f.actor);
+  const civil=copyNativeFarmArrivalRequestReference({...first,version:2,refugeSequence:first.requestSequence,
+   requestSequence:first.requestSequence+1});
+  f.worker.contractDay--;
+  f.planner.requestNativeFarmHome(f.state,f.worker);
+  const next=homeReferences.copyNativeHomeRequestReference({...f.planner.nativeHomeRequestReference(f.actor),
+   requestSequence:civil.requestSequence+1});
+  const continues=homeReferences.nativeHomeRequestContinuesFarmRequest;
+  assert(continues(next,civil));
+  assert(!continues({...next,bodyId:next.bodyId+1},civil));
+  assert(!continues({...next,requestSequence:civil.requestSequence},civil));
+  assert(!continues(next,{...civil,refugeSequence:civil.requestSequence}));
+ }finally{f.close();}
+});
 
 // Actual C++/Game, trusted raw Home18 commit. No graphical receipt is minted.
 for(const threaded of [false,true])for(const profile of PROFILES)for(const expiry of ['day','hour'])for(const preparing of [false,true])test(`${threaded?'pthread':'standalone'} ${profile.id} ${expiry} expiry redirects actual pending13 to Home while Farm preparation=${preparing}`,async()=>{
