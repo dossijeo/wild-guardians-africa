@@ -2307,6 +2307,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   restauró Harvest15 en otra época y la caja se abonó una sola vez.
   [Control sin comando y alcance](performance/native-gated-harvest-authority-notify-20261201.json).
 
+  Hosted también comprueba una autoridad ya lista cuando pasa 2 s sin
+  recibir mensajes. Un sondeo pendiente vence tras 20 s sin actividad.
+  La respuesta acredita únicamente el canal de ese Worker y no consume
+  una secuencia ni concede permisos a Draw. Si el temporizador local llega
+  al menos 2 s tarde, concede una nueva ventana de respuesta.
+  En Edge con NVIDIA, un cierre real del Worker durante Harvest15 dejó a
+  la revisión anterior mostrando la partida como activa durante los 24 s
+  de observación. En la revisión nueva, el Worker sano respondió y el
+  cierre posterior dejó un sondeo sin respuesta. Hosted mostró la salida
+  de recuperación con el último guardado intacto. «Continuar» restauró
+  la tarea en otra época y abonó una sola vez la caja a 39,40 s.
+  [Cierre silencioso y límites](performance/native-gated-harvest-authority-silent-shutdown-20261201.json).
+
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
   cuerpos y el portón en el paquete 121, con reloj limitado a t13,95. Hosted
