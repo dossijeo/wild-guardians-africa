@@ -199,6 +199,25 @@
       "scope": "Edge with a real NVIDIA device, app recovery, original rig and picking. The harness destroyed Draw with Stop25 READY held in the preparer. It uses a controlled simulation clock."
     }
   },
+  "acquiredStopDeviceLoss": {
+    "revision": "cc8bb8046",
+    "scope": "Production Game, WASM, authority, resource receiver and remote Draw Host. The deterministic GPU queue makes the old Draw hidden after READY and before releasing the proposal, then destroys its device after GO with the same packet still pending.",
+    "assertedOrder": "Draw last submitted restored Carry16 at ticket 2. Stop25 READY at ticket 3 acquires as ticket 4, while packet 2 remains pending and Draw never submits ticket 4. Both cases publish all three steps and the direct clock reaches 0.075 s past the acquired Stop25 time before destruction. The preparer rejects the old packet and the direct Draw port drains.",
+    "cases": [
+      {"gateState": "moving", "stopTime": 14.9, "publishedThrough": 14.975, "stoppedGateIds": [1000001, 1000000]},
+      {"gateState": "open", "stopTime": 15.35, "publishedThrough": 15.425, "stoppedGateIds": [1000000]}
+    ],
+    "observed": "Each case emits CrateDropped once and RaidSpawned once at the Stop25 time. The worker is pending-raid-flight-resources, with zero Home acquisitions. The recovery hold fails with 'Native intent production failed: Native resource preparer closed' and terminalWorkerRoute returns null.",
+    "recoveryBoundary": "Keep the committed Stop25 pose and already dropped crate. A real submission must cover the stopped worker and original gate owners before Home18 acquires. If the preparer retires first, the replacement must submit those values from the authoritative acquired stop before continuing the interrupted advance. The current kind-25 recovery source uses a Task14 template and a version-1 Home request. This case has a Carry16 template and a version-2 Home request linked to the raid.",
+    "harness": {"file": ".cache/carry-flight-handoff/product/post-go-boundary.mjs", "sha256": "3ba58601dd5284ac4af18c0f40ab1d2dfdec1528d04901cbd1be87387fd7e1a0"},
+    "receipt": {"file": ".cache/carry-flight-handoff/product/post-go-boundary.tap", "sha256": "393746389b332f922340dded8e78ed289203cf6d98e6304df751522af261882d"},
+    "nativeSource": {
+      "result": "At the same Stop25 clock after declaring Home, nav_gate_suspended_route still returns body 1, generation 3 and the full acquired pose. The revoked Carry route matches assignment 2 and its prepared ticket 1 and acquired ticket 2. The existing stopped-route gate validator returns no settled owner with two stopped motors, and gate 1000001 at opening 1 with one stopped motor. The independent version-2 Home request carries the exact worker, body, stop time and raid sequence.",
+      "harness": {"file": ".cache/carry-flight-handoff/product/post-go-source.mjs", "sha256": "15b5937d9b1d2f52b073c33e247d9c379b8756b917eca72feb9fb265ecee5887"},
+      "receipt": {"file": ".cache/carry-flight-handoff/product/post-go-source.tap", "sha256": "ecff40c10c5ca6d4696b6f0ebd4ab90ae6ab75b0fed7e154c652df72efe95da0"}
+    },
+    "reproduce": "node --no-warnings --loader ./.cache/carry-flight-handoff/product/post-go-boundary.mjs --test --test-name-pattern=\"a Desert raid stops gated Carry16\" tests/native-terminal-worker-task-recovery.test.js"
+  },
   "acceptanceRemaining": "Verify device loss after Stop25 acquires and before its first submission. Cover mixed Desert crop targets independently of the center-only raid controls.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
