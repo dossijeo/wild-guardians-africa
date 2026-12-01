@@ -2474,13 +2474,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         gateMotion:{...motion.resources,heldAt:game.elapsed}},world);
       return {execution,gateMotion};
     }
-    if(!sameNativeWorldBoundary(world,motion.boundary)||world.effectiveTime!==game.elapsed)return null;
+    if(!sameNativeWorldBoundary(world,motion.boundary)||world.effectiveTime>game.elapsed)return null;
     if(!game.raid){
       if(!nativeWorkerLifecycle||wasm.spatial_body_count()!==0)return null;
-      const {gateMotion}=copyNativeRecoveryGroup({version:2,members:[],gateMotion:{...motion.resources,previousWorldBoundary:motion.previous}},world);
+      const {gateMotion}=copyNativeRecoveryGroup({version:2,members:[],gateMotion:{...motion.resources,previousWorldBoundary:motion.previous,
+        ...(game.elapsed>world.effectiveTime?{heldAt:game.elapsed}:{})}},world);
       return {gateMotion};
     }
-    if(game.raid.animals.length!==1)return null;
+    if(world.effectiveTime!==game.elapsed||game.raid.animals.length!==1)return null;
     const execution=animal&&nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,allowInitialTangent:nativeDesertShelteredCenterRaid(game,animal)});
     if(!execution||!sameNativeWorldBoundary(motion.previous,execution.binding.reference.worldBoundary))return null;
     const {gateMotion}=copyNativeRecoveryGroup({version:2,members:[{kind:26,proof:execution.binding}],gateMotion:motion.resources},world);

@@ -1161,6 +1161,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const stationaryMotors=gateMotion&&members.length===0,unattendedMotors=stationaryMotors&&!pendingNightApproach;
     const replayMatches=sameNativeWorldBoundary(replayed,boundary)||
       stationaryMotors&&sameNativeWorldBoundary(replayed,gateMotion.previousWorldBoundary)||
+      unattendedMotors&&gateMotion.heldAt!==undefined&&(!replayed||nativeRecoveryCovers(gateMotion.previousWorldBoundary,replayed))||
       pendingNightApproach&&(!replayed||nativeRecoveryCovers(gateMotion.previousWorldBoundary,replayed))||
       (stationary||woundedHome||nightHome||pendingFlight||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
       (!replayed||nativeRecoveryCovers(boundary,replayed));

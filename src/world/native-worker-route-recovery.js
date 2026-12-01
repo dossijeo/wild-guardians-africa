@@ -390,7 +390,7 @@ function copyNativeRecoveredGateMotion(value,world,proof){
   return {...motors,heldAt,pendingAt,pendingApproach,previousWorldBoundary:previous};
  }
  // The retained night motor keeps its acquired origin when the draw clock stops later.
- if(heldAt!==undefined){
+ if(ref&&heldAt!==undefined){
   const gateWorld=motors.worldBoundary,routeWorld=ref?.worldBoundary;
   if(motors.phase!=='committed'||ref?.kind!==26||ref.purpose!=='center'||value.previousWorldBoundary!==undefined||
      !world||!Number.isFinite(heldAt)||heldAt<world.effectiveTime||
@@ -410,9 +410,10 @@ function copyNativeRecoveredGateMotion(value,world,proof){
   return motors;
  }
  const previous=copyNativeWorldBoundary(value.previousWorldBoundary);
- if(value.previousWorldBoundary===undefined||previous&&(!nativeRecoveryCovers(world,previous)||previous.ticket>=world.ticket))
+ if(value.previousWorldBoundary===undefined||previous&&(!nativeRecoveryCovers(world,previous)||previous.ticket>=world.ticket)||
+    heldAt!==undefined&&(!Number.isFinite(heldAt)||heldAt<=world.effectiveTime))
   throw Error('Unattended motors require their exact predecessor world');
- return {...motors,previousWorldBoundary:previous};
+ return {...motors,previousWorldBoundary:previous,...(heldAt===undefined?{}:{heldAt})};
 }
 
 export const nativeRecoverySequence=proof=>proof.bodySequence??proof.cycleSequence??proof.actionSequence??proof.settlementSequence??proof.revokedSequence??proof.assignmentSequence;

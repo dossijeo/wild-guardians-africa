@@ -2971,7 +2971,22 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const cancelCrop=guardian?{kind:'animal-crop-route',actorId:guardian.animal.id,requestSequence:guardian.pending.requestSequence}:
         requestSequence?{...active,requestSequence}:null;
       const refuge=forLostDraw&&!gateMotionAdvance&&Number.isSafeInteger(lossHoldId)&&lossHoldId>0&&civilShieldPhysicsAvailable()&&planner.nativeGatedRefugeRecovery();
+      const closingBeforeRaid=forLostDraw&&!gateMotionAdvance&&!game.raid&&lossHoldId!==null&&civilShieldPhysicsAvailable()&&
+        planner.nativeRefugeClosingGateRecovery()?.gateMotion;
+      if(closingBeforeRaid&&gateMotionLoss)return Promise.reject(Error('Closing gate motion already has a recovery hold'));
       const quiescence=nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelAnimalPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
+      if(closingBeforeRaid){
+        const owner={acquired:closingBeforeRaid.worldBoundary,unattended:true,lossHoldId,receipt:null};
+        const at=game.elapsed;
+        gateMotionLoss=owner;
+        return quiescence.then(receipt=>{
+          const current=planner.nativeRefugeClosingGateRecovery()?.gateMotion;
+          if(!receipt||closed||game.raid||game.elapsed!==at||!sameNativeWorldBoundary(current?.worldBoundary,owner.acquired))
+            throw Error('Closing gate motion changed before retirement');
+          owner.receipt=receipt;
+          return receipt;
+        });
+      }
       if(!refuge)return quiescence;
       if(gatedRefugeHold)return Promise.reject(Error('Gated refuge already has a recovery hold'));
       gatedRefugeHold={source:refuge,holdId:lossHoldId,receipt:null,replacementProved:false};
