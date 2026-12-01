@@ -11,6 +11,8 @@ import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-fr
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {readClientAssignment} from './helpers/native-center-ruin-recovery.js';
 import {recoveredWallRepairSampleMatches} from '../src/world/restored-wall-repair-reference.js';
+import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
+import {floorFloat32} from '../src/float32-time.js';
 
 async function setup(options={}){const source=nativeFarmArrivalRouteFixture({peer:false});let f;try{
  const state=structuredClone(source.state),[repairer]=state.workers;
@@ -36,20 +38,25 @@ async function setup(options={}){const source=nativeFarmArrivalRouteFixture({pee
 const acquired=(f,kind)=>f.records.filter(r=>r.kind===kind&&r.committed);
 async function advanceUntil(f,done){for(let i=0;i<350&&!done();i++){f.advance(.02);await f.present();}assert(done(),JSON.stringify(f.authority.nativeIntentProductionStatus()));}
 
-for(const [afterRepair,loss,morphFinished] of [[false,'preparer first'],[false,'hold first'],
- [true,'preparer first'],[true,'hold first'],[true,'preparer first',true]])test(
- `terminal Draw recovers Repair with Farm held by Stop24${afterRepair?' after acquisition':''}${morphFinished?' and the wall morph':''} (${loss})`,async()=>{
- let abandoned,release,action,acquiredStop,wallBinding;
+for(const [phase,loss] of [['pending wall','preparer first'],['pending wall','hold first'],
+ ['pending Farm','preparer first'],['pending Farm','hold first'],['settled wall','preparer first'],
+ ['acquired Farm','preparer first'],['acquired Farm','hold first']])test(`terminal Draw recovers Repair with ${phase} (${loss})`,async()=>{
+ const afterRepair=phase!=='pending wall',morphFinished=phase==='settled wall',farmAcquired=phase==='acquired Farm';
+ let abandoned,release,action,acquiredStop,wallBinding,acquiredFarm;
  const ready=new Promise(resolve=>{release=resolve;});
  const retain=record=>{
-  if(abandoned||!(afterRepair?record.kind==='farm-arrival'&&record.resources.nativeFarmArrival.sourceHeld:record.kind==='barrier-addition'))return;
+  if(abandoned)return;
+  const isBoundary=farmAcquired?record.kind==='initial-idle-body'&&acquiredFarm&&record.resources.nativeInitialIdleBody.actorId===900011:
+   afterRepair?record.kind==='farm-arrival'&&record.resources.nativeFarmArrival.sourceHeld:record.kind==='barrier-addition';
+  if(!isBoundary)return;
   abandoned=record;
   return ready;
  };
  const {f,wall,repairer,farmer,close}=await setup({nativeWorkerLifecycle:true,
   ...(loss==='preparer first'?{onPrepare:retain}:{onReady:retain}),
   onCommit(_record,data){action??=data.nativeTaskActionBinding;acquiredStop??=data.nativeFarmArrivalStopBinding;
-   wallBinding??=data.nativeBarrierAdditionBinding;}});
+   wallBinding??=data.nativeBarrierAdditionBinding;
+   if(data.nativeFarmArrivalBinding?.reference.sourceHeld)acquiredFarm=data.nativeFarmArrivalBinding;}});
  const ports=new MessageChannel();let replacement,attached=false;
  try{
   await advanceUntil(f,()=>!!abandoned);
@@ -65,7 +72,7 @@ for(const [afterRepair,loss,morphFinished] of [[false,'preparer first'],[false,'
    assert.deepEqual(state.ledger.entries[payment],afterRepair?rational(-wall.cost):undefined);
    assert.deepEqual(state.workers.find(row=>row.id===farmer.id),worker);
   };
-  assert.equal(worker.nativeRouteAdmission,'native-farm-arrival-held');
+  assert.equal(worker.nativeRouteAdmission,farmAcquired?'native-farm-arrival':'native-farm-arrival-held');
   unchanged();
   const retiredStop=acquired(f,'farm-arrival-stop')[0];
   const retire=()=>{f.gpu.device.destroy();f.retireResourceEndpoint();release();};
@@ -78,26 +85,36 @@ for(const [afterRepair,loss,morphFinished] of [[false,'preparer first'],[false,'
   await untilProduction(f,()=>f.authority.nativeIntentControlStatus().current?.drained);
   assert((await f.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true})).terminal);
   const route=await f.authority.terminalWorkerRoute();
-  assert.deepEqual(route,{version:2,members:[{kind:15,actorId:900011},{kind:24,actorId:900012}],
+  assert.deepEqual(route,{version:2,members:[{kind:15,actorId:900011},{kind:farmAcquired?23:24,actorId:900012}],
    ...(afterRepair?{repairedWall:true}:{})});
   replacement=await drawFixture({capabilities:{nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,nativeFarmArrivalVersion:1,
    nativeFarmArrivalStopVersion:1,nativeFarmArrivalStopClockVersion:1,nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1,nativeRestoredWallRepairVersion:1,
    nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,nativeIdleStrollVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+  if(farmAcquired)await assert.rejects(f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,
+   {...route,repairedWall:false}),/Expected current native recovery assignments/);
   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
-  const [repair,stop]=source.members,proof=stop.resources.stoppedTaskBinding,ref=proof.reference;
+  const [repair,farm]=source.members,proof=farmAcquired?farm.resources.nativeFarmArrivalBinding:farm.resources.stoppedTaskBinding,ref=proof.reference;
   assert.deepEqual(repair.execution.binding,action);
   assert.equal(repair.execution.completed,true);
-  assert.deepEqual(proof.proof,acquiredStop);
-  assert.equal(proof.proof.preparedReference.worldBoundary.ticket,retiredStop.resources.worldBoundary.ticket);
-  assert.equal(proof.held.executedThrough,cut.elapsed);
-  assert.equal(proof.held.bodyId,acquired(f,'farm-arrival')[0].resources.nativeFarmArrival.bodyId);
-  assert.throws(()=>copyStop24Source({...proof,held:{...proof.held,pose:{...proof.held.pose,walkPhase:proof.held.pose.walkPhase+1}}}),
-   /Held Farm differs from its acquired Stop24 projection/);
+  if(farmAcquired){
+   assert.deepEqual(proof,acquiredFarm);
+   assert.equal(farm.execution.executedThrough,cut.elapsed);
+   assert.equal(ref.bodyId,acquired(f,'farm-arrival')[0].resources.nativeFarmArrival.bodyId);
+  }else{
+   assert.deepEqual(proof.proof,acquiredStop);
+   assert.equal(proof.proof.preparedReference.worldBoundary.ticket,retiredStop.resources.worldBoundary.ticket);
+   assert.equal(proof.held.executedThrough,cut.elapsed);
+   assert.equal(proof.held.bodyId,acquired(f,'farm-arrival')[0].resources.nativeFarmArrival.bodyId);
+   assert.throws(()=>copyStop24Source({...proof,held:{...proof.held,pose:{...proof.held.pose,walkPhase:proof.held.pose.walkPhase+1}}}),
+    /Held Farm differs from its acquired Stop24 projection/);
+  }
   const clientOptions={nativeWorkerLifecycle:true};
   assert.deepEqual((await readClientAssignment(source,clientOptions)).members,source.members);
-  const moved={...stop,execution:{...stop.execution,pose:{...stop.execution.pose,z:stop.execution.pose.z+1}}};
-  await assert.rejects(readClientAssignment({...source,members:[repair,moved]},clientOptions),/Invalid replacement committed assignment/);
+  if(!farmAcquired){
+   const moved={...farm,execution:{...farm.execution,pose:{...farm.execution.pose,z:farm.execution.pose.z+1}}};
+   await assert.rejects(readClientAssignment({...source,members:[repair,moved]},clientOptions),/Invalid replacement committed assignment/);
+  }
   const {host,client,pipeline}=replacement;
   const uniform=(size,clock)=>{
    const buffer=client.device.createBuffer({size,usage:72});
@@ -109,16 +126,26 @@ for(const [afterRepair,loss,morphFinished] of [[false,'preparer first'],[false,'
   let wallClock;
   if(afterRepair){
    assert.deepEqual(source.repairedWall.barrier,wallBinding);
-   assert.deepEqual(source.repairedWall.barrier.reference.worldBoundary,source.worldBoundary);
+   if(farmAcquired){
+    assert.deepEqual(source.worldBoundary,ref.worldBoundary);
+    assert(source.worldBoundary.ticket>source.repairedWall.barrier.reference.worldBoundary.ticket);
+    await assert.rejects(readClientAssignment({...source,repairedWall:{...source.repairedWall,at:source.repairedWall.reference.at}},clientOptions),
+     /acquired Repair boundary/);
+   }else await assert.rejects(readClientAssignment({...source,repairedWall:undefined},clientOptions),/assignments at one world cut/);
    assert.equal(source.repairedWall.at,cut.elapsed);
-   await assert.rejects(readClientAssignment({...source,repairedWall:undefined},clientOptions),/assignments at one world cut/);
    const reference=source.repairedWall.reference;
    if(!morphFinished)wallClock=uniform(16,{nativeRestoredWallRepair:reference,epoch:reference.at});
   }
-  const stoppedClock={nativeStopped:ref.selector,epoch:ref.epoch,resourceEnd:Number.MAX_SAFE_INTEGER};
-  const stoppedBody=uniform(48,stoppedClock);
-  for(const [i,stopField] of stopFields.entries()){
-   client.registerClockBinding(stoppedBody,{...stoppedClock,byteOffset:(i+1)*4,semantic:'stop-value',stopField});
+  let farmClock;
+  if(farmAcquired){
+   const epoch=ref.worldBoundary.effectiveTime;
+   farmClock=uniform(16,{nativeFarmArrival:ref,epoch,resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)});
+  }else{
+   const stoppedClock={nativeStopped:ref.selector,epoch:ref.epoch,resourceEnd:Number.MAX_SAFE_INTEGER};
+   farmClock=uniform(48,stoppedClock);
+   for(const [i,stopField] of stopFields.entries()){
+    client.registerClockBinding(farmClock,{...stoppedClock,byteOffset:(i+1)*4,semantic:'stop-value',stopField});
+   }
   }
   const draw=buffers=>{
    const group=client.device.createBindGroup({entries:buffers.map((buffer,binding)=>({binding,resource:{buffer}}))});
@@ -128,7 +155,7 @@ for(const [afterRepair,loss,morphFinished] of [[false,'preparer first'],[false,'
    pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.draw(3);pass.end();client.device.queue.submit([encoder.finish()]);
    return client.endFrame();
   };
-  const workers=[repairClock,stoppedBody],bindings=wallClock?[...workers,wallClock]:workers;
+  const workers=[repairClock,farmClock],bindings=wallClock?[...workers,wallClock]:workers;
   for(const buffer of workers)await assert.rejects(draw(wallClock?[buffer,wallClock]:[buffer]),/Replacement requires its bound worker clock/);
   if(wallClock)await assert.rejects(draw(workers),/Replacement requires its bound worker clock/);
   const frame=draw(bindings);frame.catch(()=>{});
@@ -137,9 +164,15 @@ for(const [afterRepair,loss,morphFinished] of [[false,'preparer first'],[false,'
   host.present();await frame;
   const witness=await f.authority.checkHeldDraw(30,hold,route),pick=captureNativeRoutePickFrame(host.inspect());
   assert.equal(witness.members[0].relativeTime,0);
-  assert(stop24ProjectionMatches(witness.members[1],proof));
   assert.equal(pick.getActionElapsed(action.reference),0);
-  assert.equal(pick.getStoppedBody(ref.selector,ref.epoch).z,Math.fround(worker.z));
+  if(farmAcquired){
+   const age=floorFloat32(cut.elapsed-ref.worldBoundary.effectiveTime);
+   assert.equal(witness.members[1].relativeTime,age);
+   assert.equal(pick.getFarmArrivalElapsed(ref),age);
+  }else{
+   assert(stop24ProjectionMatches(witness.members[1],proof));
+   assert.equal(pick.getStoppedBody(ref.selector,ref.epoch).z,Math.fround(worker.z));
+  }
   if(morphFinished){
    assert.equal(witness.wallRepairSample,undefined);
    assert(recoveredWallRepairSampleMatches(undefined,source.repairedWall));
@@ -156,8 +189,8 @@ for(const [afterRepair,loss,morphFinished] of [[false,'preparer first'],[false,'
   }
   unchanged();
   const firstReplacementPreparation=f.records.length;
-  const stoppedGroup=client.device.createBindGroup({entries:[{binding:0,resource:{buffer:stoppedBody}}]});
-  await f.attachRecoveredResources(replacement,{stoppedFarmGroups:[{selector:ref.selector,group:stoppedGroup}]});attached=true;
+  const stoppedFarmGroups=farmAcquired?[]:[{selector:ref.selector,group:client.device.createBindGroup({entries:[{binding:0,resource:{buffer:farmClock}}]})}];
+  await f.attachRecoveredResources(replacement,{stoppedFarmGroups});attached=true;
   assert(f.authority.resumeNativeIntentProduction(hold));
   await untilProduction(f,()=>acquired(f,'barrier-addition').length===1);
   const farmSuccessor=()=>acquired(f,'farm-arrival').find(row=>row.resources.nativeFarmArrival.sourceHeld);
@@ -165,11 +198,12 @@ for(const [afterRepair,loss,morphFinished] of [[false,'preparer first'],[false,'
    row.committed&&row.resources.nativeInitialIdleBody.bodyId===action.reference.request.bodyId);
   await advanceUntil(f,()=>farmSuccessor()&&repairSuccessor());
   const result=f.snapshot(),addition=acquired(f,'barrier-addition')[0],continuation=farmSuccessor();
-  assert((afterRepair?continuation:addition).resources.worldBoundary.ticket>abandoned.resources.worldBoundary.ticket);
+  assert((farmAcquired?repairSuccessor():afterRepair?continuation:addition).resources.worldBoundary.ticket>abandoned.resources.worldBoundary.ticket);
   assert.equal(abandoned.committed,false);
   assert.equal(acquired(f,'farm-arrival-stop').length,1);
-  assert.equal(continuation.resources.nativeFarmArrival.bodyId,proof.held.bodyId);
-  assert.deepEqual(continuation.resources.nativeFarmArrival.sourceHeld.pose,proof.held.pose);
+  assert.equal(continuation.resources.nativeFarmArrival.bodyId,ref.bodyId);
+  assert.deepEqual(continuation.resources.nativeFarmArrival.sourceHeld.pose,(farmAcquired?ref.sourceHeld:proof.held).pose);
+  assert.equal(acquired(f,'farm-arrival').length,2);
   assert.equal(result.structures.find(row=>row.id===wall.id).hp,wall.maxHp);
   assert.deepEqual(result.events.filter(row=>row.type==='RepairApplied').map(row=>row.targetId),[wall.id]);
   assert.deepEqual(result.ledger.entries,{...cut.ledger.entries,[payment]:rational(-wall.cost)});

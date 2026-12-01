@@ -19,6 +19,10 @@ export function sameNativeWorldBoundary(a,b){
  if(a===null||b===null)return a===b;
  return a!==undefined&&b!==undefined&&keys.every(key=>a[key]===b[key]);
 }
+export function nativeWorldBoundaryCovers(world,source){
+ return !!world&&!!source&&world.authorityEpoch===source.authorityEpoch&&world.nativeSession===source.nativeSession&&
+   (sameNativeWorldBoundary(world,source)||world.ticket>source.ticket&&world.effectiveTime>=source.effectiveTime);
+}
 
 // Parse source commit identities once; consumer admission is checked below.
 function readNativeWorldResources(publication,previous){

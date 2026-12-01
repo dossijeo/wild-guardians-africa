@@ -10,7 +10,7 @@ import {copyNativeHomeArrivalAttestation} from './native-home-arrival.js';
 import {copyRecoveredGuardianFall} from './native-guardian-fall-recovery.js';
 import {copyAnimalWaveWaiting,copyNativeAnimalCropAttestation,copyPendingAnimalCrop,sameNativeAnimalCropReference} from './native-animal-crop-resource.js';
 import {copyNativeRoutePresentation,NATIVE_ROUTE_PRESENTATION_FIELDS,NATIVE_ROUTE_PRESENTATION_WIDTH} from './native-route-presentation.js';
-import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
+import {copyNativeWorldBoundary,nativeWorldBoundaryCovers,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {centerSource,verifiesCenter} from './native-center-ruin-source.js';
 import {copyNativeGateMotionResources} from './native-gate-motion-resources.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
@@ -353,9 +353,16 @@ export function nativeIdleCycleRecoveryPhaseMatches(phase,proof){
    sameNativeWorldBoundary(phase.worldBoundary,ref.worldBoundary);
 }
 
-export function nativeRecoveryCovers(world,source){
- return !!world&&!!source&&world.authorityEpoch===source.authorityEpoch&&world.nativeSession===source.nativeSession&&
-   (sameNativeWorldBoundary(world,source)||world.ticket>source.ticket&&world.effectiveTime>=source.effectiveTime);
+const nativeRecoveryCovers=nativeWorldBoundaryCovers;
+export {nativeRecoveryCovers};
+
+export function recoveredRepairFarmMember(repair,kind,proof){
+ const held=kind===24?proof.held:kind===23?proof.reference.sourceHeld:null;
+ const barrier=repair.barrier.reference;
+ if(!held||held.suspendedAt>barrier.worldBoundary.effectiveTime)return false;
+ if(kind===24)return held.executedThrough===repair.at&&proof.revokedSequence<=barrier.sourceControlSequence;
+ return held.sourceSequence<barrier.sourceControlSequence&&
+   nativeWorldBoundaryCovers(proof.reference.worldBoundary,barrier.worldBoundary);
 }
 
 export function matchesNativeOrdinaryRefugeContinuation(world,refuge,proof){
@@ -682,7 +689,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  let idleCyclePhases=[];
  if(ordinaryWorkers){
    if(members.some(({kind,proof})=>kind===24&&!proof.held))throw Error('Grouped Stop24 requires a held Farm arrival');
-   if(repairedWall&&(!members.some(({kind,proof})=>kind===24&&proof.held.executedThrough===repairedWall.at)||
+   if(repairedWall&&(!members.some(({kind,proof})=>recoveredRepairFarmMember(repairedWall,kind,proof))||
      !members.some(({kind,proof})=>kind===15&&proof.reference.request.actionKind==='repair'&&
        'structure-'+proof.reference.request.targetId===repairedWall.reference.entityId&&
        proof.reference.endTime<=repairedWall.reference.at&&proof.actionSequence<=repairedWall.barrier.reference.sourceControlSequence)))
@@ -702,6 +709,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
      throw Error('Single Idle recovery needs its acquired world cut');
  }
  const refs=members.map(member=>member.proof.reference);
+ const wallOwnsCut=!!repairedWall&&sameNativeWorldBoundary(world,repairedWall.barrier.reference.worldBoundary);
  const strike=!ordinaryWorkers&&members[1].kind===27;
  const retreat=!ordinaryWorkers&&refs[1].purpose==='retreat';
  // Each moving member must own distinct motors at its own acquired boundary.
@@ -719,7 +727,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
     new Set(refs.map((ref,i)=>members[i].kind===15?ref.request.bodyId:ref.bodyId)).size!==members.length||
     new Set(members.map(({proof})=>nativeRecoverySequence(proof))).size!==members.length||
     !members.every(({proof})=>nativeRecoveryCovers(world,proof.reference.worldBoundary))||
-    !refuge&&members.filter(({proof})=>sameNativeWorldBoundary(world,proof.reference.worldBoundary)).length!==Number(!repairedWall)||
+    !refuge&&members.filter(({proof})=>sameNativeWorldBoundary(world,proof.reference.worldBoundary)).length!==Number(!wallOwnsCut)||
     repairedWall&&!ordinaryWorkers)
    throw Error(members.length===2?'Mixed recovery requires two current assignments at one world cut':
      'Recovery requires distinct current assignments at one world cut');

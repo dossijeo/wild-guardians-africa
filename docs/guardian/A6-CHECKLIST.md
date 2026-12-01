@@ -2011,9 +2011,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   [Recibo](performance/native-desert-stopped-farm-repair-terminal-loss-20261201.json).
   Con la pared ya adquirida y el corredor nuevo de Farm pendiente, NVIDIA
   presentó los dos cuerpos y la edad de la animación de la pared. El corredor
-  se adquirió con un nuevo ticket sobre el mismo cuerpo. Queda el corte tras
-  adquirir ese corredor mientras la pared sigue animándose.
+  se adquirió con un nuevo ticket sobre el mismo cuerpo.
   [Recibo](performance/native-desert-farm-after-repair-terminal-loss-20261201.json).
+  Con el corredor nuevo ya adquirido e Idle20 del reparador pendiente, NVIDIA
+  conservó el ticket de Farm y la animación de la pared en el primer cuadro del
+  sustituto. Idle20 se readmitió en el mismo cuerpo tras el picking. Queda el
+  corte posterior a Idle20 con la pared todavía animándose.
+  [Recibo](performance/native-desert-farm-acquired-repair-terminal-loss-20261201.json).
   En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,

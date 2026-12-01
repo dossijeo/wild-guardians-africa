@@ -304,7 +304,13 @@ En el siguiente corte de Desierto, el polígono ya se había instalado y la pare
 
 En Edge con NVIDIA Turing, el cuadro 1 del sustituto presentó los dos cuerpos y la curva de la pared a los 11,55 s, con una edad de 0,05 s desde el origen. Picking reconoció a ambos trabajadores antes de reanudar. Se conservó el ticket 16 de la pared y se canceló el 17 de la continuación. Farm adquirió el ticket 23 sobre el cuerpo 2, desde la pose retenida. El obstáculo y el único cobro de 10 monedas se conservaron y Draw drenó. Pasaron 405 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. [Recibo](performance/native-desert-farm-after-repair-terminal-loss-20261201.json).
 
-A6-07 sigue abierto. Después del GO de la continuación de Farm, un control de CPU todavía logra acreditar el envío del sustituto mientras la pared sigue animándose aunque falte su reloj. En ese corte el preparador ya espera el Idle20 del reparador.
+## Reemplazo tras admitir el nuevo corredor de Farm
+
+La recuperación conserva la frontera del Farm23 adquirido y el reloj de la pared que empezó con el ticket anterior. La autoridad coteja el Stop24 del mismo cuerpo que dio origen al nuevo corredor, su relación con la retirada de la ruta original y la reparación ya pagada. Ambos fences exigen el reloj de la pared mientras dure su animación. Los dos órdenes de retirada rechazan también un cuadro sin alguno de los trabajadores o con una muestra anterior a la frontera adquirida.
+
+En Edge con NVIDIA Turing, la pérdida a los 11,50 s dejó pendiente Idle20. El primer cuadro del sustituto conservó Farm23 en el cuerpo 2 con el ticket 18 y edad de 0,05 s, y presentó la pared del ticket 16 a los 0,25 s de su animación. Picking reconoció a ambos trabajadores antes de reanudar. Idle20 adquirió el ticket 21 en el cuerpo 1. Se mantuvieron el obstáculo y el único cobro de 10 monedas, y Draw drenó. Pasaron 407 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. [Recibo](performance/native-desert-farm-acquired-repair-terminal-loss-20261201.json).
+
+A6-07 sigue abierto para la pérdida posterior a la adquisición de Idle20 con la pared aún animándose. El control de CPU de ese corte identifica la procedencia de la reparación en Idle20 y reproduce la omisión de su reloj en el fence.
 
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 

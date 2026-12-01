@@ -1,6 +1,6 @@
 import {WALL_REPAIR_DURATION} from '../simulation/structure-presentation.js';
 import {copyNativeBarrierAdditionAttestation} from './native-barrier-addition.js';
-import {sameNativeWorldBoundary} from './native-world-boundary.js';
+import {nativeWorldBoundaryCovers} from './native-world-boundary.js';
 import {floorFloat32} from '../float32-time.js';
 import {spatialStructureBarriers} from './wild-engine/spatial-wall-bridge.js';
 export function copyRestoredWallRepairReference(value){
@@ -24,9 +24,10 @@ export function copyRestoredWallRepairClock(binding){
 
 export function copyRecoveredWallRepair(value,world){
  const barrier=copyNativeBarrierAdditionAttestation(value?.barrier),reference=copyRestoredWallRepairReference(value?.reference),at=value?.at;
+ const origin=barrier.reference.worldBoundary;
  if(value.version!==1||barrier.reference.version!==1||barrier.reference.additions.length!==1||
-    barrier.reference.additions[0].entityId!==reference.entityId||!sameNativeWorldBoundary(world,barrier.reference.worldBoundary)||
-    reference.from!==0||reference.at!==world.effectiveTime||!Number.isFinite(at)||at<reference.at)
+    barrier.reference.additions[0].entityId!==reference.entityId||!nativeWorldBoundaryCovers(world,origin)||
+    reference.from!==0||reference.at!==origin.effectiveTime||!Number.isFinite(at)||at<world.effectiveTime)
   throw Error('Recovered wall differs from its acquired Repair boundary');
  return Object.freeze({version:1,at,barrier,reference});
 }

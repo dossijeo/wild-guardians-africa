@@ -1,0 +1,239 @@
+{
+  "baseline": "741228bd40230a83a1cbb1448b3240475e93eb27",
+  "scope": "One repairer and one affected civil Farm arrival in Desert. The kind2 and the Farm continuation have both been drawn. The harness retains Idle20 before READY and explicitly destroys Draw while the wall repair morph is still active.",
+  "deterministic": {
+    "bothRetirementOrders": true,
+    "bothWorkersRequired": true,
+    "unsubmittedReplacementRejected": true,
+    "forgedEarlierSampleRejected": true,
+    "wallClockRequiredAtBothFences": true,
+    "baselineMissingWallClockAccepted": true,
+    "baselineReceiptSha256": "a2c33a5f4bbe4618b1d344e8da1c513e0a3f4c2b987524b30129d99cd46b9205",
+    "baselineTapSha256": "a9d0afdfb454d356234d91b3899b7a29d7ef922204edde2ab905ca818de0bb0b"
+  },
+  "nvidia": {
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "wall": "structure-749",
+    "abandonedIdle20": {
+      "ticket": 19,
+      "at": 11.449999999999969,
+      "minPublication": 88
+    },
+    "retiredFloor": 92,
+    "heldAt": 11.499999999999968,
+    "firstReplacementFrame": 1,
+    "repairer": {
+      "ticket": 10,
+      "bodyId": 1,
+      "actor": "worker-900011",
+      "age": 0,
+      "sampledFrame": 1
+    },
+    "farm": {
+      "ticket": 18,
+      "bodyId": 2,
+      "actor": "worker-900012",
+      "origin": 11.449999999999969,
+      "age": 0.04999999701976776,
+      "continuedFromStop": {
+        "kind": "native-farm-arrival-held-source",
+        "version": 1,
+        "sourceSequence": 6,
+        "resumeHandle": {
+          "authorityEpoch": "ecd281e0-70fa-4e54-ba69-3bf471520b59/1",
+          "session": 1,
+          "slot": 0,
+          "generation": 3
+        },
+        "suspendedAt": 11.149999999999975,
+        "pose": {
+          "x": -14,
+          "z": 10.558000000000026,
+          "yaw": 3.141592653589793,
+          "radius": 0.28,
+          "runPhase": 23.25,
+          "walkPhase": 8.849999999999964,
+          "carryPhase": 9.5,
+          "runRemaining": 40
+        }
+      },
+      "afterActivation": {
+        "frame": 5,
+        "age": 0.04999999701976776,
+        "ticket": 18
+      }
+    },
+    "wallRestored": {
+      "nativeId": 115,
+      "ticket": 16,
+      "origin": 11.249999999999973,
+      "heldAt": 11.499999999999968,
+      "age": 0.2499999850988388,
+      "obstacleCount": 115,
+      "priorFrame": 91
+    },
+    "repair": {
+      "id": "event-29210",
+      "type": "RepairApplied",
+      "workerId": "worker-900011",
+      "targetId": "structure-749",
+      "repair": {
+        "taskId": "task-1000000",
+        "paymentId": "repair:task-1000000",
+        "paidCoins": 10,
+        "previousHp": 0,
+        "previousStatus": "ruined",
+        "restoredHp": 100,
+        "maxHp": 100
+      },
+      "presentation": {
+        "elapsed": 11.249999999999973,
+        "x": -12.553333282470703,
+        "z": 8.199999809265137,
+        "yaw": -1.5707965799827845,
+        "structure": {
+          "x": -14,
+          "z": 8.2
+        }
+      },
+      "simulationTime": 11.249999999999973
+    },
+    "wallHp": 100,
+    "balance": {
+      "n": "99990",
+      "d": "1"
+    },
+    "idleTicket": 21,
+    "drainCount": 2,
+    "pageErrors": [],
+    "httpErrors": [],
+    "consoleDiagnostics": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+      }
+    ]
+  },
+  "nextCut": {
+    "cut": {
+      "elapsed": 10.93999999999998,
+      "workers": [
+        [
+          "worker-900011",
+          "native-idle"
+        ],
+        [
+          "worker-900012",
+          "native-farm-arrival"
+        ]
+      ],
+      "wall": {
+        "from": 0,
+        "to": 1,
+        "at": 10.839999999999982
+      },
+      "barrierTicket": 15,
+      "pendingTicket": 20
+    },
+    "route": {
+      "version": 2,
+      "members": [
+        {
+          "kind": 23,
+          "actorId": 900012
+        },
+        {
+          "kind": 20,
+          "actorId": 900011
+        }
+      ]
+    },
+    "idleProvenance": {
+      "bodyId": 1,
+      "hasWallRepairSource": true,
+      "actionSequence": 9,
+      "targetId": 749
+    },
+    "submitted": {
+      "world": {
+        "version": 1,
+        "authorityEpoch": "72aa41c5-5afe-4856-bce6-5e4fc6bba465/1",
+        "nativeSession": 1,
+        "ticket": 19,
+        "effectiveTime": 10.91999999999998
+      },
+      "frame": 1,
+      "boundClocks": [
+        [
+          "nativeInitialIdleBody"
+        ],
+        [
+          "nativeFarmArrival"
+        ]
+      ],
+      "missingWallClockAccepted": true
+    },
+    "faults": [],
+    "sha256": "5a2810254e14ddb24574143698ea8e50c6e38068367d727f8a71bc5833a63304",
+    "privatePrototype": {
+      "world": {
+        "version": 1,
+        "authorityEpoch": "86990a7b-8e26-4e9e-942d-8997599055ad/1",
+        "nativeSession": 1,
+        "ticket": 19,
+        "effectiveTime": 10.91999999999998
+      },
+      "frame": 2,
+      "boundClocks": [
+        [
+          "nativeInitialIdleBody"
+        ],
+        [
+          "nativeFarmArrival"
+        ],
+        [
+          "nativeRestoredWallRepair"
+        ]
+      ],
+      "missingWallClockRejected": true,
+      "wallAge": 0.09999999403953552,
+      "sha256": "87f15a53aa873091702d2a477599b6602f6ec043ba082c409bdf24db3d83e18d"
+    }
+  },
+  "regression": {
+    "passed": 407,
+    "failed": 0,
+    "skipped": 0,
+    "sha256": "2fc1f8e3ca6df9350b0cea61e4089e969dd2d78545d396e1eaf1b3f011e08f71"
+  },
+  "productionBuild": {
+    "modules": 760,
+    "seconds": 82,
+    "sha256": "b182c0f7544fd40b61fb86cadbe71d8e8286def4003f7939b3985713c80ba87a"
+  },
+  "evidence": {
+    "raw": "native-desert-farm-acquired-repair-terminal-loss-20261201-r3-extended.json",
+    "rawSha256": "f0c7c58835e5a02d45aa0054a99f0c66b665e7d67cf48ff6c9c13136dc493f7a",
+    "harnessSha256": "28be354ffa7ebc10b1ac3b129d2a91d43032fea0a48a6a54e94e9cfa237f9201",
+    "archiveSha256": "45a2c560db92a111ac4b0133041f40457c07b4caa70f6aca6f473a853cb8cfa8",
+    "startupAttempt": {
+      "failure": "Initial Idle20 timed out before reaching Repair",
+      "sha256": "5851c2370411cda6b7d7d34d5e3b168ef9537d4c9a46e3fe5e931b09bf1672c3"
+    },
+    "preparedVersusAcquiredAttempt": {
+      "result": "Replacement submitted. The initial QA assertion compared the old prepared Farm reference directly with the retained acquired reference.",
+      "sha256": "e56ecd72c1a977e28d58fd0146b882863fb837064789eae2da7c3841c1201448"
+    }
+  }
+}

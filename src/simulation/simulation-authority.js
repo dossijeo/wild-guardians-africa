@@ -10,18 +10,18 @@ import {nativeTaskActionActor,nativeTaskActionRemainingDuration} from '../world/
 import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeCenterApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeCenterApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairFarmMember,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
 import {sameNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
 import {nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
-import {sameNativeWorldBoundary} from '../world/native-world-boundary.js';
+import {nativeWorldBoundaryCovers,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {spatialStructureBarriers} from '../world/wild-engine/spatial-wall-bridge.js';
 import {spatialShieldFootprint} from '../world/wild-engine/spatial-shield-mirror.js';
 import {sortSpatialPolygonOwners} from '../world/wild-engine/spatial-polygon-owners.js';
 import {copyNativeVillageFoundation} from '../world/native-village-foundation.js';
 import {sameNativeShieldWorld} from '../world/native-shield-world.js';
 import {sameNativeFarmArrivalRouteAttestation} from '../world/native-farm-arrival-route.js';
-import {copyRecoveredWallRepair,recoveredWallRepairProjectionMatches,recoveredWallRepairSampleMatches,restoredWallRepairReference} from '../world/restored-wall-repair-reference.js';
+import {copyRecoveredWallRepair,recoveredWallRepairDeclaration,recoveredWallRepairProjectionMatches,recoveredWallRepairSampleMatches,restoredWallRepairReference} from '../world/restored-wall-repair-reference.js';
 import {BALANCE} from './balance.js';
 import {centerFootprint} from '../world/centers.js';
 import {gateScale,nativeGateModelId,validGateOpening} from '../world/gate-passages.js';
@@ -2075,16 +2075,19 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const members=executions.map(({actorId},i)=>({kind:kinds[i],actorId}));
     const proofs=members.map(({kind},i)=>({kind,proof:executions[i].binding}));
     const world=planner.nativeWorldResourceBoundary();
-    const repairedWall=kinds.includes(24)&&acquiredRepairRecovery(world,executions);
+    const repairedWall=kinds.some(kind=>kind===23||kind===24)&&acquiredRepairRecovery(world,executions,proofs);
     try{copyNativeRecoveryGroup({version:2,members:proofs,refuge:refuge??undefined,
       ...(repairedWall?{repairedWall}:{})},world,{awaitingIdleCyclePhase:true});}
     catch{return null;}
     return {members,executions,...(refuge?{refuge}:{}),...(repairedWall?{repairedWall}:{})};
   }
   const ordinaryRecoveryOrder=kind=>kind===24?2:Number([20,21,22].includes(kind));
-  function acquiredRepairRecovery(world,executions){
+  function acquiredRepairRecovery(world,executions,proofs){
     const owner=acquiredRuinedWallRepair;
-    if(!owner||!sameNativeWorldBoundary(world,owner.barrier.reference.worldBoundary))return null;
+    if(!owner||!nativeWorldBoundaryCovers(world,owner.barrier.reference.worldBoundary))return null;
+    const repaired=copyRecoveredWallRepair({...owner,at:game.elapsed},world);
+    if(!sameNativeWorldBoundary(world,owner.barrier.reference.worldBoundary)&&!recoveredWallRepairDeclaration(repaired)||
+       !proofs.some(({kind,proof})=>recoveredRepairFarmMember(repaired,kind,proof)))return null;
     const {entityId,at}=owner.reference,wall=game.structures.find(item=>item.id===entityId);
     const action=executions.find(item=>item.kind==='native-task-action-execution'&&item.completed&&item.binding.actionSequence===owner.actionSequence);
     const paymentId='repair:'+owner.taskId,paid=game.ledger.entries[paymentId];
@@ -2093,7 +2096,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const ids=session.wallBarrierIds(entityId);
     if(!action||!event||!paid||Number(paid.n)/Number(paid.d)!==-event.repair.paidCoins||
        ids.length!==1||ids[0]!==owner.barrier.nativeIds[0]||!recoveredWallRepairProjectionMatches(wall,owner))return null;
-    return copyRecoveredWallRepair({...owner,at:game.elapsed},world);
+    return repaired;
   }
   function recoverableOrdinaryCivilSuccessorSource(actorId,kind){
     if(kind==='farm-arrival-continuation'){
