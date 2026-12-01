@@ -2081,10 +2081,16 @@ export function advanceReal(s,seconds,nav,options={}) {
   const {nightFastForward=true,onTick=null,onClockSegment=null,expireShield=null,prepareCenterRuin=null}=options;
   if(onClockSegment!==null&&typeof onClockSegment!=='function')throw TypeError('Invalid simulation clock observer');
   let left=seconds;
+  const finishCarryRaid=()=>{
+    const pending=options.finishCarryRaid?.();
+    return pending?.then(()=>left>1e-9?advanceReal(s,left,nav,options):undefined);
+  };
   while(left>1e-9 && !s.pauses.length&&!s.result) {
     const retirement=options.settleHomeBeforeCenterSuccessor?.();
     if(retirement)return retirement.then(()=>advanceReal(s,left,nav,options));
-      prepareClockEvents(s,nav);
+    prepareClockEvents(s,nav);
+    const spawnCut=finishCarryRaid();
+    if(spawnCut)return spawnCut;
     const speed=nightFastForward&&s.time>=300&&!s.raid?5:1;
     const untilBoundary=Math.min(...clockBoundaries(s).filter(t=>t>s.time+1e-9).map(t=>(t-s.time)/speed));
     const remainingBeforeSubstep=left,real=Math.min(left,.02,untilBoundary);left-=real;
@@ -2102,7 +2108,7 @@ export function advanceReal(s,seconds,nav,options={}) {
           if(span>prefix)tick(s,span-prefix,nav,{clockRate:speed});
           if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
           if(onTick)onTick();
-          if(left>1e-9)return advanceReal(s,left,nav,options);
+          return finishCarryRaid()??(left>1e-9?advanceReal(s,left,nav,options):undefined);
         });
       }
     }
@@ -2117,7 +2123,7 @@ export function advanceReal(s,seconds,nav,options={}) {
       if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
       if(onTick)onTick();
       if(retired)return {remainingSeconds:left};
-      if(left>1e-9)return advanceReal(s,left,nav,options);
+      return finishCarryRaid()??(left>1e-9?advanceReal(s,left,nav,options):undefined);
     });
     if(prepareCenterRuin){
       const span=real*speed,center=s.structures.find(item=>item.kind==='center'&&item.status==='collapsing'&&item.collapseRemaining-span<=1e-9);
@@ -2127,12 +2133,14 @@ export function advanceReal(s,seconds,nav,options={}) {
         if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
         if(onTick)onTick();
         if(prelude)return {centerMotionPublication:prelude,remainingSeconds:left>1e-9?left:0};
-        if(left>1e-9)return advanceReal(s,left,nav,options);
+        return finishCarryRaid()??(left>1e-9?advanceReal(s,left,nav,options):undefined);
       });
     }
     tick(s,real*speed,nav,{clockRate:speed});
     if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
     if(onTick)onTick();
+    const stopCut=finishCarryRaid();
+    if(stopCut)return stopCut;
   }
 }
 export function clockLabel(s) {

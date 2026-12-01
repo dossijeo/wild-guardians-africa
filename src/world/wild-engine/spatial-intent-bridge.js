@@ -5896,7 +5896,7 @@ function structureCondition(structure){
 // deliver committed deltas at action boundaries; ordinary movement never
 // invokes the native planner. A pending physical result gets one bounded
 // recovery retry in case a dynamic obstruction produced no reliable event.
-export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,retrySeconds=8,authorityEpoch,onNativeWorldResources=null,onNativeAnimalDeparted=null,onNativeRefugeReturn=null,repairFlightTicket=()=>0}={}){
+export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carryRaidFlight=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,retrySeconds=8,authorityEpoch,onNativeWorldResources=null,onNativeAnimalDeparted=null,onNativeRefugeReturn=null,repairFlightTicket=()=>0}={}){
   if(!Number.isFinite(retrySeconds)||retrySeconds<=0)
     throw RangeError('retrySeconds must be positive');
   const bridge=createSpatialIntentBridge(session,{qualifyFarmFlee,nativeWorkerLifecycle,qualifyRaidEncounter,authorityEpoch,onNativeWorldResources});
@@ -7092,6 +7092,28 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
        raid.animals.length!==1||animal.species!=='warthog'||state.workers.length!==1)return;
     const worker=state.workers[0];
     if(worker.status!=='fleeing'||worker.taskId||worker.crateId||worker.incapacitated||worker.recovery||worker.fallRemaining||worker.raidReturn)return;
+    const delivery=carryRaidFlight&&state.biome==='desierto'&&worker.nativeDelivery&&nativeCenterAttackCohort(state,worker)?
+      bridge.nativeDeliveryExecution(worker.id):null;
+    if(delivery){
+      const crateId='crate-'+delivery.crateId,crate=state.crates.find(item=>item.id===crateId),
+        drop=pendingWorldEvents.findLastIndex(item=>item.type==='CrateDropped'&&item.targetId===crateId&&
+          item.simulationTime===state.elapsed&&item.presentation?.x===delivery.x&&item.presentation?.z===delivery.z);
+      if(delivery.arrived||delivery.executedThrough!==state.elapsed||worker.nativeDelivery.crateId!==crateId||
+         delivery.centerId!==numericId(worker.centerId)||drop<0||!crate||crate.carrierId||crate.delivered||
+         crate.x!==delivery.x||crate.z!==delivery.z||worker.heading!==delivery.yaw||
+         !['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>worker[key]===delivery[key]))return;
+      // Game has dropped the crate. Its native fact waits for Home to claim
+      // the stopped body while the same cargo is still dormant in WASM.
+      const [crateDrop]=pendingWorldEvents.splice(drop,1);
+      const carryFlight={crateId:delivery.crateId,raidSpawnSequence:numericId(event.id)};
+      raidFlightStop={raid,worker,carryFlight,crateDrop,spawn:event,binding:delivery.binding,marker:'pending-carry-flight-stop'};
+      delete worker.nativeDelivery;
+      delete worker.deliveryApproach;
+      worker.nativeRouteAdmission=raidFlightStop.marker;
+      worker.destinationId=null;
+      pendingNativeChanges=true;
+      return;
+    }
     const releasedTask=(source,status)=>pendingTaskEvents.find(row=>row.releasedWorker?.id===worker.id&&row.releasedWorker.status===status&&
       numericId(row.entity.id)===source.taskId&&numericId(row.entity.targetId)===source.targetId&&row.entity.centerId===worker.centerId);
     const action=state.biome==='desierto'?bridge.nativeTaskActionExecution(worker.id):null;
@@ -7181,6 +7203,13 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
     if(!pending||pending.raid!==state?.raid||pending.worker.id!==actorId||
        !state.workers.includes(pending.worker)||pending.worker.status!=='fleeing'||
        pending.worker.nativeRouteAdmission!==pending.marker)return null;
+    if(pending.carryFlight){
+      const execution=bridge.nativeDeliveryExecution(actorId);
+      if(!execution||execution.arrived||execution.executedThrough!==pending.spawn.simulationTime||
+         state.elapsed!==execution.executedThrough||execution.crateId!==pending.carryFlight.crateId||
+         JSON.stringify(execution.binding)!==JSON.stringify(pending.binding))return null;
+      return {actorId,spawn:pending.spawn,carryFlight:pending.carryFlight};
+    }
     if(pending.task){
       const actual=bridge.nativeTaskStartBinding(actorId),execution=bridge.nativeTaskExecution(actorId);
       if(!actual||!execution||JSON.stringify(actual)!==JSON.stringify(pending.binding))return null;
@@ -7195,6 +7224,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
   async function stopForRaidFlight(options){
     const pending=raidFlightStop;
     if(!nativeRaidFlightStopRequest(options.actorId))return {status:'stale'};
+    if(pending.carryFlight)return stopCarryForRaidFlight(pending,options);
     if(pending.task)return stopTaskForRaidFlight(pending,options);
     const stop=pending.stroll?bridge.stopNativeIdleStrollAfterGpuQuiescence:bridge.stopNativeFarmArrivalAfterGpuQuiescence;
     const strollEnd=()=>pending.stroll&&bridge.nativeIdleStrollExecution(options.actorId);
@@ -7227,6 +7257,32 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
       }
     }
     return result;
+  }
+  async function stopCarryForRaidFlight(pending,options){
+    const state=observedTaskState,{worker,carryFlight,crateDrop}=pending;
+    const current=()=>raidFlightStop===pending&&!!nativeRaidFlightStopRequest(worker.id);
+    const village=state.villages.find(value=>value.id===worker.villageId),goal=village?.entry??village;
+    if(!current()||!goal)return {status:'stale'};
+    const result=await bridge.stopNativeCarryFlightAfterGpuQuiescence({...options,carryFlight,sourceStillCurrent:current});
+    if(result.status!=='committed')return result;
+    if(raidFlightStop!==pending||observedTaskState!==state||state.raid!==pending.raid||
+       !state.workers.includes(worker)||worker.nativeRouteAdmission!==pending.marker)
+      throw Error('Native Carry stop lost the raid and its held Game worker');
+    const home=bridge.requestNativeCarryFlightHomeFromStop(result.nativeTaskRouteStopBinding,
+      {villageId:numericId(village.id),x:goal.x,z:goal.z});
+    const {x,z,yaw,runPhase,walkPhase,carryPhase,runRemaining}=home.pose;
+    Object.assign(worker,{x,z,heading:yaw,runPhase,walkPhase,carryPhase,runRemaining,running:false,gateWaiting:false,
+      nativeRouteAdmission:'pending-raid-flight-resources'});
+    projectedPositions.set(numericId(worker.id),[x,z]);
+    raidFlightStop=null;
+    pendingNativeChanges=true;
+    pendingWorldEvents.unshift(crateDrop);
+    flushWorldEvents();
+    const clock=bridge.nativeCausalClock();
+    const receipt=bridge.commitNativeCausalClock({rate:clock.rate,paused:clock.paused});
+    if(!['committed','unchanged'].includes(receipt.status)||receipt.clock.intentSequence<home.requestSequence)
+      throw Error('Native Carry flight request lacks its causal clock');
+    return {...result,home};
   }
   async function stopTaskForRaidFlight(pending,options){
     const execution=()=>bridge.nativeTaskExecution(options.actorId);
@@ -7274,6 +7330,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
       if(qualifyFarmFlee&&event.type==='RaidSpawned')observeRaidEvacuation(state,event);
       if(raidFlightStop&&raidFlightStop.raid!==state.raid){
         if(raidFlightStop.task)pendingTaskEvents.unshift(...raidFlightStop.task.deltas);
+        if(raidFlightStop.crateDrop)pendingWorldEvents.unshift(raidFlightStop.crateDrop);
         delete raidFlightStop.worker[raidFlightStop.sample];
         if(raidFlightStop.worker.nativeRouteAdmission===raidFlightStop.marker)delete raidFlightStop.worker.nativeRouteAdmission;
         raidFlightStop=null;

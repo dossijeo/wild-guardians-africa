@@ -18,7 +18,8 @@ import {copyNativeTaskConsequenceProposal,nativeDeliveryProjectionMatches} from 
 import {nativeTaskSettlementProjectionMatches} from '../src/world/native-task-settlement.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
-import {serialize} from '../src/persistence/snapshots.js';
+import {deserialize,serialize} from '../src/persistence/snapshots.js';
+import {WILD_ENGINE_WORLD_VERSION} from '../src/world/wild-engine/world-version.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {nativeIdleCycleGameFixture} from './helpers/native-idle-cycle-game.js';
 import {nativeWorkerGraphicsFixture} from './helpers/native-task-consequence-graphics.js';
@@ -267,6 +268,108 @@ function gatedHarvest({gatesOnReturnOnly=false,withIdlePeer=false}={}){
  const chunkKeys=[...Array.from({length:9},(_,i)=>[i%3-1,Math.floor(i/3)-1].join(',')),'2,-1','2,0','2,1'];
  return {state,worker,crop,chunkKeys};
 }
+
+test('a Desert raid stops gated Carry16 at spawn before completing the same advance',async t=>{
+ const {state,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:true});
+ state.wildEngineWorldVersion=WILD_ENGINE_WORLD_VERSION;
+ const original=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
+ let save;
+ try{
+  await untilProduction(original,()=>original.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
+  assert.equal(original.command({kind:'harvest',id:'carry-flight-harvest',targetId:crop.id}).value,true);
+  for(let i=0;i<400&&!save;i++){
+   const current=original.advance(.05);
+   await original.present();
+   if(current.workers[0].nativeRouteAdmission!=='native-delivery'||
+      !current.structures.some(row=>row.gate&&row.gateOpen>0&&row.gateOpen<1)||
+      !original.host.inspect().nativeRouteFrame?.bindings.some(row=>row.nativeConsequence&&row.relativeTime>0))continue;
+   original.command({kind:'setNavigationView',view:{bounds:[-36,-24,36,42],eye:{x:-14,z:36},target:{x:-14,z:13}}});
+   const disk=prepareWorkerCheckpoint(original.command({kind:'snapshot',nativeAuthorityCheckpoint:true}),
+    {slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+   assert.equal(disk.saved,true,disk.reason);
+   save=serialize(disk.state);
+  }
+  assert(save,'expected Carry with a moving gate');
+  assert.deepEqual(original.faults,[]);
+ }finally{await original.close();}
+ for(const {delay,mode} of [{delay:.2,mode:'moving gate'},{delay:.65,mode:'open gate'},{delay:.2,mode:'cancelled READY'}]){
+  await t.test(mode,async()=>{
+   const initial=deserialize(save);
+   // The remaining anchor would select the separate crop-attack cohort.
+   const anchor=initial.plants.find(plant=>plant.id==='plant-900098');
+   assert(anchor.alive);
+   anchor.alive=false;
+   initial.dayPlan={at:initial.time+delay,done:false,group:['warthog']};
+   let stop,accept,refuse;
+   const world=await nativeProductionAuthority(initial,{
+    ...savedNativeAuthorityOptions(save),nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true,
+    onReady(record){
+     if(record.kind!=='task-route-stop'||!record.resources.nativeStop.carryFlight)return;
+     stop=record;
+     return new Promise((resolve,reject)=>{accept=resolve;refuse=reject;});
+    }
+   });
+   try{
+    await untilProduction(world,()=>world.records.some(row=>row.kind==='task-consequence'&&row.committed));
+    for(let i=0;i<Math.floor((delay-.055)/.025);i++)await world.command({kind:'advance',seconds:.025,nightFastForward:false});
+    const start=world.snapshot().elapsed;
+    let completed=false;
+    const advance=Promise.resolve(world.command({kind:'advance',seconds:.05,steps:3,nightFastForward:false,captureClockSegments:true}));
+    advance.finally(()=>{completed=true;}).catch(()=>{});
+    await untilProduction(world,()=>!!stop||completed,{publish:false});
+    if(completed)await advance;
+    assert(stop&&!stop.committed);
+    assert.deepEqual(stop.resources.nativeStop.gates.map(gate=>gate.gateId),delay===.2?[1000001,1000000]:[1000000]);
+    assert.throws(()=>world.authority.execute({kind:'snapshot'}),/Native Carry raid owns this advance/);
+    if(mode==='cancelled READY'){
+     refuse(Error('cancelled Carry READY'));
+     await assert.rejects(advance,/cancelled Carry READY/);
+     assert(!stop.committed);
+     await assert.rejects(stop.packet.presented);
+     assert(!world.records.some(row=>row.kind==='home-route'));
+     assert.throws(()=>world.authority.execute({kind:'snapshot'}),/cancelled Carry READY/);
+     return;
+    }
+    accept();
+    await untilProduction(world,()=>completed,{publish:false});
+    const reply=await advance,snapshot=JSON.parse(reply.snapshot);
+    const [drop,spawn]=reply.events.filter(event=>['CrateDropped','RaidSpawned','CrateDelivered'].includes(event.type));
+    assert.deepEqual(reply.events.filter(event=>['CrateDropped','RaidSpawned','CrateDelivered'].includes(event.type)).map(event=>event.type),['CrateDropped','RaidSpawned']);
+    assert.equal(drop.simulationTime,spawn.simulationTime);
+    assert.equal(spawn.simulationTime,stop.resources.worldBoundary.effectiveTime);
+    assert.equal(reply.stepsExecuted,3);
+    assert.equal(reply.clockSegments.end,reply.elapsed);
+    assert(Math.abs(reply.clockSegments.segments.reduce((sum,segment)=>sum+segment.realDuration,0)-.15)<1e-9);
+    assert(Math.abs(reply.elapsed-start-.15)<1e-9);
+    assert.deepEqual(snapshot.ledger,initial.ledger);
+    assert.equal(snapshot.raid.animals[0].targetId,'structure-2');
+    assert.equal(snapshot.crates.find(crate=>crate.id===drop.targetId).delivered,false);
+    await world.present();
+    await stop.packet.presented;
+    assert(world.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeStopped?.kind==='native-task-route-stopped-body'));
+    for(let i=0;i<340&&!world.records.some(row=>row.kind==='home-arrival'&&row.committed);i++){
+     await world.present();
+     const next=await world.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+     for(const key of next.residency?.missing??[]){
+      const [cx,cz]=key.split(',').map(Number);
+      world.command({kind:'addChunk',cx,cz});
+     }
+    }
+    const home=world.records.find(row=>row.kind==='home-route'&&row.committed);
+    assert(home);
+    assert.equal(home.resources.sourceRequest.bodyId,stop.resources.nativeStop.routes[0].bodyId);
+    assert.equal(home.resources.sourceRequest.raidSpawnSequence,stop.resources.nativeStop.carryFlight.raidSpawnSequence);
+    assert(world.records.some(row=>row.kind==='home-arrival'&&row.committed));
+    const next=await world.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+    assert.equal(next.stepsExecuted,2);
+    const settled=JSON.parse(next.snapshot);
+    assert.equal(settled.workers[0].status,'home');
+    assert.deepEqual(settled.ledger,initial.ledger);
+    assert.deepEqual(world.faults,[]);
+   }finally{accept?.();await world.close();}
+  });
+ }
+});
 
 const gatedRecoveryCuts=[{kind:14},{kind:14,withIdlePeer:true},{kind:16},{kind:16,movingGate:true},{kind:16,movingGate:true,withIdlePeer:true}];
 for(const {kind,movingGate,withIdlePeer} of gatedRecoveryCuts)test(`terminal Draw recovery keeps both gate motors on the acquired ${kind===14?'Task14':'Carry16'} corridor${movingGate?' while the first gate opens':''}${withIdlePeer?' with an Idle21 peer':''}`,{timeout:45000},async t=>{

@@ -135,9 +135,21 @@
     "adoption": "The capture restores the Carry scene. The native commit adopts the unloaded worker and the prepared crate together. When the confirmed drop arrives, the crate roster retains the same root and the stopped worker remains pickable.",
     "negativeControls": ["A final projection with a shifted drop position is rejected", "Aborting a pending crate asset load releases its lease and leaves the carrier untouched"],
     "tests": ["tests/native-task-consequence-graphics.test.js", "tests/webgpu-crate-roster.test.js"],
-    "remaining": "The ordinary advance must schedule the stop at RaidSpawned and publish the exact drop before continuing the raid. The complete WorldSurface packet still needs physical acceptance."
+    "remaining": "The complete WorldSurface packet still needs physical acceptance."
   },
-  "acceptanceRemaining": "Coordinate the exact Carry16 retirement, dropped crate and affected gate resources with the existing publication boundary. Then verify one drop, no delivery credit, Home18 on the same actor and body, Home19, raid continuation and drain. Test both a moving and a settled gate with retained or cancelled READY before physical acceptance.",
+  "ordinaryCarryAdvance": {
+    "scope": "Production Game, WASM, authority and both ports. Draw submits a minimal pass on a deterministic GPU queue. The test restores a public Carry checkpoint from an authored two-gate harvest, removes the one surviving anchor crop to exercise the existing center-attack cohort, and schedules one daytime warthog.",
+    "rows": [
+      {"raidDelay": 0.2, "stopTime": 14.8, "affectedGates": [1000001, 1000000], "advanceEnds": 14.875, "homePublished": 21.875},
+      {"raidDelay": 0.65, "stopTime": 15.25, "affectedGates": [1000000], "advanceEnds": 15.325, "homePublished": 22.425}
+    ],
+    "hold": "One advance of three 50 ms steps retains Stop25 at the actual RaidSpawned time. The authority refuses a snapshot during that cut. After READY, it commits Stop25 then declares Home from the same body before flushing the native drop. The reply returns all three steps and exactly 150 ms of clock segments. Game still emits CrateDropped before RaidSpawned, both at the stop time.",
+    "home": "The submitted stop contains the held body. Both controls acquire Home18 on that body with the exact RaidSpawned identity, acquire Home19, and complete a further two steps. The crate remains undelivered and the ledger is unchanged.",
+    "negative": "Refusing READY aborts the packet. Its presentation promise rejects, no Home acquires and the failed advance cannot publish the partial state. On 235759818 the same regression reaches the unsupported native projection before any Stop25 preparation.",
+    "test": "node --test --test-name-pattern=\"a Desert raid stops gated Carry16\" tests/native-terminal-worker-task-recovery.test.js",
+    "animalProbe": {"file": ".cache/carry-flight-handoff/product/live-animal-probe.log", "sha256": "431ce24462c212404c58ff4fa659714556cd29feb977d2670173decbca158762", "routeStage": -7, "timingRejection": 3}
+  },
+  "acceptanceRemaining": "The animal selects structure-2 in these two cases, but its Route26 is not acquired. Reproduce the admission result, then verify the complete WorldSurface packet on physical WebGPU, including the first Draw with the loose crate, Home19, raid continuation and drain. Device-loss recovery during the retained Carry cut remains open.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
     "semanticControl": {"file": ".cache/carry-raid-opening-drop-only.json", "sha256": "68ab051e8521dec9f4c458b29425fa2c2c36dcc25300f30e9889de79fb465b77"},

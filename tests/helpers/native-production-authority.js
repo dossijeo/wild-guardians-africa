@@ -278,7 +278,8 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
 // Host must derive every stopped field and validate the typed24/25 template.
 function prepareWorkerStoppedDraw(g,stop,records,record,signal){
  const task=stop.kind==='native-task-route-stop-reference',stroll=stop.kind==='native-idle-stroll-stop-reference';
- const prior=records.findLast(r=>r.kind===(task?'task-start':stroll?'idle-stroll':'farm-arrival')&&r.committed&&nativeResourceAdmissionProfile(r.kind).reference(r.resources).actorId===stop.sourceRoute.actorId);if(!prior)throw Error('Stopped worker has no acquired packet');
+ const kind=stop.carryFlight?'task-consequence':task?'task-start':stroll?'idle-stroll':'farm-arrival';
+ const prior=records.findLast(r=>r.kind===kind&&r.committed&&nativeResourceAdmissionProfile(r.kind).reference(r.resources).actorId===stop.sourceRoute.actorId);if(!prior)throw Error('Stopped worker has no acquired packet');
  const epoch=nativeResourceAdmissionProfile(prior.kind).reference(prior.resources).worldBoundary.effectiveTime,selector={kind:task?'native-task-route-stopped-body':stroll?'native-idle-stroll-stopped-body':'native-farm-arrival-stopped-body',version:1,stop,actorId:stop.sourceRoute.actorId};
  const buffer=g.client.device.createBuffer({label:'worker-authority-stopped-values',size:48,usage:72}),group=g.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});g.client.device.queue.writeBuffer(buffer,0,new Float32Array(12));
  g.client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,nativeStopped:selector});['age',...Object.keys(NATIVE_STOP_POSE_FIELDS)].forEach((field,i)=>g.client.registerClockBinding(buffer,{byteOffset:(i+1)*4,semantic:'stop-value',epoch,nativeStopped:selector,stopField:field}));
