@@ -9,10 +9,12 @@ import {createPlant} from '../src/simulation/crops.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
+import {prepareNativeTaskConsequenceGpuTable,sampleNativeRouteGpuTableRelative} from '../src/rendering/native-route-gpu-table.js';
+import {createRecoveredWorkerRouteGpuMotion} from '../src/rendering/native-gpu-motion.js';
 import {nativeWorkerRouteRecoveryProfile} from '../src/world/native-worker-route-recovery.js';
 import {nativeTaskActionProjectionMatches} from '../src/world/native-task-action-attestation.js';
 import {nativeTaskActionRemainingDuration} from '../src/world/native-task-action-presentation.js';
-import {nativeDeliveryProjectionMatches} from '../src/world/native-task-consequence.js';
+import {copyNativeTaskConsequenceProposal,nativeDeliveryProjectionMatches} from '../src/world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../src/world/native-task-settlement.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
@@ -675,7 +677,8 @@ for(const kind of [14,16])for(const nextKind of ['initial-idle-body','idle-cycle
  }
 });
 
-for(const movingGate of [false,true])test(`a public Carry16 checkpoint restores the same cargo with ${movingGate?'a gate opening':'both gates open'}`, {timeout:45000}, async()=>{
+for(const variant of ['open','opening','turned'])test(`a public Carry16 checkpoint restores the same cargo with ${{open:'both gates open',opening:'a gate opening',turned:'a separate saved heading'}[variant]}`, {timeout:45000}, async()=>{
+ const movingGate=variant==='opening';
  const {state,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:movingGate});
  const navigationView={bounds:[-36,-24,36,42],eye:{x:-14,z:36},target:{x:-14,z:13}};
  const live=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
@@ -704,7 +707,10 @@ for(const movingGate of [false,true])test(`a public Carry16 checkpoint restores 
   assert(saved?.saved);
  }finally{await live.close();}
 
- const snapshot=serialize(saved.state),options=savedNativeAuthorityOptions(snapshot),[worker]=saved.state.workers;
+ const [worker]=saved.state.workers;
+ // Exercise a restored body facing away from the newly planned first leg.
+ if(variant==='turned')worker.heading=-1.375;
+ const snapshot=serialize(saved.state),options=savedNativeAuthorityOptions(snapshot);
  const savedOpenings=openings(saved.state);
  if(movingGate){assert.equal(savedOpenings[0],0);assert(Math.abs(savedOpenings[1]-1/6)<1e-10);}
  else assert.deepEqual(savedOpenings,[1,1]);
@@ -712,11 +718,13 @@ for(const movingGate of [false,true])test(`a public Carry16 checkpoint restores 
  const forged=structuredClone(saved.state);
  forged.workers[0].deliveryApproach.x+=.5;
  await assert.rejects(nativeProductionAuthority(forged,options),/Saved delivery destination differs/);
- let release,ready,acquired;
+ let release,ready,acquired,committed;
  const retained=new Promise(resolve=>release=resolve);
  const cold=await nativeProductionAuthority(saved.state,{...options,onReady(record){
   if(record.kind==='task-consequence'&&!ready){ready=record;return retained;}
- },onCommit(_record,data){acquired??=data.nativeTaskConsequenceBinding;}});
+ },onCommit(_record,data){
+  if(data.nativeTaskConsequenceBinding&&!acquired){acquired=data.nativeTaskConsequenceBinding;committed=data.resources;}
+ }});
  try{
   await untilProduction(cold,()=>ready);
   const ref=ready.resources.nativeConsequence,p=ref.sourceRestore.pose;
@@ -749,6 +757,18 @@ for(const movingGate of [false,true])test(`a public Carry16 checkpoint restores 
    await bakeStarted;
    const rig=graphics.roster.get(worker.id),support=graphics.terrain.prepareNativeTaskConsequenceProposal(ready.resources,{terrainManifest:graphics.manifest});
    assert(support?.valid());
+   if(variant==='turned'){
+    const table=prepareNativeTaskConsequenceGpuTable(support);
+    const firstInterval=table.data[20];
+    assert(firstInterval>0);
+    const origin=sampleNativeRouteGpuTableRelative(table,0),interior=sampleNativeRouteGpuTableRelative(table,Math.fround(firstInterval/2));
+    assert.equal(origin.yaw,Math.fround(worker.heading));
+    assert.equal(interior.yaw,Math.fround(ready.resources.rows[5]));
+    assert.notEqual(origin.yaw,interior.yaw);
+    const forged=structuredClone(ready.resources);
+    forged.rows[10]+=.125;
+    assert.throws(()=>copyNativeTaskConsequenceProposal(forged),/saved pose/);
+   }
    assert.equal(rig.hasBakedCarrying(),false);
    let completed=false;
    const proposal=graphics.roster.prepareNativeTaskConsequenceProposal(support,{getPickTime:graphics.getPickTime});
@@ -788,6 +808,18 @@ for(const movingGate of [false,true])test(`a public Carry16 checkpoint restores 
   assert.equal(cargo.relativeTime,0);
   assert.deepEqual(motors.map(row=>row.nativeGate.gateId),[1000001,1000000]);
   assert(motors.every(row=>row.elapsed===cargo.elapsed));
+  if(variant==='turned'){
+   const replacement=await nativeWorkerGraphicsFixture({...nativeIdleCycleGameFixture({peer:false}),
+    state:before,worker:before.workers[0],actor:worker.id});
+   let motion;
+   try{
+    const support=replacement.terrain.prepareNativeRoute(committed.presentation,{terrainManifest:replacement.manifest});
+    motion=createRecoveredWorkerRouteGpuMotion({actorId:worker.id,resources:committed,support});
+    const at=acquired.reference.worldBoundary.effectiveTime;
+    assert.equal(motion.sample(at).yaw,Math.fround(worker.heading));
+    assert.equal(motion.sample(at+.01).yaw,Math.fround(committed.presentation.rows[5]));
+   }finally{motion?.dispose();replacement.close();}
+  }
   let final;
   for(let i=0;i<400;i++){
    cold.advance(.05);await cold.present();final=cold.snapshot();

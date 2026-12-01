@@ -30,7 +30,7 @@ export function prepareNativeTaskStartGpuTable(support){
 export function prepareNativeTaskConsequenceGpuTable(support){
  if(support?.kind!=='native-task-consequence-terrain-support'||support.valid?.()!==true||!Array.isArray(support.actor?.segments))throw TypeError('Native consequence requires current terrain support');
  const presentation=copyNativeTaskConsequenceProposal(support.presentation);
- return packNativeMotion(support,presentation,presentation.actorId,{nativeConsequence:presentation.nativeConsequence});
+ return packNativeMotion(support,presentation,presentation.actorId,{nativeConsequence:presentation.nativeConsequence},presentation.sourceRestore?.pose.yaw);
 }
 export function prepareNativeFarmArrivalGpuTable(support){
  if(support?.kind!=='native-farm-arrival-terrain-support'||support.valid?.()!==true||!Array.isArray(support.actor?.segments))throw TypeError('Native farm arrival requires current terrain support');

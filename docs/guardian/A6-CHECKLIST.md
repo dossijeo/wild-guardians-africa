@@ -1309,6 +1309,25 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   [Salida ocupada en NVIDIA](performance/native-desert-task14-gate-egress-20261201.json) ·
   [Primer dibujo retrasado en NVIDIA](performance/native-desert-task14-first-origin-20261201.json).
 
+  Una sola cosecha pasó por cuatro guardados públicos y recargas sucesivas
+  con Game, WASM y Draw determinista. Los cortes quedaron en el portón
+  ocupado (10,30 s), Task14 (14,50 s), Action15 (22,90 s) y Carry16 en
+  marcha (25,70 s). Se reacreditaron las intenciones en épocas nuevas y el
+  mismo trabajador entregó la misma caja una vez a los 36,00 s. En el
+  último corte, el rumbo del tramo y la orientación guardada diferían en
+  un ULP. La tabla gráfica conserva la orientación del cuerpo a edad
+  cero y usa el rumbo de la ruta para edades positivas. Otro control
+  distingue ambas orientaciones en Float32, incluida la reconstrucción
+  de la tabla en un Draw de reemplazo, y rechaza una fase de carga
+  adulterada. NVIDIA recargó el último guardado a los 25,70 s. El cuadro
+  25 presentó a edad cero el Carry y el Idle21 del compañero junto con
+  el motor del portón 1000000. Picking seleccionó a ambos trabajadores y
+  Game confirmó la única entrega a los 35,80 s antes del drenaje. Queda
+  probar la pérdida de dispositivo dentro de esta misma cadena.
+  [Control encadenado](../../tests/native-task-start-traffic.test.js) ·
+  [Control gráfico](../../tests/native-terminal-worker-task-recovery.test.js) ·
+  [Recarga de Carry16 en NVIDIA](performance/native-desert-gate-egress-carry-cold-20261201.json).
+
   En el control aislado de la sexta oleada de Sabana, los tres golpes de 5063
   dejan a 5067 esperando. La salida original de 5063 también queda bloqueada
   por el cuerpo de 5067. Route26 puede usar el desvío nativo tras comprobar

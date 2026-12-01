@@ -8,6 +8,10 @@ import {createNativeIntentProduction} from '../src/simulation/native-intent-prod
 import {nativeIdleCycleGameFixture} from './helpers/native-idle-cycle-game.js';
 import {nativeInitialIdleGameFixture} from './helpers/native-initial-idle-game.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
+import {serialize} from '../src/persistence/snapshots.js';
+import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
+import {WILD_ENGINE_WORLD_VERSION} from '../src/world/wild-engine/world-version.js';
 
 function assertBodyClearance(origin,points,blocker,radius){
  let {x,z}=origin;
@@ -355,4 +359,92 @@ test('ordinary Harvest waits for Idle22 to clear the occupied gate exit at its f
   t.diagnostic(JSON.stringify({watchEnd,holdAt,strollAt:stroll.worldBoundary.effectiveTime,strollBody:stroll.bodyId,
    startAt:start.reference.worldBoundary.effectiveTime,deliveryAt:delivery.simulationTime,body:start.reference.bodyId,gateId}));
  }finally{await f.close();}
+});
+
+test('one Harvest survives public reloads from an occupied gate, Task14, Action15 and moving Carry16',{timeout:45000},async t=>{
+ const {state,worker,crop,gate,chunkKeys}=gatedHarvestWithParkedPeer({parkedZ:9.1,watch:true});
+ state.wildEngineWorldVersion=WILD_ENGINE_WORLD_VERSION;
+ const opening=view=>view.structures.find(s=>s.id===gate.id).gateOpen;
+ const save=async f=>{
+  const command=await f.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  const disk=prepareWorkerCheckpoint(command,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+  assert.equal(disk.saved,true,disk.reason);
+  return JSON.parse(serialize(disk.state));
+ };
+ let disk;
+ const original=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawFarmGate:true});
+ try{
+  await untilProduction(original,()=>original.records.filter(r=>r.kind==='initial-idle-body'&&r.committed).length===2);
+  assert(original.command({kind:'harvest',id:'egress-harvest',targetId:crop.id}).value);
+  original.command({kind:'setNavigationView',view:{bounds:[-36,-24,36,42],eye:{x:-14,z:36},target:{x:-14,z:13}}});
+  for(let i=0;i<80;i++){
+   original.advance(.05);await original.present();
+   assert.deepEqual(original.faults,[]);
+   const view=original.snapshot(),[harvester,peer]=view.workers;
+   if(harvester.nativeRouteAdmission!=='pending-resources'||peer.nativeRouteAdmission!=='native-idle'||
+      original.authority.nativeIntentProductionStatus().last?.status!=='blocked')continue;
+   assert.equal(opening(view),1);
+   assert.deepEqual([harvester.x,harvester.z,peer.x,peer.z],[-14,3.2,-14,9.1]);
+   disk=await save(original);
+   break;
+  }
+  assert(disk,'The first save must keep the original task behind the occupied exit');
+ }finally{await original.close();}
+ const taskId=disk.workers[0].taskId,epochs=new Set(),cuts={waiting:disk.elapsed};
+ for(const [kind,admission,field] of [
+  ['task-start','native-task','nativeStart'],
+  ['task-action','native-action','nativeAction'],
+  ['task-consequence','native-delivery','nativeConsequence']
+ ]){
+  const cold=await nativeProductionAuthority(disk,savedNativeAuthorityOptions(serialize(disk)));
+  try{
+   const restored=cold.snapshot();
+   assert.equal(restored.elapsed,disk.elapsed);
+   assert.equal(restored.workers[0].id,worker.id);
+   let next;
+   for(let i=0;i<650;i++){
+    cold.advance(.05);await cold.present();assert.deepEqual(cold.faults,[]);
+    const view=cold.snapshot(),active=view.workers[0];
+    if(active.nativeRouteAdmission!==admission)continue;
+    const route=cold.records.findLast(row=>row.kind===kind&&row.committed);
+    if(!route||view.elapsed<route.resources.worldBoundary.effectiveTime+.15)continue;
+    const frame=cold.host.inspect().nativeRouteFrame,clock=frame?.bindings.find(row=>row[field]);
+    if(!clock)continue;
+    if(kind!=='task-consequence')assert.equal(active.taskId,taskId);
+    assert(!epochs.has(clock[field].worldBoundary.authorityEpoch),'A reload must acquire a fresh epoch');
+    epochs.add(clock[field].worldBoundary.authorityEpoch);
+    cuts[kind]=view.elapsed;
+    next=await save(cold);
+    break;
+   }
+   assert(next,'The public save did not reach '+admission);
+   disk=next;
+  }finally{await cold.close();}
+ }
+ const [carrier]=disk.workers,crate=disk.crates.find(row=>row.id===carrier.crateId);
+ assert(crate&&!crate.delivered);
+ assert.equal(disk.events.filter(row=>row.type==='CropPicked'&&row.targetId===crop.id).length,1);
+ const cold=await nativeProductionAuthority(disk,savedNativeAuthorityOptions(serialize(disk)));
+ try{
+  const restored=cold.snapshot(),[waiting]=restored.workers;
+  assert.equal(waiting.nativeRouteAdmission,'pending-delivery-resources');
+  for(const key of ['id','crateId','x','z','heading','runPhase','walkPhase','carryPhase','runRemaining'])assert.equal(waiting[key],carrier[key]);
+  assert.deepEqual(restored.crates,disk.crates);
+  let final,delivery;
+  for(let i=0;i<450&&!delivery;i++){
+   cold.advance(.05);await cold.present();assert.deepEqual(cold.faults,[]);
+   final=cold.snapshot();delivery=final.events.find(row=>row.type==='CrateDelivered'&&row.targetId===crate.id);
+  }
+  assert(delivery);
+  assert.equal(delivery.workerId,worker.id);
+  assert.equal(final.events.filter(row=>row.type==='CropPicked'&&row.targetId===crop.id).length,1);
+  assert.equal(final.events.filter(row=>row.type==='CrateDelivered'&&row.targetId===crate.id).length,1);
+  assert.deepEqual(Object.keys(final.ledger.entries).filter(key=>!Object.hasOwn(disk.ledger.entries,key)),['deliver:'+crate.id]);
+  const carry=cold.records.find(row=>row.kind==='task-consequence'&&row.committed);
+  assert(carry);
+  assert(!epochs.has(carry.resources.worldBoundary.authorityEpoch));
+  assert.equal(carry.resources.sourceRestore.pose.yaw,carrier.heading);
+  assert.notEqual(carry.resources.rows[5],carrier.heading,'The heading into the first interval is distinct from the saved turn');
+  t.diagnostic(JSON.stringify({...cuts,delivered:delivery.simulationTime,body:carry.resources.bodyId,crate:crate.id}));
+ }finally{await cold.close();}
 });

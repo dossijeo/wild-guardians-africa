@@ -108,7 +108,11 @@ export function copyNativeTaskConsequenceProposal(value){
  if(rows[1]!==value.origin.x||rows[2]!==value.origin.z||new Set(gates.map(g=>g.gateId)).size!==gates.length)throw TypeError('Invalid native consequence origin or gates');
  const {sourceRestore,sourceAction}=nativeConsequence;
  if(sourceRestore){const p=sourceRestore.pose;
-  if(sourceRestore.profile!==value.profile||p.radius!==value.radius||[p.x,p.z,p.yaw,p.runPhase,p.walkPhase,p.carryPhase,p.runRemaining].some((field,i)=>field!==rows[[1,2,5,8,9,10,13][i]]))throw TypeError('Restored delivery motion differs from its saved pose');
+  // The row supplies the right-hand travel heading. The saved source owns
+  // the age-zero heading, including when a new corridor leaves it at an angle.
+  if(sourceRestore.profile!==value.profile||p.radius!==value.radius||
+     [p.x,p.z,p.runPhase,p.walkPhase,p.carryPhase,p.runRemaining].some((field,i)=>field!==rows[[1,2,8,9,10,13][i]])||
+     value.distance===0&&p.yaw!==rows[5])throw TypeError('Restored delivery motion differs from its saved pose');
  }
  return Object.freeze({kind:value.kind,version:1,ticket:Object.freeze({...value.ticket}),worldBoundary,nativeConsequence,...Object.fromEntries(sourceKeys.map(k=>[k,nativeConsequence[k]])),...(sourceRestore?{sourceRestore}:{sourceAction}),destination:nativeConsequence.destination,expectedRouteHandle:nativeConsequence.expectedRouteHandle,sourceControlSequence:nativeConsequence.sourceControlSequence,
   profile:value.profile,motionFlags:8,radius:value.radius,origin:Object.freeze({x:value.origin.x,z:value.origin.z}),startTime:value.startTime,endTime:value.endTime,distance:value.distance,speed:value.speed,runDistance:value.runDistance,runSpeed:value.runSpeed,runBudget:value.runBudget,motionMode:'worker',rowWidth:16,rows,points:value.points.slice(),gates:Object.freeze(gates),authorizedAutonomy:false,authorizedConsequences:false});
