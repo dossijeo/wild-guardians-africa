@@ -344,7 +344,15 @@ El puente conserva la tabla Idle22 por cuerpo hasta la parada y verifica en WASM
 
 En NVIDIA Turing, el cuadro 1 del sustituto presentó Stop12 con el ticket 20 y el cuerpo 1 a 15,91 s. Conservó la pose y las fases del dibujo anterior. La pared presentó 0,16 s de su curva y picking seleccionó a `worker-900011` antes de reanudar. Se descartó el ticket 21 y Task14 adquirió el 23 sobre el mismo cuerpo. El trabajador regó una sola vez `plant-1000001` a 34,06 s. Se mantuvo el obstáculo 115, con un cobro de reparación de 10 monedas y otro de 5 por la siembra. Ambos consumidores drenaron. Pasaron 333 pruebas y el build WebGPU. [Recibo](performance/native-desert-repaired-wall-stop12-recovery-20261201.json).
 
-El corte anterior sigue abierto. Al perder Draw a los 15,44 s con READY de Stop12 retenido y sin GO, el control de CPU aún conserva Idle22 y la pared a los 0,18 s. La suspensión falla al cerrar el preparador. Ese corte requiere cancelar la primera parada con su solicitud intacta y acreditar el corredor que sigue adquirido.
+## Reemplazo con el primer Stop12 todavía en preparación
+
+Al perder Draw a los 15,44 s con READY de Stop12 retenido, Idle22 sigue adquirido y la pared lleva 0,18 s de animación. En la preimagen, cerrar el preparador dejaba la autoridad en error. El productor puede cancelar la propuesta de parada cuando la tarea y su corredor siguen siendo los mismos y el reemplazo puede acreditar todos los cuerpos y reparaciones del corte. El ticket pendiente pierde su permiso. El sustituto presenta el corredor original y el reloj de pared antes de reanudar, y el productor prepara Stop12 y Task14 con tickets nuevos.
+
+Los controles conservan el cuerpo y un solo riego. Cubren ambos órdenes de retirada con una reparación, la presencia de otro trabajador en Idle21 y el caso de un solo trabajador sin pared animándose. El camino de fin de turno conserva su contrato de admisión.
+
+En Edge con NVIDIA Turing, el cuadro 1 del sustituto presentó Idle22 con el ticket 18, cuerpo 1 y edad 0,04 s. La pared presentó 0,12 s de su curva y picking seleccionó a `worker-900011` antes de reanudar. Se descartó Stop12 con el ticket 19. La parada adquirió el 21 y Task14 el 23 sobre el mismo cuerpo. Game registró un solo riego de `plant-1000001` a 33,36 s. Se conservó el obstáculo 115, con un cobro por reparación y otro por la siembra. Ambos consumidores drenaron. [Recibo](performance/native-desert-pending-stop12-wall-recovery-20261201.json).
+
+La selección de 320 pruebas dio 319 aprobadas y un timeout en la prueba de pausa de Harvest. Esa prueba pasó aisladamente tanto con el cambio como sobre la preimagen. También pasó el build WebGPU. A6-07 y la aceptación integrada siguen abiertos.
 
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 

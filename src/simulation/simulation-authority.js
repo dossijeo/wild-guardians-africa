@@ -2120,6 +2120,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return repairs.length>1?repairs:repairs[0]??null;
   }
   function recoverableOrdinaryCivilSuccessorSource(actorId,kind){
+    if(kind==='idle-stroll-stop'){
+      const request=planner.nativeIdleStrollStopRequest(actorId);
+      if(request?.reason!=='task')return null;
+      const route=recoveryRoute();
+      if(!route||!route.repairedWall&&hasAnimatingAcquiredWallRepair())return null;
+      const owner=recoveryGroup(route)?.executions.find(item=>actorId==='worker-'+item.actorId&&
+        nativeWorkerRouteRecoveryProfile(22).sameAttestation(item.binding,request.binding));
+      return owner&&recoverableExecution(22,owner)?JSON.stringify(request):null;
+    }
     if(kind==='farm-arrival-continuation'){
       const group=ordinaryWorkerRecovery(),held=group?.repairedWall&&group.executions.find(item=>
         item.binding.held&&actorId==='worker-'+item.actorId)?.binding.held;

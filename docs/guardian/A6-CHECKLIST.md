@@ -2035,8 +2035,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Con Stop12 adquirido y Task14 pendiente, NVIDIA conservó la pose, el reloj
   de la pared y el picking en el sustituto. Task14 volvió a adquirir sobre el
   mismo cuerpo y completó un riego. CPU cubre también un compañero en Idle21.
-  Queda la pérdida con Stop12 todavía en preparación.
   [Recibo](performance/native-desert-repaired-wall-stop12-recovery-20261201.json).
+  Con Stop12 aún en preparación, NVIDIA presentó Idle22 y la pared en el
+  primer cuadro del sustituto. La parada y Task14 adquirieron tickets nuevos
+  en el mismo cuerpo, con picking, un solo riego y drenaje.
+  [Recibo](performance/native-desert-pending-stop12-wall-recovery-20261201.json).
   En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,
