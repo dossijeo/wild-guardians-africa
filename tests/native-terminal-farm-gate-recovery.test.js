@@ -24,6 +24,14 @@ import {copyStop24Resources,recoveredStoppedGateSamplesMatch,stop24ProjectionMat
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {createWebGpuAdmittedWall} from '../src/rendering/webgpu-wall-admission.js';
 
+async function settleAdvance(world,pending){
+ let done=false;Promise.resolve(pending).finally(()=>{done=true;}).catch(()=>{});
+ await untilProduction(world,()=>done,{publish:false});
+ return pending;
+}
+
+const advanceCommand=(seconds,steps=2)=>({kind:'advance',seconds,steps,nightFastForward:false});
+
 async function gateRouteAuthority(home,{configure=()=>{},...options}={}){
   const origin=nativeFarmArrivalRouteFixture({peer:false}),state=structuredClone(origin.state);origin.close();
  const start={x:-14,z:11.8},goal={x:-14,z:3.2},gate={
@@ -316,7 +324,14 @@ test('the ordinary Home18 checkpoint reacquires the same gate opening and reprod
    assert(first.bindings.some(b=>b.nativeGate?.gateId===1000000));
    const samples=[];
    for(let i=0;i<380;i++){
-    const state=restored.advance(.05);
+    let result=await settleAdvance(restored,restored.command(advanceCommand(.05)));
+    if(result.centerMotionPublication){
+     assert.equal(i,0);
+     assert.equal(result.elapsed,saved.elapsed);
+     assert.equal(result.stepsExecuted,0);
+     result=await settleAdvance(restored,restored.command(advanceCommand(.05)));
+    }
+    const state=JSON.parse(result.snapshot);
     await restored.present();
     const worker=state.workers[0];
     samples.push([state.elapsed,leaf(state).gateOpen,...pose(worker)]);
@@ -380,12 +395,29 @@ test(`the ordinary ${routeKind} disk checkpoint resumes while opening gate ${ind
   assert.deepEqual(openings(staged),openings(saved));
   assert.notEqual(held.resources.worldBoundary.authorityEpoch,originEpoch);
   assert.deepEqual(new Set(held.resources.gates.map(gate=>gate.gateId)),new Set(ids));
-  for(let i=0;i<3;i++){
+  let pendingHome;
+  if(home){
+   let completed=false;
+   pendingHome=restored.command(advanceCommand(.025));
+   pendingHome.finally(()=>{completed=true;}).catch(()=>{});
+   for(let i=0;i<3;i++)await restored.present();
+   assert.equal(completed,false);
+   assert.equal(held.committed,false);
+  }else for(let i=0;i<3;i++){
    staged=restored.advance(.025);await restored.present();
    assert.deepEqual(pose(staged.workers[0]),pose(saved.workers[0]));
    assert.deepEqual(openings(staged),openings(saved));
   }
   release();
+  if(pendingHome){
+   const acquired=await settleAdvance(restored,pendingHome);
+   assert.equal(acquired.stepsExecuted,0);
+   assert.equal(acquired.elapsed,saved.elapsed);
+   assert.equal(acquired.centerMotionPublication.kind,18);
+   staged=JSON.parse(acquired.snapshot);
+   assert.deepEqual(pose(staged.workers[0]),pose(saved.workers[0]));
+   assert.deepEqual(openings(staged),openings(saved));
+  }
   await untilProduction(restored,()=>restored.records.some(r=>r.kind===routeKind&&r.committed));
   const acquired=restored.records.find(r=>r.kind===routeKind&&r.committed);
   await restored.present();await acquired.packet.presented;
@@ -394,7 +426,8 @@ test(`the ordinary ${routeKind} disk checkpoint resumes while opening gate ${ind
   let final;
   let z=saved.workers[0].z;
   for(let i=0;i<320;i++){
-   final=restored.advance(.05);await restored.present();
+   const result=await settleAdvance(restored,restored.command(advanceCommand(.05)));
+   final=JSON.parse(result.snapshot);await restored.present();
    const next=final.workers[0].z;
    assert(home?next>=z-1e-6:next<=z+1e-6,'A restored route must not send the worker back through a portal entrance');
    z=next;

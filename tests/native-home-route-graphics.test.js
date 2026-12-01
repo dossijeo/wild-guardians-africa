@@ -6,8 +6,8 @@ import {createWebGpuPicker} from '../src/rendering/webgpu-picker.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {nativeHomeRouteGraphicsFixture} from './helpers/native-home-route-graphics.js';
-import {createNativeHomeRouteGpuMotion} from '../src/rendering/native-gpu-motion.js';
-import {prepareNativeHomeRouteGpuTable} from '../src/rendering/native-route-gpu-table.js';
+import {createNativeHomeRouteGpuMotion,createRecoveredWorkerRouteGpuMotion} from '../src/rendering/native-gpu-motion.js';
+import {prepareNativeHomeRouteGpuTable,sampleNativeRouteGpuTableRelative} from '../src/rendering/native-route-gpu-table.js';
 import {installRemoteClockBindings} from '../src/rendering/remote-clock-bindings.js';
 
 function meshes(root){const result=[];root.traverse(mesh=>{if(mesh.isMesh&&!mesh.userData.wgCpuPickProxy)result.push({mesh,geometry:mesh.geometry,index:mesh.geometry.index,material:mesh.material,visible:mesh.visible});});return result;}
@@ -43,4 +43,24 @@ test('original Home skinning keeps its typed clock in real color and shadow shad
 test('ordinary on-demand picking follows the original Home body at its submitted moving poses',async()=>{
  const f=await nativeHomeRouteGraphicsFixture();let part;try{part=await f.roster.prepareNativeHomeRouteProposal(f.support,{getPickTime:f.getPickTime});part.activate();const data=f.commitHome();part.finalize(data);f.sync();f.flush();const camera=new PerspectiveCamera(45,1,.1,100),picker=createWebGpuPicker({scene:f.scene,camera,state:f.state,animals:{get:()=>null},workers:f.roster,cropBounds:()=>[]});for(const age of [.1,1.6,3]){f.setPickTime(f.proposal.startTime+age);const pose=f.planner.sampleNativeRoute(data.nativeHomeRouteBinding.reference.expectedRouteHandle,f.proposal.startTime+age),y=f.residency.surface(pose.x,pose.z);camera.position.set(pose.x,y+3,pose.z+6);camera.lookAt(pose.x,y+.8,pose.z);camera.updateMatrixWorld(true);let hit=null;for(const height of [.7,1,1.3,.4,1.5]){const point=new Vector3(pose.x,y+height,pose.z).project(camera),result=picker.pick({x:point.x,y:point.y});if(result.entityId===f.actor){hit=result;break;}}assert(hit,'Home age '+age+' had no body hit');}assert.deepEqual(f.errors,[]);
  }finally{part?.cancel();f.close();}
+});
+
+test('Home draws its source heading at age zero and uses the corridor heading once time advances',async()=>{
+ const f=await nativeHomeRouteGraphicsFixture();let replacement;
+ try{
+  const {proposal}=f,table=prepareNativeHomeRouteGpuTable(f.support);
+  const age=Math.fround((proposal.rows[16]-proposal.startTime)/2);
+  assert.notEqual(Math.fround(proposal.rows[5]),Math.fround(f.held.reference.pose.yaw));
+  assert.equal(sampleNativeRouteGpuTableRelative(table,0).yaw,Math.fround(f.held.reference.pose.yaw));
+  assert.equal(sampleNativeRouteGpuTableRelative(table,age).yaw,Math.fround(proposal.rows[5]));
+  const {nativeHomeRouteBinding,resources:{presentation:nativeRows}}=f.commitHome();
+  const {worldBoundary}=nativeHomeRouteBinding.reference,{nativeRoute}=nativeRows;
+  const presentation={...nativeRows,worldBoundary};
+  assert.equal(f.planner.nativeHomeRouteExecution(f.actor).yaw,f.held.reference.pose.yaw);
+  const support=f.terrain.prepareNativeRoute(presentation,{terrainManifest:f.manifest});
+  replacement=createRecoveredWorkerRouteGpuMotion({actorId:f.actor,support,resources:{version:1,kind:18,phase:'committed',
+   worldBoundary,nativeRoute,nativeHomeRouteBinding,presentation},resourceRegistry:f.registry});
+  assert.equal(replacement.sample(proposal.startTime).yaw,Math.fround(f.held.reference.pose.yaw));
+  assert.equal(replacement.sample(proposal.startTime+age).yaw,Math.fround(proposal.rows[5]));
+ }finally{replacement?.dispose();f.close();}
 });

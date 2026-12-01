@@ -1,7 +1,7 @@
 import {copyNativeAnimalCropProposal} from '../world/native-animal-crop-resource.js';
 import {copyNativeIdleStrollProposal} from '../world/native-idle-stroll.js';
 import {copyNativeFarmArrivalRouteProposal,nativeFarmArrivalSourcePose} from '../world/native-farm-arrival-route.js';
-import {copyNativeHomeRouteProposal} from '../world/native-home-route.js';
+import {copyNativeHomeRouteProposal,nativeHomeRouteSource} from '../world/native-home-route.js';
 import {copyNativeTaskConsequenceProposal} from '../world/native-task-consequence.js';
 import {copyNativeResumeProposal} from '../world/native-resume-presentation.js';
 import {copyNativeTaskStartProposal} from '../world/native-task-start-presentation.js';
@@ -39,7 +39,8 @@ export function prepareNativeFarmArrivalGpuTable(support){
 }
 export function prepareNativeHomeRouteGpuTable(support){
  if(support?.kind!=='native-home-route-terrain-support'||support.valid?.()!==true||!Array.isArray(support.actor?.segments))throw TypeError('Native Home route requires current terrain support');
- const presentation=copyNativeHomeRouteProposal(support.presentation);return packNativeMotion(support,presentation,presentation.actorId,{nativeHome:presentation.nativeHome});
+ const presentation=copyNativeHomeRouteProposal(support.presentation),reference=presentation.nativeHome;
+ return packNativeMotion(support,presentation,presentation.actorId,{nativeHome:reference},nativeHomeRouteSource(reference).pose.yaw);
 }
 export function prepareNativeIdleStrollGpuTable(support){
  if(support?.kind!=='native-idle-stroll-terrain-support'||support.valid?.()!==true||!Array.isArray(support.actor?.segments))throw TypeError('Native Idle stroll requires current terrain support');

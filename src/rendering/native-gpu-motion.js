@@ -7,7 +7,7 @@ import {copyNativeStoppedBodySelector} from './native-stopped-clock.js';
 import {sameNativeIdleStrollReference,nativeIdleStrollSuccessor} from '../world/native-idle-stroll.js';
 import {nativeWorkerRouteRecoveryProfile} from '../world/native-worker-route-recovery.js';
 import {nativeFarmArrivalRouteSuccessor,nativeFarmArrivalSourcePose,sameNativeFarmArrivalRouteReference} from '../world/native-farm-arrival-route.js';
-import {nativeHomeRouteSuccessor} from '../world/native-home-route.js';
+import {nativeHomeRouteSource,nativeHomeRouteSuccessor} from '../world/native-home-route.js';
 import {nativeTaskConsequenceSuccessor} from '../world/native-task-consequence.js';
 import {nativeClockResourceEnd} from './native-clock-resource-end.js';
 import {nativeResumeSuccessor} from '../world/native-resume-reference.js';
@@ -74,7 +74,8 @@ export function createRecoveredWorkerRouteGpuMotion({resources,support,recoveryC
   const source = profile.copyResources(resources,recoveryCut);
   if (!support?.valid()) throw Error('Recovered worker corridor is not resident');
   const binding = source[profile.bindingField],ref=binding.reference;
-  const originYaw=profile.kind===23?nativeFarmArrivalSourcePose(ref).yaw:profile.kind===16?ref.sourceRestore?.pose.yaw:profile.kind===14?ref.restoredOriginYaw:profile.kind===22?ref.sourceRequest?.pose.yaw:undefined;
+  const originYaw=profile.kind===23?nativeFarmArrivalSourcePose(ref).yaw:profile.kind===18?nativeHomeRouteSource(ref).pose.yaw:
+    profile.kind===16?ref.sourceRestore?.pose.yaw:profile.kind===14?ref.restoredOriginYaw:profile.kind===22?ref.sourceRequest?.pose.yaw:undefined;
   const {nativeRoute, ...table} = prepareNativeRouteGpuTable(support,originYaw);
   if (nativeRoute.assignmentSequence !== binding.assignmentSequence) {
     throw Error('Recovered worker route assignment changed');
