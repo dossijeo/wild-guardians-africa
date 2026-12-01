@@ -505,6 +505,80 @@ test('live Draw loss before flight Home18 GO preserves the acquired world and in
  }finally{await world.close();replacement?.client.dispose();await replacement?.host.dispose();}
 });
 
+for(const beyondGate of [false,true])test(`a Desert night batch publishes an arrived Home before spawning the raid when READY is delayed (${beyondGate?'reloaded beyond the gate':'crosses the gate'})`,{timeout:90000},async()=>{
+ let checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
+ checkpoint.time=321.5;
+ checkpoint.nightPlan.at=346.25;
+ const step={kind:'advance',seconds:.05,steps:1,nightFastForward:false};
+ if(beyondGate){
+  const approach=await open(serialize(checkpoint));
+  try{
+   for(let turn=0;turn<520;turn++){
+    const result=await advanceDrawing(approach,step),state=JSON.parse(result.snapshot);
+    if(state.time<345.65-1e-8)continue;
+    assert.equal(state.workers[0].nativeRouteAdmission,'native-home');
+    assert.equal(gateOf(state).gateOpen,1);
+    checkpoint=await saveCheckpoint(approach,state.slotId);
+    break;
+   }
+   assert(checkpoint.time>=345.65-1e-8);
+  }finally{await approach.close();}
+ }
+ let arrival;
+ const world=await open(serialize(checkpoint),{onReady(record){
+  if(record.kind==='home-arrival'&&!arrival)return new Promise(release=>{arrival={record,release};});
+ }});
+ try{
+  let endpoint;
+  for(let turn=0;turn<520&&!endpoint;turn++){
+   const result=await advanceDrawing(world,step);
+   if(result.centerMotionPublication?.phase==='endpoint')endpoint=result;
+  }
+  assert(endpoint,'publish the native refuge endpoint before preparing its retirement');
+  const expectedSpawn=checkpoint.elapsed+checkpoint.nightPlan.at-checkpoint.time;
+  assert(endpoint.elapsed<expectedSpawn,`${endpoint.elapsed} before ${expectedSpawn}`);
+  const atEndpoint=JSON.parse(endpoint.snapshot);
+  assert.equal(atEndpoint.raid,null);
+  assert.equal(atEndpoint.workers[0].nativeRouteAdmission,'native-home');
+  await untilProduction(world,()=>arrival?.record.packet);
+  assert.equal(arrival.record.resources.nativeHomeArrival.sourceHome.gateIds.length,beyondGate?0:1);
+  assert.equal(arrival.record.committed,false);
+  const command={...step,steps:12};
+  let settled=false;
+  const delayed=Promise.resolve(world.command(command)).finally(()=>{settled=true;});
+  delayed.catch(()=>{});
+  for(let turn=0;turn<10;turn++)await world.present();
+  assert.equal(settled,false);
+  assert.equal(world.authority.nativeIntentProductionStatus().publicationSequence,endpoint.sequence);
+  arrival.release();
+  await untilProduction(world,()=>settled);
+  const retired=await delayed;
+  const proof=retired.centerMotionPublication.retirement;
+  assert.equal(retired.stepsExecuted,0);
+  assert.equal(retired.elapsed,endpoint.elapsed);
+  assert.equal(retired.centerMotionPublication.phase,'retired');
+  assert.equal(retired.centerMotionPublication.remainingSeconds,command.seconds);
+  assert.deepEqual(retired.centerMotionPublication.worldBoundary,proof.reference.worldBoundary);
+  assert.equal(proof.reference.bodyId,arrival.record.resources.nativeHomeArrival.bodyId);
+  assert.equal(JSON.parse(retired.snapshot).workers[0].status,'home');
+  await world.present();
+  const replay=await advanceDrawing(world,command);
+  const [spawn]=replay.events.filter(event=>event.type==='RaidSpawned');
+  assert(spawn);
+  assert(Math.abs(spawn.simulationTime-expectedSpawn)<1e-8);
+  assert.equal(replay.stepsExecuted,command.steps);
+  assert(Math.abs(replay.elapsed-(endpoint.elapsed+command.steps*command.seconds))<1e-8);
+  assert.equal(JSON.parse(replay.snapshot).workers[0].status,'home');
+  const closing=world.records.find(record=>record.kind==='gate-motion'&&record.committed);
+  assert(closing&&closing.resources.worldBoundary.effectiveTime===endpoint.elapsed);
+  await untilProduction(world,()=>world.records.some(record=>record.kind==='animal-crop-route'&&record.committed));
+  const next=await advanceDrawing(world,step);
+  assert.equal(next.events.filter(event=>event.type==='RaidSpawned').length,0);
+  assert.deepEqual(world.faults,[]);
+  assert.deepEqual(world.errors,[]);
+ }finally{arrival?.release();await world.close();}
+});
+
 test('a public Desert night checkpoint and terminal Draw loss continue the closing motor acquired before RaidSpawned',{timeout:90000},async()=>{
  const checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
  checkpoint.time=321.5;

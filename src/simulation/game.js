@@ -2015,7 +2015,7 @@ function prepareClockEvents(s,nav){
   if(s.dayPlan&&!s.dayPlan.done&&s.time>=s.dayPlan.at){s.dayPlan.done=s.postgame||spawnRaid(s,s.dayPlan,nav,true)!==false;}
   if(s.nightPlan&&!s.nightPlan.done&&s.time>=s.nightPlan.at&&(!s.dayPlan||activeRaidEntryPlan(s)!==s.dayPlan)){s.nightPlan.done=!s.nightPlan.group?.length||spawnRaid(s,s.nightPlan,nav)!==false;}
 }
-export function tick(s,seconds,nav,{clockRate=1,expiringShield=null,centerRuin=null}={}) {
+export function tick(s,seconds,nav,{clockRate=1,expiringShield=null,centerRuin=null,nightHomeEndpoint=null}={}) {
   if(!Number.isFinite(seconds)||seconds<0)throw new Error('Paso temporal inválido');
   if(!Number.isFinite(clockRate)||clockRate<=0||clockRate>1000000)throw TypeError('Invalid native game clock rate');
   if(seconds>1e-9&&!s.pauses.length&&!s.result&&!nav.intentTaskPlanner&&s.workers.some(worker=>worker.nativeRouteAdmission!==undefined))throw Error('Native task state requires resource admission before legacy movement');
@@ -2104,15 +2104,19 @@ export function tick(s,seconds,nav,{clockRate=1,expiringShield=null,centerRuin=n
     if(tickProfile){tickProfile.raid+=performance.now()-tickMark;tickMark=performance.now();}
     updateWorkers(s,step,nav);
     if(tickProfile)tickProfile.workers+=performance.now()-tickMark;
-    // Arrival is an event at the end of this interval. Newly spawned animals
-    // must not move for time that elapsed before they existed.
-    prepareClockEvents(s,nav);
-    if(s.time>=600 && !s.raid && !s.result && (!s.nightPlan?.group?.length||s.nightPlan.done))closeNight(s);
+    // Birth follows the end of this interval. If a native refuge arrival
+    // needs publication, the next advance handles birth at the same clock.
+    const home=nightHomeEndpoint?.();
+    if(!home){
+      prepareClockEvents(s,nav);
+      if(s.time>=600 && !s.raid && !s.result && (!s.nightPlan?.group?.length||s.nightPlan.done))closeNight(s);
+    }
     if(nativeExecution===1&&!['committed','unchanged'].includes(nav.intentTaskPlanner.commitNativeCausalClock({rate:clockRate,paused:!!s.pauses.length||!!s.result}).status))throw Error('Native task step could not commit its causal boundary');
+    if(home)return {nightHome:home,remainingSeconds:left};
   }
 }
 export function advanceReal(s,seconds,nav,options={}) {
-  const {nightFastForward=true,onTick=null,onClockSegment=null,expireShield=null,prepareCenterRuin=null}=options;
+  const {nightFastForward=true,onTick=null,onClockSegment=null,expireShield=null,prepareCenterRuin=null,nightHomeEndpoint=null}=options;
   if(onClockSegment!==null&&typeof onClockSegment!=='function')throw TypeError('Invalid simulation clock observer');
   let left=seconds;
   const finishCarryRaid=()=>{
@@ -2171,9 +2175,10 @@ export function advanceReal(s,seconds,nav,options={}) {
         return finishCarryRaid()??(left>1e-9?advanceReal(s,left,nav,options):undefined);
       });
     }
-    tick(s,real*speed,nav,{clockRate:speed});
+    const stopped=tick(s,real*speed,nav,{clockRate:speed,nightHomeEndpoint});
     if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
     if(onTick)onTick();
+    if(stopped)return Promise.resolve({nightHome:stopped.nightHome,remainingSeconds:left+stopped.remainingSeconds/speed});
     const stopCut=finishCarryRaid();
     if(stopCut)return stopCut;
   }

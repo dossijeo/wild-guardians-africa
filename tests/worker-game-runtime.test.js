@@ -330,6 +330,40 @@ for(const {done,remaining,elapsed,nextCount} of [
   assert.equal(runtime.status().pendingSteps,0);
  }finally{runtime.dispose();}
 });
+test('Hosted publishes the Night Home endpoint and preserves the partial step ahead of later commands',async()=>{
+ let now=0,wake;
+ const sent=[],accepted=[];
+ const client={ready:Promise.resolve(),submit(command){
+  let resolve;
+  sent.push({command,result:new Promise(done=>{resolve=done;}),resolve});
+  return {accepted:true,result:sent.at(-1).result};
+ },dispose(){}};
+ const world={createConfirmedReceiver(){return {
+  accept(result){accepted.push(result);return {accepted:true};},
+  status(){return {sequence:accepted.length,lastElapsed:accepted.at(-1)?.elapsed??0};}
+ };}};
+ const runtime=createWorkerGameRuntime({client,world,session:'s',stepSeconds:.05,maxBatchSteps:2,
+  now:()=>now,schedule:callback=>(wake=callback,1),cancel(){}});
+ const reply=async(index,extra={})=>{
+  sent[index].resolve({sequence:index+1,elapsed:12,events:[],residency:{missing:[]},...extra});
+  await flush();
+ };
+ try{
+  const started=runtime.start();await flush();await reply(0);await started;
+  now=100;wake();assert.equal(sent[1].command.steps,2);
+  const pause=runtime.submit({kind:'pause',reason:'menu'});
+  await reply(1,{elapsed:12.02,stepsExecuted:0,centerMotionPublication:{version:1,kind:19,phase:'endpoint',actorId:7,
+   worldBoundary:{version:1,authorityEpoch:'authority',nativeSession:1,ticket:2,effectiveTime:11},remainingSeconds:.03}});
+  assert.equal(accepted[1].centerMotionPublication,undefined);
+  assert.deepEqual(sent[2].command,{kind:'advance',seconds:.03,nightFastForward:true});
+  await reply(2,{elapsed:12.05});
+  assert.deepEqual(sent[3].command,{kind:'advance',seconds:.05,nightFastForward:true});
+  await reply(3,{elapsed:12.10});
+  assert.deepEqual(sent[4].command,{kind:'pause',reason:'menu'});
+  await reply(4,{elapsed:12.10});await pause;
+  assert.equal(runtime.status().fault,null);
+ }finally{runtime.dispose();}
+});
 test('Hosted can journal an acquired crop while ordinary dispatch is frozen',async()=>{
  let allow=true;
  const submitted=[],received=[];

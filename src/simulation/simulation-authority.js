@@ -16,6 +16,7 @@ import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGrou
 import {copyPendingGateMotion,matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
 import {sameNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
+import {sameNativeHomeRouteAttestation} from '../world/native-home-route.js';
 import {nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
 import {validateNightGateClosing} from './native-authority-checkpoint.js';
 import {nativeWorldBoundaryCovers,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
@@ -160,7 +161,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   let guardianMetadata=null,guardianMetadataFailure=null,guardianTerrainEpoch=null,guardianTerrainManifest=null,activeHistoricalCapture=null;
   let nativeIntentControl=null;
   let nativeResourcePreparation=null;
-  let pendingNativeWorldResources=[],stoppedTaskProjectionUnpublished=false;
+  let pendingNativeWorldResources=[],stoppedTaskProjectionUnpublished=false,publishedNightHomeEndpoint=null;
   let publishedElapsed=game.elapsed;
   let publishedGameSequence=null,publishedPauses=[];
   let cropWaveSubmissionLoss=null;
@@ -932,6 +933,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(gate.gateOpen>0)motors.set(gate.id,{target:0,end:game.elapsed+gate.gateOpen*GATE_MOVE_SECONDS});
    }
    return {expected,motors};
+  }
+  function nightHomeEndpoint(){
+   const [worker]=game.workers,plan=game.nightPlan;
+   if(!nativeWorkerLifecycle||!nativeResourcePreparation||!nativeIntentControl||game.biome!=='desierto'||
+      game.time<300||game.raid||game.result||game.postgame||game.pauses.length||!civilShieldPhysicsAvailable()||
+      !plan?.group?.length||plan.done||game.dayPlan&&!game.dayPlan.done||game.workers.length!==1||
+      worker.status!=='returning'||worker.nativeRouteAdmission!=='native-home'||!nativeDesertRefugeLayout(game)?.gates.length)return null;
+   const execution=planner.nativeHomeRouteExecution(worker.id);
+   // A cold Home can start beyond the gate it already crossed. The issued
+   // refuge endpoint and the live gate layout establish the boundary.
+   if(!execution?.arrived||execution.executedThrough!==game.elapsed)return null;
+   return execution;
   }
   function liveRaidFlightCheckpointOwners(){
    const admission=game.workers[0]?.nativeRouteAdmission;
@@ -3138,6 +3151,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     // one of them before Draw samples this acquisition and invalidate it.
     const presentation=command.kind==='advance'&&nativeProduction?.awaitingPresentation();
     if(presentation)return presentation.then(()=>authority.execute(command));
+    const homeAtNight=command.kind==='advance'&&nightHomeEndpoint();
+    // Surface must see the endpoint before it can prepare Home19. The
+    // following command waits here with its entire time budget intact.
+    if(sameNativeHomeRouteAttestation(homeAtNight?.binding,publishedNightHomeEndpoint?.binding))
+      return nativeProduction.wake(game.workers[0].id).then(result=>{
+        if(closed||result?.status!=='committed'||!planner.nativeWorkerHomeInactive(homeAtNight.actorId))
+          throw Error('Night raid requires the published Home endpoint to retire');
+        return authority.execute(command);
+      });
     const cropLoss=cropWaveSubmissionLoss?.retired?cropWaveSubmissionLoss:null;
     const publishesCropLoss=cropLoss&&cropLoss.publishedSequence===null&&
       (command.kind==='advance'||command.kind==='snapshot'&&command.nativeCropLossHold===cropLoss.holdId);
@@ -3191,6 +3213,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const start=trackedActor&&!nativeBoundaryPending?{at:game.elapsed,x:trackedActor.x,z:trackedActor.z}:null;if(start){motionSegments=[];motionTopologyBefore=nav.version;}const peerCapture=start&&trackMotionPeers?captureMotionPeers(game,trackedActor):null,worldCapture=trackWorldMotion&&!nativeBoundaryPending?captureWorldMotion(game,()=>({topology:nav.version,chunks:session.core.chunkRevision(),terrain:session.horizonSource.revision(),payloads:terrainGeneration}),()=>workerPhysicsActivity(physics),{...(command.captureClockSegments===true?{spatialNavigation:nav,...(physics?{readPhysicsPoses:()=>physics.postStepPoses()}:{})}:{}),includeHyenaSamples:captureHyenaDiagnostics}):null;
      const steps=command.steps??1,options={nightFastForward:command.nightFastForward,...(clockCapture?{onClockSegment:segment=>{if(!clockCapture.complete)return;const previous=clockCapture.segments.at(-1);if(previous&&previous.rate===segment.rate&&previous.end===segment.start){previous.end=segment.end;previous.realDuration+=segment.realDuration;}else if(clockCapture.segments.length<256)clockCapture.segments.push(segment);else{clockCapture.complete=false;clockCapture.segments=[];}}}:{}),...(worldCapture||eventBoundaries?{onTick:()=>{if(worldCapture)try{worldCapture.sampleTick();}catch{worldCapture.invalidateSamples();}if(eventBoundaries)try{eventBoundaries.sample(game,events);}catch{eventBoundaries.invalidate();}}}:{})};
      let advanceResult;
+     if(nativeWorkerLifecycle&&nativeBodies&&game.biome==='desierto')options.nightHomeEndpoint=nightHomeEndpoint;
      if(mixedFlight&&nativeBodies)options.finishCarryRaid=()=>finishCarryRaid(()=>advanceResult);
      if(qualifyShieldExpiry&&nativeBodies&&
         game.spells.some(spell=>spell.kind==='shield'&&spell.remaining<=command.seconds*steps*(command.nightFastForward?5:1)+1e-9))
@@ -3214,6 +3237,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        return stepsExecuted<steps&&!residency().missing.length;
      };
      let recoveryCut=null,centerMotionPublication=null,pendingRuinRecovery=false,gateMotionRecoveryCut=null,carryRaidRecoveryCut=null,pendingFlightRecoveryCut=null;
+     const nightHomeRetirement=publishedNightHomeEndpoint&&nativeProduction.unpublishedHomeArrival(game.workers[0]?.id,sequence);
+     if(nightHomeRetirement&&(!sameNativeHomeRouteAttestation(nightHomeRetirement.reference.sourceHome,publishedNightHomeEndpoint.binding)||
+        nightHomeRetirement.reference.worldBoundary.effectiveTime!==game.elapsed))throw Error('Night Home retirement changed its published endpoint');
+     const publishNightHomeEndpoint=(home,remainingSeconds)=>{
+       publishedNightHomeEndpoint=home;
+       centerMotionPublication={version:1,kind:19,phase:'endpoint',actorId:home.actorId,
+         worldBoundary:home.binding.reference.worldBoundary,remainingSeconds};
+     };
      for(const [worker,status] of restoredHomesAtSavedCut)if(!game.workers.includes(worker)||worker.status!==status)restoredHomesAtSavedCut.delete(worker);
      const restoredHomeAtSavedCut=game.pauses.length?null:restoredHomesAtSavedCut.keys().next().value;
      const openingFlight=restoredHomeAtSavedCut?.status==='fleeing'&&planner.nativeRestoredPendingFlight();
@@ -3222,9 +3253,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const runSteps=first=>{
        if(restoringFarmFlight){stepsExecuted=0;return;}
        if(savedFlight?.marker.strike&&restoredAnimal&&planner.nativeAnimalCropState(restoredAnimal.id)?.mode===5){stepsExecuted=0;return;}
+       if(first===0&&homeAtNight){
+         stepsExecuted=0;
+         publishNightHomeEndpoint(homeAtNight,command.seconds);
+         return Promise.resolve();
+       }
        for(let i=first;i<steps;i++){
          const boundary=advanceReal(game,command.seconds,nav,options);
          if(boundary)return boundary.then(stopped=>{
+           if(stopped?.nightHome){
+             const {nightHome:home}=stopped,remainingSeconds=stopped.remainingSeconds>1e-9?stopped.remainingSeconds:0;
+             if(remainingSeconds)stepsExecuted=i;
+             else completeStep(i);
+             publishNightHomeEndpoint(home,remainingSeconds);
+             return;
+           }
            if(stopped?.carryRaidRecoveryCut){
              const remainingSeconds=stopped.remainingSeconds>1e-9?stopped.remainingSeconds:0;
              if(remainingSeconds)stepsExecuted=i;
@@ -3320,7 +3363,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        else centerMotionPublication={...motion,remainingSeconds:command.seconds};
      };
      if(opening)openingHomeAdvance=opening;
-     try{pending=restoredHomeAtSavedCut?publishRestoredHomeAtSavedCut():restoringCenterWave&&!game.pauses.length?restoreCenterWaveBeforeAdvance():
+     // Publish the retirement before arming an unattended motor or opening
+     // the raid. Surface needs to adopt the absent worker for that next frame.
+     try{pending=nightHomeRetirement?Promise.resolve().then(()=>{
+       stepsExecuted=0;
+       centerMotionPublication={version:1,kind:19,phase:'retired',actorId:publishedNightHomeEndpoint.actorId,
+         worldBoundary:nightHomeRetirement.reference.worldBoundary,remainingSeconds:command.seconds,retirement:nightHomeRetirement};
+     }):restoredHomeAtSavedCut?publishRestoredHomeAtSavedCut():restoringCenterWave&&!game.pauses.length?restoreCenterWaveBeforeAdvance():
        restoringShelteredMotors&&!game.pauses.length?runGateMotionAdvance(restoreShelteredClosingGates).then(finishGateMotion):
        closing?runGateMotionAdvance(owner=>{
         owner.unattended=true;
@@ -3784,6 +3833,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       cropLoss.publishedSequence=sequence;
     }
     if(tutorial)result.tutorialUpdate=tutorial.updateStatus(projectedPaths?JSON.stringify(game):result.liveSnapshot??result.snapshot);if(pendingNativeWorldResources.length){result.nativeWorldResources=pendingNativeWorldResources;pendingNativeWorldResources=[];}
+    if(publishedNightHomeEndpoint&&planner.nativeWorkerHomeInactive(publishedNightHomeEndpoint.actorId))publishedNightHomeEndpoint=null;
     publishedElapsed=game.elapsed;publishedGameSequence=game.sequence;publishedPauses=[...game.pauses];
     hasPublishedSnapshot=true;if(coldWaveTerrainPublication===null)nativeProduction?.wake();return result;
     }

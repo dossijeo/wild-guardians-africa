@@ -1,6 +1,7 @@
 import {copyPublication} from './confirmed-snapshot-handoff.js';
 import {validateTutorialUpdateStatus} from '../tutorial/update-status.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
+import {copyNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
 import {MAX_COLD_RAID_CHUNK_BATCH} from '../world/raid-entry-residency.js';
 // Coordinates one authoritative Worker with a presentation-only WorldScene.
 // Its timer is independent of rendering; it never advances the game locally.
@@ -97,8 +98,11 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     const boundary=copyNativeWorldBoundary(motion?.worldBoundary),remaining=motion?.remainingSeconds,done=result.stepsExecuted;
     const ruin=motion?.kind===4;
     const restoredHome=motion?.kind===18;
+    const nightHome=motion?.kind===19;
+    const retirement=nightHome&&motion.phase==='retired'?copyNativeHomeArrivalAttestation(motion.retirement):null;
+    const actor=Number.isSafeInteger(motion?.actorId)&&motion.actorId>0;
     const attack=motion?.kind===27?Number.isSafeInteger(motion.attackId)&&motion.attackId>0:motion?.attackId===undefined;
-    if(item.kind!=='steps'||motion?.version!==1||![4,18,26,27].includes(motion.kind)||!attack||
+    if(item.kind!=='steps'||motion?.version!==1||![4,18,19,26,27].includes(motion.kind)||!attack||
        !boundary||!Number.isFinite(result.elapsed)||boundary.effectiveTime>result.elapsed||!Number.isSafeInteger(done)||
        !Number.isFinite(remaining)||remaining>command.seconds||result.unchanged||cut!==undefined||
        restoredHome&&(done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed)||
@@ -106,7 +110,11 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
          done<(remaining?0:1)||done>planned-(remaining?1:0)||!Array.isArray(result.nativeWorldResources)||
          !result.nativeWorldResources.some(resource=>resource.kind===4&&sameNativeWorldBoundary(resource.worldBoundary,boundary)&&
            sameNativeWorldBoundary(resource.nativeCenterRuin?.acquired,boundary)):
-         !Number.isSafeInteger(motion.actorId)||motion.actorId<1||done<0||done>=planned||remaining<=0))
+         nightHome?!actor||remaining<0||done<(remaining?0:1)||done>planned-(remaining?1:0)||
+           (retirement?done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed||
+             retirement.reference.actorId!==motion.actorId||!sameNativeWorldBoundary(retirement.reference.worldBoundary,boundary):
+             motion.phase!=='endpoint'||motion.retirement!==undefined):
+         !actor||done<0||done>=planned||remaining<=0))
      throw Error('Invalid center motion publication boundary');
     if(remaining===command.seconds)queue.unshift({kind:'steps',count:planned-done,seconds:item.seconds,fast:item.fast});
     else{

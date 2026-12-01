@@ -14,7 +14,7 @@ const flightStopMarkers=new Set(['pending-farm-flight-stop','pending-idle-flight
 // source. There is no copied request queue, movement clock or retry timer here.
 export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableCivilSuccessorSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,onError=()=>{}}){
  if(!state||!planner||[bodyId,getPublication,getResources,publicationSequence,terrainManifest,onError].some(f=>typeof f!=='function'))throw TypeError('Invalid native intent production');
- let closed=false,fault=null,active=null,last=null,lastAnimalMotion=null,quiescence=null;
+ let closed=false,fault=null,active=null,last=null,lastAnimalMotion=null,lastHomeArrival=null,quiescence=null;
  let interruptedRepair=null;
  const rejectedRuins=new Map();
  const retriedCropPreparation=new WeakMap();
@@ -229,6 +229,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     if(wakeKey!==undefined&&['unsupported','blocked'].includes(result.status))rejectedRuins.set(request.actorId,wakeKey);else rejectedRuins.delete(request.actorId);
     last={actorId:request.actorId,kind:request.kind,status:result.status,...(result.status==='committed'?{publicationSequence:publicationSequence()}:{}),...(result.error?{error:String(result.error)}:{})};
     lastAnimalMotion=result.status==='committed'?(result.nativeAnimalCropRouteBinding??result.nativeAnimalCropStrikeBinding??null):null;
+    lastHomeArrival=result.status==='committed'?(result.nativeHomeArrivalBinding??null):null;
     if(result.status==='committed-control-failed')throw Error('Native production committed without a live graphical control: '+result.error);
     if(result.status==='control-failed')throw Error(result.error??'Native production control failed');
     return result;
@@ -333,6 +334,8 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
  pendingCropSubmission:()=>active?.cropSubmission??null,
  awaitingPresentation:()=>active?.awaitingPresentation?active.promise:null,unpublishedAnimalMotion:(actor,sequence)=>
   last?.status==='committed'&&last.actorId===actor&&last.publicationSequence===sequence?lastAnimalMotion:null,
+ unpublishedHomeArrival:(actor,sequence)=>last?.status==='committed'&&last.kind==='home-arrival'&&
+  last.actorId===actor&&last.publicationSequence===sequence?lastHomeArrival:null,
  status:()=>({phase:closed?'closed':fault?'failed':quiescence?quiescence.settled?'suspended':'quiescing':active?'preparing':'idle',fault,active:active?{actorId:active.actorId,kind:active.kind}:null,last:last&&{...last}}),
   dispose(){if(closed)return;closed=true;active?.controller.abort();}};
 }
