@@ -1212,14 +1212,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   intención ordinaria. [Control de tráfico](../../tests/native-production-lifecycle.test.js).
 
   Un segundo control cruza el portón con la caja. Idle22 ocupa primero la
-  ruta de Task14 y después se queda sobre el cultivo. El trabajador asignado
-  conserva la tarea, la pose y las fases hasta que un paseo ordinario de Idle22
-  despeja el destino. WASM y el Host determinista verifican Task14, Harvest15,
-  Carry16 y liquidación17 en el cuerpo 2. Carry16 se presenta con el reloj
-  del portón 1000000 y Game registra una cosecha, una entrega y un solo abono.
-  Este control usa terreno y reservas reales con cola GPU determinista.
-  Quedan la presentación física del recorrido y la resolución si el
-  bloqueador no sale. [Regresión de cosecha con tráfico y portón](../../tests/migration-harvest-acceptance.pending.test.js).
+  ruta de Task14 y después se queda sobre el cultivo. Al terminar WATCH,
+  WASM reconoce la solicitud de cosecha vigente y elige un paseo local
+  cuyo destino deja libre todo el corredor del cosechador. Ambos conservan
+  sus poses y fases con READY retenido. El paseo adquiere por Idle22 y se
+  comprueba con la admisión habitual de terreno, hojas y reservas.
+  WASM y el Host determinista verifican Task14, Harvest15, Carry16
+  y liquidación17 en el cuerpo 2. Carry16 presenta el reloj del portón
+  1000000. Game registra una cosecha, una entrega y un solo abono.
+  El binario anterior falla en el primer límite WATCH. Quedan la
+  presentación física y los destinos que carecen de un paso local seguro.
+  [Regresión de cosecha con tráfico y portón](../../tests/migration-harvest-acceptance.pending.test.js).
 
   Cuando el conflicto de Task14 corresponde a un trabajador estacionario
   en mitad del corredor, WASM puede rodearlo con un desvío local y volver
@@ -1236,8 +1239,7 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   pasó con 0,589 m de separación lateral y el compañero inmóvil. Draw
   presentó Task14 y Carry16 a edad cero sobre el cuerpo 1 y el portón
   1000000. Picking seleccionó al trabajador en Harvest15. La entrega
-  se confirmó una vez a los 39,25 s y Draw drenó sin errores. Queda
-  resolver la ocupación persistente del destino.
+  se confirmó una vez a los 39,25 s y Draw drenó sin errores.
   [Control de Task14](../../tests/native-task-start-traffic.test.js) ·
   [Recibo de NVIDIA](performance/native-desert-task14-parked-detour-20261201.json).
 

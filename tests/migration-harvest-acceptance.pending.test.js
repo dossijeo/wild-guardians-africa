@@ -6,7 +6,7 @@ import {centerServicePoint} from '../src/world/centers.js';
 import {nativeFarmArrivalRouteFixture} from './helpers/native-farm-arrival-route.js';
 import {nativeProductionAuthority} from './helpers/native-production-authority.js';
 
-test('Harvest waits for the occupied crop and Carry delivers through a native gate',async()=>{
+test('Idle yields the occupied crop at the first WATCH boundary and Carry delivers through a native gate',async()=>{
  const opening=nativeFarmArrivalRouteFixture({peer:false});
  const state=structuredClone(opening.state);
  opening.close();
@@ -34,16 +34,42 @@ test('Harvest waits for the occupied crop and Carry delivers through a native ga
  state.plants.push(crop);
  const chunkKeys=[...Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`),'2,-1','2,0','2,1'];
  const commits=new Map();
+ let occupied,ready,holdAt,parked,released=false,yielded;
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawFarmGate:true,
-  onCommit(record,receipt){commits.set(record.kind,receipt);}});
+  onCommit(record,receipt){
+   commits.set(record.kind,receipt);
+   if(record.kind==='idle-stroll'&&ready)yielded??=receipt.nativeIdleStrollBinding;
+  }});
+ const receive=f.resourcePort.onmessage;
+ f.resourcePort.onmessage=event=>{
+  if(occupied!==undefined&&!ready&&event.data.kind==='nativeGateResourcesResult'&&
+     event.data.result?.preparedIdleStrollTemplate?.actorId===900011){ready=event;return;}
+  receive(event);
+ };
  try{
   const pose=w=>[w.x,w.z,w.heading,w.walkPhase,w.runPhase,w.carryPhase,w.runRemaining];
-  let final,delivery,waiting,occupied,departed,carryDrawn=false;
+  let final,delivery,waiting,watchEnd,departed,carryDrawn=false;
   for(let i=0;i<1100&&!delivery;i++){
    final=f.advance(.05);
    await f.present();
    assert.deepEqual(f.faults,[]);
    const [idle,harvester]=final.workers;
+   if(occupied!==undefined&&watchEnd===undefined&&idle.idleState?.mode==='watch'&&idle.idleState.remaining>0)
+    watchEnd=final.elapsed+idle.idleState.remaining;
+   if(ready&&!released){
+    holdAt??=final.elapsed;
+    parked??=pose(idle);
+    assert.deepEqual(pose(idle),parked);
+    assert.deepEqual(pose(harvester),waiting.pose);
+    assert.equal(idle.nativeRouteAdmission,'native-idle');
+    assert.equal(harvester.nativeRouteAdmission,'pending-resources');
+    assert.equal(final.plants.find(plant=>plant.id===crop.id).alive,true);
+    assert.equal(final.crates.length,0);
+    assert.equal(yielded,undefined);
+    if(final.elapsed-holdAt>=.3){released=true;receive(ready);}
+   }
+   if(watchEnd!==undefined&&!ready)
+    assert(final.elapsed<watchEnd+1,'The pending harvest must obtain a yield on the first WATCH boundary');
    const last=f.authority.nativeIntentProductionStatus().last;
    const start=commits.get('task-start');
    if(!start&&last?.actorId===worker.id&&last.kind==='task-start'&&last.status==='blocked'){
@@ -66,6 +92,9 @@ test('Harvest waits for the occupied crop and Carry delivers through a native ga
   }
   assert(delivery,'The assigned worker must deliver after the ordinary Idle stroll clears the crop');
   assert(waiting&&occupied>waiting.at&&departed>occupied);
+  assert(released&&yielded);
+  assert(yielded.reference.worldBoundary.effectiveTime>=holdAt+.3);
+  assert.equal(yielded.reference.bodyId,1);
   const start=commits.get('task-start').nativeTaskStartBinding.reference;
   const action=commits.get('task-action').nativeTaskActionBinding.reference;
   const carry=commits.get('task-consequence').nativeTaskConsequenceBinding;

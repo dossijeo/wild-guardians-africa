@@ -1327,6 +1327,16 @@ void releaseIntent(IntentState& s,uint64_t actor,PlanningState next,bool notify=
 }
 bool executionBindingCoherent(const IntentState&,uint64_t,uint32_t);
 #include "spatial-route-reservations.h"
+static const RouteSlot* currentTaskResourceRoute(const IntentState& s,const ActiveIntent& intent){
+  if(intent.animal||intent.home||!intent.requiresResources||intent.state!=PlanningState::AwaitingResources||
+     !intent.resourceRequestSequence||intent.slot>=s.routeSlots.size())return nullptr;
+  const auto& route=s.routeSlots[intent.slot];
+  if(!route.active||!route.pendingResources||route.suspended||route.actor!=intent.actor||route.generation!=intent.generation)return nullptr;
+  const auto task=s.tasks.find(intent.task);const auto target=s.targets.find(intent.target);
+  if(task==s.tasks.end()||task->second.assigned!=route.actor||task->second.target!=intent.target||
+     target==s.targets.end()||!target->second.active)return nullptr;
+  return &route;
+}
 bool gateStaticProofCurrent(const IntentState&);
 bool gateRouteBindingsCoherent(const IntentState&,const RouteSlot&,uint32_t);
 #include "spatial-idle-cycle.h"

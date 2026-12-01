@@ -1,19 +1,15 @@
 // A committed task claim can wait for graphical resources in its ONE route
 // slot. It is a request, not an issued route or a second trajectory registry.
 EMSCRIPTEN_KEEPALIVE int nav_intent_task_resource_request_version(){return 1;}
-static RouteSlot* pendingTaskRoute(double session,double slot,double generation,double sequence){
-  auto& s=state();
+static const RouteSlot* pendingTaskRoute(double session,double slot,double generation,double sequence){
+  const auto& s=state();
   if(!integer(session)||session!=double(s.session)||!integer(slot,true)||slot>=s.routeSlots.size()||
      !integer(generation)||generation>double(UINT32_MAX)||!integer(sequence))return nullptr;
-  auto& route=s.routeSlots[size_t(slot)];const auto found=s.activeIntents.find(route.actor);
-  if(!route.active||!route.pendingResources||route.suspended||route.generation!=uint32_t(generation)||
-     found==s.activeIntents.end())return nullptr;
-  const auto& intent=found->second;const auto task=s.tasks.find(intent.task);const auto target=s.targets.find(intent.target);
-  if(intent.animal||intent.home||!intent.requiresResources||intent.state!=PlanningState::AwaitingResources||
-     intent.slot!=uint32_t(slot)||intent.generation!=uint32_t(generation)||intent.resourceRequestSequence!=uint64_t(sequence)||
-     task==s.tasks.end()||task->second.assigned!=route.actor||task->second.target!=intent.target||
-     target==s.targets.end()||!target->second.active)return nullptr;
-  return &route;
+  const auto found=s.activeIntents.find(s.routeSlots[size_t(slot)].actor);
+  if(found==s.activeIntents.end())return nullptr;
+  const auto& intent=found->second;
+  if(intent.slot!=uint32_t(slot)||intent.generation!=uint32_t(generation)||intent.resourceRequestSequence!=uint64_t(sequence))return nullptr;
+  return currentTaskResourceRoute(s,intent);
 }
 EMSCRIPTEN_KEEPALIVE int nav_intent_pending_task_route(double actor){
   auto& s=state();s.pendingTaskRouteResult.fill(0);if(!integer(actor))return 0;

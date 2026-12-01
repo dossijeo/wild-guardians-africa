@@ -13,6 +13,7 @@ bool spatialMoveBodyFromIntent(uint64_t id,double x,double z);
 bool spatialBodiesParticipate(const SpatialBodyView& actor,const SpatialBodyView& other);
 int spatialBodyDetourFrom(uint64_t id,double x,double z,double goalX,double goalZ,int mask);
 extern "C" int spatial_body_detour(double id,double goalX,double goalZ,int mask);
+extern "C" int spatial_body_segment_clear(double id,double ax,double az,double bx,double bz,int mask);
 extern "C" const double* spatial_bodies_result_ptr();
 using SpatialBodyVisitor=void (*)(uint64_t,const SpatialBodyView&,void*);
 void spatialVisitBodiesBox(double minX,double minZ,double maxX,double maxZ,
