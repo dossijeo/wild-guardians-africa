@@ -266,7 +266,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     throw Error('Unsupported native prop mutation service; rebuild Wild Engine');
   if(wasm.nav_intent_terrain_mutation_version()!==1)
     throw Error('Unsupported native terrain mutation service; rebuild Wild Engine');
-  let raidFlight=null,refuge=null,ordinaryRefuge=null,restoredRefuge=null,restoredFarmFlight=null;
+  let raidFlight=null,refuge=null,ordinaryRefuge=null,restoredRefuge=null,restoredFarmFlight=null,movingHomeGateSource=null;
   let sequence=0,initialized=false,owningState=null,legacyCropHomes=false,lastIntentSequence=0,restoredWallRepairs=[],coldAnimalWave=null;
   let animalBirthDraft=null,liveAnimalWave=null;
   const heldWaveApproaches=new Map(),heldWaveRetreats=new Map(),heldWaveCropLosses=new Map();
@@ -346,7 +346,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       // Initial semantic absence grants no route or body permission. A reused
       // core can retain old bodies after nav_intent_reset; never bless those
       // as inactive merely because their new JS row says home.
-      raidFlight=null;refuge=null;restoredRefuge=null;restoredFarmFlight=null;coldAnimalWave=null;liveAnimalWave=null;heldWaveApproaches.clear();heldWaveRetreats.clear();heldWaveCropLosses.clear();
+      raidFlight=null;refuge=null;restoredRefuge=null;restoredFarmFlight=null;movingHomeGateSource=null;coldAnimalWave=null;liveAnimalWave=null;heldWaveApproaches.clear();heldWaveRetreats.clear();heldWaveCropLosses.clear();
       legacyCropHomes=!!wasm.nav_animal_crop_state&&wasm.spatial_body_count()===0&&state.biome!=='desierto'&&!!state.raid?.animals[0]&&
         !state.structures.some(v=>v.gate&&v.status!=='ruined')&&
         !!(nativeShelteredSavannaCropWave(state)||nativeCropRouteSubject(state,state.raid.animals[0])||
@@ -1179,7 +1179,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const pair={raid:state.raid,animal,worker,event:marker.spawnSequence,animalBody:body,workerBody,
       birth,centerAttack:!!retreat||subject?.purpose==='center',carryCrop:state.biome==='desierto'&&!!subject&&!subject.purpose,
       cold:true,coldStrike:!!marker.strike,coldRetreat:!!retreat,farmSequence:farm?.assignmentSequence,
-      ...(marker.homeOpening?{homeOpening:{...marker.homeOpening,at:marker.at,gates:marker.gates}}:{}),
+      ...(marker.homeOpening?{homeOpening:{...marker.homeOpening,at:marker.at,gates:marker.gates,pending:marker.version===4}}:{}),
       ...(marker.homePath?{gateIds:savedRaidFlightHomeGateIds(marker)}:{})};
     raidFlight=pair;
     const requested=marker.farmStop?subject.purpose==='center'&&requestNativeCenterBirth(state,animal,{
@@ -2267,6 +2267,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(motion.mode!==2||motion.arrived)return null;
     const crop=nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,flightWorker:worker});
     return crop&&!crop.binding.gateIds.length?home:null;
+  }
+  function nativeRaidFlightPendingGateIds(home){
+    const source=movingHomeGateSource;
+    const world=raidFlight?.movingHomeWorld;
+    return source&&world&&sameNativeHomeRequestReference(home,source.request)&&
+      sameNativeWorldBoundary(world,source.worldBoundary)&&sameNativeWorldBoundary(world,nativeWorldBoundary())?source.gateIds:null;
   }
   function currentRefuge(saved=refuge,{wholeRoster=false}={}){
     const game=owningState;
@@ -4980,6 +4986,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(!nativeHomeRequestContinuesMovingHome(request,actual.binding)||request.requestedAt!==actual.executedThrough||
        request.raidSpawnSequence!==raidSpawnSequence||['x','z','yaw','runPhase','walkPhase','carryPhase','runRemaining'].some(key=>request.pose[key]!==actual[key]))
       throw Error('Native Home flight lost its executed source');
+    movingHomeGateSource={request,gateIds:actual.binding.gateIds,worldBoundary:actual.binding.reference.worldBoundary};
     return request;
   };
   const homeArrivalReference=(h,ticket,sourceHome)=>{
@@ -5083,7 +5090,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const flightRouteClear=proposal=>{
       const ids=raidFlight?.gateIds;
       const saved=raidFlight?.homeOpening;
-      if(saved&&((proposal.rows[15]===0)!==saved.waiting||saved.motors.some(motor=>{
+      if(saved&&(!saved.pending&&(proposal.rows[15]===0)!==saved.waiting||saved.motors.some(motor=>{
         const gate=proposal.gates.find(row=>row.gateId===motor.gateId),opening=saved.gates.find(row=>row.id===gate?.entityId)?.opening;
         return !gate||gate.rows[1]!==opening||gate.rows[3]!==1||
           Math.abs(gate.rows[2]-proposal.startTime-(motor.end-saved.at))>1e-9;
@@ -5864,7 +5871,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     structureFor:id=>structuresById.get(numericId(id))??null,
     getUnprotectedCropGroups,
     findPlantingSite,releasePlantingSite,
-    nativeRaidFlightPendingCheckpoint,nativeRestoredPendingFlight,nativeRaidFlightFarmCheckpoint,declareRestoredRaidFlightFarm,nativePendingCenterRuinRecovery,nativeRefugeClosingGateRecovery,nativeRefugeClosingGatePrograms,
+    nativeRaidFlightPendingCheckpoint,nativeRaidFlightPendingGateIds,nativeRestoredPendingFlight,nativeRaidFlightFarmCheckpoint,declareRestoredRaidFlightFarm,nativePendingCenterRuinRecovery,nativeRefugeClosingGateRecovery,nativeRefugeClosingGatePrograms,
     stoppedTaskHomeRecovery,stoppedStrollTaskRecovery,stoppedFarmTaskRecovery,stoppedFarmArrivalRecovery,prepareNativeCenterRuin,takeRefugeReturn,nativeRefugeReturnCheckpoint,intentChanges,routePoints,replanNativeShieldCrop,startNativeAnimalCropRouteAfterGpuQuiescence:options=>acquireNativeAnimalCrop(options,26),startNativeAnimalCropStrikeAfterGpuQuiescence:options=>acquireNativeAnimalCrop(options,27),declareColdAnimalWave,requestNativeAnimalCropRoute,requestRestoredAnimalStrike,requestNativeProtectedSuccessor,requestNativeCenterSuccessor,acquireEncounterRetreat,prepareEncounterRetreat,observeRetreatEncounter,hasRetreatEncounter,applyRetreatEncounter,prepareEncounterExhaustion,consumeEncounterExhaustion,confirmEncounterExhaustion,encounterRetreatOwner,requestEncounterRetreat,encounterCheckpoint,restoreEncounterWorker,restoreEncounterApproach,encounterApproachPending,encounterCheckpointBlocked,encounterRecoveryCurrent,finishEncounterRecovery,requestEncounterHome,prepareHomeEncounterImpact,prepareCenterEncounterStep,consumeHomeEncounterImpact,verifyEncounterBoundary,declareRaidFlightPair,declareRestoredRaidFlightHome,restoreRaidFlightPair,nativeRaidFlightMember,nativeCenterFlightAnimalReady,nativeCenterFlightStrikeReady,requestNativeRetreat,requestRestoredAnimalRetreat,finishNativeRetreat,nativeFinishedAnimalRetreat,nativeFinishedAnimalCrop,nativeAnimalCropState,nativeAnimalCropRouteExecution,nativeEncounterFallRecovery,nativeStationaryEncounterRecovery,nativeRaidFlightRecoveryExecutions,nativeRestoredFlightMotion,nativeRefugeCropRecovery,nativeCenterRuinRouteRecovery,nativeAnimalCropStrikeExecution,nativeAnimalRouteBinding,nativeRouteTiming,nativeRouteTimeKnots,sampleNativeRoute,captureNativeRoutePresentation,nativeGateRouteSweep,nativeGateMechanism,nativeGateMechanismPose,nativeGateMechanismSegment,nativeGateMechanismWorldVertices,prepareNativeGateMotionAfterGpuFence,inspectNativeStructureStops,inspectNativeGateAdditionStops,inspectNativeGateRemovalStops,addNativeBarriersAfterGpuQuiescence,addNativeBarrierAfterGpuQuiescence,mutateNativeOverlayAfterGpuQuiescence,mutateNativeWorldAfterGpuQuiescence,stopNativeIdleStrollAfterGpuQuiescence,stopNativeFarmArrivalAfterGpuQuiescence,prepareNativeRouteMotion,reserveNativeRoute,admitNativeGateRoute,nativeGateCrossings,nativeSuspendedGateRoute,suspendNativeGateRoute,resumeNativeGateRoute,resumeNativeGateRouteAfterGpuQuiescence,prepareNativeGateResumeProposal,captureNativeGateResumeProposal,cancelNativeGateResumeProposal,revalidateNativeGateResumeProposal,prepareNativeTaskStartProposal,captureNativeTaskStartProposal,revalidateNativeTaskStartProposal,cancelNativeTaskStartProposal,
     beginNativeRouteExecution,advanceNativeRouteExecution,stopNativeRouteExecution,nativeRouteExecution,nativeGameExecutionState,advanceNativeGameExecution,nativeTaskExecution,nativeTaskCancellationSource,nativeTaskCancellationSupported,cancelNativePendingTask,pendingTaskShiftEnd,requestNativeTaskActionResources,nativeTaskActionRequest,
     startNativeTaskActionAfterGpuQuiescence,prepareNativeTaskActionProposal,captureNativeTaskActionProposal,revalidateNativeTaskActionProposal,cancelNativeTaskActionProposal,cancelNativeTaskActionForRaidFlight,
@@ -7639,7 +7646,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
       return result;
     },routePoints:bridge.routePoints,
     prepareNativeCenterRuin:bridge.prepareNativeCenterRuin,replanNativeShieldCrop:bridge.replanNativeShieldCrop,startNativeAnimalCropRouteAfterGpuQuiescence:bridge.startNativeAnimalCropRouteAfterGpuQuiescence,startNativeAnimalCropStrikeAfterGpuQuiescence:bridge.startNativeAnimalCropStrikeAfterGpuQuiescence,declareColdAnimalWave:bridge.declareColdAnimalWave,declareLiveAnimalWave:bridge.declareLiveAnimalWave,requestNativeAnimalCropRoute:bridge.requestNativeAnimalCropRoute,requestRestoredAnimalStrike:bridge.requestRestoredAnimalStrike,declareRaidFlightPair:bridge.declareRaidFlightPair,declareRestoredRaidFlightHome:bridge.declareRestoredRaidFlightHome,restoreRaidFlightPair:bridge.restoreRaidFlightPair,acquireEncounterRetreat:bridge.acquireEncounterRetreat,prepareEncounterRetreat:bridge.prepareEncounterRetreat,observeRetreatEncounter:bridge.observeRetreatEncounter,hasRetreatEncounter:bridge.hasRetreatEncounter,applyRetreatEncounter:bridge.applyRetreatEncounter,prepareEncounterExhaustion:bridge.prepareEncounterExhaustion,consumeEncounterExhaustion:bridge.consumeEncounterExhaustion,confirmEncounterExhaustion:bridge.confirmEncounterExhaustion,encounterRetreatOwner:bridge.encounterRetreatOwner,requestEncounterRetreat:bridge.requestEncounterRetreat,encounterCheckpoint:bridge.encounterCheckpoint,restoreEncounterWorker:bridge.restoreEncounterWorker,restoreEncounterApproach:bridge.restoreEncounterApproach,encounterApproachPending:bridge.encounterApproachPending,encounterCheckpointBlocked:bridge.encounterCheckpointBlocked,nativeRefugeReturnCheckpoint:bridge.nativeRefugeReturnCheckpoint,encounterRecoveryCurrent:bridge.encounterRecoveryCurrent,finishEncounterRecovery:bridge.finishEncounterRecovery,requestEncounterHome:(state,w)=>bridge.requestEncounterHome(state,w)&&projectNativeHomeExecution(state,w),prepareHomeEncounterImpact:bridge.prepareHomeEncounterImpact,prepareCenterEncounterStep:bridge.prepareCenterEncounterStep,consumeHomeEncounterImpact:bridge.consumeHomeEncounterImpact,verifyEncounterBoundary:bridge.verifyEncounterBoundary,nativeRaidFlightMember:bridge.nativeRaidFlightMember,nativeCenterFlightAnimalReady:bridge.nativeCenterFlightAnimalReady,nativeCenterFlightStrikeReady:bridge.nativeCenterFlightStrikeReady,nativeFinishedAnimalRetreat:bridge.nativeFinishedAnimalRetreat,nativeFinishedAnimalCrop:bridge.nativeFinishedAnimalCrop,nativeCropWaveRecoveryCut:bridge.nativeCropWaveRecoveryCut,nativeAnimalCropState:bridge.nativeAnimalCropState,nativeAnimalRouteBinding:bridge.nativeAnimalRouteBinding,nativeAnimalCropRouteExecution:bridge.nativeAnimalCropRouteExecution,nativeEncounterFallRecovery:bridge.nativeEncounterFallRecovery,nativeStationaryEncounterRecovery:bridge.nativeStationaryEncounterRecovery,nativeRaidFlightRecoveryExecutions:bridge.nativeRaidFlightRecoveryExecutions,nativeRestoredFlightMotion:bridge.nativeRestoredFlightMotion,nativeRefugeCropRecovery:bridge.nativeRefugeCropRecovery,nativeCenterRuinRouteRecovery:bridge.nativeCenterRuinRouteRecovery,nativeAnimalCropStrikeExecution:bridge.nativeAnimalCropStrikeExecution,nativeRouteTiming:bridge.nativeRouteTiming,nativeRouteTimeKnots:bridge.nativeRouteTimeKnots,sampleNativeRoute:bridge.sampleNativeRoute,captureNativeRoutePresentation:bridge.captureNativeRoutePresentation,
-    nativeRaidFlightPendingCheckpoint:bridge.nativeRaidFlightPendingCheckpoint,nativeRestoredPendingFlight:bridge.nativeRestoredPendingFlight,nativePendingCenterRuinRecovery:bridge.nativePendingCenterRuinRecovery,nativeRefugeClosingGateRecovery:bridge.nativeRefugeClosingGateRecovery,
+    nativeRaidFlightPendingCheckpoint:bridge.nativeRaidFlightPendingCheckpoint,nativeRaidFlightPendingGateIds:bridge.nativeRaidFlightPendingGateIds,nativeRestoredPendingFlight:bridge.nativeRestoredPendingFlight,nativePendingCenterRuinRecovery:bridge.nativePendingCenterRuinRecovery,nativeRefugeClosingGateRecovery:bridge.nativeRefugeClosingGateRecovery,
     nativeRefugeClosingGatePrograms:bridge.nativeRefugeClosingGatePrograms,
     nativeRaidFlightFarmCheckpoint:bridge.nativeRaidFlightFarmCheckpoint,declareRestoredRaidFlightFarm:bridge.declareRestoredRaidFlightFarm,
     finishRestoredRaidFlightFarm(state,saved,workerBody,animalBody){

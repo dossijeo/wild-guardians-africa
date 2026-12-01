@@ -182,8 +182,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   if(savedFlightMarker!==undefined&&(savedWorkerLifecycle!==1||savedRefuge!==undefined||savedEncounter))
    throw Error('Saved native raid flight has another owner');
   const savedFlight=savedFlightMarker===undefined?null:nativeRaidFlightCheckpointActors(game,savedFlightMarker);
-  const restoredCivilHomes=new Set(savedWorkerLifecycle===1&&!game.raid&&!savedFlight?
+  const restoredHomesAtSavedCut=new Set(savedWorkerLifecycle===1&&!game.raid&&!savedFlight?
    game.workers.filter(worker=>worker.nativeRouteAdmission==='native-home'&&worker.status==='returning'):[]);
+  const restoredOpeningHome=savedFlight?.marker.version===4?savedFlight.worker:null;
+  if(restoredOpeningHome)restoredHomesAtSavedCut.add(restoredOpeningHome);
   let restoringFarmFlight=!!savedFlight?.marker.farmStop;
   const savedCrop=savedWorkerLifecycle===1?shelteredCropCheckpointAnimal(game,savedRefuge!==undefined):null;
   const savedRetreat=savedWorkerLifecycle===1?(savedFlight?.marker.retreat?savedFlight.animal:null)??shelteredCenterRetreat(game)??(savedCrop?.status==='retreating'?savedCrop:null):null;
@@ -947,10 +949,24 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    }
    const movingGates=gates.filter(gate=>!settledGateCheckpointPose(gate));
    if(admission==='pending-raid-flight-resources'){
-    const restoringOpening=savedFlight?.marker.homeOpening&&game.workers[0]===savedFlight.worker&&game.raid.animals[0]===savedFlight.animal;
-    if(restoringOpening||movingHome||movingGates.length)return null;
     const pending=planner.nativeRaidFlightPendingCheckpoint();
-    return pending?{pending,gates}:null;
+    if(!pending)return null;
+    const restoringOpening=savedFlight?.marker.homeOpening&&game.workers[0]===savedFlight.worker&&game.raid.animals[0]===savedFlight.animal;
+    if(restoringOpening)return savedFlight.marker.version===4&&game.elapsed===savedFlight.marker.at&&!movingGates.length&&
+      sameCheckpointGateOpenings(gates,savedFlight.marker)?
+      {pending,gates,homeOpening:savedFlight.marker.homeOpening}:null;
+    if(!movingHome)return movingGates.length?null:{pending,gates};
+    if(game.biome!=='desierto'||!movingGates.length)return null;
+    const gateIds=planner.nativeRaidFlightPendingGateIds(pending);
+    if(!gateIds)return null;
+    const motors=[];
+    for(const gate of movingGates){
+     const gateId=Number(gate.id.slice('structure-'.length)),motor=gateBindings.read(gate.id);
+     if(!gateIds.includes(gateId)||motor?.sampledAt!==game.elapsed||motor.opening!==gate.gateOpen||
+        !(motor.opening>motor.from&&motor.opening<1)||motor.target!==1||motor.at>=game.elapsed||motor.endsAt<=game.elapsed)return null;
+     motors.push({gateId,from:motor.from,target:1,start:motor.at,end:motor.endsAt});
+    }
+    return {pending,gates,homeOpening:{waiting:false,motors}};
    }
    const strike=(game.biome==='desierto'||movingHome)&&savedRaidStrike(game.raid.animals[0]);
    const owners=planner.nativeRaidFlightRecoveryExecutions(strike?27:26);
@@ -1092,7 +1108,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function captureRaidFlightCheckpoint(state,{pending,home,gates,gateIds,farmStop,strike,homeOpening}){
    const [worker]=state.workers,[animal]=state.raid.animals;
-   if(pending)return captureNativeRaidFlightCheckpoint(state,worker,animal,pending.raidSpawnSequence,null,gates,[],farmStop);
+   if(pending)return captureNativeRaidFlightCheckpoint(state,worker,animal,pending.raidSpawnSequence,null,gates,[],farmStop,null,homeOpening);
    const handle=home.nativeRoute.routeHandle,points=planner.routePoints(handle),sample=planner.sampleNativeRoute(handle,state.elapsed);
    if(!points||!sample||sample.x!==worker.x||sample.z!==worker.z||sample.firstRemainingPoint<0||
       sample.firstRemainingPoint*2>=points.length)throw Error('Native raid flight checkpoint lost its Home corridor');
@@ -3149,8 +3165,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        return stepsExecuted<steps&&!residency().missing.length;
      };
      let recoveryCut=null,centerMotionPublication=null,pendingRuinRecovery=false,gateMotionRecoveryCut=null,carryRaidRecoveryCut=null;
-     for(const worker of restoredCivilHomes)if(!game.workers.includes(worker)||worker.status!=='returning')restoredCivilHomes.delete(worker);
-     const restoredCivilHome=game.pauses.length?null:restoredCivilHomes.values().next().value;
+     for(const worker of restoredHomesAtSavedCut)if(!game.workers.includes(worker)||worker.status!==(worker===restoredOpeningHome?'fleeing':'returning'))restoredHomesAtSavedCut.delete(worker);
+     const restoredHomeAtSavedCut=game.pauses.length?null:restoredHomesAtSavedCut.values().next().value;
      const runSteps=first=>{
        if(restoringFarmFlight){stepsExecuted=0;return;}
        if(savedFlight?.marker.strike&&restoredAnimal&&planner.nativeAnimalCropState(restoredAnimal.id)?.mode===5){stepsExecuted=0;return;}
@@ -3214,18 +3230,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        restoringCenterWave=false;
        return runSteps(0);
      }
-     async function publishRestoredCivilHome(){
-       // The next raid can replace the civil route with its flight request.
-       // Publish the acquired Home at the saved clock before that can happen.
-       const worker=restoredCivilHome;
+     async function publishRestoredHomeAtSavedCut(){
+       // Publish the acquired Home at the saved clock before a raid can
+       // replace it, or before a restored leaf spends the rest of its turn.
+       const worker=restoredHomeAtSavedCut;
        if(!planner.nativeHomeRouteExecution(worker.id)){
          const acquired=await nativeProduction.wake(worker.id);
-         if(closed||acquired?.status!=='committed')throw Error('Saved civil Home requires an acquired route before advancing');
+         if(closed||acquired?.status!=='committed')throw Error('Saved Home requires an acquired route before advancing');
        }
        const reference=planner.nativeHomeRouteExecution(worker.id)?.binding.reference;
        if(worker.nativeRouteAdmission!=='native-home'||reference?.worldBoundary.effectiveTime!==game.elapsed)
-         throw Error('Saved civil Home lost its acquired clock');
-       restoredCivilHomes.delete(worker);
+         throw Error('Saved Home lost its acquired clock');
+       restoredHomesAtSavedCut.delete(worker);
        stepsExecuted=0;
        centerMotionPublication={version:1,kind:18,actorId:reference.actorId,worldBoundary:reference.worldBoundary,remainingSeconds:command.seconds};
      }
@@ -3239,7 +3255,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        if(motion.gateMotionRecovery)gateMotionRecoveryCut={...motion.gateMotionRecovery,remainingSeconds:command.seconds};
        else centerMotionPublication={...motion,remainingSeconds:command.seconds};
      };
-     try{pending=restoredCivilHome?publishRestoredCivilHome():restoringCenterWave&&!game.pauses.length?restoreCenterWaveBeforeAdvance():
+     try{pending=restoredHomeAtSavedCut?publishRestoredHomeAtSavedCut():restoringCenterWave&&!game.pauses.length?restoreCenterWaveBeforeAdvance():
        restoringRefugeMotors&&!game.pauses.length?runGateMotionAdvance(restoreRefugeClosingGates).then(finishGateMotion):
        closing?runGateMotionAdvance(owner=>{
         owner.unattended=true;

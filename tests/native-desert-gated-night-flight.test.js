@@ -186,17 +186,17 @@ test('a Desert night raid reissues the occupied open gate crossing from the same
  }finally{await restored.close();}
 });
 
-test('a Desert night raid keeps the civil opening motor while Home18 waits for READY',{timeout:90000},async()=>{
+test('a Desert night raid keeps the civil opening motor while Home18 waits for READY and reloads that cut',{timeout:90000},async()=>{
  const checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
  checkpoint.time=checkpoint.nightPlan.at-(252.02-checkpoint.elapsed);
- let held,heldAt,released=false,first;
+ let held,heldAt,released=false,first,disk,liveHits;
  const opened=[],gateDraws=[];
  const world=await open(serialize(checkpoint),{onReady(record){
   if(record.kind==='home-route'&&record.resources.nativeHome.sourceRequest.raidSpawnSequence&&!held)
    return new Promise(release=>{held={record,release};});
  }});
  try{
-  const {events,shared}=await playNight(world,({current,frame,home})=>{
+  const {events,shared}=await playNight(world,async({current,frame,home})=>{
    const worker=current.workers[0];
    if(!current.raid||worker.nativeRouteAdmission!=='pending-raid-flight-resources')return;
    const opening=gateOf(current).gateOpen;
@@ -210,6 +210,7 @@ test('a Desert night raid keeps the civil opening motor while Home18 waits for R
    const gate=frame?.bindings.find(row=>row.nativeGate?.gateId===7);
    if(gate&&home&&!home.nativeHome.sourceRequest.raidSpawnSequence&&gate.elapsed>=first.elapsed)
     gateDraws.push({sequence:frame.sequence,elapsed:gate.elapsed,age:home.relativeTime,epoch:home.executionEpoch});
+   if(!disk&&held&&opening>first.opening&&opening<1)disk=await saveCheckpoint(world,current.slotId);
    if(held&&!released){
     heldAt??=current.elapsed;
     assert.equal(held.record.committed,false);
@@ -231,5 +232,73 @@ test('a Desert night raid keeps the civil opening motor while Home18 waits for R
    assert.equal(sample.sequence,openingDraws[0].sequence);
    assert.equal(sample.age,floorFloat32(spawn.simulationTime-sample.epoch));
   }
+  liveHits=events.filter(event=>event.type==='AnimalLogicalHit').map(({attackId,targetId})=>({attackId,targetId}));
  }finally{held?.release();await world.close();}
+ assert(disk,'the public checkpoint must be taken before the inherited gate finishes opening');
+ const marker=disk.workerNativeAuthorityCheckpoint.raidFlight;
+ const [motor]=marker.homeOpening.motors;
+ const opening=gateOf(disk).gateOpen;
+ assert.equal(marker.version,4);
+ assert.equal(marker.homePending,true);
+ assert.equal(marker.homePath,undefined);
+ assert.equal(marker.homeOpening.waiting,false);
+ assert.deepEqual(marker.gates,[{id:'structure-7',opening,reservedByHome:false}]);
+ assert.equal(motor.gateId,7);
+ assert(motor.end>disk.elapsed);
+ for(const key of ['gateId','end']){
+  const invalid=structuredClone(disk);
+  invalid.workerNativeAuthorityCheckpoint.raidFlight.homeOpening.motors[0][key]+=key==='gateId'?1:.05;
+  assert.throws(()=>savedNativeAuthorityOptions(serialize(invalid)),/Invalid saved Home gate opening/);
+ }
+ const lateMotor=structuredClone(disk);
+ const altered=lateMotor.workerNativeAuthorityCheckpoint.raidFlight.homeOpening.motors[0];
+ altered.start=(marker.at+disk.events.findLast(event=>event.type==='RaidSpawned').simulationTime)/2;
+ altered.from=opening-(marker.at-altered.start)/.6;
+ altered.end=altered.start+(1-altered.from)*.6;
+ assert.throws(()=>savedNativeAuthorityOptions(serialize(lateMotor)),/differs from the saved cohort/);
+ let coldReady;
+ const restored=await open(serialize(disk),{onReady(record){
+  if(record.kind==='home-route'&&!coldReady)return new Promise(release=>{coldReady={record,release};});
+ }});
+ try{
+  await untilProduction(restored,()=>coldReady?.record.packet);
+  const template=coldReady.record.resources.gates.find(gate=>gate.gateId===7);
+  assert(template,'the replacement Home must prepare the same gate');
+  assert.equal(template.rows[1],opening);
+  assert(Math.abs(template.rows[2]-motor.end)<1e-9);
+  const paused=restored.snapshot();
+  assert.equal(paused.elapsed,disk.elapsed);
+  assert.equal(gateOf(paused).gateOpen,opening);
+  const resaved=await saveCheckpoint(restored,disk.slotId);
+  assert.deepEqual(resaved.workerNativeAuthorityCheckpoint.raidFlight,marker);
+  let published=false;
+  const boundary=restored.command({kind:'advance',seconds:.05,steps:2,nightFastForward:true}).then(result=>{
+   published=true;
+   return result;
+  });
+  boundary.catch(()=>{});
+  for(let i=0;i<5;i++)await restored.present();
+  assert.equal(published,false);
+  assert.equal(coldReady.record.committed,false);
+  coldReady.release();
+  for(let i=0;i<2000&&!published;i++)await restored.present();
+  assert(published,'Home must publish its acquired boundary before consuming steps');
+  const acquired=await boundary;
+  assert.equal(acquired.stepsExecuted,0);
+  assert.equal(acquired.elapsed,disk.elapsed);
+  assert.equal(acquired.centerMotionPublication.kind,18);
+  assert.equal(acquired.centerMotionPublication.remainingSeconds,.05);
+  assert.equal(acquired.centerMotionPublication.worldBoundary.effectiveTime,disk.elapsed);
+  let observedOpening=false;
+  const {events,shared}=await playNight(restored,({current,frame,home})=>{
+   if(current.elapsed>disk.elapsed&&current.elapsed<motor.end){
+    assert(Math.abs(gateOf(current).gateOpen-(opening+(current.elapsed-disk.elapsed)/.6))<1e-9);
+    if(home&&frame.bindings.some(row=>row.nativeGate?.gateId===7))observedOpening=true;
+   }
+  });
+  assert(observedOpening);
+  assert.equal(events.filter(event=>event.type==='RaidSpawned').length,0);
+  assert.deepEqual(events.filter(event=>event.type==='AnimalLogicalHit').map(({attackId,targetId})=>({attackId,targetId})),liveHits);
+  assert.notEqual(shared.home.nativeHome.worldBoundary.authorityEpoch,held.record.resources.worldBoundary.authorityEpoch);
+ }finally{coldReady?.release();await restored.close();}
 });
