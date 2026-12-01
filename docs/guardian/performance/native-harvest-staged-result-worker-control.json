@@ -8,7 +8,7 @@
     "src/simulation/simulation-authority-worker.js": "11405a6d1a6c686272368a9322580e12f262b386"
   },
   "harness": "/tests/browser/authority-staged-result.html",
-  "reproduction": "Serve this checkout with Vite's cross-origin isolation headers. With the shared result candidate present, call window.auditAuthorityStagedResult(url, mode) with a saved native Harvest checkpoint served by the same origin and mode 'error' or 'silent'.",
+  "reproduction": "Serve this checkout with Vite's cross-origin isolation headers. With the shared result candidate present, call window.auditAuthorityStagedResult(url, mode) with a saved native Harvest checkpoint served by the same origin and mode 'error', 'silent' or 'unstamped'.",
   "fixtureSha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
   "browser": "OpenCode 2.2.6 / Chromium 152 / Electron 44.9.1 on Windows",
   "scope": "Real browser Worker and WASM; no Hosted replacement, draw or GPU acceptance.",
@@ -35,6 +35,15 @@
       "referenceEqual": true,
       "signalSent": false,
       "replacementMatched": true
+    },
+    "unstamped": {
+      "message": "Uncaught Error: QA authority loss before shared-result stamp",
+      "faultBoundary": "After copying bytes and length, before the atomic ticket store",
+      "baseline": {"sequence": 1, "elapsed": 19.39999999999992},
+      "reference": {"sequence": 2, "elapsed": 19.44999999999992},
+      "resultAccepted": false,
+      "lostWorker": true,
+      "completedAdvanceReported": false
     }
   },
   "replacement": {

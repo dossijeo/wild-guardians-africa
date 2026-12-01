@@ -7,7 +7,7 @@ import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority
 
 async function audit(snapshot,mode){
  if(!crossOriginIsolated)throw Error('Cross-origin isolation required');
- if(!['error','silent'].includes(mode))throw Error('Expected error or silent loss mode');
+ if(!['error','silent','unstamped'].includes(mode))throw Error('Expected error, silent or unstamped loss mode');
  const options=savedNativeAuthorityOptions(snapshot),initial=JSON.parse(snapshot);
  const worker=initial.workers.find(w=>w.nativeTaskAction?.kind==='harvest');
  if(!worker||!options.nativeWorkerLifecycle)throw Error('Expected a native Harvest checkpoint');
@@ -22,11 +22,24 @@ async function audit(snapshot,mode){
  const send=(client,command)=>{const request=client.submit(command);if(!request.accepted)throw Error(request.reason);return request.result;};
  try{
   await Promise.all([candidate.ready,control.ready]);
-  await Promise.all([send(candidate,{kind:'snapshot'}),send(control,{kind:'snapshot'})]);
+  const [baseline]=await Promise.all([send(candidate,{kind:'snapshot'}),send(control,{kind:'snapshot'})]);
   const command={kind:'advance',seconds:.05,nightFastForward:false};
   for(let i=0;i<15;i++){
    const sentAt=performance.now();
-   const [staged,reference]=await Promise.all([send(candidate,command),send(control,command)]);
+   const [received,reference]=await Promise.all([send(candidate,command).then(staged=>({staged}),error=>({error})),send(control,command)]);
+   if(received.error){
+    const loss=terminal[0];
+    if(mode!=='unstamped'||terminal.length!==1||!loss.lostWorker||loss.completedAdvance!==undefined||
+       !received.error.message.includes('QA authority loss before shared-result stamp')||
+       !reference.authorityRecovery?.running||candidate.submit({kind:'snapshot'}).accepted)
+     throw received.error;
+    return {browser:navigator.userAgent,scope:'Browser Worker and WASM; not Hosted replacement or WebGPU',mode,
+     actor:worker.id,baseline:{sequence:baseline.sequence,elapsed:baseline.elapsed},
+     reference:{sequence:reference.sequence,elapsed:reference.elapsed},resultAccepted:false,...loss};
+   }
+   const {staged}=received;
+   if(mode==='unstamped'&&fence.hasClaimedAdvance(staged.hostedDispatchTicket)&&staged.authorityRecovery?.running)
+    throw Error('Accepted a result without its publication stamp');
    for(const field of ['sequence','elapsed','snapshot','events','residency','authorityRecovery'])
     if(JSON.stringify(staged[field])!==JSON.stringify(reference[field]))throw Error('Recovered result diverged: '+field);
     if(fence.hasClaimedAdvance(staged.hostedDispatchTicket)&&staged.authorityRecovery?.running){
