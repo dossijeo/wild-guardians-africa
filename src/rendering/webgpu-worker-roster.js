@@ -874,7 +874,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
  }
  // The terrain transaction owns staging and capture. No root/rig/geometry is
  // rebuilt; the old binding stays live until all owners commit synchronously.
- async function prepareNativeTerrainStops(view,{stopEffects,boundary,prepareBodySupport,getPickTime,nativeIdleStrollStopTemplate,nativeFarmArrivalStopTemplate,nativeTaskRouteStopTemplate,getStoppedProjection=null,retainNativeGate=null,prepareStoppedGate=null}={}){
+ async function prepareNativeTerrainStops(view,{stopEffects,boundary,prepareBodySupport,getPickTime,nativeIdleStrollStopTemplate,nativeFarmArrivalStopTemplate,nativeTaskRouteStopTemplate,getStoppedProjection=null,retainNativeGate=null,prepareStoppedGate=null,signal=null}={}){
   const templates={nativeIdleStrollStopTemplate:nativeIdleStrollStopTemplate??undefined,nativeFarmArrivalStopTemplate:nativeFarmArrivalStopTemplate??undefined,nativeTaskRouteStopTemplate:nativeTaskRouteStopTemplate??undefined};
   const stop=terrainStopWireProtocol(templates,'Native stop mixes source families'),codec=stop?.codec;
   const template=codec?codec.copyReference(templates[stop.wireTemplateField]):null,farm=codec?.kind===24,task=codec?.kind===25;
@@ -889,20 +889,36 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
    const route=source?.nativeStart??source?.nativeResume,owner=template.routes.find(row=>row.nativeRoute.actorId===template.sourceRoute.actorId);
    const worker=entry?.entity,walking=worker?.nativeRouteAdmission==='native-task'&&worker.status==='walking'&&worker.taskId,
      fleeing=worker?.nativeRouteAdmission==='pending-task-flight-stop'&&worker.status==='fleeing'&&!worker.taskId&&source?.nativeTaskStartBinding;
-   if(!route||!walking&&!fleeing||route.bodyId!==owner?.bodyId||!sameNativeReference(source.nativeRoute,template.sourceRoute))
+   const carry=template.carryFlight,delivery=source?.nativeConsequenceBinding?.reference;
+   const sourceMatches=carry?delivery?.crateId===carry.crateId&&delivery.bodyId===owner?.bodyId&&
+     worker?.nativeRouteAdmission==='native-delivery'&&worker.crateId==='crate-'+carry.crateId:
+     !!route&&(walking||fleeing)&&route.bodyId===owner?.bodyId;
+   if(!sourceMatches||!sameNativeReference(source.nativeRoute,template.sourceRoute))
     throw Error('Native Task stop lacks its original admitted source');
   }
   try{
    for(let i=0;i<references.length;i++){
-    const reference=references[i],id=`worker-${reference.nativeRoute.actorId}`,entry=entries.get(id),previous=entry.nativeState,entity=entry.entity,entityTime=entry.entityTime,stamp=JSON.stringify(entity),row=effects.routeEffects.rows.subarray(i*26,(i+1)*26),pose=row.slice(8),foot=prepareBodySupport(reference,pose),carrying=!!previous.crateId;
+    const reference=references[i],id=`worker-${reference.nativeRoute.actorId}`,entry=entries.get(id),previous=entry.nativeState,entity=entry.entity,entityTime=entry.entityTime,stamp=JSON.stringify(entity),row=effects.routeEffects.rows.subarray(i*26,(i+1)*26),pose=row.slice(8),foot=prepareBodySupport(reference,pose);
+    const taskRoot=task&&previous.nativeRoute.actorId===template.sourceRoute.actorId,carryDrop=taskRoot?template.carryFlight:null;
+    const carrying=!!previous.crateId&&!carryDrop;
     if(!foot?.valid()||foot.unchangedBy(view)!==true||!previous.motion.valid()||!previous.variant.current())throw Error('Native stop changes its pinned body support');
     const clipBakes=carrying?[]:await Promise.all([bakedWalkBank.get(entry.profile),...(previous.preparedRun?[bakedRunBank.get(entry.profile)]:[]),bakedIdleBank?.get(entry.profile)??Promise.reject(Error('Native stopped worker Idle bake unavailable'))]);
+    if(carryDrop&&!entry.actor.hasBakedIdle()){
+     await entry.idleRequestPromise;
+     const current=()=>!closed&&!signal?.aborted&&entries.get(id)===entry&&entry.entity===entity&&entry.nativeState===previous&&
+       previous.motion.valid()&&previous.variant.current();
+     if(!current())throw Error('Native Carry stop changed before Idle preparation');
+     if(!entry.actor.hasBakedIdle())await entry.actor.installBakedIdle(clipBakes.at(-1),{
+      pipelineAdmission,signal:signal??entry.controller.signal,motionBinding:previous.binding,isCurrent:current
+     });
+     if(!current()||!entry.actor.hasBakedIdle())throw Error('Native Carry stop lacks its unloaded Idle clip');
+     entry.idleInstalled=true;
+    }
     let candidate=null,active=true,activated=false,attached=false,capturing=false,finalized=false;
     // Only native execution fields may advance while the same source prepares. Intention,
     // private RNG, destination, contract and all other policy fields stay pinned.
     let finalFoot=null,finalAt=null;
     const executionFields=new Set(['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining']),strollSource=previous.nativeIdleStrollBinding?.reference,farmSource=previous.nativeFarmArrivalBinding?.reference;
-    const taskRoot=task&&previous.nativeRoute.actorId===template.sourceRoute.actorId;
     if(taskRoot){executionFields.add('running');executionFields.add('gateWaiting');}
     // RaidSpawned cancels the Game goal before the acquired route can stop.
     // The same actor and exact native pose must survive that handoff.
@@ -920,11 +936,26 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
     const restoredBirth=!!spawn&&!!farmBirth&&spawn.id===farmBirth.id&&spawn.simulationTime===farmBirth.at&&
       spawn.raidFacts.id===farmBirth.raid&&spawn.raidFacts.actors[0].id===farmBirth.animal;
     let idlePolicy=null,validatingFarmSource=null,validatingTaskSource=null,validatingStrollSource=null;
+    const carryPolicy=value=>JSON.stringify(Object.fromEntries(Object.entries(value).filter(([key])=>
+     !executionFields.has(key)&&!['status','nativeRouteAdmission','nativeDelivery','crateId','path','destinationId','taskApproach','deliveryApproach','hits'].includes(key))));
     const policy=(value,at=entry.entityTime)=>{
      // Ordinary Task assignment cancels only these semantic fields. Both
      // stopped families retain their acquired final pose and all other policy.
      const stoppedTask=candidate?.nativeHeldTaskRoute??validatingTaskSource;
      const source=stoppedTask??candidate?.nativeHeldIdleStroll??candidate?.nativeHeldFarmArrival,p=source?.pose;
+     if(carryDrop){
+      const crateId='crate-'+carryDrop.crateId,crate=state.crates?.find(item=>item.id===crateId);
+      if(!crate||crate.delivered||value.taskId)return null;
+      if(value.nativeRouteAdmission==='native-delivery'&&value.status==='carrying'&&value.crateId===crateId&&crate.carrierId===id)
+       return carryPolicy(value);
+      const spawn=confirmedFlightSpawn(state,event=>event.id==='event-'+carryDrop.raidSpawnSequence&&event.simulationTime===reference.suspendedAt);
+      if(!p||!spawn||at<reference.suspendedAt||value.nativeRouteAdmission!=='pending-raid-flight-resources'||
+         value.status!=='fleeing'||value.hits!==0||value.crateId||value.nativeDelivery||value.running!==false||value.gateWaiting!==false||
+         value.path!==null||crate.carrierId||crate.x!==p.x||crate.z!==p.z||value.heading!==p.yaw||
+         !['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>value[key]===p[key]))return null;
+      return state.events?.some(event=>event.type==='CrateDropped'&&event.targetId===crateId&&
+        event.simulationTime===reference.suspendedAt&&event.presentation?.x===p.x&&event.presentation?.z===p.z)?carryPolicy(value):null;
+     }
      if(flightStop){
       const pending=value.nativeRouteAdmission===flightMarker,requested=value.nativeRouteAdmission==='pending-raid-flight-resources';
       const held=(farm?candidate?.nativeHeldFarmArrival??validatingFarmSource:taskRoot?stoppedTask:candidate?.nativeHeldIdleStroll??validatingStrollSource)?.pose;
@@ -1008,14 +1039,22 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
     };
     const motion=(template?previous.motion.prepareStopped:previous.motion.prepareSuspended)({reference:selector??reference,nativePose:pose,height:foot.point.height,isCurrent:()=>bodyOwnerCurrent()&&(entry.nativeState===previous||entry.nativeState===candidate||handingOff()),...(template?{getProjection:()=>getStoppedProjection(selector,previous.motion.clockEpoch)}:{})});let variant,binding;
     try{const pickTime=()=>template?getStoppedProjection(selector,motion.clockEpoch).at:getPickTime(reference,motion.clockEpoch),phases={runningNode:motion.runningNode,idleNode:motion.idleNode,resolve:(fallback,clip,duration)=>motion.resolve(fallback,clip,duration),sampleClip:()=>carrying?'Carry_Crate':'Idle',sampleForClip:(clip,duration)=>motion.sampleForClip(pickTime(),clip,duration)};
-     variant=entry.actor.prepareNativeMotionVariant(phases,{clipBakes,clip:carrying?'Carry_Crate':entry.actor.isBakedIdle?.()?'Idle':null});binding=previous.binding.prepareReplacement({motion,getPickTime:pickTime,materialAlternatives:variant.materialAlternatives,replicaSources:variant.replicaSources,meshes:variant.materialAlternatives.map(item=>item.mesh)});
-     candidate={...previous,motion,variant,binding,support:foot,...(template?{nativeStopped:selector}:{}),suspended:reference,start:reference.suspendedAt,end:Number.MAX_SAFE_INTEGER,preparedIdle:!carrying,gateParticipants:[]};
+     variant=entry.actor.prepareNativeMotionVariant(phases,{clipBakes,clip:carrying?'Carry_Crate':carryDrop||entry.actor.isBakedIdle?.()?'Idle':null});binding=previous.binding.prepareReplacement({motion,getPickTime:pickTime,materialAlternatives:variant.materialAlternatives,replicaSources:variant.replicaSources,meshes:variant.materialAlternatives.map(item=>item.mesh)});
+     candidate={...previous,motion,variant,binding,support:foot,...(template?{nativeStopped:selector}:{}),...(carryDrop?{crateId:null}:{}),suspended:reference,start:reference.suspendedAt,end:Number.MAX_SAFE_INTEGER,preparedIdle:!carrying,gateParticipants:[]};
     }catch(error){binding?.dispose();variant?.dispose();motion.dispose();throw error;}
     const alternatives=binding.materialAlternatives(),valid=()=>active&&ownerCurrent()&&entry.nativeState===(attached?candidate:previous)&&(activated||capturing||previous.motion.valid())&&(attached?variant.current()&&binding.current():variant.valid()&&(capturing||binding.canActivate()));
     const check=()=>{if(!valid())throw Error('Native stopped worker presentation became stale');};
     function rollback(){if(!attached)return;binding.rollbackActivation();variant.rollbackActivation();entry.nativeState=previous;entry.motion=previous.motion;entry.motionBinding=previous.binding;attached=false;}
     const part={object:entry.actor.root,signal:entry.controller.signal,include:alternatives.map(item=>item.mesh),materialAlternatives:alternatives,valid,nativeBodyTerrainSupport:{entity,support:foot,reference:foot.reference},eventRoots:()=>[entry.actor.root],presentation:()=>({show:[],hide:[]}),
-     capturePresentation(record){capturing=true;try{check();return binding.capturePresentation(record);}finally{capturing=false;}},
+     capturePresentation(record){
+      capturing=true;
+      try{
+       check();
+       if(!carryDrop)return binding.capturePresentation(record);
+       part.attach();
+       try{return record();}finally{rollback();}
+      }finally{capturing=false;}
+     },
      activate(){if(activated)throw Error('Native stop already activated');activated=true;try{check();return true;}catch(error){activated=false;throw error;}},
      attach(){check();variant.activate();try{binding.activate();}catch(error){variant.rollbackActivation();throw error;}entry.nativeState=candidate;entry.motion=motion;entry.motionBinding=binding;attached=true;},rollback,
      finalize(){check();if(!attached||finalized)throw Error('Native stop not attached');finalized=true;return {retire(){check();active=false;retireNative(previous);},notify(){onSelectableChange();}};},
@@ -1028,6 +1067,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
      const taskHeld=taskRoot?Object.freeze({kind:'native-task-route-held-execution',nativeRoute:owner.nativeRoute,bodyId:owner.bodyId,
       profile:previous.packet.profile,suspendedAt:actual.suspendedAt,actorId:owner.nativeRoute.actorId,assignmentSequence:owner.nativeRoute.assignmentSequence,
       resumeHandle:{...owner.nativeRoute.routeHandle,generation:actual.resumeGeneration},taskId:taskSource?.taskId,targetId:taskSource?.targetId,
+      ...(carryDrop?{carryFlight:carryDrop}:{}),
       pose:Object.freeze({x:actualPose[0],z:actualPose[1],yaw:actualPose[4],radius:previous.packet.radius,
        runPhase:actualPose[9],walkPhase:actualPose[10],carryPhase:actualPose[11],runRemaining:actualPose[14]})}):null;
      // The confirmed state receiver applies its held mirror before this receipt.

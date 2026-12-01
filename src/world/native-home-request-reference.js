@@ -92,6 +92,7 @@ export function nativeHomeRequestContinuesHeldWorker(request,source){
   return !!request&&!!handle&&!!source.pose&&request.actorId===route.actorId&&request.bodyId===source.bodyId&&request.profile===source.profile&&
    request.authorityEpoch===handle.authorityEpoch&&request.nativeSession===handle.session&&
    request.requestSequence>route.assignmentSequence&&request.requestedAt>=source.suspendedAt&&
+   (!source.carryFlight||request.version===2&&request.raidSpawnSequence===source.carryFlight.raidSpawnSequence&&request.requestedAt===source.suspendedAt)&&
    poseFields.every(key=>request.pose[key]===source.pose[key]);
  }
  return nativeHomeRequestContinuesHeldIdleStroll(request,source)||nativeHomeRequestContinuesHeldFarmArrival(request,source);

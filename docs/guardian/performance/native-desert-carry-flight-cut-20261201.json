@@ -129,6 +129,14 @@
       "public/wild-engine/spatial-threaded.wasm": "a3ccb13cbf5fc40cefbc4058a21089a623b89fc6e85d1b4615145bc0b4e79952"
     }
   },
+  "cratePresentation": {
+    "scope": "Production worker roster, crate roster and WorldSurface batch participants. A directed CPU test records a real authored worker rig and native Stop25 with deterministic pipeline admission.",
+    "preparedFrame": "The original Carry rig has nine visible attached crate pieces before capture. The retained Stop25 frame selects the unloaded Idle clip on the same actor and includes one loose crate at the native stop location.",
+    "adoption": "The capture restores the Carry scene. The native commit adopts the unloaded worker and the prepared crate together. When the confirmed drop arrives, the crate roster retains the same root and the stopped worker remains pickable.",
+    "negativeControls": ["A final projection with a shifted drop position is rejected", "Aborting a pending crate asset load releases its lease and leaves the carrier untouched"],
+    "tests": ["tests/native-task-consequence-graphics.test.js", "tests/webgpu-crate-roster.test.js"],
+    "remaining": "The ordinary advance must schedule the stop at RaidSpawned and publish the exact drop before continuing the raid. The complete WorldSurface packet still needs physical acceptance."
+  },
   "acceptanceRemaining": "Coordinate the exact Carry16 retirement, dropped crate and affected gate resources with the existing publication boundary. Then verify one drop, no delivery credit, Home18 on the same actor and body, Home19, raid continuation and drain. Test both a moving and a settled gate with retained or cancelled READY before physical acceptance.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
