@@ -90,6 +90,54 @@
       "consoleDiagnostics": ["Two favicon 404s", "Expected explicit device destruction"]
     }
   },
+  "pendingApproach": {
+    "revision": "aa296d07095d6888cd5d9f7186c137c963156941",
+    "baseline": "815eaba1201b32fa929acd87daaabbe148ba1ae4",
+    "deterministic": {
+      "baselineFailure": "Native intent production failed: Native resource preparer closed",
+      "preparedButNotAcquiredAt": 275.2500000000106,
+      "stationaryBodyId": 2,
+      "requestSequence": 5,
+      "closingWorldTicket": 5,
+      "closingOpening": 0.7500000000002274,
+      "abandonedRouteTicket": 6,
+      "rejectedSources": ["an acquired Route26 descriptor in place of the held request", "omitted resting approach", "changed request sequence"],
+      "resumed": "The first replacement draw samples the original gate with an empty moving membership. The next preparation keeps the request and its body, obtains a new ticket, and applies two unique impacts. The gate closes and the center finishes with 560 HP.",
+      "tests": {"passed": 261, "failed": 0, "skipped": 0}
+    },
+    "browserInitialAttempt": {
+      "sourceClock": 274.9500000000109,
+      "lastConfirmedPublication": 954,
+      "precedingHomeArrivalTicket": 3,
+      "outcome": "Before the replacement test, Home19 still awaited graphical preparation as the advance reached the scheduled raid. Game rejected the resulting cohort as an unsupported mover. The requested loss fixture never reached the pending Route26 cut."
+    },
+    "homeArrivalRaceReplay": {
+      "homeArrivalPreparedAt": 274.80000000001104,
+      "homeArrivalCommitted": false,
+      "raidSpawnAt": 275.00000000001086,
+      "workerStatus": "fleeing",
+      "animalTarget": null,
+      "followingAdvance": "Native task game cohort contains an unsupported mover"
+    },
+    "browserAfterHome": {
+      "gateProgramTicket": 5,
+      "gateStartedAt": 275.2000000000107,
+      "gateEndedAt": 275.80000000001013,
+      "preparedRouteTicket": 6,
+      "routeRequestTime": 275.35000000001054,
+      "outcome": "The later fixture completed Home19 and acquired the closing motor. The harness waited for graphical READY before signaling the loss. That signal missed the interval in which the motor was moving and the retained request later timed out."
+    },
+    "evidence": {
+      "pending-closing-before.tap": "88c67278b8d19b167de0ed1604f381f939438b96749a5840e0f9fd3237a4ea3d",
+      "pending-closing-after-source.tap": "94d2fc8c77adc9ad7f986a96527b1772b8fcaa29c87b60453a5beef6915c9a68",
+      "pending-closing-focused.tap": "50206e8917785a6ab48ece2c1564e2adf51f9a2f7f654011f3a27226f5a04cd1",
+      "pending-closing-regression.tap": "86b6dc10e079a893e7c83aab27afbd0bb5dc74c69b06c3ff290bc24cf4af2048",
+      "native-desert-night-closing-pending-route-loss-20261201-extended.json": "482f1cae2fbb24e1b0640e2b0d278bd32178cc7a5edd260f8c2bf52b9d0bf505",
+      "native-desert-night-closing-pending-after-home-20261201-extended.json": "f6765caf0abca6ab44e5b35e8446edf285ef8057d2ee7bd4d0419e08fa56c255",
+      "native-desert-night-closing-pending-request-loss-20261201-extended.json": "096e79fe2bcf70d4a540f5bb8c353a74e36da870d6085c4452cdadcecad9a3f8",
+      "home19-raid-boundary-before.log": "7f4e29e762a10522c2406bc70200f90ac3b3ef3a5dcebcc11b88e9eab68e190e"
+    }
+  },
   "evidence": {
     "closing-loss-final.tap": "18266afd386886cbae1fdce19dd4e5acd5d07ee3fb5e7fc28d9ab8026e1e1642",
     "closing-loss-live-verify.log": "237f2399a733a285f29aacae20de66de24c6569ca9ba4c9b36d0d7b441d07792",
