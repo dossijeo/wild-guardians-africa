@@ -32,7 +32,7 @@ function publishHostFailure(error,failedSession=session,authorityCut=null){
  visualStream?.fail(error);
  postMessage({kind:'failure',session:failedSession,message:String(error?.stack??error),...(authorityCut?{authorityCut}:{})});
 }
-function reportHostFailure(error,{lostWorker=false}={}){
+function reportHostFailure(error,{lostWorker=false,completedAdvance=null}={}){
  if(hostFailed)return;
  hostFailed=true;
  const current=runtime?.status();
@@ -41,7 +41,10 @@ function reportHostFailure(error,{lostWorker=false}={}){
   !nativeRecoveryHold&&!recoveryFrozen&&!recoverySwitching&&!recoveryFault&&
   !nativeStructureBlocksChunks&&!nativeStructureRelease){
   const elapsed=current.confirmedElapsed;
-  if(!current.busy&&!current.queued&&!current.pendingSteps)authorityCut={sequence,elapsed};
+  if(completedAdvance){
+   if(!current.busy&&completedAdvance.sequence===sequence&&completedAdvance.elapsed===elapsed&&
+      dispatchFence?.seal(completedAdvance.ticket,{allowPostedAdvance:true}))authorityCut={sequence,elapsed};
+  }else if(!current.busy&&!current.queued&&!current.pendingSteps)authorityCut={sequence,elapsed};
   else if(settledRunningCut?.sequence===sequence&&settledRunningCut.elapsed===elapsed&&
           dispatchFence.seal(settledRunningCut.ticket,{allowUnclaimedAdvance:true}))
    authorityCut={sequence,elapsed};
@@ -53,10 +56,11 @@ function reportHostFailure(error,{lostWorker=false}={}){
  if(authorityCut&&outbox?.status().queued){drainingAuthorityFailure={error,authorityCut};return;}
  publishHostFailure(error,session,authorityCut);
 }
-function confirmIdleDispatch(ticket,publication){
- if(dispatchFence&&!nativeRecoveryHold&&!recoveryFrozen&&!recoverySwitching&&!recoveryFault&&
+function confirmAuthorityPublication(ticket,publication,idle){
+ if(idle&&dispatchFence&&!nativeRecoveryHold&&!recoveryFrozen&&!recoverySwitching&&!recoveryFault&&
     !nativeStructureBlocksChunks&&!nativeStructureRelease&&authorityClient.mutationIdle()&&dispatchFence.confirm(ticket))
    settledRunningCut=publication?{ticket,sequence:publication.sequence,elapsed:publication.elapsed}:null;
+ authorityClient.settleTerminalAdvance(ticket,publication);
 }
 function reportFailedNativeAuthority(error){if(hostFailed)return true;if(authorityClient.status().state!=='failed')return false;reportHostFailure(error);return true;}
 function resumeHostedDispatch(){if(hostFailed)return;considerNativeRecoveryCheckpoint();visualStream?.reconsiderBackpressure();const status=recoveryJournal?.status();if(journalClockSuspended&&(!status?.saturated||status?.checkpointRetry)){journalClockSuspended=false;if(!recoveryClockSuspended)runtime?.resumeClockCapture();}runtime?.resumeDispatch();}
@@ -169,7 +173,7 @@ self.onmessage=async({data})=>{
    // Attach renewal to an already ordered command. Never inject or prioritize
    // a snapshot: even sampling Rapier an extra time can affect rig state.
    const dispatchClient=recoveryJournal?{...client,submit(command){return client.submit(withPresentationRecoveryCheckpoint(command,recoveryJournal.status(),{frozen:recoveryFrozen&&!recoveryVisibilityFlushing,detached:visualStream?.status().detached===true}));}}:client;
-   runtime=createWorkerGameRuntime({...historicalPublicationRuntimeOptions(data.runtimeOptions??{},testHistoricalRecovery),captureClockSegments:presentationTimeline,client:dispatchClient,world,session,acceptNativeRecoveryCut,onAuthorityIdle:dispatchFence?confirmIdleDispatch:null,canDispatchChunks:()=>!nativeStructureBlocksChunks,canDispatch:command=>!nativeRecoveryHold?.awaitingTerminal&&!recoveryFault&&!recoverySwitching&&(!recoveryFrozen||concurrentRecovery||recoveryVisibilityFlushing)&&!visualStream?.blocked()&&!client.terrainBlocked?.()&&!(command.visualTerrain===true&&(recoveryFrozen&&!recoveryVisibilityFlushing||recoveryJournal?.status().candidate!==null&&recoveryJournal?.status().candidate!==undefined)),onError:reportHostFailure});
+   runtime=createWorkerGameRuntime({...historicalPublicationRuntimeOptions(data.runtimeOptions??{},testHistoricalRecovery),captureClockSegments:presentationTimeline,client:dispatchClient,world,session,acceptNativeRecoveryCut,onAuthorityPublication:dispatchFence?confirmAuthorityPublication:null,canDispatchChunks:()=>!nativeStructureBlocksChunks,canDispatch:command=>!nativeRecoveryHold?.awaitingTerminal&&!recoveryFault&&!recoverySwitching&&(!recoveryFrozen||concurrentRecovery||recoveryVisibilityFlushing)&&!visualStream?.blocked()&&!client.terrainBlocked?.()&&!(command.visualTerrain===true&&(recoveryFrozen&&!recoveryVisibilityFlushing||recoveryJournal?.status().candidate!==null&&recoveryJournal?.status().candidate!==undefined)),onError:reportHostFailure});
    const initial=await runtime.start();if(hostFailed)return;initializing=false;if(outbox)outbox.message({kind:'started',sequence:initial.sequence,status:runtime.status()});else postMessage({kind:'started',session,sequence:initial.sequence,status:runtime.status()});monitor=setInterval(()=>postMessage({kind:'status',session,status:{...runtime.status(),...(import.meta.env?.DEV&&authorityClient?.farQueryStatus?{farQuery:{...authorityClient.farQueryStatus(),blockers:runtime.farQueryBlockers()}}:{}),...(outbox?{outbox:outbox.status()}:{}),...(measureBacklog&&visualStream?{visualPublication:visualStream.status()}:{}),...(measureBacklog?{publicationBacklog:sequence-acknowledged,peakPublicationBacklog:peakBacklog}:{}),...(recoveryEnabled?{recoveryBaseSequence:recoveryBase?.sequence??null,recoveryBaseBytes,recoveryJournal:recoveryJournal?.status()??null,recoveryFault}:{})}}),250);return;
   }
   if(data?.session!==session||!runtime)throw Error('Invalid runtime host session');

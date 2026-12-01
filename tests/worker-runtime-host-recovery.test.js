@@ -31,9 +31,10 @@ test('Hosted publishes the exact running cut when its authority fails before cla
  const source='data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64');
  const flush=()=>new Promise(resolve=>setImmediate(resolve));
  try{
-  for(const order of ['queued','claimed','native-mutation','without-isolation','protocol-error','queued-publication','wrong-publication-ack']){
+  for(const order of ['queued','claimed','native-mutation','without-isolation','protocol-error','queued-publication','wrong-publication-ack','posted-result','posted-result-mutation']){
    const messages=[],advances=[],fence=order==='without-isolation'?null:createAuthorityDispatchFence();
    const delayedPublication=order==='queued-publication'||order==='wrong-publication-ack';
+   const postedResult=order.startsWith('posted-result');
    const session='authority-'+order;
    let child,now=0,wake;
    globalThis.self={};globalThis.postMessage=message=>messages.push(message);globalThis.close=()=>{};
@@ -73,7 +74,8 @@ test('Hosted publishes the exact running cut when its authority fails before cla
      now=155;wake();
      assert.equal(advances.length,3);
     }
-    if(order==='claimed')assert(fence.claimAdvance(advances[1].advanceDispatchTicket));
+    if(order==='claimed'||postedResult)assert(fence.claimAdvance(advances[1].advanceDispatchTicket));
+    if(postedResult)assert(fence.markAdvancePosted(advances[1].advanceDispatchTicket));
     if(order==='native-mutation')fence.admit();
     if(order==='protocol-error')child.onmessage({data:{kind:'error',session,message:'Lost nested authority'}});
     else{
@@ -82,6 +84,17 @@ test('Hosted publishes the exact running cut when its authority fails before cla
      assert.equal(canceled,true);
     }
     await flush();
+    if(postedResult){
+     assert.equal(messages.some(message=>message.kind==='failure'),false);
+     assert.equal(child.terminated,undefined);
+     now=200;wake();
+     assert.equal(advances.length,2);
+     if(order==='posted-result-mutation')fence.admit();
+     child.onmessage({data:result(3,.1,{base:3,running:true,checkpoint})});
+     await flush();
+     assert.equal(messages.filter(message=>message.publication).at(-1).publication.sequence,order==='posted-result'?3:2);
+     assert.equal(advances.length,2);
+    }
     if(delayedPublication){
      assert.equal(messages.some(message=>message.kind==='failure'),false);
      await self.onmessage({data:{kind:'publicationAck',session:'foreign',sequence:2}});
@@ -97,7 +110,8 @@ test('Hosted publishes the exact running cut when its authority fails before cla
     const failures=messages.filter(message=>message.kind==='failure');
     assert.equal(failures.length,1,order);
     assert.match(failures[0].message,/Lost nested authority/);
-    const expected=order==='queued'?{sequence:2,elapsed:.05}:order==='queued-publication'?{sequence:3,elapsed:.1}:undefined;
+    const expected=order==='queued'?{sequence:2,elapsed:.05}:
+     order==='queued-publication'||order==='posted-result'?{sequence:3,elapsed:.1}:undefined;
     assert.deepEqual(failures[0].authorityCut,expected,order);
     assert.equal(child.terminated,true);
     if(order==='queued')assert.equal(fence.claimAdvance(advances[1].advanceDispatchTicket),false);

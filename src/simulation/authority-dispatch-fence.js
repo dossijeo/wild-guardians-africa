@@ -1,6 +1,6 @@
 // The two low bits distinguish admitted work, a settled checkpoint and an
-// advance sent from that checkpoint whose authority has yet to claim it.
-const TERMINAL=-1,EXHAUSTED=-2,STRIDE=4,SETTLED=1,UNCLAIMED=2,MAX_TICKET=0x7ffffffc;
+// an advance awaiting its claim or a completed advance whose result was sent.
+const TERMINAL=-1,EXHAUSTED=-2,STRIDE=4,SETTLED=1,UNCLAIMED=2,POSTED=3,MAX_TICKET=0x7ffffffc;
 
 export function validAuthorityDispatchTicket(ticket){
  return Number.isInteger(ticket)&&ticket>0&&ticket<=MAX_TICKET&&(ticket&(STRIDE-1))===0;
@@ -31,13 +31,25 @@ export function createAuthorityDispatchFence(buffer=new SharedArrayBuffer(Int32A
    // advance is still executable, but can no longer be discarded by Window.
    return Atomics.compareExchange(cell,0,ticket+UNCLAIMED,ticket)!==TERMINAL;
   },
-  confirm(ticket){
-   return validAuthorityDispatchTicket(ticket)&&Atomics.compareExchange(cell,0,ticket,ticket+SETTLED)===ticket;
+  markAdvancePosted(ticket){
+   return validAuthorityDispatchTicket(ticket)&&Atomics.compareExchange(cell,0,ticket,ticket+POSTED)===ticket;
   },
-  seal(ticket,{allowUnclaimedAdvance=false}={}){
+  hasPostedAdvance(ticket){
+   return validAuthorityDispatchTicket(ticket)&&Atomics.load(cell,0)===ticket+POSTED;
+  },
+  confirm(ticket){
+   if(!validAuthorityDispatchTicket(ticket))return false;
+   const previous=Atomics.compareExchange(cell,0,ticket,ticket+SETTLED);
+   return previous===ticket||previous===ticket+POSTED&&Atomics.compareExchange(cell,0,previous,ticket+SETTLED)===previous;
+  },
+  seal(ticket,{allowUnclaimedAdvance=false,allowPostedAdvance=false}={}){
    if(!validAuthorityDispatchTicket(ticket))return false;
    const settled=ticket+SETTLED;
    if(Atomics.compareExchange(cell,0,settled,TERMINAL)===settled)return true;
+   if(allowPostedAdvance){
+    const posted=ticket+POSTED;
+    return Atomics.compareExchange(cell,0,posted,TERMINAL)===posted;
+   }
    if(!allowUnclaimedAdvance||ticket===MAX_TICKET)return false;
    const queued=ticket+STRIDE+UNCLAIMED;
    return Atomics.compareExchange(cell,0,queued,TERMINAL)===queued;

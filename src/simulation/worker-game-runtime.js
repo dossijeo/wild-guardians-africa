@@ -7,9 +7,9 @@ import {copyNativeHomeArrivalAttestation} from '../world/native-home-arrival.js'
 import {MAX_COLD_RAID_CHUNK_BATCH} from '../world/raid-entry-residency.js';
 // Coordinates one authoritative Worker with a presentation-only WorldScene.
 // Its timer is independent of rendering; it never advances the game locally.
-export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,nightFastForward=true,captureClockSegments=false,maxCommands=128,controlReserve=8,maxBatchSteps=1,batchWindowSteps=1,diagnostics=false,startupCommand=null,startupSuspended=false,now=()=>performance.now(),schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id),onError=()=>{},onConfirmedEvents=null,onConfirmedState=null,onPresentationError=onError,canDispatch=()=>true,canDispatchChunks=()=>true,acceptNativeRecoveryCut=null,onAuthorityIdle=null}){
+export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,nightFastForward=true,captureClockSegments=false,maxCommands=128,controlReserve=8,maxBatchSteps=1,batchWindowSteps=1,diagnostics=false,startupCommand=null,startupSuspended=false,now=()=>performance.now(),schedule=(fn,ms)=>setTimeout(fn,ms),cancel=id=>clearTimeout(id),onError=()=>{},onConfirmedEvents=null,onConfirmedState=null,onPresentationError=onError,canDispatch=()=>true,canDispatchChunks=()=>true,acceptNativeRecoveryCut=null,onAuthorityPublication=null}){
  if(!client?.ready||typeof client.submit!=='function'||typeof world?.createConfirmedReceiver!=='function'||typeof canDispatch!=='function'||typeof canDispatchChunks!=='function'||typeof session!=='string'||!session||!Number.isFinite(stepSeconds)||stepSeconds<=0||stepSeconds>1||typeof nightFastForward!=='boolean'||typeof captureClockSegments!=='boolean'||!Number.isSafeInteger(maxCommands)||maxCommands<1||!Number.isSafeInteger(controlReserve)||controlReserve<1||!Number.isSafeInteger(maxBatchSteps)||maxBatchSteps<1||maxBatchSteps>256||!Number.isSafeInteger(batchWindowSteps)||batchWindowSteps<1||batchWindowSteps>maxBatchSteps||batchWindowSteps>1&&batchWindowSteps*stepSeconds>.25)throw TypeError('Invalid worker game runtime');
- if(onAuthorityIdle!==null&&typeof onAuthorityIdle!=='function')throw TypeError('Invalid authority idle observer');
+ if(onAuthorityPublication!==null&&typeof onAuthorityPublication!=='function')throw TypeError('Invalid authority publication observer');
  if(typeof startupSuspended!=='boolean')throw TypeError('Invalid startup clock policy');
  if(startupCommand!==null&&(!['pause','resume'].includes(startupCommand?.kind)||startupCommand.reason!=='hidden'||Object.keys(startupCommand).length!==2))throw TypeError('Invalid startup visibility command');
  if(onConfirmedEvents!==null&&typeof onConfirmedEvents!=='function'||onConfirmedState!==null&&typeof onConfirmedState!=='function'||typeof onPresentationError!=='function')throw TypeError('Invalid confirmed event handler');
@@ -193,8 +193,8 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    if(deferredChunk!==undefined)queue.unshift(item);
    if(deferredBatch)queue.unshift(...item.keys.map(key=>({kind:'chunk',key})));
    if(item.kind==='command'&&!placementDeferred)item.resolve(result);busy=false;activeItem=null;activeSteps=0;if(quiet&&!queue.some(queued=>queued.kind==='command')&&!pendingChunks.size)pausedQuiescent=true;
-   if(dispatchTicket!==undefined&&!queue.length&&!pendingChunks.size)
-    onAuthorityIdle?.(dispatchTicket,meta.authorityRecovery.running===true?publication:null);
+   if(dispatchTicket!==undefined)
+    onAuthorityPublication?.(dispatchTicket,meta.authorityRecovery.running===true?publication:null,!queue.length&&!pendingChunks.size);
    pump();
   }).catch(error=>{busy=false;if(item.kind==='command')item.reject(error);activeItem=null;fail(error);});
  }

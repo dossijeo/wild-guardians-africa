@@ -31,6 +31,33 @@ test('a concurrent resource attachment or native producer invalidates a settled 
  }finally{f.client.dispose();}
 });
 
+test('a posted advance that never arrives retains the original Worker error at the supervision deadline',async t=>{
+ const savedPerformance=globalThis.performance,timers=new Map(),failures=[];
+ let now=0,id=0;
+ globalThis.performance={now:()=>now};
+ t.mock.method(globalThis,'setTimeout',(callback,delay)=>{timers.set(++id,{callback,at:now+delay});return id;});
+ t.mock.method(globalThis,'clearTimeout',timer=>timers.delete(timer));
+ const fence=createAuthorityDispatchFence(),f=fixture(2,{dispatchFence:fence,superviseWorker:true,
+  onTerminalFailure:(error,detail)=>failures.push([error.message,detail])});
+ function reach(at){now=at;for(const [timer,item] of [...timers])if(item.at<=at){timers.delete(timer);item.callback();}}
+ try{
+  f.receive({kind:'ready',session:'s'});await f.client.ready;
+  const pending=f.client.submit({kind:'advance',seconds:.05});
+  const rejected=assert.rejects(pending.result,/Authority vanished after its send/);
+  const {advanceDispatchTicket:ticket}=f.sent.at(-1);
+  assert(fence.claimAdvance(ticket));assert(fence.markAdvancePosted(ticket));
+  f.worker.onerror({message:'Authority vanished after its send',preventDefault(){}});
+  const later=assert.rejects(f.client.submit({kind:'snapshot'}).result,/Authority vanished after its send/);
+  reach(2000);reach(21999);
+  assert.deepEqual(failures,[]);
+  assert.equal(f.sent.some(message=>message.kind==='authorityProbe'),false);
+  reach(22000);await Promise.all([rejected,later]);
+  assert.deepEqual(failures,[['Authority vanished after its send',{lostWorker:true}]]);
+  assert.equal(f.sent.filter(message=>message.kind==='command').length,1);
+  assert.equal(f.worker.terminated,true);
+ }finally{f.client.dispose();globalThis.performance=savedPerformance;}
+});
+
 test('resource attachment bypasses the in-flight command without reserving a game sequence',async()=>{
  const f=fixture(4);f.receive({kind:'ready',session:'s'});await f.client.ready;
  const first=f.client.submit({kind:'snapshot'}),port={postMessage(){},close(){}},attachment=f.client.attachNativeResourcePreparation(port),second=f.client.submit({kind:'pause',reason:'fixture'});
