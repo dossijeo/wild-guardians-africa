@@ -2258,9 +2258,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Harvest. La pausa del menú fijó los dos cuerpos y el portón a 29,75 s.
   El compañero cambió de WATCH a REST en ese mismo instante. Al reanudar,
   Carry16 mantuvo cuerpo, caja y ticket. La autoridad abonó 14 monedas una
-  sola vez y Draw drenó. Quedan la activación en partidas nuevas, el cambio
-  de velocidad en esta historia y la aceptación de cadencia.
+  sola vez y Draw drenó.
   [Recibo desde Continuar y pausa](performance/native-desert-gate-egress-live-harvest-20261201.json).
+
+  En el fin de jornada de Desierto, el control de CPU adquiere Carry16
+  antes de los 300 s. Al cambiar de ×1 a ×5 y volver a ×1, dos avances de
+  0,08 s reales suman 0,40 y 0,08 s al mismo programa y al portón. En
+  NVIDIA, Continuar recargó la caja en marcha y el reloj Hosted presentó
+  las tres tasas sin cambiar cuerpo, caja, corredor ni motor. La entrega
+  abonó una sola vez las 11 monedas del guardado y Draw drenó. La prueba
+  aplica los cambios por el canal normal de velocidad en una noche sin
+  incursión. Quedan la campaña integrada y la aceptación de cadencia.
+  [Recibo del cambio de velocidad](performance/native-desert-gate-egress-live-dusk-20261201.json).
 - [ ] **A6-10 — Costes estructurales.** Medir separadamente planificación,
   validación, contactos, preparación, dibujo CPU y GPU, comparando locomoción sin
   eventos con cambios estructurales. Los contadores nativos son evidencia

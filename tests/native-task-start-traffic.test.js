@@ -287,6 +287,88 @@ test('ordinary Harvest bypasses a parked worker and uses the same gate for Task1
  }finally{await f.close();}
 });
 
+test('a late native Harvest changes night speed during its gated Carry and settles once',async t=>{
+ const {state,worker,crop,gate,chunkKeys}=gatedHarvestWithParkedPeer({parkedZ:9.1,watch:true});
+ state.time=285;
+ for(const actor of state.workers){
+  actor.profile='youngFemale';
+  state.people.find(person=>person.id===actor.personId).profile=actor.profile;
+ }
+ const commits=new Map();
+ let releaseHome;
+ const holdHome=new Promise(resolve=>releaseHome=resolve);
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawFarmGate:true,
+  // Keep the worker's gate replay visible while the neighbour prepares Home.
+  onReady(record){if(record.kind==='home-route')return holdHome;},
+  onCommit(record,receipt){commits.set(record.kind,receipt);}});
+ const aperture=view=>view.structures.find(row=>row.id===gate.id).gateOpen;
+ async function step(nightFastForward,seconds=.05){
+  const packet=await f.command({kind:'advance',seconds,steps:1,nightFastForward,captureClockSegments:true});
+  await f.present();
+  assert.deepEqual(f.faults,[]);
+  return {view:JSON.parse(packet.snapshot),segments:packet.clockSegments.segments,...f.host.inspect()};
+ }
+ function carryAndMotor(sample){
+  const bindings=sample.nativeRouteFrame?.bindings;
+  const carry=bindings?.find(row=>row.nativeConsequence&&row.semantic==='relative');
+  const motor=bindings?.find(row=>row.nativeGate?.gateId===1000000&&row.semantic==='relative');
+  assert(carry&&motor,'The presentation must contain both Carry16 and its gate motor');
+  assert.equal(carry.elapsed,motor.elapsed);
+  assert(carry.elapsed<=sample.nativeCausalClock.committedThrough);
+  return {carry,motor};
+ }
+ try{
+  await untilProduction(f,()=>f.records.filter(r=>r.kind==='initial-idle-body'&&r.committed).length===2);
+  assert(f.command({kind:'harvest',id:'egress-harvest-at-dusk',targetId:crop.id}).value);
+  f.command({kind:'setNavigationView',view:{bounds:[-36,-24,36,42],eye:{x:-14,z:36},target:{x:-14,z:13}}});
+  let base;
+  for(let i=0;i<470;i++){
+   base=await step(false);
+   if(base.view.time>=300)break;
+  }
+  assert(base.view.time>=300&&!base.view.raid);
+  assert.equal(base.view.workers[0].nativeRouteAdmission,'native-delivery');
+  assert.equal(base.view.workers[1].nativeRouteAdmission,'pending-home-resources');
+  const first=carryAndMotor(base),crate=base.view.crates.find(row=>row.id===base.view.workers[0].crateId);
+  assert.equal(crate.sourcePlantId,crop.id);
+  assert.equal(base.nativeCausalClock.rate,1);
+  assert.deepEqual(base.view.ledger,state.ledger);
+  let previous=base;
+  const ages=[first.carry.relativeTime];
+  for(const [rate,seconds] of [[5,.08],[1,.08]]){
+   const next=await step(rate===5,seconds),sample=carryAndMotor(next);
+   assert.equal(next.nativeCausalClock.rate,rate);
+   assert.equal(next.nativeCausalClock.anchorLogicalTime,previous.view.elapsed);
+   assert.deepEqual([...new Set(next.segments.map(part=>part.rate))],[rate]);
+   assert(Math.abs(next.view.elapsed-previous.view.elapsed-rate*seconds)<1e-9);
+   assert(Math.abs(sample.carry.relativeTime-ages.at(-1)-rate*seconds)<1e-5);
+   assert.deepEqual(sample.carry.nativeConsequence,first.carry.nativeConsequence);
+   assert.deepEqual(sample.motor.nativeGate,first.motor.nativeGate);
+   assert.equal(next.view.workers[0].crateId,crate.id);
+   assert.deepEqual(next.view.ledger,state.ledger);
+   ages.push(sample.carry.relativeTime);
+   previous=next;
+  }
+  releaseHome();
+  let delivery;
+  for(let i=0;i<160&&!delivery;i++){
+   previous=await step(true);
+   delivery=previous.view.events.find(row=>row.type==='CrateDelivered');
+  }
+  assert.equal(delivery?.targetId,crate.id);
+  assert.equal(delivery.workerId,worker.id);
+  assert.equal(previous.view.events.filter(row=>row.type==='CrateDelivered').length,1);
+  assert.equal(previous.view.events.filter(row=>row.type==='CropPicked'&&row.targetId===crop.id).length,1);
+  assert.deepEqual(previous.view.ledger.entries,{...state.ledger.entries,['deliver:'+crate.id]:crate.value});
+  const carry=commits.get('task-consequence').nativeTaskConsequenceBinding;
+  const settlement=commits.get('task-settlement').nativeTaskSettlementBinding.reference;
+  assert.equal(carry.reference.bodyId,settlement.bodyId);
+  assert.equal(f.records.filter(row=>row.kind==='task-consequence'&&row.committed).length,1);
+  assert.deepEqual(previous.errors,[]);
+  t.diagnostic(JSON.stringify({dusk:base.view.elapsed,opening:aperture(base.view),ages,crate:crate.id,body:settlement.bodyId,deliveredAt:delivery.simulationTime}));
+ }finally{releaseHome();await f.close();}
+});
+
 test('ordinary Harvest waits for Idle22 to clear the occupied gate exit at its first WATCH',async t=>{
  const {state,worker,peer,gate,crop,chunkKeys}=gatedHarvestWithParkedPeer({parkedZ:9.1,watch:true});
  const gateId=Number(gate.id.slice(10)),peerId=Number(peer.id.slice(7));
