@@ -817,22 +817,37 @@ export function interruptAnimalAttack(s,a,nav) {
 export function retreatAnimal(s,a,reason='magic',nav={}) {
  release(s,a,nav);a.hitApplied=true;a.attackRemaining=0;beginRetreat(s,a,nav,reason);
 }
-function nativeDesertIntroductoryCohort(state,animal){
+const shelteredWorker=worker=>worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission;
+function nativeDesertIntroductoryLayout(state,animal,allowOpenGate=false){
  const raid=state.raid;
  return state.biome==='desierto'&&raid?.daytime===false&&raid.pressureFacts?.introductory===true&&
    Number.isSafeInteger(raid.introCropLimit)&&raid.animals.length===1&&raid.animals[0]===animal&&
    state.structures[0]?.kind==='center'&&state.structures.slice(1).every(wall=>wall.kind==='wall'&&wall.status==='intact'&&
-     (!wall.gate||wall.gateOpen===0&&nativeGateModelId(wall.material)))&&
-   state.workers.every(worker=>worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission);
+     (!wall.gate||nativeGateModelId(wall.material)&&(wall.gateOpen===0||allowOpenGate&&wall.gateOpen===1)));
+}
+function nativeDesertIntroductoryCohort(state,animal){
+ return nativeDesertIntroductoryLayout(state,animal)&&state.workers.every(shelteredWorker);
+}
+function nativeDesertGatedMovingHomeCenterRaid(state,animal){
+ const [worker]=state.workers;
+ if(animal?.species!=='warthog'||!nativeDesertIntroductoryLayout(state,animal,true)||
+    state.workers.length!==1||worker.centerId!==state.structures[0].id||
+    !state.structures.some(wall=>wall.gate&&wall.gateOpen===1)||
+    state.structures.some(wall=>wall.gate&&wall.hp!==wall.maxHp))return false;
+ const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
+ return spawn?.raidFacts.day===state.day&&spawn.raidFacts.daytime===false&&spawn.simulationTime<=state.elapsed&&
+   spawn.raidFacts.actors?.some(actor=>actor.id===animal.id&&actor.species===animal.species)===true;
 }
 export function nativeDesertIntroductoryRaid(state,animal){
  return animal?.species==='warthog'&&nativeDesertIntroductoryCohort(state,animal);
 }
 export function nativeDesertShelteredCenterRaid(state,animal){
- return ['warthog','hyena','buffalo','lion','rhino'].includes(animal?.species)&&nativeDesertIntroductoryCohort(state,animal);
+ return ['warthog','hyena','buffalo','lion','rhino'].includes(animal?.species)&&
+   (nativeDesertIntroductoryCohort(state,animal)||state.workers.every(shelteredWorker)&&nativeDesertGatedMovingHomeCenterRaid(state,animal));
 }
 export const nativeInlandCenterBiome=biome=>biome==='gran-rio'||biome==='volcanes';
 export function nativeMovingHomeCenterRaid(state,animal=state.raid?.animals?.[0]){
+ if(state.biome==='desierto')return nativeDesertGatedMovingHomeCenterRaid(state,animal);
  return state.raid?.daytime===false&&(state.biome==='gran-canon'?['warthog','lion','rhino'].includes(animal?.species):
    nativeInlandCenterBiome(state.biome)&&['lion','rhino'].includes(animal?.species));
 }
@@ -843,8 +858,6 @@ function nativeSingleCenterNight(state){
    ['warthog','hyena','buffalo','lion','rhino'].includes(raid.animals[0]?.species)&&
    structures.length===1&&structures[0].kind==='center';
 }
-const shelteredWorker=worker=>worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission;
-
 // After the ordinary selector runs, an attackable crop outside the selected
 // approach does not invalidate a center target. All civil bodies must be home.
 export function nativeShelteredNightCenterTarget(state,animal,target){
@@ -884,6 +897,7 @@ export function nativeCenterAttackCohort(state,flightWorker=null){
      !flightWorker&&state.raid?.daytime===false&&Number.isSafeInteger(state.raid.introCropLimit))&&
    state.workers.every(worker=>worker===flightWorker||worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission);
  if(state.biome!=='desierto')return false;
+ if(flightWorker&&state.workers[0]===flightWorker&&nativeDesertGatedMovingHomeCenterRaid(state,state.raid?.animals[0]))return true;
  const introductory=!flightWorker&&nativeDesertIntroductoryRaid(state,state.raid?.animals[0]);
  if((state.workers.length>1&&!introductory)||!state.workers.every(worker=>
    worker===flightWorker||worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission)||

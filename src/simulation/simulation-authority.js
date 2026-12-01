@@ -342,6 +342,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function prepareRaidFlightAnimal(event,carryStop=null,crop=null){
    const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
+   const gatedNight=movingHome&&game.biome==='desierto';
    if(!(movingHome||mixedFlight&&game.raid?.daytime)||!nativeBodies||
       game.raid.id!==event.raidFacts?.id||event.simulationTime!==game.elapsed||
       game.workers.length!==1||game.raid.animals.length!==1||session.core.wasm.spatial_body_count()!==1)return;
@@ -353,10 +354,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const carryCrop=!!carryStop&&!!crop&&nativeMovingHomeCropRaid(game,animal,worker)&&
     ['id','species','x','z','radius'].every(key=>animal[key]===crop.animal[key])&&canAttackCrop(game,crop.selection.target);
    if(crop&&!carryCrop||game.biome!=='sabana'&&!desertCenter&&!carryCrop&&!(movingHome&&centerCohort)&&!movingCrop)return;
-   let movingHomeTarget;
+   let movingHomeTarget,stoppedHomeAssignment;
    if(movingHome){
     const moving=planner.nativeHomeRouteExecution(worker.id),center=game.structures[0];
-    if(nativeGateOwners.length||!civilShieldPhysicsAvailable()||!moving||moving.arrived||moving.executedThrough!==game.elapsed||
+    if(!civilShieldPhysicsAvailable()||!moving||moving.arrived||moving.executedThrough!==game.elapsed||
+       (gatedNight?!moving.binding.gateIds.length:nativeGateOwners.length)||
        worker.status!=='fleeing'||worker.taskId||worker.crateId||worker.incapacitated||worker.recovery||worker.fallRemaining||worker.raidReturn||
        worker.heading!==moving.yaw||['x','z','runPhase','walkPhase','carryPhase','runRemaining'].some(key=>worker[key]!==moving[key])||
        !operational(center)||!((nativeInlandCenterBiome(game.biome)||game.biome==='gran-canon')&&animal.species==='rhino'||
@@ -367,6 +369,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!movingHomeTarget||!(movingHomeTarget.target===center?centerCohort:movingCrop&&canAttackCrop(game,movingHomeTarget.target))||
        movingHomeTarget.native||movingHomeTarget.shieldId||!movingHomeTarget.approach.path?.length||
        !planner.requestNativeMovingHomeFlight(moving,raidSpawnSequence))return;
+    if(gatedNight)stoppedHomeAssignment=moving.nativeRoute.assignmentSequence;
     Object.assign(worker,{nativeRouteAdmission:'pending-raid-flight-resources',destinationId:null,running:false,gateWaiting:false});
    }
    const stopRequest=planner.nativeRaidFlightStopRequest(worker.id);
@@ -400,7 +403,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        carryStop.reference.sourceRoute.actorId===source.actorId&&
        carryStop.reference.routes.some(owner=>owner.nativeRoute.actorId===source.actorId&&owner.bodyId===source.bodyId)&&
        sameNativeWorldBoundary(carryStop.reference.worldBoundary,planner.nativeWorldResourceBoundary());
-      if((source.pose.x!==source.home.x||source.pose.z!==source.home.z)&&!stoppedCarry&&
+      const stoppedHome=gatedNight&&source.homeFlightSourceSequence===stoppedHomeAssignment;
+      if((source.pose.x!==source.home.x||source.pose.z!==source.home.z)&&!stoppedCarry&&!stoppedHome&&
          session.core.wasm.nav_home_flight_from_completed_farm?.(source.actorId,source.requestSequence,raidSpawnSequence)!==1&&
          session.core.wasm.nav_home_flight_from_acquired_idle?.(source.actorId,source.requestSequence,raidSpawnSequence)!==1&&
          !(session.core.wasm.nav_home_initial_idle_flight_source?.(source.actorId,source.requestSequence,raidSpawnSequence)>0)&&

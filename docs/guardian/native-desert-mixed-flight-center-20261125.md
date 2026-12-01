@@ -907,6 +907,14 @@ Edge con NVIDIA Turing presentó cinco programas sobre el cuerpo 1. El portón c
 
 Los controles en CPU cubren los cinco cortes del guardado, desde la aproximación al cultivo hasta Retreat, y prueban el reemplazo de Draw durante la marcha y el golpe al cultivo. Queda acreditar en NVIDIA el reemplazo del dispositivo con este portón, además del caso con la hoja en movimiento y el arranque desde el menú. [Recibo y guardado reproducible](performance/native-desert-paid-gate-first-night-20261128.json).
 
+#### Nacimiento de la incursión después de cruzar el portón
+
+El control de Desierto 712 arranca en el guardado del recinto pagado, fija el perfil de prueba del trabajador y sitúa el plan generado por Game en el primer instante nocturno válido. Home18 adquiere el cuerpo 1 y reserva `structure-7` entre `251,666838` y `258,707744`. Al nacer la incursión a `273,00`, el trabajador ya está fuera del barrido de la hoja. WASM comprueba la reserva y la pose vigentes, que el motor está asentado y que retirar el Home anterior conserva la hoja abierta. La nueva petición de Home conserva cuerpo, pose y fases y acredita el `RaidSpawned` exacto. Game selecciona `structure-2` y conserva los dos cultivos.
+
+Con la cola gráfica determinista, el primer paquete compartido lleva Home18 y Route26 a `273,15`, con los cuerpos 1 y 2 y edad inicial cero del facóquero. El reloj directo pasa de ×5 a ×1 en `RaidSpawned` y vuelve a ×5 en `RaidEnded`. `Home19` retira el cuerpo en el refugio, sin heridas y con la hoja abierta. Los dos golpes dejan el centro en 560 HP. El guardado del paquete compartido conserva la apertura 1 y que el nuevo Home no reserva el portón. Una autoridad fría adquiere ambos programas y repite los dos golpes y la salida sin volver a emitir `RaidSpawned`.
+
+En el control directo a `253,50`, antes del fin de la reserva, WASM rechaza la comprobación de nacimiento del animal y la nueva petición de Home. La pose, el reloj, el cuerpo y la reserva se conservan. A6-04.e-R3/e-R4 siguen abiertas para el relevo con una reserva en curso. [Prueba de integración](../../tests/native-desert-gated-night-flight.test.js).
+
 #### Primera noche con cuatro muros sólidos y un portón
 
 El guardado de las 370 s conserva los cuatro tramos pagados `structure-8` a `structure-11` y el portón cerrado `structure-7`. Los dos trabajadores terminaron el turno en el refugio. La autoridad admite las defensas sólidas intactas en esta incursión introductoria. El recorrido de referencia y el nativo eligen `plant-3` y `structure-2` en ese orden y dejan el centro en 580 HP, `plant-5` vivo y el saldo en 270.

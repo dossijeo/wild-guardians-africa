@@ -549,14 +549,31 @@ static const NativeHomeResourceRequest* currentHomeFlightSource(double actor,dou
  return request&&double(request->sequence)==sequence&&double(request->raidSpawnSequence)==event&&
    nativeHomeRequestBodyCurrent(s,found->second)?request.get():nullptr;
 }
+// Releasing a completed crossing must not change any occupied or moving leaf.
+static bool desertHomeFlightGateCut(const IntentState& s,const RouteSlot& route,uint32_t slot){
+ if(spatial_world_biome()!=1||!gateRouteBindingsCoherent(s,route,slot)||
+    !gateCrossingReleaseRetainsMotors(s,route))return false;
+ const auto& pose=route.executionPose;
+ for(const auto& [id,gate]:s.gates){
+  if(!gate.mesh||gate.status!=0||gateMotionPending(gate,s.effectiveTime)||gateOpening(gate,s.effectiveTime)!=gate.target||
+     !clearOfGateEnvelope(gate,pose[0],pose[1],route.radius))return false;
+ }
+ for(uint64_t id:route.gateReservations){
+  const auto& gate=s.gates.at(id);
+  if(gate.crossings.at(route.actor).until>s.effectiveTime)return false;
+ }
+ return true;
+}
 // A raid can replace a moving civil Home without moving or replacing its body.
 EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_request(double actor,double session,double assignment,
     double generation,double event){
  auto& s=state();
  if(!integer(actor)||session!=double(s.session)||!integer(assignment)||!integer(generation)||
     generation>double(UINT32_MAX)||!integer(event))return -1;
+ const bool desert=spatial_world_biome()==1;
  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
-    !separatedCenterFlightBiome(spatial_world_biome())||s.workers.size()!=1||spatial_body_count()!=1||!s.gates.empty())return -4;
+    (!desert&&!separatedCenterFlightBiome(spatial_world_biome()))||s.workers.size()!=1||spatial_body_count()!=1||
+    (!desert&&!s.gates.empty()))return -4;
  const auto found=s.activeIntents.find(uint64_t(actor));
  if(found==s.activeIntents.end())return 0;
  auto& intent=found->second;
@@ -569,7 +586,8 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_request(double actor,double sess
     !nativeHomeBodyCurrent(s,intent))return -2;
  const auto& route=s.routeSlots[intent.slot];
  const auto& pose=route.executionPose;
- if(route.motionFlags||pose[6]||pose[7]!=s.effectiveTime||!route.gateReservations.empty())return -2;
+ if(route.motionFlags||pose[6]||pose[7]!=s.effectiveTime||
+    (desert?!desertHomeFlightGateCut(s,route,intent.slot):!route.gateReservations.empty()))return -2;
  const auto source=homeRouteSourceView(route.homeBinding->source.get(),route.homeBinding->requestSource.get());
  auto request=std::make_shared<NativeHomeResourceRequest>();
  request->actor=intent.actor;request->session=s.session;request->village=source.village;

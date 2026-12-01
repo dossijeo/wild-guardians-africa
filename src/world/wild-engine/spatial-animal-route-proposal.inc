@@ -830,10 +830,10 @@ static int flightCropOriginClear(double session,double worker,double sequence,do
     !flightAnimalRadius(biome,radius)||spatial_world_biome()!=biome||spatial_body_count()!=bodies)return -2;
  const auto it=s.activeIntents.find(uint64_t(worker));if(it==s.activeIntents.end())return -2;
  const auto& intent=it->second;ReservationPath path;double wr;
- if(separated&&bodies==1&&nativeHomeBodyCurrent(s,intent)){
+ if((separated||biome==1)&&bodies==1&&nativeHomeBodyCurrent(s,intent)){
   const auto& route=s.routeSlots[intent.slot];
   if(intent.assignmentSequence!=uint64_t(sequence)||route.motionFlags||route.executionPose[7]!=s.effectiveTime||
-     route.executionPose[6]||!s.gates.empty())return -2;
+     route.executionPose[6]||(biome==1?!desertHomeFlightGateCut(s,route,intent.slot):!s.gates.empty()))return -2;
   path={nullptr,route.executionPose[0],route.executionPose[1]};wr=route.radius;
  }else if(!separated&&nativeFarmArrivalBodyCurrent(s,intent)){
   const auto& route=s.routeSlots[intent.slot];
