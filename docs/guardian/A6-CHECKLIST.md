@@ -2400,6 +2400,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   avance y los estados sin captura restaurable.
   [Relevo con un avance recibido y sin reclamar](performance/native-gated-harvest-hosted-unclaimed-20261201.json).
 
+  Si falla el Worker de autoridad y Hosted sigue vivo, Hosted puede
+  sellar ese mismo corte antes de comunicar el fallo. La ventana exige
+  que la secuencia y el tiempo del recibo coincidan con su propia captura
+  aceptada. NVIDIA Turing confirmó el relevo de Harvest15 aun con el
+  siguiente avance en vuelo antes de Game. Se comprobó un solo abono y
+  el drenaje de ambos consumidores. Un avance ya reclamado, la admisión
+  de otra mutación o un error de protocolo siguen sin acreditar ese corte.
+  [Pérdida de la autoridad con el avance sin reclamar](performance/native-gated-harvest-nested-unclaimed-20261201.json).
+
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
   cuerpos y el portón en el paquete 121, con reloj limitado a t13,95. Hosted
