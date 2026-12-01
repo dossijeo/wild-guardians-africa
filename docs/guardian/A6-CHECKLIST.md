@@ -2361,9 +2361,23 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   anterior ofreció volver al guardado al fallar en la secuencia 203.
   La nueva acreditó la captura 197 hasta el corte 207, retomó Harvest15
   a t23,55 y abonó una sola entrega. Se comprobaron también la renovación
-  tras un cambio de vista y el rechazo de una referencia ajena. La pérdida
-  con el juego avanzando y la pérdida del propio Hosted siguen abiertas.
+  tras un cambio de vista y el rechazo de una referencia ajena.
   [Contraste con mantenimiento durante la pausa](performance/native-gated-harvest-authority-menu-live-20261201.json).
+
+  Una publicación pausada y asentada puede acreditar también el relevo
+  al perder Hosted. En un entorno aislado, Window sella el identificador
+  compartido de la última admisión antes del relevo. Un comando nuevo o
+  el inicio de una operación del productor nativo lo invalida. En Edge
+  con NVIDIA Turing, el cierre silencioso con la cola vacía se detectó en
+  21,98 s. La revisión anterior ofreció el guardado. La nueva recuperó
+  el corte 205 desde la captura 197 a t23,45, presentó Harvest15 con
+  edad cero y abonó una sola entrega de 14. El primer dibujo quedó a
+  36,80 s del cierre. Se conserva la salida de guardado para cortes sin
+  prueba y entornos sin aislamiento. Sigue abierta la pérdida durante
+  el avance ordinario.
+  [Control de pérdida de Hosted](performance/native-gated-harvest-hosted-dispatch-fence-20261201.json) ·
+  [Operación atómica de ECMAScript](https://tc39.es/ecma262/2025/multipage/structured-data.html#sec-atomics.compareexchange) ·
+  [Modelo de cierre de Workers](https://html.spec.whatwg.org/multipage/workers.html#terminate-a-worker).
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
