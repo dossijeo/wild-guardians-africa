@@ -25,5 +25,12 @@
   "lostWorker": true,
   "message": "Uncaught Error: QA authority loss before staged-result notification",
   "referenceEqual": true,
-  "comparedFields": ["sequence", "elapsed", "snapshot", "events", "residency", "authorityRecovery"]
+  "comparedFields": ["sequence", "elapsed", "snapshot", "events", "residency", "authorityRecovery"],
+  "replacement": {
+    "transport": "new browser authority Worker restored from the recovered checkpoint",
+    "elapsed": 19.44999999999992,
+    "actorEqual": true,
+    "spatialStateEqual": true,
+    "events": 0
+  }
 }

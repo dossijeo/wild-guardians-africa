@@ -10,7 +10,7 @@ async function audit(snapshot){
  const options=savedNativeAuthorityOptions(snapshot),initial=JSON.parse(snapshot);
  const worker=initial.workers.find(w=>w.nativeTaskAction?.kind==='harvest');
  if(!worker||!options.nativeWorkerLifecycle)throw Error('Expected a native Harvest checkpoint');
- const fence=createAuthorityDispatchFence();let terminal=[];
+ const fence=createAuthorityDispatchFence(),terminal=[];let replacement;
  const common={...options,nativeAuthorityCheckpoints:true,runningAuthorityRecovery:true,incrementalPublications:true};
  const control=createSimulationAuthorityClient({...common,session:'staged-control'});
  const candidate=createSimulationAuthorityClient({...common,session:'staged-cut',dispatchFence:fence,superviseWorker:true,
@@ -28,14 +28,27 @@ async function audit(snapshot){
    if(fence.hasClaimedAdvance(staged.hostedDispatchTicket)&&staged.authorityRecovery?.running){
     candidate.settleTerminalAdvance(staged.hostedDispatchTicket,staged);
     const loss=terminal[0];
-    if(terminal.length!==1||!loss.lostWorker||!loss.completedAdvance?.staged||loss.completedAdvance.ticket!==staged.hostedDispatchTicket||loss.completedAdvance.sequence!==staged.sequence||
-       loss.completedAdvance.elapsed!==staged.elapsed||!loss.message.includes('QA authority loss'))throw Error('No exact staged loss receipt');
-    return {browser:navigator.userAgent,scope:'Browser Worker and WASM; not Hosted replacement or WebGPU',actor:worker.id,
-     initialElapsed:initial.elapsed,referenceEqual:true,dispatchStillClaimed:true,signalSent:false,...loss};
+     if(terminal.length!==1||!loss.lostWorker||!loss.completedAdvance?.staged||loss.completedAdvance.ticket!==staged.hostedDispatchTicket||loss.completedAdvance.sequence!==staged.sequence||
+        loss.completedAdvance.elapsed!==staged.elapsed||!loss.message.includes('QA authority loss'))throw Error('No exact staged loss receipt');
+     if(!fence.seal(staged.hostedDispatchTicket,{allowPostedAdvance:true,allowStagedAdvance:true}))throw Error('Could not seal the recovered dispatch');
+     const {checkpoint}=staged.authorityRecovery;
+     const boundary=JSON.parse(checkpoint.snapshot??staged.snapshot);
+     const recovered={...boundary,workerNativeAuthorityCheckpoint:checkpoint.nativeAuthorityCheckpoint,workerRaidWaitBindings:checkpoint.raidWaitBindings};
+     replacement=createSimulationAuthorityClient({...savedNativeAuthorityOptions(JSON.stringify(recovered)),session:'staged-replacement',nativeAuthorityCheckpoints:true});
+     await replacement.ready;
+     const first=await send(replacement,{kind:'snapshot',nativeAuthorityCheckpoint:true});
+     const before=boundary.workers.find(w=>w.id===worker.id),after=JSON.parse(first.snapshot).workers.find(w=>w.id===worker.id);
+     if(first.elapsed!==staged.elapsed||!before||!after||JSON.stringify(before)!==JSON.stringify(after)||first.events.length)
+      throw Error('Replacement failed to preserve the recovered actor or emitted a new event');
+     if(JSON.stringify(first.nativeAuthorityCheckpoint?.spatialState)!==JSON.stringify(checkpoint.nativeAuthorityCheckpoint.spatialState))
+      throw Error('Replacement did not reconstruct the recovered spatial state');
+     return {browser:navigator.userAgent,scope:'Browser Worker and WASM; not Hosted replacement or WebGPU',actor:worker.id,
+      initialElapsed:initial.elapsed,referenceEqual:true,dispatchStillClaimed:true,signalSent:false,...loss,
+      replacement:{elapsed:first.elapsed,actorEqual:true,spatialStateEqual:true,events:first.events.length}};
    }
   }
   throw Error('No eligible staged result');
- }finally{candidate.dispose();control.dispose();}
+ }finally{replacement?.dispose();candidate.dispose();control.dispose();}
 }
 window.auditAuthorityStagedResult=async(url)=>{
  try{const response=await fetch(url);if(!response.ok)throw Error('Checkpoint unavailable');const result=await audit(await response.text());
