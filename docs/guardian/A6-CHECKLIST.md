@@ -2272,9 +2272,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   sustituto presentó Settlement17 y el Idle21 adquirido del compañero en el
   mismo reloj. NVIDIA confirmó ambos picks antes de reanudar, el portón abierto,
   un nuevo ticket de Idle21 en el cuerpo del repartidor y el drenaje. Se
-  conservaron la caja entregada y el abono único de 14 monedas. La recarga
-  desde disco en el corte posterior al abono sigue pendiente.
+  conservaron la caja entregada y el abono único de 14 monedas.
   [Recibo](performance/native-desert-gate-settlement-peer-loss-20261201.json).
+  En el mismo corte posterior al abono, el guardado público conserva la pose,
+  las fases y la intención siguiente de ambos trabajadores. Desde Continuar,
+  NVIDIA presentó Idle20 e Idle21 para cada uno a edad cero en una época
+  nueva, confirmó ambos picks y reanudó el reloj con el portón abierto. El
+  saldo, la caja y el único evento de entrega se conservaron. Los dos Draw
+  drenaron. Los controles de CPU cubren también el paseo hacia el ancla y el
+  regreso a casa al terminar el turno.
+  [Recarga tras la entrega](performance/native-desert-paid-settlement-cold-20261201.json).
   Con la acción de reparar terminada y la adición de pared sólida pendiente,
   NVIDIA confirmó el picking del sustituto sobre Action15, un solo obstáculo
   nuevo, un solo cobro y la vuelta a Idle con el mismo cuerpo.

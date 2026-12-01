@@ -6634,14 +6634,14 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
     if(source.executedThrough!==state.elapsed||q.centerId!==semantic.centerId||q.workerProfile!==worker.profile||Object.keys(semantic.pose).some(k=>semantic.pose[k]!==source.pose[k])||Object.keys(semantic.goal).some(k=>semantic.goal[k]!==q.goal[k]))throw Error('Farm continuation differs from its actual held Game source');
     return source;
   };
-  const terminalIdleSource=(actorId,settled)=>{
+  const terminalIdleSource=(actorId,settled,forCheckpoint=false)=>{
     const actor=typeof actorId==='number'?actorId:numericId(actorId),state=observedTaskState??sourceState,worker=state?.workers.find(w=>numericId(w.id)===actor);
     if(!worker||dirty||pendingTaskEvents.length||pendingWorldEvents.length||lastPlan?.some(r=>r.status===1&&r.workerId===actor))return null;
-    if(settled)return worker.status==='idle'&&worker.nativeRouteAdmission===undefined&&!state.pauses.length?bridge.nativeSettlementIdleSource(actor):null;
+    if(settled)return worker.status==='idle'&&worker.nativeRouteAdmission===undefined&&(forCheckpoint||!state.pauses.length)?bridge.nativeSettlementIdleSource(actor):null;
     return worker.nativeRouteAdmission==='native-farm-arrival'?bridge.nativeFarmArrivalIdleSource(actor):null;
   };
   const nativeFarmArrivalIdleSource=actorId=>terminalIdleSource(actorId,false);
-  const nativeSettlementIdleSource=actorId=>terminalIdleSource(actorId,true);
+  const nativeSettlementIdleSource=(actorId,{forCheckpoint=false}={})=>terminalIdleSource(actorId,true,forCheckpoint);
   const terminalIdleAdmissionCurrent=({actorId,terminalIdleSource:expected}={})=>{
     const actor=typeof actorId==='number'?actorId:numericId(actorId),state=observedTaskState??sourceState,worker=state?.workers.find(w=>numericId(w.id)===actor);
     const read=expected?.body?.kind==='native-settled-worker-idle-source'?nativeSettlementIdleSource:

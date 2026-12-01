@@ -387,6 +387,97 @@ test('gated Harvest recovers paid Settlement17 and its Idle21 peer before the ne
  }
 });
 
+for(const [successor,marker] of [
+ ['idle-cycle','pending-idle-resources'],['idle-stroll','pending-stroll-resources'],['home-route','pending-home-resources']
+]) test(`a public checkpoint after paid Settlement17 restores ${successor} in a fresh epoch`,async t=>{
+ const {state,worker,peer,gate,crop,chunkKeys}=gatedHarvestWithParkedPeer({parkedZ:9.1,watch:true});
+ state.wildEngineWorldVersion=WILD_ENGINE_WORLD_VERSION;
+ if(successor==='idle-stroll')state.plants.find(row=>row.id==='plant-900098').z=5.2;
+ if(successor==='home-route'){
+  state.time=235;
+  for(const [actor,profile] of [[worker,'youngMale'],[peer,'youngFemale']]){
+   actor.profile=profile;
+   state.people.find(person=>person.id===actor.personId).profile=profile;
+  }
+ }
+ const actorId=Number(worker.id.slice(7)),peerId=Number(peer.id.slice(7));
+ const pose=w=>[w.x,w.z,w.heading,w.runPhase,w.walkPhase,w.carryPhase,w.runRemaining];
+ const opening=view=>view.structures.find(row=>row.id===gate.id).gateOpen;
+ let settlement,held,cut,disk;
+ const original=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawFarmGate:true,
+  onCommit(record,receipt){if(record.kind==='task-settlement')settlement=receipt.nativeTaskSettlementBinding;},
+  onReady(record,{signal}){
+   if(!settlement||held||record.kind!==successor||(record.resources.nativeIdleCycle?.actorId??record.resources.actorId)!==actorId)return;
+   held=record;
+   return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+  }});
+ try{
+  await untilProduction(original,()=>original.records.filter(r=>r.kind==='initial-idle-body'&&r.committed).length===2);
+  assert(original.command({kind:'harvest',id:'egress-harvest-disk-settlement',targetId:crop.id}).value);
+  original.command({kind:'setNavigationView',view:{bounds:[-36,-24,36,42],eye:{x:-14,z:36},target:{x:-14,z:13}}});
+  for(let i=0;i<500&&!held;i++){
+   original.advance(.05);await original.present();assert.deepEqual(original.faults,[]);
+  }
+  assert(settlement&&held&&!held.committed);
+  if(successor==='idle-cycle')original.command({kind:'pause',reason:'menu'});
+  const packet=original.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  const result=prepareWorkerCheckpoint(packet,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+  assert(result.saved);
+  disk=result.state;
+  assert.equal(disk.workerNativeAuthorityCheckpoint.workerLifecycle,1);
+  cut=JSON.parse(packet.liveSnapshot);
+  assert(cut.workers[0].nativeRouteAdmission===undefined);
+  assert.equal(opening(cut),1);
+  assert.equal(disk.workers[0].nativeRouteAdmission,marker);
+  assert.deepEqual(disk.workers.map(pose),cut.workers.map(pose));
+  assert.deepEqual(disk.workers[1],cut.workers[1]);
+  assert.deepEqual(disk.ledger,cut.ledger);
+  assert.deepEqual(disk.crates,cut.crates);
+  if(successor==='idle-cycle')assert.deepEqual(disk.workers[0].idleState,held.resources.nativeIdleCycle.sourceBody.idleState);
+  if(successor==='idle-stroll'){
+   const idle=disk.workers[0].idleState,ref=held.resources.nativeIdleStroll;
+   assert.deepEqual([idle.destination.x,idle.destination.z,idle.rng,idle.approachRetry,idle.remaining],
+    [ref.destination.x,ref.destination.z,ref.walkRng,ref.approachRetry,ref.sourceSettlement.idleState.remaining]);
+  }
+ }finally{await original.close();}
+
+ const coldBindings=new Map(),restoredKind=successor==='idle-cycle'?'initial-idle-body':successor;
+ const cold=await nativeProductionAuthority(disk,{...savedNativeAuthorityOptions(serialize(disk)),
+  onCommit(record,receipt){
+   const binding=receipt.nativeInitialIdleBodyBinding??receipt.nativeIdleStrollBinding??receipt.nativeHomeRouteBinding;
+   if(binding&&record.kind===(binding.reference.actorId===actorId?restoredKind:'initial-idle-body'))
+    coldBindings.set(binding.reference.actorId,{binding,record});
+  }});
+ try{
+  assert.equal(cold.snapshot().elapsed,disk.elapsed);
+  if(successor==='idle-cycle')cold.command({kind:'resume',reason:'menu'});
+  await untilProduction(cold,()=>coldBindings.has(actorId)&&coldBindings.has(peerId));
+  for(const [index,id] of [actorId,peerId].entries()){
+   const {binding,record}=coldBindings.get(id),ref=binding.reference,origin=ref.pose??ref.sourceRequest.pose;
+   assert.notEqual(ref.worldBoundary.authorityEpoch,settlement.reference.worldBoundary.authorityEpoch);
+   assert.equal(ref.worldBoundary.effectiveTime,disk.elapsed);
+   assert.deepEqual(pose({...origin,heading:origin.yaw}),pose(cut.workers[index]));
+   assert.equal(ref.sourceSettlement,undefined);
+   await cold.present();await record.packet.presented;
+  }
+  assert.equal(opening(cold.snapshot()),1);
+  const topology=cold.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).nativeAuthorityCheckpoint;
+  assert.deepEqual(topology.spatialState,disk.workerNativeAuthorityCheckpoint.spatialState);
+  assert.deepEqual(topology.wallOwners,disk.workerNativeAuthorityCheckpoint.wallOwners);
+  cold.advance(.05);await cold.present();
+  const after=cold.snapshot(),paid=cut.events.filter(row=>row.type==='CrateDelivered');
+  assert(after.elapsed>disk.elapsed);
+  assert.equal(paid.length,1);
+  assert.deepEqual(after.events.filter(row=>row.type==='CrateDelivered'),paid);
+  assert.deepEqual(after.ledger,cut.ledger);
+  assert.deepEqual(after.crates,cut.crates);
+  assert.equal(opening(after),1);
+  assert(!cold.records.some(row=>['task-consequence','task-settlement'].includes(row.kind)));
+  assert.deepEqual(cold.faults,[]);
+  t.diagnostic(JSON.stringify({at:disk.elapsed,crate:paid[0].targetId,successor,body:coldBindings.get(actorId).binding.reference.bodyId}));
+ }finally{await cold.close();}
+});
+
 test('a late native Harvest changes night speed during its gated Carry and settles once',async t=>{
  const {state,worker,crop,gate,chunkKeys}=gatedHarvestWithParkedPeer({parkedZ:9.1,watch:true});
  state.time=285;

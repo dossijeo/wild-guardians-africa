@@ -44,12 +44,12 @@ export function copyNativeTaskSettlementAttestation(value){
 export const nativeTaskSettlementAttestationCovers=(proof,reference)=>sameNativeTaskSettlementReference(proof?.reference,reference)||sameNativeTaskSettlementReference(proof?.preparedReference,reference);
 export const sameNativeTaskSettlementAttestation=(a,b)=>!!a&&!!b&&a.settlementSequence===b.settlementSequence&&
  sameNativeTaskSettlementReference(a.reference,b.reference)&&sameNativeTaskSettlementReference(a.preparedReference,b.preparedReference);
-export function nativeTaskSettlementProjectionMatches(execution,worker,crate,center,at){
+export function nativeTaskSettlementProjectionMatches(execution,worker,crate,center,at,{returning=false}={}){
  const r=execution?.binding?.reference;
- return !!r&&!r.home&&!!worker&&!!crate&&!!center&&execution.kind==='native-settled-worker-execution'&&
+ return !!r&&!!r.home===returning&&!!worker&&!!crate&&!!center&&execution.kind==='native-settled-worker-execution'&&
   execution.executedThrough===at&&at>=r.worldBoundary.effectiveTime&&
   ['actorId','bodyId','crateId','centerId'].every(key=>execution[key]===r[key])&&poseKeys.every(key=>execution[key]===r.pose[key])&&
-  worker.id===`worker-${r.actorId}`&&worker.status==='idle'&&worker.nativeRouteAdmission===undefined&&
+  worker.id===`worker-${r.actorId}`&&worker.status===(returning?'returning':'idle')&&worker.nativeRouteAdmission===undefined&&
   worker.path===null&&worker.idleState===null&&!worker.taskId&&!worker.crateId&&!worker.nativeDelivery&&!worker.deliveryApproach&&
   !worker.incapacitated&&!worker.recovery&&!worker.recoveryExitRemaining&&!worker.fallRemaining&&!worker.raidReturn&&
   worker.running===false&&worker.gateWaiting===false&&worker.heading===execution.yaw&&
