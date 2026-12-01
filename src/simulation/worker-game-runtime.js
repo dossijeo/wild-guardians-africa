@@ -193,7 +193,8 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    if(deferredChunk!==undefined)queue.unshift(item);
    if(deferredBatch)queue.unshift(...item.keys.map(key=>({kind:'chunk',key})));
    if(item.kind==='command'&&!placementDeferred)item.resolve(result);busy=false;activeItem=null;activeSteps=0;if(quiet&&!queue.some(queued=>queued.kind==='command')&&!pendingChunks.size)pausedQuiescent=true;
-   if(dispatchTicket!==undefined&&!queue.length&&!pendingChunks.size)onAuthorityIdle?.(dispatchTicket);
+   if(dispatchTicket!==undefined&&!queue.length&&!pendingChunks.size)
+    onAuthorityIdle?.(dispatchTicket,meta.authorityRecovery.running===true?publication:null);
    pump();
   }).catch(error=>{busy=false;if(item.kind==='command')item.reject(error);activeItem=null;fail(error);});
  }

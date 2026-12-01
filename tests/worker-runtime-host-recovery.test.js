@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {resolve} from 'node:path';
+import {readFile} from 'node:fs/promises';
+import {createAuthorityDispatchFence} from '../src/simulation/authority-dispatch-fence.js';
 
 test('a timed-out graphical attachment cannot reconnect after a newer retry',async()=>{
  const saved={self:globalThis.self,postMessage:globalThis.postMessage,close:globalThis.close,setTimeout:globalThis.setTimeout,harness:globalThis.__wgRecoveryHarness},messages=[],attempts=[],timers=[];let seq=0,reattachPending=false;
@@ -18,4 +20,61 @@ test('a timed-out graphical attachment cannot reconnect after a newer retry',asy
   const oldReplay=replay(),oldAttach=send({kind:'attachVisualRecovery',session:'s',id:2,terrainPort:{},presentationPort:presentation(),recoveryPort:oldReplay});await flush();assert.equal(attempts.length,1);timers.at(-1)();assert.equal(messages.at(-1).kind,'visualRecoveryFailed');const retry=send({kind:'prepareVisualRecovery',session:'s',id:3});await flush();assert.equal(messages.some(m=>m.id===3),false);await send({kind:'prepareVisualRecovery',session:'s',id:4});assert.equal(messages.at(-1).kind,'visualRecoveryFailed');assert.match(messages.at(-1).message,/retry unavailable/);timers.at(-1)();await retry;assert.ok(messages.some(m=>m.kind==='visualRecoveryFailed'&&m.id===3&&/still pending/.test(m.message)));const retryAfter=send({kind:'prepareVisualRecovery',session:'s',id:5});await flush();assert.equal(messages.some(m=>m.id===5),false);attempts[0].resolve();await oldAttach;await retryAfter;await flush();assert.equal(oldReplay.sent.length,0);assert.ok(messages.some(m=>m.kind==='visualRecoveryPrepared'&&m.id===5));const nextReplay=replay(),replacement=presentation(),newAttach=send({kind:'attachVisualRecovery',session:'s',id:6,terrainPort:{},presentationPort:replacement,recoveryPort:nextReplay});await flush();assert.equal(attempts.length,2);const failuresBefore=messages.filter(m=>m.kind==='visualRecoveryFailed').length;timers[0]();assert.equal(messages.filter(m=>m.kind==='visualRecoveryFailed').length,failuresBefore);attempts[1].resolve();await newAttach;await flush();assert.equal(nextReplay.sent[0].kind,'recoveryCheckpoint');assert.ok(messages.some(m=>m.kind==='visualRecoveryAttached'&&m.id===6));assert.equal(messages.filter(m=>m.kind==='visualRecoveryAttached'&&m.id===2).length,0);
   await send({kind:'finishVisualRecovery',session:'s'});replacement.onmessage({data:{kind:'presentationInput',session:'s',id:1,command:{...command,id:'attack-2'}}});await flush();assert.ok(replacement.sent.some(m=>m.publication?.presentationInput===1),'replacement receives its own first local ID');assert.equal(replacement.sent.some(m=>m.kind==='presentationInputFailure'),false);
  }finally{try{await send({kind:'dispose',session:'s'});}catch{}globalThis.self=saved.self;globalThis.postMessage=saved.postMessage;globalThis.close=saved.close;globalThis.setTimeout=saved.setTimeout;globalThis.__wgRecoveryHarness=saved.harness;}
+});
+
+test('Hosted publishes the exact running cut when its authority fails before claiming the next advance',async()=>{
+ const saved={self:globalThis.self,postMessage:globalThis.postMessage,close:globalThis.close,Worker:globalThis.Worker};
+ const childUrl={name:'nested-worker-url',setup(plugin){plugin.onLoad({filter:/simulation-authority-client\.js$/},async({path})=>({
+  contents:(await readFile(path,'utf8')).replace("new URL('./simulation-authority-worker.js',import.meta.url)","new URL('file:///test/simulation-authority-worker.js')"),resolveDir:resolve('src/simulation')
+ }));}};
+ const bundle=await build({entryPoints:[resolve('src/simulation/worker-runtime-host.js')],bundle:true,write:false,platform:'node',format:'esm',define:{'import.meta.env':'{"DEV":false}'},plugins:[childUrl]});
+ const source='data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64');
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ try{
+  for(const order of ['queued','claimed','native-mutation','without-isolation','protocol-error']){
+   const messages=[],advances=[],fence=order==='without-isolation'?null:createAuthorityDispatchFence();
+   const session='authority-'+order;
+   let child,now=0,wake;
+   globalThis.self={};globalThis.postMessage=message=>messages.push(message);globalThis.close=()=>{};
+   function result(sequence,elapsed,recovery){return {kind:'result',session,sequence,elapsed,pauses:[],events:[],snapshot:'{}',
+    physicsPose:null,residency:{missing:[]},saveAvailable:true,terrainChanged:false,...(recovery?{authorityRecovery:recovery}:{})};}
+   globalThis.Worker=class {
+    constructor(){child=this;}
+    postMessage(data){
+     if(data.kind==='initialize')queueMicrotask(()=>this.onmessage({data:{kind:'ready',session}}));
+     if(data.kind==='command'&&data.command.kind==='snapshot')queueMicrotask(()=>this.onmessage({data:result(data.command.sequence,0)}));
+     if(data.command?.kind==='advance')advances.push(data);
+    }
+    terminate(){this.terminated=true;}
+   };
+   await import(source+'#'+order);
+   const send=data=>self.onmessage({data:{...data,session}});
+   try{
+    await send({kind:'initialize',clientOptions:{snapshot:'{}',chunkKeys:[],nativeAuthorityCheckpoints:true},
+     ...(fence?{dispatchFence:fence.buffer}:{}),runtimeOptions:{startupSuspended:true,now:()=>now,schedule:fn=>{wake=fn;return 0;},cancel(){}}});
+    assert.equal(messages.at(-1).kind,'started',messages.at(-1).message?.split('\n')[0]);
+    await send({kind:'activateClock',id:1});
+    now=50;wake();
+    assert.equal(advances.length,1);
+    if(fence)assert(fence.claimAdvance(advances[0].advanceDispatchTicket));
+    const checkpoint={nativeAuthorityCheckpoint:{version:3},raidWaitBindings:[]};
+    child.onmessage({data:result(2,.05,{base:2,running:true,checkpoint})});
+    await flush();
+    assert.equal(messages.at(-1).publication.sequence,2);
+    now=100;wake();
+    assert.equal(advances.length,2);
+    if(order==='claimed')assert(fence.claimAdvance(advances[1].advanceDispatchTicket));
+    if(order==='native-mutation')fence.admit();
+    if(order==='protocol-error')child.onmessage({data:{kind:'error',session,message:'Lost nested authority'}});
+    else child.onerror({message:'Lost nested authority'});
+    await flush();
+    const failures=messages.filter(message=>message.kind==='failure');
+    assert.equal(failures.length,1,order);
+    assert.match(failures[0].message,/Lost nested authority/);
+    assert.deepEqual(failures[0].authorityCut,order==='queued'?{sequence:2,elapsed:.05}:undefined,order);
+    assert.equal(child.terminated,true);
+    if(order==='queued')assert.equal(fence.claimAdvance(advances[1].advanceDispatchTicket),false);
+   }finally{await send({kind:'dispose'});}
+  }
+ }finally{Object.assign(globalThis,saved);}
 });

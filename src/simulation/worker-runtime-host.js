@@ -25,7 +25,7 @@ let runtime=null,session=null,initializing=false,hostFailed=false,monitor=null,s
 function terrainHistorySignature(value){if(value===undefined||value===null)return null;const keys=['maxPending','maxRetainedBytes','maxBatchBytes','maxBatchRevisions'];if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==keys.length||keys.some(key=>!Number.isSafeInteger(value[key])||value[key]<1))throw TypeError('Invalid terrain history negotiation');return keys.map(key=>value[key]).join(':');}
 const inputRouter=createPresentationInputRouter({isAllowed:command=>qaPresentationInputs||isPresentationInputCommand(command),submit:(command,id)=>runtime.submit(command,{presentationInput:id})});
 function recordTerrainJournal(sequence,chunks,terrainManifest){if(!recoveryJournal)throw Error('Terrain journal before recovery initialization');recoveryJournal.appendTerrain(sequence,chunks,terrainManifest);recoveryReplay?.wake();}
-let journalClockSuspended=false,dispatchFence=null;
+let journalClockSuspended=false,dispatchFence=null,settledRunningCut=null;
 let nativeResourceAttached=false,nativeRecoveryHold=null,nativeStructureRelease=null,nativeStructureBlocksChunks=false;
 function publishHostFailure(error,failedSession=session,authorityCut=null){
  visualStream?.fail(error);
@@ -35,18 +35,24 @@ function reportHostFailure(error,{lostWorker=false}={}){
  if(hostFailed)return;
  hostFailed=true;
  const current=runtime?.status();
- const authorityCut=lostWorker&&current?.running&&current.confirmedSequence===sequence&&
-  !current.busy&&!current.queued&&!current.pendingSteps&&!current.pendingChunks&&
+ let authorityCut=null;
+ if(lostWorker&&current?.running&&current.confirmedSequence===sequence&&!current.pendingChunks&&
   !nativeRecoveryHold&&!recoveryFrozen&&!recoverySwitching&&!recoveryFault&&
-  !nativeStructureBlocksChunks&&!nativeStructureRelease?{sequence,elapsed:current.confirmedElapsed}:null;
+  !nativeStructureBlocksChunks&&!nativeStructureRelease){
+  const elapsed=current.confirmedElapsed;
+  if(!current.busy&&!current.queued&&!current.pendingSteps)authorityCut={sequence,elapsed};
+  else if(settledRunningCut?.sequence===sequence&&settledRunningCut.elapsed===elapsed&&
+          dispatchFence.seal(settledRunningCut.ticket,{allowUnclaimedAdvance:true}))
+   authorityCut={sequence,elapsed};
+ }
  if(monitor!==null)clearInterval(monitor);
  runtime?.dispose();
  publishHostFailure(error,session,authorityCut);
 }
-function confirmIdleDispatch(ticket){
+function confirmIdleDispatch(ticket,publication){
  if(dispatchFence&&!nativeRecoveryHold&&!recoveryFrozen&&!recoverySwitching&&!recoveryFault&&
-    !nativeStructureBlocksChunks&&!nativeStructureRelease&&authorityClient.mutationIdle())
-   dispatchFence.confirm(ticket);
+    !nativeStructureBlocksChunks&&!nativeStructureRelease&&authorityClient.mutationIdle()&&dispatchFence.confirm(ticket))
+   settledRunningCut=publication?{ticket,sequence:publication.sequence,elapsed:publication.elapsed}:null;
 }
 function reportFailedNativeAuthority(error){if(hostFailed)return true;if(authorityClient.status().state!=='failed')return false;reportHostFailure(error);return true;}
 function resumeHostedDispatch(){if(hostFailed)return;considerNativeRecoveryCheckpoint();visualStream?.reconsiderBackpressure();const status=recoveryJournal?.status();if(journalClockSuspended&&(!status?.saturated||status?.checkpointRetry)){journalClockSuspended=false;if(!recoveryClockSuspended)runtime?.resumeClockCapture();}runtime?.resumeDispatch();}
