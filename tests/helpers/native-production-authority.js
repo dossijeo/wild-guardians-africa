@@ -75,11 +75,13 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    const boundary=resources.worldBoundary,at=boundary.effectiveTime;
    await graphics.client.whenFrameSettled();
    await onPrepare(record,options);
+   // A replacement may bind the acquired reference instead of the prepared one.
    // The record list also contains approaches and retreats from previous raids.
    const activeBindings=graphics.host.inspect().nativeRouteFrame?.bindings??[];
    const route=records.findLast(item=>item.kind==='animal-crop-route'&&item.committed&&item.cropGraphics===graphics&&
     activeBindings.some(row=>row.nativeAnimalCrop&&
-     sameNativeAnimalCropReference(row.nativeAnimalCrop,item.cropBinding.preparedReference)));
+     (sameNativeAnimalCropReference(row.nativeAnimalCrop,item.cropBinding.preparedReference)||
+      sameNativeAnimalCropReference(row.nativeAnimalCrop,item.cropBinding.reference))));
    const groups=resources.gates.map(gate=>{
     const buffer=graphics.client.device.createBuffer({size:16,usage:72});
     graphics.client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
