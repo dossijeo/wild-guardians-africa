@@ -310,7 +310,13 @@ La recuperación conserva la frontera del Farm23 adquirido y el reloj de la pare
 
 En Edge con NVIDIA Turing, la pérdida a los 11,50 s dejó pendiente Idle20. El primer cuadro del sustituto conservó Farm23 en el cuerpo 2 con el ticket 18 y edad de 0,05 s, y presentó la pared del ticket 16 a los 0,25 s de su animación. Picking reconoció a ambos trabajadores antes de reanudar. Idle20 adquirió el ticket 21 en el cuerpo 1. Se mantuvieron el obstáculo y el único cobro de 10 monedas, y Draw drenó. Pasaron 407 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. [Recibo](performance/native-desert-farm-acquired-repair-terminal-loss-20261201.json).
 
-A6-07 sigue abierto para la pérdida posterior a la adquisición de Idle20 con la pared aún animándose. El control de CPU de ese corte identifica la procedencia de la reparación en Idle20 y reproduce la omisión de su reloj en el fence.
+## Reemplazo tras adquirir Idle20 o Idle21 con la pared aún animándose
+
+El cuerpo de Idle20 conserva la acreditación de la Action15 que reparó la pared. Idle21 conserva esa misma prueba en su cuerpo de origen. La autoridad coteja la acción completa con el recibo de la adición y el débito, y el relevo conserva los tres relojes hasta un envío válido. Los dos órdenes de pérdida en cada fase rechazan la omisión de la pared en ambos fences. También se rechaza una acreditación de reparación de otra pared aunque el cuerpo de Idle sea válido.
+
+En Edge con NVIDIA Turing, la pérdida tras Idle20 ocurrió a los 11,70 s. El cuadro 1 del sustituto conservó los tickets 20 de Idle y 18 de Farm, y presentó la pared del ticket 16 a los 0,30 s de su animación. El Idle21 pendiente se canceló y adquirió el ticket 23. En la segunda pasada, la pérdida a los 11,85 s conservó Idle21 ya adquirido con el ticket 22, Farm con el 18 y la pared del 16 a los 0,40 s. En ambas pasadas se eligieron los dos trabajadores por picking antes de reanudar, el reloj avanzó 0,05 s, se conservó el único débito de 10 monedas y Draw drenó. Pasaron 315 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. [Recibo](performance/native-desert-farm-repair-idle-recovery-20261201.json).
+
+A6-07 sigue abierto. En el control con un solo trabajador, después de adquirir la pared y antes de Idle20 la autoridad todavía carece de una ruta de recuperación. Una vez adquirido Idle20 o Idle21, el control consigue presentar un cuadro que omite el reloj de la pared. Un prototipo de CPU ya exige ambos relojes en las tres fases y acepta el envío cuando están presentes. Falta integrar ese alcance y probarlo en la aplicación.
 
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 

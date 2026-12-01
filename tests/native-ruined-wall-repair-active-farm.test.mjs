@@ -11,6 +11,7 @@ import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-fr
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {readClientAssignment} from './helpers/native-center-ruin-recovery.js';
 import {recoveredWallRepairSampleMatches} from '../src/world/restored-wall-repair-reference.js';
+import {copyNativeRecoveryGroup,nativeWorkerRouteRecoveryProfile} from '../src/world/native-worker-route-recovery.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {floorFloat32} from '../src/float32-time.js';
 
@@ -40,13 +41,18 @@ async function advanceUntil(f,done){for(let i=0;i<350&&!done();i++){f.advance(.0
 
 for(const [phase,loss] of [['pending wall','preparer first'],['pending wall','hold first'],
  ['pending Farm','preparer first'],['pending Farm','hold first'],['settled wall','preparer first'],
- ['acquired Farm','preparer first'],['acquired Farm','hold first']])test(`terminal Draw recovers Repair with ${phase} (${loss})`,async()=>{
- const afterRepair=phase!=='pending wall',morphFinished=phase==='settled wall',farmAcquired=phase==='acquired Farm';
- let abandoned,release,action,acquiredStop,wallBinding,acquiredFarm;
+ ['acquired Farm','preparer first'],['acquired Farm','hold first'],
+ ['acquired Idle20','preparer first'],['acquired Idle20','hold first'],
+ ['acquired Idle21','preparer first'],['acquired Idle21','hold first']])test(`terminal Draw recovers Repair with ${phase} (${loss})`,async()=>{
+ const afterRepair=phase!=='pending wall',morphFinished=phase==='settled wall';
+ const repairKind=phase==='acquired Idle21'?21:phase==='acquired Idle20'?20:15;
+ const farmAcquired=phase==='acquired Farm'||repairKind!==15;
+ let abandoned,release,action,acquiredStop,wallBinding,acquiredFarm,repairIdle,repairCycle;
  const ready=new Promise(resolve=>{release=resolve;});
  const retain=record=>{
   if(abandoned)return;
-  const isBoundary=farmAcquired?record.kind==='initial-idle-body'&&acquiredFarm&&record.resources.nativeInitialIdleBody.actorId===900011:
+  const isBoundary=repairKind===21?false:repairKind===20?record.kind==='idle-cycle'&&repairIdle&&record.resources.nativeIdleCycle.actorId===900011:
+   farmAcquired?record.kind==='initial-idle-body'&&acquiredFarm&&record.resources.nativeInitialIdleBody.actorId===900011:
    afterRepair?record.kind==='farm-arrival'&&record.resources.nativeFarmArrival.sourceHeld:record.kind==='barrier-addition';
   if(!isBoundary)return;
   abandoned=record;
@@ -56,14 +62,16 @@ for(const [phase,loss] of [['pending wall','preparer first'],['pending wall','ho
   ...(loss==='preparer first'?{onPrepare:retain}:{onReady:retain}),
   onCommit(_record,data){action??=data.nativeTaskActionBinding;acquiredStop??=data.nativeFarmArrivalStopBinding;
    wallBinding??=data.nativeBarrierAdditionBinding;
+   if(data.nativeInitialIdleBodyBinding?.reference.wallRepairSource)repairIdle=data.nativeInitialIdleBodyBinding;
+   if(data.nativeIdleCycleBinding?.reference.sourceBody.reference?.wallRepairSource)repairCycle=data.nativeIdleCycleBinding;
    if(data.nativeFarmArrivalBinding?.reference.sourceHeld)acquiredFarm=data.nativeFarmArrivalBinding;}});
  const ports=new MessageChannel();let replacement,attached=false;
  try{
-  await advanceUntil(f,()=>!!abandoned);
+  await advanceUntil(f,()=>!!(repairKind===21?repairCycle:abandoned));
   if(morphFinished)for(let i=0;i<6;i++){f.advance(.05);await f.present();}
-  const cut=f.snapshot(),worker=cut.workers.find(row=>row.id===farmer.id),repairing=cut.workers.find(row=>row.id===repairer.id);
+  const cut=f.snapshot(),worker=cut.workers.find(row=>row.id===farmer.id);
   const barriers=()=>f.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).nativeAuthorityCheckpoint.spatialState.barriers;
-  const before=barriers(),payment=`repair:${repairing.taskId}`;
+  const before=barriers(),payment=`repair:task-${action.reference.request.taskId}`;
   const unchanged=()=>{
    const state=f.snapshot();
    assert.equal(state.structures.find(s=>s.id===wall.id).hp,afterRepair?wall.maxHp:0);
@@ -81,11 +89,13 @@ for(const [phase,loss] of [['pending wall','preparer first'],['pending wall','ho
    retire();await untilProduction(f,()=>!f.authority.nativeIntentProductionStatus().active,{publish:false});
   }
   const hold=await suspend();
-  if(loss==='hold first'){retire();await assert.rejects(abandoned.packet.presented);}
+  if(loss==='hold first'){retire();if(abandoned)await assert.rejects(abandoned.packet.presented);}
   await untilProduction(f,()=>f.authority.nativeIntentControlStatus().current?.drained);
   assert((await f.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true})).terminal);
   const route=await f.authority.terminalWorkerRoute();
-  assert.deepEqual(route,{version:2,members:[{kind:15,actorId:900011},{kind:farmAcquired?23:24,actorId:900012}],
+  const repairMember={kind:repairKind,actorId:900011},farmMember={kind:farmAcquired?23:24,actorId:900012};
+  const members=repairKind===15?[repairMember,farmMember]:[farmMember,repairMember];
+  assert.deepEqual(route,{version:2,members,
    ...(afterRepair?{repairedWall:true}:{})});
   replacement=await drawFixture({capabilities:{nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,nativeFarmArrivalVersion:1,
    nativeFarmArrivalStopVersion:1,nativeFarmArrivalStopClockVersion:1,nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1,nativeRestoredWallRepairVersion:1,
@@ -94,9 +104,27 @@ for(const [phase,loss] of [['pending wall','preparer first'],['pending wall','ho
   if(farmAcquired)await assert.rejects(f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,
    {...route,repairedWall:false}),/Expected current native recovery assignments/);
   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
-  const [repair,farm]=source.members,proof=farmAcquired?farm.resources.nativeFarmArrivalBinding:farm.resources.stoppedTaskBinding,ref=proof.reference;
-  assert.deepEqual(repair.execution.binding,action);
-  assert.equal(repair.execution.completed,true);
+  const repairIndex=members.indexOf(repairMember),farmIndex=members.indexOf(farmMember);
+  const repair=source.members[repairIndex],farm=source.members[farmIndex];
+  const proof=farmAcquired?farm.resources.nativeFarmArrivalBinding:farm.resources.stoppedTaskBinding,ref=proof.reference;
+  const repairProof=repair.execution.binding,repairRef=repairProof.reference;
+  assert.deepEqual(repairProof,repairKind===21?repairCycle:repairKind===20?repairIdle:action);
+  if(repairKind===15)assert.equal(repair.execution.completed,true);
+  else{
+   assert.deepEqual((repairKind===21?repairRef.sourceBody.reference:repairRef).wallRepairSource,action);
+   const unrelated=structuredClone(repairProof);
+   for(const idle of [unrelated.reference,unrelated.preparedReference]){
+    const sources=repairKind===21?[idle.sourceBody.reference,idle.sourceBody.preparedReference]:[idle];
+    for(const {wallRepairSource} of sources){
+     wallRepairSource.reference.request.targetId=action.reference.request.targetId+1;
+     wallRepairSource.preparedReference.request.targetId=action.reference.request.targetId+1;
+    }
+   }
+   const otherRepair=nativeWorkerRouteRecoveryProfile(repairKind).copyAttestation(unrelated);
+   assert.throws(()=>copyNativeRecoveryGroup({version:2,repairedWall:source.repairedWall,members:[
+    {kind:23,proof},{kind:repairKind,proof:otherRepair}
+   ]},source.worldBoundary),/Acquired Repair recovery lost its completed action/);
+  }
   if(farmAcquired){
    assert.deepEqual(proof,acquiredFarm);
    assert.equal(farm.execution.executedThrough,cut.elapsed);
@@ -122,12 +150,14 @@ for(const [phase,loss] of [['pending wall','preparer first'],['pending wall','ho
    client.registerClockBinding(buffer,{...clock,byteOffset:0,semantic:'relative'});
    return buffer;
   };
-  const repairClock=uniform(16,{nativeAction:action.reference,epoch:action.reference.startTime});
+  const repairEpoch=repairKind===15?repairRef.startTime:repairRef.worldBoundary.effectiveTime;
+  const repairField=repairKind===21?'nativeIdleCycle':repairKind===20?'nativeInitialIdleBody':'nativeAction';
+  const repairClock=uniform(16,{[repairField]:repairRef,epoch:repairEpoch});
   let wallClock;
   if(afterRepair){
    assert.deepEqual(source.repairedWall.barrier,wallBinding);
    if(farmAcquired){
-    assert.deepEqual(source.worldBoundary,ref.worldBoundary);
+    assert.deepEqual(source.worldBoundary,repairKind===15?ref.worldBoundary:repairRef.worldBoundary);
     assert(source.worldBoundary.ticket>source.repairedWall.barrier.reference.worldBoundary.ticket);
     await assert.rejects(readClientAssignment({...source,repairedWall:{...source.repairedWall,at:source.repairedWall.reference.at}},clientOptions),
      /acquired Repair boundary/);
@@ -163,14 +193,16 @@ for(const [phase,loss] of [['pending wall','preparer first'],['pending wall','ho
   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
   host.present();await frame;
   const witness=await f.authority.checkHeldDraw(30,hold,route),pick=captureNativeRoutePickFrame(host.inspect());
-  assert.equal(witness.members[0].relativeTime,0);
-  assert.equal(pick.getActionElapsed(action.reference),0);
+  const repairAge=repairKind===15?0:floorFloat32(cut.elapsed-repairEpoch);
+  assert.equal(witness.members[repairIndex].relativeTime,repairAge);
+  const pickRepair=repairKind===21?pick.getIdleCycleElapsed:repairKind===20?pick.getInitialIdleBodyElapsed:pick.getActionElapsed;
+  assert.equal(pickRepair(repairRef),repairAge);
   if(farmAcquired){
    const age=floorFloat32(cut.elapsed-ref.worldBoundary.effectiveTime);
-   assert.equal(witness.members[1].relativeTime,age);
+   assert.equal(witness.members[farmIndex].relativeTime,age);
    assert.equal(pick.getFarmArrivalElapsed(ref),age);
   }else{
-   assert(stop24ProjectionMatches(witness.members[1],proof));
+   assert(stop24ProjectionMatches(witness.members[farmIndex],proof));
    assert.equal(pick.getStoppedBody(ref.selector,ref.epoch).z,Math.fround(worker.z));
   }
   if(morphFinished){
@@ -194,12 +226,16 @@ for(const [phase,loss] of [['pending wall','preparer first'],['pending wall','ho
   assert(f.authority.resumeNativeIntentProduction(hold));
   await untilProduction(f,()=>acquired(f,'barrier-addition').length===1);
   const farmSuccessor=()=>acquired(f,'farm-arrival').find(row=>row.resources.nativeFarmArrival.sourceHeld);
-  const repairSuccessor=()=>f.records.slice(firstReplacementPreparation).find(row=>row.kind==='initial-idle-body'&&
-   row.committed&&row.resources.nativeInitialIdleBody.bodyId===action.reference.request.bodyId);
-  await advanceUntil(f,()=>farmSuccessor()&&repairSuccessor());
+  const repairSuccessor=()=>f.records.slice(firstReplacementPreparation).find(row=>row.committed&&
+   (repairKind===20?row.kind==='idle-cycle'&&row.resources.nativeIdleCycle.bodyId===repairRef.bodyId:
+    row.kind==='initial-idle-body'&&row.resources.nativeInitialIdleBody.bodyId===action.reference.request.bodyId));
+  if(repairKind===21){f.advance(.05);await f.present();assert(f.snapshot().elapsed>cut.elapsed);}
+  else await advanceUntil(f,()=>farmSuccessor()&&repairSuccessor());
   const result=f.snapshot(),addition=acquired(f,'barrier-addition')[0],continuation=farmSuccessor();
-  assert((farmAcquired?repairSuccessor():afterRepair?continuation:addition).resources.worldBoundary.ticket>abandoned.resources.worldBoundary.ticket);
-  assert.equal(abandoned.committed,false);
+  if(abandoned){
+   assert((farmAcquired?repairSuccessor():afterRepair?continuation:addition).resources.worldBoundary.ticket>abandoned.resources.worldBoundary.ticket);
+   assert.equal(abandoned.committed,false);
+  }
   assert.equal(acquired(f,'farm-arrival-stop').length,1);
   assert.equal(continuation.resources.nativeFarmArrival.bodyId,ref.bodyId);
   assert.deepEqual(continuation.resources.nativeFarmArrival.sourceHeld.pose,(farmAcquired?ref.sourceHeld:proof.held).pose);

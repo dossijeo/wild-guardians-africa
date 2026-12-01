@@ -356,6 +356,18 @@ export function nativeIdleCycleRecoveryPhaseMatches(phase,proof){
 const nativeRecoveryCovers=nativeWorldBoundaryCovers;
 export {nativeRecoveryCovers};
 
+export function recoveredRepairWorkerAction(repair,kind,proof){
+ const worker=proof.reference;
+ const action=kind===15?proof:kind===20?worker.wallRepairSource:kind===21?worker.sourceBody.reference?.wallRepairSource:null;
+ if(!action)return null;
+ const {request,endTime,worldBoundary}=action.reference,barrier=repair.barrier.reference;
+ if(request.actionKind!=='repair'||`structure-${request.targetId}`!==repair.reference.entityId||endTime>repair.reference.at||
+    action.actionSequence>barrier.sourceControlSequence||!nativeWorldBoundaryCovers(barrier.worldBoundary,worldBoundary))return null;
+ if(kind!==15&&(!nativeWorldBoundaryCovers(worker.worldBoundary,barrier.worldBoundary)||
+    worker.worldBoundary.ticket<=barrier.worldBoundary.ticket))return null;
+ return action;
+}
+
 export function recoveredRepairFarmMember(repair,kind,proof){
  const held=kind===24?proof.held:kind===23?proof.reference.sourceHeld:null;
  const barrier=repair.barrier.reference;
@@ -690,9 +702,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  if(ordinaryWorkers){
    if(members.some(({kind,proof})=>kind===24&&!proof.held))throw Error('Grouped Stop24 requires a held Farm arrival');
    if(repairedWall&&(!members.some(({kind,proof})=>recoveredRepairFarmMember(repairedWall,kind,proof))||
-     !members.some(({kind,proof})=>kind===15&&proof.reference.request.actionKind==='repair'&&
-       'structure-'+proof.reference.request.targetId===repairedWall.reference.entityId&&
-       proof.reference.endTime<=repairedWall.reference.at&&proof.actionSequence<=repairedWall.barrier.reference.sourceControlSequence)))
+     !members.some(({kind,proof})=>recoveredRepairWorkerAction(repairedWall,kind,proof))))
      throw Error('Acquired Repair recovery lost its completed action or held Farm');
    const inherited=members.filter(({kind,proof})=>kind===21&&proof.reference.sourceCycleSequence!==0);
    if(value.idleCyclePhases!==undefined){
