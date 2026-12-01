@@ -1,6 +1,6 @@
 import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,matchesCenterRuinCommit,verifiesCenter} from '../world/native-center-ruin-source.js';
-import {copyNativeRecoveryGroup,copyNativeRuinMotors,copyPendingFlightRecovery,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
+import {copyNativeRecoveryGroup,copyNativeRuinMotors,copyPendingFlightRecovery,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
 import {pendingWorkerRecoveryMatches} from '../world/native-pending-worker-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
 import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePendingNightCenterMatches,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
@@ -1144,18 +1144,22 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     // Draw and terrain support must all attest the route before publishing it.
     const woundedHome=members.length===1&&members[0].profile.kind===18&&
       members[0].ref.sourceRequest?.recoveryHit&&members[0].resources.presentation?.gates.length===0;
+    const nightHomeAt=source.nightHomeAt,nightHome=nightHomeAt!==undefined;
+    if(nightHome&&(grouped||members[0].profile.kind!==18||nightHomeAt!==at||
+       !nativeNightHomeEndpoint(boundary,members[0].execution.binding,at)))throw Error('Invalid recovered night Home endpoint');
     const pendingFlight=!grouped&&members[0].profile.kind===18&&!!members[0].ref.sourceRequest?.raidSpawnSequence;
     const workerTask=members.length===1&&([14,15,16,17].includes(members[0].profile.kind)||members[0].profile.stopProjectionMatches);
     const stationaryMotors=gateMotion&&members.length===0,unattendedMotors=stationaryMotors&&!pendingNightApproach;
     const replayMatches=sameNativeWorldBoundary(replayed,boundary)||
       stationaryMotors&&sameNativeWorldBoundary(replayed,gateMotion.previousWorldBoundary)||
       pendingNightApproach&&(!replayed||nativeRecoveryCovers(gateMotion.previousWorldBoundary,replayed))||
-      (stationary||woundedHome||pendingFlight||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
+      (stationary||woundedHome||nightHome||pendingFlight||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
       (!replayed||nativeRecoveryCovers(boundary,replayed));
     const recoveredStops=[];
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
       stream.status().sequence===sequence&&state.elapsed===at&&refugeCurrent()&&ruinCurrent()&&motorsCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&pendingWorkersCurrent()&&guardianCurrent()&&waveCurrent()&&
       (!pendingNightApproach||pendingNightCurrent())&&
+      (!nightHome||nativeNightHomeExecutionAtEndpoint(state,state.workers[0],members[0].execution))&&
       (!(unattendedMotors||pendingGateMotion)||!state.raid&&state.workers.every(worker=>worker.status==='home'))&&
       wallRepairs.every(row=>at===row.at&&recoveredWallRepairProjectionMatches(state.structures.find(item=>item.id===row.reference.entityId),row))&&
       replayMatches&&recoveredStops.every(current=>current())&&sameNativeWorldBoundary(preparedNativeWorldBoundary,replayed)&&
@@ -1245,7 +1249,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
             await waitNativePublication(sequence,ownerSignal??new AbortController().signal,gatesReady);
             if(ownerSignal?.aborted||!current())throw Error('Recovered gate source is no longer current');
           }
-          await workers.prepareRecoveredWorkerRoute({...input,terrain:terrainSupport},{signal:ownerSignal,isCurrent:current,
+          await workers.prepareRecoveredWorkerRoute({...input,terrain:terrainSupport,nightHomeAt},{signal:ownerSignal,isCurrent:current,
             getPickTime:()=>nativePickFrame[home?'getHomeTime':farm?'getFarmArrivalTime':task?'getStartTime':carry?'getConsequenceTime':'getStrollTime'](ref,ref.worldBoundary.effectiveTime),
             ...(home||task||carry?{}:{getPickIdleOffset:duration=>nativePickFrame[farm?'getFarmArrivalIdleOffset':'getStrollIdleOffset'](ref,ref.worldBoundary.effectiveTime,duration)}),
             prepareGateParticipants:({signal})=>settlements.prepareNativeGateMotors({gates},{signal,

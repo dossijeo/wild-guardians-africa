@@ -240,9 +240,11 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    return graphics.client.endFrame(metadata);
   },
   async attach(){result.snapshot();await authority.attachNativeIntentControl(sourcePort,controlSession);await authority.attachNativeResourcePreparation(resourcePorts.port1,resourceSession);},
-  async attachRecoveredResources(replacement,{carryGateGroups,cropGroups=null,stoppedFarmGroups=null}={}){
+  async attachRecoveredResources(replacement,{carryGateGroups,homeGateGroups,cropGroups=null,stoppedFarmGroups=null}={}){
    const carry=carryGateGroups&&records.findLast(item=>item.kind==='task-consequence'&&item.committed);
    if(carryGateGroups&&carry?.gateGroups?.length!==carryGateGroups.length)throw Error('Replacement must restore all Carry gate groups');
+   const home=homeGateGroups&&records.findLast(item=>item.kind==='home-route'&&item.committed);
+   if(homeGateGroups&&home?.resources.gates.length!==homeGateGroups.length)throw Error('Replacement must restore all Home gate groups');
    const crops=(cropGroups??[]).map(({ref,group})=>{
     const record=records.findLast(item=>item.committed&&item.cropBinding?.reference.actorId===ref.actorId);
     if(!record||!sameNativeAnimalCropReference(record.cropBinding.reference,ref))throw Error('Replacement lost the acquired crop group');
@@ -260,6 +262,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    catch(error){graphics=previous;nextEndpoint.dispose();ports.port1.close();ports.port2.close();throw error;}
    resourcePorts.port1.close();resourcePorts.port2.close();resourcePorts=ports;endpoint=nextEndpoint;
    if(carry)carry.gateGroups=carryGateGroups;
+   if(home)home.gateGroups=homeGateGroups;
    for(const {record,group} of crops){record.cropGraphics=replacement;record.cropGroup=group;}
    for(const {record,group} of stoppedFarms)record.stoppedGroup=group;
   },

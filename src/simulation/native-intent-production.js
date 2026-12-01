@@ -12,7 +12,7 @@ const flightStopMarkers=new Set(['pending-farm-flight-stop','pending-idle-flight
 // Dispatch existing native requests at authority boundaries. Like DetourCrowd's
 // updateMoveRequest, requests stay on their agents and results revalidate their
 // source. There is no copied request queue, movement clock or retry timer here.
-export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableCivilSuccessorSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,onError=()=>{}}){
+export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableCivilSuccessorSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverableNightHomeArrivalSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,onError=()=>{}}){
  if(!state||!planner||[bodyId,getPublication,getResources,publicationSequence,terrainManifest,onError].some(f=>typeof f!=='function'))throw TypeError('Invalid native intent production');
  let closed=false,fault=null,active=null,last=null,lastAnimalMotion=null,lastHomeArrival=null,quiescence=null;
  let interruptedRepair=null;
@@ -252,6 +252,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
    const [worker]=state.workers;
    const execution=planner.nativeHomeRouteExecution(actorId);
    if(actorId!==worker.id||!execution?.arrived)return null;
+   if(recoverableNightHomeArrivalSource(worker,execution))return JSON.stringify(execution.binding);
    if(woundedHomeExecutionAtEndpoint(state,worker,execution))return JSON.stringify(execution.binding);
    const ruin=planner.nativeCenterRuinRouteRecovery?.();
    if(ruin?.home&&sameNativeHomeRouteAttestation(ruin.home.binding,execution.binding))return JSON.stringify(execution.binding);

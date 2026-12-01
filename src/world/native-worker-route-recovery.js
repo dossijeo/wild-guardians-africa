@@ -5,7 +5,8 @@ import {copyNativeFarmArrivalRouteAttestation,copyNativeFarmArrivalRouteResource
 import {copyNativeIdleStrollAttestation,copyNativeIdleStrollResources,sameNativeIdleStrollAttestation,sameNativeIdleStrollReference} from './native-idle-stroll.js';
 import {copyNativeIdleCycleAttestation,copyNativeIdleCycleResources,sameNativeIdleCycleAttestation,sameNativeIdleCycleReference} from './native-idle-cycle.js';
 import {copyNativeInitialIdleBodyAttestation,copyNativeInitialIdleBodyResources,sameNativeInitialIdleBodyAttestation,sameNativeInitialIdleBodyReference} from './native-initial-idle-body.js';
-import {copyNativeHomeRouteAttestation,copyNativeHomeRouteResources,sameNativeHomeRouteAttestation,sameNativeHomeRouteReference} from './native-home-route.js';
+import {copyNativeHomeRouteAttestation,copyNativeHomeRouteResources,nativeHomeRouteSource,sameNativeHomeRouteAttestation,sameNativeHomeRouteReference} from './native-home-route.js';
+import {nativeDesertRefugeLayout} from './native-refuge-return.js';
 import {copyNativeHomeArrivalAttestation} from './native-home-arrival.js';
 import {copyRecoveredGuardianFall} from './native-guardian-fall-recovery.js';
 import {copyAnimalWaveWaiting,copyNativeAnimalCropAttestation,copyPendingAnimalCrop,sameNativeAnimalCropReference} from './native-animal-crop-resource.js';
@@ -31,6 +32,29 @@ import {copyRecoveredWallRepairSet,recoveredWallRepairs,wallRepairActionMatchesA
 export function woundedHomeEndpoint(binding,at){
  const {reference,gateIds}=binding??{},request=reference?.sourceRequest;
  return !!request?.recoveryHit&&!request.raidSpawnSequence&&gateIds?.length===0&&at>=reference.endTime;
+}
+
+export function nativeNightHomeEndpoint(world,binding,at){
+ const ref=binding?.reference,request=ref?.sourceRequest;
+ return !!ref&&!request?.recoveryHit&&!request?.raidSpawnSequence&&Number.isFinite(at)&&at>=ref.endTime&&
+   sameNativeWorldBoundary(world,ref.worldBoundary);
+}
+
+export function nativeNightHomeExecutionAtEndpoint(state,worker,execution){
+ if(!state||!worker||state.time<300||state.raid||state.result||state.postgame||state.workers.length!==1||
+    state.workers[0]!==worker||!state.nightPlan?.group?.length||state.nightPlan.done||
+    state.dayPlan&&!state.dayPlan.done||worker.status!=='returning'||worker.nativeRouteAdmission!=='native-home'||
+    worker.taskId||worker.crateId||worker.incapacitated||worker.recovery||worker.recoveryExitRemaining||worker.fallRemaining||
+    worker.raidReturn||worker.path?.length||worker.running!==false||worker.gateWaiting!==false||
+    execution?.arrived!==true||execution.running!==false||execution.currentSpeed!==0||execution.executedThrough!==state.elapsed||
+    !nativeDesertRefugeLayout(state)?.gates.length)return false;
+ const {binding,actorId,bodyId}=execution,{reference}=binding;
+ const home=nativeHomeRouteSource(reference).home;
+ const village=state.villages.find(row=>row.id===worker.villageId),entry=village?.entry??village;
+ return nativeNightHomeEndpoint(reference.worldBoundary,binding,state.elapsed)&&
+   actorId===reference.actorId&&bodyId===reference.bodyId&&worker.id==='worker-'+actorId&&
+   village?.id==='village-'+home.villageId&&entry?.x===home.x&&entry.z===home.z&&
+   worker.heading===execution.yaw&&['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>worker[key]===execution[key]);
 }
 
 export function centerRuinHomeEndpoint(ruin,world,binding,at,pendingRuin=null){
@@ -667,6 +691,14 @@ export function matchesRecoveredCropWaveFinishedBodies(rows,expected){
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
+ if(value.nightHomeAt!==undefined){
+   const {kind,nightHomeAt}=value;
+   if(kind!==18||Object.keys(value).some(key=>!['kind','proof','holdId','consumerToken','nightHomeAt'].includes(key)))
+     throw Error('Night Home recovery requires one acquired route');
+   const proof=copyNativeHomeRouteAttestation(value.proof);
+   if(!nativeNightHomeEndpoint(world,proof,nightHomeAt))throw Error('Night Home recovery differs from the native endpoint');
+   return {members:[{kind,proof}],nightHomeAt};
+ }
  if(value.pendingGateMotion!==undefined){
    if(value.version!==2||!Array.isArray(value.members)||value.members.length||
       Object.keys(value).some(key=>!['version','holdId','consumerToken','members','pendingGateMotion','publicationSequence','worldBoundary','terrainManifest'].includes(key)))

@@ -3,7 +3,7 @@ import {copyTask25HomeSource,sameTask25HomeSource} from '../native-task25-home-r
 import {copyNativeTaskStartProposal} from '../native-task-start-presentation.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from '../../simulation/encounters.js';
 import {guardianImpactTime} from '../../simulation/guardian-timing.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeWoundedRefuge,nativeAnimalApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,copyPendingFlightRecovery,copyRecoveredEncounterPose,matchesNativeRefugeRecovery,matchesNativeOrdinaryRefuge,matchesNativeWoundedRefuge,nativeAnimalApproachEndpoint,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,samePendingFlightRecovery,sameRecoveredEncounter,woundedHomeExecutionAtEndpoint} from '../native-worker-route-recovery.js';
 import {sameGuardianPendingRequest} from '../native-guardian-fall-recovery.js';
 import {sameNativeFarmArrivalRouteReference} from '../native-farm-arrival-route.js';
 import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,verifiesCenter} from '../native-center-ruin-source.js';
@@ -1032,9 +1032,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         profile.kind===22?nativeIdleStrollExecution(data[0]):task?nativeTaskExecution(data[0]):
         carry?nativeDeliveryExecution(data[0]):nativeFarmArrivalRouteExecution(data[0]);
       const binding=task?nativeTaskStartBinding(data[0]):execution?.binding;
+      const nightHomeAt=recoveredWorkerRoute.nightHomeAt;
+      const nightHome=nightHomeAt!==undefined&&profile.kind===18&&nativeWorkerLifecycle&&nightHomeAt===owningState?.elapsed&&
+        nativeNightHomeEndpoint(nativeWorldBoundary(),binding,nightHomeAt)&&
+        nativeNightHomeExecutionAtEndpoint(owningState,owningState?.workers[0],execution);
       const endpoint=crop&&execution?.arrived===true||profile.kind===18&&qualifyRaidEncounter&&owningState?.workers.length===1&&
-        woundedHomeExecutionAtEndpoint(owningState,owningState.workers[0],execution);
+        woundedHomeExecutionAtEndpoint(owningState,owningState.workers[0],execution)||nightHome;
       if(!execution||!binding||action&&!nativeTaskActionRecoverySampleMatches(execution,binding.reference)||
+         nightHomeAt!==undefined&&!nightHome||
          execution.arrived&&!endpoint||(binding.gateIds?.length??0)>profile.maxGates||
          flightHome&&!nativeRestoredFlightMotion()?.home||
          (task||carry)&&!sameNativeRouteReference(execution.nativeRoute,{actorId:binding.reference.actorId,

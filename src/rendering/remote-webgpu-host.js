@@ -2978,7 +2978,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                install:routeControl.prepareRecoveredWorkerRoute(kind,proof,nativeWorldBoundary,
                  {cohortSize:baselineCount+Number(source.pendingWorkers?.version===2),movingCount,sharedCut:grouped,ruin:source.ruin,pendingRuin:source.pendingRuin,
                    ordinaryWorkers:source.ordinaryWorkers===true,idleCyclePhase,strikeHome,refuge:source.refuge,
-                   approachHome:kind===26?flightHome:null})
+                   approachHome:kind===26?flightHome:null,nightHomeAt:source.nightHomeAt})
              }));
              recovered={holdId:q.holdId,consumerToken:q.consumerToken,grouped,members,at:message.clock.committedThrough,
                refuge,ruinRefuge,refugeWorker:source.refuge&&source.ordinaryWorkers?source.members[0].proof:null,

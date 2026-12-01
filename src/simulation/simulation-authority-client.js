@@ -1,4 +1,4 @@
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeAnimalEndpointPose,matchesNativeOrdinaryRefuge,matchesNativeWorkerEndpointPose,MAX_RECOVERED_WORKERS,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeAnimalEndpointPose,matchesNativeOrdinaryRefuge,matchesNativeWorkerEndpointPose,MAX_RECOVERED_WORKERS,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeNightHomeEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {recoveredWallRepairs} from '../world/restored-wall-repair-reference.js';
 import {nativeTaskActionActor} from '../world/native-task-action-presentation.js';
 import {nativeTaskActionRecoverySampleMatches} from '../world/native-task-action-attestation.js';
@@ -97,10 +97,14 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
           const members=(grouped?q.members:[q]).map(({execution,resources:input})=>{
             const profile=nativeWorkerRouteRecoveryProfile(input?.kind),resources=profile.copyResources(input,cut);
             const binding=resources[profile.bindingField],ref=binding.reference;
+            const nightHome=q.nightHomeAt!==undefined&&nativeWorkerLifecycle&&!grouped&&profile.kind===18&&
+              execution?.arrived===true&&execution.executedThrough===q.nightHomeAt&&nativeNightHomeEndpoint(resources.worldBoundary,binding,q.nightHomeAt)&&
+              matchesNativeWorkerEndpointPose(execution,resources.presentation);
+            if(q.nightHomeAt!==undefined&&!nightHome)throw Error('Invalid replacement night Home endpoint');
             const endpoint=execution?.arrived===true&&(profile.kind===18&&(grouped?
               centerRuinHomeEndpoint(q.ruin,cut,binding,execution.executedThrough,q.pendingRuin)&&
                 matchesNativeWorkerEndpointPose(execution,resources.presentation):
-              qualifyRaidEncounter&&woundedHomeEndpoint(binding,execution.executedThrough))||
+              nightHome||qualifyRaidEncounter&&woundedHomeEndpoint(binding,execution.executedThrough))||
               profile.kind===23&&nativeFarmRecoveryAtEndpoint(execution,execution.executedThrough,ref)&&
                 matchesNativeWorkerEndpointPose(execution,resources.presentation)||profile.kind===26&&(grouped?
               q.cropWave!==undefined&&recoveredCropWaveEndpoint(binding,execution.executedThrough)||
