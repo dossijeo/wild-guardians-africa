@@ -1617,10 +1617,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         }
         const home=kind===25,field=home?'pendingHomeRequest':'pendingTaskRequest',requestField=home?'stoppedHomeRequest':'stoppedTaskRequest';
         const actor=actors.get(ref.actorId),request=actor?.[field];
+        const cohortCurrent=()=>sharedCut?kind===12&&ordinaryWorkers&&actors.size===cohortSize&&active.size===movingCount:
+          cohortSize===1&&actors.size===1&&active.size===0;
         const current=()=>!closed&&!!clock&&clock.committedThrough===at&&clock.intentSequence===sequence&&
-          actors.size===1&&active.size===0&&actor?.state===6&&actor[field]===request&&!actor.current&&!actor.revoked&&
+          cohortCurrent()&&actor?.state===6&&actors.get(ref.actorId)===actor&&actor[field]===request&&!actor.current&&!actor.revoked&&
           !actor.proof&&!actor.stoppedProjection&&actor.latestSequence===request?.requestSequence;
-        if(sharedCut||cohortSize!==1||!sameNativeWorldBoundary(boundary,ref.worldBoundary)||boundary.authorityEpoch!==authorityEpoch||
+        if(!sameNativeWorldBoundary(boundary,ref.worldBoundary)||boundary.authorityEpoch!==authorityEpoch||
            clock?.nativeSession!==boundary.nativeSession||at<proof.request.requestedAt||
            !request||JSON.stringify(request)!==JSON.stringify(proof.request)||!current())
           throw Error('Recovered stopped worker differs from its pending request');

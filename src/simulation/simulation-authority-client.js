@@ -91,7 +91,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             q.worldBoundary===null&&q.cropWave?.waitingBirthAt!==undefined);
           if(grouped&&(!emptyWorld&&cut?.authorityEpoch!==data.authorityEpoch||!Array.isArray(q.members)||
              q.members.length>(q.cropWave===undefined?MAX_RECOVERED_WORKERS:64)||q.cropWave===undefined&&q.members.length>2&&
-             !nativeOrdinaryRecoveryKinds(q.members.map(member=>member?.resources?.kind),q.refuge!==undefined)))
+             !nativeOrdinaryRecoveryKinds(q.members.map(member=>member?.resources?.kind),q.refuge!==undefined,q.repairedWall!==undefined)))
             throw Error('Invalid replacement world cut');
           const flightHome=grouped&&q.members.length===2&&q.members[0]?.resources?.kind===18?q.members[0].execution?.binding:null;
           const members=(grouped?q.members:[q]).map(({execution,resources:input})=>{
@@ -112,7 +112,8 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             const held=binding.held?.kind==='native-farm-arrival-held-execution'?binding.held:null;
             const invalidStop=held?!grouped||execution?.executedThrough!==held.executedThrough||
               !Object.keys(held.pose).every(key=>execution?.pose?.[key]===held.pose[key]):
-              stopped&&(grouped||execution?.executedThrough<binding.request.requestedAt);
+              stopped&&(grouped&&!(profile.kind===12&&q.repairedWall!==undefined)||
+                execution?.executedThrough<binding.request.requestedAt);
             const end=cycle?ref.worldBoundary.effectiveTime+ref.duration:settlement||initialBody||stopped?Infinity:ref.endTime;
             const cycleEnd=cycle&&execution?.finished===true&&execution.nextStatus===1&&
               Number.isSafeInteger(execution.nextSequence)&&execution.nextSequence>binding.cycleSequence&&execution.executedThrough>=end;

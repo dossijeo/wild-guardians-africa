@@ -2032,6 +2032,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   los dos relojes de pared desde el primer cuadro, y el picking y drenaje tras
   la pérdida de Draw. CPU también cubre la variante de un solo reparador.
   [Recibo](performance/native-desert-strolling-wall-recovery-20261201.json).
+  Con Stop12 adquirido y Task14 pendiente, NVIDIA conservó la pose, el reloj
+  de la pared y el picking en el sustituto. Task14 volvió a adquirir sobre el
+  mismo cuerpo y completó un riego. CPU cubre también un compañero en Idle21.
+  Queda la pérdida con Stop12 todavía en preparación.
+  [Recibo](performance/native-desert-repaired-wall-stop12-recovery-20261201.json).
   En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,

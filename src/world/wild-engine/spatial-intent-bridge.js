@@ -932,12 +932,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         const farms=nativeFarmArrivalRouteBindings(),actions=nativeTaskActionBindings();
         const heldFarms=owningState.workers.filter(worker=>worker.nativeRouteAdmission==='native-farm-arrival-held')
           .map(worker=>stoppedFarmArrivalRecovery(worker.id)).filter(Boolean);
-        const byKind={14:nativeStartedRoutes,15:actions,16:nativeConsequences,18:homes,20:initialBodies,21:cycles,22:strolls,23:farms,24:heldFarms};
+        const stoppedStrolls=members.filter(({kind})=>kind===12)
+          .map(({proof})=>stoppedStrollTaskRecovery(proof.reference.actorId)).filter(Boolean);
+        const byKind={12:stoppedStrolls,14:nativeStartedRoutes,15:actions,16:nativeConsequences,18:homes,20:initialBodies,21:cycles,22:strolls,23:farms,24:heldFarms};
         recoveredCycle=cycles.length!==0;
         if(!nativeWorkerLifecycle||owningState?.raid||farms.length!==farmCount||
            count!==nativeStartedRoutes.length+nativeConsequences.length+homes.length+strolls.length+farms.length||
            owningState?.workers.length!==members.length+(arrival?1:0)||
-           count+cycles.length+initialBodies.length+actions.length+heldFarms.length!==members.length||
+           count+cycles.length+initialBodies.length+actions.length+heldFarms.length+stoppedStrolls.length!==members.length||
            arrival&&JSON.stringify(arrival)!==JSON.stringify(nativeOrdinaryRefugeRecovery({withActivePeer:true}))||
            !members.every(({kind,proof})=>byKind[kind].some(binding=>nativeWorkerRouteRecoveryProfile(kind).sameAttestation(binding,proof))))
           throw Error('Held worker routes changed before bootstrap');
@@ -3372,9 +3374,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         cropExpiry?{...resources,nativeShieldCropExpiry:cropExpiry}:resources}};
     },prepareResources,signal,protocol);
   };
-  const committedWorkerFarmStops=new Map(),preparedFarmsForStop=new Map();
-  let preparedTaskForStop=null,committedTaskStop=null,
-    preparedStrollForStop=null,committedStrollStop=null;
+  const committedWorkerFarmStops=new Map(),preparedFarmsForStop=new Map(),preparedStrollsForStop=new Map();
+  let preparedTaskForStop=null,committedTaskStop=null,committedStrollStop=null;
 
   const stopNativeWorkerRouteAfterGpuQuiescence=(kind,{actorId,getPublication,prepareResources,signal=null,sourceStillCurrent=null}={})=>{
     const {motionKind,source,matches}=workerRouteStops[kind];
@@ -3397,8 +3398,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
             }else committedWorkerFarmStops.delete(actor);
             preparedFarmsForStop.delete(actor);
           }
-          else if(kind===12)committedStrollStop=revoked&&preparedStrollForStop?.assignmentSequence===binding.assignmentSequence?
-            {proof,revokedSequence:revoked.sequence,stroll:binding,strollTemplate:preparedStrollForStop.template}:null;
+          else if(kind===12){
+            const prepared=preparedStrollsForStop.get(actor);
+            committedStrollStop=revoked&&prepared?.assignmentSequence===binding.assignmentSequence?
+              {proof,revokedSequence:revoked.sequence,stroll:binding,strollTemplate:prepared.template}:null;
+            preparedStrollsForStop.delete(actor);
+          }
           else{
             const previous=preparedTaskForStop,task=previous?.binding;
             committedTaskStop=revoked&&task&&task.reference.bodyId===proof.reference.routes[0].bodyId&&
@@ -4978,8 +4983,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     return commitNativeWorldProposal(getPublication,()=>{if(!current())return -2;const p=prepareNativeIdleStrollProposal(actor);return p.status==='proposed'?1:p.status==='busy'?-4:p.status==='conflict'?0:-2;},(mark,...boundary)=>{
       if(!current())return {status:-2};const status=wasm.nav_idle_stroll_proposal_commit_bound(...boundary,preparedTicket);if(status!==1)return {status};mark();if(beginNativeRouteExecution().status!=='started')throw Error('Native Idle stroll could not establish its execution boundary');
       const binding=nativeIdleStrollBinding(actor),nativeRoute=Object.freeze({actorId:actor,routeHandle:binding.reference.expectedRouteHandle,assignmentSequence:binding.assignmentSequence}),resources=Object.freeze({version:1,kind:22,phase:'committed',worldBoundary:nativeWorldBoundary(),nativeRoute,nativeIdleStrollBinding:binding,presentation:captureNativeRoutePresentation(binding.reference.expectedRouteHandle)});
-      preparedStrollForStop=nativeWorkerLifecycle&&owningState?.workers.length===1&&!owningState.raid?
-        {assignmentSequence:binding.assignmentSequence,template:copyNativeIdleStrollProposal(prepared)}:null;
+      if(nativeWorkerLifecycle&&owningState&&!owningState.raid){
+        const live=new Set(owningState.workers.map(worker=>numericId(worker.id)));
+        for(const actorId of preparedStrollsForStop.keys())if(!live.has(actorId))preparedStrollsForStop.delete(actorId);
+        preparedStrollsForStop.set(actor,{assignmentSequence:binding.assignmentSequence,template:copyNativeIdleStrollProposal(prepared)});
+      }
       mark({resources,nativeRoute,nativeIdleStrollBinding:binding});return {status:1,value:{resources,nativeRoute,nativeIdleStrollBinding:binding}};
     },prepareResources,signal,protocol);
   };

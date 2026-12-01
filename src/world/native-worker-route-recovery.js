@@ -334,7 +334,7 @@ export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false,withRepair=fa
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
  if(kinds.length===1&&!withRepair)return first===20||first===21;
  if(!kinds.length||kinds.length>MAX_RECOVERED_WORKERS)return false;
- for(const kind of kinds)if(![14,15,16,18,20,21,22,23,24].includes(kind))return false;
+ for(const kind of kinds)if(![14,15,16,18,20,21,22,23,24].includes(kind)&&!(kind===12&&withRepair))return false;
  return true;
 }
 
@@ -710,6 +710,8 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  if(ordinaryWorkers){
    const stops=members.filter(({kind})=>kind===24);
    if(stops.some(({proof})=>!proof.held))throw Error('Grouped Stop24 requires a held Farm arrival');
+   if(members.some(({kind,proof})=>kind===12&&!sameNativeWorldBoundary(world,proof.reference.worldBoundary)))
+     throw Error('Grouped Stop12 requires its acquired world cut');
    if(repairs.length&&(stops.length&&!stops.some(({proof})=>repairs.some(row=>recoveredRepairFarmStop(row,proof)))||
      repairs.some(row=>!members.some(({kind,proof})=>recoveredRepairWorkerAction(row,kind,proof)))))
      throw Error('Acquired Repair recovery lost its completed action or held Farm');
@@ -733,7 +735,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  const retreat=!ordinaryWorkers&&refs[1].purpose==='retreat';
  // Each moving member must own distinct motors at its own acquired boundary.
  const civilianMotors=ordinaryWorkers?members.flatMap(({proof})=>proof.held?.kind==='native-farm-arrival-held-execution'?
-   proof.farm.gateIds:nativeRecoveryGates(proof)):[];
+   proof.farm.gateIds:proof.stroll?.gateIds??nativeRecoveryGates(proof)):[];
  if((ordinaryWorkers?new Set(civilianMotors).size!==civilianMotors.length||
     members.some(({kind,proof})=>(nativeRecoveryGates(proof).length&&(![14,16,18,23].includes(kind)||!!refuge))||kind===18&&
     (proof.reference.sourceRequest?.raidSpawnSequence||proof.reference.sourceRequest?.recoveryHit)):

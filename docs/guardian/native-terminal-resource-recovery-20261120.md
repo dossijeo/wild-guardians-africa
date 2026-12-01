@@ -336,6 +336,16 @@ Cuando un reparador adquiere otro programa sobre el mismo cuerpo, la pared conse
 
 En Edge con NVIDIA Turing, la pérdida a 16,10 s conservó Idle21 con el ticket 32 y el corredor Idle22 del cuerpo 2 con el ticket 34, ambos en su origen. El cuadro 1 del sustituto usó los dos relojes de pared a 0,35 s y picking seleccionó a ambos trabajadores antes de reanudar. Game avanzó hasta 16,15 s con los obstáculos 115 y 116, el saldo de 99.980 y un solo cobro por pared. Los dos consumidores drenaron. Pasaron 327 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. A6-07 sigue abierto. [Recibo](performance/native-desert-strolling-wall-recovery-20261201.json).
 
+## Reemplazo tras Stop12 con la pared adquirida y Task14 pendiente
+
+Después de pagar la reparación, una siembra puede interrumpir el paseo Idle22 antes de que termine la animación de la pared. En el control de Desierto, el cuerpo de Stop12 estaba detenido y el READY de Task14 seguía retenido a 15,48 s. La pared llevaba 0,22 s de animación. La preimagen ofrecía al sustituto el cuerpo detenido sin el reloj de la pared. Con otro trabajador en Idle21, retirar primero la preparación podía dejar la autoridad en error.
+
+El puente conserva la tabla Idle22 por cuerpo hasta la parada y verifica en WASM la solicitud que retiene esa pose. El recibo de reemplazo conserva el reloj de la pared junto con Stop12 y, si está presente, el Idle21 del otro trabajador. Los controles rechazan los cuadros sin el cuerpo, sin la pared o sin el compañero que pertenece al grupo. Task14 adquiere un ticket nuevo sobre el mismo cuerpo y completa un solo riego. La reparación conserva su obstáculo y su único cobro.
+
+En NVIDIA Turing, el cuadro 1 del sustituto presentó Stop12 con el ticket 20 y el cuerpo 1 a 15,91 s. Conservó la pose y las fases del dibujo anterior. La pared presentó 0,16 s de su curva y picking seleccionó a `worker-900011` antes de reanudar. Se descartó el ticket 21 y Task14 adquirió el 23 sobre el mismo cuerpo. El trabajador regó una sola vez `plant-1000001` a 34,06 s. Se mantuvo el obstáculo 115, con un cobro de reparación de 10 monedas y otro de 5 por la siembra. Ambos consumidores drenaron. Pasaron 333 pruebas y el build WebGPU. [Recibo](performance/native-desert-repaired-wall-stop12-recovery-20261201.json).
+
+El corte anterior sigue abierto. Al perder Draw a los 15,44 s con READY de Stop12 retenido y sin GO, el control de CPU aún conserva Idle22 y la pared a los 0,18 s. La suspensión falla al cerrar el preparador. Ese corte requiere cancelar la primera parada con su solicitud intacta y acreditar el corredor que sigue adquirido.
+
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 
 En la recarga pública de Sabana 714, el primer READY de Idle21 puede llegar con los dos cuerpos en Idle20. El siguiente READY puede llegar con el primer trabajador ya en Idle21 y el segundo aún en Idle20. En ambos cortes la preimagen falla al cerrar el preparador. La autoridad conserva ahora la pareja de permisos vigentes y el Host exige los dos relojes en el mismo envío del sustituto.

@@ -1933,7 +1933,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(kind===12||kind===24){
       const id=typeof actorId==='number'?'worker-'+actorId:actorId;
       const held=kind===24&&planner.nativeFarmArrivalContinuationSource(id);
-      const found=held?planner.stoppedFarmArrivalRecovery(id):exactStoppedTaskRecovery(id);
+      const found=held?planner.stoppedFarmArrivalRecovery(id):exactStoppedTaskRecovery(id,{withPeers:kind===12});
       if(!found||!!found.stroll!==(kind===12))return null;
       const binding=(kind===12?copyStop12Source:copyStop24Source)(found);
       if(held&&JSON.stringify(held)!==JSON.stringify(binding.held))return null;
@@ -2052,6 +2052,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function recoverableTaskStartSource(actorId){
     const stopped=exactStoppedTaskRecovery(actorId);
     if(stopped)return stopped;
+    const group=acquiredRuinedWallRepairs.size?ordinaryWorkerRecovery():null;
+    const index=group?.members.findIndex(member=>member.kind===12&&'worker-'+member.actorId===actorId);
+    if(index>=0)return group.executions[index].binding;
     const pending=pendingWorkerRecovery()?.pendingWorkers.task;
     return pending&&actorId==='worker-'+pending.request.actorId?pending:null;
   }
@@ -2066,14 +2069,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const bodies=session.core.wasm.spatial_body_count(),refuge=bodies<count?planner.nativeOrdinaryRefugeRecovery({withActivePeer:true}):null;
     if(bodies!==count-(refuge?1:0))return null;
     const shelteredId=refuge?'worker-'+refuge.reference.actorId:null;
+    const mayRecoverRepair=!refuge&&acquiredRuinedWallRepairs.size>0;
     const workers=game.workers.filter(worker=>worker.id!==shelteredId)
       .map(({id,nativeRouteAdmission})=>({id,kind:nativeRouteAdmission==='native-task'?14:nativeRouteAdmission==='native-delivery'?16:
         nativeRouteAdmission==='native-action'?15:nativeRouteAdmission==='native-home'?18:nativeRouteAdmission==='native-farm-arrival'?23:
         nativeRouteAdmission==='native-farm-arrival-held'?24:
-        nativeRouteAdmission==='native-idle'?(planner.nativeInitialIdleBodyState(id)?20:21):nativeRouteAdmission==='native-idle-stroll'?22:null}))
+        nativeRouteAdmission==='native-idle'?(planner.nativeInitialIdleBodyState(id)?20:21):nativeRouteAdmission==='native-idle-stroll'?22:
+        mayRecoverRepair&&nativeRouteAdmission==='pending-resources'&&exactStoppedTaskRecovery(id,{withPeers:true})?.stroll?12:null}))
       .sort((a,b)=>ordinaryRecoveryOrder(a.kind)-ordinaryRecoveryOrder(b.kind));
     const kinds=workers.map(({kind})=>kind);
-    const mayRecoverRepair=!refuge&&acquiredRuinedWallRepairs.size>0;
     if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge,mayRecoverRepair))return null;
     const executions=workers.map(({id,kind})=>recoveryExecution({kind,actorId:id}));
     if(executions.some((row,i)=>!row||row.arrived&&kinds[i]!==23||row.executedThrough!==game.elapsed||!recoverableExecution(kinds[i],row)))return null;
@@ -2162,11 +2166,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return source;
   }
 
-  function exactStoppedTaskRecovery(actorId){
-    if(!nativeWorkerLifecycle||game.raid||game.workers.length!==1||!civilShieldPhysicsAvailable()||
-       session.core.wasm.spatial_body_count()!==1)return null;
-    const [worker]=game.workers;
-    if(worker.id!==actorId||worker.status!=='waiting-task'||worker.nativeRouteAdmission!=='pending-resources'||
+  function exactStoppedTaskRecovery(actorId,{withPeers=false}={}){
+    if(!nativeWorkerLifecycle||game.raid||!civilShieldPhysicsAvailable()||
+       !withPeers&&(game.workers.length!==1||session.core.wasm.spatial_body_count()!==1))return null;
+    const worker=game.workers.find(row=>row.id===actorId);
+    if(worker?.status!=='waiting-task'||worker.nativeRouteAdmission!=='pending-resources'||
        worker.path!==null||worker.running!==false||worker.gateWaiting!==false||worker.crateId||worker.incapacitated||
        worker.recovery||worker.recoveryExitRemaining||worker.fallRemaining||worker.raidReturn)return null;
     const source=planner.stoppedStrollTaskRecovery(actorId)??planner.stoppedFarmTaskRecovery(actorId),
@@ -2174,6 +2178,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!source||task?.workerId!==actorId||task.id!=='task-'+source.request.taskId||!task.targetId?.endsWith('-'+source.request.targetId)||
        source.pose.yaw!==worker.heading||!['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(k=>worker[k]===source.pose[k]))return null;
     return source;
+  }
+
+  function hasAnimatingAcquiredWallRepair(){
+    return [...acquiredRuinedWallRepairs.values()].some(owner=>
+      recoveredWallRepairDeclaration({...owner,at:game.elapsed})&&
+      recoveredWallRepairProjectionMatches(game.structures.find(row=>row.id===owner.reference.entityId),owner));
   }
 
   function currentGuardianExit(actorId){
@@ -2338,7 +2348,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return {version:2,refuge:true,members:[]};
     const kindOfTask=admission==='native-task'?14:admission==='native-action'?15:admission==='native-delivery'?16:null;
     const stoppedTask=exactStoppedTaskRecovery(worker.id);
-    if(stoppedTask)return {kind:stoppedTask.stroll?12:24,actorId:stoppedTask.request.actorId};
+    if(stoppedTask)return stoppedTask.stroll&&hasAnimatingAcquiredWallRepair()?null:
+      {kind:stoppedTask.stroll?12:24,actorId:stoppedTask.request.actorId};
     const stoppedHome=recoveryExecution({kind:25,actorId:worker.id});
     if(stoppedHome)return {kind:25,actorId:stoppedHome.actorId};
     if(kindOfTask&&nativeWorkerLifecycle&&civilShieldPhysicsAvailable()&&session.core.wasm.spatial_body_count()===1){
@@ -2365,6 +2376,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         {executions:[source.execution],gateMotion:source.gateMotion}:null;
     }
     if(route.version!==2){
+      if(route.kind===12&&hasAnimatingAcquiredWallRepair())return null;
       const execution=recoveryExecution(route);
       if(route.kind===18&&execution?.binding.reference.sourceRequest?.raidSpawnSequence){
         const waiting=planner.nativeRestoredFlightMotion();

@@ -2883,7 +2883,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              const heldFarmCount=source.members.filter(({kind,proof})=>kind===24&&proof.held).length;
              const baselineCount=source.members.length-heldFarmCount;
              const movingCount=baselineCount-recoveryCycles.length-recoveryInitialBodies.length-
-               source.members.filter(({kind})=>kind===15||kind===27).length;
+               source.members.filter(({kind})=>kind===12||kind===15||kind===27).length;
              const members=source.members.map(({kind,proof,idleCyclePhase})=>({
                profile:nativeWorkerRouteRecoveryProfile(kind),assignmentSequence:nativeRecoverySequence(proof),proof,
                ref:proof.reference,gateIds:nativeRecoveryGates(proof),

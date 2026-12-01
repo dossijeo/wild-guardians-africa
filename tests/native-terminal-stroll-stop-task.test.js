@@ -4,36 +4,64 @@ import {MessageChannel} from 'node:worker_threads';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {rational} from '../src/simulation/money.js';
+import {floorFloat32} from '../src/float32-time.js';
+import {WALL_REPAIR_DURATION} from '../src/simulation/structure-presentation.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {deserialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {copyStop12Resources,stopFields} from '../src/world/native-stop24-task-recovery.js';
 import {nativeIdleCycleGameFixture} from './helpers/native-idle-cycle-game.js';
+import {overlappingRepairsState} from './helpers/native-overlapping-wall-repairs.js';
+import {readClientAssignment} from './helpers/native-center-ruin-recovery.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
 
-for(const endpointFirst of [false,true])test(`terminal Stop12 recovers the Idle22 body before Task14 (${endpointFirst?'endpoint first':'hold first'})`,{timeout:30000},async()=>{
- const source=nativeIdleCycleGameFixture({mode:'watch',remaining:.03,rng:0,peer:false});
- const state=structuredClone(source.state),point=source.point(-9,10);
+const cuts=[
+ {endpointFirst:false},{endpointFirst:true},
+ {repairWall:true,endpointFirst:false},{repairWall:true,endpointFirst:true},
+ {repairWall:true,peer:true,endpointFirst:false}
+];
+for(const {repairWall=false,peer=false,endpointFirst} of cuts)test(
+ `terminal Stop12 recovers the Idle22 body${repairWall?' and the acquired wall':''}${peer?' with an Idle21 peer':''} before Task14 (${endpointFirst?'endpoint first':'hold first'})`,
+ {timeout:30000},async()=>{
+ const source=repairWall?overlappingRepairsState():nativeIdleCycleGameFixture({mode:'watch',remaining:.03,rng:0,peer:false});
+ const state=structuredClone(source.state),[wallId,peerWall]=source.wallIds??[];
+ if(repairWall){
+  if(!peer)state.workers.pop();
+  state.structures=state.structures.filter(item=>item.id!==peerWall);
+ }
+ const [initialWorker]=state.workers;
+ const point=repairWall?{x:initialWorker.x-3,z:initialWorker.z+5}:source.point(-9,10);
  state.ledger.balance=rational(100000);
- let release,stop,task,replacement,attached=false;
+ let release,stop,repair,task,replacement,attached=false;
  const ready=new Promise(resolve=>release=resolve),ports=new MessageChannel();
- const f=await nativeProductionAuthority(state,{nativeWorkerLifecycle:true,
-  onReady(record){if(record.kind==='task-start'&&!task){task=record;return ready;}},
-  onCommit(_record,data){stop??=data.nativeIdleStrollStopBinding;}});
+ const f=await nativeProductionAuthority(state,{nativeWorkerLifecycle:true,chunkKeys:source.chunkKeys,
+  onReady(record){if(record.kind==='task-start'&&!task&&(!repairWall||repair)){task=record;return ready;}},
+  onCommit(_record,data){stop??=data.nativeIdleStrollStopBinding;repair??=data.nativeBarrierAdditionBinding;}});
  try{
-  const step=async()=>{const result=f.advance();await f.present();return result;};
-  await untilProduction(f,()=>f.records.some(r=>r.kind==='initial-idle-body'&&r.committed));
-  for(let i=0;i<8&&!f.records.some(r=>r.kind==='idle-stroll'&&r.committed);i++)await step();
-  await untilProduction(f,()=>f.records.some(r=>r.kind==='idle-stroll'&&r.committed));
-  const walk=f.records.find(r=>r.kind==='idle-stroll'&&r.committed),before=await step();
+  const step=async seconds=>{const result=f.advance(seconds);await f.present();return result;};
+  await untilProduction(f,()=>f.records.filter(r=>r.kind==='initial-idle-body'&&r.committed).length===state.workers.length);
+  if(repairWall)assert.equal(f.command({kind:'requestRepair',id:'repair-before-stroll-stop',targetId:wallId}).value,true);
+  const stroll=()=>f.records.find(r=>r.kind==='idle-stroll'&&r.committed);
+  const strollReady=()=>(!repairWall||repair)&&stroll();
+  const cutStep=repairWall ? .01 : undefined;
+  for(let i=0;i<(repairWall?700:8)&&!strollReady();i++)await step(cutStep);
+  await untilProduction(f,strollReady);
+  const walk=stroll(),before=await step(cutStep);
   assert.equal(before.workers[0].nativeRouteAdmission,'native-idle-stroll');
   const commandId='single-ordinary-plant-stop12';
   assert.equal(f.command({kind:'plant',id:commandId,species:'mijo',x:point.x,z:point.z}).value,true);
-  for(let i=0;i<10&&!task;i++)await step();
+  for(let i=0;i<(repairWall?14:10)&&!task;i++)await step(cutStep);
   await untilProduction(f,()=>task&&stop&&f.host.inspect().nativeRouteFrame?.bindings.some(b=>b.nativeStopped));
   const old=f.host.inspect().nativeRouteFrame.bindings.find(b=>b.nativeStopped),cut=f.snapshot(),worker=cut.workers[0];
   assert.equal(worker.nativeRouteAdmission,'pending-resources');
+  const paid=cut.events.filter(event=>event.type==='RepairApplied');
+  const collision=()=>f.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).nativeAuthorityCheckpoint.spatialState.barriers;
+  const barriers=repairWall?collision():null;
+  if(repairWall){
+   assert(cut.elapsed-repair.reference.worldBoundary.effectiveTime<WALL_REPAIR_DURATION);
+   assert.deepEqual(paid.map(event=>event.targetId),[wallId]);
+  }
   const retire=()=>{f.gpu.device.destroy();f.retireResourceEndpoint();release();};
   if(endpointFirst){retire();await untilProduction(f,()=>f.authority.nativeIntentProductionStatus().last?.status==='cancelled');}
   const held=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
@@ -43,13 +71,22 @@ for(const endpointFirst of [false,true])test(`terminal Stop12 recovers the Idle2
   const terminal=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
   assert(terminal.terminal&&terminal.callbacksSettled&&task.aborted&&!task.committed);
   const route=await f.authority.terminalWorkerRoute();
-  assert.deepEqual(route,{kind:12,actorId:walk.resources.actorId});
+  const stopped={kind:12,actorId:walk.resources.actorId};
+  const peerRoute=peer?{kind:21,actorId:900012}:null;
+  assert.deepEqual(route,repairWall?{version:2,members:peer?[stopped,peerRoute]:[stopped],repairedWall:true}:stopped);
   replacement=await fixture({capabilities:{nativeIdleStrollStopVersion:1,nativeIdleStrollStopClockVersion:1,
    nativeTaskStartVersion:1,nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,nativeInitialIdleBodyVersion:1,
-   nativeIdleCycleVersion:1,nativeIdleStrollVersion:1}},
+   nativeIdleCycleVersion:1,nativeIdleStrollVersion:1,nativeRestoredWallRepairVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
-  await assert.rejects(f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,{...route,kind:24}),/Expected current native recovery assignments/);
-  const {recoveredWorkerRoute:{resources,execution}}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  await assert.rejects(f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,
+   repairWall?stopped:{...stopped,kind:24}),/Expected current native recovery assignments/);
+  const {recoveredWorkerRoute:recovery}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  if(repairWall){
+   assert.deepEqual((await readClientAssignment(recovery,{nativeWorkerLifecycle:true})).repairedWall,recovery.repairedWall);
+   await assert.rejects(readClientAssignment({...recovery,repairedWall:undefined},{nativeWorkerLifecycle:true}),
+    /Invalid replacement committed assignment/);
+  }
+  const {resources,execution}=repairWall?recovery.members[0]:recovery;
   const {client,host,pipeline}=replacement,proof=execution.binding,ref=proof.reference;
   assert.deepEqual(proof.proof,stop);
   assert.deepEqual(resources.strollTemplate.rows,walk.resources.rows);
@@ -58,30 +95,70 @@ for(const endpointFirst of [false,true])test(`terminal Stop12 recovers the Idle2
   invalid.stoppedTaskBinding.stroll.assignmentSequence++;
   assert.throws(()=>copyStop12Resources(invalid),/Invalid suspended worker task recovery/);
   const buffer=client.device.createBuffer({size:40,usage:72});
-  const group=client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
   client.device.queue.writeBuffer(buffer,0,new Float32Array(10));
+  const wall=repairWall?client.device.createBuffer({size:16,usage:72}):null;
+  const peerClock=peer?client.device.createBuffer({size:16,usage:72}):null;
+  const peerReference=peer?recovery.members[1].execution.binding.reference:null;
+  if(peer){
+   assert.equal(peerReference.actorId,peerRoute.actorId);
+   assert.equal(peerReference.sourceCycleSequence,0);
+   client.device.queue.writeBuffer(peerClock,0,new Float32Array(4));
+   client.registerClockBinding(peerClock,{nativeIdleCycle:peerReference,epoch:peerReference.worldBoundary.effectiveTime,byteOffset:0,semantic:'relative'});
+  }
+  if(repairWall){
+   const {reference,barrier,repairAction}=recovery.repairedWall;
+   assert.equal(reference.entityId,wallId);
+   assert.deepEqual(barrier,repair);
+   assert.equal(repairAction.reference.request.bodyId,ref.bodyId);
+   client.device.queue.writeBuffer(wall,0,new Float32Array(4));
+   client.registerClockBinding(wall,{nativeRestoredWallRepair:reference,epoch:reference.at,byteOffset:0,semantic:'relative'});
+  }
   const clock={nativeStopped:ref.selector,epoch:ref.epoch,resourceEnd:Number.MAX_SAFE_INTEGER};
   client.registerClockBinding(buffer,{...clock,byteOffset:0,semantic:'relative'});
-  function frame(){
+  function frame(withWall=true,withPeer=true){
    client.beginFrame({nativeWorldBoundary:ref.worldBoundary,clock:{...f.clock,elapsed:cut.elapsed,safeUntil:cut.elapsed,paused:true,segments:[]}});
    const encoder=client.device.createCommandEncoder(),pass=encoder.beginRenderPass({colorAttachments:[{
     view:client.context.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'}]});
-   pass.setPipeline(pipeline);pass.setBindGroup(0,group);pass.draw(3);pass.end();client.device.queue.submit([encoder.finish()]);
+   const buffers=[buffer];
+   if(withWall&&wall)buffers.push(wall);
+   if(withPeer&&peerClock)buffers.push(peerClock);
+   const entries=buffers.map((buffer,binding)=>({binding,resource:{buffer}}));
+   pass.setPipeline(pipeline);pass.setBindGroup(0,client.device.createBindGroup({entries}));pass.draw(3);pass.end();
+   client.device.queue.submit([encoder.finish()]);
    return client.endFrame();
   }
   await assert.rejects(frame(),/Replacement requires its bound worker clock/);
   for(const [i,stopField] of stopFields.entries())client.registerClockBinding(buffer,{...clock,byteOffset:(i+1)*4,semantic:'stop-value',stopField});
+  if(repairWall)await assert.rejects(frame(false),/Replacement requires its bound worker clock/);
+  if(peer)await assert.rejects(frame(true,false),/Replacement requires its bound worker clock/);
   const drawing=frame();drawing.catch(()=>{});await flush();await host.idle();
   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
   host.present();await drawing;
-  const witness=await f.authority.checkHeldDraw(30,hold,route),pick=captureNativeRoutePickFrame(host.inspect()).getStoppedBody(ref.selector,ref.epoch);
+  const receipt=await f.authority.checkHeldDraw(30,hold,route),picker=captureNativeRoutePickFrame(host.inspect());
+  const witness=repairWall?receipt.members[0]:receipt,pick=picker.getStoppedBody(ref.selector,ref.epoch);
   assert.deepEqual(witness.projection,old.projection);
   assert.equal(pick.x,Math.fround(worker.x));
   assert.equal(pick.walkPhase,Math.fround(worker.walkPhase));
+  if(repairWall){
+   const {reference}=recovery.repairedWall,age=floorFloat32(cut.elapsed-reference.at);
+   assert.equal(receipt.wallRepairSample.relativeTime,age);
+   assert.equal(picker.getRestoredWallRepairElapsed(reference),age);
+   if(peer){
+    const peerAge=floorFloat32(cut.elapsed-peerReference.worldBoundary.effectiveTime);
+    assert.equal(receipt.members[1].relativeTime,peerAge);
+    assert.equal(picker.getIdleCycleElapsed(peerReference),peerAge);
+   }
+   const incomplete=frame(false);incomplete.catch(()=>{});await flush();await host.idle();host.present();await incomplete;
+   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
+   const restored=frame();restored.catch(()=>{});await flush();await host.idle();host.present();await restored;
+   await f.authority.checkHeldDraw(30,hold,route);
+  }
   await f.attachRecoveredResources(replacement);attached=true;
   assert(f.authority.resumeNativeIntentProduction(hold));
-  await untilProduction(f,()=>f.records.some(record=>record.kind==='task-start'&&record.committed));
-  const acquired=f.records.find(record=>record.kind==='task-start'&&record.committed);
+  const nextTask=()=>f.records.find(record=>record.kind==='task-start'&&record.committed&&
+   record.resources.worldBoundary.ticket>task.resources.worldBoundary.ticket);
+  await untilProduction(f,nextTask);
+  const acquired=nextTask();
   assert.equal(acquired.resources.bodyId,ref.bodyId);
   assert(acquired.resources.worldBoundary.ticket>task.resources.worldBoundary.ticket);
   let final=cut;
@@ -90,11 +167,15 @@ for(const endpointFirst of [false,true])test(`terminal Stop12 recovers the Idle2
   assert(crop);
   assert.equal(final.events.filter(e=>e.type==='WaterSatisfied'&&e.targetId===crop&&e.workerId===worker.id).length,1);
   assert.deepEqual(final.ledger,cut.ledger);
+  if(repairWall){
+   assert.deepEqual(final.events.filter(event=>event.type==='RepairApplied'),paid);
+   assert.deepEqual(collision(),barriers);
+  }
   assert.deepEqual(f.faults,[]);
  }finally{
   release();
   try{await f.close();}finally{
-   source.close();
+   source.close?.();
    if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
    ports.port1.close();ports.port2.close();
   }
