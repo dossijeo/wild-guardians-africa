@@ -2872,7 +2872,11 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                throw Error('Guardian fall differs from the held control clock');
              if(source.pendingRuin&&source.pendingRuin.boundary.effectiveTime!==message.clock.committedThrough)
                throw Error('Pending center ruin differs from the held control clock');
-             if(source.gateMotion&&source.gateMotion.worldBoundary.effectiveTime!==message.clock.committedThrough)
+             if(source.gateMotion&&(source.gateMotion.worldBoundary.effectiveTime!==message.clock.committedThrough||
+                !source.members.length&&(message.routes.length||message.pendingAnimalCrop||message.pendingAnimalCropCohort||
+                  ['pendingHomeRequests','pendingTaskRequests','pendingActionRequests','pendingInitialIdleRequests',
+                   'pendingIdleStrollRequests','pendingIdleCycleRequests','pendingFarmArrivalRequests','pendingDeliveryRestores']
+                    .some(key=>message[key]?.length))))
                throw Error('Closing motor acquisition differs from the held control clock');
              if(source.pendingFlight&&(source.pendingFlight.at!==message.clock.committedThrough||!message.restoredFlight||
                 message.routes.length||message.pendingHomeRequests?.length!==1||

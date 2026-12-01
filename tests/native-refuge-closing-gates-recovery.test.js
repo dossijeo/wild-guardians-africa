@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {gunzipSync} from 'node:zlib';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
+import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
@@ -156,6 +158,102 @@ for(const committed of [false,true])for(const claimFirst of [true,false])test(`c
   assert.deepEqual(ruined.map(row=>row.targetId),['structure-1000002']);
   const ruin=world.records.find(row=>row.kind==='center-ruin'&&row.committed);
   assert.deepEqual(ruin.resources.nativeCenterRuin.retainedGateIds,cut.motors.map(row=>Number(row.id.split('-').at(-1))));
+  assert.deepEqual(world.faults,[]);
+ }finally{await world.close();if(replacement){replacement.client.dispose();await replacement.host.dispose();}}
+});
+
+test('a closing enclosure with no active bodies recovers its acquired motor before the first draw', {timeout:30000}, async()=>{
+ const input=gunzipSync(readFileSync(new URL('./fixtures/desierto712-enclosure-before-home.json.gz',import.meta.url))).toString();
+ const initial=await nativeProductionAuthority(deserialize(input),{...savedNativeAuthorityOptions(input),emptyBeastPhysics:true,drawFarmGate:true});
+ const opening=state=>state.structures.find(gate=>gate.id==='structure-7').gateOpen;
+ async function settle(world,pending){
+  let done=false;Promise.resolve(pending).finally(()=>{done=true;}).catch(()=>{});
+  await untilProduction(world,()=>done,{publish:false});
+  return pending;
+ }
+ let disk;
+ try{
+  for(let i=0;i<180;i++){
+   const result=await settle(initial,initial.command({...advances(),steps:4}));
+   const state=JSON.parse(result.snapshot);
+   if(state.workers[0].status!=='home'||!(opening(state)>0&&opening(state)<1))continue;
+   disk=prepareWorkerCheckpoint(initial.command({kind:'snapshot',nativeAuthorityCheckpoint:true}),
+    {slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+   break;
+  }
+  assert(disk?.saved);
+ }finally{await initial.close();}
+
+ const restored=serialize(disk.state),options=savedNativeAuthorityOptions(restored),previous=deserialize(restored);
+ const terrainManifest={epoch:'desert-enclosure-closing',chunks:options.chunkKeys.map(key=>{
+  const [cx,cz]=key.split(',').map(Number);
+  return {cx,cz,revision:1};
+ })};
+ let motor,releaseReady,replacement;
+ const world=await nativeProductionAuthority(previous,{...options,emptyBeastPhysics:true,drawFarmGate:true,getTerrainManifest:()=>terrainManifest,
+  onReady(record,{signal}){
+   if(record.kind!=='gate-motion')return;
+   assert.equal(motor,undefined,'the motor must be acquired once');
+   motor=record;
+   return new Promise(resolve=>{releaseReady=resolve;signal.addEventListener('abort',resolve,{once:true});});
+  }});
+ try{
+  assert(world.authority.verifyNativeBootstrap(options.nativeBootstrap));
+  const pending=world.command(advances());pending.catch(()=>{});
+  await untilProduction(world,()=>!!motor,{publish:false});
+  releaseReady();
+  for(let i=0;i<1500&&!motor.committed;i++){
+   await new Promise(resolve=>setImmediate(resolve));await world.host.idle();
+  }
+  assert(motor.committed);
+  assert.equal(world.host.inspect().nativeRouteFrame,null);
+  const held=motor.resources.worldBoundary;
+  const hold=world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});hold.catch(()=>{});
+  world.gpu.device.destroy();world.retireResourceEndpoint();
+  const receipt=await hold,result=await pending;
+  assert.deepEqual(result.gateMotionRecoveryCut,{version:1,holdId:30,worldBoundary:held,remainingSeconds:.05});
+  assert.equal(result.elapsed,previous.elapsed);
+  assert.equal(result.stepsExecuted,0);
+  assert.deepEqual(result.events,[]);
+  assert.equal(opening(JSON.parse(result.snapshot)),opening(previous));
+  await assert.rejects(motor.packet.presented);
+  const retirement=await world.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:30});
+  assert(retirement.terminal&&retirement.callbacksSettled);
+  const route=await world.authority.terminalWorkerRoute();
+  assert.deepEqual(route,{version:2,gateMotion:true,members:[]});
+  const [authorityPort,drawPort]=pair();
+  replacement=await fixture({}, {intentControl:{port:drawPort,session:'production-control',recoveryHold:30},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
+  const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(authorityPort,'production-control',30,receipt,route);
+  assert.deepEqual((await readClientAssignment(source)).gateMotion,source.gateMotion);
+  assert.equal(source.gateMotion.previousWorldBoundary,null);
+  const foreign=structuredClone(source);
+  foreign.gateMotion.previousWorldBoundary={...held,authorityEpoch:'other'};
+  await assert.rejects(readClientAssignment(foreign),/exact predecessor world/);
+  const at=previous.elapsed,metadata={nativeWorldBoundary:held,clock:{version:1,epoch:0,elapsed:at,safeUntil:at,anchorAbsoluteMs:0,paused:true,segments:[]}};
+  const frame=async(groups)=>{
+   const sent=replacement.frame(0,metadata,groups);
+   sent.catch(()=>{});await flush();await replacement.host.idle();replacement.host.present();return sent;
+  };
+  await assert.rejects(frame([replacement.group]),/bound worker clock/);
+  await assert.rejects(world.authority.checkHeldDraw(30,receipt,route),/Missing submitted/);
+  const groups=source.gateMotion.gates.map(gate=>{
+   const {client}=replacement,buffer=client.device.createBuffer({size:16,usage:72});
+   client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
+   client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch:gate.startTime,
+    resourceEnd:nativeClockResourceEnd(gate.startTime,gate.endTime),nativeGate:{gateId:gate.gateId,worldBoundary:held}});
+   return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+  });
+  await frame(groups);
+  const proof=await world.authority.checkHeldDraw(30,receipt,route);
+  assert.deepEqual(proof.members,[]);
+  assert.deepEqual(proof.gateMotorSamples.map(row=>[row.nativeGate.gateId,row.gateElapsed]),[[7,at]]);
+  assert.throws(()=>world.authority.resumeNativeIntentProduction(receipt),/Replacement has not submitted/);
+  await world.attachRecoveredResources(replacement);
+  assert.equal(world.authority.resumeNativeIntentProduction(receipt),true);
+  const resumed=await settle(world,world.command(advances()));
+  assert.equal(resumed.elapsed,at+.02+.02+.01);
+  assert.equal(resumed.stepsExecuted,1);
+  assert(opening(JSON.parse(resumed.snapshot))<opening(previous));
   assert.deepEqual(world.faults,[]);
  }finally{await world.close();if(replacement){replacement.client.dispose();await replacement.host.dispose();}}
 });

@@ -1,0 +1,45 @@
+{
+  "scope": "Desert 712 paid enclosure, public checkpoint with worker-21 Home and no active bodies. Actual NVIDIA device destruction after kind12 GO and before the prepared frame can submit.",
+  "baseCommit": "2676c354db850b0448ece6a0dbadaf7f201c3af9",
+  "save": {
+    "elapsed": 274.79999999998427,
+    "gateId": 7,
+    "opening": 0.6666666666669698,
+    "sha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050"
+  },
+  "controls": {
+    "authorityWithoutFix": "The advance failed on terminal GPU and preparation-port loss, rather than returning an interrupted step.",
+    "surfaceWithoutPredecessorProof": "The replay had applied publication 4 at the exact held time and still described the pre-GO world. Surface correctly refused to adopt the acquired ticket until its exact predecessor was attested.",
+    "missingGateBinding": "The replacement packet and subsequent fence cannot satisfy the hold until the new Draw submits gate 7 at the frozen clock.",
+    "wrongPredecessorEpoch": "The assignment decoder rejects the group."
+  },
+  "confirmedNvidia": {
+    "adapter": "NVIDIA Turing",
+    "retiredPreparedFrame": 17,
+    "terminalHold": 6,
+    "checkpointBase": 1,
+    "publicationAtTheCut": 4,
+    "ticket": 1,
+    "firstReplacementFrame": 1,
+    "firstReplacementClock": 274.79999999998427,
+    "routeMembers": 0,
+    "closedFrame": 2,
+    "closedClock": 275.20000188349104,
+    "acknowledgedCheckpoint": 66,
+    "acknowledgedCheckpointClock": 277.89999999998145,
+    "checkpointRegions": 36,
+    "replacementDrained": true,
+    "errors": [],
+    "failedRequests": []
+  },
+  "evidence": {
+    "nvidia": {"file": ".cache/unattended-gate-loss-physical.json", "sha256": "a26c5febbaa26bc061be67b6968f658ad6f010d2bbcac2584130cfce3a20c5ec"},
+    "surfaceControl": {"file": ".cache/unattended-gate-loss-operands.failure.json", "sha256": "209ff0c3e3684a72d4d045214964844250a681fa8b2eb7bfd267d0ab65aaae43f"},
+    "recipe": {"file": ".cache/make-unattended-gate-loss-physical.mjs", "sha256": "54c5f825a266d81add4a8275977d63c9346afc4487eb52ea54899783de333786"}
+  },
+  "regressions": {
+    "focused": {"passed": 225, "failed": 0},
+    "broaderControl": "Three gated Home18 tests also failed on 2676c354d. Their synchronous test helper tries to parse an async advance as a snapshot. The failure reproduces on the base in isolation."
+  },
+  "open": "Terminal device loss before GO with no active bodies. The uninterrupted reload and first raid have a separate receipt."
+}

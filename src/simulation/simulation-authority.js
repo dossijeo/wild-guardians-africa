@@ -712,6 +712,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    try{return await operation(owner);}
    finally{owner.controller.abort();gateMotionAdvance=null;}
   }
+  function recoverableGateMotion(owner){
+   return !!(owner.previous||owner.unattended&&owner.acquired);
+  }
   async function commitClosingGateMotion(expected,motors,owner){
    const at=game.elapsed;
    const {signal}=owner.controller,control=nativeIntentControl,preparation=nativeResourcePreparation;
@@ -741,7 +744,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      throw Error('Closing gate submission changed the frozen clock');
    }catch(error){
     const world=owner.acquired??owner.previous;
-    if(closed||!owner.receipt||!owner.previous||
+    if(closed||!owner.receipt||!recoverableGateMotion(owner)||
        !sameNativeWorldBoundary(world,planner.nativeWorldResourceBoundary())||
        !owner.lossHoldId&&!preparation.retirementObserved()&&!control.connections().current?.drained)throw error;
     if(!owner.lossHoldId)await waitForAdvanceLossClaim(owner,error);
@@ -2347,7 +2350,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function recoveryRoute(){
     if(gateMotionLoss?.acquired){
       const source=planner.nativeRefugeClosingGateRecovery();
-      return source?{version:2,gateMotion:true,members:[{kind:26,actorId:source.execution.actorId}]}:null;
+      return source?{version:2,gateMotion:true,members:source.execution?[{kind:26,actorId:source.execution.actorId}]:[]}:null;
     }
     if(nativeGuardianImpact||currentGuardianExit(game.raid?.animals[0]?.id)){
       const fall=guardianFallRecovery();
@@ -2449,7 +2452,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function recoveryGroup(route){
     if(route.gateMotion===true){
       const source=gateMotionLoss?.acquired&&planner.nativeRefugeClosingGateRecovery(),[member]=route.members;
-      return source&&route.members.length===1&&member?.kind===26&&member.actorId===source.execution.actorId?
+      if(!source)return null;
+      if(!source.execution)return gateMotionLoss.unattended&&route.members.length===0?{executions:[],gateMotion:source.gateMotion}:null;
+      return route.members.length===1&&member?.kind===26&&member.actorId===source.execution.actorId?
         {executions:[source.execution],gateMotion:source.gateMotion}:null;
     }
     if(route.version!==2){
@@ -2624,7 +2629,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     nativeIntentProductionStatus:()=>nativeProduction?{...nativeProduction.status(),publicationSequence:sequence}:{phase:nativeRestoration?'unsupported-cohort':'inactive',fault:null,active:null,last:null},
     quiesceNativeIntentProduction({forLostDraw=false,lossHoldId=null}={}){
       const closing=gateMotionAdvance;
-      if(forLostDraw&&!closed&&closing?.previous&&closing.receipt&&
+      if(forLostDraw&&!closed&&closing&&recoverableGateMotion(closing)&&closing.receipt&&
          sameNativeWorldBoundary(closing.acquired??closing.previous,planner.nativeWorldResourceBoundary())){
         if(!Number.isSafeInteger(lossHoldId)||lossHoldId<1||closing.lossHoldId||!closing.done)
           return Promise.reject(Error('Invalid cold gate loss hold'));
@@ -3028,13 +3033,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      activeHistoricalCapture=eventBoundaries;
      const closing=!nativeBoundaryPending&&unattendedGateMotors();
      let pending;
-     try{pending=restoredCivilHome?publishRestoredCivilHome():restoringCenterWave&&!game.pauses.length?restoreCenterWaveBeforeAdvance():
-       restoringRefugeMotors&&!game.pauses.length?runGateMotionAdvance(restoreRefugeClosingGates).then(motion=>{
+     const finishGateMotion=motion=>{
        if(!motion)return runSteps(0);
        stepsExecuted=0;
        if(motion.gateMotionRecovery)gateMotionRecoveryCut={...motion.gateMotionRecovery,remainingSeconds:command.seconds};
        else centerMotionPublication={...motion,remainingSeconds:command.seconds};
-     }):closing?runGateMotionAdvance(owner=>commitClosingGateMotion(closing.expected,closing.motors,owner)).then(()=>runSteps(0)):runSteps(0);}catch(error){finishCapture();throw error;}
+     };
+     try{pending=restoredCivilHome?publishRestoredCivilHome():restoringCenterWave&&!game.pauses.length?restoreCenterWaveBeforeAdvance():
+       restoringRefugeMotors&&!game.pauses.length?runGateMotionAdvance(restoreRefugeClosingGates).then(finishGateMotion):
+       closing?runGateMotionAdvance(owner=>{
+        owner.unattended=true;
+        return commitClosingGateMotion(closing.expected,closing.motors,owner);
+       }).then(finishGateMotion):runSteps(0);}catch(error){finishCapture();throw error;}
      if(pending){
        const gateOwner=gateMotionAdvance;
        const done=pending.finally(finishCapture).then(()=>{

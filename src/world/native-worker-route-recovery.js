@@ -333,12 +333,19 @@ export function copyNativeRuinMotors(value,prepared){
 
 function copyNativeRecoveredGateMotion(value,world,proof){
  const motors=copyNativeGateMotionResources(value),ref=proof?.reference;
- if(ref?.kind!==26||ref.purpose!=='center'||motors.phase!=='committed'||
-    !sameNativeWorldBoundary(motors.worldBoundary,world)||!nativeRecoveryCovers(world,ref.worldBoundary)||
-    world.ticket<=ref.worldBoundary.ticket||world.effectiveTime!==ref.worldBoundary.effectiveTime||
+ if(motors.phase!=='committed'||!sameNativeWorldBoundary(motors.worldBoundary,world)||
+    proof&&(ref.kind!==26||ref.purpose!=='center'||!nativeRecoveryCovers(world,ref.worldBoundary)||
+      world.ticket<=ref.worldBoundary.ticket||world.effectiveTime!==ref.worldBoundary.effectiveTime)||
     !motors.gates.some(gate=>gate.endTime>world.effectiveTime)||motors.gates.some(gate=>gate.rows.at(-1)!==0))
-  throw Error('Recovered closing motors differ from their acquired approach');
- return motors;
+  throw Error('Recovered closing motors differ from their acquired world');
+ if(proof){
+  if(value.previousWorldBoundary!==undefined)throw Error('Approach motors already have a source world');
+  return motors;
+ }
+ const previous=copyNativeWorldBoundary(value.previousWorldBoundary);
+ if(value.previousWorldBoundary===undefined||previous&&(!nativeRecoveryCovers(world,previous)||previous.ticket>=world.ticket))
+  throw Error('Unattended motors require their exact predecessor world');
+ return {...motors,previousWorldBoundary:previous};
 }
 
 export const nativeRecoverySequence=proof=>proof.bodySequence??proof.cycleSequence??proof.actionSequence??proof.settlementSequence??proof.revokedSequence??proof.assignmentSequence;
@@ -637,11 +644,11 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    return {members:[{kind,proof}],pendingWorkers};
  }
  if(value.gateMotion!==undefined){
-   if(value.version!==2||!Array.isArray(value.members)||value.members.length!==1||value.members[0]?.kind!==26||
+   if(value.version!==2||!Array.isArray(value.members)||value.members.length>1||value.members.length===1&&value.members[0]?.kind!==26||
       ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight','guardianFall','cropWave'].some(key=>value[key]!==undefined))
      throw Error('Closing motor recovery requires its own acquired approach');
-   const proof=copyCropAttestation(value.members[0].proof),gateMotion=copyNativeRecoveredGateMotion(value.gateMotion,world,proof);
-   return {members:[{kind:26,proof}],gateMotion};
+   const proof=value.members.length?copyCropAttestation(value.members[0].proof):null;
+   return {members:proof?[{kind:26,proof}]:[],gateMotion:copyNativeRecoveredGateMotion(value.gateMotion,world,proof)};
  }
  if(value.cropWave!==undefined)return copyCropWaveRecovery(value,world);
  if(value.guardianFall!==undefined){

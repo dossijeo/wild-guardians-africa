@@ -928,6 +928,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         if(count!==members.length||strolls.length||farmCount||homes.length||!pendingWorkerRecoveryMatches(owningState,pendingWorkers)||
            member&&(routes.length!==1||!nativeWorkerRouteRecoveryProfile(member.kind).sameAttestation(routes[0],member.proof)))
           throw Error('Held worker requests changed before bootstrap');
+      }else if(gateMotion&&members.length===0){
+        const source=nativeRefugeClosingGateRecovery();
+        if(count||strolls.length||farmCount||homes.length||!source||source.execution||
+           !sameNativeGatePresentations(gateMotion.gates,source.gateMotion.gates))
+          throw Error('Held unattended motors changed before bootstrap');
       }else if(encounter?.version===3){
         if(count||strolls.length||farmCount||homes.length||!sameRecoveredEncounter(encounter,nativeStationaryEncounterRecovery()))
           throw Error('Held stationary encounter changed before bootstrap');
@@ -2333,8 +2338,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
   function nativeRefugeClosingGateRecovery(){
     const world=nativeWorldBoundary(),game=owningState,animal=game.raid?.animals[0],motion=committedGateMotion;
     if(!motion||!sameNativeWorldBoundary(world,motion.boundary)||world.effectiveTime!==game.elapsed||
-       game.raid?.animals.length!==1||!game.workers.every(worker=>nativeWorkerHomeInactive(worker.id))||
+       !game.workers.every(worker=>nativeWorkerHomeInactive(worker.id))||
        !motion.resources.gates.every(gate=>currentGateMotorPresentation(game,gate)))return null;
+    if(!game.raid){
+      if(!nativeWorkerLifecycle||wasm.spatial_body_count()!==0)return null;
+      const {gateMotion}=copyNativeRecoveryGroup({version:2,members:[],gateMotion:{...motion.resources,previousWorldBoundary:motion.previous}},world);
+      return {gateMotion};
+    }
+    if(game.raid.animals.length!==1)return null;
     const execution=animal&&nativeAnimalCropRouteExecution(animal.id,{sharedCut:true});
     if(!execution||!sameNativeWorldBoundary(motion.previous,execution.binding.reference.worldBoundary))return null;
     const {gateMotion}=copyNativeRecoveryGroup({version:2,members:[{kind:26,proof:execution.binding}],gateMotion:motion.resources},world);
