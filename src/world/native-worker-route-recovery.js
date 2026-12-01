@@ -26,7 +26,7 @@ import {copyNativeTaskSettlementAttestation,copyNativeTaskSettlementResources,sa
 import {sameNativeTaskStartReference} from './native-task-start-reference.js';
 import {copyNativeRouteReference,sameNativeRouteReference} from './native-route-reference.js';
 import {copyPendingWorkerRecovery} from './native-pending-worker-recovery.js';
-import {copyRecoveredWallRepairSet,recoveredWallRepairs} from './restored-wall-repair-reference.js';
+import {copyRecoveredWallRepairSet,recoveredWallRepairs,wallRepairActionMatchesAcquisition} from './restored-wall-repair-reference.js';
 
 export function woundedHomeEndpoint(binding,at){
  const {reference,gateIds}=binding??{},request=reference?.sourceRequest;
@@ -332,7 +332,7 @@ export const MAX_RECOVERED_WORKERS=32768;
 export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false,withRepair=false){
  const [first]=kinds;
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
- if(kinds.length===1)return first===20||first===21||withRepair&&first===15;
+ if(kinds.length===1&&!withRepair)return first===20||first===21;
  if(!kinds.length||kinds.length>MAX_RECOVERED_WORKERS)return false;
  for(const kind of kinds)if(![14,15,16,18,20,21,22,23,24].includes(kind))return false;
  return true;
@@ -357,12 +357,19 @@ const nativeRecoveryCovers=nativeWorldBoundaryCovers;
 export {nativeRecoveryCovers};
 
 export function recoveredRepairWorkerAction(repair,kind,proof){
- const worker=proof.reference;
+ const worker=proof.reference,barrier=repair.barrier.reference;
+ if(repair.repairAction){
+  const {request}=repair.repairAction.reference;
+  const actorId=kind===15?nativeTaskActionActor(worker.request):worker.actorId;
+  const bodyId=kind===15?worker.request.bodyId:worker.bodyId;
+  // The wall keeps its completed action after the worker acquires a new program.
+  return actorId===nativeTaskActionActor(request)&&bodyId===request.bodyId&&
+   nativeWorldBoundaryCovers(worker.worldBoundary,barrier.worldBoundary)&&
+   worker.worldBoundary.ticket>barrier.worldBoundary.ticket&&nativeRecoverySequence(proof)>barrier.sourceControlSequence?
+   repair.repairAction:null;
+ }
  const action=kind===15?proof:kind===20?worker.wallRepairSource:kind===21?worker.sourceBody.reference?.wallRepairSource:null;
- if(!action)return null;
- const {request,endTime,worldBoundary}=action.reference,barrier=repair.barrier.reference;
- if(request.actionKind!=='repair'||`structure-${request.targetId}`!==repair.reference.entityId||endTime>repair.reference.at||
-    action.actionSequence>barrier.sourceControlSequence||!nativeWorldBoundaryCovers(barrier.worldBoundary,worldBoundary))return null;
+ if(!action||!wallRepairActionMatchesAcquisition(repair,action))return null;
  if(kind!==15&&(!nativeWorldBoundaryCovers(worker.worldBoundary,barrier.worldBoundary)||
     worker.worldBoundary.ticket<=barrier.worldBoundary.ticket))return null;
  return action;

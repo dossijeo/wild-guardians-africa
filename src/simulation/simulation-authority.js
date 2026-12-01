@@ -2093,18 +2093,23 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     for(const owner of acquiredRuinedWallRepairs.values()){
       const boundary=owner.barrier.reference.worldBoundary;
       if(!nativeWorldBoundaryCovers(world,boundary))continue;
-      const repaired=copyRecoveredWallRepair({...owner,at:game.elapsed},world);
+      let repaired=copyRecoveredWallRepair({...owner,at:game.elapsed},world);
       if(!sameNativeWorldBoundary(world,boundary)&&!recoveredWallRepairDeclaration(repaired))continue;
       const {entityId,at}=owner.reference,wall=game.structures.find(item=>item.id===entityId);
       if(!recoveredWallRepairProjectionMatches(wall,owner))continue;
-      const action=proofs.some(({kind,proof})=>sameNativeTaskActionAttestation(recoveredRepairWorkerAction(repaired,kind,proof),owner.action));
+      const provesAction=repair=>proofs.some(({kind,proof})=>sameNativeTaskActionAttestation(recoveredRepairWorkerAction(repair,kind,proof),owner.action));
+      if(!provesAction(repaired)){
+        const carried={...repaired,repairAction:owner.action};
+        if(!provesAction(carried))return undefined;
+        repaired=copyRecoveredWallRepair(carried,world);
+      }
       const paymentId='repair:'+owner.taskId,paid=game.ledger.entries[paymentId];
       const event=game.events.find(item=>item.type==='RepairApplied'&&item.workerId===owner.actorId&&item.targetId===entityId&&
         item.repair?.paymentId===paymentId&&item.repair.previousStatus==='ruined'&&item.simulationTime===at);
       const ids=session.wallBarrierIds(entityId);
       // The cut must account for every live acquired wall. A partial set
       // would allow the replacement to acknowledge a frame missing an effect.
-      if(!action||!event||!paid||Number(paid.n)/Number(paid.d)!==-event.repair.paidCoins||
+      if(!event||!paid||Number(paid.n)/Number(paid.d)!==-event.repair.paidCoins||
          ids.length!==1||ids[0]!==owner.barrier.nativeIds[0])return undefined;
       repairs.push(repaired);
     }

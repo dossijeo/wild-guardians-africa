@@ -330,7 +330,11 @@ En Edge con NVIDIA Turing, ambas adiciones quedaron adquiridas a 15,75 s con los
 
 Se verificaron 324 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. De ellas, 323 pasaron en la selección inicial. El control de los dos motores Home18 pasó al repetirlo con la dependencia compartida que requiere su arnés de Surface.
 
-A6-07 sigue abierto. Si uno de los reparadores ya adquirió Idle22 mientras las dos curvas siguen activas, la retirada del preparador falla en el control de CPU. Un prototipo conserva la prueba de la acción original, presenta ambas paredes y el corredor Idle22, y vuelve a avanzar con los mismos cobros. Falta integrar ese corte y validarlo en la aplicación.
+## Reemplazo tras adquirir Idle22 con la reparación todavía animándose
+
+Cuando un reparador adquiere otro programa sobre el mismo cuerpo, la pared conserva la acreditación de la Action15 que pagó su reparación. La autoridad coteja el trabajador, la adición adquirida, el obstáculo y el débito. El sustituto exige que el programa del cuerpo sea posterior a esa adición. Los controles de CPU cubren uno y dos reparadores y ambos órdenes de retirada. Rechazan una acción ausente o de otro cuerpo o pared, y exigen Idle22 y cada reloj de reparación en los dos fences. Con ambos reparadores en marcha, el sustituto conservó las edades de 0,08 y 0,12 s y picking leyó esos mismos valores.
+
+En Edge con NVIDIA Turing, la pérdida a 16,10 s conservó Idle21 con el ticket 32 y el corredor Idle22 del cuerpo 2 con el ticket 34, ambos en su origen. El cuadro 1 del sustituto usó los dos relojes de pared a 0,35 s y picking seleccionó a ambos trabajadores antes de reanudar. Game avanzó hasta 16,15 s con los obstáculos 115 y 116, el saldo de 99.980 y un solo cobro por pared. Los dos consumidores drenaron. Pasaron 327 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. A6-07 sigue abierto. [Recibo](performance/native-desert-strolling-wall-recovery-20261201.json).
 
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 

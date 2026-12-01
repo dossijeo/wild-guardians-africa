@@ -2026,8 +2026,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   [Recibo](performance/native-desert-sole-wall-repair-recovery-20261201.json).
   Con dos paredes animándose, NVIDIA confirmó ambos relojes, ambos reparadores,
   picking, un cobro por pared y drenaje. CPU también distingue los orígenes y
-  cubre la primera curva ya terminada. Queda la salida a Idle22 mientras siguen
-  ambas curvas. [Recibo](performance/native-desert-overlapping-wall-recovery-20261201.json).
+  cubre la primera curva ya terminada.
+  [Recibo](performance/native-desert-overlapping-wall-recovery-20261201.json).
+  Con Idle22 ya adquirido, NVIDIA confirmó la conservación del corredor y de
+  los dos relojes de pared desde el primer cuadro, y el picking y drenaje tras
+  la pérdida de Draw. CPU también cubre la variante de un solo reparador.
+  [Recibo](performance/native-desert-strolling-wall-recovery-20261201.json).
   En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,

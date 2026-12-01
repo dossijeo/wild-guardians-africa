@@ -1,5 +1,6 @@
 import {WALL_REPAIR_DURATION} from '../simulation/structure-presentation.js';
 import {copyNativeBarrierAdditionAttestation} from './native-barrier-addition.js';
+import {copyNativeTaskActionAttestation} from './native-task-action-attestation.js';
 import {nativeWorldBoundaryCovers} from './native-world-boundary.js';
 import {floorFloat32} from '../float32-time.js';
 import {spatialStructureBarriers} from './wild-engine/spatial-wall-bridge.js';
@@ -22,6 +23,13 @@ export function copyRestoredWallRepairClock(binding){
  return {semantic:'relative',epoch:reference.at,nativeRestoredWallRepair:reference};
 }
 
+export function wallRepairActionMatchesAcquisition(repair,action){
+ const {request,endTime,worldBoundary}=action.reference,barrier=repair.barrier.reference;
+ return request.actionKind==='repair'&&`structure-${request.targetId}`===repair.reference.entityId&&
+  endTime<=repair.reference.at&&action.actionSequence<=barrier.sourceControlSequence&&
+  nativeWorldBoundaryCovers(barrier.worldBoundary,worldBoundary);
+}
+
 export function copyRecoveredWallRepair(value,world){
  const barrier=copyNativeBarrierAdditionAttestation(value?.barrier),reference=copyRestoredWallRepairReference(value?.reference),at=value?.at;
  const origin=barrier.reference.worldBoundary;
@@ -29,7 +37,14 @@ export function copyRecoveredWallRepair(value,world){
     barrier.reference.additions[0].entityId!==reference.entityId||!nativeWorldBoundaryCovers(world,origin)||
     reference.from!==0||reference.at!==origin.effectiveTime||!Number.isFinite(at)||at<world.effectiveTime)
   throw Error('Recovered wall differs from its acquired Repair boundary');
- return Object.freeze({version:1,at,barrier,reference});
+ const repair={version:1,at,barrier,reference};
+ if(value.repairAction!==undefined){
+  const action=copyNativeTaskActionAttestation(value.repairAction);
+  if(action.reference.worldBoundary.ticket>=origin.ticket||!wallRepairActionMatchesAcquisition(repair,action))
+   throw Error('Acquired Repair recovery lost its completed action');
+  repair.repairAction=action;
+ }
+ return Object.freeze(repair);
 }
 
 // Existing single-wall receipts stay scalar. A compound cut carries its
