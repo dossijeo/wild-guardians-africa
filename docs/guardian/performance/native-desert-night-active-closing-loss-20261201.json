@@ -348,6 +348,53 @@
         "closing-submitted-before-raid-loss.tap": "3bfcfe7ff8c08e1ecbdf400f0e277c41e4fa643ab025840d2ea768eac26dab82"
       }
     },
+    "recoveredAfterSubmittedClosingBeforeRaid": {
+      "revision": "767f0b4ecd05617d889567346b5bc24df83d65aa",
+      "fixture": "Continue loaded the public checkpoint just beyond the gate. The QA dispatcher used single steps after Home19 and parked after the first command that advanced beyond the closing origin. The original Draw had already submitted the gate ticket. The dispatcher removed its park after the replacement submit, and Hosted independently fenced and resumed authority.",
+      "deterministic": "The moving and settled leaf controls hold the original motor. The settled case postpones RaidSpawned by 0.8 seconds in the fixture. They check the first replacement sample, the exact spawn time and a single motor acquisition, and reject a duplicate hold and a draw without a gate clock.",
+      "regression": {
+        "passed": 109,
+        "failed": 1,
+        "skipped": 0,
+        "baselineFailure": "Stop24 with a settled gate and a future gate times out waiting for TaskStart at publication 53. Same result in a focused retry and with the four unchanged source modules from b22f148a4."
+      },
+      "browser": {
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "recoveryHold": 23,
+        "recoveryPublicationFloor": 75,
+        "clock": 274.80000000001104,
+        "closingTicket": 5,
+        "closingStart": 274.77000000001107,
+        "firstOriginalMotorFrame": 43,
+        "lastOriginalFrameBeforeDestroy": 44,
+        "replacementFirstFrame": 1,
+        "gateId": 7,
+        "submittedGateSampleTime": 274.7999999993405,
+        "openingFromSubmittedSample": 0.950000001117589,
+        "replacementNativeActorBindings": 0,
+        "activatedPublication": 91,
+        "gateMotionPreparations": 1,
+        "raidSpawnAt": 275.00000000001086,
+        "approachFirstAge": 0,
+        "hits": [{"attackId": "attack-38", "clock": 322.19999999996793}, {"attackId": "attack-42", "clock": 329.799999999961}],
+        "centerHp": 560,
+        "ledgerUnchanged": true,
+        "finalOpening": 0,
+        "raidEndedAt": 345.03999999994716,
+        "animalAbsenceFrame": 385,
+        "drains": 2,
+        "pageErrors": 0,
+        "consoleDiagnostics": ["Two favicon 404 messages", "Expected explicit device destruction"]
+      },
+      "evidence": {
+        "submitted-closing-regression.tap": "67108b3a3c5e40378f64e17a7386f6fbb83b0023b54c0252d637f53bbea3f60c",
+        "submitted-closing-stop24-rerun.tap": "a6bf1146324b95a5e44f72a3f8170786a8c18af33676affb0b22c1177cc1b3e9",
+        "submitted-closing-stop24-base.tap": "213e2110cfbd138c9c183a4067fcf4b8bc7f73ce87bdf16702744666afd23dd9",
+        "build-submitted-night-closing-loss.mjs": "f89e7a82047e810a1c82ad2b5e8cd3298ad53dbd766bf80633be328be2356253",
+        "desert-night-submitted-closing-loss-nvidia.mjs": "ea2c4e434345cedb83b3a6e717678fcc169abad884bd3131672b0521795068ae",
+        "native-desert-submitted-closing-device-loss-qualified-20261201-extended.json": "8b96f9f301002df2498ef3d794446f43fc19684002d5ce11b2b280777f38cbd0"
+      }
+    },
     "evidence": {
       "home19-raid-boundary-final.tap": "605675e2f1f539de5a15693f5b2f2a2be0350581a23762984cfdbbc1b768277d",
       "home19-boundary-near-home.save.json": "849dcf2f67b01bbb77b7ac4edc8b852fb5428310888c63f01accedd6827cf9eb",
