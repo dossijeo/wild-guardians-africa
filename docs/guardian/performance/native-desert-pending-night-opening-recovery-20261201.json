@@ -1,0 +1,56 @@
+{
+  "revision": "140f1b3bbe4a6db0b2db55313fc10f04cc9708db",
+  "scope": "Desert 712, public Continue from the v4 checkpoint after RaidSpawned. Edge and NVIDIA Turing ran the ordinary Hosted clock with the native worker qualification profile. The working checkout included pre-existing local rendering edits.",
+  "heldSource": {
+    "publication": 1,
+    "clock": 252.11600000000513,
+    "gateId": 7,
+    "opening": 0.33193686600877,
+    "openingEnd": 252.51683788039986,
+    "cancelledHomeReadyTicket": 1,
+    "cancelledTicketAcquired": false
+  },
+  "terminalRecovery": {
+    "holdId": 6,
+    "publicationFloor": 2,
+    "previousJournalBase": 1,
+    "resourceCallbacksSettled": true,
+    "previousDrawDrained": true,
+    "firstReplacementSubmit": {
+      "sequence": 1,
+      "clock": 252.11600000000513,
+      "actorClockBindings": 0,
+      "gateUniforms": [{"gateId": 7, "opening": 0.33193686604499817}]
+    }
+  },
+  "reacquired": {
+    "home": {"readyTicket": 2, "goTicket": 3, "frame": 3, "bodyId": 1, "firstAge": 0, "clock": 252.11600000000513},
+    "approach": {"readyTicket": 5, "goTicket": 6, "frame": 22, "bodyId": 2, "firstAge": 0},
+    "gateSampleTimes": [252.3559999946407, 252.41599998212374],
+    "gateFinalOpening": 1,
+    "homeArrival": {"goTicket": 8, "clock": 263.1659999999995}
+  },
+  "outcome": {
+    "hits": [{"attackId": "attack-38", "clock": 297.9159999999679}, {"attackId": "attack-42", "clock": 305.11599999996133}],
+    "centerHp": 560,
+    "raidEndedAt": 328.4359999999401,
+    "firstRecordedAnimalAbsence": {"frame": 504, "clock": 328.8359999999402},
+    "replacementDrawDrained": true,
+    "pageErrors": 0,
+    "consoleDiagnostics": ["Two favicon 404s", "Expected WebGPU device-destroyed diagnostic"]
+  },
+  "controls": {
+    "before": "Physical device destruction while the first advance awaited the held Home READY rejected the advance and prevented recovery.",
+    "after": "Deterministic WASM and Host reject an omitted opening, a wrong scalar, a different bound buffer and a subsequent packet missing the witness. Hosted retains the full interrupted batch and consumes it once. The capture test uses the actual Three uniform node identity and rejects a shadow-only draw.",
+    "focusedPassed": 6,
+    "transportAndRuntimePassed": 242,
+    "scopeLimit": "One gate and one civil body. No cadence qualification."
+  },
+  "evidence": {
+    "directory": "D:/wild-guardians-qa",
+    "native-desert-pending-night-opening-loss-20261201-extended.json": "0c24c32d901fa1ea4d518c6a6776a9971acccb4c6b9e146b3c7970a473a07931",
+    "native-desert-pending-night-opening-loss-final-20261201-extended.json": "72fa0311fd2bea3ddfc5b002521ad922d53f5db4b12adfaad4e28152074a089f",
+    "harness": ".cache/carry-disk/desert-night-opening-loss-nvidia.mjs",
+    "harnessSha256": "2ed93a62f54e32356f21128fb63ae65411d2fa3b011e958bd811a7c184448f92"
+  }
+}
