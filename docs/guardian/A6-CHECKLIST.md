@@ -2343,6 +2343,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   exacto o queda trabajo en curso.
   [Relevo desde el checkpoint en memoria](performance/native-gated-harvest-authority-exact-replacement-20261201.json).
 
+  La pausa del jugador ya captura el checkpoint en la misma respuesta
+  cuando la autoridad puede prepararlo. Con el reloj del ensayo
+  estacionado, pulsar Escape durante Harvest15 a t23,30 envió un solo
+  comando, `pause`. El fallo real del Worker activó el relevo desde
+  esa publicación y conservó la pausa. NVIDIA Turing presentó la acción
+  con edad cero, confirmó un solo abono de 14 y drenó los consumidores.
+  La validez sigue ligada a esa publicación. Quedan por cubrir la actividad
+  posterior a la pausa y la pérdida durante el avance ordinario.
+  [Captura en la pausa del jugador](performance/native-gated-harvest-authority-menu-checkpoint-20261201.json).
+
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
   cuerpos y el portón en el paquete 121, con reloj limitado a t13,95. Hosted
