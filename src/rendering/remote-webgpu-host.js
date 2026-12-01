@@ -745,10 +745,11 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         // Prepared and ordinary aliases resolve to the same acquired route (or strike).
         // Hold its local origin until a frame actually submits it.
         const cropRecord=binding.nativeAnimalCrop?binding.motionRecord.routeRecord:null;
-        // Replacing civil Home starts a new program on the same body. Its
-        // first real submit still samples the new origin if the clock advanced.
+        // Civil flight and Carry start new programs on an existing body.
+        // Their first submitted movement sample uses the acquired origin.
         const flightHome=binding.semantic==='relative'&&binding.nativeHome?.sourceRequest?.homeFlightSourceSequence?binding.routeRecord:null;
-        const originRecord=cropRecord??flightHome;
+        const carryRecord=binding.semantic==='relative'&&binding.nativeConsequence?binding.routeRecord:null;
+        const originRecord=cropRecord??flightHome??carryRecord;
         const originCeiling=originRecord&&!originRecord.recoveredCrop&&!originRecord.recoveringWorkerRoute&&
           (originRecord.lastDrawTime===null||originRecord.originDrawClock===elapsed)?executionEpoch:Infinity;
         // The replacement owns the last Home sample until Home19 retires it.

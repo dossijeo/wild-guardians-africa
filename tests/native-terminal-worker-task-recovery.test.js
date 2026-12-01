@@ -687,10 +687,14 @@ for(const movingGate of [false,true])test(`a public Carry16 checkpoint restores 
   for(let i=0;i<400;i++){
    live.advance(.05);await live.present();
    const frame=live.host.inspect().nativeRouteFrame;
-   const owner=frame?.bindings.find(row=>row.nativeConsequence&&row.relativeTime>0);
-   if(!owner)continue;
-   const [inner,outer]=openings(live.snapshot());
-   if(movingGate&&!(inner===0&&outer>0&&outer<1))continue;
+   const owner=frame?.bindings.find(row=>row.nativeConsequence);
+   const current=live.snapshot();
+   if(!owner||current.elapsed<=owner.executionEpoch||current.workers[0].nativeRouteAdmission!=='native-delivery')continue;
+   // Capture the authored mid-opening boundary from the authority; the body
+   // may have just drawn its acquisition pose at a later causal clock.
+   const [inner,outer]=openings(current);
+   const atSavedOpening=movingGate?inner===0&&Math.abs(outer-1/6)<1e-10:inner===1&&outer===1;
+   if(!atSavedOpening)continue;
    live.command({kind:'setNavigationView',view:navigationView});
    const result=live.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
    saved=prepareWorkerCheckpoint(result,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});

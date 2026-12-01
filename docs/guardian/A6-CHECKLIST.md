@@ -2044,6 +2044,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   canal independiente; f-R1 ya resuelve la frontera del cohort nativo opt-in.
   Faltan aplicación física/gráfica de las mutaciones, todos los consumidores,
   recuperación e integración del producto; este punto principal no se cierra.
+
+  Carry16 usa la pose de adquisición en su primer envío al Draw, aunque
+  el reloj causal ya esté por delante. El control con WASM y ambos puertos
+  retima READY, adelanta el reloj 0,05 s antes del primer envío y confirma
+  edad cero en ambos uniformes y en picking. Un paquete ordinario con el
+  mismo dueño continúa desde la edad ya publicada. En NVIDIA el reloj
+  avanzó más de 0,09 s antes del primer envío. El cuadro 47 empezó a edad
+  cero y el mismo cuadro progresó a 0,15 s con el siguiente reloj causal.
+  La entrega y el abono se registraron una sola vez. Draw drenó.
+  La regresión de restauración selecciona el guardado por el avance nativo
+  y la posición confirmada de las hojas. Al recargar el corte donde la
+  hoja exterior está a un sexto, el primer envío conserva ambas fases.
+  [Recibo del primer envío de Carry16](performance/native-desert-carry-first-origin-20261201.json).
 - [ ] **A6-07 — Pérdida de canal y recuperación.** Desconexión silenciosa,
   retrasos, sustitución de Workers y recuperación gráfica sin permisos inseguros
   ni resurrección de generaciones.
