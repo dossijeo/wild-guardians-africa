@@ -1,6 +1,35 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createSimulationAuthorityClient} from '../src/simulation/simulation-authority-client.js';import {createMainSnapshotEncoder} from '../src/simulation/main-thread-snapshot-transport.js';
 import {createWorkerGameRuntime} from '../src/simulation/worker-game-runtime.js';
+import {createAuthorityDispatchFence} from '../src/simulation/authority-dispatch-fence.js';
 function fixture(capacity=2,options={}){const sent=[],worker={postMessage:m=>sent.push(m),terminate(){this.terminated=true;}},client=createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session:'s',capacity,...options,workerFactory:()=>worker});return {client,worker,sent,receive:data=>worker.onmessage({data})};}
+
+test('a concurrent resource attachment or native producer invalidates a settled command ticket',async()=>{
+ const dispatchFence=createAuthorityDispatchFence(),f=fixture(4,{dispatchFence});
+ const authority=createAuthorityDispatchFence(f.sent[0].dispatchFence);
+ f.receive({kind:'ready',session:'s'});await f.client.ready;
+ const step=()=>f.client.submit({kind:'advance',seconds:.05,nightFastForward:true});
+ const result=sequence=>f.receive({kind:'result',session:'s',sequence,authorityRecovery:{base:1}});
+ try{
+  const first=step();
+  const attachment=f.client.attachNativeResourcePreparation({postMessage(){},close(){}});
+  result(1);
+  const firstTicket=(await first.result).hostedDispatchTicket;
+  assert.equal(f.client.mutationIdle(),false);
+  assert.equal(dispatchFence.confirm(firstTicket),false);
+  f.receive({kind:'nativeResourcePreparationAttached',session:'s',version:1});await attachment;
+  const second=step();authority.admit();result(2);
+  assert.equal(dispatchFence.confirm((await second.result).hostedDispatchTicket),false);
+  const third=step();result(3);
+  const ticket=(await third.result).hostedDispatchTicket;
+  assert.equal(f.client.mutationIdle(),true);
+  assert(dispatchFence.confirm(ticket));
+  assert(dispatchFence.seal(ticket));
+  assert.throws(()=>authority.admit(),/sealed/);
+  const denied=step();
+  await assert.rejects(denied.result,/sealed/);
+  assert.equal(f.sent.filter(row=>row.kind==='command').length,3);
+ }finally{f.client.dispose();}
+});
 
 test('resource attachment bypasses the in-flight command without reserving a game sequence',async()=>{
  const f=fixture(4);f.receive({kind:'ready',session:'s'});await f.client.ready;

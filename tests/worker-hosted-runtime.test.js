@@ -6,6 +6,7 @@ import {createWorkerHostedRuntime} from '../src/simulation/worker-hosted-runtime
 import {resolvePresentationRecoveryOptions} from '../src/simulation/presentation-recovery-options.js';
 import {openVisualStream} from '../src/simulation/visual-publication-stream.js';
 import {createPresentationRecoveryJournal} from '../src/simulation/presentation-recovery-journal.js';
+import {createAuthorityDispatchFence} from '../src/simulation/authority-dispatch-fence.js';
 
 for(const kind of ['snapshot','pause'])test(`hosted ${kind} checkpoint replies keep the restore snapshot out of the confirmed receiver`,async()=>{
  const messages=[],received=[],worker={postMessage:message=>messages.push(message),terminate(){}};
@@ -80,6 +81,41 @@ for(const boundary of ['same-source','foreign-source','missing-receipt'])test(`p
    {...checkpoint,sequence:2,elapsed:10,saveAvailable:true}:null);
   assert(received.every(p=>p.authorityRecovery===undefined&&p.snapshot==='live'));
  }finally{runtime.dispose();}
+});
+
+for(const boundary of ['settled','new-admission','unconfirmed','without-isolation'])test(`Hosted loss uses only the ${boundary} dispatch cut`,async()=>{
+ const previous=Object.getOwnPropertyDescriptor(globalThis,'crossOriginIsolated');
+ Object.defineProperty(globalThis,'crossOriginIsolated',{value:boundary!=='without-isolation',configurable:true});
+ try{
+  const sent=[],worker={postMessage(message){sent.push(message);},terminate(){}};
+  let sequence=0;
+  const receiver={accept(publication){sequence=publication.sequence;return {accepted:true};},
+   acceptUnchanged(){throw Error('Unexpected unchanged publication');},status:()=>({sequence,lastElapsed:10})};
+  const runtime=createWorkerHostedRuntime({confirmedReceiver:receiver,session:'s',
+   clientOptions:{nativeAuthorityCheckpoints:true},workerFactory:()=>worker});
+  const send=data=>worker.onmessage({data:{session:'s',...data}});
+  try{
+   const started=runtime.start();
+   const buffer=sent[0].dispatchFence;
+   assert.equal(buffer!==undefined,boundary!=='without-isolation');
+   const fence=buffer?createAuthorityDispatchFence(buffer):null;
+   const ticket=fence?.admit();
+   const live={elapsed:10,pauses:['menu'],snapshot:'live',events:[]};
+   send({kind:'publication',publication:{...live,sequence:1}});
+   send({kind:'started',sequence:1,status:{}});await started;
+   const checkpoint={snapshot:'restorable',nativeAuthorityCheckpoint:{version:3},raidWaitBindings:[]};
+   send({kind:'publication',publication:{...live,sequence:2,authorityRecovery:{base:2,checkpoint,ticket}}});
+   if(fence&&boundary!=='unconfirmed')assert(fence.confirm(ticket));
+   if(boundary==='new-admission')assert.notEqual(fence.admit(),ticket);
+   worker.onerror({message:'Hosted disappeared'});
+   assert.deepEqual(runtime.takeAuthorityRecoveryCheckpoint(),boundary==='settled'?
+    {...checkpoint,sequence:2,elapsed:10,saveAvailable:true}:null);
+   if(boundary==='settled')assert.throws(()=>fence.admit(),/sealed/);
+  }finally{runtime.dispose();}
+ }finally{
+  if(previous)Object.defineProperty(globalThis,'crossOriginIsolated',previous);
+  else delete globalThis.crossOriginIsolated;
+ }
 });
 
 test('the host forwards the independent resource attachment without publishing state',async()=>{
