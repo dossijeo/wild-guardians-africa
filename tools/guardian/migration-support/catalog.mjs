@@ -41,8 +41,8 @@ export const scenarios = {
   invalidation: {description:'Cancelación/preparación tardía y cambios durante drenaje en la admisión compartida.', tests:['native-admission-vertical','native-route-control','native-task-action-binding'], pending:['Invalidación en todas las fases de la vertical completa']},
   preparation: {description:'Dibujo durante un bloqueo síncrono y adquisición posterior. Incluye la regresión de Carry16 con portón.',
     tests:['native-resource-preparation-channel','native-task-action-graphics','native-task-start-traffic'], browser:first, env:{QA_NATIVE_ACTION:'true'},
-    evidence:'docs/guardian/performance/native-desert-gate-egress-carry-stall-20261201.json',
-    pending:['Repetir el bloqueo con el reloj de producto y el perfil activo por defecto']},
+    evidence:'docs/guardian/performance/native-desert-gate-egress-live-harvest-20261201.json',
+    pending:['Repetir el bloqueo tras activar el perfil nativo por defecto en partidas nuevas']},
   recovery: {description:'Canal silencioso, relevo y device loss en harness existente; progreso semántico en Game.', tests:['native-task-action-game-execution','native-intent-control-cohort'], browser:'tools/guardian/audit_native_control_lifecycle.mjs', env:{}, pending:['Save/restore y recuperación a lo largo del ciclo Harvest completo; consultar cambios de Sol en restauración']},
 };
 export const testPath = name => `tests/${name}.test.js`;

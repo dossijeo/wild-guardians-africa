@@ -509,24 +509,37 @@ test('one Harvest survives public reloads from an occupied gate, Task14, Action1
    assert(next,'The public save did not reach '+admission);
    disk=next;
   }finally{await cold.close();}
-  if(kind==='task-start'){
+  if(kind==='task-start')for(const retime of [false,true]){
    const acquired=new Map();
+   let preparedTask,release;
+   const retained=new Promise(resolve=>release=resolve);
    const reloaded=await nativeProductionAuthority(disk,{...savedNativeAuthorityOptions(serialize(disk)),
+    onReady(record){if(retime&&record.kind==='task-start'){preparedTask=record;return retained;}},
     onCommit(record,receipt){acquired.set(record.kind,receipt);}});
    try{
+    if(retime){
+     await untilProduction(reloaded,()=>preparedTask);
+     assert.equal(preparedTask.resources.worldBoundary.effectiveTime,disk.elapsed);
+     reloaded.advance(.05);
+     reloaded.advance(.05);
+     assert(!preparedTask.committed);
+     release();
+    }
     await untilProduction(reloaded,()=>acquired.has('task-start')&&acquired.has('idle-stroll'));
     const restored=reloaded.snapshot();
-    assert.equal(restored.elapsed,disk.elapsed);
+    assert(Math.abs(restored.elapsed-disk.elapsed-(retime ? .2 : 0))<1e-9);
     for(let i=0;i<disk.workers.length;i++)for(const key of ['id','x','z','heading','walkPhase','carryPhase','runPhase'])
      assert.equal(restored.workers[i][key],disk.workers[i][key],`Cold worker ${i} must preserve ${key}`);
     const start=acquired.get('task-start').nativeTaskStartBinding,stroll=acquired.get('idle-stroll').nativeIdleStrollBinding;
     assert.equal(start.reference.restoredOriginYaw,disk.workers[0].heading);
+    assert.equal(start.preparedReference.worldBoundary.effectiveTime,disk.elapsed);
+    assert.equal(start.reference.worldBoundary.effectiveTime,restored.elapsed);
     assert.equal(stroll.reference.sourceRequest.pose.yaw,disk.workers[1].heading);
     const forged=structuredClone(start);
     forged.preparedReference.restoredOriginYaw+=.125;
     assert.throws(()=>copyNativeTaskStartAttestation(forged),/assignment attestation/);
     assert.deepEqual(reloaded.faults,[]);
-   }finally{await reloaded.close();}
+   }finally{release();await reloaded.close();}
   }
  }
  const [carrier]=disk.workers,crate=disk.crates.find(row=>row.id===carrier.crateId);

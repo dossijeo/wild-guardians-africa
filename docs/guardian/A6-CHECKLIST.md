@@ -2248,6 +2248,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   luego con dos entregas del mismo trabajador contratado. La pasada física
   usa el perfil DEV y el reloj Hosted controlado desde la recarga de Task14.
   [Recibo del bloqueo y la entrega](performance/native-desert-gate-egress-carry-stall-20261201.json).
+
+  La misma partida se abrió desde Continuar en NVIDIA con el reloj normal
+  de Hosted y el HUD compacto. El perfil nativo salió del checkpoint de
+  IndexedDB. Task14 solicitó a 14,50 s, adquirió a 14,75 s y presentó edad
+  cero con la orientación guardada. El control de CPU también conserva
+  la pose y las fases de ambos trabajadores al retimar READY 0,20 s.
+  Con otro bloqueo de 550,05 ms, Draw presentó 16 veces el paquete de
+  Harvest. La pausa del menú fijó los dos cuerpos y el portón a 29,75 s.
+  El compañero cambió de WATCH a REST en ese mismo instante. Al reanudar,
+  Carry16 mantuvo cuerpo, caja y ticket. La autoridad abonó 14 monedas una
+  sola vez y Draw drenó. Quedan la activación en partidas nuevas, el cambio
+  de velocidad en esta historia y la aceptación de cadencia.
+  [Recibo desde Continuar y pausa](performance/native-desert-gate-egress-live-harvest-20261201.json).
 - [ ] **A6-10 — Costes estructurales.** Medir separadamente planificación,
   validación, contactos, preparación, dibujo CPU y GPU, comparando locomoción sin
   eventos con cambios estructurales. Los contadores nativos son evidencia
