@@ -1,4 +1,4 @@
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeAnimalEndpointPose,matchesNativeOrdinaryRefuge,matchesNativeWorkerEndpointPose,MAX_RECOVERED_WORKERS,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeAnimalEndpointPose,matchesNativeOrdinaryRefuge,matchesNativeWorkerEndpointPose,MAX_RECOVERED_WORKERS,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {recoveredWallRepairs} from '../world/restored-wall-repair-reference.js';
 import {nativeTaskActionActor} from '../world/native-task-action-presentation.js';
 import {nativeTaskActionRecoverySampleMatches} from '../world/native-task-action-attestation.js';
@@ -105,6 +105,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
                 matchesNativeWorkerEndpointPose(execution,resources.presentation)||profile.kind===26&&(grouped?
               q.cropWave!==undefined&&recoveredCropWaveEndpoint(binding,execution.executedThrough)||
                 centerRuinApproachEndpoint(q.ruin,cut,binding,execution.executedThrough,q.pendingRuin)||
+                nativeRefugeApproachEndpoint(cut,binding,execution.executedThrough,q.refuge)||
                 nativeRaidFlightApproachEndpoint(cut,binding,execution.executedThrough,flightHome):
               nativeAnimalApproachEndpoint(resources.worldBoundary,binding,execution.executedThrough))&&
               matchesNativeAnimalEndpointPose(execution,resources.presentation));

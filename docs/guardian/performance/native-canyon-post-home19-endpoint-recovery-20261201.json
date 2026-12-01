@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "4d75049850af731b8f1fc384e1714948530a8378",
+  "preRaidCheckpointSha256": "a527f21842517d60e15ccd45c96d6b814c8c7d5fd87ae0b2c6dbbec44ebad6ad",
+  "deterministic": {
+    "test": "tests/native-canyon-moving-home-crop.test.js",
+    "biome": "gran-canon",
+    "seed": "712",
+    "clock": 379.19999999996946,
+    "homeTicket": 8,
+    "animalBodyId": 2,
+    "routeTicket": 6,
+    "routeEnd": 378.9571454988724,
+    "oldPreparedStrikeTicket": 9,
+    "baselineError": "Native intent production failed: Native resource preparer closed",
+    "checks": [
+      "El consumidor anterior drena y todos los callbacks se liquidan tras cancelar el READY retenido.",
+      "El fence del sustituto exige el mismo corredor, su muestra final y la comprobación de ausencia de Home19.",
+      "El guardado público representa el corredor terminado por su extremo y mantiene la reserva del cultivo.",
+      "Reanudar prepara un ticket nuevo sobre el mismo cuerpo y completa un golpe a plant-3, otro a structure-2 y RaidEnded, con 580 HP en el centro."
+    ]
+  },
+  "physical": {
+    "entry": "Continuar desde el guardado público anterior a la incursión",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "trace": {
+      "file": "native-canyon-post-home19-endpoint-loss-v5-20261201-extended.json",
+      "sha256": "4a570b7e435ba9d3c4cd9b1f6a8b7e259dfa656ecd7af51a8773ed03a86dc674"
+    },
+    "route": {"actorId": 15, "bodyId": 2, "ticket": 6, "startedAt": 378.351816188874, "endTime": 378.90896168777624},
+    "home": {"actorId": 8, "retiredBodyId": 1, "ticket": 8, "retiredSequence": 8, "at": 379.2518161888732, "frame": 68},
+    "abandonedStrike": {"ticket": 9, "committed": false},
+    "replacement": {
+      "holdId": 105,
+      "publicationFloor": 347,
+      "frame": 1,
+      "clock": 380.7018161888719,
+      "worldTicket": 8,
+      "terminalAge": 0.5571473836898804,
+      "homeClockBindings": 0,
+      "submittedBeforeActivation": true,
+      "oldConsumerDrained": true,
+      "callbacksSettled": true
+    },
+    "strike": {"preparedTicket": 10, "goTicket": 11, "bodyId": 2, "attackId": "attack-24"},
+    "hits": [
+      {"attackId": "attack-24", "targetId": "plant-3", "simulationTime": 385.35181618886764},
+      {"attackId": "attack-29", "targetId": "structure-2", "simulationTime": 402.3518161888522}
+    ],
+    "centerHp": 580,
+    "cropIdsRemaining": ["plant-5"],
+    "absenceFrame": 199,
+    "consumersDrained": 2
+  },
+  "scope": [
+    "El arnés espera antes de despachar Route26 y marca un corte con pasos FIFO a 378,3518 s. Tras presentarla vuelve al reloj ordinario. Retiene el primer READY de Strike27 solo en el preparador original y destruye ese dispositivo después de que Home19 se dibuje.",
+    "La edad terminal incluye el margen acotado del decodificador GPU. El control compara el valor Float32 exacto que lleva el programa a su última fila.",
+    "Esta captura cubre la reconstrucción y los efectos del juego. La selección por píxel y la cadencia quedan fuera de su alcance."
+  ]
+}

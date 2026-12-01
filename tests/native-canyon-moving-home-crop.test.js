@@ -6,7 +6,7 @@ import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-ch
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {sameNativeHomeArrivalAttestation} from '../src/world/native-home-arrival.js';
-import {matchesNativeRefugeRecovery,nativeRaidFlightApproachEndpoint} from '../src/world/native-worker-route-recovery.js';
+import {matchesNativeRefugeRecovery,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint} from '../src/world/native-worker-route-recovery.js';
 import {canyonOpening} from './helpers/native-canyon-opening.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
@@ -160,6 +160,7 @@ test('Canyon admits the selected live crop while the paid worker flees from an a
  }finally{await atCrop.close();}
 
  await recoverStrikeAfterHomeArrival(prebirth,[saved.plants[0].id,center.id]);
+ await recoverEndpointAfterHomeArrival(prebirth,[saved.plants[0].id,center.id]);
 });
 
 async function finishCropRaid(game,targets){
@@ -174,11 +175,14 @@ async function finishCropRaid(game,targets){
  assert.deepEqual(game.faults,[]);
 }
 
-async function recoverCropEndpoint(game,heldStrike){
+async function recoverCropEndpoint(game,heldStrike,shelteredTargets=null){
+ const sheltered=shelteredTargets!==null;
  await game.present();
  const before=game.snapshot(),animal=before.raid.animals[0],at=before.elapsed;
  const old=bindings(game.host.inspect().nativeRouteFrame);
- assert(old.home&&old.animal?.nativeAnimalCrop.kind===26&&at>old.animal.nativeAnimalCrop.endTime);
+ assert.equal(!!old.home,!sheltered);
+ assert(old.animal?.nativeAnimalCrop.kind===26&&at>old.animal.nativeAnimalCrop.endTime);
+ if(sheltered)assert.equal(before.workers[0].status,'home');
  assert.equal(animal.status,'walking');
  assert.equal(animal.attackId,null);
  assert.equal(before.raid.reservations[animal.reservation],animal.id);
@@ -192,24 +196,37 @@ async function recoverCropEndpoint(game,heldStrike){
  assert.equal(game.authority.nativeIntentProductionStatus().last.status,'cancelled');
  assert((await game.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:30})).callbacksSettled);
  const route=await game.authority.terminalWorkerRoute();
- assert.deepEqual(route.members.map(row=>row.kind),[18,26]);
+ assert.deepEqual(route.members.map(row=>row.kind),sheltered?[26]:[18,26]);
+ assert.equal(!!route.refuge,sheltered);
  const ports=new MessageChannel();
  const replacement=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeAnimalCropVersion:1}},
   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
  let attached=false;
  try{
   const {recoveredWorkerRoute:source}=await game.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
-  const [home,crop]=source.members;
+  const crop=source.members.at(-1),home=sheltered?null:source.members[0];
   assert.deepEqual([crop.execution.x,crop.execution.z,crop.execution.yaw,crop.execution.phase],animalPose(animal));
   assert.equal(crop.execution.arrived,true);
   assert.equal(crop.execution.executedThrough,at);
-  const homeRef=home.resources.nativeHomeRouteBinding.reference,cropRef=crop.resources.nativeAnimalCropRouteBinding.reference;
-  assert.equal(nativeRaidFlightApproachEndpoint(source.worldBoundary,crop.execution.binding,at,home.execution.binding),true);
-  assert.equal(nativeRaidFlightApproachEndpoint(source.worldBoundary,crop.execution.binding,homeRef.endTime,home.execution.binding),false);
-  assert.equal(nativeRaidFlightApproachEndpoint(source.worldBoundary,crop.execution.binding,at),false);
+  const homeRef=home?.resources.nativeHomeRouteBinding.reference,cropRef=crop.resources.nativeAnimalCropRouteBinding.reference;
+  if(sheltered){
+   const {worldBoundary,refuge}=source,proof=crop.execution.binding;
+   assert(worldBoundary.ticket>cropRef.worldBoundary.ticket);
+   assert.deepEqual(worldBoundary,refuge.reference.worldBoundary);
+   assert.notEqual(cropRef.bodyId,refuge.reference.bodyId);
+   assert.equal(nativeRefugeApproachEndpoint(worldBoundary,proof,at,refuge),true);
+   assert.equal(nativeRefugeApproachEndpoint(worldBoundary,proof,at),false);
+   assert.equal(nativeRefugeApproachEndpoint(worldBoundary,proof,cropRef.worldBoundary.effectiveTime,refuge),false);
+   assert.equal(nativeRefugeApproachEndpoint({...worldBoundary,ticket:worldBoundary.ticket+1},proof,at,refuge),false);
+  }else{
+   assert.equal(nativeRaidFlightApproachEndpoint(source.worldBoundary,crop.execution.binding,at,home.execution.binding),true);
+   assert.equal(nativeRaidFlightApproachEndpoint(source.worldBoundary,crop.execution.binding,homeRef.endTime,home.execution.binding),false);
+   assert.equal(nativeRaidFlightApproachEndpoint(source.worldBoundary,crop.execution.binding,at),false);
+  }
   const buffer=replacement.client.device.createBuffer({size:16,usage:72});
   const cropGroup=replacement.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
-  for(const [binding,ref,resource] of [['nativeHome',homeRef,replacement.buffer],['nativeAnimalCrop',cropRef,buffer]]){
+  const clocks=[...(homeRef?[['nativeHome',homeRef,replacement.buffer]]:[]),['nativeAnimalCrop',cropRef,buffer]];
+  for(const [binding,ref,resource] of clocks){
    const epoch=ref.worldBoundary.effectiveTime;
    replacement.client.registerClockBinding(resource,{byteOffset:0,semantic:'relative',epoch,
     resourceEnd:nativeClockResourceEnd(epoch,ref.endTime),[binding]:ref});
@@ -217,12 +234,17 @@ async function recoverCropEndpoint(game,heldStrike){
   await assert.rejects(game.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
   assert.equal(game.snapshot().elapsed,at);
   const presented=replacement.frame(0,{nativeWorldBoundary:source.worldBoundary,
-   clock:{version:1,epoch:1,elapsed:at,safeUntil:at,anchorAbsoluteMs:0,paused:true,segments:[]}},[replacement.group,cropGroup]);
+   clock:{...game.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},homeRef?[replacement.group,cropGroup]:[cropGroup]);
   await flush();await replacement.host.idle();replacement.host.present();await presented;
   const witness=await game.authority.checkHeldDraw(30,hold,route);
   const start=cropRef.worldBoundary.effectiveTime;
-  assert.deepEqual(witness.members.map(row=>row.relativeTime),[floorFloat32(at-homeRef.worldBoundary.effectiveTime),
+  assert.deepEqual(witness.members.map(row=>row.relativeTime),[...(homeRef?[floorFloat32(at-homeRef.worldBoundary.effectiveTime)]:[]),
    floorFloat32(nativeClockResourceEnd(start,cropRef.endTime)-start)]);
+  if(sheltered){
+   assert(sameNativeHomeArrivalAttestation(witness.refuge,source.refuge));
+   assert.deepEqual(witness.worldBoundary,source.worldBoundary);
+   assert(!bindings(replacement.host.inspect().nativeRouteFrame).home);
+  }
   await game.attachRecoveredResources(replacement,{cropGroups:[{ref:cropRef,group:cropGroup}]});attached=true;
   assert(game.authority.resumeNativeIntentProduction(hold));
   await untilProduction(game,()=>game.records.some(record=>record.kind==='animal-crop-strike'&&record.committed));
@@ -235,8 +257,44 @@ async function recoverCropEndpoint(game,heldStrike){
   assert.deepEqual([next.x,next.z,next.motionPhase],[animal.x,animal.z,animal.motionPhase]);
   assert.equal(next.hitsRemaining,animal.hitsRemaining);
   assert.deepEqual(game.faults,[]);
+  if(sheltered){
+   await finishCropRaid(game,shelteredTargets);
+   assert.equal(game.snapshot().workers[0].status,'home');
+   assert.equal(game.snapshot().structures[0].hp,580);
+  }
   return saved.state;
  }finally{if(!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
+}
+
+async function recoverEndpointAfterHomeArrival(prebirth,targets){
+ let flight,releaseRoute,heldRoute,heldStrike;
+ const game=await nativeProductionAuthority(prebirth,{...savedNativeAuthorityOptions(serialize(prebirth)),onCommit(record,data){
+  if(record.kind==='home-route'&&data.nativeHomeRouteBinding.reference.sourceRequest?.raidSpawnSequence)
+   flight=data.nativeHomeRouteBinding.reference;
+ },onReady(record,{signal}){
+  if(record.resources.reference?.purpose)return;
+  if(record.kind==='animal-crop-route'&&!heldRoute){
+   heldRoute=record;
+   return new Promise(resolve=>releaseRoute=resolve);
+  }
+  if(record.kind==='animal-crop-strike'&&!heldStrike){
+   heldStrike=record;
+   return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Draw lost','AbortError')),{once:true}));
+  }
+ }});
+ try{
+  let arrival;
+  for(let i=0;i<240&&!(arrival&&heldStrike);i++){
+   await game.present();
+   const reply=await game.command({kind:'advance',steps:2,seconds:.05,nightFastForward:false});
+   for(const chunk of reply.residency?.missing??[])await game.command({kind:'addChunk',key:chunk});
+   if(releaseRoute&&flight&&reply.elapsed>=flight.endTime-.46){releaseRoute();releaseRoute=null;}
+   arrival=game.records.find(record=>record.kind==='home-arrival'&&record.committed);
+  }
+  assert(arrival&&heldRoute?.committed&&heldStrike);
+  await game.present();await arrival.packet.presented;
+  await recoverCropEndpoint(game,heldStrike,targets);
+ }finally{releaseRoute?.();await game.close();}
 }
 
 async function recoverStrikeAfterHomeArrival(prebirth,targets){

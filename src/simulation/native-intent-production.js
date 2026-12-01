@@ -267,6 +267,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   if(pending?.mode===5&&actorId==='animal-'+pending.actor)return pending.requestSequence;
   const execution=planner.nativeCenterRuinRouteRecovery?.()?.execution??
     planner.nativeRaidFlightRecoveryExecutions?.()?.[1]??
+    planner.nativeRefugeCropRecovery?.(26)?.execution??
     planner.nativeAnimalCropRouteExecution?.(actorId,{allowArrivedApproach:true});
   return execution?.arrived&&actorId==='animal-'+execution.actorId?execution.binding.reference.requestSequence:null;
  }

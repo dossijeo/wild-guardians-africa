@@ -69,6 +69,16 @@ export function nativeRaidFlightApproachEndpoint(world,binding,at,home){
    nativeRecoveryCovers(world,peer.worldBoundary)&&!sameNativeWorldBoundary(world,peer.worldBoundary);
 }
 
+export function nativeRefugeApproachEndpoint(world,binding,at,refuge){
+ const ref=binding?.reference,departure=refuge?.reference?.sourceHome;
+ if(!departure||!nativeAnimalApproachEndpoint(ref?.worldBoundary,binding,at)||
+    !(at>=world?.effectiveTime)||!matchesNativeRefugeRecovery(world,refuge,binding))return false;
+ return sameNativeWorldBoundary(world,ref.worldBoundary)||
+   departure.assignmentSequence<binding.assignmentSequence&&
+   nativeRecoveryCovers(ref.worldBoundary,departure.reference.worldBoundary)&&
+   (ref.purpose==='center'||departure.reference.sourceRequest.requestSequence<ref.requestSequence);
+}
+
 const animalEndpointPose=['x','z','phase','yaw'].map(field=>[field,NATIVE_ROUTE_PRESENTATION_FIELDS.indexOf(field)-NATIVE_ROUTE_PRESENTATION_WIDTH]);
 export function matchesNativeAnimalEndpointPose(execution,presentation){
  return animalEndpointPose.every(([field,offset])=>execution[field]===presentation.rows.at(offset));

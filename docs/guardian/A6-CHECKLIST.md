@@ -2231,6 +2231,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   El control determinista recarga además el guardado público de ese punto
   y conserva la pose y el tiempo restante del golpe.
   [Recibo y alcance](performance/native-canyon-post-home19-strike-recovery-20261201.json).
+  Cuando Home19 ya retiró a la trabajadora pero el golpe sigue pendiente,
+  el sustituto conserva el extremo de Route26 sobre el mismo cuerpo. El
+  control determinista exige la prueba de Home19 y la muestra terminal
+  antes de reanudar, cancela el READY de Strike27 del Draw anterior y
+  adquiere el reemplazo con otro ticket. Se confirman un golpe al cultivo
+  y otro al centro. En NVIDIA, el cuadro 1 conservó la muestra final a
+  t380,7018 sin reloj de la trabajadora. El ticket pendiente 9 se descartó.
+  El 10 preparó Strike27 y el 11 lo adquirió. El cuadro 199 confirmó la
+  ausencia final y ambos consumidores drenaron.
+  [Recibo y alcance](performance/native-canyon-post-home19-endpoint-recovery-20261201.json).
   Tres trabajadores contratados en Sabana recuperan sus ciclos Idle21 en el
   primer cuadro del sustituto. NVIDIA confirmó los tres relojes, el picking
   previo a la reanudación, el saldo y el drenaje. El control de CPU exige además

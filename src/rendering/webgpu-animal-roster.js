@@ -7,7 +7,7 @@ import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transf
 import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,nativeWaveRetreatStop,raidStrikeClips} from '../simulation/raids.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
 import {centerRuinStrikeCompletions,verifiesCenter} from '../world/native-center-ruin-source.js';
-import {centerRuinApproachEndpoint,matchesNativeAnimalEndpointPose,nativeAnimalApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,matchesNativeAnimalEndpointPose,nativeAnimalApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint} from '../world/native-worker-route-recovery.js';
 import {createBakedWalkRetry} from './baked-walk-retry.js';
 import {admitRosterActor,disposePendingRosterActor,releaseRosterActor,releaseRosterMotion} from './webgpu-roster-admission.js';
 import {bindWebGpuActorMotion} from './webgpu-actor-motion-binding.js';
@@ -295,6 +295,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   const endpoint=execution?.arrived===true&&(source.recoveryCut?
     source.cropWaveId&&recoveredCropWaveEndpoint(proof,execution.executedThrough)||
       centerRuinApproachEndpoint(source.ruin,source.recoveryCut,proof,execution.executedThrough,source.pendingRuin)||
+      nativeRefugeApproachEndpoint(source.recoveryCut,proof,execution.executedThrough,source.refuge)||
       nativeRaidFlightApproachEndpoint(source.recoveryCut,proof,execution.executedThrough,source.flightHome):
     nativeAnimalApproachEndpoint(resources.worldBoundary,proof,execution.executedThrough))&&
     matchesNativeAnimalEndpointPose(execution,resources.presentation);
