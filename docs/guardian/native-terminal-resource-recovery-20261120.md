@@ -322,7 +322,15 @@ Con la pared adquirida y Action15 terminada, el corte pertenece a la adición ki
 
 En Edge con NVIDIA Turing, los cortes de 17,35, 17,45 y 17,60 s presentaron al mismo trabajador y la pared a los 0,10, 0,20 y 0,30 s de su animación, respectivamente. El picking seleccionó a `worker-900011` antes de reanudar. Si el siguiente Idle estaba pendiente, se canceló y readmitió con un ticket nuevo. En las tres pasadas se mantuvieron el mismo obstáculo y un único cobro de 10 monedas, y Draw drenó. Pasaron 321 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. [Recibo](performance/native-desert-sole-wall-repair-recovery-20261201.json).
 
-A6-07 sigue abierto. Con dos reparaciones pagadas cuyas curvas coinciden en el tiempo, el control de CPU aún puede acreditar un cuadro con solo la última pared. En ese corte se conservan ambos reparadores y ambas adiciones nativas. Un prototipo de CPU ya exige los relojes de las dos paredes antes y después del primer fence, con sus respectivas edades de 0,06 y 0,02 s.
+## Reemplazo con dos paredes reparadas a la vez
+
+La autoridad conserva cada adición adquirida por su entidad, su obstáculo y su ticket. El reemplazo valida el conjunto en el orden de adquisición y presenta el reloj de cada pared que siga animándose. Los dos órdenes de retirada rechazan omitir cualquiera de las paredes antes del primer envío y en el segundo fence. También se rechazan duplicados, tickets desordenados y pruebas con otro instante. Cuando termina la primera curva, se mantiene su obstáculo y el cuadro solo necesita el reloj de la segunda.
+
+En Edge con NVIDIA Turing, ambas adiciones quedaron adquiridas a 15,75 s con los tickets 20 y 24. El cuadro 1 del sustituto presentó ambos relojes a edad cero y los cuerpos 1 y 2 de los reparadores. Picking seleccionó a los dos antes de reanudar. Se conservaron los obstáculos 115 y 116, el saldo de 99.980 y los dos cobros de 10 monedas. Game avanzó hasta 16,20 s y Draw drenó. CPU comprobó también dos orígenes distintos, con edades de 0,06 y 0,02 s. [Recibo](performance/native-desert-overlapping-wall-recovery-20261201.json).
+
+Se verificaron 324 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. De ellas, 323 pasaron en la selección inicial. El control de los dos motores Home18 pasó al repetirlo con la dependencia compartida que requiere su arnés de Surface.
+
+A6-07 sigue abierto. Si uno de los reparadores ya adquirió Idle22 mientras las dos curvas siguen activas, la retirada del preparador falla en el control de CPU. Un prototipo conserva la prueba de la acción original, presenta ambas paredes y el corredor Idle22, y vuelve a avanzar con los mismos cobros. Falta integrar ese corte y validarlo en la aplicación.
 
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 

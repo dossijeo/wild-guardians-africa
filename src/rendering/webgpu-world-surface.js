@@ -7,7 +7,7 @@ import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatche
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
-import {copyRecoveredWallRepair,recoveredWallRepairProjectionMatches} from '../world/restored-wall-repair-reference.js';
+import {copyRecoveredWallRepairSet,recoveredWallRepairProjectionMatches,recoveredWallRepairs} from '../world/restored-wall-repair-reference.js';
 import {spatialStructureBarriers} from '../world/wild-engine/spatial-wall-bridge.js';
 import {gateScale,nativeGateModelId} from '../world/gate-passages.js';
 import {terrainStopProposalProtocol,terrainStopWireProtocol,hasOtherTerrainStopField} from '../simulation/terrain-stop-reservation.js';
@@ -955,7 +955,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       return {resources,execution,profile,crop,ref,actorId:(crop?'animal-':'worker-')+execution.actorId};
     });
     const replayed=preparedNativeWorldBoundary,boundary=grouped?source.worldBoundary:members[0].ref.worldBoundary;
-    const repairedWall=source.repairedWall===undefined?null:copyRecoveredWallRepair(source.repairedWall,boundary);
+    const repairedWall=source.repairedWall===undefined?null:copyRecoveredWallRepairSet(source.repairedWall,boundary);
+    const wallRepairs=recoveredWallRepairs(repairedWall);
     const flightHome=members.length===2&&members[0].profile.kind===18?members[0].execution.binding:null;
     const unacquiredFlight=source.pendingFlight===undefined?null:copyPendingFlightRecovery(source.pendingFlight);
     if(unacquiredFlight&&(!grouped||members.length||!sameNativeWorldBoundary(boundary,unacquiredFlight.worldBoundary??null)))
@@ -1134,7 +1135,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const recoveredStoppedGates=[];
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
       stream.status().sequence===sequence&&state.elapsed===at&&refugeCurrent()&&ruinCurrent()&&motorsCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&pendingWorkersCurrent()&&guardianCurrent()&&waveCurrent()&&
-      (!repairedWall||at===repairedWall.at&&recoveredWallRepairProjectionMatches(state.structures.find(item=>item.id===repairedWall.reference.entityId),repairedWall))&&
+      wallRepairs.every(row=>at===row.at&&recoveredWallRepairProjectionMatches(state.structures.find(item=>item.id===row.reference.entityId),row))&&
       replayMatches&&recoveredStoppedGates.every(current=>current())&&sameNativeWorldBoundary(preparedNativeWorldBoundary,replayed)&&
       sameNativeWorldBoundary(remoteGpu.requiredNativeWorldBoundary(),boundary);
     if(!Number.isSafeInteger(recoveryHold)||recoveryHold<1||!remoteGpu||
@@ -1143,8 +1144,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     terrainSupport??=createConfirmedTerrainSupport({residency,biome:state.biome});
     nativeRoutePreparations++;
     try{
-      if(repairedWall)await waitNativePublication(sequence,ownerSignal??new AbortController().signal,
-        ()=>settlements.recoveredWallRepairReady(repairedWall));
+      if(wallRepairs.length)await waitNativePublication(sequence,ownerSignal??new AbortController().signal,
+        ()=>wallRepairs.every(row=>settlements.recoveredWallRepairReady(row)));
       if(encounter)await waitNativePublication(sequence,ownerSignal??new AbortController().signal,fallCurrent);
       if(guardianFall){
         const signal=ownerSignal??new AbortController().signal;

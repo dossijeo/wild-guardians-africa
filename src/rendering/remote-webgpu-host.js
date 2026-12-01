@@ -7,7 +7,7 @@ import {recoveredGuardianPoseUniforms,submittedGuardianPose,submittedRecoveryPos
 import {sameGuardianPendingRequest,sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
 import {copyAnimalCropClock} from './remote-clock-bindings.js';
-import {copyRestoredWallRepairClock,recoveredWallRepairDeclaration,recoveredWallRepairSampleMatches,restoredWallRepairKey} from '../world/restored-wall-repair-reference.js';
+import {copyRestoredWallRepairClock,recoveredWallRepairDeclaration,recoveredWallRepairs,recoveredWallRepairSampleMatches,restoredWallRepairKey} from '../world/restored-wall-repair-reference.js';
 import {WALL_REPAIR_DURATION} from '../simulation/structure-presentation.js';
 import {copyNativeBarrierClock} from './remote-clock-bindings.js';
 import {copyNativeBarrierAdditionReference,sameNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation} from '../world/native-barrier-addition.js';
@@ -75,8 +75,11 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       opportunityId:request.opportunityId,accepted,...(reason?{reason}:{})});
   }
   let recovered=null,recoveredSubmission=null;
-  const submittedWallRepair=(frame,repair)=>repair?frame?.bindings.find(binding=>
-    binding.nativeRestoredWallRepair?.entityId===repair.reference.entityId):undefined;
+  const submittedWallRepair=(frame,repair)=>{
+    const samples=recoveredWallRepairs(repair).map(row=>frame?.bindings.find(binding=>
+      binding.nativeRestoredWallRepair?.entityId===row.reference.entityId));
+    return Array.isArray(repair)?samples:samples[0];
+  };
   function recoveryBindingMatches(binding,profile,reference){
     return binding.semantic==='relative'&&!!binding[profile.clockField]&&profile.sameReference(binding[profile.clockField],reference);
   }
@@ -1557,9 +1560,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       const missingFinishedBodies=!matchesRecoveredCropWaveFinishedBodies(packet.metadata.recoveredFinishedCropBodies,
         recoveredCropWaveFinishedBodies(recovered.cropWave));
       const stationaryWave=requiresStationaryCropWaveProof(recovered.cropWave);
-      const wallRepair=recoveredWallRepairDeclaration(recovered.repairedWall);
-      const missingWallRepair=wallRepair&&!preparedBindings.some(binding=>binding.nativeRestoredWallRepair&&
-        restoredWallRepairKey(binding.nativeRestoredWallRepair)===restoredWallRepairKey(wallRepair.reference));
+      const missingWallRepair=recoveredWallRepairs(recovered.repairedWall).map(recoveredWallRepairDeclaration).filter(Boolean).some(wall=>
+        !preparedBindings.some(binding=>binding.nativeRestoredWallRepair&&
+          restoredWallRepairKey(binding.nativeRestoredWallRepair)===restoredWallRepairKey(wall.reference)));
       if(preparing||missingFinishedBodies||!sameNativeWorldBoundary(packet.metadata.nativeWorldBoundary,nativeWorldBoundary)||
          packet.metadata.clock?.elapsed!==recovered.at||packet.metadata.clock?.safeUntil!==recovered.at||
          recovered.cropWave&&preparedBindings.some(binding=>binding.nativeClockKey&&
@@ -2732,7 +2735,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           const motorSamples=recoveredSubmission?.gateMotorSamples??recoveredSubmission?.ruinMotorSamples;
           const wallRepair=recoveredSubmission?.wallRepair;
           const recoveredAtFence=recoveredSubmission?.elapsed===message.effectiveTime&&
-            (!wallRepair||nativeRouteFrame?.clockElapsed===wallRepair.at&&
+            (!wallRepair||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&
               recoveredWallRepairSampleMatches(submittedWallRepair(nativeRouteFrame,wallRepair),wallRepair))&&
             (!motorSamples||motorSamples.every(gate=>

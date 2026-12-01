@@ -20,7 +20,7 @@ import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBi
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
 import {farmStopCutFromNative,savedRaidFlightHomeGateIds} from '../../simulation/native-raid-flight-checkpoint.js';
-import {captureRestoredWallRepairs,recoveredWallRepairDeclaration,recoveredWallRepairProjectionMatches} from '../restored-wall-repair-reference.js';
+import {captureRestoredWallRepairs,recoveredWallRepairDeclaration,recoveredWallRepairProjectionMatches,recoveredWallRepairs} from '../restored-wall-repair-reference.js';
 import {copyNativeBarrierAdditions,copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionAttestation,copyNativeBarrierAdditionResources,nativeBarrierAdditionSuccessor} from '../native-barrier-addition.js';
 import {copyNativeIdleStrollFailedRestReference} from '../native-idle-stroll-failed-rest-reference.js';
 import {copyNativeIdleStrollRequestReference,copyNativeIdleStrollDeclarationReference,sameNativeIdleStrollRequestReference} from '../native-idle-stroll-request-reference.js';
@@ -942,13 +942,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
            !members.every(({kind,proof})=>byKind[kind].some(binding=>nativeWorkerRouteRecoveryProfile(kind).sameAttestation(binding,proof))))
           throw Error('Held worker routes changed before bootstrap');
         recoveredHeldFarms=heldFarms.length;
-        if(repairedWall){
-          const id=repairedWall.reference.entityId,wall=owningState.structures.find(item=>item.id===id);
+        for(const repair of recoveredWallRepairs(repairedWall)){
+          const id=repair.reference.entityId,wall=owningState.structures.find(item=>item.id===id);
           const installed=session.wallBarrierIds(id);
-          if(owningState.elapsed!==repairedWall.at||installed.length!==1||installed[0]!==repairedWall.barrier.nativeIds[0]||
-             !recoveredWallRepairProjectionMatches(wall,repairedWall))throw Error('Acquired Repair changed before bootstrap');
-          const declaration=recoveredWallRepairDeclaration(repairedWall);
-          wallRepairs=restoredWallRepairs.filter(item=>item.reference.entityId!==id);
+          if(owningState.elapsed!==repair.at||installed.length!==1||installed[0]!==repair.barrier.nativeIds[0]||
+             !recoveredWallRepairProjectionMatches(wall,repair))throw Error('Acquired Repair changed before bootstrap');
+          const declaration=recoveredWallRepairDeclaration(repair);
+          wallRepairs=wallRepairs.filter(item=>item.reference.entityId!==id);
           if(declaration)wallRepairs.push(declaration);
         }
         for(const binding of initialBodies)recoveredInitialActors.add(binding.reference.actorId);

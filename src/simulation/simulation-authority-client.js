@@ -1,4 +1,5 @@
 import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeCenterEndpointPose,matchesNativeOrdinaryRefuge,matchesNativeWorkerEndpointPose,MAX_RECOVERED_WORKERS,nativeCenterApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {recoveredWallRepairs} from '../world/restored-wall-repair-reference.js';
 import {nativeTaskActionActor} from '../world/native-task-action-presentation.js';
 import {nativeTaskActionRecoverySampleMatches} from '../world/native-task-action-attestation.js';
 import {nativeInitialIdleRecoverySampleMatches} from '../world/native-initial-idle-body.js';
@@ -147,7 +148,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             evidence={...(refuge?{refuge}:{}),...(ruin?{ruin}:{}),...(pendingRuin?{pendingRuin}:{}),...(ruinMotors?{ruinMotors}:{}),...(gateMotion?{gateMotion}:{}),...(encounter?{encounter}:{}),...(idleCyclePhases?{idleCyclePhases}:{}),...(pendingFlight?{pendingFlight}:{}),...(pendingWorkers?{pendingWorkers}:{}),...(cropWave?{cropWave}:{}),...(repairedWall?{repairedWall}:{})};
             const at=members[0]?.execution.executedThrough??encounter?.at??pendingFlight?.at??pendingWorkers?.at??cropWave?.at??cut?.effectiveTime;
             if(cut&&at<cut.effectiveTime||pendingRuin&&at!==pendingRuin.boundary.effectiveTime||cropWave&&at!==cropWave.at||
-               gateMotion&&at!==gateMotion.worldBoundary.effectiveTime||repairedWall&&at!==repairedWall.at||
+               gateMotion&&at!==gateMotion.worldBoundary.effectiveTime||recoveredWallRepairs(repairedWall).some(row=>at!==row.at)||
                !members.every(member=>member.execution.executedThrough===at))
               throw Error('Replacement samples span different times');
           }

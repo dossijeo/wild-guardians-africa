@@ -159,7 +159,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   let publishedGameSequence=null,publishedPauses=[];
   let cropWaveSubmissionLoss=null;
   let nativeBodies=null,nativeProduction=null,nativeBirthRevision=null,nativeBirthsPending=false,gateBindings=null;
-  let repairFlightProposal=null,acquiredRuinedWallRepair=null;
+  let repairFlightProposal=null;
+  const acquiredRuinedWallRepairs=new Map();
   let liveCenterClockArmed=false;
   const ordinaryRaidFlight=nativeWorkerLifecycle&&(game.biome==='sabana'||game.biome==='desierto');
   const mixedFlight=ordinaryRaidFlight||qualifyFarmFlee&&qualifyAnimalCrop;
@@ -1663,8 +1664,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         nav.setState=next=>{if(next!==game||adopted)throw Error('Native Repair adoption owner changed');adopt();adopted=true;return original(next);};
         try{
           if(!projectNativeRuinedWallRepair(game,worker,current,nav)||!adopted)return false;
-          acquiredRuinedWallRepair={version:1,barrier:proof.nativeBarrierAdditionBinding,reference:restoredWallRepairReference(current.target),
-            actorId:worker.id,action:source.binding,taskId:current.task.id};
+          for(const [id,owner] of acquiredRuinedWallRepairs)
+            if(!recoveredWallRepairDeclaration({...owner,at:game.elapsed}))acquiredRuinedWallRepairs.delete(id);
+          acquiredRuinedWallRepairs.delete(current.target.id);
+          acquiredRuinedWallRepairs.set(current.target.id,{version:1,barrier:proof.nativeBarrierAdditionBinding,reference:restoredWallRepairReference(current.target),
+            actorId:worker.id,action:source.binding,taskId:current.task.id});
           return true;
         }finally{nav.setState=original;}
       }
@@ -2069,7 +2073,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         nativeRouteAdmission==='native-idle'?(planner.nativeInitialIdleBodyState(id)?20:21):nativeRouteAdmission==='native-idle-stroll'?22:null}))
       .sort((a,b)=>ordinaryRecoveryOrder(a.kind)-ordinaryRecoveryOrder(b.kind));
     const kinds=workers.map(({kind})=>kind);
-    const mayRecoverRepair=!refuge&&acquiredRuinedWallRepair!==null;
+    const mayRecoverRepair=!refuge&&acquiredRuinedWallRepairs.size>0;
     if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge,mayRecoverRepair))return null;
     const executions=workers.map(({id,kind})=>recoveryExecution({kind,actorId:id}));
     if(executions.some((row,i)=>!row||row.arrived&&kinds[i]!==23||row.executedThrough!==game.elapsed||!recoverableExecution(kinds[i],row)))return null;
@@ -2077,6 +2081,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const proofs=members.map(({kind},i)=>({kind,proof:executions[i].binding}));
     const world=planner.nativeWorldResourceBoundary();
     const repairedWall=mayRecoverRepair?acquiredRepairRecovery(world,proofs):null;
+    if(repairedWall===undefined)return null;
     try{copyNativeRecoveryGroup({version:2,members:proofs,refuge:refuge??undefined,
       ...(repairedWall?{repairedWall}:{})},world,{awaitingIdleCyclePhase:true});}
     catch{return null;}
@@ -2084,19 +2089,26 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   const ordinaryRecoveryOrder=kind=>kind===24?2:Number([20,21,22].includes(kind));
   function acquiredRepairRecovery(world,proofs){
-    const owner=acquiredRuinedWallRepair;
-    if(!owner||!nativeWorldBoundaryCovers(world,owner.barrier.reference.worldBoundary))return null;
-    const repaired=copyRecoveredWallRepair({...owner,at:game.elapsed},world);
-    if(!sameNativeWorldBoundary(world,owner.barrier.reference.worldBoundary)&&!recoveredWallRepairDeclaration(repaired))return null;
-    const {entityId,at}=owner.reference,wall=game.structures.find(item=>item.id===entityId);
-    const action=proofs.some(({kind,proof})=>sameNativeTaskActionAttestation(recoveredRepairWorkerAction(repaired,kind,proof),owner.action));
-    const paymentId='repair:'+owner.taskId,paid=game.ledger.entries[paymentId];
-    const event=game.events.find(item=>item.type==='RepairApplied'&&item.workerId===owner.actorId&&item.targetId===entityId&&
-      item.repair?.paymentId===paymentId&&item.repair.previousStatus==='ruined'&&item.simulationTime===at);
-    const ids=session.wallBarrierIds(entityId);
-    if(!action||!event||!paid||Number(paid.n)/Number(paid.d)!==-event.repair.paidCoins||
-       ids.length!==1||ids[0]!==owner.barrier.nativeIds[0]||!recoveredWallRepairProjectionMatches(wall,owner))return null;
-    return repaired;
+    const repairs=[];
+    for(const owner of acquiredRuinedWallRepairs.values()){
+      const boundary=owner.barrier.reference.worldBoundary;
+      if(!nativeWorldBoundaryCovers(world,boundary))continue;
+      const repaired=copyRecoveredWallRepair({...owner,at:game.elapsed},world);
+      if(!sameNativeWorldBoundary(world,boundary)&&!recoveredWallRepairDeclaration(repaired))continue;
+      const {entityId,at}=owner.reference,wall=game.structures.find(item=>item.id===entityId);
+      if(!recoveredWallRepairProjectionMatches(wall,owner))continue;
+      const action=proofs.some(({kind,proof})=>sameNativeTaskActionAttestation(recoveredRepairWorkerAction(repaired,kind,proof),owner.action));
+      const paymentId='repair:'+owner.taskId,paid=game.ledger.entries[paymentId];
+      const event=game.events.find(item=>item.type==='RepairApplied'&&item.workerId===owner.actorId&&item.targetId===entityId&&
+        item.repair?.paymentId===paymentId&&item.repair.previousStatus==='ruined'&&item.simulationTime===at);
+      const ids=session.wallBarrierIds(entityId);
+      // The cut must account for every live acquired wall. A partial set
+      // would allow the replacement to acknowledge a frame missing an effect.
+      if(!action||!event||!paid||Number(paid.n)/Number(paid.d)!==-event.repair.paidCoins||
+         ids.length!==1||ids[0]!==owner.barrier.nativeIds[0])return undefined;
+      repairs.push(repaired);
+    }
+    return repairs.length>1?repairs:repairs[0]??null;
   }
   function recoverableOrdinaryCivilSuccessorSource(actorId,kind){
     if(kind==='farm-arrival-continuation'){

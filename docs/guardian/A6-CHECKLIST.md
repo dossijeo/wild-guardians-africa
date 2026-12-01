@@ -2022,8 +2022,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   drenaje. [Recibo](performance/native-desert-farm-repair-idle-recovery-20261201.json).
   Con un solo reparador, NVIDIA confirmó la pared ya adquirida tras Action15,
   Idle20 e Idle21. El primer cuadro conserva el mismo cuerpo y la animación de
-  la pared, con picking, un cobro y drenaje. Queda la pérdida durante dos
-  animaciones simultáneas. [Recibo](performance/native-desert-sole-wall-repair-recovery-20261201.json).
+  la pared, con picking, un cobro y drenaje.
+  [Recibo](performance/native-desert-sole-wall-repair-recovery-20261201.json).
+  Con dos paredes animándose, NVIDIA confirmó ambos relojes, ambos reparadores,
+  picking, un cobro por pared y drenaje. CPU también distingue los orígenes y
+  cubre la primera curva ya terminada. Queda la salida a Idle22 mientras siguen
+  ambas curvas. [Recibo](performance/native-desert-overlapping-wall-recovery-20261201.json).
   En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,

@@ -12,6 +12,7 @@ import {createSimulationAuthorityClient} from '../src/simulation/simulation-auth
 import {plant} from '../src/simulation/game.js';
 import {copyNativeRecoveryGroup,copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,requiresStationaryCropWaveProof} from '../src/world/native-worker-route-recovery.js';
 import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
+import {recoveredWallRepairs} from '../src/world/restored-wall-repair-reference.js';
 import {nativeIdleCycleBodyState} from '../src/world/native-idle-cycle-body-source.js';
 import {nativeTaskActionActor,nativeTaskActionRemainingDuration} from '../src/world/native-task-action-presentation.js';
 import {nativeTaskActionProjectionMatches} from '../src/world/native-task-action-attestation.js';
@@ -33,7 +34,7 @@ async function assertRecoveredSurfaceWaitsForGates(source,homeBoundary,ids){
   const signal=new AbortController(),ready=new Set(),installed=[];
   let replacement=false;
   const deps={copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,
-   recoveredCropWaveFinishedBodies,requiresStationaryCropWaveProof,sameNativeWorldBoundary,
+   recoveredCropWaveFinishedBodies,requiresStationaryCropWaveProof,sameNativeWorldBoundary,recoveredWallRepairs,
    recoveryHold:source.holdId,state:{elapsed:source.members[0].execution.executedThrough},stream:{status:()=>({sequence:source.publicationSequence})},
    remoteGpu:{requiredNativeWorldBoundary:()=>source.worldBoundary},
    settlements:{nativeGatePreparationReadiness({gates}){

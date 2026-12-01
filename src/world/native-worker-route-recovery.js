@@ -26,7 +26,7 @@ import {copyNativeTaskSettlementAttestation,copyNativeTaskSettlementResources,sa
 import {sameNativeTaskStartReference} from './native-task-start-reference.js';
 import {copyNativeRouteReference,sameNativeRouteReference} from './native-route-reference.js';
 import {copyPendingWorkerRecovery} from './native-pending-worker-recovery.js';
-import {copyRecoveredWallRepair} from './restored-wall-repair-reference.js';
+import {copyRecoveredWallRepairSet,recoveredWallRepairs} from './restored-wall-repair-reference.js';
 
 export function woundedHomeEndpoint(binding,at){
  const {reference,gateIds}=binding??{},request=reference?.sourceRequest;
@@ -694,7 +694,8 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  if(!ordinaryWorkers&&(value.members.length!==2||value.members[0]?.kind!==18||![26,27].includes(value.members[1]?.kind)))
    throw Error('Invalid mixed recovery membership');
  const members=value.members.map(({kind,proof})=>({kind,proof:nativeWorkerRouteRecoveryProfile(kind).copyAttestation(proof)}));
- const repairedWall=value.repairedWall===undefined?null:copyRecoveredWallRepair(value.repairedWall,world);
+ const repairedWall=value.repairedWall===undefined?null:copyRecoveredWallRepairSet(value.repairedWall,world);
+ const repairs=recoveredWallRepairs(repairedWall);
  const refuge=value.refuge===undefined?null:copyNativeHomeArrivalAttestation(value.refuge);
  if(refuge&&!matchesNativeOrdinaryRefugeContinuation(world,refuge,members[0].proof))
    throw Error('Civil recovery differs from the acquired refuge cut');
@@ -702,8 +703,8 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  if(ordinaryWorkers){
    const stops=members.filter(({kind})=>kind===24);
    if(stops.some(({proof})=>!proof.held))throw Error('Grouped Stop24 requires a held Farm arrival');
-   if(repairedWall&&(stops.length&&!stops.some(({proof})=>recoveredRepairFarmStop(repairedWall,proof))||
-     !members.some(({kind,proof})=>recoveredRepairWorkerAction(repairedWall,kind,proof))))
+   if(repairs.length&&(stops.length&&!stops.some(({proof})=>repairs.some(row=>recoveredRepairFarmStop(row,proof)))||
+     repairs.some(row=>!members.some(({kind,proof})=>recoveredRepairWorkerAction(row,kind,proof)))))
      throw Error('Acquired Repair recovery lost its completed action or held Farm');
    const inherited=members.filter(({kind,proof})=>kind===21&&proof.reference.sourceCycleSequence!==0);
    if(value.idleCyclePhases!==undefined){
@@ -720,7 +721,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
      throw Error('Single Idle recovery needs its acquired world cut');
  }
  const refs=members.map(member=>member.proof.reference);
- const wallOwnsCut=!!repairedWall&&sameNativeWorldBoundary(world,repairedWall.barrier.reference.worldBoundary);
+ const wallOwnsCut=repairs.some(row=>sameNativeWorldBoundary(world,row.barrier.reference.worldBoundary));
  const strike=!ordinaryWorkers&&members[1].kind===27;
  const retreat=!ordinaryWorkers&&refs[1].purpose==='retreat';
  // Each moving member must own distinct motors at its own acquired boundary.

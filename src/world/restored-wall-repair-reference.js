@@ -32,6 +32,20 @@ export function copyRecoveredWallRepair(value,world){
  return Object.freeze({version:1,at,barrier,reference});
 }
 
+// Existing single-wall receipts stay scalar. A compound cut carries its
+// distinct, acquired walls in native ticket order.
+export function recoveredWallRepairs(value){return value==null?[]:Array.isArray(value)?value:[value];}
+export function copyRecoveredWallRepairSet(value,world){
+ if(!Array.isArray(value))return copyRecoveredWallRepair(value,world);
+ const repairs=Array.from(value,row=>copyRecoveredWallRepair(row,world));
+ const entities=new Set(repairs.map(row=>row.reference.entityId));
+ const obstacles=new Set(repairs.map(row=>row.barrier.nativeIds[0]));
+ if(repairs.length<2||entities.size!==repairs.length||obstacles.size!==repairs.length||
+    repairs.some((row,i)=>row.at!==repairs[0].at||i>0&&row.barrier.reference.worldBoundary.ticket<=repairs[i-1].barrier.reference.worldBoundary.ticket))
+  throw Error('Invalid acquired Repair set');
+ return Object.freeze(repairs);
+}
+
 export function recoveredWallRepairDeclaration(repair){
  if(!repair||repair.at>=repair.reference.at+WALL_REPAIR_DURATION)return null;
  return copyRestoredWallRepairDeclaration({version:1,authorityEpoch:repair.barrier.reference.worldBoundary.authorityEpoch,
@@ -49,6 +63,8 @@ export function recoveredWallRepairProjectionMatches(entity,repair){
 }
 
 export function recoveredWallRepairSampleMatches(sample,repair){
+ if(Array.isArray(repair))
+  return Array.isArray(sample)&&repair.length===sample.length&&repair.every((row,i)=>recoveredWallRepairSampleMatches(sample[i],row));
  const declaration=recoveredWallRepairDeclaration(repair);
  if(!declaration)return sample===undefined;
  try{return sample?.relativeTime===floorFloat32(repair.at-declaration.reference.at)&&

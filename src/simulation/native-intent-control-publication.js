@@ -4,7 +4,7 @@ import {copyNativeIdleCycleRecoveryPhase,copyNativeRecoveryGroup,matchesRecovere
 import {sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
 import {samePendingWorkerRecovery} from '../world/native-pending-worker-recovery.js';
 import {copyNativeBarrierAdditionReference,sameNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation} from '../world/native-barrier-addition.js';
-import {recoveredWallRepairSampleMatches} from '../world/restored-wall-repair-reference.js';
+import {recoveredWallRepairs,recoveredWallRepairSampleMatches} from '../world/restored-wall-repair-reference.js';
 import {copyNativeTaskRouteStopAttestation,copyNativeTaskRouteStopReference,sameNativeTaskRouteStopReference} from '../world/native-task-route-stop.js';
 import {copyNativeFarmArrivalStopReference,sameNativeFarmArrivalStopReference,copyNativeFarmArrivalStopAttestation} from '../world/native-farm-arrival-stop.js';
 import {copyNativeIdleStrollStopReference,sameNativeIdleStrollStopReference,copyNativeIdleStrollStopAttestation} from '../world/native-idle-stroll-stop.js';
@@ -175,7 +175,7 @@ export function createNativeIntentControlPublication({port,session,observe,
            !matchesRecoveredRuinMotorSamples(draw.ruinMotorSamples,recoveryBaseline.ruinMotors,draw.elapsed)||
            !matchesRecoveredRuinMotorSamples(draw.gateMotorSamples,gateMotion,draw.elapsed)||
            gateMotion&&!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)||
-           (repairedWall?draw.elapsed!==repairedWall.at||JSON.stringify(draw.wallRepair)!==JSON.stringify(repairedWall)||
+           (repairedWall?recoveredWallRepairs(repairedWall).some(row=>draw.elapsed!==row.at)||JSON.stringify(draw.wallRepair)!==JSON.stringify(repairedWall)||
              !sameNativeWorldBoundary(draw.worldBoundary,worldBoundary):draw.wallRepair!==undefined)||
            !recoveredWallRepairSampleMatches(draw.wallRepairSample,repairedWall)||
            (recoveryBaseline.encounter?!sameRecoveredEncounter(draw.encounter,recoveryBaseline.encounter):draw.encounter!==undefined)||
