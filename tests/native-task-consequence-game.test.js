@@ -9,7 +9,7 @@ import {microState} from '../src/microevents/economy.js';
 import {rational} from '../src/simulation/money.js';
 import {prepareHarvestConsequence} from '../src/simulation/game.js';
 import {createThreadedSpatialWorld} from '../src/world/wild-engine/spatial-thread-runtime.js';
-import {centerDeliveryPoint} from '../src/world/centers.js';
+import {centerDeliveryPoint,centerServicePoint} from '../src/world/centers.js';
 
 // Source component contract only: a deterministic drain/retained-packet double.
 // It does not exercise a GPU queue, graphical resources or a consumer channel.
@@ -117,7 +117,7 @@ test('a saved delivery cannot replace its live native body through reset',async(
  const f=nativeTaskConsequenceFixture();let admission;try{admission=sourceAdmission(f);assert.equal((await admission.run()).status,'committed');const saved=deserialize(serialize(f.state)),session=f.w.nav_intent_session(),body=f.body(1),binding=f.planner.nativeTaskConsequenceBinding(f.actor);assert.throws(()=>f.planner.resetFromState(saved),/delivery restoration requires a fresh physical world/);assert.equal(f.w.nav_intent_session(),session);assert.deepEqual(f.body(1),body);assert.deepEqual(f.planner.nativeTaskConsequenceBinding(f.actor),binding);const forged=deserialize(serialize(f.state));forged.workers[0].nativeDelivery.routeHandle={slot:1};assert.throws(()=>serialize(forged),/Transporte nativo/);}finally{admission?.close();f.close();}
 });
 
-test('a legacy loose crate keeps its pickup origin when a different profile carries it',()=>{
+for(const service of [false,true])test(`a legacy loose crate keeps its pickup origin and ${service?'the service access':'the nearest edge'}`,()=>{
  const {saved}=nativeActionSave({progress:3}),worker=saved.workers[0],task=saved.tasks.find(row=>row.id===worker.taskId);
  const original=saved.plants.find(plant=>plant.id===task.targetId),crateId=saved.nextId++;
  original.alive=false;original.harvestRequested=false;
@@ -135,7 +135,8 @@ test('a legacy loose crate keeps its pickup origin when a different profile carr
   f.planner.projectNativeTaskActionExecution(f.state,f.worker);
   const source=f.planner.nativeTaskActionBinding(f.actor),pickup=prepareNativeCratePickup(f.state,f.worker,source);
   assert(pickup);
-  const policy={crateId,centerId:worker.centerId,destination:pickup.destination};
+  const destination=service?centerServicePoint(pickup.center,f.state,.8):pickup.destination;
+  const policy={crateId,centerId:worker.centerId,destination};
   assert.equal(f.planner.prepareNativeTaskConsequenceProposal(source,{...policy,crateId:crateId+1}).status,'unsupported');
   const carry=f.planner.prepareNativeTaskConsequenceProposal(source,policy);
   assert.equal(carry.status,'proposed');
@@ -145,7 +146,7 @@ test('a legacy loose crate keeps its pickup origin when a different profile carr
   projectNativeCratePickup(f.state,f.worker,f.planner);
   const disk=deserialize(serialize(f.state)),reload=restoredDeliveryState(disk,disk.workers[0]);
   assert.equal(reload.plantId,0);
-  assert.deepEqual(reload.destination,pickup.destination);
+  assert.deepEqual(reload.destination,destination);
   assert.deepEqual(disk.workers[0].nativeDelivery.pickupOrigin,origin);
   assert.equal(disk.crates[0].profile,'olderMale');
   assert.deepEqual(disk.crates[0].value,crate.value);

@@ -7,7 +7,7 @@ import {nativeMotionPresentationMatches} from './native-motion-presentation-matc
 import {floorFloat32} from '../float32-time.js';
 import {sameNativeRouteReference} from './native-route-reference.js';
 import {nativeEntityNumericId} from './native-entity-id.js';
-import {centerDeliveryPoint} from './centers.js';
+import {centerDeliveryPoint,matchesCenterDeliveryPoint} from './centers.js';
 import {PROFILES} from '../simulation/workforce.js';
 import {WORKER_SPATIAL_PROFILE} from './wild-engine/spatial-movement-profiles.js';
 
@@ -53,8 +53,9 @@ export function restoredDeliveryState(state,worker){
     center?.kind!=='center'||center.status!=='intact'||Object.hasOwn(state.ledger.entries,`deliver:${crate.id}`)||
     delivery?.version!==1||delivery.crateId!==crate.id||delivery.centerId!==center.id||
     approach?.crateId!==crate.id||approach.centerId!==center.id)throw Error('Invalid saved native delivery');
- const destination=centerDeliveryPoint(center,source,state);
- if(pointKeys.some(k=>approach[k]!==destination[k]))throw Error('Saved delivery destination differs from its center');
+ if(!matchesCenterDeliveryPoint(approach,centerDeliveryPoint(center,source,state),center,state))
+  throw Error('Saved delivery destination differs from its center');
+ const destination={x:approach.x,z:approach.z};
  const facts={actorId:nativeEntityNumericId(worker.id),crateId:nativeEntityNumericId(crate.id),centerId:nativeEntityNumericId(center.id),
   plantId:plant?nativeEntityNumericId(plant.id):0,workerProfile,pose,destination};
  if(['actorId','crateId','centerId'].some(k=>!id(facts[k])))throw Error('Invalid saved delivery identity');

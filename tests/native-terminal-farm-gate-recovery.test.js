@@ -9,7 +9,7 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
-import {centerServicePoint} from '../src/world/centers.js';
+import {centerDeliveryPoint,centerServicePoint} from '../src/world/centers.js';
 import {nativeWorkerGraphicsFixture} from './helpers/native-task-consequence-graphics.js';
 import {gateMeshPrototype} from './helpers/gate-mesh-source.js';
 import {NativeWall} from '../src/rendering/walls.js';
@@ -266,6 +266,99 @@ async function replaceStoppedFarm(f,task,releaseTask,oldFrame){
   if(!attached){ports.port1.close();ports.port2.close();}
  }
 }
+
+test('a gate blocking the preferred delivery point keeps the harvest atomic and the acquired center access survives reload',async()=>{
+ let ready,release,cropId,centerId,saved;
+ const hold=new Promise(resolve=>{release=resolve;});
+ const f=await gateRouteAuthority(false,{nativeWorkerLifecycle:true,drawFarmGate:true,
+  configure(state,worker){
+   addSecondGate(state);
+   centerId=worker.centerId;
+   const crop=createPlant('plant-'+state.nextId++,'mijo',-10.6,5.3,centerId);
+   crop.growth=cropSpec(crop.species).growth_seconds-2.1;
+   for(const water of crop.water)water.status='manual';
+   state.plants.push(crop);cropId=crop.id;
+  },
+  onReady(record){if(record.kind==='task-consequence'){ready=record;return hold;}},
+ });
+ const advance=async world=>{
+  const result=await settleAdvance(world,world.command(advanceCommand(.025)));
+  await world.present();
+  return JSON.parse(result.snapshot);
+ };
+ const finish=async world=>{
+  let state;
+  for(let turn=0;turn<250;turn++){
+   state=await advance(world);
+   if(state.events.some(event=>event.type==='CrateDelivered'))return state;
+  }
+  assert.fail('Carry16 did not present a delivery');
+ };
+ let original,crateId,expectedEntries,delivered;
+ try{
+  for(let turn=0;turn<330&&!ready;turn++)await advance(f);
+  assert(ready,'Carry16 should reach graphical preparation');
+  const before=f.snapshot(),center=before.structures.find(row=>row.id===centerId),crop=before.plants.find(row=>row.id===cropId);
+  const {nativeConsequence:ref}=ready.resources,service=centerServicePoint(center,before,.8);
+  assert.deepEqual(ref.destination,service);
+  assert.notDeepEqual(ref.destination,centerDeliveryPoint(center,crop,before));
+  assert.equal(ref.bodyId,1);
+  assert.equal(before.structures.find(row=>row.id==='structure-1000001').gateOpen,0);
+  assert.equal(before.workers[0].nativeRouteAdmission,'native-action');
+  for(let turn=0;turn<3;turn++){
+   const waiting=await advance(f);
+   assert.equal(waiting.plants.find(row=>row.id===cropId).alive,true);
+   assert.deepEqual(waiting.crates,before.crates);
+   assert.deepEqual(waiting.ledger,before.ledger);
+   assert.equal(ready.committed,false);
+  }
+  release();
+  await untilProduction(f,()=>ready.committed);
+  let mid;
+  for(let turn=0;turn<10;turn++){
+   mid=await advance(f);
+   const worker=mid.workers[0];
+   if(worker.nativeRouteAdmission==='native-delivery'&&Math.hypot(worker.x-ref.sourceAction.reference.origin.x,worker.z-ref.sourceAction.reference.origin.z)>.1)break;
+  }
+  const draw=f.host.inspect().nativeRouteFrame;
+  const motion=draw.bindings.find(row=>row.nativeConsequence);
+  assert(motion&&motion.nativeConsequence.bodyId===ref.bodyId);
+  original=motion.nativeConsequence;
+  assert.deepEqual(original.destination,service);
+  assert.equal(mid.workers[0].status,'carrying');
+  assert.deepEqual(mid.ledger,before.ledger);
+  crateId=mid.workers[0].crateId;
+  expectedEntries={...before.ledger.entries,[`deliver:${crateId}`]:{n:'14',d:'1'}};
+  f.command({kind:'setNavigationView',view:{bounds:[-65,-55,47,63],eye:{x:-5,z:24},target:{x:-14,z:8.2}}});
+  saved=prepareWorkerCheckpoint(f.command({kind:'snapshot',nativeAuthorityCheckpoint:true}),
+   {slotId:mid.slotId,policy:{nativeAuthority:true},savedAt:0});
+  assert(saved.saved);
+  delivered=await finish(f);
+  assert.deepEqual(delivered.ledger.entries,expectedEntries);
+  assert.deepEqual(f.faults,[]);
+ }finally{release();await f.close();}
+
+ const serialized=serialize(saved.state),options=savedNativeAuthorityOptions(serialized);
+ const forged=structuredClone(saved.state);
+ forged.workers[0].deliveryApproach.z+=.1;
+ await assert.rejects(nativeProductionAuthority(forged,options),/Saved delivery destination differs from its center/);
+ const cold=await nativeProductionAuthority(saved.state,options);
+ try{
+  const carry=()=>cold.records.find(row=>row.kind==='task-consequence'&&row.committed);
+  await untilProduction(cold,carry);
+  const ref=carry().resources.nativeConsequence;
+  assert.deepEqual(ref.destination,original.destination);
+  assert.notEqual(ref.worldBoundary.authorityEpoch,original.worldBoundary.authorityEpoch);
+  assert.equal(ref.sourceRestore.crateId,original.crateId);
+  const state=await finish(cold);
+  const credits=state.events.filter(row=>row.type==='CrateDelivered');
+  assert.deepEqual(credits.map(row=>row.targetId),[crateId]);
+  assert.deepEqual(state.ledger,delivered.ledger);
+  assert.deepEqual(state.ledger.entries,expectedEntries);
+  assert.equal(state.crates.find(row=>row.id===crateId).delivered,true);
+  assert.deepEqual(cold.faults,[]);
+ }finally{await cold.close();}
+});
 
 test('the ordinary Home18 checkpoint reacquires the same gate opening and reproduces the crossing',async()=>{
  const source=await gateRouteAuthority(true,{nativeWorkerLifecycle:true});

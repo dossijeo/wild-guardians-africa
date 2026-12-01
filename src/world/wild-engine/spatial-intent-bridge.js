@@ -5352,7 +5352,20 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       ticket:()=>wasm.nav_intent_barrier_proposal_ticket(),ticketPtr:()=>wasm.nav_intent_barrier_proposal_ticket_ptr(),
       snapshot:(session,ticket)=>wasm.nav_task_consequence_proposal_snapshot(session,ticket),cancel:(session,ticket)=>wasm.nav_task_consequence_proposal_cancel(session,ticket),release(){},
       capture(boundary){candidate=captureNativeTaskConsequenceProposal({kind:'native-task-consequence-proposal-ticket',authorityEpoch:boundary.authorityEpoch,session:boundary.nativeSession,ticket:boundary.ticket});if(!candidate)throw Error('Native consequence resources unavailable');prepared=candidate;return candidate;}};
-    return commitNativeWorldProposal(getPublication,()=>{if(!current())return -1;const p=prepareNativeTaskConsequenceProposal(source,restored?undefined:{crateId:pickup?pickup.crate.id:preview.nextId,centerId:center.id,destination});return p.status==='proposed'?1:p.status==='busy'?-4:0;},
+    return commitNativeWorldProposal(getPublication,()=>{
+      if(!current())return -1;
+      const request=restored?undefined:{crateId:pickup?pickup.crate.id:preview.nextId,centerId:center.id,destination};
+      let proposal=prepareNativeTaskConsequenceProposal(source,request);
+      // Route reason 2 is the missing end connector. Require a physical gate
+      // obstruction at the point itself before trying the center's other access.
+      if(request&&proposal.status==='unknown'&&wasm.spatial_world_route_reason()===2&&state.structures.some(row=>
+        row.gate&&nativeGateMechanismSegment(row.id,action.reference.request.bodyId,destination,destination).status==='blocked')){
+        const service=centerServicePoint(center,state,.8);
+        if(service.x!==destination.x||service.z!==destination.z)
+          proposal=prepareNativeTaskConsequenceProposal(source,{...request,destination:service});
+      }
+      return proposal.status==='proposed'?1:proposal.status==='busy'?-4:0;
+    },
       (mark,...boundary)=>{if(!current())return {status:-2};const status=wasm.nav_task_consequence_proposal_commit_bound(...boundary,prepared.ticket.ticket);if(status!==1)return {status};mark();
         // The actual native fact precedes semantic projection and all observers.
         if(restored){

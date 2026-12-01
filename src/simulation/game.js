@@ -33,7 +33,7 @@ import {ensureBoundaryGates} from '../world/boundary-gates.js';
 import {gatePortalPoints} from '../world/gate-passages.js';
 import {wallCollisionBounds} from '../world/wall-collision-frame.js';
 import {containsPoint,footprintDistance} from '../world/footprints.js';
-import {centerCulture,centerFootprint,centerServicePoint,centerDeliveryPoint} from '../world/centers.js';
+import {centerCulture,centerFootprint,centerServicePoint,centerDeliveryPoint,matchesCenterDeliveryPoint} from '../world/centers.js';
 import {actorBlockers,actorSegmentClear,prepareActorMotion,createWorkerBodyIndex} from './actor-motion.js';
 import {animalRouteClearance} from './animal-route-clearance.js';
 import {animalSlopeRecoveryPath} from './animal-slope-recovery.js';
@@ -1420,6 +1420,7 @@ export function projectNativeHarvestConsequence(s,w,preview,native){
     execution.executedThrough!==s.elapsed||execution.actorId!==id(w.id)||execution.crateId!==preview?.nextId||execution.centerId!==id(center.id)||
     execution.sourceTaskId!==id(task.id)||execution.sourceTargetId!==id(target.id)||reference.actorId!==id(w.id)||reference.crateId!==preview.nextId||reference.centerId!==id(center.id)||
     request.taskId!==id(task.id)||request.targetId!==id(target.id)||execution.bodyId!==reference.bodyId||execution.nativeRoute.assignmentSequence!==binding.assignmentSequence||
+    !matchesCenterDeliveryPoint(reference.destination,centerDeliveryPoint(center,target,s),center,s)||
     s.elapsed!==reference.worldBoundary.effectiveTime||execution.x!==w.x||execution.z!==w.z||!harvestConsequenceCurrent(s,w,task,target,preview))throw Error('Native harvest consequence is not the committed game boundary');
   let loss=null;const value=harvestMicroLoss(s,target,preview.baseValue,detail=>{loss=detail;}),crate={...preview.crate,value,multiplyPower:target.multiplyPower??null,...(preview.crate.blessingSourceIds?{blessingSourceIds:[...preview.crate.blessingSourceIds]}:{})};
   // Publish a coherent source state before any listener can run or allocate IDs.
@@ -1458,7 +1459,7 @@ export function projectNativeCratePickup(s,w,native){
      execution.sourceTaskId!==nativeEntityNumericId(pickup.task.id)||execution.sourceTargetId!==reference.crateId||
      reference.crateId!==nativeEntityNumericId(pickup.crate.id)||reference.centerId!==nativeEntityNumericId(pickup.center.id)||
      !nativeConsequenceCratePlantMatches(reference,pickup.crate)||
-     reference.destination.x!==pickup.destination.x||reference.destination.z!==pickup.destination.z||
+     !matchesCenterDeliveryPoint(reference.destination,pickup.destination,pickup.center,s)||
      execution.x!==w.x||execution.z!==w.z)throw Error('Native crate pickup is not the committed game boundary');
   const {task,crate,center,origin}=pickup;
   Object.assign(crate,{carrierId:w.id,centerId:center.id,x:w.x,z:w.z});
