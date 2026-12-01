@@ -48,4 +48,12 @@ En CPU, `cold Draw loss before Route26 GO preserves the saved opening gate` perm
 
 El mismo recorrido continuó con dos bloqueos síncronos del Worker de preparación, primero con el portón abriéndose y luego tras pausar la partida. Se usaron el reloj normal del Hosted Worker y los recursos ya adquiridos por el sustituto. La receta local `.cache/make-mixed-opening-stall.mjs` extiende el arnés de pérdida anterior y reutiliza `tests/browser/fixtures/webgpu-preparation-stall-worker.js`. Cada envío se cruza con la hora de envío del paquete y con los tres relojes escritos en Draw. [Recibo de los dos bloqueos](performance/native-desert-mixed-opening-stall-20261201.json).
 
+## Desconexión silenciosa antes de Home19
+
+Desde el mismo archivo v3, Edge cerró el `MessagePort` directo dentro de Draw al recibir el fence 3, con Home18 y Route26 ya dibujados. Home19 había preparado el ticket 5 para el cuerpo 1. La última muestra de NVIDIA conservó ambos cuerpos y el portón en el paquete 121 a t=13,95, su último límite causal. Game llegó a publicar t=16,90 con el trabajador todavía en `native-home`. El plazo del fence venció, se canceló el ticket 5 y se rechazó adjuntar otro Draw a esa autoridad. El puerto independiente de recursos confirmó el drenaje del Draw anterior.
+
+En la primera ejecución, el siguiente despacho de Hosted sustituyó la causa del fallo por `Worker command not admitted: failed`. Un control de cliente y runtime reproduce el orden con la autoridad entre dos comandos. El despacho conserva ahora el primer error, `Native mutation fence timed out`, y se detiene. La regresión con Game, WASM y cola GPU determinista también comprueba que la espera vencida mantiene el consumidor anterior registrado como no drenado e impide retirar el cuerpo o publicar un snapshot nuevo. [Recibos](performance/native-desert-silent-home19-20261201.json).
+
+Después de drenar el Draw anterior, Edge volvió a cargar ese archivo en una autoridad nueva. El cuadro 87 presentó las dos edades en cero con la hoja al 33,33 %. El portón terminó de abrirse a t=11,05. La nueva autoridad confirmó Home19 a t=13,90, cuatro golpes distintos que dejaron 520 HP y el regreso de `worker-900011` a Idle a t=68,80. Se conservaron la persona, el contrato y el libro mayor. El Draw nuevo también drenó. Este recorrido acredita la recuperación desde el archivo público tras el corte.
+
 El [guardado después de Stop24 y antes de Home18](raid-flight-pending-home-checkpoint-20261127.md) usa un corte diferente.

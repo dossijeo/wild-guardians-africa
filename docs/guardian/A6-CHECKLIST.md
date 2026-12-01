@@ -2202,6 +2202,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
 - [ ] **A6-07 — Pérdida de canal y recuperación.** Desconexión silenciosa,
   retrasos, sustitución de Workers y recuperación gráfica sin permisos inseguros
   ni resurrección de generaciones.
+  En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
+  Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
+  cuerpos y el portón en el paquete 121, con reloj limitado a t13,95. Hosted
+  conservó el error original del fence y rechazó adjuntar otro consumidor en
+  esa autoridad. El Draw anterior drenó por el puerto de recursos.
+  La recarga del archivo público en otra autoridad presentó ambas edades en
+  cero, confirmó un único Home19, cuatro golpes al centro y el regreso a Idle.
+  [Recibo y alcance](performance/native-desert-silent-home19-20261201.json).
   En Gran Cañón 712, la pérdida de Draw durante el golpe al cultivo conserva
   Home18 y Strike27 en la misma época. El sustituto de NVIDIA presentó ambos
   cuerpos en su primer cuadro a t376,3018, con edades heredadas de 5,60 y

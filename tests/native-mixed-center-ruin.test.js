@@ -49,8 +49,9 @@ function mixedState(gated){
  }finally{fixture.close();}
 }
 
-for(const loss of ['none','home','animal'])test(loss==='none'?
+for(const loss of ['none','home','animal','channel'])test(loss==='none'?
  'a public raid flight checkpoint preserves a Home18 crossing while its gate is opening':
+ loss==='channel'?'a silent native Draw cannot retire Home19 in a mixed raid':
  `cold Draw loss before ${loss==='home'?'Home18':'Route26'} GO preserves the saved opening gate`,{timeout:90000},async t=>{
  const initial=mixedState(true),receipts=new Map();
  initial.workers[0].z=6;
@@ -90,9 +91,9 @@ for(const loss of ['none','home','animal'])test(loss==='none'?
  tampered.workerNativeAuthorityCheckpoint.raidFlight.homeOpening.motors[0].end+=.05;
  assert.throws(()=>savedNativeAuthorityOptions(serialize(tampered)),/Invalid saved Home gate opening/);
  const options=savedNativeAuthorityOptions(serialize(saved));
- let held,heldAnimal,homeBinding,release,replacement;
- const ready=new Promise(resolve=>release=resolve);
- const cold=await nativeProductionAuthority(saved,{...options,onCommit(_record,receipt){
+ let held,heldAnimal,homeBinding,release,replacement,reportControlFault;
+ const ready=new Promise(resolve=>release=resolve),controlFault=new Promise(resolve=>reportControlFault=resolve);
+ const cold=await nativeProductionAuthority(saved,{...options,onNativeIntentControlError:reportControlFault,onCommit(_record,receipt){
   if(receipt.nativeHomeRouteBinding)homeBinding=receipt.nativeHomeRouteBinding;
  },onReady(record,{signal}){
   if(record.kind==='home-route'&&!held){
@@ -133,7 +134,7 @@ for(const loss of ['none','home','animal'])test(loss==='none'?
    assert(Math.abs(open(after)-(open(saved)+(cut-saved.elapsed)/.6))<1e-9);
    assert.deepEqual(after.raid.animals,before.raid.animals);
   }
-  if(loss!=='none'){
+  if(loss==='home'||loss==='animal'){
    const old=loss==='home'?held:heldAnimal;
    cold.gpu.device.destroy();cold.retireResourceEndpoint();
    const hold=await cold.authority.quiesceNativeIntentProduction({forLostDraw:true});
@@ -192,6 +193,43 @@ for(const loss of ['none','home','animal'])test(loss==='none'?
    row.nativeHome&&[homeBinding.reference,homeBinding.preparedReference].some(ref=>
     sameNativeWorldBoundary(row.nativeHome.worldBoundary,ref.worldBoundary))));
   await held.packet.presented;
+  if(loss==='channel'){
+   let withheld;
+   const send=cold.controlPort.postMessage.bind(cold.controlPort);
+   cold.controlPort.postMessage=message=>{
+    if(withheld)return;
+    if(message.type==='IntentMutationQuiesce'&&message.preparedHomeArrivalTemplate)withheld=message;
+    else send(message);
+   };
+   for(let i=0;i<140&&!withheld;i++)await step(cold);
+   assert(withheld,'Home19 must request its real prepared fence');
+   assert(cold.records.some(record=>record.kind==='animal-crop-route'&&record.committed));
+   const before=cold.snapshot();
+   assert.equal(withheld.preparedHomeArrivalTemplate.bodyId,homeBinding.reference.bodyId);
+   assert.equal(before.workers[0].nativeRouteAdmission,'native-home');
+   await cold.present();
+   const atFence=host.inspect();
+   assert(atFence.nativeRouteFrame.bindings.some(row=>row.nativeHome));
+   assert(atFence.nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop));
+   assert(atFence.nativeRouteFrame.clockElapsed<=withheld.effectiveTime);
+   assert.match(String(await controlFault),/Native mutation fence timed out/);
+   const {cohort,current}=cold.authority.nativeIntentControlStatus();
+   assert(cohort.closed);
+   assert.equal(current.drained,false);
+   const [authorityPort,drawPort]=pair();
+   try{await assert.rejects(cold.authority.attachNativeIntentControl(authorityPort,'production-control'),/attachment unavailable/);}
+   finally{authorityPort.close?.();drawPort.close?.();}
+   assert.throws(()=>cold.snapshot(),/Native intent production failed/);
+   assert.deepEqual(before.ledger,saved.ledger);
+   assert.equal(before.structures.find(s=>s.id===gateId).status,'intact');
+   await cold.present();
+   const lastFrame=host.inspect().nativeRouteFrame;
+   assert.equal(lastFrame.clockElapsed,atFence.nativeRouteFrame.clockElapsed);
+   assert(lastFrame.bindings.some(row=>row.nativeHome?.bodyId===homeBinding.reference.bodyId));
+   assert.equal(cold.records.some(record=>record.kind==='home-arrival'&&record.committed),false);
+   t.diagnostic(JSON.stringify({withheldAt:withheld.effectiveTime,displayedAt:atFence.nativeRouteFrame.clockElapsed,bodyId:homeBinding.reference.bodyId}));
+   return;
+  }
   let final;
   for(let i=0;i<1450;i++){
    final=await step(cold);
