@@ -22,7 +22,8 @@ export const scenarios = {
   harvest: {
     description: 'Contratación y dos cosechas con Carry y entrega sobre el mismo cuerpo en el recorrido ordinario.',
     tests: ['native-task-resource-requests', 'native-task-start-graphics', 'native-task-game-execution',
-      'native-task-action-graphics', 'native-task-action-game-execution', 'native-intent-production-authority'],
+      'native-task-action-graphics', 'native-task-action-game-execution', 'native-intent-production-authority',
+      'native-task-start-traffic'],
     browser: 'tools/guardian/audit_native_farm_birth_world_owner.mjs',
     env: {
       QA_NATIVE_BIRTH_SCENARIO:'cancel-before-task',QA_NATIVE_EXISTING_PROFILE:'youngMale',QA_NATIVE_NEWBORN_PROFILE:'youngMale',

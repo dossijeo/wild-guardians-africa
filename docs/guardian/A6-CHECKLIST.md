@@ -1309,6 +1309,21 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   [Salida ocupada en NVIDIA](performance/native-desert-task14-gate-egress-20261201.json) ·
   [Primer dibujo retrasado en NVIDIA](performance/native-desert-task14-first-origin-20261201.json).
 
+  En el mismo turno, un control con Game, WASM y Draw determinista
+  contrata a un trabajador adicional por 24, retiene su READY de Farm23
+  y lo cancela al pedir la primera cosecha. Task14 espera al compañero.
+  El cuerpo 2 del recién contratado conserva el cruce en los dos Task14
+  y Carry16.
+  Durante una pausa en la primera vuelta quedan congelados la pose, la
+  caja y el reloj de la hoja. Al reanudar, las dos entregas se confirman
+  a los 34,30 y 65,60 s, con ocho adquisiciones dibujadas y dos abonos.
+  NVIDIA presentó las ocho fases sobre el mismo cuerpo tras la espera
+  del portón. La pausa se confirmó a los 30,50 s y las dos entregas a los
+  41,35 y 74,85 s. Se conservaron las 56 mallas de los dos rigs y Draw
+  drenó sin errores. Ambos trabajadores ya estaban contratados al inicio
+  de esa pasada física.
+  [Dos cosechas consecutivas en NVIDIA](performance/native-desert-gate-egress-two-harvests-20261201.json).
+
   Una sola cosecha pasó por cuatro guardados públicos y recargas sucesivas
   con Game, WASM y Draw determinista. Los cortes quedaron en el portón
   ocupado (10,30 s), Task14 (14,50 s), Action15 (22,90 s) y Carry16 en
@@ -1322,11 +1337,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   adulterada. NVIDIA recargó el último guardado a los 25,70 s. El cuadro
   25 presentó a edad cero el Carry y el Idle21 del compañero junto con
   el motor del portón 1000000. Picking seleccionó a ambos trabajadores y
-  Game confirmó la única entrega a los 35,80 s antes del drenaje. Queda
-  probar la pérdida de dispositivo dentro de esta misma cadena.
+  Game confirmó la única entrega a los 35,80 s antes del drenaje.
+  En la repetición desde ese guardado se destruyó el dispositivo con Carry
+  ya dibujado y READY de Idle20 retenido. El recibo terminal del consumidor
+  anterior acredita el suelo 3, los callbacks resueltos y su drenaje. El
+  primer cuadro del sustituto conservó el cuerpo, el ticket de Carry, la
+  edad cero, el portón y las nueve piezas de la misma caja a los 25,70 s,
+  antes de reanudar. Idle20 adquirió un ticket nuevo. Picking seleccionó
+  ambos cuerpos, se abonó una sola entrega y el sustituto drenó.
   [Control encadenado](../../tests/native-task-start-traffic.test.js) ·
   [Control gráfico](../../tests/native-terminal-worker-task-recovery.test.js) ·
-  [Recarga de Carry16 en NVIDIA](performance/native-desert-gate-egress-carry-cold-20261201.json).
+  [Recarga de Carry16 en NVIDIA](performance/native-desert-gate-egress-carry-cold-20261201.json) ·
+  [Pérdida y sustitución de Draw en NVIDIA](performance/native-desert-gate-egress-carry-loss-20261201.json).
 
   En el control aislado de la sexta oleada de Sabana, los tres golpes de 5063
   dejan a 5067 esperando. La salida original de 5063 también queda bloqueada
