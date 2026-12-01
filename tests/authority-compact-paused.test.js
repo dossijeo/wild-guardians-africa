@@ -7,6 +7,7 @@ import {deserializeConfirmedState} from '../src/simulation/confirmed-live-state.
 import {createSimulationAuthority} from '../src/simulation/simulation-authority.js';
 import {createConfirmedStateReceiver} from '../src/simulation/confirmed-state-receiver.js';
 import {createPresentationRecoveryJournal} from '../src/simulation/presentation-recovery-journal.js';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 const module=new WebAssembly.Module(readFileSync(new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
 
 test('compact paused advances preserve authority and ordered receiver state',async()=>{
@@ -40,4 +41,35 @@ test('paused advances preserve explicit visual checkpoints and recovery renewal'
   }
   const quiet=a.execute({kind:'advance',seconds:.05,nightFastForward:true,sequence:5});assert.equal(quiet.pausedAdvance,true);
  }finally{a.dispose();opening.session.dispose();}
+});
+
+test('paused recovery reuses a complete cut and refreshes it after a navigation command',async()=>{
+ const slotId='paused-restart',opening=await createSpatialCampaignOpening({seed:712,biome:'sabana',culture:'suajili',slotId});
+ const authority=createSimulationAuthority(module,serialize(opening.state),[...opening.loaded.keys()],{
+  pausedAuthorityRecovery:true,prepareTransportSnapshots:true});
+ let sequence=0;
+ const execute=command=>authority.execute({...command,sequence:++sequence});
+ const advance=()=>execute({kind:'advance',seconds:.05,nightFastForward:true});
+ try{
+  execute({kind:'snapshot'});execute({kind:'pause',reason:'menu'});
+  const first=advance();
+  assert.equal(first.authorityRecovery.base,first.sequence);
+  const restored=prepareWorkerCheckpoint({...first.authorityRecovery.checkpoint,sequence:first.sequence,saveAvailable:true},
+   {slotId,policy:{nativeAuthority:true,physics:false},savedAt:1});
+  assert.equal(restored.elapsed,first.elapsed);
+  assert.deepEqual(restored.state.pauses,['menu']);
+  for(let i=0;i<8;i++){
+   const next=advance();
+   assert.equal(next.elapsed,first.elapsed);
+   assert.deepEqual(next.authorityRecovery,{base:first.sequence});
+  }
+  const view={bounds:[-96,-96,96,96],eye:{x:12,z:21},target:{x:1,z:5}};
+  assert.equal(execute({kind:'setNavigationView',view}).authorityRecovery,undefined);
+  const newCut=advance();
+  assert.equal(newCut.authorityRecovery.base,newCut.sequence);
+  assert.deepEqual(newCut.authorityRecovery.checkpoint.nativeAuthorityCheckpoint.navigationView,view);
+  assert.deepEqual(advance().authorityRecovery,{base:newCut.sequence});
+  assert.equal(execute({kind:'resume',reason:'menu'}).authorityRecovery,undefined);
+  assert.equal(advance().authorityRecovery,undefined);
+ }finally{authority.dispose();opening.session.dispose();}
 });

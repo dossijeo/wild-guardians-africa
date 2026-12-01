@@ -10,6 +10,21 @@ import {createConfirmedStateReceiver} from '../src/simulation/confirmed-state-re
 import {handoffConfirmedSnapshot,confirmedSnapshotFor} from '../src/simulation/confirmed-snapshot-handoff.js';
 import {createSnapshotPreparationCache} from '../src/simulation/main-thread-snapshot-transport.js';
 const packet=(sequence,events=[],physicsPose=null)=>({sequence,events,physicsPose,snapshot:String(sequence)});
+test('pause recovery captures survive coalescing while their references share one publication',()=>{
+ const sent=[],queue=createHostPublicationQueue({session:'s',send:value=>sent.push(value)});
+ const checkpoint={snapshot:'restorable',nativeAuthorityCheckpoint:{version:3},raidWaitBindings:[]};
+ queue.publication(packet(1),true);
+ queue.publication({...packet(2),authorityRecovery:{base:2,checkpoint}},true);
+ queue.publication({...packet(3),authorityRecovery:{base:2}},true);
+ queue.publication({...packet(4),authorityRecovery:{base:2}},true);
+ queue.ack(1);
+ assert.equal(sent[1].publication.sequence,2);
+ assert.deepEqual(sent[1].publication.authorityRecovery,{base:2,checkpoint});
+ queue.ack(2);
+ assert.equal(sent[2].firstSequence,3);
+ assert.equal(sent[2].publication.sequence,4);
+ assert.deepEqual(sent[2].publication.authorityRecovery,{base:2});
+});
 test('native world resource commits remain ordered barriers between ordinary publications',()=>{
  const sent=[],q=createHostPublicationQueue({session:'s',send:value=>sent.push(value)}),commit=ticket=>({version:1,
   worldBoundary:{version:1,authorityEpoch:'native/1',nativeSession:1,ticket,effectiveTime:10},kind:7,chunks:[],removed:[{cx:4,cz:4}]});

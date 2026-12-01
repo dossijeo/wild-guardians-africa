@@ -49,6 +49,7 @@ import {deserialize} from '../persistence/snapshots.js';
 import {serializeConfirmedState,serializeConfirmedPresentationState,prepareConfirmedStateTransport,deserializeConfirmedState,confirmedStateSaveAvailable} from './confirmed-live-state.js';
 import {encodePhysicsCheckpoint} from './physics-checkpoint-codec.js';
 import {pausedAuthorityQuiescent} from './paused-authority-quiescence.js';
+import {sameConfirmedRecoveryState} from './authority-recovery-publication.js';
 import {prepareNativeStationaryTaskConsequence,prepareNativeRuinedWallRepair,projectNativeRuinedWallRepair,advanceReal,cast,previewSpell,spellRadius,previewVillage,plant,projectNewPlant,PlantPlacementError,validatePlant,validatePlantPurchase,harvest,requestRepair,validateHarvest,validateRepair,hire,hireAdditional,validateHire,validateHireAdditional,openInitialHiring,wallCapacity,previewWallChain,buildWallChain,commitStructurePlacement,prepareStructurePlacement,coincidentRuins,StructurePlacementError,observeGameEvents,pause,removeWall,resume,bless,continuePostgame} from './game.js';
 import {previewBlessing} from './blessings.js';
 import {AWAKENINGS} from './awakening-config.js';
@@ -150,12 +151,12 @@ function shelteredCropCheckpointAnimal(state,daytimeRefuge=false){
  return restorable&&subject?.target.id.startsWith('plant-')?animal:null;
 }
 
-export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorkerLifecycle=false,qualifyFarmFlee=false,qualifyAnimalCrop=false,qualifyRaidEncounter=false,recoverEncounterLoss=false,qualifyShieldExpiry=false,qualifyRunningShield=false,nativeBootstrap=null,raidWaitBindings=null,navigationView=null,compactViewAcks=false,compactPausedAcks=false,compactPhysicsPoses=false,checkpointRaidWaitsOnly=false,compactPresentationPaths=false,prepareTransportSnapshots=false,observeWorldMotion=false,captureHistoricalEvents=false,captureHyenaDiagnostics=true,presentationWorkerHeadingSeed=null,restoringPhysics=false,mudPresentation=false,retainTerrainHistory=false,onTerrainChunk=null,onNativeIntentControlError=null,getTerrainManifest=null,prepareNativeTerrainResources=null}={}){
+export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorkerLifecycle=false,qualifyFarmFlee=false,qualifyAnimalCrop=false,qualifyRaidEncounter=false,recoverEncounterLoss=false,qualifyShieldExpiry=false,qualifyRunningShield=false,nativeBootstrap=null,raidWaitBindings=null,navigationView=null,compactViewAcks=false,compactPausedAcks=false,compactPhysicsPoses=false,checkpointRaidWaitsOnly=false,compactPresentationPaths=false,prepareTransportSnapshots=false,pausedAuthorityRecovery=false,observeWorldMotion=false,captureHistoricalEvents=false,captureHyenaDiagnostics=true,presentationWorkerHeadingSeed=null,restoringPhysics=false,mudPresentation=false,retainTerrainHistory=false,onTerrainChunk=null,onNativeIntentControlError=null,getTerrainManifest=null,prepareNativeTerrainResources=null}={}){
   if(onNativeIntentControlError!==null&&typeof onNativeIntentControlError!=='function')throw TypeError('Invalid native intent control error handler');
   if(getTerrainManifest!==null&&typeof getTerrainManifest!=='function')throw TypeError('Invalid native terrain manifest provider');
   if(prepareNativeTerrainResources!==null&&typeof prepareNativeTerrainResources!=='function')throw TypeError('Invalid native terrain preparation');
   if(typeof nativeWorkerLifecycle!=='boolean')throw TypeError('Invalid native worker lifecycle option');
- if(!(module instanceof WebAssembly.Module)||typeof snapshot!=='string'||!Array.isArray(chunkKeys)||new Set(chunkKeys).size!==chunkKeys.length||typeof checkpointRaidWaitsOnly!=='boolean'||typeof compactPresentationPaths!=='boolean'||typeof prepareTransportSnapshots!=='boolean'||typeof observeWorldMotion!=='boolean'||typeof captureHistoricalEvents!=='boolean'||typeof captureHyenaDiagnostics!=='boolean'||typeof mudPresentation!=='boolean'||typeof retainTerrainHistory!=='boolean'||onTerrainChunk!==null&&typeof onTerrainChunk!=='function')throw TypeError('Invalid simulation authority initialization');
+ if(!(module instanceof WebAssembly.Module)||typeof snapshot!=='string'||!Array.isArray(chunkKeys)||new Set(chunkKeys).size!==chunkKeys.length||typeof checkpointRaidWaitsOnly!=='boolean'||typeof compactPresentationPaths!=='boolean'||typeof prepareTransportSnapshots!=='boolean'||typeof pausedAuthorityRecovery!=='boolean'||typeof observeWorldMotion!=='boolean'||typeof captureHistoricalEvents!=='boolean'||typeof captureHyenaDiagnostics!=='boolean'||typeof mudPresentation!=='boolean'||typeof retainTerrainHistory!=='boolean'||onTerrainChunk!==null&&typeof onTerrainChunk!=='function')throw TypeError('Invalid simulation authority initialization');
  for(const key of chunkKeys)parseSimulationChunkKey(key);
  const tutorialGuideTracker=createTutorialGuideRevision(),game=(restoringPhysics?deserializeConfirmedState:deserialize)(snapshot),loaded=new Map(),savedWaitBindings=game.workerRaidWaitBindings??null,presentationHeadings=presentationWorkerHeadingSeed===null?null:createPresentationWorkerHeadings(presentationWorkerHeadingSeed,{initialWorkerIds:game.workers.map(worker=>worker.id)});const savedCheckpoint=game.workerNativeAuthorityCheckpoint,savedEncounter=savedCheckpoint?.encounter;delete game.workerRaidWaitBindings;delete game.workerPhysicsCheckpoint;delete game.workerNativeAuthorityCheckpoint;let session,stopTasks,stopWorld,stopEvents,stopSettlements,physics=null,physicsInitializing=false,tutorial=null,closed=false,sequence=0,events=[],settlements=[],trackMicroIncome=false,trackedActor=null,trackMotionPeers=false,trackWorldMotion=observeWorldMotion,stopMotion=null,motionSegments=null,terrainGeneration=0,reportedTerrainGeneration=0;
   let guardianMetadata=null,guardianMetadataFailure=null,guardianTerrainEpoch=null,guardianTerrainManifest=null,activeHistoricalCapture=null;
@@ -163,7 +164,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   let nativeResourcePreparation=null;
   let pendingNativeWorldResources=[],stoppedTaskProjectionUnpublished=false,publishedNightHomeEndpoint=null;
   let nightHomeAdvance=null,nightHomeLoss=null,gatedRefugeHold=null;
-  let publishedElapsed=game.elapsed;
+  let publishedElapsed=game.elapsed,pausedRecoveryEnabled=pausedAuthorityRecovery,pausedRecovery=null;
   let publishedGameSequence=null,publishedPauses=[];
   let cropWaveSubmissionLoss=null;
   let nativeBodies=null,nativeProduction=null,nativeBirthRevision=null,nativeBirthsPending=false,gateBindings=null;
@@ -3297,6 +3298,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      restoringFarmFlight=false;
     }
     const nativeBoundaryPending=stoppedTaskProjectionUnpublished||pendingNativeWorldResources.length>0||lastNative?.publicationSequence===sequence;
+    const previousPausedRecovery=pausedRecovery;pausedRecovery=null;
     const checkpointPause=command.kind==='pause'&&command.reason==='menu'&&command.nativeAuthorityCheckpoint===true&&!game.pauses.includes('menu');
     let value=null,rejection=null,plantPlacementRegions=null,plantTerrainRetry=null,villagePlacementRegions=null,villageTerrainRetry=null,stepsExecuted=null,motionTrace=null,worldMotionTrace=null,motionTopologyBefore=null;const eventBoundaries=captureHistoricalEvents&&command.kind==='advance'?createHistoricalEventBoundaryCapture(game):null,commandLoadedChunks=[],previousTrackedActor=trackedActor,wasSuspended=game.pauses.length>0||!!game.result,clockCapture=command.captureClockSegments===true?{version:1,start:game.elapsed,end:game.elapsed,startPauses:[...game.pauses],endPauses:null,complete:true,segments:[]}:null;
     // trackIncome([]) can repair a stale day even when the game is paused.
@@ -3891,9 +3893,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const pauseCapture=checkpointPause&&!nativeStructurePreparation&&!nativeResidencyAdvance&&!nativeProduction?.status().active;
     const refugeReturn=refugeReturnCheckpoint();
     const flight=liveRaidFlightCheckpointOwners();
-    function checkpointState(requested){
-     const encounter=requested?planner.encounterCheckpoint(command.nativeAuthorityCheckpoint===true):null;
-     const captureNativeCheckpoint=requested&&command.nativeAuthorityCheckpoint===true&&
+    function checkpointState(requested,native=command.nativeAuthorityCheckpoint===true){
+     const encounter=requested?planner.encounterCheckpoint(native):null;
+     const captureNativeCheckpoint=requested&&native&&
        !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight);
      const civilCheckpoint=captureNativeCheckpoint?nativeCivilCheckpointState():game;
      const snapshotState=captureNativeCheckpoint&&civilCheckpoint===game?nativeAnimalCheckpointState(refugeReturn,flight):civilCheckpoint??game;
@@ -3951,13 +3953,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      // This checkpoint is opportunistic. A pause must still publish its live state.
      checkpoint=checkpointState(false);
     }
-    const {encounter,captureNativeCheckpoint,civilCheckpoint,snapshotState,activeNightClosing,workerLifecycle,nativeAuthorityCheckpoint}=checkpoint;
+    const {snapshotState,nativeAuthorityCheckpoint}=checkpoint;
+    function canSave(checkpoint){
+     const {encounter,captureNativeCheckpoint,civilCheckpoint,activeNightClosing,workerLifecycle,nativeAuthorityCheckpoint}=checkpoint;
+     return !!civilCheckpoint&&saveAvailable(refugeReturn,flight,nativeAuthorityCheckpoint?.cropWave)&&
+       (!encounter||!!nativeAuthorityCheckpoint)&&
+       !(captureNativeCheckpoint&&nativeBodies&&nativeWorkerLifecycle&&nativeDesertShelteredCenterRaid(game,game.raid?.animals[0])&&!workerLifecycle)&&
+       !(confirmedNightGateClosing&&restoringShelteredMotors===confirmedNightGateClosing||
+         activeNightClosing&&!nativeAuthorityCheckpoint?.nightGateClosing);
+    }
     const projectedPaths=compactPresentationPaths&&!captureHistoricalEvents&&command.kind==='advance'&&!terrainCheckpoint&&!motionTrace&&!motionInvalidation&&(game.workers.some(actor=>Array.isArray(actor.path)&&actor.path.length>1)||(game.raid?.animals??[]).some(actor=>Array.isArray(actor.path)&&actor.path.length>1));
-    const preparedState=prepareTransportSnapshots?prepareConfirmedStateTransport(snapshotState,{projectPaths:projectedPaths}):null;const result={sequence,value,...(pausedQuiescent?{pausedQuiescent:true}:{}),...(tutorialGuideRevision===null?{}:{tutorialGuideRevision}),...(projectedPaths?{presentationPaths:'head-v1'}:{}),...(nativeAuthorityCheckpoint?{nativeAuthorityCheckpoint}:{}),...(presentationWorkerHeadings?.length?{presentationWorkerHeadings}:{}),...(terrainCheckpoint?{terrainCheckpoint}:{}),...(command.steps!==undefined?{stepsExecuted}:{}),...(clockCapture?{clockSegments:clockCapture}:{}),...(eventBoundaries&&emitted.length?{historicalEventBoundaries:eventBoundaries.finish(emitted)}:{}),...(motionTrace?{motionTrace}:{}),...(worldMotionTrace?{worldMotionTrace}:{}),...(motionInvalidation?{motionInvalidation}:{}),...(rejection?{rejection}:{}),...(commandLoadedChunks.length?{commandLoadedChunks}:{}),...(physical===undefined?{}:{physicsCheckpoint:physical&&command.physicsCheckpoint==='encoded'?encodePhysicsCheckpoint(physical):physical}),residency:resident,physicsPose:physicsPoses?.[0]??null,...(physicsPoses?.length>1?{physicsPoses}:{}),elapsed:game.elapsed,pauses:[...game.pauses],events:emitted,...(emittedSettlements.length?{settlements:emittedSettlements}:{}),...(emitted.length?{presentationJournalVersion:2}:{}),presentationJournal:lifecycle,...(!checkpointRaidWaitsOnly||saveCommand||captureNativeCheckpoint?{raidWaitBindings:captureRaidWaitBindings(game,nav)}:{}),saveAvailable:saveAvailable(refugeReturn,flight,nativeAuthorityCheckpoint?.cropWave)&&(!encounter||!!nativeAuthorityCheckpoint),snapshot:preparedState?null:(projectedPaths?serializeConfirmedPresentationState(snapshotState):serializeConfirmedState(snapshotState)),terrainChanged:takeTerrainChanged()};if(preparedState){Object.defineProperty(result,'snapshot',{enumerable:true,configurable:true,get:()=>preparedState.snapshot});Object.defineProperty(result,authoritySnapshotFields,{value:preparedState.fields});}
-    if(!civilCheckpoint||captureNativeCheckpoint&&nativeBodies&&nativeWorkerLifecycle&&nativeDesertShelteredCenterRaid(game,game.raid?.animals[0])&&!workerLifecycle)
-      result.saveAvailable=false;
-    if(confirmedNightGateClosing&&restoringShelteredMotors===confirmedNightGateClosing||
-       activeNightClosing&&!nativeAuthorityCheckpoint?.nightGateClosing)result.saveAvailable=false;
+    const preparedState=prepareTransportSnapshots?prepareConfirmedStateTransport(snapshotState,{projectPaths:projectedPaths}):null;const result={sequence,value,...(pausedQuiescent?{pausedQuiescent:true}:{}),...(tutorialGuideRevision===null?{}:{tutorialGuideRevision}),...(projectedPaths?{presentationPaths:'head-v1'}:{}),...(nativeAuthorityCheckpoint?{nativeAuthorityCheckpoint}:{}),...(presentationWorkerHeadings?.length?{presentationWorkerHeadings}:{}),...(terrainCheckpoint?{terrainCheckpoint}:{}),...(command.steps!==undefined?{stepsExecuted}:{}),...(clockCapture?{clockSegments:clockCapture}:{}),...(eventBoundaries&&emitted.length?{historicalEventBoundaries:eventBoundaries.finish(emitted)}:{}),...(motionTrace?{motionTrace}:{}),...(worldMotionTrace?{worldMotionTrace}:{}),...(motionInvalidation?{motionInvalidation}:{}),...(rejection?{rejection}:{}),...(commandLoadedChunks.length?{commandLoadedChunks}:{}),...(physical===undefined?{}:{physicsCheckpoint:physical&&command.physicsCheckpoint==='encoded'?encodePhysicsCheckpoint(physical):physical}),residency:resident,physicsPose:physicsPoses?.[0]??null,...(physicsPoses?.length>1?{physicsPoses}:{}),elapsed:game.elapsed,pauses:[...game.pauses],events:emitted,...(emittedSettlements.length?{settlements:emittedSettlements}:{}),...(emitted.length?{presentationJournalVersion:2}:{}),presentationJournal:lifecycle,...(!checkpointRaidWaitsOnly||saveCommand||checkpoint.captureNativeCheckpoint?{raidWaitBindings:captureRaidWaitBindings(game,nav)}:{}),saveAvailable:canSave(checkpoint),snapshot:preparedState?null:(projectedPaths?serializeConfirmedPresentationState(snapshotState):serializeConfirmedState(snapshotState)),terrainChanged:takeTerrainChanged()};if(preparedState){Object.defineProperty(result,'snapshot',{enumerable:true,configurable:true,get:()=>preparedState.snapshot});Object.defineProperty(result,authoritySnapshotFields,{value:preparedState.fields});}
     // The corridor in a disk checkpoint is needed for cold restoration. The
     // live actor still belongs to the current admission and keeps its pose.
     if(snapshotState!==game)result.liveSnapshot=serializeConfirmedState(game);
@@ -3973,7 +3979,36 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(tutorial)result.tutorialUpdate=tutorial.updateStatus(projectedPaths?JSON.stringify(game):result.liveSnapshot??result.snapshot);if(pendingNativeWorldResources.length){result.nativeWorldResources=pendingNativeWorldResources;pendingNativeWorldResources=[];}
     if(publishedNightHomeEndpoint&&planner.nativeWorkerHomeInactive(publishedNightHomeEndpoint.actorId))publishedNightHomeEndpoint=null;
     publishedElapsed=game.elapsed;publishedGameSequence=game.sequence;publishedPauses=[...game.pauses];
-    hasPublishedSnapshot=true;if(coldWaveTerrainPublication===null)nativeProduction?.wake();return result;
+    hasPublishedSnapshot=true;if(coldWaveTerrainPublication===null)nativeProduction?.wake();
+    if(checkpointPause)pausedRecoveryEnabled=true;
+    const recoveryAdvance=pausedRecoveryEnabled&&command.kind==='advance'&&game.pauses.includes('menu')&&
+      !terrainCheckpoint&&!projectedPaths&&!nativeBoundaryPending&&!resident.missing.length&&
+      !emitted.length&&!emittedSettlements.length&&!lifecycle.length&&civilShieldPhysicsAvailable()&&
+      !nativeStructurePreparation&&!nativeResidencyAdvance&&(!nativeProduction||nativeProduction.status().phase==='idle');
+    if(recoveryAdvance)try{
+     // Paused advances still service authority maintenance. Compare the full
+     // published Game state and native owners before reusing a cold capture.
+     const state=preparedState?.fields??result.snapshot;
+     const wasm=session.core.wasm,clock=planner.nativeCausalClock();
+     const revision=JSON.stringify([planner.nativeWorldResourceBoundary(),clock,
+       wasm.nav_intent_session(),wasm.nav_intent_transition_sequence(),wasm.nav_intent_effective_time(),
+       nav.version,session.topologySource.revision(),session.core.chunkRevision(),terrainGeneration,
+       wasm.spatial_next_barrier_id(),wasm.spatial_next_polygon_id()]);
+     if(previousPausedRecovery?.revision===revision&&sameConfirmedRecoveryState(previousPausedRecovery.state,state)){
+      pausedRecovery=previousPausedRecovery;
+      if(pausedRecovery.base!==null)result.authorityRecovery={base:pausedRecovery.base};
+     }else{
+      pausedRecovery={state,revision,base:null};
+      const current=checkpointState(true,true);
+      if(current.nativeAuthorityCheckpoint&&canSave(current)){
+       const checkpoint={snapshot:current.snapshotState===game?result.snapshot:serializeConfirmedState(current.snapshotState),
+         nativeAuthorityCheckpoint:current.nativeAuthorityCheckpoint,raidWaitBindings:captureRaidWaitBindings(game,nav)};
+       pausedRecovery.base=sequence;
+       result.authorityRecovery={base:sequence,checkpoint};
+      }
+     }
+    }catch{pausedRecovery=null;}
+    return result;
     }
    },
    publishResidentTerrainForQa(publish){if(closed||typeof publish!=='function')throw TypeError('Invalid terrain bootstrap');const selected=session.core.currentChunk();try{for(const key of loaded.keys()){const [x,z]=parseSimulationChunkKey(key);if(session.core.selectChunk(x,z)<0)throw Error('Resident native chunk disappeared: '+key);publish(withMud(session.core.chunkPayload()),game.elapsed);}}finally{if(selected&&session.core.selectChunk(selected.cx,selected.cz)<0)throw Error('Could not restore selected native chunk');}},

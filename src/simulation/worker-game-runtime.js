@@ -1,4 +1,5 @@
 import {copyPublication} from './confirmed-snapshot-handoff.js';
+import {validateAuthorityRecoveryPublication} from './authority-recovery-publication.js';
 import {validateTutorialUpdateStatus} from '../tutorial/update-status.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {copyNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
@@ -169,6 +170,11 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     if(!checkpoint||typeof result.liveSnapshot!=='string'||result.unchanged===true)
      throw Error('Unexpected live snapshot for native checkpoint');
     publication=copyPublication(result,{omit:['snapshot','liveSnapshot'],add:{snapshot:result.liveSnapshot}});
+   }
+   if(result.authorityRecovery!==undefined){
+    if(command.kind!=='advance'||result.unchanged===true)throw Error('Unexpected paused authority recovery receipt');
+    meta.authorityRecovery=validateAuthorityRecoveryPublication(result.authorityRecovery,publication);
+    publication=copyPublication(publication,{omit:['authorityRecovery']});
    }
    const accepted=publication.unchanged===true?receiver.acceptUnchanged(publication,meta):receiver.accept(publication,meta);if(!accepted.accepted)throw Error('Confirmed scene publication rejected: '+accepted.reason);
    if(motion===undefined&&cut===undefined&&cropWaveCut===undefined&&gateMotionCut===undefined&&openingHomeCut===undefined&&nightHomeCut===undefined&&planned>1&&result.stepsExecuted<planned)queue.unshift({kind:'steps',count:planned-result.stepsExecuted,fast:item.fast});

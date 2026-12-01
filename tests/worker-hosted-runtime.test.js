@@ -58,6 +58,30 @@ for(const boundary of ['absent','later-publication','busy','wrong-time'])test(`a
  }finally{runtime.dispose();}
 });
 
+for(const boundary of ['same-source','foreign-source','missing-receipt'])test(`paused authority recovery checks ${boundary} across a confirmed range`,async()=>{
+ const worker={postMessage(){},terminate(){}},received=[];
+ let sequence=0;
+ const receiver={accept(publication){sequence=publication.sequence;received.push(publication);return {accepted:true};},
+  acceptUnchanged(){throw Error('Unexpected unchanged publication');},status:()=>({sequence,lastElapsed:10})};
+ const runtime=createWorkerHostedRuntime({confirmedReceiver:receiver,session:'s',clientOptions:{},
+  runtimeOptions:{coalescePublications:true},workerFactory:()=>worker});
+ const send=data=>worker.onmessage({data:{session:'s',...data}});
+ try{
+  const started=runtime.start();
+  const live={elapsed:10,pauses:['menu'],snapshot:'live',events:[]};
+  send({kind:'publication',publication:{...live,sequence:1}});
+  send({kind:'started',sequence:1,status:{}});await started;
+  const checkpoint={snapshot:'restorable',nativeAuthorityCheckpoint:{version:3},raidWaitBindings:[]};
+  send({kind:'publication',publication:{...live,sequence:2,authorityRecovery:{base:2,checkpoint}}});
+  const authorityRecovery=boundary==='missing-receipt'?{}:{authorityRecovery:{base:boundary==='same-source'?2:1}};
+  send({kind:'publication',tick:true,firstSequence:3,publication:{...live,sequence:5,...authorityRecovery}});
+  send({kind:'failure',message:'authority closed',authorityCut:{sequence:5,elapsed:10}});
+  assert.deepEqual(runtime.takeAuthorityRecoveryCheckpoint(),boundary==='same-source'?
+   {...checkpoint,sequence:2,elapsed:10,saveAvailable:true}:null);
+  assert(received.every(p=>p.authorityRecovery===undefined&&p.snapshot==='live'));
+ }finally{runtime.dispose();}
+});
+
 test('the host forwards the independent resource attachment without publishing state',async()=>{
  const messages=[],worker={postMessage:(message,transfer)=>messages.push({message,transfer}),terminate(){}},receiver={accept:()=>({accepted:true}),acceptUnchanged:()=>({accepted:true}),status:()=>({sequence:1,lastElapsed:0})},runtime=createWorkerHostedRuntime({confirmedReceiver:receiver,session:'s',clientOptions:{},workerFactory:()=>worker});
  const start=runtime.start();worker.onmessage({data:{kind:'publication',session:'s',publication:{sequence:1,elapsed:0,events:[]}}});worker.onmessage({data:{kind:'started',session:'s',sequence:1,status:{}}});await start;
