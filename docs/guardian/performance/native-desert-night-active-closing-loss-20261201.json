@@ -296,6 +296,58 @@
         "home19-loss-after-go.tap": "c08fc6f141e05007dc9d6e461a10759277716eec9a62c19879f114d2e4dd5902"
       }
     },
+    "recoveredAfterSubmittedHome19BeforeClosing": {
+      "revision": "1675f605e19e46eee6d58158b32977f5e1fdbfc7",
+      "fixture": "Continue loaded the public checkpoint just beyond the gate. The QA dispatcher parked the next advance only after Home19 publication. Device destruction followed the original Home19 submit. The harness removed its park after the replacement submit, and Hosted independently fenced and resumed the authority.",
+      "regression": {"passed": 152, "failed": 0, "skipped": 0},
+      "deterministic": "The two CPU controls cover an acquired Home route carrying a gate and a reload beyond it. Both reject a missing opening witness, the wrong scalar, a uniform unused by the draw, and a wrong replay after the first valid draw. The same acquired retirement survives and the next advance acquires its ordinary closing motor.",
+      "browser": {
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "clock": 274.77000000001107,
+        "home19SubmissionsCommitted": 1,
+        "previousHomeAbsenceDraw": 60,
+        "recoveryPublicationFloor": 76,
+        "recoveryHold": 23,
+        "retiredBodyId": 1,
+        "retirementSequence": 4,
+        "home19WorldTicket": 4,
+        "replacementFirstFrame": 1,
+        "replacementGateSamples": [{"gateId": 7, "opening": 1}],
+        "replacementNativeActorBindings": 0,
+        "activatedPublication": 85,
+        "closingTicket": 5,
+        "closingStartedAt": 274.77000000001107,
+        "raidSpawnAt": 275.00000000001086,
+        "approachFirstAge": 0,
+        "hits": [{"attackId": "attack-38", "clock": 321.5999999999685}, {"attackId": "attack-42", "clock": 328.749999999962}],
+        "centerHp": 560,
+        "ledgerUnchanged": true,
+        "raidEndedAt": 343.9899999999481,
+        "animalAbsenceFrame": 446,
+        "drains": 2,
+        "pageErrors": 0
+      },
+      "evidence": {
+        "after-home19-recovery-focus.tap": "e8f77ffa84dc2fc35ef8f3d58a066a3227220c23caf0474f0d0623beb61ec823",
+        "after-home19-recovery-regression.tap": "948d051eba0799b80d027ada44e138f2e2387d9cde13130bafddad3166a5146d",
+        "desert-night-gated-refuge-recovery-nvidia.mjs": "cbbe844a1e2fcd355b28027e7edbbe8dd4d26e0effa4dcae18321a76fe710ead",
+        "native-desert-gated-refuge-device-loss-qualified-20261201-extended.json": "3f1b1a16773e2ab7ec7645606c5058df4dd41725feebf727b9052f6c8bc14c3c",
+        "native-desert-gated-refuge-device-loss-resumed-20261201-extended.json": "c09cffc3896ee66b1ba352c1b49a0bc7c63f2c7474b5daa48ca86780ae660648"
+      }
+    },
+    "lossAfterSubmittedClosingBeforeRaid": {
+      "clock": 274.820000000011,
+      "closingWorldTicket": 5,
+      "gateOpening": 0.9166666666667425,
+      "motorFirstSubmittedAt": 274.77000000001107,
+      "motorFirstDraw": 3,
+      "callbacksSettled": true,
+      "replacementRoute": null,
+      "evidence": {
+        "closing-submitted-before-raid-loss.mjs": "4e02efc65befeafd9430c52f93ff1c79f0724778fe690f6ccdaffbf27a17f721",
+        "closing-submitted-before-raid-loss.tap": "3bfcfe7ff8c08e1ecbdf400f0e277c41e4fa643ab025840d2ea768eac26dab82"
+      }
+    },
     "evidence": {
       "home19-raid-boundary-final.tap": "605675e2f1f539de5a15693f5b2f2a2be0350581a23762984cfdbbc1b768277d",
       "home19-boundary-near-home.save.json": "849dcf2f67b01bbb77b7ac4edc8b852fb5428310888c63f01accedd6827cf9eb",
