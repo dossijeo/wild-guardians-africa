@@ -990,6 +990,8 @@ export const messages = {
   "Guardar partida": "Save game",
   "Guardar y volver al menú": "Save and return to menu",
   "Volver al menú": "Return to menu",
+  "La simulación se ha detenido": "The simulation has stopped",
+  "Vuelve al menú para continuar desde el último guardado. Se perderán los cambios posteriores a ese guardado.": "Return to the menu to continue from your last save. Any progress since that save will be lost.",
   "Volver al santuario": "Return to sanctuary",
   "Regresando al santuario": "Returning to the sanctuary",
   "Recorriendo el santuario": "Exploring the sanctuary",
