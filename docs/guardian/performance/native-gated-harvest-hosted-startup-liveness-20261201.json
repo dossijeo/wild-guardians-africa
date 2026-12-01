@@ -1,0 +1,159 @@
+{
+  "revision": "e22a1a3b81f994e1f612aefe33ce88f1483ec651",
+  "baselineRevision": "139e1b25cc6e579b11f514ab7c8386df84cf3535",
+  "scope": {
+    "browser": "Edge",
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "biome": "desierto",
+    "seed": 983,
+    "checkpointElapsed": 22.89999999999997,
+    "profile": "DEV nativeWorkerLifecycle, standalone WASM"
+  },
+  "runningHostedExit": {
+    "trigger": "The auditor calls close() in the Hosted Worker itself after the first Harvest15 draw with its clock held.",
+    "originalSession": "ab349143-42a7-411e-8231-6efd2e86d62a",
+    "originalEpoch": "b5e23889-fdfb-433f-8ec2-5d5176019cbd/1",
+    "rootError": "Hosted runtime stopped responding",
+    "probeId": 3,
+    "probeWaitMs": 20002.724853515625,
+    "mainObservedAfterExitMs": 21868.46484375,
+    "postFaultGameCommands": 0,
+    "storedSnapshotUnchanged": true,
+    "previousDrawDrainedBeforeReplacement": true,
+    "replacement": {
+      "session": "b3d0dfff-842d-41ab-a7da-039c4aee367f",
+      "epoch": "4563e2ba-21cd-4443-bd15-dffcf9fa7c15/1",
+      "drawSequence": 17,
+      "elapsed": 22.89999999999997,
+      "age": 0,
+      "actor": "worker-900011",
+      "task": "task-1000004",
+      "cropPicked": {
+        "id": "event-29210",
+        "type": "CropPicked",
+        "workerId": "worker-900011",
+        "targetId": "plant-1000003",
+        "crateId": "crate-1000005",
+        "simulationTime": 29.050000000000058,
+        "presentation": {
+          "x": -14,
+          "z": 11.8
+        }
+      },
+      "crateDelivered": {
+        "id": "event-29211",
+        "type": "CrateDelivered",
+        "workerId": "worker-900011",
+        "targetId": "crate-1000005",
+        "species": "mijo",
+        "multiplyIncome": {
+          "n": "0",
+          "d": "1"
+        },
+        "simulationTime": 40.35000000000081
+      },
+      "deliveries": 1,
+      "credit": {
+        "n": "14",
+        "d": "1"
+      },
+      "balance": {
+        "n": "177",
+        "d": "1"
+      },
+      "drained": true,
+      "errors": [],
+      "httpErrors": []
+    }
+  },
+  "preReadyAuthorityExit": {
+    "trigger": "During the first Continue the auditor holds the authority before its WASM fetch, observes replies from both Workers, and calls close() on the child before releasing startup.",
+    "originalSession": "894e448c-c2fd-469c-aed2-c8333060b0e4",
+    "hostedProbeReply": 1,
+    "authorityProbeReply": 1,
+    "rootError": "Error: Simulation authority stopped responding",
+    "loadingBanner": "No se ha podido preparar tu mundo.",
+    "unansweredProbeId": 2,
+    "probeWaitMs": 20001.1650390625,
+    "hostedNotificationAfterExitMs": 21985.43994140625,
+    "oldGameCommands": 0,
+    "storedSnapshotUnchanged": true,
+    "replacement": {
+      "session": "6012b241-42ab-403d-9b2c-ceb842fc9fa3",
+      "epoch": "3a200113-551c-44d5-836e-ace82a11cdbd/1",
+      "drawSequence": 16,
+      "elapsed": 22.89999999999997,
+      "age": 0,
+      "actor": "worker-900011",
+      "task": "task-1000004",
+      "cropPicked": {
+        "id": "event-29210",
+        "type": "CropPicked",
+        "workerId": "worker-900011",
+        "targetId": "plant-1000003",
+        "crateId": "crate-1000005",
+        "simulationTime": 28.350000000000048,
+        "presentation": {
+          "x": -14,
+          "z": 11.8
+        }
+      },
+      "crateDelivered": {
+        "id": "event-29211",
+        "type": "CrateDelivered",
+        "workerId": "worker-900011",
+        "targetId": "crate-1000005",
+        "species": "mijo",
+        "multiplyIncome": {
+          "n": "0",
+          "d": "1"
+        },
+        "simulationTime": 39.55000000000074
+      },
+      "deliveries": 1,
+      "credit": {
+        "n": "14",
+        "d": "1"
+      },
+      "balance": {
+        "n": "177",
+        "d": "1"
+      },
+      "drained": true,
+      "errors": [],
+      "httpErrors": []
+    }
+  },
+  "node": {
+    "hostRegression": {
+      "pass": 143,
+      "fail": 0
+    },
+    "hostedAuthorityWire": {
+      "pass": 4,
+      "fail": 0,
+      "filtered": 40
+    },
+    "baselineStartupProbe": {
+      "pass": 0,
+      "fail": 1,
+      "scope": "Expected failure of the new startup probe test with both original worker sources and their original clients"
+    }
+  },
+  "productionBuild": {
+    "backend": "webgpu-worker with remote Draw",
+    "result": "passed",
+    "bundleSeconds": 51.41
+  },
+  "remaining": "Continuation used the saved checkpoint. Transparent authority replacement, pathological delays while a Worker still responds, and browser behavior under long background suspension remain unqualified.",
+  "sha256": {
+    "hostedAuditor": "3a4d7267dbe34045a94e19c3ab72183df808e3c735a633e65512de6fadcc57e3",
+    "startupAuditor": "3902ce1bd62b62c85e2d02995c0a5ebd0671ea6a80bea5027b3818d12564e363",
+    "hosted": "eed96e38bd9eb49e95e0c434abf4ba3214893b9a2bd90cb627e5e6dfab434c88",
+    "startup": "c12f1181b9ff8ebee2c1e6e47ed0fa27028657f6d1b27c1d69cd452861b121d9",
+    "nodeBaselineStartup": "eb4db82910321fda8bcef05ffc8a7ce4a42c3b85e2d7f1881c374a1cae5b9b97",
+    "nodeHostRegression": "b0d66af9d23041c2ba81eab4a216193325079e952a6fb03486c45a764c9a7d45",
+    "nodeHostedAuthority": "c56ebfdfcb1c42d8cc925be3d20998bc6b8052bccd794215f5352366adc2ccca"
+  }
+}

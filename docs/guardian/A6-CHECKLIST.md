@@ -2320,6 +2320,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   la tarea en otra época y abonó una sola vez la caja a 39,40 s.
   [Cierre silencioso y límites](performance/native-gated-harvest-authority-silent-shutdown-20261201.json).
 
+  La aplicación también comprueba Hosted y Hosted comprueba la autoridad
+  desde el envío de la orden de arranque. Ambos Workers respondieron
+  durante una espera de WASM sin ejecutar comandos ni publicar Game.
+  En Edge con NVIDIA, cerrar Hosted después del primer dibujo de
+  Harvest15 mostró la salida de recuperación. Cerrar la autoridad antes
+  de que completara el arranque devolvió al menú con el aviso de carga.
+  Los guardados conservaron su contenido y la siguiente sesión adquirió
+  Harvest15 a los 22,90 s con edad cero.
+  [Cierre de Hosted y corte antes de READY](performance/native-gated-harvest-hosted-startup-liveness-20261201.json).
+
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
   cuerpos y el portón en el paquete 121, con reloj limitado a t13,95. Hosted
