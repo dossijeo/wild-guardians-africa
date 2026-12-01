@@ -1232,9 +1232,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   cosecha empieza mientras el compañero sigue en la misma pose. El mismo
   cuerpo cruza en Task14 y Carry16, ambos con el reloj de la hoja, y Game
   abona una sola entrega. En la preimagen el compañero abandona su pose
-  mientras la cosecha sigue esperando. Queda probar el desvío en NVIDIA y
+  mientras la cosecha sigue esperando. En NVIDIA Turing, el trabajador
+  pasó con 0,589 m de separación lateral y el compañero inmóvil. Draw
+  presentó Task14 y Carry16 a edad cero sobre el cuerpo 1 y el portón
+  1000000. Picking seleccionó al trabajador en Harvest15. La entrega
+  se confirmó una vez a los 39,25 s y Draw drenó sin errores. Queda
   resolver la ocupación persistente del destino.
-  [Control de Task14](../../tests/native-task-start-traffic.test.js).
+  [Control de Task14](../../tests/native-task-start-traffic.test.js) ·
+  [Recibo de NVIDIA](performance/native-desert-task14-parked-detour-20261201.json).
 
   En el control aislado de la sexta oleada de Sabana, los tres golpes de 5063
   dejan a 5067 esperando. La salida original de 5063 también queda bloqueada
