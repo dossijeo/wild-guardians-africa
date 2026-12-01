@@ -78,7 +78,13 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
   function receiveNativeResourceAttachment(data){if(!['nativeResourcePreparationAttached','nativeResourcePreparationAttachError'].includes(data.kind))return false;const item=nativeResourceAttachment;if(!item){fail(Error('Unexpected native resource attachment'));return true;}nativeResourceAttachment=null;if(data.kind==='nativeResourcePreparationAttachError')item.reject(Error(data.message||'Native resource attachment failed'));else if(data.version!==1){const error=Error('Invalid native resource attachment');item.reject(error);fail(error);}else item.resolve({version:1,session});return true;}
  const ready=new Promise((resolve,reject)=>{resolveReady=resolve;rejectReady=reject;});
  function finishFar(value,error=null){const item=farPending;if(!item)return;farPending=null;item.signal?.removeEventListener('abort',item.abort);if(error)item.reject(error);else item.resolve(value);}
-  function fail(error,lostWorker=false,completedAdvance=null){if(state==='failed'||state==='closed')return;failure=error;state='failed';terminalAfterResult=null;liveness?.dispose();rejectNativeStructureControl(error);rejectNativeProductionControl(error);rejectNativeResourceAttachment(error);farReplica?.dispose();farOutstanding=null;finishFar(null,error);rejectReady(error);nativeIntentAttachment?.reject(error);nativeIntentAttachment?.port.close?.();nativeIntentAttachment=null;reattach?.reject(error);reattach=null;inspection?.reject(error);inspection=null;inflight?.reject(error);inflight=null;for(const item of queue)item.reject(error);queue=[];decoder?.dispose();worker.terminate();try{onTerminalFailure?.(error,{lostWorker,...(completedAdvance?{completedAdvance}:{})});}catch{}}
+   function fail(error,lostWorker=false,completedAdvance=null){
+    if(state==='failed'||state==='closed')return;
+    // A bad late result can end the drain, but cannot replace the Worker loss
+    // or suggest that the failed authority is still available.
+    if(terminalAfterResult){error=terminalAfterResult.error;lostWorker=true;}
+    failure=error;state='failed';terminalAfterResult=null;liveness?.dispose();rejectNativeStructureControl(error);rejectNativeProductionControl(error);rejectNativeResourceAttachment(error);farReplica?.dispose();farOutstanding=null;finishFar(null,error);rejectReady(error);nativeIntentAttachment?.reject(error);nativeIntentAttachment?.port.close?.();nativeIntentAttachment=null;reattach?.reject(error);reattach=null;inspection?.reject(error);inspection=null;inflight?.reject(error);inflight=null;for(const item of queue)item.reject(error);queue=[];decoder?.dispose();worker.terminate();try{onTerminalFailure?.(error,{lostWorker,...(completedAdvance?{completedAdvance}:{})});}catch{}
+   }
   function settleTerminalAdvance(ticket,publication){
    if(!terminalAfterResult||terminalAfterResult.ticket!==ticket||!publication)return;
    const {error}=terminalAfterResult;
