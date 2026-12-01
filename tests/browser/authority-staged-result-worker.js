@@ -1,7 +1,9 @@
 // QA only: skip the ordinary notification after the real authority has
-// published its complete shared result, then surface a real Worker error.
+// published its complete shared result. Exercise either a Worker error or a
+// silent exit, without letting the dispatch fence record a posted result.
 const send=self.postMessage.bind(self);
 const cut='QA authority loss before staged-result notification';
+const silent=new URL(self.location.href).searchParams.get('loss')==='silent';
 let faulted=false;
 self.postMessage=(message,...args)=>{
  if(!faulted&&message.kind==='stagedResult'){
@@ -10,7 +12,8 @@ self.postMessage=(message,...args)=>{
   throw Error(cut);
  }
  if(faulted&&message.kind==='error'&&message.message.includes(cut)){
-  setTimeout(()=>{throw Error(cut);},0);
+  if(silent)self.close();
+  else setTimeout(()=>{throw Error(cut);},0);
   return;
  }
  return send(message,...args);

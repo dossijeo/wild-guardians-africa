@@ -8,7 +8,7 @@
     "src/simulation/simulation-authority-worker.js": "11405a6d1a6c686272368a9322580e12f262b386"
   },
   "harness": "/tests/browser/authority-staged-result.html",
-  "reproduction": "Serve this checkout with Vite's cross-origin isolation headers. With the shared result candidate present, call window.auditAuthorityStagedResult(url) with a saved native Harvest checkpoint served by the same origin.",
+  "reproduction": "Serve this checkout with Vite's cross-origin isolation headers. With the shared result candidate present, call window.auditAuthorityStagedResult(url, mode) with a saved native Harvest checkpoint served by the same origin and mode 'error' or 'silent'.",
   "fixtureSha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
   "browser": "OpenCode 2.2.6 / Chromium 152 / Electron 44.9.1 on Windows",
   "scope": "Real browser Worker and WASM; no Hosted replacement, draw or GPU acceptance.",
@@ -26,6 +26,17 @@
   "message": "Uncaught Error: QA authority loss before staged-result notification",
   "referenceEqual": true,
   "comparedFields": ["sequence", "elapsed", "snapshot", "events", "residency", "authorityRecovery"],
+  "lossModes": {
+    "error": {"recoveryMs": 23.69},
+    "silent": {
+      "message": "Simulation authority stopped responding",
+      "recoveryMs": 22012.73,
+      "completedAdvance": {"sequence": 2, "elapsed": 19.44999999999992, "ticket": 12, "staged": true},
+      "referenceEqual": true,
+      "signalSent": false,
+      "replacementMatched": true
+    }
+  },
   "replacement": {
     "transport": "new browser authority Worker restored from the recovered checkpoint",
     "elapsed": 19.44999999999992,
