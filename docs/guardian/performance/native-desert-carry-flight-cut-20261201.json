@@ -173,7 +173,22 @@
     "qualified": "NVIDIA Turing restores Carry on body 1 and picks its original worker. Stop25 at 14.8 submits the stopped pose and both gate openings [.5,0]. The prepared packet contains crate-1000004 at [-14,13.8]. Home18 and Home19 submit. The same warthog strikes the center four times and enters Retreat26 with its own clock.",
     "cut": "The run reaches elapsed 55.35 with no runtime fault. Its QA timeout stops the run before the installed Retreat ends at 57.1213, so this receipt does not establish RaidEnded or the ordinary successor."
   },
-  "acceptanceRemaining": "Qualify full physical raid completion and the northern alternate corridor, and verify device-loss recovery while Stop25 is retained.",
+  "northNvidia": {
+    "revision": "29137c725",
+    "file": "D:/wild-guardians-qa/native-desert-carry-flight-north-20261201-f-extended.json",
+    "sha256": "ffbc4b66fd14a54c3484c68cd200df8edfd935e09a5e5e02aa0fe11e1430bbd9",
+    "harness": {"file": ".cache/carry-disk/carry-flight-south-nvidia.mjs", "sha256": "82e200e762347a0af41cf6fcc4ae463eeffa6c4b754c0591b22319e2af2f42c1", "environment": "QA_HUD_ONLY=0 QA_FULL_SHIFT=1 QA_CARRY_NORTH=1"},
+    "stop": {"time": 15.25, "preparedTicket": 3, "committedTicket": 4, "submit": 89, "body": 1, "crateId": "crate-1000004", "drop": [-13.997948716376253, 13.638013178182963]},
+    "refuge": {"home18Submit": 90, "home19Submit": 353, "sameBody": true, "workerStatus": "home"},
+    "raid": {"target": "structure-2", "attackOrigin": [-9.075502395629883, 4.604605674743652], "hp": [600, 580, 560, 540, 520], "retreatSubmit": 866, "raidEnded": "event-29229", "raidEndedTime": 61.42, "firstAbsenceSubmit": 1018, "firstAbsenceClock": 61.5},
+    "checks": "The latest raid marker applies only to the scheduled raid. A new Draw after it has no animal binding or animal in the confirmed Game. The ledger remains unchanged, the crate is dropped once and never delivered, and Draw drains. The harness advances a controlled clock, so this run does not measure cadence."
+  },
+  "retainedStopDeviceLoss": {
+    "scope": "Production authority and both ports. GPU and device loss are deterministic doubles.",
+    "result": "Destroy Draw and retire the preparer while the exact Stop25 READY is withheld. The direct port drains, the prepared draw rejects, Stop25 never commits and Home18 is never requested. The authority refuses the recovery hold because the suspended advance still owns the world mutation.",
+    "evidence": {"file": ".cache/carry-flight-handoff/product/live-loss.json", "sha256": "0512fa9b4c79c1b17ed617ae7d3a213ea4b0d65cd3c4fd0bd5d76a806f3b3ae3"}
+  },
+  "acceptanceRemaining": "Verify device-loss recovery while Stop25 is retained and cover mixed Desert crop targets independently of the center-only raid controls.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
     "semanticControl": {"file": ".cache/carry-raid-opening-drop-only.json", "sha256": "68ab051e8521dec9f4c458b29425fa2c2c36dcc25300f30e9889de79fb465b77"},
