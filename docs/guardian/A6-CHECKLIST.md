@@ -2409,6 +2409,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   de otra mutación o un error de protocolo siguen sin acreditar ese corte.
   [Pérdida de la autoridad con el avance sin reclamar](performance/native-gated-harvest-nested-unclaimed-20261201.json).
 
+  Si la última captura de Game todavía espera crédito en la cola de
+  Window, Hosted conserva los ACK ordinarios hasta que Window acepta
+  esa publicación. El supervisor entrega la excepción original por
+  ese canal y cancela el evento de error duplicado del Worker hijo.
+  En Edge con NVIDIA Turing, la base ofreció el guardado con el corte
+  más reciente aún en cola. El sustituto de la revisión nueva retomó
+  Harvest15 desde la captura que estaba en cola. El control de CPU
+  conserva los hechos de esa publicación y rechaza un ACK inválido.
+  [Recibo](performance/native-gated-harvest-terminal-publication-20261201.json) ·
+  [Propagación de excepciones de Workers](https://html.spec.whatwg.org/multipage/webappapis.html#report-an-exception).
+
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
   cuerpos y el portón en el paquete 121, con reloj limitado a t13,95. Hosted
