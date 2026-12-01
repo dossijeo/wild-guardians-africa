@@ -1467,9 +1467,20 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     dos portones en el perfil Worker con HUD compacto y reloj normal de
     Hosted. NVIDIA verifica ambas aperturas en Stop25, Home19 y la recuperación
     del animal en el cultivo durante la preparación de Strike27. [Recibo](performance/native-desert-carry-flight-cut-20261201.json).
+
+    Desde el bootstrap que usa el selector, dos autoridades repitieron en
+    Desierto 712 la compra del centro, dos cultivos y el recinto automático.
+    Con WASM y cola Draw
+    determinista, coincidieron los comandos, los eventos y el estado completo
+    en las cinco salidas de incursión. Los cinco envíos de ausencia conservaron
+    el reloj y el portón cerrado. Hubo 14 golpes únicos y una derrota al
+    derrumbarse el centro. El control de un segundo cierre también pasó en el
+    mismo Draw después de retirar el binding del animal de la primera noche.
+    [Repetición determinista y contraste del arnés](performance/native-desert-enclosure-determinism-20261201.json).
+
     e-R3 y e-R4 siguen pendientes para el conjunto de intenciones pertinentes
-    desde el arranque ordinario, incluidos cambios de velocidad y la repetición
-    determinista de la partida integrada.
+    desde el arranque ordinario, incluida la repetición determinista con huida
+    y cambios de velocidad en la misma partida.
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
