@@ -14,7 +14,7 @@ import {copyNativeAnimalCropAttestation,copyNativeAnimalCropProposal,copyPending
 import {nativeMotionPresentationMatches} from '../native-motion-presentation-match.js';
 import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
-import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
+import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit} from '../../simulation/raids.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
@@ -1811,7 +1811,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
        !nativeShelteredCropCenterSuccessor(state,animal,worker)||
        selected?.target!==center||!nativeCenterAttackSite(state,center)||selected.native||selected.shieldId)return false;
     if(raidFlight?.carryCrop&&worker?.nativeRouteAdmission==='native-home')return 'busy';
-    const approach=refuge?.carryCrop&&refuge.raid===state.raid?
+    const carryRefuge=(refuge?.raid===state.raid||restoredRefuge?.raid===state.raid)&&nativeShelteredDesertCarryCrop(state,animal);
+    const approach=carryRefuge?
       sweptCarryFlightApproach(animal,center,selected.approach,nav):selected.approach;
     if(!approach?.path?.length)return false;
     writeAttackRouteInput(animal,approach.path);
@@ -5030,7 +5031,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         restoredEncounter=null;encounterImpact=null;encounterExhaustion=null;raidFlight=null;
         refuge={worker,raid:null,issued};
       }else if(raidFlight?.worker===worker&&source.reference.sourceRequest?.raidSpawnSequence===raidFlight.event){
-        refuge={worker,raid:raidFlight.raid,issued,contractDay:worker.contractDay,centerId:worker.centerId,carryCrop:raidFlight.carryCrop};
+        refuge={worker,raid:raidFlight.raid,issued,contractDay:worker.contractDay,centerId:worker.centerId};
         raidFlight=null;
       }else if(!state.raid&&!worker.incapacitated){
         ordinaryRefuge={worker,raid:null,issued};

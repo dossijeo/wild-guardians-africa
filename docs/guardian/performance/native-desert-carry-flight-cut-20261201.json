@@ -288,6 +288,26 @@
       "standaloneSha256": "9ec14ea2cfdeaaffb8244a069b49691ba16c5f8649891252ad24802c51a3afdd",
       "pthreadSha256": "954eef6171da145d47445feaab8cf5e5f35a5fd0b19d848e2ffb365b12e5a787"
     },
+    "refugeReload": {
+      "scope": "After Home19, a version-2 public checkpoint keeps the northern worker in the refuge and both settled gate openings. Separate reloads reacquire the crop approach and the already acquired strike. The latter preserves the saved attack ID, remaining duration, pose and phase. Each run reaches RaidEnded after one crop hit and three center hits with no further crate events.",
+      "approach": {"time": 22.625, "file": ".cache/carry-flight-handoff/product/crop-refuge-probe-refuge-approach.json", "sha256": "8e03a24eb90b8eec9c6ba7959321ba9b5c6ae028795e362d887f7f70585e8100"},
+      "strike": {"time": 25.325, "attackId": "attack-29213", "remaining": 1.4416667051613317, "file": ".cache/carry-flight-handoff/product/crop-refuge-probe-refuge-strike.json", "sha256": "c14f120c7b150a6c49584058c66dbded9f9d78ffa2d07f942948eed5d3184d28"},
+      "test": {"file": ".cache/carry-flight-handoff/product/desert-crop-refuge-branch.tap", "sha256": "bdea8773f811942fc78d164b6d05d5418e2143db6bfd76799478bd2633d5594e", "passed": 13},
+      "hardwareStrike": {
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-strike-20261201-extended.json",
+        "sha256": "678a97f2481bc41016a6f5eb718875ae12310a2699dad8da9d7a21f4f9915bc8",
+        "harness": {"file": ".cache/carry-disk/carry-crop-refuge-strike-nvidia.mjs", "sha256": "35151c26996f19530578f54ccead81beb1223956744333f5fc93a924781e3a94"},
+        "scope": "Edge and NVIDIA via the ordinary app and a version-2 public checkpoint taken during the original crop strike. The first submitted packet with the fresh binding contains the exact saved pose, phase and remaining duration with the worker already home. The saved attack registers once. The center retains 540 HP and the ledger is unchanged.",
+        "firstSubmit": 46,
+        "ticket": 3,
+        "time": 25.325,
+        "relativeTime": 0,
+        "raidEnded": 56.915,
+        "firstAbsence": 629,
+        "drained": true,
+        "pageErrors": 0
+      }
+    },
     "requiredWitness": "The animal can wait at its native birth pose while Home18 advances. Preserve the crop selected by Game and certify the replacement approach against the native resident sweep. Validate overlap on the actual native Home suffix, including gate holds. If the endpoint remains inside the encounter radius, require acknowledged Home19 before using that approach. Keep the same animal and attack reservation through the crop strike, subsequent target selection and retreat.",
     "probe": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.mjs", "sha256": "5ea64a3ee2e542f92df0f2d0e8c6ad9c2277db0106c489ca460ac696c935200c"},
     "receipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.tap", "sha256": "41c8c069bef9f1dff2ade15a0a577ba47f8c839434cd01daaeb4be3a34c0d57c"},
@@ -296,7 +316,7 @@
     "overlapProbe": {"file": ".cache/carry-flight-handoff/product/desert-crop-overlap.mjs", "sha256": "3311d4b90b6606abdee28651b89ac71418e217c4aa028e411ff365a50481e195"},
     "overlapReceipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-overlap.json", "sha256": "282c92c7be056fa556a4902033f97ed856251fdf997ebd4ae43669c6dff96e67"}
   },
-  "acceptanceRemaining": "Expand the ordinary mixed case to other targets and body encounters. Check save and recovery beyond Home19 during the active crop phase. Qualify the other gate orderings on NVIDIA and measure the full integrated presentation cadence.",
+  "acceptanceRemaining": "Expand the ordinary mixed case to other targets and body encounters. Qualify Draw replacement beyond Home19 during the active crop phase and the other gate orderings on NVIDIA. Measure the full integrated presentation cadence.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
     "semanticControl": {"file": ".cache/carry-raid-opening-drop-only.json", "sha256": "68ab051e8521dec9f4c458b29425fa2c2c36dcc25300f30e9889de79fb465b77"},

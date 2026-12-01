@@ -863,6 +863,10 @@ function nativeDesertCarryRaid(state,animal,worker){
  return drop?.type==='CrateDropped'&&drop.simulationTime===spawn.simulationTime&&
    spawn.raidFacts.actors?.some(actor=>actor.id===animal.id&&actor.species===animal.species)===true;
 }
+export function nativeShelteredDesertCarryCrop(state,animal){
+ const worker=state.workers[0];
+ return !!worker&&shelteredWorker(worker)&&nativeDesertCarryRaid(state,animal,worker);
+}
 export function nativeMovingHomeCropRaid(state,animal,worker){
  return worker?.status==='fleeing'&&nativeDesertCarryRaid(state,animal,worker)||
    state.biome==='gran-canon'&&nativeSingleCenterNight(state)&&state.raid.animals[0]===animal&&
@@ -1251,7 +1255,7 @@ export function nativeShelteredCropCenterSuccessor(state,animal,flightWorker=nul
  return (nativeShelteredWaveCenter(state,state.structures[0])&&state.raid.animals.includes(animal)||
    (nativeShelteredSingleCenterNight(state,animal)||nativeMovingHomeCropRaid(state,animal,flightWorker))&&operational(state.structures[0])||
    nativeCenterAttackCohort(state)&&(nativeDesertIntroductoryRaid(state,animal)||nativeShelteredSavannaCropRaid(state,animal)||
-     nativeDesertCarryRaid(state,animal,state.workers[0])))&&
+     nativeShelteredDesertCarryCrop(state,animal)))&&
    !activeCrops(state.plants).some(plant=>canAttackCrop(state,plant));
 }
 export function nativeCenterPresentationActor(state,animal){
@@ -1370,9 +1374,8 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
  }
  const centerAttack=target?.kind==='center'&&(wave?nativeShelteredWaveCenter(state,target):nativeCenterAttackCohort(state,flightWorker)||
   !flightWorker&&nativeShelteredCenterActor(state,animal));
- const worker=state.workers[0];
  const desertCrop=!centerAttack&&operational(state.structures[0])&&(nativeDesertIntroductoryRaid(state,animal)||
-   worker&&shelteredWorker(worker)&&nativeDesertCarryRaid(state,animal,worker));
+   nativeShelteredDesertCarryCrop(state,animal));
  const savannaCrop=wave||!centerAttack&&!flightWorker&&nativeShelteredSavannaCropRaid(state,animal);
  const shelteredCrop=!centerAttack&&(flightWorker?nativeMovingHomeCropRaid(state,animal,flightWorker):
    nativeShelteredSingleCenterNight(state,animal))&&operational(state.structures[0]);
