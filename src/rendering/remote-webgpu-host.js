@@ -1,5 +1,5 @@
 import {recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
-import {nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
+import {carryStopSubmission,nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
 import {centerRuinAnimalOwners,centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
 import {matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
@@ -1086,6 +1086,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         active.transportTiming.firstDrawCompletedAt = absoluteNow();
         recordTiming(frameTimings, active.transportTiming);
         const crop=active.admittedMotionBinding,cropKind=crop?.reference.kind;
+        const stoppedCarrySubmission=submitted&&active.initializedPreparation?carryStopSubmission(nativeRouteFrame,crop):null;
         const nativeSubmission=submitted&&active.initializedPreparation&&(cropKind===26||cropKind===27)&&
           clockElapsed===crop.reference.worldBoundary.effectiveTime&&
           nativeRouteFrame.bindings.some(row=>sameNativeAnimalCropReference(row.nativeAnimalCrop,crop.preparedReference)&&
@@ -1109,6 +1110,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         const original=guardianPointerSource&&guardianPointerOriginal;
         if(guardianPointerSource){guardianPointerFrames.push(guardianPointerSource);if(guardianPointerFrames.length>8)guardianPointerFrames.shift();}
         port.postMessage({ type: 'presented', ...(nativeSubmission?{nativeSubmission}:{}), ...(gateMotionSubmission?{gateMotionSubmission}:{}),
+          ...(stoppedCarrySubmission?{stoppedCarrySubmission}:{}),
           ...(centerRuinSubmission?{centerRuinSubmission}:{}),
           ...(guardianPointerSource?{guardianPointerSource:true}:{}),...(original?{guardianPointerOriginal:original,guardianPointerFrame:guardianPointerSource}:{}),
           sequence: active.sequence, metadata: active.metadata, transportTiming: active.transportTiming, absoluteTime: absoluteNow(), backend: 'webgpu', replayFrames: metrics.replayFrames });
@@ -1548,7 +1550,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         if(stopped&&(!preparedBindings.some(b=>recoveryBindingMatches(b,profile,ref)&&b.epoch===epoch)||
            stopFields.some(field=>!preparedBindings.some(b=>b.semantic==='stop-value'&&b.stopField===field&&b.epoch===epoch&&
              profile.sameReference(b.nativeStopped,ref)))))return true;
-        const predecessor=proof.stroll??proof.farm??proof.task;
+        const predecessor=proof.stroll??proof.farm??proof.task??proof.carry;
         if(stopped&&predecessor){
           const stoppedGates=proof.proof.reference.gates;
           if(stoppedGates.some(gate=>!preparedBindings.some(binding=>nativeStoppedGateClockMatches(binding,gate,proof.proof.preparedReference)))||

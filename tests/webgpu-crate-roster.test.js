@@ -31,6 +31,22 @@ test('crate remains unpublished until admission and is released on cancellation'
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 test('crate visibility and support follow the admitted terrain',async()=>{const scene=new Scene(),make=y=>{const m=new Mesh(new PlaneGeometry(48,48),new MeshBasicMaterial({side:DoubleSide}));m.rotation.x=-Math.PI/2;m.position.y=y;return m;},old=make(2),next=make(9),state={crates:[{id:'a',x:0,z:0}]};let visible=null;const roster=createWebGpuCrateRoster({scene,state,residency:{get:()=>next,getVisible:()=>visible},assetBank:{async acquireCrate(){return {model:new Group(),release(){}};}}});try{roster.sync();await flush();const root=scene.children[0];assert.equal(root.visible,false);visible=old;roster.sync();assert.equal(root.visible,true);assert.ok(Math.abs(root.position.y-2.025)<1e-5);visible=next;roster.sync();assert.ok(Math.abs(root.position.y-9.025)<1e-5);}finally{roster.dispose();old.geometry.dispose();old.material.dispose();next.geometry.dispose();next.material.dispose();}});
 function fixture(onSelectableChange=()=>{}){const scene=new Scene(),floor=new Mesh(new PlaneGeometry(48,48),new MeshBasicMaterial({side:DoubleSide}));floor.rotation.x=-Math.PI/2;floor.updateMatrixWorld(true);let resident=true,released=0;const pending=[];const bank={acquireCrate:profile=>new Promise(resolve=>pending.push({profile,resolve}))},state={crates:[]},roster=createWebGpuCrateRoster({scene,residency:{get:()=>resident?floor:null},state,assetBank:bank,onSelectableChange});return {scene,state,roster,pending,set resident(value){resident=value;},resolve(index){pending[index].resolve({model:new Group(),release(){released++;}});},get released(){return released;}};}
+test('the first recovered stopped draw waits for the admitted loose crate',async()=>{
+ const f=fixture(),crate={id:'crate-10',x:1,z:2},controller=new AbortController();
+ try{
+  f.state.crates=[crate];f.roster.sync();
+  await assert.rejects(f.roster.prepareRecoveredDrop(11),/lacks its loose crate/);
+  const cancelled=f.roster.prepareRecoveredDrop(10,controller.signal);
+  controller.abort();
+  await assert.rejects(cancelled,{name:'AbortError'});
+  const ready=f.roster.prepareRecoveredDrop(10);let settled=false;
+  ready.then(()=>{settled=true;},()=>{settled=true;});
+  await flush();assert.equal(settled,false);
+  f.resolve(0);const current=await ready;assert(current());
+  f.state.crates=[{...crate,x:3}];f.roster.sync();
+  assert.equal(current(),false);
+ }finally{f.roster.dispose();}
+});
 test('selectable generation observes crate admission, motion and removal',async()=>{let changes=0;const f=fixture(()=>changes++);f.state.crates=[{id:'a',x:0,z:0}];f.roster.sync();await flush();f.resolve(0);await flush();const admitted=changes;assert.ok(admitted>0);f.state.crates[0].x=1;f.roster.sync();assert.ok(changes>admitted);const moved=changes;f.state.crates[0].delivered=true;f.roster.sync();assert.ok(changes>moved);f.roster.dispose();});
 test('confirmed crate sync runs only for crate changes and terrain sync remains independent',async()=>{const f=fixture();f.state.crates=[{id:'a',x:0,z:0}];f.roster.sync();await flush();f.resolve(0);await flush();const root=f.scene.children[0];assert.equal(root.position.x,0);f.state.crates[0].x=1;f.roster.syncConfirmed(new Set(['suppressed']));assert.equal(root.position.x,0);f.roster.syncConfirmed(new Set(['crates']));assert.equal(root.position.x,1);f.resident=false;f.roster.sync();assert.equal(root.visible,false);f.resident=true;f.roster.sync();assert.equal(root.visible,true);f.state.crates[0].delivered=true;f.roster.syncConfirmed(null);assert.equal(f.scene.children.length,0);f.roster.dispose();});
 test('tracks only confirmed loose crates and releases resources on collection or delivery',async()=>{const f=fixture();f.state.crates=[{id:'a',x:0,z:0},{id:'done',x:1,z:0,delivered:true},{id:'held',x:2,z:0,carrierId:'worker'}];f.roster.sync();await flush();assert.equal(f.pending.length,1);assert.equal(f.pending[0].profile,'olderMale');f.resolve(0);await flush();assert.deepEqual(f.roster.status(),{closed:false,count:1,ready:1,pending:0});assert.equal(f.scene.children[0].userData.entityId,'a');f.state.crates[0].carrierId='worker';f.roster.sync();assert.equal(f.released,1);assert.equal(f.scene.children.length,0);f.roster.dispose();assert.equal(f.released,1);});

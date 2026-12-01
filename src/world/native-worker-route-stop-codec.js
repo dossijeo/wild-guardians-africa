@@ -113,3 +113,32 @@ export function nativeStoppedGateClockMatches(binding,gate,stop){
    codec.sameReference(selector.stop,stop);
 }
 export const NATIVE_STOP_POSE_FIELDS=Object.freeze({x:0,z:1,phase:3,yaw:4,arrived:6,runPhase:9,walkPhase:10,carryPhase:11});
+
+export function matchesCarryStopSubmission(value,sequence,proof){
+ const ref=proof.reference,flight=ref.carryFlight;
+ return !!flight&&!!proof.projection&&ref.routes.length===1&&value?.version===1&&
+   value.sequence===sequence&&value.elapsed===ref.worldBoundary.effectiveTime&&
+   sameNativeWorldBoundary(value.worldBoundary,ref.worldBoundary)&&
+   value.actorId===ref.sourceRoute.actorId&&value.bodyId===ref.routes[0].bodyId&&
+   value.crateId===flight.crateId&&value.raidSpawnSequence===flight.raidSpawnSequence;
+}
+
+export function carryStopSubmission(frame,proof){
+ const ref=proof?.reference,flight=ref?.carryFlight;
+ if(!flight||!proof.projection||ref.routes.length!==1||frame.clockElapsed!==ref.worldBoundary.effectiveTime||
+    !sameNativeWorldBoundary(frame.worldBoundary,ref.worldBoundary))return null;
+ const {sourceRoute,routes:[owner]}=ref;
+ const body=frame.bindings.find(row=>row.nativeStopped?.kind===nativeTaskRouteStopCodec.stoppedBodyKind&&
+   row.nativeStopped.actorId===sourceRoute.actorId&&nativeTaskRouteStopCodec.sameReference(row.nativeStopped.stop,proof.preparedReference));
+ const pose=proof.projection.routeEffects.rows;
+ if(!body?.projection||!body.bodyReference||body.bodyReference.bodyId!==owner.bodyId||
+    body.bodyReference.resumeGeneration!==owner.resumeGeneration||
+    !sameRoute(body.bodyReference.nativeRoute,sourceRoute)||
+    !sameNativeWorldBoundary(body.bodyReference.worldBoundary,ref.worldBoundary)||
+    !Object.entries(NATIVE_STOP_POSE_FIELDS).every(([field,index])=>body.projection[field]===Math.fround(pose[8+index]))||
+    !ref.gates.every((gate,i)=>frame.bindings.some(row=>
+      nativeStoppedGateClockMatches(row,gate,proof.preparedReference)&&sameNativeWorldBoundary(row.worldBoundary,ref.worldBoundary)&&
+      row.opening===Math.fround(proof.projection.gateEffects.rows[3*i+2]))))return null;
+ return {version:1,sequence:frame.sequence,elapsed:frame.clockElapsed,worldBoundary:frame.worldBoundary,
+   actorId:sourceRoute.actorId,bodyId:owner.bodyId,...flight};
+}

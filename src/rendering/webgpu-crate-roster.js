@@ -22,7 +22,23 @@ export function createWebGpuCrateRoster({scene,residency,state,assetBank,pipelin
    }
    if(!crate||(crate.profile??'olderMale')!==entry.profile)remove(id,entry);
   }
-  for(const [id,crate] of desired){let entry=entries.get(id);if(entry){update(entry,crate);continue;}entry={profile:crate.profile??'olderMale',root:null,pendingRoot:null,lease:null,controller:new AbortController(),surface:createActorTerrainSampler(residency)};entries.set(id,entry);Promise.resolve().then(()=>assetBank.acquireCrate(entry.profile)).then(async lease=>{if(closed||entries.get(id)!==entry){lease.release();return;}entry.lease=lease;const root=new Group();entry.pendingRoot=root;root.visible=false;root.userData.entityId=id;root.add(lease.model);const publish=()=>{if(closed||entries.get(id)!==entry)return;entry.pendingRoot=null;entry.root=root;scene.add(root);onSelectableChange();const current=(state.crates??[]).find(c=>c.id===id);if(current&&!current.delivered&&!current.carrierId)update(entry,current);else remove(id,entry);};if(pipelineAdmission){const options={signal:entry.controller.signal};if(typeof pipelineAdmission.prepareAndPublish==='function')await pipelineAdmission.prepareAndPublish(root,options,publish);else{await pipelineAdmission.prepare(root,options);publish();}}else publish();}).catch(error=>{if(closed||entries.get(id)!==entry)return;remove(id,entry);onError(error);});}
+  for(const [id,crate] of desired){let entry=entries.get(id);if(entry){update(entry,crate);continue;}entry={profile:crate.profile??'olderMale',root:null,pendingRoot:null,lease:null,controller:new AbortController(),surface:createActorTerrainSampler(residency)};entries.set(id,entry);entry.ready=Promise.resolve().then(()=>assetBank.acquireCrate(entry.profile)).then(async lease=>{if(closed||entries.get(id)!==entry){lease.release();return;}entry.lease=lease;const root=new Group();entry.pendingRoot=root;root.visible=false;root.userData.entityId=id;root.add(lease.model);const publish=()=>{if(closed||entries.get(id)!==entry)return;entry.pendingRoot=null;entry.root=root;scene.add(root);onSelectableChange();const current=(state.crates??[]).find(c=>c.id===id);if(current&&!current.delivered&&!current.carrierId)update(entry,current);else remove(id,entry);};if(pipelineAdmission){const options={signal:entry.controller.signal};if(typeof pipelineAdmission.prepareAndPublish==='function')await pipelineAdmission.prepareAndPublish(root,options,publish);else{await pipelineAdmission.prepare(root,options);publish();}}else publish();}).catch(error=>{if(closed||entries.get(id)!==entry)return;remove(id,entry);onError(error);});}
+ }
+ async function prepareRecoveredDrop(crateId,signal){
+  if(closed||signal?.aborted)throw new DOMException('Recovered crate preparation cancelled','AbortError');
+  const id='crate-'+crateId,entry=entries.get(id),crate=state.crates.find(row=>row.id===id);
+  if(!entry?.ready||!crate||crate.carrierId||crate.delivered)throw Error('Recovered stop lacks its loose crate');
+  let abort;
+  const cancelled=new Promise((resolve,reject)=>{
+   abort=()=>reject(new DOMException('Recovered crate preparation cancelled','AbortError'));
+   signal?.addEventListener('abort',abort,{once:true});
+  });
+  try{await Promise.race([entry.ready,cancelled]);}
+  finally{signal?.removeEventListener('abort',abort);}
+  const current=()=>!closed&&!signal?.aborted&&entries.get(id)===entry&&state.crates.includes(crate)&&!crate.carrierId&&
+    !crate.delivered&&entry.root?.visible&&entry.root.position.x===crate.x&&entry.root.position.z===crate.z;
+  if(!current())throw Error('Recovered loose crate is not resident at the stopped pose');
+  return current;
  }
  function prepareTerrainSupport(view){
   const previous=createSettlementHeightSampler(residency),next=createSettlementHeightSampler(view),parts=[];
@@ -91,5 +107,5 @@ export function createWebGpuCrateRoster({scene,residency,state,assetBank,pipelin
    };
   }catch(error){cancel();throw error;}
  }
- return {sync,prepareTerrainSupport,prepareCarryFlightDrop,syncConfirmed(changedKeys){if(changedKeys==null||changedKeys.has('crates'))sync();},status(){let ready=0;for(const entry of entries.values())if(entry.root?.visible)ready++;return {closed,count:entries.size,ready,pending:entries.size-ready};},dispose(){if(closed)return;closed=true;for(const [id,entry] of entries)remove(id,entry);}};
+ return {sync,prepareTerrainSupport,prepareCarryFlightDrop,prepareRecoveredDrop,syncConfirmed(changedKeys){if(changedKeys==null||changedKeys.has('crates'))sync();},status(){let ready=0;for(const entry of entries.values())if(entry.root?.visible)ready++;return {closed,count:entries.size,ready,pending:entries.size-ready};},dispose(){if(closed)return;closed=true;for(const [id,entry] of entries)remove(id,entry);}};
 }

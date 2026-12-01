@@ -643,7 +643,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
      ...(ruin?{nativeCenterRuin:ruin}:shield?{nativeShieldProposal:proposal,shieldGeometry}:barrier?{nativeBarrierAdditionTemplate:template,nativeBarrierWallEntities}:{stopEffects:proposal,[stop.wireTemplateField]:template}),proposalOwner:item});
     if(!current()||!raw.valid()){raw.abort();throw Error('Direct native resources became stale');}
     item.descriptor.phase='ready';
-    return {canonicalPropsUnmasked:true,preparedWorldBoundary:raw.preparedWorldBoundary,...(ruin?{preparedFrameSequence:raw.preparedFrameSequence,presented:raw.presented}:{}),...(preparedField?{[preparedField]:template}:{}),valid:()=>current()&&item.descriptor.phase==='ready'&&raw.valid(),abort:cancel,
+    return {canonicalPropsUnmasked:true,preparedWorldBoundary:raw.preparedWorldBoundary,...(ruin||template?.carryFlight?{preparedFrameSequence:raw.preparedFrameSequence,presented:raw.presented}:{}),...(preparedField?{[preparedField]:template}:{}),valid:()=>current()&&item.descriptor.phase==='ready'&&raw.valid(),abort:cancel,
      commit(data){
       if(!current()||!raw.valid())throw Error('Direct native resources not retained');
       if(hasOtherTerrainStopField(data,'bindingField',stop))throw Error('Native stopped Surface mixes final source families');
@@ -1141,12 +1141,12 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       unattendedMotors&&sameNativeWorldBoundary(replayed,gateMotion.previousWorldBoundary)||
       (stationary||woundedHome||pendingFlight||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
       (!replayed||nativeRecoveryCovers(boundary,replayed));
-    const recoveredStoppedGates=[];
+    const recoveredStops=[];
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
       stream.status().sequence===sequence&&state.elapsed===at&&refugeCurrent()&&ruinCurrent()&&motorsCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&pendingWorkersCurrent()&&guardianCurrent()&&waveCurrent()&&
       (!(unattendedMotors||pendingGateMotion)||!state.raid&&state.workers.every(worker=>worker.status==='home'))&&
       wallRepairs.every(row=>at===row.at&&recoveredWallRepairProjectionMatches(state.structures.find(item=>item.id===row.reference.entityId),row))&&
-      replayMatches&&recoveredStoppedGates.every(current=>current())&&sameNativeWorldBoundary(preparedNativeWorldBoundary,replayed)&&
+      replayMatches&&recoveredStops.every(current=>current())&&sameNativeWorldBoundary(preparedNativeWorldBoundary,replayed)&&
       sameNativeWorldBoundary(remoteGpu.requiredNativeWorldBoundary(),boundary);
     if(!Number.isSafeInteger(recoveryHold)||recoveryHold<1||!remoteGpu||
        !members.every(member=>member.execution.executedThrough===at&&(member.crop?roster:workers))||ownerSignal?.aborted||!current())
@@ -1186,14 +1186,16 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
           await workers.prepareRecoveredTaskSettlement(input,support,{signal:ownerSignal,isCurrent:current,
             getPickAge:reference=>nativePickFrame.getSettlementElapsed(reference)});
         }else if(profile.stopProjectionMatches){
-          const template=resources.strollTemplate??resources.farmTemplate??resources.taskTemplate;
+          const template=resources.strollTemplate??resources.farmTemplate??resources.taskTemplate??resources.carryTemplate;
+          const stopped=resources[profile.bindingField];
+          if(stopped.carry)recoveredStops.push(await crates.prepareRecoveredDrop(stopped.carry.reference.crateId,ownerSignal));
           const gates=template?.gates.length?
-            settlements.recoveredStoppedGateOwners(template,resources[profile.bindingField],{
+            settlements.recoveredStoppedGateOwners(template,stopped,{
               getStoppedProjection:(selector,epoch)=>nativePickFrame.getStoppedGate(selector,epoch)
             }):null;
           if(gates){
             await waitNativePublication(sequence,ownerSignal??new AbortController().signal,gates.current);
-            recoveredStoppedGates.push(gates.current);
+            recoveredStops.push(gates.current);
           }
           await workers.prepareRecoveredStoppedWorker({...input,terrain:terrainSupport},{signal:ownerSignal,isCurrent:current,
             ...(gates?{prepareGateParticipants:gates.prepare}:{}),

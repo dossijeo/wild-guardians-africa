@@ -1,4 +1,5 @@
 import {attachNativeSourcePresentation} from './native-source-presentation.js';
+import {stoppedCarryPublicationMatches} from '../world/native-task25-home-recovery.js';
 import {terrainStopWireProtocol} from '../simulation/terrain-stop-reservation.js';
 import {copyNativeFarmArrivalHeldExecution,nativeFarmArrivalContinuesHeld,nativeFarmArrivalSourcePose} from '../world/native-farm-arrival-route.js';
 import {nativeIdleStrollLiveState,nativeIdleStrollSavedState} from '../world/native-idle-stroll-state.js';
@@ -355,6 +356,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
       const actorId='worker-'+ref.actorId,entry=entries.get(actorId),pose=pendingTask?execution.pose:proof.held.pose;
       const current=()=>{
         const worker=entry?.entity,task=tasks.get(worker?.taskId);
+        if(proof.carry)return options.isCurrent()&&execution.executedThrough===state.elapsed&&stoppedCarryPublicationMatches(state,proof);
         const admission=heldFarm?'native-farm-arrival-held':profile.admission;
         return !!worker&&options.isCurrent()&&execution.executedThrough===state.elapsed&&worker.nativeRouteAdmission===admission&&
           !worker.crateId&&!worker.recovery&&!worker.incapacitated&&!worker.raidReturn&&worker.path===null&&worker.running===false&&worker.gateWaiting===false&&
@@ -367,6 +369,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
       if(!current()||entry.nativePending||entry.nativeState)throw Error('Recovered stop differs from the confirmed worker');
       const support=farm?terrain.prepareNativeFarmArrivalProposal(validated.farmTemplate,{terrainManifest}):
         stroll?terrain.prepareNativeIdleStrollProposal(validated.strollTemplate,{terrainManifest}):
+        proof.carry?terrain.prepareNativeTaskConsequenceProposal(validated.carryTemplate,{terrainManifest}):
         terrain.prepareNativeTaskStartProposal(validated.taskTemplate,{terrainManifest});
       const foot=terrain.prepareNativeBody(proof.bodyReference,Float64Array.from(proof.proof.projection.routeEffects.rows.slice(8,26)));
       if(!support?.valid()||!foot?.valid())throw Error('Recovered stop source terrain is unavailable');
@@ -383,7 +386,8 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
         }
       }
       const routeSupport={...support,valid:()=>support.valid()&&foot.valid(),presentation:{...support.presentation,kind:'native-route-presentation',
-        version:1,nativeRoute:proof.bodyReference.nativeRoute,executionScope:'canonical-native',nativeCrossingAdmitted:false,gates:[]}};
+        version:1,nativeRoute:proof.bodyReference.nativeRoute,executionScope:'canonical-native',nativeCrossingAdmitted:false,
+        motionFlags:proof.carry?0:support.presentation.motionFlags,gates:[]}};
       return prepareWorkerRoute(actorId,routeSupport,{...options,getPickTime:()=>options.getProjection(ref.selector,ref.epoch).at},
         {resources:validated,current,stopped:{support,foot,gateCount:proof.proof.reference.gates.length,
           getProjection:()=>options.getProjection(ref.selector,ref.epoch)},

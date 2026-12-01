@@ -1646,11 +1646,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           throw Error('Recovered stopped worker differs from its pending request');
         return ()=>{
           if(!current())throw Error('Recovered stopped worker was revoked before materialization');
-          const {projection,...stop}=proof.proof,p=stop.reference.sourceRoute,predecessor=proof.task??proof.farm??proof.stroll;
+          const {projection,...stop}=proof.proof,p=stop.reference.sourceRoute,predecessor=proof.carry??proof.task??proof.farm??proof.stroll;
           actor.revoked={actorId:ref.actorId,handle:p.routeHandle,assignmentSequence:p.assignmentSequence,
             startTime:predecessor.reference.worldBoundary.effectiveTime,safeUntil:ref.worldBoundary.effectiveTime,lastDrawTime:null,actor,
             revokedState:4,revokedSequence:proof.revokedSequence,stopProof:stop,[requestField]:request,
-            ...(home?{taskStopBodyId:ref.bodyId}:kind===12?{issuedStroll:predecessor,strollAdmitted:true}:
+            ...(home?{taskStopBodyId:ref.bodyId,...(proof.carry?{issuedConsequence:predecessor,consequenceAdmitted:true}:{})}:kind===12?{issuedStroll:predecessor,strollAdmitted:true}:
               {issuedFarmArrival:predecessor,farmArrivalAdmitted:true})};
           actor.proof=proof.bodyReference;
           actor.stoppedProjection=stoppedProjection(stop,projection.routeEffects.rows.slice(8,26),

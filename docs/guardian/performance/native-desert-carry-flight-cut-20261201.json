@@ -216,9 +216,19 @@
       "harness": {"file": ".cache/carry-flight-handoff/product/post-go-source.mjs", "sha256": "15b5937d9b1d2f52b073c33e247d9c379b8756b917eca72feb9fb265ecee5887"},
       "receipt": {"file": ".cache/carry-flight-handoff/product/post-go-source.tap", "sha256": "ecff40c10c5ca6d4696b6f0ebd4ab90ae6ab75b0fed7e154c652df72efe95da0"}
     },
+    "correction": "The authority retains the in-progress advance at the acquired Stop25 while waiting for the real submission receipt. If Draw retires, kind 25 rebuilds from the original Carry16 table, the acquired stop, the raid-linked Home request and the released crate. The replacement must present the exact stopped body and motor values before binding a new resource endpoint and declaring the animal route. The remaining real-time fraction and whole steps then run once. The control covers both retirement orders with the stopped motors and the already-settled gate.",
+    "nvidia": {
+      "file": "D:/wild-guardians-qa/native-desert-carry-stop-go-loss-20261201-b-extended.json",
+      "sha256": "05e49c80e894f228ee6675de9813173550d35954b711312fbb4b15c18920997c",
+      "harness": {"file": ".cache/carry-disk/carry-stop-go-loss-nvidia.mjs", "sha256": "ea10add16c43f7623405a16192f22b0c34bd249e58bf4a20312cf2dd845ce63b"},
+      "cut": {"time": 15.25, "lastOldSubmit": 127, "lastOldTicket": 2, "withheldSequence": 128, "preparedTicket": 3, "acquiredTicket": 4, "retiredPublication": 41},
+      "replacement": {"firstSubmit": 1, "body": 1, "relativeTime": 0.6499999761581421, "stoppedGateId": 1000000, "stoppedGateOpening": 0, "settledGateId": 1000001, "settledGateOpening": 1, "pickedWorker": "worker-900011", "crateId": "crate-1000004", "drop": [-13.997948716376253, 13.638013178182963], "home18Submit": 7, "home19Submit": 296},
+      "raid": {"hits": ["attack-29217", "attack-29220", "attack-29223", "attack-29226"], "retreatSubmit": 799, "raidEnded": "event-29230", "raidEndedTime": 61.62, "firstAbsenceSubmit": 953, "firstAbsenceClock": 61.7, "drained": true},
+      "scope": "Edge with a real NVIDIA device, northern approach and controlled simulation time. The old Draw withheld the acquired packet before submitting it. The replacement recorded the authored crate model before the first submission. Its position matches the stop, and the ledger and crate event counts agree with the ordinary run."
+    },
     "reproduce": "node --no-warnings --loader ./.cache/carry-flight-handoff/product/post-go-boundary.mjs --test --test-name-pattern=\"a Desert raid stops gated Carry16\" tests/native-terminal-worker-task-recovery.test.js"
   },
-  "acceptanceRemaining": "Verify device loss after Stop25 acquires and before its first submission. Cover mixed Desert crop targets independently of the center-only raid controls.",
+  "acceptanceRemaining": "Cover mixed Desert crop targets independently of the center-only raid controls. The post-GO hardware receipt covers the northern approach; the moving state of both gates is tested with the deterministic device.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
     "semanticControl": {"file": ".cache/carry-raid-opening-drop-only.json", "sha256": "68ab051e8521dec9f4c458b29425fa2c2c36dcc25300f30e9889de79fb465b77"},

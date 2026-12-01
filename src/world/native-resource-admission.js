@@ -71,7 +71,8 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
         });
         try{preparedResources=await Promise.race([preparing,interrupted]);}finally{preparationController.signal.removeEventListener('abort',stopWaiting);}
         if(!preparedResources||['valid','commit','abort'].some(key=>typeof preparedResources[key]!=='function')||preparedResources.valid()!==true)throw Error('Native resources were not prepared');
-        if(protocol?.confirmCropMotion&&typeof preparedResources.commitAndWaitForSubmission!=='function')throw Error('Native crop lacks submission confirmation');
+        if((protocol?.confirmCropMotion||protocol?.confirmCarryStop)&&typeof preparedResources.commitAndWaitForSubmission!=='function')
+          throw Error('Native motion lacks submission confirmation');
         if(protocol?.preparedFrameRequired&&!preparedResources.preparedWorldBoundary)throw Error('Native gate requires a retained prepared command packet');
         if(epoch()!==owner||getPublication()!==source||source.status().closed||!coversGpuConsumers(source))return outcome('control-replaced');
         if(protocol?.deferred){
@@ -133,7 +134,7 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
           motion.attest(native,reference,preparedMotionTemplate,protocol)));
         if(committed.status===1&&preparedResources){
           const data={worldBoundary:nativeWorldBoundary(),resources:committed.value.resources,...(preparedMotionTemplate?{[bindingField]:motionRoutes[0]}:{})};
-          if(protocol?.confirmCropMotion){
+          if(protocol?.confirmCropMotion||protocol?.confirmCarryStop){
             submission=preparedResources.commitAndWaitForSubmission(data);
             submission.catch(()=>{});
           }else if(preparedResources.commit(data)!==true)throw Error('Native prepared resources were not retained for publication');
@@ -159,6 +160,8 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
     }catch(error){commitFailed=commitAttempted;answer=stoppedCommit!==null&&error===stoppedCommit?stoppedCommit:outcome(physicalCommitted?'committed-control-failed':'control-failed',{...committedValue,error:String(error?.message??error)});}
     finally{finalizeAdmission();}
     if(submission){
+      if(protocol?.confirmCarryStop&&answer.status==='committed')
+        return {...answer,submitted:submission.finally(cleanupPreparation)};
       try{if(answer.status==='committed')await submission;}
       catch(error){answer=outcome('committed-control-failed',{...committedValue,error:String(error?.message??error)});}
       finally{cleanupPreparation();}

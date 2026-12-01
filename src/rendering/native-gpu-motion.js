@@ -8,7 +8,7 @@ import {sameNativeIdleStrollReference,nativeIdleStrollSuccessor} from '../world/
 import {nativeWorkerRouteRecoveryProfile} from '../world/native-worker-route-recovery.js';
 import {nativeFarmArrivalRouteSuccessor,nativeFarmArrivalSourcePose,sameNativeFarmArrivalRouteReference} from '../world/native-farm-arrival-route.js';
 import {nativeHomeRouteSource,nativeHomeRouteSuccessor} from '../world/native-home-route.js';
-import {nativeTaskConsequenceSuccessor} from '../world/native-task-consequence.js';
+import {nativeTaskConsequenceSuccessor,sameNativeTaskConsequenceReference} from '../world/native-task-consequence.js';
 import {nativeClockResourceEnd} from './native-clock-resource-end.js';
 import {nativeResumeSuccessor} from '../world/native-resume-reference.js';
 import {DataTexture,FloatType,NearestFilter,RGBAFormat,Vector3,Vector4} from 'three';
@@ -47,11 +47,13 @@ export function createRecoveredStoppedWorkerGpuMotion({resources,getProjection,.
     proof=source[profile.bindingField],presentation=options.support?.presentation,farm=profile.kind===24,stroll=profile.kind===12;
   if(!(farm?sameNativeFarmArrivalRouteReference(source.farmTemplate.nativeFarmArrival,presentation?.nativeFarmArrival):
     stroll?sameNativeIdleStrollReference(source.strollTemplate.nativeIdleStroll,presentation?.nativeIdleStroll):
+    proof.carry?sameNativeTaskConsequenceReference(source.carryTemplate.nativeConsequence,presentation?.nativeConsequence):
     sameNativeTaskStartReference(source.taskTemplate.nativeStart,presentation?.nativeStart)))
     throw Error('Recovered stopped body has a different source table');
-  const original=(farm?createNativeFarmArrivalGpuMotion:stroll?createNativeIdleStrollGpuMotion:createNativeTaskStartGpuMotion)(options);
+  const original=(farm?createNativeFarmArrivalGpuMotion:stroll?createNativeIdleStrollGpuMotion:
+    proof.carry?createNativeTaskConsequenceGpuMotion:createNativeTaskStartGpuMotion)(options);
   try{
-    original.setExecutionEpoch((proof.farm??proof.stroll??proof.task).reference.worldBoundary.effectiveTime);
+    original.setExecutionEpoch((proof.farm??proof.stroll??proof.task??proof.carry).reference.worldBoundary.effectiveTime);
     const nativePose=Float64Array.from(proof.proof.projection.routeEffects.rows.slice(8,26));
     return original.prepareStopped({reference:proof.reference.selector,nativePose,height:options.height,
       isCurrent:options.support.valid,getProjection});

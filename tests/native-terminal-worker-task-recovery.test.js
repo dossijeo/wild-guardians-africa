@@ -10,8 +10,10 @@ import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {prepareNativeTaskConsequenceGpuTable,sampleNativeRouteGpuTableRelative} from '../src/rendering/native-route-gpu-table.js';
-import {createRecoveredWorkerRouteGpuMotion} from '../src/rendering/native-gpu-motion.js';
+import {createRecoveredStoppedWorkerGpuMotion,createRecoveredWorkerRouteGpuMotion} from '../src/rendering/native-gpu-motion.js';
 import {nativeWorkerRouteRecoveryProfile} from '../src/world/native-worker-route-recovery.js';
+import {NATIVE_STOP_POSE_FIELDS,nativeTaskRouteStopCodec} from '../src/world/native-worker-route-stop-codec.js';
+import {stoppedCarryPublicationMatches} from '../src/world/native-task25-home-recovery.js';
 import {nativeTaskActionProjectionMatches} from '../src/world/native-task-action-attestation.js';
 import {nativeTaskActionRemainingDuration} from '../src/world/native-task-action-presentation.js';
 import {copyNativeTaskConsequenceProposal,nativeDeliveryProjectionMatches} from '../src/world/native-task-consequence.js';
@@ -292,12 +294,14 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
   assert(save,'expected Carry with a moving gate');
   assert.deepEqual(original.faults,[]);
  }finally{await original.close();}
- for(const {delay,mode,southEntry,loss} of [
+ for(const {delay,mode,southEntry,loss,afterGo} of [
   {delay:.2,mode:'moving gate, then center raid and retreat',southEntry:true},
   {delay:.65,mode:'open gate, then alternate approach to the same center'},
   {delay:.2,mode:'cancelled READY'},
   {delay:.2,mode:'terminal loss with the hold first',loss:'hold first',southEntry:true},
-  {delay:.2,mode:'terminal loss with the preparer first',loss:'preparer first',southEntry:true}
+  {delay:.2,mode:'terminal loss with the preparer first',loss:'preparer first',southEntry:true},
+  {delay:.2,mode:'terminal loss after GO with two stopped gates',loss:'hold first',afterGo:true,southEntry:true},
+  {delay:.65,mode:'terminal loss after GO with one settled gate',loss:'preparer first',afterGo:true}
  ]){
   await t.test(mode,async()=>{
    const initial=deserialize(save);
@@ -350,7 +354,16 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
     let reply,activeHost=world.host;
     if(loss){
      const originalStop=stop;
-     function loseDraw(){world.gpu.device.destroy();world.retireResourceEndpoint();accept();}
+     if(afterGo){
+      world.host.setVisibility(true);accept();
+      await untilProduction(world,()=>originalStop.committed,{publish:false});
+      const before=world.host.inspect();
+      assert.equal(before.pendingSequence,originalStop.packet.sequence);
+      assert.equal(before.nativeRouteFrame.worldBoundary.ticket,originalStop.resources.worldBoundary.ticket-1);
+      assert.equal(completed,false);
+      assert(!world.records.some(row=>row.kind==='home-route'));
+     }
+     function loseDraw(){world.gpu.device.destroy();world.retireResourceEndpoint();if(!afterGo)accept();}
      if(loss==='preparer first'){
       loseDraw();
       await untilProduction(world,()=>world.authority.nativeIntentControlStatus().current?.drained,{publish:false});
@@ -368,37 +381,63 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
      assert.equal(cut.at,partial.elapsed);
      assert.equal(cut.at,originalStop.resources.nativeStop.worldBoundary.effectiveTime);
      assert(cut.remainingSeconds>0&&cut.remainingSeconds<.05);
-     assert.equal(state.raid,null);
-     assert.equal(state.dayPlan.done,false);
-     assert.equal(state.workers[0].nativeRouteAdmission,'native-delivery');
-     assert.equal(state.crates.find(crate=>crate.id===state.workers[0].crateId).carrierId,state.workers[0].id);
-     assert(!partial.events.some(event=>['CrateDropped','RaidSpawned','CrateDelivered'].includes(event.type)));
+     const cargo=partial.events.filter(event=>['CrateDropped','RaidSpawned','CrateDelivered'].includes(event.type));
+     assert.deepEqual(cargo.map(event=>event.type),afterGo?['CrateDropped','RaidSpawned']:[]);
+     assert.equal(state.dayPlan.done,!!afterGo);
+     if(afterGo){
+      assert.equal(state.raid.animals[0].status,'entering');
+      assert.equal(state.workers[0].nativeRouteAdmission,'pending-raid-flight-resources');
+      assert.equal(state.crates.find(crate=>crate.id===cargo[0].targetId).carrierId,null);
+     }else{
+      assert.equal(state.raid,null);
+      assert.equal(state.workers[0].nativeRouteAdmission,'native-delivery');
+      assert.equal(state.crates.find(crate=>crate.id===state.workers[0].crateId).carrierId,state.workers[0].id);
+     }
      assert.deepEqual(state.ledger,initial.ledger);
-     assert.equal(originalStop.committed,false);
+     assert.equal(originalStop.committed,!!afterGo);
      await assert.rejects(originalStop.packet.presented);
      assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted/);
      const route=await world.authority.terminalWorkerRoute();
-     assert.deepEqual(route,{kind:16,actorId:Number(state.workers[0].id.slice(7))});
+     assert.deepEqual(route,{kind:afterGo?25:16,actorId:Number(state.workers[0].id.slice(7))});
      ports=new MessageChannel();
      replacement=await drawFixture({capabilities:{nativeTaskConsequenceVersion:1,nativeTaskRouteStopVersion:1,
       nativeTaskRouteStopClockVersion:1,nativeTaskRouteStopGateVersion:1,nativeHomeRouteVersion:1,
       nativeHomeArrivalVersion:1,nativeAnimalCropVersion:1}},
       {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
      const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
-     const {execution,resources}=source,ref=execution.binding.reference,epoch=ref.worldBoundary.effectiveTime;
+     const {execution,resources}=source,ref=execution.binding.reference,epoch=afterGo?ref.epoch:ref.worldBoundary.effectiveTime;
      assert.equal(execution.executedThrough,cut.at);
      assert.equal(execution.bodyId,originalStop.resources.nativeStop.routes[0].bodyId);
-     assert.equal(ref.crateId,originalStop.resources.nativeStop.carryFlight.crateId);
+     assert.equal(afterGo?execution.binding.carry.reference.crateId:ref.crateId,originalStop.resources.nativeStop.carryFlight.crateId);
      const {client,host}=replacement;
-     function group(binding){
-      const buffer=client.device.createBuffer({size:16,usage:72});
-      client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
-      client.registerClockBinding(buffer,{semantic:'relative',byteOffset:0,epoch,resourceEnd:nativeClockResourceEnd(epoch,ref.endTime),...binding});
+     function group(clocks){
+      const buffer=client.device.createBuffer({size:48,usage:72});
+      client.device.queue.writeBuffer(buffer,0,new Float32Array(12));
+      for(const binding of clocks)client.registerClockBinding(buffer,{semantic:'relative',byteOffset:0,epoch,...binding});
       return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
      }
-     const rig=group({nativeConsequence:ref}),motors=resources.presentation.gates.map(({gateId})=>
-      group({nativeGate:{gateId,worldBoundary:ref.worldBoundary}}));
-     assert.equal(motors.length,2);
+     let rig,motors;
+     if(afterGo){
+      const {proof,settledGates}=execution.binding;
+      assert(stoppedCarryPublicationMatches(state,execution.binding));
+      const profile=nativeWorkerRouteRecoveryProfile(25);
+      assert.throws(()=>profile.copyResources({...resources,carryTemplate:{...resources.carryTemplate,crateId:ref.actorId}}));
+      assert.throws(()=>profile.copyAttestation({...execution.binding,request:{...execution.binding.request,raidSpawnSequence:1}}));
+      const altered=structuredClone(state);altered.crates.find(crate=>crate.id===cargo[0].targetId).x++;
+      assert(!stoppedCarryPublicationMatches(altered,execution.binding));
+      const nativeStopped=ref.selector;
+      rig=group([{nativeStopped,resourceEnd:Number.MAX_SAFE_INTEGER},
+       ...['age',...Object.keys(NATIVE_STOP_POSE_FIELDS)].map((stopField,i)=>
+        ({nativeStopped,semantic:'stop-value',stopField,byteOffset:(i+1)*4}))]);
+      motors=proof.reference.gates.map(gate=>group([{semantic:'stop-value',stopField:'opening',epoch:proof.preparedReference.worldBoundary.effectiveTime,
+       nativeStopped:{kind:nativeTaskRouteStopCodec.stoppedGateKind,version:1,stop:proof.preparedReference,...gate}}]));
+      assert.equal(motors.length+(settledGates?.length??0),2);
+     }else{
+      const resourceEnd=nativeClockResourceEnd(epoch,ref.endTime);
+      rig=group([{nativeConsequence:ref,resourceEnd}]);motors=resources.presentation.gates.map(({gateId})=>
+       group([{nativeGate:{gateId,worldBoundary:ref.worldBoundary},resourceEnd}]));
+      assert.equal(motors.length,2);
+     }
      const frame=replacement.frame(0,{nativeWorldBoundary:ref.worldBoundary,
       clock:{...world.clock,elapsed:cut.at,safeUntil:cut.at,paused:true,segments:[]}},[rig,...motors]);
      let drawn=false;
@@ -413,7 +452,21 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
      await frame;
      const submitted=await world.authority.checkHeldDraw(30,hold,route);
      assert.equal(submitted.relativeTime,floorFloat32(cut.at-epoch));
-     await world.attachRecoveredResources(replacement,{carryGateGroups:motors});attached=true;
+     if(afterGo){
+      const {carryTemplate:presentation}=resources,{rows}=presentation,segments=[];
+      for(let i=0;i+16<rows.length;i+=16)segments.push({t0:rows[i],t1:rows[i+16],x0:rows[i+1],x1:rows[i+17],
+        z0:rows[i+2],z1:rows[i+18],y0:3,y1:3});
+      const support={kind:'native-task-consequence-terrain-support',presentation,valid:()=>true,
+        actor:{actorId:String(ref.actorId),startHeight:3,endHeight:3,segments}};
+      const projection=captureNativeRoutePickFrame(host.inspect()).getStoppedBody(ref.selector,epoch);
+      const motion=createRecoveredStoppedWorkerGpuMotion({actorId:state.workers[0].id,resources,support,height:3,getProjection:()=>projection});
+      try{
+       const pose=motion.sample(projection.at);
+       for(const field of ['x','z','yaw','carryPhase'])assert.equal(pose[field],Math.fround(execution.binding.held.pose[field]));
+       assert.equal(pose.currentSpeed,0);
+      }finally{motion.dispose();}
+     }
+     await world.attachRecoveredResources(replacement,afterGo?{}:{carryGateGroups:motors});attached=true;
      assert(world.authority.resumeNativeIntentProduction(hold));
      activeHost=host;
      const commands=[cut.remainingSeconds,...Array(3-partial.stepsExecuted-1).fill(.05)],results=[partial];
@@ -424,7 +477,7 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
       await untilProduction(world,()=>done,{publish:false});results.push(await result);
      }
      stop=world.records.findLast(record=>record.kind==='task-route-stop'&&record.committed);
-     assert(stop&&stop!==originalStop);
+     assert(stop&&(afterGo?stop===originalStop:stop!==originalStop));
      assert.deepEqual(stop.resources.nativeStop.carryFlight,originalStop.resources.nativeStop.carryFlight);
      assert.equal(stop.resources.nativeStop.worldBoundary.effectiveTime,cut.at);
      reply={...results.at(-1),events:results.flatMap(result=>result.events),stepsExecuted:partial.stepsExecuted+commands.length,
@@ -448,7 +501,7 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
     assert.equal(snapshot.raid.animals[0].approach.id,`approach-structure-2-direct-${southEntry?0:1}`);
     assert.equal(snapshot.crates.find(crate=>crate.id===drop.targetId).delivered,false);
     await world.present();
-    await stop.packet.presented;
+    if(!afterGo)await stop.packet.presented;
     assert(activeHost.inspect().nativeRouteFrame.bindings.some(row=>row.nativeStopped?.kind==='native-task-route-stopped-body'));
     const events=[...reply.events];
     async function advanceRaid(){
