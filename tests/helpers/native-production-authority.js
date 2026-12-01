@@ -172,6 +172,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    const buffer=graphics.client.device.createBuffer({size:16,usage:72});
    graphics.client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
    graphics.client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch:resources.startTime,
+    ...(kind==='home-route'?{resourceEnd:nativeClockResourceEnd(resources.startTime,gate.endTime)}:{}),
     nativeGate:{gateId:gate.gateId,worldBoundary:resources.worldBoundary}});
    return graphics.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
   });

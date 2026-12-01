@@ -6,6 +6,7 @@ import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpo
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {planNight} from '../src/simulation/raids.js';
+import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
 const gateOf=state=>state.structures.find(s=>s.id==='structure-7');
@@ -189,13 +190,13 @@ test('a Desert night raid keeps the civil opening motor while Home18 waits for R
  const checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
  checkpoint.time=checkpoint.nightPlan.at-(252.02-checkpoint.elapsed);
  let held,heldAt,released=false,first;
- const opened=[];
+ const opened=[],gateDraws=[];
  const world=await open(serialize(checkpoint),{onReady(record){
   if(record.kind==='home-route'&&record.resources.nativeHome.sourceRequest.raidSpawnSequence&&!held)
    return new Promise(release=>{held={record,release};});
  }});
  try{
-  const {events,shared}=await playNight(world,({current})=>{
+  const {events,shared}=await playNight(world,({current,frame,home})=>{
    const worker=current.workers[0];
    if(!current.raid||worker.nativeRouteAdmission!=='pending-raid-flight-resources')return;
    const opening=gateOf(current).gateOpen;
@@ -206,6 +207,9 @@ test('a Desert night raid keeps the civil opening motor while Home18 waits for R
    assert(Math.abs(opening-Math.min(1,first.opening+(current.elapsed-first.elapsed)/.6))<1e-8);
    assert.deepEqual([worker.x,worker.z,worker.walkPhase],[first.x,first.z,first.phase]);
    opened.push(opening);
+   const gate=frame?.bindings.find(row=>row.nativeGate?.gateId===7);
+   if(gate&&home&&!home.nativeHome.sourceRequest.raidSpawnSequence&&gate.elapsed>=first.elapsed)
+    gateDraws.push({sequence:frame.sequence,elapsed:gate.elapsed,age:home.relativeTime,epoch:home.executionEpoch});
    if(held&&!released){
     heldAt??=current.elapsed;
     assert.equal(held.record.committed,false);
@@ -220,5 +224,12 @@ test('a Desert night raid keeps the civil opening motor while Home18 waits for R
   assert.equal(source.bodyId,normal.nativeHome.bodyId);
   assert.equal(source.requestedAt,spawn.simulationTime);
   assert.deepEqual(successor.gates.map(row=>row.gateId),[7]);
+  const openingEnd=first.elapsed+(1-first.opening)*.6;
+  const openingDraws=gateDraws.filter(draw=>draw.elapsed<openingEnd);
+  assert(new Set(openingDraws.map(draw=>draw.elapsed)).size>=2,'Draw must advance the leaf under pending Home18');
+  for(const sample of openingDraws){
+   assert.equal(sample.sequence,openingDraws[0].sequence);
+   assert.equal(sample.age,floorFloat32(spawn.simulationTime-sample.epoch));
+  }
  }finally{held?.release();await world.close();}
 });
