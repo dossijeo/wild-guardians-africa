@@ -239,6 +239,63 @@
       "advanceError": "Night raid requires the published Home endpoint to retire",
       "productionError": "Native resource preparer closed"
     },
+    "recoveredBeforeHome19Go": {
+      "revision": "f3582384b38f0297af1b140b23b8fb5d4e36ebaf",
+      "regression": {"passed": 154, "failed": 0, "skipped": 0, "finalFocusedPassed": 4},
+      "deterministic": "Home19 READY stays cancelled in both orders of producer retirement and recovery hold. The replacement needs the exact Home18 endpoint, its actual submission, and any gate bound to that source before production can resume.",
+      "fixture": "Continue loaded the same public checkpoint; Home18 began beyond the gate. QA destroyed Draw while the first Home19 READY reply was retained. The original raid schedule was kept.",
+      "browser": {
+        "adapter": {"vendor": "nvidia", "architecture": "turing"},
+        "initialEndpointPublication": 70,
+        "recoveryPublicationFloor": 71,
+        "recoveryHold": 23,
+        "workingTime": 274.77000000001107,
+        "interruptedStepRemainingSeconds": 0.030000000000000002,
+        "abandonedHome19Ticket": 3,
+        "replacementFirstFrame": 1,
+        "home18WorldTicket": 2,
+        "home18ProgramEnd": 274.75454159191855,
+        "home18SubmittedAge": 0.3545434772968292,
+        "bodyId": 1,
+        "picked": {"id": "worker-21", "x": 88, "z": 0, "sampleHeight": 0.7},
+        "activatedPublication": 80,
+        "newHome19PreparedTicket": 4,
+        "newHome19AcquiredTicket": 5,
+        "home19Publication": 72,
+        "home19AbsenceFrame": 4,
+        "closingTicket": 6,
+        "closingStart": 274.77000000001107,
+        "raidSpawnAt": 275.00000000001086,
+        "approachFirstAge": 0,
+        "hits": [{"attackId": "attack-38", "clock": 321.29999999996875}, {"attackId": "attack-42", "clock": 328.5999999999621}],
+        "centerHp": 560,
+        "ledgerUnchanged": true,
+        "raidEndedAt": 344.139999999948,
+        "animalAbsenceFrame": 413,
+        "drains": 2,
+        "pageErrors": 0
+      },
+      "evidence": {
+        "home19-loss-regression.tap": "84b69d5b34ecd8ecf489201326adae53fa8ce1ac9d4438f3f01229d1a703eeeb",
+        "home19-loss-final-focus.tap": "16863f4d080541c99dbf81324d035f3e396c28fffcc8843ba5988a0e975b30bd",
+        "desert-night-home19-recovery-nvidia.mjs": "97d26374aa2261d3ef8bb7069f1f1331151ec34fbbc4986fc5d998c987860e17",
+        "native-desert-night-home19-device-loss-retry-20261201-extended.json": "92d10bd844b8ecf6bba2d5ca531d34852b01467610c19cb02d84159812ccae96",
+        "native-desert-night-home19-device-loss-qualified-20261201-extended.json": "8bd797835ad4ddfaa32b32055390e321a7504a3b89ff7dc7d8f2c4c1eb31f7fb"
+      }
+    },
+    "lossAfterSubmittedHome19BeforeClosing": {
+      "clock": 274.77000000001107,
+      "home19WorldTicket": 4,
+      "home19AbsenceFrame": 2,
+      "sourceHomeGateIds": [],
+      "gateOpening": 1,
+      "callbacksSettled": true,
+      "replacementRoute": null,
+      "evidence": {
+        "home19-loss-after-go.mjs": "d6c0080ae8829151eaae161f5884bee032f50b0ad9ef38aabf7a1eff87cd69b5",
+        "home19-loss-after-go.tap": "c08fc6f141e05007dc9d6e461a10759277716eec9a62c19879f114d2e4dd5902"
+      }
+    },
     "evidence": {
       "home19-raid-boundary-final.tap": "605675e2f1f539de5a15693f5b2f2a2be0350581a23762984cfdbbc1b768277d",
       "home19-boundary-near-home.save.json": "849dcf2f67b01bbb77b7ac4edc8b852fb5428310888c63f01accedd6827cf9eb",
