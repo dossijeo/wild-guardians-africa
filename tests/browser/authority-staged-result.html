@@ -1,0 +1,45 @@
+<!doctype html><meta charset="utf-8"><title>Authority result before notification</title>
+<pre id="result">Ready</pre>
+<script type="module">
+import {createAuthorityDispatchFence} from '../../src/simulation/authority-dispatch-fence.js';
+import {createSimulationAuthorityClient} from '../../src/simulation/simulation-authority-client.js';
+import {savedNativeAuthorityOptions} from '../../src/simulation/native-authority-checkpoint.js';
+
+async function audit(snapshot){
+ if(!crossOriginIsolated)throw Error('Cross-origin isolation required');
+ const options=savedNativeAuthorityOptions(snapshot),initial=JSON.parse(snapshot);
+ const worker=initial.workers.find(w=>w.nativeTaskAction?.kind==='harvest');
+ if(!worker||!options.nativeWorkerLifecycle)throw Error('Expected a native Harvest checkpoint');
+ const fence=createAuthorityDispatchFence();let terminal=[];
+ const common={...options,nativeAuthorityCheckpoints:true,runningAuthorityRecovery:true,incrementalPublications:true};
+ const control=createSimulationAuthorityClient({...common,session:'staged-control'});
+ const candidate=createSimulationAuthorityClient({...common,session:'staged-cut',dispatchFence:fence,superviseWorker:true,
+  workerFactory:()=>new Worker(new URL('./authority-staged-result-worker.js',import.meta.url),{type:'module'}),
+  onTerminalFailure:(error,details)=>terminal.push({message:error.message,...details})});
+ const send=(client,command)=>{const request=client.submit(command);if(!request.accepted)throw Error(request.reason);return request.result;};
+ try{
+  await Promise.all([candidate.ready,control.ready]);
+  await Promise.all([send(candidate,{kind:'snapshot'}),send(control,{kind:'snapshot'})]);
+  const command={kind:'advance',seconds:.05,nightFastForward:false};
+  for(let i=0;i<15;i++){
+   const [staged,reference]=await Promise.all([send(candidate,command),send(control,command)]);
+   for(const field of ['sequence','elapsed','snapshot','events','residency','authorityRecovery'])
+    if(JSON.stringify(staged[field])!==JSON.stringify(reference[field]))throw Error('Recovered result diverged: '+field);
+   if(fence.hasClaimedAdvance(staged.hostedDispatchTicket)&&staged.authorityRecovery?.running){
+    candidate.settleTerminalAdvance(staged.hostedDispatchTicket,staged);
+    const loss=terminal[0];
+    if(terminal.length!==1||!loss.lostWorker||!loss.completedAdvance?.staged||loss.completedAdvance.ticket!==staged.hostedDispatchTicket||loss.completedAdvance.sequence!==staged.sequence||
+       loss.completedAdvance.elapsed!==staged.elapsed||!loss.message.includes('QA authority loss'))throw Error('No exact staged loss receipt');
+    return {browser:navigator.userAgent,scope:'Browser Worker and WASM; not Hosted replacement or WebGPU',actor:worker.id,
+     initialElapsed:initial.elapsed,referenceEqual:true,dispatchStillClaimed:true,signalSent:false,...loss};
+   }
+  }
+  throw Error('No eligible staged result');
+ }finally{candidate.dispose();control.dispose();}
+}
+window.auditAuthorityStagedResult=async(url)=>{
+ try{const response=await fetch(url);if(!response.ok)throw Error('Checkpoint unavailable');const result=await audit(await response.text());
+  document.querySelector('#result').textContent=JSON.stringify(result,null,2);return result;
+ }catch(error){document.querySelector('#result').textContent=String(error.stack??error);throw error;}
+};
+</script>

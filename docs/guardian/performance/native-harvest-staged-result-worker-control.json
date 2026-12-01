@@ -1,0 +1,29 @@
+{
+  "baseRevision": "25e45f198",
+  "sourceQualification": "The working tree included the uncommitted shared authority result slot and its integration. This is not a result from a clean checkout of baseRevision.",
+  "sourceGitBlobHashes": {
+    "src/simulation/authority-result-slot.js": "91783864c74058e5a1072d9557ba7af4346942ee",
+    "src/simulation/authority-dispatch-fence.js": "4fe3401b11e29b5ee2ddfe90428ea7161048638f",
+    "src/simulation/simulation-authority-client.js": "ffddc4ca867ad2283ab374745167ce014839c4e8",
+    "src/simulation/simulation-authority-worker.js": "11405a6d1a6c686272368a9322580e12f262b386"
+  },
+  "harness": "/tests/browser/authority-staged-result.html",
+  "reproduction": "Serve this checkout with Vite's cross-origin isolation headers. With the shared result candidate present, call window.auditAuthorityStagedResult(url) with a saved native Harvest checkpoint served by the same origin.",
+  "fixtureSha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+  "browser": "OpenCode 2.2.6 / Chromium 152 / Electron 44.9.1 on Windows",
+  "scope": "Real browser Worker and WASM; no Hosted replacement, draw or GPU acceptance.",
+  "actor": "worker-900011",
+  "initialElapsed": 19.39999999999992,
+  "completedAdvance": {
+    "sequence": 2,
+    "elapsed": 19.44999999999992,
+    "ticket": 12,
+    "staged": true
+  },
+  "dispatchStillClaimed": true,
+  "signalSent": false,
+  "lostWorker": true,
+  "message": "Uncaught Error: QA authority loss before staged-result notification",
+  "referenceEqual": true,
+  "comparedFields": ["sequence", "elapsed", "snapshot", "events", "residency", "authorityRecovery"]
+}
