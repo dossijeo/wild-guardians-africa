@@ -1221,6 +1221,21 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Quedan la presentación física del recorrido y la resolución si el
   bloqueador no sale. [Regresión de cosecha con tráfico y portón](../../tests/migration-harvest-acceptance.pending.test.js).
 
+  Cuando el conflicto de Task14 corresponde a un trabajador estacionario
+  en mitad del corredor, WASM puede rodearlo con un desvío local y volver
+  a la ruta original. La propuesta conserva la tarea, el extremo y los
+  portones. La admisión vuelve a comprobar terreno, hojas y reservas de
+  todo el corredor. Standalone y pthread verifican el cruce del mismo
+  portón, la pose intacta del bloqueador y la revalidación a otro instante.
+  Si el otro cuerpo ocupa el cultivo antes de GO, el ticket se descarta
+  y la misma tarea sigue pendiente. Con Game y el Host determinista, la
+  cosecha empieza mientras el compañero sigue en la misma pose. El mismo
+  cuerpo cruza en Task14 y Carry16, ambos con el reloj de la hoja, y Game
+  abona una sola entrega. En la preimagen el compañero abandona su pose
+  mientras la cosecha sigue esperando. Queda probar el desvío en NVIDIA y
+  resolver la ocupación persistente del destino.
+  [Control de Task14](../../tests/native-task-start-traffic.test.js).
+
   En el control aislado de la sexta oleada de Sabana, los tres golpes de 5063
   dejan a 5067 esperando. La salida original de 5063 también queda bloqueada
   por el cuerpo de 5067. Route26 puede usar el desvío nativo tras comprobar

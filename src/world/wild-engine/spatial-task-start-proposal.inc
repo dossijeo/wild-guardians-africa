@@ -33,16 +33,57 @@ static int stageNativeTaskStartProposal(double session,double slot,double genera
   if(intent.restoredWaitingTaskMotion){const auto& q=*intent.restoredWaitingTaskMotion;if(phaseSeed!=std::array<double,3>{q[1],q[2],q[3]}||runBudget!=q[4])return -3;}
   PendingNativeMotionDraft draft;draft.slot=uint32_t(slot);draft.generation=uint32_t(generation);draft.body=uint64_t(bodyId);
   draft.taskIdentity={double(intent.task),double(intent.target)};draft.taskPhaseSeed=phaseSeed;draft.stationarySource=intent.settlementBinding;draft.initialIdleBodySource=intent.initialIdleBodyBinding;draft.idleCycleSource=intent.idleCycle;draft.heldIdleTaskSource=intent.heldIdleTaskSource;draft.route.points=source->points;
-  const int previous=lazy_selected_context();if(previous!=intent.profile)spatial_select_nav_profile_index(intent.profile);
+  const int previous=lazy_selected_context();
+  const auto selectProfile=[&](int profile){if(lazy_selected_context()!=profile)spatial_select_nav_profile_index(profile);};
   const bool savannaWorker=usesInlandWorkerProof();
-  int result=prepareRouteTiming(draft.route,source->actor,body.x,body.z,s.effectiveTime,radius,2,flags,runBudget,true,false,savannaWorker);
-  draft.topology=lazy_route_revision();if(previous!=intent.profile)spatial_select_nav_profile_index(previous);
-  recordTimingResult(s,result);if(result!=1)return -7;
-  // First admission changes ownership, not the worker's accumulated clip time.
-  // Seed the one native timetable before capturing immutable resource samples.
-  for(size_t i=0;i<phaseSeed.size();i++)draft.route.motionOffset[i+2]=phaseSeed[i];
-  s.reservationResult.fill(0);
-  draft.gates=s.gates;result=proveGateRouteAdmission(s,intent,draft.route,draft.body,body,draft.gates,draft.boundaries,false,nullptr,draft.stationarySource.get(),nullptr,draft.initialIdleBodySource.get(),draft.idleCycleSource?draft.idleCycleSource->binding.get():nullptr,draft.heldIdleTaskSource.get());
+  const auto prove=[&](RouteSlot& route,std::map<uint64_t,NativeGate>& gates,
+      std::vector<GateCrossingBoundary>& boundaries,uint32_t& topology){
+    selectProfile(intent.profile);
+    const int timing=prepareRouteTiming(route,source->actor,body.x,body.z,s.effectiveTime,radius,2,flags,runBudget,true,false,savannaWorker);
+    topology=lazy_route_revision();selectProfile(previous);
+    recordTimingResult(s,timing);if(timing!=1)return -7;
+    for(size_t i=0;i<phaseSeed.size();i++)route.motionOffset[i+2]=phaseSeed[i];
+    s.reservationResult.fill(0);gates=s.gates;
+    return proveGateRouteAdmission(s,intent,route,draft.body,body,gates,boundaries,false,nullptr,draft.stationarySource.get(),nullptr,draft.initialIdleBodySource.get(),draft.idleCycleSource?draft.idleCycleSource->binding.get():nullptr,draft.heldIdleTaskSource.get());
+  };
+  int result=prove(draft.route,draft.gates,draft.boundaries,draft.topology);
+  if(result==0&&s.reservationResult[0]==1){
+    const auto witness=s.reservationResult;
+    const auto staticWitness=s.gateStaticResult;
+    const int rejection=s.timingRejection;
+    const auto blockerId=uint64_t(witness[1]);
+    SpatialBodyView blocker;
+    const auto& original=draft.route.points;
+    if(!original.empty()&&!s.reservedBodies.count(blockerId)&&!s.suspendedBodies.count(blockerId)&&
+       spatialReadBody(blockerId,blocker)&&blocker.kind==0&&
+       std::hypot(original[original.size()-2]-blocker.x,original.back()-blocker.z)>radius+blocker.r){
+      // Rejoin the current route just beyond the stationary disc. Keep the
+      // destination and gate sequence, and certify the whole new timetable.
+      const auto& distances=draft.route.distances;
+      const double hit=sampleRouteTiming(draft.route,witness[3])[2],reach=2*(radius+blocker.r);
+      const size_t first=std::upper_bound(distances.begin(),distances.end(),hit-reach)-distances.begin(),
+        join=std::lower_bound(distances.begin(),distances.end(),hit+reach)-distances.begin();
+      const double x=first?original[first*2-2]:body.x,z=first?original[first*2-1]:body.z;
+      for(size_t i=join;i<distances.size()&&i-join<4;i++){
+        const double goalX=original[i*2],goalZ=original[i*2+1];
+        if(std::hypot(goalX-x,goalZ-z)>8)break;
+        selectProfile(intent.profile);
+        const int count=spatialBodyDetourFrom(draft.body,x,z,goalX,goalZ,-1);
+        selectProfile(previous);
+        if(count<=0||first+size_t(count)+distances.size()-i-1>4096)continue;
+        const auto* points=spatial_bodies_result_ptr();
+        RouteSlot candidate;candidate.points.assign(original.begin(),original.begin()+first*2);
+        candidate.points.insert(candidate.points.end(),points,points+size_t(count)*2);
+        candidate.points.insert(candidate.points.end(),original.begin()+i*2+2,original.end());
+        std::map<uint64_t,NativeGate> gates;std::vector<GateCrossingBoundary> boundaries;uint32_t topology;
+        if(prove(candidate,gates,boundaries,topology)!=1||candidate.gateReservations!=draft.route.gateReservations)continue;
+        draft.route=std::move(candidate);draft.gates=std::move(gates);draft.boundaries=std::move(boundaries);draft.topology=topology;
+        result=1;break;
+      }
+    }
+    s.gateStaticResult=staticWitness;
+    if(result!=1){s.reservationResult=witness;s.timingRejection=rejection;}
+  }
   if(result!=1)return result;
   const int staged=stageWorldMutationBoundary(nullptr,0);if(staged!=1)return staged;
   auto& p=s.barrierProposal;p.kind=14;captureNativeMotionRows(draft);const auto& route=draft.route;
