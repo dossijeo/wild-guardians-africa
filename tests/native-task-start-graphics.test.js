@@ -4,13 +4,24 @@ import {Mesh,BoxGeometry,PerspectiveCamera} from 'three';
 import {WebGPURenderer,MeshBasicNodeMaterial} from 'three/webgpu';
 import {uniform} from 'three/tsl';
 import {nativeTaskStartGraphicsFixture} from './helpers/native-task-start-graphics.js';
-import {prepareNativeRouteGpuTable,prepareNativeTaskStartGpuTable} from '../src/rendering/native-route-gpu-table.js';
+import {prepareNativeRouteGpuTable,prepareNativeTaskStartGpuTable,sampleNativeRouteGpuTableRelative} from '../src/rendering/native-route-gpu-table.js';
 import {createNativeGpuMotion,createNativeTaskStartGpuMotion} from '../src/rendering/native-gpu-motion.js';
 import {createWebGpuResourceRegistry} from '../src/rendering/webgpu-resource-registry.js';
 import {installRemoteClockBindings} from '../src/rendering/remote-clock-bindings.js';
 import {nativeTaskStartPresentationMatches} from '../src/world/native-task-start-attestation.js';
 
 const retagger=()=>installRemoteClockBindings({backend:{get:()=>({buffer:null}),updateBinding(){}}},{registerClockBinding(){throw Error('Uncompiled node has no physical binding');}});
+test('a restored Task14 packs its own origin heading separately from the travel direction',()=>{
+ const f=nativeTaskStartGraphicsFixture();
+ try{
+  const restoredOriginYaw=-1.375,table=prepareNativeTaskStartGpuTable(f.support({...f.proposal,restoredOriginYaw}));
+  const firstInterior=Math.fround(table.data[20]/2);
+  assert(firstInterior>0);
+  assert.equal(sampleNativeRouteGpuTableRelative(table,0).yaw,restoredOriginYaw);
+  assert.equal(sampleNativeRouteGpuTableRelative(table,firstInterior).yaw,Math.fround(f.proposal.rows[5]));
+  assert.notEqual(sampleNativeRouteGpuTableRelative(table,firstInterior).yaw,restoredOriginYaw);
+ }finally{f.close();}
+});
 test('retained first-task GPU samples preserve nonzero source phases without allocating a second texture',()=>{
  const seed={runPhase:23.125,walkPhase:41.75,carryPhase:9.5},f=nativeTaskStartGraphicsFixture(seed),registry=createWebGpuResourceRegistry(),hook=retagger();let motion;
  try{motion=createNativeTaskStartGpuMotion({actorId:'worker-900011',support:f.support(),resourceRegistry:registry});const texture=motion.texture,version=texture.version;

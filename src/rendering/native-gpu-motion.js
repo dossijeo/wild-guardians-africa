@@ -74,7 +74,7 @@ export function createRecoveredWorkerRouteGpuMotion({resources,support,recoveryC
   const source = profile.copyResources(resources,recoveryCut);
   if (!support?.valid()) throw Error('Recovered worker corridor is not resident');
   const binding = source[profile.bindingField],ref=binding.reference;
-  const originYaw=profile.kind===23?nativeFarmArrivalSourcePose(ref).yaw:profile.kind===16?ref.sourceRestore?.pose.yaw:undefined;
+  const originYaw=profile.kind===23?nativeFarmArrivalSourcePose(ref).yaw:profile.kind===16?ref.sourceRestore?.pose.yaw:profile.kind===14?ref.restoredOriginYaw:profile.kind===22?ref.sourceRequest?.pose.yaw:undefined;
   const {nativeRoute, ...table} = prepareNativeRouteGpuTable(support,originYaw);
   if (nativeRoute.assignmentSequence !== binding.assignmentSequence) {
     throw Error('Recovered worker route assignment changed');

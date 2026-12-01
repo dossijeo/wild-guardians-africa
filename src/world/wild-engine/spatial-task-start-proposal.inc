@@ -82,6 +82,10 @@ static int stageNativeTaskStartProposal(double session,double slot,double genera
     topology=lazy_route_revision();selectProfile(previous);
     recordTimingResult(s,timing);if(timing!=1)return -7;
     for(size_t i=0;i<phaseSeed.size();i++)route.motionOffset[i+2]=phaseSeed[i];
+    if(intent.restoredWaitingTaskMotion){
+      route.originYaw=(*intent.restoredWaitingTaskMotion)[0];
+      route.preserveOriginYaw=true;
+    }
     s.reservationResult.fill(0);gates=s.gates;
     return proveGateRouteAdmission(s,intent,route,draft.body,body,gates,boundaries,false,nullptr,draft.stationarySource.get(),nullptr,draft.initialIdleBodySource.get(),draft.idleCycleSource?draft.idleCycleSource->binding.get():nullptr,draft.heldIdleTaskSource.get());
   };
@@ -204,7 +208,8 @@ EMSCRIPTEN_KEEPALIVE int nav_task_start_proposal_revalidate(double session,doubl
   const int result=stageNativeTaskStartProposal(session,old.slot,old.generation,old.header[21],double(old.body),old.route.radius,old.route.motionFlags,old.route.runBudget,old.taskPhaseSeed);
   if(result!=1)return result;
   auto& next=*s.barrierProposal.start;
-  if(old.stationarySource!=next.stationarySource||old.initialIdleBodySource!=next.initialIdleBodySource||old.idleCycleSource!=next.idleCycleSource||old.heldIdleTaskSource!=next.heldIdleTaskSource){clearWorldMutationProposal(s.barrierProposal);return -2;}
+  if(old.stationarySource!=next.stationarySource||old.initialIdleBodySource!=next.initialIdleBodySource||old.idleCycleSource!=next.idleCycleSource||old.heldIdleTaskSource!=next.heldIdleTaskSource||
+     old.route.preserveOriginYaw!=next.route.preserveOriginYaw||old.route.originYaw!=next.route.originYaw){clearWorldMutationProposal(s.barrierProposal);return -2;}
   next.previousStart=NativeTaskStartOrigin{old.header,old.taskIdentity,uint64_t(ticket)};
   next.timeTranslation={2,ticket,double(s.barrierProposal.ticket),old.header[10],old.header[11],next.header[10],next.header[11],
     sameNativeMotionDraft(old,next)?1.:0.,sameNativeMotionGates(s,old,next)?1.:0.,
@@ -240,6 +245,14 @@ static const NativeTaskStartBinding* currentTaskStartBinding(double actor){
     route.generation==intent.generation&&double(route.generation)==binding->actual.header[4]&&
     route.reservationBody==uint64_t(binding->actual.header[2])&&route.startTime==binding->actual.header[10]&&
     binding->assignmentSequence==intent.assignmentSequence?binding.get():nullptr;
+}
+EMSCRIPTEN_KEEPALIVE double nav_task_start_origin_yaw(double actor,double ticket){
+  const auto& s=state();const auto& p=s.barrierProposal;
+  const RouteSlot* route=nullptr;
+  if(ticket==0&&currentTaskStartBinding(actor))route=&s.routeSlots[s.activeIntents.at(uint64_t(actor)).slot];
+  else if(p.pending&&p.kind==14&&p.start&&ticket==double(p.ticket)&&actor==double(p.start->route.actor))
+    route=&p.start->route;
+  return route&&route->preserveOriginYaw?route->originYaw:std::numeric_limits<double>::quiet_NaN();
 }
 EMSCRIPTEN_KEEPALIVE int nav_task_start_binding_snapshot(double actor){
   auto& s=state();s.startBindingResult.clear();const auto binding=currentTaskStartBinding(actor);if(!binding)return 0;

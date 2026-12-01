@@ -25,7 +25,7 @@ export function prepareNativeResumeGpuTable(support){
 export function prepareNativeTaskStartGpuTable(support){
  if(support?.kind!=='native-task-start-terrain-support'||support.valid?.()!==true||!Array.isArray(support.actor?.segments))throw TypeError('Native task start requires current terrain support');
  const presentation=copyNativeTaskStartProposal(support.presentation);
- return packNativeMotion(support,presentation,presentation.actorId,{nativeStart:presentation.nativeStart});
+ return packNativeMotion(support,presentation,presentation.actorId,{nativeStart:presentation.nativeStart},presentation.restoredOriginYaw);
 }
 export function prepareNativeTaskConsequenceGpuTable(support){
  if(support?.kind!=='native-task-consequence-terrain-support'||support.valid?.()!==true||!Array.isArray(support.actor?.segments))throw TypeError('Native consequence requires current terrain support');
@@ -43,7 +43,7 @@ export function prepareNativeHomeRouteGpuTable(support){
 }
 export function prepareNativeIdleStrollGpuTable(support){
  if(support?.kind!=='native-idle-stroll-terrain-support'||support.valid?.()!==true||!Array.isArray(support.actor?.segments))throw TypeError('Native Idle stroll requires current terrain support');
- const presentation=copyNativeIdleStrollProposal(support.presentation);return packNativeMotion(support,presentation,presentation.actorId,{nativeStroll:presentation.nativeIdleStroll});
+ const presentation=copyNativeIdleStrollProposal(support.presentation);return packNativeMotion(support,presentation,presentation.actorId,{nativeStroll:presentation.nativeIdleStroll},presentation.nativeIdleStroll.sourceRequest?.pose.yaw);
 }
 export function prepareAnimalCropGpuTable(support){
  if(support?.kind!=='native-animal-crop-route-support'||support.valid?.()!==true||!Array.isArray(support.actor?.segments))throw Error('Crop route terrain unavailable');

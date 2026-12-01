@@ -103,7 +103,10 @@ static int stageIdleStroll(double actor,double session,double sourceSequence,con
  if(result==1){
   const bool savannaWorker=usesInlandWorkerProof();
   result=prepareRouteTiming(d.route,uint64_t(actor),q.x,q.z,s.effectiveTime,q.radius,2,0,q.runRemaining,true,false,savannaWorker);
-  if(result==1){d.route.motionOffset[2]=q.runPhase;d.route.motionOffset[3]=q.walkPhase;d.route.motionOffset[4]=q.carryPhase;}
+  if(result==1){
+   d.route.motionOffset[2]=q.runPhase;d.route.motionOffset[3]=q.walkPhase;d.route.motionOffset[4]=q.carryPhase;
+   if(d.strollRequestSource){d.route.originYaw=q.yaw;d.route.preserveOriginYaw=true;}
+  }
  }
  d.topology=lazy_route_revision();if(previous!=q.profile)spatial_select_nav_profile_index(previous);if(result!=1)return result;
  SpatialBodyView body;if(!spatialReadBody(d.body,body))return -3;d.gates=s.gates;s.reservationResult.fill(0);

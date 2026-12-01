@@ -1355,6 +1355,21 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   [Recarga de Carry16 en NVIDIA](performance/native-desert-gate-egress-carry-cold-20261201.json) ·
   [Pérdida y sustitución de Draw en NVIDIA](performance/native-desert-gate-egress-carry-loss-20261201.json).
 
+  Al recargar el corte de Task14 con un Idle22 en marcha, WASM conserva
+  la orientación guardada de los dos cuerpos en el instante de adquisición.
+  La tabla gráfica conserva esa orientación a edad cero y usa el rumbo
+  del corredor después. El test de la cosecha encadenada comprueba las
+  poses y las fases de ambos trabajadores con el reloj congelado. La
+  atestación de Task14 rechaza una orientación distinta al retimar READY.
+  En esa misma recarga, dos pérdidas de dispositivo forzadas en NVIDIA
+  validan la sustitución. El primer Draw reconstruye Task14, Idle22 y el
+  portón abierto a 14,50 s. El segundo reconstruye Action15 a 22,65 s con
+  el mismo cuerpo, tarea y objetivo. Cada sustituto presenta antes de
+  reanudar. El recorrido termina con un único abono de la caja a 35,70 s
+  y drenaje confirmado de los consumidores. Se ejecutó con el perfil DEV
+  de Desierto y el WASM monohilo.
+  [Recarga y dos sustituciones en NVIDIA](performance/native-desert-gate-egress-task-action-loss-20261201.json).
+
   En el control aislado de la sexta oleada de Sabana, los tres golpes de 5063
   dejan a 5067 esperando. La salida original de 5063 también queda bloqueada
   por el cuerpo de 5067. Route26 puede usar el desvío nativo tras comprobar

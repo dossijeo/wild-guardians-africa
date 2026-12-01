@@ -7,8 +7,19 @@ import {copyNativeIdleStrollResources} from '../src/world/native-idle-stroll.js'
 import {PerspectiveCamera,Vector3} from 'three';
 import {createWebGpuPicker} from '../src/rendering/webgpu-picker.js';
 import {createConfirmedHistoricalClock} from '../src/rendering/confirmed-historical-clock.js';
+import {prepareNativeIdleStrollGpuTable,sampleNativeRouteGpuTableRelative} from '../src/rendering/native-route-gpu-table.js';
 
 function meshes(root){const out=[];root.traverse(mesh=>{if(mesh.isMesh&&!mesh.userData.wgCpuPickProxy)out.push({mesh,geometry:mesh.geometry,index:mesh.geometry.index,material:mesh.material,visible:mesh.visible});});return out;}
+
+test('a cold Idle22 packs the saved heading at zero and the new heading after it starts',async()=>{
+ const f=await nativeIdleStrollRestorationGraphicsFixture();
+ try{
+  const table=prepareNativeIdleStrollGpuTable(f.support),firstInterior=Math.fround(table.data[20]/2);
+  assert(firstInterior>0);
+  assert.equal(sampleNativeRouteGpuTableRelative(table,0).yaw,Math.fround(f.worker.heading));
+  assert.equal(sampleNativeRouteGpuTableRelative(table,firstInterior).yaw,Math.fround(f.proposal.rows[5]));
+ }finally{f.close();}
+});
 
 test('finite native preparation keeps its published materials until cancellation permits late historical admission',async()=>{
  const clock=createConfirmedHistoricalClock({initialElapsed:0}),f=await nativeIdleStrollRestorationGraphicsFixture({historicalMotion:{clock,actorIds:[]}}),actor=f.roster.get(f.actor),before=meshes(actor.root);let release,requested,part,preparing,publications=0;

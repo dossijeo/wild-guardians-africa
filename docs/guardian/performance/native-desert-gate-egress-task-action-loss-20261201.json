@@ -1,0 +1,441 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "ca7f1203fd1821ea347d5e114cf1e47a1c6338b0",
+  "snapshotSha256": "b7cba31a27b7fef3906cf4f15ac2b50b8e7369083736bf08b6702698f045774c",
+  "receivedReportSha256": "72ba0fbe35e87a0fd8190f68300cd294247c333308b1584aeda026731fee9cb2",
+  "wasm": {
+    "standaloneSha256": "9cbf8b1a3d12a164150b847257e3abc5269b69016fb012d298854beaf34bd1b4",
+    "threadedSha256": "95dd90ec2027eefbea6f0d916f51f900d671dc3e074dc41c41ab71296365fa44"
+  },
+  "scenario": {
+    "biome": "desierto",
+    "gateId": 1000000,
+    "savedAt": 14.499999999999904,
+    "worker": "worker-900011",
+    "peer": "worker-900012",
+    "activation": "DEV nativeWorkerLifecycle for Desert"
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "cold": {
+    "sequence": 17,
+    "clockElapsed": 14.499999999999904,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+      "nativeSession": 1,
+      "ticket": 4,
+      "effectiveTime": 14.499999999999904
+    },
+    "restoredHeadings": [
+      0.012385906506801088,
+      1.5707963267948966
+    ],
+    "taskAge": 0,
+    "strollAge": 0
+  },
+  "cuts": [
+    {
+      "label": "terminal loss during Task14",
+      "retired": {
+        "holdId": 19,
+        "publicationFloor": 16,
+        "callbacksSettled": true,
+        "drained": true
+      },
+      "prior": {
+        "sequence": 17,
+        "clockElapsed": 14.499999999999904,
+        "binding": {
+          "nativeStart": {
+            "kind": "native-task-start-reference",
+            "version": 1,
+            "actorId": 900011,
+            "bodyId": 1,
+            "taskId": 1000004,
+            "targetId": 1000003,
+            "requestSequence": 3,
+            "requestedAt": 14.499999999999904,
+            "sourceControlSequence": 3,
+            "endTime": 22.363845984380156,
+            "sourceRequestHandle": {
+              "kind": "native-task-route-request-handle",
+              "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+              "session": 1,
+              "slot": 0,
+              "generation": 1
+            },
+            "expectedRouteHandle": {
+              "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+              "session": 1,
+              "slot": 0,
+              "generation": 3
+            },
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+              "nativeSession": 1,
+              "ticket": 1,
+              "effectiveTime": 14.499999999999904
+            },
+            "restoredOriginYaw": 0.012385906506801088
+          },
+          "relativeTime": 0,
+          "semantic": "relative",
+          "epoch": 14.499999999999904,
+          "executionEpoch": 14.499999999999904,
+          "elapsed": 14.499999999999904
+        }
+      },
+      "replacement": {
+        "at": 1796100214323.3252,
+        "sequence": 1,
+        "clockElapsed": 14.499999999999904,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+          "nativeSession": 1,
+          "ticket": 4,
+          "effectiveTime": 14.499999999999904
+        },
+        "binding": {
+          "nativeStart": {
+            "kind": "native-task-start-reference",
+            "version": 1,
+            "actorId": 900011,
+            "bodyId": 1,
+            "taskId": 1000004,
+            "targetId": 1000003,
+            "requestSequence": 3,
+            "requestedAt": 14.499999999999904,
+            "sourceControlSequence": 3,
+            "endTime": 22.363845984380156,
+            "sourceRequestHandle": {
+              "kind": "native-task-route-request-handle",
+              "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+              "session": 1,
+              "slot": 0,
+              "generation": 1
+            },
+            "expectedRouteHandle": {
+              "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+              "session": 1,
+              "slot": 0,
+              "generation": 3
+            },
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+              "nativeSession": 1,
+              "ticket": 2,
+              "effectiveTime": 14.499999999999904
+            },
+            "restoredOriginYaw": 0.012385906506801088
+          },
+          "relativeTime": 0,
+          "semantic": "relative",
+          "epoch": 14.499999999999904,
+          "executionEpoch": 14.499999999999904,
+          "elapsed": 14.499999999999904
+        },
+        "stroll": {
+          "nativeStroll": {
+            "kind": "native-idle-stroll-reference",
+            "version": 1,
+            "actorId": 900012,
+            "bodyId": 2,
+            "centerId": 1000001,
+            "profile": 1,
+            "workerProfile": "youngMale",
+            "bodyFlags": 1,
+            "pose": {
+              "x": -13.048000000000043,
+              "z": 10,
+              "yaw": 1.5707963267948966,
+              "radius": 0.28,
+              "runPhase": 23.25,
+              "walkPhase": 9.97499999999994,
+              "carryPhase": 9.5,
+              "runRemaining": 40
+            },
+            "anchor": {
+              "kind": 1,
+              "id": 1000002,
+              "x": -14,
+              "z": 9.1,
+              "radius": 3
+            },
+            "sourceCycleSequence": 0,
+            "sourceDecisionSequence": 2,
+            "requestedAt": 14.499999999999904,
+            "walkRng": 2274908837,
+            "approachRetry": 0,
+            "idleSeconds": 3.799999952316284,
+            "destination": {
+              "x": -12.585786819458008,
+              "z": 10.514213562011719
+            },
+            "expectedRouteHandle": {
+              "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+              "session": 1,
+              "slot": 1,
+              "generation": 2
+            },
+            "sourceControlSequence": 4,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+              "nativeSession": 1,
+              "ticket": 4,
+              "effectiveTime": 14.499999999999904
+            },
+            "endTime": 15.140200352582449,
+            "sourceRequest": {
+              "kind": "native-idle-stroll-request-reference",
+              "version": 1,
+              "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+              "nativeSession": 1,
+              "actorId": 900012,
+              "bodyId": 2,
+              "bodyFlags": 1,
+              "requestSequence": 2,
+              "requestedAt": 14.499999999999904,
+              "centerId": 1000001,
+              "profile": 1,
+              "workerProfile": "youngMale",
+              "pose": {
+                "x": -13.048000000000043,
+                "z": 10,
+                "yaw": 1.5707963267948966,
+                "radius": 0.28,
+                "runPhase": 23.25,
+                "walkPhase": 9.97499999999994,
+                "carryPhase": 9.5,
+                "runRemaining": 40
+              },
+              "anchor": {
+                "kind": 1,
+                "id": 1000002,
+                "x": -14,
+                "z": 9.1,
+                "radius": 3
+              },
+              "idleSeconds": 3.799999952316284,
+              "walkRng": 2274908837,
+              "approachRetry": 0,
+              "destination": {
+                "x": -12.585786819458008,
+                "z": 10.514213562011719
+              }
+            }
+          },
+          "relativeTime": 0,
+          "semantic": "relative",
+          "epoch": 14.499999999999904,
+          "executionEpoch": 14.499999999999904,
+          "elapsed": 14.499999999999904
+        },
+        "gates": [
+          {
+            "nativeGate": {
+              "gateId": 1000000,
+              "worldBoundary": {
+                "version": 1,
+                "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+                "nativeSession": 1,
+                "ticket": 2,
+                "effectiveTime": 14.499999999999904
+              }
+            },
+            "semantic": "relative",
+            "epoch": 14.499999999999904,
+            "elapsed": 14.499999999999904
+          }
+        ]
+      },
+      "activationRequestedAt": 1796100214626.0151
+    },
+    {
+      "label": "terminal loss during Action15",
+      "retired": {
+        "holdId": 215,
+        "publicationFloor": 367,
+        "callbacksSettled": true,
+        "drained": true
+      },
+      "prior": {
+        "sequence": 341,
+        "clockElapsed": 22.599999999999966,
+        "binding": {
+          "nativeAction": {
+            "kind": "native-task-action-reference",
+            "version": 1,
+            "request": {
+              "kind": "native-task-action-resource-request",
+              "version": 1,
+              "nativeRoute": {
+                "actorId": 900011,
+                "assignmentSequence": 4,
+                "routeHandle": {
+                  "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+                  "session": 1,
+                  "slot": 0,
+                  "generation": 3
+                }
+              },
+              "taskId": 1000004,
+              "targetId": 1000003,
+              "bodyId": 1,
+              "requestedAt": 22.369999999999962,
+              "actionKind": "harvest",
+              "duration": 2.4,
+              "heading": -0.025448932697636185,
+              "executedThrough": 22.399999999999963,
+              "authorizedAutonomy": false
+            },
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+              "nativeSession": 1,
+              "ticket": 7,
+              "effectiveTime": 22.399999999999963
+            },
+            "sourceControlSequence": 6,
+            "origin": {
+              "x": -14,
+              "z": 11.800000190734863
+            },
+            "radius": 0.28,
+            "profile": 1,
+            "motionFlags": 0,
+            "startTime": 22.399999999999963,
+            "endTime": 24.79999999999996,
+            "runPhase": 23.25,
+            "walkPhase": 19.070768976570378,
+            "carryPhase": 9.5,
+            "runRemaining": 40
+          },
+          "relativeTime": 0,
+          "semantic": "relative",
+          "epoch": 22.399999999999963,
+          "executionEpoch": 22.599999999999966,
+          "elapsed": 22.399999999999963
+        }
+      },
+      "replacement": {
+        "at": 1796100279524.175,
+        "sequence": 1,
+        "clockElapsed": 22.649999999999967,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+          "nativeSession": 1,
+          "ticket": 8,
+          "effectiveTime": 22.599999999999966
+        },
+        "binding": {
+          "nativeAction": {
+            "kind": "native-task-action-reference",
+            "version": 1,
+            "request": {
+              "kind": "native-task-action-resource-request",
+              "version": 1,
+              "nativeRoute": {
+                "actorId": 900011,
+                "assignmentSequence": 4,
+                "routeHandle": {
+                  "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+                  "session": 1,
+                  "slot": 0,
+                  "generation": 3
+                }
+              },
+              "taskId": 1000004,
+              "targetId": 1000003,
+              "bodyId": 1,
+              "requestedAt": 22.369999999999962,
+              "actionKind": "harvest",
+              "duration": 2.4,
+              "heading": -0.025448932697636185,
+              "executedThrough": 22.599999999999966,
+              "authorizedAutonomy": false
+            },
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "c6eded2b-1020-41c8-b1b8-9e48faf2e223/1",
+              "nativeSession": 1,
+              "ticket": 8,
+              "effectiveTime": 22.599999999999966
+            },
+            "sourceControlSequence": 6,
+            "origin": {
+              "x": -14,
+              "z": 11.800000190734863
+            },
+            "radius": 0.28,
+            "profile": 1,
+            "motionFlags": 0,
+            "startTime": 22.599999999999966,
+            "endTime": 24.999999999999964,
+            "runPhase": 23.25,
+            "walkPhase": 19.070768976570378,
+            "carryPhase": 9.5,
+            "runRemaining": 40
+          },
+          "relativeTime": 0.04999999701976776,
+          "semantic": "relative",
+          "epoch": 22.599999999999966,
+          "executionEpoch": 22.599999999999966,
+          "elapsed": 22.649999997019734
+        },
+        "gates": []
+      },
+      "activationRequestedAt": 1796100280001.735
+    }
+  ],
+  "settlement": {
+    "sequence": 536,
+    "event": {
+      "id": "event-29213",
+      "type": "CrateDelivered",
+      "workerId": "worker-900011",
+      "targetId": "crate-1000005",
+      "species": "mijo",
+      "multiplyIncome": {
+        "n": "0",
+        "d": "1"
+      },
+      "simulationTime": 35.700000000000415
+    },
+    "ledgerEntry": "deliver:crate-1000005",
+    "drained": true
+  },
+  "errors": {
+    "page": [],
+    "console": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5298/favicon.ico"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+      },
+      {
+        "text": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed",
+        "url": "http://127.0.0.1:5298/.cache/flee-mixed/vite-menu-phase-cuts/deps/chunk-4LGQLZ6N.js?v=108c2005"
+      }
+    ],
+    "network": []
+  },
+  "limits": [
+    "Both losses take place during the same continuation after reloading the saved Task14 cut.",
+    "Action15 is interrupted shortly after its first observed submit. Display cadence and later action ages were outside this capture."
+  ]
+}
