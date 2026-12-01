@@ -165,7 +165,8 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    }
    const quiet=result.pausedQuiescent===true;if(result.pausedQuiescent!==undefined&&(result.pausedQuiescent!==true||!Array.isArray(result.pauses)||!result.pauses.length))throw TypeError('Invalid paused quiescence certificate');delete result.pausedQuiescent;if(result.unchanged===true&&command.kind!=='setNavigationView'&&!(command.kind==='advance'&&result.pausedAdvance===true))throw Error('Unexpected unchanged publication');const meta={kind:command.kind,backgroundView:item.backgroundView===true,...(item.presentationInput===undefined||placementDeferred?{}:{presentationInput:item.presentationInput})};let publication=result;
    if(result.liveSnapshot!==undefined){
-    if(command.kind!=='snapshot'||command.nativeAuthorityCheckpoint!==true||typeof result.liveSnapshot!=='string'||result.unchanged===true)
+    const checkpoint=command.nativeAuthorityCheckpoint===true&&(command.kind==='snapshot'||command.kind==='pause'&&command.reason==='menu');
+    if(!checkpoint||typeof result.liveSnapshot!=='string'||result.unchanged===true)
      throw Error('Unexpected live snapshot for native checkpoint');
     publication=copyPublication(result,{omit:['snapshot','liveSnapshot'],add:{snapshot:result.liveSnapshot}});
    }

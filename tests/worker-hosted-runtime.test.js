@@ -7,24 +7,26 @@ import {resolvePresentationRecoveryOptions} from '../src/simulation/presentation
 import {openVisualStream} from '../src/simulation/visual-publication-stream.js';
 import {createPresentationRecoveryJournal} from '../src/simulation/presentation-recovery-journal.js';
 
-test('hosted native checkpoint replies keep the restore snapshot out of the confirmed receiver',async()=>{
+for(const kind of ['snapshot','pause'])test(`hosted ${kind} checkpoint replies keep the restore snapshot out of the confirmed receiver`,async()=>{
  const messages=[],received=[],worker={postMessage:message=>messages.push(message),terminate(){}};
  let sequence=0;
  const receiver={accept(publication){received.push(publication);sequence=publication.sequence;return {accepted:true};},
   acceptUnchanged(){throw Error('Unexpected unchanged publication');},status:()=>({sequence,lastElapsed:0})};
- const runtime=createWorkerHostedRuntime({confirmedReceiver:receiver,session:'s',clientOptions:{},workerFactory:()=>worker});
+ const runtime=createWorkerHostedRuntime({confirmedReceiver:receiver,session:'s',clientOptions:{nativeAuthorityCheckpoints:true},workerFactory:()=>worker});
  const send=data=>worker.onmessage({data:{session:'s',...data}});
  try{
   const start=runtime.start();
   send({kind:'publication',publication:{sequence:1,elapsed:0,events:[]}});
   send({kind:'started',sequence:1,status:{}});await start;
-  const save=runtime.submit({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  const command=kind==='pause'?{kind,reason:'menu'}:{kind,nativeAuthorityCheckpoint:true};
+  const save=runtime.submit(command),request=messages.findLast(message=>message.kind==='command');
+  assert.deepEqual(request.command,{...command,nativeAuthorityCheckpoint:true});
   const live=JSON.stringify({raid:{animals:[{path:null}]}});
   const disk=JSON.stringify({raid:{animals:[{path:[{x:1,z:2}]}]}});
   const publication={sequence:2,elapsed:0,events:[],snapshot:live,saveAvailable:true,nativeAuthorityCheckpoint:{version:3}};
   send({kind:'publication',publication});
-  send({kind:'commandResult',id:messages.findLast(message=>message.kind==='command').id,sequence:2,checkpointSnapshot:disk});
-  assert.equal((await save).snapshot,disk);
+  send({kind:'commandResult',id:request.id,sequence:2,checkpointSnapshot:disk});
+  assert.equal((await save).snapshot,kind==='pause'?live:disk);
   assert.equal(received.at(-1).snapshot,live);
   assert.equal(publication.snapshot,live);
   assert.equal(runtime.takeAuthorityRecoveryCheckpoint(),null);

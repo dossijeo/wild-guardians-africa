@@ -267,8 +267,10 @@ self.onmessage=async({data})=>{
      if(recoveryFault||recoveryFrozen&&structurePrepared)throw Error(recoveryFault||'Native structure preparation interrupted by recovery');
      result=await runtime.submit(data.command,{nativeTerrainOwner:structurePrepared});
     const receipt=foldedViews.get(result.sequence);if(receipt)foldedViews.delete(result.sequence);
-     const reply={kind:'commandResult',id:data.id,sequence:result.sequence,
-      ...(receipt?{receipt}:{}),...(result.liveSnapshot===undefined?{}:{checkpointSnapshot:result.snapshot})};
+     const checkpointPause=kind==='pause'&&data.command.reason==='menu'&&data.command.nativeAuthorityCheckpoint===true&&
+      result.saveAvailable===true&&result.nativeAuthorityCheckpoint!=null;
+    const reply={kind:'commandResult',id:data.id,sequence:result.sequence,
+      ...(receipt?{receipt}:{}),...(result.liveSnapshot===undefined&&!checkpointPause?{}:{checkpointSnapshot:result.snapshot})};
      if(outbox)outbox.message(reply);else postMessage({...reply,session});
      receiptSent=true;
     }finally{

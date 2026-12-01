@@ -9,6 +9,7 @@ import {readFileSync} from 'node:fs';
 import {createSimulationAuthority} from '../src/simulation/simulation-authority.js';
 import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
 import {freshNativeAuthorityOptions} from '../src/simulation/fresh-native-authority.js';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 
 test('real host publishes ordinary HUD changes without snapshots and retains explicit save snapshots',async()=>{
  const state=newGame({seed:900}),initial=serialize(state),saved={self:globalThis.self,postMessage:globalThis.postMessage,close:globalThis.close,harness:globalThis.__hudOnlyHostHarness},messages=[],visual=[],seen=[];let count=0;
@@ -26,12 +27,37 @@ test('real host publishes ordinary HUD changes without snapshots and retains exp
 test('real WASM authority retains decisions, events and saves through the HUD-only host',async()=>{
  const opening=await createSpatialCampaignOpening({seed:712,biome:'sabana',culture:'suajili',slotId:'hud-native'}),initial=newGame({seed:712,biome:'sabana',culture:'suajili',slotId:'hud-native'});initial.villages=structuredClone(opening.state.villages);initial.suppressed=structuredClone(opening.state.suppressed);const site=opening.start.site.center,opts=freshNativeAuthorityOptions(initial,opening.nav,opening.session,{eye:{x:site.x,z:site.z},target:site,quality:'media'}),snapshot=serialize(initial),module=new WebAssembly.Module(readFileSync('src/world/wild-engine/spatial-savanna.wasm')),keys=opts.chunkKeys;
  const authority=createSimulationAuthority(module,snapshot,keys,opts),reference=createSimulationAuthority(module,snapshot,keys,opts),saved={self:globalThis.self,postMessage:globalThis.postMessage,close:globalThis.close,harness:globalThis.__hudNativeHost},messages=[],visual=[],expected=[],observed=[];let count=0;
- globalThis.self={};globalThis.postMessage=value=>messages.push(value);globalThis.close=()=>{};globalThis.__hudNativeHost={client:options=>({ready:Promise.resolve(),submit(command){const sequence=++count,actual=authority.execute({...command,sequence}),baseline=reference.execute({...command,sequence});expected.push(baseline);return {accepted:true,sequence,result:Promise.resolve({...actual,session:options.session})};},dispose(){},status(){return {state:'ready'};}})};
+ globalThis.self={};globalThis.postMessage=value=>messages.push(value);globalThis.close=()=>{};globalThis.__hudNativeHost={client:options=>({ready:Promise.resolve(),submit(command){const sequence=++count,actual=authority.execute({...command,sequence}),baseline=reference.execute({...command,nativeAuthorityCheckpoint:false,sequence});expected.push(baseline);return {accepted:true,sequence,result:Promise.resolve({...actual,session:options.session})};},dispose(){},status(){return {state:'ready'};}})};
  const plugin={name:'real-hud-authority',setup(builder){builder.onResolve({filter:/simulation-authority-client\.js$/},()=>({path:'authority',namespace:'native-hud'}));builder.onLoad({filter:/.*/,namespace:'native-hud'},()=>({contents:'export const createSimulationAuthorityClient = options => globalThis.__hudNativeHost.client(options);',loader:'js'}));}};
  const flush=()=>new Promise(resolve=>setImmediate(resolve)),send=data=>self.onmessage({data}),presentation={postMessage(value){visual.push(value);if(value.kind==='publication')queueMicrotask(()=>this.onmessage?.({data:{kind:'publicationAck',session:'s',sequence:value.publication.sequence}}));},start(){},close(){}};
  try{const bundle=await build({entryPoints:[resolve('src/simulation/worker-runtime-host.js')],bundle:true,write:false,platform:'node',format:'esm',define:{'import.meta.env':'{"DEV":false}'},plugins:[plugin]});await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64')+'#native-hud');await send({kind:'initialize',session:'s',clientOptions:{snapshot,chunkKeys:keys},presentationPort:presentation,runtimeOptions:{startupSuspended:true,coalescePublications:true,mainThreadProjection:true,hudEntityDeltas:true,mainThreadHudOnly:true}});await flush();
   const receiver=createConfirmedHudReceiver({session:'s',initialState:JSON.parse(snapshot),onPublication:(view,envelope)=>observed.push(...envelope.publication.events)}),first=messages.find(value=>value.kind==='publication');receiver.accept(first);await send({kind:'publicationAck',session:'s',sequence:1});await flush();
-  for(const [index,command] of [{kind:'pause',reason:'menu'},{kind:'resume',reason:'menu'},{kind:'placeStructure',id:'fresh-center',structure:{kind:'center',x:61.04902548888943,z:17.16776320490579,yaw:0}},{kind:'snapshot'}].entries()){const sequence=index+2;await send({kind:'command',session:'s',id:sequence,command});await flush();const actual=messages.find(value=>value.kind==='publication'&&value.publication.sequence===sequence);assert.ok(actual);receiver.accept(actual);assert.deepEqual(actual.publication.events,expected[sequence-1].events);assert.deepEqual(actual.publication.settlements,expected[sequence-1].settlements);assert.deepEqual(actual.publication.value,expected[sequence-1].value);if(command.kind==='snapshot')assert.equal(actual.publication.snapshot,expected[sequence-1].snapshot);else assert.equal(Object.hasOwn(actual.publication,'snapshot'),false);await send({kind:'publicationAck',session:'s',sequence});await flush();}
-  assert.equal(expected[3].value,true);assert.ok(expected[3].events.some(event=>event.type==='PlacementCommitted'));assert.deepEqual(observed,expected.flatMap(item=>item.events));assert.equal(visual.filter(value=>value.kind==='publication').length,5);receiver.dispose();
+  const menuPause={kind:'pause',reason:'menu',nativeAuthorityCheckpoint:true};
+  const commands=[menuPause,menuPause,{kind:'resume',reason:'menu'},
+   {kind:'placeStructure',id:'fresh-center',structure:{kind:'center',x:61.04902548888943,z:17.16776320490579,yaw:0}},{kind:'snapshot'}];
+  for(const [index,command] of commands.entries()){
+   const sequence=index+2;
+   await send({kind:'command',session:'s',id:sequence,command});await flush();
+   const actual=messages.find(value=>value.kind==='publication'&&value.publication.sequence===sequence);
+   assert.ok(actual);receiver.accept(actual);
+   const reference=expected[sequence-1];
+   assert.deepEqual(actual.publication.events,reference.events);
+   assert.deepEqual(actual.publication.settlements,reference.settlements);
+   assert.deepEqual(actual.publication.value,reference.value);
+   if(command.kind==='snapshot')assert.equal(actual.publication.snapshot,reference.snapshot);
+   else assert.equal(Object.hasOwn(actual.publication,'snapshot'),false);
+   await send({kind:'publicationAck',session:'s',sequence});await flush();
+   const receipt=messages.find(value=>value.kind==='commandResult'&&value.id===sequence);
+   if(index===0){
+    assert.equal(receipt.checkpointSnapshot,reference.snapshot);
+    const restored=prepareWorkerCheckpoint({...actual.publication,snapshot:receipt.checkpointSnapshot},
+     {slotId:'hud-native',policy:{nativeAuthority:true,physics:false},savedAt:1});
+    assert.equal(restored.saved,true);
+    assert.equal(restored.sequence,sequence);
+    assert.deepEqual(restored.state.pauses,['menu']);
+    assert.equal(observed.length,0);
+   }else assert.equal(receipt.checkpointSnapshot,undefined);
+  }
+  assert.equal(expected[4].value,true);assert.ok(expected[4].events.some(event=>event.type==='PlacementCommitted'));assert.deepEqual(observed,expected.flatMap(item=>item.events));assert.equal(visual.filter(value=>value.kind==='publication').length,6);receiver.dispose();
  }finally{try{await send({kind:'dispose',session:'s'});}catch{}authority.dispose();reference.dispose();opening.dispose();globalThis.self=saved.self;globalThis.postMessage=saved.postMessage;globalThis.close=saved.close;globalThis.__hudNativeHost=saved.harness;}
 });
