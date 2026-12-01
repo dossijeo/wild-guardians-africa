@@ -195,6 +195,25 @@ for(const prepareOnly of [true,false])test(`Hosted reports terminal authority lo
  }finally{await f.close();}
 });
 
+test('Hosted probes the parked authority without advancing the command sequence',async()=>{
+ const f=await fullFixture();
+ try{
+  const before=f.runtime.status().confirmedSequence;
+  const commands=()=>f.sourceWorker.sent.filter(({data})=>data.kind==='command').map(({data})=>data.command.sequence);
+  const original=commands();
+  await until(()=>f.source.messages.some(({kind})=>kind==='authorityProbeResult'),()=>new Promise(resolve=>setTimeout(resolve,25)));
+  const response=f.source.messages.find(({kind})=>kind==='authorityProbeResult');
+  const {data:probe}=f.sourceWorker.sent.find(({data})=>data.kind==='authorityProbe');
+  assert.deepEqual(response,{kind:'authorityProbeResult',session:'s',id:probe.id});
+  assert.equal(f.runtime.status().confirmedSequence,before);
+  assert.deepEqual(commands(),original);
+  assert.equal(f.runtime.status().fault,null);
+  const snapshot=await f.runtime.submit({kind:'snapshot'});
+  assert.equal(snapshot.sequence,before+1);
+  assert.deepEqual(commands(),[...original,before+1]);
+ }finally{await f.close();}
+});
+
 test('ordinary startup resource wiring admits the real native actor through the existing host and source',async()=>{
  const f=await fullFixture();let attached=false;const graphicsPort={};
  try{

@@ -43,6 +43,11 @@ self.onmessage=async ({data})=>{
   }
   if(data?.session!==session)throw Error('Simulation session mismatch');
   if(data?.kind==='dispose'){nativeProductionHold=null;terrainPublication?.dispose();authority?.dispose();authority=null;close();return;}
+  if(data.kind==='authorityProbe'){
+   if(!authority||!Number.isSafeInteger(data.id)||data.id<1)throw Error('Invalid simulation authority probe');
+   postMessage({kind:'authorityProbeResult',session,id:data.id});
+   return;
+  }
   if(fatalTerrainError&&data.kind!=='inspectTerrainRecoveryHandoff'&&!(data.kind==='reattachTerrain'&&data.historicalHandoff!==undefined))throw Error('Terrain history session failed: '+String(fatalTerrainError.message??fatalTerrainError));
    if(!authority)throw Error('Simulation authority is not ready');
    if(data.kind==='prepareNativeStructureCommand'||data.kind==='finishNativeStructureCommand'){
