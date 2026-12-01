@@ -76,9 +76,18 @@ EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_commit_bound(double session,dou
  auto& s=state();const auto& p=s.barrierProposal;if(!p.pending||p.kind!=18||!p.home||!integer(preparedTicket))return -1;
  const int valid=takeWorldMutationBoundary(session,ticket,sequence,time,clockSequence,18);if(valid!=1)return valid;
  const auto& d=*p.home;if(!homeRouteSourceCurrent(s,d)||d.slot>s.routeSlots.size()||d.slot<s.routeSlots.size()&&(s.routeSlots[d.slot].active||s.routeSlots[d.slot].generation!=d.generation)){clearWorldMutationProposal(s.barrierProposal);return -2;}
- if(separatedCenterFlightBiome(spatial_world_biome())&&d.homeRequestSource&&movingHomeFlightSource(*d.homeRequestSource)&&spatial_body_count()>1){
+ const bool carryFlight=d.homeRequestSource&&
+   (d.homeRequestSource->stoppedDeliveryCrate||(spatial_world_biome()==1&&d.homeRequestSource->restoredRaidFlight));
+ if(d.homeRequestSource&&spatial_body_count()>1&&
+    (carryFlight||
+     (separatedCenterFlightBiome(spatial_world_biome())&&movingHomeFlightSource(*d.homeRequestSource)))){
   const auto& peer=d.centerFlight.animal;
-  if(!peer||spatial_body_count()!=2||d.centerFlight.readyAt!=s.effectiveTime){clearWorldMutationProposal(s.barrierProposal);return -2;}
+  // The stopped Carry worker may move while the animal waits at its birth pose.
+  const bool delayed=carryFlight&&peer&&
+    (peer->attackCenter||peer->carryFlightHome==d.homeRequestSource);
+  if(!peer||spatial_body_count()!=2||(!delayed&&d.centerFlight.readyAt!=s.effectiveTime)){
+   clearWorldMutationProposal(s.barrierProposal);return -2;
+  }
   const auto animal=s.activeIntents.find(peer->actor);
   if(animal==s.activeIntents.end()||(animal->second.animalRouteRequest!=peer&&
      (!animal->second.restoredAnimalStrike||animal->second.restoredAnimalStrike->source!=peer))){clearWorldMutationProposal(s.barrierProposal);return -2;}

@@ -383,7 +383,19 @@ export function spawnRaid(s,plan,nav,daytime=false) {
     const at=s.elapsed,sequence=s.sequence,raidSpawnSequence=sequence+2,rng=s.rng,nextId=s.nextId;
     const valid=()=>s.elapsed===at&&s.sequence===sequence&&s.rng===rng&&s.nextId===nextId&&
       !s.raid&&s.dayPlan===plan&&!plan.done;
-    if(nav.deferCarryRaidSpawn({carrier,at,raidSpawnSequence,valid,commit(){
+    function previewCrop(){
+      const {spec,radius}=specs[0],center=s.structures[0];
+      const [crop,other]=activeCrops(s.plants);
+      if(s.biome!=='desierto'||!crop?.alive||other||crop.blessing||plan.actors?.[0]?.damageProfile||
+         !operational(center)||carrier.centerId!==center.id)return null;
+      const animal={id:`animal-${nextId}`,species:spec.id,...entries[0],radius,status:'entering',hitsRemaining:spec.hit_budget_max};
+      if(!centerSurvivesStrikes(center,animal,plan.actors?.[0]?.hits??spec.hit_budget_max))return null;
+      const state={...s,raid:{daytime,animals:[animal],reservations:{}}};
+      const navPreview={...nav,state,intentTaskPlanner:null,planningObserver:null,raidSelectionStats:null};
+      const selection=targetFor(state,animal,navPreview);
+      return selection?.target===crop&&!selection.shieldId&&selection.approach.path?.length?{animal,selection}:null;
+    }
+    if(nav.deferCarryRaidSpawn({carrier,at,raidSpawnSequence,valid,previewCrop,commit(){
       if(!valid())throw Error('Deferred Carry raid lost its Game spawn');
       plan.done=commitSpawn();
       const event=s.events.at(-1);
@@ -841,8 +853,19 @@ export function nativeShelteredNightCenterTarget(state,animal,target){
 export function nativeShelteredSingleCenterNight(state,animal){
  return nativeSingleCenterNight(state)&&state.raid.animals[0]===animal&&state.workers.every(shelteredWorker);
 }
+function nativeDesertCarryRaid(state,animal,worker){
+ const raid=state.raid;
+ if(state.biome!=='desierto'||raid?.daytime!==true||raid.animals.length!==1||raid.animals[0]!==animal||
+    animal?.species!=='warthog'||!worker||state.workers.length!==1||state.workers[0]!==worker||
+    worker.centerId!==state.structures[0]?.id)return false;
+ const index=state.events.findLastIndex(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===raid.id);
+ const spawn=state.events[index],drop=state.events[index-1];
+ return drop?.type==='CrateDropped'&&drop.simulationTime===spawn.simulationTime&&
+   spawn.raidFacts.actors?.some(actor=>actor.id===animal.id&&actor.species===animal.species)===true;
+}
 export function nativeMovingHomeCropRaid(state,animal,worker){
- return state.biome==='gran-canon'&&nativeSingleCenterNight(state)&&state.raid.animals[0]===animal&&
+ return worker?.status==='fleeing'&&nativeDesertCarryRaid(state,animal,worker)||
+   state.biome==='gran-canon'&&nativeSingleCenterNight(state)&&state.raid.animals[0]===animal&&
    animal.species==='warthog'&&state.workers.length===1&&state.workers[0]===worker&&
    worker?.status==='fleeing'&&worker.centerId===state.structures[0].id;
 }
@@ -1227,7 +1250,8 @@ export function nativeShelteredWaveCenter(state,target){
 export function nativeShelteredCropCenterSuccessor(state,animal,flightWorker=null){
  return (nativeShelteredWaveCenter(state,state.structures[0])&&state.raid.animals.includes(animal)||
    (nativeShelteredSingleCenterNight(state,animal)||nativeMovingHomeCropRaid(state,animal,flightWorker))&&operational(state.structures[0])||
-   nativeCenterAttackCohort(state)&&(nativeDesertIntroductoryRaid(state,animal)||nativeShelteredSavannaCropRaid(state,animal)))&&
+   nativeCenterAttackCohort(state)&&(nativeDesertIntroductoryRaid(state,animal)||nativeShelteredSavannaCropRaid(state,animal)||
+     nativeDesertCarryRaid(state,animal,state.workers[0])))&&
    !activeCrops(state.plants).some(plant=>canAttackCrop(state,plant));
 }
 export function nativeCenterPresentationActor(state,animal){
@@ -1346,7 +1370,9 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
  }
  const centerAttack=target?.kind==='center'&&(wave?nativeShelteredWaveCenter(state,target):nativeCenterAttackCohort(state,flightWorker)||
   !flightWorker&&nativeShelteredCenterActor(state,animal));
- const desertCrop=!centerAttack&&nativeDesertIntroductoryRaid(state,animal)&&operational(state.structures[0]);
+ const worker=state.workers[0];
+ const desertCrop=!centerAttack&&operational(state.structures[0])&&(nativeDesertIntroductoryRaid(state,animal)||
+   worker&&shelteredWorker(worker)&&nativeDesertCarryRaid(state,animal,worker));
  const savannaCrop=wave||!centerAttack&&!flightWorker&&nativeShelteredSavannaCropRaid(state,animal);
  const shelteredCrop=!centerAttack&&(flightWorker?nativeMovingHomeCropRaid(state,animal,flightWorker):
    nativeShelteredSingleCenterNight(state,animal))&&operational(state.structures[0]);
@@ -1543,7 +1569,7 @@ export function updateRaid(s,dt,nav) {
         continue;
       }
       cropSuccessorWait.delete(a);
-      const next=nav.intentTaskPlanner.requestNativeCenterAfterCrop(s,a,successor,selected);
+      const next=nav.intentTaskPlanner.requestNativeCenterAfterCrop(s,a,successor,selected,nav);
       if(next==='busy')continue;
       if(!next)throw Error('Native crop strike lost its center successor');
       leaveWait(s.raid,a);

@@ -2402,6 +2402,11 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              if(ruin?.retreatPeers&&sameCenter(ruin,pending.metadata.preparedCenterRuin)&&
                 (binding.motionRecord?.completedCohortRetreatAt?.(message.effectiveTime)||centerRuinReplacesStrikeClock(ruin,binding)))
                return !quiescenceBindings().some(b=>b.nativeAnimalCrop?.actorId===binding.nativeAnimalCrop.actorId);
+             const arrival=message.preparedHomeArrivalTemplate;
+             if(arrival&&sameNativeHomeArrivalReference(arrival,pending.metadata.nativeHomeArrivalTemplate)&&
+                pending.preparedHomeArrivalLease?.isPrepared()&&
+                binding.motionRecord?.canQuiesceForHomeArrival?.(arrival,message.effectiveTime))
+               return !quiescenceBindings().some(b=>b.nativeAnimalCrop?.actorId===binding.nativeAnimalCrop.actorId);
              if(!cropTemplate||
                 !sameNativeAnimalCropReference(pending.metadata.nativeAnimalCropTemplate,cropTemplate)||
                 !binding.motionRecord?.canQuiescePastCohortRetirement?.(cropTemplate,message.effectiveTime))return false;

@@ -50,6 +50,15 @@ static bool finishedCenterFlightSource(const IntentState& s,const NativeAnimalRo
    h->at<=q.at&&h->x==q.x&&h->z==q.z&&h->radius==q.radius&&h->yaw==q.heading&&h->phase==q.phase&&
    (q.attackCenter||flightCrop||flightRetreat)&&!q.entering;
 }
+static std::shared_ptr<const NativeHomeResourceRequest> restoredCarryFlightHome(const IntentState& s,uint64_t actor,uint64_t body){
+ if(s.causalClock||spatial_world_biome()!=1||s.activeIntents.size()!=2||spatial_body_count()!=2)return nullptr;
+ for(const auto& [key,peer]:s.activeIntents){
+  if(key==actor)continue;
+  const auto& home=peer.homeRequest;
+  if(home&&home->restoredRaidFlight&&home->body!=body&&nativeHomeRequestBodyCurrent(s,peer))return home;
+ }
+ return nullptr;
+}
 EMSCRIPTEN_KEEPALIVE int nav_animal_route_version(){return 2;}
 static int requestAnimalRoute(double actor,double bodyId,double centerId,double entering,double heading,double phase,bool deferRequest){
  auto& s=state();if(!integer(actor)||!integer(bodyId)||!integer(centerId)||(entering!=0&&entering!=1)||!std::isfinite(heading)||!std::isfinite(phase)||phase<0)return -1;
@@ -75,6 +84,7 @@ static int requestAnimalRoute(double actor,double bodyId,double centerId,double 
  if(!route.active||route.pendingResources||route.reserved||route.suspended||route.actor!=intent.actor||route.generation!=intent.generation||route.originX!=body.x||route.originZ!=body.z||s.reservedBodies.count(uint64_t(bodyId))||s.suspendedBodies.count(uint64_t(bodyId)))return -3;
  auto request=std::make_shared<NativeAnimalRouteRequest>();
  *request={intent.actor,intent.target,uint64_t(bodyId),uint64_t(centerId),0,s.effectiveTime,body.x,body.z,heading,body.r,phase,center->second.x,center->second.z,entering==1,target->second.x,target->second.z,attackCenter};
+ if(!attackCenter)request->carryFlightHome=restoredCarryFlightHome(s,intent.actor,request->body);
  intent.animalRouteRequest=request;intent.requiresResources=true;intent.state=PlanningState::AwaitingResources;route.pendingResources=true;intent.resourceRequestedAt=s.effectiveTime;
  if(!deferRequest){
   request->sequence=emitIntentChange(s,intent);intent.resourceRequestSequence=request->sequence;s.entityRevision++;
@@ -413,6 +423,19 @@ static void captureAnimalRouteDraft(PendingNativeMotionDraft& d,uint64_t intents
  const double length=r.distances.empty()?0:r.distances.back();
  d.header={1,double(r.actor),double(d.body),double(d.generation),double(nextGateRouteGeneration(d.generation)),double(r.profile),0,r.radius,r.originX,r.originZ,r.startTime,routeTimeAtDistance(r,length),length,r.speed,r.runDistance,r.runSpeed,0,1,double(r.points.size()/2),double(d.rows.size()/16),double(d.slot),double(q.sequence),q.at,double(intents)};
 }
+static std::shared_ptr<const NativeHomeResourceRequest> currentCarryFlightHome(const IntentState& s,uint64_t worker,uint64_t sequence){
+ const auto found=s.activeIntents.find(worker);
+ if(found==s.activeIntents.end())return nullptr;
+ const auto& intent=found->second;const auto& request=intent.homeRequest;
+ return request&&request->sequence==sequence&&request->raidSpawnSequence&&request->stoppedDeliveryCrate&&
+   request->stoppedTaskSourceSequence&&request->stoppedTaskSourceGeneration&&nativeHomeRequestBodyCurrent(s,intent)?request:nullptr;
+}
+static bool carryFlightHomeRetired(const IntentState& s,const NativeAnimalRouteRequest& q){
+ const auto& home=q.carryFlightHome;
+ if(!home||home!=s.retiredCarryFlightHome||spatial_body_count()!=1||s.activeIntents.count(home->actor))return false;
+ const auto worker=s.workers.find(home->actor);
+ return worker!=s.workers.end()&&worker->second.inactiveSequence&&!worker->second.body&&!worker->second.bodyBound;
+}
 static int stageAnimalRoute(double actor,double session,double requestSequence,
     uint64_t encounterWorker=0,uint64_t homeAssignment=0,uint64_t raidEvent=0){
  auto& s=state();if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
@@ -510,6 +533,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
  const auto& source=*pending.animalRouteSource;
  const auto& home=pending.animalFlightHome;
  const auto* finished=finishedAnimalStrikeFor(s,source.actor);
+ if(source.carryFlightHome&&(home?home->requestSource!=source.carryFlightHome:!carryFlightHomeRetired(s,source))){
+  clearWorldMutationProposal(s.barrierProposal);return -2;
+ }
  const int biome=spatial_world_biome();
  if(separatedCenterFlightBiome(biome)&&spatial_body_count()>1&&(biome==5||source.attackCenter||source.restoredFlightHome)&&!home){
   clearWorldMutationProposal(s.barrierProposal);return -2;
@@ -691,7 +717,15 @@ EMSCRIPTEN_KEEPALIVE int nav_center_flight_animal_ready(double worker,double ani
  const auto& homeRoute=s.routeSlots[w->second.slot];const auto& home=*homeRoute.homeBinding;
  const auto& clearance=home.centerFlight;const auto& q=a->second.animalRouteRequest;
  if(!home.requestSource||home.requestSource->raidSpawnSequence!=uint64_t(event)||q->sequence!=uint64_t(request))return -1;
- if(clearance.animal==q)return s.effectiveTime>=clearance.readyAt?1:0;
+ if(clearance.animal==q){
+  if(q->carryFlightHome){
+   if(q->carryFlightHome!=home.requestSource||spatial_body_count()!=2)return -1;
+   const auto& crop=s.routeSlots[a->second.slot];
+   return centerFlightClearAt(homeRoute,crop,{q->x,q->z},
+     q->radius+std::max(1.1,homeRoute.radius),s.effectiveTime)<=s.effectiveTime?1:0;
+  }
+  return s.effectiveTime>=clearance.readyAt?1:0;
+ }
  if(spatial_body_count()!=2||!finishedCenterFlightSource(s,*q,&home))return -1;
  const auto& crop=s.routeSlots[a->second.slot];const double reach=q->radius+std::max(1.1,homeRoute.radius);
  return centerFlightClearAt(homeRoute,crop,{q->x,q->z},reach,s.effectiveTime)<=s.effectiveTime?1:0;
@@ -719,9 +753,11 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
  const auto& restored=ai.restoredAnimalStrike;
  if((mode<1||mode>3)&&!(p.kind==18&&mode==5&&restored)||(!retreat&&s.animalCropState[4]<=0)||!flightAnimalRadius(biome,s.animalCropState[8]))return -2;
  const bool center=s.animalCropState[22]==1;
- if((biome==1||separated&&biome!=5)&&!center&&!retreat)return -2;
+ const auto& carryHome=restored?restored->source->carryFlightHome:routeRequest?routeRequest->carryFlightHome:nullptr;
+ const bool carryCrop=biome==1&&carryHome;
+ if((biome==1||separated&&biome!=5)&&!center&&!retreat&&!carryCrop)return -2;
  const auto* ar=restored?nullptr:&s.routeSlots[ai.slot];
- ReservationPath crop{mode==1&&!center&&!restoredRetreat&&biome!=5?nullptr:ar,s.animalCropState[9],s.animalCropState[10]};
+ ReservationPath crop{mode==1&&!center&&!restoredRetreat&&!carryCrop&&biome!=5?nullptr:ar,s.animalCropState[9],s.animalCropState[10]};
  const RouteSlot* hr=nullptr;auto source=std::shared_ptr<const NativeHomeResourceRequest>(wi.homeRequest);
  if(source){if(!nativeHomeRequestBodyCurrent(s,wi))return -2;}
  else{
@@ -729,7 +765,7 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
   hr=&s.routeSlots[wi.slot];source=hr->homeBinding->requestSource;
  }
  if(!source||source->actor!=uint64_t(worker)||source->raidSpawnSequence!=uint64_t(event)||double(source->body)==s.animalCropState[3])return -2;
- if(restoredRetreat&&source!=restoredRetreat)return -2;
+ if((restoredRetreat&&source!=restoredRetreat)||(carryCrop&&source!=carryHome))return -2;
  if(separated&&!movingHomeFlightSource(*source))return -2;
  ReservationPath home{hr,source->x,source->z};
  // Game.updateWorkerEncounters includes the frontal-attack radius as well as collision.
@@ -744,13 +780,13 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
    return 1;
   }
   if(mode==5){
-   if(!center||restored->flightHome!=source)return -2;
+   if((!center&&!carryCrop)||restored->flightHome!=source)return -2;
    double contact;
    if(reservationConflict(home,crop,reach,s.effectiveTime,contact))return 0;
    p.home->centerFlight={restored->source,s.effectiveTime};
    return 1;
   }
-  if(center&&mode==1){
+  if((center||carryCrop)&&mode==1){
    if(!ai.animalRouteRequest||!animalRouteRequestCurrent(s,ai))return -2;
    // Only Home can acquire now. The animal is stationary until its own GO.
    double contact;
@@ -760,7 +796,7 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
   }
  }else{
   if(!p.animalRoute||p.animalRoute->animalRouteSource!=ai.animalRouteRequest||p.animalRoute->route.actor!=ai.actor||mode!=1)return -2;
-  if(separated&&!hr)return -2;
+  if((separated||carryCrop)&&!hr)return -2;
   crop.route=&p.animalRoute->route;
   if(retreat){
    if(!routeRequest||(restoredRetreat?hr->homeBinding->centerFlight.animal!=routeRequest:
@@ -774,7 +810,7 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
    return hr&&c.worker==wi.actor&&c.animal==ai.actor&&c.homeAssignment==wi.assignmentSequence&&c.spawn==uint64_t(event)&&
      centerEncounterHome(s,ai,*ai.animalRouteRequest,c.worker,c.homeAssignment,c.spawn)==hr?1:-2;
   }
-  if((center||separated)&&hr){
+  if((center||separated||carryCrop)&&hr){
    if(nav_center_flight_animal_ready(worker,animal,double(ai.animalRouteRequest->sequence),event)!=1)return 0;
    if(separated?!separatedFlightRoutes(home,crop,reach):
       centerFlightClearAt(*hr,*crop.route,{crop.route->originX,crop.route->originZ},reach,s.effectiveTime)>s.effectiveTime)return 0;

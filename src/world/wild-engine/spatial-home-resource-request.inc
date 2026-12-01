@@ -13,6 +13,7 @@ static int restoreNativeHomeRequest(double actor,double village,double homeX,dou
  for(const auto& [id,task]:s.tasks)if(task.assigned==uint64_t(actor))return -2;
  auto request=std::make_shared<NativeHomeResourceRequest>();request->actor=uint64_t(actor);request->session=s.session;request->village=uint64_t(village);request->homeX=homeX;request->homeZ=homeZ;
  request->raidSpawnSequence=raidSpawnSequence;request->restoredHomePath=std::move(path);
+ request->restoredRaidFlight=raidSpawnSequence!=0;
  request->at=s.effectiveTime;request->x=worker->second.x;request->z=worker->second.z;request->yaw=yaw;request->runPhase=runPhase;request->walkPhase=walkPhase;request->carryPhase=carryPhase;request->runRemaining=runRemaining;request->profile=lazy_selected_context();
  ActiveIntent intent;intent.actor=request->actor;intent.home=true;intent.requiresResources=true;intent.lease=false;intent.state=PlanningState::AwaitingResources;intent.profile=request->profile;
  intent.approachKnown=true;intent.approachX=float(homeX);intent.approachZ=float(homeZ);intent.homeRequest=std::move(request);
@@ -316,6 +317,7 @@ static int requestStoppedTaskHome(double actor,double session,double assignment,
   request->walkPhase=pose[10];request->carryPhase=pose[11];request->runRemaining=pose[14];
   request->stoppedTaskSourceSequence=uint64_t(assignment);request->stoppedTaskSourceGeneration=uint32_t(generation);
   request->raidSpawnSequence=raidSpawnSequence;
+  request->stoppedDeliveryCrate=carriedTarget;
 
   const auto taskOwners=s.byTask.find(intent.task);
   if(taskOwners!=s.byTask.end()){taskOwners->second.erase(intent.actor);if(taskOwners->second.empty())s.byTask.erase(taskOwners);}

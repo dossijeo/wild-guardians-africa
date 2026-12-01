@@ -339,7 +339,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function installNativeProduction(){
    nativeProduction=createNativeIntentProduction({state:game,planner,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>cropWaveTerrain().some(key=>!loaded.has(key))?null:getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableCivilSuccessorSource:recoverableOrdinaryCivilSuccessorSource,recoverableTaskStartSource,recoverableDeliveryRestoreSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,canPrepareAnimal:id=>!restoringCenterWave||!savedPendingRetreats.has(id),onError:error=>onNativeIntentControlError?.(error)});
   }
-  function prepareRaidFlightAnimal(event,carryStop=null){
+  function prepareRaidFlightAnimal(event,carryStop=null,crop=null){
    const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
    if(!(movingHome||mixedFlight&&game.raid?.daytime)||!nativeBodies||
       game.raid.id!==event.raidFacts?.id||event.simulationTime!==game.elapsed||
@@ -349,7 +349,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(!movingHome&&animal.species!=='warthog'||animal.targetId||animal.status!=='entering'||nativeBodies.id(animal.id)!==undefined)return;
    const centerCohort=nativeCenterAttackCohort(game,worker),movingCrop=movingHome&&nativeMovingHomeCropRaid(game,animal,worker);
    const desertCenter=game.biome==='desierto'&&centerCohort;
-   if(game.biome!=='sabana'&&!desertCenter&&!(movingHome&&centerCohort)&&!movingCrop)return;
+   const carryCrop=!!carryStop&&!!crop&&nativeMovingHomeCropRaid(game,animal,worker)&&
+    ['id','species','x','z','radius'].every(key=>animal[key]===crop.animal[key])&&canAttackCrop(game,crop.selection.target);
+   if(crop&&!carryCrop||game.biome!=='sabana'&&!desertCenter&&!carryCrop&&!(movingHome&&centerCohort)&&!movingCrop)return;
    let movingHomeTarget;
    if(movingHome){
     const moving=planner.nativeHomeRouteExecution(worker.id),center=game.structures[0];
@@ -369,7 +371,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const stopRequest=planner.nativeRaidFlightStopRequest(worker.id);
    const source=stopRequest?.binding??(worker.nativeRouteAdmission==='pending-raid-flight-resources'?planner.nativeHomeRequestReference(worker.id):null);
    if(nativeGateOwners.length){
-    if(!desertCenter||!source)return;
+    if((!desertCenter&&!carryCrop)||!source)return;
     const boundary=source.reference?.worldBoundary??source;
     const reservations=new Set(source.gateIds??[]),stationaryGates=[];
     for(const gate of nativeGateOwners){
@@ -412,7 +414,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
    }
    const seq=source?.assignmentSequence??source?.requestSequence;
-   const originClear=desertCenter?session.core.wasm.nav_flight_center_origin_clear:session.core.wasm.nav_flight_crop_origin_clear;
+   const originClear=desertCenter||carryCrop?session.core.wasm.nav_flight_center_origin_clear:session.core.wasm.nav_flight_crop_origin_clear;
    if(!seq||!movingHome&&originClear?.(session.core.wasm.nav_intent_session(),Number(worker.id.split('-').at(-1)),seq,animal.x,animal.z,animal.radius)!==1)return;
    const paceCenter=game.structures.find(operational);
    if(!paceCenter)return;
@@ -420,19 +422,32 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    let selected;
    try{
     selected=planner.declareRaidFlightPair(game,animal,worker,raidSpawnSequence,body,paceCenter,
-     ()=>movingHomeTarget??targetFor(game,animal,nav,!centerCohort),nav,!!carryStop&&nativeGateOwners.length>0);
+     ()=>crop?.selection??movingHomeTarget??targetFor(game,animal,nav,!centerCohort),nav,
+     {carryAtGates:!!carryStop&&nativeGateOwners.length>0,carryCrop});
     if(selected)assignRaidTarget(game,animal,selected,nav);
    }finally{if(!selected)nativeBodies.remove(animal.id);}
    return selected;
   }
   function currentCarrySpawn(request){
    if(!request.valid()||game.biome!=='desierto'||game.workers[0]!==request.carrier||
-      !nativeCenterAttackCohort(game,request.carrier))return null;
+      !(request.crop?operational(game.structures[0])&&request.crop.selection.target.alive:
+        nativeCenterAttackCohort(game,request.carrier)))return null;
    const execution=recoveryExecution({kind:16,actorId:request.carrier.id});
    return execution&&!execution.arrived?execution:null;
   }
   if(mixedFlight)nav.deferCarryRaidSpawn=request=>{
-   if(!nativeBodies||!currentCarrySpawn(request))return false;
+   if(!nativeBodies||game.biome!=='desierto'||!request.valid())return false;
+   let crop=null;
+   if(!nativeCenterAttackCohort(game,request.carrier)){
+    crop=request.previewCrop();
+    if(!crop)return false;
+    const {animal,selection}=crop;
+    const approach=planner.sweptCarryFlightApproach(animal,selection.target,selection.approach,nav);
+    if(!approach)return false;
+    crop={animal,selection:{...selection,approach}};
+   }
+   request={...request,crop};
+   if(!currentCarrySpawn(request))return false;
    if(deferredCarrySpawn||carryRaidAdvance)throw Error('Native Carry raid already has a deferred spawn');
    deferredCarrySpawn=request;
    return true;
@@ -457,7 +472,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function carryRecoveryKind(owner){return owner.acquired?25:16;}
   function finishCarryRaidAnimal(owner){
    const clock=planner.nativeCausalClock(),{spawn,proof}=owner.acquired;
-   if(!prepareRaidFlightAnimal(spawn,proof)||
+   if(!prepareRaidFlightAnimal(spawn,proof,owner.request.crop)||
       !['committed','unchanged'].includes(planner.commitNativeCausalClock({rate:clock.rate,paused:clock.paused}).status))
      throw Error('Native Carry raid could not declare the animal at the stopped Home origin');
   }
@@ -1354,7 +1369,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(active?.kind!=='home-arrival')return null;
     const animal=game.raid?.animals[0],peer=animal&&planner.nativeRaidFlightMember(game,animal);
     const finished=peer?.id===active.actorId&&planner.nativeFinishedAnimalCrop(game,animal);
-    if(!finished||finished.purpose!=='center'&&!nativeMovingHomeCropRaid(game,animal,peer))return null;
+    // The Desert crop successor waits for Home19 to remove the worker first.
+    const canyonCrop=game.biome==='gran-canon'&&nativeMovingHomeCropRaid(game,animal,peer);
+    if(!finished||finished.purpose!=='center'&&!canyonCrop)return null;
     // The in-flight arrival may describe the just-revoked strike. Free its
     // proposal before declaring the successor. The next confirmed publication
     // lets the producer prepare Home19 again against the current owners.

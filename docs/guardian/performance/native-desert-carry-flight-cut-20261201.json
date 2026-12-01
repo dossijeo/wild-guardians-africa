@@ -257,6 +257,37 @@
       "negative": {"file": ".cache/carry-flight-handoff/product/desert-crop-no-pair.tap", "sha256": "6b26ebfbeb813544df1f03a3a5870d19faf20baa31c023c1f7a6caff797fa3fc"},
       "regression": {"file": ".cache/carry-flight-handoff/product/desert-crop-center-regression.tap", "sha256": "cdaa6f8745caf18e341e9d3b9ab3f588cdd87ef8ea65253751ad650c862cadcc"}
     },
+    "ordinaryAuthority": {
+      "source": "Game runs its target selector before the deferred Carry stop. The initial ordinary case is a daytime Desert raid by one warthog, one carrier, and one unprotected crop at a surviving center. The selected crop and its swept approach follow the original spawn closure through Stop25. Home18 and Route26 prove clearance against the current native bodies before GO.",
+      "recovery": "Deterministic Draw tests complete both crop entries, recover a loss before Stop25 GO in the south and after GO in the north, and reload the northern checkpoint with both routes acquired. Reload reconstructs the remaining paths at the saved poses and runs through one crop hit, three center hits and RaidEnded without dropping or delivering the crate again.",
+      "completedStrikeDuringHome": "The near-crop control confirms a hit at t18.775 while the worker is still on Home18. Home19 may replace the old strike frame only with its prepared absence packet and the exact peer retirement on the direct port. The animal keeps the finished strike body until Home19 is acquired, then selects the center using that same body.",
+      "tests": [
+        {"file": ".cache/carry-flight-handoff/product/desert-crop-production-branch.tap", "sha256": "183acdc1da3ae7745580873bbb02d005bacaee6da56ecd0a3d79fe07cb07562d", "passed": 13, "scope": "Filtered gated Carry raid test through deterministic draw and public mid-flight reload"},
+        {"file": ".cache/carry-flight-handoff/product/desert-crop-source-and-pthread.tap", "sha256": "96390be0a61474e7b45aa86fc99298ca041a810130662f2c8981c8b6df5e46d2", "passed": 24, "scope": "Direct route control, standalone and pthread terminal body proofs and Canyon moving Home crop"}
+      ],
+      "hardwareNorth": {
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-go-loss-20261201-north-verified-extended.json",
+        "sha256": "49e9b6a4fcaa9e62cfddc8aeadd5e45e30de4c415d630d56550145ac98b7cc8d",
+        "harness": {"file": ".cache/carry-disk/carry-crop-stop-go-loss-nvidia.mjs", "sha256": "9420230f1942f6afac976273875cf4833102c37e17f0127953249dc8c6b18429"},
+        "scope": "Edge and NVIDIA via the ordinary app and public Carry16 checkpoint, live target crop, controlled simulation steps. Draw loses its device after Stop25 GO before the first submit. The replacement picks the same worker and presents the crate and gate motors in the first admitted packet.",
+        "stop25": {"time": 15.25, "firstReplacementSubmit": 1, "workerBody": 1, "crate": "crate-1000004"},
+        "cropRoute26": {"time": 16.45, "firstSubmit": 7, "ticket": 8, "animalBody": 2},
+        "home19": 23.15,
+        "cropStrike27": {"time": 25.6, "firstSubmit": 314, "ticket": 12, "attackId": "attack-29216"},
+        "centerStrikes": ["attack-29220", "attack-29223", "attack-29226"],
+        "raidEnded": 57.29,
+        "firstAbsence": {"time": 57.3, "sequence": 854},
+        "drainsObserved": 2,
+        "pageErrors": 0
+      },
+      "priorFailure": {
+        "scope": "The selected Savanna foreign-refuge test times out during bootstrap on both revision 53f5b872f and the candidate. The broader run on the first candidate compilation passed the other 66 tests.",
+        "baseline": {"file": ".cache/carry-flight-handoff/product/refuge-negative-base.tap", "sha256": "a4cd2ee78631072bf7e4017946bbafa8101140619f88d642606a0711e136aa4c"},
+        "candidate": {"file": ".cache/carry-flight-handoff/product/refuge-negative-current.tap", "sha256": "a72a9edeaaebe30dd1069082a59d4a6aa926548ea51224587499ed34d5f696bf"}
+      },
+      "standaloneSha256": "9ec14ea2cfdeaaffb8244a069b49691ba16c5f8649891252ad24802c51a3afdd",
+      "pthreadSha256": "954eef6171da145d47445feaab8cf5e5f35a5fd0b19d848e2ffb365b12e5a787"
+    },
     "requiredWitness": "The animal can wait at its native birth pose while Home18 advances. Preserve the crop selected by Game and certify the replacement approach against the native resident sweep. Validate overlap on the actual native Home suffix, including gate holds. If the endpoint remains inside the encounter radius, require acknowledged Home19 before using that approach. Keep the same animal and attack reservation through the crop strike, subsequent target selection and retreat.",
     "probe": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.mjs", "sha256": "5ea64a3ee2e542f92df0f2d0e8c6ad9c2277db0106c489ca460ac696c935200c"},
     "receipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.tap", "sha256": "41c8c069bef9f1dff2ade15a0a577ba47f8c839434cd01daaeb4be3a34c0d57c"},
@@ -265,7 +296,7 @@
     "overlapProbe": {"file": ".cache/carry-flight-handoff/product/desert-crop-overlap.mjs", "sha256": "3311d4b90b6606abdee28651b89ac71418e217c4aa028e411ff365a50481e195"},
     "overlapReceipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-overlap.json", "sha256": "282c92c7be056fa556a4902033f97ed856251fdf997ebd4ae43669c6dff96e67"}
   },
-  "acceptanceRemaining": "Integrate the mixed Desert crop flight through the normal entry and recovery paths, then qualify it on NVIDIA. The center-only post-GO hardware receipt covers the northern approach; the moving state of both gates is tested with the deterministic device.",
+  "acceptanceRemaining": "Expand the ordinary mixed case to other targets and body encounters. Check save and recovery beyond Home19 during the active crop phase. Qualify the other gate orderings on NVIDIA and measure the full integrated presentation cadence.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
     "semanticControl": {"file": ".cache/carry-raid-opening-drop-only.json", "sha256": "68ab051e8521dec9f4c458b29425fa2c2c36dcc25300f30e9889de79fb465b77"},

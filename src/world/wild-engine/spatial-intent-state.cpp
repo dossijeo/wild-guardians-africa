@@ -195,6 +195,8 @@ struct NativeHomeResourceRequest:NativeWorkerPoseResourceRequest {
  uint32_t completedTaskSourceGeneration=0;
  uint64_t stoppedTaskSourceSequence=0;
  uint32_t stoppedTaskSourceGeneration=0;
+ uint64_t stoppedDeliveryCrate=0;
+ bool restoredRaidFlight=false;
  uint64_t actionSourceSequence=0;
  uint64_t homeFlightSourceSequence=0;
  uint32_t homeFlightSourceGeneration=0;
@@ -312,7 +314,7 @@ struct NativeAnimalRouteRequest {
  uint64_t actor=0,target=0,body=0,center=0,sequence=0;
  double at=0,x=0,z=0,heading=0,radius=0,phase=0,centerX=0,centerZ=0;bool entering=false;double targetX=0,targetZ=0;
  bool attackCenter=false;
- std::shared_ptr<const NativeHomeResourceRequest> restoredFlightHome;
+ std::shared_ptr<const NativeHomeResourceRequest> restoredFlightHome,carryFlightHome;
  int shieldPolygon=0;
  double shieldX=0,shieldZ=0,shieldRadius=0;
 };
@@ -749,6 +751,7 @@ struct IntentState {
   std::array<double,42> idleStrollExecutionResult{};
   std::array<double,30> homeExecutionResult{};
   std::array<double,52> homeArrivalResult{};
+  std::shared_ptr<const NativeHomeResourceRequest> retiredCarryFlightHome;
   struct RestoredRefugeReturn {
     uint64_t actor=0,sequence=0;
     double x=0,z=0,yaw=0,run=0,walk=0,carry=0,remaining=0;
@@ -2771,7 +2774,7 @@ void nav_intent_reset(){
   if(!s.gates.empty())spatialGateSupportChanged();
   s.gates.clear();s.gateBodyActors.clear();s.gateInput.clear();s.gateResult.clear();
   cancelGateMotionProposal(s);s.gateMotionResult.fill(0);
-  s.barrierProposal=PendingBarrierProposal{};s.pendingShieldCropStop.reset();s.barrierProposalResult.fill(0);s.homeArrivalResult.fill(0);s.restoredRefugeReturn={};s.gateRevision=0;s.worldMutationPreview=false;s.worldPreviewRetainsRoutes=true;s.worldPreviewStoppedRoutes.clear();
+  s.barrierProposal=PendingBarrierProposal{};s.pendingShieldCropStop.reset();s.barrierProposalResult.fill(0);s.homeArrivalResult.fill(0);s.retiredCarryFlightHome.reset();s.restoredRefugeReturn={};s.gateRevision=0;s.worldMutationPreview=false;s.worldPreviewRetainsRoutes=true;s.worldPreviewStoppedRoutes.clear();
   s.farmArrivalRequestResult.fill(0);s.farmArrivalRequestsResult.clear();s.farmArrivalRouteBindingResult.clear();s.farmArrivalExecutionResult.fill(0);
   s.homeRequestResult.fill(0);s.homeRequestsResult.clear();s.strollRequestResult.fill(0);s.strollRequestsResult.clear();s.strollFailedRestResult.fill(0);s.initialIdleRequestResult.fill(0);s.initialIdleRequestsResult.clear();s.initialIdleBodyBindingResult.clear();
   s.routeHoldResult.clear();s.routeKnotResult.clear();s.gateWaitSegments=0;
@@ -4936,19 +4939,24 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_flight_center(double session,double act
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_moving_home_crop(double session,double actor,double targetId,double centerId,
     double bodyId,int count,double approachX,double approachZ,double yaw,double phase,double worker,double sourceSequence){
   auto& s=state();
-  if(!integer(session)||!integer(actor)||!integer(targetId)||!integer(centerId)||!integer(bodyId)||actor==worker||
+  if(!integer(session)||!integer(actor)||!integer(targetId)||!integer(centerId)||!integer(bodyId)||
+     !integer(worker)||!integer(sourceSequence)||actor==worker||
      count<1||count>4096||!coordinate(approachX)||!coordinate(approachZ)||
      !std::isfinite(yaw)||!std::isfinite(phase)||phase<0)return -1;
   if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
   const auto target=s.targets.find(uint64_t(targetId)),center=s.targets.find(uint64_t(centerId));
   SpatialBodyView origin;
-  if(spatial_world_biome()!=5||!s.causalClock||s.activeIntents.size()!=1||!s.finishedAnimalStrikes.empty()||
+ const int biome=spatial_world_biome();
+ const auto carryHome=biome==1?currentCarryFlightHome(s,uint64_t(worker),uint64_t(sourceSequence)):nullptr;
+  if((biome!=5&&!carryHome)||!s.causalClock||s.activeIntents.size()!=1||!s.finishedAnimalStrikes.empty()||
      target==s.targets.end()||!target->second.active||target->second.kind>=3||center==s.targets.end()||!intactAttackCenter(center->second)||
      !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||origin.r!=1.1||
-     flightCropOriginClear(session,worker,sourceSequence,origin.x,origin.z,origin.r,2,5)!=1||
+     flightCropOriginClear(session,worker,sourceSequence,origin.x,origin.z,origin.r,2,biome)!=1||
      s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
      s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;
-  return requestAnimalAttackRoute(actor,targetId,centerId,origin,bodyId,count,approachX,approachZ,1,yaw,phase);
+  const int status=requestAnimalAttackRoute(actor,targetId,centerId,origin,bodyId,count,approachX,approachZ,1,yaw,phase);
+ if(status==1&&carryHome)s.activeIntents.at(uint64_t(actor)).animalRouteRequest->carryFlightHome=carryHome;
+ return status;
 }
 // A center can survive a strike. Its next action starts at the same validated
 // site, with a fresh preparation and the previous action's same physical body.

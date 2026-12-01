@@ -271,7 +271,7 @@ function gatedHarvest({gatesOnReturnOnly=false,withIdlePeer=false}={}){
  return {state,worker,crop,chunkKeys};
 }
 
-test('a Desert raid stops gated Carry16 at spawn before completing the same advance',{timeout:60000},async t=>{
+test('a Desert raid stops gated Carry16 at spawn before completing the same advance',{timeout:90000},async t=>{
  const {state,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:true});
  state.wildEngineWorldVersion=WILD_ENGINE_WORLD_VERSION;
  const original=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
@@ -294,21 +294,26 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
   assert(save,'expected Carry with a moving gate');
   assert.deepEqual(original.faults,[]);
  }finally{await original.close();}
- for(const {delay,mode,southEntry,loss,afterGo} of [
+ for(const {delay,mode,southEntry,loss,afterGo,cropTarget,closeCrop} of [
   {delay:.2,mode:'moving gate, then center raid and retreat',southEntry:true},
   {delay:.65,mode:'open gate, then alternate approach to the same center'},
   {delay:.2,mode:'cancelled READY'},
   {delay:.2,mode:'terminal loss with the hold first',loss:'hold first',southEntry:true},
   {delay:.2,mode:'terminal loss with the preparer first',loss:'preparer first',southEntry:true},
   {delay:.2,mode:'terminal loss after GO with two stopped gates',loss:'hold first',afterGo:true,southEntry:true},
-  {delay:.65,mode:'terminal loss after GO with one settled gate',loss:'preparer first',afterGo:true}
+  {delay:.65,mode:'terminal loss after GO with one settled gate',loss:'preparer first',afterGo:true},
+  {delay:.2,mode:'south crop waits for Home19',southEntry:true,cropTarget:true},
+  {delay:.65,mode:'north crop moves alongside Home18',cropTarget:true},
+  {delay:.65,mode:'a completed crop strike waits for the worker still moving Home',cropTarget:true,closeCrop:true},
+  {delay:.2,mode:'south crop survives loss before Stop25 GO',southEntry:true,cropTarget:true,loss:'hold first'},
+  {delay:.65,mode:'north crop survives loss after Stop25 GO',cropTarget:true,loss:'preparer first',afterGo:true}
  ]){
   await t.test(mode,async()=>{
    const initial=deserialize(save);
-   // The remaining anchor would select the separate crop-attack cohort.
    const anchor=initial.plants.find(plant=>plant.id==='plant-900098');
    assert(anchor.alive);
-   anchor.alive=false;
+   if(!cropTarget)anchor.alive=false;
+   if(closeCrop)Object.assign(anchor,{x:-7,z:20});
    initial.dayPlan={at:initial.time+delay,done:false,group:['warthog']};
    let stop,accept,refuse,replacement,attached=false,ports;
    const world=await nativeProductionAuthority(initial,{
@@ -497,17 +502,27 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
     assert(Math.abs(reply.clockSegments.segments.reduce((sum,segment)=>sum+segment.realDuration,0)-.15)<1e-9);
     assert(Math.abs(reply.elapsed-start-.15)<1e-9);
     assert.deepEqual(snapshot.ledger,initial.ledger);
-    assert.equal(snapshot.raid.animals[0].targetId,'structure-2');
-    assert.equal(snapshot.raid.animals[0].approach.id,`approach-structure-2-direct-${southEntry?0:1}`);
+    const firstTarget=cropTarget?anchor.id:'structure-2';
+    assert.equal(snapshot.raid.animals[0].targetId,firstTarget);
+    if(!closeCrop)assert.equal(snapshot.raid.animals[0].approach.id,`approach-${firstTarget}-direct-${southEntry?(cropTarget?4:0):1}`);
     assert.equal(snapshot.crates.find(crate=>crate.id===drop.targetId).delivered,false);
     await world.present();
     if(!afterGo)await stop.packet.presented;
     assert(activeHost.inspect().nativeRouteFrame.bindings.some(row=>row.nativeStopped?.kind==='native-task-route-stopped-body'));
     const events=[...reply.events];
+    let flightSave;
     async function advanceRaid(){
      await world.present();
      const next=await world.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
      events.push(...next.events);
+     if(cropTarget&&!southEntry&&!closeCrop&&!loss&&!flightSave&&
+        world.records.some(row=>row.kind==='animal-crop-route'&&row.committed)&&
+        JSON.parse(next.snapshot).workers[0].nativeRouteAdmission==='native-home'){
+      const disk=prepareWorkerCheckpoint(world.command({kind:'snapshot',nativeAuthorityCheckpoint:true}),
+       {slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+      assert.equal(disk.saved,true,disk.reason);
+      flightSave=serialize(disk.state);
+     }
      for(const key of next.residency?.missing??[]){
       const [cx,cz]=key.split(',').map(Number);
       world.command({kind:'addChunk',cx,cz});
@@ -519,23 +534,62 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
     assert(home);
     assert.equal(home.resources.sourceRequest.bodyId,stop.resources.nativeStop.routes[0].bodyId);
     assert.equal(home.resources.sourceRequest.raidSpawnSequence,stop.resources.nativeStop.carryFlight.raidSpawnSequence);
-    assert(world.records.some(row=>row.kind==='home-arrival'&&row.committed));
+    const retired=world.records.find(row=>row.kind==='home-arrival'&&row.committed);
+    assert(retired);
     const next=await advanceRaid();
     assert.equal(next.stepsExecuted,2);
     const settled=JSON.parse(next.snapshot);
     assert.equal(settled.workers[0].status,'home');
     assert.deepEqual(settled.ledger,initial.ledger);
-    for(let i=0;i<650&&!events.some(event=>event.type==='RaidEnded');i++)await advanceRaid();
+    for(let i=0;i<(cropTarget?950:650)&&!events.some(event=>event.type==='RaidEnded');i++)await advanceRaid();
     assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
     const hits=events.filter(event=>event.type==='AnimalLogicalHit');
     assert.equal(hits.length,4);
     assert.equal(new Set(hits.map(hit=>hit.attackId)).size,4);
-    assert(hits.every(hit=>hit.targetId==='structure-2'));
-    assert.deepEqual(events.filter(event=>event.type==='StructureHit').map(hit=>hit.structureHit.hp),[580,560,540,520]);
-    assert(world.records.some(row=>row.kind==='animal-crop-route'&&row.committed&&row.resources.reference.purpose==='retreat'));
+    assert.deepEqual(hits.map(hit=>hit.targetId),[firstTarget,'structure-2','structure-2','structure-2']);
+    assert.deepEqual(events.filter(event=>event.type==='StructureHit').map(hit=>hit.structureHit.hp),cropTarget?[580,560,540]:[580,560,540,520]);
+    const routes=world.records.filter(row=>row.kind==='animal-crop-route'&&row.committed);
+    assert(routes.some(row=>row.resources.reference.purpose==='retreat'));
+    if(cropTarget){
+     const [first]=routes;
+     assert.equal(first.resources.reference.targetId,900098);
+     assert.equal(first.resources.worldBoundary.effectiveTime<retired.resources.worldBoundary.effectiveTime,!southEntry);
+     assert.equal(new Set(routes.map(row=>row.resources.reference.bodyId)).size,1);
+     if(closeCrop){
+      assert(hits[0].simulationTime<retired.resources.worldBoundary.effectiveTime);
+      assert(routes.find(row=>row.resources.reference.purpose==='center').resources.worldBoundary.effectiveTime>=
+       retired.resources.worldBoundary.effectiveTime);
+     }
+    }
     assert.equal(events.filter(event=>event.type==='CrateDropped').length,1);
     assert.equal(events.filter(event=>event.type==='CrateDelivered').length,0);
     assert.deepEqual(world.faults,[]);
+    if(cropTarget&&!southEntry&&!closeCrop&&!loss){
+     assert(flightSave);
+     const saved=deserialize(flightSave),animal=saved.raid.animals[0];
+     const restored=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(flightSave),
+      chunkKeys,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true});
+     try{
+      const resumed=[];
+      for(let i=0;i<600&&!resumed.some(event=>event.type==='RaidEnded');i++){
+       await restored.present();
+       const next=await restored.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+       resumed.push(...next.events);
+       for(const key of next.residency?.missing??[]){
+        const [cx,cz]=key.split(',').map(Number);
+        restored.command({kind:'addChunk',cx,cz});
+       }
+      }
+      const route=restored.records.find(row=>row.kind==='animal-crop-route'&&row.committed);
+      assert(route);
+      assert.equal(route.resources.reference.targetId,900098);
+      assert.deepEqual(['x','z','yaw','phase'].map(key=>route.resources.reference[key]),[animal.x,animal.z,animal.heading,animal.motionPhase]);
+      assert.equal(resumed.filter(event=>event.type==='RaidEnded').length,1);
+      assert.deepEqual(resumed.filter(event=>event.type==='AnimalLogicalHit').map(event=>event.targetId),hits.map(hit=>hit.targetId));
+      assert(!resumed.some(event=>event.type==='CrateDropped'||event.type==='CrateDelivered'));
+      assert.deepEqual(restored.faults,[]);
+     }finally{await restored.close();}
+    }
    }finally{
     accept?.();
     try{await world.close();}finally{

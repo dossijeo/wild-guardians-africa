@@ -42,11 +42,13 @@ EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,d
  const auto& d=*p.homeArrival;std::array<double,24> prepared;
  if(preparedTicket==ticket)prepared=d.header;else if(d.previous&&preparedTicket==double(d.previousTicket)&&d.timeTranslation[7]==1)prepared=*d.previous;else return -9;
  const auto actual=d.header;
- const auto recovery=d.source->requestSource?d.source->requestSource->recoveryHit:0;
+ const auto request=d.source->requestSource;
+ const auto recovery=request?request->recoveryHit:0;
  clearWorldMutationProposal(s.barrierProposal);
  // The existing registry removal callback revokes this exact route, releases
  // its reservations/gates, unbinds the worker and removes its active intent.
  if(spatial_body_remove(actual[2])!=1)return -2;
+ s.retiredCarryFlightHome=request&&(request->stoppedDeliveryCrate||request->restoredRaidFlight)?request:nullptr;
  if(recovery&&s.restoredEncounterWorker&&s.restoredEncounterWorker->hit==recovery)s.restoredEncounterWorker.reset();
  if(recovery&&s.encounterRetreat&&s.encounterRetreat->hit==recovery){
   s.encounterRetreat.reset();
