@@ -2205,6 +2205,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   ausencia final en el cuadro 184. El centro quedó a 580 HP y Draw drenó.
   El control determinista rechaza un Home ajeno o sin el origen de la huida.
   [Recibo y alcance](performance/native-canyon-moving-home-crop-terminal-20261201.json).
+  Si el facóquero ya llegó a `plant-3` y pierde Draw con READY de Strike27
+  retenido, el primer cuadro del sustituto conserva la pose terminal de
+  Route26 y el reloj de Home18. En NVIDIA, el corte fue a t376,0018. Se
+  descartó el ticket 7. El golpe se preparó con el 8 y se adquirió con el 9
+  sobre el mismo cuerpo. Game confirmó los dos impactos una vez y Draw drenó
+  tras el cuadro de ausencia 211.
+  Desde el guardado público en el extremo de Route26, «Continuar» adquirió
+  el corredor en otra época, a edad cero y desde la misma pose y fase.
+  NVIDIA confirmó los dos golpes y presentó la ausencia en el cuadro 293.
+  [Recibo](performance/native-canyon-moving-home-crop-arrival-20261201.json).
   Tres trabajadores contratados en Sabana recuperan sus ciclos Idle21 en el
   primer cuadro del sustituto. NVIDIA confirmó los tres relojes, el picking
   previo a la reanudación, el saldo y el drenaje. El control de CPU exige además

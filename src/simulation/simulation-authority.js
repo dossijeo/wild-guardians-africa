@@ -10,7 +10,7 @@ import {nativeTaskActionActor,nativeTaskActionRemainingDuration} from '../world/
 import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeCenterApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeCenterApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
 import {sameNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
 import {nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
@@ -854,7 +854,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const motion=planner.nativeAnimalCropState(animal.id);
    const centerApproach=motion?.purpose==='center'&&(nativeWorkerLifecycle||refugeReturn)&&shelteredCenterApproach(game);
    const crop=nativeWorkerLifecycle||refugeReturn?shelteredCropCheckpointAnimal(game,!!refugeReturn):null;
-   const cropApproach=(flight?.pending||crop&&['entering','walking'].includes(crop.status))&&!motion?.purpose;
+   const cropApproach=(flight?.pending||flight?.home&&nativeMovingHomeCropRaid(game,animal,game.workers[0])||
+     crop&&['entering','walking'].includes(crop.status))&&!motion?.purpose;
    const centerPending=flight?.pending&&motion?.purpose==='center';
    const pendingRetreat=motion?.purpose==='retreat'&&(nativeWorkerLifecycle||refugeReturn)&&
      (shelteredCenterRetreat(game)||crop?.status==='retreating');
@@ -2003,7 +2004,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       kind===18?planner.nativeHomeRouteExecution(actorId):kind===21?planner.nativeIdleCycleExecution(actorId):
       kind===22?planner.nativeIdleStrollExecution(actorId):planner.nativeFarmArrivalRouteExecution(actorId);
   }
-  function recoverableExecution(kind,execution,ruin,pendingRuin,cropWave){
+  function recoverableExecution(kind,execution,{ruin,pendingRuin,cropWave,flightHome}={}){
     if(kind===20)return execution.executedThrough===game.elapsed&&nativeInitialIdleRecoverySampleMatches(execution,execution.binding);
     if(kind===21){
       if(execution.executedThrough!==game.elapsed)return false;
@@ -2016,7 +2017,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return (!execution.arrived||kind===23&&nativeFarmRecoveryAtEndpoint(execution,game.elapsed)||kind===18&&(
       centerRuinHomeEndpoint(ruin,world,execution.binding,game.elapsed,pendingRuin)||
       qualifyRaidEncounter&&game.workers.length===1&&woundedHomeExecutionAtEndpoint(game,game.workers[0],execution))||kind===26&&
-      (cropWave||centerRuinApproachEndpoint(ruin,world,execution.binding,game.elapsed,pendingRuin)||nativeCenterApproachEndpoint(world,execution.binding,game.elapsed)))&&
+      (cropWave||centerRuinApproachEndpoint(ruin,world,execution.binding,game.elapsed,pendingRuin)||
+       nativeCenterApproachEndpoint(world,execution.binding,game.elapsed)||
+       nativeRaidFlightApproachEndpoint(world,execution.binding,game.elapsed,flightHome)))&&
       recoveryGateCurrent(kind,execution);
   }
   function pendingWorkerRecovery(){
@@ -2461,7 +2464,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
     if(route.members.length!==2||route.members[0].kind!==18||![26,27].includes(route.members[1].kind))return null;
     const pair=planner.nativeRaidFlightRecoveryExecutions(route.members[1].kind);
-    return pair&&pair.every((row,i)=>row.actorId===route.members[i].actorId)?{executions:pair}:null;
+    return pair&&pair.every((row,i)=>row.actorId===route.members[i].actorId)?{executions:pair,flightHome:pair[0].binding}:null;
   }
   const authority={
     prepareNativeStructureCommand,beginNativeStructureCommand,finishNativeStructureCommand,
@@ -2502,12 +2505,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const cut=planner.nativeWorldResourceBoundary(),routes=route.members??[route],group=recoveryGroup(route),executions=group?.executions;
       if(!executions||!sameNativeWorldBoundary(current.worldBoundary,cut)||
          !route.members&&!sameNativeWorldBoundary(cut,executions[0].binding.reference.worldBoundary)||
-         executions.some((execution,i)=>!recoverableExecution(routes[i].kind,execution,group.ruin,group.pendingRuin,group.cropWave)))return null;
+         executions.some((execution,i)=>!recoverableExecution(routes[i].kind,execution,group)))return null;
       const retirement=await nativeIntentControl.waitForTerminalDraw();
       const live=recoveryGroup(route);
       if(nativeProduction.status().phase!=='suspended'||!sameNativeWorldBoundary(cut,planner.nativeWorldResourceBoundary())||
          !live||JSON.stringify(live)!==JSON.stringify(group)||
-         live.executions.some((execution,i)=>!recoverableExecution(routes[i].kind,execution,live.ruin,live.pendingRuin,live.cropWave)))
+         live.executions.some((execution,i)=>!recoverableExecution(routes[i].kind,execution,live)))
         throw Error('Native assignments changed while waiting for terminal draw');
       const idleCyclePhases=retiredCyclePhases(inheritedRecoveryCycles(live,route),retirement);
       if(!idleCyclePhases)return null;
@@ -2605,7 +2608,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const requestSequence=active&&recoverableCropWaveRequest(active.kind,active.actorId);
       const cancelCrop=guardian?{kind:'animal-crop-route',actorId:guardian.animal.id,requestSequence:guardian.pending.requestSequence}:
         requestSequence?{...active,requestSequence}:null;
-      return nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelCenterPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
+      return nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelAnimalPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
     },
     resumeNativeIntentProduction(receipt){
       if(closed)throw Error('Simulation authority is closed');
@@ -2661,7 +2664,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const routes=route.members??[route],group=recoveryGroup(route),executions=group?.executions,cut=planner.nativeWorldResourceBoundary();
       if(!executions||!sameNativeWorldBoundary(current.worldBoundary,cut)||
          !route.members&&!sameNativeWorldBoundary(cut,executions[0].binding.reference.worldBoundary)||
-         executions.some((execution,i)=>!recoverableExecution(routes[i].kind,execution,group.ruin,group.pendingRuin,group.cropWave)))
+         executions.some((execution,i)=>!recoverableExecution(routes[i].kind,execution,group)))
         throw Error('Expected current native recovery assignments');
       const cycles=inheritedRecoveryCycles(group,route);
       const idleCyclePhases=cycles.length?retiredCyclePhases(cycles,await nativeIntentControl.waitForTerminalDraw()):[];
@@ -2765,7 +2768,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         const sampleTime=profile.kind===23?Math.min(elapsed,resourceEnd):resourceEnd;
         const age=profile.kind===15&&after.completed?nativeTaskActionRemainingDuration(reference.request):
           profile.kind===21&&after.finished?reference.duration:sampleTime-start;
-        return row.relativeTime===recoveryFloorFloat32(age)&&recoverableExecution(profile.kind,after,live.ruin,live.pendingRuin,live.cropWave);
+        return row.relativeTime===recoveryFloorFloat32(age)&&recoverableExecution(profile.kind,after,live);
       }
     },
     attachNativeIntentControl(port,transportSession){

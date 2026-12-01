@@ -163,7 +163,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   const request=next(retryActor)??(retryActor===null?null:next());if(!request)return Promise.resolve(null);
   const wakeKey=request.kind==='ruined-wall-repair'?ruinedWallWakeKey?.(request.actorId):undefined;
   const transaction={controller:new AbortController(),actorId:request.actorId,kind:request.kind,requestSequence:request.requestSequence,source:sourceIdentity(request),obsolete:false,promise:null,minSequence};active=transaction;
-  const recoverableSource=()=>protectedHomeSource(request.kind,request.actorId)??protectedCenterPreparationSource(request.kind,request.actorId)??
+  const recoverableSource=()=>protectedHomeSource(request.kind,request.actorId)??protectedAnimalPreparationSource(request.kind,request.actorId)??
     protectedCivilSuccessorSource(request.kind,request.actorId)??protectedTaskStartSource(request.kind,request.actorId)??
     protectedDeliveryRestoreSource(request.kind,request.actorId)??
     protectedStoppedHomeSource(request.kind,request.actorId)??recoverableCropWaveRequest(request.kind,request.actorId)??
@@ -257,7 +257,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   }
   return null;
  }
- function protectedCenterPreparationSource(kind,actorId){
+ function protectedAnimalPreparationSource(kind,actorId){
   if(kind==='animal-crop-route'){
    const pending=planner.nativeRestoredFlightMotion?.()?.pending;
    return pending&&actorId==='animal-'+pending.actor?pending.requestSequence:null;
@@ -288,7 +288,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   const proof=recoverableStoppedHomeSource(actorId);
   return proof?JSON.stringify(proof.request):null;
  }
- function quiesce({cancelTaskStartPreparation=false,cancelDeliveryRestorePreparation=false,cancelStoppedHome=false,cancelTask=null,cancelCrop=null,cancelHomeArrival=null,cancelHomePreparation=false,cancelCenterPreparation=false,cancelCivilSuccessor=false}={}){
+ function quiesce({cancelTaskStartPreparation=false,cancelDeliveryRestorePreparation=false,cancelStoppedHome=false,cancelTask=null,cancelCrop=null,cancelHomeArrival=null,cancelHomePreparation=false,cancelAnimalPreparation=false,cancelCivilSuccessor=false}={}){
   if(closed||fault)return Promise.reject(Error(fault?'Native intent production failed: '+fault:'Native intent production closed'));
   if(quiescence)return quiescence.promise;
   if(active&&!active.promise)return Promise.reject(Error('Native intent production operation is not ready'));
@@ -300,7 +300,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
      cancelHomeArrival&&active?.kind==='home-arrival'&&active.actorId===cancelHomeArrival&&
        active.source===sourceIdentity({kind:'home-arrival',actorId:cancelHomeArrival})||
      cancelHomePreparation&&active?.source&&protectedHomeSource(active.kind,active.actorId)===active.source||
-     cancelCenterPreparation&&active?.source&&protectedCenterPreparationSource(active.kind,active.actorId)===active.source||
+     cancelAnimalPreparation&&active?.source&&protectedAnimalPreparationSource(active.kind,active.actorId)===active.source||
      cancelCivilSuccessor&&active?.source&&protectedCivilSuccessorSource(active.kind,active.actorId)===active.source||
      cancelStoppedHome&&active?.source&&protectedStoppedHomeSource(active.kind,active.actorId)===active.source||
      cancelDeliveryRestorePreparation&&active?.source&&protectedDeliveryRestoreSource(active.kind,active.actorId)===active.source||

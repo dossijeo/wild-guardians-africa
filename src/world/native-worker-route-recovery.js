@@ -59,7 +59,10 @@ export function nativeCenterApproachEndpoint(world,binding,at){
 
 export function nativeRaidFlightApproachEndpoint(world,binding,at,home){
  const peer=home?.reference,ref=binding?.reference;
- return nativeCenterApproachEndpoint(world,binding,at)&&!!peer?.sourceRequest?.raidSpawnSequence&&
+ const crop=ref?.kind===26&&!ref.purpose&&Number.isFinite(at)&&at>=ref.endTime&&
+   sameNativeWorldBoundary(world,ref.worldBoundary)&&home?.assignmentSequence<binding.assignmentSequence&&
+   peer?.sourceRequest?.requestSequence<ref.requestSequence;
+ return (crop||nativeCenterApproachEndpoint(world,binding,at))&&!!peer?.sourceRequest?.raidSpawnSequence&&
    peer.actorId!==ref.actorId&&peer.bodyId!==ref.bodyId&&at<peer.endTime&&
    nativeRecoveryCovers(world,peer.worldBoundary)&&!sameNativeWorldBoundary(world,peer.worldBoundary);
 }
