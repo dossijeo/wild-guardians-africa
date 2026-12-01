@@ -24,6 +24,11 @@
     "workerWaiting": true,
     "motorEnd": 11.04999999999999
   },
+  "cpu": {
+    "persistenceRegression": { "passed": 69, "failed": 0 },
+    "openingAndLossControls": { "passed": 2, "failed": 0 },
+    "testFile": "tests/native-mixed-center-ruin.test.js"
+  },
   "nvidia": {
     "adapter": { "vendor": "nvidia", "architecture": "turing" },
     "firstCombinedSubmit": {
@@ -49,5 +54,26 @@
     "drawDrained": true,
     "errors": [],
     "resourceErrors": []
+  },
+  "lossBeforeHome18Go": {
+    "file": "E:/wild-guardians-qa/native-menu-20261126/desert-opening-home-flight-loss-before-go-20261201.json",
+    "sha256": "c0a06f73f15e8a687af5ab162149eb3dceb82713fca90b76011a09998ebc1fd1",
+    "adapter": { "vendor": "nvidia", "architecture": "turing" },
+    "loss": "GPUDevice.destroy while Home18 READY was retained",
+    "retiredHomeTicket": 1,
+    "originalAcquisitions": 0,
+    "hold": 3,
+    "checkpointSequence": 1,
+    "firstReplacementSubmit": { "frame": 1, "elapsed": 10.649999999999986, "routeBindings": 0 },
+    "replacementHomeTicket": 3,
+    "replacementAnimalTicket": 5,
+    "firstCombinedSubmit": { "frame": 33, "homeAge": 0, "animalAge": 0, "gateId": 1000000, "confirmedOpening": 0.33333333333332626 },
+    "fullyOpenAt": 11.049999999999978,
+    "home19At": 13.899999999999917,
+    "healthAfterHits": [580, 560, 540, 520],
+    "idleAt": 69.15000000000254,
+    "ledgerUnchanged": true,
+    "replacementDrawDrained": true,
+    "unexpectedErrors": []
   }
 }

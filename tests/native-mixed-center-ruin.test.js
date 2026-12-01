@@ -49,7 +49,9 @@ function mixedState(gated){
  }finally{fixture.close();}
 }
 
-test('a public raid flight checkpoint preserves a Home18 crossing while its gate is opening',async t=>{
+for(const loseColdDraw of [false,true])test(loseColdDraw?
+ 'cold Draw loss before Home18 GO preserves the saved opening gate':
+ 'a public raid flight checkpoint preserves a Home18 crossing while its gate is opening',{timeout:90000},async t=>{
  const initial=mixedState(true),receipts=new Map();
  initial.workers[0].z=6;
  initial.dayPlan.at=initial.time+.2;
@@ -88,10 +90,14 @@ test('a public raid flight checkpoint preserves a Home18 crossing while its gate
  tampered.workerNativeAuthorityCheckpoint.raidFlight.homeOpening.motors[0].end+=.05;
  assert.throws(()=>savedNativeAuthorityOptions(serialize(tampered)),/Invalid saved Home gate opening/);
  const options=savedNativeAuthorityOptions(serialize(saved));
- let held,release;
+ let held,release,replacement;
  const ready=new Promise(resolve=>release=resolve);
- const cold=await nativeProductionAuthority(saved,{...options,onReady(record){
-  if(record.kind==='home-route'&&!held){held=record;return ready;}
+ const cold=await nativeProductionAuthority(saved,{...options,onReady(record,{signal}){
+  if(record.kind==='home-route'&&!held){
+   held=record;
+   if(!loseColdDraw)return ready;
+   return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Preparation cancelled','AbortError')),{once:true}));
+  }
  }});
  try{
   assert(cold.authority.verifyNativeBootstrap(options.nativeBootstrap));
@@ -106,8 +112,39 @@ test('a public raid flight checkpoint preserves a Home18 crossing while its gate
   assert.equal(rows[1],open(saved));
   assert(Math.abs(rows[2]-motor.end)<1e-9,JSON.stringify({rows,motor,at:saved.elapsed}));
   assert.equal(rows[3],1);
+  const old=held;
+  if(loseColdDraw){
+   cold.gpu.device.destroy();cold.retireResourceEndpoint();
+   const hold=await cold.authority.quiesceNativeIntentProduction({forLostDraw:true});
+   const retired=await cold.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
+   assert(retired.terminal&&retired.callbacksSettled);
+   await assert.rejects(old.packet.presented);
+   assert(!old.committed);
+   const route=await cold.authority.terminalWorkerRoute();
+   assert.deepEqual(route,{version:2,pendingFlight:true,members:[]});
+   const [authorityPort,drawPort]=pair();
+   replacement=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1,nativeAnimalCropVersion:1,
+    nativeFarmArrivalVersion:1,nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,nativeIdleStrollVersion:1}},
+    {intentControl:{port:drawPort,session:'production-control',recoveryHold:30},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
+   const {recoveredWorkerRoute:source}=await cold.authority.attachHeldWorkerRoute(authorityPort,'production-control',30,hold,route);
+   assert.equal(source.pendingFlight.at,saved.elapsed);
+   const clock={version:1,epoch:0,elapsed:saved.elapsed,safeUntil:saved.elapsed,anchorAbsoluteMs:0,paused:true,segments:[]};
+   const submit=replacement.frame(0,{clock,nativeWorldBoundary:null,recoveredPendingFlight:source.pendingFlight});
+   await flush();await replacement.host.idle();replacement.host.present();await submit;
+   const witness=await cold.authority.checkHeldDraw(30,hold,route);
+   assert.deepEqual(witness.pendingFlight,source.pendingFlight);
+   await cold.attachRecoveredResources(replacement);
+   assert(cold.authority.resumeNativeIntentProduction(hold));
+   await untilProduction(cold,()=>cold.records.some(row=>row!==old&&row.kind==='home-route'&&row.committed));
+   held=cold.records.find(row=>row!==old&&row.kind==='home-route'&&row.committed);
+   assert.notEqual(held.resources.worldBoundary.ticket,old.resources.worldBoundary.ticket);
+   assert.deepEqual(held.resources.gates[0].rows,old.resources.gates[0].rows);
+  }
   release();
   await untilProduction(cold,()=>held.committed);
+  const host=(replacement??cold).host;
+  await untilProduction(cold,()=>host.inspect().nativeRouteFrame?.bindings.some(row=>
+   row.nativeHome?.worldBoundary.ticket===held.resources.worldBoundary.ticket));
   await held.packet.presented;
   let final;
   for(let i=0;i<1450;i++){
@@ -124,7 +161,7 @@ test('a public raid flight checkpoint preserves a Home18 crossing while its gate
   assert.equal(new Set(final.events.filter(row=>row.type==='AnimalLogicalHit').map(row=>row.attackId)).size,4);
   assert.deepEqual(final.events.filter(row=>row.type==='StructureHit').map(row=>row.structureHit.hp),[580,560,540,520]);
   t.diagnostic(JSON.stringify({at:saved.elapsed,opening:open(saved),rows,waiting:marker.homeOpening.waiting,end:final.elapsed}));
- }finally{release();await cold.close();}
+ }finally{release();await cold.close();replacement?.client.dispose();await replacement?.host.dispose();}
 });
 
 test('a center keeps the exact collapsing impact after the animal starts its next strike',{timeout:90000},async()=>{

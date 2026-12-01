@@ -899,6 +899,8 @@ El ensayo del 27 de noviembre dibujó Stop24 con el cuerpo y el motor todavía e
 
 El guardado de Desierto 983 incluye Home18 y la aproximación al centro. La recarga en NVIDIA presentó ambos relojes y el motor para el portón totalmente abierto y para la hoja abriéndose al 33,33 %. En este último caso la hoja mantuvo su hora original de apertura completa y la partida completó Home19, cuatro golpes y regreso civil a Idle. La pasada esperó a que quedara vacía la cola de admisión inicial. [Guardado de la huida activa con portón](desert-active-gate-checkpoint-20261127.md).
 
+Al destruir Draw durante la recarga con READY de Home18 retenido, el sustituto presentó la hoja al 33,33 % y las dos poses a t=10,65. Solo después adquirió tickets nuevos, completó la apertura a t=11,05 y terminó la incursión y el regreso civil. [Pérdida antes de adquirir Home18](desert-active-gate-checkpoint-20261127.md#pérdida-de-draw-antes-del-go-de-home18-en-la-recarga).
+
 Después de Home19, Desierto 983 se guardó desde aproximación, golpe y Retreat. Las tres recargas en NVIDIA conservaron la ausencia del trabajador y el portón abierto. El regreso consumió la retirada de la época nueva. [Guardado del refugio de Desierto](desert-sheltered-raid-checkpoint-20261127.md).
 
 Desierto 983 también se guardó después de Stop24 con Home18 pendiente. La recarga en NVIDIA preparó Home y la aproximación antes de reanudar, y volvió al mismo centro por el portón original. [Guardado antes de Home18](raid-flight-pending-home-checkpoint-20261127.md).

@@ -34,4 +34,10 @@ La prueba `a public raid flight checkpoint preserves a Home18 crossing while its
 
 En NVIDIA Turing, la recarga del archivo acreditó el portón y las dos edades cero en el envío 98, con t=10,65. El envío 101 llevó ambas edades a 0,30 s y la hoja llegó a 1 a t=11,05. Home19 retiró el cuerpo a t=13,90. Los cuatro golpes dejaron 520 HP y `worker-900011` volvió a Idle a t=72,25, con el mismo contrato y saldo. Draw drenó. El primer intento, con los recursos conectados al mostrarse la primera escena, agotó la preparación de Home18. La pasada positiva esperó a que la cola de admisión inicial quedara vacía antes de conectar los recursos, con el reloj suspendido. [Recibos y alcance](performance/native-desert-opening-home-flight-checkpoint-20261201.json).
 
-El [guardado después de Stop24 y antes de Home18](raid-flight-pending-home-checkpoint-20261127.md) usa un corte diferente. La sustitución de Draw durante la recarga fría requiere su propia prueba.
+## Pérdida de Draw antes del GO de Home18 en la recarga
+
+Con el archivo v3 al 33,33 %, el arnés de Edge retuvo el READY del ticket 1 de Home18 y destruyó el dispositivo de Draw. El ticket quedó sin adquirir. El primer envío del sustituto presentó la escena detenida a t=10,65 con la misma hoja y las mismas poses, antes de adjuntar el canal de recursos. El sustituto preparó Home18 con el ticket 3 y la aproximación al centro con el ticket 5. El envío 33 presentó ambas edades en cero. La hoja completó su apertura a t=11,05. Hubo cuatro golpes, un regreso a Idle y drenaje del sustituto. [Recibo y comprobaciones](performance/native-desert-opening-home-flight-checkpoint-20261201.json).
+
+En CPU, `cold Draw loss before Home18 GO preserves the saved opening gate` comprueba el rechazo del paquete anterior, el dibujo requerido para liberar la recuperación y que la curva del ticket nuevo coincide con la original. Los dos controles de apertura pasaron. La regresión ampliada del cambio de persistencia anterior pasó 69 de 69.
+
+El [guardado después de Stop24 y antes de Home18](raid-flight-pending-home-checkpoint-20261127.md) usa un corte diferente. Queda por probar en frío la pérdida entre el GO de Home18 y el GO del animal.
