@@ -12,7 +12,7 @@ import {copyNativeIdleStrollStopReference,sameNativeIdleStrollStopReference,copy
 import {copyNativeIdleStrollReference,sameNativeIdleStrollReference,copyNativeIdleStrollAttestation} from '../world/native-idle-stroll.js';
 import {copyNativeIdleCycleReference,sameNativeIdleCycleReference,copyNativeIdleCycleAttestation} from '../world/native-idle-cycle.js';
 import {copyNativeHomeArrivalReference,copyNativeHomeArrivalAttestation,sameNativeHomeArrivalReference,sameNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
-import {copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
+import {copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,samePendingAnimalCrop} from '../world/native-animal-crop-resource.js';
 import {copyNativeFarmArrivalRouteReference,sameNativeFarmArrivalRouteReference,copyNativeFarmArrivalRouteAttestation} from '../world/native-farm-arrival-route.js';
 import {copyNativeHomeRouteReference,sameNativeHomeRouteReference,copyNativeHomeRouteAttestation} from '../world/native-home-route.js';
 import {copyNativeInitialIdleBodyReference,sameNativeInitialIdleBodyReference,copyNativeInitialIdleBodyAttestation} from '../world/native-initial-idle-body.js';
@@ -174,6 +174,7 @@ export function createNativeIntentControlPublication({port,session,observe,
            !Number.isSafeInteger(draw.frameSequence)||draw.frameSequence<1||draw.elapsed!==fence.effectiveTime||
            !matchesRecoveredRuinMotorSamples(draw.ruinMotorSamples,recoveryBaseline.ruinMotors,draw.elapsed)||
            !matchesRecoveredRuinMotorSamples(draw.gateMotorSamples,gateMotion,draw.elapsed)||
+           !samePendingAnimalCrop(draw.pendingNightApproach,gateMotion?.pendingApproach)||
            gateMotion&&!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)||
            (pendingGateMotion?!matchesPendingGateDraw(draw.pendingGateMotion,pendingGateDrawSample(pendingGateMotion))||
              !sameNativeWorldBoundary(draw.worldBoundary,worldBoundary):draw.pendingGateMotion!==undefined)||

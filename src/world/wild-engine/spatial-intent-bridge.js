@@ -17,6 +17,8 @@ import {spatialShieldFootprint} from './spatial-shield-mirror.js';
 import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit} from '../../simulation/raids.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
+import {nativePendingNightCenterMatches} from '../../simulation/raids.js';
+import {samePendingAnimalCrop} from '../native-animal-crop-resource.js';
 import {captureRefugeReturnCheckpoint,copyRestoredRefugeReturn,refugeCheckpointGateFields,refugeWorkerPose,sameRefugePose,validateRefugeReturnState} from '../native-refuge-return.js';
 import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter-checkpoint.js';
 import {farmStopCutFromNative,savedRaidFlightHomeGateIds} from '../../simulation/native-raid-flight-checkpoint.js';
@@ -944,8 +946,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
              return motion[2]===pose.opening&&motion[4]<=at;
            }))throw Error('Pending gate preparation changed before bootstrap');
       }else if(gateMotion&&members.length===0){
-        const source=nativeRefugeClosingGateRecovery();
+        const source=nativeRefugeClosingGateRecovery({retainedNight:!!gateMotion.pendingApproach});
         if(count||strolls.length||farmCount||homes.length||!source||source.execution||
+           gateMotion.heldAt!==source.gateMotion.heldAt||
+           !samePendingAnimalCrop(gateMotion.pendingApproach,source.gateMotion.pendingApproach)||
+           !sameNativeWorldBoundary(gateMotion.previousWorldBoundary??null,source.gateMotion.previousWorldBoundary??null)||
            !sameNativeGatePresentations(gateMotion.gates,source.gateMotion.gates))
           throw Error('Held unattended motors changed before bootstrap');
       }else if(encounter?.version===3){
@@ -2426,7 +2431,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(!nativeWorkerLifecycle||!nativeDesertShelteredCenterRaid(game,animal)||wasm.spatial_body_count()!==1||
          !nativeRefugeClosingGatePrograms({night:true}).length)return null;
       const execution=nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,allowInitialTangent:true});
-      if(execution?.binding.reference.purpose!=='center')return null;
+      if(!execution){
+        const pending=nativeAnimalCropState(animal.id),request=pendingAnimalCropReference(pending);
+        if(pending?.mode!==1||!sameNativeWorldBoundary(world,motion.boundary)||!nativePendingNightCenterMatches(game,request))return null;
+        const {gateMotion}=copyNativeRecoveryGroup({version:2,members:[],gateMotion:{...motion.resources,
+          heldAt:game.elapsed,pendingApproach:request,previousWorldBoundary:motion.previous}},world);
+        return {gateMotion};
+      }
+      if(execution.binding.reference.purpose!=='center')return null;
       const {gateMotion}=copyNativeRecoveryGroup({version:2,members:[{kind:26,proof:execution.binding}],
         gateMotion:{...motion.resources,heldAt:game.elapsed}},world);
       return {execution,gateMotion};

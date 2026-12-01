@@ -845,6 +845,15 @@ export function nativeDesertShelteredCenterRaid(state,animal){
  return ['warthog','hyena','buffalo','lion','rhino'].includes(animal?.species)&&
    (nativeDesertIntroductoryCohort(state,animal)||state.workers.every(shelteredWorker)&&nativeDesertGatedMovingHomeCenterRaid(state,animal));
 }
+export function nativePendingNightCenterMatches(state,request){
+ const [animal]=state.raid?.animals??[],center=state.structures[0];
+ return !!request&&nativeDesertShelteredCenterRaid(state,animal)&&request.purpose==='center'&&
+   animal.id==='animal-'+request.actorId&&animal.status==='entering'&&!animal.path&&!animal.attackId&&
+   animal.targetId===center.id&&center.id==='structure-'+request.centerId&&request.targetId===request.centerId&&
+   center.x===request.centerX&&center.z===request.centerZ&&center.x===request.targetX&&center.z===request.targetZ&&
+   state.raid.reservations[animal.reservation]===animal.id&&animal.radius===request.radius&&
+   animal.x===request.x&&animal.z===request.z&&(animal.heading??0)===request.yaw&&(animal.motionPhase??0)===request.phase;
+}
 export const nativeInlandCenterBiome=biome=>biome==='gran-rio'||biome==='volcanes';
 export function nativeMovingHomeCenterRaid(state,animal=state.raid?.animals?.[0]){
  if(state.biome==='desierto')return nativeDesertGatedMovingHomeCenterRaid(state,animal);

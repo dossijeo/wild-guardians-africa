@@ -334,6 +334,18 @@ export function copyNativeRuinMotors(value,prepared){
 function copyNativeRecoveredGateMotion(value,world,proof){
  const motors=copyNativeGateMotionResources(value),ref=proof?.reference;
  const heldAt=value.heldAt;
+ if(value.pendingApproach!==undefined){
+  const pendingApproach=copyPendingAnimalCrop(value.pendingApproach);
+  const previous=copyNativeWorldBoundary(value.previousWorldBoundary);
+  if(proof||motors.phase!=='committed'||!sameNativeWorldBoundary(world,motors.worldBoundary)||
+     !world||!Number.isFinite(heldAt)||heldAt<world.effectiveTime||pendingApproach.purpose!=='center'||
+     pendingApproach.restore||pendingApproach.restoredWorkerImpact||pendingApproach.authorityEpoch!==world.authorityEpoch||
+     pendingApproach.nativeSession!==world.nativeSession||value.previousWorldBoundary===undefined||
+     previous&&(!nativeRecoveryCovers(world,previous)||previous.ticket>=world.ticket)||
+     !motors.gates.some(gate=>gate.endTime>heldAt)||motors.gates.some(gate=>gate.rows.at(-1)!==0))
+    throw Error('Closing motors differ from their pending night approach');
+  return {...motors,heldAt,pendingApproach,previousWorldBoundary:previous};
+ }
  // The retained night motor keeps its acquired origin when the draw clock stops later.
  if(heldAt!==undefined){
   const gateWorld=motors.worldBoundary,routeWorld=ref?.worldBoundary;

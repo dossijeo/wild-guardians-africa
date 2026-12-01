@@ -103,6 +103,11 @@ export function copyPendingAnimalCrop(value){
    ...(value.purpose?{purpose:value.purpose}:{}),...(restore?{restore}:{}),
    ...(impact?{restoredWorkerImpact:Object.freeze({...impact})}:{}),...Object.fromEntries(requestFields.map(key=>[key,value[key]]))});
 }
+export function samePendingAnimalCrop(a,b){
+ if(!a||!b)return !a&&!b;
+ try{return JSON.stringify(copyPendingAnimalCrop(a))===JSON.stringify(copyPendingAnimalCrop(b));}
+ catch{return false;}
+}
 function copyWaveWaitingBodies(rows,requests,cut=null,recovery=false){
  const actors=new Set(requests.map(q=>q.actorId)),bodies=new Set(requests.map(q=>q.bodyId));
  return Object.freeze(rows.map(row=>{
