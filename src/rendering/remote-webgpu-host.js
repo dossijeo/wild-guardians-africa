@@ -20,7 +20,7 @@ import {copyNativeIdleStrollStopReference,sameNativeIdleStrollStopReference,copy
 import {copyNativeIdleStrollReference,sameNativeIdleStrollReference,copyNativeIdleStrollAttestation,nativeIdleStrollReferenceCovered} from '../world/native-idle-stroll.js';
 import {copyNativeIdleCycleReference,sameNativeIdleCycleReference,nativeIdleCycleReferenceCovered,copyNativeIdleCycleAttestation,nativeIdleCycleWatchKnot} from '../world/native-idle-cycle.js';
 import {copyNativeHomeArrivalReference,copyNativeHomeArrivalAttestation,sameNativeHomeArrivalReference} from '../world/native-home-arrival.js';
-import {copyNativeTaskSettlementReference,sameNativeTaskSettlementReference,nativeTaskSettlementReferenceCovered,copyNativeTaskSettlementAttestation} from '../world/native-task-settlement.js';
+import {copyNativeTaskSettlementReference,sameNativeTaskSettlementReference,nativeTaskSettlementReferenceCovered,copyNativeTaskSettlementAttestation,sameNativeTaskSettlementAttestation} from '../world/native-task-settlement.js';
 import {copyNativeInitialIdleBodyReference,sameNativeInitialIdleBodyReference,nativeInitialIdleBodyReferenceCovered,copyNativeInitialIdleBodyAttestation} from '../world/native-initial-idle-body.js';
 import {copyNativeFarmArrivalRouteReference,sameNativeFarmArrivalRouteReference,copyNativeFarmArrivalRouteAttestation,nativeFarmArrivalRouteReferenceCovered} from '../world/native-farm-arrival-route.js';
 import {copyNativeHomeRouteReference,sameNativeHomeRouteReference,copyNativeHomeRouteAttestation,nativeHomeRouteReferenceCovered,nativeHomeRouteAttestationCovers} from '../world/native-home-route.js';
@@ -2805,7 +2805,6 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           const recovery=message.recoveredWorkerRoute;
           const recoveryMembers=message.recoveredWorkerRoute?.members;
           const cycleCount=Array.isArray(recoveryMembers)?recoveryMembers.filter(member=>member?.kind===21).length:0;
-          const initialCount=Array.isArray(recoveryMembers)?recoveryMembers.filter(member=>member?.kind===20).length:0;
           if(message.nativeIdleCycles!==undefined&&(!Array.isArray(message.nativeIdleCycles)||message.nativeIdleCycles.length)||
              message.pendingIdleCycleRequests!==undefined&&(!Array.isArray(message.pendingIdleCycleRequests)||
                message.pendingIdleCycleRequests.length>cycleCount))throw Error('Native Idle cycles require prepared graphical admission');
@@ -2814,16 +2813,25 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           if(message.nativeStrolls!==undefined&&(!Array.isArray(message.nativeStrolls)||message.nativeStrolls.length))throw Error('Native Idle stroll routes require prepared graphical admission');
           if(message.nativeFarmArrivals!==undefined&&(!Array.isArray(message.nativeFarmArrivals)||message.nativeFarmArrivals.length))throw Error('Native farm arrival routes require prepared graphical admission');
           if(message.nativeHomes!==undefined&&(!Array.isArray(message.nativeHomes)||message.nativeHomes.length))throw Error('Native Home routes require prepared graphical admission');
-          if(recovery?.kind===17?message.nativeSettlements?.length!==1||!Array.isArray(message.nativeSettlements):
-             message.nativeSettlements!==undefined&&(!Array.isArray(message.nativeSettlements)||message.nativeSettlements.length))throw Error('Native settled bodies require prepared graphical admission');
           if(routeControl||message.protocolVersion!==2||!Array.isArray(message.routes)||
              !Number.isFinite(message.effectiveTime))throw Error('Invalid or repeated native intent baseline');
           if(message.pendingAnimalCropCohort!=null&&(message.worldBoundary!=null||recovery!==undefined))
             throw Error('Pending crop cohort requires a fresh draw baseline');
-           const recoverySource=cycleCount||initialCount||recovery?.cropWave!==undefined?
+           const recoverySource=recovery?.version===2?
              copyNativeRecoveryGroup(recovery,copyNativeWorldBoundary(message.worldBoundary??null)):null;
            const recoveryCycles=recoverySource?.members.filter(member=>member.kind===21).map(member=>member.proof)??[];
            const recoveryInitialBodies=recoverySource?.members.filter(member=>member.kind===20).map(member=>member.proof)??[];
+           const recoverySettlements=recoverySource?.members.filter(member=>member.kind===17).map(member=>member.proof)??
+             (recovery?.kind===17?[recovery.proof]:[]);
+           const baselineSettlements=message.nativeSettlements===undefined?[]:message.nativeSettlements;
+           if(!Array.isArray(baselineSettlements)||baselineSettlements.length!==recoverySettlements.length)
+             throw Error('Native settled bodies require prepared graphical admission');
+           const settlementsByActor=new Map(baselineSettlements.map(value=>{
+             const proof=copyNativeTaskSettlementAttestation(value);
+             return [proof.reference.actorId,proof];
+           }));
+           if(recoverySettlements.some(proof=>!sameNativeTaskSettlementAttestation(settlementsByActor.get(proof.reference.actorId),proof)))
+             throw Error('Native settled bodies require prepared graphical admission');
            const recoveredAnimalId=recovery?.version===2?recovery.members?.find(member=>member.kind===26||member.kind===27)?.proof?.reference?.actorId:
              [26,27].includes(recovery?.kind)?recovery.proof?.reference?.actorId:null;
            routeControl=createNativeRouteControl({authorityEpoch:message.authorityEpoch,
@@ -2841,7 +2849,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
            if(message.nativeStartedRoutes!==undefined)routeControl.installStartedRoutes(nativeWorldBoundary,message.nativeStartedRoutes,{bootstrap:true});
            if(message.nativeActions!==undefined)routeControl.installActions(nativeWorldBoundary,message.nativeActions,{bootstrap:true});
            if(message.nativeConsequences!==undefined)routeControl.installConsequences(nativeWorldBoundary,message.nativeConsequences,{bootstrap:true});
-           if(recovery?.kind===17)routeControl.installSettlements(nativeWorldBoundary,message.nativeSettlements,{bootstrap:true});
+           if(recoverySettlements.length)routeControl.installSettlements(nativeWorldBoundary,recoverySettlements,{bootstrap:true});
            if(nativeWorldBoundary&&(nativeWorldBoundary.authorityEpoch!==message.authorityEpoch||
               nativeWorldBoundary.nativeSession!==message.clock?.nativeSession||
               nativeWorldBoundary.effectiveTime>message.clock.committedThrough))throw Error('Invalid native world resource baseline');
@@ -2884,7 +2892,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              const heldFarmCount=source.members.filter(({kind,proof})=>kind===24&&proof.held).length;
              const baselineCount=source.members.length-heldFarmCount;
              const movingCount=baselineCount-recoveryCycles.length-recoveryInitialBodies.length-
-               source.members.filter(({kind})=>kind===12||kind===15||kind===27).length;
+               recoverySettlements.length-source.members.filter(({kind})=>kind===12||kind===15||kind===27).length;
              const members=source.members.map(({kind,proof,idleCyclePhase})=>({
                profile:nativeWorkerRouteRecoveryProfile(kind),assignmentSequence:nativeRecoverySequence(proof),proof,
                ref:proof.reference,gateIds:nativeRecoveryGates(proof),

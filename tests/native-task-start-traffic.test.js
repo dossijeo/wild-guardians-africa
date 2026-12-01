@@ -13,6 +13,12 @@ import {serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {WILD_ENGINE_WORLD_VERSION} from '../src/world/wild-engine/world-version.js';
 import {copyNativeTaskStartAttestation} from '../src/world/native-task-start-attestation.js';
+import {copyNativeRecoveryGroup,nativeWorkerRouteRecoveryProfile} from '../src/world/native-worker-route-recovery.js';
+import {nativeSettledIdleSourceMatches} from '../src/world/native-idle-cycle-body-source.js';
+import {nativeTaskSettlementProjectionMatches} from '../src/world/native-task-settlement.js';
+import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
+import {floorFloat32} from '../src/rendering/float32-time.js';
+import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 
 function assertBodyClearance(origin,points,blocker,radius){
  let {x,z}=origin;
@@ -285,6 +291,100 @@ test('ordinary Harvest bypasses a parked worker and uses the same gate for Task1
   assert(Object.hasOwn(final.ledger.entries,'deliver:'+delivery.targetId));
   assert.deepEqual(f.host.inspect().errors,[]);
  }finally{await f.close();}
+});
+
+test('gated Harvest recovers paid Settlement17 and its Idle21 peer before the next cycle',async t=>{
+ const {state,worker,peer,gate,crop,chunkKeys}=gatedHarvestWithParkedPeer({parkedZ:9.1,watch:true});
+ let settlement,held,next;
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawFarmGate:true,
+  onReady(record,{signal}){
+   if(held||!settlement||record.kind!=='idle-cycle'||record.resources.nativeIdleCycle.actorId!==settlement.reference.actorId)return;
+   held=record;
+   return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Draw lost','AbortError')),{once:true}));
+  },onCommit(record,value){
+   if(record.kind==='task-settlement')settlement=value.nativeTaskSettlementBinding;
+   if(held&&value.nativeIdleCycleBinding?.reference.actorId===settlement.reference.actorId)
+    next=value.nativeIdleCycleBinding;
+  }});
+ const ports=new MessageChannel();
+ let replacement,attached=false;
+ try{
+  await untilProduction(f,()=>f.records.filter(r=>r.kind==='initial-idle-body'&&r.committed).length===2);
+  assert(f.command({kind:'harvest',id:'egress-paid-settlement-recovery',targetId:crop.id}).value);
+  f.command({kind:'setNavigationView',view:{bounds:[-36,-24,36,42],eye:{x:-14,z:36},target:{x:-14,z:13}}});
+  for(let i=0;i<500&&!held;i++){
+   f.advance(.05);await f.present();assert.deepEqual(f.faults,[]);
+  }
+  assert(settlement&&held&&!held.committed);
+  const cut=f.snapshot(),at=cut.elapsed,crateId='crate-'+settlement.reference.crateId;
+  const paid=cut.events.filter(event=>event.type==='CrateDelivered');
+  assert.deepEqual(paid.map(event=>[event.workerId,event.targetId]),[[worker.id,crateId]]);
+  assert.deepEqual(settlement.reference.sourceCarry.gateIds,[+gate.id.slice(10)]);
+  assert.equal(cut.structures.find(row=>row.id===gate.id).gateOpen,1);
+  assert(cut.ledger.entries[`deliver:${crateId}`]);
+
+  f.gpu.device.destroy();f.retireResourceEndpoint();
+  await untilProduction(f,()=>f.authority.nativeIntentControlStatus().current?.drained,{publish:false});
+  const hold=await f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:40});
+  const retired=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:40});
+  assert(retired.terminal&&retired.callbacksSettled);
+  assert.equal(f.authority.nativeIntentProductionStatus().last.status,'cancelled');
+  const route=await f.authority.terminalWorkerRoute();
+  assert.deepEqual(route.members,[{kind:17,actorId:+worker.id.slice(7)},{kind:21,actorId:+peer.id.slice(7)}]);
+  assert.deepEqual(route.idleCyclePhases.map(row=>row.actorId),[+peer.id.slice(7)]);
+  replacement=await drawFixture({capabilities:{nativeTaskSettlementVersion:1,nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:40}});
+  const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',40,hold,route);
+  const [delivered,cycle]=source.members,{reference:ref}=settlement;
+  assert.deepEqual(delivered.execution.binding,settlement);
+  assert.equal(delivered.execution.executedThrough,at);
+  assert.notEqual(cycle.execution.bodyId,ref.bodyId);
+  assert(nativeTaskSettlementProjectionMatches(delivered.execution,cut.workers[0],cut.crates.find(row=>row.id===crateId),
+   cut.structures.find(row=>row.id===worker.centerId),at));
+  assert.deepEqual(cycle.execution.idleState,cut.workers[1].idleState);
+  const proofs=source.members.map(({execution,resources})=>({kind:resources.kind,proof:execution.binding}));
+  assert.throws(()=>copyNativeRecoveryGroup({version:2,members:proofs.slice(0,1)},source.worldBoundary),/Invalid mixed recovery membership/);
+
+  const {client,host,gpu}=replacement;
+  const groups=source.members.map(({execution,resources})=>{
+   const current=execution.binding.reference,epoch=current.worldBoundary.effectiveTime;
+   const buffer=client.device.createBuffer({size:16,usage:72}),field=nativeWorkerRouteRecoveryProfile(resources.kind).clockField;
+   client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,[field]:current});
+   if(resources.kind===21)client.registerClockBinding(buffer,{byteOffset:4,semantic:'idle-offset',epoch,period:3.8,[field]:current});
+   return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+  });
+  const frame=bindings=>replacement.frame(0,{nativeWorldBoundary:source.worldBoundary,
+   clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},bindings);
+  for(const group of groups)await assert.rejects(frame([group]),/Replacement requires its bound worker clock/);
+  assert.equal(gpu.canvasSubmissions.length,0);
+  const first=frame(groups);
+  first.catch(()=>{});
+  await flush();await host.idle();
+  await assert.rejects(f.authority.checkHeldDraw(40,hold,route),/Missing submitted worker route/);
+  host.present();await first;
+  const witness=await f.authority.checkHeldDraw(40,hold,route),age=floorFloat32(at-ref.worldBoundary.effectiveTime);
+  assert.equal(witness.members[0].relativeTime,age);
+  assert.equal(captureNativeRoutePickFrame(host.inspect()).getSettlementElapsed(ref),age);
+  await f.attachRecoveredResources(replacement);attached=true;
+  assert(f.authority.resumeNativeIntentProduction(hold));
+  await untilProduction(f,()=>next);
+  assert(nativeSettledIdleSourceMatches(next.reference.sourceBody,settlement));
+  assert(next.reference.worldBoundary.ticket>held.resources.worldBoundary.ticket);
+  assert.equal(held.committed,false);
+  f.advance(.05);await f.present();
+  const after=f.snapshot();
+  assert(after.elapsed>at);
+  assert.equal(after.workers[0].nativeRouteAdmission,'native-idle');
+  assert.deepEqual(after.ledger,cut.ledger);
+  assert.deepEqual(after.crates,cut.crates);
+  assert.deepEqual(after.events.filter(event=>event.type==='CrateDelivered'),paid);
+  assert.deepEqual(f.faults,[]);
+  t.diagnostic(JSON.stringify({at,actors:route.members,settlement:ref.worldBoundary.ticket,
+   abandoned:held.resources.worldBoundary.ticket,successor:next.reference.worldBoundary.ticket,crateId}));
+ }finally{
+  if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
+  ports.port1.close();ports.port2.close();await f.close();
+ }
 });
 
 test('a late native Harvest changes night speed during its gated Carry and settles once',async t=>{

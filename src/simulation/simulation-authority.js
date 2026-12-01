@@ -1950,10 +1950,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         ...(kind===12?{strollTemplate:found.strollTemplate}:{farmTemplate:found.farmTemplate})};
     }
     if(kind===17){
-      if(!nativeWorkerLifecycle||game.raid||game.workers.length!==1||!civilShieldPhysicsAvailable()||
-         session.core.wasm.spatial_body_count()!==1)return null;
+      if(!nativeWorkerLifecycle||game.raid||!civilShieldPhysicsAvailable()||
+         session.core.wasm.spatial_body_count()!==game.workers.length)return null;
       const execution=planner.nativeSettledWorkerExecution(actorId);
-      if(!execution||!sameNativeWorldBoundary(execution.binding.reference.worldBoundary,planner.nativeWorldResourceBoundary()))return null;
+      if(!execution||!nativeWorldBoundaryCovers(planner.nativeWorldResourceBoundary(),execution.binding.reference.worldBoundary))return null;
       const worker=game.workers.find(worker=>worker.id==='worker-'+execution.actorId);
       const crate=game.crates.find(crate=>crate.id==='crate-'+execution.crateId),center=game.structures.find(center=>center.id===worker?.centerId);
       return nativeTaskSettlementProjectionMatches(execution,worker,crate,center,game.elapsed)?execution:null;
@@ -2082,16 +2082,20 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const shelteredId=refuge?'worker-'+refuge.reference.actorId:null;
     const mayRecoverRepair=!refuge&&acquiredRuinedWallRepairs.size>0;
     const workers=game.workers.filter(worker=>worker.id!==shelteredId)
-      .map(({id,nativeRouteAdmission})=>({id,kind:nativeRouteAdmission==='native-task'?14:nativeRouteAdmission==='native-delivery'?16:
+      .map(({id,status,nativeRouteAdmission})=>({id,kind:nativeRouteAdmission==='native-task'?14:nativeRouteAdmission==='native-delivery'?16:
         nativeRouteAdmission==='native-action'?15:nativeRouteAdmission==='native-home'?18:nativeRouteAdmission==='native-farm-arrival'?23:
         nativeRouteAdmission==='native-farm-arrival-held'?24:
         nativeRouteAdmission==='native-idle'?(planner.nativeInitialIdleBodyState(id)?20:21):nativeRouteAdmission==='native-idle-stroll'?22:
+        nativeRouteAdmission===undefined&&status==='idle'&&planner.nativeTaskSettlementBinding(id)?17:
         mayRecoverRepair&&nativeRouteAdmission==='pending-resources'&&exactStoppedTaskRecovery(id,{withPeers:true})?.stroll?12:null}))
       .sort((a,b)=>ordinaryRecoveryOrder(a.kind)-ordinaryRecoveryOrder(b.kind));
     const kinds=workers.map(({kind})=>kind);
     if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge,mayRecoverRepair))return null;
     const executions=workers.map(({id,kind})=>recoveryExecution({kind,actorId:id}));
     if(executions.some((row,i)=>!row||row.arrived&&kinds[i]!==23||row.executedThrough!==game.elapsed||!recoverableExecution(kinds[i],row)))return null;
+    const activeGates=new Set(executions.flatMap(row=>nativeRecoveryGates(row.binding)));
+    if(executions.some(({binding},i)=>kinds[i]===17&&binding.reference.sourceCarry.gateIds.some(gateId=>
+      !activeGates.has(gateId)&&!settledSettlementGate(gateId))))return null;
     const members=executions.map(({actorId},i)=>({kind:kinds[i],actorId}));
     const proofs=members.map(({kind},i)=>({kind,proof:executions[i].binding}));
     const world=planner.nativeWorldResourceBoundary();
@@ -2101,6 +2105,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       ...(repairedWall?{repairedWall}:{})},world,{awaitingIdleCyclePhase:true});}
     catch{return null;}
     return {members,executions,...(refuge?{refuge}:{}),...(repairedWall?{repairedWall}:{})};
+  }
+  function settledSettlementGate(gateId){
+    const gate=nativeGateOwners.find(owner=>owner.id==='structure-'+gateId);
+    return !!gate&&gate.status==='intact'&&gate.hp===gate.maxHp&&!gate.wallPresentation&&settledGateCheckpointPose(gate);
   }
   const ordinaryRecoveryOrder=kind=>kind===24?2:Number([20,21,22].includes(kind));
   function acquiredRepairRecovery(world,proofs){
@@ -2158,7 +2166,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const cycle=group?.executions[index];
     if(group?.members[index]?.kind===20)return JSON.stringify(cycle.binding);
     if(cycle?.finished)return JSON.stringify(cycle.binding);
-    const settlement=recoveryExecution({kind:17,actorId});
+    const settlement=game.workers.length===1?recoveryExecution({kind:17,actorId}):group?.executions.find(row=>
+      row.kind==='native-settled-worker-execution'&&actorId==='worker-'+row.actorId);
     if(!settlement)return null;
     const successor=planner.nativeSettlementIdleSource(actorId);
     return successor?JSON.stringify(successor):null;
@@ -2376,7 +2385,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return execution&&worker.id==='worker-'+execution.actorId?{kind,actorId:execution.actorId}:null;
     }
     const settlement=recoveryExecution({kind:17,actorId:worker.id});
-    if(settlement)return {kind:17,actorId:settlement.actorId};
+    if(settlement&&sameNativeWorldBoundary(settlement.binding.reference.worldBoundary,planner.nativeWorldResourceBoundary()))
+      return {kind:17,actorId:settlement.actorId};
     if(!['native-home','native-idle-stroll','native-farm-arrival'].includes(admission))return null;
     const kind=admission==='native-home'?18:admission==='native-idle-stroll'?22:23;
     const bindings=kind===18?planner.nativeHomeRouteBindings():kind===22?planner.nativeIdleStrollBindings():planner.nativeFarmArrivalRouteBindings();

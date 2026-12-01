@@ -120,7 +120,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
               Number.isSafeInteger(execution.nextSequence)&&execution.nextSequence>binding.cycleSequence&&execution.executedThrough>=end;
             if((cycle?execution?.endTime!==end||!cycleEnd&&(execution?.finished!==false||execution.nextStatus!==0):
                 initialBody?!grouped||!nativeInitialIdleRecoverySampleMatches(execution,binding):action?!nativeTaskActionRecoverySampleMatches(execution,ref):
-                settlement?!!ref.home||grouped:stopped?invalidStop:!endpoint&&execution?.arrived!==false)||!Number.isFinite(execution.executedThrough)||
+                settlement?!!ref.home:stopped?invalidStop:!endpoint&&execution?.arrived!==false)||!Number.isFinite(execution.executedThrough)||
                execution.kind!==profile.executionKind||resources.worldBoundary.authorityEpoch!==data.authorityEpoch||
                (action?nativeTaskActionActor(ref.request):ref.actorId)!==execution.actorId||
                (action?ref.request.bodyId:ref.bodyId)!==execution.bodyId||

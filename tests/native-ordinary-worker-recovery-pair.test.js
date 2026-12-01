@@ -423,7 +423,7 @@ async function validateCivilRecoveryClient(source){
  for(const {members,error} of [
   {members:source.members},
   {members:[source.members[0],source.members[0],source.members[2]],error:/distinct current assignments|retired phase/},
-  {members:[...source.members.slice(0,2),{resources:{kind:17}}],error:/Invalid replacement world cut/},
+  {members:[...source.members.slice(0,2),{resources:{kind:19}}],error:/Invalid replacement world cut/},
   ...(completedFarm?[{members:source.members.map(member=>member!==completedFarm?member:{...member,
    execution:{...member.execution,walkPhase:member.execution.walkPhase+1}}),error:/Invalid replacement committed assignment/}]:[]),
   ...(completedAction?[{members:source.members.map(member=>member!==completedAction?member:{...member,

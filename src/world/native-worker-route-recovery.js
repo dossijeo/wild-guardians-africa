@@ -349,7 +349,7 @@ export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false,withRepair=fa
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
  if(kinds.length===1&&!withRepair)return first===20||first===21;
  if(!kinds.length||kinds.length>MAX_RECOVERED_WORKERS)return false;
- for(const kind of kinds)if(![14,15,16,18,20,21,22,23,24].includes(kind)&&!(kind===12&&withRepair))return false;
+ for(const kind of kinds)if(![14,15,16,17,18,20,21,22,23,24].includes(kind)&&!(kind===12&&withRepair))return false;
  return true;
 }
 
@@ -733,6 +733,8 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  if(ordinaryWorkers){
    const stops=members.filter(({kind})=>kind===24);
    if(stops.some(({proof})=>!proof.held))throw Error('Grouped Stop24 requires a held Farm arrival');
+   if(members.some(({kind,proof})=>kind===17&&proof.reference.home))
+     throw Error('Grouped settlement requires its settled Idle body');
    if(members.some(({kind,proof})=>kind===12&&!sameNativeWorldBoundary(world,proof.reference.worldBoundary)))
      throw Error('Grouped Stop12 requires its acquired world cut');
    if(repairs.length&&(stops.length&&!stops.some(({proof})=>repairs.some(row=>recoveredRepairFarmStop(row,proof)))||

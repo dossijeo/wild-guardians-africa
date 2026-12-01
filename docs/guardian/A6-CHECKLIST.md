@@ -2267,6 +2267,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   terminal de Action15, un nuevo ticket sobre el mismo cuerpo, el picking
   tras retirar la planta y un solo abono de la caja.
   [Recibo](performance/native-savanna-ended-harvest15-carry16-loss-20261201.json).
+  Con la entrega ya abonada en Desierto, el dispositivo se perdió mientras se
+  retenía el primer READY de Idle21 del repartidor. El primer envío del
+  sustituto presentó Settlement17 y el Idle21 adquirido del compañero en el
+  mismo reloj. NVIDIA confirmó ambos picks antes de reanudar, el portón abierto,
+  un nuevo ticket de Idle21 en el cuerpo del repartidor y el drenaje. Se
+  conservaron la caja entregada y el abono único de 14 monedas. La recarga
+  desde disco en el corte posterior al abono sigue pendiente.
+  [Recibo](performance/native-desert-gate-settlement-peer-loss-20261201.json).
   Con la acción de reparar terminada y la adición de pared sólida pendiente,
   NVIDIA confirmó el picking del sustituto sobre Action15, un solo obstáculo
   nuevo, un solo cobro y la vuelta a Idle con el mismo cuerpo.

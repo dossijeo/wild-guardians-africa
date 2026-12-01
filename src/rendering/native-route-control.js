@@ -1562,9 +1562,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(kind===17){
         const actor=actors.get(ref.actorId),record=actor?.settlementRecord,at=clock?.committedThrough;
         const current=()=>!!clock&&clock.committedThrough===at&&clock.intentSequence===sequence&&
-          actors.size===1&&active.size===0&&actor?.state===7&&actor.settlementRecord===record&&record?.lastDrawTime===null&&
+          actors.size===cohortSize&&active.size===movingCount&&actor?.state===7&&actor.settlementRecord===record&&record?.lastDrawTime===null&&
           settlementCurrent(ref,actor)&&sameSettlementProof(actor.settlementProof,proof);
-        if(ref.home||sharedCut||cohortSize!==1||!sameNativeWorldBoundary(boundary,ref.worldBoundary)||
+        const boundariesMatch=sharedCut?ordinaryWorkers&&nativeRecoveryCovers(boundary,ref.worldBoundary):
+          cohortSize===1&&sameNativeWorldBoundary(boundary,ref.worldBoundary);
+        if(ref.home||!boundariesMatch||
            boundary.authorityEpoch!==authorityEpoch||clock?.nativeSession!==boundary.nativeSession||
            !(at>=ref.worldBoundary.effectiveTime)||!current())
           throw Error('Recovered delivery settlement conflicts with the fresh control baseline');

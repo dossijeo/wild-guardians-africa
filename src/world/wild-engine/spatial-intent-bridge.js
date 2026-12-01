@@ -937,17 +937,17 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       }else if(ordinaryWorkers){
         const cycles=nativeIdleCycleBindings(),initialBodies=members.filter(member=>member.kind===20)
           .map(({proof})=>nativeInitialIdleBodyState(proof.reference.actorId)?.binding).filter(Boolean);
-        const farms=nativeFarmArrivalRouteBindings(),actions=nativeTaskActionBindings();
+        const farms=nativeFarmArrivalRouteBindings(),actions=nativeTaskActionBindings(),settlements=nativeTaskSettlementBindings();
         const heldFarms=owningState.workers.filter(worker=>worker.nativeRouteAdmission==='native-farm-arrival-held')
           .map(worker=>stoppedFarmArrivalRecovery(worker.id)).filter(Boolean);
         const stoppedStrolls=members.filter(({kind})=>kind===12)
           .map(({proof})=>stoppedStrollTaskRecovery(proof.reference.actorId)).filter(Boolean);
-        const byKind={12:stoppedStrolls,14:nativeStartedRoutes,15:actions,16:nativeConsequences,18:homes,20:initialBodies,21:cycles,22:strolls,23:farms,24:heldFarms};
+        const byKind={12:stoppedStrolls,14:nativeStartedRoutes,15:actions,16:nativeConsequences,17:settlements,18:homes,20:initialBodies,21:cycles,22:strolls,23:farms,24:heldFarms};
         recoveredCycle=cycles.length!==0;
         if(!nativeWorkerLifecycle||owningState?.raid||farms.length!==farmCount||
            count!==nativeStartedRoutes.length+nativeConsequences.length+homes.length+strolls.length+farms.length||
            owningState?.workers.length!==members.length+(arrival?1:0)||
-           count+cycles.length+initialBodies.length+actions.length+heldFarms.length+stoppedStrolls.length!==members.length||
+           count+cycles.length+initialBodies.length+actions.length+settlements.length+heldFarms.length+stoppedStrolls.length!==members.length||
            arrival&&JSON.stringify(arrival)!==JSON.stringify(nativeOrdinaryRefugeRecovery({withActivePeer:true}))||
            !members.every(({kind,proof})=>byKind[kind].some(binding=>nativeWorkerRouteRecoveryProfile(kind).sameAttestation(binding,proof))))
           throw Error('Held worker routes changed before bootstrap');
