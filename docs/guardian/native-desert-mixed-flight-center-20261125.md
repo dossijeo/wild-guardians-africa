@@ -915,6 +915,8 @@ Con la cola gráfica determinista, el primer paquete compartido lleva Home18 y R
 
 En el control directo a `253,50`, antes del fin de la reserva, WASM rechaza la comprobación de nacimiento del animal y la nueva petición de Home. La pose, el reloj, el cuerpo y la reserva se conservan. A6-04.e-R3/e-R4 siguen abiertas para el relevo con una reserva en curso. [Prueba de integración](../../tests/native-desert-gated-night-flight.test.js).
 
+Edge con NVIDIA Turing cargó por `Continuar` el Home anterior al cruce. El dibujo 29 presentó Home18 y el portón a ×5. El dibujo 49 presentó el mismo cuerpo 1, el cuerpo 2 de Route26 a edad cero y el portón a ×1. Home19 confirmó al trabajador en el refugio. El facóquero golpeó dos veces el centro, dejó ambos cultivos vivos y salió. El dibujo 412 acreditó la ausencia del animal, ya de nuevo a ×5. El saldo quedó en 230 y Draw drenó. En dos variantes con menos trayecto, Home19 retiró el cuerpo antes de que terminara la preparación del primer Route26, y el ataque siguió desde el refugio. [Recibo físico y cortes](performance/native-desert-gated-night-flight-20261201.json).
+
 #### Primera noche con cuatro muros sólidos y un portón
 
 El guardado de las 370 s conserva los cuatro tramos pagados `structure-8` a `structure-11` y el portón cerrado `structure-7`. Los dos trabajadores terminaron el turno en el refugio. La autoridad admite las defensas sólidas intactas en esta incursión introductoria. El recorrido de referencia y el nativo eligen `plant-3` y `structure-2` en ese orden y dejan el centro en 580 HP, `plant-5` vivo y el saldo en 270.

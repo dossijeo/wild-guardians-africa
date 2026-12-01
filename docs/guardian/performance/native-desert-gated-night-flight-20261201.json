@@ -1,0 +1,52 @@
+{
+  "revision": "42c6bd5c3bb41b4ba754093f04854d7d0937584a",
+  "scope": "Desert 712, configured ordinary native worker profile, Edge with a NVIDIA Turing Draw worker. The test loads a public checkpoint through Continue. The live Home checkpoint was made at elapsed 250.25 on the paid enclosure fixture. The test clock starts at day time 313.75 with the Game-generated night plan scheduled at 323. Both the enclosure and the executed route origin are retained.",
+  "fixture": "tests/fixtures/desierto712-enclosure-before-home.json.gz",
+  "regressionTest": "tests/native-desert-gated-night-flight.test.js",
+  "hardware": {
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "gatedHome": {"sequence": 29, "elapsed": 250.2500000000268, "rate": 5, "bodyId": 1, "gateId": 7},
+    "spawn": {"id": "event-36", "elapsed": 259.50000000002547, "rate": 1},
+    "shared": {
+      "sequence": 49,
+      "elapsed": 265.35000000002015,
+      "rate": 1,
+      "gateId": 7,
+      "home": {"bodyId": 1, "assignmentSequence": 6, "acquiredTicket": 4, "age": 3.299999952316284},
+      "approach": {"kind": 26, "bodyId": 2, "targetId": "structure-2", "acquiredTicket": 6, "age": 0}
+    },
+    "homeArrival": {"bodyId": 1, "elapsed": 267.1500000000185, "x": 88, "z": 0},
+    "centerHits": [
+      {"attackId": "attack-38", "elapsed": 306.89999999998236, "hp": 580},
+      {"attackId": "attack-41", "elapsed": 313.899999999976, "hp": 560}
+    ],
+    "ratesDuringRaid": {"samples": 340, "rate": 1},
+    "end": {"raidEndedAt": 329.23999999996204, "absenceSequence": 412, "firstFastElapsed": 329.28999999996205, "rate": 5},
+    "workerAtRefuge": true,
+    "cropsSurviving": ["plant-3", "plant-5"],
+    "balance": 230,
+    "drained": true,
+    "pageErrors": [],
+    "consoleDiagnostics": ["favicon.ico HTTP 404 in the menu", "favicon.ico HTTP 404 in the game"]
+  },
+  "shorterOverlapControls": [
+    {"spawnAt": 273.0000000000254, "homeAcquiredAt": 275.25000000002336, "homeRetiredAt": 277.70000000002113, "firstApproachAt": 279.45000000001954, "sharedSubmit": false, "centerHits": 2},
+    {"spawnAt": 265.25000000002547, "homeAcquiredAt": 266.60000000002424, "homeRetiredAt": 269.8000000000213, "firstApproachAt": 271.65000000001965, "sharedSubmit": false, "centerHits": 2, "raidEndedAt": 335.83999999996126}
+  ],
+  "occupiedCrossingControl": {
+    "elapsed": 253.5000000000268,
+    "opening": 1,
+    "crossingUntil": 258.7077439467038,
+    "spawnOriginResult": -2,
+    "homeRequestResult": -2,
+    "poseClockBodyAndReservationUnchanged": true
+  },
+  "limits": "The cold mixed checkpoint is covered by the deterministic Draw integration test. The browser case starts at a pre-raid Home checkpoint and does not qualify a device loss or a handoff while the worker still occupies the gate crossing.",
+  "sha256": {
+    "native-desert-gated-night-flight-crossing-20261201-extended.json": "327e6a82e593a7dc0e92074a95c90149bfe23399cb3e6093c61d0755c55e5fe2",
+    "native-desert-gated-night-flight-stamped-20261201-extended.json": "aaefcb6b45b67cca9aefa6bb64b107c55488b761ff24525d06c0bacccc9b9577",
+    "native-desert-gated-night-flight-long-20261201-extended.json": "0d5479c350fe3b04bd6f59e02e071667f97fe3cafc93a4ff809d08470b80044d",
+    "gated-home-night-long-flight.save.json": "ddcbaa807a9cf12ba79d509ce621cd956835aa44b58b8e8a33d8e8d100fdd159",
+    "gated-home-night-source-during.json": "205df39add45fe2cdf5c9fe6608b880a37d7f2761ad6c83c99cd36ec86f0c0fa"
+  }
+}
