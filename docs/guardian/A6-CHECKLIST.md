@@ -1463,11 +1463,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     deterministas conservan el veto si falta un motor en el último dibujo.
     [Recorrido y alcance](native-terminal-resource-recovery-20261120.md#reemplazo-con-dos-portones-en-el-mismo-corredor).
 
-    e-R3 y e-R4 siguen pendientes. La calificación mixta usa un perfil de
-    desarrollo y controla el reloj para alcanzar el corte de pérdida. Falta la
-    aceptación de las intenciones pertinentes desde el arranque ordinario, con
-    esperas, guardado y restauración, cambios de velocidad y repetición
-    determinista de la partida.
+    En la partida mixta Carry de Desierto, «Continuar» ya abre el guardado con
+    dos portones en el perfil Worker con HUD compacto y reloj normal de
+    Hosted. NVIDIA verifica ambas aperturas en Stop25, Home19 y la recuperación
+    del animal en el cultivo durante la preparación de Strike27. [Recibo](performance/native-desert-carry-flight-cut-20261201.json).
+    e-R3 y e-R4 siguen pendientes para el conjunto de intenciones pertinentes
+    desde el arranque ordinario, incluidos cambios de velocidad y la repetición
+    determinista de la partida integrada.
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
@@ -1522,6 +1524,8 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Con Route26 ya en el cultivo y el primer READY de Strike27 retenido, NVIDIA canceló el ticket 11 al perder Draw. El sustituto presentó el cuerpo 2 en su primera imagen a t25,60, con la edad terminal de 8,6951 s. El picking devolvió el mismo animal. El golpe se preparó con el ticket 12 y se adquirió con el 13. El cultivo recibió un solo golpe, el centro recibió tres, y ambos consumidores drenaron tras confirmar `RaidEnded` y el cuadro de ausencia. [Recibo del relevo con READY retenido](performance/native-desert-carry-flight-cut-20261201.json).
 
   El control determinista también guardó y recargó el extremo de Route26 con el trabajador ya refugiado. El archivo conserva la pose y el camino de un solo punto. La recarga completó los cuatro golpes y `RaidEnded` sin repetir la caída de la caja. Pasaron 16 pruebas dirigidas de Carry, huida y recuperación. [Regresión](../../tests/native-terminal-worker-task-recovery.test.js).
+
+  Desde «Continuar» y con el reloj normal de Hosted, NVIDIA presentó a t15,25 los dos motores detenidos de Stop25 con las aperturas acreditadas por WASM. Después de Home19, el sustituto dibujó al facóquero a t34,90 en el extremo de Route26 y el picking devolvió el mismo animal. El primer READY quedó cancelado, el golpe se adquirió con el ticket 13 y el centro terminó con 540 HP. Se verificaron una sola caída de caja, saldo 163, `RaidEnded` a t72,14 y ambos drenajes. El arnés retuvo el primer READY para provocar la pérdida de Draw. [Recibo del reloj Hosted](performance/native-desert-carry-flight-cut-20261201.json).
   El barrido continuo ya admite clases específicas fuera de Desierto. Las
   pruebas de Farm23 en Manglares y Gran Cañón verifican el apoyo y el veto de
   sólidos. Las de Route26 cubren la aproximación al centro en Gran Río,
