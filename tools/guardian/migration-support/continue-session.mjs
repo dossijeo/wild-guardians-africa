@@ -1,88 +1,105 @@
 import {execFile, execFileSync} from 'node:child_process';
-import {existsSync, mkdirSync, openSync, closeSync, readFileSync, unlinkSync, writeFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import {existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {promisify} from 'node:util';
-import {setTimeout as delay} from 'node:timers/promises';
 
-const exec = promisify(execFile);
-const root = fileURLToPath(new URL('../../../', import.meta.url));
-const branch = 'codex/guardian-3d-animation';
-const completion = /^Estado:\s*\*\*completad[ao]\*\*\.?\s*$/im;
-const prompt = `Continúa la migración de Wild Guardians en esta misma conversación. Revisa primero HEAD y cambios locales, y lee docs/guardian/MIGRATION-OPERATIONS.md, MIGRATION-VERTICALS.md, MIGRATION-OBJECTIVE.md y A6-CHECKLIST.md. Avanza el siguiente bloqueo real según el estado actual, no según el resumen histórico. Conserva trabajo ajeno y protecciones; no cambies main. Valida el incremento, haz commits pequeños solo de tu trabajo y súbelos a la rama de migración. Informa IDs exactamente cerrados, evidencia y siguiente bloqueo. Solo marca «Estado: **completado**» en MIGRATION-OBJECTIVE.md cuando se hayan cumplido todos los criterios vigentes de la migración, incluidos A/B/C/D. Si no puedes avanzar sin intervención, dilo y no fabriques un commit de progreso. No arranques otro continuador: el script enviará el siguiente turno.`;
+const exec=promisify(execFile);
+const root=fileURLToPath(new URL('../../../',import.meta.url));
+const branch='codex/guardian-3d-animation';
+const completed=/^Estado:\s*\*\*completad[ao]\*\*\.?\s*$/im;
+const prompt='Continúa la migración de Wild Guardians en esta misma conversación. Revisa HEAD y cambios locales y consulta docs/guardian/MIGRATION-OPERATIONS.md, MIGRATION-VERTICALS.md, MIGRATION-OBJECTIVE.md y A6-CHECKLIST.md. Avanza el siguiente bloqueo real; conserva trabajo ajeno y guardas. Valida, haz commits pequeños solo de tu trabajo y súbelos a esta rama, nunca a main. Informa los IDs cerrados y el siguiente bloqueo. Solo cambia el estado del objetivo a completado cuando cumpla todos sus criterios. Si no puedes avanzar sin intervención, dilo. No arranques otro continuador.';
 
-export async function continueMigration({inspect, waitIdle, send, stopped, maxTurns, deadline, now = Date.now, log = console.log}) {
-  await waitIdle(); // Never steer or overlap the turn that started the runner.
-  for(let i=0;i<maxTurns;i++){
-    if(stopped()||now()>=deadline)return 'stopped';
-    const before=await inspect();
-    if(before.branch!==branch)throw Error('La rama de migración cambió.');
-    if(before.outcome!=='succeeded')return 'turn-not-succeeded';
-    if(completion.test(before.objective))return 'completed';
-    if(stopped()||now()>=deadline)return 'stopped';
-    log(`Turno automático ${i+1}/${maxTurns}, desde ${before.head}`);
-    await send(prompt);
-    const after=await inspect();
-    if(after.branch!==branch)throw Error('La rama de migración cambió.');
-    if(after.outcome!=='succeeded')return 'turn-not-succeeded';
-    if(completion.test(after.objective))return 'completed';
-    if(after.head===before.head)return 'no-commit-progress';
+// One bounded check per scheduler invocation. A transport failure leaves the
+// same durable message ID for the next invocation; OpenCode deduplicates it.
+export async function tick({inspect,save,enqueue,stopped,state,seed=false,makeId=()=>`msg_${randomUUID().replaceAll('-','')}`}){
+  if(stopped())return 'stopped';
+  const current=await inspect();
+  if(current.branch!==branch)return 'wrong-branch';
+  if(completed.test(current.objective))return 'completed';
+  if(current.inbox.length||current.active&&(!seed||state.pending))return 'waiting';
+  if(state.pending){
+    const pending=state.pending;
+    if(!pending.accepted){
+      if(stopped())return 'stopped';
+      await enqueue(pending.id,prompt);
+      save({...state,pending:{...pending,accepted:true}});
+      return 'queued';
+    }
+    if(current.idle<=pending.idle)return 'waiting-for-turn';
+    // Keep the scheduler armed, but don't spin through failed or blocked work.
+    state={blockedAt:current.outcome!=='succeeded'||current.head===pending.head?current.idle:null};
+    save(state);
   }
-  return 'turn-limit';
+  if(current.outcome!=='succeeded'||!current.idle||state.blockedAt===current.idle)return 'needs-progress';
+  if(stopped())return 'stopped';
+  const pending={id:makeId(),idle:current.idle,head:current.head,accepted:false};
+  save({...state,pending}); // Persist before sending, including across a crash.
+  await enqueue(pending.id,prompt);
+  save({...state,pending:{...pending,accepted:true}});
+  return 'queued';
 }
 
-async function main(args){
-  const [action='status', session=process.env.OPENCODE_SESSION_ID, requested='12']=args;
-  if(!['run','status','stop'].includes(action)||!/^ses_[a-zA-Z0-9]+$/.test(session??'')||args.length>3)
-    throw Error('Uso: node tools/guardian/migration-support/continue-session.mjs run|status|stop <ses_…> [max-turns]');
-  const count=Number(requested);
-  if(!Number.isInteger(count)||count<1||count>100)throw Error('max-turns debe estar entre 1 y 100.');
-  const git=(...argv)=>execFileSync('git',argv,{cwd:root,encoding:'utf8'}).trim();
+async function main([action='status',session=process.env.OPENCODE_SESSION_ID,cli=process.env.OPENCODE_CLI_PATH||'opencode']){
+  if(!['install','tick','seed','status','stop','resume'].includes(action)||!/^ses_[a-zA-Z0-9]+$/.test(session??''))
+    throw Error('Uso: continue-session.mjs install|tick|seed|status|stop|resume <ses_…> [ruta-cli]');
+  const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
   const base=resolve(root,git('rev-parse','--git-path',`migration-continuation/${session}`));
-  const lock=base+'.lock', stop=base+'.stop';
-  if(action==='status'){
-    console.log(JSON.stringify({session,pid:existsSync(lock)?readFileSync(lock,'utf8').trim():null,stopRequested:existsSync(stop)}));return;
-  }
+  const stop=base+'.stop', journal=base+'.json';
   mkdirSync(dirname(base),{recursive:true});
+  if(action==='install'){
+    if(process.platform!=='win32'||!existsSync(cli))throw Error('Instalar requiere Windows y la ruta de la CLI V2.');
+    const task=`WildGuardiansMigration-${session}`, xmlPath=base+'.xml';
+    const esc=value=>value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const user=execFileSync('whoami.exe',[],{encoding:'utf8'}).trim();
+    const start=new Date(Date.now()+15000).toISOString().slice(0,19)+'Z';
+    const params=`"${fileURLToPath(import.meta.url)}" tick ${session} "${resolve(cli)}"`;
+    const xml=`<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+<Triggers><TimeTrigger><Repetition><Interval>PT1M</Interval></Repetition><StartBoundary>${start}</StartBoundary><Enabled>true</Enabled></TimeTrigger></Triggers>
+<Principals><Principal id="User"><UserId>${esc(user)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><StartWhenAvailable>true</StartWhenAvailable><ExecutionTimeLimit>PT2M</ExecutionTimeLimit></Settings>
+<Actions Context="User"><Exec><Command>${esc(process.execPath)}</Command><Arguments>${esc(params)}</Arguments><WorkingDirectory>${esc(root)}</WorkingDirectory></Exec></Actions></Task>`;
+    writeFileSync(xmlPath,'\uFEFF'+xml,'utf16le');
+    await exec('schtasks.exe',['/Create','/TN',task,'/XML',xmlPath,'/F'],{timeout:15000});
+    console.log(`Tarea instalada: ${task}`);return;
+  }
+  const read=()=>existsSync(journal)?JSON.parse(readFileSync(journal,'utf8')):{};
+  if(action==='status'){console.log(JSON.stringify({session,stopRequested:existsSync(stop),...read()}));return;}
   if(action==='stop'){writeFileSync(stop,'stop\n');return;}
-  if(existsSync(stop))throw Error(`Parada solicitada. Retira ${stop} antes de reiniciar.`);
-  const fd=openSync(lock,'wx');writeFileSync(fd,String(process.pid));closeSync(fd);
+  if(action==='resume'){if(existsSync(stop))unlinkSync(stop);return;}
+  let state=read();
+  const save=value=>{
+    const temp=journal+'.tmp';writeFileSync(temp,JSON.stringify(value)+'\n');renameSync(temp,journal);state=value;
+  };
+  const api=async(method,path,body)=>{
+    const args=['api',method,path];if(body)args.push('--data',JSON.stringify(body));
+    const {stdout}=await exec(cli,args,{cwd:root,timeout:12000,windowsHide:true,maxBuffer:4*1024*1024});
+    const {data}=JSON.parse(stdout);
+    if(!data||typeof data!=='object')throw Error('Respuesta inválida de OpenCode');return data;
+  };
+  const normalize=path=>process.platform==='win32'?resolve(path).toLowerCase():resolve(path);
+  const path=`/api/session/${session}`;
+  let status;
   try{
-    const cli=process.env.OPENCODE_CLI_PATH||'opencode';
-    const deadline=Date.now()+8*60*60*1000;
-    const api=async path=>{
-      const {stdout}=await exec(cli,['api','get',path],{cwd:root,timeout:15000,maxBuffer:4*1024*1024});
-      const {data}=JSON.parse(stdout);
-      if(!data||typeof data!=='object')throw Error('Respuesta OpenCode sin data.');
-      return data;
-    };
-    const getSession=async()=>{
-      const result=await api(`/api/session/${session}`);
-      const normalize=path=>process.platform==='win32'?resolve(path).toLowerCase():resolve(path);
-      if(result.id!==session||typeof result.location?.directory!=='string'||normalize(result.location.directory)!==normalize(root))
-        throw Error('La conversación no pertenece a este checkout.');
-      return result;
-    };
-    await getSession(); // --session could otherwise create a missing session.
-    console.log(`Armado para ${session}; hasta ${count} turnos nuevos. PID ${process.pid}.`);
-    const result=await continueMigration({maxTurns:count,deadline,stopped:()=>existsSync(stop),
-      async waitIdle(){
-        while(!existsSync(stop)&&Date.now()<deadline){
-          if(!Object.hasOwn(await api('/api/session/active'),session))return;
-          await delay(2500);
-        }
-      },
-      async inspect(){
-        const info=await getSession();
-        if(Object.hasOwn(await api('/api/session/active'),session))throw Error('La conversación volvió a estar ocupada.');
-        return {branch:git('branch','--show-current'),head:git('rev-parse','--short','HEAD'),outcome:info.outcome,
-          objective:readFileSync(join(root,'docs/guardian/MIGRATION-OBJECTIVE.md'),'utf8')};
-      },
-      async send(text){
-        await exec(cli,['run','--session',session,text],{cwd:root,timeout:Math.max(1,deadline-Date.now()),maxBuffer:8*1024*1024});
-      }});
-    console.log(`Continuador detenido: ${result}.`);
-  }finally{unlinkSync(lock);}
+    status=await tick({state,save,seed:action==='seed',stopped:()=>existsSync(stop),async inspect(){
+      const info=await api('get',path);
+      if(info.id!==session||typeof info.location?.directory!=='string'||normalize(info.location.directory)!==normalize(root))
+        throw Error('La conversación no pertenece a este checkout');
+      const [active,inbox]=await Promise.all([api('get','/api/session/active'),api('get',path+'/inbox')]);
+      if(!Array.isArray(inbox))throw Error('Bandeja de OpenCode inválida');
+      return {branch:git('branch','--show-current'),head:git('rev-parse','HEAD'),outcome:info.outcome,idle:info.time?.idle??0,
+        objective:readFileSync(join(root,'docs/guardian/MIGRATION-OBJECTIVE.md'),'utf8'),active:Object.hasOwn(active,session),inbox};
+    },async enqueue(id,text){
+      const receipt=await api('post',path+'/prompt',{id,text,delivery:'queue'});
+      if(receipt.id!==id||receipt.sessionID!==session||receipt.delivery!=='queue')throw Error('Recibo de cola inválido');
+    }});
+  }catch(error){
+    // Avoid writing the prompt or inherited credentials from child process errors.
+    save({...state,status:'retry',lastCheck:new Date().toISOString(),error:error.code??error.name});throw Error('No se pudo comprobar/admitir el turno; el supervisor volverá a intentarlo.');
+  }
+  save({...state,status,lastCheck:new Date().toISOString(),error:null});
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)

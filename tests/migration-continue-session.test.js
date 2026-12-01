@@ -1,40 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {continueMigration} from '../tools/guardian/migration-support/continue-session.mjs';
+import {tick} from '../tools/guardian/migration-support/continue-session.mjs';
 
-const state=(head='abc',objective='Estado: **en ejecución; no completado**.')=>({
-  branch:'codex/guardian-3d-animation',head,objective,outcome:'succeeded'});
-
-function fixture(states,overrides={}){
-  const actions=[];
-  return {actions,run:()=>continueMigration({
-    async waitIdle(){actions.push('idle');},
-    async inspect(){actions.push('inspect');assert(states.length);return states.shift();},
-    async send(text){assert(text.includes('No arranques otro continuador'));actions.push('send');},
-    stopped:()=>false,maxTurns:3,deadline:100,now:()=>0,log:()=>{},...overrides})};
+function fixture(){
+ const current={branch:'codex/guardian-3d-animation',idle:10,head:'old',outcome:'succeeded',active:false,inbox:[],objective:''};
+ let state={},id=0;
+ const queued=[];
+ const run=(overrides={})=>tick({state,inspect:async()=>current,save:s=>{state=s;},stopped:()=>false,
+  makeId:()=>`msg_${++id}`,enqueue:async id=>{queued.push(id);},...overrides});
+ return {current,queued,run};
 }
-
-test('waits for the initiating turn and continues one turn at a time until explicit completion',async()=>{
-  const f=fixture([state(),state('def'),state('def'),state('ghi','Estado: **completado**.')]);
-  assert.equal(await f.run(),'completed');
-  assert.deepEqual(f.actions,['idle','inspect','send','inspect','inspect','send','inspect']);
+test('waits during a running turn and admits a single successor once idle',async()=>{
+ const f=fixture();f.current.active=true;assert.equal(await f.run(),'waiting');
+ f.current.active=false;assert.equal(await f.run(),'queued');assert.equal(await f.run(),'waiting-for-turn');
+ f.current.idle++;f.current.head='new';assert.equal(await f.run(),'queued');assert.deepEqual(f.queued,['msg_1','msg_2']);
 });
-
-test('stops without sending on a stop request, deadline, completed migration or unexpected branch',async()=>{
-  for(const overrides of [{stopped:()=>true},{now:()=>100}]){
-    const f=fixture([],overrides);assert.equal(await f.run(),'stopped');assert.deepEqual(f.actions,['idle']);
-  }
-  const done=fixture([state('abc','Estado: **completado**')]);assert.equal(await done.run(),'completed');
-  const wrong=fixture([{...state(),branch:'main'}]);await assert.rejects(wrong.run(),/rama/);assert(!wrong.actions.includes('send'));
+test('initial seed may queue behind a running turn, but cannot queue another',async()=>{
+ const f=fixture();f.current.active=true;assert.equal(await f.run({seed:true}),'queued');
+ assert.equal(await f.run({seed:true}),'waiting');assert.deepEqual(f.queued,['msg_1']);
 });
-
-test('stops on interruption, missing progress or turn budget without retrying',async()=>{
-  for(const [after,expected,overrides] of [
-    [{...state('def'),outcome:'interrupted'},'turn-not-succeeded',{}],
-    [state(),'no-commit-progress',{}],
-    [state('def'),'turn-limit',{maxTurns:1}],
-  ]){
-    const f=fixture([state(),after],overrides);assert.equal(await f.run(),expected);
-    assert.equal(f.actions.filter(x=>x==='send').length,1);
-  }
+test('uncertain submission is retried using the same persisted message ID',async()=>{
+ const f=fixture();await assert.rejects(f.run({enqueue:async id=>{f.queued.push(id);throw Error('disconnected');}}));
+ assert.equal(await f.run(),'queued');assert.deepEqual(f.queued,['msg_1','msg_1']);
+});
+test('blocked turns do not spin, but a subsequent successful turn unblocks the scheduler',async()=>{
+ const f=fixture();await f.run();f.current.idle++;
+ assert.equal(await f.run(),'needs-progress');assert.equal(await f.run(),'needs-progress');
+ f.current.idle++;assert.equal(await f.run(),'queued');assert.deepEqual(f.queued,['msg_1','msg_2']);
+});
+test('explicit stop, completion, queued user input and wrong branch never send',async()=>{
+ const f=fixture();assert.equal(await f.run({stopped:()=>true}),'stopped');
+ f.current.inbox=[{}];assert.equal(await f.run(),'waiting');
+ f.current.objective='Estado: **completado**.';assert.equal(await f.run(),'completed');
+ f.current.branch='main';assert.equal(await f.run(),'wrong-branch');assert.deepEqual(f.queued,[]);
 });
