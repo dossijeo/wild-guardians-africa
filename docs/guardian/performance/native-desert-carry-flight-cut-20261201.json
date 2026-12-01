@@ -228,6 +228,27 @@
     },
     "reproduce": "node --no-warnings --loader ./.cache/carry-flight-handoff/product/post-go-boundary.mjs --test --test-name-pattern=\"a Desert raid stops gated Carry16\" tests/native-terminal-worker-task-recovery.test.js"
   },
+  "desertMixedCropFlight": {
+    "revision": "cd370b2c4",
+    "baseline": "The gated Carry save retains plant-900098 alive at [-14, 15.5]. The ordinary selector chooses that plant in both views. The authority refuses to defer the Carry spawn because its predicate admits the center-only cohort. Once Game has changed the worker to fleeing, the next advance rejects with 'Native game execution still requires projection for this intention class'. Neither run prepares Stop25.",
+    "nativeSweep": [
+      {"entry": "south", "spawnTime": 14.9, "originalApproach": "approach-plant-900098-direct-0", "originalSegments": 63, "unsupportedSegments": 12, "alternateApproach": "approach-plant-900098-direct-4", "alternatePoint": [-12.3, 15.5], "alternateSegments": 52, "alternateUnsupportedSegments": 0},
+      {"entry": "north", "spawnTime": 15.35, "originalApproach": "approach-plant-900098-direct-0", "originalSegments": 21, "unsupportedSegments": 2, "alternateApproach": "approach-plant-900098-direct-1", "alternatePoint": [-12.306981549004902, 15.653910768272281], "alternateSegments": 14, "alternateUnsupportedSegments": 0}
+    ],
+    "overlap": {
+      "scope": "The selected animal paths and static sweeps come from the live-crop reproduction. The worker programs come from the companion center runs with both gates in the same initial states. These measurements locate the conditions for the next native mixed-route test. They do not grant GO.",
+      "minimumEncounterDistance": 2.2,
+      "south": {"stationaryBirthClearance": 25.00288777346998, "wholeCorridorClearance": 0, "animalToHomeEndpoint": 2.1999998092651367, "safeSuffixWhileWorkerPresent": false},
+      "north": {"stationaryBirthClearance": 10.95885030466244, "wholeCorridorClearance": 1.7932360717445168, "animalToHomeEndpoint": 16.76795021050856, "geometricSuffixBeginsAt": 16.120778216312143, "homeEndpointAt": 22.36966125697773}
+    },
+    "requiredWitness": "The animal can wait at its native birth pose while Home18 advances. Preserve the crop selected by Game and certify the replacement approach against the native resident sweep. Validate overlap on the actual native Home suffix, including gate holds. If the endpoint remains inside the encounter radius, require acknowledged Home19 before using that approach. Keep the same animal and attack reservation through the crop strike, subsequent target selection and retreat.",
+    "probe": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.mjs", "sha256": "5ea64a3ee2e542f92df0f2d0e8c6ad9c2277db0106c489ca460ac696c935200c"},
+    "receipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.tap", "sha256": "41c8c069bef9f1dff2ade15a0a577ba47f8c839434cd01daaeb4be3a34c0d57c"},
+    "homeProbe": {"file": ".cache/carry-flight-handoff/product/desert-crop-clearance.mjs", "sha256": "daa79d58c1ed2dbed4940d4d9c0702fd43bdce38c992b32320c168c8e87dc702"},
+    "homeReceipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-home.tap", "sha256": "040a8b348609faa7a0267be8511e6f03b12b81397a4c079fbde590c60080a031"},
+    "overlapProbe": {"file": ".cache/carry-flight-handoff/product/desert-crop-overlap.mjs", "sha256": "3311d4b90b6606abdee28651b89ac71418e217c4aa028e411ff365a50481e195"},
+    "overlapReceipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-overlap.json", "sha256": "282c92c7be056fa556a4902033f97ed856251fdf997ebd4ae43669c6dff96e67"}
+  },
   "acceptanceRemaining": "Cover mixed Desert crop targets independently of the center-only raid controls. The post-GO hardware receipt covers the northern approach; the moving state of both gates is tested with the deterministic device.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
