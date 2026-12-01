@@ -1,5 +1,5 @@
 {
-  "scope": "Desert 712 paid enclosure, public checkpoint with worker-21 Home and no active bodies. Actual NVIDIA device destruction after kind12 GO and before the prepared frame can submit.",
+  "scope": "Desert 712 paid enclosure, public checkpoint with worker-21 Home and no active bodies. Actual NVIDIA device destruction both with kind12 READY held and after GO before the prepared frame can submit.",
   "baseCommit": "2676c354db850b0448ece6a0dbadaf7f201c3af9",
   "save": {
     "elapsed": 274.79999999998427,
@@ -32,14 +32,40 @@
     "errors": [],
     "failedRequests": []
   },
+  "confirmedNvidiaBeforeGo": {
+    "baseCommit": "a0687223a",
+    "adapter": "NVIDIA Turing",
+    "terminalHold": 6,
+    "checkpointBase": 1,
+    "publicationAtTheCut": 4,
+    "abandonedTicket": 1,
+    "firstReplacementFrame": 1,
+    "firstReplacementClock": 274.79999999998427,
+    "firstReplacementWorld": null,
+    "firstReplacementBindings": [],
+    "newTicket": 2,
+    "firstMotorFrame": 3,
+    "firstMotorClock": 274.79999999998427,
+    "closedFrame": 4,
+    "closedClock": 275.20000188349104,
+    "acknowledgedCheckpoint": 66,
+    "acknowledgedCheckpointClock": 277.89999999998145,
+    "checkpointRegions": 36,
+    "replacementDrained": true,
+    "errors": [],
+    "failedRequests": []
+  },
   "evidence": {
     "nvidia": {"file": ".cache/unattended-gate-loss-physical.json", "sha256": "a26c5febbaa26bc061be67b6968f658ad6f010d2bbcac2584130cfce3a20c5ec"},
     "surfaceControl": {"file": ".cache/unattended-gate-loss-operands.failure.json", "sha256": "209ff0c3e3684a72d4d045214964844250a681fa8b2eb7bfd267d0ab65aaae43f"},
-    "recipe": {"file": ".cache/make-unattended-gate-loss-physical.mjs", "sha256": "54c5f825a266d81add4a8275977d63c9346afc4487eb52ea54899783de333786"}
+    "recipe": {"file": ".cache/make-unattended-gate-loss-physical.mjs", "sha256": "54c5f825a266d81add4a8275977d63c9346afc4487eb52ea54899783de333786"},
+    "nvidiaBeforeGo": {"file": ".cache/unattended-pending-gate-loss-physical.json", "sha256": "ea6d3f32deb2350a14f7a36def0c89bc0d530300e9e17d6cbde2297c3969e9bb"},
+    "recipeBeforeGo": {"file": ".cache/make-unattended-pending-gate-loss.mjs", "sha256": "b7e350ced623e6214867bbef63d83bac5a0a8c0cf64440594c90507866413c70"}
   },
   "regressions": {
     "focused": {"passed": 225, "failed": 0},
+    "includingBeforeGo": {"passed": 254, "failed": 0},
     "broaderControl": "Three gated Home18 tests also failed on 2676c354d. Their synchronous test helper tries to parse an async advance as a snapshot. The failure reproduces on the base in isolation."
   },
-  "open": "Terminal device loss before GO with no active bodies. The uninterrupted reload and first raid have a separate receipt."
+  "coverageLimit": "The earlier device loss is at a staged closing proposal with READY held. The uninterrupted reload and first raid have a separate receipt."
 }

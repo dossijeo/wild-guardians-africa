@@ -215,7 +215,7 @@ function submitRuinMotors(draw,motors,metadata,groups=[]){
  pass.end();device.queue.submit([encoder.finish()]);return draw.client.endFrame();
 }
 
-export async function readClientAssignment(source,{nativeWorkerLifecycle=!!source.pendingFlight}={}){
+export async function readClientAssignment(source,{nativeWorkerLifecycle=!!(source.pendingFlight||source.pendingGateMotion)}={}){
  const worker={postMessage(){},terminate(){}},session='endpoint-client';
  const client=createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session,nativeWorkerLifecycle,workerFactory:()=>worker});
  const receive=data=>worker.onmessage({data:{session,...data}});
@@ -224,7 +224,7 @@ export async function readClientAssignment(source,{nativeWorkerLifecycle=!!sourc
   const snapshot=client.submit({kind:'snapshot'}).result;
   receive({kind:'result',sequence:1});await snapshot;
   const attached=client.attachNativeIntentControl({postMessage(){},close(){}},{recoveryHold:source.holdId});
-  const authorityEpoch=source.pendingFlight?.home.authorityEpoch??(source.worldBoundary??source.resources.worldBoundary).authorityEpoch;
+  const authorityEpoch=source.pendingFlight?.home.authorityEpoch??(source.worldBoundary??source.pendingGateMotion?.proposal.worldBoundary??source.resources.worldBoundary).authorityEpoch;
   receive({kind:'nativeIntentControlAttached',authorityEpoch,sequence:1,
    recoveredWorkerRoute:{...source,publicationSequence:1}});
   return (await attached).recoveredWorkerRoute;

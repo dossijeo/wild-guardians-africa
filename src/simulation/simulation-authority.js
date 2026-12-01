@@ -13,6 +13,7 @@ import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
 import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {copyPendingGateMotion,matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
 import {sameNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
 import {nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
@@ -713,7 +714,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    finally{owner.controller.abort();gateMotionAdvance=null;}
   }
   function recoverableGateMotion(owner){
-   return !!(owner.previous||owner.unattended&&owner.acquired);
+   return owner.unattended?!!(owner.acquired||owner.pending):!!owner.previous;
+  }
+  function pendingGateMotionSource(owner){
+   const pending=owner?.pending,live=pending&&unattendedGateMotors();
+   return live&&!owner.acquired&&sameNativeWorldBoundary(pending.worldBoundary,planner.nativeWorldResourceBoundary())&&
+      pending.proposal.worldBoundary.effectiveTime===game.elapsed&&pending.proposal.gates.length===live.expected.size&&
+      pending.proposal.gates.every(gate=>gate.rows[1]===live.expected.get(gate.entityId))?pending:null;
   }
   async function commitClosingGateMotion(expected,motors,owner){
    const at=game.elapsed;
@@ -730,6 +737,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
             gate.rows.length!==4||gate.rows[3]!==motor.target||Math.abs(gate.endTime-motor.end)>1e-9:
             gate.rows.length!==2);
          }))throw Error('Native gate proposal differs from the closing motors');
+      if(owner.unattended)owner.pending=copyPendingGateMotion({version:1,worldBoundary:owner.previous,proposal:resources},owner.previous);
       // The admission signal reaches GO. The advance owns the submission wait.
       const packet=await nativeResourcePreparation.prepareNativeGateResources(resources,{signal,
        minSequence:sequence,confirmGateMotion:true});
@@ -755,9 +763,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        !terminal||!retired?.terminal||!retired.callbacksSettled||game.elapsed!==at||
        !sameNativeWorldBoundary(world,planner.nativeWorldResourceBoundary())||
        owner.acquired&&!planner.nativeRefugeClosingGateRecovery()||
+       owner.unattended&&!owner.acquired&&!pendingGateMotionSource(owner)||
        !nativeProduction.isQuiesced(owner.receipt))throw Error('Cold gate loss changed its held source');
     owner.retirement=retired;gateMotionLoss=owner;
-    return {gateMotionRecovery:{version:1,holdId:owner.lossHoldId,worldBoundary:world}};
+    return {gateMotionRecovery:{version:1,holdId:owner.lossHoldId,worldBoundary:world,
+      ...(owner.unattended&&!owner.acquired?{pendingAt:at}:{})}};
    }finally{
     if(owner.receipt&&!owner.retirement&&!closed)nativeProduction.resume(owner.receipt,{deferWake:true});
    }
@@ -2352,6 +2362,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const source=planner.nativeRefugeClosingGateRecovery();
       return source?{version:2,gateMotion:true,members:source.execution?[{kind:26,actorId:source.execution.actorId}]:[]}:null;
     }
+    if(gateMotionLoss?.unattended)return pendingGateMotionSource(gateMotionLoss)?{version:2,pendingGateMotion:true,members:[]}:null;
     if(nativeGuardianImpact||currentGuardianExit(game.raid?.animals[0]?.id)){
       const fall=guardianFallRecovery();
       return fall?{version:2,guardianFall:true,actorId:fall.actor,members:[]}:null;
@@ -2450,6 +2461,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return {kind,actorId:reference.actorId};
   }
   function recoveryGroup(route){
+    if(route.pendingGateMotion===true){
+      const source=pendingGateMotionSource(gateMotionLoss);
+      return source&&route.members?.length===0?{executions:[],pendingGateMotion:source}:null;
+    }
     if(route.gateMotion===true){
       const source=gateMotionLoss?.acquired&&planner.nativeRefugeClosingGateRecovery(),[member]=route.members;
       if(!source)return null;
@@ -2717,7 +2732,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!Number.isSafeInteger(holdId)||holdId<1||closed||nativeProduction?.status().phase!=='suspended'||
          route.encounter===true&&encounterDraftAdvance?.published?.holdId!==holdId||
          centerRuinAdvance?.published&&centerRuinAdvance.published.holdId!==holdId||
-         gateMotionLoss&&(gateMotionLoss.lossHoldId!==holdId||gateMotionLoss.receipt!==receipt||!!gateMotionLoss.acquired!==!!route.gateMotion)||
+         gateMotionLoss&&(gateMotionLoss.lossHoldId!==holdId||gateMotionLoss.receipt!==receipt||!!gateMotionLoss.acquired!==!!route.gateMotion||
+           (gateMotionLoss.unattended===true&&!gateMotionLoss.acquired)!==!!route.pendingGateMotion)||
          cropWaveSubmissionLoss?.retired&&(cropWaveSubmissionLoss.holdId!==holdId||cropWaveSubmissionLoss.publishedSequence===null)||
          await nativeProduction.quiesce()!==receipt)throw Error('Exact active native hold required');
       const terminal=await nativeResourcePreparation.settleForRecovery();
@@ -2741,6 +2757,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         ...(group.pendingRuin?{pendingRuin:group.pendingRuin}:{}),
         ...(group.pendingFlight?{pendingFlight:group.pendingFlight}:{}),...(group.pendingWorkers?{pendingWorkers:group.pendingWorkers}:{}),...(group.guardianFall?{guardianFall:group.guardianFall}:{}),
         ...(group.ruinMotors?{ruinMotors:group.ruinMotors}:{}),...(group.gateMotion?{gateMotion:group.gateMotion}:{}),...(group.cropWave?{cropWave:group.cropWave}:{}),
+        ...(group.pendingGateMotion?{pendingGateMotion:group.pendingGateMotion}:{}),
         ...(group.encounter?{encounter:group.encounter}:{}),...(idleCyclePhases.length?{idleCyclePhases}:{})};
       if(gateMotionLoss)gateMotionLoss.replacementProved=false;
       const attachment=await nativeIntentControl.attach(port,transportSession,
@@ -2780,6 +2797,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          !matchesRecoveredRuinMotorSamples(draw.ruinMotorSamples,live.ruinMotors,draw.elapsed)||
          !matchesRecoveredRuinMotorSamples(draw.gateMotorSamples,live.gateMotion,draw.elapsed)||
          live.gateMotion&&!sameNativeWorldBoundary(draw.worldBoundary,live.gateMotion.worldBoundary)||
+         live.pendingGateMotion&&(!sameNativeWorldBoundary(draw.worldBoundary,live.pendingGateMotion.worldBoundary)||
+           !matchesPendingGateDraw(draw.pendingGateMotion,pendingGateDrawSample(live.pendingGateMotion)))||
          route.encounter&&!sameRecoveredEncounter(draw.encounter,live.encounter)||
          route.guardianFall&&(!sameRecoveredGuardianFall(draw.guardianFall,live.guardianFall)||
            !sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary()))||
@@ -2804,7 +2823,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         centerRuinAdvance.replacementProved=true;
       }
       if(gateMotionLoss){
-        if(gateMotionLoss.lossHoldId!==holdId||gateMotionLoss.receipt!==receipt||!!gateMotionLoss.acquired!==!!live.gateMotion)
+        if(gateMotionLoss.lossHoldId!==holdId||gateMotionLoss.receipt!==receipt||!!gateMotionLoss.acquired!==!!live.gateMotion||
+           (gateMotionLoss.unattended===true&&!gateMotionLoss.acquired)!==!!live.pendingGateMotion)
           throw Error('Invalid replacement proof for the held gate motion');
         gateMotionLoss.replacementProved=true;
       }
@@ -3043,6 +3063,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        restoringRefugeMotors&&!game.pauses.length?runGateMotionAdvance(restoreRefugeClosingGates).then(finishGateMotion):
        closing?runGateMotionAdvance(owner=>{
         owner.unattended=true;
+        owner.previous=planner.nativeWorldResourceBoundary();
         return commitClosingGateMotion(closing.expected,closing.motors,owner);
        }).then(finishGateMotion):runSteps(0);}catch(error){finishCapture();throw error;}
      if(pending){

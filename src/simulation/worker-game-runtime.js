@@ -132,8 +132,10 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    }else if(cropWaveCut!==undefined||gateMotionCut!==undefined){
     const cut=cropWaveCut??gateMotionCut,boundary=copyNativeWorldBoundary(cut?.worldBoundary);
     const snapshot=cropWaveCut!==undefined&&item.cropRecoverySnapshot===true&&command.nativeCropLossHold===cut?.holdId;
+    const pending=gateMotionCut!==undefined&&cut.pendingAt!==undefined;
     if((!snapshot&&item.kind!=='steps')||cut?.version!==1||!Number.isSafeInteger(cut.holdId)||cut.holdId<1||
-       !boundary||boundary.effectiveTime!==result.elapsed||result.unchanged||
+       (pending?!Number.isFinite(cut.pendingAt)||cut.pendingAt<0||cut.pendingAt!==result.elapsed||boundary&&boundary.effectiveTime>cut.pendingAt:
+        !boundary||boundary.effectiveTime!==result.elapsed)||result.unchanged||
        (snapshot?cut.remainingSeconds!==0||result.stepsExecuted!==undefined:
         cut.remainingSeconds!==command.seconds||(command.steps===undefined?result.stepsExecuted!==undefined:result.stepsExecuted!==0))||
        acceptNativeRecoveryCut?.(cut,result.sequence)!==true)

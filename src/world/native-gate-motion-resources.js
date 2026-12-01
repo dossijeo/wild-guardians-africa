@@ -15,3 +15,24 @@ export function matchesNativeGateMotionSubmission(value,resources,sequence){
   value.elapsed===worldBoundary.effectiveTime&&Array.isArray(value.gateIds)&&value.gateIds.length===gates.length&&
   gates.every((gate,i)=>value.gateIds[i]===gate.gateId);
 }
+
+export function copyPendingGateMotion(value,world){
+ const predecessor=copyNativeWorldBoundary(value?.worldBoundary),proposal=copyNativeGateMotionResources(value?.proposal);
+ const prepared=proposal.worldBoundary;
+ if(value.version!==1||!sameNativeWorldBoundary(world,predecessor)||proposal.phase!=='proposal'||
+    predecessor&&(prepared.authorityEpoch!==predecessor.authorityEpoch||prepared.nativeSession!==predecessor.nativeSession||
+      prepared.ticket<=predecessor.ticket||prepared.effectiveTime<predecessor.effectiveTime)||
+    !proposal.gates.some(gate=>gate.endTime>prepared.effectiveTime)||proposal.gates.some(gate=>gate.rows.at(-1)!==0))
+  throw Error('Pending closing gates differ from their predecessor');
+ return {version:1,worldBoundary:predecessor,proposal};
+}
+
+export function pendingGateDrawSample(source){
+ return {preparedWorldBoundary:source.proposal.worldBoundary,gates:source.proposal.gates.map(gate=>({gateId:gate.gateId,opening:gate.rows[1]}))};
+}
+
+export function matchesPendingGateDraw(sample,expected){
+ return !!sample&&!!expected&&sameNativeWorldBoundary(sample.preparedWorldBoundary,expected.preparedWorldBoundary)&&
+  Array.isArray(sample.gates)&&sample.gates.length===expected.gates.length&&
+  sample.gates.every((gate,i)=>gate?.gateId===expected.gates[i].gateId&&gate.opening===expected.gates[i].opening);
+}

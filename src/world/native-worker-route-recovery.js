@@ -12,7 +12,7 @@ import {copyAnimalWaveWaiting,copyNativeAnimalCropAttestation,copyPendingAnimalC
 import {copyNativeRoutePresentation,NATIVE_ROUTE_PRESENTATION_FIELDS,NATIVE_ROUTE_PRESENTATION_WIDTH} from './native-route-presentation.js';
 import {copyNativeWorldBoundary,nativeWorldBoundaryCovers,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {centerSource,verifiesCenter} from './native-center-ruin-source.js';
-import {copyNativeGateMotionResources} from './native-gate-motion-resources.js';
+import {copyNativeGateMotionResources,copyPendingGateMotion} from './native-gate-motion-resources.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
 import {floorFloat32} from '../rendering/float32-time.js';
 import {LOCOMOTION} from '../simulation/locomotion-calibration.js';
@@ -622,6 +622,12 @@ export function matchesRecoveredCropWaveFinishedBodies(rows,expected){
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
+ if(value.pendingGateMotion!==undefined){
+   if(value.version!==2||!Array.isArray(value.members)||value.members.length||
+      Object.keys(value).some(key=>!['version','holdId','consumerToken','members','pendingGateMotion','publicationSequence','worldBoundary','terrainManifest'].includes(key)))
+     throw Error('Pending closing gates require their own stationary world');
+   return {members:[],pendingGateMotion:copyPendingGateMotion(value.pendingGateMotion,world)};
+ }
  if(value.repairedWall!==undefined&&['pendingWorkers','gateMotion','cropWave','guardianFall','pendingFlight','ruin','pendingRuin','encounter','refuge']
    .some(key=>value[key]!==undefined))throw Error('Acquired Repair recovery requires its civil cohort');
  if(value.pendingWorkers!==undefined){

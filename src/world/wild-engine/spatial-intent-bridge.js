@@ -894,7 +894,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const nativeStartedRoutes=activeActors.map(nativeTaskStartBinding).filter(Boolean);
     const nativeConsequences=activeActors.map(nativeTaskConsequenceBinding).filter(Boolean);
     if(recoveredWorkerRoute?.version===2){
-      const {members,refuge:arrival,ruin,pendingRuin,ruinMotors,gateMotion,encounter,ordinaryWorkers,pendingFlight,pendingWorkers,guardianFall,cropWave,repairedWall}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
+      const {members,refuge:arrival,ruin,pendingRuin,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,pendingFlight,pendingWorkers,guardianFall,cropWave,repairedWall}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
       if(cropWave){
         const live=nativeCropWaveRecoveryCut();
         if(!live||live.at!==cropWave.at||live.raidId!==cropWave.raidId||strolls.length||farmCount||homes.length||
@@ -928,6 +928,21 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         if(count!==members.length||strolls.length||farmCount||homes.length||!pendingWorkerRecoveryMatches(owningState,pendingWorkers)||
            member&&(routes.length!==1||!nativeWorkerRouteRecoveryProfile(member.kind).sameAttestation(routes[0],member.proof)))
           throw Error('Held worker requests changed before bootstrap');
+      }else if(pendingGateMotion){
+        const gates=owningState.structures.filter(s=>s.gate&&s.status!=='ruined');
+        const {proposal}=pendingGateMotion,at=proposal.worldBoundary.effectiveTime;
+        if(!nativeWorkerLifecycle||count||strolls.length||farmCount||homes.length||owningState.raid||
+           at!==owningState.elapsed||proposal.worldBoundary.authorityEpoch!==epoch()||proposal.worldBoundary.nativeSession!==wasm.nav_intent_session()||
+           !owningState.workers.every(worker=>nativeWorkerHomeInactive(worker.id))||gates.length!==proposal.gates.length||
+           !proposal.gates.every(gate=>{
+             const owner=gates.find(row=>row.id===gate.entityId),pose=nativeGateMechanism(gate.entityId);
+             if(owner?.status!=='intact'||!pose||pose.sampledAt!==at||pose.opening!==owner.gateOpen||pose.opening!==gate.rows[1]||
+                !['mechanism','modelId','openingDirection','openingDegrees'].every(key=>pose[key]===gate[key])||
+                !['rootMatrix','positions','leafFlags'].every(key=>pose[key].length===gate[key].length&&pose[key].every((v,i)=>v===gate[key][i]))||
+                wasm.nav_gate_state(gate.gateId)!==1)return false;
+             const motion=new Float64Array(wasm.memory.buffer,wasm.nav_gate_result_ptr(),14);
+             return motion[2]===pose.opening&&motion[4]<=at;
+           }))throw Error('Pending gate preparation changed before bootstrap');
       }else if(gateMotion&&members.length===0){
         const source=nativeRefugeClosingGateRecovery();
         if(count||strolls.length||farmCount||homes.length||!source||source.execution||
