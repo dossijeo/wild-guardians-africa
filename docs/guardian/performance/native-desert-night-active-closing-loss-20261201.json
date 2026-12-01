@@ -48,7 +48,46 @@
       "publicationFloor": 51,
       "heldClock": 275.25000000001063,
       "replacementFrames": [1, 1],
-      "outcome": "Both replacements submitted Route26 and the closing motor. Hosted rejected both attachments before publishing a visible replacement and kept the clock blocked."
+      "outcome": "Both replacements submitted Route26 and the closing motor. The harness entered a worker-only picking hook before activation and tried to locate the animal in the workers array. The resulting TypeError interrupted the handoff."
+    },
+    "activationWithCivilProbeRemoved": {
+      "holdId": 23,
+      "publicationFloor": 58,
+      "lastIntentEventTime": 275.35000000001054,
+      "heldClock": 275.4000000000105,
+      "firstReplacementFrame": 1,
+      "routeTicket": 2,
+      "gateTicket": 3,
+      "bodyId": 1,
+      "submittedRouteAge": 0.3499999940395355,
+      "submittedMotorTime": 275.39999999405035,
+      "activatedPublication": 111,
+      "lastObservedGameTime": 278.8000000000074,
+      "outcome": "Hosted activated the replacement and advanced. The harness ended this run early when it compared the last intent event time with the held causal clock."
+    },
+    "qualified": {
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "firstPairedFrame": 39,
+      "holdId": 23,
+      "publicationFloor": 46,
+      "lastIntentEventTime": 275.25000000001063,
+      "heldClock": 275.35000000001054,
+      "firstReplacementFrame": 1,
+      "routeTicket": 2,
+      "gateTicket": 3,
+      "bodyId": 1,
+      "submittedRouteAge": 0.29999998211860657,
+      "submittedMotorTime": 275.3499999821294,
+      "activatedPublication": 104,
+      "hits": [{"attackId": "attack-39", "clock": 318.6999999999711}, {"attackId": "attack-43", "clock": 325.59999999996484}],
+      "centerHp": 560,
+      "ledgerUnchanged": true,
+      "finalGateOpening": 0,
+      "raidEndedAt": 348.8699999999437,
+      "animalAbsenceFrame": 482,
+      "replacementDrainedAfterAbsence": true,
+      "pageErrors": 0,
+      "consoleDiagnostics": ["Two favicon 404s", "Expected explicit device destruction"]
     }
   },
   "evidence": {
@@ -56,6 +95,10 @@
     "closing-loss-live-verify.log": "237f2399a733a285f29aacae20de66de24c6569ca9ba4c9b36d0d7b441d07792",
     "closing-loss-reload-verify.log": "f287670c68a77df89fd53a1b7045bc65c05e40c5816158ec867dd54b73b01614",
     "native-desert-night-active-closing-loss-20261201-extended.json": "958bf1e88886d3d588e77b74cc3bf1ffb666e7991f5099e9abf8a05bcf795cd0",
-    "native-desert-night-active-closing-loss-resumed-20261201-extended.json": "d96bffdfe19d862aee81b58252e62d52b5be5be7c00d7244224699d0686b7f35"
+    "native-desert-night-active-closing-loss-resumed-20261201-extended.json": "d96bffdfe19d862aee81b58252e62d52b5be5be7c00d7244224699d0686b7f35",
+    "native-desert-night-active-closing-loss-direct-error-20261201-extended.json": "fcf73de7692c509f28abff4907f034bf4282c9f11706ab3ae7be67e378aa4dbe",
+    "native-desert-night-active-closing-loss-no-civil-probe-20261201-extended.json": "29d7052892bd4942e9013c4a50461d03571a5bbb408dd94c8730415c903ef390",
+    "native-desert-night-active-closing-loss-qualified-20261201-extended.json": "54b21bef69f7a671a94a644fd46a876a6d9e0ce81f1035d80a3095c8d8c3c7d4",
+    "desert-night-closing-loss-nvidia.mjs": "b24a161be233ec196b7cf3d02816214bce59c99d9d97f9e20be3206b200b19f2"
   }
 }
