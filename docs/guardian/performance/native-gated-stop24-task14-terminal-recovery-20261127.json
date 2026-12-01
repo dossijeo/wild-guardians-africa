@@ -275,5 +275,46 @@
       "harvest-consequence-geometry.log": "839c4e7ba85b67e3ef883624446de635bde0a27b87e97719f6f533a0961e36ad"
     }
   },
-  "limits": "The first two hardware captures covered one gate with a held request and two gates with Task14 blocked before READY. The later two-gate fixture reached graphical readiness, replaced Draw and reacquired Task14. It remains blocked at the subsequent Carry16 admission. Deterministic Host tests cover held READY with two gates, a missing motor on the final fence, and partial-opening and settled gates."
+  "deliveryThroughServiceAccess": {
+    "revision": "2200de380c022daed7e62eec5a7d10d691d8ece6",
+    "policy": "The nearest authored delivery point has priority. The service access of the same center is tried only when the native route lacks its end connector and a certified gate mechanism physically obstructs that point. The alternative must pass the complete native route and graphics admission. An acquired destination is preserved on restoration.",
+    "baseline": "The same two-gate test with the four source modules from 7d0f95d08 leaves the completed harvest in Action15 and never prepares Carry16.",
+    "regression": {"passed": 112, "failed": 0, "todo": 2, "focusedFinalPassed": 3},
+    "deterministic": "With READY held, the crop, crate list and ledger stay unchanged. Live and restored Carry16 settle once at the same authored service point. A forged coordinate is rejected. Loose crate pickup retains its own original source for either accepted center access.",
+    "device": {"vendor": "nvidia", "architecture": "turing"},
+    "live": {
+      "gateOpeningsAtStop": [{"id": 1000000, "opening": 1}, {"id": 1000001, "opening": 0}],
+      "stopTicket": 4,
+      "cancelledTaskTicket": 5,
+      "replacementFirstFrame": 1,
+      "replacementClock": 14.6999999999999,
+      "picked": "worker-900011",
+      "task": {"ticket": 7, "frame": 5, "age": 0, "body": 1},
+      "carry": {"ticket": 11, "clock": 29.10000000000006, "age": 0, "body": 1, "destination": {"x": -14, "z": 3.2}},
+      "delivery": {"event": "event-29214", "crate": "crate-1000004", "at": 33.950000000000266, "credits": 1, "delta": 14, "balance": 177},
+      "idleFrame": 117,
+      "drained": true,
+      "pageErrors": 0
+    },
+    "cold": {
+      "checkpoint": 21.249999999999787,
+      "firstCarry": {"ticket": 2, "frame": 19, "age": 0, "destination": {"x": -14, "z": 3.2}},
+      "retainedPose": {"x": -10.85920023315415, "z": 5.105599992980949, "yaw": -2.214298198527925, "carryPhase": 9.949999999999974},
+      "delivery": {"event": "event-29212", "crate": "crate-1000004", "at": 25.949999999999854, "credits": 1, "delta": 14, "balance": 177},
+      "idleFrame": 52,
+      "drained": true,
+      "pageErrors": 0
+    },
+    "evidence": {
+      "native-desert-stop24-two-gates-service-delivery-20261201-extended.json": "f185664d789277d92c3780bac8531392790b245c884b9e62c1130e786076b3f6",
+      "native-desert-gated-service-carry-reload-20261201-extended.json": "0d4c67f28789c78e3cab1d485fd8a0263b6b20a74c44efcda28d35ba3f792239",
+      "desert-stop24-two-ready-nvidia.mjs": "38a37558bbda0b8cc6800c2dfb0157cb082d9e2507f33ebe15732a877de512b4",
+      "desert-service-carry-reload-nvidia.mjs": "acca41addf691654980adc0edb79c1506580e0e6ff40a0d358c4985b8dc83528",
+      "service-carry-midroute.save.json": "f48e5d24ee44382fd4bfcf8898c96faaa493c4cea2c594a07eabf1a1291b66c2",
+      "service-delivery-baseline.tap": "32c86831ce8a8381249bcdf39efa1b9fda207cf59a0366dcfe50e1dc25506262",
+      "service-delivery-regression.tap": "e77504f24007b2f5b0ec9c5e11db6d16672ac163394e98510916aa9ee6d6160c",
+      "service-delivery-final-focus.tap": "409c0f7aa201236e16fff41795c2f35e4a8a62590965cca466b1714adb07c081"
+    }
+  },
+  "limits": "The original hardware captures cover one gate with a held request and two gates with Task14 blocked before READY. The later runs qualify one specific two-gate Desert layout through delivery, live replacement and cold reload. They do not qualify the remaining gate and traffic combinations."
 }
