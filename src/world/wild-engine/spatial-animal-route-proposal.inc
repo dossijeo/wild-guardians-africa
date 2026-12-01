@@ -824,7 +824,7 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
 // The spawn must be clear even if the acquired worker finishes its entire
 // corridor before the prepared stop arrives. A pending body remains a point.
 static int flightCropOriginClear(double session,double worker,double sequence,double x,double z,double radius,int bodies,int biome=0){
- const auto& s=state();
+ auto& s=state();
  const bool separated=separatedCenterFlightBiome(biome);
  if(session!=double(s.session)||!integer(worker)||!integer(sequence)||!std::isfinite(x)||!std::isfinite(z)||
     !flightAnimalRadius(biome,radius)||spatial_world_biome()!=biome||spatial_body_count()!=bodies)return -2;

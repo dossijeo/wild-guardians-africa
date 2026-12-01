@@ -549,23 +549,26 @@ static const NativeHomeResourceRequest* currentHomeFlightSource(double actor,dou
  return request&&double(request->sequence)==sequence&&double(request->raidSpawnSequence)==event&&
    nativeHomeRequestBodyCurrent(s,found->second)?request.get():nullptr;
 }
-// Freeze the body at the executed pose while the next Home is prepared. An
-// occupied crossing is safe at this cut only under its own settled open leaf.
-static bool desertHomeFlightGateCut(const IntentState& s,const RouteSlot& route,uint32_t slot){
- if(spatial_world_biome()!=1||!gateRouteBindingsCoherent(s,route,slot)||
-    !gateCrossingReleaseRetainsMotors(s,route))return false;
+// Freeze the body at the executed pose while the next Home is prepared. This
+// proves the existing motor against the stationary body before releasing the
+// crossing reservation. Releasing it must preserve that exact motor program.
+static bool desertHomeFlightGateCut(IntentState& s,const RouteSlot& route,uint32_t slot){
+ if(spatial_world_biome()!=1||!gateRouteBindingsCoherent(s,route,slot))return false;
  SpatialBodyView body;if(!spatialReadBody(route.reservationBody,body))return false;
  const auto& pose=route.executionPose;const double at=s.effectiveTime;
  for(const auto& [id,gate]:s.gates){
-  if(!gate.mesh||gate.status!=0||gateMotionPending(gate,at)||gateOpening(gate,at)!=gate.target)return false;
+  if(!gate.mesh||gate.status!=0)return false;
+  const bool moving=gateMotionPending(gate,at)||gateOpening(gate,at)!=gate.target;
   const auto lease=gate.crossings.find(route.actor);
-  if(clearOfGateEnvelope(gate,pose[0],pose[1],route.radius)&&
+  if(!moving&&clearOfGateEnvelope(gate,pose[0],pose[1],route.radius)&&
      (lease==gate.crossings.end()||lease->second.until<=at))continue;
   int mask;
   if(gate.target!=1||lease==gate.crossings.end()||
      std::find(route.gateReservations.begin(),route.gateReservations.end(),id)==route.gateReservations.end()||
-     at<lease->second.from||at>lease->second.until||
+     (!moving&&at<lease->second.from)||at>lease->second.until||
      !gateStaticProofCurrent(s)||gateMechanismSegment(gate,body,pose[0],pose[1],pose[0],pose[1],mask)!=1)return false;
+  if(moving&&!gateSweepPair(s,gate,{nullptr,pose[0],pose[1]},route.radius,at,
+       std::max(at,gateMotionEnd(gate))).clear)return false;
  }
  return true;
 }
@@ -603,7 +606,7 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_request(double actor,double sess
  request->walkPhase=pose[10];request->carryPhase=pose[11];request->runRemaining=pose[14];
  request->raidSpawnSequence=uint64_t(event);request->homeFlightSourceSequence=uint64_t(assignment);
  request->homeFlightSourceGeneration=uint32_t(generation);
- releaseIntent(s,intent.actor,PlanningState::AwaitingResources,false);
+ releaseIntent(s,intent.actor,PlanningState::AwaitingResources,false,desert);
  intent.homeRequest=std::move(request);intent.homeRequest->sequence=s.intentSequence+1;
  emitIntentChange(s,intent);s.entityRevision++;return 1;
 }

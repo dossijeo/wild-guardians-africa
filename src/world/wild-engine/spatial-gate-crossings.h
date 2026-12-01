@@ -176,13 +176,13 @@ bool gateCrossingReleaseRetainsMotors(const IntentState& s,const RouteSlot& rout
   }
   return true;
 }
-void releaseGateCrossings(IntentState& s,const RouteSlot& route){
+void releaseGateCrossings(IntentState& s,const RouteSlot& route,bool keepGateMotor){
   if(route.gateReservations.empty())return;
   cancelGateMotionProposal(s);
   for(uint64_t id:route.gateReservations){const auto found=s.gates.find(id);if(found==s.gates.end())continue;
     auto& gate=found->second;const auto lease=gate.crossings.find(route.actor);
     if(lease==gate.crossings.end()||lease->second.generation!=route.generation)continue;
-    const bool freeze=gateCrossingReleaseStopsOthers(gate,route,s.effectiveTime);
+    const bool freeze=!keepGateMotor&&gateCrossingReleaseStopsOthers(gate,route,s.effectiveTime);
     gate.crossings.erase(lease);
     const double current=gateOpening(gate,s.effectiveTime);
     // A stopped body must not inherit the motor proof for its former moving

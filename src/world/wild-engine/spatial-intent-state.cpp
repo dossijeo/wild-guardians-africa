@@ -1290,8 +1290,8 @@ uint64_t emitIntentChange(IntentState& s,ActiveIntent& intent){
   drainStoppedReservations(s);
   return transitionSequence;
 }
-void releaseGateCrossings(IntentState&,const RouteSlot&);
-void releaseRoute(IntentState& s,ActiveIntent& intent){
+void releaseGateCrossings(IntentState&,const RouteSlot&,bool keepGateMotor=false);
+void releaseRoute(IntentState& s,ActiveIntent& intent,bool keepGateMotor=false){
   intent.animalStrike.reset();intent.restoredAnimalStrike.reset();intent.animalRouteRequest.reset();intent.stoppedShieldCrop.reset();
   intent.pendingTaskCancellation.reset();
   intent.actionRequest.reset();
@@ -1309,7 +1309,7 @@ void releaseRoute(IntentState& s,ActiveIntent& intent){
     RouteSlot& route=s.routeSlots[intent.slot];
     if(route.active&&route.generation==intent.generation){
       if(!route.suspended&&!route.pendingResources){intent.revokedSlot=intent.slot;intent.revokedGeneration=intent.generation;}
-      releaseGateCrossings(s,route);
+      releaseGateCrossings(s,route,keepGateMotor);
       if(route.reserved){
         s.residencyPinRevision++;
         if(s.executionEnabled&&!s.resettingBodies&&!s.removingBodies.count(route.reservationBody))
@@ -1358,7 +1358,7 @@ void stopRouteForEvent(IntentState& s,ActiveIntent& intent){
   if(suspendRoute(s,intent))return;
   releaseRoute(s,intent);intent.state=PlanningState::NeedsPlan;
 }
-void releaseIntent(IntentState& s,uint64_t actor,PlanningState next,bool notify=true){
+void releaseIntent(IntentState& s,uint64_t actor,PlanningState next,bool notify=true,bool keepGateMotor=false){
   const auto found=s.activeIntents.find(actor);
   if(found==s.activeIntents.end())return;
   ActiveIntent& intent=found->second;
@@ -1374,7 +1374,7 @@ void releaseIntent(IntentState& s,uint64_t actor,PlanningState next,bool notify=
     }
   }
   intent.blockedCropGroups.clear();
-  releaseRoute(s,intent);intent.restoredWaitingTaskMotion.reset();intent.state=next;
+  releaseRoute(s,intent,keepGateMotor);intent.restoredWaitingTaskMotion.reset();intent.state=next;
   if(notify)emitIntentChange(s,intent);
   intent.task=0;intent.target=0;if(notify)s.invalidations++;
 }

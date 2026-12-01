@@ -10,11 +10,12 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 
 const gateOf=state=>state.structures.find(s=>s.id==='structure-7');
 
-function nightFixture(){
+function nightFixture({closedGate=false}={}){
  const fixture=gunzipSync(readFileSync(new URL('./fixtures/desierto712-enclosure-before-home.json.gz',import.meta.url))).toString();
  const state=deserialize(fixture);
  state.time=299.80;
  state.workers[0].profile='olderFemale';
+ if(closedGate)gateOf(state).gateOpen=0;
  planNight(state);
  state.nightPlan.at=323;
  return state;
@@ -30,6 +31,20 @@ async function saveCheckpoint(world,slotId){
  const disk=prepareWorkerCheckpoint(snapshot,{slotId,policy:{nativeAuthority:true},savedAt:0});
  assert.equal(disk.saved,true,disk.reason);
  return disk.state;
+}
+
+async function saveCivilHome(initial){
+ const civil=await open(serialize(initial));
+ try{
+  await untilProduction(civil,()=>civil.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
+  for(let turn=0;turn<40;turn++){
+   await civil.present();
+   const next=await civil.command({kind:'advance',seconds:.05,steps:1,nightFastForward:true});
+   const state=JSON.parse(next.snapshot);
+   if(state.time>300&&state.workers[0].nativeRouteAdmission==='native-home')return await saveCheckpoint(civil,state.slotId);
+  }
+  assert.fail('the civil Home must acquire before making a checkpoint');
+ }finally{await civil.close();}
 }
 
 async function playNight(world,observe){
@@ -120,22 +135,7 @@ test('a Desert night raid reissues Home from its completed gate crossing and res
 });
 
 test('a Desert night raid reissues the occupied open gate crossing from the same Home body',{timeout:90000},async()=>{
- const initial=nightFixture();
- const civil=await open(serialize(initial));
- let checkpoint;
- try{
-  await untilProduction(civil,()=>civil.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
-  for(let turn=0;turn<40;turn++){
-   await civil.present();
-   const next=await civil.command({kind:'advance',seconds:.05,steps:1,nightFastForward:true});
-   const state=JSON.parse(next.snapshot);
-   if(state.time>300&&state.workers[0].nativeRouteAdmission==='native-home'){
-    checkpoint=await saveCheckpoint(civil,state.slotId);
-    break;
-   }
-  }
- }finally{await civil.close();}
- assert(checkpoint,'the civil Home must acquire before making a checkpoint');
+ const checkpoint=await saveCivilHome(nightFixture());
  // Put the planned spawn at the exact elapsed time when the body crosses the aperture.
  checkpoint.time=checkpoint.nightPlan.at-(255.80-checkpoint.elapsed);
 
@@ -183,4 +183,42 @@ test('a Desert night raid reissues the occupied open gate crossing from the same
   assert.equal(shared.home.nativeHome.worldBoundary.authorityEpoch,shared.animal.nativeAnimalCrop.worldBoundary.authorityEpoch);
   assert.equal(events.filter(event=>event.type==='RaidSpawned').length,0);
  }finally{await restored.close();}
+});
+
+test('a Desert night raid keeps the civil opening motor while Home18 waits for READY',{timeout:90000},async()=>{
+ const checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
+ checkpoint.time=checkpoint.nightPlan.at-(252.02-checkpoint.elapsed);
+ let held,heldAt,released=false,first;
+ const opened=[];
+ const world=await open(serialize(checkpoint),{onReady(record){
+  if(record.kind==='home-route'&&record.resources.nativeHome.sourceRequest.raidSpawnSequence&&!held)
+   return new Promise(release=>{held={record,release};});
+ }});
+ try{
+  const {events,shared}=await playNight(world,({current})=>{
+   const worker=current.workers[0];
+   if(!current.raid||worker.nativeRouteAdmission!=='pending-raid-flight-resources')return;
+   const opening=gateOf(current).gateOpen;
+   if(!first){
+    assert(opening>0&&opening<1,'the live motor must be opening at the handoff');
+    first={elapsed:current.elapsed,opening,x:worker.x,z:worker.z,phase:worker.walkPhase};
+   }
+   assert(Math.abs(opening-Math.min(1,first.opening+(current.elapsed-first.elapsed)/.6))<1e-8);
+   assert.deepEqual([worker.x,worker.z,worker.walkPhase],[first.x,first.z,first.phase]);
+   opened.push(opening);
+   if(held&&!released){
+    heldAt??=current.elapsed;
+    assert.equal(held.record.committed,false);
+    if(current.elapsed-heldAt>.65){released=true;held.release();}
+   }
+  });
+  assert(released&&opened.includes(1));
+  assert(held.record.aborted,'the prepared moving-gate rows must expire when their motor interval changes');
+  const normal=world.records.find(row=>row.kind==='home-route'&&row.committed).resources;
+  const successor=world.records.findLast(row=>row.kind==='home-route'&&row.committed).resources;
+  const spawn=events.find(event=>event.type==='RaidSpawned'),source=shared.home.nativeHome.sourceRequest;
+  assert.equal(source.bodyId,normal.nativeHome.bodyId);
+  assert.equal(source.requestedAt,spawn.simulationTime);
+  assert.deepEqual(successor.gates.map(row=>row.gateId),[7]);
+ }finally{held?.release();await world.close();}
 });

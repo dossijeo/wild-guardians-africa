@@ -923,7 +923,11 @@ En el corte directo a `255,55`, el cuerpo 1 está en `(97,127; −5,072)` y la r
 
 NVIDIA Turing cargó el Home civil por `Continuar`. El portón y el cuerpo 1 aparecieron juntos a ×5 en el envío 29. Tras `RaidSpawned` dentro del vano, Home18 obtuvo otra asignación y conservó el cuerpo 1 y el portón 7. El envío 44 incluyó el nuevo Home, la hoja y Route26 del cuerpo 2 a edad cero, durante la incursión a ×1. Home19 confirmó el refugio, los dos golpes dejaron el centro en 560 HP y el envío 452 confirmó la ausencia a ×5. Ambos cultivos y las 230 monedas se conservaron. Draw drenó. [Recibo físico](performance/native-desert-occupied-night-gate-20261201.json).
 
-El control con la hoja en movimiento usa el mismo portón al 13,86 % de apertura. Ambas comprobaciones directas devuelven `-2` y conservan la pose, el motor y la reserva previa. El recorrido de Game con ese corte reproduce el rechazo del siguiente paso. El relevo con el motor en marcha sigue abierto.
+#### Nacimiento de la incursión durante la apertura
+
+El material de prueba de Desierto 712 conserva el recinto y restaura Home civil con la hoja inicialmente cerrada. Al nacer la incursión a `251,75`, la hoja está al 13,86 % de apertura. La preimagen rechazaba el siguiente paso de Game al perder el dueño de la huida. El relevo actual comprueba en WASM la pose ejecutada y barre el resto de la trayectoria de la hoja contra el disco inmóvil del trabajador. Con esa prueba conserva el programa del motor anterior al retirar la ruta. Home18 emite la petición con el cuerpo, la pose, las fases y el evento de nacimiento originales.
+
+El control de CPU retiene READY durante más de `0,65 s` lógicos. La hoja sigue la misma curva hasta apertura 1 y el trabajador permanece en la pose de origen. Cuando la preparación inicial deja de corresponder a la fase del motor, se descarta y se adquiere una preparación nueva con la reserva del mismo portón. El control completa Home19, dos golpes contra el centro y la salida del animal. [Prueba de integración](../../tests/native-desert-gated-night-flight.test.js).
 
 #### Primera noche con cuatro muros sólidos y un portón
 
