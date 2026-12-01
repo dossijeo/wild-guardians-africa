@@ -171,9 +171,29 @@ async function fullFixture(options={}){
  try{
   await loadWorker('host',host);
   runtime=createWorkerHostedRuntime({world:{createConfirmedReceiver:()=>receiver},session:'s',clientOptions:{snapshot,nativeWorkerLifecycle:options.nativeWorkerLifecycle===true,nativeAuthorityCheckpoints:options.nativeAuthorityCheckpoints===true,nativeBootstrap:options.nativeBootstrap??null,chunkKeys:options.chunkKeys??Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`)},runtimeOptions:{startupSuspended:true},workerFactory:()=>hostWorker});
-  await runtime.start();return {runtime,native,source,host,sourceWorker,hostWorker,state,created:base.created,close};
+  if(options.prepareOnly)await runtime.prepare();else await runtime.start();
+  return {runtime,native,source,host,sourceWorker,hostWorker,state,created:base.created,close};
  }catch(error){await close();throw error;}
 }
+
+for(const prepareOnly of [true,false])test(`Hosted reports terminal authority loss without a command (${prepareOnly?'prepared':'clock suspended'})`,async()=>{
+ const f=await fullFixture({prepareOnly});
+ try{
+  const before=f.sourceWorker.sent.filter(({data})=>data.kind==='command').length;
+  const confirmed=f.runtime.status().confirmedSequence;
+  assert.equal(f.runtime.status().running,!prepareOnly);
+  f.sourceWorker.onerror({message:'Lost parked simulation authority'});
+  f.sourceWorker.onmessageerror();
+  await flush();
+  assert.match(f.runtime.status().fault??'',/Lost parked simulation authority/);
+  assert.equal(f.runtime.status().running,false);
+  assert.equal(f.runtime.status().confirmedSequence,confirmed);
+  assert.equal(f.sourceWorker.sent.filter(({data})=>data.kind==='command').length,before);
+  assert.equal(f.host.messages.filter(({kind})=>kind==='failure').length,1);
+  assert.equal(f.hostWorker.terminated,true);
+  await assert.rejects(prepareOnly?f.runtime.start():f.runtime.submit({kind:'snapshot'}));
+ }finally{await f.close();}
+});
 
 test('ordinary startup resource wiring admits the real native actor through the existing host and source',async()=>{
  const f=await fullFixture();let attached=false;const graphicsPort={};
