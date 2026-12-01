@@ -49,9 +49,9 @@ function mixedState(gated){
  }finally{fixture.close();}
 }
 
-for(const loseColdDraw of [false,true])test(loseColdDraw?
- 'cold Draw loss before Home18 GO preserves the saved opening gate':
- 'a public raid flight checkpoint preserves a Home18 crossing while its gate is opening',{timeout:90000},async t=>{
+for(const loss of ['none','home','animal'])test(loss==='none'?
+ 'a public raid flight checkpoint preserves a Home18 crossing while its gate is opening':
+ `cold Draw loss before ${loss==='home'?'Home18':'Route26'} GO preserves the saved opening gate`,{timeout:90000},async t=>{
  const initial=mixedState(true),receipts=new Map();
  initial.workers[0].z=6;
  initial.dayPlan.at=initial.time+.2;
@@ -90,12 +90,18 @@ for(const loseColdDraw of [false,true])test(loseColdDraw?
  tampered.workerNativeAuthorityCheckpoint.raidFlight.homeOpening.motors[0].end+=.05;
  assert.throws(()=>savedNativeAuthorityOptions(serialize(tampered)),/Invalid saved Home gate opening/);
  const options=savedNativeAuthorityOptions(serialize(saved));
- let held,release,replacement;
+ let held,heldAnimal,homeBinding,release,replacement;
  const ready=new Promise(resolve=>release=resolve);
- const cold=await nativeProductionAuthority(saved,{...options,onReady(record,{signal}){
+ const cold=await nativeProductionAuthority(saved,{...options,onCommit(_record,receipt){
+  if(receipt.nativeHomeRouteBinding)homeBinding=receipt.nativeHomeRouteBinding;
+ },onReady(record,{signal}){
   if(record.kind==='home-route'&&!held){
    held=record;
-   if(!loseColdDraw)return ready;
+   if(loss!=='home')return ready;
+   return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Preparation cancelled','AbortError')),{once:true}));
+  }
+  if(loss==='animal'&&record.kind==='animal-crop-route'&&!heldAnimal){
+   heldAnimal=record;
    return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Preparation cancelled','AbortError')),{once:true}));
   }
  }});
@@ -112,8 +118,23 @@ for(const loseColdDraw of [false,true])test(loseColdDraw?
   assert.equal(rows[1],open(saved));
   assert(Math.abs(rows[2]-motor.end)<1e-9,JSON.stringify({rows,motor,at:saved.elapsed}));
   assert.equal(rows[3],1);
-  const old=held;
-  if(loseColdDraw){
+  let cut=saved.elapsed;
+  if(loss==='animal'){
+   release();
+   await untilProduction(cold,()=>heldAnimal?.packet);
+   assert(held.committed);
+   await held.packet.presented;
+   const before=cold.snapshot();
+   const attempt=await cold.command({kind:'advance',seconds:.05,nightFastForward:false,steps:2});
+   assert.equal(attempt.stepsExecuted,2);
+   const after=JSON.parse(attempt.snapshot);
+   cut=after.elapsed;
+   assert(Math.abs(cut-saved.elapsed-.1)<1e-9);
+   assert(Math.abs(open(after)-(open(saved)+(cut-saved.elapsed)/.6))<1e-9);
+   assert.deepEqual(after.raid.animals,before.raid.animals);
+  }
+  if(loss!=='none'){
+   const old=loss==='home'?held:heldAnimal;
    cold.gpu.device.destroy();cold.retireResourceEndpoint();
    const hold=await cold.authority.quiesceNativeIntentProduction({forLostDraw:true});
    const retired=await cold.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
@@ -121,30 +142,55 @@ for(const loseColdDraw of [false,true])test(loseColdDraw?
    await assert.rejects(old.packet.presented);
    assert(!old.committed);
    const route=await cold.authority.terminalWorkerRoute();
-   assert.deepEqual(route,{version:2,pendingFlight:true,members:[]});
+   assert.deepEqual(route,loss==='home'?{version:2,pendingFlight:true,members:[]}:{kind:18,actorId:marker.actorId});
    const [authorityPort,drawPort]=pair();
    replacement=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1,nativeAnimalCropVersion:1,
     nativeFarmArrivalVersion:1,nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,nativeIdleStrollVersion:1}},
     {intentControl:{port:drawPort,session:'production-control',recoveryHold:30},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
    const {recoveredWorkerRoute:source}=await cold.authority.attachHeldWorkerRoute(authorityPort,'production-control',30,hold,route);
-   assert.equal(source.pendingFlight.at,saved.elapsed);
-   const clock={version:1,epoch:0,elapsed:saved.elapsed,safeUntil:saved.elapsed,anchorAbsoluteMs:0,paused:true,segments:[]};
-   const submit=replacement.frame(0,{clock,nativeWorldBoundary:null,recoveredPendingFlight:source.pendingFlight});
+   const clock={version:1,epoch:0,elapsed:cut,safeUntil:cut,anchorAbsoluteMs:0,paused:true,segments:[]};
+   let submit;
+   if(loss==='home'){
+    assert.equal(source.pendingFlight.at,saved.elapsed);
+    submit=replacement.frame(0,{clock,nativeWorldBoundary:null,recoveredPendingFlight:source.pendingFlight});
+   }else{
+    const ref=source.execution.binding.reference,epoch=ref.worldBoundary.effectiveTime;
+    assert.deepEqual(source.execution.binding,homeBinding);
+    assert.equal(source.execution.executedThrough,cut);
+    assert.deepEqual(Array.from(source.resources.presentation.gates[0].rows),rows);
+    replacement.client.registerClockBinding(replacement.buffer,{byteOffset:0,semantic:'relative',epoch,
+     resourceEnd:nativeClockResourceEnd(epoch,ref.endTime),nativeHome:ref});
+    const gateBuffer=replacement.client.device.createBuffer({size:16,usage:72});
+    const gateGroup=replacement.client.device.createBindGroup({entries:[{binding:0,resource:{buffer:gateBuffer}}]});
+    replacement.client.registerClockBinding(gateBuffer,{byteOffset:0,semantic:'relative',epoch,
+     resourceEnd:nativeClockResourceEnd(epoch,ref.endTime),nativeGate:{gateId:motor.gateId,worldBoundary:ref.worldBoundary}});
+    held.homeGroup=replacement.group;held.gateGroups=[gateGroup];
+    submit=replacement.frame(0,{clock,nativeWorldBoundary:ref.worldBoundary},[replacement.group,gateGroup]);
+   }
    await flush();await replacement.host.idle();replacement.host.present();await submit;
    const witness=await cold.authority.checkHeldDraw(30,hold,route);
-   assert.deepEqual(witness.pendingFlight,source.pendingFlight);
+   if(loss==='home')assert.deepEqual(witness.pendingFlight,source.pendingFlight);
+   else{
+    assert.equal(witness.relativeTime,floorFloat32(cut-homeBinding.reference.worldBoundary.effectiveTime));
+    assert.equal(witness.nativeGate.gateId,motor.gateId);
+    assert.equal(witness.gateElapsed,homeBinding.reference.worldBoundary.effectiveTime+witness.relativeTime);
+   }
    await cold.attachRecoveredResources(replacement);
    assert(cold.authority.resumeNativeIntentProduction(hold));
-   await untilProduction(cold,()=>cold.records.some(row=>row!==old&&row.kind==='home-route'&&row.committed));
-   held=cold.records.find(row=>row!==old&&row.kind==='home-route'&&row.committed);
-   assert.notEqual(held.resources.worldBoundary.ticket,old.resources.worldBoundary.ticket);
-   assert.deepEqual(held.resources.gates[0].rows,old.resources.gates[0].rows);
+   await untilProduction(cold,()=>cold.records.some(row=>row!==old&&row.kind===old.kind&&row.committed));
+   const fresh=cold.records.find(row=>row!==old&&row.kind===old.kind&&row.committed);
+   assert.notEqual(fresh.resources.worldBoundary.ticket,old.resources.worldBoundary.ticket);
+   if(loss==='home'){
+    held=fresh;
+    assert.deepEqual(held.resources.gates[0].rows,old.resources.gates[0].rows);
+   }else assert.equal(cold.records.filter(row=>row.kind==='home-route').length,1);
   }
   release();
   await untilProduction(cold,()=>held.committed);
   const host=(replacement??cold).host;
   await untilProduction(cold,()=>host.inspect().nativeRouteFrame?.bindings.some(row=>
-   row.nativeHome?.worldBoundary.ticket===held.resources.worldBoundary.ticket));
+   row.nativeHome&&[homeBinding.reference,homeBinding.preparedReference].some(ref=>
+    sameNativeWorldBoundary(row.nativeHome.worldBoundary,ref.worldBoundary))));
   await held.packet.presented;
   let final;
   for(let i=0;i<1450;i++){

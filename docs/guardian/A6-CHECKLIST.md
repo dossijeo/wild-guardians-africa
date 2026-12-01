@@ -901,6 +901,8 @@ El guardado de Desierto 983 incluye Home18 y la aproximación al centro. La reca
 
 Al destruir Draw durante la recarga con READY de Home18 retenido, el sustituto presentó la hoja al 33,33 % y las dos poses a t=10,65. Solo después adquirió tickets nuevos, completó la apertura a t=11,05 y terminó la incursión y el regreso civil. [Pérdida antes de adquirir Home18](desert-active-gate-checkpoint-20261127.md#pérdida-de-draw-antes-del-go-de-home18-en-la-recarga).
 
+Si Home18 ya está adquirido y el READY de Route26 sigue retenido, el primer envío del sustituto en NVIDIA preserva el ticket de Home18 y el motor. El facóquero adquiere un ticket nuevo tras ese envío. El control de CPU también pierde Draw tras dos pasos de 0,05 s con el motor en movimiento y conserva la edad de ambos recursos. [Pérdida antes de adquirir Route26](desert-active-gate-checkpoint-20261127.md#pérdida-de-draw-con-home18-adquirido-y-route26-pendiente).
+
 Después de Home19, Desierto 983 se guardó desde aproximación, golpe y Retreat. Las tres recargas en NVIDIA conservaron la ausencia del trabajador y el portón abierto. El regreso consumió la retirada de la época nueva. [Guardado del refugio de Desierto](desert-sheltered-raid-checkpoint-20261127.md).
 
 Desierto 983 también se guardó después de Stop24 con Home18 pendiente. La recarga en NVIDIA preparó Home y la aproximación antes de reanudar, y volvió al mismo centro por el portón original. [Guardado antes de Home18](raid-flight-pending-home-checkpoint-20261127.md).

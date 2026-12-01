@@ -40,4 +40,10 @@ Con el archivo v3 al 33,33 %, el arnés de Edge retuvo el READY del ticket 1 de 
 
 En CPU, `cold Draw loss before Home18 GO preserves the saved opening gate` comprueba el rechazo del paquete anterior, el dibujo requerido para liberar la recuperación y que la curva del ticket nuevo coincide con la original. Los dos controles de apertura pasaron. La regresión ampliada del cambio de persistencia anterior pasó 69 de 69.
 
-El [guardado después de Stop24 y antes de Home18](raid-flight-pending-home-checkpoint-20261127.md) usa un corte diferente. Queda por probar en frío la pérdida entre el GO de Home18 y el GO del animal.
+## Pérdida de Draw con Home18 adquirido y Route26 pendiente
+
+En la recarga de Edge, Home18 adquirió el ticket 2, cuerpo 1 y asignación 5. Con el reloj a t=10,65, el arnés publicó Home18, retuvo el READY de Route26 (ticket 3) y destruyó Draw. El primer envío del sustituto conservó el ticket 2 y su motor, sin que el facóquero hubiera adquirido una ruta. El facóquero adquirió el ticket 5 y ambos relojes se presentaron juntos en el cuadro 3. La hoja mantuvo su apertura completa a t=11,05. Hubo cuatro golpes, regreso a Idle y drenaje del sustituto. La primera pasada del arnés se detuvo antes de la pérdida porque, con el reloj suspendido, faltó la publicación de Home18. [Recibo y comprobaciones](performance/native-desert-opening-home-flight-checkpoint-20261201.json).
+
+En CPU, `cold Draw loss before Route26 GO preserves the saved opening gate` permite dos pasos de 0,05 s con el READY retenido. El portón sigue abriendo y el facóquero conserva su estado. El sustituto acredita la edad de Home18 y del motor a partir del instante de pérdida, conserva la curva completa y adquiere un ticket nuevo solo para el facóquero.
+
+El [guardado después de Stop24 y antes de Home18](raid-flight-pending-home-checkpoint-20261127.md) usa un corte diferente.

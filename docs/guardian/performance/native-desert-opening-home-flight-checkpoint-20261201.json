@@ -26,7 +26,8 @@
   },
   "cpu": {
     "persistenceRegression": { "passed": 69, "failed": 0 },
-    "openingAndLossControls": { "passed": 2, "failed": 0 },
+    "openingAndLossControls": { "passed": 3, "failed": 0 },
+    "mixedRecoverySelection": { "passed": 9, "failed": 0, "excludedByName": 21 },
     "testFile": "tests/native-mixed-center-ruin.test.js"
   },
   "nvidia": {
@@ -72,6 +73,33 @@
     "home19At": 13.899999999999917,
     "healthAfterHits": [580, 560, 540, 520],
     "idleAt": 69.15000000000254,
+    "ledgerUnchanged": true,
+    "replacementDrawDrained": true,
+    "unexpectedErrors": []
+  },
+  "lossBeforeRoute26Go": {
+    "file": "E:/wild-guardians-qa/native-menu-20261126/desert-opening-home-flight-loss-before-route26-published-20261201.json",
+    "sha256": "5758dbb89e6fb6d1a10cb725df8b34da8c7df9a8f84245ff7b6749c474c9fd77",
+    "adapter": { "vendor": "nvidia", "architecture": "turing" },
+    "loss": "GPUDevice.destroy while Route26 READY was retained after Home18 acquired",
+    "home": { "ticket": 2, "bodyId": 1, "assignmentSequence": 5 },
+    "retiredRoute26Ticket": 3,
+    "originalRoute26Acquisitions": 0,
+    "hold": 4,
+    "checkpointSequence": 1,
+    "firstReplacementSubmit": {
+      "frame": 1,
+      "elapsed": 10.649999999999986,
+      "homeTicket": 2,
+      "gateId": 1000000,
+      "animalClockPresent": false
+    },
+    "replacementRoute26Ticket": 5,
+    "firstCombinedSubmit": { "frame": 3, "homeAge": 0, "animalAge": 0, "confirmedOpening": 0.33333333333332626 },
+    "fullyOpenAt": 11.049999999999978,
+    "home19At": 13.999999999999915,
+    "healthAfterHits": [580, 560, 540, 520],
+    "idleAt": 69.7000000000025,
     "ledgerUnchanged": true,
     "replacementDrawDrained": true,
     "unexpectedErrors": []
