@@ -1,0 +1,61 @@
+{
+  "revision": "36f49986a410a1b352dbbbe22b0573d78548d6fc",
+  "baseline": "f7f753955946480636be9ae783ca1e430ff90b7f",
+  "scope": "Desert 712, one sheltered worker, the acquired Route26 to the center and the acquired closing motor of gate 7.",
+  "deterministic": {
+    "baseline": {
+      "gateBeforeRoute": "The recovery descriptor included the animal route and omitted the closing motor.",
+      "routeBeforeGate": "The authority did not find a terminal route after the clock had advanced."
+    },
+    "gateBeforeRoute": {
+      "cut": 275.0500000000108,
+      "gateTicket": 5,
+      "routeTicket": 7,
+      "bodyId": 2,
+      "submittedRouteAge": 0.04999999701976776,
+      "submittedMotorTime": 275.04999998809006,
+      "nextPublicationTime": 275.10000000001077
+    },
+    "routeBeforeGate": {
+      "cut": 275.10000000001077,
+      "routeTicket": 2,
+      "gateTicket": 3,
+      "bodyId": 1,
+      "submittedRouteAge": 0.04999999701976776,
+      "submittedMotorTime": 275.0999999970306,
+      "nextPublicationTime": 275.1500000000107
+    },
+    "bothOrders": "The replacement rejects a route-only recovery and a packet that omits the motor. The new port is admitted after the shared submit. The same two attacks finish the raid with the gate closed.",
+    "tests": {"passed": 238, "failed": 0, "skipped": 0}
+  },
+  "browser": {
+    "lossDuringLoading": {
+      "cut": 275.25000000001063,
+      "retirementDrained": true,
+      "firstReplacementFrame": 1,
+      "worldTicket": 3,
+      "routeTicket": 2,
+      "gateTicket": 3,
+      "bodyId": 1,
+      "submittedRouteAge": 0.19999998807907104,
+      "submittedMotorTime": 275.2499999880899,
+      "outcome": "Both replacement attempts submitted the same pair on the held clock. The loading reveal cancelled before the test could observe reactivation and the rest of the raid."
+    },
+    "lossAfterLoading": {
+      "firstPairedFrame": 50,
+      "lossFrameClock": 275.2000000000107,
+      "holdId": 22,
+      "publicationFloor": 51,
+      "heldClock": 275.25000000001063,
+      "replacementFrames": [1, 1],
+      "outcome": "Both replacements submitted Route26 and the closing motor. Hosted rejected both attachments before publishing a visible replacement and kept the clock blocked."
+    }
+  },
+  "evidence": {
+    "closing-loss-final.tap": "18266afd386886cbae1fdce19dd4e5acd5d07ee3fb5e7fc28d9ab8026e1e1642",
+    "closing-loss-live-verify.log": "237f2399a733a285f29aacae20de66de24c6569ca9ba4c9b36d0d7b441d07792",
+    "closing-loss-reload-verify.log": "f287670c68a77df89fd53a1b7045bc65c05e40c5816158ec867dd54b73b01614",
+    "native-desert-night-active-closing-loss-20261201-extended.json": "958bf1e88886d3d588e77b74cc3bf1ffb666e7991f5099e9abf8a05bcf795cd0",
+    "native-desert-night-active-closing-loss-resumed-20261201-extended.json": "d96bffdfe19d862aee81b58252e62d52b5be5be7c00d7244224699d0686b7f35"
+  }
+}
