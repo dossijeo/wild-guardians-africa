@@ -39,7 +39,10 @@ export const scenarios = {
   concurrent: {description:'Dos trabajadores; B avanza durante preparación y acción de A.', tests:['native-task-game-execution','spatial-native-route-reservations'], browser:first, env:{QA_NATIVE_ACTION:'true'}, pending:['Tráfico resuelto entre tareas ordinarias completas']},
   pause: {description:'Pausa/tasa y frontera ejecutada; sin temporizador JS de acción.', tests:['native-task-action-game-execution','spatial-native-causal-clock'], pending:['Pausa/tasa durante consecuencia y siguiente tarea integradas']},
   invalidation: {description:'Cancelación/preparación tardía y cambios durante drenaje en la admisión compartida.', tests:['native-admission-vertical','native-route-control','native-task-action-binding'], pending:['Invalidación en todas las fases de la vertical completa']},
-  preparation: {description:'Bloqueo real de 1.800 ms (superior a 500 ms), dibujo durante espera y paquete retenido.', tests:['native-resource-preparation-channel','native-task-action-graphics'], browser:first, env:{QA_NATIVE_ACTION:'true'}, pending:['Consecuencia preparada con bloqueo en partida ordinaria']},
+  preparation: {description:'Dibujo durante un bloqueo síncrono y adquisición posterior. Incluye la regresión de Carry16 con portón.',
+    tests:['native-resource-preparation-channel','native-task-action-graphics','native-task-start-traffic'], browser:first, env:{QA_NATIVE_ACTION:'true'},
+    evidence:'docs/guardian/performance/native-desert-gate-egress-carry-stall-20261201.json',
+    pending:['Repetir el bloqueo con el reloj de producto y el perfil activo por defecto']},
   recovery: {description:'Canal silencioso, relevo y device loss en harness existente; progreso semántico en Game.', tests:['native-task-action-game-execution','native-intent-control-cohort'], browser:'tools/guardian/audit_native_control_lifecycle.mjs', env:{}, pending:['Save/restore y recuperación a lo largo del ciclo Harvest completo; consultar cambios de Sol en restauración']},
 };
 export const testPath = name => `tests/${name}.test.js`;

@@ -2237,6 +2237,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   trabajadores: obstáculos, tráfico, puertas, bloqueo síncrono de preparación
   de 500 ms, pausa/velocidad, acciones, guardado/restauración y device loss.
   Verificar mecánicas y determinismo; documentar/reproducir fallos heredados.
+
+  En la cosecha de Desierto con dos trabajadores y un portón, se bloqueó
+  el Worker de preparación durante 550,06 ms antes de grabar Carry16.
+  El Draw independiente de NVIDIA sometió 16 dibujos del paquete Harvest
+  todavía autorizado. Carry16 adquirió el mismo cuerpo y el portón a edad
+  cero. Se entregó y abonó una sola caja, y Draw drenó. El control de CPU
+  retiene READY durante 0,60 s de simulación y comprueba la pose terminal,
+  la planta, la ausencia de caja y el saldo anterior hasta GO. Continúa
+  luego con dos entregas del mismo trabajador contratado. La pasada física
+  usa el perfil DEV y el reloj Hosted controlado desde la recarga de Task14.
+  [Recibo del bloqueo y la entrega](performance/native-desert-gate-egress-carry-stall-20261201.json).
 - [ ] **A6-10 — Costes estructurales.** Medir separadamente planificación,
   validación, contactos, preparación, dibujo CPU y GPU, comparando locomoción sin
   eventos con cambios estructurales. Los contadores nativos son evidencia

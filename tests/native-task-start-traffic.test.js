@@ -372,12 +372,14 @@ test('one paid hire crosses the previously occupied gate for two Harvest deliver
  state.hiringPaidDay=state.day;
  state.villages.find(village=>village.id===worker.villageId).entry={x:worker.x,z:worker.z};
  const hireId='egress-two-harvests-paid-worker';
- let release,ready;
+ let release,ready,releaseCarry,carryReady,whilePreparingCarry,carryWait;
  const held=new Promise(resolve=>release=resolve);
+ const heldCarry=new Promise(resolve=>releaseCarry=resolve);
  const bodies=[],submissions=new Set(),crossings=new Set(),deliveries=[];
  let blocked=false,paused=false,final;
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawFarmGate:true,onReady(record){
   if(record.kind==='farm-arrival'&&!ready){ready=record;return held;}
+  if(record.kind==='task-consequence'&&!carryReady){carryReady=record;return heldCarry;}
  },onCommit(record,data){
   const b=data.nativeTaskStartBinding??data.nativeTaskActionBinding??data.nativeTaskConsequenceBinding??data.nativeTaskSettlementBinding;
   if(b)bodies.push({kind:record.kind,body:b.reference.bodyId??b.reference.request.bodyId,ticket:data.worldBoundary.ticket});
@@ -396,6 +398,21 @@ test('one paid hire crosses the previously occupied gate for two Harvest deliver
     final=f.advance(.05);await f.present();assert.deepEqual(f.faults,[]);
     const last=f.authority.nativeIntentProductionStatus().last;
     if(index===0&&!blocked&&last?.kind==='task-start'&&last.status==='blocked'){blocked=true;release();}
+    if(index===0&&carryReady&&!carryWait){
+     const active=final.workers.find(row=>row.id===hired.id);
+     const pose=[active.x,active.z,active.heading,active.carryPhase,active.walkPhase,active.runPhase];
+     whilePreparingCarry??={elapsed:final.elapsed,pose};
+     assert.deepEqual(pose,whilePreparingCarry.pose);
+     assert.equal(active.nativeRouteAdmission,'native-action');
+     assert.equal(final.plants.find(plant=>plant.id===crop.id).alive,true);
+     assert.deepEqual(final.crates,[]);
+     assert.deepEqual(final.ledger,afterHire.ledger);
+     assert(!carryReady.committed);
+     if(final.elapsed-whilePreparingCarry.elapsed>=.55){
+      carryWait=final.elapsed-whilePreparingCarry.elapsed;
+      releaseCarry();
+     }
+    }
     const frame=f.host.inspect().nativeRouteFrame,ticket=frame?.worldBoundary?.ticket;
     const drawn=bodies.find(row=>row.ticket===ticket);
     if(drawn)submissions.add(ticket);
@@ -420,7 +437,7 @@ test('one paid hire crosses the previously occupied gate for two Harvest deliver
    }
    assert.equal(deliveries.length,index+1);
   }
-  assert(blocked&&paused&&ready.aborted&&!ready.committed);
+  assert(blocked&&paused&&ready.aborted&&!ready.committed&&carryWait>=.55);
   assert.deepEqual(final.events.filter(event=>event.type==='CropPicked').map(event=>event.targetId),[crop.id,second.id]);
   assert.deepEqual(bodies.map(row=>row.kind),Array.from({length:2},()=>['task-start','task-action','task-consequence','task-settlement']).flat());
   assert(bodies.every(row=>row.body===body&&submissions.has(row.ticket)));
@@ -429,8 +446,8 @@ test('one paid hire crosses the previously occupied gate for two Harvest deliver
   assert.deepEqual(Object.keys(final.ledger.entries).filter(key=>!Object.hasOwn(state.ledger.entries,key)),
    [hireId,...deliveries.map(event=>'deliver:'+event.targetId)]);
   assert.deepEqual(f.host.inspect().errors,[]);
-  t.diagnostic(JSON.stringify({gates:[1000000],body,hired:hired.id,deliveries:deliveries.map(event=>[event.targetId,event.simulationTime])}));
- }finally{release();await f.close();}
+  t.diagnostic(JSON.stringify({gates:[1000000],body,hired:hired.id,carryWait,deliveries:deliveries.map(event=>[event.targetId,event.simulationTime])}));
+ }finally{release();releaseCarry();await f.close();}
 });
 
 test('one Harvest survives public reloads from an occupied gate, Task14, Action15 and moving Carry16',{timeout:45000},async t=>{
