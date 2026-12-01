@@ -241,6 +241,22 @@
       "south": {"stationaryBirthClearance": 25.00288777346998, "wholeCorridorClearance": 0, "animalToHomeEndpoint": 2.1999998092651367, "safeSuffixWhileWorkerPresent": false},
       "north": {"stationaryBirthClearance": 10.95885030466244, "wholeCorridorClearance": 1.7932360717445168, "animalToHomeEndpoint": 16.76795021050856, "geometricSuffixBeginsAt": 16.120778216312143, "homeEndpointAt": 22.36966125697773}
     },
+    "prototype": {
+      "revision": "83bd4ad73",
+      "scope": "Private JS overlay and standalone WASM with the existing Game, authority ports, and Draw Host on a deterministic GPU device. Both runs keep the same animal body through retreat. The saved plant is live. Checkpoint reload, device loss, and physical rendering of the mixed crop raid remain open.",
+      "south": {"home18": 14.975, "home19": 21.875, "cropRoute26": 22.075, "cropStrike27": 54.475, "cropHit": 56.225, "retreatRequested": 76.115, "raidEnded": 92.045},
+      "north": {"home18": 15.425, "home19": 22.425, "cropRoute26": 16.125, "cropStrike27": 25.025, "cropHit": 26.775, "retreatRequested": 47.265, "raidEnded": 55.615},
+      "logicalHitTargets": ["plant-900098", "structure-2", "structure-2", "structure-2"],
+      "remainingCenterHp": [580, 560, 540],
+      "missingPairControl": "Omit the native two-body clearance before issuing the first Home18 READY. Both runs cancel that ticket and acquire neither Home18 nor Route26. Eight center-only regression checks also pass with the private WASM and unmodified JS.",
+      "overlay": {"file": ".cache/carry-flight-handoff/product/desert-crop-pilot.mjs", "sha256": "1e890440f6d91af22f79cbd04cbb4e18b1775e3bb9a9b1ef8277dd55dad83131"},
+      "probes": {"file": ".cache/carry-flight-handoff/product/desert-crop-pilot-probes.mjs", "sha256": "91ffa0dba84d739714327865235b48a3fcd7807222f73836857b9da095630d45"},
+      "build": {"file": ".cache/carry-flight-handoff/product/build-desert-crop-pilot.py", "sha256": "2329a367c76b2237878a01533e42e8fbab6454e83392a25adf2b0e008dfc74d1"},
+      "binary": {"file": ".cache/carry-flight-handoff/desert-crop-native/spatial-savanna.wasm", "sha256": "ec1f8ec87d64243737820ea7f028e9fb8de5d886d03d77f1e94812754591b06a"},
+      "positive": {"file": ".cache/carry-flight-handoff/product/desert-crop-pilot-probes.tap", "sha256": "a115bdb894c1e82ffca579d8f0b5a21728a5376f3ac2463e803c449f324fff61"},
+      "negative": {"file": ".cache/carry-flight-handoff/product/desert-crop-no-pair.tap", "sha256": "6b26ebfbeb813544df1f03a3a5870d19faf20baa31c023c1f7a6caff797fa3fc"},
+      "regression": {"file": ".cache/carry-flight-handoff/product/desert-crop-center-regression.tap", "sha256": "cdaa6f8745caf18e341e9d3b9ab3f588cdd87ef8ea65253751ad650c862cadcc"}
+    },
     "requiredWitness": "The animal can wait at its native birth pose while Home18 advances. Preserve the crop selected by Game and certify the replacement approach against the native resident sweep. Validate overlap on the actual native Home suffix, including gate holds. If the endpoint remains inside the encounter radius, require acknowledged Home19 before using that approach. Keep the same animal and attack reservation through the crop strike, subsequent target selection and retreat.",
     "probe": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.mjs", "sha256": "5ea64a3ee2e542f92df0f2d0e8c6ad9c2277db0106c489ca460ac696c935200c"},
     "receipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.tap", "sha256": "41c8c069bef9f1dff2ade15a0a577ba47f8c839434cd01daaeb4be3a34c0d57c"},
@@ -249,7 +265,7 @@
     "overlapProbe": {"file": ".cache/carry-flight-handoff/product/desert-crop-overlap.mjs", "sha256": "3311d4b90b6606abdee28651b89ac71418e217c4aa028e411ff365a50481e195"},
     "overlapReceipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-overlap.json", "sha256": "282c92c7be056fa556a4902033f97ed856251fdf997ebd4ae43669c6dff96e67"}
   },
-  "acceptanceRemaining": "Cover mixed Desert crop targets independently of the center-only raid controls. The post-GO hardware receipt covers the northern approach; the moving state of both gates is tested with the deterministic device.",
+  "acceptanceRemaining": "Integrate the mixed Desert crop flight through the normal entry and recovery paths, then qualify it on NVIDIA. The center-only post-GO hardware receipt covers the northern approach; the moving state of both gates is tested with the deterministic device.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
     "semanticControl": {"file": ".cache/carry-raid-opening-drop-only.json", "sha256": "68ab051e8521dec9f4c458b29425fa2c2c36dcc25300f30e9889de79fb465b77"},
