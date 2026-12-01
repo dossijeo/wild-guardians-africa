@@ -318,7 +318,7 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
    if(!cropTarget)anchor.alive=false;
    if(closeCrop)Object.assign(anchor,{x:-7,z:20});
    initial.dayPlan={at:initial.time+delay,done:false,group:['warthog']};
-   let stop,accept,refuse,replacement,attached=false,ports,recoveredCrop,refugeBinding,heldStrike,civilFarmBinding;
+   let stop,accept,refuse,replacement,attached=false,ports,recoveredCrop,refugeBinding,heldStrike,civilFarmBinding,civilTask,civilAction;
    const world=await nativeProductionAuthority(initial,{
     ...savedNativeAuthorityOptions(save),nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true,
     async onPrepare(record){
@@ -344,6 +344,10 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
      refugeBinding=receipt.nativeHomeArrivalBinding??refugeBinding;
      const farm=receipt.nativeFarmArrivalBinding;
      if(farm?.reference.sourceRequest.version===2)civilFarmBinding=farm;
+     if(civilFarmBinding){
+      civilTask=receipt.nativeTaskStartBinding??civilTask;
+      civilAction=receipt.nativeTaskActionBinding??civilAction;
+     }
     }
    });
    try{
@@ -670,6 +674,27 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
      assert(farm.worldBoundary.effectiveTime>=end.simulationTime);
      assert(returned,'The civilian must complete the native return before resuming the farm cycle');
      assert.deepEqual(returned.ledger,initial.ledger);
+     const [dropped]=events.filter(event=>event.type==='CrateDropped');
+     const crateId=Number(dropped.targetId.split('-').at(-1));
+     for(let i=0;i<420&&!civilAction;i++)await advanceRaid();
+     assert(civilTask,'The route beside the second gate must acquire Task14');
+     assert.equal(civilTask.reference.actorId,farm.actorId);
+     assert.equal(civilTask.reference.bodyId,farm.bodyId);
+     assert.equal(civilTask.reference.targetId,crateId);
+     assert.deepEqual(civilTask.gateIds,[]);
+     assert(civilAction,'The worker must acquire the pickup action at the dropped crate');
+     assert.equal(civilAction.reference.request.bodyId,farm.bodyId);
+     assert.equal(civilAction.reference.request.targetId,crateId);
+     assert.equal(civilAction.reference.request.actionKind,'crate');
+     const pickup=world.records.find(row=>row.kind==='task-action'&&row.resources.worldBoundary.ticket===civilAction.preparedReference.worldBoundary.ticket);
+     assert(pickup?.committed);
+     await world.present();
+     await pickup.packet.presented;
+     const snapshot=world.snapshot();
+     const crate=snapshot.crates.find(row=>row.id===dropped.targetId);
+     assert(crate&&!crate.carrierId&&!crate.delivered);
+     assert.deepEqual(snapshot.ledger,initial.ledger);
+     assert.deepEqual(world.faults,[]);
     }
     if(refugeLoss){
      assert(recoveredCrop);

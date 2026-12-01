@@ -35,6 +35,35 @@ bool gateStationaryEgressClear(const IntentState& s,const NativeGate& gate,doubl
   }
   return true;
 }
+// A route inside the broad envelope may clear both the mounted frame and
+// every leaf angle. Prove that before allowing it without a motor reservation.
+bool gateRouteClearsMechanism(IntentState& s,const NativeGate& gate,const RouteSlot& route){
+  const auto& bounds=gate.unsupported;
+  std::array<std::vector<double>,3> fixed;
+  for(size_t i=0;i<fixed.size();i++)fixed[i]=gatePartWorld(gate,gate.fullParts[i],false,s.effectiveTime);
+  const double speed=gateLeafSpeedBound(gate)*nativeGateMoveSeconds;
+  double x=route.originX,z=route.originZ;
+  for(size_t i=0;i<route.points.size();i+=2){
+    const double nx=route.points[i],nz=route.points[i+1];double range[2];
+    const int hit=spatialNativeGateCircleRange(x,z,nx,nz,bounds.x,bounds.z,bounds.circleRadius+route.radius+.001,range);
+    if(hit<0)return false;
+    if(hit){
+      const double scale=std::max({std::abs(gate.x),std::abs(gate.z),std::abs(x),std::abs(z),std::abs(nx),std::abs(nz)}),
+        radius=route.radius+gateStaticError(gate,scale);
+      for(const auto& part:fixed)if(!part.empty()&&
+        spatialNativePolygonDistance(part.data(),int(part.size()/2),x,z,nx,nz)<=radius)return false;
+      s.gateSweepPairs++;
+      const auto clearance=gateSweepIntervals({},0,1,speed,[&](double opening){
+        const auto leaf=gatePartWorld(gate,gate.physicalLeaf,true,s.effectiveTime,opening);
+        s.gateSweepEvaluations++;
+        return spatialNativePolygonDistance(leaf.data(),int(leaf.size()/2),x,z,nx,nz)-radius;
+      });
+      if(!clearance.clear)return false;
+    }
+    x=nx;z=nz;
+  }
+  return true;
+}
 int compileGateCrossings(IntentState& s,RouteSlot& candidate,std::map<uint64_t,NativeGate>& proposed,
     std::vector<GateCrossingBoundary>& boundaries,bool requireGate=true,const SpatialBodyView* idleEgress=nullptr){
   for(const auto& [id,gate]:proposed){
@@ -57,7 +86,10 @@ int compileGateCrossings(IntentState& s,RouteSlot& candidate,std::map<uint64_t,N
     if(gateRouteRanges(s,gate,candidate,nearby,closed,swing)!=1)return -2;
     const double ahead=std::max(4.0,gate.trigger+1),crossing=gateFirstActivation(s,candidate,nearby,closed,gate.closed,ahead),
       swept=gateFirstActivation(s,candidate,nearby,swing,gate.swing,ahead);
-    if(crossing<0&&swept<0)return -2;
+    if(crossing<0&&swept<0){
+      if(gateRouteClearsMechanism(s,gate,candidate))continue;
+      return -2;
+    }
     const double distance=crossing<0?swept:swept<0?crossing:std::min(crossing,swept);
     last=std::max(last,distance);
     boundaries.push_back({id,distance,last});

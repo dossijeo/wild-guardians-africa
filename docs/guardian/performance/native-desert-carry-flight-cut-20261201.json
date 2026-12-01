@@ -434,6 +434,32 @@
       "pthreadSha256": "59218ef359fb2af212e8974d06f28777eec28c4071f4f8a0373df98b8e9016e3",
       "abi": "Both complete import and export lists match the baseline exactly. The pthread loader module is byte-identical."
     },
+    "civilTaskReacquisition": {
+      "baselineRevision": "36d0f05f42d7646204141aa6dea2d2d2610eceaa",
+      "rejection": {"file": ".cache/carry-flight-handoff/product/desert-return-task14-gate-rejection.log", "sha256": "99ad347e2dbd5fc377641faad83bdb7ff1f58b4cf65d3a6f729fa980d925c063", "task": "task-1000006", "target": "crate-1000004", "body": 3, "stage": -7, "timingRejection": 3, "gate": "structure-1000001", "triggerIntervals": 6, "closedHits": 0, "swingHits": 0, "scope": "A diagnostic standalone confirms static clearance along the complete route and localizes the rejection to a relevant gate envelope without an activation."},
+      "baseRegression": {"file": ".cache/carry-flight-handoff/product/desert-return-gate-clearance-red.tap", "sha256": "4dbc90f88ae07bf8bf82925f5f0c76ad8fccb9e9a49a5114752cddf9717f376b", "failure": "The route beside the second gate must acquire Task14"},
+      "correctedRegression": {"file": ".cache/carry-flight-handoff/product/desert-return-gate-clearance-standalone.tap", "sha256": "812bbd158c9174cda6ce0a8561f38d70bf40248e2d35c8815e04fd2802dc994a", "passed": 16, "scope": "From the public gated Carry save, the exact worker and reacquired Farm body present Task14 without a gate motor and Action15 for the original dropped crate. The crate and ledger remain unchanged through the pickup action admission."},
+      "adjacentRegression": {"file": ".cache/carry-flight-handoff/product/desert-return-gate-clearance-adjacent.tap", "sha256": "ed58c5c4d47ce3037c56b27af7b43530bff8d66bbc7e6638829086f86be53623", "passed": 44, "scope": "Native gate waits and ambiguity, owned barrier proxies, Task14 gate commit, and worker traffic in standalone and pthread."},
+      "hardware": {
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-menu-task14-20261201-extended.json",
+        "sha256": "933c047dfb84f3df058b6b6eb4d003f783165a862fe15f08f29bd64e395deebb",
+        "harness": {"file": ".cache/carry-disk/carry-crop-refuge-menu-task14-nvidia.mjs", "sha256": "36d4d5f91a97738efb62d2ddac2e987eaaeb855e00cd51c9d01ab2c57845706b"},
+        "scope": "Edge with NVIDIA Turing, public Continuar and the normal Hosted clock, including the deliberate loss of Draw with Strike27 READY withheld. This verifies submitted Task14 and Action15 and the resulting confirmed Game action state.",
+        "raidEnded": 72.19,
+        "farm": {"time": 76.35, "ticket": 29, "draw": 242, "bodyId": 3, "refugeSequence": 8, "age": 0},
+        "task": {"id": "task-1000006", "time": 80.3, "ticket": 31, "draw": 259, "age": 0, "bodyId": 3, "gateIds": []},
+        "action": {"kind": "crate", "target": "crate-1000004", "time": 110.05, "ticket": 33, "draw": 451, "age": 0, "bodyId": 3, "snapshotAt": 110.15},
+        "balance": 163,
+        "oldConsumer": {"terminal": true, "callbacksSettled": true, "pendingGpuFences": 0},
+        "replacementDrain": true,
+        "pageErrors": 0,
+        "browserDiagnostics": "Two favicon 404s and the expected device-loss message."
+      },
+      "nextCut": {"file": ".cache/carry-flight-handoff/product/desert-return-crate-consequence.log", "sha256": "c65aecf1a76b17aab1e32753c1da84c6f5995f61da103950e5020fdc31575f1a", "probe": ".cache/carry-flight-handoff/product/desert-return-crate-consequence.mjs", "probeSha256": "2ee52d72f4857bb56839309381468544b50440f65a2dd7985865f030b975c2eb", "scope": "The crate action has completed natively by 85.3667. The worker remains acting with zero time left at 87.4. No Carry16 successor exists, the crate is still loose, and the ledger is unchanged. The typed consequence that acquires this existing crate remains open."},
+      "standaloneSha256": "f2e4a168950e01f8608ebdeedc914cbfff29e45d006907bcef24f1c04853df5b",
+      "pthreadSha256": "80215824d53678039b0e95dfb3b437bc48981c9e93c75f84c4411c332c2d7091",
+      "abi": "Both import and export lists match the previous WASM modules exactly. The pthread loader module is byte-identical."
+    },
     "requiredWitness": "The animal can wait at its native birth pose while Home18 advances. Preserve the crop selected by Game and certify the replacement approach against the native resident sweep. Validate overlap on the actual native Home suffix, including gate holds. If the endpoint remains inside the encounter radius, require acknowledged Home19 before using that approach. Keep the same animal and attack reservation through the crop strike, subsequent target selection and retreat.",
     "probe": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.mjs", "sha256": "5ea64a3ee2e542f92df0f2d0e8c6ad9c2277db0106c489ca460ac696c935200c"},
     "receipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.tap", "sha256": "41c8c069bef9f1dff2ade15a0a577ba47f8c839434cd01daaeb4be3a34c0d57c"},
