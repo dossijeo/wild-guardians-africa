@@ -282,6 +282,8 @@
       },
       "priorFailure": {
         "scope": "The selected Savanna foreign-refuge test times out during bootstrap on both revision 53f5b872f and the candidate. The broader run on the first candidate compilation passed the other 66 tests.",
+        "resolvedBy": "e024ef7cd312eec8af101482885907089e00fb18",
+        "followup": {"file": ".cache/carry-flight-handoff/product/foreign-refuge-drain-regression.tap", "sha256": "3b222042dc7c1866dc0c66af4e652e4202421f723b373d1afff9b6df6f4b2aea", "passed": 244},
         "baseline": {"file": ".cache/carry-flight-handoff/product/refuge-negative-base.tap", "sha256": "a4cd2ee78631072bf7e4017946bbafa8101140619f88d642606a0711e136aa4c"},
         "candidate": {"file": ".cache/carry-flight-handoff/product/refuge-negative-current.tap", "sha256": "a72a9edeaaebe30dd1069082a59d4a6aa926548ea51224587499ed34d5f696bf"}
       },
@@ -354,6 +356,32 @@
         "drainsObserved": 2,
         "pageErrors": 0,
         "browserDiagnostics": "Two favicon 404s and the expected device-loss message."
+      },
+      "hardwareEndpointWithStrikeReady": {
+        "revision": "e024ef7cd312eec8af101482885907089e00fb18",
+        "deterministic": {"file": ".cache/carry-flight-handoff/product/desert-refuge-endpoint-final.tap", "sha256": "7ee7992d0d11058cbcab181edb2245bd9f7cb3a1f15bca58e0e4f4cc92b763a0", "passed": 16, "scope": "The live recovery verifies the arrived execution, Home19 proof, reservation, picking age and fresh ticket. The public checkpoint from the same boundary keeps the one-point path and reloads the four-hit raid without a repeated crate event."},
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-live-ready-20261201-r2-extended.json",
+        "sha256": "90a9d3ecf65c6ec5a70f6f7a261c87f39fc2d5bd8e567cbfbfb68c5311b6cc5d",
+        "harness": {"file": ".cache/carry-disk/carry-crop-refuge-ready-nvidia.mjs", "sha256": "96fec4be206740fe7b912aea523c02d4fa59826672d9ef5cca5d1d100dd85af4"},
+        "scope": "Edge and NVIDIA via the ordinary app and the northern gated Carry checkpoint. The harness holds the first Strike27 READY and destroys Draw after Route26 reaches the crop and Home19 has retired the worker. The replacement uses the terminal age that includes the decoder's Float32 margin. The cancelled ticket never acquires. The fresh strike retains the same crop and body and lands once.",
+        "home19": 23.2,
+        "routeEnd": 25.39507853764445,
+        "cancelledReadyTicket": 11,
+        "firstReplacementSubmit": 1,
+        "worldTicket": 10,
+        "motionTicket": 8,
+        "animalBody": 2,
+        "time": 25.6,
+        "relativeTime": 8.69509506225586,
+        "pose": [-12.306981086730957, 15.653910636901855],
+        "pickedAnimal": "animal-1000005",
+        "freshStrike": {"preparedTicket": 12, "acquiredTicket": 13, "time": 25.9, "attackId": "attack-29216"},
+        "hits": ["attack-29216", "attack-29220", "attack-29223", "attack-29226"],
+        "raidEnded": 57.29,
+        "firstAbsence": 594,
+        "drainsObserved": 2,
+        "pageErrors": 0,
+        "browserDiagnostics": "Two favicon 404s and the expected device-loss message."
       }
     },
     "requiredWitness": "The animal can wait at its native birth pose while Home18 advances. Preserve the crop selected by Game and certify the replacement approach against the native resident sweep. Validate overlap on the actual native Home suffix, including gate holds. If the endpoint remains inside the encounter radius, require acknowledged Home19 before using that approach. Keep the same animal and attack reservation through the crop strike, subsequent target selection and retreat.",
@@ -364,7 +392,7 @@
     "overlapProbe": {"file": ".cache/carry-flight-handoff/product/desert-crop-overlap.mjs", "sha256": "3311d4b90b6606abdee28651b89ac71418e217c4aa028e411ff365a50481e195"},
     "overlapReceipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-overlap.json", "sha256": "282c92c7be056fa556a4902033f97ed856251fdf997ebd4ae43669c6dff96e67"}
   },
-  "acceptanceRemaining": "Expand the ordinary mixed case to other targets and body encounters. Qualify more gate orderings and loss during the crop-to-strike handoff on NVIDIA. Measure the full integrated presentation cadence.",
+  "acceptanceRemaining": "Expand the ordinary mixed case to other targets and body encounters. Qualify more gate orderings on NVIDIA and measure the full integrated presentation cadence.",
   "evidence": {
     "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
     "semanticControl": {"file": ".cache/carry-raid-opening-drop-only.json", "sha256": "68ab051e8521dec9f4c458b29425fa2c2c36dcc25300f30e9889de79fb465b77"},

@@ -1518,6 +1518,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Tras Home19, dos pérdidas de Draw en vivo, una durante Route26 hacia el cultivo y otra durante Strike27, conservaron el recibo del refugio y el cuerpo del animal en el control determinista. El sustituto presentó la edad exacta antes de liberar la autoridad. Ambos recorridos completaron los cuatro golpes y `RaidEnded`, con una sola caída de caja. [Controles de sustitución en vivo](performance/native-desert-carry-flight-cut-20261201.json).
 
   NVIDIA confirmó los dos cortes en la entrada norte. El primer dibujo del sustituto presentó Route26 a t23,20 con el ticket de Home19 y la edad 6,55 s del corredor original, o Strike27 a t25,75 con 0,20 s del mismo `attackId`. El picking recuperó el mismo facóquero. Ambas pasadas conservaron el saldo, confirmaron los cuatro golpes, la primera ausencia del animal y los dos drenajes. [Recibos de Route26 y Strike27](performance/native-desert-carry-flight-cut-20261201.json).
+
+  Con Route26 ya en el cultivo y el primer READY de Strike27 retenido, NVIDIA canceló el ticket 11 al perder Draw. El sustituto presentó el cuerpo 2 en su primera imagen a t25,60, con la edad terminal de 8,6951 s. El picking devolvió el mismo animal. El golpe se preparó con el ticket 12 y se adquirió con el 13. El cultivo recibió un solo golpe, el centro recibió tres, y ambos consumidores drenaron tras confirmar `RaidEnded` y el cuadro de ausencia. [Recibo del relevo con READY retenido](performance/native-desert-carry-flight-cut-20261201.json).
+
+  El control determinista también guardó y recargó el extremo de Route26 con el trabajador ya refugiado. El archivo conserva la pose y el camino de un solo punto. La recarga completó los cuatro golpes y `RaidEnded` sin repetir la caída de la caja. Pasaron 16 pruebas dirigidas de Carry, huida y recuperación. [Regresión](../../tests/native-terminal-worker-task-recovery.test.js).
   El barrido continuo ya admite clases específicas fuera de Desierto. Las
   pruebas de Farm23 en Manglares y Gran Cañón verifican el apoyo y el veto de
   sólidos. Las de Route26 cubren la aproximación al centro en Gran Río,
