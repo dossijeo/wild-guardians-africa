@@ -2383,6 +2383,22 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   aplica los cambios por el canal normal de velocidad en una noche sin
   incursión. Quedan la campaña integrada y la aceptación de cadencia.
   [Recibo del cambio de velocidad](performance/native-desert-gate-egress-live-dusk-20261201.json).
+
+  En una sola partida de Desierto 983 se recargó el guardado con el portón al
+  33,33 %, se perdió Draw entre Home18 y Route26, y el sustituto dibujó al
+  trabajador, al facóquero y al portón. Con el reloj real de Hosted en marcha,
+  el Worker de preparación quedó bloqueado 550 ms mientras la hoja se abría.
+  Draw hizo 17 envíos. El primero reutilizó el paquete activo y el siguiente
+  pudo adoptar el que ya se había enviado antes del bloqueo. El reloj pasó de
+  10,70 a 11,25 s dentro del horizonte de cada envío y el portón conservó la
+  curva adquirida. Tras pausar por el canal normal, otro bloqueo de 550,10 ms
+  dejó 17 envíos con los tres recursos fijos a t=11,40. La reanudación terminó
+  con Home19, cuatro golpes al centro, regreso a Idle y drenaje. Los 32
+  intervalos interiores superaron 16,67 ms, con un máximo de 33,50 ms entre
+  inicios de envío. La prueba cubre esta huida diurna y la pérdida explícita
+  de Draw; el cambio de velocidad en la misma incursión y la validación
+  general de A6-09 quedan abiertos.
+  [Recibo de la huida mixta con bloqueo](performance/native-desert-mixed-opening-stall-20261201.json).
 - [ ] **A6-10 — Costes estructurales.** Medir separadamente planificación,
   validación, contactos, preparación, dibujo CPU y GPU, comparando locomoción sin
   eventos con cambios estructurales. Los contadores nativos son evidencia

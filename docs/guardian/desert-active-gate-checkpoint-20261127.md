@@ -46,4 +46,6 @@ En la recarga de Edge, Home18 adquirió el ticket 2, cuerpo 1 y asignación 5. C
 
 En CPU, `cold Draw loss before Route26 GO preserves the saved opening gate` permite dos pasos de 0,05 s con el READY retenido. El portón sigue abriendo y el facóquero conserva su estado. El sustituto acredita la edad de Home18 y del motor a partir del instante de pérdida, conserva la curva completa y adquiere un ticket nuevo solo para el facóquero.
 
+El mismo recorrido continuó con dos bloqueos síncronos del Worker de preparación, primero con el portón abriéndose y luego tras pausar la partida. Se usaron el reloj normal del Hosted Worker y los recursos ya adquiridos por el sustituto. La receta local `.cache/make-mixed-opening-stall.mjs` extiende el arnés de pérdida anterior y reutiliza `tests/browser/fixtures/webgpu-preparation-stall-worker.js`. Cada envío se cruza con la hora de envío del paquete y con los tres relojes escritos en Draw. [Recibo de los dos bloqueos](performance/native-desert-mixed-opening-stall-20261201.json).
+
 El [guardado después de Stop24 y antes de Home18](raid-flight-pending-home-checkpoint-20261127.md) usa un corte diferente.
