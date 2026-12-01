@@ -929,6 +929,8 @@ El material de prueba de Desierto 712 conserva el recinto y restaura Home civil 
 
 El control de CPU retiene READY durante más de `0,65 s` lógicos. La hoja sigue la misma curva hasta apertura 1 y el trabajador permanece en la pose de origen. Cuando la preparación inicial deja de corresponder a la fase del motor, se descarta y se adquiere una preparación nueva con la reserva del mismo portón. El control completa Home19, dos golpes contra el centro y la salida del animal. [Prueba de integración](../../tests/native-desert-gated-night-flight.test.js).
 
+NVIDIA Turing presentó el Home reacreditado, con el cuerpo original y la reserva del portón 7, junto a Route26 a edad cero. El trabajador llegó al refugio y el facóquero completó los dos golpes. El dibujo 375 confirmó su ausencia a ×5 y Draw drenó. Las muestras del portón saltan del dibujo 37 a `251,70` al 40 a `257,20`, unos `5,53 s` de pared. No consta una muestra del giro restante entre `RaidSpawned` y el fin del motor a `252,266838`. La continuidad visual durante la preparación sigue abierta. [Recibo físico y cortes](performance/native-desert-moving-night-gate-20261201.json).
+
 #### Primera noche con cuatro muros sólidos y un portón
 
 El guardado de las 370 s conserva los cuatro tramos pagados `structure-8` a `structure-11` y el portón cerrado `structure-7`. Los dos trabajadores terminaron el turno en el refugio. La autoridad admite las defensas sólidas intactas en esta incursión introductoria. El recorrido de referencia y el nativo eligen `plant-3` y `structure-2` en ese orden y dejan el centro en 580 HP, `plant-5` vivo y el saldo en 270.
