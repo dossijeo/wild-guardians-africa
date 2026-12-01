@@ -1406,6 +1406,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   de Desierto y el WASM monohilo.
   [Recarga y dos sustituciones en NVIDIA](performance/native-desert-gate-egress-task-action-loss-20261201.json).
 
+  La caída definitiva del Worker de simulación durante Harvest15 impedía
+  salir por «Guardar y volver al menú». La autoridad fallida ahora muestra
+  una salida al menú que conserva el último guardado. En Edge con NVIDIA
+  Turing se guardó a 22,90 s y se provocó una excepción en el Worker real
+  tras llegar a 23,15 s sin guardar. Al elegir «Continuar», otro Worker
+  adquirió la misma tarea, objetivo, pose y fases a 22,90 s. El primer
+  cuadro usó una época nueva y edad cero. Carry16 cruzó el portón 1000000 y
+  Settlement17 abonó una sola vez la caja a 39,35 s, de 163 a 177 monedas.
+  Los dos Draw drenaron. Este caso acredita la recuperación manual del
+  guardado con el perfil DEV de Desierto. Quedan la sustitución continua de
+  la autoridad y la cobertura del fallo en las demás fases.
+  [Contraste del Worker de simulación en NVIDIA](performance/native-gated-harvest-authority-loss-20261201.json).
+
   En el control aislado de la sexta oleada de Sabana, los tres golpes de 5063
   dejan a 5067 esperando. La salida original de 5063 también queda bloqueada
   por el cuerpo de 5067. Route26 puede usar el desvío nativo tras comprobar
