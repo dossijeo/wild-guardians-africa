@@ -316,7 +316,13 @@ El cuerpo de Idle20 conserva la acreditación de la Action15 que reparó la pare
 
 En Edge con NVIDIA Turing, la pérdida tras Idle20 ocurrió a los 11,70 s. El cuadro 1 del sustituto conservó los tickets 20 de Idle y 18 de Farm, y presentó la pared del ticket 16 a los 0,30 s de su animación. El Idle21 pendiente se canceló y adquirió el ticket 23. En la segunda pasada, la pérdida a los 11,85 s conservó Idle21 ya adquirido con el ticket 22, Farm con el 18 y la pared del 16 a los 0,40 s. En ambas pasadas se eligieron los dos trabajadores por picking antes de reanudar, el reloj avanzó 0,05 s, se conservó el único débito de 10 monedas y Draw drenó. Pasaron 315 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. [Recibo](performance/native-desert-farm-repair-idle-recovery-20261201.json).
 
-A6-07 sigue abierto. En el control con un solo trabajador, después de adquirir la pared y antes de Idle20 la autoridad todavía carece de una ruta de recuperación. Una vez adquirido Idle20 o Idle21, el control consigue presentar un cuadro que omite el reloj de la pared. Un prototipo de CPU ya exige ambos relojes en las tres fases y acepta el envío cuando están presentes. Falta integrar ese alcance y probarlo en la aplicación.
+## Reemplazo tras adquirir la pared con un solo reparador
+
+Con la pared adquirida y Action15 terminada, el corte pertenece a la adición kind2. Cuando el mismo cuerpo pasa a Idle20 o Idle21, el corte pertenece a Idle y la pared conserva su origen anterior. El reemplazo coteja en cada fase la misma acción de reparación, el obstáculo y el débito. Los controles cubren los dos órdenes de retirada, exigen los relojes de la pared y del reparador y vuelven a rechazar la omisión de la pared en un cuadro posterior al primer fence.
+
+En Edge con NVIDIA Turing, los cortes de 17,35, 17,45 y 17,60 s presentaron al mismo trabajador y la pared a los 0,10, 0,20 y 0,30 s de su animación, respectivamente. El picking seleccionó a `worker-900011` antes de reanudar. Si el siguiente Idle estaba pendiente, se canceló y readmitió con un ticket nuevo. En las tres pasadas se mantuvieron el mismo obstáculo y un único cobro de 10 monedas, y Draw drenó. Pasaron 321 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. [Recibo](performance/native-desert-sole-wall-repair-recovery-20261201.json).
+
+A6-07 sigue abierto. Con dos reparaciones pagadas cuyas curvas coinciden en el tiempo, el control de CPU aún puede acreditar un cuadro con solo la última pared. En ese corte se conservan ambos reparadores y ambas adiciones nativas. Un prototipo de CPU ya exige los relojes de las dos paredes antes y después del primer fence, con sus respectivas edades de 0,06 y 0,02 s.
 
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 

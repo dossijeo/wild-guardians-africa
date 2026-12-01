@@ -2019,8 +2019,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   [Recibo](performance/native-desert-farm-acquired-repair-terminal-loss-20261201.json).
   Una vez adquirido Idle20 o Idle21, el sustituto conserva los relojes de Idle,
   Farm y la pared. NVIDIA confirmó ambos cortes con picking, un solo cobro y
-  drenaje. Queda el caso de la pared animándose con el reparador como único
-  trabajador. [Recibo](performance/native-desert-farm-repair-idle-recovery-20261201.json).
+  drenaje. [Recibo](performance/native-desert-farm-repair-idle-recovery-20261201.json).
+  Con un solo reparador, NVIDIA confirmó la pared ya adquirida tras Action15,
+  Idle20 e Idle21. El primer cuadro conserva el mismo cuerpo y la animación de
+  la pared, con picking, un cobro y drenaje. Queda la pérdida durante dos
+  animaciones simultáneas. [Recibo](performance/native-desert-sole-wall-repair-recovery-20261201.json).
   En el corte de ruina con Strike27 ya concluido, el fence exige la pose del
   cuerpo vivo y los relojes de las retiradas que continúan. Si el cuadro
   omite ese cuerpo, declara otro o pierde la prueba en un envío posterior,

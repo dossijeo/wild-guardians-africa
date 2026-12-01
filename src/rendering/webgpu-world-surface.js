@@ -1094,7 +1094,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     });
     const ruinRefuge=ruin?.prepared.refuge??pendingRuin?.refuge;
     const arrival=(source.refuge??ruinRefuge)?.reference;
-    const ordinaryWorkers=grouped&&nativeOrdinaryRecoveryKinds(members.map(({profile})=>profile.kind),!!arrival);
+    const ordinaryWorkers=grouped&&nativeOrdinaryRecoveryKinds(members.map(({profile})=>profile.kind),!!arrival,!!repairedWall);
     const homeSource=arrival&&nativeHomeRouteSource(arrival.sourceHome.reference);
     const destination=homeSource?.home;
     const refugeCurrent=()=>{

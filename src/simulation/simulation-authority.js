@@ -10,7 +10,7 @@ import {nativeTaskActionActor,nativeTaskActionRemainingDuration} from '../world/
 import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeCenterApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairFarmMember,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredRuinMotorSamples,nativeCenterApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeOrdinaryRecoveryKinds,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
 import {sameNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
 import {nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
@@ -2069,13 +2069,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         nativeRouteAdmission==='native-idle'?(planner.nativeInitialIdleBodyState(id)?20:21):nativeRouteAdmission==='native-idle-stroll'?22:null}))
       .sort((a,b)=>ordinaryRecoveryOrder(a.kind)-ordinaryRecoveryOrder(b.kind));
     const kinds=workers.map(({kind})=>kind);
-    if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge))return null;
+    const mayRecoverRepair=!refuge&&acquiredRuinedWallRepair!==null;
+    if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge,mayRecoverRepair))return null;
     const executions=workers.map(({id,kind})=>recoveryExecution({kind,actorId:id}));
     if(executions.some((row,i)=>!row||row.arrived&&kinds[i]!==23||row.executedThrough!==game.elapsed||!recoverableExecution(kinds[i],row)))return null;
     const members=executions.map(({actorId},i)=>({kind:kinds[i],actorId}));
     const proofs=members.map(({kind},i)=>({kind,proof:executions[i].binding}));
     const world=planner.nativeWorldResourceBoundary();
-    const repairedWall=kinds.some(kind=>kind===23||kind===24)&&acquiredRepairRecovery(world,proofs);
+    const repairedWall=mayRecoverRepair?acquiredRepairRecovery(world,proofs):null;
     try{copyNativeRecoveryGroup({version:2,members:proofs,refuge:refuge??undefined,
       ...(repairedWall?{repairedWall}:{})},world,{awaitingIdleCyclePhase:true});}
     catch{return null;}
@@ -2086,8 +2087,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const owner=acquiredRuinedWallRepair;
     if(!owner||!nativeWorldBoundaryCovers(world,owner.barrier.reference.worldBoundary))return null;
     const repaired=copyRecoveredWallRepair({...owner,at:game.elapsed},world);
-    if(!sameNativeWorldBoundary(world,owner.barrier.reference.worldBoundary)&&!recoveredWallRepairDeclaration(repaired)||
-       !proofs.some(({kind,proof})=>recoveredRepairFarmMember(repaired,kind,proof)))return null;
+    if(!sameNativeWorldBoundary(world,owner.barrier.reference.worldBoundary)&&!recoveredWallRepairDeclaration(repaired))return null;
     const {entityId,at}=owner.reference,wall=game.structures.find(item=>item.id===entityId);
     const action=proofs.some(({kind,proof})=>sameNativeTaskActionAttestation(recoveredRepairWorkerAction(repaired,kind,proof),owner.action));
     const paymentId='repair:'+owner.taskId,paid=game.ledger.entries[paymentId];
@@ -2388,7 +2388,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         nativeWorkerLifecycle&&planner.nativeOrdinaryRefugeRecovery());
       return refuge?{executions:[],refuge}:null;
     }
-    if(!route.ruin&&!route.pendingRuin&&!route.encounter&&nativeOrdinaryRecoveryKinds(route.members.map(({kind})=>kind),!!route.refuge)){
+    if(!route.ruin&&!route.pendingRuin&&!route.encounter&&
+       nativeOrdinaryRecoveryKinds(route.members.map(({kind})=>kind),!!route.refuge,route.repairedWall===true)){
       const ordinary=ordinaryWorkerRecovery();
       return ordinary&&!!ordinary.refuge===!!route.refuge&&!!ordinary.repairedWall===!!route.repairedWall&&
         route.members.length===ordinary.members.length&&ordinary.members.every(({kind,actorId},i)=>
