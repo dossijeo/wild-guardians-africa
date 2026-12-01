@@ -913,9 +913,15 @@ El control de Desierto 712 arranca en el guardado del recinto pagado, fija el pe
 
 Con la cola gráfica determinista, el primer paquete compartido lleva Home18 y Route26 a `273,15`, con los cuerpos 1 y 2 y edad inicial cero del facóquero. El reloj directo pasa de ×5 a ×1 en `RaidSpawned` y vuelve a ×5 en `RaidEnded`. `Home19` retira el cuerpo en el refugio, sin heridas y con la hoja abierta. Los dos golpes dejan el centro en 560 HP. El guardado del paquete compartido conserva la apertura 1 y que el nuevo Home no reserva el portón. Una autoridad fría adquiere ambos programas y repite los dos golpes y la salida sin volver a emitir `RaidSpawned`.
 
-En el control directo a `253,50`, antes del fin de la reserva, WASM rechaza la comprobación de nacimiento del animal y la nueva petición de Home. La pose, el reloj, el cuerpo y la reserva se conservan. A6-04.e-R3/e-R4 siguen abiertas para el relevo con una reserva en curso. [Prueba de integración](../../tests/native-desert-gated-night-flight.test.js).
+En el primer control directo a `253,50`, antes del fin de la reserva, WASM rechazaba la comprobación de nacimiento del animal y la nueva petición de Home. La pose, el reloj, el cuerpo y la reserva se conservaban. [Prueba de integración](../../tests/native-desert-gated-night-flight.test.js).
 
 Edge con NVIDIA Turing cargó por `Continuar` el Home anterior al cruce. El dibujo 29 presentó Home18 y el portón a ×5. El dibujo 49 presentó el mismo cuerpo 1, el cuerpo 2 de Route26 a edad cero y el portón a ×1. Home19 confirmó al trabajador en el refugio. El facóquero golpeó dos veces el centro, dejó ambos cultivos vivos y salió. El dibujo 412 acreditó la ausencia del animal, ya de nuevo a ×5. El saldo quedó en 230 y Draw drenó. En dos variantes con menos trayecto, Home19 retiró el cuerpo antes de que terminara la preparación del primer Route26, y el ataque siguió desde el refugio. [Recibo físico y cortes](performance/native-desert-gated-night-flight-20261201.json).
+
+#### Nacimiento de la incursión en el vano abierto
+
+En el corte directo a `255,55`, el cuerpo 1 está en `(97,127; −5,072)` y la reserva de `structure-7` dura hasta `258,708`. WASM comprueba la reserva del mismo cuerpo y generación, el motor asentado, la geometría estática vigente y que el disco cabe entre marco y hoja en la pose real. Durante READY se conserva la pose con la hoja abierta. El Home siguiente adquiere su propia reserva y comprueba el barrido continuo desde esa pose. El control de integración retiene READY durante más de `0,20 s` lógicos, verifica el dibujo conjunto con Route26 y guarda las dos rutas. La recarga vuelve a adquirir el portón abierto con la reserva de Home, termina con dos golpes y llega a la salida del animal. [Prueba de integración](../../tests/native-desert-gated-night-flight.test.js).
+
+El control con la hoja en movimiento usa el mismo portón al 13,86 % de apertura. Ambas comprobaciones directas devuelven `-2` y conservan la pose, el motor y la reserva previa. El relevo con el motor en marcha sigue abierto.
 
 #### Primera noche con cuatro muros sólidos y un portón
 

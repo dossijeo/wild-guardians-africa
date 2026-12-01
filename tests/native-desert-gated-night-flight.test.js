@@ -10,9 +10,26 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 
 const gateOf=state=>state.structures.find(s=>s.id==='structure-7');
 
-async function open(save){
+function nightFixture(){
+ const fixture=gunzipSync(readFileSync(new URL('./fixtures/desierto712-enclosure-before-home.json.gz',import.meta.url))).toString();
+ const state=deserialize(fixture);
+ state.time=299.80;
+ state.workers[0].profile='olderFemale';
+ planNight(state);
+ state.nightPlan.at=323;
+ return state;
+}
+
+async function open(save,options={}){
  return nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),
-  emptyBeastPhysics:true,drawFarmGate:true});
+  emptyBeastPhysics:true,drawFarmGate:true,...options});
+}
+
+async function saveCheckpoint(world,slotId){
+ const snapshot=await world.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+ const disk=prepareWorkerCheckpoint(snapshot,{slotId,policy:{nativeAuthority:true},savedAt:0});
+ assert.equal(disk.saved,true,disk.reason);
+ return disk.state;
 }
 
 async function playNight(world,observe){
@@ -57,12 +74,7 @@ async function playNight(world,observe){
 }
 
 test('a Desert night raid reissues Home from its completed gate crossing and restores the shared flight',{timeout:90000},async()=>{
- const fixture=gunzipSync(readFileSync(new URL('./fixtures/desierto712-enclosure-before-home.json.gz',import.meta.url))).toString();
- const initial=deserialize(fixture);
- initial.time=299.80;
- initial.workers[0].profile='olderFemale';
- planNight(initial);
- initial.nightPlan.at=323;
+ const initial=nightFixture();
  const world=await open(serialize(initial));
  const permits=[],invalidated=[];
  const send=world.controlPort.postMessage;
@@ -77,9 +89,7 @@ test('a Desert night raid reissues Home from its completed gate crossing and res
   const {events,shared}=await playNight(world,async({current,frame,home,animal})=>{
    if(!gatedDraw&&!current.raid&&home&&frame.bindings.some(binding=>binding.nativeGate?.gateId===7))gatedDraw=home;
    if(disk||!current.raid||!home?.nativeHome.sourceRequest.homeFlightSourceSequence||!animal)return;
-   const snapshot=await world.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
-   disk=prepareWorkerCheckpoint(snapshot,{slotId:initial.slotId,policy:{nativeAuthority:true},savedAt:0});
-   assert.equal(disk.saved,true,disk.reason);
+   disk=await saveCheckpoint(world,initial.slotId);
   });
   const spawn=events.find(event=>event.type==='RaidSpawned'),end=events.find(event=>event.type==='RaidEnded');
   const normal=world.records.find(row=>row.kind==='home-route'&&row.committed).resources;
@@ -97,13 +107,79 @@ test('a Desert night raid reissues Home from its completed gate crossing and res
   firstEpoch=shared.home.nativeHome.worldBoundary.authorityEpoch;
  }finally{await world.close();}
 
- assert(disk?.saved);
- const {raidFlight}=disk.state.workerNativeAuthorityCheckpoint;
+ assert(disk);
+ const {raidFlight}=disk.workerNativeAuthorityCheckpoint;
  assert.deepEqual(raidFlight.gate,{id:'structure-7',opening:1,reservedByHome:false});
- const restored=await open(serialize(disk.state));
+ const restored=await open(serialize(disk));
  try{
   const {events,shared}=await playNight(restored);
   assert.notEqual(shared.home.nativeHome.worldBoundary.authorityEpoch,firstEpoch);
+  assert.equal(shared.home.nativeHome.worldBoundary.authorityEpoch,shared.animal.nativeAnimalCrop.worldBoundary.authorityEpoch);
+  assert.equal(events.filter(event=>event.type==='RaidSpawned').length,0);
+ }finally{await restored.close();}
+});
+
+test('a Desert night raid reissues the occupied open gate crossing from the same Home body',{timeout:90000},async()=>{
+ const initial=nightFixture();
+ const civil=await open(serialize(initial));
+ let checkpoint;
+ try{
+  await untilProduction(civil,()=>civil.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
+  for(let turn=0;turn<40;turn++){
+   await civil.present();
+   const next=await civil.command({kind:'advance',seconds:.05,steps:1,nightFastForward:true});
+   const state=JSON.parse(next.snapshot);
+   if(state.time>300&&state.workers[0].nativeRouteAdmission==='native-home'){
+    checkpoint=await saveCheckpoint(civil,state.slotId);
+    break;
+   }
+  }
+ }finally{await civil.close();}
+ assert(checkpoint,'the civil Home must acquire before making a checkpoint');
+ // Put the planned spawn at the exact elapsed time when the body crosses the aperture.
+ checkpoint.time=checkpoint.nightPlan.at-(255.80-checkpoint.elapsed);
+
+ let held,heldAt,released=false,disk;
+ const world=await open(serialize(checkpoint),{onReady(record){
+  if(record.kind==='home-route'&&record.resources.nativeHome.sourceRequest.raidSpawnSequence&&!held)
+   return new Promise(release=>{held={record,release};});
+ }});
+ try{
+  const {events,shared}=await playNight(world,async({current,frame,home,animal})=>{
+   if(held&&!released){
+    heldAt??=current.elapsed;
+    const worker=current.workers[0],source=held.record.resources.nativeHome.sourceRequest;
+    assert.equal(worker.nativeRouteAdmission,'pending-raid-flight-resources');
+    assert.equal(gateOf(current).gateOpen,1);
+    for(const key of ['x','z','runPhase','walkPhase','carryPhase','runRemaining'])assert.equal(worker[key],source.pose[key]);
+    assert.equal(worker.heading,source.pose.yaw);
+    assert.equal(held.record.committed,false);
+    if(current.elapsed-heldAt>.2){released=true;held.release();}
+   }
+   if(!disk&&home?.nativeHome.sourceRequest.raidSpawnSequence&&animal){
+    assert(frame.bindings.some(row=>row.nativeGate?.gateId===7));
+    disk=await saveCheckpoint(world,current.slotId);
+   }
+  });
+  assert(released&&held.record.committed);
+  const spawn=events.find(event=>event.type==='RaidSpawned');
+  const normal=world.records.find(row=>row.kind==='home-route'&&row.committed).resources;
+  const gate=gateOf(checkpoint),source=shared.home.nativeHome.sourceRequest;
+  assert.equal(source.bodyId,normal.nativeHome.bodyId);
+  assert.equal(source.requestedAt,spawn.simulationTime);
+  assert.equal(source.raidSpawnSequence,Number(spawn.id.split('-').at(-1)));
+  assert(Math.abs(source.pose.x-gate.x)<.2&&Math.abs(source.pose.z-gate.z)<source.pose.radius,
+   `Birth pose (${source.pose.x}, ${source.pose.z}) must overlap the gate plane (${gate.x}, ${gate.z})`);
+  assert.deepEqual(normal.gates.map(row=>row.gateId),[7]);
+  assert.deepEqual(held.record.resources.gates.map(row=>row.gateId),[7]);
+ }finally{held?.release();await world.close();}
+
+ assert(disk);
+ const {raidFlight}=disk.workerNativeAuthorityCheckpoint;
+ assert.deepEqual(raidFlight.gate,{id:'structure-7',opening:1});
+ const restored=await open(serialize(disk));
+ try{
+  const {events,shared}=await playNight(restored);
   assert.equal(shared.home.nativeHome.worldBoundary.authorityEpoch,shared.animal.nativeAnimalCrop.worldBoundary.authorityEpoch);
   assert.equal(events.filter(event=>event.type==='RaidSpawned').length,0);
  }finally{await restored.close();}

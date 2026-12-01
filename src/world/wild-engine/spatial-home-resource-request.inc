@@ -549,18 +549,23 @@ static const NativeHomeResourceRequest* currentHomeFlightSource(double actor,dou
  return request&&double(request->sequence)==sequence&&double(request->raidSpawnSequence)==event&&
    nativeHomeRequestBodyCurrent(s,found->second)?request.get():nullptr;
 }
-// Releasing a completed crossing must not change any occupied or moving leaf.
+// Freeze the body at the executed pose while the next Home is prepared. An
+// occupied crossing is safe at this cut only under its own settled open leaf.
 static bool desertHomeFlightGateCut(const IntentState& s,const RouteSlot& route,uint32_t slot){
  if(spatial_world_biome()!=1||!gateRouteBindingsCoherent(s,route,slot)||
     !gateCrossingReleaseRetainsMotors(s,route))return false;
- const auto& pose=route.executionPose;
+ SpatialBodyView body;if(!spatialReadBody(route.reservationBody,body))return false;
+ const auto& pose=route.executionPose;const double at=s.effectiveTime;
  for(const auto& [id,gate]:s.gates){
-  if(!gate.mesh||gate.status!=0||gateMotionPending(gate,s.effectiveTime)||gateOpening(gate,s.effectiveTime)!=gate.target||
-     !clearOfGateEnvelope(gate,pose[0],pose[1],route.radius))return false;
- }
- for(uint64_t id:route.gateReservations){
-  const auto& gate=s.gates.at(id);
-  if(gate.crossings.at(route.actor).until>s.effectiveTime)return false;
+  if(!gate.mesh||gate.status!=0||gateMotionPending(gate,at)||gateOpening(gate,at)!=gate.target)return false;
+  const auto lease=gate.crossings.find(route.actor);
+  if(clearOfGateEnvelope(gate,pose[0],pose[1],route.radius)&&
+     (lease==gate.crossings.end()||lease->second.until<=at))continue;
+  int mask;
+  if(gate.target!=1||lease==gate.crossings.end()||
+     std::find(route.gateReservations.begin(),route.gateReservations.end(),id)==route.gateReservations.end()||
+     at<lease->second.from||at>lease->second.until||
+     !gateStaticProofCurrent(s)||gateMechanismSegment(gate,body,pose[0],pose[1],pose[0],pose[1],mask)!=1)return false;
  }
  return true;
 }
