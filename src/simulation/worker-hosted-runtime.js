@@ -30,6 +30,7 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
  const recoveryReplies={markVisualLost:'visualRecoveryLost',prepareVisualRecovery:'visualRecoveryPrepared',attachVisualRecovery:'visualRecoveryAttached',cancelVisualRecovery:'visualRecoveryCancelled',rejectVisualRecovery:'visualRecoveryRejected',finishVisualRecoveryConfirmed:'visualRecoveryFinished',stageRecoveryVisibility:'visualRecoveryVisibilityStaged',activateVisualRecovery:'visualRecoveryActivated'};
  const worker=workerFactory(),receiver=confirmedReceiver??world.createConfirmedReceiver(session),pending=new Map(),expiredRecovery=new Map(),receptionSamples=[],mainDecoder=!hudOnly&&runtimeOptions.mainThreadProjection===true&&runtimeOptions.coalescePublications===true?createMainSnapshotDecoder():null;let phase='new',next=1,resolveStart,rejectStart,resolvePrepare,rejectPrepare,lastStatus={},lastPublication=null,lastAttackDiagnostic=null,lastGuideVersion=0,fault=null,visualDispatchFault=null,visualDispatchEpoch=0,liveness=null,authorityCheckpoint=null,authorityCheckpointThrough=null,authorityCheckpointTicket=null;
  const runningRecoveryDecoder=createRunningAuthorityRecoveryDecoder();
+ let runningAuthorityCut=false;
  const dispatchFence=clientOptions.nativeAuthorityCheckpoints===true&&globalThis.crossOriginIsolated===true&&
    typeof SharedArrayBuffer==='function'?createAuthorityDispatchFence():null;
  function startLiveness(){
@@ -42,7 +43,7 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
   const exact=phase==='running'&&!pending.size&&!visualDispatchFault&&authorityCheckpoint&&
     currentStatus().sequence===authorityCheckpointThrough;
   const supplied=authorityCut?.sequence===authorityCheckpointThrough&&authorityCut?.elapsed===authorityCheckpoint?.elapsed;
-  if(!exact||!supplied&&!(lostHosted&&dispatchFence?.seal(authorityCheckpointTicket)))authorityCheckpoint=null;
+  if(!exact||!supplied&&!(lostHosted&&dispatchFence?.seal(authorityCheckpointTicket,{allowUnclaimedAdvance:runningAuthorityCut})))authorityCheckpoint=null;
   fault=error instanceof Error?error:Error(String(error));phase='failed';liveness?.dispose();rejectPrepare?.(fault);rejectStart?.(fault);for(const p of pending.values())p.reject(fault);pending.clear();expiredRecovery.clear();mainDecoder?.dispose();hudReceiver?.dispose();runningRecoveryDecoder.dispose();lastPublication=null;worker.terminate();try{onError(fault);}catch{}}
  worker.onmessage=({data})=>{if(phase==='closed'||phase==='failed')return;try{
   if(data?.session!==session)throw Error('Runtime host session mismatch');
@@ -68,6 +69,7 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
     authorityCheckpointThrough=p.sequence;
    }else{authorityCheckpoint=null;authorityCheckpointThrough=null;}
    authorityCheckpointTicket=authorityCheckpoint?recovery?.ticket??null:null;
+   runningAuthorityCut=authorityCheckpoint!==null&&recovery?.running===true;
    if(p.tutorialGuideRevision!==undefined)lastGuideVersion=p.tutorialGuideRevision;if(onConfirmedState)try{onConfirmedState(p.sequence,hud);}catch(error){try{onViewError(error instanceof Error?error:Error(String(error)));}catch{}}if(p.diagnostics?.kind==='castAttack')lastAttackDiagnostic=p.diagnostics;if(onConfirmedEvents&&(p.events?.length||settlements.length))try{onConfirmedEvents(p.events??[],settlements);}catch(error){try{onViewError(error instanceof Error?error:Error(String(error)));}catch{}}if(runtimeOptions.diagnostics===true||runtimeOptions.coalescePublications===true)worker.postMessage({kind:'publicationAck',session,sequence:p.sequence});if(receptionStarted!==null){receptionSamples.push(performance.now()-receptionStarted);if(receptionSamples.length>512)receptionSamples.shift();}return;}
   if(data.kind==='visualRecoveryPrepared'||data.kind==='visualRecoveryAttached'||data.kind==='visualRecoveryCancelled'||data.kind==='visualRecoveryRejected'||data.kind==='visualRecoveryFinished'||data.kind==='visualRecoveryVisibilityStaged'||data.kind==='visualRecoveryActivated'||data.kind==='visualRecoveryLost'||data.kind==='visualRecoveryFailed'){const item=pending.get(data.id);if(!item){const expected=expiredRecovery.get(data.id);if(expected){if(data.kind===expected||data.kind==='visualRecoveryFailed')expiredRecovery.delete(data.id);return;}throw Error('Unexpected visual recovery response');}if(item.kind!=='visualRecovery')throw Error('Unexpected visual recovery response');const expected=recoveryReplies[item.request];if(data.kind!==expected&&data.kind!=='visualRecoveryFailed'){pending.delete(data.id);if(expiredRecovery.size>=1024)throw Error('Too many unresolved visual recovery requests');expiredRecovery.set(data.id,expected);const error=Error('Visual recovery response does not match its request');error.code='visual-recovery-indeterminate';item.reject(error);return;}pending.delete(data.id);if(data.kind==='visualRecoveryFailed'){const error=Error(data.message);if(data.retryable===true)error.retryable=true;item.reject(error);}else item.resolve(data);return;}
    if(data.kind==='clockActivated'){const item=pending.get(data.id);if(!item||item.kind!=='clockActivation')throw Error('Unexpected clock activation');pending.delete(data.id);item.resolve();return;}
@@ -102,7 +104,7 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
     result=copyPublication(lastPublication,{omit:['snapshot'],add:{snapshot:data.checkpointSnapshot}});
    }
    if(data.kind==='commandResult'&&item.nativeCheckpoint&&result.saveAvailable===true&&result.nativeAuthorityCheckpoint&&
-    typeof result.snapshot==='string'&&Number.isFinite(result.elapsed)){authorityCheckpoint=result;authorityCheckpointThrough=result.sequence;authorityCheckpointTicket=null;}
+    typeof result.snapshot==='string'&&Number.isFinite(result.elapsed)){authorityCheckpoint=result;authorityCheckpointThrough=result.sequence;authorityCheckpointTicket=null;runningAuthorityCut=false;}
    pending.delete(data.id);if(data.kind==='commandFailure')item.reject(Error(data.message));else item.resolve(item.kind==='pause'?lastPublication:result);return;}
   throw Error('Unexpected runtime host message');
  }catch(error){fail(error);}};

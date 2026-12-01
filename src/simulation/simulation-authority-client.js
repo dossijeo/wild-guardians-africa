@@ -22,8 +22,10 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
   let nativeStructureControl=null,nativeStructureHold=null,nativeStructureSerial=0;
   function postToAuthority(message,transfer){
    if(dispatchFence&&!['authorityProbe','farVisualQuery','inspectTerrainRecoveryHandoff','dispose'].includes(message.kind)){
-    const ticket=dispatchFence.admit();
+    const advance=message.kind==='command'&&inflight.command.kind==='advance';
+    const ticket=advance?dispatchFence.admitAdvance():dispatchFence.admit();
     if(message.kind==='command')inflight.dispatchTicket=ticket;
+    if(advance&&ticket!==null)message={...message,advanceDispatchTicket:ticket};
    }
    worker.postMessage(message,transfer);
   }

@@ -84,7 +84,7 @@ for(const boundary of ['same-source','foreign-source','missing-receipt'])test(`p
  }finally{runtime.dispose();}
 });
 
-for(const boundary of ['settled','new-admission','unconfirmed','without-isolation'])test(`Hosted loss uses only the ${boundary} dispatch cut`,async()=>{
+for(const boundary of ['settled','new-admission','unconfirmed','without-isolation','queued-advance','claimed-advance','intervening-mutation','queued-while-paused','queued-with-player-command'])test(`Hosted loss uses only the ${boundary} dispatch cut`,async()=>{
  const previous=Object.getOwnPropertyDescriptor(globalThis,'crossOriginIsolated');
  Object.defineProperty(globalThis,'crossOriginIsolated',{value:boundary!=='without-isolation',configurable:true});
  try{
@@ -101,17 +101,27 @@ for(const boundary of ['settled','new-admission','unconfirmed','without-isolatio
    assert.equal(buffer!==undefined,boundary!=='without-isolation');
    const fence=buffer?createAuthorityDispatchFence(buffer):null;
    const ticket=fence?.admit();
-   const live={elapsed:10,pauses:['menu'],snapshot:'live',events:[]};
+   const running=['queued-advance','claimed-advance','intervening-mutation','queued-with-player-command'].includes(boundary);
+   const live={elapsed:10,pauses:running?[]:['menu'],snapshot:'live',events:[]};
    send({kind:'publication',publication:{...live,sequence:1}});
    send({kind:'started',sequence:1,status:{}});await started;
    const checkpoint={snapshot:'restorable',nativeAuthorityCheckpoint:{version:3},raidWaitBindings:[]};
-   send({kind:'publication',publication:{...live,sequence:2,authorityRecovery:{base:2,checkpoint,ticket}}});
+   const recovery=running?{running:true,checkpoint:{snapshot:JSON.stringify({workerNativeAuthorityCheckpoint:{version:3},workerRaidWaitBindings:[]})}}:{checkpoint};
+   send({kind:'publication',publication:{...live,sequence:2,authorityRecovery:{base:2,...recovery,ticket}}});
    if(fence&&boundary!=='unconfirmed')assert(fence.confirm(ticket));
    if(boundary==='new-admission')assert.notEqual(fence.admit(),ticket);
+   const advance=running||boundary==='queued-while-paused'?fence.admitAdvance():null;
+   if(boundary==='claimed-advance')assert(fence.claimAdvance(advance));
+   if(boundary==='intervening-mutation')assert.notEqual(fence.admit(),advance);
+   const playerCommand=boundary==='queued-with-player-command'?
+    assert.rejects(runtime.submit({kind:'plant'}),/Hosted disappeared/):null;
    worker.onerror({message:'Hosted disappeared'});
-   assert.deepEqual(runtime.takeAuthorityRecoveryCheckpoint(),boundary==='settled'?
-    {...checkpoint,sequence:2,elapsed:10,saveAvailable:true}:null);
-   if(boundary==='settled')assert.throws(()=>fence.admit(),/sealed/);
+   await playerCommand;
+   const recovered=['settled','queued-advance'].includes(boundary);
+   assert.deepEqual(runtime.takeAuthorityRecoveryCheckpoint(),recovered?
+    {...checkpoint,snapshot:running?'{}':checkpoint.snapshot,sequence:2,elapsed:10,saveAvailable:true}:null);
+   if(recovered)assert.throws(()=>fence.admit(),/sealed/);
+   if(boundary==='queued-advance')assert.equal(fence.claimAdvance(advance),false);
   }finally{runtime.dispose();}
  }finally{
   if(previous)Object.defineProperty(globalThis,'crossOriginIsolated',previous);
