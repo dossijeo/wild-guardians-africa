@@ -1211,6 +1211,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Queda resolver el caso en que el bloqueador no abandona el corredor por su
   intención ordinaria. [Control de tráfico](../../tests/native-production-lifecycle.test.js).
 
+  Un segundo control cruza el portón con la caja. Idle22 ocupa primero la
+  ruta de Task14 y después se queda sobre el cultivo. El trabajador asignado
+  conserva la tarea, la pose y las fases hasta que un paseo ordinario de Idle22
+  despeja el destino. WASM y el Host determinista verifican Task14, Harvest15,
+  Carry16 y liquidación17 en el cuerpo 2. Carry16 se presenta con el reloj
+  del portón 1000000 y Game registra una cosecha, una entrega y un solo abono.
+  Este control usa terreno y reservas reales con cola GPU determinista.
+  Quedan la presentación física del recorrido y la resolución si el
+  bloqueador no sale. [Regresión de cosecha con tráfico y portón](../../tests/migration-harvest-acceptance.pending.test.js).
+
   En el control aislado de la sexta oleada de Sabana, los tres golpes de 5063
   dejan a 5067 esperando. La salida original de 5063 también queda bloqueada
   por el cuerpo de 5067. Route26 puede usar el desvío nativo tras comprobar

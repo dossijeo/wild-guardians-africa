@@ -1,4 +1,91 @@
 import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createPlant} from '../src/simulation/crops.js';
+import {cropSpec} from '../src/simulation/rules.js';
+import {centerServicePoint} from '../src/world/centers.js';
+import {nativeFarmArrivalRouteFixture} from './helpers/native-farm-arrival-route.js';
+import {nativeProductionAuthority} from './helpers/native-production-authority.js';
+
+test('Harvest waits for the occupied crop and Carry delivers through a native gate',async()=>{
+ const opening=nativeFarmArrivalRouteFixture({peer:false});
+ const state=structuredClone(opening.state);
+ opening.close();
+ state.time=40;
+ const [blocker]=state.workers;
+ Object.assign(blocker,{profile:'youngFemale',x:-14,z:11.8});
+ state.people.find(person=>person.id===blocker.personId).profile=blocker.profile;
+ const person={id:'person-991001',profile:'youngMale',recoveryUntil:0};
+ const worker={...structuredClone(blocker),id:'worker-900012',personId:person.id,profile:person.profile,z:13.4};
+ state.people.push(person);
+ state.workers.push(worker);
+
+ const center=state.structures.find(row=>row.id===worker.centerId);
+ const service=centerServicePoint(center,state,.8);
+ center.x+=-14-service.x;
+ center.z+=3.2-service.z;
+ state.villages.find(village=>village.id===worker.villageId).entry={x:-14,z:14.5};
+ const gate={id:'structure-1000000',created:29207,kind:'wall',material:'zarzas',gate:true,
+  x:-14,z:8.2,yaw:0,maxHp:60,hp:60,status:'intact',villageId:worker.villageId,cost:10,collapseRemaining:0};
+ state.structures.push(gate);
+ state.nextId=Math.max(state.nextId,1000001);
+ const crop=createPlant('plant-'+state.nextId++,'mijo',-10.6,11.3,center.id);
+ crop.growth=cropSpec(crop.species).growth_seconds-9;
+ for(const need of crop.water)need.status='manual';
+ state.plants.push(crop);
+ const chunkKeys=[...Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`),'2,-1','2,0','2,1'];
+ const commits=new Map();
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawFarmGate:true,
+  onCommit(record,receipt){commits.set(record.kind,receipt);}});
+ try{
+  const pose=w=>[w.x,w.z,w.heading,w.walkPhase,w.runPhase,w.carryPhase,w.runRemaining];
+  let final,delivery,waiting,occupied,departed,carryDrawn=false;
+  for(let i=0;i<1100&&!delivery;i++){
+   final=f.advance(.05);
+   await f.present();
+   assert.deepEqual(f.faults,[]);
+   const [idle,harvester]=final.workers;
+   const last=f.authority.nativeIntentProductionStatus().last;
+   const start=commits.get('task-start');
+   if(!start&&last?.actorId===worker.id&&last.kind==='task-start'&&last.status==='blocked'){
+    waiting??={at:final.elapsed,pose:pose(harvester),taskId:harvester.taskId};
+    assert.equal(harvester.nativeRouteAdmission,'pending-resources');
+    assert.deepEqual(pose(harvester),waiting.pose);
+    assert.equal(final.tasks.find(task=>task.id===waiting.taskId)?.workerId,worker.id);
+    assert.equal(final.plants.find(plant=>plant.id===crop.id).alive,true);
+    assert.equal(final.crates.length,0);
+    if(idle.nativeRouteAdmission==='native-idle'&&Math.hypot(idle.x-crop.x,idle.z-crop.z)<1e-5)occupied??=final.elapsed;
+    if(occupied!==undefined&&idle.nativeRouteAdmission==='native-idle-stroll'&&Math.hypot(idle.x-crop.x,idle.z-crop.z)>.1)departed??=final.elapsed;
+   }
+   const carry=commits.get('task-consequence')?.nativeTaskConsequenceBinding;
+   if(carry&&!carryDrawn){
+    const frame=f.host.inspect().nativeRouteFrame;
+    carryDrawn=frame?.worldBoundary?.ticket===carry.reference.worldBoundary.ticket&&
+     frame.bindings.some(binding=>binding.nativeGate?.gateId===1000000);
+   }
+   delivery=final.events.find(event=>event.type==='CrateDelivered');
+  }
+  assert(delivery,'The assigned worker must deliver after the ordinary Idle stroll clears the crop');
+  assert(waiting&&occupied>waiting.at&&departed>occupied);
+  const start=commits.get('task-start').nativeTaskStartBinding.reference;
+  const action=commits.get('task-action').nativeTaskActionBinding.reference;
+  const carry=commits.get('task-consequence').nativeTaskConsequenceBinding;
+  const settlement=commits.get('task-settlement').nativeTaskSettlementBinding.reference;
+  assert(start.worldBoundary.effectiveTime>departed);
+  assert.equal(action.request.actionKind,'harvest');
+  assert.equal(action.request.taskId,Number(waiting.taskId.slice(5)));
+  assert.deepEqual([start.bodyId,action.request.bodyId,carry.reference.bodyId,settlement.bodyId],[2,2,2,2]);
+  assert.deepEqual(carry.gateIds,[1000000]);
+  assert(carryDrawn,'The admitted Carry packet must submit with the native gate clock');
+  assert.equal(delivery.workerId,worker.id);
+  assert.equal(settlement.crateId,Number(delivery.targetId.slice(6)));
+  assert.equal(settlement.worldBoundary.effectiveTime,delivery.simulationTime);
+  assert.equal(final.events.filter(event=>event.type==='CropPicked'&&event.targetId===crop.id).length,1);
+  assert.equal(final.events.filter(event=>event.type==='CrateDelivered').length,1);
+  assert(Object.hasOwn(final.ledger.entries,'deliver:'+delivery.targetId));
+  assert.equal(final.workers[0].contractDay,final.day);
+  assert.deepEqual(f.host.inspect().errors,[]);
+ }finally{await f.close();}
+});
 
 // The harvest lab invokes the ordinary two-delivery audit. Its recorded run
 // verifies both ledger entries and the original body through the second action.
