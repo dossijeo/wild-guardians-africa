@@ -344,6 +344,10 @@ struct StoppedShieldCrop {
   std::optional<std::array<uint64_t,4>> lastAttempt;
   int lastResult=0;
 };
+struct DeliveryEndpointWait {
+  uint64_t blocker=0;
+  std::array<double,8> effect{};
+};
 struct ActiveIntent {
   uint64_t actor=0,task=0,target=0;
   PlanningState state=PlanningState::NeedsPlan;
@@ -383,6 +387,7 @@ struct ActiveIntent {
   // Final executed values from a prepared22 suspension, not its old corridor.
   std::shared_ptr<const NativeWorkerPoseResourceRequest> heldIdleTaskSource;
   std::shared_ptr<const NativeTaskActionBinding> actionBinding;
+  std::optional<DeliveryEndpointWait> deliveryEndpointWait;
   bool delivery=false;uint64_t carriedTarget=0;
   std::shared_ptr<const RestoredDeliveryRequest> restoredDelivery;
   std::shared_ptr<const NativeTaskSettlementBinding> settlementBinding;
@@ -1249,6 +1254,7 @@ void releaseRoute(IntentState& s,ActiveIntent& intent){
   intent.actionRequest.reset();
   intent.restoredActionSource.reset();
   intent.actionBinding.reset();
+  intent.deliveryEndpointWait.reset();
   intent.settlementBinding.reset();
   intent.initialIdleBodyBinding.reset();
   intent.idleCycle.reset();
@@ -1341,6 +1347,7 @@ static const RouteSlot* currentTaskResourceRoute(const IntentState& s,const Acti
 }
 bool gateStaticProofCurrent(const IntentState&);
 bool gateRouteBindingsCoherent(const IntentState&,const RouteSlot&,uint32_t);
+#include "spatial-task-consequence-source.h"
 #include "spatial-idle-cycle.h"
 static bool intactAttackCenter(const Target& target){
  return target.active&&target.kind==4&&target.damageKnown&&target.status==0;

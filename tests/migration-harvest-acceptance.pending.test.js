@@ -2,9 +2,87 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createPlant} from '../src/simulation/crops.js';
 import {cropSpec} from '../src/simulation/rules.js';
-import {centerServicePoint} from '../src/world/centers.js';
+import {centerDeliveryPoint,centerServicePoint} from '../src/world/centers.js';
+import {nativeActionSave} from './helpers/native-task-action-restoration.js';
 import {nativeFarmArrivalRouteFixture} from './helpers/native-farm-arrival-route.js';
 import {nativeProductionAuthority} from './helpers/native-production-authority.js';
+
+test('a parked worker yields the authored Carry16 delivery point at the first WATCH boundary',async t=>{
+ const {saved}=nativeActionSave({progress:3});
+ const [carrier,peer]=saved.workers;
+ const task=saved.tasks.find(row=>row.id===carrier.taskId);
+ const crop=saved.plants.find(row=>row.id===task.targetId);
+ const center=saved.structures.find(row=>row.id===carrier.centerId);
+ center.x=crop.x-6;
+ center.z=crop.z;
+ const destination=centerDeliveryPoint(center,crop,saved);
+ saved.tasks=saved.tasks.filter(row=>row.id!==peer.taskId&&row.workerId!==peer.id);
+ Object.assign(peer,{x:Math.fround(destination.x),z:Math.fround(destination.z),status:'idle',taskId:null,crateId:null,path:null,
+  gateWaiting:false,running:false,contractDay:saved.day,nativeRouteAdmission:'native-idle',
+  idleState:{anchorId:'farm-'+crop.id,mode:'watch',elapsed:0,remaining:1.6,rng:0x12345678,approachRetry:0}});
+ const originalLedger=structuredClone(saved.ledger),commits=new Map();
+ let ready,holdAt,firstWatchEnd,released=false,waitingPose,delivery,final;
+ const f=await nativeProductionAuthority(saved,{nativeWorkerLifecycle:true,onCommit(record,receipt){
+  commits.set(record.kind,receipt);
+  if(record.kind==='idle-cycle'&&firstWatchEnd===undefined)
+   firstWatchEnd=receipt.nativeIdleCycleBinding.reference.worldBoundary.effectiveTime+peer.idleState.remaining;
+ }});
+ const receive=f.resourcePort.onmessage;
+ f.resourcePort.onmessage=event=>{
+  if(!ready&&event.data.kind==='nativeGateResourcesResult'&&event.data.result?.preparedIdleStrollTemplate?.actorId===Number(peer.id.slice(7))){
+   ready=event;
+   return;
+  }
+  receive(event);
+ };
+ try{
+  const pose=worker=>[worker.x,worker.z,worker.heading,worker.walkPhase,worker.runPhase,worker.carryPhase,worker.runRemaining];
+  for(let i=0;i<260&&!delivery;i++){
+   final=f.advance(.05);
+   await f.present();
+   assert.deepEqual(f.faults,[]);
+   const [waiting,parked]=final.workers;
+   const last=f.authority.nativeIntentProductionStatus().last;
+   if(last?.kind==='task-consequence'&&last.status==='blocked')waitingPose??=pose(waiting);
+   if(waitingPose&&!commits.has('task-consequence')){
+    assert.deepEqual(pose(waiting),waitingPose);
+    assert.deepEqual(final.ledger,originalLedger);
+    assert.equal(waiting.taskId,task.id);
+    assert.equal(final.plants.find(row=>row.id===crop.id).alive,true);
+    assert.equal(final.crates.length,0);
+   }
+   if(firstWatchEnd!==undefined&&!ready)
+    assert(final.elapsed<firstWatchEnd+.65,'The stationary delivery owner must yield at its first WATCH boundary');
+   if(ready&&!released){
+    holdAt??=final.elapsed;
+    assert.deepEqual(pose(parked),pose(peer));
+    assert.equal(parked.nativeRouteAdmission,'native-idle');
+    assert.equal(waiting.nativeRouteAdmission,'native-action');
+    assert(!commits.has('task-consequence'));
+    if(final.elapsed-holdAt>=.3){released=true;receive(ready);}
+   }
+   delivery=final.events.find(event=>event.type==='CrateDelivered');
+  }
+  assert(waitingPose&&ready&&released&&delivery);
+  const stroll=commits.get('idle-stroll').nativeIdleStrollBinding.reference;
+  const action=commits.get('task-action').nativeTaskActionBinding;
+  const carry=commits.get('task-consequence').nativeTaskConsequenceBinding.reference;
+  const settlement=commits.get('task-settlement').nativeTaskSettlementBinding.reference;
+  assert.equal(stroll.actorId,Number(peer.id.slice(7)));
+  assert(stroll.worldBoundary.effectiveTime>=holdAt+.3);
+  assert(carry.worldBoundary.effectiveTime>=stroll.worldBoundary.effectiveTime);
+  assert.equal(carry.sourceAction.actionSequence,action.actionSequence);
+  assert.deepEqual([carry.bodyId,settlement.bodyId],[action.reference.request.bodyId,action.reference.request.bodyId]);
+  assert.deepEqual([final.workers[0].x,final.workers[0].z],[Math.fround(destination.x),Math.fround(destination.z)]);
+  assert.equal(delivery.workerId,carrier.id);
+  assert.equal(settlement.crateId,Number(delivery.targetId.slice(6)));
+  assert.deepEqual(Object.keys(final.ledger.entries).filter(key=>!Object.hasOwn(originalLedger.entries,key)),['deliver:'+delivery.targetId]);
+  assert.equal(final.events.filter(event=>event.type==='CropPicked'&&event.targetId===crop.id).length,1);
+  assert.equal(final.events.filter(event=>event.type==='CrateDelivered').length,1);
+  t.diagnostic(JSON.stringify({firstWatchEnd,holdAt,destination,action:action.actionSequence,
+   strollAt:stroll.worldBoundary.effectiveTime,carryAt:carry.worldBoundary.effectiveTime,deliveryAt:delivery.simulationTime,body:carry.bodyId}));
+ }finally{await f.close();}
+});
 
 test('Idle yields the occupied crop at the first WATCH boundary and Carry delivers through a native gate',async()=>{
  const opening=nativeFarmArrivalRouteFixture({peer:false});

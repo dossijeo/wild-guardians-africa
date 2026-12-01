@@ -1208,8 +1208,24 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   WASM y el Host con cola determinista verifican el reintento, el mismo cuerpo
   para el traslado y la entrega, y un único abono antes del fin del turno.
   El control falla al dejar aparcada la primera solicitud bloqueada.
-  Queda resolver el caso en que el bloqueador no abandona el corredor por su
-  intención ordinaria. [Control de tráfico](../../tests/native-production-lifecycle.test.js).
+  [Control de tráfico](../../tests/native-production-lifecycle.test.js).
+
+  Si el punto de entrega de Carry16 está ocupado por un cuerpo Idle
+  acreditado, la acción Harvest15 completada conserva la tarea, el
+  cultivo y la pose. En el siguiente límite WATCH del bloqueador, WASM
+  vuelve a comprobar esa acción y el punto de entrega. Si encuentra un
+  paseo local que cabe dentro del ancla y deja libre el corredor del
+  portador, lo propone mediante Idle22. Con READY retenido, ninguna
+  pose, tarea ni entrada del saldo cambia. Después, Carry16 adquiere por
+  su prueba habitual y la liquidación registra una sola entrega en el
+  punto de entrega original. El control de Game y Draw determinista
+  falla en el primer WATCH con el binario previo.
+  En NVIDIA, se pidió el paseo a 26,95 s y se presentó tras retener
+  READY. El cuerpo 1 conservó la acción y entregó a 34,10 s con un abono.
+  El primer dibujo observado de Carry16 usó una edad de 0,05 s.
+  Draw drenó sin errores. Este recorrido no atraviesa un portón.
+  [Regresión del punto de entrega ocupado](../../tests/migration-harvest-acceptance.pending.test.js) ·
+  [Recibo de NVIDIA](performance/native-desert-carry-endpoint-yield-20261201.json).
 
   Un segundo control cruza el portón con la caja. Idle22 ocupa primero la
   ruta de Task14 y después se queda sobre el cultivo. Al terminar WATCH,
