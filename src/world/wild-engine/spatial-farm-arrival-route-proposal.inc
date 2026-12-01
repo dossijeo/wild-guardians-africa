@@ -59,10 +59,6 @@ static int planFarmArrival(RouteSlot& route,const NativeFarmArrivalResourceReque
  topology=lazy_route_revision();if(previous!=r.profile)spatial_select_nav_profile_index(previous);
  return result;
 }
-static double farmGateSide(const NativeGate& gate,double x,double z){
- return (x-gate.x)*std::sin(gate.yaw)+(z-gate.z)*std::cos(gate.yaw);
-}
-
 // Reconstruct the existing Farm program at a cold boundary. The request owns
 // the current body and source pose. The archived origin is only input to a
 // new proof, and must reproduce the current physical pose exactly.
@@ -161,8 +157,8 @@ static bool detourFarmGateApproach(IntentState& s,const ActiveIntent& intent,Pen
  const auto blockerId=uint64_t(witness[1]);SpatialBodyView blocker;
  if(s.reservedBodies.count(blockerId)||s.suspendedBodies.count(blockerId)||!spatialReadBody(blockerId,blocker)||blocker.kind!=0||!reservationParticipates(body,blocker))return false;
  const auto& r=*draft.farmArrivalRequestSource;const auto& gate=s.gates.at(route.gateReservations.front());
- const double length=route.distances.front(),side=farmGateSide(gate,r.x,r.z);
- if(length<=0||side*farmGateSide(gate,blocker.x,blocker.z)<=0||side*farmGateSide(gate,route.points[route.points.size()-2],route.points.back())>=0||
+ const double length=route.distances.front(),side=gateSide(gate,r.x,r.z);
+ if(length<=0||side*gateSide(gate,blocker.x,blocker.z)<=0||side*gateSide(gate,route.points[route.points.size()-2],route.points.back())>=0||
     sampleRouteTiming(route,witness[3])[2]>=length)return false;
  const double ux=(route.points[0]-r.x)/length,uz=(route.points[1]-r.z)/length,
    along=(blocker.x-r.x)*ux+(blocker.z-r.z)*uz;
@@ -176,7 +172,7 @@ static bool detourFarmGateApproach(IntentState& s,const ActiveIntent& intent,Pen
  for(double clearance:{.08,.20,.32,.44}){
   const double join=std::min(length,along+r.radius+blocker.r+clearance);
   const float x=join==length?route.points[0]:float(r.x+join*ux),z=join==length?route.points[1]:float(r.z+join*uz);
-  if(side*farmGateSide(gate,x,z)<=0)break;
+  if(side*gateSide(gate,x,z)<=0)break;
   const int count=spatial_body_detour(double(r.body),x,z,-1);
   if(count>0&&route.points.size()+2*size_t(count)<=8192){
    const auto points=spatial_bodies_result_ptr();
@@ -201,8 +197,8 @@ static void clearOpposedFarmEgress(IntentState& s,const ActiveIntent& intent,Pen
   if(actor==r.actor||!nativeFarmArrivalRequestBodyCurrent(s,other))continue;
   const auto& peer=*other.farmArrivalRequest;
   const auto direction=[&](uint64_t id){const auto& gate=s.gates.at(id);
-   const double from=farmGateSide(gate,r.x,r.z),incoming=farmGateSide(gate,peer.x,peer.z);
-   return from*incoming<0&&from*farmGateSide(gate,endX,endZ)<0&&incoming*farmGateSide(gate,peer.targetX,peer.targetZ)<0;
+   const double from=gateSide(gate,r.x,r.z),incoming=gateSide(gate,peer.x,peer.z);
+   return from*incoming<0&&from*gateSide(gate,endX,endZ)<0&&incoming*gateSide(gate,peer.targetX,peer.targetZ)<0;
   };
   if(std::none_of(route.gateReservations.begin(),route.gateReservations.end(),direction))continue;
   RouteSlot reverse;uint32_t revision;SpatialBodyView peerBody;
@@ -211,7 +207,7 @@ static void clearOpposedFarmEgress(IntentState& s,const ActiveIntent& intent,Pen
   if(compileGateCrossings(s,reverse,gates,boundaries)!=1||std::none_of(reverse.gateReservations.begin(),reverse.gateReservations.end(),[&](uint64_t id){
     if(std::find(route.gateReservations.begin(),route.gateReservations.end(),id)==route.gateReservations.end()||!direction(id))return false;
     const auto& gate=gates.at(id);
-    return farmGateSide(gate,peer.x,peer.z)*farmGateSide(gate,reverse.points[reverse.points.size()-2],reverse.points.back())<0&&gateCrossingFixedClear(gate,reverse,peerBody)==1;
+    return gateSide(gate,peer.x,peer.z)*gateSide(gate,reverse.points[reverse.points.size()-2],reverse.points.back())<0&&gateCrossingFixedClear(gate,reverse,peerBody)==1;
   }))continue;
   opposed.push_back(std::move(reverse));
  }
@@ -225,8 +221,8 @@ static void clearOpposedFarmEgress(IntentState& s,const ActiveIntent& intent,Pen
  for(int degrees:{20,-20,35,-35,50,-50,65,-65,80,-80}){
   const double a=angle+degrees*std::acos(-1.)/180;
   const float x=float(r.targetX+(farmArrivalRadius-.01)*std::cos(a)),z=float(r.targetZ+(farmArrivalRadius-.01)*std::sin(a));
-  if(std::any_of(route.gateReservations.begin(),route.gateReservations.end(),[&](uint64_t id){const auto& gate=s.gates.at(id);const double side=farmGateSide(gate,endX,endZ);
-    return side*farmGateSide(gate,r.x,r.z)<0&&side*farmGateSide(gate,x,z)<=0;
+  if(std::any_of(route.gateReservations.begin(),route.gateReservations.end(),[&](uint64_t id){const auto& gate=s.gates.at(id);const double side=gateSide(gate,endX,endZ);
+    return side*gateSide(gate,r.x,r.z)<0&&side*gateSide(gate,x,z)<=0;
   }))continue;
   if(!farmArrivalApproachClear(r,x,z,route.workerDrySweep)||std::any_of(opposed.begin(),opposed.end(),[&](const auto& reverse){return blocks(reverse,x,z);}))continue;
   auto path=route.points;path.insert(path.end(),{x,z});

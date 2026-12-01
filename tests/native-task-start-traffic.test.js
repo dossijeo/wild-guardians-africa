@@ -6,6 +6,7 @@ import {createThreadedSpatialWorld} from '../src/world/wild-engine/spatial-threa
 import {createPlant} from '../src/simulation/crops.js';
 import {createNativeIntentProduction} from '../src/simulation/native-intent-production.js';
 import {nativeIdleCycleGameFixture} from './helpers/native-idle-cycle-game.js';
+import {nativeInitialIdleGameFixture} from './helpers/native-initial-idle-game.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 
 function assertBodyClearance(origin,points,blocker,radius){
@@ -140,7 +141,7 @@ for(const threaded of [false,true])test(`Task14 bypasses a parked worker before 
  }finally{f?.close();await runtime?.dispose();}
 });
 
-test('ordinary Harvest bypasses a parked worker and uses the same gate for Task14 and Carry16',async()=>{
+function gatedHarvestWithParkedPeer({parkedZ=5.1,watch=false}={}){
  const idle=nativeIdleCycleGameFixture({peer:false,remaining:5});
  const state=structuredClone(idle.state);
  idle.close();
@@ -149,16 +150,18 @@ test('ordinary Harvest bypasses a parked worker and uses the same gate for Task1
  Object.assign(worker,{x:-14,z:3.2});
  Object.assign(center,{x:-14,z:-1.6});
  Object.assign(state.plants.find(s=>s.id==='plant-900098'),{x:worker.x,z:worker.z});
- state.structures.push({id:'structure-1000000',created:29207,kind:'wall',material:'zarzas',gate:true,
-  x:-14,z:8.2,yaw:0,hp:60,maxHp:60,status:'intact',villageId:worker.villageId,cost:10,collapseRemaining:0});
+ const gate={id:'structure-1000000',created:29207,kind:'wall',material:'zarzas',gate:true,
+  x:-14,z:8.2,yaw:0,hp:60,maxHp:60,status:'intact',villageId:worker.villageId,cost:10,collapseRemaining:0};
+ state.structures.push(gate);
  const peerCenter={...center,id:'structure-'+state.nextId++,x:-30,z:4};
  state.structures.push(peerCenter);
  const person={...state.people.find(p=>p.id===worker.personId),id:'person-991001'};
  state.people.push(person);
- const peer={...structuredClone(worker),id:'worker-900012',personId:person.id,centerId:peerCenter.id,z:5.1};
+ const peer={...structuredClone(worker),id:'worker-900012',personId:person.id,centerId:peerCenter.id,z:parkedZ};
  const anchor=createPlant('plant-'+state.nextId++,'mijo',peer.x,peer.z,peer.centerId);
  anchor.water[0].status='manual';
  peer.idleState.anchorId='farm-'+anchor.id;
+ if(watch)Object.assign(peer.idleState,{mode:'watch',elapsed:0,remaining:1.6,rng:0x12345678,approachRetry:0});
  state.workers.push(peer);
  const crop=createPlant('plant-'+state.nextId++,'mijo',-14,11.8,center.id);
  crop.growth=999999;
@@ -166,6 +169,74 @@ test('ordinary Harvest bypasses a parked worker and uses the same gate for Task1
  state.plants.push(anchor,crop);
 
  const chunkKeys=[...Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`),'2,-1','2,0','2,1'];
+ return {state,worker,peer,gate,crop,chunkKeys};
+}
+
+test('a proved leaf obstruction can leave a closed gate without acquiring its motor',()=>{
+ const f=nativeInitialIdleGameFixture({peer:true,admitPeer:false,mode:'watch',configureState(state,{point}){
+  const [idle,waiting]=state.workers,center=state.structures.find(s=>s.id===idle.centerId);
+  idle.centerId='structure-1000002';
+  state.structures.push({...center,id:idle.centerId,x:-32,z:-22});
+  Object.assign(idle,point(3.9,0),{z:.05});
+  Object.assign(waiting,point(-6,0));
+  Object.assign(state.plants[0],point(6,0));
+  const anchor=createPlant('plant-900098','mijo',idle.x,idle.z,idle.centerId);
+  anchor.water[0].status='manual';
+  state.plants.push(anchor);
+  idle.idleState={anchorId:'farm-'+anchor.id,mode:'watch',elapsed:0,remaining:1.6,rng:0x12345678,approachRetry:0};
+ }});
+ try{
+  const {w,state,planner,point}=f,[idle,waiting]=state.workers;
+  assert(planner.cancelNativeTaskStartProposal(f.peerProposal.ticket));
+  const plateau=point(0,0);
+  f.session.core.setSettlement(plateau.x,plateau.z,24,24);
+  const gate={id:'structure-990001',gate:true,status:'intact',material:'zarzas',...point(3,0),z:.05,gateOpen:0,yaw:Math.PI/2};
+  const service=createSpatialGateIntents(f.session,state);
+  assert(service.register(gate));
+  assert.equal(service.installMechanism(gate.id,gate.material).status,'installed');
+  const commit=({status,proposal},apply,startsMotion=false)=>{
+   assert.equal(status,'proposed');
+   const tuple=Array.from(new Float64Array(w.memory.buffer,w.nav_intent_barrier_proposal_ticket_ptr(),6));
+   assert.equal(apply(...tuple.slice(0,5),proposal.ticket.ticket),1);
+   if(startsMotion)assert.equal(planner.beginNativeRouteExecution().status,'started');
+   assert.equal(planner.commitNativeCausalClock().status,'committed');
+   return proposal;
+  };
+  commit(planner.prepareNativeInitialIdleBodyProposal(planner.nativeInitialIdleRequestReference(f.actor)),w.nav_initial_idle_body_proposal_commit_bound);
+  planner.projectNativeInitialIdleBody(state,idle);
+  commit(planner.prepareNativeIdleCycleProposal(f.actor),w.nav_idle_cycle_proposal_commit_bound);
+  planner.projectNativeIdleCycle(state,idle);
+
+  const request=planner.pendingTaskRoute(waiting.id),policy={bodyId:3,radius:.28,urgent:false,
+   runRemaining:waiting.runRemaining,runPhase:waiting.runPhase,walkPhase:waiting.walkPhase,carryPhase:waiting.carryPhase};
+  const attempt=()=>planner.prepareNativeTaskStartProposal(request,policy);
+  assert.equal(attempt().status,'unsupported');
+  const sweep=new Float64Array(w.memory.buffer,w.nav_gate_sweep_result_ptr(),6);
+  assert.deepEqual([sweep[0],sweep[1],sweep[4]],[990001,1,1]);
+  assert.equal(w.nav_intent_barrier_proposal_ticket(),0);
+  const closed=service.read(gate.id);
+  assert.equal(closed.opening,0);
+
+  f.advance(1.65);
+  planner.projectNativeIdleCycle(state,idle);
+  assert.equal(planner.nativeIdleCycleNextRequest(f.actor).idleState.mode,'walk');
+  const egress=commit(planner.prepareNativeIdleStrollProposal(f.actor),w.nav_idle_stroll_proposal_commit_bound,true);
+  assert.deepEqual(egress.gates,[]);
+  assert(egress.points.every((v,i)=>i%2!==0||v>gate.x+.28));
+  f.advance(egress.endTime-state.elapsed+.05);
+  const after=service.read(gate.id);
+  assert.deepEqual([after.opening,after.from,after.target,after.at],[closed.opening,closed.from,closed.target,closed.at]);
+  const start=attempt();
+  assert.equal(start.status,'proposed');
+  assert.deepEqual(start.proposal.gates.map(g=>g.gateId),[990001]);
+  assert.equal(start.proposal.taskId,request.taskId);
+  assert.equal(service.read(gate.id).opening,0);
+  assert(planner.cancelNativeTaskStartProposal(start.proposal.ticket));
+ }finally{f.close();}
+});
+
+test('ordinary Harvest bypasses a parked worker and uses the same gate for Task14 and Carry16',async()=>{
+ const {state,worker,peer,crop,chunkKeys}=gatedHarvestWithParkedPeer();
  const commits=new Map(),shownGates=new Set();
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,
   onCommit(record,receipt){commits.set(record.kind,{receipt,record});}});
@@ -208,5 +279,80 @@ test('ordinary Harvest bypasses a parked worker and uses the same gate for Task1
   assert.equal(final.events.filter(event=>event.type==='CrateDelivered').length,1);
   assert(Object.hasOwn(final.ledger.entries,'deliver:'+delivery.targetId));
   assert.deepEqual(f.host.inspect().errors,[]);
+ }finally{await f.close();}
+});
+
+test('ordinary Harvest waits for Idle22 to clear the occupied gate exit at its first WATCH',async t=>{
+ const {state,worker,peer,gate,crop,chunkKeys}=gatedHarvestWithParkedPeer({parkedZ:9.1,watch:true});
+ const gateId=Number(gate.id.slice(10)),peerId=Number(peer.id.slice(7));
+ const pose=w=>[w.x,w.z,w.heading,w.walkPhase,w.runPhase,w.carryPhase,w.runRemaining];
+ const commits=new Map(),shownGates=new Set();
+ let ready,holdAt,watchEnd,waiting,released=false,delivery,final;
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawFarmGate:true,onCommit(record,receipt){
+  if(record.kind==='idle-cycle'&&receipt.nativeIdleCycleBinding.reference.actorId===peerId)
+   watchEnd??=receipt.nativeIdleCycleBinding.reference.worldBoundary.effectiveTime+1.6;
+  if(record.kind==='idle-stroll'&&receipt.nativeIdleStrollBinding.reference.actorId!==peerId)return;
+  commits.set(record.kind,{record,receipt});
+ }});
+ const receive=f.resourcePort.onmessage;
+ f.resourcePort.onmessage=event=>{
+  if(!ready&&event.data.kind==='nativeGateResourcesResult'&&event.data.result?.preparedIdleStrollTemplate?.actorId===peerId){
+   ready=event;
+   return;
+  }
+  receive(event);
+ };
+ try{
+  await untilProduction(f,()=>f.records.filter(r=>r.kind==='initial-idle-body'&&r.committed).length===2);
+  assert(f.command({kind:'harvest',id:'egress-harvest',targetId:crop.id}).value);
+  for(let i=0;i<350&&!delivery;i++){
+   final=f.advance(.05);await f.present();
+   assert.deepEqual(f.faults,[]);
+   const [harvester,parked]=final.workers,last=f.authority.nativeIntentProductionStatus().last;
+   if(last?.kind==='task-start'&&last.status==='blocked')
+    waiting??={actor:pose(harvester),peer:pose(parked),taskId:harvester.taskId};
+   if(watchEnd!==undefined&&!ready)
+    assert(final.elapsed<watchEnd+.65,'The gate exit must clear at the first WATCH boundary');
+   if(ready&&!released){
+    holdAt??=final.elapsed;
+    assert.deepEqual(pose(parked),waiting.peer);
+    assert.deepEqual(pose(harvester),waiting.actor);
+    assert.equal(harvester.taskId,waiting.taskId);
+    assert.equal(final.structures.find(s=>s.id===gate.id).gateOpen,1);
+    assert.equal(final.plants.find(s=>s.id===crop.id).alive,true);
+    assert.deepEqual(final.ledger,state.ledger);
+    assert(!commits.has('task-start'));
+    if(final.elapsed-holdAt>=.3){released=true;receive(ready);}
+   }
+   const frame=f.host.inspect().nativeRouteFrame;
+   if(frame?.bindings.some(binding=>binding.nativeGate?.gateId===gateId)){
+    for(const kind of ['task-start','task-consequence'])
+     if(frame.worldBoundary?.ticket===commits.get(kind)?.receipt.worldBoundary.ticket)shownGates.add(kind);
+   }
+   delivery=final.events.find(event=>event.type==='CrateDelivered');
+  }
+  assert(waiting&&ready&&released&&delivery);
+  const {record:idle,receipt:idleReceipt}=commits.get('idle-stroll');
+  const stroll=idleReceipt.nativeIdleStrollBinding.reference;
+  const start=commits.get('task-start').receipt.nativeTaskStartBinding;
+  const action=commits.get('task-action').receipt.nativeTaskActionBinding.reference.request;
+  const carry=commits.get('task-consequence').receipt.nativeTaskConsequenceBinding;
+  const settlement=commits.get('task-settlement').receipt.nativeTaskSettlementBinding.reference;
+  assert.deepEqual(idle.resources.gates,[]);
+  assert(idle.resources.points.every((v,i)=>i%2===0||v>gate.z+.28));
+  assert(stroll.worldBoundary.effectiveTime>=holdAt+.3);
+  assert(start.reference.worldBoundary.effectiveTime>=stroll.worldBoundary.effectiveTime);
+  assert.equal(start.reference.taskId,Number(waiting.taskId.slice(5)));
+  assert.deepEqual(start.gateIds,[gateId]);
+  assert.deepEqual(carry.gateIds,[gateId]);
+  assert.deepEqual([...shownGates],['task-start','task-consequence']);
+  assert.deepEqual([start.reference.bodyId,action.bodyId,carry.reference.bodyId,settlement.bodyId],[1,1,1,1]);
+  assert.equal(delivery.workerId,worker.id);
+  assert.equal(final.events.filter(event=>event.type==='CropPicked'&&event.targetId===crop.id).length,1);
+  assert.equal(final.events.filter(event=>event.type==='CrateDelivered').length,1);
+  assert.deepEqual(Object.keys(final.ledger.entries).filter(key=>!Object.hasOwn(state.ledger.entries,key)),['deliver:'+delivery.targetId]);
+  assert.deepEqual(f.host.inspect().errors,[]);
+  t.diagnostic(JSON.stringify({watchEnd,holdAt,strollAt:stroll.worldBoundary.effectiveTime,strollBody:stroll.bodyId,
+   startAt:start.reference.worldBoundary.effectiveTime,deliveryAt:delivery.simulationTime,body:start.reference.bodyId,gateId}));
  }finally{await f.close();}
 });

@@ -25,6 +25,13 @@ struct NativeGate {
   std::array<std::vector<double>,4> workerParts,fullParts;
   std::map<uint64_t,GateCrossingReservation> crossings;
 };
+static double gateSide(const NativeGate& gate,double x,double z){
+ return (x-gate.x)*std::sin(gate.yaw)+(z-gate.z)*std::cos(gate.yaw);
+}
+static bool clearOfGateEnvelope(const NativeGate& gate,double x,double z,double radius){
+ const auto& envelope=gate.unsupported;
+ return std::hypot(x-envelope.x,z-envelope.z)>envelope.circleRadius+radius+.001;
+}
 // A transient transaction proposal, not another live gate/planning model.
 struct NativeGateMotionProposal {
   bool pending=false,causal=false;uint32_t session=0;uint64_t ticket=0;

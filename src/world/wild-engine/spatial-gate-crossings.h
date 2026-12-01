@@ -11,8 +11,32 @@ bool gateRouteBindingsCoherent(const IntentState& s,const RouteSlot& route,uint3
   }
   return true;
 }
+// An Idle route can leave a stationary gate on the side where its body
+// already stands. Its entire swept disc must clear the fixed mechanism, and
+// its endpoint must also be clear of the full motor envelope.
+bool gateStationaryEgressClear(const IntentState& s,const NativeGate& gate,double x,double z,
+    const std::vector<float>& points,const SpatialBodyView& body){
+  if(!gate.mesh||!gate.defined||gate.status!=0||!gate.staticSweepCertified||!gateStaticProofCurrent(s)||
+     !gate.crossings.empty()||gateMotionPending(gate,s.effectiveTime)||points.size()<2||
+     clearOfGateEnvelope(gate,x,z,body.r)||!clearOfGateEnvelope(gate,points[points.size()-2],points.back(),body.r))return false;
+  const double side=gateSide(gate,x,z),direction=side<0?-1:1;
+  if(std::abs(side)<=body.r+.001)return false;
+  const auto& envelope=gate.unsupported;
+  for(size_t i=0;i<points.size();i+=2){
+    const double nx=points[i],nz=points[i+1];
+    if(direction*gateSide(gate,nx,nz)<=body.r+.001)return false;
+    double range[2];
+    const int hit=spatialNativeGateCircleRange(x,z,nx,nz,envelope.x,envelope.z,envelope.circleRadius+body.r+.001,range);
+    if(hit<0)return false;
+    int mask;
+    if(hit&&gateMechanismSegment(gate,body,x+(nx-x)*range[0],z+(nz-z)*range[0],
+       x+(nx-x)*range[1],z+(nz-z)*range[1],mask)!=1)return false;
+    x=nx;z=nz;
+  }
+  return true;
+}
 int compileGateCrossings(IntentState& s,RouteSlot& candidate,std::map<uint64_t,NativeGate>& proposed,
-    std::vector<GateCrossingBoundary>& boundaries,bool requireGate=true){
+    std::vector<GateCrossingBoundary>& boundaries,bool requireGate=true,const SpatialBodyView* idleEgress=nullptr){
   for(const auto& [id,gate]:proposed){
     if(gate.status==2)continue;
     bool relevant=false;double x=candidate.originX,z=candidate.originZ,before=0,last=0;
@@ -26,6 +50,9 @@ int compileGateCrossings(IntentState& s,RouteSlot& candidate,std::map<uint64_t,N
     }
     if(!relevant)continue;
     if(!gate.mesh||!gate.defined||gate.status!=0||!gate.staticSweepCertified||gate.crossings.size()>=4096)return -2;
+    // The acquired route still participates in gateSweepBodies if a later
+    // motor proposal tries to change this gate while the worker is leaving.
+    if(idleEgress&&gateStationaryEgressClear(s,gate,candidate.originX,candidate.originZ,candidate.points,*idleEgress))continue;
     std::vector<GateRouteRange> nearby,closed,swing;
     if(gateRouteRanges(s,gate,candidate,nearby,closed,swing)!=1)return -2;
     const double ahead=std::max(4.0,gate.trigger+1),crossing=gateFirstActivation(s,candidate,nearby,closed,gate.closed,ahead),
@@ -73,8 +100,8 @@ int gateCrossingFixedClear(const NativeGate& gate,const RouteSlot& route,const S
 }
 int proveGateRouteAdmission(IntentState& s,const ActiveIntent& intent,RouteSlot& candidate,
     uint64_t bodyId,const SpatialBodyView& body,std::map<uint64_t,NativeGate>& proposed,
-    std::vector<GateCrossingBoundary>& boundaries,bool requireGate=true,const NativeTaskActionBinding* transferFrom=nullptr,const NativeTaskSettlementBinding* stationaryFrom=nullptr,const NativeHomeResourceRequest* homeRequestFrom=nullptr,const NativeInitialIdleBodyBinding* initialIdleBodyFrom=nullptr,const NativeIdleCycleBinding* idleCycleFrom=nullptr,const NativeWorkerPoseResourceRequest* heldIdlePoseFrom=nullptr,const NativeFarmArrivalRouteBinding* heldFarmFrom=nullptr){
-  int result=compileGateCrossings(s,candidate,proposed,boundaries,requireGate);
+    std::vector<GateCrossingBoundary>& boundaries,bool requireGate=true,const NativeTaskActionBinding* transferFrom=nullptr,const NativeTaskSettlementBinding* stationaryFrom=nullptr,const NativeHomeResourceRequest* homeRequestFrom=nullptr,const NativeInitialIdleBodyBinding* initialIdleBodyFrom=nullptr,const NativeIdleCycleBinding* idleCycleFrom=nullptr,const NativeWorkerPoseResourceRequest* heldIdlePoseFrom=nullptr,const NativeFarmArrivalRouteBinding* heldFarmFrom=nullptr,bool idleEgress=false){
+  int result=compileGateCrossings(s,candidate,proposed,boundaries,requireGate,idleEgress?&body:nullptr);
   if(result==1)for(uint64_t id:candidate.gateReservations){
     result=gateCrossingFixedClear(proposed.at(id),candidate,body);if(result!=1)break;
     if(!gateSweepBodies(s,proposed.at(id),&candidate,bodyId)){result=0;break;}

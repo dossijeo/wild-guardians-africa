@@ -64,9 +64,9 @@ static bool clearOfTaskRoute(const RouteSlot& route,double x,double z,double cle
  }
  return true;
 }
-static std::optional<NativeIdleCycleDecision> localIdleTrafficYield(
+static std::optional<NativeIdleCycleDecision> localIdleTrafficYield(const IntentState& s,
     const NativeIdleCycleBodySource& idle,const std::array<double,24>& header,uint32_t rng,double approachRetry,
-    const RouteSlot& route,double clearance){
+    const RouteSlot& route,double clearance,const NativeGate* egressGate=nullptr){
  // At the normal WATCH boundary, choose a local stroll whose final disc
  // leaves the waiting worker's entire corridor clear, regardless of retiming.
  const double targetX=route.points[route.points.size()-2],targetZ=route.points.back();
@@ -79,6 +79,11 @@ static std::optional<NativeIdleCycleDecision> localIdleTrafficYield(
  clearanceProfile.workerWadingSweep=usesWadingWorkerProof();
  clearanceProfile.workerDrySweep=usesInlandWorkerProof()&&!clearanceProfile.workerWadingSweep;
  std::optional<NativeIdleCycleDecision> selected;
+ SpatialBodyView parked;
+ if(egressGate&&!spatialReadBody(idle.body,parked)){
+  if(previous!=idle.profile)spatial_select_nav_profile_index(previous);
+  return std::nullopt;
+ }
  for(int offset:{0,1,-1,2,-2,3,-3,4}){
   const double angle=heading+offset*step;
   const float x=float(header[11]+radius*std::cos(angle)),z=float(header[12]+radius*std::sin(angle));
@@ -97,8 +102,10 @@ static std::optional<NativeIdleCycleDecision> localIdleTrafficYield(
    fromX=toX;fromZ=toZ;
   }
   if(!local)continue;
+  std::vector<float> pointsCopy(points,points+size_t(count)*2);
+  if(egressGate&&!gateStationaryEgressClear(s,*egressGate,idle.x,idle.z,pointsCopy,parked))continue;
   auto& next=selected.emplace();
-  next.points.assign(points,points+size_t(count)*2);next.x=x;next.z=z;next.topology=lazy_route_revision();
+  next.points=std::move(pointsCopy);next.x=x;next.z=z;next.topology=lazy_route_revision();
   next.state={3,0,0,double(rng),approachRetry,0};next.status=1;
   break;
  }
@@ -124,7 +131,7 @@ static std::optional<NativeIdleCycleDecision> idleCropTrafficYield(const IntentS
  const double targetX=route->points[route->points.size()-2],targetZ=route->points.back(),clearance=idle.radius+waiting.r;
  if(targetX!=float(header[11])||targetZ!=float(header[12])||
     std::hypot(idle.x-targetX,idle.z-targetZ)>clearance)return std::nullopt;
- return localIdleTrafficYield(idle,header,rng,approachRetry,*route,clearance);
+ return localIdleTrafficYield(s,idle,header,rng,approachRetry,*route,clearance);
 }
 static std::optional<NativeIdleCycleDecision> idleDeliveryTrafficYield(const IntentState& s,
     const NativeIdleCycleBodySource& idle,const std::array<double,24>& header,uint32_t rng,double approachRetry){
@@ -150,7 +157,36 @@ static std::optional<NativeIdleCycleDecision> idleDeliveryTrafficYield(const Int
  RouteSlot route;
  uint32_t topology;
  if(prepareTaskDeliveryTiming(route,carrier->actor,carrier->actionBinding->actual,effect[5],effect[6],s.effectiveTime,topology)!=1)return std::nullopt;
- return localIdleTrafficYield(idle,header,rng,approachRetry,route,physical.r+parked.r);
+ return localIdleTrafficYield(s,idle,header,rng,approachRetry,route,physical.r+parked.r);
+}
+static std::optional<NativeIdleCycleDecision> idleGateTrafficYield(const IntentState& s,
+    const NativeIdleCycleBodySource& idle,const std::array<double,24>& header,uint32_t rng,double approachRetry){
+ if(s.gates.empty()||idleCycleOutsideAnchor(idle,header)||header[13]<1||!gateStaticProofCurrent(s))return std::nullopt;
+ SpatialBodyView parked;
+ if(!spatialReadBody(idle.body,parked))return std::nullopt;
+ std::optional<NativeIdleCycleDecision> selected;
+ uint64_t firstRequest=std::numeric_limits<uint64_t>::max();
+ for(const auto& [actor,intent]:s.activeIntents){
+  if(actor==idle.actor||intent.resourceRequestSequence>=firstRequest)continue;
+  const auto* route=currentTaskResourceRoute(s,intent);
+  if(!route||!route->taskGateWait)continue;
+  const auto& wait=*route->taskGateWait;
+  if(wait.body!=idle.body||wait.x!=idle.x||wait.z!=idle.z)continue;
+  const auto gate=s.gates.find(wait.gate);
+  if(gate==s.gates.end()||gate->second.mechanism!=wait.mechanism||!gate->second.mesh||
+     gate->second.status!=0||!gate->second.crossings.empty()||gateMotionPending(gate->second,s.effectiveTime)||
+     gateOpening(gate->second,s.effectiveTime)!=wait.opening)continue;
+  const auto worker=s.workers.find(actor);SpatialBodyView body;
+  if(worker==s.workers.end()||worker->second.inactiveSequence||!worker->second.bodyBound||
+     !spatialReadBody(worker->second.body,body)||body.kind!=0||body.x!=route->originX||body.z!=route->originZ||
+     s.reservedBodies.count(worker->second.body)||s.suspendedBodies.count(worker->second.body)||
+     !reservationParticipates(parked,body))continue;
+  if(auto yield=localIdleTrafficYield(s,idle,header,rng,approachRetry,*route,parked.r+body.r,&gate->second)){
+   selected=std::move(yield);
+   firstRequest=intent.resourceRequestSequence;
+  }
+ }
+ return selected;
 }
 static NativeIdleCycleDecision chooseNativeIdleCycleNext(const IntentState& s,const NativeIdleCycle& cycle){
  NativeIdleCycleDecision next;const auto& h=cycle.binding->actual.header;const auto& q=cycle.binding->source;
@@ -171,6 +207,7 @@ static NativeIdleCycleDecision chooseNativeIdleCycleNext(const IntentState& s,co
  if(phase[2]>1e-9){next.state=phase;next.status=1;return next;}
  if(phase[0]==1){next.state={2,0,h[15]*(1+std::floor(idleCycleRandom(rng)*2)),double(rng),phase[4],0};next.status=1;return next;}
  const bool ordinaryWalk=idleCycleRandom(rng)<1./3.;
+ if(auto yield=idleGateTrafficYield(s,q,h,rng,phase[4]))return std::move(*yield);
  if(auto yield=idleCropTrafficYield(s,q,h,rng,phase[4]))return std::move(*yield);
  if(auto yield=idleDeliveryTrafficYield(s,q,h,rng,phase[4]))return std::move(*yield);
  if(ordinaryWalk&&std::hypot(q.x-h[11],q.z-h[12])<=h[13]){

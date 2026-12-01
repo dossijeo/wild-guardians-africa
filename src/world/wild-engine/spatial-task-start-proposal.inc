@@ -55,14 +55,28 @@ static int stageNativeTaskStartProposal(double session,double slot,double genera
   if(intent.heldIdleTaskSource){const auto& q=*intent.heldIdleTaskSource;if(!nativeHeldIdleTaskBodyCurrent(s,intent)||phaseSeed!=std::array<double,3>{q.runPhase,q.walkPhase,q.carryPhase}||runBudget!=q.runRemaining)return -3;}
   if(intent.restoredWaitingTaskMotion){const auto& q=*intent.restoredWaitingTaskMotion;if(phaseSeed!=std::array<double,3>{q[1],q[2],q[3]}||runBudget!=q[4])return -3;}
   PendingNativeMotionDraft draft;draft.slot=uint32_t(slot);draft.generation=uint32_t(generation);draft.body=uint64_t(bodyId);
-  auto& endpointBlocker=s.routeSlots[draft.slot].taskEndpointBlocker;
+  auto& pending=s.routeSlots[draft.slot];
+  auto& endpointBlocker=pending.taskEndpointBlocker;
   endpointBlocker=0;
+  pending.taskGateWait.reset();
+  const auto markEgress=[&](uint64_t id,uint64_t blockerId,const SpatialBodyView& blocker){
+    const auto found=s.gates.find(id);
+    if(found==s.gates.end()||source->points.size()<2)return false;
+    const auto& gate=found->second;
+    const double from=gateSide(gate,body.x,body.z);
+    if(!gate.mesh||gate.status!=0||!gate.crossings.empty()||gateMotionPending(gate,s.effectiveTime)||
+       from*gateSide(gate,source->points[source->points.size()-2],source->points.back())>=0||
+       from*gateSide(gate,blocker.x,blocker.z)>=0||clearOfGateEnvelope(gate,blocker.x,blocker.z,blocker.r))return false;
+    pending.taskGateWait=TaskGateWait{blockerId,id,gate.mechanism,blocker.x,blocker.z,gateOpening(gate,s.effectiveTime)};
+    return true;
+  };
   draft.taskIdentity={double(intent.task),double(intent.target)};draft.taskPhaseSeed=phaseSeed;draft.stationarySource=intent.settlementBinding;draft.initialIdleBodySource=intent.initialIdleBodyBinding;draft.idleCycleSource=intent.idleCycle;draft.heldIdleTaskSource=intent.heldIdleTaskSource;draft.route.points=source->points;
   const int previous=lazy_selected_context();
   const auto selectProfile=[&](int profile){if(lazy_selected_context()!=profile)spatial_select_nav_profile_index(profile);};
   const bool savannaWorker=usesInlandWorkerProof();
   const auto prove=[&](RouteSlot& route,std::map<uint64_t,NativeGate>& gates,
       std::vector<GateCrossingBoundary>& boundaries,uint32_t& topology){
+    s.gateSweepResult.fill(0);
     selectProfile(intent.profile);
     const int timing=prepareRouteTiming(route,source->actor,body.x,body.z,s.effectiveTime,radius,2,flags,runBudget,true,false,savannaWorker);
     topology=lazy_route_revision();selectProfile(previous);
@@ -72,6 +86,11 @@ static int stageNativeTaskStartProposal(double session,double slot,double genera
     return proveGateRouteAdmission(s,intent,route,draft.body,body,gates,boundaries,false,nullptr,draft.stationarySource.get(),nullptr,draft.initialIdleBodySource.get(),draft.idleCycleSource?draft.idleCycleSource->binding.get():nullptr,draft.heldIdleTaskSource.get());
   };
   int result=prove(draft.route,draft.gates,draft.boundaries,draft.topology);
+  const auto initialSweep=s.gateSweepResult;
+  if(result==-7&&initialSweep[0]&&initialSweep[4]==1&&initialSweep[1]!=bodyId){
+    const auto blockerId=uint64_t(initialSweep[1]);SpatialBodyView blocker;
+    if(readStationaryTaskBlocker(s,blockerId,body,blocker))markEgress(uint64_t(initialSweep[0]),blockerId,blocker);
+  }
   if(result==0&&s.reservationResult[0]==1){
     const auto witness=s.reservationResult;
     const auto staticWitness=s.gateStaticResult;
@@ -107,7 +126,10 @@ static int stageNativeTaskStartProposal(double session,double slot,double genera
       }
     }
     s.gateStaticResult=staticWitness;
-    if(result!=1){s.reservationResult=witness;s.timingRejection=rejection;}
+    if(result!=1){
+      s.reservationResult=witness;s.gateSweepResult=initialSweep;s.timingRejection=rejection;
+      if(stationary)for(uint64_t id:draft.route.gateReservations)if(markEgress(id,blockerId,blocker))break;
+    }
   }
   if(result!=1)return result;
   const int staged=stageWorldMutationBoundary(nullptr,0);if(staged!=1)return staged;

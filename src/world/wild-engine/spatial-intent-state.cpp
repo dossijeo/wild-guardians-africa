@@ -396,6 +396,10 @@ struct RouteHold {
   double distance=0,from=0,until=0,delay=0;
   uint64_t gate=0;
 };
+struct TaskGateWait {
+  uint64_t body=0,gate=0,mechanism=0;
+  double x=0,z=0,opening=0;
+};
 // Immutable association metadata owned by the current native route version.
 // No geometry, trajectory or second body registry is retained here.
 struct NativeTaskStartOrigin {
@@ -449,6 +453,7 @@ struct RouteSlot {
   int motionFlags=0;double runDistance=0,runSpeed=0,runBudget=0;
   uint32_t generation=0;bool active=false,pendingResources=false;
   uint64_t taskEndpointBlocker=0;
+  std::optional<TaskGateWait> taskGateWait;
   // Admission fence in the existing slot, not a duplicate trajectory store.
   bool reserved=false;uint64_t reservationBody=0;
   bool hasExecution=false;
@@ -1275,6 +1280,7 @@ void releaseRoute(IntentState& s,ActiveIntent& intent){
       }
       if(route.suspended)s.suspendedBodies.erase(route.reservationBody);
       route.taskEndpointBlocker=0;
+      route.taskGateWait.reset();
       route.suspended=route.resumable=false;route.motionOffset.fill(0);route.suspendedAt=0;route.stoppedTaskForHome=route.stoppedTaskReplanWaiting=false;
       route.centerEncounter.reset();route.animalRouteBinding.reset();route.startBinding.reset();route.consequenceBinding.reset();route.homeBinding.reset();route.idleStrollBinding.reset();route.farmArrivalBinding.reset();route.active=route.pendingResources=false;route.points.clear();route.distances.clear();route.timingMode=0;
       route.holds.clear();route.waitGate=0;route.gateCandidate=route.workerDrySweep=route.workerWadingSweep=route.animalAttackSweep=false;route.departureTime=0;
@@ -1347,6 +1353,9 @@ static const RouteSlot* currentTaskResourceRoute(const IntentState& s,const Acti
 }
 bool gateStaticProofCurrent(const IntentState&);
 bool gateRouteBindingsCoherent(const IntentState&,const RouteSlot&,uint32_t);
+bool gateMotionPending(const NativeGate&,double);
+double gateOpening(const NativeGate&,double);
+bool gateStationaryEgressClear(const IntentState&,const NativeGate&,double,double,const std::vector<float>&,const SpatialBodyView&);
 #include "spatial-task-consequence-source.h"
 #include "spatial-idle-cycle.h"
 static bool intactAttackCenter(const Target& target){

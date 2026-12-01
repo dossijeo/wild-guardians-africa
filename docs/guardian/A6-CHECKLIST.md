@@ -1283,6 +1283,26 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   [Control de Task14](../../tests/native-task-start-traffic.test.js) ·
   [Recibo de NVIDIA](performance/native-desert-task14-parked-detour-20261201.json).
 
+  Si el otro trabajador está a la salida del portón y bloquea el barrido
+  de la hoja cerrada o la reserva del cruce abierto, WASM identifica el
+  cuerpo estacionario y la posición de la hoja. En su primer límite
+  WATCH, Idle22 busca un paseo que permanece en ese lado, comprueba el
+  barrido contra el mecanismo fijo y termina fuera de la envolvente del
+  motor y del corredor de Task14. La hoja conserva su posición durante
+  esa maniobra. Task14 vuelve a acreditar el cruce con su misma
+  asignación. El control de hoja cerrada comprueba el rechazo por barrido
+  y la nueva propuesta del mismo cruce. Con la hoja abierta, Game y el Host
+  determinista conservan ambas poses y la asignación mientras se retiene
+  READY. Después, el mismo cuerpo cosecha, cruza con Carry16 y genera un
+  solo abono. En NVIDIA con el portón abierto, el paseo se seleccionó al
+  terminar WATCH a 13,00 s y se presentó a los 14,90 s sin controlar la hoja.
+  Los dos rigs conservaron sus 56 mallas. Task14 y Carry16 cruzaron el
+  portón 1000000 y la entrega se confirmó una vez a los 42,75 s. Draw drenó
+  sin errores. El primer envío observado de Task14 junto a la hoja tenía
+  edad 0,05 s; queda pendiente la comprobación de su primera muestra.
+  [Controles de salida ocupada](../../tests/native-task-start-traffic.test.js) ·
+  [Recibo de NVIDIA](performance/native-desert-task14-gate-egress-20261201.json).
+
   En el control aislado de la sexta oleada de Sabana, los tres golpes de 5063
   dejan a 5067 esperando. La salida original de 5063 también queda bloqueada
   por el cuerpo de 5067. Route26 puede usar el desvío nativo tras comprobar
