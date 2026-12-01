@@ -921,7 +921,9 @@ Edge con NVIDIA Turing cargó por `Continuar` el Home anterior al cruce. El dibu
 
 En el corte directo a `255,55`, el cuerpo 1 está en `(97,127; −5,072)` y la reserva de `structure-7` dura hasta `258,708`. WASM comprueba la reserva del mismo cuerpo y generación, el motor asentado, la geometría estática vigente y que el disco cabe entre marco y hoja en la pose real. Durante READY se conserva la pose con la hoja abierta. El Home siguiente adquiere su propia reserva y comprueba el barrido continuo desde esa pose. El control de integración retiene READY durante más de `0,20 s` lógicos, verifica el dibujo conjunto con Route26 y guarda las dos rutas. La recarga vuelve a adquirir el portón abierto con la reserva de Home, termina con dos golpes y llega a la salida del animal. [Prueba de integración](../../tests/native-desert-gated-night-flight.test.js).
 
-El control con la hoja en movimiento usa el mismo portón al 13,86 % de apertura. Ambas comprobaciones directas devuelven `-2` y conservan la pose, el motor y la reserva previa. El relevo con el motor en marcha sigue abierto.
+NVIDIA Turing cargó el Home civil por `Continuar`. El portón y el cuerpo 1 aparecieron juntos a ×5 en el envío 29. Tras `RaidSpawned` dentro del vano, Home18 obtuvo otra asignación y conservó el cuerpo 1 y el portón 7. El envío 44 incluyó el nuevo Home, la hoja y Route26 del cuerpo 2 a edad cero, durante la incursión a ×1. Home19 confirmó el refugio, los dos golpes dejaron el centro en 560 HP y el envío 452 confirmó la ausencia a ×5. Ambos cultivos y las 230 monedas se conservaron. Draw drenó. [Recibo físico](performance/native-desert-occupied-night-gate-20261201.json).
+
+El control con la hoja en movimiento usa el mismo portón al 13,86 % de apertura. Ambas comprobaciones directas devuelven `-2` y conservan la pose, el motor y la reserva previa. El recorrido de Game con ese corte reproduce el rechazo del siguiente paso. El relevo con el motor en marcha sigue abierto.
 
 #### Primera noche con cuatro muros sólidos y un portón
 
