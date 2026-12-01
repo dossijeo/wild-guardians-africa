@@ -812,6 +812,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    return validGateOpening(gate.gateOpen)&&pose?.sampledAt===game.elapsed&&
     pose.opening===gate.gateOpen&&pose.target===gate.gateOpen&&pose.endsAt<=game.elapsed;
   }
+  function hasNightClosingGate(){
+   return nativeWorkerLifecycle&&nativeDesertShelteredCenterRaid(game,game.raid?.animals[0])&&
+     nativeGateOwners.some(gate=>{
+       const pose=gateBindings?.read(gate.id);
+       return pose?.target===0&&pose.opening>0&&pose.endsAt>game.elapsed;
+     });
+  }
   function refugeReturnCheckpoint(){
    if(!(ordinaryRaidFlight||savedFlight||savedRefuge||mixedFlight&&game.biome==='desierto')||
       restoringShelteredMotors||game.raid?.daytime!==true||game.workers.length!==1||
@@ -2548,6 +2555,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!civilShieldPhysicsAvailable()||game.raid.animals.length!==1)return null;
       const kind=animal.status==='attacking'?27:26;
       const workersAtRefuge=game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id));
+      if(workersAtRefuge&&hasNightClosingGate()){
+        const source=planner.nativeRefugeClosingGateRecovery({retainedNight:true});
+        return source?{version:2,gateMotion:true,members:[{kind:26,actorId:source.execution.actorId}]}:null;
+      }
       const pending=centerRuinAdvance?.published&&centerRuinAdvance.uncommitted?.source;
       const pendingRecovery=pending?.home||workersAtRefuge&&(pending?.retainedGateIds||pending?.refuge);
       const source=pendingRecovery?planner.nativePendingCenterRuinRecovery(pending):planner.nativeCenterRuinRouteRecovery();
@@ -2626,12 +2637,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return {kind,actorId:reference.actorId};
   }
   function recoveryGroup(route){
+    if(!gateMotionLoss&&!route.gateMotion&&hasNightClosingGate()&&game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))
+      return null;
     if(route.pendingGateMotion===true){
       const source=pendingGateMotionSource(gateMotionLoss);
       return source&&route.members?.length===0?{executions:[],pendingGateMotion:source}:null;
     }
     if(route.gateMotion===true){
-      const source=gateMotionLoss?.acquired&&planner.nativeRefugeClosingGateRecovery(),[member]=route.members;
+      const source=gateMotionLoss?.acquired?planner.nativeRefugeClosingGateRecovery():
+        hasNightClosingGate()?planner.nativeRefugeClosingGateRecovery({retainedNight:true}):null;
+      const [member]=route.members;
       if(!source)return null;
       if(!source.execution)return gateMotionLoss.unattended&&route.members.length===0?{executions:[],gateMotion:source.gateMotion}:null;
       return route.members.length===1&&member?.kind===26&&member.actorId===source.execution.actorId?
@@ -3006,7 +3021,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(live.cropWave))||
          !matchesRecoveredRuinMotorSamples(draw.ruinMotorSamples,live.ruinMotors,draw.elapsed)||
          !matchesRecoveredRuinMotorSamples(draw.gateMotorSamples,live.gateMotion,draw.elapsed)||
-         live.gateMotion&&!sameNativeWorldBoundary(draw.worldBoundary,live.gateMotion.worldBoundary)||
+         live.gateMotion&&!sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary())||
          live.pendingGateMotion&&(!sameNativeWorldBoundary(draw.worldBoundary,live.pendingGateMotion.worldBoundary)||
            !matchesPendingGateDraw(draw.pendingGateMotion,pendingGateDrawSample(live.pendingGateMotion)))||
          route.encounter&&!sameRecoveredEncounter(draw.encounter,live.encounter)||
@@ -3710,11 +3725,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       shelteredCenterRetreat(snapshotState)??shelteredCenterApproach(snapshotState)??(crop?.status!=='attacking'?crop:null):null;
     const restorableRaidRoute=raidAnimal&&(snapshotState!==game||raidAnimal===savedRaidRoute&&
       raidAnimal.path?.length&&planner.nativeAnimalCropState(raidAnimal.id)?.mode===1);
-    const activeNightClosing=captureNativeCheckpoint&&nativeWorkerLifecycle&&nativeDesertShelteredCenterRaid(game,game.raid?.animals[0])&&
-      nativeGateOwners.some(gate=>{
-        const pose=gateBindings?.read(gate.id);
-        return pose?.target===0&&pose.opening>0&&pose.endsAt>game.elapsed;
-      });
+    const activeNightClosing=captureNativeCheckpoint&&hasNightClosingGate();
     let nightGateClosing=null;
     if(activeNightClosing&&!restoringShelteredMotors&&restorableRaidRoute&&['entering','walking'].includes(raidAnimal.status)&&
        raidAnimal.targetId===game.structures[0].id){

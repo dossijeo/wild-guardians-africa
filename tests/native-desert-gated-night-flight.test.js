@@ -7,6 +7,7 @@ import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {planNight} from '../src/simulation/raids.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
+import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture,flush,pair} from './helpers/remote-webgpu-fixture.js';
 
@@ -143,6 +144,61 @@ async function advanceDrawing(world,command){
  await world.present();
  for(const key of result.residency?.missing??[])await world.command({kind:'addChunk',key});
  return result;
+}
+
+async function recoverNightClosing(world,state,closing,{gateFirst}){
+ const expectedWorld=world.host.inspect().nativeRouteFrame.worldBoundary,at=state.elapsed;
+ const actor=state.raid.animals[0],member={kind:26,actorId:Number(actor.id.split('-').at(-1))};
+ world.gpu.device.destroy();world.retireResourceEndpoint();
+ const hold=await world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+ const callbacks=await world.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:30});
+ assert(callbacks.terminal&&callbacks.callbacksSettled);
+ const route=await world.authority.terminalWorkerRoute();
+ assert.deepEqual(route,{version:2,gateMotion:true,members:[member]});
+ const [authorityPort,drawPort]=pair();
+ const replacement=await fixture({capabilities:{nativeAnimalCropVersion:1}},
+   {intentControl:{port:drawPort,session:'production-control',recoveryHold:30},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
+ try{
+  await assert.rejects(world.authority.attachHeldWorkerRoute(authorityPort,'production-control',30,hold,member),
+    /Expected current native recovery assignments/);
+  const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(authorityPort,'production-control',30,hold,route);
+  assert.deepEqual(source.worldBoundary,expectedWorld);
+  const [{execution}]=source.members,{reference:ref}=execution.binding,{gateMotion}=source;
+  assert.equal(execution.executedThrough,at);
+  assert.deepEqual([execution.x,execution.z,execution.phase],[actor.x,actor.z,actor.motionPhase]);
+  assert.equal(gateMotion.heldAt,at);
+  const [gate]=gateMotion.gates;
+  assert.deepEqual(gate.worldBoundary,closing.resources.worldBoundary);
+  assert.equal(gate.worldBoundary.ticket<ref.worldBoundary.ticket,gateFirst);
+  const epoch=ref.worldBoundary.effectiveTime;
+  replacement.client.registerClockBinding(replacement.buffer,{byteOffset:0,semantic:'relative',epoch,
+    nativeAnimalCrop:ref,resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)});
+  const buffer=replacement.client.device.createBuffer({size:16,usage:72});
+  replacement.client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
+  const gateRef={gateId:gate.gateId,worldBoundary:gate.worldBoundary};
+  replacement.client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch:gate.startTime,
+    nativeGate:gateRef,resourceEnd:nativeClockResourceEnd(gate.startTime,gate.endTime)});
+  const leaf=replacement.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+  const metadata={nativeWorldBoundary:expectedWorld,clock:{version:1,epoch:0,elapsed:at,safeUntil:at,anchorAbsoluteMs:0,paused:true,segments:[]}};
+  async function present(groups){
+   const packet=replacement.frame(0,metadata,groups);
+   packet.catch(()=>{});
+   await flush();await replacement.host.idle();replacement.host.present();return await packet;
+  }
+  const check=()=>world.authority.checkHeldDraw(30,hold,route);
+  await assert.rejects(present([replacement.group]),/bound worker clock/);
+  await assert.rejects(check(),/Missing submitted worker route/);
+  await present([replacement.group,leaf]);
+  const proof=await check();
+  assert.equal(proof.elapsed,at);
+  assert.deepEqual(proof.worldBoundary,expectedWorld);
+  assert.equal(proof.members[0].nativeAnimalCrop.bodyId,ref.bodyId);
+  assert.equal(proof.members[0].relativeTime,floorFloat32(at-epoch));
+  assert.deepEqual(proof.gateMotorSamples,[{nativeGate:gateRef,gateElapsed:gate.startTime+floorFloat32(at-gate.startTime)}]);
+  await world.attachRecoveredResources(replacement,{cropGroups:[{ref,group:replacement.group}]});
+  assert(world.authority.resumeNativeIntentProduction(hold));
+  return replacement;
+ }catch(error){replacement.client.dispose();await replacement.host.dispose();throw error;}
 }
 
 async function playNight(world,observe){
@@ -448,12 +504,12 @@ test('live Draw loss before flight Home18 GO preserves the acquired world and in
  }finally{await world.close();replacement?.client.dispose();await replacement?.host.dispose();}
 });
 
-test('a public Desert night checkpoint continues the closing motor that was acquired before RaidSpawned',{timeout:90000},async()=>{
+test('a public Desert night checkpoint and terminal Draw loss continue the closing motor acquired before RaidSpawned',{timeout:90000},async()=>{
  const checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
  checkpoint.time=321.5;
  checkpoint.nightPlan.at=346.25;
  const step={kind:'advance',seconds:.05,steps:1,nightFastForward:false};
- let birthRoute,disk,uninterrupted;
+ let birthRoute,disk,liveHits,liveReplacement;
  const live=await open(serialize(checkpoint),{onReady(record){
   if(record.kind==='animal-crop-route'&&!birthRoute)
    return new Promise(release=>{birthRoute={record,release};});
@@ -499,8 +555,9 @@ test('a public Desert night checkpoint continues the closing motor that was acqu
   const rows=closing.resources.gates[0].rows;
   assert.deepEqual(cut.motors,[{id:'structure-7',from:rows[1],target:rows[3],start:rows[0],end:rows[2]}]);
   assert(rows[0]<spawn.simulationTime&&disk.elapsed<rows[2]);
-  uninterrupted=await finish(live);
- }finally{birthRoute?.release();await live.close();}
+  liveReplacement=await recoverNightClosing(live,disk,closing,{gateFirst:true});
+  liveHits=await finish({...live,errors:liveReplacement.errors});
+ }finally{birthRoute?.release();await live.close();liveReplacement?.client.dispose();await liveReplacement?.host.dispose();}
 
  const cut=disk.workerNativeAuthorityCheckpoint.nightGateClosing;
  for(const key of ['spawnId','animalId']){
@@ -511,7 +568,7 @@ test('a public Desert night checkpoint continues the closing motor that was acqu
  const damaged=structuredClone(disk);
  damaged.workerNativeAuthorityCheckpoint.nightGateClosing.motors[0].end+=.05;
  assert.throws(()=>savedNativeAuthorityOptions(serialize(damaged)),/Invalid saved refuge gate motors/);
- let motorReady;
+ let motorReady,coldReplacement;
  const cold=await open(serialize(disk),{onReady(record){
   if(record.kind==='gate-motion'&&!motorReady)return new Promise(release=>{motorReady={record,release};});
  }});
@@ -535,8 +592,9 @@ test('a public Desert night checkpoint continues the closing motor that was acqu
   assert(frame.bindings.some(row=>row.nativeAnimalCrop?.purpose==='center'));
   const advanced=await pending;
   assert(Math.abs(advanced.elapsed-disk.elapsed-.05)<1e-9);
-  const hits=await finish(cold);
-  assert.deepEqual(hits.map(hit=>[hit.attackId,hit.targetId]),uninterrupted.map(hit=>[hit.attackId,hit.targetId]));
-  assert(hits.every((hit,i)=>Math.abs(hit.simulationTime-uninterrupted[i].simulationTime)<1e-9));
- }finally{motorReady?.release();await cold.close();}
+  coldReplacement=await recoverNightClosing(cold,JSON.parse(advanced.snapshot),motorReady.record,{gateFirst:false});
+  const hits=await finish({...cold,errors:coldReplacement.errors});
+  assert.deepEqual(hits.map(hit=>[hit.attackId,hit.targetId]),liveHits.map(hit=>[hit.attackId,hit.targetId]));
+  assert(hits.every((hit,i)=>Math.abs(hit.simulationTime-liveHits[i].simulationTime)<1e-9));
+ }finally{motorReady?.release();await cold.close();coldReplacement?.client.dispose();await coldReplacement?.host.dispose();}
 });

@@ -2938,7 +2938,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              if(source.pendingRuin&&source.pendingRuin.boundary.effectiveTime!==message.clock.committedThrough)
                throw Error('Pending center ruin differs from the held control clock');
              const gateWorld=source.pendingGateMotion?.proposal.worldBoundary??source.gateMotion?.worldBoundary;
-             if(gateWorld&&(gateWorld.effectiveTime!==message.clock.committedThrough||gateWorld.authorityEpoch!==message.authorityEpoch||
+             if(gateWorld&&((source.gateMotion?.heldAt??gateWorld.effectiveTime)!==message.clock.committedThrough||gateWorld.authorityEpoch!==message.authorityEpoch||
                 gateWorld.nativeSession!==message.clock.nativeSession||!source.members.length&&
                 (message.routes.length||message.pendingAnimalCrop||message.pendingAnimalCropCohort||
                  ['pendingHomeRequests','pendingTaskRequests','pendingActionRequests','pendingInitialIdleRequests',

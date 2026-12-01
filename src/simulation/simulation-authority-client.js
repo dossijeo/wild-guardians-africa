@@ -153,7 +153,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             evidence={...(refuge?{refuge}:{}),...(ruin?{ruin}:{}),...(pendingRuin?{pendingRuin}:{}),...(ruinMotors?{ruinMotors}:{}),...(gateMotion?{gateMotion}:{}),...(pendingGateMotion?{pendingGateMotion}:{}),...(encounter?{encounter}:{}),...(idleCyclePhases?{idleCyclePhases}:{}),...(pendingFlight?{pendingFlight}:{}),...(pendingWorkers?{pendingWorkers}:{}),...(cropWave?{cropWave}:{}),...(repairedWall?{repairedWall}:{})};
             const at=members[0]?.execution.executedThrough??encounter?.at??pendingFlight?.at??pendingWorkers?.at??cropWave?.at??preparedGate?.effectiveTime??cut?.effectiveTime;
             if(cut&&at<cut.effectiveTime||pendingRuin&&at!==pendingRuin.boundary.effectiveTime||cropWave&&at!==cropWave.at||
-               gateMotion&&at!==gateMotion.worldBoundary.effectiveTime||recoveredWallRepairs(repairedWall).some(row=>at!==row.at)||
+               gateMotion&&at!==(gateMotion.heldAt??gateMotion.worldBoundary.effectiveTime)||recoveredWallRepairs(repairedWall).some(row=>at!==row.at)||
                !members.every(member=>member.execution.executedThrough===at))
               throw Error('Replacement samples span different times');
           }

@@ -1100,7 +1100,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
         center?.status==='ruined'&&center.hp===0;
       return center?.kind==='center'&&centerCurrent;
     };
-    const motorsCurrent=()=>!motors||(gateMotion===null||gateMotion.worldBoundary.effectiveTime===at)&&motors.gates.every(gate=>{
+    const motorsCurrent=()=>!motors||(gateMotion===null||(gateMotion.heldAt??gateMotion.worldBoundary.effectiveTime)===at)&&motors.gates.every(gate=>{
       const wall=state.structures.find(row=>row.id===gate.entityId);
       return wall?.gate===true&&wall.status==='intact'&&wall.hp===wall.maxHp&&!wall.wallPresentation&&
         Math.abs(wall.gateOpen-sampleNativeGateOpening(gate,at))<=1e-9;
