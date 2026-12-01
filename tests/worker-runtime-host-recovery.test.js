@@ -31,8 +31,9 @@ test('Hosted publishes the exact running cut when its authority fails before cla
  const source='data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64');
  const flush=()=>new Promise(resolve=>setImmediate(resolve));
  try{
-  for(const order of ['queued','claimed','native-mutation','without-isolation','protocol-error']){
+  for(const order of ['queued','claimed','native-mutation','without-isolation','protocol-error','queued-publication','wrong-publication-ack']){
    const messages=[],advances=[],fence=order==='without-isolation'?null:createAuthorityDispatchFence();
+   const delayedPublication=order==='queued-publication'||order==='wrong-publication-ack';
    const session='authority-'+order;
    let child,now=0,wake;
    globalThis.self={};globalThis.postMessage=message=>messages.push(message);globalThis.close=()=>{};
@@ -51,7 +52,8 @@ test('Hosted publishes the exact running cut when its authority fails before cla
    const send=data=>self.onmessage({data:{...data,session}});
    try{
     await send({kind:'initialize',clientOptions:{snapshot:'{}',chunkKeys:[],nativeAuthorityCheckpoints:true},
-     ...(fence?{dispatchFence:fence.buffer}:{}),runtimeOptions:{startupSuspended:true,now:()=>now,schedule:fn=>{wake=fn;return 0;},cancel(){}}});
+     ...(fence?{dispatchFence:fence.buffer}:{}),runtimeOptions:{startupSuspended:true,coalescePublications:delayedPublication,now:()=>now,schedule:fn=>{wake=fn;return 0;},cancel(){}}});
+    if(delayedPublication)await send({kind:'publicationAck',sequence:1});
     assert.equal(messages.at(-1).kind,'started',messages.at(-1).message?.split('\n')[0]);
     await send({kind:'activateClock',id:1});
     now=50;wake();
@@ -63,15 +65,40 @@ test('Hosted publishes the exact running cut when its authority fails before cla
     assert.equal(messages.at(-1).publication.sequence,2);
     now=100;wake();
     assert.equal(advances.length,2);
+    if(delayedPublication){
+     assert(fence.claimAdvance(advances[1].advanceDispatchTicket));
+     child.onmessage({data:{...result(3,.1,{base:3,running:true,checkpoint}),events:[{id:'event-3',type:'CropPicked',simulationTime:.1}]}});
+     await flush();
+     assert.equal(messages.at(-1).publication.sequence,2);
+     now=155;wake();
+     assert.equal(advances.length,3);
+    }
     if(order==='claimed')assert(fence.claimAdvance(advances[1].advanceDispatchTicket));
     if(order==='native-mutation')fence.admit();
     if(order==='protocol-error')child.onmessage({data:{kind:'error',session,message:'Lost nested authority'}});
-    else child.onerror({message:'Lost nested authority'});
+    else{
+     let canceled=false;
+     child.onerror({message:'Lost nested authority',preventDefault(){canceled=true;}});
+     assert.equal(canceled,true);
+    }
     await flush();
+    if(delayedPublication){
+     assert.equal(messages.some(message=>message.kind==='failure'),false);
+     await self.onmessage({data:{kind:'publicationAck',session:'foreign',sequence:2}});
+     assert.equal(messages.at(-1).publication.sequence,2);
+     if(order==='queued-publication'){
+      await send({kind:'publicationAck',sequence:2});
+      assert.equal(messages.at(-1).publication.sequence,3);
+      assert.deepEqual(messages.at(-1).publication.events,[{id:'event-3',type:'CropPicked',simulationTime:.1}]);
+      assert.equal(messages.some(message=>message.kind==='failure'),false);
+     }
+     await send({kind:'publicationAck',sequence:3});
+    }
     const failures=messages.filter(message=>message.kind==='failure');
     assert.equal(failures.length,1,order);
     assert.match(failures[0].message,/Lost nested authority/);
-    assert.deepEqual(failures[0].authorityCut,order==='queued'?{sequence:2,elapsed:.05}:undefined,order);
+    const expected=order==='queued'?{sequence:2,elapsed:.05}:order==='queued-publication'?{sequence:3,elapsed:.1}:undefined;
+    assert.deepEqual(failures[0].authorityCut,expected,order);
     assert.equal(child.terminated,true);
     if(order==='queued')assert.equal(fence.claimAdvance(advances[1].advanceDispatchTicket),false);
    }finally{await send({kind:'dispose'});}

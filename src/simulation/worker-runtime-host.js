@@ -26,6 +26,7 @@ function terrainHistorySignature(value){if(value===undefined||value===null)retur
 const inputRouter=createPresentationInputRouter({isAllowed:command=>qaPresentationInputs||isPresentationInputCommand(command),submit:(command,id)=>runtime.submit(command,{presentationInput:id})});
 function recordTerrainJournal(sequence,chunks,terrainManifest){if(!recoveryJournal)throw Error('Terrain journal before recovery initialization');recoveryJournal.appendTerrain(sequence,chunks,terrainManifest);recoveryReplay?.wake();}
 let journalClockSuspended=false,dispatchFence=null,settledRunningCut=null;
+let drainingAuthorityFailure=null;
 let nativeResourceAttached=false,nativeRecoveryHold=null,nativeStructureRelease=null,nativeStructureBlocksChunks=false;
 function publishHostFailure(error,failedSession=session,authorityCut=null){
  visualStream?.fail(error);
@@ -47,6 +48,9 @@ function reportHostFailure(error,{lostWorker=false}={}){
  }
  if(monitor!==null)clearInterval(monitor);
  runtime?.dispose();
+ // The last valid capture may be queued behind a Window publication ACK.
+ // Keep the normal send order and credit until Window has accepted that cut.
+ if(authorityCut&&outbox?.status().queued){drainingAuthorityFailure={error,authorityCut};return;}
  publishHostFailure(error,session,authorityCut);
 }
 function confirmIdleDispatch(ticket,publication){
@@ -129,7 +133,15 @@ function acceptNativeRecoveryCut(cut,publicationSequence){
 }
 function openHostedVisualStream(port){let proposedBaseBytes=0,preflightSequence=null,stream;const checkpointEstimator=createRecoveryCheckpointEstimator(),onPresentationInput=inputRouter.forStream(()=>stream),farCurrent=request=>request?.expectedRevision!=null&&farVisualRevision!==null?farVisualRevision===request.expectedRevision&&sequence>=request.expectedSequence:sequence===request?.expectedSequence,onFarVisualQuery=async(request,options)=>{if(!authorityClient?.queryFarVisualChunk||visualStream!==stream||recoveryFrozen||recoverySwitching||recoveryFault||!farCurrent(request))return null;const result=await authorityClient.queryFarVisualChunk(request,options);return visualStream===stream&&!recoveryFrozen&&!recoverySwitching&&!recoveryFault&&farCurrent(request)&&(farVisualRevision!==null||result===null||result?.sequence===request.expectedSequence)?result:null;};stream=openVisualStream(port,session,resumeHostedDispatch,{onFarVisualQuery,diagnostics:measureBacklog,workRecovery,presentationCheckpoint:presentationTimeline&&recoveryEnabled,allowDeferredJournalReserve:presentationTimeline&&recoveryEnabled,onJournalReserveExhausted:exhaustJournalReserve,incrementalTransport:visualIncremental,...(presentationTimeline?{receiptAcknowledgements:true,timelineHandshake:true}:{}),prepareSnapshot:snapshotPreparation?.prepare??null,prepareState:snapshotPreparation?.prepareState??null,...(presentationInputs?{onPresentationInput}:{}),...(recoveryJournal?{recoveryJournal,onCheckpointMinimum:checkpoint=>{preflightSequence=checkpoint.sequence;proposedBaseBytes=checkpointEstimator.estimate(checkpoint,{preflight:true});return recoveryJournal.canFitBase({previousSharedBytes:recoveryBaseBytes,nextSharedBytes:proposedBaseBytes});},onCheckpointCandidate:(checkpoint,options)=>{if(!options?.preflight||preflightSequence!==checkpoint.sequence)proposedBaseBytes=checkpointEstimator.estimate(checkpoint,options);return recoveryJournal.canConfirm(checkpoint.sequence,{previousSharedBytes:recoveryBaseBytes,nextSharedBytes:proposedBaseBytes});},onCheckpointAcknowledged:checkpoint=>{recoveryBase=checkpoint;recoveryBaseBytes=proposedBaseBytes;considerNativeRecoveryCheckpoint();}}:{}),...(backpressureRecovery?{highWatermark:64,canBackpressureDetach:()=>!nativeRecoveryHold&&!recoveryFrozen&&!recoverySwitching&&!recoveryFault,onBackpressureDetach:info=>{try{assertPresentationRecoveryBoundary(recoveryJournal,visualStream,recoveryBase,sequence);postMessage({kind:'visualBackpressureDetached',...info});}catch(error){postMessage({kind:'visualBackpressureFailure',session,message:String(error?.message??error)});throw error;}}}: {})});return stream;}
 self.onmessage=async({data})=>{
- if(hostFailed&&data?.kind!=='dispose')return;
+ if(hostFailed&&data?.kind!=='dispose'){
+  if(drainingAuthorityFailure&&data?.kind==='publicationAck'&&data.session===session){
+   const {error,authorityCut}=drainingAuthorityFailure;
+   try{outbox.ack(data.sequence);}
+   catch{drainingAuthorityFailure=null;publishHostFailure(error);return;}
+   if(data.sequence===authorityCut.sequence){drainingAuthorityFailure=null;publishHostFailure(error,session,authorityCut);}
+  }
+  return;
+ }
  try{
   if(data?.kind==='hostProbe'){
    if(!session||data.session!==session||!Number.isSafeInteger(data.id)||data.id<1)throw Error('Invalid Hosted worker probe');
