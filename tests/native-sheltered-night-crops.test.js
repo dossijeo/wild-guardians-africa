@@ -2,15 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
 import {nativeProductionAuthority} from './helpers/native-production-authority.js';
-import {nativeShelteredInlandCropRaid} from '../src/simulation/raids.js';
+import {nativeShelteredSingleCenterNight} from '../src/simulation/raids.js';
 
 const pose=animal=>[animal.x,animal.z,animal.heading,animal.motionPhase];
+const cases=[
+ {biome:'gran-rio',seed:712,plots:[[7,5],[-6,-7]]},
+ {biome:'volcanes',seed:712,plots:[[7,5],[-6,-7]]},
+ {biome:'manglares',seed:123,plots:[[7,5],[-6,-7]]},
+ {biome:'gran-canon',seed:712,plots:[[-4,10],[6,4]]},
+];
 
-for(const biome of ['gran-rio','volcanes'])test(`${biome} attacks the selected paid crop before spending the last hit at the center`,{timeout:90000},async t=>{
- const opening=await createSpatialCampaignOpening({seed:712,biome,culture:'mapungubwe',slotId:'native-inland-sheltered-crop'});
+for(const {biome,seed,plots:offsets} of cases)test(`${biome} attacks the selected paid crop before spending the last hit at the center`,{timeout:120000},async t=>{
+ const opening=await createSpatialCampaignOpening({seed,biome,culture:'mapungubwe',slotId:'native-sheltered-night-crop'});
  const {state:initial,nav,session}=opening,center=initial.structures[0];
- nav.setActiveBounds([-24,-120,216,120]);
- const navigationView={bounds:[-24,-120,216,120],eye:nav.raidView.eye,target:nav.raidView.target};
+ const cx=Math.floor((center.x+24)/48),cz=Math.floor((center.z+24)/48);
+ const bounds=[(cx-2)*48-24,(cz-2)*48-24,(cx+2)*48+24,(cz+2)*48+24];
+ nav.setActiveBounds(bounds);
+ const navigationView={bounds,eye:nav.raidView.eye,target:nav.raidView.target};
  const chunkKeys=session.core.captureResidentChunks().keys;
  await opening.dispose();
  let ready,release;
@@ -20,13 +28,13 @@ for(const biome of ['gran-rio','volcanes'])test(`${biome} attacks the selected p
   }});
  try{
   const plots=[];
-  for(const [dx,dz] of [[7,5],[-6,-7]]){
-   const purchase=await f.command({kind:'plant',id:`inland-paid-crop-${dx}`,species:'platano',x:center.x+dx,z:center.z+dz});
+  for(const [dx,dz] of offsets){
+   const purchase=await f.command({kind:'plant',id:`paid-crop-${dx}`,species:'platano',x:center.x+dx,z:center.z+dz});
    assert.equal(purchase.value,true,purchase.rejection);
    plots.push(purchase.events.find(event=>event.type==='CropPlaced').targetId);
   }
   await f.command({kind:'pause',reason:'hiring'});
-  const hire=await f.command({kind:'hire',id:'inland-paid-worker',selection:{youngMale:1}});
+  const hire=await f.command({kind:'hire',id:'paid-worker',selection:{youngMale:1}});
   assert(hire.events.some(event=>event.type==='HiringConfirmed'),hire.rejection);
   const paid=f.snapshot().ledger,events=[],drawn=new Map();
   let state=f.snapshot(),checkedBirth=false;
@@ -42,9 +50,9 @@ for(const biome of ['gran-rio','volcanes'])test(`${biome} attacks the selected p
     assert.equal(state.raid.reservations[animal.reservation],animal.id);
     assert.equal(ready.resources.reference.targetId,Number(plots[0].slice('plant-'.length)));
     assert.equal(ready.resources.reference.purpose,undefined);
-    assert.equal(nativeShelteredInlandCropRaid(state,animal),true);
-    assert.equal(nativeShelteredInlandCropRaid({...state,workers:[{...worker,status:'returning'}]},animal),false);
-    assert.equal(nativeShelteredInlandCropRaid(state,{...animal}),false);
+    assert.equal(nativeShelteredSingleCenterNight(state,animal),true);
+    assert.equal(nativeShelteredSingleCenterNight({...state,workers:[{...worker,status:'returning'}]},animal),false);
+    assert.equal(nativeShelteredSingleCenterNight(state,{...animal}),false);
     const waiting=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
     events.push(...waiting.events);
     assert.deepEqual(pose(JSON.parse(waiting.snapshot).raid.animals[0]),pose(animal));

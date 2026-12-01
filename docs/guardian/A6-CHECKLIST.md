@@ -1522,6 +1522,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   pose del facóquero. El golpe restaurado se aplicó una sola vez. Quedan
   por validar los civiles en movimiento y la cadencia.
   [Recibos de Gran Río y Volcanes](performance/native-inland-first-night-crop-20261201.json).
+  Manglares 123 y Gran Cañón 712 también admiten la elección de `plant-3`
+  en la primera incursión con el trabajador refugiado. La prueba de
+  barrido de cada bioma sigue validando el corredor. Desde partida nueva,
+  retener el primer READY conserva la pose y la reserva. Desde Continuar,
+  NVIDIA presentó las cinco adquisiciones a edad cero sobre un cuerpo y
+  drenó después de la retirada. En ambas partidas sobrevivió `plant-5`, el
+  centro quedó en 580 HP y el saldo pagado se conservó. Las recargas en CPU
+  durante Route26 y Strike27 conservaron la pose y el golpe restaurado
+  produjo exactamente un impacto.
+  [Recibos de Manglares y Gran Cañón](performance/native-manglares-canyon-first-night-crop-20261201.json).
   Manglares 123 completó cinco incursiones desde el selector en NVIDIA con el
   perfil explícito. Se confirmaron 14 golpes únicos, 33 adquisiciones a edad
   cero, un cuerpo por animal y el derrumbe durante la retirada del rinoceronte.
