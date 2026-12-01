@@ -2349,8 +2349,7 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   comando, `pause`. El fallo real del Worker activó el relevo desde
   esa publicación y conservó la pausa. NVIDIA Turing presentó la acción
   con edad cero, confirmó un solo abono de 14 y drenó los consumidores.
-  La validez sigue ligada a esa publicación. Quedan por cubrir la actividad
-  posterior a la pausa y la pérdida durante el avance ordinario.
+  En ese control, la validez queda ligada a la publicación de la pausa.
   [Captura en la pausa del jugador](performance/native-gated-harvest-authority-menu-checkpoint-20261201.json).
 
   Los avances con la pausa de menú activa pueden acreditar una captura
@@ -2373,11 +2372,22 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   el corte 205 desde la captura 197 a t23,45, presentó Harvest15 con
   edad cero y abonó una sola entrega de 14. El primer dibujo quedó a
   36,80 s del cierre. Se conserva la salida de guardado para cortes sin
-  prueba y entornos sin aislamiento. Sigue abierta la pérdida durante
-  el avance ordinario.
+  prueba y entornos sin aislamiento.
   [Control de pérdida de Hosted](performance/native-gated-harvest-hosted-dispatch-fence-20261201.json) ·
   [Operación atómica de ECMAScript](https://tc39.es/ecma262/2025/multipage/structured-data.html#sec-atomics.compareexchange) ·
   [Modelo de cierre de Workers](https://html.spec.whatwg.org/multipage/workers.html#terminate-a-worker).
+
+  Un avance ordinario completo también puede acreditar la última
+  publicación si su estado tiene una restauración nativa válida. La
+  ventana recibe la captura en su flujo incremental privado. Draw sigue
+  recibiendo el estado ordinario. En Edge con NVIDIA Turing, la revisión
+  anterior ofreció recuperar el guardado de t22,90. La nueva perdió
+  Hosted a t23,90 sin pausa ni comandos en curso, reconstruyó Harvest15
+  en la misma pose con edad cero y completó una sola recolección y una
+  entrega de 14. El primer dibujo del sustituto llegó 15,13 s después del
+  fallo. Ambos consumidores drenaron. Quedan abiertos los cortes con
+  trabajo en vuelo y los estados sin captura restaurable.
+  [Pérdida de Hosted durante Harvest15](performance/native-gated-harvest-hosted-running-20261201.json).
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
