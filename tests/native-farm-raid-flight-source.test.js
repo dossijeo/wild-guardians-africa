@@ -574,8 +574,9 @@ for(const mode of ['stopped','arrived','pending Action15','foreign Task','foreig
     assert.equal(ready.committed,false);
     releaseReady();
     if(mode==='foreign raid'){
-      await assert.rejects(untilProduction(world,()=>false),/Native gate resources not committed|Native raid flight requires its Farm, Idle or Task source/);
-      assert(world.errors.some(error=>/Native raid flight requires its Farm, Idle or Task source/.test(String(error))));
+      const wrongSource=/Native raid flight requires its Farm, Idle, Task or Carry source/;
+      await assert.rejects(untilProduction(world,()=>false),error=>wrongSource.test(error.message)||/Native gate resources not committed/.test(error.message));
+      assert(world.errors.some(error=>wrongSource.test(String(error))));
       assert(!acquisitions.some(row=>row.kind==='home-route'));
       return;
     }
