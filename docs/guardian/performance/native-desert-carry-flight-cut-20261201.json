@@ -1,0 +1,53 @@
+{
+  "scope": "Desert daytime RaidSpawned while an acquired Carry16 owns a worker and two gate clocks. Game, canonical WASM, real authority messages and remote Draw Host with deterministic GPU queue.",
+  "baseCommit": "b7595c8a8195da7a4d3b144489924728e75073e3",
+  "input": {
+    "save": ".cache/carry-disk/moving-gate.save.json",
+    "sha256": "315c5e6807cfdabf408962f25bb6736f10d9a84f966a14e4d7f0d888168a081e",
+    "elapsed": 14.599999999999902,
+    "worker": "worker-900011",
+    "crate": "crate-1000004",
+    "carryBody": 1,
+    "changeToScenario": "Schedule a one-warthog daytime raid at saved game time plus 0.20 seconds or 0.65 seconds. Retain the saved crate, gates, body source and ledger."
+  },
+  "canonical": {
+    "lastCompletedAdvance": 14.774999999999904,
+    "firstError": "Transporte nativo inválido",
+    "cause": "RaidSpawned follows the ordinary drop path. The detached crate and removed resource admission leave a stale worker.nativeDelivery, so snapshot serialization rejects the interrupted advance.",
+    "semanticControl": {
+      "change": "Delete only the stale delivery marker when Game drops the crate. Annotate the existing execution rejection before and after reconciliation.",
+      "events": ["CrateDropped", "RaidSpawned"],
+      "elapsed": 14.799999999999905,
+      "outerGateOpening": 0.5000000000000012,
+      "carryStillReadableAtBirth": true,
+      "carryReceivedRevocation": false,
+      "carryStillDrawn": true,
+      "nextError": "Native game execution still requires projection for this intention class (after reconcile)",
+      "carryReadableAfterReconcile": false,
+      "crate": "The same undelivered crate lies at the executed worker x/z without a carrier or credit."
+    }
+  },
+  "privatePreview": {
+    "change": "Add nativeDeliveryBodyCurrent to the existing Stop25 source predicate for this standalone probe. Compile against the unchanged canonical dependency set.",
+    "wasmSha256": "ffdc2593423cf8740c4d5b19962aa99abb4a86160bfc6e49a81736efa3c3f15a",
+    "canonicalStageResult": 0,
+    "previewStageResult": 1,
+    "foreignGenerationStageResult": 0,
+    "rows": [
+      {"elapsed": 14.799999999999905, "body": 1, "pose": [-14, 13.800000190734863, 3.1289300706129217], "affectedGates": [[1000001, 0.5000000000000012], [1000000, 0]]},
+      {"elapsed": 15.249999999999911, "body": 1, "pose": [-13.997948716376253, 13.638013178182938, 3.1289300706129217], "affectedGates": [[1000000, 0]]}
+    ],
+    "cancelPreservesCarryWorldClock": true,
+    "limit": "The probe stages and cancels. It carries no commit or Draw permission. Canonical code and binaries are unchanged."
+  },
+  "acceptanceRemaining": "Coordinate the exact Carry16 retirement, dropped crate and affected gate resources with the existing publication boundary. Then verify one drop, no delivery credit, Home18 on the same actor and body, Home19, raid continuation and drain. Test both a moving and a settled gate with retained or cancelled READY before physical acceptance.",
+  "evidence": {
+    "base": {"file": ".cache/carry-raid-flight-opening-baseline.json", "sha256": "1d8911e0b7c85e1ebf46888cdd9b8f1f0724f325e08812f2d20b78a559ed9297"},
+    "semanticControl": {"file": ".cache/carry-raid-opening-drop-only.json", "sha256": "68ab051e8521dec9f4c458b29425fa2c2c36dcc25300f30e9889de79fb465b77"},
+    "previewDuringOpening": {"file": ".cache/carry-raid-opening-native-preview.json", "sha256": "39a1e3040381e5e3e5df3a5b964007f9828cbd90ef9ef9c174a5fd440e5bf758"},
+    "previewWhileMoving": {"file": ".cache/carry-raid-moving-native-preview.json", "sha256": "68516f92cc3f9b582aeda92171d11b9d0d22b1785e4b43e1643b80d791fa50d9"},
+    "harness": {"file": ".cache/carry-raid-flight-baseline.mjs", "sha256": "3af3d4316cfc97ad013c126ff42d2cbedc9b32a304239dbc5569d1d5c791e9b4"},
+    "instrumentation": {"file": ".cache/carry-raid-drop-only-loader.mjs", "sha256": "a54a2bdc03091a7e643934d150a7293dd9b175aea117e0607c10fe602735c12c"},
+    "build": {"file": ".cache/build-carry-flight-stop-probe.py", "sha256": "f5ee87ea51e667220c2093bb0ac0b34573ea5231a7f79c502d35660392c8f399"}
+  }
+}

@@ -1497,6 +1497,7 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
 - [ ] **A6-05 — Todas las intenciones, perfiles y biomas.** Completar animales
   (entrada, ataque, objetivo, retirada) y trabajadores (tareas, entrega/carga,
   regreso/huida, recuperación), además de impactos/ragdoll delimitados.
+  En Desierto, el nacimiento diurno durante Carry16 tiene dos cortes reproducibles. Con el portón exterior al 50 %, Game suelta la caja y el guardado de presentación rechaza la antigua marca de transporte. Al retirar esa marca en una sonda, los hechos mantienen su orden y hora, pero Carry16 conserva su permiso hasta que el paso siguiente concilia la caja. Un standalone privado pudo preparar la parada del cuerpo y los dos portones en esa frontera usando Stop25. Con el portón exterior ya abierto, la propuesta incluyó solo el portón interior cuya curva seguía pendiente. Falta integrar la retirada y la caja con el mismo recibo, y readmitir Home18. [Cortes de autoridad y de la propuesta](performance/native-desert-carry-flight-cut-20261201.json).
   El barrido continuo ya admite clases específicas fuera de Desierto. Las
   pruebas de Farm23 en Manglares y Gran Cañón verifican el apoyo y el veto de
   sólidos. Las de Route26 cubren la aproximación al centro en Gran Río,
