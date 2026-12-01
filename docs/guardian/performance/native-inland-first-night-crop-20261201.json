@@ -1,0 +1,268 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "94d63b8c3ca53f71d161656a229da566b2d32f68",
+  "nativeBinaries": {
+    "standaloneSha256": "90ec6d2e1b511b5439b366d0bacfe30797b319ff8c9ba9f909a9bf73b30557b3",
+    "pthreadSha256": "fb16dcda88b27f3db7c2692747616dfb2c058db99d0cdf670ecc0424a2241ca8"
+  },
+  "baseline": {
+    "biome": "gran-rio",
+    "time": 370.4999999999774,
+    "error": "Error: Native task game cohort contains an unsupported mover",
+    "reportSha256": "a827add7f19f4755fcea92eae200f32c843d058dd2a756157d1bf1229be87da4"
+  },
+  "nvidiaContinue": [
+    {
+      "biome": "gran-rio",
+      "seed": "712",
+      "culture": "mapungubwe",
+      "day": 1,
+      "checkpointAt": 370.4999999999774,
+      "rawReportSha256": "9a85a08f88423ae70753174841b51e7610601cc7054c70a020f585ea73f915b1",
+      "snapshotSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "worker": "worker-8",
+      "workerStatus": "home",
+      "plots": [
+        {
+          "id": "plant-3",
+          "species": "platano",
+          "x": 90,
+          "z": 5
+        },
+        {
+          "id": "plant-5",
+          "species": "platano",
+          "x": 77,
+          "z": -7
+        }
+      ],
+      "ledger": {
+        "spatial-opening-center": {
+          "n": "-800",
+          "d": "1"
+        },
+        "initial-platano-7-5": {
+          "n": "-150",
+          "d": "1"
+        },
+        "initial-platano--6--7": {
+          "n": "-150",
+          "d": "1"
+        },
+        "paid-young-male": {
+          "n": "-40",
+          "d": "1"
+        }
+      },
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "spawnTime": 370.50227023610705,
+      "body": 1,
+      "hits": [
+        {
+          "targetId": "plant-3",
+          "attackId": "attack-24",
+          "simulationTime": 402.50181618885205
+        },
+        {
+          "targetId": "structure-2",
+          "attackId": "attack-29",
+          "simulationTime": 417.7518161888382
+        }
+      ],
+      "acquired": [
+        {
+          "kind": 26,
+          "purpose": "crop",
+          "targetId": 3,
+          "age": 0,
+          "ticket": 3,
+          "drawSequence": 46
+        },
+        {
+          "kind": 27,
+          "purpose": "crop",
+          "targetId": 3,
+          "age": 0,
+          "ticket": 5,
+          "drawSequence": 124
+        },
+        {
+          "kind": 26,
+          "purpose": "center",
+          "targetId": 2,
+          "age": 0,
+          "ticket": 7,
+          "drawSequence": 149
+        },
+        {
+          "kind": 27,
+          "purpose": "center",
+          "targetId": 2,
+          "age": 0,
+          "ticket": 9,
+          "drawSequence": 177
+        },
+        {
+          "kind": 26,
+          "purpose": "retreat",
+          "targetId": null,
+          "age": 0,
+          "ticket": 11,
+          "drawSequence": 198
+        }
+      ],
+      "centerHp": 580,
+      "remainingCrops": [
+        "plant-5"
+      ],
+      "raidEnded": 429.0718161888279,
+      "absenceFrame": 229,
+      "drained": true
+    },
+    {
+      "biome": "volcanes",
+      "seed": "712",
+      "culture": "mapungubwe",
+      "day": 1,
+      "checkpointAt": 370.4999999999774,
+      "rawReportSha256": "6212227cf0353c743ef419abc622ee09abe839bb5b32c78975fb12f03c890330",
+      "snapshotSha256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+      "worker": "worker-8",
+      "workerStatus": "home",
+      "plots": [
+        {
+          "id": "plant-3",
+          "species": "platano",
+          "x": 90,
+          "z": 5
+        },
+        {
+          "id": "plant-5",
+          "species": "platano",
+          "x": 77,
+          "z": -7
+        }
+      ],
+      "ledger": {
+        "spatial-opening-center": {
+          "n": "-800",
+          "d": "1"
+        },
+        "initial-platano-7-5": {
+          "n": "-150",
+          "d": "1"
+        },
+        "initial-platano--6--7": {
+          "n": "-150",
+          "d": "1"
+        },
+        "paid-young-male": {
+          "n": "-40",
+          "d": "1"
+        }
+      },
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "spawnTime": 370.50227023610705,
+      "body": 1,
+      "hits": [
+        {
+          "targetId": "plant-3",
+          "attackId": "attack-24",
+          "simulationTime": 403.5518161888511
+        },
+        {
+          "targetId": "structure-2",
+          "attackId": "attack-29",
+          "simulationTime": 417.5018161888384
+        }
+      ],
+      "acquired": [
+        {
+          "kind": 26,
+          "purpose": "crop",
+          "targetId": 3,
+          "age": 0,
+          "ticket": 3,
+          "drawSequence": 40
+        },
+        {
+          "kind": 27,
+          "purpose": "crop",
+          "targetId": 3,
+          "age": 0,
+          "ticket": 5,
+          "drawSequence": 132
+        },
+        {
+          "kind": 26,
+          "purpose": "center",
+          "targetId": 2,
+          "age": 0,
+          "ticket": 7,
+          "drawSequence": 153
+        },
+        {
+          "kind": 27,
+          "purpose": "center",
+          "targetId": 2,
+          "age": 0,
+          "ticket": 9,
+          "drawSequence": 179
+        },
+        {
+          "kind": 26,
+          "purpose": "retreat",
+          "targetId": null,
+          "age": 0,
+          "ticket": 11,
+          "drawSequence": 199
+        }
+      ],
+      "centerHp": 580,
+      "remainingCrops": [
+        "plant-5"
+      ],
+      "raidEnded": 428.8218161888281,
+      "absenceFrame": 234,
+      "drained": true
+    }
+  ],
+  "cpuRestore": {
+    "biome": "gran-rio",
+    "reportSha256": "53cd4a1f73521aa6286e8b560841da4f4889b36fc8ca68ea3784a8a5736c68a4",
+    "checkpoints": [
+      {
+        "kind": 26,
+        "checkpoint": 371.09999999997683,
+        "ageBefore": 0.29999998211860657,
+        "ageAfter": 0,
+        "target": "plant-3",
+        "attackId": null,
+        "continuationHits": 0,
+        "samePose": true,
+        "newEpoch": true
+      },
+      {
+        "kind": 27,
+        "checkpoint": 393.49999999995646,
+        "ageBefore": 0.29999998211860657,
+        "ageAfter": 0,
+        "target": "plant-3",
+        "attackId": "attack-22",
+        "continuationHits": 1,
+        "samePose": true,
+        "newEpoch": true
+      }
+    ]
+  },
+  "scope": [
+    "Deterministic CPU playthroughs start at the actual campaign opening including two paid plots and a paid worker. NVIDIA starts with Continue from each playthrough immediately before the first raid.",
+    "Both runs qualify a single nocturnal warthog with the worker already in refuge, then a crop strike, a center strike and Retreat. Moving civilian cohorts, other biomes and frame cadence are outside this evidence."
+  ]
+}

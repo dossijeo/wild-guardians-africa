@@ -819,6 +819,10 @@ export function nativeShelteredNightCenterTarget(state,animal,target){
  return nativeSingleCenterNight(state)&&state.raid.animals[0]===animal&&target===state.structures[0]&&
    state.workers.every(shelteredWorker);
 }
+export function nativeShelteredInlandCropRaid(state,animal){
+ return nativeInlandCenterBiome(state.biome)&&nativeSingleCenterNight(state)&&
+   state.raid.animals[0]===animal&&state.workers.every(shelteredWorker);
+}
 // The first native crop cohort has one mobile body and only inactive workers.
 // A different encounter, protection or reservation requires a new admission.
 export function nativeCenterAttackCohort(state,flightWorker=null){
@@ -1199,6 +1203,7 @@ export function nativeShelteredWaveCenter(state,target){
 }
 export function nativeShelteredCropCenterSuccessor(state,animal){
  return (nativeShelteredWaveCenter(state,state.structures[0])&&state.raid.animals.includes(animal)||
+   nativeShelteredInlandCropRaid(state,animal)&&operational(state.structures[0])||
    nativeCenterAttackCohort(state)&&(nativeDesertIntroductoryRaid(state,animal)||nativeShelteredSavannaCropRaid(state,animal)))&&
    !activeCrops(state.plants).some(plant=>canAttackCrop(state,plant));
 }
@@ -1282,8 +1287,9 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
      state.elapsed<reference.endTime&&animal.radius===reference.radius&&
      animal.x===reference.x&&animal.z===reference.z&&animal.heading===reference.yaw&&animal.motionPhase===reference.phase;
  }
- if(!animal||(wave?!nativeShelteredSavannaCropWave(state)||reference.purpose==='center'&&!nativeShelteredWaveCenter(state,state.structures[0]):animal.species!=='warthog'&&!(shelteredPurpose?
-   nativeCenterPresentationActor(state,animal):nativeShelteredSavannaCropRaid(state,animal))))return false;
+ if(!animal||(wave?!nativeShelteredSavannaCropWave(state)||reference.purpose==='center'&&!nativeShelteredWaveCenter(state,state.structures[0]):
+   animal.species!=='warthog'&&!(reference.purpose!=='center'&&nativeShelteredInlandCropRaid(state,animal)||
+     (shelteredPurpose?nativeCenterPresentationActor(state,animal):nativeShelteredSavannaCropRaid(state,animal)))))return false;
  if(reference.purpose==='retreat')return animal.status==='retreating'&&!animal.targetId&&nativeRetreatBudgetAllowed(state,animal)&&
   (animal.exit??animal.spawn)?.x===reference.targetX&&(animal.exit??animal.spawn)?.z===reference.targetZ&&
   !nativeWaveRetreatStop(state,animal,reference,assignmentSequence);
@@ -1319,8 +1325,9 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
   !flightWorker&&nativeShelteredCenterActor(state,animal));
  const desertCrop=!centerAttack&&nativeDesertIntroductoryRaid(state,animal)&&operational(state.structures[0]);
  const savannaCrop=wave||!centerAttack&&!flightWorker&&nativeShelteredSavannaCropRaid(state,animal);
- if((state.biome!=='sabana'&&!centerAttack&&!desertCrop)||
-    (animal?.species!=='warthog'&&!savannaCrop&&!(centerAttack&&(flightWorker?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal))))||
+ const inlandCrop=!centerAttack&&!flightWorker&&nativeShelteredInlandCropRaid(state,animal)&&operational(state.structures[0]);
+ if((state.biome!=='sabana'&&!centerAttack&&!desertCrop&&!inlandCrop)||
+    (animal?.species!=='warthog'&&!savannaCrop&&!inlandCrop&&!(centerAttack&&(flightWorker?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal))))||
     !state.workers.every(w=>w===flightWorker||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission)||
     !animal.approach||animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
     animal.hitsRemaining<=0)return null;
@@ -1360,9 +1367,10 @@ export function savedMovingHomeFlightRetreat(state,animal,worker){
 function retreatSubject(state,animal,peer){
  const wave=!peer&&nativeShelteredSavannaCropWave(state)&&state.raid.animals.includes(animal);
  const unspent=wave&&!animal.hitApplied&&nativeWaveWaitRetreatWitness(state,animal);
- if(!animal||(state.biome!=='sabana'&&!nativeCenterAttackCohort(state,peer)&&!nativeDesertIntroductoryRaid(state,animal)&&!nativeShelteredCenterActor(state,animal))||
+ const inlandCrop=!peer&&nativeShelteredInlandCropRaid(state,animal);
+ if(!animal||(state.biome!=='sabana'&&!inlandCrop&&!nativeCenterAttackCohort(state,peer)&&!nativeDesertIntroductoryRaid(state,animal)&&!nativeShelteredCenterActor(state,animal))||
     !wave&&(state.raid?.animals.length!==1||state.raid.animals[0]!==animal||
-      animal.species!=='warthog'&&!(peer?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal)))||animal.status!=='retreating'||
+      animal.species!=='warthog'&&!inlandCrop&&!(peer?nativeMovingHomeCenterRaid(state,animal):nativeShelteredCenterActor(state,animal)))||animal.status!=='retreating'||
     !unspent&&(!animal.hitApplied||!(nativeRetreatBudgetAllowed(state,animal)||
       peer&&nativeCenterAttackCohort(state,peer)&&centerCollapseRetreatWitness(state,animal)))||
     animal.targetId||animal.reservation||animal.magicDown||

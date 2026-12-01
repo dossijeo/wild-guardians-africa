@@ -1509,6 +1509,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   vivos. El control de CPU también recargó el corredor ya iniciado a
   371,10 s. La nueva época conservó objetivo, posición y fase.
   [Recibo desde Continuar](performance/native-canyon-first-night-paid-crops-20261201.json).
+  En Gran Río y Volcanes 712, la disposición de dos plátanos pagados hizo
+  que Game eligiera `plant-3` con el trabajador ya en casa. La admisión
+  usa el corredor y el golpe de cultivo existentes. Al agotar la cuota
+  de destrucción, el recibo del golpe habilita la nueva ruta al centro
+  sobre el mismo cuerpo. Los controles desde partida nueva retienen el
+  primer READY y comprueban que se conservan pose, reserva y saldo. Cada
+  incursión destruye solo `plant-3`, deja el centro en 580 HP y confirma
+  una retirada. Desde Continuar, NVIDIA presentó cinco adquisiciones a
+  edad cero en cada bioma, la ausencia del animal y el drenaje de Draw.
+  En Gran Río, la recarga en CPU durante Route26 y Strike27 conservó la
+  pose del facóquero. El golpe restaurado se aplicó una sola vez. Quedan
+  por validar los civiles en movimiento y la cadencia.
+  [Recibos de Gran Río y Volcanes](performance/native-inland-first-night-crop-20261201.json).
   Manglares 123 completó cinco incursiones desde el selector en NVIDIA con el
   perfil explícito. Se confirmaron 14 golpes únicos, 33 adquisiciones a edad
   cero, un cuerpo por animal y el derrumbe durante la retirada del rinoceronte.
