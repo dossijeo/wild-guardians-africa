@@ -129,8 +129,8 @@ int beginRouteExecution(IntentState& s){
 // Only a coherent native execution cohort may authorize presentation time.
 // Check structural membership at intent events; ordinary execution already
 // checks its bindings and mutation stamp, without revalidating route geometry.
-bool causalClockCohortReady(IntentState& s){
-  if(!nativeTaskActionsCoherent(s))return false;
+bool causalClockCohortReady(IntentState& s,bool publishStoppedDelivery=false){
+  if(!nativeTaskActionsCoherent(s,publishStoppedDelivery))return false;
   if(!gateStaticProofCurrent(s)||s.executionEnabled&&s.executionWorldStamp!=executionWorldStamp()||
      !s.reservedBodies.empty()&&!s.executionEnabled)return false;
   if(s.clockProofSequence==s.intentSequence)return true;

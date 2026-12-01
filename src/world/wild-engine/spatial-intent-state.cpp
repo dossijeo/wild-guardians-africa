@@ -993,6 +993,28 @@ static const RouteSlot* stoppedTaskHomeSource(const IntentState& s,const ActiveI
      body.x!=pose[0]||body.z!=pose[1]||worker->second.x!=body.x||worker->second.z!=body.z)return nullptr;
   return &route;
 }
+static const RouteSlot* stoppedDeliveryHomeSource(const IntentState& s,const ActiveIntent& intent,
+    uint64_t assignment,uint32_t generation,uint64_t crate,uint64_t event,SpatialBodyView& body){
+  if(intent.home||intent.task||intent.lease||!intent.target||!crate||!event||
+     intent.state!=PlanningState::WaitingBlocked||intent.carriedTarget!=crate)return nullptr;
+  const auto* route=stoppedTaskHomeSource(s,intent,assignment,generation,body,true);
+  if(!route||route->stoppedDeliveryCrate!=crate||route->stoppedDeliveryRaid!=event||
+     route->suspendedAt!=s.effectiveTime)return nullptr;
+  const auto& carry=route->consequenceBinding;
+  const auto cargo=s.targets.find(crate),center=s.targets.find(intent.target);
+  if(!carry||carry->assignmentSequence!=assignment||carry->actual.effect[3]!=double(crate)||
+     carry->actual.effect[4]!=double(intent.target)||s.workers.at(intent.actor).center!=intent.target||
+     cargo==s.targets.end()||cargo->second.kind!=0||cargo->second.active||
+     cargo->second.x!=body.x||cargo->second.z!=body.z||center==s.targets.end()||
+     center->second.kind!=4||!center->second.active||center->second.status!=0)return nullptr;
+  return route;
+}
+static bool stoppedDeliveryClockCurrent(const IntentState& s,const ActiveIntent& intent){
+  if(intent.slot>=s.routeSlots.size())return false;
+  const auto& route=s.routeSlots[intent.slot];SpatialBodyView body;
+  return stoppedDeliveryHomeSource(s,intent,intent.assignmentSequence,intent.generation,
+    route.stoppedDeliveryCrate,route.stoppedDeliveryRaid,body)!=nullptr;
+}
 static bool stoppedTaskHomeRequestCurrent(const IntentState& s,const ActiveIntent& intent,
     const NativeHomeResourceRequest& request){
   SpatialBodyView body;
@@ -1074,7 +1096,7 @@ static bool nativeIdleStrollRequestCurrent(const IntentState& s,const ActiveInte
  return worker->second.bodyBound&&worker->second.body==r.body&&spatialReadBody(r.body,body)&&body.x==r.x&&body.z==r.z&&body.r==r.radius&&body.kind==0&&body.flags==r.bodyFlags&&!s.reservedBodies.count(r.body)&&!s.suspendedBodies.count(r.body);
 }
 static bool nativeIdleStrollRequestBodyCurrent(const IntentState& s,const ActiveIntent& intent){return intent.strollRequest&&intent.strollRequest->body&&nativeIdleStrollRequestCurrent(s,intent);}
-bool nativeTaskActionsCoherent(const IntentState& s){
+bool nativeTaskActionsCoherent(const IntentState& s,bool publishStoppedDelivery=false){
   for(const auto& [actor,intent]:s.activeIntents)if(intent.restoredDelivery&&!restoredDeliveryBodyCurrent(s,intent))return false;
   for(const auto& [actor,intent]:s.activeIntents)if(intent.strollRequest&&!nativeIdleStrollRequestBodyCurrent(s,intent))return false;
   for(const auto& [actor,intent]:s.activeIntents)if(intent.heldIdleTaskSource&&!nativeHeldIdleTaskBodyCurrent(s,intent))return false;
@@ -1082,7 +1104,11 @@ bool nativeTaskActionsCoherent(const IntentState& s){
   for(const auto& [actor,intent]:s.activeIntents)if(intent.farmArrivalRequest&&!nativeFarmArrivalRequestCurrent(s,intent))return false;
   for(const auto& [actor,intent]:s.activeIntents)if(intent.initialIdleRequest&&!nativeInitialIdleRequestBodyCurrent(s,intent))return false;
    for(const auto& [actor,intent]:s.activeIntents)if(intent.homeRequest&&!nativeHomeRequestBodyCurrent(s,intent)&&!nativeUnboundFarmHomeCurrent(s,intent))return false;
-  for(const auto& [actor,intent]:s.activeIntents)if(intent.actionBinding&&!nativeTaskActionBodyCurrent(s,intent)||intent.delivery&&!intent.restoredDelivery&&!nativeDeliveryBodyCurrent(s,intent)||intent.settlementBinding&&!nativeSettlementBodyCurrent(s,intent)||intent.home&&intent.state==PlanningState::RouteActive&&intent.slot<s.routeSlots.size()&&s.routeSlots[intent.slot].homeBinding&&!nativeHomeBodyCurrent(s,intent)||intent.state==PlanningState::RouteActive&&intent.slot<s.routeSlots.size()&&s.routeSlots[intent.slot].farmArrivalBinding&&!nativeFarmArrivalBodyCurrent(s,intent))return false;
+  for(const auto& [actor,intent]:s.activeIntents){
+    if(intent.delivery&&!intent.restoredDelivery&&!nativeDeliveryBodyCurrent(s,intent)&&
+       !(publishStoppedDelivery&&stoppedDeliveryClockCurrent(s,intent)))return false;
+    if(intent.actionBinding&&!nativeTaskActionBodyCurrent(s,intent)||intent.settlementBinding&&!nativeSettlementBodyCurrent(s,intent)||intent.home&&intent.state==PlanningState::RouteActive&&intent.slot<s.routeSlots.size()&&s.routeSlots[intent.slot].homeBinding&&!nativeHomeBodyCurrent(s,intent)||intent.state==PlanningState::RouteActive&&intent.slot<s.routeSlots.size()&&s.routeSlots[intent.slot].farmArrivalBinding&&!nativeFarmArrivalBodyCurrent(s,intent))return false;
+  }
   return true;
 }
 const ActiveIntent* nativeTaskActionForBody(const IntentState& s,uint64_t id){

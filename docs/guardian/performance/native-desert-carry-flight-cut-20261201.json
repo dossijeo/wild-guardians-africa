@@ -93,6 +93,7 @@
     }
   },
   "canonicalNativeHandoff": {
+    "revision": "0736c05bf",
     "scope": "Native Stop25 source and Home request. The authority still needs to bind the normal RaidSpawned and CrateDropped publication to the prepared Draw packet.",
     "stage": "Kind25 mode1 requires resource capture and the acquired Carry route identity plus the exact crate and raid event. Existing mode0 remains the Task source. The two sources reject each other.",
     "commit": "Only the bound stop entry point can consume mode1. Its stage cannot be translated to a different effective time. The stopped route retains the crate and event separately from the route identity.",
@@ -115,6 +116,17 @@
       ".cache/carry-flight-handoff/product/desert-0.json": "fe0e56d2c260c22cd5c0e347b46d06d4cd123b4b2ab3e2ed7e32dbc05a487efc",
       ".cache/carry-flight-handoff/product/desert-1.json": "8586f1b60b9b0a3100b498aa4f12e214016693a66c1f70374ce5a07c5feef096",
       ".cache/carry-flight-handoff/product/drop-early.json": "24cbe01f48bc04e75f2bc0a660bdb54ff60968c497d56cd6e9787f7c3c66ef87"
+    }
+  },
+  "drawBridgeControl": {
+    "scope": "Production intent publication, remote client, Host and picking over a deterministic queue. The checked-in test uses an acquired Carry fixture with a minimal stopped-body pass.",
+    "receipt": "The existing Task25 template now names the Carry crate and RaidSpawned sequence when Carry is the source. WASM exposes those two identities in the committed stop receipt, and Draw requires the previously acquired Carry of that body.",
+    "clock": "The authority can publish the native revocation at the stop instant before issuing Home. A time advance in the intervening state still rejects. Home retains the correct stopped projection and Draw submits and picks it after the Home request.",
+    "negativeControls": ["Prepared packet names a different crate", "Caller alters the raid sequence in both references of the acquired proof"],
+    "test": "node --test tests/native-task-route-stop-remote.test.js",
+    "latestBinarySha256": {
+      "src/world/wild-engine/spatial-savanna.wasm": "208c171d1e1f5271bcf17d17eb9be5a3b2618caefdf3b2540d8566df9929ad31",
+      "public/wild-engine/spatial-threaded.wasm": "a3ccb13cbf5fc40cefbc4058a21089a623b89fc6e85d1b4615145bc0b4e79952"
     }
   },
   "acceptanceRemaining": "Coordinate the exact Carry16 retirement, dropped crate and affected gate resources with the existing publication boundary. Then verify one drop, no delivery credit, Home18 on the same actor and body, Home19, raid continuation and drain. Test both a moving and a settled gate with retained or cancelled READY before physical acceptance.",

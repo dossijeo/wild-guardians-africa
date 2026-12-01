@@ -299,21 +299,14 @@ static int requestStoppedTaskHome(double actor,double session,double assignment,
   if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
   if(intent.home||intent.state!=PlanningState::WaitingBlocked||!intent.target)return -2;
   SpatialBodyView body;
-  const auto* route=stoppedTaskHomeSource(s,intent,uint64_t(assignment),uint32_t(generation),body,carriedTarget!=0);
-  if(!route||route->stoppedDeliveryCrate!=carriedTarget)return -2;
+  const auto* route=carriedTarget?
+    stoppedDeliveryHomeSource(s,intent,uint64_t(assignment),uint32_t(generation),carriedTarget,raidSpawnSequence,body):
+    stoppedTaskHomeSource(s,intent,uint64_t(assignment),uint32_t(generation),body);
+  if(!route)return -2;
   const auto task=s.tasks.find(intent.task);
   const auto worker=s.workers.find(intent.actor);
-  if(carriedTarget){
-    const auto& carry=route->consequenceBinding;
-    const auto cargo=s.targets.find(carriedTarget),center=s.targets.find(intent.target);
-    if(intent.task||intent.lease||!raidSpawnSequence||route->stoppedDeliveryRaid!=raidSpawnSequence||
-       intent.carriedTarget!=carriedTarget||!carry||carry->assignmentSequence!=uint64_t(assignment)||
-       carry->actual.effect[3]!=double(carriedTarget)||carry->actual.effect[4]!=double(intent.target)||
-       route->suspendedAt!=s.effectiveTime||worker->second.center!=intent.target||cargo==s.targets.end()||
-       cargo->second.kind!=0||cargo->second.active||cargo->second.x!=body.x||cargo->second.z!=body.z||
-       center==s.targets.end()||center->second.kind!=4||!center->second.active||center->second.status!=0)return -2;
-  }else if(!intent.task||!intent.lease||task==s.tasks.end()||task->second.assigned!=intent.actor||
-     task->second.target!=intent.target||task->second.center!=worker->second.center)return -2;
+  if(!carriedTarget&&(!intent.task||!intent.lease||task==s.tasks.end()||task->second.assigned!=intent.actor||
+     task->second.target!=intent.target||task->second.center!=worker->second.center))return -2;
   const auto& pose=route->executionPose;
   auto request=std::make_shared<NativeHomeResourceRequest>();
   request->actor=intent.actor;request->session=s.session;request->village=uint64_t(village);

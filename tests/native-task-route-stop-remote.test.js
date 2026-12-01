@@ -1,17 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeTaskGameFixture} from './helpers/native-task-game-execution.js';
+import {nativeTaskConsequenceFixture} from './helpers/native-task-consequence.js';
 import {fixture as remoteFixture,pair,flush} from './helpers/remote-webgpu-fixture.js';
 import {createNativeIntentControlPublication} from '../src/simulation/native-intent-control-publication.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {NATIVE_STOP_POSE_FIELDS} from '../src/world/native-worker-route-stop-codec.js';
 import {tick} from '../src/simulation/game.js';
 
-async function runRemote({relative=true,stripTemplate=false}={}){
- const f=createNativeTaskGameFixture(),[sourcePort,drawPort]=pair(),session='task25-remote';
+async function runRemote({relative=true,stripTemplate=false,carry=false,foreignCrate=false}={}){
+ const f=carry?nativeTaskConsequenceFixture({admitPeer:false}):createNativeTaskGameFixture();
+ const [sourcePort,drawPort]=pair(),session='task25-remote';
  let g,source,frame,selector,epoch,bodyAtPrepare,created;
  const errors=[];
  try{
+  if(carry){
+   const acquired=f.prepare();
+   assert.equal(acquired.status,'proposed');
+   assert.equal(f.commitSourceOnly(acquired.proposal),1);
+   assert.equal(f.planner.commitNativeCausalClock().status,'committed');
+   f.advance(.05);
+  }
   g=await remoteFixture({
    capabilities:{width:20,height:10,format:'rgba8unorm',nativeTaskRouteStopVersion:1,nativeTaskRouteStopClockVersion:1},
   },{intentControl:{port:drawPort,session},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
@@ -27,13 +36,18 @@ async function runRemote({relative=true,stripTemplate=false}={}){
     return send(message);
    };
   }
-  tick(f.state,.1,f.nav);
-  const actorId=f.state.workers[0].id,execution=f.planner.nativeTaskExecution(actorId);
-  epoch=f.planner.nativeTaskStartBinding(actorId).reference.worldBoundary.effectiveTime;
-  const result=await f.planner.stopNativeTaskRouteAfterGpuQuiescence({
+  if(!carry)tick(f.state,.1,f.nav);
+  const actorId=f.state.workers[0].id,execution=carry?f.planner.nativeDeliveryExecution(actorId):f.planner.nativeTaskExecution(actorId);
+  const carryFlight=carry?{crateId:execution.crateId,raidSpawnSequence:2**32+303}:null;
+  epoch=(carry?execution.binding:f.planner.nativeTaskStartBinding(actorId)).reference.worldBoundary.effectiveTime;
+  const stopMotion=carry?f.planner.stopNativeCarryFlightAfterGpuQuiescence:f.planner.stopNativeTaskRouteAfterGpuQuiescence;
+  const result=await stopMotion({
+   ...(carry?{carryFlight}:{}),
    actorId,getPublication:()=>source,
    async prepareResources({resources,signal}){
-    const worldBoundary=resources.worldBoundary,stop=resources.nativeStop;
+    const worldBoundary=resources.worldBoundary,requested=resources.nativeStop;
+    if(carry)assert.deepEqual(requested.carryFlight,carryFlight);
+    const stop=foreignCrate?{...requested,carryFlight:{...carryFlight,crateId:carryFlight.crateId+1}}:requested;
     selector={kind:'native-task-route-stopped-body',version:1,stop,actorId:execution.nativeRoute.actorId};
     g.client.beginFrame({nativeWorldBoundary:worldBoundary});
     const buffer=g.client.device.createBuffer({label:'task-stopped-values',size:48,usage:72});
@@ -49,10 +63,18 @@ async function runRemote({relative=true,stripTemplate=false}={}){
     const clock={version:1,epoch:0,elapsed:worldBoundary.effectiveTime,safeUntil:Number.MAX_SAFE_INTEGER,anchorAbsoluteMs:0,paused:true,segments:[]};
     frame=await g.client.prepareNativeWorldFrame({nativeWorldBoundary:worldBoundary,nativeTaskRouteStopTemplate:stop,clock},{signal});
     created=g.host.inspect().resourcesCreated;
-    tick(f.state,.13,f.nav);bodyAtPrepare=f.body(1);
+    if(!carry)tick(f.state,.13,f.nav);
+    bodyAtPrepare=f.body(1);
     return {preparedWorldBoundary:frame.preparedWorldBoundary,preparedTaskRouteStopTemplate:stop,valid:frame.valid,commit:data=>frame.commit(data.worldBoundary,data.nativeTaskRouteStopBinding),abort:frame.abort};
    },
   });
+  if(foreignCrate){
+   assert.equal(result.status,'control-failed',JSON.stringify(result));
+   assert.deepEqual(f.planner.nativeDeliveryExecution(actorId),execution);
+   assert.equal(f.w.nav_intent_barrier_proposal_ticket(),0);
+   assert.equal(f.planner.nativeHomeRequestReference(actorId),null);
+   return;
+  }
   if(!relative||stripTemplate){
    assert.equal(result.status,'control-failed',JSON.stringify(result));
    assert(f.planner.nativeTaskExecution(actorId));
@@ -64,6 +86,25 @@ async function runRemote({relative=true,stripTemplate=false}={}){
   assert.equal(result.status,'committed',JSON.stringify({result,errors,host:g.errors.map(error=>error.message)}));
   await flush();
   await g.host.idle();
+  if(carry){
+   const proof=result.nativeTaskRouteStopBinding;
+   const stop=proof.reference.worldBoundary;
+   assert.deepEqual(proof.reference.carryFlight,carryFlight);
+   assert.equal(f.planner.nativeCausalClock().committedThrough,stop.effectiveTime);
+   assert.equal(f.w.nav_intent_execution_advance(stop.effectiveTime+.05),-3);
+   assert.equal(f.planner.nativeDeliveryExecution(actorId),null);
+   const forged=structuredClone(proof);
+   forged.reference.carryFlight.raidSpawnSequence++;
+   forged.preparedReference.carryFlight.raidSpawnSequence++;
+   const v=f.state.villages[0],entry=v.entry??v,home={villageId:1,x:entry.x,z:entry.z};
+   assert.throws(()=>f.planner.requestNativeCarryFlightHomeFromStop(forged,home),/no longer owns its body/);
+   const request=f.planner.requestNativeCarryFlightHomeFromStop(proof,home);
+   assert.equal(request.raidSpawnSequence,carryFlight.raidSpawnSequence);
+   assert.equal(request.bodyId,execution.bodyId);
+   assert.equal(f.planner.commitNativeCausalClock().status,'committed');
+   await flush();
+   await g.host.idle();
+  }
   g.host.present();
   await frame.presented;
   const snapshot=g.host.inspect(),projection=captureNativeRoutePickFrame(snapshot).getStoppedBody(selector,epoch);
@@ -86,3 +127,5 @@ async function runRemote({relative=true,stripTemplate=false}={}){
 test('Task25 retains and presents the exact final selected pose through original client and Host',()=>runRemote());
 test('Task25 Host rejects a prepared stop without its relative clock',()=>runRemote({relative:false}));
 test('Task25 Host rejects a generic hold that omits the retained stop template',()=>runRemote({stripTemplate:true}));
+test('Carry16 Stop25 releases its exact projection before Home and still presents the held body',()=>runRemote({carry:true}));
+test('Carry16 Stop25 rejects a request whose prepared packet names a different crate',()=>runRemote({carry:true,foreignCrate:true}));

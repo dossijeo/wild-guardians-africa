@@ -213,7 +213,7 @@ struct WorldResourcePublication {
   bool valid=false;
   std::array<double,9> header{};
   std::array<double,5> stopBinding{},barrierBinding{};
-  std::array<double,6> stopSource{}; // version,session,actor,slot,generation,assignment
+  std::array<double,8> stopSource{}; // version,session,actor,slot,generation,assignment[,crate,raid]
   std::vector<int32_t> changes;
 };
 WILD_SAMPLING_LOCAL WorldResourcePublication* worldResourcePublication=nullptr;
@@ -3423,7 +3423,9 @@ int commitWorldProposal(double session,double ticket,double sequence,double time
     publication.stopBinding=stopBinding;publication.barrierBinding=barrierBinding;publication.stopSource.fill(0);
     if(input.kind==12||input.kind==24||input.kind==25){
       const auto& ids=input.integers;const auto id=[&](int offset){return uint64_t(uint32_t(ids[offset]))|(uint64_t(uint32_t(ids[offset+1]))<<32);};
-      publication.stopSource={1,double(id(0)),double(id(2)),double(uint32_t(ids[4])),double(uint32_t(ids[5])),double(id(6))};
+      const bool carryFlight=input.kind==25&&input.mode==spatialCarryFlightStopMode;
+      publication.stopSource={carryFlight?2.:1.,double(id(0)),double(id(2)),double(uint32_t(ids[4])),double(uint32_t(ids[5])),double(id(6)),
+        carryFlight?double(id(8)):0.,carryFlight?double(id(10)):0.};
     }
     publication.valid=true;
   }
@@ -3452,7 +3454,7 @@ EMSCRIPTEN_KEEPALIVE const double* spatial_world_stop_binding_ptr(){
 // Selected source on the same last committed publication. A dependency stopped
 // by its held-disc closure cannot impersonate the source instruction's actor.
 EMSCRIPTEN_KEEPALIVE const double* spatial_world_stop_source_ptr(){
-  if(!spatial_world_stop_binding_ptr()||worldResourcePublication->stopSource[0]!=1)return nullptr;
+  if(!spatial_world_stop_binding_ptr()||!worldResourcePublication->stopSource[0])return nullptr;
   return worldResourcePublication->stopSource.data();
 }
 int spatial_walkable(int x,int z){return walkable(x,z);}

@@ -4,6 +4,11 @@ import {copyNativeSuspendedBodyReference,copyNativeWorldStopEffects} from './nat
 
 const id=n=>Number.isSafeInteger(n)&&n>0,only=(v,keys)=>Object.keys(v).every(k=>keys.includes(k));
 const sameRoute=(a,b)=>!!a&&!!b&&a.actorId===b.actorId&&a.assignmentSequence===b.assignmentSequence&&!!a.routeHandle&&!!b.routeHandle&&['authorityEpoch','session','slot','generation'].every(k=>a.routeHandle[k]===b.routeHandle[k]);
+export function copyNativeCarryFlightStopSource(value){
+ if(!value||!only(value,['crateId','raidSpawnSequence'])||!id(value.crateId)||!id(value.raidSpawnSequence))throw TypeError('Invalid native Carry flight source');
+ return Object.freeze({crateId:value.crateId,raidSpawnSequence:value.raidSpawnSequence});
+}
+const sameCarryFlight=(a,b)=>a===undefined?b===undefined:!!a&&!!b&&a.crateId===b.crateId&&a.raidSpawnSequence===b.raidSpawnSequence;
 function routeInWorld(value,worldBoundary){
  const route=copyNativeRouteReference(value),h=route.routeHandle;
  if(h.authorityEpoch!==worldBoundary.authorityEpoch||h.session!==worldBoundary.nativeSession||h.slot>0xffffffff||h.generation>0xffffffff)throw TypeError('Native stop route belongs to another authority or slot generation');
@@ -17,8 +22,9 @@ function createCodec(kind,prefix){
 // Resource identities only. Poses remain owned proposal data; copying this
 // reference neither suspends a body nor grants a presentation horizon.
 function copyReference(value){
- if(value?.kind!==referenceKind||value.version!==1||!only(value,['kind','version','worldBoundary','sourceRoute','routes','gates']))throw TypeError(`Invalid native ${title} stop reference`);
+ if(value?.kind!==referenceKind||value.version!==1||!only(value,['kind','version','worldBoundary','sourceRoute','routes','gates',...(kind===25?['carryFlight']:[])]))throw TypeError(`Invalid native ${title} stop reference`);
  const worldBoundary=copyNativeWorldBoundary(value.worldBoundary);if(!worldBoundary)throw TypeError('Native stop requires its world boundary');
+ const carryFlight=value.carryFlight===undefined?null:copyNativeCarryFlightStopSource(value.carryFlight);
  const sourceRoute=routeInWorld(value.sourceRoute,worldBoundary),actors=new Set(),bodies=new Set(),gateIds=new Set();
  if(!Array.isArray(value.routes)||!value.routes.length||value.routes.length>32768||!Array.isArray(value.gates)||value.gates.length>32768)throw TypeError('Invalid native stop owner collection');
  const routes=Array.from(value.routes,r=>{
@@ -30,11 +36,12 @@ function copyReference(value){
  });
  if(!routes.some(r=>r.state===4&&sameRoute(r.nativeRoute,sourceRoute)))throw TypeError(`Native ${name} stop lacks its suspended source route`);
  const gates=Array.from(value.gates,g=>{if(!g||!only(g,['gateId','mechanism'])||!id(g.gateId)||!id(g.mechanism)||gateIds.has(g.gateId))throw TypeError('Invalid or duplicate native stopped motor owner');gateIds.add(g.gateId);return Object.freeze({gateId:g.gateId,mechanism:g.mechanism});});
- return Object.freeze({kind:value.kind,version:1,worldBoundary,sourceRoute,routes:Object.freeze(routes),gates:Object.freeze(gates)});
+ return Object.freeze({kind:value.kind,version:1,worldBoundary,sourceRoute,routes:Object.freeze(routes),gates:Object.freeze(gates),...(carryFlight?{carryFlight}:{})});
 }
-const sameOwners=(a,b)=>a?.kind===referenceKind&&b?.kind===referenceKind&&a.version===1&&b.version===1&&sameRoute(a.sourceRoute,b.sourceRoute)&&Array.isArray(a.routes)&&Array.isArray(b.routes)&&a.routes.length===b.routes.length&&a.routes.every((r,i)=>r.bodyId===b.routes[i].bodyId&&r.state===b.routes[i].state&&r.resumeGeneration===b.routes[i].resumeGeneration&&sameRoute(r.nativeRoute,b.routes[i].nativeRoute))&&Array.isArray(a.gates)&&Array.isArray(b.gates)&&a.gates.length===b.gates.length&&a.gates.every((g,i)=>g.gateId===b.gates[i].gateId&&g.mechanism===b.gates[i].mechanism);
+const sameOwners=(a,b)=>a?.kind===referenceKind&&b?.kind===referenceKind&&a.version===1&&b.version===1&&sameCarryFlight(a.carryFlight,b.carryFlight)&&sameRoute(a.sourceRoute,b.sourceRoute)&&Array.isArray(a.routes)&&Array.isArray(b.routes)&&a.routes.length===b.routes.length&&a.routes.every((r,i)=>r.bodyId===b.routes[i].bodyId&&r.state===b.routes[i].state&&r.resumeGeneration===b.routes[i].resumeGeneration&&sameRoute(r.nativeRoute,b.routes[i].nativeRoute))&&Array.isArray(a.gates)&&Array.isArray(b.gates)&&a.gates.length===b.gates.length&&a.gates.every((g,i)=>g.gateId===b.gates[i].gateId&&g.mechanism===b.gates[i].mechanism);
 const sameReference=(a,b)=>sameOwners(a,b)&&sameNativeWorldBoundary(a.worldBoundary,b.worldBoundary);
-const successor=(a,b)=>sameOwners(a,b)&&a.worldBoundary.authorityEpoch===b.worldBoundary.authorityEpoch&&a.worldBoundary.nativeSession===b.worldBoundary.nativeSession&&b.worldBoundary.ticket>a.worldBoundary.ticket&&b.worldBoundary.effectiveTime>=a.worldBoundary.effectiveTime;
+const successor=(a,b)=>sameOwners(a,b)&&a.worldBoundary.authorityEpoch===b.worldBoundary.authorityEpoch&&a.worldBoundary.nativeSession===b.worldBoundary.nativeSession&&b.worldBoundary.ticket>a.worldBoundary.ticket&&
+ (a.carryFlight?b.worldBoundary.effectiveTime===a.worldBoundary.effectiveTime:b.worldBoundary.effectiveTime>=a.worldBoundary.effectiveTime);
 
 function referenceFromProposal(value){
  if(value?.kind!==kind||value.version!==1||value.phase!=='proposal'||value.retainsNativeAssignments!==false||value.authorizedAutonomy!==false||value.authorizedPassage!==false||!Array.isArray(value.chunks)||value.chunks.length||!Array.isArray(value.removed)||value.removed.length)throw TypeError('Invalid body-only native stop proposal');
@@ -52,10 +59,11 @@ function copyProposal(value){
  return Object.freeze({...effects,kind,worldBoundary,nativeStop,chunks:Object.freeze([]),removed:Object.freeze([]),authorizedAutonomy:false,authorizedPassage:false});
 }
 function copyTicket(value){
- if(value?.kind!==ticketKind||!only(value,['kind','authorityEpoch','session','ticket','sourceRoute'])||typeof value.authorityEpoch!=='string'||!value.authorityEpoch||!id(value.session)||!id(value.ticket))throw TypeError(`Invalid native ${name} stop proposal ticket`);
- const sourceRoute=routeInWorld(value.sourceRoute,{authorityEpoch:value.authorityEpoch,nativeSession:value.session});return Object.freeze({kind:value.kind,authorityEpoch:value.authorityEpoch,session:value.session,ticket:value.ticket,sourceRoute});
+ if(value?.kind!==ticketKind||!only(value,['kind','authorityEpoch','session','ticket','sourceRoute',...(kind===25?['carryFlight']:[])])||typeof value.authorityEpoch!=='string'||!value.authorityEpoch||!id(value.session)||!id(value.ticket))throw TypeError(`Invalid native ${name} stop proposal ticket`);
+ const carryFlight=value.carryFlight===undefined?null:copyNativeCarryFlightStopSource(value.carryFlight);
+ const sourceRoute=routeInWorld(value.sourceRoute,{authorityEpoch:value.authorityEpoch,nativeSession:value.session});return Object.freeze({kind:value.kind,authorityEpoch:value.authorityEpoch,session:value.session,ticket:value.ticket,sourceRoute,...(carryFlight?{carryFlight}:{})});
 }
-function ticketFromProposal(value){const r=referenceFromProposal(value),b=r.worldBoundary;return copyTicket({kind:ticketKind,authorityEpoch:b.authorityEpoch,session:b.nativeSession,ticket:b.ticket,sourceRoute:r.sourceRoute});}
+function ticketFromProposal(value){const r=referenceFromProposal(value),b=r.worldBoundary;return copyTicket({kind:ticketKind,authorityEpoch:b.authorityEpoch,session:b.nativeSession,ticket:b.ticket,sourceRoute:r.sourceRoute,...(r.carryFlight?{carryFlight:r.carryFlight}:{})});}
 function copyAttestation(value){
  if(value?.kind!==attestationKind||value.version!==1||value.projectionVersion!==1||!only(value,['kind','version','projectionVersion','reference','preparedReference','projection']))throw TypeError(`Invalid native ${name} stop attestation`);
  const reference=copyReference(value.reference),preparedReference=copyReference(value.preparedReference);

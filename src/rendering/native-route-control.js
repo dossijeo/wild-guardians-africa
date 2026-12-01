@@ -38,7 +38,14 @@ import {copyNativeTaskSettlementReference,copyNativeTaskSettlementAttestation,na
 const strollStopFamily=Object.freeze({codec:nativeIdleStrollStopCodec,admitted:'strollAdmitted',issued:'issuedStroll',proof:'strollProof',name:'stroll',errorCode:'native-stroll-stop-admission-obsolete'});
 const farmStopFamily=Object.freeze({codec:nativeFarmArrivalStopCodec,admitted:'farmArrivalAdmitted',issued:'issuedFarmArrival',proof:'farmArrivalProof',name:'farm arrival',errorCode:'native-farm-arrival-stop-admission-obsolete'});
 const taskStopFamily=Object.freeze({codec:nativeTaskRouteStopCodec,name:'task route',errorCode:'native-task-route-stop-admission-obsolete'});
-const stopSourceBody=(family,record)=>family===taskStopFamily?record?.taskStopBodyId:record?.[family.admitted]?record[family.issued]?.reference.bodyId:null;
+function stopSourceBody(family,record,reference){
+  if(family!==taskStopFamily)return record?.[family.admitted]?record[family.issued]?.reference.bodyId:null;
+  const flight=reference.carryFlight;
+  if(!flight)return record?.taskStopBodyId;
+  const carry=record?.issuedConsequence;
+  return carry?.reference.crateId===flight.crateId&&carry.assignmentSequence===record.assignmentSequence?
+    carry.reference.bodyId:null;
+}
 
 const eventTypes=new Set(['RouteAssigned','RouteInvalidated','RouteReplaced',
   'IntentChanged','RouteCompleted']);
@@ -940,7 +947,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
            !!actor.idleCycleSource||owner.sequence!==stationary.bodySequence||!initialBodyRecordCurrent(ref,actor)))throw Error('Native pending Task cancellation lacks its retained Idle owner');
     }
     if(actor?.idleCycleSource&&event.type==='IntentChanged'&&event.state===7&&!idleCycle&&!idleCycleNext&&pendingTaskCancellation?.owner.kind!==21)throw Error('Native Idle cycle event omitted its typed source');
-    const stoppedRouteSourceRequired=!!actor?.stoppedProjection||!current&&actor?.revoked?.revokedState===4&&!!(actor.revoked.issuedStroll||actor.revoked.issuedFarmArrival||actor.revoked.taskStopBodyId);
+    const stoppedRouteSourceRequired=!!actor?.stoppedProjection||!current&&actor?.revoked?.revokedState===4&&!!(actor.revoked.issuedStroll||actor.revoked.issuedFarmArrival||actor.revoked.taskStopBodyId||actor.revoked.issuedConsequence);
     const heldHomeSource=homeRequest&&actor?.stoppedProjection?stoppedHomeSource(actor):null;
     const heldTaskHome=homeRequest&&stoppedTaskHomeMatches(actor,homeRequest);
     if(homeRequest&&stoppedRouteSourceRequired&&!heldTaskHome&&(!heldHomeSource||!nativeHomeRequestContinuesHeldWorker(homeRequest,heldHomeSource)))throw Error('Native Home differs from its actual stopped worker body');
@@ -967,6 +974,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         birth.sourceSequence===taskFlightSource.assignmentSequence&&birth.taskTicket===taskFlightSource.reference.worldBoundary.ticket&&
         birth.workerBody===homeRequest.bodyId;
     });
+    const carryStop=heldTaskHome&&actor.revoked.stopProof.reference.carryFlight;
+    const carryFlight=!!carryStop&&carryStop.raidSpawnSequence===homeRequest.raidSpawnSequence;
     if(actor?.idleCycleRecord?.lastDrawTime!=null&&event.effectiveTime<actor.idleCycleRecord.lastDrawTime){const error=Error('Native Idle cycle revocation arrived after its presented time');error.code='native-idle-cycle-revocation-late';throw error;}
     if(initialIdleRequest&&(current||actor.taskId||actor.targetId||actor.state!==null&&actor.state!==6||actor.pendingInitialIdleRequest||actor.pendingIdleStrollRequest||actor.pendingFarmArrivalRequest||actor.pendingTaskRequest||actor.pendingActionRequest||actor.pendingHomeRequest||actor.proof||actor.startProof||actor.actionProof||actor.consequenceProof||actor.settlementProof||actor.settlementSource||actor.homeProof||actor.initialIdleBodyProof||actor.initialIdleBodySource))throw Error('Native initial Idle request cannot replace an existing owner');
     const pendingInitialIdle=actor?.pendingInitialIdleRequest,initialBody=actor?.initialIdleBodySource;
@@ -986,8 +995,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const movingHomeFlight=!!oldHome&&event.type==='RouteInvalidated'&&event.state===6&&!!revoked&&!handle&&
       !event.taskId&&!event.targetId&&homeRecordCurrent(oldHome.reference,actor)&&nativeHomeRequestContinuesMovingHome(homeRequest,oldHome);
     if(homeRequest?.homeFlightSourceSequence!==undefined&&!movingHomeFlight)throw Error('Native Home flight lacks its acquired Home source');
-    if(homeRequest?.version===2&&!pendingFarmHome&&!completedFarmHome&&!idleFlight&&!strollFlight&&!pendingStrollFlight&&!initialIdleFlight&&!taskFlight&&!repairFlight&&!movingHomeFlight&&heldHomeSource?.kind!=='native-farm-arrival-held-execution')
-      throw Error('Native raid flight requires its Farm, Idle or Task source');
+    if(homeRequest?.version===2&&!pendingFarmHome&&!completedFarmHome&&!idleFlight&&!strollFlight&&!pendingStrollFlight&&!initialIdleFlight&&!taskFlight&&!carryFlight&&!repairFlight&&!movingHomeFlight&&heldHomeSource?.kind!=='native-farm-arrival-held-execution')
+      throw Error('Native raid flight requires its Farm, Idle, Task or Carry source');
     const keepInitialBody=!!initialBodyRequest&&!current&&event.type==='IntentChanged'&&(pendingTaskCancellation?.owner.kind===20||event.state===6&&!!(taskRequest||homeRequest)&&[6,7].includes(actor.state));
     if(actor?.pendingInitialIdleRequest&&event.state===7&&(event.type!=='IntentChanged'||current||handle||revoked||event.taskId||event.targetId||event.taskRequest||event.actionRequest||event.homeRequest||event.initialIdleRequest))throw Error('Native initial Idle body acquisition conflicts with its pending source');
     const completedInitialBody=actor?.pendingInitialIdleRequest&&!current&&event.type==='IntentChanged'&&event.state===7&&!handle&&!revoked&&!event.taskId&&!event.targetId?{request:actor.pendingInitialIdleRequest,bodySequence:event.sequence,at:event.effectiveTime}:null;
@@ -1154,10 +1163,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
   function stoppedTaskHomeMatches(actor,request){
     const record=actor?.revoked,projection=actor?.stoppedProjection,proof=record?.stopProof,body=actor?.proof;
     if(proof?.kind!==taskStopFamily.codec.attestationKind||projection?.proof!==proof||!body||
-       !matches(record,proof.reference.sourceRoute)||!matches(record,body.nativeRoute)||record.taskStopBodyId!==body.bodyId||
+       !matches(record,proof.reference.sourceRoute)||!matches(record,body.nativeRoute)||stopSourceBody(taskStopFamily,record,proof.reference)!==body.bodyId||
        !suspendedCurrent(body,record,actor)||request.actorId!==body.nativeRoute.actorId||request.bodyId!==body.bodyId||
        request.authorityEpoch!==body.worldBoundary.authorityEpoch||request.nativeSession!==body.worldBoundary.nativeSession||
        request.requestSequence<=record.revokedSequence||request.requestedAt<body.suspendedAt)return false;
+    const flight=proof.reference.carryFlight;
+    if(flight&&(request.version!==2||request.raidSpawnSequence!==flight.raidSpawnSequence||request.requestedAt!==body.suspendedAt))return false;
     // WASM validates radius, profile and flags when issuing the request for
     // this exact retained body. The presentation receipt owns its pose.
     const pose=projection.homePose();
@@ -1342,7 +1353,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(closed||!clock||bootstrap!==false||!boundary||boundary.authorityEpoch!==authorityEpoch||boundary.nativeSession!==clock.nativeSession||boundary.effectiveTime!==clock.committedThrough||!Array.isArray(values)||values.length>32768)throw Error('Invalid native moving stop attestation boundary');
     const staged=[],ids=new Set(),bodies=new Set();
     for(const input of values){const value=family.codec.copyAttestation(input),{projection,...metadata}=value,proof=Object.freeze(metadata),r=proof.reference,root=actors.get(r.sourceRoute.actorId),rootRecord=root?.revoked,sourceOwner=r.routes.find(owner=>owner.nativeRoute.actorId===r.sourceRoute.actorId);
-      if(!sameNativeWorldBoundary(r.worldBoundary,boundary)||stopSourceBody(family,rootRecord)!==sourceOwner.bodyId||!matches(rootRecord,r.sourceRoute))throw Error(`Native moving stop lacks its admitted ${family.name} source`);
+      if(!sameNativeWorldBoundary(r.worldBoundary,boundary)||stopSourceBody(family,rootRecord,r)!==sourceOwner.bodyId||!matches(rootRecord,r.sourceRoute))throw Error(`Native moving stop lacks its admitted ${family.name} source`);
       if(family===taskStopFamily&&!projection)throw Error('Native task route stop requires its final projection');
       for(let i=0;i<r.routes.length;i++){const owner=r.routes[i],actor=actors.get(owner.nativeRoute.actorId),record=actor?.revoked;
         if(ids.has(owner.nativeRoute.actorId)||bodies.has(owner.bodyId)||!stoppedRecordCurrent(owner,boundary,actor,record)||record.stopProof||proof.preparedReference.worldBoundary.effectiveTime<record.startTime)throw Error('Native moving stop differs from its exact revocations');
@@ -1359,7 +1370,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const reference=family.codec.copyReference(value),boundary=copyNativeWorldBoundary(preparingWorldBoundary),root=actors.get(reference.sourceRoute.actorId),rootRecord=root?.current??root?.revoked,
       owners=reference.routes.map(owner=>{const actor=actors.get(owner.nativeRoute.actorId);return {owner,actor,record:actor?.current??actor?.revoked};});
     const sourceOwner=reference.routes.find(owner=>owner.nativeRoute.actorId===reference.sourceRoute.actorId);
-    const sourceCurrent=()=>stopSourceBody(family,rootRecord)===sourceOwner.bodyId&&(family===taskStopFamily||
+    const sourceCurrent=()=>stopSourceBody(family,rootRecord,reference)===sourceOwner.bodyId&&(family===taskStopFamily||
       !!root?.[family.proof]&&(family===farmStopFamily?farmArrivalRecordCurrent:strollRecordCurrent)(root[family.proof].reference,root));
     const pending=()=>!closed&&!!clock&&sameNativeWorldBoundary(boundary,reference.worldBoundary)&&clock.committedThrough>=reference.worldBoundary.effectiveTime&&sourceCurrent()&&owners.every(({owner,actor,record})=>!!actor&&!actor.closed&&actors.get(owner.nativeRoute.actorId)===actor&&actor.current===record&&active.get(owner.nativeRoute.actorId)===record&&actor.state===1&&matches(record,owner.nativeRoute)&&record.startTime<=reference.worldBoundary.effectiveTime);
     let observed=null,covers=false,actualBodies=[];
@@ -1809,9 +1820,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const staged=[],ids=new Set(),bodies=new Set();
       for(const input of values){const value=copyNativeTaskConsequenceAttestation(input),r=value.reference,actor=actors.get(r.actorId),record=actor?.current,world=r.worldBoundary;
         if(world.authorityEpoch!==authorityEpoch||world.nativeSession!==clock.nativeSession||world.effectiveTime>clock.committedThrough||boundary&&(world.ticket>boundary.ticket||world.effectiveTime>boundary.effectiveTime)||!bootstrap&&!sameNativeWorldBoundary(world,boundary)||ids.has(r.actorId)||bodies.has(r.bodyId)||!record||record.issuedFarmArrival||actor.closed||actor.state!==1||active.get(r.actorId)!==record||actor.latestSequence!==record.assignmentSequence||record.assignmentSequence!==value.assignmentSequence||!sameHandle(record.handle,r.expectedRouteHandle)||record.startTime!==world.effectiveTime||!bootstrap&&!(r.sourceRestore?sameRestoredDeliveryRequest(record.sourceDeliveryRestore,r.sourceRestore):!record.sourceDeliveryRestore&&sameActionProof(record.sourceAction,r.sourceAction)))throw Error('Native consequence differs from its issued route or source');
-        ids.add(r.actorId);bodies.add(r.bodyId);staged.push({actor,value});
+        ids.add(r.actorId);bodies.add(r.bodyId);staged.push({actor,record,value});
       }
-      for(const {actor,value} of staged)actor.consequenceProof=value;return staged.length;
+      for(const {actor,record,value} of staged){actor.consequenceProof=value;record.issuedConsequence=value;}return staged.length;
     },
     admitConsequence(value,{preparingWorldBoundary=null}={}){
       const reference=copyNativeTaskConsequenceReference(value),actor=actors.get(reference.actorId),boundary=copyNativeWorldBoundary(preparingWorldBoundary);
