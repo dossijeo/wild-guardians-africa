@@ -75,6 +75,7 @@ import '../ui/styles.css';
 import {autosaveEventAfter,createConfirmedAutosaveController} from './autosave-events.js';
 import {saveGame,saveWorkerGame} from './save-game.js';
 import {createWorkerSaveCoordinator} from '../persistence/worker-save.js';
+import {prepareWorkerCheckpoint} from '../persistence/prepare-worker-checkpoint.js';
 import {dispatchSimulationPause} from './simulation-pause.js';
 import {createWorkerNightSpeedBridge} from './worker-night-speed.js';
 import {Microevents} from '../microevents/controller.js';
@@ -425,7 +426,20 @@ function reportAuthorityFailure(owner,ownerState,failure){
     }
     closeAuthorityFailurePresentation(owner);
     runtimeErrorWorld=owner;
-    if(screen==='game')showAuthorityFailureDialog(failedRuntime);
+    if(screen==='game'){
+      const checkpoint=!leaving&&!starting?failedRuntime.takeAuthorityRecoveryCheckpoint?.():null;
+      if(checkpoint){
+        try{
+          const restored=prepareWorkerCheckpoint(checkpoint,{slotId:ownerState.slotId,
+            policy:{nativeAuthority:true,physics:false},savedAt:ownerState.savedAt??0});
+          if(restored.saved&&restored.elapsed===checkpoint.elapsed){
+            void startGame(restored.state,{authorityReplacement:true});
+            return;
+          }
+        }catch{/* An invalid checkpoint leaves the durable save available. */}
+      }
+      showAuthorityFailureDialog(failedRuntime);
+    }
   }
   error(failure.message);
 }
@@ -483,7 +497,7 @@ async function loadScreen() {
   document.querySelectorAll('[data-slot]').forEach(el=>el.onclick=()=>safe(()=>startGame(null,{slotId:el.dataset.slot,preview:savePreviews.get(el.dataset.slot)})));
   document.querySelectorAll('[data-delete-slot]').forEach(el=>el.onclick=()=>safe(async()=>{await saves.delete(el.dataset.deleteSlot);await loadScreen();}));
 }
-async function startGame(loaded=null,{slotId,preview}={}) {
+async function startGame(loaded=null,{slotId,preview,authorityReplacement=false}={}) {
   if(starting)return;progressQa?.lifecycle('app-start-game-received');starting=true;screen='loading';clearWorld();screenWakeLock.setActive(true);
   let prepared;const loadingToken=++loadingGeneration,assertLoading=()=>{if(loadingToken!==loadingGeneration||prepared?.world.disposed)throw new DOMException('Loading cancelled','AbortError');};
   // Retain the complete menu frame until the diorama has actually warmed.
@@ -517,7 +531,11 @@ async function startGame(loaded=null,{slotId,preview}={}) {
     const payload=villages.find(v=>v.id===(next.culture==='saheliana'?'saheliano':next.culture));
     const workerOnly=canRestoreWorkerOnly(next,{loaded:!!loaded,earlyNative:startupProfile.earlyNative,earlyGpu:startupProfile.earlyGpu,noWebgl:startupProfile.noWebgl,cameraTerrain:startupProfile.cameraTerrain,allowFootprintRepair:true,allowEntryRepair:true,allowMissingCheckpoint:true});if(startupProfile.worker&&loaded&&!workerOnly)throw Error('Esta partida no admite todavía la restauración WebGPU Worker.');
     const savedBootstrap=workerOnly&&!next.workerNativeAuthorityCheckpoint?await prepareSavedWorkerBootstrapInWorker(savedSource??serialize(next),villages,{quality:settings.quality,signal:world.loading.signal,normalizeForStart:true}):null;if(savedBootstrap){assertLoading();savedSource=savedBootstrap.initial.snapshot;next=await decodeBootstrap(savedSource);}
-    const checkpointBootstrap=workerOnly&&!savedBootstrap?await prepareSavedWorkerCheckpointInWorker(savedSource??serialize(next),villages,{signal:world.loading.signal,normalizeForStart:true}):null;if(checkpointBootstrap){assertLoading();savedSource=checkpointBootstrap.initial.snapshot;if(checkpointBootstrap.repaired)next=await decodeBootstrap(savedSource);}
+    if(authorityReplacement){
+      initializeCinematicProgress(next);
+      resumeLoadedWorld(next,{preserveMenuPause:true});
+    }
+    const checkpointBootstrap=workerOnly&&!savedBootstrap?await prepareSavedWorkerCheckpointInWorker(savedSource??serialize(next),villages,{signal:world.loading.signal,normalizeForStart:!authorityReplacement}):null;if(checkpointBootstrap){assertLoading();savedSource=checkpointBootstrap.initial.snapshot;if(checkpointBootstrap.repaired)next=await decodeBootstrap(savedSource);}
     const freshBootstrap=workerFresh?await prepareFreshWorkerBootstrapInWorker(freshOptions,payload,{quality:settings.quality,signal:world.loading.signal}):null;if(freshBootstrap){assertLoading();next=await decodeBootstrap(freshBootstrap.initial.snapshot);}
     const workerRestore=savedBootstrap?.initial??checkpointBootstrap?.initial??null,projection=freshBootstrap?.initial??workerRestore;if(startupProfile.worker&&!projection)throw Error('No se ha podido preparar la autoridad Worker para esta partida.');
     const spatial=projection?{session:null,navigation:createWorkerNavigationProjection(projection.navigationView)}:await prepareWildEngineWorld(world,next,payload,{signal:world.loading.signal,loaded:!!loaded});
@@ -534,7 +552,7 @@ async function startGame(loaded=null,{slotId,preview}={}) {
     nav.setState(next);
     for(const village of next.villages)if(!village.entry){if(projection)throw Error('Worker bootstrap did not prepare a village entry');village.entry=findVillageEntry(nav,[],village.x,village.z);}
     state=next;initializeCinematicProgress(state);audio.remember(state.events);loadingProgress.update('configuration');
-    resumeLoadedWorld(state,{hidden:document.hidden});
+    resumeLoadedWorld(state,{hidden:document.hidden,preserveMenuPause:authorityReplacement});
     const freshEarly=!loaded&&startupProfile.earlyNew;
     if(startupProfile.earlyNative&&(loaded&&(state.workerNativeAuthorityCheckpoint||workerRestore)||freshEarly)){
       const params=workerDiagnosticParams(new URLSearchParams(location.search),import.meta.env.DEV);if(!startupProfile.worker&&(!params.has('qa-worker-game')||params.has('qa-worker-main-clock')||params.has('qa-worker-visual-headings')))throw Error('Incompatible early native authority options');
@@ -581,7 +599,7 @@ async function startGame(loaded=null,{slotId,preview}={}) {
       world.controls.enabled=true;loadingOverlay?.dispose();loadingOverlay=null;loadingDiorama?.dispose();loadingDiorama=null;loadingAudio?.dispose();loadingAudio=null;clearInterval(loadingDiagnostic);loadingDiagnostic=null;loadingTransfers?.dispose();loadingTransfers=null;document.querySelector('#stage').classList.remove('world-loading','world-revealing');document.querySelector('#stage').setAttribute('aria-busy','false');
       for(const button of document.querySelectorAll('#actions button'))if(button.dataset.menu!=='grow'&&button.dataset.menu!=='home'&&button.dataset.menu!=='build'&&!(button.dataset.menu==='magic'&&world.authoritativeGuardianPlacement))button.disabled=true;
       const grow=document.querySelector('[data-menu="grow"]');grow.onclick=()=>{if(world)toolPanel('plant');};if(world.authoritativeGuardianPlacement){const magic=document.querySelector('[data-menu="magic"]');magic.onclick=()=>{const owner=world,version=++cropSelectionGeneration;magic.disabled=true;owner.webGpuWorld.client.prepareGuardian().then(()=>{if(owner===world&&magic.isConnected){magic.disabled=false;if(version===cropSelectionGeneration)toolPanel('spell');}},failure=>{if(owner===world&&magic.isConnected){magic.disabled=false;if(version===cropSelectionGeneration)error(failure.message);}});};}
-      screen='game';{const owner=world;juice=new GameJuice(document.querySelector('#stage'),owner.actorAudio??state,owner,{allowResult:()=>surfaces.active==='result'&&!guardian?.voice?.active&&!confirmedUiState()?.tutorial?.reading,priority:()=>!!surfaces.active||!!guardian?.voice?.active||!!tutorial?.presentation({record:false})||!!document.hidden,surface:(x,z)=>workerPresentationGround(owner,x,z)});}screenWakeLock.setActive(true);bind('pause',pauseDialog);lastFrame=performance.now();if(world.qaEarlyTutorial){ensureWorkerTutorial();if(import.meta.env.DEV)globalThis.wildGuardiansEarlyGpuSaveTutorialQa=()=>save();}if((world.microeventView??state).microevents?.ticket){const owner=world;createWorkerMicroeventEconomy(owner.workerRuntime,{pendingTicket:(owner.microeventView??state).microevents.ticket}).ready.catch(failure=>{if(owner===world)error(failure.message);});}installMicroevents();void save();if(import.meta.env.DEV)globalThis.wildGuardiansGuardianOriginQa=async targetId=>{const owner=world,ownerState=state,view=owner?.webGpuWorld,runtime=owner?.workerRuntime;if(!owner?.workerGpuOnly||!view||!runtime||typeof targetId!=='string')throw Error('Guardian origin QA unavailable');view.sync();const pose=JSON.stringify(webGpuCameraPose(owner.camera,owner.controls)),context=await view.client.guardianContextForQa();if(!context||owner!==world||ownerState!==state||pose!==JSON.stringify(webGpuCameraPose(owner.camera,owner.controls)))throw Error('Guardian view incomplete or changed');const result=await runtime.submit({kind:'qaGuardianOrigin',targetId,...context,exclusions:owner.guardianScreenExclusions?.()??[]});if(owner!==world||ownerState!==state||pose!==JSON.stringify(webGpuCameraPose(owner.camera,owner.controls)))throw Error('Guardian view changed');if(result.rejection)throw Error(result.rejection);return result.value;};if(import.meta.env.DEV)globalThis.wildGuardiansEarlyGpuQa=async()=>({backend:world?.webGpuWorld?.client.status().backend??null,renderer:await world.webGpuWorld.client.inspect(),plants:state.plants.length,workers:state.workers.length,pauses:[...state.pauses],centers:state.structures.filter(s=>s.kind==='center').length,walls:state.structures.filter(s=>s.kind==='wall').length,elapsed:state.elapsed,events:state.events.slice(-5),tool:tool?.kind??null,pending:world.provisionalCrops.entries.size});updateUI(true);if(!campaignCinema?.active)audio.gameplay(confirmedUiState().day).catch(()=>{});return;
+      screen='game';{const owner=world;juice=new GameJuice(document.querySelector('#stage'),owner.actorAudio??state,owner,{allowResult:()=>surfaces.active==='result'&&!guardian?.voice?.active&&!confirmedUiState()?.tutorial?.reading,priority:()=>!!surfaces.active||!!guardian?.voice?.active||!!tutorial?.presentation({record:false})||!!document.hidden,surface:(x,z)=>workerPresentationGround(owner,x,z)});}screenWakeLock.setActive(true);bind('pause',pauseDialog);lastFrame=performance.now();if(world.qaEarlyTutorial){ensureWorkerTutorial();if(import.meta.env.DEV)globalThis.wildGuardiansEarlyGpuSaveTutorialQa=()=>save();}if((world.microeventView??state).microevents?.ticket){const owner=world;createWorkerMicroeventEconomy(owner.workerRuntime,{pendingTicket:(owner.microeventView??state).microevents.ticket}).ready.catch(failure=>{if(owner===world)error(failure.message);});}installMicroevents();void save();if(import.meta.env.DEV)globalThis.wildGuardiansGuardianOriginQa=async targetId=>{const owner=world,ownerState=state,view=owner?.webGpuWorld,runtime=owner?.workerRuntime;if(!owner?.workerGpuOnly||!view||!runtime||typeof targetId!=='string')throw Error('Guardian origin QA unavailable');view.sync();const pose=JSON.stringify(webGpuCameraPose(owner.camera,owner.controls)),context=await view.client.guardianContextForQa();if(!context||owner!==world||ownerState!==state||pose!==JSON.stringify(webGpuCameraPose(owner.camera,owner.controls)))throw Error('Guardian view incomplete or changed');const result=await runtime.submit({kind:'qaGuardianOrigin',targetId,...context,exclusions:owner.guardianScreenExclusions?.()??[]});if(owner!==world||ownerState!==state||pose!==JSON.stringify(webGpuCameraPose(owner.camera,owner.controls)))throw Error('Guardian view changed');if(result.rejection)throw Error(result.rejection);return result.value;};if(import.meta.env.DEV)globalThis.wildGuardiansEarlyGpuQa=async()=>({backend:world?.webGpuWorld?.client.status().backend??null,renderer:await world.webGpuWorld.client.inspect(),plants:state.plants.length,workers:state.workers.length,pauses:[...state.pauses],centers:state.structures.filter(s=>s.kind==='center').length,walls:state.structures.filter(s=>s.kind==='wall').length,elapsed:state.elapsed,events:state.events.slice(-5),tool:tool?.kind??null,pending:world.provisionalCrops.entries.size});updateUI(true);if(authorityReplacement&&state.pauses.includes('menu'))pauseDialog({pauseAlreadyConfirmed:true});if(!campaignCinema?.active)audio.gameplay(confirmedUiState().day).catch(()=>{});return;
     }
     await world.load(state,nav,payload,{spatialSession,farVegetation:(spatialSession&&new URLSearchParams(world.visualSearch).get('spatialFar')!=='1')||settings.farVegetation===false?false:farVegetationProfile({quality:settings.quality,biome:nav.config.biome},farGroundReviewOverrides(nav.config.biome,world.visualSearch)),loadingProgress});assertLoading();
     const planner=createEventDrivenTaskPlanner(spatialSession);
@@ -955,9 +973,9 @@ function hiringDialog(centerId=null) {
   paintPanelFrame(modal,stage,'No se ha podido cargar el marco de contratación.');
 }
 window.addEventListener('resize',()=>{if(screen==='game')layoutHud(document.querySelector('#stage'));});
-function pauseDialog() {
+function pauseDialog({pauseAlreadyConfirmed=false}={}) {
   if(!openSurface('modal','pause'))return;
-  changeSimulationPause(true,'menu',{sound:true});document.querySelector('#modal').innerHTML=`<div class="overlay"><section class="dialog" role="dialog" aria-modal="true"><h2>Un respiro</h2><p>El tiempo se detiene mientras escuchas al poblado.</p><div class="menu-actions">${button('resume','Volver a la finca')}${button('save','Guardar partida')}${button('game-settings','Ajustes')}${button('exit','Guardar y volver al menú')}</div></section></div>`;
+  if(!pauseAlreadyConfirmed)changeSimulationPause(true,'menu',{sound:true});document.querySelector('#modal').innerHTML=`<div class="overlay"><section class="dialog" role="dialog" aria-modal="true"><h2>Un respiro</h2><p>El tiempo se detiene mientras escuchas al poblado.</p><div class="menu-actions">${button('resume','Volver a la finca')}${button('save','Guardar partida')}${button('game-settings','Ajustes')}${button('exit','Guardar y volver al menú')}</div></section></div>`;
   bind('resume',closeSurface);bind('save',()=>save({confirm:true}));bind('game-settings',()=>settingsDialog(true));bind('exit',menu);
 }
 function settingsDialog(inGame=false) {

@@ -5,6 +5,12 @@ import {resumeLoadedWorld} from '../src/app/resume-loaded-world.js';
 import {serialize,deserialize} from '../src/persistence/snapshots.js';
 import {spawnRaid} from '../src/simulation/raids.js';
 
+test('authority replacement keeps the menu pause and refreshes visibility',()=>{
+ const state={pauses:['menu','context-lost','manual','hidden','runtime-error']};
+ resumeLoadedWorld(state,{hidden:true,preserveMenuPause:true});
+ assert.deepEqual(state.pauses,['menu','manual','hidden']);
+});
+
 const nav={placement:()=>({valid:true,suppress:[]}),setState(){},terrainValid:()=>true,walkable:()=>true,path:(_a,b)=>[{x:b.x,z:b.z}]};
 function paidOpening(){
  const state=Game.newGame({seed:712,slotId:'hidden-resume'});Game.resume(state,'intro');

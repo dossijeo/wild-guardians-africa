@@ -21,12 +21,38 @@ test('hosted native checkpoint replies keep the restore snapshot out of the conf
   const save=runtime.submit({kind:'snapshot',nativeAuthorityCheckpoint:true});
   const live=JSON.stringify({raid:{animals:[{path:null}]}});
   const disk=JSON.stringify({raid:{animals:[{path:[{x:1,z:2}]}]}});
-  const publication={sequence:2,elapsed:0,events:[],snapshot:live,nativeAuthorityCheckpoint:{version:3}};
+  const publication={sequence:2,elapsed:0,events:[],snapshot:live,saveAvailable:true,nativeAuthorityCheckpoint:{version:3}};
   send({kind:'publication',publication});
   send({kind:'commandResult',id:messages.findLast(message=>message.kind==='command').id,sequence:2,checkpointSnapshot:disk});
   assert.equal((await save).snapshot,disk);
   assert.equal(received.at(-1).snapshot,live);
   assert.equal(publication.snapshot,live);
+  assert.equal(runtime.takeAuthorityRecoveryCheckpoint(),null);
+  send({kind:'failure',message:'authority closed',authorityCut:{sequence:2,elapsed:0}});
+  assert.equal(runtime.takeAuthorityRecoveryCheckpoint().snapshot,disk);
+  assert.equal(runtime.takeAuthorityRecoveryCheckpoint(),null);
+ }finally{runtime.dispose();}
+});
+
+for(const boundary of ['absent','later-publication','busy','wrong-time'])test(`authority restart rejects a checkpoint with ${boundary} proof`,async()=>{
+ const messages=[],worker={postMessage:message=>messages.push(message),terminate(){}};
+ let sequence=0;
+ const receiver={accept(publication){sequence=publication.sequence;return {accepted:true};},
+  acceptUnchanged(){throw Error('Unexpected unchanged publication');},status:()=>({sequence,lastElapsed:10})};
+ const runtime=createWorkerHostedRuntime({confirmedReceiver:receiver,session:'s',clientOptions:{},workerFactory:()=>worker});
+ const send=data=>worker.onmessage({data:{session:'s',...data}});
+ try{
+  const start=runtime.start();
+  send({kind:'publication',publication:{sequence:1,elapsed:10,events:[]}});
+  send({kind:'started',sequence:1,status:{}});await start;
+  const save=runtime.submit({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  send({kind:'publication',publication:{sequence:2,elapsed:10,events:[],snapshot:'{}',saveAvailable:true,nativeAuthorityCheckpoint:{version:3}}});
+  send({kind:'commandResult',id:messages.at(-1).id,sequence:2});await save;
+  if(boundary==='later-publication')send({kind:'publication',publication:{sequence:3,elapsed:10,events:[]}});
+  const pending=boundary==='busy'?assert.rejects(runtime.submit({kind:'snapshot'}),/authority closed/):null;
+  send({kind:'failure',message:'authority closed',...(boundary==='absent'?{}:{authorityCut:{sequence:2,elapsed:boundary==='wrong-time'?11:10}})});
+  if(pending)await pending;
+  assert.equal(runtime.takeAuthorityRecoveryCheckpoint(),null);
  }finally{runtime.dispose();}
 });
 

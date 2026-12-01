@@ -25,16 +25,21 @@ const inputRouter=createPresentationInputRouter({isAllowed:command=>qaPresentati
 function recordTerrainJournal(sequence,chunks,terrainManifest){if(!recoveryJournal)throw Error('Terrain journal before recovery initialization');recoveryJournal.appendTerrain(sequence,chunks,terrainManifest);recoveryReplay?.wake();}
 let journalClockSuspended=false;
 let nativeResourceAttached=false,nativeRecoveryHold=null,nativeStructureRelease=null,nativeStructureBlocksChunks=false;
-function publishHostFailure(error,failedSession=session){
+function publishHostFailure(error,failedSession=session,authorityCut=null){
  visualStream?.fail(error);
- postMessage({kind:'failure',session:failedSession,message:String(error?.stack??error)});
+ postMessage({kind:'failure',session:failedSession,message:String(error?.stack??error),...(authorityCut?{authorityCut}:{})});
 }
-function reportHostFailure(error){
+function reportHostFailure(error,{lostWorker=false}={}){
  if(hostFailed)return;
  hostFailed=true;
+ const current=runtime?.status();
+ const authorityCut=lostWorker&&current?.running&&current.confirmedSequence===sequence&&
+  !current.busy&&!current.queued&&!current.pendingSteps&&!current.pendingChunks&&
+  !nativeRecoveryHold&&!recoveryFrozen&&!recoverySwitching&&!recoveryFault&&
+  !nativeStructureBlocksChunks&&!nativeStructureRelease?{sequence,elapsed:current.confirmedElapsed}:null;
  if(monitor!==null)clearInterval(monitor);
  runtime?.dispose();
- publishHostFailure(error);
+ publishHostFailure(error,session,authorityCut);
 }
 function reportFailedNativeAuthority(error){if(hostFailed)return true;if(authorityClient.status().state!=='failed')return false;reportHostFailure(error);return true;}
 function resumeHostedDispatch(){if(hostFailed)return;considerNativeRecoveryCheckpoint();visualStream?.reconsiderBackpressure();const status=recoveryJournal?.status();if(journalClockSuspended&&(!status?.saturated||status?.checkpointRetry)){journalClockSuspended=false;if(!recoveryClockSuspended)runtime?.resumeClockCapture();}runtime?.resumeDispatch();}
