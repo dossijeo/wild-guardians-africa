@@ -351,14 +351,16 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
     function prepareRecoveredStoppedWorker({resources,execution,terrain,terrainManifest},options){
       const profile=nativeWorkerRouteRecoveryProfile(resources.kind),validated=profile.copyResources(resources),
         proof=validated[profile.bindingField],ref=proof.reference,farm=proof.farm,stroll=proof.stroll,
-        pendingTask=farm??stroll,q=farm?.reference.sourceRequest??stroll?.reference;
+        heldFarm=farm&&proof.held,pendingTask=proof.request&&(farm??stroll),q=farm?.reference.sourceRequest??stroll?.reference;
       const actorId='worker-'+ref.actorId,entry=entries.get(actorId),pose=pendingTask?execution.pose:proof.held.pose;
       const current=()=>{
         const worker=entry?.entity,task=tasks.get(worker?.taskId);
-        return !!worker&&options.isCurrent()&&execution.executedThrough===state.elapsed&&worker.nativeRouteAdmission===profile.admission&&
+        const admission=heldFarm?'native-farm-arrival-held':profile.admission;
+        return !!worker&&options.isCurrent()&&execution.executedThrough===state.elapsed&&worker.nativeRouteAdmission===admission&&
           !worker.crateId&&!worker.recovery&&!worker.incapacitated&&!worker.raidReturn&&worker.path===null&&worker.running===false&&worker.gateWaiting===false&&
           worker.heading===pose.yaw&&['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>worker[key]===pose[key])&&
-          (pendingTask?worker.status==='waiting-task'&&worker.profile===q.workerProfile&&worker.centerId==='structure-'+q.centerId&&
+          (heldFarm?worker.status==='arriving'&&!worker.taskId&&worker.profile===q.workerProfile&&worker.centerId==='structure-'+q.centerId:
+            pendingTask?worker.status==='waiting-task'&&worker.profile===q.workerProfile&&worker.centerId==='structure-'+q.centerId&&
             task?.workerId===actorId&&task.id==='task-'+proof.request.taskId&&nativeEntityNumericId(task.targetId)===proof.request.targetId:
             worker.status==='returning'&&!worker.taskId&&worker.villageId==='village-'+proof.request.home.villageId);
       };

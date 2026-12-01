@@ -108,12 +108,16 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
               nativeCenterApproachEndpoint(resources.worldBoundary,binding,execution.executedThrough))&&
               matchesNativeCenterEndpointPose(execution,resources.presentation));
             const cycle=profile.kind===21,initialBody=profile.kind===20,action=profile.kind===15,settlement=profile.kind===17,stopped=!!profile.stopProjectionMatches;
+            const held=binding.held?.kind==='native-farm-arrival-held-execution'?binding.held:null;
+            const invalidStop=held?!grouped||execution?.executedThrough!==held.executedThrough||
+              !Object.keys(held.pose).every(key=>execution?.pose?.[key]===held.pose[key]):
+              stopped&&(grouped||execution?.executedThrough<binding.request.requestedAt);
             const end=cycle?ref.worldBoundary.effectiveTime+ref.duration:settlement||initialBody||stopped?Infinity:ref.endTime;
             const cycleEnd=cycle&&execution?.finished===true&&execution.nextStatus===1&&
               Number.isSafeInteger(execution.nextSequence)&&execution.nextSequence>binding.cycleSequence&&execution.executedThrough>=end;
             if((cycle?execution?.endTime!==end||!cycleEnd&&(execution?.finished!==false||execution.nextStatus!==0):
                 initialBody?!grouped||!nativeInitialIdleRecoverySampleMatches(execution,binding):action?!nativeTaskActionRecoverySampleMatches(execution,ref):
-                settlement?!!ref.home||grouped:stopped?grouped||execution?.executedThrough<binding.request.requestedAt:!endpoint&&execution?.arrived!==false)||!Number.isFinite(execution.executedThrough)||
+                settlement?!!ref.home||grouped:stopped?invalidStop:!endpoint&&execution?.arrived!==false)||!Number.isFinite(execution.executedThrough)||
                execution.kind!==profile.executionKind||resources.worldBoundary.authorityEpoch!==data.authorityEpoch||
                (action?nativeTaskActionActor(ref.request):ref.actorId)!==execution.actorId||
                (action?ref.request.bodyId:ref.bodyId)!==execution.bodyId||

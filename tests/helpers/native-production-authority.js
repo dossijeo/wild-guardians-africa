@@ -233,12 +233,18 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    return graphics.client.endFrame(metadata);
   },
   async attach(){result.snapshot();await authority.attachNativeIntentControl(sourcePort,controlSession);await authority.attachNativeResourcePreparation(resourcePorts.port1,resourceSession);},
-  async attachRecoveredResources(replacement,{carryGateGroups,cropGroups=null}={}){
+  async attachRecoveredResources(replacement,{carryGateGroups,cropGroups=null,stoppedFarmGroups=null}={}){
    const carry=carryGateGroups&&records.findLast(item=>item.kind==='task-consequence'&&item.committed);
    if(carryGateGroups&&carry?.gateGroups?.length!==carryGateGroups.length)throw Error('Replacement must restore all Carry gate groups');
    const crops=(cropGroups??[]).map(({ref,group})=>{
     const record=records.findLast(item=>item.committed&&item.cropBinding?.reference.actorId===ref.actorId);
     if(!record||!sameNativeAnimalCropReference(record.cropBinding.reference,ref))throw Error('Replacement lost the acquired crop group');
+    return {record,group};
+   });
+   const stoppedFarms=(stoppedFarmGroups??[]).map(({selector,group})=>{
+    const record=records.findLast(item=>item.committed&&item.kind==='farm-arrival-stop'&&
+     nativeResourceAdmissionProfile(item.kind).reference(item.resources).sourceRoute.actorId===selector.actorId);
+    if(!record)throw Error('Replacement lost its acquired Stop24 group');
     return {record,group};
    });
    const ports=new MessageChannel(),nextEndpoint=openEndpoint(ports.port2),previous=graphics;
@@ -248,6 +254,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    resourcePorts.port1.close();resourcePorts.port2.close();resourcePorts=ports;endpoint=nextEndpoint;
    if(carry)carry.gateGroups=carryGateGroups;
    for(const {record,group} of crops){record.cropGraphics=replacement;record.cropGroup=group;}
+   for(const {record,group} of stoppedFarms)record.stoppedGroup=group;
   },
   async present(){await flush();await new Promise(resolve=>setImmediate(resolve));await graphics.host.idle();graphics.host.present();await flush();},
   async close(){

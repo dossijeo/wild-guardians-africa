@@ -215,9 +215,9 @@ function submitRuinMotors(draw,motors,metadata,groups=[]){
  pass.end();device.queue.submit([encoder.finish()]);return draw.client.endFrame();
 }
 
-export async function readClientAssignment(source){
+export async function readClientAssignment(source,{nativeWorkerLifecycle=!!source.pendingFlight}={}){
  const worker={postMessage(){},terminate(){}},session='endpoint-client';
- const client=createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session,nativeWorkerLifecycle:!!source.pendingFlight,workerFactory:()=>worker});
+ const client=createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session,nativeWorkerLifecycle,workerFactory:()=>worker});
  const receive=data=>worker.onmessage({data:{session,...data}});
  try{
   receive({kind:'ready'});await client.ready;

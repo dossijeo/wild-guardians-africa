@@ -2864,13 +2864,15 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                   idle:message.pendingInitialIdleRequests[0]},source.pendingWorkers)))
                throw Error('Pending workers differ from the direct control baseline');
              const strikeHome=source.members.length===2&&source.members[0].kind===18&&source.members[1].kind===27?source.members[0].proof:null;
-             const movingCount=source.members.length-recoveryCycles.length-recoveryInitialBodies.length-
+             const heldFarmCount=source.members.filter(({kind,proof})=>kind===24&&proof.held).length;
+             const baselineCount=source.members.length-heldFarmCount;
+             const movingCount=baselineCount-recoveryCycles.length-recoveryInitialBodies.length-
                source.members.filter(({kind})=>kind===15||kind===27).length;
              const members=source.members.map(({kind,proof,idleCyclePhase})=>({
                profile:nativeWorkerRouteRecoveryProfile(kind),assignmentSequence:nativeRecoverySequence(proof),proof,
                ref:proof.reference,gateIds:nativeRecoveryGates(proof),
                install:routeControl.prepareRecoveredWorkerRoute(kind,proof,nativeWorldBoundary,
-                 {cohortSize:source.members.length+Number(source.pendingWorkers?.version===2),movingCount,sharedCut:grouped,ruin:source.ruin,pendingRuin:source.pendingRuin,
+                 {cohortSize:baselineCount+Number(source.pendingWorkers?.version===2),movingCount,sharedCut:grouped,ruin:source.ruin,pendingRuin:source.pendingRuin,
                    ordinaryWorkers:source.ordinaryWorkers===true,idleCyclePhase,strikeHome})
              }));
              recovered={holdId:q.holdId,consumerToken:q.consumerToken,grouped,members,at:message.clock.committedThrough,

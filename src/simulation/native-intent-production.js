@@ -14,6 +14,7 @@ const flightStopMarkers=new Set(['pending-farm-flight-stop','pending-idle-flight
 export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableCivilSuccessorSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,onError=()=>{}}){
  if(!state||!planner||[bodyId,getPublication,getResources,publicationSequence,terrainManifest,onError].some(f=>typeof f!=='function'))throw TypeError('Invalid native intent production');
  let closed=false,fault=null,active=null,last=null,lastAnimalMotion=null,quiescence=null;
+ let interruptedRepair=null;
  const rejectedRuins=new Map();
  const retriedCropPreparation=new WeakMap();
  const blockedCropActors=new Set();
@@ -192,7 +193,11 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
       }):preparing;
      }});
     if(closed)return null;
-    if((transaction.obsolete||retiredBeforeReady)&&result.status==='control-failed'){last={actorId:request.actorId,kind:request.kind,status:'cancelled'};return {...result,status:'cancelled'};}
+    if((transaction.obsolete||retiredBeforeReady)&&result.status==='control-failed'){
+     last={actorId:request.actorId,kind:request.kind,status:'cancelled'};
+     if(request.kind==='ruined-wall-repair')interruptedRepair={last,source:transaction.source};
+     return {...result,status:'cancelled'};
+    }
     if(timedOutBeforeReady&&result.status==='control-failed'&&!quiescence&&getPublication()===publication&&getResources()===resources&&
        !publication.status().closed&&resources.status().phase==='running'&&
        recoverableCropWaveRequest(request.kind,request.actorId)===transaction.source){
@@ -285,7 +290,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   if(active&&!active.promise)return Promise.reject(Error('Native intent production operation is not ready'));
   // Holding dispatch is not completion. Only the existing operation's actual
   // settlement can certify a stable source; its errors remain terminal.
-  const hold={receipt:Object.freeze({}),settled:false,promise:null};quiescence=hold;
+  const hold={receipt:Object.freeze({}),settled:false,promise:null,cancelCivilSuccessor};quiescence=hold;
   if(!active?.awaitingPresentation&&(cancelTask&&active?.actorId===cancelTask.actorId&&active.taskId&&active.taskId===cancelTask.taskId||
      cancelCrop&&active?.kind===cancelCrop.kind&&active.actorId===cancelCrop.actorId&&active.requestSequence===cancelCrop.requestSequence||
      cancelHomeArrival&&active?.kind==='home-arrival'&&active.actorId===cancelHomeArrival&&
@@ -308,7 +313,14 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
  function resume(receipt,{deferWake=false}={}){
   if(closed||fault)throw Error(fault?'Native intent production failed: '+fault:'Native intent production closed');
   if(!quiescence?.settled||receipt!==quiescence.receipt)throw Error('Invalid native production quiescence receipt');
-  quiescence=null;if(!deferWake)wake();return true;
+  const interrupted=quiescence.cancelCivilSuccessor&&interruptedRepair?.last===last?interruptedRepair:null;
+  quiescence=null;
+  // Finish the interrupted world action before an affected held Farm starts
+  // another route through its still-ruined wall.
+  const actorId=interrupted?.last.actorId;
+  if(interrupted)interruptedRepair=null;
+  if(!deferWake)wake(actorId&&protectedCivilSuccessorSource('ruined-wall-repair',actorId)===interrupted.source?actorId:null);
+  return true;
  }
  return {wake,quiesce,resume,isQuiesced:receipt=>!closed&&!fault&&quiescence?.settled===true&&quiescence.receipt===receipt,
  pendingCropSubmission:()=>active?.cropSubmission??null,

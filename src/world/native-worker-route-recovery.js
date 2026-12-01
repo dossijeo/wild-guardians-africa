@@ -333,7 +333,7 @@ export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false){
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
  if(kinds.length===1)return first===20||first===21;
  if(!kinds.length||kinds.length>MAX_RECOVERED_WORKERS)return false;
- for(const kind of kinds)if(![14,15,16,18,20,21,22,23].includes(kind))return false;
+ for(const kind of kinds)if(![14,15,16,18,20,21,22,23,24].includes(kind))return false;
  return true;
 }
 
@@ -677,6 +677,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    throw Error('Civil recovery differs from the acquired refuge cut');
  let idleCyclePhases=[];
  if(ordinaryWorkers){
+   if(members.some(({kind,proof})=>kind===24&&!proof.held))throw Error('Grouped Stop24 requires a held Farm arrival');
    const inherited=members.filter(({kind,proof})=>kind===21&&proof.reference.sourceCycleSequence!==0);
    if(value.idleCyclePhases!==undefined){
      if(!Array.isArray(value.idleCyclePhases)||value.idleCyclePhases.length!==inherited.length)
@@ -695,7 +696,8 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  const strike=!ordinaryWorkers&&members[1].kind===27;
  const retreat=!ordinaryWorkers&&refs[1].purpose==='retreat';
  // Each moving member must own distinct motors at its own acquired boundary.
- const civilianMotors=ordinaryWorkers?members.flatMap(({proof})=>nativeRecoveryGates(proof)):[];
+ const civilianMotors=ordinaryWorkers?members.flatMap(({proof})=>proof.held?.kind==='native-farm-arrival-held-execution'?
+   proof.farm.gateIds:nativeRecoveryGates(proof)):[];
  if((ordinaryWorkers?new Set(civilianMotors).size!==civilianMotors.length||
     members.some(({kind,proof})=>(nativeRecoveryGates(proof).length&&(![14,16,18,23].includes(kind)||!!refuge))||kind===18&&
     (proof.reference.sourceRequest?.raidSpawnSequence||proof.reference.sourceRequest?.recoveryHit)):

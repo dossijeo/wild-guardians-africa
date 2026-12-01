@@ -1129,10 +1129,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const workerTask=members.length===1&&([14,15,16,17].includes(members[0].profile.kind)||members[0].profile.stopProjectionMatches);
     const replayMatches=sameNativeWorldBoundary(replayed,boundary)||(stationary||woundedHome||pendingFlight||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
       (!replayed||nativeRecoveryCovers(boundary,replayed));
-    let recoveredStoppedGatesCurrent=()=>true;
+    const recoveredStoppedGates=[];
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
       stream.status().sequence===sequence&&state.elapsed===at&&refugeCurrent()&&ruinCurrent()&&motorsCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&pendingWorkersCurrent()&&guardianCurrent()&&waveCurrent()&&
-      replayMatches&&recoveredStoppedGatesCurrent()&&sameNativeWorldBoundary(preparedNativeWorldBoundary,replayed)&&
+      replayMatches&&recoveredStoppedGates.every(current=>current())&&sameNativeWorldBoundary(preparedNativeWorldBoundary,replayed)&&
       sameNativeWorldBoundary(remoteGpu.requiredNativeWorldBoundary(),boundary);
     if(!Number.isSafeInteger(recoveryHold)||recoveryHold<1||!remoteGpu||
        !members.every(member=>member.execution.executedThrough===at&&(member.crop?roster:workers))||ownerSignal?.aborted||!current())
@@ -1175,7 +1175,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
             }):null;
           if(gates){
             await waitNativePublication(sequence,ownerSignal??new AbortController().signal,gates.current);
-            recoveredStoppedGatesCurrent=gates.current;
+            recoveredStoppedGates.push(gates.current);
           }
           await workers.prepareRecoveredStoppedWorker({...input,terrain:terrainSupport},{signal:ownerSignal,isCurrent:current,
             ...(gates?{prepareGateParticipants:gates.prepare}:{}),

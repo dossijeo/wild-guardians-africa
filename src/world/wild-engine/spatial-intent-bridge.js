@@ -1,4 +1,4 @@
-import {stoppedGatePlateau,sameStop12Source,sameStop24Source} from "../native-stop24-task-recovery.js";
+import {copyStop24Source,stoppedGatePlateau,sameStop12Source,sameStop24Source} from "../native-stop24-task-recovery.js";
 import {copyTask25HomeSource,sameTask25HomeSource} from '../native-task25-home-recovery.js';
 import {copyNativeTaskStartProposal} from '../native-task-start-presentation.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from '../../simulation/encounters.js';
@@ -878,7 +878,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     const count=wasm.nav_intent_control_snapshot();
     if(count<0)throw Error('Native intent control baseline is incoherent');
     const data=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_intent_control_snapshot_ptr(),count*6));
-    let recoveredCycle=false;
+    let recoveredCycle=false,recoveredHeldFarms=0;
     const recoveredInitialActors=new Set();
     const strolls=nativeIdleStrollBindings(),farmCount=wasm.nav_farm_arrival_route_binding_actors?.()??0,
       homes=nativeHomeRouteBindings();
@@ -930,14 +930,18 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         const cycles=nativeIdleCycleBindings(),initialBodies=members.filter(member=>member.kind===20)
           .map(({proof})=>nativeInitialIdleBodyState(proof.reference.actorId)?.binding).filter(Boolean);
         const farms=nativeFarmArrivalRouteBindings(),actions=nativeTaskActionBindings();
-        const byKind={14:nativeStartedRoutes,15:actions,16:nativeConsequences,18:homes,20:initialBodies,21:cycles,22:strolls,23:farms};
+        const heldFarms=owningState.workers.filter(worker=>worker.nativeRouteAdmission==='native-farm-arrival-held')
+          .map(worker=>stoppedFarmArrivalRecovery(worker.id)).filter(Boolean);
+        const byKind={14:nativeStartedRoutes,15:actions,16:nativeConsequences,18:homes,20:initialBodies,21:cycles,22:strolls,23:farms,24:heldFarms};
         recoveredCycle=cycles.length!==0;
         if(!nativeWorkerLifecycle||owningState?.raid||farms.length!==farmCount||
            count!==nativeStartedRoutes.length+nativeConsequences.length+homes.length+strolls.length+farms.length||
-           owningState?.workers.length!==members.length+(arrival?1:0)||count+cycles.length+initialBodies.length+actions.length!==members.length||
+           owningState?.workers.length!==members.length+(arrival?1:0)||
+           count+cycles.length+initialBodies.length+actions.length+heldFarms.length!==members.length||
            arrival&&JSON.stringify(arrival)!==JSON.stringify(nativeOrdinaryRefugeRecovery({withActivePeer:true}))||
            !members.every(({kind,proof})=>byKind[kind].some(binding=>nativeWorkerRouteRecoveryProfile(kind).sameAttestation(binding,proof))))
           throw Error('Held worker routes changed before bootstrap');
+        recoveredHeldFarms=heldFarms.length;
         for(const binding of initialBodies)recoveredInitialActors.add(binding.reference.actorId);
       }else{
         const single=encounter?nativeEncounterFallRecovery(encounter.version===2?'center':'retreat'):
@@ -995,7 +999,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       if(strolls.length)throw Error('Native Idle strolls require prepared graphical admission');
       if(farmCount!==0)throw Error('Native farm arrival routes require prepared graphical admission');
     }
-    if((wasm.nav_farm_arrival_held_actors?.()??0)!==0)throw Error('Native held farm arrival bodies require prepared graphical admission');
+    if((wasm.nav_farm_arrival_held_actors?.()??0)!==recoveredHeldFarms)throw Error('Native held farm arrival bodies require prepared graphical admission');
     const clock=nativeCausalClock();
     if(clock&&(clock.intentSequence!==wasm.nav_intent_transition_sequence()||clock.committedThrough!==wasm.nav_intent_effective_time()))
       throw Error('Commit the native causal clock before attaching a new draw consumer');
@@ -3359,7 +3363,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         cropExpiry?{...resources,nativeShieldCropExpiry:cropExpiry}:resources}};
     },prepareResources,signal,protocol);
   };
-  let committedWorkerFarmStop=null,preparedFarmForStop=null,preparedTaskForStop=null,committedTaskStop=null,
+  const committedWorkerFarmStops=new Map(),preparedFarmsForStop=new Map();
+  let preparedTaskForStop=null,committedTaskStop=null,
     preparedStrollForStop=null,committedStrollStop=null;
 
   const stopNativeWorkerRouteAfterGpuQuiescence=(kind,{actorId,getPublication,prepareResources,signal=null,sourceStillCurrent=null}={})=>{
@@ -3376,8 +3381,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
           const revoked=readIntentChanges(stopControlFloor).find(change=>change.type==='RouteInvalidated'&&change.actorId===actor&&
             change.state===4&&change.effectiveTime===proof.reference.worldBoundary.effectiveTime&&
             JSON.stringify(change.revokedRouteHandle)===JSON.stringify(proof.reference.sourceRoute.routeHandle));
-          if(kind===24)committedWorkerFarmStop=revoked&&preparedFarmForStop?.assignmentSequence===binding.assignmentSequence?
-            {proof,revokedSequence:revoked.sequence,farm:binding,farmTemplate:preparedFarmForStop.template}:null;
+          if(kind===24){
+            const prepared=preparedFarmsForStop.get(actor);
+            if(revoked&&prepared?.assignmentSequence===binding.assignmentSequence){
+              committedWorkerFarmStops.set(actor,{proof,revokedSequence:revoked.sequence,farm:binding,farmTemplate:prepared.template});
+            }else committedWorkerFarmStops.delete(actor);
+            preparedFarmsForStop.delete(actor);
+          }
           else if(kind===12)committedStrollStop=revoked&&preparedStrollForStop?.assignmentSequence===binding.assignmentSequence?
             {proof,revokedSequence:revoked.sequence,stroll:binding,strollTemplate:preparedStrollForStop.template}:null;
           else{
@@ -3434,7 +3444,16 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     }
     return settledGates;
   }
-  const stoppedFarmTaskRecovery=actor=>stoppedTaskRecovery(committedWorkerFarmStop,actor);
+  const stoppedFarmTaskRecovery=actor=>stoppedTaskRecovery(committedWorkerFarmStops.get(typeof actor==='number'?actor:numericId(actor)),actor);
+  const stoppedFarmArrivalRecovery=actorId=>{
+    const held=nativeFarmArrivalHeldExecution(actorId),value=held&&committedWorkerFarmStops.get(held.actorId),clock=nativeCausalClock();
+    if(!value||held.executedThrough!==owningState.elapsed||clock?.committedThrough!==held.executedThrough||
+       value.revokedSequence>clock.intentSequence||!nativeRecoveryCovers(nativeWorldBoundary(),value.proof.reference.worldBoundary))return null;
+    const settledGates=stoppedRouteGateSources(value.proof,value.farm,value.farmTemplate);
+    if(!settledGates)return null;
+    try{return {...copyStop24Source({...value,held,settledGates}),farmTemplate:value.farmTemplate};}
+    catch{return null;}
+  };
   const stoppedStrollTaskRecovery=actor=>stoppedTaskRecovery(committedStrollStop,actor);
   const stoppedTaskHomeRecovery=actorId=>{
     const source=committedTaskStop,clock=nativeCausalClock(),world=nativeWorldBoundary();
@@ -4898,7 +4917,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
         Object.assign(worker,{nativeRouteAdmission:'pending-farm-flight-stop',running:execution.running,gateWaiting:execution.currentSpeed===0});
         restoredFarmFlight=null;
       }else projectNativeFarmArrivalRouteExecution(state,worker,{nativeFarmArrivalRouteExecution});
-      const binding=nativeFarmArrivalRouteBinding(actor),nativeRoute=Object.freeze({actorId:actor,routeHandle:binding.reference.expectedRouteHandle,assignmentSequence:binding.assignmentSequence}),resources=copyNativeFarmArrivalRouteResources({version:1,kind:23,phase:'committed',worldBoundary:nativeWorldBoundary(),nativeRoute,nativeFarmArrivalBinding:binding,presentation:captureNativeRoutePresentation(binding.reference.expectedRouteHandle)});preparedFarmForStop=state.workers.length===1&&!state.raid?{assignmentSequence:binding.assignmentSequence,template:preparedFarmTemplate}:null;
+      const binding=nativeFarmArrivalRouteBinding(actor),nativeRoute=Object.freeze({actorId:actor,routeHandle:binding.reference.expectedRouteHandle,assignmentSequence:binding.assignmentSequence}),resources=copyNativeFarmArrivalRouteResources({version:1,kind:23,phase:'committed',worldBoundary:nativeWorldBoundary(),nativeRoute,nativeFarmArrivalBinding:binding,presentation:captureNativeRoutePresentation(binding.reference.expectedRouteHandle)});
+      if(!state.raid){
+        const workers=new Set(state.workers.map(worker=>numericId(worker.id)));
+        for(const sources of [preparedFarmsForStop,committedWorkerFarmStops])for(const id of sources.keys())if(!workers.has(id))sources.delete(id);
+        preparedFarmsForStop.set(actor,{assignmentSequence:binding.assignmentSequence,template:preparedFarmTemplate});
+        committedWorkerFarmStops.delete(actor);
+      }
       mark({resources,nativeRoute,nativeFarmArrivalBinding:binding});return {status:1,value:{resources,nativeRoute,nativeFarmArrivalBinding:binding}};
     },prepareResources,signal,protocol);
   };
@@ -5667,7 +5692,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     getUnprotectedCropGroups,
     findPlantingSite,releasePlantingSite,
     nativeRaidFlightPendingCheckpoint,nativeRestoredPendingFlight,nativeRaidFlightFarmCheckpoint,declareRestoredRaidFlightFarm,nativePendingCenterRuinRecovery,nativeRefugeClosingGateRecovery,nativeRefugeClosingGatePrograms,
-    stoppedTaskHomeRecovery,stoppedStrollTaskRecovery,stoppedFarmTaskRecovery,prepareNativeCenterRuin,takeRefugeReturn,nativeRefugeReturnCheckpoint,intentChanges,routePoints,replanNativeShieldCrop,startNativeAnimalCropRouteAfterGpuQuiescence:options=>acquireNativeAnimalCrop(options,26),startNativeAnimalCropStrikeAfterGpuQuiescence:options=>acquireNativeAnimalCrop(options,27),declareColdAnimalWave,requestNativeAnimalCropRoute,requestRestoredAnimalStrike,requestNativeProtectedSuccessor,requestNativeCenterSuccessor,acquireEncounterRetreat,prepareEncounterRetreat,observeRetreatEncounter,hasRetreatEncounter,applyRetreatEncounter,prepareEncounterExhaustion,consumeEncounterExhaustion,confirmEncounterExhaustion,encounterRetreatOwner,requestEncounterRetreat,encounterCheckpoint,restoreEncounterWorker,restoreEncounterApproach,encounterApproachPending,encounterCheckpointBlocked,encounterRecoveryCurrent,finishEncounterRecovery,requestEncounterHome,prepareHomeEncounterImpact,prepareCenterEncounterStep,consumeHomeEncounterImpact,verifyEncounterBoundary,declareRaidFlightPair,declareRestoredRaidFlightHome,restoreRaidFlightPair,nativeRaidFlightMember,nativeCenterFlightAnimalReady,nativeCenterFlightStrikeReady,requestNativeRetreat,requestRestoredAnimalRetreat,finishNativeRetreat,nativeFinishedAnimalRetreat,nativeFinishedAnimalCrop,nativeAnimalCropState,nativeAnimalCropRouteExecution,nativeEncounterFallRecovery,nativeStationaryEncounterRecovery,nativeRaidFlightRecoveryExecutions,nativeRestoredFlightMotion,nativeRefugeCropRecovery,nativeCenterRuinRouteRecovery,nativeAnimalCropStrikeExecution,nativeAnimalRouteBinding,nativeRouteTiming,nativeRouteTimeKnots,sampleNativeRoute,captureNativeRoutePresentation,nativeGateRouteSweep,nativeGateMechanism,nativeGateMechanismPose,nativeGateMechanismSegment,nativeGateMechanismWorldVertices,prepareNativeGateMotionAfterGpuFence,inspectNativeStructureStops,inspectNativeGateAdditionStops,inspectNativeGateRemovalStops,addNativeBarriersAfterGpuQuiescence,addNativeBarrierAfterGpuQuiescence,mutateNativeOverlayAfterGpuQuiescence,mutateNativeWorldAfterGpuQuiescence,stopNativeIdleStrollAfterGpuQuiescence,stopNativeFarmArrivalAfterGpuQuiescence,prepareNativeRouteMotion,reserveNativeRoute,admitNativeGateRoute,nativeGateCrossings,nativeSuspendedGateRoute,suspendNativeGateRoute,resumeNativeGateRoute,resumeNativeGateRouteAfterGpuQuiescence,prepareNativeGateResumeProposal,captureNativeGateResumeProposal,cancelNativeGateResumeProposal,revalidateNativeGateResumeProposal,prepareNativeTaskStartProposal,captureNativeTaskStartProposal,revalidateNativeTaskStartProposal,cancelNativeTaskStartProposal,
+    stoppedTaskHomeRecovery,stoppedStrollTaskRecovery,stoppedFarmTaskRecovery,stoppedFarmArrivalRecovery,prepareNativeCenterRuin,takeRefugeReturn,nativeRefugeReturnCheckpoint,intentChanges,routePoints,replanNativeShieldCrop,startNativeAnimalCropRouteAfterGpuQuiescence:options=>acquireNativeAnimalCrop(options,26),startNativeAnimalCropStrikeAfterGpuQuiescence:options=>acquireNativeAnimalCrop(options,27),declareColdAnimalWave,requestNativeAnimalCropRoute,requestRestoredAnimalStrike,requestNativeProtectedSuccessor,requestNativeCenterSuccessor,acquireEncounterRetreat,prepareEncounterRetreat,observeRetreatEncounter,hasRetreatEncounter,applyRetreatEncounter,prepareEncounterExhaustion,consumeEncounterExhaustion,confirmEncounterExhaustion,encounterRetreatOwner,requestEncounterRetreat,encounterCheckpoint,restoreEncounterWorker,restoreEncounterApproach,encounterApproachPending,encounterCheckpointBlocked,encounterRecoveryCurrent,finishEncounterRecovery,requestEncounterHome,prepareHomeEncounterImpact,prepareCenterEncounterStep,consumeHomeEncounterImpact,verifyEncounterBoundary,declareRaidFlightPair,declareRestoredRaidFlightHome,restoreRaidFlightPair,nativeRaidFlightMember,nativeCenterFlightAnimalReady,nativeCenterFlightStrikeReady,requestNativeRetreat,requestRestoredAnimalRetreat,finishNativeRetreat,nativeFinishedAnimalRetreat,nativeFinishedAnimalCrop,nativeAnimalCropState,nativeAnimalCropRouteExecution,nativeEncounterFallRecovery,nativeStationaryEncounterRecovery,nativeRaidFlightRecoveryExecutions,nativeRestoredFlightMotion,nativeRefugeCropRecovery,nativeCenterRuinRouteRecovery,nativeAnimalCropStrikeExecution,nativeAnimalRouteBinding,nativeRouteTiming,nativeRouteTimeKnots,sampleNativeRoute,captureNativeRoutePresentation,nativeGateRouteSweep,nativeGateMechanism,nativeGateMechanismPose,nativeGateMechanismSegment,nativeGateMechanismWorldVertices,prepareNativeGateMotionAfterGpuFence,inspectNativeStructureStops,inspectNativeGateAdditionStops,inspectNativeGateRemovalStops,addNativeBarriersAfterGpuQuiescence,addNativeBarrierAfterGpuQuiescence,mutateNativeOverlayAfterGpuQuiescence,mutateNativeWorldAfterGpuQuiescence,stopNativeIdleStrollAfterGpuQuiescence,stopNativeFarmArrivalAfterGpuQuiescence,prepareNativeRouteMotion,reserveNativeRoute,admitNativeGateRoute,nativeGateCrossings,nativeSuspendedGateRoute,suspendNativeGateRoute,resumeNativeGateRoute,resumeNativeGateRouteAfterGpuQuiescence,prepareNativeGateResumeProposal,captureNativeGateResumeProposal,cancelNativeGateResumeProposal,revalidateNativeGateResumeProposal,prepareNativeTaskStartProposal,captureNativeTaskStartProposal,revalidateNativeTaskStartProposal,cancelNativeTaskStartProposal,
     beginNativeRouteExecution,advanceNativeRouteExecution,stopNativeRouteExecution,nativeRouteExecution,nativeGameExecutionState,advanceNativeGameExecution,nativeTaskExecution,nativeTaskCancellationSource,nativeTaskCancellationSupported,cancelNativePendingTask,pendingTaskShiftEnd,requestNativeTaskActionResources,nativeTaskActionRequest,
     startNativeTaskActionAfterGpuQuiescence,prepareNativeTaskActionProposal,captureNativeTaskActionProposal,revalidateNativeTaskActionProposal,cancelNativeTaskActionProposal,cancelNativeTaskActionForRaidFlight,
     nativeTaskActionBinding,nativeTaskActionBindings,nativeTaskActionExecution,nativeTaskActionRestoreReferences,
@@ -7398,7 +7423,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,nati
     nativeCausalClock:bridge.nativeCausalClock,commitNativeCausalClock:bridge.commitNativeCausalClock,
     observeNativeIntentControl:bridge.observeNativeIntentControl,
     flushNativeIntentControl:bridge.flushNativeIntentControl,
-    stoppedTaskHomeRecovery:bridge.stoppedTaskHomeRecovery,stoppedStrollTaskRecovery:bridge.stoppedStrollTaskRecovery,stoppedFarmTaskRecovery:bridge.stoppedFarmTaskRecovery,intentChanges:bridge.intentChanges,pendingTaskRoute:bridge.pendingTaskRoute,nativeTaskStartBinding:bridge.nativeTaskStartBinding,
+    stoppedTaskHomeRecovery:bridge.stoppedTaskHomeRecovery,stoppedStrollTaskRecovery:bridge.stoppedStrollTaskRecovery,stoppedFarmTaskRecovery:bridge.stoppedFarmTaskRecovery,stoppedFarmArrivalRecovery:bridge.stoppedFarmArrivalRecovery,intentChanges:bridge.intentChanges,pendingTaskRoute:bridge.pendingTaskRoute,nativeTaskStartBinding:bridge.nativeTaskStartBinding,
     async startNativeTaskRouteAfterGpuQuiescence(options){
       const owner=bridge.authorityEpoch,result=await bridge.startNativeTaskRouteAfterGpuQuiescence(options);
       // The asynchronous commit emits a real native assignment without a task

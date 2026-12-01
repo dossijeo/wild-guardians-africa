@@ -290,7 +290,15 @@ El sustituto sólo puede acreditar la acción y su cuerpo hasta que la autoridad
 
 En Edge con NVIDIA Turing, la pérdida canceló el ticket 11 antes de READY. A los 18,25 s, el primer cuadro del sustituto presentó la Action15 del ticket 8 en el cuerpo 1. Picking leyó la edad terminal 0 y seleccionó a `worker-900011` con la pared aún a 0 HP. El ticket 15 añadió un solo obstáculo y Game registró un único `RepairApplied` por 10 monedas. La pared recuperó 100 HP, el trabajador volvió a Idle y Draw drenó. Pasaron 297 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. [Recibo](performance/native-desert-solid-repair-terminal-loss-20261201.json).
 
-Con otro trabajador en Farm23, el control de CPU emite el descriptor de los dos cuerpos si la pérdida precede al GO de Stop24. Después de ese GO, cerrar el preparador mientras espera la adición de pared todavía interrumpe la recuperación con el trabajador en `native-farm-arrival-held`. A6-07 sigue abierto.
+## Reemplazo tras Stop24 con la reparación de pared pendiente
+
+Con otro trabajador en Farm23, el corredor de llegada cruzaba la pared en ruinas. Stop24 lo detuvo antes de preparar la adición. A los 10,96 s, cerrar el preparador dejaba los dos cuerpos sin relevo. La autoridad ahora comprueba el recibo de Stop24 y su correspondencia con el cuerpo, la generación de reanudación, la pose y las fases que conserva WASM. El sustituto reconstruye la tabla original de Farm, acredita la proyección detenida junto con la Action15 terminada y rechaza el cuadro si falta cualquiera de las dos. Después de reanudar, el productor vuelve a preparar la reparación interrumpida antes de iniciar la marcha de Farm por el corredor nuevo.
+
+En Edge con NVIDIA Turing, el cuadro 1 del sustituto presentó ambos cuerpos a los 11,35 s. El selector reconoció a `worker-900011` y `worker-900012` antes de liberar la suspensión. La pared seguía a 0 HP y el saldo a 100.000. El ticket 15 quedó cancelado, el 19 presentó la pared y un único cargo de 10 monedas, y Farm continuó sobre el mismo cuerpo desde la pose detenida. Hubo un solo Stop24 y Draw drenó. [Recibo](performance/native-desert-stopped-farm-repair-terminal-loss-20261201.json).
+
+Pasaron 364 de 366 pruebas dirigidas y el build de WebGPU Worker con Draw remoto. Los dos fallos se reproducen también en la preimagen. El arnés de Stop24 con Task14 pendiente pide terreno durante el avance y carece del preparador de esos recursos.
+
+A6-07 sigue abierto para la pérdida después del GO de adición. El siguiente control de CPU llega a 100 HP y saldo 99.990 con Farm aún detenido, pero cerrar el preparador mientras espera el corredor nuevo todavía interrumpe el relevo.
 
 ## Pérdida de Draw con dos trabajadores en Idle20 o Idle21
 

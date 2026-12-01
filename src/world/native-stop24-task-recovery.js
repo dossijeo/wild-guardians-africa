@@ -1,5 +1,5 @@
 import {floorFloat32} from '../float32-time.js';
-import {copyNativeFarmArrivalRouteAttestation,copyNativeFarmArrivalRouteProposal,sameNativeFarmArrivalRouteReference} from './native-farm-arrival-route.js';
+import {copyNativeFarmArrivalHeldExecution,copyNativeFarmArrivalRouteAttestation,copyNativeFarmArrivalRouteProposal,sameNativeFarmArrivalRouteReference} from './native-farm-arrival-route.js';
 import {copyNativeIdleStrollAttestation,copyNativeIdleStrollProposal,sameNativeIdleStrollReference} from './native-idle-stroll.js';
 import {copyNativeTaskRequestReference} from './native-task-request-reference.js';
 import {copyNativeSuspendedBodyReference,sameNativeSuspendedBodyReference} from './native-suspended-body-reference.js';
@@ -42,23 +42,35 @@ export function stoppedGateSourcesMatch(gates,proof,previous,settledGates=[]){
 function copyStoppedTaskSource(kind,input){
  const farm=kind===24,codec=farm?nativeFarmArrivalStopCodec:nativeIdleStrollStopCodec,field=farm?'farm':'stroll';
  const stop=codec.copyAttestation(input?.proof),previous=(farm?copyNativeFarmArrivalRouteAttestation:copyNativeIdleStrollAttestation)(input[field]),
-   request=copyNativeTaskRequestReference(input.request),revokedSequence=input.revokedSequence;
+   held=farm&&input.held!==undefined?copyNativeFarmArrivalHeldExecution(input.held):null,
+   request=held?null:copyNativeTaskRequestReference(input.request),revokedSequence=input.revokedSequence;
  const r=stop.reference,boundary=r.worldBoundary,source=previous.reference,owner=r.routes[0];
  if(!stop.projection||r.routes.length!==1||
     !sameNativeRouteReference(r.sourceRoute,{actorId:source.actorId,assignmentSequence:previous.assignmentSequence,routeHandle:source.expectedRouteHandle})||
-    owner.state!==4||owner.bodyId!==source.bodyId||source.actorId!==request.actorId||
-    boundary.nativeSession!==request.requestHandle.session||boundary.authorityEpoch!==request.requestHandle.authorityEpoch||
-    !Number.isSafeInteger(revokedSequence)||revokedSequence<=previous.assignmentSequence||revokedSequence>=request.requestSequence||
+    owner.state!==4||owner.bodyId!==source.bodyId||
+    !Number.isSafeInteger(revokedSequence)||revokedSequence<=previous.assignmentSequence||
     source.worldBoundary.ticket>=r.worldBoundary.ticket||source.worldBoundary.effectiveTime>=r.worldBoundary.effectiveTime||
-    request.requestedAt<r.worldBoundary.effectiveTime||r.worldBoundary.effectiveTime>=source.endTime)
+    r.worldBoundary.effectiveTime>=source.endTime||
+    request&&(source.actorId!==request.actorId||boundary.nativeSession!==request.requestHandle.session||
+      boundary.authorityEpoch!==request.requestHandle.authorityEpoch||revokedSequence>=request.requestSequence||
+      request.requestedAt<boundary.effectiveTime))
    throw Error('Invalid suspended worker task recovery source');
  const selector=codec.copyStoppedBody({kind:codec.stoppedBodyKind,version:1,actorId:source.actorId,stop:r});
  const bodyReference=copyNativeSuspendedBodyReference({kind:'native-suspended-body',version:1,nativeRoute:owner.nativeRoute,
    worldBoundary:boundary,bodyId:owner.bodyId,resumeGeneration:owner.resumeGeneration,suspendedAt:boundary.effectiveTime});
  const reference=Object.freeze({actorId:source.actorId,bodyId:source.bodyId,worldBoundary:boundary,selector,
    epoch:previous.preparedReference.worldBoundary.effectiveTime});
+ if(held){
+   const p=stop.projection.routeEffects.rows.slice(8,26),h=held.resumeHandle;
+   if(input.request!==undefined||!sameNativeFarmArrivalRouteReference(held.sourceReference,source)||
+      held.assignmentSequence!==previous.assignmentSequence||held.suspendedAt!==bodyReference.suspendedAt||
+      h.generation!==bodyReference.resumeGeneration||
+      ![p[0],p[1],p[4],p[9],p[10],p[11],p[14]].every((v,i)=>v===held.pose[['x','z','yaw','runPhase','walkPhase','carryPhase','runRemaining'][i]]))
+     throw Error('Held Farm differs from its acquired Stop24 projection');
+ }
  const settledGates=copySettledStopGates(input.settledGates,stop,previous);
- return Object.freeze({kind:`native-stop${kind}-task-recovery`,version:1,proof:stop,[field]:previous,request,revokedSequence,reference,bodyReference,
+ return Object.freeze({kind:held?'native-stop24-held-recovery':`native-stop${kind}-task-recovery`,version:1,proof:stop,[field]:previous,
+   ...(held?{held}:{request}),revokedSequence,reference,bodyReference,
    ...(settledGates.length?{settledGates}:{})});
 }
 export const copyStop24Source=input=>copyStoppedTaskSource(24,input);

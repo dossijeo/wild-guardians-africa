@@ -1596,8 +1596,27 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         };
       }
       if(kind===12||kind===24||kind===25){
+        const held=kind===24&&proof.held,at=clock?.committedThrough;
+        if(held){
+          const current=()=>!closed&&clock?.committedThrough===at&&clock.intentSequence===sequence&&
+            !actors.has(ref.actorId)&&!active.has(ref.actorId);
+          if(!sharedCut||!ordinaryWorkers||actors.size!==cohortSize||active.size!==movingCount||
+             !nativeRecoveryCovers(boundary,ref.worldBoundary)||boundary.authorityEpoch!==authorityEpoch||
+             clock?.nativeSession!==boundary.nativeSession||at!==held.executedThrough||proof.revokedSequence>sequence||!current())
+            throw Error('Recovered Farm stop differs from its held allocation');
+          return ()=>{
+            if(!current())throw Error('Recovered Farm stop changed before materialization');
+            const actor=actorContext(ref.actorId),{projection,...stop}=proof.proof,source=stop.reference.sourceRoute;
+            actor.state=4;actor.latestSequence=proof.revokedSequence;
+            actor.revoked={actorId:ref.actorId,handle:source.routeHandle,assignmentSequence:source.assignmentSequence,
+              startTime:proof.farm.reference.worldBoundary.effectiveTime,safeUntil:ref.worldBoundary.effectiveTime,lastDrawTime:null,
+              actor,revokedState:4,revokedSequence:proof.revokedSequence,stopProof:stop,issuedFarmArrival:proof.farm,farmArrivalAdmitted:true};
+            actor.proof=proof.bodyReference;
+            actor.stoppedProjection=stoppedProjection(stop,projection.routeEffects.rows.slice(8,26),projection.gateEffects.rows);
+          };
+        }
         const home=kind===25,field=home?'pendingHomeRequest':'pendingTaskRequest',requestField=home?'stoppedHomeRequest':'stoppedTaskRequest';
-        const actor=actors.get(ref.actorId),request=actor?.[field],at=clock?.committedThrough;
+        const actor=actors.get(ref.actorId),request=actor?.[field];
         const current=()=>!closed&&!!clock&&clock.committedThrough===at&&clock.intentSequence===sequence&&
           actors.size===1&&active.size===0&&actor?.state===6&&actor[field]===request&&!actor.current&&!actor.revoked&&
           !actor.proof&&!actor.stoppedProjection&&actor.latestSequence===request?.requestSequence;

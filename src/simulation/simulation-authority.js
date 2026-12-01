@@ -1921,11 +1921,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         bodyId:binding.reference.bodyId,executedThrough:game.elapsed,taskTemplate:source.taskTemplate};
     }
     if(kind===12||kind===24){
-      const found=exactStoppedTaskRecovery(typeof actorId==='number'?'worker-'+actorId:actorId);
+      const id=typeof actorId==='number'?'worker-'+actorId:actorId;
+      const held=kind===24&&planner.nativeFarmArrivalContinuationSource(id);
+      const found=held?planner.stoppedFarmArrivalRecovery(id):exactStoppedTaskRecovery(id);
       if(!found||!!found.stroll!==(kind===12))return null;
       const binding=(kind===12?copyStop12Source:copyStop24Source)(found);
+      if(held&&JSON.stringify(held)!==JSON.stringify(binding.held))return null;
       return {kind:'native-stopped-task-execution',version:1,binding,actorId:binding.reference.actorId,
-        bodyId:binding.reference.bodyId,executedThrough:game.elapsed,pose:found.pose,
+        bodyId:binding.reference.bodyId,executedThrough:game.elapsed,pose:held?held.pose:found.pose,
         ...(kind===12?{strollTemplate:found.strollTemplate}:{farmTemplate:found.farmTemplate})};
     }
     if(kind===17){
@@ -2056,8 +2059,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const workers=game.workers.filter(worker=>worker.id!==shelteredId)
       .map(({id,nativeRouteAdmission})=>({id,kind:nativeRouteAdmission==='native-task'?14:nativeRouteAdmission==='native-delivery'?16:
         nativeRouteAdmission==='native-action'?15:nativeRouteAdmission==='native-home'?18:nativeRouteAdmission==='native-farm-arrival'?23:
+        nativeRouteAdmission==='native-farm-arrival-held'?24:
         nativeRouteAdmission==='native-idle'?(planner.nativeInitialIdleBodyState(id)?20:21):nativeRouteAdmission==='native-idle-stroll'?22:null}))
-      .sort((a,b)=>Number([20,21,22].includes(a.kind))-Number([20,21,22].includes(b.kind)));
+      .sort((a,b)=>ordinaryRecoveryOrder(a.kind)-ordinaryRecoveryOrder(b.kind));
     const kinds=workers.map(({kind})=>kind);
     if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge))return null;
     const executions=workers.map(({id,kind})=>recoveryExecution({kind,actorId:id}));
@@ -2068,6 +2072,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     catch{return null;}
     return {members,executions,...(refuge?{refuge}:{})};
   }
+  const ordinaryRecoveryOrder=kind=>kind===24?2:Number([20,21,22].includes(kind));
   function recoverableOrdinaryCivilSuccessorSource(actorId,kind){
     if(kind==='stationary-task'||kind==='task-consequence'||kind==='ruined-wall-repair'){
       const route=recoveryRoute(),source=route&&recoveryGroup(route)?.executions.find(row=>row.kind==='native-task-action-execution'&&
