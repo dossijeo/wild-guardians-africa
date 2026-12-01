@@ -2297,6 +2297,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
 - [ ] **A6-07 — Pérdida de canal y recuperación.** Desconexión silenciosa,
   retrasos, sustitución de Workers y recuperación gráfica sin permisos inseguros
   ni resurrección de generaciones.
+  Cuando el cliente de autoridad recibe un fallo terminal, Hosted lo
+  comunica una sola vez aunque la cola esté vacía o el reloj siga
+  suspendido. Edge con NVIDIA confirmó el corte durante Harvest15. El
+  aviso de control nativo llegó al cliente con cero comandos posteriores
+  al fallo. La versión anterior conservó el estado de ejecución y dejó
+  oculto el diálogo durante la observación. En la revisión nueva apareció
+  «Volver al menú» con el motivo original conservado en Hosted. «Continuar»
+  restauró Harvest15 en otra época y la caja se abonó una sola vez.
+  [Control sin comando y alcance](performance/native-gated-harvest-authority-notify-20261201.json).
+
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
   cuerpos y el portón en el paquete 121, con reloj limitado a t13,95. Hosted
