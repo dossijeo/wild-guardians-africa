@@ -1220,9 +1220,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   WASM y el Host determinista verifican Task14, Harvest15, Carry16
   y liquidación17 en el cuerpo 2. Carry16 presenta el reloj del portón
   1000000. Game registra una cosecha, una entrega y un solo abono.
-  El binario anterior falla en el primer límite WATCH. Quedan la
-  presentación física y los destinos que carecen de un paso local seguro.
-  [Regresión de cosecha con tráfico y portón](../../tests/migration-harvest-acceptance.pending.test.js).
+  El binario anterior falla en el primer límite WATCH. En NVIDIA Turing
+  se seleccionó el paseo a 40,60 s. Durante la retención de READY se
+  conservaron ambos cuerpos y el cultivo. El envío 380 presentó el
+  paseo del cuerpo 1. El cuerpo 2 conservó la tarea, cruzó el portón con
+  la caja y registró una sola entrega y un solo abono a 61,55 s. Draw
+  drenó sin errores. Siguen abiertos los destinos que carecen de un
+  paso local seguro.
+  [Regresión de cosecha con tráfico y portón](../../tests/migration-harvest-acceptance.pending.test.js) ·
+  [Recibo de NVIDIA](performance/native-desert-occupied-crop-yield-20261201.json).
 
   Cuando el conflicto de Task14 corresponde a un trabajador estacionario
   en mitad del corredor, WASM puede rodearlo con un desvío local y volver
