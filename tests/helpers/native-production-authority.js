@@ -73,9 +73,13 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   if(method==='prepareNativeGateResources'&&resources.kind===12&&resources.phase==='proposal'&&resources.gates?.every(gate=>gate.worldBoundary)){
    const record={kind:'gate-motion',resources,committed:false,aborted:false};records.push(record);
    const boundary=resources.worldBoundary,at=boundary.effectiveTime;
-   const route=records.findLast(item=>item.kind==='animal-crop-route'&&item.committed);
    await graphics.client.whenFrameSettled();
    await onPrepare(record,options);
+   // The record list also contains approaches and retreats from previous raids.
+   const activeBindings=graphics.host.inspect().nativeRouteFrame?.bindings??[];
+   const route=records.findLast(item=>item.kind==='animal-crop-route'&&item.committed&&item.cropGraphics===graphics&&
+    activeBindings.some(row=>row.nativeAnimalCrop&&
+     sameNativeAnimalCropReference(row.nativeAnimalCrop,item.cropBinding.preparedReference)));
    const groups=resources.gates.map(gate=>{
     const buffer=graphics.client.device.createBuffer({size:16,usage:72});
     graphics.client.device.queue.writeBuffer(buffer,0,new Float32Array(4));

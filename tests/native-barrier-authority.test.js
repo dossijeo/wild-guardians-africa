@@ -230,12 +230,12 @@ test('the paid worker finishes watering and returns through the automatic gate a
  }finally{await f.close();}
 });
 
-test('the enclosure closes for the first raid and reopens on the next paid shift in the same Draw',async()=>{
+test('the enclosure closes for the first raid and cycles again on the next paid shift in the same Draw',async()=>{
  const disk=gunzipSync(readFileSync(new URL('./fixtures/desierto712-enclosure-before-home.json.gz',import.meta.url))).toString('utf8');
  const initial=deserialize(disk),events=[];
  let releaseClosing;
  const f=await nativeProductionAuthority(initial,{...savedNativeAuthorityOptions(disk),emptyBeastPhysics:true,drawFarmGate:true,
-  onReady(record){if(record.kind==='gate-motion')return new Promise(resolve=>{releaseClosing=resolve;});}});
+  onReady(record){if(record.kind==='gate-motion'&&!releaseClosing)return new Promise(resolve=>{releaseClosing=resolve;});}});
  const advance=()=>f.command({kind:'advance',seconds:.05,steps:4,nightFastForward:false});
  const gate=state=>state.structures.find(row=>row.id==='structure-7');
  try{
@@ -361,6 +361,20 @@ test('the enclosure closes for the first raid and reopens on the next paid shift
   const farm=f.records.findLast(record=>record.kind==='farm-arrival'&&record.committed);
   assert.equal(farm.resources.worldBoundary.authorityEpoch,worldBoundary.authorityEpoch);
   assert.deepEqual(state.ledger.entries[commandId],rational(-paid.cost));
+
+  const firstMotor=f.records.find(record=>record.kind==='gate-motion');
+  let nextMotor;
+  for(let i=0;i<1500&&!nextMotor;i++){
+   const packet=await pump(f,Promise.resolve(advance()));
+   state=JSON.parse(packet.snapshot);
+   nextMotor=f.records.find(record=>record!==firstMotor&&record.kind==='gate-motion'&&record.committed);
+  }
+  assert(nextMotor,'the gate must close again after the second paid shift');
+  const {gateMotionSubmission}=await pump(f,nextMotor.packet.presented);
+  assert.equal(gateMotionSubmission.worldBoundary.authorityEpoch,worldBoundary.authorityEpoch);
+  assert.equal(state.workers[0].status,'home');
+  assert.equal(state.raid,null);
+  assert(!f.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop));
   assert.deepEqual([...f.faults,...f.errors],[]);
  }finally{await f.close();}
 });
