@@ -3,7 +3,7 @@
 EMSCRIPTEN_KEEPALIVE int nav_intent_restore_delivery(double actor,double crate,double plant,double center,int workerProfile,
     double yaw,double run,double walk,double carry,double remaining,double destinationX,double destinationZ){
  auto& s=state();
- if(!integer(actor)||!integer(crate)||!integer(plant)||!integer(center)||workerProfile<0||workerProfile>3||lazy_selected_context()!=1||
+ if(!integer(actor)||!integer(crate)||!integer(plant,true)||!integer(center)||workerProfile<0||workerProfile>3||lazy_selected_context()!=1||
     !coordinate(destinationX)||!coordinate(destinationZ))return -1;
  for(double value:{yaw,run,walk,carry,remaining})if(!std::isfinite(value)||!std::isfinite(float(value)))return -1;
  if(run<0||walk<0||carry<0||remaining<0||remaining>1e9)return -1;
@@ -70,6 +70,11 @@ static int stageTaskConsequence(double actorId,double session,double actionSeque
  const auto found=s.activeIntents.find(uint64_t(actorId));if(found==s.activeIntents.end()||!found->second.actionBinding)return -1;
  PendingTaskConsequenceDraft draft;draft.source=found->second.actionBinding;const auto& h=draft.source->actual;
  draft.motion.route.actor=uint64_t(actorId);draft.effect={1,h[2],h[3],crateId,centerId,x,z,actionSequence};
+ if(h[9]==3){
+  const auto crate=s.targets.find(uint64_t(crateId));
+  if(crate==s.targets.end()||!crate->second.crateKnown)return -2;
+  draft.effect[0]=3;draft.effect[2]=double(crate->second.crateSourcePlant);
+ }
  if(!taskConsequenceSourceCurrent(s,draft))return -2;
  return stageDeliveryMotion(s,found->second,std::move(draft),h);
 }
@@ -134,8 +139,14 @@ EMSCRIPTEN_KEEPALIVE int nav_task_consequence_proposal_commit_bound(double sessi
  releaseIntent(s,actor,PlanningState::Cancelled,false);
  if(!draft.restored){
   s.tasks.erase(task);
-  auto& crop=s.targets.at(target);removeCropCell(s,crop);crop.active=false;s.cropProtection.erase(target);s.cropRevision++;s.cropGroupsDirty=true;
-  s.targets.emplace(crate,Target{crate,draft.motion.route.originX,draft.motion.route.originZ,false,0,0,0});
+  if(draft.effect[0]==3){
+   auto& cargo=s.targets.at(crate);cargo.active=false;
+   cargo.x=draft.motion.route.originX;cargo.z=draft.motion.route.originZ;
+  }else{
+   auto& crop=s.targets.at(target);removeCropCell(s,crop);crop.active=false;s.cropProtection.erase(target);s.cropRevision++;s.cropGroupsDirty=true;
+   auto& cargo=s.targets.emplace(crate,Target{crate,draft.motion.route.originX,draft.motion.route.originZ,false,0,0,0}).first->second;
+   cargo.crateKnown=true;cargo.crateSourcePlant=target;
+  }
  }
  auto& worker=s.workers.at(actor);worker.eligible=worker.actionActive=false;
  ActiveIntent delivery;delivery.actor=actor;delivery.target=center;delivery.profile=draft.motion.route.profile;delivery.lease=false;delivery.requiresResources=true;delivery.delivery=true;delivery.carriedTarget=crate;
@@ -194,7 +205,8 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_delivery_execution(double actor){
  const auto& intent=s.activeIntents.at(uint64_t(actor));const auto& route=s.routeSlots[intent.slot];
  const auto crate=s.targets.find(intent.carriedTarget),center=s.targets.find(intent.target);
  if(crate==s.targets.end()||center==s.targets.end()||!center->second.active||center->second.status!=0||crate->second.x!=route.executionPose[0]||crate->second.z!=route.executionPose[1])return -1;
- const std::array<double,12> header={1,actor,double(route.reservationBody),double(intent.carriedTarget),double(intent.target),double(s.session),double(intent.slot),double(intent.generation),double(intent.assignmentSequence),s.effectiveTime,b->actual.effect[1],b->actual.effect[2]};
+ const auto& effect=b->actual.effect;
+ const std::array<double,12> header={1,actor,double(route.reservationBody),double(intent.carriedTarget),double(intent.target),double(s.session),double(intent.slot),double(intent.generation),double(intent.assignmentSequence),s.effectiveTime,effect[1],effect[0]==3?effect[3]:effect[2]};
  std::copy(header.begin(),header.end(),s.deliveryExecutionResult.begin());std::copy(route.executionPose.begin(),route.executionPose.end(),s.deliveryExecutionResult.begin()+12);return 1;
 }
 EMSCRIPTEN_KEEPALIVE const double* nav_intent_delivery_execution_ptr(){return state().deliveryExecutionResult.data();}

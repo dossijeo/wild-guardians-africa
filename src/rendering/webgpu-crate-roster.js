@@ -2,7 +2,9 @@ import {Group} from 'three';
 import {createActorTerrainSampler} from './webgpu-actor-terrain.js';
 import {createSettlementHeightSampler} from './webgpu-settlement-height.js';
 import {createPreparedTerrainPlacement} from './webgpu-terrain-placement.js';
+import {attachNativeSourcePresentation} from './native-source-presentation.js';
 import {copyNativeTaskRouteStopAttestation,copyNativeTaskRouteStopReference,sameNativeTaskRouteStopReference} from '../world/native-task-route-stop.js';
+import {copyNativeTaskConsequenceAttestation,copyNativeTaskConsequenceReference,nativeTaskConsequenceAttestationCovers,nativeTaskConsequenceSuccessor,nativeTaskCratePickupMatches} from '../world/native-task-consequence.js';
 
 // Loose crates belong to confirmed presentation. Carried crates remain part
 // of the worker rig; delivered history has no visual object.
@@ -39,6 +41,49 @@ export function createWebGpuCrateRoster({scene,residency,state,assetBank,pipelin
     !crate.delivered&&entry.root?.visible&&entry.root.position.x===crate.x&&entry.root.position.z===crate.z;
   if(!current())throw Error('Recovered loose crate is not resident at the stopped pose');
   return current;
+ }
+ async function prepareNativeTaskConsequence(value,{signal}={}){
+  let reference=copyNativeTaskConsequenceReference(value);
+  const id=`crate-${reference.crateId}`;
+  await prepareRecoveredDrop(reference.crateId,signal);
+  const entry=entries.get(id),root=entry?.root;
+  const matches=()=>{
+   const crate=state.crates.find(item=>item.id===id);
+   return nativeTaskCratePickupMatches(reference,crate)&&root.position.x===crate.x&&root.position.z===crate.z&&
+     entry.profile===(crate.profile??'olderMale');
+  };
+  if(!root?.visible||!matches())throw Error('Native pickup lacks its confirmed loose crate');
+  let active=true,activated=false,finalized=false;
+  const valid=()=>active&&!closed&&!signal?.aborted&&entries.get(id)===entry&&root.parent===scene&&root.visible===!activated&&matches();
+  function rollback(){if(!activated)return;root.visible=true;activated=false;}
+  function validateCommit(data){
+   const proof=copyNativeTaskConsequenceAttestation(data?.nativeTaskConsequenceBinding);
+   if(!valid()||!activated||!nativeTaskConsequenceAttestationCovers(proof,reference))
+    throw Error('Native pickup differs from its committed crate');
+  }
+  const participant={requests:[],valid,validateCommit,rollback,
+   retargetNativeTaskConsequence(value){
+    const next=copyNativeTaskConsequenceReference(value);
+    if(!valid()||activated||finalized||!nativeTaskConsequenceSuccessor(reference,next))return false;
+    reference=next;return true;
+   },
+   activate(){
+    if(!valid()||activated)throw Error('Native pickup cannot hide its loose crate');
+    root.visible=false;activated=true;
+   },
+   finalize(data){validateCommit(data);finalized=true;},
+   retire(){
+    if(!active||!finalized)return false;
+    active=false;
+    if(entries.get(id)===entry)remove(id,entry);
+    return true;
+   },
+   cancel(){
+    if(!active||finalized)return false;
+    rollback();active=false;return true;
+   }
+  };
+  return attachNativeSourcePresentation(participant,()=>activated);
  }
  function prepareTerrainSupport(view){
   const previous=createSettlementHeightSampler(residency),next=createSettlementHeightSampler(view),parts=[];
@@ -107,5 +152,5 @@ export function createWebGpuCrateRoster({scene,residency,state,assetBank,pipelin
    };
   }catch(error){cancel();throw error;}
  }
- return {sync,prepareTerrainSupport,prepareCarryFlightDrop,prepareRecoveredDrop,syncConfirmed(changedKeys){if(changedKeys==null||changedKeys.has('crates'))sync();},status(){let ready=0;for(const entry of entries.values())if(entry.root?.visible)ready++;return {closed,count:entries.size,ready,pending:entries.size-ready};},dispose(){if(closed)return;closed=true;for(const [id,entry] of entries)remove(id,entry);}};
+ return {sync,prepareTerrainSupport,prepareCarryFlightDrop,prepareRecoveredDrop,prepareNativeTaskConsequence,syncConfirmed(changedKeys){if(changedKeys==null||changedKeys.has('crates'))sync();},status(){let ready=0;for(const entry of entries.values())if(entry.root?.visible)ready++;return {closed,count:entries.size,ready,pending:entries.size-ready};},dispose(){if(closed)return;closed=true;for(const [id,entry] of entries)remove(id,entry);}};
 }

@@ -60,7 +60,7 @@ import {nativeEntityNumericId as numericId} from '../native-entity-id.js';
 import {copyNativeGatePresentation,sameNativeGatePresentations,sampleNativeGateOpening} from '../native-gate-presentation.js';
 import {centerGeometry,centerServicePoint,centerDeliveryPoint} from '../centers.js';
 import {contractExpired,PROFILES} from '../../simulation/workforce.js';
-import {observeGameEvents,idleFarmAnchor,repairCost,prepareHarvestConsequence,harvestConsequenceCurrent,projectNativeHarvestConsequence,prepareNativeStationaryTaskConsequence,projectNativeStationaryTaskConsequence,prepareCrateDeliveryConsequence,crateDeliveryConsequenceCurrent,projectNativeCrateDeliveryConsequence,projectNativeHomeRouteExecution,projectNativeFarmArrivalRouteExecution} from '../../simulation/game.js';
+import {observeGameEvents,idleFarmAnchor,repairCost,prepareHarvestConsequence,harvestConsequenceCurrent,projectNativeHarvestConsequence,prepareNativeCratePickup,projectNativeCratePickup,prepareNativeStationaryTaskConsequence,projectNativeStationaryTaskConsequence,prepareCrateDeliveryConsequence,crateDeliveryConsequenceCurrent,projectNativeCrateDeliveryConsequence,projectNativeHomeRouteExecution,projectNativeFarmArrivalRouteExecution} from '../../simulation/game.js';
 import {nativeIdleStrollLiveState,nativeIdleStrollSavedState,nativeIdleStrollShiftEnded,nativeIdleStrollRestoreState as restoredStrollGameState} from '../native-idle-stroll-state.js';
 import {BALANCE} from '../../simulation/balance.js';
 import {activeCrops} from '../../simulation/active-crops.js';
@@ -102,7 +102,7 @@ const targetRow=(entity,state)=>{
   if(entity.kind==='center')return [1,2,numericId(entity.id),4,
     entity.x,entity.z,1,0,entity.yaw??0,centerGeometry(entity,state).radius];
   return [1,2,numericId(entity.id),0,entity.x,entity.z,
-    entity.delivered||entity.carrierId?0:1,0,0,0];
+    entity.delivered||entity.carrierId?0:1,entity.sourcePlantId?numericId(entity.sourcePlantId):0,0,1];
 };
 const taskRow=task=>[1,3,numericId(task.id),numericId(task.centerId),
   task.kind==='initial'||task.kind==='water'?1:task.kind==='repair'?2:0,
@@ -3935,9 +3935,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(!sourceRestore||effect[1]!==0||effect[2]!==sourceRestore.plantId||effect[7]!==sourceRestore.requestSequence)throw Error('Restored consequence lost its native request');
       return {sourceRestore};
     }
-    const sourceAction=readTaskConsequenceSource(actor,ticket,settlement);
-    if(effect[0]!==1||effect[1]!==sourceAction.reference.request.taskId||effect[2]!==sourceAction.reference.request.targetId||effect[7]!==sourceAction.actionSequence)throw Error('Native consequence effect differs from its source');
-    return {sourceAction};
+    const sourceAction=readTaskConsequenceSource(actor,ticket,settlement),request=sourceAction.reference.request;
+    const pickup=request.actionKind==='crate';
+    if(effect[0]!==(pickup?3:1)||effect[1]!==request.taskId||effect[pickup?3:2]!==request.targetId||effect[7]!==sourceAction.actionSequence)throw Error('Native consequence effect differs from its source');
+    return pickup?{sourceAction,sourcePlantId:effect[2]}:{sourceAction};
   };
   // Resource draft only. There is intentionally no predicted assignment log
   // sequence or executable NativeRoutePresentation in this envelope.
@@ -5231,17 +5232,28 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(!preview||!source||center?.kind!=='center'||center.status!=='intact')return null;
     return {state,worker,task,target,center,preview,source,destination:centerDeliveryPoint(center,target,state)};
   };
+  const nativeCarryPickupSource=(worker,source)=>source?.reference.request.actionKind==='crate'&&
+    prepareNativeCratePickup(owningState,worker,source);
   const startNativeTaskConsequenceAfterGpuQuiescence=({actorId,getPublication,prepareResources,signal=null}={})=>{
     if(typeof prepareResources!=='function'||signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Native consequence requires retained resource preparation');
     const actor=typeof actorId==='number'?actorId:numericId(actorId),state=owningState,worker=state?.workers.find(w=>numericId(w.id)===actor);
     const restored=worker?.nativeRouteAdmission==='pending-delivery-resources'?restoredDeliveryRequestReference(actor):null;
-    const harvest=restored?null:nativeHarvestDeliverySource(actor);
-    if(!harvest&&!restored)return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedConsequences:false});
-    const {task,target,center,preview,destination}=harvest??{},source=restored??harvest.source;
-    const centerOrigin=harvest&&{x:center.x,z:center.z,yaw:center.yaw,status:center.status};
-    const current=()=>owningState===state&&state.workers.includes(worker)&&(restored?
-      sameRestoredDeliveryRequest(restored,restoredDeliveryRequestReference(actor))&&restoredDeliveryPublicationMatches(state,worker,restored):
-      worker.status==='acting'&&worker.nativeRouteAdmission==='native-action'&&state.tasks.includes(task)&&state.plants.includes(target)&&state.structures.includes(center)&&worker.centerId===center.id&&['x','z','yaw','status'].every(k=>center[k]===centerOrigin[k])&&harvestConsequenceCurrent(state,worker,task,target,preview));
+    const action=restored?null:nativeTaskActionBinding(actor),pickup=nativeCarryPickupSource(worker,action);
+    const harvest=!restored&&!pickup?nativeHarvestDeliverySource(actor,action):null;
+    if(!harvest&&!pickup&&!restored)return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedConsequences:false});
+    const {task,target,center,preview,destination}=pickup||harvest||{},source=restored??action;
+    const centerOrigin=center&&{x:center.x,z:center.z,yaw:center.yaw,status:center.status};
+    const current=()=>{
+      if(owningState!==state||!state.workers.includes(worker))return false;
+      if(restored)return sameRestoredDeliveryRequest(restored,restoredDeliveryRequestReference(actor))&&restoredDeliveryPublicationMatches(state,worker,restored);
+      if(!['x','z','yaw','status'].every(k=>center[k]===centerOrigin[k]))return false;
+      if(pickup){
+        const fresh=nativeCarryPickupSource(worker,action);
+        return !!fresh&&fresh.task===pickup.task&&fresh.crate===pickup.crate&&fresh.center===center&&
+          fresh.sourcePlantId===pickup.sourcePlantId&&['x','z'].every(k=>fresh.origin[k]===pickup.origin[k]&&fresh.destination[k]===destination[k]);
+      }
+      return worker.status==='acting'&&worker.nativeRouteAdmission==='native-action'&&state.tasks.includes(task)&&state.plants.includes(target)&&state.structures.includes(center)&&worker.centerId===center.id&&harvestConsequenceCurrent(state,worker,task,target,preview);
+    };
     let candidate=null,translation=null,prepared=null;
     const protocol={preparedFrameRequired:true,deferred:true,motionKind:'task-consequence',
       retained(session,ticket){if(!current()||wasm.nav_intent_barrier_proposal_ticket()!==1)return false;const t=new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6);return t[0]===session&&t[1]===ticket&&t[5]===16;},
@@ -5250,14 +5262,15 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       ticket:()=>wasm.nav_intent_barrier_proposal_ticket(),ticketPtr:()=>wasm.nav_intent_barrier_proposal_ticket_ptr(),
       snapshot:(session,ticket)=>wasm.nav_task_consequence_proposal_snapshot(session,ticket),cancel:(session,ticket)=>wasm.nav_task_consequence_proposal_cancel(session,ticket),release(){},
       capture(boundary){candidate=captureNativeTaskConsequenceProposal({kind:'native-task-consequence-proposal-ticket',authorityEpoch:boundary.authorityEpoch,session:boundary.nativeSession,ticket:boundary.ticket});if(!candidate)throw Error('Native consequence resources unavailable');prepared=candidate;return candidate;}};
-    return commitNativeWorldProposal(getPublication,()=>{if(!current())return -1;const p=prepareNativeTaskConsequenceProposal(source,harvest?{crateId:preview.nextId,centerId:center.id,destination}:undefined);return p.status==='proposed'?1:p.status==='busy'?-4:0;},
+    return commitNativeWorldProposal(getPublication,()=>{if(!current())return -1;const p=prepareNativeTaskConsequenceProposal(source,restored?undefined:{crateId:pickup?pickup.crate.id:preview.nextId,centerId:center.id,destination});return p.status==='proposed'?1:p.status==='busy'?-4:0;},
       (mark,...boundary)=>{if(!current())return {status:-2};const status=wasm.nav_task_consequence_proposal_commit_bound(...boundary,prepared.ticket.ticket);if(status!==1)return {status};mark();
         // The actual native fact precedes semantic projection and all observers.
         if(restored){
           const execution=nativeDeliveryExecution(actor);
           if(!execution||!sameRestoredDeliveryRequest(execution.binding.reference.sourceRestore,restored))throw Error('Restored Carry has no acquired native execution');
           worker.nativeRouteAdmission='native-delivery';worker.gateWaiting=!execution.arrived&&execution.currentSpeed===0;
-        }else projectNativeHarvestConsequence(state,worker,preview,{nativeDeliveryExecution});
+        }else if(pickup)projectNativeCratePickup(state,worker,{nativeDeliveryExecution});
+        else projectNativeHarvestConsequence(state,worker,preview,{nativeDeliveryExecution});
         const binding=nativeTaskConsequenceBinding(actor),nativeRoute=Object.freeze({actorId:actor,routeHandle:candidate.expectedRouteHandle,assignmentSequence:binding.assignmentSequence}),resources=Object.freeze({version:1,kind:16,phase:'committed',worldBoundary:nativeWorldBoundary(),nativeRoute,nativeTaskConsequenceBinding:binding,presentation:captureNativeRoutePresentation(candidate.expectedRouteHandle)});
         if(carryRaidFlight)preparedCarryForStop=state.biome==='desierto'&&state.workers.length===1&&!state.raid?
           {binding,template:prepared}:null;
@@ -5856,7 +5869,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     beginNativeRouteExecution,advanceNativeRouteExecution,stopNativeRouteExecution,nativeRouteExecution,nativeGameExecutionState,advanceNativeGameExecution,nativeTaskExecution,nativeTaskCancellationSource,nativeTaskCancellationSupported,cancelNativePendingTask,pendingTaskShiftEnd,requestNativeTaskActionResources,nativeTaskActionRequest,
     startNativeTaskActionAfterGpuQuiescence,prepareNativeTaskActionProposal,captureNativeTaskActionProposal,revalidateNativeTaskActionProposal,cancelNativeTaskActionProposal,cancelNativeTaskActionForRaidFlight,
     nativeTaskActionBinding,nativeTaskActionBindings,nativeTaskActionExecution,nativeTaskActionRestoreReferences,
-    hasNativeHarvestDeliverySource:(actor,source)=>!!nativeHarvestDeliverySource(actor,source),
+    hasNativeActionDeliverySource:(actor,source)=>source?.reference.request.actionKind==='crate'?
+      !!nativeCarryPickupSource(owningState?.workers.find(worker=>numericId(worker.id)===actor),source):!!nativeHarvestDeliverySource(actor,source),
     nativeWorkerHomeInactive,startNativeHomeArrivalAfterGpuQuiescence,prepareNativeHomeArrivalProposal,captureNativeHomeArrivalProposal,revalidateNativeHomeArrivalProposal,cancelNativeHomeArrivalProposal,
     nativeIdleStrollDeclarationReference,requestNativeRestoredIdleStrollHome,nativeIdleStrollRequestReference,nativeIdleStrollSourceRequestReference,nativeIdleStrollRequestReferences,
     nativeIdleStrollFailedRestReference,startNativeIdleStrollAfterGpuQuiescence,nativeIdleStrollBinding,nativeIdleStrollBindings,nativeIdleStrollExecution,nativeIdleStrollHeldExecution,prepareNativeIdleStrollStopProposal,captureNativeIdleStrollStopProposal,revalidateNativeIdleStrollStopProposal,cancelNativeIdleStrollStopProposal,nativeIdleStrollStopBinding,prepareNativeFarmArrivalStopProposal,captureNativeFarmArrivalStopProposal,revalidateNativeFarmArrivalStopProposal,cancelNativeFarmArrivalStopProposal,nativeFarmArrivalStopBinding,prepareNativeIdleStrollProposal,captureNativeIdleStrollProposal,revalidateNativeIdleStrollProposal,cancelNativeIdleStrollProposal,
@@ -7662,7 +7676,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
       return result;
     },prepareNativeTaskActionProposal:bridge.prepareNativeTaskActionProposal,captureNativeTaskActionProposal:bridge.captureNativeTaskActionProposal,revalidateNativeTaskActionProposal:bridge.revalidateNativeTaskActionProposal,cancelNativeTaskActionProposal:bridge.cancelNativeTaskActionProposal,
     nativeTaskActionBinding:bridge.nativeTaskActionBinding,nativeTaskActionBindings:bridge.nativeTaskActionBindings,nativeTaskActionExecution:bridge.nativeTaskActionExecution,nativeTaskActionRestoreReferences:bridge.nativeTaskActionRestoreReferences,projectNativeTaskActionExecution,
-    hasNativeHarvestDeliverySource:bridge.hasNativeHarvestDeliverySource,
+    hasNativeActionDeliverySource:bridge.hasNativeActionDeliverySource,
     async startNativeTaskSettlementAfterGpuQuiescence(options){const owner=bridge.authorityEpoch,result=await bridge.startNativeTaskSettlementAfterGpuQuiescence(options);if(bridge.authorityEpoch===owner&&result.resources){pendingNativeChanges=true;const state=sourceState??observedTaskState,worker=state?.workers.find(w=>numericId(w.id)===result.nativeTaskSettlementBinding.reference.actorId);if(worker)projectNativeSettledWorkerExecution(state,worker);}return result;},
     projectEncounterHome,projectNativeHomeExecution,nativeHomeDeclarationReference:bridge.nativeHomeDeclarationReference,nativeHomeRequestReference:bridge.nativeHomeRequestReference,nativeHomeRequestReferences:bridge.nativeHomeRequestReferences,nativeHomeRouteBinding:bridge.nativeHomeRouteBinding,nativeHomeRouteBindings:bridge.nativeHomeRouteBindings,nativeHomeRouteExecution:bridge.nativeHomeRouteExecution,requestNativeMovingHomeFlight:bridge.requestNativeMovingHomeFlight,prepareNativeHomeRouteProposal:bridge.prepareNativeHomeRouteProposal,captureNativeHomeRouteProposal:bridge.captureNativeHomeRouteProposal,revalidateNativeHomeRouteProposal:bridge.revalidateNativeHomeRouteProposal,cancelNativeHomeRouteProposal:bridge.cancelNativeHomeRouteProposal,
     nativeWorkerHomeInactive:bridge.nativeWorkerHomeInactive,prepareNativeHomeArrivalProposal:bridge.prepareNativeHomeArrivalProposal,captureNativeHomeArrivalProposal:bridge.captureNativeHomeArrivalProposal,revalidateNativeHomeArrivalProposal:bridge.revalidateNativeHomeArrivalProposal,cancelNativeHomeArrivalProposal:bridge.cancelNativeHomeArrivalProposal,

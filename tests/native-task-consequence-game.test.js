@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {nativeTaskConsequenceFixture} from './helpers/native-task-consequence.js';
-import {tick,projectNativeHarvestConsequence,observeGameEvents} from '../src/simulation/game.js';
+import {nativeActionSave,restoreNativeActionGame} from './helpers/native-task-action-restoration.js';
+import {tick,projectNativeHarvestConsequence,observeGameEvents,prepareNativeCratePickup,projectNativeCratePickup} from '../src/simulation/game.js';
 import {serialize,deserialize} from '../src/persistence/snapshots.js';
-import {nativeTaskConsequenceReferenceFromProposal} from '../src/world/native-task-consequence.js';
+import {nativeTaskConsequenceReferenceFromProposal,restoredDeliveryState} from '../src/world/native-task-consequence.js';
 import {microState} from '../src/microevents/economy.js';
 import {rational} from '../src/simulation/money.js';
 import {prepareHarvestConsequence} from '../src/simulation/game.js';
@@ -114,6 +115,43 @@ test('native Carry arrival holds the body and cargo without paying an unprepared
 
 test('a saved delivery cannot replace its live native body through reset',async()=>{
  const f=nativeTaskConsequenceFixture();let admission;try{admission=sourceAdmission(f);assert.equal((await admission.run()).status,'committed');const saved=deserialize(serialize(f.state)),session=f.w.nav_intent_session(),body=f.body(1),binding=f.planner.nativeTaskConsequenceBinding(f.actor);assert.throws(()=>f.planner.resetFromState(saved),/delivery restoration requires a fresh physical world/);assert.equal(f.w.nav_intent_session(),session);assert.deepEqual(f.body(1),body);assert.deepEqual(f.planner.nativeTaskConsequenceBinding(f.actor),binding);const forged=deserialize(serialize(f.state));forged.workers[0].nativeDelivery.routeHandle={slot:1};assert.throws(()=>serialize(forged),/Transporte nativo/);}finally{admission?.close();f.close();}
+});
+
+test('a legacy loose crate keeps its pickup origin when a different profile carries it',()=>{
+ const {saved}=nativeActionSave({progress:3}),worker=saved.workers[0],task=saved.tasks.find(row=>row.id===worker.taskId);
+ const original=saved.plants.find(plant=>plant.id===task.targetId),crateId=saved.nextId++;
+ original.alive=false;original.harvestRequested=false;
+ const origin={x:worker.x,z:worker.z},crate={id:`crate-${crateId}`,...origin,species:original.species,
+  value:rational(17),profile:'olderMale',carrierId:null,delivered:false,centerId:worker.centerId};
+ const center=saved.structures.find(row=>row.id===worker.centerId);
+ Object.assign(center,{x:origin.x-6,z:origin.z+6});
+ saved.crates.push(crate);task.kind='crate';task.targetId=crate.id;worker.nativeTaskAction.kind='crate';
+ const f=restoreNativeActionGame(saved);
+ try{
+  const action=f.planner.prepareNativeTaskActionProposal(f.planner.nativeTaskActionRequest(f.actor));
+  assert.equal(action.status,'proposed');
+  assert.equal(f.w.nav_task_action_proposal_commit_bound(...f.tuple().slice(0,5),action.proposal.ticket.ticket),1);
+  f.planner.commitNativeCausalClock();
+  f.planner.projectNativeTaskActionExecution(f.state,f.worker);
+  const source=f.planner.nativeTaskActionBinding(f.actor),pickup=prepareNativeCratePickup(f.state,f.worker,source);
+  assert(pickup);
+  const policy={crateId,centerId:worker.centerId,destination:pickup.destination};
+  assert.equal(f.planner.prepareNativeTaskConsequenceProposal(source,{...policy,crateId:crateId+1}).status,'unsupported');
+  const carry=f.planner.prepareNativeTaskConsequenceProposal(source,policy);
+  assert.equal(carry.status,'proposed');
+  assert.equal(carry.proposal.sourcePlantId,0);
+  assert.equal(f.w.nav_task_consequence_proposal_commit_bound(...f.tuple().slice(0,5),carry.proposal.ticket.ticket),1);
+  f.planner.commitNativeCausalClock();
+  projectNativeCratePickup(f.state,f.worker,f.planner);
+  const disk=deserialize(serialize(f.state)),reload=restoredDeliveryState(disk,disk.workers[0]);
+  assert.equal(reload.plantId,0);
+  assert.deepEqual(reload.destination,pickup.destination);
+  assert.deepEqual(disk.workers[0].nativeDelivery.pickupOrigin,origin);
+  assert.equal(disk.crates[0].profile,'olderMale');
+  assert.deepEqual(disk.crates[0].value,crate.value);
+  delete disk.workers[0].nativeDelivery.pickupOrigin;
+  assert.throws(()=>restoredDeliveryState(disk,disk.workers[0]),/Invalid saved native delivery/);
+ }finally{f.close();}
 });
 
 test('pthread uses the same source consequence admission, Game projection and Carry execution',async()=>{

@@ -5,7 +5,7 @@ import {copyNativeTaskStartAttestation} from './native-task-start-attestation.js
 import {copyNativeTaskStartProposal} from './native-task-start-presentation.js';
 import {sameNativeTaskStartReference} from './native-task-start-reference.js';
 import {copyNativeTaskConsequenceAttestation,copyNativeTaskConsequenceProposal,sameNativeTaskConsequenceReference} from './native-task-consequence.js';
-import {nativeConsequencePlantId} from './native-task-consequence.js';
+import {nativeConsequenceCratePlantMatches} from './native-task-consequence.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {nativeTaskRouteStopCodec as codec} from './native-worker-route-stop-codec.js';
 import {copySettledStopGates,stoppedGateSourcesMatch,stoppedRecoveryProjectionMatches} from './native-stop24-task-recovery.js';
@@ -59,7 +59,7 @@ export function stoppedCarryPublicationMatches(state,binding){
    village?.id==='village-'+request.home.villageId&&goal.x===request.home.x&&goal.z===request.home.z&&
    spawn?.type==='RaidSpawned'&&spawn.simulationTime===state.elapsed&&spawn.raidFacts?.id===state.raid.id&&
    spawn.raidFacts.actors?.[0]?.id===animal.id&&animal.status==='entering'&&animal.x===animal.spawn.x&&animal.z===animal.spawn.z&&
-   !!crate&&!crate.carrierId&&crate.delivered===false&&crate.sourcePlantId==='plant-'+nativeConsequencePlantId(carry.reference)&&
+   !!crate&&!crate.carrierId&&crate.delivered===false&&nativeConsequenceCratePlantMatches(carry.reference,crate)&&
    !!drop&&crate.x===drop.presentation?.x&&crate.z===drop.presentation?.z;
 }
 

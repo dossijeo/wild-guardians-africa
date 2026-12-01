@@ -22,7 +22,7 @@ import {copyNativeHomeArrivalProposal,copyNativeHomeArrivalAttestation,copyNativ
 import {copyNativeTaskSettlementProposal,copyNativeTaskSettlementAttestation,copyNativeTaskSettlementResources,nativeTaskSettlementPresentationMatches,nativeTaskSettlementSuccessor} from '../world/native-task-settlement.js';
 import {copyNativeInitialIdleBodyProposal,copyNativeInitialIdleBodyAttestation,copyNativeInitialIdleBodyResources,nativeInitialIdleBodyPresentationMatches,nativeInitialIdleBodySuccessor} from '../world/native-initial-idle-body.js';
 import {copyNativeHomeRouteProposal,copyNativeHomeRouteAttestation,nativeHomeRoutePresentationMatches,nativeHomeRouteSuccessor,nativeHomeRouteSource} from '../world/native-home-route.js';
-import {copyNativeTaskConsequenceProposal,copyNativeTaskConsequenceAttestation,nativeTaskConsequencePresentationMatches,nativeTaskConsequenceSuccessor} from '../world/native-task-consequence.js';
+import {copyNativeTaskConsequenceProposal,copyNativeTaskConsequenceAttestation,nativeTaskConsequencePresentationMatches,nativeTaskConsequenceSuccessor,nativeConsequenceCratePlantMatches} from '../world/native-task-consequence.js';
 import {copyNativeTaskActionProposal,nativeTaskActionReferenceFromProposal,nativeTaskActionSuccessor,nativeTaskActionActor} from '../world/native-task-action-presentation.js';
 import {copyNativeTaskActionAttestation,copyNativeTaskActionResources,nativeTaskActionPresentationMatches} from '../world/native-task-action-attestation.js';
 import {copyNativeTaskStartProposal} from '../world/native-task-start-presentation.js';
@@ -818,9 +818,12 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     else if(acting){const support=terrainSupport.prepareNativeTaskAction(motionRef(resources));if(!support?.valid())throw Error('Native action terrain support unavailable');participants.unshift(await workers.prepareNativeTaskActionProposal(support,{signal:controller.signal,getPickAge:reference=>{if(!nativePickFrame)throw Error('Native action input requires a consumer frame');return nativePickFrame.getActionElapsed(reference);}}));}
     else if(resumed){const support=terrainSupport[farm?'prepareNativeFarmArrivalProposal':stroll?'prepareNativeIdleStrollProposal':home?'prepareNativeHomeRouteProposal':consequence?'prepareNativeTaskConsequenceProposal':starting?'prepareNativeTaskStartProposal':'prepareNativeResumeProposal'](resources,{terrainManifest});if(!support?.valid())throw Error('Native resume terrain support unavailable');participants.unshift(await workers[farm?'prepareNativeFarmArrivalProposal':stroll?'prepareNativeIdleStrollProposal':home?'prepareNativeHomeRouteProposal':consequence?'prepareNativeTaskConsequenceProposal':starting?'prepareNativeTaskStartProposal':'prepareNativeResumeProposal'](support,{signal:controller.signal,...(farm||stroll?{getPickIdleOffset:(reference,epoch,period)=>{if(!nativePickFrame)throw Error('Native Farm Idle input requires a consumer frame');return nativePickFrame[farm?'getFarmArrivalIdleOffset':'getStrollIdleOffset'](reference,epoch,period);}}:{}),getPickTime:(reference,epoch)=>{if(!nativePickFrame)throw Error('Native resume input requires a consumer frame');return nativePickFrame[farm?'getFarmArrivalTime':stroll?'getStrollTime':home?'getHomeTime':consequence?'getConsequenceTime':starting?'getStartTime':'getResumeTime'](reference,epoch);}}));}
     if(arrival||settling)participants.push(...settlements.prepareNativeTerminalGates(resources,participants[0].retainedGatePresentations,{signal:controller.signal}));
-    if(consequence&&!motionRef(resources).sourceRestore)participants.push(await crops.prepareNativeTaskConsequence(motionRef(resources),{signal:controller.signal}));
-    if(participants[0]?.withSourcePresentation&&(participants.length===1||arrival||settling))item.withSourcePresentation=operation=>{
-     if(!current())throw Error('Native source presentation unavailable');return participants[0].withSourcePresentation(operation);
+    const pickup=consequence&&motionRef(resources).sourceAction?.reference.request.actionKind==='crate';
+    if(consequence&&!motionRef(resources).sourceRestore)
+     participants.push(await (pickup?crates:crops).prepareNativeTaskConsequence(motionRef(resources),{signal:controller.signal}));
+    if(participants[0]?.withSourcePresentation&&(participants.length===1||arrival||settling||pickup))item.withSourcePresentation=operation=>{
+     if(!current())throw Error('Native source presentation unavailable');
+     return participants[0].withSourcePresentation(pickup?()=>participants.at(-1).withSourcePresentation(operation):operation);
     };
     async function prepareFrame(){
     for(;;){
@@ -925,9 +928,11 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
        };onPresentationReady();await waitNativePublication(-1,controller.signal,projected);if(nativeGateProposal===item)nativeGateProposal=null;}
        if(consequence){
         const r=binding.reference,q=r.sourceAction?.reference.request;
-        const projected=()=>q?!state.plants.some(plant=>plant.id===`plant-${q.targetId}`&&plant.alive)&&!state.tasks.some(task=>task.id===`task-${q.taskId}`)&&state.crates.some(crate=>crate.id===`crate-${r.crateId}`&&crate.sourcePlantId===`plant-${q.targetId}`):
+        const projected=()=>q?.actionKind==='harvest'?!state.plants.some(plant=>plant.id===`plant-${q.targetId}`&&plant.alive)&&!state.tasks.some(task=>task.id===`task-${q.taskId}`)&&state.crates.some(crate=>crate.id===`crate-${r.crateId}`&&nativeConsequenceCratePlantMatches(r,crate)):
+         (!q||!state.tasks.some(task=>task.id===`task-${q.taskId}`))&&
          state.workers.some(worker=>worker.id===`worker-${r.actorId}`&&worker.nativeRouteAdmission==='native-delivery'&&worker.crateId===`crate-${r.crateId}`)&&
-         state.crates.some(crate=>crate.id===`crate-${r.crateId}`&&crate.carrierId===`worker-${r.actorId}`&&!crate.delivered);
+         state.crates.some(crate=>crate.id===`crate-${r.crateId}`&&crate.carrierId===`worker-${r.actorId}`&&
+           !crate.delivered&&nativeConsequenceCratePlantMatches(r,crate));
         onPresentationReady();await waitNativePublication(-1,controller.signal,projected);if(nativeGateProposal===item)nativeGateProposal=null;
        }
        nativeRoutePreparations--;wakeNativePublications();onPresentationReady();

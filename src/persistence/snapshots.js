@@ -169,7 +169,9 @@ export function validateSnapshot(state,{livePhysics=false}={}) {
     }
     if(worker.nativeDelivery!==undefined||['native-delivery','pending-delivery-resources'].includes(worker.nativeRouteAdmission)){
       const delivery=worker.nativeDelivery;
-      if(!['native-delivery','pending-delivery-resources'].includes(worker.nativeRouteAdmission)||delivery?.version!==1||Object.keys(delivery).some(key=>!['version','crateId','centerId'].includes(key))||delivery.crateId!==worker.crateId||delivery.centerId!==worker.centerId||!worker.crateId||worker.taskId)throw Error('Transporte nativo inválido');
+      if(!['native-delivery','pending-delivery-resources'].includes(worker.nativeRouteAdmission)||delivery?.version!==1||Object.keys(delivery).some(key=>!['version','crateId','centerId','pickupOrigin'].includes(key))||delivery.crateId!==worker.crateId||delivery.centerId!==worker.centerId||!worker.crateId||worker.taskId)throw Error('Transporte nativo inválido');
+      if(delivery.pickupOrigin!==undefined&&(!delivery.pickupOrigin||Object.keys(delivery.pickupOrigin).length!==2||
+         !['x','z'].every(key=>Number.isFinite(delivery.pickupOrigin[key]))||crates.get(worker.crateId)?.sourcePlantId!==undefined))throw Error('Origen de recogida inválido');
     }
     if(worker.nativeTaskAction!==undefined||['native-action','pending-action-resources'].includes(worker.nativeRouteAdmission)){
       let action;try{action=copyNativeTaskActionProgress(worker.nativeTaskAction);}catch{throw Error('Progreso de acción nativa inválido');}

@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import test from 'node:test';
 import {MessageChannel} from 'node:worker_threads';
 import {gunzipSync} from 'node:zlib';
+import {Group,Mesh,PlaneGeometry,Scene} from 'three';
 import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
 import {plant} from '../src/simulation/game.js';
 import {createPlant} from '../src/simulation/crops.js';
@@ -11,6 +12,7 @@ import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {prepareNativeTaskConsequenceGpuTable,sampleNativeRouteGpuTableRelative} from '../src/rendering/native-route-gpu-table.js';
 import {createRecoveredStoppedWorkerGpuMotion,createRecoveredWorkerRouteGpuMotion} from '../src/rendering/native-gpu-motion.js';
+import {createWebGpuCrateRoster} from '../src/rendering/webgpu-crate-roster.js';
 import {nativeWorkerRouteRecoveryProfile} from '../src/world/native-worker-route-recovery.js';
 import {NATIVE_STOP_POSE_FIELDS,nativeTaskRouteStopCodec} from '../src/world/native-worker-route-stop-codec.js';
 import {stoppedCarryPublicationMatches} from '../src/world/native-task25-home-recovery.js';
@@ -271,7 +273,7 @@ function gatedHarvest({gatesOnReturnOnly=false,withIdlePeer=false}={}){
  return {state,worker,crop,chunkKeys};
 }
 
-test('a Desert raid stops gated Carry16 at spawn before completing the same advance',{timeout:90000},async t=>{
+test('a Desert raid stops gated Carry16 at spawn before completing the same advance',{timeout:120000},async t=>{
  const {state,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:true});
  state.wildEngineWorldVersion=WILD_ENGINE_WORLD_VERSION;
  const original=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
@@ -319,6 +321,7 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
    if(closeCrop)Object.assign(anchor,{x:-7,z:20});
    initial.dayPlan={at:initial.time+delay,done:false,group:['warthog']};
    let stop,accept,refuse,replacement,attached=false,ports,recoveredCrop,refugeBinding,heldStrike,civilFarmBinding,civilTask,civilAction;
+   let civilCarry,civilSettlement,pickupReady,allowPickup;
    const world=await nativeProductionAuthority(initial,{
     ...savedNativeAuthorityOptions(save),nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true,
     async onPrepare(record){
@@ -332,6 +335,12 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
      assert.fail('Causal clock did not cover replacement '+record.kind+' at '+boundary.effectiveTime);
     },
     onReady(record,{signal}){
+     if(civilAction&&!pickupReady&&record.kind==='task-consequence'&&record.resources.sourceAction?.reference.request.actionKind==='crate'){
+      pickupReady=record;
+      return new Promise((resolve,reject)=>{
+       allowPickup=resolve;signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+      });
+     }
      if(refugeEndpointLoss&&!heldStrike&&record.kind==='animal-crop-strike'&&record.resources.reference.targetId===900098){
       heldStrike=record;
       return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
@@ -347,6 +356,8 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
      if(civilFarmBinding){
       civilTask=receipt.nativeTaskStartBinding??civilTask;
       civilAction=receipt.nativeTaskActionBinding??civilAction;
+      civilCarry=receipt.nativeTaskConsequenceBinding??civilCarry;
+      civilSettlement=receipt.nativeTaskSettlementBinding??civilSettlement;
      }
     }
    });
@@ -694,6 +705,60 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
      const crate=snapshot.crates.find(row=>row.id===dropped.targetId);
      assert(crate&&!crate.carrierId&&!crate.delivered);
      assert.deepEqual(snapshot.ledger,initial.ledger);
+     for(let i=0;i<30&&!pickupReady;i++)await advanceRaid();
+     assert(pickupReady,'The completed crate action must request Carry16');
+     assert(!pickupReady.committed);
+     const held=world.snapshot();
+     assert.equal(held.workers[0].actionRemaining,0);
+     assert.deepEqual(held.crates,snapshot.crates);
+     assert.deepEqual(held.ledger,initial.ledger);
+     assert.throws(()=>copyNativeTaskConsequenceProposal({...pickupReady.resources,nativeConsequence:undefined,crateId:crateId+1}),/Invalid native consequence/);
+     assert.equal(pickupReady.resources.sourcePlantId,Number(crate.sourcePlantId.split('-').at(-1)));
+     const scene=new Scene(),floor=new Mesh(new PlaneGeometry(48,48));
+     floor.geometry.rotateX(-Math.PI/2);
+     let released=0;
+     const crateRoster=createWebGpuCrateRoster({scene,state:held,residency:{get:()=>floor},
+      assetBank:{async acquireCrate(){return {model:new Group(),release(){released++;}};}}});
+     try{
+      crateRoster.sync();
+      const source=pickupReady.resources.nativeConsequence;
+      await assert.rejects(crateRoster.prepareNativeTaskConsequence({...source,sourcePlantId:source.sourcePlantId+1}),/confirmed loose crate/);
+      const pending=await crateRoster.prepareNativeTaskConsequence(source);
+      const [root]=scene.children;
+      pending.activate();
+      assert.equal(root.visible,false);
+      pending.withSourcePresentation(()=>assert.equal(root.visible,true));
+      assert.equal(root.visible,false);
+      assert(pending.cancel());
+      assert.equal(root.visible,true);
+      assert.equal(released,0);
+     }finally{crateRoster.dispose();floor.geometry.dispose();floor.material.dispose();}
+     allowPickup();
+     await untilProduction(world,()=>!!civilCarry);
+     let drawn=false;
+     const presenting=pickupReady.packet.presented.then(()=>{drawn=true;});
+     presenting.catch(()=>{});
+     await untilProduction(world,()=>drawn);
+     await presenting;
+     const carried=world.snapshot();
+     assert.equal(civilCarry.reference.bodyId,farm.bodyId);
+     assert.equal(civilCarry.reference.crateId,crateId);
+     assert.equal(civilCarry.reference.sourceAction.actionSequence,civilAction.actionSequence);
+     assert.equal(carried.workers[0].nativeRouteAdmission,'native-delivery');
+     assert.equal(carried.crates.find(row=>row.id===crate.id).carrierId,carried.workers[0].id);
+     assert.equal(carried.nextId,held.nextId);
+     assert.deepEqual(carried.ledger,initial.ledger);
+     for(let i=0;i<420&&!civilSettlement;i++)await advanceRaid();
+     assert(civilSettlement,'The existing crate must settle through kind17');
+     for(let i=0;i<4;i++)await advanceRaid();
+     const delivered=world.snapshot(),sameCrate=delivered.crates.find(row=>row.id===crate.id);
+     assert.equal(civilSettlement.reference.bodyId,farm.bodyId);
+     assert.equal(sameCrate.sourcePlantId,crate.sourcePlantId);
+     assert.deepEqual(sameCrate.value,crate.value);
+     assert.equal(sameCrate.carrierId,null);
+     assert.equal(sameCrate.delivered,true);
+     assert.equal(events.filter(event=>event.type==='CrateDelivered'&&event.targetId===crate.id).length,1);
+     assert.deepEqual(delivered.ledger.entries,{...initial.ledger.entries,[`deliver:${crate.id}`]:{n:'14',d:'1'}});
      assert.deepEqual(world.faults,[]);
     }
     if(refugeLoss){

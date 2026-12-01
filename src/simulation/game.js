@@ -2,7 +2,7 @@ import {nativeCropCohortCurrent} from './raids.js';
 import {advanceWorkerRecovery,prepareWorkerRecovery,applyWorkerRecovery,RECOVERY_EXIT_SECONDS,workerRecoveryExitRemaining} from './worker-recovery.js';
 import {nativeHomeWorkerStatus} from '../world/native-home-request-reference.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
-import {copyNativeTaskConsequenceAttestation} from '../world/native-task-consequence.js';
+import {copyNativeTaskConsequenceAttestation,nativeConsequenceCratePlantMatches} from '../world/native-task-consequence.js';
 import {copyNativeFarmArrivalRouteAttestation,copyNativeFarmArrivalHeldExecution} from '../world/native-farm-arrival-route.js';
 import {nativeFarmArrivalState,nativeFarmArrivalHeldState,nativeFarmArrivalBoundState} from '../world/native-farm-arrival-state.js';
 import {copyNativeHomeRouteAttestation,nativeHomeRouteSource} from '../world/native-home-route.js';
@@ -1424,11 +1424,45 @@ export function projectNativeHarvestConsequence(s,w,preview,native){
   let loss=null;const value=harvestMicroLoss(s,target,preview.baseValue,detail=>{loss=detail;}),crate={...preview.crate,value,multiplyPower:target.multiplyPower??null,...(preview.crate.blessingSourceIds?{blessingSourceIds:[...preview.crate.blessingSourceIds]}:{})};
   // Publish a coherent source state before any listener can run or allocate IDs.
   s.nextId++;target.alive=false;target.harvestRequested=false;target.multiplyHarvest=false;delete target.multiplyPower;cropBecameInactive(s.plants);s.crates.push(crate);
-  Object.assign(w,{x:execution.x,z:execution.z,heading:execution.yaw,runPhase:execution.runPhase,walkPhase:execution.walkPhase,carryPhase:execution.carryPhase,runRemaining:execution.runRemaining,taskId:null,taskApproach:null,crateId:crate.id,status:'carrying',path:[],running:execution.running,gateWaiting:!execution.arrived&&execution.currentSpeed===0,nativeRouteAdmission:'native-delivery',nativeDelivery:{version:1,crateId:crate.id,centerId:center.id},deliveryApproach:{...reference.destination,crateId:crate.id,centerId:center.id},actionRemaining:0});delete w.nativeTaskAction;
-  replaceTasks(s,s.tasks.filter(t=>t!==task));notifyWorkerPlanningChange(s,w);
+  adoptNativeDelivery(s,w,task,crate,center,execution,reference);
   if(loss)emit(s,'MicroeventHarvestLossApplied',loss);
   emit(s,'CropPicked',{workerId:w.id,targetId:target.id,crateId:crate.id});
   return crate;
+}
+function adoptNativeDelivery(s,w,task,crate,center,execution,reference,pickupOrigin){
+  Object.assign(w,{x:execution.x,z:execution.z,heading:execution.yaw,runPhase:execution.runPhase,walkPhase:execution.walkPhase,carryPhase:execution.carryPhase,runRemaining:execution.runRemaining,taskId:null,taskApproach:null,crateId:crate.id,status:'carrying',path:[],running:execution.running,gateWaiting:!execution.arrived&&execution.currentSpeed===0,nativeRouteAdmission:'native-delivery',nativeDelivery:{version:1,crateId:crate.id,centerId:center.id,...(pickupOrigin?{pickupOrigin}:{})},deliveryApproach:{...reference.destination,crateId:crate.id,centerId:center.id},actionRemaining:0});
+  delete w.nativeTaskAction;
+  replaceTasks(s,s.tasks.filter(t=>t!==task));notifyWorkerPlanningChange(s,w);
+}
+export function prepareNativeCratePickup(s,w,source){
+  const action=source?.reference,request=action?.request;
+  if(request?.actionKind!=='crate'||!w||s.elapsed<action.endTime||w.status!=='acting'||
+     w.nativeRouteAdmission!=='native-action'||w.actionRemaining!==0||!w.taskId||w.crateId||
+     w.incapacitated||w.recovery||w.recoveryExitRemaining||w.fallRemaining||w.raidReturn||
+     w.x!==action.origin.x||w.z!==action.origin.z||w.heading!==request.heading)return null;
+  const task=s.tasks.find(t=>t.id===w.taskId),crate=s.crates.find(c=>c.id===task?.targetId),center=s.structures.find(c=>c.id===w.centerId);
+  if(task?.kind!=='crate'||task.workerId!==w.id||nativeEntityNumericId(task.id)!==request.taskId||
+     !crate||nativeEntityNumericId(crate.id)!==request.targetId||crate.carrierId||crate.delivered||
+     Math.fround(crate.x)!==w.x||Math.fround(crate.z)!==w.z||
+     !center||!operational(center)||Object.hasOwn(s.ledger.entries,`deliver:${crate.id}`))return null;
+  const plant=crate.sourcePlantId&&s.plants.find(p=>p.id===crate.sourcePlantId);
+  if(crate.sourcePlantId!==undefined&&(!plant||plant.alive||plant.species!==crate.species))return null;
+  const origin={x:crate.x,z:crate.z};
+  return {task,crate,center,origin,sourcePlantId:crate.sourcePlantId,destination:centerDeliveryPoint(center,plant??origin,s)};
+}
+export function projectNativeCratePickup(s,w,native){
+  const execution=native.nativeDeliveryExecution(w.id),binding=execution&&copyNativeTaskConsequenceAttestation(execution.binding),reference=binding?.reference;
+  const pickup=prepareNativeCratePickup(s,w,reference?.sourceAction);
+  if(!pickup||execution.executedThrough!==s.elapsed||reference.worldBoundary.effectiveTime!==s.elapsed||
+     execution.actorId!==nativeEntityNumericId(w.id)||execution.bodyId!==reference.bodyId||
+     execution.sourceTaskId!==nativeEntityNumericId(pickup.task.id)||execution.sourceTargetId!==reference.crateId||
+     reference.crateId!==nativeEntityNumericId(pickup.crate.id)||reference.centerId!==nativeEntityNumericId(pickup.center.id)||
+     !nativeConsequenceCratePlantMatches(reference,pickup.crate)||
+     reference.destination.x!==pickup.destination.x||reference.destination.z!==pickup.destination.z||
+     execution.x!==w.x||execution.z!==w.z)throw Error('Native crate pickup is not the committed game boundary');
+  const {task,crate,center,origin}=pickup;
+  Object.assign(crate,{carrierId:w.id,centerId:center.id,x:w.x,z:w.z});
+  adoptNativeDelivery(s,w,task,crate,center,execution,reference,crate.sourcePlantId===undefined?origin:undefined);
 }
 export function prepareNativeStationaryTaskConsequence(s,w,source,nav,{ruinedWall=false}={}){
   const action=source?.reference,request=action?.request,id=nativeEntityNumericId;

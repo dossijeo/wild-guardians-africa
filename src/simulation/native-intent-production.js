@@ -109,7 +109,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     const action=planner.nativeTaskActionExecution(actorId);
     if(action?.completed){
      const {actionKind:kind,targetId}=action.binding.reference.request;
-     if(kind==='harvest')return {actorId,kind:'task-consequence',operation:'startNativeTaskConsequenceAfterGpuQuiescence',prepare:'prepareNativeTaskConsequenceResources'};
+     if(kind==='harvest'||kind==='crate')return {actorId,kind:'task-consequence',operation:'startNativeTaskConsequenceAfterGpuQuiescence',prepare:'prepareNativeTaskConsequenceResources'};
      if(restoreRuinedWall&&kind==='repair'&&state.structures.some(target=>target.id===`structure-${targetId}`&&isRuinedSolidRepairTarget(target))){const wakeKey=ruinedWallWakeKey?.(actorId);if(onlyActor===null&&wakeKey!==undefined&&rejectedRuins.get(actorId)===wakeKey)continue;return {actorId,kind:'ruined-wall-repair',prepare:'prepareNativeBarrierAdditionResources'};}
      const intactRepair=kind==='repair'&&state.structures.some(target=>target.id===`structure-${targetId}`&&isIntactRepairTarget(target));
      if(stationaryTaskNavigation&&(intactRepair||['initial','water'].includes(kind)))return {actorId,kind:'stationary-task',operation:'startNativeInitialIdleBodyAfterGpuQuiescence',prepare:'prepareNativeInitialIdleBodyResources',stationaryTaskNavigation};

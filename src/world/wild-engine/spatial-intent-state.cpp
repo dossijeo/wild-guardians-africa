@@ -91,6 +91,7 @@ struct Target {
   int cropSpecies=0;double cropValue=0;
   double serviceX=0,serviceZ=0;bool serviceKnown=false;
   double wallDepthScale=1;
+  uint64_t crateSourcePlant=0;bool crateKnown=false;
 };
 struct PlantCandidate {int x,z;double distance2;};
 struct PlantOrder {
@@ -3128,12 +3129,18 @@ int nav_intent_apply_changes(double sequence,int count){
         if(int(change.center)==3)
           inserted.first->second.wallDepthScale=change.target?
             double(change.target)/100:1;
+        if(change.center==0&&change.rank==1){
+          inserted.first->second.crateKnown=true;
+          inserted.first->second.crateSourcePlant=change.target;
+        }
         addCropCell(s,inserted.first->second);
       }else{
         Target& target=found->second;
         removeDamage(s,target);removeCropCell(s,target);
         target.x=change.x;target.z=change.z;target.active=change.flag;
         target.kind=int(change.center);target.yaw=change.created;target.shape=change.rank;
+        target.crateKnown=target.kind==0&&change.rank==1;
+        target.crateSourcePlant=target.crateKnown?change.target:0;
         if(target.kind==3)target.wallDepthScale=change.target?
           double(change.target)/100:1;
         addDamage(s,target);addCropCell(s,target);

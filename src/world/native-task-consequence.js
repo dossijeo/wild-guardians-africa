@@ -21,7 +21,7 @@ const finite=n=>Number.isFinite(n)&&Number.isFinite(Math.fround(n));
 export function copyRestoredDeliveryRequest(value){
  const pose=value?.pose,destination=value?.destination;
  if(value?.kind!=='native-restored-delivery-request'||value.version!==1||
-    [...sourceKeys,'plantId','nativeSession','requestSequence'].some(k=>!id(value[k]))||
+    [...sourceKeys,'nativeSession','requestSequence'].some(k=>!id(value[k]))||!(value.plantId===0||id(value.plantId))||
     typeof value.authorityEpoch!=='string'||!value.authorityEpoch||value.authorityEpoch.length>256||
     !finite(value.requestedAt)||value.requestedAt<0||value.profile!==WORKER_SPATIAL_PROFILE.index||!Number.isInteger(value.workerProfile)||!PROFILES[value.workerProfile]||
     !Number.isSafeInteger(value.bodyFlags)||value.bodyFlags<0||value.bodyFlags>0x7fffffff||!(value.bodyFlags&1)||(value.bodyFlags&2)||
@@ -37,7 +37,8 @@ export const sameRestoredDeliveryRequest=(a,b)=>!!a&&!!b&&requestKeys.every(k=>a
 // new session may acquire motion from that pose without repeating Harvest.
 export function restoredDeliveryState(state,worker){
  const crate=state.crates.find(c=>c.id===worker.crateId),center=state.structures.find(c=>c.id===worker.centerId);
- const plant=crate&&state.plants.find(p=>p.id===crate.sourcePlantId),delivery=worker.nativeDelivery,approach=worker.deliveryApproach;
+ const plant=crate?.sourcePlantId&&state.plants.find(p=>p.id===crate.sourcePlantId),delivery=worker.nativeDelivery,approach=worker.deliveryApproach;
+ const source=crate?.sourcePlantId===undefined?delivery?.pickupOrigin:plant;
  const pose={x:worker.x,z:worker.z,yaw:worker.heading,runPhase:worker.runPhase,walkPhase:worker.walkPhase,
   carryPhase:worker.carryPhase,runRemaining:worker.runRemaining};
  const workerProfile=PROFILES.findIndex(p=>p.id===worker.profile);
@@ -46,16 +47,17 @@ export function restoredDeliveryState(state,worker){
     worker.running!==false||typeof worker.gateWaiting!=='boolean'||worker.incapacitated||worker.recovery||worker.recoveryExitRemaining||worker.fallRemaining||
     state.tasks.some(task=>task.workerId===worker.id||task.targetId===worker.crateId)||workerProfile<0||
     !Object.values(pose).every(finite)||poseKeys.slice(4).some(k=>pose[k]<0)||
-    !crate||crate.delivered!==false||crate.carrierId!==worker.id||crate.centerId!==worker.centerId||crate.profile!==worker.profile||
-    crate.x!==pose.x||crate.z!==pose.z||!plant||plant.alive!==false||plant.species!==crate.species||
+    !crate||crate.delivered!==false||crate.carrierId!==worker.id||crate.centerId!==worker.centerId||
+    crate.x!==pose.x||crate.z!==pose.z||!source||!pointKeys.every(k=>finite(source[k]))||
+    (crate.sourcePlantId!==undefined?plant.alive!==false||plant.species!==crate.species||delivery?.pickupOrigin!==undefined:plant)||
     center?.kind!=='center'||center.status!=='intact'||Object.hasOwn(state.ledger.entries,`deliver:${crate.id}`)||
     delivery?.version!==1||delivery.crateId!==crate.id||delivery.centerId!==center.id||
     approach?.crateId!==crate.id||approach.centerId!==center.id)throw Error('Invalid saved native delivery');
- const destination=centerDeliveryPoint(center,plant,state);
+ const destination=centerDeliveryPoint(center,source,state);
  if(pointKeys.some(k=>approach[k]!==destination[k]))throw Error('Saved delivery destination differs from its center');
  const facts={actorId:nativeEntityNumericId(worker.id),crateId:nativeEntityNumericId(crate.id),centerId:nativeEntityNumericId(center.id),
-  plantId:nativeEntityNumericId(plant.id),workerProfile,pose,destination};
- if(['actorId','crateId','centerId','plantId'].some(k=>!id(facts[k])))throw Error('Invalid saved delivery identity');
+  plantId:plant?nativeEntityNumericId(plant.id):0,workerProfile,pose,destination};
+ if(['actorId','crateId','centerId'].some(k=>!id(facts[k])))throw Error('Invalid saved delivery identity');
  return facts;
 }
 export function restoredDeliveryPublicationMatches(state,worker,request){
@@ -67,7 +69,17 @@ export function restoredDeliveryPublicationMatches(state,worker,request){
  }catch{return false;}
 }
 
-export const nativeConsequencePlantId=r=>r.sourceRestore?.plantId??r.sourceAction.reference.request.targetId;
+export const nativeConsequencePlantId=r=>r.sourceRestore?.plantId??r.sourcePlantId??r.sourceAction.reference.request.targetId;
+export function nativeConsequenceCratePlantMatches(r,crate){
+ const plant=nativeConsequencePlantId(r);
+ return !!crate&&crate.sourcePlantId===(plant?`plant-${plant}`:undefined);
+}
+export function nativeTaskCratePickupMatches(reference,crate){
+ const action=reference.sourceAction?.reference;
+ return action?.request.actionKind==='crate'&&crate?.id===`crate-${reference.crateId}`&&
+   !crate.carrierId&&crate.delivered===false&&nativeConsequenceCratePlantMatches(reference,crate)&&
+   Math.fround(crate.x)===action.origin.x&&Math.fround(crate.z)===action.origin.z;
+}
 export const nativeConsequenceBodyRadius=r=>r.sourceRestore?.pose.radius??r.sourceAction.reference.radius;
 const canonicalReferences=new WeakSet(); // Validated immutable values, never execution permissions.
 export function copyNativeTaskConsequenceReference(value){
@@ -78,18 +90,20 @@ export function copyNativeTaskConsequenceReference(value){
  const sourceRestore=value.sourceRestore===undefined?null:copyRestoredDeliveryRequest(value.sourceRestore);
  const sourceAction=sourceRestore?null:copyNativeTaskActionAttestation(value.sourceAction),q=sourceAction?.reference.request;
  const sourceBoundary=sourceAction?.reference.worldBoundary??sourceRestore;
+ const pickup=q?.actionKind==='crate';
  const sourceMatches=sourceRestore?sourceKeys.every(k=>value[k]===sourceRestore[k])&&pointKeys.every(k=>value.destination?.[k]===sourceRestore.destination[k]):
-  value.actorId===nativeTaskActionActor(q)&&value.bodyId===q.bodyId&&q.actionKind==='harvest';
+  value.actorId===nativeTaskActionActor(q)&&value.bodyId===q.bodyId&&(q.actionKind==='harvest'||pickup&&q.targetId===value.crateId);
  if(!worldBoundary||sourceKeys.some(k=>!id(value[k]))||!sourceMatches||
+    (pickup?!(value.sourcePlantId===0||id(value.sourcePlantId)):value.sourcePlantId!==undefined)||
     worldBoundary.authorityEpoch!==sourceBoundary.authorityEpoch||worldBoundary.nativeSession!==sourceBoundary.nativeSession||worldBoundary.effectiveTime<(sourceRestore?.requestedAt??sourceAction.reference.endTime)||
     !id(value.sourceControlSequence)||value.sourceControlSequence<(sourceRestore?.requestSequence??sourceAction.actionSequence)||!Number.isFinite(value.endTime)||value.endTime<worldBoundary.effectiveTime||
     ![value.destination?.x,value.destination?.z].every(n=>Number.isFinite(n)&&Number.isFinite(Math.fround(n)))||
     h?.authorityEpoch!==worldBoundary.authorityEpoch||h.session!==worldBoundary.nativeSession||!Number.isSafeInteger(h.slot)||h.slot<0||h.slot>0xffffffff||!id(h.generation)||h.generation>0xffffffff)throw TypeError('Invalid native consequence source, destination or boundary');
- const reference=Object.freeze({kind:value.kind,version:1,...Object.fromEntries(sourceKeys.map(k=>[k,value[k]])),...(sourceRestore?{sourceRestore}:{sourceAction}),destination:Object.freeze({x:value.destination.x,z:value.destination.z}),sourceControlSequence:value.sourceControlSequence,endTime:value.endTime,
+ const reference=Object.freeze({kind:value.kind,version:1,...Object.fromEntries(sourceKeys.map(k=>[k,value[k]])),...(sourceRestore?{sourceRestore}:{sourceAction}),...(pickup?{sourcePlantId:value.sourcePlantId}:{}),destination:Object.freeze({x:value.destination.x,z:value.destination.z}),sourceControlSequence:value.sourceControlSequence,endTime:value.endTime,
   expectedRouteHandle:Object.freeze({authorityEpoch:h.authorityEpoch,session:h.session,slot:h.slot,generation:h.generation}),worldBoundary});
  canonicalReferences.add(reference);return reference;
 }
-const sameSource=(a,b)=>!!a&&!!b&&sourceKeys.every(k=>a[k]===b[k])&&
+const sameSource=(a,b)=>!!a&&!!b&&a.sourcePlantId===b.sourcePlantId&&sourceKeys.every(k=>a[k]===b[k])&&
  (a.sourceRestore?sameRestoredDeliveryRequest(a.sourceRestore,b.sourceRestore):!b.sourceRestore&&sameNativeTaskActionAttestation(a.sourceAction,b.sourceAction))&&
  a.destination.x===b.destination.x&&a.destination.z===b.destination.z&&sameHandle(a.expectedRouteHandle,b.expectedRouteHandle);
 export const sameNativeTaskConsequenceReference=(a,b)=>sameSource(a,b)&&a.sourceControlSequence===b.sourceControlSequence&&a.endTime===b.endTime&&sameNativeWorldBoundary(a.worldBoundary,b.worldBoundary);
@@ -114,7 +128,7 @@ export function copyNativeTaskConsequenceProposal(value){
      [p.x,p.z,p.runPhase,p.walkPhase,p.carryPhase,p.runRemaining].some((field,i)=>field!==rows[[1,2,8,9,10,13][i]])||
      value.distance===0&&p.yaw!==rows[5])throw TypeError('Restored delivery motion differs from its saved pose');
  }
- return Object.freeze({kind:value.kind,version:1,ticket:Object.freeze({...value.ticket}),worldBoundary,nativeConsequence,...Object.fromEntries(sourceKeys.map(k=>[k,nativeConsequence[k]])),...(sourceRestore?{sourceRestore}:{sourceAction}),destination:nativeConsequence.destination,expectedRouteHandle:nativeConsequence.expectedRouteHandle,sourceControlSequence:nativeConsequence.sourceControlSequence,
+ return Object.freeze({kind:value.kind,version:1,ticket:Object.freeze({...value.ticket}),worldBoundary,nativeConsequence,...Object.fromEntries(sourceKeys.map(k=>[k,nativeConsequence[k]])),...(sourceRestore?{sourceRestore}:{sourceAction}),...(nativeConsequence.sourcePlantId!==undefined?{sourcePlantId:nativeConsequence.sourcePlantId}:{}),destination:nativeConsequence.destination,expectedRouteHandle:nativeConsequence.expectedRouteHandle,sourceControlSequence:nativeConsequence.sourceControlSequence,
   profile:value.profile,motionFlags:8,radius:value.radius,origin:Object.freeze({x:value.origin.x,z:value.origin.z}),startTime:value.startTime,endTime:value.endTime,distance:value.distance,speed:value.speed,runDistance:value.runDistance,runSpeed:value.runSpeed,runBudget:value.runBudget,motionMode:'worker',rowWidth:16,rows,points:value.points.slice(),gates:Object.freeze(gates),authorizedAutonomy:false,authorizedConsequences:false});
 }
 export function copyNativeTaskConsequenceAttestation(value){
@@ -134,7 +148,7 @@ export function nativeDeliveryProjectionMatches(execution,worker,crate,center,at
    worker.id===`worker-${r.actorId}`&&worker.status==='carrying'&&worker.nativeRouteAdmission==='native-delivery'&&
    !worker.taskId&&!worker.incapacitated&&!worker.recovery&&!worker.recoveryExitRemaining&&!worker.fallRemaining&&
    worker.crateId===crate.id&&crate.id===`crate-${r.crateId}`&&crate.carrierId===worker.id&&crate.delivered===false&&
-   crate.sourcePlantId===`plant-${nativeConsequencePlantId(r)}`&&
+   nativeConsequenceCratePlantMatches(r,crate)&&
    center.id===`structure-${r.centerId}`&&center.status==='intact'&&worker.centerId===center.id&&
    delivery?.version===1&&delivery.crateId===crate.id&&delivery.centerId===center.id&&
    approach?.crateId===crate.id&&approach.centerId===center.id&&approach.x===r.destination.x&&approach.z===r.destination.z&&

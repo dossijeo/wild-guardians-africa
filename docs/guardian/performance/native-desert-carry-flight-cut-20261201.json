@@ -460,6 +460,41 @@
       "pthreadSha256": "80215824d53678039b0e95dfb3b437bc48981c9e93c75f84c4411c332c2d7091",
       "abi": "Both import and export lists match the previous WASM modules exactly. The pthread loader module is byte-identical."
     },
+    "civilCrateDelivery": {
+      "baselineRevision": "2c62f1e521dedeb2cb899dc804f0048ae8e4528e",
+      "baseline": "civilTaskReacquisition.nextCut records the completed Action15 holding the loose crate with no Carry16 successor.",
+      "deterministic": {"file": ".cache/carry-flight-handoff/product/desert-return-crate-delivery.log", "sha256": "2535a2c2bc6973dd312d926870d5352d5734e2701391ea26f38eca2d0eda2ca7", "probe": ".cache/carry-flight-handoff/product/desert-return-crate-delivery.mjs", "probeSha256": "960e292c09d635d9e97d7d0d2c6dc00cd27efe429001fe9160a099bb2037f400", "scope": "Game, WASM and both real production ports with deterministic GPU submission. Pickup acquires body 3 and the original crate at 85.4. Settlement17 credits it once at 94.4."},
+      "regressions": [
+        {"file": ".cache/carry-flight-handoff/product/desert-crate-pickup-integrated.tap", "sha256": "c395eed40ac3b05de4c409f85685a3bd387bec52048129e15e11880b970dc37f", "passed": 16, "scope": "The gated raid and recovery selection holds pickup READY past Action15 completion, checks the unchanged crate and ledger, rejects a substituted crate and a foreign crop origin, restores the loose root on rollback, and settles through the same body exactly once."},
+        {"file": ".cache/carry-flight-handoff/product/desert-crate-pickup-adjacent.tap", "sha256": "7b52f5d68a38870f8667c5baf9a2e76271f2e84ef942fc8dbd6b20287d8dd4f5", "passed": 56, "scope": "Harvest, pickup, stationary actions, original Carry geometry and cargo, settlement, and rollback. A legacy crate can retain its original asset profile when a different-profile worker carries it. Its public save preserves the pickup origin when no crop provenance exists."}
+      ],
+      "hardware": {
+        "file": "D:/wild-guardians-qa/native-desert-carry-crop-refuge-menu-delivery-20261201-extended.json",
+        "sha256": "8bf15e6a3894083ee3fa271bd305f8016c40f10890186da113e47372bd950a77",
+        "harness": {"file": ".cache/carry-disk/carry-crop-refuge-menu-delivery-nvidia.mjs", "sha256": "0f28550eece4c78671d57301dfffab391efd48ecf3544173cb9e8180700eae7c"},
+        "scope": "Edge and NVIDIA Turing under the normal Hosted clock from public Continuar. Same two-gate save, single warthog raid, and the controlled device loss with Strike27 READY held. The original dropped crate is hidden in the prepared Carry scene and is credited only at confirmed Settlement17.",
+        "pickup": {"workerId": "worker-900011", "crateId": "crate-1000004", "sourcePlantId": "plant-1000002", "actionTicket": 33, "captureTicket": 34, "acquiredTicket": 35, "gateIds": [1000001, 1000000], "bodyId": 3, "time": 112.65, "draw": 444, "age": 0, "looseAttached": true, "looseVisible": false},
+        "settlement": {"ticket": 37, "bodyId": 3, "time": 123, "draw": 503, "age": 0, "eventId": "event-29234", "creditId": "deliver:crate-1000004", "credit": 14, "balance": 177},
+        "drainsObserved": 2,
+        "pageErrors": 0
+      },
+      "coldReload": {
+        "checkpoint": {"file": ".cache/carry-flight-handoff/product/desert-picked-crate-reload.save.json", "sha256": "60f0c94b1d62114367d867c13bbddf026f50a700f32291101935a197fd9beba5", "elapsed": 86.3},
+        "deterministic": {"file": ".cache/carry-flight-handoff/product/desert-picked-crate-reload.log", "sha256": "3abed2a3ae12d8e5f50fe023a5e89695cfd536c3b06d61719869b80832773ca7", "probe": ".cache/carry-flight-handoff/product/desert-picked-crate-reload.mjs", "probeSha256": "dfd7514354cd1c01fa869fcecfefccb4b08b14d45f663590d7e818a28e102f04", "settledAt": 94.4},
+        "hardware": {
+          "file": "D:/wild-guardians-qa/native-desert-recollected-crate-cold-20261201-extended.json", "sha256": "25876d88de37d03ec875e9456acd64422aeb84f794c9c68c991994955d6ccf3a",
+          "harness": {"file": ".cache/carry-disk/carry-recollected-crate-cold-nvidia.mjs", "sha256": "e1776d6beba5b95dc19b6a2e51a87e2555e295c0d22146e9d14996a7799f56c2"},
+          "scope": "Edge/NVIDIA Turing through public Continuar. Verifies the saved heading, position and carry phase on the freshly admitted route, both gate bindings in its first draw, no repeated pickup action, and a single ledger entry at Settlement17.",
+          "carry": {"time": 86.5, "ticket": 2, "draw": 15, "bodyId": 1, "age": 0, "gateIds": [1000001, 1000000]},
+          "settlement": {"time": 95.8, "ticket": 4, "draw": 89, "age": 0, "eventId": "event-29230", "credit": 14, "balance": 177},
+          "drainsObserved": 2,
+          "pageErrors": 0
+        }
+      },
+      "standaloneSha256": "661270d73af63395591f1e3f324758308721084128596f42f67d6db3ba6ee527",
+      "pthreadSha256": "3b8f9e4cea9916718a552cb1411beb85075e343e8baef21f94f6a1ec13707952",
+      "abi": "Both import and export lists match exactly. The pthread loader is byte-identical."
+    },
     "requiredWitness": "The animal can wait at its native birth pose while Home18 advances. Preserve the crop selected by Game and certify the replacement approach against the native resident sweep. Validate overlap on the actual native Home suffix, including gate holds. If the endpoint remains inside the encounter radius, require acknowledged Home19 before using that approach. Keep the same animal and attack reservation through the crop strike, subsequent target selection and retreat.",
     "probe": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.mjs", "sha256": "5ea64a3ee2e542f92df0f2d0e8c6ad9c2277db0106c489ca460ac696c935200c"},
     "receipt": {"file": ".cache/carry-flight-handoff/product/desert-crop-alternate.tap", "sha256": "41c8c069bef9f1dff2ade15a0a577ba47f8c839434cd01daaeb4be3a34c0d57c"},

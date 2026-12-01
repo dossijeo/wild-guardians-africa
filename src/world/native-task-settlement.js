@@ -1,5 +1,5 @@
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
-import {copyNativeTaskConsequenceAttestation,sameNativeTaskConsequenceReference,nativeConsequencePlantId,nativeConsequenceBodyRadius} from './native-task-consequence.js';
+import {copyNativeTaskConsequenceAttestation,sameNativeTaskConsequenceReference,nativeConsequenceCratePlantMatches,nativeConsequenceBodyRadius} from './native-task-consequence.js';
 
 const id=value=>Number.isSafeInteger(value)&&value>0;
 const poseKeys=['x','z','yaw','radius','runPhase','walkPhase','carryPhase','runRemaining'];
@@ -55,7 +55,7 @@ export function nativeTaskSettlementProjectionMatches(execution,worker,crate,cen
   worker.running===false&&worker.gateWaiting===false&&worker.heading===execution.yaw&&
   ['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>worker[key]===execution[key])&&
   crate.id===`crate-${r.crateId}`&&crate.delivered===true&&crate.carrierId===null&&
-  crate.sourcePlantId===`plant-${nativeConsequencePlantId(r.sourceCarry.reference)}`&&
+  nativeConsequenceCratePlantMatches(r.sourceCarry.reference,crate)&&
   center.id===`structure-${r.centerId}`&&worker.centerId===center.id&&center.status==='intact';
 }
 export function nativeTaskSettlementReferenceCovered(reference,boundary){const w=reference.worldBoundary;return !!boundary&&w.authorityEpoch===boundary.authorityEpoch&&w.nativeSession===boundary.nativeSession&&boundary.ticket>=w.ticket&&boundary.effectiveTime>=w.effectiveTime;}

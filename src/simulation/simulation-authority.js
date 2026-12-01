@@ -2116,7 +2116,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return {execution,resources};
   }
   function completedActionConsequenceKind(request){
-    if(request.actionKind==='harvest')return 'task-consequence';
+    if(request.actionKind==='harvest'||request.actionKind==='crate')return 'task-consequence';
     if(request.actionKind==='repair'&&isRuinedSolidRepairTarget(game.structures.find(target=>target.id==='structure-'+request.targetId)))
       return 'ruined-wall-repair';
     return 'stationary-task';
@@ -2167,7 +2167,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!nativeTaskActionProjectionMatches(execution,worker,task,game.elapsed))return null;
       if(execution.completed){
         const consequence=completedActionConsequenceKind(q);
-        const consequenceCurrent=consequence==='task-consequence'?planner.hasNativeHarvestDeliverySource(id,execution.binding):
+        const consequenceCurrent=consequence==='task-consequence'?planner.hasNativeActionDeliverySource(id,execution.binding):
           consequence==='ruined-wall-repair'?prepareNativeRuinedWallRepair(game,worker,execution.binding,nav):
           prepareNativeStationaryTaskConsequence(game,worker,execution.binding,nav);
         if(!consequenceCurrent)return null;
