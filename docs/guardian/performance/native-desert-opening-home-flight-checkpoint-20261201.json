@@ -1,0 +1,53 @@
+{
+  "scenario": "Desert 983 daytime flight, acquired Home18 and center Route26, gate opening in progress",
+  "scope": "Public save produced by Game and WASM with a deterministic GPU queue. The saved file was then reloaded through the Hosted Worker in Edge with NVIDIA Turing and separate Draw. The successful browser run kept the game clock suspended until initial pipeline admission settled and both replacement bindings were acquired.",
+  "artifacts": {
+    "save": {
+      "file": ".cache/mixed-active-gate.save.json",
+      "sha256": "9db8d47660d7ebbf4ff2292233e234f288f42b3d79eae9d2b667fe8be4de1882"
+    },
+    "browserFailure": {
+      "file": "E:/wild-guardians-qa/native-menu-20261126/desert-opening-home-flight-checkpoint-20261201.failure.json",
+      "sha256": "7f0e4d444c01705a05da85eab778680beb29a56eaed48b7a33b7e005cd9f028d",
+      "outcome": "Opening gate and worker pose loaded. Home18 reached the graphical preparation request at sequence 1, but the request was cancelled before READY and neither route acquired."
+    },
+    "browserSuccess": {
+      "file": "E:/wild-guardians-qa/native-menu-20261126/desert-opening-home-flight-checkpoint-settled-start-20261201.json",
+      "sha256": "621f06ce2fca729425bfe9a908bfdd069fa97ddbea5c97cb157150d7a623ddfa"
+    }
+  },
+  "savedCut": {
+    "flightVersion": 3,
+    "elapsed": 10.649999999999986,
+    "gateId": 1000000,
+    "opening": 0.33333333333332626,
+    "workerWaiting": true,
+    "motorEnd": 11.04999999999999
+  },
+  "nvidia": {
+    "adapter": { "vendor": "nvidia", "architecture": "turing" },
+    "firstCombinedSubmit": {
+      "frame": 98,
+      "ticket": 4,
+      "gateId": 1000000,
+      "gateElapsed": 10.649999999999986,
+      "confirmedOpening": 0.33333333333332626,
+      "homeAge": 0,
+      "animalAge": 0
+    },
+    "advancingSubmit": { "frame": 101, "homeAge": 0.29999998211860657, "animalAge": 0.29999998211860657 },
+    "fullyOpenAt": 11.049999999999978,
+    "home19At": 13.899999999999917,
+    "healthAfterHits": [580, 560, 540, 520],
+    "distinctHits": 4,
+    "raidEndedAt": 61.19000000000259,
+    "farm23At": 64.5500000000028,
+    "idleAt": 72.25000000000236,
+    "workerId": "worker-900011",
+    "personId": "person-5",
+    "ledgerUnchanged": true,
+    "drawDrained": true,
+    "errors": [],
+    "resourceErrors": []
+  }
+}

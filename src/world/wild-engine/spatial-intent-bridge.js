@@ -1158,6 +1158,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
       farmTicket:farm?.reference.worldBoundary.ticket??null,raidSpawnSequence:marker.spawnSequence};
     const pair={raid:state.raid,animal,worker,event:marker.spawnSequence,animalBody:body,workerBody,
       birth,centerAttack:!!retreat||subject?.purpose==='center',cold:true,coldStrike:!!marker.strike,coldRetreat:!!retreat,farmSequence:farm?.assignmentSequence,
+      ...(marker.homeOpening?{homeOpening:{...marker.homeOpening,at:marker.at,gates:marker.gates}}:{}),
       ...(marker.homePath?{gateIds:savedRaidFlightHomeGateIds(marker)}:{})};
     raidFlight=pair;
     const requested=marker.farmStop?subject.purpose==='center'&&requestNativeCenterBirth(state,animal,{
@@ -4981,6 +4982,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,nativeW
     if(!current())return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedPassage:false});let candidate=null,translation=null,preparedTicket=null;
     const flightRouteClear=proposal=>{
       const ids=raidFlight?.gateIds;
+      const saved=raidFlight?.homeOpening;
+      if(saved&&((proposal.rows[15]===0)!==saved.waiting||saved.motors.some(motor=>{
+        const gate=proposal.gates.find(row=>row.gateId===motor.gateId),opening=saved.gates.find(row=>row.id===gate?.entityId)?.opening;
+        return !gate||gate.rows[1]!==opening||gate.rows[3]!==1||
+          Math.abs(gate.rows[2]-proposal.startTime-(motor.end-saved.at))>1e-9;
+      })))return false;
       return (!ids||proposal.gates.length===ids.length&&proposal.gates.every(gate=>ids.includes(gate.gateId)))&&
         flightCandidateClear(proposal.ticket.session,proposal.ticket.ticket);
     };

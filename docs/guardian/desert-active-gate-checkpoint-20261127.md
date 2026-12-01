@@ -26,4 +26,12 @@ La selección de vuelo, restauración de Home, portones, checkpoints y roster pa
 
 Se compararon imports y exports de ambos WASM con `046498edf`. Los SHA-256 del standalone y pthread son `f97c238492afa9f87216d5a62bce1a98c266d7394f33942e04c1a309372567fd` y `6b859dbd62dee4f04adb07e568eccbfdf92e0b2482e87b2924b43a503f865b40`.
 
-El alcance es un centro en pie, un trabajador, un facóquero, una ruta de Home sin contacto y un portón intacto totalmente abierto. El [guardado después de Stop24 y antes de Home18](raid-flight-pending-home-checkpoint-20261127.md) usa un corte diferente. Quedan por calificar el guardado con el motor en tránsito, antes de confirmar Stop24 y la sustitución de Draw durante la recarga fría.
+## Guardado durante la apertura de Home18
+
+El guardado público también admite el corte con Home18 y la aproximación al centro ya adquiridos mientras el portón de Home sigue abriéndose. El formato de vuelo v3 conserva la apertura, el tramo restante del motor de WASM y si el trabajador espera ante la hoja. La recarga prepara un Home18 nuevo y coteja su curva y su espera con el archivo antes de adquirirlo. Mientras ese READY sigue retenido, el guardado permanece inhabilitado. Los formatos v1 y v2 conservan su compatibilidad.
+
+La prueba `a public raid flight checkpoint preserves a Home18 crossing while its gate is opening` de `tests/native-mixed-center-ruin.test.js` guarda mediante la API pública a t=10,65 con la hoja al 33,33 %. Rechaza un archivo con la hora de apertura adulterada. Tras recargar, confirma la misma apertura y que su curva llega a 1 a t=11,05. El trabajador termina la huida, el facóquero aplica cuatro golpes al centro y el trabajador vuelve a Idle con el mismo libro mayor. El control de CPU usa Game, WASM y el Host remoto con una cola GPU determinista.
+
+En NVIDIA Turing, la recarga del archivo acreditó el portón y las dos edades cero en el envío 98, con t=10,65. El envío 101 llevó ambas edades a 0,30 s y la hoja llegó a 1 a t=11,05. Home19 retiró el cuerpo a t=13,90. Los cuatro golpes dejaron 520 HP y `worker-900011` volvió a Idle a t=72,25, con el mismo contrato y saldo. Draw drenó. El primer intento, con los recursos conectados al mostrarse la primera escena, agotó la preparación de Home18. La pasada positiva esperó a que la cola de admisión inicial quedara vacía antes de conectar los recursos, con el reloj suspendido. [Recibos y alcance](performance/native-desert-opening-home-flight-checkpoint-20261201.json).
+
+El [guardado después de Stop24 y antes de Home18](raid-flight-pending-home-checkpoint-20261127.md) usa un corte diferente. La sustitución de Draw durante la recarga fría requiere su propia prueba.

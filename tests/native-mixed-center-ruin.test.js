@@ -49,6 +49,84 @@ function mixedState(gated){
  }finally{fixture.close();}
 }
 
+test('a public raid flight checkpoint preserves a Home18 crossing while its gate is opening',async t=>{
+ const initial=mixedState(true),receipts=new Map();
+ initial.workers[0].z=6;
+ initial.dayPlan.at=initial.time+.2;
+ initial.structures[0].hp=initial.structures[0].maxHp;
+ const step=async authority=>{
+  const result=await authority.command({kind:'advance',seconds:.05,nightFastForward:false,steps:1});
+  for(const key of result.residency.missing){const [cx,cz]=key.split(',').map(Number);authority.command({kind:'addChunk',cx,cz});}
+  await authority.present();assert.deepEqual(authority.faults,[]);
+  return JSON.parse(result.snapshot);
+ };
+ const open=state=>state.structures.find(s=>s.id===gateId).gateOpen;
+ const live=await nativeProductionAuthority(initial,{chunkKeys,qualifyFarmFlee:true,qualifyAnimalCrop:true,
+  onCommit(record,receipt){receipts.set(record.kind,receipt);}});
+ let saved,originalEpoch;
+ try{
+  live.command({kind:'setNavigationView',view});
+  await untilProduction(live,()=>receipts.has('farm-arrival'));
+  for(let i=0;i<80;i++){
+   const state=await step(live);
+   if(state.workers[0].nativeRouteAdmission!=='native-home'||!(open(state)>.2&&open(state)<.65)||
+      !live.host.inspect().nativeRouteFrame?.bindings.some(row=>row.nativeAnimalCrop?.purpose==='center'&&row.relativeTime>0))continue;
+   const result=await live.command({kind:'snapshot',nativeAuthorityCheckpoint:true,visualTerrain:true});
+   const disk=prepareWorkerCheckpoint(result,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+   assert(disk.saved,`Home18 and Route26 share the opening leaf at ${state.elapsed}, opening ${open(state)}`);
+   saved=disk.state;
+   originalEpoch=receipts.get('home-route').nativeHomeRouteBinding.reference.worldBoundary.authorityEpoch;
+   break;
+  }
+  assert(saved);
+ }finally{await live.close();}
+ const marker=saved.workerNativeAuthorityCheckpoint.raidFlight;
+ assert.equal(marker.version,3);
+ const [motor]=marker.homeOpening.motors;
+ assert(motor.end>saved.elapsed);
+ const tampered=structuredClone(saved);
+ tampered.workerNativeAuthorityCheckpoint.raidFlight.homeOpening.motors[0].end+=.05;
+ assert.throws(()=>savedNativeAuthorityOptions(serialize(tampered)),/Invalid saved Home gate opening/);
+ const options=savedNativeAuthorityOptions(serialize(saved));
+ let held,release;
+ const ready=new Promise(resolve=>release=resolve);
+ const cold=await nativeProductionAuthority(saved,{...options,onReady(record){
+  if(record.kind==='home-route'&&!held){held=record;return ready;}
+ }});
+ try{
+  assert(cold.authority.verifyNativeBootstrap(options.nativeBootstrap));
+  await untilProduction(cold,()=>held?.packet);
+  const pending=cold.snapshot();
+  assert.equal(open(pending),open(saved));
+  assert.equal(pending.elapsed,saved.elapsed);
+  assert.equal(held.committed,false);
+  const pendingCheckpoint=await cold.command({kind:'snapshot',nativeAuthorityCheckpoint:true,visualTerrain:true});
+  assert.equal(prepareWorkerCheckpoint(pendingCheckpoint,{slotId:saved.slotId,policy:{nativeAuthority:true},savedAt:0}).saved,false);
+  const rows=Array.from(held.resources.gates[0].rows);
+  assert.equal(rows[1],open(saved));
+  assert(Math.abs(rows[2]-motor.end)<1e-9,JSON.stringify({rows,motor,at:saved.elapsed}));
+  assert.equal(rows[3],1);
+  release();
+  await untilProduction(cold,()=>held.committed);
+  await held.packet.presented;
+  let final;
+  for(let i=0;i<1450;i++){
+   final=await step(cold);
+   if(final.elapsed<motor.end)assert(Math.abs(open(final)-(open(saved)+(final.elapsed-saved.elapsed)/.6))<1e-9);
+   if(!final.raid&&final.workers[0].nativeRouteAdmission==='native-idle')break;
+  }
+  const route=cold.records.find(row=>row.kind==='animal-crop-route'&&row.committed);
+  assert(route);
+  assert.notEqual(route.resources.worldBoundary.authorityEpoch,originalEpoch);
+  assert.equal(final.raid,null);
+  assert.equal(final.workers[0].nativeRouteAdmission,'native-idle');
+  assert.deepEqual(final.ledger,saved.ledger);
+  assert.equal(new Set(final.events.filter(row=>row.type==='AnimalLogicalHit').map(row=>row.attackId)).size,4);
+  assert.deepEqual(final.events.filter(row=>row.type==='StructureHit').map(row=>row.structureHit.hp),[580,560,540,520]);
+  t.diagnostic(JSON.stringify({at:saved.elapsed,opening:open(saved),rows,waiting:marker.homeOpening.waiting,end:final.elapsed}));
+ }finally{release();await cold.close();}
+});
+
 test('a center keeps the exact collapsing impact after the animal starts its next strike',{timeout:90000},async()=>{
  const input=mixedState(false);
  const [firstCenter]=input.structures;
