@@ -2330,6 +2330,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Harvest15 a los 22,90 s con edad cero.
   [Cierre de Hosted y corte antes de READY](performance/native-gated-harvest-hosted-startup-liveness-20261201.json).
 
+  Cuando Hosted sobrevive a la pérdida de la autoridad, acredita el corte
+  solo si su cola está vacía y la secuencia y el tiempo del checkpoint
+  nativo coinciden con la última publicación. Edge con NVIDIA Turing
+  retomó Harvest15 dentro de la partida a t23,25, con 1,95 s de acción
+  pendientes y la pausa del jugador conservada. El guardado en disco
+  seguía a t22,90 al producirse el fallo. El primer dibujo de la nueva
+  autoridad presentó la misma pose con edad cero. Tras reanudar, hubo
+  una recolección, un abono de 14 y drenaje de ambos consumidores.
+  Con una publicación posterior al mismo tiempo, se mostró la salida
+  hacia el guardado. Sigue abierta la recuperación si falta un checkpoint
+  exacto o queda trabajo en curso.
+  [Relevo desde el checkpoint en memoria](performance/native-gated-harvest-authority-exact-replacement-20261201.json).
+
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
   cuerpos y el portón en el paquete 121, con reloj limitado a t13,95. Hosted
