@@ -8,6 +8,7 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
+import {createNativeRouteControl} from '../src/rendering/native-route-control.js';
 import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
 import {nativeRaidFlightCheckpointActors} from '../src/simulation/native-raid-flight-checkpoint.js';
 
@@ -155,13 +156,21 @@ test('the paid Canyon worker flees from an acquired Home while the first-night w
  }finally{releaseCold?.();await cold.close();}
 });
 
-for(const [kind,scenario] of [[26,{seed:712,culture:'mapungubwe'}],[27,{seed:714,culture:'saheliana'}]])
-test(`terminal Canyon Draw loss preserves Home18 and ${kind===26?'the acquired approach':'the acquired Strike27'} from the live raid`,{timeout:90000},async()=>{
- const {state,chunkKeys,navigationView}=await canyonOpening(`canyon-terminal-flight-${kind}`,scenario);
+for(const [kind,scenario,crop] of [[26,{seed:712,culture:'mapungubwe'}],[27,{seed:714,culture:'saheliana'}],
+ [27,{seed:712,culture:'mapungubwe'},true]])
+test(`terminal Canyon Draw loss preserves Home18 and ${kind===26?'the acquired approach':crop?'the crop Strike27':'the center Strike27'} from the live raid`,{timeout:90000},async()=>{
+ const {state,center,chunkKeys,navigationView}=await canyonOpening(`canyon-terminal-flight-${kind}${crop?'-crop':''}`,scenario);
  const original=await nativeProductionAuthority(state,{chunkKeys,navigationView,nativeWorkerLifecycle:true});
  const ports=new MessageChannel(),fields=['nativeHome','nativeAnimalCrop'];
- let replacement,disk;
+ let replacement,disk,baseline;
+ ports.port2.addEventListener('message',({data})=>{if(data.type==='IntentBaseline')baseline=data;});
  try{
+  const plots=[];
+  if(crop)for(const [x,z] of [[-4,10],[6,4]]){
+   const purchase=await original.command({kind:'plant',id:`paid-terminal-flight-${x}`,species:'platano',x:center.x+x,z:center.z+z});
+   assert.equal(purchase.value,true,purchase.rejection);
+   plots.push(purchase.events.find(event=>event.type==='CropPlaced').targetId);
+  }
   await original.command({kind:'pause',reason:'hiring'});
   const hire=await original.command({kind:'hire',id:'paid-canyon-terminal-flight',selection:{olderFemale:1}});
   assert(hire.events.some(event=>event.type==='HiringConfirmed'));
@@ -173,17 +182,20 @@ test(`terminal Canyon Draw loss preserves Home18 and ${kind===26?'the acquired a
    bindings=[frame?.bindings.find(row=>row.nativeHome&&row.semantic==='relative'),
     frame?.bindings.find(row=>row.nativeAnimalCrop?.kind===kind&&row.semantic==='relative')];
    if(bindings.every(row=>row?.relativeTime>0))break;
-   const step=await original.command({kind:'advance',seconds:current.raid||current.elapsed<1?.05:1,steps:1,nightFastForward:true});
+   const steps=crop?(current.time<289?16:current.time<300?4:2):1;
+   const seconds=crop||current.raid||current.elapsed<1?.05:1;
+   const step=await original.command({kind:'advance',seconds,steps,nightFastForward:true});
    current=JSON.parse(step.snapshot);
    spawn??=step.events.find(event=>event.type==='RaidSpawned');
    for(const key of step.residency?.missing??[])await original.command({kind:'addChunk',key});
   }
   assert(bindings.every(row=>row?.relativeTime>0),'the original Draw must present both moving bodies');
   assert.equal(bindings[0].nativeHome.sourceRequest.raidSpawnSequence,Number(spawn.id.split('-').at(-1)));
-  assert.equal(bindings[1].nativeAnimalCrop.purpose,'center');
+  assert.equal(bindings[1].nativeAnimalCrop.purpose,crop?undefined:'center');
   const before=original.snapshot(),at=before.elapsed,attack=before.raid.animals[0];
   if(kind===27){
    assert.equal(attack.status,'attacking');
+   assert.equal(attack.targetId,crop?plots[0]:center.id);
    const checkpoint=await original.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
    disk=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
    assert(disk.saved);
@@ -200,6 +212,18 @@ test(`terminal Canyon Draw loss preserves Home18 and ${kind===26?'the acquired a
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
   const {recoveredWorkerRoute:recovered}=await original.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,receipt,route);
   assert.deepEqual(recovered.worldBoundary,frame.worldBoundary);
+  if(crop){
+   const control=createNativeRouteControl({authorityEpoch:baseline.authorityEpoch,initialSequence:baseline.sequence,
+    initialTime:baseline.effectiveTime,routes:baseline.routes});
+   control.acceptClock(baseline.clock,{baseline:true});
+   const [home,strike]=baseline.recoveredWorkerRoute.members.map(member=>member.proof);
+   const {homeFlightSourceSequence,...unproven}=home.reference.sourceRequest;
+   assert(Number.isSafeInteger(homeFlightSourceSequence));
+   const options={cohortSize:2,movingCount:1,sharedCut:true};
+   for(const strikeHome of [null,{...home,reference:{...home.reference,sourceRequest:unproven}},
+    {...home,reference:{...home.reference,bodyId:strike.reference.bodyId}}])
+    assert.throws(()=>control.prepareRecoveredWorkerRoute(27,strike,baseline.worldBoundary,{...options,strikeHome}),/Recovered strike conflicts/);
+  }
   const ages=recovered.members.map(({execution,resources},i)=>{
    assert.equal(execution.executedThrough,at);
    if(i===1&&kind===27)assert.deepEqual(resources.worldBoundary,recovered.worldBoundary);
@@ -244,7 +268,10 @@ test(`terminal Canyon Draw loss preserves Home18 and ${kind===26?'the acquired a
    }
    assert.deepEqual(hits.map(event=>event.attackId),[attack.attackId]);
    assert.equal(impactState.workers[0].nativeRouteAdmission,'native-home');
-   assert.equal(impactState.structures[0].hp,before.structures[0].hp-20);
+   if(crop){
+    assert.equal(impactState.structures[0].hp,before.structures[0].hp);
+    assert.deepEqual(impactState.plants.filter(plant=>plant.alive).map(plant=>plant.id),plots.slice(1));
+   }else assert.equal(impactState.structures[0].hp,before.structures[0].hp-20);
    const following=await original.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
    assert(!following.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===attack.attackId));
   }else assert.notEqual(after.raid.animals[0].motionPhase,attack.motionPhase);
@@ -257,7 +284,7 @@ test(`terminal Canyon Draw loss preserves Home18 and ${kind===26?'the acquired a
   await replacement?.host.dispose();
   ports.port1.close();ports.port2.close();
  }
- if(disk){await verifyColdStrikeRetreat(disk.state);await verifySharedRetreatRecovery(disk.state);}
+ if(disk&&!crop){await verifyColdStrikeRetreat(disk.state);await verifySharedRetreatRecovery(disk.state);}
 });
 
 async function verifyColdStrikeRetreat(saved){

@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "integrationBase": "9e481b24c8a9a1fe35273f1c5a8ff957f1abb857",
+  "scenario": {
+    "biome": "gran-canon",
+    "seed": "712",
+    "checkpointAt": 370.4999999999774,
+    "checkpointSha256": "a527f21842517d60e15ccd45c96d6b814c8c7d5fd87ae0b2c6dbbec44ebad6ad",
+    "startup": "public IndexedDB checkpoint via Continue menu",
+    "loss": "QA GPUDevice.destroy during shared Home18 and crop Strike27"
+  },
+  "baseline": {
+    "trace": {
+      "file": "native-canyon-moving-home-crop-loss-v4-20261201-extended.json",
+      "sha256": "25c9c537d0a838042fc20203450934a7b1f495047be5ddebcbb9722cdc4c4d9c"
+    },
+    "failure": "Native intent control closed: consumer-retired",
+    "controlRejectionInDeterministicReproduction": "Recovered strike conflicts with the fresh control baseline",
+    "oldConsumerRetired": true,
+    "reachedReplacementSubmit": false
+  },
+  "candidate": {
+    "trace": {
+      "file": "native-canyon-moving-home-crop-loss-v6-20261201-extended.json",
+      "sha256": "46851975a67e011e1f27851247e800bc33dd513de22d9c7b8b1a23346fb33156"
+    },
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 96.80500000715256
+      }
+    },
+    "oldFrame": 40,
+    "retired": {
+      "holdId": 44,
+      "publicationFloor": 202,
+      "terminal": true,
+      "callbacksSettled": true,
+      "drained": true
+    },
+    "journal": {
+      "base": 196,
+      "through": 202
+    },
+    "replacement": {
+      "sequence": 1,
+      "authorityEpoch": "ebcc0226-fcfc-4897-8f96-b93aa15e4ac1/1",
+      "nativeSession": 1,
+      "ticket": 8,
+      "clock": 376.3018161888759,
+      "assignments": [
+        {
+          "kind": 18,
+          "actorId": 8,
+          "bodyId": 1,
+          "assignment": 6,
+          "relativeTime": 5.599999904632568,
+          "executedThrough": 376.3018161888759
+        },
+        {
+          "kind": 27,
+          "actorId": 15,
+          "bodyId": 2,
+          "assignment": 8,
+          "relativeTime": 0.44999998807907104,
+          "executedThrough": 376.3018161888759
+        }
+      ],
+      "firstSubmitMsAfterLoss": 17387.905029296875,
+      "activationRequestedMsAfterLoss": 17419.349853515625,
+      "firstObservedStateAfterActivation": 376.35181618887583
+    },
+    "hits": [
+      {
+        "attackId": "attack-24",
+        "targetId": "plant-3",
+        "simulationTime": 380.40181618887215
+      },
+      {
+        "attackId": "attack-29",
+        "targetId": "structure-2",
+        "simulationTime": 398.45181618885573
+      }
+    ],
+    "destroyed": [
+      "plant-3"
+    ],
+    "centerHp": 580,
+    "remainingCrops": [
+      "plant-5"
+    ],
+    "workerAtHome": true,
+    "ledgerUnchanged": true,
+    "absence": {
+      "sequence": 184,
+      "bindings": 0
+    },
+    "drained": true
+  },
+  "scope": "One explicit terminal device loss in Gran Cañón. Picking and normal presentation cadence were not measured in this run."
+}

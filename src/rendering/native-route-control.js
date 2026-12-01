@@ -1646,15 +1646,19 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       }
       if(kind===27){
         const home=strikeHome?.reference,peer=home&&actors.get(home.actorId),peerRecord=peer?.current;
+        const request=home?.sourceRequest;
+        const restoredFlight=!!ref.restore&&ref.restore.requestedAt===request?.requestedAt;
+        const movingHomeCrop=!ref.purpose&&(restoredFlight||!!request?.homeFlightSourceSequence&&
+          request.requestSequence<ref.requestSequence&&strikeHome.assignmentSequence<ref.routeAssignment);
         const peerCurrent=()=>recoveredCropWave?sharedCut&&cropCohortBodies.get(ref.actorId)===ref.bodyId&&!actors.has(ref.actorId):
           !home?actors.size===0&&active.size===0:
           sharedCut&&cohortSize===2&&movingCount===1&&actors.size===1&&active.size===1&&
           !!peerRecord&&actors.get(home.actorId)===peer&&peer.current===peerRecord&&active.get(home.actorId)===peerRecord&&
           peer.latestSequence===strikeHome.assignmentSequence&&matches(peerRecord,{actorId:home.actorId,
             assignmentSequence:strikeHome.assignmentSequence,routeHandle:home.expectedRouteHandle})&&
-          !!home.sourceRequest?.raidSpawnSequence&&nativeRecoveryCovers(boundary,home.worldBoundary)&&
-          home.actorId!==ref.actorId&&home.bodyId!==ref.bodyId&&ref.purpose==='center'&&
-          (!ref.restore||ref.restore.requestedAt===home.sourceRequest.requestedAt);
+          !!request?.raidSpawnSequence&&nativeRecoveryCovers(boundary,home.worldBoundary)&&
+          home.actorId!==ref.actorId&&home.bodyId!==ref.bodyId&&(ref.purpose==='center'||movingHomeCrop)&&
+          (!ref.restore||restoredFlight);
         const current=()=>!closed&&!!clock&&peerCurrent()&&
           (recoveredCropWave?proof.assignmentSequence<=sequence:proof.assignmentSequence===sequence)&&
           clock.intentSequence===sequence&&clock.nativeSession===boundary.nativeSession&&
@@ -1675,9 +1679,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           actor.state=2;actor.latestSequence=proof.assignmentSequence;actor.targetId=ref.targetId;
           actor.cropRequest=copyPendingAnimalCrop({...ref,authorityEpoch,nativeSession:boundary.nativeSession});
           if(home){
-            const {requestSequence,raidSpawnSequence}=home.sourceRequest;
             actor.raidFlightBirth=Object.freeze({workerActor:home.actorId,workerBody:home.bodyId,
-              sourceSequence:requestSequence,raidSpawnSequence});
+              sourceSequence:request.requestSequence,raidSpawnSequence:request.raidSpawnSequence,
+              ...(movingHomeCrop&&restoredFlight?{restored:true}:{})});
           }
           actor.current=record;active.set(ref.actorId,record);
         };

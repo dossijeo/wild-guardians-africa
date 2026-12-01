@@ -2198,6 +2198,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
 - [ ] **A6-07 — Pérdida de canal y recuperación.** Desconexión silenciosa,
   retrasos, sustitución de Workers y recuperación gráfica sin permisos inseguros
   ni resurrección de generaciones.
+  En Gran Cañón 712, la pérdida de Draw durante el golpe al cultivo conserva
+  Home18 y Strike27 en la misma época. El sustituto de NVIDIA presentó ambos
+  cuerpos en su primer cuadro a t376,3018, con edades heredadas de 5,60 y
+  0,45 s. La partida confirmó un golpe a `plant-3`, otro al centro y la
+  ausencia final en el cuadro 184. El centro quedó a 580 HP y Draw drenó.
+  El control determinista rechaza un Home ajeno o sin el origen de la huida.
+  [Recibo y alcance](performance/native-canyon-moving-home-crop-terminal-20261201.json).
   Tres trabajadores contratados en Sabana recuperan sus ciclos Idle21 en el
   primer cuadro del sustituto. NVIDIA confirmó los tres relojes, el picking
   previo a la reanudación, el saldo y el drenaje. El control de CPU exige además
