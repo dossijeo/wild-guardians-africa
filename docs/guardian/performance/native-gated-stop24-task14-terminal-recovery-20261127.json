@@ -233,5 +233,47 @@
       "two-gate-ready-regression.tap": "3dc0dd5c531b73463113c9a6a63dd4b7e09d5a1c39d5ced0a31283cf38265866"
     }
   },
-  "limits": "With one gate, hardware held the Task14 request before READY and then reacquired Task14. With two, the fixture was already blocked before READY and resumed with the same stopped actor. Deterministic Host tests cover held READY with two gates, missing motor on the final fence, and partial-opening and settled gates."
+  "hardwareReadinessRecheck": {
+    "productRevision": "a1477e696d3972881c4a964afcd6c5ff7dc5d487",
+    "device": {"vendor": "nvidia", "architecture": "turing"},
+    "scope": "Continue loaded the two-gate Farm23 save with a 2.1-second millet maturity delay. The test held the prepared Task14 before returning READY to authority and explicitly destroyed the Draw device. This receipt proves replacement and Task14 reacquisition. The later harvest could not admit Carry16 and no successful exit drain was observed in this run.",
+    "loss": {
+      "priorFrame": 48,
+      "stopTime": 13.74999999999992,
+      "stopTicket": 4,
+      "gateOpenings": [{"id": 1000000, "opening": 1}, {"id": 1000001, "opening": 0.15580516027768593}],
+      "stoppedUniform": 0.15580515563488007,
+      "cancelledTask": {"request": 3, "ticket": 5, "body": 1, "gates": [1000000]}
+    },
+    "replacement": {
+      "hold": 61,
+      "firstFrame": 1,
+      "clock": 15.099999999999891,
+      "stopTicket": 4,
+      "sameBodyAndProjection": true,
+      "sameStoppedGateUniform": true,
+      "picked": "worker-900011",
+      "activatedPublication": 205,
+      "task": {"ticket": 7, "firstFrame": 5, "clock": 15.249999999999888, "age": 0, "body": 1}
+    },
+    "carryBlocker": {
+      "hardwareObservedThrough": 85.30000000000162,
+      "deterministicReproductionWithoutDeviceLossAt": 20.949999999999804,
+      "action": "harvest",
+      "start": {"x": -10.600000381469727, "z": 5.300000190734863},
+      "authoredDeliveryPoint": {"x": -14.233679632493326, "z": 4.8916696066412415},
+      "nativeStageResult": -6,
+      "plannerEndConnectorReason": 2,
+      "obstructingGate": 1000001,
+      "endpointCollisionMask": 8,
+      "deliveredCrates": 0
+    },
+    "evidence": {
+      "native-desert-stop24-two-gates-ready-reacquired-20261201-extended.json": "3209858318749d0e2e9711f2a7c24f91dce6904635879cc9ced6d332cdbc5c5d",
+      "desert-stop24-two-ready-nvidia.mjs": "6c2ffbb475a954a12a002e67135248efc6be8f5e38da294368a190fde65ac7b0",
+      "gates-2-settled-future-ready.save.json": "33ffed25ec1b4872292d91fdf36c600ac3fb43999d2f58cc0910e81c375ecd69",
+      "harvest-consequence-geometry.log": "839c4e7ba85b67e3ef883624446de635bde0a27b87e97719f6f533a0961e36ad"
+    }
+  },
+  "limits": "The first two hardware captures covered one gate with a held request and two gates with Task14 blocked before READY. The later two-gate fixture reached graphical readiness, replaced Draw and reacquired Task14. It remains blocked at the subsequent Carry16 admission. Deterministic Host tests cover held READY with two gates, a missing motor on the final fence, and partial-opening and settled gates."
 }
