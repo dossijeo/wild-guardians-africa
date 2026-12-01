@@ -1,0 +1,228 @@
+{
+  "sourceRevision": "b46fa95cbcb54a6a9ba11df9be1e0d63e51d1807",
+  "profile": {
+    "presentationBackend": "webgpu-worker",
+    "nativeWorkerLifecycle": true,
+    "remoteDraw": true,
+    "compactHud": true,
+    "engine": "canonical standalone WASM",
+    "clock": "ordinary Hosted Worker",
+    "seedControl": "712 selected by the harness for the fresh menu bootstrap"
+  },
+  "scope": "One application authority and the original physical Draw from the selector to defeat. Center placement and hiring use the UI; the two crop purchases and enclosure use ordinary Hosted commands from the harness.",
+  "checkoutHadUnrelatedLocalChanges": true,
+  "localRenderingFileSha256": {
+    "src/rendering/scene.js": "1cfefd4f86dee90af82300fe6762a29408d798dbb852605f5b30a45493c198da",
+    "src/rendering/character-preload.js": "b1637fb2ed5d0cf0aa12a1ab5eac5923319a0096413071d28376992314be2835",
+    "src/rendering/destruction-native.js": "363ffd6447b051739da75d65a6a2be1431094f0df588361158de83023ceab7b4"
+  },
+  "physical": {
+    "artifact": "native-desert-menu-712-enclosed-campaign-configured-profile-20261201-v2-extended.json",
+    "sha256": "6f5985930dad86ead17fb0a7fca0f8c328a1bba0c71512ad9f14244208e6a84b",
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing"
+    },
+    "bootstrap": {
+      "biome": "desierto",
+      "seed": "712",
+      "fresh": true,
+      "worker": true,
+      "native": true,
+      "remote": "true"
+    },
+    "hudOnly": true,
+    "center": {
+      "ticket": 1,
+      "draw": 53
+    },
+    "gate": {
+      "id": "structure-7",
+      "nativeIds": 15,
+      "opening": 0,
+      "openingDegrees": 89,
+      "ticket": 4,
+      "draw": 68
+    },
+    "counts": {
+      "HiringConfirmed": 5,
+      "AnimalLogicalHit": 14,
+      "StructureRuined": 1,
+      "GameOver": 1
+    },
+    "deliveries": [
+      {
+        "targetId": "crate-46",
+        "workerId": "worker-41",
+        "simulationTime": 1336.4499999993834
+      },
+      {
+        "targetId": "crate-47",
+        "workerId": "worker-41",
+        "simulationTime": 1363.4999999993588
+      }
+    ],
+    "nights": [
+      {
+        "day": 1,
+        "endedAt": 427.5418161888292,
+        "centerHp": 560,
+        "absenceDraw": 2468,
+        "absenceClock": 428.935866481798
+      },
+      {
+        "day": 2,
+        "endedAt": 1071.1865619668415,
+        "centerHp": 485,
+        "absenceDraw": 4579,
+        "absenceClock": 1071.5287616738729
+      },
+      {
+        "day": 3,
+        "endedAt": 1694.6483308335125,
+        "centerHp": 345,
+        "absenceDraw": 7058,
+        "absenceClock": 1694.9646296616374
+      },
+      {
+        "day": 4,
+        "endedAt": 2186.0324758151173,
+        "centerHp": 185,
+        "absenceDraw": 9589,
+        "absenceClock": 2186.6805507662893
+      },
+      {
+        "day": 5,
+        "endedAt": 2776.635705586816,
+        "centerHp": 0,
+        "absenceDraw": 12301,
+        "absenceClock": 2776.635705586816
+      }
+    ],
+    "ruin": {
+      "ticket": 272,
+      "draw": 12283,
+      "elapsed": 2771.105705586796,
+      "retreatBody": 10
+    },
+    "terminal": {
+      "result": "defeat",
+      "elapsed": 2776.635705586816,
+      "worker": "worker-51",
+      "balance": {
+        "n": "712",
+        "d": "1"
+      },
+      "intactDefenses": 13,
+      "liveCrops": [],
+      "draw": 12302
+    },
+    "finalDrainDraw": 12309,
+    "httpErrors": [],
+    "consoleErrors": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5247/favicon.ico"
+      },
+      {
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "url": "http://127.0.0.1:5247/favicon.ico"
+      }
+    ],
+    "preparationWarnings": [
+      {
+        "at": 1796138076727.105,
+        "message": "Native publication wait cancelled"
+      },
+      {
+        "at": 1796138478190.45,
+        "message": "Native publication wait cancelled"
+      },
+      {
+        "at": 1796138728156.465,
+        "message": "Prepared world frame unavailable"
+      }
+    ],
+    "motionStarts": {
+      "total": 33,
+      "allAgeZero": true,
+      "actors": [
+        {
+          "actor": 28,
+          "bodyId": 2,
+          "starts": 5,
+          "firstDraw": 2167
+        },
+        {
+          "actor": 40,
+          "bodyId": 4,
+          "starts": 7,
+          "firstDraw": 4415
+        },
+        {
+          "actor": 48,
+          "bodyId": 6,
+          "starts": 9,
+          "firstDraw": 6863
+        },
+        {
+          "actor": 50,
+          "bodyId": 8,
+          "starts": 9,
+          "firstDraw": 9400
+        },
+        {
+          "actor": 52,
+          "bodyId": 10,
+          "starts": 3,
+          "firstDraw": 12136
+        }
+      ]
+    },
+    "recoveryActivations": 0
+  },
+  "comparedWithDeterministicReplay": {
+    "scope": "The five ordered species, center damage and crop destruction events agree. The authority times and economy differ between the live and fixed-clock schedules.",
+    "pairedReplay": "native-desert-enclosure-determinism-20261201.json",
+    "structureHitHp": [
+      [
+        580,
+        560
+      ],
+      [
+        535,
+        510,
+        485
+      ],
+      [
+        450,
+        415,
+        380,
+        345
+      ],
+      [
+        305,
+        265,
+        225,
+        185
+      ],
+      [
+        125
+      ]
+    ],
+    "cropDestructions": [
+      [],
+      [],
+      [],
+      [],
+      []
+    ]
+  },
+  "evidence": {
+    "harness": "f2c8ab43f49e93452b5da250ec5137e92c84c6be4c75bc8012fd25e7831ebaca",
+    "validator": "3b7235c82815e0810bb1b131317c9ee9170b4aae0b5b1d4676927933557d2a20",
+    "rawLog": "c937302b8383121233172c38950d7b43a09f2746f05d923ebc7edc1a3c625715",
+    "semanticComparison": "a5f156453ada2050400e9b235a18b8b9bb4c232b6c8a93349bab85bf4eb77511"
+  },
+  "remaining": "The native profile is explicitly configured. This run does not measure cadence, visual parity, the gated mixed-flight clock schedule or the long integrated campaign."
+}
