@@ -286,6 +286,15 @@ test('the enclosure closes for the first raid and reopens on the next paid shift
     assert.equal(gate(continued).gateOpen,gate(state).gateOpen);
    }
    assert.equal(gate(state).gateOpen,0);
+   const [restoredMotor]=cold.records.filter(record=>record.kind==='gate-motion'&&record.committed);
+   const {gateMotionSubmission:submitted}=await restoredMotor.packet.presented;
+   const recovered=cold.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true});
+   assert.deepEqual(recovered.terrainCheckpoint.nativeWorldBoundary,submitted.worldBoundary);
+   assert.equal(submitted.elapsed,saved.state.elapsed);
+   assert(recovered.terrainCheckpoint.chunks.length>0);
+   const {gateMotionSubmission:liveSubmitted}=await f.records.find(record=>record.kind==='gate-motion').packet.presented;
+   const uninterrupted=f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true});
+   assert.deepEqual(uninterrupted.terrainCheckpoint.nativeWorldBoundary,liveSubmitted.worldBoundary);
   }finally{await cold.close();}
 
   for(let i=0;i<1000&&!events.some(event=>event.type==='RaidEnded');i++){

@@ -30,6 +30,9 @@ test('causal gate motors require prepared resources and use the existing quiesce
    return {preparedWorldBoundary:resources.worldBoundary,valid:()=>true,commit(value){assert.equal(f.bridge.nativeGateMechanismPose(f.gates[0].id).opening,1);assert.equal(value.resources.phase,'committed');assert.deepEqual(value.worldBoundary,resources.worldBoundary);committed++;return true;},abort(){aborted++;}};
   }});
   assert.equal(result.status,'committed');assert.equal(committed,1);assert.equal(aborted,1);assert.deepEqual(result.worldBoundary,prepared.worldBoundary);assert.equal(c.requests[0].type,'IntentMutationQuiesce');assert.deepEqual(f.bridge.nativeIntentControlBaseline().worldBoundary,result.worldBoundary);
+  const projection=f.session.core.captureNativeWorldResources(result.worldBoundary);
+  assert.deepEqual(projection,{version:1,nativeSession:result.worldBoundary.nativeSession,ticket:result.worldBoundary.ticket,
+   effectiveTime:result.worldBoundary.effectiveTime,kind:12,chunks:[],removed:[]});
   assert.equal(f.w.nav_gate_prepare_motion(1),-7,'the old immediate path cannot bypass a causal resource boundary');
   assert.equal(f.w.nav_gate_prepare_object_motion(1),-7);
   assert.equal(f.w.nav_gate_reconcile(1),-7);

@@ -164,7 +164,10 @@ EMSCRIPTEN_KEEPALIVE int nav_gate_motion_commit_causal(double session,double tic
   if(!integer(session)||!integer(ticket)||!p.pending||!p.causal||session!=double(p.session)||ticket!=double(p.ticket))return -1;
   if(!gateMotionProposalCurrent(s)||!s.causalClock||s.clockThrough!=s.effectiveTime||s.clockIntentSequence!=s.intentSequence){cancelGateMotionProposal(s);return -2;}
   if(!integer(sequence,true)||sequence!=double(p.intents)||!std::isfinite(time)||time!=p.at||!integer(clockSequence)||clockSequence!=double(p.clockSequence)){cancelGateMotionProposal(s);return -3;}
-  publishGateMotion(s,s.gateMotionProposal.gates);cancelGateMotionProposal(s);return 1;
+  publishGateMotion(s,s.gateMotionProposal.gates);
+  cancelGateMotionProposal(s);
+  spatialRecordMotionResourceBoundary(session,ticket,time,12);
+  return 1;
 }
 EMSCRIPTEN_KEEPALIVE int nav_gate_body_sweep_certified(double id){
   auto& s=state();return integer(id)&&s.gates.count(uint64_t(id))&&s.gates.at(uint64_t(id)).bodySweepCertified?1:0;
