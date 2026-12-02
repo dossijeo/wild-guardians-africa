@@ -2523,6 +2523,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   distingue dos esperas: en el control, el candidato se recibe después de
   liberar la retención; tras Continuar, ya recibido, espera a que se libere
   para adoptarse. El ACK de esa segunda pasada llega a Hosted en 1,67 ms.
+  El [candidato de rig inicial](performance/native-unattended-gate-initial-rig-candidate-20261202.json)
+  incluyó Walking y Running en ambas pasadas, pero acortó la retención solo
+  en el control y no evitó la presión del diario. Se retiró el cambio.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

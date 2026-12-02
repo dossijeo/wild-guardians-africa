@@ -503,3 +503,21 @@ a que se adopte la publicación y termine su preparación. El siguiente
 bloqueo es reducir la espera de preparación de Route26 o acotar la ventana
 de retención, sin perder la frontera de adopción ni la reserva del diario.
 No se mide cadencia ni se cierran IDs.
+
+### Candidato de rig inicial retirado
+
+El [contraste en NVIDIA Turing](performance/native-unattended-gate-initial-rig-candidate-20261202.json)
+confirmó que `a45bd3e51` incluyó Walking y Running en el ticket inicial
+del mismo facóquero tanto en el control como tras Continuar. El primer
+dibujo de Route26 usó el reloj adquirido y Draw drenó en ambas pasadas.
+Frente a la referencia anterior, la retención bajó de 5,33 a 4,76 s en el
+control y subió de 4,89 a 5,44 s tras Continuar. La presión del candidato
+apareció con 127 entradas del diario en ambos casos. Con una sola pasada
+por modo y revisión no se atribuye el cambio de duración al rig.
+
+Se revirtió el candidato en `f019af1e8`: no queda ningún cambio de
+producción de este ensayo. El siguiente contraste debe identificar qué
+trabajo del actor puede completarse antes de retener las publicaciones y
+qué trabajo exige una frontera estable. Debe conservar la revalidación, el
+ACK tras adopción y la reserva del diario. No se mide cadencia ni se
+cierran IDs.
