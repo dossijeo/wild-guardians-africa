@@ -807,6 +807,42 @@ for(const settled of [false,true])test(`Draw loss after the submitted night clos
  }finally{await world.close();replacement?.client.dispose();await replacement?.host.dispose();}
 });
 
+test('holding the first Strike27 READY can move its acquired clock without a reload',{timeout:90000},async()=>{
+ const checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
+ checkpoint.time=321.5;
+ checkpoint.nightPlan.at=346.25;
+ const step={kind:'advance',seconds:.05,steps:1,nightFastForward:false};
+ async function strike(extraSteps){
+  let ready,release;
+  const world=await open(serialize(checkpoint),{onReady(record){
+   if(record.kind==='animal-crop-strike'&&!ready){
+    ready=record;return new Promise(resolve=>{release=resolve;});
+   }
+  }});
+  try{
+   for(let i=0;i<1500&&!ready;i++)await advanceDrawing(world,step);
+   assert(ready,'first strike must reach the controlled READY');
+   const prepared=ready.resources.worldBoundary.effectiveTime;
+   const before=world.snapshot().elapsed;
+   for(let i=0;i<extraSteps;i++){
+    const result=await advanceDrawing(world,step);
+    assert.equal(ready.committed,false);
+    assert(!result.events.some(event=>event.type==='AnimalLogicalHit'));
+   }
+   const releasedAt=world.snapshot().elapsed;
+   release();
+   await untilProduction(world,()=>ready.committed);
+   assert.deepEqual(world.faults,[]);
+   return {prepared,before,releasedAt,acquired:ready.acquiredReference.worldBoundary.effectiveTime};
+  }finally{release?.();await world.close();}
+ }
+ const control=await strike(0),held=await strike(20);
+ assert.equal(control.prepared,held.prepared);
+ assert.equal(control.before,held.before);
+ assert(Math.abs(held.releasedAt-control.releasedAt-1)<1e-8);
+ assert(Math.abs(held.acquired-control.acquired-1)<1e-8,JSON.stringify({control,held}));
+});
+
 test('a public Desert night checkpoint and terminal Draw loss continue the closing motor acquired before RaidSpawned',{timeout:90000},async()=>{
  const checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
  checkpoint.time=321.5;
