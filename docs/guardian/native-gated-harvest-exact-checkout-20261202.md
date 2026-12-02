@@ -454,3 +454,13 @@ la reserva del diario. Conserva el orden de cortocircuito y no vuelve a
 llamar al predicado. El comparador filtra por sesión y conserva la última
 observación al inicio de cada ventana junto con los cambios posteriores;
 no interpreta ese muestreo como un intervalo continuo de bloqueo.
+
+El [control con presión instrumentada](performance/native-unattended-gate-route-pressure-control-20261202.json)
+pasó en Edge/NVIDIA Turing sobre `2e4e3e02e`. En la preparación de Route26
+la guarda devolvió `candidate-pressure` con el checkpoint 1756 pendiente:
+127 entradas del diario frente a su umbral de 128. El diario todavía no
+estaba saturado; la cola tenía 90 publicaciones frente a su umbral de 128
+y los bytes retenidos estaban por debajo de sus umbrales. Es la reserva de
+una entrada del candidato, no el límite de la cola. Draw presentó al reloj
+adquirido y drenó. Falta el recibo tras Continuar y correlacionar ese candidato
+con su ACK de adopción; no se modifica la reserva ni se califica cadencia.

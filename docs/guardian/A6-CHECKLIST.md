@@ -2514,7 +2514,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   El [par instrumentado en Hosted](performance/native-unattended-gate-route-guards-pair-20261202.json)
   observa la guarda de presentación en el mayor hueco de ambas pasadas.
   Hosted recibió el resultado anterior en menos de 3 ms y capturó 15 pasos
-  en cada hueco. Falta identificar qué condición del canal activó la guarda.
+  en cada hueco. El [control con presión instrumentada](performance/native-unattended-gate-route-pressure-control-20261202.json)
+  identifica presión de un checkpoint candidato: 127 entradas de diario
+  frente a un umbral de 128, con 90 publicaciones en cola y sin saturación
+  del diario. Falta el contraste tras Continuar y la causa del ACK pendiente.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
