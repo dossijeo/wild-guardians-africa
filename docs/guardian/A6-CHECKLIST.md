@@ -2526,6 +2526,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   El [candidato de rig inicial](performance/native-unattended-gate-initial-rig-candidate-20261202.json)
   incluyó Walking y Running en ambas pasadas, pero acortó la retención solo
   en el control y no evitó la presión del diario. Se retiró el cambio.
+  [Esperar el rig ordinario antes de retener](performance/native-unattended-gate-prehold-rig-pair-20261202.json)
+  acortó la retención en las dos pasadas NVIDIA: 5,33 → 2,35 s en el control
+  y 4,89 → 2,09 s tras Continuar. La presión de 127 entradas persistió en
+  el control. La espera total hasta READY aumentó en ambos modos; queda
+  separar la compilación y captura del paquete y validar la incursión completa.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

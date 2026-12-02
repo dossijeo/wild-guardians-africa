@@ -521,3 +521,40 @@ trabajo del actor puede completarse antes de retener las publicaciones y
 qué trabajo exige una frontera estable. Debe conservar la revalidación, el
 ACK tras adopción y la reserva del diario. No se mide cadencia ni se
 cierran IDs.
+
+### Rig ordinario listo antes de retener Route26
+
+`54bc95078` deja que el roster termine de admitir el rig, Walking y Running
+por el camino ordinario mientras el pump sigue adoptando publicaciones. La
+espera solo aplica al primer Route26 del centro en la incursión introductoria
+de Desierto si su fuente visible coincide. La cancelación libera la prioridad
+sin cancelar el rig ordinario. Antes del hold se comprueba de nuevo el mismo
+actor y la fuente; soporte, variante de movimiento, captura y READY/GO
+conservan su frontera. No se mueve el ACK ni se cambia el diario.
+
+Consulta de implementación: Three.js 0.180.0,
+`src/renderers/common/Renderer.js:844–964`, restaura el contexto de render
+antes de esperar las promesas de compilación del backend. Se conservan la cola
+de admisión del producto y la validación de tickets; se desplaza la espera del
+rig ordinario, no la compilación de exactitud del paquete de Route26.
+
+El [recibo comparativo](performance/native-unattended-gate-prehold-rig-pair-20261202.json)
+usa el mismo fixture, NVIDIA Turing y WASM, y pasos de 50 ms cada 100 ms desde
+Hosted (`QA_GATE_FIRST_ROUTE=1`, `QA_ROUTE_HOSTED_PACING=1`). En cuatro pasadas
+(una por modo y revisión) se conservan actor, cuerpo, pose y blanco. En cada
+pasada el primer Draw coincide con el reloj adquirido, y la época drena. Tras
+la pérdida del avance, no se adoptó un checkpoint de ese avance incompleto;
+Continuar cargó el guardado en una época nueva.
+
+| Modo | Hold de referencia → candidato | Preparación hasta READY | Presión en candidato |
+|---|---:|---:|---|
+| Control | 5,33 → 2,35 s | 4,98 → 5,52 s | 127 entradas: el checkpoint 1821 ya estaba recibido al retener; el recibo no alcanza su ACK |
+| Continuar | 4,89 → 2,09 s | 4,41 → 5,01 s | No observada: 1821 se adoptó y su ACK llegó a Hosted antes del hold |
+
+El checkpoint 1756 sí se adoptó y confirmó antes de retener en ambas
+pasadas candidatas. `8f7d63f0e` comprueba el orden de los hitos observados
+de checkpoints incluso sin presión; la selección dirigida pasó 181 pruebas.
+La reducción es de la ventana retenida, no de la admisión total ni una prueba
+de paridad temporal o 60 FPS. Quedan la presión del control, la atribución
+del coste restante del paquete y el recorrido de incursión completa. No se
+cierran IDs.
