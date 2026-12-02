@@ -200,6 +200,8 @@ Para Task14 detenida por Stop25, NVIDIA verificó la recuperación con el READY 
 
 El corte posterior a GO y anterior al primer envío también pasó en NVIDIA para Task14. El sustituto presentó la pose detenida de Stop25 en el mundo del ticket 6 y acreditó en los dos fences la ausencia del portón 1000000. El relevo conservó el cuerpo 1 y el motor 1000001. Hubo un solo reembolso de 10, una sola entrega de 14 y drenaje. [Recibo posterior a GO](performance/native-task25-gate-removal-post-go-20261202.json).
 
+Con un segundo trabajador en Idle21, NVIDIA pasó la recuperación con READY de retirada retenido y después de GO. Ambos fences acreditaron los dos cuerpos y un dibujo ordinario entre ellos conservó el reloj de Idle21. Task14 se readmitió sobre su cuerpo original y entregó una sola caja por 14 monedas. El abono de la retirada se confirmó únicamente en el recorrido que alcanzó GO. Sigue abierta la retirada que detiene dos tareas activas. [Recibo de la pareja](performance/native-task25-gate-removal-idle-peer-20261202.json).
+
 Action15 conserva el riego en marcha al perder Draw. NVIDIA confirmó la edad del clip, el picking antes de reanudar, un solo riego y el regreso a Idle con el mismo cuerpo. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-action15).
 
 La pérdida de Draw durante Task14 conserva el corredor de riego adquirido. NVIDIA confirmó el mismo cuerpo y reloj en el sustituto, el picking y un solo riego tras reanudar desde el menú de Sabana 714. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-task14).

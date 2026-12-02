@@ -230,6 +230,15 @@ partida registró un único reembolso de 10, una entrega de 14 y el
 drenaje del sustituto.
 [Recibo después de GO](performance/native-task25-gate-removal-post-go-20261202.json).
 
+Con un segundo trabajador en Idle21, el primer envío del sustituto debe
+acreditar los dos cuerpos. Los fences verifican la pose de Stop25 y el
+reloj original de Idle21. NVIDIA pasó con READY retenido y después de
+GO, antes del primer envío del mundo nuevo. Task14 conservó el cuerpo 1,
+Idle21 conservó el cuerpo 2 y ambos recorridos registraron una sola
+entrega de 14 monedas. La retirada cancelada quedó sin reembolso y la
+adquirida conservó su único abono de 10.
+[Recibo de los dos trabajadores](performance/native-task25-gate-removal-idle-peer-20261202.json).
+
 ## Implementaciones consultadas
 
 - Detour registra la solicitud de retirada y actualiza los tiles afectados antes de liberar la identidad del obstáculo. Wild prepara la ausencia con el dueño existente y aplica el cambio a los proxies originales. [DetourTileCache v1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp).

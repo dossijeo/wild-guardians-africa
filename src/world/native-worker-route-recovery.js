@@ -1,5 +1,5 @@
 import {copyStop12Source,copyStop12Resources,sameStop12Source,sameStop12Clock,stop12ProjectionMatches,
- copyStop24Source,copyStop24Resources,sameStop24Source,sameStop24Clock,stop24ProjectionMatches} from './native-stop24-task-recovery.js';
+ copyStop24Source,copyStop24Resources,sameStop24Source,sameStop24Clock,stop24ProjectionMatches,recoveredStoppedGates} from './native-stop24-task-recovery.js';
 import {copyTask25RecoverySource,copyTask25RecoveryResources,sameTask25RecoverySource,sameTask25HomeClock,task25ProjectionMatches} from './native-task25-home-recovery.js';
 import {copyNativeFarmArrivalRouteAttestation,copyNativeFarmArrivalRouteResources,sameNativeFarmArrivalRouteAttestation,sameNativeFarmArrivalRouteReference} from './native-farm-arrival-route.js';
 import {copyNativeIdleStrollAttestation,copyNativeIdleStrollResources,sameNativeIdleStrollAttestation,sameNativeIdleStrollReference} from './native-idle-stroll.js';
@@ -426,7 +426,8 @@ export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false,withRepair=fa
  if(withGateRemoval&&kinds.length===1)return first===16||first===22;
  if(kinds.length===1&&!withRepair)return first===20||first===21;
  if(!kinds.length||kinds.length>MAX_RECOVERED_WORKERS)return false;
- for(const kind of kinds)if(![14,15,16,17,18,20,21,22,23,24].includes(kind)&&!(kind===12&&withRepair))return false;
+ for(const kind of kinds)if(![14,15,16,17,18,20,21,22,23,24,25].includes(kind)&&!(kind===12&&withRepair))return false;
+ if(kinds.includes(25)&&(kinds.length===1||kinds.filter(kind=>kind===25).length!==1||withRepair||withRefuge||withGateRemoval))return false;
  return true;
 }
 
@@ -732,7 +733,7 @@ export function matchesRecoveredCropWaveFinishedBodies(rows,expected){
 }
 
 export function recoveredGateRemovalReference(source,members=source?.members){
- const stop=members?.length===1&&members[0].kind===25?members[0].proof:null;
+ const stop=members?.find(({kind})=>kind===25)?.proof;
  return source?.retainedGateRemoval?.binding.reference??stop?.removal?.reference;
 }
 
@@ -884,6 +885,8 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  if(ordinaryWorkers){
    const stops=members.filter(({kind})=>kind===24);
    if(stops.some(({proof})=>!proof.held))throw Error('Grouped Stop24 requires a held Farm arrival');
+   if(members.some(({kind,proof})=>kind===25&&(!proof.cancellation||!sameNativeWorldBoundary(world,proof.reference.worldBoundary))))
+     throw Error('Grouped Stop25 requires its gate removal source');
    if(members.some(({kind,proof})=>kind===17&&proof.reference.home))
      throw Error('Grouped settlement requires its settled Idle body');
    if(members.some(({kind,proof})=>kind===12&&!sameNativeWorldBoundary(world,proof.reference.worldBoundary)))
@@ -910,8 +913,8 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  const strike=!ordinaryWorkers&&members[1].kind===27;
  const retreat=!ordinaryWorkers&&refs[1].purpose==='retreat';
  // Each moving member must own distinct motors at its own acquired boundary.
- const civilianMotors=ordinaryWorkers?members.flatMap(({proof})=>proof.held?.kind==='native-farm-arrival-held-execution'?
-   proof.farm.gateIds:proof.stroll?.gateIds??nativeRecoveryGates(proof)):[];
+ const civilianMotors=ordinaryWorkers?members.flatMap(({kind,proof})=>kind===25?recoveredStoppedGates(proof).map(gate=>gate.gateId):
+   proof.held?.kind==='native-farm-arrival-held-execution'?proof.farm.gateIds:proof.stroll?.gateIds??nativeRecoveryGates(proof)):[];
  if((ordinaryWorkers?new Set(civilianMotors).size!==civilianMotors.length||
     members.some(({kind,proof})=>(nativeRecoveryGates(proof).length&&(![14,16,18,22,23].includes(kind)||!!refuge))||kind===18&&
     (proof.reference.sourceRequest?.raidSpawnSequence||proof.reference.sourceRequest?.recoveryHit)):

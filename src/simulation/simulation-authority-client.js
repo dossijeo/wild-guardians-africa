@@ -148,7 +148,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             const stoppedTask=profile.kind===25?binding.cancellation:null;
             const invalidStop=held?!grouped||execution?.executedThrough!==held.executedThrough||
               !Object.keys(held.pose).every(key=>execution?.pose?.[key]===held.pose[key]):
-              stoppedTask?grouped||!nativeWorkerLifecycle||execution?.executedThrough<stoppedTask.sourceAt:
+              stoppedTask?!nativeWorkerLifecycle||execution?.executedThrough<stoppedTask.sourceAt:
               stopped&&(grouped&&!(profile.kind===12&&q.repairedWall!==undefined)||
                 execution?.executedThrough<binding.request.requestedAt);
             const end=cycle?ref.worldBoundary.effectiveTime+ref.duration:settlement||initialBody||stopped?Infinity:ref.endTime;

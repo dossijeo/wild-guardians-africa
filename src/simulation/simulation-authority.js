@@ -2173,7 +2173,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
 
   function stoppedGateTaskSource(cancellation){
-    if(game.workers.length!==1||!civilShieldPhysicsAvailable()||session.core.wasm.spatial_body_count()!==1)return null;
+    if(game.raid||!civilShieldPhysicsAvailable()||session.core.wasm.spatial_body_count()!==game.workers.length)return null;
     const source=planner.stoppedTaskRemovalRecovery(cancellation.actorId);
     return source&&sameNativeTaskCancellationSource(source.cancellation,cancellation)&&stoppedTaskRemovalPublicationMatches(game,source)?source:null;
   }
@@ -2307,8 +2307,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(stoppedGateTaskLoss){
         if(!stoppedGateTaskLoss.receipt)return null;
         const {source}=stoppedGateTaskLoss,binding=stoppedGateTaskLossSource(stoppedGateTaskLoss);
-        if(actorId!==source.reference.actorId||!sameTask25RecoverySource(binding,source))return null;
-        return {kind:'native-stopped-home-execution',version:1,binding,actorId,bodyId:binding.reference.bodyId,
+        const actor=source.reference.actorId;
+        if(actorId!==actor&&actorId!=='worker-'+actor||!sameTask25RecoverySource(binding,source))return null;
+        return {kind:'native-stopped-home-execution',version:1,binding,actorId:actor,bodyId:binding.reference.bodyId,
           executedThrough:game.elapsed,taskTemplate:stoppedGateTaskLoss.committed?committedStoppedGateTask.source.taskTemplate:source.taskTemplate};
       }
       const acquired=carryRaidLoss?.acquired&&carrySpawnRecoveryCurrent(carryRaidLoss);
@@ -2458,7 +2459,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const delivery=pendingWorkerRecovery()?.pendingWorkers.delivery;
     return delivery&&actorId==='worker-'+delivery.actorId?JSON.stringify(delivery):null;
   }
-  function ordinaryWorkerRecovery(){
+  function ordinaryWorkerRecovery(stoppedGateTask=null){
     const count=game.workers.length;
     if(!nativeWorkerLifecycle||game.raid||count===0||!civilShieldPhysicsAvailable()||
        game.workers.some(worker=>worker.incapacitated))return null;
@@ -2468,7 +2469,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const mayRecoverRepair=!refuge&&acquiredRuinedWallRepairs.size>0;
     const retainedGateRemoval=!refuge&&planner.nativeRetainedGateRemoval();
     const workers=game.workers.filter(worker=>worker.id!==shelteredId)
-      .map(({id,status,nativeRouteAdmission})=>({id,kind:nativeRouteAdmission==='native-task'?14:nativeRouteAdmission==='native-delivery'?16:
+      .map(({id,status,nativeRouteAdmission})=>({id,kind:id==='worker-'+stoppedGateTask?.source.reference.actorId?25:
+        nativeRouteAdmission==='native-task'?14:nativeRouteAdmission==='native-delivery'?16:
         nativeRouteAdmission==='native-action'?15:nativeRouteAdmission==='native-home'?18:nativeRouteAdmission==='native-farm-arrival'?23:
         nativeRouteAdmission==='native-farm-arrival-held'?24:
         nativeRouteAdmission==='native-idle'?(planner.nativeInitialIdleBodyState(id)?20:21):nativeRouteAdmission==='native-idle-stroll'?22:
@@ -2497,7 +2499,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const gate=nativeGateOwners.find(owner=>owner.id==='structure-'+gateId);
     return !!gate&&gate.status==='intact'&&gate.hp===gate.maxHp&&!gate.wallPresentation&&settledGateCheckpointPose(gate);
   }
-  const ordinaryRecoveryOrder=kind=>kind===24?2:Number([20,21,22].includes(kind));
+  const ordinaryRecoveryOrder=kind=>kind===24||kind===25?2:Number([20,21,22].includes(kind));
   function acquiredRepairRecovery(world,proofs){
     const repairs=[];
     for(const owner of acquiredRuinedWallRepairs.values()){
@@ -2684,6 +2686,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function recoveryRoute(){
     if(stoppedGateTaskLoss){
+      if(game.workers.length>1){
+        const group=ordinaryWorkerRecovery(stoppedGateTaskLoss);
+        return group?{version:2,members:group.members}:null;
+      }
       const {actorId}=stoppedGateTaskLoss.source.reference;
       return recoveryExecution({kind:25,actorId})?{kind:25,actorId}:null;
     }
@@ -2799,6 +2805,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return {kind,actorId:reference.actorId};
   }
   function recoveryGroup(route){
+    if(stoppedGateTaskLoss&&route.version===2){
+      if(Object.keys(route).some(key=>!['version','members','idleCyclePhases'].includes(key)))return null;
+      const live=ordinaryWorkerRecovery(stoppedGateTaskLoss);
+      return live&&JSON.stringify(route.members)===JSON.stringify(live.members)?live:null;
+    }
     if(route.refugeGates||gatedRefugeHold){
       const source=route.refugeGates===true&&route.version===2&&route.refuge===true&&route.members?.length===0&&heldGatedRefuge();
       return source?{executions:[],...source}:null;
@@ -3195,7 +3206,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     async attachHeldWorkerRoute(port,transportSession,holdId,receipt,route){
       if(!Number.isSafeInteger(holdId)||holdId<1||closed||nativeProduction?.status().phase!=='suspended'||
          stoppedGateTaskLoss&&(stoppedGateTaskLoss.holdId!==holdId||stoppedGateTaskLoss.receipt!==receipt||
-           route.kind!==25||route.actorId!==stoppedGateTaskLoss.source.reference.actorId)||
+           (game.workers.length===1?route.kind!==25||route.actorId!==stoppedGateTaskLoss.source.reference.actorId:
+             route.version!==2||!route.members?.some(({kind,actorId})=>kind===25&&actorId===stoppedGateTaskLoss.source.reference.actorId)))||
          route.encounter===true&&encounterDraftAdvance?.published?.holdId!==holdId||
          centerRuinAdvance?.published&&centerRuinAdvance.published.holdId!==holdId||
          carryRaidLoss&&(carryRaidLoss.lossHoldId!==holdId||carryRaidLoss.receipt!==receipt||
@@ -3330,7 +3342,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(stoppedGateTaskLoss){
         const loss=stoppedGateTaskLoss;
         const removal=loss.source.removal?.reference;
-        if(loss.holdId!==holdId||loss.receipt!==receipt||!sameTask25RecoverySource(live.executions[0]?.binding,loss.source)||
+        const execution=live.executions.find(({actorId})=>actorId===loss.source.reference.actorId);
+        if(loss.holdId!==holdId||loss.receipt!==receipt||!sameTask25RecoverySource(execution?.binding,loss.source)||
            removal&&(draw.removedGateId!==Number(removal.removal.entityId.slice(10))||!sameNativeWorldBoundary(draw.worldBoundary,removal.worldBoundary)))
           throw Error('Invalid replacement proof for the retained Stop25 task');
         loss.replacementProved=true;

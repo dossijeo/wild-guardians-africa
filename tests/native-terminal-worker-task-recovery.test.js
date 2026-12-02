@@ -1215,14 +1215,19 @@ async function recoverTask25DuringGateRemoval(f,{cut,acquired,gateId,ordering,po
  }
  assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the retained Stop25 task/);
  const route=await f.authority.terminalWorkerRoute();
- assert.deepEqual(route,{kind:25,actorId:acquired.reference.actorId});
+ const stopMember={kind:25,actorId:acquired.reference.actorId},peer=snapshot.workers[1];
+ if(peer)assert.deepEqual(route?.members,[{kind:21,actorId:Number(peer.id.slice(7))},stopMember]);
+ else assert.deepEqual(route,stopMember);
  const replacement=await drawFixture({capabilities:{nativeTaskRouteStopVersion:1,nativeTaskRouteStopClockVersion:1,
   nativeTaskRouteStopGateVersion:1,nativeTaskStartVersion:1,nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,nativeTaskConsequenceVersion:1,
-  nativeTaskSettlementVersion:1,nativeIdleCycleVersion:1,nativeBarrierAdditionVersion:1}},
+  nativeTaskSettlementVersion:1,nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1,nativeBarrierAdditionVersion:1}},
  {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
  try{
   await assert.rejects(f.authority.attachHeldWorkerRoute(ports.port1,'production-control',31,hold,route),/Exact active native hold required/);
-  const {recoveredWorkerRoute:{execution,resources}}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  if(peer)await assert.rejects(f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,{...route,members:[stopMember]}),
+   /Expected current native recovery assignments/);
+  const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  const {execution,resources}=source.members?.[1]??source,idle=source.members?.[0]?.execution;
   const proof=execution.binding,ref=proof.reference,profile=nativeWorkerRouteRecoveryProfile(25);
   assert.deepEqual(proof.task,acquired);
   assert.equal(proof.cancellation.phase,25);
@@ -1245,6 +1250,15 @@ async function recoverTask25DuringGateRemoval(f,{cut,acquired,gateId,ordering,po
   for(const [index,stopField] of poseFields.entries())
    client.registerClockBinding(buffer,{...stoppedClock,byteOffset:(index+1)*4,semantic:'stop-value',stopField});
   const stoppedGroup=client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+  const peers=[];
+  if(idle){
+   const nativeIdleCycle=idle.binding.reference,epoch=nativeIdleCycle.worldBoundary.effectiveTime;
+   const idleBuffer=client.device.createBuffer({size:16,usage:72});
+   client.device.queue.writeBuffer(idleBuffer,0,new Float32Array(4));
+   client.registerClockBinding(idleBuffer,{nativeIdleCycle,epoch,byteOffset:0,semantic:'relative'});
+   client.registerClockBinding(idleBuffer,{nativeIdleCycle,epoch,byteOffset:4,semantic:'idle-offset',period:3.8});
+   peers.push(client.device.createBindGroup({entries:[{binding:0,resource:{buffer:idleBuffer}}]}));
+  }
   const motorGroups=motors.map(({nativeStopped,epoch,stopField})=>{
    const gateBuffer=client.device.createBuffer({size:4,usage:72});
    client.device.queue.writeBuffer(gateBuffer,0,new Float32Array(1));
@@ -1255,21 +1269,29 @@ async function recoverTask25DuringGateRemoval(f,{cut,acquired,gateId,ordering,po
   const at=snapshot.elapsed;
   const frame=(groups,worldBoundary=ref.worldBoundary)=>replacement.frame(0,{nativeWorldBoundary:worldBoundary,clock:{
    ...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
-  if(surviving.length)await assert.rejects(frame([stoppedGroup,...surviving.slice(1)]),/Replacement requires its bound worker clock/);
+  if(surviving.length)await assert.rejects(frame([stoppedGroup,...surviving.slice(1),...peers]),/Replacement requires its bound worker clock/);
+  if(idle)await assert.rejects(frame([stoppedGroup,...surviving]),/Replacement requires its bound worker clock/);
   if(afterGo){
-   await assert.rejects(frame([stoppedGroup,...surviving],oldFrame.worldBoundary));
-   if(motorGroups.length>surviving.length)await assert.rejects(frame([stoppedGroup,...motorGroups.map(row=>row.group)]),/Replacement requires its bound worker clock/);
+   await assert.rejects(frame([stoppedGroup,...surviving,...peers],oldFrame.worldBoundary));
+   if(motorGroups.length>surviving.length)await assert.rejects(frame([stoppedGroup,...motorGroups.map(row=>row.group),...peers]),/Replacement requires its bound worker clock/);
   }
-  const drawing=frame([stoppedGroup,...surviving]);drawing.catch(()=>{});
+  const drawing=frame([stoppedGroup,...surviving,...peers]);drawing.catch(()=>{});
   await flush();await host.idle();
   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
   host.present();await drawing;
   const witness=await f.authority.checkHeldDraw(30,hold,route);
-  assert.deepEqual(witness.projection,old.projection);
+  const stopWitness=witness.members?.[1]??witness;
+  assert.deepEqual(stopWitness.projection,old.projection);
+  if(idle){
+   const idleWitness=witness.members[0];
+   assert.notEqual(idle.bodyId,execution.bodyId);
+   assert.deepEqual(idleWitness.nativeIdleCycle,idle.binding.reference);
+   assert.equal(captureNativeRoutePickFrame(host.inspect()).getIdleCycleElapsed(idle.binding.reference),idleWitness.relativeTime);
+  }
   if(afterGo){
    assert.deepEqual(witness.worldBoundary,committedWorld);
    assert.equal(witness.removedGateId,Number(command.targetId.slice(10)));
-   if(motorGroups.length>surviving.length)await assert.rejects(frame([stoppedGroup,...motorGroups.map(row=>row.group)]),
+   if(motorGroups.length>surviving.length)await assert.rejects(frame([stoppedGroup,...motorGroups.map(row=>row.group),...peers]),
     {code:'remote-frame-native-route-obsolete'});
   }
   const picking=captureNativeRoutePickFrame(host.inspect()).getStoppedBody(ref.selector,ref.epoch);
@@ -1302,6 +1324,7 @@ async function recoverTask25DuringGateRemoval(f,{cut,acquired,gateId,ordering,po
 
 const stoppedTaskRemovalCuts=[...pendingRemovalLoss,'Draw loss after GO before first submit','Draw loss after GO and FIFO release before first submit'];
 const gatedRecoveryCuts=[{kind:14},{kind:14,withIdlePeer:true},...stoppedTaskRemovalCuts.map(removalLoss=>({kind:14,removalLoss})),
+ ...['Draw loss after READY','Draw loss after GO before first submit'].map(removalLoss=>({kind:14,withIdlePeer:true,removalLoss})),
  {kind:16},{kind:16,movingGate:true},{kind:16,movingGate:true,withIdlePeer:true},{kind:22}];
 const gatedRecoveryNames={14:'Task14',16:'Carry16',22:'Idle22'};
 for(const {kind,movingGate,withIdlePeer,removalLoss} of gatedRecoveryCuts)test(`terminal Draw recovery keeps both gate motors on the acquired ${gatedRecoveryNames[kind]} corridor${movingGate?' while the first gate opens':''}${withIdlePeer?' with an Idle21 peer':''}${removalLoss?' after Stop25 during gate removal: '+removalLoss:''}`,{timeout:45000},async t=>{

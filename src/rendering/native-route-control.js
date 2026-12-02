@@ -1653,7 +1653,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
               JSON.stringify(actor.pendingTaskRequest)===JSON.stringify(pending):!actors.has(ref.actorId));
           if((heldFarm?(!sharedCut||!ordinaryWorkers||actors.size!==cohortSize||active.size!==movingCount||
                !nativeRecoveryCovers(boundary,ref.worldBoundary)||at!==heldFarm.executedThrough):
-              (sharedCut||actors.size!==Number(!!pending)||active.size!==0||!sameNativeWorldBoundary(boundary,ref.worldBoundary)||
+              (sharedCut&&!ordinaryWorkers||actors.size!==(sharedCut?cohortSize:Number(!!pending))||active.size!==(sharedCut?movingCount:0)||!sameNativeWorldBoundary(boundary,ref.worldBoundary)||
                 at<ref.worldBoundary.effectiveTime||pending&&pending.requestSequence>sequence))||
              boundary.authorityEpoch!==authorityEpoch||clock?.nativeSession!==boundary.nativeSession||
              proof.revokedSequence>sequence||!current())

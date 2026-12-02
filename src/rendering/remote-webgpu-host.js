@@ -3003,10 +3003,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                throw Error('Pending workers differ from the direct control baseline');
              const flightHome=source.members.length===2&&source.members[0].kind===18?source.members[0].proof:null;
              const strikeHome=source.members[1]?.kind===27?flightHome:null;
-             const heldFarmCount=source.members.filter(({kind,proof})=>kind===24&&proof.held).length;
-             const baselineCount=source.members.length-heldFarmCount;
+             const heldStopCount=source.members.filter(({kind,proof})=>kind===24&&proof.held||kind===25&&proof.cancellation&&!proof.request).length;
+             const baselineCount=source.members.length-heldStopCount;
              const movingCount=baselineCount-recoveryCycles.length-recoveryInitialBodies.length-
-               recoverySettlements.length-source.members.filter(({kind})=>kind===12||kind===15||kind===27).length;
+               recoverySettlements.length-source.members.filter(({kind,proof})=>kind===12||kind===15||kind===27||kind===25&&!!proof.request&&!!proof.cancellation).length;
              const members=source.members.map(({kind,proof,idleCyclePhase})=>({
                profile:nativeWorkerRouteRecoveryProfile(kind),assignmentSequence:nativeRecoverySequence(proof),proof,
                ref:proof.reference,gateIds:nativeRecoveryGates(proof),

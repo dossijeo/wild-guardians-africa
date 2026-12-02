@@ -977,13 +977,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
           .map(worker=>stoppedFarmArrivalRecovery(worker.id)).filter(Boolean);
         const stoppedStrolls=members.filter(({kind})=>kind===12)
           .map(({proof})=>stoppedStrollTaskRecovery(proof.reference.actorId)).filter(Boolean);
-        const byKind={12:stoppedStrolls,14:nativeStartedRoutes,15:actions,16:nativeConsequences,17:settlements,18:homes,20:initialBodies,21:cycles,22:strolls,23:farms,24:heldFarms};
+        const stoppedTasks=members.filter(({kind})=>kind===25).map(({proof})=>nativeGateTaskRecoverySource(proof)).filter(Boolean);
+        const byKind={12:stoppedStrolls,14:nativeStartedRoutes,15:actions,16:nativeConsequences,17:settlements,18:homes,20:initialBodies,21:cycles,22:strolls,23:farms,24:heldFarms,25:stoppedTasks};
         recoveredCycle=cycles.length!==0;
         if(!nativeWorkerLifecycle||owningState?.raid||farms.length!==farmCount||
            retainedGateRemoval&&JSON.stringify(retainedGateRemoval)!==JSON.stringify(nativeRetainedGateRemoval())||
            count!==nativeStartedRoutes.length+nativeConsequences.length+homes.length+strolls.length+farms.length||
            owningState?.workers.length!==members.length+(arrival?1:0)||
-           count+cycles.length+initialBodies.length+actions.length+settlements.length+heldFarms.length+stoppedStrolls.length!==members.length||
+           count+cycles.length+initialBodies.length+actions.length+settlements.length+heldFarms.length+stoppedStrolls.length+stoppedTasks.length!==members.length||
            arrival&&JSON.stringify(arrival)!==JSON.stringify(nativeOrdinaryRefugeRecovery({withActivePeer:true}))||
            !members.every(({kind,proof})=>byKind[kind].some(binding=>nativeWorkerRouteRecoveryProfile(kind).sameAttestation(binding,proof))))
           throw Error('Held worker routes changed before bootstrap');
@@ -1026,8 +1027,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         throw Error('Held Stop12 task changed before bootstrap');
     }else if(recoveredWorkerRoute?.kind===25){
       const proof=recoveredWorkerRoute.proof,actor=proof.reference.actorId;
-      const request=proof.removal&&stoppedTaskAfterGateRemoval(proof,proof.removal);
-      const source=proof.removal?(request?{...proof,request}:null):proof.cancellation?stoppedTaskRemovalRecovery(actor):stoppedTaskHomeRecovery(actor);
+      const source=proof.cancellation?nativeGateTaskRecoverySource(proof):stoppedTaskHomeRecovery(actor);
       if(count||strolls.length||homes.length||farmCount||!sameTask25RecoverySource(source,proof))
         throw Error('Held Task25 changed before bootstrap');
     }else if(recoveredWorkerRoute!==null){
@@ -3579,8 +3579,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         cropExpiry?{...resources,nativeShieldCropExpiry:cropExpiry}:resources}};
     },prepareResources,signal,protocol);
   };
-  const committedWorkerFarmStops=new Map(),preparedFarmsForStop=new Map(),preparedStrollsForStop=new Map();
-  let preparedTaskForStop=null,preparedCarryForStop=null,committedTaskStop=null,committedStrollStop=null;
+  const committedWorkerFarmStops=new Map(),preparedFarmsForStop=new Map(),preparedStrollsForStop=new Map(),preparedTasksForStop=new Map();
+  let preparedCarryForStop=null,committedTaskStop=null,committedStrollStop=null;
 
   const stopNativeWorkerRouteAfterGpuQuiescence=(kind,{actorId,getPublication,prepareResources,signal=null,sourceStillCurrent=null,confirmCarryStop=false}={},carryFlight=null)=>{
     const {motionKind,matches}=workerRouteStops[kind];
@@ -3611,7 +3611,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
             preparedStrollsForStop.delete(actor);
           }
           else{
-            const previous=carryFlight?preparedCarryForStop:preparedTaskForStop,predecessor=previous?.binding;
+            const previous=carryFlight?preparedCarryForStop:preparedTasksForStop.get(actor),predecessor=previous?.binding;
             committedTaskStop=revoked&&predecessor&&predecessor.reference.bodyId===proof.reference.routes[0].bodyId&&
               sameNativeRouteReference(proof.reference.sourceRoute,stopSourceRoute(predecessor))?
               {proof,revokedSequence:revoked.sequence,...(carryFlight?{carry:predecessor,carryTemplate:previous.template}:
@@ -3722,6 +3722,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
          sourceAt,held.profile,bodyFlags,pose.radius,pose.x,pose.z,pose.yaw,pose.runPhase,pose.walkPhase,pose.carryPhase,pose.runRemaining)!==1)return null;
     return copyNativeTaskRequestReference({...pending,kind:'native-task-route-request-reference'});
   };
+  function nativeGateTaskRecoverySource(proof){
+    if(!proof.removal)return stoppedTaskRemovalRecovery(proof.reference.actorId);
+    const request=stoppedTaskAfterGateRemoval(proof,proof.removal);
+    return request?{...proof,request}:null;
+  }
   const stoppedTaskHomeRecovery=actorId=>{
     const source=committedTaskStop,clock=nativeCausalClock(),world=nativeWorldBoundary();
     if(!source||!clock||!sameNativeWorldBoundary(world,source.proof.reference.worldBoundary))return null;
@@ -5496,10 +5501,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       (mark,...boundary)=>{const status=wasm.nav_task_start_proposal_commit_bound(...boundary,preparedTicket);if(status!==1)return {status};mark();
         const plan=nativeRouteTiming(candidate.expectedRouteHandle);if(!plan||plan.actorId!==candidate.actorId)throw Error('First native assignment unavailable');
         if(beginNativeRouteExecution().status!=='started')throw Error('First native assignment could not establish its causal boundary');
-        if(nativeWorkerLifecycle&&owningState?.workers.length===1&&!owningState.raid){
+        if(nativeWorkerLifecycle&&owningState&&!owningState.raid){
           const binding=nativeTaskStartBinding(candidate.actorId);
-          preparedTaskForStop=binding?{binding,template:copyNativeTaskStartProposal(prepared)}:null;
-        }else preparedTaskForStop=null;
+          const currentWorkers=new Set(owningState.workers.map(worker=>numericId(worker.id)));
+          for(const actor of preparedTasksForStop.keys())if(!currentWorkers.has(actor))preparedTasksForStop.delete(actor);
+          if(binding)preparedTasksForStop.set(candidate.actorId,{binding,template:copyNativeTaskStartProposal(prepared)});
+          else preparedTasksForStop.delete(candidate.actorId);
+        }else preparedTasksForStop.delete(candidate.actorId);
         const nativeRoute=Object.freeze({actorId:plan.actorId,routeHandle:candidate.expectedRouteHandle,assignmentSequence:plan.assignmentSequence}),resources=Object.freeze({version:1,kind:14,phase:'committed',worldBoundary:nativeWorldBoundary(),nativeRoute,presentation:captureNativeRoutePresentation(candidate.expectedRouteHandle)});mark({resources,nativeRoute});return {status:1,value:{resources,nativeRoute}};
       },prepareResources,signal,protocol);
   };
