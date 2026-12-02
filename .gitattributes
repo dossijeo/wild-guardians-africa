@@ -11,3 +11,5 @@ tools/prepare_gate_mechanisms.py text eol=lf
 # The preview manifests verify these generated resources by byte length and SHA-256.
 public/content/character-preview/*/*/mapping.json -text
 public/content/character-preview/*/*/materials.gltf -text
+public/content/structure-preview/center-*/*/mapping.json -text
+public/content/structure-preview/center-*/*/materials.gltf -text

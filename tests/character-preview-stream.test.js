@@ -7,9 +7,10 @@ import { openCharacterPreviewStream } from '../src/rendering/character-preview-s
 
 const hash = data => createHash('sha256').update(data).digest('hex');
 
-test('checked-out character metadata matches both variants of every published package', () => {
-  const root = new URL('../public/content/character-preview/', import.meta.url);
-  const packages = readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory());
+for (const [family, prefix] of [['character-preview', ''], ['structure-preview', 'center-']])
+test(`checked-out ${family} metadata matches both variants of every published package`, () => {
+  const root = new URL(`../public/content/${family}/`, import.meta.url);
+  const packages = readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory() && entry.name.startsWith(prefix));
   assert.ok(packages.length > 0);
   for (const { name } of packages) {
     const dir = new URL(`${name}/`, root);
