@@ -1,6 +1,6 @@
 import {copyStop12Source,copyStop12Resources,sameStop12Source,sameStop12Clock,stop12ProjectionMatches,
  copyStop24Source,copyStop24Resources,sameStop24Source,sameStop24Clock,stop24ProjectionMatches} from './native-stop24-task-recovery.js';
-import {copyTask25HomeSource,copyTask25HomeResources,sameTask25HomeSource,sameTask25HomeClock,task25ProjectionMatches} from './native-task25-home-recovery.js';
+import {copyTask25RecoverySource,copyTask25RecoveryResources,sameTask25RecoverySource,sameTask25HomeClock,task25ProjectionMatches} from './native-task25-home-recovery.js';
 import {copyNativeFarmArrivalRouteAttestation,copyNativeFarmArrivalRouteResources,sameNativeFarmArrivalRouteAttestation,sameNativeFarmArrivalRouteReference} from './native-farm-arrival-route.js';
 import {copyNativeIdleStrollAttestation,copyNativeIdleStrollResources,sameNativeIdleStrollAttestation,sameNativeIdleStrollReference} from './native-idle-stroll.js';
 import {copyNativeIdleCycleAttestation,copyNativeIdleCycleResources,sameNativeIdleCycleAttestation,sameNativeIdleCycleReference} from './native-idle-cycle.js';
@@ -326,7 +326,7 @@ const profiles=new Map([
   kind:25,admission:'pending-home-resources',executionKind:'native-stopped-home-execution',maxGates:0,
   bindingField:'stoppedHomeBinding',clockField:'nativeStopped',obsoleteCode:'native-route-admission-obsolete',
   stopProjectionMatches:task25ProjectionMatches,
-  copyResources:copyTask25HomeResources,copyAttestation:copyTask25HomeSource,sameAttestation:sameTask25HomeSource,sameReference:sameTask25HomeClock
+  copyResources:copyTask25RecoveryResources,copyAttestation:copyTask25RecoverySource,sameAttestation:sameTask25RecoverySource,sameReference:sameTask25HomeClock
  })],
  [26,Object.freeze({
   kind:26,executionKind:'native-animal-crop-route-execution',maxGates:0,

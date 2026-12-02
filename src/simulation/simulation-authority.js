@@ -1,8 +1,8 @@
 import {copyStop12Source,copyStop24Source,recoveredStoppedGateSamplesMatch} from "../world/native-stop24-task-recovery.js";
-import {copyTask25HomeSource,stoppedCarryPublicationMatches} from '../world/native-task25-home-recovery.js';
+import {copyTask25HomeSource,stoppedCarryPublicationMatches,stoppedTaskRemovalPublicationMatches,sameTask25RecoverySource} from '../world/native-task25-home-recovery.js';
 import {sameNativeIdleStrollAttestation} from '../world/native-idle-stroll.js';
 import {sameNativeIdleCycleAttestation} from '../world/native-idle-cycle.js';
-import {nativeInitialIdleRecoverySampleMatches,sameNativeInitialIdleBodyReference} from '../world/native-initial-idle-body.js';
+import {nativeInitialIdleRecoverySampleMatches,sameNativeInitialIdleBodyReference,sameNativeTaskCancellationSource} from '../world/native-initial-idle-body.js';
 import {nativeInitialIdleRetainedState,nativeInitialIdleSavedState} from '../world/native-initial-idle-state.js';
 import {nativeIdleStrollRestoreState,nativeIdleStrollShiftEnded} from '../world/native-idle-stroll-state.js';
 import {nativeSettledIdleSourceMatches} from '../world/native-idle-cycle-body-source.js';
@@ -1210,7 +1210,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     reachCost:(start,end)=>{const result=routes.reachCost(start,end);if(result?.status==='unknown'){const missing=missingCenterRouteChunks(start,end);if(missing.length)throw new SpatialChunkUnavailable(start,end,missing);}return result;}}));
    try{return prepareStructurePlacement(game,structure,nav);}finally{nav.withCenterPreview=original;}
   }
-  let nativeStructurePreparation=null,nativeStructureFailure=null,nativeResidencyAdvance=null,retiredGateRemoval=null;
+  let nativeStructurePreparation=null,nativeStructureFailure=null,nativeResidencyAdvance=null,retiredGateRemoval=null,stoppedGateTaskLoss=null;
   function captureNativeTopology(){
     return {...(game.villages.length>1?{version:4,polygonOwners:session.capturePolygonOwners()}:
       {version:3,shieldOwners:session.captureShieldOwners()}),
@@ -2171,13 +2171,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return releaseNativeStructureCommand(owner);
   }
 
-  function retirePreparedGateRemoval(owner){
+  function stoppedGateTaskSource(cancellation){
+    if(game.workers.length!==1||!civilShieldPhysicsAvailable()||session.core.wasm.spatial_body_count()!==1)return null;
+    const source=planner.stoppedTaskRemovalRecovery(cancellation.actorId);
+    return source&&sameNativeTaskCancellationSource(source.cancellation,cancellation)&&stoppedTaskRemovalPublicationMatches(game,source)?source:null;
+  }
+  function retirePreparedGateRemoval(owner,lossHoldId){
     const {receipt,control,resources,gateRemovalCut:cut}=owner;
     const time=game.elapsed;
     const current=()=>!closed&&!nativeStructureFailure&&control===nativeIntentControl&&resources===nativeResourcePreparation&&
       nativeProduction.isQuiesced(receipt)&&game.elapsed===time&&sameNativeWorldBoundary(planner.nativeWorldResourceBoundary(),cut.world);
-    if(!current()||owner.drawLoss||owner.release||owner.consumed||owner.stoppedTasks?.length)
+    if(!current()||owner.drawLoss||owner.release||owner.consumed||stoppedGateTaskLoss)
       return Promise.reject(Error('Native gate removal is outside its recoverable preparation cut'));
+    const [stopped]=owner.stoppedTasks??[];
+    const source=stopped&&owner.stoppedTasks.length===1&&Number.isSafeInteger(lossHoldId)&&lossHoldId>0&&stoppedGateTaskSource(stopped);
+    if(stopped&&!source)return Promise.reject(Error('Native gate removal lacks its retained Stop25 task'));
     // Cancel only the unconsumed proposal. Recovery takes the producer hold
     // before cancelling callbacks, so the ordinary command cannot resume it.
     owner.drawLoss=true;
@@ -2196,6 +2204,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         const retired=control.connections().current;
         if(!current()||!callbacks.terminal||!callbacks.callbacksSettled||!draw||!retired?.drained||
            !sameNativeWorldBoundary(retired.worldBoundary,cut.world))throw Error('Terminal draw changed the unconsumed gate removal cut');
+        if(source){
+          if(!sameTask25RecoverySource(stoppedGateTaskSource(stopped),source))throw Error('Terminal draw changed its retained Stop25 task');
+          stoppedGateTaskLoss={owner,holdId:lossHoldId,receipt,source,replacementProved:false};
+        }
         return receipt;
       });
   }
@@ -2254,6 +2266,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function recoveryExecution({kind,actorId}){
     if(kind===25){
+      if(stoppedGateTaskLoss){
+        const {source}=stoppedGateTaskLoss,binding=stoppedGateTaskSource(source.cancellation);
+        if(actorId!==source.reference.actorId||!sameTask25RecoverySource(binding,source))return null;
+        return {kind:'native-stopped-home-execution',version:1,binding,actorId,bodyId:binding.reference.bodyId,
+          executedThrough:game.elapsed,taskTemplate:source.taskTemplate};
+      }
       const acquired=carryRaidLoss?.acquired&&carrySpawnRecoveryCurrent(carryRaidLoss);
       const source=acquired?planner.stoppedTaskHomeRecovery(actorId):
         exactStoppedHomeRecovery(typeof actorId==='number'?'worker-'+actorId:actorId);
@@ -2624,6 +2642,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return true;
   }
   function recoveryRoute(){
+    if(stoppedGateTaskLoss){
+      const {actorId}=stoppedGateTaskLoss.source.reference;
+      return recoveryExecution({kind:25,actorId})?{kind:25,actorId}:null;
+    }
     if(nightHomeLoss)return nightHomeLossCurrent(nightHomeLoss)?{kind:18,actorId:nightHomeLoss.execution.actorId,nightHomeAt:nightHomeLoss.at}:null;
     if(gatedRefugeHold)return heldGatedRefuge()?{version:2,refuge:true,refugeGates:true,members:[]}:null;
     if(carryRaidLoss){
@@ -3015,7 +3037,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           return carry.receipt;
         });
       }
-      if(forLostDraw&&nativeStructurePreparation?.gateRemovalCut)return retirePreparedGateRemoval(nativeStructurePreparation);
+      if(forLostDraw&&nativeStructurePreparation?.gateRemovalCut)return retirePreparedGateRemoval(nativeStructurePreparation,lossHoldId);
       if(shieldAdvance||centerRuinAdvance||carryRaidAdvance||nativeStructurePreparation||nativeResidencyAdvance)return Promise.reject(Error('Native production is held by a world mutation'));
       if(closed)return Promise.reject(Error('Simulation authority is closed'));
       if(centerRuinSubmission&&!forLostDraw)return centerRuinSubmission.presentation.then(()=>authority.quiesceNativeIntentProduction());
@@ -3082,11 +3104,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const cropLoss=cropWaveSubmissionLoss;
       if(cropLoss?.retired&&(!cropLoss.replacementProved||!nativeProduction.isQuiesced(receipt)))
         throw Error('Replacement has not submitted the acquired crop frame');
+      const stoppedGateTask=stoppedGateTaskLoss;
+      if(stoppedGateTask&&(!stoppedGateTask.replacementProved||stoppedGateTask.receipt!==receipt||!nativeProduction.isQuiesced(receipt)||
+         nativeResourcePreparation?.status().phase!=='running'||
+         !sameTask25RecoverySource(stoppedGateTaskSource(stoppedGateTask.source.cancellation),stoppedGateTask.source)))
+        throw Error('Replacement has not submitted the retained Stop25 task or restored its resources');
       if(nativeProduction){
         // Hosted replays the interrupted substep before admitting the next
         // graphical action. Do not start Strike27 against the old world here.
         if(carryRaidLoss?.acquired)finishCarryRaidAnimal(carryRaidLoss);
-        const resumed=nativeProduction.resume(receipt,{deferWake:!!carryRaidLoss||owner===centerRuinAdvance&&!!owner});
+        const replannedStoppedTask=stoppedGateTask&&replanStructureTasks(stoppedGateTask.owner);
+        if(replannedStoppedTask)stoppedTaskProjectionUnpublished=true;
+        // The replacement still displays Stop25. The next publication must
+        // establish the pending Task14 before its rig can prepare that route.
+        const resumed=nativeProduction.resume(receipt,{deferWake:!!replannedStoppedTask||!!carryRaidLoss||owner===centerRuinAdvance&&!!owner});
+        if(resumed&&stoppedGateTask)stoppedGateTaskLoss=null;
         if(resumed&&owner)encounterDraftAdvance=centerRuinAdvance=null;
         if(resumed&&cropLoss)cropWaveSubmissionLoss=null;
         if(resumed&&gateMotionLoss)gateMotionLoss=null;
@@ -3116,6 +3148,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     },
     async attachHeldWorkerRoute(port,transportSession,holdId,receipt,route){
       if(!Number.isSafeInteger(holdId)||holdId<1||closed||nativeProduction?.status().phase!=='suspended'||
+         stoppedGateTaskLoss&&(stoppedGateTaskLoss.holdId!==holdId||stoppedGateTaskLoss.receipt!==receipt||
+           route.kind!==25||route.actorId!==stoppedGateTaskLoss.source.reference.actorId)||
          route.encounter===true&&encounterDraftAdvance?.published?.holdId!==holdId||
          centerRuinAdvance?.published&&centerRuinAdvance.published.holdId!==holdId||
          carryRaidLoss&&(carryRaidLoss.lossHoldId!==holdId||carryRaidLoss.receipt!==receipt||
@@ -3245,6 +3279,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            route.actorId!==carryRaidLoss.nativeRoute.actorId||!carrySpawnRecoveryCurrent(carryRaidLoss))
           throw Error('Invalid replacement proof for the held Carry source');
         carryRaidLoss.replacementProved=true;
+      }
+      if(stoppedGateTaskLoss){
+        const loss=stoppedGateTaskLoss;
+        if(loss.holdId!==holdId||loss.receipt!==receipt||!sameTask25RecoverySource(live.executions[0]?.binding,loss.source))
+          throw Error('Invalid replacement proof for the retained Stop25 task');
+        loss.replacementProved=true;
       }
       if(cropLoss){
         const boundary=cropLoss.data.worldBoundary;

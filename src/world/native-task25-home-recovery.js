@@ -9,6 +9,48 @@ import {nativeConsequenceCratePlantMatches} from './native-task-consequence.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {nativeTaskRouteStopCodec as codec} from './native-worker-route-stop-codec.js';
 import {copySettledStopGates,stoppedGateSourcesMatch,stoppedRecoveryProjectionMatches} from './native-stop24-task-recovery.js';
+import {copyNativeTaskCancellationSource,nativeTaskCancellationMatchesHeldRoute} from './native-initial-idle-body.js';
+
+const removalKind='native-task25-gate-removal-recovery';
+
+export function copyTask25RemovalSource(input){
+ const proof=codec.copyAttestation(input?.proof),task=copyNativeTaskStartAttestation(input?.task);
+ const cancellation=copyNativeTaskCancellationSource(input?.cancellation);
+ const r=proof.reference,worldBoundary=r.worldBoundary,source=task.reference,[owner]=r.routes,{profile,revokedSequence}=input;
+ if(input.kind!==removalKind||input.version!==1||input.carry!==undefined||input.request!==undefined||
+    r.carryFlight||!proof.projection||r.routes.length!==1||owner.state!==4||owner.bodyId!==source.bodyId||
+    !sameNativeRouteReference(r.sourceRoute,{actorId:source.actorId,assignmentSequence:task.assignmentSequence,routeHandle:source.expectedRouteHandle})||
+    !Number.isSafeInteger(profile)||profile<0||!Number.isSafeInteger(revokedSequence)||revokedSequence<=task.assignmentSequence||
+    source.worldBoundary.ticket>=worldBoundary.ticket||source.worldBoundary.effectiveTime>worldBoundary.effectiveTime||worldBoundary.effectiveTime>=source.endTime||
+    cancellation.taskId!==source.taskId||cancellation.targetId!==source.targetId)
+   throw Error('Invalid Stop25 gate removal recovery source');
+ const p=proof.projection.routeEffects.rows.slice(8,26),pose=Object.freeze({x:p[0],z:p[1],yaw:p[4],radius:cancellation.pose.radius,
+   runPhase:p[9],walkPhase:p[10],carryPhase:p[11],runRemaining:p[14]});
+ const held=Object.freeze({kind:'native-task-route-held-execution',nativeRoute:owner.nativeRoute,bodyId:owner.bodyId,profile,
+   actorId:source.actorId,taskId:source.taskId,targetId:source.targetId,assignmentSequence:task.assignmentSequence,
+   resumeHandle:Object.freeze({...source.expectedRouteHandle,generation:owner.resumeGeneration}),suspendedAt:worldBoundary.effectiveTime,pose});
+ if(!nativeTaskCancellationMatchesHeldRoute(cancellation,held,owner.resumeGeneration))
+   throw Error('Gate removal recovery differs from the native Stop25 pose');
+ const selector=codec.copyStoppedBody({kind:codec.stoppedBodyKind,version:1,actorId:source.actorId,stop:r});
+ const bodyReference=copyNativeSuspendedBodyReference({kind:'native-suspended-body',version:1,nativeRoute:owner.nativeRoute,
+   worldBoundary,bodyId:owner.bodyId,resumeGeneration:owner.resumeGeneration,suspendedAt:worldBoundary.effectiveTime});
+ const reference=Object.freeze({actorId:source.actorId,bodyId:owner.bodyId,worldBoundary,selector,epoch:task.preparedReference.worldBoundary.effectiveTime});
+ const settledGates=copySettledStopGates(input.settledGates,proof,task);
+ return Object.freeze({kind:removalKind,version:1,proof,task,cancellation,profile,revokedSequence,reference,bodyReference,held,
+   ...(settledGates.length?{settledGates}:{})});
+}
+
+export function stoppedTaskRemovalPublicationMatches(state,binding){
+ const {cancellation,held,reference}=binding??{};
+ if(binding?.kind!==removalKind||!state||state.raid||!Array.isArray(state.workers))return false;
+ const worker=state.workers.find(row=>row.id==='worker-'+reference.actorId);
+ const task=state.tasks.find(row=>row.id==='task-'+cancellation.taskId),pose=held.pose;
+ return worker?.status==='walking'&&worker.nativeRouteAdmission==='native-task'&&task?.workerId===worker.id&&worker.taskId===task.id&&
+   task.targetId?.endsWith('-'+cancellation.targetId)&&!worker.crateId&&!worker.incapacitated&&!worker.recovery&&!worker.raidReturn&&
+   !worker.recoveryExitRemaining&&!worker.fallRemaining&&Array.isArray(worker.path)&&worker.path.length===0&&
+   worker.running===false&&worker.gateWaiting===false&&worker.heading===pose.yaw&&
+   ['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(field=>worker[field]===pose[field]);
+}
 
 export function copyTask25HomeSource(input){
  const proof=codec.copyAttestation(input?.proof),flight=proof.reference.carryFlight;
@@ -39,7 +81,8 @@ export function copyTask25HomeSource(input){
    ...(settledGates.length?{settledGates}:{})});
 }
 
-export const sameTask25HomeSource=(a,b)=>{try{return JSON.stringify(copyTask25HomeSource(a))===JSON.stringify(copyTask25HomeSource(b));}catch{return false;}};
+export const copyTask25RecoverySource=input=>input?.kind===removalKind?copyTask25RemovalSource(input):copyTask25HomeSource(input);
+export const sameTask25RecoverySource=(a,b)=>{try{return JSON.stringify(copyTask25RecoverySource(a))===JSON.stringify(copyTask25RecoverySource(b));}catch{return false;}};
 export const sameTask25HomeClock=(selector,ref)=>codec.sameStoppedBody(selector?.selector??selector,ref?.selector??ref);
 export const task25ProjectionMatches=(row,proof)=>stoppedRecoveryProjectionMatches(row,proof,(proof.task??proof.carry).reference.worldBoundary.effectiveTime);
 
@@ -63,11 +106,11 @@ export function stoppedCarryPublicationMatches(state,binding){
    !!drop&&crate.x===drop.presentation?.x&&crate.z===drop.presentation?.z;
 }
 
-export function copyTask25HomeResources(value){
+function copyTask25Resources(value,copySource){
  if(value?.kind!==25||value.version!==1||value.phase!=='committed'||
     Object.keys(value).some(key=>!['version','kind','phase','worldBoundary','stoppedHomeBinding','taskTemplate','carryTemplate'].includes(key)))
    throw Error('Invalid Task25 recovery resources');
- const stoppedHomeBinding=copyTask25HomeSource(value.stoppedHomeBinding),worldBoundary=copyNativeWorldBoundary(value.worldBoundary);
+ const stoppedHomeBinding=copySource(value.stoppedHomeBinding),worldBoundary=copyNativeWorldBoundary(value.worldBoundary);
  const {carry,task,held,proof,settledGates}=stoppedHomeBinding;
  if(carry?value.taskTemplate!==undefined:value.carryTemplate!==undefined)throw Error('Invalid Stop25 recovery template family');
  const template=carry?copyNativeTaskConsequenceProposal(value.carryTemplate):copyNativeTaskStartProposal(value.taskTemplate);
@@ -80,3 +123,5 @@ export function copyTask25HomeResources(value){
  return Object.freeze({kind:25,version:1,phase:'committed',worldBoundary,stoppedHomeBinding,
    ...(carry?{carryTemplate:template}:{taskTemplate:template})});
 }
+export const copyTask25HomeResources=value=>copyTask25Resources(value,copyTask25HomeSource);
+export const copyTask25RecoveryResources=value=>copyTask25Resources(value,copyTask25RecoverySource);

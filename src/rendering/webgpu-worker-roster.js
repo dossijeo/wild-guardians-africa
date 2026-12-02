@@ -1,6 +1,6 @@
 import {copyNativeBarrierAdditionAttestation,nativeGateRemovalMatchesRoute,sameNativeBarrierAdditionReference} from '../world/native-barrier-addition.js';
 import {attachNativeSourcePresentation} from './native-source-presentation.js';
-import {stoppedCarryPublicationMatches} from '../world/native-task25-home-recovery.js';
+import {stoppedCarryPublicationMatches,stoppedTaskRemovalPublicationMatches} from '../world/native-task25-home-recovery.js';
 import {terrainStopWireProtocol} from '../simulation/terrain-stop-reservation.js';
 import {copyNativeFarmArrivalHeldExecution,nativeFarmArrivalContinuesHeld,nativeFarmArrivalSourcePose} from '../world/native-farm-arrival-route.js';
 import {nativeIdleStrollLiveState,nativeIdleStrollSavedState} from '../world/native-idle-stroll-state.js';
@@ -360,6 +360,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
       const actorId='worker-'+ref.actorId,entry=entries.get(actorId),pose=pendingTask?execution.pose:proof.held.pose;
       const current=()=>{
         const worker=entry?.entity,task=tasks.get(worker?.taskId);
+        if(proof.cancellation)return options.isCurrent()&&execution.executedThrough===state.elapsed&&stoppedTaskRemovalPublicationMatches(state,proof);
         if(proof.carry)return options.isCurrent()&&execution.executedThrough===state.elapsed&&stoppedCarryPublicationMatches(state,proof);
         const admission=heldFarm?'native-farm-arrival-held':profile.admission;
         return !!worker&&options.isCurrent()&&execution.executedThrough===state.elapsed&&worker.nativeRouteAdmission===admission&&

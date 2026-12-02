@@ -196,6 +196,8 @@ Al perder Draw después de GO4 y antes del primer envío del mundo nuevo, el sus
 
 Carry16 ya tiene los mismos tres cortes físicos de la retirada en Desierto. El sustituto conservó los dos motores antes de GO y solo el superviviente después de GO. Los tres recorridos conservaron la caja original y confirmaron un reembolso de 10, una entrega de 14 y el drenaje. El control determinista cubre además la pérdida anterior a READY durante la apertura de la primera hoja. [Recibo de Carry16](performance/native-carry-gate-removal-recovery-cuts-20261202.json).
 
+Para Task14 detenida por Stop25, NVIDIA verificó la recuperación con el READY de retirada retenido. El sustituto presentó el cuerpo y el motor vigente, y picking confirmó al mismo trabajador. La autoridad publicó la tarea pendiente antes de pedir el nuevo corredor. El trabajador conservó el cuerpo 1, entregó una sola caja por 14 monedas y Draw drenó. La retirada anterior se canceló sin reembolso. Los otros dos órdenes anteriores a GO se comprobaron con Game, WASM y cola determinista. [Recibo de Stop25](performance/native-task25-gate-removal-recovery-20261202.json).
+
 Action15 conserva el riego en marcha al perder Draw. NVIDIA confirmó la edad del clip, el picking antes de reanudar, un solo riego y el regreso a Idle con el mismo cuerpo. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-action15).
 
 La pérdida de Draw durante Task14 conserva el corredor de riego adquirido. NVIDIA confirmó el mismo cuerpo y reloj en el sustituto, el picking y un solo riego tras reanudar desde el menú de Sabana 714. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-task14).

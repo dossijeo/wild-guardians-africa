@@ -1,5 +1,5 @@
 import {copyStop24Source,stoppedGatePlateau,sameStop12Source,sameStop24Source} from "../native-stop24-task-recovery.js";
-import {copyTask25HomeSource,sameTask25HomeSource} from '../native-task25-home-recovery.js';
+import {copyTask25HomeSource,copyTask25RemovalSource,sameTask25RecoverySource} from '../native-task25-home-recovery.js';
 import {copyNativeTaskStartProposal} from '../native-task-start-presentation.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from '../../simulation/encounters.js';
 import {guardianImpactTime} from '../../simulation/guardian-timing.js';
@@ -1025,9 +1025,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(count||strolls.length||homes.length||farmCount||!sameStop12Source(source,recoveredWorkerRoute.proof))
         throw Error('Held Stop12 task changed before bootstrap');
     }else if(recoveredWorkerRoute?.kind===25){
-      const source=stoppedTaskHomeRecovery(recoveredWorkerRoute.proof.reference.actorId);
-      if(count||strolls.length||homes.length||farmCount||!sameTask25HomeSource(source,recoveredWorkerRoute.proof))
-        throw Error('Held Task25 Home changed before bootstrap');
+      const proof=recoveredWorkerRoute.proof,actor=proof.reference.actorId;
+      const source=proof.cancellation?stoppedTaskRemovalRecovery(actor):stoppedTaskHomeRecovery(actor);
+      if(count||strolls.length||homes.length||farmCount||!sameTask25RecoverySource(source,proof))
+        throw Error('Held Task25 changed before bootstrap');
     }else if(recoveredWorkerRoute!==null){
       const profile=nativeWorkerRouteRecoveryProfile(recoveredWorkerRoute.kind);
       const crop=profile.kind===26,strike=profile.kind===27,task=profile.kind===14,action=profile.kind===15,carry=profile.kind===16;
@@ -3675,6 +3676,19 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     catch{return null;}
   };
   const stoppedStrollTaskRecovery=actor=>stoppedTaskRecovery(committedStrollStop,actor);
+  const stoppedTaskRemovalRecovery=actorId=>{
+    const source=committedTaskStop,clock=nativeCausalClock(),world=nativeWorldBoundary(),task=source?.task;
+    if(!task||!clock||clock.committedThrough!==owningState.elapsed||source.revokedSequence>clock.intentSequence||
+       !sameNativeWorldBoundary(world,source.proof.reference.worldBoundary))return null;
+    const cancellation=nativeTaskCancellationSource(actorId),r=source.proof.reference,[owner]=r.routes,h=r.sourceRoute.routeHandle;
+    if(!cancellation||wasm.nav_intent_stopped_route_matches?.(cancellation.actorId,h.session,h.slot,h.generation,
+       r.sourceRoute.assignmentSequence,owner.bodyId,4,world.effectiveTime)!==1)return null;
+    const template=source.taskTemplate,settledGates=stoppedRouteGateSources(source.proof,task,template);
+    if(!settledGates)return null;
+    try{return {...copyTask25RemovalSource({...source,kind:'native-task25-gate-removal-recovery',version:1,
+      cancellation,profile:template.profile,settledGates}),taskTemplate:template};}
+    catch{return null;}
+  };
   const stoppedTaskHomeRecovery=actorId=>{
     const source=committedTaskStop,clock=nativeCausalClock(),world=nativeWorldBoundary();
     if(!source||!clock||!sameNativeWorldBoundary(world,source.proof.reference.worldBoundary))return null;
@@ -5989,6 +6003,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     getDamagedWalls:()=>getDamaged('wall'),
     getDamagedCenters:()=>getDamaged('center'),
     structureFor:id=>structuresById.get(numericId(id))??null,
+    stoppedTaskRemovalRecovery,
     getUnprotectedCropGroups,
     findPlantingSite,releasePlantingSite,
     nativeRaidFlightPendingCheckpoint,nativeRaidFlightPendingGateIds,nativeRestoredPendingFlight,nativeRaidFlightFarmCheckpoint,declareRestoredRaidFlightFarm,nativePendingCenterRuinRecovery,nativeRefugeClosingGateRecovery,nativeRefugeClosingGatePrograms,
@@ -7757,6 +7772,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
     flushNativeIntentControl:bridge.flushNativeIntentControl,
     stoppedTaskHomeRecovery:bridge.stoppedTaskHomeRecovery,stoppedStrollTaskRecovery:bridge.stoppedStrollTaskRecovery,stoppedFarmTaskRecovery:bridge.stoppedFarmTaskRecovery,stoppedFarmArrivalRecovery:bridge.stoppedFarmArrivalRecovery,intentChanges:bridge.intentChanges,pendingTaskRoute:bridge.pendingTaskRoute,nativeTaskStartBinding:bridge.nativeTaskStartBinding,
     nativeTaskStartEndpointWaiting:bridge.nativeTaskStartEndpointWaiting,
+    stoppedTaskRemovalRecovery:bridge.stoppedTaskRemovalRecovery,
     async startNativeTaskRouteAfterGpuQuiescence(options){
       const owner=bridge.authorityEpoch,result=await bridge.startNativeTaskRouteAfterGpuQuiescence(options);
       // The asynchronous commit emits a real native assignment without a task

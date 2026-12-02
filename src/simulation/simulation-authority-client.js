@@ -145,8 +145,10 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
               matchesNativeAnimalEndpointPose(execution,resources.presentation));
             const cycle=profile.kind===21,initialBody=profile.kind===20,action=profile.kind===15,settlement=profile.kind===17,stopped=!!profile.stopProjectionMatches;
             const held=binding.held?.kind==='native-farm-arrival-held-execution'?binding.held:null;
+            const stoppedTask=profile.kind===25?binding.cancellation:null;
             const invalidStop=held?!grouped||execution?.executedThrough!==held.executedThrough||
               !Object.keys(held.pose).every(key=>execution?.pose?.[key]===held.pose[key]):
+              stoppedTask?grouped||!nativeWorkerLifecycle||execution?.executedThrough<stoppedTask.sourceAt:
               stopped&&(grouped&&!(profile.kind===12&&q.repairedWall!==undefined)||
                 execution?.executedThrough<binding.request.requestedAt);
             const end=cycle?ref.worldBoundary.effectiveTime+ref.duration:settlement||initialBody||stopped?Infinity:ref.endTime;

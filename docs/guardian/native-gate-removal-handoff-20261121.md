@@ -198,12 +198,21 @@ pasaron el corte anterior a READY con la primera hoja en movimiento.
 
 ## Retirada tras Stop25 de una Task14
 
-El recorrido ordinario en CPU adquiere Stop25 sobre el cuerpo 1,
-retira el portón y readmite la tarea. Si se destruye Draw a 10,40 s,
-con Stop25 adquirido y READY de retirada retenido, la autoridad aún
-rechaza el relevo. El cuerpo sigue en `(-14, 5.7)`, los dos portones
-siguen instalados y el saldo queda intacto. Este corte requiere que el
-sustituto acredite la parada y su tarea pendiente antes de continuar.
+Con Stop25 adquirido y la retirada todavía sin GO, la autoridad cancela
+la orden de retirada y conserva el cuerpo y su asignación. El sustituto
+debe presentar la pose detenida y los motores que siguen vigentes. Tras
+comprobar ese envío y restablecer el puerto de preparación, la autoridad
+publica la misma Task14 pendiente antes de pedir sus recursos. La nueva
+ruta usa el mismo cuerpo y una generación posterior.
+
+Desde «Continuar» en NVIDIA Turing, el arnés destruyó Draw con el READY
+de retirada retenido y lo entregó tarde. Los dos fences acreditaron
+Stop25 a 12,60 s. Entre ambos, un dibujo ordinario permitió seleccionar
+`worker-900011`. Task14 volvió a adquirir el cuerpo 1 y entregó una sola
+caja por 14 monedas. La retirada cancelada dejó los portones instalados,
+sin reembolso. El sustituto drenó. Game y WASM también pasaron los cortes
+antes de READY y con la retirada ya en cola.
+[Recibo y límites](performance/native-task25-gate-removal-recovery-20261202.json).
 
 ## Implementaciones consultadas
 

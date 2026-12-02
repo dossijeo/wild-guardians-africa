@@ -1,0 +1,75 @@
+{
+  "date": "2026-12-02",
+  "baseCommit": "bf493973b16c9b14a3c4ec1c573726014c79ca90",
+  "scope": "One civil Harvest Task14 in Desierto with two installed gates. Draw is lost while the gate removal is uncommitted and Stop25 is already acquired.",
+  "checks": {
+    "regression": {
+      "passed": 197,
+      "failed": 0,
+      "skipped": 0,
+      "logSha256": "d9b86d7589d6d1748a0fde884e1feb4924b7afea2d3ab7f115dfbd4e44c133e4"
+    },
+    "viteProductionBuild": {"passed": true, "logSha256": "96bf22600fea5b8400047ef02176edd1c9b6a3bf821bf0fc71240fe0202f5e84"}
+  },
+  "deterministic": {
+    "test": "node --test --test-name-pattern=\"after Stop25 during gate removal\" tests/native-terminal-worker-task-recovery.test.js",
+    "orders": ["Before READY", "READY held before FIFO", "After FIFO admission before GO"],
+    "passed": 3,
+    "beforePublicationOrdering": {
+      "failure": "Task14 preparation must await its pending publication",
+      "logSha256": "ec61df98b6950b25d027da187064f42e9d8db38a7e5e3077ceaeaf1211e48620"
+    },
+    "afterLogSha256": "b92d7c8e74bd8492a14b7b8eba6ceda321bf4350d51e61efa346f3261a38e879"
+  },
+  "physical": {
+    "entryPoint": "Continue through main, Hosted, SimulationAuthority Worker, WorldWorker and remote Draw in Edge",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "order": "READY held before FIFO",
+    "initialElapsedSeconds": 10.399999999999991,
+    "operation": "removeWall structure-1000000",
+    "deviceLoss": "Device was destroyed",
+    "lateReadyDelivered": true,
+    "removalResult": "Native structure preparation interrupted by recovery",
+    "installedGatesPreserved": [1000000, 1000001],
+    "removalRefundedCoins": 0,
+    "held": {
+      "worldTicket": 4,
+      "stoppedAtSeconds": 11.84999999999996,
+      "replacementElapsedSeconds": 12.599999999999945,
+      "firstSubmitSequence": 1,
+      "fences": [1, 2],
+      "ordinaryDrawBetweenFences": {"frameSequence": 3, "publication": 148},
+      "workerId": "worker-900011",
+      "bodyId": 1,
+      "assignmentSequence": 3,
+      "pose": {"x": -13.963590621948242, "z": 6.833415508270264, "yaw": 0.03211292251944542},
+      "stoppedGate": {"gateId": 1000001, "mechanism": 2, "opening": 0},
+      "pickedWorkerId": "worker-900011"
+    },
+    "readmission": {
+      "minimumPublication": 149,
+      "surfacePublication": 150,
+      "workerStatus": "waiting-task",
+      "workerAdmission": "pending-resources",
+      "taskId": "task-1000003",
+      "bodyId": 1,
+      "worldTicket": 6
+    },
+    "delivery": {
+      "eventId": "event-29213",
+      "targetId": "crate-1000004",
+      "elapsedSeconds": 37.60000000000058,
+      "count": 1,
+      "coins": {"n": "14", "d": "1"}
+    },
+    "replacementDrain": true,
+    "unexpectedErrors": 0,
+    "httpFailures": 0,
+    "artifacts": {
+      "task25-removal-ready-loss-nvidia-causal.json": "19e274ba8a02a24dde92dc71c8ee2e47a7c45c139a165078cf86654a9c6c912e",
+      "task25-removal-save.json": "298f579cc42ff9140eb68ff68440c0de4d6db30a700af78de9881860428935b2",
+      "task25-removal-device-loss.mjs": "e0acb1a0c918319b7d3d95f6d1d2745d867ab86a680a5f8663bec99449b390b7"
+    }
+  },
+  "open": ["Physical loss before READY and after FIFO admission", "Loss after gate removal GO while the stopped Task has not been readmitted", "Multiple stopped worker tasks"]
+}
