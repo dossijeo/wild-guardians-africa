@@ -302,14 +302,14 @@ function twoTasksAtSharedGate(){
  return {state,gate,chunkKeys};
 }
 
-async function advanceToSharedTaskGate(f,gateId){
+async function advanceToSharedTaskGate(f,gateId,{fullyOpen=false}={}){
  await untilProduction(f,()=>f.records.filter(row=>row.kind==='task-start'&&row.committed).length===2);
  for(let i=0;i<80;i++){
   const view=f.advance(.025);await f.present();
   const opening=view.structures.find(s=>s.id===gateId).gateOpen;
-  if(opening>0&&opening<1&&view.workers.every(worker=>worker.nativeRouteAdmission==='native-task'))return view;
+  if((fullyOpen?opening===1:opening>0&&opening<1)&&view.workers.every(worker=>worker.nativeRouteAdmission==='native-task'))return view;
  }
- throw Error('Both Task14 routes must be active while their gate is moving');
+ throw Error('Both Task14 routes must be active at the selected gate opening');
 }
 
 for(const cancel of [false,true])test(`one removal stops two acquired Tasks on their shared gate and readmits both assignments${cancel?' after cancellation':''}`,{timeout:30000},async t=>{
@@ -381,7 +381,8 @@ for(const cancel of [false,true])test(`one removal stops two acquired Tasks on t
  }finally{await f.close();}
 });
 
-for(const afterGo of [false,true])test(`replacement recovers both stopped Tasks and ${afterGo?'omits':'keeps'} their shared gate`,{timeout:30000},async t=>{
+for(const fullyOpen of [false,true])for(const afterGo of [false,true])test(
+ `replacement recovers both stopped Tasks and ${afterGo?'omits':'keeps'} their shared ${fullyOpen?'settled':'opening'} gate`,{timeout:30000},async t=>{
  const {state,gate,chunkKeys}=twoTasksAtSharedGate();
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
  const ports=new MessageChannel(),command={kind:'removeWall',id:'two-task-shared-gate-loss',targetId:gate.id};
@@ -392,12 +393,15 @@ for(const afterGo of [false,true])test(`replacement recovers both stopped Tasks 
  };
  let replacement,attached=false;
  try{
-  await advanceToSharedTaskGate(f,gate.id);
+  const cut=await advanceToSharedTaskGate(f,gate.id,{fullyOpen});
   const previous=starts().map(row=>row.resources);
   await settle(f.authority.prepareNativeStructureCommand(command));await f.present();
   const removal=f.records.find(row=>row.kind==='barrier-addition'),before=f.host.inspect().nativeRouteFrame;
   const gateBindings=before.bindings.filter(row=>row.nativeStopped?.gateId===1000000);
-  assert.equal(gateBindings.length,1);
+  assert.equal(gateBindings.length,Number(!fullyOpen));
+  const stops=f.records.filter(row=>row.kind==='task-route-stop'&&row.committed);
+  assert.deepEqual(stops.map(row=>row.resources.nativeStop.routes.map(owner=>owner.bodyId)),fullyOpen?[[1],[2]]:[[1,2]]);
+  assert(stops.every(row=>row.resources.nativeStop.worldBoundary.effectiveTime===cut.elapsed));
   let current=before.worldBoundary;
   if(afterGo){
    const result=await f.structureCommand(command);
@@ -435,24 +439,40 @@ for(const afterGo of [false,true])test(`replacement recovers both stopped Tasks 
    assert.equal(proof.held.bodyId,previous[i].bodyId);
    assert.equal(proof.held.pose.x,snapshot.workers[i].x);
    assert.equal(proof.held.pose.z,snapshot.workers[i].z);
-   assert.deepEqual(proof.proof.reference.worldBoundary,before.worldBoundary);
+   if(fullyOpen){
+    assert.deepEqual(proof.settledGateCut,{gateId:1000000,worldBoundary:before.worldBoundary});
+    assert.equal(proof.proof.preparedReference.worldBoundary.ticket,stops[i].resources.nativeStop.worldBoundary.ticket);
+    assert.deepEqual(proof.settledGates,[{gateId:1000000,mechanism:1,opening:1}]);
+   }else assert.deepEqual(proof.proof.reference.worldBoundary,before.worldBoundary);
    return proof;
   });
   const wrong=structuredClone(source.members[1].resources);
   wrong[profile.bindingField].cancellation=proofs[0].cancellation;
   assert.throws(()=>profile.copyResources(wrong),/Invalid Stop25 gate removal recovery source/);
   const mismatched={version:2,members:proofs.map(proof=>({kind:25,proof:structuredClone(proof)}))};
-  mismatched.members[1].proof.proof.projection.gateEffects.rows[2]=.75;
+  if(fullyOpen){
+   mismatched.members[1].proof.settledGates[0].mechanism++;
+   const missingLatest={...mismatched,members:mismatched.members.slice(0,1)};
+   assert.throws(()=>copyNativeRecoveryGroup(missingLatest,current),/Invalid mixed recovery membership/);
+   const outsideStops=structuredClone(mismatched),unearned={...before.worldBoundary,ticket:before.worldBoundary.ticket+1};
+   for(const [i,row] of outsideStops.members.entries()){
+    row.proof.settledGateCut.worldBoundary=unearned;
+    row.proof.settledGates[0].mechanism=proofs[i].settledGates[0].mechanism;
+   }
+   assert.throws(()=>copyNativeRecoveryGroup(outsideStops,afterGo?current:unearned),/same gate removal/);
+   const partialOpening=structuredClone(mismatched);partialOpening.members[1].proof.settledGates[0].opening=.75;
+   assert.throws(()=>copyNativeRecoveryGroup(partialOpening,current),/cut for an open gate/);
+  }else mismatched.members[1].proof.proof.projection.gateEffects.rows[2]=.75;
   assert.throws(()=>copyNativeRecoveryGroup(mismatched,current),/same gate removal/);
   const groups=proofs.map(({reference:{epoch,selector:nativeStopped}})=>group([
    {semantic:'relative',epoch,nativeStopped},...['age',...Object.keys(NATIVE_STOP_POSE_FIELDS)]
     .map(stopField=>({semantic:'stop-value',epoch,nativeStopped,stopField}))]));
-  const [{epoch,nativeStopped,stopField}]=gateBindings,motor=group([{semantic:'stop-value',epoch,nativeStopped,stopField}]);
-  const gates=afterGo?[]:[motor],at=snapshot.elapsed;
+  const [binding]=gateBindings,motor=binding&&group([{semantic:'stop-value',epoch:binding.epoch,nativeStopped:binding.nativeStopped,stopField:binding.stopField}]);
+  const gates=afterGo||!motor?[]:[motor],at=snapshot.elapsed;
   const frame=(values,boundary=current)=>replacement.frame(0,{nativeWorldBoundary:boundary,
    clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},values);
   for(const body of groups)await assert.rejects(frame([body,...gates]),/Replacement requires its bound worker clock/);
-  await assert.rejects(frame(afterGo?[...groups,motor]:groups),/Replacement requires its bound worker clock/);
+  if(motor)await assert.rejects(frame(afterGo?[...groups,motor]:groups),/Replacement requires its bound worker clock/);
   if(afterGo)await assert.rejects(frame(groups,before.worldBoundary));
   const drawing=frame([...groups,...gates]);drawing.catch(()=>{});
   await flush();await host.idle();
@@ -461,11 +481,11 @@ for(const afterGo of [false,true])test(`replacement recovers both stopped Tasks 
   const receipt=await f.authority.checkHeldDraw(30,hold,route),pick=captureNativeRoutePickFrame(host.inspect());
   assert.deepEqual(receipt.members.map(row=>row.bodyReference.bodyId),[1,2]);
   assert.equal(receipt.removedGateId,afterGo?1000000:undefined);
-  assert.equal(host.inspect().nativeRouteFrame.bindings.filter(row=>row.nativeStopped?.gateId).length,Number(!afterGo));
+  assert.equal(host.inspect().nativeRouteFrame.bindings.filter(row=>row.nativeStopped?.gateId).length,gates.length);
   for(const [i,{reference:ref,held}] of proofs.entries()){
    const read=pick.getStoppedBody(ref.selector,ref.epoch);
    assert.deepEqual([read.x,read.z,read.yaw],[held.pose.x,held.pose.z,held.pose.yaw].map(Math.fround));
-   assert.equal((receipt.members[i].stoppedGates??[]).length,Number(!afterGo));
+   assert.equal((receipt.members[i].stoppedGates??[]).length,gates.length);
   }
   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/restored its resources/);
   await f.attachRecoveredResources(replacement);attached=true;
@@ -478,8 +498,8 @@ for(const afterGo of [false,true])test(`replacement recovers both stopped Tasks 
   assert.equal(final.structures.some(row=>row.id===gate.id),!afterGo);
   assert.deepEqual(final.ledger.entries[command.id],afterGo?{n:'10',d:'1'}:undefined);
   assert.deepEqual(f.faults,[]);assert.deepEqual(host.inspect().errors,[]);
-  t.diagnostic(JSON.stringify({afterGo,at,source:before.worldBoundary.ticket,current:current.ticket,
-   bodies:receipt.members.map(row=>row.bodyReference.bodyId),motors:Number(!afterGo)}));
+  t.diagnostic(JSON.stringify({afterGo,fullyOpen,at,source:before.worldBoundary.ticket,current:current.ticket,
+   stops:proofs.map(proof=>proof.proof.reference.worldBoundary.ticket),bodies:receipt.members.map(row=>row.bodyReference.bodyId),motors:gates.length}));
  }finally{
   try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
  }

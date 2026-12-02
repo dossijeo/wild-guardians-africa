@@ -3581,9 +3581,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   };
   const committedWorkerFarmStops=new Map(),preparedFarmsForStop=new Map(),preparedStrollsForStop=new Map(),preparedTasksForStop=new Map();
   const committedTaskStops=new Map();
-  let preparedCarryForStop=null,committedTaskStop=null,committedStrollStop=null;
+  let preparedCarryForStop=null,committedTaskStop=null,committedStrollStop=null,taskStopRemoval=null;
 
-  const stopNativeWorkerRouteAfterGpuQuiescence=(kind,{actorId,getPublication,prepareResources,signal=null,sourceStillCurrent=null,confirmCarryStop=false}={},carryFlight=null)=>{
+  const stopNativeWorkerRouteAfterGpuQuiescence=(kind,{actorId,getPublication,prepareResources,signal=null,sourceStillCurrent=null,confirmCarryStop=false,removingGateId}={},carryFlight=null)=>{
     const {motionKind,matches}=workerRouteStops[kind];
     const source=actor=>workerRouteStopSource(kind,actor,carryFlight);
     if(typeof prepareResources!=='function')throw TypeError('Native moving stop requires retained prepared resources');
@@ -3596,7 +3596,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         const proof=nativeWorkerRouteStopBinding(kind,reference,preparedReference,{projection:{version:1,routeEffects:candidate.routeEffects,gateEffects:candidate.gateEffects}});
         if(proof&&kind===25&&!carryFlight){
           const changes=readIntentChanges(stopControlFloor);
-          committedTaskStops.clear();
+          const sameRemoval=taskStopRemoval&&taskStopRemoval.signal===signal&&taskStopRemoval.gateId===removingGateId&&
+            taskStopRemoval.at===proof.reference.worldBoundary.effectiveTime;
+          if(!sameRemoval)committedTaskStops.clear();
+          taskStopRemoval=signal&&Number.isSafeInteger(removingGateId)&&removingGateId>0?
+            {signal,gateId:removingGateId,at:proof.reference.worldBoundary.effectiveTime}:null;
           for(const owner of proof.reference.routes){
             const {actorId}=owner.nativeRoute,previous=preparedTasksForStop.get(actorId),task=previous?.binding;
             const revoked=changes.find(change=>change.type==='RouteInvalidated'&&change.actorId===actorId&&change.state===4&&
@@ -3692,11 +3696,23 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     catch{return null;}
   };
   const stoppedStrollTaskRecovery=actor=>stoppedTaskRecovery(committedStrollStop,actor);
+  function settledTaskStopCut(){
+    if(!taskStopRemoval||committedTaskStops.size<2)return null;
+    const {gateId,at}=taskStopRemoval;
+    let worldBoundary=null;
+    for(const {proof,task} of committedTaskStops.values()){
+      const {worldBoundary:stopped,routes,gates}=proof.reference;
+      if(routes.length!==1||gates.length||stopped.effectiveTime!==at||!task.gateIds.includes(gateId))return null;
+      if(!worldBoundary||stopped.ticket>worldBoundary.ticket)worldBoundary=stopped;
+    }
+    return {gateId,worldBoundary};
+  }
   const stoppedTaskRemovalRecovery=actorId=>{
     const actor=typeof actorId==='number'?actorId:numericId(actorId);
     const source=committedTaskStops.get(actor),clock=nativeCausalClock(),world=nativeWorldBoundary(),task=source?.task;
+    const settledGateCut=settledTaskStopCut();
     if(!task||!clock||clock.committedThrough!==owningState.elapsed||source.revokedSequence>clock.intentSequence||
-       !sameNativeWorldBoundary(world,source.proof.reference.worldBoundary))return null;
+       !sameNativeWorldBoundary(world,settledGateCut?.worldBoundary??source.proof.reference.worldBoundary))return null;
     const cancellation=nativeTaskCancellationSource(actor),owner=source.proof.reference.routes.find(row=>row.nativeRoute.actorId===actor);
     const h=owner?.nativeRoute.routeHandle;
     if(!h||!cancellation||wasm.nav_intent_stopped_route_matches?.(actor,h.session,h.slot,h.generation,
@@ -3704,7 +3720,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const template=source.taskTemplate,settledGates=stoppedRouteGateSources(source.proof,task,template);
     if(!settledGates)return null;
     try{return {...copyTask25RemovalSource({...source,kind:'native-task25-gate-removal-recovery',version:1,
-      cancellation,profile:template.profile,settledGates}),taskTemplate:template};}
+      cancellation,profile:template.profile,settledGates,...(settledGateCut?{settledGateCut}:{})}),taskTemplate:template};}
     catch{return null;}
   };
   const stoppedTaskAfterGateRemoval=(source,removal)=>{
@@ -3713,6 +3729,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const previous=source.proof.reference.worldBoundary,stored=committedTaskStops.get(actorId),template=stored?.taskTemplate;
     const {worldBoundary:committed,removal:{entityId,mechanismId}}=removal.reference;
     if(!template||JSON.stringify(stored.proof)!==JSON.stringify(source.proof)||
+       source.settledGateCut&&JSON.stringify(source.settledGateCut)!==JSON.stringify(settledTaskStopCut())||
        !clock||clock.committedThrough!==owningState.elapsed||!sameNativeWorldBoundary(world,committed)||
        !nativeRecoveryCovers(committed,previous)||committed.ticket<=previous.ticket||
        owningState.structures.some(row=>row.id===entityId)||session.wallBarrierIds(entityId).length||nativeGateMechanismPose(entityId))return null;

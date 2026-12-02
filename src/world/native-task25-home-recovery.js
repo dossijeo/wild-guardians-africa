@@ -6,7 +6,7 @@ import {copyNativeTaskStartProposal} from './native-task-start-presentation.js';
 import {sameNativeTaskStartReference} from './native-task-start-reference.js';
 import {copyNativeTaskConsequenceAttestation,copyNativeTaskConsequenceProposal,sameNativeTaskConsequenceReference} from './native-task-consequence.js';
 import {nativeConsequenceCratePlantMatches} from './native-task-consequence.js';
-import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
+import {copyNativeWorldBoundary,nativeWorldBoundaryCovers,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {nativeStoppedPoseRows,nativeTaskRouteStopCodec as codec} from './native-worker-route-stop-codec.js';
 import {copySettledStopGates,stoppedGateSourcesMatch,stoppedRecoveryProjectionMatches} from './native-stop24-task-recovery.js';
 import {copyNativeTaskCancellationSource,nativeTaskCancellationMatchesHeldRoute} from './native-initial-idle-body.js';
@@ -38,12 +38,24 @@ export function copyTask25RemovalSource(input){
  const selector=codec.copyStoppedBody({kind:codec.stoppedBodyKind,version:1,actorId:source.actorId,stop:r});
  const bodyReference=copyNativeSuspendedBodyReference({kind:'native-suspended-body',version:1,nativeRoute:owner.nativeRoute,
    worldBoundary,bodyId:owner.bodyId,resumeGeneration:owner.resumeGeneration,suspendedAt:worldBoundary.effectiveTime});
+ const settledGates=copySettledStopGates(input.settledGates,proof,task);
+ const gateCut=input.settledGateCut;
+ let stoppedWorld=worldBoundary,settledGateCut;
+ if(gateCut!==undefined){
+   const gate=settledGates.find(gate=>gate.gateId===gateCut?.gateId);
+   stoppedWorld=copyNativeWorldBoundary(gateCut?.worldBoundary);
+   if(Object.keys(gateCut).some(key=>key!=='gateId'&&key!=='worldBoundary')||
+      r.routes.length!==1||r.gates.length||gate?.opening!==1||
+      !nativeWorldBoundaryCovers(stoppedWorld,worldBoundary)||stoppedWorld.effectiveTime!==worldBoundary.effectiveTime)
+     throw Error('Invalid Stop25 cut for an open gate');
+   settledGateCut=Object.freeze({gateId:gate.gateId,worldBoundary:stoppedWorld});
+ }
  const removal=input.removal===undefined?null:copyNativeBarrierAdditionAttestation(input.removal);
- const request=removal&&copyNativeTaskRequestReference(input.request),current=removal?.reference.worldBoundary??worldBoundary;
+ const request=removal&&copyNativeTaskRequestReference(input.request),current=removal?.reference.worldBoundary??stoppedWorld;
  if(removal){
    const gate=removal.reference.removal,h=request.requestHandle;
-   if(!gate||!task.gateIds.includes(Number(gate.entityId.slice(10)))||current.authorityEpoch!==worldBoundary.authorityEpoch||
-      current.nativeSession!==worldBoundary.nativeSession||current.ticket<=worldBoundary.ticket||current.effectiveTime<worldBoundary.effectiveTime||
+   if(!gate||!task.gateIds.includes(Number(gate.entityId.slice(10)))||settledGateCut&&gate.entityId!=='structure-'+settledGateCut.gateId||
+      !nativeWorldBoundaryCovers(current,stoppedWorld)||current.ticket<=stoppedWorld.ticket||
       request.actorId!==source.actorId||request.taskId!==source.taskId||request.targetId!==source.targetId||
       request.requestedAt!==current.effectiveTime||request.requestSequence<=revokedSequence||
       h.authorityEpoch!==held.resumeHandle.authorityEpoch||h.session!==held.resumeHandle.session||
@@ -51,9 +63,8 @@ export function copyTask25RemovalSource(input){
      throw Error('Invalid committed Stop25 gate removal and Task request');
  }
  const reference=Object.freeze({actorId:source.actorId,bodyId:owner.bodyId,worldBoundary:current,selector,epoch:task.preparedReference.worldBoundary.effectiveTime});
- const settledGates=copySettledStopGates(input.settledGates,proof,task);
  return Object.freeze({kind:removalKind,version:1,proof,task,cancellation,profile,revokedSequence,reference,bodyReference,held,
-   ...(settledGates.length?{settledGates}:{}),...(removal?{removal,request}:{})});
+   ...(settledGates.length?{settledGates}:{}),...(settledGateCut?{settledGateCut}:{}),...(removal?{removal,request}:{})});
 }
 
 export function stoppedTaskRemovalPublicationMatches(state,binding){

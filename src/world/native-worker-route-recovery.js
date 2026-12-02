@@ -737,6 +737,24 @@ export function recoveredGateRemovalReference(source,members=source?.members){
  return source?.retainedGateRemoval?.binding.reference??stop?.removal?.reference;
 }
 
+function taskStopsShareGateRemoval(taskStops){
+ const [first]=taskStops,cut=first.settledGateCut;
+ const removal=JSON.stringify(first.removal),gateCut=JSON.stringify(cut);
+ if(taskStops.some(row=>JSON.stringify(row.removal)!==removal||JSON.stringify(row.settledGateCut)!==gateCut))return false;
+ if(cut){
+   // Each copy already proved the stationary opening. The newest acquired
+   // stop must be present in the group that certifies the common world.
+   const tickets=new Set(taskStops.map(row=>row.proof.reference.worldBoundary.ticket));
+   const {mechanism}=first.settledGates.find(gate=>gate.gateId===cut.gateId);
+   return taskStops.length>1&&tickets.size===taskStops.length&&tickets.has(cut.worldBoundary.ticket)&&
+     taskStops.every(row=>row.settledGates.some(gate=>gate.gateId===cut.gateId&&gate.mechanism===mechanism));
+ }
+ const {routes,gates}=first.proof.reference,actors=new Set(taskStops.map(row=>row.reference.actorId));
+ const stop=JSON.stringify(first.proof);
+ return routes.length===taskStops.length&&actors.size===routes.length&&routes.every(owner=>actors.has(owner.nativeRoute.actorId))&&
+   taskStops.every(row=>JSON.stringify(row.proof)===stop)&&gates.every(gate=>taskStops.some(row=>row.task.gateIds.includes(gate.gateId)));
+}
+
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
@@ -888,14 +906,8 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    if(stops.some(({proof})=>!proof.held))throw Error('Grouped Stop24 requires a held Farm arrival');
    if(taskStops.some(proof=>!proof.cancellation||!sameNativeWorldBoundary(world,proof.reference.worldBoundary)))
      throw Error('Grouped Stop25 requires its gate removal source');
-   if(taskStops.length){
-     const [first]=taskStops,owners=first.proof.reference.routes,actors=new Set(taskStops.map(row=>row.reference.actorId));
-     const stop=JSON.stringify(first.proof),removal=JSON.stringify(first.removal);
-     if(owners.length!==taskStops.length||actors.size!==owners.length||owners.some(owner=>!actors.has(owner.nativeRoute.actorId))||
-        taskStops.some(row=>JSON.stringify(row.proof)!==stop||JSON.stringify(row.removal)!==removal)||
-        first.proof.reference.gates.some(gate=>!taskStops.some(row=>row.task.gateIds.includes(gate.gateId))))
-       throw Error('Grouped Stop25 requires every stopped owner and the same gate removal');
-   }
+   if(taskStops.length&&!taskStopsShareGateRemoval(taskStops))
+     throw Error('Grouped Stop25 requires every stopped owner and the same gate removal');
    if(members.some(({kind,proof})=>kind===17&&proof.reference.home))
      throw Error('Grouped settlement requires its settled Idle body');
    if(members.some(({kind,proof})=>kind===12&&!sameNativeWorldBoundary(world,proof.reference.worldBoundary)))

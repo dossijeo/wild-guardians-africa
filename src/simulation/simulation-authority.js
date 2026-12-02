@@ -1990,6 +1990,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!resources||!manifest)throw Error('Native structure preparation lacks its resource owner');
       const stop=farm?planner.stopNativeFarmArrivalAfterGpuQuiescence:planner.stopNativeTaskRouteAfterGpuQuiescence;
       const stopped=await stop({actorId:actor,getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
+        ...(task&&removingGateId!==null?{removingGateId}:{}),
         prepareResources:({resources:proposal,signal})=>resources.prepareNativeGateResources(proposal,{signal,minSequence,terrainManifest:manifest})});
       if(stopped.status!=='committed'){
         const error=Error('Native structure stop '+stopped.status+(stopped.error?': '+stopped.error:''));
