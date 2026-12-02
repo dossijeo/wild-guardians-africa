@@ -2448,6 +2448,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   identificó un comando de tutorial todavía en cola. Hosted certifica ahora
   los comandos que retira antes del primer despacho; los pendientes sin
   recibo equivalente siguen impidiendo el reemplazo.
+  [Verificación física del descarte](performance/native-gated-harvest-certified-discard-20261202.json):
+  dos pérdidas con error y una silenciosa recuperan el mismo cuerpo, con una
+  sola entrega y un solo abono por pase, y drenan Draw. Sigue pendiente el
+  contraste integral sin sello en la revisión publicada; no cierra IDs.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

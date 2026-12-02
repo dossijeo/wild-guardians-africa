@@ -61,3 +61,24 @@ de una cola no observada. Aquí el recibo certifica el descarte anterior al
 primer despacho y se exige además el corte de autoridad exacto. Pasaron
 147 pruebas dirigidas, incluidas las de recibo ausente, ajeno, duplicado,
 de control y con tiempo incorrecto.
+
+### Confirmación física del descarte
+
+El [recibo de tres ejecuciones](performance/native-gated-harvest-certified-discard-20261202.json)
+confirma en Edge/NVIDIA Turing dos pérdidas con error (`e388e74bd`, ticket 80,
+secuencia 15, descarte ID 16) y una silenciosa (`d7ed9db20`, ticket 84,
+secuencia 16, descartes 17–19). En la última el Worker se cierra tras el
+sello y sin avisar; el supervisor notifica que dejó de responder. En las tres,
+el conjunto descartado es el conjunto exacto pendiente en la ventana.
+El reemplazo dibuja al trabajador `900011`, cuerpo `1`, con edad gráfica cero
+en el tiempo sellado; cada ejecución confirma una recogida, una entrega de
+`crate-1000004`, un abono de `14/1` y drenaje de Draw. Los tiempos posteriores
+de recogida/entrega no son iguales entre pases: no es una prueba de paridad
+temporal ni de cadencia. Se conservaron los avisos 404 observados.
+
+Para reproducir la pérdida silenciosa, añadir `silent` a los tres argumentos
+del arnés. El servidor QA usa un puerto local asignado por el sistema. El
+siguiente control íntegro debe cortar **antes** del sello y comprobar que se
+ofrece el guardado sin adoptar ni dibujar el avance incompleto; la cobertura
+actual de ese control no incluye el recorrido completo Hosted/ventana/Draw
+sobre esta revisión. `A6-04.e-R3`, `A6-04.e-R4` y `A6-04.f-R4` siguen abiertos.
