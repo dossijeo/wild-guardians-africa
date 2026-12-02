@@ -1,0 +1,320 @@
+{
+  "scope": "Edge / WASM / NVIDIA WebGPU; plain advance clock, not a cadence test",
+  "cases": [
+    {
+      "mode": "unstamped",
+      "ok": true,
+      "revision": "aa3aa87b88955081eae07e750b52722e1244d365",
+      "fixtureSha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "rawSha256": "f6c5d5cfaadce7b5ecf61fe0b5ded2f9cebad582c6525de540dbeafaccaeeea8",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "cut": {
+        "sequence": 16,
+        "elapsed": 19.44999999999992,
+        "ticket": 84
+      },
+      "hosted": {
+        "authorityCut": null,
+        "message": "Uncaught Error: QA Harvest loss before shared-result stamp"
+      },
+      "window": {
+        "phase": "running",
+        "pendingKinds": [],
+        "pendingIds": [],
+        "visualFault": false,
+        "checkpointThrough": null,
+        "received": 15,
+        "exact": false,
+        "supplied": false,
+        "lostHosted": false
+      },
+      "draw": [
+        {
+          "epoch": "8d78cf20-493f-4378-8a35-186ec7364e03/1",
+          "elapsed": 19.39999999999992,
+          "age": 0,
+          "body": 1,
+          "actor": 900011
+        }
+      ],
+      "drain": {
+        "harvestEpochs": [
+          "8d78cf20-493f-4378-8a35-186ec7364e03/1"
+        ],
+        "maxElapsed": 19.39999999999992,
+        "maxSequence": 30,
+        "maxHarvestAge": 0
+      },
+      "unsealedWrite": {
+        "ticket": 84,
+        "stamp": 0,
+        "bytes": 38232
+      },
+      "preparedClocks": [
+        {
+          "clockSequence": 5,
+          "committedThrough": 19.41999999999992
+        },
+        {
+          "clockSequence": 6,
+          "committedThrough": 19.43999999999992
+        },
+        {
+          "clockSequence": 7,
+          "committedThrough": 19.44999999999992
+        }
+      ],
+      "fallback": {
+        "offer": "La simulación se ha detenido\n\nVuelve al menú para continuar desde el último guardado. Se perderán los cambios posteriores a ese guardado.\n\nVolver al menú",
+        "menu": true,
+        "confirmedElapsed": 19.39999999999992,
+        "savedBefore": {
+          "digest": "ce273a7f24335dc13d9efeba974053cc2326171afbbf5dd7b58193b58f61d37e",
+          "elapsed": 19.39999999999992,
+          "slotId": "spatial-campaign"
+        },
+        "savedAfter": {
+          "digest": "ce273a7f24335dc13d9efeba974053cc2326171afbbf5dd7b58193b58f61d37e",
+          "elapsed": 19.39999999999992,
+          "slotId": "spatial-campaign"
+        },
+        "drained": {
+          "kind": "draw-drained",
+          "harvestEpochs": [
+            "8d78cf20-493f-4378-8a35-186ec7364e03/1"
+          ],
+          "maxElapsed": 19.39999999999992,
+          "maxSequence": 30,
+          "maxHarvestAge": 0
+        }
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "mode": "error",
+      "ok": true,
+      "revision": "aa3aa87b88955081eae07e750b52722e1244d365",
+      "fixtureSha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "rawSha256": "6c2fbc3116a433ad6f9181c19ce996541830799b86eb4fd12e1e6ca173e54401",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "cut": {
+        "sequence": 15,
+        "elapsed": 19.44999999999992,
+        "ticket": 80
+      },
+      "hosted": {
+        "authorityCut": {
+          "sequence": 15,
+          "elapsed": 19.44999999999992,
+          "discardedCommands": [
+            16
+          ]
+        },
+        "message": "Uncaught Error: QA staged Harvest authority loss"
+      },
+      "window": {
+        "phase": "running",
+        "pendingKinds": [
+          "tutorialCommand"
+        ],
+        "pendingIds": [
+          16
+        ],
+        "visualFault": false,
+        "checkpointThrough": 15,
+        "received": 15,
+        "exact": true,
+        "supplied": true,
+        "lostHosted": false
+      },
+      "draw": [
+        {
+          "epoch": "eb597f4c-22a2-4093-bd79-d4fbfb5e87be/1",
+          "elapsed": 19.39999999999992,
+          "age": 0,
+          "body": 1,
+          "actor": 900011
+        },
+        {
+          "epoch": "2e016038-fa85-4fce-ab84-9c64a7c26dbd/1",
+          "elapsed": 19.44999999999992,
+          "age": 0,
+          "body": 1,
+          "actor": 900011
+        }
+      ],
+      "drain": {
+        "harvestEpochs": [
+          "2e016038-fa85-4fce-ab84-9c64a7c26dbd/1"
+        ],
+        "maxElapsed": 31.900000000000098,
+        "maxSequence": 226,
+        "maxHarvestAge": 2.049999952316284
+      },
+      "replacement": {
+        "elapsed": 19.44999999999992,
+        "sequence": 15
+      },
+      "settlement": {
+        "picked": [
+          {
+            "id": "event-29210",
+            "type": "CropPicked",
+            "workerId": "worker-900011",
+            "targetId": "plant-1000002",
+            "crateId": "crate-1000004",
+            "simulationTime": 22.79999999999997,
+            "presentation": {
+              "x": -14,
+              "z": 13.8
+            }
+          }
+        ],
+        "delivered": [
+          {
+            "id": "event-29212",
+            "type": "CrateDelivered",
+            "workerId": "worker-900011",
+            "targetId": "crate-1000004",
+            "species": "mijo",
+            "multiplyIncome": {
+              "n": "0",
+              "d": "1"
+            },
+            "simulationTime": 31.850000000000097
+          }
+        ],
+        "credit": {
+          "n": "14",
+          "d": "1"
+        }
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "mode": "silent",
+      "ok": true,
+      "revision": "aa3aa87b88955081eae07e750b52722e1244d365",
+      "fixtureSha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "rawSha256": "a639397662caf90e97ba002f70dd0267dceb6ab986c417824ecc3b29cd642735",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "cut": {
+        "sequence": 15,
+        "elapsed": 19.44999999999992,
+        "ticket": 80
+      },
+      "hosted": {
+        "authorityCut": {
+          "sequence": 15,
+          "elapsed": 19.44999999999992,
+          "discardedCommands": [
+            16,
+            17,
+            18
+          ]
+        },
+        "message": "Simulation authority stopped responding"
+      },
+      "window": {
+        "phase": "running",
+        "pendingKinds": [
+          "tutorialCommand",
+          "tutorialCommand",
+          "tutorialCommand"
+        ],
+        "pendingIds": [
+          16,
+          17,
+          18
+        ],
+        "visualFault": false,
+        "checkpointThrough": 15,
+        "received": 15,
+        "exact": true,
+        "supplied": true,
+        "lostHosted": false
+      },
+      "draw": [
+        {
+          "epoch": "92e5b3de-ad53-4225-8849-98d1c17f6911/1",
+          "elapsed": 19.39999999999992,
+          "age": 0,
+          "body": 1,
+          "actor": 900011
+        },
+        {
+          "epoch": "4b2d2d71-ea93-4085-9739-7cea4cff7d40/1",
+          "elapsed": 19.44999999999992,
+          "age": 0,
+          "body": 1,
+          "actor": 900011
+        }
+      ],
+      "drain": {
+        "harvestEpochs": [
+          "4b2d2d71-ea93-4085-9739-7cea4cff7d40/1"
+        ],
+        "maxElapsed": 32.0000000000001,
+        "maxSequence": 226,
+        "maxHarvestAge": 2.049999952316284
+      },
+      "replacement": {
+        "elapsed": 19.44999999999992,
+        "sequence": 15
+      },
+      "settlement": {
+        "picked": [
+          {
+            "id": "event-29210",
+            "type": "CropPicked",
+            "workerId": "worker-900011",
+            "targetId": "plant-1000002",
+            "crateId": "crate-1000004",
+            "simulationTime": 22.94999999999997,
+            "presentation": {
+              "x": -14,
+              "z": 13.8
+            }
+          }
+        ],
+        "delivered": [
+          {
+            "id": "event-29212",
+            "type": "CrateDelivered",
+            "workerId": "worker-900011",
+            "targetId": "crate-1000004",
+            "species": "mijo",
+            "multiplyIncome": {
+              "n": "0",
+              "d": "1"
+            },
+            "simulationTime": 31.9500000000001
+          }
+        ],
+        "credit": {
+          "n": "14",
+          "d": "1"
+        }
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
+  ]
+}

@@ -102,3 +102,25 @@ corte recuperable sin convertir el FIFO de recursos en dueño del reloj y sin
 retener publicaciones necesarias para resolver mutaciones que esperan a Draw.
 La secuencia local de Draw y la secuencia de resultados de autoridad no son
 intercambiables. No hay cambios en producción ni cierres de IDs en este pase.
+
+### Resultado antes del reloj en avances ordinarios
+
+En `aa3aa87b8`, un `advance` síncrono con slot compartido retiene solo los
+permisos del reloj hasta publicar el resultado. Se mantienen en orden, sin
+reenumerarlos. Si el avance falla antes de publicar, no los libera. Los cambios
+de intención, las dependencias con Draw y los recorridos asíncronos conservan
+el flujo directo anterior; esta corrección no afirma cubrir sus cortes. El
+FIFO de recursos no concede tiempo, y Wild Engine sigue siendo su único autor.
+Como referencia se contrastó [Redis 7.2.4, `src/multi.c`](https://github.com/redis/redis/blob/7.2.4/src/multi.c),
+`queueMultiCommand` y `discardTransaction`: separar cola privada, publicación y
+descarte. Aquí se retienen permisos, no se cambia ni se revierte la simulación.
+
+Pasaron 174 pruebas dirigidas. El [recibo de los tres controles](performance/native-gated-harvest-plain-clock-boundary-20261202.json)
+en Edge/NVIDIA Turing confirma que, sin sello, Draw drenó en `19.39999999999992`
+y edad gráfica cero: no mostró los 50 ms rechazados. El menú mantuvo el
+guardado idéntico. Con sello, las pérdidas explícita y silenciosa recuperaron
+el mismo cuerpo y terminaron con una sola entrega, un abono de 14 y drenaje.
+
+Sigue pendiente calificar la frontera cuando un avance cede para una mutación
+y Draw debe responder antes del resultado, además de la cadencia. No se cierran
+`A6-04.e-R3`, `A6-04.e-R4` ni `A6-04.f-R4`.

@@ -2454,6 +2454,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   [Control sin sello](native-gated-harvest-exact-checkout-20261202.md#control-sin-sello-el-guardado-se-conserva-draw-se-adelanta-al-corte-recuperable):
   Hosted y la ventana rechazan el corte, el menú conserva el guardado, pero
   Draw alcanza los 50 ms del avance rechazado por el reloj directo. Sigue abierto.
+  [Control corregido para avances síncronos](performance/native-gated-harvest-plain-clock-boundary-20261202.json):
+  Draw no alcanza el avance sin sello; ambas pérdidas con sello siguen
+  recuperando y entregando una vez. Quedan las fronteras con dependencias de Draw.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
