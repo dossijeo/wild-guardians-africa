@@ -1,0 +1,175 @@
+{
+  "scope": "Same restored fixture, no pause vs pause during the opening; not live vs restored or a cadence test",
+  "comparatorExit": 1,
+  "qualification": {
+    "sameCut": false,
+    "sameOutcome": true,
+    "sameEvents": true,
+    "sameDrawStages": true,
+    "sameEventTimes": false,
+    "sameDrawTimes": false
+  },
+  "firstStrikeOtherMinusControl": {
+    "prepared": 0,
+    "ready": -0.049999999999954525,
+    "acquired": -0.049999999999954525,
+    "firstDraw": -0.049999999999954525,
+    "prepareToReadySeconds": -0.049999999999954525,
+    "readyToAcquiredSeconds": 0
+  },
+  "advanceCuts": {
+    "control": 1428,
+    "pause": 1430,
+    "firstDifference": {
+      "index": 0,
+      "control": 252.26600000000516,
+      "pause": 252.31600000000518
+    }
+  },
+  "cases": [
+    {
+      "policy": "control",
+      "revision": "835e3f7cf647609ac081209e5204bdb930bfac43",
+      "fixtureSha256": "80dd986b478db32960727e63969f0ea7eba490fe80ae52849e5e7efd731296bc",
+      "rawSha256": "74228566efecdaf787863f1a4bf5704afaaa3dd3f8023396d5f7150c37df4191",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "strikeFenceDelayMs": 500,
+      "openingCut": 252.16600000000514,
+      "outcome": {
+        "hp": 560,
+        "workers": [
+          {
+            "id": "worker-21",
+            "personId": "person-20",
+            "status": "home",
+            "hits": 0
+          }
+        ],
+        "crops": [
+          "plant-3",
+          "plant-5"
+        ],
+        "ledgerUnchanged": true
+      },
+      "firstStrike": {
+        "timing": {
+          "dispatch": 291.91599999997334,
+          "prepared": 291.91599999997334,
+          "ready": 292.8159999999725,
+          "acquired": 293.0659999999723,
+          "firstDraw": 293.0659999999723,
+          "prepareToReadySeconds": 0.8999999999991815,
+          "readyToAcquiredSeconds": 0.24999999999977263,
+          "prepareToReadyMs": 2049.989990234375,
+          "readyToResultMs": 541.114990234375
+        },
+        "fenceElapsed": {
+          "request": 292.8159999999725,
+          "ready": 292.8159999999725,
+          "ack": 293.0659999999723
+        },
+        "readyHandoffMs": 0.295166015625,
+        "opportunityMs": 10.454833984375,
+        "quiescenceMs": 528.28515625,
+        "ackToResultMs": 2.079833984375,
+        "injectedFenceMs": 515.5751953125
+      },
+      "raidEnd": 323.58599999994453,
+      "absence": {
+        "kind": "raid-draw-absent",
+        "actorId": 28,
+        "elapsed": 323.73599999994457,
+        "sequence": 1062
+      },
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "dd5e2558-cd20-4d88-a99b-e6e39e18e5ca/1"
+        ],
+        "maxElapsed": 323.73599999994457,
+        "maxSequence": 1063,
+        "maxHarvestAge": null
+      },
+      "browserErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "policy": "pause",
+      "revision": "835e3f7cf647609ac081209e5204bdb930bfac43",
+      "fixtureSha256": "80dd986b478db32960727e63969f0ea7eba490fe80ae52849e5e7efd731296bc",
+      "rawSha256": "27efbdc6bd3546429c91bb167abfa2bd8666dc08b42e9b88f23d084209517abd",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "strikeFenceDelayMs": 500,
+      "openingCut": 252.21600000000515,
+      "outcome": {
+        "hp": 560,
+        "workers": [
+          {
+            "id": "worker-21",
+            "personId": "person-20",
+            "status": "home",
+            "hits": 0
+          }
+        ],
+        "crops": [
+          "plant-3",
+          "plant-5"
+        ],
+        "ledgerUnchanged": true
+      },
+      "firstStrike": {
+        "timing": {
+          "dispatch": 291.91599999997334,
+          "prepared": 291.91599999997334,
+          "ready": 292.76599999997256,
+          "acquired": 293.01599999997234,
+          "firstDraw": 293.01599999997234,
+          "prepareToReadySeconds": 0.8499999999992269,
+          "readyToAcquiredSeconds": 0.24999999999977263,
+          "prepareToReadyMs": 1929.260009765625,
+          "readyToResultMs": 557.59521484375
+        },
+        "fenceElapsed": {
+          "request": 292.76599999997256,
+          "ready": 292.76599999997256,
+          "ack": 293.01599999997234
+        },
+        "readyHandoffMs": 0.35009765625,
+        "opportunityMs": 32.14501953125,
+        "quiescenceMs": 523.340087890625,
+        "ackToResultMs": 1.760009765625,
+        "injectedFenceMs": 514.1201171875
+      },
+      "raidEnd": 323.7359999999444,
+      "absence": {
+        "kind": "raid-draw-absent",
+        "actorId": 28,
+        "elapsed": 323.88599999994443,
+        "sequence": 1020
+      },
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "e317574f-5da1-43d8-b42f-3fe1d53eb912/1"
+        ],
+        "maxElapsed": 323.88599999994443,
+        "maxSequence": 1021,
+        "maxHarvestAge": null
+      },
+      "browserErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
+  ]
+}

@@ -2588,6 +2588,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   también difieren; la variación sin pausa no permite atribuirle los 100 ms
   del par anterior. El siguiente contraste conserva el fence real y omite
   la espera artificial del arnés para Strike27.
+  La [pasada instrumentada con pausa](performance/native-desert-restored-mixed-raid-strike-pause-20261202.json)
+  también conserva las consecuencias y drena. Frente al primer control,
+  READY, adquisición y primer Draw de Strike27 se adelantan 50 ms lógicos
+  desde la misma preparación; READY → adquisición sigue en 250 ms. No
+  coincide el corte de apertura y el fin de la incursión se retrasa 150 ms.
+  Esta pasada tampoco demuestra paridad temporal ni atribuye el desfase a la pausa.
   Ninguno de estos pares compara partida continua con recarga.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
