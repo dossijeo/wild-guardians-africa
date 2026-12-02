@@ -1989,14 +1989,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const resources=nativeResourcePreparation,manifest=getTerrainManifest?.(),minSequence=sequence;
       if(!resources||!manifest)throw Error('Native structure preparation lacks its resource owner');
       const stop=farm?planner.stopNativeFarmArrivalAfterGpuQuiescence:planner.stopNativeTaskRouteAfterGpuQuiescence;
-      const gate=task&&owner.openRemovalGate;
-      if(gate?.gateOpen===1){
+      const gate=task&&owner.removalGate?.target;
+      if(gate?.gateOpen>0){
         const beforeFirst=!owner.stoppedTasks?.length;
         const cohort=beforeFirst?ordinaryWorkerRecovery():null;
-        if(!beforeFirst||cohort?.executions.length===2&&cohort.members.every(({kind})=>kind===14)&&
-           cohort.executions.every(({binding})=>binding.gateIds.length===1&&binding.gateIds[0]===removingGateId))
+        const sharedTasks=cohort?.executions.length===2&&cohort.members.every(({kind})=>kind===14)&&
+          cohort.executions.every(({binding})=>binding.gateIds.length===1&&binding.gateIds[0]===removingGateId);
+        if(sharedTasks||!beforeFirst&&owner.removalGate.wasOpen&&gate.gateOpen===1)
           owner.gateStopCut={world:planner.nativeWorldResourceBoundary(),gate,route:currentTask.nativeRoute,
-            ...(beforeFirst?{tasks:cohort.executions.map(({binding})=>binding)}:{})};
+            ...(sharedTasks?{tasks:cohort.executions.map(({binding})=>binding)}:{})};
       }
       const stopped=await stop({actorId:actor,getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
         ...(task&&removingGateId!==null?{removingGateId}:{}),
@@ -2032,7 +2033,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const first=quoteNativeGateRemoval(owner.command);
     if(first.rejection||first.duplicate){owner.rejection=first.rejection;owner.ready=true;return {version:1};}
     const gateId=Number(first.target.id.slice('structure-'.length));
-    owner.openRemovalGate=first.target.gateOpen===1?first.target:null;
+    owner.removalGate={target:first.target,wasOpen:first.target.gateOpen===1};
     owner.gateStops=stopNativeStructureActors(owner,planner.inspectNativeGateRemovalStops(first.target.id),gateId);
     const stopped=await owner.gateStops;
     if(!stopped){
@@ -2252,7 +2253,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!gateStopCut)return true;
       const {gate,route,tasks}=gateStopCut,execution=planner.nativeTaskExecution(route.actorId);
       const cohort=tasks?ordinaryWorkerRecovery():null;
-      return nativeGateOwners.includes(gate)&&gate.gateOpen===1&&execution?.arrived===false&&
+      return nativeGateOwners.includes(gate)&&(tasks?gate.gateOpen>0:gate.gateOpen===1)&&execution?.arrived===false&&
         sameNativeRouteReference(execution.nativeRoute,route)&&(!tasks||cohort?.executions.length===tasks.length&&
           cohort.executions.every((row,i)=>nativeWorkerRouteRecoveryProfile(14).sameAttestation(row.binding,tasks[i])));
     };

@@ -599,8 +599,8 @@ for(const preparerFirst of [false,true])for(const advances of [false,true])test(
  }
 });
 
-for(const preparerFirst of [false,true])test(
- `replacement keeps both live Tasks before the first Stop25 (${preparerFirst?'preparer first':'hold first'})`,{timeout:30000},async t=>{
+for(const fullyOpen of [false,true])for(const preparerFirst of [false,true])test(
+ `replacement keeps both live Tasks before the first Stop25 (${fullyOpen?'open':'opening'} gate, ${preparerFirst?'preparer first':'hold first'})`,{timeout:30000},async t=>{
  const {state,gate,chunkKeys}=twoTasksAtSharedGate();
  let releaseReady,withheld;
  const retained=new Promise(resolve=>releaseReady=resolve);
@@ -610,7 +610,8 @@ for(const preparerFirst of [false,true])test(
  const ports=new MessageChannel(),command={kind:'removeWall',id:'lose-before-task-stops',targetId:gate.id};
  let replacement,attached=false;
  try{
-  const cut=await advanceToSharedTaskGate(f,gate.id,{fullyOpen:true}),at=cut.elapsed;
+  const cut=await advanceToSharedTaskGate(f,gate.id,{fullyOpen}),at=cut.elapsed;
+  const opening=cut.structures.find(row=>row.id===gate.id).gateOpen;
   const prior=f.records.filter(row=>row.kind==='task-start'&&row.committed).map(row=>row.resources);
   const old=f.host.inspect().nativeRouteFrame;
   const declined=assert.rejects(f.authority.prepareNativeStructureCommand(command),/Native structure stop/);
@@ -620,7 +621,7 @@ for(const preparerFirst of [false,true])test(
   readyAbandoned.catch(()=>{});
   assert.equal(old.worldBoundary.ticket,4);
   assert.equal(withheld.resources.worldBoundary.ticket,5);
-  assert.deepEqual(withheld.resources.nativeStop.routes.map(({bodyId})=>bodyId),[1]);
+  assert.deepEqual(withheld.resources.nativeStop.routes.map(({bodyId})=>bodyId),fullyOpen?[1]:[1,2]);
   if(preparerFirst){f.retireResourceEndpoint();releaseReady();await declined;}
   const losing=f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
   losing.catch(()=>{});
@@ -674,10 +675,11 @@ for(const preparerFirst of [false,true])test(
   const after=f.advance(.05);
   assert(after.elapsed>at);
   assert.deepEqual(after.workers.map(worker=>worker.taskId),cut.workers.map(worker=>worker.taskId));
-  assert(after.structures.some(row=>row.id===gate.id));
+  const openingAfter=after.structures.find(row=>row.id===gate.id).gateOpen;
+  if(fullyOpen)assert.equal(openingAfter,opening);else assert(openingAfter>opening);
   assert.equal(after.ledger.entries[command.id],undefined);
   assert.deepEqual(f.faults,[]);assert.deepEqual(host.inspect().errors,[]);
-  t.diagnostic(JSON.stringify({preparerFirst,at,world:source.worldBoundary.ticket,ages:receipt.members.map(row=>row.relativeTime),gateOwner:refs[1].actorId}));
+  t.diagnostic(JSON.stringify({preparerFirst,at,opening,openingAfter,world:source.worldBoundary.ticket,ages:receipt.members.map(row=>row.relativeTime),gateOwner:refs[1].actorId}));
  }finally{
   releaseReady();
   try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
