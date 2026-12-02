@@ -2542,8 +2542,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   ya congela los dos cuerpos y la hoja mientras Home18 y Route26 comparten
   Draw. Al reanudar, la solicitud de avance rápido no acelera una incursión
   activa: ambas marchas siguen a ×1 con las mismas asignaciones. El control
-  usa Game, WASM y Draw determinista y llega al regreso civil; falta GPU
-  física para esta política de reloj con los tres participantes.
+  usa Game, WASM y Draw determinista y llega al regreso civil. El
+  [recibo NVIDIA](performance/native-desert-mixed-flight-hosted-pause-20261202.json)
+  confirma el corte a 20,15 s, las tres muestras retenidas y la reanudación
+  a ×1 con las mismas asignaciones. Home19 conserva el cuerpo y Draw drena.
+  La hoja ya estaba abierta y asentada: falta el caso con la hoja en tránsito
+  y un cambio efectivo de velocidad fuera de la incursión.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de

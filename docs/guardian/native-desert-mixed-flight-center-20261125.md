@@ -8,6 +8,17 @@ Box2D une las envolventes del principio y del final antes de consultar posibles 
 
 ## Huida por un portón
 
+El [control físico de pausa y reanudación](performance/native-desert-mixed-flight-hosted-pause-20261202.json)
+con Edge y NVIDIA Turing sobre `669735d9f` retuvo Home18, Route26 y el reloj
+del portón 1000000 a 20,15 s. Las dos muestras pausadas, con avance rápido
+desactivado y activado desde Hosted, conservaron las poses, edades y apertura.
+Draw reanudó a 20,20 s y ×1 con los cuerpos 1 y 2; una incursión activa no
+admite el avance nocturno ×5. El trabajador llegó a Home19 a 20,95 s sin
+daño, la hoja conservó 60 HP y Draw drenó sin errores. La hoja estaba
+asentada en apertura 1 durante la pausa. El ensayo termina en el refugio:
+no certifica una pausa durante un giro, un cambio efectivo ×1 → ×5 → ×1,
+el regreso civil de esa misma pasada ni la cadencia.
+
 El contraste de CPU combina el portón certificado de `(-14, 8,2)` con el nacimiento diurno del caso sur. Farm23 adquiere la puerta y la incursión comienza con el trabajador dentro del vano. Stop24 adquiere el mismo cuerpo y declara el refugio. `prepareRaidFlightAnimal` excluye la cohorte cuando hay un motor instalado, antes de invocar la selección ordinaria. La partida queda detenida antes de Home18. El selector aplicado por separado al mismo estado encuentra `structure-2` con un corredor de 43 puntos.
 
 Un control privado dejó pasar únicamente ese portón y añadió al paquete determinista el reloj de hoja que pide el Host. Home18 adquirió el corredor por el vano y el animal adquirió su ruta al centro en el otro cuerpo. Home19 completó la ausencia a t=15,10 s, con la hoja abierta y el animal aún en marcha. Ese control empleó WASM y una cola GPU determinista.
