@@ -258,3 +258,18 @@ traza anterior sin fallo, la adquisición se adelantó 0,30 s: 0,15 s en el
 despacho y otros 0,15 s entre preparación y READY. Esto no mide cadencia ni
 atribuye el desfase observado a la recarga. Queda contrastar la traza tras
 Continuar, que debe observar por separado ambas fronteras.
+
+El [par enfocado](performance/native-unattended-gate-first-strike-pair-20261202.json)
+terminó en serie sobre `2e4e3e02e`, con el mismo fixture y NVIDIA Turing.
+Ambas aproximaciones terminan a `407.7271180465143` s. Tras Continuar el
+despacho ocurre a `409.75181618884545` s frente a `408.55181618884654` s.
+Preparación → READY baja de 0,90 a 0,85 s de simulación y READY → adquisición
+sube de 0,25 a 0,30 s: la suma permanece en 1,15 s. Draw presenta al reloj
+adquirido en ambas pasadas y ambos consumidores drenan.
+
+En este par los 1,20 s de diferencia aparecen antes de solicitar recursos,
+no durante READY. El signo tampoco coincide con el par anterior. El
+siguiente control debe trazar la llegada nativa efectiva, el primer despertar
+del productor y la disponibilidad de los dueños de publicación y recursos
+hasta el despacho. El fin nominal de la aproximación no prueba cuándo quedó
+habilitado el productor. No se califica cadencia ni se cierra ningún ID.
