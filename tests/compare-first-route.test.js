@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const script=fileURLToPath(new URL('../tools/guardian/compare-first-route.mjs',import.meta.url));
-function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxElapsed=20,packetDelay=0,invalidPhase=false,missingDispatch=false,clockSource,lateReceipt=false}={}){
+function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxElapsed=20,packetDelay=0,invalidPhase=false,missingDispatch=false,clockSource,lateReceipt=false,earlyAck=false}={}){
  const preparedBoundary={version:1,authorityEpoch:mode,nativeSession:1,ticket:2,effectiveTime:start};
  const acquired=start+wait+.25,boundary={...preparedBoundary,ticket:3,effectiveTime:acquired};
  const row=(stage,elapsed,at,fields={})=>({stage,elapsed,at,actorId:'animal-28',requestSequence:2,...fields});
@@ -19,7 +19,7 @@ function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxEla
   {kind:'runtime-dispatch-state',session:mode,reason:'host-guard',head:'steps',queuedSteps:1,at:1111},
   {kind:'host-dispatch-guard',session:mode,command:'advance',reason:'presentation',at:1111},
   {kind:'host-dispatch-guard',session:'retired',command:'advance',reason:'terrain',at:1200},
-  {kind:'visual-pressure',session:mode,reason:'candidate-pressure',candidateSequence:4,at:1105},
+   ...(earlyAck?[]:[{kind:'visual-pressure',session:mode,reason:'candidate-pressure',candidateSequence:4,at:1105}]),
   {kind:'visual-pressure',session:'retired',reason:'journal-saturation',at:1200},
   {kind:'visual-pressure',session:mode,reason:null,at:1450},
   {kind:'checkpoint-flow',session:mode,stage:'hold-start',sequence:3,at:900},
@@ -27,7 +27,7 @@ function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxEla
   {kind:'checkpoint-flow',session:mode,stage:'hold-release',sequence:3,at:1455},
   {kind:'checkpoint-flow',session:'retired',stage:'host-ack',sequence:4,at:1460},
   {kind:'checkpoint-flow',session:mode,stage:'surface-commit',sequence:4,at:1460},
-  {kind:'checkpoint-flow',session:mode,stage:'surface-ack',sequence:4,at:1490},
+   {kind:'checkpoint-flow',session:mode,stage:'surface-ack',sequence:4,at:earlyAck?1459:1490},
   {kind:'checkpoint-flow',session:mode,stage:'host-ack',sequence:4,at:1510}];
  return {mode,ok:true,revision:'same',fixtureSha256,clockSource,adapter:{vendor:'nvidia',architecture:'turing'},
   notes,
@@ -50,7 +50,8 @@ for(const [name,options,error] of [
  ['rejects a drain from before the witnessed frame',{maxElapsed:10},/drain does not cover/],
  ['rejects a phase from another boundary',{invalidPhase:true},/phase: packet-ready/],
  ['rejects reversed wall-clock marks',{packetDelay:-850},/Out-of-order Route26 phase/],
- ['rejects a result with no matching dispatch',{missingDispatch:true},/result without Hosted dispatch/],
+  ['rejects a result with no matching dispatch',{missingDispatch:true},/result without Hosted dispatch/],
+  ['rejects an ACK before adoption even without candidate pressure',{earlyAck:true},/Out-of-order checkpoint 4: surface-ack/],
 ])test(`Route26 comparison ${name}`,t=>{
  const dir=mkdtempSync(join(tmpdir(),'wg-route-compare-'));
  t.after(()=>rmSync(dir,{recursive:true}));

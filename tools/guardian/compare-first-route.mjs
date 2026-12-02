@@ -88,6 +88,26 @@ function readStepFlow(notes,route){
   };
   const hostedReceipt=longestGap&&receipts.find(n=>n.sequence===longestGap.result.sequence);
   const checkpointRows=notes.filter(n=>n.kind==='checkpoint-flow'&&n.session===session);
+  // A shorter hold can avoid pressure entirely. Audit adoption order for
+  // every observed checkpoint, not only those that blocked the sender.
+  const checkpointStages=['surface-receipt','surface-commit','surface-ack','host-ack'];
+  const lifecycles=new Map();
+  for(const n of checkpointRows){
+   if(!checkpointStages.includes(n.stage))continue;
+   if(!lifecycles.has(n.sequence))lifecycles.set(n.sequence,new Map());
+   const stages=lifecycles.get(n.sequence);
+   assert.ok(!stages.has(n.stage),`Duplicate checkpoint stage ${n.sequence}: ${n.stage}`);
+   stages.set(n.stage,n.at);
+  }
+  for(const [sequence,stages] of lifecycles){
+   let previous=-Infinity;
+   for(const stage of checkpointStages){
+    if(!stages.has(stage))continue; // A trace can stop before the ACK arrives.
+    const at=stages.get(stage);
+    assert.ok(Number.isFinite(at)&&at>=previous,`Out-of-order checkpoint ${sequence}: ${stage}`);
+    previous=at;
+   }
+  }
   const checkpointFlow=checkpointRows.length?pressure.filter(n=>n.reason==='candidate-pressure'&&inWindow(n,prepare,committed)).map(block=>{
    const stages=checkpointRows.filter(n=>n.sequence===block.candidateSequence&&!n.stage.startsWith('hold-')).toSorted((a,b)=>a.at-b.at);
    const receipt=stages.find(n=>n.stage==='surface-receipt');
