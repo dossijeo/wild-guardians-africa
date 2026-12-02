@@ -2519,7 +2519,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   frente a un umbral de 128, con 90 publicaciones en cola y sin saturación
   del diario. El [contraste tras Continuar](performance/native-unattended-gate-route-pressure-pair-20261202.json)
   reproduce la misma guarda y el mismo umbral con 71 publicaciones en cola.
-  Queda localizar dónde se retrasa el ACK del candidato.
+  La [traza de adopción](performance/native-unattended-gate-checkpoint-flow-pair-20261202.json)
+  distingue dos esperas: en el control, el candidato se recibe después de
+  liberar la retención; tras Continuar, ya recibido, espera a que se libere
+  para adoptarse. El ACK de esa segunda pasada llega a Hosted en 1,67 ms.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

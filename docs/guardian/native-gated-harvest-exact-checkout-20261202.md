@@ -485,3 +485,21 @@ enlaza los ACK por sesión y secuencia; las retenciones se correlacionan por
 tiempo porque su secuencia indica la última publicación adoptada, no el
 candidato. Una etapa ausente queda sin acreditar, no se interpreta como
 un ACK perdido. No se altera el orden de los acuses ni las guardas.
+
+El [par de adopción en NVIDIA](performance/native-unattended-gate-checkpoint-flow-pair-20261202.json)
+ubicó la espera en dos fronteras distintas. En el control, al bloquearse
+Hosted, el último recibo era 1754 y el candidato 1756 no entró en la ventana
+de Surface hasta unos 130 ms después de liberar la retención de Route26.
+La captura terminó sin acreditar la adopción ni el ACK de ese candidato.
+Tras Continuar, el candidato 1691 llegó durante la retención y fue adoptado
+4,21 s después de recibirse, unos 45 ms tras la liberación. Surface envió
+el ACK sin aplazamiento unos 80 ms después de la adopción y Hosted lo
+recibió 1,67 ms después. Ambos Draw drenaron. El transporte del ACK no
+explica la espera observada tras Continuar.
+
+La regresión de retención comprueba que el recibo no acredita adopción:
+tanto el ACK de un checkpoint preparado como el de uno aplazado esperan
+a que se adopte la publicación y termine su preparación. El siguiente
+bloqueo es reducir la espera de preparación de Route26 o acotar la ventana
+de retención, sin perder la frontera de adopción ni la reserva del diario.
+No se mide cadencia ni se cierran IDs.

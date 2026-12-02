@@ -93,7 +93,9 @@ function readStepFlow(notes,route){
    const receipt=stages.find(n=>n.stage==='surface-receipt');
    // Holds name the last adopted sequence, not necessarily the candidate.
    const holds=checkpointRows.filter(n=>n.stage.startsWith('hold-')).toSorted((a,b)=>a.at-b.at);
-   const from=receipt?.at??prepare.at,end=stages.find(n=>n.stage==='host-ack')?.at??committed.at;
+   // Pressure can start while the candidate is still in the sender's queue.
+   const from=Math.min(receipt?.at??block.at,block.at);
+   const end=stages.find(n=>n.stage==='host-ack')?.at??Math.max(committed.at,receipt?.at??block.at);
    return {candidateSequence:block.candidateSequence,blockedAt:block.at,stages,
     holdAtStart:holds.findLast(n=>n.at<=from)??null,holdChanges:holds.filter(n=>n.at>from&&n.at<=end)};
   }):undefined;

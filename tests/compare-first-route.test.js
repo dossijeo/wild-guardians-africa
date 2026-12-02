@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const script=fileURLToPath(new URL('../tools/guardian/compare-first-route.mjs',import.meta.url));
-function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxElapsed=20,packetDelay=0,invalidPhase=false,missingDispatch=false,clockSource}={}){
+function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxElapsed=20,packetDelay=0,invalidPhase=false,missingDispatch=false,clockSource,lateReceipt=false}={}){
  const preparedBoundary={version:1,authorityEpoch:mode,nativeSession:1,ticket:2,effectiveTime:start};
  const acquired=start+wait+.25,boundary={...preparedBoundary,ticket:3,effectiveTime:acquired};
  const row=(stage,elapsed,at,fields={})=>({stage,elapsed,at,actorId:'animal-28',requestSequence:2,...fields});
@@ -23,7 +23,7 @@ function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxEla
   {kind:'visual-pressure',session:'retired',reason:'journal-saturation',at:1200},
   {kind:'visual-pressure',session:mode,reason:null,at:1450},
   {kind:'checkpoint-flow',session:mode,stage:'hold-start',sequence:3,at:900},
-  {kind:'checkpoint-flow',session:mode,stage:'surface-receipt',sequence:4,at:950},
+  {kind:'checkpoint-flow',session:mode,stage:'surface-receipt',sequence:4,at:lateReceipt?1458:950},
   {kind:'checkpoint-flow',session:mode,stage:'hold-release',sequence:3,at:1455},
   {kind:'checkpoint-flow',session:'retired',stage:'host-ack',sequence:4,at:1460},
   {kind:'checkpoint-flow',session:mode,stage:'surface-commit',sequence:4,at:1460},
@@ -43,7 +43,7 @@ function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxEla
 }
 
 for(const [name,options,error] of [
- ['reports separate deltas across authority epochs and preparation times',{wait:1.5,start:9.75,packetDelay:30},null],
+ ['preserves a hold when pressure precedes receipt',{wait:1.5,start:9.75,packetDelay:30,lateReceipt:true},null],
  ['rejects a different fixture',{fixtureSha256:'other'},/fixtureSha256/],
  ['rejects different clock sources',{clockSource:'hosted-50ms-per-100ms'},/clockSource/],
  ['rejects a different route source',{targetId:9},/source/],
@@ -76,7 +76,7 @@ for(const [name,options,error] of [
   readyToResult:{requested:0,received:0,captured:0,dispatched:0,results:1,wallMs:500},
   longestBetweenAdvances:{afterSequence:6,wallMs:400,endedBy:'admission-result',stepsCaptured:0},
   decisionTrace:{checkpointFlow:[{candidateSequence:4,blockedAt:1105,
-    stages:[['surface-receipt',950],['surface-commit',1460],['surface-ack',1490],['host-ack',1510]]
+    stages:[['surface-receipt',1458],['surface-commit',1460],['surface-ack',1490],['host-ack',1510]]
      .map(([stage,at])=>({kind:'checkpoint-flow',session:'gate-resume',stage,sequence:4,at})),
     holdAtStart:{kind:'checkpoint-flow',session:'gate-resume',stage:'hold-start',sequence:3,at:900},
     holdChanges:[{kind:'checkpoint-flow',session:'gate-resume',stage:'hold-release',sequence:3,at:1455}]}],
