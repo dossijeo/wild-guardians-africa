@@ -2553,7 +2553,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   verificó ×1 → ×5 → ×1 durante el cierre, sin incursión y con el trabajador
   ya refugiado. Tres pasos de 50 ms avanzaron 50, 250 y 50 ms lógicos, con
   la apertura esperada para un giro completo de 0,6 s. Draw conservó el
-  mismo motor y drenó al cierre. Queda contrastar un giro con ambos actores activos.
+  mismo motor y drenó al cierre. El [control de recarga de Desierto](../../tests/native-desert-gated-night-flight.test.js)
+  verifica el solapamiento que faltaba con Game, WASM y Draw determinista:
+  Home18 y Route26 ya están adquiridos cuando se pausa la apertura heredada.
+  Los dos cuerpos y la hoja conservan sus muestras durante dos avances
+  solicitados; las tres asignaciones reanudan a ×1 y la hoja retoma la curva
+  original. Queda reproducir ese mismo corte parcial en NVIDIA.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de

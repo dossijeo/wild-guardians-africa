@@ -434,14 +434,50 @@ test('a Desert night raid keeps the civil opening motor while Home18 waits for R
   assert.equal(acquired.centerMotionPublication.kind,18);
   assert.equal(acquired.centerMotionPublication.remainingSeconds,.05);
   assert.equal(acquired.centerMotionPublication.worldBoundary.effectiveTime,disk.elapsed);
-  let observedOpening=false;
-  const {events,shared}=await playNight(restored,({current,frame,home})=>{
-   if(current.elapsed>disk.elapsed&&current.elapsed<motor.end){
-    assert(Math.abs(gateOf(current).gateOpen-(opening+(current.elapsed-disk.elapsed)/.6))<1e-9);
-    if(home&&frame.bindings.some(row=>row.nativeGate?.gateId===7))observedOpening=true;
-   }
-  });
-  assert(observedOpening);
+   let observedOpening=false,pausedOpening=false;
+   const step={kind:'advance',seconds:.05,steps:1,nightFastForward:true};
+   const drawCut=()=>{
+    const {nativeRouteFrame:frame,nativeCausalClock:clock}=restored.host.inspect();
+    const bindings=frame.bindings;
+    return {clock,at:frame.clockElapsed,rows:[bindings.find(row=>row.nativeHome&&row.semantic==='relative'),
+     bindings.find(row=>row.nativeAnimalCrop?.kind===26&&row.nativeAnimalCrop.purpose==='center'&&row.semantic==='relative'),
+     bindings.find(row=>row.nativeGate?.gateId===motor.gateId&&row.semantic==='relative')]};
+   };
+   const pose=s=>{
+    const [w]=s.workers,[a]=s.raid.animals;
+    return [w.x,w.z,w.heading,w.walkPhase,w.runPhase,a.x,a.z,a.heading,a.motionPhase,gateOf(s).gateOpen];
+   };
+   const {events,shared}=await playNight(restored,async({current,frame,home,animal})=>{
+    if(current.elapsed>disk.elapsed&&current.elapsed<motor.end){
+     assert(Math.abs(gateOf(current).gateOpen-(opening+(current.elapsed-disk.elapsed)/.6))<1e-9);
+     if(home&&frame.bindings.some(row=>row.nativeGate?.gateId===7))observedOpening=true;
+    }
+    if(pausedOpening||!home?.nativeHome.sourceRequest.raidSpawnSequence||!animal||current.elapsed+.05>=motor.end)return;
+    const before=drawCut(),at=current.elapsed;
+    assert(before.rows.every(Boolean));assert.equal(before.at,at);
+    assert(before.rows.every(row=>row.elapsed<=at));
+    assert(gateOf(current).gateOpen>0&&gateOf(current).gateOpen<1);
+    await restored.command({kind:'pause',reason:'mixed-opening-proof'});
+    for(let i=0;i<2;i++){
+     const held=JSON.parse((await advanceDrawing(restored,step)).snapshot),draw=drawCut();
+     assert.equal(held.elapsed,at);assert.deepEqual(pose(held),pose(current));
+     assert(draw.clock.paused);assert.equal(draw.clock.committedThrough,at);assert.equal(draw.at,at);
+     assert.deepEqual(draw.rows,before.rows);
+    }
+    await restored.command({kind:'resume',reason:'mixed-opening-proof'});
+    const resumed=JSON.parse((await advanceDrawing(restored,step)).snapshot),draw=drawCut();
+    assert(Math.abs(resumed.elapsed-at-.05)<1e-9);
+    assert(!draw.clock.paused);assert.equal(draw.clock.rate,1);
+    assert.equal(draw.at,resumed.elapsed);assert.equal(draw.clock.committedThrough,draw.at);
+    for(const [i,key] of ['nativeHome','nativeAnimalCrop','nativeGate'].entries()){
+     assert.deepEqual(draw.rows[i][key],before.rows[i][key]);assert(draw.rows[i].elapsed>before.rows[i].elapsed);
+     assert(draw.rows[i].elapsed<=draw.at);
+    }
+    assert(Math.abs(gateOf(resumed).gateOpen-gateOf(current).gateOpen-.05/.6)<1e-9);
+    pausedOpening=true;
+   });
+   assert(observedOpening);
+   assert(pausedOpening,'Home18 and Route26 must share Draw before the inherited leaf finishes opening');
   assert.equal(events.filter(event=>event.type==='RaidSpawned').length,0);
   assert.deepEqual(events.filter(event=>event.type==='AnimalLogicalHit').map(({attackId,targetId})=>({attackId,targetId})),liveHits);
   assert.notEqual(shared.home.nativeHome.worldBoundary.authorityEpoch,held.record.resources.worldBoundary.authorityEpoch);
