@@ -333,3 +333,12 @@ diferencia simulada del tramo READY → adquisición. El siguiente contraste
 debe separar espera de publicación, preparación de recursos y oportunidad
 de mutación, y correlacionar sus marcas con los pasos ejecutados. Este par
 no prueba que la recarga cause el adelanto ni cambia los criterios de cierre.
+
+El modo `QA_GATE_FIRST_ROUTE=1` también registra las fases de Surface
+(entrada, publicación disponible, recursos del actor listos y paquete
+retenido) y de admisión (solicitud y acuse de oportunidad, y acuse de
+quiescencia). Exige las siete marcas para la misma frontera **preparada**
+que conserva el primer dibujo. Surface registra su secuencia y tiempo de
+publicación; las marcas del fence registran el tiempo de la autoridad. No
+se restan ambos relojes como si fueran equivalentes: para comparar la
+duración real entre dueños se usa `performance.timeOrigin + performance.now()`.

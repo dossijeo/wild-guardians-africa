@@ -40,6 +40,27 @@ const app='src/app/main.js',worker='src/simulation/simulation-authority-worker.j
 const actorId=actor?Number(actor.id.split('-').at(-1)):null;
 const broadcast=`const stagedAudit=new BroadcastChannel(${ch}); const auditSend=(kind,value)=>stagedAudit.postMessage({kind,...value});\n`;
 const production='src/simulation/native-intent-production.js';
+const routeSurface='src/rendering/webgpu-world-surface.js',routeAdmission='src/world/native-resource-admission.js';
+function traceRouteSurface(source){
+ const mark=stage=>`if(crop===26&&resources.reference.purpose==='center')auditSend('route-surface',{stage:'${stage}',boundary:resources.worldBoundary,sequence:stream.status().sequence,elapsed:state.elapsed,at:performance.timeOrigin+performance.now()});`;
+ const anchors=[
+  ["if(encounterRetreat&&(crop!==26",'surface-entry'],
+  ["if(crop===27&&resources.reference.purpose==='center')await settlements.prepareCenterStrike",'publication-ready'],
+  ['async function prepareFrame(){','participants-ready'],
+  ["item.descriptor.phase='ready';\n    }\n    function invalidate(){if(!resumed",'packet-ready'],
+ ];
+ for(const [anchor,stage] of anchors)source=inject(source,anchor,mark(stage)+'\n'+anchor);
+ return source;
+}
+function traceRouteAdmission(source){
+ const mark=stage=>`if(protocol?.motionKind==='animal-crop-route'&&preparedMotionTemplate?.purpose==='center')auditSend('route-fence',{stage:'${stage}',boundary:preparedWorldBoundary,elapsed:simulationTime(),at:performance.timeOrigin+performance.now()});`;
+ for(const [anchor,stage] of [
+  ['if(source.waitForMutationOpportunity)await source.waitForMutationOpportunity','opportunity-request'],
+  ['const quiescence=protocol?.deferred?source.status()', 'opportunity-ready'],
+  ['let consumed=false,commitWindowOpen=true;', 'quiescence-ack'],
+ ])source=inject(source,anchor,mark(stage)+'\n'+anchor);
+ return source;
+}
 const intentBridge='src/world/wild-engine/spatial-intent-bridge.js';
 const traceWake=process.env.QA_STRIKE_WAKE==='1';
 if(traceWake&&!firstStrikeOnly)throw Error('QA_STRIKE_WAKE requires QA_GATE_FIRST_STRIKE');
@@ -113,6 +134,10 @@ if(mode==='mutation'||gateMode){
   postMessage(staged?{kind:`);
 }
 const overlays=new Map([
+ ...(firstRouteOnly?[
+  [routeSurface,broadcast+traceRouteSurface(readFileSync(routeSurface,'utf8').replaceAll('\r\n','\n'))],
+  [routeAdmission,broadcast+traceRouteAdmission(readFileSync(routeAdmission,'utf8'))],
+ ]:[]),
  ...(traceRaid?[[production,broadcast+traceStrike(traceWake?traceStrikeWake(readFileSync(production,'utf8').replaceAll('\r\n','\n')):readFileSync(production,'utf8'))]]:[]),
  ...(traceWake?[[intentBridge,broadcast+`const seenArrival=new Set(),strikeArrivals=globalThis.stagedAuditStrikeArrivals=new Map();\n`+inject(readFileSync(intentBridge,'utf8'),
   'const shieldPolygon=h[23]||0;',`if(mode===2&&purpose==='center'&&h[13]===1){
@@ -259,7 +284,15 @@ try{
    if(frame&&notes.some(n=>n.kind==='route-stage'&&matchesRaidAdmission(frame,n,26)))return frame;
   },{step:true,ms:300000});
   const stages=notes.filter(n=>n.kind==='route-stage'&&n.actorId==='animal-'+draw.ref.actorId&&n.requestSequence===draw.ref.requestSequence);
-  return {draw,stages,timing:raidAdmissionTiming({draw,stages},26)};
+  const boundary=draw.ref.worldBoundary;
+  const phases=await wait('Route26 surface and fence marks',()=>{
+   const rows=notes.filter(n=>['route-surface','route-fence'].includes(n.kind)&&
+    n.boundary?.authorityEpoch===boundary.authorityEpoch&&n.boundary.nativeSession===boundary.nativeSession&&
+    n.boundary.ticket===boundary.ticket&&n.boundary.effectiveTime===boundary.effectiveTime);
+   if(['surface-entry','publication-ready','participants-ready','packet-ready','opportunity-request','opportunity-ready','quiescence-ack']
+     .every(stage=>rows.some(n=>n.stage===stage)))return rows;
+  },{ms:5000});
+  return {draw,stages,timing:raidAdmissionTiming({draw,stages},26),phases};
  }
  async function inspectFirstStrike(){
   const draw=await wait('first Strike27 and its admission receipt',async()=>{
