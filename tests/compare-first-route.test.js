@@ -84,4 +84,37 @@ for(const [name,options,error] of [
    prepareToReady:{queuedStateTransitions:{},guardTransitions:{},visualPressure:{lastObservedAtStart:null,changes:[]}},
    readyToResult:{queuedStateTransitions:{'host-guard:steps:-':1},guardTransitions:{'presentation:advance':1},visualPressure:pressure},
    longestGap:{resultToHostedMs:10,queuedStateTransitions:{'host-guard:steps:-':1},guardTransitions:{'presentation:advance':1},visualPressure:pressure}}});
+ });
+
+for(const outcome of ['valid','missing mark','wrong boundary','changed publication','reversed mark','mixed tracing'])test(`Route26 packet breakdown: ${outcome}`,t=>{
+ const dir=mkdtempSync(join(tmpdir(),'wg-route-packet-'));
+ t.after(()=>rmSync(dir,{recursive:true}));
+ function withPacket(report,variant){
+  if(variant==='mixed tracing')return report;
+  const {phases}=report.firstRoute,boundary=report.firstRoute.draw.ref.worldBoundary;
+  for(const row of phases)row.sequence=18;
+  const marks=[['tickets-ready',200],['previous-frame-settled',300],['scene-recorded',400],['packet-await',500]];
+  for(const [stage,at] of marks){
+   if(stage==='scene-recorded'&&variant==='missing mark')continue;
+   phases.push({kind:'route-packet-stage',stage,at:stage==='packet-await'&&variant==='reversed mark'?350:at,
+    boundary:stage==='scene-recorded'&&variant==='wrong boundary'?{...boundary,ticket:9}:boundary,
+    sequence:stage==='scene-recorded'&&variant==='changed publication'?19:18});
+  }
+  return report;
+ }
+ const control=join(dir,'control.json'),resume=join(dir,'resume.json');
+ writeFileSync(control,JSON.stringify(withPacket(capture('gate'),'valid')));
+ writeFileSync(resume,JSON.stringify(withPacket(capture('gate-resume'),outcome)));
+ const result=spawnSync(process.execPath,[script,control,resume],{encoding:'utf8'});
+ if(outcome==='valid'){
+  assert.equal(result.status,0,result.stderr);
+  const {cases}=JSON.parse(result.stdout),{packet,wallMs}=cases[1].phases;
+  assert.deepEqual(packet.wallMs,{pipelineTickets:100,previousFrame:100,recordScene:100,encodeAndEnqueue:100,packetReceiptWait:400});
+  assert.equal(Object.values(packet.wallMs).reduce((a,b)=>a+b,0),wallMs.packet);
+ }else{
+  assert.equal(result.status,1);
+  assert.match(result.stderr,{'missing mark':/phase: scene-recorded/,'wrong boundary':/phase: scene-recorded/,
+   'changed publication':/changed its retained publication/,'reversed mark':/Out-of-order Route26 phase: packet-await/,
+   'mixed tracing':/same packet instrumentation/}[outcome]);
+ }
 });

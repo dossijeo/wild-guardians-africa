@@ -16,11 +16,21 @@ function readPhases(route){
  };
  const surface=['surface-entry','publication-ready','participants-ready','packet-ready'].map(stage=>mark('route-surface',stage));
  const fence=['opportunity-request','opportunity-ready','quiescence-ack'].map(stage=>mark('route-fence',stage));
- const wallMs=(from,to)=>{
+  const wallMs=(from,to)=>{
   assert.ok(to.at>=from.at,`Out-of-order Route26 phase: ${to.stage}`);
   return to.at-from.at;
- };
- return {surface,fence,wallMs:{publication:wallMs(surface[0],surface[1]),
+  };
+  let packet;
+  if(route.phases.some(row=>row.kind==='route-packet-stage')){
+   const marks=['tickets-ready','previous-frame-settled','scene-recorded','packet-await'].map(stage=>mark('route-packet-stage',stage));
+   assert.ok(Number.isSafeInteger(surface[2].sequence)&&surface[2].sequence>=0&&
+    marks.every(row=>row.sequence===surface[2].sequence)&&surface[2].sequence===surface[3].sequence,
+    'Route26 packet changed its retained publication');
+   const ends=[...marks,surface[3]],starts=[surface[2],...marks];
+   const names=['pipelineTickets','previousFrame','recordScene','encodeAndEnqueue','packetReceiptWait'];
+   packet={marks,wallMs:Object.fromEntries(names.map((name,i)=>[name,wallMs(starts[i],ends[i])]))};
+  }
+  return {surface,fence,...(packet?{packet}:{}),wallMs:{publication:wallMs(surface[0],surface[1]),
   participants:wallMs(surface[1],surface[2]),packet:wallMs(surface[2],surface[3]),
   readyHandoff:wallMs(surface[3],fence[0]),opportunity:wallMs(fence[0],fence[1]),quiescence:wallMs(fence[1],fence[2])}};
 }
@@ -148,6 +158,7 @@ for(const field of ['revision','fixtureSha256','adapter','source','clockSource']
 const delta=Object.fromEntries(Object.keys(a.timing).map(k=>[k,b.timing[k]-a.timing[k]]));
 for(const k of ['start','end','duration'])delta[`prepared${k[0].toUpperCase()}${k.slice(1)}`]=b.prepared[k]-a.prepared[k];
 assert.equal(!!a.phases,!!b.phases,'Both runs must use the same phase instrumentation');
+assert.equal(!!a.phases?.packet,!!b.phases?.packet,'Both runs must use the same packet instrumentation');
 assert.equal(!!a.stepFlow,!!b.stepFlow,'Both runs must use the same clock instrumentation');
 assert.equal(!!a.stepFlow?.decisionTrace,!!b.stepFlow?.decisionTrace,'Both runs must use the same dispatch instrumentation');
 const phaseWallMsDelta=a.phases&&Object.fromEntries(Object.keys(a.phases.wallMs).map(k=>[k,b.phases.wallMs[k]-a.phases.wallMs[k]]));

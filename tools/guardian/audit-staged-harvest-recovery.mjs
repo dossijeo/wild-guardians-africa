@@ -407,10 +407,11 @@ try{
   const stages=notes.filter(n=>n.kind==='route-stage'&&n.actorId==='animal-'+draw.ref.actorId&&n.requestSequence===draw.ref.requestSequence);
   const boundary=draw.ref.worldBoundary;
   const phases=await wait('Route26 surface and fence marks',()=>{
-   const rows=notes.filter(n=>['route-surface','route-fence'].includes(n.kind)&&
+    const rows=notes.filter(n=>['route-surface','route-fence','route-packet-stage'].includes(n.kind)&&
     n.boundary?.authorityEpoch===boundary.authorityEpoch&&n.boundary.nativeSession===boundary.nativeSession&&
     n.boundary.ticket===boundary.ticket&&n.boundary.effectiveTime===boundary.effectiveTime);
-   if(['surface-entry','publication-ready','participants-ready','packet-ready','opportunity-request','opportunity-ready','quiescence-ack']
+    if(['surface-entry','publication-ready','participants-ready','tickets-ready','previous-frame-settled','scene-recorded','packet-await',
+     'packet-ready','opportunity-request','opportunity-ready','quiescence-ack']
      .every(stage=>rows.some(n=>n.stage===stage)))return rows;
   },{ms:5000});
   return {draw,stages,timing:raidAdmissionTiming({draw,stages},26),phases};
