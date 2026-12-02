@@ -477,3 +477,11 @@ recibo del candidato en Surface, la retención de publicación de Route26,
 la adopción o el aplazamiento del checkpoint y su ACK en Hosted. La traza
 actual no identifica por sí sola qué parte del consumidor retrasó el ACK.
 No se modifica la reserva, no se califica cadencia y no se cierran IDs.
+
+El arnés enfocado registra ahora la recepción y adopción del candidato en
+Surface, el envío del ACK (incluido el aplazamiento), su recepción en Hosted
+y el inicio y la liberación de la retención de publicaciones. El comparador
+enlaza los ACK por sesión y secuencia; las retenciones se correlacionan por
+tiempo porque su secuencia indica la última publicación adoptada, no el
+candidato. Una etapa ausente queda sin acreditar, no se interpreta como
+un ACK perdido. No se altera el orden de los acuses ni las guardas.

@@ -166,6 +166,9 @@ function traceVisualPressure(source){
  const decision='return !negotiated||recoveryFailure!==null||!detached&&saturated(queue.status())||candidatePressure||journal?.saturated===true&&journal?.checkpointRetry!==true&&!reserve;';
  source=inject(source,'let projectedSuppressed=[],projectedSequence=0;',
   'let projectedSuppressed=[],projectedSequence=0,auditPressure=null;');
+ source=inject(source,'const acknowledgedElapsed=queue.ack(data.sequence);',`if(candidate?.sequence===data.sequence)auditSend('checkpoint-flow',{
+  session,stage:'host-ack',sequence:data.sequence,deferred:!!deferred,accepted,at:performance.timeOrigin+performance.now()});
+ const acknowledgedElapsed=queue.ack(data.sequence);`);
  return inject(source,decision,`let queueStatus;
   const reason=!negotiated?'negotiating':recoveryFailure!==null?'channel-failure':
    !detached&&saturated(queueStatus=queue.status())?'queue-watermark':candidatePressure?'candidate-pressure':
@@ -177,6 +180,19 @@ function traceVisualPressure(source){
   }
   return reason!==null;`);
 }
+function traceCheckpointSurface(source){
+ const mark=(stage,sequence,fields='')=>`auditSend('checkpoint-flow',{session,stage:'${stage}',sequence:${sequence},holding:!!hold,at:performance.timeOrigin+performance.now()${fields}});`;
+ source=inject(source,'function admitTimeline(item){',`function admitTimeline(item){
+  if(!item.replay&&item.data?.publication?.terrainCheckpoint){${mark('surface-receipt', 'item.sequence')}}`);
+ source=inject(source,'function commitBody(item){',`function commitBody(item){
+  if(item.ack&&item.message.terrainCheckpoint){${mark('surface-commit','item.message.sequence')}}`);
+ source=inject(source,"const acknowledge=(fields={})=>port.postMessage({kind:'publicationAck',session,sequence:message.sequence,...fields,...(activation?{waterEnvironmentActivation:activation}:{})});",`const acknowledge=(fields={})=>{
+  if(message.terrainCheckpoint){${mark('surface-ack','message.sequence',',deferred:fields.checkpointUnavailable===true')}}
+  return port.postMessage({kind:'publicationAck',session,sequence:message.sequence,...fields,...(activation?{waterEnvironmentActivation:activation}:{})});
+ };`);
+ source=inject(source,'holdReleaseOnInput=releaseOnInput;hold=true;',`holdReleaseOnInput=releaseOnInput;hold=true;${mark('hold-start','receiver.status().sequence')}`);
+ return inject(source,'hold=false;holdReleaseOnInput=true;if(held)',`hold=false;holdReleaseOnInput=true;${mark('hold-release','receiver.status().sequence')}if(held)`);
+}
 if(mode==='mutation'||gateMode){
  authoritySource=inject(authoritySource,'if(execution instanceof Promise)advanceDrawClock?.release();',`if(execution instanceof Promise){
    if(command.kind==='advance')auditSend('advance-await',{sequence:command.sequence,at:performance.timeOrigin+performance.now()});
@@ -186,6 +202,10 @@ if(mode==='mutation'||gateMode){
   postMessage(staged?{kind:`);
 }
 const overlays=new Map([
+ ...(firstRouteOnly?[[
+  'src/rendering/confirmed-presentation-stream.js',
+  broadcast+traceCheckpointSurface(readFileSync('src/rendering/confirmed-presentation-stream.js','utf8')),
+ ]]:[]),
  ...(firstRouteOnly?[[
   'src/simulation/visual-publication-stream.js',
   broadcast+traceVisualPressure(readFileSync('src/simulation/visual-publication-stream.js','utf8')),

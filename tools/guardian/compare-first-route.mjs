@@ -87,7 +87,18 @@ function readStepFlow(notes,route){
    }:{})};
   };
   const hostedReceipt=longestGap&&receipts.find(n=>n.sequence===longestGap.result.sequence);
+  const checkpointRows=notes.filter(n=>n.kind==='checkpoint-flow'&&n.session===session);
+  const checkpointFlow=checkpointRows.length?pressure.filter(n=>n.reason==='candidate-pressure'&&inWindow(n,prepare,committed)).map(block=>{
+   const stages=checkpointRows.filter(n=>n.sequence===block.candidateSequence&&!n.stage.startsWith('hold-')).toSorted((a,b)=>a.at-b.at);
+   const receipt=stages.find(n=>n.stage==='surface-receipt');
+   // Holds name the last adopted sequence, not necessarily the candidate.
+   const holds=checkpointRows.filter(n=>n.stage.startsWith('hold-')).toSorted((a,b)=>a.at-b.at);
+   const from=receipt?.at??prepare.at,end=stages.find(n=>n.stage==='host-ack')?.at??committed.at;
+   return {candidateSequence:block.candidateSequence,blockedAt:block.at,stages,
+    holdAtStart:holds.findLast(n=>n.at<=from)??null,holdChanges:holds.filter(n=>n.at>from&&n.at<=end)};
+  }):undefined;
   decisionTrace={prepareToReady:summarize(prepare,ready),readyToResult:summarize(ready,committed),
+   checkpointFlow,
    longestGap:longestGap?{
     resultToHostedMs:hostedReceipt?hostedReceipt.at-longestGap.result.at:null,
     ...summarize(longestGap.result,{at:longestGap.end}),
