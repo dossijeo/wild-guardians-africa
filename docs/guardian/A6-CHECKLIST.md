@@ -2485,11 +2485,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   usa ese reloj y Draw drena. El [contraste enfocado con Continuar](performance/native-unattended-gate-first-strike-pair-20261202.json)
   conserva la llegada de Route26. En ese par, el despacho y la adquisición
   se retrasan 1,20 s tras Continuar, con la misma duración total entre ambos.
-  Queda localizar la primera oportunidad de despacho que se pierde.
+  Las trazas posteriores comparan la llegada efectiva, no solo el fin preparado.
   El [control con llegada observada](performance/native-unattended-gate-strike-arrival-control-20261202.json)
   despacha Strike27 10 ms después de la primera lectura nativa `arrived`,
   sin bloqueo observado entre ambas. El fin preparado de Route26 no era su
   fin ejecutado: el inicio adquirido desplazó el recorrido 2,20 s.
+  En el [par con llegada observada](performance/native-unattended-gate-strike-arrival-pair-20261202.json),
+  Continuar adelanta 0,55 s tanto el inicio adquirido de Route26 como la
+  llegada y el despacho de Strike27. En ambos casos, el despacho sigue a la
+  primera lectura `arrived` por 10 ms. Queda aislar la espera de Route26.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

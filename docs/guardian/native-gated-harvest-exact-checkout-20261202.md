@@ -298,3 +298,15 @@ provenía principalmente de comparar con el fin **preparado**, no de un
 despertar tardío tras `arrived`. Falta comparar con el mismo test tras
 Continuar para localizar qué desplaza el inicio adquirido de Route26 o su
 llegada efectiva. No cambia producción ni califica paridad o cadencia.
+
+El [par con llegada observada](performance/native-unattended-gate-strike-arrival-pair-20261202.json)
+completó ambos recorridos hasta el primer ataque con Draw drenado. Las
+referencias preparadas de Route26 coinciden. Tras Continuar el inicio
+adquirido pasa de `372.7518161888791` a `372.2018161888796` s. La primera
+lectura `arrived` y el despacho de Strike27 también se adelantan 0,55 s;
+entre ambos siguen transcurriendo 10 ms de simulación. Strike27 se adquiere
+0,60 s antes: a los 0,55 s de Route26 se suman 50 ms menos hasta READY.
+Esto localiza la diferencia de este par en la adquisición de Route26, no
+en un bloqueo del productor tras llegar. No demuestra que la recarga cause
+la diferencia. Queda medir despacho, READY y adquisición de Route26, y
+contrastar luego impactos y cadencia sin cambiar sus guardas.
