@@ -2558,7 +2558,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Home18 y Route26 ya están adquiridos cuando se pausa la apertura heredada.
   Los dos cuerpos y la hoja conservan sus muestras durante dos avances
   solicitados; las tres asignaciones reanudan a ×1 y la hoja retoma la curva
-  original. Queda reproducir ese mismo corte parcial en NVIDIA.
+  original. El [recibo NVIDIA de la recarga](performance/native-desert-mixed-opening-hosted-pause-20261202.json)
+  confirma la pausa de Home18, Route26 y el motor al 49,86 % de apertura.
+  Las muestras se conservan y reanudan a ×1; tras 50 ms lógicos la hoja
+  alcanza el 58,19 %. Draw drena en la misma época. El ensayo termina tras
+  ese paso: queda verificar el recorrido completo y su paridad con entradas
+  equivalentes, sin inferirla de este corte.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
