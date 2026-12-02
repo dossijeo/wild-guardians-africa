@@ -202,9 +202,9 @@ async function recoverNightClosing(world,state,closing,{gateFirst}){
  }catch(error){replacement.client.dispose();await replacement.host.dispose();throw error;}
 }
 
-async function playNight(world,observe){
+async function playNight(world,observe,shared){
  const events=[];
- let current,shared;
+ let current;
  for(let i=0;i<1600;i++){
   const result=await advanceDrawing(world,{kind:'advance',seconds:.05,steps:1,nightFastForward:true,captureClockSegments:true});
   current=JSON.parse(result.snapshot);
@@ -212,7 +212,7 @@ async function playNight(world,observe){
   const home=frame?.bindings.find(binding=>binding.nativeHome&&binding.semantic==='relative');
   const animal=frame?.bindings.find(binding=>binding.nativeAnimalCrop?.kind===26);
   if(home&&animal&&!shared)shared={home,animal};
-   await observe?.({current,frame,home,animal,result});
+   await observe?.({current,frame,home,animal});
   events.push(...result.events);
   if(events.some(event=>event.type==='RaidEnded'))break;
  }
@@ -276,11 +276,18 @@ test('a Desert night raid reissues Home from its completed gate crossing and res
  assert.deepEqual(raidFlight.gate,{id:'structure-7',opening:1,reservedByHome:false});
  const restored=await open(serialize(disk));
  try{
-   const entrySteps=[];
-   const {events,shared}=await playNight(restored,({current,home,animal,result})=>{
-    if(!entrySteps.some(step=>step.animal!==undefined))entrySteps.push({at:current.elapsed,steps:result.stepsExecuted,
-     publication:result.centerMotionPublication?.kind,home:home?.executionEpoch,animal:animal?.executionEpoch});
-   });
+  // Publish the restored Home and animal bindings without issuing an advance.
+  await untilProduction(restored,()=>restored.records.some(r=>r.cropBinding?.reference.kind===26));
+  assert.equal(restored.snapshot().elapsed,disk.elapsed);
+  await restored.present();
+  const frame=restored.host.inspect().nativeRouteFrame;
+  const home=frame?.bindings.find(row=>row.nativeHome&&row.semantic==='relative');
+  const animal=frame?.bindings.find(row=>row.nativeAnimalCrop?.kind===26&&row.semantic==='relative');
+  assert(home&&animal);
+  assert.equal(frame.clockElapsed,disk.elapsed);
+  assert.equal(home.executionEpoch,disk.elapsed);assert.equal(animal.executionEpoch,disk.elapsed);
+  assert.equal(home.relativeTime,0);assert.equal(animal.relativeTime,0);
+  const {events,shared}=await playNight(restored,undefined,{home,animal});
   assert.notEqual(shared.home.nativeHome.worldBoundary.authorityEpoch,firstEpoch);
   assert.equal(shared.home.nativeHome.worldBoundary.authorityEpoch,shared.animal.nativeAnimalCrop.worldBoundary.authorityEpoch);
   assert.equal(events.filter(event=>event.type==='RaidSpawned').length,0);
@@ -290,18 +297,11 @@ test('a Desert night raid reissues Home from its completed gate crossing and res
   const approach=owner=>owner.records.find(r=>r.cropBinding?.reference.purpose==='center').cropBinding.reference;
   const liveRoute=approach(world),restoredRoute=approach(restored);
    const restoredStart=restoredRoute.worldBoundary.effectiveTime;
-   const reentryDelay=restoredStart-disk.elapsed;
-   assert(reentryDelay>=0);
-   assert.equal(entrySteps.at(-1).animal,restoredStart);
-   const beforeAcquire=entrySteps.filter(step=>step.at<=restoredStart);
-   const executed=beforeAcquire.reduce((sum,step)=>sum+step.steps,0);
-   assert(Math.abs(executed*.05-reentryDelay)<1e-9,'Account for the reentry delay with executed simulation steps');
-   assert(shared.home.executionEpoch<=restoredStart,'The restored flight must acquire Home before Route26');
+  assert.equal(restoredStart,disk.elapsed);
   assert(Math.abs((restoredRoute.endTime-restoredStart)-(liveRoute.endTime-disk.elapsed))<1e-9,
    'The restored approach must preserve the remaining duration at the cut');
   for(const [i,event] of restoredConsequences.entries()){
-   assert(Math.abs(event.at-liveConsequences[i].at-reentryDelay)<1e-9,
-    `${event.type} must preserve its timing relative to the remaining approach in this fixed-step replay`);
+   assert.equal(event.at,liveConsequences[i].at,`${event.type} must preserve its time after zero-step readmission`);
   }
  }finally{await restored.close();}
 });

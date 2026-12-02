@@ -2608,10 +2608,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   y sus identificadores; en ese fixture los impactos, la retirada y
   `RaidEnded` se desplazan 150 ms, lo mismo que la readmisión. Es un control
   con WASM y Draw determinista, no paridad temporal absoluta ni prueba GPU.
-  La traza del control identifica tres pasos ejecutados de 50 ms antes de
-  adquirir Route26; Home18 adquiere tras el segundo. Queda comprobar si la
-  readmisión de ese corte puede evitar esos avances sin adelantar el permiso
-  de Draw ni cambiar el guardado.
+  La traza original identifica tres pasos ejecutados de 50 ms antes de
+  adquirir Route26; Home18 adquiere tras el segundo. El mismo control ya
+  demuestra que no son necesarios: publicar los recibos de readmisión sin
+  enviar `advance` deja adquirir y dibujar ambos programas a edad cero en
+  el corte de disco. Después, los impactos, la retirada y `RaidEnded`
+  coinciden exactamente con la partida continua. Queda llevar esa secuencia
+  al arranque de Hosted y verificarla con Draw físico, sin adelantar ningún
+  permiso ni tocar el guardado.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
