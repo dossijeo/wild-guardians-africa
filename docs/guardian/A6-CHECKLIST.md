@@ -2461,8 +2461,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Harvest → Carry espera a Draw y entrega una vez. No cubre un `advance`
   que permanezca abierto durante el acuse. El [cierre desatendido](performance/native-unattended-gate-held-advance-20261202.json)
   sí mantuvo abierto el avance 15 durante el acuse retenido, presentó el motor
-  al tiempo guardado y luego confirmó cierre y drenaje en NVIDIA. Queda la
-  pérdida de autoridad entre ese primer envío y el resultado del avance.
+  al tiempo guardado y luego confirmó cierre y drenaje en NVIDIA. Al perder
+  la autoridad [entre ese envío y el resultado](performance/native-unattended-gate-authority-loss-20261202.json),
+  Hosted rechaza el corte, Draw drena sin avanzar y el guardado queda intacto.
+  Queda Continuar desde ese guardado y confirmar el cierre en otra autoridad.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

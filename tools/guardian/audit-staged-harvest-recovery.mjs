@@ -10,19 +10,20 @@ import {createServer} from 'vite';
 import {WILD_ENGINE_WORLD_VERSION} from '../../src/world/wild-engine/world-version.js';
 
 const [fixture,output,playwright,mode='error']=process.argv.slice(2);
-if(!fixture||!output||!playwright||!['error','silent','unstamped','mutation','gate'].includes(mode))throw Error('Usage: node audit-staged-harvest-recovery.mjs <checkpoint.json> <report.json> <playwright-core path> [error|silent|unstamped|mutation|gate]');
+if(!fixture||!output||!playwright||!['error','silent','unstamped','mutation','gate','gate-loss'].includes(mode))throw Error('Usage: node audit-staged-harvest-recovery.mjs <checkpoint.json> <report.json> <playwright-core path> [error|silent|unstamped|mutation|gate|gate-loss]');
+const gateMode=mode==='gate'||mode==='gate-loss', gateLoss=mode==='gate-loss';
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:120000}).trim();
 const revision=git('rev-parse','HEAD');
 console.log(`Checking tracked files at ${revision.slice(0,9)}`);
 const trackedChanges=git('status','--porcelain','-uno');
 if(trackedChanges)throw Error('Run the audit from a clean checkout of the revision to qualify');
 const raw=readFileSync(fixture),game=JSON.parse(raw),actor=game.workers.find(w=>w.nativeTaskAction?.kind==='harvest');
-const gate=mode==='gate'?game.structures.find(s=>s.gate&&s.gateOpen>0):null;
-if(mode==='gate')assert(gate&&game.workers.length>0&&game.workers.every(w=>w.status==='home')&&!game.raid&&!game.pauses.length,'Expected a closing gate with all workers at home');
+const gate=gateMode?game.structures.find(s=>s.gate&&s.gateOpen>0):null;
+if(gateMode)assert(gate&&game.workers.length>0&&game.workers.every(w=>w.status==='home')&&!game.raid&&!game.pauses.length,'Expected a closing gate with all workers at home');
 else assert(actor,'Expected a native Harvest checkpoint');
 // Older local QA exports predate the public wrapper tag. Leave the fixture
 // and its native checkpoint untouched; add the tag only to the disposable load.
-const addedWorldVersion=mode==='gate'&&game.wildEngineWorldVersion===undefined;
+const addedWorldVersion=gateMode&&game.wildEngineWorldVersion===undefined;
 if(addedWorldVersion)game.wildEngineWorldVersion=WILD_ENGINE_WORLD_VERSION;
 const channel='staged-harvest-'+randomUUID(), ch=JSON.stringify(channel);
 function inject(code,anchor,replacement){
@@ -33,9 +34,9 @@ const app='src/app/main.js',worker='src/simulation/simulation-authority-worker.j
 const actorId=actor?Number(actor.id.split('-').at(-1)):null;
 const broadcast=`const stagedAudit=new BroadcastChannel(${ch}); const auditSend=(kind,value)=>stagedAudit.postMessage({kind,...value});\n`;
 let drawSource=readFileSync(draw,'utf8').replaceAll('\r\n','\n');
-if(mode==='mutation'||mode==='gate'){
+if(mode==='mutation'||gateMode){
  drawSource=inject(drawSource,'Promise.resolve(device.queue.onSubmittedWorkDone()).then(()=>{\n             if(stopped||failed||nativeMutationHold?.holdId!==message.holdId)return;',`Promise.resolve(device.queue.onSubmittedWorkDone()).then(async()=>{
-   if(${mode==='gate'?'message.preparedWorldBoundary':'message.preparedTaskConsequenceTemplate'}){
+    if(${gateMode?'message.preparedWorldBoundary':'message.preparedTaskConsequenceTemplate'}){
     const boundary=message.preparedWorldBoundary,holdId=message.holdId,at=absoluteNow();
     auditSend('mutation-drained-held',{boundary,holdId,at});
     await new Promise(resolve=>setTimeout(resolve,500));
@@ -43,12 +44,12 @@ if(mode==='mutation'||mode==='gate'){
    }
    if(stopped||failed||nativeMutationHold?.holdId!==message.holdId)return;`);
  drawSource=inject(drawSource,'metrics.nativeMutationReleasedAt=absoluteNow();',`metrics.nativeMutationReleasedAt=absoluteNow();
-   if(${mode==='gate'?'message.committed&&message.worldBoundary':'message.nativeConsequences?.length'})auditSend('mutation-release',{boundary:message.worldBoundary,holdId:message.holdId,at:absoluteNow()});`);
- if(mode==='gate')drawSource=inject(drawSource,"port.postMessage({ type: 'presented', ...(nativeSubmission?",`if(gateMotionSubmission)auditSend('gate-submitted',{receipt:gateMotionSubmission,at:absoluteNow()});
+    if(${gateMode?'message.committed&&message.worldBoundary':'message.nativeConsequences?.length'})auditSend('mutation-release',{boundary:message.worldBoundary,holdId:message.holdId,at:absoluteNow()});`);
+  if(gateMode)drawSource=inject(drawSource,"port.postMessage({ type: 'presented', ...(nativeSubmission?",`if(gateMotionSubmission)auditSend('gate-submitted',{receipt:gateMotionSubmission,at:absoluteNow()});
          port.postMessage({ type: 'presented', ...(nativeSubmission?`);
 }
 let authoritySource=readFileSync(worker,'utf8');
-if(mode==='mutation'||mode==='gate'){
+if(mode==='mutation'||gateMode){
  authoritySource=inject(authoritySource,'if(execution instanceof Promise)advanceDrawClock?.release();',`if(execution instanceof Promise){
    if(command.kind==='advance')auditSend('advance-await',{sequence:command.sequence,at:performance.timeOrigin+performance.now()});
    advanceDrawClock?.release();
@@ -57,12 +58,20 @@ if(mode==='mutation'||mode==='gate'){
   postMessage(staged?{kind:`);
 }
 const overlays=new Map([
+ ...(gateLoss?[['src/simulation/simulation-authority.js',broadcast+inject(
+   readFileSync('src/simulation/simulation-authority.js','utf8'),"throw Error('Closing gate submission changed the frozen clock');",
+   `throw Error('Closing gate submission changed the frozen clock');
+    if(owner.unattended){
+     auditSend('gate-authority-cut',{submission:submitted,lastResultSequence:sequence,elapsed:game.elapsed,at:performance.timeOrigin+performance.now()});
+     setTimeout(()=>{throw Error('QA authority loss after first closing gate submission');},0);
+     await new Promise(()=>{});
+    }`)]]:[]),
  [app,broadcast+inject(inject(inject(inject(readFileSync(app,'utf8'),'void startGame(restored.state,{authorityReplacement:true});',
   `auditSend('replacement-start',{elapsed:restored.elapsed,sequence:checkpoint.sequence}); void startGame(restored.state,{authorityReplacement:true});`),
   'if(loadingToken===loadingGeneration){loadingProgress?.fail(e);',`if(loadingToken===loadingGeneration){auditSend('load-error',{message:String(e?.stack??e)});loadingProgress?.fail(e);`),
   'function cancelLoading(failure=null){',`function cancelLoading(failure=null){if(failure)auditSend('load-error',{message:String(failure?.stack??failure)});`),
   'catch{/* An invalid checkpoint leaves the durable save available. */}',`catch(e){auditSend('replacement-rejected',{message:String(e?.message??e)});}`)+`
-globalThis.stagedAuditLoad=async loaded=>{if(${mode==='unstamped'})await saves.save(loaded);await startGame(loaded);};
+ globalThis.stagedAuditLoad=async loaded=>{if(${mode==='unstamped'||gateLoss})await saves.save(loaded);await startGame(loaded);};
 globalThis.stagedAuditSaveReceipt=async slotId=>{
  const record=await saves.records(slotId), loaded=await saves.load(slotId);
  const bytes=new TextEncoder().encode(JSON.stringify([record.primary,record.backup??null]));
@@ -159,16 +168,18 @@ try{
   }
   if(s.screen==='game')return notes.find(n=>n.kind==='harvest-draw'&&n.authorityEpoch!==otherEpoch);
  }
- const initial=mode==='gate'?await wait('opening retained in game',async()=>{
+ const initial=gateMode?await wait('opening retained in game',async()=>{
   const s=await page.evaluate(()=>stagedAuditState());
   if(s.screen==='game')return s;
  }):await wait('native Harvest visible',()=>harvestDraw());
  const detail=await page.evaluate(()=>wildGuardiansEarlyGpuQa());
  report.adapter=detail.renderer.drawExecution.consumer.adapterInfo;
  assert.equal(report.adapter?.vendor,'nvidia');
- if(mode==='gate'){
+ if(gateMode){
   assert.equal(initial.gateOpening,gate.gateOpen);
   assert.equal(initial.runtime.confirmedElapsed,game.elapsed);
+  const saveReceipt=()=>page.evaluate(id=>stagedAuditSaveReceipt(id),game.slotId);
+  const savedBefore=gateLoss?await saveReceipt():null;
   const held=await wait('closing motor waits for Draw',()=>notes.find(n=>n.kind==='mutation-drained-held'),{step:true});
   const frozen=await page.evaluate(()=>stagedAuditState());
   assert.equal(frozen.runtime.confirmedElapsed,game.elapsed);assert.equal(frozen.gateOpening,gate.gateOpen);
@@ -181,11 +192,34 @@ try{
   const awaiting=notes.find(n=>n.kind==='advance-await'&&n.at<=held.at&&
    !notes.some(r=>r.kind==='advance-result'&&r.sequence===n.sequence&&r.at<held.at));
   assert.ok(awaiting,'No unresolved advance at the held Draw acknowledgement');
-  const result=await wait('advance returns after the gate submission',()=>notes.find(n=>n.kind==='advance-result'&&n.sequence===awaiting.sequence));
-  assert.ok(result.at>=submission.at&&result.elapsed>=game.elapsed);
   const release=notes.find(n=>n.kind==='mutation-release'&&n.holdId===held.holdId);
   assert.ok(release&&release.at>=ack.at&&submission.at>=release.at);
   assert.deepEqual(release.boundary,submission.receipt.worldBoundary);
+  if(gateLoss){
+   const cut=await wait('authority loses the open advance after the Draw receipt',()=>notes.find(n=>n.kind==='gate-authority-cut'));
+   assert.deepEqual(cut.submission,submission.receipt);assert.ok(cut.at>=submission.at);
+   assert.equal(cut.lastResultSequence+1,awaiting.sequence);assert.equal(cut.elapsed,game.elapsed);
+   const hosted=await wait('Hosted rejects the incomplete motor advance',()=>notes.find(n=>n.kind==='host-cut'));
+   assert.match(hosted.message,/QA authority loss after first closing gate submission/);
+   assert.equal(hosted.authorityCut,null);
+   const windowCut=await wait('Window does not adopt a recovery checkpoint',()=>notes.find(n=>n.kind==='window-cut'));
+   assert.equal(windowCut.supplied,false);
+   const dialog=page.locator('#authority-failure-dialog');await dialog.waitFor({state:'visible'});
+   assert.match(await dialog.innerText(),/último guardado/);
+   const failed=await page.evaluate(()=>stagedAuditState());
+   assert.equal(failed.runtime.running,false);assert.equal(failed.runtime.confirmedElapsed,game.elapsed);
+   assert.equal(failed.gateOpening,gate.gateOpen);assert.equal(failed.gpu,undefined);
+   const drained=await wait('failed closing Draw drains',()=>notes.find(n=>n.kind==='draw-drained'&&n.maxSequence>=submission.receipt.sequence));
+   assert.equal(drained.maxElapsed,game.elapsed);
+   await dialog.getByRole('button',{name:'Volver al menú'}).click();
+   await page.waitForFunction(()=>stagedAuditState().screen==='menu');
+   assert.ok(!notes.some(n=>n.kind==='replacement-start'||n.kind==='advance-result'&&n.sequence===awaiting.sequence));
+   const savedAfter=await saveReceipt();assert.deepEqual(savedAfter,savedBefore);
+   report.gate={id:gate.id,opening:gate.gateOpen,held,ack,release,submission,awaiting,cut,hosted,windowCut,drained,
+    fallback:{menu:true,elapsed:failed.runtime.confirmedElapsed,opening:failed.gateOpening,savedBefore,savedAfter}};
+  }else{
+  const result=await wait('advance returns after the gate submission',()=>notes.find(n=>n.kind==='advance-result'&&n.sequence===awaiting.sequence));
+  assert.ok(result.at>=submission.at&&result.elapsed>=game.elapsed);
   const closed=await wait('gate closes in the same authority',async()=>{
    const s=await page.evaluate(()=>stagedAuditState());
    if(s.runtime?.fault)throw Error(s.runtime.fault);
@@ -194,6 +228,7 @@ try{
   await page.evaluate(()=>stagedAuditDrain());
   const drained=await wait('closing Draw drains',()=>notes.find(n=>n.kind==='draw-drained'&&n.maxElapsed>=submission.receipt.elapsed));
   report.gate={id:gate.id,opening:gate.gateOpen,held,ack,release,submission,awaiting,result,closed,drained};
+  }
  }else if(mode==='mutation'){
   const held=await wait('Harvest consequence waiting for Draw',()=>notes.find(n=>n.kind==='mutation-drained-held'),{step:true});
   const frozen=await page.evaluate(()=>stagedAuditState());

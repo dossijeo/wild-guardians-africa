@@ -161,7 +161,20 @@ confirmó apertura cero y Draw drenó. La secuencia de dibujo 30 no es la
 secuencia de autoridad 15.
 
 Esto valida espera y progreso, no recuperación ante pérdida de autoridad
-dentro del avance. El siguiente control debe inyectar el fallo después del
-primer envío del motor y antes del resultado de autoridad, y contrastar la
-frontera visible con el corte recuperable o la vuelta al guardado. No se
-mide cadencia ni se cierran IDs.
+dentro del avance. No mide cadencia ni cierra IDs.
+
+### Pérdida de autoridad tras el primer dibujo del motor
+
+El [contraste `gate-loss` / `gate`](performance/native-unattended-gate-authority-loss-20261202.json)
+pasó en Edge/NVIDIA Turing sobre `70caf75db`. En `gate-loss` la autoridad
+recibe y valida el acuse del primer dibujo del motor (ticket 1, secuencia de
+Draw 32) y falla antes de devolver el avance 16. Hosted no emite un corte
+recuperable y la ventana permanece en la última secuencia confirmada, 15,
+sin iniciar un reemplazo. Draw drena en `274.79999999998427` s, sin avanzar
+el reloj; se ofrece volver al menú, y el guardado de QA conserva los bytes
+del primario y la copia. El control `gate` sin fallo adquiere, cierra y drena.
+
+Se prueba la caída de **autoridad**, no la de Draw, y la vuelta al menú, no
+el botón Continuar. El siguiente control es recargar ese mismo guardado por
+la ruta pública y verificar que la autoridad nueva adquiere y completa el
+cierre sin heredar el ticket anterior. No se mide cadencia ni se cierran IDs.
