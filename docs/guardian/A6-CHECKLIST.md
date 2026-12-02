@@ -2468,7 +2468,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   restaura la misma apertura y trabajador, adquiere el motor en otra época
   y confirma el cierre y drenaje. El [control sin fallo hasta el fin de la incursión](performance/native-unattended-gate-raid-control-20261202.json)
   registra un nacimiento, dos impactos, retirada y drenaje; el centro queda
-  con 560 HP. Falta contrastar la traza completa de la partida recuperada.
+  con 560 HP. El [contraste completo](performance/native-unattended-gate-raid-parity-20261202.json)
+  confirma las mismas consecuencias y etapas gráficas, pero no los tiempos:
+  la primera admisión de ataque ocurre 0,95 s antes tras Continuar.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

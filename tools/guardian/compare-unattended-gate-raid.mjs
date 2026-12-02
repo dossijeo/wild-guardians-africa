@@ -25,15 +25,21 @@ function project({raid}){
   return {type,raidId:raidFacts?.id,actors:raidFacts?.actors?.map(({id,species})=>({id,species})),targetId,species,attackId,simulationTime};
  });
  const draw=raid.draw.map(({ref})=>({kind:ref.kind,purpose:ref.purpose,actorId:ref.actorId,bodyId:ref.bodyId,targetId:ref.targetId}));
- return {outcome,events,draw,absentActor:raid.absence.actorId};
+ const drawClocks=raid.draw.map(({ref,elapsed})=>({effectiveTime:ref.worldBoundary.effectiveTime,endTime:ref.endTime,firstDrawElapsed:elapsed}));
+ return {outcome,events,draw,drawClocks,absentActor:raid.absence.actorId};
 }
 const control=project(a.report),resumed=project(b.report);
 const withoutTiming=({events})=>events.map(({simulationTime,...event})=>event);
 const eventsEqual=isDeepStrictEqual(withoutTiming(control),withoutTiming(resumed));
 const semanticEqual=eventsEqual&&isDeepStrictEqual(control.outcome,resumed.outcome);
 const drawEqual=isDeepStrictEqual(control.draw,resumed.draw)&&control.absentActor===resumed.absentActor;
+// The effective time describes native admission, not when Draw first samples it.
+const firstAdmissionDifference=drawEqual?resumed.drawClocks.findIndex((clock,i)=>
+ clock.effectiveTime!==control.drawClocks[i].effectiveTime||clock.endTime!==control.drawClocks[i].endTime):-1;
+const admissionDifference=firstAdmissionDifference<0?null:{index:firstAdmissionDifference,
+ ...resumed.draw[firstAdmissionDifference],control:control.drawClocks[firstAdmissionDifference],resumed:resumed.drawClocks[firstAdmissionDifference]};
 const timeDeltas=eventsEqual?resumed.events.map(({type,simulationTime},i)=>({type,seconds:simulationTime-control.events[i].simulationTime})):null;
 const exactEventTimes=timeDeltas?.every(({seconds})=>seconds===0)??false;
 console.log(JSON.stringify({revision:a.report.revision,fixtureSha256:a.report.fixtureSha256,controlSha256:a.sha256,resumedSha256:b.sha256,
- semanticEqual,eventsEqual,drawEqual,exactEventTimes,timeDeltas,control,resumed},null,2));
-if(!semanticEqual||!drawEqual||!exactEventTimes)process.exitCode=1;
+ semanticEqual,eventsEqual,drawEqual,exactEventTimes,timeDeltas,admissionDifference,control,resumed},null,2));
+if(!semanticEqual||!drawEqual||!exactEventTimes||admissionDifference)process.exitCode=1;

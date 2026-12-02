@@ -191,7 +191,23 @@ anterior, ya que su identidad incluye la época.
 
 La autoridad nueva confirmó apertura cero y Draw drenó en esa misma época,
 sin repetir el fallo. Pasaron 109 pruebas dirigidas; el recibo conserva dos
-avisos 404 de consola. Queda contrastar la partida recuperada con una sin
-fallo hasta el final de la incursión: nacimiento único, impactos, retirada y
-consecuencias sobre el centro, los cultivos y el trabajador. No califica
-cadencia ni cierra `A6-04.e-R3`, `A6-04.e-R4` o `A6-04.f-R4`.
+avisos 404 de consola.
+
+### Mismas consecuencias, tiempos distintos hasta el final de la incursión
+
+El [contraste en Edge/NVIDIA Turing](performance/native-unattended-gate-raid-parity-20261202.json)
+ensayó ambos recorridos sobre `2e4e3e02e` con el mismo guardado y `QA_GATE_RAID=1`.
+Hubo un nacimiento, los mismos dos impactos y retirada, desaparición de Draw
+y drenaje. En ambos recorridos quedaron 560 HP, los mismos dos cultivos, el
+mismo trabajador en casa, el portón cerrado y el libro mayor intacto.
+
+El nacimiento (`370.50227023610705` s) y los límites de la aproximación nativa
+coinciden. La primera diferencia de admisión observada es Strike27: empieza a
+`409.75181618884545` s en el control y a `408.8018161888463` s tras Continuar.
+Los impactos y la retirada se adelantan 1,10 s y `RaidEnded`, 1,15 s. El
+comparador conserva el fallo temporal y distingue la admisión nativa del
+primer muestreo en Draw. No atribuye el desfase a la restauración: falta
+repetir el control sin fallo y trazar solicitud, READY, admisión y envío del
+primer ataque para distinguir variabilidad de preparación de un efecto de la
+recarga. Pasaron siete casos del comparador. No califica cadencia ni cierra
+`A6-04.e-R3`, `A6-04.e-R4` o `A6-04.f-R4`.
