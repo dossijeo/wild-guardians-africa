@@ -39,6 +39,35 @@ const app='src/app/main.js',worker='src/simulation/simulation-authority-worker.j
 const actorId=actor?Number(actor.id.split('-').at(-1)):null;
 const broadcast=`const stagedAudit=new BroadcastChannel(${ch}); const auditSend=(kind,value)=>stagedAudit.postMessage({kind,...value});\n`;
 const production='src/simulation/native-intent-production.js';
+const intentBridge='src/world/wild-engine/spatial-intent-bridge.js';
+const traceWake=process.env.QA_STRIKE_WAKE==='1';
+if(traceWake&&!firstStrikeOnly)throw Error('QA_STRIKE_WAKE requires QA_GATE_FIRST_STRIKE');
+function traceStrikeWake(source){
+ source=inject(source,'function dispatch(retryActor){',`let lastWakeStamp=null;
+ function strikeWake(reason,details={}){
+  const animals=state.raid?.animals;if(animals?.length!==1)return;
+  const actorId=animals[0].id,arrival=globalThis.stagedAuditStrikeArrivals?.get(actorId),
+   stamp=JSON.stringify({actorId,arrival,reason,...details});
+  if(stamp===lastWakeStamp)return;lastWakeStamp=stamp;
+  auditSend('strike-wake',{actorId,reason,sequence:publicationSequence(),elapsed:state.elapsed,
+   at:performance.timeOrigin+performance.now(),...details});
+ }
+ function dispatch(retryActor){`);
+ for(const [anchor,body] of [
+  ['if(active.awaitingPresentation)return active.promise;',`if(active.awaitingPresentation){strikeWake('awaiting-presentation',{activeKind:active.kind});return active.promise;}`],
+  ['return active.promise;\n  }\n  if(quiescence)return Promise.resolve(null);',`strikeWake('active',{activeKind:active.kind});return active.promise;\n  }\n  if(quiescence){strikeWake('quiesced');return Promise.resolve(null);}`],
+  ["if(!publication?.status().coherent||publication.status().closed||resources?.status().phase!=='running'||resources.status().pending||resources.status().retained)return Promise.resolve(null);",`const control=publication?.status(),resource=resources?.status();
+   if(!control?.coherent||control.closed||resource?.phase!=='running'||resource.pending||resource.retained){
+    strikeWake('owner-unavailable',{coherent:!!control?.coherent,closed:!!control?.closed,resourcePhase:resource?.phase??null,
+     pending:!!resource?.pending,retained:!!resource?.retained});return Promise.resolve(null);
+   }`],
+  ['const manifest=terrainManifest();if(!manifest)return Promise.resolve(null);',`const manifest=terrainManifest();if(!manifest){strikeWake('terrain-unavailable');return Promise.resolve(null);}`],
+  ['const request=next(retryActor)??(retryActor===null?null:next());if(!request)return Promise.resolve(null);',`const request=next(retryActor)??(retryActor===null?null:next());
+   if(!request){strikeWake('no-eligible-request');return Promise.resolve(null);}
+   strikeWake('eligible',{requestKind:request.kind,requestSequence:request.requestSequence});`],
+ ])source=inject(source,anchor,body);
+ return source;
+}
 function traceStrike(source){
  const emit=`const strikeTrace=(stage,details={})=>{
   if(request.kind==='animal-crop-strike')auditSend('strike-stage',{stage,actorId:request.actorId,
@@ -80,7 +109,15 @@ if(mode==='mutation'||gateMode){
   postMessage(staged?{kind:`);
 }
 const overlays=new Map([
- ...(traceRaid?[[production,broadcast+traceStrike(readFileSync(production,'utf8'))]]:[]),
+ ...(traceRaid?[[production,broadcast+traceStrike(traceWake?traceStrikeWake(readFileSync(production,'utf8').replaceAll('\r\n','\n')):readFileSync(production,'utf8'))]]:[]),
+ ...(traceWake?[[intentBridge,broadcast+`const seenArrival=new Set(),strikeArrivals=globalThis.stagedAuditStrikeArrivals=new Map();\n`+inject(readFileSync(intentBridge,'utf8'),
+  'const shieldPolygon=h[23]||0;',`if(mode===2&&purpose==='center'&&h[13]===1){
+   const key=actor+':'+h[19];if(!seenArrival.has(key)){
+    seenArrival.add(key);strikeArrivals.set('animal-'+actor,h[19]);auditSend('strike-native-arrival',{actorId:'animal-'+actor,requestSequence:h[19],bodyId:h[3],
+     executedThrough:h[16],observedElapsed:owningState.elapsed,at:performance.timeOrigin+performance.now()});
+   }
+  }
+  const shieldPolygon=h[23]||0;`)]]:[]),
  ...(gateLoss?[['src/simulation/simulation-authority.js',broadcast+inject(
    readFileSync('src/simulation/simulation-authority.js','utf8'),"throw Error('Closing gate submission changed the frozen clock');",
    `throw Error('Closing gate submission changed the frozen clock');
@@ -219,7 +256,15 @@ try{
   },{step:true,ms:300000});
   const actor='animal-'+draw.ref.actorId;
   const stages=notes.filter(n=>n.kind==='strike-stage'&&n.actorId===actor&&n.requestSequence===draw.ref.requestSequence);
-   return {draw,stages,timing:firstStrikeTiming({draw,stages})};
+   const timing=firstStrikeTiming({draw,stages});
+   if(!traceWake)return {draw,stages,timing};
+   const arrival=await wait('native arrival observed for Strike27 source',()=>notes.find(n=>n.kind==='strike-native-arrival'&&
+    n.actorId===actor&&n.requestSequence===draw.ref.requestSequence),{ms:5000});
+   assert.equal(arrival.bodyId,draw.ref.bodyId);
+   assert.ok(arrival.executedThrough<=timing.dispatch,'Arrived source exceeds the dispatch clock');
+   const wakes=notes.filter(n=>n.kind==='strike-wake'&&n.actorId===actor&&n.elapsed<=timing.dispatch);
+   assert.ok(wakes.some(n=>n.reason==='eligible'&&n.requestKind==='animal-crop-strike'&&n.requestSequence===arrival.requestSequence));
+   return {draw,stages,timing,arrival,wakes};
  }
  async function finishGateRaid(){
   const before=new Set(game.events.map(e=>e.id));

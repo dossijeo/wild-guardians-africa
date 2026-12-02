@@ -273,3 +273,11 @@ siguiente control debe trazar la llegada nativa efectiva, el primer despertar
 del productor y la disponibilidad de los dueños de publicación y recursos
 hasta el despacho. El fin nominal de la aproximación no prueba cuándo quedó
 habilitado el productor. No se califica cadencia ni se cierra ningún ID.
+
+Para discriminar esas esperas, `QA_STRIKE_WAKE=1` junto con
+`QA_GATE_FIRST_STRIKE=1` registra la primera lectura nativa con `arrived`, su
+`executedThrough` y las razones que devuelve el productor antes de despachar:
+una producción todavía activa, espera de presentación, quiescencia, dueño no
+disponible, terreno no disponible o ausencia de solicitud elegible. La
+primera lectura observada se distingue del fin nominal de la ruta. El arnés
+no añade consultas WASM ni modifica el reloj o las condiciones de admisión.
