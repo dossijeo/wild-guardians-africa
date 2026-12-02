@@ -271,11 +271,33 @@ sustituto acreditó el ticket 8, los dos cuerpos y la ausencia del portón
 `1000000`. El reembolso fue cero antes de GO y 10 después. En los dos
 recorridos el primer envío conservó las poses, ambos trabajadores se
 pudieron seleccionar entre los fences y fueron readmitidos sobre sus
-cuerpos originales. El sustituto drenó al volver al menú. Queda abierta la
-pérdida de Draw con dos Stop25 separados tras abrir del todo el portón.
+cuerpos originales. El sustituto drenó al volver al menú.
 [Recibo de los dos cortes en NVIDIA](performance/native-task25-shared-gate-recovery-20261202.json).
 [Control de WASM](../../tests/native-gate-removal-native.test.js) ·
 [Control integrado](../../tests/native-terminal-worker-task-recovery.test.js).
+
+### Portón completamente abierto
+
+Con la hoja ya al 100 %, cada Stop25 conserva su propia pose, asignación
+y ticket adquirido. La autoridad agrupa los dos recibos de la misma
+retirada y exige que el último Stop25 acredite la frontera común. El
+portón asentado conserva su apertura a través de la escena ordinaria.
+Los controles rechazan otro mecanismo, apertura parcial o una frontera
+que el grupo no adquirió.
+
+NVIDIA repitió los dos órdenes con el guardado a 10,60 s. Los Stop25
+adquirieron los tickets 6 y 8. Antes de GO, el sustituto sometió el mundo
+8 con el portón abierto. Después de GO, sometió el mundo 10 con el portón
+ausente y conservó un único reembolso de 10. Los dos fences acreditaron
+ambos cuerpos y las poses exactas. Se pudieron seleccionar ambos
+trabajadores entre los fences, readmitir las dos tareas y drenar Draw.
+[Recibo y límites](performance/native-task25-settled-gate-recovery-20261202.json).
+
+Sigue pendiente la pérdida durante la preparación del segundo Stop25.
+El control determinista deja el cuerpo 1 detenido y el 2 todavía con su
+Task14 adquirida. La autoridad rechaza abrir Recovery mientras la orden
+conserva el hold de la mutación. Ese corte requiere recuperar la parada
+ya adquirida junto con la ruta que sigue vigente.
 
 ## Implementaciones consultadas
 

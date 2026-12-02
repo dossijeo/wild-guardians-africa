@@ -1,0 +1,243 @@
+{
+  "date": "2026-12-02",
+  "testedBaseCommit": "309d6df0b47abbd77a0f45fe4980d3965f768fbc",
+  "testedCommit": "9fa79aec1ce5598b392e0789e8a687bc92f74bc8",
+  "changedSources": [
+    {
+      "file": "src/simulation/simulation-authority.js",
+      "sha256": "6145a4b160e4a239a3ed094530f73710a7e958e7658b7f50f5f9965e35d5ecb1"
+    },
+    {
+      "file": "src/world/native-task25-home-recovery.js",
+      "sha256": "d258ab4c9919be01493bb0acf8e3edca5fdc50a340b123743476f4fcf5cc9010"
+    },
+    {
+      "file": "src/world/native-worker-route-recovery.js",
+      "sha256": "3f6941fd6486518e58244ffeb0f32a4d2cc5518d760d31510484faaf3f6fba3e"
+    },
+    {
+      "file": "src/world/wild-engine/spatial-intent-bridge.js",
+      "sha256": "d8619424fc9e41660a5426e28c6d7819ba62acae38fef93729ca91798d137cc4"
+    }
+  ],
+  "scope": "One gate already open in Desierto and two separate Stop25 acquisitions at one simulation cut. Real Edge WebGPU Draw and NVIDIA Turing before and after the removal GO.",
+  "fixture": {
+    "saveElapsedSeconds": 10.600000000000009,
+    "sha256": "5c25c2adc80e3734842aeccd59939db9bc8df633329c3bb20a4d4f802f7cb143",
+    "gateId": 1000000,
+    "gateOpening": 1,
+    "actors": [
+      "worker-900011",
+      "worker-900012"
+    ],
+    "control": "QA holds the saved tutorial-action pause until readmission. QA delays the removal READY or the first draw after removal GO. The existing native authority, both recovery fences and GPU submission execute the application code."
+  },
+  "tests": {
+    "focused": {
+      "passed": 4,
+      "sha256": "d5e08ea2df5896911a082e06ebea88ecff866a542e605ef5137a55c308670683"
+    },
+    "regression": {
+      "passed": 207,
+      "sha256": "0bf4040f8b5bbb0dbd57be7eab394f7f5abf639126f52cffef1968d61c0e2f8c"
+    },
+    "productionBuild": {
+      "passed": true,
+      "sha256": "bdfd8caa7c6e3a774384258fbe23bca3d4631f0d810c7678399d8d6656bb6d28"
+    }
+  },
+  "regressionBaselineSha256": "933548c1fe6b6a68c8b0df70105be01b95eec3f475afd216661ae9651650c4a6",
+  "interruptedSecondStop": {
+    "scope": "WASM and deterministic Draw with READY for body 2 held before acquisition",
+    "firstBodyStopped": true,
+    "secondBodyStopped": false,
+    "recovered": false,
+    "authorityError": "Native production is held by a world mutation",
+    "logSha256": "be028c7074a5ec1b93d66f32a40c9ab6606495c3a39cfca21dca49307175ade5"
+  },
+  "physical": [
+    {
+      "order": "READY retained before FIFO and delivered after Draw loss",
+      "stoppedWorldTicket": 8,
+      "oldDrawSequence": 40,
+      "stops": [
+        {
+          "bodyId": 1,
+          "assignmentSequence": 3,
+          "ticket": 6,
+          "preparedTicket": 5,
+          "projection": {
+            "age": 0,
+            "x": -15.600000381469727,
+            "z": 6.199999809265137,
+            "yaw": -0.058755822479724884,
+            "phase": 0,
+            "runPhase": 0,
+            "walkPhase": 1.3322676295501878e-14,
+            "carryPhase": 0,
+            "arrived": 0
+          }
+        },
+        {
+          "bodyId": 2,
+          "assignmentSequence": 4,
+          "ticket": 8,
+          "preparedTicket": 7,
+          "projection": {
+            "age": 0,
+            "x": -14.202289581298828,
+            "z": 3.8462412357330322,
+            "yaw": 0.07369428128004074,
+            "phase": 0,
+            "runPhase": 0,
+            "walkPhase": 0.8999999761581421,
+            "carryPhase": 0,
+            "arrived": 0
+          }
+        }
+      ],
+      "removal": null,
+      "firstReplacementFrame": 1,
+      "firstInspectedFrameBetweenFences": 3,
+      "ordinaryFrameBetweenFences": 5,
+      "appliedWorldTicket": 8,
+      "gateOpeningInReplacement": 1,
+      "refundCoins": 0,
+      "fences": [
+        {
+          "holdId": 17,
+          "fenceId": 1,
+          "firstSubmittedSequence": 1,
+          "removedGateId": null
+        },
+        {
+          "holdId": 17,
+          "fenceId": 2,
+          "firstSubmittedSequence": 1,
+          "removedGateId": null
+        }
+      ],
+      "picked": [
+        "worker-900011",
+        "worker-900012"
+      ],
+      "readmitted": [
+        {
+          "actorId": "worker-900011",
+          "bodyId": 1,
+          "taskId": "task-1000003",
+          "generation": 7
+        },
+        {
+          "actorId": "worker-900012",
+          "bodyId": 2,
+          "taskId": "task-1000004",
+          "generation": 7
+        }
+      ],
+      "resumedElapsedSeconds": 10.700000000000006,
+      "replacementDrained": true,
+      "unexpectedDiagnostics": 0,
+      "rawSha256": "7e8ae5e4a3bc5f2e527a6756437f385e6261797cb61a09d02fbc4da72c7670ba",
+      "screenshotSha256": "9d9c215cd709a2423b08a2d488ed5b74438d6ea48b6aaae61ddc5a3517fe318b",
+      "harnessSha256": "72dce90ccd19e2d518f50b291bd2b7cc4b409fb95971d340c794c9921293c2e5"
+    },
+    {
+      "order": "After removal GO, before its first GPU submit",
+      "stoppedWorldTicket": 8,
+      "oldDrawSequence": 40,
+      "stops": [
+        {
+          "bodyId": 1,
+          "assignmentSequence": 3,
+          "ticket": 6,
+          "preparedTicket": 5,
+          "projection": {
+            "age": 0,
+            "x": -15.600000381469727,
+            "z": 6.199999809265137,
+            "yaw": -0.058755822479724884,
+            "phase": 0,
+            "runPhase": 0,
+            "walkPhase": 1.3322676295501878e-14,
+            "carryPhase": 0,
+            "arrived": 0
+          }
+        },
+        {
+          "bodyId": 2,
+          "assignmentSequence": 4,
+          "ticket": 8,
+          "preparedTicket": 7,
+          "projection": {
+            "age": 0,
+            "x": -14.202289581298828,
+            "z": 3.8462412357330322,
+            "yaw": 0.07369428128004074,
+            "phase": 0,
+            "runPhase": 0,
+            "walkPhase": 0.8999999761581421,
+            "carryPhase": 0,
+            "arrived": 0
+          }
+        }
+      ],
+      "removal": {
+        "worldTicket": 10,
+        "oldSubmittedFrame": 40,
+        "pendingFrame": 41,
+        "event": "event-29208",
+        "refundCoins": 10
+      },
+      "firstReplacementFrame": 1,
+      "firstInspectedFrameBetweenFences": 1,
+      "ordinaryFrameBetweenFences": 2,
+      "appliedWorldTicket": 10,
+      "gateOpeningInReplacement": null,
+      "refundCoins": 10,
+      "fences": [
+        {
+          "holdId": 18,
+          "fenceId": 1,
+          "firstSubmittedSequence": 1,
+          "removedGateId": 1000000
+        },
+        {
+          "holdId": 18,
+          "fenceId": 2,
+          "firstSubmittedSequence": 1,
+          "removedGateId": 1000000
+        }
+      ],
+      "picked": [
+        "worker-900011",
+        "worker-900012"
+      ],
+      "readmitted": [
+        {
+          "actorId": "worker-900011",
+          "bodyId": 1,
+          "taskId": "task-1000003",
+          "generation": 7
+        },
+        {
+          "actorId": "worker-900012",
+          "bodyId": 2,
+          "taskId": "task-1000004",
+          "generation": 7
+        }
+      ],
+      "resumedElapsedSeconds": 10.750000000000005,
+      "replacementDrained": true,
+      "unexpectedDiagnostics": 0,
+      "rawSha256": "ef2d21e6e97ccc87a50cb4d06a0122ce9916ed009211603286e096a2203956f4",
+      "screenshotSha256": "0833f4f5e39378806c74de844dd80a113c2a3ad03018b44dea88537431261061",
+      "harnessSha256": "8c3717fcff5d647337edb942c4d0bb4202427d529d4f2cd992f43bb4e6698edd"
+    }
+  ],
+  "limits": [
+    "Two active Task14 routes with the same gate at its fully open pose",
+    "The test ends after the original bodies reacquire their routes and the replacement drains",
+    "Cadence"
+  ]
+}
