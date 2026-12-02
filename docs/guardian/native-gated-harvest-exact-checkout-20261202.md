@@ -462,5 +462,18 @@ la guarda devolvió `candidate-pressure` con el checkpoint 1756 pendiente:
 estaba saturado; la cola tenía 90 publicaciones frente a su umbral de 128
 y los bytes retenidos estaban por debajo de sus umbrales. Es la reserva de
 una entrada del candidato, no el límite de la cola. Draw presentó al reloj
-adquirido y drenó. Falta el recibo tras Continuar y correlacionar ese candidato
-con su ACK de adopción; no se modifica la reserva ni se califica cadencia.
+adquirido y drenó.
+
+El [par completo](performance/native-unattended-gate-route-pressure-pair-20261202.json)
+confirma `candidate-pressure` también tras Continuar: 127 de 128 entradas
+con el candidato 1756 pendiente y 71 publicaciones en cola. En cada sesión,
+la ventana de recepción tenía 32 publicaciones, y el último acuse de
+adopción estaba por detrás del candidato aunque su recepción ya se había
+registrado. Se capturaron 28 pasos en cada hueco hasta el resultado de
+admisión. Ambos primeros dibujos usaron el reloj adquirido y drenaron.
+
+El siguiente diagnóstico debe correlacionar por sesión y secuencia el
+recibo del candidato en Surface, la retención de publicación de Route26,
+la adopción o el aplazamiento del checkpoint y su ACK en Hosted. La traza
+actual no identifica por sí sola qué parte del consumidor retrasó el ACK.
+No se modifica la reserva, no se califica cadencia y no se cierran IDs.

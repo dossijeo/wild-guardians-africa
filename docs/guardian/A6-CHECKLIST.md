@@ -2517,7 +2517,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   en cada hueco. El [control con presión instrumentada](performance/native-unattended-gate-route-pressure-control-20261202.json)
   identifica presión de un checkpoint candidato: 127 entradas de diario
   frente a un umbral de 128, con 90 publicaciones en cola y sin saturación
-  del diario. Falta el contraste tras Continuar y la causa del ACK pendiente.
+  del diario. El [contraste tras Continuar](performance/native-unattended-gate-route-pressure-pair-20261202.json)
+  reproduce la misma guarda y el mismo umbral con 71 publicaciones en cola.
+  Queda localizar dónde se retrasa el ACK del candidato.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
