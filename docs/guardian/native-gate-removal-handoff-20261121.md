@@ -328,8 +328,14 @@ motor con la referencia anterior.
 NVIDIA verificó a 10,60 s el ticket 5 cancelado, el mundo 4 conservado entre
 ambos fences y la selección de los dos trabajadores sobre el mismo dibujo.
 Ambas generaciones se conservaron. La autoridad volvió a avanzar y el
-sustituto drenó al regresar al menú. Queda por calificar este corte mientras el
-portón está en movimiento.
+sustituto drenó al regresar al menú.
+
+Con el portón en apertura, el primer READY abarca los dos cuerpos en un
+solo Stop25. NVIDIA destruyó Draw con esa propuesta retenida a 10,05 s.
+El sustituto presentó ambos Task14 originales y mantuvo la apertura del
+8,33 % entre fences. Picking identificó a ambos trabajadores y, después
+de reanudar, el mismo motor llegó al 25 %. La cancelación tampoco abonó
+la retirada en este corte y el sustituto drenó.
 [Recibo y límites](performance/native-task25-before-first-stop-recovery-20261203.json).
 
 ## Implementaciones consultadas
