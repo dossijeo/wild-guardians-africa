@@ -300,7 +300,7 @@ const profiles=new Map([
   sameAttestation:sameNativeIdleCycleAttestation,sameReference:sameNativeIdleCycleReference
  })],
  [22,Object.freeze({
-  kind:22,admission:'native-idle-stroll',executionKind:'native-idle-stroll-execution',maxGates:0,
+  kind:22,admission:'native-idle-stroll',executionKind:'native-idle-stroll-execution',maxGates:1024,
   bindingField:'nativeIdleStrollBinding',clockField:'nativeStroll',issuedField:'issuedStroll',
   proofField:'strollProof',admittedField:'strollAdmitted',
   obsoleteCode:'native-idle-stroll-admission-obsolete',

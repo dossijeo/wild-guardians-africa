@@ -104,12 +104,19 @@ al sucesor Idle21 del mismo cuerpo a los 43,55 s. La única entrega previa y el
 reembolso se mantuvieron en 14 y 10 monedas. Draw drenó. El mayor intervalo
 entre las muestras inspeccionadas fue de 39,20 ms.
 
-La pérdida de Draw después de la retirada sigue abierta. El ensayo
-determinista identifica el cuerpo vigente con el motor superviviente. El
-corte común de Game y Draw está en el ticket 15 y el origen del paseo sigue
-en el 13. La recuperación de paseo en solitario exige la misma frontera y
-su perfil admite cero motores. La autoridad retiene la reanudación ante
-ambas condiciones. [Recibo y alcance](performance/native-gate-retained-idle22-removal-20261202.json).
+La pérdida de Draw con ambos portones instalados ya conserva Idle22. En
+Edge con NVIDIA Turing, el sustituto presentó el cuerpo 1 y los motores
+`1000000` y `1000001` a 25,10 s, todos con el ticket 2. Un segundo dibujo
+en pausa permitió seleccionar a `worker-900011` antes de reanudar. Game
+avanzó a 25,30 s y el sustituto drenó al salir. En CPU se rechaza omitir
+cualquiera de los motores y el paseo concluye en Idle21 en el mismo cuerpo.
+[Recibo y alcance](performance/native-gated-idle22-terminal-recovery-20261202.json).
+
+La pérdida después de retirar un portón sigue abierta. Al repetir ese
+corte, la autoridad reconoce el motor superviviente y mantiene la
+suspensión. Game y Draw coinciden en el ticket 15 y el paseo conserva su
+origen en el 13. Hace falta acreditar la retirada que une esas fronteras
+para recuperar la asignación original. [Recibo de la retirada](performance/native-gate-retained-idle22-removal-20261202.json).
 
 ## Implementaciones consultadas
 

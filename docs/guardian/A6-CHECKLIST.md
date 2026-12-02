@@ -982,9 +982,12 @@ La aceptación general de la mutación y recuperación de los cruces sigue abier
 Idle22 también conserva su cuerpo, reloj y corredor al retirar un portón
 reservado. NVIDIA presentó el mismo paseo con el otro motor y, después, Idle21
 en el mismo cuerpo. Se verificó la recarga posterior a la retirada en el
-control determinista. La pérdida de Draw tras el GO expuso dos condiciones
-pendientes de recuperación para el paseo con motor y frontera de mundo más
-reciente. [Control y alcance](native-gate-removal-handoff-20261121.md#retirada-durante-idle22).
+control determinista. La pérdida de Draw con los dos portones instalados
+ya recupera el cuerpo y ambos relojes. NVIDIA acreditó el dibujo, la
+selección del trabajador antes de reanudar y el drenaje. Tras el GO de
+retirada sigue pendiente unir el ticket del paseo con el del mundo que
+conserva únicamente el motor superviviente.
+[Control y alcance](native-gate-removal-handoff-20261121.md#retirada-durante-idle22).
 
 La pérdida de Draw durante Task14 y Carry16 con dos portones conserva el cuerpo, la asignación y ambos motores en el control con Game, WASM y cola determinista. En NVIDIA, el sustituto de Task14 presentó los dos relojes a 10,50 s, seleccionó al mismo trabajador y presentó Delivery17 antes de drenar. [Pruebas de reemplazo](native-terminal-resource-recovery-20261120.md#task14-y-carry16-con-dos-portones) · [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
 

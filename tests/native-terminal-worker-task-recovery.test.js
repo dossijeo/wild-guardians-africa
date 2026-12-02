@@ -946,13 +946,16 @@ test('a Desert raid stops gated Carry16 at spawn before completing the same adva
  }
 });
 
-const gatedRecoveryCuts=[{kind:14},{kind:14,withIdlePeer:true},{kind:16},{kind:16,movingGate:true},{kind:16,movingGate:true,withIdlePeer:true}];
-for(const {kind,movingGate,withIdlePeer} of gatedRecoveryCuts)test(`terminal Draw recovery keeps both gate motors on the acquired ${kind===14?'Task14':'Carry16'} corridor${movingGate?' while the first gate opens':''}${withIdlePeer?' with an Idle21 peer':''}`,{timeout:45000},async t=>{
- const {state,worker,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:movingGate,withIdlePeer});
+const gatedRecoveryCuts=[{kind:14},{kind:14,withIdlePeer:true},{kind:16},{kind:16,movingGate:true},{kind:16,movingGate:true,withIdlePeer:true},{kind:22}];
+const gatedRecoveryNames={14:'Task14',16:'Carry16',22:'Idle22'};
+for(const {kind,movingGate,withIdlePeer} of gatedRecoveryCuts)test(`terminal Draw recovery keeps both gate motors on the acquired ${gatedRecoveryNames[kind]} corridor${movingGate?' while the first gate opens':''}${withIdlePeer?' with an Idle21 peer':''}`,{timeout:45000},async t=>{
+ const stroll=kind===22;
+ const {state,worker,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:movingGate||stroll,withIdlePeer});
  const peer=state.workers[1];
  const carry=kind===16,profile=nativeWorkerRouteRecoveryProfile(kind),ids=carry?[1000001,1000000]:[1000000,1000001];
  let acquired,replacement,attached=false;
- const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,onCommit(_record,data){acquired??=data[profile.bindingField];}});
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawStrollGate:stroll,
+  onCommit(_record,data){acquired??=data[profile.bindingField];}});
  const ports=new MessageChannel();
  try{
   await untilProduction(f,()=>f.records.filter(row=>row.kind==='initial-idle-body'&&row.committed).length===state.workers.length);
@@ -964,7 +967,7 @@ for(const {kind,movingGate,withIdlePeer} of gatedRecoveryCuts)test(`terminal Dra
    assert.deepEqual(f.faults,[]);
    if(view.workers[0].nativeRouteAdmission!==profile.admission||!acquired||peer&&view.workers[1].nativeRouteAdmission!=='native-idle')continue;
    const openings=ids.map(id=>view.structures.find(row=>row.id===`structure-${id}`).gateOpen);
-   const opening=carry&&!movingGate?openings.every(opening=>opening===1):openings[0]>0&&openings[0]<1&&openings[1]===0;
+   const opening=stroll||carry&&!movingGate?openings.every(opening=>opening===1):openings[0]>0&&openings[0]<1&&openings[1]===0;
    if(opening){
     const frame=f.host.inspect().nativeRouteFrame;
     if(frame?.bindings.some(row=>row[profile.clockField]&&row.relativeTime>0)){cut=view;break;}
@@ -992,7 +995,13 @@ for(const {kind,movingGate,withIdlePeer} of gatedRecoveryCuts)test(`terminal Dra
   assert.equal(execution.executedThrough,at);
   assert.deepEqual(execution.binding,acquired);
   assert.deepEqual(resources.presentation.gates.map(gate=>gate.gateId),ids);
-  for(const key of ['x','z','walkPhase','carryPhase'])assert.equal(execution[key],cut.workers[0][key]);
+  const pose=stroll?execution.pose:execution;
+  for(const key of ['x','z','walkPhase','carryPhase'])assert.equal(pose[key],cut.workers[0][key]);
+  if(stroll){
+   assert.equal(pose.yaw,cut.workers[0].heading);
+   assert.equal(pose.runPhase,cut.workers[0].runPhase);
+   assert.equal(pose.runRemaining,cut.workers[0].runRemaining);
+  }
   const {client,host}=replacement;
   function makeGroup(clock,clockEpoch=epoch){
    const buffer=client.device.createBuffer({size:16,usage:72});
@@ -1028,13 +1037,14 @@ for(const {kind,movingGate,withIdlePeer} of gatedRecoveryCuts)test(`terminal Dra
    assert.equal(pick.getIdleCycleElapsed(idleRef),receipt.members[1].relativeTime);
   }
   for(const sample of witness.nativeGates)assert.equal(pick.getGateTime(sample.nativeGate,epoch),sample.gateElapsed);
-  assert.equal(carry?pick.getConsequenceTime(ref,epoch):pick.getStartTime(ref,epoch),epoch+age);
+  const pickAge=stroll?pick.getStrollTime(ref,epoch):carry?pick.getConsequenceTime(ref,epoch):pick.getStartTime(ref,epoch);
+  assert.equal(pickAge,epoch+age);
   await f.attachRecoveredResources(replacement,{carryGateGroups:carry?motors:undefined});attached=true;
   assert(f.authority.resumeNativeIntentProduction(hold));
   let later;
   for(let i=0;i<400;i++){
    later=await advance();
-   if(later.events.some(event=>event.type==='CrateDelivered'))break;
+   if(stroll?later.workers[0].nativeRouteAdmission==='native-idle':later.events.some(event=>event.type==='CrateDelivered'))break;
   }
   const delivered=later.events.filter(event=>event.type==='CrateDelivered');
   assert.equal(delivered.length,1);
@@ -1044,7 +1054,15 @@ for(const {kind,movingGate,withIdlePeer} of gatedRecoveryCuts)test(`terminal Dra
   assert.equal(f.records.filter(record=>record.kind==='task-consequence'&&record.committed).length,1);
   const crateId=delivered[0].targetId;
   assert(later.crates.find(crate=>crate.id===crateId)?.delivered);
-  assert.deepEqual(Object.keys(later.ledger.entries).filter(key=>!cut.ledger.entries[key]),[`deliver:${crateId}`]);
+  assert.deepEqual(Object.keys(later.ledger.entries).filter(key=>!cut.ledger.entries[key]),stroll?[]:[`deliver:${crateId}`]);
+  if(stroll){
+   assert(later.workers[0].walkPhase>cut.workers[0].walkPhase);
+   const findSuccessor=()=>f.records.find(row=>row.kind==='idle-cycle'&&row.committed&&
+    row.resources.nativeIdleCycle.sourceBody.sourceSequence===acquired.assignmentSequence);
+   await untilProduction(f,findSuccessor);
+   await f.present();await findSuccessor().packet.presented;
+   assert.equal(host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeIdleCycle).nativeIdleCycle.bodyId,execution.bodyId);
+  }
   assert.deepEqual(f.faults,[]);
   t.diagnostic(JSON.stringify({at,ticket:boundary.ticket,body:execution.bodyId,age,
    gates:ids.map(id=>[id,cut.structures.find(row=>row.id===`structure-${id}`).gateOpen]),
