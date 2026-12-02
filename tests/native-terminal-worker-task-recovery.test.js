@@ -1738,9 +1738,10 @@ const stoppedTaskRemovalCuts=[...pendingRemovalLoss,'Draw loss after GO before f
 const gatedRecoveryCuts=[{kind:14},{kind:14,withIdlePeer:true},...stoppedTaskRemovalCuts.map(removalLoss=>({kind:14,removalLoss})),
  ...['Draw loss after READY','Draw loss after GO before first submit'].map(removalLoss=>({kind:14,withIdlePeer:true,removalLoss})),
  {kind:14,beforeStop:'hold first'},...['hold first','preparer first'].map(beforeStop=>({kind:14,withIdlePeer:true,beforeStop})),
+ ...['hold first','preparer first'].map(beforeStop=>({kind:14,withIdlePeer:true,beforeStop,closedGate:true})),
  {kind:16},{kind:16,movingGate:true},{kind:16,movingGate:true,withIdlePeer:true},{kind:22}];
 const gatedRecoveryNames={14:'Task14',16:'Carry16',22:'Idle22'};
-for(const {kind,movingGate,withIdlePeer,removalLoss,beforeStop} of gatedRecoveryCuts)test(`terminal Draw recovery keeps both gate motors on the acquired ${gatedRecoveryNames[kind]} corridor${movingGate?' while the first gate opens':''}${withIdlePeer?' with an Idle21 peer':''}${removalLoss?' after Stop25 during gate removal: '+removalLoss:''}${beforeStop?' before Stop25 during gate removal: '+beforeStop:''}`,{timeout:45000},async t=>{
+for(const {kind,movingGate,withIdlePeer,removalLoss,beforeStop,closedGate} of gatedRecoveryCuts)test(`terminal Draw recovery keeps both gate motors on the acquired ${gatedRecoveryNames[kind]} corridor${movingGate?' while the first gate opens':''}${closedGate?' when removing the closed gate':''}${withIdlePeer?' with an Idle21 peer':''}${removalLoss?' after Stop25 during gate removal: '+removalLoss:''}${beforeStop?' before Stop25 during gate removal: '+beforeStop:''}`,{timeout:45000},async t=>{
  const stroll=kind===22;
  const {state,worker,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:movingGate||stroll,withIdlePeer});
  const peer=state.workers[1];
@@ -1779,7 +1780,8 @@ for(const {kind,movingGate,withIdlePeer,removalLoss,beforeStop} of gatedRecovery
   assert(cut,'The cut must retain a moving worker and both gate reservations');
   assert.deepEqual(acquired.gateIds,ids);
   if(removalLoss){await recoverTask25DuringGateRemoval(f,{cut,acquired,gateId:ids[0],ordering:removalLoss,ports,onAttach:()=>{attached=true;}});return;}
-  const command={kind:'removeWall',id:'lose-before-only-worker-stop',targetId:`structure-${ids[0]}`};
+  const command={kind:'removeWall',id:'lose-before-only-worker-stop',targetId:`structure-${ids[closedGate?1:0]}`};
+  if(closedGate)assert.equal(cut.structures.find(row=>row.id===command.targetId).gateOpen,0);
   let cancelled,abandoned;
   if(beforeStop){
    cancelled=assert.rejects(f.authority.prepareNativeStructureCommand(command),/Native structure stop/);
@@ -1868,7 +1870,10 @@ for(const {kind,movingGate,withIdlePeer,removalLoss,beforeStop} of gatedRecovery
   assert(f.authority.resumeNativeIntentProduction(hold));
   if(beforeStop){
    assert.deepEqual(f.snapshot().workers.map(worker=>worker.nativeRouteAdmission),peer?['native-task','native-idle']:['native-task']);
-   assert(f.snapshot().structures.some(row=>row.id===command.targetId));
+   for(const gateId of ids){
+    const id=`structure-${gateId}`;
+    assert.deepEqual(f.snapshot().structures.find(row=>row.id===id),cut.structures.find(row=>row.id===id));
+   }
    assert.equal(f.snapshot().ledger.entries[command.id],undefined);
   }
   let later;

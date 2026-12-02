@@ -1990,7 +1990,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!resources||!manifest)throw Error('Native structure preparation lacks its resource owner');
       const stop=farm?planner.stopNativeFarmArrivalAfterGpuQuiescence:planner.stopNativeTaskRouteAfterGpuQuiescence;
       const gate=task&&owner.removalGate?.target;
-      if(gate?.gateOpen>0){
+      if(gate){
         const beforeFirst=!owner.stoppedTasks?.length;
         const source=beforeFirst?activeGateStopRecovery(currentTask.nativeRoute,removingGateId):null;
         if(source||!beforeFirst&&owner.removalGate.wasOpen&&gate.gateOpen===1)
@@ -2271,8 +2271,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const pendingStopCurrent=()=>{
       if(!gateStopCut)return true;
       const {gate,route,source}=gateStopCut,execution=planner.nativeTaskExecution(route.actorId);
-      return nativeGateOwners.includes(gate)&&(source?gate.gateOpen>0:gate.gateOpen===1)&&execution?.arrived===false&&
-        sameNativeRouteReference(execution.nativeRoute,route)&&(!source||activeGateStopRecoveryCurrent(source));
+      return nativeGateOwners.includes(gate)&&execution?.arrived===false&&sameNativeRouteReference(execution.nativeRoute,route)&&
+        (source?activeGateStopRecoveryCurrent(source):gate.gateOpen===1);
     };
     const current=()=>!closed&&!nativeStructureFailure&&control===nativeIntentControl&&resources===nativeResourcePreparation&&
       nativeProduction.isQuiesced(receipt)&&game.elapsed===time&&sameNativeWorldBoundary(planner.nativeWorldResourceBoundary(),cut.world)&&pendingStopCurrent();
