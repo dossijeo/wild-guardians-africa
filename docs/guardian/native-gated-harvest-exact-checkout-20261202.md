@@ -219,3 +219,9 @@ de simulación, tiempo absoluto, secuencia y frontera disponible en cada etapa;
 `raid-draw` identifica la primera presentación. Estas observaciones no alteran
 el orden de admisión. `QA_CHECK_OVERLAYS=1` comprueba los módulos generados sin
 abrir el navegador.
+
+`QA_GATE_FIRST_STRIKE=1` permite terminar el diagnóstico después del primer
+Strike27. Exige un dibujo real y un resultado de admisión con el mismo ticket
+y época, conserva las cuatro etapas de esa solicitud y después drena Draw.
+Es compatible con `gate` y `gate-resume`; no sustituye la pasada completa de
+`QA_GATE_RAID=1` para comparar las consecuencias finales.

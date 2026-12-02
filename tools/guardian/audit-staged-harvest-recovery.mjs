@@ -13,7 +13,9 @@ const [fixture,output,playwright,mode='error']=process.argv.slice(2);
 if(!fixture||!output||!playwright||!['error','silent','unstamped','mutation','gate','gate-loss','gate-resume'].includes(mode))throw Error('Usage: node audit-staged-harvest-recovery.mjs <checkpoint.json> <report.json> <playwright-core path> [error|silent|unstamped|mutation|gate|gate-loss|gate-resume]');
 const gateResume=mode==='gate-resume',gateLoss=mode==='gate-loss'||gateResume,gateMode=mode==='gate'||gateLoss;
 const throughRaid=process.env.QA_GATE_RAID==='1';
-if(throughRaid&&!['gate','gate-resume'].includes(mode))throw Error('QA_GATE_RAID requires gate or gate-resume');
+const firstStrikeOnly=process.env.QA_GATE_FIRST_STRIKE==='1',traceRaid=throughRaid||firstStrikeOnly;
+if(traceRaid&&!['gate','gate-resume'].includes(mode))throw Error('Raid tracing requires gate or gate-resume');
+if(throughRaid&&firstStrikeOnly)throw Error('Select full raid or first strike, not both');
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:120000}).trim();
 const revision=git('rev-parse','HEAD');
 console.log(`Checking tracked files at ${revision.slice(0,9)}`);
@@ -76,7 +78,7 @@ if(mode==='mutation'||gateMode){
   postMessage(staged?{kind:`);
 }
 const overlays=new Map([
- ...(throughRaid?[[production,broadcast+traceStrike(readFileSync(production,'utf8'))]]:[]),
+ ...(traceRaid?[[production,broadcast+traceStrike(readFileSync(production,'utf8'))]]:[]),
  ...(gateLoss?[['src/simulation/simulation-authority.js',broadcast+inject(
    readFileSync('src/simulation/simulation-authority.js','utf8'),"throw Error('Closing gate submission changed the frozen clock');",
    `throw Error('Closing gate submission changed the frozen clock');
@@ -124,7 +126,7 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
  [draw,broadcast+`const seenAuditEpochs=new Set(),seenCarry=new Set(),seenGateEpochs=new Set(),seenRaid=new Set(); let maxAuditElapsed=null,maxAuditSequence=null,maxAuditHarvestAge=null,retreatActor=null;\n`+inject(inject(drawSource,'metrics.nativeFrames++;',`if(submitted&&nativeRouteFrame){
   if(Number.isFinite(nativeRouteFrame.clockElapsed))maxAuditElapsed=Math.max(maxAuditElapsed??0,nativeRouteFrame.clockElapsed);
   maxAuditSequence=Math.max(maxAuditSequence??0,nativeRouteFrame.sequence);
-  if(${throughRaid}){
+  if(${traceRaid}){
    const rows=nativeRouteFrame.bindings.filter(row=>row.nativeAnimalCrop);
    for(const {nativeAnimalCrop:ref} of rows){
     const key=ref.actorId+':'+ref.purpose+':'+ref.worldBoundary?.ticket;
@@ -206,6 +208,18 @@ try{
    await page.evaluate(()=>stagedAuditSnapshot());
   }
   if(s.screen==='game')return notes.find(n=>n.kind==='harvest-draw'&&n.authorityEpoch!==otherEpoch);
+ }
+ async function inspectFirstStrike(){
+  const draw=await wait('first Strike27 and its admission receipt',async()=>{
+   const s=await page.evaluate(()=>stagedAuditState());if(s.runtime?.fault)throw Error(s.runtime.fault);
+   const frame=notes.find(n=>n.kind==='raid-draw'&&n.ref.kind===27);
+   if(frame&&notes.some(n=>n.kind==='strike-stage'&&n.stage==='admission-result'&&n.status==='committed'&&
+      n.boundary?.authorityEpoch===frame.ref.worldBoundary.authorityEpoch&&n.boundary.ticket===frame.ref.worldBoundary.ticket))return frame;
+  },{step:true,ms:300000});
+  const actor='animal-'+draw.ref.actorId;
+  const stages=notes.filter(n=>n.kind==='strike-stage'&&n.actorId===actor&&n.requestSequence===draw.ref.requestSequence);
+  for(const stage of ['dispatch','prepare','ready','admission-result'])assert.ok(stages.some(n=>n.stage===stage),`Missing Strike27 ${stage}`);
+  return {draw,stages};
  }
  async function finishGateRaid(){
   const before=new Set(game.events.map(e=>e.id));
@@ -302,6 +316,7 @@ try{
      if(s.gateOpening===0)return {opening:0,elapsed:s.runtime.confirmedElapsed};
      },{step:true});
      if(throughRaid)report.raid=await finishGateRaid();
+     if(firstStrikeOnly)report.firstStrike=await inspectFirstStrike();
      await page.evaluate(()=>stagedAuditDrain());
     const resumedDrain=await wait('new closing Draw drains',()=>notes.find(n=>n.kind==='draw-drained'&&n.gateEpochs.includes(acquired.receipt.worldBoundary.authorityEpoch)));
     assert.equal(notes.filter(n=>n.kind==='gate-authority-cut').length,1);
@@ -316,6 +331,7 @@ try{
    if(s.gateOpening===0)return {opening:0,elapsed:s.runtime.confirmedElapsed};
    },{step:true});
    if(throughRaid)report.raid=await finishGateRaid();
+   if(firstStrikeOnly)report.firstStrike=await inspectFirstStrike();
    await page.evaluate(()=>stagedAuditDrain());
   const drained=await wait('closing Draw drains',()=>notes.find(n=>n.kind==='draw-drained'&&n.maxElapsed>=submission.receipt.elapsed));
   report.gate={id:gate.id,opening:gate.gateOpen,held,ack,release,submission,awaiting,result,closed,drained};
