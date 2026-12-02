@@ -2529,8 +2529,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   [Esperar el rig ordinario antes de retener](performance/native-unattended-gate-prehold-rig-pair-20261202.json)
   acortó la retención en las dos pasadas NVIDIA: 5,33 → 2,35 s en el control
   y 4,89 → 2,09 s tras Continuar. La presión de 127 entradas persistió en
-  el control. La espera total hasta READY aumentó en ambos modos; queda
-  separar la compilación y captura del paquete y validar la incursión completa.
+  el control. La espera total hasta READY aumentó en ambos modos.
+  La [incursión completa con ese cambio](performance/native-unattended-gate-raid-prehold-rig-20261202.json)
+  conserva las consecuencias y cinco etapas de Draw, con drenaje de la época
+  hasta después de la desaparición, pero no los tiempos exactos. Queda aislar
+  el coste del paquete y la presión del control; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

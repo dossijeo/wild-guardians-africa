@@ -556,5 +556,23 @@ pasadas candidatas. `8f7d63f0e` comprueba el orden de los hitos observados
 de checkpoints incluso sin presión; la selección dirigida pasó 181 pruebas.
 La reducción es de la ventana retenida, no de la admisión total ni una prueba
 de paridad temporal o 60 FPS. Quedan la presión del control, la atribución
-del coste restante del paquete y el recorrido de incursión completa. No se
-cierran IDs.
+del coste restante del paquete. No se cierran IDs.
+
+### Incursión completa con el rig preparado antes del hold
+
+El [par de incursión completa](performance/native-unattended-gate-raid-prehold-rig-20261202.json)
+ensayó `93c65f6e2` en NVIDIA con `QA_GATE_RAID=1`, usando pasos desde el
+arnés de página (no el pacing independiente de Hosted del ensayo enfocado).
+Control y Continuar terminan con dos impactos al centro, 560 HP, dos
+cultivos vivos, el trabajador en casa, portón cerrado y libro mayor intacto.
+Las cinco etapas de Draw conservan el actor 28 y el cuerpo 1. Draw drena en
+la época correspondiente hasta después de la desaparición por retirada.
+En la pasada con pérdida, Hosted rechazó el avance incompleto sin adoptar
+su checkpoint y Continuar cargó el guardado en una época nueva.
+
+El comparador estricto devuelve 1: el nacimiento y los tiempos preparados del
+primer Route26 coinciden, pero su adquisición y primer Draw se adelantan
+0,30 s tras Continuar. El primer impacto se adelanta 0,40 s y el fin de la
+incursión 0,55 s. Esto confirma las consecuencias, no la paridad temporal ni
+la causa de la diferencia. El siguiente ensayo separa tickets, frame previo,
+captura y recibo del paquete con pacing independiente; no mide 60 FPS.
