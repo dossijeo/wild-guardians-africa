@@ -28,9 +28,27 @@ function load(path,policy){
  });
  const draws=f.draws.map(({ref,executionEpoch,elapsed})=>({kind:ref.kind,purpose:ref.purpose,actorId:ref.actorId,bodyId:ref.bodyId,
   targetId:ref.targetId,prepared:ref.worldBoundary.effectiveTime,endTime:ref.endTime,executionEpoch,elapsed}));
+ // Equal requested pacing need not yield equal consumed time. Retain only
+ // positive advance boundaries after the shared resume cut through RaidEnded so paused no-ops and the
+ // extra time required to observe retirement do not bias the comparison.
+ const advances=r.notes?.filter(n=>n.kind==='advance-result')??[];
+ let advanceCuts=null;
+ if(advances.length){
+  const end=events.find(e=>e.type==='RaidEnded')?.simulationTime;
+  assert.ok(Number.isFinite(end),'Missing mixed raid terminal clock');
+  let previous=-Infinity;
+  advanceCuts=[];
+  for(const {elapsed} of advances){
+   assert.ok(Number.isFinite(elapsed)&&elapsed>=previous,'Mixed raid authority clock regressed');
+   if(elapsed>previous&&elapsed>m.resumed.elapsed)advanceCuts.push(elapsed);
+   previous=elapsed;
+   if(elapsed>=end)break;
+  }
+  assert.ok(previous>=end,'Advance trace ends before RaidEnded');
+ }
  return {policy,revision:r.revision,fixtureSha256:r.fixtureSha256,rawSha256:createHash('sha256').update(bytes).digest('hex'),
   adapter:{vendor:r.adapter.vendor,architecture:r.adapter.architecture},before:cut(m.before),resumed:cut(m.resumed),motor:m.motor,
-  outcome:{hp:f.hp,workers:f.workers,crops:f.crops,ledgerUnchanged:f.ledgerUnchanged},events,draws,absence,drain};
+  outcome:{hp:f.hp,workers:f.workers,crops:f.crops,ledgerUnchanged:f.ledgerUnchanged},events,draws,absence,drain,advanceCuts};
 }
 
 const a=load(control,'control'),b=load(paused,'pause');
@@ -43,6 +61,13 @@ const sameDrawStages=equal(a.draws.map(stripDraw),b.draws.map(stripDraw));
 const sameOutcome=equal(a.outcome,b.outcome);
 const sameEventTimes=sameEvents&&equal(a.events,b.events);
 const sameDrawTimes=sameDrawStages&&equal(a.draws,b.draws)&&a.absence.elapsed===b.absence.elapsed;
+const cuts=a.advanceCuts&&b.advanceCuts?{control:a.advanceCuts.length,pause:b.advanceCuts.length,firstDifference:null}:null;
+if(cuts){
+ for(let i=0;i<Math.max(cuts.control,cuts.pause);i++)if(a.advanceCuts[i]!==b.advanceCuts[i]){
+  cuts.firstDifference={index:i,control:a.advanceCuts[i]??null,pause:b.advanceCuts[i]??null};break;
+ }
+}
+delete a.advanceCuts;delete b.advanceCuts;
 console.log(JSON.stringify({scope:'Same restored fixture, no pause vs pause during the opening; not live vs restored or a cadence test',
- sameCut,sameEvents,sameDrawStages,sameOutcome,sameEventTimes,sameDrawTimes,cases:[a,b]},null,2));
+ sameCut,sameEvents,sameDrawStages,sameOutcome,sameEventTimes,sameDrawTimes,advanceCuts:cuts,cases:[a,b]},null,2));
 if(!(sameCut&&sameOutcome&&sameEventTimes&&sameDrawTimes))process.exitCode=1;
