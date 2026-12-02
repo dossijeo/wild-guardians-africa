@@ -9,7 +9,7 @@ import {resolve} from 'node:path';
 import {createServer} from 'vite';
 
 const [fixture,output,playwright,mode='error']=process.argv.slice(2);
-if(!fixture||!output||!playwright||!['error','silent','unstamped'].includes(mode))throw Error('Usage: node audit-staged-harvest-recovery.mjs <checkpoint.json> <report.json> <playwright-core path> [error|silent|unstamped]');
+if(!fixture||!output||!playwright||!['error','silent','unstamped','mutation'].includes(mode))throw Error('Usage: node audit-staged-harvest-recovery.mjs <checkpoint.json> <report.json> <playwright-core path> [error|silent|unstamped|mutation]');
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:120000}).trim();
 const revision=git('rev-parse','HEAD');
 console.log(`Checking tracked files at ${revision.slice(0,9)}`);
@@ -25,6 +25,28 @@ function inject(code,anchor,replacement){
 const app='src/app/main.js',worker='src/simulation/simulation-authority-worker.js',host='src/simulation/worker-runtime-host.js',windowRuntime='src/simulation/worker-hosted-runtime.js',draw='src/rendering/remote-webgpu-host.js',resources='src/simulation/native-resource-preparation-client.js',reveal='src/app/worker-loading-reveal.js';
 const actorId=Number(actor.id.split('-').at(-1));
 const broadcast=`const stagedAudit=new BroadcastChannel(${ch}); const auditSend=(kind,value)=>stagedAudit.postMessage({kind,...value});\n`;
+let drawSource=readFileSync(draw,'utf8').replaceAll('\r\n','\n');
+if(mode==='mutation'){
+ drawSource=inject(drawSource,'Promise.resolve(device.queue.onSubmittedWorkDone()).then(()=>{\n             if(stopped||failed||nativeMutationHold?.holdId!==message.holdId)return;',`Promise.resolve(device.queue.onSubmittedWorkDone()).then(async()=>{
+   if(message.preparedTaskConsequenceTemplate){
+    const boundary=message.preparedWorldBoundary,holdId=message.holdId,at=absoluteNow();
+    auditSend('mutation-drained-held',{boundary,holdId,at});
+    await new Promise(resolve=>setTimeout(resolve,500));
+    if(!stopped&&!failed&&nativeMutationHold?.holdId===holdId)auditSend('mutation-ack',{boundary,holdId,at:absoluteNow()});
+   }
+   if(stopped||failed||nativeMutationHold?.holdId!==message.holdId)return;`);
+ drawSource=inject(drawSource,'metrics.nativeMutationReleasedAt=absoluteNow();',`metrics.nativeMutationReleasedAt=absoluteNow();
+   if(message.nativeConsequences?.length)auditSend('mutation-release',{boundary:message.worldBoundary,holdId:message.holdId,at:absoluteNow()});`);
+}
+let authoritySource=readFileSync(worker,'utf8');
+if(mode==='mutation'){
+ authoritySource=inject(authoritySource,'if(execution instanceof Promise)advanceDrawClock?.release();',`if(execution instanceof Promise){
+   if(command.kind==='advance')auditSend('advance-await',{sequence:command.sequence,at:performance.timeOrigin+performance.now()});
+   advanceDrawClock?.release();
+  }`);
+ authoritySource=inject(authoritySource,'postMessage(staged?{kind:',`if(data.command.kind==='advance')auditSend('advance-result',{sequence:result.sequence,elapsed:result.elapsed,at:performance.timeOrigin+performance.now()});
+  postMessage(staged?{kind:`);
+}
 const overlays=new Map([
  [app,broadcast+inject(inject(inject(inject(readFileSync(app,'utf8'),'void startGame(restored.state,{authorityReplacement:true});',
   `auditSend('replacement-start',{elapsed:restored.elapsed,sequence:checkpoint.sequence}); void startGame(restored.state,{authorityReplacement:true});`),
@@ -44,7 +66,7 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
  [reveal,broadcast+inject(readFileSync(reveal,'utf8'),`if(!current()||world.webGpuWorld!==view)throw new DOMException('Loading reveal cancelled','AbortError');`,
   `if(!current()||world.webGpuWorld!==view){auditSend('reveal-cancel',{current:current(),ownerCurrent:ownerCurrent(),aborted:signal?.aborted,viewChanged:world.webGpuWorld!==view,status:client.status()});throw new DOMException('Loading reveal cancelled','AbortError');}`)],
  [worker,broadcast+`let armed=false; stagedAudit.onmessage=({data})=>{if(data==='arm'){armed=true;${mode==='unstamped'?'globalThis.stagedAuditSkipSeal=true;':''}}};\n`+
-   inject(readFileSync(worker,'utf8'),'postMessage(staged?{kind:',`if(armed&&staged){armed=false;auditSend('cut',{sequence:result.sequence,elapsed:result.elapsed,ticket:data.advanceDispatchTicket});${mode==='silent'?"self.close();":`setTimeout(()=>{throw Error(${JSON.stringify(mode==='unstamped'?'QA Harvest loss before shared-result stamp':'QA staged Harvest authority loss')});},0);`}return;}\n  postMessage(staged?{kind:`)],
+    inject(authoritySource,'postMessage(staged?{kind:',`if(armed&&staged){armed=false;auditSend('cut',{sequence:result.sequence,elapsed:result.elapsed,ticket:data.advanceDispatchTicket});${mode==='silent'?"self.close();":`setTimeout(()=>{throw Error(${JSON.stringify(mode==='unstamped'?'QA Harvest loss before shared-result stamp':'QA staged Harvest authority loss')});},0);`}return;}\n  postMessage(staged?{kind:`)],
  ...(mode==='unstamped'?[['src/simulation/authority-result-slot.js',broadcast+inject(
   readFileSync('src/simulation/authority-result-slot.js','utf8'),'Atomics.store(header,0,ticket);',
   `if(globalThis.stagedAuditSkipSeal){auditSend('unsealed-write',{ticket,stamp:Atomics.load(header,0),bytes:Atomics.load(header,1)});return true;}
@@ -61,7 +83,7 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
  [resources,broadcast+inject(readFileSync(resources,'utf8'),"postMessage({kind:'commitNativeGateResources',id,commit});",`
   if(commit.nativeTaskActionBinding?.reference?.request?.sourceRequest?.actorId===${actorId})auditSend('harvest-resources',{boundary:commit.worldBoundary});
   postMessage({kind:'commitNativeGateResources',id,commit});`)],
- [draw,broadcast+`const seenAuditEpochs=new Set(); let maxAuditElapsed=null,maxAuditSequence=null,maxAuditHarvestAge=null;\n`+inject(inject(readFileSync(draw,'utf8'),'metrics.nativeFrames++;',`if(submitted&&nativeRouteFrame){
+ [draw,broadcast+`const seenAuditEpochs=new Set(),seenCarry=new Set(); let maxAuditElapsed=null,maxAuditSequence=null,maxAuditHarvestAge=null;\n`+inject(inject(drawSource,'metrics.nativeFrames++;',`if(submitted&&nativeRouteFrame){
   if(Number.isFinite(nativeRouteFrame.clockElapsed))maxAuditElapsed=Math.max(maxAuditElapsed??0,nativeRouteFrame.clockElapsed);
   maxAuditSequence=Math.max(maxAuditSequence??0,nativeRouteFrame.sequence);
  }
@@ -70,6 +92,10 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
   const owned=nativeRouteFrame.bindings.find(row=>row.nativeAction?.request?.sourceRequest?.actorId===${actorId});
   if(Number.isFinite(owned?.relativeTime))maxAuditHarvestAge=Math.max(maxAuditHarvestAge??0,owned.relativeTime);
   if(owned&&!seenAuditEpochs.has(authorityEpoch)){seenAuditEpochs.add(authorityEpoch);auditSend('harvest-draw',{authorityEpoch,frame:nativeRouteFrame});}
+  if(${mode==='mutation'}&&!seenCarry.has(authorityEpoch)){
+   const carry=nativeRouteFrame.bindings.find(row=>row.nativeConsequence?.actorId===${actorId});
+   if(carry){seenCarry.add(authorityEpoch);auditSend('carry-draw',{boundary:nativeRouteFrame.worldBoundary,elapsed:nativeRouteFrame.clockElapsed,carry,at:absoluteNow()});}
+  }
  } metrics.nativeFrames++;`),'reply(message,{disposed:true});',`reply(message,{disposed:true});auditSend('draw-drained',{harvestEpochs:[...seenAuditEpochs],maxElapsed:maxAuditElapsed,maxSequence:maxAuditSequence,maxHarvestAge:maxAuditHarvestAge});`)]
 ]);
 process.env.VITE_PRESENTATION_BACKEND='webgpu-worker';
@@ -128,6 +154,37 @@ try{
  const detail=await page.evaluate(()=>wildGuardiansEarlyGpuQa());
  report.adapter=detail.renderer.drawExecution.consumer.adapterInfo;
  assert.equal(report.adapter?.vendor,'nvidia');
+ if(mode==='mutation'){
+  const held=await wait('Harvest consequence waiting for Draw',()=>notes.find(n=>n.kind==='mutation-drained-held'),{step:true});
+  const frozen=await page.evaluate(()=>stagedAuditState());
+  assert.ok(!frozen.events.some(e=>e.type==='CropPicked'&&e.workerId===actor.id&&!game.events.some(before=>before.id===e.id)));
+  assert.ok(!notes.some(n=>n.kind==='mutation-ack'&&n.holdId===held.holdId),'Window did not sample the pending hold');
+  const ack=await wait('Draw acknowledges the held consequence',()=>notes.find(n=>n.kind==='mutation-ack'&&n.holdId===held.holdId));
+  assert.deepEqual(ack.boundary,held.boundary);assert.ok(ack.at-held.at>=450);
+  const carry=await wait('native Carry after acknowledgement',()=>notes.find(n=>n.kind==='carry-draw'),{step:true});
+  const release=notes.find(n=>n.kind==='mutation-release'&&n.holdId===held.holdId);
+  assert.ok(release?.at>=ack.at&&carry.at>=release.at);
+  assert.equal(release.boundary.authorityEpoch,held.boundary.authorityEpoch);
+  assert.equal(release.boundary.nativeSession,held.boundary.nativeSession);
+  assert.ok(release.boundary.ticket>=held.boundary.ticket&&release.boundary.effectiveTime>=held.boundary.effectiveTime);
+  assert.deepEqual(carry.boundary,release.boundary);
+  assert.equal(carry.carry.nativeConsequence.bodyId,initial.frame.bindings.find(b=>b.nativeAction?.request.sourceRequest.actorId===actorId).nativeAction.request.bodyId);
+  const before=new Set(game.events.map(e=>e.id));
+  await wait('delivery after held mutation',async()=>{
+   const s=await page.evaluate(()=>stagedAuditState());
+   if(s.runtime?.fault)throw Error(s.runtime.fault);
+   return s.events?.find(e=>e.type==='CrateDelivered'&&e.workerId===actor.id&&!before.has(e.id));
+  },{step:true});
+  const confirmed=await page.evaluate(()=>stagedAuditSnapshot());
+  const events=confirmed.events.filter(e=>!before.has(e.id)&&e.workerId===actor.id);
+  const picked=events.filter(e=>e.type==='CropPicked'),delivered=events.filter(e=>e.type==='CrateDelivered');
+  assert.equal(picked.length,1);assert.equal(delivered.length,1);assert.equal(picked[0].crateId,delivered[0].targetId);
+  const credit=confirmed.ledger.entries[`deliver:${delivered[0].targetId}`];assert.deepEqual(credit,{n:'14',d:'1'});
+  await page.evaluate(()=>stagedAuditDrain());
+  const drained=await wait('Draw drains after held mutation',()=>notes.find(n=>n.kind==='draw-drained'&&n.harvestEpochs.includes(initial.authorityEpoch)));
+  const overlappingAdvances=notes.filter(n=>n.kind==='advance-await'&&n.at<=ack.at&&notes.some(r=>r.kind==='advance-result'&&r.sequence===n.sequence&&r.at>=held.at)).map(n=>n.sequence);
+  report.mutation={held,ack,release,carry,overlappingAdvances,frozenSequence:frozen.runtime.confirmedSequence,drained,settlement:{picked,delivered,credit}};
+ }else{
  const saveReceipt=()=>page.evaluate(id=>stagedAuditSaveReceipt(id),game.slotId);
  const savedBefore=mode==='unstamped'?await saveReceipt():null;
  await page.evaluate(()=>stagedAuditPort.postMessage('arm'));
@@ -187,6 +244,7 @@ try{
  stage='drain replacement Draw';
  await page.evaluate(()=>stagedAuditDrain());
  await wait(stage,()=>notes.find(n=>n.kind==='draw-drained'&&n.harvestEpochs.includes(replacement.authorityEpoch)));
+ }
  }
  report.ok=true;
 }catch(error){

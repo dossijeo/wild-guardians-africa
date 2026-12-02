@@ -124,3 +124,21 @@ el mismo cuerpo y terminaron con una sola entrega, un abono de 14 y drenaje.
 Sigue pendiente calificar la frontera cuando un avance cede para una mutación
 y Draw debe responder antes del resultado, además de la cadencia. No se cierran
 `A6-04.e-R3`, `A6-04.e-R4` ni `A6-04.f-R4`.
+
+### Confirmación de Draw retenida en Harvest15 → Carry16
+
+En `c36c6b5e3`, el modo `mutation` del arnés retiene el acuse del relevo
+después de `GPUQueue.onSubmittedWorkDone()`. En [Edge/NVIDIA
+Turing](performance/native-gated-harvest-held-consequence-20261202.json), el
+acuse estuvo retenido 503,13 ms. Durante la espera, la ventana todavía no
+había confirmado la recogida. El hold 2 acusó la preparación del ticket 3;
+la liberación y el primer dibujo de Carry compartieron el ticket adquirido 4
+y el cuerpo 1. Hubo una sola recogida, una sola entrega, un abono de `14/1`
+y drenaje de Draw.
+
+La instrumentación no observó ningún `advance` cuyo resultado fuera una
+promesa en este recorrido. El relevo utiliza producción asíncrona, pero no
+es el caso en que el propio `advance` espera a Draw. El siguiente control es
+un avance de cierre de portón desatendido (`unattendedGateMotors`), con el
+acuse retenido dentro del avance y el resultado correlacionado por secuencia.
+No es una medición de cadencia ni cierra IDs.
