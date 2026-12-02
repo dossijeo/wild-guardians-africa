@@ -56,6 +56,13 @@ function traceRouteSurface(source){
   const rigReady='checkCenterRig?.();';
   if(source.includes(rigReady))source=inject(source,rigReady,`${rigReady}
    if(checkCenterRig)auditSend('route-prehold-rig',{boundary:resources.worldBoundary,sequence:stream.status().sequence,at:performance.timeOrigin+performance.now()});`);
+  const packet=stage=>`if(crop===26&&resources.reference.purpose==='center')auditSend('route-packet-stage',{stage:'${stage}',boundary:resources.worldBoundary,sequence:stream.status().sequence,at:performance.timeOrigin+performance.now()});`;
+  for(const [anchor,stage] of [
+   ['try{await remoteGpu.whenFrameSettled(crop===27','tickets-ready'],
+   ['for(const participant of participants)participant.activate();','previous-frame-settled'],
+   ["if(!rendered)throw Error('Native prepared scene is not ready');",'scene-recorded'],
+   ['preparedFrame=await capturing;','packet-await'],
+  ])source=inject(source,anchor,packet(stage)+'\n'+anchor);
   return source;
 }
 function traceRouteAdmission(source){
