@@ -250,8 +250,10 @@ que el siguiente pedido corresponda al mismo cuerpo en el recibo adquirido.
 
 Game, ambos puertos y Draw determinista presentan la parada, confirman un
 reembolso de 10 y readmiten ambas tareas con sus cuerpos originales y sin
-el portón. El control de WASM comprueba también que cancelar la propuesta de
-Stop25 conserva los cuerpos y la topología. La pérdida de Draw con READY
+el portón. Si se cancela la retirada después de Stop25, se descarta el paquete
+preparado y se readmiten ambas tareas con el portón y sin reembolso. El
+control de WASM comprueba que cancelar la propuesta de Stop25 conserva los
+cuerpos y la topología. La pérdida de Draw con READY
 retenido aún rechaza por falta de un recibo de recuperación para las dos
 tareas. Después de GO también rechaza al intentar abrir ese corte. La
 recuperación conjunta y el recorrido en hardware siguen abiertos.

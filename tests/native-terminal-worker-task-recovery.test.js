@@ -302,7 +302,7 @@ function twoTasksAtSharedGate(){
  return {state,gate,chunkKeys};
 }
 
-test('one removal stops two acquired Tasks on their shared gate and readmits both assignments',{timeout:30000},async t=>{
+for(const cancel of [false,true])test(`one removal stops two acquired Tasks on their shared gate and readmits both assignments${cancel?' after cancellation':''}`,{timeout:30000},async t=>{
  const {state,gate,chunkKeys}=twoTasksAtSharedGate();
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
  const command={kind:'removeWall',id:'two-task-shared-gate-removal',targetId:gate.id};
@@ -336,27 +336,39 @@ test('one removal stops two acquired Tasks on their shared gate and readmits bot
   const fromDraw=f.host.inspect().nativeRouteFrame;
   assert.deepEqual(fromDraw.bindings.filter(row=>row.nativeStopped?.actorId&&row.bodyReference)
    .map(row=>row.nativeStopped.actorId),[900011,900012]);
-  const removed=await settle(f.structureCommand(command));
-  assert.equal(removed.value,true,removed.rejection);
-  assert.deepEqual(removed.events.filter(row=>row.type==='WallRemoved').map(row=>row.targetId),[gate.id]);
-  const projected=JSON.parse(removed.snapshot);
-  assert.equal(projected.structures.some(row=>row.id===gate.id),false);
-  assert.deepEqual(projected.ledger.entries[command.id],{n:'10',d:'1'});
+  const removal=f.records.find(row=>row.kind==='barrier-addition');
+  let projected;
+  if(cancel){
+   const abandoned=assert.rejects(removal.packet.presented);
+   await settle(f.authority.finishNativeStructureCommand(command));
+   await abandoned;
+   assert.equal(removal.committed,false);
+   projected=f.snapshot();
+   assert.equal(projected.ledger.entries[command.id],undefined);
+   assert.equal(projected.events.some(row=>row.type==='WallRemoved'&&row.targetId===gate.id),false);
+   assert.equal(projected.structures.find(row=>row.id===gate.id).gateOpen,cut.structures.find(row=>row.id===gate.id).gateOpen);
+  }else{
+   const removed=await settle(f.structureCommand(command));
+   assert.equal(removed.value,true,removed.rejection);
+   assert.deepEqual(removed.events.filter(row=>row.type==='WallRemoved').map(row=>row.targetId),[gate.id]);
+   projected=JSON.parse(removed.snapshot);
+   assert.equal(projected.structures.some(row=>row.id===gate.id),false);
+   assert.deepEqual(projected.ledger.entries[command.id],{n:'10',d:'1'});
+   await settle(removal.packet.presented);
+   const removalFrame=f.host.inspect().nativeRouteFrame;
+   assert.equal(removalFrame.sequence,removal.packet.sequence);
+   assert.deepEqual(removalFrame.bindings.filter(row=>row.nativeStopped?.actorId&&row.bodyReference)
+    .map(row=>row.bodyReference.bodyId),[1,2]);
+   assert(!removalFrame.bindings.some(row=>row.nativeGate?.gateId===1000000||row.nativeStopped?.gateId===1000000));
+   await settle(f.authority.finishNativeStructureCommand(command));
+  }
   assert.deepEqual(projected.workers.map(w=>w.nativeRouteAdmission),['pending-resources','pending-resources']);
   assert.deepEqual(projected.workers.map(w=>w.taskId),cut.workers.map(w=>w.taskId));
   assert.deepEqual(projected.workers.map(pose),cut.workers.map(pose));
-  const removal=f.records.find(row=>row.kind==='barrier-addition'&&row.committed);
-  await settle(removal.packet.presented);
-  const removalFrame=f.host.inspect().nativeRouteFrame;
-  assert.equal(removalFrame.sequence,removal.packet.sequence);
-  assert.deepEqual(removalFrame.bindings.filter(row=>row.nativeStopped?.actorId&&row.bodyReference)
-   .map(row=>row.bodyReference.bodyId),[1,2]);
-  assert(!removalFrame.bindings.some(row=>row.nativeGate?.gateId===1000000||row.nativeStopped?.gateId===1000000));
-  await settle(f.authority.finishNativeStructureCommand(command));
-  for(let i=0;i<100&&starts().length<4;i++){f.advance(.025);await f.present();}
+  for(let i=0;i<150&&starts().length<4;i++){f.advance(.025);await f.present();}
   const current=starts().slice(2);
   assert.deepEqual(current.map(row=>[row.resources.actorId,row.resources.bodyId,row.resources.taskId,row.resources.gates.length]),
-   previous.map(row=>[row.resources.actorId,row.resources.bodyId,row.resources.taskId,0]));
+   previous.map(row=>[row.resources.actorId,row.resources.bodyId,row.resources.taskId,cancel?1:0]));
   assert.deepEqual(f.faults,[]);
   assert.deepEqual(f.host.inspect().errors,[]);
  }catch(error){
