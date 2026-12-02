@@ -735,7 +735,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     }
     const retiredTickets=new Set();
     for(;;){
-     try{return await prepareNativeResources(resources,{...options,deferredStart:true});}
+     try{
+      const checkCenterRig=kind===26?await roster?.waitInitialCenterRouteRig(resources.reference,signal):null;
+      return await prepareNativeResources(resources,{...options,deferredStart:true,checkCenterRig});
+     }
      catch(error){
       const peer=error.retiredCropPeer,ticket=peer?.worldBoundary.ticket;
       if(!options.confirmCropMotion||!peer||retiredTickets.has(ticket)||signal.aborted)throw error;
@@ -755,7 +758,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
   const prepareNativeAnimalCropStrikeResources=(p,o)=>prepareAnimalCropResources(p,27,o);
   function prepareNativeFarmArrivalResources(value,options={}){return prepareFirstNativeWorkerResources(copyNativeFarmArrivalRouteProposal(value),options);}
   function prepareNativeIdleStrollResources(value,options={}){return prepareNativeResources(copyNativeIdleStrollProposal(value),{...options,deferredStart:options.deferredStart??true});}
-  async function prepareNativeResources(resources,{signal:callerSignal,minSequence=-1,terrainManifest,deferredStart=false,encounterRetreat=null,confirmGateMotion=false,confirmCropMotion=false}={}){
+  async function prepareNativeResources(resources,{signal:callerSignal,minSequence=-1,terrainManifest,deferredStart=false,encounterRetreat=null,confirmGateMotion=false,confirmCropMotion=false,checkCenterRig=null}={}){
    const crop=['native-animal-crop-route-proposal','native-animal-crop-strike-proposal'].includes(resources.kind)?resources.reference.kind:null;
    if(encounterRetreat&&(crop!==26||resources.reference.purpose!=='retreat'||
       !sameNativeAnimalCropReference(encounterRetreat.source.reference,resources.reference)||
@@ -806,7 +809,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    try{
     await waitNativePublication(minSequence,controller.signal,encounterRetreat?()=>state.elapsed===encounterRetreat.workerFall.fromTime&&
       workers?.get(encounterRetreat.workerFall.id)?.isBakedFalling():undefined);
-     terrainSupport??=createConfirmedTerrainSupport({residency,biome:state.biome});
+    terrainSupport??=createConfirmedTerrainSupport({residency,biome:state.biome});
+    checkCenterRig?.();
     if(holdsPublication){stream.holdPresentation({releaseOnInput:false});publicationHeld=true;}
     if(!gateOwnersReady())throw Error('Native gate owner lost admission before preparation');
     participants=crop||cycle||initialBody||arrival||acting||settling?[]:settlements.prepareNativeGateMotors(resources,{signal:controller.signal,getPickTime:(ref,epoch)=>{if(!nativePickFrame)throw Error('Native gate input requires a consumer frame');return nativePickFrame.getGateTime(ref,epoch);}});

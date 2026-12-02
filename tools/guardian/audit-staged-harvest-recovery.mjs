@@ -52,8 +52,11 @@ function traceRouteSurface(source){
   ['async function prepareFrame(){','participants-ready'],
   ["item.descriptor.phase='ready';\n    }\n    function invalidate(){if(!resumed",'packet-ready'],
  ];
- for(const [anchor,stage] of anchors)source=inject(source,anchor,mark(stage)+'\n'+anchor);
- return source;
+  for(const [anchor,stage] of anchors)source=inject(source,anchor,mark(stage)+'\n'+anchor);
+  const rigReady='checkCenterRig?.();';
+  if(source.includes(rigReady))source=inject(source,rigReady,`${rigReady}
+   if(checkCenterRig)auditSend('route-prehold-rig',{boundary:resources.worldBoundary,sequence:stream.status().sequence,at:performance.timeOrigin+performance.now()});`);
+  return source;
 }
 function traceRouteAdmission(source){
  const mark=stage=>`if(protocol?.motionKind==='animal-crop-route'&&preparedMotionTemplate?.purpose==='center')auditSend('route-fence',{stage:'${stage}',boundary:preparedWorldBoundary,elapsed:simulationTime(),at:performance.timeOrigin+performance.now()});`;

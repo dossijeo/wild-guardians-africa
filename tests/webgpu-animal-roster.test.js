@@ -11,6 +11,43 @@ import {actorTickState} from '../src/simulation/worker-actor-tick-states.js';
 import {confirmedAnimalRunningSamples} from '../src/rendering/confirmed-animation-samples.js';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
+for(const outcome of ['ready','changed','removed','cancelled'])test(`Desert center Route26 waits on ordinary rig admission (${outcome})`,async()=>{
+ const animal={id:'animal-21',species:'warthog',status:'entering',targetId:'structure-2',reservation:'s',hitsRemaining:1,x:4,z:7,radius:1.1};
+ const center={id:'structure-2',kind:'center',status:'intact',hp:600,maxHp:600,x:10,z:10};
+ const state={biome:'desierto',structures:[center],plants:[],workers:[],spells:[],elapsed:1,
+  raid:{daytime:false,pressureFacts:{introductory:true},introCropLimit:2,waves:[{}],animals:[animal],reservations:{s:animal.id}}};
+ const reference={kind:26,purpose:'center',actorId:21,targetId:2,centerId:2,centerX:10,centerZ:10,targetX:10,targetZ:10,x:4,z:7,phase:0,yaw:0,radius:1.1};
+ const controller=new AbortController(),root=new Group(),priority=new Set();
+ let finishRun,runInstalled=false,done=false;
+ const run=new Promise(resolve=>{finishRun=resolve;});
+ const roster=createWebGpuAnimalRoster({state,scene:new Scene(),residency:{},assetBank:{tick(){},dispose(){}},
+  bakedWalkBank:{get:async()=>({})},bakedRunBank:{get:async()=>({})},pipelineAdmission:{async prepare(){},
+   prioritizeNativeDependency(object){priority.add(object);return ()=>priority.delete(object);}},
+  async createAnimal(){return {root,update(){root.visible=true;},dispose(){},
+   hasBakedWalking:()=>true,async installBakedRun(){await run;runInstalled=true;return true;}};}});
+ try{
+  roster.sync();
+  assert.equal(await roster.waitInitialCenterRouteRig({...reference,x:5},controller.signal),null);
+  const pending=roster.waitInitialCenterRouteRig(reference,controller.signal);
+  const rejected=outcome==='ready'?null:assert.rejects(pending,{name:'AbortError'});
+  void pending.then(()=>{done=true;},()=>{});
+  await flush();
+  assert.equal(done,false);assert.deepEqual([...priority],[root]);
+  assert.equal(roster.nativeCropReference(),null);
+  if(outcome==='cancelled')controller.abort();
+  if(outcome==='removed'){state.raid.animals=[];roster.sync();}
+  if(outcome==='changed'){state.raid.animals=[{...animal,x:5}];roster.sync();}
+  if(outcome==='cancelled'||outcome==='removed')await rejected;
+  finishRun();
+  if(outcome==='ready'){
+   const check=await pending;assert.equal(runInstalled,true);check();
+   state.raid.animals=[{...animal,x:5}];roster.sync();
+   assert.throws(check,{name:'AbortError'});
+  }else await rejected;
+  assert.deepEqual([...priority],[]);
+ }finally{controller.abort();finishRun();roster.dispose();}
+});
+
 for(const loading of [true,false])test(`native animal preparation prioritizes only its ${loading?'loading':'queued'} rig and releases it on abort`,async()=>{
  const state={elapsed:10,biome:'sabana',structures:[],workers:[],spells:[],raid:{animals:[1,2].map(i=>({
   id:`animal-${i}`,species:'warthog',status:'walking',targetId:`plant-${i}`
