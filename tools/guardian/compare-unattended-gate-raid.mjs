@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {isDeepStrictEqual} from 'node:util';
+
+const [controlPath,resumedPath]=process.argv.slice(2);
+if(!controlPath||!resumedPath)throw Error('Usage: node compare-unattended-gate-raid.mjs <gate.json> <gate-resume.json>');
+function load(path,mode){
+ const raw=readFileSync(path),report=JSON.parse(raw);
+ assert.ok(report.ok&&report.throughRaid&&report.raid,`Incomplete raid: ${path}`);
+ assert.equal(report.mode,mode);
+ assert.equal(report.adapter?.vendor,'nvidia');
+ return {report,sha256:createHash('sha256').update(raw).digest('hex')};
+}
+const a=load(controlPath,'gate'),b=load(resumedPath,'gate-resume');
+assert.equal(a.report.revision,b.report.revision);
+assert.equal(a.report.fixtureSha256,b.report.fixtureSha256);
+assert.equal(a.report.adapter.architecture,b.report.adapter.architecture);
+assert.ok(a.report.gate.drained&&b.report.gate.continue?.drained,'Both Draw instances must drain');
+
+function project({raid}){
+ const outcome={hp:raid.hp,crops:raid.crops,workers:raid.workers,gateOpening:raid.gateOpening,ledgerUnchanged:raid.ledgerUnchanged};
+ const events=raid.events.map(({type,raidFacts,targetId,species,attackId,simulationTime})=>{
+  assert.ok(Number.isFinite(simulationTime),`Missing authority clock: ${type}`);
+  return {type,raidId:raidFacts?.id,actors:raidFacts?.actors?.map(({id,species})=>({id,species})),targetId,species,attackId,simulationTime};
+ });
+ const draw=raid.draw.map(({ref})=>({kind:ref.kind,purpose:ref.purpose,actorId:ref.actorId,bodyId:ref.bodyId,targetId:ref.targetId}));
+ return {outcome,events,draw,absentActor:raid.absence.actorId};
+}
+const control=project(a.report),resumed=project(b.report);
+const withoutTiming=({events,...rest})=>({...rest,events:events.map(({simulationTime,...event})=>event)});
+const semanticEqual=isDeepStrictEqual(withoutTiming(control),withoutTiming(resumed));
+const timeDeltas=semanticEqual?resumed.events.map(({type,simulationTime},i)=>({type,seconds:simulationTime-control.events[i].simulationTime})):null;
+const exactEventTimes=timeDeltas?.every(({seconds})=>seconds===0)??false;
+console.log(JSON.stringify({revision:a.report.revision,fixtureSha256:a.report.fixtureSha256,controlSha256:a.sha256,resumedSha256:b.sha256,
+ semanticEqual,exactEventTimes,timeDeltas,control,resumed},null,2));
+if(!semanticEqual||!exactEventTimes)process.exitCode=1;
