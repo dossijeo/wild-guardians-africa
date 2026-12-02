@@ -3,8 +3,8 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual as equal} from 'node:util';
 
-const [livePath,reloadPath]=process.argv.slice(2);
-if(!livePath||!reloadPath)throw Error('Usage: node compare-live-mixed-raid.mjs <live.json> <reload.json>');
+const [livePath,reloadPath,checkpointPath]=process.argv.slice(2);
+if(!livePath||!reloadPath||!checkpointPath)throw Error('Usage: node compare-live-mixed-raid.mjs <live.json> <reload.json> <captured.save.json>');
 const read=path=>{
  const bytes=readFileSync(path),r=JSON.parse(bytes);
  assert.ok(r.ok&&r.adapter?.vendor==='nvidia'&&r.raid,`Incomplete physical raid: ${path}`);
@@ -16,12 +16,27 @@ assert.equal(live.revision,reload.revision,'Different revisions');
 assert.equal(live.adapter.architecture,reload.adapter.architecture,'Different adapters');
 assert.match(cut.fixtureSha256,/^[a-f0-9]{64}$/);
 assert.equal(cut.fixtureSha256,reload.fixtureSha256,'Reload did not use the checkpoint captured in the live run');
+const bytes=readFileSync(checkpointPath);
+assert.equal(createHash('sha256').update(bytes).digest('hex'),cut.fixtureSha256,'Checkpoint bytes differ from the captured cut');
+const saved=JSON.parse(bytes),flight=saved.workerNativeAuthorityCheckpoint?.raidFlight;
+assert.ok(flight?.version===1&&flight.homePath?.length&&flight.gate?.opening===1&&!flight.strike&&!flight.retreat,
+ 'Expected an acquired flight through a settled open gate');
+assert.equal(saved.elapsed,cut.elapsed);assert.equal(flight.at,cut.elapsed);
 const {startup,advanced}=boot,origin=cut.animal;
 assert.ok(Number.isFinite(cut.elapsed)&&origin.ref.kind===26&&origin.ref.purpose==='center'&&
  origin.executionEpoch<=origin.elapsed&&origin.elapsed<=cut.elapsed,'Live Draw did not cover the captured approach');
 assert.equal(startup.clock.committedThrough,cut.elapsed);
 assert.equal(startup.animal.nativeAnimalCrop.actorId,origin.ref.actorId);
 assert.equal(startup.animal.nativeAnimalCrop.targetId,origin.ref.targetId);
+const home=startup.home.nativeHome,animal=startup.animal.nativeAnimalCrop;
+assert.equal(home.actorId,flight.actorId);assert.equal(animal.actorId,flight.animalId);
+assert.equal(home.sourceRequest?.raidSpawnSequence,flight.spawnSequence);
+const pose=(value,keys)=>keys.map(key=>{assert.ok(Number.isFinite(value?.[key]),`Missing saved origin field: ${key}`);return value[key];});
+const workerKeys=['x','z','yaw','walkPhase','runPhase','carryPhase','runRemaining'];
+const animalKeys=['x','z','yaw','phase'];
+assert.deepEqual(pose(home.sourceRequest.pose,workerKeys),pose(flight.workerPose,workerKeys),'Restored Home18 origin differs from disk');
+assert.deepEqual(pose(animal,animalKeys),pose(flight.animalPose,animalKeys),'Restored Route26 origin differs from disk');
+assert.equal(`structure-${animal.targetId}`,flight.animalPose.targetId);
 for(const {executionEpoch,relativeTime} of [startup.home,startup.animal]){
  assert.equal(executionEpoch,cut.elapsed);assert.equal(relativeTime,0);
 }
@@ -63,5 +78,5 @@ const sameEventTimes=sameEvents&&equal(a.events,b.events);
 // The first live approach started before the checkpoint by design.
 const sameDrawTimes=sameDrawStages&&equal(a.stages.slice(1),b.stages.slice(1))&&a.absence.elapsed===b.absence.elapsed;
 console.log(JSON.stringify({scope:'Continuous authority vs restoration of its captured checkpoint; ordinary Hosted clock',revision:live.revision,
- fixtureSha256:cut.fixtureSha256,cutElapsed:cut.elapsed,sameOutcome,sameEvents,sameDrawStages,sameEventTimes,sameDrawTimes,live:a,reload:b},null,2));
+ fixtureSha256:cut.fixtureSha256,cutElapsed:cut.elapsed,verifiedSavedOrigins:true,sameOutcome,sameEvents,sameDrawStages,sameEventTimes,sameDrawTimes,live:a,reload:b},null,2));
 if(!(sameOutcome&&sameEventTimes&&sameDrawTimes))process.exitCode=1;
