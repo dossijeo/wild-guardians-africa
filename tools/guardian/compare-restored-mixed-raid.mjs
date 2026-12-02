@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {isDeepStrictEqual as equal} from 'node:util';
+
+const [control,paused]=process.argv.slice(2);
+if(!control||!paused)throw Error('Usage: node compare-restored-mixed-raid.mjs <control.json> <pause.json>');
+
+function load(path,policy){
+ const bytes=readFileSync(path),r=JSON.parse(bytes),f=r.mixedFinish,m=r.mixedOpening;
+ assert.ok(r.ok&&r.adapter?.vendor==='nvidia'&&f?.policy===policy&&m,`Incomplete mixed raid: ${path}`);
+ assert.ok(policy==='pause'?m.paused?.clock.paused&&m.held.length===2:!m.paused&&m.held.length===0,'Missing pause contrast');
+ const cut=s=>({elapsed:s.elapsed,opening:s.opening,pose:s.pose,rate:s.clock.rate,
+  samples:s.rows.map(row=>row.elapsed),bodies:[s.rows[0].nativeHome.bodyId,s.rows[1].nativeAnimalCrop.bodyId]});
+ const epoch=m.resumed.rows[2].nativeGate.worldBoundary.authorityEpoch;
+ const {absence}=f,drain=m.drained,retreat=f.draws.at(-1);
+ assert.ok(Number.isFinite(absence?.elapsed)&&Number.isSafeInteger(absence?.sequence)&&
+  retreat?.ref.purpose==='retreat'&&retreat.ref.actorId===absence.actorId&&retreat.elapsed<=absence.elapsed&&
+  drain?.kind==='draw-drained'&&drain.gateEpochs.includes(epoch)&&drain.maxSequence>=absence.sequence&&drain.maxElapsed>=absence.elapsed,
+ 'Draw drain does not cover the mixed raid retirement');
+ for(const {ref,executionEpoch,elapsed} of f.draws){
+  assert.equal(ref.worldBoundary.authorityEpoch,epoch);
+  assert.ok(Number.isFinite(executionEpoch)&&executionEpoch<=elapsed&&elapsed<=absence.elapsed,'Invalid mixed raid Draw clock');
+ }
+ const events=f.events.map(({id,type,targetId,attackId,structureHit,simulationTime})=>{
+  assert.ok(Number.isFinite(simulationTime),`Missing ${type} clock`);
+  return {id,type,targetId,attackId,hp:structureHit?.hp,simulationTime};
+ });
+ const draws=f.draws.map(({ref,executionEpoch,elapsed})=>({kind:ref.kind,purpose:ref.purpose,actorId:ref.actorId,bodyId:ref.bodyId,
+  targetId:ref.targetId,prepared:ref.worldBoundary.effectiveTime,endTime:ref.endTime,executionEpoch,elapsed}));
+ return {policy,revision:r.revision,fixtureSha256:r.fixtureSha256,rawSha256:createHash('sha256').update(bytes).digest('hex'),
+  adapter:{vendor:r.adapter.vendor,architecture:r.adapter.architecture},before:cut(m.before),resumed:cut(m.resumed),motor:m.motor,
+  outcome:{hp:f.hp,workers:f.workers,crops:f.crops,ledgerUnchanged:f.ledgerUnchanged},events,draws,absence,drain};
+}
+
+const a=load(control,'control'),b=load(paused,'pause');
+for(const key of ['revision','fixtureSha256','adapter','motor'])assert.deepEqual(a[key],b[key],key);
+const sameCut=equal(a.before,b.before)&&equal(a.resumed,b.resumed);
+const stripEvent=({simulationTime,...event})=>event;
+const stripDraw=({prepared,endTime,executionEpoch,elapsed,...draw})=>draw;
+const sameEvents=equal(a.events.map(stripEvent),b.events.map(stripEvent));
+const sameDrawStages=equal(a.draws.map(stripDraw),b.draws.map(stripDraw));
+const sameOutcome=equal(a.outcome,b.outcome);
+const sameEventTimes=sameEvents&&equal(a.events,b.events);
+const sameDrawTimes=sameDrawStages&&equal(a.draws,b.draws)&&a.absence.elapsed===b.absence.elapsed;
+console.log(JSON.stringify({scope:'Same restored fixture, no pause vs pause during the opening; not live vs restored or a cadence test',
+ sameCut,sameEvents,sameDrawStages,sameOutcome,sameEventTimes,sameDrawTimes,cases:[a,b]},null,2));
+if(!(sameCut&&sameOutcome&&sameEventTimes&&sameDrawTimes))process.exitCode=1;
