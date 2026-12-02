@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeIntentProduction} from '../src/simulation/native-intent-production.js';
+
+test('a retained resource defers Strike27 and the next wake reads the current native request',async()=>{
+ const actorId='animal-28',state={elapsed:10,workers:[],pauses:[],raid:{animals:[{id:actorId}]}},calls=[],errors=[];
+ let retained=true,requestSequence=2,arrived=true,sequence=41;
+ const producer=createNativeIntentProduction({state,bodyId:()=>1,publicationSequence:()=>sequence,
+  getPublication:()=>({status:()=>({coherent:true,closed:false})}),terrainManifest:()=>({epoch:'fixture',chunks:[]}),
+  getResources:()=>({status:()=>({phase:'running',retained,pending:false})}),onError:error=>errors.push(error),
+  planner:{nativeAnimalCropState:id=>{
+   assert.equal(id,actorId);return {mode:2,purpose:'center',requestSequence,arrived};
+  },async startNativeAnimalCropStrikeAfterGpuQuiescence(request){
+   calls.push({actorId:request.actorId,requestSequence:request.requestSequence,elapsed:state.elapsed,sequence});
+   arrived=false;return {status:'committed'};
+  }}});
+ try{
+  assert.equal(await producer.wake(),null);
+  assert.deepEqual(calls,[]);
+  // Even if an earlier native request was eligible, the resource owner did
+  // not admit it. Releasing the resource cannot resurrect that request.
+  state.elapsed+=.05;sequence++;requestSequence++;arrived=false;retained=false;
+  assert.equal(await producer.wake(),null);
+  arrived=true;
+  assert.equal((await producer.wake()).status,'committed');
+  assert.equal(await producer.wake(),null);
+  assert.deepEqual(calls,[{actorId,requestSequence:3,elapsed:10.05,sequence:42}]);
+  assert.deepEqual(errors,[]);
+ }finally{producer.dispose();}
+});
