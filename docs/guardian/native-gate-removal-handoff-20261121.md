@@ -165,9 +165,19 @@ mundo 2, el cuerpo 1 y ambos motores a ese instante. El picking seleccionó
 al mismo trabajador antes de reanudar. El reintento retiró el portón con
 un solo reembolso y el sustituto drenó. Una primera pasada llevó el rechazo
 ordinario a la autoridad antes de que Recovery solicitara la suspensión.
-Queda por probar el corte inmediatamente posterior a GO y anterior al
-primer envío de la retirada.
 [Recibo y comprobaciones](performance/native-gate-removal-fifo-loss-20261202.json).
+
+## Pérdida de Draw entre GO y el primer envío
+
+En Desierto con Idle22 y dos portones, la publicación 139 retiró el
+portón `1000001` y devolvió 10 monedas una vez. Edge con NVIDIA Turing
+retuvo el paquete 40 tras aplicar GO4. El último envío del Draw original
+seguía siendo el 39 del mundo 2. El primer envío del sustituto presentó
+el mundo 4 con el cuerpo 1 y solo el motor `1000000`. Ambos fences
+acreditaron el mismo instante, el picking devolvió a `worker-900011` y
+el sustituto drenó. El control de CPU también exige que el paquete
+antiguo se rechace y que el trabajador termine en Idle21 en el mismo
+cuerpo. [Recibo y comprobaciones](performance/native-terminal-gate-removal-recovery-20261202.json).
 
 ## Implementaciones consultadas
 

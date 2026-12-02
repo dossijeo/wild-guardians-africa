@@ -36,6 +36,28 @@
     "refund": 10,
     "drained": true
   },
+  "idle22LossAfterGoBeforeFirstSubmit": {
+    "revision": "fca6a8e3717fd63fb789e9d7c9eaf8d93a5521fd",
+    "publication": 139,
+    "removalAt": 26.35000000000002,
+    "removalEventId": "event-29212",
+    "refund": 10,
+    "oldDrawLastSubmit": 39,
+    "oldDrawLastSubmittedWorldTicket": 2,
+    "oldDrawUnsubmittedRemovalPacket": 40,
+    "heldElapsed": 26.550000000000022,
+    "heldRelativeTime": 1.9499999284744263,
+    "originalStrollTicket": 2,
+    "replacementWorldTicket": 4,
+    "replacementFirstDraw": 1,
+    "matchingFences": [1, 2],
+    "survivingGateId": 1000000,
+    "pickedBeforeRelease": "worker-900011",
+    "pickDraw": 2,
+    "resumedElapsed": 26.700000000000024,
+    "drained": true,
+    "focusedCpuTestsPassed": 2
+  },
   "cpu": {
     "tests": ["retained Idle22 gate removal Draw loss after GO", "retained Carry gate removal Draw loss after GO"],
     "regressionPassed": 293,
@@ -62,6 +84,8 @@
     "recovery-removed-impact.tap": "726e906cba692cd4b012286052b4e0b3d88930a1ee58383b70b863d4b39392f5",
     "recovery-removed-wire.tap": "600ca0f004af22c0da45381b733c64f28f6a5dd3a60b8fc7cbcebe7faea45331",
     "recovery-removed-final.tap": "e9e635b96648caca657f529efdbf21abae4e76df8c36d28553f1d405068a1337",
-    "loss-with-ready-removal.tap": "86bf239563b91c08564325c4a22712f4b132748f84f0879e8ddb685ee892bfcc"
+    "loss-with-ready-removal.tap": "86bf239563b91c08564325c4a22712f4b132748f84f0879e8ddb685ee892bfcc",
+    "recovery-go-before-submit-nvidia.json": "eb29666c908c42ce9b5161982a14fdee76bcd8880fa8a83d8b1cf4f12cfa5ac9",
+    "recovery-go-before-submit-focus.log": "f14a44b2ff62a3d41bbfcfe45f0aedc710e4f844d5f1f5c5ae2f864e19ff9cea"
   }
 }
