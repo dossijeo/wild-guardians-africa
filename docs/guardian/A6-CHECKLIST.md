@@ -2647,6 +2647,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   El primer dibujo confirmó la hora de GO en cada recorrido. La retención
   inyectada por el arnés duró 509 y 507 ms de pared, respectivamente.
   Sigue abierta la causa de la variación dentro de la preparación.
+  La [traza interior de Surface](performance/native-desert-mixed-strike-surface-20261202.json)
+  localiza 845 de los 871 ms de diferencia de pared entre preparación y
+  READY en la admisión de pipelines (1706 ms en continuo, 861 ms en recarga).
+  La espera de geometría del centro duró 741 y 734 ms. Ambos Draw
+  presentaron el primer Strike27 a edad cero, dos impactos y la ausencia.
+  Al recargar, el tutorial de Multiplicar pausó el reloj a t326,69 con el
+  portón abierto antes de enviar el cierre. La partida continua cerró y
+  drenó. Este segundo par acredita las etapas de preparación y conserva
+  el corte del tutorial como fallo del contraste terminal. Queda separar
+  la cola, la construcción de las variantes y el READY del pipeline.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

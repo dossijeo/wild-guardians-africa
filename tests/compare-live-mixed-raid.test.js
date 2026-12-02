@@ -45,6 +45,16 @@ function witnessStrike(report,dispatch){
  report.raid.firstStrike={draw:structuredClone(draw),stages,fence};
 }
 
+function witnessSurface(report){
+ const strike=report.raid.firstStrike,boundary=strike.draw.ref.worldBoundary;
+ strike.surface=['request-received','surface-entry','source-applied','gate-owners-ready','center-ready','publication-held',
+  'terrain-ready','rig-ready','tickets-ready','previous-frame-settled','scene-recorded','packet-ready'].map((stage,i)=>({
+  stage,boundary,actorId:28,requestSequence:14,sequence:45,at:101+i,
+ }));
+ strike.preparationWallMilliseconds={authorityToSurface:1,ordinaryPublicationLane:1,sourcePublication:1,gateOwners:1,centerGeometry:1,
+  presentationHold:1,terrainSupport:1,animalRig:1,pipelineTickets:1,previousFrame:1,sceneRecording:1,packetRetention:1,surfaceToAuthority:13};
+}
+
 for(const [name,change,field,error] of [
  ['compares only the shared suffix',()=>{},null,null],
  ['separates impact timing from consequences',r=>{r.raid.events[0].simulationTime+=.05;},'sameEventTimes',null],
@@ -61,6 +71,16 @@ for(const [name,change,field,error] of [
  },null,/Different terminal observation policies/],
  ['splits logical Strike27 admission from wall time',(r,l)=>{witnessStrike(l,10.25);witnessStrike(r,10.5);},null,null],
  ['requires both Strike27 traces',r=>witnessStrike(r,10.5),null,/Different Strike27 trace policies/],
+ ['compares the two Surface preparation traces',(r,l)=>{
+  witnessStrike(l,10.25);witnessStrike(r,10.5);witnessSurface(l);witnessSurface(r);
+ },null,null],
+ ['requires the same Surface preparation policy',(r,l)=>{
+  witnessStrike(l,10.25);witnessStrike(r,10.5);witnessSurface(l);
+ },null,/Different Strike27 Surface trace policies/],
+ ['checks the reported Surface preparation against its marks',(r,l)=>{
+  witnessStrike(l,10.25);witnessStrike(r,10.5);witnessSurface(l);witnessSurface(r);
+  r.raid.firstStrike.preparationWallMilliseconds.packetRetention++;
+ },null,/preparation total differs/],
  ['rejects an unrelated Strike27 fence',(r,l)=>{
   witnessStrike(l,10.25);witnessStrike(r,10.5);
   r.raid.firstStrike.fence[1].boundary={...r.raid.firstStrike.fence[1].boundary,ticket:9};
@@ -87,5 +107,9 @@ for(const [name,change,field,error] of [
   assert.equal(receipt.firstStrikeAdmission.reloadMinusLive.simulationSeconds.prepareToReady,0);
   assert.equal(receipt.firstStrikeAdmission.live.wallMilliseconds.injectedFence,500);
   assert.equal(receipt.firstStrikeAdmission.reloadMinusLive.wallMilliseconds.injectedFence,0);
+  if(restored.raid.firstStrike.surface){
+   assert.equal(receipt.firstStrikeAdmission.live.preparationWallMilliseconds.surfaceToAuthority,13);
+   assert.equal(receipt.firstStrikeAdmission.reloadMinusLive.preparationWallMilliseconds.surfaceToAuthority,0);
+  }
  }
 });
