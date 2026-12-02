@@ -7,16 +7,17 @@ import {createHash,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {createServer} from 'vite';
-import {firstStrikeTiming,matchesFirstStrikeAdmission} from './first-strike-witness.mjs';
+import {firstStrikeTiming,matchesFirstStrikeAdmission,matchesRaidAdmission,raidAdmissionTiming} from './first-strike-witness.mjs';
 import {WILD_ENGINE_WORLD_VERSION} from '../../src/world/wild-engine/world-version.js';
 
 const [fixture,output,playwright,mode='error']=process.argv.slice(2);
 if(!fixture||!output||!playwright||!['error','silent','unstamped','mutation','gate','gate-loss','gate-resume'].includes(mode))throw Error('Usage: node audit-staged-harvest-recovery.mjs <checkpoint.json> <report.json> <playwright-core path> [error|silent|unstamped|mutation|gate|gate-loss|gate-resume]');
 const gateResume=mode==='gate-resume',gateLoss=mode==='gate-loss'||gateResume,gateMode=mode==='gate'||gateLoss;
 const throughRaid=process.env.QA_GATE_RAID==='1';
-const firstStrikeOnly=process.env.QA_GATE_FIRST_STRIKE==='1',traceRaid=throughRaid||firstStrikeOnly;
+const firstRouteOnly=process.env.QA_GATE_FIRST_ROUTE==='1';
+const firstStrikeOnly=process.env.QA_GATE_FIRST_STRIKE==='1',traceRaid=throughRaid||firstStrikeOnly||firstRouteOnly;
 if(traceRaid&&!['gate','gate-resume'].includes(mode))throw Error('Raid tracing requires gate or gate-resume');
-if(throughRaid&&firstStrikeOnly)throw Error('Select full raid or first strike, not both');
+if([throughRaid,firstStrikeOnly,firstRouteOnly].filter(Boolean).length>1)throw Error('Select full raid, first strike or first route');
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:120000}).trim();
 const revision=git('rev-parse','HEAD');
 console.log(`Checking tracked files at ${revision.slice(0,9)}`);
@@ -69,19 +70,22 @@ function traceStrikeWake(source){
  return source;
 }
 function traceStrike(source){
+ const requestKind=firstRouteOnly?'animal-crop-route':'animal-crop-strike';
+ const rowKind=firstRouteOnly?'route-stage':'strike-stage';
  const emit=`const strikeTrace=(stage,details={})=>{
-  if(request.kind==='animal-crop-strike')auditSend('strike-stage',{stage,actorId:request.actorId,
+  if(request.kind==='${requestKind}')auditSend('${rowKind}',{stage,actorId:request.actorId,
    requestSequence:request.requestSequence,sequence:publicationSequence(),elapsed:state.elapsed,
    at:performance.timeOrigin+performance.now(),...details});
  };`;
  source=inject(source,'const wakeKey=request.kind===',`${emit}strikeTrace('dispatch');const wakeKey=request.kind===`);
  source=inject(source,'let preparing=resources[prepare](proposal,',`strikeTrace('prepare',{boundary:proposal.worldBoundary});let preparing=resources[prepare](proposal,`);
- source=inject(source,'if(confirmCropMotion)preparing=preparing.then(handle=>{',`if(request.kind==='animal-crop-strike')preparing=preparing.then(handle=>{
+ source=inject(source,'if(confirmCropMotion)preparing=preparing.then(handle=>{',`if(request.kind==='${requestKind}')preparing=preparing.then(handle=>{
   strikeTrace('ready',{boundary:handle.preparedWorldBoundary});return handle;
  });
  if(confirmCropMotion)preparing=preparing.then(handle=>{`);
- return inject(source,"lastAnimalMotion=result.status==='committed'?",`strikeTrace('admission-result',{status:result.status,boundary:result.nativeAnimalCropStrikeBinding?.reference?.worldBoundary,
-   preparedBoundary:result.nativeAnimalCropStrikeBinding?.preparedReference?.worldBoundary});
+ const binding=firstRouteOnly?'nativeAnimalCropRouteBinding':'nativeAnimalCropStrikeBinding';
+ return inject(source,"lastAnimalMotion=result.status==='committed'?",`strikeTrace('admission-result',{status:result.status,boundary:result.${binding}?.reference?.worldBoundary,
+   preparedBoundary:result.${binding}?.preparedReference?.worldBoundary});
  lastAnimalMotion=result.status==='committed'?`);
 }
 let drawSource=readFileSync(draw,'utf8').replaceAll('\r\n','\n');
@@ -248,6 +252,15 @@ try{
   }
   if(s.screen==='game')return notes.find(n=>n.kind==='harvest-draw'&&n.authorityEpoch!==otherEpoch);
  }
+ async function inspectFirstRoute(){
+  const draw=await wait('first center Route26 and its admission receipt',async()=>{
+   const s=await page.evaluate(()=>stagedAuditState());if(s.runtime?.fault)throw Error(s.runtime.fault);
+   const frame=notes.find(n=>n.kind==='raid-draw'&&n.ref.kind===26&&n.ref.purpose==='center');
+   if(frame&&notes.some(n=>n.kind==='route-stage'&&matchesRaidAdmission(frame,n,26)))return frame;
+  },{step:true,ms:300000});
+  const stages=notes.filter(n=>n.kind==='route-stage'&&n.actorId==='animal-'+draw.ref.actorId&&n.requestSequence===draw.ref.requestSequence);
+  return {draw,stages,timing:raidAdmissionTiming({draw,stages},26)};
+ }
  async function inspectFirstStrike(){
   const draw=await wait('first Strike27 and its admission receipt',async()=>{
    const s=await page.evaluate(()=>stagedAuditState());if(s.runtime?.fault)throw Error(s.runtime.fault);
@@ -362,6 +375,7 @@ try{
      },{step:true});
      if(throughRaid)report.raid=await finishGateRaid();
      if(firstStrikeOnly)report.firstStrike=await inspectFirstStrike();
+     if(firstRouteOnly)report.firstRoute=await inspectFirstRoute();
      await page.evaluate(()=>stagedAuditDrain());
     const resumedDrain=await wait('new closing Draw drains',()=>notes.find(n=>n.kind==='draw-drained'&&n.gateEpochs.includes(acquired.receipt.worldBoundary.authorityEpoch)));
     assert.equal(notes.filter(n=>n.kind==='gate-authority-cut').length,1);
@@ -377,6 +391,7 @@ try{
    },{step:true});
    if(throughRaid)report.raid=await finishGateRaid();
    if(firstStrikeOnly)report.firstStrike=await inspectFirstStrike();
+   if(firstRouteOnly)report.firstRoute=await inspectFirstRoute();
    await page.evaluate(()=>stagedAuditDrain());
   const drained=await wait('closing Draw drains',()=>notes.find(n=>n.kind==='draw-drained'&&n.maxElapsed>=submission.receipt.elapsed));
   report.gate={id:gate.id,opening:gate.gateOpen,held,ack,release,submission,awaiting,result,closed,drained};

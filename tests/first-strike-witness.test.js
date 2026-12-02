@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {firstStrikeTiming,matchesFirstStrikeAdmission} from '../tools/guardian/first-strike-witness.mjs';
+import {firstStrikeTiming,matchesFirstStrikeAdmission,matchesRaidAdmission,raidAdmissionTiming} from '../tools/guardian/first-strike-witness.mjs';
 
 const prepared={version:1,authorityEpoch:'a',nativeSession:1,ticket:4,effectiveTime:408.7};
 const acquired={...prepared,ticket:5,effectiveTime:410};
@@ -40,4 +40,12 @@ test('does not attribute READY for another proposal or a sample before acquisiti
  const wrong=[...stages];wrong[2]=row('ready',409.75,2610,{...prepared,ticket:9});
  assert.throws(()=>firstStrikeTiming({draw:timingDraw,stages:wrong}),/Missing or out-of-order/);
  assert.throws(()=>firstStrikeTiming({draw:{...timingDraw,elapsed:409},stages}),/outside/);
+});
+
+test('separates Route26 READY and acquisition without accepting it as Strike27',()=>{
+ const route={...timingDraw,ref:{...draw.ref,kind:26,purpose:'center'}};
+ assert.ok(matchesRaidAdmission(route,receipt,26));
+ assert.equal(matchesRaidAdmission(draw,receipt,26),false);
+ assert.equal(matchesFirstStrikeAdmission(route,receipt),false);
+ assert.deepEqual(raidAdmissionTiming({draw:route,stages},26),firstStrikeTiming({draw:timingDraw,stages}));
 });

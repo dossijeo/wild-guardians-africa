@@ -310,3 +310,10 @@ Esto localiza la diferencia de este par en la adquisición de Route26, no
 en un bloqueo del productor tras llegar. No demuestra que la recarga cause
 la diferencia. Queda medir despacho, READY y adquisición de Route26, y
 contrastar luego impactos y cadencia sin cambiar sus guardas.
+
+`QA_GATE_FIRST_ROUTE=1` reduce ese diagnóstico al primer Route26 hacia el
+centro. Se ejecuta en modo `gate` o `gate-resume`, en lugar de
+`QA_GATE_FIRST_STRIKE` o `QA_GATE_RAID`. Registra despacho, propuesta,
+READY y resultado de admisión. Exige que el primer dibujo conserve la
+referencia preparada del recibo nativo y use el reloj adquirido. Luego
+drena Draw; no verifica el resto de la incursión.
