@@ -2459,7 +2459,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   recuperando y entregando una vez. Quedan las fronteras con dependencias de Draw.
   [Control con acuse retenido](performance/native-gated-harvest-held-consequence-20261202.json):
   Harvest → Carry espera a Draw y entrega una vez. No cubre un `advance`
-  que permanezca abierto durante el acuse; queda el cierre desatendido del portón.
+  que permanezca abierto durante el acuse. El [cierre desatendido](performance/native-unattended-gate-held-advance-20261202.json)
+  sí mantuvo abierto el avance 15 durante el acuse retenido, presentó el motor
+  al tiempo guardado y luego confirmó cierre y drenaje en NVIDIA. Queda la
+  pérdida de autoridad entre ese primer envío y el resultado del avance.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

@@ -142,3 +142,26 @@ es el caso en que el propio `advance` espera a Draw. El siguiente control es
 un avance de cierre de portón desatendido (`unattendedGateMotors`), con el
 acuse retenido dentro del avance y el resultado correlacionado por secuencia.
 No es una medición de cadencia ni cierra IDs.
+
+### Cierre desatendido dentro de un `advance` abierto
+
+El [control `gate`](performance/native-unattended-gate-held-advance-20261202.json)
+pasó en Edge/NVIDIA Turing sobre el checkout limpio `7f47b4324`. Se usó
+`.cache/enclosure-closing-public.save.json`, con el trabajador en casa y el
+portón `structure-7` abierto a dos tercios. El export local no incluía
+`wildEngineWorldVersion`; el arnés añadió solo esa etiqueta en memoria para
+la carga desechable, sin editar el archivo ni el checkpoint nativo.
+
+El avance de autoridad 15 esperaba antes del hold 1. Después de drenar la
+cola GPU, el arnés retuvo el acuse **515,59 ms**: Hosted siguió en el tiempo
+guardado y con la misma apertura; no había envío del motor. El acuse permitió
+liberar el ticket 1 y Draw presentó el motor a `274.79999999998427` s. Solo
+después regresó el mismo avance 15, a `274.8499999999842` s. La autoridad
+confirmó apertura cero y Draw drenó. La secuencia de dibujo 30 no es la
+secuencia de autoridad 15.
+
+Esto valida espera y progreso, no recuperación ante pérdida de autoridad
+dentro del avance. El siguiente control debe inyectar el fallo después del
+primer envío del motor y antes del resultado de autoridad, y contrastar la
+frontera visible con el corte recuperable o la vuelta al guardado. No se
+mide cadencia ni se cierran IDs.

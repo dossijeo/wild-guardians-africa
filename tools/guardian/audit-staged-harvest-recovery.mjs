@@ -7,28 +7,35 @@ import {createHash,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {createServer} from 'vite';
+import {WILD_ENGINE_WORLD_VERSION} from '../../src/world/wild-engine/world-version.js';
 
 const [fixture,output,playwright,mode='error']=process.argv.slice(2);
-if(!fixture||!output||!playwright||!['error','silent','unstamped','mutation'].includes(mode))throw Error('Usage: node audit-staged-harvest-recovery.mjs <checkpoint.json> <report.json> <playwright-core path> [error|silent|unstamped|mutation]');
+if(!fixture||!output||!playwright||!['error','silent','unstamped','mutation','gate'].includes(mode))throw Error('Usage: node audit-staged-harvest-recovery.mjs <checkpoint.json> <report.json> <playwright-core path> [error|silent|unstamped|mutation|gate]');
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:120000}).trim();
 const revision=git('rev-parse','HEAD');
 console.log(`Checking tracked files at ${revision.slice(0,9)}`);
 const trackedChanges=git('status','--porcelain','-uno');
 if(trackedChanges)throw Error('Run the audit from a clean checkout of the revision to qualify');
 const raw=readFileSync(fixture),game=JSON.parse(raw),actor=game.workers.find(w=>w.nativeTaskAction?.kind==='harvest');
-assert(actor,'Expected a native Harvest checkpoint');
+const gate=mode==='gate'?game.structures.find(s=>s.gate&&s.gateOpen>0):null;
+if(mode==='gate')assert(gate&&game.workers.length>0&&game.workers.every(w=>w.status==='home')&&!game.raid&&!game.pauses.length,'Expected a closing gate with all workers at home');
+else assert(actor,'Expected a native Harvest checkpoint');
+// Older local QA exports predate the public wrapper tag. Leave the fixture
+// and its native checkpoint untouched; add the tag only to the disposable load.
+const addedWorldVersion=mode==='gate'&&game.wildEngineWorldVersion===undefined;
+if(addedWorldVersion)game.wildEngineWorldVersion=WILD_ENGINE_WORLD_VERSION;
 const channel='staged-harvest-'+randomUUID(), ch=JSON.stringify(channel);
 function inject(code,anchor,replacement){
  assert.equal(code.split(anchor).length,2,`Missing or ambiguous QA hook: ${anchor}`);
  return code.replace(anchor,replacement);
 }
 const app='src/app/main.js',worker='src/simulation/simulation-authority-worker.js',host='src/simulation/worker-runtime-host.js',windowRuntime='src/simulation/worker-hosted-runtime.js',draw='src/rendering/remote-webgpu-host.js',resources='src/simulation/native-resource-preparation-client.js',reveal='src/app/worker-loading-reveal.js';
-const actorId=Number(actor.id.split('-').at(-1));
+const actorId=actor?Number(actor.id.split('-').at(-1)):null;
 const broadcast=`const stagedAudit=new BroadcastChannel(${ch}); const auditSend=(kind,value)=>stagedAudit.postMessage({kind,...value});\n`;
 let drawSource=readFileSync(draw,'utf8').replaceAll('\r\n','\n');
-if(mode==='mutation'){
+if(mode==='mutation'||mode==='gate'){
  drawSource=inject(drawSource,'Promise.resolve(device.queue.onSubmittedWorkDone()).then(()=>{\n             if(stopped||failed||nativeMutationHold?.holdId!==message.holdId)return;',`Promise.resolve(device.queue.onSubmittedWorkDone()).then(async()=>{
-   if(message.preparedTaskConsequenceTemplate){
+   if(${mode==='gate'?'message.preparedWorldBoundary':'message.preparedTaskConsequenceTemplate'}){
     const boundary=message.preparedWorldBoundary,holdId=message.holdId,at=absoluteNow();
     auditSend('mutation-drained-held',{boundary,holdId,at});
     await new Promise(resolve=>setTimeout(resolve,500));
@@ -36,15 +43,17 @@ if(mode==='mutation'){
    }
    if(stopped||failed||nativeMutationHold?.holdId!==message.holdId)return;`);
  drawSource=inject(drawSource,'metrics.nativeMutationReleasedAt=absoluteNow();',`metrics.nativeMutationReleasedAt=absoluteNow();
-   if(message.nativeConsequences?.length)auditSend('mutation-release',{boundary:message.worldBoundary,holdId:message.holdId,at:absoluteNow()});`);
+   if(${mode==='gate'?'message.committed&&message.worldBoundary':'message.nativeConsequences?.length'})auditSend('mutation-release',{boundary:message.worldBoundary,holdId:message.holdId,at:absoluteNow()});`);
+ if(mode==='gate')drawSource=inject(drawSource,"port.postMessage({ type: 'presented', ...(nativeSubmission?",`if(gateMotionSubmission)auditSend('gate-submitted',{receipt:gateMotionSubmission,at:absoluteNow()});
+         port.postMessage({ type: 'presented', ...(nativeSubmission?`);
 }
 let authoritySource=readFileSync(worker,'utf8');
-if(mode==='mutation'){
+if(mode==='mutation'||mode==='gate'){
  authoritySource=inject(authoritySource,'if(execution instanceof Promise)advanceDrawClock?.release();',`if(execution instanceof Promise){
    if(command.kind==='advance')auditSend('advance-await',{sequence:command.sequence,at:performance.timeOrigin+performance.now()});
    advanceDrawClock?.release();
   }`);
- authoritySource=inject(authoritySource,'postMessage(staged?{kind:',`if(data.command.kind==='advance')auditSend('advance-result',{sequence:result.sequence,elapsed:result.elapsed,at:performance.timeOrigin+performance.now()});
+ authoritySource=inject(authoritySource,'postMessage(staged?{kind:',`if(data.command.kind==='advance')auditSend('advance-result',{sequence:result.sequence,elapsed:result.elapsed,motion:result.centerMotionPublication,at:performance.timeOrigin+performance.now()});
   postMessage(staged?{kind:`);
 }
 const overlays=new Map([
@@ -60,7 +69,7 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),byte=>byte.toString(16).padStart(2,'0')).join('');
  return {digest,elapsed:loaded.elapsed,slotId:loaded.slotId};
 };
- globalThis.stagedAuditState=()=>{const s=world?.hudOnlyConfirmed?world.actorAudio:state;return {screen,starting,elapsed:s?.elapsed,pauses:s?.pauses,events:s?.events?.filter(e=>['CropPicked','CrateDelivered'].includes(e.type)),runtime:world?.workerRuntime?.status(),gpu:world?.webGpuWorld?.client.status(),notice:document.querySelector('#notices')?.innerText};};
+ globalThis.stagedAuditState=()=>{const s=world?.hudOnlyConfirmed?world.actorAudio:state;return {screen,starting,elapsed:s?.elapsed,pauses:s?.pauses,gateOpening:state?.structures.find(s=>s.id===${JSON.stringify(gate?.id??null)})?.gateOpen,events:s?.events?.filter(e=>['CropPicked','CrateDelivered'].includes(e.type)),runtime:world?.workerRuntime?.status(),gpu:world?.webGpuWorld?.client.status(),notice:document.querySelector('#notices')?.innerText};};
  globalThis.stagedAuditSnapshot=async()=>JSON.parse((await world.workerRuntime.submit({kind:'snapshot'})).snapshot);
  globalThis.stagedAuditDrain=async()=>{const owner=world;await owner.workerRuntime.quiesceNativeIntentProduction();await owner.webGpuWorld.client.dispose();};\n`],
  [reveal,broadcast+inject(readFileSync(reveal,'utf8'),`if(!current()||world.webGpuWorld!==view)throw new DOMException('Loading reveal cancelled','AbortError');`,
@@ -114,7 +123,7 @@ const server=await createServer({cacheDir:'.cache/staged-harvest-vite',
 const {chromium}=createRequire(import.meta.url)(resolve(playwright));
 const notes=[],errors=[];
 let browser,page,stage='startup';
-const report={revision,mode,fixtureSha256:createHash('sha256').update(raw).digest('hex'),ok:false,notes,errors};
+const report={revision,mode,fixtureSha256:createHash('sha256').update(raw).digest('hex'),...(addedWorldVersion?{addedWorldVersion:WILD_ENGINE_WORLD_VERSION}:{}),ok:false,notes,errors};
 try{
  await server.listen();
  const {port}=server.httpServer.address();
@@ -150,11 +159,42 @@ try{
   }
   if(s.screen==='game')return notes.find(n=>n.kind==='harvest-draw'&&n.authorityEpoch!==otherEpoch);
  }
- const initial=await wait('native Harvest visible',()=>harvestDraw());
+ const initial=mode==='gate'?await wait('opening retained in game',async()=>{
+  const s=await page.evaluate(()=>stagedAuditState());
+  if(s.screen==='game')return s;
+ }):await wait('native Harvest visible',()=>harvestDraw());
  const detail=await page.evaluate(()=>wildGuardiansEarlyGpuQa());
  report.adapter=detail.renderer.drawExecution.consumer.adapterInfo;
  assert.equal(report.adapter?.vendor,'nvidia');
- if(mode==='mutation'){
+ if(mode==='gate'){
+  assert.equal(initial.gateOpening,gate.gateOpen);
+  assert.equal(initial.runtime.confirmedElapsed,game.elapsed);
+  const held=await wait('closing motor waits for Draw',()=>notes.find(n=>n.kind==='mutation-drained-held'),{step:true});
+  const frozen=await page.evaluate(()=>stagedAuditState());
+  assert.equal(frozen.runtime.confirmedElapsed,game.elapsed);assert.equal(frozen.gateOpening,gate.gateOpen);
+  assert.ok(!notes.some(n=>n.kind==='mutation-ack'&&n.holdId===held.holdId||n.kind==='gate-submitted'));
+  const ack=await wait('Draw acknowledges the held gate',()=>notes.find(n=>n.kind==='mutation-ack'&&n.holdId===held.holdId));
+  assert.ok(ack.at-held.at>=450);assert.deepEqual(ack.boundary,held.boundary);
+  const submission=await wait('acquired gate submitted at the saved cut',()=>notes.find(n=>n.kind==='gate-submitted'));
+  assert.equal(submission.receipt.elapsed,game.elapsed);assert.ok(submission.at>=ack.at);
+  assert.ok(submission.receipt.gateIds.includes(Number(gate.id.split('-').at(-1))));
+  const awaiting=notes.find(n=>n.kind==='advance-await'&&n.at<=held.at&&
+   !notes.some(r=>r.kind==='advance-result'&&r.sequence===n.sequence&&r.at<held.at));
+  assert.ok(awaiting,'No unresolved advance at the held Draw acknowledgement');
+  const result=await wait('advance returns after the gate submission',()=>notes.find(n=>n.kind==='advance-result'&&n.sequence===awaiting.sequence));
+  assert.ok(result.at>=submission.at&&result.elapsed>=game.elapsed);
+  const release=notes.find(n=>n.kind==='mutation-release'&&n.holdId===held.holdId);
+  assert.ok(release&&release.at>=ack.at&&submission.at>=release.at);
+  assert.deepEqual(release.boundary,submission.receipt.worldBoundary);
+  const closed=await wait('gate closes in the same authority',async()=>{
+   const s=await page.evaluate(()=>stagedAuditState());
+   if(s.runtime?.fault)throw Error(s.runtime.fault);
+   if(s.gateOpening===0)return {opening:0,elapsed:s.runtime.confirmedElapsed};
+  },{step:true});
+  await page.evaluate(()=>stagedAuditDrain());
+  const drained=await wait('closing Draw drains',()=>notes.find(n=>n.kind==='draw-drained'&&n.maxElapsed>=submission.receipt.elapsed));
+  report.gate={id:gate.id,opening:gate.gateOpen,held,ack,release,submission,awaiting,result,closed,drained};
+ }else if(mode==='mutation'){
   const held=await wait('Harvest consequence waiting for Draw',()=>notes.find(n=>n.kind==='mutation-drained-held'),{step:true});
   const frozen=await page.evaluate(()=>stagedAuditState());
   assert.ok(!frozen.events.some(e=>e.type==='CropPicked'&&e.workerId===actor.id&&!game.events.some(before=>before.id===e.id)));
