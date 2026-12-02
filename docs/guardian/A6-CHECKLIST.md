@@ -2546,8 +2546,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   [recibo NVIDIA](performance/native-desert-mixed-flight-hosted-pause-20261202.json)
   confirma el corte a 20,15 s, las tres muestras retenidas y la reanudación
   a ×1 con las mismas asignaciones. Home19 conserva el cuerpo y Draw drena.
-  La hoja ya estaba abierta y asentada: falta el caso con la hoja en tránsito
-  y un cambio efectivo de velocidad fuera de la incursión.
+  En ese corte mixto la hoja ya estaba asentada. Un [control diurno separado en NVIDIA](performance/native-desert-moving-gate-hosted-pause-20261202.json)
+  pausó la misma curva de cierre con la hoja al 16,67 %, mantuvo tres muestras
+  en el corte y reanudó al 8,33 % tras 50 ms lógicos. El motor terminó de cerrar
+  y Draw drenó en la misma autoridad. Queda el cambio efectivo ×1 → ×5 → ×1
+  fuera de la incursión y el contraste de un giro con ambos actores activos.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
