@@ -1608,6 +1608,13 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       const motors=recovered.gateMotion??recovered.ruinMotors;
       const requiredGate=(b,gate)=>recoveryGateMatches(b,gate.gateId,gate.worldBoundary)&&
         b.resourceEnd===nativeClockResourceEnd(gate.startTime,gate.endTime);
+      const liveTaskGate=(binding,stop)=>{
+        const gateId=binding.nativeGate?.gateId;
+        return stop.cancellation&&!stop.removal&&stop.settledGates?.some(gate=>gate.gateId===gateId&&gate.opening===1)&&
+          recovered.members.some(({profile,ref,gateIds})=>profile.kind===14&&gateIds.includes(gateId)&&
+            recoveryGateMatches(binding,gateId,ref.worldBoundary)&&binding.epoch===ref.worldBoundary.effectiveTime&&
+            binding.resourceEnd===nativeClockResourceEnd(binding.epoch,ref.endTime));
+      };
       const missingRuinMotors=motors&&(!motors.gates.every(gate=>preparedBindings.some(b=>requiredGate(b,gate)))||
         preparedBindings.some(b=>b.nativeGate&&!motors.gates.some(gate=>requiredGate(b,gate))));
       const missing=recovered.members.find(({profile,ref,gateIds,proof})=>{
@@ -1619,7 +1626,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         if(stopped&&predecessor){
           const stoppedGates=recoveredStoppedGates(proof);
           if(stoppedGates.some(gate=>!preparedBindings.some(binding=>nativeStoppedGateClockMatches(binding,gate,proof.proof.preparedReference)))||
-             preparedBindings.some(binding=>predecessor.gateIds.includes(binding.nativeGate?.gateId)))return true;
+             preparedBindings.some(binding=>predecessor.gateIds.includes(binding.nativeGate?.gateId)&&!liveTaskGate(binding,proof)))return true;
         }
         const end=stopped?Number.MAX_SAFE_INTEGER:[15,17,20,21].includes(profile.kind)?undefined:profile.kind===27?ref.endTime:nativeClockResourceEnd(epoch,ref.endTime);
         return !preparedBindings.some(b=>recoveryBindingMatches(b,profile,ref)&&b.epoch===epoch&&b.resourceEnd===end)||

@@ -19,6 +19,7 @@ import {NATIVE_STOP_POSE_FIELDS,nativeTaskRouteStopCodec} from '../src/world/nat
 import {stoppedCarryPublicationMatches} from '../src/world/native-task25-home-recovery.js';
 import {nativeTaskActionProjectionMatches} from '../src/world/native-task-action-attestation.js';
 import {nativeTaskActionRemainingDuration} from '../src/world/native-task-action-presentation.js';
+import {nativeTaskStartReferenceFromProposal} from '../src/world/native-task-start-reference.js';
 import {copyNativeTaskConsequenceProposal,nativeDeliveryProjectionMatches} from '../src/world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../src/world/native-task-settlement.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
@@ -501,6 +502,99 @@ for(const fullyOpen of [false,true])for(const afterGo of [false,true])test(
   t.diagnostic(JSON.stringify({afterGo,fullyOpen,at,source:before.worldBoundary.ticket,current:current.ticket,
    stops:proofs.map(proof=>proof.proof.reference.worldBoundary.ticket),bodies:receipt.members.map(row=>row.bodyReference.bodyId),motors:gates.length}));
  }finally{
+  try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
+ }
+});
+
+for(const preparerFirst of [false,true])for(const advances of [false,true])test(
+ `replacement keeps the first Stop25 and the second live Task14 (${preparerFirst?'preparer first':'hold first'}${advances?', clock advances after the first stop':''})`,{timeout:30000},async t=>{
+ const {state,gate,chunkKeys}=twoTasksAtSharedGate();
+ let releaseReady,withheld;
+ const retained=new Promise(resolve=>releaseReady=resolve);
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,onReady(record){
+  if(record.kind==='task-route-stop'&&record.resources.nativeStop.routes[0].bodyId===2){withheld=record;return retained;}
+ }});
+ const ports=new MessageChannel(),command={kind:'removeWall',id:'lose-between-task-stops',targetId:gate.id};
+ let replacement,attached=false;
+ try{
+  const cut=await advanceToSharedTaskGate(f,gate.id,{fullyOpen:true});
+  const prior=f.records.filter(row=>row.kind==='task-start'&&row.committed).map(row=>row.resources);
+  const preparing=f.authority.prepareNativeStructureCommand(command),declined=assert.rejects(preparing,/Native structure stop/);
+  declined.catch(()=>{});
+  await untilProduction(f,()=>withheld,{publish:false});
+  const firstPose=f.snapshot().workers[0];
+  const at=advances?f.advance(.05).elapsed:cut.elapsed;
+  if(advances)assert(at>cut.elapsed);
+  const heldPose=f.snapshot().workers[0];
+  assert.deepEqual([heldPose.x,heldPose.z,heldPose.walkPhase],[firstPose.x,firstPose.z,firstPose.walkPhase]);
+  const old=f.host.inspect().nativeRouteFrame,readyAbandoned=assert.rejects(withheld.packet.presented);
+  readyAbandoned.catch(()=>{});
+  assert.equal(old.worldBoundary.ticket,6);
+  assert.equal(withheld.committed,false);
+  if(preparerFirst){f.retireResourceEndpoint();releaseReady();await declined;}
+  const losing=f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+  losing.catch(()=>{});
+  f.gpu.device.destroy();if(!preparerFirst){f.retireResourceEndpoint();releaseReady();}
+  const hold=await losing;
+  await declined;await readyAbandoned;
+  assert.equal(withheld.committed,false);
+  assert(!f.records.some(row=>row.kind==='barrier-addition'));
+  const route=await f.authority.terminalWorkerRoute();
+  assert.deepEqual(route,{version:2,members:[{kind:14,actorId:900012},{kind:25,actorId:900011}]});
+  assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted/);
+  replacement=await drawFixture({capabilities:{nativeTaskRouteStopVersion:1,nativeTaskRouteStopClockVersion:1,
+   nativeTaskRouteStopGateVersion:1,nativeTaskStartVersion:1,nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,
+   nativeTaskConsequenceVersion:1,nativeTaskSettlementVersion:1}},
+  {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+  const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  assert.deepEqual(source.worldBoundary,old.worldBoundary);
+  const [live,stopped]=source.members.map(row=>row.execution.binding),ref=live.reference,{client,host}=replacement;
+  assert.deepEqual(live.preparedReference,nativeTaskStartReferenceFromProposal(prior[1]));
+  assert.equal(stopped.cancellation.bodyId,prior[0].bodyId);
+  assert.deepEqual(stopped.settledGates,[{gateId:1000000,mechanism:1,opening:1}]);
+  function group(bindings){
+   const buffer=client.device.createBuffer({size:48,usage:72});
+   client.device.queue.writeBuffer(buffer,0,new Float32Array(12));
+   bindings.forEach((value,i)=>client.registerClockBinding(buffer,{...value,byteOffset:i*4}));
+   return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+  }
+  const epoch=ref.worldBoundary.effectiveTime,resourceEnd=nativeClockResourceEnd(epoch,ref.endTime);
+  const moving=group([{semantic:'relative',epoch,resourceEnd,nativeStart:ref}]);
+  const motor=group([{semantic:'relative',epoch,resourceEnd,nativeGate:{gateId:1000000,worldBoundary:ref.worldBoundary}}]);
+  const foreignMotor=group([{semantic:'relative',epoch,resourceEnd,
+   nativeGate:{gateId:1000000,worldBoundary:stopped.task.reference.worldBoundary}}]);
+  const {epoch:stoppedEpoch,selector:nativeStopped}=stopped.reference;
+  const held=group([{semantic:'relative',epoch:stoppedEpoch,nativeStopped},
+   ...['age',...Object.keys(NATIVE_STOP_POSE_FIELDS)].map(stopField=>({semantic:'stop-value',epoch:stoppedEpoch,nativeStopped,stopField}))]);
+  const frame=groups=>replacement.frame(0,{nativeWorldBoundary:source.worldBoundary,
+   clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
+  for(const groups of [[moving,motor],[held,motor],[moving,held],[moving,motor,held,foreignMotor]])
+   await assert.rejects(frame(groups),/Replacement requires its bound worker clock/);
+  const drawing=frame([moving,motor,held]);drawing.catch(()=>{});
+  await flush();await host.idle();
+  await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
+  host.present();await drawing;
+  const receipt=await f.authority.checkHeldDraw(30,hold,route),[movingProof,stoppedProof]=receipt.members;
+  const pick=captureNativeRoutePickFrame(host.inspect());
+  assert.equal(movingProof.relativeTime,floorFloat32(at-epoch));
+  assert.equal(movingProof.nativeGate.gateId,1000000);
+  assert.equal(pick.getStartTime(ref,epoch),epoch+movingProof.relativeTime);
+  assert.equal(pick.getStoppedBody(nativeStopped,stoppedEpoch).x,Math.fround(stopped.held.pose.x));
+  assert.equal(stoppedProof.bodyReference.bodyId,prior[0].bodyId);
+  assert.equal(stoppedProof.projection.age,floorFloat32(stopped.held.suspendedAt-stopped.task.reference.worldBoundary.effectiveTime));
+  assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/restored its resources/);
+  await f.attachRecoveredResources(replacement);attached=true;
+  assert(f.authority.resumeNativeIntentProduction(hold));
+  assert.deepEqual(f.snapshot().workers.map(worker=>worker.nativeRouteAdmission),['pending-resources','native-task']);
+  await untilProduction(f,()=>f.records.filter(row=>row.kind==='task-start'&&row.committed).length===3);
+  const retried=f.records.filter(row=>row.kind==='task-start'&&row.committed).at(-1).resources;
+  assert.deepEqual([retried.actorId,retried.bodyId,retried.taskId],[prior[0].actorId,prior[0].bodyId,prior[0].taskId]);
+  assert.equal(f.snapshot().structures.find(row=>row.id===gate.id).gateOpen,1);
+  assert.equal(f.snapshot().ledger.entries[command.id],undefined);
+  assert.deepEqual(f.faults,[]);assert.deepEqual(host.inspect().errors,[]);
+  t.diagnostic(JSON.stringify({preparerFirst,at,world:source.worldBoundary.ticket,movingAge:movingProof.relativeTime,body:stoppedProof.bodyReference.bodyId}));
+ }finally{
+  releaseReady();
   try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
  }
 });
