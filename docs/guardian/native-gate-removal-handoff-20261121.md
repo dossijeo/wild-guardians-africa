@@ -262,7 +262,18 @@ mundo nuevo, acredita las dos poses en el mundo que ya retiró el portón.
 Los dos casos conservan el picking de ambos actores y readmiten sus tareas
 con los mismos cuerpos. El recibo rechaza omitir un cuerpo, cambiar su
 identidad, omitir el motor antes de GO o recuperar el motor después de GO.
-Queda por reproducir este Stop25 compartido con pérdida real en NVIDIA.
+
+Desde «Continuar» en NVIDIA Turing, el arnés conservó la pausa del guardado
+a 10,05 s hasta readmitir las dos tareas. Con READY retenido, el sustituto
+sometió el mundo del ticket 6 con los cuerpos 1 y 2 y un motor al 8,33 %.
+Tras GO, Draw todavía mostraba ese mundo al destruir el dispositivo. El
+sustituto acreditó el ticket 8, los dos cuerpos y la ausencia del portón
+`1000000`. El reembolso fue cero antes de GO y 10 después. En los dos
+recorridos el primer envío conservó las poses, ambos trabajadores se
+pudieron seleccionar entre los fences y fueron readmitidos sobre sus
+cuerpos originales. El sustituto drenó al volver al menú. Queda abierta la
+pérdida de Draw con dos Stop25 separados tras abrir del todo el portón.
+[Recibo de los dos cortes en NVIDIA](performance/native-task25-shared-gate-recovery-20261202.json).
 [Control de WASM](../../tests/native-gate-removal-native.test.js) ·
 [Control integrado](../../tests/native-terminal-worker-task-recovery.test.js).
 
