@@ -2578,6 +2578,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   primer Strike27, respectivamente. `QA_MIXED_UNHELD_STRIKE=1` permite
   retirar esa espera artificial de Strike27 sin suprimir el fence real.
   El comparador separa ambas esperas y no mezcla las dos configuraciones.
+  `QA_MIXED_FIRST_STRIKE=1` permite repetir el tramo desde el mismo guardado
+  hasta el primer Strike27 y verificar el drenaje de ese envío. No sustituye
+  el recorrido completo hasta la retirada.
   Ninguno de estos pares compara partida continua con recarga.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 

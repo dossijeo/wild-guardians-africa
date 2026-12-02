@@ -21,6 +21,8 @@ const movingGatePause=process.env.QA_GATE_MOVING_PAUSE==='1';
 const movingGateSpeed=process.env.QA_GATE_MOVING_SPEED==='1';
 const mixedOpening=process.env.QA_MIXED_OPENING_PAUSE==='1';
 const mixedFinish=process.env.QA_MIXED_OPENING_FINISH;
+const mixedStrikeOnly=process.env.QA_MIXED_FIRST_STRIKE==='1';
+if(mixedStrikeOnly&&!mixedFinish)throw Error('QA_MIXED_FIRST_STRIKE requires QA_MIXED_OPENING_FINISH');
 const unheldStrike=process.env.QA_MIXED_UNHELD_STRIKE==='1';
 if(unheldStrike&&!mixedFinish)throw Error('QA_MIXED_UNHELD_STRIKE requires QA_MIXED_OPENING_FINISH');
 if(mixedFinish!==undefined&&(!mixedOpening||!['pause','control'].includes(mixedFinish)))
@@ -336,7 +338,7 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
    const rows=nativeRouteFrame.bindings.filter(row=>row.nativeAnimalCrop);
     for(const {nativeAnimalCrop:ref,executionEpoch} of rows){
     const key=ref.actorId+':'+ref.purpose+':'+ref.worldBoundary?.ticket;
-     if(!seenRaid.has(key)){seenRaid.add(key);auditSend('raid-draw',{ref,executionEpoch,elapsed:nativeRouteFrame.clockElapsed});}
+      if(!seenRaid.has(key)){seenRaid.add(key);auditSend('raid-draw',{ref,executionEpoch,elapsed:nativeRouteFrame.clockElapsed,sequence:nativeRouteFrame.sequence});}
     if(ref.purpose==='retreat')retreatActor=ref.actorId;
    }
    if(retreatActor!==null&&!rows.some(row=>row.nativeAnimalCrop.actorId===retreatActor)){
@@ -554,7 +556,29 @@ try{
   }
   const epoch=resumed.rows[2].nativeGate.worldBoundary.authorityEpoch;
   report.mixedOpening={motor:openingMotor,before,paused,held,resumed};
-  if(mixedFinish){
+  if(mixedStrikeOnly){
+   const strike=await inspectFirstStrike();
+   assert.equal(strike.draw.ref.purpose,'center');
+   assert.equal(`animal-${strike.draw.ref.actorId}`,beast);
+   assert.equal(strike.draw.ref.bodyId,before.rows[1].nativeAnimalCrop.bodyId);
+   assert.equal(strike.draw.ref.worldBoundary.authorityEpoch,epoch);
+   assert.ok(Number.isSafeInteger(strike.draw.sequence)&&strike.draw.sequence>=resumed.frame);
+   assert.equal(strike.timing.firstDraw,strike.timing.acquired);
+   const b=strike.draw.ref.worldBoundary;
+   const matches=n=>['version','authorityEpoch','nativeSession','ticket','effectiveTime'].every(k=>n.boundary?.[k]===b[k]);
+   const fence=await wait('first mixed Strike27 fence marks',()=>{
+    const rows=notes.filter(n=>n.kind==='strike-fence'&&matches(n));
+    return ['opportunity-request','opportunity-ready','quiescence-ack'].every(stage=>rows.some(n=>n.stage===stage))?rows:null;
+   },{ms:5000});
+   const injected=notes.filter(n=>matches(n)&&['mutation-drained-held','mutation-ack'].includes(n.kind));
+   if(unheldStrike)assert.equal(injected.length,0,'Strike27 unexpectedly used the QA delay');
+   else{
+    const [hold,ack]=injected;
+    assert.ok(injected.length===2&&hold.kind==='mutation-drained-held'&&ack.kind==='mutation-ack'&&
+     hold.holdId===ack.holdId&&ack.at-hold.at>=450,'Missing Strike27 QA delay witness');
+   }
+   report.mixedFirstStrike={policy:mixedFinish,strikeFenceDelayMs:unheldStrike?0:500,...strike,fence,injected};
+  }else if(mixedFinish){
    const savedEvents=new Set(game.events.map(e=>e.id));
    const absence=await wait('restored raid ends and the same animal retires from Draw',async()=>{
     const s=await page.evaluate(()=>stagedAuditState());
@@ -592,7 +616,8 @@ try{
   }
   await page.evaluate(()=>stagedAuditDrain());
   const drained=await wait('mixed opening Draw drains',()=>notes.find(row=>row.kind==='draw-drained'&&row.gateEpochs.includes(epoch)&&
-   row.maxSequence>=(report.mixedFinish?.absence.sequence??resumed.frame)&&row.maxElapsed>=(report.mixedFinish?.absence.elapsed??resumed.elapsed)));
+   row.maxSequence>=(report.mixedFinish?.absence.sequence??report.mixedFirstStrike?.draw.sequence??resumed.frame)&&
+   row.maxElapsed>=(report.mixedFinish?.absence.elapsed??report.mixedFirstStrike?.timing.firstDraw??resumed.elapsed)));
   report.mixedOpening.drained=drained;
  }else if(gateMode){
   assert.equal(initial.gateOpening,gate.gateOpen);
