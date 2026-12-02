@@ -1,6 +1,7 @@
 import {copyNativeBarrierAdditionAttestation,nativeGateRemovalMatchesRoute,sameNativeBarrierAdditionReference} from '../world/native-barrier-addition.js';
 import {attachNativeSourcePresentation} from './native-source-presentation.js';
 import {stoppedCarryPublicationMatches,stoppedTaskRemovalPublicationMatches} from '../world/native-task25-home-recovery.js';
+import {recoveredStoppedGates} from '../world/native-stop24-task-recovery.js';
 import {terrainStopWireProtocol} from '../simulation/terrain-stop-reservation.js';
 import {copyNativeFarmArrivalHeldExecution,nativeFarmArrivalContinuesHeld,nativeFarmArrivalSourcePose} from '../world/native-farm-arrival-route.js';
 import {nativeIdleStrollLiveState,nativeIdleStrollSavedState} from '../world/native-idle-stroll-state.js';
@@ -394,7 +395,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
         version:1,nativeRoute:proof.bodyReference.nativeRoute,executionScope:'canonical-native',nativeCrossingAdmitted:false,
         motionFlags:proof.carry?0:support.presentation.motionFlags,gates:[]}};
       return prepareWorkerRoute(actorId,routeSupport,{...options,getPickTime:()=>options.getProjection(ref.selector,ref.epoch).at},
-        {resources:validated,current,stopped:{support,foot,gateCount:proof.proof.reference.gates.length,
+        {resources:validated,current,stopped:{support,foot,gateCount:recoveredStoppedGates(proof).length,
           getProjection:()=>options.getProjection(ref.selector,ref.epoch)},
         binding:{[farm?'nativeHeldFarmArrival':stroll?'nativeHeldIdleStroll':'nativeHeldTaskRoute']:held,nativeStopped:ref.selector,suspended:proof.bodyReference}});
     }

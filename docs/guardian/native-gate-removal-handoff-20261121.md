@@ -214,6 +214,22 @@ sin reembolso. El sustituto drenó. Game y WASM también pasaron los cortes
 antes de READY y con la retirada ya en cola.
 [Recibo y límites](performance/native-task25-gate-removal-recovery-20261202.json).
 
+Después de GO, el corte conserva el mundo con el portón retirado y el
+reembolso ya abonado. WASM verifica que la nueva solicitud de Task14 aún
+posee el cuerpo, la pose y las fases de Stop25. El sustituto presenta esa
+pose en el mundo nuevo con los motores supervivientes. Su fence también
+acredita el ID del portón retirado y el Host mantiene su motor revocado
+en los dibujos posteriores. El control determinista cubre los dos
+órdenes de pérdida respecto a la liberación del FIFO.
+
+En NVIDIA, el Draw anterior seguía en el ticket 4 tras adquirir la
+retirada del portón `1000000` en el ticket 6. El sustituto presentó el
+cuerpo 1 en la pose de Stop25 con el motor `1000001`. Dos fences y el
+picking acreditaron el relevo. Task14 readquirió el mismo cuerpo y la
+partida registró un único reembolso de 10, una entrega de 14 y el
+drenaje del sustituto.
+[Recibo después de GO](performance/native-task25-gate-removal-post-go-20261202.json).
+
 ## Implementaciones consultadas
 
 - Detour registra la solicitud de retirada y actualiza los tiles afectados antes de liberar la identidad del obstáculo. Wild prepara la ausencia con el dueño existente y aplica el cambio a los proxies originales. [DetourTileCache v1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp).

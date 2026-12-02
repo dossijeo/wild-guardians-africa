@@ -103,12 +103,17 @@ export function copyStop12Resources(value){
 export const sameStop24Clock=(selector,ref)=>nativeFarmArrivalStopCodec.sameStoppedBody(selector?.selector??selector,ref?.selector??ref);
 export const sameStop12Clock=(selector,ref)=>nativeIdleStrollStopCodec.sameStoppedBody(selector?.selector??selector,ref?.selector??ref);
 
+export function recoveredStoppedGates(proof){
+ const removed=proof.removal?.reference.removal.entityId;
+ return proof.proof.reference.gates.filter(gate=>'structure-'+gate.gateId!==removed);
+}
+
 export function recoveredStoppedGateSamplesMatch(samples,proof){
- const gates=proof.proof.reference.gates,rows=proof.proof.projection.gateEffects.rows;
+ const gates=recoveredStoppedGates(proof),rows=proof.proof.projection.gateEffects.rows;
  return Array.isArray(samples)&&samples.length===gates.length&&gates.every((gate,i)=>
    nativeStoppedGateClockMatches(samples[i],gate,proof.proof.preparedReference)&&
-   sameNativeWorldBoundary(samples[i].worldBoundary,proof.reference.worldBoundary)&&
-   samples[i].opening===Math.fround(rows[3*i+2]));
+   sameNativeWorldBoundary(samples[i].worldBoundary,proof.proof.reference.worldBoundary)&&
+   samples[i].opening===Math.fround(rows[3*proof.proof.reference.gates.indexOf(gate)+2]));
 }
 
 export const stop12ProjectionMatches=(row,proof)=>stoppedRecoveryProjectionMatches(row,proof,proof.stroll.reference.worldBoundary.effectiveTime);
@@ -118,6 +123,6 @@ export function stop24ProjectionMatches(row,proof){
 export function stoppedRecoveryProjectionMatches(row,proof,startedAt){
  const p=proof.proof.projection.routeEffects.rows.slice(8,26),value=row?.projection;
  if(!value||!sameNativeSuspendedBodyReference(row.bodyReference,proof.bodyReference)||
-    value.age!==floorFloat32(proof.reference.worldBoundary.effectiveTime-startedAt))return false;
+    value.age!==floorFloat32(proof.proof.reference.worldBoundary.effectiveTime-startedAt))return false;
  return Object.entries(NATIVE_STOP_POSE_FIELDS).every(([field,index])=>value[field]===Math.fround(p[index]));
 }

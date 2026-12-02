@@ -1171,16 +1171,48 @@ async function recoverTask25DuringGateRemoval(f,{cut,acquired,gateId,ordering,po
  const stop=f.records.find(row=>row.kind==='task-route-stop'&&row.committed);
  const proposal=f.records.find(row=>row.kind==='barrier-addition');
  assert(stop&&proposal?.packet&&!proposal.committed);
- const abandoned=assert.rejects(proposal.packet.presented);
- const hold=await loseDrawBeforeGateRemoval(f,command,preparing,ordering);
- await abandoned;
- assert.equal(proposal.committed,false);
- const snapshot=f.snapshot();
- for(const key of ['workers','structures','ledger','crates'])assert.deepEqual(snapshot[key],stopped[key]);
- assert.deepEqual(snapshot.structures.filter(row=>row.gate).map(row=>row.id),cut.structures.filter(row=>row.gate).map(row=>row.id));
- assert.equal(snapshot.ledger.entries[command.id],undefined);
- assert.equal(snapshot.events.some(row=>row.type==='WallRemoved'&&row.targetId===command.targetId),false);
- if(!waitingForReady)await f.authority.finishNativeStructureCommand(command);
+ const afterGo=ordering.startsWith('Draw loss after GO');
+ let hold,snapshot,committedWorld,pendingSequence;
+ if(afterGo){
+  const removed=await f.structureCommand(command);
+  assert.equal(removed.value,true,removed.rejection);
+  const committed=JSON.parse(removed.snapshot),draw=f.host.inspect().nativeRouteFrame;
+  assert.equal(committed.structures.some(row=>row.id===command.targetId),false);
+  assert.deepEqual(committed.ledger.entries[command.id],{n:'10',d:'1'});
+  assert.equal(removed.events.filter(row=>row.type==='WallRemoved'&&row.targetId===command.targetId).length,1);
+  committedWorld=removed.nativeWorldResources?.find(row=>row.nativeBarrierAdditionBinding)?.worldBoundary;
+  pendingSequence=removed.sequence;
+  assert(committedWorld&&committedWorld.ticket>oldFrame.worldBoundary.ticket);
+  await flush();await f.host.idle();
+  assert.deepEqual(f.faults,[]);
+  assert.equal(draw.sequence,oldFrame.sequence);
+  assert.deepEqual(draw.worldBoundary,oldFrame.worldBoundary);
+  assert.equal(committed.workers[0].nativeRouteAdmission,'pending-resources');
+  const producerReleased=ordering==='Draw loss after GO and FIFO release before first submit';
+  if(producerReleased)await f.authority.finishNativeStructureCommand(command);
+  const abandoned=assert.rejects(proposal.packet.presented);
+  const losing=f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+  losing.catch(()=>{});
+  await assert.rejects(f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:31}),/no matching hold/);
+  f.gpu.device.destroy();f.retireResourceEndpoint();
+  await abandoned;
+  hold=await losing;
+  if(!producerReleased)await f.authority.finishNativeStructureCommand(command);
+  assert(hold);
+  snapshot=f.snapshot();
+  for(const key of ['workers','structures','ledger','crates'])assert.deepEqual(snapshot[key],committed[key]);
+ }else{
+  const abandoned=assert.rejects(proposal.packet.presented);
+  hold=await loseDrawBeforeGateRemoval(f,command,preparing,ordering);
+  await abandoned;
+  assert.equal(proposal.committed,false);
+  snapshot=f.snapshot();
+  for(const key of ['workers','structures','ledger','crates'])assert.deepEqual(snapshot[key],stopped[key]);
+  assert.deepEqual(snapshot.structures.filter(row=>row.gate).map(row=>row.id),cut.structures.filter(row=>row.gate).map(row=>row.id));
+  assert.equal(snapshot.ledger.entries[command.id],undefined);
+  assert.equal(snapshot.events.some(row=>row.type==='WallRemoved'&&row.targetId===command.targetId),false);
+  if(!waitingForReady)await f.authority.finishNativeStructureCommand(command);
+ }
  assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the retained Stop25 task/);
  const route=await f.authority.terminalWorkerRoute();
  assert.deepEqual(route,{kind:25,actorId:acquired.reference.actorId});
@@ -1196,6 +1228,13 @@ async function recoverTask25DuringGateRemoval(f,{cut,acquired,gateId,ordering,po
   assert.equal(proof.cancellation.phase,25);
   assert.equal(proof.cancellation.taskId,acquired.reference.taskId);
   assert.equal(proof.held.bodyId,acquired.reference.bodyId);
+  if(afterGo){
+   assert.equal(proof.removal.reference.removal.entityId,command.targetId);
+   assert.deepEqual(ref.worldBoundary,committedWorld);
+   assert.deepEqual(ref.selector.stop.worldBoundary,oldFrame.worldBoundary);
+   const forged=structuredClone(resources);forged[profile.bindingField].request.requestHandle.generation=proof.held.resumeHandle.generation;
+   assert.throws(()=>profile.copyResources(forged),/Invalid committed Stop25 gate removal and Task request/);
+  }
   const wrong=structuredClone(resources);wrong[profile.bindingField].cancellation.taskId++;
   assert.throws(()=>profile.copyResources(wrong),/Invalid Stop25 gate removal recovery source/);
   const {client,host}=replacement;
@@ -1210,30 +1249,41 @@ async function recoverTask25DuringGateRemoval(f,{cut,acquired,gateId,ordering,po
    const gateBuffer=client.device.createBuffer({size:4,usage:72});
    client.device.queue.writeBuffer(gateBuffer,0,new Float32Array(1));
    client.registerClockBinding(gateBuffer,{nativeStopped,epoch,stopField,byteOffset:0,semantic:'stop-value'});
-   return client.device.createBindGroup({entries:[{binding:0,resource:{buffer:gateBuffer}}]});
+   return {id:nativeStopped.gateId,group:client.device.createBindGroup({entries:[{binding:0,resource:{buffer:gateBuffer}}]})};
   });
-  const at=cut.elapsed;
-  const frame=groups=>replacement.frame(0,{nativeWorldBoundary:ref.worldBoundary,clock:{
+  const surviving=motorGroups.filter(row=>!afterGo||'structure-'+row.id!==command.targetId).map(row=>row.group);
+  const at=snapshot.elapsed;
+  const frame=(groups,worldBoundary=ref.worldBoundary)=>replacement.frame(0,{nativeWorldBoundary:worldBoundary,clock:{
    ...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
-  await assert.rejects(frame([stoppedGroup,...motorGroups.slice(1)]),/Replacement requires its bound worker clock/);
-  const drawing=frame([stoppedGroup,...motorGroups]);drawing.catch(()=>{});
+  if(surviving.length)await assert.rejects(frame([stoppedGroup,...surviving.slice(1)]),/Replacement requires its bound worker clock/);
+  if(afterGo){
+   await assert.rejects(frame([stoppedGroup,...surviving],oldFrame.worldBoundary));
+   if(motorGroups.length>surviving.length)await assert.rejects(frame([stoppedGroup,...motorGroups.map(row=>row.group)]),/Replacement requires its bound worker clock/);
+  }
+  const drawing=frame([stoppedGroup,...surviving]);drawing.catch(()=>{});
   await flush();await host.idle();
   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
   host.present();await drawing;
   const witness=await f.authority.checkHeldDraw(30,hold,route);
   assert.deepEqual(witness.projection,old.projection);
+  if(afterGo){
+   assert.deepEqual(witness.worldBoundary,committedWorld);
+   assert.equal(witness.removedGateId,Number(command.targetId.slice(10)));
+   if(motorGroups.length>surviving.length)await assert.rejects(frame([stoppedGroup,...motorGroups.map(row=>row.group)]),
+    {code:'remote-frame-native-route-obsolete'});
+  }
   const picking=captureNativeRoutePickFrame(host.inspect()).getStoppedBody(ref.selector,ref.epoch);
   assert.equal(picking.x,Math.fround(snapshot.workers[0].x));
   assert.equal(picking.z,Math.fround(snapshot.workers[0].z));
   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/restored its resources/);
   await f.attachRecoveredResources(replacement);onAttach();
   assert(f.authority.resumeNativeIntentProduction(hold));
-   const replanningResult=f.command({kind:'snapshot'}),replanning=JSON.parse(replanningResult.snapshot);
+  const replanningResult=f.command({kind:'snapshot'}),replanning=JSON.parse(replanningResult.snapshot);
   assert.equal(replanning.workers[0].nativeRouteAdmission,'pending-resources');
   assert.equal(replanning.workers[0].taskId,snapshot.workers[0].taskId);
   await untilProduction(f,()=>f.records.filter(row=>row.kind==='task-start'&&row.committed).length===2);
   const readmitted=f.records.findLast(row=>row.kind==='task-start'&&row.committed);
-   assert(readmitted.minSequence>=replanningResult.sequence,'Task14 preparation must await its pending publication');
+  assert(readmitted.minSequence>=(afterGo?pendingSequence:replanningResult.sequence),'Task14 preparation must await its pending publication');
   assert.equal(readmitted.resources.bodyId,ref.bodyId);
   assert.equal(readmitted.resources.taskId,proof.cancellation.taskId);
   let delivered;
@@ -1245,12 +1295,13 @@ async function recoverTask25DuringGateRemoval(f,{cut,acquired,gateId,ordering,po
   const [delivery]=delivered.events.filter(row=>row.type==='CrateDelivered');
   assert.equal(delivered.events.filter(row=>row.type==='CrateDelivered').length,1);
   assert.deepEqual(delivered.ledger.entries['deliver:'+delivery.targetId],{n:'14',d:'1'});
-  assert.equal(delivered.ledger.entries[command.id],undefined);
+  assert.deepEqual(delivered.ledger.entries[command.id],afterGo?{n:'10',d:'1'}:undefined);
   assert.deepEqual(f.faults,[]);
  }catch(error){replacement.client.dispose();await replacement.host.dispose();throw error;}
 }
 
-const gatedRecoveryCuts=[{kind:14},{kind:14,withIdlePeer:true},...pendingRemovalLoss.map(removalLoss=>({kind:14,removalLoss})),
+const stoppedTaskRemovalCuts=[...pendingRemovalLoss,'Draw loss after GO before first submit','Draw loss after GO and FIFO release before first submit'];
+const gatedRecoveryCuts=[{kind:14},{kind:14,withIdlePeer:true},...stoppedTaskRemovalCuts.map(removalLoss=>({kind:14,removalLoss})),
  {kind:16},{kind:16,movingGate:true},{kind:16,movingGate:true,withIdlePeer:true},{kind:22}];
 const gatedRecoveryNames={14:'Task14',16:'Carry16',22:'Idle22'};
 for(const {kind,movingGate,withIdlePeer,removalLoss} of gatedRecoveryCuts)test(`terminal Draw recovery keeps both gate motors on the acquired ${gatedRecoveryNames[kind]} corridor${movingGate?' while the first gate opens':''}${withIdlePeer?' with an Idle21 peer':''}${removalLoss?' after Stop25 during gate removal: '+removalLoss:''}`,{timeout:45000},async t=>{

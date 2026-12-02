@@ -433,10 +433,11 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
   const motion=createNativeGateGpuClock(presentation,{stopTemplate:template,getStoppedProjection}),part=entry.wall.prepareNativeGate({presentation,motion,signal,getPickTime:()=>presentation.startTime});
   try{return part.chunkParticipant();}catch(error){part.cancel();throw error;}
  }
- function recoveredStoppedGateOwners(template,{proof,settledGates=[]},{getStoppedProjection}){
+ function recoveredStoppedGateOwners(template,{proof,settledGates=[],removal},{getStoppedProjection}){
   const gates=proof.reference.gates,prepared=proof.preparedReference;
-  const rows=proof.projection.gateEffects.rows,ready=nativeGatePreparationReadiness(template);
-  const sources=template.gates.map(motor=>{
+  const surviving=template.gates.filter(motor=>motor.entityId!==removal?.reference.removal.entityId);
+  const rows=proof.projection.gateEffects.rows,ready=nativeGatePreparationReadiness({...template,gates:surviving});
+  const sources=surviving.map(motor=>{
    const index=gates.findIndex(gate=>gate.gateId===motor.gateId);
    const opening=index<0?settledGates.find(gate=>gate.gateId===motor.gateId).opening:rows[index*3+2];
    return {motor,index,opening};

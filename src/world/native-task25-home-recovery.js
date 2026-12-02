@@ -10,6 +10,8 @@ import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-bo
 import {nativeTaskRouteStopCodec as codec} from './native-worker-route-stop-codec.js';
 import {copySettledStopGates,stoppedGateSourcesMatch,stoppedRecoveryProjectionMatches} from './native-stop24-task-recovery.js';
 import {copyNativeTaskCancellationSource,nativeTaskCancellationMatchesHeldRoute} from './native-initial-idle-body.js';
+import {copyNativeBarrierAdditionAttestation} from './native-barrier-addition.js';
+import {copyNativeTaskRequestReference} from './native-task-request-reference.js';
 
 const removalKind='native-task25-gate-removal-recovery';
 
@@ -17,7 +19,8 @@ export function copyTask25RemovalSource(input){
  const proof=codec.copyAttestation(input?.proof),task=copyNativeTaskStartAttestation(input?.task);
  const cancellation=copyNativeTaskCancellationSource(input?.cancellation);
  const r=proof.reference,worldBoundary=r.worldBoundary,source=task.reference,[owner]=r.routes,{profile,revokedSequence}=input;
- if(input.kind!==removalKind||input.version!==1||input.carry!==undefined||input.request!==undefined||
+ if(input.kind!==removalKind||input.version!==1||input.carry!==undefined||
+    (input.removal===undefined)!==(input.request===undefined)||
     r.carryFlight||!proof.projection||r.routes.length!==1||owner.state!==4||owner.bodyId!==source.bodyId||
     !sameNativeRouteReference(r.sourceRoute,{actorId:source.actorId,assignmentSequence:task.assignmentSequence,routeHandle:source.expectedRouteHandle})||
     !Number.isSafeInteger(profile)||profile<0||!Number.isSafeInteger(revokedSequence)||revokedSequence<=task.assignmentSequence||
@@ -34,10 +37,22 @@ export function copyTask25RemovalSource(input){
  const selector=codec.copyStoppedBody({kind:codec.stoppedBodyKind,version:1,actorId:source.actorId,stop:r});
  const bodyReference=copyNativeSuspendedBodyReference({kind:'native-suspended-body',version:1,nativeRoute:owner.nativeRoute,
    worldBoundary,bodyId:owner.bodyId,resumeGeneration:owner.resumeGeneration,suspendedAt:worldBoundary.effectiveTime});
- const reference=Object.freeze({actorId:source.actorId,bodyId:owner.bodyId,worldBoundary,selector,epoch:task.preparedReference.worldBoundary.effectiveTime});
+ const removal=input.removal===undefined?null:copyNativeBarrierAdditionAttestation(input.removal);
+ const request=removal&&copyNativeTaskRequestReference(input.request),current=removal?.reference.worldBoundary??worldBoundary;
+ if(removal){
+   const gate=removal.reference.removal,h=request.requestHandle;
+   if(!gate||!task.gateIds.includes(Number(gate.entityId.slice(10)))||current.authorityEpoch!==worldBoundary.authorityEpoch||
+      current.nativeSession!==worldBoundary.nativeSession||current.ticket<=worldBoundary.ticket||current.effectiveTime<worldBoundary.effectiveTime||
+      request.actorId!==source.actorId||request.taskId!==source.taskId||request.targetId!==source.targetId||
+      request.requestedAt!==current.effectiveTime||request.requestSequence<=revokedSequence||
+      h.authorityEpoch!==held.resumeHandle.authorityEpoch||h.session!==held.resumeHandle.session||
+      h.slot!==held.resumeHandle.slot||h.generation<=held.resumeHandle.generation)
+     throw Error('Invalid committed Stop25 gate removal and Task request');
+ }
+ const reference=Object.freeze({actorId:source.actorId,bodyId:owner.bodyId,worldBoundary:current,selector,epoch:task.preparedReference.worldBoundary.effectiveTime});
  const settledGates=copySettledStopGates(input.settledGates,proof,task);
  return Object.freeze({kind:removalKind,version:1,proof,task,cancellation,profile,revokedSequence,reference,bodyReference,held,
-   ...(settledGates.length?{settledGates}:{})});
+   ...(settledGates.length?{settledGates}:{}),...(removal?{removal,request}:{})});
 }
 
 export function stoppedTaskRemovalPublicationMatches(state,binding){
@@ -45,9 +60,13 @@ export function stoppedTaskRemovalPublicationMatches(state,binding){
  if(binding?.kind!==removalKind||!state||state.raid||!Array.isArray(state.workers))return false;
  const worker=state.workers.find(row=>row.id==='worker-'+reference.actorId);
  const task=state.tasks.find(row=>row.id==='task-'+cancellation.taskId),pose=held.pose;
- return worker?.status==='walking'&&worker.nativeRouteAdmission==='native-task'&&task?.workerId===worker.id&&worker.taskId===task.id&&
+ const removed=binding.removal?.reference.removal.entityId;
+ const phase=removed?worker?.status==='waiting-task'&&worker.nativeRouteAdmission==='pending-resources'&&worker.path===null&&
+   !state.structures.some(row=>row.id===removed):worker?.status==='walking'&&worker.nativeRouteAdmission==='native-task'&&
+   Array.isArray(worker.path)&&worker.path.length===0;
+ return phase&&task?.workerId===worker.id&&worker.taskId===task.id&&
    task.targetId?.endsWith('-'+cancellation.targetId)&&!worker.crateId&&!worker.incapacitated&&!worker.recovery&&!worker.raidReturn&&
-   !worker.recoveryExitRemaining&&!worker.fallRemaining&&Array.isArray(worker.path)&&worker.path.length===0&&
+   !worker.recoveryExitRemaining&&!worker.fallRemaining&&
    worker.running===false&&worker.gateWaiting===false&&worker.heading===pose.yaw&&
    ['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(field=>worker[field]===pose[field]);
 }

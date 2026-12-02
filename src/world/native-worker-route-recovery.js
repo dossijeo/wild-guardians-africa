@@ -731,6 +731,11 @@ export function matchesRecoveredCropWaveFinishedBodies(rows,expected){
    Object.keys(row).every(key=>rows[i]?.[key]===row[key]));
 }
 
+export function recoveredGateRemovalReference(source,members=source?.members){
+ const stop=members?.length===1&&members[0].kind===25?members[0].proof:null;
+ return source?.retainedGateRemoval?.binding.reference??stop?.removal?.reference;
+}
+
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){

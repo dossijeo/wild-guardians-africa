@@ -71,5 +71,6 @@
       "task25-removal-device-loss.mjs": "e0acb1a0c918319b7d3d95f6d1d2745d867ab86a680a5f8663bec99449b390b7"
     }
   },
-  "open": ["Physical loss before READY and after FIFO admission", "Loss after gate removal GO while the stopped Task has not been readmitted", "Multiple stopped worker tasks"]
+  "followUp": "native-task25-gate-removal-post-go-20261202.json",
+  "open": ["Physical loss before READY and after FIFO admission", "Multiple stopped worker tasks"]
 }

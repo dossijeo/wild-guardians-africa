@@ -1,7 +1,7 @@
-import {recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
+import {recoveredStoppedGates,recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
 import {carryStopSubmission,nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
 import {centerRuinAnimalOwners,centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
-import {copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
+import {copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
 import {matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
 import {samePendingWorkerRecovery} from '../world/native-pending-worker-recovery.js';
 import {recoveredGateOpeningUniforms,recoveredGuardianPoseUniforms,submittedGateOpening,submittedGuardianPose,submittedRecoveryPose} from './remote-recovery-pose.js';
@@ -1085,7 +1085,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             recoveryGateMatches(b,id,ref.worldBoundary)&&b.elapsed===row.elapsed));
           if(!gates.every(Boolean))return null;
           const samples=gates.map(gate=>({nativeGate:gate.nativeGate,gateElapsed:gate.elapsed}));
-          const stoppedGates=profile.stopProjectionMatches?proof.proof.reference.gates.map(gate=>
+          const stoppedGates=profile.stopProjectionMatches?recoveredStoppedGates(proof).map(gate=>
             nativeRouteFrame.bindings.find(binding=>nativeStoppedGateClockMatches(binding,gate,proof.proof.preparedReference))):[];
           if(stoppedGates.length&&!recoveredStoppedGateSamplesMatch(stoppedGates,proof))return null;
           return {assignmentSequence,kind:profile.kind,[profile.clockField]:row[profile.clockField],relativeTime:row.relativeTime,
@@ -1617,7 +1617,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              profile.sameReference(b.nativeStopped,ref)))))return true;
         const predecessor=proof.stroll??proof.farm??proof.task??proof.carry;
         if(stopped&&predecessor){
-          const stoppedGates=proof.proof.reference.gates;
+          const stoppedGates=recoveredStoppedGates(proof);
           if(stoppedGates.some(gate=>!preparedBindings.some(binding=>nativeStoppedGateClockMatches(binding,gate,proof.proof.preparedReference)))||
              preparedBindings.some(binding=>predecessor.gateIds.includes(binding.nativeGate?.gateId)))return true;
         }
@@ -2962,7 +2962,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 q.holdId!==intentControl.recoveryHold||!nativeConsumerToken||q.consumerToken!==nativeConsumerToken||
                 !worldBoundaryRequired||!message.clock)throw Error('Invalid recovered worker route attachment');
              const grouped=q.version===2,source=recoverySource??copyNativeRecoveryGroup(q,nativeWorldBoundary);
-             const removal=source.retainedGateRemoval?.binding.reference;
+             const removal=recoveredGateRemovalReference(source);
              if(removal&&removal.sourceControlSequence>message.sequence)throw Error('Gate removal is newer than the control baseline');
              const removedGateId=removal&&Number(removal.removal.entityId.slice('structure-'.length));
              const ruinRefuge=source.ruin?.prepared.refuge??source.pendingRuin?.refuge,refuge=source.refuge??ruinRefuge;

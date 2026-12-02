@@ -1646,22 +1646,27 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(kind===12||kind===24||kind===25){
         const heldFarm=kind===24&&proof.held,heldTask=kind===25&&proof.cancellation,at=clock?.committedThrough;
         if(heldFarm||heldTask){
-          const current=()=>!closed&&clock?.committedThrough===at&&clock.intentSequence===sequence&&
-            !actors.has(ref.actorId)&&!active.has(ref.actorId);
+          const pending=heldTask&&proof.request,actor=actors.get(ref.actorId);
+          const current=()=>!closed&&clock?.committedThrough===at&&clock.intentSequence===sequence&&!active.has(ref.actorId)&&
+            (pending?actors.get(ref.actorId)===actor&&actor?.state===6&&actor.latestSequence===pending.requestSequence&&
+              !actor.current&&!actor.revoked&&!actor.proof&&!actor.stoppedProjection&&
+              JSON.stringify(actor.pendingTaskRequest)===JSON.stringify(pending):!actors.has(ref.actorId));
           if((heldFarm?(!sharedCut||!ordinaryWorkers||actors.size!==cohortSize||active.size!==movingCount||
                !nativeRecoveryCovers(boundary,ref.worldBoundary)||at!==heldFarm.executedThrough):
-              (sharedCut||actors.size!==0||active.size!==0||!sameNativeWorldBoundary(boundary,ref.worldBoundary)||at<proof.held.suspendedAt))||
+              (sharedCut||actors.size!==Number(!!pending)||active.size!==0||!sameNativeWorldBoundary(boundary,ref.worldBoundary)||
+                at<ref.worldBoundary.effectiveTime||pending&&pending.requestSequence>sequence))||
              boundary.authorityEpoch!==authorityEpoch||clock?.nativeSession!==boundary.nativeSession||
              proof.revokedSequence>sequence||!current())
             throw Error('Recovered worker stop differs from its held allocation');
           return ()=>{
             if(!current())throw Error('Recovered worker stop changed before materialization');
             const actor=actorContext(ref.actorId),{projection,...stop}=proof.proof,source=stop.reference.sourceRoute;
-            actor.state=4;actor.latestSequence=proof.revokedSequence;
+            if(!pending){actor.state=4;actor.latestSequence=proof.revokedSequence;}
             if(heldTask){actor.taskId=heldTask.taskId;actor.targetId=heldTask.targetId;}
             actor.revoked={actorId:ref.actorId,handle:source.routeHandle,assignmentSequence:source.assignmentSequence,
-              startTime:(proof.farm??proof.task).reference.worldBoundary.effectiveTime,safeUntil:ref.worldBoundary.effectiveTime,lastDrawTime:null,
+              startTime:(proof.farm??proof.task).reference.worldBoundary.effectiveTime,safeUntil:stop.reference.worldBoundary.effectiveTime,lastDrawTime:null,
               actor,revokedState:4,revokedSequence:proof.revokedSequence,stopProof:stop,
+              ...(pending?{stoppedTaskRequest:actor.pendingTaskRequest}:{}),
               ...(heldTask?{issuedStart:proof.task,taskStopBodyId:ref.bodyId}:{issuedFarmArrival:proof.farm,farmArrivalAdmitted:true})};
             actor.proof=proof.bodyReference;
             actor.stoppedProjection=stoppedProjection(stop,projection.routeEffects.rows.slice(8,26),projection.gateEffects.rows);
