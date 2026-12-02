@@ -212,6 +212,8 @@ Con el primer READY aún retenido, NVIDIA confirmó la pérdida de Draw a 10,60 
 
 Con una sola Task14 reservada sobre dos portones, perder Draw durante el primer READY conserva la marcha y ambos motores. NVIDIA lo verificó con el trabajador solo y con un compañero en Idle21. El sustituto conservó la misma ruta y el reposo del compañero cuando estaba presente. Ambas pasadas permitieron el picking, cancelaron la retirada sin abono, confirmaron una entrega de 14 monedas y drenaron. [Recibos y límites](performance/native-task25-before-stop-two-gates-20261203.json).
 
+Al solicitar la retirada del segundo portón antes de que abra, el reemplazo NVIDIA mantuvo las aperturas del 33,33 % y del 0 % entre fences. Los dos trabajadores conservaron el picking y la Task14 abrió el segundo portón después de reanudar, con una sola entrega de 14 monedas. La retirada se canceló sin abono y Draw drenó. [Recibo del portón cerrado](performance/native-task25-before-stop-two-gates-20261203.json).
+
 Action15 conserva el riego en marcha al perder Draw. NVIDIA confirmó la edad del clip, el picking antes de reanudar, un solo riego y el regreso a Idle con el mismo cuerpo. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-action15).
 
 La pérdida de Draw durante Task14 conserva el corredor de riego adquirido. NVIDIA confirmó el mismo cuerpo y reloj en el sustituto, el picking y un solo riego tras reanudar desde el menú de Sabana 714. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-task14).

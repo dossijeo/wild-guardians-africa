@@ -362,6 +362,14 @@ los cuerpos presentes. En la pasada con compañero, Idle21 conservó los
 por 14 monedas en cada pasada y Draw drenó al volver al menú.
 [Recibos y límites](performance/native-task25-before-stop-two-gates-20261203.json).
 
+La misma prueba solicitó retirar el segundo portón mientras seguía
+cerrado. El sustituto mantuvo ambas aperturas a 10,60 s. Conservó el
+primer portón al 33,33 % y el segundo al 0 % entre fences. La Task14
+continuó con sus reservas originales, el segundo portón abrió y Game
+confirmó una única entrega antes de volver al menú. La condición para
+recuperar el primer Stop25 pendiente es la identidad de la reserva
+vigente y de su programa de motor, cualquiera que sea su apertura.
+
 Detour encola la retirada con la referencia del obstáculo y vuelve a
 comprobar su generación al consumirla. Wild distingue igualmente la
 propuesta del cambio adquirido y comprueba la generación de la ruta viva.
