@@ -51,6 +51,13 @@ function project(r,drain){
   drain?.kind==='draw-drained'&&drain.gateEpochs.includes(epoch)&&drain.maxSequence>=absence.sequence&&
   drain.maxElapsed>=absence.elapsed,'Draw drain does not cover the original animal retirement');
  assert.deepEqual(draw.map(({ref})=>[ref.kind,ref.purpose]),[[26,'center'],[27,'center'],[26,'center'],[27,'center'],[26,'retreat']]);
+ if(raid.terminalGate){
+  const {submission,elapsed,opening}=raid.terminalGate,receipt=submission?.receipt;
+  assert.ok(submission?.kind==='gate-submitted'&&receipt?.worldBoundary.authorityEpoch===epoch&&
+   receipt.gateIds.includes(Number(flight.gate.id.split('-').at(-1)))&&receipt.sequence>=absence.sequence&&
+   receipt.elapsed>=absence.elapsed&&elapsed>=receipt.elapsed+.6-1e-9&&opening===0&&raid.gateOpening===0&&
+   drain.maxSequence>=receipt.sequence&&drain.maxElapsed>=elapsed,'Invalid confirmed terminal gate cut');
+ }
  const stages=draw.map(({ref,executionEpoch,elapsed,relativeTime})=>{
   assert.ok(ref.actorId===first.actorId&&ref.bodyId===first.bodyId&&ref.worldBoundary.authorityEpoch===epoch&&
    relativeTime===0&&Number.isFinite(executionEpoch)&&executionEpoch<=elapsed&&elapsed<=absence.elapsed,
@@ -63,10 +70,12 @@ function project(r,drain){
  });
  assert.equal(events.filter(e=>e.type==='AnimalLogicalHit').length,2);
  assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
- return {rawSha256:r.rawSha256,outcome:{hp:raid.hp,workers:raid.workers,crops:raid.crops,gateOpening:raid.gateOpening},events,stages,absence,drain};
+ return {rawSha256:r.rawSha256,outcome:{hp:raid.hp,workers:raid.workers,crops:raid.crops,gateOpening:raid.gateOpening},events,stages,absence,drain,
+  ...(raid.terminalGate?{terminalGate:raid.terminalGate}:{})};
 }
 
 const a=project(live,cut.drained),b=project(reload,boot.drained);
+assert.equal(!!a.terminalGate,!!b.terminalGate,'Different terminal observation policies');
 assert.notEqual(live.raid.draw[0].ref.worldBoundary.authorityEpoch,startup.clock.authorityEpoch,'Reload must use a new authority');
 assert.equal(reload.raid.draw[0].ref.worldBoundary.authorityEpoch,startup.clock.authorityEpoch);
 assert.equal(a.stages[0].executionEpoch,origin.executionEpoch);
@@ -77,6 +86,27 @@ const sameDrawStages=equal(a.stages.map(({executionEpoch,elapsed,...s})=>s),b.st
 const sameEventTimes=sameEvents&&equal(a.events,b.events);
 // The first live approach started before the checkpoint by design.
 const sameDrawTimes=sameDrawStages&&equal(a.stages.slice(1),b.stages.slice(1))&&a.absence.elapsed===b.absence.elapsed;
-console.log(JSON.stringify({scope:'Continuous authority vs restoration of its captured checkpoint; ordinary Hosted clock',revision:live.revision,
- fixtureSha256:cut.fixtureSha256,cutElapsed:cut.elapsed,verifiedSavedOrigins:true,sameOutcome,sameEvents,sameDrawStages,sameEventTimes,sameDrawTimes,live:a,reload:b},null,2));
+function approachRemainingAtCut(r){
+ const {ref,executionEpoch}=r.raid.draw[0];
+ // Draw keeps the prepared template even when acquisition retimes the route.
+ const duration=ref.endTime-ref.worldBoundary.effectiveTime;
+ const remaining=executionEpoch-cut.elapsed+duration;
+ assert.ok(Number.isFinite(remaining)&&remaining>0,'Comparison cut is outside the acquired approach');
+ return remaining;
+}
+const remainingApproach={live:approachRemainingAtCut(live),reload:approachRemainingAtCut(reload)};
+remainingApproach.reloadMinusLive=remainingApproach.reload-remainingApproach.live;
+const firstClockDifference=(rows,next,key,offset=0)=>{
+ const index=rows.findIndex((row,i)=>i>=offset&&row[key]!==next[i][key]);
+ return index<0?null:{index,live:rows[index][key],reload:next[index][key],reloadMinusLive:next[index][key]-rows[index][key]};
+};
+const firstTimingDifference={
+ acquisition:sameDrawStages?firstClockDifference(a.stages,b.stages,'executionEpoch',1):null,
+ submittedFrame:sameDrawStages?firstClockDifference(a.stages,b.stages,'elapsed',1):null,
+ event:sameEvents?firstClockDifference(a.events,b.events,'simulationTime'):null,
+};
+console.log(JSON.stringify({scope:'Continuous authority vs restoration of its captured checkpoint; ordinary Hosted pacing after capture',revision:live.revision,
+ liveStartupPacing:cut.startupPacing??'ordinary',terminalObservation:a.terminalGate?'confirmed gate closure':'animal absence observed; gate may still be closing',
+ fixtureSha256:cut.fixtureSha256,cutElapsed:cut.elapsed,verifiedSavedOrigins:true,sameOutcome,sameEvents,sameDrawStages,sameEventTimes,sameDrawTimes,
+ remainingApproach,firstTimingDifference,live:a,reload:b},null,2));
 if(!(sameOutcome&&sameEventTimes&&sameDrawTimes))process.exitCode=1;

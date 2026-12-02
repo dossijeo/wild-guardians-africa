@@ -2629,8 +2629,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   con reloj ordinario conserva dos impactos, 560 HP, cultivos y saldo, y
   devuelve al trabajador al refugio. Los cinco programas del facóquero se
   envían a edad cero sobre el mismo cuerpo; el envío 499 acredita su ausencia
-  antes del drenaje. Queda comparar la partida continua con la recarga del
-  corte exacto de esa misma partida en GPU física.
+  antes del drenaje. El [primer par continuo/recarga del mismo corte en NVIDIA](performance/native-desert-mixed-live-reload-20261202.json)
+  verifica los bytes, las poses guardadas y la duración restante de Route26
+  (37,1253 s en ambos). Conserva los impactos, los 560 HP, los cultivos, el
+  refugio, el libro mayor y el drenaje. Strike27 adquiere 750 ms antes tras
+  recargar; no hay paridad temporal. El control ya había enviado el cierre
+  tras la retirada; la recarga drenó antes de enviarlo. Las aperturas 0 y 1
+  no se observaron en un corte terminal equivalente. El siguiente contraste
+  exige cierre confirmado y drenaje en ambos casos (`QA_MIXED_TERMINAL_GATE=1`),
+  sin atribuirle la diferencia anterior de Strike27.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de

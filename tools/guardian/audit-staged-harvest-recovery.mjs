@@ -25,6 +25,8 @@ const ordinaryMixedBoot=process.env.QA_MIXED_ORDINARY_BOOT==='1';
 const ordinaryMixedRaid=process.env.QA_MIXED_ORDINARY_RAID==='1';
 const mixedLiveCut=process.env.QA_MIXED_LIVE_CUT;
 const pacedLiveCut=process.env.QA_MIXED_PACED_LIVE_CUT==='1';
+const mixedTerminalGate=process.env.QA_MIXED_TERMINAL_GATE==='1';
+if(mixedTerminalGate&&!mixedLiveCut&&!ordinaryMixedRaid)throw Error('QA_MIXED_TERMINAL_GATE requires a complete mixed raid');
 if(pacedLiveCut&&!mixedLiveCut)throw Error('QA_MIXED_PACED_LIVE_CUT requires QA_MIXED_LIVE_CUT');
 if(mixedLiveCut!==undefined&&(!mixedLiveCut||mode!=='gate'||ordinaryMixedBoot||mixedSettledBoot||mixedOpening||movingGatePause||movingGateSpeed))
  throw Error('QA_MIXED_LIVE_CUT requires a separate pre-raid gate control and a checkpoint output path');
@@ -520,8 +522,25 @@ try{
   await wait('first raid ends and the retreating animal leaves Draw',async()=>{
    const s=await page.evaluate(()=>stagedAuditState());if(s.runtime?.fault)throw Error(s.runtime.fault);
     return !s.hasRaid&&s.events?.some(e=>e.type==='RaidEnded'&&!before.has(e.id))&&findAbsence();
-    },{ms:300000,step:!cohort});
-  const final=await page.evaluate(()=>stagedAuditSnapshot());
+   },{ms:300000,step:!cohort});
+   let terminalGate;
+   if(cohort&&mixedTerminalGate){
+    const absence=findAbsence(),gateId=Number(gate.id.split('-').at(-1)),epoch=cohort.clock.authorityEpoch;
+    const submission=await wait('post-raid closing motor submits in Draw',()=>notes.find(n=>n.kind==='gate-submitted'&&
+     n.receipt.worldBoundary.authorityEpoch===epoch&&n.receipt.gateIds.includes(gateId)&&n.receipt.sequence>=absence.sequence&&
+     n.receipt.elapsed>=absence.elapsed),{ms:20000});
+    terminalGate=await wait('post-raid closing reaches the same confirmed endpoint',async()=>{
+     const s=await page.evaluate(()=>stagedAuditState());
+     if(s.runtime?.fault)throw Error(s.runtime.fault);
+     if(s.hasRaid)throw Error('Another raid began before the terminal gate cut');
+     if(s.runtime?.confirmedElapsed<submission.receipt.elapsed+.6-1e-9)return null;
+     const snapshot=await page.evaluate(()=>stagedAuditSnapshot());
+     if(snapshot.raid)throw Error('Another raid began before the terminal gate cut');
+     return snapshot.structures.find(row=>row.id===gate.id)?.gateOpen===0?
+      {submission,elapsed:snapshot.elapsed,opening:0}:null;
+    },{ms:20000});
+   }
+   const final=await page.evaluate(()=>stagedAuditSnapshot());
   const events=final.events.filter(e=>!before.has(e.id)&&['RaidSpawned','RaidEnded','AnimalLogicalHit','AnimalRetreating','CropHit','WorkerHit'].includes(e.type));
   const of=type=>events.filter(e=>e.type===type);
   const hits=of('AnimalLogicalHit');
@@ -536,7 +555,7 @@ try{
     if(cohort)assert.deepEqual(final.workers.map(w=>w.hits),game.workers.map(w=>w.hits));
    assert.deepEqual(final.ledger,game.ledger);
    const gateOpening=final.structures.find(s=>s.id===gate.id).gateOpen;
-    if(cohort)assert.ok(Number.isFinite(gateOpening)&&gateOpening>=0&&gateOpening<=1);else assert.equal(gateOpening,0);
+    if(cohort&&!terminalGate)assert.ok(Number.isFinite(gateOpening)&&gateOpening>=0&&gateOpening<=1);else assert.equal(gateOpening,0);
    const draw=notes.filter(n=>n.kind==='raid-draw'&&(actor===undefined||n.ref.actorId===actor)),absence=findAbsence();
    const retreat=draw.find(n=>n.ref.purpose==='retreat');assert.ok(retreat&&retreat.ref.actorId===absence.actorId);
     if(cohort){
@@ -544,7 +563,7 @@ try{
      assert.ok(draw.every(n=>n.ref.bodyId===cohort.animal.nativeAnimalCrop.bodyId&&n.ref.worldBoundary.authorityEpoch===cohort.clock.authorityEpoch&&
      Number.isFinite(n.executionEpoch)&&n.executionEpoch<=n.elapsed&&n.elapsed<=absence.elapsed&&n.relativeTime===0));
    }
-   return {events,hp,crops:crops(final),workers:workerIds(final),gateOpening,ledgerUnchanged:true,draw,absence};
+    return {events,hp,crops:crops(final),workers:workerIds(final),gateOpening,ledgerUnchanged:true,draw,absence,...(terminalGate?{terminalGate}:{})};
  }
  const bootPublications=new Set();
  const initial=gateMode?await wait('opening retained in game',async()=>{
@@ -582,7 +601,8 @@ try{
     report.raid=await finishGateRaid({live:{animal:{nativeAnimalCrop:animal.ref},clock:{authorityEpoch}}});
     await page.evaluate(()=>stagedAuditDrain());
     report.liveMixedCut.drained=await wait('live mixed raid Draw drains',()=>notes.find(n=>n.kind==='draw-drained'&&
-     n.gateEpochs.includes(authorityEpoch)&&n.maxSequence>=report.raid.absence.sequence&&n.maxElapsed>=report.raid.absence.elapsed));
+     n.gateEpochs.includes(authorityEpoch)&&n.maxSequence>=(report.raid.terminalGate?.submission.receipt.sequence??report.raid.absence.sequence)&&
+     n.maxElapsed>=(report.raid.terminalGate?.elapsed??report.raid.absence.elapsed)));
    }else if(ordinaryMixedBoot){
    const startup=await wait('ordinary Hosted startup draws both saved origins',()=>notes.find(n=>n.kind==='ordinary-mixed-startup'));
    assert.equal(startup.clock.committedThrough,game.elapsed);
@@ -594,7 +614,8 @@ try{
     if(ordinaryMixedRaid)report.raid=await finishGateRaid({restored:startup});
     await page.evaluate(()=>stagedAuditDrain());
     const drained=await wait('ordinary mixed startup Draw drains',()=>notes.find(n=>n.kind==='draw-drained'&&n.gateEpochs.includes(startup.clock.authorityEpoch)&&
-     n.maxSequence>=(report.raid?.absence.sequence??startup.frame)&&n.maxElapsed>=(report.raid?.absence.elapsed??startup.clock.committedThrough)));
+      n.maxSequence>=(report.raid?.terminalGate?.submission.receipt.sequence??report.raid?.absence.sequence??startup.frame)&&
+      n.maxElapsed>=(report.raid?.terminalGate?.elapsed??report.raid?.absence.elapsed??startup.clock.committedThrough)));
     report.ordinaryMixedBoot.drained=drained;
   }else if(mixedSettledBoot){
    const restored=await wait('restored Home18 and Route26 draw at the saved cut without advance',async()=>{

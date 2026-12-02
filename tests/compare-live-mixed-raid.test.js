@@ -11,14 +11,16 @@ const script=fileURLToPath(new URL('../tools/guardian/compare-live-mixed-raid.mj
 const workerPose={x:11,z:4,yaw:1,walkPhase:2,runPhase:3,carryPhase:0,runRemaining:7};
 const animalPose={x:13,z:8,yaw:2,phase:1,targetId:'structure-2'};
 const checkpoint=JSON.stringify({elapsed:10,workerNativeAuthorityCheckpoint:{raidFlight:{version:1,at:10,actorId:21,animalId:28,
- spawnSequence:6,homePath:[{x:8,z:4}],gate:{opening:1},workerPose,animalPose}}});
+ spawnSequence:6,homePath:[{x:8,z:4}],gate:{id:'structure-7',opening:1},workerPose,animalPose}}});
 const fixtureSha256=createHash('sha256').update(checkpoint).digest('hex');
 
 function capture(reload){
  const cut=10,epoch=reload?'reload/1':'live/1';
  const draw=[[26,'center'],[27,'center'],[26,'center'],[27,'center'],[26,'retreat']].map(([kind,purpose],i)=>{
   const at=i?cut+i:reload?cut:cut-.5;
-  return {ref:{kind,purpose,actorId:28,bodyId:reload?3:2,targetId:purpose==='center'?2:null,worldBoundary:{authorityEpoch:epoch}},
+  const prepared=at-.25,end=i?at+.5:11;
+  return {ref:{kind,purpose,actorId:28,bodyId:reload?3:2,targetId:purpose==='center'?2:null,
+   worldBoundary:{authorityEpoch:epoch,effectiveTime:prepared},endTime:end-.25},
    executionEpoch:at,elapsed:at,relativeTime:0};
  });
  const drained={kind:'draw-drained',gateEpochs:[epoch],maxSequence:500,maxElapsed:25};
@@ -42,6 +44,10 @@ for(const [name,change,field,error] of [
  ['rejects a changed worker phase',r=>{r.ordinaryMixedBoot.startup.home.nativeHome.sourceRequest.pose.runPhase++;},null,/Home18 origin differs from disk/],
  ['rejects changed checkpoint bytes',()=>{},null,/Checkpoint bytes differ/],
  ['requires the drain to cover absence',r=>{r.ordinaryMixedBoot.drained.maxSequence=496;},null,/does not cover/],
+ ['rejects unmatched terminal gate policies',r=>{
+  r.raid.gateOpening=0;r.raid.terminalGate={opening:0,elapsed:21,submission:{kind:'gate-submitted',receipt:{
+   worldBoundary:{authorityEpoch:'reload/1'},gateIds:[7],sequence:498,elapsed:20}}};
+ },null,/Different terminal observation policies/],
 ])test(`continuous and restored raid: ${name}`,t=>{
  const dir=mkdtempSync(join(tmpdir(),'wg-live-mixed-'));
  t.after(()=>rmSync(dir,{recursive:true}));
@@ -55,4 +61,7 @@ for(const [name,change,field,error] of [
  assert.ok(receipt.sameOutcome&&receipt.sameEvents&&receipt.sameDrawStages&&receipt.sameDrawTimes);
  assert.equal(receipt.verifiedSavedOrigins,true);
  assert.equal(receipt.sameEventTimes,!field);
+ assert.deepEqual(receipt.remainingApproach,{live:1,reload:1,reloadMinusLive:0});
+ assert.equal(receipt.firstTimingDifference.acquisition,null);
+ assert.equal(receipt.firstTimingDifference.event?.index,field?0:undefined);
 });
