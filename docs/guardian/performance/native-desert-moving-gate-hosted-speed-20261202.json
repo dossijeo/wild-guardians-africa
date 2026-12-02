@@ -1,0 +1,81 @@
+{
+  "scope": "Isolated nightly closing gate, worker already sheltered, no raid; not a cadence test",
+  "revision": "ce7210df13eb891e1bd0b3c8417650993132eb9b",
+  "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+  "rawSha256": "01bd3ea12c4605d27e6421f1cfcd084f39661f00baf58dd2ec2253c28e78c89e",
+  "fixture": {
+    "originalTime": 274.79999999998427,
+    "time": 320,
+    "nightPlan": {
+      "done": true
+    }
+  },
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "gateId": "structure-7",
+  "initialOpening": 0.6666666666669698,
+  "motor": {
+    "version": 1,
+    "sequence": 35,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "76bd9032-aab8-41b5-86a8-f888cab6efba/1",
+      "nativeSession": 1,
+      "ticket": 1,
+      "effectiveTime": 274.79999999998427
+    },
+    "elapsed": 274.79999999998427,
+    "gateIds": [
+      7
+    ]
+  },
+  "stages": [
+    {
+      "rate": 1,
+      "elapsed": 274.8499999999842,
+      "opening": 0.5833333333337123,
+      "clockSequence": 6,
+      "committedThrough": 274.8499999999842,
+      "drawElapsed": 274.8499999999842,
+      "motorElapsed": 274.84999999700403
+    },
+    {
+      "rate": 5,
+      "elapsed": 275.0999999999843,
+      "opening": 0.16666666666695085,
+      "clockSequence": 10,
+      "committedThrough": 275.0999999999843,
+      "drawElapsed": 275.0999999999843,
+      "motorElapsed": 275.0999999821029
+    },
+    {
+      "rate": 1,
+      "elapsed": 275.14999999998423,
+      "opening": 0.0833333333336933,
+      "clockSequence": 14,
+      "committedThrough": 275.14999999998423,
+      "drawElapsed": 275.14999999998423,
+      "motorElapsed": 275.1499999940238
+    }
+  ],
+  "closed": {
+    "opening": 0,
+    "elapsed": 275.1999999999842
+  },
+  "drained": {
+    "kind": "draw-drained",
+    "harvestEpochs": [],
+    "gateEpochs": [
+      "76bd9032-aab8-41b5-86a8-f888cab6efba/1"
+    ],
+    "maxElapsed": 275.1999999999842,
+    "maxSequence": 43,
+    "maxHarvestAge": null
+  },
+  "browserErrors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}
