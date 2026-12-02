@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const script=fileURLToPath(new URL('../tools/guardian/compare-live-mixed-raid.mjs',import.meta.url));
+const fixtureSha256='a'.repeat(64);
+
+function capture(reload){
+ const cut=10,epoch=reload?'reload/1':'live/1';
+ const draw=[[26,'center'],[27,'center'],[26,'center'],[27,'center'],[26,'retreat']].map(([kind,purpose],i)=>{
+  const at=i?cut+i:reload?cut:cut-.5;
+  return {ref:{kind,purpose,actorId:28,bodyId:reload?3:2,targetId:purpose==='center'?2:null,worldBoundary:{authorityEpoch:epoch}},
+   executionEpoch:at,elapsed:at,relativeTime:0};
+ });
+ const drained={kind:'draw-drained',gateEpochs:[epoch],maxSequence:500,maxElapsed:25};
+ const events=[{type:'AnimalLogicalHit',attackId:'attack-1',simulationTime:12},{type:'AnimalLogicalHit',attackId:'attack-2',simulationTime:14},
+  {type:'RaidEnded',simulationTime:20}];
+ return {ok:true,revision:'same',fixtureSha256,adapter:{vendor:'nvidia',architecture:'turing'},notes:[],
+  raid:{hp:560,ledgerUnchanged:true,draw,events,absence:{actorId:28,elapsed:20,sequence:497}},
+  ...(reload?{ordinaryMixedBoot:{startup:{clock:{committedThrough:cut,authorityEpoch:epoch},at:100,
+   home:{executionEpoch:cut,relativeTime:0},animal:{nativeAnimalCrop:draw[0].ref,executionEpoch:cut,relativeTime:0}},
+   advanced:{elapsed:10.05,at:105},drained}}:{liveMixedCut:{elapsed:cut,fixtureSha256,animal:draw[0],drained}})};
+}
+
+for(const [name,change,field,error] of [
+ ['compares only the shared suffix',()=>{},null,null],
+ ['separates impact timing from consequences',r=>{r.raid.events[0].simulationTime+=.05;},'sameEventTimes',null],
+ ['rejects an unrelated checkpoint',r=>{r.fixtureSha256='b'.repeat(64);},null,/did not use the checkpoint/],
+ ['rejects an early advance',r=>{r.notes.push({kind:'advance-result',at:99});},null,/before drawing/],
+ ['rejects a nonzero origin',r=>{r.ordinaryMixedBoot.startup.animal.relativeTime=.05;},null,/0\.05 !== 0/],
+ ['requires the drain to cover absence',r=>{r.ordinaryMixedBoot.drained.maxSequence=496;},null,/does not cover/],
+])test(`continuous and restored raid: ${name}`,t=>{
+ const dir=mkdtempSync(join(tmpdir(),'wg-live-mixed-'));
+ t.after(()=>rmSync(dir,{recursive:true}));
+ const live=join(dir,'live.json'),reload=join(dir,'reload.json'),restored=capture(true);change(restored);
+ writeFileSync(live,JSON.stringify(capture(false)));writeFileSync(reload,JSON.stringify(restored));
+ const result=spawnSync(process.execPath,[script,live,reload],{encoding:'utf8'});
+ assert.equal(result.status,field||error?1:0,result.stderr);
+ if(error){assert.match(result.stderr,error);return;}
+ const receipt=JSON.parse(result.stdout);
+ assert.ok(receipt.sameOutcome&&receipt.sameEvents&&receipt.sameDrawStages&&receipt.sameDrawTimes);
+ assert.equal(receipt.sameEventTimes,!field);
+});

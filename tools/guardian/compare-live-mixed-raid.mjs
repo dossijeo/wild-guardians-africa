@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {isDeepStrictEqual as equal} from 'node:util';
+
+const [livePath,reloadPath]=process.argv.slice(2);
+if(!livePath||!reloadPath)throw Error('Usage: node compare-live-mixed-raid.mjs <live.json> <reload.json>');
+const read=path=>{
+ const bytes=readFileSync(path),r=JSON.parse(bytes);
+ assert.ok(r.ok&&r.adapter?.vendor==='nvidia'&&r.raid,`Incomplete physical raid: ${path}`);
+ return {...r,rawSha256:createHash('sha256').update(bytes).digest('hex')};
+};
+const live=read(livePath),reload=read(reloadPath),cut=live.liveMixedCut,boot=reload.ordinaryMixedBoot;
+assert.ok(cut&&boot,'Expected a live capture and ordinary restoration');
+assert.equal(live.revision,reload.revision,'Different revisions');
+assert.equal(live.adapter.architecture,reload.adapter.architecture,'Different adapters');
+assert.match(cut.fixtureSha256,/^[a-f0-9]{64}$/);
+assert.equal(cut.fixtureSha256,reload.fixtureSha256,'Reload did not use the checkpoint captured in the live run');
+const {startup,advanced}=boot,origin=cut.animal;
+assert.ok(Number.isFinite(cut.elapsed)&&origin.ref.kind===26&&origin.ref.purpose==='center'&&
+ origin.executionEpoch<=origin.elapsed&&origin.elapsed<=cut.elapsed,'Live Draw did not cover the captured approach');
+assert.equal(startup.clock.committedThrough,cut.elapsed);
+assert.equal(startup.animal.nativeAnimalCrop.actorId,origin.ref.actorId);
+assert.equal(startup.animal.nativeAnimalCrop.targetId,origin.ref.targetId);
+for(const {executionEpoch,relativeTime} of [startup.home,startup.animal]){
+ assert.equal(executionEpoch,cut.elapsed);assert.equal(relativeTime,0);
+}
+assert.ok(advanced.elapsed>cut.elapsed&&advanced.at>=startup.at&&
+ !reload.notes.some(n=>n.kind==='advance-result'&&n.at<startup.at),'Reload advanced before drawing its saved origins');
+
+function project(r,drain){
+ const {raid}=r,{draw,absence}=raid,first=draw[0]?.ref,epoch=first?.worldBoundary.authorityEpoch;
+ assert.ok(raid.ledgerUnchanged&&typeof epoch==='string'&&first.actorId===origin.ref.actorId&&
+  draw.at(-1)?.ref.purpose==='retreat'&&absence?.actorId===first.actorId&&
+  Number.isSafeInteger(absence.sequence)&&Number.isFinite(absence.elapsed)&&
+  drain?.kind==='draw-drained'&&drain.gateEpochs.includes(epoch)&&drain.maxSequence>=absence.sequence&&
+  drain.maxElapsed>=absence.elapsed,'Draw drain does not cover the original animal retirement');
+ assert.deepEqual(draw.map(({ref})=>[ref.kind,ref.purpose]),[[26,'center'],[27,'center'],[26,'center'],[27,'center'],[26,'retreat']]);
+ const stages=draw.map(({ref,executionEpoch,elapsed,relativeTime})=>{
+  assert.ok(ref.actorId===first.actorId&&ref.bodyId===first.bodyId&&ref.worldBoundary.authorityEpoch===epoch&&
+   relativeTime===0&&Number.isFinite(executionEpoch)&&executionEpoch<=elapsed&&elapsed<=absence.elapsed,
+  'Unexpected acquired Draw sample');
+  return {kind:ref.kind,purpose:ref.purpose,targetId:ref.targetId,executionEpoch,elapsed};
+ });
+ const events=raid.events.filter(e=>e.type!=='RaidSpawned').map(({type,targetId,attackId,simulationTime})=>{
+  assert.ok(Number.isFinite(simulationTime)&&simulationTime>=cut.elapsed,'Unexpected event before the comparison cut');
+  return {type,targetId,attackId,simulationTime};
+ });
+ assert.equal(events.filter(e=>e.type==='AnimalLogicalHit').length,2);
+ assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+ return {rawSha256:r.rawSha256,outcome:{hp:raid.hp,workers:raid.workers,crops:raid.crops,gateOpening:raid.gateOpening},events,stages,absence,drain};
+}
+
+const a=project(live,cut.drained),b=project(reload,boot.drained);
+assert.notEqual(live.raid.draw[0].ref.worldBoundary.authorityEpoch,startup.clock.authorityEpoch,'Reload must use a new authority');
+assert.equal(reload.raid.draw[0].ref.worldBoundary.authorityEpoch,startup.clock.authorityEpoch);
+assert.equal(a.stages[0].executionEpoch,origin.executionEpoch);
+assert.equal(b.stages[0].executionEpoch,cut.elapsed);
+const sameOutcome=equal(a.outcome,b.outcome);
+const sameEvents=equal(a.events.map(({simulationTime,...e})=>e),b.events.map(({simulationTime,...e})=>e));
+const sameDrawStages=equal(a.stages.map(({executionEpoch,elapsed,...s})=>s),b.stages.map(({executionEpoch,elapsed,...s})=>s));
+const sameEventTimes=sameEvents&&equal(a.events,b.events);
+// The first live approach started before the checkpoint by design.
+const sameDrawTimes=sameDrawStages&&equal(a.stages.slice(1),b.stages.slice(1))&&a.absence.elapsed===b.absence.elapsed;
+console.log(JSON.stringify({scope:'Continuous authority vs restoration of its captured checkpoint; ordinary Hosted clock',revision:live.revision,
+ fixtureSha256:cut.fixtureSha256,cutElapsed:cut.elapsed,sameOutcome,sameEvents,sameDrawStages,sameEventTimes,sameDrawTimes,live:a,reload:b},null,2));
+if(!(sameOutcome&&sameEventTimes&&sameDrawTimes))process.exitCode=1;

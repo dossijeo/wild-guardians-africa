@@ -24,6 +24,8 @@ const mixedSettledBoot=process.env.QA_MIXED_SETTLED_BOOT==='1';
 const ordinaryMixedBoot=process.env.QA_MIXED_ORDINARY_BOOT==='1';
 const ordinaryMixedRaid=process.env.QA_MIXED_ORDINARY_RAID==='1';
 const mixedLiveCut=process.env.QA_MIXED_LIVE_CUT;
+const pacedLiveCut=process.env.QA_MIXED_PACED_LIVE_CUT==='1';
+if(pacedLiveCut&&!mixedLiveCut)throw Error('QA_MIXED_PACED_LIVE_CUT requires QA_MIXED_LIVE_CUT');
 if(mixedLiveCut!==undefined&&(!mixedLiveCut||mode!=='gate'||ordinaryMixedBoot||mixedSettledBoot||mixedOpening||movingGatePause||movingGateSpeed))
  throw Error('QA_MIXED_LIVE_CUT requires a separate pre-raid gate control and a checkpoint output path');
 if(ordinaryMixedRaid&&!ordinaryMixedBoot)throw Error('QA_MIXED_ORDINARY_RAID requires QA_MIXED_ORDINARY_BOOT');
@@ -311,6 +313,8 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
   ${mixedLiveCut?`globalThis.stagedAuditCaptureFlight=async()=>{
    const result=await world.workerRuntime.submit({kind:'snapshot',nativeAuthorityCheckpoint:true});
    const cut=result.nativeAuthorityCheckpoint?.raidFlight;
+   auditSend('mixed-cut-attempt',{elapsed:result.elapsed,sequence:result.sequence,saveAvailable:result.saveAvailable,
+    version:cut?.version??null,homeAcquired:!!cut?.homePath?.length,opening:cut?.gate?.opening??null});
    if(!result.saveAvailable||cut?.version!==1||!cut.homePath?.length||cut.gate?.opening!==1||cut.strike||cut.retreat)return null;
    const {prepareWorkerCheckpoint}=await import('/src/persistence/prepare-worker-checkpoint.js');
    return prepareWorkerCheckpoint(result,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
@@ -330,9 +334,14 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
    Atomics.store(header,0,ticket);`)],['src/simulation/native-intent-control-publication.js',broadcast+inject(
   readFileSync('src/simulation/native-intent-control-publication.js','utf8'),'clockReceipts.set(record.clockSequence,clock);return clock;',
   `clockReceipts.set(record.clockSequence,clock);if(globalThis.stagedAuditSkipSeal)auditSend('direct-clock',{clockSequence:record.clockSequence,committedThrough:record.committedThrough});return clock;`)]]:[]),
- [host,broadcast+`let auditNow=0,auditPacingStart=null;
- const readAuditClock=()=>auditNow+(auditPacingStart===null?0:50*Math.floor((performance.now()-auditPacingStart)/100));
- stagedAudit.onmessage=({data})=>{
+  [host,broadcast+`let auditNow=0,auditPacingStart=null;
+  let liveClockRelease=null;
+  const readLiveClock=()=>liveClockRelease===null?performance.now()/4:liveClockRelease/4+performance.now()-liveClockRelease;
+  const readAuditClock=()=>auditNow+(auditPacingStart===null?0:50*Math.floor((performance.now()-auditPacingStart)/100));
+  stagedAudit.onmessage=({data})=>{
+   if(${pacedLiveCut}&&data==='mixed-live-clock-release'&&liveClockRelease===null){
+    liveClockRelease=performance.now();auditSend('mixed-live-clock-released',{at:performance.timeOrigin+liveClockRelease});return;
+   }
   if(${hostedPacing}&&data==='route-pacing-start'&&auditPacingStart===null){
    auditPacingStart=performance.now();auditSend('route-pacing-started',{session,clockMs:auditNow,at:performance.timeOrigin+auditPacingStart});return;
   }
@@ -346,7 +355,7 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
    auditNow+=50;auditSend('step-received',{session,id:data.id,clockMs:auditNow,at:performance.timeOrigin+performance.now()});
   }
  };\n`+
-       inject(inject(inject(inject(firstRouteOnly?traceHostGuard(readFileSync(host,'utf8')):readFileSync(host,'utf8'),'runtime=createWorkerGameRuntime({',ordinaryMixedBoot||mixedLiveCut?'runtime=createWorkerGameRuntime({':'runtime=createWorkerGameRuntime({now:readAuditClock,'),
+       inject(inject(inject(inject(firstRouteOnly?traceHostGuard(readFileSync(host,'utf8')):readFileSync(host,'utf8'),'runtime=createWorkerGameRuntime({',pacedLiveCut?'runtime=createWorkerGameRuntime({now:readLiveClock,':ordinaryMixedBoot||mixedLiveCut?'runtime=createWorkerGameRuntime({':'runtime=createWorkerGameRuntime({now:readAuditClock,'),
      'self.onmessage=async({data})=>{',`self.onmessage=async({data})=>{if(data?.kind==='command'&&data.command?.kind==='tutorialCommand')auditSend('host-tutorial',{id:data.id,action:data.command.action,hostFailed});`),
      'const current=runtime?.status();',`const current=runtime?.status();auditSend('host-terminal-state',{current});`),
      "postMessage({kind:'failure',session:failedSession",`auditSend('host-cut',{authorityCut,message:error?.message}); postMessage({kind:'failure',session:failedSession`)],
@@ -550,8 +559,11 @@ try{
  report.adapter=detail.renderer.drawExecution.consumer.adapterInfo;
  assert.equal(report.adapter?.vendor,'nvidia');
    if(mixedLiveCut){
+    const initialEvents=new Set(game.events.map(e=>e.id));
     const disk=await wait('capture an acquired mixed flight without pausing the live authority',async()=>{
      const s=await page.evaluate(()=>stagedAuditState());if(s.runtime?.fault)throw Error(s.runtime.fault);
+     if(s.events?.some(e=>!initialEvents.has(e.id)&&['AnimalLogicalHit','RaidEnded'].includes(e.type)))
+      throw Error('The live raid passed the mixed approach capture window');
      if(!s.hasRaid)return null;
      const saved=await page.evaluate(()=>stagedAuditCaptureFlight());return saved?.saved?saved:null;
     },{ms:90000});
@@ -561,7 +573,12 @@ try{
     const {authorityEpoch}=animal.ref.worldBoundary;
     const bytes=JSON.stringify(disk.state)+'\n';
     writeFileSync(mixedLiveCut,bytes,{flag:'wx'});
-    report.liveMixedCut={elapsed:cut.at,sequence:disk.sequence,fixtureSha256:createHash('sha256').update(bytes).digest('hex'),animal};
+    report.liveMixedCut={elapsed:cut.at,sequence:disk.sequence,fixtureSha256:createHash('sha256').update(bytes).digest('hex'),animal,
+     startupPacing:pacedLiveCut?'quarter-rate wall clock until capture':'ordinary'};
+    if(pacedLiveCut){
+     await page.evaluate(()=>stagedAuditPort.postMessage('mixed-live-clock-release'));
+     report.liveMixedCut.clockRelease=await wait('restore ordinary wall-clock pacing without a time jump',()=>notes.find(n=>n.kind==='mixed-live-clock-released'),{ms:5000});
+    }
     report.raid=await finishGateRaid({live:{animal:{nativeAnimalCrop:animal.ref},clock:{authorityEpoch}}});
     await page.evaluate(()=>stagedAuditDrain());
     report.liveMixedCut.drained=await wait('live mixed raid Draw drains',()=>notes.find(n=>n.kind==='draw-drained'&&
