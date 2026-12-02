@@ -18,10 +18,12 @@ const firstRouteOnly=process.env.QA_GATE_FIRST_ROUTE==='1';
 const hostedPacing=process.env.QA_ROUTE_HOSTED_PACING==='1';
 const unheldRouteFence=process.env.QA_ROUTE_UNHELD_FENCE==='1';
 const movingGatePause=process.env.QA_GATE_MOVING_PAUSE==='1';
+const movingGateSpeed=process.env.QA_GATE_MOVING_SPEED==='1';
 if(hostedPacing&&!firstRouteOnly)throw Error('QA_ROUTE_HOSTED_PACING requires QA_GATE_FIRST_ROUTE');
 if(unheldRouteFence&&!firstRouteOnly)throw Error('QA_ROUTE_UNHELD_FENCE requires QA_GATE_FIRST_ROUTE');
 const firstStrikeOnly=process.env.QA_GATE_FIRST_STRIKE==='1',traceRaid=throughRaid||firstStrikeOnly||firstRouteOnly;
 if(movingGatePause&&(mode!=='gate'||traceRaid))throw Error('QA_GATE_MOVING_PAUSE requires a focused gate control');
+if(movingGateSpeed&&(mode!=='gate'||traceRaid||movingGatePause))throw Error('QA_GATE_MOVING_SPEED requires a separate focused gate control');
 if(traceRaid&&!['gate','gate-resume'].includes(mode))throw Error('Raid tracing requires gate or gate-resume');
 if([throughRaid,firstStrikeOnly,firstRouteOnly].filter(Boolean).length>1)throw Error('Select full raid, first strike or first route');
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:120000}).trim();
@@ -33,6 +35,13 @@ const raw=readFileSync(fixture),game=JSON.parse(raw),actor=game.workers.find(w=>
 const gate=gateMode?game.structures.find(s=>s.gate&&s.gateOpen>0):null;
 if(gateMode)assert(gate&&game.workers.length>0&&game.workers.every(w=>w.status==='home')&&!game.raid&&!game.pauses.length,'Expected a closing gate with all workers at home');
 else assert(actor,'Expected a native Harvest checkpoint');
+// Derive a disposable night policy fixture at the same native elapsed time.
+// Leave more than one full motor period before any possible raid or day change.
+const gateSpeedFixture=movingGateSpeed?{originalTime:game.time,time:320,nightPlan:{done:true}}:null;
+if(gateSpeedFixture){
+ assert.ok(game.time<300&&game.nightPlan===null&&game.dayPlan?.done&&gate.gateOpen>.6);
+ game.time=gateSpeedFixture.time;game.nightPlan=gateSpeedFixture.nightPlan;
+}
 // Older local QA exports predate the public wrapper tag. Leave the fixture
 // and its native checkpoint untouched; add the tag only to the disposable load.
 const addedWorldVersion=gateMode&&game.wildEngineWorldVersion===undefined;
@@ -268,6 +277,7 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
  globalThis.stagedAuditState=()=>{const s=world?.hudOnlyConfirmed?world.actorAudio:state;return {screen,starting,elapsed:s?.elapsed,pauses:s?.pauses,gateOpening:state?.structures.find(s=>s.id===${JSON.stringify(gate?.id??null)})?.gateOpen,events:s?.events?.filter(e=>['CropPicked','CrateDelivered'${throughRaid?",'RaidSpawned','RaidEnded','AnimalLogicalHit','AnimalRetreating','CropHit','WorkerHit'":''}].includes(e.type)),hasRaid:!!s?.raid,runtime:world?.workerRuntime?.status(),gpu:world?.webGpuWorld?.client.status(),notice:document.querySelector('#notices')?.innerText};};
   globalThis.stagedAuditSnapshot=async()=>JSON.parse((await world.workerRuntime.submit({kind:'snapshot'})).snapshot);
   ${movingGatePause?`globalThis.stagedAuditGatePause=value=>world.workerRuntime.submit({kind:value?'pause':'resume',reason:'qa-moving-gate'});`:''}
+  ${movingGateSpeed?`globalThis.stagedAuditGateSpeed=async(value)=>{world.workerRuntime.setNightFastForward(value);await stagedAuditSnapshot();};`:''}
   globalThis.stagedAuditDrain=async()=>{const owner=world;await owner.workerRuntime.quiesceNativeIntentProduction();await owner.webGpuWorld.client.dispose();};\n`],
  [reveal,broadcast+inject(readFileSync(reveal,'utf8'),`if(!current()||world.webGpuWorld!==view)throw new DOMException('Loading reveal cancelled','AbortError');`,
   `if(!current()||world.webGpuWorld!==view){auditSend('reveal-cancel',{current:current(),ownerCurrent:ownerCurrent(),aborted:signal?.aborted,viewChanged:world.webGpuWorld!==view,status:client.status()});throw new DOMException('Loading reveal cancelled','AbortError');}`)],
@@ -479,7 +489,8 @@ try{
  assert.equal(report.adapter?.vendor,'nvidia');
  if(gateMode){
   assert.equal(initial.gateOpening,gate.gateOpen);
-  assert.equal(initial.runtime.confirmedElapsed,game.elapsed);
+   assert.equal(initial.runtime.confirmedElapsed,game.elapsed);
+   if(movingGateSpeed)await page.evaluate(()=>stagedAuditGateSpeed(false));
   const saveReceipt=()=>page.evaluate(id=>stagedAuditSaveReceipt(id),game.slotId);
   const savedBefore=gateLoss?await saveReceipt():null;
   if(gateLoss){
@@ -554,7 +565,7 @@ try{
   }else{
    const result=await wait('advance returns after the gate submission',()=>notes.find(n=>n.kind==='advance-result'&&n.sequence===awaiting.sequence));
    assert.ok(result.at>=submission.at&&result.elapsed>=game.elapsed);
-   if(movingGatePause){
+   if(movingGatePause||movingGateSpeed){
     const gateId=Number(gate.id.split('-').at(-1)),boundary=submission.receipt.worldBoundary;
     const sample=()=>page.evaluate(async({gateId,boundary})=>{
      const {runtime,pauses,gateOpening,hasRaid}=stagedAuditState();
@@ -565,6 +576,22 @@ try{
      if(!binding||!clock||frame.clockElapsed!==runtime.confirmedElapsed||clock.committedThrough!==frame.clockElapsed)return null;
      return {elapsed:runtime.confirmedElapsed,pauses,opening:gateOpening,hasRaid,clock,frameElapsed:frame.clockElapsed,binding};
     },{gateId,boundary});
+    if(movingGateSpeed){
+     const accept=(s,elapsed,rate)=>s&&!s.hasRaid&&!s.clock.paused&&s.clock.rate===rate&&Math.abs(s.elapsed-elapsed)<1e-9&&s.opening>0?s:null;
+     const initialDraw=await wait('night closing at rate 1',async()=>accept(await sample(),game.elapsed+.05,1),{ms:5000});
+     const stages=[initialDraw];
+     for(const rate of [5,1]){
+      const previous=stages.at(-1);
+      await page.evaluate(value=>stagedAuditGateSpeed(value),rate===5);
+      await page.evaluate(()=>stagedAuditPort.postMessage('step'));
+      const s=await wait(`same night motor draws at rate ${rate}`,async()=>accept(await sample(),previous.elapsed+.05*rate,rate),{ms:5000});
+      assert.deepEqual(s.binding.nativeGate,previous.binding.nativeGate);
+      assert.ok(Math.abs(previous.opening-s.opening-.05*rate/.6)<1e-9);
+      assert.ok(s.binding.elapsed>previous.binding.elapsed);
+      stages.push(s);
+     }
+     report.movingGateSpeed={fixture:gateSpeedFixture,stages};
+    }else{
     const before=await wait('the closing leaf moves on the acquired Draw clock',async()=>{
      const s=await sample();return s&&s.opening>0&&s.opening<gate.gateOpen&&!s.clock.paused?s:null;
     },{step:true,ms:5000});
@@ -591,6 +618,7 @@ try{
     assert.ok(resumed.opening<paused.opening&&resumed.opening>0&&resumed.binding.elapsed>paused.binding.elapsed);
     assert.ok(Math.abs(paused.opening-resumed.opening-(resumed.elapsed-paused.elapsed)/.6)<1e-9);
     report.movingGatePause={before,paused,held,resumed};
+    }
    }
   const closed=await wait('gate closes in the same authority',async()=>{
    const s=await page.evaluate(()=>stagedAuditState());
