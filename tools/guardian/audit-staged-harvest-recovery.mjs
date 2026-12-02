@@ -497,7 +497,10 @@ try{
    await page.evaluate(()=>stagedAuditPort.postMessage('arm-gate-loss'));
    await wait('first gate authority armed',()=>notes.find(n=>n.kind==='gate-loss-armed'),{ms:10000});
   }
-  const held=await wait('closing motor waits for Draw',()=>notes.find(n=>n.kind==='mutation-drained-held'),{step:true});
+   // The first mutation handshake can take several wall-clock turns. Queueing
+   // a step on every poll would consume the whole stroke before testing ×5.
+   if(movingGateSpeed)await page.evaluate(()=>stagedAuditPort.postMessage('step'));
+   const held=await wait('closing motor waits for Draw',()=>notes.find(n=>n.kind==='mutation-drained-held'),{step:!movingGateSpeed});
   const frozen=await page.evaluate(()=>stagedAuditState());
   assert.equal(frozen.runtime.confirmedElapsed,game.elapsed);assert.equal(frozen.gateOpening,gate.gateOpen);
   assert.ok(!notes.some(n=>n.kind==='mutation-ack'&&n.holdId===held.holdId||n.kind==='gate-submitted'));
