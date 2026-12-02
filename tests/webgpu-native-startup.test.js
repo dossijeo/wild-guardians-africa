@@ -1,11 +1,62 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MessageChannel} from 'node:worker_threads';
-import {attachWebGpuNativeResources} from '../src/app/webgpu-native-startup.js';
+import {attachWebGpuNativeResources,publishSettledMixedFlightStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
 import {createNativeResourcePreparationConnection} from '../src/simulation/native-resource-preparation-connection.js';
 import {attachNativeResourcePreparationEndpoint} from '../src/rendering/native-resource-preparation-receiver.js';
 
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
+
+function settledFlight(){
+ const cut={version:1,at:17,actorId:21,animalId:28,spawnSequence:4,homePath:[{}],gate:{opening:1}};
+ const boundary={authorityEpoch:'flight/1',nativeSession:1};
+ const clock={...boundary,committedThrough:17};
+ const home={nativeHome:{actorId:21,worldBoundary:boundary,sourceRequest:{raidSpawnSequence:4}},semantic:'relative',relativeTime:0,executionEpoch:17};
+ const animal={nativeAnimalCrop:{actorId:28,kind:26,purpose:'center',worldBoundary:boundary},semantic:'relative',relativeTime:0,executionEpoch:17};
+ const frame={sequence:8,clockElapsed:17,bindings:[home,animal]};
+ const consumer={nativeCausalClock:clock,nativeRouteFrame:frame};
+ const commands=[];
+ return {cut,frame,consumer,commands,options:{cut,isCurrent:()=>true,
+  runtime:{async submit(command){commands.push(command);return {elapsed:17};}},
+  client:{async inspect(){return {drawExecution:{consumer}};}}}};
+}
+
+test('only an already acquired settled Desert approach selects the startup wait',()=>{
+ const {cut}=settledFlight(),state={biome:'desierto',raid:{daytime:false},workerNativeAuthorityCheckpoint:{raidFlight:cut}};
+ assert.equal(settledMixedFlightStartup(state),cut);
+ for(const edit of [{version:4},{homePending:true},{retreat:true},{strike:{}},{gate:{opening:.5}}])
+  assert.equal(settledMixedFlightStartup({...state,workerNativeAuthorityCheckpoint:{raidFlight:{...cut,...edit}}}),null);
+});
+
+test('startup publishes Home before waiting for the exact age-zero animal on the same Draw',async()=>{
+ const {frame,options,commands}=settledFlight(),[home,animal]=frame.bindings;
+ const inspect=options.client.inspect;
+ options.client.inspect=async()=>{frame.bindings=commands.length===1?[home]:[home,animal];return inspect();};
+ const result=await publishSettledMixedFlightStartup(options);
+ assert.equal(result.frame,8);assert.deepEqual(commands,[{kind:'snapshot'},{kind:'snapshot'}]);
+});
+
+for(const owner of ['authority','Draw'])test(`mixed startup rejects time beyond the save in ${owner}`,async()=>{
+ const {options,frame}=settledFlight();
+ if(owner==='authority')options.runtime.submit=async()=>({elapsed:17.05});else frame.clockElapsed=17.05;
+ await assert.rejects(publishSettledMixedFlightStartup(options),/saved clock|advanced before startup/);
+});
+
+test('a changed world or aborted startup cannot admit a late inspection',async()=>{
+ for(const abort of [false,true]){
+  const {options,commands}=settledFlight(),pending=deferred(),controller=new AbortController();
+  const inspect=options.client.inspect;
+  let current=true;
+  options.isCurrent=()=>current;options.signal=controller.signal;
+  options.client.inspect=()=>pending.promise;
+  const ready=publishSettledMixedFlightStartup(options);
+  current=false;
+  if(abort)controller.abort();
+  pending.resolve(await inspect());
+  await assert.rejects(ready,/World changed|aborted/);
+  assert.equal(commands.length,1);
+ }
+});
 function setup(){const ports=[0,1].map(()=>({closed:0,close(){this.closed++;}})),ack=deferred(),calls=[];return {ports,ack,calls,options:{client:{attachNativeResourcePreparation:port=>calls.push(['graphics',port])},runtime:{attachNativeResourcePreparation:port=>{calls.push(['source',port]);return ack.promise;}},isCurrent:()=>true,channelFactory:()=>({port1:ports[0],port2:ports[1]})}};}
 
 test('startup awaits the actual same-port handshake and leaves successful owners alive',async()=>{

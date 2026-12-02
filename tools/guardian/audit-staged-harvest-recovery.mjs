@@ -21,6 +21,8 @@ const movingGatePause=process.env.QA_GATE_MOVING_PAUSE==='1';
 const movingGateSpeed=process.env.QA_GATE_MOVING_SPEED==='1';
 const mixedOpening=process.env.QA_MIXED_OPENING_PAUSE==='1';
 const mixedSettledBoot=process.env.QA_MIXED_SETTLED_BOOT==='1';
+const ordinaryMixedBoot=process.env.QA_MIXED_ORDINARY_BOOT==='1';
+if(ordinaryMixedBoot&&!mixedSettledBoot)throw Error('QA_MIXED_ORDINARY_BOOT requires QA_MIXED_SETTLED_BOOT');
 const mixedBootstrap=mixedOpening||mixedSettledBoot;
 const mixedFinish=process.env.QA_MIXED_OPENING_FINISH;
 const mixedStrikeOnly=process.env.QA_MIXED_FIRST_STRIKE==='1';
@@ -301,7 +303,9 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
    ${movingGatePause||mixedOpening?`globalThis.stagedAuditGatePause=value=>world.workerRuntime.submit({kind:value?'pause':'resume',reason:'qa-moving-gate'});`:''}
   ${movingGateSpeed?`globalThis.stagedAuditGateSpeed=async(value)=>{world.workerRuntime.setNightFastForward(value);await stagedAuditSnapshot();};`:''}
   globalThis.stagedAuditDrain=async()=>{const owner=world;await owner.workerRuntime.quiesceNativeIntentProduction();await owner.webGpuWorld.client.dispose();};\n`],
- [reveal,broadcast+inject(readFileSync(reveal,'utf8'),`if(!current()||world.webGpuWorld!==view)throw new DOMException('Loading reveal cancelled','AbortError');`,
+  ...(ordinaryMixedBoot?[['src/app/webgpu-native-startup.js',broadcast+inject(readFileSync('src/app/webgpu-native-startup.js','utf8'),
+   'return {frame:frame.sequence,clock,home,animal};','{const witness={frame:frame.sequence,clock,home,animal};auditSend("ordinary-mixed-startup",{...witness,at:performance.timeOrigin+performance.now()});return witness;}')]]:[]),
+  [reveal,broadcast+inject(readFileSync(reveal,'utf8'),`if(!current()||world.webGpuWorld!==view)throw new DOMException('Loading reveal cancelled','AbortError');`,
   `if(!current()||world.webGpuWorld!==view){auditSend('reveal-cancel',{current:current(),ownerCurrent:ownerCurrent(),aborted:signal?.aborted,viewChanged:world.webGpuWorld!==view,status:client.status()});throw new DOMException('Loading reveal cancelled','AbortError');}`)],
  [worker,broadcast+`let armed=false; stagedAudit.onmessage=({data})=>{if(data==='arm'){armed=true;${mode==='unstamped'?'globalThis.stagedAuditSkipSeal=true;':''}}${gateLoss?"if(data==='arm-gate-loss'){globalThis.stagedAuditGateLoss=true;auditSend('gate-loss-armed',{session});}":''}};\n`+
     inject(authoritySource,'postMessage(staged?{kind:',`if(armed&&staged){armed=false;auditSend('cut',{sequence:result.sequence,elapsed:result.elapsed,ticket:data.advanceDispatchTicket});${mode==='silent'?"self.close();":`setTimeout(()=>{throw Error(${JSON.stringify(mode==='unstamped'?'QA Harvest loss before shared-result stamp':'QA staged Harvest authority loss')});},0);`}return;}\n  postMessage(staged?{kind:`)],
@@ -327,7 +331,7 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
    auditNow+=50;auditSend('step-received',{session,id:data.id,clockMs:auditNow,at:performance.timeOrigin+performance.now()});
   }
  };\n`+
-      inject(inject(inject(inject(firstRouteOnly?traceHostGuard(readFileSync(host,'utf8')):readFileSync(host,'utf8'),'runtime=createWorkerGameRuntime({','runtime=createWorkerGameRuntime({now:readAuditClock,'),
+       inject(inject(inject(inject(firstRouteOnly?traceHostGuard(readFileSync(host,'utf8')):readFileSync(host,'utf8'),'runtime=createWorkerGameRuntime({',ordinaryMixedBoot?'runtime=createWorkerGameRuntime({':'runtime=createWorkerGameRuntime({now:readAuditClock,'),
      'self.onmessage=async({data})=>{',`self.onmessage=async({data})=>{if(data?.kind==='command'&&data.command?.kind==='tutorialCommand')auditSend('host-tutorial',{id:data.id,action:data.command.action,hostFailed});`),
      'const current=runtime?.status();',`const current=runtime?.status();auditSend('host-terminal-state',{current});`),
      "postMessage({kind:'failure',session:failedSession",`auditSend('host-cut',{authorityCut,message:error?.message}); postMessage({kind:'failure',session:failedSession`)],
@@ -509,7 +513,7 @@ try{
  const bootPublications=new Set();
  const initial=gateMode?await wait('opening retained in game',async()=>{
   const s=await page.evaluate(()=>stagedAuditState());
-  if(mixedBootstrap&&s.runtime?.running){
+  if(mixedBootstrap&&!ordinaryMixedBoot&&s.runtime?.running){
    const commit=notes.find(n=>n.kind==='mixed-opening-resource-commit'&&!bootPublications.has(n.id));
    if(commit){bootPublications.add(commit.id);await page.evaluate(()=>stagedAuditSnapshot());}
   }
@@ -518,7 +522,17 @@ try{
  const detail=await page.evaluate(()=>wildGuardiansEarlyGpuQa());
  report.adapter=detail.renderer.drawExecution.consumer.adapterInfo;
  assert.equal(report.adapter?.vendor,'nvidia');
-  if(mixedSettledBoot){
+  if(ordinaryMixedBoot){
+   const startup=await wait('ordinary Hosted startup draws both saved origins',()=>notes.find(n=>n.kind==='ordinary-mixed-startup'));
+   assert.equal(startup.clock.committedThrough,game.elapsed);
+   assert.equal(startup.home.nativeHome.actorId,savedFlight.actorId);assert.equal(startup.animal.nativeAnimalCrop.actorId,savedFlight.animalId);
+   for(const row of [startup.home,startup.animal]){assert.equal(row.relativeTime,0);assert.equal(row.executionEpoch,game.elapsed);}
+   const advanced=await wait('ordinary Hosted clock advances after the saved cut',()=>notes.find(n=>n.kind==='advance-result'&&n.elapsed>game.elapsed));
+   assert.ok(advanced.at>=startup.at);assert.ok(!notes.some(n=>n.kind==='advance-result'&&n.at<startup.at));
+   await page.evaluate(()=>stagedAuditDrain());
+   const drained=await wait('ordinary mixed startup Draw drains',()=>notes.find(n=>n.kind==='draw-drained'&&n.gateEpochs.includes(startup.clock.authorityEpoch)&&n.maxSequence>=startup.frame));
+   report.ordinaryMixedBoot={startup,advanced,drained};
+  }else if(mixedSettledBoot){
    const restored=await wait('restored Home18 and Route26 draw at the saved cut without advance',async()=>{
     const s=await page.evaluate(()=>stagedAuditState());
     if(s.runtime?.fault)throw Error(s.runtime.fault);
