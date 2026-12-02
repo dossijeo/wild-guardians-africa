@@ -2479,6 +2479,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   inicial, la admisión y el primer impacto se desplazaron 1 s (tolerancia
   numérica de 10⁻⁸ s); el objetivo no cambió y no hubo impacto durante la espera.
   Esto demuestra el mecanismo, no la causa del desfase en NVIDIA.
+  El [control físico de Strike27](performance/native-unattended-gate-first-strike-control-20261202.json)
+  verifica por primera vez el reloj adquirido: 0,90 s de simulación de
+  preparación a READY y 0,25 s de READY a adquisición. El primer dibujo
+  usa ese reloj y Draw drena; falta el contraste con Continuar.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

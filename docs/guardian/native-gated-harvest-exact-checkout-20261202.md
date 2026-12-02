@@ -246,3 +246,15 @@ usa el recibo de ambas fronteras y el reloj `executionEpoch` de Draw, además
 de la identidad del actor y su solicitud. El comparador informa las dos
 marcas por separado cuando la captura contiene ambas. No se ha medido aún
 esa descomposición tras Continuar.
+
+El [control enfocado con la correlación corregida](performance/native-unattended-gate-first-strike-control-20261202.json)
+pasó en Edge/NVIDIA Turing sobre `2e4e3e02e`. Conserva la misma llegada
+nativa de Route26 (`407.7271180465143` s). Strike27 se preparó a `408.55181618884654` s
+(ticket 4), recibió READY a `409.4518161888457` s y se adquirió a
+`409.7018161888455` s (ticket 5). Draw presentó al mismo tiempo adquirido y
+drenó. En este control, preparación → READY consumió 0,90 s de simulación
+(2.154 ms reales) y READY → adquisición, 0,25 s de simulación. Frente a la
+traza anterior sin fallo, la adquisición se adelantó 0,30 s: 0,15 s en el
+despacho y otros 0,15 s entre preparación y READY. Esto no mide cadencia ni
+atribuye el desfase observado a la recarga. Queda contrastar la traza tras
+Continuar, que debe observar por separado ambas fronteras.
