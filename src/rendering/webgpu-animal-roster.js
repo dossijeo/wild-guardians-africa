@@ -4,7 +4,7 @@ import {attachNativeSourcePresentation} from './native-source-presentation.js';
 import {createAnimalCropGpuMotion} from './native-gpu-motion.js';
 import {markRemoteAnimalCropNode} from './remote-clock-bindings.js';
 import {createNativeStationaryGpuTransform} from './native-stationary-gpu-transform.js';
-import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,nativeWaveRetreatStop,raidStrikeClips} from '../simulation/raids.js';
+import {centerSurvivesStrikes,guardianRetreatWitness,nativeAnimalCropPublicationMatches,nativeRetreatBudgetAllowed,nativeCenterPresentationActor,nativeDesertIntroductoryRaid,nativePendingNightCenterMatches,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,nativeWaveApproachRetirement,nativeWaveCropLossRetirement,nativeWaveRetreatStop,raidStrikeClips} from '../simulation/raids.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,nativeAnimalStrikeClipAge} from '../world/native-animal-crop-resource.js';
 import {centerRuinStrikeCompletions,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {centerRuinApproachEndpoint,matchesNativeAnimalEndpointPose,nativeAnimalApproachEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint} from '../world/native-worker-route-recovery.js';
@@ -109,12 +109,14 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   const request=initialCropRigRequests.get(id);
   if(!request||request.signal.aborted||entries.get(id)!==entry)return false;
   const {reference}=request,{entity}=entry,center=state.structures?.[0];
+  if(state.biome==='desierto')return nativeDesertIntroductoryRaid(state,entity)&&
+   nativePendingNightCenterMatches(state,reference);
   return center?.id==='structure-'+reference.targetId&&entity?.status==='entering'&&entity.targetId===center.id&&
    center.x===reference.targetX&&center.z===reference.targetZ&&entity.x===reference.x&&entity.z===reference.z&&
    (entity.motionPhase??0)===reference.phase&&nativeShelteredWaveCenter(state,center);
  }
  function initialCropRouteRig(reference,signal){
-  if(closed||state.biome!=='sabana'||reference.kind!==26||reference.purpose!=='center'||signal.aborted)return null;
+  if(closed||(state.biome!=='sabana'&&state.biome!=='desierto')||reference.kind!==26||reference.purpose!=='center'||signal.aborted)return null;
   const id='animal-'+reference.actorId,entry=entries.get(id);
   if(initialCropRigRequests.has(id)||entry?.actor||entry?.pendingActor)return null;
   // This selects the ordinary clip meshes for the original rig ticket. The
@@ -531,7 +533,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
      entry.entity.status==='entering'&&state.raid?.daytime===false;
     const prepareWalking=nocturnalLocomotion&&nativeCenterPresentationActor(state,entry.entity);
     const prepareWaveLocomotion=nocturnalLocomotion&&bakedRunBank&&center?.id===entry.entity.targetId&&
-     nativeShelteredWaveCenter(state,center);
+     (nativeShelteredWaveCenter(state,center)||state.biome==='desierto'&&matchesInitialCropRig(id,entry));
     let preparedWalk=null;
     const walking=prepareWalking||prepareWaveLocomotion?Promise.resolve().then(()=>bakedWalkBank.get(entry.species)).catch(()=>null):null;
     if(prepareWalking)void walking.then(bake=>{preparedWalk=bake;});

@@ -203,6 +203,13 @@ if(mode==='mutation'||gateMode){
 }
 const overlays=new Map([
  ...(firstRouteOnly?[[
+  'src/rendering/webgpu-animal-roster.js',
+  broadcast+inject(readFileSync('src/rendering/webgpu-animal-roster.js','utf8'),
+   'if(prepareWaveLocomotion&&actor.bakedRunningMeshes?.().length)entry.runInstalled=true;',
+   `if(prepareWaveLocomotion&&actor.bakedRunningMeshes?.().length){entry.runInstalled=true;
+    auditSend('initial-raid-locomotion',{actorId:id,walking:entry.bakeInstalled===true,at:performance.timeOrigin+performance.now()});}`),
+ ]]:[]),
+ ...(firstRouteOnly?[[
   'src/rendering/confirmed-presentation-stream.js',
   broadcast+traceCheckpointSurface(readFileSync('src/rendering/confirmed-presentation-stream.js','utf8')),
  ]]:[]),

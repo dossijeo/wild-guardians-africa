@@ -82,12 +82,16 @@ for(const readyWithRig of [true,false])test(`sheltered nocturnal Walking uses ${
  }finally{roster.dispose();source.geometry.dispose();source.material.dispose();}
 });
 
-for(const mode of ['ready','late','different pose','cancelled','unrequested'])test(`only the current born route can include locomotion in its first rig ticket (${mode})`,async()=>{
+for(const biome of ['sabana','desierto'])for(const mode of ['ready','late','different pose','cancelled','unrequested'])test(`only the current born route can include locomotion in its first rig ticket (${biome}, ${mode})`,async()=>{
  const animal={id:'animal-21',species:'warthog',status:'entering',targetId:'structure-2',hitsRemaining:1,x:4,z:7};
  const center={id:'structure-2',kind:'center',status:'intact',hp:600,maxHp:600,x:10,z:10};
- const state={biome:'sabana',structures:[center],plants:[],workers:[],spells:[],elapsed:1,
+ const state={biome,structures:[center],plants:[],workers:[],spells:[],elapsed:1,
   raid:{daytime:false,pressureFacts:{introductory:false},waves:[{}],animals:[animal,{...animal,id:'animal-22'}]}};
- const sourceRequest={kind:26,purpose:'center',actorId:21,targetId:2,targetX:10,targetZ:10,x:4,z:7,phase:0};
+ if(biome==='desierto'){
+  Object.assign(animal,{reservation:'s',radius:1.1});
+  Object.assign(state.raid,{pressureFacts:{introductory:true},introCropLimit:2,animals:[animal],reservations:{s:animal.id}});
+ }
+ const sourceRequest={kind:26,purpose:'center',actorId:21,targetId:2,centerId:2,centerX:10,centerZ:10,targetX:10,targetZ:10,x:4,z:7,phase:0,yaw:0,radius:1.1};
  const abort=new AbortController(),readyWithRig=!['late','cancelled'].includes(mode),initial=['ready','late'].includes(mode);
  const root=new Group(),source=new Mesh(new BoxGeometry(),new MeshBasicMaterial()),walking=new Mesh(source.geometry,source.material),running=new Mesh(source.geometry,source.material);
  root.add(source,walking,running);
@@ -103,9 +107,9 @@ for(const mode of ['ready','late','different pose','cancelled','unrequested'])te
    assert.equal(object,root);assert.equal(root.visible,false);admissions.push(include);
    return new Promise(resolve=>{finishAdmission=()=>resolve({valid:()=>true});});
   }},onError:error=>errors.push(error),async createAnimal({loadInitialBakedLocomotion}){
-   assert.equal(typeof loadInitialBakedLocomotion,'function');
+    assert.equal(typeof loadInitialBakedLocomotion,biome==='desierto'&&['unrequested','different pose'].includes(mode)?'object':'function');
    await rigReady;
-   const locomotion=await loadInitialBakedLocomotion(),selected=locomotion?.walk??null,selectedRun=locomotion?.run??null;
+    const locomotion=await loadInitialBakedLocomotion?.(),selected=locomotion?.walk??null,selectedRun=locomotion?.run??null;
    assert.equal(selected,initial?baked:null);
    assert.equal(selectedRun,initial?run:null);
    return {root,update(){root.visible=true;},hasBakedWalking:()=>!!selected,bakedRunningMeshes:()=>selectedRun?[running]:[],
@@ -118,7 +122,8 @@ for(const mode of ['ready','late','different pose','cancelled','unrequested'])te
   assert.equal(typeof release,mode==='unrequested'?'object':'function');
   roster.sync();
   await flush();
-  assert.equal(loads,1);assert.equal(runLoads,1);assert.equal(roster.get(animal.id),null);assert.deepEqual(admissions,[]);
+   const preloads=biome==='desierto'&&['unrequested','different pose'].includes(mode)?0:1;
+   assert.equal(loads,1);assert.equal(runLoads,preloads);assert.equal(roster.get(animal.id),null);assert.deepEqual(admissions,[]);
   if(readyWithRig){finishBake(baked);finishRun(run);await flush();}
   finishRig();await flush();
   if(!readyWithRig){
@@ -131,7 +136,7 @@ for(const mode of ['ready','late','different pose','cancelled','unrequested'])te
   assert.equal(roster.get(animal.id).root,root);assert(root.visible);
   if(mode==='cancelled'){finishBake(baked);finishRun(run);await flush();}
   assert.equal(loads,initial?1:2);assert.equal(lateInstalls,initial?0:1);assert.deepEqual(errors,[]);
-  assert.equal(runLoads,initial?1:2);assert.equal(lateRuns,initial?0:1);
+   assert.equal(runLoads,initial?1:preloads+1);assert.equal(lateRuns,initial?0:1);
   release?.();
  }finally{abort.abort();roster.dispose();source.geometry.dispose();source.material.dispose();}
 });

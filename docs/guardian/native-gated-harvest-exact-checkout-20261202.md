@@ -503,3 +503,20 @@ a que se adopte la publicación y termine su preparación. El siguiente
 bloqueo es reducir la espera de preparación de Route26 o acotar la ventana
 de retención, sin perder la frontera de adopción ni la reserva del diario.
 No se mide cadencia ni se cierran IDs.
+
+### Preparación del rig inicial en Desierto
+
+El primer Route26 de la incursión introductoria puede incluir Walking y
+Running en el ticket inicial del actor cuando la solicitud pendiente coincide
+con la identidad, reserva, blanco y pose confirmados. Se reutiliza el camino
+de preparación inicial de Sabana y se conserva la admisión separada de la
+ruta. Solicitudes ajenas, canceladas o sin coincidencia conservan el camino
+ordinario. No se mueve el hold, no se adelanta el ACK y no se toca el diario.
+
+Referencia contrastada: Three.js `r179`, `src/renderers/common/Renderer.js`,
+`compileAsync`: la compilación se prepara sobre el conjunto de objetos de la
+escena objetivo. Aquí se agrupan las mallas de ambas animaciones en el ticket
+existente, sin cambiar el compilador ni el dueño del rig. Pasaron 123 pruebas
+dirigidas. El modo `QA_GATE_FIRST_ROUTE` emite `initial-raid-locomotion` al
+detectar ambas mallas en la preparación inicial. Falta verificar su uso y su
+efecto sobre la retención en NVIDIA; no se da por demostrada una mejora.
