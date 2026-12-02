@@ -1,5 +1,5 @@
 // This function is embedded by the physical mixed-flight QA driver, not Game.
-export async function probeMixedFlightClock({client,runtime,state,actorId,gateId,until}){
+export async function probeMixedFlightClock({client,runtime,state,actorId,gateId,until,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
  const reason='qa-mixed-flight-clock';
  const fail=message=>{throw Error(message);};
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -25,14 +25,16 @@ export async function probeMixedFlightClock({client,runtime,state,actorId,gateId
   if(!same(project(before),project(paused)))fail('Pausing changed a mixed-flight assignment');
   const held=[];
   for(const nightFastForward of [false,true]){
-   await runtime.submit({kind:'advance',seconds:.05,steps:1,nightFastForward});
+   // Advance belongs to Hosted's scheduler, not its external command API.
+   runtime.setNightFastForward(nightFastForward);
+   await wait(150);
+   await runtime.submit({kind:'snapshot'});
    const sample=await read();
    if(!sample?.clock.paused||sample.elapsed!==paused.elapsed||sample.frameElapsed!==paused.frameElapsed||
       !same(project(sample),project(paused))||!same(sample.pose,paused.pose)||
       ['home','animal','motor'].some(k=>sample[k].elapsed!==paused[k].elapsed))fail('Paused mixed-flight clock advanced');
    held.push(sample);
   }
-  runtime.setNightFastForward(true);
   await runtime.submit({kind:'resume',reason});
   const resumed=await until(async()=>{const r=await read();return r&&!r.clock.paused&&r.frameElapsed>paused.frameElapsed?r:null;},6000);
   if(resumed.clock.rate!==1||!same(project(paused),project(resumed))||

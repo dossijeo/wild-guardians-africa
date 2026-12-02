@@ -9,22 +9,22 @@ function fixture({moveGateWhilePaused=false,rate=1}={}){
   {nativeAnimalCrop:{actorId:2,purpose:'center',bodyId:2}},{nativeGate:{gateId:3}}];
  const runtime={async submit(command){commands.push(command);
   if(command.kind==='pause')state.pauses=[command.reason];
-  if(command.kind==='advance'&&moveGateWhilePaused)state.structures[0].gateOpen+=.1;
+  if(command.kind==='snapshot'&&moveGateWhilePaused)state.structures[0].gateOpen+=.1;
   if(command.kind==='resume'){state.pauses=[];state.elapsed+=.05;}
  },setNightFastForward(value){commands.push({kind:'speed',value});}};
  const client={async inspect(){return {drawExecution:{consumer:{adapterInfo:{vendor:'nvidia'},
   nativeCausalClock:{paused:state.pauses.length>0,committedThrough:state.elapsed,rate},
   nativeRouteFrame:{clockElapsed:state.elapsed,bindings:motions.map(ref=>({...ref,semantic:'relative',elapsed:state.elapsed,relativeTime:state.elapsed-10}))}}}};}};
- return {commands,opts:{client,runtime,state,actorId:'worker-1',gateId:3,async until(read){const value=await read();assert.ok(value);return value;}}};
+ return {commands,opts:{client,runtime,state,actorId:'worker-1',gateId:3,wait:async ms=>assert.equal(ms,150),async until(read){const value=await read();assert.ok(value);return value;}}};
 }
 
-test('physical clock probe requires the mixed assignments and observes both paused steps',async()=>{
+test('physical clock probe requires the mixed assignments and observes pause under both speed policies',async()=>{
  const {commands,opts}=fixture(),r=await probeMixedFlightClock(opts);
  assert.equal(r.held.length,2);
  assert.equal(r.paused.elapsed,12);
  assert.equal(r.resumed.elapsed,12.05);
  assert.deepEqual(commands.map(c=>[c.kind,c.nightFastForward??c.value]),[
-  ['pause',undefined],['advance',false],['advance',true],['speed',true],['resume',undefined],['speed',false]]);
+  ['pause',undefined],['speed',false],['snapshot',undefined],['speed',true],['snapshot',undefined],['resume',undefined],['speed',false]]);
 });
 
 test('physical clock probe rejects a moving leaf under pause and releases the test pause',async()=>{
