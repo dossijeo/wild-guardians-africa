@@ -56,3 +56,18 @@ test('reports differing consumed cuts without inferring different requested inpu
  assert.equal(run.status,0,run.stderr);
  assert.deepEqual(JSON.parse(run.stdout).advanceCuts,{control:2,pause:3,firstDifference:{index:1,control:21,pause:10.2}});
 });
+
+test('compares distinct control receipts without weakening the default pause contrast',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'wg-mixed-repeat-'));
+ t.after(()=>rmSync(dir,{recursive:true}));
+ const a=join(dir,'a.json'),b=join(dir,'b.json'),p=capture('control');
+ writeFileSync(a,JSON.stringify(p));writeFileSync(b,JSON.stringify(p));
+ const run=(...args)=>spawnSync(process.execPath,[script,a,b,...args],{encoding:'utf8'});
+ assert.match(run('--repeat-control').stderr,/same receipt/);
+ p.mixedOpening.drained.maxSequence++;
+ writeFileSync(b,JSON.stringify(p));
+ assert.match(run().stderr,/Incomplete mixed raid/);
+ const result=run('--repeat-control');
+ assert.equal(result.status,0,result.stderr);
+ assert.deepEqual(JSON.parse(result.stdout).advanceCuts,{control:2,repeatControl:2,firstDifference:null});
+});

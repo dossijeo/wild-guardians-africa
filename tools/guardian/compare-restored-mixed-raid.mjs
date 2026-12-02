@@ -3,8 +3,10 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual as equal} from 'node:util';
 
-const [control,paused]=process.argv.slice(2);
-if(!control||!paused)throw Error('Usage: node compare-restored-mixed-raid.mjs <control.json> <pause.json>');
+const [control,other,option]=process.argv.slice(2);
+if(!control||!other||(option!==undefined&&option!=='--repeat-control'))
+ throw Error('Usage: node compare-restored-mixed-raid.mjs <control.json> <pause.json|control-repeat.json> [--repeat-control]');
+const repeat=option==='--repeat-control';
 
 function load(path,policy){
  const bytes=readFileSync(path),r=JSON.parse(bytes),f=r.mixedFinish,m=r.mixedOpening;
@@ -51,7 +53,8 @@ function load(path,policy){
   outcome:{hp:f.hp,workers:f.workers,crops:f.crops,ledgerUnchanged:f.ledgerUnchanged},events,draws,absence,drain,advanceCuts};
 }
 
-const a=load(control,'control'),b=load(paused,'pause');
+const a=load(control,'control'),b=load(other,repeat?'control':'pause');
+assert.notEqual(a.rawSha256,b.rawSha256,'Both inputs contain the same receipt');
 for(const key of ['revision','fixtureSha256','adapter','motor'])assert.deepEqual(a[key],b[key],key);
 const sameCut=equal(a.before,b.before)&&equal(a.resumed,b.resumed);
 const stripEvent=({simulationTime,...event})=>event;
@@ -61,13 +64,15 @@ const sameDrawStages=equal(a.draws.map(stripDraw),b.draws.map(stripDraw));
 const sameOutcome=equal(a.outcome,b.outcome);
 const sameEventTimes=sameEvents&&equal(a.events,b.events);
 const sameDrawTimes=sameDrawStages&&equal(a.draws,b.draws)&&a.absence.elapsed===b.absence.elapsed;
-const cuts=a.advanceCuts&&b.advanceCuts?{control:a.advanceCuts.length,pause:b.advanceCuts.length,firstDifference:null}:null;
+const otherLabel=repeat?'repeatControl':'pause';
+const cuts=a.advanceCuts&&b.advanceCuts?{control:a.advanceCuts.length,[otherLabel]:b.advanceCuts.length,firstDifference:null}:null;
 if(cuts){
- for(let i=0;i<Math.max(cuts.control,cuts.pause);i++)if(a.advanceCuts[i]!==b.advanceCuts[i]){
-  cuts.firstDifference={index:i,control:a.advanceCuts[i]??null,pause:b.advanceCuts[i]??null};break;
+ for(let i=0;i<Math.max(cuts.control,cuts[otherLabel]);i++)if(a.advanceCuts[i]!==b.advanceCuts[i]){
+  cuts.firstDifference={index:i,control:a.advanceCuts[i]??null,[otherLabel]:b.advanceCuts[i]??null};break;
  }
 }
 delete a.advanceCuts;delete b.advanceCuts;
-console.log(JSON.stringify({scope:'Same restored fixture, no pause vs pause during the opening; not live vs restored or a cadence test',
+const contrast=repeat?'two passes without pause':'no pause vs pause during the opening';
+console.log(JSON.stringify({scope:`Same restored fixture, ${contrast}; not live vs restored or a cadence test`,
  sameCut,sameEvents,sameDrawStages,sameOutcome,sameEventTimes,sameDrawTimes,advanceCuts:cuts,cases:[a,b]},null,2));
 if(!(sameCut&&sameOutcome&&sameEventTimes&&sameDrawTimes))process.exitCode=1;
