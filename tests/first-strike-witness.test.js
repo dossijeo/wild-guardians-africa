@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {firstStrikeTiming,matchesFirstStrikeAdmission,matchesRaidAdmission,raidAdmissionTiming} from '../tools/guardian/first-strike-witness.mjs';
+import {firstStrikePreparation,firstStrikeTiming,matchesFirstStrikeAdmission,matchesRaidAdmission,raidAdmissionTiming} from '../tools/guardian/first-strike-witness.mjs';
 
 const prepared={version:1,authorityEpoch:'a',nativeSession:1,ticket:4,effectiveTime:408.7};
 const acquired={...prepared,ticket:5,effectiveTime:410};
@@ -48,4 +48,27 @@ test('separates Route26 READY and acquisition without accepting it as Strike27',
  assert.equal(matchesRaidAdmission(draw,receipt,26),false);
  assert.equal(matchesFirstStrikeAdmission(route,receipt),false);
  assert.deepEqual(raidAdmissionTiming({draw:route,stages},26),firstStrikeTiming({draw:timingDraw,stages}));
+});
+
+const surface=['request-received','surface-entry','source-applied','gate-owners-ready','center-ready','publication-held',
+ 'terrain-ready','rig-ready','tickets-ready','previous-frame-settled','scene-recorded','packet-ready'].map((stage,i)=>({
+  stage,boundary:prepared,actorId:28,requestSequence:2,sequence:32+Math.min(i,4),at:100+i*200,
+ }));
+
+test('accounts for the entire Strike27 preparation without borrowing another request or acquired ticket',()=>{
+ const unrelated=[{...surface[0],actorId:29},{...surface[0],requestSequence:3},{...surface[0],boundary:acquired}];
+ const measurement=firstStrikePreparation({draw:timingDraw,stages,surface:[...unrelated,...surface]});
+ assert.deepEqual(measurement.marks,surface);
+ assert.equal(measurement.wallMilliseconds.authorityToSurface,90);
+ assert.equal(measurement.wallMilliseconds.centerGeometry,200);
+ assert.equal(measurement.wallMilliseconds.surfaceToAuthority,310);
+ assert.equal(Object.values(measurement.wallMilliseconds).reduce((a,b)=>a+b),firstStrikeTiming({draw:timingDraw,stages}).prepareToReadyMs);
+});
+
+test('rejects absent, duplicate and backwards preparation observations',()=>{
+ const measure=rows=>firstStrikePreparation({draw:timingDraw,stages,surface:rows});
+ assert.throws(()=>measure(surface.slice(1)),/Incomplete or ambiguous/);
+ assert.throws(()=>measure([surface[0],...surface]),/Incomplete or ambiguous/);
+ assert.throws(()=>measure([...surface.slice(0,-1),{...surface.at(-1),at:2700}]),/Out-of-order/);
+ assert.throws(()=>measure([...surface.slice(0,-1),{...surface.at(-1),sequence:32}]),/Out-of-order/);
 });

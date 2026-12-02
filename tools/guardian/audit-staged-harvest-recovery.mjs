@@ -7,7 +7,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {createServer} from 'vite';
-import {firstStrikeTiming,matchesFirstStrikeAdmission,matchesRaidAdmission,raidAdmissionTiming} from './first-strike-witness.mjs';
+import {firstStrikePreparation,firstStrikeTiming,matchesFirstStrikeAdmission,matchesRaidAdmission,raidAdmissionTiming} from './first-strike-witness.mjs';
 import {WILD_ENGINE_WORLD_VERSION} from '../../src/world/wild-engine/world-version.js';
 
 const [fixture,output,playwright,mode='error']=process.argv.slice(2);
@@ -27,7 +27,9 @@ const mixedLiveCut=process.env.QA_MIXED_LIVE_CUT;
 const pacedLiveCut=process.env.QA_MIXED_PACED_LIVE_CUT==='1';
 const mixedTerminalGate=process.env.QA_MIXED_TERMINAL_GATE==='1';
 const liveStrikeTrace=process.env.QA_MIXED_COMPARE_STRIKE==='1';
+const strikeSurfaceTrace=process.env.QA_MIXED_STRIKE_SURFACE==='1';
 if(liveStrikeTrace&&(!mixedLiveCut&&!ordinaryMixedRaid||firstRouteOnly))throw Error('QA_MIXED_COMPARE_STRIKE requires a live capture or ordinary mixed raid');
+if(strikeSurfaceTrace&&!liveStrikeTrace)throw Error('QA_MIXED_STRIKE_SURFACE requires QA_MIXED_COMPARE_STRIKE');
 if(mixedTerminalGate&&!mixedLiveCut&&!ordinaryMixedRaid)throw Error('QA_MIXED_TERMINAL_GATE requires a complete mixed raid');
 if(pacedLiveCut&&!mixedLiveCut)throw Error('QA_MIXED_PACED_LIVE_CUT requires QA_MIXED_LIVE_CUT');
 if(mixedLiveCut!==undefined&&(!mixedLiveCut||mode!=='gate'||ordinaryMixedBoot||mixedSettledBoot||mixedOpening||movingGatePause||movingGateSpeed))
@@ -93,6 +95,35 @@ const broadcast=`const stagedAudit=new BroadcastChannel(${ch}); const auditSend=
 const production='src/simulation/native-intent-production.js';
 const runtimeClock='src/simulation/worker-game-runtime.js',authorityClient='src/simulation/simulation-authority-client.js';
 const routeSurface='src/rendering/webgpu-world-surface.js',routeAdmission='src/world/native-resource-admission.js';
+function traceStrikeSurface(source){
+ const mark=stage=>`strikeSurface('${stage}');`;
+ const instrument=kind=>`const strikeSurface=(stage)=>{if(${kind}===27&&resources.reference.purpose==='center')
+  auditSend('strike-surface',{stage,boundary:resources.worldBoundary,actorId:resources.reference.actorId,
+    requestSequence:resources.reference.requestSequence,sequence:stream.status().sequence,at:performance.timeOrigin+performance.now()});};`;
+ const wrapper='const resources=copyNativeAnimalCropProposal(input,kind);';
+ const entry='if(encounterRetreat&&(crop!==26';
+ source=inject(source,wrapper,[wrapper,instrument('kind'),mark('request-received')].join('\n'));
+ source=inject(source,entry,[instrument('crop'),mark('surface-entry'),entry].join('\n'));
+ for(const [anchor,stage,after=false] of [
+  ['await waitNativePublication(minSequence,callerSignal??new AbortController().signal);\n   // A confirmed publication','source-applied'],
+  ["if(crop===27&&resources.reference.purpose==='center')await settlements.prepareCenterStrike",'gate-owners-ready'],
+  ["await settlements.prepareCenterStrike(resources.reference.targetId,callerSignal);",'center-ready',true],
+  ["if(!gateOwnersReady())throw Error('Native gate owner lost admission before preparation');",'publication-held',true],
+  ['participants.unshift(await roster.prepareAnimalCrop','terrain-ready'],
+  ['const pickup=consequence&&motionRef(resources).sourceAction','rig-ready'],
+  ['try{await remoteGpu.whenFrameSettled(crop===27','tickets-ready'],
+  ["if(!current()||participants.some(participant=>!participant.valid())||tickets.some(ticket=>!ticket.valid()))throw Error('Native gate changed before frame capture');",'previous-frame-settled'],
+  ["if(!rendered)throw Error('Native prepared scene is not ready');preparedSequence=stream.status().sequence;",'scene-recorded',true],
+  ['preparedFrame=await capturing;}catch(error){remoteGpu.cancelFrame();throw error;}','packet-ready'],
+ ]){
+  if(stage==='source-applied'){
+   source=inject(source,anchor,anchor.replace('\n','\n   '+mark(stage)+'\n'));
+  }else if(stage==='packet-ready'){
+   source=inject(source,anchor,anchor.replace('capturing;}','capturing;'+mark(stage)+'}'));
+  }else source=inject(source,anchor,after?anchor+'\n'+mark(stage)+'\n':mark(stage)+'\n'+anchor);
+ }
+ return source;
+}
 function traceRouteSurface(source){
  const mark=stage=>`if(crop===26&&resources.reference.purpose==='center')auditSend('route-surface',{stage:'${stage}',boundary:resources.worldBoundary,sequence:stream.status().sequence,elapsed:state.elapsed,at:performance.timeOrigin+performance.now()});`;
  const anchors=[
@@ -281,6 +312,7 @@ const overlays=new Map([
   [routeSurface,broadcast+traceRouteSurface(readFileSync(routeSurface,'utf8').replaceAll('\r\n','\n'))],
   [routeAdmission,broadcast+traceRaidFence(readFileSync(routeAdmission,'utf8'))],
  ]:[]),
+ ...(strikeSurfaceTrace?[[routeSurface,broadcast+traceStrikeSurface(readFileSync(routeSurface,'utf8').replaceAll('\r\n','\n'))]]:[]),
   ...(mixedFinish||liveStrikeTrace?[[routeAdmission,broadcast+traceRaidFence(readFileSync(routeAdmission,'utf8'),{strike:true})]]:[]),
   ...(traceRaid||mixedFinish||liveStrikeTrace?[[production,broadcast+traceStrike(traceWake?traceStrikeWake(readFileSync(production,'utf8').replaceAll('\r\n','\n')):readFileSync(production,'utf8'))]]:[]),
  ...(traceWake?[[intentBridge,broadcast+`const seenArrival=new Set(),strikeArrivals=globalThis.stagedAuditStrikeArrivals=new Map();\n`+inject(readFileSync(intentBridge,'utf8'),
@@ -580,7 +612,11 @@ try{
       const release=notes.find(n=>n.kind==='mutation-ack'&&matches(n)&&n.holdId===hold?.holdId);
       if(!hold||!release)return null;
       assert.ok(request.at<=ready.at&&ready.at<=hold.at&&release.at<=ack.at&&release.at-hold.at>=450);
-      return {draw:strike,stages,fence,timing,opportunityMs:ready.at-request.at,quiescenceMs:ack.at-ready.at,injectedFenceMs:release.at-hold.at};
+      const surface=notes.filter(n=>n.kind==='strike-surface'&&matches(n));
+      if(strikeSurfaceTrace&&!surface.some(n=>n.stage==='packet-ready'))return null;
+      const preparation=strikeSurfaceTrace?firstStrikePreparation({draw:strike,stages,surface}):null;
+      return {draw:strike,stages,fence,timing,opportunityMs:ready.at-request.at,quiescenceMs:ack.at-ready.at,injectedFenceMs:release.at-hold.at,
+       ...(preparation?{surface:preparation.marks,preparationWallMilliseconds:preparation.wallMilliseconds}:{})};
      },{ms:5000});
     }
     return {events,hp,crops:crops(final),workers:workerIds(final),gateOpening,ledgerUnchanged:true,draw,absence,
