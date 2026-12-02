@@ -41,6 +41,23 @@ test('disposing rejects an in-flight command even if its reply arrives later',as
  const runtime=createWorkerGameRuntime({client,world,session:'s',now:()=>0,schedule:()=>1,cancel:()=>{}}),starting=runtime.start();await flush();sent[0].resolve({sequence:1,residency:{missing:[]},saveAvailable:true});await starting;
  const pending=runtime.submit({kind:'pause',reason:'menu'}),rejected=assert.rejects(pending,/disposed/);runtime.dispose();await rejected;sent[1].resolve({sequence:2,residency:{missing:[]},saveAvailable:true});await flush();assert.equal(sequence,1);
 });
+test('terminal discard certifies only tagged commands still waiting for their first dispatch',async()=>{
+ const sent=[],client={ready:Promise.resolve(),submit(command){let resolve;const result=new Promise(r=>{resolve=r;});sent.push({command,resolve});return {accepted:true,result};},dispose(){}};
+ let sequence=0;
+ const world={createConfirmedReceiver(){return {accept(p){sequence=p.sequence;return {accepted:true};},status:()=>({sequence,lastElapsed:0})};}};
+ const runtime=createWorkerGameRuntime({client,world,session:'s',now:()=>0,schedule:()=>1,cancel(){}});
+ try{
+  const started=runtime.start();await flush();sent[0].resolve({sequence:1,events:[],residency:{missing:[]}});await started;
+  const active=runtime.submit({kind:'plant'},{hostCommandId:7});
+  const queued=assert.rejects(runtime.submit({kind:'tutorialCommand',action:'update'},{hostCommandId:8}),/sealed/);
+  const background=runtime.submit({kind:'setNavigationView'},{backgroundView:true});
+  assert.deepEqual(runtime.discardUndispatchedHostCommands(Error('sealed')),[8]);await queued;
+  sent[1].resolve({sequence:2,events:[],residency:{missing:[]}});await active;
+  sent[2].resolve({sequence:3,events:[],residency:{missing:[]}});await background;
+  assert.deepEqual(sent.map(({command})=>command.kind),['snapshot','plant','setNavigationView']);
+ }finally{runtime.dispose();}
+});
+
 test('pause and save barriers retain ordered reserved capacity under saturation',async()=>{
  const sent=[],client={ready:Promise.resolve(),submit(command){let resolve;const result=new Promise(r=>{resolve=r;});sent.push({command,resolve});return {accepted:true,result};},dispose(){}};let sequence=0;
  const world={createConfirmedReceiver(){return {accept(message){sequence=message.sequence;return {accepted:true};},status(){return {sequence,lastElapsed:0};}};}};

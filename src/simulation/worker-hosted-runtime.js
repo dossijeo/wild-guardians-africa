@@ -40,7 +40,12 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
  function currentStatus(){return hudOnly?hudReceiver.status():receiver.status();}
  function receptionStats(){if(!receptionSamples.length)return null;const values=[...receptionSamples].sort((a,b)=>a-b),at=q=>values[Math.min(values.length-1,Math.ceil(values.length*q)-1)];return {count:values.length,mean:values.reduce((a,b)=>a+b,0)/values.length,p95:at(.95),p99:at(.99),max:values.at(-1)};}
  function fail(error,authorityCut=null,lostHosted=false){if(phase==='closed'||phase==='failed')return;
-  const exact=phase==='running'&&!pending.size&&!visualDispatchFault&&authorityCheckpoint&&
+   const discarded=authorityCut?.discardedCommands;
+   // Commands without a discard receipt (including requests still in transit) remain ambiguous.
+   const pendingResolved=discarded===undefined?!pending.size:runningAuthorityCut&&Array.isArray(discarded)&&
+     discarded.length>0&&discarded.length===pending.size&&new Set(discarded).size===discarded.length&&
+     discarded.every(id=>pending.get(id)?.ordinaryCommand===true);
+   const exact=phase==='running'&&pendingResolved&&!visualDispatchFault&&authorityCheckpoint&&
     currentStatus().sequence===authorityCheckpointThrough;
   const supplied=authorityCut?.sequence===authorityCheckpointThrough&&authorityCut?.elapsed===authorityCheckpoint?.elapsed;
   if(!exact||!supplied&&!(lostHosted&&dispatchFence?.seal(authorityCheckpointTicket,{allowUnclaimedAdvance:runningAuthorityCut})))authorityCheckpoint=null;
@@ -167,7 +172,7 @@ export function createWorkerHostedRuntime({world,confirmedReceiver=null,session,
   submit(command){if(visualDispatchFault)return Promise.reject(visualDispatchFault);if(phase!=='running')return Promise.reject(fault??Error('Hosted runtime is not running'));const control=['pause','resume','snapshot'].includes(command?.kind);if(pending.size>=maxPending+(control?controlReserve:0))return Promise.reject(Error('Hosted runtime queue is full'));const id=next++,checkpointPause=clientOptions.nativeAuthorityCheckpoints===true&&command?.kind==='pause'&&command.reason==='menu';
    const request=checkpointPause?{...command,nativeAuthorityCheckpoint:true}:command;
    return new Promise((resolve,reject)=>{
-    pending.set(id,{resolve,reject,kind:command?.kind,nativeCheckpoint:checkpointPause||command?.kind==='snapshot'&&command.nativeAuthorityCheckpoint===true});
+     pending.set(id,{resolve,reject,kind:command?.kind,ordinaryCommand:true,nativeCheckpoint:checkpointPause||command?.kind==='snapshot'&&command.nativeAuthorityCheckpoint===true});
     try{worker.postMessage({kind:'command',session,id,command:request});}catch(error){pending.delete(id);reject(error);}
    });},
   setNavigationView(view){if(visualDispatchFault)throw visualDispatchFault;if(phase!=='running'||!runtimeOptions.backgroundViews)throw Error('Background navigation view unavailable');worker.postMessage({kind:'view',session,command:{kind:'setNavigationView',view}});},

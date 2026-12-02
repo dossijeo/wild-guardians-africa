@@ -40,9 +40,11 @@ globalThis.stagedAuditLoad=loaded=>startGame(loaded);
  [worker,broadcast+`let armed=false; stagedAudit.onmessage=({data})=>{if(data==='arm')armed=true;};\n`+
    inject(readFileSync(worker,'utf8'),'postMessage(staged?{kind:',`if(armed&&staged){armed=false;auditSend('cut',{sequence:result.sequence,elapsed:result.elapsed,ticket:data.advanceDispatchTicket});setTimeout(()=>{throw Error('QA staged Harvest authority loss');},0);return;}\n  postMessage(staged?{kind:`)],
  [host,broadcast+`let auditNow=0; stagedAudit.onmessage=({data})=>{if(data==='step')auditNow+=50;};\n`+
-   inject(inject(readFileSync(host,'utf8'),'runtime=createWorkerGameRuntime({','runtime=createWorkerGameRuntime({now:()=>auditNow,'),
-    "postMessage({kind:'failure',session:failedSession",`auditSend('host-cut',{authorityCut}); postMessage({kind:'failure',session:failedSession`)],
- [windowRuntime,broadcast+inject(readFileSync(windowRuntime,'utf8'),'if(!exact||!supplied&&',`auditSend('window-cut',{phase,pendingKinds:[...pending.values()].map(p=>p.kind),visualFault:!!visualDispatchFault,checkpointThrough:authorityCheckpointThrough,received:currentStatus().sequence,exact:!!exact,supplied,lostHosted});
+    inject(inject(inject(inject(readFileSync(host,'utf8'),'runtime=createWorkerGameRuntime({','runtime=createWorkerGameRuntime({now:()=>auditNow,'),
+     'self.onmessage=async({data})=>{',`self.onmessage=async({data})=>{if(data?.kind==='command'&&data.command?.kind==='tutorialCommand')auditSend('host-tutorial',{id:data.id,action:data.command.action,hostFailed});`),
+     'const current=runtime?.status();',`const current=runtime?.status();auditSend('host-terminal-state',{current});`),
+     "postMessage({kind:'failure',session:failedSession",`auditSend('host-cut',{authorityCut}); postMessage({kind:'failure',session:failedSession`)],
+ [windowRuntime,broadcast+inject(readFileSync(windowRuntime,'utf8'),'if(!exact||!supplied&&',`auditSend('window-cut',{phase,pendingKinds:[...pending.values()].map(p=>p.kind),pendingIds:[...pending.keys()],visualFault:!!visualDispatchFault,checkpointThrough:authorityCheckpointThrough,received:currentStatus().sequence,exact:!!exact,supplied,lostHosted});
   if(!exact||!supplied&&`)],
  [resources,broadcast+inject(readFileSync(resources,'utf8'),"postMessage({kind:'commitNativeGateResources',id,commit});",`
   if(commit.nativeTaskActionBinding?.reference?.request?.sourceRequest?.actorId===${actorId})auditSend('harvest-resources',{boundary:commit.worldBoundary});
@@ -111,12 +113,13 @@ try{
  await page.evaluate(()=>stagedAuditPort.postMessage('arm'));
  const cut=await wait('shared result cut',()=>notes.find(n=>n.kind==='cut'),{step:true});
  const hosted=await wait('Hosted exact receipt',()=>notes.find(n=>n.kind==='host-cut'));
- assert.deepEqual(hosted.authorityCut,{sequence:cut.sequence,elapsed:cut.elapsed});
+ const {discardedCommands,...boundary}=hosted.authorityCut;
+ assert.deepEqual(boundary,{sequence:cut.sequence,elapsed:cut.elapsed});
  const windowCut=await wait('Window accepts exact receipt',()=>notes.find(n=>n.kind==='window-cut'));
  assert.ok(windowCut.exact&&windowCut.supplied,'Window refused the exact recovery cut sent by Hosted');
  const replacement=await wait('replacement Harvest draw',()=>harvestDraw(initial.authorityEpoch));
  const restart=notes.find(n=>n.kind==='replacement-start');
- assert.deepEqual({sequence:restart?.sequence,elapsed:restart?.elapsed},hosted.authorityCut);
+ assert.deepEqual({sequence:restart?.sequence,elapsed:restart?.elapsed},boundary);
  const binding=frame=>frame.bindings.find(b=>b.nativeAction?.request?.sourceRequest?.actorId===actorId);
  assert.equal(binding(initial.frame).relativeTime,0);
  assert.equal(binding(replacement.frame).relativeTime,0);

@@ -60,6 +60,28 @@ for(const boundary of ['absent','later-publication','busy','wrong-time'])test(`a
  }finally{runtime.dispose();}
 });
 
+for(const receipt of ['exact','missing','foreign','duplicate','control','wrong-time'])test(`staged authority cut checks ${receipt} discarded command proof`,async()=>{
+ const sent=[],worker={postMessage:message=>sent.push(message),terminate(){}};
+ let sequence=0;
+ const receiver={accept(p){sequence=p.sequence;return {accepted:true};},acceptUnchanged(){throw Error('Unexpected unchanged publication');},status:()=>({sequence,lastElapsed:10})};
+ const runtime=createWorkerHostedRuntime({confirmedReceiver:receiver,session:'s',clientOptions:{},runtimeOptions:{startupSuspended:true},workerFactory:()=>worker});
+ const send=data=>worker.onmessage({data:{session:'s',...data}});
+ try{
+  const start=runtime.start();
+  send({kind:'publication',publication:{sequence:1,elapsed:9,events:[]}});
+  send({kind:'started',sequence:1,status:{}});await start;
+  const pending=assert.rejects(receipt==='control'?runtime.activateClock():runtime.submit({kind:'tutorialCommand',action:'update'}),/authority lost/);
+  const {id}=sent.at(-1);
+  const extra=receipt==='duplicate'?assert.rejects(runtime.submit({kind:'snapshot'}),/authority lost/):null;
+  const publication={sequence:2,elapsed:10,pauses:[],events:[],snapshot:'{}',authorityRecovery:{running:true,base:2,checkpoint:{nativeAuthorityCheckpoint:{version:3},raidWaitBindings:[]}}};
+  send({kind:'publication',publication:createRunningAuthorityRecoveryEncoder()(publication)});
+  send({kind:'failure',message:'authority lost',authorityCut:{sequence:2,elapsed:receipt==='wrong-time'?11:10,
+   ...(receipt==='missing'?{}:{discardedCommands:receipt==='duplicate'?[id,id]:[receipt==='foreign'?id+1:id]})}});
+  await pending;await extra;
+  assert.equal(runtime.takeAuthorityRecoveryCheckpoint()?.sequence,receipt==='exact'?2:undefined);
+ }finally{runtime.dispose();}
+});
+
 for(const boundary of ['same-source','foreign-source','missing-receipt'])test(`paused authority recovery checks ${boundary} across a confirmed range`,async()=>{
  const worker={postMessage(){},terminate(){}},received=[];
  let sequence=0;

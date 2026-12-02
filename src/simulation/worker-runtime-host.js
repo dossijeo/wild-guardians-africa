@@ -43,8 +43,11 @@ function reportHostFailure(error,{lostWorker=false,completedAdvance=null}={}){
   const elapsed=current.confirmedElapsed;
   if(completedAdvance){
    if(!current.busy&&completedAdvance.sequence===sequence&&completedAdvance.elapsed===elapsed&&
-      dispatchFence?.seal(completedAdvance.ticket,{allowPostedAdvance:true,allowStagedAdvance:completedAdvance.staged}))
-    authorityCut={sequence,elapsed};
+       dispatchFence?.seal(completedAdvance.ticket,{allowPostedAdvance:true,allowStagedAdvance:completedAdvance.staged})){
+     // No later dispatch may cross the sealed cut. Certify only commands we actually remove before first dispatch.
+     const discarded=completedAdvance.staged?runtime.discardUndispatchedHostCommands(error):[];
+     authorityCut={sequence,elapsed,...(discarded.length?{discardedCommands:discarded}:{})};
+    }
   }else if(!current.busy&&!current.queued&&!current.pendingSteps)authorityCut={sequence,elapsed};
   else if(settledRunningCut?.sequence===sequence&&settledRunningCut.elapsed===elapsed&&
           dispatchFence.seal(settledRunningCut.ticket,{allowUnclaimedAdvance:true}))
@@ -296,7 +299,7 @@ self.onmessage=async({data})=>{
       await preparing;structurePrepared=true;
      }
      if(recoveryFault||recoveryFrozen&&structurePrepared)throw Error(recoveryFault||'Native structure preparation interrupted by recovery');
-     result=await runtime.submit(data.command,{nativeTerrainOwner:structurePrepared});
+      result=await runtime.submit(data.command,{nativeTerrainOwner:structurePrepared,...(structurePrepared?{}:{hostCommandId:data.id})});
     const receipt=foldedViews.get(result.sequence);if(receipt)foldedViews.delete(result.sequence);
      const checkpointPause=kind==='pause'&&data.command.reason==='menu'&&data.command.nativeAuthorityCheckpoint===true&&
       result.saveAvailable===true&&result.nativeAuthorityCheckpoint!=null;
