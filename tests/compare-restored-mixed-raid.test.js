@@ -96,7 +96,16 @@ for(const injectDelay of [false,true])test(`checks the Strike27 fence delay witn
  writeFileSync(a,JSON.stringify(traced('control')));writeFileSync(b,JSON.stringify(p));
  const compare=()=>spawnSync(process.execPath,[script,a,b],{encoding:'utf8'});
  const valid=compare();assert.equal(valid.status,0,valid.stderr);
- assert.equal(JSON.parse(valid.stdout).cases[1].firstStrike.injectedFenceMs,injectDelay?500:0);
+ const receipt=JSON.parse(valid.stdout);
+ const timing=receipt.cases[1].firstStrike;
+ assert.equal(timing.injectedFenceMs,injectDelay?500:0);
+ assert.deepEqual(timing.fenceElapsed,{request:10.25,ready:10.25,ack:10.5});
+ assert.equal(timing.readyHandoffMs+timing.opportunityMs+timing.quiescenceMs+timing.ackToResultMs,timing.timing.readyToResultMs);
+ assert.equal(receipt.firstStrikeOtherMinusControl.readyToAcquiredSeconds,0);
+ const request=p.mixedFinish.firstStrike.fence[0];
+ request.at=20;writeFileSync(b,JSON.stringify(p));
+ assert.match(compare().stderr,/outside READY/);
+ request.at=22;
  if(injectDelay)p.notes.pop();
  else p.notes.push({kind:'mutation-drained-held',boundary:p.mixedFinish.firstStrike.draw.ref.worldBoundary});
  writeFileSync(b,JSON.stringify(p));

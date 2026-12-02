@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual as equal} from 'node:util';
-import {firstStrikeTiming} from './first-strike-witness.mjs';
+import {firstStrikeTiming,matchesFirstStrikeAdmission} from './first-strike-witness.mjs';
 
 const [control,other,option]=process.argv.slice(2);
 if(!control||!other||(option!==undefined&&option!=='--repeat-control'))
@@ -46,16 +46,21 @@ function load(path,policy){
   });
   const [request,ready,ack]=marks;
   assert.ok(request.at<=ready.at&&ready.at<=ack.at&&request.elapsed<=ready.elapsed&&ready.elapsed<=ack.elapsed,'Strike27 fence marks are out of order');
+  const admission=stages.find(n=>matchesFirstStrikeAdmission(draw,n));
+  const readyAt=admission.at-timing.readyToResultMs;
+  assert.ok(readyAt<=request.at&&ack.at<=admission.at,'Strike27 fence is outside READY → result');
   const injected=r.notes.filter(n=>matches(n)&&['mutation-drained-held','mutation-ack'].includes(n.kind));
   let injectedFenceMs=0;
   if(strikeFenceDelayMs===0)assert.equal(injected.length,0,'Strike27 unexpectedly used the QA delay');
   else{
    const [hold,release]=injected;
    assert.ok(strikeFenceDelayMs===500&&injected.length===2&&hold.kind==='mutation-drained-held'&&release.kind==='mutation-ack'&&
-    hold.holdId===release.holdId&&release.at-hold.at>=450,'Missing Strike27 QA delay witness');
+    hold.holdId===release.holdId&&ready.at<=hold.at&&release.at<=ack.at&&release.at-hold.at>=450,'Missing or out-of-fence Strike27 QA delay witness');
    injectedFenceMs=release.at-hold.at;
   }
-  firstStrike={timing,opportunityMs:ready.at-request.at,quiescenceMs:ack.at-ready.at,injectedFenceMs};
+  firstStrike={timing,fenceElapsed:{request:request.elapsed,ready:ready.elapsed,ack:ack.elapsed},
+   readyHandoffMs:request.at-readyAt,opportunityMs:ready.at-request.at,quiescenceMs:ack.at-ready.at,
+   ackToResultMs:admission.at-ack.at,injectedFenceMs};
  }
  // Equal requested pacing need not yield equal consumed time. Retain only
  // positive advance boundaries after the shared resume cut through RaidEnded so paused no-ops and the
@@ -101,6 +106,9 @@ if(cuts){
 }
 delete a.advanceCuts;delete b.advanceCuts;
 const contrast=repeat?'two passes without pause':'no pause vs pause during the opening';
+const strikeDelta=a.firstStrike&&Object.fromEntries(['prepared','ready','acquired','firstDraw','prepareToReadySeconds','readyToAcquiredSeconds']
+ .map(key=>[key,b.firstStrike.timing[key]-a.firstStrike.timing[key]]));
 console.log(JSON.stringify({scope:`Same restored fixture, ${contrast}; not live vs restored or a cadence test`,
- sameCut,sameEvents,sameDrawStages,sameOutcome,sameEventTimes,sameDrawTimes,advanceCuts:cuts,cases:[a,b]},null,2));
+ sameCut,sameEvents,sameDrawStages,sameOutcome,sameEventTimes,sameDrawTimes,advanceCuts:cuts,
+ ...(strikeDelta?{firstStrikeOtherMinusControl:strikeDelta}:{}),cases:[a,b]},null,2));
 if(!(sameCut&&sameOutcome&&sameEventTimes&&sameDrawTimes))process.exitCode=1;
