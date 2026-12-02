@@ -1178,21 +1178,27 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     return !!record&&sameNativeFarmArrivalRequestReference(reference.sourceRequest,record.sourceFarmArrivalRequest)&&JSON.stringify(reference.sourceHeld)===JSON.stringify(record.sourceFarmArrivalHeld??undefined);
   }
   function stoppedHomeSource(actor){return stoppedWorkerSource(actor,strollStopFamily)??stoppedWorkerSource(actor,farmStopFamily);}
+  function stoppedTaskOwnerMatches(actor,record,body){
+    const proof=record?.stopProof;
+    if(proof?.kind!==taskStopFamily.codec.attestationKind||actor.stoppedProjection?.proof!==proof||!body||
+       stopSourceBody(taskStopFamily,record,proof.reference)!==body.bodyId||!suspendedCurrent(body,record,actor))return false;
+    const {reference}=proof;
+    const owner=reference.routes.find(row=>row.nativeRoute.actorId===body.nativeRoute.actorId);
+    return owner?.state===4&&matches(record,owner.nativeRoute)&&
+      sameNativeSuspendedBodyReference(stopBody(reference,owner),body)&&
+      (!reference.carryFlight||matches(record,reference.sourceRoute));
+  }
   function stoppedTaskReplanMatches(actor,request){
-    const record=actor?.revoked,projection=actor?.stoppedProjection,proof=record?.stopProof,body=actor?.proof;
+    const record=actor?.revoked,body=actor?.proof;
     const r=record?.issuedStart?.reference,h=body?.nativeRoute.routeHandle,requestHandle=request.requestHandle;
-    return !!r&&!!h&&proof?.kind===taskStopFamily.codec.attestationKind&&projection?.proof===proof&&
-      matches(record,proof.reference.sourceRoute)&&matches(record,body.nativeRoute)&&suspendedCurrent(body,record,actor)&&
-      record.taskStopBodyId===body.bodyId&&request.actorId===body.nativeRoute.actorId&&
+    return !!r&&stoppedTaskOwnerMatches(actor,record,body)&&request.actorId===body.nativeRoute.actorId&&
       request.taskId===r.taskId&&request.targetId===r.targetId&&request.requestSequence>record.revokedSequence&&
       request.requestedAt>=body.suspendedAt&&requestHandle.authorityEpoch===h.authorityEpoch&&requestHandle.session===h.session&&
       requestHandle.slot===h.slot&&requestHandle.generation>body.resumeGeneration;
   }
   function stoppedTaskHomeMatches(actor,request){
     const record=actor?.revoked,projection=actor?.stoppedProjection,proof=record?.stopProof,body=actor?.proof;
-    if(proof?.kind!==taskStopFamily.codec.attestationKind||projection?.proof!==proof||!body||
-       !matches(record,proof.reference.sourceRoute)||!matches(record,body.nativeRoute)||stopSourceBody(taskStopFamily,record,proof.reference)!==body.bodyId||
-       !suspendedCurrent(body,record,actor)||request.actorId!==body.nativeRoute.actorId||request.bodyId!==body.bodyId||
+    if(!stoppedTaskOwnerMatches(actor,record,body)||request.actorId!==body.nativeRoute.actorId||request.bodyId!==body.bodyId||
        request.authorityEpoch!==body.worldBoundary.authorityEpoch||request.nativeSession!==body.worldBoundary.nativeSession||
        request.requestSequence<=record.revokedSequence||request.requestedAt<body.suspendedAt)return false;
     const flight=proof.reference.carryFlight;

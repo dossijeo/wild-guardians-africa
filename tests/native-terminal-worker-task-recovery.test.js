@@ -274,6 +274,98 @@ function gatedHarvest({gatesOnReturnOnly=false,withIdlePeer=false}={}){
  return {state,worker,crop,chunkKeys};
 }
 
+function twoTasksAtSharedGate(){
+ const original=nativeIdleCycleGameFixture({peer:true,remaining:5});
+ const state=structuredClone(original.state);original.close();
+ const [worker,peer]=state.workers,center=state.structures.find(s=>s.id===worker.centerId);
+ // The lateral offset clears the second corridor even while the first body
+ // is stationary. Both timed corridors then depend on the same opening.
+ Object.assign(center,{x:-20,z:2});
+ peer.personId='person-7';
+ const gate={id:'structure-1000000',created:29207,kind:'wall',material:'zarzas',gate:true,x:-14,z:8.2,yaw:0,
+  hp:60,maxHp:60,status:'intact',villageId:worker.villageId,cost:10,collapseRemaining:0,gateOpen:0};
+ state.structures=state.structures.filter(s=>!s.gate).concat(gate);
+ state.nextId=1000001;
+ const origins=[[-15.6,6.2],[-14.25,3.2]],targets=[[-16,13.2],[-12,16.2]];
+ state.plants=state.workers.map((worker,i)=>{
+  const plant=createPlant('plant-'+state.nextId++,'mijo',...targets[i],worker.centerId);
+  plant.growth=999999;plant.harvestRequested=true;
+  for(const slot of plant.water)slot.status='manual';
+  return plant;
+ });
+ state.tasks=state.plants.map((plant,i)=>({id:'task-'+state.nextId++,kind:'harvest',centerId:state.workers[i].centerId,
+  targetId:plant.id,created:i,workerId:state.workers[i].id}));
+ state.workers.forEach((worker,i)=>Object.assign(worker,{x:origins[i][0],z:origins[i][1],taskId:state.tasks[i].id,
+  status:'waiting-task',nativeRouteAdmission:'pending-resources',gateWaiting:false,path:null,idleState:null,
+  heading:0,runPhase:0,walkPhase:0,carryPhase:0,runRemaining:0}));
+ const chunkKeys=[...Array.from({length:9},(_,i)=>[i%3-1,Math.floor(i/3)-1].join(',')),'2,-1','2,0','2,1'];
+ return {state,gate,chunkKeys};
+}
+
+test('one removal stops two acquired Tasks on their shared gate and readmits both assignments',{timeout:30000},async t=>{
+ const {state,gate,chunkKeys}=twoTasksAtSharedGate();
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
+ const command={kind:'removeWall',id:'two-task-shared-gate-removal',targetId:gate.id};
+ const starts=()=>f.records.filter(row=>row.kind==='task-start'&&row.committed);
+ const pose=worker=>[worker.x,worker.z,worker.heading,worker.runPhase,worker.walkPhase,worker.carryPhase,worker.runRemaining];
+ const settle=async promise=>{
+  let done=false;
+  promise.then(()=>{done=true;},()=>{done=true;});
+  await untilProduction(f,()=>done,{publish:false});
+  return promise;
+ };
+ try{
+  await untilProduction(f,()=>starts().length===2);
+  let cut;
+  for(let i=0;i<80;i++){
+   const view=f.advance(.025);await f.present();
+   const opening=view.structures.find(s=>s.id===gate.id).gateOpen;
+   if(opening>0&&opening<1&&view.workers.every(worker=>worker.nativeRouteAdmission==='native-task')){cut=view;break;}
+  }
+  assert(cut,'Both Task14 routes must be active while their gate is moving');
+  const previous=starts();
+  assert.deepEqual(previous.map(row=>row.resources.actorId),[900011,900012]);
+  assert.deepEqual(previous.map(row=>row.resources.gates.map(gate=>gate.gateId)),[[1000000],[1000000]]);
+  await settle(f.authority.prepareNativeStructureCommand(command));
+  const [stop]=f.records.filter(row=>row.kind==='task-route-stop'&&row.committed);
+  assert(stop);
+  assert.deepEqual(stop.resources.nativeStop.routes.map(owner=>owner.bodyId),previous.map(row=>row.resources.bodyId));
+  assert.equal(stop.resources.nativeStop.gates.length,1);
+  assert.equal(f.records.filter(row=>row.kind==='task-route-stop').length,1);
+  assert.deepEqual(f.snapshot().workers.map(pose),cut.workers.map(pose));
+  const fromDraw=f.host.inspect().nativeRouteFrame;
+  assert.deepEqual(fromDraw.bindings.filter(row=>row.nativeStopped?.actorId&&row.bodyReference)
+   .map(row=>row.nativeStopped.actorId),[900011,900012]);
+  const removed=await settle(f.structureCommand(command));
+  assert.equal(removed.value,true,removed.rejection);
+  assert.deepEqual(removed.events.filter(row=>row.type==='WallRemoved').map(row=>row.targetId),[gate.id]);
+  const projected=JSON.parse(removed.snapshot);
+  assert.equal(projected.structures.some(row=>row.id===gate.id),false);
+  assert.deepEqual(projected.ledger.entries[command.id],{n:'10',d:'1'});
+  assert.deepEqual(projected.workers.map(w=>w.nativeRouteAdmission),['pending-resources','pending-resources']);
+  assert.deepEqual(projected.workers.map(w=>w.taskId),cut.workers.map(w=>w.taskId));
+  assert.deepEqual(projected.workers.map(pose),cut.workers.map(pose));
+  const removal=f.records.find(row=>row.kind==='barrier-addition'&&row.committed);
+  await settle(removal.packet.presented);
+  const removalFrame=f.host.inspect().nativeRouteFrame;
+  assert.equal(removalFrame.sequence,removal.packet.sequence);
+  assert.deepEqual(removalFrame.bindings.filter(row=>row.nativeStopped?.actorId&&row.bodyReference)
+   .map(row=>row.bodyReference.bodyId),[1,2]);
+  assert(!removalFrame.bindings.some(row=>row.nativeGate?.gateId===1000000||row.nativeStopped?.gateId===1000000));
+  await settle(f.authority.finishNativeStructureCommand(command));
+  for(let i=0;i<100&&starts().length<4;i++){f.advance(.025);await f.present();}
+  const current=starts().slice(2);
+  assert.deepEqual(current.map(row=>[row.resources.actorId,row.resources.bodyId,row.resources.taskId,row.resources.gates.length]),
+   previous.map(row=>[row.resources.actorId,row.resources.bodyId,row.resources.taskId,0]));
+  assert.deepEqual(f.faults,[]);
+  assert.deepEqual(f.host.inspect().errors,[]);
+ }catch(error){
+  t.diagnostic(JSON.stringify({faults:f.faults,errors:f.host.inspect().errors,
+   packets:f.records.filter(row=>row.kind!=='task-start').map(row=>[row.kind,row.committed,row.aborted,row.packet?.sequence])}));
+  throw error;
+ }finally{await f.close();}
+});
+
 async function recoverAfterRetainedGateRemoval(world,{kind,acquired,removal,boundary,at,age}){
  const profile=nativeWorkerRouteRecoveryProfile(kind),{reference:ref}=acquired;
  const {actorId,bodyId,worldBoundary:previous}=ref,epoch=previous.effectiveTime;

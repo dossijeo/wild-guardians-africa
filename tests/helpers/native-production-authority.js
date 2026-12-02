@@ -308,17 +308,28 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
 function prepareWorkerStoppedDraw(g,stop,records,record,signal){
  const task=stop.kind==='native-task-route-stop-reference',stroll=stop.kind==='native-idle-stroll-stop-reference';
  const kind=stop.carryFlight?'task-consequence':task?'task-start':stroll?'idle-stroll':'farm-arrival';
- const prior=records.findLast(r=>r.kind===kind&&r.committed&&nativeResourceAdmissionProfile(r.kind).reference(r.resources).actorId===stop.sourceRoute.actorId);if(!prior)throw Error('Stopped worker has no acquired packet');
- const epoch=nativeResourceAdmissionProfile(prior.kind).reference(prior.resources).worldBoundary.effectiveTime,selector={kind:task?'native-task-route-stopped-body':stroll?'native-idle-stroll-stopped-body':'native-farm-arrival-stopped-body',version:1,stop,actorId:stop.sourceRoute.actorId};
- const buffer=g.client.device.createBuffer({label:'worker-authority-stopped-values',size:48,usage:72}),group=g.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});g.client.device.queue.writeBuffer(buffer,0,new Float32Array(12));
- g.client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,nativeStopped:selector});['age',...Object.keys(NATIVE_STOP_POSE_FIELDS)].forEach((field,i)=>g.client.registerClockBinding(buffer,{byteOffset:(i+1)*4,semantic:'stop-value',epoch,nativeStopped:selector,stopField:field}));
+ const settled=new Map();
+ const groups=stop.routes.filter(owner=>owner.state===4).map(({nativeRoute:{actorId}})=>{
+  const prior=records.findLast(r=>r.kind===kind&&r.committed&&nativeResourceAdmissionProfile(r.kind).reference(r.resources).actorId===actorId);
+  if(!prior)throw Error('Stopped worker has no acquired packet');
+  const epoch=nativeResourceAdmissionProfile(prior.kind).reference(prior.resources).worldBoundary.effectiveTime;
+  const selector={kind:nativeGateStopCodec(stop).stoppedBodyKind,version:1,stop,actorId};
+  const buffer=g.client.device.createBuffer({label:'worker-authority-stopped-values',size:48,usage:72});
+  g.client.device.queue.writeBuffer(buffer,0,new Float32Array(12));
+  g.client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch,nativeStopped:selector});
+  ['age',...Object.keys(NATIVE_STOP_POSE_FIELDS)].forEach((field,i)=>g.client.registerClockBinding(buffer,{byteOffset:(i+1)*4,semantic:'stop-value',epoch,nativeStopped:selector,stopField:field}));
+  if(task)prior.gateGroups?.forEach((group,i)=>{
+   const gate=prior.resources.gates[i];
+   if(!stop.gates.some(g=>g.gateId===gate.gateId))settled.set(gate.gateId,group);
+  });
+  return g.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+ });
  // A motor has its own physical uniform group, omitted by a later removal.
  // The Host supplies its acquired scalar; this fixture supplies no final value.
  const motorGroups=[];record.motorBuffers=[];
  for(const gate of stop.gates){const buffer=g.client.device.createBuffer({label:'worker-authority-stopped-motor',size:16,usage:72}),motor=g.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});g.client.device.queue.writeBuffer(buffer,0,new Float32Array(4));g.client.registerClockBinding(buffer,{byteOffset:0,semantic:'stop-value',epoch:stop.worldBoundary.effectiveTime,nativeStopped:{kind:nativeGateStopCodec(stop).stoppedGateKind,version:1,stop,...gate},stopField:'opening'});motorGroups.push(motor);record.motorBuffers.push(buffer);}
- record.stoppedGroup=group;
- const settled=task?prior.gateGroups?.filter((_,i)=>!stop.gates.some(gate=>gate.gateId===prior.resources.gates[i].gateId))??[]:[];
- return prepareExistingGroup(g,[group,...motorGroups,...settled],{nativeWorldBoundary:stop.worldBoundary,[task?'nativeTaskRouteStopTemplate':stroll?'nativeIdleStrollStopTemplate':'nativeFarmArrivalStopTemplate']:stop,clock:{version:1,epoch:0,elapsed:stop.worldBoundary.effectiveTime,safeUntil:Number.MAX_SAFE_INTEGER,anchorAbsoluteMs:0,paused:true,segments:[]}},signal);
+ record.stoppedGroup=groups.length===1?groups[0]:groups;
+ return prepareExistingGroup(g,[...groups,...motorGroups,...settled.values()],{nativeWorldBoundary:stop.worldBoundary,[task?'nativeTaskRouteStopTemplate':stroll?'nativeIdleStrollStopTemplate':'nativeFarmArrivalStopTemplate']:stop,clock:{version:1,epoch:0,elapsed:stop.worldBoundary.effectiveTime,safeUntil:Number.MAX_SAFE_INTEGER,anchorAbsoluteMs:0,paused:true,segments:[]}},signal);
 }
 
 function encodeExistingGroup(g,group,metadata,beforeDraw){

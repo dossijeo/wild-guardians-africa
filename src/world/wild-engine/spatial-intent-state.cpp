@@ -1269,13 +1269,13 @@ void indexRouteDependencies(IntentState& s,ActiveIntent& intent){
   }
   if(original!=intent.profile)spatial_select_nav_profile_index(original);
 }
-void drainStoppedReservations(IntentState& s);
+void drainStoppedReservations(IntentState& s,const std::set<uint64_t>* stoppedTasks=nullptr);
 bool intentHasSuspendedRoute(const IntentState& s,const ActiveIntent& intent){
   if(intent.slot>=s.routeSlots.size())return false;
   const auto& route=s.routeSlots[intent.slot];
   return route.active&&route.suspended&&route.actor==intent.actor&&route.generation==intent.generation;
 }
-uint64_t emitIntentChange(IntentState& s,ActiveIntent& intent){
+uint64_t emitIntentChange(IntentState& s,ActiveIntent& intent,const std::set<uint64_t>* stoppedTasks=nullptr){
   intent.pendingTaskCancellation.reset();
   indexRouteDependencies(s,intent);
   const IntentEvent event=intent.state==PlanningState::RouteActive?
@@ -1297,7 +1297,7 @@ uint64_t emitIntentChange(IntentState& s,ActiveIntent& intent){
     intent.revokedGeneration?double(s.session):0,double(intent.revokedSlot),
     double(intent.revokedGeneration),double(int(event)),double(intentProtocolVersion)});
   intent.revokedSlot=0;intent.revokedGeneration=0;
-  drainStoppedReservations(s);
+  drainStoppedReservations(s,stoppedTasks);
   return transitionSequence;
 }
 void releaseGateCrossings(IntentState&,const RouteSlot&,bool keepGateMotor=false);
@@ -1364,8 +1364,11 @@ bool suspendRoute(IntentState& s,ActiveIntent& intent){
   intent.generation=route.generation;intent.state=PlanningState::WaitingBlocked;
   intent.runBudget=pose[14];s.bodyDomainActive=true;s.residencyPinRevision++;s.routeSuspensions++;return true;
 }
-void stopRouteForEvent(IntentState& s,ActiveIntent& intent){
-  if(suspendRoute(s,intent))return;
+void stopRouteForEvent(IntentState& s,ActiveIntent& intent,bool preserveTask=false){
+  if(suspendRoute(s,intent)){
+    if(preserveTask)s.routeSlots[intent.slot].stoppedTaskForHome=true;
+    return;
+  }
   releaseRoute(s,intent);intent.state=PlanningState::NeedsPlan;
 }
 void releaseIntent(IntentState& s,uint64_t actor,PlanningState next,bool notify=true,bool keepGateMotor=false){
@@ -1885,6 +1888,7 @@ int spatialIntentBeginWorldPreview(){
   s.worldPreviewRetainsRoutes=true;s.worldPreviewStoppedRoutes.clear();s.worldMutationPreview=true;return 1;
 }
 void spatialIntentEndWorldPreview(){state().worldMutationPreview=false;}
+bool projectWorldRouteStops(const IntentState&,const std::set<uint64_t>&,std::vector<double>&,std::vector<double>&);
 int spatialIntentStopWorkerRoute(const SpatialWorldProposalInput& input){
  const bool carryFlight=input.kind==25&&input.mode==spatialCarryFlightStopMode;
  if((input.kind!=12&&input.kind!=24&&input.kind!=25)||(!carryFlight&&input.mode)||
@@ -1911,11 +1915,22 @@ int spatialIntentStopWorkerRoute(const SpatialWorldProposalInput& input){
  // The existing world preflight expands the same held-disc/gate stop closure.
  // Neither preview nor resource capture mutates this actor or its trajectory.
  if(s.worldMutationPreview){s.worldPreviewStoppedRoutes.insert(actor);s.worldPreviewRetainsRoutes=false;return 1;}
+ std::set<uint64_t> stoppedTasks;
+ if(input.kind==25&&!carryFlight){
+   // Read the executed sources before the first suspension freezes a shared
+   // motor and makes dependent routes ineligible for execution reads.
+   std::vector<double> routes,gates;
+   if(!projectWorldRouteStops(s,{actor},routes,gates))return 0;
+   for(size_t i=0;i<routes.size();i+=26){
+     const uint64_t peer=uint64_t(routes[i]);
+     if(peer!=actor&&routes[i+5]==double(PlanningState::WaitingBlocked)&&executedTaskRoute(s,peer))stoppedTasks.insert(peer);
+   }
+ }
  if(!suspendRoute(s,intent))return 0;
  auto& route=s.routeSlots[intent.slot];
  route.stoppedTaskForHome=input.kind==25;
  route.stoppedDeliveryCrate=crate;route.stoppedDeliveryRaid=event;
- emitIntentChange(s,intent);drainStoppedReservations(s);s.entityRevision++;return 1;
+ emitIntentChange(s,intent,&stoppedTasks);s.entityRevision++;return 1;
 }
 // Transient consequence rows on the existing proposal, never another world or
 // route store. Expand the same held-disc/gate closure using shared predicates.

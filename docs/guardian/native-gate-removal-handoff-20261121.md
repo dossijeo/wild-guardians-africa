@@ -239,6 +239,25 @@ entrega de 14 monedas. La retirada cancelada quedó sin reembolso y la
 adquirida conservó su único abono de 10.
 [Recibo de los dos trabajadores](performance/native-task25-gate-removal-idle-peer-20261202.json).
 
+## Dos Task14 sobre el mismo motor
+
+Dos rutas Task14 adquiridas en Desierto comparten una promesa de apertura. Al
+retirar el portón durante la apertura, Stop25 acredita los dos cuerpos y una
+sola proyección del motor. El WASM anterior detenía a los dos trabajadores
+pero perdía el recibo de la segunda Task14. Cada trabajador conserva ahora su
+asignación, objetivo, pose y generación detenida. El control de Draw exige
+que el siguiente pedido corresponda al mismo cuerpo en el recibo adquirido.
+
+Game, ambos puertos y Draw determinista presentan la parada, confirman un
+reembolso de 10 y readmiten ambas tareas con sus cuerpos originales y sin
+el portón. El control de WASM comprueba también que cancelar la propuesta de
+Stop25 conserva los cuerpos y la topología. La pérdida de Draw con READY
+retenido aún rechaza por falta de un recibo de recuperación para las dos
+tareas. Después de GO también rechaza al intentar abrir ese corte. La
+recuperación conjunta y el recorrido en hardware siguen abiertos.
+[Control de WASM](../../tests/native-gate-removal-native.test.js) ·
+[Control integrado](../../tests/native-terminal-worker-task-recovery.test.js).
+
 ## Implementaciones consultadas
 
 - Detour registra la solicitud de retirada y actualiza los tiles afectados antes de liberar la identidad del obstáculo. Wild prepara la ausencia con el dueño existente y aplica el cambio a los proxies originales. [DetourTileCache v1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp).

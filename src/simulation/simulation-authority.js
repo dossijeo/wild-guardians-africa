@@ -1964,9 +1964,25 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         return false;
       throw Error('Native structure preflight requires an unsupported route stop');
     }
+    function recordStoppedTask(actor,task){
+      const witness=planner.nativeTaskCancellationSource(actor);
+      const {assignmentSequence,routeHandle}=task.nativeRoute;
+      const nextGeneration=routeHandle.generation===0xffffffff?1:routeHandle.generation+1;
+      if(witness?.phase!==25||witness.bodyId!==task.bodyId||witness.taskId!==task.taskId||
+         witness.targetId!==task.targetId||witness.nativeSession!==routeHandle.session||
+         witness.sourceSequence!==assignmentSequence||witness.routeSlot!==routeHandle.slot||
+         witness.routeGeneration!==nextGeneration||witness.sourceAt!==game.elapsed)return false;
+      const worker=game.workers.find(item=>item.id==='worker-'+actor);
+      if(!(worker&&planner.projectNativeTaskExecution(game,worker)?.held))return false;
+      (owner.stoppedTasks??=[]).push(witness);
+      return true;
+    }
     for(const {actor,farm,task} of sources){
       if(farm&&planner.nativeFarmArrivalHeldExecution(actor))continue;
       const currentTask=task&&planner.nativeTaskExecution(actor);
+      // Stopping a gate's moving motor can suspend another Task in the same
+      // transaction. Its native witness replaces a second stop request.
+      if(task&&!currentTask&&recordStoppedTask(actor,task))continue;
       if(farm?!sameNativeFarmArrivalRouteAttestation(farm,planner.nativeFarmArrivalRouteBinding(actor)):
         !currentTask||currentTask.arrived||!sameNativeRouteReference(task.nativeRoute,currentTask.nativeRoute))
         throw Error('Native structure route source changed');
@@ -1981,11 +1997,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         throw error;
       }
       if(task){
-        const worker=game.workers.find(item=>item.id==='worker-'+actor);
-        const execution=worker&&planner.projectNativeTaskExecution(game,worker);
-        const witness=planner.nativeTaskCancellationSource(actor);
-        if(!execution?.held||witness?.phase!==25||witness.bodyId!==task.bodyId)throw Error('Native structure lost its stopped Task');
-        (owner.stoppedTasks??=[]).push(witness);
+        if(!recordStoppedTask(actor,task))throw Error('Native structure lost its stopped Task');
       }else for(const worker of game.workers)if(planner.nativeFarmArrivalHeldExecution(worker.id))planner.projectNativeFarmArrivalExecution(game,worker);
     }
     return true;

@@ -237,7 +237,7 @@ template<class Excluded,class Visit> void visitStoppedReservationConflicts(
     if(reservationConflict({&route},{nullptr,stopped.x,stopped.z},route.radius+stopped.r,s.effectiveTime,at))visit(actor,at);
   }
 }
-void drainStoppedReservations(IntentState& s){
+void drainStoppedReservations(IntentState& s,const std::set<uint64_t>* stoppedTasks){
   if(s.drainingStops)return;
   s.drainingStops=true;
   while(!s.stoppedGateRouteActors.empty()||!s.stoppedReservationBodies.empty()){
@@ -245,7 +245,7 @@ void drainStoppedReservations(IntentState& s){
       const uint64_t actor=*s.stoppedGateRouteActors.begin();s.stoppedGateRouteActors.erase(actor);
       const auto found=s.activeIntents.find(actor);
       if(found!=s.activeIntents.end()&&found->second.state==PlanningState::RouteActive){
-        auto& intent=found->second;stopRouteForEvent(s,intent);
+        auto& intent=found->second;stopRouteForEvent(s,intent,stoppedTasks&&stoppedTasks->count(actor));
         s.invalidations++;s.executionStopInvalidations++;emitIntentChange(s,intent);
       }
       continue;
@@ -278,7 +278,7 @@ void drainStoppedReservations(IntentState& s){
           return;
         }
       }
-      stopRouteForEvent(s,intent);
+      stopRouteForEvent(s,intent,stoppedTasks&&stoppedTasks->count(actor));
       s.invalidations++;s.executionStopInvalidations++;emitIntentChange(s,intent);
     });
   }
