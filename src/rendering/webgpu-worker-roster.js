@@ -350,7 +350,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
       if(!current())throw Error('Recovery pose or committed owner differs');
       const support=source.terrain.prepareNativeRoute(resources.presentation,{terrainManifest:source.terrainManifest});
       const proofField=carry?'nativeConsequenceBinding':profile.bindingField;
-      return prepareWorkerRoute(actorId,support,options,{resources,current,recoveryCut:source.recoveryCut,
+      return prepareWorkerRoute(actorId,support,options,{resources,current,recoveryCut:source.recoveryCut,gateCount:source.gateCount,
         binding:{[proofField]:b,[profile.clockField]:r,...(home||carry?{}:farm?
           {farmTaskPolicy:completedFarmPolicy(entry.entity,r.sourceRequest)}:task?
           {taskHomePolicy:farmTaskPolicy(entry.entity)}:{strollHomePolicy:farmTaskPolicy(entry.entity)})}});
@@ -451,7 +451,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
     candidate={actor,motion,variant,binding,packet,support,crateId,...recovery?.binding,preparedRun:needsRunning,preparedIdle:needsIdle,nativeRoute:packet.nativeRoute,start:recovery?.stopped?recovery.binding.suspended.suspendedAt:packet.startTime,end:recovery?.stopped?Number.MAX_SAFE_INTEGER:packet.endTime};
    }catch(error){binding?.dispose();variant?.dispose();motion.dispose();throw error;}
    candidate.gateParticipants=[];
-   const gateCount=recovery?.stopped?.gateCount??packet.gates.length;
+   const gateCount=recovery?.stopped?.gateCount??recovery?.gateCount??packet.gates.length;
    if(gateCount){if(typeof prepareGateParticipants!=='function'||typeof pipelineAdmission.prepareManyAndPublish!=='function')throw Error('Native gate resource admission unavailable');candidate.gateParticipants=prepareGateParticipants({packet,motion,getPickTime,signal:controller.signal});check();if(!Array.isArray(candidate.gateParticipants)||candidate.gateParticipants.length!==gateCount)throw Error('Incomplete native gate resource preparation');}
    const options={signal:controller.signal,include:variant.materialAlternatives.map(item=>item.mesh),materialAlternatives:binding.materialAlternatives()};
    const publish=()=>{

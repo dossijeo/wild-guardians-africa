@@ -1,6 +1,6 @@
 import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,matchesCenterRuinCommit,verifiesCenter} from '../world/native-center-ruin-source.js';
-import {copyNativeRecoveryGroup,copyNativeRuinMotors,copyPendingFlightRecovery,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
+import {copyNativeRecoveryGroup,copyNativeRuinMotors,copyPendingFlightRecovery,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredSharedTaskGate,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
 import {pendingWorkerRecoveryMatches} from '../world/native-pending-worker-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
 import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePendingNightCenterMatches,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
@@ -973,6 +973,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       return {resources,execution,profile,crop,ref,actorId:(crop?'animal-':'worker-')+execution.actorId};
     });
     const replayed=preparedNativeWorldBoundary,boundary=grouped?source.worldBoundary:members[0].ref.worldBoundary;
+    const sharedTaskGate=recoveredSharedTaskGate(members.map(({profile,execution})=>({kind:profile.kind,proof:execution.binding})),boundary);
     const retainedRemoval=source.retainedGateRemoval===undefined?null:copyNativeRecoveryGroup({...source,
       members:members.map(({profile,execution})=>({kind:profile.kind,proof:execution.binding}))},boundary).retainedGateRemoval.binding.reference;
     const removalCurrent=()=>!retainedRemoval||!state.structures.some(row=>row.id===retainedRemoval.removal.entityId)&&
@@ -1266,13 +1267,15 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
             getPickPhaseOffset:(reference,period)=>nativePickFrame.getIdleCyclePhaseOffset(reference,period)});
         }else{
           const home=profile.kind===18,farm=profile.kind===23,task=profile.kind===14,carry=profile.kind===16;
-          const gates=(resources.presentation?.gates??[]).map(({nativeRoute,...gate})=>({...gate,worldBoundary:ref.worldBoundary}));
+          const gates=(resources.presentation?.gates??[]).filter(gate=>gate.gateId!==sharedTaskGate?.gateId||ref.actorId===sharedTaskGate.actorId)
+            .map(({nativeRoute,...gate})=>({...gate,worldBoundary:ref.worldBoundary}));
           if(gates.length){
             const gatesReady=settlements.nativeGatePreparationReadiness({gates});
             await waitNativePublication(sequence,ownerSignal??new AbortController().signal,gatesReady);
             if(ownerSignal?.aborted||!current())throw Error('Recovered gate source is no longer current');
           }
-          await workers.prepareRecoveredWorkerRoute({...input,terrain:terrainSupport,nightHomeAt},{signal:ownerSignal,isCurrent:current,
+          await workers.prepareRecoveredWorkerRoute({...input,terrain:terrainSupport,nightHomeAt,
+            ...(sharedTaskGate?{gateCount:gates.length}:{})},{signal:ownerSignal,isCurrent:current,
             getPickTime:()=>nativePickFrame[home?'getHomeTime':farm?'getFarmArrivalTime':task?'getStartTime':carry?'getConsequenceTime':'getStrollTime'](ref,ref.worldBoundary.effectiveTime),
             ...(home||task||carry?{}:{getPickIdleOffset:duration=>nativePickFrame[farm?'getFarmArrivalIdleOffset':'getStrollIdleOffset'](ref,ref.worldBoundary.effectiveTime,duration)}),
             prepareGateParticipants:({signal})=>settlements.prepareNativeGateMotors({gates},{signal,

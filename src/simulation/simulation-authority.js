@@ -1990,8 +1990,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!resources||!manifest)throw Error('Native structure preparation lacks its resource owner');
       const stop=farm?planner.stopNativeFarmArrivalAfterGpuQuiescence:planner.stopNativeTaskRouteAfterGpuQuiescence;
       const gate=task&&owner.openRemovalGate;
-      if(gate?.gateOpen===1&&owner.stoppedTasks?.length){
-        owner.gateStopCut={world:planner.nativeWorldResourceBoundary(),gate,route:currentTask.nativeRoute};
+      if(gate?.gateOpen===1){
+        const beforeFirst=!owner.stoppedTasks?.length;
+        const cohort=beforeFirst?ordinaryWorkerRecovery():null;
+        if(!beforeFirst||cohort?.executions.length===2&&cohort.members.every(({kind})=>kind===14)&&
+           cohort.executions.every(({binding})=>binding.gateIds.length===1&&binding.gateIds[0]===removingGateId))
+          owner.gateStopCut={world:planner.nativeWorldResourceBoundary(),gate,route:currentTask.nativeRoute,
+            ...(beforeFirst?{tasks:cohort.executions.map(({binding})=>binding)}:{})};
       }
       const stopped=await stop({actorId:actor,getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
         ...(task&&removingGateId!==null?{removingGateId}:{}),
@@ -2245,16 +2250,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const time=game.elapsed;
     const pendingStopCurrent=()=>{
       if(!gateStopCut)return true;
-      const {gate,route}=gateStopCut,execution=planner.nativeTaskExecution(route.actorId);
+      const {gate,route,tasks}=gateStopCut,execution=planner.nativeTaskExecution(route.actorId);
+      const cohort=tasks?ordinaryWorkerRecovery():null;
       return nativeGateOwners.includes(gate)&&gate.gateOpen===1&&execution?.arrived===false&&
-        sameNativeRouteReference(execution.nativeRoute,route);
+        sameNativeRouteReference(execution.nativeRoute,route)&&(!tasks||cohort?.executions.length===tasks.length&&
+          cohort.executions.every((row,i)=>nativeWorkerRouteRecoveryProfile(14).sameAttestation(row.binding,tasks[i])));
     };
     const current=()=>!closed&&!nativeStructureFailure&&control===nativeIntentControl&&resources===nativeResourcePreparation&&
       nativeProduction.isQuiesced(receipt)&&game.elapsed===time&&sameNativeWorldBoundary(planner.nativeWorldResourceBoundary(),cut.world)&&pendingStopCurrent();
     if(!current()||owner.drawLoss||owner.release||owner.consumed||stoppedGateTaskLoss)
       return Promise.reject(Error('Native gate removal is outside its recoverable preparation cut'));
     const sources=(owner.stoppedTasks??[]).map(stoppedGateTaskSource);
-    if(sources.length&&(!Number.isSafeInteger(lossHoldId)||lossHoldId<1||sources.some(source=>!source)))
+    if((sources.length||gateStopCut?.tasks)&&(!Number.isSafeInteger(lossHoldId)||lossHoldId<1||sources.some(source=>!source)))
       return Promise.reject(Error('Native gate removal lacks its retained Stop25 task'));
     // Cancel only the unconsumed proposal. Recovery takes the producer hold
     // before cancelling callbacks, so the ordinary command cannot resume it.
@@ -2274,7 +2281,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         const retired=control.connections().current;
         if(!current()||!callbacks.terminal||!callbacks.callbacksSettled||!draw||!retired?.drained||
            !sameNativeWorldBoundary(retired.worldBoundary,cut.world))throw Error('Terminal draw changed the unconsumed gate removal cut');
-        if(sources.length){
+        if(sources.length||gateStopCut?.tasks){
           if(sources.some(source=>!sameTask25RecoverySource(stoppedGateTaskSource(source.cancellation),source)))throw Error('Terminal draw changed its retained Stop25 task');
           stoppedGateTaskLoss={owner,holdId:lossHoldId,receipt,sources,replacementProved:false};
         }
@@ -3306,6 +3313,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(carryRaidLoss)carryRaidLoss.replacementProved=false;
       if(nightHomeLoss)nightHomeLoss.replacementProved=false;
       if(gatedRefugeHold)gatedRefugeHold.replacementProved=false;
+      if(stoppedGateTaskLoss)stoppedGateTaskLoss.replacementProved=false;
       const cropLoss=cropWaveSubmissionLoss?.retired?cropWaveSubmissionLoss:null;
       if(cropLoss)cropLoss.replacementProved=false;
       const routes=route.members??[route],previous=recoveryGroup(route);
@@ -3378,7 +3386,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
       if(stoppedGateTaskLoss){
         const loss=stoppedGateTaskLoss;
-        const removal=loss.sources[0].removal?.reference;
+        const removal=loss.sources[0]?.removal?.reference;
         if(loss.holdId!==holdId||loss.receipt!==receipt||loss.sources.some(source=>!sameTask25RecoverySource(
            live.executions.find(({actorId})=>actorId===source.reference.actorId)?.binding,source))||
            removal&&(draw.removedGateId!==Number(removal.removal.entityId.slice(10))||!sameNativeWorldBoundary(draw.worldBoundary,removal.worldBoundary)))

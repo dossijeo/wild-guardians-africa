@@ -1,6 +1,6 @@
 import {copyNativeShieldCropExpiry,sameNativeShieldCropExpiry} from '../world/native-shield-world.js';
 import {centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
-import {copyNativeIdleCycleRecoveryPhase,copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,MAX_RECOVERED_WORKERS,nativeRecoveryCovers,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredNativeGateSamples,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery} from '../world/native-worker-route-recovery.js';
+import {copyNativeIdleCycleRecoveryPhase,copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,MAX_RECOVERED_WORKERS,nativeRecoveryCovers,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredNativeGateSamples,recoveredSharedTaskGate,recoveredWorkerGateIds,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery} from '../world/native-worker-route-recovery.js';
 import {sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
 import {samePendingWorkerRecovery} from '../world/native-pending-worker-recovery.js';
 import {matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
@@ -171,6 +171,7 @@ export function createNativeIntentControlPublication({port,session,observe,
         const refuge=ruinRefuge??recoveryBaseline?.refuge;
         const {pendingFlight,pendingWorkers,guardianFall,cropWave,gateMotion,pendingGateMotion,repairedWall,refugeGates}=recoveryBaseline??{};
         const removal=recoveredGateRemovalReference(recoveryBaseline,members);
+        const sharedTaskGate=members&&recoveredSharedTaskGate(members,worldBoundary);
         const removedGateId=removal?Number(removal.removal.entityId.slice('structure-'.length)):undefined;
         if(!members||draw.holdId!==recoveryBaseline.holdId||draw.consumerToken!==consumerToken||
            !Number.isSafeInteger(draw.frameSequence)||draw.frameSequence<1||draw.elapsed!==fence.effectiveTime||
@@ -201,7 +202,7 @@ export function createNativeIntentControlPublication({port,session,observe,
            !Array.isArray(rows)||rows.length!==members.length||!members.every(({kind,proof,idleCyclePhase},i)=>{
              const row=rows[i],profile=nativeWorkerRouteRecoveryProfile(kind);
              if(row?.kind!==kind)return false;
-             const gates=recoveredNativeGateSamples(row),gateIds=nativeRecoveryGates(proof),boundary=proof.reference.worldBoundary;
+             const gates=recoveredNativeGateSamples(row),gateIds=recoveredWorkerGateIds(proof,sharedTaskGate),boundary=proof.reference.worldBoundary;
              return row.assignmentSequence===nativeRecoverySequence(proof)&&
                row.phaseDelay===idleCyclePhase?.phaseDelay&&
                profile.sameReference(row[profile.clockField],proof.reference)&&Number.isFinite(row.relativeTime)&&row.relativeTime>=0&&
