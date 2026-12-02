@@ -2625,8 +2625,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Como referencia, Godot `4.4-stable` separa `main_loop->initialize()` de
   `Main::iteration()` en `platform/windows/os_windows.cpp`; aquí se conserva
   la activación de reloj existente y se completa la readmisión antes de ella.
-  Falta validar el recorrido completo con el reloj ordinario y comparar la
-  partida continua con la recarga en GPU física.
+  La [incursión restaurada completa](performance/native-desert-restored-mixed-ordinary-raid-20261202.json)
+  con reloj ordinario conserva dos impactos, 560 HP, cultivos y saldo, y
+  devuelve al trabajador al refugio. Los cinco programas del facóquero se
+  envían a edad cero sobre el mismo cuerpo; el envío 499 acredita su ausencia
+  antes del drenaje. Queda comparar la partida continua con la recarga del
+  corte exacto de esa misma partida en GPU física.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
