@@ -87,8 +87,8 @@ function traceRouteSurface(source){
   ])source=inject(source,anchor,packet(stage)+'\n'+anchor);
   return source;
 }
-function traceRouteAdmission(source){
- const mark=stage=>`if(protocol?.motionKind==='animal-crop-route'&&preparedMotionTemplate?.purpose==='center')auditSend('route-fence',{stage:'${stage}',boundary:preparedWorldBoundary,elapsed:simulationTime(),at:performance.timeOrigin+performance.now()});`;
+function traceRaidFence(source,{strike=false}={}){
+ const mark=stage=>`if(protocol?.motionKind==='animal-crop-${strike?'strike':'route'}'&&preparedMotionTemplate?.purpose==='center')auditSend('${strike?'strike':'route'}-fence',{stage:'${stage}',boundary:preparedWorldBoundary,elapsed:simulationTime(),at:performance.timeOrigin+performance.now()});`;
  for(const [anchor,stage] of [
   ['if(source.waitForMutationOpportunity)await source.waitForMutationOpportunity','opportunity-request'],
   ['const quiescence=protocol?.deferred?source.status()', 'opportunity-ready'],
@@ -251,9 +251,10 @@ const overlays=new Map([
  ]:[]),
  ...(firstRouteOnly?[
   [routeSurface,broadcast+traceRouteSurface(readFileSync(routeSurface,'utf8').replaceAll('\r\n','\n'))],
-  [routeAdmission,broadcast+traceRouteAdmission(readFileSync(routeAdmission,'utf8'))],
+  [routeAdmission,broadcast+traceRaidFence(readFileSync(routeAdmission,'utf8'))],
  ]:[]),
- ...(traceRaid?[[production,broadcast+traceStrike(traceWake?traceStrikeWake(readFileSync(production,'utf8').replaceAll('\r\n','\n')):readFileSync(production,'utf8'))]]:[]),
+ ...(mixedFinish?[[routeAdmission,broadcast+traceRaidFence(readFileSync(routeAdmission,'utf8'),{strike:true})]]:[]),
+ ...(traceRaid||mixedFinish?[[production,broadcast+traceStrike(traceWake?traceStrikeWake(readFileSync(production,'utf8').replaceAll('\r\n','\n')):readFileSync(production,'utf8'))]]:[]),
  ...(traceWake?[[intentBridge,broadcast+`const seenArrival=new Set(),strikeArrivals=globalThis.stagedAuditStrikeArrivals=new Map();\n`+inject(readFileSync(intentBridge,'utf8'),
   'const shieldPolygon=h[23]||0;',`if(mode===2&&purpose==='center'&&h[13]===1){
    const key=actor+':'+h[19];if(!seenArrival.has(key)){
@@ -572,7 +573,19 @@ try{
    assert.deepEqual(crops(final),crops(game));assert.deepEqual(final.ledger,game.ledger);
    assert.ok(draws.length&&draws.every(d=>d.ref.worldBoundary.authorityEpoch===epoch&&d.ref.bodyId===before.rows[1].nativeAnimalCrop.bodyId&&d.elapsed>=d.executionEpoch));
    assert.ok(draws.at(-1).ref.purpose==='retreat'&&absence.elapsed>=draws.at(-1).elapsed);
-   report.mixedFinish={policy:mixedFinish,events,draws,absence,workers,hp:center.hp,crops:crops(final),ledgerUnchanged:true};
+   const strike=draws.find(d=>d.ref.kind===27);
+   assert.ok(strike,'Missing submitted first Strike27');
+   const stages=await wait('first mixed Strike27 admission receipt',()=>{
+    const related=notes.filter(n=>n.kind==='strike-stage'&&n.actorId===beast&&n.requestSequence===strike.ref.requestSequence);
+    return related.some(n=>matchesFirstStrikeAdmission(strike,n))?related:null;
+   },{ms:5000});
+   const b=strike.ref.worldBoundary;
+   const fence=await wait('first mixed Strike27 fence marks',()=>{
+    const rows=notes.filter(n=>n.kind==='strike-fence'&&['version','authorityEpoch','nativeSession','ticket','effectiveTime'].every(k=>n.boundary?.[k]===b[k]));
+    return ['opportunity-request','opportunity-ready','quiescence-ack'].every(stage=>rows.some(n=>n.stage===stage))?rows:null;
+   },{ms:5000});
+   report.mixedFinish={policy:mixedFinish,events,draws,absence,workers,hp:center.hp,crops:crops(final),ledgerUnchanged:true,
+    firstStrike:{draw:strike,stages,fence,timing:firstStrikeTiming({draw:strike,stages})}};
   }
   await page.evaluate(()=>stagedAuditDrain());
   const drained=await wait('mixed opening Draw drains',()=>notes.find(row=>row.kind==='draw-drained'&&row.gateEpochs.includes(epoch)&&
