@@ -34,6 +34,26 @@ Quedan la restauración de Repair en curso, las retiradas con otros consumidores
 
 Pasaron 722 pruebas en 51 archivos. Los binarios standalone y pthread conservan los imports y añaden seis exports de retirada. El build de producción con WebGPU Worker y dibujo remoto terminó en 48,46 s.
 
+## Reserva de Carry16 y del paseo posterior
+
+Game y WASM reproducen una orden diurna de retirada cuando la hoja del segundo
+portón está al 33,33 % y Carry16 lleva una caja sobre el cuerpo 1. La consulta
+nativa devuelve el actor que tiene reservado el paso. La autoridad ahora entrega
+un rechazo ordinario de la orden si el actor tiene esa reserva en Carry16 o
+Idle22. No prepara la retirada ni detiene a otro miembro del grupo. La caja, el
+saldo, la pose y ambos mecanismos permanecen como estaban.
+
+El mismo Carry16 termina la entrega a t24,40 y cobra una sola vez. Su sucesor
+Idle22 vuelve a necesitar ambos portones y mantiene la orden rechazada. A t34,70
+el paseo ya ha liberado el paso. Repetir el mismo ID de orden retira el mecanismo
+2 y los tres proxies 119, 120 y 121. El otro portón permanece instalado y Game
+abona 10 monedas una sola vez. El control usa el Host con cola GPU determinista.
+La prueba falla en la revisión anterior durante la preparación de la orden.
+Pasaron 64 pruebas de retirada, cruce y recuperación. El build de producción
+con WebGPU Worker y Draw remoto terminó en 54,61 s.
+Sigue pendiente adquirir la retirada durante estas rutas conservando la caja y
+la pose. [Prueba del cruce y el reintento](../../tests/native-terminal-worker-task-recovery.test.js).
+
 ## Implementaciones consultadas
 
 - Detour registra la solicitud de retirada y actualiza los tiles afectados antes de liberar la identidad del obstáculo. Wild prepara la ausencia con el dueño existente y aplica el cambio a los proxies originales. [DetourTileCache v1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp).

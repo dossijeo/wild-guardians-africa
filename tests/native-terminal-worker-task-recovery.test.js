@@ -273,6 +273,92 @@ function gatedHarvest({gatesOnReturnOnly=false,withIdlePeer=false}={}){
  return {state,worker,crop,chunkKeys};
 }
 
+test('ordinary removal can retry after Carry16 and its Idle22 successor release the gate',{timeout:45000},async t=>{
+ const {state,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:true});
+ const gateId='structure-1000001';
+ const world=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawFarmGate:true});
+ try{
+  await untilProduction(world,()=>world.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
+  assert.equal(world.command({kind:'harvest',id:'carry-remove-gate-harvest',targetId:crop.id}).value,true);
+  let cut,carry;
+  for(let i=0;i<400&&!cut;i++){
+   const snapshot=world.advance(.05);
+   await world.present();
+   const opening=snapshot.structures.find(item=>item.id===gateId).gateOpen;
+   const frame=world.host.inspect().nativeRouteFrame;
+   const binding=frame?.bindings.find(row=>row.nativeConsequence&&row.relativeTime>0);
+   if(snapshot.workers[0].nativeRouteAdmission==='native-delivery'&&opening>0&&opening<1&&binding){
+    cut=snapshot;
+    carry=binding.nativeConsequence;
+   }
+  }
+  assert(cut,'Must start from an acquired Carry with its gate opening');
+  const crateId='crate-'+carry.crateId;
+  assert.equal(cut.workers[0].crateId,crateId);
+  const settled=promise=>{
+   let done=false;
+   promise.then(()=>{done=true;},()=>{done=true;});
+   return untilProduction(world,()=>done,{publish:false}).then(()=>promise);
+  };
+  const command={kind:'removeWall',id:'carry-remove-moving-gate',targetId:gateId};
+  async function checkRefusal(before){
+   await settled(world.authority.prepareNativeStructureCommand(command));
+   const denied=await world.structureCommand(command);
+   assert.equal(denied.value,false);
+   assert.equal(denied.rejection,'Un trabajador todavía tiene reservado el paso por esa puerta');
+   await world.authority.finishNativeStructureCommand(command);
+   const held=JSON.parse(denied.snapshot);
+   assert.deepEqual(held.structures,before.structures);
+   assert.deepEqual(held.ledger,before.ledger);
+   assert.deepEqual(held.workers,before.workers);
+   assert.deepEqual(held.crates,before.crates);
+   assert.equal(world.records.some(r=>['barrier-addition','farm-arrival-stop','task-route-stop','idle-stroll-stop'].includes(r.kind)),false);
+   assert.notEqual(world.authority.nativeIntentProductionStatus().phase,'suspended');
+   assert(!denied.events.some(event=>event.type==='WallRemoved'||event.type==='CrateDropped'));
+  }
+  await checkRefusal(cut);
+
+  let delivered;
+  for(let i=0;i<400&&!delivered;i++){
+   const snapshot=world.advance(.05);
+   await world.present();
+   if(snapshot.crates.find(crate=>crate.id===crateId)?.delivered)delivered=snapshot;
+  }
+  assert(delivered,'The original Carry must finish after the declined removal');
+  assert.equal(delivered.events.filter(event=>event.type==='CrateDelivered'&&event.targetId===crateId).length,1);
+  assert.equal(world.records.filter(r=>r.kind==='task-consequence'&&r.committed).length,1);
+  assert.deepEqual(Object.keys(delivered.ledger.entries).filter(key=>!Object.hasOwn(cut.ledger.entries,key)),[`deliver:${crateId}`]);
+  await untilProduction(world,()=>world.records.some(r=>r.kind==='idle-stroll'&&r.committed));
+  const stroll=world.snapshot();
+  assert.equal(stroll.workers[0].nativeRouteAdmission,'native-idle-stroll');
+  await checkRefusal(stroll);
+  let clear;
+  for(let i=0;i<400&&!clear;i++){
+   const snapshot=world.advance(.05);
+   await world.present();
+   if(snapshot.workers[0].nativeRouteAdmission==='native-idle')clear=snapshot;
+  }
+  assert(clear,'The idle successor must release its crossing before the retry');
+  await settled(world.authority.prepareNativeStructureCommand(command));
+  const removed=await settled(world.structureCommand(command));
+  assert.equal(removed.value,true,removed.rejection);
+  await settled(world.authority.finishNativeStructureCommand(command));
+  const after=world.snapshot();
+  assert.equal(after.structures.some(row=>row.id===gateId),false);
+  assert.equal(after.structures.some(row=>row.id==='structure-1000000'),true);
+  assert.equal(after.events.filter(event=>event.type==='WallRemoved'&&event.targetId===gateId).length,1);
+  assert.deepEqual(after.ledger.entries[command.id],{n:'10',d:'1'});
+  const result=world.records.find(r=>r.kind==='barrier-addition'&&r.committed);
+  const removal=result.resources.nativeBarrierAddition.removal;
+  assert.equal(removal.entityId,gateId);
+  assert.equal(new Set(removal.nativeIds).size,3);
+  assert.deepEqual(world.faults,[]);
+  t.diagnostic(JSON.stringify({opening:cut.structures.find(row=>row.id===gateId).gateOpen,carrier:cut.workers[0].id,
+   body:carry.bodyId,crateId,deliveryAt:delivered.elapsed,removalAt:after.elapsed,
+   refund:after.ledger.entries[command.id],removal}));
+ }finally{await world.close();}
+});
+
 test('a Desert raid stops gated Carry16 at spawn before completing the same advance',{timeout:120000},async t=>{
  const {state,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:true});
  state.wildEngineWorldVersion=WILD_ENGINE_WORLD_VERSION;

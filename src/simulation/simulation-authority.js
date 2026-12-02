@@ -1944,16 +1944,25 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     });}finally{if(repairFlightProposal===repair)repairFlightProposal=null;}
   }
 
-  async function stopNativeStructureActors(owner,impact){
+  async function stopNativeStructureActors(owner,impact,removingGateId=null){
     if(impact.status!=='ready')throw Error('Native structure stop query '+impact.status);
     // Resolve the whole cohort before stopping the first actor. The native
     // impact query is the only owner that decides which routes cross the work.
     const sources=impact.actors.map(actor=>{
       const farm=planner.nativeFarmArrivalRouteBinding(actor);
       const task=!farm&&owner.command?planner.nativeTaskExecution(actor):null;
-      if(!farm&&task?.arrived!==false)throw Error('Native structure preflight requires an unsupported route stop');
       return {actor,farm,task};
     });
+    const unsupported=sources.filter(({farm,task})=>!farm&&task?.arrived!==false);
+    if(unsupported.length){
+      // Decline the removal before stopping any member of the closure when
+      // the active delivery or stroll still holds this exact gate.
+      if(removingGateId!==null&&unsupported.every(({actor})=>
+        planner.nativeDeliveryExecution(actor)?.binding.gateIds.includes(removingGateId)||
+        planner.nativeIdleStrollBinding(actor)?.gateIds.includes(removingGateId)))
+        return false;
+      throw Error('Native structure preflight requires an unsupported route stop');
+    }
     for(const {actor,farm,task} of sources){
       if(farm&&planner.nativeFarmArrivalHeldExecution(actor))continue;
       const currentTask=task&&planner.nativeTaskExecution(actor);
@@ -1978,6 +1987,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         (owner.stoppedTasks??=[]).push(witness);
       }else for(const worker of game.workers)if(planner.nativeFarmArrivalHeldExecution(worker.id))planner.projectNativeFarmArrivalExecution(game,worker);
     }
+    return true;
   }
   function quoteNativeGateRemoval(command){
     if(typeof command.id!=='string'||!command.id||typeof command.targetId!=='string'||!command.targetId)throw TypeError('Invalid wall removal command');
@@ -1996,7 +2006,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     owner.receipt=await nativeProduction?.quiesce()??null;
     const first=quoteNativeGateRemoval(owner.command);
     if(first.rejection||first.duplicate){owner.rejection=first.rejection;owner.ready=true;return {version:1};}
-    await stopNativeStructureActors(owner,planner.inspectNativeGateRemovalStops(first.target.id));
+    const gateId=Number(first.target.id.slice('structure-'.length));
+    const stopped=await stopNativeStructureActors(owner,planner.inspectNativeGateRemovalStops(first.target.id),gateId);
+    if(!stopped){
+      owner.rejection='Un trabajador todavía tiene reservado el paso por esa puerta';
+      owner.ready=true;
+      return {version:1};
+    }
     planner.flushTaskEvents();planner.flushNativeIntentControl();
     const validate=()=>{if(!nativeCommandOwnerCurrent(owner))return false;const next=quoteNativeGateRemoval(owner.command);return next.target===first.target&&next.signature===first.signature;};
     if(!validate())throw Error('Native gate removal changed during stop');

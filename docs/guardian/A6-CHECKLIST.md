@@ -969,6 +969,14 @@ dependencias con A6-01/02/06/07/08/09; no se cuentan otra vez como trabajo nuevo
 | **A6-04.f-R3** | **CERRADO — Todos los consumidores, relevo y fallos.** | La seguridad cubre consumidores activos/temporales, sustitución de Workers, pérdida de dispositivo y canal perdido o silencioso; un ACK viejo no permite aplicar cambios. [Relevo real WASM/WebGPU](performance/native-control-lifecycle-20261113.json) y [alcance/registro nativo](migration-checkpoint-20261113.md#cierre-del-criterio-de-seguridad-f-r3). |
 | **A6-04.f-R4** | Aplicación gráfica de la misma mutación. | Recursos y dibujo representan el cambio físico coordinado; probarlo con personajes reales y preparación bloqueada, sin depender de publicaciones periódicas de posición JS. |
 
+Con Carry16 pasando por un portón de Desierto, una orden diurna de retirada
+ahora devuelve un rechazo ordinario mientras Carry16 o Idle22 poseen la
+reserva nativa. El control conserva el trabajador, la caja y las dos hojas,
+confirma una sola entrega y repite el mismo ID cuando el paso queda libre.
+Kind2 retira entonces el mecanismo y los tres proxies exactos con un solo
+reembolso. El caso usa cola GPU determinista. Sigue pendiente retirar el
+portón con esas rutas adquiridas. [Control y alcance](native-gate-removal-handoff-20261121.md#reserva-de-carry16-y-del-paseo-posterior).
+
 La pérdida de Draw durante Task14 y Carry16 con dos portones conserva el cuerpo, la asignación y ambos motores en el control con Game, WASM y cola determinista. En NVIDIA, el sustituto de Task14 presentó los dos relojes a 10,50 s, seleccionó al mismo trabajador y presentó Delivery17 antes de drenar. [Pruebas de reemplazo](native-terminal-resource-recovery-20261120.md#task14-y-carry16-con-dos-portones) · [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
 
 Cuando la hoja de un portón ocupa el punto de entrega habitual y WASM no encuentra su conector final, Carry16 puede adquirir un corredor completo al acceso de servicio del mismo centro. En Desierto con dos portones, NVIDIA completó la entrega tras recuperar Stop24 y cancelar el READY anterior de Task14. La recarga a mitad del Carry conservó la misma caja, pose y destino. Cada pasada confirmó un único abono de 14 monedas, Idle y drenaje. [Recibo de la entrega por el acceso de servicio](performance/native-gated-stop24-task14-terminal-recovery-20261127.json).
