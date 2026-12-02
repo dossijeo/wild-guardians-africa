@@ -38,3 +38,26 @@ exactos después del cambio. Pasaron 52 pruebas dirigidas.
 
 No se mide cadencia ni se califican la pérdida silenciosa integral u otras
 familias. No cierra A6-04.e-R3, A6-04.e-R4 ni A6-04.f-R4.
+
+## Reproducción y descarte certificado
+
+En `0b4291695`, la traza relacionó el corte 15 (ticket 80, mismo `elapsed`)
+con el comando `tutorialCommand:update` ID 16: Hosted lo recibió antes del
+fallo y todavía tenía un comando en cola, sin trabajo activo ni chunks
+pendientes. La ventana hizo coincidir secuencia y tiempo, pero rechazó el
+corte por ese ID pendiente.
+
+`e388e74bd` conserva la guarda: después de sellar un avance recuperado del
+búfer compartido, Hosted retira y rechaza los comandos de ventana que siguen
+en su cola sin un primer despacho y adjunta sus IDs al corte. La ventana
+exige coincidencia exacta del conjunto pendiente y la prueba previa de
+secuencia y tiempo. Un comando que ya cruzó la frontera, una solicitud de
+control o una petición aún en tránsito no se certifican. No se reenvía
+ningún comando cancelado al Worker de reemplazo.
+
+Referencia contrastada: [CPython 3.13.0, `process.py`, `process_result_item`](https://github.com/python/cpython/blob/v3.13.0/Lib/concurrent/futures/process.py),
+que resuelve trabajo pendiente por ID de recibo, no por inferencia a partir
+de una cola no observada. Aquí el recibo certifica el descarte anterior al
+primer despacho y se exige además el corte de autoridad exacto. Pasaron
+147 pruebas dirigidas, incluidas las de recibo ausente, ajeno, duplicado,
+de control y con tiempo incorrecto.
