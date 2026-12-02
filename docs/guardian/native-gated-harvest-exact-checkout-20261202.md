@@ -585,3 +585,14 @@ impide atribuir esa presión al coste natural de Route26. Para distinguirlos,
 `QA_ROUTE_UNHELD_FENCE=1` suprime solo la pausa de QA en el fence del Route26
 del centro; conserva la pausa del motor de puerta y el fence real de ambos.
 El comparador no mezcla pasadas con distinta pausa configurada.
+
+El [par con desglose y pausa de QA](performance/native-unattended-gate-route-packet-breakdown-20261202.json)
+en `0987d6c6b` pasó en NVIDIA Turing. La espera de tickets fue de 1.404 ms
+en control y 1.347 ms tras Continuar, de 1.545 y 1.487 ms de preparación de
+paquete respectivamente. La espera del recibo de Draw fue de 88 y 87 ms. El
+intervalo de tickets incluye cola, compilación y comprobaciones: no atribuye
+todo ese tiempo al compilador. La pausa inyectada fue de 501 y 512 ms. En
+este par no apareció presión dentro del hold, aun con la pausa; el primer
+dibujo coincidió con el reloj adquirido y ambas épocas drenaron. El
+contraste sin pausa de Route26 sigue siendo necesario; no hay cierre ni
+medición de cadencia.
