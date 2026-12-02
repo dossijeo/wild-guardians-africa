@@ -28,8 +28,12 @@ const pacedLiveCut=process.env.QA_MIXED_PACED_LIVE_CUT==='1';
 const mixedTerminalGate=process.env.QA_MIXED_TERMINAL_GATE==='1';
 const liveStrikeTrace=process.env.QA_MIXED_COMPARE_STRIKE==='1';
 const strikeSurfaceTrace=process.env.QA_MIXED_STRIKE_SURFACE==='1';
+const strikePipelineTrace=process.env.QA_MIXED_STRIKE_PIPELINES==='1';
+const dismissTerminalTutorial=process.env.QA_MIXED_TERMINAL_TUTORIAL_DISMISS==='1';
 if(liveStrikeTrace&&(!mixedLiveCut&&!ordinaryMixedRaid||firstRouteOnly))throw Error('QA_MIXED_COMPARE_STRIKE requires a live capture or ordinary mixed raid');
 if(strikeSurfaceTrace&&!liveStrikeTrace)throw Error('QA_MIXED_STRIKE_SURFACE requires QA_MIXED_COMPARE_STRIKE');
+if(strikePipelineTrace&&!strikeSurfaceTrace)throw Error('QA_MIXED_STRIKE_PIPELINES requires QA_MIXED_STRIKE_SURFACE');
+if(dismissTerminalTutorial&&!mixedTerminalGate)throw Error('QA_MIXED_TERMINAL_TUTORIAL_DISMISS requires QA_MIXED_TERMINAL_GATE');
 if(mixedTerminalGate&&!mixedLiveCut&&!ordinaryMixedRaid)throw Error('QA_MIXED_TERMINAL_GATE requires a complete mixed raid');
 if(pacedLiveCut&&!mixedLiveCut)throw Error('QA_MIXED_PACED_LIVE_CUT requires QA_MIXED_LIVE_CUT');
 if(mixedLiveCut!==undefined&&(!mixedLiveCut||mode!=='gate'||ordinaryMixedBoot||mixedSettledBoot||mixedOpening||movingGatePause||movingGateSpeed))
@@ -95,6 +99,8 @@ const broadcast=`const stagedAudit=new BroadcastChannel(${ch}); const auditSend=
 const production='src/simulation/native-intent-production.js';
 const runtimeClock='src/simulation/worker-game-runtime.js',authorityClient='src/simulation/simulation-authority-client.js';
 const routeSurface='src/rendering/webgpu-world-surface.js',routeAdmission='src/world/native-resource-admission.js';
+const pipelineAdmission='src/rendering/webgpu-pipeline-admission.js';
+const strikePipelineOwner='globalThis.stagedAuditStrikePipelineOwners';
 function traceStrikeSurface(source){
  const mark=stage=>`strikeSurface('${stage}');`;
  const instrument=kind=>`const strikeSurface=(stage)=>{if(${kind}===27&&resources.reference.purpose==='center')
@@ -122,7 +128,45 @@ function traceStrikeSurface(source){
    source=inject(source,anchor,anchor.replace('capturing;}','capturing;'+mark(stage)+'}'));
   }else source=inject(source,anchor,after?anchor+'\n'+mark(stage)+'\n':mark(stage)+'\n'+anchor);
  }
- return source;
+ if(!strikePipelineTrace)return source;
+ source=inject(source,'async function prepareFrame(){\n    for(;;){','async function prepareFrame(){\n    let ticketSerial=0;\n    for(;;){');
+ const ticket='tickets[i]=await pipelineAdmission.prepareTicket(requests[i].object,requests[i].options);';
+ return inject(source,ticket,`{
+  const {object,options}=requests[i],owners=${strikePipelineOwner}??=new WeakMap();
+  const trace=crop===27&&resources.reference.purpose==='center'&&options.signal?{boundary,actorId:resources.reference.actorId,
+    requestSequence:resources.reference.requestSequence,ticketIndex:i,ticketSerial:++ticketSerial,root:object.id,nextPass:0,
+    materials:options.materialAlternatives.map(({material})=>material.name||material.type)}:null;
+  const markTicket=step=>auditSend('strike-pipeline',{step,...trace,at:performance.timeOrigin+performance.now()});
+  if(trace){owners.set(options.signal,trace);markTicket('ticket-requested');}
+  try{${ticket}if(trace)markTicket('ticket-ready');}finally{if(trace)owners.delete(options.signal);}
+ }`);
+}
+function traceStrikePipelines(source){
+ const owner=signal=>`${strikePipelineOwner}?.get(${signal})`;
+ const mark=(step,fields='')=>`strikePipeline('${step}'${fields?','+fields:''});`;
+ const logger=`function strikePipelineEvent(trace,step,details){
+  if(trace)auditSend('strike-pipeline',{step,...trace,...details,at:performance.timeOrigin+performance.now()});
+ }\n`;
+ for(const [anchor,added] of [
+  ['queue.push(item);',`strikePipelineEvent(${owner('item.signal')},'enqueued',{ahead:queue.length,active,inflightCompiles});`],
+  ['if(selected===native)nativeBurst',`strikePipelineEvent(${owner('item.signal')},'dequeued',{});`],
+  ['const post=pendingFramePost?.();',`const strikePipeline=(step,details)=>strikePipelineEvent(${owner('item.signal')},step,details);`],
+  ['if(closed||item.version!==generation||item.signal?.aborted)throw new DOMException',mark('prior-post-cleared')],
+ ])source=inject(source,anchor,added+'\n'+anchor);
+ const execute='  const rootsAt=parent=>batchRoots.every(root=>root.parent===parent);';
+ source=inject(source,execute,`  const trace=${owner('signal')},passId=trace?++trace.nextPass:null;
+  const pass=requestedTarget===undefined?'color':'explicit-target';
+  const strikePipeline=(step,details)=>strikePipelineEvent(trace,step,{passId,pass,...details});
+${execute}`);
+ for(const [anchor,step,details] of [
+  ['for(const [node] of included)node.visible=true;object.visible=true;pending=withHiddenSource','compile-enter',''],
+  ['await waitForCompilation(pending,signal,{serial:true,object});','compile-return',''],
+  ['assertBatch();\n    if(isCurrent&&!isCurrent())return;','compile-settled',''],
+  ['shadowPending=withMaterialAlternatives','compile-enter',"{pass:'shadow',light:light.id}"],
+  ['await waitForCompilation(shadowPending,signal,{serial:true,object});','compile-return',"{pass:'shadow',light:light.id}"],
+  ["assertBatch();\n       if(signal?.aborted)",'compile-settled',"{pass:'shadow',light:light.id}"],
+ ])source=inject(source,anchor,mark(step,details)+'\n'+anchor);
+ return logger+source;
 }
 function traceRouteSurface(source){
  const mark=stage=>`if(crop===26&&resources.reference.purpose==='center')auditSend('route-surface',{stage:'${stage}',boundary:resources.worldBoundary,sequence:stream.status().sequence,elapsed:state.elapsed,at:performance.timeOrigin+performance.now()});`;
@@ -313,6 +357,7 @@ const overlays=new Map([
   [routeAdmission,broadcast+traceRaidFence(readFileSync(routeAdmission,'utf8'))],
  ]:[]),
  ...(strikeSurfaceTrace?[[routeSurface,broadcast+traceStrikeSurface(readFileSync(routeSurface,'utf8').replaceAll('\r\n','\n'))]]:[]),
+ ...(strikePipelineTrace?[[pipelineAdmission,broadcast+traceStrikePipelines(readFileSync(pipelineAdmission,'utf8').replaceAll('\r\n','\n'))]]:[]),
   ...(mixedFinish||liveStrikeTrace?[[routeAdmission,broadcast+traceRaidFence(readFileSync(routeAdmission,'utf8'),{strike:true})]]:[]),
   ...(traceRaid||mixedFinish||liveStrikeTrace?[[production,broadcast+traceStrike(traceWake?traceStrikeWake(readFileSync(production,'utf8').replaceAll('\r\n','\n')):readFileSync(production,'utf8'))]]:[]),
  ...(traceWake?[[intentBridge,broadcast+`const seenArrival=new Set(),strikeArrivals=globalThis.stagedAuditStrikeArrivals=new Map();\n`+inject(readFileSync(intentBridge,'utf8'),
@@ -344,7 +389,7 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),byte=>byte.toString(16).padStart(2,'0')).join('');
  return {digest,elapsed:loaded.elapsed,slotId:loaded.slotId};
 };
-  globalThis.stagedAuditState=()=>{const s=world?.hudOnlyConfirmed?world.actorAudio:state;return {screen,starting,elapsed:s?.elapsed,pauses:s?.pauses,gateOpening:state?.structures.find(s=>s.id===${JSON.stringify(gate?.id??null)})?.gateOpen,events:s?.events?.filter(e=>['CropPicked','CrateDelivered'${throughRaid||mixedFinish||ordinaryMixedRaid||mixedLiveCut?",'RaidSpawned','RaidEnded','AnimalLogicalHit','AnimalRetreating','CropHit','WorkerHit'":''}].includes(e.type)),hasRaid:!!s?.raid,runtime:world?.workerRuntime?.status(),gpu:world?.webGpuWorld?.client.status(),notice:document.querySelector('#notices')?.innerText};};
+  globalThis.stagedAuditState=()=>{const s=world?.hudOnlyConfirmed?world.actorAudio:state;return {screen,starting,elapsed:s?.elapsed,pauses:s?.pauses,gateOpening:state?.structures.find(s=>s.id===${JSON.stringify(gate?.id??null)})?.gateOpen,events:s?.events?.filter(e=>['CropPicked','CrateDelivered'${throughRaid||mixedFinish||ordinaryMixedRaid||mixedLiveCut?",'RaidSpawned','RaidEnded','AnimalLogicalHit','AnimalRetreating','CropHit','WorkerHit'":''}].includes(e.type)),hasRaid:!!s?.raid,runtime:world?.workerRuntime?.status(),gpu:world?.webGpuWorld?.client.status(),notice:document.querySelector('#notices')?.innerText${dismissTerminalTutorial?",tutorialMessage:tutorial?.presentation({record:false})?.id??null":''}};};
   globalThis.stagedAuditSnapshot=async()=>JSON.parse((await world.workerRuntime.submit({kind:'snapshot'})).snapshot);
   ${mixedLiveCut?`globalThis.stagedAuditCaptureFlight=async()=>{
    const result=await world.workerRuntime.submit({kind:'snapshot',nativeAuthorityCheckpoint:true});
@@ -560,13 +605,28 @@ try{
    let terminalGate;
    if(cohort&&mixedTerminalGate){
     const absence=findAbsence(),gateId=Number(gate.id.split('-').at(-1)),epoch=cohort.clock.authorityEpoch;
-    const submission=await wait('post-raid closing motor submits in Draw',()=>notes.find(n=>n.kind==='gate-submitted'&&
-     n.receipt.worldBoundary.authorityEpoch===epoch&&n.receipt.gateIds.includes(gateId)&&n.receipt.sequence>=absence.sequence&&
-     n.receipt.elapsed>=absence.elapsed),{ms:20000});
+    let tutorialDismissed=false;
+    const finishTutorialPause=async s=>{
+     if(!dismissTerminalTutorial||tutorialDismissed||s.tutorialMessage!=='magic.multiply'||
+        s.pauses?.length!==1||s.pauses[0]!=='tutorial-action')return;
+     const close=page.locator('#guardian-root[aria-hidden="false"] .tutorial-close');
+     if(!await close.isVisible())return;
+     await close.click({timeout:2000});
+     notes.push({kind:'terminal-tutorial-dismissed',message:s.tutorialMessage,elapsed:s.runtime.confirmedElapsed,
+      publication:s.runtime.confirmedSequence});
+     tutorialDismissed=true;
+    };
+    const submission=await wait('post-raid closing motor submits in Draw',async()=>{
+     const accepted=notes.find(n=>n.kind==='gate-submitted'&&n.receipt.worldBoundary.authorityEpoch===epoch&&
+      n.receipt.gateIds.includes(gateId)&&n.receipt.sequence>=absence.sequence&&n.receipt.elapsed>=absence.elapsed);
+     if(accepted)return accepted;
+     if(dismissTerminalTutorial)await finishTutorialPause(await page.evaluate(()=>stagedAuditState()));
+    },{ms:20000});
     terminalGate=await wait('post-raid closing reaches the same confirmed endpoint',async()=>{
      const s=await page.evaluate(()=>stagedAuditState());
      if(s.runtime?.fault)throw Error(s.runtime.fault);
      if(s.hasRaid)throw Error('Another raid began before the terminal gate cut');
+     await finishTutorialPause(s);
      if(s.runtime?.confirmedElapsed<submission.receipt.elapsed+.6-1e-9)return null;
      const snapshot=await page.evaluate(()=>stagedAuditSnapshot());
      if(snapshot.raid)throw Error('Another raid began before the terminal gate cut');
@@ -615,8 +675,12 @@ try{
       const surface=notes.filter(n=>n.kind==='strike-surface'&&matches(n));
       if(strikeSurfaceTrace&&!surface.some(n=>n.stage==='packet-ready'))return null;
       const preparation=strikeSurfaceTrace?firstStrikePreparation({draw:strike,stages,surface}):null;
+      const pipelines=notes.filter(n=>n.kind==='strike-pipeline'&&matches(n)&&n.actorId===strike.ref.actorId&&
+       n.requestSequence===strike.ref.requestSequence);
+      if(strikePipelineTrace&&!pipelines.some(n=>n.step==='ticket-ready'))return null;
       return {draw:strike,stages,fence,timing,opportunityMs:ready.at-request.at,quiescenceMs:ack.at-ready.at,injectedFenceMs:release.at-hold.at,
-       ...(preparation?{surface:preparation.marks,preparationWallMilliseconds:preparation.wallMilliseconds}:{})};
+       ...(preparation?{surface:preparation.marks,preparationWallMilliseconds:preparation.wallMilliseconds}:{}),
+       ...(strikePipelineTrace?{pipelines}:{})};
      },{ms:5000});
     }
     return {events,hp,crops:crops(final),workers:workerIds(final),gateOpening,ledgerUnchanged:true,draw,absence,
