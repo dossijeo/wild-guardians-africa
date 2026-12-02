@@ -10,13 +10,28 @@ function load(path,mode){
  assert.ok(report.ok&&report.throughRaid&&report.raid,`Incomplete raid: ${path}`);
  assert.equal(report.mode,mode);
  assert.equal(report.adapter?.vendor,'nvidia');
+ const drain=mode==='gate'?report.gate?.drained:report.gate?.continue?.drained;
+ const {draw,absence}=report.raid;
+ const retreat=draw.findLast(row=>row.ref.purpose==='retreat');
+ assert.ok(retreat&&absence?.actorId===retreat.ref.actorId,'Missing Draw retreat or matching absence');
+ assert.ok(drain?.kind==='draw-drained'&&Number.isFinite(drain.maxElapsed)&&Number.isFinite(absence.elapsed)&&
+  drain.maxElapsed>=absence.elapsed,'Draw drain did not cover the retreat absence');
+ const epoch=retreat.ref.worldBoundary.authorityEpoch;
+ assert.ok(typeof epoch==='string'&&epoch&&drain.gateEpochs?.includes(epoch),'Draw drain did not cover the raid epoch');
+ let previous=-Infinity;
+ for(const {ref,elapsed,executionEpoch} of draw){
+  assert.equal(ref.worldBoundary.authorityEpoch,epoch,'Unexpected Draw authority epoch within the raid');
+  assert.ok(Number.isFinite(elapsed)&&previous<=elapsed&&elapsed<=absence.elapsed,'Out-of-order raid Draw clock');
+  // Older receipts did not record the actual execution epoch.
+  if(executionEpoch!==undefined)assert.ok(Number.isFinite(executionEpoch)&&executionEpoch<=elapsed,'Raid Draw precedes acquired clock');
+  previous=elapsed;
+ }
  return {report,sha256:createHash('sha256').update(raw).digest('hex')};
 }
 const a=load(controlPath,'gate'),b=load(resumedPath,'gate-resume');
 assert.equal(a.report.revision,b.report.revision);
 assert.equal(a.report.fixtureSha256,b.report.fixtureSha256);
 assert.equal(a.report.adapter.architecture,b.report.adapter.architecture);
-assert.ok(a.report.gate.drained&&b.report.gate.continue?.drained,'Both Draw instances must drain');
 
 function project({raid}){
  const outcome={hp:raid.hp,crops:raid.crops,workers:raid.workers,gateOpening:raid.gateOpening,ledgerUnchanged:raid.ledgerUnchanged};
