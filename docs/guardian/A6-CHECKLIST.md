@@ -2464,7 +2464,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   al tiempo guardado y luego confirmó cierre y drenaje en NVIDIA. Al perder
   la autoridad [entre ese envío y el resultado](performance/native-unattended-gate-authority-loss-20261202.json),
   Hosted rechaza el corte, Draw drena sin avanzar y el guardado queda intacto.
-  Queda Continuar desde ese guardado y confirmar el cierre en otra autoridad.
+  [Continuar por el menú](performance/native-unattended-gate-public-continue-20261202.json)
+  restaura la misma apertura y trabajador, adquiere el motor en otra época
+  y confirma el cierre y drenaje. Queda el contraste hasta el fin de la incursión.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

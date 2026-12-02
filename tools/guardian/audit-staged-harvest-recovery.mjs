@@ -10,8 +10,8 @@ import {createServer} from 'vite';
 import {WILD_ENGINE_WORLD_VERSION} from '../../src/world/wild-engine/world-version.js';
 
 const [fixture,output,playwright,mode='error']=process.argv.slice(2);
-if(!fixture||!output||!playwright||!['error','silent','unstamped','mutation','gate','gate-loss'].includes(mode))throw Error('Usage: node audit-staged-harvest-recovery.mjs <checkpoint.json> <report.json> <playwright-core path> [error|silent|unstamped|mutation|gate|gate-loss]');
-const gateMode=mode==='gate'||mode==='gate-loss', gateLoss=mode==='gate-loss';
+if(!fixture||!output||!playwright||!['error','silent','unstamped','mutation','gate','gate-loss','gate-resume'].includes(mode))throw Error('Usage: node audit-staged-harvest-recovery.mjs <checkpoint.json> <report.json> <playwright-core path> [error|silent|unstamped|mutation|gate|gate-loss|gate-resume]');
+const gateResume=mode==='gate-resume',gateLoss=mode==='gate-loss'||gateResume,gateMode=mode==='gate'||gateLoss;
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:120000}).trim();
 const revision=git('rev-parse','HEAD');
 console.log(`Checking tracked files at ${revision.slice(0,9)}`);
@@ -45,7 +45,7 @@ if(mode==='mutation'||gateMode){
    if(stopped||failed||nativeMutationHold?.holdId!==message.holdId)return;`);
  drawSource=inject(drawSource,'metrics.nativeMutationReleasedAt=absoluteNow();',`metrics.nativeMutationReleasedAt=absoluteNow();
     if(${gateMode?'message.committed&&message.worldBoundary':'message.nativeConsequences?.length'})auditSend('mutation-release',{boundary:message.worldBoundary,holdId:message.holdId,at:absoluteNow()});`);
-  if(gateMode)drawSource=inject(drawSource,"port.postMessage({ type: 'presented', ...(nativeSubmission?",`if(gateMotionSubmission)auditSend('gate-submitted',{receipt:gateMotionSubmission,at:absoluteNow()});
+  if(gateMode)drawSource=inject(drawSource,"port.postMessage({ type: 'presented', ...(nativeSubmission?",`if(gateMotionSubmission){seenGateEpochs.add(gateMotionSubmission.worldBoundary.authorityEpoch);auditSend('gate-submitted',{receipt:gateMotionSubmission,at:absoluteNow()});}
          port.postMessage({ type: 'presented', ...(nativeSubmission?`);
 }
 let authoritySource=readFileSync(worker,'utf8');
@@ -61,7 +61,8 @@ const overlays=new Map([
  ...(gateLoss?[['src/simulation/simulation-authority.js',broadcast+inject(
    readFileSync('src/simulation/simulation-authority.js','utf8'),"throw Error('Closing gate submission changed the frozen clock');",
    `throw Error('Closing gate submission changed the frozen clock');
-    if(owner.unattended){
+    if(owner.unattended&&globalThis.stagedAuditGateLoss){
+     globalThis.stagedAuditGateLoss=false;
      auditSend('gate-authority-cut',{submission:submitted,lastResultSequence:sequence,elapsed:game.elapsed,at:performance.timeOrigin+performance.now()});
      setTimeout(()=>{throw Error('QA authority loss after first closing gate submission');},0);
      await new Promise(()=>{});
@@ -83,7 +84,7 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
  globalThis.stagedAuditDrain=async()=>{const owner=world;await owner.workerRuntime.quiesceNativeIntentProduction();await owner.webGpuWorld.client.dispose();};\n`],
  [reveal,broadcast+inject(readFileSync(reveal,'utf8'),`if(!current()||world.webGpuWorld!==view)throw new DOMException('Loading reveal cancelled','AbortError');`,
   `if(!current()||world.webGpuWorld!==view){auditSend('reveal-cancel',{current:current(),ownerCurrent:ownerCurrent(),aborted:signal?.aborted,viewChanged:world.webGpuWorld!==view,status:client.status()});throw new DOMException('Loading reveal cancelled','AbortError');}`)],
- [worker,broadcast+`let armed=false; stagedAudit.onmessage=({data})=>{if(data==='arm'){armed=true;${mode==='unstamped'?'globalThis.stagedAuditSkipSeal=true;':''}}};\n`+
+ [worker,broadcast+`let armed=false; stagedAudit.onmessage=({data})=>{if(data==='arm'){armed=true;${mode==='unstamped'?'globalThis.stagedAuditSkipSeal=true;':''}}${gateLoss?"if(data==='arm-gate-loss'){globalThis.stagedAuditGateLoss=true;auditSend('gate-loss-armed',{session});}":''}};\n`+
     inject(authoritySource,'postMessage(staged?{kind:',`if(armed&&staged){armed=false;auditSend('cut',{sequence:result.sequence,elapsed:result.elapsed,ticket:data.advanceDispatchTicket});${mode==='silent'?"self.close();":`setTimeout(()=>{throw Error(${JSON.stringify(mode==='unstamped'?'QA Harvest loss before shared-result stamp':'QA staged Harvest authority loss')});},0);`}return;}\n  postMessage(staged?{kind:`)],
  ...(mode==='unstamped'?[['src/simulation/authority-result-slot.js',broadcast+inject(
   readFileSync('src/simulation/authority-result-slot.js','utf8'),'Atomics.store(header,0,ticket);',
@@ -101,7 +102,7 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
  [resources,broadcast+inject(readFileSync(resources,'utf8'),"postMessage({kind:'commitNativeGateResources',id,commit});",`
   if(commit.nativeTaskActionBinding?.reference?.request?.sourceRequest?.actorId===${actorId})auditSend('harvest-resources',{boundary:commit.worldBoundary});
   postMessage({kind:'commitNativeGateResources',id,commit});`)],
- [draw,broadcast+`const seenAuditEpochs=new Set(),seenCarry=new Set(); let maxAuditElapsed=null,maxAuditSequence=null,maxAuditHarvestAge=null;\n`+inject(inject(drawSource,'metrics.nativeFrames++;',`if(submitted&&nativeRouteFrame){
+ [draw,broadcast+`const seenAuditEpochs=new Set(),seenCarry=new Set(),seenGateEpochs=new Set(); let maxAuditElapsed=null,maxAuditSequence=null,maxAuditHarvestAge=null;\n`+inject(inject(drawSource,'metrics.nativeFrames++;',`if(submitted&&nativeRouteFrame){
   if(Number.isFinite(nativeRouteFrame.clockElapsed))maxAuditElapsed=Math.max(maxAuditElapsed??0,nativeRouteFrame.clockElapsed);
   maxAuditSequence=Math.max(maxAuditSequence??0,nativeRouteFrame.sequence);
  }
@@ -114,7 +115,7 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
    const carry=nativeRouteFrame.bindings.find(row=>row.nativeConsequence?.actorId===${actorId});
    if(carry){seenCarry.add(authorityEpoch);auditSend('carry-draw',{boundary:nativeRouteFrame.worldBoundary,elapsed:nativeRouteFrame.clockElapsed,carry,at:absoluteNow()});}
   }
- } metrics.nativeFrames++;`),'reply(message,{disposed:true});',`reply(message,{disposed:true});auditSend('draw-drained',{harvestEpochs:[...seenAuditEpochs],maxElapsed:maxAuditElapsed,maxSequence:maxAuditSequence,maxHarvestAge:maxAuditHarvestAge});`)]
+ } metrics.nativeFrames++;`),'reply(message,{disposed:true});',`reply(message,{disposed:true});auditSend('draw-drained',{harvestEpochs:[...seenAuditEpochs],gateEpochs:[...seenGateEpochs],maxElapsed:maxAuditElapsed,maxSequence:maxAuditSequence,maxHarvestAge:maxAuditHarvestAge});`)]
 ]);
 process.env.VITE_PRESENTATION_BACKEND='webgpu-worker';
 process.env.VITE_WEBGPU_REMOTE_DRAW='true';
@@ -180,6 +181,10 @@ try{
   assert.equal(initial.runtime.confirmedElapsed,game.elapsed);
   const saveReceipt=()=>page.evaluate(id=>stagedAuditSaveReceipt(id),game.slotId);
   const savedBefore=gateLoss?await saveReceipt():null;
+  if(gateLoss){
+   await page.evaluate(()=>stagedAuditPort.postMessage('arm-gate-loss'));
+   await wait('first gate authority armed',()=>notes.find(n=>n.kind==='gate-loss-armed'),{ms:10000});
+  }
   const held=await wait('closing motor waits for Draw',()=>notes.find(n=>n.kind==='mutation-drained-held'),{step:true});
   const frozen=await page.evaluate(()=>stagedAuditState());
   assert.equal(frozen.runtime.confirmedElapsed,game.elapsed);assert.equal(frozen.gateOpening,gate.gateOpen);
@@ -217,6 +222,31 @@ try{
    const savedAfter=await saveReceipt();assert.deepEqual(savedAfter,savedBefore);
    report.gate={id:gate.id,opening:gate.gateOpen,held,ack,release,submission,awaiting,cut,hosted,windowCut,drained,
     fallback:{menu:true,elapsed:failed.runtime.confirmedElapsed,opening:failed.gateOpening,savedBefore,savedAfter}};
+   if(gateResume){
+    stage='public Continue from the unchanged slot';
+    const menu=page.frameLocator('#native-menu');
+    await menu.locator('#hot-continue').click({timeout:45000});
+    await menu.locator(`[data-production-save=${JSON.stringify(game.slotId)}]`).click({timeout:30000});
+    const resumed=await wait('new authority loads the saved opening',async()=>{
+     const s=await page.evaluate(()=>stagedAuditState());
+     if(s.screen==='game'&&!s.starting)return s;
+    });
+    assert.equal(resumed.runtime.confirmedElapsed,game.elapsed);assert.equal(resumed.gateOpening,gate.gateOpen);
+    const slot=await page.evaluate(()=>stagedAuditSnapshot());
+    assert.deepEqual(slot.workers.map(w=>[w.id,w.personId,w.status]),game.workers.map(w=>[w.id,w.personId,w.status]));
+    const oldEpoch=submission.receipt.worldBoundary.authorityEpoch;
+    const acquired=await wait('new epoch submits the closing motor at the saved cut',()=>notes.find(n=>n.kind==='gate-submitted'&&n.receipt.worldBoundary.authorityEpoch!==oldEpoch),{step:true});
+    assert.equal(acquired.receipt.elapsed,game.elapsed);
+    assert.deepEqual(acquired.receipt.gateIds,submission.receipt.gateIds);
+    const closed=await wait('restored authority closes the gate',async()=>{
+     const s=await page.evaluate(()=>stagedAuditState());if(s.runtime?.fault)throw Error(s.runtime.fault);
+     if(s.gateOpening===0)return {opening:0,elapsed:s.runtime.confirmedElapsed};
+    },{step:true});
+    await page.evaluate(()=>stagedAuditDrain());
+    const resumedDrain=await wait('new closing Draw drains',()=>notes.find(n=>n.kind==='draw-drained'&&n.gateEpochs.includes(acquired.receipt.worldBoundary.authorityEpoch)));
+    assert.equal(notes.filter(n=>n.kind==='gate-authority-cut').length,1);
+    report.gate.continue={slotId:game.slotId,elapsed:resumed.runtime.confirmedElapsed,opening:resumed.gateOpening,workers:slot.workers.map(w=>({id:w.id,personId:w.personId,status:w.status})),acquired,closed,drained:resumedDrain};
+   }
   }else{
   const result=await wait('advance returns after the gate submission',()=>notes.find(n=>n.kind==='advance-result'&&n.sequence===awaiting.sequence));
   assert.ok(result.at>=submission.at&&result.elapsed>=game.elapsed);

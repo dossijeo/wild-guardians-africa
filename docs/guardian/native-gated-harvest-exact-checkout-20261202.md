@@ -174,7 +174,24 @@ sin iniciar un reemplazo. Draw drena en `274.79999999998427` s, sin avanzar
 el reloj; se ofrece volver al menú, y el guardado de QA conserva los bytes
 del primario y la copia. El control `gate` sin fallo adquiere, cierra y drena.
 
-Se prueba la caída de **autoridad**, no la de Draw, y la vuelta al menú, no
-el botón Continuar. El siguiente control es recargar ese mismo guardado por
-la ruta pública y verificar que la autoridad nueva adquiere y completa el
-cierre sin heredar el ticket anterior. No se mide cadencia ni se cierran IDs.
+Se prueba la caída de **autoridad**, no la de Draw, y la vuelta al menú. No
+se mide cadencia ni se cierran IDs.
+
+### Continuar por el menú público después de la pérdida
+
+El [control `gate-resume`](performance/native-unattended-gate-public-continue-20261202.json)
+pasó en Edge/NVIDIA Turing sobre `28604446e`. Tras la pérdida y el drenaje,
+el primario y la copia conservaron su huella. El arnés pulsó el botón de
+Continuar del menú y seleccionó la ranura de QA publicada por la aplicación;
+no llamó a `startGame` para recargar. La autoridad nueva abrió en
+`274.79999999998427` s con el portón a dos tercios y `worker-21` / `person-20`
+en casa. El primer envío del motor ocurrió al mismo tiempo guardado, con
+otra época de autoridad. El número local volvió a ser `1`: no es el ticket
+anterior, ya que su identidad incluye la época.
+
+La autoridad nueva confirmó apertura cero y Draw drenó en esa misma época,
+sin repetir el fallo. Pasaron 109 pruebas dirigidas; el recibo conserva dos
+avisos 404 de consola. Queda contrastar la partida recuperada con una sin
+fallo hasta el final de la incursión: nacimiento único, impactos, retirada y
+consecuencias sobre el centro, los cultivos y el trabajador. No califica
+cadencia ni cierra `A6-04.e-R3`, `A6-04.e-R4` o `A6-04.f-R4`.
