@@ -2,9 +2,30 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, webcrypto } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
+import { readdirSync, readFileSync } from 'node:fs';
 import { openCharacterPreviewStream } from '../src/rendering/character-preview-stream.js';
 
 const hash = data => createHash('sha256').update(data).digest('hex');
+
+test('checked-out character metadata matches both variants of every published package', () => {
+  const root = new URL('../public/content/character-preview/', import.meta.url);
+  const packages = readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory());
+  assert.ok(packages.length > 0);
+  for (const { name } of packages) {
+    const dir = new URL(`${name}/`, root);
+    const manifest = JSON.parse(readFileSync(new URL('package.json', dir), 'utf8'));
+    for (const variant of ['webp', 'bc7']) {
+      for (const metadata of ['mapping.json', 'materials.gltf']) {
+        const path = `${variant}/${metadata}`;
+        const file = manifest.variants[variant].files.find(file => file.path === path);
+        assert.ok(file, `${name}/${path} missing from manifest`);
+        const bytes = readFileSync(new URL(path, dir));
+        assert.equal(bytes.length, file.bytes, `${name}/${path} byte length`);
+        assert.equal(hash(bytes), file.sha256, `${name}/${path} SHA-256`);
+      }
+    }
+  }
+});
 function fixture() {
   const source = 'a'.repeat(64), files = new Map(), callLog = [];
   const add = (path, body) => { const bytes = Buffer.from(body); files.set(path, bytes); return { path, bytes: bytes.length, sha256: hash(bytes) }; };

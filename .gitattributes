@@ -8,3 +8,6 @@ src/rendering/destruction-effects-native.js text eol=lf
 src/world/wild-engine/spatial-gate-mechanisms-native.h text eol=lf
 content/manifests/gate-mechanisms-native.json text eol=lf
 tools/prepare_gate_mechanisms.py text eol=lf
+# The preview manifests verify these generated resources by byte length and SHA-256.
+public/content/character-preview/*/*/mapping.json -text
+public/content/character-preview/*/*/materials.gltf -text
