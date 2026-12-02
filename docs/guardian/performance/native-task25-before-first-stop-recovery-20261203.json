@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-03",
+  "baseCommit": "197e2cf63eab647e96643d6873d960e41e77abfd",
+  "testedCommit": "7cd161ee4369e46c590a6dfb0b4125948e598ed4",
+  "scope": "Terminal Draw loss before the first Stop25 GO with two Task14 assignments sharing a fully open Desierto gate",
+  "fixture": {
+    "sha256": "5c25c2adc80e3734842aeccd59939db9bc8df633329c3bb20a4d4f802f7cb143",
+    "saveElapsed": 10.600000000000009,
+    "control": "Public Continue with the saved tutorial-action pause. The preparer withholds the actual first READY, then the harness destroys the original WebGPU device and observes the ordinary replacement path."
+  },
+  "baseControl": {
+    "error": "Native production is held by a world mutation",
+    "sha256": "8f16e5b48a7f0e3fdadcec9d2456a64b5920d7c806676b24b44893cd65eaaada"
+  },
+  "tests": {
+    "gateRecovery": {"passed": 19, "failed": 0, "outsideFilter": 49, "sha256": "40ac4f4a5d66bf7be0f236f4407e253ebd57318582627e71b244187cc106dcfd"},
+    "transport": {"passed": 211, "failed": 0, "sha256": "7ef9ee22bf6671c84d7db009a0c260213976241853d76a8a759cf5c766ab7536"},
+    "productionBuild": {"passed": true}
+  },
+  "nvidia": {
+    "architecture": "turing",
+    "receiptSha256": "9b1ae5148ee0a53d876d3e623dec045bb8d6198520e9f38da804feecafab4b3e",
+    "withheld": {"request": 3, "ticket": 5, "bodyId": 1, "kind": 25, "acquired": false},
+    "retirement": {"cancelled": true, "deviceDestroyed": true, "refund": false},
+    "originalFrame": 37,
+    "replacement": {
+      "holdId": 17,
+      "fences": [1, 2],
+      "effectiveTime": 10.600000000000009,
+      "heldFrame": 1,
+      "ordinaryFrameBetweenFences": 2,
+      "publicationBetweenFences": 134,
+      "worldTicket": 4,
+      "members": [
+        {"kind": 14, "actorId": 900011, "bodyId": 1, "assignmentSequence": 3, "slot": 0, "generation": 3, "age": 0},
+        {"kind": 14, "actorId": 900012, "bodyId": 2, "assignmentSequence": 4, "slot": 1, "generation": 3, "age": 0, "gateId": 1000000}
+      ],
+      "gateOpening": 1,
+      "picksOnFrame2": ["worker-900011", "worker-900012"]
+    },
+    "advancedTo": 10.75,
+    "saveableAtSequence": 216,
+    "drainedOnMenuExit": true
+  },
+  "limits": ["This test starts with a fully open gate and covers loss before the first Stop25 commits.", "The physical cut uses freshly restored Task14 programs at age zero. The deterministic control also verifies both elapsed route clocks at 0.6 seconds and both orders of endpoint retirement.", "The result does not qualify moving gate recovery at this cut or cadence."]
+}

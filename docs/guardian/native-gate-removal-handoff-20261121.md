@@ -312,10 +312,25 @@ Desde «Continuar», NVIDIA confirmó el corte a 10,60 s y lo repitió a
 10,70 s después de avanzar el reloj con el segundo READY retenido. En la
 segunda pasada, los dos fences acreditaron la edad de 0,10 s de la Task14
 vigente y la misma pose detenida de Stop25. Ambos cortes permitieron
-seleccionar a los dos trabajadores y drenaron al volver al menú. Queda
-abierta la pérdida antes de adquirir el primer Stop25. Los dos cuerpos
-siguen entonces en Task14 y la orden aún conserva el hold de la mutación.
+seleccionar a los dos trabajadores y drenaron al volver al menú.
 [Recibo y límites](performance/native-task25-between-stops-recovery-20261203.json).
+
+### Pérdida antes del primer Stop25
+
+Con el portón completamente abierto y el primer READY retenido, la pérdida
+definitiva de Draw cancela la retirada y conserva las dos Task14 adquiridas.
+El segundo trabajador mantiene el único reloj del portón. El reemplazo debe
+presentar ambos cuerpos y el motor de esa misma asignación antes de que se
+reanude el productor. El control determinista cubre ambos órdenes de retiro y
+rechaza la omisión de cualquiera de los trabajadores o la presentación del
+motor con la referencia anterior.
+
+NVIDIA verificó a 10,60 s el ticket 5 cancelado, el mundo 4 conservado entre
+ambos fences y la selección de los dos trabajadores sobre el mismo dibujo.
+Ambas generaciones se conservaron. La autoridad volvió a avanzar y el
+sustituto drenó al regresar al menú. Queda por calificar este corte mientras el
+portón está en movimiento.
+[Recibo y límites](performance/native-task25-before-first-stop-recovery-20261203.json).
 
 ## Implementaciones consultadas
 
