@@ -1,0 +1,67 @@
+{
+  "baseRevision": "cbbd2c26fbd60550d72fc04b7fc7deaa9f43b5fe",
+  "scope": "Two independent physical device destructions after an ordinary gate removal in the Desert. Each run has one acquired worker and two original thorn gates, switching to one survivor without replacing the worker route. Timing describes simulation cuts.",
+  "removedGateId": 1000001,
+  "survivingGateId": 1000000,
+  "browser": "Edge with NVIDIA Turing and production Workers",
+  "originalRouteAndMotorTicket": 2,
+  "worldTicketAfterRemoval": 4,
+  "settlementWallCountBeforeAndAfter": [117, 116],
+  "pickedBeforeRelease": "worker-900011",
+  "bodyId": 1,
+  "retiredMotorVerifiedAtBothFences": true,
+  "idle22": {
+    "assignmentSequence": 3,
+    "removalAt": 25.900000000000013,
+    "heldElapsed": 26.45000000000002,
+    "heldRelativeTime": 1.8499999046325684,
+    "replacementFirstDraw": 1,
+    "replacementOrdinaryPickDraw": 2,
+    "resumedElapsed": 26.600000000000023,
+    "drained": true
+  },
+  "carry16": {
+    "assignmentSequence": 2,
+    "removalAt": 16.399999999999878,
+    "heldElapsed": 17.099999999999888,
+    "heldRelativeTime": 2.3999998569488525,
+    "replacementFirstDraw": 1,
+    "replacementOrdinaryPickDraw": 2,
+    "resumedElapsed": 17.29999999999989,
+    "crateId": "crate-1000004",
+    "deliveryEventId": "event-29213",
+    "deliveredAt": 25.350000000000005,
+    "deliveries": 1,
+    "credit": 14,
+    "refund": 10,
+    "drained": true
+  },
+  "cpu": {
+    "tests": ["retained Idle22 gate removal Draw loss after GO", "retained Carry gate removal Draw loss after GO"],
+    "regressionPassed": 293,
+    "wirePassed": 72,
+    "productionBuildPassed": true,
+    "rejected": ["Wrong retained body", "Removal at the previous world cut", "Missing surviving clock", "Removed motor in the replacement", "Fence before first submit"],
+    "idleSuccessor": "Idle21 on the same body",
+    "carrySuccessor": "One delivery of the original crate"
+  },
+  "lossBeforeCommitStillOpen": {
+    "elapsed": 24.39999999999999,
+    "committedTicket": 13,
+    "preparedTicket": 14,
+    "gateIds": [1000000, 1000001],
+    "recoveryError": "Native production is held by a world mutation",
+    "wallRemovedEvents": 0,
+    "ledgerUnchanged": true
+  },
+  "sha256": {
+    "recovery-after-removal-nvidia.json": "f00ff0b9a7a9969ad9508bfacd99c7b5475cabfe7bb85004625edf3db8f17feb",
+    "recovery-carry-after-removal-nvidia.json": "04bd11816be6b75990d3798233d000707fcdd1fa49e9341910a9a66c2b099e9f",
+    "recovery-stroll-final-nvidia.json": "76c18e64817e0dcec432c4626c18f82610bcdb56705f4e8b6711434066bfa103",
+    "recovery-carry-final-nvidia.json": "f5425dc4495fd310c391feef22dba76d61fff628d60926628a79c5c2fa0ae600",
+    "recovery-removed-impact.tap": "726e906cba692cd4b012286052b4e0b3d88930a1ee58383b70b863d4b39392f5",
+    "recovery-removed-wire.tap": "600ca0f004af22c0da45381b733c64f28f6a5dd3a60b8fc7cbcebe7faea45331",
+    "recovery-removed-final.tap": "e9e635b96648caca657f529efdbf21abae4e76df8c36d28553f1d405068a1337",
+    "loss-with-ready-removal.tap": "86bf239563b91c08564325c4a22712f4b132748f84f0879e8ddb685ee892bfcc"
+  }
+}

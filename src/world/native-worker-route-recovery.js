@@ -12,6 +12,7 @@ import {copyRecoveredGuardianFall} from './native-guardian-fall-recovery.js';
 import {copyAnimalWaveWaiting,copyNativeAnimalCropAttestation,copyPendingAnimalCrop,sameNativeAnimalCropReference} from './native-animal-crop-resource.js';
 import {copyNativeRoutePresentation,NATIVE_ROUTE_PRESENTATION_FIELDS,NATIVE_ROUTE_PRESENTATION_WIDTH} from './native-route-presentation.js';
 import {copyNativeWorldBoundary,nativeWorldBoundaryCovers,sameNativeWorldBoundary} from './native-world-boundary.js';
+import {copyNativeBarrierAdditionAttestation,nativeGateRemovalMatchesRoute} from './native-barrier-addition.js';
 import {centerSource,verifiesCenter} from './native-center-ruin-source.js';
 import {copyNativeGateMotionResources,copyPendingGateMotion} from './native-gate-motion-resources.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
@@ -419,13 +420,33 @@ function copyNativeRecoveredGateMotion(value,world,proof){
 export const nativeRecoverySequence=proof=>proof.bodySequence??proof.cycleSequence??proof.actionSequence??proof.settlementSequence??proof.revokedSequence??proof.assignmentSequence;
 export const nativeRecoveryGates=proof=>proof.gateIds??[];
 export const MAX_RECOVERED_WORKERS=32768;
-export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false,withRepair=false){
+export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false,withRepair=false,withGateRemoval=false){
  const [first]=kinds;
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
+ if(withGateRemoval&&kinds.length===1)return first===16||first===22;
  if(kinds.length===1&&!withRepair)return first===20||first===21;
  if(!kinds.length||kinds.length>MAX_RECOVERED_WORKERS)return false;
  for(const kind of kinds)if(![14,15,16,17,18,20,21,22,23,24].includes(kind)&&!(kind===12&&withRepair))return false;
  return true;
+}
+
+function copyRecoveredGateRemoval(value,world,members){
+ const previous=copyNativeWorldBoundary(value?.previous);
+ const binding=copyNativeBarrierAdditionAttestation(value?.binding);
+ const {reference}=binding,removal=reference.removal;
+ if(Object.keys(value).some(key=>key!=='previous'&&key!=='binding')||!removal||!previous||
+    !sameNativeWorldBoundary(world,reference.worldBoundary)||!nativeWorldBoundaryCovers(world,previous)||
+    world.ticket===previous.ticket)throw Error('Recovered gate removal differs from the committed world');
+ const removedGateId=Number(removal.entityId.slice('structure-'.length));
+ const owners=[[16,removal.retainedDeliveries??[]],[22,removal.retainedStrolls??[]]];
+ const active=new Map(members.map(member=>[member.proof.reference.actorId,member]));
+ if(!owners.some(([,rows])=>rows.length)||!members.every(({proof})=>nativeWorldBoundaryCovers(previous,proof.reference.worldBoundary)&&
+      !nativeRecoveryGates(proof).includes(removedGateId))||owners.some(([kind,rows])=>rows.some(owner=>{
+      const member=active.get(owner.actorId);
+      return owner.assignmentSequence>reference.sourceControlSequence||member?.kind!==kind||!nativeGateRemovalMatchesRoute(owner,member.proof);
+    })))
+   throw Error('Recovered gate removal differs from its retained routes');
+ return Object.freeze({previous,binding});
 }
 
 export function copyNativeIdleCycleRecoveryPhase(value){
@@ -713,6 +734,10 @@ export function matchesRecoveredCropWaveFinishedBodies(rows,expected){
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
+ if(value.retainedGateRemoval!==undefined&&(value.version!==2||
+    ['refuge','refugeGates','nightHomeAt','repairedWall','gateMotion','pendingGateMotion','pendingWorkers','pendingFlight',
+      'ruin','pendingRuin','ruinMotors','encounter','guardianFall','cropWave'].some(key=>value[key]!==undefined)))
+   throw Error('Recovered gate removal requires its civil cohort');
  if(value.refugeGates!==undefined){
    if(value.version!==2||!Array.isArray(value.members)||value.members.length||
       Object.keys(value).some(key=>!['version','holdId','consumerToken','members','refuge','refugeGates','publicationSequence','worldBoundary','terrainManifest'].includes(key)))
@@ -781,7 +806,8 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    throw Error('Pending center ruin recovery needs its own cut');
  const ordinaryWorkers=value.version===2&&Array.isArray(value.members)&&value.ruin===undefined&&
    value.pendingRuin===undefined&&value.encounter===undefined&&nativeOrdinaryRecoveryKinds(value.members.map(member=>member?.kind),
-     value.refuge!==undefined,value.repairedWall!==undefined);
+     value.refuge!==undefined,value.repairedWall!==undefined,value.retainedGateRemoval!==undefined);
+ if(value.retainedGateRemoval!==undefined&&!ordinaryWorkers)throw Error('Recovered gate removal requires its retained workers');
  if(value.idleCyclePhases!==undefined&&!ordinaryWorkers)throw Error('Idle cycle phases require their recovered cycles');
  if(value.version===undefined&&value.members===undefined&&value.refuge===undefined&&value.ruin===undefined&&value.pendingRuin===undefined&&value.encounter===undefined){
    if(value.repairedWall!==undefined)throw Error('Acquired Repair recovery requires its held membership');
@@ -843,6 +869,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  if(!ordinaryWorkers&&(value.members.length!==2||value.members[0]?.kind!==18||![26,27].includes(value.members[1]?.kind)))
    throw Error('Invalid mixed recovery membership');
  const members=value.members.map(({kind,proof})=>({kind,proof:nativeWorkerRouteRecoveryProfile(kind).copyAttestation(proof)}));
+ const retainedGateRemoval=value.retainedGateRemoval===undefined?null:copyRecoveredGateRemoval(value.retainedGateRemoval,world,members);
  const repairedWall=value.repairedWall===undefined?null:copyRecoveredWallRepairSet(value.repairedWall,world);
  const repairs=recoveredWallRepairs(repairedWall);
  const refuge=value.refuge===undefined?null:copyNativeHomeArrivalAttestation(value.refuge);
@@ -870,7 +897,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
        member.idleCyclePhase=phase;
      }
    }else if(inherited.length&&!awaitingIdleCyclePhase)throw Error('Each inherited Idle cycle requires its retired phase');
-   if(!refuge&&!repairedWall&&members.length===1&&!sameNativeWorldBoundary(world,members[0].proof.reference.worldBoundary))
+   if(!refuge&&!repairedWall&&!retainedGateRemoval&&members.length===1&&!sameNativeWorldBoundary(world,members[0].proof.reference.worldBoundary))
      throw Error('Single Idle recovery needs its acquired world cut');
  }
  const refs=members.map(member=>member.proof.reference);
@@ -881,7 +908,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  const civilianMotors=ordinaryWorkers?members.flatMap(({proof})=>proof.held?.kind==='native-farm-arrival-held-execution'?
    proof.farm.gateIds:proof.stroll?.gateIds??nativeRecoveryGates(proof)):[];
  if((ordinaryWorkers?new Set(civilianMotors).size!==civilianMotors.length||
-    members.some(({kind,proof})=>(nativeRecoveryGates(proof).length&&(![14,16,18,23].includes(kind)||!!refuge))||kind===18&&
+    members.some(({kind,proof})=>(nativeRecoveryGates(proof).length&&(![14,16,18,22,23].includes(kind)||!!refuge))||kind===18&&
     (proof.reference.sourceRequest?.raidSpawnSequence||proof.reference.sourceRequest?.recoveryHit)):
     !refs[0].sourceRequest?.raidSpawnSequence)||
     strike&&refs[1].restore&&refs[1].restore.requestedAt!==refs[0].sourceRequest?.requestedAt||
@@ -892,10 +919,11 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
     new Set(refs.map((ref,i)=>members[i].kind===15?ref.request.bodyId:ref.bodyId)).size!==members.length||
     new Set(members.map(({proof})=>nativeRecoverySequence(proof))).size!==members.length||
     !members.every(({proof})=>nativeRecoveryCovers(world,proof.reference.worldBoundary))||
-    !refuge&&members.filter(({proof})=>sameNativeWorldBoundary(world,proof.reference.worldBoundary)).length!==Number(!wallOwnsCut)||
+    !refuge&&members.filter(({proof})=>sameNativeWorldBoundary(world,proof.reference.worldBoundary)).length!==Number(!wallOwnsCut&&!retainedGateRemoval)||
     repairedWall&&!ordinaryWorkers)
    throw Error(members.length===2?'Mixed recovery requires two current assignments at one world cut':
      'Recovery requires distinct current assignments at one world cut');
  return ordinaryWorkers?{members,ordinaryWorkers:true,...(refuge?{refuge}:{}),...(repairedWall?{repairedWall}:{}),
+   ...(retainedGateRemoval?{retainedGateRemoval}:{}),
    ...(idleCyclePhases.length?{idleCyclePhases}:{})}:{members};
 }

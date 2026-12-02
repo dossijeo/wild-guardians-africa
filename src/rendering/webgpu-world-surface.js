@@ -973,6 +973,11 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       return {resources,execution,profile,crop,ref,actorId:(crop?'animal-':'worker-')+execution.actorId};
     });
     const replayed=preparedNativeWorldBoundary,boundary=grouped?source.worldBoundary:members[0].ref.worldBoundary;
+    const retainedRemoval=source.retainedGateRemoval===undefined?null:copyNativeRecoveryGroup({...source,
+      members:members.map(({profile,execution})=>({kind:profile.kind,proof:execution.binding}))},boundary).retainedGateRemoval.binding.reference;
+    const removalCurrent=()=>!retainedRemoval||!state.structures.some(row=>row.id===retainedRemoval.removal.entityId)&&
+      state.events.some(event=>event.type==='WallRemoved'&&event.targetId===retainedRemoval.removal.entityId&&
+        event.simulationTime===retainedRemoval.worldBoundary.effectiveTime);
     const repairedWall=source.repairedWall===undefined?null:copyRecoveredWallRepairSet(source.repairedWall,boundary);
     const wallRepairs=recoveredWallRepairs(repairedWall);
     const flightHome=members.length===2&&members[0].profile.kind===18?members[0].execution.binding:null;
@@ -1121,7 +1126,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     });
     const ruinRefuge=ruin?.prepared.refuge??pendingRuin?.refuge;
     const arrival=(source.refuge??ruinRefuge)?.reference;
-    const ordinaryWorkers=grouped&&nativeOrdinaryRecoveryKinds(members.map(({profile})=>profile.kind),!!arrival,!!repairedWall);
+    const ordinaryWorkers=grouped&&nativeOrdinaryRecoveryKinds(members.map(({profile})=>profile.kind),!!arrival,!!repairedWall,!!retainedRemoval);
     const homeSource=arrival&&nativeHomeRouteSource(arrival.sourceHome.reference);
     const destination=homeSource?.home;
     const refugeCurrent=()=>{
@@ -1180,7 +1185,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       (!nightHome||nativeNightHomeExecutionAtEndpoint(state,state.workers[0],members[0].execution))&&
       (!(unattendedMotors||pendingGateMotion)||!state.raid&&state.workers.every(worker=>worker.status==='home'))&&
       wallRepairs.every(row=>at===row.at&&recoveredWallRepairProjectionMatches(state.structures.find(item=>item.id===row.reference.entityId),row))&&
-      replayMatches&&recoveredStops.every(current=>current())&&sameNativeWorldBoundary(preparedNativeWorldBoundary,replayed)&&
+      replayMatches&&removalCurrent()&&recoveredStops.every(current=>current())&&sameNativeWorldBoundary(preparedNativeWorldBoundary,replayed)&&
       sameNativeWorldBoundary(remoteGpu.requiredNativeWorldBoundary(),boundary);
     if(!Number.isSafeInteger(recoveryHold)||recoveryHold<1||!remoteGpu||
        !members.every(member=>member.execution.executedThrough===at&&(member.crop?roster:workers))||ownerSignal?.aborted||!current())

@@ -276,13 +276,20 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   // Retention is independent of the event subscription: closing a port or
   // stopping an observer does not prove its device stopped executing work.
   const controlConsumers=new Map();
-  let committedWorldBoundary=null,committedCenterRuin=null,committedGateMotion=null,cropWaveWorld=null;
+  let committedWorldBoundary=null,committedCenterRuin=null,committedGateMotion=null,cropWaveWorld=null,committedGateRemoval=null;
   const acquiredAnimals=new Map();
   const nativeWorldBoundary=()=>committedWorldBoundary?.authorityEpoch===epoch()?committedWorldBoundary:null;
   const nativeWorldResourceBoundary=()=>{
     const boundary=nativeWorldBoundary();
     if(boundary&&wasm.spatial_world_resource_snapshot?.()!==1)throw Error('Native world changed outside its committed resource boundary');
     return boundary;
+  };
+  const nativeRetainedGateRemoval=()=>{
+    const proof=committedGateRemoval;
+    if(!proof||!sameNativeWorldBoundary(nativeWorldResourceBoundary(),proof.binding.reference.worldBoundary))return null;
+    const {entityId}=proof.binding.reference.removal;
+    return owningState&&!owningState.structures.some(row=>row.id===entityId)&&
+      session.wallBarrierIds(entityId).length===0&&!nativeGateMechanismPose(entityId)?proof:null;
   };
   const pruneDrainedConsumers=()=>{
     for(const [publication] of controlConsumers)if(publication.status?.().drained)controlConsumers.delete(publication);
@@ -896,7 +903,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const nativeStartedRoutes=activeActors.map(nativeTaskStartBinding).filter(Boolean);
     const nativeConsequences=activeActors.map(nativeTaskConsequenceBinding).filter(Boolean);
     if(recoveredWorkerRoute?.version===2){
-      const {members,refuge:arrival,refugeGates,ruin,pendingRuin,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,pendingFlight,pendingWorkers,guardianFall,cropWave,repairedWall}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
+      const {members,refuge:arrival,refugeGates,ruin,pendingRuin,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,pendingFlight,pendingWorkers,guardianFall,cropWave,repairedWall,retainedGateRemoval}=copyNativeRecoveryGroup(recoveredWorkerRoute,nativeWorldBoundary());
       if(cropWave){
         const live=nativeCropWaveRecoveryCut();
         if(!live||live.at!==cropWave.at||live.raidId!==cropWave.raidId||strolls.length||farmCount||homes.length||
@@ -973,6 +980,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         const byKind={12:stoppedStrolls,14:nativeStartedRoutes,15:actions,16:nativeConsequences,17:settlements,18:homes,20:initialBodies,21:cycles,22:strolls,23:farms,24:heldFarms};
         recoveredCycle=cycles.length!==0;
         if(!nativeWorkerLifecycle||owningState?.raid||farms.length!==farmCount||
+           retainedGateRemoval&&JSON.stringify(retainedGateRemoval)!==JSON.stringify(nativeRetainedGateRemoval())||
            count!==nativeStartedRoutes.length+nativeConsequences.length+homes.length+strolls.length+farms.length||
            owningState?.workers.length!==members.length+(arrival?1:0)||
            count+cycles.length+initialBodies.length+actions.length+settlements.length+heldFarms.length+stoppedStrolls.length!==members.length||
@@ -3305,6 +3313,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     },(mark,...boundary)=>{
       if(validate()!==true)return {status:-2};
       const commit=removal?wasm.spatial_world_gate_removal_commit_bound:hasGates?wasm.spatial_world_gate_addition_commit_bound:wasm.spatial_world_proposal_barriers_commit_bound;
+      const previous=nativeWorldBoundary();
       const status=commit(...boundary,preparedReference.worldBoundary.ticket);if(status!==1)return {status};mark();
       const pointer=wasm.spatial_world_barrier_binding_ptr();if(!pointer||wasm.spatial_world_proposal_result_count()!==count)throw Error('Native addition receipt unavailable');
       const proof=Array.from(new Float64Array(wasm.memory.buffer,pointer,5)),expected=[1,preparedReference.worldBoundary.ticket,preparedReference.worldBoundary.effectiveTime,boundary[1],boundary[3]];
@@ -3315,6 +3324,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       // validate, and project must adopt these exact IDs synchronously.
       const projection=project({ids:issued.nativeIds,worldBoundary:nativeWorldBoundary(),nativeBarrierAdditionBinding:issued});
       if(projection!==true)throw Error('Native solid addition Game projection was not synchronous and successful');
+      if(previous&&(issued.reference.removal?.retainedDeliveries||issued.reference.removal?.retainedStrolls))
+        committedGateRemoval=Object.freeze({previous,binding:issued});
       const published=session.publishNativeWorldResources(committedWorldBoundary),resources=copyNativeBarrierAdditionResources({...published,phase:'committed',worldBoundary:nativeWorldBoundary(),nativeBarrierAdditionBinding:issued});
       if(onNativeWorldResources)onNativeWorldResources({...published,worldBoundary:nativeWorldBoundary(),nativeBarrierAdditionBinding:issued});
       mark({ids,resources,nativeBarrierAdditionBinding:issued});return {status:1,value:{ids,resources,nativeBarrierAdditionBinding:issued}};
@@ -5971,7 +5982,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     return {restoredIdleStrollIds:workers.map(w=>w.id)};
   };
   const api={get authorityEpoch(){return epoch();},resetFromState,applyEvents,applyCommittedEvents,planTasks,
-    nativeIntentControlBaseline,nativeWorldResourceBoundary,observeNativeIntentControl,flushNativeIntentControl,nativeCausalClock,commitNativeCausalClock,nativeWoundedRefugeRecovery,nativeOrdinaryRefugeRecovery,nativeGatedRefugeRecovery,
+    nativeIntentControlBaseline,nativeWorldResourceBoundary,nativeRetainedGateRemoval,observeNativeIntentControl,flushNativeIntentControl,nativeCausalClock,commitNativeCausalClock,nativeWoundedRefugeRecovery,nativeOrdinaryRefugeRecovery,nativeGatedRefugeRecovery,
     restoreAssignedTasks,planRestoredTaskRoutes,restoreAttackIntents,restoreRetreatIntents,
     restoreHomeIntents,restoreFarmArrivalIntents,restoreInitialIdleIntents,restoreIdleStrollIntents,declareNativeInitialIdleRequest,declareNativeFarmArrivalRequest,
     proposalRoute,pendingTaskRoute,nativeTaskStartEndpointWaiting,nativeTaskStartBinding,startNativeTaskRouteAfterGpuQuiescence,
@@ -7737,7 +7748,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
     },
     get authorityEpoch(){return bridge.authorityEpoch;},
     nativeIntentControlBaseline:bridge.nativeIntentControlBaseline,nativeWoundedRefugeRecovery:bridge.nativeWoundedRefugeRecovery,nativeOrdinaryRefugeRecovery:bridge.nativeOrdinaryRefugeRecovery,nativeGatedRefugeRecovery:bridge.nativeGatedRefugeRecovery,
-    nativeWorldResourceBoundary:bridge.nativeWorldResourceBoundary,
+    nativeWorldResourceBoundary:bridge.nativeWorldResourceBoundary,nativeRetainedGateRemoval:bridge.nativeRetainedGateRemoval,
     addNativeBarrierAfterGpuQuiescence:bridge.addNativeBarrierAfterGpuQuiescence,
     mutateNativeOverlayAfterGpuQuiescence:bridge.mutateNativeOverlayAfterGpuQuiescence,
     inspectNativeStructureStops:bridge.inspectNativeStructureStops,inspectNativeGateAdditionStops:bridge.inspectNativeGateAdditionStops,inspectNativeGateRemovalStops:bridge.inspectNativeGateRemovalStops,addNativeBarriersAfterGpuQuiescence:bridge.addNativeBarriersAfterGpuQuiescence,mutateNativeWorldAfterGpuQuiescence:bridge.mutateNativeWorldAfterGpuQuiescence,stopNativeIdleStrollAfterGpuQuiescence:bridge.stopNativeIdleStrollAfterGpuQuiescence,stopNativeFarmArrivalAfterGpuQuiescence:bridge.stopNativeFarmArrivalAfterGpuQuiescence,

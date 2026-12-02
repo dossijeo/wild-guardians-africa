@@ -1119,6 +1119,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             ...(recovered.ruinMotors?{ruinMotorSamples:motorSamples}:{}),
             ...(recovered.repairedWall?{worldBoundary:frameBoundary(active),wallRepair:recovered.repairedWall,
               ...(wallSample?{wallRepairSample:wallSample}:{})}:{}),
+            ...(recovered.removedGateId?{removedGateId:recovered.removedGateId,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.gateMotion?{gateMotorSamples:motorSamples,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.gateMotion?.pendingApproach?{pendingNightApproach:recovered.gateMotion.pendingApproach}:{}),
             ...(recovered.pendingGateMotion?{pendingGateMotion:recovered.pendingGateMotion,worldBoundary:frameBoundary(active)}:{}),
@@ -1633,6 +1634,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         !preparedBindings.some(binding=>binding.nativeRestoredWallRepair&&
           restoredWallRepairKey(binding.nativeRestoredWallRepair)===restoredWallRepairKey(wall.reference)));
       if(preparing||missingFinishedBodies||!sameNativeWorldBoundary(packet.metadata.nativeWorldBoundary,nativeWorldBoundary)||
+         recovered.removedGateId&&preparedBindings.some(gateClockRemoved)||
          packet.metadata.clock?.elapsed!==recovered.at||packet.metadata.clock?.safeUntil!==recovered.at||
           recovered.gateMotion?.pendingApproach&&(!samePendingAnimalCrop(packet.metadata.recoveredPendingNightApproach,recovered.gateMotion.pendingApproach)||
             preparedBindings.some(binding=>binding.nativeClockKey&&!binding.nativeGate||binding.nativeBarrierAddition||binding.nativeRestoredWallRepair))||
@@ -2817,6 +2819,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           const motorSamples=recoveredSubmission?.gateMotorSamples??recoveredSubmission?.ruinMotorSamples;
           const wallRepair=recoveredSubmission?.wallRepair;
           const recoveredAtFence=recoveredSubmission?.elapsed===message.effectiveTime&&
+            (!recoveredSubmission.removedGateId||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
+              sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&
+              nativeRouteFrame.bindings.every(binding=>!gateClockRemoved(binding)))&&
             (!wallRepair||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&
               recoveredWallRepairSampleMatches(submittedWallRepair(nativeRouteFrame,wallRepair),wallRepair))&&
@@ -2957,6 +2962,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 q.holdId!==intentControl.recoveryHold||!nativeConsumerToken||q.consumerToken!==nativeConsumerToken||
                 !worldBoundaryRequired||!message.clock)throw Error('Invalid recovered worker route attachment');
              const grouped=q.version===2,source=recoverySource??copyNativeRecoveryGroup(q,nativeWorldBoundary);
+             const removal=source.retainedGateRemoval?.binding.reference;
+             if(removal&&removal.sourceControlSequence>message.sequence)throw Error('Gate removal is newer than the control baseline');
+             const removedGateId=removal&&Number(removal.removal.entityId.slice('structure-'.length));
              const ruinRefuge=source.ruin?.prepared.refuge??source.pendingRuin?.refuge,refuge=source.refuge??ruinRefuge;
              if(refuge&&refuge.retiredSequence>message.sequence)throw Error('Refuge retirement is newer than the control baseline');
              if(source.refugeGates&&(message.routes.length||refuge.retiredSequence!==message.sequence||
@@ -3008,10 +3016,12 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                    approachHome:kind===26?flightHome:null,nightHomeAt:source.nightHomeAt})
              }));
              recovered={holdId:q.holdId,consumerToken:q.consumerToken,grouped,members,at:message.clock.committedThrough,
+               removedGateId,
                refuge,ruinRefuge,refugeGates:source.refugeGates,refugeWorker:source.refuge&&source.ordinaryWorkers?source.members[0].proof:null,
                encounter:source.encounter,ruinMotors:source.ruinMotors,gateMotion:source.gateMotion,
                pendingGateMotion:source.pendingGateMotion?pendingGateDrawSample(source.pendingGateMotion):null,
                pendingFlight:source.pendingFlight,pendingWorkers:source.pendingWorkers,guardianFall:source.guardianFall,cropWave:source.cropWave,repairedWall:source.repairedWall};
+             if(removedGateId)removedGateClocks.add(removedGateId);
            }
            if(worldBoundaryRequired)publishWorldBoundary();
            if(pending&&!frameWorldCurrent(pending)||admittingFrame&&!frameWorldCurrent(admittingFrame.packet))invalidatePendingNativeWorld('Prepared resources precede the native world baseline');

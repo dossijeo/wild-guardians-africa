@@ -112,11 +112,32 @@ avanzó a 25,30 s y el sustituto drenó al salir. En CPU se rechaza omitir
 cualquiera de los motores y el paseo concluye en Idle21 en el mismo cuerpo.
 [Recibo y alcance](performance/native-gated-idle22-terminal-recovery-20261202.json).
 
-La pérdida después de retirar un portón sigue abierta. Al repetir ese
-corte, la autoridad reconoce el motor superviviente y mantiene la
-suspensión. Game y Draw coinciden en el ticket 15 y el paseo conserva su
-origen en el 13. Hace falta acreditar la retirada que une esas fronteras
-para recuperar la asignación original. [Recibo de la retirada](performance/native-gate-retained-idle22-removal-20261202.json).
+## Pérdida de Draw después de retirar un portón
+
+La autoridad conserva el comprobante kind2 con la frontera anterior y la
+final, los tres proxies retirados y los propietarios que mantuvieron su
+asignación. El sustituto reconstruye el corredor desde WASM y conserva el
+origen de los relojes del cuerpo y del motor superviviente. El primer dibujo
+y el fence ya acreditan el mundo posterior a la retirada. Se rechazan el
+cuerpo ajeno, el ticket anterior, la falta del reloj superviviente y la
+reaparición del motor retirado.
+
+Edge con NVIDIA Turing verificó dos pérdidas reales en Desierto. El
+portón `1000001` se retiró con el ticket 4. Idle22 y Carry16 conservaron el
+cuerpo 1, su asignación del ticket 2 y el motor `1000000`. El sustituto
+permitió seleccionar a `worker-900011` antes de reanudar en ambos casos.
+Carry16 entregó `crate-1000004` una sola vez a los 25,35 s. El saldo recibió
+14 monedas por la entrega y 10 por la retirada. Ambos Draw drenaron.
+Los ensayos físicos cubren un trabajador, dos portones iniciales y una
+retirada. A6-07 sigue abierto para las demás combinaciones del plan.
+[Recibo y comprobaciones](performance/native-terminal-gate-removal-recovery-20261202.json).
+
+El corte antes de GO sigue abierto. Con Idle22, el ticket 14 estaba
+preparado y el mundo seguía en el 13 al perder Draw. El control verificó
+ambos portones, el saldo intacto y la ausencia del evento de retirada.
+La autoridad rechazó comenzar la recuperación porque la preparación
+todavía poseía la suspensión. Ese orden necesita un relevo de la
+suspensión antes de poder preparar el sustituto.
 
 ## Implementaciones consultadas
 

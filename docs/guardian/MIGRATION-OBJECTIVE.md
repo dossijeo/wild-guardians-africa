@@ -188,6 +188,8 @@ Delivery17 conserva el cuerpo y el ingreso ya abonado al perder Draw. NVIDIA con
 
 Carry16 conserva el corredor y la caja al perder Draw. El primer dibujo del sustituto en NVIDIA incluyó las nueve piezas de la caja. El trabajador siguió siendo seleccionable y Game liquidó una sola entrega. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-carry16).
 
+Después de retirar un portón reservado, el sustituto recupera Idle22 o Carry16 con el ticket nuevo de mundo y los relojes originales del cuerpo y del motor superviviente. NVIDIA confirmó ambos relevos, la selección antes de reanudar y el drenaje. Carry16 entregó la misma caja una sola vez. La pérdida mientras la retirada tiene READY y aún no llega a GO sigue abierta. [Controles y alcance](native-gate-removal-handoff-20261121.md#pérdida-de-draw-después-de-retirar-un-portón).
+
 Action15 conserva el riego en marcha al perder Draw. NVIDIA confirmó la edad del clip, el picking antes de reanudar, un solo riego y el regreso a Idle con el mismo cuerpo. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-action15).
 
 La pérdida de Draw durante Task14 conserva el corredor de riego adquirido. NVIDIA confirmó el mismo cuerpo y reloj en el sustituto, el picking y un solo riego tras reanudar desde el menú de Sabana 714. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-task14).

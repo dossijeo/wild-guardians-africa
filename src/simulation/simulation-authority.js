@@ -2363,6 +2363,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(bodies!==count-(refuge?1:0))return null;
     const shelteredId=refuge?'worker-'+refuge.reference.actorId:null;
     const mayRecoverRepair=!refuge&&acquiredRuinedWallRepairs.size>0;
+    const retainedGateRemoval=!refuge&&planner.nativeRetainedGateRemoval();
     const workers=game.workers.filter(worker=>worker.id!==shelteredId)
       .map(({id,status,nativeRouteAdmission})=>({id,kind:nativeRouteAdmission==='native-task'?14:nativeRouteAdmission==='native-delivery'?16:
         nativeRouteAdmission==='native-action'?15:nativeRouteAdmission==='native-home'?18:nativeRouteAdmission==='native-farm-arrival'?23:
@@ -2372,7 +2373,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         mayRecoverRepair&&nativeRouteAdmission==='pending-resources'&&exactStoppedTaskRecovery(id,{withPeers:true})?.stroll?12:null}))
       .sort((a,b)=>ordinaryRecoveryOrder(a.kind)-ordinaryRecoveryOrder(b.kind));
     const kinds=workers.map(({kind})=>kind);
-    if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge,mayRecoverRepair))return null;
+    if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge,mayRecoverRepair,!!retainedGateRemoval))return null;
     const executions=workers.map(({id,kind})=>recoveryExecution({kind,actorId:id}));
     if(executions.some((row,i)=>!row||row.arrived&&kinds[i]!==23||row.executedThrough!==game.elapsed||!recoverableExecution(kinds[i],row)))return null;
     const activeGates=new Set(executions.flatMap(row=>nativeRecoveryGates(row.binding)));
@@ -2384,9 +2385,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const repairedWall=mayRecoverRepair?acquiredRepairRecovery(world,proofs):null;
     if(repairedWall===undefined)return null;
     try{copyNativeRecoveryGroup({version:2,members:proofs,refuge:refuge??undefined,
-      ...(repairedWall?{repairedWall}:{})},world,{awaitingIdleCyclePhase:true});}
+      ...(repairedWall?{repairedWall}:{}),...(retainedGateRemoval?{retainedGateRemoval}:{})},world,{awaitingIdleCyclePhase:true});}
     catch{return null;}
-    return {members,executions,...(refuge?{refuge}:{}),...(repairedWall?{repairedWall}:{})};
+    return {members,executions,...(refuge?{refuge}:{}),...(repairedWall?{repairedWall}:{}),
+      ...(retainedGateRemoval?{retainedGateRemoval}:{})};
   }
   function settledSettlementGate(gateId){
     const gate=nativeGateOwners.find(owner=>owner.id==='structure-'+gateId);
@@ -2657,7 +2659,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(pendingWorkers)return {version:2,pendingWorkers:true,members:pendingWorkers.members};
     const ordinary=ordinaryWorkerRecovery();
     if(ordinary)return {version:2,members:ordinary.members,...(ordinary.refuge?{refuge:true}:{}),
-      ...(ordinary.repairedWall?{repairedWall:true}:{})};
+      ...(ordinary.repairedWall?{repairedWall:true}:{}),...(ordinary.retainedGateRemoval?{retainedGateRemoval:true}:{})};
     if(game.workers.length!==1)return null;
     const worker=game.workers[0],admission=worker.nativeRouteAdmission;
     const encounter=qualifyRaidEncounter&&civilShieldPhysicsAvailable()&&planner.nativeWorldResourceBoundary()&&
@@ -2756,9 +2758,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return refuge?{executions:[],refuge}:null;
     }
     if(!route.ruin&&!route.pendingRuin&&!route.encounter&&
-       nativeOrdinaryRecoveryKinds(route.members.map(({kind})=>kind),!!route.refuge,route.repairedWall===true)){
+       nativeOrdinaryRecoveryKinds(route.members.map(({kind})=>kind),!!route.refuge,route.repairedWall===true,route.retainedGateRemoval===true)){
       const ordinary=ordinaryWorkerRecovery();
       return ordinary&&!!ordinary.refuge===!!route.refuge&&!!ordinary.repairedWall===!!route.repairedWall&&
+        !!ordinary.retainedGateRemoval===!!route.retainedGateRemoval&&
         route.members.length===ordinary.members.length&&ordinary.members.every(({kind,actorId},i)=>
         kind===route.members[i].kind&&actorId===route.members[i].actorId)?ordinary:null;
     }
@@ -3095,6 +3098,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const evidence={...(group.refuge?{refuge:group.refuge}:{}),...(group.ruin?{ruin:group.ruin}:{}),
         ...(group.refugeGates?{refugeGates:group.refugeGates}:{}),
         ...(group.repairedWall?{repairedWall:group.repairedWall}:{}),
+        ...(group.retainedGateRemoval?{retainedGateRemoval:group.retainedGateRemoval}:{}),
         ...(group.pendingRuin?{pendingRuin:group.pendingRuin}:{}),
         ...(group.pendingFlight?{pendingFlight:group.pendingFlight}:{}),...(group.pendingWorkers?{pendingWorkers:group.pendingWorkers}:{}),...(group.guardianFall?{guardianFall:group.guardianFall}:{}),
         ...(group.ruinMotors?{ruinMotors:group.ruinMotors}:{}),...(group.gateMotion?{gateMotion:group.gateMotion}:{}),...(group.cropWave?{cropWave:group.cropWave}:{}),
@@ -3139,6 +3143,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          !previous||JSON.stringify(previous)!==JSON.stringify(live)||
          live.repairedWall&&(!sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary())||
            !recoveredWallRepairSampleMatches(draw.wallRepairSample,live.repairedWall))||
+         live.retainedGateRemoval&&!sameNativeWorldBoundary(draw.worldBoundary,live.retainedGateRemoval.binding.reference.worldBoundary)||
          live.cropWave&&(!sameNativeWorldBoundary(draw.worldBoundary,live.worldBoundary)||draw.cropWaveId!==route.cropWave)||
          !matchesStationaryCropWaveRecovery(draw.stationaryCropWave,live.cropWave,live.worldBoundary)||
          !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(live.cropWave))||

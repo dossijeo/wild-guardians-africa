@@ -120,7 +120,8 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             q.worldBoundary===null&&q.cropWave?.waitingBirthAt!==undefined);
           if(grouped&&(!emptyWorld&&cut?.authorityEpoch!==data.authorityEpoch||!Array.isArray(q.members)||
              q.members.length>(q.cropWave===undefined?MAX_RECOVERED_WORKERS:64)||q.cropWave===undefined&&q.members.length>2&&
-             !nativeOrdinaryRecoveryKinds(q.members.map(member=>member?.resources?.kind),q.refuge!==undefined,q.repairedWall!==undefined)))
+             !nativeOrdinaryRecoveryKinds(q.members.map(member=>member?.resources?.kind),q.refuge!==undefined,q.repairedWall!==undefined,
+               q.retainedGateRemoval!==undefined)))
             throw Error('Invalid replacement world cut');
           const flightHome=grouped&&q.members.length===2&&q.members[0]?.resources?.kind===18?q.members[0].execution?.binding:null;
           const members=(grouped?q.members:[q]).map(({execution,resources:input})=>{
@@ -165,7 +166,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
           let evidence={};
           if(grouped){
             const proofs=members.map(({execution,resources})=>({kind:resources.kind,proof:execution.binding}));
-            const {refuge,refugeGates,ruin,pendingRuin,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,idleCyclePhases,pendingFlight,pendingWorkers,cropWave,repairedWall}=copyNativeRecoveryGroup({...q,members:proofs},cut);
+            const {refuge,refugeGates,ruin,pendingRuin,ruinMotors,gateMotion,pendingGateMotion,encounter,ordinaryWorkers,idleCyclePhases,pendingFlight,pendingWorkers,cropWave,repairedWall,retainedGateRemoval}=copyNativeRecoveryGroup({...q,members:proofs},cut);
             const preparedGate=pendingGateMotion?.proposal.worldBoundary;
             if(preparedGate&&(!nativeWorkerLifecycle||preparedGate.authorityEpoch!==data.authorityEpoch))
               throw Error('Pending closing gates belong to another authority');
@@ -184,6 +185,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
               }else if(!qualifyRaidEncounter)throw Error('Wounded refuge recovery is unavailable');
             }
             evidence={...(refuge?{refuge}:{}),...(refugeGates?{refugeGates}:{}),...(ruin?{ruin}:{}),...(pendingRuin?{pendingRuin}:{}),...(ruinMotors?{ruinMotors}:{}),...(gateMotion?{gateMotion}:{}),...(pendingGateMotion?{pendingGateMotion}:{}),...(encounter?{encounter}:{}),...(idleCyclePhases?{idleCyclePhases}:{}),...(pendingFlight?{pendingFlight}:{}),...(pendingWorkers?{pendingWorkers}:{}),...(cropWave?{cropWave}:{}),...(repairedWall?{repairedWall}:{})};
+            if(retainedGateRemoval)evidence.retainedGateRemoval=retainedGateRemoval;
             const at=members[0]?.execution.executedThrough??encounter?.at??pendingFlight?.at??pendingWorkers?.at??cropWave?.at??
               gateMotion?.heldAt??preparedGate?.effectiveTime??cut?.effectiveTime;
             if(cut&&at<cut.effectiveTime||pendingRuin&&at!==pendingRuin.boundary.effectiveTime||cropWave&&at!==cropWave.at||
