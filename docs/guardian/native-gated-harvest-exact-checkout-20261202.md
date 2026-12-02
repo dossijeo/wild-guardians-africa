@@ -428,3 +428,20 @@ la cola con pasos pendientes. Para el hueco más largo, también enlaza el
 resultado emitido con su recepción en Hosted por sesión y secuencia; no
 imputa todo el hueco a la primera guarda que aparece en él. Las trazas
 de una autoridad retirada no se mezclan con las del reemplazo.
+
+El [par con guardas instrumentadas](performance/native-unattended-gate-route-guards-pair-20261202.json)
+pasó en Edge/NVIDIA Turing sobre `2e4e3e02e`. El mayor hueco sin despacho
+desde un resultado de autoridad hasta la admisión duró 1.570 ms en el control
+y 1.606 ms tras Continuar, con 15 pasos capturados en cada uno. Hosted recibió
+el resultado al inicio del hueco en 0,86 y 2,57 ms, respectivamente. La guarda
+de presentación rechazó un `tutorialCommand` en el control y un `advance`
+tras Continuar; en este último caso la traza sí registró pasos esperando en
+la cola al rechazar el despacho. Esto identifica una condición observada, no
+que se mantuviera durante todo el hueco. Route26 se adquirió 240 ms simulados
+antes tras Continuar; ambos primeros dibujos usaron su reloj adquirido y
+drenaron. No se midió cadencia.
+
+El siguiente control debe distinguir los predicados internos de
+`visualStream.blocked()` —saturación de cola, presión de candidato, reserva
+del diario y estado del canal— en la misma llamada que devuelve el bloqueo,
+sin volver a evaluarla ni relajarla. No se cierran IDs.

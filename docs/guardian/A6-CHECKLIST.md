@@ -2511,6 +2511,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   elimina las solicitudes de página en esa ventana: ambos capturan 46 pasos
   hasta READY. La adquisición tras Continuar sigue 250 ms más tarde; queda
   medir qué retiene los pasos capturados en Hosted, sin retirar sus guardas.
+  El [par instrumentado en Hosted](performance/native-unattended-gate-route-guards-pair-20261202.json)
+  observa la guarda de presentación en el mayor hueco de ambas pasadas.
+  Hosted recibió el resultado anterior en menos de 3 ms y capturó 15 pasos
+  en cada hueco. Falta identificar qué condición del canal activó la guarda.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
