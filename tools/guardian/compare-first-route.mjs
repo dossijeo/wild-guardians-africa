@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
-import {raidAdmissionTiming} from './first-strike-witness.mjs';
+import {matchesRaidAdmission,raidAdmissionTiming} from './first-strike-witness.mjs';
 
 const [control,resumed]=process.argv.slice(2);
 if(!control||!resumed)throw Error('Usage: node compare-first-route.mjs <gate.json> <gate-resume.json>');
@@ -24,6 +24,37 @@ function readPhases(route){
   participants:wallMs(surface[1],surface[2]),packet:wallMs(surface[2],surface[3]),
   readyHandoff:wallMs(surface[3],fence[0]),opportunity:wallMs(fence[0],fence[1]),quiescence:wallMs(fence[1],fence[2])}};
 }
+function readStepFlow(notes,route){
+ const sends=notes.filter(n=>n.kind==='step-requested');
+ if(!sends.length)return undefined;
+ const committed=route.stages.find(n=>matchesRaidAdmission(route.draw,n,26));
+ const matchesPrepared=n=>n.actorId===committed.actorId&&n.requestSequence===committed.requestSequence&&
+  ['version','authorityEpoch','nativeSession','ticket','effectiveTime'].every(key=>n.boundary?.[key]===committed.preparedBoundary[key]);
+ const ready=route.stages.findLast(n=>n.stage==='ready'&&n.at<=committed.at&&matchesPrepared(n));
+ const prepare=route.stages.findLast(n=>n.stage==='prepare'&&n.at<=ready.at&&matchesPrepared(n));
+ const inWindow=(n,from,to)=>n.at>from.at&&n.at<=to.at;
+ const sessions=new Set(notes.filter(n=>n.kind==='advance-dispatch'&&inWindow(n,prepare,committed)).map(n=>n.session));
+ assert.equal(sessions.size,1,'Expected one Hosted session for the timed Route26');
+ const [session]=sessions,byId=new Map(sends.map(n=>[n.id,n]));
+ assert.equal(byId.size,sends.length,'Duplicate QA step ID');
+ const received=notes.filter(n=>n.kind==='step-received'&&n.session===session);
+ assert.equal(new Set(received.map(n=>n.id)).size,received.length,'Duplicate Hosted step receipt');
+ const native=notes.filter(n=>n.kind==='advance-dispatch'&&n.session===session),bySequence=new Map(native.map(n=>[n.sequence,n]));
+ assert.equal(bySequence.size,native.length,'Duplicate native advance sequence');
+ const window=(from,to)=>{
+  const arrivals=received.filter(n=>inWindow(n,from,to));
+  assert.ok(arrivals.every(n=>byId.has(n.id)),'Hosted receipt without a QA step request');
+  const rows=kind=>notes.filter(n=>n.kind===kind&&n.session===session&&inWindow(n,from,to));
+  const results=rows('advance-result');
+  assert.ok(results.every(n=>bySequence.has(n.sequence)),'Authority result without Hosted dispatch');
+  const sumSteps=items=>items.reduce((sum,n)=>sum+n.steps,0);
+  return {requested:sends.filter(n=>inWindow(n,from,to)).length,received:arrivals.length,
+   captured:sumSteps(rows('step-captured')),dispatched:sumSteps(rows('advance-dispatch')),
+   results:results.length,wallMs:to.at-from.at};
+ };
+ // Separate counts at each boundary: a step can cross a window or belong to a batch.
+ return {session,prepareToReady:window(prepare,ready),readyToResult:window(ready,committed)};
+}
 function read(path,mode){
  const raw=readFileSync(path),r=JSON.parse(raw),route=r.firstRoute;
  assert.ok(r.ok&&r.mode===mode&&route&&r.adapter?.vendor==='nvidia',`Incomplete Route26 audit: ${path}`);
@@ -36,12 +67,13 @@ function read(path,mode){
   adapter:{vendor:r.adapter.vendor,architecture:r.adapter.architecture},
   source:{actor:ref.actorId,body:ref.bodyId,target:ref.targetId,center:ref.centerId,x:ref.x,z:ref.z,targetX:ref.targetX,targetZ:ref.targetZ},
   prepared:{start:ref.worldBoundary.effectiveTime,end:ref.endTime,duration:ref.endTime-ref.worldBoundary.effectiveTime},
-  timing,stages:route.stages,phases:readPhases(route),drain,errors:r.errors};
+  timing,stages:route.stages,phases:readPhases(route),stepFlow:readStepFlow(r.notes??[],route),drain,errors:r.errors};
 }
 const a=read(control,'gate'),b=read(resumed,'gate-resume');
 for(const field of ['revision','fixtureSha256','adapter','source'])assert.deepEqual(a[field],b[field],field);
 const delta=Object.fromEntries(Object.keys(a.timing).map(k=>[k,b.timing[k]-a.timing[k]]));
 for(const k of ['start','end','duration'])delta[`prepared${k[0].toUpperCase()}${k.slice(1)}`]=b.prepared[k]-a.prepared[k];
 assert.equal(!!a.phases,!!b.phases,'Both runs must use the same phase instrumentation');
+assert.equal(!!a.stepFlow,!!b.stepFlow,'Both runs must use the same clock instrumentation');
 const phaseWallMsDelta=a.phases&&Object.fromEntries(Object.keys(a.phases.wallMs).map(k=>[k,b.phases.wallMs[k]-a.phases.wallMs[k]]));
 console.log(JSON.stringify({scope:'First center Route26; not a full raid or cadence test',resumedMinusControl:delta,phaseWallMsDelta,cases:[a,b]},null,2));

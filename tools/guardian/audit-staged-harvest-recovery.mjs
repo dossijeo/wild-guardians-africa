@@ -40,6 +40,7 @@ const app='src/app/main.js',worker='src/simulation/simulation-authority-worker.j
 const actorId=actor?Number(actor.id.split('-').at(-1)):null;
 const broadcast=`const stagedAudit=new BroadcastChannel(${ch}); const auditSend=(kind,value)=>stagedAudit.postMessage({kind,...value});\n`;
 const production='src/simulation/native-intent-production.js';
+const runtimeClock='src/simulation/worker-game-runtime.js',authorityClient='src/simulation/simulation-authority-client.js';
 const routeSurface='src/rendering/webgpu-world-surface.js',routeAdmission='src/world/native-resource-admission.js';
 function traceRouteSurface(source){
  const mark=stage=>`if(crop===26&&resources.reference.purpose==='center')auditSend('route-surface',{stage:'${stage}',boundary:resources.worldBoundary,sequence:stream.status().sequence,elapsed:state.elapsed,at:performance.timeOrigin+performance.now()});`;
@@ -130,10 +131,16 @@ if(mode==='mutation'||gateMode){
    if(command.kind==='advance')auditSend('advance-await',{sequence:command.sequence,at:performance.timeOrigin+performance.now()});
    advanceDrawClock?.release();
   }`);
- authoritySource=inject(authoritySource,'postMessage(staged?{kind:',`if(data.command.kind==='advance')auditSend('advance-result',{sequence:result.sequence,elapsed:result.elapsed,motion:result.centerMotionPublication,at:performance.timeOrigin+performance.now()});
+ authoritySource=inject(authoritySource,'postMessage(staged?{kind:',`if(data.command.kind==='advance')auditSend('advance-result',{session,sequence:result.sequence,elapsed:result.elapsed,motion:result.centerMotionPublication,at:performance.timeOrigin+performance.now()});
   postMessage(staged?{kind:`);
 }
 const overlays=new Map([
+ ...(firstRouteOnly?[
+  [runtimeClock,broadcast+inject(readFileSync(runtimeClock,'utf8'),'if(steps){const previous=queue.at(-1);',`if(steps){auditSend('step-captured',{session,clockMs:at,steps,at:performance.timeOrigin+performance.now()});const previous=queue.at(-1);`)],
+  [authorityClient,broadcast+inject(readFileSync(authorityClient,'utf8'),'worker.postMessage(message,transfer);',`worker.postMessage(message,transfer);
+   if(message.kind==='command'&&message.command.kind==='advance')auditSend('advance-dispatch',{session,sequence:message.command.sequence,
+    seconds:message.command.seconds,steps:message.command.steps??1,at:performance.timeOrigin+performance.now()});`)],
+ ]:[]),
  ...(firstRouteOnly?[
   [routeSurface,broadcast+traceRouteSurface(readFileSync(routeSurface,'utf8').replaceAll('\r\n','\n'))],
   [routeAdmission,broadcast+traceRouteAdmission(readFileSync(routeAdmission,'utf8'))],
@@ -181,7 +188,12 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
    Atomics.store(header,0,ticket);`)],['src/simulation/native-intent-control-publication.js',broadcast+inject(
   readFileSync('src/simulation/native-intent-control-publication.js','utf8'),'clockReceipts.set(record.clockSequence,clock);return clock;',
   `clockReceipts.set(record.clockSequence,clock);if(globalThis.stagedAuditSkipSeal)auditSend('direct-clock',{clockSequence:record.clockSequence,committedThrough:record.committedThrough});return clock;`)]]:[]),
- [host,broadcast+`let auditNow=0; stagedAudit.onmessage=({data})=>{if(data==='step')auditNow+=50;};\n`+
+ [host,broadcast+`let auditNow=0; stagedAudit.onmessage=({data})=>{
+  if(data==='step')auditNow+=50;
+  else if(${firstRouteOnly}&&data?.type==='audit-step'){
+   auditNow+=50;auditSend('step-received',{session,id:data.id,clockMs:auditNow,at:performance.timeOrigin+performance.now()});
+  }
+ };\n`+
     inject(inject(inject(inject(readFileSync(host,'utf8'),'runtime=createWorkerGameRuntime({','runtime=createWorkerGameRuntime({now:()=>auditNow,'),
      'self.onmessage=async({data})=>{',`self.onmessage=async({data})=>{if(data?.kind==='command'&&data.command?.kind==='tutorialCommand')auditSend('host-tutorial',{id:data.id,action:data.command.action,hostFailed});`),
      'const current=runtime?.status();',`const current=runtime?.status();auditSend('host-terminal-state',{current});`),
@@ -255,13 +267,19 @@ try{
  await page.goto(`http://127.0.0.1:${port}/?qa-seed=714&qa-worker-game&qa-webgpu-world&qa-webgpu-picking&qa-webgpu-causal-input&wildEngineThreads=0`,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>!!window.stagedAuditLoad,undefined,{timeout:30000});
  await page.evaluate(loaded=>{stagedAuditLoad(loaded).catch(error=>recordStagedAudit({kind:'load-error',message:String(error)}));},game);
+ let stepId=0;
  async function wait(label,find,{step=false,ms=90000}={}){
   stage=label;console.log(label);
   const until=Date.now()+ms;
   while(Date.now()<until){
    const failure=notes.find(note=>note.kind==='load-error');if(failure)throw Error(failure.message);
    const match=await find();if(match)return match;
-   if(step)await page.evaluate(()=>stagedAuditPort.postMessage('step'));
+   if(step)await page.evaluate(id=>{
+    if(id===null){stagedAuditPort.postMessage('step');return;}
+    const at=performance.timeOrigin+performance.now();
+    stagedAuditPort.postMessage({type:'audit-step',id});
+    void recordStagedAudit({kind:'step-requested',id,at});
+   },firstRouteOnly?++stepId:null);
    await new Promise(resolve=>setTimeout(resolve,100));
   }
   throw Error(`Timed out: ${label}`);

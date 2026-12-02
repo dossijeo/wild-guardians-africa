@@ -7,12 +7,16 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const script=fileURLToPath(new URL('../tools/guardian/compare-first-route.mjs',import.meta.url));
-function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxElapsed=20,packetDelay=0,invalidPhase=false}={}){
+function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxElapsed=20,packetDelay=0,invalidPhase=false,missingDispatch=false}={}){
  const preparedBoundary={version:1,authorityEpoch:mode,nativeSession:1,ticket:2,effectiveTime:start};
  const acquired=start+wait+.25,boundary={...preparedBoundary,ticket:3,effectiveTime:acquired};
  const row=(stage,elapsed,at,fields={})=>({stage,elapsed,at,actorId:'animal-28',requestSequence:2,...fields});
  const drained={gateEpochs:[mode],maxElapsed};
+ const notes=[{kind:'step-requested',id:1,at:10},{kind:'step-received',session:mode,id:1,at:20},
+  {kind:'step-captured',session:mode,steps:1,at:25},{kind:'advance-dispatch',session:mode,sequence:6,steps:1,at:30},
+  {kind:'advance-result',session:mode,sequence:missingDispatch?7:6,at:1100}];
  return {mode,ok:true,revision:'same',fixtureSha256,adapter:{vendor:'nvidia',architecture:'turing'},
+  notes,
   gate:mode==='gate'?{drained}:{continue:{drained}},firstRoute:{
    draw:{ref:{kind:26,purpose:'center',actorId:28,bodyId:1,targetId,requestSequence:2,worldBoundary:preparedBoundary,endTime:start+40},executionEpoch:acquired,elapsed:acquired},
    stages:[row('dispatch',start,0),row('prepare',start,1,{boundary:preparedBoundary}),row('ready',start+wait,1000,{boundary:preparedBoundary}),
@@ -31,6 +35,7 @@ for(const [name,options,error] of [
  ['rejects a drain from before the witnessed frame',{maxElapsed:10},/drain does not cover/],
  ['rejects a phase from another boundary',{invalidPhase:true},/phase: packet-ready/],
  ['rejects reversed wall-clock marks',{packetDelay:-850},/Out-of-order Route26 phase/],
+ ['rejects a result with no matching dispatch',{missingDispatch:true},/result without Hosted dispatch/],
 ])test(`Route26 comparison ${name}`,t=>{
  const dir=mkdtempSync(join(tmpdir(),'wg-route-compare-'));
  t.after(()=>rmSync(dir,{recursive:true}));
@@ -40,7 +45,7 @@ for(const [name,options,error] of [
  const result=spawnSync(process.execPath,[script,control,resumed],{encoding:'utf8'});
  if(error){assert.equal(result.status,1);assert.match(result.stderr,error);return;}
  assert.equal(result.status,0,result.stderr);
- const {resumedMinusControl,phaseWallMsDelta}=JSON.parse(result.stdout);
+ const {resumedMinusControl,phaseWallMsDelta,cases}=JSON.parse(result.stdout);
  assert.equal(resumedMinusControl.prepareToReadySeconds,.5);
  assert.equal(resumedMinusControl.readyToAcquiredSeconds,0);
  assert.equal(resumedMinusControl.preparedStart,-.25);
@@ -48,4 +53,7 @@ for(const [name,options,error] of [
  assert.equal(resumedMinusControl.preparedDuration,0);
  assert.equal(resumedMinusControl.acquired,.25);
  assert.deepEqual(phaseWallMsDelta,{publication:0,participants:0,packet:30,readyHandoff:-30,opportunity:0,quiescence:0});
+ assert.deepEqual(cases[1].stepFlow,{session:'gate-resume',
+  prepareToReady:{requested:1,received:1,captured:1,dispatched:1,results:0,wallMs:999},
+  readyToResult:{requested:0,received:0,captured:0,dispatched:0,results:1,wallMs:500}});
 });

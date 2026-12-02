@@ -360,3 +360,10 @@ adquisición terminó 560 ms antes. El próximo control debe registrar las
 solicitudes de pasos del arnés junto con su recepción y despacho en Hosted
 para distinguir el ritmo de muestreo de una demora del producto. No se
 atribuye el desfase a la recarga ni se califica cadencia o paridad temporal.
+
+El mismo modo enfocado registra ahora el ID de cada solicitud de paso de QA,
+su recepción en Hosted, la captura en el reloj del runtime, el despacho a la
+autoridad y el resultado. El comparador enlaza solicitud y recepción por ID,
+y despacho y resultado por sesión y secuencia. Cuenta cada frontera en su
+propia ventana: un paso puede cruzar READY y un despacho puede agrupar varios
+pasos. La traza no cambia los 50 ms por solicitud ni la política de despacho.
