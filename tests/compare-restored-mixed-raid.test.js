@@ -109,5 +109,21 @@ for(const injectDelay of [false,true])test(`checks the Strike27 fence delay witn
  if(injectDelay)p.notes.pop();
  else p.notes.push({kind:'mutation-drained-held',boundary:p.mixedFinish.firstStrike.draw.ref.worldBoundary});
  writeFileSync(b,JSON.stringify(p));
- const invalid=compare();assert.equal(invalid.status,1);assert.match(invalid.stderr,/Strike27 .*QA delay|Strike27 QA delay/);
+  const invalid=compare();assert.equal(invalid.status,1);assert.match(invalid.stderr,/Strike27 .*QA delay|Strike27 QA delay/);
+  function focused(policy){
+   const r=traced(policy),{policy:tag,strikeFenceDelayMs,firstStrike}=r.mixedFinish;
+   firstStrike.draw.sequence=197;
+   r.mixedFirstStrike={policy:tag,strikeFenceDelayMs,...firstStrike};
+   delete r.mixedFinish;
+   return r;
+  }
+  const focus=focused('pause');
+  writeFileSync(a,JSON.stringify(focused('control')));writeFileSync(b,JSON.stringify(focus));
+  assert.match(compare().stderr,/Incomplete mixed raid/);
+  const compareFocused=()=>spawnSync(process.execPath,[script,a,b,'--first-strike'],{encoding:'utf8'});
+  const focusedResult=compareFocused();assert.equal(focusedResult.status,0,focusedResult.stderr);
+  const projection=JSON.parse(focusedResult.stdout);
+  assert.equal('sameOutcome' in projection,false);assert.equal(projection.sameDrawTimes,true);
+  focus.mixedOpening.drained.maxSequence=196;
+  writeFileSync(b,JSON.stringify(focus));assert.match(compareFocused().stderr,/does not cover the first mixed Strike27/);
 });

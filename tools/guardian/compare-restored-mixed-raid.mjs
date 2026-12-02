@@ -4,26 +4,30 @@ import {createHash} from 'node:crypto';
 import {isDeepStrictEqual as equal} from 'node:util';
 import {firstStrikeTiming,matchesFirstStrikeAdmission} from './first-strike-witness.mjs';
 
-const [control,other,option]=process.argv.slice(2);
-if(!control||!other||(option!==undefined&&option!=='--repeat-control'))
- throw Error('Usage: node compare-restored-mixed-raid.mjs <control.json> <pause.json|control-repeat.json> [--repeat-control]');
-const repeat=option==='--repeat-control';
+const [control,other,...options]=process.argv.slice(2);
+if(!control||!other||options.some(o=>!['--repeat-control','--first-strike'].includes(o))||new Set(options).size!==options.length)
+ throw Error('Usage: node compare-restored-mixed-raid.mjs <control.json> <pause.json|control-repeat.json> [--repeat-control] [--first-strike]');
+const repeat=options.includes('--repeat-control'),focused=options.includes('--first-strike');
 
 function load(path,policy){
- const bytes=readFileSync(path),r=JSON.parse(bytes),f=r.mixedFinish,m=r.mixedOpening;
+ const bytes=readFileSync(path),r=JSON.parse(bytes),m=r.mixedOpening;
+ const f=focused?r.mixedFirstStrike&&{...r.mixedFirstStrike,firstStrike:r.mixedFirstStrike,draws:[r.mixedFirstStrike.draw],events:[]}:r.mixedFinish;
  assert.ok(r.ok&&r.adapter?.vendor==='nvidia'&&f?.policy===policy&&m,`Incomplete mixed raid: ${path}`);
  assert.ok(policy==='pause'?m.paused?.clock.paused&&m.held.length===2:!m.paused&&m.held.length===0,'Missing pause contrast');
  const cut=s=>({elapsed:s.elapsed,opening:s.opening,pose:s.pose,rate:s.clock.rate,
   samples:s.rows.map(row=>row.elapsed),bodies:[s.rows[0].nativeHome.bodyId,s.rows[1].nativeAnimalCrop.bodyId]});
  const epoch=m.resumed.rows[2].nativeGate.worldBoundary.authorityEpoch;
  const {absence}=f,drain=m.drained,retreat=f.draws.at(-1);
- assert.ok(Number.isFinite(absence?.elapsed)&&Number.isSafeInteger(absence?.sequence)&&
-  retreat?.ref.purpose==='retreat'&&retreat.ref.actorId===absence.actorId&&retreat.elapsed<=absence.elapsed&&
-  drain?.kind==='draw-drained'&&drain.gateEpochs.includes(epoch)&&drain.maxSequence>=absence.sequence&&drain.maxElapsed>=absence.elapsed,
- 'Draw drain does not cover the mixed raid retirement');
+ const endDraw=focused?f.firstStrike.draw:absence;
+ assert.ok(Number.isFinite(endDraw?.elapsed)&&Number.isSafeInteger(endDraw?.sequence)&&
+  (focused?(endDraw.ref.kind===27&&endDraw.ref.purpose==='center'&&endDraw.elapsed===endDraw.executionEpoch&&
+   endDraw.ref.bodyId===m.before.rows[1].nativeAnimalCrop.bodyId):
+   retreat?.ref.purpose==='retreat'&&retreat.ref.actorId===absence.actorId&&retreat.elapsed<=absence.elapsed)&&
+  drain?.kind==='draw-drained'&&drain.gateEpochs.includes(epoch)&&drain.maxSequence>=endDraw.sequence&&drain.maxElapsed>=endDraw.elapsed,
+ focused?'Draw drain does not cover the first mixed Strike27':'Draw drain does not cover the mixed raid retirement');
  for(const {ref,executionEpoch,elapsed} of f.draws){
   assert.equal(ref.worldBoundary.authorityEpoch,epoch);
-  assert.ok(Number.isFinite(executionEpoch)&&executionEpoch<=elapsed&&elapsed<=absence.elapsed,'Invalid mixed raid Draw clock');
+  assert.ok(Number.isFinite(executionEpoch)&&executionEpoch<=elapsed&&elapsed<=endDraw.elapsed,'Invalid mixed raid Draw clock');
  }
  const events=f.events.map(({id,type,targetId,attackId,structureHit,simulationTime})=>{
   assert.ok(Number.isFinite(simulationTime),`Missing ${type} clock`);
@@ -68,7 +72,7 @@ function load(path,policy){
  const advances=r.notes?.filter(n=>n.kind==='advance-result')??[];
  let advanceCuts=null;
  if(advances.length){
-  const end=events.find(e=>e.type==='RaidEnded')?.simulationTime;
+  const end=focused?endDraw.elapsed:events.find(e=>e.type==='RaidEnded')?.simulationTime;
   assert.ok(Number.isFinite(end),'Missing mixed raid terminal clock');
   let previous=-Infinity;
   advanceCuts=[];
@@ -78,11 +82,12 @@ function load(path,policy){
    previous=elapsed;
    if(elapsed>=end)break;
   }
-  assert.ok(previous>=end,'Advance trace ends before RaidEnded');
+  assert.ok(previous>=end,focused?'Advance trace ends before the first Strike27':'Advance trace ends before RaidEnded');
  }
  return {policy,revision:r.revision,fixtureSha256:r.fixtureSha256,rawSha256:createHash('sha256').update(bytes).digest('hex'),
   adapter:{vendor:r.adapter.vendor,architecture:r.adapter.architecture},before:cut(m.before),resumed:cut(m.resumed),motor:m.motor,
-  outcome:{hp:f.hp,workers:f.workers,crops:f.crops,ledgerUnchanged:f.ledgerUnchanged},events,draws,absence,drain,advanceCuts,strikeFenceDelayMs,firstStrike};
+  ...(!focused?{outcome:{hp:f.hp,workers:f.workers,crops:f.crops,ledgerUnchanged:f.ledgerUnchanged},events,absence}:{}),
+  draws,drain,advanceCuts,strikeFenceDelayMs,firstStrike};
 }
 
 const a=load(control,'control'),b=load(other,repeat?'control':'pause');
@@ -92,11 +97,11 @@ assert.equal(!!a.firstStrike,!!b.firstStrike,'Both runs must use the same Strike
 const sameCut=equal(a.before,b.before)&&equal(a.resumed,b.resumed);
 const stripEvent=({simulationTime,...event})=>event;
 const stripDraw=({prepared,endTime,executionEpoch,elapsed,...draw})=>draw;
-const sameEvents=equal(a.events.map(stripEvent),b.events.map(stripEvent));
+const sameEvents=!focused&&equal(a.events.map(stripEvent),b.events.map(stripEvent));
 const sameDrawStages=equal(a.draws.map(stripDraw),b.draws.map(stripDraw));
 const sameOutcome=equal(a.outcome,b.outcome);
 const sameEventTimes=sameEvents&&equal(a.events,b.events);
-const sameDrawTimes=sameDrawStages&&equal(a.draws,b.draws)&&a.absence.elapsed===b.absence.elapsed;
+const sameDrawTimes=sameDrawStages&&equal(a.draws,b.draws)&&(focused||a.absence.elapsed===b.absence.elapsed);
 const otherLabel=repeat?'repeatControl':'pause';
 const cuts=a.advanceCuts&&b.advanceCuts?{control:a.advanceCuts.length,[otherLabel]:b.advanceCuts.length,firstDifference:null}:null;
 if(cuts){
@@ -108,7 +113,7 @@ delete a.advanceCuts;delete b.advanceCuts;
 const contrast=repeat?'two passes without pause':'no pause vs pause during the opening';
 const strikeDelta=a.firstStrike&&Object.fromEntries(['prepared','ready','acquired','firstDraw','prepareToReadySeconds','readyToAcquiredSeconds']
  .map(key=>[key,b.firstStrike.timing[key]-a.firstStrike.timing[key]]));
-console.log(JSON.stringify({scope:`Same restored fixture, ${contrast}; not live vs restored or a cadence test`,
- sameCut,sameEvents,sameDrawStages,sameOutcome,sameEventTimes,sameDrawTimes,advanceCuts:cuts,
+console.log(JSON.stringify({scope:`Same restored fixture, ${contrast}${focused?' through the first Strike27 only':''}; not live vs restored or a cadence test`,
+ sameCut,sameDrawStages,sameDrawTimes,...(!focused?{sameEvents,sameOutcome,sameEventTimes}:{}),advanceCuts:cuts,
  ...(strikeDelta?{firstStrikeOtherMinusControl:strikeDelta}:{}),cases:[a,b]},null,2));
-if(!(sameCut&&sameOutcome&&sameEventTimes&&sameDrawTimes))process.exitCode=1;
+if(!(sameCut&&sameDrawTimes&&(focused||sameOutcome&&sameEventTimes)))process.exitCode=1;
