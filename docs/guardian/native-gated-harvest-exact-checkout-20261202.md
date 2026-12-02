@@ -281,3 +281,20 @@ una producción todavía activa, espera de presentación, quiescencia, dueño no
 disponible, terreno no disponible o ausencia de solicitud elegible. La
 primera lectura observada se distingue del fin nominal de la ruta. El arnés
 no añade consultas WASM ni modifica el reloj o las condiciones de admisión.
+
+### La llegada del control sigue el reloj adquirido de Route26
+
+En el [control con traza de disponibilidad](performance/native-unattended-gate-strike-arrival-control-20261202.json)
+(`2e4e3e02e`, Edge/NVIDIA Turing), la referencia preparada de Route26 va de
+`370.5518161888811` a `407.7271180465143` s, pero Draw acredita el inicio
+adquirido a `372.7518161888791` s. Al trasladar la duración de la referencia
+a ese inicio, el fin calculado es `409.9271180465123` s. La primera lectura
+nativa con `arrived` fue 14,70 ms después. El productor despachó Strike27
+10 ms de simulación más tarde, sin observar una condición de bloqueo entre
+ambas marcas. Draw acreditó el reloj del ataque y drenó.
+
+En este control, el aparente hueco de más de dos segundos antes de Strike27
+provenía principalmente de comparar con el fin **preparado**, no de un
+despertar tardío tras `arrived`. Falta comparar con el mismo test tras
+Continuar para localizar qué desplaza el inicio adquirido de Route26 o su
+llegada efectiva. No cambia producción ni califica paridad o cadencia.
