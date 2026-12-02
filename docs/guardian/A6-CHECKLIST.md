@@ -2466,7 +2466,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Hosted rechaza el corte, Draw drena sin avanzar y el guardado queda intacto.
   [Continuar por el menú](performance/native-unattended-gate-public-continue-20261202.json)
   restaura la misma apertura y trabajador, adquiere el motor en otra época
-  y confirma el cierre y drenaje. Queda el contraste hasta el fin de la incursión.
+  y confirma el cierre y drenaje. El [control sin fallo hasta el fin de la incursión](performance/native-unattended-gate-raid-control-20261202.json)
+  registra un nacimiento, dos impactos, retirada y drenaje; el centro queda
+  con 560 HP. Falta contrastar la traza completa de la partida recuperada.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

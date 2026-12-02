@@ -1,0 +1,224 @@
+{
+  "revision": "2e4e3e02eda8e0f230c4b2e74943a9715e91b0b0",
+  "mode": "gate",
+  "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+  "rawSha256": "5763b72b35c229b89a4043c77bd8d871e1ed49f4f8e2c4753475bed187c62682",
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing"
+  },
+  "gate": {
+    "submission": {
+      "version": 1,
+      "sequence": 31,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "52a34b5b-d44b-40e0-be03-63fb3bc29aba/1",
+        "nativeSession": 1,
+        "ticket": 1,
+        "effectiveTime": 274.79999999998427
+      },
+      "elapsed": 274.79999999998427,
+      "gateIds": [
+        7
+      ]
+    },
+    "closed": {
+      "opening": 0,
+      "elapsed": 275.1999999999839
+    },
+    "drained": {
+      "kind": "draw-drained",
+      "harvestEpochs": [],
+      "gateEpochs": [
+        "52a34b5b-d44b-40e0-be03-63fb3bc29aba/1"
+      ],
+      "maxElapsed": 437.04181618882126,
+      "maxSequence": 1686,
+      "maxHarvestAge": null
+    }
+  },
+  "raid": {
+    "hp": 560,
+    "crops": [
+      "plant-3",
+      "plant-5"
+    ],
+    "workers": [
+      [
+        "worker-21",
+        "person-20",
+        "home"
+      ]
+    ],
+    "gateOpening": 0,
+    "ledgerUnchanged": true,
+    "events": [
+      {
+        "id": "event-39",
+        "type": "RaidSpawned",
+        "raidFacts": {
+          "id": "raid-1-night",
+          "day": 1,
+          "daytime": false,
+          "elapsed": 370.50227023610705,
+          "waveIndex": 0,
+          "pressureFacts": {
+            "night": 1,
+            "observedValue": 534,
+            "capturedValue": 534,
+            "effectiveValue": 534,
+            "pressure": 0.0722302988488777,
+            "targetAnimals": 1,
+            "areaCap": 1,
+            "introductory": true,
+            "candidateVersion": 5,
+            "experimentId": "v1-pressure",
+            "experimentSignature": "[1500,[0.35,0.6],[0.75,0.18],[0.8,0.15]]",
+            "budget": 2,
+            "potential": 2,
+            "composition": {
+              "warthog": 1
+            },
+            "referenceEnvelope": null,
+            "compositionAdjustments": [],
+            "qRaisedForRangeSafety": false
+          },
+          "exposedLiving": 2,
+          "exposedWounded": 0,
+          "actors": [
+            {
+              "id": "animal-28",
+              "species": "warthog",
+              "hitsRemaining": 2,
+              "spawn": {
+                "x": 106.03049078124027,
+                "z": 20.191177939522696
+              },
+              "exit": {
+                "x": 107.46876739705289,
+                "z": 22.823925625193812
+              }
+            }
+          ]
+        },
+        "simulationTime": 370.50227023610705
+      },
+      {
+        "id": "event-45",
+        "type": "AnimalLogicalHit",
+        "attackId": "attack-43",
+        "targetId": "structure-2",
+        "species": "warthog",
+        "presentation": {
+          "version": 1,
+          "elapsed": 415.5518161888402,
+          "animal": {
+            "x": 96.88103485107422,
+            "z": 3.443208694458008,
+            "heading": -2.6415923475521557
+          },
+          "target": {
+            "x": 95,
+            "z": 0,
+            "kind": "center",
+            "culture": "mapungubwe",
+            "yaw": 0
+          },
+          "shield": null
+        },
+        "simulationTime": 415.5518161888402
+      },
+      {
+        "id": "event-48",
+        "type": "AnimalLogicalHit",
+        "attackId": "attack-46",
+        "targetId": "structure-2",
+        "species": "warthog",
+        "presentation": {
+          "version": 1,
+          "elapsed": 421.3518161888349,
+          "animal": {
+            "x": 96.88103485107422,
+            "z": 3.443208694458008,
+            "heading": -2.6415923475521557
+          },
+          "target": {
+            "x": 95,
+            "z": 0,
+            "kind": "center",
+            "culture": "mapungubwe",
+            "yaw": 0
+          },
+          "shield": null
+        },
+        "simulationTime": 421.3518161888349
+      },
+      {
+        "id": "event-49",
+        "type": "AnimalRetreating",
+        "targetId": "animal-28",
+        "species": "warthog",
+        "hitsRemaining": 0,
+        "reason": "budget-exhausted",
+        "simulationTime": 421.3718161888349
+      },
+      {
+        "id": "event-50",
+        "type": "RaidEnded",
+        "simulationTime": 436.49181618882113
+      }
+    ],
+    "draw": [
+      {
+        "elapsed": 372.5518161888793,
+        "kind": 26,
+        "purpose": "center",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": 2
+      },
+      {
+        "elapsed": 411.0018161888443,
+        "kind": 27,
+        "purpose": "center",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": 2
+      },
+      {
+        "elapsed": 416.1018161888397,
+        "kind": 26,
+        "purpose": "center",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": 2
+      },
+      {
+        "elapsed": 416.80181618883904,
+        "kind": 27,
+        "purpose": "center",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": 2
+      },
+      {
+        "elapsed": 422.0018161888343,
+        "kind": 26,
+        "purpose": "retreat",
+        "actorId": 28,
+        "bodyId": 1,
+        "targetId": null
+      }
+    ],
+    "absence": {
+      "kind": "raid-draw-absent",
+      "actorId": 28,
+      "elapsed": 436.7918161888212
+    }
+  },
+  "errors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ]
+}
