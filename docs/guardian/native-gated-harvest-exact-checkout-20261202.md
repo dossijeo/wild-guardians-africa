@@ -391,3 +391,11 @@ a que preparación → READY fue 329 ms reales más rápida. El contraste
 observa diferencias tanto en las solicitudes del arnés como entre captura
 y despacho; no prueba qué condición retrasó al control. El siguiente par
 usa el reloj independiente de Hosted para aislar el ritmo de solicitudes.
+
+El comparador también informa el intervalo más largo entre la emisión de
+un resultado de autoridad y el siguiente despacho, acotado por el resultado
+de admisión de Route26. En el par con consultas, el control registró
+2.193 ms y 19 pasos capturados en ese intervalo, frente a 492 ms y un paso
+tras Continuar. Es una diferencia posterior a la emisión del resultado:
+no demuestra que Hosted ya lo hubiese procesado ni que pudiera despachar
+la cabecera de su cola. No se elimina ninguna guarda por este dato.

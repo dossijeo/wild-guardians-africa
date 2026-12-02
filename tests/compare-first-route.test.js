@@ -56,5 +56,6 @@ for(const [name,options,error] of [
  assert.deepEqual(phaseWallMsDelta,{publication:0,participants:0,packet:30,readyHandoff:-30,opportunity:0,quiescence:0});
  assert.deepEqual(cases[1].stepFlow,{session:'gate-resume',
   prepareToReady:{requested:1,received:1,captured:1,dispatched:1,results:0,wallMs:999},
-  readyToResult:{requested:0,received:0,captured:0,dispatched:0,results:1,wallMs:500}});
+  readyToResult:{requested:0,received:0,captured:0,dispatched:0,results:1,wallMs:500},
+  longestBetweenAdvances:{afterSequence:6,wallMs:400,endedBy:'admission-result',stepsCaptured:0}});
 });

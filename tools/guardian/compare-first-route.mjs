@@ -41,6 +41,19 @@ function readStepFlow(notes,route){
  assert.equal(new Set(received.map(n=>n.id)).size,received.length,'Duplicate Hosted step receipt');
  const native=notes.filter(n=>n.kind==='advance-dispatch'&&n.session===session),bySequence=new Map(native.map(n=>[n.sequence,n]));
  assert.equal(bySequence.size,native.length,'Duplicate native advance sequence');
+ const captured=notes.filter(n=>n.kind==='step-captured'&&n.session===session);
+ const resultRows=notes.filter(n=>n.kind==='advance-result'&&n.session===session);
+ // Measure only after the authority emitted a result. This is not proof
+ // that Hosted had already processed it or that its queue was dispatchable.
+ const posts=native.toSorted((a,b)=>a.at-b.at);
+ let longestBetweenAdvances=null;
+ for(const result of resultRows.filter(n=>inWindow(n,prepare,committed))){
+  const next=posts.find(n=>n.sequence>result.sequence&&n.at>=result.at);
+  const end=Math.min(next?.at??Infinity,committed.at),wallMs=end-result.at;
+  if(wallMs<=(longestBetweenAdvances?.wallMs??0))continue;
+  longestBetweenAdvances={afterSequence:result.sequence,wallMs,endedBy:end===next?.at?'dispatch':'admission-result',
+   stepsCaptured:captured.filter(n=>n.at>result.at&&n.at<=end).reduce((sum,n)=>sum+n.steps,0)};
+ }
  const window=(from,to)=>{
   const arrivals=received.filter(n=>inWindow(n,from,to));
   assert.ok(arrivals.every(n=>byId.has(n.id)),'Hosted receipt without a QA step request');
@@ -53,7 +66,7 @@ function readStepFlow(notes,route){
    results:results.length,wallMs:to.at-from.at};
  };
  // Separate counts at each boundary: a step can cross a window or belong to a batch.
- return {session,prepareToReady:window(prepare,ready),readyToResult:window(ready,committed)};
+ return {session,prepareToReady:window(prepare,ready),readyToResult:window(ready,committed),longestBetweenAdvances};
 }
 function read(path,mode){
  const raw=readFileSync(path),r=JSON.parse(raw),route=r.firstRoute;
