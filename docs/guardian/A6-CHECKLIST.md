@@ -993,9 +993,12 @@ una sola entrega. A6-07 conserva los demás casos abiertos.
 Con Idle22, NVIDIA conservó los dos portones al perder Draw con el READY
 de retirada retenido antes del FIFO de la autoridad. El sustituto presentó
 la pose y ambos motores antes de reanudar. Se canceló el READY tardío y un
-reintento retiró el portón con un único reembolso. Sigue pendiente el corte
-entre la entrada en el FIFO y GO.
-[Recibo y comprobaciones](performance/native-gate-removal-ready-loss-20261202.json).
+reintento retiró el portón con un único reembolso. Con la orden ya en el
+FIFO y su fence pendiente, NVIDIA confirmó el mismo relevo tras el rechazo
+ordenado de la publicación 118. Queda el corte posterior a GO y anterior al
+primer envío.
+[READY retenido](performance/native-gate-removal-ready-loss-20261202.json) ·
+[Fence pendiente](performance/native-gate-removal-fifo-loss-20261202.json).
 
 La pérdida de Draw durante Task14 y Carry16 con dos portones conserva el cuerpo, la asignación y ambos motores en el control con Game, WASM y cola determinista. En NVIDIA, el sustituto de Task14 presentó los dos relojes a 10,50 s, seleccionó al mismo trabajador y presentó Delivery17 antes de drenar. [Pruebas de reemplazo](native-terminal-resource-recovery-20261120.md#task14-y-carry16-con-dos-portones) · [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
 

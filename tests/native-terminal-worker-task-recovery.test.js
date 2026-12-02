@@ -385,7 +385,7 @@ async function recoverBeforeStrollGateRemoval(world,hold,reference,gateIds,at){
  }
 }
 
-const pendingRemovalLoss=['Draw loss before READY','Draw loss after READY'];
+const pendingRemovalLoss=['Draw loss before READY','Draw loss after READY','Draw loss with an admitted FIFO command'];
 for(const ordering of ['retimed READY','cancel then retry','missing clock','Draw loss after GO',...pendingRemovalLoss])test(`retained Idle22 gate removal ${ordering}`,{timeout:45000},async t=>{
  const {state,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:true});
  const removedId=1000001,otherId=1000000,gateId=`structure-${removedId}`;
@@ -462,13 +462,37 @@ for(const ordering of ['retimed READY','cancel then retry','missing clock','Draw
    const presented=assert.rejects(first.packet.presented);
    stroll=world.advance(.05);await world.present();
    const latest=clock();assert(latest.relativeTime>before.relativeTime);
-   const retiredFirst=holdReady;
-   if(retiredFirst){world.gpu.device.destroy();world.retireResourceEndpoint();await assert.rejects(preparing);}
+   const fifo=ordering==='Draw loss with an admitted FIFO command';
+   let orderedRemoval,releaseFence;
+   if(fifo){
+    const queue=world.gpu.device.queue,originalFence=queue.onSubmittedWorkDone;
+    const waiting=new Promise(resolve=>{releaseFence=resolve;});
+    let fencePending=false;
+    queue.onSubmittedWorkDone=async()=>{
+     queue.onSubmittedWorkDone=originalFence;
+     fencePending=true;
+     await waiting;
+    };
+    orderedRemoval=world.structureCommand(command);
+    orderedRemoval.catch(()=>{});
+    try{await untilProduction(world,()=>fencePending,{publish:false});}
+    catch(error){releaseFence();throw error;}
+   }
+   const retiredFirst=holdReady||fifo;
+   if(retiredFirst){world.gpu.device.destroy();world.retireResourceEndpoint();if(holdReady)await assert.rejects(preparing);}
    const holding=world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
    if(!retiredFirst){world.gpu.device.destroy();world.retireResourceEndpoint();}
+   if(fifo)releaseFence();
    const hold=await holding;await presented;
    assert.equal(first.committed,false);
    assert.equal(world.authority.nativeIntentProductionStatus().phase,'suspended');
+   if(fifo){
+    const rejected=await orderedRemoval;
+    assert.equal(rejected.value,false);
+    assert.match(rejected.rejection,/se canceló al recuperar la vista/);
+    assert.deepEqual(rejected.events,[]);
+    assert.equal(world.authority.nativeIntentProductionStatus().publicationSequence,rejected.sequence);
+   }
    retainedBefore();
    assert(!world.snapshot().events.some(event=>event.type==='WallRemoved'&&event.targetId===gateId));
    if(!holdReady){

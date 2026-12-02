@@ -148,8 +148,26 @@ seleccionó a `worker-900011` antes de liberar la suspensión. El reintento
 retiró solo el portón `1000001` y devolvió 10 monedas una vez. El sustituto
 dibujó el mundo 5 y drenó al salir. Los controles de CPU además cubren
 la pérdida anterior a READY y la cancelación desde la cola del Host.
-Queda por verificar el caso entre la admisión en el FIFO de la autoridad
-y GO. [Recibo y comprobaciones](performance/native-gate-removal-ready-loss-20261202.json).
+[Recibo y comprobaciones](performance/native-gate-removal-ready-loss-20261202.json).
+
+## Pérdida de Draw con la retirada admitida y su fence pendiente
+
+Cuando la retirada ya ocupa una secuencia, la autoridad publica su
+rechazo en esa misma secuencia antes de entregar la suspensión a Recovery.
+El corte conserva ambos portones y el productor queda suspendido mientras
+el sustituto prepara y presenta el corredor. El reintento conserva el ID
+del comando y sigue la admisión ordinaria.
+
+Edge con NVIDIA Turing confirmó este orden al retener brevemente el recibo
+auténtico de retirada del Draw destruido. La publicación 118 rechazó la
+orden sin eventos a 25,55 s. Los dos fences del sustituto acreditaron el
+mundo 2, el cuerpo 1 y ambos motores a ese instante. El picking seleccionó
+al mismo trabajador antes de reanudar. El reintento retiró el portón con
+un solo reembolso y el sustituto drenó. Una primera pasada llevó el rechazo
+ordinario a la autoridad antes de que Recovery solicitara la suspensión.
+Queda por probar el corte inmediatamente posterior a GO y anterior al
+primer envío de la retirada.
+[Recibo y comprobaciones](performance/native-gate-removal-fifo-loss-20261202.json).
 
 ## Implementaciones consultadas
 

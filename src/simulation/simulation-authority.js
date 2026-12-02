@@ -2149,7 +2149,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return owner.release??=(async()=>{
       if(!owner.consumed)owner.controller.abort();
       let complete;
-      try{complete=await owner.completion;}finally{owner.controller.abort();if(nativeStructurePreparation===owner)nativeStructurePreparation=null;}
+      try{
+        complete=await owner.completion;
+        if(owner.fifoRetirement)await owner.fifoRetirement.published;
+      }finally{owner.controller.abort();if(nativeStructurePreparation===owner)nativeStructurePreparation=null;}
       if(!closed&&!nativeStructureFailure&&nativeProduction&&owner.receipt!==null&&!owner.drawLoss){
         if((complete?.status==='committed'||!owner.consumed)&&replanStructureTasks(owner))stoppedTaskProjectionUnpublished=true;
         nativeProduction.resume(owner.receipt);
@@ -2173,11 +2176,19 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const time=game.elapsed;
     const current=()=>!closed&&!nativeStructureFailure&&control===nativeIntentControl&&resources===nativeResourcePreparation&&
       nativeProduction.isQuiesced(receipt)&&game.elapsed===time&&sameNativeWorldBoundary(planner.nativeWorldResourceBoundary(),cut.world);
-    if(!current()||owner.drawLoss||owner.release||owner.consumed||owner.commandSequence!==undefined||owner.stoppedTasks?.length)
+    if(!current()||owner.drawLoss||owner.release||owner.consumed||owner.stoppedTasks?.length)
       return Promise.reject(Error('Native gate removal is outside its recoverable preparation cut'));
     // Cancel only the unconsumed proposal. Recovery takes the producer hold
     // before cancelling callbacks, so the ordinary command cannot resume it.
     owner.drawLoss=true;
+    if(owner.commandSequence!==undefined){
+      // The command already owns this sequence. Keep its slot until the
+      // ordered rejection is published, so recovery captures that same floor.
+      let confirm;
+      const published=new Promise(resolve=>{confirm=resolve;});
+      owner.fifoRetirement={sequence:owner.commandSequence,published,confirm};
+      owner.rejection='La retirada de la puerta se canceló al recuperar la vista';
+    }
     if(owner.ready)retiredGateRemoval=owner;
     return Promise.all([releaseNativeStructureCommand(owner),resources.settleForRecovery({waitForRetirement:true})])
       .then(async([,callbacks])=>{
@@ -4080,6 +4091,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
      }
     }catch{pausedRecovery=null;}
+    const retirement=nativeStructurePreparation?.fifoRetirement;
+    if(retirement?.sequence===command.sequence)retirement.confirm();
     return result;
     }
    },
