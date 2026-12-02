@@ -1,0 +1,269 @@
+{
+  "scope": "Two no-failure WASM/WebGPU controls; authority times are not identical",
+  "firstAdmissionDifference": {
+    "kind": 27,
+    "control": 409.75181618884545,
+    "repeat": 409.8018161888454,
+    "delta": 0.049999999999954525
+  },
+  "cases": [
+    {
+      "name": "long-gate",
+      "revision": "2e4e3e02eda8e0f230c4b2e74943a9715e91b0b0",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "5763b72b35c229b89a4043c77bd8d871e1ed49f4f8e2c4753475bed187c62682",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "events": [
+        {
+          "type": "RaidSpawned",
+          "id": "event-39",
+          "simulationTime": 370.50227023610705
+        },
+        {
+          "type": "AnimalLogicalHit",
+          "id": "event-45",
+          "targetId": "structure-2",
+          "attackId": "attack-43",
+          "simulationTime": 415.5518161888402
+        },
+        {
+          "type": "AnimalLogicalHit",
+          "id": "event-48",
+          "targetId": "structure-2",
+          "attackId": "attack-46",
+          "simulationTime": 421.3518161888349
+        },
+        {
+          "type": "AnimalRetreating",
+          "id": "event-49",
+          "targetId": "animal-28",
+          "simulationTime": 421.3718161888349
+        },
+        {
+          "type": "RaidEnded",
+          "id": "event-50",
+          "simulationTime": 436.49181618882113
+        }
+      ],
+      "draw": [
+        {
+          "kind": 26,
+          "purpose": "center",
+          "actorId": 28,
+          "bodyId": 1,
+          "targetId": 2,
+          "effectiveTime": 370.5518161888811,
+          "endTime": 407.7271180465143,
+          "firstDrawElapsed": 372.5518161888793
+        },
+        {
+          "kind": 27,
+          "purpose": "center",
+          "actorId": 28,
+          "bodyId": 1,
+          "targetId": 2,
+          "effectiveTime": 409.75181618884545,
+          "endTime": 414.2934830132161,
+          "firstDrawElapsed": 411.0018161888443
+        },
+        {
+          "kind": 26,
+          "purpose": "center",
+          "actorId": 28,
+          "bodyId": 1,
+          "targetId": 2,
+          "effectiveTime": 415.60181618884013,
+          "endTime": 415.60181618884013,
+          "firstDrawElapsed": 416.1018161888397
+        },
+        {
+          "kind": 27,
+          "purpose": "center",
+          "actorId": 28,
+          "bodyId": 1,
+          "targetId": 2,
+          "effectiveTime": 416.15181618883963,
+          "endTime": 420.69348301321025,
+          "firstDrawElapsed": 416.80181618883904
+        },
+        {
+          "kind": 26,
+          "purpose": "retreat",
+          "actorId": 28,
+          "bodyId": 1,
+          "targetId": null,
+          "effectiveTime": 421.40181618883486,
+          "endTime": 435.87291342573764,
+          "firstDrawElapsed": 422.0018161888343
+        }
+      ],
+      "outcome": {
+        "hp": 560,
+        "crops": [
+          "plant-3",
+          "plant-5"
+        ],
+        "workers": [
+          [
+            "worker-21",
+            "person-20",
+            "home"
+          ]
+        ],
+        "ledgerUnchanged": true,
+        "gateOpening": 0
+      },
+      "absence": {
+        "kind": "raid-draw-absent",
+        "actorId": 28,
+        "elapsed": 436.7918161888212
+      },
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "52a34b5b-d44b-40e0-be03-63fb3bc29aba/1"
+        ],
+        "maxElapsed": 437.04181618882126,
+        "maxSequence": 1686,
+        "maxHarvestAge": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    },
+    {
+      "name": "repeat-gate",
+      "revision": "2e4e3e02eda8e0f230c4b2e74943a9715e91b0b0",
+      "fixtureSha256": "bd5f354468e615f750e71b597eb5f93af084969a9f02cb8aa94002188b3dd050",
+      "rawSha256": "0aa2cbb6fbadb056642320d95ea56a6f4ecc99d30c2dbe69e9c0c7ecf68ba32c",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "events": [
+        {
+          "type": "RaidSpawned",
+          "id": "event-39",
+          "simulationTime": 370.50227023610705
+        },
+        {
+          "type": "AnimalLogicalHit",
+          "id": "event-45",
+          "targetId": "structure-2",
+          "attackId": "attack-43",
+          "simulationTime": 415.6518161888401
+        },
+        {
+          "type": "AnimalLogicalHit",
+          "id": "event-48",
+          "targetId": "structure-2",
+          "attackId": "attack-46",
+          "simulationTime": 421.50181618883477
+        },
+        {
+          "type": "AnimalRetreating",
+          "id": "event-49",
+          "targetId": "animal-28",
+          "simulationTime": 421.52181618883475
+        },
+        {
+          "type": "RaidEnded",
+          "id": "event-50",
+          "simulationTime": 436.59181618882104
+        }
+      ],
+      "draw": [
+        {
+          "kind": 26,
+          "purpose": "center",
+          "actorId": 28,
+          "bodyId": 1,
+          "targetId": 2,
+          "effectiveTime": 370.5518161888811,
+          "endTime": 407.7271180465143,
+          "firstDrawElapsed": 372.60181618887924
+        },
+        {
+          "kind": 27,
+          "purpose": "center",
+          "actorId": 28,
+          "bodyId": 1,
+          "targetId": 2,
+          "effectiveTime": 409.8018161888454,
+          "endTime": 414.34348301321603,
+          "firstDrawElapsed": 411.1018161888442
+        },
+        {
+          "kind": 26,
+          "purpose": "center",
+          "actorId": 28,
+          "bodyId": 1,
+          "targetId": 2,
+          "effectiveTime": 415.70181618884004,
+          "endTime": 415.70181618884004,
+          "firstDrawElapsed": 416.25181618883954
+        },
+        {
+          "kind": 27,
+          "purpose": "center",
+          "actorId": 28,
+          "bodyId": 1,
+          "targetId": 2,
+          "effectiveTime": 416.3018161888395,
+          "endTime": 420.8434830132101,
+          "firstDrawElapsed": 416.9518161888389
+        },
+        {
+          "kind": 26,
+          "purpose": "retreat",
+          "actorId": 28,
+          "bodyId": 1,
+          "targetId": null,
+          "effectiveTime": 421.5518161888347,
+          "endTime": 436.0229134257375,
+          "firstDrawElapsed": 422.1018161888342
+        }
+      ],
+      "outcome": {
+        "hp": 560,
+        "crops": [
+          "plant-3",
+          "plant-5"
+        ],
+        "workers": [
+          [
+            "worker-21",
+            "person-20",
+            "home"
+          ]
+        ],
+        "ledgerUnchanged": true,
+        "gateOpening": 0
+      },
+      "absence": {
+        "kind": "raid-draw-absent",
+        "actorId": 28,
+        "elapsed": 436.64181618882105
+      },
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "30f670c5-0419-44a8-8011-32fd32294a8c/1"
+        ],
+        "maxElapsed": 436.8918161888211,
+        "maxSequence": 1712,
+        "maxHarvestAge": null
+      },
+      "errors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      ]
+    }
+  ]
+}

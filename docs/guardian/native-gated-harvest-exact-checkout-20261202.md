@@ -225,3 +225,12 @@ Strike27. Exige un dibujo real y un resultado de admisión con el mismo ticket
 y época, conserva las cuatro etapas de esa solicitud y después drena Draw.
 Es compatible con `gate` y `gate-resume`; no sustituye la pasada completa de
 `QA_GATE_RAID=1` para comparar las consecuencias finales.
+
+La [segunda pasada sin fallo](performance/native-unattended-gate-raid-control-repeat-20261202.json)
+repitió revisión, fixture, nacimiento, límites de aproximación y consecuencias.
+Strike27 se admitió a `409.8018161888454` s frente a `409.75181618884545` s
+en el primer control (+50 ms). El primer impacto se retrasó 100 ms y el
+segundo y la retirada, 150 ms. Ambas pasadas drenaron Draw. Hay variación
+temporal sin recarga; este contraste no explica por sí solo el adelanto de
+950 ms visto tras Continuar. Falta localizar la diferencia entre despacho,
+READY y admisión con las trazas enfocadas, sin ejecutar las pasadas GPU en paralelo.

@@ -2471,6 +2471,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   con 560 HP. El [contraste completo](performance/native-unattended-gate-raid-parity-20261202.json)
   confirma las mismas consecuencias y etapas gráficas, pero no los tiempos:
   la primera admisión de ataque ocurre 0,95 s antes tras Continuar.
+  La [repetición sin fallo](performance/native-unattended-gate-raid-control-repeat-20261202.json)
+  también varía el tiempo de esa admisión (+50 ms), sin cambiar consecuencias.
+  Sigue pendiente aislar la causa y verificar la paridad temporal.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
