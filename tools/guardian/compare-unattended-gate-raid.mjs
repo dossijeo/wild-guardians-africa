@@ -28,10 +28,12 @@ function project({raid}){
  return {outcome,events,draw,absentActor:raid.absence.actorId};
 }
 const control=project(a.report),resumed=project(b.report);
-const withoutTiming=({events,...rest})=>({...rest,events:events.map(({simulationTime,...event})=>event)});
-const semanticEqual=isDeepStrictEqual(withoutTiming(control),withoutTiming(resumed));
-const timeDeltas=semanticEqual?resumed.events.map(({type,simulationTime},i)=>({type,seconds:simulationTime-control.events[i].simulationTime})):null;
+const withoutTiming=({events})=>events.map(({simulationTime,...event})=>event);
+const eventsEqual=isDeepStrictEqual(withoutTiming(control),withoutTiming(resumed));
+const semanticEqual=eventsEqual&&isDeepStrictEqual(control.outcome,resumed.outcome);
+const drawEqual=isDeepStrictEqual(control.draw,resumed.draw)&&control.absentActor===resumed.absentActor;
+const timeDeltas=eventsEqual?resumed.events.map(({type,simulationTime},i)=>({type,seconds:simulationTime-control.events[i].simulationTime})):null;
 const exactEventTimes=timeDeltas?.every(({seconds})=>seconds===0)??false;
 console.log(JSON.stringify({revision:a.report.revision,fixtureSha256:a.report.fixtureSha256,controlSha256:a.sha256,resumedSha256:b.sha256,
- semanticEqual,exactEventTimes,timeDeltas,control,resumed},null,2));
-if(!semanticEqual||!exactEventTimes)process.exitCode=1;
+ semanticEqual,eventsEqual,drawEqual,exactEventTimes,timeDeltas,control,resumed},null,2));
+if(!semanticEqual||!drawEqual||!exactEventTimes)process.exitCode=1;

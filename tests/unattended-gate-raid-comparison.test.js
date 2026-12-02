@@ -11,10 +11,12 @@ const common={ok:true,throughRaid:true,revision:'same',fixtureSha256:'same',adap
 const raid={hp:560,crops:['plant-1'],workers:[['worker-1','person-1','home']],gateOpening:0,ledgerUnchanged:true,
  events:[{type:'RaidEnded',simulationTime:440}],draw:[],absence:{actorId:8}};
 
-for(const [name,overwrite,code,semantic,time] of [
- ['exact match',{},0,true,true],
- ['clock mismatch',{events:[{type:'RaidEnded',simulationTime:440.05}]},1,true,false],
- ['outcome mismatch',{hp:561},1,false,false],
+for(const [name,overwrite,code,semantic,time,draw] of [
+ ['exact match',{},0,true,true,true],
+ ['clock mismatch',{events:[{type:'RaidEnded',simulationTime:440.05}]},1,true,false,true],
+ ['outcome mismatch',{hp:561},1,false,true,true],
+ ['Draw mismatch',{absence:{actorId:9}},1,true,true,false],
+ ['event mismatch',{events:[{type:'RaidSpawned',simulationTime:440}]},1,false,false,true],
 ])test(`gate raid comparison: ${name}`,t=>{
  const dir=mkdtempSync(join(tmpdir(),'wg-gate-compare-'));
  t.after(()=>rmSync(dir,{recursive:true}));
@@ -25,4 +27,5 @@ for(const [name,overwrite,code,semantic,time] of [
  assert.equal(result.status,code,result.stderr);
  const comparison=JSON.parse(result.stdout);
  assert.equal(comparison.semanticEqual,semantic);assert.equal(comparison.exactEventTimes,time);
+ assert.equal(comparison.drawEqual,draw);
 });
