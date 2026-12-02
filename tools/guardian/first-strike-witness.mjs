@@ -14,3 +14,24 @@ export function matchesFirstStrikeAdmission(draw,admission){
   admission.boundary.nativeSession===ref.worldBoundary.nativeSession&&
   Number.isFinite(draw.executionEpoch)&&admission.boundary.effectiveTime===draw.executionEpoch;
 }
+
+export function firstStrikeTiming({draw,stages}){
+ const admission=stages.find(row=>matchesFirstStrikeAdmission(draw,row));
+ if(!admission)throw Error('No committed Strike27 matches the submitted execution clock');
+ const related=stages.filter(row=>row.actorId===admission.actorId&&row.requestSequence===admission.requestSequence);
+ const ready=related.findLast(row=>row.stage==='ready'&&row.at<=admission.at&&sameBoundary(row.boundary,admission.preparedBoundary));
+ const prepare=ready&&related.findLast(row=>row.stage==='prepare'&&row.at<=ready.at&&sameBoundary(row.boundary,admission.preparedBoundary));
+ const dispatch=prepare&&related.findLast(row=>row.stage==='dispatch'&&row.at<=prepare.at);
+ const ordered=[dispatch,prepare,ready,admission];
+ if(ordered.some(row=>!Number.isFinite(row?.at)||!Number.isFinite(row?.elapsed))||
+    ordered.some((row,i)=>i>0&&(row.at<ordered[i-1].at||row.elapsed<ordered[i-1].elapsed)))
+  throw Error('Missing or out-of-order Strike27 stage');
+ const acquired=admission.boundary.effectiveTime;
+ if(acquired<ready.elapsed||acquired>admission.elapsed||!Number.isFinite(draw.elapsed)||draw.elapsed<acquired)
+  throw Error('Strike27 execution lies outside its witnessed clocks');
+ return {
+  dispatch:dispatch.elapsed,prepared:prepare.elapsed,ready:ready.elapsed,acquired,firstDraw:draw.elapsed,
+  prepareToReadySeconds:ready.elapsed-prepare.elapsed,readyToAcquiredSeconds:acquired-ready.elapsed,
+  prepareToReadyMs:ready.at-prepare.at,readyToResultMs:admission.at-ready.at,
+ };
+}

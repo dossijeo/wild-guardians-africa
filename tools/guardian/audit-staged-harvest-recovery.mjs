@@ -7,7 +7,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {createServer} from 'vite';
-import {matchesFirstStrikeAdmission} from './first-strike-witness.mjs';
+import {firstStrikeTiming,matchesFirstStrikeAdmission} from './first-strike-witness.mjs';
 import {WILD_ENGINE_WORLD_VERSION} from '../../src/world/wild-engine/world-version.js';
 
 const [fixture,output,playwright,mode='error']=process.argv.slice(2);
@@ -219,8 +219,7 @@ try{
   },{step:true,ms:300000});
   const actor='animal-'+draw.ref.actorId;
   const stages=notes.filter(n=>n.kind==='strike-stage'&&n.actorId===actor&&n.requestSequence===draw.ref.requestSequence);
-  for(const stage of ['dispatch','prepare','ready','admission-result'])assert.ok(stages.some(n=>n.stage===stage),`Missing Strike27 ${stage}`);
-  return {draw,stages};
+   return {draw,stages,timing:firstStrikeTiming({draw,stages})};
  }
  async function finishGateRaid(){
   const before=new Set(game.events.map(e=>e.id));
