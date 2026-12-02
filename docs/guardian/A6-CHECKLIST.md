@@ -2505,7 +2505,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   En el [par por fases](performance/native-unattended-gate-route-phases-pair-20261202.json),
   ambos tiempos reales hasta READY fueron de 4,52 s, pero el control completó
   35 avances antes de READY y cinco después, frente a 28 y cero tras Continuar.
-  Queda separar el ritmo del arnés del despacho real de Hosted.
+  El [recibo de pasos y despachos](performance/native-unattended-gate-route-step-flow-20261202.json)
+  confirma que hasta READY Hosted recibió 37 pasos en el control y 32 tras
+  Continuar, pero despachó 22 y 31 respectivamente. Queda contrastar con
+  el reloj independiente de Hosted para separar ambos efectos.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

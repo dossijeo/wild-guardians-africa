@@ -376,3 +376,18 @@ Antes de esa ventana se mantienen los pasos manuales, incluidos los del
 portón y el fallo. Al acreditar el primer Route26, el arnés congela el reloj
 antes del drenaje. El comparador rechaza pares con fuentes de reloj distintas.
 Este modo es de QA; no mide cadencia ni garantiza paridad temporal.
+
+El [par con reloj por consultas del navegador](performance/native-unattended-gate-route-step-flow-20261202.json)
+terminó sobre `2e4e3e02e` en NVIDIA Turing, con ambos primeros dibujos al
+reloj adquirido y ambos drenajes. De preparación a READY, el control
+recibió las 37 solicitudes, capturó 36 pasos y despachó y completó 22;
+tras Continuar fueron 32 solicitudes recibidas, 31 pasos capturados y 31
+despachados y completados. Entre READY y el resultado se completaron cero
+avances frente a cinco. Son recuentos de eventos dentro de cada ventana,
+no un balance de cola: puede haber pasos que crucen sus extremos.
+
+Route26 se adquirió 740 ms de simulación más tarde tras Continuar, pese
+a que preparación → READY fue 329 ms reales más rápida. El contraste
+observa diferencias tanto en las solicitudes del arnés como entre captura
+y despacho; no prueba qué condición retrasó al control. El siguiente par
+usa el reloj independiente de Hosted para aislar el ritmo de solicitudes.
