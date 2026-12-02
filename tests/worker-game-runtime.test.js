@@ -447,6 +447,38 @@ test('a pending visual checkpoint waits for acknowledgement without reordering l
  const runtime=createWorkerGameRuntime({client,world,session:'s',now:()=>0,schedule:()=>1,cancel:()=>{},canDispatch:command=>!(pending&&command.visualTerrain)});await runtime.start();const checkpoint=runtime.submit({kind:'snapshot',visualTerrain:true}),pause=runtime.submit({kind:'pause',reason:'menu'});await flush();assert.deepEqual(sent.map(c=>c.kind),['snapshot']);pending=false;runtime.resumeDispatch();await Promise.all([checkpoint,pause]);assert.deepEqual(sent.map(c=>c.kind),['snapshot','snapshot','pause']);assert.equal(sent[1].visualTerrain,true);runtime.dispose();
 });
 
+test('cancelling a queued gate removal preserves earlier steps and the other commands',async()=>{
+ let allowed=true,sequence=0;
+ const sent=[];
+ const client={ready:Promise.resolve(),submit(command){
+  sent.push(command);
+  return {accepted:true,result:Promise.resolve({sequence:++sequence,stepsExecuted:command.steps??1,residency:{missing:[]}})};
+ },dispose(){}};
+ const world={createConfirmedReceiver(){let received=0;return {
+  accept(message){received=message.sequence;return {accepted:true};},
+  status(){return {sequence:received,lastElapsed:0};}
+ };}};
+ let time=0,wake;
+ const runtime=createWorkerGameRuntime({client,world,session:'s',now:()=>time,schedule:fn=>(wake=fn,1),cancel(){},canDispatch:()=>allowed});
+ try{
+  await runtime.start();
+  allowed=false;time=50;wake();
+  const command={kind:'removeWall',id:'cancel-gate',targetId:'structure-7'};
+  const removed=runtime.submit(command,{nativeTerrainOwner:true});
+  const checked=assert.rejects(removed,/lost Draw/);
+  const pause=runtime.submit({kind:'pause',reason:'hidden'});
+  const error=Error('lost Draw');
+  assert.equal(runtime.cancelQueuedNativeStructureCommand({...command,targetId:'structure-8'},error),false);
+  assert.equal(runtime.cancelQueuedNativeStructureCommand(command,error),true);
+  assert.equal(runtime.cancelQueuedNativeStructureCommand(command,error),false);
+  await checked;
+  assert.equal(runtime.status().pendingSteps,1);
+  allowed=true;runtime.resumeDispatch();
+  await pause;
+  assert.deepEqual(sent.map(entry=>entry.kind),['snapshot','advance','pause']);
+ }finally{runtime.dispose();}
+});
+
 test('paused advance acknowledgements pass through the runtime without relaxing other commands',async()=>{
  let time=0,seq=0,wake;const seen=[],client={ready:Promise.resolve(),submit(command){const sequence=++seq;return {accepted:true,result:Promise.resolve({sequence,residency:{missing:[]},events:[],...(command.kind==='advance'?{unchanged:true,pausedAdvance:true}:{})})};},dispose(){}};
  const world={createConfirmedReceiver(){return {accept(message){seen.push(['full',message.sequence]);return {accepted:true};},acceptUnchanged(message){seen.push(['unchanged',message.sequence]);return {accepted:true};},status(){return {sequence:seq,lastElapsed:0};}};}};

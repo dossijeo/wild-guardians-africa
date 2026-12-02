@@ -132,12 +132,24 @@ Los ensayos físicos cubren un trabajador, dos portones iniciales y una
 retirada. A6-07 sigue abierto para las demás combinaciones del plan.
 [Recibo y comprobaciones](performance/native-terminal-gate-removal-recovery-20261202.json).
 
-El corte antes de GO sigue abierto. Con Idle22, el ticket 14 estaba
-preparado y el mundo seguía en el 13 al perder Draw. El control verificó
-ambos portones, el saldo intacto y la ausencia del evento de retirada.
-La autoridad rechazó comenzar la recuperación porque la preparación
-todavía poseía la suspensión. Ese orden necesita un relevo de la
-suspensión antes de poder preparar el sustituto.
+## Pérdida de Draw con la retirada preparada antes del FIFO
+
+La recuperación toma la suspensión del productor cuando la retirada aún
+espera entrar en el FIFO de la autoridad. Cancela la propuesta y espera
+tanto el cierre de los callbacks del preparador como la retirada del Draw
+original. Un READY tardío permite liquidar la orden cancelada sin despacharla.
+El sustituto debe acreditar el mundo anterior, el corredor de Idle22 y
+los dos motores antes de reanudar.
+
+Edge con NVIDIA Turing confirmó este orden desde Continuar en Desierto.
+El primer dibujo del sustituto conservó el mundo 2, el cuerpo 1 y los
+dos motores a 26,55 s. Dos fences acreditaron ese instante y el picking
+seleccionó a `worker-900011` antes de liberar la suspensión. El reintento
+retiró solo el portón `1000001` y devolvió 10 monedas una vez. El sustituto
+dibujó el mundo 5 y drenó al salir. Los controles de CPU además cubren
+la pérdida anterior a READY y la cancelación desde la cola del Host.
+Queda por verificar el caso entre la admisión en el FIFO de la autoridad
+y GO. [Recibo y comprobaciones](performance/native-gate-removal-ready-loss-20261202.json).
 
 ## Implementaciones consultadas
 

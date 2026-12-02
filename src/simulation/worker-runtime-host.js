@@ -27,7 +27,7 @@ const inputRouter=createPresentationInputRouter({isAllowed:command=>qaPresentati
 function recordTerrainJournal(sequence,chunks,terrainManifest){if(!recoveryJournal)throw Error('Terrain journal before recovery initialization');recoveryJournal.appendTerrain(sequence,chunks,terrainManifest);recoveryReplay?.wake();}
 let journalClockSuspended=false,dispatchFence=null,settledRunningCut=null;
 let drainingAuthorityFailure=null;
-let nativeResourceAttached=false,nativeRecoveryHold=null,nativeStructureRelease=null,nativeStructureBlocksChunks=false;
+let nativeResourceAttached=false,nativeRecoveryHold=null,nativeStructureRelease=null,nativeStructureBlocksChunks=false,nativeRemovalCommand=null;
 function publishHostFailure(error,failedSession=session,authorityCut=null){
  visualStream?.fail(error);
  postMessage({kind:'failure',session:failedSession,message:String(error?.stack??error),...(authorityCut?{authorityCut}:{})});
@@ -95,7 +95,12 @@ function prepareNativeRecoveryCheckpoint(data){
  const forLostDraw=data.kind==='markVisualLost';
  const record={id:data.id,resumeId:data.nativeResumeId,holdId:null,floor:null,forLostDraw,awaitingTerminal:forLostDraw,preparing:true,cancel:new AbortController(),waiting:null,promise:null};nativeRecoveryHold=record;
  record.promise=(async()=>{try{
-  const receipt=await authorityClient.quiesceNativeIntentProduction(data.id,{withPublicationFloor:true,...(data.kind==='markVisualLost'?{forLostDraw:true}:{})});
+  const holding=authorityClient.quiesceNativeIntentProduction(data.id,{withPublicationFloor:true,...(forLostDraw?{forLostDraw:true}:{})});
+  if(forLostDraw&&nativeRemovalCommand){
+   nativeRemovalCommand.interrupted=true;
+   runtime.cancelQueuedNativeStructureCommand(nativeRemovalCommand.command,Error('Native gate removal interrupted by recovery'));
+  }
+  const receipt=await holding;
   if(nativeRecoveryHold!==record||!runtime)throw Error('Native recovery preparation disposed');
   if(receipt?.version!==1||receipt.holdId!==data.id)throw Error('Invalid native recovery suspension');record.holdId=receipt.holdId;record.floor=receipt.publicationFloor;
   if(record.cancel.signal.aborted)throw new DOMException('Native recovery cancelled','AbortError');
@@ -294,11 +299,13 @@ self.onmessage=async({data})=>{
       if(nativeStructureBlocksChunks||nativeRecoveryHold||recoveryFrozen||recoveryFault)
        throw Error('Native structure preparation unavailable');
       nativeStructureBlocksChunks=holdsChunks=true;
+      if(kind==='removeWall')nativeRemovalCommand={command:data.command,interrupted:false};
       const preparing=authorityClient.prepareNativeStructureCommand(data.command);
       runtime.resumeDispatch();
       await preparing;structurePrepared=true;
      }
-     if(recoveryFault||recoveryFrozen&&structurePrepared)throw Error(recoveryFault||'Native structure preparation interrupted by recovery');
+     if(recoveryFault||structurePrepared&&(recoveryFrozen||nativeRemovalCommand?.command===data.command&&nativeRemovalCommand.interrupted))
+       throw Error(recoveryFault||'Native structure preparation interrupted by recovery');
       result=await runtime.submit(data.command,{nativeTerrainOwner:structurePrepared,...(structurePrepared?{}:{hostCommandId:data.id})});
     const receipt=foldedViews.get(result.sequence);if(receipt)foldedViews.delete(result.sequence);
      const checkpointPause=kind==='pause'&&data.command.reason==='menu'&&data.command.nativeAuthorityCheckpoint===true&&
@@ -309,7 +316,7 @@ self.onmessage=async({data})=>{
      receiptSent=true;
     }finally{
      try{if(structurePrepared){const releasing=authorityClient.finishNativeStructureCommand(data.command);nativeStructureRelease=releasing;try{await releasing;}finally{if(nativeStructureRelease===releasing)nativeStructureRelease=null;}}}
-     finally{if(holdsChunks){nativeStructureBlocksChunks=false;runtime.resumeDispatch();}}
+     finally{if(holdsChunks){if(nativeRemovalCommand?.command===data.command)nativeRemovalCommand=null;nativeStructureBlocksChunks=false;runtime.resumeDispatch();}}
     }
    }
    catch(error){if(hostFailed)return;if(receiptSent)throw error;const message={kind:'commandFailure',id:data.id,message:String(error?.message??error)};if(outbox)outbox.message(message);else postMessage({...message,session});}return;
