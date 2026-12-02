@@ -15,6 +15,8 @@ if(!fixture||!output||!playwright||!['error','silent','unstamped','mutation','ga
 const gateResume=mode==='gate-resume',gateLoss=mode==='gate-loss'||gateResume,gateMode=mode==='gate'||gateLoss;
 const throughRaid=process.env.QA_GATE_RAID==='1';
 const firstRouteOnly=process.env.QA_GATE_FIRST_ROUTE==='1';
+const hostedPacing=process.env.QA_ROUTE_HOSTED_PACING==='1';
+if(hostedPacing&&!firstRouteOnly)throw Error('QA_ROUTE_HOSTED_PACING requires QA_GATE_FIRST_ROUTE');
 const firstStrikeOnly=process.env.QA_GATE_FIRST_STRIKE==='1',traceRaid=throughRaid||firstStrikeOnly||firstRouteOnly;
 if(traceRaid&&!['gate','gate-resume'].includes(mode))throw Error('Raid tracing requires gate or gate-resume');
 if([throughRaid,firstStrikeOnly,firstRouteOnly].filter(Boolean).length>1)throw Error('Select full raid, first strike or first route');
@@ -188,13 +190,23 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
    Atomics.store(header,0,ticket);`)],['src/simulation/native-intent-control-publication.js',broadcast+inject(
   readFileSync('src/simulation/native-intent-control-publication.js','utf8'),'clockReceipts.set(record.clockSequence,clock);return clock;',
   `clockReceipts.set(record.clockSequence,clock);if(globalThis.stagedAuditSkipSeal)auditSend('direct-clock',{clockSequence:record.clockSequence,committedThrough:record.committedThrough});return clock;`)]]:[]),
- [host,broadcast+`let auditNow=0; stagedAudit.onmessage=({data})=>{
+ [host,broadcast+`let auditNow=0,auditPacingStart=null;
+ const readAuditClock=()=>auditNow+(auditPacingStart===null?0:50*Math.floor((performance.now()-auditPacingStart)/100));
+ stagedAudit.onmessage=({data})=>{
+  if(${hostedPacing}&&data==='route-pacing-start'&&auditPacingStart===null){
+   auditPacingStart=performance.now();auditSend('route-pacing-started',{session,clockMs:auditNow,at:performance.timeOrigin+auditPacingStart});return;
+  }
+  if(${hostedPacing}&&data==='route-pacing-stop'&&auditPacingStart!==null){
+   auditNow=readAuditClock();auditPacingStart=null;
+   auditSend('route-pacing-stopped',{session,clockMs:auditNow,at:performance.timeOrigin+performance.now()});return;
+  }
+  if(auditPacingStart!==null)return;
   if(data==='step')auditNow+=50;
   else if(${firstRouteOnly}&&data?.type==='audit-step'){
    auditNow+=50;auditSend('step-received',{session,id:data.id,clockMs:auditNow,at:performance.timeOrigin+performance.now()});
   }
  };\n`+
-    inject(inject(inject(inject(readFileSync(host,'utf8'),'runtime=createWorkerGameRuntime({','runtime=createWorkerGameRuntime({now:()=>auditNow,'),
+     inject(inject(inject(inject(readFileSync(host,'utf8'),'runtime=createWorkerGameRuntime({','runtime=createWorkerGameRuntime({now:readAuditClock,'),
      'self.onmessage=async({data})=>{',`self.onmessage=async({data})=>{if(data?.kind==='command'&&data.command?.kind==='tutorialCommand')auditSend('host-tutorial',{id:data.id,action:data.command.action,hostFailed});`),
      'const current=runtime?.status();',`const current=runtime?.status();auditSend('host-terminal-state',{current});`),
      "postMessage({kind:'failure',session:failedSession",`auditSend('host-cut',{authorityCut,message:error?.message}); postMessage({kind:'failure',session:failedSession`)],
@@ -253,7 +265,7 @@ const server=await createServer({cacheDir:'.cache/staged-harvest-vite',
 const {chromium}=createRequire(import.meta.url)(resolve(playwright));
 const notes=[],errors=[];
 let browser,page,stage='startup';
-const report={revision,mode,throughRaid,fixtureSha256:createHash('sha256').update(raw).digest('hex'),...(addedWorldVersion?{addedWorldVersion:WILD_ENGINE_WORLD_VERSION}:{}),ok:false,notes,errors};
+const report={revision,mode,throughRaid,...(hostedPacing?{clockSource:'hosted-50ms-per-100ms'}:{}),fixtureSha256:createHash('sha256').update(raw).digest('hex'),...(addedWorldVersion?{addedWorldVersion:WILD_ENGINE_WORLD_VERSION}:{}),ok:false,notes,errors};
 try{
  await server.listen();
  const {port}=server.httpServer.address();
@@ -296,11 +308,19 @@ try{
   if(s.screen==='game')return notes.find(n=>n.kind==='harvest-draw'&&n.authorityEpoch!==otherEpoch);
  }
  async function inspectFirstRoute(){
+  if(hostedPacing){
+   await page.evaluate(()=>stagedAuditPort.postMessage('route-pacing-start'));
+   await wait('Hosted starts the Route26 clock',()=>notes.find(n=>n.kind==='route-pacing-started'),{ms:5000});
+  }
   const draw=await wait('first center Route26 and its admission receipt',async()=>{
    const s=await page.evaluate(()=>stagedAuditState());if(s.runtime?.fault)throw Error(s.runtime.fault);
    const frame=notes.find(n=>n.kind==='raid-draw'&&n.ref.kind===26&&n.ref.purpose==='center');
    if(frame&&notes.some(n=>n.kind==='route-stage'&&matchesRaidAdmission(frame,n,26)))return frame;
-  },{step:true,ms:300000});
+  },{step:!hostedPacing,ms:300000});
+  if(hostedPacing){
+   await page.evaluate(()=>stagedAuditPort.postMessage('route-pacing-stop'));
+   await wait('Hosted freezes the Route26 clock',()=>notes.find(n=>n.kind==='route-pacing-stopped'),{ms:5000});
+  }
   const stages=notes.filter(n=>n.kind==='route-stage'&&n.actorId==='animal-'+draw.ref.actorId&&n.requestSequence===draw.ref.requestSequence);
   const boundary=draw.ref.worldBoundary;
   const phases=await wait('Route26 surface and fence marks',()=>{

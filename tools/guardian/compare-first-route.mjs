@@ -63,14 +63,14 @@ function read(path,mode){
  assert.ok(drain?.gateEpochs.includes(ref.worldBoundary.authorityEpoch),'The Route26 Draw cohort did not drain');
  const timing=raidAdmissionTiming(route,26);
  assert.ok(drain.maxElapsed>=timing.firstDraw,'The drain does not cover the first Route26 frame');
- return {mode,revision:r.revision,fixtureSha256:r.fixtureSha256,rawSha256:createHash('sha256').update(raw).digest('hex'),
+ return {mode,revision:r.revision,fixtureSha256:r.fixtureSha256,rawSha256:createHash('sha256').update(raw).digest('hex'),clockSource:r.clockSource??'page-polling',
   adapter:{vendor:r.adapter.vendor,architecture:r.adapter.architecture},
   source:{actor:ref.actorId,body:ref.bodyId,target:ref.targetId,center:ref.centerId,x:ref.x,z:ref.z,targetX:ref.targetX,targetZ:ref.targetZ},
   prepared:{start:ref.worldBoundary.effectiveTime,end:ref.endTime,duration:ref.endTime-ref.worldBoundary.effectiveTime},
   timing,stages:route.stages,phases:readPhases(route),stepFlow:readStepFlow(r.notes??[],route),drain,errors:r.errors};
 }
 const a=read(control,'gate'),b=read(resumed,'gate-resume');
-for(const field of ['revision','fixtureSha256','adapter','source'])assert.deepEqual(a[field],b[field],field);
+for(const field of ['revision','fixtureSha256','adapter','source','clockSource'])assert.deepEqual(a[field],b[field],field);
 const delta=Object.fromEntries(Object.keys(a.timing).map(k=>[k,b.timing[k]-a.timing[k]]));
 for(const k of ['start','end','duration'])delta[`prepared${k[0].toUpperCase()}${k.slice(1)}`]=b.prepared[k]-a.prepared[k];
 assert.equal(!!a.phases,!!b.phases,'Both runs must use the same phase instrumentation');

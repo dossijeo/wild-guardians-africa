@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const script=fileURLToPath(new URL('../tools/guardian/compare-first-route.mjs',import.meta.url));
-function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxElapsed=20,packetDelay=0,invalidPhase=false,missingDispatch=false}={}){
+function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxElapsed=20,packetDelay=0,invalidPhase=false,missingDispatch=false,clockSource}={}){
  const preparedBoundary={version:1,authorityEpoch:mode,nativeSession:1,ticket:2,effectiveTime:start};
  const acquired=start+wait+.25,boundary={...preparedBoundary,ticket:3,effectiveTime:acquired};
  const row=(stage,elapsed,at,fields={})=>({stage,elapsed,at,actorId:'animal-28',requestSequence:2,...fields});
@@ -15,7 +15,7 @@ function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxEla
  const notes=[{kind:'step-requested',id:1,at:10},{kind:'step-received',session:mode,id:1,at:20},
   {kind:'step-captured',session:mode,steps:1,at:25},{kind:'advance-dispatch',session:mode,sequence:6,steps:1,at:30},
   {kind:'advance-result',session:mode,sequence:missingDispatch?7:6,at:1100}];
- return {mode,ok:true,revision:'same',fixtureSha256,adapter:{vendor:'nvidia',architecture:'turing'},
+ return {mode,ok:true,revision:'same',fixtureSha256,clockSource,adapter:{vendor:'nvidia',architecture:'turing'},
   notes,
   gate:mode==='gate'?{drained}:{continue:{drained}},firstRoute:{
    draw:{ref:{kind:26,purpose:'center',actorId:28,bodyId:1,targetId,requestSequence:2,worldBoundary:preparedBoundary,endTime:start+40},executionEpoch:acquired,elapsed:acquired},
@@ -31,6 +31,7 @@ function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxEla
 for(const [name,options,error] of [
  ['reports separate deltas across authority epochs and preparation times',{wait:1.5,start:9.75,packetDelay:30},null],
  ['rejects a different fixture',{fixtureSha256:'other'},/fixtureSha256/],
+ ['rejects different clock sources',{clockSource:'hosted-50ms-per-100ms'},/clockSource/],
  ['rejects a different route source',{targetId:9},/source/],
  ['rejects a drain from before the witnessed frame',{maxElapsed:10},/drain does not cover/],
  ['rejects a phase from another boundary',{invalidPhase:true},/phase: packet-ready/],

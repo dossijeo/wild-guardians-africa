@@ -367,3 +367,12 @@ autoridad y el resultado. El comparador enlaza solicitud y recepción por ID,
 y despacho y resultado por sesión y secuencia. Cuenta cada frontera en su
 propia ventana: un paso puede cruzar READY y un despacho puede agrupar varios
 pasos. La traza no cambia los 50 ms por solicitud ni la política de despacho.
+
+Como contraste independiente, `QA_ROUTE_HOSTED_PACING=1` junto con
+`QA_GATE_FIRST_ROUTE=1` desacopla el reloj de la consulta de estado del
+navegador durante la aproximación inicial. Hosted muestrea 50 ms lógicos por
+cada 100 ms de tiempo monótono y conserva sus reglas de captura y despacho.
+Antes de esa ventana se mantienen los pasos manuales, incluidos los del
+portón y el fallo. Al acreditar el primer Route26, el arnés congela el reloj
+antes del drenaje. El comparador rechaza pares con fuentes de reloj distintas.
+Este modo es de QA; no mide cadencia ni garantiza paridad temporal.
