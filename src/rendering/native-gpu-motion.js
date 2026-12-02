@@ -2,7 +2,7 @@ import {sameNativeTaskStartReference,nativeTaskStartSuccessor} from '../world/na
 import {markRemoteAnimalCropNode} from './remote-clock-bindings.js';
 import {prepareAnimalCropGpuTable} from './native-route-gpu-table.js';
 import {nativeFarmIdlePhaseOffset} from './native-farm-idle-phase.js';
-import {NATIVE_STOP_POSE_FIELDS} from '../world/native-worker-route-stop-codec.js';
+import {nativeStoppedPoseRows,NATIVE_STOP_POSE_FIELDS} from '../world/native-worker-route-stop-codec.js';
 import {copyNativeStoppedBodySelector} from './native-stopped-clock.js';
 import {sameNativeIdleStrollReference,nativeIdleStrollSuccessor} from '../world/native-idle-stroll.js';
 import {nativeWorkerRouteRecoveryProfile} from '../world/native-worker-route-recovery.js';
@@ -54,7 +54,7 @@ export function createRecoveredStoppedWorkerGpuMotion({resources,getProjection,.
     proof.carry?createNativeTaskConsequenceGpuMotion:createNativeTaskStartGpuMotion)(options);
   try{
     original.setExecutionEpoch((proof.farm??proof.stroll??proof.task??proof.carry).reference.worldBoundary.effectiveTime);
-    const nativePose=Float64Array.from(proof.proof.projection.routeEffects.rows.slice(8,26));
+    const nativePose=Float64Array.from(nativeStoppedPoseRows(proof.proof,proof.reference.actorId));
     return original.prepareStopped({reference:proof.reference.selector,nativePose,height:options.height,
       isCurrent:options.support.valid,getProjection});
   }finally{original.dispose();}

@@ -433,7 +433,7 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
   const motion=createNativeGateGpuClock(presentation,{stopTemplate:template,getStoppedProjection}),part=entry.wall.prepareNativeGate({presentation,motion,signal,getPickTime:()=>presentation.startTime});
   try{return part.chunkParticipant();}catch(error){part.cancel();throw error;}
  }
- function recoveredStoppedGateOwners(template,{proof,settledGates=[],removal},{getStoppedProjection}){
+ function recoveredStoppedGateOwners(template,{proof,settledGates=[],removal},{getStoppedProjection,motors=new Set()}){
   const gates=proof.reference.gates,prepared=proof.preparedReference;
   const surviving=template.gates.filter(motor=>motor.entityId!==removal?.reference.removal.entityId);
   const rows=proof.projection.gateEffects.rows,ready=nativeGatePreparationReadiness({...template,gates:surviving});
@@ -442,17 +442,17 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
    const opening=index<0?settledGates.find(gate=>gate.gateId===motor.gateId).opening:rows[index*3+2];
    return {motor,index,opening};
   });
+  const owned=sources.filter(({motor,index})=>index>=0&&!motors.has(motor.gateId));
   const current=()=>ready()&&sources.every(({motor,opening})=>{
    const wall=state.structures.find(row=>row.id===motor.entityId);
    return wall&&wall.hp===wall.maxHp&&!wall.wallPresentation&&wall.gateOpen===opening&&
      entries.get('s:'+motor.entityId).wall.recoveredStoppedGateCurrent(motor,opening);
   });
-  return {current,prepare({signal}){
+  return {current,gateCount:owned.length,prepare({signal}){
    if(!current())throw Error('Recovered stopped gates differ from the held publication');
    const parts=[],worldBoundary=prepared.worldBoundary,at=worldBoundary.effectiveTime;
    try{
-    for(const {motor,index,opening} of sources){
-     if(index<0)continue;
+    for(const {motor,opening} of owned){
      const presentation={...motor,worldBoundary,startTime:at,endTime:at,rows:Float64Array.of(at,opening)};
      const motion=createNativeGateGpuClock(presentation,{stopTemplate:prepared,recoveredStop:proof,getStoppedProjection});
      const part=entries.get('s:'+motor.entityId).wall.prepareNativeGate({
@@ -460,6 +460,7 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
      });
      parts.push(part);
     }
+    for(const {motor} of owned)motors.add(motor.gateId);
     return parts;
    }catch(error){for(const part of parts.reverse())part.cancel();throw error;}
   }};

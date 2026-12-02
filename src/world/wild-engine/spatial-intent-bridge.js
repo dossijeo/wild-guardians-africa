@@ -3580,6 +3580,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     },prepareResources,signal,protocol);
   };
   const committedWorkerFarmStops=new Map(),preparedFarmsForStop=new Map(),preparedStrollsForStop=new Map(),preparedTasksForStop=new Map();
+  const committedTaskStops=new Map();
   let preparedCarryForStop=null,committedTaskStop=null,committedStrollStop=null;
 
   const stopNativeWorkerRouteAfterGpuQuiescence=(kind,{actorId,getPublication,prepareResources,signal=null,sourceStillCurrent=null,confirmCarryStop=false}={},carryFlight=null)=>{
@@ -3593,6 +3594,19 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       revalidate(){if(!current())return {status:'stale'};const result=revalidateNativeWorkerRouteStopProposal(kind,sourceTicket);if(result.status==='revalidated'){candidate=result.proposal;sourceTicket=result.ticket;translation=result.timeTranslation;}return result;},
       binding(reference,preparedReference){
         const proof=nativeWorkerRouteStopBinding(kind,reference,preparedReference,{projection:{version:1,routeEffects:candidate.routeEffects,gateEffects:candidate.gateEffects}});
+        if(proof&&kind===25&&!carryFlight){
+          const changes=readIntentChanges(stopControlFloor);
+          committedTaskStops.clear();
+          for(const owner of proof.reference.routes){
+            const {actorId}=owner.nativeRoute,previous=preparedTasksForStop.get(actorId),task=previous?.binding;
+            const revoked=changes.find(change=>change.type==='RouteInvalidated'&&change.actorId===actorId&&change.state===4&&
+              change.effectiveTime===proof.reference.worldBoundary.effectiveTime&&
+              JSON.stringify(change.revokedRouteHandle)===JSON.stringify(owner.nativeRoute.routeHandle));
+            if(revoked&&task?.reference.bodyId===owner.bodyId&&sameNativeRouteReference(owner.nativeRoute,stopSourceRoute(task))){
+              committedTaskStops.set(actorId,{proof,revokedSequence:revoked.sequence,task,taskTemplate:previous.template});
+            }
+          }
+        }
         if(proof&&proof.reference.routes.length===1){
           const revoked=readIntentChanges(stopControlFloor).find(change=>change.type==='RouteInvalidated'&&change.actorId===actor&&
             change.state===4&&change.effectiveTime===proof.reference.worldBoundary.effectiveTime&&
@@ -3649,7 +3663,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   function stoppedRouteGateSources(proof,predecessor,template){
     const {worldBoundary,gates}=proof.reference;
     const at=nativeCausalClock().committedThrough,settledGates=[];
-    if(template.gates.length!==predecessor.gateIds.length||gates.some(gate=>!predecessor.gateIds.includes(gate.gateId)))return null;
+    if(template.gates.length!==predecessor.gateIds.length||proof.reference.routes.length===1&&
+       gates.some(gate=>!predecessor.gateIds.includes(gate.gateId)))return null;
     for(const motor of template.gates){
       const pose=nativeGateMechanismPose(motor.entityId),wall=owningState.structures.find(s=>s.id===motor.entityId);
       if(!predecessor.gateIds.includes(motor.gateId)||!wall?.gate||wall.status!=='intact'||wall.hp!==wall.maxHp||wall.wallPresentation||
@@ -3678,12 +3693,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   };
   const stoppedStrollTaskRecovery=actor=>stoppedTaskRecovery(committedStrollStop,actor);
   const stoppedTaskRemovalRecovery=actorId=>{
-    const source=committedTaskStop,clock=nativeCausalClock(),world=nativeWorldBoundary(),task=source?.task;
+    const actor=typeof actorId==='number'?actorId:numericId(actorId);
+    const source=committedTaskStops.get(actor),clock=nativeCausalClock(),world=nativeWorldBoundary(),task=source?.task;
     if(!task||!clock||clock.committedThrough!==owningState.elapsed||source.revokedSequence>clock.intentSequence||
        !sameNativeWorldBoundary(world,source.proof.reference.worldBoundary))return null;
-    const cancellation=nativeTaskCancellationSource(actorId),r=source.proof.reference,[owner]=r.routes,h=r.sourceRoute.routeHandle;
-    if(!cancellation||wasm.nav_intent_stopped_route_matches?.(cancellation.actorId,h.session,h.slot,h.generation,
-       r.sourceRoute.assignmentSequence,owner.bodyId,4,world.effectiveTime)!==1)return null;
+    const cancellation=nativeTaskCancellationSource(actor),owner=source.proof.reference.routes.find(row=>row.nativeRoute.actorId===actor);
+    const h=owner?.nativeRoute.routeHandle;
+    if(!h||!cancellation||wasm.nav_intent_stopped_route_matches?.(actor,h.session,h.slot,h.generation,
+       owner.nativeRoute.assignmentSequence,owner.bodyId,4,world.effectiveTime)!==1)return null;
     const template=source.taskTemplate,settledGates=stoppedRouteGateSources(source.proof,task,template);
     if(!settledGates)return null;
     try{return {...copyTask25RemovalSource({...source,kind:'native-task25-gate-removal-recovery',version:1,
@@ -3693,9 +3710,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   const stoppedTaskAfterGateRemoval=(source,removal)=>{
     const world=nativeWorldBoundary(),clock=nativeCausalClock();
     const {reference:{actorId},cancellation:{taskId,targetId,bodyId,sourceSequence,sourceAt,bodyFlags,pose},held}=source;
-    const previous=source.proof.reference.worldBoundary,template=committedTaskStop?.taskTemplate;
+    const previous=source.proof.reference.worldBoundary,stored=committedTaskStops.get(actorId),template=stored?.taskTemplate;
     const {worldBoundary:committed,removal:{entityId,mechanismId}}=removal.reference;
-    if(!template||JSON.stringify(committedTaskStop.proof)!==JSON.stringify(source.proof)||
+    if(!template||JSON.stringify(stored.proof)!==JSON.stringify(source.proof)||
        !clock||clock.committedThrough!==owningState.elapsed||!sameNativeWorldBoundary(world,committed)||
        !nativeRecoveryCovers(committed,previous)||committed.ticket<=previous.ticket||
        owningState.structures.some(row=>row.id===entityId)||session.wallBarrierIds(entityId).length||nativeGateMechanismPose(entityId))return null;

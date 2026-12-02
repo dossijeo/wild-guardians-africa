@@ -4,7 +4,7 @@ import {copyNativeIdleStrollAttestation,copyNativeIdleStrollProposal,sameNativeI
 import {copyNativeTaskRequestReference} from './native-task-request-reference.js';
 import {copyNativeSuspendedBodyReference,sameNativeSuspendedBodyReference} from './native-suspended-body-reference.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
-import {nativeFarmArrivalStopCodec,nativeIdleStrollStopCodec,nativeStoppedGateClockMatches,NATIVE_STOP_POSE_FIELDS} from './native-worker-route-stop-codec.js';
+import {nativeFarmArrivalStopCodec,nativeIdleStrollStopCodec,nativeStoppedGateClockMatches,nativeStoppedPoseRows,NATIVE_STOP_POSE_FIELDS} from './native-worker-route-stop-codec.js';
 import {sameNativeRouteReference} from './native-route-reference.js';
 
 export const stopFields=Object.freeze(['age',...Object.keys(NATIVE_STOP_POSE_FIELDS)]);
@@ -17,8 +17,13 @@ export function stoppedGatePlateau(gate,source,at,opening){
  return rows[knot]<=time&&rows[knot+1]===opening&&(knot+3>=rows.length||rows[knot+3]===opening);
 }
 
+function predecessorStopGates(proof,previous){
+ const gates=proof.reference.gates;
+ return proof.reference.routes.length===1?gates:gates.filter(gate=>previous.gateIds.includes(gate.gateId));
+}
+
 export function copySettledStopGates(input,proof,previous){
- const stopped=new Set(proof.reference.gates.map(({gateId})=>gateId)),ids=previous.gateIds;
+ const stopped=new Set(predecessorStopGates(proof,previous).map(({gateId})=>gateId)),ids=previous.gateIds;
  const settled=input??[];
  if(!Array.isArray(settled)||settled.length!==ids.length-stopped.size||
     new Set(settled.map(gate=>gate?.gateId)).size!==settled.length||
@@ -35,7 +40,7 @@ export function copySettledStopGates(input,proof,previous){
 export function stoppedGateSourcesMatch(gates,proof,previous,settledGates=[]){
  const at=proof.reference.worldBoundary.effectiveTime;
  return gates.length===previous.gateIds.length&&gates.every(gate=>previous.gateIds.includes(gate.gateId))&&
-   [...proof.reference.gates,...settledGates].every(gate=>gates.find(source=>source.gateId===gate.gateId)?.mechanism===gate.mechanism)&&
+   [...predecessorStopGates(proof,previous),...settledGates].every(gate=>gates.find(source=>source.gateId===gate.gateId)?.mechanism===gate.mechanism)&&
    settledGates.every(gate=>stoppedGatePlateau(gates.find(source=>source.gateId===gate.gateId),previous,at,gate.opening));
 }
 
@@ -105,7 +110,8 @@ export const sameStop12Clock=(selector,ref)=>nativeIdleStrollStopCodec.sameStopp
 
 export function recoveredStoppedGates(proof){
  const removed=proof.removal?.reference.removal.entityId;
- return proof.proof.reference.gates.filter(gate=>'structure-'+gate.gateId!==removed);
+ return predecessorStopGates(proof.proof,proof.task??proof.carry??proof.farm??proof.stroll)
+   .filter(gate=>'structure-'+gate.gateId!==removed);
 }
 
 export function recoveredStoppedGateSamplesMatch(samples,proof){
@@ -121,8 +127,9 @@ export function stop24ProjectionMatches(row,proof){
  return stoppedRecoveryProjectionMatches(row,proof,proof.farm.reference.worldBoundary.effectiveTime);
 }
 export function stoppedRecoveryProjectionMatches(row,proof,startedAt){
- const p=proof.proof.projection.routeEffects.rows.slice(8,26),value=row?.projection;
+ const value=row?.projection;
  if(!value||!sameNativeSuspendedBodyReference(row.bodyReference,proof.bodyReference)||
     value.age!==floorFloat32(proof.proof.reference.worldBoundary.effectiveTime-startedAt))return false;
+ const p=nativeStoppedPoseRows(proof.proof,proof.reference.actorId);
  return Object.entries(NATIVE_STOP_POSE_FIELDS).every(([field,index])=>value[field]===Math.fround(p[index]));
 }

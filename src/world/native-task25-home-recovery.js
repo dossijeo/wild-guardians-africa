@@ -7,7 +7,7 @@ import {sameNativeTaskStartReference} from './native-task-start-reference.js';
 import {copyNativeTaskConsequenceAttestation,copyNativeTaskConsequenceProposal,sameNativeTaskConsequenceReference} from './native-task-consequence.js';
 import {nativeConsequenceCratePlantMatches} from './native-task-consequence.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
-import {nativeTaskRouteStopCodec as codec} from './native-worker-route-stop-codec.js';
+import {nativeStoppedPoseRows,nativeTaskRouteStopCodec as codec} from './native-worker-route-stop-codec.js';
 import {copySettledStopGates,stoppedGateSourcesMatch,stoppedRecoveryProjectionMatches} from './native-stop24-task-recovery.js';
 import {copyNativeTaskCancellationSource,nativeTaskCancellationMatchesHeldRoute} from './native-initial-idle-body.js';
 import {copyNativeBarrierAdditionAttestation} from './native-barrier-addition.js';
@@ -18,16 +18,17 @@ const removalKind='native-task25-gate-removal-recovery';
 export function copyTask25RemovalSource(input){
  const proof=codec.copyAttestation(input?.proof),task=copyNativeTaskStartAttestation(input?.task);
  const cancellation=copyNativeTaskCancellationSource(input?.cancellation);
- const r=proof.reference,worldBoundary=r.worldBoundary,source=task.reference,[owner]=r.routes,{profile,revokedSequence}=input;
+ const r=proof.reference,worldBoundary=r.worldBoundary,source=task.reference,{profile,revokedSequence}=input;
+ const owner=r.routes.find(row=>row.nativeRoute.actorId===source.actorId);
  if(input.kind!==removalKind||input.version!==1||input.carry!==undefined||
     (input.removal===undefined)!==(input.request===undefined)||
-    r.carryFlight||!proof.projection||r.routes.length!==1||owner.state!==4||owner.bodyId!==source.bodyId||
-    !sameNativeRouteReference(r.sourceRoute,{actorId:source.actorId,assignmentSequence:task.assignmentSequence,routeHandle:source.expectedRouteHandle})||
+    r.carryFlight||!proof.projection||owner?.state!==4||owner.bodyId!==source.bodyId||
+    !sameNativeRouteReference(owner.nativeRoute,{actorId:source.actorId,assignmentSequence:task.assignmentSequence,routeHandle:source.expectedRouteHandle})||
     !Number.isSafeInteger(profile)||profile<0||!Number.isSafeInteger(revokedSequence)||revokedSequence<=task.assignmentSequence||
     source.worldBoundary.ticket>=worldBoundary.ticket||source.worldBoundary.effectiveTime>worldBoundary.effectiveTime||worldBoundary.effectiveTime>=source.endTime||
     cancellation.taskId!==source.taskId||cancellation.targetId!==source.targetId)
    throw Error('Invalid Stop25 gate removal recovery source');
- const p=proof.projection.routeEffects.rows.slice(8,26),pose=Object.freeze({x:p[0],z:p[1],yaw:p[4],radius:cancellation.pose.radius,
+ const p=nativeStoppedPoseRows(proof,source.actorId),pose=Object.freeze({x:p[0],z:p[1],yaw:p[4],radius:cancellation.pose.radius,
    runPhase:p[9],walkPhase:p[10],carryPhase:p[11],runRemaining:p[14]});
  const held=Object.freeze({kind:'native-task-route-held-execution',nativeRoute:owner.nativeRoute,bodyId:owner.bodyId,profile,
    actorId:source.actorId,taskId:source.taskId,targetId:source.targetId,assignmentSequence:task.assignmentSequence,

@@ -114,6 +114,12 @@ export function nativeStoppedGateClockMatches(binding,gate,stop){
 }
 export const NATIVE_STOP_POSE_FIELDS=Object.freeze({x:0,z:1,phase:3,yaw:4,arrived:6,runPhase:9,walkPhase:10,carryPhase:11});
 
+export function nativeStoppedPoseRows(proof,actorId){
+ const index=proof.reference.routes.findIndex(owner=>owner.nativeRoute.actorId===actorId);
+ if(index<0||!proof.projection)throw Error('Native stop has no projection for that actor');
+ return proof.projection.routeEffects.rows.slice(index*26+8,(index+1)*26);
+}
+
 export function matchesCarryStopSubmission(value,sequence,proof){
  const ref=proof.reference,flight=ref.carryFlight;
  return !!flight&&!!proof.projection&&ref.routes.length===1&&value?.version===1&&

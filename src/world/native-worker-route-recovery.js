@@ -427,7 +427,7 @@ export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false,withRepair=fa
  if(kinds.length===1&&!withRepair)return first===20||first===21;
  if(!kinds.length||kinds.length>MAX_RECOVERED_WORKERS)return false;
  for(const kind of kinds)if(![14,15,16,17,18,20,21,22,23,24,25].includes(kind)&&!(kind===12&&withRepair))return false;
- if(kinds.includes(25)&&(kinds.length===1||kinds.filter(kind=>kind===25).length!==1||withRepair||withRefuge||withGateRemoval))return false;
+ if(kinds.includes(25)&&(kinds.length===1||withRepair||withRefuge||withGateRemoval))return false;
  return true;
 }
 
@@ -882,11 +882,20 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  if(refuge&&!matchesNativeOrdinaryRefugeContinuation(world,refuge,members[0].proof))
    throw Error('Civil recovery differs from the acquired refuge cut');
  let idleCyclePhases=[];
+ const taskStops=ordinaryWorkers?members.filter(({kind})=>kind===25).map(({proof})=>proof):[];
  if(ordinaryWorkers){
    const stops=members.filter(({kind})=>kind===24);
    if(stops.some(({proof})=>!proof.held))throw Error('Grouped Stop24 requires a held Farm arrival');
-   if(members.some(({kind,proof})=>kind===25&&(!proof.cancellation||!sameNativeWorldBoundary(world,proof.reference.worldBoundary))))
+   if(taskStops.some(proof=>!proof.cancellation||!sameNativeWorldBoundary(world,proof.reference.worldBoundary)))
      throw Error('Grouped Stop25 requires its gate removal source');
+   if(taskStops.length){
+     const [first]=taskStops,owners=first.proof.reference.routes,actors=new Set(taskStops.map(row=>row.reference.actorId));
+     const stop=JSON.stringify(first.proof),removal=JSON.stringify(first.removal);
+     if(owners.length!==taskStops.length||actors.size!==owners.length||owners.some(owner=>!actors.has(owner.nativeRoute.actorId))||
+        taskStops.some(row=>JSON.stringify(row.proof)!==stop||JSON.stringify(row.removal)!==removal)||
+        first.proof.reference.gates.some(gate=>!taskStops.some(row=>row.task.gateIds.includes(gate.gateId))))
+       throw Error('Grouped Stop25 requires every stopped owner and the same gate removal');
+   }
    if(members.some(({kind,proof})=>kind===17&&proof.reference.home))
      throw Error('Grouped settlement requires its settled Idle body');
    if(members.some(({kind,proof})=>kind===12&&!sameNativeWorldBoundary(world,proof.reference.worldBoundary)))
@@ -912,9 +921,11 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  const wallOwnsCut=repairs.some(row=>sameNativeWorldBoundary(world,row.barrier.reference.worldBoundary));
  const strike=!ordinaryWorkers&&members[1].kind===27;
  const retreat=!ordinaryWorkers&&refs[1].purpose==='retreat';
- // Each moving member must own distinct motors at its own acquired boundary.
- const civilianMotors=ordinaryWorkers?members.flatMap(({kind,proof})=>kind===25?recoveredStoppedGates(proof).map(gate=>gate.gateId):
-   proof.held?.kind==='native-farm-arrival-held-execution'?proof.farm.gateIds:proof.stroll?.gateIds??nativeRecoveryGates(proof)):[];
+ // A single Stop25 installs the shared motor once for all its stopped bodies.
+ // Independent motions still need distinct motors at their acquired boundaries.
+ const stoppedMotors=new Set(taskStops.flatMap(proof=>recoveredStoppedGates(proof).map(gate=>gate.gateId)));
+ const civilianMotors=ordinaryWorkers?[...stoppedMotors,...members.filter(({kind})=>kind!==25).flatMap(({proof})=>
+   proof.held?.kind==='native-farm-arrival-held-execution'?proof.farm.gateIds:proof.stroll?.gateIds??nativeRecoveryGates(proof))]:[];
  if((ordinaryWorkers?new Set(civilianMotors).size!==civilianMotors.length||
     members.some(({kind,proof})=>(nativeRecoveryGates(proof).length&&(![14,16,18,22,23].includes(kind)||!!refuge))||kind===18&&
     (proof.reference.sourceRequest?.raidSpawnSequence||proof.reference.sourceRequest?.recoveryHit)):
@@ -927,7 +938,8 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
     new Set(refs.map((ref,i)=>members[i].kind===15?ref.request.bodyId:ref.bodyId)).size!==members.length||
     new Set(members.map(({proof})=>nativeRecoverySequence(proof))).size!==members.length||
     !members.every(({proof})=>nativeRecoveryCovers(world,proof.reference.worldBoundary))||
-    !refuge&&members.filter(({proof})=>sameNativeWorldBoundary(world,proof.reference.worldBoundary)).length!==Number(!wallOwnsCut&&!retainedGateRemoval)||
+    !refuge&&members.filter(({proof})=>sameNativeWorldBoundary(world,proof.reference.worldBoundary)).length!==
+      (wallOwnsCut||retainedGateRemoval?0:taskStops.length||1)||
     repairedWall&&!ordinaryWorkers)
    throw Error(members.length===2?'Mixed recovery requires two current assignments at one world cut':
      'Recovery requires distinct current assignments at one world cut');

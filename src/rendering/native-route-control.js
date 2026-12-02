@@ -1666,7 +1666,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
             throw Error('Recovered worker stop differs from its held allocation');
           return ()=>{
             if(!current())throw Error('Recovered worker stop changed before materialization');
-            const actor=actorContext(ref.actorId),{projection,...stop}=proof.proof,source=stop.reference.sourceRoute;
+            const actor=actorContext(ref.actorId),{projection,...stop}=proof.proof;
+            const index=stop.reference.routes.findIndex(owner=>owner.nativeRoute.actorId===ref.actorId);
+            const source=stop.reference.routes[index].nativeRoute;
             if(!pending){actor.state=4;actor.latestSequence=proof.revokedSequence;}
             if(heldTask){actor.taskId=heldTask.taskId;actor.targetId=heldTask.targetId;}
             actor.revoked={actorId:ref.actorId,handle:source.routeHandle,assignmentSequence:source.assignmentSequence,
@@ -1675,7 +1677,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
               ...(pending?{stoppedTaskRequest:actor.pendingTaskRequest}:{}),
               ...(heldTask?{issuedStart:proof.task,taskStopBodyId:ref.bodyId}:{issuedFarmArrival:proof.farm,farmArrivalAdmitted:true})};
             actor.proof=proof.bodyReference;
-            actor.stoppedProjection=stoppedProjection(stop,projection.routeEffects.rows.slice(8,26),projection.gateEffects.rows);
+            actor.stoppedProjection=stoppedProjection(stop,projection.routeEffects.rows.slice(index*26+8,(index+1)*26),projection.gateEffects.rows);
           };
         }
         const home=kind===25,field=home?'pendingHomeRequest':'pendingTaskRequest',requestField=home?'stoppedHomeRequest':'stoppedTaskRequest';

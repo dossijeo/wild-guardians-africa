@@ -302,6 +302,16 @@ function twoTasksAtSharedGate(){
  return {state,gate,chunkKeys};
 }
 
+async function advanceToSharedTaskGate(f,gateId){
+ await untilProduction(f,()=>f.records.filter(row=>row.kind==='task-start'&&row.committed).length===2);
+ for(let i=0;i<80;i++){
+  const view=f.advance(.025);await f.present();
+  const opening=view.structures.find(s=>s.id===gateId).gateOpen;
+  if(opening>0&&opening<1&&view.workers.every(worker=>worker.nativeRouteAdmission==='native-task'))return view;
+ }
+ throw Error('Both Task14 routes must be active while their gate is moving');
+}
+
 for(const cancel of [false,true])test(`one removal stops two acquired Tasks on their shared gate and readmits both assignments${cancel?' after cancellation':''}`,{timeout:30000},async t=>{
  const {state,gate,chunkKeys}=twoTasksAtSharedGate();
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
@@ -315,14 +325,7 @@ for(const cancel of [false,true])test(`one removal stops two acquired Tasks on t
   return promise;
  };
  try{
-  await untilProduction(f,()=>starts().length===2);
-  let cut;
-  for(let i=0;i<80;i++){
-   const view=f.advance(.025);await f.present();
-   const opening=view.structures.find(s=>s.id===gate.id).gateOpen;
-   if(opening>0&&opening<1&&view.workers.every(worker=>worker.nativeRouteAdmission==='native-task')){cut=view;break;}
-  }
-  assert(cut,'Both Task14 routes must be active while their gate is moving');
+  const cut=await advanceToSharedTaskGate(f,gate.id);
   const previous=starts();
   assert.deepEqual(previous.map(row=>row.resources.actorId),[900011,900012]);
   assert.deepEqual(previous.map(row=>row.resources.gates.map(gate=>gate.gateId)),[[1000000],[1000000]]);
@@ -376,6 +379,110 @@ for(const cancel of [false,true])test(`one removal stops two acquired Tasks on t
    packets:f.records.filter(row=>row.kind!=='task-start').map(row=>[row.kind,row.committed,row.aborted,row.packet?.sequence])}));
   throw error;
  }finally{await f.close();}
+});
+
+for(const afterGo of [false,true])test(`replacement recovers both stopped Tasks and ${afterGo?'omits':'keeps'} their shared gate`,{timeout:30000},async t=>{
+ const {state,gate,chunkKeys}=twoTasksAtSharedGate();
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
+ const ports=new MessageChannel(),command={kind:'removeWall',id:'two-task-shared-gate-loss',targetId:gate.id};
+ const starts=()=>f.records.filter(row=>row.kind==='task-start'&&row.committed);
+ const settle=async promise=>{
+  let done=false;promise.then(()=>{done=true;},()=>{done=true;});
+  await untilProduction(f,()=>done,{publish:false});return promise;
+ };
+ let replacement,attached=false;
+ try{
+  await advanceToSharedTaskGate(f,gate.id);
+  const previous=starts().map(row=>row.resources);
+  await settle(f.authority.prepareNativeStructureCommand(command));await f.present();
+  const removal=f.records.find(row=>row.kind==='barrier-addition'),before=f.host.inspect().nativeRouteFrame;
+  const gateBindings=before.bindings.filter(row=>row.nativeStopped?.gateId===1000000);
+  assert.equal(gateBindings.length,1);
+  let current=before.worldBoundary;
+  if(afterGo){
+   const result=await f.structureCommand(command);
+   assert.equal(result.value,true,result.rejection);
+   current=result.nativeWorldResources.find(row=>row.nativeBarrierAdditionBinding).worldBoundary;
+   assert.equal(f.host.inspect().nativeRouteFrame.sequence,before.sequence);
+  }
+  const abandoned=assert.rejects(removal.packet.presented);
+  const losing=f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+  losing.catch(()=>{});f.gpu.device.destroy();f.retireResourceEndpoint();
+  const hold=await losing;await abandoned;
+  await f.authority.finishNativeStructureCommand(command);
+  const snapshot=f.snapshot(),route=await f.authority.terminalWorkerRoute();
+  assert.deepEqual(route,{version:2,members:[{kind:25,actorId:900011},{kind:25,actorId:900012}]});
+  assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted/);
+  await assert.rejects(f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,{...route,members:route.members.slice(0,1)}),
+   /Exact active native hold required/);
+  replacement=await drawFixture({capabilities:{nativeTaskRouteStopVersion:1,nativeTaskRouteStopClockVersion:1,
+   nativeTaskRouteStopGateVersion:1,nativeBarrierAdditionVersion:1,nativeTaskStartVersion:1,nativeTaskActionVersion:1,
+   nativeTaskActionClockVersion:1,nativeTaskConsequenceVersion:1,nativeTaskSettlementVersion:1}},
+  {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+  const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  assert.deepEqual(source.worldBoundary,current);
+  const {client,host}=replacement,profile=nativeWorkerRouteRecoveryProfile(25);
+  function group(bindings){
+   const buffer=client.device.createBuffer({size:48,usage:72});
+   client.device.queue.writeBuffer(buffer,0,new Float32Array(12));
+   bindings.forEach((value,i)=>client.registerClockBinding(buffer,{...value,byteOffset:i*4}));
+   return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+  }
+  const proofs=source.members.map(({execution,resources},i)=>{
+   const proof=execution.binding,checked=profile.copyResources(resources)[profile.bindingField];
+   assert(profile.sameAttestation(checked,proof));
+   assert.equal(proof.task.reference.taskId,previous[i].taskId);
+   assert.equal(proof.held.bodyId,previous[i].bodyId);
+   assert.equal(proof.held.pose.x,snapshot.workers[i].x);
+   assert.equal(proof.held.pose.z,snapshot.workers[i].z);
+   assert.deepEqual(proof.proof.reference.worldBoundary,before.worldBoundary);
+   return proof;
+  });
+  const wrong=structuredClone(source.members[1].resources);
+  wrong[profile.bindingField].cancellation=proofs[0].cancellation;
+  assert.throws(()=>profile.copyResources(wrong),/Invalid Stop25 gate removal recovery source/);
+  const mismatched={version:2,members:proofs.map(proof=>({kind:25,proof:structuredClone(proof)}))};
+  mismatched.members[1].proof.proof.projection.gateEffects.rows[2]=.75;
+  assert.throws(()=>copyNativeRecoveryGroup(mismatched,current),/same gate removal/);
+  const groups=proofs.map(({reference:{epoch,selector:nativeStopped}})=>group([
+   {semantic:'relative',epoch,nativeStopped},...['age',...Object.keys(NATIVE_STOP_POSE_FIELDS)]
+    .map(stopField=>({semantic:'stop-value',epoch,nativeStopped,stopField}))]));
+  const [{epoch,nativeStopped,stopField}]=gateBindings,motor=group([{semantic:'stop-value',epoch,nativeStopped,stopField}]);
+  const gates=afterGo?[]:[motor],at=snapshot.elapsed;
+  const frame=(values,boundary=current)=>replacement.frame(0,{nativeWorldBoundary:boundary,
+   clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},values);
+  for(const body of groups)await assert.rejects(frame([body,...gates]),/Replacement requires its bound worker clock/);
+  await assert.rejects(frame(afterGo?[...groups,motor]:groups),/Replacement requires its bound worker clock/);
+  if(afterGo)await assert.rejects(frame(groups,before.worldBoundary));
+  const drawing=frame([...groups,...gates]);drawing.catch(()=>{});
+  await flush();await host.idle();
+  await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
+  host.present();await drawing;
+  const receipt=await f.authority.checkHeldDraw(30,hold,route),pick=captureNativeRoutePickFrame(host.inspect());
+  assert.deepEqual(receipt.members.map(row=>row.bodyReference.bodyId),[1,2]);
+  assert.equal(receipt.removedGateId,afterGo?1000000:undefined);
+  assert.equal(host.inspect().nativeRouteFrame.bindings.filter(row=>row.nativeStopped?.gateId).length,Number(!afterGo));
+  for(const [i,{reference:ref,held}] of proofs.entries()){
+   const read=pick.getStoppedBody(ref.selector,ref.epoch);
+   assert.deepEqual([read.x,read.z,read.yaw],[held.pose.x,held.pose.z,held.pose.yaw].map(Math.fround));
+   assert.equal((receipt.members[i].stoppedGates??[]).length,Number(!afterGo));
+  }
+  assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/restored its resources/);
+  await f.attachRecoveredResources(replacement);attached=true;
+  assert(f.authority.resumeNativeIntentProduction(hold));
+  assert.deepEqual(f.snapshot().workers.map(worker=>worker.nativeRouteAdmission),['pending-resources','pending-resources']);
+  for(let i=0;i<150&&starts().length<4;i++){f.advance(.025);await f.present();}
+  assert.deepEqual(starts().slice(2).map(row=>[row.resources.actorId,row.resources.bodyId,row.resources.taskId]),
+   previous.map(row=>[row.actorId,row.bodyId,row.taskId]));
+  const final=f.snapshot();
+  assert.equal(final.structures.some(row=>row.id===gate.id),!afterGo);
+  assert.deepEqual(final.ledger.entries[command.id],afterGo?{n:'10',d:'1'}:undefined);
+  assert.deepEqual(f.faults,[]);assert.deepEqual(host.inspect().errors,[]);
+  t.diagnostic(JSON.stringify({afterGo,at,source:before.worldBoundary.ticket,current:current.ticket,
+   bodies:receipt.members.map(row=>row.bodyReference.bodyId),motors:Number(!afterGo)}));
+ }finally{
+  try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
+ }
 });
 
 async function recoverAfterRetainedGateRemoval(world,{kind,acquired,removal,boundary,at,age}){

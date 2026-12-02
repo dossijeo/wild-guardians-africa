@@ -1178,7 +1178,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       pendingNightApproach&&(!replayed||nativeRecoveryCovers(gateMotion.previousWorldBoundary,replayed))||
       (stationary||woundedHome||nightHome||pendingFlight||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
       (!replayed||nativeRecoveryCovers(boundary,replayed));
-    const recoveredStops=[];
+    const recoveredStops=[],recoveredStopMotors=new Set();
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&
       stream.status().sequence===sequence&&state.elapsed===at&&refugeCurrent()&&refugeGateStateCurrent()&&ruinCurrent()&&motorsCurrent()&&encounterCurrent()&&unacquiredFlightCurrent()&&pendingWorkersCurrent()&&guardianCurrent()&&waveCurrent()&&
       (!pendingNightApproach||pendingNightCurrent())&&
@@ -1244,14 +1244,14 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
           if(stopped.carry)recoveredStops.push(await crates.prepareRecoveredDrop(stopped.carry.reference.crateId,ownerSignal));
           const gates=template?.gates.length?
             settlements.recoveredStoppedGateOwners(template,stopped,{
-              getStoppedProjection:(selector,epoch)=>nativePickFrame.getStoppedGate(selector,epoch)
+              getStoppedProjection:(selector,epoch)=>nativePickFrame.getStoppedGate(selector,epoch),motors:recoveredStopMotors
             }):null;
           if(gates){
             await waitNativePublication(sequence,ownerSignal??new AbortController().signal,gates.current);
             recoveredStops.push(gates.current);
           }
           await workers.prepareRecoveredStoppedWorker({...input,terrain:terrainSupport},{signal:ownerSignal,isCurrent:current,
-            ...(gates?{prepareGateParticipants:gates.prepare}:{}),
+            ...(gates?{prepareGateParticipants:gates.prepare,gateCount:gates.gateCount}:{}),
             getProjection:(selector,epoch)=>nativePickFrame.getStoppedBody(selector,epoch)});
         }else if(profile.kind===20){
           const support=terrainSupport.prepareNativeInitialIdleBody(ref);

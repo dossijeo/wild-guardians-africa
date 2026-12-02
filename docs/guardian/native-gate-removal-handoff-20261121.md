@@ -253,10 +253,16 @@ reembolso de 10 y readmiten ambas tareas con sus cuerpos originales y sin
 el portón. Si se cancela la retirada después de Stop25, se descarta el paquete
 preparado y se readmiten ambas tareas con el portón y sin reembolso. El
 control de WASM comprueba que cancelar la propuesta de Stop25 conserva los
-cuerpos y la topología. La pérdida de Draw con READY
-retenido aún rechaza por falta de un recibo de recuperación para las dos
-tareas. Después de GO también rechaza al intentar abrir ese corte. La
-recuperación conjunta y el recorrido en hardware siguen abiertos.
+cuerpos y la topología.
+
+La prueba con Game, WASM y Draw determinista cubre dos pérdidas a los
+10,05 s. Con READY retenido, el primer envío del sustituto acredita los
+cuerpos 1 y 2 y un motor compartido. Tras GO y antes del primer envío del
+mundo nuevo, acredita las dos poses en el mundo que ya retiró el portón.
+Los dos casos conservan el picking de ambos actores y readmiten sus tareas
+con los mismos cuerpos. El recibo rechaza omitir un cuerpo, cambiar su
+identidad, omitir el motor antes de GO o recuperar el motor después de GO.
+Queda por reproducir este Stop25 compartido con pérdida real en NVIDIA.
 [Control de WASM](../../tests/native-gate-removal-native.test.js) ·
 [Control integrado](../../tests/native-terminal-worker-task-recovery.test.js).
 

@@ -1031,8 +1031,10 @@ una sola caja y Draw drenó en las dos pasadas.
 
 Dos Task14 adquiridas que comparten un portón en apertura se detienen en un
 solo Stop25. Game confirma un reembolso y el control determinista de Draw
-presenta ambos cuerpos y acredita la readmisión de ambas asignaciones. Quedan
-la pérdida de Draw para esa pareja y su validación física.
+presenta ambos cuerpos y acredita la readmisión de ambas asignaciones. Con
+pérdida de Draw, el sustituto acredita los dos cuerpos y el motor compartido
+antes de GO, y las dos poses sin el portón después de GO. Falta reproducir
+esos dos cortes con pérdida real en NVIDIA.
 [Control y alcance](native-gate-removal-handoff-20261121.md#dos-task14-sobre-el-mismo-motor).
 
 La pérdida de Draw durante Task14 y Carry16 con dos portones conserva el cuerpo, la asignación y ambos motores en el control con Game, WASM y cola determinista. En NVIDIA, el sustituto de Task14 presentó los dos relojes a 10,50 s, seleccionó al mismo trabajador y presentó Delivery17 antes de drenar. [Pruebas de reemplazo](native-terminal-resource-recovery-20261120.md#task14-y-carry16-con-dos-portones) · [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
