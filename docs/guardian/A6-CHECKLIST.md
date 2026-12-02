@@ -2613,9 +2613,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   demuestra que no son necesarios: publicar los recibos de readmisión sin
   enviar `advance` deja adquirir y dibujar ambos programas a edad cero en
   el corte de disco. Después, los impactos, la retirada y `RaidEnded`
-  coinciden exactamente con la partida continua. Queda llevar esa secuencia
-  al arranque de Hosted y verificarla con Draw físico, sin adelantar ningún
-  permiso ni tocar el guardado.
+  coinciden exactamente con la partida continua. El [recibo NVIDIA](performance/native-desert-restored-mixed-zero-step-nvidia-20261202.json)
+  reproduce la readmisión sin `advance` con el reloj de Hosted controlado
+  por QA: Home18 y Route26 dibujan a edad cero en el envío 66, al corte de
+  273,15 s. Draw drena en la misma época sin consumir tiempo lógico. Falta
+  integrar esa secuencia en el arranque ordinario y repetir la partida completa
+  sin el reloj de QA, sin adelantar ningún permiso ni tocar el guardado.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
