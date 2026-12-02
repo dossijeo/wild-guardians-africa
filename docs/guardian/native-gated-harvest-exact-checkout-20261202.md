@@ -77,7 +77,8 @@ de recogida/entrega no son iguales entre pases: no es una prueba de paridad
 temporal ni de cadencia. Se conservaron los avisos 404 observados.
 
 Para reproducir la pérdida silenciosa, añadir `silent` a los tres argumentos
-del arnés. El servidor QA usa un puerto local asignado por el sistema.
+del arnés. El servidor QA usa el puerto local que Vite anuncia y permite
+seleccionar otro si el predeterminado está ocupado.
 `A6-04.e-R3`, `A6-04.e-R4` y `A6-04.f-R4` siguen abiertos.
 
 ### Control sin sello: el guardado se conserva, Draw se adelanta al corte recuperable
@@ -211,3 +212,10 @@ repetir el control sin fallo y trazar solicitud, READY, admisión y envío del
 primer ataque para distinguir variabilidad de preparación de un efecto de la
 recarga. Pasaron siete casos del comparador. No califica cadencia ni cierra
 `A6-04.e-R3`, `A6-04.e-R4` o `A6-04.f-R4`.
+
+Con `QA_GATE_RAID=1`, el arnés registra `strike-stage` al despachar, solicitar
+recursos, recibir READY y devolver el resultado de admisión. Conserva tiempo
+de simulación, tiempo absoluto, secuencia y frontera disponible en cada etapa;
+`raid-draw` identifica la primera presentación. Estas observaciones no alteran
+el orden de admisión. `QA_CHECK_OVERLAYS=1` comprueba los módulos generados sin
+abrir el navegador.

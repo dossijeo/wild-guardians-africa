@@ -35,6 +35,22 @@ function inject(code,anchor,replacement){
 const app='src/app/main.js',worker='src/simulation/simulation-authority-worker.js',host='src/simulation/worker-runtime-host.js',windowRuntime='src/simulation/worker-hosted-runtime.js',draw='src/rendering/remote-webgpu-host.js',resources='src/simulation/native-resource-preparation-client.js',reveal='src/app/worker-loading-reveal.js';
 const actorId=actor?Number(actor.id.split('-').at(-1)):null;
 const broadcast=`const stagedAudit=new BroadcastChannel(${ch}); const auditSend=(kind,value)=>stagedAudit.postMessage({kind,...value});\n`;
+const production='src/simulation/native-intent-production.js';
+function traceStrike(source){
+ const emit=`const strikeTrace=(stage,details={})=>{
+  if(request.kind==='animal-crop-strike')auditSend('strike-stage',{stage,actorId:request.actorId,
+   requestSequence:request.requestSequence,sequence:publicationSequence(),elapsed:state.elapsed,
+   at:performance.timeOrigin+performance.now(),...details});
+ };`;
+ source=inject(source,'const wakeKey=request.kind===',`${emit}strikeTrace('dispatch');const wakeKey=request.kind===`);
+ source=inject(source,'let preparing=resources[prepare](proposal,',`strikeTrace('prepare',{boundary:proposal.worldBoundary});let preparing=resources[prepare](proposal,`);
+ source=inject(source,'if(confirmCropMotion)preparing=preparing.then(handle=>{',`if(request.kind==='animal-crop-strike')preparing=preparing.then(handle=>{
+  strikeTrace('ready',{boundary:handle.preparedWorldBoundary});return handle;
+ });
+ if(confirmCropMotion)preparing=preparing.then(handle=>{`);
+ return inject(source,"lastAnimalMotion=result.status==='committed'?",`strikeTrace('admission-result',{status:result.status,boundary:result.nativeAnimalCropStrikeBinding?.reference?.worldBoundary});
+ lastAnimalMotion=result.status==='committed'?`);
+}
 let drawSource=readFileSync(draw,'utf8').replaceAll('\r\n','\n');
 if(mode==='mutation'||gateMode){
  drawSource=inject(drawSource,'Promise.resolve(device.queue.onSubmittedWorkDone()).then(()=>{\n             if(stopped||failed||nativeMutationHold?.holdId!==message.holdId)return;',`Promise.resolve(device.queue.onSubmittedWorkDone()).then(async()=>{
@@ -60,6 +76,7 @@ if(mode==='mutation'||gateMode){
   postMessage(staged?{kind:`);
 }
 const overlays=new Map([
+ ...(throughRaid?[[production,broadcast+traceStrike(readFileSync(production,'utf8'))]]:[]),
  ...(gateLoss?[['src/simulation/simulation-authority.js',broadcast+inject(
    readFileSync('src/simulation/simulation-authority.js','utf8'),"throw Error('Closing gate submission changed the frozen clock');",
    `throw Error('Closing gate submission changed the frozen clock');
@@ -130,6 +147,13 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
   }
  } metrics.nativeFrames++;`),'reply(message,{disposed:true});',`reply(message,{disposed:true});auditSend('draw-drained',{harvestEpochs:[...seenAuditEpochs],gateEpochs:[...seenGateEpochs],maxElapsed:maxAuditElapsed,maxSequence:maxAuditSequence,maxHarvestAge:maxAuditHarvestAge});`)]
 ]);
+if(process.env.QA_CHECK_OVERLAYS==='1'){
+ for(const [path,source] of overlays){
+  execFileSync(process.execPath,['--check','--input-type=module'],{input:source});
+  console.log(`Checked ${path}`);
+ }
+ process.exit(0);
+}
 process.env.VITE_PRESENTATION_BACKEND='webgpu-worker';
 process.env.VITE_WEBGPU_REMOTE_DRAW='true';
 process.env.VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE='true';
@@ -139,7 +163,8 @@ const overlay=()=>({name:'staged-harvest-audit',enforce:'pre',transform(_code,id
  for(const [suffix,code] of overlays)if(path.endsWith('/'+suffix))return code;
 }});
 const server=await createServer({cacheDir:'.cache/staged-harvest-vite',
- server:{host:'127.0.0.1',port:0,strictPort:true,hmr:false},
+ // Vite treats port 0 as its default; permit its normal occupied-port retry.
+ server:{host:'127.0.0.1',strictPort:false,hmr:false},
  optimizeDeps:{noDiscovery:true,include:['three','three/webgpu','three/tsl','three/src/math/Matrix4.js','three/src/math/Vector3.js',
   'three/src/constants.js','three/src/math/Frustum.js','three/src/nodes/core/NodeUtils.js','three/src/math/Quaternion.js','three/addons/libs/ktx-parse.module.js']},
  plugins:[overlay()],worker:{plugins:()=>[overlay()]}});
