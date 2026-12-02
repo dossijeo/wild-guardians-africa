@@ -23,5 +23,6 @@ en un commit, o falla/interrumpe, no consume turnos en bucle: espera un nuevo
 turno exitoso. El estado `completed` impide nuevos mensajes cuando el objetivo
 está marcado explícitamente como completado.
 
-`seed` permite sembrar el primer mensaje detrás de un turno en curso. Si se usa
-manualmente, debe hacerse antes de instalar la tarea o con ella desactivada.
+`seed` permite sembrar un mensaje detrás de un turno en curso o rearmar una
+pausa por falta de progreso. No duplica mensajes pendientes ni anula `stop`.
+Si se usa manualmente, debe hacerse antes de instalar la tarea o con ella desactivada.

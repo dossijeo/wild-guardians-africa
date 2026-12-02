@@ -32,7 +32,7 @@ export async function tick({inspect,save,enqueue,stopped,state,seed=false,makeId
     state={blockedAt:current.outcome!=='succeeded'||current.head===pending.head?current.idle:null};
     save(state);
   }
-  if(current.outcome!=='succeeded'||!current.idle||state.blockedAt===current.idle)return 'needs-progress';
+  if(current.outcome!=='succeeded'||!current.idle||!seed&&state.blockedAt===current.idle)return 'needs-progress';
   if(stopped())return 'stopped';
   const pending={id:makeId(),idle:current.idle,head:current.head,accepted:false};
   save({...state,pending}); // Persist before sending, including across a crash.

@@ -34,3 +34,12 @@ test('explicit stop, completion, queued user input and wrong branch never send',
  f.current.objective='Estado: **completado**.';assert.equal(await f.run(),'completed');
  f.current.branch='main';assert.equal(await f.run(),'wrong-branch');assert.deepEqual(f.queued,[]);
 });
+
+test('explicit seed rearms a no-progress pause without allowing duplicate successors',async()=>{
+ const f=fixture();await f.run();f.current.idle++;
+ assert.equal(await f.run(),'needs-progress');
+ f.current.active=true;
+ assert.equal(await f.run({seed:true}),'queued');
+ assert.equal(await f.run({seed:true}),'waiting');
+ assert.deepEqual(f.queued,['msg_1','msg_2']);
+});
