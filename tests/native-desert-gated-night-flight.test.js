@@ -807,6 +807,41 @@ for(const settled of [false,true])test(`Draw loss after the submitted night clos
  }finally{await world.close();replacement?.client.dispose();await replacement?.host.dispose();}
 });
 
+test('holding Route26 READY retimes its acquired corridor without changing its duration',{timeout:90000},async()=>{
+ const checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
+ checkpoint.time=321.5;
+ checkpoint.nightPlan.at=346.25;
+ const step={kind:'advance',seconds:.05,steps:1,nightFastForward:false};
+ async function approach(extraSteps){
+  let ready,release;
+  const world=await open(serialize(checkpoint),{onReady(record){
+   if(record.kind==='animal-crop-route'&&record.resources.reference.purpose==='center'&&!ready){
+    ready=record;return new Promise(resolve=>{release=resolve;});
+   }
+  }});
+  try{
+   for(let i=0;i<1500&&!ready;i++)await advanceDrawing(world,step);
+   assert(ready,'the center route must reach the controlled READY');
+   const prepared=ready.resources.reference;
+   for(let i=0;i<extraSteps;i++){
+    const result=await advanceDrawing(world,step);
+    assert.equal(ready.committed,false);
+    assert(!result.events.some(event=>event.type==='AnimalLogicalHit'));
+   }
+   release();
+   await untilProduction(world,()=>ready.committed);
+   assert.deepEqual(world.faults,[]);
+   const acquired=ready.acquiredReference;
+   return {prepared:prepared.worldBoundary.effectiveTime,preparedEnd:prepared.endTime,
+    acquired:acquired.worldBoundary.effectiveTime,acquiredEnd:acquired.endTime,
+    actor:acquired.actorId,body:acquired.bodyId,target:acquired.targetId};
+  }finally{release?.();await world.close();}
+ }
+ const control=await approach(0),held=await approach(20);
+ for(const key of ['prepared','preparedEnd','actor','body','target'])assert.equal(held[key],control[key],key);
+ for(const key of ['acquired','acquiredEnd'])assert.ok(Math.abs(held[key]-control[key]-1)<1e-8,JSON.stringify({control,held}));
+});
+
 test('holding the first Strike27 READY can move its acquired clock without a reload',{timeout:90000},async()=>{
  const checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
  checkpoint.time=321.5;

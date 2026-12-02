@@ -2494,6 +2494,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Continuar adelanta 0,55 s tanto el inicio adquirido de Route26 como la
   llegada y el despacho de Strike27. En ambos casos, el despacho sigue a la
   primera lectura `arrived` por 10 ms. Queda aislar la espera de Route26.
+  En el control WASM sin recarga, retener el READY de Route26 durante
+  20 pasos de 50 ms desplaza su inicio y fin adquiridos 1 s, sin cambiar
+  la propuesta, el cuerpo ni el destino. Esto no atribuye el desfase en GPU.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
