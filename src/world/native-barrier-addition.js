@@ -36,27 +36,30 @@ function copyPreparedGate(value){
   rootMatrix:Object.freeze([...value.rootMatrix]),leafMatrix:Object.freeze([...value.leafMatrix]),proxies:Object.freeze(proxies)
  });
 }
-const retainedDeliveryKeys=['actorId','assignmentSequence','slot','generation','bodyId'];
-export function nativeGateRemovalMatchesCarry(owner,proof){
+const retainedRouteKeys=['actorId','assignmentSequence','slot','generation','bodyId'];
+export function nativeGateRemovalMatchesRoute(owner,proof){
  const reference=proof?.reference,handle=reference?.expectedRouteHandle;
  return !!handle&&reference.actorId===owner.actorId&&reference.bodyId===owner.bodyId&&
   proof.assignmentSequence===owner.assignmentSequence&&handle.slot===owner.slot&&handle.generation===owner.generation;
 }
-function copyRetainedDeliveries(value){
- if(!Array.isArray(value)||!value.length||value.length>32768)throw TypeError('Invalid native retained Carry list');
+function copyRetainedGateRoutes(value,{actors,bodies,slots}){
+ if(!Array.isArray(value)||!value.length||value.length>32768)throw TypeError('Invalid native retained worker list');
  let previous=0;
- const bodies=new Set(),slots=new Set();
  return Object.freeze(Array.from(value,item=>{
-  if(!only(item,retainedDeliveryKeys)||retainedDeliveryKeys.some(key=>!Number.isSafeInteger(item[key])||item[key]<(key==='slot'?0:1))||
-     item.actorId<=previous||item.slot>0xffffffff||item.generation>0xffffffff||bodies.has(item.bodyId)||slots.has(item.slot))throw TypeError('Invalid native retained Carry identity');
-  previous=item.actorId;bodies.add(item.bodyId);slots.add(item.slot);
-  return Object.freeze(Object.fromEntries(retainedDeliveryKeys.map(key=>[key,item[key]])));
+  if(!only(item,retainedRouteKeys)||retainedRouteKeys.some(key=>!Number.isSafeInteger(item[key])||item[key]<(key==='slot'?0:1))||
+     item.actorId<=previous||item.slot>0xffffffff||item.generation>0xffffffff||actors.has(item.actorId)||
+     bodies.has(item.bodyId)||slots.has(item.slot))throw TypeError('Invalid native retained worker identity');
+  previous=item.actorId;actors.add(item.actorId);bodies.add(item.bodyId);slots.add(item.slot);
+  return Object.freeze(Object.fromEntries(retainedRouteKeys.map(key=>[key,item[key]])));
  }));
 }
 function copyPreparedRemoval(value){
  const id=typeof value?.entityId==='string'&&/^structure-([1-9][0-9]*)$/.exec(value.entityId);
- if(!only(value,['entityId','mechanismId','nativeIds','retainedDeliveries'])||!id||!Number.isSafeInteger(Number(id[1]))||!Number.isSafeInteger(value.mechanismId)||value.mechanismId<1||!Array.isArray(value.nativeIds)||value.nativeIds.length!==3||value.nativeIds.some(id=>!Number.isSafeInteger(id)||id<1||id>2147483647)||new Set(value.nativeIds).size!==3)throw TypeError('Invalid native gate removal identity');
- return Object.freeze({entityId:value.entityId,mechanismId:value.mechanismId,nativeIds:Object.freeze([...value.nativeIds]),...(Object.hasOwn(value,'retainedDeliveries')?{retainedDeliveries:copyRetainedDeliveries(value.retainedDeliveries)}:{})});
+ if(!only(value,['entityId','mechanismId','nativeIds','retainedDeliveries','retainedStrolls'])||!id||!Number.isSafeInteger(Number(id[1]))||!Number.isSafeInteger(value.mechanismId)||value.mechanismId<1||!Array.isArray(value.nativeIds)||value.nativeIds.length!==3||value.nativeIds.some(id=>!Number.isSafeInteger(id)||id<1||id>2147483647)||new Set(value.nativeIds).size!==3)throw TypeError('Invalid native gate removal identity');
+ const claimed={actors:new Set(),bodies:new Set(),slots:new Set()};
+ const routes={};
+ for(const field of ['retainedDeliveries','retainedStrolls'])if(Object.hasOwn(value,field))routes[field]=copyRetainedGateRoutes(value[field],claimed);
+ return Object.freeze({entityId:value.entityId,mechanismId:value.mechanismId,nativeIds:Object.freeze([...value.nativeIds]),...routes});
 }
 export const nativeBarrierAdditionGates=reference=>reference.gates??(reference.gate?[reference.gate]:[]);
 export const nativeBarrierAdditionOwners=reference=>reference.removal?[reference.removal]:[

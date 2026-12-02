@@ -3191,7 +3191,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
 
   const inspectNativeGateRemovalStops=entityId=>{
     const id=numericId(entityId);if(!id||entityId!==`structure-${id}`)throw TypeError('Invalid gate removal owner');
-    if(wasm.spatial_world_gate_removal_version?.()!==2)throw Error('Rebuild native gate removal');
+    if(wasm.spatial_world_gate_removal_version?.()!==3)throw Error('Rebuild native gate removal');
     syncBoundaryTime();flushNativeIntentControl();const count=wasm.nav_gate_removal_inspect_stops(id);
     if(!Number.isSafeInteger(count)||count>32768)throw Error('Invalid removal stop count');
     if(count<0)return {status:count===-4?'busy':count===-2?'stale':'invalid',actors:[]};
@@ -3208,7 +3208,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const shapes=additions===undefined&&hasGates||removal?[]:copyNativeBarrierAdditions(additions);
     const count=removal?3:shapes.length+3*gatePlacements.length;
     const removalId=removal&&numericId(removal.entityId);
-    if(removal&&(!removalId||removal.entityId!==`structure-${removalId}`||wasm.spatial_world_gate_removal_version?.()!==2))throw Error('Native gate removal unavailable');
+    if(removal&&(!removalId||removal.entityId!==`structure-${removalId}`||wasm.spatial_world_gate_removal_version?.()!==3))throw Error('Native gate removal unavailable');
     if(gatePlacements.length+shapes.length>256||new Set([...gatePlacements,...shapes].map(p=>p?.entityId)).size!==gatePlacements.length+shapes.length||gatePlacements.some(p=>{
       const id=p&&numericId(p.entityId);
       return !id||p.entityId!==`structure-${id}`||![1,2,3].includes(p.modelId)||![p.x,p.z,p.yaw,p.sx,p.sz].every(Number.isFinite)||p.sx<=0||p.sz<=0;
@@ -3241,14 +3241,20 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(removal){
         const pointer=wasm.spatial_world_gate_removal_ids_ptr(row[0],row[1]);if(!pointer||wasm.nav_gate_mechanism_pose(removalId)!==1)throw Error('Native removal lost its owner');
         const ids=Array.from(new Int32Array(wasm.memory.buffer,pointer,3)),pose=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_gate_mechanism_pose_ptr(),40));
-        const retainedCount=wasm.nav_gate_removal_retained_deliveries(row[0],row[1]);
-        if(!Number.isSafeInteger(retainedCount)||retainedCount<0||retainedCount>32768)throw Error('Invalid retained Carry census');
-        const retainedRows=retainedCount?new Float64Array(wasm.memory.buffer,wasm.nav_gate_removal_retained_deliveries_ptr(),retainedCount*5):[];
-        const retainedDeliveries=Array.from({length:retainedCount},(_,index)=>{
-          const [actorId,assignmentSequence,slot,generation,bodyId]=retainedRows.slice(index*5,index*5+5);
-          return {actorId,assignmentSequence,slot,generation,bodyId};
-        });
-        shape={removal:{entityId:removal.entityId,mechanismId:pose[2],nativeIds:ids,...(retainedCount?{retainedDeliveries}:{})}};
+        const copyOwners=(count,read)=>{
+          const length=count(row[0],row[1]);
+          if(!Number.isSafeInteger(length)||length<0||length>32768)throw Error('Invalid retained gate route census');
+          if(!length)return null;
+          const rows=new Float64Array(wasm.memory.buffer,read(),length*5);
+          return Array.from({length},(_,index)=>{
+            const offset=index*5;
+            return {actorId:rows[offset],assignmentSequence:rows[offset+1],slot:rows[offset+2],generation:rows[offset+3],bodyId:rows[offset+4]};
+          });
+        };
+        const retainedDeliveries=copyOwners(wasm.nav_gate_removal_retained_deliveries,wasm.nav_gate_removal_retained_deliveries_ptr);
+        const retainedStrolls=copyOwners(wasm.nav_gate_removal_retained_strolls,wasm.nav_gate_removal_retained_strolls_ptr);
+        shape={removal:{entityId:removal.entityId,mechanismId:pose[2],nativeIds:ids,
+          ...(retainedDeliveries?{retainedDeliveries}:{}),...(retainedStrolls?{retainedStrolls}:{})}};
       }
       return copyNativeBarrierAdditionProposal({kind:'native-barrier-addition-proposal',version:1,worldBoundary:boundary,
         nativeBarrierAddition:{kind:'native-barrier-addition-reference',version:removal?3:gates?4:gate?2:1,worldBoundary:boundary,sourceControlSequence:row[2],...shape},

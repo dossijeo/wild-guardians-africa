@@ -82,9 +82,34 @@ mismo Carry con edad 1,30 s y solo el motor `1000000`. El preparador omitió la
 hoja retirada también durante las publicaciones anteriores a la confirmación
 de la ausencia. Settlement17 presentó la entrega del cuerpo 1 a los 31,10 s
 y Draw drenó. El mayor intervalo entre las muestras inspeccionadas fue de
-78,60 ms. Siguen abiertos la pérdida de Draw durante la retirada, la retirada
-con Idle22 adquirido y los criterios generales de puertas y cadencia.
+78,60 ms. Siguen abiertos la pérdida de Draw durante la retirada y los
+criterios generales de puertas y cadencia.
 [Recibo y alcance](performance/native-gate-retained-carry-removal-20261202.json).
+
+## Retirada durante Idle22
+
+La misma transacción puede retirar la hoja reservada por el paseo adquirido.
+El recibo distingue los paseos de las entregas. WASM mantiene cuerpo,
+asignación, fases y calendario, y retira del corredor solo la dependencia del
+portón retirado. Surface y Draw comprueban esa asignación en el paquete. El
+control cubre READY revalidado, cancelación y reintento, y rechazo del paquete
+sin reloj Idle22. La recarga desde un guardado posterior a la retirada
+recupera la pose y las fases con solo el motor que queda instalado.
+
+En NVIDIA Turing, el ancla del paseo estaba al otro lado de ambos portones.
+La hoja que se iba a retirar seguía visible durante la espera de READY. El
+primer envío de la retirada fue el dibujo 187, a 33,25 s. Presentó el cuerpo 1
+en el mismo paseo Idle22 y conservó el motor `1000000`. El dibujo 283 presentó
+al sucesor Idle21 del mismo cuerpo a los 43,55 s. La única entrega previa y el
+reembolso se mantuvieron en 14 y 10 monedas. Draw drenó. El mayor intervalo
+entre las muestras inspeccionadas fue de 39,20 ms.
+
+La pérdida de Draw después de la retirada sigue abierta. El ensayo
+determinista identifica el cuerpo vigente con el motor superviviente. El
+corte común de Game y Draw está en el ticket 15 y el origen del paseo sigue
+en el 13. La recuperación de paseo en solitario exige la misma frontera y
+su perfil admite cero motores. La autoridad retiene la reanudación ante
+ambas condiciones. [Recibo y alcance](performance/native-gate-retained-idle22-removal-20261202.json).
 
 ## Implementaciones consultadas
 

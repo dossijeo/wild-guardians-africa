@@ -17,7 +17,7 @@ const kinds={prepareNativeAnimalCropRouteResources:['animal-crop-route'],prepare
 
 // Actual authority and both production ports, existing remote draw Host and
 // retained packets; the GPU queue is deterministic, not hardware/visual QA.
-export async function nativeProductionAuthority(state,{chunkKeys=Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`),nativeWorkerLifecycle=false,qualifyFarmFlee=false,qualifyAnimalCrop=false,qualifyRaidEncounter=false,recoverEncounterLoss=false,qualifyShieldExpiry=false,qualifyRunningShield=false,emptyBeastPhysics=false,nativeBootstrap=null,navigationView=null,raidWaitBindings=null,onPrepare=()=>{},onReady=()=>{},onCommit=null,attach=true,transportSession=null,onNativeIntentControlError=()=>{},compactPausedAcks=false,compactViewAcks=false,observeWorldMotion=false,captureHistoricalEvents=false,retainTerrainHistory=false,drawAllFarmActors=false,drawCropCohort=false,drawFarmGate=false,drawNow=()=>Number.MAX_SAFE_INTEGER,prepareNativeTerrainResources=null,onTerrainChunk=null,getTerrainManifest=()=>({epoch:'deterministic-host-test',chunks:[]})}={}){
+export async function nativeProductionAuthority(state,{chunkKeys=Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`),nativeWorkerLifecycle=false,qualifyFarmFlee=false,qualifyAnimalCrop=false,qualifyRaidEncounter=false,recoverEncounterLoss=false,qualifyShieldExpiry=false,qualifyRunningShield=false,emptyBeastPhysics=false,nativeBootstrap=null,navigationView=null,raidWaitBindings=null,onPrepare=()=>{},onReady=()=>{},onCommit=null,attach=true,transportSession=null,onNativeIntentControlError=()=>{},compactPausedAcks=false,compactViewAcks=false,observeWorldMotion=false,captureHistoricalEvents=false,retainTerrainHistory=false,drawAllFarmActors=false,drawCropCohort=false,drawFarmGate=false,drawStrollGate=false,drawNow=()=>Number.MAX_SAFE_INTEGER,prepareNativeTerrainResources=null,onTerrainChunk=null,getTerrainManifest=()=>({epoch:'deterministic-host-test',chunks:[]})}={}){
  const controlSession=transportSession??'production-control',resourceSession=transportSession??'production-resources';
  const faults=[],authority=createSimulationAuthority(module,serialize(state),chunkKeys,{nativeWorkerLifecycle,qualifyFarmFlee,qualifyAnimalCrop,qualifyRaidEncounter,recoverEncounterLoss,qualifyShieldExpiry,qualifyRunningShield,nativeBootstrap,navigationView,raidWaitBindings,getTerrainManifest,prepareNativeTerrainResources,onTerrainChunk,compactPausedAcks,compactViewAcks,observeWorldMotion,captureHistoricalEvents,retainTerrainHistory,onNativeIntentControlError:e=>{faults.push(String(e));onNativeIntentControlError(e);}});
  const [sourcePort,drawPort]=pair();
@@ -174,7 +174,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   });
   const peer=latestPeer?.cropGraphics===graphics&&
    (latestPeer.kind!=='animal-crop-strike'||latestPeer.acquiredReference.endTime>resources.worldBoundary.effectiveTime)?latestPeer:null;
-  if((kind==='home-route'||kind==='task-start'||kind==='task-consequence'||drawFarmGate&&kind==='farm-arrival')&&resources.gates.length)record.gateGroups=resources.gates.map(gate=>{
+  if((kind==='home-route'||kind==='task-start'||kind==='task-consequence'||drawFarmGate&&kind==='farm-arrival'||drawStrollGate&&kind==='idle-stroll')&&resources.gates.length)record.gateGroups=resources.gates.map(gate=>{
    const buffer=graphics.client.device.createBuffer({size:16,usage:72});
    graphics.client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
    graphics.client.registerClockBinding(buffer,{byteOffset:0,semantic:'relative',epoch:resources.startTime,
@@ -202,15 +202,15 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   }else if(farmGroup){
    const groups=new Map(farmGroups);groups.set(reference.actorId,farmGroup);
    packet=await prepareExistingGroup(graphics,[...groups.values()],{clock,nativeWorldBoundary:resources.worldBoundary,nativeFarmArrivalTemplate:reference},options.signal);
-  }else if((kind==='farm-arrival'||kind==='task-start'||kind==='task-consequence')&&record.gateGroups?.length){
+  }else if((kind==='farm-arrival'||kind==='task-start'||kind==='task-consequence'||kind==='idle-stroll')&&record.gateGroups?.length){
+   const templateKey={'task-start':'nativeTaskStartTemplate','task-consequence':'nativeTaskConsequenceTemplate','farm-arrival':'nativeFarmArrivalTemplate','idle-stroll':'nativeIdleStrollTemplate'}[kind];
    packet=await prepareExistingGroup(graphics,[graphics.group,...record.gateGroups],
-    {clock,nativeWorldBoundary:resources.worldBoundary,
-     [kind==='task-start'?'nativeTaskStartTemplate':kind==='task-consequence'?'nativeTaskConsequenceTemplate':'nativeFarmArrivalTemplate']:reference},options.signal);
-   }else if(barrier&&reference.removal?.retainedDeliveries){
-    const carry=records.findLast(item=>item.kind==='task-consequence'&&item.committed);
-    const retained=carry.gateGroups.filter((_,index)=>carry.resources.gates[index].gateId!==Number(reference.removal.entityId.slice(10)));
-    packet=await prepareExistingGroup(graphics,[...(record.retainCarry?.omitClock?[]:[graphics.group]),...retained],
-     {clock,nativeWorldBoundary:resources.worldBoundary,...metadata},options.signal);
+    {clock,nativeWorldBoundary:resources.worldBoundary,[templateKey]:reference},options.signal);
+   }else if(barrier&&(reference.removal?.retainedDeliveries||reference.removal?.retainedStrolls)){
+    const source=records.findLast(item=>item.kind===(reference.removal.retainedStrolls?'idle-stroll':'task-consequence')&&item.committed);
+    const retained=source.gateGroups.filter((_,index)=>source.resources.gates[index].gateId!==Number(reference.removal.entityId.slice(10)));
+    packet=await prepareExistingGroup(graphics,[...(record.retainCarry?.omitClock||record.omitStrollClock?[]:[graphics.group]),...retained],
+      {clock,nativeWorldBoundary:resources.worldBoundary,...metadata},options.signal);
    }else if(kind==='task-settlement'&&reference.sourceCarry.gateIds.length){
    const carry=records.findLast(item=>item.kind==='task-consequence'&&item.committed);
    packet=await prepareExistingGroup(graphics,[graphics.group,...(carry?.gateGroups?.filter((_,index)=>reference.sourceCarry.gateIds.includes(carry.resources.gates[index].gateId))??[])],

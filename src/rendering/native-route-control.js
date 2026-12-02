@@ -1,4 +1,4 @@
-import {nativeGateRemovalMatchesCarry} from '../world/native-barrier-addition.js';
+import {nativeGateRemovalMatchesRoute} from '../world/native-barrier-addition.js';
 import {copyNativeShieldCropStop,sameNativeShieldCropStop} from '../world/native-shield-world.js';
 import {copyPendingAnimalCrop,copyPendingAnimalCropCohort,copyLiveAnimalWaveBirth,animalCropMatchesRequest,copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,sameRestoredAnimalStrike} from '../world/native-animal-crop-resource.js';
 import {sameGuardianPendingRequest} from '../world/native-guardian-fall-recovery.js';
@@ -1853,27 +1853,35 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         },
         get routeRecord(){return current()?actor.current:null;},get executionEpoch(){return current()?actor.current.startTime:null;},get executionEnd(){return current()?actor.homeProof.reference.endTime:null;}});
     },
-    retainCarryAcrossGateRemoval(gateId,deliveries,packetRoutes,{committing=false}={}){
-      const current=new Map();
-      for(const actor of actors.values()){
-        const proof=actor.consequenceProof;
-        if(proof?.gateIds.includes(gateId)&&consequenceCurrent(proof.reference,actor))current.set(proof.reference.actorId,{actor,proof});
+    retainRoutesAcrossGateRemoval(gateId,removal,bindings,{committing=false}={}){
+      const families=[
+        {name:'Carry',owners:removal.retainedDeliveries??[],field:'consequenceProof',issued:'issuedConsequence',binding:'nativeConsequence',
+          current:consequenceCurrent,covers:nativeTaskConsequenceAttestationCovers,copy:copyNativeTaskConsequenceAttestation},
+        {name:'Idle22',owners:removal.retainedStrolls??[],field:'strollProof',issued:'issuedStroll',binding:'nativeStroll',
+          current:strollRecordCurrent,covers:nativeIdleStrollAttestationCovers,copy:copyNativeIdleStrollAttestation},
+      ];
+      const staged=[];
+      for(const family of families){
+        const current=new Map(),drawn=new Set();
+        for(const actor of actors.values()){
+          const proof=actor[family.field];
+          if(actor.current&&proof?.gateIds.includes(gateId)&&family.current(proof.reference,actor))current.set(proof.reference.actorId,{actor,proof});
+        }
+        if(current.size!==family.owners.length)throw Error(`Native gate removal differs from its retained ${family.name} owners`);
+        for(const binding of bindings){
+          const draw=binding[family.binding],proof=draw&&current.get(draw.actorId)?.proof;
+          if(proof&&family.covers(proof,draw))drawn.add(draw.actorId);
+        }
+        for(const owner of family.owners){
+          const {actor,proof}=current.get(owner.actorId)??{};
+          if(!nativeGateRemovalMatchesRoute(owner,proof)||!drawn.has(owner.actorId))throw Error(`Native gate removal lacks its exact ${family.name} clock`);
+          staged.push({actor,field:family.field,issued:family.issued,
+            proof:family.copy({...proof,gateIds:proof.gateIds.filter(id=>id!==gateId)})});
+        }
       }
-      if(current.size!==deliveries.length)throw Error('Native gate removal differs from its retained Carry owners');
-      const drawn=new Set();
-      for(const draw of packetRoutes){
-        const proof=current.get(draw.actorId)?.proof;
-        if(proof&&nativeTaskConsequenceAttestationCovers(proof,draw))drawn.add(draw.actorId);
-      }
-      const staged=deliveries.map(owner=>{
-        const {actor,proof}=current.get(owner.actorId)??{};
-        if(!nativeGateRemovalMatchesCarry(owner,proof)||!drawn.has(owner.actorId))
-          throw Error('Native gate removal lacks its exact Carry clock');
-        return {actor,proof:copyNativeTaskConsequenceAttestation({...proof,gateIds:proof.gateIds.filter(id=>id!==gateId)})};
-      });
-      if(committing)for(const {actor,proof} of staged){
-        actor.consequenceProof=proof;
-        actor.current.issuedConsequence=proof;
+      if(committing)for(const {actor,field,issued,proof} of staged){
+        actor[field]=proof;
+        actor.current[issued]=proof;
       }
     },
     installConsequences(boundary,values=[],{bootstrap=false}={}){

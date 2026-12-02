@@ -274,10 +274,14 @@ function gatedHarvest({gatesOnReturnOnly=false,withIdlePeer=false}={}){
  return {state,worker,crop,chunkKeys};
 }
 
-test('ordinary removal can retry after Idle22 releases the gate',{timeout:45000},async t=>{
+for(const ordering of ['retimed READY','cancel then retry','missing clock'])test(`retained Idle22 gate removal ${ordering}`,{timeout:45000},async t=>{
  const {state,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:true});
- const gateId='structure-1000001';
- const world=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawFarmGate:true});
+ const removedId=1000001,otherId=1000000,gateId=`structure-${removedId}`;
+ let removalRecord,strollProof;
+ const world=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawFarmGate:true,drawStrollGate:true,
+  onPrepare(record){if(record.kind==='barrier-addition'){removalRecord=record;record.omitStrollClock=ordering==='missing clock';}},
+  onCommit(_record,data){strollProof??=data.nativeIdleStrollBinding;}
+ });
  try{
   await untilProduction(world,()=>world.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
   assert.equal(world.command({kind:'harvest',id:'carry-remove-gate-harvest',targetId:crop.id}).value,true);
@@ -301,22 +305,7 @@ test('ordinary removal can retry after Idle22 releases the gate',{timeout:45000}
    promise.then(()=>{done=true;},()=>{done=true;});
    return untilProduction(world,()=>done,{publish:false}).then(()=>promise);
   };
-  const command={kind:'removeWall',id:'carry-remove-moving-gate',targetId:gateId};
-  async function checkRefusal(before){
-   await settled(world.authority.prepareNativeStructureCommand(command));
-   const denied=await world.structureCommand(command);
-   assert.equal(denied.value,false);
-   assert.equal(denied.rejection,'Un trabajador todavía tiene reservado el paso por esa puerta');
-   await world.authority.finishNativeStructureCommand(command);
-   const held=JSON.parse(denied.snapshot);
-   assert.deepEqual(held.structures,before.structures);
-   assert.deepEqual(held.ledger,before.ledger);
-   assert.deepEqual(held.workers,before.workers);
-   assert.deepEqual(held.crates,before.crates);
-   assert.equal(world.records.some(r=>['barrier-addition','farm-arrival-stop','task-route-stop','idle-stroll-stop'].includes(r.kind)),false);
-   assert.notEqual(world.authority.nativeIntentProductionStatus().phase,'suspended');
-   assert(!denied.events.some(event=>event.type==='WallRemoved'||event.type==='CrateDropped'));
-  }
+  const command={kind:'removeWall',id:'stroll-remove-reserved-gate',targetId:gateId};
 
   let delivered;
   for(let i=0;i<400&&!delivered;i++){
@@ -329,21 +318,42 @@ test('ordinary removal can retry after Idle22 releases the gate',{timeout:45000}
   assert.equal(world.records.filter(r=>r.kind==='task-consequence'&&r.committed).length,1);
   assert.deepEqual(Object.keys(delivered.ledger.entries).filter(key=>!Object.hasOwn(cut.ledger.entries,key)),[`deliver:${crateId}`]);
   await untilProduction(world,()=>world.records.some(r=>r.kind==='idle-stroll'&&r.committed));
-  const stroll=world.snapshot();
+  await world.present();
+  let stroll=world.snapshot();
   assert.equal(stroll.workers[0].nativeRouteAdmission,'native-idle-stroll');
-  await checkRefusal(stroll);
-  let clear;
-  for(let i=0;i<400&&!clear;i++){
-   const snapshot=world.advance(.05);
-   await world.present();
-   if(snapshot.workers[0].nativeRouteAdmission==='native-idle')clear=snapshot;
+  assert.deepEqual([...strollProof.gateIds].sort(),[otherId,removedId]);
+  const frame=()=>world.host.inspect().nativeRouteFrame;
+  const clock=()=>frame().bindings.find(row=>row.nativeStroll);
+  const before=clock();assert(before);
+  const retainedBefore=()=>{
+   const held=world.snapshot();
+   for(const name of ['structures','workers','crates','ledger'])assert.deepEqual(held[name],stroll[name]);
+  };
+  if(ordering==='missing clock'){
+   await assert.rejects(settled(world.authority.prepareNativeStructureCommand(command)),/Native gate removal lacks its exact Idle22 clock/);
+   retainedBefore();assert.equal(removalRecord.committed,false);
+   return;
   }
-  assert(clear,'The idle successor must release its crossing before the retry');
   await settled(world.authority.prepareNativeStructureCommand(command));
+  retainedBefore();
+  if(ordering==='cancel then retry'){
+   const aborted=removalRecord;
+   await settled(world.authority.finishNativeStructureCommand(command));
+   assert.equal(aborted.aborted,true);
+   retainedBefore();
+   await settled(world.authority.prepareNativeStructureCommand(command));
+   assert.notEqual(removalRecord,aborted);
+  }else{
+   stroll=world.advance(.05);await world.present();assert(clock().relativeTime>before.relativeTime);
+  }
+  const retainedClock=clock();
   const removed=await settled(world.structureCommand(command));
   assert.equal(removed.value,true,removed.rejection);
   await settled(world.authority.finishNativeStructureCommand(command));
+  await world.present();
   const after=world.snapshot();
+  assert.deepEqual(after.workers,stroll.workers);
+  assert.deepEqual(after.crates,stroll.crates);
   assert.equal(after.structures.some(row=>row.id===gateId),false);
   assert.equal(after.structures.some(row=>row.id==='structure-1000000'),true);
   assert.equal(after.events.filter(event=>event.type==='WallRemoved'&&event.targetId===gateId).length,1);
@@ -352,10 +362,49 @@ test('ordinary removal can retry after Idle22 releases the gate',{timeout:45000}
   const removal=result.resources.nativeBarrierAddition.removal;
   assert.equal(removal.entityId,gateId);
   assert.equal(new Set(removal.nativeIds).size,3);
+  const {actorId,bodyId,expectedRouteHandle}=strollProof.reference;
+  assert.deepEqual(removal.retainedStrolls,[{actorId,bodyId,assignmentSequence:strollProof.assignmentSequence,slot:expectedRouteHandle.slot,generation:expectedRouteHandle.generation}]);
+  assert.equal(removal.retainedDeliveries,undefined);
+  const adopted=clock();
+  assert.deepEqual(adopted.nativeStroll,before.nativeStroll);
+  assert.equal(adopted.executionEpoch,before.executionEpoch);
+  assert.equal(adopted.relativeTime,retainedClock.relativeTime);
+  assert.deepEqual(frame().bindings.filter(row=>row.nativeGate).map(row=>row.nativeGate.gateId),[otherId]);
+  assert.equal(world.records.some(row=>row.kind==='idle-stroll-stop'),false);
+  if(ordering==='retimed READY'){
+   world.command({kind:'setNavigationView',view:{bounds:[-36,-24,36,42],eye:{x:-14,z:36},target:{x:-14,z:13}}});
+   const snapshot=world.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+   const saved=prepareWorkerCheckpoint(snapshot,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+   assert(saved.saved);
+   assert.equal(saved.state.structures.some(row=>row.id===gateId),false);
+   const restored=await nativeProductionAuthority(saved.state,{...savedNativeAuthorityOptions(serialize(saved.state)),drawStrollGate:true});
+   try{
+    await untilProduction(restored,()=>restored.records.some(row=>row.kind==='idle-stroll'&&row.committed));
+    const reacquired=restored.records.find(row=>row.kind==='idle-stroll'&&row.committed);
+    const pose=reacquired.resources.nativeIdleStroll.sourceRequest.pose;
+    for(const field of ['x','z','runPhase','walkPhase','carryPhase','runRemaining'])assert.equal(pose[field],after.workers[0][field]);
+    assert.deepEqual(reacquired.resources.gates.map(row=>row.gateId),[otherId]);
+    await restored.present();await reacquired.packet.presented;
+    const first=restored.host.inspect().nativeRouteFrame;
+    assert.equal(first.bindings.find(row=>row.nativeStroll).relativeTime,0);
+    assert.deepEqual(first.bindings.filter(row=>row.nativeGate).map(row=>row.nativeGate.gateId),[otherId]);
+    assert.deepEqual(restored.faults,[]);
+   }finally{await restored.close();}
+  }
+  let arrived;
+  for(let i=0;i<400&&!arrived;i++){
+   const snapshot=world.advance(.05);await world.present();
+   if(snapshot.workers[0].nativeRouteAdmission==='native-idle')arrived=snapshot;
+  }
+  assert(arrived,'The original Idle22 must finish after the removal');
+  assert(arrived.workers[0].walkPhase>after.workers[0].walkPhase);
+  const successor=world.records.find(row=>row.kind==='idle-cycle'&&row.resources.nativeIdleCycle.sourceBody.sourceSequence===strollProof.assignmentSequence);
+  assert(successor?.committed);await world.present();await successor.packet.presented;
+  assert.equal(world.host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeIdleCycle).nativeIdleCycle.bodyId,bodyId);
+  assert.deepEqual(arrived.ledger.entries,after.ledger.entries);
   assert.deepEqual(world.faults,[]);
-  t.diagnostic(JSON.stringify({opening:cut.structures.find(row=>row.id===gateId).gateOpen,carrier:cut.workers[0].id,
-   body:carry.bodyId,crateId,deliveryAt:delivered.elapsed,removalAt:after.elapsed,
-   refund:after.ledger.entries[command.id],removal}));
+  t.diagnostic(JSON.stringify({opening:stroll.structures.find(row=>row.id===gateId).gateOpen,
+   acquiredAt:adopted.executionEpoch,age:adopted.relativeTime,removalAt:after.elapsed,arrivalAt:arrived.elapsed,removal}));
  }finally{await world.close();}
 });
 
@@ -1453,12 +1502,12 @@ for(const variant of ['open','opening','turned','opening removal'])test(`a publi
     await wait(cold.authority.prepareNativeStructureCommand(command));
     const ref=cold.records.findLast(row=>row.kind==='barrier-addition').resources.nativeBarrierAddition;
     const owner=ref.removal.retainedDeliveries[0];
-    assert.throws(()=>carryGraphics.roster.prepareNativeGateRemovalCarry({...ref,removal:{...ref.removal,retainedDeliveries:[{...owner,generation:owner.generation+1}]}},{signal}),/matching Carry rig/);
-    const cancelled=carryGraphics.roster.prepareNativeGateRemovalCarry(ref,{signal});
+    assert.throws(()=>carryGraphics.roster.prepareNativeGateRemovalRoutes({...ref,removal:{...ref.removal,retainedDeliveries:[{...owner,generation:owner.generation+1}]}},{signal}),/matching Carry rig/);
+    const cancelled=carryGraphics.roster.prepareNativeGateRemovalRoutes(ref,{signal});
     const cancelledBatch=await coordinator.prepareBatch([],{signal,scene:carryGraphics.scene,dependents:cancelled});
     cancelledBatch.abort();assert.equal(cancelledBatch.valid(),false);
     let captured=false;
-    const parts=carryGraphics.roster.prepareNativeGateRemovalCarry(ref,{signal}),batch=await coordinator.prepareBatch([],{signal,scene:carryGraphics.scene,dependents:parts});
+    const parts=carryGraphics.roster.prepareNativeGateRemovalRoutes(ref,{signal}),batch=await coordinator.prepareBatch([],{signal,scene:carryGraphics.scene,dependents:parts});
     const root=carryGraphics.roster.get(worker.id).root,meshes=[];
     root.traverse(mesh=>{if(mesh.isMesh&&mesh.visible)meshes.push({mesh,material:mesh.material});});
     batch.capturePresentation(()=>{captured=true;assert.equal(root.visible,true);assert(meshes.every(row=>row.mesh.material===row.material));});

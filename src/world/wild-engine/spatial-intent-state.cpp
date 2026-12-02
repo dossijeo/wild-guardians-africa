@@ -592,11 +592,16 @@ struct PendingBarrierProposal {
     std::array<double,8> translation{};
   };
   std::optional<WorkerRouteStopDraft> workerRouteStop;
+  struct GateRemovalRoutes {
+    // Actor, assignment sequence, route slot, route generation, reserved body.
+    using Owner=std::array<uint64_t,5>;
+    std::vector<Owner> deliveries,strolls;
+    bool operator!=(const GateRemovalRoutes& rhs) const{return deliveries!=rhs.deliveries||strolls!=rhs.strolls;}
+  };
   struct BarrierAdditionDraft {
     uint64_t preparedTicket=0;double preparedAt=0;std::array<double,8> translation{};
     uint64_t gateId=0;std::map<uint64_t,NativeGate> gate;bool removal=false;
-    // Actor, assignment sequence, route slot, route generation, reserved body.
-    std::vector<std::array<uint64_t,5>> retainedCarry;
+    GateRemovalRoutes retainedRoutes;
   };
   std::optional<BarrierAdditionDraft> barrierAddition;
   bool retainsRoutes=false;
@@ -2268,26 +2273,28 @@ int spatialIntentCommitGateAddition(double session,double ticket,double sequence
 }
 // A removal is another kind2 batch on the existing world owner. The query
 // Collect every executable owner, including historical route dependencies.
-// An acquired delivery can keep its timetable while this obstacle is removed.
+// An acquired delivery or stroll can keep its timetable while this obstacle is removed.
 // Other owners must release the dependency through their own stop transaction.
 bool spatialIntentGateCandidateOwnsEnvelope(int);
-int gateRemovalActors(IntentState& s,uint64_t id,std::set<uint64_t>& actors,std::vector<std::array<uint64_t,5>>& retained){
+int gateRemovalActors(IntentState& s,uint64_t id,std::set<uint64_t>& actors,PendingBarrierProposal::GateRemovalRoutes& retained){
  const auto found=s.gates.find(id);if(found==s.gates.end())return -1;
  const auto& gate=found->second;
  if(!gate.mesh||!gate.mechanism||gate.status!=0||!gateStaticProofCurrent(s)||!spatialIntentGateCandidateOwnsEnvelope(gate.navigationBarriers[2]))return -2;
  const auto proxies=gateAdditionProxies(gate);if(proxies.size()!=18)return -2;
  for(int i=0;i<3;i++){const auto* p=proxies.data()+i*6;if(!spatialGateProxyBarrierMatches(gate.navigationBarriers[i],p[0],p[1],p[2],p[3],p[4],int(p[5])))return -2;}
- std::set<uint64_t> carry;
+ std::set<uint64_t> retainedActors;
  for(const auto& [actor,crossing]:gate.crossings){
   const auto found=s.activeIntents.find(actor);
   if(found!=s.activeIntents.end()){
    const auto& intent=found->second;
-   if(intent.slot==crossing.slot&&intent.generation==crossing.generation&&nativeDeliveryBodyCurrent(s,intent)){
+   const bool carry=nativeDeliveryBodyCurrent(s,intent),stroll=currentIdleStroll(double(actor))!=nullptr;
+   if(intent.slot==crossing.slot&&intent.generation==crossing.generation&&(carry||stroll)){
     const auto& route=s.routeSlots[intent.slot];
     if(route.reservationBody==crossing.body&&
        std::find(route.gateReservations.begin(),route.gateReservations.end(),id)!=route.gateReservations.end()){
-     carry.insert(actor);
-     retained.push_back({actor,intent.assignmentSequence,intent.slot,intent.generation,route.reservationBody});
+     retainedActors.insert(actor);
+     auto& owners=carry?retained.deliveries:retained.strolls;
+     owners.push_back({actor,intent.assignmentSequence,intent.slot,intent.generation,route.reservationBody});
      continue;
     }
    }
@@ -2295,7 +2302,7 @@ int gateRemovalActors(IntentState& s,uint64_t id,std::set<uint64_t>& actors,std:
   actors.insert(actor);
  }
  for(const auto& [actor,intent]:s.activeIntents){
-  if(carry.count(actor))continue;
+  if(retainedActors.count(actor))continue;
   if(intent.state!=PlanningState::RouteActive||intent.slot>=s.routeSlots.size())continue;
   const auto& route=s.routeSlots[intent.slot];
   if(std::find(route.gateReservations.begin(),route.gateReservations.end(),id)!=route.gateReservations.end())actors.insert(actor);
@@ -2305,26 +2312,30 @@ int gateRemovalActors(IntentState& s,uint64_t id,std::set<uint64_t>& actors,std:
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_gate_removal_inspect_stops(double id){
  auto& s=state();s.gateResult.clear();if(!integer(id))return -1;if(s.barrierProposal.pending||s.gateMotionProposal.pending)return -4;
  if(!s.causalClock||s.clockThrough!=s.effectiveTime||s.clockIntentSequence!=s.intentSequence||s.executionEnabled&&s.executionWorldStamp!=executionWorldStamp())return -2;
- std::set<uint64_t> actors;std::vector<std::array<uint64_t,5>> retained;const int valid=gateRemovalActors(s,uint64_t(id),actors,retained);if(valid!=1)return valid;
+ std::set<uint64_t> actors;PendingBarrierProposal::GateRemovalRoutes retained;const int valid=gateRemovalActors(s,uint64_t(id),actors,retained);if(valid!=1)return valid;
  std::vector<double> rows,gates;if(!projectWorldRouteStops(s,actors,rows,gates))return -2;
  for(size_t i=0;i<rows.size();i+=26)s.gateResult.push_back(rows[i]);return int(s.gateResult.size());
 }
 int spatialIntentStageGateRemoval(double id,std::array<int,3>& ids){
  auto& s=state();if(!integer(id))return -1;if(s.barrierProposal.pending||s.gateMotionProposal.pending)return -4;
- std::set<uint64_t> actors;std::vector<std::array<uint64_t,5>> retained;const int valid=gateRemovalActors(s,uint64_t(id),actors,retained);if(valid!=1)return valid;if(!actors.empty())return 0;
+ std::set<uint64_t> actors;PendingBarrierProposal::GateRemovalRoutes retained;const int valid=gateRemovalActors(s,uint64_t(id),actors,retained);if(valid!=1)return valid;if(!actors.empty())return 0;
  const auto& gate=s.gates.at(uint64_t(id));ids=gate.navigationBarriers;
  SpatialWorldProposalInput input;input.kind=2;input.mode=3;input.integers.assign(ids.begin(),ids.end());
  const int result=spatialIntentStageWorld(input,nullptr,0,true);if(result!=1)return result;
- auto& draft=*s.barrierProposal.barrierAddition;draft.gateId=gate.id;draft.removal=true;draft.gate.emplace(gate.id,gate);draft.retainedCarry=std::move(retained);return 1;
+ auto& draft=*s.barrierProposal.barrierAddition;draft.gateId=gate.id;draft.removal=true;draft.gate.emplace(gate.id,gate);draft.retainedRoutes=std::move(retained);return 1;
 }
-extern "C" EMSCRIPTEN_KEEPALIVE int nav_gate_removal_retained_deliveries(double session,double ticket){
+static int gateRemovalRetainedRoutes(double session,double ticket,bool stroll){
  auto& s=state();const auto& p=s.barrierProposal;s.gateResult.clear();
  if(!integer(session)||!integer(ticket)||!p.pending||p.kind!=2||!p.barrierAddition||!p.barrierAddition->removal||
     session!=double(p.session)||ticket!=double(p.ticket))return -1;
- for(const auto& row:p.barrierAddition->retainedCarry)for(uint64_t value:row)s.gateResult.push_back(double(value));
- return int(p.barrierAddition->retainedCarry.size());
+ const auto& owners=stroll?p.barrierAddition->retainedRoutes.strolls:p.barrierAddition->retainedRoutes.deliveries;
+ for(const auto& row:owners)for(uint64_t value:row)s.gateResult.push_back(double(value));
+ return int(owners.size());
 }
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_gate_removal_retained_deliveries(double session,double ticket){return gateRemovalRetainedRoutes(session,ticket,false);}
 extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_gate_removal_retained_deliveries_ptr(){return state().gateResult.data();}
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_gate_removal_retained_strolls(double session,double ticket){return gateRemovalRetainedRoutes(session,ticket,true);}
+extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_gate_removal_retained_strolls_ptr(){return state().gateResult.data();}
 int spatialIntentRevalidateGateRemoval(double session,double ticket){
  auto& s=state();auto& p=s.barrierProposal;
  if(!integer(session)||!integer(ticket)||!p.pending||p.kind!=2||!p.barrierAddition||!p.barrierAddition->removal||session!=double(p.session)||ticket!=double(p.ticket))return -1;
@@ -2332,22 +2343,22 @@ int spatialIntentRevalidateGateRemoval(double session,double ticket){
  const auto origin=*p.barrierAddition;clearWorldMutationProposal(p);std::array<int,3> ids{};
  const int result=spatialIntentStageGateRemoval(double(origin.gateId),ids);if(result!=1)return result;
  auto& next=*p.barrierAddition;
- if(next.gate.at(origin.gateId).mechanism!=origin.gate.at(origin.gateId).mechanism||ids!=origin.gate.at(origin.gateId).navigationBarriers||next.retainedCarry!=origin.retainedCarry){clearWorldMutationProposal(p);return -2;}
+ if(next.gate.at(origin.gateId).mechanism!=origin.gate.at(origin.gateId).mechanism||ids!=origin.gate.at(origin.gateId).navigationBarriers||next.retainedRoutes!=origin.retainedRoutes){clearWorldMutationProposal(p);return -2;}
  next.preparedTicket=origin.preparedTicket;next.preparedAt=origin.preparedAt;
  next.translation={1,double(origin.preparedTicket),double(p.ticket),origin.preparedAt,p.at,1,3,0};return 1;
 }
 int spatialIntentCommitGateRemoval(double session,double ticket,double sequence,double time,double clockSequence,double preparedTicket,SpatialWorldProposalInput& input,std::array<double,5>& receipt,int(*apply)(const SpatialWorldProposalInput&)){
  auto& s=state();auto& p=s.barrierProposal;
  if(!p.pending||p.kind!=2||!p.barrierAddition||!p.barrierAddition->removal||!apply)return -1;
- const auto& d=*p.barrierAddition;const auto found=s.gates.find(d.gateId);std::set<uint64_t> actors;std::vector<std::array<uint64_t,5>> retained;
- if(found==s.gates.end()||gateRemovalActors(s,d.gateId,actors,retained)!=1||!actors.empty()||retained!=d.retainedCarry||found->second.mechanism!=d.gate.at(d.gateId).mechanism||found->second.navigationBarriers!=d.gate.at(d.gateId).navigationBarriers)return -2;
+ const auto& d=*p.barrierAddition;const auto found=s.gates.find(d.gateId);std::set<uint64_t> actors;PendingBarrierProposal::GateRemovalRoutes retained;
+ if(found==s.gates.end()||gateRemovalActors(s,d.gateId,actors,retained)!=1||!actors.empty()||retained!=d.retainedRoutes||found->second.mechanism!=d.gate.at(d.gateId).mechanism||found->second.navigationBarriers!=d.gate.at(d.gateId).navigationBarriers)return -2;
  const auto id=d.gateId;
  const int taken=spatialIntentTakeBarrierAddition(session,ticket,sequence,time,clockSequence,preparedTicket,input,receipt,true);if(taken!=1)return taken;
  // The batch validates the entire triplet before changing its index. Extract
  // only inside this synchronous commit so the ordinary proxy guard stays strict.
  auto node=s.gates.extract(id);
  if(apply(input)!=1){s.gates.insert(std::move(node));return -6;}
- for(const auto& row:retained){
+ for(const auto* owners:{&retained.deliveries,&retained.strolls})for(const auto& row:*owners){
   auto& route=s.routeSlots[row[2]];
   const auto dep=std::find(route.gateReservations.begin(),route.gateReservations.end(),id);
   route.gateReservations.erase(dep);

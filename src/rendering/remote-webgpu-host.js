@@ -1457,7 +1457,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
   function assertRetainedGateRemoval(removal,bindings,options){
     const gateId=Number(removal.entityId.slice('structure-'.length));
     if(bindings.some(binding=>gateClockId(binding)===gateId))throw Error('Native gate removal still includes its motor clock');
-    routeControl.retainCarryAcrossGateRemoval(gateId,removal.retainedDeliveries??[],bindings.flatMap(binding=>binding.nativeConsequence?[binding.nativeConsequence]:[]),options);
+    routeControl.retainRoutesAcrossGateRemoval(gateId,removal,bindings,options);
     if(options?.committing)removedGateClocks.add(gateId);
   }
   // Listing historical gate IDs never substitutes for the independent clocks
