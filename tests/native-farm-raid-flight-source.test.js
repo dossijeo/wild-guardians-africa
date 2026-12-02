@@ -854,7 +854,7 @@ for(const {label,holdKind,flightField,restore,negative,taskOwner,terminal} of [
   }finally{releaseOld();releaseHome();await world.close();}
 });
 
-test('the Desert Farm gate remains with Home while the animal takes a different corridor', async () => {
+for(const clockPolicy of [false,true])test('the Desert Farm gate remains with Home while the animal takes a different corridor'+(clockPolicy?' across pause and fast-forward requests':''), async () => {
   const {state,chunkKeys,start,center,gate,gateId}=gatedDesertRaid();
   const acquisitions=[];
   const manifest={epoch:'desert-gated',chunks:chunkKeys.map(key=>{
@@ -879,8 +879,10 @@ test('the Desert Farm gate remains with Home while the animal takes a different 
       if(proof)rig.commit(proof,data);
       acquisitions.push({kind:record.kind,data});
     }});
-  async function step(){
-    const result=world.command({kind:'advance',seconds:.05,nightFastForward:false,steps:2});
+  let clockSegments;
+  async function step({nightFastForward=false,steps=2,captureClockSegments=false}={}){
+    const result=world.command({kind:'advance',seconds:.05,nightFastForward,steps,captureClockSegments});
+    clockSegments=result.clockSegments;
     for(const key of result.residency.missing){const [cx,cz]=key.split(',').map(Number);world.command({kind:'addChunk',cx,cz});}
     const current=JSON.parse(result.snapshot);
     if(current.raid&&!rig)await ensureRig(current);
@@ -892,16 +894,59 @@ test('the Desert Farm gate remains with Home while the animal takes a different 
     world.command({kind:'setNavigationView',view:{bounds:[-48,-48,48,48],eye:{x:-10,z:-24},target:{x:-10,z:0}}});
     await untilProduction(world,()=>acquisitions.some(row=>row.kind==='farm-arrival'));
     assert.deepEqual(acquisitions[0].data.nativeFarmArrivalBinding.gateIds,[gateId]);
-    let current,atSpawn;
+    let current,atSpawn,policyChecked=false;
     for(let i=0;i<160;i++){
       current=await step();
       if(current.raid&&!atSpawn){
         atSpawn=current;
         await untilProduction(world,()=>{world.snapshot();return acquisitions.some(row=>row.kind==='farm-arrival-stop');});
       }
+      if(clockPolicy&&!policyChecked&&current.workers[0].nativeRouteAdmission==='native-home'){
+        const witnesses=()=>{
+          const draw=world.host.inspect(),frame=draw.nativeRouteFrame;
+          const home=frame?.bindings.find(row=>row.nativeHome&&row.semantic==='relative');
+          const animal=frame?.bindings.find(row=>row.nativeAnimalCrop?.purpose==='center'&&row.semantic==='relative');
+          const motor=frame?.bindings.find(row=>row.nativeGate?.gateId===gateId&&row.semantic==='relative');
+          return home&&animal&&motor?{home,animal,motor,frameElapsed:frame.clockElapsed,clock:draw.nativeCausalClock}:null;
+        };
+        const before=witnesses();
+        if(before){
+          const pose=s=>[s.elapsed,s.workers[0].x,s.workers[0].z,s.workers[0].walkPhase,
+            s.raid.animals[0].x,s.raid.animals[0].z,s.raid.animals[0].motionPhase,s.structures.find(row=>row.id===gate.id).gateOpen];
+          const refs=w=>[w.home.nativeHome,w.animal.nativeAnimalCrop,w.motor.nativeGate];
+          assert.equal(before.clock.committedThrough,current.elapsed);
+          const cut=pose(current);
+          world.command({kind:'pause',reason:'mixed-gate-clock'});
+          for(const nightFastForward of [false,true]){
+            current=await step({nightFastForward,steps:1});
+            assert.deepEqual(pose(current),cut);
+            const paused=witnesses();
+            assert(paused?.clock.paused);
+            assert.equal(paused.clock.committedThrough,cut[0]);
+            assert.deepEqual(refs(paused),refs(before));
+            assert.equal(paused.frameElapsed,before.frameElapsed);
+            for(const k of ['home','animal','motor'])assert.equal(paused[k].elapsed,before[k].elapsed);
+          }
+          world.command({kind:'resume',reason:'mixed-gate-clock'});
+          for(const nightFastForward of [true,false]){
+            const previous=current.elapsed;
+            current=await step({nightFastForward,steps:1,captureClockSegments:true});
+            assert(Math.abs(current.elapsed-previous-.05)<1e-9,'An active raid must remain at rate 1');
+            assert.deepEqual(clockSegments.segments.map(segment=>segment.rate),[1]);
+            const resumed=witnesses();
+            assert(resumed&&!resumed.clock.paused);
+            assert.equal(resumed.clock.committedThrough,current.elapsed);
+            assert.equal(resumed.frameElapsed,current.elapsed);
+            for(const k of ['home','animal'])assert(resumed[k].relativeTime>before[k].relativeTime);
+            assert.deepEqual(refs(resumed),refs(before));
+          }
+          policyChecked=true;
+        }
+      }
       if(atSpawn&&current.workers[0].status==='home')break;
     }
     assert(atSpawn);
+    assert.equal(policyChecked,clockPolicy,'Expected Home, the animal and the gate together in Draw');
     assert(Math.abs(atSpawn.workers[0].z-gate.z)<.65);
     assert.deepEqual(acquisitions.map(row=>row.kind),['farm-arrival','farm-arrival-stop','home-route','animal-crop-route','home-arrival']);
     const [farm, ,home,animal,absence]=acquisitions.map(row=>row.data);

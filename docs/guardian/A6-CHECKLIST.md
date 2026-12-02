@@ -2538,6 +2538,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   reprodujeron presión durante la retención. La guarda y la reserva se
   mantienen. Para e-R4 queda contrastar pausa y velocidad con trabajador,
   animal y portón en un recorrido mixto, con entradas reproducibles.
+  El [control mixto de Desierto](../../tests/native-farm-raid-flight-source.test.js)
+  ya congela los dos cuerpos y la hoja mientras Home18 y Route26 comparten
+  Draw. Al reanudar, la solicitud de avance rápido no acelera una incursión
+  activa: ambas marchas siguen a ×1 con las mismas asignaciones. El control
+  usa Game, WASM y Draw determinista y llega al regreso civil; falta GPU
+  física para esta política de reloj con los tres participantes.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
