@@ -2441,6 +2441,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Si el Worker muere con el avance reclamado y la escritura incompleta,
   sigue disponible la recuperación desde el guardado.
   [Resultado recuperado antes del aviso ordinario](performance/native-gated-harvest-staged-result-20261202.json).
+  [Contraste en checkout limpio `6e45d4ccb`](native-gated-harvest-exact-checkout-20261202.md):
+  NVIDIA confirma corte 16, reemplazo, entrega única y drenaje; otro pase
+  confirma el corte 15 en Hosted pero no inicia el reemplazo. Sigue abierto.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
