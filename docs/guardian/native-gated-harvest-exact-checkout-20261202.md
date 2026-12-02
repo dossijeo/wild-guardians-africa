@@ -594,5 +594,17 @@ intervalo de tickets incluye cola, compilación y comprobaciones: no atribuye
 todo ese tiempo al compilador. La pausa inyectada fue de 501 y 512 ms. En
 este par no apareció presión dentro del hold, aun con la pausa; el primer
 dibujo coincidió con el reloj adquirido y ambas épocas drenaron. El
-contraste sin pausa de Route26 sigue siendo necesario; no hay cierre ni
-medición de cadencia.
+contraste sin pausa de Route26 no es una medición de cadencia.
+
+El [par sin pausa artificial de Route26](performance/native-unattended-gate-route-unheld-fence-20261202.json)
+probó el mismo código de producción, fixture y pacing en `22e2bf54c`.
+El motor de la puerta mantuvo la pausa inyectada; el fence real de Route26
+tardó 12–13 ms en ambos modos. La retención fue de 1,82 s en control y 1,53 s
+tras Continuar. Los tickets ocuparon 1,59 y 1,32 s; el primer Draw volvió a
+coincidir con el reloj adquirido, y ambos drenaron. No apareció presión
+durante la retención en estas dos pasadas. Esto no descarta presión con
+otras cargas ni atribuye la observación anterior exclusivamente al arnés.
+No se justifica cambiar el ACK ni la reserva del diario. Para aceptación
+integrada queda validar pausa y velocidad durante el cruce mixto con ambos
+personajes y comparar entradas equivalentes; el coste de los tickets queda
+como trabajo de cadencia separado.

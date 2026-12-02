@@ -2532,11 +2532,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   el control. La espera total hasta READY aumentó en ambos modos.
   La [incursión completa con ese cambio](performance/native-unattended-gate-raid-prehold-rig-20261202.json)
   conserva las consecuencias y cinco etapas de Draw, con drenaje de la época
-  hasta después de la desaparición, pero no los tiempos exactos. Queda aislar
-  si la presión se reproduce sin la pausa de QA. El [desglose del paquete](performance/native-unattended-gate-route-packet-breakdown-20261202.json)
+  hasta después de la desaparición, pero no los tiempos exactos. El [desglose del paquete](performance/native-unattended-gate-route-packet-breakdown-20261202.json)
   sitúa unos 1,35–1,40 s en la admisión de tickets y 87–88 ms en la espera
-  del recibo de Draw. Ese par no reprodujo presión con la pausa; no cambia
-  ningún cierre.
+  del recibo de Draw. Ni ese par ni el [par sin pausa artificial de Route26](performance/native-unattended-gate-route-unheld-fence-20261202.json)
+  reprodujeron presión durante la retención. La guarda y la reserva se
+  mantienen. Para e-R4 queda contrastar pausa y velocidad con trabajador,
+  animal y portón en un recorrido mixto, con entradas reproducibles.
+  El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
