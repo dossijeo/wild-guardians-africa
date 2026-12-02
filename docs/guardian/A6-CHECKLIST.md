@@ -2616,9 +2616,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   coinciden exactamente con la partida continua. El [recibo NVIDIA](performance/native-desert-restored-mixed-zero-step-nvidia-20261202.json)
   reproduce la readmisión sin `advance` con el reloj de Hosted controlado
   por QA: Home18 y Route26 dibujan a edad cero en el envío 66, al corte de
-  273,15 s. Draw drena en la misma época sin consumir tiempo lógico. Falta
-  integrar esa secuencia en el arranque ordinario y repetir la partida completa
-  sin el reloj de QA, sin adelantar ningún permiso ni tocar el guardado.
+  273,15 s. Draw drena en la misma época sin consumir tiempo lógico.
+  El [arranque ordinario en NVIDIA](performance/native-desert-restored-mixed-ordinary-startup-20261202.json)
+  confirma ambos orígenes a edad cero en el envío 63, antes de que Hosted
+  ejecute su primer avance. La espera solo se aplica a la huida nocturna
+  adquirida de Desierto con portón abierto y asentado; reutiliza publicaciones
+  de estado y la inspección del envío de Draw, sin cambiar permisos ni guardados.
+  Como referencia, Godot `4.4-stable` separa `main_loop->initialize()` de
+  `Main::iteration()` en `platform/windows/os_windows.cpp`; aquí se conserva
+  la activación de reloj existente y se completa la readmisión antes de ella.
+  Falta validar el recorrido completo con el reloj ordinario y comparar la
+  partida continua con la recarga en GPU física.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
