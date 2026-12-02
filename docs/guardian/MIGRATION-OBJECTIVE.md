@@ -214,6 +214,8 @@ Con una sola Task14 reservada sobre dos portones, perder Draw durante el primer 
 
 Al solicitar la retirada del segundo portón antes de que abra, el reemplazo NVIDIA mantuvo las aperturas del 33,33 % y del 0 % entre fences. Los dos trabajadores conservaron el picking y la Task14 abrió el segundo portón después de reanudar, con una sola entrega de 14 monedas. La retirada se canceló sin abono y Draw drenó. [Recibo del portón cerrado](performance/native-task25-before-stop-two-gates-20261203.json).
 
+Con la retirada solicitada durante Farm23, NVIDIA verificó la pérdida de Draw antes de adquirir Stop24. El sustituto recuperó el mismo cuerpo, ruta y motor a 10,40 s, con el portón al 4,92 %. El picking y el cruce posterior por el portón original se completaron sin abono y hubo drenaje. Queda el corte con Stop24 adquirido y la retirada todavía pendiente. [Recibo de Farm23](performance/native-farm-before-stop-gate-recovery-20261203.json).
+
 Action15 conserva el riego en marcha al perder Draw. NVIDIA confirmó la edad del clip, el picking antes de reanudar, un solo riego y el regreso a Idle con el mismo cuerpo. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-action15).
 
 La pérdida de Draw durante Task14 conserva el corredor de riego adquirido. NVIDIA confirmó el mismo cuerpo y reloj en el sustituto, el picking y un solo riego tras reanudar desde el menú de Sabana 714. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-task14).

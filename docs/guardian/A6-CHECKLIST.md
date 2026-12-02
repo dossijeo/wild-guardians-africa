@@ -1059,6 +1059,12 @@ Con la retirada dirigida al segundo portón, todavía cerrado, conservó
 también el 0 % entre fences y abrió ese portón al continuar la misma Task14.
 [Recibos](performance/native-task25-before-stop-two-gates-20261203.json).
 
+Farm23 conserva su corredor y el motor de su portón cuando se pierde Draw
+antes del GO de Stop24 de la retirada. NVIDIA confirmó ambos relojes y el
+picking del cuerpo a 10,40 s, el cruce posterior y el drenaje. El corte con
+Stop24 adquirido y la retirada pendiente queda abierto.
+[Recibo](performance/native-farm-before-stop-gate-recovery-20261203.json).
+
 La pérdida de Draw durante Task14 y Carry16 con dos portones conserva el cuerpo, la asignación y ambos motores en el control con Game, WASM y cola determinista. En NVIDIA, el sustituto de Task14 presentó los dos relojes a 10,50 s, seleccionó al mismo trabajador y presentó Delivery17 antes de drenar. [Pruebas de reemplazo](native-terminal-resource-recovery-20261120.md#task14-y-carry16-con-dos-portones) · [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
 
 Cuando la hoja de un portón ocupa el punto de entrega habitual y WASM no encuentra su conector final, Carry16 puede adquirir un corredor completo al acceso de servicio del mismo centro. En Desierto con dos portones, NVIDIA completó la entrega tras recuperar Stop24 y cancelar el READY anterior de Task14. La recarga a mitad del Carry conservó la misma caja, pose y destino. Cada pasada confirmó un único abono de 14 monedas, Idle y drenaje. [Recibo de la entrega por el acceso de servicio](performance/native-gated-stop24-task14-terminal-recovery-20261127.json).

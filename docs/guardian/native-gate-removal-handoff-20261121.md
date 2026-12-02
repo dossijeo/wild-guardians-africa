@@ -34,6 +34,27 @@ Quedan la restauración de Repair en curso, las retiradas con otros consumidores
 
 Pasaron 722 pruebas en 51 archivos. Los binarios standalone y pthread conservan los imports y añaden seis exports de retirada. El build de producción con WebGPU Worker y dibujo remoto terminó en 48,46 s.
 
+### Pérdida de Draw antes de adquirir Stop24
+
+La retirada comparte el mismo traspaso de Recovery que Task14 cuando la
+reserva pertenece a una Farm23 vigente. Si Draw se pierde durante el primer
+READY de Stop24, la autoridad retiene la ruta y el programa de su portón.
+El sustituto debe acreditar los dos relojes antes de que pueda reanudarse
+la simulación. En CPU se ejercitaron los dos órdenes de retiro. Tras cancelar
+el Stop24, el mismo cuerpo cruzó sin otra adquisición Farm23 ni abono.
+
+Desde «Continuar», NVIDIA destruyó Draw durante el READY del ticket 3 a
+10,40 s. Los dos fences conservaron el ticket 2, el cuerpo 1 y la apertura
+del 4,92 %. El cuadro ordinario entre fences permitió seleccionar al
+trabajador. Tras reanudar, el cuerpo cruzó el portón original, que alcanzó
+el 100 %. Se pudo guardar y el sustituto drenó al volver al menú.
+[Recibo y límites](performance/native-farm-before-stop-gate-recovery-20261203.json).
+
+El control siguiente llega a Stop24 adquirido en el mundo 4 y pierde Draw
+con el READY 5 de retirada todavía pendiente. La retención del productor
+se obtiene, pero el selector de Recovery queda sin ruta para el cuerpo ya
+detenido. Ese corte sigue pendiente.
+
 ## Reserva de Carry16 y del paseo posterior
 
 Game y WASM reproducen una orden diurna de retirada cuando la hoja del segundo
