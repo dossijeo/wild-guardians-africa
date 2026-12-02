@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const script=fileURLToPath(new URL('../tools/guardian/compare-first-route.mjs',import.meta.url));
-function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxElapsed=20}={}){
+function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxElapsed=20,packetDelay=0,invalidPhase=false}={}){
  const preparedBoundary={version:1,authorityEpoch:mode,nativeSession:1,ticket:2,effectiveTime:start};
  const acquired=start+wait+.25,boundary={...preparedBoundary,ticket:3,effectiveTime:acquired};
  const row=(stage,elapsed,at,fields={})=>({stage,elapsed,at,actorId:'animal-28',requestSequence:2,...fields});
@@ -17,14 +17,20 @@ function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxEla
    draw:{ref:{kind:26,purpose:'center',actorId:28,bodyId:1,targetId,requestSequence:2,worldBoundary:preparedBoundary,endTime:start+40},executionEpoch:acquired,elapsed:acquired},
    stages:[row('dispatch',start,0),row('prepare',start,1,{boundary:preparedBoundary}),row('ready',start+wait,1000,{boundary:preparedBoundary}),
     row('admission-result',acquired,1500,{status:'committed',boundary,preparedBoundary})],
+   phases:[['route-surface','surface-entry',5],['route-surface','publication-ready',15],
+    ['route-surface','participants-ready',100],['route-surface','packet-ready',900+packetDelay],
+    ['route-fence','opportunity-request',1005],['route-fence','opportunity-ready',1105],['route-fence','quiescence-ack',1495]]
+    .map(([kind,stage,at])=>({kind,stage,at,boundary:invalidPhase&&stage==='packet-ready'?boundary:preparedBoundary})),
   }};
 }
 
 for(const [name,options,error] of [
- ['reports separate deltas across authority epochs and preparation times',{wait:1.5,start:9.75},null],
+ ['reports separate deltas across authority epochs and preparation times',{wait:1.5,start:9.75,packetDelay:30},null],
  ['rejects a different fixture',{fixtureSha256:'other'},/fixtureSha256/],
  ['rejects a different route source',{targetId:9},/source/],
  ['rejects a drain from before the witnessed frame',{maxElapsed:10},/drain does not cover/],
+ ['rejects a phase from another boundary',{invalidPhase:true},/phase: packet-ready/],
+ ['rejects reversed wall-clock marks',{packetDelay:-850},/Out-of-order Route26 phase/],
 ])test(`Route26 comparison ${name}`,t=>{
  const dir=mkdtempSync(join(tmpdir(),'wg-route-compare-'));
  t.after(()=>rmSync(dir,{recursive:true}));
@@ -34,11 +40,12 @@ for(const [name,options,error] of [
  const result=spawnSync(process.execPath,[script,control,resumed],{encoding:'utf8'});
  if(error){assert.equal(result.status,1);assert.match(result.stderr,error);return;}
  assert.equal(result.status,0,result.stderr);
- const {resumedMinusControl}=JSON.parse(result.stdout);
+ const {resumedMinusControl,phaseWallMsDelta}=JSON.parse(result.stdout);
  assert.equal(resumedMinusControl.prepareToReadySeconds,.5);
  assert.equal(resumedMinusControl.readyToAcquiredSeconds,0);
  assert.equal(resumedMinusControl.preparedStart,-.25);
  assert.equal(resumedMinusControl.preparedEnd,-.25);
  assert.equal(resumedMinusControl.preparedDuration,0);
  assert.equal(resumedMinusControl.acquired,.25);
+ assert.deepEqual(phaseWallMsDelta,{publication:0,participants:0,packet:30,readyHandoff:-30,opportunity:0,quiescence:0});
 });
