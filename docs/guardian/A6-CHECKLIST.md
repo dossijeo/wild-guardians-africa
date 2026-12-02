@@ -902,11 +902,12 @@ ejecutor protegido de producto. A6 incluye todas las intenciones y trabajadores.
 
 ## Vista de entrega y pendientes fijos
 
-**Situación de producto:** no se han activado los nuevos cruces nativos ni los
-personajes autónomos en GPU en la partida ordinaria. Las mallas originales de puerta
-y la reproducción GPU del trabajador original tienen pruebas de componente. La
-alimentación ordinaria y las transiciones de clips siguen pendientes. Desde la
-petición de cerrar e/f se han cerrado **0 de esos 2 subpuntos**. Sus componentes internos avanzaron, pero la entrega integrada no.
+**Situación de producto:** las compilaciones de calificación seleccionan el perfil
+WebGPU de Worker y su ciclo nativo. Hay recorridos ordinarios desde «Continuar» con
+trabajadores, portones y oleadas que terminan con el mismo productor y Draw.
+El perfil predeterminado sigue siendo `legacy`. La cobertura de intenciones,
+biomas y fallos y la aceptación de cadencia siguen incompletas. Desde la petición
+de cerrar e/f se han cerrado **0 de esos 2 subpuntos**.
 En el desglose fijo de entrega, **e-R1, e-R2, f-R1, f-R2 y f-R3 están cerrados; quedan 3 de 8**.
 
 **Niveles que no se suman:** A6 tiene 11 puntos principales, todos abiertos.
@@ -1049,6 +1050,12 @@ el portón abierto a 10,60 s y en apertura a 10,05 s. Ambos cortes conservan
 las asignaciones, permiten el picking, cancelan la retirada sin abono y
 drenan después de reanudar. El motor en apertura continúa su trayectoria.
 [Recibo](performance/native-task25-before-first-stop-recovery-20261203.json).
+
+Con una Task14 reservada sobre dos portones, NVIDIA verificó la misma
+pérdida anterior a Stop25 con el trabajador solo y con un compañero en
+Idle21. El sustituto presentó ambos motores, conservó la fase Idle21,
+acreditó el picking y drenó tras una entrega de 14 monedas en cada pasada.
+[Recibos](performance/native-task25-before-stop-two-gates-20261203.json).
 
 La pérdida de Draw durante Task14 y Carry16 con dos portones conserva el cuerpo, la asignación y ambos motores en el control con Game, WASM y cola determinista. En NVIDIA, el sustituto de Task14 presentó los dos relojes a 10,50 s, seleccionó al mismo trabajador y presentó Delivery17 antes de drenar. [Pruebas de reemplazo](native-terminal-resource-recovery-20261120.md#task14-y-carry16-con-dos-portones) · [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
 

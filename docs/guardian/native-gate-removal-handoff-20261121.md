@@ -338,6 +338,36 @@ de reanudar, el mismo motor llegó al 25 %. La cancelación tampoco abonó
 la retirada en este corte y el sustituto drenó.
 [Recibo y límites](performance/native-task25-before-first-stop-recovery-20261203.json).
 
+### Task14 con dos portones antes del primer Stop25
+
+La autoridad conserva el descriptor de recuperación ordinario y las
+asignaciones adquiridas antes de ofrecer Stop25. Si se pierde Draw, cede el
+hold ya existente a Recovery y cancela el READY. Contrasta de nuevo el
+corredor, los cuerpos y sus recibos al adjuntar el sustituto y en el fence
+que precede a la reanudación. Los dos motores siguen ligados a la misma
+Task14. Si hay un compañero en Idle21, su permiso y fase también forman
+parte de la prueba. El pedido de retirada cancelado conserva los dos
+portones y carece de efecto en el libro de cuentas.
+
+Los controles deterministas cierran ambos órdenes de retiro con el
+compañero y el orden de hold primero con el trabajador solo. Rechazan una
+descripción ajena o incompleta y un dibujo sin cualquiera de los motores.
+En los tres casos se entrega una sola caja por 14 monedas.
+
+NVIDIA reprodujo ambos recorridos desde «Continuar». El primer portón
+estaba abriendo y el segundo estaba cerrado. El sustituto acreditó el
+Task14 original y los dos motores en los dos fences, y el picking confirmó
+los cuerpos presentes. En la pasada con compañero, Idle21 conservó los
+1,10 s de reposo ya transcurridos y los 11,60 s restantes. El trabajador entregó una sola caja
+por 14 monedas en cada pasada y Draw drenó al volver al menú.
+[Recibos y límites](performance/native-task25-before-stop-two-gates-20261203.json).
+
+Detour encola la retirada con la referencia del obstáculo y vuelve a
+comprobar su generación al consumirla. Wild distingue igualmente la
+propuesta del cambio adquirido y comprueba la generación de la ruta viva.
+[DetourTileCache v1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp#L449-L461)
+· [Comprobación de la generación](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp#L508-L518).
+
 ## Implementaciones consultadas
 
 - Detour registra la solicitud de retirada y actualiza los tiles afectados antes de liberar la identidad del obstáculo. Wild prepara la ausencia con el dueño existente y aplica el cambio a los proxies originales. [DetourTileCache v1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp).
