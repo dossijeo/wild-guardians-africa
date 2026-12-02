@@ -317,3 +317,19 @@ centro. Se ejecuta en modo `gate` o `gate-resume`, en lugar de
 READY y resultado de admisión. Exige que el primer dibujo conserve la
 referencia preparada del recibo nativo y use el reloj adquirido. Luego
 drena Draw; no verifica el resto de la incursión.
+
+El [par de Route26 en NVIDIA](performance/native-unattended-gate-first-route-pair-20261202.json)
+pasó en serie sobre `2e4e3e02e`. Conservó actor, cuerpo, origen, destino y
+duración preparada. Tras Continuar, el despacho ocurrió 40 ms antes; de
+propuesta a READY transcurrieron 1,70 s frente a 1,85 s en el control, y de
+READY a adquisición, 0,05 s frente a 0,20 s. Así, la adquisición se
+adelantó 340 ms de simulación y el primer dibujo coincidió con ella en ambas
+pasadas. El comparador conserva las diferencias de reloj y exige el mismo
+fixture y fuente, así como un drenaje que cubra el dibujo.
+
+Los intervalos reales de preparación → READY fueron 4.185 y 4.631 ms;
+de READY a resultado solo difirieron en 16 ms reales pese a los 150 ms de
+diferencia simulada del tramo READY → adquisición. El siguiente contraste
+debe separar espera de publicación, preparación de recursos y oportunidad
+de mutación, y correlacionar sus marcas con los pasos ejecutados. Este par
+no prueba que la recarga cause el adelanto ni cambia los criterios de cierre.

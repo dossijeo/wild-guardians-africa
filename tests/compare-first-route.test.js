@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const script=fileURLToPath(new URL('../tools/guardian/compare-first-route.mjs',import.meta.url));
+function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxElapsed=20}={}){
+ const preparedBoundary={version:1,authorityEpoch:mode,nativeSession:1,ticket:2,effectiveTime:start};
+ const acquired=start+wait+.25,boundary={...preparedBoundary,ticket:3,effectiveTime:acquired};
+ const row=(stage,elapsed,at,fields={})=>({stage,elapsed,at,actorId:'animal-28',requestSequence:2,...fields});
+ const drained={gateEpochs:[mode],maxElapsed};
+ return {mode,ok:true,revision:'same',fixtureSha256,adapter:{vendor:'nvidia',architecture:'turing'},
+  gate:mode==='gate'?{drained}:{continue:{drained}},firstRoute:{
+   draw:{ref:{kind:26,purpose:'center',actorId:28,bodyId:1,targetId,requestSequence:2,worldBoundary:preparedBoundary,endTime:start+40},executionEpoch:acquired,elapsed:acquired},
+   stages:[row('dispatch',start,0),row('prepare',start,1,{boundary:preparedBoundary}),row('ready',start+wait,1000,{boundary:preparedBoundary}),
+    row('admission-result',acquired,1500,{status:'committed',boundary,preparedBoundary})],
+  }};
+}
+
+for(const [name,options,error] of [
+ ['reports separate deltas across authority epochs and preparation times',{wait:1.5,start:9.75},null],
+ ['rejects a different fixture',{fixtureSha256:'other'},/fixtureSha256/],
+ ['rejects a different route source',{targetId:9},/source/],
+ ['rejects a drain from before the witnessed frame',{maxElapsed:10},/drain does not cover/],
+])test(`Route26 comparison ${name}`,t=>{
+ const dir=mkdtempSync(join(tmpdir(),'wg-route-compare-'));
+ t.after(()=>rmSync(dir,{recursive:true}));
+ const control=join(dir,'control.json'),resumed=join(dir,'resumed.json');
+ writeFileSync(control,JSON.stringify(capture('gate')));
+ writeFileSync(resumed,JSON.stringify(capture('gate-resume',options)));
+ const result=spawnSync(process.execPath,[script,control,resumed],{encoding:'utf8'});
+ if(error){assert.equal(result.status,1);assert.match(result.stderr,error);return;}
+ assert.equal(result.status,0,result.stderr);
+ const {resumedMinusControl}=JSON.parse(result.stdout);
+ assert.equal(resumedMinusControl.prepareToReadySeconds,.5);
+ assert.equal(resumedMinusControl.readyToAcquiredSeconds,0);
+ assert.equal(resumedMinusControl.preparedStart,-.25);
+ assert.equal(resumedMinusControl.preparedEnd,-.25);
+ assert.equal(resumedMinusControl.preparedDuration,0);
+ assert.equal(resumedMinusControl.acquired,.25);
+});

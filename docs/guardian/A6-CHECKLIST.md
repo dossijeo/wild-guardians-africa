@@ -2497,6 +2497,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   En el control WASM sin recarga, retener el READY de Route26 durante
   20 pasos de 50 ms desplaza su inicio y fin adquiridos 1 s, sin cambiar
   la propuesta, el cuerpo ni el destino. Esto no atribuye el desfase en GPU.
+  El [par enfocado de Route26](performance/native-unattended-gate-first-route-pair-20261202.json)
+  reparte los 340 ms de adelanto tras Continuar: 40 ms en el despacho,
+  150 ms hasta READY y 150 ms de READY a adquisición, en tiempo simulado.
+  Ambos dibujos coinciden con su reloj adquirido y drenan. Falta aislar
+  las esperas de preparación y del acuse de Draw; no se califica cadencia.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
