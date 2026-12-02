@@ -2581,6 +2581,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   `QA_MIXED_FIRST_STRIKE=1` permite repetir el tramo desde el mismo guardado
   hasta el primer Strike27 y verificar el drenaje de ese envío. No sustituye
   el recorrido completo hasta la retirada.
+  Los [dos controles NVIDIA sin pausa](performance/native-desert-restored-mixed-raid-strike-controls-20261202.json)
+  mantienen las consecuencias y las etapas de Draw, pero la adquisición
+  difiere 200 ms lógicos: 50 ms ya en preparación y 150 ms hasta READY.
+  Ambos consumen 250 ms entre READY y adquisición. Los cortes de apertura
+  también difieren; la variación sin pausa no permite atribuirle los 100 ms
+  del par anterior. El siguiente contraste conserva el fence real y omite
+  la espera artificial del arnés para Strike27.
   Ninguno de estos pares compara partida continua con recarga.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
