@@ -31,7 +31,7 @@ import {copyNativeResumeReference} from '../world/native-resume-reference.js';
 import {copyNativeSuspendedBodyReference} from '../world/native-suspended-body-reference.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 export function createNativeIntentControlPublication({port,session,observe,
-  controlOwner=null,onError=()=>{},timeoutMs=10000,absoluteNow=()=>performance.timeOrigin+performance.now()}={}){
+  controlOwner=null,advanceDrawClock=null,onError=()=>{},timeoutMs=10000,absoluteNow=()=>performance.timeOrigin+performance.now()}={}){
   if(!port||typeof port.postMessage!=='function'||typeof observe!=='function'||
      typeof session!=='string'||!session||typeof onError!=='function'||
       !Number.isFinite(timeoutMs)||timeoutMs<=0||typeof absoluteNow!=='function')throw TypeError('Invalid native intent publication');
@@ -261,10 +261,12 @@ export function createNativeIntentControlPublication({port,session,observe,
         // Causal mode requires a fresh, clock-aware baseline handshake.
         if(!clock){fail(Error('Native causal clock requires a fresh clock-aware bootstrap'));return;}
         const permit=prepareClock(record);
-        port.postMessage({type:'IntentClock',...permit,session});
+        const send=()=>{if(!closed&&!retirement)port.postMessage({type:'IntentClock',...permit,session});};
+        if(advanceDrawClock)advanceDrawClock.clock(send);else send();
       },
       onChanges(changes){
         if(closed||retirement)return;
+        if(changes.length)advanceDrawClock?.release();
         for(const event of changes){
           if(event.authorityEpoch!==authorityEpoch||event.sequence!==sentSequence+1)
             throw Error('Native intent publication lost causal order');
@@ -278,6 +280,7 @@ export function createNativeIntentControlPublication({port,session,observe,
     // Receipt only: the caller still needs an authoritative pending mutation,
     // clock ordering and all live consumers before committing physical effects.
     if(closed||retirement||appliedSequence===null||mutationHold||mutationOpportunity)return Promise.reject(Error('Native GPU fence connection is not ready'));
+    advanceDrawClock?.release();
     if(gpuFences.size>=64)return Promise.reject(Error('Too many pending native GPU fences'));
     if(!Number.isSafeInteger(nextFence+1))return Promise.reject(Error('Native GPU fence identity exhausted'));
     const fenceId=++nextFence,sequence=sentSequence,effectiveTime=sentTime;
@@ -300,6 +303,7 @@ export function createNativeIntentControlPublication({port,session,observe,
     return requestMutationOpportunity(preparedWorldBoundary,signal);
   }
   function requestMutationOpportunity(preparedWorldBoundary,signal){
+    advanceDrawClock?.release();
     if(!Number.isSafeInteger(nextMutationOpportunity+1))return Promise.reject(Error('Native mutation opportunity identity exhausted'));
     const id=++nextMutationOpportunity;
     return new Promise((resolve,reject)=>{
@@ -316,6 +320,7 @@ export function createNativeIntentControlPublication({port,session,observe,
   }
   function quiesceGpuForMutation({preparedEncounterRetreatDraft=null,preparedShieldCropExpiry=null,preparedCenterRuin=null,preparedAnimalCropRouteTemplate=null,preparedAnimalCropStrikeTemplate=null,signal=null,preparedWorldBoundary=null,preparedBarrierAdditionTemplate=null,preparedResumeTemplate=null,preparedTaskStartTemplate=null,preparedTaskActionTemplate=null,preparedTaskConsequenceTemplate=null,preparedTaskSettlementTemplate=null,preparedInitialIdleBodyTemplate=null,preparedIdleCycleTemplate=null,preparedIdleStrollStopTemplate=null,preparedFarmArrivalStopTemplate=null,preparedTaskRouteStopTemplate=null,preparedIdleStrollTemplate=null,preparedHomeRouteTemplate=null,preparedFarmArrivalTemplate=null,preparedHomeArrivalTemplate=null}={}){
     if(signal?.aborted)return Promise.reject(new DOMException('Native mutation opportunity cancelled','AbortError'));
+    advanceDrawClock?.release();
     if(closed||retirement||appliedSequence===null||!clock||clock.intentSequence!==sentSequence||clock.committedThrough!==sentTime)
       return Promise.reject(Error('Native causal mutation boundary is not ready'));
     if(mutationHold||mutationOpportunity||gpuFences.size)return Promise.reject(Error('Native GPU mutation boundary is busy'));
@@ -374,6 +379,7 @@ export function createNativeIntentControlPublication({port,session,observe,
     });
   }
   function releaseGpuAfterMutation(receipt,{acquiredEncounterRetreatHit=null,acquiredCenterRuin=null,committed=false,worldBoundary:nextBoundary=null,nativeBarrierAdditions=[],nativeSuspendedBodies=[],nativeResumedRoutes=[],nativeStartedRoutes=[],nativeActions=[],nativeConsequences=[],nativeSettlements=[],nativeInitialIdleBodies=[],nativeIdleCycles=[],nativeStrollStops=[],nativeFarmArrivalStops=[],nativeTaskRouteStops=[],nativeStrolls=[],nativeHomes=[],nativeAnimalCropRoutes=[],nativeAnimalCropStrikes=[],nativeFarmArrivals=[],nativeHomeArrivals=[]}={}){
+    advanceDrawClock?.release();
     const hold=mutationHold;
     if(typeof committed!=='boolean')throw TypeError('Expected native mutation commit outcome');
     if(closed||!hold||!hold.receipt||receipt!==hold.receipt||!clock||clock.intentSequence!==sentSequence||
@@ -505,6 +511,7 @@ export function createNativeIntentControlPublication({port,session,observe,
     clearTimeout(hold.timer);mutationHold=null;return true;
   }
   function retireGpu(reason='replaced'){
+    advanceDrawClock?.release();
     if(retirement)return retirement.promise;
     // An unsolicited terminal receipt already stopped and drained this exact
     // connection. Reuse it; never mint a new requested retirement token.
