@@ -203,11 +203,12 @@ y drenaje. En ambos recorridos quedaron 560 HP, los mismos dos cultivos, el
 mismo trabajador en casa, el portón cerrado y el libro mayor intacto.
 
 El nacimiento (`370.50227023610705` s) y los límites de la aproximación nativa
-coinciden. La primera diferencia de admisión observada es Strike27: empieza a
+coinciden. La primera diferencia en referencias preparadas es Strike27: su marca es
 `409.75181618884545` s en el control y a `408.8018161888463` s tras Continuar.
 Los impactos y la retirada se adelantan 1,10 s y `RaidEnded`, 1,15 s. El
-comparador conserva el fallo temporal y distingue la admisión nativa del
-primer muestreo en Draw. No atribuye el desfase a la restauración: falta
+comparador conserva el fallo temporal. Los recibos anteriores denominaban
+«admisión» a esa marca, pero no observaron el reloj adquirido directamente.
+No se atribuye el desfase a la restauración: falta
 repetir el control sin fallo y trazar solicitud, READY, admisión y envío del
 primer ataque para distinguir variabilidad de preparación de un efecto de la
 recarga. Pasaron siete casos del comparador. No califica cadencia ni cierra
@@ -221,16 +222,27 @@ el orden de admisión. `QA_CHECK_OVERLAYS=1` comprueba los módulos generados si
 abrir el navegador.
 
 `QA_GATE_FIRST_STRIKE=1` permite terminar el diagnóstico después del primer
-Strike27. Exige un dibujo real y un resultado de admisión con el mismo ticket
-y época, conserva las cuatro etapas de esa solicitud y después drena Draw.
+Strike27. Exige un dibujo real que coincida con la referencia preparada del
+recibo nativo y con el reloj de ejecución adquirido, conserva las cuatro
+etapas de esa solicitud y después drena Draw.
 Es compatible con `gate` y `gate-resume`; no sustituye la pasada completa de
 `QA_GATE_RAID=1` para comparar las consecuencias finales.
 
 La [segunda pasada sin fallo](performance/native-unattended-gate-raid-control-repeat-20261202.json)
 repitió revisión, fixture, nacimiento, límites de aproximación y consecuencias.
-Strike27 se admitió a `409.8018161888454` s frente a `409.75181618884545` s
+La referencia preparada de Strike27 marcó `409.8018161888454` s frente a `409.75181618884545` s
 en el primer control (+50 ms). El primer impacto se retrasó 100 ms y el
 segundo y la retirada, 150 ms. Ambas pasadas drenaron Draw. Hay variación
 temporal sin recarga; este contraste no explica por sí solo el adelanto de
 950 ms visto tras Continuar. Falta localizar la diferencia entre despacho,
 READY y admisión con las trazas enfocadas, sin ejecutar las pasadas GPU en paralelo.
+
+La primera traza enfocada sin fallo llegó a Strike27, pero la verificación
+agotó el plazo: confundía el ticket 4 preparado (`408.7018161888464` s) que
+retiene Draw con el ticket 5 adquirido (`410.0018161888452` s). En esa pasada
+la autoridad recibió READY a `409.75181618884545` s: desde el despacho avanzó
+1,05 s hasta READY y 0,25 s más hasta adquirir. La correlación corregida
+usa el recibo de ambas fronteras y el reloj `executionEpoch` de Draw, además
+de la identidad del actor y su solicitud. El comparador informa las dos
+marcas por separado cuando la captura contiene ambas. No se ha medido aún
+esa descomposición tras Continuar.

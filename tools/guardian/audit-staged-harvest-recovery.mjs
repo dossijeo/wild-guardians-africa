@@ -7,6 +7,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {createServer} from 'vite';
+import {matchesFirstStrikeAdmission} from './first-strike-witness.mjs';
 import {WILD_ENGINE_WORLD_VERSION} from '../../src/world/wild-engine/world-version.js';
 
 const [fixture,output,playwright,mode='error']=process.argv.slice(2);
@@ -50,7 +51,8 @@ function traceStrike(source){
   strikeTrace('ready',{boundary:handle.preparedWorldBoundary});return handle;
  });
  if(confirmCropMotion)preparing=preparing.then(handle=>{`);
- return inject(source,"lastAnimalMotion=result.status==='committed'?",`strikeTrace('admission-result',{status:result.status,boundary:result.nativeAnimalCropStrikeBinding?.reference?.worldBoundary});
+ return inject(source,"lastAnimalMotion=result.status==='committed'?",`strikeTrace('admission-result',{status:result.status,boundary:result.nativeAnimalCropStrikeBinding?.reference?.worldBoundary,
+   preparedBoundary:result.nativeAnimalCropStrikeBinding?.preparedReference?.worldBoundary});
  lastAnimalMotion=result.status==='committed'?`);
 }
 let drawSource=readFileSync(draw,'utf8').replaceAll('\r\n','\n');
@@ -128,9 +130,9 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
   maxAuditSequence=Math.max(maxAuditSequence??0,nativeRouteFrame.sequence);
   if(${traceRaid}){
    const rows=nativeRouteFrame.bindings.filter(row=>row.nativeAnimalCrop);
-   for(const {nativeAnimalCrop:ref} of rows){
+    for(const {nativeAnimalCrop:ref,executionEpoch} of rows){
     const key=ref.actorId+':'+ref.purpose+':'+ref.worldBoundary?.ticket;
-    if(!seenRaid.has(key)){seenRaid.add(key);auditSend('raid-draw',{ref,elapsed:nativeRouteFrame.clockElapsed});}
+     if(!seenRaid.has(key)){seenRaid.add(key);auditSend('raid-draw',{ref,executionEpoch,elapsed:nativeRouteFrame.clockElapsed});}
     if(ref.purpose==='retreat')retreatActor=ref.actorId;
    }
    if(retreatActor!==null&&!rows.some(row=>row.nativeAnimalCrop.actorId===retreatActor)){
@@ -213,8 +215,7 @@ try{
   const draw=await wait('first Strike27 and its admission receipt',async()=>{
    const s=await page.evaluate(()=>stagedAuditState());if(s.runtime?.fault)throw Error(s.runtime.fault);
    const frame=notes.find(n=>n.kind==='raid-draw'&&n.ref.kind===27);
-   if(frame&&notes.some(n=>n.kind==='strike-stage'&&n.stage==='admission-result'&&n.status==='committed'&&
-      n.boundary?.authorityEpoch===frame.ref.worldBoundary.authorityEpoch&&n.boundary.ticket===frame.ref.worldBoundary.ticket))return frame;
+   if(frame&&notes.some(n=>n.kind==='strike-stage'&&matchesFirstStrikeAdmission(frame,n)))return frame;
   },{step:true,ms:300000});
   const actor='animal-'+draw.ref.actorId;
   const stages=notes.filter(n=>n.kind==='strike-stage'&&n.actorId===actor&&n.requestSequence===draw.ref.requestSequence);

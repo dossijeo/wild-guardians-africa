@@ -2470,9 +2470,9 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   registra un nacimiento, dos impactos, retirada y drenaje; el centro queda
   con 560 HP. El [contraste completo](performance/native-unattended-gate-raid-parity-20261202.json)
   confirma las mismas consecuencias y etapas gráficas, pero no los tiempos:
-  la primera admisión de ataque ocurre 0,95 s antes tras Continuar.
+  la primera referencia preparada de ataque aparece 0,95 s antes tras Continuar.
   La [repetición sin fallo](performance/native-unattended-gate-raid-control-repeat-20261202.json)
-  también varía el tiempo de esa admisión (+50 ms), sin cambiar consecuencias.
+  también varía el tiempo de esa referencia (+50 ms), sin cambiar consecuencias.
   Sigue pendiente aislar la causa y verificar la paridad temporal.
   Un control WASM con Draw determinista, sin pérdida ni recarga, retuvo el
   primer READY de Strike27 durante 20 pasos de 50 ms. Con la misma propuesta
