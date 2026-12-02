@@ -1,3 +1,4 @@
+import {createChunkPublicationCoordinator as carryRemovalCoordinator} from '../src/rendering/webgpu-chunk-publication.js';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import test from 'node:test';
@@ -273,7 +274,7 @@ function gatedHarvest({gatesOnReturnOnly=false,withIdlePeer=false}={}){
  return {state,worker,crop,chunkKeys};
 }
 
-test('ordinary removal can retry after Carry16 and its Idle22 successor release the gate',{timeout:45000},async t=>{
+test('ordinary removal can retry after Idle22 releases the gate',{timeout:45000},async t=>{
  const {state,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:true});
  const gateId='structure-1000001';
  const world=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawFarmGate:true});
@@ -316,7 +317,6 @@ test('ordinary removal can retry after Carry16 and its Idle22 successor release 
    assert.notEqual(world.authority.nativeIntentProductionStatus().phase,'suspended');
    assert(!denied.events.some(event=>event.type==='WallRemoved'||event.type==='CrateDropped'));
   }
-  await checkRefusal(cut);
 
   let delivered;
   for(let i=0;i<400&&!delivered;i++){
@@ -324,7 +324,7 @@ test('ordinary removal can retry after Carry16 and its Idle22 successor release 
    await world.present();
    if(snapshot.crates.find(crate=>crate.id===crateId)?.delivered)delivered=snapshot;
   }
-  assert(delivered,'The original Carry must finish after the declined removal');
+  assert(delivered,'The original Carry must finish before the Idle22 control');
   assert.equal(delivered.events.filter(event=>event.type==='CrateDelivered'&&event.targetId===crateId).length,1);
   assert.equal(world.records.filter(r=>r.kind==='task-consequence'&&r.committed).length,1);
   assert.deepEqual(Object.keys(delivered.ledger.entries).filter(key=>!Object.hasOwn(cut.ledger.entries,key)),[`deliver:${crateId}`]);
@@ -1306,8 +1306,8 @@ for(const kind of [14,16])for(const nextKind of ['initial-idle-body','idle-cycle
  }
 });
 
-for(const variant of ['open','opening','turned'])test(`a public Carry16 checkpoint restores the same cargo with ${{open:'both gates open',opening:'a gate opening',turned:'a separate saved heading'}[variant]}`, {timeout:45000}, async()=>{
- const movingGate=variant==='opening';
+for(const variant of ['open','opening','turned','opening removal'])test(`a public Carry16 checkpoint restores the same cargo with ${{open:'both gates open',opening:'a gate opening',turned:'a separate saved heading','opening removal':'a moving gate removed before settlement'}[variant]}`, {timeout:45000}, async()=>{
+ const removeCarryGate=variant==='opening removal',movingGate=removeCarryGate||variant==='opening';
  const {state,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:movingGate});
  const navigationView={bounds:[-36,-24,36,42],eye:{x:-14,z:36},target:{x:-14,z:13}};
  const live=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
@@ -1347,12 +1347,16 @@ for(const variant of ['open','opening','turned'])test(`a public Carry16 checkpoi
  const forged=structuredClone(saved.state);
  forged.workers[0].deliveryApproach.x+=.5;
  await assert.rejects(nativeProductionAuthority(forged,options),/Saved delivery destination differs/);
- let release,ready,acquired,committed;
+ let release,ready,acquired,committed,carryGraphics,carryPart,removalPart,removalReceipt;
  const retained=new Promise(resolve=>release=resolve);
- const cold=await nativeProductionAuthority(saved.state,{...options,onReady(record){
+ const cold=await nativeProductionAuthority(saved.state,{...options,onPrepare(record){
+  if(removeCarryGate&&record.kind==='barrier-addition')record.retainCarry={removedGateId:1000001};
+ },onReady(record){
   if(record.kind==='task-consequence'&&!ready){ready=record;return retained;}
  },onCommit(_record,data){
   if(data.nativeTaskConsequenceBinding&&!acquired){acquired=data.nativeTaskConsequenceBinding;committed=data.resources;}
+  if(removeCarryGate&&data.nativeBarrierAdditionBinding)removalReceipt=data.nativeBarrierAdditionBinding;
+  if(removeCarryGate&&data.nativeTaskSettlementBinding)assert(removalPart,'Settlement requires its Carry removal participant');
  }});
  try{
   await untilProduction(cold,()=>ready);
@@ -1380,7 +1384,7 @@ for(const variant of ['open','opening','turned'])test(`a public Carry16 checkpoi
   const bakeStarted=new Promise(resolve=>startBake=resolve),bakeHeld=new Promise(resolve=>finishBake=resolve);
   const walkHeld=new Promise(resolve=>finishWalk=resolve);
   const graphics=await nativeWorkerGraphicsFixture({...nativeIdleCycleGameFixture({peer:false}),
-   state:before,worker:before.workers[0],actor:worker.id},{coldWalk:movingGate,
+   state:before,worker:before.workers[0],actor:worker.id},{idle:removeCarryGate,coldWalk:movingGate,
    beforeBake(clip){if(movingGate&&clip==='Walk_Skip')return walkHeld;},beforeCarryAdmission(){startBake();return bakeHeld;}});
   try{
    await bakeStarted;
@@ -1415,9 +1419,9 @@ for(const variant of ['open','opening','turned'])test(`a public Carry16 checkpoi
    assert.equal(graphics.carries,1);
    assert.equal(graphics.roster.get(worker.id),rig);
    assert.equal(part.request.options.include.filter(mesh=>Number.isInteger(mesh._wgWalkAttachmentIndex)).length,9);
-   assert(part.cancel());
+   if(removeCarryGate){carryGraphics=graphics;carryPart=part;part.activate();}else assert(part.cancel());
    assert.deepEqual(graphics.errors,[]);
-  }finally{finishBake();finishWalk();graphics.close();}
+  }finally{finishBake();finishWalk();if(!carryGraphics)graphics.close();}
   for(let i=0;i<4;i++){cold.advance(.05);await cold.present();}
   const waiting=cold.snapshot();
   assert(waiting.elapsed>before.elapsed);
@@ -1437,6 +1441,37 @@ for(const variant of ['open','opening','turned'])test(`a public Carry16 checkpoi
   assert.equal(cargo.relativeTime,0);
   assert.deepEqual(motors.map(row=>row.nativeGate.gateId),[1000001,1000000]);
   assert(motors.every(row=>row.elapsed===cargo.elapsed));
+  if(removeCarryGate){
+   carryPart.finalize({nativeTaskConsequenceBinding:acquired,resources:committed});
+   const syncGraphics=()=>{Object.assign(carryGraphics.state,cold.snapshot());carryGraphics.state.workers=carryGraphics.state.workers.filter(w=>w.id===worker.id);carryGraphics.roster.sync();};
+   syncGraphics();
+   const gate='structure-1000001',command={kind:'removeWall',id:'restored-carry-gate-removal',targetId:gate};
+   const wait=async promise=>{let settled=false;void promise.then(()=>settled=true,()=>settled=true);await untilProduction(cold,()=>settled,{publish:false});return promise;};
+   const coordinator=carryRemovalCoordinator({admission:{prepareManyAndPublish(){throw Error('Use batch tickets');},prepareTicket:async()=>({valid:()=>true})}});
+   const signal=new AbortController().signal;
+   try{
+    await wait(cold.authority.prepareNativeStructureCommand(command));
+    const ref=cold.records.findLast(row=>row.kind==='barrier-addition').resources.nativeBarrierAddition;
+    const owner=ref.removal.retainedDeliveries[0];
+    assert.throws(()=>carryGraphics.roster.prepareNativeGateRemovalCarry({...ref,removal:{...ref.removal,retainedDeliveries:[{...owner,generation:owner.generation+1}]}},{signal}),/matching Carry rig/);
+    const cancelled=carryGraphics.roster.prepareNativeGateRemovalCarry(ref,{signal});
+    const cancelledBatch=await coordinator.prepareBatch([],{signal,scene:carryGraphics.scene,dependents:cancelled});
+    cancelledBatch.abort();assert.equal(cancelledBatch.valid(),false);
+    let captured=false;
+    const parts=carryGraphics.roster.prepareNativeGateRemovalCarry(ref,{signal}),batch=await coordinator.prepareBatch([],{signal,scene:carryGraphics.scene,dependents:parts});
+    const root=carryGraphics.roster.get(worker.id).root,meshes=[];
+    root.traverse(mesh=>{if(mesh.isMesh&&mesh.visible)meshes.push({mesh,material:mesh.material});});
+    batch.capturePresentation(()=>{captured=true;assert.equal(root.visible,true);assert(meshes.every(row=>row.mesh.material===row.material));});
+    assert(captured);
+    const result=await wait(cold.structureCommand(command));assert(result.value,result.rejection);
+    for(const part of parts)part.acceptNativeBarrierBinding(removalReceipt);
+    assert(batch.commit());removalPart=parts[0];
+    assert.equal(carryGraphics.roster.get(worker.id).root,root);
+    assert(meshes.every(row=>row.mesh.material===row.material));
+    await wait(cold.authority.finishNativeStructureCommand(command));
+    await cold.present();syncGraphics();
+   }finally{coordinator.dispose();}
+  }
   if(variant==='turned'){
    const replacement=await nativeWorkerGraphicsFixture({...nativeIdleCycleGameFixture({peer:false}),
     state:before,worker:before.workers[0],actor:worker.id});
@@ -1449,20 +1484,179 @@ for(const variant of ['open','opening','turned'])test(`a public Carry16 checkpoi
     assert.equal(motion.sample(at+.01).yaw,Math.fround(committed.presentation.rows[5]));
    }finally{motion?.dispose();replacement.close();}
   }
-  let final;
+  let final,lastCarrying=cold.snapshot();
   for(let i=0;i<400;i++){
    cold.advance(.05);await cold.present();final=cold.snapshot();
+   if(final.workers[0].status==='carrying'&&final.workers[0].crateId===worker.crateId)lastCarrying=final;
    if(final.events.some(row=>row.type==='CrateDelivered'))break;
   }
   const deliveries=final.events.filter(row=>row.type==='CrateDelivered');
   assert.deepEqual(deliveries.map(row=>row.targetId),[worker.crateId]);
   assert.equal(final.events.filter(row=>row.type==='CropPicked').length,before.events.filter(row=>row.type==='CropPicked').length);
-  assert.deepEqual(final.ledger.entries,{...before.ledger.entries,[`deliver:${worker.crateId}`]:{n:'14',d:'1'}});
+  assert.deepEqual(final.ledger.entries,{...before.ledger.entries,...(removeCarryGate?{'restored-carry-gate-removal':{n:'10',d:'1'}}:{}),[`deliver:${worker.crateId}`]:{n:'14',d:'1'}});
   assert.equal(cold.records.filter(row=>row.kind==='task-consequence'&&row.committed).length,1);
   await untilProduction(cold,()=>cold.records.some(row=>row.kind==='task-settlement'&&row.committed));
   const settlement=cold.records.find(row=>row.kind==='task-settlement'&&row.committed);
+  if(removeCarryGate){
+   const resources=settlement.resources,source=resources.nativeSettlement.sourceCarry;
+   assert.deepEqual(source.gateIds,[1000000]);
+   Object.assign(carryGraphics.state,lastCarrying);
+   carryGraphics.roster.sync();
+   const support=carryGraphics.terrain.prepareNativeTaskSettlement(resources.nativeSettlement,{terrainManifest:carryGraphics.manifest});
+   const part=await carryGraphics.roster.prepareNativeTaskSettlementProposal(support,{getPickAge:()=>0});
+   assert.deepEqual(part.retainedGatePresentations.map(row=>row.gateId),source.gateIds);
+   assert(part.cancel());
+  }
   await cold.present();await settlement.packet.presented;
   assert(cold.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeSettlement?.crateId===ref.crateId));
   assert.deepEqual(cold.faults,[]);
- }finally{release();await cold.close();}
+ }finally{release();carryGraphics?.close();await cold.close();}
+});
+
+for(const ordering of ['same cut','retimed READY','cancel then retry','forged body','missing Carry clock'])test('retained Carry gate removal '+ordering, {timeout:45000}, async t=>{
+ const {state,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:true});
+ const removedGateId=1000001,retainedGateId=1000000,gateId='structure-'+removedGateId;
+ let removalRecord,carryProof;
+ const world=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawFarmGate:true,
+  onPrepare(record){
+   if(record.kind==='barrier-addition'){
+    removalRecord=record;
+    record.retainCarry={removedGateId,forgeBody:ordering==='forged body',omitClock:ordering==='missing Carry clock'};
+   }
+  },
+  onCommit(record,receipt){if(record.kind==='task-consequence')carryProof=receipt.nativeTaskConsequenceBinding;}
+ });
+ const settle=async promise=>{
+  let done=false;
+  promise.then(()=>{done=true;},()=>{done=true;});
+  await untilProduction(world,()=>done,{publish:false});
+  return promise;
+ };
+ try{
+  await untilProduction(world,()=>world.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
+  assert.equal(world.command({kind:'harvest',id:'carry-remove-gate-harvest',targetId:crop.id}).value,true);
+  let cut,priorFrame,opening;
+  for(let i=0;i<400&&!cut;i++){
+   const snapshot=world.advance(.05);
+   await world.present();
+   const candidate=snapshot.structures.find(item=>item.id===gateId).gateOpen, frame=world.host.inspect().nativeRouteFrame;
+   if(snapshot.workers[0].nativeRouteAdmission==='native-delivery'&&candidate>0&&candidate<1&&
+      frame?.bindings.some(row=>row.nativeConsequence&&row.relativeTime>0)){
+    cut=snapshot;opening=candidate;priorFrame=frame;
+   }
+  }
+  assert(cut,'Must start from an acquired Carry with its gate opening');
+  const carry=priorFrame.bindings.find(row=>row.nativeConsequence),crateId='crate-'+carry.nativeConsequence.crateId;
+  assert.equal(cut.workers[0].crateId,crateId);
+  assert.deepEqual(carryProof.gateIds,[removedGateId,retainedGateId]);
+  const command={kind:'removeWall',id:'carry-remove-moving-gate',targetId:gateId};
+  if(ordering==='forged body'||ordering==='missing Carry clock'){
+   await assert.rejects(settle(world.authority.prepareNativeStructureCommand(command)),/Native gate removal lacks its exact Carry clock/);
+   assert.equal(removalRecord.committed,false);
+   const unchanged=world.snapshot();
+   assert.deepEqual(unchanged.structures,cut.structures);
+   assert.deepEqual(unchanged.workers,cut.workers);
+   assert.deepEqual(unchanged.crates,cut.crates);
+   assert.deepEqual(unchanged.ledger,cut.ledger);
+   return;
+  }
+  await settle(world.authority.prepareNativeStructureCommand(command));
+  const {actorId,bodyId,expectedRouteHandle}=carryProof.reference;
+  assert.deepEqual(removalRecord.resources.nativeBarrierAddition.removal.retainedDeliveries,[{
+   actorId,bodyId,assignmentSequence:carryProof.assignmentSequence,slot:expectedRouteHandle.slot,generation:expectedRouteHandle.generation
+  }]);
+  assert(removalRecord,'Existing kind2 must be prepared while Carry retains its identity');
+  assert.equal(removalRecord.committed,false);
+  const held=world.snapshot();
+  assert.deepEqual(held.structures,cut.structures);
+  assert.deepEqual(held.workers,cut.workers);
+  assert.deepEqual(held.crates,cut.crates);
+  assert.deepEqual(held.ledger,cut.ledger);
+  if(ordering==='cancel then retry'){
+   const cancelled=removalRecord;
+   await settle(world.authority.finishNativeStructureCommand(command));
+   assert(cancelled.aborted);
+   assert.equal(cancelled.committed,false);
+   assert.deepEqual(world.snapshot().structures,cut.structures);
+   assert.deepEqual(world.snapshot().workers,cut.workers);
+   assert.deepEqual(world.snapshot().ledger,cut.ledger);
+   await settle(world.authority.prepareNativeStructureCommand(command));
+   assert.notEqual(removalRecord,cancelled);
+  }
+  let expected=carry;
+  if(ordering==='retimed READY'){
+   cut=world.advance(.05);await world.present();
+   expected=world.host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeConsequence);
+   assert(expected.relativeTime>carry.relativeTime);
+  }
+  const removed=await settle(world.structureCommand(command)).catch(error=>{
+   t.diagnostic(JSON.stringify({errors:world.host.inspect().errors,faults:world.faults}));
+   throw error;
+  });
+  assert.equal(removed.value,true,removed.rejection);
+  await settle(world.authority.finishNativeStructureCommand(command));
+  await world.present();
+  const after=world.snapshot(), frame=world.host.inspect().nativeRouteFrame;
+  assert.deepEqual(after.workers,cut.workers);
+  assert.deepEqual(after.crates,cut.crates);
+  assert.equal(after.workers[0].nativeRouteAdmission,'native-delivery');
+  assert.equal(after.structures.some(row=>row.id===gateId),false);
+  assert.equal(after.structures.some(row=>row.id==='structure-'+retainedGateId),true);
+  assert.equal(removed.events.filter(event=>event.type==='WallRemoved').length,1);
+  assert.deepEqual(after.ledger.entries[command.id],{n:'10',d:'1'});
+  assert.equal(removalRecord.committed,true);
+  assert.equal(frame.worldBoundary.ticket>priorFrame.worldBoundary.ticket,true);
+  const current=frame.bindings.find(row=>row.nativeConsequence);
+  assert.deepEqual(current.nativeConsequence,carry.nativeConsequence);
+  assert.equal(current.executionEpoch,carry.executionEpoch);
+  assert.equal(current.relativeTime,expected.relativeTime);
+  assert.equal(frame.bindings.some(row=>row.nativeGate?.gateId===removedGateId),false);
+  assert.equal(frame.bindings.some(row=>row.nativeGate?.gateId===retainedGateId),true);
+  assert.deepEqual(world.faults,[]);
+  t.diagnostic(JSON.stringify({opening,era:current.executionEpoch,body:carry.nativeConsequence.bodyId,crateId,
+   at:cut.elapsed,age:current.relativeTime,ticket:frame.worldBoundary.ticket,removed:removalRecord.resources.nativeBarrierAddition.removal}));
+  if(ordering==='same cut'){
+   const count=world.gpu.canvasSubmissions.length;
+   await assert.rejects(world.drawRetiredCarryMotor(removedGateId,cut.elapsed,frame.worldBoundary),
+    {code:'remote-frame-native-route-obsolete'});
+   assert.equal(world.gpu.canvasSubmissions.length,count);
+   assert.deepEqual(world.host.inspect().errors,[]);
+   world.command({kind:'setNavigationView',view:{bounds:[-36,-24,36,42],eye:{x:-14,z:36},target:{x:-14,z:13}}});
+   const snapshot=world.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+   const saved=prepareWorkerCheckpoint(snapshot,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+   assert(saved.saved);
+   assert.equal(saved.state.structures.some(row=>row.id===gateId),false);
+   const restored=await nativeProductionAuthority(saved.state,savedNativeAuthorityOptions(serialize(saved.state)));
+   try{
+    await untilProduction(restored,()=>restored.records.some(row=>row.kind==='task-consequence'&&row.committed));
+    const reacquired=restored.records.find(row=>row.kind==='task-consequence'&&row.committed);
+    const source=reacquired.resources.nativeConsequence.sourceRestore;
+    assert.equal(source.crateId,carry.nativeConsequence.crateId);
+    for(const field of ['x','z','runPhase','walkPhase','carryPhase','runRemaining'])assert.equal(source.pose[field],after.workers[0][field]);
+    assert.deepEqual(reacquired.resources.gates.map(row=>row.gateId),[retainedGateId]);
+    await restored.present();await reacquired.packet.presented;
+    const coldFrame=restored.host.inspect().nativeRouteFrame;
+    assert.equal(coldFrame.bindings.find(row=>row.nativeConsequence).relativeTime,0);
+    assert.deepEqual(coldFrame.bindings.filter(row=>row.nativeGate).map(row=>row.nativeGate.gateId),[retainedGateId]);
+    assert.deepEqual(restored.faults,[]);
+   }finally{await restored.close();}
+  }
+  let moved=after;
+  for(let i=0;i<20&&moved.workers[0].x===after.workers[0].x&&moved.workers[0].z===after.workers[0].z;i++){moved=world.advance(.05);await world.present();}
+  assert.notDeepEqual([moved.workers[0].x,moved.workers[0].z],[after.workers[0].x,after.workers[0].z]);
+  assert.equal(moved.workers[0].crateId,crateId);
+  let delivered;
+  for(let i=0;i<400&&!delivered;i++){
+   const snapshot=world.advance(.05);
+   await world.present();
+   if(world.faults.length)t.diagnostic(JSON.stringify({faults:world.faults,draw:world.host.inspect().errors,
+    pendingSettlement:world.records.filter(row=>row.kind==='task-settlement').map(row=>row.resources.nativeSettlement.sourceCarry.gateIds)}));
+   assert.deepEqual(world.faults,[]);
+   if(snapshot.crates.find(crate=>crate.id===crateId)?.delivered)delivered=snapshot;
+  }
+  assert(delivered,'Carry must settle the original crate');
+  assert.equal(delivered.events.filter(row=>row.type==='CrateDelivered'&&row.targetId===crateId).length,1);
+  assert.deepEqual(delivered.ledger.entries['deliver:'+crateId],{n:'14',d:'1'});
+  t.diagnostic(JSON.stringify({deliveredAt:delivered.elapsed,crateId}));
+ }finally{await world.close();}
 });

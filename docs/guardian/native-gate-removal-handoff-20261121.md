@@ -51,8 +51,40 @@ abona 10 monedas una sola vez. El control usa el Host con cola GPU determinista.
 La prueba falla en la revisión anterior durante la preparación de la orden.
 Pasaron 64 pruebas de retirada, cruce y recuperación. El build de producción
 con WebGPU Worker y Draw remoto terminó en 54,61 s.
-Sigue pendiente adquirir la retirada durante estas rutas conservando la caja y
-la pose. [Prueba del cruce y el reintento](../../tests/native-terminal-worker-task-recovery.test.js).
+Este fue el primer control de rechazo y reintento. El caso Carry16 ya tiene la
+continuación descrita abajo. [Prueba del reintento desde Idle22](../../tests/native-terminal-worker-task-recovery.test.js).
+
+## Retirada durante Carry16
+
+La misma transacción kind2 puede retirar un portón que Carry16 tiene reservado.
+WASM identifica los cuerpos, asignaciones y generaciones que conservan el
+corredor. Revalida el conjunto en READY y antes de quitar el mecanismo y sus
+tres proxies. El corredor retiene su calendario. Draw conserva el reloj de
+Carry16 y los motores que siguen instalados, y rechaza paquetes tardíos que
+quieran volver a usar el motor retirado. El roster actualiza la prueba de
+puertas que usará Settlement17 cuando liquide la caja original.
+
+Con Game, WASM y cola GPU determinista, la retirada se preparó con la hoja al
+33,33 %. Pasaron el commit en ese corte, el READY revalidado después de avanzar
+0,05 s y la cancelación seguida de un reintento. El cuerpo 1 y su crate conservaron
+el origen de 14,50 s. En los tres órdenes la entrega abonó 14 monedas una vez a
+24,40 s, además de las 10 monedas de la retirada. Otro control recargó el Carry
+desde su guardado público, conservó el rig residente y preparó Settlement17 con
+el único motor superviviente. Se rechazó el READY que omitía el reloj Carry y
+el que cambiaba el cuerpo. El guardado posterior a la retirada conservó caja,
+pose y fases. El primer dibujo tras recargar empezó en la edad cero de su nueva
+admisión y solo incluyó el motor superviviente.
+
+En NVIDIA Turing se solicitó la retirada con la hoja al 8,33 %. Mientras se
+retuvo READY, la hoja original seguía visible. El paquete adquirido cambió del
+ticket preparado 11 al efectivo 12 a los 21,80 s. El dibujo 92 presentó el
+mismo Carry con edad 1,30 s y solo el motor `1000000`. El preparador omitió la
+hoja retirada también durante las publicaciones anteriores a la confirmación
+de la ausencia. Settlement17 presentó la entrega del cuerpo 1 a los 31,10 s
+y Draw drenó. El mayor intervalo entre las muestras inspeccionadas fue de
+78,60 ms. Siguen abiertos la pérdida de Draw durante la retirada, la retirada
+con Idle22 adquirido y los criterios generales de puertas y cadencia.
+[Recibo y alcance](performance/native-gate-retained-carry-removal-20261202.json).
 
 ## Implementaciones consultadas
 

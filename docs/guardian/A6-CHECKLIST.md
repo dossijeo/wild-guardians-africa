@@ -969,13 +969,16 @@ dependencias con A6-01/02/06/07/08/09; no se cuentan otra vez como trabajo nuevo
 | **A6-04.f-R3** | **CERRADO — Todos los consumidores, relevo y fallos.** | La seguridad cubre consumidores activos/temporales, sustitución de Workers, pérdida de dispositivo y canal perdido o silencioso; un ACK viejo no permite aplicar cambios. [Relevo real WASM/WebGPU](performance/native-control-lifecycle-20261113.json) y [alcance/registro nativo](migration-checkpoint-20261113.md#cierre-del-criterio-de-seguridad-f-r3). |
 | **A6-04.f-R4** | Aplicación gráfica de la misma mutación. | Recursos y dibujo representan el cambio físico coordinado; probarlo con personajes reales y preparación bloqueada, sin depender de publicaciones periódicas de posición JS. |
 
-Con Carry16 pasando por un portón de Desierto, una orden diurna de retirada
-ahora devuelve un rechazo ordinario mientras Carry16 o Idle22 poseen la
-reserva nativa. El control conserva el trabajador, la caja y las dos hojas,
-confirma una sola entrega y repite el mismo ID cuando el paso queda libre.
-Kind2 retira entonces el mecanismo y los tres proxies exactos con un solo
-reembolso. El caso usa cola GPU determinista. Sigue pendiente retirar el
-portón con esas rutas adquiridas. [Control y alcance](native-gate-removal-handoff-20261121.md#reserva-de-carry16-y-del-paseo-posterior).
+Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
+control integrado con WASM y cola GPU determinista conserva cuerpo, caja,
+corredor, reloj y el segundo motor. Settlement17 abona una sola entrega incluso
+si la retirada se revalida o se cancela antes de reintentar. NVIDIA confirma la
+ausencia de la hoja en el primer dibujo de la retirada, el mismo Carry durante
+el relevo, Settlement17 y drenaje. La recarga del guardado posterior a la
+retirada adquiere solo el motor superviviente en el control determinista.
+Idle22 conserva el rechazo ordinario hasta que suelta el paso. La aceptación
+general de la mutación y recuperación de los cruces sigue abierta.
+[Control y alcance](native-gate-removal-handoff-20261121.md#retirada-durante-carry16).
 
 La pérdida de Draw durante Task14 y Carry16 con dos portones conserva el cuerpo, la asignación y ambos motores en el control con Game, WASM y cola determinista. En NVIDIA, el sustituto de Task14 presentó los dos relojes a 10,50 s, seleccionó al mismo trabajador y presentó Delivery17 antes de drenar. [Pruebas de reemplazo](native-terminal-resource-recovery-20261120.md#task14-y-carry16-con-dos-portones) · [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
 

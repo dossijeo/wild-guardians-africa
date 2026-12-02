@@ -165,3 +165,44 @@ test('wall preview admits its real instanced mesh and defers disposal after canc
  try{await view.preparePreview('wall','zarzas');assert.equal(requests.length,0);assert.equal(view.beginPreview({id:'wall-preview',kind:'wall',material:'zarzas',x:0,z:0}),true);assert.equal(view.status().provisional,1);const wall=scene.children[0];assert.equal(wall.isInstancedMesh,true);assert.equal(wall.visible,false);await turn();assert.equal(requests[0].group,wall);view.rejectPreview('wall-preview');assert.equal(requests[0].signal.aborted,true);assert.equal(wall.parent,null);assert.equal(releases.length,1);assert.equal(releases[0].object,wall);requests[0].resolve();await turn();assert.equal(wall.visible,false);releases[0].release();
  }finally{view.dispose();terrain.geometry.dispose();terrain.material.dispose();globalThis.fetch=previousFetch;}
 });
+
+test('a committed native gate removal survives older publications until the confirmed absence',async()=>{
+ const previousFetch=globalThis.fetch;
+ globalThis.fetch=async url=>{
+  const path=String(url).split('?')[0];
+  if(!path.startsWith('/content/')&&!path.endsWith('.bin'))throw Error('texture intentionally unavailable');
+  return new Response(await readFile('public'+path));
+ };
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+ ground.rotation.x=-Math.PI/2;ground.updateMatrixWorld(true);
+ const gate={id:'structure-17',kind:'wall',material:'zarzas',gate:true,x:0,z:0,yaw:0,hp:60,maxHp:60,status:'intact',gateOpen:.25};
+ const other={...gate,id:'structure-18',x:3,gateOpen:0},scene=new THREE.Scene(),state={culture:'mapungubwe',elapsed:1,villages:[],structures:[gate,other]};
+ const errors=[],admission={async prepare(){},async prepareAndPublish(_root,_options,publish){publish();},
+  async prepareManyAndPublish(_requests,publish){publish();},async prepareTicket(){return {valid:()=>true};},deferRelease(_root,release){release();}};
+ const view=createWebGpuSettlements({scene,state,residency:{get:()=>ground},renderer:{backend:{isWebGPUBackend:true}},
+  pipelineAdmission:admission,enableStructurePreviews:true,onError:error=>errors.push(error),onTextureError:()=>{}});
+ const coordinator=createChunkPublicationCoordinator({admission,onError:error=>errors.push(error)}),signal=new AbortController().signal;
+ const worldBoundary={version:1,authorityEpoch:'gate-removal',nativeSession:1,ticket:1,effectiveTime:1};
+ const removal={entityId:gate.id,mechanismId:2,nativeIds:[19,20,21]};
+ const template={kind:'native-barrier-addition-reference',version:3,worldBoundary,sourceControlSequence:0,removal};
+ const proof={kind:'native-barrier-addition-attestation',version:1,reference:template,preparedReference:template,nativeIds:removal.nativeIds};
+ const owner=id=>scene.children.find(root=>root.userData.entityId===id);
+ try{
+  await view.preparePreview('wall','zarzas');view.sync();
+  for(let turnCount=0;turnCount<20&&(!owner(gate.id)?.visible||!owner(other.id)?.visible);turnCount++)await turn();
+  const original=owner(gate.id),inner=owner(other.id);
+  assert(original?.visible);assert(inner?.visible);
+  const cancelled=await coordinator.prepareBatch([],{signal,scene,dependents:view.prepareNativeWallRemoval([gate],{signal,template})});
+  cancelled.abort();view.sync();assert.equal(owner(gate.id),original);
+  const parts=view.prepareNativeWallRemoval([gate],{signal,template}),batch=await coordinator.prepareBatch([],{signal,scene,dependents:parts});
+  batch.capturePresentation(()=>{assert.equal(original.visible,false);assert.equal(inner.visible,true);});
+  assert.equal(original.visible,true);
+  parts[0].acceptNativeBarrierBinding(proof);assert(batch.commit());
+  assert.equal(owner(gate.id),undefined);
+  state.elapsed=1.05;state.structures=[{...gate,gateOpen:.5},other];view.sync();
+  assert.equal(owner(gate.id),undefined,'an intervening publication must never recreate the retired model');
+  state.structures=[other];view.sync();assert.equal(owner(other.id),inner);
+  const placed={...gate,id:'structure-19'};state.structures=[other,placed];view.sync();await turn();
+  assert(owner(placed.id)?.visible);assert.equal(owner(gate.id),undefined);assert.deepEqual(errors,[]);
+ }finally{coordinator.dispose();view.dispose();ground.geometry.dispose();ground.material.dispose();globalThis.fetch=previousFetch;}
+});

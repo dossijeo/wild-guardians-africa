@@ -7,7 +7,7 @@ import {copyNativeBarrierAdditionAttestation,copyNativeBarrierAdditionReference}
 const module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
 function tuple(w){assert.equal(w.nav_intent_barrier_proposal_ticket(),1);return Array.from(new Float64Array(w.memory.buffer,w.nav_intent_barrier_proposal_ticket_ptr(),6));}
 function fixture(){
- const f=createNativeRouteExecutionFixture({core:createSpatialWorld(module)}),w=f.w,p=f.point(0,0);assert.equal(w.spatial_world_gate_removal_version?.(),1,'rebuild canonical WASM for prepared removal');
+ const f=createNativeRouteExecutionFixture({core:createSpatialWorld(module)}),w=f.w,p=f.point(0,0);assert.equal(w.spatial_world_gate_removal_version?.(),2,'rebuild canonical WASM for prepared removal');
  f.session.core.setSettlement(p.x,p.z,24,24);f.worker(1,f.point(-6,-8),f.point(6,-8));assert.equal(f.bridge.beginNativeRouteExecution().status,'started');f.bridge.commitNativeCausalClock();
  assert.equal(w.spatial_world_gate_addition_stage(990010,1,p.x,p.z,0,1,1),1);const t=tuple(w);assert.equal(w.spatial_world_gate_addition_commit_bound(...t.slice(0,5),t[1]),1);
  const ids=Array.from(new Int32Array(w.memory.buffer,w.spatial_world_proposal_result_ptr(),3));w.spatial_world_proposal_resource_release(...t.slice(0,2));
@@ -16,9 +16,13 @@ function fixture(){
 test('removal prepares no mutation, commits mechanism and triplet once, and preserves unrelated execution',()=>{
  const f=fixture();try{const w=f.w,before=f.session.core.snapshot(),body=f.body(1);assert.equal(w.nav_gate_removal_inspect_stops(990010),0);const t=f.stage();assert.deepEqual(f.session.core.snapshot(),before);assert.equal(w.nav_gate_state(990010),1);
   assert.deepEqual(Array.from(new Int32Array(w.memory.buffer,w.spatial_world_gate_removal_ids_ptr(...t.slice(0,2)),3)),f.ids);
+  assert.equal(w.nav_gate_removal_retained_deliveries(t[0]+1,t[1]),-1);
+  assert.equal(w.nav_gate_removal_retained_deliveries(t[0],t[1]+1),-1);
+  assert.equal(w.nav_gate_removal_retained_deliveries(...t.slice(0,2)),0);
   assert.equal(w.spatial_world_proposal_commit(...t.slice(0,5)),-1);assert.equal(w.spatial_world_proposal_barriers_commit_bound(...t.slice(0,5),t[1]),-1);assert.equal(w.spatial_world_gate_addition_commit_bound(...t.slice(0,5),t[1]),-1);assert.equal(w.spatial_world_gate_addition_revalidate(...t.slice(0,2)),-1);assert.deepEqual(tuple(w),t);
   assert.equal(w.spatial_world_gate_removal_commit_bound(...t.slice(0,5),t[1]+20),-9);assert.deepEqual(f.session.core.snapshot(),before);
   assert.equal(w.spatial_world_gate_removal_commit_bound(...t.slice(0,5),t[1]),1);assert.equal(w.nav_gate_state(990010),0);assert.equal(w.spatial_world_proposal_result_count(),3);assert.deepEqual(Array.from(new Int32Array(w.memory.buffer,w.spatial_world_proposal_result_ptr(),3)),f.ids);
+  assert.equal(w.nav_gate_removal_retained_deliveries(...t.slice(0,2)),-1);
   const after=f.session.core.snapshot();assert.equal(after.barriers.length,before.barriers.length-3);assert(after.barriers.every(b=>!f.ids.includes(b.id)));assert.deepEqual(f.body(1),body);assert.notEqual(w.spatial_world_gate_removal_commit_bound(...t.slice(0,5),t[1]),1);assert.deepEqual(f.session.core.snapshot(),after);
   f.advance();assert.notDeepEqual(f.body(1),body);
  }finally{f.close();}
@@ -34,7 +38,7 @@ test('removal revalidates elapsed execution against its original prepared receip
 test('crossing inventory does not remove or suspend a route during inspection',()=>{
  const f=nativeGateCrossingFixture({install:false,core:createSpatialWorld(module)});try{
   const gate=f.gates[0],id=Number(gate.id.slice(10)),ids=f.session.core.addBarriersBatch(spatialGateBarriers({...gate,kind:'wall'}));assert.equal(f.service.installMechanism(gate.id,gate.material,{navigationBarriers:ids}).status,'installed');
-  assert.equal(f.w.spatial_world_gate_removal_version?.(),1);const route=f.route(),admitted=f.admit(route);assert.equal(admitted.status,'admitted');assert.equal(f.bridge.beginNativeRouteExecution().status,'started');f.bridge.commitNativeCausalClock();
+  assert.equal(f.w.spatial_world_gate_removal_version?.(),2);const route=f.route(),admitted=f.admit(route);assert.equal(admitted.status,'admitted');assert.equal(f.bridge.beginNativeRouteExecution().status,'started');f.bridge.commitNativeCausalClock();
   const before=f.session.core.snapshot(),body=f.body(1);assert.equal(f.w.nav_gate_removal_inspect_stops(id),1);assert.deepEqual(Array.from(new Float64Array(f.w.memory.buffer,f.w.nav_gate_addition_stop_actors_ptr(),1)),[900011]);assert.equal(f.w.spatial_world_gate_removal_stage(id),0);assert.equal(f.w.nav_intent_barrier_proposal_ticket(),0);assert.deepEqual(f.session.core.snapshot(),before);assert.deepEqual(f.body(1),body);for(const proxy of ids)assert.equal(f.w.spatial_remove_barrier(proxy),0);
  }finally{f.session.dispose();}
 });

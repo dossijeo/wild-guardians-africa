@@ -1,3 +1,4 @@
+import {nativeGateRemovalMatchesCarry} from '../world/native-barrier-addition.js';
 import {copyNativeShieldCropStop,sameNativeShieldCropStop} from '../world/native-shield-world.js';
 import {copyPendingAnimalCrop,copyPendingAnimalCropCohort,copyLiveAnimalWaveBirth,animalCropMatchesRequest,copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,sameRestoredAnimalStrike} from '../world/native-animal-crop-resource.js';
 import {sameGuardianPendingRequest} from '../world/native-guardian-fall-recovery.js';
@@ -1851,6 +1852,29 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
             nativeHomeRouteAttestationCovers(prior,reference)&&homeRequestCurrent(request,actor);
         },
         get routeRecord(){return current()?actor.current:null;},get executionEpoch(){return current()?actor.current.startTime:null;},get executionEnd(){return current()?actor.homeProof.reference.endTime:null;}});
+    },
+    retainCarryAcrossGateRemoval(gateId,deliveries,packetRoutes,{committing=false}={}){
+      const current=new Map();
+      for(const actor of actors.values()){
+        const proof=actor.consequenceProof;
+        if(proof?.gateIds.includes(gateId)&&consequenceCurrent(proof.reference,actor))current.set(proof.reference.actorId,{actor,proof});
+      }
+      if(current.size!==deliveries.length)throw Error('Native gate removal differs from its retained Carry owners');
+      const drawn=new Set();
+      for(const draw of packetRoutes){
+        const proof=current.get(draw.actorId)?.proof;
+        if(proof&&nativeTaskConsequenceAttestationCovers(proof,draw))drawn.add(draw.actorId);
+      }
+      const staged=deliveries.map(owner=>{
+        const {actor,proof}=current.get(owner.actorId)??{};
+        if(!nativeGateRemovalMatchesCarry(owner,proof)||!drawn.has(owner.actorId))
+          throw Error('Native gate removal lacks its exact Carry clock');
+        return {actor,proof:copyNativeTaskConsequenceAttestation({...proof,gateIds:proof.gateIds.filter(id=>id!==gateId)})};
+      });
+      if(committing)for(const {actor,proof} of staged){
+        actor.consequenceProof=proof;
+        actor.current.issuedConsequence=proof;
+      }
     },
     installConsequences(boundary,values=[],{bootstrap=false}={}){
       boundary=copyNativeWorldBoundary(boundary);

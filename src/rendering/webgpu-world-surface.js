@@ -272,6 +272,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const parts=nativeCenterRuin?[settlements.prepareCenterRuin(nativeCenterRuin,{signal:proposalSignal})]:options.shieldGeometry?[options.shieldGeometry.part]:nativeShieldProposal?[await agricultureVfx.prepareNativeShield(nativeShieldProposal.nativeShield.spell,{camera,signal:proposalSignal,removing:nativeShieldProposal.kind===4})]:
      barrierTemplate?(barrierTemplate.removal?settlements.prepareNativeWallRemoval(options.nativeBarrierWallEntities,{signal:proposalSignal,template:barrierTemplate}):await settlements.prepareNativeWallAdditions(options.nativeBarrierWallEntities,{signal:proposalSignal,template:barrierTemplate})):await dependents(view,{signal:proposalSignal});
     stoppedParts=parts;try{
+     if(barrierTemplate?.removal?.retainedDeliveries){
+      if(!workers)throw Error('Native gate removal Carry roster unavailable');
+      parts.unshift(...workers.prepareNativeGateRemovalCarry(barrierTemplate,{signal:proposalSignal}));
+     }
      for(const owner of completingStrikes){
       const part=await roster.prepareCenterRuinStrike(nativeCenterRuin,owner,{signal:proposalSignal});
       strikeParts.push(part);parts.push(part);

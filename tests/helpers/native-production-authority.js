@@ -147,7 +147,11 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    if(homePhase)
     graphics.client.registerClockBinding(buffer,{byteOffset:4,semantic:'origin-modulo',epoch:resources.startTime,period:1.25,nativeHome:reference});
   }
-  const metadata=barrier?{nativeBarrierAdditionTemplate:reference}:undefined;
+  let preparedTemplate=reference;
+  const removal=reference?.removal;
+  if(removal?.retainedDeliveries&&record.retainCarry?.forgeBody)preparedTemplate={...reference,removal:{...removal,
+   retainedDeliveries:removal.retainedDeliveries.map(owner=>({...owner,bodyId:owner.bodyId+1000}))}};
+  const metadata=barrier?{nativeBarrierAdditionTemplate:preparedTemplate}:undefined;
   const previousStop=barrier?records.findLast(prior=>['farm-arrival-stop','task-route-stop'].includes(prior.kind)&&prior.committed):null;
   if(previousStop)await previousStop.packet.presented;
   let cropGroup;
@@ -202,9 +206,14 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    packet=await prepareExistingGroup(graphics,[graphics.group,...record.gateGroups],
     {clock,nativeWorldBoundary:resources.worldBoundary,
      [kind==='task-start'?'nativeTaskStartTemplate':kind==='task-consequence'?'nativeTaskConsequenceTemplate':'nativeFarmArrivalTemplate']:reference},options.signal);
-  }else if(kind==='task-settlement'&&reference.sourceCarry.gateIds.length){
+   }else if(barrier&&reference.removal?.retainedDeliveries){
+    const carry=records.findLast(item=>item.kind==='task-consequence'&&item.committed);
+    const retained=carry.gateGroups.filter((_,index)=>carry.resources.gates[index].gateId!==Number(reference.removal.entityId.slice(10)));
+    packet=await prepareExistingGroup(graphics,[...(record.retainCarry?.omitClock?[]:[graphics.group]),...retained],
+     {clock,nativeWorldBoundary:resources.worldBoundary,...metadata},options.signal);
+   }else if(kind==='task-settlement'&&reference.sourceCarry.gateIds.length){
    const carry=records.findLast(item=>item.kind==='task-consequence'&&item.committed);
-   packet=await prepareExistingGroup(graphics,[graphics.group,...(carry?.gateGroups??[])],
+   packet=await prepareExistingGroup(graphics,[graphics.group,...(carry?.gateGroups?.filter((_,index)=>reference.sourceCarry.gateIds.includes(carry.resources.gates[index].gateId))??[])],
     {clock,nativeWorldBoundary:resources.worldBoundary,nativeTaskSettlementTemplate:reference},options.signal);
   }else if(gateGroups?.length&&(kind==='home-route'||arrival)){
    const groups=arrival?[...gateGroups]:[record.homeGroup??graphics.group,...gateGroups];
@@ -232,6 +241,13 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   async structureCommand(command){const captured={...command,sequence:++sequence};await authority.beginNativeStructureCommand(captured);return authority.execute(captured);},
   snapshot(){return JSON.parse(result.command({kind:'snapshot'}).snapshot);},
   advance(seconds=.05){return JSON.parse(result.command({kind:'advance',seconds,nightFastForward:false,steps:2}).snapshot);},
+  drawRetiredCarryMotor(gateId,at,boundary){
+   const carry=records.findLast(item=>item.kind==='task-consequence'&&item.committed);
+   const index=carry.resources.gates.findIndex(gate=>gate.gateId===gateId);
+   const metadata={clock:{...clock,elapsed:at,safeUntil:at,paused:true,segments:[]},nativeWorldBoundary:boundary};
+   encodeExistingGroup(graphics,[graphics.group,carry.gateGroups[index]],metadata);
+   return graphics.client.endFrame(metadata);
+  },
   drawCropCohort(at=confirmed.elapsed){
    const latest=records.findLast(record=>record.cropBinding||record.kind==='center-ruin'&&record.committed);
    const metadata={nativeWorldBoundary:latest.cropBinding?.reference.worldBoundary??latest.commit.worldBoundary,

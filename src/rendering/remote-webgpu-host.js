@@ -105,6 +105,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     }
   }
   let nativeWorldBoundary=null,worldBoundaryRequired=false;
+  // Game never reuses a removed structure ID within this authority epoch.
+  const removedGateClocks=new Set();
+  const gateClockId=binding=>binding.nativeGate?.gateId??(isNativeStoppedGate(binding.nativeStopped)?binding.nativeStopped.gateId:null);
+  const gateClockRemoved=binding=>removedGateClocks.has(gateClockId(binding));
   const frameBoundary=packet=>packet.admittedWorldBoundary??packet.metadata?.nativeWorldBoundary??null;
   const frameWorldCurrent=packet=>!worldBoundaryRequired||sameNativeWorldBoundary(frameBoundary(packet),nativeWorldBoundary);
   // The acquired receipt anchors a retained Repair curve of finite duration.
@@ -736,7 +740,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     binding.nativeRoute||binding.nativeGate||binding.nativeSuspended||binding.nativeResume||binding.nativeStart||binding.nativeConsequence||
     binding.nativeAnimalCrop||binding.nativeFarmArrival||binding.nativeHome||binding.nativeStroll||binding.nativeAction||
     binding.nativeSettlement||binding.nativeInitialIdleBody||binding.nativeIdleCycle);
-  const clockBindingCurrent=binding=>(!binding.restoredRepairRecord||binding.restoredRepairRecord.isCurrent())&&
+  const clockBindingCurrent=binding=>!gateClockRemoved(binding)&&(!binding.restoredRepairRecord||binding.restoredRepairRecord.isCurrent())&&
     (!binding.suspendedRecord||binding.suspendedRecord.isCurrent())&&(!binding.motionRecord||binding.motionRecord.isCurrent());
   function retainedHomeGateReplay(packet){
     // Keep the submitted pose while the certified leaf finishes its motion.
@@ -1450,6 +1454,12 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     for(const entry of pendingRetirement)tryRetire(entry);
     return true;
   }
+  function assertRetainedGateRemoval(removal,bindings,options){
+    const gateId=Number(removal.entityId.slice('structure-'.length));
+    if(bindings.some(binding=>gateClockId(binding)===gateId))throw Error('Native gate removal still includes its motor clock');
+    routeControl.retainCarryAcrossGateRemoval(gateId,removal.retainedDeliveries??[],bindings.flatMap(binding=>binding.nativeConsequence?[binding.nativeConsequence]:[]),options);
+    if(options?.committing)removedGateClocks.add(gateId);
+  }
   // Listing historical gate IDs never substitutes for the independent clocks
   // actually included in this retained frame's pinned resource snapshot.
   function assertTerminalGateClocks(reference,bindings){
@@ -1657,7 +1667,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     }
     assertTerminalGateClocks(packet.metadata.nativeHomeArrivalTemplate??packet.metadata.nativeTaskSettlementTemplate,preparedBindings);
     const removedGate=packet.metadata.nativeBarrierAdditionTemplate?.removal;
-    if(removedGate&&preparedBindings.some(binding=>(binding.nativeGate?.gateId??binding.nativeStopped?.gateId)===Number(removedGate.entityId.slice('structure-'.length))))throw Error('Native gate removal still includes its motor clock');
+    if(preparedBindings.some(gateClockRemoved))throw Object.assign(Error('Native gate motor was retired'),{code:'native-route-admission-obsolete'});
+    if(removedGate&&preparing)assertRetainedGateRemoval(removedGate,preparedBindings);
     if(preparing&&packet.metadata.nativeHomeArrivalTemplate){if(!packet.preparedHomeArrivalLease?.isPrepared())throw Error('Native Home absence lost its current source');const actor=packet.metadata.nativeHomeArrivalTemplate.actorId;if(preparedBindings.some(binding=>binding.nativeHome?.actorId===actor||binding.nativeRoute?.actorId===actor))throw Error('Native Home absence still includes its actor clock');}
     // One synchronous admission pass can share a lease for equal Host-owned
     // binding identities. This map never survives a yield or control event.
@@ -2653,6 +2664,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                if(other.some(key=>message[key]?.length)||message.nativeBarrierAdditions?.length!==1||!pending||pending.sequence!==hold.preparedFrameSequence)throw Error('Native solid addition lost its retained frame');
                const binding=copyNativeBarrierAdditionAttestation(message.nativeBarrierAdditions[0]);
                if(!sameNativeBarrierAdditionReference(binding.preparedReference,hold.preparedBarrierAdditionTemplate)||!sameNativeWorldBoundary(binding.reference.worldBoundary,boundary)||binding.reference.sourceControlSequence!==hold.sequence)throw Error('Native solid addition differs from its retained frame');
+               if(binding.reference.removal)assertRetainedGateRemoval(binding.reference.removal,pending.preparedClockBindings,{committing:true});
                pending.admittedWorldBoundary=boundary;pending.admittedBarrierAdditionBinding=binding;
                for(const clock of clockBindings.values())if(clock.nativeBarrierAddition&&sameNativeBarrierAdditionReference(clock.nativeBarrierAddition,binding.preparedReference)){
                  if(clock.barrierOrigin.proof){if(clock.barrierOrigin.proof===binding)continue;throw Error('Native solid Repair origin already acquired');}

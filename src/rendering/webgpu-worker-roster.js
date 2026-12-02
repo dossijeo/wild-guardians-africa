@@ -1,3 +1,4 @@
+import {copyNativeBarrierAdditionAttestation,nativeGateRemovalMatchesCarry,sameNativeBarrierAdditionReference} from '../world/native-barrier-addition.js';
 import {attachNativeSourcePresentation} from './native-source-presentation.js';
 import {stoppedCarryPublicationMatches} from '../world/native-task25-home-recovery.js';
 import {terrainStopWireProtocol} from '../simulation/terrain-stop-reservation.js';
@@ -863,6 +864,33 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
   value.binding.detach();value.variant.deactivate();retireNative(value);entry.actor.update();onSelectableChange();return true;
  }
 
+ function prepareNativeGateRemovalCarry(template,{signal}){
+  const {removal,worldBoundary}=template,gateId=Number(removal.entityId.slice('structure-'.length));
+  const owners=removal.retainedDeliveries??[];
+  return owners.map(owner=>{
+   const id=`worker-${owner.actorId}`,entry=entries.get(id),value=entry?.nativeState;
+   const previous=value?.nativeConsequenceBinding,reference=previous?.reference,packet=value?.packet;
+   if(!nativeGateRemovalMatchesCarry(owner,previous)||reference.worldBoundary.authorityEpoch!==worldBoundary.authorityEpoch||
+      reference.worldBoundary.nativeSession!==worldBoundary.nativeSession||!previous.gateIds.includes(gateId)||
+      !packet?.gates.some(gate=>gate.gateId===gateId))throw Error('Native gate removal has no matching Carry rig');
+   const successor=copyNativeTaskConsequenceAttestation({...previous,gateIds:previous.gateIds.filter(id=>id!==gateId)});
+   const nextPacket=Object.freeze({...packet,gates:Object.freeze(packet.gates.filter(gate=>gate.gateId!==gateId))});
+   let active=true,accepted=false,finalized=false;
+   const valid=()=>active&&!closed&&!signal.aborted&&entries.get(id)===entry&&entry.nativeState===value&&!entry.nativePending&&
+    value.nativeConsequenceBinding===previous&&value.packet===packet&&value.motion.valid()&&value.variant.current()&&value.binding.current()&&
+    carryingConfirmed(entry.entity)&&entry.entity.crateId===`crate-${reference.crateId}`;
+   const check=()=>{if(!valid())throw Error('Native gate removal Carry rig changed');};
+   check();
+   return {object:value.actor.root,signal,valid,eventRoots:()=>[value.actor.root],presentation:()=>({show:[],hide:[]}),
+    acceptNativeBarrierBinding(data){check();const proof=copyNativeBarrierAdditionAttestation(data);
+     if(!sameNativeBarrierAdditionReference(proof.preparedReference,template))throw Error('Native gate removal changed its Carry source');accepted=true;},
+    activate(){check();return true;},attach:check,rollback(){},
+    finalize(){check();if(!accepted||finalized)throw Error('Native gate removal has no Carry receipt');finalized=true;
+     return {retire(){check();value.nativeConsequenceBinding=successor;value.packet=nextPacket;active=false;},notify(){}};},
+    rollbackFinalized(){finalized=false;},cancel(){active=false;}
+   };
+  });
+ }
  // Retain the admitted assignment only when its full support survives the batch.
  function prepareNativeTerrainRetention(view,{exclude=new Set()}={}){
   if(closed||!view||!(view.changedKeys instanceof Set)||[...entries.values()].some(entry=>entry.nativePending))throw Error('Native terrain assignment retention unavailable');
@@ -1175,5 +1203,5 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
  function abortHistoricalMotion(){if(!historyRun)return;if(!experimentalHistoricalMotion.clock.status().active){cancelHistoricalMotion();return;}const run=historyRun;run.invalid=true;for(const value of run.installed)if(value.phaseSamples)try{value.entry.phase.hold();}catch{}for(const {entry} of run.moving)try{entry.motion.hold(experimentalHistoricalMotion.clock.elapsed);}catch{}}
  function cancelHistoricalMotion(){if(!historyRun)return;for(const value of historyRun.installed){if(value.kind==='moving')value.entry.motion.cancelAtStart();if(value.phaseSamples)value.entry.phase.reset();}const completed=historyRun;historyRun=null;for(const [id,entry] of completed.entries)if(entry.bakeResource)resumeBakedWalk(id,entry);}
  function setHistoricalActors(next){if(closed||historyRun)throw Error('Historical selection is busy');if(!Array.isArray(next)||next.some(id=>typeof id!=='string'||!id)||new Set(next).size!==next.length)throw TypeError('Invalid historical worker selection');ids.splice(0,ids.length,...next);selected.clear();for(const id of next)selected.add(id);for(const [id,entry] of entries){if(!selected.has(id))entry.motionPreparing?.controller.abort();else prepareLateHistoricalMotion(id,entry);}}
- return {sync,prepareRecoveredStoppedWorker,recoveredStoppedWorkerCurrent,prepareRecoveredWorkerRoute,prepareRecoveredTaskAction,recoveredTaskActionCurrent,prepareRecoveredTaskSettlement,recoveredTaskSettlementCurrent,prepareRecoveredInitialIdleBody,recoveredInitialIdleBodyCurrent,prepareRecoveredIdleCycle,recoveredIdleCycleCurrent,prepareNativeIdleStrollProposal,prepareNativeHomeArrivalProposal,prepareNativeRoute,prepareNativeResumeProposal,prepareNativeFarmArrivalProposal,prepareNativeHomeRouteProposal,prepareNativeTaskStartProposal,prepareNativeTaskConsequenceProposal,prepareNativeTaskActionProposal,prepareNativeTaskSettlementProposal,prepareNativeInitialIdleBodyProposal,prepareNativeIdleCycleProposal,releaseNativeIdleCycle,releaseNativeInitialIdleBody,releaseNativeTaskAction,releaseNativeTaskSettlement,releaseNativeRoute,prepareNativeTerrainRetention,prepareNativeTerrainStops,nativeRouteLease,nativeRouteCurrent,...(experimentalHistoricalMotion?{setHistoricalActors,historicalActorIds:()=>[...ids],prepareHistoricalMotion,startHistoricalMotion,historicalMotionCurrent,canFinishHistoricalMotion,finishHistoricalMotion,abortHistoricalMotion,cancelHistoricalMotion}:{}),...(import.meta.env?.DEV?{bindMotion(actorId,motion,renderer,getPickTime){const entry=entries.get(actorId);if(closed||!entry?.actor||entry.motionBinding)throw Error('Actor motion binding unavailable');const binding=bindWebGpuActorMotion({root:entry.actor.root,renderer,motion,actorId,getPickTime});entry.motionBinding=binding;return {dispose(){if(entry.motionBinding===binding)entry.motionBinding=null;binding.dispose();}};}}:{}),tick(now){assetBank.tick?.(now);},get(id){return entries.get(id)?.actor??null;},status(){let ready=0;for(const entry of entries.values())if(entry.actor)ready++;return {closed,count:entries.size,ready,pending:entries.size-ready,native: [...entries.values()].filter(entry=>entry.nativeState).length,nativePreparing:[...entries.values()].filter(entry=>entry.nativePending).length,assets:assetBank.status?.()??null};},dispose(){if(closed)return;closed=true;walkRetries.dispose();actionRetries.dispose();for(const [id,entry] of entries)remove(id,entry);if(ownsAssetBank)assetBank.dispose();}};
+ return {sync,prepareNativeGateRemovalCarry,prepareRecoveredStoppedWorker,recoveredStoppedWorkerCurrent,prepareRecoveredWorkerRoute,prepareRecoveredTaskAction,recoveredTaskActionCurrent,prepareRecoveredTaskSettlement,recoveredTaskSettlementCurrent,prepareRecoveredInitialIdleBody,recoveredInitialIdleBodyCurrent,prepareRecoveredIdleCycle,recoveredIdleCycleCurrent,prepareNativeIdleStrollProposal,prepareNativeHomeArrivalProposal,prepareNativeRoute,prepareNativeResumeProposal,prepareNativeFarmArrivalProposal,prepareNativeHomeRouteProposal,prepareNativeTaskStartProposal,prepareNativeTaskConsequenceProposal,prepareNativeTaskActionProposal,prepareNativeTaskSettlementProposal,prepareNativeInitialIdleBodyProposal,prepareNativeIdleCycleProposal,releaseNativeIdleCycle,releaseNativeInitialIdleBody,releaseNativeTaskAction,releaseNativeTaskSettlement,releaseNativeRoute,prepareNativeTerrainRetention,prepareNativeTerrainStops,nativeRouteLease,nativeRouteCurrent,...(experimentalHistoricalMotion?{setHistoricalActors,historicalActorIds:()=>[...ids],prepareHistoricalMotion,startHistoricalMotion,historicalMotionCurrent,canFinishHistoricalMotion,finishHistoricalMotion,abortHistoricalMotion,cancelHistoricalMotion}:{}),...(import.meta.env?.DEV?{bindMotion(actorId,motion,renderer,getPickTime){const entry=entries.get(actorId);if(closed||!entry?.actor||entry.motionBinding)throw Error('Actor motion binding unavailable');const binding=bindWebGpuActorMotion({root:entry.actor.root,renderer,motion,actorId,getPickTime});entry.motionBinding=binding;return {dispose(){if(entry.motionBinding===binding)entry.motionBinding=null;binding.dispose();}};}}:{}),tick(now){assetBank.tick?.(now);},get(id){return entries.get(id)?.actor??null;},status(){let ready=0;for(const entry of entries.values())if(entry.actor)ready++;return {closed,count:entries.size,ready,pending:entries.size-ready,native: [...entries.values()].filter(entry=>entry.nativeState).length,nativePreparing:[...entries.values()].filter(entry=>entry.nativePending).length,assets:assetBank.status?.()??null};},dispose(){if(closed)return;closed=true;walkRetries.dispose();actionRetries.dispose();for(const [id,entry] of entries)remove(id,entry);if(ownsAssetBank)assetBank.dispose();}};
 }

@@ -49,6 +49,7 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
  if(softDepth!==null&&!softDepth?.depthNode?.isTextureNode||confirmedClock!==null&&!confirmedClock?.node?.isNode||blessingVisibleAt!==null&&typeof blessingVisibleAt!=='function'||blessingWoundAt!==null&&typeof blessingWoundAt!=='function')throw TypeError('Invalid settlement presentation options');
  if(resourceRegistry!==null&&typeof resourceRegistry?.adopt!=='function'||characterData!==null&&typeof characterData?.open!=='function'||!scene?.isScene||!state||typeof residency?.get!=='function'||pipelineAdmission!==null&&typeof pipelineAdmission.prepare!=='function'||typeof loadProgressiveCenter!=='function'||typeof onError!=='function'||onCameraStructures!==null&&typeof onCameraStructures!=='function'||onSelectableChange!==null&&typeof onSelectableChange!=='function')throw TypeError('Invalid WebGPU settlements');
  const resourceOwner=++nextSettlementResourceOwner,resourceLeases=new Map(),blessingClock=confirmedClock?.node??uniform(state.elapsed??0);let nextResource=0,vineTask=null;
+ const retiredNativeWalls=new Set();
  const abort=new AbortController(),manager=new THREE.LoadingManager(),resources=new Set(),bitmaps=new Set(),entries=new Map(),preparedWalls=new Map(),preparedCenters=new Map(),preparedVillages=new Map(),banks=new Map(),transitions=[],villageTransitions=[],progressiveCenters=new Set(),centerTemplates=new Set();let closed=false,catalogues=null,failure=null,textureFailure=null,centerTextured=0,cameraSignature=null,villagePreviewTarget=null,villageFeedbackId=null,pendingUploads=0;
  const ensure=()=>{if(closed||abort.signal.aborted)throw new DOMException('Settlements disposed','AbortError');};
  const track=(value,dispose,kind)=>{if(!resourceRegistry||resourceLeases.has(value))return;let lease;try{lease=resourceRegistry.adopt({namespace:'structure-source',key:`${resourceOwner}:${kind}:${++nextResource}`,dispose});lease.commit();resourceLeases.set(value,lease);}catch(error){if(lease)lease.release();else dispose();throw error;}};
@@ -176,7 +177,7 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
    activate(){check();if(armed)throw Error('Native wall removal already armed');armed=true;return true;},
    attach(){check();if(!armed||attached)throw Error('Native wall removal not armed');attached=true;},
    rollback(){attached=false;armed=false;},
-   finalize(){check();if(!accepted||!attached||finalized)throw Error('Native wall removal lacks its commit');finalized=true;return {retire(){check();active=false;delete entry.nativeRemoval;remove(id,entry);},notify(){onSelectableChange?.();}};},
+   finalize(){check();if(!accepted||!attached||finalized)throw Error('Native wall removal lacks its commit');finalized=true;return {retire(){check();active=false;retiredNativeWalls.add(id);delete entry.nativeRemoval;remove(id,entry);},notify(){onSelectableChange?.();}};},
    rollbackFinalized(){finalized=false;},
    cancel(){if(!active)return false;if(finalized)throw Error('Native wall removal already finalized');part.rollback();active=false;delete entry.nativeRemoval;return true;}
   };entry.nativeRemoval=part;return [part];
@@ -332,6 +333,9 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
   }catch(error){for(const part of parts.reverse())part.cancel();throw error;}
  }
  function sync(events=[],{ignoreUnmatched=false}={}){if(closed)return;if(!confirmedClock)blessingClock.value=state.elapsed??0;const desired=new Map();for(const village of state.villages??[])desired.set('v:'+village.id,{kind:'village',entity:village,key:village.culture});for(const entity of state.structures??[]){if(entity.kind==='center')desired.set('s:'+entity.id,{kind:'center',entity,key:centerCulture(entity,state)});else if(entity.kind==='wall')desired.set('s:'+entity.id,{kind:'wall',entity,key:entity.material});}
+  // The committed frame can remove this owner before Surface catches up with
+  // Game. Ignore intervening snapshots until the publication of its absence.
+  for(const id of retiredNativeWalls)if(!desired.delete(id))retiredNativeWalls.delete(id);
   for(const [id,entry] of entries){const wanted=desired.get(id);if(!wanted||entry.kind!==wanted.kind||entry.key!==wanted.key)remove(id,entry);}
   for(const [id,record] of preparedCenters){
    if(!record.ready)continue;
