@@ -34,6 +34,17 @@ function capture(reload){
    advanced:{elapsed:10.05,at:105},drained}}:{liveMixedCut:{elapsed:cut,fixtureSha256,animal:draw[0],drained}})};
 }
 
+function witnessStrike(report,dispatch){
+ const draw=report.raid.draw[1],boundary=Object.assign(draw.ref.worldBoundary,{version:1,nativeSession:1,ticket:5});
+ draw.ref.requestSequence=14;
+ const stage=(stage,elapsed,at,extra={})=>({stage,actorId:'animal-28',requestSequence:14,elapsed,at,...extra});
+ const stages=[stage('dispatch',dispatch,90),stage('prepare',10.75,100,{boundary}),stage('ready',10.875,125,{boundary}),
+  stage('admission-result',11,665,{status:'committed',preparedBoundary:boundary,boundary:{...boundary,ticket:6,effectiveTime:11}})];
+ const fence=[['opportunity-request',125],['opportunity-ready',140],['quiescence-ack',660]].map(([stage,at])=>({stage,at,boundary}));
+ report.notes.push({kind:'mutation-drained-held',boundary,holdId:2,at:150},{kind:'mutation-ack',boundary,holdId:2,at:650});
+ report.raid.firstStrike={draw:structuredClone(draw),stages,fence};
+}
+
 for(const [name,change,field,error] of [
  ['compares only the shared suffix',()=>{},null,null],
  ['separates impact timing from consequences',r=>{r.raid.events[0].simulationTime+=.05;},'sameEventTimes',null],
@@ -48,11 +59,17 @@ for(const [name,change,field,error] of [
   r.raid.gateOpening=0;r.raid.terminalGate={opening:0,elapsed:21,submission:{kind:'gate-submitted',receipt:{
    worldBoundary:{authorityEpoch:'reload/1'},gateIds:[7],sequence:498,elapsed:20}}};
  },null,/Different terminal observation policies/],
+ ['splits logical Strike27 admission from wall time',(r,l)=>{witnessStrike(l,10.25);witnessStrike(r,10.5);},null,null],
+ ['requires both Strike27 traces',r=>witnessStrike(r,10.5),null,/Different Strike27 trace policies/],
+ ['rejects an unrelated Strike27 fence',(r,l)=>{
+  witnessStrike(l,10.25);witnessStrike(r,10.5);
+  r.raid.firstStrike.fence[1].boundary={...r.raid.firstStrike.fence[1].boundary,ticket:9};
+ },null,/Missing or out-of-order Strike27 fence/],
 ])test(`continuous and restored raid: ${name}`,t=>{
  const dir=mkdtempSync(join(tmpdir(),'wg-live-mixed-'));
  t.after(()=>rmSync(dir,{recursive:true}));
- const live=join(dir,'live.json'),reload=join(dir,'reload.json'),save=join(dir,'cut.save.json'),restored=capture(true);change(restored);
- writeFileSync(live,JSON.stringify(capture(false)));writeFileSync(reload,JSON.stringify(restored));
+ const live=join(dir,'live.json'),reload=join(dir,'reload.json'),save=join(dir,'cut.save.json'),restored=capture(true),continuous=capture(false);change(restored,continuous);
+ writeFileSync(live,JSON.stringify(continuous));writeFileSync(reload,JSON.stringify(restored));
  writeFileSync(save,checkpoint+(name==='rejects changed checkpoint bytes'?'\n':''));
  const result=spawnSync(process.execPath,[script,live,reload,save],{encoding:'utf8'});
  assert.equal(result.status,field||error?1:0,result.stderr);
@@ -64,4 +81,11 @@ for(const [name,change,field,error] of [
  assert.deepEqual(receipt.remainingApproach,{live:1,reload:1,reloadMinusLive:0});
  assert.equal(receipt.firstTimingDifference.acquisition,null);
  assert.equal(receipt.firstTimingDifference.event?.index,field?0:undefined);
+ if(restored.raid.firstStrike){
+  assert.equal(receipt.firstStrikeAdmission.reloadMinusLive.clock.dispatch,.25);
+  assert.equal(receipt.firstStrikeAdmission.reloadMinusLive.simulationSeconds.dispatchToPrepare,-.25);
+  assert.equal(receipt.firstStrikeAdmission.reloadMinusLive.simulationSeconds.prepareToReady,0);
+  assert.equal(receipt.firstStrikeAdmission.live.wallMilliseconds.injectedFence,500);
+  assert.equal(receipt.firstStrikeAdmission.reloadMinusLive.wallMilliseconds.injectedFence,0);
+ }
 });

@@ -2638,7 +2638,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   no se observaron en un corte terminal equivalente. El siguiente contraste
   exige cierre confirmado y drenaje en ambos casos (`QA_MIXED_TERMINAL_GATE=1`),
   sin atribuirle la diferencia anterior de Strike27.
-  El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
+  En el [par NVIDIA con Strike27 instrumentado](performance/native-desert-mixed-live-reload-strike-20261202.json),
+  ambos recorridos confirmaron apertura 0, dos impactos, 560 HP y el drenaje.
+  El programa de aproximación fijó el mismo final en t298,0753. Strike27 se
+  adquirió a t301,45 en continuo y t300,50 tras recargar. De los 950 ms
+  de diferencia en el reloj de simulación, 850 transcurrieron entre
+  preparación y READY, 50 antes de la solicitud y 50 de READY a GO.
+  El primer dibujo confirmó la hora de GO en cada recorrido. La retención
+  inyectada por el arnés duró 509 y 507 ms de pared, respectivamente.
+  Sigue abierta la causa de la variación dentro de la preparación.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

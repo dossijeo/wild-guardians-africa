@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual as equal} from 'node:util';
+import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../../src/world/native-world-boundary.js';
+import {firstStrikeTiming} from './first-strike-witness.mjs';
 
 const [livePath,reloadPath,checkpointPath]=process.argv.slice(2);
 if(!livePath||!reloadPath||!checkpointPath)throw Error('Usage: node compare-live-mixed-raid.mjs <live.json> <reload.json> <captured.save.json>');
@@ -96,6 +98,36 @@ function approachRemainingAtCut(r){
 }
 const remainingApproach={live:approachRemainingAtCut(live),reload:approachRemainingAtCut(reload)};
 remainingApproach.reloadMinusLive=remainingApproach.reload-remainingApproach.live;
+
+function measureFirstStrike(report,remaining){
+ const trace=report.raid.firstStrike,draw=report.raid.draw.find(row=>row.ref.kind===27);
+ assert.deepEqual(trace.draw,draw,'Strike27 trace identifies a different Draw submission');
+ const boundary=copyNativeWorldBoundary(draw.ref.worldBoundary);
+ const timing=firstStrikeTiming({draw,stages:trace.stages});
+ const matching=row=>sameNativeWorldBoundary(row.boundary,boundary);
+ const stage=name=>trace.fence.find(row=>row.stage===name&&matching(row));
+ const request=stage('opportunity-request'),ready=stage('opportunity-ready'),ack=stage('quiescence-ack');
+ const hold=report.notes.find(row=>row.kind==='mutation-drained-held'&&matching(row));
+ const release=report.notes.find(row=>row.kind==='mutation-ack'&&row.holdId===hold?.holdId&&matching(row));
+ assert.ok([request,ready,hold,release,ack].every(row=>Number.isFinite(row?.at))&&
+  request.at<=ready.at&&ready.at<=hold.at&&hold.at<=release.at&&release.at<=ack.at,'Missing or out-of-order Strike27 fence');
+ const approachProgramEnd=cut.elapsed+remaining;
+ return {
+  clock:{approachProgramEnd,dispatch:timing.dispatch,prepared:timing.prepared,ready:timing.ready,acquired:timing.acquired,firstDraw:timing.firstDraw},
+  simulationSeconds:{programEndToDispatch:timing.dispatch-approachProgramEnd,dispatchToPrepare:timing.prepared-timing.dispatch,
+   prepareToReady:timing.prepareToReadySeconds,readyToAcquire:timing.readyToAcquiredSeconds,acquireToDraw:timing.firstDraw-timing.acquired},
+  wallMilliseconds:{prepareToReady:timing.prepareToReadyMs,readyToResult:timing.readyToResultMs,
+   drawOpportunity:ready.at-request.at,quiescence:ack.at-ready.at,injectedFence:release.at-hold.at},
+ };
+}
+assert.equal(!!live.raid.firstStrike,!!reload.raid.firstStrike,'Different Strike27 trace policies');
+let firstStrikeAdmission;
+if(live.raid.firstStrike){
+ const left=measureFirstStrike(live,remainingApproach.live),right=measureFirstStrike(reload,remainingApproach.reload);
+ const differences=(a,b)=>Object.fromEntries(Object.keys(a).map(key=>[key,b[key]-a[key]]));
+ firstStrikeAdmission={live:left,reload:right,reloadMinusLive:{clock:differences(left.clock,right.clock),
+  simulationSeconds:differences(left.simulationSeconds,right.simulationSeconds),wallMilliseconds:differences(left.wallMilliseconds,right.wallMilliseconds)}};
+}
 const firstClockDifference=(rows,next,key,offset=0)=>{
  const index=rows.findIndex((row,i)=>i>=offset&&row[key]!==next[i][key]);
  return index<0?null:{index,live:rows[index][key],reload:next[index][key],reloadMinusLive:next[index][key]-rows[index][key]};
@@ -108,5 +140,5 @@ const firstTimingDifference={
 console.log(JSON.stringify({scope:'Continuous authority vs restoration of its captured checkpoint; ordinary Hosted pacing after capture',revision:live.revision,
  liveStartupPacing:cut.startupPacing??'ordinary',terminalObservation:a.terminalGate?'confirmed gate closure':'animal absence observed; gate may still be closing',
  fixtureSha256:cut.fixtureSha256,cutElapsed:cut.elapsed,verifiedSavedOrigins:true,sameOutcome,sameEvents,sameDrawStages,sameEventTimes,sameDrawTimes,
- remainingApproach,firstTimingDifference,live:a,reload:b},null,2));
+ remainingApproach,firstTimingDifference,...(firstStrikeAdmission?{firstStrikeAdmission}:{}),live:a,reload:b},null,2));
 if(!(sameOutcome&&sameEventTimes&&sameDrawTimes))process.exitCode=1;
