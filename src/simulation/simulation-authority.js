@@ -1989,13 +1989,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const resources=nativeResourcePreparation,manifest=getTerrainManifest?.(),minSequence=sequence;
       if(!resources||!manifest)throw Error('Native structure preparation lacks its resource owner');
       const stop=farm?planner.stopNativeFarmArrivalAfterGpuQuiescence:planner.stopNativeTaskRouteAfterGpuQuiescence;
-      const gate=task&&owner.removalGate?.target;
+      const gate=owner.removalGate?.target;
       if(gate){
         const beforeFirst=!owner.stoppedTasks?.length;
-        const source=beforeFirst?activeGateStopRecovery(currentTask.nativeRoute,removingGateId):null;
-        if(source||!beforeFirst&&owner.removalGate.wasOpen&&gate.gateOpen===1)
-          owner.gateStopCut={world:planner.nativeWorldResourceBoundary(),gate,route:currentTask.nativeRoute,
-            ...(source?{source}:{})};
+        const source=beforeFirst?activeGateStopRecovery(farm?23:14,farm??planner.nativeTaskStartBinding(actor),removingGateId):null;
+        if(source||currentTask&&!beforeFirst&&owner.removalGate.wasOpen&&gate.gateOpen===1)
+          owner.gateStopCut={world:planner.nativeWorldResourceBoundary(),gate,...(source?{source}:{route:currentTask.nativeRoute})};
       }
       const stopped=await stop({actorId:actor,getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
         ...(task&&removingGateId!==null?{removingGateId}:{}),
@@ -2244,23 +2243,25 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     loss.receipt=receipt;
     return receipt;
   }
-  function activeGateStopRecovery(task,gateId){
+  function activeGateStopRecovery(kind,binding,gateId){
+    if(!binding)return null;
     const route=recoveryRoute(),members=route&&(route.members??[route]);
-    const index=members?.findIndex(row=>row.kind===14&&row.actorId===task.actorId);
+    const index=members?.findIndex(row=>row.kind===kind&&row.actorId===binding.reference.actorId);
     if(index===undefined||index<0)return null;
     const group=recoveryGroup(route),world=planner.nativeWorldResourceBoundary();
     if(!group||group.executions.length!==members.length||!route.members&&
        !sameNativeWorldBoundary(group.executions[0].binding.reference.worldBoundary,world)||
        group.executions.some((row,i)=>!recoverableExecution(members[i].kind,row,group)))return null;
     const execution=group.executions[index];
-    if(!sameNativeRouteReference(execution.nativeRoute,task)||!execution.binding.gateIds.includes(gateId))return null;
-    return {route,bindings:group.executions.map(({binding})=>binding)};
+    if(execution.arrived||!nativeWorkerRouteRecoveryProfile(kind).sameAttestation(execution.binding,binding)||
+       !binding.gateIds.includes(gateId))return null;
+    return {route,index,bindings:group.executions.map(({binding})=>binding)};
   }
   function activeGateStopRecoveryCurrent(source,route=source.route){
     const {idleCyclePhases,...descriptor}=route;
     if(JSON.stringify(descriptor)!==JSON.stringify(source.route))return false;
     const group=recoveryGroup(route),members=route.members??[route];
-    return group?.executions.length===source.bindings.length&&group.executions.every((row,i)=>{
+    return group?.executions.length===source.bindings.length&&!group.executions[source.index].arrived&&group.executions.every((row,i)=>{
       const {kind}=members[i];
       return nativeWorkerRouteRecoveryProfile(kind).sameAttestation(row.binding,source.bindings[i])&&recoverableExecution(kind,row,group);
     });
@@ -2270,9 +2271,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const time=game.elapsed;
     const pendingStopCurrent=()=>{
       if(!gateStopCut)return true;
-      const {gate,route,source}=gateStopCut,execution=planner.nativeTaskExecution(route.actorId);
-      return nativeGateOwners.includes(gate)&&execution?.arrived===false&&sameNativeRouteReference(execution.nativeRoute,route)&&
-        (source?activeGateStopRecoveryCurrent(source):gate.gateOpen===1);
+      const {gate,route,source}=gateStopCut;
+      if(!nativeGateOwners.includes(gate))return false;
+      if(source)return activeGateStopRecoveryCurrent(source);
+      const execution=planner.nativeTaskExecution(route.actorId);
+      return gate.gateOpen===1&&execution?.arrived===false&&sameNativeRouteReference(execution.nativeRoute,route);
     };
     const current=()=>!closed&&!nativeStructureFailure&&control===nativeIntentControl&&resources===nativeResourcePreparation&&
       nativeProduction.isQuiesced(receipt)&&game.elapsed===time&&sameNativeWorldBoundary(planner.nativeWorldResourceBoundary(),cut.world)&&pendingStopCurrent();

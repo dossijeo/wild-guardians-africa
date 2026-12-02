@@ -1,21 +1,95 @@
 import test from 'node:test';import assert from 'node:assert/strict';
+import {MessageChannel} from 'node:worker_threads';
 import {nativeFarmArrivalRouteFixture} from '../tests/helpers/native-farm-arrival-route.js';
 import {nativeProductionAuthority,untilProduction} from '../tests/helpers/native-production-authority.js';
+import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
+import {floorFloat32} from '../src/rendering/float32-time.js';
+import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
+import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {centerServicePoint} from '../src/world/centers.js';
 import {rational} from '../src/simulation/money.js';
 import {awakeningState} from '../src/simulation/awakenings.js';
 async function pump(f,promise){let done=false,value,error;promise.then(v=>{done=true;value=v;},e=>{done=true;error=e;});for(let i=0;i<2000&&!done;i++)await f.present();assert(done,'removal did not settle');if(error)throw error;return value;}
-async function ordinary({solid=false,blessed=false,legacy=false,onReady,onCommit}={}){
+async function ordinary({solid=false,blessed=false,legacy=false,nativeWorkerLifecycle=false,onReady,onCommit}={}){
  const source=nativeFarmArrivalRouteFixture({peer:false}),state=structuredClone(source.state),worker=state.workers[0],center=state.structures.find(s=>s.id===worker.centerId),goal=centerServicePoint(center,state,.8);
  center.x+=-14-goal.x;center.z+=3.2-goal.z;Object.assign(worker,{x:-14,z:11.8});state.villages.find(v=>v.id===worker.villageId).entry={x:-14,z:11.8};state.ledger.balance=rational(100000);
  if(legacy){state.workers=[];state.tasks=[];}
  const gate={id:`structure-${state.nextId++}`,created:29207,kind:'wall',material:'zarzas',gate:!solid,x:solid?-6:-14,z:8.2,yaw:0,maxHp:60,hp:60,status:'intact',villageId:'village-1',cost:10,collapseRemaining:0,...(!solid?{gateOpen:0}:{})};
  state.structures.push(gate);if(blessed){const a=awakeningState(state);a.total++;gate.blessing={version:1,ordinal:a.total,day:state.day,at:state.elapsed};}
  source.close();const chunks=[...Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`),'2,-1','2,0','2,1'];
- const f=await nativeProductionAuthority(state,{chunkKeys:chunks,onReady,onCommit});
+ const f=await nativeProductionAuthority(state,{chunkKeys:chunks,nativeWorkerLifecycle,drawFarmGate:nativeWorkerLifecycle,onReady,onCommit});
  if(!legacy){await untilProduction(f,()=>f.records.some(r=>r.kind==='farm-arrival'&&r.committed));if(!solid){let opening=0;for(let i=0;i<100&&!(opening>0&&opening<1);i++){const s=f.advance(.05);await f.present();opening=s.structures.find(e=>e.id===gate.id).gateOpen;}assert(opening>0&&opening<1,'must remove during a real native swing');}}
  return {f,gate,command:{kind:'removeWall',id:'remove-swing-gate',targetId:gate.id}};
 }
+for(const preparerFirst of [false,true])test(`loss before the first Farm Stop24 preserves its gate (${preparerFirst?'preparer first':'hold first'})`,{timeout:30000},async t=>{
+ let withheld,releaseReady,binding;
+ const ready=new Promise(resolve=>releaseReady=resolve),ports=new MessageChannel();
+ const {f,gate,command}=await ordinary({nativeWorkerLifecycle:true,onReady(record){
+  if(record.kind==='farm-arrival-stop'){withheld=record;return ready;}
+ },onCommit(record,receipt){if(record.kind==='farm-arrival')binding=receipt.nativeFarmArrivalBinding;}});
+ let replacement,attached=false;
+ try{
+  const cut=f.snapshot(),at=cut.elapsed,ref=binding.reference,epoch=ref.worldBoundary.effectiveTime;
+  const gateId=Number(gate.id.slice(10));
+  assert.deepEqual(binding.gateIds,[gateId]);
+  const cancelled=assert.rejects(f.authority.prepareNativeStructureCommand(command),/Native structure stop/);
+  cancelled.catch(()=>{});
+  await untilProduction(f,()=>withheld,{publish:false});
+  const abandoned=assert.rejects(withheld.packet.presented);
+  abandoned.catch(()=>{});
+  assert.equal(withheld.resources.nativeStop.routes[0].bodyId,ref.bodyId);
+  if(preparerFirst){f.retireResourceEndpoint();releaseReady();await cancelled;}
+  const losing=f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+  losing.catch(()=>{});
+  f.gpu.device.destroy();if(!preparerFirst){f.retireResourceEndpoint();releaseReady();}
+  const hold=await losing;
+  await cancelled;await abandoned;
+  assert.equal(withheld.committed,false);
+  assert(!f.records.some(row=>row.kind==='barrier-addition'));
+  const route=await f.authority.terminalWorkerRoute();
+  assert.deepEqual(route,{kind:23,actorId:ref.actorId});
+  assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted/);
+  replacement=await drawFixture({capabilities:{nativeFarmArrivalVersion:1,nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1}},
+    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+  const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  assert.deepEqual(source.execution.binding,binding);
+  for(const key of ['x','z','runPhase','walkPhase','carryPhase'])assert.equal(source.execution[key],cut.workers[0][key]);
+  const {host,client}=replacement,resourceEnd=nativeClockResourceEnd(epoch,ref.endTime);
+  function group(descriptor){
+   const buffer=client.device.createBuffer({size:4,usage:72});
+   client.device.queue.writeBuffer(buffer,0,new Float32Array(1));
+   client.registerClockBinding(buffer,{semantic:'relative',byteOffset:0,epoch,resourceEnd,...descriptor});
+   return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+  }
+  const farm=group({nativeFarmArrival:ref}),motor=group({nativeGate:{gateId,worldBoundary:ref.worldBoundary}});
+  const frame=groups=>replacement.frame(0,{nativeWorldBoundary:ref.worldBoundary,
+   clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
+  await assert.rejects(frame([farm]),/Replacement requires its bound worker clock/);
+  const drawing=frame([farm,motor]);drawing.catch(()=>{});
+  await flush();await host.idle();
+  await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
+  host.present();await drawing;
+  const proof=await f.authority.checkHeldDraw(30,hold,route),age=floorFloat32(at-epoch);
+  assert.equal(proof.relativeTime,age);
+  assert.equal(proof.nativeGate.gateId,gateId);
+  const pick=captureNativeRoutePickFrame(host.inspect());
+  assert.equal(pick.getFarmArrivalTime(ref,epoch),epoch+age);
+  await f.attachRecoveredResources(replacement);attached=true;
+  assert(f.authority.resumeNativeIntentProduction(hold));
+  assert.deepEqual(f.snapshot().structures.find(row=>row.id===gate.id),cut.structures.find(row=>row.id===gate.id));
+  let after;
+  for(let i=0;i<150;i++){after=f.advance(.05);await f.present();if(after.workers[0].z<gate.z-.8)break;}
+  assert(after.workers[0].z<gate.z-.8,'The original Farm must cross its gate');
+  assert.equal(f.records.filter(row=>row.kind==='farm-arrival'&&row.committed).length,1);
+  assert.deepEqual(after.ledger,cut.ledger);
+  assert.deepEqual(f.faults,[]);assert.deepEqual(host.inspect().errors,[]);
+  t.diagnostic(JSON.stringify({preparerFirst,at,age,body:ref.bodyId,gate:gate.id,world:ref.worldBoundary.ticket,
+    cancelled:withheld.resources.worldBoundary.ticket,crossedAt:after.elapsed,z:after.workers[0].z}));
+ }finally{
+  releaseReady();
+  try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
+ }
+});
 for(const mode of ['commit','cancel','stale','blessed'])test(`prepared ordinary removal during crossing: ${mode}`,async()=>{
  const {f,gate,command}=await ordinary({blessed:mode==='blessed'});try{
   const before=f.snapshot(),first=f.records.find(r=>r.kind==='farm-arrival').resources.nativeFarmArrival;
