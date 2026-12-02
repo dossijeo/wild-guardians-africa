@@ -2657,6 +2657,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   drenó. Este segundo par acredita las etapas de preparación y conserva
   el corte del tutorial como fallo del contraste terminal. Queda separar
   la cola, la construcción de las variantes y el READY del pipeline.
+  El [par por pase y ticket](performance/native-desert-mixed-strike-pipelines-20261202.json)
+  confirma las mismas consecuencias, apertura 0 y drenaje en ambos casos.
+  Strike27 se preparó a t298,15 en los dos. La recarga adquirió 1,05 s
+  lógicos antes y toda esa diferencia se acumuló antes de READY.
+  La cola y la espera del envío anterior quedaron por debajo de 1 ms
+  por recorrido. El ticket de los materiales de vuelta a locomoción
+  duró 988 ms en continuo y 38 ms en recarga. El del golpe duró 842 y
+  887 ms. Ambos tickets recorrieron color y sombra, con un intento cada
+  uno. En el ticket de vuelta, la llamada síncrona y la espera de sus
+  promesas sumaron 941 ms en continuo y 2,4 ms en recarga. Estas marcas
+  no separan la compilación del proceso GPU ni acreditan la causa del
+  trabajo evitado. El arnés permitía cerrar el mensaje de Multiplicar
+  por la interfaz después de la incursión. No apareció esa pausa en el par.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

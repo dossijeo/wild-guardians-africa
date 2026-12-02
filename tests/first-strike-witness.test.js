@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {firstStrikePreparation,firstStrikeTiming,matchesFirstStrikeAdmission,matchesRaidAdmission,raidAdmissionTiming} from '../tools/guardian/first-strike-witness.mjs';
+import {firstStrikePipelineTiming,firstStrikePreparation,firstStrikeTiming,matchesFirstStrikeAdmission,matchesRaidAdmission,raidAdmissionTiming} from '../tools/guardian/first-strike-witness.mjs';
 
 const prepared={version:1,authorityEpoch:'a',nativeSession:1,ticket:4,effectiveTime:408.7};
 const acquired={...prepared,ticket:5,effectiveTime:410};
@@ -71,4 +71,38 @@ test('rejects absent, duplicate and backwards preparation observations',()=>{
  assert.throws(()=>measure([surface[0],...surface]),/Incomplete or ambiguous/);
  assert.throws(()=>measure([...surface.slice(0,-1),{...surface.at(-1),at:2700}]),/Out-of-order/);
  assert.throws(()=>measure([...surface.slice(0,-1),{...surface.at(-1),sequence:32}]),/Out-of-order/);
+});
+
+const pipelineMark=(step,at,extra={})=>({step,at,ticketSerial:1,ticketIndex:0,root:4,actorId:28,requestSequence:2,
+ boundary:prepared,materials:['Animal coat'],...extra});
+const compileMarks=(pass,times,extra={})=>times.map((at,i)=>pipelineMark(['compile-enter','compile-return','compile-settled'][i],at,{pass,passId:1,...extra}));
+const pipelineRows=[
+ pipelineMark('ticket-requested',1510),pipelineMark('enqueued',1515),pipelineMark('dequeued',1535),pipelineMark('prior-post-cleared',1545),
+ ...compileMarks('color',[1550,1556,1570]),...compileMarks('shadow',[1571,1580,1600],{light:5}),pipelineMark('ticket-ready',1605),
+];
+
+test('accounts for waiting, synchronous recording and completion of each pipeline pass',()=>{
+ const measured=firstStrikePipelineTiming({draw:timingDraw,surface,pipelines:[pipelineMark('enqueued',0,{boundary:acquired}),...pipelineRows]});
+ assert.deepEqual(measured.wallMilliseconds,{queue:20,priorFramePost:10,recording:15,settling:34,other:16,betweenTickets:105});
+ assert.deepEqual(measured.tickets[0].passes.map(p=>[p.pass,p.recordingMs,p.settlingMs]),[['color',6,14],['shadow',9,20]]);
+});
+
+test('rejects a partial, foreign or mismatched pipeline completion',()=>{
+ const measure=pipelines=>firstStrikePipelineTiming({draw:timingDraw,surface,pipelines});
+ assert.throws(()=>measure(pipelineRows.filter(r=>r.step!=='prior-post-cleared')),/Incomplete Strike27 pipeline ticket/);
+ assert.throws(()=>measure(pipelineRows.map(r=>r.step==='compile-settled'?{...r,actorId:99}:r)),/Incomplete Strike27 pipeline pass/);
+ assert.throws(()=>measure(pipelineRows.map(r=>r.step==='compile-settled'?{...r,passId:2}:r)),/Incomplete Strike27 pipeline pass/);
+});
+
+test('preserves the waits and passes of a ticket that is sent back through admission',()=>{
+ const pending=pipelineRows.slice(0,-1);
+ const secondAttempt=[
+  pipelineMark('enqueued',1605),pipelineMark('dequeued',1615),pipelineMark('prior-post-cleared',1620),
+  ...compileMarks('color',[1625,1631,1645],{passId:2}),pipelineMark('ticket-ready',1650),
+ ];
+ const measured=firstStrikePipelineTiming({draw:timingDraw,surface,pipelines:[...pending,...secondAttempt]});
+ assert.equal(measured.tickets[0].attempts,2);
+ assert.deepEqual(measured.tickets[0].passes.map(p=>[p.pass,p.passId]),[['color',1],['shadow',1],['color',2]]);
+ assert.equal(measured.wallMilliseconds.queue,30);
+ assert.equal(measured.wallMilliseconds.priorFramePost,15);
 });

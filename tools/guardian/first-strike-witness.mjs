@@ -83,3 +83,55 @@ export function firstStrikePreparation({draw,stages,surface}){
    ['surfaceToAuthority',ready.at-related.at(-1).at]]),
  };
 }
+
+// Each ticket can be queued again, or compile more than one pass. Draw does
+// not grant the ticket until the renderer has settled every required pass.
+export function firstStrikePipelineTiming({draw,surface,pipelines}){
+ const ref=draw.ref;
+ const marks=pipelines.filter(row=>row.actorId===ref.actorId&&row.requestSequence===ref.requestSequence&&
+  sameBoundary(row.boundary,ref.worldBoundary));
+ const start=surface.find(row=>row.stage==='rig-ready')?.at,end=surface.find(row=>row.stage==='tickets-ready')?.at;
+ if(!marks.length||!Number.isFinite(start)||!Number.isFinite(end)||
+    marks.some((row,i)=>!Number.isFinite(row.at)||row.at<start||row.at>end||i>0&&row.at<marks[i-1].at||
+     !Number.isSafeInteger(row.ticketSerial)||row.ticketSerial<1))
+  throw Error('Missing or out-of-order Strike27 pipeline marks');
+
+ const byTicket=new Map();
+ for(const mark of marks){
+  if(!byTicket.has(mark.ticketSerial))byTicket.set(mark.ticketSerial,[]);
+  byTicket.get(mark.ticketSerial).push(mark);
+ }
+ const tickets=Array.from(byTicket,([serial,rows])=>{
+  const first=rows[0],last=rows.at(-1),attempts=rows.filter(row=>row.step==='enqueued'),
+   starts=rows.filter(row=>row.step==='dequeued'),gates=rows.filter(row=>row.step==='prior-post-cleared');
+  if(first.step!=='ticket-requested'||last.step!=='ticket-ready'||!attempts.length||
+     attempts.length!==starts.length||starts.length!==gates.length||
+     attempts.some((row,i)=>row.at>starts[i].at||starts[i].at>gates[i].at||i>0&&row.at<gates[i-1].at)||
+     rows.some(row=>row.ticketIndex!==first.ticketIndex||row.root!==first.root))
+   throw Error('Incomplete Strike27 pipeline ticket');
+  const passMarks=rows.filter(row=>row.step.startsWith('compile-'));
+  const passes=[];
+  for(let i=0;i<passMarks.length;i+=3){
+   const [enter,returned,settled]=passMarks.slice(i,i+3);
+   if(enter.step!=='compile-enter'||returned?.step!=='compile-return'||settled?.step!=='compile-settled'||
+      ![returned,settled].every(row=>row.passId===enter.passId&&row.pass===enter.pass&&row.light===enter.light))
+    throw Error('Incomplete Strike27 pipeline pass');
+   passes.push({pass:enter.pass,passId:enter.passId,...(enter.light===undefined?{}:{light:enter.light}),
+    recordingMs:returned.at-enter.at,settlingMs:settled.at-returned.at});
+  }
+  if(!passes.length)throw Error('Missing Strike27 pipeline passes');
+  const wallMilliseconds={
+   queue:attempts.reduce((sum,row,i)=>sum+starts[i].at-row.at,0),
+   priorFramePost:starts.reduce((sum,row,i)=>sum+gates[i].at-row.at,0),
+   recording:passes.reduce((sum,pass)=>sum+pass.recordingMs,0),
+   settling:passes.reduce((sum,pass)=>sum+pass.settlingMs,0),
+  };
+  wallMilliseconds.other=last.at-first.at-Object.values(wallMilliseconds).reduce((sum,time)=>sum+time,0);
+  if(wallMilliseconds.other< -1e-6)throw Error('Overlapping Strike27 pipeline spans');
+  return {serial,index:first.ticketIndex,materials:first.materials,attempts:attempts.length,at:first.at,readyAt:last.at,passes,wallMilliseconds};
+ });
+ if(tickets.some((ticket,i)=>i>0&&ticket.at<tickets[i-1].readyAt))throw Error('Overlapping Strike27 pipeline tickets');
+ const wallMilliseconds=Object.fromEntries(Object.keys(tickets[0].wallMilliseconds).map(key=>[key,tickets.reduce((sum,t)=>sum+t.wallMilliseconds[key],0)]));
+ wallMilliseconds.betweenTickets=end-start-tickets.reduce((sum,t)=>sum+t.readyAt-t.at,0);
+ return {tickets,wallMilliseconds};
+}

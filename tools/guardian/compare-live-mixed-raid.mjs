@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual as equal} from 'node:util';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../../src/world/native-world-boundary.js';
-import {firstStrikePreparation,firstStrikeTiming} from './first-strike-witness.mjs';
+import {firstStrikePipelineTiming,firstStrikePreparation,firstStrikeTiming} from './first-strike-witness.mjs';
 
 const [livePath,reloadPath,checkpointPath]=process.argv.slice(2);
 if(!livePath||!reloadPath||!checkpointPath)throw Error('Usage: node compare-live-mixed-raid.mjs <live.json> <reload.json> <captured.save.json>');
@@ -114,6 +114,8 @@ function measureFirstStrike(report,remaining){
  const approachProgramEnd=cut.elapsed+remaining;
  const preparation=trace.surface&&firstStrikePreparation({draw,stages:trace.stages,surface:trace.surface});
  if(preparation)assert.deepEqual(preparation.wallMilliseconds,trace.preparationWallMilliseconds,'Strike27 preparation total differs from its stage marks');
+ if(trace.pipelines)assert.ok(preparation,'Strike27 pipeline marks require their Surface bounds');
+ const pipelines=trace.pipelines&&firstStrikePipelineTiming({draw,surface:preparation.marks,pipelines:trace.pipelines});
  return {
   clock:{approachProgramEnd,dispatch:timing.dispatch,prepared:timing.prepared,ready:timing.ready,acquired:timing.acquired,firstDraw:timing.firstDraw},
   simulationSeconds:{programEndToDispatch:timing.dispatch-approachProgramEnd,dispatchToPrepare:timing.prepared-timing.dispatch,
@@ -121,6 +123,7 @@ function measureFirstStrike(report,remaining){
   wallMilliseconds:{prepareToReady:timing.prepareToReadyMs,readyToResult:timing.readyToResultMs,
    drawOpportunity:ready.at-request.at,quiescence:ack.at-ready.at,injectedFence:release.at-hold.at},
   ...(preparation?{preparationWallMilliseconds:preparation.wallMilliseconds}:{}),
+  ...(pipelines?{pipelines}:{}),
  };
 }
 assert.equal(!!live.raid.firstStrike,!!reload.raid.firstStrike,'Different Strike27 trace policies');
@@ -129,9 +132,11 @@ if(live.raid.firstStrike){
  const left=measureFirstStrike(live,remainingApproach.live),right=measureFirstStrike(reload,remainingApproach.reload);
  const differences=(a,b)=>Object.fromEntries(Object.keys(a).map(key=>[key,b[key]-a[key]]));
  assert.equal(!!left.preparationWallMilliseconds,!!right.preparationWallMilliseconds,'Different Strike27 Surface trace policies');
+ assert.equal(!!left.pipelines,!!right.pipelines,'Different Strike27 pipeline trace policies');
  firstStrikeAdmission={live:left,reload:right,reloadMinusLive:{clock:differences(left.clock,right.clock),
   simulationSeconds:differences(left.simulationSeconds,right.simulationSeconds),wallMilliseconds:differences(left.wallMilliseconds,right.wallMilliseconds),
-  ...(left.preparationWallMilliseconds?{preparationWallMilliseconds:differences(left.preparationWallMilliseconds,right.preparationWallMilliseconds)}:{})}};
+  ...(left.preparationWallMilliseconds?{preparationWallMilliseconds:differences(left.preparationWallMilliseconds,right.preparationWallMilliseconds)}:{}),
+  ...(left.pipelines?{pipelineWallMilliseconds:differences(left.pipelines.wallMilliseconds,right.pipelines.wallMilliseconds)}:{})}};
 }
 const firstClockDifference=(rows,next,key,offset=0)=>{
  const index=rows.findIndex((row,i)=>i>=offset&&row[key]!==next[i][key]);
