@@ -832,8 +832,15 @@ test('holding the first Strike27 READY can move its acquired clock without a rel
    const releasedAt=world.snapshot().elapsed;
    release();
    await untilProduction(world,()=>ready.committed);
+   const acquired=ready.acquiredReference.worldBoundary.effectiveTime;
+   let hit;
+   for(let i=0;i<200&&!hit;i++){
+    const result=await advanceDrawing(world,step);
+    hit=result.events.find(event=>event.type==='AnimalLogicalHit');
+   }
+   assert(hit,'the acquired strike must produce a logical impact');
    assert.deepEqual(world.faults,[]);
-   return {prepared,before,releasedAt,acquired:ready.acquiredReference.worldBoundary.effectiveTime};
+   return {prepared,before,releasedAt,acquired,impact:hit.simulationTime,target:hit.targetId};
   }finally{release?.();await world.close();}
  }
  const control=await strike(0),held=await strike(20);
@@ -841,6 +848,8 @@ test('holding the first Strike27 READY can move its acquired clock without a rel
  assert.equal(control.before,held.before);
  assert(Math.abs(held.releasedAt-control.releasedAt-1)<1e-8);
  assert(Math.abs(held.acquired-control.acquired-1)<1e-8,JSON.stringify({control,held}));
+ assert.equal(held.target,control.target);
+ assert(Math.abs(held.impact-control.impact-1)<1e-8,JSON.stringify({control,held}));
 });
 
 test('a public Desert night checkpoint and terminal Draw loss continue the closing motor acquired before RaidSpawned',{timeout:90000},async()=>{
