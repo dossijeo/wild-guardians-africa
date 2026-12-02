@@ -43,7 +43,8 @@ function reportHostFailure(error,{lostWorker=false,completedAdvance=null}={}){
   const elapsed=current.confirmedElapsed;
   if(completedAdvance){
    if(!current.busy&&completedAdvance.sequence===sequence&&completedAdvance.elapsed===elapsed&&
-      dispatchFence?.seal(completedAdvance.ticket,{allowPostedAdvance:true}))authorityCut={sequence,elapsed};
+      dispatchFence?.seal(completedAdvance.ticket,{allowPostedAdvance:true,allowStagedAdvance:completedAdvance.staged}))
+    authorityCut={sequence,elapsed};
   }else if(!current.busy&&!current.queued&&!current.pendingSteps)authorityCut={sequence,elapsed};
   else if(settledRunningCut?.sequence===sequence&&settledRunningCut.elapsed===elapsed&&
           dispatchFence.seal(settledRunningCut.ticket,{allowUnclaimedAdvance:true}))

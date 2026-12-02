@@ -4,6 +4,7 @@ import {build} from 'esbuild';
 import {resolve} from 'node:path';
 import {readFile} from 'node:fs/promises';
 import {createAuthorityDispatchFence} from '../src/simulation/authority-dispatch-fence.js';
+import {createAuthorityResultSlot} from '../src/simulation/authority-result-slot.js';
 
 test('a timed-out graphical attachment cannot reconnect after a newer retry',async()=>{
  const saved={self:globalThis.self,postMessage:globalThis.postMessage,close:globalThis.close,setTimeout:globalThis.setTimeout,harness:globalThis.__wgRecoveryHarness},messages=[],attempts=[],timers=[];let seq=0,reattachPending=false;
@@ -31,19 +32,23 @@ test('Hosted publishes the exact running cut when its authority fails before cla
  const source='data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64');
  const flush=()=>new Promise(resolve=>setImmediate(resolve));
  try{
-  for(const order of ['queued','claimed','native-mutation','without-isolation','protocol-error','queued-publication','wrong-publication-ack','posted-result','posted-result-mutation']){
+  for(const order of ['queued','claimed','native-mutation','without-isolation','protocol-error','queued-publication','wrong-publication-ack','posted-result','posted-result-mutation','staged-result','staged-result-mutation','staged-signal','staged-unwritten']){
    const messages=[],advances=[],fence=order==='without-isolation'?null:createAuthorityDispatchFence();
    const delayedPublication=order==='queued-publication'||order==='wrong-publication-ack';
    const postedResult=order.startsWith('posted-result');
+   const stagedResult=order.startsWith('staged-');
    const session='authority-'+order;
-   let child,now=0,wake;
+   let child,now=0,wake,resultSlot;
    globalThis.self={};globalThis.postMessage=message=>messages.push(message);globalThis.close=()=>{};
    function result(sequence,elapsed,recovery){return {kind:'result',session,sequence,elapsed,pauses:[],events:[],snapshot:'{}',
     physicsPose:null,residency:{missing:[]},saveAvailable:true,terrainChanged:false,...(recovery?{authorityRecovery:recovery}:{})};}
    globalThis.Worker=class {
     constructor(){child=this;}
     postMessage(data){
-     if(data.kind==='initialize')queueMicrotask(()=>this.onmessage({data:{kind:'ready',session}}));
+     if(data.kind==='initialize'){
+      if(stagedResult)resultSlot=createAuthorityResultSlot(data.authorityResultSlot);
+      queueMicrotask(()=>this.onmessage({data:{kind:'ready',session}}));
+     }
      if(data.kind==='command'&&data.command.kind==='snapshot')queueMicrotask(()=>this.onmessage({data:result(data.command.sequence,0)}));
      if(data.command?.kind==='advance')advances.push(data);
     }
@@ -52,7 +57,7 @@ test('Hosted publishes the exact running cut when its authority fails before cla
    await import(source+'#'+order);
    const send=data=>self.onmessage({data:{...data,session}});
    try{
-    await send({kind:'initialize',clientOptions:{snapshot:'{}',chunkKeys:[],nativeAuthorityCheckpoints:true},
+    await send({kind:'initialize',clientOptions:{snapshot:'{}',chunkKeys:[],nativeAuthorityCheckpoints:true,incrementalPublications:stagedResult},
      ...(fence?{dispatchFence:fence.buffer}:{}),runtimeOptions:{startupSuspended:true,coalescePublications:delayedPublication,now:()=>now,schedule:fn=>{wake=fn;return 0;},cancel(){}}});
     if(delayedPublication)await send({kind:'publicationAck',sequence:1});
     assert.equal(messages.at(-1).kind,'started',messages.at(-1).message?.split('\n')[0]);
@@ -74,8 +79,24 @@ test('Hosted publishes the exact running cut when its authority fails before cla
      now=155;wake();
      assert.equal(advances.length,3);
     }
-    if(order==='claimed'||postedResult)assert(fence.claimAdvance(advances[1].advanceDispatchTicket));
+    if(order==='claimed'||postedResult||stagedResult)assert(fence.claimAdvance(advances[1].advanceDispatchTicket));
     if(postedResult)assert(fence.markAdvancePosted(advances[1].advanceDispatchTicket));
+    if(stagedResult&&order!=='staged-unwritten'){
+     const {snapshot,...wire}=result(3,.1,{base:3,running:true,checkpoint});
+     const ticket=advances[1].advanceDispatchTicket;
+     assert(resultSlot.write(ticket,{...wire,snapshotDelta:{version:1,baseSequence:2,changed:[],removed:[]}}));
+     if(order==='staged-signal'){
+      fence.admit();
+      child.onmessage({data:{kind:'stagedResult',session,sequence:3,ticket}});
+      await flush();
+      assert.equal(messages.at(-1).publication.sequence,3);
+      assert.equal(advances.length,2);
+      continue;
+     }
+     now=200;wake();
+     assert.equal(advances.length,2);
+     if(order==='staged-result-mutation')fence.admit();
+    }
     if(order==='native-mutation')fence.admit();
     if(order==='protocol-error')child.onmessage({data:{kind:'error',session,message:'Lost nested authority'}});
     else{
@@ -111,7 +132,7 @@ test('Hosted publishes the exact running cut when its authority fails before cla
     assert.equal(failures.length,1,order);
     assert.match(failures[0].message,/Lost nested authority/);
     const expected=order==='queued'?{sequence:2,elapsed:.05}:
-     order==='queued-publication'||order==='posted-result'?{sequence:3,elapsed:.1}:undefined;
+     ['queued-publication','posted-result','staged-result'].includes(order)?{sequence:3,elapsed:.1}:undefined;
     assert.deepEqual(failures[0].authorityCut,expected,order);
     assert.equal(child.terminated,true);
     if(order==='queued')assert.equal(fence.claimAdvance(advances[1].advanceDispatchTicket),false);

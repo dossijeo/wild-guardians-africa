@@ -2431,6 +2431,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   avance perdido antes de enviar un resultado restaurable.
   [Recibo del resultado enviado antes del fallo](performance/native-gated-harvest-posted-result-20261201.json).
 
+  Para los resultados restaurables que usan deltas JSON exactos, la
+  autoridad conserva el resultado completo en un búfer compartido con
+  Hosted antes de enviar el aviso del resultado. Hosted valida sesión,
+  secuencia y ticket, y usa el mismo decodificador incremental tanto al
+  recibir el aviso como al recuperar el resultado tras un fallo. El búfer
+  admite hasta 128 KiB de datos. Las instantáneas completas y los
+  resultados binarios o fuera de capacidad siguen por el canal habitual.
+  Si el Worker muere con el avance reclamado y la escritura incompleta,
+  sigue disponible la recuperación desde el guardado.
+  [Resultado recuperado antes del aviso ordinario](performance/native-gated-harvest-staged-result-20261202.json).
+
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
   cuerpos y el portón en el paquete 121, con reloj limitado a t13,95. Hosted

@@ -1,6 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createSimulationAuthorityClient} from '../src/simulation/simulation-authority-client.js';import {createMainSnapshotEncoder} from '../src/simulation/main-thread-snapshot-transport.js';
 import {createWorkerGameRuntime} from '../src/simulation/worker-game-runtime.js';
 import {createAuthorityDispatchFence} from '../src/simulation/authority-dispatch-fence.js';
+import {createAuthorityResultSlot} from '../src/simulation/authority-result-slot.js';
 function fixture(capacity=2,options={}){const sent=[],worker={postMessage:m=>sent.push(m),terminate(){this.terminated=true;}},client=createSimulationAuthorityClient({snapshot:'{}',chunkKeys:[],session:'s',capacity,...options,workerFactory:()=>worker});return {client,worker,sent,receive:data=>worker.onmessage({data})};}
 
 test('a concurrent resource attachment or native producer invalidates a settled command ticket',async()=>{
@@ -31,15 +32,20 @@ test('a concurrent resource attachment or native producer invalidates a settled 
  }finally{f.client.dispose();}
 });
 
-test('a posted advance that never arrives retains the original Worker error at the supervision deadline',async t=>{
- const savedPerformance=globalThis.performance,timers=new Map(),failures=[];
+function mockClock(t){
+ const savedPerformance=globalThis.performance,timers=new Map();
  let now=0,id=0;
  globalThis.performance={now:()=>now};
  t.mock.method(globalThis,'setTimeout',(callback,delay)=>{timers.set(++id,{callback,at:now+delay});return id;});
  t.mock.method(globalThis,'clearTimeout',timer=>timers.delete(timer));
+ return {reach(at){now=at;for(const [timer,item] of [...timers])if(item.at<=at){timers.delete(timer);item.callback();}},
+  restore(){globalThis.performance=savedPerformance;}};
+}
+
+test('a posted advance that never arrives retains the original Worker error at the supervision deadline',async t=>{
+ const {reach,restore}=mockClock(t),failures=[];
  const fence=createAuthorityDispatchFence(),f=fixture(2,{dispatchFence:fence,superviseWorker:true,
   onTerminalFailure:(error,detail)=>failures.push([error.message,detail])});
- function reach(at){now=at;for(const [timer,item] of [...timers])if(item.at<=at){timers.delete(timer);item.callback();}}
  try{
   f.receive({kind:'ready',session:'s'});await f.client.ready;
   const pending=f.client.submit({kind:'advance',seconds:.05});
@@ -55,7 +61,32 @@ test('a posted advance that never arrives retains the original Worker error at t
   assert.deepEqual(failures,[['Authority vanished after its send',{lostWorker:true}]]);
   assert.equal(f.sent.filter(message=>message.kind==='command').length,1);
   assert.equal(f.worker.terminated,true);
- }finally{f.client.dispose();globalThis.performance=savedPerformance;}
+ }finally{f.client.dispose();restore();}
+});
+
+test('silent authority loss consumes a complete shared result without its signal',async t=>{
+ const {reach,restore}=mockClock(t),failures=[];
+ const fence=createAuthorityDispatchFence(),f=fixture(2,{dispatchFence:fence,superviseWorker:true,incrementalPublications:true,
+  nativeAuthorityCheckpoints:true,runningAuthorityRecovery:true,onTerminalFailure:(error,detail)=>failures.push([error.message,detail])});
+ try{
+  f.receive({kind:'ready',session:'s'});await f.client.ready;
+  const first=f.client.submit({kind:'snapshot'});
+  f.receive({kind:'result',session:'s',sequence:1,snapshot:'{}'});await first.result;
+  const pending=f.client.submit({kind:'advance',seconds:.05});
+  const {advanceDispatchTicket:ticket}=f.sent.at(-1),slot=createAuthorityResultSlot(f.sent[0].authorityResultSlot);
+  assert(fence.claimAdvance(ticket));
+  assert(slot.write(ticket,{kind:'result',session:'s',sequence:2,elapsed:.05,terrainChanged:false,
+   authorityRecovery:{running:true,base:2},snapshotDelta:{version:1,baseSequence:1,changed:[],removed:[]}}));
+  reach(2000);reach(22000);
+  assert.deepEqual(failures,[]);
+  const received=await pending.result;
+  assert.equal(received.sequence,2);
+  assert.equal(received.snapshot,'{}');
+  f.client.settleTerminalAdvance(ticket,received);
+  assert.deepEqual(failures,[['Simulation authority stopped responding',{
+   lostWorker:true,completedAdvance:{ticket,sequence:2,elapsed:.05,staged:true}}]]);
+  assert.equal(f.worker.terminated,true);
+ }finally{f.client.dispose();restore();}
 });
 
 test('resource attachment bypasses the in-flight command without reserving a game sequence',async()=>{
@@ -85,6 +116,27 @@ test('native control attachment runs between commands without consuming a game s
  assert.equal(f.sent.at(-1).command.sequence,2);
  f.receive({kind:'result',session:'s',sequence:2});await second.result;
  assert.equal(f.client.status().next,3);f.client.dispose();
+});
+
+test('authority loss after claiming an advance but before publishing its slot stamp cannot recover a partial result',async t=>{
+ const {reach,restore}=mockClock(t),failures=[];
+ const fence=createAuthorityDispatchFence(),f=fixture(2,{dispatchFence:fence,superviseWorker:true,incrementalPublications:true,
+  nativeAuthorityCheckpoints:true,runningAuthorityRecovery:true,onTerminalFailure:(error,detail)=>failures.push([error.message,detail])});
+ try{
+  f.receive({kind:'ready',session:'s'});await f.client.ready;
+  const first=f.client.submit({kind:'snapshot'});
+  f.receive({kind:'result',session:'s',sequence:1,snapshot:'{}'});await first.result;
+  const pending=f.client.submit({kind:'advance',seconds:.05});
+  const rejected=assert.rejects(pending.result,/stopped responding/);
+  const {advanceDispatchTicket:ticket}=f.sent.at(-1),buffer=f.sent[0].authorityResultSlot;
+  assert(fence.claimAdvance(ticket));
+  // Simulate a payload and length already copied, but no atomic publication.
+  const bytes=new TextEncoder().encode('{"kind":"result","session":"s","sequence":2,"authorityRecovery":{"running":true,"base":2},"terrainChanged":false,"snapshotDelta":{"version":1,"baseSequence":1,"changed":[],"removed":[]}}');
+  new Uint8Array(buffer,8).set(bytes);Atomics.store(new Int32Array(buffer,0,2),1,bytes.length);
+  reach(2000);reach(22000);await rejected;
+  assert.deepEqual(failures,[['Simulation authority stopped responding',{lostWorker:true}]]);
+  assert.equal(f.worker.terminated,true);
+ }finally{f.client.dispose();restore();}
 });
 test('native control can attach while terrain blocks simulation, and disposal rejects its pending RPC',async()=>{
  const sent=[],worker={postMessage:message=>sent.push(message),terminate(){this.terminated=true;}},

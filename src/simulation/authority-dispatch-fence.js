@@ -37,18 +37,22 @@ export function createAuthorityDispatchFence(buffer=new SharedArrayBuffer(Int32A
   hasPostedAdvance(ticket){
    return validAuthorityDispatchTicket(ticket)&&Atomics.load(cell,0)===ticket+POSTED;
   },
+  hasClaimedAdvance(ticket){
+   return validAuthorityDispatchTicket(ticket)&&Atomics.load(cell,0)===ticket;
+  },
   confirm(ticket){
    if(!validAuthorityDispatchTicket(ticket))return false;
    const previous=Atomics.compareExchange(cell,0,ticket,ticket+SETTLED);
    return previous===ticket||previous===ticket+POSTED&&Atomics.compareExchange(cell,0,previous,ticket+SETTLED)===previous;
   },
-  seal(ticket,{allowUnclaimedAdvance=false,allowPostedAdvance=false}={}){
+  seal(ticket,{allowUnclaimedAdvance=false,allowPostedAdvance=false,allowStagedAdvance=false}={}){
    if(!validAuthorityDispatchTicket(ticket))return false;
    const settled=ticket+SETTLED;
    if(Atomics.compareExchange(cell,0,settled,TERMINAL)===settled)return true;
    if(allowPostedAdvance){
     const posted=ticket+POSTED;
-    return Atomics.compareExchange(cell,0,posted,TERMINAL)===posted;
+    if(Atomics.compareExchange(cell,0,posted,TERMINAL)===posted)return true;
+    return allowStagedAdvance&&Atomics.compareExchange(cell,0,ticket,TERMINAL)===ticket;
    }
    if(!allowUnclaimedAdvance||ticket===MAX_TICKET)return false;
    const queued=ticket+STRIDE+UNCLAIMED;
