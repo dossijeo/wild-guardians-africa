@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {isDeepStrictEqual as equal} from 'node:util';
+import {firstStrikeTiming} from './first-strike-witness.mjs';
 
 const [control,other,option]=process.argv.slice(2);
 if(!control||!other||(option!==undefined&&option!=='--repeat-control'))
@@ -30,6 +31,32 @@ function load(path,policy){
  });
  const draws=f.draws.map(({ref,executionEpoch,elapsed})=>({kind:ref.kind,purpose:ref.purpose,actorId:ref.actorId,bodyId:ref.bodyId,
   targetId:ref.targetId,prepared:ref.worldBoundary.effectiveTime,endTime:ref.endTime,executionEpoch,elapsed}));
+ const strikeFenceDelayMs=f.strikeFenceDelayMs??500;
+ let firstStrike=null;
+ if(f.firstStrike){
+  const strike=f.draws.find(d=>d.ref.kind===27),{draw,stages,fence,timing}=f.firstStrike;
+  assert.deepEqual(draw,strike,'First Strike27 must be the submitted stage');
+  assert.deepEqual(timing,firstStrikeTiming({draw,stages}));
+  const boundary=draw.ref.worldBoundary;
+  const matches=n=>['version','authorityEpoch','nativeSession','ticket','effectiveTime'].every(k=>n.boundary?.[k]===boundary[k]);
+  const marks=['opportunity-request','opportunity-ready','quiescence-ack'].map(stage=>{
+   const rows=fence.filter(n=>n.stage===stage&&matches(n));
+   assert.ok(rows.length===1&&Number.isFinite(rows[0].at)&&Number.isFinite(rows[0].elapsed),`Invalid Strike27 fence stage: ${stage}`);
+   return rows[0];
+  });
+  const [request,ready,ack]=marks;
+  assert.ok(request.at<=ready.at&&ready.at<=ack.at&&request.elapsed<=ready.elapsed&&ready.elapsed<=ack.elapsed,'Strike27 fence marks are out of order');
+  const injected=r.notes.filter(n=>matches(n)&&['mutation-drained-held','mutation-ack'].includes(n.kind));
+  let injectedFenceMs=0;
+  if(strikeFenceDelayMs===0)assert.equal(injected.length,0,'Strike27 unexpectedly used the QA delay');
+  else{
+   const [hold,release]=injected;
+   assert.ok(strikeFenceDelayMs===500&&injected.length===2&&hold.kind==='mutation-drained-held'&&release.kind==='mutation-ack'&&
+    hold.holdId===release.holdId&&release.at-hold.at>=450,'Missing Strike27 QA delay witness');
+   injectedFenceMs=release.at-hold.at;
+  }
+  firstStrike={timing,opportunityMs:ready.at-request.at,quiescenceMs:ack.at-ready.at,injectedFenceMs};
+ }
  // Equal requested pacing need not yield equal consumed time. Retain only
  // positive advance boundaries after the shared resume cut through RaidEnded so paused no-ops and the
  // extra time required to observe retirement do not bias the comparison.
@@ -50,12 +77,13 @@ function load(path,policy){
  }
  return {policy,revision:r.revision,fixtureSha256:r.fixtureSha256,rawSha256:createHash('sha256').update(bytes).digest('hex'),
   adapter:{vendor:r.adapter.vendor,architecture:r.adapter.architecture},before:cut(m.before),resumed:cut(m.resumed),motor:m.motor,
-  outcome:{hp:f.hp,workers:f.workers,crops:f.crops,ledgerUnchanged:f.ledgerUnchanged},events,draws,absence,drain,advanceCuts};
+  outcome:{hp:f.hp,workers:f.workers,crops:f.crops,ledgerUnchanged:f.ledgerUnchanged},events,draws,absence,drain,advanceCuts,strikeFenceDelayMs,firstStrike};
 }
 
 const a=load(control,'control'),b=load(other,repeat?'control':'pause');
 assert.notEqual(a.rawSha256,b.rawSha256,'Both inputs contain the same receipt');
-for(const key of ['revision','fixtureSha256','adapter','motor'])assert.deepEqual(a[key],b[key],key);
+for(const key of ['revision','fixtureSha256','adapter','motor','strikeFenceDelayMs'])assert.deepEqual(a[key],b[key],key);
+assert.equal(!!a.firstStrike,!!b.firstStrike,'Both runs must use the same Strike27 instrumentation');
 const sameCut=equal(a.before,b.before)&&equal(a.resumed,b.resumed);
 const stripEvent=({simulationTime,...event})=>event;
 const stripDraw=({prepared,endTime,executionEpoch,elapsed,...draw})=>draw;

@@ -2574,6 +2574,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   `RaidEnded` ocurre 300 ms antes. Los cortes de avance consumidos divergen
   más tarde, por lo que no explican esa primera diferencia. Queda contrastar
   READY → adquisición y repetir un control sin pausa antes de atribuirla.
+  En ese par el arnés inyectó 501 ms y 511 ms de espera en el fence del
+  primer Strike27, respectivamente. `QA_MIXED_UNHELD_STRIKE=1` permite
+  retirar esa espera artificial de Strike27 sin suprimir el fence real.
+  El comparador separa ambas esperas y no mezcla las dos configuraciones.
   Ninguno de estos pares compara partida continua con recarga.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 

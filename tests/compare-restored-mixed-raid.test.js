@@ -71,3 +71,34 @@ test('compares distinct control receipts without weakening the default pause con
  assert.equal(result.status,0,result.stderr);
  assert.deepEqual(JSON.parse(result.stdout).advanceCuts,{control:2,repeatControl:2,firstDifference:null});
 });
+
+for(const injectDelay of [false,true])test(`checks the Strike27 fence delay witness (${injectDelay?'held':'unheld'})`,t=>{
+ const dir=mkdtempSync(join(tmpdir(),'wg-mixed-strike-'));
+ t.after(()=>rmSync(dir,{recursive:true}));
+ const a=join(dir,'control.json'),b=join(dir,'pause.json');
+ function traced(policy){
+  const r=capture(policy),f=r.mixedFinish;
+  const boundary={version:1,authorityEpoch:policy,nativeSession:1,ticket:1,effectiveTime:10};
+  const draw={ref:{kind:27,purpose:'center',actorId:28,bodyId:2,requestSequence:3,worldBoundary:boundary,endTime:11},executionEpoch:10.5,elapsed:10.5};
+  const stage=(name,at,elapsed,extra={})=>({stage:name,at,elapsed,actorId:'animal-28',requestSequence:3,...extra});
+  f.draws.unshift(draw);
+  f.strikeFenceDelayMs=injectDelay?500:0;
+  f.firstStrike={draw,stages:[stage('dispatch',0,10),stage('prepare',1,10,{boundary}),stage('ready',21,10.25,{boundary}),
+   stage('admission-result',611,10.5,{preparedBoundary:boundary,boundary:{...boundary,ticket:2,effectiveTime:10.5},status:'committed'})],
+   fence:[['opportunity-request',22,10.25],['opportunity-ready',30,10.25],['quiescence-ack',610,10.5]]
+    .map(([stage,at,elapsed])=>({stage,at,elapsed,boundary})),
+   timing:{dispatch:10,prepared:10,ready:10.25,acquired:10.5,firstDraw:10.5,prepareToReadySeconds:.25,readyToAcquiredSeconds:.25,
+    prepareToReadyMs:20,readyToResultMs:590}};
+  if(injectDelay)r.notes.push({kind:'mutation-drained-held',boundary,holdId:1,at:50},{kind:'mutation-ack',boundary,holdId:1,at:550});
+  return r;
+ }
+ const p=traced('pause');
+ writeFileSync(a,JSON.stringify(traced('control')));writeFileSync(b,JSON.stringify(p));
+ const compare=()=>spawnSync(process.execPath,[script,a,b],{encoding:'utf8'});
+ const valid=compare();assert.equal(valid.status,0,valid.stderr);
+ assert.equal(JSON.parse(valid.stdout).cases[1].firstStrike.injectedFenceMs,injectDelay?500:0);
+ if(injectDelay)p.notes.pop();
+ else p.notes.push({kind:'mutation-drained-held',boundary:p.mixedFinish.firstStrike.draw.ref.worldBoundary});
+ writeFileSync(b,JSON.stringify(p));
+ const invalid=compare();assert.equal(invalid.status,1);assert.match(invalid.stderr,/Strike27 .*QA delay|Strike27 QA delay/);
+});

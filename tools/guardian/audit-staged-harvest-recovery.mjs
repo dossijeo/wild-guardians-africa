@@ -21,6 +21,8 @@ const movingGatePause=process.env.QA_GATE_MOVING_PAUSE==='1';
 const movingGateSpeed=process.env.QA_GATE_MOVING_SPEED==='1';
 const mixedOpening=process.env.QA_MIXED_OPENING_PAUSE==='1';
 const mixedFinish=process.env.QA_MIXED_OPENING_FINISH;
+const unheldStrike=process.env.QA_MIXED_UNHELD_STRIKE==='1';
+if(unheldStrike&&!mixedFinish)throw Error('QA_MIXED_UNHELD_STRIKE requires QA_MIXED_OPENING_FINISH');
 if(mixedFinish!==undefined&&(!mixedOpening||!['pause','control'].includes(mixedFinish)))
  throw Error('QA_MIXED_OPENING_FINISH requires QA_MIXED_OPENING_PAUSE and pause or control');
 if(hostedPacing&&!firstRouteOnly)throw Error('QA_ROUTE_HOSTED_PACING requires QA_GATE_FIRST_ROUTE');
@@ -148,7 +150,8 @@ let drawSource=readFileSync(draw,'utf8').replaceAll('\r\n','\n');
 if(mode==='mutation'||gateMode){
  drawSource=inject(drawSource,'Promise.resolve(device.queue.onSubmittedWorkDone()).then(()=>{\n             if(stopped||failed||nativeMutationHold?.holdId!==message.holdId)return;',`Promise.resolve(device.queue.onSubmittedWorkDone()).then(async()=>{
      if(${gateMode?'message.preparedWorldBoundary':'message.preparedTaskConsequenceTemplate'}&&
-        !(${unheldRouteFence}&&message.preparedAnimalCropRouteTemplate?.purpose==='center')){
+         !(${unheldRouteFence}&&message.preparedAnimalCropRouteTemplate?.purpose==='center')&&
+         !(${unheldStrike}&&message.preparedAnimalCropStrikeTemplate?.purpose==='center')){
     const boundary=message.preparedWorldBoundary,holdId=message.holdId,at=absoluteNow();
     auditSend('mutation-drained-held',{boundary,holdId,at});
     await new Promise(resolve=>setTimeout(resolve,500));
@@ -585,7 +588,7 @@ try{
     return ['opportunity-request','opportunity-ready','quiescence-ack'].every(stage=>rows.some(n=>n.stage===stage))?rows:null;
    },{ms:5000});
    report.mixedFinish={policy:mixedFinish,events,draws,absence,workers,hp:center.hp,crops:crops(final),ledgerUnchanged:true,
-    firstStrike:{draw:strike,stages,fence,timing:firstStrikeTiming({draw:strike,stages})}};
+    strikeFenceDelayMs:unheldStrike?0:500,firstStrike:{draw:strike,stages,fence,timing:firstStrikeTiming({draw:strike,stages})}};
   }
   await page.evaluate(()=>stagedAuditDrain());
   const drained=await wait('mixed opening Draw drains',()=>notes.find(row=>row.kind==='draw-drained'&&row.gateEpochs.includes(epoch)&&
