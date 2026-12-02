@@ -244,7 +244,9 @@ test('a Desert night raid reissues Home from its completed gate crossing and res
   if(message.type==='IntentClock')permits.push(message);
   send(message);
  };
- let disk,firstEpoch,gatedDraw;
+ const consequences=events=>events.filter(e=>['StructureHit','AnimalLogicalHit','AnimalRetreating','RaidEnded'].includes(e.type))
+  .map(e=>({type:e.type,targetId:e.targetId,attackId:e.attackId,hp:e.structureHit?.hp,at:e.simulationTime}));
+ let disk,firstEpoch,gatedDraw,liveConsequences;
  try{
   await untilProduction(world,()=>world.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
   const {events,shared}=await playNight(world,async({current,frame,home,animal})=>{
@@ -266,6 +268,7 @@ test('a Desert night raid reissues Home from its completed gate crossing and res
    permit.rate===rate&&Math.abs(permit.committedThrough-event.simulationTime)<1e-8));
   assert.equal(world.records.filter(row=>row.kind==='home-arrival'&&row.committed).length,1);
   firstEpoch=shared.home.nativeHome.worldBoundary.authorityEpoch;
+  liveConsequences=consequences(events);
  }finally{await world.close();}
 
  assert(disk);
@@ -277,6 +280,20 @@ test('a Desert night raid reissues Home from its completed gate crossing and res
   assert.notEqual(shared.home.nativeHome.worldBoundary.authorityEpoch,firstEpoch);
   assert.equal(shared.home.nativeHome.worldBoundary.authorityEpoch,shared.animal.nativeAnimalCrop.worldBoundary.authorityEpoch);
   assert.equal(events.filter(event=>event.type==='RaidSpawned').length,0);
+  const restoredConsequences=consequences(events);
+  const withoutTime=({at,...facts})=>facts;
+  assert.deepEqual(restoredConsequences.map(withoutTime),liveConsequences.map(withoutTime));
+  const approach=owner=>owner.records.find(r=>r.cropBinding?.reference.purpose==='center').cropBinding.reference;
+  const liveRoute=approach(world),restoredRoute=approach(restored);
+  const restoredStart=restoredRoute.worldBoundary.effectiveTime;
+  const reentryDelay=restoredStart-disk.elapsed;
+  assert(reentryDelay>=0);
+  assert(Math.abs((restoredRoute.endTime-restoredStart)-(liveRoute.endTime-disk.elapsed))<1e-9,
+   'The restored approach must preserve the remaining duration at the cut');
+  for(const [i,event] of restoredConsequences.entries()){
+   assert(Math.abs(event.at-liveConsequences[i].at-reentryDelay)<1e-9,
+    `${event.type} must preserve its timing relative to the remaining approach in this fixed-step replay`);
+  }
  }finally{await restored.close();}
 });
 

@@ -2594,7 +2594,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   desde la misma preparación; READY → adquisición sigue en 250 ms. No
   coincide el corte de apertura y el fin de la incursión se retrasa 150 ms.
   Esta pasada tampoco demuestra paridad temporal ni atribuye el desfase a la pausa.
-  Ninguno de estos pares compara partida continua con recarga.
+  Ninguno de estos pares NVIDIA compara partida continua con recarga.
+  El [control fijo de partida continua frente a recarga](../../tests/native-desert-gated-night-flight.test.js)
+  sí compara ese relevo con la hoja ya asentada: el guardado de Home18 y
+  Route26 activos se toma a 273,10 s y la ruta restaurada adquiere a
+  273,25 s. Conserva la duración restante del corredor, los dos impactos
+  y sus identificadores; en ese fixture los impactos, la retirada y
+  `RaidEnded` se desplazan 150 ms, lo mismo que la readmisión. Es un control
+  con WASM y Draw determinista, no paridad temporal absoluta ni prueba GPU.
+  Queda revisar qué pasos consume la readmisión de ese corte y si se pueden
+  evitar sin adelantar el permiso de Draw ni cambiar el guardado.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
