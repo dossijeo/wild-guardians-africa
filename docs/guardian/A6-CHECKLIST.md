@@ -2507,8 +2507,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   35 avances antes de READY y cinco después, frente a 28 y cero tras Continuar.
   El [recibo de pasos y despachos](performance/native-unattended-gate-route-step-flow-20261202.json)
   confirma que hasta READY Hosted recibió 37 pasos en el control y 32 tras
-  Continuar, pero despachó 22 y 31 respectivamente. Queda contrastar con
-  el reloj independiente de Hosted para separar ambos efectos.
+  Continuar, pero despachó 22 y 31 respectivamente. El [par con reloj de Hosted](performance/native-unattended-gate-route-paced-pair-20261202.json)
+  elimina las solicitudes de página en esa ventana: ambos capturan 46 pasos
+  hasta READY. La adquisición tras Continuar sigue 250 ms más tarde; queda
+  medir qué retiene los pasos capturados en Hosted, sin retirar sus guardas.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

@@ -399,3 +399,19 @@ de admisión de Route26. En el par con consultas, el control registró
 tras Continuar. Es una diferencia posterior a la emisión del resultado:
 no demuestra que Hosted ya lo hubiese procesado ni que pudiera despachar
 la cabecera de su cola. No se elimina ninguna guarda por este dato.
+
+El [par con reloj independiente de Hosted](performance/native-unattended-gate-route-paced-pair-20261202.json)
+terminó en NVIDIA Turing sobre `2e4e3e02e`. Ambas pasadas despacharon la
+propuesta de Route26 al mismo tiempo lógico y capturaron 46 pasos antes de
+READY, sin solicitudes de la página en esa ventana. Hosted despachó 45
+pasos en el control y 46 tras Continuar. Entre READY y el resultado de
+admisión despachó cero y cuatro respectivamente. La diferencia de 250 ms
+simulados resulta de 50 ms hasta READY y 200 ms más hasta la adquisición;
+el primer dibujo coincidió con el reloj adquirido y ambos Draw drenaron.
+
+El resultado descarta que las consultas de página sean necesarias para
+reproducir el desfase, no que la recarga lo cause. Los recuentos por ventana
+no son balances de cola. El siguiente control debe distinguir espera del
+resultado, cabecera de cola y bloqueo por los dueños de presentación o
+terreno, tomando las marcas de Hosted donde decide el despacho. No se
+califica cadencia ni se cierran IDs.
