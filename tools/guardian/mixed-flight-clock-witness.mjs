@@ -10,11 +10,12 @@ export async function probeMixedFlightClock({client,runtime,state,actorId,gateId
   const worker=state.workers.find(row=>row.id===actorId),beast=state.raid?.animals[0];
   const gate=state.structures.find(row=>row.id===`structure-${gateId}`);
   const find=predicate=>frame?.bindings.find(row=>row.semantic==='relative'&&predicate(row));
-  const home=find(row=>row.nativeHome?.sourceRequest?.raidSpawnSequence);
+  const home=find(row=>row.nativeHome?.sourceRequest?.raidSpawnSequence&&`worker-${row.nativeHome.actorId}`===actorId);
   const animal=find(row=>row.nativeAnimalCrop?.purpose==='center'&&`animal-${row.nativeAnimalCrop.actorId}`===beast?.id);
   const motor=find(row=>row.nativeGate?.gateId===gateId);
   if(consumer.adapterInfo?.vendor!=='nvidia')fail('Expected NVIDIA Draw for the mixed-flight clock');
   if(!home||!animal||!motor||!clock||!worker||!gate||!beast||worker.status==='home')return null;
+  if(frame.clockElapsed>clock.committedThrough)fail('Mixed-flight Draw exceeded the committed clock');
   return {home,animal,motor,clock,frameElapsed:frame.clockElapsed,elapsed:state.elapsed,pauses:[...state.pauses],
    pose:[worker.x,worker.z,worker.heading,worker.walkPhase,beast.x,beast.z,beast.heading,beast.motionPhase,gate.gateOpen]};
  };
