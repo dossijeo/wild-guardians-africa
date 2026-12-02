@@ -445,3 +445,12 @@ El siguiente control debe distinguir los predicados internos de
 `visualStream.blocked()` —saturación de cola, presión de candidato, reserva
 del diario y estado del canal— en la misma llamada que devuelve el bloqueo,
 sin volver a evaluarla ni relajarla. No se cierran IDs.
+
+El modo enfocado de Route26 registra ahora el primer motivo efectivo de
+`visualStream.blocked()` en cada cambio observado: negociación, fallo del
+canal, umbral de cola, presión del candidato o saturación del diario. Incluye
+los contadores de la cola cuando la guarda ya los consultó, el candidato y
+la reserva del diario. Conserva el orden de cortocircuito y no vuelve a
+llamar al predicado. El comparador filtra por sesión y conserva la última
+observación al inicio de cada ventana junto con los cambios posteriores;
+no interpreta ese muestreo como un intervalo continuo de bloqueo.

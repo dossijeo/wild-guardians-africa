@@ -18,7 +18,10 @@ function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxEla
   {kind:'runtime-result-received',session:mode,sequence:6,command:'advance',at:1110},
   {kind:'runtime-dispatch-state',session:mode,reason:'host-guard',head:'steps',queuedSteps:1,at:1111},
   {kind:'host-dispatch-guard',session:mode,command:'advance',reason:'presentation',at:1111},
-  {kind:'host-dispatch-guard',session:'retired',command:'advance',reason:'terrain',at:1200}];
+  {kind:'host-dispatch-guard',session:'retired',command:'advance',reason:'terrain',at:1200},
+  {kind:'visual-pressure',session:mode,reason:'queue-watermark',at:1105},
+  {kind:'visual-pressure',session:'retired',reason:'journal-saturation',at:1200},
+  {kind:'visual-pressure',session:mode,reason:null,at:1450}];
  return {mode,ok:true,revision:'same',fixtureSha256,clockSource,adapter:{vendor:'nvidia',architecture:'turing'},
   notes,
   gate:mode==='gate'?{drained}:{continue:{drained}},firstRoute:{
@@ -58,11 +61,14 @@ for(const [name,options,error] of [
  assert.equal(resumedMinusControl.preparedDuration,0);
  assert.equal(resumedMinusControl.acquired,.25);
  assert.deepEqual(phaseWallMsDelta,{publication:0,participants:0,packet:30,readyHandoff:-30,opportunity:0,quiescence:0});
+ const pressure={lastObservedAtStart:null,changes:[
+  {kind:'visual-pressure',session:'gate-resume',reason:'queue-watermark',at:1105},
+  {kind:'visual-pressure',session:'gate-resume',reason:null,at:1450}]};
  assert.deepEqual(cases[1].stepFlow,{session:'gate-resume',
   prepareToReady:{requested:1,received:1,captured:1,dispatched:1,results:0,wallMs:999},
   readyToResult:{requested:0,received:0,captured:0,dispatched:0,results:1,wallMs:500},
   longestBetweenAdvances:{afterSequence:6,wallMs:400,endedBy:'admission-result',stepsCaptured:0},
-  decisionTrace:{prepareToReady:{queuedStateTransitions:{},guardTransitions:{}},
-   readyToResult:{queuedStateTransitions:{'host-guard:steps:-':1},guardTransitions:{'presentation:advance':1}},
-   longestGap:{resultToHostedMs:10,queuedStateTransitions:{'host-guard:steps:-':1},guardTransitions:{'presentation:advance':1}}}});
+  decisionTrace:{prepareToReady:{queuedStateTransitions:{},guardTransitions:{},visualPressure:{lastObservedAtStart:null,changes:[]}},
+   readyToResult:{queuedStateTransitions:{'host-guard:steps:-':1},guardTransitions:{'presentation:advance':1},visualPressure:pressure},
+   longestGap:{resultToHostedMs:10,queuedStateTransitions:{'host-guard:steps:-':1},guardTransitions:{'presentation:advance':1},visualPressure:pressure}}});
 });

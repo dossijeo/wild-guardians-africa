@@ -70,6 +70,7 @@ function readStepFlow(notes,route){
  let decisionTrace;
  if(runtimeStates.length){
   const fences=notes.filter(n=>n.kind==='host-dispatch-guard'&&n.session===session);
+  const pressure=notes.filter(n=>n.kind==='visual-pressure'&&n.session===session).toSorted((a,b)=>a.at-b.at);
   const receipts=notes.filter(n=>n.kind==='runtime-result-received'&&n.session===session&&n.command==='advance');
   const summarize=(from,to)=>{
    const counts=Object.create(null),guards=Object.create(null);
@@ -80,7 +81,10 @@ function readStepFlow(notes,route){
    for(const n of fences.filter(n=>inWindow(n,from,to)&&n.reason!=='eligible')){
     const key=`${n.reason}:${n.command}`;guards[key]=(guards[key]??0)+1;
    }
-   return {queuedStateTransitions:counts,guardTransitions:guards};
+   return {queuedStateTransitions:counts,guardTransitions:guards,...(pressure.length?{
+    visualPressure:{lastObservedAtStart:pressure.findLast(n=>n.at<=from.at)??null,
+     changes:pressure.filter(n=>inWindow(n,from,to))},
+   }:{})};
   };
   const hostedReceipt=longestGap&&receipts.find(n=>n.sequence===longestGap.result.sequence);
   decisionTrace={prepareToReady:summarize(prepare,ready),readyToResult:summarize(ready,committed),

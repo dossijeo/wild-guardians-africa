@@ -162,6 +162,21 @@ function traceHostGuard(source){
    return true;
   };})()`);
 }
+function traceVisualPressure(source){
+ const decision='return !negotiated||recoveryFailure!==null||!detached&&saturated(queue.status())||candidatePressure||journal?.saturated===true&&journal?.checkpointRetry!==true&&!reserve;';
+ source=inject(source,'let projectedSuppressed=[],projectedSequence=0;',
+  'let projectedSuppressed=[],projectedSequence=0,auditPressure=null;');
+ return inject(source,decision,`let queueStatus;
+  const reason=!negotiated?'negotiating':recoveryFailure!==null?'channel-failure':
+   !detached&&saturated(queueStatus=queue.status())?'queue-watermark':candidatePressure?'candidate-pressure':
+   journal?.saturated===true&&journal?.checkpointRetry!==true&&!reserve?'journal-saturation':null;
+  if(reason!==auditPressure){auditPressure=reason;const at=performance.timeOrigin+performance.now();
+   auditSend('visual-pressure',{session,reason,at,detached,queue:queueStatus??null,
+    queueWatermarks:{publications:highWatermark,bytes:highWatermarkBytes},
+    candidateSequence:candidate?.sequence??null,journal:journal??null,reserve,exhausted});
+  }
+  return reason!==null;`);
+}
 if(mode==='mutation'||gateMode){
  authoritySource=inject(authoritySource,'if(execution instanceof Promise)advanceDrawClock?.release();',`if(execution instanceof Promise){
    if(command.kind==='advance')auditSend('advance-await',{sequence:command.sequence,at:performance.timeOrigin+performance.now()});
@@ -171,6 +186,10 @@ if(mode==='mutation'||gateMode){
   postMessage(staged?{kind:`);
 }
 const overlays=new Map([
+ ...(firstRouteOnly?[[
+  'src/simulation/visual-publication-stream.js',
+  broadcast+traceVisualPressure(readFileSync('src/simulation/visual-publication-stream.js','utf8')),
+ ]]:[]),
  ...(firstRouteOnly?[
   [runtimeClock,broadcast+traceRuntimeWait(readFileSync(runtimeClock,'utf8').replaceAll('\r\n','\n'))],
   [authorityClient,broadcast+inject(readFileSync(authorityClient,'utf8'),'worker.postMessage(message,transfer);',`worker.postMessage(message,transfer);
