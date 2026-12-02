@@ -2502,6 +2502,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   150 ms hasta READY y 150 ms de READY a adquisición, en tiempo simulado.
   Ambos dibujos coinciden con su reloj adquirido y drenan. Falta aislar
   las esperas de preparación y del acuse de Draw; no se califica cadencia.
+  En el [par por fases](performance/native-unattended-gate-route-phases-pair-20261202.json),
+  ambos tiempos reales hasta READY fueron de 4,52 s, pero el control completó
+  35 avances antes de READY y cinco después, frente a 28 y cero tras Continuar.
+  Queda separar el ritmo del arnés del despacho real de Hosted.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

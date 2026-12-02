@@ -342,3 +342,21 @@ que conserva el primer dibujo. Surface registra su secuencia y tiempo de
 publicación; las marcas del fence registran el tiempo de la autoridad. No
 se restan ambos relojes como si fueran equivalentes: para comparar la
 duración real entre dueños se usa `performance.timeOrigin + performance.now()`.
+
+El [par por fases](performance/native-unattended-gate-route-phases-pair-20261202.json)
+pasó en Edge/NVIDIA Turing sobre `2e4e3e02e`. En cada pasada las siete marcas
+corresponden a su frontera preparada; ambos primeros dibujos usaron el reloj
+adquirido y drenaron. La publicación tardó 5–6 ms, los recursos del actor
+2,74–2,83 s y la preparación del paquete otros 1,47–1,63 s reales. La
+oportunidad tardó unos 23 ms y su continuación hasta el acuse de quiescencia
+unos 517–521 ms. Son intervalos entre marcas, no tiempos exclusivos de GPU.
+
+Tras Continuar, preparación → READY duró solo 1,20 ms reales menos y
+READY → resultado, 4,92 ms reales menos. En cambio, se publicaron 28 avances
+hasta READY y ninguno entre READY y el resultado, frente a 35 y cinco en el
+control. A 50 ms por avance, son 600 ms menos de simulación durante la
+espera. El despacho tras Continuar empezó 40 ms más tarde, por lo que la
+adquisición terminó 560 ms antes. El próximo control debe registrar las
+solicitudes de pasos del arnés junto con su recepción y despacho en Hosted
+para distinguir el ritmo de muestreo de una demora del producto. No se
+atribuye el desfase a la recarga ni se califica cadencia o paridad temporal.
