@@ -179,6 +179,32 @@ el sustituto drenó. El control de CPU también exige que el paquete
 antiguo se rechace y que el trabajador termine en Idle21 en el mismo
 cuerpo. [Recibo y comprobaciones](performance/native-terminal-gate-removal-recovery-20261202.json).
 
+## Recuperación de Carry16 durante la retirada
+
+Tres pérdidas reales en NVIDIA Turing cubren READY retenido, la retirada
+admitida en FIFO con el fence pendiente y GO aplicado antes del primer
+envío. El sustituto presentó ambos motores en los dos primeros cortes.
+En el tercero presentó directamente el mundo 4 con el motor superviviente.
+En los tres conservó el cuerpo 1, el programa adquirido y
+`crate-1000004`. Los dos fences y el picking comprobaron el mismo
+trabajador antes de reanudar.
+
+El reintento tras los dos primeros cortes retiró una sola vez el portón
+`1000001`. En el tercero se conservó la retirada ya adquirida. Hubo un
+reembolso de 10 monedas y un abono de 14 por la entrega de la caja original
+en cada partida. Los tres sustitutos drenaron. Game y WASM también
+pasaron el corte anterior a READY con la primera hoja en movimiento.
+[Recibo y datos por corte](performance/native-carry-gate-removal-recovery-cuts-20261202.json).
+
+## Retirada tras Stop25 de una Task14
+
+El recorrido ordinario en CPU adquiere Stop25 sobre el cuerpo 1,
+retira el portón y readmite la tarea. Si se destruye Draw a 10,40 s,
+con Stop25 adquirido y READY de retirada retenido, la autoridad aún
+rechaza el relevo. El cuerpo sigue en `(-14, 5.7)`, los dos portones
+siguen instalados y el saldo queda intacto. Este corte requiere que el
+sustituto acredite la parada y su tarea pendiente antes de continuar.
+
 ## Implementaciones consultadas
 
 - Detour registra la solicitud de retirada y actualiza los tiles afectados antes de liberar la identidad del obstáculo. Wild prepara la ausencia con el dueño existente y aplica el cambio a los proxies originales. [DetourTileCache v1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp).

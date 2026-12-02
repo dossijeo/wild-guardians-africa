@@ -194,6 +194,8 @@ Con Idle22, NVIDIA confirmó la pérdida de Draw con el READY de la retirada ret
 
 Al perder Draw después de GO4 y antes del primer envío del mundo nuevo, el sustituto conservó el cuerpo, el motor superviviente y un solo reembolso. NVIDIA acreditó el mundo 4 en el primer dibujo, la selección en el segundo y el drenaje. Esta prueba cubre Idle22 con las dos hojas asentadas. [Corte entre GO y primer envío](performance/native-terminal-gate-removal-recovery-20261202.json).
 
+Carry16 ya tiene los mismos tres cortes físicos de la retirada en Desierto. El sustituto conservó los dos motores antes de GO y solo el superviviente después de GO. Los tres recorridos conservaron la caja original y confirmaron un reembolso de 10, una entrega de 14 y el drenaje. El control determinista cubre además la pérdida anterior a READY durante la apertura de la primera hoja. [Recibo de Carry16](performance/native-carry-gate-removal-recovery-cuts-20261202.json).
+
 Action15 conserva el riego en marcha al perder Draw. NVIDIA confirmó la edad del clip, el picking antes de reanudar, un solo riego y el regreso a Idle con el mismo cuerpo. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-action15).
 
 La pérdida de Draw durante Task14 conserva el corredor de riego adquirido. NVIDIA confirmó el mismo cuerpo y reloj en el sustituto, el picking y un solo riego tras reanudar desde el menú de Sabana 714. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-task14).
