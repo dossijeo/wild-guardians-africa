@@ -1,0 +1,266 @@
+{
+  "scope": "Same restored fixture, no pause vs pause during the opening through the first Strike27 only; not live vs restored or a cadence test",
+  "sameCut": true,
+  "sameDrawStages": true,
+  "sameDrawTimes": false,
+  "advanceCuts": {
+    "control": 814,
+    "pause": 813,
+    "firstDifference": {
+      "index": 605,
+      "control": 282.56599999998184,
+      "pause": 282.5159999999819
+    }
+  },
+  "firstStrikeOtherMinusControl": {
+    "prepared": 0,
+    "ready": -0.09999999999990905,
+    "acquired": -0.09999999999990905,
+    "firstDraw": -0.09999999999990905,
+    "prepareToReadySeconds": -0.09999999999990905,
+    "readyToAcquiredSeconds": 0
+  },
+  "cases": [
+    {
+      "policy": "control",
+      "revision": "7419d9d3a597c7583195216b17bfb3c292be54a9",
+      "fixtureSha256": "80dd986b478db32960727e63969f0ea7eba490fe80ae52849e5e7efd731296bc",
+      "rawSha256": "a776b7ce8eb4c429319b3270b6b172d305dc561ae6835872955fb37772e10409",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "before": {
+        "elapsed": 252.16600000000514,
+        "opening": 0.4152701993421223,
+        "pose": [
+          98.19047595948908,
+          -8,
+          -1.5707963267948966,
+          79.02017860369007,
+          2.8427533511489677e-15,
+          113.18869448991569,
+          33.294181937769594,
+          0,
+          0
+        ],
+        "rate": 1,
+        "samples": [
+          252.1659999970249,
+          252.11600000000513,
+          252.1659999970249
+        ],
+        "bodies": [
+          1,
+          2
+        ]
+      },
+      "resumed": {
+        "elapsed": 252.21600000000515,
+        "opening": 0.4986035326754745,
+        "pose": [
+          98.19047595948908,
+          -8,
+          -1.5707963267948966,
+          79.02017860369007,
+          2.8427533511489677e-15,
+          113.08611311123396,
+          33.13425363899864,
+          -2.5712719839562217,
+          0.05000000000001137
+        ],
+        "rate": 1,
+        "samples": [
+          252.21599999404467,
+          252.1659999970249,
+          252.21599999404467
+        ],
+        "bodies": [
+          1,
+          2
+        ]
+      },
+      "motor": {
+        "gateId": 7,
+        "from": 0,
+        "target": 1,
+        "start": 251.91683788039987,
+        "end": 252.51683788039986
+      },
+      "draws": [
+        {
+          "kind": 27,
+          "purpose": "center",
+          "actorId": 28,
+          "bodyId": 2,
+          "targetId": 2,
+          "prepared": 291.91599999997334,
+          "endTime": 293.45766670513467,
+          "executionEpoch": 292.9659999999724,
+          "elapsed": 292.9659999999724,
+          "relativeTime": 0
+        }
+      ],
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "ff789925-5eaf-44ea-a7ee-ccf5e2bf060b/1"
+        ],
+        "maxElapsed": 293.01599999997234,
+        "maxSequence": 619,
+        "maxHarvestAge": null
+      },
+      "strikeFenceDelayMs": 0,
+      "firstStrike": {
+        "timing": {
+          "dispatch": 291.91599999997334,
+          "prepared": 291.91599999997334,
+          "ready": 292.9659999999724,
+          "acquired": 292.9659999999724,
+          "firstDraw": 292.9659999999724,
+          "prepareToReadySeconds": 1.049999999999045,
+          "readyToAcquiredSeconds": 0,
+          "prepareToReadyMs": 2447.869873046875,
+          "readyToResultMs": 38.51513671875
+        },
+        "fenceElapsed": {
+          "request": 292.9659999999724,
+          "ready": 292.9659999999724,
+          "ack": 292.9659999999724
+        },
+        "readyHandoffMs": 0.295166015625,
+        "opportunityMs": 24.294921875,
+        "quiescenceMs": 12.25,
+        "ackToResultMs": 1.675048828125,
+        "injectedFenceMs": 0
+      }
+    },
+    {
+      "policy": "pause",
+      "revision": "7419d9d3a597c7583195216b17bfb3c292be54a9",
+      "fixtureSha256": "80dd986b478db32960727e63969f0ea7eba490fe80ae52849e5e7efd731296bc",
+      "rawSha256": "a4418ee49e7073802724ba8b39b1b10599fc0ab20d112c02e3e76c95e55e6180",
+      "adapter": {
+        "vendor": "nvidia",
+        "architecture": "turing"
+      },
+      "before": {
+        "elapsed": 252.16600000000514,
+        "opening": 0.4152701993421223,
+        "pose": [
+          98.19047595948908,
+          -8,
+          -1.5707963267948966,
+          79.02017860369007,
+          2.8427533511489677e-15,
+          113.18869448991569,
+          33.294181937769594,
+          0,
+          0
+        ],
+        "rate": 1,
+        "samples": [
+          252.1659999970249,
+          252.11600000000513,
+          252.1659999970249
+        ],
+        "bodies": [
+          1,
+          2
+        ]
+      },
+      "resumed": {
+        "elapsed": 252.21600000000515,
+        "opening": 0.4986035326754745,
+        "pose": [
+          98.19047595948908,
+          -8,
+          -1.5707963267948966,
+          79.02017860369007,
+          2.8427533511489677e-15,
+          113.08611311123396,
+          33.13425363899864,
+          -2.5712719839562217,
+          0.05000000000001137
+        ],
+        "rate": 1,
+        "samples": [
+          252.21599999404467,
+          252.1659999970249,
+          252.21599999404467
+        ],
+        "bodies": [
+          1,
+          2
+        ]
+      },
+      "motor": {
+        "gateId": 7,
+        "from": 0,
+        "target": 1,
+        "start": 251.91683788039987,
+        "end": 252.51683788039986
+      },
+      "draws": [
+        {
+          "kind": 27,
+          "purpose": "center",
+          "actorId": 28,
+          "bodyId": 2,
+          "targetId": 2,
+          "prepared": 291.91599999997334,
+          "endTime": 293.45766670513467,
+          "executionEpoch": 292.8659999999725,
+          "elapsed": 292.8659999999725,
+          "relativeTime": 0
+        }
+      ],
+      "drain": {
+        "kind": "draw-drained",
+        "harvestEpochs": [],
+        "gateEpochs": [
+          "1f3df4ec-1ba8-4adc-93ca-714af47898af/1"
+        ],
+        "maxElapsed": 292.9159999999724,
+        "maxSequence": 629,
+        "maxHarvestAge": null
+      },
+      "strikeFenceDelayMs": 0,
+      "firstStrike": {
+        "timing": {
+          "dispatch": 291.91599999997334,
+          "prepared": 291.91599999997334,
+          "ready": 292.8659999999725,
+          "acquired": 292.8659999999725,
+          "firstDraw": 292.8659999999725,
+          "prepareToReadySeconds": 0.949999999999136,
+          "readyToAcquiredSeconds": 0,
+          "prepareToReadyMs": 2245.10986328125,
+          "readyToResultMs": 47.110107421875
+        },
+        "fenceElapsed": {
+          "request": 292.8659999999725,
+          "ready": 292.8659999999725,
+          "ack": 292.8659999999725
+        },
+        "readyHandoffMs": 0.2900390625,
+        "opportunityMs": 35.455078125,
+        "quiescenceMs": 9.554931640625,
+        "ackToResultMs": 1.81005859375,
+        "injectedFenceMs": 0
+      }
+    }
+  ],
+  "comparatorExit": 1,
+  "browserErrors": [
+    [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ]
+  ]
+}

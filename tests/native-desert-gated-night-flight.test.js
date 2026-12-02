@@ -212,7 +212,7 @@ async function playNight(world,observe){
   const home=frame?.bindings.find(binding=>binding.nativeHome&&binding.semantic==='relative');
   const animal=frame?.bindings.find(binding=>binding.nativeAnimalCrop?.kind===26);
   if(home&&animal&&!shared)shared={home,animal};
-  await observe?.({current,frame,home,animal});
+   await observe?.({current,frame,home,animal,result});
   events.push(...result.events);
   if(events.some(event=>event.type==='RaidEnded'))break;
  }
@@ -276,7 +276,11 @@ test('a Desert night raid reissues Home from its completed gate crossing and res
  assert.deepEqual(raidFlight.gate,{id:'structure-7',opening:1,reservedByHome:false});
  const restored=await open(serialize(disk));
  try{
-  const {events,shared}=await playNight(restored);
+   const entrySteps=[];
+   const {events,shared}=await playNight(restored,({current,home,animal,result})=>{
+    if(!entrySteps.some(step=>step.animal!==undefined))entrySteps.push({at:current.elapsed,steps:result.stepsExecuted,
+     publication:result.centerMotionPublication?.kind,home:home?.executionEpoch,animal:animal?.executionEpoch});
+   });
   assert.notEqual(shared.home.nativeHome.worldBoundary.authorityEpoch,firstEpoch);
   assert.equal(shared.home.nativeHome.worldBoundary.authorityEpoch,shared.animal.nativeAnimalCrop.worldBoundary.authorityEpoch);
   assert.equal(events.filter(event=>event.type==='RaidSpawned').length,0);
@@ -285,9 +289,14 @@ test('a Desert night raid reissues Home from its completed gate crossing and res
   assert.deepEqual(restoredConsequences.map(withoutTime),liveConsequences.map(withoutTime));
   const approach=owner=>owner.records.find(r=>r.cropBinding?.reference.purpose==='center').cropBinding.reference;
   const liveRoute=approach(world),restoredRoute=approach(restored);
-  const restoredStart=restoredRoute.worldBoundary.effectiveTime;
-  const reentryDelay=restoredStart-disk.elapsed;
-  assert(reentryDelay>=0);
+   const restoredStart=restoredRoute.worldBoundary.effectiveTime;
+   const reentryDelay=restoredStart-disk.elapsed;
+   assert(reentryDelay>=0);
+   assert.equal(entrySteps.at(-1).animal,restoredStart);
+   const beforeAcquire=entrySteps.filter(step=>step.at<=restoredStart);
+   const executed=beforeAcquire.reduce((sum,step)=>sum+step.steps,0);
+   assert(Math.abs(executed*.05-reentryDelay)<1e-9,'Account for the reentry delay with executed simulation steps');
+   assert(shared.home.executionEpoch<=restoredStart,'The restored flight must acquire Home before Route26');
   assert(Math.abs((restoredRoute.endTime-restoredStart)-(liveRoute.endTime-disk.elapsed))<1e-9,
    'The restored approach must preserve the remaining duration at the cut');
   for(const [i,event] of restoredConsequences.entries()){
