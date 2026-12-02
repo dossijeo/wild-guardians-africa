@@ -26,6 +26,8 @@ const ordinaryMixedRaid=process.env.QA_MIXED_ORDINARY_RAID==='1';
 const mixedLiveCut=process.env.QA_MIXED_LIVE_CUT;
 const pacedLiveCut=process.env.QA_MIXED_PACED_LIVE_CUT==='1';
 const mixedTerminalGate=process.env.QA_MIXED_TERMINAL_GATE==='1';
+const liveStrikeTrace=process.env.QA_MIXED_COMPARE_STRIKE==='1';
+if(liveStrikeTrace&&(!mixedLiveCut&&!ordinaryMixedRaid||firstRouteOnly))throw Error('QA_MIXED_COMPARE_STRIKE requires a live capture or ordinary mixed raid');
 if(mixedTerminalGate&&!mixedLiveCut&&!ordinaryMixedRaid)throw Error('QA_MIXED_TERMINAL_GATE requires a complete mixed raid');
 if(pacedLiveCut&&!mixedLiveCut)throw Error('QA_MIXED_PACED_LIVE_CUT requires QA_MIXED_LIVE_CUT');
 if(mixedLiveCut!==undefined&&(!mixedLiveCut||mode!=='gate'||ordinaryMixedBoot||mixedSettledBoot||mixedOpening||movingGatePause||movingGateSpeed))
@@ -279,8 +281,8 @@ const overlays=new Map([
   [routeSurface,broadcast+traceRouteSurface(readFileSync(routeSurface,'utf8').replaceAll('\r\n','\n'))],
   [routeAdmission,broadcast+traceRaidFence(readFileSync(routeAdmission,'utf8'))],
  ]:[]),
- ...(mixedFinish?[[routeAdmission,broadcast+traceRaidFence(readFileSync(routeAdmission,'utf8'),{strike:true})]]:[]),
- ...(traceRaid||mixedFinish?[[production,broadcast+traceStrike(traceWake?traceStrikeWake(readFileSync(production,'utf8').replaceAll('\r\n','\n')):readFileSync(production,'utf8'))]]:[]),
+  ...(mixedFinish||liveStrikeTrace?[[routeAdmission,broadcast+traceRaidFence(readFileSync(routeAdmission,'utf8'),{strike:true})]]:[]),
+  ...(traceRaid||mixedFinish||liveStrikeTrace?[[production,broadcast+traceStrike(traceWake?traceStrikeWake(readFileSync(production,'utf8').replaceAll('\r\n','\n')):readFileSync(production,'utf8'))]]:[]),
  ...(traceWake?[[intentBridge,broadcast+`const seenArrival=new Set(),strikeArrivals=globalThis.stagedAuditStrikeArrivals=new Map();\n`+inject(readFileSync(intentBridge,'utf8'),
   'const shieldPolygon=h[23]||0;',`if(mode===2&&purpose==='center'&&h[13]===1){
    const key=actor+':'+h[19];if(!seenArrival.has(key)){
@@ -563,7 +565,26 @@ try{
      assert.ok(draw.every(n=>n.ref.bodyId===cohort.animal.nativeAnimalCrop.bodyId&&n.ref.worldBoundary.authorityEpoch===cohort.clock.authorityEpoch&&
      Number.isFinite(n.executionEpoch)&&n.executionEpoch<=n.elapsed&&n.elapsed<=absence.elapsed&&n.relativeTime===0));
    }
-    return {events,hp,crops:crops(final),workers:workerIds(final),gateOpening,ledgerUnchanged:true,draw,absence,...(terminalGate?{terminalGate}:{})};
+    let firstStrike;
+    if(cohort&&liveStrikeTrace){
+     const strike=draw.find(n=>n.ref.kind===27),b=strike.ref.worldBoundary;
+     firstStrike=await wait('correlate first Strike27 with its admission and Draw fence',()=>{
+      const stages=notes.filter(n=>n.kind==='strike-stage'&&n.actorId===`animal-${actor}`&&n.requestSequence===strike.ref.requestSequence);
+      if(!stages.some(n=>matchesFirstStrikeAdmission(strike,n)))return null;
+      const fence=notes.filter(n=>n.kind==='strike-fence'&&['version','authorityEpoch','nativeSession','ticket','effectiveTime'].every(k=>n.boundary?.[k]===b[k]));
+      if(!['opportunity-request','opportunity-ready','quiescence-ack'].every(stage=>fence.some(n=>n.stage===stage)))return null;
+      const timing=firstStrikeTiming({draw:strike,stages});
+      const request=fence.find(n=>n.stage==='opportunity-request'),ready=fence.find(n=>n.stage==='opportunity-ready'),ack=fence.find(n=>n.stage==='quiescence-ack');
+      const matches=n=>['version','authorityEpoch','nativeSession','ticket','effectiveTime'].every(k=>n.boundary?.[k]===b[k]);
+      const hold=notes.find(n=>n.kind==='mutation-drained-held'&&matches(n));
+      const release=notes.find(n=>n.kind==='mutation-ack'&&matches(n)&&n.holdId===hold?.holdId);
+      if(!hold||!release)return null;
+      assert.ok(request.at<=ready.at&&ready.at<=hold.at&&release.at<=ack.at&&release.at-hold.at>=450);
+      return {draw:strike,stages,fence,timing,opportunityMs:ready.at-request.at,quiescenceMs:ack.at-ready.at,injectedFenceMs:release.at-hold.at};
+     },{ms:5000});
+    }
+    return {events,hp,crops:crops(final),workers:workerIds(final),gateOpening,ledgerUnchanged:true,draw,absence,
+     ...(terminalGate?{terminalGate}:{}),...(firstStrike?{firstStrike}:{})};
  }
  const bootPublications=new Set();
  const initial=gateMode?await wait('opening retained in game',async()=>{
