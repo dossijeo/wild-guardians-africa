@@ -1037,7 +1037,10 @@ antes de GO, y las dos poses sin el portón después de GO. NVIDIA confirmó
 los dos cortes a 10,05 s, la selección de los dos trabajadores y el
 drenaje. Con el portón ya abierto a 10,60 s, cada cuerpo adquirió su
 Stop25 por separado. NVIDIA confirmó también ambos cortes, las dos
-readmisiones y el único reembolso tras GO.
+readmisiones y el único reembolso tras GO. Si Draw se pierde durante el
+segundo READY, el sustituto acredita el cuerpo ya detenido y conserva el
+corredor, el reloj y el motor de la Task14 vigente. NVIDIA comprobó ese
+corte con el reloj de la partida a 10,60 y a 10,70 s.
 [Control y alcance](native-gate-removal-handoff-20261121.md#dos-task14-sobre-el-mismo-motor).
 
 La pérdida de Draw durante Task14 y Carry16 con dos portones conserva el cuerpo, la asignación y ambos motores en el control con Game, WASM y cola determinista. En NVIDIA, el sustituto de Task14 presentó los dos relojes a 10,50 s, seleccionó al mismo trabajador y presentó Delivery17 antes de drenar. [Pruebas de reemplazo](native-terminal-resource-recovery-20261120.md#task14-y-carry16-con-dos-portones) · [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).

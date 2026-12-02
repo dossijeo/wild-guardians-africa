@@ -293,11 +293,29 @@ ambos cuerpos y las poses exactas. Se pudieron seleccionar ambos
 trabajadores entre los fences, readmitir las dos tareas y drenar Draw.
 [Recibo y límites](performance/native-task25-settled-gate-recovery-20261202.json).
 
-Sigue pendiente la pérdida durante la preparación del segundo Stop25.
-El control determinista deja el cuerpo 1 detenido y el 2 todavía con su
-Task14 adquirida. La autoridad rechaza abrir Recovery mientras la orden
-conserva el hold de la mutación. Ese corte requiere recuperar la parada
-ya adquirida junto con la ruta que sigue vigente.
+### Pérdida entre ambos Stop25
+
+Con el segundo READY aún retenido, el corte contiene el Stop25 adquirido
+del cuerpo 1 y la Task14 vigente del cuerpo 2. La autoridad cancela la
+propuesta del segundo Stop25, espera el retiro de Draw y conserva el hold
+hasta acreditar ambos cuerpos. El portón sigue al 100 %. Su único reloj
+en el sustituto pertenece a la Task14 vigente. Se rechazan cuadros que
+omiten un cuerpo o el motor y cuadros con el reloj de la asignación revocada.
+
+Los controles deterministas cubren los dos órdenes de llegada del retiro
+y el avance del reloj mientras espera el segundo READY. El primer cuerpo
+conserva su pose y su fase detenidas. El segundo conserva su asignación y
+el tiempo de su ruta. La retirada cancelada no abona un reembolso. Solo
+el primer trabajador necesita readquirir Task14 para continuar.
+
+Desde «Continuar», NVIDIA confirmó el corte a 10,60 s y lo repitió a
+10,70 s después de avanzar el reloj con el segundo READY retenido. En la
+segunda pasada, los dos fences acreditaron la edad de 0,10 s de la Task14
+vigente y la misma pose detenida de Stop25. Ambos cortes permitieron
+seleccionar a los dos trabajadores y drenaron al volver al menú. Queda
+abierta la pérdida antes de adquirir el primer Stop25. Los dos cuerpos
+siguen entonces en Task14 y la orden aún conserva el hold de la mutación.
+[Recibo y límites](performance/native-task25-between-stops-recovery-20261203.json).
 
 ## Implementaciones consultadas
 

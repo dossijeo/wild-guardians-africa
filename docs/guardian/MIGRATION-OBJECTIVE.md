@@ -206,6 +206,8 @@ Dos Task14 activas sobre un portón en apertura se recuperaron en NVIDIA tras un
 
 Con el portón completamente abierto, NVIDIA verificó los mismos dos órdenes con Stop25 separados en los tickets 6 y 8. Ambos fences acreditaron las dos poses a 10,60 s. El sustituto conservó el portón al 100 % antes de GO y acreditó su ausencia en el mundo 10 después. Ambas tareas readquirieron sus cuerpos y el sustituto drenó. [Recibo y límites](performance/native-task25-settled-gate-recovery-20261202.json).
 
+NVIDIA también verificó la pérdida entre los dos Stop25 mientras seguía retenido el segundo READY. El sustituto conservó la primera pose detenida y la asignación vigente del segundo trabajador, cuyo reloj mantuvo el portón abierto. Con el reloj a 10,70 s, ambos fences acreditaron su edad de marcha de 0,10 s. Ambos actores se pudieron seleccionar, solo el primer trabajador readquirió Task14, la retirada se canceló sin abono y Draw drenó. Sigue abierta la pérdida antes de adquirir el primer Stop25. [Recibo y límites](performance/native-task25-between-stops-recovery-20261203.json).
+
 Action15 conserva el riego en marcha al perder Draw. NVIDIA confirmó la edad del clip, el picking antes de reanudar, un solo riego y el regreso a Idle con el mismo cuerpo. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-action15).
 
 La pérdida de Draw durante Task14 conserva el corredor de riego adquirido. NVIDIA confirmó el mismo cuerpo y reloj en el sustituto, el picking y un solo riego tras reanudar desde el menú de Sabana 714. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-task14).
