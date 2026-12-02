@@ -2563,7 +2563,10 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Las muestras se conservan y reanudan a ×1; tras 50 ms lógicos la hoja
   alcanza el 58,19 %. Draw drena en la misma época. El ensayo termina tras
   ese paso: queda verificar el recorrido completo y su paridad con entradas
-  equivalentes, sin inferirla de este corte.
+  equivalentes, sin inferirla de este corte. Con pasos fijos, dos recargas
+  del mismo guardado (sin y con pausa) ya producen el mismo corte, poses,
+  tiempos de admisión del animal e impactos hasta `RaidEnded` en WASM y Draw
+  determinista. No es una comparación entre partida continua y recarga.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de

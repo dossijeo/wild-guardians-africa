@@ -401,7 +401,12 @@ test('a Desert night raid keeps the civil opening motor while Home18 waits for R
  altered.from=opening-(marker.at-altered.start)/.6;
  altered.end=altered.start+(1-altered.from)*.6;
  assert.throws(()=>savedNativeAuthorityOptions(serialize(lateMotor)),/differs from the saved cohort/);
- let coldReady;
+ const control=await replay(false),paused=await replay(true);
+ assert.deepEqual(paused,control,'Pausing the inherited opening must not change the fixed-step restored raid');
+ await recoverPendingOpening(disk);
+
+ async function replay(pauseDuringOpening){
+ let coldReady,openingCut;
  const restored=await open(serialize(disk),{onReady(record){
   if(record.kind==='home-route'&&!coldReady)return new Promise(release=>{coldReady={record,release};});
  }});
@@ -434,7 +439,7 @@ test('a Desert night raid keeps the civil opening motor while Home18 waits for R
   assert.equal(acquired.centerMotionPublication.kind,18);
   assert.equal(acquired.centerMotionPublication.remainingSeconds,.05);
   assert.equal(acquired.centerMotionPublication.worldBoundary.effectiveTime,disk.elapsed);
-   let observedOpening=false,pausedOpening=false;
+   let observedOpening=false;
    const step={kind:'advance',seconds:.05,steps:1,nightFastForward:true};
    const drawCut=()=>{
     const {nativeRouteFrame:frame,nativeCausalClock:clock}=restored.host.inspect();
@@ -452,19 +457,21 @@ test('a Desert night raid keeps the civil opening motor while Home18 waits for R
      assert(Math.abs(gateOf(current).gateOpen-(opening+(current.elapsed-disk.elapsed)/.6))<1e-9);
      if(home&&frame.bindings.some(row=>row.nativeGate?.gateId===7))observedOpening=true;
     }
-    if(pausedOpening||!home?.nativeHome.sourceRequest.raidSpawnSequence||!animal||current.elapsed+.05>=motor.end)return;
+    if(openingCut||!home?.nativeHome.sourceRequest.raidSpawnSequence||!animal||current.elapsed+.05>=motor.end)return;
     const before=drawCut(),at=current.elapsed;
     assert(before.rows.every(Boolean));assert.equal(before.at,at);
     assert(before.rows.every(row=>row.elapsed<=at));
     assert(gateOf(current).gateOpen>0&&gateOf(current).gateOpen<1);
-    await restored.command({kind:'pause',reason:'mixed-opening-proof'});
-    for(let i=0;i<2;i++){
-     const held=JSON.parse((await advanceDrawing(restored,step)).snapshot),draw=drawCut();
-     assert.equal(held.elapsed,at);assert.deepEqual(pose(held),pose(current));
-     assert(draw.clock.paused);assert.equal(draw.clock.committedThrough,at);assert.equal(draw.at,at);
-     assert.deepEqual(draw.rows,before.rows);
+    if(pauseDuringOpening){
+     await restored.command({kind:'pause',reason:'mixed-opening-proof'});
+     for(let i=0;i<2;i++){
+      const held=JSON.parse((await advanceDrawing(restored,step)).snapshot),draw=drawCut();
+      assert.equal(held.elapsed,at);assert.deepEqual(pose(held),pose(current));
+      assert(draw.clock.paused);assert.equal(draw.clock.committedThrough,at);assert.equal(draw.at,at);
+      assert.deepEqual(draw.rows,before.rows);
+     }
+     await restored.command({kind:'resume',reason:'mixed-opening-proof'});
     }
-    await restored.command({kind:'resume',reason:'mixed-opening-proof'});
     const resumed=JSON.parse((await advanceDrawing(restored,step)).snapshot),draw=drawCut();
     assert(Math.abs(resumed.elapsed-at-.05)<1e-9);
     assert(!draw.clock.paused);assert.equal(draw.clock.rate,1);
@@ -474,15 +481,23 @@ test('a Desert night raid keeps the civil opening motor while Home18 waits for R
      assert(draw.rows[i].elapsed<=draw.at);
     }
     assert(Math.abs(gateOf(resumed).gateOpen-gateOf(current).gateOpen-.05/.6)<1e-9);
-    pausedOpening=true;
+    openingCut={cut:[at,pose(current),before.rows.map(row=>row.elapsed)],
+     resumed:[resumed.elapsed,pose(resumed),draw.rows.map(row=>row.elapsed)]};
    });
    assert(observedOpening);
-   assert(pausedOpening,'Home18 and Route26 must share Draw before the inherited leaf finishes opening');
+   assert(openingCut,'Home18 and Route26 must share Draw before the inherited leaf finishes opening');
   assert.equal(events.filter(event=>event.type==='RaidSpawned').length,0);
   assert.deepEqual(events.filter(event=>event.type==='AnimalLogicalHit').map(({attackId,targetId})=>({attackId,targetId})),liveHits);
   assert.notEqual(shared.home.nativeHome.worldBoundary.authorityEpoch,held.record.resources.worldBoundary.authorityEpoch);
+  const terminalEvents=events.filter(e=>['StructureHit','AnimalLogicalHit','AnimalRetreating','RaidEnded'].includes(e.type))
+   .map(e=>[e.type,e.simulationTime,e.attackId,e.targetId,e.structureHit?.hp]);
+  const animalAdmissions=restored.records.filter(row=>row.committed&&row.kind.startsWith('animal-crop-'))
+   .map(row=>{const {reference:r}=row.cropBinding;
+    return [r.kind,r.purpose,r.actorId,r.bodyId,r.targetId,r.worldBoundary.effectiveTime,r.endTime];});
+  assert.deepEqual(animalAdmissions.map(([kind])=>kind),[26,27,26,27,26]);
+  return {...openingCut,terminalEvents,animalAdmissions};
  }finally{coldReady?.release();await restored.close();}
- await recoverPendingOpening(disk);
+ }
 });
 
 test('live Draw loss before flight Home18 GO preserves the acquired world and inherited motor',{timeout:90000},async()=>{
