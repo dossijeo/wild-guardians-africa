@@ -7,7 +7,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const script=fileURLToPath(new URL('../tools/guardian/compare-first-route.mjs',import.meta.url));
-function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxElapsed=20,packetDelay=0,invalidPhase=false,missingDispatch=false,clockSource,lateReceipt=false,earlyAck=false}={}){
+function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxElapsed=20,packetDelay=0,invalidPhase=false,missingDispatch=false,clockSource,routeFenceDelayMs,lateReceipt=false,earlyAck=false}={}){
  const preparedBoundary={version:1,authorityEpoch:mode,nativeSession:1,ticket:2,effectiveTime:start};
  const acquired=start+wait+.25,boundary={...preparedBoundary,ticket:3,effectiveTime:acquired};
  const row=(stage,elapsed,at,fields={})=>({stage,elapsed,at,actorId:'animal-28',requestSequence:2,...fields});
@@ -29,7 +29,7 @@ function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxEla
   {kind:'checkpoint-flow',session:mode,stage:'surface-commit',sequence:4,at:1460},
    {kind:'checkpoint-flow',session:mode,stage:'surface-ack',sequence:4,at:earlyAck?1459:1490},
   {kind:'checkpoint-flow',session:mode,stage:'host-ack',sequence:4,at:1510}];
- return {mode,ok:true,revision:'same',fixtureSha256,clockSource,adapter:{vendor:'nvidia',architecture:'turing'},
+  return {mode,ok:true,revision:'same',fixtureSha256,clockSource,routeFenceDelayMs,adapter:{vendor:'nvidia',architecture:'turing'},
   notes,
   gate:mode==='gate'?{drained}:{continue:{drained}},firstRoute:{
    draw:{ref:{kind:26,purpose:'center',actorId:28,bodyId:1,targetId,requestSequence:2,worldBoundary:preparedBoundary,endTime:start+40},executionEpoch:acquired,elapsed:acquired},
@@ -45,7 +45,8 @@ function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxEla
 for(const [name,options,error] of [
  ['preserves a hold when pressure precedes receipt',{wait:1.5,start:9.75,packetDelay:30,lateReceipt:true},null],
  ['rejects a different fixture',{fixtureSha256:'other'},/fixtureSha256/],
- ['rejects different clock sources',{clockSource:'hosted-50ms-per-100ms'},/clockSource/],
+  ['rejects different clock sources',{clockSource:'hosted-50ms-per-100ms'},/clockSource/],
+  ['rejects different Route26 fence delays',{routeFenceDelayMs:0},/routeFenceDelayMs/],
  ['rejects a different route source',{targetId:9},/source/],
  ['rejects a drain from before the witnessed frame',{maxElapsed:10},/drain does not cover/],
  ['rejects a phase from another boundary',{invalidPhase:true},/phase: packet-ready/],

@@ -576,3 +576,12 @@ primer Route26 coinciden, pero su adquisición y primer Draw se adelantan
 incursión 0,55 s. Esto confirma las consecuencias, no la paridad temporal ni
 la causa de la diferencia. El siguiente ensayo separa tickets, frame previo,
 captura y recibo del paquete con pacing independiente; no mide 60 FPS.
+
+En el control enfocado de `54bc95078`, la presión de 127 entradas empezó
+224 ms después de `packet-ready`, durante el fence. El arnés anterior
+insertaba una pausa de 500 ms también en Route26: las marcas del mismo ticket
+registran 513 ms de pausa inyectada en control y 501 ms tras Continuar. Esto
+impide atribuir esa presión al coste natural de Route26. Para distinguirlos,
+`QA_ROUTE_UNHELD_FENCE=1` suprime solo la pausa de QA en el fence del Route26
+del centro; conserva la pausa del motor de puerta y el fence real de ambos.
+El comparador no mezcla pasadas con distinta pausa configurada.

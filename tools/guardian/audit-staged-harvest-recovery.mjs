@@ -16,7 +16,9 @@ const gateResume=mode==='gate-resume',gateLoss=mode==='gate-loss'||gateResume,ga
 const throughRaid=process.env.QA_GATE_RAID==='1';
 const firstRouteOnly=process.env.QA_GATE_FIRST_ROUTE==='1';
 const hostedPacing=process.env.QA_ROUTE_HOSTED_PACING==='1';
+const unheldRouteFence=process.env.QA_ROUTE_UNHELD_FENCE==='1';
 if(hostedPacing&&!firstRouteOnly)throw Error('QA_ROUTE_HOSTED_PACING requires QA_GATE_FIRST_ROUTE');
+if(unheldRouteFence&&!firstRouteOnly)throw Error('QA_ROUTE_UNHELD_FENCE requires QA_GATE_FIRST_ROUTE');
 const firstStrikeOnly=process.env.QA_GATE_FIRST_STRIKE==='1',traceRaid=throughRaid||firstStrikeOnly||firstRouteOnly;
 if(traceRaid&&!['gate','gate-resume'].includes(mode))throw Error('Raid tracing requires gate or gate-resume');
 if([throughRaid,firstStrikeOnly,firstRouteOnly].filter(Boolean).length>1)throw Error('Select full raid, first strike or first route');
@@ -125,7 +127,8 @@ function traceStrike(source){
 let drawSource=readFileSync(draw,'utf8').replaceAll('\r\n','\n');
 if(mode==='mutation'||gateMode){
  drawSource=inject(drawSource,'Promise.resolve(device.queue.onSubmittedWorkDone()).then(()=>{\n             if(stopped||failed||nativeMutationHold?.holdId!==message.holdId)return;',`Promise.resolve(device.queue.onSubmittedWorkDone()).then(async()=>{
-    if(${gateMode?'message.preparedWorldBoundary':'message.preparedTaskConsequenceTemplate'}){
+     if(${gateMode?'message.preparedWorldBoundary':'message.preparedTaskConsequenceTemplate'}&&
+        !(${unheldRouteFence}&&message.preparedAnimalCropRouteTemplate?.purpose==='center')){
     const boundary=message.preparedWorldBoundary,holdId=message.holdId,at=absoluteNow();
     auditSend('mutation-drained-held',{boundary,holdId,at});
     await new Promise(resolve=>setTimeout(resolve,500));
@@ -348,7 +351,7 @@ const server=await createServer({cacheDir:'.cache/staged-harvest-vite',
 const {chromium}=createRequire(import.meta.url)(resolve(playwright));
 const notes=[],errors=[];
 let browser,page,stage='startup';
-const report={revision,mode,throughRaid,...(hostedPacing?{clockSource:'hosted-50ms-per-100ms'}:{}),fixtureSha256:createHash('sha256').update(raw).digest('hex'),...(addedWorldVersion?{addedWorldVersion:WILD_ENGINE_WORLD_VERSION}:{}),ok:false,notes,errors};
+const report={revision,mode,throughRaid,...(hostedPacing?{clockSource:'hosted-50ms-per-100ms'}:{}),...(firstRouteOnly?{routeFenceDelayMs:unheldRouteFence?0:500}:{}),fixtureSha256:createHash('sha256').update(raw).digest('hex'),...(addedWorldVersion?{addedWorldVersion:WILD_ENGINE_WORLD_VERSION}:{}),ok:false,notes,errors};
 try{
  await server.listen();
  const {port}=server.httpServer.address();
@@ -414,7 +417,16 @@ try{
      'packet-ready','opportunity-request','opportunity-ready','quiescence-ack']
      .every(stage=>rows.some(n=>n.stage===stage)))return rows;
   },{ms:5000});
-  return {draw,stages,timing:raidAdmissionTiming({draw,stages},26),phases};
+   const injectedFence=notes.filter(n=>['mutation-drained-held','mutation-ack'].includes(n.kind)&&
+    n.boundary?.authorityEpoch===boundary.authorityEpoch&&n.boundary.nativeSession===boundary.nativeSession&&n.boundary.ticket===boundary.ticket&&
+    n.boundary.effectiveTime===boundary.effectiveTime);
+   if(unheldRouteFence)assert.equal(injectedFence.length,0,'Route26 still used the injected fence delay');
+   else{
+    const [held,ack]=injectedFence;
+    assert.ok(injectedFence.length===2&&held.kind==='mutation-drained-held'&&ack.kind==='mutation-ack'&&held.holdId===ack.holdId&&
+     ack.at-held.at>=450,'Missing configured Route26 fence delay');
+   }
+   return {draw,stages,timing:raidAdmissionTiming({draw,stages},26),phases,injectedFence};
  }
  async function inspectFirstStrike(){
   const draw=await wait('first Strike27 and its admission receipt',async()=>{
