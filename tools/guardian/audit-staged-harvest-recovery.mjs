@@ -336,9 +336,10 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
   maxAuditSequence=Math.max(maxAuditSequence??0,nativeRouteFrame.sequence);
    if(${traceRaid||!!mixedFinish}){
    const rows=nativeRouteFrame.bindings.filter(row=>row.nativeAnimalCrop);
-    for(const {nativeAnimalCrop:ref,executionEpoch} of rows){
+     for(const {nativeAnimalCrop:ref,executionEpoch,semantic,relativeTime} of rows){
+     if(semantic!=='relative')continue;
     const key=ref.actorId+':'+ref.purpose+':'+ref.worldBoundary?.ticket;
-      if(!seenRaid.has(key)){seenRaid.add(key);auditSend('raid-draw',{ref,executionEpoch,elapsed:nativeRouteFrame.clockElapsed,sequence:nativeRouteFrame.sequence});}
+      if(!seenRaid.has(key)){seenRaid.add(key);auditSend('raid-draw',{ref,executionEpoch,relativeTime,elapsed:nativeRouteFrame.clockElapsed,sequence:nativeRouteFrame.sequence});}
     if(ref.purpose==='retreat')retreatActor=ref.actorId;
    }
    if(retreatActor!==null&&!rows.some(row=>row.nativeAnimalCrop.actorId===retreatActor)){
@@ -563,7 +564,9 @@ try{
    assert.equal(strike.draw.ref.bodyId,before.rows[1].nativeAnimalCrop.bodyId);
    assert.equal(strike.draw.ref.worldBoundary.authorityEpoch,epoch);
    assert.ok(Number.isSafeInteger(strike.draw.sequence)&&strike.draw.sequence>=resumed.frame);
-   assert.equal(strike.timing.firstDraw,strike.timing.acquired);
+   // The frame clock can advance while the first strike sample still uses
+   // its acquired origin, as witnessed by the submitted relative uniform.
+   assert.equal(strike.draw.relativeTime,0,'First Strike27 did not submit its acquired origin');
    const b=strike.draw.ref.worldBoundary;
    const matches=n=>['version','authorityEpoch','nativeSession','ticket','effectiveTime'].every(k=>n.boundary?.[k]===b[k]);
    const fence=await wait('first mixed Strike27 fence marks',()=>{

@@ -20,7 +20,7 @@ function load(path,policy){
  const {absence}=f,drain=m.drained,retreat=f.draws.at(-1);
  const endDraw=focused?f.firstStrike.draw:absence;
  assert.ok(Number.isFinite(endDraw?.elapsed)&&Number.isSafeInteger(endDraw?.sequence)&&
-  (focused?(endDraw.ref.kind===27&&endDraw.ref.purpose==='center'&&endDraw.elapsed===endDraw.executionEpoch&&
+  (focused?(endDraw.ref.kind===27&&endDraw.ref.purpose==='center'&&endDraw.relativeTime===0&&
    endDraw.ref.bodyId===m.before.rows[1].nativeAnimalCrop.bodyId):
    retreat?.ref.purpose==='retreat'&&retreat.ref.actorId===absence.actorId&&retreat.elapsed<=absence.elapsed)&&
   drain?.kind==='draw-drained'&&drain.gateEpochs.includes(epoch)&&drain.maxSequence>=endDraw.sequence&&drain.maxElapsed>=endDraw.elapsed,
@@ -33,8 +33,8 @@ function load(path,policy){
   assert.ok(Number.isFinite(simulationTime),`Missing ${type} clock`);
   return {id,type,targetId,attackId,hp:structureHit?.hp,simulationTime};
  });
- const draws=f.draws.map(({ref,executionEpoch,elapsed})=>({kind:ref.kind,purpose:ref.purpose,actorId:ref.actorId,bodyId:ref.bodyId,
-  targetId:ref.targetId,prepared:ref.worldBoundary.effectiveTime,endTime:ref.endTime,executionEpoch,elapsed}));
+ const draws=f.draws.map(({ref,executionEpoch,elapsed,relativeTime})=>({kind:ref.kind,purpose:ref.purpose,actorId:ref.actorId,bodyId:ref.bodyId,
+   targetId:ref.targetId,prepared:ref.worldBoundary.effectiveTime,endTime:ref.endTime,executionEpoch,elapsed,...(focused?{relativeTime}:{})}));
  const strikeFenceDelayMs=f.strikeFenceDelayMs??500;
  let firstStrike=null;
  if(f.firstStrike){

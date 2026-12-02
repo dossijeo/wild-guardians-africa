@@ -113,6 +113,9 @@ for(const injectDelay of [false,true])test(`checks the Strike27 fence delay witn
   function focused(policy){
    const r=traced(policy),{policy:tag,strikeFenceDelayMs,firstStrike}=r.mixedFinish;
    firstStrike.draw.sequence=197;
+   firstStrike.draw.relativeTime=0;
+   firstStrike.draw.elapsed=10.55;
+   firstStrike.timing.firstDraw=10.55;
    r.mixedFirstStrike={policy:tag,strikeFenceDelayMs,...firstStrike};
    delete r.mixedFinish;
    return r;
@@ -124,6 +127,10 @@ for(const injectDelay of [false,true])test(`checks the Strike27 fence delay witn
   const focusedResult=compareFocused();assert.equal(focusedResult.status,0,focusedResult.stderr);
   const projection=JSON.parse(focusedResult.stdout);
   assert.equal('sameOutcome' in projection,false);assert.equal(projection.sameDrawTimes,true);
+  assert.equal(projection.cases[1].draws[0].relativeTime,0);
+  focus.mixedFirstStrike.draw.relativeTime=.05;
+  writeFileSync(b,JSON.stringify(focus));assert.match(compareFocused().stderr,/does not cover the first mixed Strike27/);
+  focus.mixedFirstStrike.draw.relativeTime=0;
   focus.mixedOpening.drained.maxSequence=196;
   writeFileSync(b,JSON.stringify(focus));assert.match(compareFocused().stderr,/does not cover the first mixed Strike27/);
 });
