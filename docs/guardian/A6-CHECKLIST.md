@@ -2566,7 +2566,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   equivalentes, sin inferirla de este corte. Con pasos fijos, dos recargas
   del mismo guardado (sin y con pausa) ya producen el mismo corte, poses,
   tiempos de admisión del animal e impactos hasta `RaidEnded` en WASM y Draw
-  determinista. No es una comparación entre partida continua y recarga.
+  determinista. El [par completo en NVIDIA](performance/native-desert-restored-mixed-raid-pause-pair-20261202.json)
+  conserva el corte compartido, los dos impactos, los 560 HP finales, los
+  cultivos, el trabajador refugiado, el libro mayor y las etapas de Draw
+  hasta el drenaje. La paridad temporal exacta no pasa: el primer Strike27
+  tiene la misma preparación pero adquiere 100 ms antes en la pasada pausada;
+  `RaidEnded` ocurre 300 ms antes. Los cortes de avance consumidos divergen
+  más tarde, por lo que no explican esa primera diferencia. Queda contrastar
+  READY → adquisición y repetir un control sin pausa antes de atribuirla.
+  Ninguno de estos pares compara partida continua con recarga.
   El coste de los tickets sigue abierto para cadencia; no cambia ningún cierre.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
