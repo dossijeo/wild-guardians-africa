@@ -19,11 +19,13 @@ const hostedPacing=process.env.QA_ROUTE_HOSTED_PACING==='1';
 const unheldRouteFence=process.env.QA_ROUTE_UNHELD_FENCE==='1';
 const movingGatePause=process.env.QA_GATE_MOVING_PAUSE==='1';
 const movingGateSpeed=process.env.QA_GATE_MOVING_SPEED==='1';
+const mixedOpening=process.env.QA_MIXED_OPENING_PAUSE==='1';
 if(hostedPacing&&!firstRouteOnly)throw Error('QA_ROUTE_HOSTED_PACING requires QA_GATE_FIRST_ROUTE');
 if(unheldRouteFence&&!firstRouteOnly)throw Error('QA_ROUTE_UNHELD_FENCE requires QA_GATE_FIRST_ROUTE');
 const firstStrikeOnly=process.env.QA_GATE_FIRST_STRIKE==='1',traceRaid=throughRaid||firstStrikeOnly||firstRouteOnly;
 if(movingGatePause&&(mode!=='gate'||traceRaid))throw Error('QA_GATE_MOVING_PAUSE requires a focused gate control');
 if(movingGateSpeed&&(mode!=='gate'||traceRaid||movingGatePause))throw Error('QA_GATE_MOVING_SPEED requires a separate focused gate control');
+if(mixedOpening&&(mode!=='gate'||traceRaid||movingGatePause||movingGateSpeed))throw Error('QA_MIXED_OPENING_PAUSE requires a separate gate control');
 if(traceRaid&&!['gate','gate-resume'].includes(mode))throw Error('Raid tracing requires gate or gate-resume');
 if([throughRaid,firstStrikeOnly,firstRouteOnly].filter(Boolean).length>1)throw Error('Select full raid, first strike or first route');
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:120000}).trim();
@@ -33,7 +35,11 @@ const trackedChanges=git('status','--porcelain','-uno');
 if(trackedChanges)throw Error('Run the audit from a clean checkout of the revision to qualify');
 const raw=readFileSync(fixture),game=JSON.parse(raw),actor=game.workers.find(w=>w.nativeTaskAction?.kind==='harvest');
 const gate=gateMode?game.structures.find(s=>s.gate&&s.gateOpen>0):null;
-if(gateMode)assert(gate&&game.workers.length>0&&game.workers.every(w=>w.status==='home')&&!game.raid&&!game.pauses.length,'Expected a closing gate with all workers at home');
+const openingMotor=mixedOpening?game.workerNativeAuthorityCheckpoint?.raidFlight?.homeOpening?.motors[0]:null;
+if(mixedOpening)assert(gate&&game.workers.length===1&&game.raid?.animals.length===1&&!game.pauses.length&&
+ openingMotor?.gateId===Number(gate.id.split('-').at(-1))&&openingMotor.target===1&&openingMotor.end>game.elapsed+.15&&gate.gateOpen<1,
+ 'Expected a saved mixed flight with a partial opening');
+else if(gateMode)assert(gate&&game.workers.length>0&&game.workers.every(w=>w.status==='home')&&!game.raid&&!game.pauses.length,'Expected a closing gate with all workers at home');
 else assert(actor,'Expected a native Harvest checkpoint');
 // Derive a disposable night policy fixture at the same native elapsed time.
 // Leave more than one full motor period before any possible raid or day change.
@@ -276,7 +282,7 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
 };
  globalThis.stagedAuditState=()=>{const s=world?.hudOnlyConfirmed?world.actorAudio:state;return {screen,starting,elapsed:s?.elapsed,pauses:s?.pauses,gateOpening:state?.structures.find(s=>s.id===${JSON.stringify(gate?.id??null)})?.gateOpen,events:s?.events?.filter(e=>['CropPicked','CrateDelivered'${throughRaid?",'RaidSpawned','RaidEnded','AnimalLogicalHit','AnimalRetreating','CropHit','WorkerHit'":''}].includes(e.type)),hasRaid:!!s?.raid,runtime:world?.workerRuntime?.status(),gpu:world?.webGpuWorld?.client.status(),notice:document.querySelector('#notices')?.innerText};};
   globalThis.stagedAuditSnapshot=async()=>JSON.parse((await world.workerRuntime.submit({kind:'snapshot'})).snapshot);
-  ${movingGatePause?`globalThis.stagedAuditGatePause=value=>world.workerRuntime.submit({kind:value?'pause':'resume',reason:'qa-moving-gate'});`:''}
+   ${movingGatePause||mixedOpening?`globalThis.stagedAuditGatePause=value=>world.workerRuntime.submit({kind:value?'pause':'resume',reason:'qa-moving-gate'});`:''}
   ${movingGateSpeed?`globalThis.stagedAuditGateSpeed=async(value)=>{world.workerRuntime.setNightFastForward(value);await stagedAuditSnapshot();};`:''}
   globalThis.stagedAuditDrain=async()=>{const owner=world;await owner.workerRuntime.quiesceNativeIntentProduction();await owner.webGpuWorld.client.dispose();};\n`],
  [reveal,broadcast+inject(readFileSync(reveal,'utf8'),`if(!current()||world.webGpuWorld!==view)throw new DOMException('Loading reveal cancelled','AbortError');`,
@@ -311,11 +317,13 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
      "postMessage({kind:'failure',session:failedSession",`auditSend('host-cut',{authorityCut,message:error?.message}); postMessage({kind:'failure',session:failedSession`)],
  [windowRuntime,broadcast+inject(readFileSync(windowRuntime,'utf8'),'if(!exact||!supplied&&',`auditSend('window-cut',{phase,pendingKinds:[...pending.values()].map(p=>p.kind),pendingIds:[...pending.keys()],visualFault:!!visualDispatchFault,checkpointThrough:authorityCheckpointThrough,received:currentStatus().sequence,exact:!!exact,supplied,lostHosted});
   if(!exact||!supplied&&`)],
- [resources,broadcast+inject(readFileSync(resources,'utf8'),"postMessage({kind:'commitNativeGateResources',id,commit});",`
+  [resources,broadcast+inject(readFileSync(resources,'utf8'),"postMessage({kind:'commitNativeGateResources',id,commit});",`
+   if(${mixedOpening}&&(commit.nativeHomeRouteBinding||commit.nativeAnimalCropRouteBinding))auditSend('mixed-opening-resource-commit',{id,boundary:commit.worldBoundary});
   if(commit.nativeTaskActionBinding?.reference?.request?.sourceRequest?.actorId===${actorId})auditSend('harvest-resources',{boundary:commit.worldBoundary});
   postMessage({kind:'commitNativeGateResources',id,commit});`)],
  [draw,broadcast+`const seenAuditEpochs=new Set(),seenCarry=new Set(),seenGateEpochs=new Set(),seenRaid=new Set(); let maxAuditElapsed=null,maxAuditSequence=null,maxAuditHarvestAge=null,retreatActor=null;\n`+inject(inject(drawSource,'metrics.nativeFrames++;',`if(submitted&&nativeRouteFrame){
-  if(Number.isFinite(nativeRouteFrame.clockElapsed))maxAuditElapsed=Math.max(maxAuditElapsed??0,nativeRouteFrame.clockElapsed);
+   if(${mixedOpening})for(const row of nativeRouteFrame.bindings)if(row.nativeGate)seenGateEpochs.add(row.nativeGate.worldBoundary.authorityEpoch);
+   if(Number.isFinite(nativeRouteFrame.clockElapsed))maxAuditElapsed=Math.max(maxAuditElapsed??0,nativeRouteFrame.clockElapsed);
   maxAuditSequence=Math.max(maxAuditSequence??0,nativeRouteFrame.sequence);
   if(${traceRaid}){
    const rows=nativeRouteFrame.bindings.filter(row=>row.nativeAnimalCrop);
@@ -480,14 +488,65 @@ try{
   const retreat=draw.find(n=>n.ref.purpose==='retreat');assert.ok(retreat&&retreat.ref.actorId===absence.actorId);
   return {events,hp,crops:crops(final),workers:workerIds(final),gateOpening:0,ledgerUnchanged:true,draw,absence};
  }
+ const bootPublications=new Set();
  const initial=gateMode?await wait('opening retained in game',async()=>{
   const s=await page.evaluate(()=>stagedAuditState());
+  if(mixedOpening&&s.runtime?.running){
+   const commit=notes.find(n=>n.kind==='mixed-opening-resource-commit'&&!bootPublications.has(n.id));
+   if(commit){bootPublications.add(commit.id);await page.evaluate(()=>stagedAuditSnapshot());}
+  }
   if(s.screen==='game')return s;
  }):await wait('native Harvest visible',()=>harvestDraw());
  const detail=await page.evaluate(()=>wildGuardiansEarlyGpuQa());
  report.adapter=detail.renderer.drawExecution.consumer.adapterInfo;
  assert.equal(report.adapter?.vendor,'nvidia');
- if(gateMode){
+ if(mixedOpening){
+  const actor=game.workers[0].id,beast=game.raid.animals[0].id;
+  const sample=()=>page.evaluate(async({actor,beast,gateId,motorId})=>{
+   const s=await stagedAuditSnapshot(),w=s.workers.find(row=>row.id===actor),a=s.raid?.animals.find(row=>row.id===beast);
+   const {nativeRouteFrame:frame,nativeCausalClock:clock}= (await wildGuardiansEarlyGpuQa()).renderer.drawExecution.consumer;
+   if(!frame||!clock||frame.clockElapsed!==s.elapsed||clock.committedThrough!==s.elapsed||!w||!a)return null;
+   const binding=pick=>frame.bindings.find(row=>row.semantic==='relative'&&pick(row));
+   const rows=[binding(row=>`worker-${row.nativeHome?.actorId}`===actor&&row.nativeHome.sourceRequest?.raidSpawnSequence),
+    binding(row=>`animal-${row.nativeAnimalCrop?.actorId}`===beast&&row.nativeAnimalCrop.purpose==='center'),binding(row=>row.nativeGate?.gateId===motorId)];
+   if(!rows.every(Boolean))return null;
+   return {elapsed:s.elapsed,frame:frame.sequence,clock,rows,pauses:s.pauses,opening:s.structures.find(row=>row.id===gateId).gateOpen,
+    pose:[w.x,w.z,w.heading,w.walkPhase,w.runPhase,a.x,a.z,a.heading,a.motionPhase]};
+  },{actor,beast,gateId:gate.id,motorId:openingMotor.gateId});
+  const oneStep=async()=>{const n=notes.length;await page.evaluate(()=>stagedAuditPort.postMessage('step'));
+   await wait('one Hosted step completes',()=>notes.slice(n).find(row=>row.kind==='advance-result'),{ms:15000});};
+  let before;
+  for(let i=0;i<5&&!before;i++){
+   await oneStep();
+   await page.evaluate(()=>stagedAuditSnapshot());
+   // A snapshot can expose the newly acquired packet without consuming time.
+   try{before=await wait('three submitted bindings during the opening',sample,{ms:1600});}catch(e){if(!e.message.startsWith('Timed out:'))throw e;}
+  }
+  assert.ok(before&&before.opening>0&&before.opening<1&&before.elapsed+.05<openingMotor.end,'No shared Draw cut before the leaf settled');
+  await page.evaluate(()=>stagedAuditGatePause(true));
+  const paused=await wait('mixed opening pauses',async()=>{const s=await sample();return s?.clock.paused?s:null;},{ms:8000});
+  const sameCut=s=>{assert.equal(s.elapsed,before.elapsed);assert.equal(s.opening,before.opening);assert.deepEqual(s.pose,before.pose);assert.deepEqual(s.rows,before.rows);};
+  sameCut(paused);
+  const held=[];
+  for(let i=0;i<2;i++){
+   await page.evaluate(()=>stagedAuditPort.postMessage('step'));
+   await new Promise(resolve=>setTimeout(resolve,120));
+   const s=await wait('pause keeps both bodies and the moving leaf fixed',sample,{ms:5000});assert.ok(s.clock.paused);sameCut(s);held.push(s);
+  }
+  await page.evaluate(()=>stagedAuditGatePause(false));
+  await oneStep();
+  const resumed=await wait('mixed opening resumes on the same clocks',async()=>{const s=await sample();return s&&!s.clock.paused&&s.elapsed>paused.elapsed?s:null;},{ms:8000});
+  assert.equal(resumed.clock.rate,1);assert.ok(Math.abs(resumed.elapsed-paused.elapsed-.05)<1e-9);
+  assert.ok(resumed.opening<1&&Math.abs(resumed.opening-paused.opening-.05/.6)<1e-9);
+  for(const [i,key] of ['nativeHome','nativeAnimalCrop','nativeGate'].entries()){
+   assert.deepEqual(resumed.rows[i][key],paused.rows[i][key]);assert.ok(resumed.rows[i].elapsed>paused.rows[i].elapsed);
+  }
+  await page.evaluate(()=>stagedAuditDrain());
+  const epoch=resumed.rows[2].nativeGate.worldBoundary.authorityEpoch;
+  const drained=await wait('mixed opening Draw drains',()=>notes.find(row=>row.kind==='draw-drained'&&row.gateEpochs.includes(epoch)&&
+   row.maxSequence>=resumed.frame&&row.maxElapsed>=resumed.elapsed));
+  report.mixedOpening={motor:openingMotor,before,paused,held,resumed,drained};
+ }else if(gateMode){
   assert.equal(initial.gateOpening,gate.gateOpen);
    assert.equal(initial.runtime.confirmedElapsed,game.elapsed);
    if(movingGateSpeed)await page.evaluate(()=>stagedAuditGateSpeed(false));
