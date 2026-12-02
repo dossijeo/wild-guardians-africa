@@ -128,6 +128,40 @@ if(mode==='mutation'||gateMode){
          port.postMessage({ type: 'presented', ...(nativeSubmission?`);
 }
 let authoritySource=readFileSync(worker,'utf8');
+function traceRuntimeWait(source){
+ source=inject(source,'function pump(){',`let auditLastWait=null;
+ function auditRuntimeWait(reason){
+  const head=queue[0]?.command?.kind??queue[0]?.kind??null,active=activeItem?.command?.kind??activeItem?.kind??null;
+  const stamp=JSON.stringify([reason,head,active]);if(stamp===auditLastWait)return;auditLastWait=stamp;
+  auditSend('runtime-dispatch-state',{session,reason,head,active,queuedSteps:queue.reduce((sum,item)=>sum+(item.kind==='steps'?item.count:0),0),at:performance.timeOrigin+performance.now()});
+ }
+ function pump(){`);
+ for(const [anchor,replacement] of [
+  ['if(!running||busy||closed||fault||!queue.length)return;','if(!running||busy||closed||fault||!queue.length){if(running&&!closed&&!fault)auditRuntimeWait(!queue.length?\'empty\':\'in-flight\');return;}'],
+  ['if(index<0)return;','if(index<0){auditRuntimeWait(\'chunk-owner\');return;}'],
+  ['if(!item.cropRecoverySnapshot&&!canDispatch(command))return;','if(!item.cropRecoverySnapshot&&!canDispatch(command)){auditRuntimeWait(\'host-guard\');return;}auditRuntimeWait(\'eligible\');'],
+  ['if(result.tutorialUpdate!==undefined)validateTutorialUpdateStatus(result.tutorialUpdate);',`auditSend('runtime-result-received',{session,sequence:result.sequence,command:command.kind,at:performance.timeOrigin+performance.now()});
+   if(result.tutorialUpdate!==undefined)validateTutorialUpdateStatus(result.tutorialUpdate);`],
+ ])source=inject(source,anchor,replacement);
+ return inject(source,'if(steps){const previous=queue.at(-1);',`if(steps){auditSend('step-captured',{session,clockMs:at,steps,at:performance.timeOrigin+performance.now()});const previous=queue.at(-1);`);
+}
+function traceHostGuard(source){
+ // Preserve the short-circuit order; observe the first guard that actually rejected dispatch.
+ const clauses=[['terminal-recovery','!nativeRecoveryHold?.awaitingTerminal'],['recovery-fault','!recoveryFault'],
+  ['recovery-switch','!recoverySwitching'],['recovery-frozen','(!recoveryFrozen||concurrentRecovery||recoveryVisibilityFlushing)'],
+  ['presentation','!visualStream?.blocked()'],['terrain','!client.terrainBlocked?.()'],
+  ['terrain-checkpoint','!(command.visualTerrain===true&&(recoveryFrozen&&!recoveryVisibilityFlushing||recoveryJournal?.status().candidate!==null&&recoveryJournal?.status().candidate!==undefined))']];
+ const checks=clauses.map(([_,code])=>code).join('&&');
+ const body=clauses.map(([reason,code])=>`if(!(${code}))return report('${reason}');`).join('\n');
+ return inject(source,'canDispatch:command=>'+checks,`canDispatch:(()=>{let last=null;return command=>{
+   const report=reason=>{const stamp=command.kind+':'+reason;if(stamp!==last){last=stamp;
+    auditSend('host-dispatch-guard',{session,command:command.kind,reason,at:performance.timeOrigin+performance.now()});}
+    return reason==='eligible';};
+   ${body}
+   if(last!==null){last=null;auditSend('host-dispatch-guard',{session,command:command.kind,reason:'eligible',at:performance.timeOrigin+performance.now()});}
+   return true;
+  };})()`);
+}
 if(mode==='mutation'||gateMode){
  authoritySource=inject(authoritySource,'if(execution instanceof Promise)advanceDrawClock?.release();',`if(execution instanceof Promise){
    if(command.kind==='advance')auditSend('advance-await',{sequence:command.sequence,at:performance.timeOrigin+performance.now()});
@@ -138,7 +172,7 @@ if(mode==='mutation'||gateMode){
 }
 const overlays=new Map([
  ...(firstRouteOnly?[
-  [runtimeClock,broadcast+inject(readFileSync(runtimeClock,'utf8'),'if(steps){const previous=queue.at(-1);',`if(steps){auditSend('step-captured',{session,clockMs:at,steps,at:performance.timeOrigin+performance.now()});const previous=queue.at(-1);`)],
+  [runtimeClock,broadcast+traceRuntimeWait(readFileSync(runtimeClock,'utf8').replaceAll('\r\n','\n'))],
   [authorityClient,broadcast+inject(readFileSync(authorityClient,'utf8'),'worker.postMessage(message,transfer);',`worker.postMessage(message,transfer);
    if(message.kind==='command'&&message.command.kind==='advance')auditSend('advance-dispatch',{session,sequence:message.command.sequence,
     seconds:message.command.seconds,steps:message.command.steps??1,at:performance.timeOrigin+performance.now()});`)],
@@ -206,7 +240,7 @@ globalThis.stagedAuditSaveReceipt=async slotId=>{
    auditNow+=50;auditSend('step-received',{session,id:data.id,clockMs:auditNow,at:performance.timeOrigin+performance.now()});
   }
  };\n`+
-     inject(inject(inject(inject(readFileSync(host,'utf8'),'runtime=createWorkerGameRuntime({','runtime=createWorkerGameRuntime({now:readAuditClock,'),
+      inject(inject(inject(inject(firstRouteOnly?traceHostGuard(readFileSync(host,'utf8')):readFileSync(host,'utf8'),'runtime=createWorkerGameRuntime({','runtime=createWorkerGameRuntime({now:readAuditClock,'),
      'self.onmessage=async({data})=>{',`self.onmessage=async({data})=>{if(data?.kind==='command'&&data.command?.kind==='tutorialCommand')auditSend('host-tutorial',{id:data.id,action:data.command.action,hostFailed});`),
      'const current=runtime?.status();',`const current=runtime?.status();auditSend('host-terminal-state',{current});`),
      "postMessage({kind:'failure',session:failedSession",`auditSend('host-cut',{authorityCut,message:error?.message}); postMessage({kind:'failure',session:failedSession`)],

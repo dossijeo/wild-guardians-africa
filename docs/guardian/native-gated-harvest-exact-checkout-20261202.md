@@ -415,3 +415,10 @@ no son balances de cola. El siguiente control debe distinguir espera del
 resultado, cabecera de cola y bloqueo por los dueños de presentación o
 terreno, tomando las marcas de Hosted donde decide el despacho. No se
 califica cadencia ni se cierran IDs.
+
+El arnés enfocado registra ahora la cabecera de la cola, el comando en curso,
+los pasos pendientes y la recepción del resultado en el runtime de Hosted.
+Cuando Hosted evalúa el despacho, la traza identifica la primera guarda que
+lo impide, en el mismo orden y sin volver a evaluarla. Las marcas describen
+decisiones observadas, no intervalos continuos de bloqueo. No se cambia la
+política de despacho ni se añade instrumentación al código de producción.
