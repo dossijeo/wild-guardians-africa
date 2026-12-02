@@ -1,0 +1,253 @@
+{
+  "revision": "7946edbdf36d52346714a77c5e8517f63128e14a",
+  "mode": "unstamped",
+  "fixtureSha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+  "ok": false,
+  "notes": [
+    {
+      "kind": "harvest-resources",
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "fa37ec94-0c88-45c7-933a-d8fba06a4b3b/1",
+        "nativeSession": 1,
+        "ticket": 2,
+        "effectiveTime": 19.39999999999992
+      }
+    },
+    {
+      "kind": "harvest-draw",
+      "authorityEpoch": "fa37ec94-0c88-45c7-933a-d8fba06a4b3b/1",
+      "frame": {
+        "sequence": 15,
+        "clockElapsed": 19.39999999999992,
+        "presentationElapsed": 19.399999618530273,
+        "worldBoundary": {
+          "version": 1,
+          "authorityEpoch": "fa37ec94-0c88-45c7-933a-d8fba06a4b3b/1",
+          "nativeSession": 1,
+          "ticket": 2,
+          "effectiveTime": 19.39999999999992
+        },
+        "bindings": [
+          {
+            "nativeAction": {
+              "kind": "native-task-action-reference",
+              "version": 1,
+              "request": {
+                "kind": "native-task-action-resource-request",
+                "version": 1,
+                "sourceRequest": {
+                  "kind": "native-task-action-restore-reference",
+                  "version": 1,
+                  "actorId": 900011,
+                  "taskId": 1000003,
+                  "targetId": 1000002,
+                  "authorityEpoch": "fa37ec94-0c88-45c7-933a-d8fba06a4b3b/1",
+                  "nativeSession": 1,
+                  "requestSequence": 1,
+                  "requestedAt": 19.39999999999992
+                },
+                "initialElapsed": 0.30000000000000426,
+                "taskId": 1000003,
+                "targetId": 1000002,
+                "bodyId": 1,
+                "requestedAt": 19.39999999999992,
+                "actionKind": "harvest",
+                "duration": 2.4,
+                "heading": -0.012662582976871464,
+                "executedThrough": 19.39999999999992,
+                "authorizedAutonomy": false
+              },
+              "worldBoundary": {
+                "version": 1,
+                "authorityEpoch": "fa37ec94-0c88-45c7-933a-d8fba06a4b3b/1",
+                "nativeSession": 1,
+                "ticket": 1,
+                "effectiveTime": 19.39999999999992
+              },
+              "sourceControlSequence": 1,
+              "origin": {
+                "x": -14,
+                "z": 13.800000190734863
+              },
+              "radius": 0.28,
+              "profile": 1,
+              "motionFlags": 1,
+              "startTime": 19.39999999999992,
+              "endTime": 21.499999999999915,
+              "runPhase": 23.25,
+              "walkPhase": 18.376567503352916,
+              "carryPhase": 9.5,
+              "runRemaining": 40
+            },
+            "relativeTime": 0,
+            "semantic": "relative",
+            "epoch": 19.39999999999992,
+            "executionEpoch": 19.39999999999992,
+            "elapsed": 19.39999999999992
+          }
+        ]
+      }
+    },
+    {
+      "kind": "host-tutorial",
+      "id": 10,
+      "action": "update",
+      "hostFailed": false
+    },
+    {
+      "kind": "host-tutorial",
+      "id": 12,
+      "action": "advance",
+      "hostFailed": false
+    },
+    {
+      "kind": "host-tutorial",
+      "id": 13,
+      "action": "present",
+      "hostFailed": false
+    },
+    {
+      "kind": "host-tutorial",
+      "id": 15,
+      "action": "advance",
+      "hostFailed": false
+    },
+    {
+      "kind": "host-tutorial",
+      "id": 16,
+      "action": "update",
+      "hostFailed": false
+    },
+    {
+      "kind": "direct-clock",
+      "clockSequence": 5,
+      "committedThrough": 19.41999999999992
+    },
+    {
+      "kind": "direct-clock",
+      "clockSequence": 6,
+      "committedThrough": 19.43999999999992
+    },
+    {
+      "kind": "direct-clock",
+      "clockSequence": 7,
+      "committedThrough": 19.44999999999992
+    },
+    {
+      "kind": "unsealed-write",
+      "ticket": 84,
+      "stamp": 0,
+      "bytes": 38232
+    },
+    {
+      "kind": "cut",
+      "sequence": 16,
+      "elapsed": 19.44999999999992,
+      "ticket": 84
+    },
+    {
+      "kind": "host-terminal-state",
+      "current": {
+        "running": true,
+        "closed": false,
+        "fault": null,
+        "busy": true,
+        "queued": 0,
+        "pendingSteps": 1,
+        "pendingChunks": 0,
+        "confirmedSequence": 15,
+        "confirmedElapsed": 19.39999999999992,
+        "tutorialUpdate": {
+          "needed": false,
+          "narrated": "mechanic.defenses"
+        },
+        "saveAvailable": true
+      }
+    },
+    {
+      "kind": "host-cut",
+      "authorityCut": null,
+      "message": "Uncaught Error: QA Harvest loss before shared-result stamp"
+    },
+    {
+      "kind": "window-cut",
+      "phase": "running",
+      "pendingKinds": [],
+      "pendingIds": [],
+      "visualFault": false,
+      "checkpointThrough": null,
+      "received": 15,
+      "exact": false,
+      "supplied": false,
+      "lostHosted": false
+    },
+    {
+      "kind": "draw-drained",
+      "harvestEpochs": [
+        "fa37ec94-0c88-45c7-933a-d8fba06a4b3b/1"
+      ],
+      "maxElapsed": 19.44999999999992,
+      "maxSequence": 31,
+      "maxHarvestAge": 0.04999999701976776
+    },
+    {
+      "kind": "draw-drained",
+      "harvestEpochs": [
+        "fa37ec94-0c88-45c7-933a-d8fba06a4b3b/1"
+      ],
+      "maxElapsed": 19.44999999999992,
+      "maxSequence": 31,
+      "maxHarvestAge": 0.04999999701976776
+    }
+  ],
+  "errors": [
+    "Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "adapter": {
+    "vendor": "nvidia",
+    "architecture": "turing",
+    "device": "",
+    "description": "",
+    "imageCopyPreparation": {
+      "version": 1,
+      "formats": [
+        "rgba8unorm",
+        "rgba8unorm-srgb"
+      ],
+      "completed": true,
+      "milliseconds": 90.85000002384186
+    }
+  },
+  "fallback": {
+    "offer": "La simulación se ha detenido\n\nVuelve al menú para continuar desde el último guardado. Se perderán los cambios posteriores a ese guardado.\n\nVolver al menú",
+    "menu": true,
+    "confirmedElapsed": 19.39999999999992,
+    "savedBefore": {
+      "digest": "845d29e6a46b51a6f2fa177d7ba27ea6b192264f50dbc7cb7ad80ce562ef75fc",
+      "elapsed": 19.39999999999992,
+      "slotId": "spatial-campaign"
+    },
+    "savedAfter": {
+      "digest": "845d29e6a46b51a6f2fa177d7ba27ea6b192264f50dbc7cb7ad80ce562ef75fc",
+      "elapsed": 19.39999999999992,
+      "slotId": "spatial-campaign"
+    },
+    "drained": {
+      "kind": "draw-drained",
+      "harvestEpochs": [
+        "fa37ec94-0c88-45c7-933a-d8fba06a4b3b/1"
+      ],
+      "maxElapsed": 19.44999999999992,
+      "maxSequence": 31,
+      "maxHarvestAge": 0.04999999701976776
+    }
+  },
+  "stage": "Draw must not reach unsealed advance",
+  "error": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert.ok(Number.isFinite(drained.maxElapsed)&&drained.maxElapsed<cut.elapsed)\n\n    at file:///C:/Users/Gabriel/source/repos/wild-guardians-africa/tools/guardian/audit-staged-harvest-recovery.mjs:157:10\n    at runNextTicks (node:internal/process/task_queues:60:5)\n    at process.processImmediate (node:internal/timers:454:9)\n    at process.callbackTrampoline (node:internal/async_hooks:130:17)",
+  "state": {
+    "screen": "menu",
+    "starting": false
+  }
+}

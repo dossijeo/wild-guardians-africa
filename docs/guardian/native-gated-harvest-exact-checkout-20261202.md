@@ -77,8 +77,28 @@ de recogida/entrega no son iguales entre pases: no es una prueba de paridad
 temporal ni de cadencia. Se conservaron los avisos 404 observados.
 
 Para reproducir la pérdida silenciosa, añadir `silent` a los tres argumentos
-del arnés. El servidor QA usa un puerto local asignado por el sistema. El
-siguiente control íntegro debe cortar **antes** del sello y comprobar que se
-ofrece el guardado sin adoptar ni dibujar el avance incompleto; la cobertura
-actual de ese control no incluye el recorrido completo Hosted/ventana/Draw
-sobre esta revisión. `A6-04.e-R3`, `A6-04.e-R4` y `A6-04.f-R4` siguen abiertos.
+del arnés. El servidor QA usa un puerto local asignado por el sistema.
+`A6-04.e-R3`, `A6-04.e-R4` y `A6-04.f-R4` siguen abiertos.
+
+### Control sin sello: el guardado se conserva, Draw se adelanta al corte recuperable
+
+En [`7946edbdf`, Edge/NVIDIA Turing](performance/native-gated-harvest-unsealed-draw-20261202.json), el
+modo `unstamped` deja 38.232 bytes serializados en el slot, con sello cero, y
+detiene la autoridad antes de su aviso. Hosted no certifica corte; la ventana
+conserva secuencia 15 y `elapsed=19.39999999999992`, no adopta consecuencias
+nuevas ni inicia reemplazo. El diálogo permite volver al menú. El guardado de
+QA (primario y copia) conserva exactamente el mismo SHA-256 después de volver.
+
+El control completo **falla**: antes de escribir el resultado, el canal directo
+ya publicó tres incrementos de reloj de la autoridad. Draw llegó a
+`19.44999999999992`, tiempo del avance 16 rechazado por Hosted, y mostró edad de
+Harvest `0.04999999701976776` antes de drenar. El tiempo provenía de ejecución
+nativa, no de extrapolación de JS. El arnés mantiene la aserción que detecta
+el desfase. Para repetirlo, añadir `unstamped`
+a los tres argumentos del arnés en un checkout limpio.
+
+Siguiente bloqueo: coordinar el permiso de dibujo del canal directo con un
+corte recuperable sin convertir el FIFO de recursos en dueño del reloj y sin
+retener publicaciones necesarias para resolver mutaciones que esperan a Draw.
+La secuencia local de Draw y la secuencia de resultados de autoridad no son
+intercambiables. No hay cambios en producción ni cierres de IDs en este pase.

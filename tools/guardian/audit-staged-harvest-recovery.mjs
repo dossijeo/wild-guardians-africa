@@ -9,7 +9,7 @@ import {resolve} from 'node:path';
 import {createServer} from 'vite';
 
 const [fixture,output,playwright,mode='error']=process.argv.slice(2);
-if(!fixture||!output||!playwright||!['error','silent'].includes(mode))throw Error('Usage: node audit-staged-harvest-recovery.mjs <checkpoint.json> <report.json> <playwright-core path> [error|silent]');
+if(!fixture||!output||!playwright||!['error','silent','unstamped'].includes(mode))throw Error('Usage: node audit-staged-harvest-recovery.mjs <checkpoint.json> <report.json> <playwright-core path> [error|silent|unstamped]');
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8',timeout:120000}).trim();
 const revision=git('rev-parse','HEAD');
 console.log(`Checking tracked files at ${revision.slice(0,9)}`);
@@ -31,14 +31,26 @@ const overlays=new Map([
   'if(loadingToken===loadingGeneration){loadingProgress?.fail(e);',`if(loadingToken===loadingGeneration){auditSend('load-error',{message:String(e?.stack??e)});loadingProgress?.fail(e);`),
   'function cancelLoading(failure=null){',`function cancelLoading(failure=null){if(failure)auditSend('load-error',{message:String(failure?.stack??failure)});`),
   'catch{/* An invalid checkpoint leaves the durable save available. */}',`catch(e){auditSend('replacement-rejected',{message:String(e?.message??e)});}`)+`
-globalThis.stagedAuditLoad=loaded=>startGame(loaded);
+globalThis.stagedAuditLoad=async loaded=>{if(${mode==='unstamped'})await saves.save(loaded);await startGame(loaded);};
+globalThis.stagedAuditSaveReceipt=async slotId=>{
+ const record=await saves.records(slotId), loaded=await saves.load(slotId);
+ const bytes=new TextEncoder().encode(JSON.stringify([record.primary,record.backup??null]));
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),byte=>byte.toString(16).padStart(2,'0')).join('');
+ return {digest,elapsed:loaded.elapsed,slotId:loaded.slotId};
+};
  globalThis.stagedAuditState=()=>{const s=world?.hudOnlyConfirmed?world.actorAudio:state;return {screen,starting,elapsed:s?.elapsed,pauses:s?.pauses,events:s?.events?.filter(e=>['CropPicked','CrateDelivered'].includes(e.type)),runtime:world?.workerRuntime?.status(),gpu:world?.webGpuWorld?.client.status(),notice:document.querySelector('#notices')?.innerText};};
  globalThis.stagedAuditSnapshot=async()=>JSON.parse((await world.workerRuntime.submit({kind:'snapshot'})).snapshot);
  globalThis.stagedAuditDrain=async()=>{const owner=world;await owner.workerRuntime.quiesceNativeIntentProduction();await owner.webGpuWorld.client.dispose();};\n`],
  [reveal,broadcast+inject(readFileSync(reveal,'utf8'),`if(!current()||world.webGpuWorld!==view)throw new DOMException('Loading reveal cancelled','AbortError');`,
   `if(!current()||world.webGpuWorld!==view){auditSend('reveal-cancel',{current:current(),ownerCurrent:ownerCurrent(),aborted:signal?.aborted,viewChanged:world.webGpuWorld!==view,status:client.status()});throw new DOMException('Loading reveal cancelled','AbortError');}`)],
- [worker,broadcast+`let armed=false; stagedAudit.onmessage=({data})=>{if(data==='arm')armed=true;};\n`+
-   inject(readFileSync(worker,'utf8'),'postMessage(staged?{kind:',`if(armed&&staged){armed=false;auditSend('cut',{sequence:result.sequence,elapsed:result.elapsed,ticket:data.advanceDispatchTicket});${mode==='silent'?"self.close();":"setTimeout(()=>{throw Error('QA staged Harvest authority loss');},0);"}return;}\n  postMessage(staged?{kind:`)],
+ [worker,broadcast+`let armed=false; stagedAudit.onmessage=({data})=>{if(data==='arm'){armed=true;${mode==='unstamped'?'globalThis.stagedAuditSkipSeal=true;':''}}};\n`+
+   inject(readFileSync(worker,'utf8'),'postMessage(staged?{kind:',`if(armed&&staged){armed=false;auditSend('cut',{sequence:result.sequence,elapsed:result.elapsed,ticket:data.advanceDispatchTicket});${mode==='silent'?"self.close();":`setTimeout(()=>{throw Error(${JSON.stringify(mode==='unstamped'?'QA Harvest loss before shared-result stamp':'QA staged Harvest authority loss')});},0);`}return;}\n  postMessage(staged?{kind:`)],
+ ...(mode==='unstamped'?[['src/simulation/authority-result-slot.js',broadcast+inject(
+  readFileSync('src/simulation/authority-result-slot.js','utf8'),'Atomics.store(header,0,ticket);',
+  `if(globalThis.stagedAuditSkipSeal){auditSend('unsealed-write',{ticket,stamp:Atomics.load(header,0),bytes:Atomics.load(header,1)});return true;}
+   Atomics.store(header,0,ticket);`)],['src/simulation/native-intent-control-publication.js',broadcast+inject(
+  readFileSync('src/simulation/native-intent-control-publication.js','utf8'),'clockReceipts.set(record.clockSequence,clock);return clock;',
+  `clockReceipts.set(record.clockSequence,clock);if(globalThis.stagedAuditSkipSeal)auditSend('direct-clock',{clockSequence:record.clockSequence,committedThrough:record.committedThrough});return clock;`)]]:[]),
  [host,broadcast+`let auditNow=0; stagedAudit.onmessage=({data})=>{if(data==='step')auditNow+=50;};\n`+
     inject(inject(inject(inject(readFileSync(host,'utf8'),'runtime=createWorkerGameRuntime({','runtime=createWorkerGameRuntime({now:()=>auditNow,'),
      'self.onmessage=async({data})=>{',`self.onmessage=async({data})=>{if(data?.kind==='command'&&data.command?.kind==='tutorialCommand')auditSend('host-tutorial',{id:data.id,action:data.command.action,hostFailed});`),
@@ -49,11 +61,16 @@ globalThis.stagedAuditLoad=loaded=>startGame(loaded);
  [resources,broadcast+inject(readFileSync(resources,'utf8'),"postMessage({kind:'commitNativeGateResources',id,commit});",`
   if(commit.nativeTaskActionBinding?.reference?.request?.sourceRequest?.actorId===${actorId})auditSend('harvest-resources',{boundary:commit.worldBoundary});
   postMessage({kind:'commitNativeGateResources',id,commit});`)],
- [draw,broadcast+`const seenAuditEpochs=new Set();\n`+inject(inject(readFileSync(draw,'utf8'),'metrics.nativeFrames++;',`if(submitted&&nativeRouteFrame?.worldBoundary){
+ [draw,broadcast+`const seenAuditEpochs=new Set(); let maxAuditElapsed=null,maxAuditSequence=null,maxAuditHarvestAge=null;\n`+inject(inject(readFileSync(draw,'utf8'),'metrics.nativeFrames++;',`if(submitted&&nativeRouteFrame){
+  if(Number.isFinite(nativeRouteFrame.clockElapsed))maxAuditElapsed=Math.max(maxAuditElapsed??0,nativeRouteFrame.clockElapsed);
+  maxAuditSequence=Math.max(maxAuditSequence??0,nativeRouteFrame.sequence);
+ }
+ if(submitted&&nativeRouteFrame?.worldBoundary){
  const {authorityEpoch}=nativeRouteFrame.worldBoundary;
   const owned=nativeRouteFrame.bindings.find(row=>row.nativeAction?.request?.sourceRequest?.actorId===${actorId});
+  if(Number.isFinite(owned?.relativeTime))maxAuditHarvestAge=Math.max(maxAuditHarvestAge??0,owned.relativeTime);
   if(owned&&!seenAuditEpochs.has(authorityEpoch)){seenAuditEpochs.add(authorityEpoch);auditSend('harvest-draw',{authorityEpoch,frame:nativeRouteFrame});}
- } metrics.nativeFrames++;`),'reply(message,{disposed:true});',`reply(message,{disposed:true});auditSend('draw-drained',{harvestEpochs:[...seenAuditEpochs]});`)]
+ } metrics.nativeFrames++;`),'reply(message,{disposed:true});',`reply(message,{disposed:true});auditSend('draw-drained',{harvestEpochs:[...seenAuditEpochs],maxElapsed:maxAuditElapsed,maxSequence:maxAuditSequence,maxHarvestAge:maxAuditHarvestAge});`)]
 ]);
 process.env.VITE_PRESENTATION_BACKEND='webgpu-worker';
 process.env.VITE_WEBGPU_REMOTE_DRAW='true';
@@ -111,9 +128,35 @@ try{
  const detail=await page.evaluate(()=>wildGuardiansEarlyGpuQa());
  report.adapter=detail.renderer.drawExecution.consumer.adapterInfo;
  assert.equal(report.adapter?.vendor,'nvidia');
+ const saveReceipt=()=>page.evaluate(id=>stagedAuditSaveReceipt(id),game.slotId);
+ const savedBefore=mode==='unstamped'?await saveReceipt():null;
  await page.evaluate(()=>stagedAuditPort.postMessage('arm'));
  const cut=await wait('shared result cut',()=>notes.find(n=>n.kind==='cut'),{step:true});
  const hosted=await wait('Hosted exact receipt',()=>notes.find(n=>n.kind==='host-cut'));
+ if(mode==='unstamped'){
+  assert.match(hosted.message,/QA Harvest loss before shared-result stamp/);
+  assert.equal(hosted.authorityCut,null);
+  const write=await wait('encoded bytes without a stamp',()=>notes.find(n=>n.kind==='unsealed-write'));
+  assert.equal(write.ticket,cut.ticket);assert.equal(write.stamp,0);assert.ok(write.bytes>0);
+  const windowCut=await wait('Window rejects the incomplete cut',()=>notes.find(n=>n.kind==='window-cut'));
+  assert.equal(windowCut.supplied,false);assert.ok(windowCut.received<cut.sequence);
+  const dialog=page.locator('#authority-failure-dialog');
+  await dialog.waitFor({state:'visible'});
+  const offer=await dialog.innerText();assert.match(offer,/último guardado/);
+  const failed=await page.evaluate(()=>stagedAuditState());
+  assert.equal(failed.runtime.running,false);assert.ok(failed.runtime.confirmedElapsed<cut.elapsed);assert.equal(failed.gpu,undefined);
+  const drained=await wait('measure final submitted clock after failed Draw drains',()=>notes.find(n=>n.kind==='draw-drained'&&n.harvestEpochs.includes(initial.authorityEpoch)));
+  const originalEvents=new Set(game.events.map(e=>e.id));
+  assert.deepEqual(failed.events.filter(e=>!originalEvents.has(e.id)),[]);
+  await dialog.getByRole('button',{name:'Volver al menú'}).click();
+  await page.waitForFunction(()=>stagedAuditState().screen==='menu');
+  assert.ok(!notes.some(n=>n.kind==='replacement-start'||n.kind==='harvest-draw'&&n.authorityEpoch!==initial.authorityEpoch));
+  const savedAfter=await saveReceipt();assert.deepEqual(savedAfter,savedBefore);
+  report.fallback={offer,menu:true,confirmedElapsed:failed.runtime.confirmedElapsed,savedBefore,savedAfter,drained};
+  stage='Draw must not reach unsealed advance';
+  assert.ok(Number.isFinite(drained.maxElapsed)&&drained.maxElapsed<cut.elapsed,
+   `Draw submitted clock ${drained.maxElapsed} for unsealed advance ${cut.elapsed} (Harvest age ${drained.maxHarvestAge})`);
+ }else{
  if(mode==='silent')assert.equal(hosted.message,'Simulation authority stopped responding');
  else assert.match(hosted.message,/QA staged Harvest authority loss/);
  assert.ok(hosted.authorityCut,'Hosted did not certify the staged cut');
@@ -144,6 +187,7 @@ try{
  stage='drain replacement Draw';
  await page.evaluate(()=>stagedAuditDrain());
  await wait(stage,()=>notes.find(n=>n.kind==='draw-drained'&&n.harvestEpochs.includes(replacement.authorityEpoch)));
+ }
  report.ok=true;
 }catch(error){
  report.stage=stage;report.error=String(error.stack??error);console.error(report.error);process.exitCode=1;
