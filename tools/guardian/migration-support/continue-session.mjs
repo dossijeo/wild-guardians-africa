@@ -8,37 +8,70 @@ import {promisify} from 'node:util';
 const exec=promisify(execFile);
 const root=fileURLToPath(new URL('../../../',import.meta.url));
 const branch='codex/guardian-3d-animation';
+const cooldownMs=60_000;
 const completed=/^Estado:\s*\*\*completad[ao]\*\*\.?\s*$/im;
 const prompt='Continúa la migración de Wild Guardians en esta misma conversación. Revisa HEAD y cambios locales y consulta docs/guardian/MIGRATION-OPERATIONS.md, MIGRATION-VERTICALS.md, MIGRATION-OBJECTIVE.md y A6-CHECKLIST.md. Avanza el siguiente bloqueo real; conserva trabajo ajeno y guardas. Valida, haz commits pequeños solo de tu trabajo y súbelos a esta rama, nunca a main. Informa los IDs cerrados y el siguiente bloqueo. Solo cambia el estado del objetivo a completado cuando cumpla todos sus criterios. Si no puedes avanzar sin intervención, dilo. No arranques otro continuador.';
 
+export function inspectRateLimits(messages,info){
+  if(!Array.isArray(messages))throw Error('Historial de OpenCode inválido');
+  const {busy,idle}=info.time??{};
+  let cooldownUntil=0,lastAssistant=null;
+  for(const message of messages){
+    if(message?.type!=='assistant')continue;
+    const at=message.time?.completed;
+    if(Number.isFinite(at)&&message.error?.type==='provider.rate-limit')
+      cooldownUntil=Math.max(cooldownUntil,at+cooldownMs,Number.isFinite(message.retry?.at)?message.retry.at:0);
+    if(busy<=message.time?.created&&at<=idle&&(!lastAssistant||at>lastAssistant.time.completed))lastAssistant=message;
+  }
+  return {cooldownUntil,rateLimitedTurn:info.outcome==='failed'&&lastAssistant?.error?.type==='provider.rate-limit'};
+}
+
+function isCliRateLimit(error){
+  return /^HTTP 429(?:[ \t]+[^\r\n]*)?\r?$/m.test(error?.stderr??'');
+}
+
 // One bounded check per scheduler invocation. A transport failure leaves the
 // same durable message ID for the next invocation; OpenCode deduplicates it.
-export async function tick({inspect,save,enqueue,stopped,state,seed=false,makeId=()=>`msg_${randomUUID().replaceAll('-','')}`}){
-  if(stopped())return 'stopped';
-  const current=await inspect();
-  if(current.branch!==branch)return 'wrong-branch';
-  if(completed.test(current.objective))return 'completed';
-  if(current.inbox.length||current.active&&(!seed||state.pending))return 'waiting';
-  if(state.pending){
-    const pending=state.pending;
-    if(!pending.accepted){
-      if(stopped())return 'stopped';
-      await enqueue(pending.id,prompt);
-      save({...state,pending:{...pending,accepted:true}});
-      return 'queued';
-    }
-    if(current.idle<=pending.idle)return 'waiting-for-turn';
-    // Keep the scheduler armed, but don't spin through failed or blocked work.
-    state={blockedAt:current.outcome!=='succeeded'||current.head===pending.head?current.idle:null};
-    save(state);
+export async function tick({inspect,save,enqueue,stopped,state,seed=false,now=Date.now,makeId=()=>`msg_${randomUUID().replaceAll('-','')}`}){
+  const persist=patch=>{state={...state,...patch};save(state);};
+  try{return await advance();}
+  catch(error){
+    if(!isCliRateLimit(error))throw error;
+    persist({cooldownUntil:now()+cooldownMs});
+    return 'rate-limit-cooldown';
   }
-  if(current.outcome!=='succeeded'||!current.idle||!seed&&state.blockedAt===current.idle)return 'needs-progress';
-  if(stopped())return 'stopped';
-  const pending={id:makeId(),idle:current.idle,head:current.head,accepted:false};
-  save({...state,pending}); // Persist before sending, including across a crash.
-  await enqueue(pending.id,prompt);
-  save({...state,pending:{...pending,accepted:true}});
-  return 'queued';
+  async function advance(){
+    if(stopped())return 'stopped';
+    if(state.cooldownUntil>now())return 'rate-limit-cooldown';
+    const current=await inspect();
+    if(current.branch!==branch)return 'wrong-branch';
+    if(completed.test(current.objective))return 'completed';
+    if(current.cooldownUntil>now()){
+      persist({cooldownUntil:current.cooldownUntil});
+      return 'rate-limit-cooldown';
+    }
+    if(current.inbox.length||current.active&&(!seed||state.pending))return 'waiting';
+    const retryRateLimit=!current.active&&current.rateLimitedTurn;
+    if(state.pending){
+      const pending=state.pending;
+      if(!pending.accepted){
+        if(stopped())return 'stopped';
+        await enqueue(pending.id,prompt);
+        persist({pending:{...pending,accepted:true}});
+        return 'queued';
+      }
+      if(current.idle<=pending.idle)return 'waiting-for-turn';
+      // Only a typed rate limit can bypass the usual no-progress pause.
+      persist({pending:null,blockedAt:!retryRateLimit&&(current.outcome!=='succeeded'||current.head===pending.head)?current.idle:null});
+    }
+    if(!current.idle||!retryRateLimit&&(current.outcome!=='succeeded'||!seed&&state.blockedAt===current.idle))return 'needs-progress';
+    if(stopped())return 'stopped';
+    const pending={id:makeId(),idle:current.idle,head:current.head,accepted:false};
+    persist({pending}); // Persist before sending, including across a crash.
+    await enqueue(pending.id,prompt);
+    persist({pending:{...pending,accepted:true}});
+    return 'queued';
+  }
 }
 
 async function main([action='status',session=process.env.OPENCODE_SESSION_ID,cli=process.env.OPENCODE_CLI_PATH||'opencode']){
@@ -87,10 +120,10 @@ async function main([action='status',session=process.env.OPENCODE_SESSION_ID,cli
       const info=await api('get',path);
       if(info.id!==session||typeof info.location?.directory!=='string'||normalize(info.location.directory)!==normalize(root))
         throw Error('La conversación no pertenece a este checkout');
-      const [active,inbox]=await Promise.all([api('get','/api/session/active'),api('get',path+'/inbox')]);
+       const [active,inbox,messages]=await Promise.all([api('get','/api/session/active'),api('get',path+'/inbox'),api('get',path+'/message?limit=8')]);
       if(!Array.isArray(inbox))throw Error('Bandeja de OpenCode inválida');
       return {branch:git('branch','--show-current'),head:git('rev-parse','HEAD'),outcome:info.outcome,idle:info.time?.idle??0,
-        objective:readFileSync(join(root,'docs/guardian/MIGRATION-OBJECTIVE.md'),'utf8'),active:Object.hasOwn(active,session),inbox};
+         objective:readFileSync(join(root,'docs/guardian/MIGRATION-OBJECTIVE.md'),'utf8'),active:Object.hasOwn(active,session),inbox,...inspectRateLimits(messages,info)};
     },async enqueue(id,text){
       const receipt=await api('post',path+'/prompt',{id,text,delivery:'queue'});
       if(receipt.id!==id||receipt.sessionID!==session||receipt.delivery!=='queue')throw Error('Recibo de cola inválido');
