@@ -1737,16 +1737,22 @@ async function recoverTask25DuringGateRemoval(f,{cut,acquired,gateId,ordering,po
 const stoppedTaskRemovalCuts=[...pendingRemovalLoss,'Draw loss after GO before first submit','Draw loss after GO and FIFO release before first submit'];
 const gatedRecoveryCuts=[{kind:14},{kind:14,withIdlePeer:true},...stoppedTaskRemovalCuts.map(removalLoss=>({kind:14,removalLoss})),
  ...['Draw loss after READY','Draw loss after GO before first submit'].map(removalLoss=>({kind:14,withIdlePeer:true,removalLoss})),
+ {kind:14,beforeStop:'hold first'},...['hold first','preparer first'].map(beforeStop=>({kind:14,withIdlePeer:true,beforeStop})),
  {kind:16},{kind:16,movingGate:true},{kind:16,movingGate:true,withIdlePeer:true},{kind:22}];
 const gatedRecoveryNames={14:'Task14',16:'Carry16',22:'Idle22'};
-for(const {kind,movingGate,withIdlePeer,removalLoss} of gatedRecoveryCuts)test(`terminal Draw recovery keeps both gate motors on the acquired ${gatedRecoveryNames[kind]} corridor${movingGate?' while the first gate opens':''}${withIdlePeer?' with an Idle21 peer':''}${removalLoss?' after Stop25 during gate removal: '+removalLoss:''}`,{timeout:45000},async t=>{
+for(const {kind,movingGate,withIdlePeer,removalLoss,beforeStop} of gatedRecoveryCuts)test(`terminal Draw recovery keeps both gate motors on the acquired ${gatedRecoveryNames[kind]} corridor${movingGate?' while the first gate opens':''}${withIdlePeer?' with an Idle21 peer':''}${removalLoss?' after Stop25 during gate removal: '+removalLoss:''}${beforeStop?' before Stop25 during gate removal: '+beforeStop:''}`,{timeout:45000},async t=>{
  const stroll=kind===22;
  const {state,worker,crop,chunkKeys}=gatedHarvest({gatesOnReturnOnly:movingGate||stroll,withIdlePeer});
  const peer=state.workers[1];
  const carry=kind===16,profile=nativeWorkerRouteRecoveryProfile(kind),ids=carry?[1000001,1000000]:[1000000,1000001];
- let acquired,replacement,attached=false;
+ let acquired,replacement,attached=false,firstStop;
+ const stopController=new AbortController();
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,drawStrollGate:stroll,
   onReady(record,{signal}){
+   if(beforeStop&&record.kind==='task-route-stop'){
+    firstStop=record;
+    if(!stopController.signal.aborted)return new Promise(resolve=>stopController.signal.addEventListener('abort',resolve,{once:true}));
+   }
    if(record.kind==='barrier-addition'&&removalLoss==='Draw loss before READY')return new Promise((_,reject)=>{
     const abort=()=>reject(new DOMException('Unsent removal READY cancelled','AbortError'));
     if(signal.aborted)abort();else signal.addEventListener('abort',abort,{once:true});
@@ -1773,8 +1779,25 @@ for(const {kind,movingGate,withIdlePeer,removalLoss} of gatedRecoveryCuts)test(`
   assert(cut,'The cut must retain a moving worker and both gate reservations');
   assert.deepEqual(acquired.gateIds,ids);
   if(removalLoss){await recoverTask25DuringGateRemoval(f,{cut,acquired,gateId:ids[0],ordering:removalLoss,ports,onAttach:()=>{attached=true;}});return;}
-  const held=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
-  f.gpu.device.destroy();f.retireResourceEndpoint();const hold=await held;
+  const command={kind:'removeWall',id:'lose-before-only-worker-stop',targetId:`structure-${ids[0]}`};
+  let cancelled,abandoned;
+  if(beforeStop){
+   cancelled=assert.rejects(f.authority.prepareNativeStructureCommand(command),/Native structure stop/);
+   cancelled.catch(()=>{});
+   await untilProduction(f,()=>firstStop,{publish:false});
+   abandoned=assert.rejects(firstStop.packet.presented);
+   abandoned.catch(()=>{});
+   if(beforeStop==='preparer first'){f.retireResourceEndpoint();stopController.abort();await cancelled;}
+  }
+  const held=f.authority.quiesceNativeIntentProduction({forLostDraw:true,...(beforeStop?{lossHoldId:30}:{})});
+  held.catch(()=>{});
+  f.gpu.device.destroy();f.retireResourceEndpoint();stopController.abort();const hold=await held;
+  if(beforeStop){
+   await cancelled;await abandoned;
+   assert.equal(firstStop.committed,false);
+   assert(!f.records.some(row=>row.kind==='barrier-addition'));
+   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted/);
+  }
   await untilProduction(f,()=>f.authority.nativeIntentControlStatus().current?.drained);
   const terminal=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
   assert(terminal.terminal&&terminal.callbacksSettled);
@@ -1784,6 +1807,10 @@ for(const {kind,movingGate,withIdlePeer,removalLoss} of gatedRecoveryCuts)test(`
    nativeTaskConsequenceVersion:1,nativeTaskSettlementVersion:1,nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,
    nativeIdleCycleIdlePhaseVersion:1,nativeIdleStrollVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+  if(beforeStop){
+   const wrong=peer?{...route,members:route.members.slice(0,1)}:{...route,actorId:state.nextId};
+   await assert.rejects(f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,wrong),/Exact active native hold required/);
+  }
   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
   const {execution,resources}=source.members?.[0]??source;
   const idle=source.members?.[1].execution;
@@ -1839,6 +1866,11 @@ for(const {kind,movingGate,withIdlePeer,removalLoss} of gatedRecoveryCuts)test(`
   assert.equal(pickAge,epoch+age);
   await f.attachRecoveredResources(replacement,{carryGateGroups:carry?motors:undefined});attached=true;
   assert(f.authority.resumeNativeIntentProduction(hold));
+  if(beforeStop){
+   assert.deepEqual(f.snapshot().workers.map(worker=>worker.nativeRouteAdmission),peer?['native-task','native-idle']:['native-task']);
+   assert(f.snapshot().structures.some(row=>row.id===command.targetId));
+   assert.equal(f.snapshot().ledger.entries[command.id],undefined);
+  }
   let later;
   for(let i=0;i<400;i++){
    later=await advance();
@@ -1866,6 +1898,7 @@ for(const {kind,movingGate,withIdlePeer,removalLoss} of gatedRecoveryCuts)test(`
    gates:ids.map(id=>[id,cut.structures.find(row=>row.id===`structure-${id}`).gateOpen]),
    deliveredAt:delivered[0].simulationTime,crateId,credit:later.ledger.entries[`deliver:${crateId}`]}));
  }finally{
+  stopController.abort();
   try{await f.close();}finally{
    if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
    ports.port1.close();ports.port2.close();
