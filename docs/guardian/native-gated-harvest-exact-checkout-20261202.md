@@ -422,3 +422,9 @@ Cuando Hosted evalúa el despacho, la traza identifica la primera guarda que
 lo impide, en el mismo orden y sin volver a evaluarla. Las marcas describen
 decisiones observadas, no intervalos continuos de bloqueo. No se cambia la
 política de despacho ni se añade instrumentación al código de producción.
+
+El comparador separa las transiciones de guarda de las observaciones de
+la cola con pasos pendientes. Para el hueco más largo, también enlaza el
+resultado emitido con su recepción en Hosted por sesión y secuencia; no
+imputa todo el hueco a la primera guarda que aparece en él. Las trazas
+de una autoridad retirada no se mezclan con las del reemplazo.

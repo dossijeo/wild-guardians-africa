@@ -14,7 +14,11 @@ function capture(mode,{wait=1,start=10,targetId=2,fixtureSha256='fixture',maxEla
  const drained={gateEpochs:[mode],maxElapsed};
  const notes=[{kind:'step-requested',id:1,at:10},{kind:'step-received',session:mode,id:1,at:20},
   {kind:'step-captured',session:mode,steps:1,at:25},{kind:'advance-dispatch',session:mode,sequence:6,steps:1,at:30},
-  {kind:'advance-result',session:mode,sequence:missingDispatch?7:6,at:1100}];
+  {kind:'advance-result',session:mode,sequence:missingDispatch?7:6,at:1100},
+  {kind:'runtime-result-received',session:mode,sequence:6,command:'advance',at:1110},
+  {kind:'runtime-dispatch-state',session:mode,reason:'host-guard',head:'steps',queuedSteps:1,at:1111},
+  {kind:'host-dispatch-guard',session:mode,command:'advance',reason:'presentation',at:1111},
+  {kind:'host-dispatch-guard',session:'retired',command:'advance',reason:'terrain',at:1200}];
  return {mode,ok:true,revision:'same',fixtureSha256,clockSource,adapter:{vendor:'nvidia',architecture:'turing'},
   notes,
   gate:mode==='gate'?{drained}:{continue:{drained}},firstRoute:{
@@ -57,5 +61,8 @@ for(const [name,options,error] of [
  assert.deepEqual(cases[1].stepFlow,{session:'gate-resume',
   prepareToReady:{requested:1,received:1,captured:1,dispatched:1,results:0,wallMs:999},
   readyToResult:{requested:0,received:0,captured:0,dispatched:0,results:1,wallMs:500},
-  longestBetweenAdvances:{afterSequence:6,wallMs:400,endedBy:'admission-result',stepsCaptured:0}});
+  longestBetweenAdvances:{afterSequence:6,wallMs:400,endedBy:'admission-result',stepsCaptured:0},
+  decisionTrace:{prepareToReady:{queuedStateTransitions:{},guardTransitions:{}},
+   readyToResult:{queuedStateTransitions:{'host-guard:steps:-':1},guardTransitions:{'presentation:advance':1}},
+   longestGap:{resultToHostedMs:10,queuedStateTransitions:{'host-guard:steps:-':1},guardTransitions:{'presentation:advance':1}}}});
 });

@@ -46,11 +46,12 @@ function readStepFlow(notes,route){
  // Measure only after the authority emitted a result. This is not proof
  // that Hosted had already processed it or that its queue was dispatchable.
  const posts=native.toSorted((a,b)=>a.at-b.at);
- let longestBetweenAdvances=null;
+ let longestBetweenAdvances=null,longestGap=null;
  for(const result of resultRows.filter(n=>inWindow(n,prepare,committed))){
   const next=posts.find(n=>n.sequence>result.sequence&&n.at>=result.at);
   const end=Math.min(next?.at??Infinity,committed.at),wallMs=end-result.at;
   if(wallMs<=(longestBetweenAdvances?.wallMs??0))continue;
+  longestGap={result,end};
   longestBetweenAdvances={afterSequence:result.sequence,wallMs,endedBy:end===next?.at?'dispatch':'admission-result',
    stepsCaptured:captured.filter(n=>n.at>result.at&&n.at<=end).reduce((sum,n)=>sum+n.steps,0)};
  }
@@ -65,8 +66,31 @@ function readStepFlow(notes,route){
    captured:sumSteps(rows('step-captured')),dispatched:sumSteps(rows('advance-dispatch')),
    results:results.length,wallMs:to.at-from.at};
  };
+ const runtimeStates=notes.filter(n=>n.kind==='runtime-dispatch-state'&&n.session===session);
+ let decisionTrace;
+ if(runtimeStates.length){
+  const fences=notes.filter(n=>n.kind==='host-dispatch-guard'&&n.session===session);
+  const receipts=notes.filter(n=>n.kind==='runtime-result-received'&&n.session===session&&n.command==='advance');
+  const summarize=(from,to)=>{
+   const counts=Object.create(null),guards=Object.create(null);
+   for(const n of runtimeStates.filter(n=>inWindow(n,from,to)&&n.queuedSteps>0)){
+    const key=`${n.reason}:${n.head??'-'}:${n.active??'-'}`;
+    counts[key]=(counts[key]??0)+1;
+   }
+   for(const n of fences.filter(n=>inWindow(n,from,to)&&n.reason!=='eligible')){
+    const key=`${n.reason}:${n.command}`;guards[key]=(guards[key]??0)+1;
+   }
+   return {queuedStateTransitions:counts,guardTransitions:guards};
+  };
+  const hostedReceipt=longestGap&&receipts.find(n=>n.sequence===longestGap.result.sequence);
+  decisionTrace={prepareToReady:summarize(prepare,ready),readyToResult:summarize(ready,committed),
+   longestGap:longestGap?{
+    resultToHostedMs:hostedReceipt?hostedReceipt.at-longestGap.result.at:null,
+    ...summarize(longestGap.result,{at:longestGap.end}),
+   }:null};
+ }
  // Separate counts at each boundary: a step can cross a window or belong to a batch.
- return {session,prepareToReady:window(prepare,ready),readyToResult:window(ready,committed),longestBetweenAdvances};
+ return {session,prepareToReady:window(prepare,ready),readyToResult:window(ready,committed),longestBetweenAdvances,...(decisionTrace?{decisionTrace}:{})};
 }
 function read(path,mode){
  const raw=readFileSync(path),r=JSON.parse(raw),route=r.firstRoute;
@@ -88,5 +112,6 @@ const delta=Object.fromEntries(Object.keys(a.timing).map(k=>[k,b.timing[k]-a.tim
 for(const k of ['start','end','duration'])delta[`prepared${k[0].toUpperCase()}${k.slice(1)}`]=b.prepared[k]-a.prepared[k];
 assert.equal(!!a.phases,!!b.phases,'Both runs must use the same phase instrumentation');
 assert.equal(!!a.stepFlow,!!b.stepFlow,'Both runs must use the same clock instrumentation');
+assert.equal(!!a.stepFlow?.decisionTrace,!!b.stepFlow?.decisionTrace,'Both runs must use the same dispatch instrumentation');
 const phaseWallMsDelta=a.phases&&Object.fromEntries(Object.keys(a.phases.wallMs).map(k=>[k,b.phases.wallMs[k]-a.phases.wallMs[k]]));
 console.log(JSON.stringify({scope:'First center Route26; not a full raid or cadence test',resumedMinusControl:delta,phaseWallMsDelta,cases:[a,b]},null,2));
