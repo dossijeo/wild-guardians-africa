@@ -419,17 +419,18 @@ function copyNativeRecoveredGateMotion(value,world,proof){
 
 export const nativeRecoverySequence=proof=>proof.bodySequence??proof.cycleSequence??proof.actionSequence??proof.settlementSequence??proof.revokedSequence??proof.assignmentSequence;
 export const nativeRecoveryGates=proof=>proof.gateIds??[];
-export function recoveredSharedTaskGate(members,world){
- if(members.length!==2||members.some(({kind,proof})=>kind!==14||nativeRecoveryGates(proof).length!==1))return null;
+export function recoveredSharedWorkerGate(members,world){
+ if(members.length!==2||members.some(({kind,proof})=>![14,18].includes(kind)||nativeRecoveryGates(proof).length!==1))return null;
  const [a,b]=members.map(({proof})=>proof),gateId=a.gateIds[0];
  if(b.gateIds[0]!==gateId||a.assignmentSequence===b.assignmentSequence)return null;
+ // The newest acquisition owns the motor while both route clocks remain active.
  const owner=a.assignmentSequence>b.assignmentSequence?a:b;
  return sameNativeWorldBoundary(owner.reference.worldBoundary,world)?{gateId,actorId:owner.reference.actorId}:null;
 }
-export function recoveredWorkerGateIds(proof,sharedTaskGate){
+export function recoveredWorkerGateIds(proof,sharedWorkerGate){
  const gates=nativeRecoveryGates(proof);
- return sharedTaskGate&&proof.reference.actorId!==sharedTaskGate.actorId?
-   gates.filter(id=>id!==sharedTaskGate.gateId):gates;
+ return sharedWorkerGate&&proof.reference.actorId!==sharedWorkerGate.actorId?
+   gates.filter(id=>id!==sharedWorkerGate.gateId):gates;
 }
 export const MAX_RECOVERED_WORKERS=32768;
 export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false,withRepair=false,withGateRemoval=false){
@@ -950,8 +951,8 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
  const stoppedMotors=new Set(taskStops.flatMap(proof=>recoveredStoppedGates(proof).map(gate=>gate.gateId)));
  const civilianMotors=ordinaryWorkers?[...stoppedMotors,...members.filter(({kind})=>kind!==25).flatMap(({proof})=>
    proof.held?.kind==='native-farm-arrival-held-execution'?proof.farm.gateIds:proof.stroll?.gateIds??nativeRecoveryGates(proof))]:[];
- const sharedTaskGate=ordinaryWorkers&&recoveredSharedTaskGate(members,world);
- if((ordinaryWorkers?new Set(civilianMotors).size!==civilianMotors.length&&!sharedTaskGate||
+ const sharedWorkerGate=ordinaryWorkers&&recoveredSharedWorkerGate(members,world);
+ if((ordinaryWorkers?new Set(civilianMotors).size!==civilianMotors.length&&!sharedWorkerGate||
     members.some(({kind,proof})=>(nativeRecoveryGates(proof).length&&(![14,16,18,22,23].includes(kind)||!!refuge))||kind===18&&
     (proof.reference.sourceRequest?.raidSpawnSequence||proof.reference.sourceRequest?.recoveryHit)):
     !refs[0].sourceRequest?.raidSpawnSequence)||

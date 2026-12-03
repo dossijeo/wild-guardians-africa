@@ -533,6 +533,27 @@ el mismo porcentaje y presentó Home18 a edad cero. Home19 se presentó a
 18,80 s y ambos cierres drenaron.
 [Recibo NVIDIA de guardado y recarga](performance/native-home18-gate-removal-public-save-20261203.json).
 
+## Task14 y Home18 comparten un portón durante la pérdida de Draw
+
+WASM admite las dos rutas con una reserva sobre el mismo portón. En la
+preimagen la autoridad devolvía un descriptor vacío al perder Draw. El
+contrato de recuperación asigna un solo motor a la adquisición más reciente
+cuando esta coincide con la frontera de mundo retenida. Surface prepara ese
+motor y Draw y el fence verifican su origen junto con ambos relojes de ruta.
+
+El control determinista exige el trabajador de Task14, el de Home18 y el
+motor de la adquisición más reciente. Rechaza sustituir ese motor por el de
+la ruta anterior, añadir un segundo motor y pedir el fence antes de dibujar.
+
+En Edge con NVIDIA, a los 11,00 s se destruyó Draw con Task14 y Home18
+adquiridos. El primer envío del sustituto conservó las edades respectivas
+de 0,999999940 y 0,049999997 s y el portón 1000000 ligado al ticket 8 de
+Home18. Ambos trabajadores fueron seleccionables con la autoridad retenida.
+Tras reanudar, Action15 adquirió el cuerpo de Task14 a 19,00 s y Home19
+retiró el cuerpo de regreso a 27,00 s. El sustituto confirmó el drenaje.
+El arnés condujo los pasos por Hosted con los Workers y Draw de producto.
+[Recibo NVIDIA de la reserva compartida](performance/native-home18-task14-shared-gate-recovery-20261203.json).
+
 ## Implementaciones consultadas
 
 - Detour registra la solicitud de retirada y actualiza los tiles afectados antes de liberar la identidad del obstáculo. Wild prepara la ausencia con el dueño existente y aplica el cambio a los proxies originales. [DetourTileCache v1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp).

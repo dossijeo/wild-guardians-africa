@@ -313,6 +313,78 @@ async function advanceToSharedTaskGate(f,gateId,{fullyOpen=false}={}){
  throw Error('Both Task14 routes must be active at the selected gate opening');
 }
 
+test('terminal Draw restores Task14 and Home18 with only the newer shared gate motor',async()=>{
+ const {state,gate,chunkKeys}=twoTasksAtSharedGate();
+ const [worker,returning]=state.workers,gateId=Number(gate.id.slice('structure-'.length));
+ state.tasks.pop();state.plants.pop();
+ Object.assign(returning,{taskId:null,status:'returning',nativeRouteAdmission:'pending-home-resources'});
+ state.villages.find(village=>village.id===returning.villageId).entry={x:-12,z:16.2};
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,
+  onPrepare(record){if(record.kind==='home-route')record.homeOriginPhase=true;}});
+ const ports=new MessageChannel();let replacement,attached=false;
+ try{
+  let at;
+  for(let i=0;i<60;i++){
+   const view=f.advance(.025);await f.present();
+   if(view.workers[0].nativeRouteAdmission==='native-task'&&view.workers[1].nativeRouteAdmission==='native-home'&&
+      view.structures.find(row=>row.id===gate.id).gateOpen>0){at=view.elapsed;break;}
+  }
+  assert(Number.isFinite(at),'Both acquired routes must cross the actual gate');
+  const ready=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
+  f.gpu.device.destroy();f.retireResourceEndpoint();const hold=await ready;
+  const retired=await f.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true});
+  assert(retired.terminal&&retired.callbacksSettled);
+  const route=await f.authority.terminalWorkerRoute();
+  assert.deepEqual(route,{version:2,members:[{kind:14,actorId:900011},{kind:18,actorId:900012}]});
+  replacement=await drawFixture({capabilities:{nativeTaskStartVersion:1,nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+  const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  const [task,home]=source.members.map(({execution,resources})=>{
+   assert.equal(execution.executedThrough,at);
+   assert.deepEqual(execution.binding.gateIds,[gateId]);
+   assert.deepEqual(resources.presentation.gates.map(row=>row.gateId),[gateId]);
+   return execution.binding.reference;
+  });
+  assert.notEqual(task.bodyId,home.bodyId);
+  assert(task.worldBoundary.ticket<home.worldBoundary.ticket);
+  assert.deepEqual(source.worldBoundary,home.worldBoundary);
+  const {client,host}=replacement;
+  const group=(ref,field)=>{
+   const epoch=ref.worldBoundary.effectiveTime,buffer=client.device.createBuffer({size:4,usage:72});
+   client.device.queue.writeBuffer(buffer,0,new Float32Array(1));
+   client.registerClockBinding(buffer,{semantic:'relative',byteOffset:0,epoch,resourceEnd:nativeClockResourceEnd(epoch,ref.endTime),
+    [field]:field==='nativeGate'?{gateId,worldBoundary:ref.worldBoundary}:ref});
+   return client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+  };
+  const taskGroup=group(task,'nativeStart'),homeGroup=group(home,'nativeHome');
+  const motor=group(home,'nativeGate'),oldMotor=group(task,'nativeGate');
+  const frame=groups=>replacement.frame(0,{nativeWorldBoundary:source.worldBoundary,
+   clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
+  for(const groups of [[taskGroup,motor],[homeGroup,motor],[taskGroup,homeGroup],[taskGroup,homeGroup,oldMotor],
+   [taskGroup,homeGroup,motor,oldMotor]])await assert.rejects(frame(groups),/Replacement requires its bound worker clock/);
+  const drawing=frame([taskGroup,homeGroup,motor]);drawing.catch(()=>{});
+  await flush();await host.idle();
+  await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
+  host.present();await drawing;
+  const proof=await f.authority.checkHeldDraw(30,hold,route),pick=captureNativeRoutePickFrame(host.inspect());
+  assert.deepEqual(proof.members.map(row=>row.nativeGate?.gateId),[undefined,gateId]);
+  const taskEpoch=task.worldBoundary.effectiveTime,homeEpoch=home.worldBoundary.effectiveTime;
+  assert.equal(pick.getStartTime(task,taskEpoch),taskEpoch+floorFloat32(at-taskEpoch));
+  assert.equal(pick.getHomeTime(home,homeEpoch),homeEpoch+floorFloat32(at-homeEpoch));
+  assert.equal(pick.getGateTime(proof.members[1].nativeGate,homeEpoch),proof.members[1].gateElapsed);
+  await f.attachRecoveredResources(replacement,{homeGateGroups:[motor]});attached=true;
+  assert(f.authority.resumeNativeIntentProduction(hold));
+  const next=f.advance(.05);
+  assert(next.elapsed>at);
+  assert.deepEqual(next.workers.map(w=>w.nativeRouteAdmission),['native-task','native-home']);
+  assert.equal(next.workers[0].taskId,worker.taskId);
+  assert.deepEqual(next.ledger,state.ledger);
+  assert.deepEqual([...f.faults,...host.inspect().errors],[]);
+ }finally{
+  try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
+ }
+});
+
 for(const cancel of [false,true])test(`one removal stops two acquired Tasks on their shared gate and readmits both assignments${cancel?' after cancellation':''}`,{timeout:30000},async t=>{
  const {state,gate,chunkKeys}=twoTasksAtSharedGate();
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});

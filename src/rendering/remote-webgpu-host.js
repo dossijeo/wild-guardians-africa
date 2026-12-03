@@ -1,7 +1,7 @@
 import {recoveredStoppedGates,recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
 import {carryStopSubmission,nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
 import {centerRuinAnimalOwners,centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
-import {copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredNativeGateSamples,recoveredSharedTaskGate,recoveredWorkerGateIds,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
+import {copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredNativeGateSamples,recoveredSharedWorkerGate,recoveredWorkerGateIds,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
 import {matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
 import {samePendingWorkerRecovery} from '../world/native-pending-worker-recovery.js';
 import {recoveredGateOpeningUniforms,recoveredGuardianPoseUniforms,submittedGateOpening,submittedGuardianPose,submittedRecoveryPose} from './remote-recovery-pose.js';
@@ -1641,9 +1641,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         !preparedBindings.some(binding=>binding.nativeRestoredWallRepair&&
           restoredWallRepairKey(binding.nativeRestoredWallRepair)===restoredWallRepairKey(wall.reference)));
       if(preparing||missingFinishedBodies||!sameNativeWorldBoundary(packet.metadata.nativeWorldBoundary,nativeWorldBoundary)||
-         recovered.sharedTaskGate&&preparedBindings.some(b=>b.nativeGate?.gateId===recovered.sharedTaskGate.gateId&&
-           (!recoveryGateMatches(b,recovered.sharedTaskGate.gateId,nativeWorldBoundary)||
-            b.resourceEnd!==recovered.sharedTaskGate.resourceEnd))||
+         recovered.sharedWorkerGate&&preparedBindings.some(b=>b.nativeGate?.gateId===recovered.sharedWorkerGate.gateId&&
+           (!recoveryGateMatches(b,recovered.sharedWorkerGate.gateId,nativeWorldBoundary)||
+            b.resourceEnd!==recovered.sharedWorkerGate.resourceEnd))||
          recovered.removedGateId&&preparedBindings.some(gateClockRemoved)||
          packet.metadata.clock?.elapsed!==recovered.at||packet.metadata.clock?.safeUntil!==recovered.at||
           recovered.gateMotion?.pendingApproach&&(!samePendingAnimalCrop(packet.metadata.recoveredPendingNightApproach,recovered.gateMotion.pendingApproach)||
@@ -3017,18 +3017,18 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              const baselineCount=source.members.length-heldStopCount;
              const movingCount=baselineCount-recoveryCycles.length-recoveryInitialBodies.length-
                recoverySettlements.length-source.members.filter(({kind,proof})=>kind===12||kind===15||kind===27||kind===25&&!!proof.request&&!!proof.cancellation).length;
-             const sharedTaskGate=recoveredSharedTaskGate(source.members,nativeWorldBoundary);
+             const sharedWorkerGate=recoveredSharedWorkerGate(source.members,nativeWorldBoundary);
              const members=source.members.map(({kind,proof,idleCyclePhase})=>({
                profile:nativeWorkerRouteRecoveryProfile(kind),assignmentSequence:nativeRecoverySequence(proof),proof,
-               ref:proof.reference,gateIds:recoveredWorkerGateIds(proof,sharedTaskGate),
+               ref:proof.reference,gateIds:recoveredWorkerGateIds(proof,sharedWorkerGate),
                install:routeControl.prepareRecoveredWorkerRoute(kind,proof,nativeWorldBoundary,
                  {cohortSize:baselineCount+Number(source.pendingWorkers?.version===2),movingCount,sharedCut:grouped,ruin:source.ruin,pendingRuin:source.pendingRuin,
                    ordinaryWorkers:source.ordinaryWorkers===true,idleCyclePhase,strikeHome,refuge:source.refuge,
                    approachHome:kind===26?flightHome:null,nightHomeAt:source.nightHomeAt})
              }));
              recovered={holdId:q.holdId,consumerToken:q.consumerToken,grouped,members,at:message.clock.committedThrough,
-               sharedTaskGate:sharedTaskGate&&{...sharedTaskGate,resourceEnd:nativeClockResourceEnd(nativeWorldBoundary.effectiveTime,
-                 members.find(({ref})=>ref.actorId===sharedTaskGate.actorId).ref.endTime)},
+               sharedWorkerGate:sharedWorkerGate&&{...sharedWorkerGate,resourceEnd:nativeClockResourceEnd(nativeWorldBoundary.effectiveTime,
+                 members.find(({ref})=>ref.actorId===sharedWorkerGate.actorId).ref.endTime)},
                removedGateId,
                refuge,ruinRefuge,refugeGates:source.refugeGates,refugeWorker:source.refuge&&source.ordinaryWorkers?source.members[0].proof:null,
                encounter:source.encounter,ruinMotors:source.ruinMotors,gateMotion:source.gateMotion,

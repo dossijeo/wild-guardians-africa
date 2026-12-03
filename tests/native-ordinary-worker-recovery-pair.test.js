@@ -10,7 +10,7 @@ import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-fr
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {createSimulationAuthorityClient} from '../src/simulation/simulation-authority-client.js';
 import {plant} from '../src/simulation/game.js';
-import {copyNativeRecoveryGroup,copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedTaskGate,requiresStationaryCropWaveProof} from '../src/world/native-worker-route-recovery.js';
+import {copyNativeRecoveryGroup,copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof} from '../src/world/native-worker-route-recovery.js';
 import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
 import {recoveredWallRepairs} from '../src/world/restored-wall-repair-reference.js';
 import {nativeIdleCycleBodyState} from '../src/world/native-idle-cycle-body-source.js';
@@ -34,7 +34,7 @@ async function assertRecoveredSurfaceWaitsForGates(source,homeBoundary,ids){
   const signal=new AbortController(),ready=new Set(),installed=[];
   let replacement=false;
   const deps={copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,
-   recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedTaskGate,requiresStationaryCropWaveProof,sameNativeWorldBoundary,recoveredWallRepairs,
+   recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof,sameNativeWorldBoundary,recoveredWallRepairs,
    recoveryHold:source.holdId,state:{elapsed:source.members[0].execution.executedThrough},stream:{status:()=>({sequence:source.publicationSequence})},
    remoteGpu:{requiredNativeWorldBoundary:()=>source.worldBoundary},
    settlements:{nativeGatePreparationReadiness({gates}){

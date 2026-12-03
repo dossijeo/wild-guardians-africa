@@ -1096,6 +1096,12 @@ Se pudo seleccionar a ambos trabajadores durante el hold. Home19 retiró
 solo el cuerpo de regreso y el sustituto drenó.
 [Recibo de los dos trabajadores](performance/native-home18-idle21-gate-removal-device-loss-20261203.json).
 
+Cuando Task14 y Home18 reservan el mismo portón, el relevo de Draw conserva
+los dos relojes y reconstruye el motor desde la adquisición más reciente
+acreditada en la frontera retenida. NVIDIA confirmó ambos cuerpos, un solo
+motor, picking con el reloj retenido, Action15, Home19 y drenaje.
+[Recibo de la reserva compartida](performance/native-home18-task14-shared-gate-recovery-20261203.json).
+
 Después de retirar cualquiera de los dos portones durante Home18, el
 guardado público y «Continuar» conservaron la pose y las fases del
 trabajador, el motor superviviente y un solo reembolso. NVIDIA confirmó
