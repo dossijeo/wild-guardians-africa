@@ -18,8 +18,7 @@ export class GuardianRitual {
   this.preview.visible=!!s.event.provisional;if(this.preview.visible){this.preview.position.copy(s.target);this.preview.position.y+=.04;this.previewMaterial.opacity=.3+.2*Math.sin(age*6)**2;}
   const fade=ease(age/.25)*(1-ease((age-2.35)/.45));
   s.group.visible=true;s.group.position.set(s.origin.x,s.origin.y+Math.sin(age*Math.PI/RITUAL.duration)*.16,s.origin.z);
-  const targetYaw=Math.atan2(w.camera.position.x-s.origin.x,w.camera.position.z-s.origin.z);
-  s.group.rotation.y=targetYaw;
+  if(w.camera)s.group.rotation.y=Math.atan2(w.camera.position.x-s.origin.x,w.camera.position.z-s.origin.z);
   for(const [name,a] of s.actions){a.enabled=['Idle','Float','Mantle_Breeze'].includes(name);a.weight=1;a.time=age%a.getClip().duration;}s.pose.update();
   s.face.update(null,age,{blink:concentration,expression:{name:'focus',value:concentration*.25}});
   s.group.updateMatrixWorld(true);

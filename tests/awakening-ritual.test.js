@@ -23,7 +23,7 @@ test('a delayed confirmed ritual sizes its effect without recreating the removed
  summons.dispose();
 });
 test('confirmed blessing persists before the pulse, duplicate commands spend nothing, reload reveals it',()=>{
- const s=Game.newGame({seed:712,slotId:'ritual'});s.structures.push({id:'center',kind:'center',status:'intact',hp:100,maxHp:100,x:10,z:10});const p=createPlant('plant-2','maiz',0,0,'center');s.plants.push(p);awakeningState(s).progress=100;
+ const s=Game.newGame({seed:712,slotId:'ritual'});s.structures.push({id:'center',kind:'center',status:'intact',hp:100,maxHp:100,x:10,z:10});const p=createPlant(`plant-${s.nextId++}`,'maiz',0,0,'center');s.plants.push(p);awakeningState(s).progress=100;
  const before=serialize(s);Game.previewBlessing(s,p.id);assert.equal(serialize(s),before,'preview/cancel is read-only');
  Game.bless(s,'ritual',p.id);beginAwakening(p,s.elapsed);assert.ok(p.blessing);assert.equal(s.awakenings.progress,0);assert.equal(awakeningVisible(p,s.elapsed),false);assert.equal(Game.bless(s,'ritual',p.id),false);assert.equal(s.awakenings.total,1);
  const restored=deserialize(serialize(s));assert.ok(restored.plants[0].blessing);assert.equal(restored.awakenings.progress,0);assert.equal(awakeningVisible(restored.plants[0],restored.elapsed),true);
