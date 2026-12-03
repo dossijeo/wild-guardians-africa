@@ -88,18 +88,23 @@ bool clearWorld(Point a,Point b){
   }
   return true;
 }
-bool gateAnchor(Point point,Point& chosen){
+bool gateAnchor(Point point,Point opposite,Point& chosen){
   const int cx=int(std::floor(point.x+0.5f)),cz=int(std::floor(point.z+0.5f));
   float best=std::numeric_limits<float>::infinity();
-  bool found=false;
+  bool found=false,outward=false;
   for(int dz=-1;dz<=1;dz++)for(int dx=-1;dx<=1;dx++){
     const Point candidate{float(cx+dx),float(cz+dz)};
     if(!spatial_walkable(int(candidate.x),int(candidate.z))||
        !clearWorld(point,candidate))continue;
+    // Prefer a grid cell beyond this endpoint. A cell inside the crossing
+    // can connect to the portal and still have no clear grid leg out.
+    const bool outside=(candidate.x-point.x)*(point.x-opposite.x)+
+      (candidate.z-point.z)*(point.z-opposite.z)>=-1e-6f;
+    if(outward&&!outside)continue;
     const float d=distance(point,candidate);
-    if(!found||d<best||(d==best&&
+    if(!found||(outside&&!outward)||d<best||(d==best&&
        (candidate.x<chosen.x||(candidate.x==chosen.x&&candidate.z<chosen.z)))){
-      chosen=candidate;best=d;found=true;
+      chosen=candidate;best=d;found=true;outward=outside;
     }
   }
   return found;
@@ -216,7 +221,7 @@ int spatial_add_gate_portal(float fromX,float fromZ,float toX,float toZ){
   const Point from{fromX,fromZ},to{toX,toZ};
   if(!finite(from)||!finite(to)||!clearWorld(from,to)||!clearWorld(to,from))return -1;
   Point a{},b{};
-  if(!gateAnchor(from,a)||!gateAnchor(to,b))return -1;
+  if(!gateAnchor(from,to,a)||!gateAnchor(to,from,b))return -1;
   return lazy_add_portal_world(int(a.x),int(a.z),int(b.x),int(b.z),
     fromX,fromZ,toX,toZ);
 }

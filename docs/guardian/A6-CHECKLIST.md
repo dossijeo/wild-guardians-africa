@@ -1138,6 +1138,18 @@ protocolo existente.
 [Control de compra y recarga](../../tests/native-farm-raid-flight-savanna.test.js) ·
 [Detour TileCache 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp#L281-L359).
 
+El planificador ya puede recuperar un cruce de portón dentro de un mismo
+sector cuando falla la ruta dirigida de la cuadrícula. Prefiere anclar
+cada extremo hacia el exterior del vano y verifica los tres segmentos
+del enlace. Una prueba pierde la ruta hacia el este si se retira el enlace
+y conserva la ruta de cuadrícula hacia el oeste. La selección de 35
+regresiones nativas incluye empalizada y reforzado pagados, la recarga y
+el regreso civil. La separación entre enlace y ruta parcial sigue el
+precedente de Detour.
+[Prueba de sectores](../../tests/hierarchical-wasm-lazy-sectors.test.js) ·
+[Enlaces de Detour 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/Detour/Source/DetourNavMesh.cpp#L430-L474) ·
+[Resultados parciales de Detour 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/Detour/Source/DetourNavMeshQuery.cpp#L1090-L1098).
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida

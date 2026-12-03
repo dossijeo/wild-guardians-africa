@@ -19,6 +19,7 @@ extern "C" float spatial_wetland_mask_resident(float,float);
 extern "C" float spatial_wetland_mask_lipschitz();
 extern "C" int spatial_canyon_river_face(int,int,int,int);
 extern "C" int spatial_canyon_cliff_face(int,int,int,int);
+extern "C" int lazy_portal_world_points(int,float*);
 // Optional native intent owner. Standalone graph laboratories do not link it.
 extern "C" void nav_intent_sector_changed(int,int,int,int) __attribute__((weak));
 
@@ -44,6 +45,7 @@ struct Sector {
   std::vector<uint8_t> pass,steps,inbound;
   std::vector<int16_t> component;
   std::vector<std::vector<Arc>> edges;
+  std::vector<Arc> localPortals;
   std::vector<uint8_t> unknown,weakUnknown;
   std::vector<std::vector<std::pair<int,int>>> frontiers;
 };
@@ -65,7 +67,7 @@ struct Context {
   std::vector<int32_t> queueBuffer;
   std::vector<uint32_t> visited;
   uint32_t visitGeneration=0;
-  std::vector<int32_t> previousNode,localParent,routePoints;
+  std::vector<int32_t> previousNode,localParent,localPortal,routePoints;
   std::vector<int32_t> cutSeeds,cutEdges,cutBoundary;
   std::vector<float> cutAttackPoints;
   int cutFlow=0,cutCells=0;
@@ -180,6 +182,7 @@ void flood(Sector& sector){
 }
 void rebuildEdges(Sector& sector){
   sector.edges.assign(sector.components,{});sector.unknown.assign(sector.components,0);
+  sector.localPortals.clear();
   sector.weakUnknown.assign(sector.components,0);
   sector.frontiers.assign(sector.components,{});
   for(int z=0;z<sectorSize;z++)for(int x=0;x<sectorSize;x++){
@@ -222,7 +225,9 @@ void rebuildEdges(Sector& sector){
       const int fromComponent=sector.component[fromCell],toComponent=targetSector->component[toCell];
       if(fromComponent<0||toComponent<0)continue;
       const int32_t node=targetSector->id*sectorSize*sectorSize+toComponent;
-      sector.edges[fromComponent].push_back({node,fromCell,toCell,static_cast<int>(id)*2+direction});
+      const Arc arc{node,fromCell,toCell,static_cast<int>(id)*2+direction};
+      if(targetSector==&sector&&fromComponent==toComponent)sector.localPortals.push_back(arc);
+      else sector.edges[fromComponent].push_back(arc);
     }
   }
   for(auto& componentFrontiers:sector.frontiers){
@@ -292,13 +297,28 @@ void appendPoint(const Sector& sector,int cell){
 }
 using RouteEdgeClear=bool(*)(double,double,double,double,double);
 
-bool localPath(const Sector& sector,int from,int to,RouteEdgeClear clear,double radius){
+bool portalEdgeClear(const Sector& from,const Sector& to,const Arc& arc,RouteEdgeClear clear,double radius){
+  if(!clear)return true;
+  float points[4];
+  if(!lazy_portal_world_points(arc.portal,points))return false;
+  const int x=from.sx*sectorSize+arc.fromCell%sectorSize;
+  const int z=from.sz*sectorSize+arc.fromCell/sectorSize;
+  const int nx=to.sx*sectorSize+arc.toCell%sectorSize;
+  const int nz=to.sz*sectorSize+arc.toCell/sectorSize;
+  return clear(x,z,points[0],points[1],radius)&&
+    clear(points[0],points[1],points[2],points[3],radius)&&
+    clear(points[2],points[3],nx,nz,radius);
+}
+
+bool localPath(const Sector& sector,int from,int to,RouteEdgeClear clear,double radius,bool usePortals=false){
 #ifdef WILD_ROUTE_TRACE
   localSearchTrace.insert(localSearchTrace.end(),{sector.sx,sector.sz,from,to,int32_t(localRouteTrace.size()/2)});
 #endif
   if(from==to)return true;
   if(from<0||to<0||sector.component[from]<0||sector.component[from]!=sector.component[to])return false;
   localParent.assign(sectorSize*sectorSize,-1);
+  auto& portalParent=active().localPortal;
+  if(usePortals)portalParent.assign(sectorSize*sectorSize,-1);
   queueBuffer.clear();queueBuffer.push_back(from);localParent[from]=from;
   for(size_t q=0;q<queueBuffer.size();q++){
     const int at=queueBuffer[q];
@@ -319,10 +339,28 @@ bool localPath(const Sector& sector,int from,int to,RouteEdgeClear clear,double 
       if(rejectedRouteEdges.count(edge)||(clear&&!clear(edge.x,edge.z,edge.nx,edge.nz,radius)))continue;
       localParent[next]=at;queueBuffer.push_back(next);
     }
+    if(usePortals){
+      for(const Arc& portal:sector.localPortals){
+        if(portal.fromCell!=at||localParent[portal.toCell]>=0||
+           !portalEdgeClear(sector,sector,portal,clear,radius))continue;
+        localParent[portal.toCell]=at;
+        portalParent[portal.toCell]=portal.portal;
+        queueBuffer.push_back(portal.toCell);
+      }
+    }
   }
-  if(localParent[to]<0)return false;
+  // The graph already represents these cells as one weak component. Retry
+  // the directed local path with its sub-grid links if grid edges fail.
+  if(localParent[to]<0)
+    return !usePortals&&!sector.localPortals.empty()&&localPath(sector,from,to,clear,radius,true);
   queueBuffer.clear();for(int at=to;at!=from;at=localParent[at])queueBuffer.push_back(at);
-  for(auto it=queueBuffer.rbegin();it!=queueBuffer.rend();++it)appendPoint(sector,*it);
+  for(auto it=queueBuffer.rbegin();it!=queueBuffer.rend();++it){
+    if(usePortals&&portalParent[*it]>=0){
+      routePoints.push_back(INT32_MIN);
+      routePoints.push_back(portalParent[*it]);
+    }
+    appendPoint(sector,*it);
+  }
   return true;
 }
 }
@@ -882,13 +920,7 @@ int lazy_route_filtered(int fromX,int fromZ,int toX,int toZ,RouteEdgeClear clear
         next.sz*sectorSize+arc.toCell/sectorSize};
       if(arc.portal<0){
         if(rejectedRouteEdges.count(edge)||(clear&&!clear(edge.x,edge.z,edge.nx,edge.nz,radius)))continue;
-      }else if(clear){
-        float points[4];
-        if(!lazy_portal_world_points(arc.portal,points)||
-           !clear(edge.x,edge.z,points[0],points[1],radius)||
-           !clear(points[0],points[1],points[2],points[3],radius)||
-           !clear(points[2],points[3],edge.nx,edge.nz,radius))continue;
-      }
+      }else if(!portalEdgeClear(sector,next,arc,clear,radius))continue;
       visited[arc.to]=generation;previousNode[arc.to]=node;previousArc[arc.to]=arc;
       queueBuffer.push_back(arc.to);
     }
