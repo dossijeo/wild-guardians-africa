@@ -1310,6 +1310,16 @@ iguala economía, cruces, golpes e Idle con la partida continua y recupera
 Draw con el reloj de Zarzas. La Empalizada conserva la apertura cero.
 [Control de la Empalizada fuera del corredor](../../tests/native-farm-raid-flight-savanna.test.js).
 
+En la primera pasada NVIDIA, el cuadro 76 ya había presentado Farm23 y
+Zarzas en el instante guardado. Continuar agotó su plazo porque esperaba un
+reloj para la Empalizada sin reserva. Tras corregir esa comprobación, el
+cuadro 81 abrió la partida. Se destruyó Draw dos pasos después, con Zarzas
+al 43,15 %. El primer envío del sustituto conservó el cuerpo 1, los 0,10 s
+de Farm y su único reloj de motor. La Empalizada permaneció cerrada. La
+partida completó los tres cruces, dos impactos, la vuelta a Idle sin heridas
+y el drenaje desde el menú.
+[Recibo NVIDIA de la Empalizada fuera del corredor](performance/native-savanna-parked-gate-20261203.json).
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida
