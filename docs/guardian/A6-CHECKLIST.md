@@ -1119,6 +1119,17 @@ pose retenida contiene 255,92 ms de `WritePixels` en el hilo de Draw. El
 p95 de los envíos fue 19,63 ms y el p99 23,86 ms. Sigue abierto el
 objetivo de 16,67 ms. [Comparación y trazas](performance/native-fixed-gate-night-cadence-60hz-20261203.json).
 
+La repetición instrumentada del mismo guardado presentó un paquete sin el
+reloj del golpe 128,74 ms después del último envío con Strike27. Draw
+reprodujo dos paquetes de la pose estacionaria durante la preparación de
+Retreat, incluidos 393,46 ms de trabajo síncrono de admisión en Preparer.
+Retreat empezó con el mismo cuerpo y edad cero. El máximo de ese relevo
+fue 128,74 ms, con siete vetos antes del primer paquete estacionario.
+La captura de 846,46 ms carece del recibo de rechazo del paquete ordinario
+de la publicación 1745. El contraste demuestra que la preparación de
+Retreat puede solaparse con un paquete estacionario ya presentado. Queda
+por aislar qué impidió presentarlo en el orden lento. [Cronología y recibos](performance/native-fixed-gate-retreat-order-60hz-20261203.json).
+
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,
 corredor, reloj y el segundo motor. Settlement17 abona una sola entrega incluso
