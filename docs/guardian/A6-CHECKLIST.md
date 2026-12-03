@@ -1100,6 +1100,13 @@ pose en dos lecturas durante la retención del nuevo READY. Tras liberarlo,
 los primeros dibujos tuvieron edad cero y se confirmaron Home19, dos golpes,
 retirada y drenaje. [Recibo del guardado pendiente](performance/native-fixed-gate-night-pending-20261203.json).
 
+En la incursión en curso, NVIDIA perdió Draw con el trabajador dentro del
+vano y el READY original retenido. El ticket 3 se canceló y el sustituto
+presentó el corte t256,99 en su primer dibujo, con el mundo del ticket 2 y
+ambos cuerpos detenidos. El ticket 4 retomó Home18 desde la misma pose y
+el 6 adquirió Route26. Ambos empezaron a edad cero. La partida confirmó
+Home19, dos golpes, retirada y drenaje. [Recibo de la pérdida en vivo](performance/native-fixed-gate-night-live-ready-loss-20261203.json).
+
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,
 corredor, reloj y el segundo motor. Settlement17 abona una sola entrega incluso
