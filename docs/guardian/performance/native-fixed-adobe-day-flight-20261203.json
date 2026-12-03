@@ -1,0 +1,398 @@
+{
+  "baselineRevision": "c8cf09ed02864dc5685d12c53ebdaccb34eff69d",
+  "scope": "Desert 983 public Continue after the ordinary purchase of the centered Adobe passage. Native lifecycle selected by the Worker build profile. Real NVIDIA Draw, with two camera orientations. Functional coverage, no cadence claim.",
+  "input": {
+    "path": ".cache/home-gate-removal/fixed-adobe-centered-983-paid-save.json",
+    "sha256": "a56e44f450c86676cc8c1855a9943675a0524d2b4b8022fa6403424c3c121ad7"
+  },
+  "gate": {
+    "id": "structure-1000001",
+    "x": -14,
+    "z": 8.2,
+    "yaw": 0,
+    "ids": [
+      116,
+      117,
+      118
+    ],
+    "proxies": [
+      {
+        "x": -15.112809181213379,
+        "z": 8.252689361572266,
+        "halfX": 0.7312297821044922,
+        "halfZ": 0.9042634963989258,
+        "yaw": 0,
+        "passMask": 0
+      },
+      {
+        "x": -12.931366920471191,
+        "z": 8.287466049194336,
+        "halfX": 0.6079128980636597,
+        "halfZ": 0.7841981053352356,
+        "yaw": 0,
+        "passMask": 0
+      },
+      {
+        "x": -14,
+        "z": 8.199999809265137,
+        "halfX": 1.5260000228881836,
+        "halfZ": 0.30799999833106995,
+        "yaw": 0,
+        "passMask": 1
+      }
+    ],
+    "paid": 35
+  },
+  "workerShift": {
+    "profile": "youngMale",
+    "endsAt": 250
+  },
+  "north": {
+    "capture": {
+      "path": ".cache/home-gate-removal/fixed-adobe-centered-north-terminal-983-nvidia.json",
+      "sha256": "25e124f21a23bff8a077eaf43946762cf04bfba15e32841e5b685f29bb5c1f25"
+    },
+    "farm": {
+      "kind": "native-farm-arrival-route-reference",
+      "bodyId": 1,
+      "actorId": 900011,
+      "sequence": 1,
+      "age": 0,
+      "frame": 21,
+      "at": 10
+    },
+    "home": {
+      "kind": "native-home-route-reference",
+      "bodyId": 1,
+      "actorId": 900011,
+      "sequence": 5,
+      "age": 0,
+      "frame": 73,
+      "at": 19.499999999999922
+    },
+    "approach": {
+      "kind": 26,
+      "purpose": "center",
+      "bodyId": 2,
+      "actorId": 1000002,
+      "sequence": 9,
+      "age": 0,
+      "frame": 98,
+      "at": 24.099999999999987
+    },
+    "actions": [
+      {
+        "kind": 27,
+        "purpose": "center",
+        "bodyId": 2,
+        "actorId": 1000002,
+        "sequence": 11,
+        "age": 0,
+        "frame": 601,
+        "at": 102.90000000000062
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "bodyId": 2,
+        "actorId": 1000002,
+        "sequence": 15,
+        "age": 0,
+        "frame": 614,
+        "at": 106.15000000000043
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "bodyId": 2,
+        "actorId": 1000002,
+        "sequence": 19,
+        "age": 0,
+        "frame": 628,
+        "at": 109.55000000000024
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "bodyId": 2,
+        "actorId": 1000002,
+        "sequence": 23,
+        "age": 0,
+        "frame": 662,
+        "at": 115.99999999999987
+      }
+    ],
+    "retreat": {
+      "kind": 26,
+      "purpose": "retreat",
+      "bodyId": 2,
+      "actorId": 1000002,
+      "sequence": 25,
+      "age": 0,
+      "frame": 690,
+      "at": 120.44999999999962
+    },
+    "absent": {
+      "sequence": 1034,
+      "at": 175.04999999998353,
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "46386a31-2a30-497f-98d6-a892b1c33b7a/1",
+        "nativeSession": 1,
+        "ticket": 26,
+        "effectiveTime": 120.44999999999962
+      },
+      "programs": []
+    },
+    "hits": [
+      {
+        "id": "attack-29215",
+        "at": 104.45000000000053,
+        "hp": 580
+      },
+      {
+        "id": "attack-29218",
+        "at": 107.70000000000034,
+        "hp": 560
+      },
+      {
+        "id": "attack-29221",
+        "at": 113.99999999999999,
+        "hp": 540
+      },
+      {
+        "id": "attack-29224",
+        "at": 119.71999999999966,
+        "hp": 520
+      }
+    ],
+    "raidEnded": 174.98999999998352,
+    "raidEndedDayClock": 264.9899999999835,
+    "animalGone": 174.98999999998352,
+    "drainedAtPublicMenu": false,
+    "spawn": [
+      30.690593304013973,
+      34.47956033584442
+    ],
+    "crossing": {
+      "at": 40.905450164876726,
+      "x": 60,
+      "draw": 228
+    },
+    "animalRadius": 1.1,
+    "minimumSweptDistance": 1.3221306800842285,
+    "absenceThrough": 220.24999999999147,
+    "scope": "After the shift ended the worker stayed sheltered. The original probe expected a civilian return and stopped without checking a menu drain."
+  },
+  "south": {
+    "capture": {
+      "path": ".cache/home-gate-removal/fixed-adobe-centered-south-closed-983-nvidia.json",
+      "sha256": "1f87c4c5c7d21fa801c0f0199a690642d389faa9cd4934a7480c3facfc115202"
+    },
+    "farm": {
+      "kind": "native-farm-arrival-route-reference",
+      "bodyId": 1,
+      "actorId": 900011,
+      "sequence": 1,
+      "age": 0,
+      "frame": 14,
+      "at": 10
+    },
+    "home": {
+      "kind": "native-home-route-reference",
+      "bodyId": 1,
+      "actorId": 900011,
+      "sequence": 6,
+      "age": 0,
+      "frame": 61,
+      "at": 18.74999999999991
+    },
+    "approach": {
+      "kind": 26,
+      "purpose": "center",
+      "bodyId": 2,
+      "actorId": 1000002,
+      "sequence": 8,
+      "age": 0,
+      "frame": 63,
+      "at": 20.549999999999937
+    },
+    "actions": [
+      {
+        "kind": 27,
+        "purpose": "center",
+        "bodyId": 2,
+        "actorId": 1000002,
+        "sequence": 12,
+        "age": 0,
+        "frame": 229,
+        "at": 46.600000000001344
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "bodyId": 2,
+        "actorId": 1000002,
+        "sequence": 16,
+        "age": 0,
+        "frame": 242,
+        "at": 50.10000000000164
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "bodyId": 2,
+        "actorId": 1000002,
+        "sequence": 20,
+        "age": 0,
+        "frame": 255,
+        "at": 53.45000000000193
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "bodyId": 2,
+        "actorId": 1000002,
+        "sequence": 24,
+        "age": 0,
+        "frame": 290,
+        "at": 60.05000000000249
+      }
+    ],
+    "retreat": {
+      "kind": 26,
+      "purpose": "retreat",
+      "bodyId": 2,
+      "actorId": 1000002,
+      "sequence": 26,
+      "age": 0,
+      "frame": 317,
+      "at": 64.5000000000028
+    },
+    "absent": {
+      "sequence": 350,
+      "at": 69.8000000000025,
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "43e20579-a969-452a-96b9-f2edbe9ce622/1",
+        "nativeSession": 1,
+        "ticket": 27,
+        "effectiveTime": 64.5000000000028
+      },
+      "programs": []
+    },
+    "hits": [
+      {
+        "id": "attack-29213",
+        "at": 48.15000000000148,
+        "hp": 580
+      },
+      {
+        "id": "attack-29217",
+        "at": 51.650000000001775,
+        "hp": 560
+      },
+      {
+        "id": "attack-29220",
+        "at": 57.95000000000231,
+        "hp": 540
+      },
+      {
+        "id": "attack-29223",
+        "at": 63.77000000000281,
+        "hp": 520
+      }
+    ],
+    "raidEnded": 69.7700000000025,
+    "raidEndedDayClock": 159.77000000000248,
+    "animalGone": 69.7700000000025,
+    "drainedAtPublicMenu": true,
+    "spawn": [
+      -13.299999999999999,
+      -16.81428571428572
+    ],
+    "farmReturn": {
+      "kind": "native-farm-arrival-route-reference",
+      "bodyId": 3,
+      "actorId": 900011,
+      "sequence": 28,
+      "age": 0.04999999701976776,
+      "frame": 351,
+      "at": 73.3000000000023
+    },
+    "idle": {
+      "kind": "native-idle-cycle-reference",
+      "bodyId": 3,
+      "actorId": 900011,
+      "sequence": 30,
+      "age": 0,
+      "frame": 389,
+      "at": 81.05000000000186
+    },
+    "farmSamples": [
+      {
+        "frame": 14,
+        "at": 10,
+        "position": [
+          -14,
+          11.799999999999999
+        ]
+      },
+      {
+        "frame": 59,
+        "at": 15.849999999999875,
+        "position": [
+          -14,
+          5.482000102996824
+        ]
+      }
+    ],
+    "homeSamples": [
+      {
+        "frame": 61,
+        "at": 18.74999999999991,
+        "position": [
+          -14,
+          5.320000000000137
+        ]
+      },
+      {
+        "frame": 72,
+        "at": 22.049999999999958,
+        "position": [
+          -14,
+          11.800000190734863
+        ]
+      }
+    ],
+    "worker": {
+      "id": "worker-900011",
+      "personId": "person-5",
+      "contractDay": 15,
+      "hits": 0
+    }
+  },
+  "tests": {
+    "result": {
+      "path": ".cache/home-gate-removal/fixed-adobe-gated-flight-proxies.tap",
+      "sha256": "e59b9d35871a18f7e013f4cece4c958db2f3bc8ec791ad59f429b7227e637821"
+    },
+    "pass": 25,
+    "fail": 0,
+    "skipped": 0
+  },
+  "tools": {
+    "save": {
+      "path": ".cache/home-gate-removal/fixed-adobe-centered-save.mjs",
+      "sha256": "b799c85abce52781ed4dbe3005422febbc01dc1015af087cb398ff2988c73ebf"
+    },
+    "north": {
+      "path": ".cache/home-gate-removal/fixed-adobe-centered-north-terminal-menu.mjs",
+      "sha256": "94c69fbde05cb44b1ff0095c7b3cdc7c4fc561c083786694a995a94a2f8c1fd2"
+    },
+    "south": {
+      "path": ".cache/home-gate-removal/fixed-adobe-centered-south-menu.mjs",
+      "sha256": "1a0c6fc747f5dd050ca7247a262c5cc4fab9a1d3a131a9917bcdd68c0d952c02"
+    }
+  }
+}

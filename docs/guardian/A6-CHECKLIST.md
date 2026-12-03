@@ -1046,6 +1046,21 @@ presentó Farm23 cruzando el vano en NVIDIA. La primera sesión se quedó
 en la transición de Farm a Home durante la incursión.
 [Control de rutas y recibo físico](performance/native-fixed-gate-crossing-20261203.json).
 
+El vano fijo de Adobe centrado en x=−14, z=8,2 también completó el
+recorrido diurno de Desierto 983 desde Continuar en NVIDIA. Farm23 y
+Home18 cruzaron el vano con el cuerpo 1. Desde el lado sur, la incursión
+terminó a las 159,77 s del día. El mismo trabajador volvió a Idle con su
+contrato, sin heridas, y el menú confirmó el drenaje. Desde el norte, el
+facóquero pasó a 1,322 m como mínimo de las tres barreras con radio de
+1,1 m. Draw confirmó ambos lados del plano y la ausencia tras Retreat.
+En ese recorrido RaidEnded llegó a las 264,99 s del día, después del
+fin del turno a las 250 s. La sonda esperaba un regreso que la regla de
+Game ya descartaba y terminó sin medir el drenaje de ese caso.
+El control determinista verificó para Adobe y Piedra la distancia barrida
+de todo el corredor animal, la identidad de los tres IDs al recargar y el
+relevo tras cancelar un Stop24 retenido. Pasaron 25 pruebas.
+[Recibos de Adobe](performance/native-fixed-adobe-day-flight-20261203.json).
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida

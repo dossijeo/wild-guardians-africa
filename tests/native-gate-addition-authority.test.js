@@ -5,6 +5,7 @@ import {gunzipSync} from 'node:zlib';
 import {nativeFarmArrivalRouteFixture} from './helpers/native-farm-arrival-route.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {rational} from '../src/simulation/money.js';
+import {sweptFootprintDistance} from '../src/world/footprints.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
@@ -36,13 +37,14 @@ async function withPreparedFrame(f,pending){
  return result;
 }
 
-test('a fixed Piedra passage keeps Farm and Home traversable and redirects the same animal after public reload',async()=>{
+for(const [material,x] of [['piedra',-14.15],['adobe',-14]])test(
+ `a fixed ${material} passage keeps Farm and Home traversable and redirects the same animal after public reload`,async()=>{
  const fixture=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/desierto983-gated-flight-input.json.gz',import.meta.url))));
  const state=deserialize(fixture.snapshot);
  state.structures=state.structures.filter(row=>!row.gate);
  const options={chunkKeys:fixture.chunkKeys,navigationView:{...fixture.navigationView,eye:{x:-10,z:17}},
   nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true};
- const x=-14.15,z=8.2;
+ const z=8.2;
  const firstRoute=f=>f.records.find(row=>row.kind==='animal-crop-route'&&row.committed)?.resources;
  async function runRaid(f,finish,onWorker){
   const workers=[],events=[];
@@ -79,7 +81,7 @@ test('a fixed Piedra passage keeps Farm and Home traversable and redirects the s
  try{
   await untilProduction(live,()=>live.records.some(row=>row.kind==='farm-arrival'&&row.committed));
   const initialFarm=live.records.find(row=>row.kind==='farm-arrival');
-  const command={kind:'placeStructure',id:'piedra-over-farm',structure:{kind:'wall',gate:true,material:'piedra',x,z,yaw:0}};
+  const command={kind:'placeStructure',id:`${material}-over-farm`,structure:{kind:'wall',gate:true,material,x,z,yaw:0}};
   await withPreparedFrame(live,live.authority.prepareNativeStructureCommand(command));
   const placed=await withPreparedFrame(live,live.structureCommand(command));
   await withPreparedFrame(live,live.authority.finishNativeStructureCommand(command));
@@ -128,16 +130,33 @@ test('a fixed Piedra passage keeps Farm and Home traversable and redirects the s
    x:endpoint.x,z:endpoint.z,yaw:endpoint.heading,runPhase:endpoint.runPhase,walkPhase:endpoint.walkPhase,
    carryPhase:endpoint.carryPhase,runRemaining:endpoint.runRemaining});
   assert.notEqual(farm.worldBoundary.authorityEpoch,binding.reference.worldBoundary.authorityEpoch);
+  assert.deepEqual(Array.from(replay.route.rows.slice(1,3)),Array.from(original.route.rows.slice(1,3)));
+  if(material==='piedra'){
+   assert.deepEqual(Array.from(original.route.rows.slice(1,3)),Array.from(ungated.route.rows.slice(1,3)));
+   assert(Math.abs(crossing(ungated.route)-x)<3);
+  }
+  const obstacles=owner.proxies.map(proxy=>{
+   assert.equal(proxy.yaw,0);
+   return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([dx,dz])=>({
+    x:proxy.x+dx*proxy.halfX,z:proxy.z+dz*proxy.halfZ,
+   }));
+  });
   for(const observed of [original,replay]){
    const farm=observed.workers.find(row=>row.nativeRouteAdmission==='pending-farm-flight-stop'&&row.z<z);
    const home=observed.workers.find(row=>row.nativeRouteAdmission==='native-home'&&row.z>z);
    assert.equal(farm?.x,-14);
    assert.equal(home?.x,-14);
    assert(observed.workers.some(row=>row.nativeRouteAdmission==='native-home'&&row.z<z));
-   assert.deepEqual(Array.from(observed.route.rows.slice(1,3)),Array.from(ungated.route.rows.slice(1,3)));
    assert.equal(observed.route.reference.targetId,ungated.route.reference.targetId);
-   assert(Math.abs(crossing(ungated.route)-x)<3);
-   assert(crossing(observed.route)-x>3);
+   crossing(observed.route);
+   const {rows,rowWidth,reference}=observed.route;
+   for(let i=rowWidth;i<rows.length;i+=rowWidth){
+    const from={x:rows[i-rowWidth+1],z:rows[i-rowWidth+2]},to={x:rows[i+1],z:rows[i+2]};
+    for(const obstacle of obstacles){
+     const distance=sweptFootprintDistance(from,to,obstacle);
+     assert(distance+1e-5>=reference.radius,material+' barrier clearance '+distance+' m at segment '+i/rowWidth);
+    }
+   }
    assert.equal(observed.events.filter(row=>row.type==='StructureHit').length,4);
    assert.equal(observed.events.filter(row=>row.type==='RaidEnded').length,1);
    assert.equal(observed.workers.at(-1).id,state.workers[0].id);
