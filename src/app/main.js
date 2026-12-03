@@ -29,6 +29,7 @@ import {createDesktopExit} from './desktop-exit.js';
 import {preloadScreenOverlays} from '../ui/screen-overlays.js';
 import {GameJuice} from '../ui/game-juice.js';
 import {CampaignCinematics} from '../ui/campaign-cinematics.js';
+import {openCinematicGallery} from '../ui/cinematic-gallery.js';
 import {dueCinematicAct,finishCinematicAct,initializeCinematicProgress} from './campaign-cinematics.js';
 import {installLoadingGameplayGpuQa} from './loading-gameplay-gpu-qa.js';
 import {exclusiveWebGpuDrawEnabled,renderWithOptionalWebGpuPresentation} from './webgpu-legacy-draw.js';
@@ -476,19 +477,33 @@ function showAuthorityFailureDialog(failedRuntime){
   bind('authority-failure-menu',()=>menu({failedRuntime}));
   dialog.showModal();
 }
-let leaving=false;
+let leaving=false,cinematicGallery=null;
+function showCinematicGallery(onClosed){
+ if(cinematicGallery)return;
+ cinematicGallery=openCinematicGallery({host:app,listSaves:()=>saves.list(),
+  pencilBackend:import.meta.env.VITE_PRESENTATION_BACKEND==='webgpu-worker'?'webgpu-worker':'webgl',
+  onClosed(){cinematicGallery=null;onClosed();}});
+}
 async function menu({failedRuntime=null}={}) {
   if(leaving)return;leaving=true;
   try {
   if(failedRuntime&&failedRuntime!==failedAuthorityRuntime(world))return;
-  if(state){if(!failedRuntime&&!await save())return;state=null;}clearWorld();releasePreparedLoading();screen='menu';
+  if(state){if(!failedRuntime&&!await save())return;state=null;}cinematicGallery?.close();clearWorld();releasePreparedLoading();screen='menu';
   app.innerHTML=`<iframe id="native-menu" title="Santuario · Menú principal de Wild Guardians Africa" src="${assetUrl('/menu/index.html')}" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>`;
   }finally{leaving=false;}
 }
 window.addEventListener('message',event=>{
-  if(event.origin!==location.origin||event.source!==document.querySelector('#native-menu')?.contentWindow||event.data?.type!=='wild-guardians:menu')return;
+  const menuFrame=document.querySelector('#native-menu');
+  if(event.origin!==location.origin||event.source!==menuFrame?.contentWindow||event.data?.type!=='wild-guardians:menu')return;
   safe(async()=>{
    const data=event.data,respond=detail=>event.source.postMessage({type:'wild-guardians:menu-data',...detail},location.origin);
+   if(data.action==='open-cinematics'&&screen==='menu'){
+    showCinematicGallery(()=>{
+     if(!menuFrame.isConnected)return;
+     menuFrame.focus({preventScroll:true});respond({cinematicGalleryClosed:true});
+    });return;
+   }
+   if(cinematicGallery)return;
    if(data.action==='exit')return exitDesktop();
    if(data.action==='prepare-loading'){progressQa?.lifecycle('app-menu-preparation-received');try{await prepareLoadingScene();}catch(failure){if(failure.name!=='AbortError')error(failure.message,{loadingFailure:true});}return;}
    if(data.action==='cancel-loading'){cancelLoading();return;}
@@ -1017,7 +1032,8 @@ function narrateResultDialog(){
   dialogVoice.play(spiritVoice(rendered,language),()=>safe(()=>{tutorial?.dismiss({automatic:true});closeSurface();save();}));
 }
 function libraryScreen() {
-  clearWorld();screen='library';app.innerHTML=`<main class="screen"><header class="topbar"><div class="brand">Biblioteca</div>${button('back','← Volver','ghost')}</header><h2>Los archivos del poblado</h2><p class="muted">Laboratorios originales aislados de tus partidas. Los recursos se cargan al abrir cada demostración.</p><div class="library-grid">${[['crops','Cultivos','Ocho especies, cinco etapas y transiciones locales.'],['walls','Bastión','Materiales, puertas reforzadas y estados de daño.'],['destruction','Destrucción','Daño normalizado y colapso de los edificios.'],['sfx','Sonidos','126 sonidos originales, con usos y reservas documentados.']].map(([id,title,description])=>`<article class="library-card"><h3>${title}</h3><p class="muted">${description}</p><button data-demo="${id}">Abrir demostración →</button></article>`).join('')}</div><p class="muted">Modelos originales Meshy · Audio original ElevenLabs y paquetes musicales suministrados · Ga Maamli y Banga bajo SIL OFL.</p></main>`;
+  clearWorld();screen='library';app.innerHTML=`<main class="screen"><header class="topbar"><div class="brand">Biblioteca</div>${button('back','← Volver','ghost')}</header><h2>Los archivos del poblado</h2><p class="muted">Laboratorios originales aislados de tus partidas. Los recursos se cargan al abrir cada demostración.</p><div class="library-grid">${[['crops','Cultivos','Ocho especies, cinco etapas y transiciones locales.'],['walls','Bastión','Materiales, puertas reforzadas y estados de daño.'],['destruction','Destrucción','Daño normalizado y colapso de los edificios.']].map(([id,title,description])=>`<article class="library-card"><h3>${title}</h3><p class="muted">${description}</p><button data-demo="${id}">Abrir demostración →</button></article>`).join('')}<article class="library-card"><h3>Cinemáticas</h3><p class="muted">Vuelve a ver los actos desbloqueados en tus partidas guardadas.</p>${button('library-cinematics','Volver a ver →')}</article></div><p class="muted">Modelos originales Meshy · Audio original ElevenLabs y paquetes musicales suministrados · Ga Maamli y Banga bajo SIL OFL.</p></main>`;
+  bind('library-cinematics',()=>showCinematicGallery(()=>document.querySelector('#library-cinematics')?.focus()));
   bind('back',menu);document.querySelectorAll('[data-demo]').forEach(el=>el.onclick=()=>{libraryViewer=new LibraryViewer(app,el.dataset.demo,{onBack:libraryScreen,onMenu:menu});});
 }
 document.addEventListener('visibilitychange',()=>{world?.webGpuWorld?.client?.setPresentationVisibility?.(document.hidden);if(state){if(document.hidden){changeSimulationPause(true,'hidden');guardian?.hide({immediate:true});dialogVoice.stop();campaignCinema?.voice.pause();audio.suspend();}else {changeSimulationPause(false,'hidden');lastFrame=performance.now();audio.resume();if(campaignCinema?.active)campaignCinema.voice.play().catch(()=>{});else narrateResultDialog();}}});

@@ -10,27 +10,35 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const imageUrl=path=>new URL(path,BASE).href;
 const language=()=>window.WildGuardiansLanguage?.getLanguage?.()==='es'?'ES':'EN';
 
+export async function loadCinematicManifest(signal){
+  const response=await fetch(new URL('manifest.json',BASE),{signal});
+  if(!response.ok)throw new Error(`Cinematics manifest HTTP ${response.status}`);
+  return response.json();
+}
+
 export class CampaignCinematics{
-  constructor({host=document.body,onComplete,onClosed,onError,pencilBackend='webgl'}={}){
+  constructor({host=document.body,onComplete,onClosed,onError,pencilBackend='webgl',exitLabel=null}={}){
     if(!['webgl','webgpu-worker'].includes(pencilBackend))throw TypeError('Invalid cinematic pencil backend');this.pencilBackend=pencilBackend;
-    this.host=host;this.onComplete=onComplete;this.onClosed=onClosed;this.onError=onError;this.token=0;this.active=false;this.finishing=false;
+    this.host=host;this.onComplete=onComplete;this.onClosed=onClosed;this.onError=onError;this.exitLabel=exitLabel;this.token=0;this.active=false;this.finishing=false;
     this.voice=new Audio();this.voice.preload='metadata';this.voice.playsInline=true;
   }
-  async play(actNumber){
+  async play(actNumber,{manifest=null}={}){
     if(this.active)return;
     this.active=true;const token=++this.token,controller=new AbortController();this.loadController=controller;
     this.element=document.createElement('section');this.element.className='campaign-cinema';this.element.setAttribute('role','dialog');this.element.setAttribute('aria-modal','true');
     this.element.innerHTML='<div class="campaign-cinema__veil"></div><div class="campaign-cinema__status" role="status">Cargando cinemática…</div><button type="button" class="campaign-cinema__skip"></button>';
     this.element.setAttribute('aria-label',language()==='ES'?'Cinemática de campaña':'Campaign cinematic');
     this.element.querySelector('.campaign-cinema__status').textContent=language()==='ES'?'Cargando cinemática…':'Loading cinematic…';
-    this.element.querySelector('button').textContent=language()==='ES'?'Saltar cinemática':'Skip cinematic';
-    this.element.querySelector('button').onclick=()=>this.finish(token);
+    const exit=this.element.querySelector('button');
+    exit.textContent=this.exitLabel??(language()==='ES'?'Saltar cinemática':'Skip cinematic');
+    exit.onclick=()=>this.finish(token);
     this.host.append(this.element);
+    if(this.exitLabel)exit.focus({preventScroll:true});
     const root=this.element;
     requestAnimationFrame(()=>{if(token===this.token&&this.element===root)root.classList.add('is-open');});
     try{
-      const response=await fetch(new URL('manifest.json',BASE),{signal:controller.signal});if(token!==this.token)return;if(!response.ok)throw new Error(`Cinematics manifest HTTP ${response.status}`);
-      const manifest=await response.json();if(token!==this.token)return;const act=manifest.acts.find(item=>item.number===actNumber);
+      manifest??=await loadCinematicManifest(controller.signal);if(token!==this.token)return;
+      const act=manifest.acts.find(item=>item.number===actNumber);
       if(!act||act.scenes.length!==5)throw new Error(`Cinematic act ${actNumber} unavailable`);
       if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.pencil=this.pencilBackend==='webgpu-worker'?new WebGpuPencilBackground():new PencilBackground();
       const scenes=act.scenes;let next=this.prepare(scenes[0],controller.signal);

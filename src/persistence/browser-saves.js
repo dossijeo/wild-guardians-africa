@@ -1,4 +1,4 @@
-import {SaveRepository,serialize,deserialize} from './snapshots.js';
+import {SaveRepository,serialize,deserialize,summarizeSave} from './snapshots.js';
 import {decodeSnapshotAsync} from './snapshot-decoder.js';
 import {waitGpuPreparation} from '../rendering/wait-gpu-preparation.js';
 
@@ -158,7 +158,7 @@ export class BrowserSaveRepository {
     const result=new Map(this.legacy.list().map(row=>[row.slotId,row]));
     for(const record of await this.records())try{
       const state=recover(record,record.slotId);
-      result.set(state.slotId,{slotId:state.slotId,day:state.day,time:state.time,biome:state.biome,culture:state.culture,money:state.ledger.balance,updated:state.savedAt});
+      result.set(state.slotId,summarizeSave(state));
     }catch{/* Surface only valid recoverable slots. */}
     return [...result.values()].sort((a,b)=>(b.updated??0)-(a.updated??0));
   }

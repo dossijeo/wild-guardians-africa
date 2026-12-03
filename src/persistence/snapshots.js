@@ -3,6 +3,7 @@ import {copyNativeTaskActionProgress} from '../world/native-task-action-presenta
 import {nativeInitialIdleLiveState,nativeInitialIdleSavedState} from '../world/native-initial-idle-state.js';
 import {nativeIdleStrollLiveState,nativeIdleStrollSavedState} from '../world/native-idle-stroll-state.js';
 import {validDamageProfile} from '../simulation/raid-agricultural-impact.js';
+import {unlockedCinematicAct} from '../app/campaign-cinematics.js';
 import {nativeMovingHomeCenterRaid} from '../simulation/raids.js';
 import {validateAwakenings} from '../simulation/awakenings.js';
 import {validateBlessings} from '../simulation/blessings.js';
@@ -190,6 +191,11 @@ export function validateSnapshot(state,{livePhysics=false}={}) {
 }
 export function serialize(state) { validateSnapshot(state);return JSON.stringify(state); }
 export function deserialize(text) { return validateSnapshot(JSON.parse(text)); }
+
+export function summarizeSave(state){
+  return {slotId:state.slotId,day:state.day,time:state.time,biome:state.biome,culture:state.culture,
+    money:state.ledger.balance,updated:state.savedAt,unlockedCinematicAct:unlockedCinematicAct(state)};
+}
 function slotSnapshot(text,slotId) {
   const state=deserialize(text);
   if(state.slotId!==slotId)throw new Error('La partida guardada pertenece a otra ranura.');
@@ -235,7 +241,7 @@ export class SaveRepository {
     for(let i=0;i<this.storage.length;i++) {
       const key=this.storage.key(i);
       if(!key.startsWith('wild-guardians:slot:')||key.endsWith(':backup')||key.endsWith(':pending'))continue;
-      try {const s=this.load(key.slice('wild-guardians:slot:'.length)); result.push({slotId:s.slotId,day:s.day,time:s.time,biome:s.biome,culture:s.culture,money:s.ledger.balance,updated:s.savedAt});}catch { /* Surface only valid recoverable slots. */ }
+      try {result.push(summarizeSave(this.load(key.slice('wild-guardians:slot:'.length))));}catch { /* Surface only valid recoverable slots. */ }
     }
     return result.sort((a,b)=>(b.updated??0)-(a.updated??0));
   }

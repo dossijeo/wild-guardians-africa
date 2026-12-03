@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dueCinematicAct} from '../src/app/campaign-cinematics.js';
+import {dueCinematicAct,unlockedCinematicAct} from '../src/app/campaign-cinematics.js';
+import {summarizeSave} from '../src/persistence/snapshots.js';
+
+test('gallery uses saved milestones, including victory and postgame, without marking acts seen',()=>{
+ const progress=Object.freeze({slotId:'gallery',ledger:Object.freeze({balance:12}),completedNights:29,cinematicSeenAct:0});
+ assert.equal(summarizeSave(progress).unlockedCinematicAct,2);
+ assert.equal(progress.cinematicSeenAct,0);
+ assert.equal(unlockedCinematicAct({day:40}),0);
+ assert.equal(unlockedCinematicAct({completedNights:9,cinematicSeenAct:9}),0);
+ assert.equal(unlockedCinematicAct({completedNights:49,result:'defeat'}),4);
+ assert.equal(unlockedCinematicAct({completedNights:100,result:'defeat'}),9);
+ assert.equal(unlockedCinematicAct({completedNights:100,result:'victory'}),10);
+ assert.equal(unlockedCinematicAct({completedNights:102,postgame:true}),10);
+});
 import {projectConfirmedCinematic,validateConfirmedCinematicProjection} from '../src/simulation/confirmed-cinematic-projection.js';
 
 test('cinematic projection preserves due acts for existing and older saves without mutating authority',()=>{
