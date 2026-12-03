@@ -1054,8 +1054,13 @@ después de la llegada y acredita Home, la marcha del facóquero y el resto
 de la incursión con WASM y los puertos de producción.
 En NVIDIA, el trabajador regresó por el centro del vano sobre el cuerpo 1.
 La GPU presentó al facóquero del cuerpo 2 a ambos lados del plano en x=−11.
-Volver al menú confirmó el cierre de Draw. El recibo físico termina en la
-aproximación del facóquero; el desenlace de esta variante está probado en CPU.
+Dos recorridos completos conservaron los cuatro golpes al centro y el mismo
+trabajador, sin heridas, al volver a Idle. El recorrido con Stop24 adquirido
+confirmó el cierre de Draw desde el menú. El recorrido que tomó Home18 desde
+el extremo de Farm23 llegó también a Idle en NVIDIA. Una sonda adicional que
+condicionó READY al reloj de llegada agotó el plazo de preparación mientras
+Hosted esperaba el checkpoint de presentación. Quedan por calificar ese
+orden de retención y la cadencia.
 
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,

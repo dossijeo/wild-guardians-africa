@@ -41,7 +41,73 @@
       "drainedAtPublicMenu": true,
       "errors": 0,
       "receiptSha256": "c348d50ec4bf2a083724869f0bd811b9f635dcdcb1a17fd379bd2f7f7e2e23c1",
-      "scope": "The hardware observation ends during the approach, after the animal has passed the plane of the gate. The four hits and civilian return are covered by the deterministic control. Cadence remains open."
+      "scope": "This hardware observation ends during the approach, after the animal has passed the plane of the gate. Full raid runs are recorded below."
     }
+  },
+  "fullDayNvidia": {
+    "sourceCommit": "bd19bc6f5e013e4edbadc581112ace9128cea1df",
+    "entry": "Edge public Continue, Desert 983 paid Piedra checkpoint, explicit native Worker profile, NVIDIA GeForce GTX 1660",
+    "invariants": {
+      "spawn": "event-29211",
+      "animal": "animal-1000002",
+      "animalBody": 2,
+      "animalXAtGatePlane": -11,
+      "hitIds": ["attack-29214", "attack-29217", "attack-29220", "attack-29223"],
+      "center": "structure-2",
+      "centerHpAfterEachHit": [580, 560, 540, 520],
+      "worker": "worker-900011",
+      "person": "person-5",
+      "contractDay": 15,
+      "workerHits": 0,
+      "outboundFarmAndHomeBody": 1,
+      "returnFarmAndIdleBody": 3,
+      "goneEvents": 1,
+      "raidEndedEvents": 1
+    },
+    "completedFarmHandoff": {
+      "homeSourceTime": 19.549999999999923,
+      "homeSourcePosition": [-14, 5.199999809265137],
+      "homeFrame": 72,
+      "animalCrossingFrame": 262,
+      "strikeFrames": [335, 348, 363, 398],
+      "firstStrikeAges": [0, 0, 0, 0],
+      "retreatFrame": 425,
+      "raidEndedAt": 94.62000000000108,
+      "firstFrameWithoutAnimal": 521,
+      "civilReturnFrame": 522,
+      "idleFrame": 556,
+      "idleAt": 105.25000000000048,
+      "scope": "Offline verification of actual Draw and Game facts through Idle. The harness selected the terminal zero-duration approach for its motion assertion and exited before the public menu drain.",
+      "receiptSha256": "1af6f2bf0b7292401117f0cc3c5b70b7d2a4f1d6cfae50267b9ccb060a844669"
+    },
+    "acquiredStopHandoff": {
+      "stopReadyHeldMs": 3505.48,
+      "stopCommittedAt": 15.549999999999882,
+      "homeSourcePosition": [-14, 5.806000000000126],
+      "homeFrame": 58,
+      "animalCrossingFrame": 253,
+      "strikeFrames": [323, 337, 352, 389],
+      "firstStrikeAges": [0, 0, 0, 0],
+      "retreatFrame": 416,
+      "raidEndedAt": 92.42000000000121,
+      "firstFrameWithoutAnimal": 513,
+      "civilReturnFrame": 514,
+      "idleFrame": 556,
+      "idleAt": 103.50000000000058,
+      "drainedAtPublicMenu": true,
+      "errors": 0,
+      "receiptSha256": "5c9856b24188acadcde4bfdd93ab6c888d579852102e13abe7119fd05df83771"
+    },
+    "logicalTimeHold": {
+      "heldAt": 14.549999999999903,
+      "releaseCondition": "Farm endpoint plus 0.1 simulation seconds",
+      "farmEndpointAt": 16.111111287717463,
+      "lastSimulatedTime": 15.399999999999885,
+      "lastDrawSequence": 55,
+      "journal": {"base": 66, "candidate": 131, "through": 193, "entries": 127, "highWatermark": 128},
+      "receiptSha256": "31cde69dac3cfeef9c2549cc907cbc0e1ed317d324d139a6aab55e0a1f3c84a3",
+      "outcome": "Authority's ordinary preparation deadline elapsed while the logical release condition was still pending. The checkpoint candidate had no acknowledgement in the final Hosted sample. This ordering requires a separate control before attributing the unacknowledged checkpoint to Stop24."
+    },
+    "scope": "Functional hardware results from the public reload. Pause and speed coverage comes from the separately recorded moving-gate scenarios. Cadence remains open."
   }
 }
