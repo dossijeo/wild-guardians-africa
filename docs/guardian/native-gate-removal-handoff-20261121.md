@@ -486,6 +486,28 @@ al trabajador. Home19 se presentó a 19,40 s en el envío 81, con un solo
 reembolso y drenaje confirmado.
 [Recibo NVIDIA de recuperación](performance/native-home18-gate-removal-device-loss-20261203.json).
 
+## Retirada durante Home18 con un segundo trabajador en Idle21
+
+El control con WASM y cola determinista retiene READY, confirma la retirada y
+destruye Draw antes de su primer envío. El sustituto exige ambos relojes y el
+motor superviviente. Rechaza la falta de cualquiera de los dos trabajadores,
+un motor ajeno a la frontera adquirida y el motor retirado.
+
+En Edge con NVIDIA, «Continuar» abrió un checkpoint de Desierto con un
+trabajador en Home18 y otro en Idle21. Game retiró `structure-1000000` en el
+ticket 8 a 11,55 s y abonó 10 monedas una vez. Draw se perdió con el envío 45
+pendiente y el 44 aún bajo el ticket 6. El primer envío del sustituto y los
+dos fences acreditaron los cuerpos 2 y 1 a 11,80 s. El dibujo ordinario entre
+fences conservó el motor 1000001 y se pudo seleccionar a ambos trabajadores
+con la autoridad retenida. Home19 retiró el cuerpo 2 en el envío 80 a 19,85 s,
+con Idle21 y el motor superviviente todavía dibujados. El sustituto drenó.
+
+La comprobación del registro usa la atestación que acompaña a Home19. Vincula
+la referencia preparada de Home18, ticket 3, con la referencia adquirida,
+ticket 4. La primera comparación del arnés exigía que esos tickets fueran
+iguales. Se verificaron ambos extremos y los envíos en el mismo registro.
+[Recibo NVIDIA del relevo con los dos trabajadores](performance/native-home18-idle21-gate-removal-device-loss-20261203.json).
+
 ## Guardado público de Home18 después de retirar un portón
 
 El guardado conserva la pose y fases del trabajador, la apertura restante y

@@ -1090,6 +1090,12 @@ fences al mismo tiempo confirmado. La partida continuó hasta Home19 y drenó.
 [Retiradas de Home18](performance/native-home18-two-gate-removal-20261203.json) ·
 [Pérdida y reemplazo de Draw](performance/native-home18-gate-removal-device-loss-20261203.json).
 
+Con Home18 e Idle21 simultáneos, NVIDIA confirmó los dos relojes y el
+motor superviviente después de perder Draw entre GO y el primer envío.
+Se pudo seleccionar a ambos trabajadores durante el hold. Home19 retiró
+solo el cuerpo de regreso y el sustituto drenó.
+[Recibo de los dos trabajadores](performance/native-home18-idle21-gate-removal-device-loss-20261203.json).
+
 Después de retirar cualquiera de los dos portones durante Home18, el
 guardado público y «Continuar» conservaron la pose y las fases del
 trabajador, el motor superviviente y un solo reembolso. NVIDIA confirmó

@@ -448,7 +448,8 @@ async function validateCivilRecoveryClient(source){
  }
 }
 
-test('terminal Draw recovery requires both civil clocks and both Home18 gate motors',async()=>{
+for(const removeGate of [false,true])test(removeGate?'terminal Draw recovery after gate removal requires both civil clocks and the surviving Home18 motor':
+ 'terminal Draw recovery requires both civil clocks and both Home18 gate motors',async()=>{
  const original=nativeIdleCycleGameFixture({peer:true,remaining:14}),state=structuredClone(original.state);original.close();
  const [idle,home]=state.workers,center=state.structures.find(row=>row.id===home.centerId);
  const service=centerServicePoint(center,state,.8);
@@ -462,8 +463,14 @@ test('terminal Draw recovery requires both civil clocks and both Home18 gate mot
   status:'intact',villageId:home.villageId,cost:10,collapseRemaining:0,gateOpen:0};
  state.structures.push(gate,{...gate,id:'structure-1000001',created:29208,z:5.3});state.nextId=1000002;
  const chunkKeys=[...Array.from({length:9},(_,i)=>[i%3-1,Math.floor(i/3)-1].join(',')),'2,-1','2,0','2,1'];
- const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true}),ports=new MessageChannel();
- const ids=[1000001,1000000],route={version:2,members:[{kind:18,actorId:900012},{kind:21,actorId:900011}]};
+ let releaseReady,committedRemoval;
+ const ready=new Promise(resolve=>{releaseReady=resolve;});
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,
+  onPrepare(record){if(removeGate&&record.kind==='home-route')record.homeOriginPhase=true;},
+  onReady(record){if(removeGate&&record.kind==='barrier-addition')return ready;},
+  onCommit(record,commit){if(record.kind==='barrier-addition')committedRemoval=commit.worldBoundary;}}),ports=new MessageChannel();
+ const originalIds=[1000001,1000000],ids=removeGate?[1000001]:originalIds;
+ const route={version:2,members:[{kind:18,actorId:900012},{kind:21,actorId:900011}],...(removeGate?{retainedGateRemoval:true}:{})};
  let view,replacement,attached=false;
  try{
   for(let i=0;i<50;i++){
@@ -472,10 +479,38 @@ test('terminal Draw recovery requires both civil clocks and both Home18 gate mot
       cut.structures.some(row=>row.id==='structure-1000001'&&row.gateOpen>0&&row.gateOpen<1)){view=cut;break;}
   }
   assert(view,'The selected cut must include the opening motor and the stationary peer');
-  assert.deepEqual(f.records.find(row=>row.kind==='home-route'&&row.committed).resources.gates.map(row=>row.gateId),ids);
+  assert.deepEqual(f.records.find(row=>row.kind==='home-route'&&row.committed).resources.gates.map(row=>row.gateId),originalIds);
   assert.equal(view.structures.find(row=>row.id===gate.id).gateOpen,0);
+  let abandoned;
+  if(removeGate){
+   const command={kind:'removeWall',id:'paid-pair-gate-removal',targetId:gate.id};
+   const prepared=f.authority.prepareNativeStructureCommand(command);
+   prepared.catch(()=>{});
+   await untilProduction(f,()=>f.records.some(row=>row.kind==='barrier-addition'&&row.packet),{publish:false});
+   const removal=f.records.find(row=>row.kind==='barrier-addition');
+   const ref=removal.resources.nativeBarrierAddition.removal;
+   assert.deepEqual(ref.retainedHomes.map(owner=>owner.actorId),[900012]);
+   assert.deepEqual(f.snapshot().structures,view.structures);
+   assert.deepEqual(f.snapshot().ledger,view.ledger);
+   releaseReady();await prepared;
+   const result=await f.structureCommand(command);
+   assert.equal(result.value,true,result.rejection);
+   assert.deepEqual(result.events.map(event=>[event.type,event.refund]),[['WallRemoved',10]]);
+   await f.authority.finishNativeStructureCommand(command);
+   const beforeDraw=f.host.inspect().nativeRouteFrame;
+   for(let i=0;i<200&&!committedRemoval;i++){
+    await flush();await new Promise(resolve=>setImmediate(resolve));await f.host.idle();
+   }
+   assert(committedRemoval);
+   assert.deepEqual(f.host.inspect().nativeRouteFrame,beforeDraw);
+   assert(committedRemoval.ticket>beforeDraw.worldBoundary.ticket);
+   view=f.snapshot();assert.equal(view.structures.some(row=>row.id===gate.id),false);
+   assert.deepEqual(view.ledger.entries[command.id],{n:'10',d:'1'});
+   abandoned=assert.rejects(removal.packet.presented);
+  }
   const held=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
   f.gpu.device.destroy();f.retireResourceEndpoint();const hold=await held;
+  await abandoned;
   await untilProduction(f,()=>f.authority.nativeIntentControlStatus().current?.drained);
   assert.deepEqual(await f.authority.terminalWorkerRoute(),route);
   replacement=await drawFixture({capabilities:{nativeHomeRouteVersion:1,nativeIdleCycleVersion:1}},
@@ -487,7 +522,10 @@ test('terminal Draw recovery requires both civil clocks and both Home18 gate mot
   assert.deepEqual(homeSource.resources.presentation.gates.map(row=>row.gateId),ids);
   assert(source.members.every(row=>row.execution.executedThrough===at));
   assert.notEqual(homeRef.bodyId,idleRef.bodyId);
-  await assertRecoveredSurfaceWaitsForGates(source,homeRef.worldBoundary,ids);
+  if(removeGate){
+   assert.deepEqual(source.worldBoundary,committedRemoval);
+   assert.equal(source.retainedGateRemoval.binding.reference.removal.entityId,gate.id);
+  }else await assertRecoveredSurfaceWaitsForGates(source,homeRef.worldBoundary,ids);
   const {client,host,pipeline}=replacement;
   function group(binding){
    const buffer=client.device.createBuffer({size:16,usage:72});
@@ -510,11 +548,16 @@ test('terminal Draw recovery requires both civil clocks and both Home18 gate mot
    const drawing=frame(groups);drawing.catch(()=>{});await flush();await host.idle();host.present();await drawing;
   }
   await assert.rejects(frame([actors[0],...motors]),/Replacement requires its bound worker clock/);
-  for(const motor of motors)await assert.rejects(frame([...actors,motor]),/Replacement requires its bound worker clock/);
+  if(removeGate){
+   await assert.rejects(frame([actors[1],...motors]),/Replacement requires its bound worker clock/);
+   const retiredMotor=group({epoch:origin,resourceEnd,nativeGate:{gateId:1000000,worldBoundary:homeRef.worldBoundary}});
+   await assert.rejects(frame([...actors,...motors,retiredMotor]),/Replacement requires its bound worker clock/);
+  }
+  for(const motor of motors)await assert.rejects(frame([...actors,...motors.filter(group=>group!==motor)]),/Replacement requires its bound worker clock/);
   assert.notDeepEqual(source.worldBoundary,homeRef.worldBoundary);
   const wrongMotor=group({epoch:source.worldBoundary.effectiveTime,resourceEnd,
-   nativeGate:{gateId:ids[1],worldBoundary:source.worldBoundary}});
-  await assert.rejects(frame([...actors,motors[0],wrongMotor]),/Replacement requires its bound worker clock/);
+   nativeGate:{gateId:ids.at(-1),worldBoundary:source.worldBoundary}});
+  await assert.rejects(frame([...actors,...motors.slice(0,-1),wrongMotor]),/Replacement requires its bound worker clock/);
   const exact=[...actors,...motors];
   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
   await present(exact);
@@ -523,18 +566,20 @@ test('terminal Draw recovery requires both civil clocks and both Home18 gate mot
   assert.equal(witness.elapsed,at);
   assert.deepEqual(witness.members.map(row=>row.kind),[18,21]);
   assert.equal(witness.members[0].relativeTime,age);
-  assert.deepEqual(witness.members[0].nativeGates,ids.map(gateId=>({
-   nativeGate:{gateId,worldBoundary:homeRef.worldBoundary},gateElapsed:origin+age})));
+  const gateWitness=ids.map(gateId=>({nativeGate:{gateId,worldBoundary:homeRef.worldBoundary},gateElapsed:origin+age}));
+  assert.deepEqual(witness.members[0].nativeGates??[{
+   nativeGate:witness.members[0].nativeGate,gateElapsed:witness.members[0].gateElapsed}],gateWitness);
+  if(removeGate)assert.equal(witness.removedGateId,1000000);
   assert.equal(witness.members[1].relativeTime,floorFloat32(at-idleRef.worldBoundary.effectiveTime));
   const pick=captureNativeRoutePickFrame(host.inspect());
-  for(const sample of witness.members[0].nativeGates)assert.equal(pick.getGateTime(sample.nativeGate,origin),sample.gateElapsed);
+  for(const sample of gateWitness)assert.equal(pick.getGateTime(sample.nativeGate,origin),sample.gateElapsed);
   for(const motor of motors){
-   await present([...actors,motor]);
+   await present([...actors,...motors.filter(group=>group!==motor)]);
    await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
   }
   await present(exact);
   assert.deepEqual(await f.authority.checkHeldDraw(30,hold,route),witness);
-  await f.attachRecoveredResources(replacement);attached=true;
+  await f.attachRecoveredResources(replacement,removeGate?{homeGateGroups:[motors[0],null]}:undefined);attached=true;
   assert(f.authority.resumeNativeIntentProduction(hold));
   const resumed=f.advance(.1);
   assert(resumed.elapsed>at);
@@ -542,6 +587,6 @@ test('terminal Draw recovery requires both civil clocks and both Home18 gate mot
   assert.deepEqual(resumed.ledger,view.ledger);
   assert.deepEqual(f.faults,[]);
  }finally{
-  try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
+  releaseReady();try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
  }
 });
