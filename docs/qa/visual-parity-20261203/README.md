@@ -174,4 +174,22 @@ El atlas contiene RGB lineal premultiplicado por alfa y almacenado en sRGB. Ambo
 
 Con la cámara del poblado de Manglares se marcó en magenta únicamente el color de las tarjetas de árboles, conservando geometría, alfa y profundidad, en cada backend. En los 13.840 píxeles sólidos comunes de día, el error medio RGB bajó de 57,81 a 24,90 sobre 255. El brillo medio ponderado pasó de 58,79 a 120,37, frente a 124,71 en WebGL. De noche, en 16.881 píxeles comunes, el error bajó de 38,12 a 15,39 y el brillo pasó de 17,09 a 64,62, frente a 64,42. El error de la imagen completa también bajó en los tres horarios. Todas las capturas WebGPU comparadas tenían las 170 regiones admitidas. La sonda se reproduce con `QA_FAR_TREE_IDS=true` y, en WebGPU, `QA_REQUIRE_TREE_COVERAGE=true`. [Imágenes, máscaras y mediciones](mangrove/trees/atlas/measurements.json)
 
-Persisten diferencias visibles de silueta y puntos de trama en las palmeras a distancia intermedia. WebGL usa la transición suave del perfil aprobado y WebGPU usa una cobertura complementaria ordenada. De día, las máscaras de tarjetas cubrieron 16.690 píxeles en WebGL y 19.465 en WebGPU. Estas cifras miden la salida de las tarjetas, incluidos los recortes y la composición con la escena. El coste temporal del cambio de color aún no se ha aislado.
+Tras corregir el atlas aún se veía una trama en las palmeras a distancia intermedia. WebGL usaba la transición suave del perfil aprobado y WebGPU repartía píxeles entre las dos representaciones mediante una matriz de 8 × 8. De día, las máscaras de tarjetas cubrieron 16.690 píxeles en WebGL y 19.465 en WebGPU. Estas cifras miden la salida de las tarjetas, incluidos los recortes y la composición con la escena. El coste temporal del cambio de color aún no se ha aislado.
+
+### Fundido de las copas con la distancia
+
+En el recorrido ordinario WebGPU, el árbol 3D y su silueta lejana se mezclan ahora por opacidad durante el cambio de distancia. La geometría plenamente visible conserva la escritura de profundidad. En cada lote se ordenan de atrás hacia delante las instancias en transición, usando la cámara que va a dibujar. La selección por rayo conserva los índices de la geometría fuente. Solo el modelo 3D proyecta sombra. El mismo propietario prepara las cuatro variantes de color antes de sustituir la fuente.
+
+Se cargó la misma partida de Manglares desde Continuar en los tres horarios, con las 170 regiones de árboles admitidas y 25 de terreno. En el recorte de las palmeras delanteras (340 × 97 píxeles), la diferencia cruzada media en cuadros de 2 × 2 detecta la trama visible en hojas y troncos. Una textura natural también contribuye a la cifra. La comparación conserva ese detalle mediante el recorte WebGL de referencia. De arriba abajo, el tríptico muestra WebGL, WebGPU con trama y WebGPU con el fundido integrado. [Comparación diurna](mangrove/trees/transition/day-comparison.jpg)
+
+| Hora | Trama WebGL | WebGPU anterior | WebGPU actual | Error RGB del recorte, antes → después (0–255) |
+| --- | ---: | ---: | ---: | ---: |
+| Día | 6,15 | 14,62 | 7,20 | 31,34 → 30,32 |
+| Atardecer | 4,82 | 12,51 | 5,88 | 23,89 → 22,96 |
+| Noche | 3,55 | 9,59 | 4,20 | 14,82 → 14,04 |
+
+A la hora nocturna se desplazó la cámara 55 m al oeste y se volvió a la posición inicial. Draw presentó las versiones de cámara 45, 61 y 77 con la simulación detenida en el mismo instante. Los dos últimos cuadros aún estaban recibiendo árboles (143 y 141 de 170 regiones), por lo que sirven para comprobar el movimiento y el envío. Las mediciones de imagen se calcularon sobre las tres vistas fijas con residencia completa. [Desplazamiento nocturno](mangrove/trees/transition/night-travel.jpg) · [PNG, mediciones y condiciones de captura](mangrove/trees/transition/measurements.json)
+
+El coste adicional potencial son dos dibujos transparentes por lote en transición. En el encuadre fijo 27 lotes estaban en esa franja. Un par consecutivo de 5,6 s diurnos sobre la GTX 1660, a 30 Hz, dio 169 y 171 muestras. La mediana de tiempo de pared de la función de dibujo pasó de 8,83 a 6,81 ms y el percentil 95 del intervalo de presentación pasó de 38,09 a 39,75 ms. El par incluye repeticiones del cuadro y hubo distinta carga de CPU durante el arranque. Un tiempo de GPU aislado y la cadencia en movimiento a 60 Hz siguen pendientes.
+
+El verde del suelo, las siluetas de algunas copas y la forma de sus sombras aún difieren. El cambio conserva la distancia conservadora al borde de cada árbol que utiliza el propietario WebGPU para mantener cobertura 3D. También queda por comparar el fundido en otros biomas en movimiento.

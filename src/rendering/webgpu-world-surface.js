@@ -1374,6 +1374,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    return {...base,elapsed,safeUntil:Math.max(elapsed,native.end),paused:true,segments:[]};
   }
   function renderScene({preparedTerrain=false,departingRoots=null}={}){if(closed)throw Error('World surface disposed');const fallback=()=>{const status=timelinePump?.status(),sequence=status?.historicalPending;if(!Number.isSafeInteger(sequence)||!timelinePump.fallbackHistorical({ready:terrain.ready(sequence)}))return false;timelinePump.advance();return timelinePump.status().historicalFallback===null;};if(timelinePump?.status().historicalHold==='fallback'&&!fallback())return false;if(!preparedTerrain)horizon?.update();if(farCoverage)farShadowSuspended=advanceWebGpuFarShadow(farShadow,farCoverage,farShadowSuspended);const now=performance.now();if(historicalClock?.status().active)onSelectableChange();roster?.tick(now);workers?.tick(now);if(!preparedTerrain)crops?.tick();guardianAttack?.tick();settlements?.tick(now);sky?.update(camera,state);if(agricultureVfx?.prepare(camera)===false){if(!fallback()||agricultureVfx?.prepare(camera)===false)return false;}if(remoteCameraEnvelope)remoteEnvelope=remoteCameraEnvelope.begin();
+   farCoverage?.prepareTransitions();
    grassOwner?.updateFernLod();
    const hidden=departingRoots?.filter(root=>root.visible)??[];
    for(const mesh of distantDecorations()??[])if(mesh.visible)hidden.push(mesh);
