@@ -1198,6 +1198,15 @@ conservan su estado hasta `RaidEnded`. Una hoja parcialmente abierta o un
 trabajador que sigue huyendo quedan fuera de este caso.
 [Control de la primera incursión del estuario](../../tests/native-mangrove-sheltered-raid.test.js).
 
+Desde «Continuar» en NVIDIA, la partida abre a t370 con 25 regiones y
+`worker-5` en Home. Los cinco primeros envíos de marcha, golpes y retirada
+presentan el mismo cuerpo 1 a edad cero. `attack-11` y `attack-15` reducen
+la vida de `structure-2` de 600 a 580 y 560. Tras `RaidEnded` el cuadro 204
+confirma la ausencia del animal, con la Empalizada cerrada a 120 HP y el
+trabajador en el refugio. El menú recibe el drenaje de Draw. Quedan por
+probar la pérdida de Draw durante esta incursión y su cadencia.
+[Recibo NVIDIA de la primera incursión](performance/native-estuary-sheltered-night-20261203.json).
+
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
 inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,
 la huida Home18 y el regreso pasan por el mismo vano sin reloj de hoja.
