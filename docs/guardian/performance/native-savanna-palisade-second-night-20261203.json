@@ -103,6 +103,61 @@
     "cold": {
       "path": ".cache/home-gate-removal/savanna-night-cold-candidate.tap",
       "sha256": "0d63da07ae06ae10819b64f85dc5c28121e3cf005e6d8e1e2dc998eaa2626772"
+    },
+    "midStrike": {
+      "save": {
+        "at": 1096.6755832072004,
+        "id": "animal-36",
+        "attackId": "attack-75",
+        "remaining": 3.008333332091752,
+        "gate": 0
+      },
+      "reacquired": {
+        "at": 1096.6755832072004,
+        "attackId": 75,
+        "world": 1096.6755832072004,
+        "remaining": 3.008333332091752
+      },
+      "resumedEvents": [
+        {
+          "type": "AnimalLogicalHit",
+          "at": 1099.6955832071976,
+          "target": "structure-2"
+        },
+        {
+          "type": "AnimalLogicalHit",
+          "at": 1101.6255832071959,
+          "target": "structure-2"
+        },
+        {
+          "type": "AnimalLogicalHit",
+          "at": 1103.5255832071941,
+          "target": "structure-2"
+        },
+        {
+          "type": "RaidEnded",
+          "at": 1110.6455832071877,
+          "target": null
+        }
+      ],
+      "earlyAdvanceDeltas": [
+        0.1999999999998181,
+        0.1999999999998181,
+        0.1999999999998181,
+        0.1999999999998181
+      ],
+      "capture": {
+        "path": ".cache/home-gate-removal/savanna-night-strike-capture.log",
+        "sha256": "0217f96cd3ea98ad7d49bbfea38ca5df0ca9cd78d57679c9e2e3d10ea756ca0c"
+      },
+      "coldReady": {
+        "path": ".cache/home-gate-removal/savanna-night-strike-cold-ready.log",
+        "sha256": "2479fbff6266ee90a6719c181b06b49c80af8c2cd2b705010e46c43460be82e7"
+      },
+      "coldEarlyAdvance": {
+        "path": ".cache/home-gate-removal/savanna-night-strike-cold.log",
+        "sha256": "63355dde9bf881595a7f449392ddf49895a92b7c9f205875395d4b41701c44aa"
+      }
     }
   },
   "firstAttempt": {

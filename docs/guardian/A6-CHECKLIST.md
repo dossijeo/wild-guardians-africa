@@ -1204,6 +1204,13 @@ menú. Se conservó el recibo de ambas pasadas.
 [Control de la segunda noche](../../tests/native-farm-raid-flight-savanna.test.js) ·
 [Recibo NVIDIA](performance/native-savanna-palisade-second-night-20261203.json).
 
+Un control adicional en CPU guardó `attack-75` en curso. Al completar
+READY con el reloj en el corte, la recarga readquirió el mismo ataque con
+3,008333332 s pendientes. Los tres impactos y la retirada coincidieron
+exactamente con la ejecución desde el nacimiento. Un control que adelantó
+el reloj antes de READY desplazó esos hitos 0,20 s. Queda el contraste
+físico desde el guardado del golpe en curso.
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida
