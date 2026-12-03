@@ -40,7 +40,7 @@
         "animalBody": 2,
         "firstAnimalElapsed": 0,
         "firstAnimalElapsedForPicking": 0,
-        "scope": "Reload immediately before RaidSpawned. Saving or recovering the two moving bodies mid-flight is unqualified."
+        "scope": "Reload immediately before RaidSpawned."
       },
       "physicalPreSpawnReload": {
         "adapter": "nvidia",
@@ -81,6 +81,29 @@
           "notices": [],
           "errors": []
         }
+      },
+      "physicalSharedApproachReload": {
+        "adapter": "nvidia",
+        "worldVersion": 1,
+        "savedAtElapsed": 2132.892475814554,
+        "spawnSequence": 59,
+        "gate": {"id": "structure-3", "opening": 1, "reservedByHome": false},
+        "firstJointSubmit": {
+          "frameSequence": 63,
+          "elapsed": 2132.892475814554,
+          "home": {"actorId": 11, "bodyId": 1, "ticket": 1, "relativeTime": 0},
+          "approach": {"actorId": 12, "bodyId": 2, "ticket": 3, "relativeTime": 0}
+        },
+        "animalPose": {"x": 112.99554743900322, "z": 36.002364928406536, "phase": 0.1000000000003638},
+        "resumedAttackIds": ["attack-62", "attack-65", "attack-68", "attack-71"],
+        "duplicatedBirths": 0,
+        "retreatSubmit": 164,
+        "absenceSubmit": 202,
+        "raidEndedAt": 2195.4924758147818,
+        "drains": [{"disposed": true}],
+        "notices": [],
+        "errors": [],
+        "scope": "Cold Continue with both actors saved during their separated approach. Deterministic Draw also validated both picker ages. Live device loss and mixed strikes are outside this run."
       }
     },
     "previousBranch": {

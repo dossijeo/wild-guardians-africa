@@ -1271,9 +1271,13 @@ en los envíos 33 y 38, ambos a edad cero. El arranque ahora solicita
 el autoguardado confirmado, que espera una publicación guardable
 si la huida ya empezó. El león registró cuatro golpes únicos sobre el
 centro, que quedó a 185 HP, y se retiró. La Empalizada conservó sus
-120 HP. El envío 236 confirmó la ausencia y Draw drenó. El león entró
-en Draw después de Home19 en esa pasada. Quedan el envío físico con
-ambos cuerpos activos, el guardado durante ese tramo y la cadencia.
+120 HP. El envío 236 confirmó la ausencia y Draw drenó. En esa pasada,
+el león entró en Draw después de Home19. Otro control guardó los dos
+cuerpos activos con la Empalizada abierta, sin reserva del vano.
+«Continuar» en NVIDIA presentó las dos poses del guardado a edad cero
+en el envío 63, antes de reanudar el reloj. Registró cuatro golpes,
+ningún nacimiento repetido, retirada y drenaje. Quedan la sustitución
+de Draw durante el tramo simultáneo y la cadencia.
 [Recibo de la campaña del estuario](performance/native-estuary-introductory-raid-series-20261203.json).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno

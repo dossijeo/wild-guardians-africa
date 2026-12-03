@@ -71,6 +71,8 @@ export function nativeRaidFlightCheckpointLayout(state){
   return nativeCenterCollapseImpact(state,animal,center)||completedCenterRuin(state,animal,center)?{gates:[]}:null;
  }
  if((state.biome==='sabana'||movingHome)&&state.structures.length===1)return {gates:[]};
+ // The estuary handoff starts beyond the open Palisade's swept volume.
+ if(movingHome&&state.biome==='manglares'&&['entering','walking'].includes(animal.status))return {gates:[state.structures[1]]};
  return nativeDesertRefugeLayout(state);
 }
 
@@ -144,6 +146,7 @@ export function nativeRaidFlightCheckpointActors(state,marker){
  const daytime=!movingHome;
  const exit=value.retreat?savedMovingHomeFlightRetreat(state,animal,worker):null;
  if(!layout||!sameCheckpointGateOpenings(layout.gates,value)||
+    state.biome==='manglares'&&value.gate?.reservedByHome!==false||
     state.elapsed!==value.at||state.raid?.daytime!==daytime||state.raid.animals.length!==1||
     state.workers.length!==1||!movingHome&&animal?.species!=='warthog'||
     value.version===4&&(!movingHome||state.biome!=='desierto'||subject?.purpose!=='center'||!spawn||

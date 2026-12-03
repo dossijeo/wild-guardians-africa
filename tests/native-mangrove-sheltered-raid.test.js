@@ -7,6 +7,7 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {recoverRouteAfterRuin} from './helpers/native-center-ruin-recovery.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {prepareSavedWorkerCheckpoint} from '../src/simulation/repair-saved-village.js';
+import {settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
 import {deserialize,serialize,validateSnapshot} from '../src/persistence/snapshots.js';
 import {nativeRaidFlightCheckpointActors} from '../src/simulation/native-raid-flight-checkpoint.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
@@ -41,16 +42,17 @@ test('the estuary lion preserves the civil Home body when it spawns after the Pa
    }
   }});
  const events=[];
- const advance=async()=>{
+ const advance=async(fixture=f,log=events)=>{
   let done=false;
-  const pending=Promise.resolve().then(()=>f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:true}));
+  const pending=Promise.resolve().then(()=>fixture.command({kind:'advance',seconds:.05,steps:1,nightFastForward:true}));
   pending.finally(()=>{done=true;}).catch(()=>{});
-  await untilProduction(f,()=>done,{publish:false});
+  await untilProduction(fixture,()=>done,{publish:false});
   const result=await pending;
   assert.equal(result.rejection,undefined);
-  events.push(...result.events);
+  log.push(...result.events);
   return result;
  };
+ let savedFlight;
  try{
   await untilProduction(f,()=>oldHome,{publish:false});
   for(let i=0;i<8&&!events.some(event=>event.type==='RaidSpawned');i++)await advance();
@@ -99,9 +101,15 @@ test('the estuary lion preserves the civil Home body when it spawns after the Pa
     assert.equal(captureNativeRoutePickFrame(f.host.inspect()).getAnimalCropAge(animal.nativeAnimalCrop),0);
     shared=frame;
    }
+   if(!savedFlight&&animal?.relativeTime>.05&&frame.bindings.some(row=>row.nativeHome)){
+    const receipt=await f.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+    const checkpoint=prepareWorkerCheckpoint(receipt,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+    assert.equal(checkpoint.saved,true);
+    savedFlight=serialize(checkpoint.state);
+   }
    await advance();
   }
-  assert(shared);
+  assert(shared&&savedFlight);
   const final=f.snapshot(),hits=events.filter(event=>event.type==='AnimalLogicalHit');
   assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
   assert.equal(events.filter(event=>event.type==='AnimalRetreating').length,1);
@@ -115,6 +123,40 @@ test('the estuary lion preserves the civil Home body when it spawns after the Pa
   assert(f.records.some(record=>record.kind==='home-arrival'&&record.committed));
   assert.deepEqual(f.faults,[]);
  }finally{release();await f.close();}
+ const disk=deserialize(savedFlight),{marker}=nativeRaidFlightCheckpointActors(disk,disk.workerNativeAuthorityCheckpoint.raidFlight);
+ assert.deepEqual(marker.gate,{id:disk.structures[1].id,opening:1,reservedByHome:false});
+ const forged={...marker,gate:{id:marker.gate.id,opening:marker.gate.opening}};
+ assert.throws(()=>nativeRaidFlightCheckpointActors(disk,forged),/saved cohort/);
+ assert.deepEqual(settledMixedFlightStartup(disk),marker);
+ const restored=prepareSavedWorkerCheckpoint(savedFlight,catalog,{normalizeForStart:true}).initial;
+ const replacement=await nativeProductionAuthority(deserialize(restored.snapshot),{...restored,nativeWorkerLifecycle:true,drawFarmGate:true});
+ try{
+  const both=()=>{
+   const frame=replacement.host.inspect().nativeRouteFrame,home=frame?.bindings.find(row=>row.nativeHome),
+    approach=frame?.bindings.find(row=>row.nativeAnimalCrop);
+   return home&&approach&&{frame,home,approach};
+  };
+  await untilProduction(replacement,both);
+  const {frame,home,approach}=both(),picking=captureNativeRoutePickFrame(replacement.host.inspect());
+  assert.equal(frame.clockElapsed,marker.at);
+  assert.equal(picking.getHomeElapsed(home.nativeHome),0);
+  assert.equal(picking.getAnimalCropAge(approach.nativeAnimalCrop),0);
+  assert.equal(home.nativeHome.sourceRequest.raidSpawnSequence,marker.spawnSequence);
+  assert.deepEqual([approach.nativeAnimalCrop.x,approach.nativeAnimalCrop.z,approach.nativeAnimalCrop.phase],
+   [marker.animalPose.x,marker.animalPose.z,marker.animalPose.phase]);
+  assert.notEqual(home.nativeHome.bodyId,approach.nativeAnimalCrop.bodyId);
+  const remaining=[];
+  for(let i=0;i<1000&&!remaining.some(event=>event.type==='RaidEnded');i++){
+   const result=await advance(replacement,remaining);
+   for(const key of result.residency?.missing??[])await replacement.command({kind:'addChunk',key});
+  }
+  assert.equal(remaining.filter(event=>event.type==='RaidSpawned').length,0);
+  assert.equal(remaining.filter(event=>event.type==='AnimalLogicalHit').length,4);
+  assert.equal(remaining.filter(event=>event.type==='RaidEnded').length,1);
+  assert.equal(replacement.snapshot().structures[0].hp,185);
+  assert.equal(replacement.snapshot().workers[0].status,'home');
+  assert.deepEqual(replacement.faults,[]);
+ }finally{await replacement.close();}
 });
 
 test('the first estuary night retains a paid closed Palisade through a sheltered center raid',async()=>{

@@ -1,5 +1,5 @@
 import {isActiveGateMechanism,isFixedGate} from '../world/gate-passages.js';
-import {nativeCropRouteSubject,nativeShelteredCenterActor,savedRaidStrike} from '../simulation/raids.js';
+import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeShelteredCenterActor,savedRaidStrike} from '../simulation/raids.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 
 // Wire the existing resource endpoint once, after native control is attached.
@@ -28,12 +28,15 @@ export async function attachWebGpuNativeResources({client,runtime,isCurrent,init
  }
 }
 
-// An acquired Desert approach with settled gates owes both saved origins.
+// An acquired approach with settled gates owes both saved origins.
 // Pending flights, strikes and moving gates have their own startup contracts.
 export function settledMixedFlightStartup(state){
  const cut=state.workerNativeAuthorityCheckpoint?.raidFlight;
- if(state.biome!=='desierto'||state.raid?.daytime!==false||cut?.version!==1||!cut.homePath?.length||
+ if(state.raid?.daytime!==false||cut?.version!==1||!cut.homePath?.length||
     cut.homePending||cut.homeOpening||cut.strike||cut.retreat||cut.farmStop)return null;
+ if(state.biome==='manglares')return nativeMovingHomeCenterRaid(state)&&cut.gate?.id===state.structures[1].id&&
+  cut.gate.opening===1&&cut.gate.reservedByHome===false?cut:null;
+ if(state.biome!=='desierto')return null;
  if(cut.gate?.opening===1)return cut;
  const gates=state.structures??[];
  return cut.gate===undefined&&cut.gates===undefined&&gates.some(wall=>wall.status==='intact'&&isFixedGate(wall))&&
