@@ -1207,6 +1207,13 @@ trabajador en el refugio. El menú recibe el drenaje de Draw. Quedan por
 probar la pérdida de Draw durante esta incursión y su cadencia.
 [Recibo NVIDIA de la primera incursión](performance/native-estuary-sheltered-night-20261203.json).
 
+El control determinista de la misma noche destruye Draw durante la primera
+marcha adquirida. El sustituto recupera el ticket, cuerpo, pose y fase del
+facóquero. La autoridad rechaza el fence antes del primer envío del sustituto
+y verifica la edad que usa el picking antes de reanudar. Tras el relevo
+continúan los dos golpes y la retirada, con el trabajador y la Empalizada en
+el mismo estado.
+
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
 inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,
 la huida Home18 y el regreso pasan por el mismo vano sin reloj de hoja.

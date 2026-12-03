@@ -17,6 +17,7 @@ import {sameNativeHomeArrivalAttestation} from '../src/world/native-home-arrival
 import {CENTER_COLLAPSE_SECONDS} from '../src/simulation/rules.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {nativeShelteredNightCenterTarget} from '../src/simulation/raids.js';
+import {fixture as drawFixture,flush,pair} from './helpers/remote-webgpu-fixture.js';
 
 test('the first estuary night retains a paid closed Palisade through a sheltered center raid',async()=>{
  const opening=await createSpatialCampaignOpening({seed:712,biome:'manglares',culture:'suajili',mangroveNetwork:true,mangroveSettlementVersion:2});
@@ -52,7 +53,7 @@ test('the first estuary night retains a paid closed Palisade through a sheltered
   const hire=await submit({kind:'hire',id:'estuary-first-night-hire',selection:{youngMale:1}});
   assert(hire.events.some(event=>event.type==='HiringConfirmed'));
   const events=[];
-  let gateAtSpawn,workerAtSpawn,drawnOrigin,finished;
+  let gateAtSpawn,workerAtSpawn,drawnOrigin,finished,recovered;
   for(let step=0;step<2200&&!finished;step++){
    const before=f.snapshot();
    const result=await advance(before.time<1||before.raid?.animals.length ? .05 : 1);
@@ -92,10 +93,48 @@ test('the first estuary night retains a paid closed Palisade through a sheltered
     const current=f.snapshot();
     assert.deepEqual(current.structures.find(row=>row.gate),gateAtSpawn);
     assert.deepEqual(current.workers[0],workerAtSpawn);
+    const ref=firstRoute.cropBinding?.reference;
+    if(ref&&!recovered&&current.elapsed>ref.worldBoundary.effectiveTime+.1){
+     const [animal]=current.raid.animals;
+     f.gpu.device.destroy();f.retireResourceEndpoint();
+     const hold=await f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+     const retired=await f.authority.flushNativeResourcePreparation({allowRetired:true});
+     assert(retired.terminal&&retired.callbacksSettled);
+     const route=await f.authority.terminalWorkerRoute();
+     assert.deepEqual(route,{kind:26,actorId:ref.actorId});
+     const [authorityPort,drawPort]=pair();
+     const draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
+      {intentControl:{port:drawPort,session:'production-control',recoveryHold:30},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
+     let attached=false;
+     try{
+      const {recoveredWorkerRoute:{execution}}=await f.authority.attachHeldWorkerRoute(authorityPort,'production-control',30,hold,route);
+      assert.equal(execution.executedThrough,current.elapsed);
+      assert.deepEqual(execution.binding.reference,ref);
+      assert.deepEqual(execution.binding.preparedReference,firstRoute.cropBinding.preparedReference);
+      assert.equal(execution.binding.assignmentSequence,firstRoute.cropBinding.assignmentSequence);
+      assert.deepEqual(execution.binding.gateIds,[]);
+      assert.deepEqual([execution.x,execution.z,execution.yaw,execution.phase],[animal.x,animal.z,animal.heading,animal.motionPhase]);
+      const epoch=ref.worldBoundary.effectiveTime;
+      draw.client.registerClockBinding(draw.buffer,{byteOffset:0,semantic:'relative',epoch,nativeAnimalCrop:ref,
+       resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)});
+      await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+      const frame=draw.frame(0,{nativeWorldBoundary:ref.worldBoundary,
+       clock:{...f.clock,elapsed:current.elapsed,safeUntil:current.elapsed,paused:true,segments:[]}});
+      await flush();await draw.host.idle();draw.host.present();await frame;
+      const witness=await f.authority.checkHeldDraw(30,hold,route);
+      const age=floorFloat32(current.elapsed-epoch);
+      assert(age>0);
+      assert.equal(witness.relativeTime,age);
+      assert.equal(captureNativeRoutePickFrame(draw.host.inspect()).getAnimalCropAge(ref),age);
+      await f.attachRecoveredResources(draw,{cropGroups:[{ref,group:draw.group}]});attached=true;
+      assert(f.authority.resumeNativeIntentProduction(hold));
+      recovered=witness;
+     }finally{if(!attached){draw.client.dispose();await draw.host.dispose();}}
+    }
     if(result.events.some(event=>event.type==='RaidEnded'))finished=current;
    }
   }
-  assert(finished&&drawnOrigin);
+  assert(finished&&drawnOrigin&&recovered);
   assert.equal(finished.raid,null);
   const strikes=events.filter(event=>event.type==='AnimalLogicalHit');
   assert.deepEqual(strikes.map(event=>event.targetId),[center.id,center.id]);
