@@ -12,7 +12,8 @@ async function load(){
 self.onmessage=async({data:{id,request}})=>{
   try{
     const derive=await (ready??=load());
-    const result=derive(request);
-    self.postMessage({id,result},[result.buffer]);
+    let waterBed=null;
+    const mask=derive(request,bed=>{waterBed=bed;});
+    self.postMessage({id,result:{mask,waterBed}},waterBed?[mask.buffer,waterBed.bytes.buffer]:[mask.buffer]);
   }catch(error){self.postMessage({id,error:String(error.message??error)});}
 };

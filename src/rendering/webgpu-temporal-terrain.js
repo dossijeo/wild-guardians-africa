@@ -33,7 +33,7 @@ export async function prepareWebGpuTemporalTerrain(messages,{signal,scene,reside
    let terrainToken=residency.prepareRetainedRevision?.(payload,revision,epoch??null,options);
    if(!terrainToken){
     if(riverGroundPreparer&&payload.riverGround){
-     options.riverMask=await riverGroundPreparer.prepare(payload,signal);
+     options.riverMask=await riverGroundPreparer.prepare(payload,signal,bed=>{options.waterBed=bed;});
      check();
     }
     let mudGeometry=null;

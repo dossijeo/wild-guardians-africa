@@ -2,10 +2,12 @@ import {createSpatialTerrainView} from '../world/wild-engine/spatial-terrain-vie
 import {validateRiverGroundRecipe} from '../world/river-ground-recipe.js';
 import {createRiverYardSites,riverYardIslands} from './river-yard-islands.js';
 import {riverBankMask} from './river-bank-mask.js';
+import {BufferAttribute,BufferGeometry} from 'three';
+import {prepareNaturalWaterBed} from './natural-water-edges.js';
 
 export function createRiverGroundDerivation(core){
   let seed,field,signature,sites;
-  return ({cx,cz,groundMask,riverGround})=>{
+  return ({cx,cz,groundMask,riverGround,water},onWaterBed)=>{
     validateRiverGroundRecipe(riverGround);
     if(!(groundMask instanceof Uint8Array)||groundMask.length!==35*35*4)throw TypeError('Invalid native river mask');
     if(seed!==riverGround.seed){
@@ -24,6 +26,14 @@ export function createRiverGroundDerivation(core){
       signature=key;
     }
     const bounds={minX:cx*48-24,minZ:cz*48-24};
+    if(onWaterBed&&water?.length){
+      const geometry=new BufferGeometry();
+      try{
+        geometry.setAttribute('position',new BufferAttribute(water,3));
+        const world={state:{biome:'gran-rio'},nav:{field}};
+        onWaterBed(prepareNaturalWaterBed(world,geometry,cx,cz,{yielding:false}).next().value);
+      }finally{geometry.dispose();}
+    }
     return riverBankMask(riverYardIslands(groundMask,bounds,field,sites),field,bounds);
   };
 }

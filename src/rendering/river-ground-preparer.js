@@ -1,17 +1,20 @@
 import {createGrassGenerationQueue} from './grass-generation-queue.js';
+import {validateWaterBed} from '../world/terrain-resource-payload.js';
 
 export function createRiverGroundPreparer(){
   const queue=createGrassGenerationQueue(new Worker(new URL('./river-ground-worker.js',import.meta.url),{type:'module'}));
   let serial=0;
-  async function prepare({cx,cz,groundMask,riverGround},signal){
+  async function prepare({cx,cz,groundMask,riverGround,water,waterBed},signal,onWaterBed){
     signal?.throwIfAborted();
     const id=++serial,cancel=()=>queue.cancel(id);
     signal?.addEventListener('abort',cancel,{once:true});
     try{
-      const data=await queue.submit(id,{cx,cz,groundMask,riverGround});
+      const triangles=waterBed?null:water;
+      const data=await queue.submit(id,{cx,cz,groundMask,riverGround,water:triangles});
       signal?.throwIfAborted();
-      if(!(data instanceof Uint8Array)||data.length!==35*35*4)throw Error('River ground preparation incomplete');
-      return data;
+      if(!(data?.mask instanceof Uint8Array)||data.mask.length!==35*35*4)throw Error('River ground preparation incomplete');
+      if(triangles?.length){validateWaterBed(data.waterBed);onWaterBed?.(data.waterBed);}
+      return data.mask;
     }finally{signal?.removeEventListener('abort',cancel);}
   }
   return {prepare,dispose:queue.dispose};
