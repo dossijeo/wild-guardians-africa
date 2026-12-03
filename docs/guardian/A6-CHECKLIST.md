@@ -1179,6 +1179,15 @@ y acredita el cruce, el relevo a Idle y un solo reembolso al retirar la
 Empalizada. Siguen abiertas las cohortes con incursión.
 [Control del paso en el estuario](../../tests/native-gate-addition-authority.test.js).
 
+En NVIDIA, «Continuar» mantuvo la receta 2 y presentó Farm23 a los 10,50 s
+con el cuerpo 1, edad cero y la hoja al 18,28 %. El mismo cuerpo cruzó el
+vano abierto en el cuadro 81. Se destruyó Draw después de GO del cierre y
+antes de someter el paquete 310. El sustituto presentó el cuerpo y el
+motor del ticket 7 en su primer cuadro a los 49,75 s. El cuadro 4 confirmó
+la hoja cerrada. La prueba esperó la activación del sustituto antes de
+salir al menú y recibió su confirmación de drenaje.
+[Recibo NVIDIA del estuario](performance/native-estuary-palisade-20261203.json).
+
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
 inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,
 la huida Home18 y el regreso pasan por el mismo vano sin reloj de hoja.

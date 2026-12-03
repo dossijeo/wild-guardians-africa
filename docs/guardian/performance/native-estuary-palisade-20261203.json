@@ -1,0 +1,189 @@
+{
+  "profile": {
+    "biome": "manglares",
+    "seed": "712",
+    "mangroveNetwork": true,
+    "mangroveSettlementVersion": 2,
+    "backend": "webgpu-worker with remote Draw and native worker lifecycle",
+    "adapter": "NVIDIA"
+  },
+  "support": [
+    {
+      "x": 83,
+      "z": 0,
+      "rootHeight": 3.319999933242798,
+      "min": 3.319999933242798,
+      "max": 3.319999933242798,
+      "check": {
+        "status": "blocked",
+        "actors": []
+      },
+      "witness": {
+        "gateId": 3,
+        "kind": "polygon",
+        "objectId": 4,
+        "gx": 0,
+        "gz": 0,
+        "from": 0,
+        "to": 0,
+        "reason": "overlap"
+      },
+      "polygon": {
+        "kind": "village",
+        "entityId": "village-1",
+        "buildingKey": "suajili-05",
+        "polygonId": 4
+      }
+    },
+    {
+      "x": 86,
+      "z": 2,
+      "rootHeight": 3.319999933242798,
+      "min": 3.319999933242798,
+      "max": 3.319999933242798,
+      "check": {
+        "status": "ready",
+        "actors": []
+      },
+      "witness": null,
+      "polygon": null
+    }
+  ],
+  "rejection": {
+    "baseline": {
+      "path": ".cache/regional-gate-support/estuary-refusal-base.tap",
+      "sha256": "c5ab8588c94f9784e0f6ce099b7bcd31c80aba7e10388638de479d36ffb5768e"
+    },
+    "candidate": {
+      "path": ".cache/regional-gate-support/estuary-refusal-after.tap",
+      "sha256": "3df9c2b5afcf8a50f9516f915f1b75fa70444ade489a95576860ece3a88dea58"
+    },
+    "statePreserved": [
+      "structures",
+      "ledger",
+      "nextId",
+      "prepared packets"
+    ]
+  },
+  "cpu": {
+    "passes": 37,
+    "suite": {
+      "path": ".cache/regional-gate-support/estuary-impact.tap",
+      "sha256": "50ec9a85707cf487385d50a32a0197d77b7dd5233b33e6b40d4fc0b73580503c"
+    }
+  },
+  "destruction": {
+    "baseline": {
+      "path": ".cache/regional-gate-support/destroy-raf-base.tap",
+      "sha256": "eb9f3430873bd72742e1b8f7bdf5739cdafde2f643a0b4c2263f85ffedc8f7bd"
+    },
+    "candidate": {
+      "path": ".cache/regional-gate-support/destroy-raf-impact.tap",
+      "sha256": "b0eeeb8431d0581ee4af5656df1738ec48cdb164ebb840e8e90ebe0e9bdd13b9"
+    },
+    "earlierExitDuringActivation": {
+      "path": ".cache/regional-gate-support/estuary-exit-before-recovery-activation.json",
+      "sha256": "18bf459c96cdfeed524e7bae2820a621067c47ffd568fbce449c4e89d2ed862f"
+    },
+    "earlierSubmissionAfterDestroy": {
+      "path": ".cache/regional-gate-support/estuary-destroy-race.json",
+      "sha256": "34b3eeca526af99f1d99ad9476d405ccebb167b4d0b643e0d9d65b29324ad643"
+    }
+  },
+  "artifacts": {
+    "physical": {
+      "path": ".cache/regional-gate-support/estuary-civil-gate-nvidia.json",
+      "sha256": "b3b99419b1be4de6f4af1d742e826c8704e108f7ce7393c772107ff109f45bbe"
+    },
+    "save": {
+      "path": ".cache/regional-gate-support/estuary-farm.save.json",
+      "sha256": "1934847881e56ba4a2f0a0f7036f5dddc4b6bfe8e0a62fc125ac5b15ce8f4604"
+    },
+    "browser": {
+      "path": ".cache/regional-gate-support/estuary-browser.mjs",
+      "sha256": "7d30ce92d4976943ccb39cd682c2b4c3c1db4bfa178a9df34fc0b4fcbb9182b5"
+    },
+    "forcedLossObservation": {
+      "path": ".cache/regional-gate-close/civil-browser-hooks.mjs",
+      "sha256": "e0e850795b78a431a996d088ef3015329deb42fca7416b1b46590d6e7efd0b30"
+    },
+    "standalone": {
+      "path": "src/world/wild-engine/spatial-savanna.wasm",
+      "sha256": "1875bf107bceb687c15669c33feb9ab8818ee54f0b997d02cf552cef332a7315"
+    },
+    "pthread": {
+      "path": "public/wild-engine/spatial-threaded.wasm",
+      "sha256": "605798c099c2dd545edb1d67aecd88055a448162d55f562ef06b71fd26e51db9"
+    }
+  },
+  "source": [
+    {
+      "path": "src/simulation/simulation-authority.js",
+      "sha256": "2255740231c61ee42528f7ab9606383846512539dfe2aab1718e5f2cd28fec7c"
+    },
+    {
+      "path": "src/rendering/remote-webgpu-host.js",
+      "sha256": "ce213cdbac54d596778e46df154665f31409b5b873931033efb2dcc885cb21e1"
+    },
+    {
+      "path": "tests/native-gate-addition-authority.test.js",
+      "sha256": "eb0f3405d4e20f871d5b3df9a3527920e809b601539f64192eeccfda6521efee"
+    }
+  ],
+  "physical": {
+    "body": 1,
+    "gateId": 5,
+    "first": {
+      "frame": 66,
+      "at": 10.499999999999856,
+      "age": 0,
+      "opening": 0.18280322880240618
+    },
+    "crossing": {
+      "frame": 81,
+      "at": 15.349999999999753,
+      "x": 86.23763667137516,
+      "z": 2,
+      "opening": 1
+    },
+    "retired": {
+      "frame": 310,
+      "ticket": 7,
+      "at": 49.75000000000148
+    },
+    "recovered": {
+      "frame": 1,
+      "ticket": 7,
+      "at": 49.75000000000148,
+      "idleAge": 0.04999999701976776,
+      "gates": [
+        {
+          "nativeGate": {
+            "gateId": 5,
+            "worldBoundary": {
+              "version": 1,
+              "authorityEpoch": "80b2c8a4-50ac-4f40-b2bc-0dc5c5999f9d/1",
+              "nativeSession": 1,
+              "ticket": 7,
+              "effectiveTime": 49.75000000000148
+            }
+          },
+          "gateElapsed": 49.75000000000148
+        }
+      ]
+    },
+    "closed": {
+      "frame": 4,
+      "at": 50.650000000001555,
+      "opening": 0,
+      "worker": "worker-7"
+    },
+    "reactivated": {
+      "publication": 1279,
+      "time": 50.75000000000156
+    },
+    "drain": {
+      "disposed": true
+    }
+  }
+}
