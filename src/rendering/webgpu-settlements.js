@@ -5,7 +5,7 @@ import {copyNativeCenterPlacement,sameNativeCenterEntity,sameNativeCenterPlaceme
 import {copyNativeVillageFoundation,matchesNativeVillageEntity,sameNativeVillageFoundation} from '../world/native-village-foundation.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {wallToonLinear,worldArtOutput} from './webgpu-world-art.js';
+import {worldToonLinear,worldArtOutput} from './webgpu-world-art.js';
 import {createWebGpuStructureColorMaterial,setWebGpuStructureColorTexture,setWebGpuStructureColorBlend} from './webgpu-structure-color.js';
 import {assetUrl} from './asset-url.js';
 import {NativeWall} from './walls.js';
@@ -153,7 +153,7 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
  async function wallsBank(materialId){const [,,pack]=await catalog(),reader=wallBufferReader(pack,bytes),result={};let material,colorManifest,colorBytes;
   if(renderer?.backend?.isWebGPUBackend){if(!['zarzas','empalizada','adobe','piedra','reforzado'].includes(materialId))throw Error('Unknown wall material '+materialId);[colorManifest,colorBytes]=await Promise.all([json(`/content/structure-preview/walls-${materialId}.json`),bytes(`/content/structure-preview/walls-${materialId}.rgb8`)]);ensure();if(colorManifest.version!==1||colorManifest.material!==materialId||colorManifest.texture!==pack.texture||colorBytes.byteLength!==colorManifest.bytes)throw Error('Wall preview metadata mismatch');const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',colorBytes))).map(v=>v.toString(16).padStart(2,'0')).join('');if(digest!==colorManifest.sha256)throw Error('Wall preview checksum mismatch');
    const placeholder=own(new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1,THREE.RGBAFormat));placeholder.colorSpace=THREE.SRGBColorSpace;placeholder.flipY=false;placeholder.needsUpdate=true;material=own(createWebGpuStructureColorMaterial(placeholder,3));
-   if(villageEnvironment)wallBase??=wallToonLinear(state.biome,villageEnvironment,villageShadow);
+   if(villageEnvironment)wallBase??=worldToonLinear(state.biome,villageEnvironment,villageShadow);
    if(blessingVisibleAt)configureWebGpuWallBlessing(material,{vine:await wallVine(),clock:blessingClock,base:wallBase??output});
    else if(wallBase)material.outputNode=vec4(sRGBTransferOETF(wallBase.rgb),wallBase.a);
    const transition={material,start:null,ready:false};transitions.push(transition);

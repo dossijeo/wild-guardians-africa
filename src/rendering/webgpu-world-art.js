@@ -1,4 +1,4 @@
-import {abs,attribute,cameraPosition,clamp,diffuseColor,dot,faceDirection,float,fwidth,max,min,mix,normalWorld,normalWorldGeometry,normalize,positionGeometry,positionWorld,pow,reference,reflect,roughness,smoothstep,sRGBTransferOETF,varying,vec3,vec4} from 'three/tsl';
+import {abs,attribute,cameraPosition,clamp,diffuseColor,dot,emissive,faceDirection,float,Fn,fwidth,materialColor,materialMetalness,materialRoughness,max,min,mix,normalWorld,normalWorldGeometry,normalize,positionGeometry,positionWorld,pow,reference,reflect,roughness,smoothstep,sRGBTransferOETF,varying,vec3,vec4,vertexColor} from 'three/tsl';
 import {desertToonColor as africanToonColor} from './webgpu-desert-toon.js';
 import {sampleGroundSky} from './webgpu-sky-atmosphere.js';
 import {ART_PROFILES} from './biome-material-source.js';
@@ -9,13 +9,41 @@ import {globalNightLight} from './global-visual-lighting.js';
 const luma=vec3(.2126,.7152,.0722);
 
 // Linear output leaves room for emissive blessing and selection before presentation.
-export function wallToonLinear(biome,environment,shadowNode){
- const albedo=diffuseColor.rgb,normal=normalize(normalWorld),view=normalize(cameraPosition.sub(positionWorld));
- const reflection=sampleGroundSky(environment,reflect(view.negate(),normal),roughness,environment.night);
+export function worldToonLinear(biome,environment,shadowNode,{character=false,matteWorker=false}={}){
+ const albedo=character?authoredCharacterAlbedo:diffuseColor.rgb;
+ const surfaceRoughness=character?materialRoughness:roughness;
+ const normal=normalize(normalWorld),view=normalize(cameraPosition.sub(positionWorld));
+ const reflection=sampleGroundSky(environment,reflect(view.negate(),normal),surfaceRoughness,environment.night);
  const leaf=smoothstep(.018,.13,albedo.g.sub(albedo.r.mul(.87))).mul(smoothstep(.06,.20,albedo.g));
- const grade=africanToonColor({albedo,normal,view,sun:environment.light,roughness,visibility:shadowNode?.r??float(1),
+ const grade=africanToonColor({albedo,normal,view,sun:environment.light,roughness:surfaceRoughness,metalness:character?materialMetalness:null,matteWorker,visibility:shadowNode?.r??float(1),
   night:environment.night,nightLight:globalNightLight(true,biome),world:positionWorld,reflection,leaf});
  return vec4(pow(grade.max(0),2.2),diffuseColor.a);
+}
+
+// Three's standard shading removes the metallic fraction from diffuseColor.
+// The original character shader grades the full base colour, including the authored vertex colours.
+export const authoredCharacterAlbedo=Fn(({material,geometry})=>{
+ const base=vec4(material.colorNode??materialColor);
+ return material.vertexColors&&geometry.hasAttribute('color')?base.rgb.mul(vertexColor().rgb):base.rgb;
+})();
+
+export function presentWorldToon(linear){
+ return vec4(sRGBTransferOETF(linear.rgb.add(emissive).max(0)),linear.a);
+}
+
+export function createWorldToonDecorator(biome,environment,shadowNode){
+ const graphs=new Map();
+ return (material,kind)=>{
+  if(!environment||!material.isMeshStandardMaterial||material.transparent)return;
+  const character=kind==='worker',matteWorker=character&&material.userData.matteWorkerBody===true;
+  const key=matteWorker?'matte-worker':kind;
+  let graph=graphs.get(key);
+  if(!graph){
+   graph=presentWorldToon(worldToonLinear(biome,environment,shadowNode,{character,matteWorker}));
+   graphs.set(key,graph);
+  }
+  material.outputNode=graph;
+ };
 }
 
 function propSurface(shape){

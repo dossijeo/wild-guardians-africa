@@ -12,6 +12,22 @@ En la recarga diurna de Desierto, el shader WebGL de las zarzas aplica `africanT
 
 Con la cámara y el guardado alineados a t=100, se marcaron las murallas en ambos motores conservando la profundidad. En 7.687 píxeles interiores comunes, el error medio RGB bajó de 52,40 a 6,50 sobre 255. La luminancia media lineal subió de 0,00570 a 0,06187 frente a 0,07098 en WebGL. El cuadro 201 de WebGPU tenía las 116 piezas y el atlas final cargado. Quedan por contrastar la diferencia residual, otras familias de muro, la noche y la bendición activa. [Mediciones](walls/measurements.json) · [Máscara WebGL](walls/webgl-mask.webp) · [Máscara WebGPU](walls/webgpu-mask.webp)
 
+## Trabajador de cosecha, cultivo e hiena
+
+En Desierto, el trabajador y el mijo maduro quedaron en el mismo encuadre. En WebGL, los materiales opacos pasan por `africanToon4`. La ruta WebGPU aplicaba el sombreado estándar. Además, Three r180 descuenta la fracción metálica del albedo difuso antes de evaluar la salida del material. En el cuerpo del trabajador joven, la fuente WebGL declara metalicidad 1 y la gradación ilustrada utiliza el albedo completo. El material WebGPU ahora toma ese albedo del mismo mapa progresivo y de los colores de vértice, recupera los niveles de luz y el contorno del perfil y conserva el tratamiento mate de los materiales que lo declaran. El cultivo añade la emisión de la bendición antes de la transferencia de pantalla. La hiena ya tenía su propio sombreado de pelaje. Se corrigieron la salida para el canvas directo y el muestreo del cielo compartido.
+
+| Partida y sujeto | Píxeles interiores comunes | Error RGB antes → después (0–255) | Luminancia WebGL | Luminancia WebGPU antes → después |
+| --- | ---: | ---: | ---: | ---: |
+| Desierto, trabajador joven en cosecha | 3.198 | 57,36 → 30,66 | 0,08812 | 0,00886 → 0,05832 |
+| Desierto, mijo | 4.002 | 51,79 → 8,93 | 0,07832 | 0,00656 → 0,06826 |
+| Sabana de noche, hiena en ataque | 15.162 | 24,59 → 15,13 | 0,03057 | 0,00671 → 0,03009 |
+
+Los trípticos muestran, de izquierda a derecha, WebGL, WebGPU anterior y WebGPU con la corrección. La máscara conserva únicamente los píxeles de ambas siluetas cuyos cuatro vecinos también son interiores. Se comparó a la misma cámara y hora en cada par. Las diferencias de pose y de oclusión dentro de las máscaras contribuyen al error. El trabajador sigue algo más oscuro y su cabeza queda a distinta altura en pantalla. El mijo conserva diferencias en la base y en las hojas. En la hiena se recupera el brillo medio nocturno y persisten diferencias en la melena. [Trabajador](subjects/worker.webp) · [Mijo](subjects/crop.webp) · [Hiena](subjects/hyena.webp)
+
+Ambas partidas se abrieron con **Continuar**. El guardado de cosecha acredita un trabajador en Harvest15 y contiene dos plantas de la misma especie en las etapas 25 y 29 del lote. La planta de la etapa 29 se había fijado madura en la prueba de cosecha. El guardado de Sabana contiene el ataque 75 en curso. Para la captura WebGPU de la hiena, el arnés dejó suspendida la activación del reloj tras la adquisición normal del ataque. Los envíos anterior y posterior acreditan el mismo cuerpo 1, ticket 2, clip 1 y tiempo 1096,67558. Esta comparación califica el material en esa pose. El facóquero de Gran Cañón quedó fuera del par por rechazo del lote de simulación al introducir la pausa de captura, tanto en la referencia WebGPU anterior como en el candidato. Un arranque del control de mijo agotó el plazo de preparación del recurso; el mismo recorrido se completó al repetirlo. La causa de ese plazo sigue abierta.
+
+El coste temporal de los materiales sigue sin aislar. El nuevo sombreado de cultivos y trabajadores toma dos muestras del cielo de la escena. El de la hiena ya muestreaba los dos panoramas. Los pares están a calidad media. Quedan por medir otros trabajadores y animales, las especies de cultivo en crecimiento, las transiciones, la noche civil y el movimiento con sombras. Las mediciones se pueden recalcular desde los recortes y máscaras sin navegador con `node tools/experiments/compare_visual_subjects.mjs`. [Condiciones, guardados y recibos de Draw](subjects/measurements.json)
+
 ## Hito pendiente tras murallas, trabajadores, animales y cultivos
 
 | Componente | Referencia que se cotejará en partida | Comprobación pendiente |
