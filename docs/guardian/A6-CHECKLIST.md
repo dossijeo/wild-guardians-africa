@@ -1172,7 +1172,15 @@ seco y el barrido del motor antes de adquirir cada ruta. En CPU, el nuevo
 control de Continuar verifica cobro, los tres cruces y el primer dibujo
 con edad cero y la apertura guardada. La prueba pthread distingue la
 empalizada plana del apoyo desigual y el modelo Reforzado.
-[Control de compra y recarga](../../tests/native-farm-raid-flight-savanna.test.js).
+Las 72 regresiones de portones y huida aprobaron. En NVIDIA, la revisión
+`fd7bede58` con WASM canónico completó Continuar, el reemplazo por pérdida
+del dispositivo, los tres cruces, los dos golpes y el drenaje por menú.
+El primer intento había terminado con un error genérico del Worker antes
+de cargar la partida. Se conservó ese recibo y la repetición usó las
+fuentes exactas de la revisión. Sigue pendiente ampliar el apoyo y las
+cohortes con motor más allá del caso descrito.
+[Control de compra y recarga](../../tests/native-farm-raid-flight-savanna.test.js) ·
+[Recibo NVIDIA de la integración](performance/native-savanna-palisade-product-20261203.json).
 
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
