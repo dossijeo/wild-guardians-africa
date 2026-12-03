@@ -535,6 +535,8 @@ En NVIDIA Turing, Draw perdió el dispositivo a 12,18 s tras el paquete 67. La a
 
 Pasaron 276 pruebas dirigidas de encuentro, locomoción, roster y transporte. El build web de producción terminó en 53,13 s en el checkout local. La prueba física cubre el corte posterior al primer golpe, con un solo trabajador y sin portón en el perfil DEV. El corte durante un Retreat ya presentado se verificó con WASM y el Host determinista. Siguen abiertas la activación ordinaria, la recuperación durante otras fases y la aceptación de cadencia.
 
+El perfil ordinario ya tiene dos controles con los WASM canónicos, durante el primer Fall y durante Retreat. Tras retirar ambos canales, la autoridad ofrece al nuevo Draw el corredor adquirido del facóquero y la fase de Fall. La comprobación anterior al primer envío rechaza la recuperación. Tras el envío verifica la edad original y permite reanudar. El caso del primer Fall llega al segundo golpe y a Retreat con un solo WorkerHit y una sola incapacitación. Las pruebas reproducen el encuentro sin portón y usan una cola GPU determinista. La comprobación física citada arriba corresponde al perfil DEV.
+
 ### Sustitución de Draw durante Fall y GetUp después de RaidEnded
 
 Cuando ya salió el animal, la autoridad acredita el cuerpo inmóvil, el segundo golpe, RaidEnded y la fase de Fall o GetUp en el corte. El sustituto reproduce el journal y prepara las mallas del trabajador en esa fase. Durante el dibujo, el preparador registra el buffer y los dos desplazamientos que Three usa para la fase y su peso de reloj. Draw comprueba que un pase de color consume esos valores en la generación retenida. El fence exige ese envío para permitir la reanudación.

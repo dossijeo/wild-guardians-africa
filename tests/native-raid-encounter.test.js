@@ -663,8 +663,9 @@ for(const delayed of [false,true])test(`terminal encounter resumes through a new
  }
 });
 
-for(const phase of ['approach','retreat'])test(`terminal Draw loss preserves the acquired ${phase} during Fall`, {timeout:30000}, async()=>{
- const world=await setup(true,{captureHistoricalEvents:true}),ports=new MessageChannel();
+for(const phase of ['approach','retreat'])for(const ordinary of [false,true])test(
+ `terminal Draw loss preserves the acquired ${phase} during Fall${ordinary?' in ordinary Desert':''}`, {timeout:30000}, async()=>{
+ const world=await setup(!ordinary,{ordinary,captureHistoricalEvents:true}),ports=new MessageChannel();
  let draw;
  try{
   let snapshot=world.snapshot();

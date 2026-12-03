@@ -3188,7 +3188,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         return {version:2,[pendingRecovery?'pendingRuin':'ruin']:true,members};
       }
       if(pendingRecovery)return null;
-      if(!workersAtRefuge&&qualifyAnimalCrop){
+      if(!workersAtRefuge&&nativeEncounter){
         const approach=animal.status!=='retreating',fall=planner.nativeEncounterFallRecovery(approach?'center':'retreat');
         if(fall)return {version:2,encounter:approach?'approach':'retreat',members:[{kind:26,actorId:fall.execution.actorId}]};
       }
