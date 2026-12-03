@@ -1264,11 +1264,16 @@ huida solo cuando la hoja está abierta, inmóvil y la trabajadora ya salió
 del volumen de barrido. WASM comprueba la separación de ambos corredores
 y Draw presenta los dos relojes. Pasan el control continuo y la recarga
 desde 0,178 s antes del nacimiento, con cuatro golpes, retirada y llegada
-de la trabajadora al refugio. En NVIDIA, «Continuar» aceptó la versión
-de mundo, presentó el Home18 civil en el envío 34 y agotó la espera
-de publicación con la pausa de carga todavía activa. El león aún
-no había nacido. Quedan la presentación física del relevo y el guardado
-con ambos cuerpos en marcha.
+de la trabajadora al refugio. El arnés que retenía el reloj agotaba
+la espera de publicación del Home18 inicial. Con el reloj normal,
+NVIDIA adoptó ese regreso y presentó la huida con el mismo cuerpo
+en los envíos 33 y 38, ambos a edad cero. El arranque ahora solicita
+el autoguardado confirmado, que espera una publicación guardable
+si la huida ya empezó. El león registró cuatro golpes únicos sobre el
+centro, que quedó a 185 HP, y se retiró. La Empalizada conservó sus
+120 HP. El envío 236 confirmó la ausencia y Draw drenó. El león entró
+en Draw después de Home19 en esa pasada. Quedan el envío físico con
+ambos cuerpos activos, el guardado durante ese tramo y la cadencia.
 [Recibo de la campaña del estuario](performance/native-estuary-introductory-raid-series-20261203.json).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno

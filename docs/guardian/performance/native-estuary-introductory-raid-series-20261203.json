@@ -50,7 +50,37 @@
         "civilHomeSubmit": {"frameSequence": 34, "ticket": 1, "bodyId": 1, "relativeTime": 0},
         "pause": "loading-reveal",
         "firstFailure": "Native publication boundary did not arrive",
-        "scope": "Public Continue passed compatibility and the initial Home18 was submitted. Loading stopped before RaidSpawned, so this run does not qualify the lion handoff."
+        "scope": "The QA harness suppressed elapsed batches. Public Continue passed compatibility and the initial Home18 was submitted, then loading stopped before RaidSpawned."
+      },
+      "physicalNormalClock": {
+        "adapter": "nvidia",
+        "worldVersion": 1,
+        "savedAtElapsed": 2132.4999999985107,
+        "beforeAutosaveFix": {
+          "surfacePublications": [1, 2],
+          "homeProjection": ["pending-home-resources", "native-home"],
+          "civilHomeSubmit": 34,
+          "flightHomeSubmit": 39,
+          "firstNotice": "No se pudo guardar la partida: espera a que termine la caída física.",
+          "saveAvailable": false
+        },
+        "withConfirmedAutosave": {
+          "civilHomeSubmit": {"frameSequence": 33, "bodyId": 1, "relativeTime": 0},
+          "flightHomeSubmit": {"frameSequence": 38, "bodyId": 1, "relativeTime": 0, "sourceAssignment": 3},
+          "animalBodyId": 2,
+          "ageAtEachAnimalAdmission": 0,
+          "sharedHomeAndAnimalSubmit": false,
+          "attackIds": ["attack-62", "attack-65", "attack-69", "attack-73"],
+          "centerHp": [345, 305, 265, 225, 185],
+          "gate": {"id": "structure-3", "opening": 1, "hp": 120},
+          "retreatSubmit": 200,
+          "absenceSubmit": 236,
+          "raidEndedAt": 2205.242475814817,
+          "saveAvailableAtEnd": true,
+          "drains": [{"disposed": true}],
+          "notices": [],
+          "errors": []
+        }
       }
     },
     "previousBranch": {
