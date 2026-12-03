@@ -77,6 +77,10 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
  async function texture(url){const bitmap=await createImageBitmap(await (await read(url)).blob());if(closed){bitmap.close();ensure();}ownBitmap(bitmap);const result=own(new THREE.Texture(bitmap));result.flipY=false;result.colorSpace=THREE.SRGBColorSpace;result.needsUpdate=true;return result;}
  async function uploadTexture(map){pendingUploads++;try{renderer.initTexture(map);await renderer.backend.device.queue.onSubmittedWorkDone();}finally{pendingUploads--;}}
  const surface=createSettlementHeightSampler(residency),previewMeshes=new Map(),waitingTerrain=new Map(),previewOutcomes=new Map(),previewWatches=new Set(),indicatorAnchors=new Map(),indicator=enableStructureIndicator?createStructureWaitIndicator({scene,own}):null,previewMaterials=createWebGpuStructurePreviewMaterials({pipelineAdmission,resourceRegistry,signal:abort.signal}),previews=createWebGpuStructurePreviewState({onRemove:(id,reason,record)=>{if(previewWatches.has(id))previewOutcomes.set(id,{reason,targets:record?.targetIds??(record?.targetId?[record.targetId]:[])});indicator?.remove(id);indicatorAnchors.delete(id);waitingTerrain.delete(id);const item=previewMeshes.get(id);if(!item)return;previewMeshes.delete(id);item.dispose();onSelectableChange?.();}});
+ const debrisTerrain={
+  meshAt:(cx,cz)=>(residency.getVisible??residency.get).call(residency,cx,cz),
+  heightAt:(x,z,mesh)=>residency.canonicalSurface?.(x,z,mesh)??surface(x,z)
+ };
  async function prepareIndicator(signal=abort.signal){if(!indicator)return;if(pipelineAdmission)await pipelineAdmission.prepare(indicator.mesh,{signal,shadowPass:false});if(!closed)indicator.ready();}
  function exportCenterDamageCheckpoint(){
   ensure();
@@ -149,7 +153,7 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
    damage(initialDamage=null){
     if(!template){
      if(villageEnvironment)ashOutput??=worldAshOutput(villageEnvironment,villageShadow);
-     template=createWebGpuCenterDestructionTemplate({gltf,building:descriptor,renderer,softDepth,prepared,ashOutput});
+     template=createWebGpuCenterDestructionTemplate({gltf,building:descriptor,renderer,softDepth,prepared,ashOutput,environment:villageEnvironment,debrisTerrain});
      prepared=null;track(template,()=>template.dispose(),'center-template');centerTemplates.add(template);
     }
     return template.instantiate(initialDamage);

@@ -224,6 +224,20 @@ Con el suelo a la vista, ambos motores dibujaron exactamente los mismos 17.280 v
 
 Las tres filas muestran la casa dañada, la caída y la ruina final. Las columnas muestran WebGL, WebGPU anterior y WebGPU con el material integrado. [Capturas alineadas](sabana-center/suajili-ash.webp) · [Mediciones, huella de la malla y tiempos](sabana-center/suajili-ash.json) · [Partida con la ruina completa](saves/manglares-centro-en-ruinas.json.gz)
 
+### Fragmentos sobre la ceniza del centro suajili
+
+En el mismo guardado de Manglares, los fragmentos se veían dorados y sobresalían de la ceniza. WebGPU iluminaba su color de instancia con un sol fijo. Al aplicar la gradación WebGL con el sol y el entorno de la partida, el color se acercó a la referencia, pero quedaron demasiados fragmentos negros a la vista. Los dos motores situaban el poblado a la misma altura. WebGL apoyaba cada fragmento en el triángulo de terreno bajo su posición y WebGPU heredaba los 2,5 cm de elevación de la base del edificio. Esa diferencia bastaba para que se vieran partes que en WebGL quedaban enterradas.
+
+| Misma ruina desde Continuar, calidad media | WebGL | WebGPU anterior | Con material corregido | Con material y apoyo corregidos |
+| --- | ---: | ---: | ---: | ---: |
+| Píxeles donde se distinguen los fragmentos | 843 | 2.674 | 3.114 | 837 |
+| Error medio RGB8 en los 843 píxeles de referencia | 0 | 20,15 | 9,25 | 2,61 |
+| Error medio RGB8 en la unión de las cuatro máscaras (3.274 píxeles) | 0 | 13,46 | 15,82 | 0,89 |
+
+El umbral de visibilidad es un cambio medio de cinco niveles RGB8 al ocultar el pase de escombros en cada motor. El cuadro final contiene los mismos 175 fragmentos y los 2.100 valores de posición, rotación, escala y color coinciden byte a byte con WebGL. WebGPU usa la malla de terreno visible y conserva las alturas mientras se mantengan esa malla y la transformación del centro. Reutiliza el mismo dibujo instanciado. Falta medir el tiempo GPU de la gradación, comparar la trayectoria de los fragmentos que aún caen y aislar el humo en movimiento. [Comparación en el orden de la tabla](sabana-center/suajili-debris.webp) · [Mediciones y huellas de los dos búferes](sabana-center/suajili-debris.json)
+
+Pasaron 88 controles de presentación y tres de la retirada durante el derrumbe. La selección adicional de destrucción y audio pasó 13 de 15. Los dos fallos se reprodujeron también con el módulo anterior a este cambio (`5ad03a9e3`). El manifiesto de DEST conserva una huella antigua del módulo. En la primera casa, con daño 0,65 y un avance de 0,7 s, el primer penacho de humo difiere en 0,1004 unidades de posición X respecto al simulador de laboratorio. Ambos renderizadores de juego comparten el núcleo actual. La comparación del humo en movimiento debe tomar también una partida continua como referencia.
+
 ## Capturas de partida
 
 [Guardado original, WebGL / WebGPU inicial / WebGPU actual](before-after.jpg) · [Seis biomas de día](day.jpg) · [Al atardecer](twilight.jpg) · [De noche](night.jpg) · [Métricas por escena](metrics.json) · [PNG y recibos individuales](scenes/)

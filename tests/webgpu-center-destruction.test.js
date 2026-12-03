@@ -20,7 +20,9 @@ test('destruction smoke uses the shared terrain depth binding with a safe disabl
 test('retained center ruin packs the same particles and ash as the next confirmed frame',async()=>{
  const gltf=new THREE.Group(),mesh=new THREE.Mesh(new THREE.BoxGeometry(4,3,4),new MeshStandardNodeMaterial());
  gltf.add(mesh);
- const template=createWebGpuCenterDestructionTemplate({gltf:{scene:gltf},building:{seed:123},renderer:{library:{}}});
+ const terrainMesh={};
+ const debrisTerrain={meshAt:()=>terrainMesh,heightAt:(x,z)=>.1*x-.05*z};
+ const template=createWebGpuCenterDestructionTemplate({gltf:{scene:gltf},building:{seed:123},renderer:{library:{}},debrisTerrain});
  const retained=template.instantiate(),ordinary=template.instantiate(),camera=new THREE.PerspectiveCamera();
  camera.position.set(6,4,8);camera.lookAt(0,0,0);
  const active={kind:'center',status:'intact',hp:140,maxHp:600};
@@ -236,4 +238,61 @@ test('facade burn follows each confirmed clock while the solar pass only samples
   const depth=build(body,shadow);
   assert.equal(clock(depth,11.5),undefined);assert.equal(volumeSamples(depth),2);
  }finally{first.dispose();second.dispose();template.dispose();shadow.dispose();source.material.dispose();source.geometry.dispose();}
+});
+test('ruined center shades the packed debris with the village sky and both face orientations',async()=>{
+ const {WebGPURenderer}=await import('three/webgpu');
+ const {texture,uniform}=await import('three/tsl');
+ const map=new THREE.DataTexture(new Uint8Array([128,160,192,255]),1,1);
+ const environment={day:texture(map),dark:texture(map),night:uniform(0),light:uniform(new THREE.Vector3(0,1,0)),reflectionReady:uniform(1)};
+ map.minFilter=map.magFilter=THREE.LinearFilter;
+ const source=new THREE.Mesh(new THREE.BoxGeometry(4,3,4),new MeshStandardNodeMaterial());
+ const template=createWebGpuCenterDestructionTemplate({gltf:{scene:new THREE.Group().add(source)},building:{seed:123},renderer:{library:{}},environment});
+ const instance=template.instantiate(),debris=instance.group.children[2],camera=new THREE.PerspectiveCamera();
+ const gpu=new WebGPURenderer({canvas:{width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}}});
+ gpu.hasFeature=()=>true;gpu.outputColorSpace=THREE.LinearSRGBColorSpace;
+ try{
+  instance.update({status:'ruined',hp:0,maxHp:600},31);instance.prepare(camera);
+  const buffer=debris.geometry.getAttribute('aColor').data;
+  assert.equal(debris.geometry.instanceCount,175);assert.equal(buffer.stride,12);
+  const builder=gpu.backend.createNodeBuilder(debris,gpu);
+  builder.scene=new THREE.Scene();builder.camera=camera;builder.build();
+  for(const name of ['aRotation','aScale','aOffset','aColor'])assert.match(builder.vertexShader,new RegExp(name));
+  assert.match(builder.fragmentShader,/textureSampleLevel/);assert.match(builder.fragmentShader,/front_facing/);
+  const settled=buffer.array.slice(0,175*12);
+  camera.position.set(45,12,-10);environment.night.value=1;instance.prepare(camera);
+  assert.deepEqual(buffer.array.subarray(0,settled.length),settled);
+ }finally{instance.dispose();template.dispose();source.geometry.dispose();source.material.dispose();map.dispose();}
+});
+
+test('settled chips follow visible ground across chunk replacement, eviction and a moved building',()=>{
+ const source=new THREE.Mesh(new THREE.BoxGeometry(4,3,4),new MeshStandardNodeMaterial());
+ const ridge={height:5},slope={height:7};let east=slope,samples=0;
+ const terrain={meshAt:cx=>cx===0?ridge:east,heightAt(x,z,mesh){samples++;return mesh.height+.03*x-.16*z;}};
+ const make=debrisTerrain=>createWebGpuCenterDestructionTemplate({gltf:{scene:new THREE.Group().add(source.clone())},building:{seed:123},renderer:{library:{}},debrisTerrain});
+ const plain=make(null),placed=make(terrain),reference=plain.instantiate(),live=placed.instantiate(),camera=new THREE.PerspectiveCamera();
+ const buffer=owner=>owner.group.children[2].geometry.getAttribute('aOffset').data.array;
+ const point=new THREE.Vector3();
+ function compare(){
+  live.prepare(camera);
+  const a=buffer(reference),b=buffer(live),scale=live.group.scale.y;
+  for(let i=0;i<175;i++){
+   const j=i*12;
+   point.set(a[j],0,a[j+2]).applyMatrix4(live.group.matrixWorld);
+   const mesh=terrain.meshAt(Math.floor((point.x+24)/48));
+   const offset=mesh?(mesh.height+.03*point.x-.16*point.z-live.group.position.y)/scale:0;
+   assert.equal(b[j+1],Math.fround(a[j+1]+offset));
+   for(let k=0;k<12;k++)if(k!==1)assert.equal(b[j+k],a[j+k]);
+  }
+ }
+ try{
+  for(const owner of [reference,live]){
+   owner.group.position.set(24,7.025,0);owner.group.scale.setScalar(1.3);owner.group.rotation.y=.4;
+   owner.update({status:'ruined',hp:0,maxHp:600},31);
+  }
+  reference.prepare(camera);compare();assert.equal(samples,175);
+  camera.position.x=22;compare();assert.equal(samples,175);
+  east=null;compare();assert(samples>175&&samples<350);
+  east={height:9};compare();
+  live.group.position.x+=2;compare();
+ }finally{reference.dispose();live.dispose();plain.dispose();placed.dispose();source.geometry.dispose();source.material.dispose();}
 });

@@ -113,7 +113,7 @@ function createCenterAshMaterial(noise,damage,age,output){
  return material;
 }
 
-export function createWebGpuCenterDestructionTemplate({gltf,building,renderer,softDepth=null,prepared=null,ashOutput=null}={}){
+export function createWebGpuCenterDestructionTemplate({gltf,building,renderer,softDepth=null,prepared=null,ashOutput=null,environment=null,debrisTerrain=null}={}){
  if(!gltf?.scene||!building||!renderer?.library)throw TypeError('Invalid center destruction input');
  const source=centerMesh(gltf),src=source.geometry;
  const preparedData=prepared?.matches(source,building)?prepared.data:null;
@@ -144,7 +144,7 @@ export function createWebGpuCenterDestructionTemplate({gltf,building,renderer,so
   material.shadowSide=THREE.DoubleSide;material.needsUpdate=true;
   const ashDamage=uniform(0),ashAge=uniform(100);
   const ashMaterial=createCenterAshMaterial(noise,ashDamage,ashAge,ashOutput??source.material.outputNode);
-  const body=new THREE.Mesh(geometry,material),ash=new THREE.Mesh(ashGeometry,ashMaterial),group=new THREE.Group();body.frustumCulled=false;body.castShadow=true;ash.visible=false;group.add(body,ash);const effects=createWebGpuDestructionEffects({root:group,kernel,building,noise,softDepth});let last=-1;
+  const body=new THREE.Mesh(geometry,material),ash=new THREE.Mesh(ashGeometry,ashMaterial),group=new THREE.Group();body.frustumCulled=false;body.castShadow=true;ash.visible=false;group.add(body,ash);const effects=createWebGpuDestructionEffects({root:group,kernel,building,noise,softDepth,environment,debrisTerrain});let last=-1;
   // The damage mesh retains its own deformation while the source supplies the
   // provisional colors, final maps and texture fade, including on cold restore.
   let releaseReplica;

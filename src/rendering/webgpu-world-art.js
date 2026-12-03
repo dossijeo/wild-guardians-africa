@@ -8,17 +8,23 @@ import {globalNightLight} from './global-visual-lighting.js';
 
 const luma=vec3(.2126,.7152,.0722);
 
-function worldToonGrade(environment,shadowNode,albedo,surfaceRoughness,{metalness=null,matteWorker=false,nightLight,leaf=null}){
- const normal=normalize(normalWorld),view=normalize(cameraPosition.sub(positionWorld));
+function worldToonGrade(environment,shadowNode,albedo,surfaceRoughness,{metalness=null,matteWorker=false,nightLight,leaf=null,normal=normalize(normalWorld),world=positionWorld}){
+ const view=normalize(cameraPosition.sub(world));
  const reflection=sampleGroundSky(environment,reflect(view.negate(),normal),surfaceRoughness,environment.night);
  return africanToonColor({albedo,normal,view,sun:environment.light,roughness:surfaceRoughness,metalness,matteWorker,
-  visibility:shadowNode?.r??float(1),night:environment.night,nightLight,world:positionWorld,reflection,leaf});
+  visibility:shadowNode?.r??float(1),night:environment.night,nightLight,world,reflection,leaf});
 }
 
 // The raw destruction shader grades non-vegetation directly into display space.
 export function worldAshOutput(environment,shadowNode){
  const grade=worldToonGrade(environment,shadowNode,diffuseColor.rgb,float(.9),{nightLight:1.12});
  return vec4(grade,diffuseColor.a);
+}
+
+// The destruction kernel stores authored display colors in each instance.
+export function worldDebrisOutput(environment,world,normal,color){
+ const albedo=pow(max(color,0),2.2);
+ return vec4(worldToonGrade(environment,null,albedo,float(.9),{nightLight:1.12,world,normal}),1);
 }
 
 // Linear output leaves room for emissive blessing and selection before presentation.

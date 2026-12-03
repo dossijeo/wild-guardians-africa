@@ -78,7 +78,8 @@ function applyDamage(value,fx=true){
 }
 function debrisInstances(){return packDebris(debris,damage);}
 function packDebris(debris,damage){let n=0;const ashScale=smooth(.83,1.,damage);if(ashScale>.001){for(const p of ashChips){debrisUpload.set([...p.p,...p.r,...p.s.map(v=>v*ashScale),...p.c],n*12);n++}}
- if(debrisEnabled)for(const p of debris){const f=1-smooth(p.life*.58,p.life,p.age);debrisUpload.set([...p.p,...p.r,...p.size.map(v=>v*f),...p.color],n*12);n++}return {count:n,data:debrisUpload};
+ const settledCount=n;
+ if(debrisEnabled)for(const p of debris){const f=1-smooth(p.life*.58,p.life,p.age);debrisUpload.set([...p.p,...p.r,...p.size.map(v=>v*f),...p.color],n*12);n++}return {count:n,settledCount,data:debrisUpload};
 }
 function smokeInstances(eye){return packSmoke(smoke,eye);}
 function packSmoke(smoke,eye){if(!smokeEnabled||!smoke.length)return {count:0,data:smokeUpload};
