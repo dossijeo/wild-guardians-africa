@@ -2,7 +2,9 @@ import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-bo
 import {copyNativeAnimalCropAttestation,copyPendingAnimalCrop} from './native-animal-crop-resource.js';
 import {copyNativeHomeRouteAttestation} from './native-home-route.js';
 import {copyNativeHomeArrivalAttestation} from './native-home-arrival.js';
+import {CENTER_GEOMETRIES} from './center-geometries.js';
 const nat=n=>Number.isSafeInteger(n)&&n>=0;
+const footprintLengths=new Set(Object.values(CENTER_GEOMETRIES).map(({hull})=>hull.length*2));
 const precedes=(a,b)=>a.authorityEpoch===b.authorityEpoch&&a.nativeSession===b.nativeSession&&a.ticket<b.ticket&&a.effectiveTime<=b.effectiveTime;
 const copyArray=(a,n,valid)=>{
  if(!Array.isArray(a)||a.length!==n||!a.every(valid))throw Error('Invalid center removal evidence');
@@ -98,9 +100,11 @@ export function centerSource(s){
    !/^structure-[1-9]\d*$/.test(s.center)||!nat(s.polygon)||!s.polygon||
    !Number.isFinite(s.end)||s.end<=boundary.effectiveTime||s.end>boundary.effectiveTime+.020000001||
    !wave&&field!=='approach'&&s.end>=route.reference.endTime)throw Error('Invalid center removal source');
+ const footprintLength=s.footprint?.length;
+ if(!footprintLengths.has(footprintLength))throw Error('Invalid center removal evidence');
  return Object.freeze({boundary,previous,...(route?{[field]:route}:{}),...(wave?{retreatPeers:retreats}:{}),...(strikes?{strikePeers:strikes}:{}),...(requests?{pendingRetreats:requests}:{}),...(terminal?{finishedStrikes:terminal}:{}),...(home?{home}:{}),...(refuge?{refuge}:{}),...(retained?{retainedGateIds:Object.freeze([...gateIds])}:{}),initialClock:s.initialClock,intent:s.intent,
    center:s.center,polygon:s.polygon,end:s.end,revisions:copyArray(s.revisions,3,nat),
-   footprint:copyArray(s.footprint,48,x=>Number.isFinite(x)&&x===Math.fround(x))});
+   footprint:copyArray(s.footprint,footprintLength,x=>Number.isFinite(x)&&x===Math.fround(x))});
 }
 export const centerRuinAnimalOwners=source=>{
  const primary=source.retreat??source.approach??source.strike;

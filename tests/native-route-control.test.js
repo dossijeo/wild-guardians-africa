@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createNativeRouteControl} from '../src/rendering/native-route-control.js';
 import {evaluateRemoteClock} from '../src/rendering/remote-presentation-clock.js';
 import {centerRuinAnimalOwners,centerSource,sameCenter} from '../src/world/native-center-ruin-source.js';
+import {CENTER_GEOMETRIES} from '../src/world/center-geometries.js';
 
 const handle=(generation=1,authorityEpoch='authority-a')=>({authorityEpoch,
   session:1,slot:0,generation});
@@ -104,6 +105,14 @@ test('shared ruin proves the exact pending retreats separately from acquired Dra
   end:10.02,footprint:Array(48).fill(1),revisions:[1,2,3],retreat,retreatPeers:[],pendingRetreats};
  const source=centerSource(input);
  assert.equal(centerRuinAnimalOwners(source).length,1);
+ for(const {hull} of Object.values(CENTER_GEOMETRIES)){
+  const footprint=hull.flat().map(Math.fround);
+  const authored=centerSource({...input,footprint});
+  assert.deepEqual(authored.footprint,footprint);
+  assert(Object.isFrozen(authored.footprint));
+  assert.throws(()=>centerSource({...input,footprint:[...footprint,0]}),/Invalid center removal evidence/);
+  assert.throws(()=>centerSource({...input,footprint:[0.1,...footprint.slice(1)]}),/Invalid center removal evidence/);
+ }
  assert(Object.isFrozen(source.pendingRetreats)&&source.pendingRetreats.every(Object.isFrozen));
  for(const bad of [{pendingRetreats:[]},{pendingRetreats:[pending(7,3,1)]},{pendingRetreats:[pending(8,2,1)]},
   {pendingRetreats:[pending(8,3,4)]},{pendingRetreats:[pending(8,3,5)]},{pendingRetreats:[...pendingRetreats].reverse()},
