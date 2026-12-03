@@ -25,7 +25,7 @@ const clockMetadata=Symbol.for('wild-guardians.remote-clock');
 // This scalar's origin is supplied only by the acquired kind2 receipt.
 export function copyNativeBarrierClock(binding){
  const reference=copyNativeBarrierAdditionReference(binding.nativeBarrierAddition);
- if(reference.gate||reference.removal||reference.additions.length!==1||binding.semantic!=='relative'||binding.epoch!==reference.worldBoundary.effectiveTime||binding.resourceEnd!==undefined||binding.period!==undefined||Object.keys(binding).some(key=>key.startsWith('native')&&key!=='nativeBarrierAddition')||['executionEpoch','barrierOrigin'].some(key=>Object.hasOwn(binding,key)))throw TypeError('Invalid native solid Repair clock');
+ if(reference.version!==1||reference.additions.length!==1||binding.semantic!=='relative'||binding.epoch!==reference.worldBoundary.effectiveTime||binding.resourceEnd!==undefined||binding.period!==undefined||Object.keys(binding).some(key=>key.startsWith('native')&&key!=='nativeBarrierAddition')||['executionEpoch','barrierOrigin'].some(key=>Object.hasOwn(binding,key)))throw TypeError('Invalid native solid Repair clock');
  return {semantic:'relative',epoch:binding.epoch,nativeBarrierAddition:reference};
 }
 export function markRestoredWallRepairClockNode(node,reference){

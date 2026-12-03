@@ -970,6 +970,17 @@ dependencias con A6-01/02/06/07/08/09; no se cuentan otra vez como trabajo nuevo
 | **A6-04.f-R3** | **CERRADO — Todos los consumidores, relevo y fallos.** | La seguridad cubre consumidores activos/temporales, sustitución de Workers, pérdida de dispositivo y canal perdido o silencioso; un ACK viejo no permite aplicar cambios. [Relevo real WASM/WebGPU](performance/native-control-lifecycle-20261113.json) y [alcance/registro nativo](migration-checkpoint-20261113.md#cierre-del-criterio-de-seguridad-f-r3). |
 | **A6-04.f-R4** | Aplicación gráfica de la misma mutación. | Recursos y dibujo representan el cambio físico coordinado; probarlo con personajes reales y preparación bloqueada, sin depender de publicaciones periódicas de posición JS. |
 
+La compra de un vano fijo de adobe o piedra entra ahora por la preparación
+de kind2. Conserva los dos pilares sólidos y la envolvente que permite el
+paso a trabajadores y lo bloquea para animales. No necesita reloj de hoja.
+En NVIDIA, ambas compras presentaron el vano con los relojes de Task14,
+Home18 y el portón móvil anterior a la hora del guardado. WASM standalone
+y pthread comprobaron el cruce del trabajador, el veto al facóquero y el
+rechazo de un recibo ajeno. La recarga con la autoridad real conservó los
+tres IDs y el cargo. Quedan la retirada preparada del vano fijo y la
+aceptación integrada de e-R3, e-R4 y f-R4.
+[Recibo y alcance de los vanos fijos](performance/native-fixed-gate-purchase-20261203.json).
+
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,
 corredor, reloj y el segundo motor. Settlement17 abona una sola entrega incluso

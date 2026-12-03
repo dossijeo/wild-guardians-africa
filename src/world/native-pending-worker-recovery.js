@@ -1,6 +1,7 @@
 import {copyNativeInitialIdleRequestReference,copyNativeInitialIdleState} from './native-initial-idle-request-reference.js';
 import {copyNativeHomeRequestReference} from './native-home-request-reference.js';
 import {copyNativeTaskRequestReference} from './native-task-request-reference.js';
+import {isActiveGateMechanism} from './gate-passages.js';
 import {copyRestoredDeliveryRequest,restoredDeliveryPublicationMatches} from './native-task-consequence.js';
 
 const isId=value=>Number.isSafeInteger(value)&&value>0;
@@ -65,6 +66,6 @@ export function pendingWorkerRecoveryMatches(state,{at,task,delivery,idle,home,g
  return (!task||worker?.nativeRouteAdmission==='pending-resources'&&worker.status==='waiting-task'&&
    worker.taskId==='task-'+task.request.taskId&&worker.path===null&&worker.running===false&&worker.gateWaiting===false&&
    matchesPose(worker,task.pose))&&(!delivery||restoredDeliveryPublicationMatches(state,carrier,delivery))&&pendingPeer&&
-   state.structures.filter(row=>row.gate&&row.status!=='ruined').length===gates.length&&
-   gates.every(({gateId,opening})=>state.structures.some(row=>row.id==='structure-'+gateId&&row.gate&&row.status==='intact'&&row.gateOpen===opening));
+   state.structures.filter(isActiveGateMechanism).length===gates.length&&
+   gates.every(({gateId,opening})=>state.structures.some(row=>row.id==='structure-'+gateId&&isActiveGateMechanism(row)&&row.status==='intact'&&row.gateOpen===opening));
 }

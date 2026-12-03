@@ -3104,13 +3104,14 @@ EMSCRIPTEN_KEEPALIVE const double* spatial_world_resource_header_ptr(){return wo
 EMSCRIPTEN_KEEPALIVE const int32_t* spatial_world_resource_changes_ptr(){return worldResourcePublication?worldResourcePublication->changes.data():nullptr;}
 // 2â€“5 overlays; 6/7 residency; 8/9 props; 10 terrain; 11 pthread publication;
 // 12/24/25 explicitly stop a native Idle stroll/Farm arrival/Task route without changing world geometry.
-int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captureResources,const SpatialShieldCropRoute* crop=nullptr){
+int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captureResources,const SpatialShieldCropRoute* crop=nullptr,int fixedGateCount=0){
   if(captureResources&&kind<6&&kind!=2&&kind!=3&&kind!=4)return -2;
   // A solid prepared polygon needs a work-center owner. Its optional input
   // triples are the resident props suppressed by the same placement.
   const bool centerAddition=captureResources&&kind==3&&mode==0&&intCount>0;
   if(captureResources&&kind==3&&mode!=1&&!centerAddition)return -2;
-  if(captureResources&&kind==2&&(mode||intCount||floatCount<6||floatCount>256*6))return -1;
+  if(captureResources&&kind==2&&(mode||intCount||floatCount<6||floatCount>768*6||
+     fixedGateCount<0||fixedGateCount>floatCount/18||floatCount/6-2*fixedGateCount>256))return -1;
   WorldResourcePreview candidate;
   struct CaptureGuard {WorldResourcePreview* previous;
     CaptureGuard(WorldResourcePreview* target):previous(worldResourcePreviewCapture){worldResourcePreviewCapture=target;}
@@ -3129,7 +3130,11 @@ int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captur
       if(!std::isfinite(f[i])||!std::isfinite(f[i+1])||!std::isfinite(f[i+2])||!std::isfinite(f[i+3])||
          !std::isfinite(f[i+4])||!std::isfinite(f[i+5])||f[i+2]<=0||f[i+3]<=0||f[i+2]>100||f[i+3]>100||
          f[i+5]<0||f[i+5]>3||std::floor(f[i+5])!=f[i+5])return -1;
-      if(captureResources&&f[i+5]!=0)return -1;
+      // Fixed passages contribute two rigid frames and one worker-passable
+      // envelope before the ordinary solid rows of the same paid chain.
+      const int row=i/6;
+      const int expectedMask=row<3*fixedGateCount&&row%3==2?1:0;
+      if(captureResources&&f[i+5]!=expectedMask)return -1;
       const float yaw=f[i+4];const Barrier barrier={0,f[i],f[i+1],f[i+2],f[i+3],yaw,
         float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(f[i+5])};shapes.push_back(barrierMutation(barrier));
     }
@@ -3175,7 +3180,7 @@ int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captur
   }else if(kind==spatialVillageFoundationKind){
     if(!captureResources)return -1;
   }else return -1;
-  const SpatialWorldProposalInput input{kind,mode,f,ids};
+  const SpatialWorldProposalInput input{kind,mode,f,ids,std::nullopt,fixedGateCount>0};
   if(centerAddition&&intCount>1){
     auto replacement=removedProps();
     if(!appendResidentSuppressions(ids,1,replacement))return -1;
@@ -3249,6 +3254,10 @@ EMSCRIPTEN_KEEPALIVE int spatial_shield_crop_expiry_stage(double actor,double bo
   return stageWorldProposal(4,0,0,1,true,&crop);
 }
 EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_stage_resources(int kind,int mode,int floatCount,int intCount){return stageWorldProposal(kind,mode,floatCount,intCount,true);}
+EMSCRIPTEN_KEEPALIVE int spatial_world_fixed_gate_stage(int gateCount,int floatCount){
+  if(gateCount<1)return -1;
+  return stageWorldProposal(2,0,floatCount,0,true,nullptr,gateCount);
+}
 // The original world preview for kinds12/24/25 owns no terrain buffers. Refresh its
 // receipt only after native recomputation; other families keep exact snapshots.
 EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_revalidate_stop(double session,double ticket){

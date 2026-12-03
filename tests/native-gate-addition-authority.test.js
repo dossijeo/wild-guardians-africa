@@ -7,9 +7,11 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {rational} from '../src/simulation/money.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
-import {spatialStructureBarriers} from '../src/world/wild-engine/spatial-wall-bridge.js';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
+import {fixedGateProxies,spatialStructureBarriers} from '../src/world/wild-engine/spatial-wall-bridge.js';
+import {copyNativeBarrierAdditionReference} from '../src/world/native-barrier-addition.js';
 
-async function withFarm(operation){
+async function withFarm(operation,material='zarzas'){
  const source=nativeFarmArrivalRouteFixture({peer:false});
  const chunks=[...Array.from({length:9},(_,index)=>`${index%3-1},${Math.floor(index/3)-1}`),'2,-1','2,0','2,1'];
  const state=structuredClone(source.state);
@@ -20,7 +22,7 @@ async function withFarm(operation){
   await untilProduction(authority,()=>authority.records.some(record=>record.kind==='farm-arrival'&&record.committed));
   authority.advance();
   await authority.present();
-  const command={kind:'placeStructure',id:'native-ordinary-gate',structure:{kind:'wall',material:'zarzas',gate:true,yaw:0,...source.point(0,8)}};
+  const command={kind:'placeStructure',id:'native-ordinary-gate',structure:{kind:'wall',material,gate:true,yaw:0,...source.point(0,8)}};
   await operation(authority,command,chunks);
  }finally{await authority?.close();source.close();}
 }
@@ -76,7 +78,55 @@ test('one prepared gate is paid once, retains Farm and restores from its save',(
  }finally{await restored.close();}
 }));
 
-test('cancelling a gate after resource preparation keeps the previous world and balance',()=>withFarm(async(f,command)=>{
+for(const [material,cost] of [['adobe',35],['piedra',80]])test(`fixed ${material} passage adopts its authored barriers and reloads without a motor`,()=>withFarm(async(f,command,chunks)=>{
+ const before=f.snapshot(),oldFarm=f.records.find(row=>row.kind==='farm-arrival');
+ await withPreparedFrame(f,f.authority.prepareNativeStructureCommand(command));
+ const proposed=f.records.find(row=>row.kind==='barrier-addition');
+ assert(proposed?.packet,'the ordinary purchase must prepare a native draw');
+ const prepared=proposed.resources.nativeBarrierAddition;
+ assert.equal(prepared.version,5);
+ assert.deepEqual(f.snapshot().structures,before.structures);
+ assert.deepEqual(f.snapshot().ledger,before.ledger);
+ const invalid=structuredClone(prepared);invalid.additions[0].proxies[2].passMask=0;
+ assert.throws(()=>copyNativeBarrierAdditionReference(invalid),/Invalid native gate proxy/);
+ const result=await withPreparedFrame(f,f.structureCommand(command));
+ assert.equal(result.value,true,result.rejection);
+ await withPreparedFrame(f,f.authority.finishNativeStructureCommand(command));
+ await proposed.packet.presented;
+ const acquired=result.nativeWorldResources[0].nativeBarrierAdditionBinding,after=f.snapshot();
+ const gate=after.structures.find(row=>row.gate&&row.material===material);
+ assert(gate);
+ assert.equal(gate.gateOpen,undefined);
+ assert.deepEqual(acquired.preparedReference,prepared);
+ assert.deepEqual(acquired.reference.additions,[{entityId:gate.id,proxies:fixedGateProxies(gate)}]);
+ assert.deepEqual(acquired.reference.additions[0].proxies.map(row=>row.passMask),[0,0,1]);
+ assert.equal(new Set(acquired.nativeIds).size,3);
+ assert.deepEqual(after.ledger.entries[command.id],rational(-cost));
+ assert.equal(result.events.filter(row=>row.type==='PlacementCommitted').length,1);
+ assert.equal(f.command(command).value,false);
+ assert.deepEqual(f.snapshot().ledger,after.ledger);
+ const next=f.advance(.1);await f.present();
+ assert.notDeepEqual([next.workers[0].x,next.workers[0].z],[after.workers[0].x,after.workers[0].z]);
+ assert.equal(f.records.filter(row=>row.kind==='farm-arrival').length,1);
+ const receipt=await f.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+ const checkpoint=prepareWorkerCheckpoint(receipt,{slotId:after.slotId,policy:{nativeAuthority:true},savedAt:1});
+ assert(checkpoint.saved);
+ const saved=checkpoint.state,options=savedNativeAuthorityOptions(serialize(saved));
+ const restored=await nativeProductionAuthority(saved,{...options,chunkKeys:options.chunkKeys??chunks});
+ try{
+  await untilProduction(restored,()=>restored.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  const ready=restored.records.find(row=>row.kind==='farm-arrival');
+  assert.notEqual(ready.resources.worldBoundary.authorityEpoch,oldFarm.resources.worldBoundary.authorityEpoch);
+  assert.deepEqual(restored.snapshot().structures.find(row=>row.id===gate.id),gate);
+  assert.deepEqual(restored.snapshot().ledger,after.ledger);
+  const restoredWorld=restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).nativeAuthorityCheckpoint;
+  assert.deepEqual(restoredWorld.wallOwners,receipt.nativeAuthorityCheckpoint.wallOwners);
+  assert.deepEqual(restoredWorld.spatialState.barriers,receipt.nativeAuthorityCheckpoint.spatialState.barriers);
+  assert.deepEqual([...f.faults,...restored.faults],[]);
+ }finally{await restored.close();}
+},material));
+
+for(const material of ['zarzas','adobe'])test(`cancelling a ${material} gate after resource preparation keeps the previous world and balance`,()=>withFarm(async(f,command)=>{
  const before=f.snapshot();
  await withPreparedFrame(f,f.authority.prepareNativeStructureCommand(command));
  const candidate=f.records.find(record=>record.kind==='barrier-addition');
@@ -89,7 +139,7 @@ test('cancelling a gate after resource preparation keeps the previous world and 
  assert.equal(after.workers[0].nativeRouteAdmission,'native-farm-arrival');
  assert.notDeepEqual([after.workers[0].x,after.workers[0].z],[before.workers[0].x,before.workers[0].z]);
  assert.deepEqual(f.faults,[]);
-}));
+},material));
 
 test('cold restore honors the native proxy triplet of a purchased rotated gate',async()=>{
  const snapshot=gunzipSync(readFileSync(new URL('./fixtures/desierto712-native-gate-prehire.json.gz',import.meta.url))).toString();

@@ -1,5 +1,5 @@
 import {wallCollisionFrame} from '../wall-collision-frame.js';
-import {gateFrameFootprints,gateScale,nativeGateModelId} from '../gate-passages.js';
+import {gateFrameFootprints,gateScale,isFixedGate,nativeGateModelId} from '../gate-passages.js';
 
 // Only rigid wall modules are representable by one oriented rectangle. Native
 // gates have separate articulated frame/leaf polygons and need their own
@@ -54,6 +54,13 @@ export function spatialGateBarriers(gate){
 
 export function addSpatialGate(core,gate){
   return core.addBarriersBatch(spatialGateBarriers(gate));
+}
+
+export function fixedGateProxies(gate){
+  if(!isFixedGate(gate))return null;
+  return spatialGateBarriers(gate).map(({x,z,halfX,halfZ,yaw,passMask})=>({
+    x:Math.fround(x),z:Math.fround(z),halfX:Math.fround(halfX),halfZ:Math.fround(halfZ),yaw:Math.fround(yaw),passMask
+  }));
 }
 
 // Purchases project the frame directly from the native mesh. A world/local

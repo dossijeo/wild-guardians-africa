@@ -1,6 +1,6 @@
-import {nativeGateCollisionProxies,spatialStructureBarriers,removeSpatialStructure} from './spatial-wall-bridge.js';
+import {fixedGateProxies,nativeGateCollisionProxies,spatialStructureBarriers,removeSpatialStructure} from './spatial-wall-bridge.js';
 import {gateScale,nativeGateModelId} from '../gate-passages.js';
-import {copyNativeBarrierAdditionAttestation,nativeBarrierAdditionGates,nativeBarrierAdditionOwners} from '../native-barrier-addition.js';
+import {copyNativeBarrierAdditionAttestation,nativeBarrierAdditionGates,nativeBarrierAdditionOwners,nativeBarrierAdditionParts} from '../native-barrier-addition.js';
 import {sameNativeWorldBoundary} from '../native-world-boundary.js';
 
 function boundsForNativeBarriers(barriers){
@@ -104,8 +104,8 @@ export function createSpatialWallMirror(core){
     if(binding&&(binding.reference.removal||!sameNativeWorldBoundary(worldBoundary,binding.reference.worldBoundary)||!Array.isArray(ids)||ids.length!==binding.nativeIds.length||ids.some((id,index)=>id!==binding.nativeIds[index])))throw Error('Native wall adoption receipt differs from its acquired boundary');
     if(!Array.isArray(structures)||!structures.length||structures.length>256||
        owners&&owners.length!==structures.length||structures.some((w,index)=>!w||w.kind!=='wall'||w.status==='ruined'||typeof w.id!=='string'||!w.id||installed.has(w.id)||
-         Boolean(w.gate)!==(index<gates.length)||owners&&owners[index].entityId!==w.id)||
-       new Set(structures.map(w=>w.id)).size!==structures.length||!Array.isArray(ids)||ids.length!==structures.length+2*gates.length||
+         Boolean(w.gate)!==Boolean(owners?.[index].proxies)||owners&&owners[index].entityId!==w.id)||
+       new Set(structures.map(w=>w.id)).size!==structures.length||!Array.isArray(ids)||ids.length!==(owners?nativeBarrierAdditionParts(owners).length:structures.length)||
        ids.some(id=>!Number.isSafeInteger(id)||id<=0)||new Set(ids).size!==ids.length)throw TypeError('Invalid native wall additions');
     const resources=core.captureNativeWorldResources(worldBoundary);
     if(resources.kind!==2||resources.chunks.length||resources.removed.length)throw Error('Native wall adoption requires its empty terrain commit');
@@ -130,7 +130,10 @@ export function createSpatialWallMirror(core){
       // Gate geometry is prepared by WASM. Reprojecting the legacy JS
       // footprint here can differ by one float32 ULP after world/local transforms.
       // Adopt the exact prepared triplet; solid walls retain their original check.
-      const wall=structures[i],gate=gates[i],parts=gate?gate.proxies:spatialStructureBarriers(wall),size=gate?3:1;
+      const wall=structures[i],gate=gates[i],fixed=!gate&&owners?.[i].proxies;
+      const parts=gate?gate.proxies:fixed?fixedGateProxies(wall):spatialStructureBarriers(wall);
+      if(!parts||fixed&&!parts.every((part,index)=>sameNativeWallShape(part,fixed[index])))throw Error('Fixed gate differs from its authored passage');
+      const size=parts.length;
       const partIds=ids.slice(offset,offset+size);offset+=size;
       if(parts.length!==partIds.length||parts.some((part,index)=>{
         const actual=physical.get(partIds[index]);

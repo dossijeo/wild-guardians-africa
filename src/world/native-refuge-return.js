@@ -1,4 +1,4 @@
-import {nativeGateModelId,validGateOpening} from './gate-passages.js';
+import {isActiveGateMechanism,nativeGateModelId,validGateOpening} from './gate-passages.js';
 import {GATE_MOVE_SECONDS} from '../simulation/gates.js';
 
 const poseFields=['x','z','yaw','runPhase','walkPhase','carryPhase','runRemaining'];
@@ -23,7 +23,7 @@ export function refugeWorkerPose(worker){
 export function nativeDesertRefugeLayout(state){
   if(state.biome!=='desierto'||state.spells.length||!state.structures.some(structure=>structure.kind==='center')||
      state.structures.some(structure=>structure.kind!=='center'&&structure.kind!=='wall'))return null;
-  const gates=state.structures.filter(structure=>structure.gate&&structure.status!=='ruined');
+  const gates=state.structures.filter(isActiveGateMechanism);
   if(gates.length>1024||gates.some(gate=>gate.status!=='intact'||gate.hp!==gate.maxHp||
      !nativeGateModelId(gate.material)||!validGateOpening(gate.gateOpen)))return null;
   return {gates};

@@ -294,12 +294,13 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
   if(closed||!pipelineAdmission||!signal||signal.aborted||!Array.isArray(entities)||!entities.length||entities.length>256)throw Error('Native wall placement resources unavailable');
   if(gate&&(entities.length!==1||entities[0]?.id!==gate.entityId))throw Error('Native gate resource owner changed');
   const gates=new Map((gate?[gate]:template?nativeBarrierAdditionGates(template):[]).map(pose=>[pose.entityId,pose]));
-  if(!gates.size&&entities.length===1&&entries.has('s:'+entities[0].id))return prepareNativeWallRepair(entities[0],{signal,template});
+  const fixedGates=new Set(template?.version===5?template.additions.filter(owner=>owner.proxies).map(owner=>owner.entityId):[]);
+  if(!gates.size&&!fixedGates.size&&entities.length===1&&entries.has('s:'+entities[0].id))return prepareNativeWallRepair(entities[0],{signal,template});
   const ids=new Set(),parts=[];
   const owned=(id,entity)=>entries.has(id)||preparedWalls.has(id)||state.structures.some(item=>item.id===entity.id);
   const placements=entities.map(entity=>{
    const gate=gates.get(entity?.id);
-   if(!entity||entity.kind!=='wall'||entity.status!=='intact'||Boolean(entity.gate)!==Boolean(gate)||entity.wallPresentation||entity.blessing||typeof entity.id!=='string'||!entity.id||typeof entity.material!=='string'||![entity.x,entity.z,entity.yaw??0,entity.baseScaleX??1,entity.hp,entity.maxHp].every(Number.isFinite)||entity.hp<=0||entity.hp!==entity.maxHp)throw TypeError('Invalid prepared native wall');
+   if(!entity||entity.kind!=='wall'||entity.status!=='intact'||Boolean(entity.gate)!==Boolean(gate||fixedGates.has(entity.id))||entity.wallPresentation||entity.blessing||typeof entity.id!=='string'||!entity.id||typeof entity.material!=='string'||![entity.x,entity.z,entity.yaw??0,entity.baseScaleX??1,entity.hp,entity.maxHp].every(Number.isFinite)||entity.hp<=0||entity.hp!==entity.maxHp)throw TypeError('Invalid prepared native wall');
    const id='s:'+entity.id,key=entity.material,height=surface(entity.x,entity.z);
    if(ids.has(id)||owned(id,entity))throw Error('Native wall placement already owned');
    if(height===null)throw Error('Native wall placement requires resident terrain');

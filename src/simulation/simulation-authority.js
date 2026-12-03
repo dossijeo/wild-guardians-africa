@@ -20,7 +20,7 @@ import {sameNativeHomeRouteAttestation} from '../world/native-home-route.js';
 import {nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js';
 import {validateNightGateClosing} from './native-authority-checkpoint.js';
 import {nativeWorldBoundaryCovers,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
-import {spatialStructureBarriers} from '../world/wild-engine/spatial-wall-bridge.js';
+import {fixedGateProxies,spatialStructureBarriers} from '../world/wild-engine/spatial-wall-bridge.js';
 import {spatialShieldFootprint} from '../world/wild-engine/spatial-shield-mirror.js';
 import {sortSpatialPolygonOwners} from '../world/wild-engine/spatial-polygon-owners.js';
 import {copyNativeVillageFoundation} from '../world/native-village-foundation.js';
@@ -29,7 +29,7 @@ import {sameNativeFarmArrivalRouteAttestation} from '../world/native-farm-arriva
 import {copyRecoveredWallRepair,recoveredWallRepairDeclaration,recoveredWallRepairProjectionMatches,recoveredWallRepairSampleMatches,restoredWallRepairReference} from '../world/restored-wall-repair-reference.js';
 import {BALANCE} from './balance.js';
 import {centerFootprint} from '../world/centers.js';
-import {gateScale,nativeGateModelId,validGateOpening} from '../world/gate-passages.js';
+import {gateScale,isActiveGateMechanism,isFixedGate,nativeGateModelId,validGateOpening} from '../world/gate-passages.js';
 import {createHistoricalEventBoundaryCapture} from './historical-event-boundaries.js';
 import {floorFloat32 as recoveryFloorFloat32} from '../float32-time.js';
 import {copyPendingWorkerRecovery,pendingWorkerRecoveryMatches,samePendingWorkerRecovery} from '../world/native-pending-worker-recovery.js';
@@ -177,7 +177,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   const mixedFlight=ordinaryRaidFlight||qualifyFarmFlee&&qualifyAnimalCrop;
   const nativeMarkers=new Set(['native-idle','pending-idle-resources','native-idle-stroll','pending-stroll-resources','native-home','pending-home-resources','native-task','pending-resources','native-action','pending-action-resources','pending-farm-arrival-resources','native-farm-arrival','native-farm-arrival-held','native-delivery','pending-delivery-resources']);
   const nativeRestoration=game.workers.some(worker=>nativeMarkers.has(worker.nativeRouteAdmission));
-  const nativeGateOwners=game.structures.filter(s=>s.gate&&s.status!=='ruined');
+  const nativeGateOwners=game.structures.filter(isActiveGateMechanism);
   const savedWorkerLifecycle=savedCheckpoint?.workerLifecycle;
   if(savedWorkerLifecycle!==undefined&&(savedWorkerLifecycle!==1||![3,4].includes(savedCheckpoint.version)||
     !nativeWorkerLifecycle||nativeBootstrap?.version!==savedCheckpoint.version||restoringPhysics))
@@ -291,7 +291,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   if((savedWorkerLifecycle===1||savedCropWave)&&game.workers.some(worker=>worker.status==='home'&&!planner.nativeWorkerHomeInactive(worker.id)))
    throw Error('Saved native worker is not inactive at home');
   function projectNativeGateLeaves(){
-   const active=game.structures.filter(structure=>structure.gate&&structure.status!=='ruined');
+   const active=game.structures.filter(isActiveGateMechanism);
    if(active.length!==nativeGateOwners.length||active.some(gate=>!nativeGateOwners.includes(gate)))throw Error('Native gate projection has another structure owner');
    for(const gate of nativeGateOwners){
     const pose=planner.nativeGateMechanismPose(gate.id);
@@ -1356,21 +1356,25 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function nativeStructureQuote(quoted){
     const plan=quoted.plan,entity=plan?.entity;
     if(entity){
-      if(!entity.gate||entity.kind!=='wall'||entity.status!=='intact'||!nativeGateModelId(entity.material)||plan.suppression.some(key=>!game.suppressed.includes(key))||coincidentRuins(game,[entity]).length)return null;
-      return {quoted,gates:[nativeGatePlacement(entity)],solids:[],additions:[],signature:JSON.stringify({entity,cost:plan.cost,suppression:plan.suppression})};
+      if(!entity.gate||entity.kind!=='wall'||entity.status!=='intact'||!isFixedGate(entity)&&!nativeGateModelId(entity.material)||plan.suppression.some(key=>!game.suppressed.includes(key))||coincidentRuins(game,[entity]).length)return null;
+      const signature=JSON.stringify({entity,cost:plan.cost,suppression:plan.suppression});
+      if(isFixedGate(entity))return {quoted,gates:[],solids:[entity],additions:[{entityId:entity.id,proxies:fixedGateProxies(entity)}],signature};
+      return {quoted,gates:[nativeGatePlacement(entity)],solids:[],additions:[],signature};
     }
     // Game has already selected which new pieces become gates. Replacing a
     // previously installed wall would also need to retire its old proxy.
     if(!plan||!plan.pieces.length||plan.pieces.length>256||plan.pieces.some(p=>p.kind!=='wall'||p.status!=='intact')||plan.repairableRuins.length||plan.suppressed.some(key=>!game.suppressed.includes(key)))return null;
-    const gatePieces=plan.pieces.filter(piece=>piece.gate),solids=plan.pieces.filter(piece=>!piece.gate),gates=gatePieces.map(nativeGatePlacement);
-    if(plan.gates!==gates.length||plan.updates.length!==gates.length||plan.updates.some(update=>!gatePieces.some(piece=>piece.id===update.id))||gates.some(gate=>!gate.modelId))return null;
-    const additions=solids.map(piece=>{
+    const gatePieces=plan.pieces.filter(piece=>piece.gate),arches=gatePieces.filter(isFixedGate),rigid=plan.pieces.filter(piece=>!piece.gate);
+    const gates=gatePieces.filter(piece=>!isFixedGate(piece)).map(nativeGatePlacement);
+    if(plan.gates!==gatePieces.length||plan.updates.length!==gatePieces.length||plan.updates.some(update=>!gatePieces.some(piece=>piece.id===update.id))||gates.some(gate=>!gate.modelId)||gates.length&&arches.length)return null;
+    const additions=rigid.map(piece=>{
       const parts=spatialStructureBarriers(piece);
       if(parts.length!==1||(parts[0].passMask??0)!==0)throw Error('Native solid wall quote changed shape class');
       const {x,z,halfX,halfZ,yaw}=parts[0];
       return {entityId:piece.id,x:Math.fround(x),z:Math.fround(z),halfX:Math.fround(halfX),halfZ:Math.fround(halfZ),yaw:Math.fround(yaw),passMask:0};
     });
-    return {quoted,gates,solids,additions,signature:JSON.stringify({pieces:plan.pieces,cost:plan.cost,updates:plan.updates,suppressed:plan.suppressed,repairableRuins:plan.repairableRuins})};
+    additions.unshift(...arches.map(piece=>({entityId:piece.id,proxies:fixedGateProxies(piece)})));
+    return {quoted,gates,solids:[...arches,...rigid],additions,signature:JSON.stringify({pieces:plan.pieces,cost:plan.cost,updates:plan.updates,suppressed:plan.suppressed,repairableRuins:plan.repairableRuins})};
   }
   const nativeCommandOwnerCurrent=owner=>!closed&&nativeStructurePreparation===owner&&!owner.controller.signal.aborted&&
     owner.control===nativeIntentControl&&owner.resources===nativeResourcePreparation&&!!owner.control&&!owner.control.status().closed&&owner.resources?.status().phase==='running';
@@ -1791,7 +1795,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return true;
     };
     const additions=first.additions.length?{additions:first.additions}:{},gateCount=first.gates.length;
-    const input=first.quoted.plan.entity?{gate:first.gates[0]}:gateCount?{gates:first.gates,...additions}:additions;
+    const input=gateCount?first.quoted.plan.entity?{gate:first.gates[0]}:{gates:first.gates,...additions}:additions;
     const preparedOwners=(quote,reference)=>{
       const gates=reference.gates??(reference.gate?[reference.gate]:[]);
       if(gates.length!==gateCount||gates.some((gate,index)=>Object.entries(first.gates[index]).some(([key,value])=>gate[key]!==value)))throw Error('Native gate preparation changed the placement quote');

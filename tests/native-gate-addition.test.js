@@ -1,9 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 import {createSpatialWorld} from '../src/world/wild-engine/spatial-world.js';
+import {createThreadedSpatialWorld} from '../src/world/wild-engine/spatial-thread-runtime.js';
 import {createNativeRouteExecutionFixture} from './helpers/native-route-execution.js';
+import {gatePortalPoints} from '../src/world/gate-passages.js';
+import {fixedGateProxies} from '../src/world/wild-engine/spatial-wall-bridge.js';
 const module=new WebAssembly.Module(readFileSync(process.env.QA_BARRIER_WASM??new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
-function fixture(){
- const f=createNativeRouteExecutionFixture({core:createSpatialWorld(module)}),w=f.w,center=f.point(0,0);
+function fixture(core=createSpatialWorld(module)){
+ const f=createNativeRouteExecutionFixture({core}),w=f.w,center=f.point(0,0);
  f.session.core.setSettlement(center.x,center.z,24,24);
  f.worker(1,f.point(-6,-8),f.point(6,-8));assert.equal(f.bridge.beginNativeRouteExecution().status,'started');f.bridge.commitNativeCausalClock();
  const tuple=()=>{assert.equal(w.nav_intent_barrier_proposal_ticket(),1);return Array.from(new Float64Array(w.memory.buffer,w.nav_intent_barrier_proposal_ticket_ptr(),6));};
@@ -45,4 +48,55 @@ test('a foreign barrier still blocks the gate before a proposal is published',()
 });
 test('a changed native world invalidates the entire gate candidate',()=>{
  const f=fixture();try{const original=f.stage(),far=f.point(45,45);f.session.core.applyBarrierChanges([],[{...far,halfX:1,halfZ:.3,yaw:0}]);const before=f.session.core.snapshot();assert.equal(f.w.spatial_world_gate_addition_revalidate(...original.slice(0,2)),-2);assert.equal(f.w.nav_gate_state(990010),0);assert.deepEqual(f.session.core.snapshot(),before);}finally{f.close();}
+});
+
+for(const material of ['adobe','piedra'])for(const threaded of [false,true])test(`kind2 fixed ${material} changes access without installing a motor (${threaded?'pthread':'standalone'})`,async()=>{
+ const runtime=threaded?await createThreadedSpatialWorld((await import('../public/wild-engine/spatial-threaded.mjs')).default):null;
+ let f;
+ try{
+  f=fixture(runtime?.core);const {w,session}=f;
+  const worker={worker:true},animal={worker:false,species:'warthog'};
+  const crosses=([a,b],profile)=>{
+   const steps=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z));
+   const sample=i=>({x:a.x+(b.x-a.x)*i/steps,z:a.z+(b.z-a.z)*i/steps});
+   return Array.from({length:steps},(_,i)=>i).every(i=>session.actorStepClear(sample(i),sample(i+1),profile));
+  };
+  const gate=[f.point(0,8),f.point(8,8),f.point(-8,8)].map(point=>({
+   kind:'wall',id:'structure-990010',gate:true,material,status:'intact',yaw:.73,...point
+  })).find(candidate=>{
+   const ports=gatePortalPoints(candidate);
+   return ports.length===2&&crosses(ports,worker)&&crosses(ports,animal);
+  });
+  assert(gate,'the authored passage must start over a clear segment');
+  const start=gatePortalPoints(gate),parts=fixedGateProxies(gate);
+  const values=parts.flatMap(({x,z,halfX,halfZ,yaw,passMask})=>[x,z,halfX,halfZ,yaw,passMask]);
+  const before=session.core.snapshot();
+  const write=rows=>new Float32Array(w.memory.buffer,w.spatial_world_proposal_float_ptr(rows.length),rows.length).set(rows);
+  write(values);
+  assert.equal(w.spatial_world_proposal_stage_resources(2,0,values.length,0),-1);
+  const invalid=values.slice();invalid[5]=1;write(invalid);
+  assert.equal(w.spatial_world_fixed_gate_stage(1,invalid.length),-1);
+  write(values);
+  assert.equal(w.spatial_world_fixed_gate_stage(1,values.length),1);
+  const abandoned=f.tuple();
+  assert.equal(w.spatial_world_proposal_resource_release(...abandoned.slice(0,2)),1);
+  assert.equal(w.spatial_world_proposal_commit(...abandoned.slice(0,5)),-1,'dropping graphic resources cannot make generic commit legal');
+  assert.equal(w.nav_intent_barrier_proposal_cancel(...abandoned.slice(0,2)),1);
+  write(values);
+  assert.equal(w.spatial_world_fixed_gate_stage(1,values.length),1);
+  const prepared=f.tuple();
+  assert.deepEqual(session.core.snapshot(),before);
+  f.advance();
+  assert.equal(w.spatial_world_proposal_revalidate_barriers(...prepared.slice(0,2)),1);
+  const acquired=f.tuple().slice(0,5);
+  assert.equal(w.spatial_world_proposal_commit(...acquired),-1);
+  assert.equal(w.spatial_world_proposal_barriers_commit_bound(...acquired,prepared[1]+100),-9);
+  assert.deepEqual(session.core.snapshot(),before);
+  assert.equal(w.spatial_world_proposal_barriers_commit_bound(...acquired,prepared[1]),1);
+  const ids=Array.from(new Int32Array(w.memory.buffer,w.spatial_world_proposal_result_ptr(),3));
+  assert.deepEqual(session.core.snapshot().barriers.filter(row=>ids.includes(row.id)),parts.map((part,index)=>({id:ids[index],...part})));
+  assert.equal(w.nav_gate_mechanism_pose(990010),0);
+  assert(crosses(start,worker));
+  assert(!crosses(start,animal));
+ }finally{f?.close();await runtime?.dispose();}
 });

@@ -9,12 +9,27 @@ const gateKeys=['entityId','modelId','x','z','yaw','sx','sz','mechanismId','open
 const only=(value,keys)=>value&&Object.keys(value).every(key=>keys.includes(key));
 const validGeometry=shape=>dimensions.every(key=>Number.isFinite(shape[key])&&Math.fround(shape[key])===shape[key])&&
  shape.halfX>0&&shape.halfZ>0&&shape.halfX<=100&&shape.halfZ<=100;
-export function copyNativeBarrierAdditions(value){
- if(!Array.isArray(value)||!value.length||value.length>256)throw TypeError('Invalid native solid additions');
- const ids=new Set();return Object.freeze(value.map(item=>{
-  if(!only(item,shapeKeys)||typeof item.entityId!=='string'||!item.entityId||item.entityId.length>256||ids.has(item.entityId)||item.passMask!==0||!validGeometry(item))throw TypeError('Invalid native solid addition identity or shape');
-  ids.add(item.entityId);return Object.freeze(Object.fromEntries(shapeKeys.map(key=>[key,item[key]])));
+const copyGeometry=(item,keys)=>Object.freeze(Object.fromEntries(keys.map(key=>[key,item[key]])));
+function copyGateProxies(proxies){
+ if(!Array.isArray(proxies)||proxies.length!==3)throw TypeError('Invalid native gate proxies');
+ return Object.freeze(proxies.map((shape,index)=>{
+  if(!only(shape,geometryKeys)||!validGeometry(shape)||shape.passMask!==(index===2?1:0))throw TypeError('Invalid native gate proxy');
+  return copyGeometry(shape,geometryKeys);
  }));
+}
+export function copyNativeBarrierAdditions(value,{fixedGates=false}={}){
+ if(!Array.isArray(value)||!value.length||value.length>256)throw TypeError('Invalid native solid additions');
+ const ids=new Set();let solids=false,hasFixedGate=false;
+ const additions=value.map(item=>{
+  const grouped=fixedGates&&item?.proxies!==undefined;
+  if(!only(item,grouped?['entityId','proxies']:shapeKeys)||typeof item.entityId!=='string'||!item.entityId||item.entityId.length>256||ids.has(item.entityId)||
+     grouped&&solids||!grouped&&(item.passMask!==0||!validGeometry(item)))throw TypeError('Invalid native solid addition identity or shape');
+  ids.add(item.entityId);
+  if(grouped){hasFixedGate=true;return Object.freeze({entityId:item.entityId,proxies:copyGateProxies(item.proxies)});}
+  solids=true;return copyGeometry(item,shapeKeys);
+ });
+ if(fixedGates&&!hasFixedGate)throw TypeError('Missing fixed native gate');
+ return Object.freeze(additions);
 }
 function copyPreparedGate(value){
  const matrix=items=>Array.isArray(items)&&items.length===16&&items.every(Number.isFinite);
@@ -26,14 +41,11 @@ function copyPreparedGate(value){
     !matrix(value.rootMatrix)||!matrix(value.leafMatrix)||value.rootMatrix[12]!==value.x||value.rootMatrix[14]!==value.z||
     !Array.isArray(value.proxies)||value.proxies.length!==3)
   throw TypeError('Invalid prepared native gate');
- const proxies=value.proxies.map((shape,index)=>{
-  if(!only(shape,geometryKeys)||!validGeometry(shape)||shape.passMask!==(index===2?1:0))throw TypeError('Invalid native gate proxy');
-  return Object.freeze(Object.fromEntries(geometryKeys.map(key=>[key,shape[key]])));
- });
+ const proxies=copyGateProxies(value.proxies);
  return Object.freeze({
   entityId:value.entityId,modelId:value.modelId,x:value.x,z:value.z,yaw:value.yaw,sx:value.sx,sz:value.sz,
   mechanismId:value.mechanismId,opening:value.opening,...(value.openingDirection===-1?{openingDirection:-1}:{}),...(value.openingDegrees!==undefined?{openingDegrees:value.openingDegrees}:{}),
-  rootMatrix:Object.freeze([...value.rootMatrix]),leafMatrix:Object.freeze([...value.leafMatrix]),proxies:Object.freeze(proxies)
+  rootMatrix:Object.freeze([...value.rootMatrix]),leafMatrix:Object.freeze([...value.leafMatrix]),proxies
  });
 }
 const retainedRouteKeys=['actorId','assignmentSequence','slot','generation','bodyId'];
@@ -66,13 +78,14 @@ export const nativeBarrierAdditionGates=reference=>reference.gates??(reference.g
 export const nativeBarrierAdditionOwners=reference=>reference.removal?[reference.removal]:[
  ...nativeBarrierAdditionGates(reference),...(reference.additions??[])
 ];
+export const nativeBarrierAdditionParts=owners=>owners.flatMap(owner=>owner.proxies??[owner]);
 export function copyNativeBarrierAdditionReference(value){
  const variant=value?.version===3?'removal':value?.version===2?'gate':'additions';
  const batch=value?.version===4,fields=batch?['gates','additions']:[variant];
- if(!only(value,['kind','version','worldBoundary','sourceControlSequence',...fields])||value.kind!=='native-barrier-addition-reference'||![1,2,3,4].includes(value.version)||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<0)throw TypeError('Invalid native solid addition reference');
+ if(!only(value,['kind','version','worldBoundary','sourceControlSequence',...fields])||value.kind!=='native-barrier-addition-reference'||![1,2,3,4,5].includes(value.version)||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<0)throw TypeError('Invalid native solid addition reference');
  const worldBoundary=copyNativeWorldBoundary(value.worldBoundary);if(!worldBoundary)throw TypeError('Missing native solid addition boundary');
  const identity={kind:value.kind,version:value.version,worldBoundary,sourceControlSequence:value.sourceControlSequence};
- if(!batch)return Object.freeze({...identity,[variant]:variant==='removal'?copyPreparedRemoval(value.removal):variant==='gate'?copyPreparedGate(value.gate):copyNativeBarrierAdditions(value.additions)});
+ if(!batch)return Object.freeze({...identity,[variant]:variant==='removal'?copyPreparedRemoval(value.removal):variant==='gate'?copyPreparedGate(value.gate):copyNativeBarrierAdditions(value.additions,{fixedGates:value.version===5})});
  if(!Array.isArray(value.gates)||!value.gates.length||!Array.isArray(value.additions)||value.gates.length+value.additions.length>256)throw TypeError('Invalid native gate addition batch');
  const gates=value.gates.map(copyPreparedGate),additions=value.additions.length?copyNativeBarrierAdditions(value.additions):Object.freeze([]);
  if(new Set([...gates,...additions].map(placement=>placement.entityId)).size!==gates.length+additions.length||
@@ -94,10 +107,10 @@ export const nativeBarrierAdditionReferenceFromProposal=value=>copyNativeBarrier
 export function copyNativeBarrierAdditionAttestation(value){
  if(!only(value,['kind','version','reference','preparedReference','nativeIds'])||value.kind!=='native-barrier-addition-attestation'||value.version!==1)throw TypeError('Invalid native solid addition attestation');
  const reference=copyNativeBarrierAdditionReference(value.reference),preparedReference=copyNativeBarrierAdditionReference(value.preparedReference),ids=value.nativeIds;
- const count=reference.removal?.nativeIds.length??(3*nativeBarrierAdditionGates(reference).length+(reference.additions?.length??0));
+ const count=reference.removal?.nativeIds.length??nativeBarrierAdditionParts(nativeBarrierAdditionOwners(reference)).length;
  if(reference.removal&&JSON.stringify(ids)!==JSON.stringify(reference.removal.nativeIds))throw TypeError('Native gate removal changed its triplet');
  if(!nativeBarrierAdditionSuccessor(preparedReference,reference)||!Array.isArray(ids)||ids.length!==count||ids.some(id=>!Number.isSafeInteger(id)||id<1||id>2147483647)||new Set(ids).size!==ids.length||
-    reference.version===4&&ids.some((id,index)=>id!==ids[0]+index))throw TypeError('Native solid addition differs from its preparation');
+    (reference.version===4||reference.version===5)&&ids.some((id,index)=>id!==ids[0]+index))throw TypeError('Native solid addition differs from its preparation');
  return Object.freeze({kind:value.kind,version:1,reference,preparedReference,nativeIds:Object.freeze([...ids])});
 }
 export function copyNativeBarrierAdditionResources(value){

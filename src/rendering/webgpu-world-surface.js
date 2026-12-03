@@ -8,8 +8,8 @@ import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBi
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
 import {copyRecoveredWallRepairSet,recoveredWallRepairProjectionMatches,recoveredWallRepairs} from '../world/restored-wall-repair-reference.js';
-import {spatialStructureBarriers} from '../world/wild-engine/spatial-wall-bridge.js';
-import {gateScale,nativeGateModelId} from '../world/gate-passages.js';
+import {fixedGateProxies,spatialStructureBarriers} from '../world/wild-engine/spatial-wall-bridge.js';
+import {gateScale,isActiveGateMechanism,nativeGateModelId} from '../world/gate-passages.js';
 import {terrainStopProposalProtocol,terrainStopWireProtocol,hasOtherTerrainStopField} from '../simulation/terrain-stop-reservation.js';
 import {nativeIdleCycleBodyState} from '../world/native-idle-cycle-body-source.js';
 import {copyNativeIdleCycleProposal,copyNativeIdleCycleAttestation,copyNativeIdleCycleResources,nativeIdleCyclePresentationMatches,nativeIdleCycleSuccessor} from '../world/native-idle-cycle.js';
@@ -611,14 +611,15 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    if(barrier){
     const removal=template.removal,targets=nativeBarrierAdditionOwners(template);
     if(!Array.isArray(nativeBarrierWallEntities)||nativeBarrierWallEntities.length!==targets.length||nativeBarrierWallEntities.some((wall,index)=>{
-     const expected=targets[index],gate=expected.proxies?expected:null;
-     if(!wall||wall.id!==expected.entityId||wall.kind!=='wall'||Boolean(wall.gate)!==Boolean(gate||removal))return true;
+     const expected=targets[index],gate=expected.modelId?expected:null;
+     if(!wall||wall.id!==expected.entityId||wall.kind!=='wall'||Boolean(wall.gate)!==Boolean(expected.proxies||removal))return true;
      if(removal)return false;
      if(gate){
       const scale=gateScale(wall);
       return nativeGateModelId(wall.material)!==gate.modelId||wall.gateOpen!==gate.opening||wall.gateOpenDirection!==gate.openingDirection||wall.gateOpenDegrees!==gate.openingDegrees||wall.x!==gate.x||wall.z!==gate.z||
        (wall.yaw??0)!==gate.yaw||scale!==gate.sz||scale*(wall.baseScaleX??1)!==gate.sx;
      }
+     if(expected.proxies)return JSON.stringify(fixedGateProxies(wall))!==JSON.stringify(expected.proxies);
      const parts=spatialStructureBarriers(wall);
      return parts.length!==1||['x','z','halfX','halfZ','yaw'].some(key=>Math.fround(parts[0][key])!==expected[key])||(parts[0].passMask??0)!==expected.passMask;
     }))throw Error('Prepared walls differ from their native barriers');
@@ -1145,7 +1146,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     };
     const refugeGateStateCurrent=()=>{
       if(!refugeGates)return true;
-      const gates=state.structures.filter(row=>row.gate&&row.status!=='ruined');
+      const gates=state.structures.filter(isActiveGateMechanism);
       return state.biome==='desierto'&&gates.length===refugeGates.length&&refugeGates.every(gate=>gates.some(row=>
         row.id==='structure-'+gate.gateId&&row.gateOpen===gate.opening&&row.status==='intact'&&row.hp===row.maxHp&&!row.wallPresentation));
     };

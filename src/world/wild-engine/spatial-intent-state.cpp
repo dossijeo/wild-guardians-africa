@@ -2043,7 +2043,7 @@ int spatialIntentTakeBarrierAddition(double session,double ticket,double sequenc
   const auto& origin=*p.barrierAddition;if(!origin.gate.empty()&&!allowGate)return -1;
   if(preparedTicket!=double(p.ticket)&&(preparedTicket!=double(origin.preparedTicket)||origin.translation[0]!=1||origin.translation[5]!=1))return -9;
   const std::array<double,5> proof{1,preparedTicket,preparedTicket==double(p.ticket)?p.at:origin.preparedAt,double(p.ticket),p.at};
-  const int result=spatialIntentTakeWorld(session,ticket,sequence,time,clockSequence,out,allowGate);if(result==1)receipt=proof;return result;
+  const int result=spatialIntentTakeWorld(session,ticket,sequence,time,clockSequence,out,allowGate||p.worldInput.fixedGateAddition);if(result==1)receipt=proof;return result;
 }
 extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_barrier_addition_proposal_translation_ptr(double session,double ticket){
   const auto& p=state().barrierProposal;return p.pending&&p.kind==2&&p.barrierAddition&&session==double(p.session)&&ticket==double(p.ticket)&&p.barrierAddition->translation[0]==1?p.barrierAddition->translation.data():nullptr;
@@ -2146,7 +2146,8 @@ int spatialIntentTakeWorld(double session,double ticket,double sequence,double t
   if(state().barrierProposal.centerCollapse)return -1;
   const auto& input=state().barrierProposal.worldInput;
   if(input.kind==25&&input.mode==spatialCarryFlightStopMode)return -1;
-  const auto& draft=state().barrierProposal.barrierAddition;if(draft&&!draft->gate.empty()&&!allowGate)return -1;
+  const auto& draft=state().barrierProposal.barrierAddition;
+  if(!allowGate&&(input.fixedGateAddition||draft&&!draft->gate.empty()))return -1;
   const int result=takeWorldMutationBoundary(session,ticket,sequence,time,clockSequence,2);if(result!=1)return result;
   auto& p=state().barrierProposal;out=std::move(p.worldInput);clearWorldMutationProposal(p);return 1;
 }
