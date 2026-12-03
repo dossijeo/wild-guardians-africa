@@ -1203,8 +1203,7 @@ Desde «Continuar» en NVIDIA, la partida abre a t370 con 25 regiones y
 presentan el mismo cuerpo 1 a edad cero. `attack-11` y `attack-15` reducen
 la vida de `structure-2` de 600 a 580 y 560. Tras `RaidEnded` el cuadro 204
 confirma la ausencia del animal, con la Empalizada cerrada a 120 HP y el
-trabajador en el refugio. El menú recibe el drenaje de Draw. Quedan por
-probar la pérdida de Draw durante esta incursión y su cadencia.
+trabajador en el refugio. El menú recibe el drenaje de Draw.
 [Recibo NVIDIA de la primera incursión](performance/native-estuary-sheltered-night-20261203.json).
 
 El control determinista de la misma noche destruye Draw durante la primera
@@ -1213,6 +1212,16 @@ facóquero. La autoridad rechaza el fence antes del primer envío del sustituto
 y verifica la edad que usa el picking antes de reanudar. Tras el relevo
 continúan los dos golpes y la retirada, con el trabajador y la Empalizada en
 el mismo estado.
+
+En NVIDIA, el cierre real de Draw durante la marcha conserva la adquisición
+2, asignación 3 y cuerpo 1. El primer envío del sustituto parte de t375,5018
+con edad 0,50 s. Tras reanudar, dos golpes dejan el centro a 560 HP y el
+cuadro 85 confirma la ausencia del animal tras `RaidEnded`. La Empalizada
+sigue cerrada y el menú confirma el drenaje. Dos intentos anteriores se
+detuvieron en el arnés tras el primer envío válido al comparar la plantilla
+preparada con la referencia adquirida. Siguen pendientes los cortes físicos
+durante el golpe y la retirada, y la validación de cadencia.
+[Recibo NVIDIA del relevo](performance/native-estuary-sheltered-recovery-20261203.json).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
 inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,
