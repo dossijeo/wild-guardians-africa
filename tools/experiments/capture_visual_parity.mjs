@@ -1,3 +1,4 @@
+import {observeRegionalCamera,captureRegionalCameraTrack} from './visual-parity-regional-camera.mjs';
 import {createHash} from 'node:crypto';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -23,6 +24,8 @@ try {
  page.on('pageerror',err=>errors.push(String(err)));
  page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
  await page.route(base+'/seed-visual',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
+ const travel=process.env.QA_REGIONAL_CAMERA_TRACK==='true';
+ if(travel)await observeRegionalCamera(page,mode);
  await page.goto(base+'/seed-visual');
  const slot=await page.evaluate(async({raw,hour})=>{
   const {deserialize}=await import('/src/persistence/snapshots.js');
@@ -52,6 +55,8 @@ try {
   const pin=()=>{
    w.controls.target.fromArray(target);
    w.camera.position.fromArray(position);
+   w.camera.position.x+=globalThis.regionalStep??0;
+   w.controls.target.x+=globalThis.regionalStep??0;
    w.camera.fov=42;
    w.camera.updateProjectionMatrix();
    w.camera.lookAt(w.controls.target);
@@ -65,22 +70,38 @@ try {
  },reference?.pose);
  if(pose.backend!==mode)throw Error('Unexpected presentation backend');
  await page.waitForTimeout(3000);
- if(mode==='gpu'&&process.env.QA_REQUIRE_HORIZON==='true'){
-  await page.waitForFunction(async()=>{
-   const {ground}=await visualWorld().world.webGpuWorld.client.inspect();
-   if(ground?.horizon?.failed)throw Error('Horizon preparation failed: '+ground.horizon.failed);
-   return !!ground?.horizon?.region;
-  },null,{timeout:45000,polling:350});
- }
- const state=await page.evaluate(async()=>{
+ const horizonCapture=mode==='gpu'&&process.env.QA_REQUIRE_HORIZON==='true';
+ const expected=Number(process.env.QA_HORIZON_CHUNKS??0);
+ const inspect=()=>page.evaluate(async()=>{
   const {world:w,state:s}=visualWorld(),d=await w.webGpuWorld?.client.inspect();
-  return {position:w.camera.position.toArray(),target:w.controls.target.toArray(),time:s.time,elapsed:s.elapsed,backend:d?.backend,sky:d?.sky,resident:d?.resident,ground:d?.ground,lighting:d?.lighting,quality:w.quality};
+  return {position:w.camera.position.toArray(),target:w.controls.target.toArray(),time:s.time,elapsed:s.elapsed,backend:d?.backend,sky:d?.sky,resident:d?.resident,ground:d?.ground,draw:d?.drawExecution?.consumer?.lastDraw?.sequence??d?.drawExecution?.consumer?.activeSequence,lighting:d?.lighting,quality:w.quality};
  });
+ let state=await inspect();
  if(mode==='gpu'&&(state.backend!=='WebGPU'||!state.sky?.ready||!state.resident||state.ground?.error))throw Error('Incomplete WebGPU world: '+JSON.stringify(state));
- if(reference&&['position','target','time','elapsed','quality'].some(k=>JSON.stringify(reference.state[k])!==JSON.stringify(state[k])))throw Error('Camera, clock or quality mismatch');
- if(errors.length)throw Error(errors.join('\n'));
  await mkdir(join(destination,'..'),{recursive:true});
- await page.locator('[data-comparison=active]').screenshot({path:destination+'.png'});
+ const canvas=page.locator('[data-comparison=active]');
+ if(horizonCapture){
+  const key=s=>{
+   const h=s.ground?.horizon,b=h?.region?.bounds;
+   return b&&!h.failed&&!h.pending&&(!expected||(b[2]-b[0])*(b[3]-b[1])===expected*48*48)?b.join('/')+'/'+h.revision:null;
+  };
+  let pixels,previous=null;
+  const deadline=Date.now()+60000;
+  while(Date.now()<deadline){
+   const before=await inspect();state=before;
+   if(before.ground?.horizon?.failed)throw Error('Regional terrain preparation failed: '+before.ground.horizon.failed);
+   if(key(before)&&previous&&key(before)===key(previous)&&before.draw>previous.draw){
+    const candidate=await canvas.screenshot(),after=await inspect();
+    if(key(after)===key(before)&&after.draw>=before.draw){
+     state=after;state.firstCaptureDraw=before.draw;pixels=candidate;break;
+    }
+   }
+   previous=before;
+   await page.waitForTimeout(300);
+  }
+  if(!pixels)throw Error('Regional terrain never reached two stable submissions: '+JSON.stringify({draw:state.draw,horizon:state.ground?.horizon,resident:state.resident}));
+  await writeFile(destination+'.png',pixels);
+ }else await canvas.screenshot({path:destination+'.png'});
  if(mode==='gl'&&process.env.QA_FAR_GROUND_IDS==='true'){
  const probe=await page.evaluate(()=>{
   const {world:w}=visualWorld();
@@ -115,5 +136,8 @@ try {
  state.farGround=await page.evaluate(()=>qaFarGroundObservation);
  if(errors.length)throw Error(errors.join('\n'));
  }
+ if(reference&&['position','target','time','elapsed','quality'].some(k=>JSON.stringify(reference.state[k])!==JSON.stringify(state[k])))throw Error('Camera, clock or quality mismatch');
+ if(errors.length)throw Error(errors.join('\n'));
  await writeFile(destination+'.json',JSON.stringify({save:savePath,sha256,pose,state,errors},null,2));
+ if(travel)await captureRegionalCameraTrack(page,mode,canvas,destination);
 }finally{await browser.close();}

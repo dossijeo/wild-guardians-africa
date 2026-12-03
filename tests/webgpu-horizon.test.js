@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MeshBasicMaterial,Scene} from 'three';
+import {Group,MeshBasicMaterial,Scene} from 'three';
 import {visibleHorizonRegion,createWebGpuHorizon} from '../src/rendering/webgpu-horizon.js';
 import {exteriorHorizonWater} from '../src/rendering/horizon-water-geometry.js';
 
@@ -41,6 +41,44 @@ test('a later revision cannot publish a previously prepared horizon',async()=>{
   revision++;admit({valid:()=>true});await new Promise(resolve=>setImmediate(resolve));
   owner.update();assert.equal(scene.children.length,0);assert.deepEqual(errors,[]);
  }finally{owner.dispose();waterMaterial.dispose();}
+});
+
+test('closing a regional horizon rejects its late prepared root and retires its texture lease',async()=>{
+ const root=new Group(),scene=new Scene();
+ let releaseTicket,started,retired=0,sourceDisposed=0,signal;
+ const waiting=new Promise(resolve=>{started=resolve;});
+ const stream={status:()=>({sequence:7}),farVisualRevision:()=>3,async queryFarVisualChunk(request){
+  assert.equal(request.kind,'regionalGroundTerrain');return {terrain:{biome:'savanna'}};
+ }};
+ const regionalGround={update(){},async build(options){signal=options.signal;return {root,release(){retired++;}};},dispose(){sourceDisposed++;}};
+ const admission={prepareTicket(){started();return new Promise(resolve=>{releaseTicket=resolve;});},deferRelease(_,release){release();}};
+ const owner=createWebGpuHorizon({scene,residency,stream,regionalGround,biome:'savanna',waterColor:'#334455',
+  wake:assert.fail,onError:assert.fail,admission});
+ owner.update();await waiting;
+ owner.dispose();assert.equal(signal.aborted,true);
+ releaseTicket({valid:()=>true});await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(scene.children.length,0);assert.equal(retired,1);assert.equal(sourceDisposed,1);
+});
+
+test('a regional grid hides on revision change and wakes when the terrain recipe is reconfirmed',async()=>{
+ const root=new Group(),scene=new Scene(),terrain={biome:'savanna',seed:123};
+ let revision=1,answer,builds=0,wakes=0;
+ const stream={status:()=>({sequence:7}),farVisualRevision:()=>revision,queryFarVisualChunk(){
+  if(revision===1)return Promise.resolve({terrain});
+  return new Promise(resolve=>{answer=resolve;});
+ }};
+ const regionalGround={update(){},async build(){builds++;return {root,release(){}};},dispose(){}};
+ const admission={prepareTicket:async()=>({valid:()=>true}),deferRelease(_,release){release();}};
+ const owner=createWebGpuHorizon({scene,residency,stream,regionalGround,biome:'savanna',waterColor:'#334455',
+  wake(){wakes++;},onError:assert.fail,admission});
+ try{
+  owner.update();await new Promise(resolve=>setImmediate(resolve));owner.update();
+  assert.equal(root.parent,scene);assert.equal(root.visible,true);
+  revision=2;owner.update();assert.equal(root.visible,false);
+  await new Promise(resolve=>setTimeout(resolve,110));
+  owner.update();answer({terrain});await new Promise(resolve=>setImmediate(resolve));owner.update();
+  assert.equal(root.visible,true);assert.equal(builds,1);assert.equal(wakes,2);
+ }finally{owner.dispose();}
 });
 
 test('a changing near footprint never renders the old apron over its new terrain',async()=>{
