@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial,WebGPURenderer} from 'three/webgpu';
-import {characterColorRecipe,progressiveCharacterColorGraph,structureColorRecipe,structureColorGraph,waterColorRecipe,lavaColorRecipe,beastToonRecipe,guardianSurfaceRecipe,vertexTerrainRecipe,bakedWalkRecipe,biomeSurfaceRecipe,mangroveGroundRecipe,vfxPassRecipe,auxiliaryPassRecipe,authoredDeformationRecipe} from '../src/rendering/webgpu-material-graph-catalog.js';
+import {characterColorRecipe,progressiveCharacterColorGraph,structureColorRecipe,structureColorGraph,waterColorRecipe,lavaColorRecipe,beastToonRecipe,guardianSurfaceRecipe,vertexTerrainRecipe,bakedWalkRecipe,biomeSurfaceRecipe,mangroveGroundRecipe,savannaGroundRecipe,vfxPassRecipe,auxiliaryPassRecipe,authoredDeformationRecipe} from '../src/rendering/webgpu-material-graph-catalog.js';
 import {createWebGpuGuardianStyle} from '../src/rendering/webgpu-guardian-material.js';
 
 test('VFX recipes describe their real depth and non-casting contracts',()=>{for(const name of ['geometry','blessing','smoke']){const recipe=vfxPassRecipe(name);assert.equal(recipe.structural.state.depthWrite,false);assert.equal(recipe.passes.shadow,'mesh-does-not-cast');}assert.equal(vfxPassRecipe('debris').passes.depth,'color-depth-write');assert.equal(vfxPassRecipe('blessing').structural.state.blending,THREE.AdditiveBlending);assert.throws(()=>vfxPassRecipe('unknown'),/Invalid/);});
@@ -41,6 +41,23 @@ test('water recipe separates graph inputs from clipping state and shadow-light i
 test('lava recipe keeps clipped material state distinct while sharing its color graph',()=>{const options={offset:[1,2],palette:[[.1,.2,.3]]},plain=lavaColorRecipe(options),clipped=lavaColorRecipe({...options,clip:true});assert.equal(plain.graphKey,clipped.graphKey);assert.notEqual(plain.key,clipped.key);assert.deepEqual(plain.dynamic,['clock','palette','offset']);assert.equal(plain.graphKey,lavaColorRecipe({...options,offset:[4,5]}).graphKey);assert.equal(plain.passes.shadow,'fluid-mesh-does-not-cast');assert.equal(clipped.structural.state.alphaTest,.35);});
 test('beast toon recipe separates fur and shadows from lighting data',()=>{const base=beastToonRecipe(),fur=beastToonRecipe({fur:true}),shadow=beastToonRecipe({shadow:true});assert.notEqual(base.key,fur.key);assert.notEqual(base.key,shadow.key);assert.deepEqual(fur.structural.attributes,['wgFurLight:float']);assert.deepEqual(base.dynamic,['diffuseColor','night','sun']);assert.equal(base.passes.depth,'host-must-preserve-position-and-coverage');});
 test('guardian uses the catalogued render state while gestures update uniforms',()=>{const recipe=guardianSurfaceRecipe(),style=createWebGpuGuardianStyle(),material=new MeshBasicNodeMaterial();try{style.configure(material);for(const [key,value] of Object.entries(recipe.structural.state))assert.equal(material[key],value);const output=material.outputNode,version=material.version;style.update({state:{day:1,time:10},age:.5,originY:0,modelBottom:-1,modelHeight:3,impact:.4,kind:'attack'});style.update({state:{day:1,time:310},age:1,originY:1,modelBottom:-1,modelHeight:3,impact:.4,kind:'shield'});assert.equal(material.outputNode,output);assert.equal(material.version,version);assert.ok(recipe.dynamic.includes('dissolve'));}finally{material.dispose();}});
+test('Canyon terrain recipes cast the back faces used by the approved PCF shadow map',()=>{
+ const textures=Array.from({length:6},()=>new THREE.Texture());
+ try{
+  const args={textures:textures.slice(0,3),scale:1,normalBoost:1,relief:1,shadows:true};
+  const mapped=savannaGroundRecipe({...args,canyonLayers:textures.slice(3)});
+  const fallback=vertexTerrainRecipe({castGroundShadow:true,shadows:true});
+  for(const recipe of [mapped,fallback]){
+   assert.equal(recipe.structural.state.side,THREE.DoubleSide);
+   assert.equal(recipe.structural.state.shadowSide,THREE.BackSide);
+   assert.equal(recipe.passes.shadow,'back-face-depth');
+  }
+  for(const recipe of [savannaGroundRecipe(args),savannaGroundRecipe({...args,riverLayers:textures.slice(3)}),vertexTerrainRecipe({shadows:true})]){
+   assert.equal(recipe.structural.state.shadowSide,undefined);
+   assert.equal(recipe.passes.shadow,'terrain-mesh-does-not-cast');
+  }
+ }finally{textures.forEach(t=>t.dispose());}
+});
 test('default terrain state distinguishes shadow code and preserves vertex colors',()=>{const plain=vertexTerrainRecipe(),shadow=vertexTerrainRecipe({shadows:true});assert.notEqual(plain.key,shadow.key);assert.equal(shadow.structural.state.vertexColors,true);assert.equal(shadow.structural.state.side,THREE.DoubleSide);assert.ok(shadow.dynamic.includes('vertexColor'));assert.equal(shadow.passes.shadow,'terrain-mesh-does-not-cast');});
 test('baked walk recipe distinguishes texture and timing sources from per-instance values',()=>{const a=new THREE.DataTexture(new Float32Array(4),1,1,THREE.RGBAFormat,THREE.FloatType),b=new THREE.DataTexture(new Float32Array(4),1,1,THREE.RGBAFormat,THREE.FloatType);try{const base=bakedWalkRecipe({texture:a});assert.notEqual(base.key,bakedWalkRecipe({texture:b}).key);assert.notEqual(base.key,bakedWalkRecipe({texture:a,clock:true}).key);assert.ok(base.dynamic.includes('bind'));assert.ok(base.dynamic.includes('phaseOffset'));assert.deepEqual(base.structural.attributes,['skinIndex:uvec4','skinWeight:vec4']);assert.equal(base.passes.shadow,'host-must-preserve-position-and-coverage');}finally{a.dispose();b.dispose();}});
 test('biome surface recipe makes clip, instance layout and shadow coverage structural',()=>{const map=new THREE.Texture();try{const plain=biomeSurfaceRecipe({map}),clip=biomeSurfaceRecipe({map,clip:true,shadowCutout:true}),cutout=biomeSurfaceRecipe({map,shadowCutout:true}),attribute=biomeSurfaceRecipe({map,instanceContract:'attributes'});assert.notEqual(plain.key,clip.key);assert.notEqual(plain.key,cutout.key);assert.notEqual(plain.key,attribute.key);assert.equal(plain.structural.nodeMaterial,false);assert.equal(cutout.structural.nodeMaterial,true);assert.equal(clip.passes.shadow,'catalog-cutout');assert.equal(plain.passes.shadow,'unsupported-alpha-map-without-cutout');assert.ok(plain.dynamic.includes('roughness'));}finally{map.dispose();}});

@@ -108,7 +108,14 @@ export function authoredDeformationRecipe(kind,source){
 
 const terrainState=Object.freeze({vertexColors:true,side:DoubleSide,toneMapped:false});
 const terrainDynamic=Object.freeze(['vertexColor','shadowVisibility']);
-export function vertexTerrainRecipe({shadows=false}={}){if(typeof shadows!=='boolean')throw TypeError('Invalid terrain recipe');const structural=Object.freeze({family:'vertex-terrain',shadows,state:terrainState,attributes:Object.freeze(['position','color'])});return Object.freeze({structural,dynamic:terrainDynamic,passes:Object.freeze({color:'terrain-color',depth:'color-pass',shadow:'terrain-mesh-does-not-cast'}),key:JSON.stringify([structural.family,shadows,terrainState])});}
+// The approved WebGL Canyon casts back faces in its PCF depth pass.
+// WebGPU otherwise inherits the double-sided color material for shadow draws.
+export function vertexTerrainRecipe({shadows=false,castGroundShadow=false}={}){
+ if(typeof shadows!=='boolean'||typeof castGroundShadow!=='boolean'||castGroundShadow&&!shadows)throw TypeError('Invalid terrain recipe');
+ const state=castGroundShadow?Object.freeze({...terrainState,shadowSide:BackSide}):terrainState;
+ const structural=Object.freeze({family:'vertex-terrain',shadows,state,attributes:Object.freeze(['position','color'])});
+ return Object.freeze({structural,dynamic:terrainDynamic,passes:Object.freeze({color:'terrain-color',depth:'color-pass',shadow:castGroundShadow?'back-face-depth':'terrain-mesh-does-not-cast'}),key:JSON.stringify([structural.family,shadows,state])});
+}
 export function loadingBackdropRecipe(){const structural=Object.freeze({family:'loading-backdrop',state:Object.freeze({transparent:true,depthWrite:false,side:BackSide,toneMapped:false,alphaTest:.01}),attributes:Object.freeze(['position','uv','backdropHeight'])});return Object.freeze({structural,dynamic:Object.freeze(['texture','tint']),passes:Object.freeze({color:'loading-backdrop',depth:'no-depth-write',shadow:'mesh-does-not-cast'}),key:JSON.stringify(structural)});}
 export function loadingMistRecipe(){const structural=Object.freeze({family:'loading-mist',state:Object.freeze({transparent:true,depthWrite:false,depthTest:true,toneMapped:false}),attributes:Object.freeze(['position'])});return Object.freeze({structural,dynamic:Object.freeze(['clock','night','camera']),passes:Object.freeze({color:'loading-mist',depth:'no-depth-write',shadow:'mesh-does-not-cast'}),key:JSON.stringify(structural)});}
 export function loadingSoilRecipe(){const structural=Object.freeze({family:'loading-soil',state:Object.freeze({roughness:1,metalness:0,transparent:true,depthWrite:true,alphaTest:.01}),attributes:Object.freeze(['position','normal','uv'])});return Object.freeze({structural,dynamic:Object.freeze(['texture']),passes:Object.freeze({color:'loading-soil',depth:'color-pass',shadow:'mesh-does-not-cast'}),key:JSON.stringify(structural)});}
@@ -132,14 +139,14 @@ export function volcanicGroundRecipe({relief,...options}={}){
 export function savannaGroundRecipe({canyonLayers=null,riverLayers=null,...options}={}){
  if(canyonLayers!==null&&(!Array.isArray(canyonLayers)||canyonLayers.length!==3||canyonLayers.some(t=>!t?.isTexture)))throw TypeError('Invalid canyon ground layers');
  if(riverLayers!==null&&(canyonLayers!==null||!Array.isArray(riverLayers)||riverLayers.length!==3||riverLayers.some(t=>!t?.isTexture)))throw TypeError('Invalid river ground layers');
- const layers=canyonLayers??riverLayers;
+ const layers=canyonLayers??riverLayers,canyonCaster=Boolean(canyonLayers&&options.shadows);
  const base=volcanicGroundRecipe(options),{scale,normalBoost,relief,...shared}=base.structural;
  const structural=Object.freeze({
   ...shared,family:canyonLayers?'canyon-ground':riverLayers?'river-ground':'savanna-ground',
   ...(layers&&{layerIds:Object.freeze(layers.map(t=>t.uuid)),layers:Object.freeze(layers.map(textureStructure))}),
-  state:Object.freeze({...base.structural.state,vertexColors:true}),attributes:Object.freeze(['position','normal','color'])
+  state:Object.freeze({...base.structural.state,vertexColors:true,...(canyonCaster?{shadowSide:BackSide}:{})}),attributes:Object.freeze(['position','normal','color'])
  });
- return Object.freeze({structural,dynamic:Object.freeze([...base.dynamic,'vertexColor','grassTint','coverageFloor','scale','normalBoost','relief']),passes:Object.freeze({...base.passes,color:'savanna-ground-output'}),key:JSON.stringify(structural)});
+ return Object.freeze({structural,dynamic:Object.freeze([...base.dynamic,'vertexColor','grassTint','coverageFloor','scale','normalBoost','relief']),passes:Object.freeze({...base.passes,color:'savanna-ground-output',...(canyonCaster?{shadow:'back-face-depth'}:{})}),key:JSON.stringify(structural)});
 }
 
 export function desertGroundRecipe({textures,scale,blend,normalBoost,jitter,light=null,shadowNode=null,shadows=false,environment=false}={}){

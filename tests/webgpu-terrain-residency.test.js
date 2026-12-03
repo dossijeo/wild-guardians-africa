@@ -5,6 +5,27 @@ import {createWebGpuTerrainResidency} from '../src/rendering/webgpu-terrain-resi
 import {createTerrainAdmission} from '../src/rendering/webgpu-terrain-admission.js';
 import {createActorTerrainSampler,hasResidentActorTerrain} from '../src/rendering/webgpu-actor-terrain.js';
 
+test('Canyon ground casts before admission on wet and dry chunks while the water only receives shadows',()=>{
+ const ground=new THREE.MeshBasicMaterial(),water=new THREE.MeshBasicMaterial();
+ try{
+  for(const castGroundShadow of [true,false]){
+   const scene=new THREE.Scene(),residency=createWebGpuTerrainResidency({scene,material:ground,waterMaterial:water,castGroundShadow});
+   try{
+    for(const cx of [0,1]){
+     const resource=chunk(cx,0);
+     if(cx===1)resource.water=new Float32Array([0,2,0,1,2,0,0,2,1]);
+     const prepared=residency.prepareRevision(resource,1,'world');
+     assert.equal(prepared.surfaceMesh.castShadow,castGroundShadow);
+     assert.equal(prepared.surfaceMesh.receiveShadow,true);
+     assert(prepared.commit());
+    }
+    assert.equal(residency.getWater(1,0).castShadow,false);
+    assert.equal(residency.getWater(1,0).receiveShadow,true);
+   }finally{residency.dispose();}
+  }
+ }finally{ground.dispose();water.dispose();}
+});
+
 test('published terrain retains the prepared subtree through deferred retirement',async()=>{
  const scene=new THREE.Scene(),prepared=[],releases=[],group=new THREE.Group(),ground=new THREE.Mesh(),water=new THREE.Mesh();group.add(ground,water);let disposed=0;
  const pipeline={async prepare(object){prepared.push({object,children:[...object.children]});},deferRelease(object,release){releases.push({object,release});}},owner=createTerrainAdmission({scene,admission:pipeline});
