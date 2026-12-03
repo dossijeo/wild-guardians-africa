@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import {MeshStandardNodeMaterial} from 'three/webgpu';
+import {createWebGpuCenterDestructionTemplate} from '../src/rendering/webgpu-center-destruction.js';
 import { makeStableVertexMaterials } from './browser/vertex-stable-material.js';
 
 const sourceHash = 'a'.repeat(64);
@@ -18,6 +20,25 @@ function setup() {
   const renderer = { library: { fromMaterial: source => source.clone() } };
   return { preview, mapping, material, asset, renderer, mesh };
 }
+
+test('a damaged center follows the original progressive texture through loading, fade and disposal',async()=>{
+ const x=setup(),geometry=new THREE.BoxGeometry(4,3,4);
+ geometry.setAttribute('color',new THREE.Uint8BufferAttribute(new Uint8Array(geometry.attributes.position.count*4).fill(170),4,true));
+ x.mesh.geometry.dispose();x.mesh.geometry=geometry;
+ x.renderer.library.fromMaterial=source=>{const node=new MeshStandardNodeMaterial();node.map=source.map;node.normalMap=source.normalMap;return node;};
+ const stable=await makeStableVertexMaterials(x.renderer,x.preview,x.asset(x.material),x.mapping);
+ const template=createWebGpuCenterDestructionTemplate({gltf:x.preview,building:{seed:123},renderer:x.renderer});
+ try {
+  const instance=template.instantiate(),replica=instance.group.children[0].material;
+  assert.equal(replica._wgTextureBlend,0);
+  assert.equal(replica.map,x.mesh.material.map);
+  await stable.resolveFinal(x.asset(x.material));stable.apply({blend:.4});
+  assert.equal(replica.map,x.material.map);assert.equal(replica._wgTextureBlend,.4);
+  const late=template.instantiate();assert.equal(late.group.children[0].material._wgTextureBlend,.4);
+  instance.dispose();stable.setBlend(1);
+  assert.equal(replica._wgTextureBlend,.4);assert.equal(late.group.children[0].material._wgTextureBlend,1);
+ } finally {template.dispose();stable.dispose();geometry.dispose();}
+});
 
 test('compatible primitives can share their final and provisional material',async()=>{
  const x=setup(),second=x.mesh.clone();second.geometry=x.mesh.geometry.clone();x.preview.scene.add(second);x.preview.parser.associations.set(second,{meshes:1,primitives:0});x.mapping.primitives.push({mesh:1,primitive:0,material:0,colorAccessor:null});
