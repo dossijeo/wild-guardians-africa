@@ -1116,11 +1116,15 @@ comprueba el picking con ambos relojes. [Recibo de pérdida tras «Continuar»](
 Con Task14 ya dibujado y publicado y el READY de Home18 retenido, el
 control con Game y WASM verificó la cancelación en ambos órdenes de
 retirada. El sustituto acreditó Task14 y el motor. Home18 adquirió un
-ticket nuevo con la misma solicitud y llegó a Home19. Queda abierta la
-pérdida tras el primer dibujo de Task14 y antes de publicar su adquisición.
+ticket nuevo con la misma solicitud y llegó a Home19.
 En NVIDIA, al perder Draw durante la carga, dos fences acreditaron
 Task14 y el motor antes de adquirir Home18. El sustituto llegó a Home19
 y drenó. [Control del READY retenido](native-gate-removal-handoff-20261121.md#pérdida-de-draw-con-el-ready-de-home18-retenido) · [Recibo NVIDIA](performance/native-home18-task14-shared-gate-pending-home-loss-20261203.json).
+
+La pérdida en el primer dibujo de Task14, antes de publicar su adquisición,
+también pasó en NVIDIA. Hosted incorporó al diario un snapshot exacto sin
+avance. El sustituto acreditó Task14 y el motor en dos fences y continuó
+hasta Home19 y el drenaje. [Recibo NVIDIA de la publicación retenida](performance/native-home18-task14-shared-gate-unpublished-task-loss-20261203.json).
 
 Después de retirar cualquiera de los dos portones durante Home18, el
 guardado público y «Continuar» conservaron la pose y las fases del

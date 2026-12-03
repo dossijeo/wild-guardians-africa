@@ -381,8 +381,10 @@ test('Hosted publishes the Night Home endpoint and preserves the partial step ah
   assert.equal(runtime.status().fault,null);
  }finally{runtime.dispose();}
 });
-test('Hosted can journal an acquired crop while ordinary dispatch is frozen',async()=>{
+for(const [kind,badHold] of [['crop',false],['Task',false],['Task',true]])test(
+ `Hosted ${badHold?'rejects a foreign hold for':'can journal'} an acquired ${kind} while ordinary dispatch is frozen`,async()=>{
  let allow=true;
+ const crop=kind==='crop',field=crop?'cropWaveRecoveryCut':'taskRecoveryCut';
  const submitted=[],received=[];
  const world={createConfirmedReceiver(){return {
   accept(message){received.push(message);return {accepted:true};},
@@ -395,9 +397,10 @@ test('Hosted can journal an acquired crop while ordinary dispatch is frozen',asy
   return {accepted:true,result};
  },dispose(){}};
  const boundary={version:1,authorityEpoch:'authority',nativeSession:1,ticket:6,effectiveTime:10};
+ const expected={version:1,holdId:7,worldBoundary:boundary,...(crop?{remainingSeconds:0}:{})};
  const runtime=createWorkerGameRuntime({client,world,session:'s',startupSuspended:true,canDispatch:()=>allow,
   acceptNativeRecoveryCut(cut,sequence){
-   assert.deepEqual(cut,{version:1,holdId:7,worldBoundary:boundary,remainingSeconds:0});
+   assert.deepEqual(cut,expected);
    assert.equal(sequence,2);
    return true;
   }});
@@ -406,11 +409,19 @@ test('Hosted can journal an acquired crop while ordinary dispatch is frozen',asy
   const started=runtime.start();await flush();complete(0);await started;
   allow=false;
   const pause=runtime.submit({kind:'pause',reason:'menu'});
-  const captured=runtime.captureNativeCropLoss(7);
-  assert.deepEqual(submitted[1].command,{kind:'snapshot',nativeCropLossHold:7});
-  complete(1,{cropWaveRecoveryCut:{version:1,holdId:7,worldBoundary:boundary,remainingSeconds:0}});
+  pause.catch(()=>{});
+  const captured=crop?runtime.captureNativeCropLoss(7):runtime.captureNativeTaskLoss(7);
+  assert.deepEqual(submitted[1].command,{kind:'snapshot',[crop?'nativeCropLossHold':'nativeTaskLossHold']:7});
+  complete(1,{[field]:{...expected,holdId:badHold?8:7}});
+  if(badHold){
+   await assert.rejects(captured,/Invalid acquired Task loss publication/);
+   assert.equal(received.length,1);
+   assert.equal(submitted.length,2);
+   await assert.rejects(pause,/Invalid acquired Task loss publication/);
+   return;
+  }
   await captured;
-  assert.equal(received[1].cropWaveRecoveryCut,undefined);
+  assert.equal(received[1][field],undefined);
   assert.equal(runtime.status().confirmedSequence,2);
   assert.equal(submitted.length,2);
   allow=true;runtime.resumeDispatch();

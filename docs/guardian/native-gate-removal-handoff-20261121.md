@@ -606,8 +606,7 @@ testigo de la solicitud en el primer dibujo. Rechaza un cuerpo compartido,
 una solicitud alterada, un dibujo sin motor y el fence antes de enviar.
 Tras acreditar el dibujo, la autoridad prepara Home18 en otro ticket con
 la misma solicitud y retira el cuerpo en Home19 una sola vez. El control
-mantiene la asignación de Task14 y el saldo. Queda abierto el corte anterior
-en el que Draw ya dibujó Task14 pero su adquisición aún no se publicó.
+mantiene la asignación de Task14 y el saldo.
 
 En Edge con NVIDIA se destruyó el dispositivo durante la carga de
 «Continuar» a 10,90 s, con el READY 3 retenido. El dibujo 1 del sustituto
@@ -617,6 +616,24 @@ ticket 4, adquirió el 5 y presentó el mismo cuerpo 2 a edad cero. El
 arnés pidió snapshots ordinarios mientras retenía el reloj automático de
 Hosted. Tras continuar, el dibujo 85 acreditó Home19 a 24,05 s y Draw drenó.
 [Recibo NVIDIA del READY retenido](performance/native-home18-task14-shared-gate-pending-home-loss-20261203.json).
+
+### Pérdida de Draw antes de publicar la adquisición de Task14
+
+Si Draw se pierde tras adquirir Task14 y antes de publicar su estado, la
+autoridad verifica el corte WASM y la retirada del consumidor original.
+Hosted solicita un único snapshot ligado al hold y lo añade al diario con
+la siguiente secuencia. El reloj sigue en la hora guardada. El sustituto
+debe presentar Task14 y el motor con Home18 todavía pendiente para que
+se pueda volver a conectar el preparador y reanudar la simulación.
+
+En Edge con NVIDIA se destruyó el dispositivo en el primer submit de
+Task14, cuadro 18 a 10,90 s. El último snapshot confirmado era el 2.
+Hosted incorporó el 3 al diario bajo el hold 6. El cuadro 1 del sustituto
+presentó Task14 a edad cero y el mismo motor, y dos fences lo acreditaron.
+El cuadro 3 presentó Home18 a edad cero. Home19 retiró el cuerpo 2 a
+24,10 s en el cuadro 97 y Draw drenó. Las pruebas deterministas rechazan
+otro hold, una publicación repetida y la reanudación prematura.
+[Recibo NVIDIA de la publicación retenida](performance/native-home18-task14-shared-gate-unpublished-task-loss-20261203.json).
 
 ## Implementaciones consultadas
 

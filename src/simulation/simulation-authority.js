@@ -167,6 +167,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   let publishedElapsed=game.elapsed,pausedRecoveryEnabled=pausedAuthorityRecovery,pausedRecovery=null,runningRecoveryTopology=null;
   let publishedGameSequence=null,publishedPauses=[];
   let cropWaveSubmissionLoss=null;
+  let taskLossPublication=null;
   let nativeBodies=null,nativeProduction=null,nativeBirthRevision=null,nativeBirthsPending=false,gateBindings=null;
   let deferredCarrySpawn=null,carryRaidAdvance=null,carryRaidLoss=null;
   let repairFlightProposal=null;
@@ -2492,7 +2493,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        nativeRaidFlightApproachEndpoint(world,execution.binding,game.elapsed,flightHome)))&&
       recoveryGateCurrent(kind,execution);
   }
-  function pendingWorkerRecovery(){
+  function pendingWorkerRecovery({unpublishedTask=false}={}){
     if(!nativeWorkerLifecycle||!nativeBodies||!nativeGateOwners.length||game.raid||!civilShieldPhysicsAvailable()||game.workers.length!==2||
        session.core.wasm.spatial_body_count()!==2)return null;
     const peer=game.workers.find(row=>row.nativeRouteAdmission==='pending-idle-resources'||
@@ -2504,13 +2505,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const gates=nativeGateOwners.map(gate=>planner.nativeGateMechanismPose(gate.id));
     if(gates.some(gate=>gate?.sampledAt!==game.elapsed))return null;
     const at=game.elapsed,world=planner.nativeWorldResourceBoundary(),worker=game.workers.find(row=>row!==peer);
+    if(unpublishedTask){
+      const last=nativeProduction.status().last;
+      if(!home||!world||worker.nativeRouteAdmission!=='pending-resources'||last?.kind!=='task-start'||
+         last.status!=='committed'||last.actorId!==worker.id||last.publicationSequence!==sequence)return null;
+    }
     const gateSamples=gates.map(({gateId,opening})=>({gateId,opening})).sort((a,b)=>a.gateId-b.gateId);
     if(world){
       const kind=worker.nativeRouteAdmission==='native-delivery'?16:14;
       if(kind===14&&!deferSavedTaskRoutes)return null;
-      if(home&&(worker.nativeRouteAdmission!=='native-task'||home.version!==1||home.requestedAt!==at))return null;
+      if(home&&(!unpublishedTask&&worker.nativeRouteAdmission!=='native-task'||home.version!==1||home.requestedAt!==at))return null;
       const execution=recoveryExecution({kind,actorId:worker.id});
       if(!execution||execution.executedThrough!==at||!recoverableExecution(kind,execution))return null;
+      if(unpublishedTask&&(worker.taskId!=='task-'+execution.taskId||
+         !['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>worker[key]===execution[key])||
+         worker.heading!==execution.yaw))return null;
       const pendingWorkers=copyPendingWorkerRecovery({...(home?{version:3,home}:{version:2,idle}),at,gates:gateSamples});
       try{copyNativeRecoveryGroup({version:2,pendingWorkers,members:[{kind,proof:execution.binding}]},world);}
       catch{return null;}
@@ -3036,24 +3045,35 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return !!loss?.retired&&loss.publishedSequence===null&&nativeProduction.isQuiesced(receipt);
     },
 
-    async terminalWorkerRoute(){
+    needsTaskLossPublication(receipt){
+      return !!taskLossPublication&&!taskLossPublication.published&&nativeProduction.isQuiesced(receipt);
+    },
+
+    async terminalWorkerRoute({lossHoldId=null}={}){
       if(nativeProduction?.status().phase!=='suspended')return null;
       const {current,pending,cohort}=nativeIntentControl.connections();
       if(!current||pending||cohort.consumers!==1)return null;
-      const route=recoveryRoute();
+      let route=recoveryRoute();
+      const unpublished=!route&&Number.isSafeInteger(lossHoldId)&&lossHoldId>0&&pendingWorkerRecovery({unpublishedTask:true});
+      if(unpublished)route={version:2,pendingWorkers:true,members:unpublished.members};
       if(!route)return null;
-      const cut=planner.nativeWorldResourceBoundary(),routes=route.members??[route],group=recoveryGroup(route),executions=group?.executions;
+      const cut=planner.nativeWorldResourceBoundary(),routes=route.members??[route],group=unpublished||recoveryGroup(route),executions=group?.executions;
+      const publication=sequence;
       if(!executions||!sameNativeWorldBoundary(current.worldBoundary,cut)||
          !route.members&&!sameNativeWorldBoundary(cut,executions[0].binding.reference.worldBoundary)||
          executions.some((execution,i)=>!recoverableExecution(routes[i].kind,execution,group)))return null;
       const retirement=await nativeIntentControl.waitForTerminalDraw();
-      const live=recoveryGroup(route);
+      const live=unpublished?pendingWorkerRecovery({unpublishedTask:true}):recoveryGroup(route);
       if(nativeProduction.status().phase!=='suspended'||!sameNativeWorldBoundary(cut,planner.nativeWorldResourceBoundary())||
          !live||JSON.stringify(live)!==JSON.stringify(group)||
          live.executions.some((execution,i)=>!recoverableExecution(routes[i].kind,execution,live)))
         throw Error('Native assignments changed while waiting for terminal draw');
       const idleCyclePhases=retiredCyclePhases(inheritedRecoveryCycles(live,route),retirement);
       if(!idleCyclePhases)return null;
+      if(unpublished){
+        if(taskLossPublication||publication!==sequence)throw Error('Acquired Task loss publication changed before retirement');
+        taskLossPublication={holdId:lossHoldId,publication,at:game.elapsed,worldBoundary:cut,group,published:false,replacementProved:false};
+      }
       return idleCyclePhases.length?{...route,idleCyclePhases}:route;
     },
     async attachNativeResourcePreparation(port,transportSession){
@@ -3266,6 +3286,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const cropLoss=cropWaveSubmissionLoss;
       if(cropLoss?.retired&&(!cropLoss.replacementProved||!nativeProduction.isQuiesced(receipt)))
         throw Error('Replacement has not submitted the acquired crop frame');
+      if(taskLossPublication&&(!taskLossPublication.replacementProved||!nativeProduction.isQuiesced(receipt)||
+         nativeResourcePreparation?.status().phase!=='running'))throw Error('Replacement has not submitted the acquired Task frame');
       const stoppedGateTask=stoppedGateTaskLoss;
       if(stoppedGateTask&&(!stoppedGateTask.replacementProved||stoppedGateTask.receipt!==receipt||!nativeProduction.isQuiesced(receipt)||
          nativeResourcePreparation?.status().phase!=='running'||
@@ -3285,6 +3307,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(resumed&&stoppedGateTask)stoppedGateTaskLoss=null;
         if(resumed&&owner)encounterDraftAdvance=centerRuinAdvance=null;
         if(resumed&&cropLoss)cropWaveSubmissionLoss=null;
+        if(resumed&&taskLossPublication)taskLossPublication=null;
         if(resumed&&gateMotionLoss)gateMotionLoss=null;
         if(resumed&&nightHomeLoss)nightHomeLoss=null;
         if(resumed&&gatedRefugeHold)gatedRefugeHold=null;
@@ -3463,6 +3486,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           throw Error('Invalid crop replacement submission proof');
         cropLoss.replacementProved=true;
       }
+      if(taskLossPublication){
+        if(taskLossPublication.holdId!==holdId||!taskLossPublication.published||
+           !sameNativeWorldBoundary(draw.worldBoundary,taskLossPublication.worldBoundary)||
+           JSON.stringify(live)!==JSON.stringify(taskLossPublication.group))
+          throw Error('Invalid replacement proof for the acquired Task');
+        taskLossPublication.replacementProved=true;
+      }
       if(live.pendingFlight?.openingGates)restoredHomesAtSavedCut.set(game.workers[0],'fleeing');
       return draw;
       function sameHeld(profile,after,row,elapsed){
@@ -3543,6 +3573,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!publishesCropLoss&&(command.nativeCropLossHold!==undefined||
        cropLoss&&(cropLoss.publishedSequence===null||command.kind!=='snapshot')))
       throw Error('Acquired crop frame is held for visual recovery');
+    const taskLoss=taskLossPublication;
+    const publishesTaskLoss=taskLoss&&!taskLoss.published&&command.kind==='snapshot'&&command.nativeTaskLossHold===taskLoss.holdId&&
+      sequence===taskLoss.publication&&nativeProduction.status().phase==='suspended'&&
+      sameNativeWorldBoundary(planner.nativeWorldResourceBoundary(),taskLoss.worldBoundary)&&
+      JSON.stringify(pendingWorkerRecovery({unpublishedTask:true}))===JSON.stringify(taskLoss.group);
+    if(!publishesTaskLoss&&(command.nativeTaskLossHold!==undefined||taskLoss&&(!taskLoss.published||command.kind!=='snapshot')))
+      throw Error('Acquired Task is held for visual recovery');
     if(savedEncounter&&!nativeBodies&&command.kind==='advance')
       throw Error('Saved encounter requires native control before advancing');
     if(command.kind==='advance'&&!game.pauses.length&&planner.encounterApproachPending())
@@ -4129,6 +4166,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const restoredTaskSnapshot=command.kind==='snapshot'&&deferSavedTaskRoutes;
      if((game.pauses.length||restoredTaskSnapshot)&&!worldMotionTrace&&!motionTrace&&game.workers.some(worker=>worker.nativeRouteAdmission==='pending-resources'&&
         planner.nativeTaskExecution(worker.id)?.executedThrough===game.elapsed))planner.reconcileWorkerRoutes(game,{navVersion:nav.version});
+     if(publishesTaskLoss&&(game.elapsed!==taskLoss.at||JSON.stringify(pendingWorkerRecovery())!==JSON.stringify(taskLoss.group)))
+       throw Error('Acquired Task changed during recovery publication');
      if(command.kind==='pause'||command.kind==='resume'){
       const clock=planner.nativeCausalClock(),paused=game.pauses.length>0||!!game.result;
       // The command runs without a simulation step. Publish its policy at
@@ -4261,6 +4300,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const {holdId,data:{worldBoundary}}=cropLoss;
       result.cropWaveRecoveryCut={version:1,holdId,worldBoundary,remainingSeconds:command.kind==='advance'?command.seconds:0};
       cropLoss.publishedSequence=sequence;
+    }
+    if(publishesTaskLoss){
+      result.taskRecoveryCut={version:1,holdId:taskLoss.holdId,worldBoundary:taskLoss.worldBoundary};
+      taskLoss.published=true;
     }
     if(tutorial)result.tutorialUpdate=tutorial.updateStatus(projectedPaths?JSON.stringify(game):result.liveSnapshot??result.snapshot);if(pendingNativeWorldResources.length){result.nativeWorldResources=pendingNativeWorldResources;pendingNativeWorldResources=[];}
     if(publishedNightHomeEndpoint&&planner.nativeWorkerHomeInactive(publishedNightHomeEndpoint.actorId))publishedNightHomeEndpoint=null;

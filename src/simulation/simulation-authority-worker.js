@@ -101,12 +101,14 @@ self.onmessage=async ({data})=>{
       if(data.withPublicationFloor===true&&publicationFloor!==null&&(!Number.isSafeInteger(publicationFloor)||publicationFloor<0))throw Error('Native publication floor unavailable');
 
       if(data.forLostDraw&&receipt!==null&&settled?.terminal===true&&settled.callbacksSettled===true)
-        createdHold.terminalRoute=await source.terminalWorkerRoute();
+        createdHold.terminalRoute=await source.terminalWorkerRoute({lossHoldId:data.id});
       if(authority!==source||nativeProductionHold!==createdHold)return;
       createdHold.settled=true;
       const cropWavePublication=createdHold.terminalRoute?.cropWave&&source.needsCropWaveLossPublication(receipt);
+      const taskRecoveryPublication=createdHold.terminalRoute?.pendingWorkers&&source.needsTaskLossPublication(receipt);
       postMessage({kind:'nativeIntentProductionQuiesced',session,id:data.id,version:1,holdId:createdHold.id,...(createdHold.terminalRoute?{terminal:true}:{}),
-        ...(cropWavePublication?{cropWavePublication:true}:{}),...(data.withPublicationFloor===true?{publicationFloor}:{})});
+        ...(cropWavePublication?{cropWavePublication:true}:{}),...(taskRecoveryPublication?{taskRecoveryPublication:true}:{}),
+        ...(data.withPublicationFloor===true?{publicationFloor}:{})});
      }else{
       const hold=nativeProductionHold;
       if(!hold?.settled||data.holdId!==hold.id||!Number.isSafeInteger(data.holdId)||data.holdId<1||data.holdId>=data.id)throw Error('Native production hold is stale or unavailable');

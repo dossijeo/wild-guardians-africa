@@ -471,7 +471,10 @@ for(const loseDraw of [false,true])test(loseDraw?
  }finally{release();await cold.close();}
 });
 
-for(const preparerFirst of [false,true])test(`cold Task14 survives terminal Draw loss with Home18 READY held (${preparerFirst?'preparer first':'hold first'})`,async()=>{
+for(const loss of ['hold first','preparer first','before Task publication'])test(loss==='before Task publication'?
+ 'cold Task14 survives terminal Draw loss before publishing its first acquisition':
+ `cold Task14 survives terminal Draw loss with Home18 READY held (${loss})`,async()=>{
+ const unpublished=loss==='before Task publication',preparerFirst=loss==='preparer first';
  const {saved,gate}=await saveTaskHomeAtSharedGate(),at=saved.elapsed,gateId=Number(gate.id.slice('structure-'.length));
  let ready,release,replacement,attached=false;
  const waiting=new Promise(resolve=>{release=resolve;}),ports=new MessageChannel();
@@ -479,17 +482,24 @@ for(const preparerFirst of [false,true])test(`cold Task14 survives terminal Draw
   onPrepare(record){if(record.kind==='home-route')record.homeOriginPhase=true;},
   onReady(record){if(record.kind==='home-route'&&!ready){ready=record;return waiting;}}});
  try{
-  await untilProduction(cold,()=>ready?.packet);
-  const before=cold.host.inspect().nativeRouteFrame,cut=cold.snapshot();
-  const oldTask=before.bindings.find(row=>row.nativeStart),homeTicket=ready.resources.worldBoundary.ticket;
-  const oldHomeRequest=ready.resources.sourceRequest;
-  assert.deepEqual(cut.workers.map(w=>w.nativeRouteAdmission),['native-task','pending-home-resources']);
-  assert.equal(cut.elapsed,at);
+  const firstPublication=cold.authority.nativeIntentProductionStatus().publicationSequence;
+  if(unpublished){
+   await untilProduction(cold,()=>cold.records.some(row=>row.kind==='task-start'&&row.committed),{publish:false});
+   assert.equal(cold.authority.nativeIntentProductionStatus().publicationSequence,firstPublication);
+   assert.equal(ready,undefined);
+  }else await untilProduction(cold,()=>ready?.packet);
+  const before=cold.host.inspect().nativeRouteFrame,cut=unpublished?null:cold.snapshot();
+  const oldTask=before.bindings.find(row=>row.nativeStart),homeTicket=ready?.resources.worldBoundary.ticket;
+  const oldHomeRequest=ready?.resources.sourceRequest;
+  if(cut){
+   assert.deepEqual(cut.workers.map(w=>w.nativeRouteAdmission),['native-task','pending-home-resources']);
+   assert.equal(cut.elapsed,at);
+  }
   assert.equal(oldTask.relativeTime,0);
   assert.deepEqual(before.bindings.filter(row=>row.nativeGate).map(row=>row.nativeGate.gateId),[gateId]);
   assert(!before.bindings.some(row=>row.nativeHome));
-  const oldPacket=ready.packet;
-  oldPacket.presented.catch(()=>{});
+  const oldPacket=ready?.packet;
+  oldPacket?.presented.catch(()=>{});
   if(preparerFirst){
    cold.retireResourceEndpoint();release();
    await untilProduction(cold,()=>!cold.authority.nativeIntentProductionStatus().active);
@@ -500,10 +510,22 @@ for(const preparerFirst of [false,true])test(`cold Task14 survives terminal Draw
   const hold=await holding;
   const retired=await cold.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
   assert(retired.terminal&&retired.callbacksSettled);
-  assert(!ready.committed);
-  await assert.rejects(oldPacket.presented);
-  const route=await cold.authority.terminalWorkerRoute();
+  if(oldPacket){assert(!ready.committed);await assert.rejects(oldPacket.presented);}
+  const route=await cold.authority.terminalWorkerRoute({lossHoldId:30});
   assert.deepEqual(route,{version:2,pendingWorkers:true,members:[{kind:14,actorId:900011}]});
+  assert.equal(cold.authority.needsTaskLossPublication(hold),unpublished);
+  if(unpublished){
+   assert.throws(()=>cold.authority.execute({kind:'snapshot',sequence:firstPublication+1,nativeTaskLossHold:29}),/Acquired Task is held/);
+   assert.throws(()=>cold.authority.execute({kind:'snapshot',sequence:firstPublication+1}),/Acquired Task is held/);
+   const recoveredPublication=await cold.command({kind:'snapshot',nativeTaskLossHold:30});
+   assert.deepEqual(recoveredPublication.taskRecoveryCut,{version:1,holdId:30,worldBoundary:before.worldBoundary});
+   assert.equal(recoveredPublication.sequence,firstPublication+1);
+   assert.equal(recoveredPublication.elapsed,at);
+   assert.deepEqual(JSON.parse(recoveredPublication.snapshot).workers.map(w=>w.nativeRouteAdmission),['native-task','pending-home-resources']);
+   assert(!cold.authority.needsTaskLossPublication(hold));
+   assert.throws(()=>cold.authority.execute({kind:'snapshot',sequence:firstPublication+2,nativeTaskLossHold:30}),/Acquired Task is held/);
+   assert.throws(()=>cold.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the acquired Task frame/);
+  }
   replacement=await drawFixture({capabilities:{nativeTaskStartVersion:1,nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1,
    nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,nativeTaskConsequenceVersion:1,nativeTaskSettlementVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
@@ -522,7 +544,7 @@ for(const preparerFirst of [false,true])test(`cold Task14 survives terminal Draw
    assert.deepEqual((await attaching).recoveredWorkerRoute.pendingWorkers,pendingWorkers);
   }finally{authorityClient.dispose();}
   assert.equal(pendingWorkers.version,3);
-  assert.deepEqual(pendingWorkers.home,oldHomeRequest);
+  if(oldHomeRequest)assert.deepEqual(pendingWorkers.home,oldHomeRequest);
   assert.notEqual(pendingWorkers.home.bodyId,ref.bodyId);
   assert.deepEqual(worldBoundary,before.worldBoundary);
   assert.deepEqual(binding.preparedReference,oldTask.nativeStart);
@@ -552,7 +574,7 @@ for(const preparerFirst of [false,true])test(`cold Task14 survives terminal Draw
   await untilProduction(cold,()=>cold.records.some(row=>row.kind==='home-route'&&row.committed));
   const [next]=cold.records.filter(row=>row.kind==='home-route'&&row.committed);
   assert.notEqual(next.resources.worldBoundary.ticket,homeTicket);
-  assert.deepEqual(next.resources.sourceRequest,oldHomeRequest);
+  assert.deepEqual(next.resources.sourceRequest,pendingWorkers.home);
   const both=cold.snapshot();
   assert.equal(both.elapsed,at);
   assert.deepEqual(both.workers.map(w=>w.nativeRouteAdmission),['native-task','native-home']);
