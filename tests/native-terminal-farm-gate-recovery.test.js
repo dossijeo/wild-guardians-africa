@@ -533,35 +533,76 @@ test(`the ordinary ${routeKind} disk checkpoint resumes while opening gate ${ind
  }finally{release();await restored.close();}
 });
 
-for(const [kind,routeKind,marker,clockField,bindingField,capability] of [
+for(const [kind,routeKind,expectedAdmission,clockField,bindingField,capability,raid=false] of [
  [23,'farm-arrival','native-farm-arrival','nativeFarmArrival','nativeFarmArrivalBinding','nativeFarmArrivalVersion'],
- [18,'home-route','native-home','nativeHome','nativeHomeRouteBinding','nativeHomeRouteVersion']
-])for(const count of [1,2])for(const mode of ['exact','missing','earlier ticket'])test(`recovered ${routeKind} requires ${count} actual gate clocks (${mode})`,async t=>{
- const f=await gateRouteAuthority(kind===18,count===2?{configure:addSecondGate}:{}),ports=new MessageChannel();
+ [18,'home-route','native-home','nativeHome','nativeHomeRouteBinding','nativeHomeRouteVersion'],
+ [23,'farm-arrival','pending-farm-flight-stop','nativeFarmArrival','nativeFarmArrivalBinding','nativeFarmArrivalVersion',true],
+])for(const count of [1,2])for(const mode of raid?(count===1?['exact','missing','preparer first']:['exact','earlier ticket']):['exact','missing','earlier ticket'])
+test(`recovered ${routeKind}${raid?' at Desert raid birth':''} requires ${count} actual gate clocks (${mode})`,async t=>{
+ let stop,releaseStop,rig,stopRigPrepared=false;
+ const options=raid?{nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true,
+  navigationView:{bounds:[-48,-48,48,48],eye:{x:-14,z:15},target:{x:-10,z:0}},
+  configure(state){
+   if(count===2)addSecondGate(state);
+   state.rng=3;state.dayPlan={done:false,at:state.time+.65,group:['warthog']};
+  },
+  async onPrepare(record,{signal}){
+   if(record.kind!=='farm-arrival-stop'||!stop||!rig)return;
+   const resources=record.resources;
+   const terrainView={get:(x,z)=>rig.residency.get(x,z),changedKeys:new Set()};
+   const {parts}=await rig.roster.prepareNativeTerrainStops(terrainView,{
+    signal,stopEffects:resources,boundary:resources.worldBoundary,nativeFarmArrivalStopTemplate:resources.nativeStop,
+    prepareBodySupport:(r,p)=>rig.terrain.prepareNativeBody(r,p),
+    getPickTime:rig.getPickTime,getStoppedProjection:()=>null,
+    prepareStoppedGate:()=>({valid:()=>true,cancel(){}}),
+   });
+   try{assert(parts.every(part=>part.valid()));stopRigPrepared=true;}
+   finally{for(const part of parts.reverse())part.cancel();}
+  },
+  onReady(record){
+   if(record.kind!=='farm-arrival-stop'||stop)return;
+   stop=record;
+   return new Promise(resolve=>{releaseStop=resolve;});
+  }}:count===2?{configure:addSecondGate}:{};
+ const f=await gateRouteAuthority(kind===18,options),ports=new MessageChannel();
  const walls=[];
- let draw,rig,admission,reattached=false;
+ let draw,admission,reattached=false;
  try{
   await untilProduction(f,()=>f.records.some(row=>row.kind===routeKind&&row.committed));
   let view,wall;
   for(let i=0;i<100;i++){
     view=f.advance(.025);await f.present();
     wall=view.structures.find(g=>g.gate&&g.gateOpen>.2&&g.gateOpen<.65);
-    if(wall)break;
+    if(wall&&(!raid||view.workers[0].nativeFarmFlightSample))break;
   }
   assert(wall,'The test must destroy Draw while a gate is opening');
-  assert.equal(view.workers[0].nativeRouteAdmission,marker);
+  assert.equal(view.workers[0].nativeRouteAdmission,expectedAdmission);
+  if(raid){
+   await untilProduction(f,()=>!!releaseStop,{publish:false});
+   assert.equal(stop.committed,false);
+   assert(view.workers[0].nativeFarmFlightSample.spawnTime<view.elapsed);
+  }
   const originalBinding=f.host.inspect().nativeRouteFrame.bindings.find(b=>b[clockField]?.actorId===900011);
   assert(originalBinding?.relativeTime>0);
   const acquired=f.records.find(row=>row.kind===routeKind&&row.committed);
   const ids=acquired.resources.gates.map(gate=>gate.gateId);
   assert.deepEqual(new Set(ids),new Set(count===1?[1000000]:[1000000,1000001]));
-  f.gpu.device.destroy();f.retireResourceEndpoint();
-  const receipt=await f.authority.quiesceNativeIntentProduction();
-  const retired=await f.authority.flushNativeResourcePreparation({allowRetired:true});
-  const route=await f.authority.terminalWorkerRoute();
+  let holding;
+  const loss=raid?{forLostDraw:true,lossHoldId:30}:{};
+  if(raid&&mode!=='preparer first'){
+   holding=f.authority.quiesceNativeIntentProduction(loss);
+   holding.catch(()=>{});
+  }
+  f.gpu.device.destroy();f.retireResourceEndpoint();releaseStop?.();
+  if(mode==='preparer first')await untilProduction(f,()=>f.authority.nativeIntentProductionStatus().last?.status==='cancelled',{publish:false});
+  const receipt=await (holding??f.authority.quiesceNativeIntentProduction(loss));
+  const retired=await f.authority.flushNativeResourcePreparation({allowRetired:true,...loss});
+  const route=await f.authority.terminalWorkerRoute(raid?{lossHoldId:30}:{});
   assert.equal(retired.terminal,true);
   assert.deepEqual(route,{kind,actorId:900011},'The terminal owner must include the already moving native gate');
-  const capabilities={[capability]:1};
+  if(raid)assert.throws(()=>f.authority.resumeNativeIntentProduction(receipt),/Replacement has not submitted/);
+  const capabilities={[capability]:1,...(raid?{nativeFarmArrivalStopVersion:1,nativeFarmArrivalStopClockVersion:1,
+   nativeFarmArrivalStopGateVersion:1,nativeHomeRouteVersion:1,nativeAnimalCropVersion:1}:{})};
   draw=await fixture({capabilities},{intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
   const {recoveredWorkerRoute:q}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,receipt,route);
   const ref=q.resources[bindingField].reference,boundary=ref.worldBoundary,epoch=boundary.effectiveTime,at=q.execution.executedThrough;
@@ -570,7 +611,7 @@ for(const [kind,routeKind,marker,clockField,bindingField,capability] of [
   draw.client.registerClockBinding(draw.buffer,{byteOffset:0,epoch,semantic:'relative',[clockField]:ref,resourceEnd});
   const controlOnly=await f.authority.checkHeldDraw(30,receipt,route).catch(error=>error);
   assert.match(controlOnly.message,/Missing submitted/);
-  const badMode=mode==='exact'?null:mode;
+  const badMode=mode==='exact'||mode==='preparer first'?null:mode;
   for(const [i,gateId] of ids.entries()){
    if(badMode==='missing'&&i===ids.length-1)continue;
    draw.client.registerClockBinding(draw.buffer,{byteOffset:4*(i+1),epoch,semantic:'relative',resourceEnd,
@@ -618,8 +659,8 @@ for(const [kind,routeKind,marker,clockField,bindingField,capability] of [
     assert(Math.abs(binding.sampleOpening(epoch+expectAge)-wall.gateOpen)<2e-6);
    }
   }
-  const frame=draw.frame(3,{nativeWorldBoundary:boundary,
-     clock:{version:1,epoch:1,elapsed:at,safeUntil:at,anchorAbsoluteMs:0,paused:true,segments:[]}}).catch(error=>error);
+  const cutClock={version:1,epoch:raid?f.clock.epoch:1,elapsed:at,safeUntil:at,anchorAbsoluteMs:0,paused:true,segments:[]};
+  const frame=draw.frame(3,{nativeWorldBoundary:boundary,clock:cutClock}).catch(error=>error);
   await flush();await draw.host.idle();draw.host.present();
   const rendered=await frame;
   if(badMode){
@@ -632,12 +673,26 @@ for(const [kind,routeKind,marker,clockField,bindingField,capability] of [
    assert.deepEqual(samples.map(sample=>sample.nativeGate.gateId),ids);
    assert.deepEqual(samples.map(sample=>sample.gateElapsed),ids.map(()=>epoch+expectAge));
    assert.deepEqual(Array.from(new Float32Array(draw.gpu.buffers[0].data.buffer).slice(1,count+1)),ids.map(()=>expectAge));
-   const next=draw.frame(4,{nativeWorldBoundary:boundary,
-     clock:{version:1,epoch:1,elapsed:at,safeUntil:at,anchorAbsoluteMs:0,paused:true,segments:[]}});
+   const next=draw.frame(4,{nativeWorldBoundary:boundary,clock:cutClock});
    await flush();await draw.host.idle();draw.host.present();await next;
    assert.deepEqual(await f.authority.checkHeldDraw(30,receipt,route),held);
    assert.equal(draw.host.inspect().nativeRouteFrame.sequence,2);
-   if(count===2){
+   if(raid){
+    assert.equal(q.flightFarm.bodyId,view.workers[0].nativeFarmFlightSample.bodyId);
+    assert.equal(q.flightFarm.at,view.workers[0].nativeFarmFlightSample.spawnTime);
+    assert.equal(f.snapshot().structures.find(g=>g.id===wall.id).gateOpen,wall.gateOpen);
+    assert.equal(stop.committed,false);
+    await f.attachRecoveredResources(draw);reattached=true;
+    assert.equal(f.authority.resumeNativeIntentProduction(receipt),true);
+    await untilProduction(f,()=>f.records.some(row=>row.kind==='farm-arrival-stop'&&row.committed),{publish:false});
+    assert.equal(stopRigPrepared,true);
+    assert.equal(f.records.filter(row=>row.kind==='farm-arrival-stop'&&row.committed).length,1);
+    const restarted=f.advance(.025);
+    assert(restarted.elapsed>at);
+    assert.equal(restarted.workers[0].hits,0);
+    assert.deepEqual([...f.errors,...f.faults,...draw.errors],[]);
+   }
+   if(count===2&&!raid){
     const clock={version:1,epoch:1,elapsed:at,safeUntil:at,anchorAbsoluteMs:0,paused:true,segments:[]};
     const last={byteOffset:8,epoch,semantic:'relative',resourceEnd};
     const present=async value=>{
@@ -654,12 +709,13 @@ for(const [kind,routeKind,marker,clockField,bindingField,capability] of [
     assert.equal(f.authority.resumeNativeIntentProduction(receipt),true);
     const restarted=f.advance(.025);
     assert(restarted.elapsed>at);
-    assert.equal(restarted.workers[0].nativeRouteAdmission,marker);
+    assert.equal(restarted.workers[0].nativeRouteAdmission,expectedAdmission);
     assert(restarted.structures.some(gate=>gate.id===wall.id&&gate.gateOpen>wall.gateOpen));
    }
    t.diagnostic(JSON.stringify({at,opening:wall.gateOpen,bodyId:ref.bodyId,ids,age:held.relativeTime}));
   }
  }finally{
+  releaseStop?.();
   admission?.dispose();for(const {binding,wallMesh,prototype} of walls){binding.dispose();wallMesh.dispose();prototype.material.dispose();}
   rig?.close();
   if(!reattached){draw?.client.dispose();await draw?.host.dispose();}

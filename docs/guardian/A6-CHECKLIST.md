@@ -325,6 +325,18 @@ en el cuerpo 1 a 10,80 s. Se publicó el canvas, el trabajador llegó a
 Home19 y Draw confirmó el drenaje.
 [Controles entre avances](performance/native-desert-ordinary-encounter-20261203.json).
 
+Antes de Stop24, la huida con portón recupera el Farm23 ya adquirido y los
+motores de su mismo corredor. El Draw sustituto exige el reloj de cada hoja
+y la asignación del trabajador en el primer envío. Los controles de uno y
+dos portones cubren los dos órdenes de retirada, rechazan un motor ausente
+o ligado a un ticket anterior y vuelven a preparar Stop24 sobre el rig
+original. La primera pasada física confirmó el cuerpo y el motor juntos a
+10,85 s. Tras corregir el reintento de Stop24, NVIDIA presentó también la
+parada, Home18, el regreso al turno civil y un único RaidEnded. El arnés
+esperó el refugio después de que ya se había reanudado el turno civil.
+Esa pasada terminó antes de comprobar el drenaje desde el menú.
+[Recibos del portón en apertura](performance/native-desert-ordinary-encounter-20261203.json).
+
 La admisión del nacimiento de Desierto comprueba el itinerario Farm restante si la caja de su ruta contiene un posible encuentro. Así admite al animal estacionario en el encuadre cercano cuando la ruta real deja más de 2,2 m y sigue rechazando el nacimiento solapado. El contacto durante la marcha todavía requiere su relevo nativo. [Contrastes del nacimiento](native-desert-mixed-flight-center-20261125.md#nacimiento-cerca-de-farm).
 
 En el encuadre norte de Desierto, Home18 sale con el facóquero todavía en su pose de nacimiento. La marcha al centro espera hasta que cualquier parada en el corredor restante del trabajador conserve la separación. NVIDIA confirmó ambas marchas en el mismo envío antes de Home19, cuatro golpes al centro y el regreso a Idle. [Recorrido y recibo](native-desert-mixed-flight-center-20261125.md#huida-por-el-corredor-norte).

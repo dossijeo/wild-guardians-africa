@@ -2295,11 +2295,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   function nativeRestoredFarmFlight(){
     const game=owningState,f=raidFlight,animal=f?.animal,worker=animal&&nativeRaidFlightMember(game,animal);
     if(!nativeWorkerLifecycle||!qualifyRaidEncounter||!f?.centerAttack||game.biome!=='desierto'||!f.raid.daytime||
-       animal.species!=='warthog'||animal.hitsRemaining!==2||worker?.nativeRouteAdmission!=='pending-farm-flight-stop'||
-       worker.hits||game.structures.some(isActiveGateMechanism))return null;
+       animal.species!=='warthog'||worker?.nativeRouteAdmission!=='pending-farm-flight-stop'||worker.hits)return null;
+    const gated=game.structures.some(isActiveGateMechanism);
+    if(gated?!(animal.hitsRemaining>0):animal.hitsRemaining!==2)return null;
     const farm=nativeFarmArrivalRouteExecution(worker.id),pending=restoredFlightAnimalPending();
     if(!farm||farm.arrived||!pending||pending.purpose!=='center'||pending.requestSequence<=f.farmSequence||
-       farm.bodyId!==f.workerBody||farm.binding.assignmentSequence!==f.farmSequence||farm.binding.gateIds.length||
+       farm.bodyId!==f.workerBody||farm.binding.assignmentSequence!==f.farmSequence||
+       (gated?!farm.binding.gateIds.length||!nativeRaidFlightFarmCheckpoint():farm.binding.gateIds.length)||
        farm.executedThrough!==game.elapsed||farm.yaw!==worker.heading||farm.running!==worker.running||
        !['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>farm[key]===worker[key])||
        !sameNativeWorldBoundary(nativeWorldBoundary(),farm.binding.reference.worldBoundary))return null;

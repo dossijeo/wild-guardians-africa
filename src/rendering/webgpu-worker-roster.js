@@ -292,16 +292,25 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
          typeof options.isCurrent!=='function')throw Error('Recovery requires a fresh worker');
       const birth=source.flightFarm;
       const flight=birth&&birth.version===1&&state.workers.length===1&&farm&&entry.entity.nativeRouteAdmission==='pending-farm-flight-stop'&&
-        birth.workerActor===r.actorId&&birth.bodyId===r.bodyId&&birth.at===source.execution.executedThrough&&
+        birth.workerActor===r.actorId&&birth.bodyId===r.bodyId&&birth.at<=source.execution.executedThrough&&
         birth.animalActor===nativeEntityNumericId(state.raid?.animals[0]?.id)&&
-        !b.gateIds.length&&!entry.entity.hits&&r.sourceRequest.version===1&&
+        !entry.entity.hits&&r.sourceRequest.version===1&&
         confirmedFlightSpawn(state,event=>event.id==='event-'+birth.raidSpawnSequence&&event.simulationTime===birth.at);
       if(birth&&!flight)throw Error('Recovery pose or committed owner differs');
       const current=()=>{try{
         const worker=entry.entity,e=source.execution;
-        if(flight&&(!confirmedFlightSpawn(state,event=>event.id===flight.id&&event.simulationTime===e.executedThrough)||
-           state.elapsed!==flight.simulationTime||state.raid?.id!==flight.raidFacts.id||worker.hits||
-           worker.nativeFarmFlightSample!==undefined))return false;
+        if(flight){
+          const sample=worker.nativeFarmFlightSample;
+          if(!confirmedFlightSpawn(state,event=>event.id===flight.id&&event.simulationTime===birth.at)||
+             state.raid?.id!==flight.raidFacts.id||worker.hits)return false;
+          if(e.executedThrough!==birth.at||sample!==undefined){
+            if(!b.gateIds.length||sample?.at!==e.executedThrough||sample.spawnTime!==birth.at||
+               sample.eventId!==birth.raidSpawnSequence||sample.bodyId!==r.bodyId||
+               !sameNativeReference(sample.nativeRoute,resources.nativeRoute)||
+               !['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining','running','gateWaiting']
+                 .every(key=>sample.pose?.[key]===worker[key]))return false;
+          }
+        }
         const nightHome=source.nightHomeAt===state.elapsed&&home&&nativeNightHomeExecutionAtEndpoint(state,worker,e)&&
           matchesNativeWorkerEndpointPose(e,resources.presentation);
         if(source.nightHomeAt!==undefined&&!nightHome)return false;
@@ -360,9 +369,12 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
       if(!current())throw Error('Recovery pose or committed owner differs');
       const support=source.terrain.prepareNativeRoute(resources.presentation,{terrainManifest:source.terrainManifest});
       const proofField=carry?'nativeConsequenceBinding':profile.bindingField;
+      // The sampled pose has already been checked. The stop retry compares
+      // the worker's policy without that changing execution sample.
+      const policyEntity=flight?{...entry.entity,nativeFarmFlightSample:undefined}:entry.entity;
       return prepareWorkerRoute(actorId,support,options,{resources,current,recoveryCut:source.recoveryCut,gateCount:source.gateCount,
         binding:{[proofField]:b,[profile.clockField]:r,...(home||carry?{}:farm?
-          {farmTaskPolicy:completedFarmPolicy(entry.entity,r.sourceRequest),...(flight?{farmFlightBirth:{
+          {farmTaskPolicy:completedFarmPolicy(policyEntity,r.sourceRequest),...(flight?{farmFlightBirth:{
             id:flight.id,at:flight.simulationTime,raid:flight.raidFacts.id,animal:flight.raidFacts.actors[0].id}}:{})}:task?
           {taskHomePolicy:farmTaskPolicy(entry.entity)}:{strollHomePolicy:farmTaskPolicy(entry.entity)})}});
     }

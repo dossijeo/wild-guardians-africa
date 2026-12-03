@@ -472,13 +472,62 @@
         },
         "movingGateControl": {
           "receipt": ".cache/regional-gate-support/desert-ordinary-gated-cut-0.65--14-15-loss.json",
-          "sha256": "f0ef4dcdce67f4d015702f4c4b789016ffda5ce6d86992229de09b8c12540b1d",
+          "sha256": "63d3e59442283595fe5221fe74dcb741fd9ee26e7be84c338116157002ae1cb9",
+          "revision": "Regenerated against fc5b41102, with the same clock, body pose and gate opening.",
           "gateId": 1000000,
           "clockAtRetirement": 10.73999999999998,
           "gateOpening": 0.6158244453326578,
           "stopCommitted": false,
           "error": "Native intent production failed: Native resource preparer closed",
-          "scope": "The gated encounter still lacks a recovery assignment at this cut. The test confirms the authoritative opening and retained Stop24 proposal."
+          "scope": "The base revision lacks a recovery assignment at this cut. The test confirms the authoritative opening and retained Stop24 proposal."
+        }
+      },
+      "gatedFarmFlightRecovery": {
+        "base": "fc5b41102a08b47983ba0dde342ba246c8177f5f",
+        "scope": "Terminal replacement after a separated daytime RaidSpawned, while the original gated Farm23 still owns the worker and Stop24 is pending.",
+        "focalTest": "node --test --test-name-pattern 'at Desert raid birth' tests/native-terminal-farm-gate-recovery.test.js",
+        "cpu": {
+          "finalReceipt": ".cache/regional-gate-support/gated-flight-held-rig-final.tap",
+          "finalSha256": "da532ec6d18abc1eb154eacefe60b8ed62ca3b95b51f885a8ea6c0d8560da619",
+          "passed": 5,
+          "impactReceipt": ".cache/regional-gate-support/gated-flight-held-impact.tap",
+          "impactSha256": "2d14538df29ca26103cd491f864a40b611287641e83c749388535ef151334c42",
+          "impactPassed": 75,
+          "productionBuild": ".cache/regional-gate-support/gated-flight-held-product-build.log",
+          "baseReceipt": ".cache/regional-gate-support/gated-flight-held-base.tap",
+          "baseScenariosFailed": 3,
+          "stopRetryFailureReceipt": ".cache/regional-gate-support/gated-flight-held-rig-red.tap",
+          "stopRetryScenariosFailed": 2,
+          "oracles": [
+            "The same world, body and gate clock must be submitted before release.",
+            "Draw rejects the replacement when a gate clock is missing or belongs to the prepared ticket.",
+            "The original worker rig accepts the fresh Stop24 once the verified execution sample is excluded from its policy."
+          ]
+        },
+        "hardwareBeforeStopRetryFix": {
+          "receipt": ".cache/regional-gate-support/desert-encounter-gated-flight-recovery-retry-refused-nvidia.json",
+          "sha256": "16fa16112f87b4428edd1bbd61b68b2d0c6bcb1fa1ec1840955eff1131f46a17",
+          "spawn": 10.799999999999983,
+          "replacementClock": 10.849999999999982,
+          "gate": 1000000,
+          "openingAtHeldStop": 0.3824911119993354,
+          "body": 1,
+          "error": "Native stopped worker changed during preparation"
+        },
+        "hardwareAfterStopRetryFix": {
+          "receipt": ".cache/regional-gate-support/desert-encounter-gated-flight-recovery-saved-home-oracle-nvidia.json",
+          "sha256": "44322f9ba7d54a0c00412ec9f9fb1b48ad650597bdcea1fe098dcb5c1a19c761",
+          "replacementClock": 10.89999999999998,
+          "replacementFrame": 1,
+          "replayedThrough": 100,
+          "replacementStopFrame": 8,
+          "replacementStopClock": 14.049999999999914,
+          "replacementHomeFrame": 9,
+          "absenceOfHomeBindingFrame": 15,
+          "raidEndedAt": 82.0400000000018,
+          "canvasPublished": true,
+          "browserErrors": 0,
+          "scope": "The original QA wait required Home after RaidEnded. The civil turn had already restarted. This run did not reach the menu drain check."
         }
       }
     }

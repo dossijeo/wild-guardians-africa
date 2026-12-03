@@ -173,7 +173,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
        pendingAnimalCrop.previousStrike!==undefined||pendingAnimalCrop.previousShieldCrop!==undefined||
        q.actorId!==restoredFlight.animalActor||q.actorId===farm.actorId||q.bodyId===farm.bodyId||
        q.purpose!=='center'||q.restore||q.nativeSession!==farm.worldBoundary.nativeSession||
-       q.requestSequence<=flightFarm.assignmentSequence||flightFarm.gateIds.length||
+       q.requestSequence<=flightFarm.assignmentSequence||
        !matches(peer.current,{actorId:farm.actorId,assignmentSequence:flightFarm.assignmentSequence,routeHandle:farm.expectedRouteHandle})))
       throw Error('Invalid restored native Farm flight cohort');
     if(restoredFlight!==null&&!flightFarmBirth&&(restoredFlight.version!==1&&!birth||restoredRefugeReturn!==null||recoveredAnimalId!=null||
