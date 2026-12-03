@@ -13,6 +13,25 @@ const result=()=>({position:new Float32Array([0,0,0,1,0,0,0,0,1]),normal:new Flo
 test('mud preparation preserves the confirmed snapshot and returns owned geometry',async()=>{
  const worker=new WorkerFake(),preparer=createWebGpuMudPreparer({worker}),input=payload(),pending=preparer.prepare(input,1);assert.notEqual(worker.sent[0].input.heights,input.mudInputs.heights);worker.reply({id:worker.sent[0].id,result:result()});const geometry=await pending;assert.equal(geometry.attributes.position.count,3);assert.equal(input.mudInputs.heights.length,49*49);geometry.dispose();preparer.dispose();assert.equal(worker.terminated,true);
 });
+test('water triangles stay available to the checkpoint while the worker builds the bed',async()=>{
+ const worker=new WorkerFake(),preparer=createWebGpuMudPreparer({worker}),input=payload();
+ input.mudInputs.terrainState={version:1,biome:'mangrove',seed:1,settlements:[]};
+ input.water=new Float32Array(9);
+ const bank=new Uint8Array(35*35),bed={nx:2,nz:2,width:1,height:1,minX:0,minZ:0,lo:0,span:1,bytes:new Uint8Array(16)};
+ let selected;
+ try {
+  const request=preparer.prepare(input,1,{onWaterBed:value=>{selected=value;}});
+  assert.notEqual(worker.sent[0].input.waterPositions.buffer,input.water.buffer);
+  worker.reply({id:worker.sent[0].id,result:null,bank,waterBed:bed});
+  assert.equal(await request,null);assert.equal(selected,bed);
+  const missing=preparer.prepare(input,2);
+  worker.reply({id:worker.sent[1].id,result:null,bank});await assert.rejects(missing,/water bed/);
+  const provided=preparer.prepare({...input,waterBed:bed},3);
+  assert.equal(worker.sent[2].input.waterPositions,undefined);
+  worker.reply({id:worker.sent[2].id,result:null,bank});await provided;
+ } finally {preparer.dispose();}
+});
+
 test('a region without mud geometry still delivers its bank mask at the prepared revision',async()=>{
  const worker=new WorkerFake(),preparer=createWebGpuMudPreparer({worker}),input=payload();
  input.mudInputs.terrainState={version:1,biome:'mangrove',seed:1,settlements:[]};

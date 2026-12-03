@@ -1,3 +1,4 @@
+import {validateWaterBed} from '../world/terrain-resource-payload.js';
 import {MudWorkerQueue} from '../../tools/trees/mud-worker-queue.js';
 import {rebuildMudGeometry} from '../../tools/trees/mud-worker-geometry.js';
 
@@ -6,7 +7,7 @@ import {rebuildMudGeometry} from '../../tools/trees/mud-worker-geometry.js';
 export function createWebGpuMudPreparer({worker=null,limit=16}={}){
  const ownedWorker=worker??new Worker(new URL('../../tools/trees/mud-worker-browser.js',import.meta.url),{type:'module'});
  const queue=new MudWorkerQueue(ownedWorker,{limit}),requests=new Map();let closed=false;
- async function prepare(payload,revision,{signal,onBank}={}){
+ async function prepare(payload,revision,{signal,onBank,onWaterBed}={}){
   const input=payload?.mudInputs;
   if(closed)throw Error('Mud preparer disposed');
   const terrain=payload?.terrain?.positions,site=input?.site;
@@ -16,10 +17,12 @@ export function createWebGpuMudPreparer({worker=null,limit=16}={}){
   const abort=()=>{if(requests.get(key)===token)queue.invalidate(key);};signal?.addEventListener('abort',abort,{once:true});
   try{
    const copied={...input,heights:input.heights.slice()};
+   if(input.terrainState&&payload.water?.length&&!payload.waterBed)copied.waterPositions=payload.water.slice();
    const result=await queue.request(key,revision,copied);
    if(closed||signal?.aborted||requests.get(key)!==token)throw new DOMException('Mud preparation cancelled','AbortError');
    if(input.terrainState){
     if(!(result.bank instanceof Uint8Array)||result.bank.length!==35*35)throw Error('Missing prepared mangrove bank');
+    if(copied.waterPositions){validateWaterBed(result.waterBed);onWaterBed?.(result.waterBed);}
     onBank?.(result.bank);
    }
    return rebuildMudGeometry(result.result);

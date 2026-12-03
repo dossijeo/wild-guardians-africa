@@ -50,7 +50,7 @@ El control sobre **píxeles físicos** usa el error medio absoluto de canales RG
 
 En el tríptico del guardado original, la columna central ya incluye el nuevo cielo. Sirve de control anterior a los cambios de arena, edificios, objetos y fluidos. Los controles aislados anteriores sí comparan el cielo antiguo con el nuevo.
 
-| MAE RGB de la escena completa, sobre 255 | WebGPU inicial | WebGPU actual |
+| MAE RGB de la escena completa, sobre 255 | WebGPU inicial | Tras los ajustes de cielo, fluidos y aldea |
 |---|---:|---:|
 | Desierto | 19,67 | 13,29 |
 | Sabana | 29,43 | 12,80 |
@@ -61,7 +61,7 @@ En el tríptico del guardado original, la columna central ya incluye el nuevo ci
 
 La forma de las dunas se lee ahora desde la aldea. En el rectángulo de arena desnuda, la diferencia media pasó de 7,55 a 5,38 y la diferencia absoluta de luminancia lineal de 0,0348 a 0,0106. En el recorte de edificios pasó de 28,19 a 6,63 niveles RGB. En Gran Cañón, el rectángulo interior del cauce pasó de 21,70 a 3,37. Hubo un resultado intermedio importante: corregir solo la transferencia de salida dejó el cauce en **94,27** durante la pausa porque la previsualización todavía reflejaba blanco. El control de los panoramas originales descubrió y permitió corregir ese segundo defecto.
 
-En las seis vistas siguen viéndose diferencias. Las más claras son los estratos ausentes de las paredes de Gran Cañón, las manchas de suelo y orillas de Manglares, y la silueta lejana en varios biomas. En Sabana sigue habiendo cuerpos con superficies negras. Las medias incluyen toda la imagen y no bastan para identificar el material responsable de cada píxel.
+En esa primera serie se distinguían los estratos ausentes de las paredes de Gran Cañón, las manchas de suelo y orillas de Manglares y la silueta lejana en varios biomas. Los controles posteriores de estratos, horizonte y sustrato figuran en la matriz. En la vista de Sabana quedan por atribuir las superficies negras de los cuerpos. Las medias incluyen toda la imagen y no bastan para identificar el material responsable de cada píxel.
 
 ## Inventario y decisiones por componente
 
@@ -89,7 +89,7 @@ En las seis vistas siguen viéndose diferencias. Las más claras son los estrato
 | Desierto | Duna con normal aérea, microdesgaste residual, mesorrelieve y bandas suaves. | Mismo recurso `aerial_beach_01-normal.png`, escala 1/30, amplitud 0,65, desgaste 0,55 y base geométrica de borde/especular. | Se recupera el relieve en el suelo desnudo. Las dunas lejanas ya están presentes. Persisten diferencias de atmósfera a distancia, vegetación y materiales de portón. |
 | Sabana | `savannaGround=fine`, hierba continua con máscara y detalle en árboles cercanos. | Luz diurna del suelo y de la hierba, luz nocturna 1,55 y aldea graduada. | Persisten diferencias de árboles, distribución visible de cobertura y suelo en zonas de desgaste. |
 | Gran Río | Suelo fino, islas de aldea, ribera terrosa, agua regional. | Ajustes de suelo e iluminación nocturna de hierba, aldea y salida del agua. Las constantes diurnas de hierba ya recibían el reemplazo regional. | Validar orilla de cauce, transición tierra/agua y acción del reflejo en movimiento. |
-| Manglares | Sustrato completo, musgo en dos orientaciones, mezcla con tierra y sedimento por distancia a agua, Holly con dos rangos y caché `fixed512`. | El terreno ordinario combina tierra y musgo con su caché regional de cobertura, orientación, oclusión y rugosidad. Se verificaron 25 regiones y tres horarios desde Continuar. Holly tiene iluminación nocturna y dos rangos validados en NVIDIA. | Persisten el borde poligonal y el color del agua, contrastes en los helechos y diferencias de sombra. Queda medir el coste al entrar nuevas regiones en cámara. [Suelo, barro y orilla](mangrove/README.md) |
+| Manglares | Sustrato completo, musgo en dos orientaciones, mezcla con tierra y sedimento por distancia a agua, Holly con dos rangos y caché `fixed512`. | El terreno ordinario combina tierra y musgo con su caché regional de cobertura, orientación, oclusión y rugosidad. Se verificaron 25 regiones y tres horarios desde Continuar. Holly tiene iluminación nocturna y dos rangos validados en NVIDIA. | El lecho óptico y la transparencia recuperan la orilla del agua regional en los tres horarios. Quedan el detalle del reflejo, el sedimento, los contrastes en los helechos y las sombras. [Agua antes y después](mangrove/water/comparison.jpg). Queda medir el coste al entrar nuevas regiones en cámara. [Suelo, barro y orilla](mangrove/README.md) |
 | Gran Cañón | Suelo cálido en sombra, estratos y normales suavizadas, ribera equilibrada, núcleo de agua opaco, horizonte, reflexión diurna calmada. | Pared de roca proyectada en su eje dominante, arena de depósito con normal y rugosidad propias, suelo cálido y agua corregida. | El horizonte nativo prolonga el canal y las paredes. Persisten diferencias de sombra en la ribera, detalle del agua y vegetación distante. [Comparación en tres horarios](canyon/comparison.jpg) |
 | Volcanes | Ceniza con máscara, roca estratificada, noche de espectro frío y lava aprobada. | Luz nocturna del suelo, salida de lava y aldea graduada. | Queda comprobar mezcla ceniza/roca, emisión de los sólidos y su transición hasta fondo. La lava aislada no cubre esas superficies. |
 

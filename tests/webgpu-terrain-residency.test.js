@@ -33,6 +33,23 @@ test('terrain publication exposes the complete replacement before notifying cons
  admission.publish('0,0',old,[oldMesh],()=>{});await flush();const group=new THREE.Group(),ground=new THREE.Mesh(),water=new THREE.Mesh();group.add(ground,water);admission.publish('0,0',group,[ground,water],()=>{});await flush();assert.deepEqual(notifications.at(-1),{key:'0,0',children:[group]});assert.equal(admission.isVisible('0,0',ground),true);admission.dispose();
 });
 
+test('regional water retires with its revision and an evicted bed cannot be rewritten on replay',()=>{
+ const material=new THREE.MeshBasicMaterial(),waterMaterial=new THREE.MeshBasicMaterial();
+ const view=createWebGpuTerrainResidency({scene:new THREE.Scene(),material,waterMaterial,canEvictVisualLocal:()=>true});
+ let retired=0;
+ waterMaterial.userData.createRegionalWater=()=>{const regional=new THREE.MeshBasicMaterial();regional.addEventListener('dispose',()=>retired++);return regional;};
+ const data=chunk();data.water=new Float32Array(9);
+ data.waterBed={nx:2,nz:2,width:1,height:1,minX:0,minZ:0,lo:0,span:1,bytes:new Uint8Array(16)};
+ try{
+  assert.equal(view.replace(data,1,'world'),true);
+  assert.notEqual(view.waterForGround(view.get(0,0)).material,waterMaterial);
+  assert.equal(view.evictVisualLocal(0,0),true);assert.equal(retired,1);
+  data.waterBed.bytes[3]=1;
+  assert.throws(()=>view.replace(data,1,'world'),/Evicted terrain revision payload changed/);
+  data.waterBed.bytes[3]=0;assert.equal(view.replace(data,1,'world'),true);
+ }finally{view.dispose();material.dispose();waterMaterial.dispose();}
+ assert.equal(retired,2);
+});
 function chunk(cx=0,cz=0){const positions=new Float32Array(49*49*3),colors=new Float32Array(49*49*3),indices=new Uint16Array(48*48*6);for(let z=0;z<49;z++)for(let x=0;x<49;x++){const i=(z*49+x)*3;positions.set([x-24,(x+z)/10,z-24],i);colors.set([.2,.4,.6],i);}for(let z=0;z<48;z++)for(let x=0;x<48;x++){const a=z*49+x,k=(z*48+x)*6;indices.set([a,a+49,a+1,a+1,a+49,a+50],k);}return {authority:'spatial-wasm',cx,cz,terrain:{positions,colors,indices}};}
 test('mud geometry shares the terrain admission subtree and is disposed on abort',()=>{
  const scene=new THREE.Scene(),material=new THREE.MeshBasicMaterial(),mudMaterial=new THREE.MeshBasicMaterial(),mudGeometry=new THREE.BufferGeometry(),view=createWebGpuTerrainResidency({scene,material,mudMaterial,pipelineAdmission:{prepare:async()=>{}}});let disposed=0;mudGeometry.addEventListener('dispose',()=>disposed++);

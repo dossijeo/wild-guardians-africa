@@ -1,6 +1,8 @@
 import {validateSpatialTerrainState} from './wild-engine/spatial-state.js';
 import {validateTerrainResourceRemoval} from './terrain-resource-removal.js';
 
+export function validateWaterBed(b){if(!b||!Number.isSafeInteger(b.nx)||!Number.isSafeInteger(b.nz)||b.nx<2||b.nz<2||b.nx>513||b.nz>513||![b.minX,b.minZ,b.width,b.height,b.lo,b.span].every(Number.isFinite)||b.width<=0||b.height<=0||b.span<=0||!(b.bytes instanceof Uint8Array)||b.bytes.length!==b.nx*b.nz*4)throw TypeError('Invalid authoritative water bed');}
+
 // Own only the rendering projection accepted by the authoritative terrain channel.
 export function copyTerrainResourcePayload(data,capturedAt=undefined){
   if(capturedAt!==undefined&&(!Number.isFinite(capturedAt)||capturedAt<0))throw TypeError('Invalid terrain capture time');
@@ -8,7 +10,7 @@ export function copyTerrainResourcePayload(data,capturedAt=undefined){
   else if(data?.authority!=='spatial-wasm'||!Number.isSafeInteger(data.cx)||!Number.isSafeInteger(data.cz)||!(data.terrain?.positions instanceof Float32Array)||!(data.terrain?.colors instanceof Float32Array)||!(data.terrain?.indices instanceof Uint16Array))throw TypeError('Invalid authoritative terrain');
   if(data.groundMask!==undefined&&(!(data.groundMask instanceof Uint8Array)||data.groundMask.length!==35*35*4))throw TypeError('Invalid authoritative ground mask');
   if(data.water!==undefined&&(!(data.water instanceof Float32Array)||data.water.length%9!==0))throw TypeError('Invalid authoritative water');
-  if(data.waterBed!==undefined){const b=data.waterBed;if(!b||!Number.isSafeInteger(b.nx)||!Number.isSafeInteger(b.nz)||b.nx<2||b.nz<2||b.nx>513||b.nz>513||![b.minX,b.minZ,b.width,b.height,b.lo,b.span].every(Number.isFinite)||b.width<=0||b.height<=0||b.span<=0||!(b.bytes instanceof Uint8Array)||b.bytes.length!==b.nx*b.nz*4)throw TypeError('Invalid authoritative water bed');}
+  if(data.waterBed!==undefined)validateWaterBed(data.waterBed);
   if(data.waterShore!==undefined&&(!(data.waterShore instanceof Float32Array)||!data.water||data.waterShore.length!==data.water.length/3||!data.waterShore.every(Number.isFinite)))throw TypeError('Invalid authoritative water shore');
   if(data.mudInputs!==undefined){const m=data.mudInputs,site=m?.site;if(!m||m.cx!==data.cx||m.cz!==data.cz||!Number.isSafeInteger(m.seed)||m.seed<0||m.seed>0xffffffff||!Number.isFinite(m.scale)||m.scale<=0||!(m.heights instanceof Float32Array)||m.heights.length!==49*49||!m.heights.every(Number.isFinite)||!Array.isArray(m.inside)||m.inside.length!==130||m.inside.some(row=>!Array.isArray(row)||row.length!==3||!Number.isFinite(row[0])||!Number.isFinite(row[1])||typeof row[2]!=='boolean')||!Array.isArray(m.slopes)||m.slopes.length!==10||m.slopes.some(row=>!Array.isArray(row)||row.length!==3||!row.every(Number.isFinite))||site!==null&&(!site||![site.x,site.z,site.clearRadius].every(Number.isFinite)||site.clearRadius<0))throw TypeError('Invalid authoritative mud inputs');}
   if(data.mudInputs?.terrainState!==undefined){const source=validateSpatialTerrainState(data.mudInputs.terrainState);if(source.biome!=='mangrove'||source.seed!==data.mudInputs.seed)throw TypeError('Invalid confirmed mangrove terrain source');}

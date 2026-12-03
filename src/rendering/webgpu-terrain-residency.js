@@ -6,6 +6,11 @@ import {createTerrainAdmission} from './webgpu-terrain-admission.js';
 import {SpatialSurfaceView} from '../world/wild-engine/spatial-surface-view.js';
 import {validateTerrainResourceRemoval} from '../world/terrain-resource-removal.js';
 
+function sameWaterBed(a,b){
+ if(!a||!b)return !a&&!b;
+ return ['nx','nz','minX','minZ','width','height','lo','span'].every(k=>Object.is(a[k],b[k]))&&a.bytes.length===b.bytes.length&&a.bytes.every((v,i)=>v===b.bytes[i]);
+}
+
 // Worker-owned render residency for the existing Wild Engine chunk payload.
 // The caller owns the material and ensures it is ready before publication.
 // Revision/tombstone ordering prevents old chunk messages from resurrecting an
@@ -29,7 +34,7 @@ export function createWebGpuTerrainResidency({scene,material,waterMaterial=null,
  function validateEvictedPayload(key,payload,revision,epoch){
   const prior=visualEvictions.get(key);if(!prior||prior.revision!==revision||prior.epoch!==epoch)return;
   const equal=(a,b)=>a==null&&b==null||!!a&&!!b&&a.length===b.length&&a.every((value,index)=>Object.is(value,b[index]));
-  if(!equal(prior.positions,payload.terrain.positions)||!equal(prior.colors,payload.terrain.colors)||!equal(prior.indices,payload.terrain.indices)||!equal(prior.water,payload.water?.length?payload.water:null)||!equal(prior.groundMask,payload.groundMask??null)||prior.mud!==(payload.mudInputs?JSON.stringify(payload.mudInputs):null))throw Error('Evicted terrain revision payload changed');
+  if(!equal(prior.positions,payload.terrain.positions)||!equal(prior.colors,payload.terrain.colors)||!equal(prior.indices,payload.terrain.indices)||!equal(prior.water,payload.water?.length?payload.water:null)||!equal(prior.groundMask,payload.groundMask??null)||!sameWaterBed(prior.waterBed,payload.waterBed)||prior.mud!==(payload.mudInputs?JSON.stringify(payload.mudInputs):null))throw Error('Evicted terrain revision payload changed');
  }
  function validateRevision(payload,revision,epoch=null,{publicationEpoch=epoch,publicationRevision=revision,publicationOrder=undefined}={}){
   check(payload?.cx,payload?.cz,revision);
@@ -44,19 +49,20 @@ export function createWebGpuTerrainResidency({scene,material,waterMaterial=null,
  // until commit or abort. Identity checks cannot detect in-place mutations.
  // This only prepares CPU geometry: it is not an atomic batch or GPU-ready
  // certificate, and admission may still complete asynchronously after commit.
- function prepareRevision(payload,revision,epoch=null,{publicationEpoch=epoch,publicationRevision=revision,publicationOrder=undefined,mudGeometry=null,mudPrepared=false,shoreMask=null}={}){
+ function prepareRevision(payload,revision,epoch=null,{publicationEpoch=epoch,publicationRevision=revision,publicationOrder=undefined,mudGeometry=null,mudPrepared=false,shoreMask=null,waterBed=payload.waterBed}={}){
   const key=check(payload?.cx,payload?.cz,revision);
   if(!canInstall(key,revision,epoch))return null;
   validateRevision(payload,revision,epoch,{publicationEpoch,publicationRevision,publicationOrder});
   validateEvictedPayload(key,payload,revision,epoch);
   const terrain=payload.terrain,identity={cx:payload.cx,cz:payload.cz,positions:terrain.positions,colors:terrain.colors,indices:terrain.indices,water:payload.water,groundMask:payload.groundMask},visualReadmission=visualEvictions.has(key)&&versions.get(key)===revision&&epochs.get(key)===epoch;
   if(typeof mudPrepared!=='boolean'||mudPrepared&&!payload.mudInputs||mudGeometry!==null&&(!mudGeometry.isBufferGeometry||!mudMaterial||!publisher))throw TypeError('Invalid prepared mud geometry');
-  let geometry,mesh,waterGeometry,water,mud,chunkMaterial;
-  try{geometry=nativeTerrainBuffer(terrain);chunkMaterial=materialFactory?.(payload,shoreMask)??material;if(!chunkMaterial?.isMaterial)throw TypeError('Invalid chunk material');mesh=new THREE.Mesh(geometry,chunkMaterial);mesh.position.set(payload.cx*48,0,payload.cz*48);mesh.receiveShadow=true;mesh.userData.ground=true;mesh.userData.spatialAuthority=payload.authority;mesh.userData.spatialTerrainRevision=revision;mesh.userData.checkpointGroundMask=payload.groundMask?.slice()??null;mesh.userData.checkpointMud=mudPrepared?JSON.stringify(payload.mudInputs):null;mesh.userData.unrecordedMudInputs=!!payload.mudInputs&&!mudPrepared;mesh.userData.mudSurface=mudGeometry?.userData??null;if(payload.water?.length){waterGeometry=nativeWaterBuffer(payload.water);water=new THREE.Mesh(waterGeometry,waterMaterial);water.position.copy(mesh.position);water.receiveShadow=true;water.userData.nativeFluid='chunk';water.userData.spatialTerrainRevision=revision;}if(mudGeometry){mud=new THREE.Mesh(mudGeometry,mudMaterial);mud.position.copy(mesh.position);mud.receiveShadow=true;mud.userData.mudSurface=mudGeometry.userData;}}
-  catch(error){if(mesh?.parent===scene)scene.remove(mesh);if(water?.parent===scene)scene.remove(water);geometry?.dispose();if(chunkMaterial&&!borrowedMaterials.has(chunkMaterial))chunkMaterial.dispose();waterGeometry?.dispose();throw error;}
+  let geometry,mesh,waterGeometry,water,mud,chunkMaterial,regionalWater;
+  const disposeWater=()=>{waterGeometry?.dispose();regionalWater?.dispose();};
+  try{geometry=nativeTerrainBuffer(terrain);chunkMaterial=materialFactory?.(payload,shoreMask)??material;if(!chunkMaterial?.isMaterial)throw TypeError('Invalid chunk material');mesh=new THREE.Mesh(geometry,chunkMaterial);mesh.position.set(payload.cx*48,0,payload.cz*48);mesh.receiveShadow=true;mesh.userData.ground=true;mesh.userData.spatialAuthority=payload.authority;mesh.userData.spatialTerrainRevision=revision;mesh.userData.checkpointGroundMask=payload.groundMask?.slice()??null;mesh.userData.checkpointWaterBed=payload.waterBed?{...payload.waterBed,bytes:payload.waterBed.bytes.slice()}:null;mesh.userData.checkpointMud=mudPrepared?JSON.stringify(payload.mudInputs):null;mesh.userData.unrecordedMudInputs=!!payload.mudInputs&&!mudPrepared;mesh.userData.mudSurface=mudGeometry?.userData??null;if(payload.water?.length){waterGeometry=nativeWaterBuffer(payload.water);if(waterBed)regionalWater=waterMaterial.userData.createRegionalWater?.(waterBed);water=new THREE.Mesh(waterGeometry,regionalWater??waterMaterial);water.position.copy(mesh.position);water.receiveShadow=true;water.userData.nativeFluid='chunk';water.userData.spatialTerrainRevision=revision;}if(mudGeometry){mud=new THREE.Mesh(mudGeometry,mudMaterial);mud.position.copy(mesh.position);mud.receiveShadow=true;mud.userData.mudSurface=mudGeometry.userData;}}
+  catch(error){if(mesh?.parent===scene)scene.remove(mesh);if(water?.parent===scene)scene.remove(water);geometry?.dispose();if(chunkMaterial&&!borrowedMaterials.has(chunkMaterial))chunkMaterial.dispose();disposeWater();throw error;}
   if(water)waterByGround.set(mesh,water);
   const group=publisher?new THREE.Group():null;if(group){group.add(mesh);if(water)group.add(water);if(mud)group.add(mud);}
-  let active=true,released=false,applied=false,base=null,leased=null,activating=false;const disposeOwned=(includeMud=true)=>{geometry.dispose();if(!borrowedMaterials.has(chunkMaterial))chunkMaterial.dispose();waterGeometry?.dispose();if(includeMud)mudGeometry?.dispose();};let resourceLease;try{resourceLease=resourceRegistry?.adopt({namespace:'terrain',key:`${epoch??'local'}:${key}:${revision}:${++nextResourceId}`,bytes:terrain.positions.byteLength+terrain.colors.byteLength+terrain.indices.byteLength+(payload.water?.byteLength??0)+(payload.groundMask?.byteLength??0)+(chunkMaterial.userData.ownedTerrainTextureBytes??0)+(mudGeometry?Object.values(mudGeometry.attributes).reduce((n,a)=>n+a.array.byteLength,0):0),dispose:disposeOwned});}catch(error){disposeOwned(false);throw error;}let holds=0;const retire=()=>{if(released&&holds===0){if(resourceLease)resourceLease.release();else disposeOwned();}};const release=()=>{if(released)return;released=true;retire();};releases.set(mesh,release);retainers.set(mesh,()=>{if(released)throw Error('Terrain resource already retired');holds++;let done=false;return ()=>{if(done)return;done=true;holds--;retire();};});
+  let active=true,released=false,applied=false,base=null,leased=null,activating=false;const disposeOwned=(includeMud=true)=>{geometry.dispose();if(!borrowedMaterials.has(chunkMaterial))chunkMaterial.dispose();disposeWater();if(includeMud)mudGeometry?.dispose();};let resourceLease;try{resourceLease=resourceRegistry?.adopt({namespace:'terrain',key:`${epoch??'local'}:${key}:${revision}:${++nextResourceId}`,bytes:terrain.positions.byteLength+terrain.colors.byteLength+terrain.indices.byteLength+(payload.water?.byteLength??0)+(payload.groundMask?.byteLength??0)+(chunkMaterial.userData.ownedTerrainTextureBytes??0)+(regionalWater?.userData.ownedTerrainTextureBytes??0)+(mudGeometry?Object.values(mudGeometry.attributes).reduce((n,a)=>n+a.array.byteLength,0):0),dispose:disposeOwned});}catch(error){disposeOwned(false);throw error;}let holds=0;const retire=()=>{if(released&&holds===0){if(resourceLease)resourceLease.release();else disposeOwned();}};const release=()=>{if(released)return;released=true;retire();};releases.set(mesh,release);retainers.set(mesh,()=>{if(released)throw Error('Terrain resource already retired');holds++;let done=false;return ()=>{if(done)return;done=true;holds--;retire();};});
   function rollbackLogical(){if(!applied)return false;if(entries.get(key)!==mesh||versions.get(key)!==revision)throw Error('Terrain ownership changed during logical rollback');const restore=(map,value)=>{if(value.present)map.set(key,value.value);else map.delete(key);};restore(entries,base.entry);restore(versions,base.version);restore(epochs,base.epoch);restore(visualEvictions,base.eviction);restore(waters,base.water);restore(surfaceView.chunks,base.surface);applied=false;base=null;return true;}
   const token={object:group??mesh,surfaceMesh:mesh,visualReadmission,applyLogical(){
    if(!active)throw Error('Terrain preparation already consumed');if(leased&&!activating)throw Error('Terrain preparation reserved for batch');if(applied)throw Error('Terrain preparation already applied');if(payload.cx!==identity.cx||payload.cz!==identity.cz||payload.terrain!==terrain||terrain.positions!==identity.positions||terrain.colors!==identity.colors||terrain.indices!==identity.indices||payload.water!==identity.water||payload.groundMask!==identity.groundMask){token.abort();throw Error('Prepared terrain payload changed');}check(payload.cx,payload.cz,revision);if(!canInstall(key,revision,epoch)){token.abort();return false;}
@@ -81,7 +87,7 @@ export function createWebGpuTerrainResidency({scene,material,waterMaterial=null,
   // Three r180 promotes native Uint16 indices to Uint32 in WebGPUAttributeUtils.
   // Compare their canonical values, not the backend's storage representation.
   const equal=(a,b)=>a==null&&b==null||!!a&&!!b&&a.length===b.length&&a.every((value,index)=>Object.is(value,b[index]));
-  const sameContent=()=>equal(mesh.geometry.attributes.position.array,payload.terrain.positions)&&equal(mesh.geometry.attributes.color.array,payload.terrain.colors)&&equal(mesh.geometry.index.array,payload.terrain.indices)&&equal(water?.geometry.attributes.position.array??null,payload.water?.length?payload.water:null)&&equal(mesh.userData.checkpointGroundMask,payload.groundMask??null)&&mesh.userData.checkpointMud===(payload.mudInputs?JSON.stringify(payload.mudInputs):null);
+  const sameContent=()=>equal(mesh.geometry.attributes.position.array,payload.terrain.positions)&&equal(mesh.geometry.attributes.color.array,payload.terrain.colors)&&equal(mesh.geometry.index.array,payload.terrain.indices)&&equal(water?.geometry.attributes.position.array??null,payload.water?.length?payload.water:null)&&equal(mesh.userData.checkpointGroundMask,payload.groundMask??null)&&sameWaterBed(mesh.userData.checkpointWaterBed,payload.waterBed)&&mesh.userData.checkpointMud===(payload.mudInputs?JSON.stringify(payload.mudInputs):null);
   if(!sameContent())return null;
   const terrain=payload.terrain,cx=payload.cx,cz=payload.cz;let active=true,applied=false,leased=null;
   const current=()=>!closed&&entries.get(key)===mesh&&publisher.isVisible(key,mesh)&&versions.get(key)===(applied?revision:priorRevision)&&epochs.get(key)===epoch&&payload.cx===cx&&payload.cz===cz&&payload.terrain===terrain&&sameContent();
@@ -143,11 +149,11 @@ export function createWebGpuTerrainResidency({scene,material,waterMaterial=null,
   // confirmed content. Reject further evictions when this bounded journal is
   // full rather than discard the evidence needed to validate restoration.
   const positions=old.geometry.attributes.position.array,colors=old.geometry.attributes.color.array,indices=old.geometry.index.array,water=waters.get(key)?.geometry.attributes.position.array??null,groundMask=old.userData.checkpointGroundMask??null;
-  const mud=old.userData.checkpointMud??null;
-  const bytes=positions.byteLength+colors.byteLength+indices.byteLength+(water?.byteLength??0)+(groundMask?.byteLength??(groundMask?.length??0)*8)+(mud?.length??0)*2;
+  const mud=old.userData.checkpointMud??null,waterBed=old.userData.checkpointWaterBed;
+  const bytes=positions.byteLength+colors.byteLength+indices.byteLength+(water?.byteLength??0)+(groundMask?.byteLength??(groundMask?.length??0)*8)+(mud?.length??0)*2+(waterBed?.bytes.byteLength??0);
   const retained=[...visualEvictions.values()].reduce((sum,item)=>sum+item.bytes,0);
   if(visualEvictions.size>=64||retained+bytes>16*1024*1024)return false;
-  const snapshot={epoch,revision,positions:positions.slice(),colors:colors.slice(),indices:indices.slice(),water:water?.slice()??null,groundMask:groundMask?.slice()??null,mud,bytes};
+  const snapshot={epoch,revision,positions:positions.slice(),colors:colors.slice(),indices:indices.slice(),water:water?.slice()??null,groundMask:groundMask?.slice()??null,waterBed,mud,bytes};
   visualEvictionKey=key;
   try{
    entries.delete(key);surfaceView.remove(cx,cz);visualEvictions.set(key,snapshot);

@@ -36,8 +36,24 @@ En NVIDIA Turing se presentaron 25 texturas en los tres horarios. Durante el rec
 
 Cada textura RGBA8 de 514 × 514 y sus diez niveles ocupan 1.408.360 bytes de datos de imagen. A 25 regiones corresponden 33,58 MiB, además de las máscaras de entrada y la memoria interna del controlador. Esta prueba midió reutilización al mover la cámara dentro de la cobertura residente. Quedan por medir el coste temporal del primer horneado y el de sustituir regiones en movimiento. El recorte del interior de la charca conservó el mismo error antes y después en los tres horarios. La superficie del agua requiere su propia corrección.
 
-## Qué sigue faltando en el agua
+## Diagnóstico inicial del agua
 
 En la vista de orilla, WebGL deja ver suelo entre manchas de musgo y una transición gradual hasta el agua azul. WebGPU presenta un borde poligonal y un interior bastante uniforme. Adaptar únicamente el sedimento del shader histórico dio un error RGB8 de 36,36 → 36,41 en el recorte de 367 × 262. Esa variante quedó en el experimento. Al reanudar la misma partida, el reloj del agua avanzó de 533,5 a 534,5 s y terminó el fundido del entorno. Aparecieron variaciones de reflejo y el borde siguió siendo poligonal. Esa cuarta vista corresponde a un instante posterior y queda fuera de las métricas emparejadas. [Orilla en el juego](shore.jpg)
 
-El productor nativo publica una distancia a la orilla por vértice de la malla de agua. El receptor la validaba contra el número de vértices del terreno. Se corrigió el recuento y se comprobó la copia de las distancias para el transporte con 128 regiones, 46 húmedas y 181.101 vértices de agua. El siguiente contraste debe reunir el sustrato terrestre y la máscara de profundidad y opacidad de `natural-water-edges` en la misma orilla. [Control con el WASM pthread](../../../../tools/experiments/check-spatial-prepared-water.mjs)
+El productor nativo publica una distancia a la orilla por vértice de la malla de agua. El receptor la validaba contra el número de vértices del terreno. Se corrigió el recuento y se comprobó la copia de las distancias para el transporte con 128 regiones, 46 húmedas y 181.101 vértices de agua. La prueba estableció que el renderizador podía reconstruir el lecho a partir de la geometría y los parámetros nativos confirmados. [Control con el WASM pthread](../../../../tools/experiments/check-spatial-prepared-water.mjs)
+
+## Agua con profundidad y orillas en producto
+
+El agua de las regiones de Manglares usa ahora el lecho de `natural-water-edges` al abrir la partida normal. Los canales rojo y verde codifican la altura óptica, y el azul contiene la distancia al borde de la geometría. La altura determina el color del cuerpo de agua. La profundidad y la distancia al borde controlan su transparencia por separado. El suelo recuperado queda visible donde WebGL deja ver el fondo. La textura y el material se retiran con la revisión de agua que los preparó.
+
+Las columnas de la imagen muestran WebGL, WebGPU tras integrar el sustrato y WebGPU con el lecho óptico. Se usaron el mismo guardado, cámara, 25 regiones y reloj en cada comparación. La prueba de una sola región y el recorrido ordinario produjeron exactamente los mismos píxeles en el recorte diurno de la charca. En el recorrido de cámara también se confirmó un envío nuevo en el límite entre regiones, en la región vecina y al regresar. [Comparación en tres horarios](water/comparison.jpg) · [Mediciones y envíos](water/metrics.json)
+
+| Recorte, error medio absoluto RGB8 frente a WebGL | Día, antes → después | Atardecer | Noche |
+|---|---:|---:|---:|
+| Charca y orilla, 367 × 262 | 28,36 → 12,31 | 22,87 → 10,11 | 15,26 → 7,36 |
+| Interior de la charca, 52 × 72 | 34,28 → 7,73 | 27,95 → 5,64 | 17,66 → 3,00 |
+| Fotograma entero | 25,75 → 22,01 | 22,07 → 19,13 | 16,47 → 14,68 |
+
+En la región (2, 0), 1.410 vértices de agua producen una textura de 60 × 31, de 7.440 bytes. Si la publicación ya trae el lecho, se usa directamente. En caso contrario, el Worker del barro lo calcula con las posiciones confirmadas y su lector del terreno. En Node 20, para esta región y con el lector inicializado, la primera ejecución tardó 52,17 ms y la mediana de 14 repeticiones fue 12,03 ms. El coste durante el desplazamiento a regiones recién cargadas sigue pendiente de medición física. [Muestras de preparación](water/preparation.json)
+
+En los tres pares el reloj está pausado durante la entrada. En un control adicional se reanudó la partida y el reloj confirmado avanzó de 533,50 a 534,65 s. Aparecieron variaciones de reflejo dentro del agua y se conservó la orilla suave. Esa imagen corresponde a otro instante. Quedan la intensidad y el detalle del reflejo en movimiento, el sedimento fino y el agua que forma parte de modelos instanciados. [Agua tras reanudar](water/resumed.png)
