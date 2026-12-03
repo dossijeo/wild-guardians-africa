@@ -3,9 +3,11 @@ import {nativeFarmArrivalExecutionState} from '../world/native-farm-arrival-stat
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {isActiveGateMechanism,nativeGateModelId} from '../world/gate-passages.js';
 import {sameCheckpointGateOpenings,validCheckpointGateOpening} from '../world/native-refuge-return.js';
+import {usesInlandRiverTerrain,usesWadingWorkerTerrain} from '../world/wild-engine/spatial-movement-profiles.js';
 
 const poseKeys=['x','z','yaw','runPhase','walkPhase','carryPhase','runRemaining'];
 const validWorkerId=id=>typeof id==='string'&&/^worker-[1-9]\d*$/.test(id)&&Number.isSafeInteger(Number(id.slice(7)));
+export const supportsCivilFarmGateCheckpoint=biome=>usesInlandRiverTerrain(biome)||usesWadingWorkerTerrain(biome);
 
 export function copyNativeCivilFarmGateCheckpoint(value){
  const {version,workerId,at,pose,gates,program}=value??{};
@@ -22,7 +24,7 @@ export function copyNativeCivilFarmGateCheckpoint(value){
 export function validateNativeCivilFarmGateCheckpoint(state,value){
  const cut=copyNativeCivilFarmGateCheckpoint(value),[worker]=state.workers;
  const gates=state.structures.filter(isActiveGateMechanism);
- if(state.biome!=='sabana'||state.raid||state.workers.length!==1||worker?.id!==cut.workerId||
+ if(!supportsCivilFarmGateCheckpoint(state.biome)||state.raid||state.workers.length!==1||worker?.id!==cut.workerId||
     worker.raidReturn||cut.at!==state.elapsed||worker.gateWaiting!==cut.program.waiting||
     !sameCheckpointGateOpenings(gates,cut)||gates.some(gate=>!nativeGateModelId(gate.material)||gate.status!=='intact'||
      gate.hp!==gate.maxHp||gate.wallPresentation))

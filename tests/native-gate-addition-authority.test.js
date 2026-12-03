@@ -21,6 +21,9 @@ import {copyNativeBarrierAdditionReference} from '../src/world/native-barrier-ad
 import {copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof} from '../src/world/native-worker-route-recovery.js';
 import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
 import {recoveredWallRepairs} from '../src/world/restored-wall-repair-reference.js';
+import {createSpatialCampaignOpening} from '../tools/experiments/spatial-campaign-opening.mjs';
+import {plant} from '../src/simulation/game.js';
+import {waterPlant} from '../src/simulation/crops.js';
 
 async function assertColdFarmSurfaceRecovery(source,state,motorId){
  const surface=readFileSync(new URL('../src/rendering/webgpu-world-surface.js',import.meta.url),'utf8');
@@ -86,6 +89,153 @@ async function withPreparedFrame(f,pending){
  if(failure)throw failure;
  return result;
 }
+
+for(const [biome,culture,x,z,yaw] of [
+ ['gran-rio','mapungubwe',64,0,Math.PI/2],
+ ['volcanes','etiope',60,4,0],
+ ['manglares','suajili',64,0,Math.PI/2],
+])test(`a flat ${biome} settlement mounts a paid Palisade and restores the same proxy triplet`,async()=>{
+ const opening=await createSpatialCampaignOpening({seed:712,biome,culture});
+ const {state,session,loaded}=opening,chunkKeys=[...loaded.keys()];
+ const rootY=session.core.surfaceAnywhere(x,z)+.025;
+ await opening.dispose();
+ const options={chunkKeys,nativeWorkerLifecycle:true};
+ const f=await nativeProductionAuthority(state,options);
+ let saved;
+ try{
+  const command={kind:'placeStructure',id:'mount-regional-palisade',structure:{kind:'wall',material:'empalizada',gate:true,x,z,yaw}};
+  const before=f.snapshot();
+  await withPreparedFrame(f,f.authority.prepareNativeStructureCommand(command));
+  const ready=f.records.find(row=>row.kind==='barrier-addition');
+  assert(ready?.packet,'the resident datum should produce a prepared gate');
+  assert.equal(ready.committed,false);
+  assert.deepEqual(f.snapshot().structures,before.structures);
+  assert.deepEqual(f.snapshot().ledger,before.ledger);
+  const result=await withPreparedFrame(f,f.structureCommand(command));
+  assert.equal(result.value,true,result.rejection);
+  await withPreparedFrame(f,f.authority.finishNativeStructureCommand(command));
+  await ready.packet.presented;
+  const {reference,nativeIds}=result.nativeWorldResources[0].nativeBarrierAdditionBinding;
+  assert.equal(new Set(nativeIds).size,3);
+  assert.deepEqual(reference.gate.proxies.map(p=>p.passMask),[0,0,1]);
+  const current=f.snapshot(),gate=current.structures.find(s=>s.id===reference.gate.entityId);
+  assert.equal(reference.gate.rootMatrix[13],rootY);
+  assert.equal(gate.gateOpen,0);
+  assert.deepEqual(current.ledger.entries[command.id],rational(-20));
+  assert.equal(result.events.filter(e=>e.type==='PlacementCommitted'&&e.targetId===gate.id).length,1);
+  const snapshot=f.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+  const disk=prepareWorkerCheckpoint(snapshot,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+  assert(disk.saved);
+  saved=serialize(disk.state);
+  assert.deepEqual(savedNativeAuthorityOptions(saved).nativeBootstrap.wallOwners.find(owner=>owner.entityId===gate.id)?.ids,nativeIds);
+  assert.deepEqual(f.faults,[]);
+ }finally{await f.close();}
+ const restored=await nativeProductionAuthority(deserialize(saved),{...options,...savedNativeAuthorityOptions(saved)});
+ try{
+  const before=deserialize(saved),after=restored.snapshot();
+  assert.deepEqual(after.structures,before.structures);
+  assert.deepEqual(after.ledger,before.ledger);
+  assert.deepEqual(restored.faults,[]);
+ }finally{await restored.close();}
+});
+
+test('a sloping Canyon proposal purchases no motor or proxy',async()=>{
+ const opening=await createSpatialCampaignOpening({seed:712,biome:'gran-canon',culture:'musgum'});
+ const {state,loaded}=opening,chunkKeys=[...loaded.keys()];
+ await opening.dispose();
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
+ try{
+  const command={kind:'placeStructure',id:'sloping-canyon-palisade',structure:{kind:'wall',material:'empalizada',gate:true,x:9,z:-18,yaw:0}};
+  const before=f.snapshot();
+  await withPreparedFrame(f,f.authority.prepareNativeStructureCommand(command));
+  const result=await withPreparedFrame(f,f.structureCommand(command));
+  await withPreparedFrame(f,f.authority.finishNativeStructureCommand(command));
+  assert.equal(result.value,false);
+  assert.match(result.rejection,/apoyo nativo/);
+  const after=f.snapshot();
+  assert.equal(after.nextId,before.nextId);
+  assert.deepEqual(after.structures,before.structures);
+  assert.deepEqual(after.ledger,before.ledger);
+  assert.deepEqual(f.records,[]);
+  assert.deepEqual(f.faults,[]);
+ }finally{await f.close();}
+});
+
+test('a Mangrove worker resumes the purchased Palisade crossing from a partial opening',async()=>{
+ const opening=await createSpatialCampaignOpening({seed:712,biome:'manglares',culture:'suajili'});
+ const {state,loaded,nav}=opening;
+ state.wildEngineWorldVersion=WILD_ENGINE_WORLD_VERSION;
+ const navigationView={bounds:[...nav.activeBounds],eye:{...nav.raidView.eye},target:{...nav.raidView.target}};
+ const options={chunkKeys:[...loaded.keys()],nativeWorkerLifecycle:true,drawFarmGate:true,navigationView};
+ try{
+  state.tutorial.step='plant';
+  assert(plant(state,'regional-crop','platano',87,-7,nav));
+  assert(waterPlant(state.plants[0]));
+ }finally{await opening.dispose();}
+ const f=await nativeProductionAuthority(state,options);
+ const command={kind:'placeStructure',id:'mangrove-crossing',structure:{kind:'wall',material:'empalizada',gate:true,x:64,z:0,yaw:Math.PI/2}};
+ const advance=owner=>withPreparedFrame(owner,owner.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+ const pose=({x,z,heading,runPhase,walkPhase,carryPhase,runRemaining})=>[x,z,heading,runPhase,walkPhase,carryPhase,runRemaining];
+ let saved,gateId,bodyId;
+ try{
+  await withPreparedFrame(f,f.authority.prepareNativeStructureCommand(command));
+  const purchase=await withPreparedFrame(f,f.structureCommand(command));
+  assert.equal(purchase.value,true,purchase.rejection);
+  await withPreparedFrame(f,f.authority.finishNativeStructureCommand(command));
+  gateId=purchase.nativeWorldResources[0].nativeBarrierAdditionBinding.reference.gate.entityId;
+  await withPreparedFrame(f,f.command({kind:'openInitialHiring'}));
+  await withPreparedFrame(f,f.command({kind:'hire',id:'mangrove-gate-hire',selection:{youngMale:1}}));
+  await untilProduction(f,()=>f.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  const farm=f.records.find(row=>row.kind==='farm-arrival');bodyId=farm.resources.bodyId;
+  assert.deepEqual(farm.resources.gates.map(row=>`structure-${row.gateId}`),[gateId]);
+  let stopped;
+  for(let i=0;i<20&&!saved;i++){
+   await advance(f);
+   const snapshot=f.snapshot(),[worker]=snapshot.workers,gate=snapshot.structures.find(s=>s.id===gateId);
+   if(gate.gateOpen<=0||gate.gateOpen>=1)continue;
+   if(!stopped){stopped=pose(worker);continue;}
+   assert.deepEqual(pose(worker),stopped);
+   const receipt=f.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+   assert(receipt.nativeAuthorityCheckpoint?.civilFarmGate,'the held worker and motor must share a reconstructible program');
+   const disk=prepareWorkerCheckpoint(receipt,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+   assert(disk.saved);saved=serialize(disk.state);
+  }
+  assert(saved);
+  assert.deepEqual(f.faults,[]);
+ }finally{await f.close();}
+ const disk=deserialize(saved),[savedWorker]=disk.workers;
+ assert(canRestoreWorkerOnly(disk,{loaded:true,earlyNative:true,earlyGpu:true,noWebgl:true,cameraTerrain:true}));
+ const catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
+ const checkpoint=prepareSavedWorkerCheckpoint(saved,catalog,{normalizeForStart:true});
+ const restored=await nativeProductionAuthority(deserialize(checkpoint.initial.snapshot),{...options,...checkpoint.initial});
+ try{
+  await untilProduction(restored,()=>restored.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  const first=restored.host.inspect().nativeRouteFrame;
+  assert.equal(first.clockElapsed,disk.elapsed);
+  const binding=first.bindings.find(row=>row.nativeFarmArrival);
+  assert.equal(binding?.nativeFarmArrival.bodyId,bodyId);
+  assert.equal(binding.relativeTime,0);
+  assert.deepEqual(first.bindings.flatMap(row=>row.nativeGate?[`structure-${row.nativeGate.gateId}`]:[]),[gateId]);
+  const origin=restored.snapshot();
+  assert.deepEqual(pose(origin.workers[0]),pose(savedWorker));
+  assert.deepEqual(origin.structures.find(s=>s.id===gateId),disk.structures.find(s=>s.id===gateId));
+  let crossing,previous=origin.workers[0];
+  for(let i=0;i<100&&!crossing;i++){
+   await advance(restored);
+   const current=restored.snapshot(),[worker]=current.workers;
+   if(previous.x<command.structure.x&&worker.x>=command.structure.x){
+    assert(Math.abs(worker.z-command.structure.z)<.5,'the body should pass through the aperture');
+    assert.equal(current.structures.find(s=>s.id===gateId).gateOpen,1);
+    crossing=worker;
+   }
+   previous=worker;
+  }
+  assert.equal(crossing?.id,savedWorker.id);
+  assert.equal(crossing.nativeRouteAdmission,'native-farm-arrival');
+  assert.deepEqual(restored.snapshot().ledger,disk.ledger);
+  assert.deepEqual(restored.faults,[]);
+ }finally{await restored.close();}
+});
 
 for(const [material,cost] of [['empalizada',20],['reforzado',55]])test(
  `a purchased ${material} motor resumes its Farm crossing and passes Home and civilian return after reload`,async()=>{

@@ -62,7 +62,7 @@ int gateMechanismSegment(const NativeGate& g,const SpatialBodyView& body,double 
     if(spatialNativePolygonDistance(world.data(),4,x,z,nx,nz)<=body.r+error)mask=16;
   }
   double terrain[2]={g.supportMin,g.supportMax};
-  if(body.kind==0){const int status=spatialGateTerrainRange(std::min(x,nx)-body.r,std::min(z,nz)-body.r,std::max(x,nx)+body.r,std::max(z,nz)+body.r,terrain);if(status!=1)return status;}
+  if(body.kind==0){const int status=spatialGateWorkerHeightRange(std::min(x,nx)-body.r,std::min(z,nz)-body.r,std::max(x,nx)+body.r,std::max(z,nz)+body.r,terrain);if(status!=1)return status;}
   const bool datum=std::abs(terrain[0]-g.supportMin)<1e-6&&std::abs(terrain[1]-g.supportMax)<1e-6;
   std::array<std::vector<double>,4> scratch;
   if(!datum)scratch=gateMeshParts(g,(terrain[0]+.025-g.baseY-error)/g.sz,(terrain[1]+.025+g.mesh->height-g.baseY+error)/g.sz);

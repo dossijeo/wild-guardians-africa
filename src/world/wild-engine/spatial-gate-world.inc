@@ -34,10 +34,9 @@ double spatialGateShapeDistance(const double* leaf,int count,const SpatialStatic
 }
 int spatialVisitGateStaticObjects(double minX,double minZ,double maxX,double maxZ,
     SpatialGateStaticVisitor visit,void* context){
-  // This object-only proof uses the resident Desert and Savanna stores. Bound
-  // coordinates/size to keep float-built broadphase buckets conservative and
-  // avoid oversized/overflowing cell loops. Uncertainty never means empty.
-  if((worldBiome!=0&&worldBiome!=1)||!std::isfinite(minX)||!std::isfinite(minZ)||!std::isfinite(maxX)||!std::isfinite(maxZ)||
+  // Use the canonical resident objects for the current biome. Bound the query
+  // for the float-built broadphase and fail if any resident store is missing.
+  if(!std::isfinite(minX)||!std::isfinite(minZ)||!std::isfinite(maxX)||!std::isfinite(maxZ)||
      minX>maxX||minZ>maxZ||maxX-minX>16||maxZ-minZ>16||
      std::max({std::abs(minX),std::abs(minZ),std::abs(maxX),std::abs(maxZ)})>=1000000)return -2;
   constexpr double pad=.001;

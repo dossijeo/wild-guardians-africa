@@ -249,7 +249,7 @@ static int stageFarmArrivalRoute(double actor,double session,double sourceSequen
  if(held){const auto& p=d.farmArrivalHeldSource->pose;origin.x=p[0];origin.z=p[1];origin.yaw=p[2];origin.radius=p[3];origin.runPhase=p[4];origin.walkPhase=p[5];origin.carryPhase=p[6];origin.runRemaining=p[7];}
  const auto& r=origin;
  if(double(r.sequence)!=sourceSequence)return -2;
- if(coldGateCut&&(held||spatial_world_biome()!=(savannaWorker?0:1)||r.refugeSequence||r.at!=s.effectiveTime||
+ if(coldGateCut&&(held||r.refugeSequence||r.at!=s.effectiveTime||
     !validFarmGateCutWidth(coldGateCut->size())||(*coldGateCut)[8]!=urgent))return -2;
  d.body=r.body;d.slot=held?found->second.slot:uint32_t(s.routeSlots.size());if(!held)for(uint32_t i=0;i<s.routeSlots.size();i++)if(!s.routeSlots[i].active){d.slot=i;break;}
  d.generation=d.slot<s.routeSlots.size()?s.routeSlots[d.slot].generation:0;
@@ -283,7 +283,7 @@ EMSCRIPTEN_KEEPALIVE double* nav_farm_arrival_gate_cut_input_ptr(int count){
 }
 EMSCRIPTEN_KEEPALIVE int nav_farm_arrival_route_proposal_stage_cold_gate(double actor,double session,double sourceSequence){
  const auto& input=state().gateInput;
- return validFarmGateCutWidth(input.size())?stageFarmArrivalRoute(actor,session,sourceSequence,input[8],spatial_world_biome()==0,&input):-1;
+ return validFarmGateCutWidth(input.size())?stageFarmArrivalRoute(actor,session,sourceSequence,input[8],usesInlandWorkerProof(),&input):-1;
 }
 EMSCRIPTEN_KEEPALIVE int nav_farm_arrival_route_proposal_snapshot(double session,double ticket){const auto& p=state().barrierProposal;return p.pending&&p.kind==23&&p.farmArrivalRoute?takeWorldMutationBoundary(session,ticket,double(p.intents),p.at,double(p.clock),23):-1;}
 EMSCRIPTEN_KEEPALIVE const double* nav_farm_arrival_route_proposal_header_ptr(){const auto& p=state().barrierProposal;return p.pending&&p.kind==23&&p.farmArrivalRoute?p.farmArrivalRoute->header.data():nullptr;}
@@ -329,7 +329,7 @@ static const NativeFarmArrivalRouteBinding* currentFarmArrivalRoute(double actor
 // The disk candidate contains values only; session, ticket and body remain local.
 EMSCRIPTEN_KEEPALIVE int nav_farm_arrival_capture_gate_cut(double actor){
  auto& s=state();s.gateResult.clear();
- if(!currentFarmArrivalRoute(actor)||!gateStaticProofCurrent(s)||(spatial_world_biome()!=0&&spatial_world_biome()!=1))return 0;
+ if(!currentFarmArrivalRoute(actor)||!gateStaticProofCurrent(s))return 0;
  const auto& intent=s.activeIntents.at(uint64_t(actor));
  const auto& route=s.routeSlots[intent.slot];
  if(!route.hasExecution||route.distances.empty()||route.gateReservations.empty()||route.gateReservations.size()>1024||

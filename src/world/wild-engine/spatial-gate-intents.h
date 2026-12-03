@@ -17,7 +17,7 @@ int spatialNativeGateCircleRange(double,double,double,double,double,double,doubl
 // 1 hit interval, 0 no hit, -1 unsupported. Native timing preparation only.
 int spatialNativeGatePolygonRange(const double*,int,double,double,double,double,double,double*);
 // Native resident triangle support, never a renderer height callback.
-int spatialGateTerrainRange(double,double,double,double,double*);
+int spatialGateWorkerHeightRange(double,double,double,double,double*);
 int spatialGateMountSupport(double,double,double,double,double,double,double*);
 void spatialGateSupportChanged();
 bool spatialIntentGateUnsupported(double,double,double,double,double);

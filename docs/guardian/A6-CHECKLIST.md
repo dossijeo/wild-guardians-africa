@@ -1111,8 +1111,26 @@ edad cero con el cuerpo 1, la pose, las fases y el motor 1000001 a t10,40.
 Farm23 y Home18 cruzaron el vano con ese cuerpo. Tras cuatro golpes al
 centro y la retirada del animal, el trabajador regresó por el vano con el
 cuerpo 3 y llegó a Idle sin heridas. El menú drenó el Draw de reemplazo.
-La prueba de apoyo de portones móviles en otros biomas sigue pendiente.
 [Recibo NVIDIA de reforzado](performance/native-reinforced-gate-cold-recovery-20261203.json).
+
+El montaje de la Empalizada comprueba el apoyo plano y los sólidos residentes
+del bioma actual. La compra real en Gran Río, Volcanes y Manglares conserva los
+tres identificadores de colisión al recargar, con un único débito de 20.
+En el talud de Gran Cañón se conserva el rechazo sin instalar proxies ni
+consumir el ID de la estructura. El candidato a cruzar mantiene el barrido de
+agua y sólidos correspondiente al trabajador. El apoyo de la hoja sigue la
+malla original y la altura del trabajador incorpora el nivel de vadeo.
+
+El guardado civil de Farm23 registra el cuerpo detenido y su reserva durante
+la apertura. En NVIDIA, Continuar recompuso el programa de Manglares a los
+0,70 s con la receta clásica y la hoja al 16,88 %. El cuadro 52 conservó la
+pose y las fases y presentó al cuerpo 1 a edad cero junto con el motor 5.
+El cuadro 81 mostró el mismo cuerpo al otro lado del vano a los 4,45 s con
+la hoja abierta. El trabajador llegó ileso a Idle en el cuadro 499 y Draw
+drenó al salir al menú. Quedan por acreditar el cierre de la hoja en esta
+partida, la receta de estuario y las cohortes con incursión.
+[Control de compra y recarga](../../tests/native-gate-addition-authority.test.js) ·
+[Recibo NVIDIA](performance/native-mangrove-palisade-crossing-20261203.json).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
 inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,
