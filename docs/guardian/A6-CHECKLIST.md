@@ -1085,6 +1085,13 @@ La recarga pública en NVIDIA también completó la incursión y drenó Draw.
 En el corte con el vano ocupado al nacer el facóquero, un mismo envío
 presentó Home18 y Route26. [Recibos del caso nocturno](performance/native-fixed-gate-night-20261203.json).
 
+La recarga pública con ambos programas adquiridos espera ahora el mismo
+dibujo que el caso de la hoja asentada. En NVIDIA, antes del cambio el
+trabajador ya había llegado a Home19 cuando apareció Route26. El primer
+envío conjunto del candidato mostró en ambos cuerpos las poses guardadas
+a t273,20 y edad cero. Después confirmó Home19, dos golpes, retirada,
+velocidad nocturna y drenaje. [Comparación desde el mismo guardado](performance/native-fixed-gate-night-shared-startup-20261203.json).
+
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,
 corredor, reloj y el segundo motor. Settlement17 abona una sola entrega incluso

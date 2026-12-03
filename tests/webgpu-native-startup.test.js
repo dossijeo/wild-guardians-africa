@@ -28,6 +28,17 @@ test('only an already acquired settled Desert approach selects the startup wait'
   assert.equal(settledMixedFlightStartup({...state,workerNativeAuthorityCheckpoint:{raidFlight:{...cut,...edit}}}),null);
 });
 
+test('an acquired Desert flight with fixed passages must present both saved origins before starting',()=>{
+ const {cut}=settledFlight();
+ delete cut.gate;
+ const gate={kind:'wall',gate:true,material:'piedra',status:'intact'};
+ const state={biome:'desierto',raid:{daytime:false},structures:[{kind:'center'},gate],workerNativeAuthorityCheckpoint:{raidFlight:cut}};
+ assert.equal(settledMixedFlightStartup(state),cut);
+ assert.equal(settledMixedFlightStartup({...state,structures:[]}),null);
+ assert.equal(settledMixedFlightStartup({...state,structures:[gate,{...gate,material:'zarzas'}]}),null);
+ assert.equal(settledMixedFlightStartup({...state,workerNativeAuthorityCheckpoint:{raidFlight:{...cut,homePending:true}}}),null);
+});
+
 test('startup publishes Home before waiting for the exact age-zero animal on the same Draw',async()=>{
  const {frame,options,commands}=settledFlight(),[home,animal]=frame.bindings;
  const inspect=options.client.inspect;

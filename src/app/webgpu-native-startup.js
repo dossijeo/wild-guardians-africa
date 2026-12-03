@@ -1,3 +1,5 @@
+import {isActiveGateMechanism,isFixedGate} from '../world/gate-passages.js';
+
 // Wire the existing resource endpoint once, after native control is attached.
 // The authority's existing handshake, not the transfer, certifies readiness.
 export async function attachWebGpuNativeResources({client,runtime,isCurrent,initialSequence=null,channelFactory=()=>new MessageChannel()}={}){
@@ -24,13 +26,16 @@ export async function attachWebGpuNativeResources({client,runtime,isCurrent,init
  }
 }
 
-// Only the already-acquired, settled-gate Desert flight owes both origins.
+// An acquired Desert approach with settled gates owes both saved origins.
 // Pending flights, strikes and moving gates have their own startup contracts.
 export function settledMixedFlightStartup(state){
  const cut=state.workerNativeAuthorityCheckpoint?.raidFlight;
  if(state.biome!=='desierto'||state.raid?.daytime!==false||cut?.version!==1||!cut.homePath?.length||
-    cut.homePending||cut.homeOpening||cut.strike||cut.retreat||cut.farmStop||cut.gate?.opening!==1)return null;
- return cut;
+    cut.homePending||cut.homeOpening||cut.strike||cut.retreat||cut.farmStop)return null;
+ if(cut.gate?.opening===1)return cut;
+ const gates=state.structures??[];
+ return cut.gate===undefined&&cut.gates===undefined&&gates.some(wall=>wall.status==='intact'&&isFixedGate(wall))&&
+  !gates.some(isActiveGateMechanism)?cut:null;
 }
 
 export async function publishSettledMixedFlightStartup({client,runtime,cut,isCurrent,signal=null}={}){
