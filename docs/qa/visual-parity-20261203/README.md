@@ -92,8 +92,21 @@ En las seis vistas siguen viéndose diferencias. Las más claras son los estrato
 | Manglares | Sustrato completo, musgo en dos orientaciones, mezcla con tierra y sedimento por distancia a agua, Holly con dos rangos y caché `fixed512`. | El dueño de suelo medido usa musgo, normales, entorno y contactos. Entran la iluminación mapeada, la luz nocturna de Holly, el grafo de copas de árboles y la transición de la corona validada en NVIDIA. | El WebGL hornea cuatro canales estáticos (mezcla de musgo, cobertura, AO y rugosidad) a 512 con borde de un texel y deja iluminación y normales en vivo. Falta ese dato por región en la admisión WebGPU. |
 
 El control de Holly parte del guardado de Manglares del informe, con el reloj pausado de día. Encuadra una mata y cambia el FOV. En media, 69 → 61 → 59 → 66 → 69 px produce frondas, frondas, corona, corona y frondas, con el mismo anclaje y los 4.825 clumps del lote. En baja, la misma mata de su malla de menor densidad presenta la corona a 80,87 y 58 px. Los siete pasos llegan a Draw en paquetes distintos. La prueba aislada de la corona compara los mismos píxeles con incidencia del atlas original y deja el error medio de 53,74 a 0,001 niveles RGB de día y de 35,45 a 0 de noche. [Cámara, secuencias y píxeles comparados](holly-lod.json)
-| Gran Cañón | Suelo cálido en sombra, estratos y normales suavizadas, ribera equilibrada, núcleo de agua opaco, horizonte, reflexión diurna calmada. | Suelo cálido, agua con normal atenuada a ángulos rasantes y salida corregida. | Paredes, detalle de la ribera y continuidad del canal/horizonte siguen siendo las diferencias mayores de la vista. |
+| Gran Cañón | Suelo cálido en sombra, estratos y normales suavizadas, ribera equilibrada, núcleo de agua opaco, horizonte, reflexión diurna calmada. | Pared de roca proyectada en su eje dominante, arena de depósito con normal y rugosidad propias, suelo cálido y agua corregida. | La luz de sombra en la ribera y la continuidad del canal y las paredes hacia el horizonte aún difieren. [Comparación en tres horarios](canyon/comparison.jpg) |
 | Volcanes | Ceniza con máscara, roca estratificada, noche de espectro frío y lava aprobada. | Luz nocturna del suelo, salida de lava y aldea graduada. | Queda comprobar mezcla ceniza/roca, emisión de los sólidos y su transición hasta fondo. La lava aislada no cubre esas superficies. |
+
+## Gran Cañón · paredes y depósitos de arena
+
+Las tres columnas muestran WebGL aprobado, WebGPU anterior y WebGPU con el material de cañón. Las filas corresponden al día, al atardecer y a la noche. Se abrió el mismo guardado desde Continuar, con la misma cámara, calidad media y 25 regiones residentes. Los JSON de cada captura conservan la huella de la partida y los valores comparados. [Capturas alineadas](canyon/comparison.jpg) · [Mediciones y coordenadas](canyon/metrics.json)
+
+| Recorte | Día, antes → después | Atardecer | Noche |
+|---|---:|---:|---:|
+| Pared izquierda | 19,94 → 4,56 | 18,53 → 1,85 | 14,95 → 0,55 |
+| Arena de la ribera derecha | 19,86 → 6,32 | 19,99 → 5,05 | 17,79 → 2,69 |
+
+Los valores son errores absolutos medios de canal RGB de 8 bits frente a WebGL. Se aprecia la veta de piedra entre estratos y la transición entre arena fina y grava. La pared retoma la proyección vertical y el contraste de bandas del original. La arena usa el mapa de color y la normal de Aerial Beach, con el mismo peso de depósito por pendiente y distancia, rugosidad y atenuación de reflejo. Una captura intermedia de día aísla el cambio de la pared. El fondo todavía corta el río al terminar el terreno cercano. La métrica del fotograma completo mezcla esta diferencia con agua y sombras. [Control intermedio de la pared](canyon/gran-canon-gpu-day-wall.png)
+
+El material vuelve a usar tres imágenes compartidas por los 25 terrenos, 8.815.139 bytes de archivos fuente en conjunto. Cada imagen pasa por la preparación de texturas existente. El control de filtrado verifica los seis mapas del cañón y la variante separada de cada bioma. Estas capturas con la partida pausada miden apariencia; queda por medir el coste de carga y de dibujo en movimiento.
 
 ## Criterios de promoción de variantes
 

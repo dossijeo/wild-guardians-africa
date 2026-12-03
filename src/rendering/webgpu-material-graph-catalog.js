@@ -129,8 +129,14 @@ export function volcanicGroundRecipe({relief,...options}={}){
  return Object.freeze({structural,dynamic:Object.freeze([...base.dynamic,'chunkMask','chunkOrigin']),passes:Object.freeze({color:'volcanic-ground-output',depth:'color-pass',shadow:'terrain-mesh-does-not-cast'}),key:JSON.stringify(structural)});
 }
 
-export function savannaGroundRecipe(options={}){
- const base=volcanicGroundRecipe(options),{scale,normalBoost,relief,...shared}=base.structural,structural=Object.freeze({...shared,family:'savanna-ground',state:Object.freeze({...base.structural.state,vertexColors:true}),attributes:Object.freeze(['position','normal','color'])});
+export function savannaGroundRecipe({canyonLayers=null,...options}={}){
+ if(canyonLayers!==null&&(!Array.isArray(canyonLayers)||canyonLayers.length!==3||canyonLayers.some(t=>!t?.isTexture)))throw TypeError('Invalid canyon ground layers');
+ const base=volcanicGroundRecipe(options),{scale,normalBoost,relief,...shared}=base.structural;
+ const structural=Object.freeze({
+  ...shared,family:canyonLayers?'canyon-ground':'savanna-ground',
+  ...(canyonLayers&&{layerIds:Object.freeze(canyonLayers.map(t=>t.uuid)),layers:Object.freeze(canyonLayers.map(textureStructure))}),
+  state:Object.freeze({...base.structural.state,vertexColors:true}),attributes:Object.freeze(['position','normal','color'])
+ });
  return Object.freeze({structural,dynamic:Object.freeze([...base.dynamic,'vertexColor','grassTint','coverageFloor','scale','normalBoost','relief']),passes:Object.freeze({...base.passes,color:'savanna-ground-output'}),key:JSON.stringify(structural)});
 }
 
