@@ -585,8 +585,10 @@ En Edge con NVIDIA, «Continuar» llegó al primer dibujo conjunto a 10,90 s.
 El arnés retuvo el reloj automático de Hosted y pidió snapshots ordinarios
 durante la carga. Game permaneció sin pausa, en el tiempo del guardado.
 Al destruir el dispositivo, el dibujo 1 del sustituto presentó los cuerpos
-1 y 2 a edad cero, con el mismo ticket de mundo y el motor 1000000. Los dos
-fences acreditaron ese envío. Tras liberar el reloj, Home19 retiró el
+1 y 2 a edad cero, con el mismo ticket de mundo y el motor 1000000. El
+Draw anterior referenciaba los tickets preparados 1 y 3. El sustituto
+usó los adquiridos 2 y 4 para los mismos handles. Los dos fences
+acreditaron ese envío. Tras liberar el reloj, Home19 retiró el
 cuerpo 2 a 24,85 s mientras el cuerpo 1 seguía en Carry16. Draw drenó.
 El picking de este corte se comprobó en CPU.
 [Recibo NVIDIA de pérdida tras «Continuar»](performance/native-home18-task14-shared-gate-cold-loss-20261203.json).

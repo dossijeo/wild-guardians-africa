@@ -51,14 +51,14 @@
         "kind": 14,
         "actorId": 900011,
         "bodyId": 1,
-        "acquiredReferenceTicket": 1,
+        "preparedReferenceTicket": 1,
         "age": 0
       },
       {
         "kind": 18,
         "actorId": 900012,
         "bodyId": 2,
-        "acquiredReferenceTicket": 3,
+        "preparedReferenceTicket": 3,
         "age": 0
       }
     ],
@@ -94,7 +94,7 @@
     ],
     "gate": {
       "id": 1000000,
-      "preparedTicket": 4
+      "acquiredTicket": 4
     }
   },
   "recovery": {
@@ -116,7 +116,17 @@
         "submittedFrame": 1
       }
     ],
-    "originalDeviceLosses": 1
+    "originalDeviceLosses": 1,
+    "assignments": [
+      {
+        "kind": 14,
+        "assignmentSequence": 4
+      },
+      {
+        "kind": 18,
+        "assignmentSequence": 5
+      }
+    ]
   },
   "resumed": {
     "elapsed": 11.100000000000009,
