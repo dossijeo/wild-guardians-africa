@@ -1053,9 +1053,11 @@ for(const getUp of [false,true])test(`a disk checkpoint restores the ordinary en
  }finally{await loaded?.close();await source.close();}
 });
 
-for(const [index,readyKind] of ['farm-arrival-stop','home-route','animal-crop-route'].entries())test(
- `ordinary Desert flight restores its body and advance while ${readyKind} awaits GO`,{timeout:30000},async()=>{
-  let release,held=false,draw;
+for(const [index,readyKind] of ['farm-arrival-stop','home-route','animal-crop-route'].entries())
+for(const order of ['inside an advance','between advances','after preparer retirement between advances'])test(
+ `ordinary Desert flight restores its body while ${readyKind} awaits GO ${order}`,
+ {timeout:30000},async()=>{
+  let release,held=false,draw,drawAdvanceMs=0;
   const world=await setup(false,{ordinary:true,onReady(record){
    if(record.kind!==readyKind||held)return;
    held=true;
@@ -1068,8 +1070,11 @@ for(const [index,readyKind] of ['farm-arrival-stop','home-route','animal-crop-ro
     if(result)return result;
     await world.present();
    }
-   assert.fail('The Desert flight did not reach its expected resource boundary: '+JSON.stringify(
-    world.authority.nativeIntentProductionStatus()));
+   const host=(draw??world).host.inspect();
+   assert.fail('The Desert flight did not reach its expected resource boundary: '+JSON.stringify({
+    production:world.authority.nativeIntentProductionStatus(),
+    opportunities:host.presentationOpportunities?.slice(-3),active:host.activeSequence,pending:host.pendingSequence
+   }));
   };
   try{
    const step={kind:'advance',nightFastForward:false,captureClockSegments:true};
@@ -1092,21 +1097,33 @@ for(const [index,readyKind] of ['farm-arrival-stop','home-route','animal-crop-ro
     assert.equal(result.stepsExecuted,0);
     await world.present();
    }
-   const pending=world.command(remainder);
-   pending.catch(()=>{});
+   const pending=order==='inside an advance'?world.command(remainder):null;
+   pending?.catch(()=>{});
    await seek(()=>release);
    const lastFrame=world.host.inspect().nativeRouteFrame.sequence;
    const holdId=30;
+   const resourcesFirst=order.startsWith('after preparer');
+   if(resourcesFirst){
+    world.retireResourceEndpoint();
+    release();
+    await seek(()=>{
+     const {active,last}=world.authority.nativeIntentProductionStatus();
+     return !active&&last?.kind===readyKind&&last.status==='cancelled';
+    });
+   }
    const holding=world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
    holding.catch(()=>{});
-   world.retireResourceEndpoint();
+   if(!resourcesFirst)world.retireResourceEndpoint();
    await world.host.dispose();
    release();
-   const interrupted=await pending,receipt=await holding;
-   assert.equal(interrupted.pendingFlightRecoveryCut.holdId,holdId);
-   assert.equal(interrupted.pendingFlightRecoveryCut.remainingSeconds,spawn.remainingSeconds);
-   assert.equal(interrupted.elapsed,spawn.at);
-   assert.equal(interrupted.stepsExecuted,0);
+   if(pending){
+    const interrupted=await pending;
+    assert.equal(interrupted.pendingFlightRecoveryCut.holdId,holdId);
+    assert.equal(interrupted.pendingFlightRecoveryCut.remainingSeconds,spawn.remainingSeconds);
+    assert.equal(interrupted.elapsed,spawn.at);
+    assert.equal(interrupted.stepsExecuted,0);
+   }else assert.equal(world.snapshot().elapsed,spawn.at);
+   const receipt=await holding;
    assert.equal(world.host.inspect().nativeRouteFrame.sequence,lastFrame);
    assert.throws(()=>world.authority.resumeNativeIntentProduction(receipt),/Replacement has not submitted/);
    const route=await world.authority.terminalWorkerRoute({lossHoldId:holdId});
@@ -1114,7 +1131,8 @@ for(const [index,readyKind] of ['farm-arrival-stop','home-route','animal-crop-ro
    else assert.deepEqual(route,{kind:index===0?23:18,actorId:900011});
    draw=await drawFixture({capabilities:{nativeFarmArrivalVersion:1,nativeFarmArrivalStopVersion:1,
     nativeFarmArrivalStopGateVersion:1,nativeFarmArrivalStopClockVersion:1,nativeHomeRouteVersion:1,nativeAnimalCropVersion:1}},{
-    intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId}});
+    intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId},
+    absoluteNow:()=>performance.timeOrigin+performance.now()+drawAdvanceMs});
    const {recoveredWorkerRoute}=await world.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,receipt,route);
    const ref=recoveredWorkerRoute.execution?.binding.reference,boundary=ref?.worldBoundary??recoveredWorkerRoute.worldBoundary;
    const clockField=index===0?'nativeFarmArrival':'nativeHome';
@@ -1162,6 +1180,9 @@ for(const [index,readyKind] of ['farm-arrival-stop','home-route','animal-crop-ro
    }
    assert.equal(hit?.nativeHomeImpact.home.reference.bodyId,1);
    if(index===2){
+    // The test advances the simulation faster than a wall-clock RAF. Bring the
+    // replacement up to the impact before asking it to submit an exact cut.
+    drawAdvanceMs=(hitSnapshot.elapsed-spawn.at+1)*1000;
     const approach=world.records.findLast(record=>record.kind==='animal-crop-route'&&record.committed);
     let presented=false;
     const presenting=presentEncounterFrame(world,hitSnapshot,approach.cropGroup,draw).finally(()=>{presented=true;});

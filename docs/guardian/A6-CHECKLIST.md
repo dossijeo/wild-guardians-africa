@@ -313,6 +313,18 @@ y sin portones. El contacto con solapamiento inicial, el relevo con un
 portón móvil y la cadencia de toda la campaña siguen abiertos.
 [Recibos de retirada y reemplazo](performance/native-desert-ordinary-encounter-20261203.json).
 
+La pérdida también puede llegar entre avances. Si Stop24, Home18 o marcha
+26 esperan GO, solo un avance aún en curso debe devolver su resto al FIFO.
+Si el preparador cerró primero, la autoridad conserva la identidad exacta
+de su solicitud cancelada hasta comprobar el retiro de Draw. Los nueve
+controles combinan los tres relevos con un avance en curso y con los dos
+órdenes de retirada entre avances. El sustituto debe presentar el mismo
+cuerpo antes de reanudar. Desde Continuar, NVIDIA confirmó Stop24 con
+el preparador retirado primero. El envío 1 del sustituto presentó Farm23
+en el cuerpo 1 a 10,80 s. Se publicó el canvas, el trabajador llegó a
+Home19 y Draw confirmó el drenaje.
+[Controles entre avances](performance/native-desert-ordinary-encounter-20261203.json).
+
 La admisión del nacimiento de Desierto comprueba el itinerario Farm restante si la caja de su ruta contiene un posible encuentro. Así admite al animal estacionario en el encuadre cercano cuando la ruta real deja más de 2,2 m y sigue rechazando el nacimiento solapado. El contacto durante la marcha todavía requiere su relevo nativo. [Contrastes del nacimiento](native-desert-mixed-flight-center-20261125.md#nacimiento-cerca-de-farm).
 
 En el encuadre norte de Desierto, Home18 sale con el facóquero todavía en su pose de nacimiento. La marcha al centro espera hasta que cualquier parada en el corredor restante del trabajador conserve la separación. NVIDIA confirmó ambas marchas en el mismo envío antes de Home19, cuatro golpes al centro y el regreso a Idle. [Recorrido y recibo](native-desert-mixed-flight-center-20261125.md#huida-por-el-corredor-norte).

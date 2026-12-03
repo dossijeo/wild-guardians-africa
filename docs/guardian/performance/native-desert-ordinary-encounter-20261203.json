@@ -407,8 +407,81 @@
           ]
         },
         "scope": "This verifies the separated ungated encounter and its three tested terminal loss boundaries. Birth with overlap, contact at a moving gate, and whole-campaign frame cadence remain separate."
+      },
+      "betweenAdvanceRecovery": {
+        "base": "2817715d765cb89c740bea51e0e36b9f23b3d36c",
+        "focalTest": "node --test --test-name-pattern 'ordinary Desert flight restores' tests/native-raid-encounter.test.js",
+        "lossSites": ["farm-arrival-stop", "home-route", "animal-crop-route"],
+        "orders": ["advance already in flight", "between advances with loss claim first", "between advances with preparer retirement first"],
+        "negativeControls": {
+          "previousAdvanceAlreadySettled": {
+            "receipt": ".cache/regional-gate-support/desert-flight-between-advances-before.tap",
+            "error": "Encounter flight loss did not publish its source",
+            "failed": 3
+          },
+          "closedPreparerBeforeLossClaim": {
+            "receipt": ".cache/regional-gate-support/desert-flight-between-retirement-before.tap",
+            "error": "Native production could resume before the replacement submitted",
+            "failed": 3
+          }
+        },
+        "cpuResults": {
+          "receipt": ".cache/regional-gate-support/desert-flight-between-retirement-after.tap",
+          "sha256": "97c9af8cf27f4ecc2ba8dd85104eb34175448a8c55b794443e28fed746fad69b",
+          "passed": 9,
+          "failed": 0,
+          "impactReceipt": ".cache/regional-gate-support/desert-flight-between-retirement-impact.tap",
+          "impactSha256": "f51f4b04d2455881de445a48cf29d4835042239e9a5104689b20d74e622a4a4f",
+          "impactPassed": 96,
+          "impactFiles": [
+            "tests/native-raid-encounter.test.js",
+            "tests/worker-game-runtime.test.js",
+            "tests/worker-runtime-host-recovery.test.js",
+            "tests/worker-runtime-host-retained-recovery.test.js"
+          ]
+        },
+        "hardwareBeforeRetirementFix": {
+          "receipt": ".cache/regional-gate-support/desert-encounter-hosted-flight-farm-arrival-stop-between-before-retirement-fix-nvidia.json",
+          "sha256": "d7d2a12399719c402412aca330e10dce6d0f0a916c5efc2165609186bd2d9dcf",
+          "pendingReady": "farm-arrival-stop",
+          "heldTicket": 3,
+          "lossHold": 18,
+          "floor": 83,
+          "callbacksSettled": true,
+          "assignedTerminalRecovery": false
+        },
+        "hardwareAfterRetirementFix": {
+          "receipt": ".cache/regional-gate-support/desert-encounter-hosted-flight-farm-arrival-stop-between-nvidia.json",
+          "sha256": "2ff1b1fbe860d74437614a4eeac58b668df7326965b092215fedfcb93eab9ee4",
+          "pendingReady": "farm-arrival-stop",
+          "heldTicket": 3,
+          "lossHold": 19,
+          "advanceInFlight": false,
+          "preparerRetiredBeforeClaim": true,
+          "retiredFloor": 89,
+          "replayedThrough": 89,
+          "replacementFrame": 1,
+          "replacementTime": 10.799999999999983,
+          "bodyId": 1,
+          "farmAge": 0.5999999642372131,
+          "canvasPublished": true,
+          "firstHitAt": 11.999999999999957,
+          "raidEndedAt": 14.18999999999991,
+          "homeConfirmedAt": 39.60000000000075,
+          "replacementDrained": true
+        },
+        "movingGateControl": {
+          "receipt": ".cache/regional-gate-support/desert-ordinary-gated-cut-0.65--14-15-loss.json",
+          "sha256": "f0ef4dcdce67f4d015702f4c4b789016ffda5ce6d86992229de09b8c12540b1d",
+          "gateId": 1000000,
+          "clockAtRetirement": 10.73999999999998,
+          "gateOpening": 0.6158244453326578,
+          "stopCommitted": false,
+          "error": "Native intent production failed: Native resource preparer closed",
+          "scope": "The gated encounter still lacks a recovery assignment at this cut. The test confirms the authoritative opening and retained Stop24 proposal."
+        }
       }
     }
   },
-  "scope": "NVIDIA passed Continue from the first impact and from wounded Home18. Pre-raid continuation either reached a cohort rejection at close spawn or continued to Center26 without the worker encounter, depending on the camera and readiness timing. Continuous physical qualification, device loss, contact at a moving gate and cadence remain open."
+  "scope": "NVIDIA passed Continue from the first impact and from wounded Home18. The later clock-cut runs verify terminal replacement at the separated ungated birth. A close spawn still fails the cohort check. Contact at a moving gate and whole-campaign cadence remain open."
 }

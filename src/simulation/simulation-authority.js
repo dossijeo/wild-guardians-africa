@@ -449,10 +449,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    return {encounterFlightLoss:{version:1,holdId:loss.id,pendingAt:cut.at,worldBoundary:loss.world}};
   }
   function quiesceEncounterFlight(cut,lossHoldId){
-   const active=nativeProduction.status().active??cut.waitingActive,source=active&&recoverableEncounterFlightSource(active.kind,active.actorId);
-   if(source==null)return null;
-   if(!Number.isSafeInteger(lossHoldId)||lossHoldId<1||cut.loss||!cut.done)
+   const active=nativeProduction.status().active??nativeProduction.retiredEncounterFlightPreparation()??cut.waitingActive;
+   const source=active&&recoverableEncounterFlightSource(active.kind,active.actorId);
+   if(source==null||active.source!==undefined&&active.source!==source)return null;
+   if(!Number.isSafeInteger(lossHoldId)||lossHoldId<1||cut.loss)
     return Promise.reject(Error('Invalid encounter flight loss hold'));
+   const pendingAdvance=cut.pendingAdvance;
    const resources=nativeResourcePreparation,consumer=nativeIntentControl;
    const loss={id:lossHoldId,active,source,world:planner.nativeWorldResourceBoundary()};
    cut.loss=loss;
@@ -460,13 +462,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     resources.settleForRecovery({waitForRetirement:true}),consumer.waitForTerminalDraw()]).then(([receipt,callback])=>{
     if(closed||!callback.terminal||!callback.callbacksSettled||!currentEncounterFlight(cut)||
        !sameNativeWorldBoundary(loss.world,consumer.connections().current?.worldBoundary)||
+       recoverableEncounterFlightSource(active.kind,active.actorId)!==source||
        !nativeProduction.isQuiesced(receipt))throw Error('Retirement changed the native encounter flight cut');
     return receipt;
    });
    loss.retirement.catch(()=>{});
    cut.waitingForLossClaim?.();
-   return Promise.all([cut.done,loss.retirement]).then(([result,receipt])=>{
-    if(result.pendingFlightRecoveryCut?.holdId!==lossHoldId)throw Error('Encounter flight loss did not publish its source');
+   return Promise.all([pendingAdvance,loss.retirement]).then(([result,receipt])=>{
+    // READY may be pending after the previous advance already published.
+    // In that case there is no interrupted input for the Worker to return.
+    if(pendingAdvance&&result.pendingFlightRecoveryCut?.holdId!==lossHoldId)
+     throw Error('Encounter flight loss did not publish its source');
     loss.receipt=receipt;
     return receipt;
    });
@@ -4123,12 +4129,20 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const finishCapture=()=>{activeHistoricalCapture=null;if(clockCapture){clockCapture.end=game.elapsed;clockCapture.endPauses=[...game.pauses];}if(worldCapture)worldMotionTrace=worldCapture.finish();if(start){const end={at:game.elapsed,x:trackedActor.x,z:trackedActor.z},segments=motionSegments;motionSegments=null;let x=start.x,z=start.z,continuous=true,timed=true,lastTime=start.at;for(const segment of segments){if(segment.x0!==x||segment.z0!==z)continuous=false;x=segment.x1;z=segment.z1;if(!Number.isFinite(segment.t0)||!Number.isFinite(segment.t1)||segment.t0<lastTime-1e-8||segment.t1<segment.t0||segment.t1>end.at+1e-8)timed=false;else lastTime=segment.t1;}if(end.x!==x||end.z!==z||!(game.raid?.animals??[]).includes(trackedActor)&&!game.workers.includes(trackedActor))continuous=false;motionTrace={actorId:trackedActor.id,start,end,segments,continuous,timed,...(peerCapture?peerCapture.finish():{})};}};
      activeHistoricalCapture=eventBoundaries;
      const closing=!nativeBoundaryPending&&unattendedGateMotors();
-     let pending;
+     let pending,flightOwner;
      const finishGateMotion=motion=>{
        if(!motion)return runSteps(0);
        stepsExecuted=0;
        if(motion.gateMotionRecovery)gateMotionRecoveryCut={...motion.gateMotionRecovery,remainingSeconds:command.seconds};
        else centerMotionPublication={...motion,remainingSeconds:command.seconds};
+     };
+     const continueEncounterFlight=cut=>{
+       flightOwner=cut;
+       return advanceEncounterFlightCut(cut).then(motion=>{
+         if(!motion.encounterFlightLoss)return finishGateMotion(motion);
+         stepsExecuted=0;
+         pendingFlightRecoveryCut={...motion.encounterFlightLoss,remainingSeconds:command.seconds};
+       });
      };
      if(opening)openingHomeAdvance=opening;
      if(pendingNightHome)nightHomeAdvance=pendingNightHome;
@@ -4138,12 +4152,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        nightHomeRetirement?Promise.resolve().then(()=>publishNightHomeRetirement(nightHomeRetirement)):
        restoredHomeAtSavedCut?publishRestoredHomeAtSavedCut():restoringCenterWave&&!game.pauses.length?restoreCenterWaveBeforeAdvance():
        restoringShelteredMotors&&!game.pauses.length?runGateMotionAdvance(restoreShelteredClosingGates).then(finishGateMotion):
-       encounterFlightCut&&encounterFlightCut.phase!=='spawn'&&!game.pauses.length?
-       advanceEncounterFlightCut(encounterFlightCut).then(motion=>{
-        if(!motion.encounterFlightLoss)return finishGateMotion(motion);
-        stepsExecuted=0;
-        pendingFlightRecoveryCut={...motion.encounterFlightLoss,remainingSeconds:command.seconds};
-       }):
+       encounterFlightCut&&encounterFlightCut.phase!=='spawn'&&!game.pauses.length?continueEncounterFlight(encounterFlightCut):
        closing?runGateMotionAdvance(owner=>{
         owner.unattended=true;
         owner.idle=closing.idle?.binding;
@@ -4151,7 +4160,6 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         return commitClosingGateMotion(closing.expected,closing.motors,owner);
        }).then(finishGateMotion):runSteps(0);}catch(error){finishCapture();throw error;}
      if(pending){
-       const flightOwner=encounterFlightCut;
        const gateOwner=gateMotionAdvance;
        const done=advanceResult=pending.finally(finishCapture).then(()=>{
          // Motion acquired during the cut is outside the sampled tick tape.
@@ -4184,7 +4192,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          owner?.lossClaim?.reject(error);
          throw error;
        });
-       if(flightOwner&&flightOwner.phase!=='spawn')flightOwner.done=done;
+       if(flightOwner){
+         flightOwner.pendingAdvance=done;
+         const clear=()=>{if(flightOwner.pendingAdvance===done)flightOwner.pendingAdvance=null;};
+         done.then(clear,clear);
+       }
        if(gateOwner)gateOwner.done=done;
        if(pendingNightHome){
          pendingNightHome.done=done.finally(()=>{nightHomeAdvance=null;});

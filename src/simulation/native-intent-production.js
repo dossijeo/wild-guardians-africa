@@ -16,6 +16,7 @@ const flightStopMarkers=new Set(['pending-farm-flight-stop','pending-idle-flight
 export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableCivilSuccessorSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverablePendingCivilHomeSource=()=>null,recoverableEncounterFlightSource=()=>null,recoverableNightHomeArrivalSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,beforeDispatch=null,onError=()=>{}}){
  if(!state||!planner||[bodyId,getPublication,getResources,publicationSequence,terrainManifest,onError].some(f=>typeof f!=='function')||beforeDispatch!==null&&typeof beforeDispatch!=='function')throw TypeError('Invalid native intent production');
  let closed=false,fault=null,active=null,last=null,lastAnimalMotion=null,lastHomeArrival=null,quiescence=null;
+ let retiredEncounterFlight=null;
  let interruptedRepair=null;
  const rejectedRuins=new Map();
  const retriedPreparation=new WeakMap();
@@ -171,6 +172,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   beforeDispatch?.();
   const wakeKey=request.kind==='ruined-wall-repair'?ruinedWallWakeKey?.(request.actorId):undefined;
   const transaction={controller:new AbortController(),actorId:request.actorId,kind:request.kind,requestSequence:request.requestSequence,source:sourceIdentity(request),obsolete:false,promise:null,minSequence};active=transaction;
+  retiredEncounterFlight=null;
   const recoverableSource=()=>protectedHomeSource(request.kind,request.actorId)??protectedAnimalPreparationSource(request.kind,request.actorId)??
     protectedCivilSuccessorSource(request.kind,request.actorId)??protectedTaskStartSource(request.kind,request.actorId)??
     protectedDeliveryRestoreSource(request.kind,request.actorId)??
@@ -209,6 +211,10 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     if(closed)return null;
     if((transaction.obsolete||retiredBeforeReady)&&result.status==='control-failed'){
      last={actorId:request.actorId,kind:request.kind,status:'cancelled'};
+     const {actorId,kind,source}=transaction;
+     // Recovery can claim the loss after this slot has already settled.
+     if(retiredBeforeReady&&recoverableEncounterFlightSource(kind,actorId)===source)
+      retiredEncounterFlight={actorId,kind,source,resources};
      if(request.kind==='ruined-wall-repair')interruptedRepair={last,source:transaction.source};
      return {...result,status:'cancelled'};
     }
@@ -344,6 +350,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   return true;
  }
  return {wake,quiesce,resume,isQuiesced:receipt=>!closed&&!fault&&quiescence?.settled===true&&quiescence.receipt===receipt,
+ retiredEncounterFlightPreparation:()=>retiredEncounterFlight?.resources===getResources()?retiredEncounterFlight:null,
  pendingCropSubmission:()=>active?.cropSubmission??null,
  awaitingPresentation:()=>active?.awaitingPresentation?active.promise:null,unpublishedAnimalMotion:(actor,sequence)=>
   last?.status==='committed'&&last.actorId===actor&&last.publicationSequence===sequence?lastAnimalMotion:null,
