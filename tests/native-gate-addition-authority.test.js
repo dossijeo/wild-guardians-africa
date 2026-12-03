@@ -13,6 +13,7 @@ import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-ch
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {fixedGateProxies,spatialStructureBarriers} from '../src/world/wild-engine/spatial-wall-bridge.js';
+import {gatePortalPoints} from '../src/world/gate-passages.js';
 import {copyNativeBarrierAdditionReference} from '../src/world/native-barrier-addition.js';
 import {copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof} from '../src/world/native-worker-route-recovery.js';
 import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
@@ -82,6 +83,110 @@ async function withPreparedFrame(f,pending){
  if(failure)throw failure;
  return result;
 }
+
+for(const [material,cost] of [['empalizada',20],['reforzado',55]])test(
+ `a purchased ${material} motor resumes its Farm crossing and passes Home and civilian return after reload`,async()=>{
+ const fixture=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/desierto983-gated-flight-input.json.gz',import.meta.url))));
+ const state=deserialize(fixture.snapshot),original=state.structures.find(row=>row.gate);
+ state.structures=state.structures.filter(row=>!row.gate);
+ state.dayPlan.at=105.1;
+ const options={chunkKeys:fixture.chunkKeys,navigationView:fixture.navigationView,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true};
+ const gateSpec={kind:'wall',gate:true,material,x:original.x,z:original.z,yaw:0};
+ const [entrance]=gatePortalPoints(gateSpec);
+ assert(entrance);
+ gateSpec.x+=original.x-entrance.x;
+ const purchase={kind:'placeStructure',id:`moving-${material}-across-farm`,structure:gateSpec};
+ const clock=f=>f.snapshot().elapsed;
+ const command=(f,data)=>withPreparedFrame(f,f.command(data));
+ async function advance(f){
+  const result=await command(f,{kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+  assert.equal(result.rejection,undefined);
+  for(const key of result.residency?.missing??[])await command(f,{kind:'addChunk',key});
+  return result;
+ }
+ const readPose=worker=>[worker.id,worker.x,worker.z,worker.heading,worker.runPhase,worker.walkPhase,worker.carryPhase,worker.runRemaining];
+ const live=await nativeProductionAuthority(state,options);
+ let saved,gateId,firstEpoch;
+ const gateOf=current=>current.structures.find(row=>row.id===gateId);
+ try{
+  await untilProduction(live,()=>live.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  firstEpoch=live.records.find(row=>row.kind==='farm-arrival').resources.worldBoundary.authorityEpoch;
+  await withPreparedFrame(live,live.authority.prepareNativeStructureCommand(purchase));
+  const placed=await withPreparedFrame(live,live.structureCommand(purchase));
+  await withPreparedFrame(live,live.authority.finishNativeStructureCommand(purchase));
+  assert.equal(placed.value,true,placed.rejection);
+  const gate=live.snapshot().structures.find(row=>row.gate);
+  assert.equal(gate.material,material);
+  gateId=gate.id;
+  assert.deepEqual(live.snapshot().ledger.entries[purchase.id],rational(-cost));
+  for(let turn=0;turn<35&&!saved;turn++){
+   await advance(live);
+   const current=live.snapshot(),opening=gateOf(current).gateOpen,worker=current.workers[0];
+   if(worker.nativeRouteAdmission!=='native-farm-arrival'||worker.z<=gate.z||!(opening>.15&&opening<.8))continue;
+   const snapshot=await command(live,{kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+   const disk=prepareWorkerCheckpoint(snapshot,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+   assert(disk.saved);
+   assert.deepEqual(readPose(disk.state.workers[0]),readPose(worker));
+   assert.equal(gateOf(disk.state).gateOpen,opening);
+   saved=serialize(disk.state);
+  }
+  assert(saved,'The paid gate must be saved during native Farm and partial opening');
+  assert.deepEqual(live.faults,[]);
+ }finally{await live.close();}
+
+ let ready,release;
+ const hold=new Promise(resolve=>{release=resolve;});
+ const disk=deserialize(saved),gateNumber=Number(gateId.slice('structure-'.length));
+ const restored=await nativeProductionAuthority(disk,{...options,...savedNativeAuthorityOptions(saved),onReady(row){
+  if(row.kind==='farm-arrival'&&!ready){ready=row;return hold;}
+ }});
+ try{
+  await untilProduction(restored,()=>ready?.packet);
+  assert.equal(ready.committed,false);
+  assert.deepEqual(readPose(restored.snapshot().workers[0]),readPose(disk.workers[0]));
+  assert.equal(gateOf(restored.snapshot()).gateOpen,gateOf(disk).gateOpen);
+  release();
+  await untilProduction(restored,()=>ready.committed);
+  assert.notEqual(ready.resources.worldBoundary.authorityEpoch,firstEpoch);
+  assert.deepEqual(ready.resources.gates.map(gate=>gate.gateId),[gateNumber]);
+  const frame=restored.host.inspect().nativeRouteFrame;
+  const farm=frame.bindings.find(row=>row.nativeFarmArrival);
+  assert.equal(frame.clockElapsed,disk.elapsed);
+  assert.equal(farm.relativeTime,0);
+  assert.deepEqual(frame.bindings.flatMap(row=>row.nativeGate?.gateId??[]),[gateNumber]);
+
+  await command(restored,{kind:'pause',reason:'menu'});
+  await advance(restored);
+  const paused=restored.snapshot();
+  assert.equal(paused.elapsed,disk.elapsed);
+  assert.deepEqual(readPose(paused.workers[0]),readPose(disk.workers[0]));
+  assert.equal(gateOf(paused).gateOpen,gateOf(disk).gateOpen);
+  await command(restored,{kind:'resume',reason:'menu'});
+
+  const samples={farm:[],home:[],returned:[]},events=[];
+  let final;
+  for(let turn=0;turn<900;turn++){
+   const result=await advance(restored),worker=restored.snapshot().workers[0];
+   events.push(...result.events);
+   if(worker.nativeRouteAdmission==='native-farm-arrival')samples[events.some(event=>event.type==='RaidEnded')?'returned':'farm'].push(worker.z);
+   if(worker.nativeRouteAdmission==='native-home')samples.home.push(worker.z);
+   if(events.some(event=>event.type==='RaidEnded')&&worker.nativeRouteAdmission==='native-idle'){final=worker;break;}
+  }
+  const z=gateSpec.z;
+  for(const direction of ['farm','returned'])assert(samples[direction][0]>z&&samples[direction].at(-1)<z,direction);
+  assert(samples.home[0]<z&&samples.home.at(-1)>z);
+  const home=restored.records.find(row=>row.kind==='home-route'&&row.committed).resources;
+  assert.equal(home.bodyId,farm.nativeFarmArrival.bodyId);
+  assert.deepEqual(home.gates.map(gate=>gate.gateId),[gateNumber]);
+  assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
+  assert.equal(events.filter(event=>event.type==='AnimalLogicalHit').length,4);
+  assert.equal(final?.id,disk.workers[0].id);
+  assert.equal(final.hits,0);
+  assert.deepEqual(restored.snapshot().ledger,disk.ledger);
+  assert.deepEqual(restored.faults,[]);
+  assert(clock(restored)>disk.elapsed);
+ }finally{release();await restored.close();}
+});
 
 for(const [material,x] of [['piedra',-14.15],['adobe',-14]])test(
  `a fixed ${material} passage keeps Farm and Home traversable and redirects the same animal after public reload`,async()=>{

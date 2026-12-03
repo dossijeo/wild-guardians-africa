@@ -1084,6 +1084,16 @@ El auditor de la pasada física se detuvo antes de comprobar el drenaje por
 menú al buscar el ticket preparado del Draw original.
 [Recibo de la pérdida en el corredor mixto](performance/native-mixed-adobe-motor-recovery-20261203.json).
 
+Los portones pagados de empalizada y reforzado también completan en CPU el
+ciclo de Farm23, guardado a media apertura y recarga. Cada compra cobró una
+vez. READY mantuvo la pose y la hoja guardadas y el primer dibujo del Host
+determinista presentó edad cero y el único motor. La pausa conservó el
+instante, las fases y la apertura. Tras reanudar, el mismo cuerpo cruzó en
+Farm23 y volvió a cruzar en Home18. La incursión confirmó cuatro golpes y
+el mismo trabajador regresó por el portón hasta Idle. Los dos controles
+usan Game, WASM y los dos canales de producción. Queda medir el mismo
+recorrido de ambas mallas en NVIDIA y ampliar el apoyo a otros biomas.
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida
