@@ -858,8 +858,22 @@ export function nativePendingNightCenterMatches(state,request){
 }
 export const nativeInlandCenterBiome=biome=>biome==='gran-rio'||biome==='volcanes';
 const shelteredNightCenterSpecies=['warthog','hyena','buffalo','lion','rhino'];
+function nativeEstuaryGatedLionNight(state,animal){
+ const {raid,structures,spells,workers}=state;
+ const [center,gate]=structures,[worker]=workers;
+ if(state.biome!=='manglares'||state.mangroveNetwork!==true||state.mangroveSettlementVersion!==2||
+    raid?.daytime!==false||raid.pressureFacts?.introductory!==true||raid.animals.length!==1||
+    raid.animals[0]!==animal||animal?.species!=='lion'||!Number.isSafeInteger(raid.introCropLimit)||
+    spells.length||workers.length!==1||center?.kind!=='center'||worker.centerId!==center.id||
+    structures.length!==2||gate.kind!=='wall'||!gate.gate||gate.material!=='empalizada'||
+    gate.status!=='intact'||gate.hp!==gate.maxHp||gate.gateOpen!==1)return false;
+ const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===raid.id);
+ return spawn?.raidFacts.day===state.day&&spawn.raidFacts.daytime===false&&spawn.simulationTime<=state.elapsed&&
+   spawn.raidFacts.actors?.some(actor=>actor.id===animal.id&&actor.species===animal.species)===true;
+}
 export function nativeMovingHomeCenterRaid(state,animal=state.raid?.animals?.[0]){
  if(state.biome==='desierto')return nativeDesertGatedMovingHomeCenterRaid(state,animal);
+ if(state.biome==='manglares')return nativeEstuaryGatedLionNight(state,animal);
  return state.raid?.daytime===false&&(state.biome==='gran-canon'?['warthog','lion','rhino'].includes(animal?.species):
    nativeInlandCenterBiome(state.biome)&&['lion','rhino'].includes(animal?.species));
 }
@@ -915,6 +929,11 @@ function nativeEstuaryClosedGateCenterNight(state){
 // The first native crop cohort has one mobile body and only inactive workers.
 // A different encounter, protection or reservation requires a new admission.
 export function nativeCenterAttackCohort(state,flightWorker=null){
+ const [worker]=state.workers,[target]=state.structures,animal=state.raid?.animals[0];
+ if(nativeEstuaryGatedLionNight(state,animal))return (
+   flightWorker===worker||!flightWorker&&shelteredWorker(worker)&&(animal.targetId===target.id||
+    state.events.some(event=>event.type==='StructureHit'&&event.targetId===target.id&&event.animalId===animal.id)))&&
+   !activeCrops(state.plants).some(crop=>canAttackCrop(state,crop));
  if(nativeSingleCenterNight(state)||!flightWorker&&nativeEstuaryClosedGateCenterNight(state))return (!flightWorker||nativeMovingHomeCenterRaid(state))&&
    !activeCrops(state.plants).some(crop=>canAttackCrop(state,crop))&&
    state.workers.every(worker=>worker===flightWorker||shelteredWorker(worker));

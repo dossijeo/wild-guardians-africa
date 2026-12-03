@@ -552,8 +552,21 @@ static const NativeHomeResourceRequest* currentHomeFlightSource(double actor,dou
 // Freeze the body at the executed pose while the next Home is prepared. This
 // proves the existing motor against the stationary body before releasing the
 // crossing reservation. Releasing it must preserve that exact motor program.
-static bool desertHomeFlightGateCut(IntentState& s,const RouteSlot& route,uint32_t slot){
- if(spatial_world_biome()!=1)return false;
+static bool gatedHomeFlightGateCut(IntentState& s,const RouteSlot& route,uint32_t slot){
+ const int biome=spatial_world_biome();
+ if(biome!=1&&biome!=8)return false;
+ if(biome==8){
+  if(s.gates.size()!=1)return false;
+  const auto& [id,gate]=*s.gates.begin();
+  const auto& pose=route.executionPose;
+  const auto lease=gate.crossings.find(route.actor);
+  if(!gate.mesh||gate.mesh->id!=2||!gate.defined||gate.status!=0||gate.target!=1||
+     gateOpening(gate,s.effectiveTime)!=1||gateMotionPending(gate,s.effectiveTime)||
+     !clearOfGateEnvelope(gate,pose[0],pose[1],route.radius))return false;
+  if(route.gateReservations.empty())return !route.gateAdmitted&&gate.crossings.empty();
+  return route.gateReservations.size()==1&&route.gateReservations[0]==id&&
+     gateRouteBindingsCoherent(s,route,slot)&&lease!=gate.crossings.end()&&lease->second.until<=s.effectiveTime;
+ }
  if(s.gates.empty())return !route.gateAdmitted&&route.gateReservations.empty()&&spatialFixedGatePassagePresent();
  if(!gateRouteBindingsCoherent(s,route,slot))return false;
  SpatialBodyView body;if(!spatialReadBody(route.reservationBody,body))return false;
@@ -580,10 +593,10 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_request(double actor,double sess
  auto& s=state();
  if(!integer(actor)||session!=double(s.session)||!integer(assignment)||!integer(generation)||
     generation>double(UINT32_MAX)||!integer(event))return -1;
- const bool desert=spatial_world_biome()==1;
+ const bool gated=spatial_world_biome()==1||spatial_world_biome()==8;
  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
-    (!desert&&!separatedCenterFlightBiome(spatial_world_biome()))||s.workers.size()!=1||spatial_body_count()!=1||
-    (!desert&&!s.gates.empty()))return -4;
+    (!gated&&!separatedCenterFlightBiome(spatial_world_biome()))||s.workers.size()!=1||spatial_body_count()!=1||
+    (!gated&&!s.gates.empty()))return -4;
  const auto found=s.activeIntents.find(uint64_t(actor));
  if(found==s.activeIntents.end())return 0;
  auto& intent=found->second;
@@ -597,7 +610,7 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_request(double actor,double sess
  const auto& route=s.routeSlots[intent.slot];
  const auto& pose=route.executionPose;
  if(route.motionFlags||pose[6]||pose[7]!=s.effectiveTime||
-    (desert?!desertHomeFlightGateCut(s,route,intent.slot):!route.gateReservations.empty()))return -2;
+    (gated?!gatedHomeFlightGateCut(s,route,intent.slot):!route.gateReservations.empty()))return -2;
  const auto source=homeRouteSourceView(route.homeBinding->source.get(),route.homeBinding->requestSource.get());
  auto request=std::make_shared<NativeHomeResourceRequest>();
  request->actor=intent.actor;request->session=s.session;request->village=source.village;
@@ -608,7 +621,7 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_home_flight_request(double actor,double sess
  request->walkPhase=pose[10];request->carryPhase=pose[11];request->runRemaining=pose[14];
  request->raidSpawnSequence=uint64_t(event);request->homeFlightSourceSequence=uint64_t(assignment);
  request->homeFlightSourceGeneration=uint32_t(generation);
- releaseIntent(s,intent.actor,PlanningState::AwaitingResources,false,desert);
+ releaseIntent(s,intent.actor,PlanningState::AwaitingResources,false,gated);
  intent.homeRequest=std::move(request);intent.homeRequest->sequence=s.intentSequence+1;
  emitIntentChange(s,intent);s.entityRevision++;return 1;
 }

@@ -363,7 +363,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function prepareRaidFlightAnimal(event,carryStop=null,crop=null){
    const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
-   const gatedNight=movingHome&&game.biome==='desierto';
+   const estuaryNight=movingHome&&game.biome==='manglares',gatedNight=movingHome&&(game.biome==='desierto'||estuaryNight);
    if(!(movingHome||mixedFlight&&game.raid?.daytime)||!nativeBodies||
       game.raid.id!==event.raidFacts?.id||event.simulationTime!==game.elapsed||
       game.workers.length!==1||game.raid.animals.length!==1||session.core.wasm.spatial_body_count()!==1)return;
@@ -380,7 +380,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const moving=planner.nativeHomeRouteExecution(worker.id),center=game.structures[0];
     const hasGateMotors=nativeGateOwners.length>0;
     if(!civilShieldPhysicsAvailable()||!moving||moving.arrived||moving.executedThrough!==game.elapsed||
-       (gatedNight?(moving.binding.gateIds.length>0)!==hasGateMotors:hasGateMotors)||
+       (estuaryNight?!hasGateMotors:gatedNight?(moving.binding.gateIds.length>0)!==hasGateMotors:hasGateMotors)||
        worker.status!=='fleeing'||worker.taskId||worker.crateId||worker.incapacitated||worker.recovery||worker.fallRemaining||worker.raidReturn||
        worker.heading!==moving.yaw||['x','z','runPhase','walkPhase','carryPhase','runRemaining'].some(key=>worker[key]!==moving[key])||
        !operational(center)||!((nativeInlandCenterBiome(game.biome)||game.biome==='gran-canon')&&animal.species==='rhino'||
@@ -400,7 +400,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!source)return;
     const savannaFarmFlight=game.biome==='sabana'&&game.raid.daytime&&stopRequest?.binding&&!stopRequest.task&&!stopRequest.stroll&&
       nativeGateOwners.every(gate=>nativeGateModelId(gate.material));
-    if(!desertCenter&&!carryCrop&&!savannaFarmFlight)return;
+    if(!desertCenter&&!carryCrop&&!savannaFarmFlight&&!(estuaryNight&&stoppedHomeAssignment))return;
     const boundary=source.reference?.worldBoundary??source;
     const reservations=new Set(source.gateIds??[]),stationaryGates=[];
     for(const gate of nativeGateOwners){

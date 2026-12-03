@@ -76,7 +76,7 @@ bool usesWadingWorkerProof(){
   const int biome=spatial_world_biome();
   return biome==4||biome==5||biome==7||biome==8;
 }
-bool separatedCenterFlightBiome(int biome){return biome==2||biome==3||biome==5;}
+bool separatedCenterFlightBiome(int biome){return biome==2||biome==3||biome==5||biome==8;}
 constexpr int changeWidth=10,resultWidth=8,maxChangeBatch=4096;
 constexpr int intentProtocolVersion=2,intentChangeWidth=15;
 enum class IntentEvent:int {RouteAssigned=1,RouteInvalidated=2,RouteReplaced=3,

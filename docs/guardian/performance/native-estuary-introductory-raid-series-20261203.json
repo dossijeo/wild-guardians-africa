@@ -10,7 +10,7 @@
     "movingHomeAtFourthSpawn": {
       "hiringProfile": "olderFemale",
       "preSpawnStepsSeconds": [0.05, 1],
-      "result": "unsupported mover in both controls",
+      "beforeFix": "unsupported mover in both controls",
       "day": 4,
       "elapsed": 2132.678094768564,
       "worker": {
@@ -23,7 +23,25 @@
       "animal": {"id": "animal-12", "species": "lion", "status": "entering", "targetId": null},
       "gate": {"id": "structure-3", "opening": 1, "hp": 120},
       "dynamicBodies": false,
-      "control": "youngMale completed all five nights with one-second advances before each spawn"
+      "control": "youngMale completed all five nights with one-second advances before each spawn",
+      "continuousMovingHome": {
+        "draw": "deterministic",
+        "civilHomeAssignment": 104,
+        "homeAndAnimalBindings": "Distinct bodies in one submit, same civil body before and after the handoff",
+        "retainedReady": "Both poses and phases held while the new Home18 waits",
+        "confirmedDamage": {"hits": 4, "centerHpBefore": 345, "centerHpAfter": 185, "palisadeHpAfter": 120},
+        "completion": "One Home19, one retreat and one RaidEnded"
+      },
+      "preSpawnReload": {
+        "fixture": "tests/fixtures/native-estuary-pre-lion-home.json.gz",
+        "elapsed": 2132.4999999985102,
+        "draw": "deterministic",
+        "civilBody": 1,
+        "animalBody": 2,
+        "firstAnimalElapsed": 0,
+        "firstAnimalElapsedForPicking": 0,
+        "scope": "Reload immediately before RaidSpawned. Saving or recovering the two moving bodies mid-flight is unqualified."
+      }
     },
     "previousBranch": {
       "last": {
