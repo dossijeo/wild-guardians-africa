@@ -22,6 +22,58 @@ function mixedDesertRaid() {
   return {state,chunkKeys};
 }
 
+for(const retryTimesOut of [false,true])test(`Farm flight abandons a timed-out Stop24 ${retryTimesOut?'once only':'and admits a fresh stop'}`,async t=>{
+  const {state,chunkKeys}=mixedDesertRaid();
+  const navigationView={bounds:[-48,-48,48,48],eye:{x:-10,z:-24},target:{x:-10,z:0}};
+  const stops=[];
+  let releaseLate;
+  const late=new Promise(resolve=>{releaseLate=resolve;});
+  t.mock.timers.enable({apis:['setTimeout']});
+  const world=await nativeProductionAuthority(state,{chunkKeys,navigationView,nativeWorkerLifecycle:true,emptyBeastPhysics:true,
+    onReady(record,{signal}){
+      if(record.kind!=='farm-arrival-stop')return;
+      stops.push({record,signal});
+      if(stops.length===1||retryTimesOut)return late;
+    }});
+  try{
+    await untilProduction(world,()=>world.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+    for(let i=0;i<80&&!stops.length;i++){
+      await world.command({kind:'advance',seconds:.05,nightFastForward:false,steps:2});
+      await world.present();
+    }
+    assert.equal(stops.length,1);
+    const spawn=world.snapshot().events.find(event=>event.type==='RaidSpawned');
+    assert.equal(world.snapshot().workers[0].nativeRouteAdmission,'pending-farm-flight-stop');
+    t.mock.timers.tick(10000);
+    await untilProduction(world,()=>stops.length===2);
+    const [first,second]=stops;
+    assert(first.signal.aborted);
+    assert.notEqual(first.record.resources.worldBoundary.ticket,second.record.resources.worldBoundary.ticket);
+    assert.deepEqual(first.record.resources.nativeStop.sourceRoute,second.record.resources.nativeStop.sourceRoute);
+    if(retryTimesOut){
+      t.mock.timers.tick(10000);
+      for(let i=0;i<40&&!world.faults.length;i++)await world.present();
+      assert.match(world.faults[0],/Native resource preparation timed out/);
+      assert(second.signal.aborted);
+      releaseLate();
+      assert.throws(()=>world.snapshot(),/Native resource preparation timed out/);
+      for(let i=0;i<5;i++)await world.present();
+      assert.equal(stops.length,2);
+      assert(stops.every(stop=>!stop.record.committed));
+      assert(!world.records.some(row=>row.kind==='home-route'));
+    }else{
+      releaseLate();
+      await untilProduction(world,()=>first.record.aborted&&world.records.some(row=>row.kind==='home-route'&&row.committed));
+      assert.equal(first.record.committed,false);
+      assert.equal(second.record.committed,true);
+      const {sourceRequest}=world.records.find(row=>row.kind==='home-route').resources;
+      assert.equal(sourceRequest.raidSpawnSequence,Number(spawn.id.slice(6)));
+      assert.equal(sourceRequest.bodyId,world.records.find(row=>row.kind==='farm-arrival').resources.bodyId);
+      assert.deepEqual(world.faults,[]);
+    }
+  }finally{releaseLate();await world.close();t.mock.timers.reset();}
+});
+
 for(const secondCenter of [false,true])test(`a southern Desert center approach and refuge acquire on their original bodies${secondCenter?' with a second center':''}`, async () => {
   const {state,chunkKeys} = mixedDesertRaid();
   const view={bounds:[-48,-48,48,48],eye:{x:-10,z:-24},target:{x:-10,z:0}};

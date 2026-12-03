@@ -109,5 +109,30 @@
       "outcome": "Authority's ordinary preparation deadline elapsed while the logical release condition was still pending. The checkpoint candidate had no acknowledgement in the final Hosted sample. This ordering requires a separate control before attributing the unacknowledged checkpoint to Stop24."
     },
     "scope": "Functional hardware results from the public reload. Pause and speed coverage comes from the separately recorded moving-gate scenarios. Cadence remains open."
+  },
+  "stopDeadlineRecovery": {
+    "baseline": "With the first READY retained until Farm's endpoint plus 0.1 simulation seconds, Hosted remained at 15.40 while candidate checkpoint 131 awaited acknowledgement. The 10 s preparation deadline faulted the authority.",
+    "cpu": "The two controls advance the real transport timer. Both reproduce a fault on the first timeout in the baseline. The candidate rejects the old packet and admits a fresh ticket for the same Farm source. A second timeout remains terminal even after the old callback is released.",
+    "nvidia": {
+      "firstPreparedTicket": 3,
+      "firstReadyWithheldAt": 14.899999999999896,
+      "retryAt": 15.799999999999876,
+      "firstStageToRetryMs": 10012.87,
+      "retryPreparedTicket": 4,
+      "retryOutcome": "The second stop proposal became stale after Farm reached its endpoint. The original spawn 29211 and body 1 supplied Home18 from the executed pose.",
+      "homeRequestedAt": 19.799999999999926,
+      "homePosition": [-14, 5.199999809265137],
+      "homeFrame": 63,
+      "strikeFrames": [329, 341, 355, 390],
+      "centerHpAfterEachHit": [580, 560, 540, 520],
+      "raidEndedAt": 100.22000000000077,
+      "firstFrameWithoutAnimal": 517,
+      "idleFrame": 557,
+      "idleAt": 111.40000000000013,
+      "lastConfirmedJournalBase": 2276,
+      "drainedAtPublicMenu": true,
+      "errors": 0,
+      "receiptSha256": "196a9fc37006ff08d2f6f262c42a9340fb995232c4d4bf4780c3166109d2bc54"
+    }
   }
 }

@@ -1059,8 +1059,17 @@ trabajador, sin heridas, al volver a Idle. El recorrido con Stop24 adquirido
 confirmó el cierre de Draw desde el menú. El recorrido que tomó Home18 desde
 el extremo de Farm23 llegó también a Idle en NVIDIA. Una sonda adicional que
 condicionó READY al reloj de llegada agotó el plazo de preparación mientras
-Hosted esperaba el checkpoint de presentación. Quedan por calificar ese
-orden de retención y la cadencia.
+Hosted esperaba el checkpoint de presentación.
+
+La autoridad ya puede reintentar una vez el Stop24 de la misma huida si
+vence la preparación antes de recibir READY. Cancela el paquete anterior y
+exige un ticket distinto con su propio recibo. Un segundo vencimiento
+conserva el fallo terminal. Con la misma retención en NVIDIA, el intento
+anterior se descartó a t15,80. Home18 tomó el extremo acreditado de Farm23 a
+t19,80 y la partida completó los cuatro golpes, la retirada, la vuelta a Idle
+y el cierre de Draw. El diario confirmó nuevas bases tras la cancelación.
+[Recibo del timeout y reintento](performance/native-fixed-gate-crossing-20261203.json).
+Sigue pendiente la cadencia.
 
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,
