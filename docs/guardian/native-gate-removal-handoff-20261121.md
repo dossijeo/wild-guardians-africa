@@ -50,10 +50,26 @@ trabajador. Tras reanudar, el cuerpo cruzó el portón original, que alcanzó
 el 100 %. Se pudo guardar y el sustituto drenó al volver al menú.
 [Recibo y límites](performance/native-farm-before-stop-gate-recovery-20261203.json).
 
-El control siguiente llega a Stop24 adquirido en el mundo 4 y pierde Draw
-con el READY 5 de retirada todavía pendiente. La retención del productor
-se obtiene, pero el selector de Recovery queda sin ruta para el cuerpo ya
-detenido. Ese corte sigue pendiente.
+### Pérdida de Draw con Stop24 adquirido y retirada pendiente
+
+La autoridad conserva el cuerpo suspendido de Farm23 y el motor de Stop24
+mientras cancela la propuesta de retirada. El sustituto debe acreditar los
+dos antes de reanudar. Si Farm23 y Stop24 adquirieron sus tickets a la misma
+hora, el origen de la pose detenida tiene edad cero. El orden de los tickets
+y la revocación del handle anterior siguen siendo obligatorios.
+
+Desde «Continuar», NVIDIA destruyó Draw durante el READY 5. Los dos fences y
+el cuadro ordinario intermedio conservaron el mundo 4, el cuerpo 1 y el motor
+al 4,92 %. El cuadro intermedio permitió seleccionar al trabajador. Tras
+reanudar, Farm23 adquirió el ticket 6 sobre el mismo cuerpo y cruzó el portón
+original sin abono. La partida volvió a quedar guardable y el Draw sustituto
+drenó al salir al menú.
+[Recibo y límites](performance/native-farm-stop24-before-removal-recovery-20261203.json).
+
+El siguiente corte está reproducido en CPU. Si el GO de retirada ya se aplicó
+al perder Draw, Game conserva el abono único y la ausencia del portón. El
+selector de Recovery aún no encuentra el cuerpo suspendido de Farm en ese
+mundo posterior.
 
 ## Reserva de Carry16 y del paseo posterior
 
