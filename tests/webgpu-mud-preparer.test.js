@@ -13,6 +13,24 @@ const result=()=>({position:new Float32Array([0,0,0,1,0,0,0,0,1]),normal:new Flo
 test('mud preparation preserves the confirmed snapshot and returns owned geometry',async()=>{
  const worker=new WorkerFake(),preparer=createWebGpuMudPreparer({worker}),input=payload(),pending=preparer.prepare(input,1);assert.notEqual(worker.sent[0].input.heights,input.mudInputs.heights);worker.reply({id:worker.sent[0].id,result:result()});const geometry=await pending;assert.equal(geometry.attributes.position.count,3);assert.equal(input.mudInputs.heights.length,49*49);geometry.dispose();preparer.dispose();assert.equal(worker.terminated,true);
 });
+test('a region without mud geometry still delivers its bank mask at the prepared revision',async()=>{
+ const worker=new WorkerFake(),preparer=createWebGpuMudPreparer({worker}),input=payload();
+ input.mudInputs.terrainState={version:1,biome:'mangrove',seed:1,settlements:[]};
+ const bank=new Uint8Array(35*35);let ready;
+ try{
+  const valid=preparer.prepare(input,7,{onBank:value=>{ready=value;}});
+  worker.reply({id:worker.sent[0].id,result:null,bank});
+  assert.equal(await valid,null);assert.equal(ready,bank);
+  const old=preparer.prepare(input,8,{onBank:()=>assert.fail('stale mask')});
+  const discarded=assert.rejects(old,/stale|cancelled/i);
+  const next=preparer.prepare(input,9,{onBank:()=>assert.fail('invalid mask')});
+  const rejected=assert.rejects(next,/prepared mangrove bank/);
+  worker.reply({id:worker.sent[1].id,result:null,bank});
+  await discarded;
+  worker.reply({id:worker.sent[2].id,result:null,bank:new Uint8Array(1)});
+  await rejected;
+ }finally{preparer.dispose();}
+});
 test('cancelled and superseded work cannot publish a geometry',async()=>{
  const worker=new WorkerFake(),preparer=createWebGpuMudPreparer({worker}),controller=new AbortController(),input=payload(),old=preparer.prepare(input,1,{signal:controller.signal}),oldFailure=assert.rejects(old,/stale|cancelled/i);controller.abort();const current=preparer.prepare(input,2);await oldFailure;worker.reply({id:worker.sent[0].id,result:result()});assert.equal(worker.sent.length,2);worker.reply({id:worker.sent[1].id,result:null});assert.equal(await current,null);preparer.dispose();
 });

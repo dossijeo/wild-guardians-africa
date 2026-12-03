@@ -6,7 +6,7 @@ import {rebuildMudGeometry} from '../../tools/trees/mud-worker-geometry.js';
 export function createWebGpuMudPreparer({worker=null,limit=16}={}){
  const ownedWorker=worker??new Worker(new URL('../../tools/trees/mud-worker-browser.js',import.meta.url),{type:'module'});
  const queue=new MudWorkerQueue(ownedWorker,{limit}),requests=new Map();let closed=false;
- async function prepare(payload,revision,{signal}={}){
+ async function prepare(payload,revision,{signal,onBank}={}){
   const input=payload?.mudInputs;
   if(closed)throw Error('Mud preparer disposed');
   const terrain=payload?.terrain?.positions,site=input?.site;
@@ -18,6 +18,10 @@ export function createWebGpuMudPreparer({worker=null,limit=16}={}){
    const copied={...input,heights:input.heights.slice()};
    const result=await queue.request(key,revision,copied);
    if(closed||signal?.aborted||requests.get(key)!==token)throw new DOMException('Mud preparation cancelled','AbortError');
+   if(input.terrainState){
+    if(!(result.bank instanceof Uint8Array)||result.bank.length!==35*35)throw Error('Missing prepared mangrove bank');
+    onBank?.(result.bank);
+   }
    return rebuildMudGeometry(result.result);
   }finally{signal?.removeEventListener('abort',abort);if(requests.get(key)===token)requests.delete(key);}
  }

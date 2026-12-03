@@ -14,11 +14,27 @@ Se cargó la misma partida de semilla 123 desde **Continuar**, con calidad media
 
 En la región (2, 0), el WebGL ordinario había instalado su textura `fixed512` en el material del terreno. Se leyeron los 514 × 514 texels RGBA8 del render target, incluido el borde, y se conservaron el rectángulo, la semilla y las dos máscaras originales. En un pase WebGPU de diagnóstico se usaron las mismas texturas ARH de musgo y tierra. El error medio de cada canal fue 0,058 para la mezcla de orientaciones de musgo, 0,039 para la cobertura de musgo sobre tierra, 0,013 para la oclusión ambiental y 0,009 para la rugosidad. Los errores máximos fueron 8, 8, 2 y 1 niveles respectivamente. El alfa del PNG contiene rugosidad. [Textura WebGL extraída](substrate-webgl.png) · [Textura WebGPU de diagnóstico](substrate-webgpu-probe.png) · [Entradas de la región](substrate-inputs.json)
 
-El terreno WebGPU habitual usa un material de musgo compartido. La integración pendiente debe vincular la textura horneada y los mapas de tierra a la revisión gráfica de cada región, preparar los mipmaps y conservar el mapa anterior mientras se admite un reemplazo. El control de coeficientes puede repetirse con Vite en marcha mediante `node tools/experiments/compare_mangrove_fixed512.mjs http://127.0.0.1:5173`. La captura procede de una sola región. Quedan la lectura en la partida, el empalme entre regiones y el coste durante el movimiento de cámara.
+Antes del cambio, el terreno WebGPU usaba un material de musgo compartido. El control de coeficientes puede repetirse con Vite en marcha mediante `node tools/experiments/compare_mangrove_fixed512.mjs http://127.0.0.1:5173`. La primera lectura procedía de una sola región.
 
 En un segundo control se cargó esa misma partida en el renderizador ordinario y se sustituyó el material de una región para leer los cuatro canales de la textura de diagnóstico. Se mezclaron las dos orientaciones del musgo con su normal, tierra y rugosidad bajo la luz de la escena. Reaparecieron las manchas de tierra alrededor del agua. El error RGB8 de la ribera despejada bajó de 40,03 a 14,17, y el de la zona con plantas de 43,48 a 16,82. En el interior de la charca, los píxeles de ambas capturas WebGPU fueron idénticos entre sí. Las columnas muestran WebGL, WebGPU ordinario y el material de la región en diagnóstico. [Comparación en partida](substrate-live.jpg) · [Mediciones y coordenadas](substrate-live.json)
 
-Al reconstruir esa región con el WASM y el checkpoint del guardado, coincidieron los 4.900 bytes de la máscara del terreno, los 1.225 de la máscara de orilla y las dos componentes de la semilla. En el control gráfico se suministró la textura previamente medida. Para usarlo en el juego hace falta producirla a partir de estas entradas en cada región y acreditar su primer uso, sustitución y retirada.
+Al reconstruir esa región con el WASM y el checkpoint del guardado, coincidieron los 4.900 bytes de la máscara del terreno, los 1.225 de la máscara de orilla y las dos componentes de la semilla. En el control gráfico se suministró la textura previamente medida. Ese control estableció las entradas que se utilizan ahora en producto.
+
+## Integración en la partida ordinaria
+
+Al abrir la partida de semilla 123 desde Continuar, el terreno de Manglares mezcla la tierra con dos orientaciones del musgo y conserva sus normales, rugosidad y oclusión. Cada región recibe su máscara de suelo publicada y la máscara de orilla que calcula el Worker del barro con la misma receta nativa. El primer paquete que usa la textura dibuja sus cuatro canales y genera los mipmaps antes de leerla. Cada paquete posterior que la necesita repite la preparación hasta que Draw confirma el envío correspondiente. Al sustituir la región se retira la textura con su material.
+
+La vista de 832 × 512 mantiene cámara, calidad media, partida y hora en cada terna. Las columnas muestran WebGL, WebGPU anterior (`65bd7e78d`) y WebGPU con la mezcla regional. De día vuelve a verse tierra entre las islas de musgo. Al atardecer y de noche se distinguen los parches de suelo desnudo. La tierra sigue más cálida de día y parte de la vegetación a contraluz se ve más oscura. [Comparación en tres horarios](regions/comparison.jpg) · [Mediciones RGB y luminancia lineal](regions/metrics.json)
+
+| Recorte, error medio absoluto RGB8 frente a WebGL | Día, antes → después | Atardecer | Noche |
+|---|---:|---:|---:|
+| Orilla despejada | 40,03 → 14,05 | 36,93 → 13,10 | 32,20 → 12,71 |
+| Orilla con plantas | 43,48 → 16,71 | 40,78 → 15,89 | 36,33 → 15,50 |
+| Fotograma entero | 38,80 → 25,75 | 34,24 → 22,07 | 26,71 → 16,47 |
+
+En NVIDIA Turing se presentaron 25 texturas en los tres horarios. Durante el recorrido diurno la cámara se desplazó 28 m, cruzó el límite regional en x=72 y volvió a su posición inicial. Draw presentó las secuencias 37, 39, 45 y 50. El contador de preparaciones se mantuvo en 25. La diferencia media entre la imagen inicial y la de vuelta fue 1,09 niveles RGB en WebGPU y 0,96 en WebGL. [Límite regional en WebGPU](regions/after-day-seam.png) · [Mismo encuadre en WebGL](regions/gl-day-seam.png)
+
+Cada textura RGBA8 de 514 × 514 y sus diez niveles ocupan 1.408.360 bytes de datos de imagen. A 25 regiones corresponden 33,58 MiB, además de las máscaras de entrada y la memoria interna del controlador. Esta prueba midió reutilización al mover la cámara dentro de la cobertura residente. Quedan por medir el coste temporal del primer horneado y el de sustituir regiones en movimiento. El recorte del interior de la charca conservó el mismo error antes y después en los tres horarios. La superficie del agua requiere su propia corrección.
 
 ## Qué sigue faltando en el agua
 

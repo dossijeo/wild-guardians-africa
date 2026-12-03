@@ -502,6 +502,7 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
   port.start?.();
   const api = {
     device, context, canvas,
+    get recordingSequence(){return frame?.sequence??null;},
     withTextureClear(callback) {
       const previous=texturePreparation;texturePreparation={version:1,operation:'clear'};
       try{return callback();}finally{texturePreparation=previous;}

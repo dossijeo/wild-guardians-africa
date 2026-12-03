@@ -10,6 +10,10 @@ export function installRemoteTexturePreparation(renderer, remote) {
     if (typeof original !== 'function') throw TypeError('Unsupported Three texture filter');
     originals.set(method, original);
     const wrapper = function(texture, ...args) {
+      // Filtering a current render attachment must follow its base-level draw
+      // in the same packet, including on replay. It is not a private upload.
+      if(operation==='mipmaps'&&remote.recordingSequence!=null&&renderer.getRenderTarget?.()?.textures?.some(target=>backend.get(target).texture===texture))
+        return original.call(this,texture,...args);
       return remote.withTexturePreparation(texture, operation, () => original.call(this, texture, ...args));
     };
     wrappers.set(method, wrapper); utils[method] = wrapper;

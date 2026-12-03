@@ -1,5 +1,5 @@
 import {Fn,clamp,dFdx,dFdy,fwidth,max,mix,smoothstep,vec2,vec3,vec4,viewportCoordinate} from 'three/tsl';
-import {desertMaterialNoise} from '../../src/rendering/webgpu-desert-toon.js';
+import {desertMaterialNoise} from './webgpu-desert-toon.js';
 
 // Pixel row zero of the packed map represents the minimum world Z, as in the
 // WebGL readback. The outside texels repeat the same world recipe at the gutter.
@@ -16,10 +16,11 @@ export const mangroveComposition=Fn(([mossArh,soilArh,groundMask,shoreMap,minXZ,
  const mossMix=smoothstep(width.negate(),width,h).toVar();
  const moss=mix(secondary,primary,mossMix).toVar();
  const ctxUV=p.sub(minXZ).div(1.5).add(1.5).div(35);
- const ctx=groundMask.sample(ctxUV),noise=desertMaterialNoise(vec3(p.x.mul(.12),3.7,p.y.mul(.12))).toVar();
+ const sampled=node=>node.context({getUV:()=>ctxUV});
+ const ctx=sampled(groundMask),noise=desertMaterialNoise(vec3(p.x.mul(.12),3.7,p.y.mul(.12))).toVar();
  const soil=soilArh.sample(uv).grad(dx,dy).rgb.toVar();
  const density=ctx.g.mul(.64).add(ctx.r.mul(.18)).add(noise.mul(.18)).sub(ctx.a.mul(.10));
- const bank=smoothstep(.2,3.2,shoreMap.sample(ctxUV).r.mul(8)).oneMinus().mul(smoothstep(.20,.75,noise));
+ const bank=smoothstep(.2,3.2,sampled(shoreMap).r.mul(8)).oneMinus().mul(smoothstep(.20,.75,noise));
  const cover=mix(mix(.38,.98,smoothstep(.30,.50,density)),.18,bank.mul(.85));
  const hd=clamp(moss.b.sub(186/255).div(69/255),-.5,.5).sub(clamp(soil.b.sub(39/255).div(123/255),-.5,.5)).add(cover.mul(2).sub(1).mul(1.4)).toVar();
  const tw=max(.10,fwidth(hd).mul(1.5)),weight=smoothstep(tw.negate(),tw,hd).toVar();

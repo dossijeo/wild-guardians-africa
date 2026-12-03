@@ -244,7 +244,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   const nativeRosterSupported=(nativeRestoration||inactiveNativeRoster||savedFlight||savedCropWave)&&(!game.raid||savedRaidAnimal||savedCropWave)&&nativeGateOwners.every(s=>s.kind==='wall'&&s.status==='intact'&&Number.isFinite(s.maxHp)&&s.hp>0&&s.hp<=s.maxHp&&nativeGateModelId(s.material))&&game.workers.every(worker=>nativeMarkers.has(worker.nativeRouteAdmission)||worker.status==='home'||worker===savedFlight?.worker);
  if(nativeWorkerLifecycle&&!nativeRosterSupported)throw Error('Native worker lifecycle cannot bootstrap this roster');
  try{
-  const withMud=data=>mudPresentation&&session.field.c.biome==='mangrove'?{...data,mudInputs:captureMudInputs(session.field,data.cx,data.cz,data.terrain.positions)}:data;
+  const withMud=data=>mudPresentation&&session.field.c.biome==='mangrove'?{...data,mudInputs:{...captureMudInputs(session.field,data.cx,data.cz,data.terrain.positions),terrainState:session.core.terrainState()}}:data;
   const acceptChunk=raw=>{const data=withMud(raw);loaded.set(`${data.cx},${data.cz}`,data);terrainGeneration++;onTerrainChunk?.(data,game.elapsed);};
   session=createSpatialGameSession(module,game,{nativeBootstrap,loaded:()=>loaded,onData:acceptChunk,onRelease:(cx,cz,metadata)=>{
     // Ordinary native retention keeps its existing presentation policy. Only

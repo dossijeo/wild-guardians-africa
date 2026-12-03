@@ -1,0 +1,57 @@
+import {
+  acos, atan, cameraPosition, clamp, cross, dFdx, dFdy, dot, length, materialReference,
+  max, mix, normalize, normalWorld, positionGeometry, positionWorld, pow, reflect,
+  sRGBTransferOETF, smoothstep, texture, vec2, vec3, vec4
+} from 'three/tsl';
+import {approvedDaySkyUv} from './webgpu-sky-atmosphere.js';
+import {desertToonColor} from './webgpu-desert-toon.js';
+
+export function mangroveSubstrateOutput({atlases, mud, uv, boost, sun, visibility, night, environment, groundLight}) {
+  const localUV = positionGeometry.xz.add(24).div(48).mul(512).add(1).div(514);
+  const cached = materialReference('substrate', 'texture').context({getUV: () => localUV});
+  const dx = dFdx(uv), dy = dFdy(uv);
+  const rotate = v => vec2(v.y.negate(), v.x).mul(.57);
+  const secondary = rotate(uv).add(vec2(.371,.619));
+  function moss(map) {
+    return [
+      texture(map, uv).grad(dx.mul(1.35), dy.mul(1.35)).rgb,
+      texture(map, secondary).grad(rotate(dx).mul(1.35), rotate(dy).mul(1.35)).rgb
+    ];
+  }
+  const [colorA, colorB] = moss(atlases[0]), [normalA, normalB] = moss(atlases[1]);
+  const mossColor = mix(colorB, colorA, cached.r).mul(vec3(1,1.03,.96));
+  const n2 = normalB.mul(2).sub(1);
+  const mossN = normalize(mix(vec3(n2.y.negate(), n2.x, n2.z), normalA.mul(2).sub(1), cached.r));
+
+  // Mud patches own the authored soil maps. Their albedo uses hardware sRGB
+  // decoding; recover the encoded sample expected by the legacy soil grade.
+  const soilRaw = sRGBTransferOETF(texture(mud.map, uv).grad(dx,dy).rgb);
+  const soilAlbedo = pow(soilRaw, 2.2).mul(vec3(.58,.61,.64));
+  const soilN = texture(mud.normalMap,uv).grad(dx,dy).rgb.mul(2).sub(1);
+  const soilRough = max(.04, texture(mud.roughnessMap,uv).grad(dx,dy).g.mul(.52));
+  const geometric = normalize(normalWorld), axis = vec3(.8,0,.6);
+  const tangent = normalize(axis.sub(geometric.mul(dot(axis,geometric))));
+  const bitangent = normalize(cross(geometric,tangent));
+  const fade = smoothstep(.12,.60,max(length(dFdx(positionWorld)), length(dFdy(positionWorld)))).oneMinus();
+  function normal(n, strength) {
+    return normalize(tangent.mul(n.x.mul(strength).mul(fade))
+      .add(bitangent.mul(n.y.mul(strength).mul(fade))).add(geometric.mul(max(n.z,.08))));
+  }
+  const soilNormal = normal(soilN,.55);
+  const n = normalize(mix(soilNormal, normal(mossN,boost), cached.g));
+  const color = mix(sRGBTransferOETF(soilAlbedo), mossColor, cached.g);
+  const mossLit = groundLight(color, n, cached.a, cached.b);
+  const view = normalize(cameraPosition.sub(positionWorld));
+  let reflection = vec3(0);
+  if (environment) {
+    const dir = normalize(reflect(view.negate(),soilNormal));
+    const envUV = vec2(atan(dir.z,dir.x).div(2*Math.PI).add(.5), acos(clamp(dir.y,-1,1)).div(Math.PI));
+    const level = soilRough.mul(7);
+    const day = environment.day.sample(approvedDaySkyUv(envUV)).level(level).rgb.mul(4);
+    const dark = environment.dark.sample(envUV).level(level).rgb.mul(4).add(vec3(.025,.045,.10));
+    reflection = mix(day,dark,night).mul(environment.blend);
+  }
+  const soilLit = desertToonColor({albedo:soilAlbedo,normal:soilNormal,view,sun,roughness:soilRough,
+    visibility:visibility.mul(.93).add(.07),night,world:positionWorld,reflection});
+  return vec4(sRGBTransferOETF(mix(pow(soilLit.max(0),2.2),pow(mossLit,2.2),cached.g)),1);
+}

@@ -45,6 +45,17 @@ test('resource clear requires offscreen attachments, an actual clear and no draw
  pass.args[0].depthStencilAttachment={view:ref('view'),depthLoadOp:'clear'};assert.equal(f.valid(),true);
  f.resources.get('view').currentView=true;assert.equal(f.valid(),false);
 });
+test('mipmaps of the current attachment stay ordered after its captured draw',()=>{
+ const target={},gpuTarget={},other={};const seen=[];
+ const utils={_generateMipmaps(){seen.push('filter');},_flipY(){}};
+ const renderer={backend:{textureUtils:utils,get:t=>({texture:t===target?gpuTarget:null})},getRenderTarget:()=>({textures:[target]})};
+ const remote={recordingSequence:4,withTexturePreparation(_t,_op,fn){seen.push('private');return fn();}};
+ const owner=installRemoteTexturePreparation(renderer,remote);
+ try{utils._generateMipmaps(gpuTarget);utils._generateMipmaps(other);remote.recordingSequence=null;utils._generateMipmaps(gpuTarget);}
+ finally{owner.dispose();}
+ assert.deepEqual(seen,['filter','private','filter','private','filter']);
+});
+
 test('installer scopes only the two Three texture filters and restores methods on disposal',()=>{
   const seen=[],utils={_generateMipmaps(...args){seen.push(['mips',this,...args]);},_flipY(...args){seen.push(['flip',this,...args]);},other(){}},original={...utils};
   const renderer={backend:{textureUtils:utils}},remote={withTexturePreparation(texture,operation,fn){seen.push([operation,texture]);return fn();}};

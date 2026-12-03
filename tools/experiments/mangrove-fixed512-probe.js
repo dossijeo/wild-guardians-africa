@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial, QuadMesh, WebGPURenderer} from 'three/webgpu';
 import {float, texture, vec2} from 'three/tsl';
-import {mangroveComposition} from './mangrove-fixed512-composition.js';
+import {mangroveComposition} from '../../src/rendering/webgpu-mangrove-composition.js';
 
 // Run in a diagnostic page, with the original region's installed mask and bank.
 // The packed RGBA8 stores material coefficients, including roughness in alpha.
