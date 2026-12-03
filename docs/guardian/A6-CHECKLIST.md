@@ -987,9 +987,21 @@ unos 800 ms, el cuadro 36 presentó el ticket 9 con los mismos relojes de
 Task14, Home18 y el portón móvil. Standalone y pthread comprobaron que el
 facóquero recupera el paso y que un ticket ajeno o el commit genérico no
 pueden retirar el vano. El guardado posterior conserva la ausencia y el
-contador de IDs. Al perder Draw con la misma pareja, la recuperación
-todavía rechaza sus asignaciones antiguas tras comprar o retirar el vano.
+contador de IDs. El recibo incluye el fallo anterior de recuperación cuando
+la pareja perdía Draw después de comprar o retirar el vano.
 [Retirada y corte de recuperación](performance/native-fixed-gate-removal-20261203.json).
+
+El relevo tras una compra o retirada confirmada conserva la prueba nativa de
+esa mutación y recupera juntos Task14 y Home18. El sustituto acredita el mundo
+vigente y presenta los dos relojes de ruta y el único motor compartido en sus
+fronteras originales. Los controles con el guardado real, WASM y cola GPU
+determinista rechazan el cuadro incompleto y el motor de otra frontera, y
+después reanudan la partida desde la misma pose. Este corte empieza tras el
+primer dibujo válido de la mutación, con la pareja civil ya adquirida.
+Pasaron 129 pruebas de recuperación y control de rutas. La verificación con
+NVIDIA sigue pendiente. Tanto la revisión anterior como la actual se
+detuvieron en el arranque de los personajes con el modo de recuperación
+activo, antes de comprar o retirar el vano.
 
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,

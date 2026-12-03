@@ -86,6 +86,13 @@ export function spatialStructureBarriers(structure){
     yaw:frame.yaw,passMask:0}];
 }
 
+export function fixedBarrierOwnerMatches(wall,owner){
+  if(wall?.id!==owner.entityId||wall.kind!=='wall'||wall.status==='ruined'||Boolean(wall.gate)!==Boolean(owner.proxies))return false;
+  if(owner.proxies)return JSON.stringify(fixedGateProxies(wall))===JSON.stringify(owner.proxies);
+  const [part]=spatialStructureBarriers(wall);
+  return ['x','z','halfX','halfZ','yaw'].every(key=>Math.fround(part[key])===owner[key])&&part.passMask===owner.passMask;
+}
+
 export function addSpatialStructuresBatch(core,structures){
   if(!Array.isArray(structures)||!structures.length||structures.length>1024)
     throw TypeError('Expected 1–1024 intact wall or gate modules');

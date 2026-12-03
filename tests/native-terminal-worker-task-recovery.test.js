@@ -366,7 +366,41 @@ test('terminal Draw restores Task14 and Home18 with only the newer shared gate m
  }finally{await f.close();}
 });
 
-async function recoverTaskHomeAtSharedGate(f,gate,at,state){
+for(const remove of [false,true])test(`terminal Draw restores both shared-gate routes after fixed arch ${remove?'removal':'purchase'}`,async()=>{
+ const {state,gate,chunkKeys}=taskAndHomeAtSharedGate();
+ const acquired=new Map();
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,
+  onPrepare(record){if(record.kind==='home-route')record.homeOriginPhase=true;},
+  onCommit(record,receipt){
+   if(record.kind==='task-start')acquired.set(14,receipt.nativeTaskStartBinding);
+   if(record.kind==='home-route')acquired.set(18,receipt.nativeHomeRouteBinding);
+  }});
+ try{
+  await advanceToSharedTaskHomeGate(f,gate.id);
+  async function settle(promise){
+   let done=false;promise.then(()=>{done=true;},()=>{done=true;});
+   await untilProduction(f,()=>done,{publish:false});
+   return promise;
+  }
+  async function mutate(command){
+   await settle(f.authority.prepareNativeStructureCommand(command));
+   const result=await settle(f.structureCommand(command));
+   await settle(f.authority.finishNativeStructureCommand(command));
+   assert.equal(result.value,true,result.rejection);
+   return result.nativeWorldResources[0].nativeBarrierAdditionBinding;
+  }
+  const bought=await mutate({kind:'placeStructure',id:'buy-fixed-adobe',structure:{kind:'wall',material:'adobe',gate:true,x:-7.8,z:8.2,yaw:.73}});
+  const arch=bought.reference.additions[0].entityId;
+  const binding=remove?await mutate({kind:'removeWall',id:'remove-fixed-adobe',targetId:arch}):bought;
+  assert.equal(binding.reference.version,remove?6:5);
+  const cut=f.snapshot();
+  assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,binding.reference.worldBoundary);
+  assert.equal(cut.structures.some(wall=>wall.id===arch),!remove);
+  await recoverTaskHomeAtSharedGate(f,gate,cut.elapsed,cut,{binding,acquired});
+ }finally{await f.close();}
+});
+
+async function recoverTaskHomeAtSharedGate(f,gate,at,state,fixedBarrier){
  const gateId=Number(gate.id.slice('structure-'.length));
  const ports=new MessageChannel();let replacement,attached=false;
  try{
@@ -375,7 +409,8 @@ async function recoverTaskHomeAtSharedGate(f,gate,at,state){
   const retired=await f.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true});
   assert(retired.terminal&&retired.callbacksSettled);
   const route=await f.authority.terminalWorkerRoute();
-  assert.deepEqual(route,{version:2,members:[{kind:14,actorId:900011},{kind:18,actorId:900012}]});
+  assert.deepEqual(route,{version:2,members:[{kind:14,actorId:900011},{kind:18,actorId:900012}],
+   ...(fixedBarrier?{retainedFixedGate:true}:{})});
   replacement=await drawFixture({capabilities:{nativeTaskStartVersion:1,nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
@@ -387,7 +422,24 @@ async function recoverTaskHomeAtSharedGate(f,gate,at,state){
   });
   assert.notEqual(task.bodyId,home.bodyId);
   assert(task.worldBoundary.ticket<home.worldBoundary.ticket);
-  assert.deepEqual(source.worldBoundary,home.worldBoundary);
+  if(fixedBarrier){
+   const {binding:fixedBarrierBinding,acquired}=fixedBarrier;
+   assert.deepEqual(task,acquired.get(14).reference);
+   assert.deepEqual(home,acquired.get(18).reference);
+   assert.deepEqual(source.retainedFixedGate.binding,fixedBarrierBinding);
+   assert.deepEqual(source.worldBoundary,fixedBarrierBinding.reference.worldBoundary);
+   assert(home.worldBoundary.ticket<source.worldBoundary.ticket);
+   const evidence={...source,members:source.members.map(({execution,resources})=>({kind:resources.kind,proof:execution.binding}))};
+   assert.throws(()=>copyNativeRecoveryGroup({...evidence,retainedFixedGate:undefined},source.worldBoundary),/current assignments/);
+   assert.throws(()=>copyNativeRecoveryGroup({...evidence,retainedFixedGate:{...source.retainedFixedGate,
+    previous:task.worldBoundary}},source.worldBoundary),/differs from the committed world/);
+   const changeOwner=ref=>ref.removal?{...ref,removal:{...ref.removal,entityId:gate.id}}:
+    {...ref,additions:ref.additions.map(owner=>({...owner,entityId:gate.id}))};
+   const unrelated={...fixedBarrierBinding,reference:changeOwner(fixedBarrierBinding.reference),
+    preparedReference:changeOwner(fixedBarrierBinding.preparedReference)};
+   assert.throws(()=>copyNativeRecoveryGroup({...evidence,retainedFixedGate:{...source.retainedFixedGate,binding:unrelated}},
+    source.worldBoundary),/differs from the committed world/);
+  }else assert.deepEqual(source.worldBoundary,home.worldBoundary);
   const {client,host}=replacement;
   const group=(ref,field)=>sharedGateClockGroup(client,ref,field,gateId);
   const taskGroup=group(task,'nativeStart'),homeGroup=group(home,'nativeHome');
@@ -396,6 +448,10 @@ async function recoverTaskHomeAtSharedGate(f,gate,at,state){
    clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
   for(const groups of [[taskGroup,motor],[homeGroup,motor],[taskGroup,homeGroup],[taskGroup,homeGroup,oldMotor],
    [taskGroup,homeGroup,motor,oldMotor]])await assert.rejects(frame(groups),/Replacement requires its bound worker clock/);
+  if(fixedBarrier){
+   const wrongMotor=group({...home,worldBoundary:source.worldBoundary},'nativeGate');
+   await assert.rejects(frame([taskGroup,homeGroup,wrongMotor]),/Replacement requires its bound worker clock/);
+  }
   const drawing=frame([taskGroup,homeGroup,motor]);drawing.catch(()=>{});
   await flush();await host.idle();
   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);

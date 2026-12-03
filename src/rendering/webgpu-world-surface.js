@@ -8,7 +8,7 @@ import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBi
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
 import {copyRecoveredWallRepairSet,recoveredWallRepairProjectionMatches,recoveredWallRepairs} from '../world/restored-wall-repair-reference.js';
-import {fixedGateProxies,spatialStructureBarriers} from '../world/wild-engine/spatial-wall-bridge.js';
+import {fixedBarrierOwnerMatches,fixedGateProxies} from '../world/wild-engine/spatial-wall-bridge.js';
 import {gateScale,isActiveGateMechanism,nativeGateModelId} from '../world/gate-passages.js';
 import {terrainStopProposalProtocol,terrainStopWireProtocol,hasOtherTerrainStopField} from '../simulation/terrain-stop-reservation.js';
 import {nativeIdleCycleBodyState} from '../world/native-idle-cycle-body-source.js';
@@ -619,9 +619,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       return nativeGateModelId(wall.material)!==gate.modelId||wall.gateOpen!==gate.opening||wall.gateOpenDirection!==gate.openingDirection||wall.gateOpenDegrees!==gate.openingDegrees||wall.x!==gate.x||wall.z!==gate.z||
        (wall.yaw??0)!==gate.yaw||scale!==gate.sz||scale*(wall.baseScaleX??1)!==gate.sx;
      }
-     if(expected.proxies)return JSON.stringify(fixedGateProxies(wall))!==JSON.stringify(expected.proxies);
-     const parts=spatialStructureBarriers(wall);
-     return parts.length!==1||['x','z','halfX','halfZ','yaw'].some(key=>Math.fround(parts[0][key])!==expected[key])||(parts[0].passMask??0)!==expected.passMask;
+     return !fixedBarrierOwnerMatches(wall,expected);
     }))throw Error('Prepared walls differ from their native barriers');
    }
    if(closed||!remoteGpu||!stream||callerSignal?.aborted||!Number.isSafeInteger(minSequence)||minSequence< -1)throw Error('Direct native resource surface unavailable');
@@ -975,7 +973,13 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     });
     const replayed=preparedNativeWorldBoundary,boundary=grouped?source.worldBoundary:members[0].ref.worldBoundary;
     const proofs=members.map(({profile,execution})=>({kind:profile.kind,proof:execution.binding}));
-    const sharedWorkerGate=recoveredSharedWorkerGate(proofs,boundary);
+    const retainedFixedGate=source.retainedFixedGate===undefined?null:
+      copyNativeRecoveryGroup({...source,members:proofs},boundary).retainedFixedGate;
+    const fixedBarrier=retainedFixedGate?.binding.reference;
+    const fixedBarrierCurrent=()=>!fixedBarrier||(fixedBarrier.removal?
+      !state.structures.some(wall=>wall.id===fixedBarrier.removal.entityId):
+      fixedBarrier.additions.every(owner=>fixedBarrierOwnerMatches(state.structures.find(wall=>wall.id===owner.entityId),owner)));
+    const sharedWorkerGate=recoveredSharedWorkerGate(proofs,boundary,retainedFixedGate);
     const retainedRemoval=source.retainedGateRemoval===undefined?recoveredGateRemovalReference(source,proofs):
       copyNativeRecoveryGroup({...source,members:proofs},boundary).retainedGateRemoval.binding.reference;
     const removalCurrent=()=>!retainedRemoval||!state.structures.some(row=>row.id===retainedRemoval.removal.entityId)&&
@@ -1188,7 +1192,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       (!nightHome||nativeNightHomeExecutionAtEndpoint(state,state.workers[0],members[0].execution))&&
       (!(unattendedMotors||pendingGateMotion)||!state.raid&&state.workers.every(worker=>worker.status==='home'))&&
       wallRepairs.every(row=>at===row.at&&recoveredWallRepairProjectionMatches(state.structures.find(item=>item.id===row.reference.entityId),row))&&
-      replayMatches&&removalCurrent()&&recoveredStops.every(current=>current())&&sameNativeWorldBoundary(preparedNativeWorldBoundary,replayed)&&
+      replayMatches&&removalCurrent()&&fixedBarrierCurrent()&&recoveredStops.every(current=>current())&&sameNativeWorldBoundary(preparedNativeWorldBoundary,replayed)&&
       sameNativeWorldBoundary(remoteGpu.requiredNativeWorldBoundary(),boundary);
     if(!Number.isSafeInteger(recoveryHold)||recoveryHold<1||!remoteGpu||
        !members.every(member=>member.execution.executedThrough===at&&(member.crop?roster:workers))||ownerSignal?.aborted||!current())

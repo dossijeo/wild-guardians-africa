@@ -1120,6 +1120,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             ...(recovered.repairedWall?{worldBoundary:frameBoundary(active),wallRepair:recovered.repairedWall,
               ...(wallSample?{wallRepairSample:wallSample}:{})}:{}),
             ...(recovered.removedGateId?{removedGateId:recovered.removedGateId,worldBoundary:frameBoundary(active)}:{}),
+            ...(recovered.retainedFixedGate?{worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.gateMotion?{gateMotorSamples:motorSamples,worldBoundary:frameBoundary(active)}:{}),
             ...(recovered.gateMotion?.pendingApproach?{pendingNightApproach:recovered.gateMotion.pendingApproach}:{}),
             ...(recovered.pendingGateMotion?{pendingGateMotion:recovered.pendingGateMotion,worldBoundary:frameBoundary(active)}:{}),
@@ -1643,7 +1644,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           restoredWallRepairKey(binding.nativeRestoredWallRepair)===restoredWallRepairKey(wall.reference)));
       if(preparing||missingFinishedBodies||!sameNativeWorldBoundary(packet.metadata.nativeWorldBoundary,nativeWorldBoundary)||
          recovered.sharedWorkerGate&&preparedBindings.some(b=>b.nativeGate?.gateId===recovered.sharedWorkerGate.gateId&&
-           (!recoveryGateMatches(b,recovered.sharedWorkerGate.gateId,nativeWorldBoundary)||
+           (!recoveryGateMatches(b,recovered.sharedWorkerGate.gateId,recovered.sharedWorkerGate.worldBoundary)||
             b.resourceEnd!==recovered.sharedWorkerGate.resourceEnd))||
          recovered.removedGateId&&preparedBindings.some(gateClockRemoved)||
          packet.metadata.clock?.elapsed!==recovered.at||packet.metadata.clock?.safeUntil!==recovered.at||
@@ -2830,6 +2831,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           const motorSamples=recoveredSubmission?.gateMotorSamples??recoveredSubmission?.ruinMotorSamples;
           const wallRepair=recoveredSubmission?.wallRepair;
           const recoveredAtFence=recoveredSubmission?.elapsed===message.effectiveTime&&
+            (recoveredSubmission.worldBoundary===undefined||sameNativeWorldBoundary(nativeRouteFrame?.worldBoundary,recoveredSubmission.worldBoundary))&&
             (!recoveredSubmission.removedGateId||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&
               nativeRouteFrame.bindings.every(binding=>!gateClockRemoved(binding)))&&
@@ -3021,7 +3023,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              const baselineCount=source.members.length-heldStopCount;
              const movingCount=baselineCount-recoveryCycles.length-recoveryInitialBodies.length-
                recoverySettlements.length-source.members.filter(({kind,proof})=>kind===12||kind===15||kind===27||kind===25&&!!proof.request&&!!proof.cancellation).length;
-             const sharedWorkerGate=recoveredSharedWorkerGate(source.members,nativeWorldBoundary);
+             const sharedWorkerGate=recoveredSharedWorkerGate(source.members,nativeWorldBoundary,source.retainedFixedGate);
              const members=source.members.map(({kind,proof,idleCyclePhase})=>({
                profile:nativeWorkerRouteRecoveryProfile(kind),assignmentSequence:nativeRecoverySequence(proof),proof,
                ref:proof.reference,gateIds:recoveredWorkerGateIds(proof,sharedWorkerGate),
@@ -3031,9 +3033,9 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                    approachHome:kind===26?flightHome:null,nightHomeAt:source.nightHomeAt})
              }));
              recovered={holdId:q.holdId,consumerToken:q.consumerToken,grouped,members,at:message.clock.committedThrough,
-               sharedWorkerGate:sharedWorkerGate&&{...sharedWorkerGate,resourceEnd:nativeClockResourceEnd(nativeWorldBoundary.effectiveTime,
+               sharedWorkerGate:sharedWorkerGate&&{...sharedWorkerGate,resourceEnd:nativeClockResourceEnd(sharedWorkerGate.worldBoundary.effectiveTime,
                  members.find(({ref})=>ref.actorId===sharedWorkerGate.actorId).ref.endTime)},
-               removedGateId,
+               removedGateId,retainedFixedGate:source.retainedFixedGate,
                refuge,ruinRefuge,refugeGates:source.refugeGates,refugeWorker:source.refuge&&source.ordinaryWorkers?source.members[0].proof:null,
                encounter:source.encounter,ruinMotors:source.ruinMotors,gateMotion:source.gateMotion,
                pendingGateMotion:source.pendingGateMotion?pendingGateDrawSample(source.pendingGateMotion):null,

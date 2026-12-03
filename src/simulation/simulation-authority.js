@@ -2615,11 +2615,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const world=planner.nativeWorldResourceBoundary();
     const repairedWall=mayRecoverRepair?acquiredRepairRecovery(world,proofs):null;
     if(repairedWall===undefined)return null;
+    const retainedFixedGate=!refuge&&!repairedWall&&kinds.length===2&&kinds.includes(14)&&kinds.includes(18)&&
+      proofs.every(({proof})=>!sameNativeWorldBoundary(world,proof.reference.worldBoundary))?planner.nativeRetainedFixedGate():null;
     try{copyNativeRecoveryGroup({version:2,members:proofs,refuge:refuge??undefined,
-      ...(repairedWall?{repairedWall}:{}),...(retainedGateRemoval?{retainedGateRemoval}:{})},world,{awaitingIdleCyclePhase:true});}
+      ...(repairedWall?{repairedWall}:{}),...(retainedGateRemoval?{retainedGateRemoval}:{}),...(retainedFixedGate?{retainedFixedGate}:{})},world,{awaitingIdleCyclePhase:true});}
     catch{return null;}
     return {members,executions,...(refuge?{refuge}:{}),...(repairedWall?{repairedWall}:{}),
-      ...(retainedGateRemoval?{retainedGateRemoval}:{})};
+      ...(retainedGateRemoval?{retainedGateRemoval}:{}),...(retainedFixedGate?{retainedFixedGate}:{})};
   }
   function settledSettlementGate(gateId){
     const gate=nativeGateOwners.find(owner=>owner.id==='structure-'+gateId);
@@ -2900,7 +2902,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(pendingWorkers)return {version:2,pendingWorkers:true,members:pendingWorkers.members};
     const ordinary=ordinaryWorkerRecovery();
     if(ordinary)return {version:2,members:ordinary.members,...(ordinary.refuge?{refuge:true}:{}),
-      ...(ordinary.repairedWall?{repairedWall:true}:{}),...(ordinary.retainedGateRemoval?{retainedGateRemoval:true}:{})};
+      ...(ordinary.repairedWall?{repairedWall:true}:{}),...(ordinary.retainedGateRemoval?{retainedGateRemoval:true}:{}),...(ordinary.retainedFixedGate?{retainedFixedGate:true}:{})};
     if(game.workers.length!==1)return null;
     const worker=game.workers[0],admission=worker.nativeRouteAdmission;
     const encounter=qualifyRaidEncounter&&civilShieldPhysicsAvailable()&&planner.nativeWorldResourceBoundary()&&
@@ -3007,7 +3009,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        nativeOrdinaryRecoveryKinds(route.members.map(({kind})=>kind),!!route.refuge,route.repairedWall===true,route.retainedGateRemoval===true)){
       const ordinary=ordinaryWorkerRecovery();
       return ordinary&&!!ordinary.refuge===!!route.refuge&&!!ordinary.repairedWall===!!route.repairedWall&&
-        !!ordinary.retainedGateRemoval===!!route.retainedGateRemoval&&
+        !!ordinary.retainedGateRemoval===!!route.retainedGateRemoval&&!!ordinary.retainedFixedGate===!!route.retainedFixedGate&&
         route.members.length===ordinary.members.length&&ordinary.members.every(({kind,actorId},i)=>
         kind===route.members[i].kind&&actorId===route.members[i].actorId)?ordinary:null;
     }
@@ -3384,6 +3386,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         ...(group.refugeGates?{refugeGates:group.refugeGates}:{}),
         ...(group.repairedWall?{repairedWall:group.repairedWall}:{}),
         ...(group.retainedGateRemoval?{retainedGateRemoval:group.retainedGateRemoval}:{}),
+        ...(group.retainedFixedGate?{retainedFixedGate:group.retainedFixedGate}:{}),
         ...(group.pendingRuin?{pendingRuin:group.pendingRuin}:{}),
         ...(group.pendingFlight?{pendingFlight:group.pendingFlight}:{}),...(group.pendingWorkers?{pendingWorkers:group.pendingWorkers}:{}),...(group.guardianFall?{guardianFall:group.guardianFall}:{}),
         ...(group.ruinMotors?{ruinMotors:group.ruinMotors}:{}),...(group.gateMotion?{gateMotion:group.gateMotion}:{}),...(group.cropWave?{cropWave:group.cropWave}:{}),
@@ -3431,6 +3434,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          live.repairedWall&&(!sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary())||
            !recoveredWallRepairSampleMatches(draw.wallRepairSample,live.repairedWall))||
          live.retainedGateRemoval&&!sameNativeWorldBoundary(draw.worldBoundary,live.retainedGateRemoval.binding.reference.worldBoundary)||
+         live.retainedFixedGate&&!sameNativeWorldBoundary(draw.worldBoundary,live.retainedFixedGate.binding.reference.worldBoundary)||
          live.cropWave&&(!sameNativeWorldBoundary(draw.worldBoundary,live.worldBoundary)||draw.cropWaveId!==route.cropWave)||
          !matchesStationaryCropWaveRecovery(draw.stationaryCropWave,live.cropWave,live.worldBoundary)||
          !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(live.cropWave))||
