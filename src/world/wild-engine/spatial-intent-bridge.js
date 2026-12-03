@@ -1162,7 +1162,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const restoredFlight=(raidFlight?.cold||recoveredFlightFarm||recoveredFlightHome||recoveredWorkerRoute?.pendingFlight?.worldBoundary)&&
       pendingAnimalCrop?.requestSequence===raidFlight.requestSequence?{
 
-      version:recoveredFlightFarm?3:liveHomeBirth?2:1,workerActor:raidFlight.birth.workerActor,animalActor:pendingAnimalCrop.actorId,
+      version:recoveredFlightFarm?3:liveHomeBirth&&recoveredWorkerRoute?.proof?.gateIds?.length?4:liveHomeBirth?2:1,
+      workerActor:raidFlight.birth.workerActor,animalActor:pendingAnimalCrop.actorId,
       raidSpawnSequence:raidFlight.event}:null;
     return {...(recoveredWorkerRoute?{recoveredWorkerRoute}:{}),...(pendingAnimalCrop?{pendingAnimalCrop}:{}),...(pendingAnimalCropCohort?{pendingAnimalCropCohort}:{}),
       ...(pendingDeliveryRestores.length?{pendingDeliveryRestores}:{}),
@@ -2311,22 +2312,26 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const f=raidFlight,game=owningState,animal=f?.animal;
     const birth=liveBirth&&nativeWorkerLifecycle&&qualifyRaidEncounter&&f?.centerAttack&&f.raid.daytime&&
      game.biome==='desierto'&&animal.species==='warthog'&&animal.hitsRemaining===2&&f.worker.hits===0&&
-     f.birth.farmTicket&&f.farmSequence===f.birth.sourceSequence&&!game.structures.some(isActiveGateMechanism)?f.birth:null;
+     f.birth.farmTicket&&f.farmSequence===f.birth.sourceSequence?f.birth:null;
     if(!f?.cold&&!f?.movingHomeWorld&&!birth)return null;
     const worker=nativeRaidFlightMember(game,animal);
     if(worker?.nativeRouteAdmission!=='native-home')return null;
     const home=nativeHomeRouteExecution(worker.id),pending=restoredFlightAnimalPending();
+    const ref=home?.binding.reference,request=ref?.sourceRequest;
     if(!pending||!home||home.arrived||home.bodyId!==f.workerBody||home.executedThrough!==game.elapsed||
-
-       !f.cold&&!birth&&!home.binding.reference.sourceRequest?.homeFlightSourceSequence||
-       birth&&(home.binding.gateIds.length||pending.purpose!=='center'||pending.requestSequence<=birth.sourceSequence||
-        pending.requestSequence>=home.binding.reference.sourceRequest.requestSequence||
-        home.binding.reference.sourceRequest.requestedAt!==game.elapsed||home.binding.reference.worldBoundary.effectiveTime!==game.elapsed||
-        home.binding.reference.sourceRequest.raidSpawnSequence!==birth.raidSpawnSequence)||
-       !sameNativeWorldBoundary(nativeWorldBoundary(),home.binding.reference.worldBoundary)||
+       !f.cold&&!birth&&!request?.homeFlightSourceSequence||
+       !sameNativeWorldBoundary(nativeWorldBoundary(),ref.worldBoundary)||
        home.yaw!==worker.heading||home.running!==worker.running||
        ['x','z','runPhase','walkPhase','carryPhase','runRemaining'].some(key=>home[key]!==worker[key]))return null;
-
+    if(birth){
+      if(!request||pending.purpose!=='center'||pending.requestSequence<=birth.sourceSequence||
+         pending.requestSequence>=request.requestSequence||request.raidSpawnSequence!==birth.raidSpawnSequence)return null;
+      if(game.structures.some(isActiveGateMechanism)){
+        if(!home.binding.gateIds.length||request.requestedAt>ref.worldBoundary.effectiveTime||
+           ref.worldBoundary.effectiveTime>game.elapsed||ref.endTime<=game.elapsed)return null;
+        return {home,pending:pendingAnimalCropReference(pending),liveBirth:true};
+      }else if(home.binding.gateIds.length||request.requestedAt!==game.elapsed||ref.worldBoundary.effectiveTime!==game.elapsed)return null;
+    }
     return {home,pending,...(birth?{liveBirth:true}:{})};
   }
   function nativeLoadingAnimalMotion(state,animal){

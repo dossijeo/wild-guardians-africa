@@ -388,6 +388,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     planner.nativeRaidFlightMember(game,cut.animal)===cut.worker&&
     planner.nativeAnimalCropState(cut.animal.id)?.requestSequence===cut.requestSequence;
   }
+  function encounterSpawnEvent(raid,animal,spawn){
+   return game.events.findLast(e=>e.type==='RaidSpawned'&&e.id==='event-'+spawn&&e.raidFacts?.id===raid.id&&
+     e.raidFacts.actors.length===1&&e.raidFacts.actors[0].id===animal.id);
+  }
   function gatedEncounterFarm(){
    if(!nativeEncounter||!nativeWorkerLifecycle||!nativeGateOwners.length||game.biome!=='desierto')return null;
    const owner=liveRaidFlightCheckpointOwners(),spawn=owner?.pending?.raidSpawnSequence;
@@ -395,8 +399,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const source=planner.nativeRestoredFarmFlight();
    if(!source||!recoveryGateCurrent(23,source.farm))return null;
    const raid=game.raid,worker=game.workers[0],animal=raid.animals[0];
-   const event=game.events.findLast(e=>e.type==='RaidSpawned'&&e.id==='event-'+spawn&&e.raidFacts?.id===raid.id&&
-     e.raidFacts.actors.length===1&&e.raidFacts.actors[0].id===animal.id);
+   const event=encounterSpawnEvent(raid,animal,spawn);
    if(!event||event.simulationTime>game.elapsed)return null;
    return {gated:true,phase:'stop',raid,worker,animal,spawn,at:game.elapsed,birthAt:event.simulationTime,
     workerActor:source.farm.actorId,farm:source.farm.binding.reference,requestSequence:source.pending.requestSequence,
@@ -410,10 +413,28 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const source=planner.nativeRestoredPendingFlight({liveBirth:true});
    if(source?.version!==3||!sameNativeHomeRequestReference(owner.pending,source.home))return null;
    const raid=game.raid,worker=game.workers[0],animal=raid.animals[0],spawn=source.home.raidSpawnSequence;
-   if(!game.events.some(e=>e.type==='RaidSpawned'&&e.id==='event-'+spawn&&e.raidFacts?.id===raid.id&&
-      e.raidFacts.actors.length===1&&e.raidFacts.actors[0].id===animal.id&&e.simulationTime<=source.home.requestedAt))return null;
+   const event=encounterSpawnEvent(raid,animal,spawn);
+   if(!event||event.simulationTime>source.home.requestedAt)return null;
    return {gated:true,phase:'home',raid,worker,animal,spawn,at:source.at,workerActor:source.home.actorId,
     requestSequence:source.animal.requestSequence,pendingHome:source};
+  }
+  function gatedEncounterApproach(){
+   if(!nativeEncounter||!nativeWorkerLifecycle||!nativeGateOwners.length||game.biome!=='desierto'||
+      game.workers[0]?.nativeRouteAdmission!=='native-home'||!civilShieldPhysicsAvailable())return null;
+   const source=planner.nativeRestoredFlightMotion({liveBirth:true}),gateIds=source?.home.binding.gateIds;
+   if(!source?.liveBirth||!gateIds.length||!recoveryGateCurrent(18,source.home)||nativeGateOwners.some(gate=>
+      !gateIds.includes(Number(gate.id.slice('structure-'.length)))&&
+      ((gate.gateOpen!==0&&gate.gateOpen!==1)||!settledGateCheckpointPose(gate))))return null;
+   const raid=game.raid,worker=game.workers[0],animal=raid.animals[0],home=source.home.binding.reference.sourceRequest;
+   const event=encounterSpawnEvent(raid,animal,home.raidSpawnSequence);
+   if(!event||event.simulationTime>home.requestedAt)return null;
+   return {gated:true,phase:'approach',raid,worker,animal,spawn:home.raidSpawnSequence,at:game.elapsed,
+    workerActor:home.actorId,requestSequence:source.pending.requestSequence,approachSource:source};
+  }
+  function gatedEncounterApproachCurrent(cut){
+   const live=gatedEncounterApproach()?.approachSource;
+   return live&&sameNativeHomeRouteAttestation(cut.approachSource.home.binding,live.home.binding)&&
+    samePendingAnimalCrop(cut.approachSource.pending,live.pending)?live:null;
   }
   function encounterFarmMotorsCurrent(cut){
    if(!cut.gated)return true;
@@ -444,12 +465,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const cut=encounterFlightCut;
    if(cut?.phase!=='approach'||!cut.loss||!currentEncounterFlight(cut)||
       !sameNativeWorldBoundary(cut.loss.world,planner.nativeWorldResourceBoundary()))return null;
+   if(cut.gated)return gatedEncounterApproachCurrent(cut);
    const source=planner.nativeRestoredFlightMotion({liveBirth:true});
    return source?.liveBirth&&source.home.actorId===cut.workerActor&&
     source.pending.requestSequence===cut.requestSequence?source:null;
   }
   function recoverableEncounterFlightSource(kind,actorId){
-   const cut=encounterFlightCut??(kind==='farm-arrival-stop'?gatedEncounterFarm():kind==='home-route'?gatedEncounterPendingHome():null);
+   const cut=encounterFlightCut??(kind==='farm-arrival-stop'?gatedEncounterFarm():kind==='home-route'?gatedEncounterPendingHome():
+     kind==='animal-crop-route'?gatedEncounterApproach():null);
    if(!cut||!currentEncounterFlight(cut)||!sameNativeWorldBoundary(cut.loss?.world??planner.nativeWorldResourceBoundary(),planner.nativeWorldResourceBoundary()))return null;
    const {worker,animal,farm,spawn}=cut;
    if(cut.phase==='stop'&&kind==='farm-arrival-stop'&&actorId===worker.id&&worker.nativeRouteAdmission==='pending-farm-flight-stop'){
@@ -466,6 +489,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(home?.raidSpawnSequence===spawn&&home.requestedAt===cut.at&&home.bodyId===farm.bodyId)return JSON.stringify(home);
    }
    if(cut.phase==='approach'&&kind==='animal-crop-route'&&actorId===animal.id&&worker.nativeRouteAdmission==='native-home'){
+    if(cut.gated)return gatedEncounterApproachCurrent(cut)?.pending.requestSequence??null;
     const home=planner.nativeHomeRouteExecution(worker.id),motion=planner.nativeAnimalCropState(animal.id);
     if(motion?.mode===1&&motion.purpose==='center'&&home?.bodyId===farm.bodyId&&home?.executedThrough===cut.at&&
        sameNativeWorldBoundary(home.binding.reference.worldBoundary,planner.nativeWorldResourceBoundary()))return cut.requestSequence;
@@ -3446,7 +3470,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     },
     nativeIntentProductionStatus:()=>nativeProduction?{...nativeProduction.status(),publicationSequence:sequence}:{phase:nativeRestoration?'unsupported-cohort':'inactive',fault:null,active:null,last:null},
     quiesceNativeIntentProduction({forLostDraw=false,lossHoldId=null}={}){
-      const flight=forLostDraw&&(encounterFlightCut??gatedEncounterFarm()??gatedEncounterPendingHome());
+      const flight=forLostDraw&&(encounterFlightCut??gatedEncounterFarm()??gatedEncounterPendingHome()??gatedEncounterApproach());
       if(flight){
         const hold=quiesceEncounterFlight(flight,lossHoldId);
         if(hold)return hold;

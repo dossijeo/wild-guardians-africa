@@ -353,6 +353,19 @@ espació los avances de Hosted únicamente entre RaidSpawned y Stop24
 para alcanzar la apertura parcial.
 [Controles de Home18 pendiente](performance/native-desert-ordinary-encounter-20261203.json).
 
+Con Home18 ya adquirido y Approach26 en READY, el relevo conserva el
+corredor del trabajador, el reloj del portón y la solicitud pendiente
+del animal. Los controles deterministas cubren ambos órdenes de
+retirada y rechazan un dibujo sin el reloj del portón. Desde Continuar,
+NVIDIA presentó el mismo mundo y el cuerpo 1 a 0,10 s de edad en el
+primer cuadro del sustituto. Approach26 volvió a adquirir el cuerpo 2
+con la solicitud original y a edad cero. La partida confirmó Home19 y
+un único RaidEnded, drenó al volver al menú y la misma ranura devolvió
+el trabajador en Idle a t152,00. El arnés espació los avances de Hosted
+entre RaidSpawned y la pérdida para alcanzar el corte con ambos cuerpos
+presentes y los corredores separados.
+[Recibo de Home18 adquirido](performance/native-desert-ordinary-encounter-20261203.json).
+
 La admisión del nacimiento de Desierto comprueba el itinerario Farm restante si la caja de su ruta contiene un posible encuentro. Así admite al animal estacionario en el encuadre cercano cuando la ruta real deja más de 2,2 m y sigue rechazando el nacimiento solapado. El contacto durante la marcha todavía requiere su relevo nativo. [Contrastes del nacimiento](native-desert-mixed-flight-center-20261125.md#nacimiento-cerca-de-farm).
 
 En el encuadre norte de Desierto, Home18 sale con el facóquero todavía en su pose de nacimiento. La marcha al centro espera hasta que cualquier parada en el corredor restante del trabajador conserve la separación. NVIDIA confirmó ambas marchas en el mismo envío antes de Home19, cuatro golpes al centro y el regreso a Idle. [Recorrido y recibo](native-desert-mixed-flight-center-20261125.md#huida-por-el-corredor-norte).

@@ -159,6 +159,109 @@ function addSecondGate(state){
  state.nextId=1000002;
 }
 
+for(const preparerFirst of [false,true])test(`an acquired Desert crossing survives loss before Approach26 GO (${preparerFirst?'preparer':'Draw'} retires first)`,{timeout:30000},async()=>{
+ let ready,home,draw,attached=false;
+ const holdId=30,ports=new MessageChannel();
+ const f=await gateRouteAuthority(false,{nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true,drawCropCohort:true,
+  chunkKeys:Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(',')),
+  navigationView:{bounds:[-48,-48,48,48],eye:{x:8,z:-24},target:{x:-10,z:0}},
+  configure(state){state.rng=3;state.dayPlan={done:false,at:state.time+2.65,group:['warthog']};},
+  onCommit(record,result){if(record.kind==='home-route')home=result.nativeHomeRouteBinding;},
+  onReady(record,{signal}){
+   if(record.kind!=='animal-crop-route'||ready)return;
+   ready=record;
+   return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Draw retired','AbortError')),{once:true}));
+  },
+ });
+ try{
+  await untilProduction(f,()=>f.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  let state;
+  for(let turn=0;turn<40&&!ready;turn++){
+   state=JSON.parse((await f.command(advanceCommand(.037,4))).snapshot);
+   await f.present();
+  }
+  assert(ready?.packet&&home);
+  const at=state.elapsed,worker=state.workers[0],animal=state.raid.animals[0],pending=ready.resources.reference;
+  const ref=home.reference,boundary=ref.worldBoundary,start=boundary.effectiveTime;
+  assert.equal(worker.nativeRouteAdmission,'native-home');
+  assert.deepEqual(home.gateIds,[1000000]);
+  assert(ref.endTime>at&&at>start&&start>ref.sourceRequest.requestedAt);
+  assert.equal(animal.id,'animal-'+pending.actorId);
+  assert.deepEqual([animal.x,animal.z],[pending.x,pending.z]);
+  const holdOptions={forLostDraw:true,lossHoldId:holdId};
+  if(preparerFirst){
+   f.retireResourceEndpoint();
+   await untilProduction(f,()=>f.authority.nativeIntentProductionStatus().last?.status==='cancelled',{publish:false});
+  }
+  const holding=f.authority.quiesceNativeIntentProduction(holdOptions);holding.catch(()=>{});
+  f.gpu.device.destroy();
+  if(!preparerFirst)f.retireResourceEndpoint();
+  const hold=await holding;
+  const retired=await f.authority.flushNativeResourcePreparation({allowRetired:true,...holdOptions});
+  assert(retired.terminal&&retired.callbacksSettled);
+  await assert.rejects(ready.packet.presented);
+  assert.equal(ready.committed,false);
+  const route=await f.authority.terminalWorkerRoute({lossHoldId:holdId});
+  assert.deepEqual(route,{kind:18,actorId:900011});
+  draw=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1,nativeAnimalCropVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId},absoluteNow:()=>Number.MAX_SAFE_INTEGER});
+  const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route);
+  assert.deepEqual(source.execution.binding,home);
+  assert.equal(source.execution.executedThrough,at);
+  const [gate]=source.resources.presentation.gates;
+  assert.equal(gate.gateId,1000000);
+  assert.equal(gate.startTime,start);
+  const nativeGate={gateId:gate.gateId,worldBoundary:boundary};
+  const resourceEnd=nativeClockResourceEnd(start,ref.endTime);
+  draw.client.registerClockBinding(draw.buffer,{byteOffset:0,semantic:'relative',epoch:start,resourceEnd,nativeHome:ref});
+  const gateBuffer=draw.client.device.createBuffer({size:16,usage:72});
+  const gateGroup=draw.client.device.createBindGroup({entries:[{binding:0,resource:{buffer:gateBuffer}}]});
+  draw.client.device.queue.writeBuffer(gateBuffer,0,new Float32Array(4));
+  draw.client.registerClockBinding(gateBuffer,{byteOffset:0,semantic:'relative',epoch:start,resourceEnd,nativeGate});
+  const metadata={clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]},nativeWorldBoundary:boundary};
+  const submit=async groups=>{
+   const packet=draw.frame(0,metadata,groups).catch(error=>error);
+   await flush();await draw.host.idle();draw.host.present();return packet;
+  };
+  if(!preparerFirst){
+   assert.match((await submit([draw.group])).message,/Replacement requires its bound worker clock/);
+   await assert.rejects(f.authority.checkHeldDraw(holdId,hold,route),/Missing submitted worker route/);
+   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted/);
+  }
+  const valid=await submit([draw.group,gateGroup]);
+  assert(!(valid instanceof Error),String(valid));
+  const proof=await f.authority.checkHeldDraw(holdId,hold,route);
+  const age=floorFloat32(at-start);
+  assert.equal(proof.relativeTime,age);
+  assert.equal(proof.gateElapsed,start+age);
+  assert.equal(proof.nativeGate.gateId,1000000);
+  await f.attachRecoveredResources(draw,{homeGateGroups:[gateGroup]});attached=true;
+  assert(f.authority.resumeNativeIntentProduction(hold));
+  const acquired=()=>f.records.find(row=>row.kind==='animal-crop-route'&&row.committed);
+  await untilProduction(f,acquired,{publish:false});
+  const approach=acquired().cropBinding.reference;
+  assert.equal(approach.requestSequence,pending.requestSequence);
+  assert.equal(approach.bodyId,pending.bodyId);
+  assert(approach.worldBoundary.ticket>pending.worldBoundary.ticket);
+  await f.present();
+  assert(draw.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop?.bodyId===pending.bodyId));
+  let later;
+  for(let turn=0;turn<35&&later?.workers[0].status!=='home';turn++){
+   later=JSON.parse((await settleAdvance(f,f.command(advanceCommand(.037,2)))).snapshot);
+   await f.present();
+  }
+  assert.equal(later.workers[0].status,'home');
+  assert.equal(later.workers[0].id,worker.id);
+  assert.equal(later.workers[0].hits,0);
+  assert.equal(f.records.filter(row=>row.kind==='home-route'&&row.committed).length,1);
+  assert.deepEqual([...f.errors,...f.faults,...draw.errors],[]);
+ }finally{
+  await f.close();
+  if(!attached){draw?.client.dispose();await draw?.host.dispose();}
+  ports.port1.close();ports.port2.close();
+ }
+});
+
 for(const [scenario,{gateCount,maturity,stoppedGateIds,taskGateIds}] of Object.entries({
  'one opening gate':{gateCount:1,maturity:.5,stoppedGateIds:[1000000]},
  'an opening gate and a future gate':{gateCount:2,maturity:.5,stoppedGateIds:[1000000,1000001]},

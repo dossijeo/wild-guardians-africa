@@ -656,6 +656,79 @@
             }
           }
         },
+        "recoveryAfterAcquiredGatedHome": {
+          "verification": {
+            "affectedRecoveryTestsPassed": 16,
+            "clockAndControlTestsPassed": 21,
+            "productBuild": {
+              "backend": "webgpu-worker",
+              "remoteDraw": true,
+              "exitCode": 0,
+              "packedBakedClips": 70
+            }
+          },
+          "focused": {
+            "test": "tests/native-terminal-farm-gate-recovery.test.js",
+            "baseline": "4f106eab7",
+            "baselineFailures": 2,
+            "passes": 2,
+            "fixture": {
+              "raidDelay": 2.65,
+              "camera": {
+                "x": 8,
+                "z": -24
+              }
+            },
+            "workerBody": 1,
+            "animalBody": 2,
+            "gateIds": [
+              1000000
+            ],
+            "at": 13.403999999999911,
+            "homeGO": 13.107999999999919,
+            "failedApproachTicket": 7,
+            "baselineReceipt": ".cache/regional-gate-support/desert-gated-post-home-base-survey.json",
+            "baselineSha256": "aa09de65a11f3e785bc3ab76da9ae7c3a4302cd10fbd76098fc1979756dfcb91",
+            "baselineError": "Native intent production failed: Native resource preparer closed"
+          },
+          "hardware": {
+            "receipt": ".cache/regional-gate-support/desert-gated-post-home-recovery-nvidia.json",
+            "sha256": "e03aea506d43ff9611498123e05189fac951d21644b2cab5a95167ded5956809",
+            "startup": "Ordinary Continue, exact camera input and paced single-step Hosted advances from RaidSpawned until the original Draw loss",
+            "qaDispatchIntervalMs": 900,
+            "qaMaxStepsPerAdvance": 1,
+            "originalHomeFrame": 54,
+            "homeTicket": 7,
+            "homeBody": 1,
+            "homeAssignment": 7,
+            "homeAcquiredAt": 13.099999999999934,
+            "oldApproachTicket": 8,
+            "lossHold": 24,
+            "lossAt": 13.199999999999932,
+            "replacementFrame": 1,
+            "replacedAt": 13.199999999999932,
+            "replayedThrough": 156,
+            "homeAge": 0.09999999403953552,
+            "gateId": 1000000,
+            "gateElapsed": 13.19999999403947,
+            "retiredCallbacksSettled": true,
+            "approachTicket": 12,
+            "approachBody": 2,
+            "approachRequest": 4,
+            "approachFrame": 10,
+            "approachAge": 0,
+            "home19ObservedAt": 24.449999999999992,
+            "raidEndedAt": 139.39000000000178,
+            "saveableIdleObservedAt": 151.15000000000444,
+            "disk": {
+              "elapsed": 152.00000000000463,
+              "worker": "worker-900011",
+              "admission": "native-idle"
+            },
+            "canvasPublished": true,
+            "replacementDrained": true
+          }
+        },
         "beforeRecoveryAfterStop24": {
           "receipt": ".cache/regional-gate-support/desert-ordinary-gated-cut-0.65--14-15-home-route-loss-details.json",
           "sha256": "e1db84ec3daf9bf49b3880d2ae04de42be27dad525e275a68b1964a6fe8cf173",

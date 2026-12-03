@@ -143,8 +143,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     actor.pendingIdleCycleRequest=request;actor.latestSequence=request.requestSequence;assignments.add(request.requestSequence);
   }
   if(restoredFlight!==null&&pendingAnimalCrop===null)throw Error('Restored flight lacks its crop request');
-  // The original cold request survives Draw. Only its acquired Home peer
-  // can be installed from the recovery receipt before that request retries.
+  // The pending approach survives Draw. Its acquired Home peer can be
+  // installed from the recovery receipt before that request retries.
   const flightHome=recoveredFlightHome===null?null:copyNativeHomeRouteAttestation(recoveredFlightHome);
 
   const flightFarm=recoveredFlightFarm===null?null:copyNativeFarmArrivalRouteAttestation(recoveredFlightFarm);
@@ -158,12 +158,15 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const coldRetreat=q.purpose==='retreat'&&!home?.homeFlightSourceSequence&&!q.restore;
 
     const liveHome=flightRef&&!flightHome.gateIds.length&&flightRef.worldBoundary.effectiveTime===initialTime;
+    const gatedHome=restoredFlight?.version===4&&flightRef&&flightHome.gateIds.length>0&&recoveredPendingFlight===null&&
+      flightRef.worldBoundary.authorityEpoch===authorityEpoch&&flightRef.worldBoundary.nativeSession===initialNativeSession&&
+      home?.requestedAt<=flightRef.worldBoundary.effectiveTime&&flightRef.worldBoundary.effectiveTime<=initialTime&&initialTime<flightRef.endTime;
     const pendingHome=[2,3].includes(recoveredPendingFlight?.version)&&recoveredPendingFlight.at===initialTime&&
       sameNativeHomeRequestReference(home,recoveredPendingFlight.home)&&samePendingAnimalCrop(q,recoveredPendingFlight.animal)&&
       (recoveredPendingFlight.version===3?recoveredPendingFlight.worldBoundary?.effectiveTime===home.requestedAt:
         home.requestedAt===initialTime);
-    const birth=restoredFlight?.version===2&&(liveHome||pendingHome)&&q.purpose==='center'&&!q.restore&&
-     (pendingHome||home?.requestedAt===initialTime)&&
+    const birth=(gatedHome||restoredFlight?.version===2&&(pendingHome||liveHome&&home?.requestedAt===initialTime))&&
+     q.purpose==='center'&&!q.restore&&
      Object.keys(restoredFlight).length===4&&q.requestSequence<home.requestSequence;
 
     const farm=flightFarm?.reference,flightFarmBirth=restoredFlight?.version===3;
