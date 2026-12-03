@@ -2806,8 +2806,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   los hechos, los 560 HP, el portón cerrado, el libro mayor y el drenaje.
   `QA_MIXED_STRIKE_PIPELINE_OWNERS=1` añade estas filas al arnés existente
   de Strike27. La medición identifica el trabajo de admisión que difiere.
-  Queda por identificar qué admisión previa deja residentes esos pipelines
-  tras recargar y verificar la paridad temporal.
+  El recibo anterior conserva los recuentos del backend por pase. Se
+  retiraron las marcas de creación por malla porque dependían de
+  `pipeline.id`, un campo que Three r180 no expone.
+  El [seguimiento por identidad en NVIDIA](performance/native-desert-mixed-strike-walking-origins-20261203.json)
+  confirmó que los ocho pipelines reutilizados tras recargar procedían de
+  `installBakedWalk` del mismo facóquero y de las mismas mallas. Se crearon
+  unos 48 s de pared antes de preparar el ticket de vuelta. La pasada continua
+  creó los ocho al preparar ese ticket. El fondo se reutilizó en ambos casos.
+  Se mantuvieron dos golpes al mismo centro, 560 HP, portón cerrado, libro
+  mayor y drenaje. Tras recargar, el primer Strike27 se adelantó 0,70 s
+  lógicos y el segundo golpe pasó de `attack-41` a `attack-42`. Queda abierta
+  la paridad y falta verificar qué ocurre con la admisión inicial de Walking
+  del facóquero en la partida continua.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

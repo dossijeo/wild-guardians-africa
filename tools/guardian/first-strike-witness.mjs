@@ -138,11 +138,16 @@ export function firstStrikePipelineTiming({draw,surface,pipelines}){
 
 // Three r180 records compileAsync's render list synchronously once initialized.
 // Observe that recording without keeping hooks installed during GPU settlement.
-export function observeStrikePipelineCompile(renderer,operation,report){
+export function observeStrikePipelineCompile(renderer,operation,report,originFor=()=>null){
  const nodes=renderer._nodes,pipelines=renderer._pipelines,backend=renderer.backend;
  const getNode=nodes.getForRender,getPipeline=pipelines.getForRender;
  const createPipeline=backend.createRenderPipeline,createProgram=backend.createProgram;
- const rows=[],programs=[],createdPipelines=[],nodeAccess=new WeakMap();
+ const rows=[],programs=[],createdPipelines=[],nodeAccess=new WeakMap(),ids=new WeakMap();
+ let nextId=0;
+ function pipelineId(pipeline){
+  if(!ids.has(pipeline))ids.set(pipeline,++nextId);
+  return ids.get(pipeline);
+ }
  function shader(code){
   let hash=2166136261;
   for(let i=0;i<code.length;i++)hash=Math.imul(hash^code.charCodeAt(i),16777619);
@@ -162,7 +167,7 @@ export function observeStrikePipelineCompile(renderer,operation,report){
   return createProgram.call(this,program);
  };
  backend.createRenderPipeline=function(render,promises){
-  const id=render.pipeline.id,before=promises?.length??0;
+  const id=pipelineId(render.pipeline),before=promises?.length??0;
   const result=createPipeline.call(this,render,promises);
   createdPipelines.push({id,asyncPromises:(promises?.length??0)-before});
   return result;
@@ -175,7 +180,8 @@ export function observeStrikePipelineCompile(renderer,operation,report){
     mesh:render.object.id,meshName:render.object.name,geometry:render.geometry.id,materialId:render.material.id,
     skinned:render.object.isSkinnedMesh===true,layout:Object.keys(render.geometry.attributes).sort(),
     nodeKey:render.initialCacheKey,context:render.context.id,lights:render.lightsNode?.id,
-    node:nodeAccess.get(render)??null,pipeline:pipeline.id,awaited:(promises?.length??0)-before,
+    node:nodeAccess.get(render)??null,pipeline:pipelineId(pipeline),pipelineKey:pipeline.cacheKey,
+    origin:originFor(pipeline),awaited:(promises?.length??0)-before,
     vertex:{id:vertexProgram.id,source:shader(vertexProgram.code)},fragment:{id:fragmentProgram.id,source:shader(fragmentProgram.code)}});
   }
   return pipeline;

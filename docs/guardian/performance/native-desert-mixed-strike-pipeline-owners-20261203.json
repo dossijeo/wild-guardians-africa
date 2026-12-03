@@ -34,7 +34,8 @@
       }
     },
     "shaderFingerprint": "WGSL length and FNV-1a 32-bit hash, observed per stage",
-    "scope": "Three calls that create modules or pipelines. The trace does not measure work in the GPU process or identify the earlier admission that supplied the reused pipelines."
+    "scope": "Three calls that create modules or pipelines. The trace does not measure work in the GPU process or identify the earlier admission that supplied the reused pipelines.",
+    "perMeshCreation": "Unavailable for this capture because the probe read pipeline.id, which Three r180 does not expose. Pass totals count actual backend calls."
   },
   "live": {
     "rawSha256": "d2c4649f5c1b5e0e730bf0ecc529df0ba3cd930d286d8d56395cfe00b30324ad",
@@ -140,12 +141,10 @@
             1988091928
           ],
           "live": {
-            "nodeState": "already-assigned",
-            "created": true
+            "nodeState": "already-assigned"
           },
           "reload": {
-            "nodeState": "already-assigned",
-            "created": false
+            "nodeState": "already-assigned"
           }
         },
         {
@@ -168,12 +167,10 @@
             4136963622
           ],
           "live": {
-            "nodeState": "new",
-            "created": true
+            "nodeState": "new"
           },
           "reload": {
-            "nodeState": "already-assigned",
-            "created": false
+            "nodeState": "already-assigned"
           }
         },
         {
@@ -194,12 +191,10 @@
             4179754588
           ],
           "live": {
-            "nodeState": "new",
-            "created": true
+            "nodeState": "new"
           },
           "reload": {
-            "nodeState": "already-assigned",
-            "created": false
+            "nodeState": "already-assigned"
           }
         },
         {
@@ -220,12 +215,10 @@
             4179754588
           ],
           "live": {
-            "nodeState": "new",
-            "created": true
+            "nodeState": "new"
           },
           "reload": {
-            "nodeState": "already-assigned",
-            "created": false
+            "nodeState": "already-assigned"
           }
         },
         {
@@ -248,12 +241,10 @@
             1293258193
           ],
           "live": {
-            "nodeState": "new",
-            "created": true
+            "nodeState": "new"
           },
           "reload": {
-            "nodeState": "already-assigned",
-            "created": false
+            "nodeState": "already-assigned"
           }
         }
       ]
@@ -291,12 +282,10 @@
             329205274
           ],
           "live": {
-            "nodeState": "new",
-            "created": true
+            "nodeState": "new"
           },
           "reload": {
-            "nodeState": "already-assigned",
-            "created": false
+            "nodeState": "already-assigned"
           }
         },
         {
@@ -317,12 +306,10 @@
             329205274
           ],
           "live": {
-            "nodeState": "new",
-            "created": true
+            "nodeState": "new"
           },
           "reload": {
-            "nodeState": "already-assigned",
-            "created": false
+            "nodeState": "already-assigned"
           }
         },
         {
@@ -343,12 +330,10 @@
             329205274
           ],
           "live": {
-            "nodeState": "new",
-            "created": true
+            "nodeState": "new"
           },
           "reload": {
-            "nodeState": "already-assigned",
-            "created": false
+            "nodeState": "already-assigned"
           }
         },
         {
@@ -371,12 +356,10 @@
             329205274
           ],
           "live": {
-            "nodeState": "new",
-            "created": true
+            "nodeState": "new"
           },
           "reload": {
-            "nodeState": "already-assigned",
-            "created": false
+            "nodeState": "already-assigned"
           }
         }
       ]

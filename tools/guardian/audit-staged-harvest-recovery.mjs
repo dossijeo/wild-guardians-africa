@@ -169,13 +169,41 @@ ${execute}`);
   ["assertBatch();\n       if(signal?.aborted)",'compile-settled',"{pass:'shadow',light:light.id}"],
  ])source=inject(source,anchor,mark(step,details)+'\n'+anchor);
  if(strikePipelineOwners){
+  source=inject(source,' const retirementOwner=new AbortController();',` const animalRoots=globalThis.stagedAuditAnimalPipelineRoots??=new WeakMap();
+ const pipelineOrigins=new WeakMap(),admissionCalls=new WeakMap();
+ const createPipeline=renderer.backend.createRenderPipeline;
+ let recording=null;
+ const observeCreation=function(render,promises){
+  const result=createPipeline.call(this,render,promises);
+  let animal=null;
+  for(let parent=render.object;parent&&!animal;parent=parent.parent)animal=animalRoots.get(parent);
+  pipelineOrigins.set(render.pipeline,{at:performance.timeOrigin+performance.now(),
+   animal:animal??null,mesh:render.object.id,material:render._sourceMaterial?.name??render.material.name,
+   recording});
+  return result;
+ };
+ renderer.backend.createRenderPipeline=observeCreation;
+ const retirementOwner=new AbortController();
+ retirementOwner.signal.addEventListener('abort',()=>{
+  if(renderer.backend.createRenderPipeline===observeCreation)renderer.backend.createRenderPipeline=createPipeline;
+ },{once:true});`);
+  source=inject(source,'queue.push(item);',`if(item.include&&animalRoots.has(item.object)&&!admissionCalls.has(item.include)){
+   admissionCalls.set(item.include,{root:item.object.id,stack:new Error().stack.split('\\n').slice(1,8)});
+  }
+  queue.push(item);`);
   const color='withHiddenSource(()=>sharedSceneLighting?compileWithAdmissionSceneLighting(renderer,object,passCamera,targetScene,()=>renderer.compileAsync(object,passCamera,targetScene)):renderer.compileAsync(object,passCamera,targetScene))';
   const shadow='withMaterialAlternatives(alternatives,()=>withHiddenSource(()=>compileWithAdmissionSceneLighting(renderer,object,light.shadow.camera,targetScene,compileShadow)))';
   source=inject(source,`pending=${color};`,`pending=observeCompile(pass,null,()=>${color});`);
   source=inject(source,`shadowPending=${shadow};`,`shadowPending=observeCompile('shadow',light.id,()=>${shadow});`);
   source=inject(source,"const pass=requestedTarget===undefined?'color':'explicit-target';",`const pass=requestedTarget===undefined?'color':'explicit-target';
-  const observeCompile=(pass,light,operation)=>trace?.ticketIndex===0?observeStrikePipelineCompile(renderer,operation,
-   summary=>auditSend('strike-compile-owners',{...trace,pass,light,...summary,at:performance.timeOrigin+performance.now()})):operation();`);
+  const observeCompile=(pass,light,operation)=>{
+   const previous=recording,call=admissionCalls.get(include);
+   recording=call?{...call,pass,light}:null;
+   try{return trace?.ticketIndex===0?observeStrikePipelineCompile(renderer,operation,
+    summary=>auditSend('strike-compile-owners',{...trace,pass,light,...summary,at:performance.timeOrigin+performance.now()}),
+    pipeline=>pipelineOrigins.get(pipeline)??null):operation();}
+   finally{recording=previous;}
+  };`);
   return observeStrikePipelineCompile.toString()+'\n'+logger+source;
  }
  return logger+source;
@@ -370,6 +398,13 @@ const overlays=new Map([
  ]:[]),
  ...(strikeSurfaceTrace?[[routeSurface,broadcast+traceStrikeSurface(readFileSync(routeSurface,'utf8').replaceAll('\r\n','\n'))]]:[]),
  ...(strikePipelineTrace?[[pipelineAdmission,broadcast+traceStrikePipelines(readFileSync(pipelineAdmission,'utf8').replaceAll('\r\n','\n'))]]:[]),
+ ...(strikePipelineOwners?[[
+  'src/rendering/webgpu-animal-roster.js',inject(readFileSync('src/rendering/webgpu-animal-roster.js','utf8'),
+   'if((prepareWalking||prepareWaveLocomotion)&&actor.hasBakedWalking?.()===true)entry.bakeInstalled=true;',
+   `const roots=globalThis.stagedAuditAnimalPipelineRoots??=new WeakMap();
+    roots.set(actor.root,{id,species:entry.species,status:entry.entity.status,at:state.elapsed});
+    if((prepareWalking||prepareWaveLocomotion)&&actor.hasBakedWalking?.()===true)entry.bakeInstalled=true;`),
+ ]]:[]),
   ...(mixedFinish||liveStrikeTrace?[[routeAdmission,broadcast+traceRaidFence(readFileSync(routeAdmission,'utf8'),{strike:true})]]:[]),
   ...(traceRaid||mixedFinish||liveStrikeTrace?[[production,broadcast+traceStrike(traceWake?traceStrikeWake(readFileSync(production,'utf8').replaceAll('\r\n','\n')):readFileSync(production,'utf8'))]]:[]),
  ...(traceWake?[[intentBridge,broadcast+`const seenArrival=new Set(),strikeArrivals=globalThis.stagedAuditStrikeArrivals=new Map();\n`+inject(readFileSync(intentBridge,'utf8'),

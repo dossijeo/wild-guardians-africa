@@ -111,25 +111,28 @@ test('records the first node lookup and issued pipeline work only during compila
  const vertex={id:1,stage:'vertex',name:'coat',code:'vertex'};
  const fragment={id:2,stage:'fragment',name:'coat',code:'fragment'};
  const render={object:{id:3,name:'body'},geometry:{id:4,attributes:{position:{}}},material:{id:5,name:'coat'},
-  context:{id:6},initialCacheKey:7,pipeline:{id:8,vertexProgram:vertex,fragmentProgram:fragment}};
+  context:{id:6},initialCacheKey:7,pipeline:{cacheKey:'same-key',vertexProgram:vertex,fragmentProgram:fragment}};
  const pending=Promise.resolve(),reports=[];
  const nodes={data:new WeakMap(),nodeBuilderCache:new Map(),getForRenderCacheKey:row=>row.initialCacheKey,
   getForRender(row){if(!this.data.has(row))this.data.set(row,{nodeBuilderState:{}});return this.data.get(row).nodeBuilderState;}};
  const backend={createProgram(){},createRenderPipeline(_row,promises){promises.push(pending);}};
  const pipelines={getForRender(row,promises){nodes.getForRender(row);backend.createProgram(vertex);backend.createRenderPipeline(row,promises);return row.pipeline;}};
+ const reloaded={...render,pipeline:{...render.pipeline}};
  const originals=[nodes.getForRender,pipelines.getForRender,backend.createProgram,backend.createRenderPipeline];
  const renderer={_nodes:nodes,_pipelines:pipelines,backend};
  const result=observeStrikePipelineCompile(renderer,()=>{
   nodes.getForRender(render);
   const promises=[];
   pipelines.getForRender(render,promises);
+  pipelines.getForRender(reloaded,promises);
   return promises[0];
- },summary=>reports.push(summary));
+ },summary=>reports.push(summary),pipeline=>pipeline===render.pipeline?'admitted':null);
  assert.equal(result,pending);
  assert.equal(reports[0].rows[0].node.cached,'new');
  assert.equal(reports[0].rows[0].awaited,1);
- assert.deepEqual(reports[0].programs,[{id:1,stage:'vertex',name:'coat'}]);
- assert.deepEqual(reports[0].createdPipelines,[{id:8,asyncPromises:1}]);
+ assert.deepEqual(reports[0].rows.map(row=>[row.pipeline,row.pipelineKey,row.origin]),[[1,'same-key','admitted'],[2,'same-key',null]]);
+ assert.deepEqual(reports[0].programs,[{id:1,stage:'vertex',name:'coat'},{id:1,stage:'vertex',name:'coat'}]);
+ assert.deepEqual(reports[0].createdPipelines,[{id:1,asyncPromises:1},{id:2,asyncPromises:1}]);
  const failure=Error('compile failed');
  assert.throws(()=>observeStrikePipelineCompile(renderer,()=>{throw failure;},summary=>reports.push(summary)),error=>error===failure);
  assert.deepEqual([nodes.getForRender,pipelines.getForRender,backend.createProgram,backend.createRenderPipeline],originals);
