@@ -12,7 +12,7 @@ const flightStopMarkers=new Set(['pending-farm-flight-stop','pending-idle-flight
 // Dispatch existing native requests at authority boundaries. Like DetourCrowd's
 // updateMoveRequest, requests stay on their agents and results revalidate their
 // source. There is no copied request queue, movement clock or retry timer here.
-export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableCivilSuccessorSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverableNightHomeArrivalSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,beforeDispatch=null,onError=()=>{}}){
+export function createNativeIntentProduction({state,planner,bodyId,getPublication,getResources,publicationSequence,terrainManifest=()=>null,stationaryTaskNavigation=null,restoreRuinedWall=null,ruinedWallWakeKey=null,recoverableCivilSuccessorSource=()=>null,recoverableTaskStartSource=()=>null,recoverableDeliveryRestoreSource=()=>null,recoverableStoppedHomeSource=()=>null,recoverablePendingCivilHomeSource=()=>null,recoverableNightHomeArrivalSource=()=>null,recoverableGuardianExitSource=()=>null,recoverableCropWaveRequest=()=>null,recoverCropWaveSubmission=null,canPrepareAnimal=()=>true,beforeDispatch=null,onError=()=>{}}){
  if(!state||!planner||[bodyId,getPublication,getResources,publicationSequence,terrainManifest,onError].some(f=>typeof f!=='function')||beforeDispatch!==null&&typeof beforeDispatch!=='function')throw TypeError('Invalid native intent production');
  let closed=false,fault=null,active=null,last=null,lastAnimalMotion=null,lastHomeArrival=null,quiescence=null;
  let interruptedRepair=null;
@@ -246,7 +246,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
  }
  function protectedHomeSource(kind,actorId){
   if(kind==='home-route'){
-   const home=planner.nativeStationaryEncounterRecovery?.()?.home??planner.nativeRestoredPendingFlight?.()?.home;
+   const home=planner.nativeStationaryEncounterRecovery?.()?.home??planner.nativeRestoredPendingFlight?.()?.home??recoverablePendingCivilHomeSource(actorId);
    return home&&actorId==='worker-'+home.actorId?JSON.stringify(home):null;
   }
   if(kind==='home-arrival'&&state.workers.length===1){

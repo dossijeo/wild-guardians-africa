@@ -593,6 +593,31 @@ cuerpo 2 a 24,85 s mientras el cuerpo 1 seguía en Carry16. Draw drenó.
 El picking de este corte se comprobó en CPU.
 [Recibo NVIDIA de pérdida tras «Continuar»](performance/native-home18-task14-shared-gate-cold-loss-20261203.json).
 
+### Pérdida de Draw con el READY de Home18 retenido
+
+La autoridad conserva la solicitud de regreso junto al Task14 ya adquirido
+y publicado. La pérdida cancela la preparación de Home18, incluso si el
+preparador se retira antes de que se suspenda la producción. El sustituto
+coteja la solicitud con el canal directo y reconstruye el reloj de Task14 y
+el portón. Home18 sigue inmóvil hasta su nueva adquisición.
+
+El control con Game, WASM y cola determinista exige el motor y el
+testigo de la solicitud en el primer dibujo. Rechaza un cuerpo compartido,
+una solicitud alterada, un dibujo sin motor y el fence antes de enviar.
+Tras acreditar el dibujo, la autoridad prepara Home18 en otro ticket con
+la misma solicitud y retira el cuerpo en Home19 una sola vez. El control
+mantiene la asignación de Task14 y el saldo. Queda abierto el corte anterior
+en el que Draw ya dibujó Task14 pero su adquisición aún no se publicó.
+
+En Edge con NVIDIA se destruyó el dispositivo durante la carga de
+«Continuar» a 10,90 s, con el READY 3 retenido. El dibujo 1 del sustituto
+presentó Task14 a edad cero y el mismo motor 1000000. Ambos fences
+acreditaron ese dibujo con Home18 todavía inmóvil. Home18 preparó el
+ticket 4, adquirió el 5 y presentó el mismo cuerpo 2 a edad cero. El
+arnés pidió snapshots ordinarios mientras retenía el reloj automático de
+Hosted. Tras continuar, el dibujo 85 acreditó Home19 a 24,05 s y Draw drenó.
+[Recibo NVIDIA del READY retenido](performance/native-home18-task14-shared-gate-pending-home-loss-20261203.json).
+
 ## Implementaciones consultadas
 
 - Detour registra la solicitud de retirada y actualiza los tiles afectados antes de liberar la identidad del obstáculo. Wild prepara la ausencia con el dueño existente y aplica el cambio a los proxies originales. [DetourTileCache v1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp).

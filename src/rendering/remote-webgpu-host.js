@@ -2858,7 +2858,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
             (!recoveredSubmission.pendingWorkers||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&
               (recoveredSubmission.pendingWorkers.version===1?nativeRouteFrame.bindings.length===0:
-                !includesRecoveredWorkerClock(nativeRouteFrame.bindings,recoveredSubmission.pendingWorkers.idle.actorId))&&
+                !includesRecoveredWorkerClock(nativeRouteFrame.bindings,(recoveredSubmission.pendingWorkers.home??recoveredSubmission.pendingWorkers.idle).actorId))&&
               samePendingWorkerRecovery(active?.metadata.recoveredPendingWorkers,recoveredSubmission.pendingWorkers))&&
             (!recoveredSubmission.cropWaveId||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&
@@ -3002,15 +3002,18 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 message.routes.length||message.pendingHomeRequests?.length!==1||
                 !samePendingFlightRecovery({...source.pendingFlight,home:message.pendingHomeRequests[0],animal:message.pendingAnimalCrop},source.pendingFlight)))
                throw Error('Pending flight differs from the direct control baseline');
-             if(source.pendingWorkers&&(source.pendingWorkers.at!==message.clock.committedThrough||
-                message.routes.length!==source.members.length||(message.pendingTaskRequests?.length??0)!==Number(!!source.pendingWorkers.task)||
-                (message.pendingDeliveryRestores?.length??0)!==Number(!!source.pendingWorkers.delivery)||
-                message.pendingInitialIdleRequests?.length!==1||
-                !samePendingWorkerRecovery({...source.pendingWorkers,...(source.pendingWorkers.task?{task:{...source.pendingWorkers.task,
-                  request:message.pendingTaskRequests[0]}}:{}),
-                  ...(source.pendingWorkers.delivery?{delivery:message.pendingDeliveryRestores[0]}:{}),
-                  idle:message.pendingInitialIdleRequests[0]},source.pendingWorkers)))
-               throw Error('Pending workers differ from the direct control baseline');
+             if(source.pendingWorkers){
+               const pending=source.pendingWorkers;
+               if(pending.at!==message.clock.committedThrough||message.routes.length!==source.members.length||
+                  (message.pendingTaskRequests?.length??0)!==Number(!!pending.task)||
+                  (message.pendingDeliveryRestores?.length??0)!==Number(!!pending.delivery)||
+                  (message.pendingInitialIdleRequests?.length??0)!==Number(!!pending.idle)||
+                  pending.home&&message.pendingHomeRequests?.length!==1||
+                  !samePendingWorkerRecovery({...pending,...(pending.task?{task:{...pending.task,request:message.pendingTaskRequests[0]}}:{}),
+                    ...(pending.delivery?{delivery:message.pendingDeliveryRestores[0]}:{}),
+                    ...(pending.home?{home:message.pendingHomeRequests[0]}:{idle:message.pendingInitialIdleRequests[0]})},pending))
+                 throw Error('Pending workers differ from the direct control baseline');
+             }
              const flightHome=source.members.length===2&&source.members[0].kind===18?source.members[0].proof:null;
              const strikeHome=source.members[1]?.kind===27?flightHome:null;
              const heldStopCount=source.members.filter(({kind,proof})=>kind===24&&proof.held||kind===25&&proof.cancellation&&!proof.request).length;
@@ -3022,7 +3025,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                profile:nativeWorkerRouteRecoveryProfile(kind),assignmentSequence:nativeRecoverySequence(proof),proof,
                ref:proof.reference,gateIds:recoveredWorkerGateIds(proof,sharedWorkerGate),
                install:routeControl.prepareRecoveredWorkerRoute(kind,proof,nativeWorldBoundary,
-                 {cohortSize:baselineCount+Number(source.pendingWorkers?.version===2),movingCount,sharedCut:grouped,ruin:source.ruin,pendingRuin:source.pendingRuin,
+                 {cohortSize:baselineCount+Number(source.pendingWorkers?.version>1),movingCount,sharedCut:grouped,ruin:source.ruin,pendingRuin:source.pendingRuin,
                    ordinaryWorkers:source.ordinaryWorkers===true,idleCyclePhase,strikeHome,refuge:source.refuge,
                    approachHome:kind===26?flightHome:null,nightHomeAt:source.nightHomeAt})
              }));

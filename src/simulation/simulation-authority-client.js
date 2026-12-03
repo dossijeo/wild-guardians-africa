@@ -176,7 +176,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             if(ordinaryWorkers&&!nativeWorkerLifecycle&&!restoredHome)throw Error('Ordinary worker recovery is unavailable');
             if(pendingFlight&&(!nativeWorkerLifecycle||pendingFlight.home.authorityEpoch!==data.authorityEpoch))
               throw Error('Pending flight belongs to another authority');
-            if(pendingWorkers&&(!nativeWorkerLifecycle||pendingWorkers.idle.authorityEpoch!==data.authorityEpoch))
+            if(pendingWorkers&&(!nativeWorkerLifecycle||(pendingWorkers.home??pendingWorkers.idle).authorityEpoch!==data.authorityEpoch))
               throw Error('Pending workers belong to another authority');
             if(cropWave?.unacquired&&(!nativeWorkerLifecycle||cropWave.pending[0].authorityEpoch!==data.authorityEpoch))
               throw Error('Unacquired crop wave belongs to another authority');

@@ -808,13 +808,15 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
      return {members:[],pendingWorkers};
    }
    const [member]=value.members;
-   if(value.members.length!==1||![14,16].includes(member?.kind))throw Error('Pending Idle requires its acquired worker route');
+   if(value.members.length!==1||!(pendingWorkers.home?[14]:[14,16]).includes(member?.kind))
+     throw Error('Pending worker requires its acquired peer route');
    const {kind}=member,proof=nativeWorkerRouteRecoveryProfile(kind).copyAttestation(member.proof),ref=proof.reference;
-   const {idle,at,gates}=pendingWorkers;
-   if(!world||!sameNativeWorldBoundary(world,ref.worldBoundary)||idle.authorityEpoch!==world.authorityEpoch||
-      idle.nativeSession!==world.nativeSession||at<world.effectiveTime||at>=ref.endTime||kind===16&&!ref.sourceRestore||
-      ref.actorId===idle.actorId||ref.bodyId===idle.bodyId||!proof.gateIds.length||
-      !proof.gateIds.every(id=>gates.some(gate=>gate.gateId===id)))throw Error('Pending Idle differs from the acquired worker cut');
+   const {home,idle,at,gates}=pendingWorkers,peer=home??idle;
+   if(!world||!sameNativeWorldBoundary(world,ref.worldBoundary)||peer.authorityEpoch!==world.authorityEpoch||
+      peer.nativeSession!==world.nativeSession||at<world.effectiveTime||at>=ref.endTime||kind===16&&!ref.sourceRestore||
+      home&&(world.effectiveTime!==at||ref.restoredOriginYaw===undefined)||
+      ref.actorId===peer.actorId||ref.bodyId===peer.bodyId||!proof.gateIds.length||
+      !proof.gateIds.every(id=>gates.some(gate=>gate.gateId===id)))throw Error('Pending worker differs from the acquired peer cut');
    return {members:[{kind,proof}],pendingWorkers};
  }
  if(value.gateMotion!==undefined){
