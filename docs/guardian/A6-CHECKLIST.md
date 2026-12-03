@@ -1220,7 +1220,7 @@ cuadro 85 confirma la ausencia del animal tras `RaidEnded`. La Empalizada
 sigue cerrada y el menú confirma el drenaje. Dos intentos anteriores se
 detuvieron en el arnés tras el primer envío válido al comparar la plantilla
 preparada con la referencia adquirida. Siguen pendientes los cortes físicos
-durante la retirada y la validación de cadencia.
+en otras cohortes y la validación de cadencia.
 [Recibo NVIDIA del relevo](performance/native-estuary-sheltered-recovery-20261203.json).
 
 Al destruir Draw durante Strike27, el primer envío del sustituto conserva
@@ -1230,8 +1230,16 @@ la retirada. El registro contiene ocho avisos de atributos de geometría de
 VFX. Una prueba con el compilador de Three produce los mismos cuatro avisos
 al visitar la malla vacía inicial. La malla queda ahora oculta hasta recibir
 vértices. Pasan 70 pruebas de geometría, combate, agricultura y Escudo.
-La retirada funcional y la corrección del compilador se acreditan por
-separado; queda comparar los avisos tras el cambio en hardware.
+
+Al destruir Draw durante Retreat26, el sustituto conserva la adquisición 10
+y el cuerpo 1. El primer envío recupera edad 0,25 s. El cuadro 12 del
+sustituto presenta la ausencia después de `RaidEnded` y el menú confirma
+el drenaje. La Empalizada sigue a 120 HP y `worker-5` permanece en Home.
+El caso anterior al cambio de geometría también presentó la ausencia,
+pero el arnés comparó el contador del sustituto con el de Draw destruido y
+se detuvo antes del menú. El contraste de Retreat registra ocho avisos de
+atributos antes del cambio y cero al repetirlo con la malla vacía oculta.
+[Recibos de golpe y retirada](performance/native-estuary-sheltered-recovery-20261203.json#additionalCuts).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
 inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,
