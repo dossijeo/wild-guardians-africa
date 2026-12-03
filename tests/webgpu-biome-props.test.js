@@ -340,3 +340,25 @@ test('prepared terrain batch survives a near-texture prototype upgrade',async()=
   assert.equal(second.activate(),true);second.attach();const committed=second.finalize();committed.retire();committed.notify();assert.equal(second.object.children[0].material,material);assert.equal(props.matchesCheckpoint(payload(1),{epoch:'e',revision:1}),true);
  }finally{props.dispose();globalThis.fetch=previous;}
 });
+
+test('Mangrove medium decoration range follows the eye while trees and clipped shores retain coverage',async()=>{
+ const previous=globalThis.fetch,{buffer,manifest}=pack(),scene=new Scene();
+ globalThis.fetch=async()=>({ok:true,json:async()=>manifest,arrayBuffer:async()=>buffer});
+ const props=createWebGpuBiomeProps({scene,state:{biome:'manglares',suppressed:[]},initialSlots:[0,4,19],imageLoader:async()=>({close(){}})});
+ try{
+  const instances=Array.from({length:20},()=>[]);
+  for(const slot of [0,4,19])instances[slot].push({id:'prop-'+slot,x:96,y:0,z:0,yaw:0,sx:1,sy:1,sz:1});
+  props.replace({cx:2,cz:0,instances},1);
+  assert.equal(await props.ready,true);
+  const candidates=scene.children.filter(mesh=>mesh.userData.nativePropSlot===4);
+  assert.equal(candidates.length,1);
+  const mesh=candidates[0],geometry=mesh.geometry;
+  assert.deepEqual([...props.distantDecorations({x:23.99,z:0},'media')],[mesh]);
+  assert.equal(props.distantDecorations({x:24,z:0},'media').size,0);
+  assert.equal(props.distantDecorations({x:0,z:0},'alta').size,0);
+  assert.deepEqual([...props.distantDecorations({x:0,z:0},'baja')],[mesh]);
+  assert.equal(mesh.parent,scene);
+  assert.equal(mesh.geometry,geometry);
+  assert.equal(mesh.visible,true);
+ }finally{props.dispose();globalThis.fetch=previous;}
+});

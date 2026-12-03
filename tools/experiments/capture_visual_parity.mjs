@@ -79,22 +79,26 @@ try {
  if(pose.backend!==mode)throw Error('Unexpected presentation backend');
  await page.waitForTimeout(3000);
  const horizonCapture=mode==='gpu'&&process.env.QA_REQUIRE_HORIZON==='true';
+ const treeCapture=mode==='gpu'&&process.env.QA_REQUIRE_TREE_COVERAGE==='true';
  const expected=Number(process.env.QA_HORIZON_CHUNKS??0);
- const inspect=()=>page.evaluate(async()=>{
+ const inspect=()=>page.evaluate(async trees=>{
   const {world:w,state:s}=visualWorld(),d=await w.webGpuWorld?.client.inspect();
-  return {position:w.camera.position.toArray(),target:w.controls.target.toArray(),time:s.time,elapsed:s.elapsed,backend:d?.backend,sky:d?.sky,resident:d?.resident,ground:d?.ground,draw:d?.drawExecution?.consumer?.lastDraw?.sequence??d?.drawExecution?.consumer?.activeSequence,lighting:d?.lighting,quality:w.quality};
- });
+  return {position:w.camera.position.toArray(),target:w.controls.target.toArray(),time:s.time,elapsed:s.elapsed,backend:d?.backend,sky:d?.sky,resident:d?.resident,ground:d?.ground,...(trees?{farCoverage:d?.farCoverage}:{}),draw:d?.drawExecution?.consumer?.lastDraw?.sequence??d?.drawExecution?.consumer?.activeSequence,lighting:d?.lighting,quality:w.quality};
+ },treeCapture);
  let state=await inspect();
  if(mode==='gpu'&&(state.backend!=='WebGPU'||!state.sky?.ready||!state.resident||state.ground?.error))throw Error('Incomplete WebGPU world: '+JSON.stringify(state));
  await mkdir(join(destination,'..'),{recursive:true});
  const canvas=page.locator('[data-comparison=active]');
- if(horizonCapture){
+ if(horizonCapture||treeCapture){
   const key=s=>{
    const h=s.ground?.horizon,b=h?.region?.bounds;
-   return b&&!h.failed&&!h.pending&&(!expected||(b[2]-b[0])*(b[3]-b[1])===expected*48*48)?b.join('/')+'/'+h.revision:null;
+   if(horizonCapture&&(!b||h.failed||h.pending||(expected&&(b[2]-b[0])*(b[3]-b[1])!==expected*48*48)))return null;
+   const trees=s.farCoverage;
+   if(treeCapture&&(!trees?.wanted||trees.closed||trees.offered!==trees.wanted||trees.pending||trees.deferred))return null;
+   return JSON.stringify([horizonCapture&&[b,h.revision],treeCapture&&[trees.wanted,trees.revision]]);
   };
   let pixels,previous=null;
-  const deadline=Date.now()+60000;
+  const deadline=Date.now()+(treeCapture?150000:60000);
   while(Date.now()<deadline){
    const before=await inspect();state=before;
    if(before.ground?.horizon?.failed)throw Error('Regional terrain preparation failed: '+before.ground.horizon.failed);
@@ -107,7 +111,7 @@ try {
    previous=before;
    await page.waitForTimeout(300);
   }
-  if(!pixels)throw Error('Regional terrain never reached two stable submissions: '+JSON.stringify({draw:state.draw,horizon:state.ground?.horizon,resident:state.resident}));
+  if(!pixels)throw Error('Requested visual coverage never reached two stable submissions: '+JSON.stringify({draw:state.draw,horizon:state.ground?.horizon,trees:state.farCoverage,resident:state.resident}));
   await writeFile(destination+'.png',pixels);
  }else await canvas.screenshot({path:destination+'.png'});
  if(mode==='gl'&&(process.env.QA_FAR_GROUND_IDS==='true'||process.env.QA_FAR_WATER_IDS==='true')){

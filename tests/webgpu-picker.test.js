@@ -100,3 +100,23 @@ test('crop volumes preserve legacy overlap priority until removal and retain nea
   bounds=[crop];const prop=new THREE.Mesh(geometry,material);prop.position.set(0,1,2);prop.userData.nativePropSlot=0;scene.add(prop);assert.equal(picker.pick({x:0,y:0}).entityId,null,'a nearer opaque prop still blocks both selectable targets');
  }finally{geometry.dispose();material.dispose();}
 });
+
+test('a decoration outside the drawn region cannot occlude a pick or a microevent',async()=>{
+ const {createWebGpuMicroeventVisibility}=await import('../src/rendering/webgpu-microevent-visibility.js');
+ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(45,1,.1,100);
+ camera.position.set(0,0,10);camera.lookAt(0,0,0);camera.updateProjectionMatrix();
+ const geometry=new THREE.BoxGeometry(1,1,1),material=new THREE.MeshBasicMaterial();
+ const decoration=new THREE.Mesh(geometry,material),structure=new THREE.Mesh(geometry,material);
+ decoration.userData.nativePropSlot=4;decoration.position.z=5;structure.userData.entityId='center';
+ scene.add(decoration,structure);
+ const omitted=new Set(),distantDecorations=()=>omitted;
+ const picker=createWebGpuPicker({scene,camera,state:{},animals:{get:()=>null},cropBounds:()=>[],distantDecorations});
+ const events=createWebGpuMicroeventVisibility({scene,camera,isReady:()=>true,distantDecorations});
+ try{
+  assert.equal(picker.pick({x:0,y:0}).entityId,null);
+  assert.equal(events.visible({x:0,y:0,z:2}),false);
+  omitted.add(decoration);
+  assert.equal(picker.pick({x:0,y:0}).entityId,'center');
+  assert.equal(events.visible({x:0,y:0,z:2}),true);
+ }finally{geometry.dispose();material.dispose();}
+});
