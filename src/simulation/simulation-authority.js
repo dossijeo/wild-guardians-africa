@@ -870,27 +870,41 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function recoverableGateMotion(owner){
    return owner.unattended?!!(owner.acquired||owner.pending):!!owner.previous;
   }
+  function closingGateRecoveryRoute(key,{execution}){
+   const kind=execution?.kind==='native-idle-cycle-execution'?21:26;
+   return {version:2,[key]:true,members:execution?[{kind,actorId:execution.actorId}]:[]};
+  }
+  function matchesClosingGateRecoveryRoute(key,route,source){
+   const members=closingGateRecoveryRoute(key,source).members;
+   return route.members?.length===members.length&&members.every((member,i)=>
+     route.members[i]?.kind===member.kind&&route.members[i]?.actorId===member.actorId);
+  }
   function pendingGateMotionSource(owner){
    const pending=owner?.pending,live=pending&&unattendedGateMotors();
    return live&&!owner.acquired&&sameNativeWorldBoundary(pending.worldBoundary,planner.nativeWorldResourceBoundary())&&
       pending.proposal.worldBoundary.effectiveTime===game.elapsed&&pending.proposal.gates.length===live.expected.size&&
-      pending.proposal.gates.every(gate=>gate.rows[1]===live.expected.get(gate.entityId))?pending:null;
+      pending.proposal.gates.every(gate=>gate.rows[1]===live.expected.get(gate.entityId))&&
+      (owner.idle?sameNativeIdleCycleAttestation(owner.idle,live.idle?.binding):!live.idle)?
+      {pendingGateMotion:pending,...(live.idle?{execution:live.idle}:{})}:null;
   }
   async function commitClosingGateMotion(expected,motors,owner){
    const at=game.elapsed;
    const {signal}=owner.controller,control=nativeIntentControl,preparation=nativeResourcePreparation;
-   let submission;
+   let submission,declined=false;
    try{
     owner.receipt=await nativeProduction.quiesce();
     const result=await planner.prepareNativeGateMotionAfterGpuFence({getPublication:()=>nativeIntentControl,enabled:true,staticObjects:true,
-     signal,prepareResources:async({resources})=>{
-      if(game.elapsed!==at||resources.worldBoundary.effectiveTime!==at||resources.gates.length!==expected.size||
-         resources.gates.some(gate=>{
+     signal,retainedIdleCycle:owner.idle,prepareResources:async({resources})=>{
+      if(game.elapsed!==at||resources.worldBoundary.effectiveTime!==at)throw Error('Native closing gate clock changed');
+      if(resources.gates.length!==expected.size||resources.gates.some(gate=>{
           const motor=motors.get(gate.entityId),opening=expected.get(gate.entityId);
           return opening===undefined||gate.rows[1]!==opening||(motor?
             gate.rows.length!==4||gate.rows[3]!==motor.target||Math.abs(gate.endTime-motor.end)>1e-9:
             gate.rows.length!==2);
-         }))throw Error('Native gate proposal differs from the closing motors');
+         })){
+        declined=!!owner.idle;
+        throw Error('Native gate proposal differs from the closing motors');
+      }
       if(owner.unattended)owner.pending=copyPendingGateMotion({version:1,worldBoundary:owner.previous,proposal:resources},owner.previous);
       // The admission signal reaches GO. The advance owns the submission wait.
       const packet=await nativeResourcePreparation.prepareNativeGateResources(resources,{signal,
@@ -899,6 +913,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        commit(data){owner.acquired=data.worldBoundary;submission=packet.commitAndWaitForSubmission(data);submission.catch(()=>{});return true;},
        abort(){if(!submission)packet.abort();}};
      }});
+    if(owner.idle&&(declined||result.stationaryClosureBlocked)&&!owner.pending)return null;
     if(result.status!=='committed'||!submission)throw Error(result.error??'Native closing gate admission '+result.status);
     const submitted=await submission;
     if(submitted.sequence!==result.receipt.preparedFrameSequence||submitted.elapsed!==at||
@@ -942,16 +957,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function unattendedGateMotors(){
    if(!nativeWorkerLifecycle||!nativeBodies||!nativeResourcePreparation||!nativeGateOwners.some(gate=>gate.gateOpen>0)||
-      game.raid||game.pauses.length||game.result||game.initialPreparation||!civilShieldPhysicsAvailable()||
-      session.core.wasm.spatial_body_count()!==0||
-      !game.workers.every(worker=>worker.status==='home'&&planner.nativeWorkerHomeInactive(worker.id)))return null;
+      game.raid||game.pauses.length||game.result||game.initialPreparation||!civilShieldPhysicsAvailable())return null;
+   const idle=planner.nativeCivilGateIdleRecovery();
+   if(!idle&&(session.core.wasm.spatial_body_count()!==0||
+      !game.workers.every(worker=>worker.status==='home'&&planner.nativeWorkerHomeInactive(worker.id))))return null;
    const expected=new Map(),motors=new Map();
    for(const gate of nativeGateOwners){
     if(!settledGateCheckpointPose(gate)||gate.status!=='intact')return null;
     expected.set(gate.id,gate.gateOpen);
     if(gate.gateOpen>0)motors.set(gate.id,{target:0,end:game.elapsed+gate.gateOpen*GATE_MOVE_SECONDS});
    }
-   return {expected,motors};
+   if(idle&&[...motors.values()].some(motor=>motor.end>idle.endTime))return null;
+   return {expected,motors,idle};
   }
   function nightHomeEndpoint(){
    const [worker]=game.workers;
@@ -2882,9 +2899,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
     if(gateMotionLoss?.acquired){
       const source=planner.nativeRefugeClosingGateRecovery();
-      return source?{version:2,gateMotion:true,members:source.execution?[{kind:26,actorId:source.execution.actorId}]:[]}:null;
+      return source?closingGateRecoveryRoute('gateMotion',source):null;
     }
-    if(gateMotionLoss?.unattended)return pendingGateMotionSource(gateMotionLoss)?{version:2,pendingGateMotion:true,members:[]}:null;
+    if(gateMotionLoss?.unattended){
+      const source=pendingGateMotionSource(gateMotionLoss);
+      return source?closingGateRecoveryRoute('pendingGateMotion',source):null;
+    }
     if(nativeGuardianImpact||currentGuardianExit(game.raid?.animals[0]?.id)){
       const fall=guardianFallRecovery();
       return fall?{version:2,guardianFall:true,actorId:fall.actor,members:[]}:null;
@@ -3000,16 +3020,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return null;
     if(route.pendingGateMotion===true){
       const source=pendingGateMotionSource(gateMotionLoss);
-      return source&&route.members?.length===0?{executions:[],pendingGateMotion:source}:null;
+      return source&&matchesClosingGateRecoveryRoute('pendingGateMotion',route,source)?
+        {executions:source.execution?[source.execution]:[],pendingGateMotion:source.pendingGateMotion}:null;
     }
     if(route.gateMotion===true){
       const source=planner.nativeRefugeClosingGateRecovery({retainedNight:!gateMotionLoss?.acquired});
-      const [member]=route.members;
-      if(!source)return null;
-      if(!source.execution)return (gateMotionLoss?.unattended||source.gateMotion.pendingApproach)&&route.members.length===0?
+      if(!source||!matchesClosingGateRecoveryRoute('gateMotion',route,source))return null;
+      if(!source.execution)return gateMotionLoss?.unattended||source.gateMotion.pendingApproach?
         {executions:[],gateMotion:source.gateMotion}:null;
-      return route.members.length===1&&member?.kind===26&&member.actorId===source.execution.actorId?
-        {executions:[source.execution],gateMotion:source.gateMotion}:null;
+      return {executions:[source.execution],gateMotion:source.gateMotion};
     }
     if(route.version!==2){
       if(route.kind===12&&hasAnimatingAcquiredWallRepair())return null;
@@ -3907,6 +3926,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        restoringShelteredMotors&&!game.pauses.length?runGateMotionAdvance(restoreShelteredClosingGates).then(finishGateMotion):
        closing?runGateMotionAdvance(owner=>{
         owner.unattended=true;
+        owner.idle=closing.idle?.binding;
         owner.previous=planner.nativeWorldResourceBoundary();
         return commitClosingGateMotion(closing.expected,closing.motors,owner);
        }).then(finishGateMotion):runSteps(0);}catch(error){finishCapture();throw error;}

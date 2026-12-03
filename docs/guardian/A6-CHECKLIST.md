@@ -1145,12 +1145,21 @@ sin portón ni bindings de hoja. Hubo un solo reembolso de 20 monedas y el
 menú confirmó el drenaje.
 [Recibo NVIDIA](performance/native-mangrove-retired-gate-reservation-20261203.json).
 
-En un control privado, la misma hoja ya puede pasar de 1 a 0 entre los
-41,60 y los 42,20 s con el programa Idle todavía vigente. Si Draw se pierde
-con READY retenido, la declaración de reemplazo conserva solo el motor y
-omite el trabajador. Si se pierde después de GO, el recuperador del cierre
-rechaza el origen con un cuerpo activo. El cierre automático civil requiere
-acreditar ambos programas en esos dos órdenes.
+En Manglares, la Empalizada ya se cierra cuando el único trabajador permanece
+en un ciclo Idle21 que cubre todo el movimiento. WASM comprueba el barrido y
+Draw exige en el mismo paquete la hoja y el ciclo adquirido. Desde «Continuar»,
+NVIDIA presentó el cierre con ambos relojes en el cuadro 459 y confirmó la hoja
+cerrada en el cuadro 460, con el trabajador en el mismo cuerpo.
+
+Al perder Draw con READY retenido, el primer cuadro del sustituto conservó
+el mundo 6, la hoja abierta y el cuerpo 1 a edad 0,10 s. El cierre se adquirió
+después con el ticket 8. Al perder Draw después de GO y antes del primer envío,
+el sustituto presentó el ticket 7, el motor adquirido y el cuerpo 1 a edad
+0,05 s en su primer cuadro. Ambos sustitutos completaron el cierre y drenaron
+al salir al menú. El control determinista cubre también la pérdida a media
+carrera y rechaza omitir la hoja o el ciclo, o cambiar la asignación del ciclo.
+[Control de recuperación](../../tests/native-civil-gate-closing-recovery.test.js) ·
+[Recibo NVIDIA](performance/native-mangrove-civil-gate-close-20261203.json).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
 inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,

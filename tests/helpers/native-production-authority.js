@@ -21,6 +21,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
  const controlSession=transportSession??'production-control',resourceSession=transportSession??'production-resources';
  const faults=[],authority=createSimulationAuthority(module,serialize(state),chunkKeys,{nativeWorkerLifecycle,qualifyFarmFlee,qualifyAnimalCrop,qualifyRaidEncounter,recoverEncounterLoss,qualifyShieldExpiry,qualifyRunningShield,nativeBootstrap,navigationView,raidWaitBindings,getTerrainManifest,prepareNativeTerrainResources,onTerrainChunk,compactPausedAcks,compactViewAcks,observeWorldMotion,captureHistoricalEvents,retainTerrainHistory,onNativeIntentControlError:e=>{faults.push(String(e));onNativeIntentControlError(e);}});
  const [sourcePort,drawPort]=pair();
+ let recoveredGateIdleGroup;
  let graphics=await fixture({capabilities:{nativeAnimalCropVersion:1,width:20,height:10,format:'rgba8unorm',nativeTaskRouteStopVersion:1,nativeTaskRouteStopClockVersion:1,nativeTaskRouteStopGateVersion:1,nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1,nativeRestoredWallRepairVersion:1,nativeFarmArrivalVersion:1,nativeFarmArrivalStopVersion:1,nativeFarmArrivalStopClockVersion:1,nativeFarmArrivalStopGateVersion:1,nativeTaskStartVersion:1,nativeTaskSettlementVersion:1,nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,nativeTaskConsequenceVersion:1,nativeDeferredResumeVersion:1,nativeTaskActionVersion:1,nativeTaskActionRestoreVersion:1,nativeTaskActionClockVersion:1,nativeResumeVersion:1,nativeSuspendedVersion:1,nativeHomeRouteVersion:1,nativeIdleStrollVersion:1,nativeIdleStrollStopVersion:1,nativeIdleStrollStopClockVersion:1,nativeIdleStrollStopGateVersion:1,nativeHomeArrivalVersion:1}},{intentControl:{port:drawPort,session:controlSession},absoluteNow:drawNow});
  const originalGraphics=graphics,records=[];
  let resourcePorts=new MessageChannel();
@@ -90,8 +91,11 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
     return graphics.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
    });
    record.gateGroups=groups;
-   const packet=await prepareExistingGroup(graphics,[...(route?[route.cropGroup]:[]),...groups],
-    {nativeWorldBoundary:boundary,...(options.confirmGateMotion?{preparedGateMotorIds:resources.gates.map(gate=>gate.gateId)}:{}),
+   const idle=resources.retainedIdleCycle;
+   const retained=route?[route.cropGroup]:idle?[recoveredGateIdleGroup??graphics.group]:[];
+   const packet=await prepareExistingGroup(graphics,[...retained,...groups],
+    {nativeWorldBoundary:boundary,...(options.confirmGateMotion?{preparedGateMotorIds:resources.gates.map(gate=>gate.gateId),
+      ...(idle?{preparedGateIdleCycle:idle}:{})}:{}),
      clock:{...clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},options.signal);
    packet.presented.catch(()=>{});record.packet=packet;
    try{await onReady(record,options);}catch(error){packet.abort();throw error;}
@@ -258,7 +262,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    return graphics.client.endFrame(metadata);
   },
   async attach(){result.snapshot();await authority.attachNativeIntentControl(sourcePort,controlSession);await authority.attachNativeResourcePreparation(resourcePorts.port1,resourceSession);},
-  async attachRecoveredResources(replacement,{carryGateGroups,homeGateGroups,strollGateGroups,cropGroups=null,stoppedFarmGroups=null}={}){
+  async attachRecoveredResources(replacement,{carryGateGroups,homeGateGroups,strollGateGroups,cropGroups=null,stoppedFarmGroups=null,gateIdleGroup=null}={}){
    const carry=carryGateGroups&&records.findLast(item=>item.kind==='task-consequence'&&item.committed);
    if(carryGateGroups&&carry?.gateGroups?.length!==carryGateGroups.length)throw Error('Replacement must restore all Carry gate groups');
    const home=homeGateGroups&&records.findLast(item=>item.kind==='home-route'&&item.committed);
@@ -281,6 +285,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    try{await authority.attachNativeResourcePreparation(ports.port1,resourceSession);}
    catch(error){graphics=previous;nextEndpoint.dispose();ports.port1.close();ports.port2.close();throw error;}
    resourcePorts.port1.close();resourcePorts.port2.close();resourcePorts=ports;endpoint=nextEndpoint;
+   recoveredGateIdleGroup=gateIdleGroup;
    if(carry)carry.gateGroups=carryGateGroups;
    if(home)home.gateGroups=homeGateGroups;
    if(stroll)stroll.gateGroups=strollGateGroups;

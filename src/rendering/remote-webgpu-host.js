@@ -19,7 +19,7 @@ import {copyNativeFarmArrivalStopReference,sameNativeFarmArrivalStopReference,co
 import {copyNativeStoppedClock,isNativeStoppedGate,nativeStoppedClockKey} from './native-stopped-clock.js';
 import {copyNativeIdleStrollStopReference,sameNativeIdleStrollStopReference,copyNativeIdleStrollStopAttestation} from '../world/native-idle-stroll-stop.js';
 import {copyNativeIdleStrollReference,sameNativeIdleStrollReference,copyNativeIdleStrollAttestation,nativeIdleStrollReferenceCovered} from '../world/native-idle-stroll.js';
-import {copyNativeIdleCycleReference,sameNativeIdleCycleReference,nativeIdleCycleReferenceCovered,copyNativeIdleCycleAttestation,nativeIdleCycleWatchKnot} from '../world/native-idle-cycle.js';
+import {copyNativeIdleCycleReference,sameNativeIdleCycleReference,nativeIdleCycleReferenceCovered,copyNativeIdleCycleAttestation,nativeIdleCycleAttestationCovers,nativeIdleCycleWatchKnot} from '../world/native-idle-cycle.js';
 import {copyNativeHomeArrivalReference,copyNativeHomeArrivalAttestation,sameNativeHomeArrivalReference} from '../world/native-home-arrival.js';
 import {copyNativeTaskSettlementReference,sameNativeTaskSettlementReference,nativeTaskSettlementReferenceCovered,copyNativeTaskSettlementAttestation,sameNativeTaskSettlementAttestation} from '../world/native-task-settlement.js';
 import {copyNativeInitialIdleBodyReference,sameNativeInitialIdleBodyReference,nativeInitialIdleBodyReferenceCovered,copyNativeInitialIdleBodyAttestation} from '../world/native-initial-idle-body.js';
@@ -43,7 +43,7 @@ import { scheduleRemoteFrame } from './remote-frame-scheduler.js';
 import { evaluateRemoteClock } from './remote-presentation-clock.js';
 import {copyNativeShieldCropStop,copyNativeShieldCropExpiry,sameNativeShieldCropExpiry} from '../world/native-shield-world.js';
 import { createNativeRouteControl } from './native-route-control.js';
-import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
+import {copyNativeWorldBoundary,nativeWorldBoundaryCovers,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 
 import {validRemoteTexturePreparation} from './remote-texture-preparation.js';
 import {externalImageUploadRegions} from './remote-resource-uploads.js';
@@ -1108,7 +1108,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         if((encounter?.version!==3||recoveredPose)&&(!recovered.guardianFall||recoveredGuardian)&&members.every(Boolean)&&
            matchesStationaryCropWaveRecovery(active.metadata.recoveredStationaryCropWave,recovered.cropWave,frameBoundary(active))&&
            matchesRecoveredCropWaveFinishedBodies(active.metadata.recoveredFinishedCropBodies,finishedBodies)&&
-           (!(recovered.pendingFlight||recovered.pendingGateMotion||recovered.pendingWorkers&&recovered.members.length===0||stationaryWave)||nativeRouteFrame.bindings.length===0)&&
+           (!(recovered.pendingFlight||(recovered.pendingGateMotion||recovered.pendingWorkers)&&recovered.members.length===0||stationaryWave)||nativeRouteFrame.bindings.length===0)&&
            matchesRecoveredFlightGateOpenings(nativeRouteFrame.recoveredFlightGateOpenings,recovered.pendingFlight)&&
            (!recovered.refugeGates||nativeRouteFrame.bindings.length===0&&
              matchesRecoveredGateOpenings(nativeRouteFrame.recoveredRefugeGateOpenings,recovered.refugeGates))&&
@@ -1160,16 +1160,18 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
           nativeRouteFrame.bindings.some(row=>sameNativeAnimalCropReference(row.nativeAnimalCrop,crop.preparedReference)&&
             row.executionEpoch===clockElapsed&&row.relativeTime===0)?
           {version:1,sequence:active.sequence,worldBoundary:frameBoundary(active),elapsed:clockElapsed,assignment:crop.assignmentSequence}:null;
-        const gateIds=active.metadata?.preparedGateMotorIds,world=frameBoundary(active);
+        const gateIds=active.metadata?.preparedGateMotorIds,world=frameBoundary(active),idle=active.metadata?.preparedGateIdleCycle;
         const ruin=active.metadata?.preparedCenterRuin;
         const centerRuinSubmission=submitted&&active.initializedPreparation&&ruin&&
           clockElapsed===ruin.end&&world?.effectiveTime===ruin.end&&sameNativeWorldBoundary(world,active.admittedWorldBoundary)?
           {version:1,sequence:active.sequence,worldBoundary:world,elapsed:clockElapsed}:null;
         const gateMotionSubmission=submitted&&world&&clockElapsed===world.effectiveTime&&Array.isArray(gateIds)&&gateIds.length&&
+          (!idle||nativeRouteFrame.bindings.some(row=>row.semantic==='relative'&&nativeIdleCycleAttestationCovers(idle,row.nativeIdleCycle)&&
+            row.executionEpoch===idle.reference.worldBoundary.effectiveTime&&row.relativeTime===floorFloat32(clockElapsed-row.executionEpoch)))&&
           nativeRouteFrame.bindings.filter(row=>row.nativeGate&&sameNativeWorldBoundary(row.nativeGate.worldBoundary,world)).length===gateIds.length&&
           gateIds.every(id=>nativeRouteFrame.bindings.some(row=>row.nativeGate?.gateId===id&&row.elapsed===clockElapsed&&row.epoch===clockElapsed&&
             sameNativeWorldBoundary(row.nativeGate.worldBoundary,world)))?
-          {version:1,sequence:active.sequence,worldBoundary:world,elapsed:clockElapsed,gateIds}:null;
+          {version:1,sequence:active.sequence,worldBoundary:world,elapsed:clockElapsed,gateIds,...(idle?{retainedIdleCycle:idle}:{})}:null;
         const guardianPointerSource=active.metadata.guardianPointerSource===true&&submitted?{
           ...nativeRouteFrame,cameraVersion:camera?.version??active.metadata.cameraVersion,viewportVersion:active.metadata.viewportVersion
         }:null;
@@ -1614,6 +1616,19 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
   function admitClockBindings(packet,preparing=false){
     const preparedBindings=(packet.preparedClockBindings??Array.from(clockBindings.values())).filter(binding=>packet.resourceSnapshot.has(binding.id));
     if(preparing)requireCenterRuinClocks(packet,preparedBindings,packet.metadata.preparedCenterRuin);
+    if(preparing&&packet.metadata.preparedGateIdleCycle!==undefined){
+      const proof=packet.metadata.preparedGateIdleCycle=copyNativeIdleCycleAttestation(packet.metadata.preparedGateIdleCycle),idle=proof.reference;
+      const boundary=frameBoundary(packet),gateIds=packet.metadata.preparedGateMotorIds;
+      const kept=preparedBindings.filter(binding=>nativeIdleCycleAttestationCovers(proof,binding.nativeIdleCycle));
+      const owner=routeControl.admitIdleCycle(idle);
+      if(!Array.isArray(gateIds)||!gateIds.length||!nativeWorldBoundaryCovers(boundary,idle.worldBoundary)||
+         boundary.ticket===idle.worldBoundary.ticket||owner.idleCycleRecord?.cycleSequence!==proof.cycleSequence||
+         !kept.some(binding=>binding.semantic==='relative')||
+         !gateIds.every(id=>preparedBindings.some(binding=>recoveryGateMatches(binding,id,boundary)))||
+         preparedBindings.some(binding=>binding.nativeClockKey&&!kept.includes(binding)&&
+           !gateIds.some(id=>recoveryGateMatches(binding,id,boundary))))
+        throw Error('Closing motor preparation lacks its retained Idle cycle and gates');
+    }
     if(recovered) {
       const motors=recovered.gateMotion??recovered.ruinMotors;
       const requiredGate=(b,gate)=>recoveryGateMatches(b,gate.gateId,gate.worldBoundary)&&
@@ -1665,7 +1680,8 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
          recovered.pendingFlight&&(!samePendingFlightRecovery(packet.metadata.recoveredPendingFlight,recovered.pendingFlight)||
            preparedBindings.some(binding=>binding.nativeClockKey||binding.nativeBarrierAddition||binding.nativeRestoredWallRepair))||
          recovered.pendingGateMotion&&(!matchesPendingGateDraw(packet.metadata.recoveredPendingGateMotion,recovered.pendingGateMotion)||
-           preparedBindings.some(binding=>binding.nativeClockKey||binding.nativeBarrierAddition||binding.nativeRestoredWallRepair))||
+           preparedBindings.some(binding=>binding.nativeBarrierAddition||binding.nativeRestoredWallRepair||binding.nativeClockKey&&
+             !recovered.members.some(({proof})=>nativeIdleCycleAttestationCovers(proof,binding.nativeIdleCycle))))||
          recovered.pendingWorkers&&(!samePendingWorkerRecovery(packet.metadata.recoveredPendingWorkers,recovered.pendingWorkers)||
            preparedBindings.some(binding=>binding.nativeBarrierAddition||binding.nativeRestoredWallRepair||binding.nativeClockKey&&
              !recovered.members.some(({profile,ref,gateIds})=>recoveryBindingMatches(binding,profile,ref)||
@@ -2854,7 +2870,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
               nativeRouteFrame.bindings.every(binding=>binding.nativeGate)&&
               samePendingAnimalCrop(active?.metadata.recoveredPendingNightApproach,recoveredSubmission.pendingNightApproach))&&
             (!recoveredSubmission.pendingGateMotion||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
-              sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&nativeRouteFrame.bindings.length===0&&
+              sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&
+              nativeRouteFrame.bindings.every(binding=>rows.some(row=>row.kind===21&&
+                (recoveryBindingMatches(binding,nativeWorkerRouteRecoveryProfile(21),row.nativeIdleCycle)||
+                  recoveredIdleOffsetMatches(binding,row.nativeIdleCycle))))&&
               matchesPendingGateDraw(active?.metadata.recoveredPendingGateMotion,recoveredSubmission.pendingGateMotion))&&
             (!recoveredSubmission.refuge||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&

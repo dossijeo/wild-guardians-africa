@@ -789,6 +789,24 @@ function taskStopsShareGateRemoval(taskStops){
    taskStops.every(row=>JSON.stringify(row.proof)===stop)&&gates.every(gate=>taskStops.some(row=>row.task.gateIds.includes(gate.gateId)));
 }
 
+// An unattended closing motor may retain one stationary civil cycle.
+function copyClosingGateIdle(value,world,retainedIdleCycle,awaitingIdleCyclePhase){
+ const [member]=value.members;
+ if(value.members.length!==1||member?.kind!==21)throw Error('Closing motor requires its stationary Idle cycle');
+ const proof=copyNativeIdleCycleAttestation(member.proof),ref=proof.reference;
+ if(!nativeRecoveryCovers(world,ref.worldBoundary)||!sameNativeIdleCycleAttestation(proof,retainedIdleCycle))
+   throw Error('Closing motor differs from its stationary Idle cycle');
+ const phases=value.idleCyclePhases??[];
+ const inherited=ref.sourceCycleSequence!==0;
+ if(!Array.isArray(phases)||phases.length!==(inherited&&!awaitingIdleCyclePhase?1:0)&&
+    !(inherited&&awaitingIdleCyclePhase&&phases.length===1))throw Error('Closing motor lost the retired Idle cycle phase');
+ const idleCyclePhase=phases.length?copyNativeIdleCycleRecoveryPhase(phases[0]):null;
+ if(idleCyclePhase&&!nativeIdleCycleRecoveryPhaseMatches(idleCyclePhase,proof))
+   throw Error('Closing motor differs from the retired Idle cycle phase');
+ return {members:[{kind:21,proof,...(idleCyclePhase?{idleCyclePhase}:{})}],ordinaryWorkers:true,
+   ...(idleCyclePhase?{idleCyclePhases:[idleCyclePhase]}:{})};
+}
+
 // The current world can include an exact later mutation that retained the
 // moving actor's acquisition. Each surviving clock keeps its origin.
 export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=false}={}){
@@ -816,10 +834,15 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    return {members:[{kind,proof}],nightHomeAt};
  }
  if(value.pendingGateMotion!==undefined){
-   if(value.version!==2||!Array.isArray(value.members)||value.members.length||
-      Object.keys(value).some(key=>!['version','holdId','consumerToken','members','pendingGateMotion','publicationSequence','worldBoundary','terrainManifest'].includes(key)))
+   if(value.version!==2||!Array.isArray(value.members)||
+      Object.keys(value).some(key=>!['version','holdId','consumerToken','members','pendingGateMotion','publicationSequence','worldBoundary','terrainManifest','idleCyclePhases'].includes(key)))
      throw Error('Pending closing gates require their own stationary world');
-   return {members:[],pendingGateMotion:copyPendingGateMotion(value.pendingGateMotion,world)};
+   const pendingGateMotion=copyPendingGateMotion(value.pendingGateMotion,world);
+   const group=value.members.length?copyClosingGateIdle(value,world,pendingGateMotion.proposal.retainedIdleCycle,
+     awaitingIdleCyclePhase):{members:[]};
+   if(!value.members.length&&(value.idleCyclePhases!==undefined||pendingGateMotion.proposal.retainedIdleCycle))
+     throw Error('Pending closing gate lost its retained Idle cycle');
+   return {...group,pendingGateMotion};
  }
  if(value.repairedWall!==undefined&&['pendingWorkers','gateMotion','cropWave','guardianFall','pendingFlight','ruin','pendingRuin','encounter','refuge']
    .some(key=>value[key]!==undefined))throw Error('Acquired Repair recovery requires its civil cohort');
@@ -845,6 +868,15 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    return {members:[{kind,proof}],pendingWorkers};
  }
  if(value.gateMotion!==undefined){
+   if(value.members?.[0]?.kind===21){
+     if(value.version!==2||!Array.isArray(value.members)||value.gateMotion.pendingApproach!==undefined||
+        Object.keys(value).some(key=>!['version','holdId','consumerToken','members','gateMotion','publicationSequence','worldBoundary','terrainManifest','idleCyclePhases'].includes(key)))
+       throw Error('Invalid stationary closing motor group');
+     const gateMotion=copyNativeRecoveredGateMotion(value.gateMotion,world,null);
+     return {...copyClosingGateIdle(value,gateMotion.previousWorldBoundary,gateMotion.retainedIdleCycle,
+       awaitingIdleCyclePhase),gateMotion};
+   }
+   if(value.gateMotion.retainedIdleCycle!==undefined)throw Error('Closing motor lost its retained Idle cycle');
    if(value.version!==2||!Array.isArray(value.members)||value.members.length>1||value.members.length===1&&value.members[0]?.kind!==26||
       ['ruin','pendingRuin','ruinMotors','encounter','refuge','idleCyclePhases','pendingFlight','guardianFall','cropWave'].some(key=>value[key]!==undefined))
      throw Error('Closing motor recovery requires its own acquired approach');
