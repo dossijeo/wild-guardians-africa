@@ -357,6 +357,62 @@ test('a Desert night raid reissues the occupied open gate crossing from the same
  }finally{await restored.close();}
 });
 
+test('a Desert opening gate and civil Home keep their programs when night speed changes before a raid',{timeout:90000},async()=>{
+ const checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
+ // Leave room for one fast step between the start of the leaf and the night raid.
+ checkpoint.time=checkpoint.nightPlan.at-(252.27-checkpoint.elapsed);
+ const world=await open(serialize(checkpoint));
+ const step=nightFastForward=>advanceDrawing(world,{kind:'advance',seconds:.05,steps:1,nightFastForward,captureClockSegments:true});
+ function drawnOpening(){
+  const {nativeRouteFrame:frame,nativeCausalClock:clock}=world.host.inspect();
+  const home=frame?.bindings.find(row=>row.nativeHome&&row.semantic==='relative');
+  const gate=frame?.bindings.find(row=>row.nativeGate?.gateId===7);
+  return home&&gate?{clock,home,gate}:null;
+ }
+ try{
+  let slow;
+  for(let turn=0;turn<40&&!slow;turn++){
+   const result=await step(false),state=JSON.parse(result.snapshot);
+   assert(!state.raid,`the raid starts before the first slow opening draw at ${state.elapsed}`);
+   const opening=gateOf(state).gateOpen,draw=drawnOpening();
+   if(opening>0&&opening<1&&draw&&Math.abs(draw.gate.elapsed-state.elapsed)<1e-6)
+    slow={...draw,at:state.elapsed,opening};
+  }
+  assert(slow,'Draw must present the opening leaf beside civil Home at ×1');
+  assert.equal(slow.clock.rate,1);
+  const result=await step(true),state=JSON.parse(result.snapshot),fast=drawnOpening();
+  assert(!state.raid,`the fast step at ${state.elapsed} must precede the raid`);
+  assert(fast,'Draw must retain the opening leaf and civil Home at ×5');
+  assert.equal(fast.clock.rate,5);
+  assert.equal(result.stepsExecuted,1);
+  assert.equal(result.clockSegments.complete,true);
+  assert(result.clockSegments.segments.length>0);
+  assert(result.clockSegments.segments.every(segment=>segment.rate===5));
+  assert(Math.abs(state.elapsed-slow.at-.25)<1e-8);
+  assert(Math.abs(gateOf(state).gateOpen-slow.opening-.25/.6)<1e-8);
+  assert.deepEqual(fast.gate.nativeGate,slow.gate.nativeGate);
+  assert(Math.abs(fast.gate.elapsed-slow.gate.elapsed-.25)<1e-6);
+  assert.deepEqual(fast.home.nativeHome,slow.home.nativeHome);
+  assert.equal(fast.home.executionEpoch,slow.home.executionEpoch);
+  assert(Math.abs(fast.home.relativeTime-slow.home.relativeTime-.25)<1e-6);
+  let inherited;
+  const {events,shared}=await playNight(world,({current})=>{
+   if(inherited||!current.raid||gateOf(current).gateOpen>=1)return;
+   const draw=drawnOpening();
+   if(draw?.clock.rate===1&&draw.gate.elapsed>fast.gate.elapsed)inherited=draw;
+  });
+  const spawn=events.find(event=>event.type==='RaidSpawned');
+  assert(spawn&&inherited,'the opening motor must submit again at ×1 during the raid');
+  assert.deepEqual(inherited.gate.nativeGate,slow.gate.nativeGate);
+  assert(inherited.gate.elapsed>spawn.simulationTime);
+  assert.deepEqual(inherited.home.nativeHome,slow.home.nativeHome);
+  assert.equal(inherited.home.relativeTime,floorFloat32(spawn.simulationTime-slow.home.executionEpoch));
+  assert.equal(shared.home.nativeHome.bodyId,slow.home.nativeHome.bodyId);
+  assert.equal(shared.home.nativeHome.sourceRequest.requestedAt,spawn.simulationTime);
+  assert.equal(world.host.inspect().nativeCausalClock.rate,5);
+ }finally{await world.close();}
+});
+
 test('a Desert night raid keeps the civil opening motor while Home18 waits for READY and reloads that cut',{timeout:90000},async()=>{
  const checkpoint=await saveCivilHome(nightFixture({closedGate:true}));
  checkpoint.time=checkpoint.nightPlan.at-(252.02-checkpoint.elapsed);

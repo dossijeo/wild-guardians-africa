@@ -2660,7 +2660,26 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   verificó ×1 → ×5 → ×1 durante el cierre, sin incursión y con el trabajador
   ya refugiado. Tres pasos de 50 ms avanzaron 50, 250 y 50 ms lógicos, con
   la apertura esperada para un giro completo de 0,6 s. Draw conservó el
-  mismo motor y drenó al cierre. El [control de recarga de Desierto](../../tests/native-desert-gated-night-flight.test.js)
+  mismo motor y drenó al cierre. El [control de apertura y huida](../../tests/native-desert-gated-night-flight.test.js)
+  recorre ×1 → ×5 → ×1 → ×5 con Game, WASM y Draw determinista. Al acelerar,
+  Home18 y el motor de apertura conservan sus programas, y ambos avanzan
+  250 ms lógicos en un paso de 50 ms. Al nacer la incursión, la hoja sigue su
+  curva y el Home anterior queda fijado al corte. El Home de huida conserva
+  el cuerpo del trabajador, comparte Draw con Route26 y llega al refugio.
+  Después de los dos golpes al centro y `RaidEnded` vuelve ×5.
+  El [recorrido completo en NVIDIA](performance/native-desert-opening-hosted-speed-20261203.json)
+  confirma las cuatro tasas en la misma autoridad. Parte del guardado de
+  Desierto 712 con portón pagado y ajusta la hora nocturna para separar el
+  cambio de velocidad del nacimiento. El arnés entrega un paso Hosted de
+  50 ms a ×5 y el límite confirmado avanza de 251,70 a 251,95 s. Tras el
+  nacimiento a 252,15 s, el envío 48 se repite tres veces a ×1 con la hoja
+  en movimiento y la misma muestra del trabajador. El envío 53 combina
+  el nuevo Home18 con Route26, Home19 retira el cuerpo del trabajador en el
+  refugio y el envío 454 acredita la ausencia del animal a ×5. El centro
+  queda con 560 HP, el libro mayor coincide y Draw drena. Este recorrido
+  califica el cambio de velocidad con una apertura activa. La paridad
+  temporal entre partida continua y recarga se comprueba por separado.
+  El [control de recarga de Desierto](../../tests/native-desert-gated-night-flight.test.js)
   verifica el solapamiento que faltaba con Game, WASM y Draw determinista:
   Home18 y Route26 ya están adquiridos cuando se pausa la apertura heredada.
   Los dos cuerpos y la hoja conservan sus muestras durante dos avances
