@@ -1102,6 +1102,12 @@ acreditada en la frontera retenida. NVIDIA confirmó ambos cuerpos, un solo
 motor, picking con el reloj retenido, Action15, Home19 y drenaje.
 [Recibo de la reserva compartida](performance/native-home18-task14-shared-gate-recovery-20261203.json).
 
+«Guardar» y «Continuar» también conservaron las dos poses y el único motor
+en NVIDIA. El primer dibujo conjunto de la nueva época presentó las dos
+edades a cero. Home19 retiró el cuerpo de regreso mientras el otro seguía
+en Carry16. Sigue abierta la pérdida de Draw justo después de readquirir
+las dos rutas y antes del primer avance. [Recibo de guardado y recarga](performance/native-home18-task14-shared-gate-public-save-20261203.json).
+
 Después de retirar cualquiera de los dos portones durante Home18, el
 guardado público y «Continuar» conservaron la pose y las fases del
 trabajador, el motor superviviente y un solo reembolso. NVIDIA confirmó

@@ -313,23 +313,32 @@ async function advanceToSharedTaskGate(f,gateId,{fullyOpen=false}={}){
  throw Error('Both Task14 routes must be active at the selected gate opening');
 }
 
-test('terminal Draw restores Task14 and Home18 with only the newer shared gate motor',async()=>{
+function taskAndHomeAtSharedGate(){
  const {state,gate,chunkKeys}=twoTasksAtSharedGate();
- const [worker,returning]=state.workers,gateId=Number(gate.id.slice('structure-'.length));
+ const returning=state.workers[1];
  state.tasks.pop();state.plants.pop();
  Object.assign(returning,{taskId:null,status:'returning',nativeRouteAdmission:'pending-home-resources'});
  state.villages.find(village=>village.id===returning.villageId).entry={x:-12,z:16.2};
+ return {state,gate,chunkKeys};
+}
+
+async function advanceToSharedTaskHomeGate(f,gateId){
+ for(let i=0;i<60;i++){
+  const view=f.advance(.025);await f.present();
+  if(view.workers[0].nativeRouteAdmission==='native-task'&&view.workers[1].nativeRouteAdmission==='native-home'&&
+     view.structures.find(row=>row.id===gateId).gateOpen>0)return view;
+ }
+ throw Error('Both acquired routes must cross the actual gate');
+}
+
+test('terminal Draw restores Task14 and Home18 with only the newer shared gate motor',async()=>{
+ const {state,gate,chunkKeys}=taskAndHomeAtSharedGate();
+ const [worker]=state.workers,gateId=Number(gate.id.slice('structure-'.length));
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,
   onPrepare(record){if(record.kind==='home-route')record.homeOriginPhase=true;}});
  const ports=new MessageChannel();let replacement,attached=false;
  try{
-  let at;
-  for(let i=0;i<60;i++){
-   const view=f.advance(.025);await f.present();
-   if(view.workers[0].nativeRouteAdmission==='native-task'&&view.workers[1].nativeRouteAdmission==='native-home'&&
-      view.structures.find(row=>row.id===gate.id).gateOpen>0){at=view.elapsed;break;}
-  }
-  assert(Number.isFinite(at),'Both acquired routes must cross the actual gate');
+  const {elapsed:at}=await advanceToSharedTaskHomeGate(f,gate.id);
   const ready=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
   f.gpu.device.destroy();f.retireResourceEndpoint();const hold=await ready;
   const retired=await f.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true});
@@ -383,6 +392,58 @@ test('terminal Draw restores Task14 and Home18 with only the newer shared gate m
  }finally{
   try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
  }
+});
+
+test('public checkpoint readmits Task14 and Home18 through their shared gate at the saved origin',async()=>{
+ const {state,gate,chunkKeys}=taskAndHomeAtSharedGate(),gateId=Number(gate.id.slice('structure-'.length));
+ const view={bounds:[-45,-48,32,55],eye:{x:-2,z:13},target:{x:-13,z:7}};
+ const source=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
+ const readPose=w=>[w.x,w.z,w.heading,w.runPhase,w.walkPhase,w.carryPhase,w.runRemaining];
+ let saved,previousEpoch;
+ try{
+  source.command({kind:'setNavigationView',view});
+  const cut=await advanceToSharedTaskHomeGate(source,gate.id);
+  const checkpoint=await source.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  saved=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+  assert(saved.saved);
+  assert.equal(saved.elapsed,cut.elapsed);
+  previousEpoch=source.records.find(row=>row.kind==='home-route'&&row.committed).resources.worldBoundary.authorityEpoch;
+ }finally{await source.close();}
+ const snapshot=serialize(saved.state),options=savedNativeAuthorityOptions(snapshot);
+ assert.deepEqual(options.navigationView,view);
+ assert(options.nativeWorkerLifecycle);
+ assert.deepEqual(saved.state.workers.map(w=>w.nativeRouteAdmission),['native-task','native-home']);
+ let release,homeReady;
+ const ready=new Promise(resolve=>{release=resolve;});
+ const cold=await nativeProductionAuthority(saved.state,{...options,transportSession:'shared-gate-cold',
+  onPrepare(record){if(record.kind==='home-route')record.homeOriginPhase=true;},
+  onReady(record){if(record.kind==='home-route'){homeReady=record;return ready;}}});
+ try{
+  await untilProduction(cold,()=>homeReady?.packet);
+  const taskReady=cold.records.find(row=>row.kind==='task-start'&&row.committed);
+  assert(taskReady);
+  assert(!homeReady.committed);
+  for(const record of [taskReady,homeReady]){
+   assert.deepEqual(record.resources.gates.map(row=>row.gateId),[gateId]);
+   assert.equal(record.resources.worldBoundary.effectiveTime,saved.elapsed);
+   assert.notEqual(record.resources.worldBoundary.authorityEpoch,previousEpoch);
+  }
+  const held=cold.snapshot();
+  assert.equal(held.elapsed,saved.elapsed);
+  assert.deepEqual(held.workers.map(readPose),saved.state.workers.map(readPose));
+  assert.deepEqual(held.structures,saved.state.structures);
+  release();await untilProduction(cold,()=>homeReady.committed);
+  let continued;
+  for(let i=0;i<10;i++){
+   const next=await cold.command({kind:'advance',seconds:.025,steps:2,nightFastForward:false});await cold.present();
+   if(next.stepsExecuted===2){continued=cold.snapshot();break;}
+  }
+  assert(continued?.elapsed>saved.elapsed);
+  assert.deepEqual(continued.workers.map(w=>w.nativeRouteAdmission),['native-task','native-home']);
+  assert.equal(continued.workers[0].taskId,saved.state.workers[0].taskId);
+  assert.deepEqual(continued.ledger,saved.state.ledger);
+  assert.deepEqual(cold.faults,[]);
+ }finally{release();await cold.close();}
 });
 
 for(const cancel of [false,true])test(`one removal stops two acquired Tasks on their shared gate and readmits both assignments${cancel?' after cancellation':''}`,{timeout:30000},async t=>{

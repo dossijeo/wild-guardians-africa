@@ -554,6 +554,22 @@ retiró el cuerpo de regreso a 27,00 s. El sustituto confirmó el drenaje.
 El arnés condujo los pasos por Hosted con los Workers y Draw de producto.
 [Recibo NVIDIA de la reserva compartida](performance/native-home18-task14-shared-gate-recovery-20261203.json).
 
+### Guardado público con las dos reservas
+
+En Edge con NVIDIA, el menú guardó las dos rutas activas en IndexedDB a
+11,35 s. «Continuar» recuperó las poses, las fases y la asignación de Task14
+en una nueva época. El primer dibujo conjunto, secuencia 18, presentó los
+dos cuerpos a edad cero y un solo motor, ligado a la preparación de Home18.
+El portón 1000000 conservó su apertura completa. Home19 retiró el cuerpo 2
+a 24,80 s en el dibujo 97, mientras el cuerpo 1 seguía en Carry16. Ambos
+cierres drenaron. [Recibo NVIDIA de Guardar y Continuar](performance/native-home18-task14-shared-gate-public-save-20261203.json).
+
+El control de CPU también retuvo el READY de Home18 tras la recarga y
+verificó las dos poses, el portón y el saldo. En otro control de CPU queda
+abierta la pérdida de Draw entre las dos adquisiciones de la recarga y el
+primer avance. En ese corte Game todavía puede clasificar Task14 como
+pendiente y la autoridad devuelve un descriptor de recuperación vacío.
+
 ## Implementaciones consultadas
 
 - Detour registra la solicitud de retirada y actualiza los tiles afectados antes de liberar la identidad del obstáculo. Wild prepara la ausencia con el dueño existente y aplica el cambio a los proxies originales. [DetourTileCache v1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp).
