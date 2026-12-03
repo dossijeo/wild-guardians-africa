@@ -1,4 +1,6 @@
 import {isActiveGateMechanism,isFixedGate} from '../world/gate-passages.js';
+import {nativeCropRouteSubject,nativeShelteredCenterActor,savedRaidStrike} from '../simulation/raids.js';
+import {nativeEntityNumericId} from '../world/native-entity-id.js';
 
 // Wire the existing resource endpoint once, after native control is attached.
 // The authority's existing handshake, not the transfer, certifies readiness.
@@ -38,9 +40,19 @@ export function settledMixedFlightStartup(state){
   !gates.some(isActiveGateMechanism)?cut:null;
 }
 
-export async function publishSettledMixedFlightStartup({client,runtime,cut,isCurrent,signal=null}={}){
+export function shelteredCenterStrikeStartup(state){
+ const checkpoint=state.workerNativeAuthorityCheckpoint,animal=state.raid?.animals[0];
+ if(checkpoint?.workerLifecycle!==1||checkpoint.raidFlight||!animal)return null;
+ const strike=savedRaidStrike(animal);
+ if(!strike||!nativeShelteredCenterActor(state,animal))return null;
+ const subject=nativeCropRouteSubject(state,animal);
+ if(subject?.purpose!=='center')return null;
+ return {at:state.elapsed,actorId:nativeEntityNumericId(animal.id),targetId:nativeEntityNumericId(subject.target.id),strike};
+}
+
+async function publishSavedStartup({client,runtime,cut,isCurrent,signal=null},label,submitted){
  const deadline=AbortSignal.timeout(30000),lifetime=signal?AbortSignal.any([signal,deadline]):deadline;
- const check=()=>{lifetime.throwIfAborted();if(!isCurrent())throw Error('World changed during mixed flight startup');};
+ const check=()=>{lifetime.throwIfAborted();if(!isCurrent())throw Error(`World changed during ${label.toLowerCase()} startup`);};
  let abort;
  const cancelled=new Promise((_,reject)=>{
   abort=()=>reject(lifetime.reason);
@@ -54,24 +66,48 @@ export async function publishSettledMixedFlightStartup({client,runtime,cut,isCur
     // change. Publish the real cut, not an advance or a synthetic receipt.
     const receipt=await runtime.submit({kind:'snapshot'});
     check();
-    if(receipt.elapsed!==cut.at)throw Error('Mixed flight startup moved the saved clock');
+    if(receipt.elapsed!==cut.at)throw Error(`${label} startup moved the saved clock`);
     const inspection=await client.inspect();
     check();
     const {consumer}=inspection.drawExecution??{};
-    if(!consumer||consumer.failed)throw Error('Mixed flight startup lost its Draw owner');
+    if(!consumer||consumer.failed)throw Error(`${label} startup lost its Draw owner`);
     const {nativeRouteFrame:frame,nativeCausalClock:clock}=consumer;
-    if(clock?.committedThrough>cut.at||frame?.clockElapsed>cut.at)throw Error('Mixed flight Draw advanced before startup');
-    const home=frame?.bindings.find(r=>r.semantic==='relative'&&r.nativeHome?.actorId===cut.actorId&&
-     r.nativeHome.sourceRequest?.raidSpawnSequence===cut.spawnSequence);
-    const animal=frame?.bindings.find(r=>r.semantic==='relative'&&r.nativeAnimalCrop?.actorId===cut.animalId&&
-     r.nativeAnimalCrop.kind===26&&r.nativeAnimalCrop.purpose==='center');
-    if(home&&animal&&clock?.committedThrough===cut.at&&frame.clockElapsed===cut.at&&
-       [home.nativeHome,animal.nativeAnimalCrop].every(r=>r.worldBoundary.authorityEpoch===clock.authorityEpoch&&
-        r.worldBoundary.nativeSession===clock.nativeSession)&&
-       [home,animal].every(r=>r.executionEpoch===cut.at&&r.relativeTime===0))return {frame:frame.sequence,clock,home,animal};
+    if(clock?.committedThrough>cut.at||frame?.clockElapsed>cut.at)throw Error(`${label} Draw advanced before startup`);
+    if(clock?.committedThrough===cut.at&&frame?.clockElapsed===cut.at){
+     const bindings=submitted(frame.bindings,clock,cut);
+     if(bindings)return {frame:frame.sequence,clock,...bindings};
+    }
     // Bounded to cold startup; no scheduler or polling in simulation ticks.
     await new Promise(resolve=>setTimeout(resolve,125));
    }
   })()]);
  }finally{lifetime.removeEventListener('abort',abort);}
+}
+
+function isSavedOrigin(binding,reference,clock,at){
+ return binding?.semantic==='relative'&&binding.executionEpoch===at&&binding.relativeTime===0&&
+  reference.worldBoundary.authorityEpoch===clock.authorityEpoch&&reference.worldBoundary.nativeSession===clock.nativeSession;
+}
+
+export function publishSettledMixedFlightStartup(options={}){
+ return publishSavedStartup(options,'Mixed flight',(bindings,clock,cut)=>{
+  const home=bindings.find(r=>r.nativeHome?.actorId===cut.actorId&&r.nativeHome.sourceRequest?.raidSpawnSequence===cut.spawnSequence&&
+   isSavedOrigin(r,r.nativeHome,clock,cut.at));
+  const animal=bindings.find(r=>r.nativeAnimalCrop?.actorId===cut.animalId&&r.nativeAnimalCrop.kind===26&&r.nativeAnimalCrop.purpose==='center'&&
+   isSavedOrigin(r,r.nativeAnimalCrop,clock,cut.at));
+  return home&&animal?{home,animal}:null;
+ });
+}
+
+export function publishShelteredCenterStrikeStartup(options={}){
+ return publishSavedStartup(options,'Sheltered strike',(bindings,clock,cut)=>{
+  const animal=bindings.find(r=>{
+   const q=r.nativeAnimalCrop,restore=q?.restore;
+   return q?.kind===27&&q.purpose==='center'&&q.actorId===cut.actorId&&q.targetId===cut.targetId&&
+    restore?.requestedAt===cut.at&&restore.attackId===cut.strike.attackId&&restore.clip===cut.strike.clip&&
+    restore.duration===cut.strike.duration&&restore.remaining===cut.strike.remaining&&
+    q.worldBoundary.effectiveTime===cut.at&&isSavedOrigin(r,q,clock,cut.at);
+  });
+  return animal?{animal}:null;
+ });
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MessageChannel} from 'node:worker_threads';
-import {attachWebGpuNativeResources,publishSettledMixedFlightStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
+import {attachWebGpuNativeResources,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
 import {createNativeResourcePreparationConnection} from '../src/simulation/native-resource-preparation-connection.js';
 import {attachNativeResourcePreparationEndpoint} from '../src/rendering/native-resource-preparation-receiver.js';
 
@@ -68,6 +68,35 @@ test('a changed world or aborted startup cannot admit a late inspection',async()
   assert.equal(commands.length,1);
  }
 });
+
+test('a saved center strike waits for its own submitted origin at the suspended clock',async()=>{
+ const {cut,frame,options,commands,consumer}=settledFlight();
+ options.cut={at:cut.at,actorId:28,targetId:2,strike:{attackId:75,clip:1,duration:3.2,remaining:3}};
+ const reference={kind:27,purpose:'center',actorId:28,targetId:2,
+  worldBoundary:{authorityEpoch:consumer.nativeCausalClock.authorityEpoch,nativeSession:1,effectiveTime:17},
+  restore:{...options.cut.strike,requestedAt:17}};
+ const exact={semantic:'relative',relativeTime:0,executionEpoch:17,nativeAnimalCrop:reference};
+ const candidates=[
+  [],
+  [{...exact,relativeTime:.2}],
+  [{...exact,nativeAnimalCrop:{...reference,restore:{...reference.restore,attackId:76}}}],
+  [{...exact,nativeAnimalCrop:{...reference,worldBoundary:{...reference.worldBoundary,nativeSession:2}}}],
+  [exact],
+ ];
+ const inspect=options.client.inspect;
+ options.client.inspect=()=>{frame.bindings=candidates[commands.length-1];return inspect();};
+ const result=await publishShelteredCenterStrikeStartup(options);
+ assert.equal(result.animal,exact);
+ assert.equal(result.frame,8);
+ assert.deepEqual(commands,candidates.map(()=>({kind:'snapshot'})));
+});
+
+test('a saved center strike cannot clear startup after the authority clock has advanced',async()=>{
+ const {options,cut}=settledFlight();
+ options.runtime.submit=async()=>({elapsed:cut.at+.05});
+ await assert.rejects(publishShelteredCenterStrikeStartup(options),/saved clock/);
+});
+
 function setup(){const ports=[0,1].map(()=>({closed:0,close(){this.closed++;}})),ack=deferred(),calls=[];return {ports,ack,calls,options:{client:{attachNativeResourcePreparation:port=>calls.push(['graphics',port])},runtime:{attachNativeResourcePreparation:port=>{calls.push(['source',port]);return ack.promise;}},isCurrent:()=>true,channelFactory:()=>({port1:ports[0],port2:ports[1]})}};}
 
 test('startup awaits the actual same-port handshake and leaves successful owners alive',async()=>{

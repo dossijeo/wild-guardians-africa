@@ -273,5 +273,57 @@
       }
     ],
     "drainedViaMenu": true
+  },
+  "restoredStrikePhysical": {
+    "adapter": "NVIDIA",
+    "route": "Continue from a saved Strike27 through dawn and exit via the public menu",
+    "sourceBase": "8ba290355e55b904d4c68b247f26dc6d86798ee9",
+    "sourceSha256": {
+      "src/app/main.js": "95c2c434a9a63eeb3c51825393ed2ceca5b60057b1a3536006c97ccfff396c69",
+      "src/app/webgpu-native-startup.js": "045d09add3ae0f224c796b963e79303c5fb0582cc02d3d449611819b9c283b1b"
+    },
+    "privateCaptureDirectory": ".cache/home-gate-removal",
+    "save": "savanna-palisade-night-strike.save.json",
+    "saveSha256": "b3ac17cfddb1fdf7a40cee1aa92ce81bdad54f284db26ba5dd8b84e2f06189f4",
+    "launcher": "run-savanna-palisade-strike-menu.mjs",
+    "launcherSha256": "b0db8a04e48223643170e0ed3f9de62162c217ad887017c1635f224fb9d46d39",
+    "harness": "savanna-palisade-strike-menu.mjs",
+    "harnessSha256": "4d21749d5fd774a574f372510c6437cf07aa3d69badba911a55b0a6150b1209d",
+    "before": {
+      "capture": "savanna-palisade-strike-natural-before-nvidia.json",
+      "sha256": "5c2d2b7fb514b6636e347f6281048454fe4f25bd545c673793b6ca20922c4db6",
+      "source": "9e91b6c6905709e6d7e6be0bd3cce2401e08723e",
+      "firstHitAt": 1103.1955832071944,
+      "assertion": "first hit must keep the saved deadline"
+    },
+    "after": {
+      "capture": "savanna-palisade-strike-product-nvidia.json",
+      "sha256": "fa18a5682e14afe56686b98ee705e314960bde22fed213112bcb4e8fb7e60b96",
+      "clockOverride": false,
+      "firstDraw": {
+        "sequence": 65,
+        "bodyId": 1,
+        "actorId": 36,
+        "attackId": "attack-75",
+        "clip": "Charged_Upward_Slash",
+        "elapsed": 1096.6755832072004,
+        "executionAge": 0,
+        "clipAge": 0.20000000298023224,
+        "remaining": 3.008333332091752,
+        "x": 83,
+        "z": 3.4390766620635986,
+        "yaw": 3.141592653589793,
+        "phase": 24.71111636023194
+      },
+      "hitTimes": [1099.6955832071976, 1105.6255832071922, 1108.8755832071893],
+      "hitIds": ["attack-75", "attack-79", "attack-82"],
+      "hp": [555, 530, 505],
+      "firstDrawCountAtAgeZero": 6,
+      "raidEndedAndGoneAt": 1116.845583207182,
+      "dawnAt": 1199.9999999995325,
+      "hiring": {"count": 1, "cost": 30},
+      "drainedViaMenu": true,
+      "browserErrors": 0
+    }
   }
 }

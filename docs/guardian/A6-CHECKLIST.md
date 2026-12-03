@@ -1208,8 +1208,19 @@ Un control adicional en CPU guardó `attack-75` en curso. Al completar
 READY con el reloj en el corte, la recarga readquirió el mismo ataque con
 3,008333332 s pendientes. Los tres impactos y la retirada coincidieron
 exactamente con la ejecución desde el nacimiento. Un control que adelantó
-el reloj antes de READY desplazó esos hitos 0,20 s. Queda el contraste
-físico desde el guardado del golpe en curso.
+el reloj antes de READY desplazó esos hitos 0,20 s.
+
+En **Continuar** desde el mismo golpe en curso, la primera pasada NVIDIA
+dejó que la autoridad avanzara mientras se preparaba el golpe y retrasó
+el primer impacto 3,50 s respecto al control CPU. El arranque conserva
+ahora el reloj suspendido hasta que Draw somete el Strike27 restaurado.
+La repetición dibujó `attack-75` en el instante guardado, con edad de
+ejecución cero y clip a 0,200000003 s. El impacto llegó en el mismo
+subpaso del control CPU. Los seis programas conservaron el cuerpo 1,
+la empalizada siguió cerrada y el centro pasó por 555, 530 y 505 HP.
+Hubo una retirada, amanecer, una contratación por 30 y drenaje desde el
+menú. Los dos golpes siguientes tienen tiempos distintos del control
+CPU por sus propias admisiones. [Recibo de la recarga](performance/native-savanna-palisade-second-night-20261203.json).
 
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
