@@ -44,13 +44,15 @@ test('a fixed Piedra passage keeps Farm and Home traversable and redirects the s
   nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true};
  const x=-14.15,z=8.2;
  const firstRoute=f=>f.records.find(row=>row.kind==='animal-crop-route'&&row.committed)?.resources;
- async function runRaid(f,finish){
+ async function runRaid(f,finish,onWorker){
   const workers=[],events=[];
   for(let i=0;i<700;i++){
    const result=await withPreparedFrame(f,f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
    assert.equal(result.rejection,undefined);
    for(const key of result.residency?.missing??[])await withPreparedFrame(f,f.command({kind:'addChunk',key}));
-   workers.push(JSON.parse(result.snapshot).workers[0]);
+   const worker=JSON.parse(result.snapshot).workers[0];
+   workers.push(worker);
+   onWorker?.(worker,result.elapsed);
    events.push(...result.events);
    const route=firstRoute(f);
    if(route&&(!finish||events.some(event=>event.type==='RaidEnded')&&workers.at(-1).nativeRouteAdmission==='native-idle')){
@@ -58,7 +60,7 @@ test('a fixed Piedra passage keeps Farm and Home traversable and redirects the s
     return {route,workers,events};
    }
   }
-  assert.fail('raid did not reach its expected native boundary');
+  assert.fail(`raid did not reach its expected native boundary (${workers.at(-1)?.nativeRouteAdmission})`);
  }
  function crossing(route){
   const {rows,rowWidth}=route;
@@ -93,7 +95,11 @@ test('a fixed Piedra passage keeps Farm and Home traversable and redirects the s
   assert.equal(live.records.find(row=>row.kind==='home-route').resources.bodyId,initialFarm.resources.bodyId);
  }finally{await live.close();}
 
- const restored=await nativeProductionAuthority(deserialize(saved),{...options,...savedNativeAuthorityOptions(saved)});
+ let stop,releaseStop;
+ const hold=new Promise(resolve=>{releaseStop=resolve;});
+ const restored=await nativeProductionAuthority(deserialize(saved),{...options,...savedNativeAuthorityOptions(saved),onReady(record){
+  if(record.kind==='farm-arrival-stop'&&!stop){stop=record;return hold;}
+ }});
  try{
   await untilProduction(restored,()=>restored.records.some(row=>row.kind==='farm-arrival'&&row.committed));
   const receipt=await restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
@@ -102,10 +108,25 @@ test('a fixed Piedra passage keeps Farm and Home traversable and redirects the s
   const owner=binding.reference.additions[0];
   const ownership=savedNativeAuthorityOptions(serialize(checkpoint.state)).nativeBootstrap.wallOwners;
   assert.deepEqual(ownership.find(row=>row.entityId===owner.entityId)?.ids,binding.nativeIds);
-  const replay=await runRaid(restored,true);
   const farm=restored.records.find(row=>row.kind==='farm-arrival').resources;
+  let endpoint;
+  const replay=await runRaid(restored,true,(worker,elapsed)=>{
+   if(!stop||endpoint||elapsed<farm.endTime+.1)return;
+   assert.equal(worker.nativeRouteAdmission,'pending-farm-flight-stop');
+   assert.deepEqual({x:worker.x,z:worker.z},farm.destination);
+   assert(!restored.records.some(row=>row.kind==='home-route'||row.kind==='animal-crop-route'));
+   endpoint=worker;
+   releaseStop();
+  });
+  assert(endpoint);
+  assert.equal(stop.committed,false);
+  assert.equal(stop.aborted,true);
   const home=restored.records.find(row=>row.kind==='home-route').resources;
   assert.equal(home.bodyId,farm.bodyId);
+  assert.equal(home.sourceRequest.raidSpawnSequence,Number(replay.events.find(event=>event.type==='RaidSpawned').id.split('-').at(-1)));
+  assert.deepEqual(home.sourceRequest.pose,{...farm.nativeFarmArrival.sourceRequest.pose,
+   x:endpoint.x,z:endpoint.z,yaw:endpoint.heading,runPhase:endpoint.runPhase,walkPhase:endpoint.walkPhase,
+   carryPhase:endpoint.carryPhase,runRemaining:endpoint.runRemaining});
   assert.notEqual(farm.worldBoundary.authorityEpoch,binding.reference.worldBoundary.authorityEpoch);
   for(const observed of [original,replay]){
    const farm=observed.workers.find(row=>row.nativeRouteAdmission==='pending-farm-flight-stop'&&row.z<z);
@@ -121,7 +142,7 @@ test('a fixed Piedra passage keeps Farm and Home traversable and redirects the s
    assert.equal(observed.events.filter(row=>row.type==='RaidEnded').length,1);
    assert.equal(observed.workers.at(-1).id,state.workers[0].id);
   }
- }finally{await restored.close();}
+ }finally{releaseStop();await restored.close();}
 });
 
 test('one prepared gate is paid once, retains Farm and restores from its save',()=>withFarm(async(f,command,chunks)=>{

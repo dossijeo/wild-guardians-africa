@@ -7538,23 +7538,25 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
       sourceStillCurrent:()=>raidFlightStop===pending&&!!nativeRaidFlightStopRequest(options.actorId)&&!strollEnd()?.arrived});
     if(pending===raidFlightStop){
       const held=result.status==='committed'?(pending.stroll?bridge.nativeIdleStrollHeldExecution(options.actorId):bridge.nativeFarmArrivalHeldExecution(options.actorId)):null;
-      const arrived=!held&&strollEnd();
-      if(!held&&!arrived?.arrived)return result;
+      // The route may reach its endpoint while a moving stop is being prepared.
+      // Reuse the same executed Farm or stroll for the stationary refuge request.
+      const missedFarmStop=!pending.stroll&&['stale','blocked'].includes(result.status);
+      const arrived=!held&&(missedFarmStop?bridge.nativeFarmArrivalRouteExecution(options.actorId):strollEnd());
       const matchesHeld=pending.stroll?sameNativeIdleStrollReference:sameNativeFarmArrivalRouteReference;
+      const matchesArrival=pending.stroll?sameNativeIdleStrollAttestation:sameNativeFarmArrivalRouteAttestation;
       if(observedTaskState?.raid===pending.raid&&observedTaskState.workers.includes(pending.worker)&&
          pending.worker.status==='fleeing'&&pending.worker.nativeRouteAdmission===pending.marker&&
          (held?held.assignmentSequence===pending.binding.assignmentSequence&&matchesHeld(held.sourceReference,pending.binding.reference):
-           sameNativeIdleStrollAttestation(arrived.binding,pending.binding))){
-        // The native stop sampled position and phases at acquisition.
-        const source=held??arrived,pose=source.pose;
+           arrived?.arrived&&arrived.executedThrough===observedTaskState.elapsed&&matchesArrival(arrived.binding,pending.binding))){
+        const source=held??arrived,pose=source.pose??source;
         Object.assign(pending.worker,{x:pose.x,z:pose.z,heading:pose.yaw,runPhase:pose.runPhase,
           walkPhase:pose.walkPhase,carryPhase:pose.carryPhase,runRemaining:pose.runRemaining,running:false,gateWaiting:false});
         const request=requestRaidRefuge(observedTaskState,pending.worker,source,pending.eventId);
         if(request){
           delete pending.worker[pending.sample];
           raidFlightStop=null;
-          // This successor is issued after the stop GO clock. Publish its
-          // watermark at the same native instant, including while paused.
+          // Publish the refuge declaration at the stop or arrival clock,
+          // including while paused.
           const clock=bridge.nativeCausalClock();
           const receipt=bridge.commitNativeCausalClock({rate:clock.rate,paused:clock.paused});
           if(!['committed','unchanged'].includes(receipt.status)||receipt.clock.intentSequence<request.requestSequence)

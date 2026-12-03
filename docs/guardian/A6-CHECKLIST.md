@@ -1042,10 +1042,20 @@ posición y mantiene el objetivo del control sin vano. Su ruta cruza el plano
 del vano en x=−11, frente a x=−17 en el control. Los binarios standalone y
 pthread comprueban también que un overlay con el mismo permiso y sin el
 trío acreditado sigue rechazando la ejecución. La recarga desde el menú
-presentó Farm23 cruzando el vano en NVIDIA. En esa sesión, la incursión
-posterior no llegó a publicar Home18 ni Route26. Sigue abierta la
-calificación del recorrido mixto en la aplicación.
+presentó Farm23 cruzando el vano en NVIDIA. La primera sesión se quedó
+en la transición de Farm a Home durante la incursión.
 [Control de rutas y recibo físico](performance/native-fixed-gate-crossing-20261203.json).
+
+Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
+Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
+la asignación, el reloj y el `RaidSpawned` original. La preparación vencida
+se cancela y no produce un Stop24 adquirido. Una prueba retiene READY hasta
+después de la llegada y acredita Home, la marcha del facóquero y el resto
+de la incursión con WASM y los puertos de producción.
+En NVIDIA, el trabajador regresó por el centro del vano sobre el cuerpo 1.
+La GPU presentó al facóquero del cuerpo 2 a ambos lados del plano en x=−11.
+Volver al menú confirmó el cierre de Draw. El recibo físico termina en la
+aproximación del facóquero; el desenlace de esta variante está probado en CPU.
 
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,

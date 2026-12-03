@@ -26,5 +26,22 @@
     "first": {"sequence": 21, "clockElapsed": 10, "relativeTime": 0, "routePosition": [-14, 11.8]},
     "last": {"sequence": 60, "clockElapsed": 16.149999999999874, "relativeTime": 6.1111226081848145, "routeEndpoint": [-14, 5.199999809265137]},
     "limit": "RaidSpawned was observed. Neither Home18 nor Route26 was observed when the harness stopped at elapsed 110.1. This run certifies the submitted Farm crossing only. It does not provide a mixed-render, cadence or public drain receipt."
+  },
+  "lateStopFollowUp": {
+    "baseline": "At RaidSpawned (13.40), authority selected the same center, sourced Stop24 from Farm23 assignment 3 and retained the animal at its origin. READY3 was stale at 14.65. The subsequent attempt was blocked at 16.50, after Farm23 ended at 16.1111113. The worker remained pending-farm-flight-stop at the executed endpoint.",
+    "cpu": "The fixed Piedra public restore holds the first Stop READY past Farm's endpoint. It observes the discarded proposal and a Home request carrying the original spawn sequence, body and endpoint pose. The run continues through the raid and civil return. The original authority stalls in pending-farm-flight-stop.",
+    "nvidia": {
+      "device": "NVIDIA GeForce GTX 1660",
+      "route": "Edge, public Continue, native authority checkpoint, first Stop READY held about 3513 ms",
+      "spawnSequence": 29211,
+      "farmEndpoint": {"frameSequence": 68, "bodyId": 1, "position": [-14, 5.199999809265137]},
+      "homeRequest": {"requestedAt": 19.849999999999927, "bodyId": 1, "position": [-14, 5.199999809265137]},
+      "homeSubmissions": {"first": 80, "last": 102, "preparedTicket": 5, "firstAge": 0, "endPosition": [-14, 11.799999809265135]},
+      "animalSubmissions": {"first": 105, "firstAge": 0, "preparedTicket": 9, "acquiredTicket": 10, "bodyId": 2, "crossingFrame": 268, "positionAfterGate": [-11, 8.064187721478909]},
+      "drainedAtPublicMenu": true,
+      "errors": 0,
+      "receiptSha256": "c348d50ec4bf2a083724869f0bd811b9f635dcdcb1a17fd379bd2f7f7e2e23c1",
+      "scope": "The hardware observation ends during the approach, after the animal has passed the plane of the gate. The four hits and civilian return are covered by the deterministic control. Cadence remains open."
+    }
   }
 }
