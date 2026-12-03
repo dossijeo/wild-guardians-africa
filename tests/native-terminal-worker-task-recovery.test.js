@@ -598,6 +598,91 @@ for(const loss of ['hold first','preparer first','before Task publication'])test
  }
 });
 
+for(const preparerFirst of [false,true])test(`cold Task14 and Home18 survive terminal Draw loss before either GO (${preparerFirst?'preparer first':'hold first'})`,async()=>{
+ const {saved,gate}=await saveTaskHomeAtSharedGate(),at=saved.elapsed,gateId=Number(gate.id.slice(10));
+ let ready,release,replacement,attached=false;
+ const waiting=new Promise(resolve=>{release=resolve;}),ports=new MessageChannel();
+ const cold=await nativeProductionAuthority(saved.state,{...savedNativeAuthorityOptions(serialize(saved.state)),
+  onPrepare(record){if(record.kind==='home-route')record.homeOriginPhase=true;},
+  onReady(record){if(record.kind==='task-start'&&!ready){ready=record;return waiting;}}});
+ try{
+  await untilProduction(cold,()=>ready?.packet,{publish:false});
+  const cut=cold.snapshot(),old=ready.packet,oldTaskTicket=ready.resources.worldBoundary.ticket;
+  assert.equal(cut.elapsed,at);
+  assert.deepEqual(cut.workers.map(w=>w.nativeRouteAdmission),['pending-resources','pending-home-resources']);
+  assert(!cold.host.inspect().nativeRouteFrame?.bindings.length);
+  assert(!ready.committed);
+  old.presented.catch(()=>{});
+  if(preparerFirst){
+   cold.retireResourceEndpoint();release();
+   await untilProduction(cold,()=>!cold.authority.nativeIntentProductionStatus().active,{publish:false});
+  }
+  const holding=cold.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+  cold.gpu.device.destroy();
+  if(!preparerFirst){cold.retireResourceEndpoint();release();}
+  const hold=await holding;
+  const retired=await cold.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:30});
+  assert(retired.terminal&&retired.callbacksSettled);
+  await assert.rejects(old.presented);
+  const route=await cold.authority.terminalWorkerRoute({lossHoldId:30});
+  assert.deepEqual(route,{version:2,pendingWorkers:true,members:[]});
+  replacement=await drawFixture({capabilities:{nativeTaskStartVersion:1,nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1,
+   nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,nativeTaskConsequenceVersion:1,nativeTaskSettlementVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+  const {recoveredWorkerRoute:source}=await cold.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  const proof=source.pendingWorkers,{host,gpu,group}=replacement;
+  assert.equal(source.worldBoundary,null);
+  assert.equal(proof.version,4);
+  assert.equal(proof.at,at);
+  assert.equal(proof.task.request.taskId,ready.resources.taskId);
+  assert.equal(proof.task.bodyId,ready.resources.bodyId);
+  assert.notEqual(proof.home.bodyId,proof.task.bodyId);
+  assert.deepEqual(proof.gates,[{gateId,opening:cut.structures.find(row=>row.id===gate.id).gateOpen}]);
+  const sameBody={...proof,home:{...proof.home,bodyId:proof.task.bodyId}};
+  assert.throws(()=>copyNativeRecoveryGroup({version:2,pendingWorkers:sameBody,members:[]},null),/Invalid pending Task recovery/);
+  const draw=pending=>replacement.frame(0,{nativeWorldBoundary:null,recoveredPendingWorkers:pending,
+   clock:{...cold.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},[group]);
+  const wrong=structuredClone(proof),sent=gpu.canvasSubmissions.length;
+  wrong.task.pose.walkPhase+=1;
+  await assert.rejects(draw(wrong),/Replacement requires its bound worker clock/);
+  assert.equal(gpu.canvasSubmissions.length,sent);
+  const drawn=draw(proof);drawn.catch(()=>{});
+  await flush();await host.idle();
+  await assert.rejects(cold.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
+  host.present();await drawn;
+  assert.deepEqual(host.inspect().nativeRouteFrame.bindings,[]);
+  assert.deepEqual((await cold.authority.checkHeldDraw(30,hold,route)).pendingWorkers,proof);
+  await cold.attachRecoveredResources(replacement);attached=true;
+  assert(cold.authority.resumeNativeIntentProduction(hold));
+  const committed=kind=>cold.records.find(row=>row.kind===kind&&row.committed);
+  await untilProduction(cold,()=>committed('home-route')&&committed('task-start'));
+  const task=committed('task-start'),home=committed('home-route');
+  assert.notEqual(task.resources.worldBoundary.ticket,oldTaskTicket);
+  assert.equal(task.resources.bodyId,proof.task.bodyId);
+  assert.deepEqual(home.resources.sourceRequest,proof.home);
+  await Promise.all([home.packet.presented,task.packet.presented]);
+  const both=cold.snapshot();
+  assert.equal(both.elapsed,at);
+  assert.deepEqual(both.workers.map(w=>w.nativeRouteAdmission),['native-task','native-home']);
+  assert.deepEqual(both.workers.map(w=>['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining'].map(key=>w[key])),
+   cut.workers.map(w=>['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining'].map(key=>w[key])));
+  const frame=host.inspect().nativeRouteFrame;
+  assert.equal(frame.bindings.find(row=>row.nativeStart||row.nativeHome).relativeTime,0);
+  assert.deepEqual(frame.bindings.filter(row=>row.nativeGate).map(row=>row.nativeGate.gateId),[gateId]);
+  assert.deepEqual(both.ledger,saved.state.ledger);
+  for(let i=0;i<320&&!committed('home-arrival');i++){
+   await cold.command({kind:'advance',seconds:.025,steps:2,nightFastForward:false});await cold.present();
+  }
+  assert(committed('home-arrival'));
+  assert.equal(cold.snapshot().workers[1].status,'home');
+  assert.equal(cold.records.filter(row=>row.kind==='home-arrival'&&row.committed).length,1);
+  assert.deepEqual([...cold.faults,...host.inspect().errors],[]);
+ }finally{
+  release();
+  try{await cold.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
+ }
+});
+
 for(const cancel of [false,true])test(`one removal stops two acquired Tasks on their shared gate and readmits both assignments${cancel?' after cancellation':''}`,{timeout:30000},async t=>{
  const {state,gate,chunkKeys}=twoTasksAtSharedGate();
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});

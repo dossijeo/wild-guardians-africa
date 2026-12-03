@@ -2526,18 +2526,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return pendingWorkerRecoveryMatches(game,pendingWorkers)?
         {members:[{kind,actorId:execution.actorId}],executions:[execution],pendingWorkers}:null;
     }
-    if(!idle)return null;
     if(worker.nativeRouteAdmission==='pending-delivery-resources'){
       const delivery=planner.restoredDeliveryRequestReference(worker.id);
-      if(!delivery||delivery.requestedAt!==at||idle.requestedAt!==at||nativeBodies.id(worker.id)!==delivery.bodyId)return null;
+      if(!idle||!delivery||delivery.requestedAt!==at||idle.requestedAt!==at||nativeBodies.id(worker.id)!==delivery.bodyId)return null;
       const pendingWorkers=copyPendingWorkerRecovery({version:1,at,delivery,idle,gates:gateSamples});
       return pendingWorkerRecoveryMatches(game,pendingWorkers)?{members:[],executions:[],pendingWorkers}:null;
     }
     if(!deferSavedTaskRoutes||!planner.nativePendingTaskHomeSource(game,worker)?.restoredHome)return null;
     const taskRequest=planner.pendingTaskRoute(worker.id);
-    if(!taskRequest||taskRequest.requestedAt!==at||idle.requestedAt!==at)return null;
+    if(!taskRequest||taskRequest.requestedAt!==at||request.requestedAt!==at||home&&home.version!==1)return null;
     const {x,z,heading:yaw,runPhase,walkPhase,carryPhase,runRemaining}=worker;
-    const pendingWorkers=copyPendingWorkerRecovery({version:1,at,idle,
+    const pendingWorkers=copyPendingWorkerRecovery({...(home?{version:4,home}:{version:1,idle}),at,
       task:{request:{...taskRequest,kind:'native-task-route-request-reference'},bodyId:nativeBodies.id(worker.id),
         pose:{x,z,yaw,runPhase,walkPhase,carryPhase,runRemaining}},
       gates:gateSamples});

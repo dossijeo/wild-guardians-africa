@@ -1126,6 +1126,12 @@ también pasó en NVIDIA. Hosted incorporó al diario un snapshot exacto sin
 avance. El sustituto acreditó Task14 y el motor en dos fences y continuó
 hasta Home19 y el drenaje. [Recibo NVIDIA de la publicación retenida](performance/native-home18-task14-shared-gate-unpublished-task-loss-20261203.json).
 
+Antes de ambos GO, perder Draw con el READY de Task14 retenido también
+conservó las dos poses y el portón. En NVIDIA el sustituto acreditó la
+frontera sin relojes, adquirió Home18 y Task14 a edad cero con tickets
+nuevos y continuó hasta Home19 y el cierre. Los dos órdenes de retirada
+se verificaron en CPU. [Recibo de pérdida antes de ambos GO](performance/native-home18-task14-shared-gate-before-go-loss-20261203.json).
+
 Después de retirar cualquiera de los dos portones durante Home18, el
 guardado público y «Continuar» conservaron la pose y las fases del
 trabajador, el motor superviviente y un solo reembolso. NVIDIA confirmó

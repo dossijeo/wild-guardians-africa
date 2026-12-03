@@ -635,6 +635,23 @@ El cuadro 3 presentó Home18 a edad cero. Home19 retiró el cuerpo 2 a
 otro hold, una publicación repetida y la reanudación prematura.
 [Recibo NVIDIA de la publicación retenida](performance/native-home18-task14-shared-gate-unpublished-task-loss-20261203.json).
 
+### Pérdida de Draw antes del primer GO de Task14 y Home18
+
+En la recarga pública con ambos trabajadores pendientes, retener el primer
+READY de Task14 y perder Draw podía bloquear la producción por cierre del
+preparador. La autoridad conserva ahora las dos solicitudes, los cuerpos,
+las poses y la apertura del portón en la frontera retenida. El sustituto
+debe presentar esa frontera estacionaria antes de volver a conectar el
+preparador. Cada ruta necesita su propia adquisición posterior.
+
+En Edge con NVIDIA se canceló el READY 1 a 10,90 s. Dos fences acreditaron
+el cuadro 1 del sustituto sin relojes adquiridos. El cuadro 3 presentó
+Home18 y el cuadro 4 sumó Task14. Los dos cuerpos empezaron a edad cero
+con un solo motor. Home19 retiró el cuerpo 2 en el cuadro 85 a 24,25 s,+mientras el trabajador 1 siguió en Carry16. El consumidor confirmó el
+cierre. Las pruebas deterministas cubren ambos órdenes de retirada y
+rechazan una fase adulterada en el paquete sustituto.
+[Recibo NVIDIA de las dos solicitudes pendientes](performance/native-home18-task14-shared-gate-before-go-loss-20261203.json).
+
 ## Implementaciones consultadas
 
 - Detour registra la solicitud de retirada y actualiza los tiles afectados antes de liberar la identidad del obstáculo. Wild prepara la ausencia con el dueño existente y aplica el cambio a los proxies originales. [DetourTileCache v1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp).

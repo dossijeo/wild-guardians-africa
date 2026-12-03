@@ -9,12 +9,14 @@ const poseKeys=['x','z','yaw',...phases];
 
 export function copyPendingWorkerRecovery(value){
  const {version,at,task,delivery,gates}=value??{};
- const home=version===3?copyNativeHomeRequestReference(value.home):null;
- const idle=version===3?null:copyNativeInitialIdleRequestReference(value?.idle);
+ const homePeer=version===3||version===4;
+ const home=homePeer?copyNativeHomeRequestReference(value.home):null;
+ const idle=homePeer?null:copyNativeInitialIdleRequestReference(value?.idle);
  const peer=home??idle;
- if(![1,2,3].includes(version)||!Number.isFinite(at)||at<0||peer.requestedAt>at||
+ if(![1,2,3,4].includes(version)||!Number.isFinite(at)||at<0||peer.requestedAt>at||
     version===1&&((task!==undefined)===(delivery!==undefined)||peer.requestedAt!==at)||
-    version!==1&&(task!==undefined||delivery!==undefined)||
+    (version===2||version===3)&&(task!==undefined||delivery!==undefined)||
+    version===4&&(task===undefined||delivery!==undefined)||
     (home?value.idle!==undefined||home.version!==1||home.requestedAt!==at:value.home!==undefined)||
     !Array.isArray(gates)||!gates.length||gates.length>1024||
     gates.some((gate,index)=>!isId(gate?.gateId)||index>0&&gates[index-1].gateId>=gate.gateId||
@@ -24,9 +26,9 @@ export function copyPendingWorkerRecovery(value){
  if(task!==undefined){
    if(!task)throw TypeError('Invalid pending Task recovery');
    const request=copyNativeTaskRequestReference(task.request),{pose}=task;
-   if(request.requestedAt!==at||request.requestHandle.authorityEpoch!==idle.authorityEpoch||
-      request.requestHandle.session!==idle.nativeSession||request.actorId===idle.actorId||
-      !isId(task.bodyId)||task.bodyId===idle.bodyId||!pose||
+   if(request.requestedAt!==at||request.requestHandle.authorityEpoch!==peer.authorityEpoch||
+      request.requestHandle.session!==peer.nativeSession||request.actorId===peer.actorId||
+      !isId(task.bodyId)||task.bodyId===peer.bodyId||!pose||
       !poseKeys.every(key=>Number.isFinite(pose[key])&&Number.isFinite(Math.fround(pose[key])))||phases.some(key=>pose[key]<0))
      throw TypeError('Invalid pending Task recovery');
    pendingTask=Object.freeze({request,bodyId:task.bodyId,

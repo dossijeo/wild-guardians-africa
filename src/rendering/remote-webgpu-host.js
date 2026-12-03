@@ -1100,7 +1100,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         if((encounter?.version!==3||recoveredPose)&&(!recovered.guardianFall||recoveredGuardian)&&members.every(Boolean)&&
            matchesStationaryCropWaveRecovery(active.metadata.recoveredStationaryCropWave,recovered.cropWave,frameBoundary(active))&&
            matchesRecoveredCropWaveFinishedBodies(active.metadata.recoveredFinishedCropBodies,finishedBodies)&&
-           (!(recovered.pendingFlight||recovered.pendingGateMotion||recovered.pendingWorkers?.version===1||stationaryWave)||nativeRouteFrame.bindings.length===0)&&
+           (!(recovered.pendingFlight||recovered.pendingGateMotion||recovered.pendingWorkers&&recovered.members.length===0||stationaryWave)||nativeRouteFrame.bindings.length===0)&&
            matchesRecoveredFlightGateOpenings(nativeRouteFrame.recoveredFlightGateOpenings,recovered.pendingFlight)&&
            (!recovered.refugeGates||nativeRouteFrame.bindings.length===0&&
              matchesRecoveredGateOpenings(nativeRouteFrame.recoveredRefugeGateOpenings,recovered.refugeGates))&&
@@ -2857,7 +2857,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
               matchesRecoveredFlightGateOpenings(nativeRouteFrame.recoveredFlightGateOpenings,recoveredSubmission.pendingFlight))&&
             (!recoveredSubmission.pendingWorkers||nativeRouteFrame?.clockElapsed===message.effectiveTime&&
               sameNativeWorldBoundary(nativeRouteFrame.worldBoundary,recoveredSubmission.worldBoundary)&&
-              (recoveredSubmission.pendingWorkers.version===1?nativeRouteFrame.bindings.length===0:
+              (rows.length===0?nativeRouteFrame.bindings.length===0:
                 !includesRecoveredWorkerClock(nativeRouteFrame.bindings,(recoveredSubmission.pendingWorkers.home??recoveredSubmission.pendingWorkers.idle).actorId))&&
               samePendingWorkerRecovery(active?.metadata.recoveredPendingWorkers,recoveredSubmission.pendingWorkers))&&
             (!recoveredSubmission.cropWaveId||nativeRouteFrame?.clockElapsed===message.effectiveTime&&

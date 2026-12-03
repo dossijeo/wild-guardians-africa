@@ -1,0 +1,47 @@
+{
+  "base": "59d916103a32b8fa3920a5654ce106a5973ee21a",
+  "rawSha256": "d96691c703f705a3719f7e22c9176f807b2bf9ef964469779207dbbd852dfffe",
+  "harnessSha256": "ac2bf790ceb99e969f6d59d5abf8440576f93bffc3f12ef9f96366f93c20fe87",
+  "sourceSha256Lf": {
+    "src/rendering/remote-webgpu-host.js": "e2b49b72275ca5c70d9778bdf45c3c8bb217e15876634c1512925fbc37105daa",
+    "src/simulation/simulation-authority.js": "ba50d6a80663b38d05c6dfe7164cb3280fc31f2e9350f975b589b2b636741b5e",
+    "src/world/native-pending-worker-recovery.js": "539312712a841705b6e9c85cc2e6f51e1b484d82a26417e816107a3c4252a3b0",
+    "src/world/native-worker-route-recovery.js": "db10f329788fc9cfde284a85c2f959e2345eea09a06b627bfbf63d3eb8d03e85",
+    "tests/native-terminal-worker-task-recovery.test.js": "743e0caa1a72ffe5df02fbcc98def2cdcbc822da99909f45de978d72ba70c3b7"
+  },
+  "scope": "Public Continue in Edge on NVIDIA. The probe holds the first Task14 READY and automatic Hosted clock intake, destroys the original device, and releases the Hosted clock after both actors are readmitted. Pose equality is checked on the Surface snapshots and draw age on the submitted bindings. The exit receipt carries the disposed acknowledgement.",
+  "at": 10.900000000000013,
+  "adapter": "nvidia",
+  "slot": "spatial-campaign",
+  "original": {
+    "publication": 29,
+    "draw": 26,
+    "taskPreparedTicket": 1,
+    "taskRequestAborted": true,
+    "nativeMotionBindings": 0,
+    "admission": ["pending-resources", "pending-home-resources"]
+  },
+  "replacement": {
+    "holdId": 33,
+    "pendingGroupVersion": 4,
+    "firstDraw": 1,
+    "firstDrawWorldBoundary": null,
+    "firstDrawBindings": [],
+    "acceptedFences": [1, 2],
+    "posesEqualAtSavedTime": true,
+    "gate": {"gateId": 1000000, "opening": 1},
+    "home": {"actor": 900012, "body": 2, "requestSequence": 2, "draw": 3, "ticket": 3, "age": 0},
+    "task": {"actor": 900011, "body": 1, "requestSequence": 3, "draw": 4, "preparedTicket": 4, "ticket": 5, "age": 0}
+  },
+  "resumed": {
+    "firstObservedTwoRoutes": {"at": 11.05000000000001, "draw": 14},
+    "home19": {"at": 24.25000000000002, "draw": 85, "body": 2, "ticket": 11},
+    "otherWorker": "native-delivery",
+    "disposed": true,
+    "errors": []
+  },
+  "deterministic": {
+    "base": "Both shutdown orders fail with Native resource preparer closed.",
+    "candidate": "Both shutdown orders recover at the original time. The replacement rejects a changed phase and the codec rejects shared body identity. Separate admissions follow the fenced stationary draw and Home19 commits once."
+  }
+}

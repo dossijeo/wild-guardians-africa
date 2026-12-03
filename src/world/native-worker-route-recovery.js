@@ -803,7 +803,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
       Object.keys(value).some(key=>!['version','holdId','consumerToken','members','pendingWorkers','publicationSequence','worldBoundary','terrainManifest'].includes(key)))
      throw Error('Invalid pending worker group');
    const pendingWorkers=copyPendingWorkerRecovery(value.pendingWorkers);
-   if(pendingWorkers.version===1){
+   if(pendingWorkers.version===1||pendingWorkers.version===4){
      if(world!==null||value.members.length)throw Error('Pending workers require an unacquired world');
      return {members:[],pendingWorkers};
    }
