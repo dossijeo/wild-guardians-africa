@@ -528,6 +528,27 @@
           "canvasPublished": true,
           "browserErrors": 0,
           "scope": "The original QA wait required Home after RaidEnded. The civil turn had already restarted. This run did not reach the menu drain check."
+        },
+        "hardwareEarlyMenuExit": {
+          "receipt": ".cache/regional-gate-support/desert-encounter-gated-flight-recovery-civil-ready-nvidia.json",
+          "sha256": "4f869b3701f51182719c936e45d4de029608ccdd895508b0b1c88112d62e0bd2",
+          "homeObservedAt": 18.849999999999913,
+          "raidEndedAt": 79.29000000000195,
+          "civilObservedAt": 79.90000000000192,
+          "workerAdmission": "pending-farm-arrival-resources",
+          "scope": "The ordinary save guard refused the menu exit during the pending civil Farm admission."
+        },
+        "remainingLossBeforeHome": {
+          "receipt": ".cache/regional-gate-support/desert-ordinary-gated-cut-0.65--14-15-home-route-loss-details.json",
+          "sha256": "e1db84ec3daf9bf49b3880d2ae04de42be27dad525e275a68b1964a6fe8cf173",
+          "clock": 11.035999999999973,
+          "homeRequestedAt": 10.887999999999977,
+          "acquiredStopTicket": 4,
+          "pendingHomeTicket": 5,
+          "bodyId": 1,
+          "gateOpening": 0.862491111999318,
+          "workerAdmission": "pending-raid-flight-resources",
+          "error": "Native intent production failed: Native resource preparer closed"
         }
       }
     }
