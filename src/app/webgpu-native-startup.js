@@ -1,6 +1,7 @@
 import {isActiveGateMechanism,isFixedGate} from '../world/gate-passages.js';
 import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,savedRaidStrike} from '../simulation/raids.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
+import {nativeEncounterCheckpointActors} from '../simulation/native-encounter-checkpoint.js';
 
 // Wire the existing resource endpoint once, after native control is attached.
 // The authority's existing handshake, not the transfer, certifies readiness.
@@ -57,6 +58,18 @@ export function shelteredCenterStrikeStartup(state){
  const subject=nativeCropRouteSubject(state,animal);
  if(subject?.purpose!=='center')return null;
  return {at:state.elapsed,actorId:nativeEntityNumericId(animal.id),targetId:nativeEntityNumericId(subject.target.id),strike};
+}
+
+export function encounterMotionStartup(state){
+ const cut=state.workerNativeAuthorityCheckpoint?.encounter;
+ if(!cut)return null;
+ const {marker,worker,animal,home}=nativeEncounterCheckpointActors(state,cut);
+ if(animal)return {at:state.elapsed,actorId:marker.animalId,purpose:marker.version===3?'center':'retreat',
+  pose:{x:animal.x,z:animal.z,yaw:animal.heading,phase:animal.motionPhase}};
+ if(home)return {at:state.elapsed,actorId:marker.workerId,recoveryHit:marker.hit,exitRemaining:home.exitRemaining,
+  pose:{x:worker.x,z:worker.z,yaw:worker.heading,runPhase:worker.runPhase,walkPhase:worker.walkPhase,
+   carryPhase:worker.carryPhase,runRemaining:worker.runRemaining}};
+ return null;
 }
 
 export function publishCivilFarmGateStartup(options={}){
@@ -144,5 +157,25 @@ export function publishShelteredCenterStrikeStartup(options={}){
   const animal=bindings.find(r=>r.nativeAnimalCrop?.actorId===cut.actorId&&
    matchesSavedStrikeOrigin(r,clock,cut.at,cut.strike,cut.targetId,'center'));
   return animal?{animal}:null;
+ });
+}
+
+export function publishEncounterMotionStartup(options={}){
+ return publishSavedStartup(options,'Encounter recovery',(bindings,clock,cut)=>{
+  if(cut.purpose){
+   const animal=bindings.find(binding=>{
+    const r=binding.nativeAnimalCrop;
+    return r?.kind===26&&r.actorId===cut.actorId&&r.purpose===cut.purpose&&r.worldBoundary.effectiveTime===cut.at&&
+     Object.keys(cut.pose).every(key=>r[key]===cut.pose[key])&&isSavedOrigin(binding,r,clock,cut.at);
+   });
+   return animal?{animal}:null;
+  }
+  const home=bindings.find(binding=>{
+   const r=binding.nativeHome,q=r?.sourceRequest;
+   return r?.actorId===cut.actorId&&q?.recoveryHit===cut.recoveryHit&&q.recoveryExit===cut.exitRemaining&&
+    r.worldBoundary.effectiveTime===cut.at&&Object.keys(cut.pose).every(key=>q.pose[key]===cut.pose[key])&&
+    isSavedOrigin(binding,r,clock,cut.at);
+  });
+  return home?{home}:null;
  });
 }

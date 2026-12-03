@@ -1,0 +1,137 @@
+{
+  "base": "f40747260bac6680d5b60177fd6aa4325fc405a9",
+  "backend": "WebGPU NVIDIA",
+  "launch": "Continue via IndexedDB with the ordinary runtime and standalone Wild Engine. The read-only browser observations did not drive or pause the clock.",
+  "fixtures": "Saved cuts from the deterministic contact fixture using Game and Wild Engine. Desierto, one worker and a daytime warthog at an ungated center.",
+  "controls": {
+    "first": {
+      "saveSha256": "3eb3bbb9db9fb0c6c646a97babdfdeb2e4324857ce13aae1240fb9bada9c5fd5",
+      "version": 3,
+      "firstSubmit": {
+        "sequence": 20,
+        "elapsed": 12.139999999999954,
+        "age": 0,
+        "body": 2,
+        "actor": 1000000,
+        "ticket": 1,
+        "purpose": "center",
+        "pose": {
+          "x": -17.336109984199307,
+          "z": 2,
+          "yaw": 1.5707963267948966,
+          "phase": 1.1799999999999748
+        }
+      },
+      "retreatSource": {
+        "sequence": 57,
+        "minSequence": 57,
+        "elapsed": 12.609999999999944,
+        "from": 12.609999999999944,
+        "at": 12.629999999999944
+      },
+      "preparationStages": [
+        {
+          "stage": "animal roster",
+          "now": 21357.615000009537
+        },
+        {
+          "stage": "pipelines",
+          "now": 24083.97500000894
+        },
+        {
+          "stage": "capture",
+          "now": 24094.985000014305
+        },
+        {
+          "stage": "captured",
+          "now": 24180.035000011325
+        }
+      ],
+      "events": [
+        {
+          "type": "WorkerIncapacitated",
+          "id": "event-29211",
+          "simulationTime": 12.629999999999944
+        },
+        {
+          "type": "AnimalRetreating",
+          "id": "event-29212",
+          "simulationTime": 12.629999999999944
+        },
+        {
+          "type": "RaidEnded",
+          "id": "event-29213",
+          "simulationTime": 14.359999999999907
+        }
+      ],
+      "refuge": {
+        "worker": "worker-900011",
+        "status": "home",
+        "hits": 2,
+        "sequence": 148,
+        "elapsed": 41.890000000000946
+      },
+      "drained": true
+    },
+    "home": {
+      "saveSha256": "80b105d4c6e107019cd5d72385ecc7b5505b954c799308786b81ad7848a2850b",
+      "version": 2,
+      "firstSubmit": {
+        "sequence": 22,
+        "elapsed": 18.89999999999981,
+        "age": 0,
+        "body": 1,
+        "actor": 900011,
+        "ticket": 1,
+        "pose": {
+          "x": -14.909886321856183,
+          "z": 2.5552937380560743,
+          "yaw": -0.1999292745128975,
+          "radius": 0.28,
+          "runPhase": 24.476999999999975,
+          "walkPhase": 8.414999999999973,
+          "carryPhase": 9.5,
+          "runRemaining": 40
+        },
+        "exitRemaining": 0.22000000000000042,
+        "recoveryHit": 29210
+      },
+      "events": [],
+      "refuge": {
+        "worker": "worker-900011",
+        "status": "home",
+        "hits": 2,
+        "sequence": 162,
+        "elapsed": 34.4500000000002
+      },
+      "drained": true,
+      "sourcePublication": {
+        "elapsed": 18.89999999999981,
+        "worker": "worker-900011",
+        "admission": "pending-home-resources",
+        "exitRemaining": 0.22000000000000042
+      }
+    }
+  },
+  "historicalFailures": {
+    "beforeFallPublication": {
+      "lastLogical": 12.589999999999945,
+      "lastSubmitted": 12.609999999999944,
+      "error": "Native resource preparation timed out"
+    },
+    "afterFallPublication": {
+      "source": {
+        "sequence": 58,
+        "minSequence": 58,
+        "elapsed": 12.609999999999944,
+        "from": 12.609999999999944,
+        "at": 12.629999999999944
+      },
+      "error": "Native resource preparation timed out later in Retreat preparation. The later successful repeat did not reproduce this timeout."
+    },
+    "beforeHomeDeclaration": {
+      "error": "Error: Native motion has no matching source worker"
+    }
+  },
+  "scope": "Cold Continue from the first impact and from wounded Home18. No new physical run from RaidSpawned, device loss, contact at a moving gate, or cadence qualification."
+}

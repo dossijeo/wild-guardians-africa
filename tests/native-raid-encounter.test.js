@@ -8,15 +8,17 @@ import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpo
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeWorkerGraphicsFixture} from './helpers/native-task-consequence-graphics.js';
+import {classifyWorkerEncounter,prepareWorkerEncounter} from '../src/simulation/encounters.js';
 
 const chunkKeys=Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
 const eventLoop=()=>new Promise(resolve=>setImmediate(resolve));
-async function setup(qualifyRaidEncounter,{captureHistoricalEvents=false,onReady=()=>{}}={}){
+async function setup(qualifyRaidEncounter,{ordinary=false,captureHistoricalEvents=false,onPrepare,onReady=()=>{}}={}){
  const fixture=nativeFarmArrivalRouteFixture({peer:false}),state=structuredClone(fixture.state);
  fixture.close();
  state.rng=3;
  state.dayPlan={done:false,at:state.time+.8,group:['warthog']};
- const world=await nativeProductionAuthority(state,{chunkKeys,qualifyFarmFlee:true,qualifyAnimalCrop:true,qualifyRaidEncounter,captureHistoricalEvents,recoverEncounterLoss:captureHistoricalEvents,onReady});
+ const profile=ordinary?{nativeWorkerLifecycle:true,emptyBeastPhysics:true}:{qualifyFarmFlee:true,qualifyAnimalCrop:true,qualifyRaidEncounter};
+ const world=await nativeProductionAuthority(state,{chunkKeys,...profile,captureHistoricalEvents,recoverEncounterLoss:captureHistoricalEvents,onPrepare,onReady});
  await untilProduction(world,()=>world.records.some(record=>record.kind==='farm-arrival'&&record.committed));
  world.command({kind:'setNavigationView',view:{bounds:[-48,-48,48,48],eye:{x:-16,z:1.4},target:{x:-10,z:0}}});
  return world;
@@ -24,18 +26,29 @@ async function setup(qualifyRaidEncounter,{captureHistoricalEvents=false,onReady
 async function advance(world,count=1){
  return await world.command({kind:'advance',steps:count,seconds:.02,nightFastForward:false});
 }
-async function reachSecondHit(world,draw=world){
- let snapshot=world.snapshot();
- while(snapshot.elapsed<12.60-1e-9){
-  snapshot=JSON.parse((await advance(world)).snapshot);
+function hasPendingContact(snapshot){
+ const raid=snapshot.raid,animal=raid?.animals[0],worker=snapshot.workers[0];
+ if(!animal||worker.hits!==1||!worker.fallRemaining)return false;
+ const pair=animal.id+':'+worker.id;
+ const contact=classifyWorkerEncounter(animal,worker,raid.encounterPositions??{},
+  raid.encounterContacts?.includes(pair),raid.encounterHits?.includes(pair));
+ return contact?.eligible&&!!prepareWorkerEncounter(snapshot,null,animal,worker,contact.collision).hit;
+}
+async function reachSecondHit(world,draw=world,{offset=null,presentFall=true}={}){
+ let snapshot=world.snapshot(),first;
+ while(!first||(offset===null?!hasPendingContact(snapshot):snapshot.elapsed<first.simulationTime+offset-1e-9)){
+  assert(snapshot.elapsed<13,'the native approach must produce the first contact');
+  const result=await advance(world);
+  snapshot=JSON.parse(result.snapshot);
   await world.present();
+  if(!first){
+   first=snapshot.events.find(event=>event.type==='WorkerHit');
+   // The clock of the former Home is revoked by the first impact.
+   const animal=first&&world.records.findLast(record=>record.kind==='animal-crop-route'&&record.committed);
+   if(animal&&presentFall&&draw.host.inspect().nativeRouteFrame?.bindings.some(binding=>binding.nativeHome))
+    await presentEncounterFrame(world,snapshot,animal.cropGroup,draw);
+  }
  }
- const animal=world.records.findLast(record=>record.kind==='animal-crop-route'&&record.committed);
- const current=draw.host.inspect().nativeRouteFrame;
- // Publish the first impact before asking Draw to prepare the second one.
- // The worker's old Home clock no longer belongs to the ordinary packet.
- if(animal&&current?.bindings.some(binding=>binding.nativeHome)&&snapshot.workers[0].nativeRouteAdmission!=='native-home')
-  await presentEncounterFrame(world,snapshot,animal.cropGroup,draw);
  return snapshot;
 }
 async function until(read){
@@ -112,8 +125,8 @@ async function finishWoundedHomeArrival(world,route,worker,snapshot){
  assert.deepEqual([...world.errors,...world.faults],[]);
 }
 
-test('terminal Draw recovery retains wounded Home and its GetUp exit age',async()=>{
- const world=await setup(true),ports=new MessageChannel();
+test('ordinary terminal Draw recovery retains wounded Home and its GetUp exit age',async()=>{
+ const world=await setup(false,{ordinary:true}),ports=new MessageChannel();
  let draw,rig;
  try{
   let snapshot=await reachSecondHit(world);
@@ -186,8 +199,8 @@ test('terminal Draw recovery retains wounded Home and its GetUp exit age',async(
  }finally{rig?.close();await world.close();ports.port1.close();ports.port2.close();}
 });
 
-test('the qualified Desert encounter waits for its submitted Retreat before the next substep',async()=>{
- const world=await setup(true);
+test('the ordinary Desert encounter waits for its submitted Retreat before the next substep',async()=>{
+ const world=await setup(false,{ordinary:true});
  try{
   let snapshot=await reachSecondHit(world);
   const worker=snapshot.workers[0],first=snapshot.events.find(event=>event.type==='WorkerHit');
@@ -248,8 +261,62 @@ test('the qualified Desert encounter waits for its submitted Retreat before the 
  }finally{await world.close();}
 });
 
+for(const forgeAssignment of [false,true])test(`a batched ordinary encounter ${forgeAssignment?'rejects a foreign Home assignment':'publishes Fall before preparing Retreat'}`,async()=>{
+ let visible,request;
+ const world=await setup(false,{ordinary:true,onPrepare(_record,options){
+  if(!options.encounterRetreat)return;
+  request=options.encounterRetreat;
+  assert.equal(visible,request.workerFall.fromTime,'Surface needs the exact published source of the Fall');
+ }});
+ try{
+  const before=await reachSecondHit(world,world,{offset:.36,presentFall:false});
+  assert(world.host.inspect().nativeRouteFrame?.bindings.some(row=>row.nativeHome),'the previous submitted frame must still carry Home18');
+  visible=before.elapsed;
+  const command={kind:'advance',steps:2,seconds:.12,nightFastForward:false};
+  const prefix=await world.command(command);
+  assert.equal(request,undefined);
+  assert.equal(prefix.stepsExecuted,0);
+  assert(prefix.elapsed>before.elapsed);
+  assert.equal(prefix.centerMotionPublication.kind,26);
+  const remaining=prefix.centerMotionPublication.remainingSeconds;
+  assert(remaining>0&&remaining<command.seconds);
+  assert(Math.abs(prefix.elapsed-before.elapsed+remaining-command.seconds)<1e-9);
+  assert.equal(JSON.parse(prefix.snapshot).workers[0].hits,1);
+  assert.equal(prefix.events.some(event=>event.type==='WorkerIncapacitated'),false);
+  visible=prefix.elapsed;
+  if(forgeAssignment){
+   const send=world.controlPort.postMessage;
+   world.controlPort.postMessage=message=>{
+    const draft=message.preparedEncounterRetreatDraft;
+    send(draft?{...message,preparedEncounterRetreatDraft:{...draft,workerAssignment:draft.workerAssignment+1}}:message);
+   };
+  }
+
+  let settled=false;
+  const remainder=Promise.resolve(world.command({...command,steps:1,seconds:remaining})).finally(()=>{settled=true;});
+  remainder.catch(()=>{});
+  for(let turn=0;turn<1000&&!settled;turn++)await world.present();
+  assert(settled&&request);
+  if(forgeAssignment){
+   await assert.rejects(remainder,/consumer-retired/);
+   assert(world.host.inspect().errors.some(error=>error.includes('unsafe native mutation quiescence')));
+   assert.equal(world.host.inspect().nativeCausalClock.committedThrough,prefix.elapsed);
+   assert.equal(world.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeAnimalCrop?.purpose==='retreat'),false);
+   return;
+  }
+  const resumed=await remainder;
+  const last=await world.command({...command,steps:1});
+  assert.equal(resumed.stepsExecuted,1);
+  assert(Math.abs(last.elapsed-(before.elapsed+2*command.seconds))<1e-9);
+  const events=[...prefix.events,...resumed.events,...last.events];
+  assert.equal(events.filter(event=>event.type==='WorkerIncapacitated').length,1);
+  assert.equal(events.filter(event=>event.type==='AnimalRetreating').length,1);
+  assert.deepEqual([...world.errors,...world.faults],[]);
+ }finally{await world.close();}
+});
+
 test('a checkpoint between impacts acquires the saved approach and consumes one second hit',async()=>{
- const source=await setup(true);
+ const source=await setup(false,{ordinary:true});
  let loaded,releaseReady;
  try{
   let before=source.snapshot();
@@ -275,8 +342,10 @@ test('a checkpoint between impacts acquires the saved approach and consumes one 
   assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(bad)),/first impact/);
   const options=savedNativeAuthorityOptions(JSON.stringify(state));
   const ready=new Promise(resolve=>{releaseReady=resolve;});
-  loaded=await nativeProductionAuthority(state,{...options,attach:false,qualifyFarmFlee:true,qualifyAnimalCrop:true,
-   qualifyRaidEncounter:true,onReady(record){if(record.resources.reference?.purpose==='center')return ready;}});
+  assert.equal(options.nativeWorkerLifecycle,true);
+  loaded=await nativeProductionAuthority(state,{...options,attach:false,emptyBeastPhysics:true,
+   onReady(record){if(record.resources.reference?.purpose==='center')return ready;}});
+  loaded.command({kind:'pause',reason:'loading-reveal'});
   await loaded.attach();
   const approach=await until(()=>loaded.records.find(record=>record.kind==='animal-crop-route'));
   assert.equal(approach.resources.reference.phase,before.raid.animals[0].motionPhase);
@@ -285,7 +354,9 @@ test('a checkpoint between impacts acquires the saved approach and consumes one 
   assert.notEqual(approach.resources.worldBoundary.authorityEpoch,
    source.records.find(record=>record.kind==='animal-crop-route').resources.worldBoundary.authorityEpoch);
   const frozen=loaded.snapshot();
+  assert.equal(frozen.elapsed,before.elapsed);
   assert.deepEqual(frozen.workers[0],before.workers[0]);
+  loaded.command({kind:'resume',reason:'loading-reveal'});
   let settled=false;
   const queued=advance(loaded);
   queued.then(()=>{settled=true;},()=>{settled=true;});
@@ -302,8 +373,15 @@ test('a checkpoint between impacts acquires the saved approach and consumes one 
   assert.equal(restored.elapsed,original.elapsed);
   assert.equal(restored.rng,original.rng);
   assert.deepEqual(restored.workers,original.workers);
-  for(const field of ['x','z','heading','motionPhase','hitsRemaining','targetId','reservation'])
-   assert.equal(restored.raid.animals[0][field],original.raid.animals[0][field],field);
+  const live=original.raid.animals[0],reloaded=restored.raid.animals[0];
+  for(const field of ['x','z']){
+   // The suffix can reinterpolate the same segment from the saved endpoint.
+   const epsilon=Number.EPSILON*Math.max(1,Math.abs(live[field]));
+   assert(Math.abs(reloaded[field]-live[field])<=epsilon,field);
+   assert.equal(Math.fround(reloaded[field]),Math.fround(live[field]),field);
+  }
+  for(const field of ['heading','motionPhase','hitsRemaining','targetId','reservation'])
+   assert.equal(reloaded[field],live[field],field);
   const at=restored.elapsed+.02,advancing=advance(loaded,2);
   await until(()=>loaded.host.inspect().nativeCausalClock.committedThrough===at&&loaded.host.inspect().pendingSequence!==null);
   await loaded.present();
@@ -326,7 +404,7 @@ test('a checkpoint between impacts acquires the saved approach and consumes one 
 });
 
 test('a checkpoint during wounded Home resumes the remaining route and exit phase',async()=>{
- const world=await setup(true);
+ const world=await setup(false,{ordinary:true});
  let restored,blocked;
  try{
   let snapshot=await reachSecondHit(world);
@@ -355,11 +433,12 @@ test('a checkpoint during wounded Home resumes the remaining route and exit phas
    forged.workerNativeAuthorityCheckpoint.encounter.home.path.unshift({x:512,z:512});
    const forgedOptions=savedNativeAuthorityOptions(JSON.stringify(forged));
    blocked=await nativeProductionAuthority(forged,{...forgedOptions,attach:false,
-    qualifyFarmFlee:true,qualifyAnimalCrop:true,qualifyRaidEncounter:true});
+    emptyBeastPhysics:true});
    await assert.rejects(blocked.attach(),/native corridor proof/);
    const options=savedNativeAuthorityOptions(JSON.stringify(checkpoint.state));
    restored=await nativeProductionAuthority(checkpoint.state,{...options,
-    attach:false,qualifyFarmFlee:true,qualifyAnimalCrop:true,qualifyRaidEncounter:true});
+    attach:false,emptyBeastPhysics:true});
+   restored.command({kind:'pause',reason:'loading-reveal'});
    assert.equal(restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).saveAvailable,false);
    await restored.attach();
    await untilProduction(restored,()=>restored.records.some(row=>row.kind==='home-route'&&row.committed));
@@ -372,6 +451,7 @@ test('a checkpoint during wounded Home resumes the remaining route and exit phas
    await restored.present();
    const drawn=restored.host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeHome?.sourceRequest?.recoveryHit===stored.hit);
    assert.equal(drawn.relativeTime,0);
+   restored.command({kind:'resume',reason:'loading-reveal'});
    assert.equal(drawn.nativeHome.sourceRequest.recoveryExit,actual.recoveryExitRemaining);
    const nextOriginal=JSON.parse((await advance(world)).snapshot).workers[0];
    const nextRestored=JSON.parse((await advance(restored)).snapshot).workers[0];
@@ -883,7 +963,7 @@ for(const closeFirst of [true,false])test(`wounded Home19 READY is recovered wit
   for(const pair of [ports,absencePorts]){pair.port1.close();pair.port2.close();}}
 });
 
-test('the ordinary Desert qualifications still withhold contact corridors without encounter qualification',async()=>{
+test('the DEV flight options alone do not enable Desert contacts',async()=>{
  const world=await setup(false);
  try{
   let snapshot=world.snapshot();
@@ -899,8 +979,8 @@ test('the ordinary Desert qualifications still withhold contact corridors withou
  }finally{await world.close();}
 });
 
-for(const getUp of [false,true])test(`a disk checkpoint restores the qualified encounter during ${getUp?'GetUp after Retreat':'Fall and Retreat'}`,async()=>{
- const source=await setup(true);
+for(const getUp of [false,true])test(`a disk checkpoint restores the ordinary encounter during ${getUp?'GetUp after Retreat':'Fall and Retreat'}`,async()=>{
+ const source=await setup(false,{ordinary:true});
  let loaded;
  try{
   const before=await reachSecondHit(source);
@@ -932,10 +1012,10 @@ for(const getUp of [false,true])test(`a disk checkpoint restores the qualified e
   const forged=structuredClone(saved.state);forged.workerNativeAuthorityCheckpoint.encounter.hit++;
   assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(forged)),/differs from the completed hit/);
   const options=savedNativeAuthorityOptions(encoded);
-  loaded=await nativeProductionAuthority(saved.state,{...options,attach:false,
-   qualifyRaidEncounter:true,qualifyAnimalCrop:true,qualifyFarmFlee:true});
+  loaded=await nativeProductionAuthority(saved.state,{...options,attach:false,emptyBeastPhysics:true});
   assert.throws(()=>loaded.authority.execute({kind:'advance',sequence:1,seconds:.02,nightFastForward:false}),
    /requires native control/);
+  loaded.command({kind:'pause',reason:'loading-reveal'});
   await loaded.attach();
   if(!getUp)await untilProduction(loaded,()=>loaded.records.some(record=>record.kind==='animal-crop-route'&&record.committed));
   const restored=loaded.snapshot();
@@ -951,6 +1031,8 @@ for(const getUp of [false,true])test(`a disk checkpoint restores the qualified e
     [state.raid.animals[0].x,state.raid.animals[0].z,state.raid.animals[0].motionPhase]);
   }
   assert.deepEqual(restored.workers[0],state.workers[0]);
+  assert.equal(restored.elapsed,at);
+  loaded.command({kind:'resume',reason:'loading-reveal'});
   const facts=[];
   let current=restored;
   while(current.elapsed<19&&!current.workers[0].recoveryExitRemaining){

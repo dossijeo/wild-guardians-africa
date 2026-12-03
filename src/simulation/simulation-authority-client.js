@@ -23,6 +23,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
   let farReplica=null,liveness=null,terminalAfterResult=null;
   let nativeIntentAttachment=null,nativeResourceAttachment=null,nativeProductionControl=null,lastNativeProductionRequestId=0;
   let nativeStructureControl=null,nativeStructureHold=null,nativeStructureSerial=0;
+  const supportsWoundedRecovery=()=>qualifyRaidEncounter||nativeWorkerLifecycle&&JSON.parse(snapshot).biome==='desierto';
   function postToAuthority(message,transfer){
    if(terminalAfterResult&&message.kind!=='dispose')throw terminalAfterResult.error;
    if(dispatchFence&&!['authorityProbe','farVisualQuery','inspectTerrainRecoveryHandoff','dispose'].includes(message.kind)){
@@ -140,7 +141,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             const endpoint=execution?.arrived===true&&(profile.kind===18&&(grouped?
               centerRuinHomeEndpoint(q.ruin,cut,binding,execution.executedThrough,q.pendingRuin)&&
                 matchesNativeWorkerEndpointPose(execution,resources.presentation):
-              nightHome||qualifyRaidEncounter&&woundedHomeEndpoint(binding,execution.executedThrough))||
+              nightHome||woundedHomeEndpoint(binding,execution.executedThrough)&&supportsWoundedRecovery())||
               profile.kind===23&&nativeFarmRecoveryAtEndpoint(execution,execution.executedThrough,ref)&&
                 matchesNativeWorkerEndpointPose(execution,resources.presentation)||profile.kind===26&&(grouped?
               q.cropWave!==undefined&&recoveredCropWaveEndpoint(binding,execution.executedThrough)||
@@ -191,7 +192,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             if(refuge&&members.length===0){
               if(refugeGates||matchesNativeOrdinaryRefuge(cut,refuge)){
                 if(!nativeWorkerLifecycle)throw Error('Ordinary Home recovery is unavailable');
-              }else if(!qualifyRaidEncounter)throw Error('Wounded refuge recovery is unavailable');
+              }else if(!supportsWoundedRecovery())throw Error('Wounded refuge recovery is unavailable');
             }
             evidence={...(refuge?{refuge}:{}),...(refugeGates?{refugeGates}:{}),...(ruin?{ruin}:{}),...(pendingRuin?{pendingRuin}:{}),...(ruinMotors?{ruinMotors}:{}),...(gateMotion?{gateMotion}:{}),...(pendingGateMotion?{pendingGateMotion}:{}),...(encounter?{encounter}:{}),...(idleCyclePhases?{idleCyclePhases}:{}),...(pendingFlight?{pendingFlight}:{}),...(pendingWorkers?{pendingWorkers}:{}),...(cropWave?{cropWave}:{}),...(repairedWall?{repairedWall}:{})};
             if(retainedGateRemoval)evidence.retainedGateRemoval=retainedGateRemoval;

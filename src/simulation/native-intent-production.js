@@ -25,8 +25,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
   for(const actorId of rejectedRuins.keys())if(!state.workers.some(w=>w.id===actorId&&w.nativeRouteAdmission==='native-action'))rejectedRuins.delete(actorId);
   // Rotate the existing roster after the last attempt. A blocked native source
   // must not starve another ready agent; no duplicate request queue is retained.
-  const loadingCanyon=state.biome==='gran-canon'&&state.pauses.includes('loading-reveal');
-  if(state.raid?.animals.length&&(!state.pauses.length||loadingCanyon)){
+  if(state.raid?.animals.length&&(!state.pauses.length||state.pauses.includes('loading-reveal'))){
    const {animals}=state.raid;
    const start=onlyActor===null?(animals.findIndex(animal=>animal.id===last?.actorId)+1)%animals.length:0;
    for(let i=0;i<animals.length;i++){
@@ -34,7 +33,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     if(onlyActor!==null&&onlyActor!==actorId)continue;
     if(!canPrepareAnimal(actorId))continue;
     if(onlyActor===null&&blockedCropActors.has(actorId))continue;
-    if(state.pauses.length&&!planner.nativeLoadingCropStrike?.(state,animal))continue;
+    if(state.pauses.length&&!planner.nativeLoadingAnimalMotion?.(state,animal))continue;
     const r=planner.nativeAnimalCropState?.(actorId);
     const flight=planner.nativeRaidFlightMember?.(state,animal);
     const sharedFlight=r&&flight&&(r.purpose==='center'||nativeMovingHomeCropRaid(state,animal,flight));

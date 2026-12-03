@@ -2503,6 +2503,14 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
            const cropExpiry=message.preparedShieldCropExpiry&&copyNativeShieldCropExpiry(message.preparedShieldCropExpiry);
            const expirySource=cropExpiry&&routeControl?.shieldCropExpirySource(cropExpiry);
            const cropTemplate=message.preparedAnimalCropRouteTemplate??message.preparedAnimalCropStrikeTemplate;
+           const encounterDraft=pending?.metadata?.encounterRetreatDraft;
+           function replacesEncounterHome(binding){
+             return !!encounterDraft&&!!binding.nativeHome&&pending.preparedUploadsComplete&&
+               sameNativeWorldBoundary(pending.preparedWorldBoundary,message.preparedWorldBoundary)&&
+               JSON.stringify(encounterDraft)===JSON.stringify(message.preparedEncounterRetreatDraft)&&
+               binding.motionRecord?.canQuiesceForEncounterRetreat?.(encounterDraft)&&
+               !quiescenceBindings().some(next=>next.nativeHome?.actorId===binding.nativeHome.actorId);
+           }
            function replacesRetiredCropPeer(binding){
              if(!pending?.preparedUploadsComplete||
                 !sameNativeWorldBoundary(pending.preparedWorldBoundary,message.preparedWorldBoundary))return false;
@@ -2531,6 +2539,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                 !binding.motionRecord?.canQuiesceForHomeFlight?.(message.preparedHomeRouteTemplate)&&
                 !binding.motionRecord?.canQuiesceFor?.(message.preparedAnimalCropRouteTemplate)&&
                 !binding.motionRecord?.canQuiesceForRefugeReturn?.(message.preparedFarmArrivalTemplate)&&
+                !replacesEncounterHome(binding)&&
                 !replacesRetiredCropPeer(binding)))
              throw Error('Invalid or unsafe native mutation quiescence boundary');
            const preparedWorldBoundary=copyNativeWorldBoundary(message.preparedWorldBoundary??null);
@@ -2595,7 +2604,6 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
            if(message.preparedTaskSettlementTemplate)try{const ref=copyNativeTaskSettlementReference(message.preparedTaskSettlementTemplate);if(!sameNativeTaskSettlementReference(ref,pending?.metadata?.nativeTaskSettlementTemplate))throw Error('Native quiescence lacks its settlement template');const bindings=quiescenceBindings();if(!bindings.some(b=>b.semantic==='relative'&&b.nativeSettlement&&sameNativeTaskSettlementReference(b.nativeSettlement,ref)))throw Error('Native settlement has no prepared clock binding');}catch(error){intentControl.port.postMessage({...message,type:'intent-mutation-quiesced',accepted:false});throw error;}
            if(message.preparedHomeArrivalTemplate)try{const ref=copyNativeHomeArrivalReference(message.preparedHomeArrivalTemplate);if(!sameNativeHomeArrivalReference(ref,pending?.metadata?.nativeHomeArrivalTemplate)||!pending?.preparedHomeArrivalLease?.isPrepared())throw Error('Native quiescence lacks its current Home absence template');}catch(error){intentControl.port.postMessage({...message,type:'intent-mutation-quiesced',accepted:false});throw error;}
            if(message.preparedIdleStrollTemplate)try{const ref=copyNativeIdleStrollReference(message.preparedIdleStrollTemplate);if(!sameNativeIdleStrollReference(ref,pending?.metadata?.nativeIdleStrollTemplate))throw Error('Native quiescence lacks its Idle stroll template');const bindings=quiescenceBindings();if(!bindings.some(b=>b.semantic==='relative'&&b.nativeStroll&&sameNativeIdleStrollReference(b.nativeStroll,ref)))throw Error('Native Idle stroll has no prepared relative clock');}catch(error){intentControl.port.postMessage({...message,type:'intent-mutation-quiesced',accepted:false});throw error;}
-           const encounterDraft=pending?.metadata?.encounterRetreatDraft;
            if(encounterDraft||message.preparedEncounterRetreatDraft)try{
              if(!encounterDraft||JSON.stringify(encounterDraft)!==JSON.stringify(message.preparedEncounterRetreatDraft))
                throw Error('Encounter hold lost its retained source');

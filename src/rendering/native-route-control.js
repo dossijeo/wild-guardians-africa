@@ -1880,6 +1880,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           return !!prior&&record.revokedSequence===request?.requestSequence&&
             nativeHomeRouteAttestationCovers(prior,reference)&&homeRequestCurrent(request,actor);
         },
+        canQuiesceForEncounterRetreat(source){
+          return !!source&&!!admitted&&actor.revoked===admitted&&reference.actorId===source.worker&&
+            reference.bodyId===source.workerBody&&admitted.assignmentSequence===source.workerAssignment&&
+            heldEncounterCropDraft(source,source.reference,actors.get(source.reference.actorId));
+        },
         get routeRecord(){return current()?actor.current:null;},get executionEpoch(){return current()?actor.current.startTime:null;},get executionEnd(){return current()?actor.homeProof.reference.endTime:null;}});
     },
     retainRoutesAcrossGateRemoval(gateId,removal,bindings,{committing=false}={}){

@@ -178,6 +178,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   let liveCenterClockArmed=false;
   const ordinaryRaidFlight=nativeWorkerLifecycle&&(game.biome==='sabana'||game.biome==='desierto');
   const mixedFlight=ordinaryRaidFlight||qualifyFarmFlee&&qualifyAnimalCrop;
+  const nativeEncounter=ordinaryRaidFlight&&game.biome==='desierto'||qualifyFarmFlee&&qualifyAnimalCrop&&qualifyRaidEncounter;
   const nativeMarkers=new Set(['native-idle','pending-idle-resources','native-idle-stroll','pending-stroll-resources','native-home','pending-home-resources','native-task','pending-resources','native-action','pending-action-resources','pending-farm-arrival-resources','native-farm-arrival','native-farm-arrival-held','native-delivery','pending-delivery-resources']);
   const nativeRestoration=game.workers.some(worker=>nativeMarkers.has(worker.nativeRouteAdmission));
   const nativeGateOwners=game.structures.filter(isActiveGateMechanism);
@@ -185,6 +186,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   if(savedWorkerLifecycle!==undefined&&(savedWorkerLifecycle!==1||![3,4].includes(savedCheckpoint.version)||
     !nativeWorkerLifecycle||nativeBootstrap?.version!==savedCheckpoint.version||restoringPhysics))
    throw Error('Invalid native worker lifecycle restoration');
+  const encounterAtLoad=!!savedEncounter&&nativeEncounter;
   const savedRefuge=savedCheckpoint?.refugeReturn;
   const savedFlightMarker=savedCheckpoint?.raidFlight;
   if(savedFlightMarker!==undefined&&(savedWorkerLifecycle!==1||savedRefuge!==undefined||savedEncounter))
@@ -200,19 +202,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   if(savedFlight?.marker.version===4)restoredHomesAtSavedCut.set(savedFlight.worker,'fleeing');
   let restoringFarmFlight=!!savedFlight?.marker.farmStop;
   let restoringCivilFarmGate=!!civilGateCut;
-  const savedCrop=savedWorkerLifecycle===1?shelteredCropCheckpointAnimal(game,savedRefuge!==undefined):null;
-  const savedRetreat=savedWorkerLifecycle===1?(savedFlight?.marker.retreat?savedFlight.animal:null)??shelteredCenterRetreat(game)??(savedCrop?.status==='retreating'?savedCrop:null):null;
-  if(savedRetreat&&(!savedRetreat.path?.length||savedEncounter))throw Error('Saved native Retreat has no restorable corridor');
-  const savedApproach=savedWorkerLifecycle===1&&!savedRetreat?(!savedFlight?.marker.strike?savedFlight?.animal:null)??shelteredCenterApproach(game)??(['entering','walking'].includes(savedCrop?.status)?savedCrop:null):null;
+  // An encounter checkpoint names the worker and any animal explicitly. It
+  // must be restored by that owner instead of a generic sheltered route.
+  const savedCivilLifecycle=savedWorkerLifecycle===1&&!savedEncounter;
+  const savedCrop=savedCivilLifecycle?shelteredCropCheckpointAnimal(game,savedRefuge!==undefined):null;
+  const savedRetreat=savedCivilLifecycle?(savedFlight?.marker.retreat?savedFlight.animal:null)??shelteredCenterRetreat(game)??(savedCrop?.status==='retreating'?savedCrop:null):null;
+  if(savedRetreat&&!savedRetreat.path?.length)throw Error('Saved native Retreat has no restorable corridor');
+  const savedApproach=savedCivilLifecycle&&!savedRetreat?(!savedFlight?.marker.strike?savedFlight?.animal:null)??shelteredCenterApproach(game)??(['entering','walking'].includes(savedCrop?.status)?savedCrop:null):null;
   const savedApproachPath=savedApproach?.path;
-  if(savedApproach&&(!savedApproachPath?.length||savedEncounter))throw Error('Saved native approach has no restorable corridor');
+  if(savedApproach&&!savedApproachPath?.length)throw Error('Saved native approach has no restorable corridor');
   if(savedApproach){
    const endpoint=savedApproachPath.at(-1);
    if(endpoint.x!==Math.fround(savedApproach.approach.x)||endpoint.z!==Math.fround(savedApproach.approach.z))
     throw Error('Saved native approach corridor ends at another site');
   }
-  const savedStrike=savedWorkerLifecycle===1?(savedFlight?.marker.strike?savedFlight.animal:null)??shelteredCenterStrike(game)??(savedCrop?.status==='attacking'?savedCrop:null):null;
-  if(savedStrike&&savedEncounter)throw Error('Saved native strike has another owner');
+  const savedStrike=savedCivilLifecycle?(savedFlight?.marker.strike?savedFlight.animal:null)??shelteredCenterStrike(game)??(savedCrop?.status==='attacking'?savedCrop:null):null;
   const savedRaidRoute=savedRetreat??savedApproach;
   const savedRaidAnimal=savedRaidRoute??savedStrike;
   const coldCropWave=savedCheckpoint?.cropWave;
@@ -249,8 +253,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   const inactiveNativeRoster=nativeWorkerLifecycle&&
     (game.biome==='desierto'||usesInlandRiverTerrain(game.biome)||usesWadingWorkerTerrain(game.biome))&&!restoringPhysics&&
     (game.workers.length===0||savedWorkerLifecycle===1&&game.workers.every(worker=>worker.status==='home'));
-  const nativeRosterSupported=(nativeRestoration||inactiveNativeRoster||savedFlight||savedCropWave)&&(!game.raid||savedRaidAnimal||savedCropWave)&&nativeGateOwners.every(s=>s.kind==='wall'&&s.status==='intact'&&Number.isFinite(s.maxHp)&&s.hp>0&&s.hp<=s.maxHp&&nativeGateModelId(s.material))&&game.workers.every(worker=>nativeMarkers.has(worker.nativeRouteAdmission)||worker.status==='home'||worker===savedFlight?.worker);
- if(nativeWorkerLifecycle&&!nativeRosterSupported)throw Error('Native worker lifecycle cannot bootstrap this roster');
+  const nativeRosterSupported=!savedEncounter&&(nativeRestoration||inactiveNativeRoster||savedFlight||savedCropWave)&&(!game.raid||savedRaidAnimal||savedCropWave)&&nativeGateOwners.every(s=>s.kind==='wall'&&s.status==='intact'&&Number.isFinite(s.maxHp)&&s.hp>0&&s.hp<=s.maxHp&&nativeGateModelId(s.material))&&game.workers.every(worker=>nativeMarkers.has(worker.nativeRouteAdmission)||worker.status==='home'||worker===savedFlight?.worker);
+ if(nativeWorkerLifecycle&&!nativeRosterSupported&&!encounterAtLoad)throw Error('Native worker lifecycle cannot bootstrap this roster');
  try{
   const withMud=data=>mudPresentation&&session.field.c.biome==='mangrove'?{...data,mudInputs:{...captureMudInputs(session.field,data.cx,data.cz,data.terrain.positions),terrainState:session.core.terrainState()}}:data;
   const acceptChunk=raw=>{const data=withMud(raw);loaded.set(`${data.cx},${data.cz}`,data);terrainGeneration++;onTerrainChunk?.(data,game.elapsed);};
@@ -265,7 +269,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   if(nativeRosterSupported)nativeBodies=createSpatialDynamicBodies(session.core.wasm);
   if(restoringFarmFlight)savedFlight.worker.nativeRouteAdmission='pending-farm-flight-restore';
   const planner=createEventDrivenTaskPlanner(session,{qualifyFarmFlee:qualifyFarmFlee||ordinaryRaidFlight||!!savedFlight||!!savedRefuge,carryRaidFlight:mixedFlight,nativeWorkerLifecycle,
-    qualifyRaidEncounter:qualifyRaidEncounter&&qualifyFarmFlee&&qualifyAnimalCrop,repairFlightTicket:source=>{
+    qualifyRaidEncounter:nativeEncounter,repairFlightTicket:source=>{
     const repair=repairFlightProposal;
     return repair?.actorId===source.actorId&&repair.actionSequence===source.sourceSequence&&repair.targetId===source.targetId&&
       repair.boundary?.nativeSession===source.nativeSession?repair.boundary.ticket:0;
@@ -589,7 +593,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function prepareColdNativeEncounter(){
    if(!savedEncounter||nativeBodies)return;
-   if(!nativeBootstrap||!qualifyFarmFlee||!qualifyAnimalCrop||!qualifyRaidEncounter||restoringPhysics||physicsInitializing||
+   if(!nativeBootstrap||!encounterAtLoad||restoringPhysics||physicsInitializing||
       physics?.actorIds.length||nativeGateOwners.length||session.core.wasm.spatial_body_count()!==0)
      throw Error('Native encounter checkpoint requires a fresh compatible authority');
    const {marker,worker,animal}=nativeEncounterCheckpointActors(game,savedEncounter);
@@ -1449,6 +1453,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!nativeProduction||!nativeResourcePreparation||nativeStructurePreparation||shieldAdvance||centerRuinAdvance||encounterDraftAdvance)return null;
     const candidate=planner.prepareEncounterRetreat(game,game.elapsed+span,nav,span);
     if(!candidate)return null;
+    // Surface prepares from the exact published Fall pose. A preceding substep
+    // may have reached that source inside this batch without publishing it.
+    // The existing motion continuation returns the unconsumed input to FIFO.
+    if(game.elapsed>publishedElapsed){
+      const {actorId,worldBoundary}=candidate.source.approach.reference;
+      return Promise.resolve({publication:{version:1,kind:26,actorId,worldBoundary}});
+    }
     const at=game.elapsed,events=game.sequence,owner={receipt:null};
     const consumer=nativeIntentControl,resources=nativeResourcePreparation,minSequence=sequence;
     let prepared,hold,released=false;
@@ -2587,7 +2598,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return (!execution.arrived||kind===23&&nativeFarmRecoveryAtEndpoint(execution,game.elapsed)||kind===18&&(
       nightHomeAt===game.elapsed&&nightHomeLossCurrent(nightHomeLoss)||
       centerRuinHomeEndpoint(ruin,world,execution.binding,game.elapsed,pendingRuin)||
-      qualifyRaidEncounter&&game.workers.length===1&&woundedHomeExecutionAtEndpoint(game,game.workers[0],execution))||kind===26&&
+      nativeEncounter&&game.workers.length===1&&woundedHomeExecutionAtEndpoint(game,game.workers[0],execution))||kind===26&&
       (cropWave||centerRuinApproachEndpoint(ruin,world,execution.binding,game.elapsed,pendingRuin)||
        nativeAnimalApproachEndpoint(world,execution.binding,game.elapsed)||
        nativeRefugeApproachEndpoint(world,execution.binding,game.elapsed,refuge)||
@@ -2989,10 +3000,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       ...(ordinary.repairedWall?{repairedWall:true}:{}),...(ordinary.retainedGateRemoval?{retainedGateRemoval:true}:{}),...(ordinary.retainedFixedGate?{retainedFixedGate:true}:{})};
     if(game.workers.length!==1)return null;
     const worker=game.workers[0],admission=worker.nativeRouteAdmission;
-    const encounter=qualifyRaidEncounter&&civilShieldPhysicsAvailable()&&planner.nativeWorldResourceBoundary()&&
+    const encounter=nativeEncounter&&civilShieldPhysicsAvailable()&&planner.nativeWorldResourceBoundary()&&
       planner.nativeStationaryEncounterRecovery();
     if(encounter)return {version:2,encounter:'stationary',workerId:encounter.workerId,members:[]};
-    if(qualifyRaidEncounter&&civilShieldPhysicsAvailable()&&planner.nativeWoundedRefugeRecovery())
+    if(nativeEncounter&&civilShieldPhysicsAvailable()&&planner.nativeWoundedRefugeRecovery())
       return {version:2,refuge:true,members:[]};
     const kindOfTask=admission==='native-task'?14:admission==='native-action'?15:admission==='native-delivery'?16:null;
     const stoppedTask=exactStoppedTaskRecovery(worker.id);
@@ -3014,7 +3025,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(bindings.length!==1)return null;
     const [{reference,gateIds}]=bindings,request=reference.sourceRequest;
     if(worker.id!=='worker-'+reference.actorId||kind===18&&request?.raidSpawnSequence)return null;
-    if(kind===18&&request?.recoveryHit&&(!qualifyRaidEncounter||gateIds.length||
+    if(kind===18&&request?.recoveryHit&&(!nativeEncounter||gateIds.length||
        !woundedHomeSourceCurrent(game,worker,request,game.elapsed-reference.worldBoundary.effectiveTime)))return null;
     return {kind,actorId:reference.actorId};
   }
@@ -3084,7 +3095,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
     if(route.refuge&&route.members.length===0){
       const refuge=civilShieldPhysicsAvailable()&&(
-        qualifyRaidEncounter&&planner.nativeWoundedRefugeRecovery()||
+        nativeEncounter&&planner.nativeWoundedRefugeRecovery()||
         nativeWorkerLifecycle&&planner.nativeOrdinaryRefugeRecovery());
       return refuge?{executions:[],refuge}:null;
     }
@@ -3709,10 +3720,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       throw Error('Acquired Task is held for visual recovery');
     if(savedEncounter&&!nativeBodies&&command.kind==='advance')
       throw Error('Saved encounter requires native control before advancing');
-    if(command.kind==='advance'&&!game.pauses.length&&planner.encounterApproachPending())
-      return nativeProduction.wake().then(()=>{
-        if(closed||planner.encounterApproachPending())
-          throw Error('Saved encounter requires an acquired approach before advancing');
+    const pendingEncounterActor=command.kind==='advance'&&!game.pauses.length&&planner.pendingRestoredEncounterActor();
+    if(pendingEncounterActor)
+      return nativeProduction.wake(pendingEncounterActor).then(()=>{
+        if(closed||planner.pendingRestoredEncounterActor())
+          throw Error('Saved encounter requires its acquired motion before advancing');
         return authority.execute(command);
       });
     if(command.kind==='advance'&&!game.pauses.length&&savedRaidRoute&&nativeCenterCollapseSite(game,savedRaidRoute)?.status==='collapsing'&&
@@ -3778,7 +3790,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         game.raid&&game.raid.animals===activeCropWave))
        options.prepareCenterRuin=prepareCenterRuin;
      if(nativeBodies&&(mixedFlight||savedFlight||movingCanyon)&&game.raid)options.settleHomeBeforeCenterSuccessor=settleHomeBeforeCenterSuccessor;
-     if(qualifyRaidEncounter&&qualifyFarmFlee&&qualifyAnimalCrop&&nativeBodies)options.prepareEncounterDraft=prepareEncounterDraft;
+     if(nativeEncounter&&nativeBodies)options.prepareEncounterDraft=prepareEncounterDraft;
      const completeStep=i=>{
        peerCapture?.checkpoint();worldCapture?.checkpoint();if(trackMicroIncome)trackIncome(game,[]);
        nav.serviceRaidConnectivityDemand?.();stepsExecuted=i+1;

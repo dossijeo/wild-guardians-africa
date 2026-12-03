@@ -2155,6 +2155,7 @@ export function advanceReal(s,seconds,nav,options={}) {
 
     const encounterDraft=options.prepareEncounterDraft?.(real*speed);
     if(encounterDraft)return encounterDraft.then(async preparation=>{
+      if(preparation.publication)return {centerMotionPublication:preparation.publication,remainingSeconds:remainingBeforeSubstep};
       let retired;
       try{
         tick(s,real*speed,nav,{clockRate:speed});

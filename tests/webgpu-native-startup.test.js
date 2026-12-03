@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MessageChannel} from 'node:worker_threads';
-import {attachWebGpuNativeResources,publishCivilFarmGateStartup,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
+import {attachWebGpuNativeResources,publishCivilFarmGateStartup,publishEncounterMotionStartup,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
 import {createNativeResourcePreparationConnection} from '../src/simulation/native-resource-preparation-connection.js';
 import {attachNativeResourcePreparationEndpoint} from '../src/rendering/native-resource-preparation-receiver.js';
 
@@ -122,6 +122,23 @@ test('a saved center strike cannot clear startup after the authority clock has a
  const {options,cut}=settledFlight();
  options.runtime.submit=async()=>({elapsed:cut.at+.05});
  await assert.rejects(publishShelteredCenterStrikeStartup(options),/saved clock/);
+});
+
+for(const purpose of ['center','retreat',null])test(`an encounter restores its exact ${purpose??'wounded Home'} origin before startup completes`,async()=>{
+ const {options,frame,commands,consumer}=settledFlight();
+ const pose=purpose?{x:-3,z:2,yaw:1,phase:3}:{x:4,z:5,yaw:1,runPhase:2,walkPhase:3,carryPhase:4,runRemaining:6};
+ options.cut={at:17,actorId:21,pose,...(purpose?{purpose}:{recoveryHit:60,exitRemaining:0.22})};
+ const worldBoundary={...consumer.nativeCausalClock,effectiveTime:17,ticket:12};
+ const field=purpose?'nativeAnimalCrop':'nativeHome';
+ const reference={actorId:21,worldBoundary,...(purpose?{kind:26,purpose,...pose}:{sourceRequest:{recoveryHit:60,recoveryExit:.22,pose}})};
+ const exact={semantic:'relative',relativeTime:0,executionEpoch:17,[field]:reference};
+ const other={...reference,...(purpose?{phase:4}:{sourceRequest:{...reference.sourceRequest,recoveryExit:.24}})};
+ const frames=[[],[{...exact,relativeTime:.02}],[{...exact,[field]:other}],[exact]];
+ const inspect=options.client.inspect;
+ options.client.inspect=()=>{assert(commands.length<=frames.length);frame.bindings=frames[commands.length-1];return inspect();};
+ const submitted=await publishEncounterMotionStartup(options);
+ assert.equal(submitted[purpose?'animal':'home'],exact);
+ assert.deepEqual(commands,frames.map(()=>({kind:'snapshot'})));
 });
 
 test('a civil Farm gate resumes only after Draw submits every reserved motor with the saved route',async()=>{

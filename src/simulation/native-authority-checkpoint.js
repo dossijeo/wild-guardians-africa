@@ -106,5 +106,5 @@ export function savedNativeAuthorityOptions(snapshot){
  if(checkpoint.version>=2)nativeBootstrap.wallOwners=structuredClone(checkpoint.wallOwners);
  if(checkpoint.version===3)nativeBootstrap.shieldOwners=structuredClone(checkpoint.shieldOwners);
  if(checkpoint.version===4)nativeBootstrap.polygonOwners=structuredClone(checkpoint.polygonOwners);
- return {snapshot,chunkKeys:[...checkpoint.chunkKeys],raidWaitBindings:structuredClone(state.workerRaidWaitBindings),navigationView:structuredClone(checkpoint.navigationView),...(checkpoint.workerLifecycle===1?{nativeWorkerLifecycle:true}:{}),nativeBootstrap};
+ return {snapshot,chunkKeys:[...checkpoint.chunkKeys],raidWaitBindings:structuredClone(state.workerRaidWaitBindings),navigationView:structuredClone(checkpoint.navigationView),...(checkpoint.workerLifecycle===1||checkpoint.encounter?{nativeWorkerLifecycle:true}:{}),nativeBootstrap};
 }

@@ -234,7 +234,21 @@ El material combinado de marcha nativa compone la mezcla de salida para Walk, Ru
 
 El primer encuentro ya tiene un control CPU privado que acredita el par Home18/26 y recalcula su cruce al revalidar el READY retenido. Las guardas de subpaso rechazan permisos ausentes, ajenos o reutilizados. QA-105 vuelve a ejercitar la reentrada posterior a una colisión real en las cinco culturas con las semillas originales. [Autorización y controles](native-desert-mixed-flight-center-20261125.md#autorización-del-primer-encuentro).
 
-La calificación DEV `qualifyRaidEncounter` lleva el encuentro de Desierto desde Home18 hasta Retreat, GetUp y el refugio. NVIDIA confirma que la recarga entre golpes conserva Fall y permite resolver una sola vez el segundo golpe con el acuse de Retreat retenido. La sustitución de Draw durante el primer Fall conserva el cuerpo, la asignación y la edad del corredor 26 hasta confirmar el primer envío del sustituto. También quedan acreditados la sustitución tras GO de Retreat y el guardado durante la mezcla de salida de GetUp en Home18. Quedan abiertas la activación ordinaria y la pérdida de Draw en otros cortes. [Guardado entre golpes](native-desert-mixed-flight-center-20261125.md#guardado-y-recarga-entre-los-dos-golpes) · [Sustitución entre golpes](native-desert-mixed-flight-center-20261125.md#sustitución-de-draw-entre-los-dos-golpes) · [Guardado durante Home18](native-desert-mixed-flight-center-20261125.md#guardado-durante-home18).
+La calificación DEV `qualifyRaidEncounter` lleva el encuentro de Desierto desde Home18 hasta Retreat, GetUp y el refugio. NVIDIA confirma que la recarga entre golpes conserva Fall y permite resolver una sola vez el segundo golpe con el acuse de Retreat retenido. La sustitución de Draw durante el primer Fall conserva el cuerpo, la asignación y la edad del corredor 26 hasta confirmar el primer envío del sustituto. También quedan acreditados la sustitución tras GO de Retreat y el guardado durante la mezcla de salida de GetUp en Home18. La primera calificación dejó pendientes la activación ordinaria y otros cortes de pérdida de Draw. [Guardado entre golpes](native-desert-mixed-flight-center-20261125.md#guardado-y-recarga-entre-los-dos-golpes) · [Sustitución entre golpes](native-desert-mixed-flight-center-20261125.md#sustitución-de-draw-entre-los-dos-golpes) · [Guardado durante Home18](native-desert-mixed-flight-center-20261125.md#guardado-durante-home18).
+
+El perfil ordinario de Desierto conecta ese permiso para un trabajador y un
+facóquero diurno ante el centro, con el corredor de Home sin portón activo.
+Si el segundo golpe cae dentro de un lote, la autoridad publica primero la
+pose en Fall y devuelve el tiempo restante a la cola existente. El fence
+acepta el Home retirado del primer impacto solo si la asignación coincide
+con el borrador retenido y el paquete nuevo ya omite ese reloj. En NVIDIA,
+«Continuar» entre impactos presentó Route26 a edad cero, consumó una vez el
+segundo golpe y terminó en Home19 y drenaje. La recarga independiente desde
+Home18 herido publicó su declaración antes de abrir recursos, conservó los
+0,22 s pendientes de GetUp y también terminó en Home19 y drenaje. Quedan el
+contacto a través de un portón, el recorrido físico desde el nacimiento y
+la atribución del timeout intermitente posterior a publicar Fall.
+[Recibo y límites](performance/native-desert-ordinary-encounter-20261203.json).
 
 La admisión del nacimiento de Desierto comprueba el itinerario Farm restante si la caja de su ruta contiene un posible encuentro. Así admite al animal estacionario en el encuadre cercano cuando la ruta real deja más de 2,2 m y sigue rechazando el nacimiento solapado. El contacto durante la marcha todavía requiere su relevo nativo. [Contrastes del nacimiento](native-desert-mixed-flight-center-20261125.md#nacimiento-cerca-de-farm).
 
