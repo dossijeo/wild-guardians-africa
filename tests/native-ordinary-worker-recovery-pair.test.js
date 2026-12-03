@@ -10,7 +10,7 @@ import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-fr
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {createSimulationAuthorityClient} from '../src/simulation/simulation-authority-client.js';
 import {plant} from '../src/simulation/game.js';
-import {copyNativeRecoveryGroup,copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,requiresStationaryCropWaveProof} from '../src/world/native-worker-route-recovery.js';
+import {copyNativeRecoveryGroup,copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedTaskGate,requiresStationaryCropWaveProof} from '../src/world/native-worker-route-recovery.js';
 import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
 import {recoveredWallRepairs} from '../src/world/restored-wall-repair-reference.js';
 import {nativeIdleCycleBodyState} from '../src/world/native-idle-cycle-body-source.js';
@@ -34,7 +34,7 @@ async function assertRecoveredSurfaceWaitsForGates(source,homeBoundary,ids){
   const signal=new AbortController(),ready=new Set(),installed=[];
   let replacement=false;
   const deps={copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,
-   recoveredCropWaveFinishedBodies,requiresStationaryCropWaveProof,sameNativeWorldBoundary,recoveredWallRepairs,
+   recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedTaskGate,requiresStationaryCropWaveProof,sameNativeWorldBoundary,recoveredWallRepairs,
    recoveryHold:source.holdId,state:{elapsed:source.members[0].execution.executedThrough},stream:{status:()=>({sequence:source.publicationSequence})},
    remoteGpu:{requiredNativeWorldBoundary:()=>source.worldBoundary},
    settlements:{nativeGatePreparationReadiness({gates}){
@@ -51,8 +51,10 @@ async function assertRecoveredSurfaceWaitsForGates(source,homeBoundary,ids){
     nativeRoutePreparations=0,nativeWorldFrameAdmission=null,nativeRouteResourceRevision=0,nativeRouteRejected=false;
    ${code}\nreturn {prepareRecoveredWorkerRoute,wakeNativePublications,firstFrame:()=>firstReplacementFrame};`);
   const api=start(...Object.values(deps)),promise=api.prepareRecoveredWorkerRoute(source,signal.signal);
-  let settled=false;promise.then(()=>{settled=true;},()=>{settled=true;});
+  let settled=false,failure;
+  promise.then(()=>{settled=true;},error=>{settled=true;failure=error;});
   ready.add(ids[0]);api.wakeNativePublications();await flush();
+  if(failure)throw failure;
   assert.deepEqual(installed,[]);assert.equal(settled,false,'One resident motor must not settle recovery');
   if(outcome==='cancelled')signal.abort();
   else {replacement=outcome==='replaced';ready.add(ids[1]);api.wakeNativePublications();}
