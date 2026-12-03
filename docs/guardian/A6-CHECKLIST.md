@@ -1239,7 +1239,27 @@ El caso anterior al cambio de geometría también presentó la ausencia,
 pero el arnés comparó el contador del sustituto con el de Draw destruido y
 se detuvo antes del menú. El contraste de Retreat registra ocho avisos de
 atributos antes del cambio y cero al repetirlo con la malla vacía oculta.
-[Recibos de golpe y retirada](performance/native-estuary-sheltered-recovery-20261203.json#additionalCuts).
+[Recibos de golpe y retirada](performance/native-estuary-sheltered-recovery-20261203.json).
+
+La misma Empalizada cerrada admite las cinco noches introductorias con el
+trabajador refugiado en el estuario. El control continuo con Game, WASM y
+Draw determinista completa 2, 3, 4, 4 y 1 golpes, con contratos pagados de
+`youngMale` y derrota tras la quinta retirada. La base detenía la segunda
+noche al nacer la hiena. El piloto de las cinco especies llegó al derrumbe
+suajili, donde el decodificador esperaba los 24 vértices de Mapungubwe.
+Ahora valida las longitudes del catálogo y conserva la comparación exacta
+con el polígono registrado en WASM y con la huella de Surface.
+
+En NVIDIA, «Continuar» antes de la quinta noche admitió el golpe del
+rinoceronte a 125 HP y su retirada sobre el mismo cuerpo. El envío 76 del
+ticket 7 presenta el derrumbe suajili y conserva el reloj de Retreat.
+El envío 77 confirma la ausencia a la hora de `RaidEnded` y la derrota.
+La Empalizada sigue cerrada a 120 HP, `worker-13` sigue en Home y Draw
+drena desde el menú de resultado. Quedan la partida física continua y la
+cadencia de esta cohorte. El contraste con `olderFemale` y avances de un
+segundo antes del nacimiento registró `unsupported mover`; queda aislar
+qué condición rechaza esa combinación.
+[Recibo de la campaña del estuario](performance/native-estuary-introductory-raid-series-20261203.json).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
 inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,

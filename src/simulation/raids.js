@@ -857,6 +857,7 @@ export function nativePendingNightCenterMatches(state,request){
    animal.x===request.x&&animal.z===request.z&&(animal.heading??0)===request.yaw&&(animal.motionPhase??0)===request.phase;
 }
 export const nativeInlandCenterBiome=biome=>biome==='gran-rio'||biome==='volcanes';
+const shelteredNightCenterSpecies=['warthog','hyena','buffalo','lion','rhino'];
 export function nativeMovingHomeCenterRaid(state,animal=state.raid?.animals?.[0]){
  if(state.biome==='desierto')return nativeDesertGatedMovingHomeCenterRaid(state,animal);
  return state.raid?.daytime===false&&(state.biome==='gran-canon'?['warthog','lion','rhino'].includes(animal?.species):
@@ -866,7 +867,7 @@ function nativeSingleCenterNight(state){
  const {biome,raid,structures}=state;
  return (nativeInlandCenterBiome(biome)||biome==='manglares'||biome==='gran-canon')&&raid?.daytime===false&&
    raid.animals.length===1&&Number.isSafeInteger(raid.introCropLimit)&&
-   ['warthog','hyena','buffalo','lion','rhino'].includes(raid.animals[0]?.species)&&
+   shelteredNightCenterSpecies.includes(raid.animals[0]?.species)&&
    structures.length===1&&structures[0].kind==='center';
 }
 // After the ordinary selector runs, an attackable crop outside the selected
@@ -909,7 +910,7 @@ function nativeClosedGateIntroductoryNightLayout(state){
 function nativeEstuaryClosedGateCenterNight(state){
  return state.biome==='manglares'&&state.mangroveNetwork===true&&state.mangroveSettlementVersion===2&&
    state.structures[0]?.kind==='center'&&nativeClosedGateIntroductoryNightLayout(state)&&
-   Number.isSafeInteger(state.raid.introCropLimit)&&state.raid.animals[0].species==='warthog';
+   Number.isSafeInteger(state.raid.introCropLimit)&&shelteredNightCenterSpecies.includes(state.raid.animals[0].species);
 }
 // The first native crop cohort has one mobile body and only inactive workers.
 // A different encounter, protection or reservation requires a new admission.
@@ -1048,7 +1049,7 @@ export function nativeShelteredCenterActor(state,animal){
    !animal.targetId&&state.events.some(event=>event.type==='AnimalLogicalHit'&&event.attackId===animal.attackId&&
     event.targetId===center.id&&event.presentation?.target?.kind==='center'));
  }
- if(!raid.daytime)return ['warthog','hyena','buffalo','lion','rhino'].includes(animal?.species);
+ if(!raid.daytime)return shelteredNightCenterSpecies.includes(animal?.species);
  const center=state.structures[0].id;
  return animal?.species==='warthog'&&(animal.targetId===center||state.events?.some(event=>
    event.type==='StructureHit'&&event.animalId===animal.id&&event.targetId===center));

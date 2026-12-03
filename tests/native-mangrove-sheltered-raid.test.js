@@ -148,9 +148,10 @@ test('the first estuary night retains a paid closed Palisade through a sheltered
  }finally{release();await f.close();}
 });
 
-for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],['gran-canon',712]])test(`the ${biome} introductory raids present every center strike and withdrawal`,async()=>{
+for(const [biome,seed,estuaryGate] of [['manglares',123],['gran-rio',712],['volcanes',712],['gran-canon',712],['manglares',712,true]])test(`the ${estuaryGate?'gated estuary':biome} introductory raids present every center strike and withdrawal`,async()=>{
  const canyon=biome==='gran-canon',inland=biome==='gran-rio'||biome==='volcanes',strikes=[2,3,4,4,1];
- const opening=await createSpatialCampaignOpening({seed,biome,culture:'mapungubwe',slotId:`${biome}-first-night`,
+ const selection=estuaryGate?{youngMale:1}:{olderFemale:1};
+ const opening=await createSpatialCampaignOpening({seed,biome,culture:estuaryGate?'suajili':'mapungubwe',slotId:`${biome}-first-night`,
   ...(biome==='manglares'?{mangroveNetwork:true,mangroveSettlementVersion:2}:{})});
  const state=opening.state,[center]=state.structures,[village]=state.villages;
  const cx=Math.floor((center.x+24)/48),cz=Math.floor((center.z+24)/48);
@@ -162,7 +163,7 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],[
 
  let held,release,heldFlight,heldRuin,ruin,ruinFrame,checkedRuin=false;
  const ready=new Promise(resolve=>{release=resolve;});
- const f=await nativeProductionAuthority(state,{chunkKeys,navigationView,nativeWorkerLifecycle:true,
+ const f=await nativeProductionAuthority(state,{chunkKeys,navigationView,nativeWorkerLifecycle:true,drawFarmGate:estuaryGate===true,
   async onReady(record){
    if(record.kind==='animal-crop-route'&&!held){held=record;await ready;}
    if(!canyon&&record.kind==='home-route'&&record.resources.nativeHome.sourceRequest?.homeFlightSourceSequence&&!heldFlight)
@@ -182,8 +183,7 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],[
   const ticket=binding?.nativeAnimalCrop.worldBoundary.ticket;
   if(ticket&&!submitted.has(ticket))submitted.set(ticket,binding.relativeTime);
  };
- const submit=async command=>{
-  const pending=f.command(command);
+ const settle=async pending=>{
   if(pending instanceof Promise){
    let settled=false;
    pending.then(()=>{settled=true;},()=>{settled=true;});
@@ -204,7 +204,10 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],[
    }
    assert(settled);
   }
-  const result=await pending;
+  return pending;
+ };
+ const submit=async command=>{
+  const result=await settle(command.kind==='placeStructure'?f.structureCommand(command):f.command(command));
   assert.equal(result.rejection,undefined);
   events.push(...result.events);
   return result;
@@ -241,17 +244,27 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],[
   }else assert.deepEqual(draw.bindings,[]);
  }
  try{
+  let gate;
+  if(estuaryGate){
+   const command={kind:'placeStructure',id:'introductory-estuary-palisade',
+    structure:{kind:'wall',material:'empalizada',gate:true,x:86,z:2,yaw:Math.PI/2}};
+   await settle(f.authority.prepareNativeStructureCommand(command));
+   assert.equal((await submit(command)).value,true);
+   await settle(f.authority.finishNativeStructureCommand(command));
+   gate=f.snapshot().structures.find(row=>row.gate);
+   assert.equal(gate.gateOpen,0);
+  }
   if(inland){
    const planted=await submit({kind:'plant',id:`${biome}-paid-millet`,species:'mijo',x:center.x+4,z:center.z-7});
    assert.equal(planted.value,true);
    const opened=await submit({kind:'openInitialHiring'});
    assert(JSON.parse(opened.snapshot).pauses.includes('hiring'));
   }else await submit({kind:'pause',reason:'hiring'});
-  await submit({kind:'hire',id:`${biome}-paid-hire`,selection:{olderFemale:1}});
+  await submit({kind:'hire',id:`${biome}-paid-hire`,selection});
   let current=f.snapshot(),testedHeld=false,testedFlight=false,sharedDraw=null,savedFlight=null,savedRhinoRetreat=null;
   for(let i=0;i<2400*strikes.length&&current.day<=strikes.length&&!current.result;i++){
    if(current.pauses.includes('hiring')){
-    const hired=await submit({kind:'hire',id:`${biome}-paid-hire-${current.day}`,selection:{olderFemale:1}});
+    const hired=await submit({kind:'hire',id:`${biome}-paid-hire-${current.day}`,selection});
     current=JSON.parse(hired.snapshot);
     assert.equal(current.workers.length,1);
    }
@@ -310,15 +323,23 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],[
      savedRhinoRetreat=serialize(saved.state);
     }
    }
-   const result=await advance(current.time<1||current.raid?.animals.length ? .05 : 1);
+   const beforeBirth=estuaryGate&&current.nightPlan?.at-current.time;
+   let result;
+   try{result=await advance(current.time<1||current.raid?.animals.length||beforeBirth>0&&beforeBirth<6 ? .05 : 1);}
+   catch(error){
+    if(!estuaryGate)throw error;
+    throw new Error(`Estuary night ${current.day}, t=${current.elapsed}, workers ${current.workers.map(w=>w.status).join(', ')}, gate ${current.structures.find(row=>row.gate)?.gateOpen}: ${error.message}`,{cause:error});
+   }
    current=JSON.parse(result.snapshot);
    if(result.events.some(event=>event.type==='RaidEnded')){
     if(canyon&&current.result==='defeat')assert.equal(result.saveAvailable,false);
+    if(gate)assert.deepEqual(current.structures.find(row=>row.id===gate.id),gate);
     await presentAbsence(current);
    }
    for(const key of result.residency?.missing??[])await submit({kind:'addChunk',key});
    if(result.events.some(event=>event.type==='RaidSpawned')){
     const [worker]=current.workers,[animal]=current.raid.animals;
+    if(gate)assert.deepEqual(current.structures.find(row=>row.id===gate.id),gate);
     if(inland&&(current.day===4||current.day===5&&worker.status==='fleeing')||canyon&&[1,4,5].includes(current.day)){
      assert.equal(worker.status,'fleeing');
      assert.equal(worker.nativeRouteAdmission,'pending-raid-flight-resources');
@@ -376,6 +397,7 @@ for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],[
    await verifyCanyonRetreatReload(savedRhinoRetreat,current);
   }else{
    assert(checkedRuin&&ruin&&ruinFrame);
+   if(gate)assert.equal(ruin.prepared.footprint.length,58);
    assert.equal(ruinFrame.clockElapsed,ruin.acquired.effectiveTime);
    assert(sameNativeAnimalCropReference(ruinFrame.bindings.find(row=>row.nativeAnimalCrop)?.nativeAnimalCrop,ruin.prepared.retreat.preparedReference));
    assert.deepEqual(events.filter(event=>event.type==='StructureRuined').map(event=>[event.targetId,event.simulationTime]),[[center.id,ruin.acquired.effectiveTime]]);
