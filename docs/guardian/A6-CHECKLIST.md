@@ -259,6 +259,15 @@ admite el relevo hasta el primer golpe. Falta acreditar el recorrido
 continuo en NVIDIA y resolver el contacto durante el relevo de Farm.
 [Recibo del nacimiento](performance/native-desert-ordinary-encounter-20261203.json).
 
+Con el encuadre separado acreditado en NVIDIA, Stop24, Home18 y la marcha
+26 se sometieron a t=16,50, 20,65 y 23,80. El trabajador salió sin recibir el
+golpe y el facóquero se dirigió al centro. En CPU, con el mismo guardado y
+encuadre, retener solo el READY de Stop24 o solo el de la marcha 26 basta
+para eliminar el contacto. Retener solo Farm23 conserva el primer golpe y
+retener solo Home18 lo desplaza. Ese orden depende hoy de la preparación
+gráfica. El timeout posterior al envío de marcha sigue sin atribución.
+[Contraste de READY](performance/native-desert-ordinary-encounter-20261203.json).
+
 La admisión del nacimiento de Desierto comprueba el itinerario Farm restante si la caja de su ruta contiene un posible encuentro. Así admite al animal estacionario en el encuadre cercano cuando la ruta real deja más de 2,2 m y sigue rechazando el nacimiento solapado. El contacto durante la marcha todavía requiere su relevo nativo. [Contrastes del nacimiento](native-desert-mixed-flight-center-20261125.md#nacimiento-cerca-de-farm).
 
 En el encuadre norte de Desierto, Home18 sale con el facóquero todavía en su pose de nacimiento. La marcha al centro espera hasta que cualquier parada en el corredor restante del trabajador conserve la separación. NVIDIA confirmó ambas marchas en el mismo envío antes de Home19, cuatro golpes al centro y el regreso a Idle. [Recorrido y recibo](native-desert-mixed-flight-center-20261125.md#huida-por-el-corredor-norte).

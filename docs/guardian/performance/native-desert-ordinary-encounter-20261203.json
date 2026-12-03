@@ -149,7 +149,30 @@
       "effectiveView": {"receiptSha256": "32786e1e40a5ee6b35b7cee8893b1ee372301598c21f92ca2068e678d85eb0ae", "spawnSeparationM": 1.5895186523912852, "encounterRangeM": 2.2, "workerAdmission": "pending-farm-flight-stop", "error": "Native task game cohort contains an unsupported mover"},
       "separatedView": {"receiptSha256": "cbe63f65d6e0cb18c769dca6b3ee74b25c78fe9ccfe6c56e99ca9232fc2748ee", "eye": {"x": -16, "z": 1.4}, "spawnSeparationM": 2.9436529840002765, "firstWorkerHit": 12.52999999999954}
     },
-    "recipe": ".cache/regional-gate-support/desert-encounter-birth-{seed,actual-view,browser}.mjs"
+    "nvidiaSeparatedView": {
+      "receiptSha256": "9105b507a42bf4dba8265ed66f630a2f5d47b9b659931c94bb5d1611e614c0ad",
+      "adapterVendor": "nvidia",
+      "eye": {"x": -16, "z": 1.4},
+      "raidSpawned": {"elapsed": 10.799999999999983, "x": -19.01890775019956, "z": 2.104411808379897},
+      "firstSubmits": [
+        {"kind": "Farm23", "sequence": 20, "ticket": 2, "elapsed": 10.249999999999995},
+        {"kind": "Stop24", "sequence": 42, "ticket": 5, "elapsed": 16.49999999999988},
+        {"kind": "Home18", "sequence": 43, "ticket": 7, "elapsed": 20.649999999999938},
+        {"kind": "Center26", "sequence": 45, "ticket": 9, "elapsed": 23.799999999999983}
+      ],
+      "workerHits": 0,
+      "error": "Native resource preparation timed out after the four submissions. The receipt does not identify which preparation stage consumed the deadline."
+    },
+    "delayControl": {
+      "method": "Same disk fixture, camera, .05 s steps, Game, WASM and deterministic Host. The control delays the specified READY acknowledgements to the times of the NVIDIA submits. It does not impose delays on the simulation clock.",
+      "immediate": {"firstWorkerHit": 12.33999999999995, "receiptSha256": "ba78b8446003e9fe0e493e59bc075861de31b63614490bd01727ed19c15815f2"},
+      "all": {"workerHitsAtCenterAttack": 0, "receiptSha256": "6c0810933ea3f122ddf667386fed0f4b633219090b58e16c9907ca623eca1c99"},
+      "farmOnly": {"firstWorkerHit": 12.33999999999995, "receiptSha256": "f23c06305fbb9eb80ec6c94449f88631bc8204abb995c1496c636804c1bc3acc"},
+      "stopOnly": {"workerHitsAtCenterAttack": 0, "receiptSha256": "2355fac6acced2c07787e1700d394630f1b5d586f2ca5faf47a33f61d110b30d"},
+      "homeOnly": {"firstWorkerHit": 21.939999999999955, "receiptSha256": "d0a119169d53a533c02e2d7223db45889a5e17be74658d8b8fe418ebcd0da4c5"},
+      "animalApproachOnly": {"workerHitsAtCenterAttack": 0, "receiptSha256": "ebf580e249a6ad55ba97d4eab6ca885008dff8060ec2a920487e0d5b649dec59"}
+    },
+    "recipe": ".cache/regional-gate-support/desert-encounter-birth-{seed,actual-view,browser,camera-input,delay}.mjs"
   },
-  "scope": "NVIDIA passed Continue from the first impact and from wounded Home18. The pre-raid run in Edge submitted Farm23 and published RaidSpawned but stopped inside the range of a possible encounter before Home18. Continuous physical qualification, device loss, contact at a moving gate and cadence remain open."
+  "scope": "NVIDIA passed Continue from the first impact and from wounded Home18. Pre-raid continuation either reached a cohort rejection at close spawn or continued to Center26 without the worker encounter, depending on the camera and readiness timing. Continuous physical qualification, device loss, contact at a moving gate and cadence remain open."
 }
