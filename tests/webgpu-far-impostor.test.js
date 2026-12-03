@@ -11,6 +11,13 @@ test('real far atlases build 8 by 8 TSL billboard with ordered coverage and owne
  const item=createWebGpuFarImpostor({metadata,day,night,trees}),mesh=item.mesh,canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}},renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;
  try{assert.equal(mesh.geometry.instanceCount,2);assert.equal(day.colorSpace,THREE.SRGBColorSpace);assert.equal(day.premultiplyAlpha,false);assert.equal(mesh.visible,false);assert.equal(mesh.castShadow,false);assert.equal(mesh.geometry.getAttribute('wgFarBase').getX(0),100);assert.equal(mesh.geometry.getAttribute('wgFarScale').getZ(0),.5);item.setNight(.5);assert.equal(item.phase.value,.5);assert.equal(item.setEnabled('b',false),true);assert.equal(mesh.geometry.getAttribute('wgFarReady').getX(1),0);assert.equal(item.setEnabled('missing',false),false);
  const builder=renderer.backend.createNodeBuilder(mesh,renderer);builder.scene=new THREE.Scene();builder.camera=new THREE.PerspectiveCamera();builder.build();assert.match(builder.vertexShader,/wgFarBase/);assert.match(builder.vertexShader,/wgFarRadius/);assert.match(builder.vertexShader,/wgFarYaw/);assert.equal((builder.fragmentShader.match(/textureSample\(/g)??[]).length,8);assert.match(builder.fragmentShader,/64\.0/);assert.match(builder.fragmentShader,/discard/);
+ assert.equal(renderer.outputColorSpace,THREE.SRGBColorSpace);
+ assert.doesNotMatch(builder.fragmentShader,/sRGBTransferOETF/);
+ renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
+ const direct=renderer.backend.createNodeBuilder(mesh,renderer);
+ direct.scene=builder.scene;direct.camera=builder.camera;direct.build();
+ assert.match(direct.fragmentShader,/sRGBTransferOETF/);
+ assert.equal((direct.fragmentShader.match(/textureSample\(/g)??[]).length,8);
  }finally{item.dispose();day.dispose();night.dispose();}
 });
 

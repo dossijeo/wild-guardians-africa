@@ -26,6 +26,20 @@ try {
  await page.route(base+'/seed-visual',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
  const travel=process.env.QA_REGIONAL_CAMERA_TRACK==='true';
  if(travel)await observeRegionalCamera(page,mode);
+ const treeIds=process.env.QA_FAR_TREE_IDS==='true';
+ let treeShaderLoads=0;
+ if(treeIds){
+  const gl=mode==='gl';
+  const file=gl?'tools/experiments/far-impostor-prototype.js':'src/rendering/webgpu-far-impostor.js';
+  const anchor=gl?'#include <fog_fragment>':'colorNode:graph.color';
+  const marked=gl?anchor+'\n gl_FragColor.rgb=vec3(1.,0.,1.);':'colorNode:vec4(1,0,1,graph.color.a)';
+  await page.context().route('**/'+file+'*',async route=>{
+   const response=await route.fetch(),source=await response.text();
+   if(source.split(anchor).length!==2)throw Error('Missing far tree output in '+file);
+   treeShaderLoads++;
+   await route.fulfill({response,body:source.replace(anchor,marked)});
+  });
+ }
  if(mode==='gpu'&&process.env.QA_FAR_WATER_IDS==='true'){
   await page.route('**/src/rendering/webgpu-regional-ground.js*',async route=>{
    const response=await route.fetch(),source=await response.text();
@@ -149,6 +163,10 @@ try {
  await page.locator('[data-comparison=active]').screenshot({path:destination+'-ids.png'});
  state.farGround=await page.evaluate(()=>qaFarGroundObservation);
  if(errors.length)throw Error(errors.join('\n'));
+ }
+ if(treeIds){
+  if(!treeShaderLoads)throw Error('Far tree marker was never loaded');
+  state.treeShaderLoads=treeShaderLoads;
  }
  if(reference&&['position','target','time','elapsed','quality'].some(k=>JSON.stringify(reference.state[k])!==JSON.stringify(state[k])))throw Error('Camera, clock or quality mismatch');
  if(errors.length)throw Error(errors.join('\n'));

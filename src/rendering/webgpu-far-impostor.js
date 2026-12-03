@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
-import {abs,atan,attribute,cameraPosition,clamp,cos,float,floor,fract,length,materialReference,max,mix,modelWorldMatrix,screenCoordinate,select,sin,smoothstep,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl';
+import {Fn,abs,atan,attribute,cameraPosition,clamp,cos,float,floor,fract,length,materialReference,max,mix,modelWorldMatrix,screenCoordinate,select,sRGBTransferOETF,sin,smoothstep,uniform,uv,varying,vec2,vec3,vec4} from 'three/tsl';
 import {impostorHullShape} from '../../tools/experiments/impostor-hull.js';
 
 const modelCoverageGraphs=new WeakMap(),defaultOpacity=materialReference('opacity','float');let sharedImpostorGraph=null;
@@ -41,5 +41,12 @@ function impostorGraph(){if(sharedImpostorGraph)return sharedImpostorGraph;
  const sample=(atlas,column,row)=>materialReference(atlas,'texture').context({getUV:()=>vec2(column.mod(8).add(coordinate.x).div(8),float(7).sub(row.mod(8)).add(coordinate.y).div(8))});
  const at=(atlas,row)=>mix(sample(atlas,floor(view),row),sample(atlas,floor(view).add(1),row),fract(view));
  const colorFor=atlas=>mix(at(atlas,floor(rotation)),at(atlas,floor(rotation).add(1)),fract(rotation));
- const color=mix(colorFor(day),colorFor(night),phase);return sharedImpostorGraph={position:local,color:vec4(color.rgb.div(max(color.a,.0001)),color.a),opacity:select(farThreshold().greaterThanEqual(float(1).sub(coverage)),float(1),float(0))};
+ const color=mix(colorFor(day),colorFor(night),phase);
+ // The ordinary world canvas expects display RGB. With an sRGB renderer,
+ // Three performs the final transfer itself. Keep alpha and blending linear.
+ const output=Fn(([sample],{renderer})=>{
+  const rgb=sample.rgb.div(max(sample.a,.0001));
+  return vec4(renderer.outputColorSpace===THREE.LinearSRGBColorSpace?sRGBTransferOETF(rgb):rgb,sample.a);
+ })(color);
+ return sharedImpostorGraph={position:local,color:output,opacity:select(farThreshold().greaterThanEqual(float(1).sub(coverage)),float(1),float(0))};
 }
