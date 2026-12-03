@@ -564,6 +564,13 @@
           "scope": "The ordinary save guard refused the menu exit during the pending civil Farm admission."
         },
         "recoveryAfterStop24": {
+          "productBuild": {
+            "backend": "webgpu-worker",
+            "remoteDraw": true,
+            "exitCode": 0,
+            "viteSeconds": 56.75,
+            "packedBakedClips": 70
+          },
           "deterministic": {
             "test": "tests/native-terminal-farm-gate-recovery.test.js",
             "preimage": "d4667dc83",
@@ -597,6 +604,22 @@
             "saveableIdleObservedAt": 94.90000000000107,
             "canvasPublished": true,
             "replacementDrained": true
+          },
+          "partialHardwareBeforeLoss": {
+            "receipt": ".cache/regional-gate-support/desert-gated-post-stop-partial-hosted-oracle-red.json",
+            "sha256": "b838ba359cd889cd1b937657ae7dd2c6cd3152c839741e188b6dc2fc26f7ff13",
+            "stopFrame": 43,
+            "stopTicket": 4,
+            "stopTime": 10.849999999999982,
+            "gateId": 1000000,
+            "openingInDraw": 0.4658244550228119,
+            "error": "Native publication boundary did not arrive",
+            "scope": "The first QA latch held the Hosted clock during preparation and signalled Main instead of Hosted. The original Draw submitted Stop24. Device loss was never requested.",
+            "followup": {
+              "receipt": ".cache/regional-gate-support/desert-gated-post-stop-recovery-partial-nvidia.json",
+              "sha256": "712629da0721dfd60e3f24990d89cd1e9127d15c93dea9e1b39a133b2cb9219d",
+              "scope": "The corrected QA latch saw RaidSpawned and a Farm23 packet. The run timed out before observing Stop24, so it did not test READY, terminal retirement or replacement."
+            }
           }
         },
         "beforeRecoveryAfterStop24": {
