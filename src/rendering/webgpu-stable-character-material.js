@@ -52,20 +52,18 @@ export async function makeStableVertexMaterials(renderer, preview, originalMater
   }
   try { for (const [index, item] of entries.entries()) {
     const source = sources[index], geometry = item.object.geometry;
-    let original = null;
-    if (source.map) {
-      if (!geometry.getAttribute('color')) throw Error('Missing baked vertex color');
-      original = item.record.colorAccessor == null ? null : await preview.parser.getDependency('accessor', item.record.colorAccessor);
-    }
+    if (source.map && !geometry.getAttribute('color')) throw Error('Missing baked vertex color');
+    let original = item.record.colorAccessor == null ? null : await preview.parser.getDependency('accessor', item.record.colorAccessor);
+    // Material dependencies omit the per-primitive flags set by GLTFLoader.assignFinalMaterial.
+    const vertexColors = !!original && (!source.map || nativeColor);
     // A callback may produce a different graph for each object. Share only
     // when the caller opted in and the geometry-dependent material state agrees.
     const variant = materialVariant?.(item.object) ?? '';
     if (typeof variant !== 'string') throw TypeError('Invalid material variant');
-    const key = shareCompatibleMaterials && typeof toonOutput !== 'function' ? JSON.stringify([item.record.material,!!geometry.getAttribute('tangent'),!!geometry.getAttribute('normal'),nativeColor&&!!original,variant]) : null;
+    const key = shareCompatibleMaterials && typeof toonOutput !== 'function' ? JSON.stringify([item.record.material,!!geometry.getAttribute('tangent'),!!geometry.getAttribute('normal'),vertexColors,variant]) : null;
     const shared = key === null ? null : compatibleMaterials.get(key);
     if (shared) {
-      if (!source.map) changes.push({object:item.object,material:shared});
-      else if (nativeColor) changes.push({object:item.object,material:shared,color:original,replaceColor:true});
+      if (!source.map || nativeColor) changes.push({object:item.object,material:shared,color:original,replaceColor:nativeColor||!!original});
       else changes.push({object:item.object,material:shared,originalColor:original??new THREE.BufferAttribute(new Uint8Array(geometry.attributes.position.count*4).fill(255),4,true)});
       continue;
     }
@@ -91,18 +89,14 @@ export async function makeStableVertexMaterials(renderer, preview, originalMater
       const temporary = placeholder(value, key === 'normalMap');
       nodeMaterial[key] = temporary; mapBindings.push({ index, material: nodeMaterial, key, layout: textureLayout(temporary), final: value });
     }
-    if (source.map) {
-      if (nativeColor) {
-        nodeMaterial.vertexColors = !!original;
-        changes.push({ object: item.object, material: nodeMaterial, color: original, replaceColor: true });
-        continue;
-      }
+    if (!source.map || nativeColor) {
+      nodeMaterial.vertexColors = vertexColors;
+      changes.push({ object: item.object, material: nodeMaterial, color: original, replaceColor: nativeColor || !!original });
+    } else {
       if (!original) original = new THREE.BufferAttribute(new Uint8Array(geometry.attributes.position.count * 4).fill(255), 4, true);
       nodeMaterial.vertexColors = false;
       nodeMaterial._wgTextureBlend=0;nodeMaterial.colorNode=progressiveCharacterColorGraph(nodeMaterial.map);progressiveMaterials.push(nodeMaterial);
       changes.push({ object: item.object, material: nodeMaterial, originalColor: original });
-    } else {
-      changes.push({ object: item.object, material: nodeMaterial });
     }
   } } catch (error) {
     for (const material of createdMaterials) material.dispose();

@@ -4,6 +4,7 @@ import {BufferAttribute,BufferGeometry,DataTexture,FloatType,Matrix4,Mesh,Neares
 import {Fn,If,attribute,float,ivec2,mat4,reference,normalLocal,positionLocal,textureLoad,uniform,vec3,vec4} from 'three/tsl';
 import {ANIMAL_ACTIONS} from '../simulation/animal-actions-data.js';
 import {hasBakedWorkerWalk} from './baked-worker-walk-profiles.js';
+import {cloneWebGpuNodeMaterial} from './webgpu-clone-node-material.js';
 import {bakedWalkRecipe} from './webgpu-material-graph-catalog.js';
 
 // Experimental building block for a non-skinned presentation mesh. The source
@@ -186,7 +187,7 @@ function bakedActionGraph(bakes,phaseSource){
 const sharedWalkMaterials=new WeakMap();let nextBakedMaterial=0;
 function acquireWalkMaterial(renderer,original,graph,resourceRegistry){
  let graphs=sharedWalkMaterials.get(renderer);if(!graphs){graphs=new WeakMap();sharedWalkMaterials.set(renderer,graphs);}let sources=graphs.get(graph);if(!sources){sources=new WeakMap();graphs.set(graph,sources);}let record=sources.get(original);
- if(!record){const material=original.isNodeMaterial?original.clone():renderer.library.fromMaterial(original);if(!material?.isNodeMaterial||material===original||material.positionNode||material.normalNode){if(material&&material!==original)material.dispose?.();throw Error('Unsupported baked walking material');}material.positionNode=graph.position;let unregister;try{unregister=typeof original._wgRegisterReplica==='function'?original._wgRegisterReplica(material):null;}catch(error){material.dispose();throw error;}let lease;try{if(resourceRegistry){lease=resourceRegistry.adopt({namespace:'baked-walk-material',key:String(++nextBakedMaterial),dispose:()=>material.dispose()});lease.commit();}}catch(error){unregister?.();if(lease)lease.release();else material.dispose();throw error;}record={material,unregister,lease,resourceRegistry,refs:0};sources.set(original,record);}
+ if(!record){const material=original.isNodeMaterial?cloneWebGpuNodeMaterial(original):renderer.library.fromMaterial(original);if(!material?.isNodeMaterial||material===original||material.positionNode||material.normalNode){if(material&&material!==original)material.dispose?.();throw Error('Unsupported baked walking material');}material.positionNode=graph.position;let unregister;try{unregister=typeof original._wgRegisterReplica==='function'?original._wgRegisterReplica(material):null;}catch(error){material.dispose();throw error;}let lease;try{if(resourceRegistry){lease=resourceRegistry.adopt({namespace:'baked-walk-material',key:String(++nextBakedMaterial),dispose:()=>material.dispose()});lease.commit();}}catch(error){unregister?.();if(lease)lease.release();else material.dispose();throw error;}record={material,unregister,lease,resourceRegistry,refs:0};sources.set(original,record);}
  if(record.resourceRegistry!==resourceRegistry)throw Error('Baked material resource owner changed');record.refs++;let released=false;return {material:record.material,release(){if(released)return;released=true;if(--record.refs===0){sources.delete(original);record.unregister?.();if(record.lease)record.lease.release();else record.material.dispose();}}};
 }
 

@@ -28,6 +28,23 @@ Ambas partidas se abrieron con **Continuar**. El guardado de cosecha acredita un
 
 El coste temporal de los materiales sigue sin aislar. El nuevo sombreado de cultivos y trabajadores toma dos muestras del cielo de la escena. El de la hiena ya muestreaba los dos panoramas. Los pares están a calidad media. Quedan por medir otros trabajadores y animales, las especies de cultivo en crecimiento, las transiciones, la noche civil y el movimiento con sombras. Las mediciones se pueden recalcular desde los recortes y máscaras sin navegador con `node tools/experiments/compare_visual_subjects.mjs`. [Condiciones, guardados y recibos de Draw](subjects/measurements.json)
 
+### Facóquero del estuario
+
+En la primera noche de Manglares se guardó una partida durante el golpe 9 del facóquero. Desde Continuar se comparó el mismo cuerpo y el mismo instante, a 0,40 s de iniciarse el clip. En los 25.710 píxeles interiores comunes del animal, el error medio RGB bajó de 21,64 a 9,52 sobre 255 con el material de animales de `5a360f82b`. La luminancia media lineal pasó de 0,00320 a 0,01559. La referencia WebGL dio 0,01835. El tríptico muestra WebGL, WebGPU anterior y WebGPU con esa corrección. La medición excluye el edificio del fondo y la señal del ataque en el suelo. [Comparación del animal](subjects/warthog/warthog.webp) · [Guardado, cámara y envíos de Draw](subjects/warthog/measurements.json)
+
+### Franjas blancas en la crin durante el ataque
+
+Los dos animales tenían una franja clara en la crin. La máscara que distingue cuerpo, crin, boca y párpados situó los 101 píxeles brillantes del facóquero en el material `Mane repairs`. La referencia glTF le asigna un marrón oscuro, sin textura. La réplica que usa la animación precalculada copiaba los nodos de Three r180 pero volvía al blanco y a la rugosidad de fábrica. El dueño de esa réplica usa ahora la misma copia de propiedades de superficie que las rutas de movimiento y los portones. También se recuperó la asignación del color de vértice por primitiva en materiales sin textura. Un control intermedio con solo ese segundo cambio conservaba exactamente los 101 píxeles brillantes. [Máscara del facóquero](subjects/actor-surfaces/warthog-materials.webp) · [Máscara de la hiena](subjects/actor-surfaces/hyena-materials.webp)
+
+| Recorte en la partida nocturna | Píxeles sólidos de crin | Error RGB en la crin, antes → después (0–255) | Error RGB en todo el interior del animal, antes → después |
+| --- | ---: | ---: | ---: |
+| Facóquero del estuario, golpe 9 | 101 | 181,05 → 6,55 | 9,52 → 8,59 |
+| Hiena de Sabana, golpe 75 | 117 | 156,01 → 15,44 | 15,13 → 13,27 |
+
+Tras la corrección ningún píxel sólido de ambos materiales de crin alcanza 170 en los tres canales, igual que en los recortes WebGL. El pelo del cuerpo sigue algo oscuro. En el facóquero los 25.537 píxeles del material principal dan una luminancia media de 0,01292 frente a 0,01843. El promedio de todo el animal antes de reparar la crin incluía píxeles blancos que disimulaban esta diferencia. Los trípticos muestran la referencia, la primera corrección de color y la copia de superficie corregida. Los recortes conservan las oclusiones interiores y las diferencias de pose. [Facóquero](subjects/actor-surfaces/warthog.webp) · [Hiena](subjects/actor-surfaces/hyena.webp) · [Mediciones, colores de identificación y envíos](subjects/actor-surfaces/measurements.json)
+
+En la cosecha diurna del trabajador joven, el mismo encuadre pasó de 30,66 a 28,63 de error RGB en 3.198 píxeles. La luminancia media pasó de 0,05832 a 0,06060, frente a 0,08812 en WebGL. Entre las dos tomas también cambió el material del cultivo de esta escena. Quedan por separar postura, sombra y material de la piel antes de dar por recuperado el brillo del trabajador. [Comparación del trabajador](subjects/actor-surfaces/worker.webp)
+
 ### Relieve de los cultivos durante el crecimiento
 
 El material de cultivos de WebGPU entregaba una normal local como normal final del fragmento. Así se perdían el cambio de espacio de la cámara y el detalle del atlas normal. El material ordinario ahora deforma la normal junto al vértice, como hace `crop-batch.js` en WebGL. Three aplica después la transformación de instancia y el mapa normal con escala 0,48. Se conserva el programa de crecimiento, el viento y la geometría de cada fase. En el brote de dos segundos, antes de esta corrección ya coincidían 3.227 de los 3.245 píxeles de la unión de las siluetas (99,45 %). [Siluetas y guardado del brote](subjects/crop-normals/sprout-contours.json)
@@ -51,6 +68,8 @@ El material vuelve a muestrear el mapa normal en el fragmento. Usa la textura qu
 | Partículas y VFX de las magias | Emisores de mano, recorrido, impacto y efecto persistente de cada magia disponible | Alinear el evento y su edad en los dos motores. Comparar color, brillo, tamaño, densidad y fundido de las partículas en secuencia, con fondos claros y oscuros. Registrar las fases que todavía carezcan de un equivalente ordinario. |
 
 En el modelo invocado, `guardianMaterial` convierte a sRGB después de componer la luz y la emisión, usa la dirección solar del mundo y admite oclusión ambiental del modelo cuando la fuente la declara. `createWebGpuGuardianStyle` entrega el RGB compuesto directamente y crea una dirección solar propia. La comparación pendiente distinguirá la luz del cuerpo, el borde de revelado y el brillo que se añade al fondo. Los filamentos y las partículas tienen materiales y mezclas independientes. El cierre requiere capturas WebGL y WebGPU del recorrido ordinario y recortes por efecto, con una secuencia en movimiento para evaluar el ritmo. [Invocación](../../../src/rendering/guardian-summons.js) · [Ritual](../../../src/rendering/guardian-ritual.js) · [Material del guardián en WebGPU](../../../src/rendering/webgpu-guardian-material.js) · [Efectos de despertar en WebGPU](../../../src/rendering/webgpu-blessing-vfx.js)
+
+Para el aspecto y el ritmo del despertar se conservaron catorce capturas WebGL y un vídeo de seis segundos con la transformación y la desaparición. El informe de entrega también cotejó las variantes de cultivos y murallas con las imágenes artísticas. Estas referencias permiten elegir las fases del efecto para la próxima captura alineada desde partida. [Perfil WebGL verificado](../despertares/README.md) · [Secuencia de referencia](../despertares/look-final/awakening-motion.webm) · [Comparación artística](../despertares/delivery-report.md)
 
 ## Capturas de partida
 

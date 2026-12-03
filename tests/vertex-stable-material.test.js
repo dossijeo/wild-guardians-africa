@@ -47,6 +47,33 @@ test('compatible primitives can share their final and provisional material',asyn
  await stable.resolveFinal(x.asset(x.material));stable.apply({blend:.5});assert.equal(second.material.map,x.material.map);stable.dispose();
 });
 
+test('untextured primitives retain their own authored colors when they share a glTF material', async () => {
+  const x = setup();
+  x.material.map = null;
+  const authored = new THREE.Uint8BufferAttribute([80, 18, 8, 255], 4, true);
+  const painted = x.mesh.clone();
+  painted.geometry = x.mesh.geometry.clone();
+  x.preview.scene.add(painted);
+  x.preview.parser.associations.set(painted, { meshes: 1, primitives: 0 });
+  x.preview.parser.getDependency = (kind, index) => {
+    assert.equal(kind, 'accessor');
+    assert.equal(index, 19);
+    return Promise.resolve(authored);
+  };
+  x.mapping.primitives.push({ mesh: 1, primitive: 0, material: 0, colorAccessor: 19 });
+  const stable = await makeStableVertexMaterials(x.renderer, x.preview, x.asset(x.material), x.mapping, { shareCompatibleMaterials: true });
+  try {
+    assert.equal(x.mesh.material.vertexColors, false);
+    assert.equal(painted.material.vertexColors, true);
+    assert.notEqual(painted.material, x.mesh.material);
+    assert.equal(painted.geometry.getAttribute('color'), authored);
+    await stable.resolveFinal(x.asset(x.material));
+    stable.apply();
+    assert.equal(painted.material.clone().vertexColors, true);
+    assert.equal(painted.geometry.getAttribute('color'), authored);
+  } finally { stable.dispose(); }
+});
+
 test('different assets share the progressive graph while their texture and blend remain independent',async()=>{
  const a=setup(),b=setup();a.material.color.setHex(0x804020);b.material.color.setHex(0x206080);
  const first=await makeStableVertexMaterials(a.renderer,a.preview,a.asset(a.material),a.mapping),second=await makeStableVertexMaterials(b.renderer,b.preview,b.asset(b.material),b.mapping);
