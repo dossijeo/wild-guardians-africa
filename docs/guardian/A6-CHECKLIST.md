@@ -1107,6 +1107,18 @@ ambos cuerpos detenidos. El ticket 4 retomó Home18 desde la misma pose y
 el 6 adquirió Route26. Ambos empezaron a edad cero. La partida confirmó
 Home19, dos golpes, retirada y drenaje. [Recibo de la pérdida en vivo](performance/native-fixed-gate-night-live-ready-loss-20261203.json).
 
+El relevo sin hoja conserva el paquete civil ya dibujado hasta adquirir el
+nuevo Home. Solo la solicitud de huida validada autoriza repetirlo en la
+pose ejecutada al nacer la incursión. Los demás relojes conservan sus
+límites. En la pareja del mismo guardado a 60 Hz, el hueco del relevo bajó
+de 3908,82 a 376,08 ms. Los 200 vetos de la base dejaron paso a 131 dibujos
+de la pose retenida. Tras el segundo golpe quedó un hueco de 846,46 ms con
+50 vetos del binding anterior. Antes de codificar su sustituto, el
+Preparer ejecutó 288,31 ms del pump de pipelines. Otro intervalo de la
+pose retenida contiene 255,92 ms de `WritePixels` en el hilo de Draw. El
+p95 de los envíos fue 19,63 ms y el p99 23,86 ms. Sigue abierto el
+objetivo de 16,67 ms. [Comparación y trazas](performance/native-fixed-gate-night-cadence-60hz-20261203.json).
+
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,
 corredor, reloj y el segundo motor. Settlement17 abona una sola entrega incluso

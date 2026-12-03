@@ -404,6 +404,10 @@ test('a Desert night raid reissues Home through a fixed passage and restores bot
     for(const key of ['x','z','runPhase','walkPhase','carryPhase','runRemaining'])assert.equal(worker[key],source.pose[key]);
     assert.equal(worker.heading,source.pose.yaw);
     assert.equal(held.record.committed,false);
+    assert.equal(home?.nativeHome.bodyId,source.bodyId);
+    assert.equal(home.nativeHome.sourceRequest.raidSpawnSequence,undefined);
+    assert.equal(frame.clockElapsed,source.requestedAt);
+    assert.equal(home.relativeTime,floorFloat32(source.requestedAt-home.executionEpoch));
     pendingDisk??=await saveCheckpoint(world,initial.slotId);
     if(current.elapsed-held.at>=.09){held.released=true;held.release();}
    }

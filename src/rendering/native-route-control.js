@@ -1857,12 +1857,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const admitted=current()?actor.current:null;
       counters.admissions++;return Object.freeze({reference,isCurrent:current,isPrepared:()=>current()||pending(),
         isRevoked:()=>!closed&&admitted!==null&&admitted.revokedSequence>admitted.assignmentSequence,
-        flightGateCut(){
+        flightCut(){
           const request=actor?.pendingHomeRequest,prior=admitted?.replacedCivilHome;
-          if(!prior?.gateIds.length||actor.revoked!==admitted||!request||admitted.revokedSequence!==request.requestSequence||
+          if(!prior||actor.revoked!==admitted||!request||admitted.revokedSequence!==request.requestSequence||
              admitted.safeUntil!==request.requestedAt||request.requestedAt>clock?.committedThrough||
              admitted.lastDrawTime>request.requestedAt||!homeRequestCurrent(request,actor))return null;
-          return prior.gateIds;
+          return {at:request.requestedAt,gateIds:prior.gateIds};
         },
         canQuiesceForHomeFlight(next){
           const record=actor?.revoked,prior=record?.replacedCivilHome,request=next?.sourceRequest;

@@ -742,35 +742,36 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     binding.nativeSettlement||binding.nativeInitialIdleBody||binding.nativeIdleCycle);
   const clockBindingCurrent=binding=>!gateClockRemoved(binding)&&(!binding.restoredRepairRecord||binding.restoredRepairRecord.isCurrent())&&
     (!binding.suspendedRecord||binding.suspendedRecord.isCurrent())&&(!binding.motionRecord||binding.motionRecord.isCurrent());
-  function retainedHomeGateReplay(packet){
-    // Keep the submitted pose while the certified leaf finishes its motion.
+  function retainedHomeReplay(packet){
+    // Keep the executed Home pose while its successor is prepared.
     // A revocation does not admit a fresh packet or extend other bindings.
     if(packet!==active||nativeRouteFrame?.sequence!==packet.sequence)return null;
-    let home,gateIds;
+    let home,cut;
     for(const binding of packet.admittedClockBindings){
       if(clockBindingCurrent(binding))continue;
-      const ids=binding.nativeHome&&binding.motionRecord.flightGateCut();
-      if(!ids||home&&!sameNativeHomeRouteReference(home,binding.nativeHome))return null;
-      home=binding.nativeHome;gateIds=ids;
+      const flight=binding.nativeHome&&binding.motionRecord.flightCut();
+      if(!flight||home&&!sameNativeHomeRouteReference(home,binding.nativeHome))return null;
+      home=binding.nativeHome;cut=flight;
     }
     if(!home)return null;
-    const gates=packet.admittedClockBindings.filter(binding=>binding.nativeGate&&gateIds.includes(binding.nativeGate.gateId)&&
+    const gates=packet.admittedClockBindings.filter(binding=>binding.nativeGate&&cut.gateIds.includes(binding.nativeGate.gateId)&&
       sameNativeWorldBoundary(binding.nativeGate.worldBoundary,home.worldBoundary)&&Number.isFinite(binding.resourceEnd));
-    if(!gates.length)return null;
-    const ceiling=Math.max(...gates.map(binding=>(binding.executionEpoch??binding.epoch)+(binding.resourceEnd-binding.epoch)));
+    if(cut.gateIds.length&&!gates.length)return null;
+    if(!gates.length&&nativeRouteFrame.clockElapsed>cut.at)return null;
+    const ceiling=gates.length?Math.max(...gates.map(binding=>(binding.executionEpoch??binding.epoch)+(binding.resourceEnd-binding.epoch))):cut.at;
     return {home,gates,ceiling};
   }
-  function patchPresentation(elapsed, camera, nativeTimes, originDraws, gateReplay) {
+  function patchPresentation(elapsed, camera, nativeTimes, originDraws, homeReplay) {
     if (elapsed !== null) {
       for (const binding of active.clockBindings) {
         if (!active?.retained?.has(binding.id)) continue;
         // A scene can contain long-lived independent motors and a finite
         // resumed body. Each binding retains its own data and revocation cap.
-        const independentGate=gateReplay?.gates.includes(binding);
-        const heldHome=gateReplay&&binding.nativeHome&&sameNativeHomeRouteReference(gateReplay.home,binding.nativeHome);
+        const independentGate=homeReplay?.gates.includes(binding);
+        const heldHome=homeReplay&&binding.nativeHome&&sameNativeHomeRouteReference(homeReplay.home,binding.nativeHome);
         const heldEpoch=heldHome?binding.routeRecord.startTime:null;
         const executionEpoch=binding.barrierOrigin?.proof?.reference.worldBoundary.effectiveTime??binding.motionRecord?.executionEpoch??heldEpoch??binding.executionEpoch??binding.epoch;
-        const packetClockOnly=gateReplay?!independentGate&&!heldHome:
+        const packetClockOnly=homeReplay?!independentGate&&!heldHome:
           !nativePresentationBinding(binding)&&(active.admittedMotionBinding||active.admittedBarrierAdditionBinding||active.admittedBarrierClockCoverageEnd!=null||active.admittedRestoredRepairCoverageEnd!=null);
         const bindingTime=packetClockOnly?Math.min(elapsed,active.metadata.clock.safeUntil):elapsed;
         const resumeCeiling=(binding.nativeResume||binding.nativeStart||binding.nativeConsequence||binding.nativeAnimalCrop||binding.nativeFarmArrival||binding.nativeHome||binding.nativeStroll)&&binding.resourceEnd!==undefined?executionEpoch+(binding.resourceEnd-binding.epoch):binding.motionRecord?.executionEnd??binding.nativeResume?.endTime??binding.nativeStart?.endTime??binding.nativeConsequence?.endTime??binding.nativeFarmArrival?.endTime??binding.nativeHome?.endTime??binding.nativeStroll?.endTime??Infinity;
@@ -980,15 +981,17 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       const candidate = next || active;
       if(!candidate||candidate.admittedActionRecord&&!candidate.admittedActionRecord.isCurrent())return 'stale-binding';
       const stale=candidate.admittedClockBindings.some(binding=>!clockBindingCurrent(binding));
-      const gateReplay=stale&&!next?retainedHomeGateReplay(candidate):null;
-      if(stale&&!gateReplay)return 'stale-binding';
+      const homeReplay=stale&&!next?retainedHomeReplay(candidate):null;
+      if(stale&&!homeReplay)return 'stale-binding';
       // Never replay a packet prepared before a physical commit. f-R4 will
       // coordinate replacement resources; until then retain the last image.
       if(candidate.nativeMutationEpoch!==nativeMutationEpoch||!frameWorldCurrent(candidate))return 'stale-world';
       // Causal mode belongs to the direct connection, not a preparer's tags.
       // Omitting a nativeRoute binding in a later packet cannot restore an
       // unbounded producer clock or bypass the compute replay restriction.
-      const coverage=frameClock(candidate),ceiling=gateReplay?Math.max(coverage.safeUntil,gateReplay.ceiling):coverage?.safeUntil;
+      // Only a retained motor may keep time moving past the stopped Home cut.
+      const coverage=frameClock(candidate),ceiling=homeReplay?.gates.length?Math.max(coverage.safeUntil,homeReplay.ceiling):
+        homeReplay?.ceiling??coverage?.safeUntil;
       const causalLease=routeControl?.clockLease(coverage?.epoch,ceiling),
         effectiveLease=causalLease??candidate.metadata?.clock??null;
       if(nativeMutationFloor!==null&&(!causalLease||causalLease.safeUntil<nativeMutationFloor))return 'causal-floor';
@@ -1044,7 +1047,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       for (const op of active.operations) {
         let witness=null,guardianWitness=null,gateWitness=null;
         if(op.method==='submit'){
-          originDraws=patchPresentation(clockElapsed,camera,nativeTimes,originDraws,gateReplay);
+          originDraws=patchPresentation(clockElapsed,camera,nativeTimes,originDraws,homeReplay);
           if(pose&&!active.gpuWrittenBuffers.has(active.metadata.recoveryPoseWitness?.id))
             witness=submittedRecoveryPose(op,active.resourceSnapshot,active.metadata.recoveryPoseWitness,pose.phase);
           if(guardianUniforms)guardianWitness=submittedGuardianPose(op,active.resourceSnapshot,guardianUniforms,active.gpuWrittenBuffers);
@@ -1062,7 +1065,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       }
       if(submitted&&!active.firstUseTracked){for(const pipeline of active.drawnPipelines)pipeline.firstUseSubmitted=true;active.firstUseTracked=true;}
       const recoveredGuardian=guardianDrawn!==null&&guardianDrawn.size===guardianUniforms.size;
-      if(submitted)nativeRouteFrame={sequence:active.sequence,clockElapsed,...(recoveredPose?{recoveredEncounterPose:{...pose,...recoveredPose}}:{}),...(recoveredGuardian?{recoveredGuardianFall:guardianFall}:{}),...(active.admittedRestoredRepairCoverageEnd!=null?{authorityEpoch:routeControl.status().authorityEpoch}:{}),...(clockElapsed===null?{}:{presentationElapsed:floorFloat32((gateReplay||active.admittedMotionBinding||active.admittedBarrierAdditionBinding||active.admittedBarrierClockCoverageEnd!=null||active.admittedRestoredRepairCoverageEnd!=null)?Math.min(clockElapsed,active.metadata.clock.safeUntil):clockElapsed)}),worldBoundary:frameBoundary(active),bindings:Array.from(nativeTimes.values())};
+      if(submitted)nativeRouteFrame={sequence:active.sequence,clockElapsed,...(recoveredPose?{recoveredEncounterPose:{...pose,...recoveredPose}}:{}),...(recoveredGuardian?{recoveredGuardianFall:guardianFall}:{}),...(active.admittedRestoredRepairCoverageEnd!=null?{authorityEpoch:routeControl.status().authorityEpoch}:{}),...(clockElapsed===null?{}:{presentationElapsed:floorFloat32((homeReplay||active.admittedMotionBinding||active.admittedBarrierAdditionBinding||active.admittedBarrierClockCoverageEnd!=null||active.admittedRestoredRepairCoverageEnd!=null)?Math.min(clockElapsed,active.metadata.clock.safeUntil):clockElapsed)}),worldBoundary:frameBoundary(active),bindings:Array.from(nativeTimes.values())};
       if(submitted&&gateDrawn&&gateDrawn.size===gateUniforms.length){
         const samples=gateUniforms.map(({gateId,opening})=>({gateId,opening}));
         if(refugeGates)nativeRouteFrame.recoveredRefugeGateOpenings=samples;
