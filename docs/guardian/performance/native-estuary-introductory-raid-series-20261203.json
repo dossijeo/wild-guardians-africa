@@ -7,6 +7,24 @@
     "mangroveSettlementVersion": 2
   },
   "controls": {
+    "movingHomeAtFourthSpawn": {
+      "hiringProfile": "olderFemale",
+      "preSpawnStepsSeconds": [0.05, 1],
+      "result": "unsupported mover in both controls",
+      "day": 4,
+      "elapsed": 2132.678094768564,
+      "worker": {
+        "id": "worker-11",
+        "before": "returning with native-home",
+        "atSpawn": "fleeing without nativeRouteAdmission",
+        "x": 77.83918187550893,
+        "z": 2
+      },
+      "animal": {"id": "animal-12", "species": "lion", "status": "entering", "targetId": null},
+      "gate": {"id": "structure-3", "opening": 1, "hp": 120},
+      "dynamicBodies": false,
+      "control": "youngMale completed all five nights with one-second advances before each spawn"
+    },
     "previousBranch": {
       "last": {
         "day": 2,

@@ -1256,9 +1256,13 @@ ticket 7 presenta el derrumbe suajili y conserva el reloj de Retreat.
 El envío 77 confirma la ausencia a la hora de `RaidEnded` y la derrota.
 La Empalizada sigue cerrada a 120 HP, `worker-13` sigue en Home y Draw
 drena desde el menú de resultado. Quedan la partida física continua y la
-cadencia de esta cohorte. El contraste con `olderFemale` y avances de un
-segundo antes del nacimiento registró `unsupported mover`; queda aislar
-qué condición rechaza esa combinación.
+cadencia de esta cohorte. Con `olderFemale`, la cuarta incursión se
+detiene al nacer el león (t=2132,678 s): `worker-11` aún ejecuta Home18
+de regreso con la Empalizada abierta, y `RaidSpawned` cambia su estado a
+`fleeing` sin adquirir el relevo nativo. Ocurre tanto con avances de
+0,05 s cerca del nacimiento como con avances de 1 s. `youngMale`
+completa las cinco noches también con avances de 1 s. Queda por admitir
+el relevo de Home18 y acreditar la separación de ambos cuerpos.
 [Recibo de la campaña del estuario](performance/native-estuary-introductory-raid-series-20261203.json).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
