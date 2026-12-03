@@ -1264,8 +1264,16 @@ ordinaria. En ambas partidas hubo tres cruces con la hoja completamente
 abierta, dos golpes distintos a `plant-5` y `plant-7`, una retirada,
 regreso con el cuerpo 3 a Idle sin heridas y drenaje desde el menú.
 La segunda noche de los dos modelos se verificó en CPU. Sigue abierto el
-criterio general de puertas con otras cohortes y fallos de dispositivo.
+criterio general de puertas con otras cohortes y fronteras de pérdida.
 [Recibo NVIDIA de Zarzas y Reforzado](performance/native-savanna-mobile-gates-20261203.json).
+
+En ambas partidas se verificó también la pérdida terminal de Draw durante
+la apertura. El primer envío del sustituto conserva el Farm23 adquirido y
+su motor. Zarzas conserva la edad cero al recargar y Reforzado conserva
+0,10 s de marcha. Continúan los tres cruces y el regreso a Idle y ambos
+sustitutos drenan desde el menú. El control determinista exige ambos
+relojes y rechaza el paquete que omite el del portón.
+[Recibo de pérdida y reemplazo](performance/native-savanna-mobile-gate-recovery-20261203.json).
 
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
