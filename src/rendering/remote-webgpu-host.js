@@ -915,7 +915,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     return true;
   }
   function present() {
-    if (stopped || failed) return;
+    if (stopped || failed || deviceDestroyRequested) return;
     frameHandle = requestFrame(present);
     const at = absoluteNow(), holdId = nativeMutationHold?.holdId ?? null;
     const outcome = draw();
@@ -928,6 +928,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
   }
   function draw(trigger = 'raf') {
     if (stopped || failed) return 'stopped';
+    if(deviceDestroyRequested)return 'device-destroying';
     if (hidden) return 'hidden';
     if(nativeConsumerRetirement)return 'consumer-retirement';
     if(nativeMutationHold){nativeMutationHold.presentationMissed=true;return 'mutation-hold';} // No submission between drain and release.

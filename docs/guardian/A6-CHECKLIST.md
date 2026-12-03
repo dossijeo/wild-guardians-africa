@@ -1160,6 +1160,15 @@ carrera y rechaza omitir la hoja o el ciclo, o cambiar la asignación del ciclo.
 [Control de recuperación](../../tests/native-civil-gate-closing-recovery.test.js) ·
 [Recibo NVIDIA](performance/native-mangrove-civil-gate-close-20261203.json).
 
+La solicitud de destrucción del dispositivo detiene RAF y cualquier dibujo
+desde la liberación de una mutación. El control determinista retiene el aviso
+`device.lost` después de que Draw recibe la solicitud. Comprueba que el mismo
+intervalo producía un envío tardío, tanto al repetir el cuadro activo como al
+presentar uno pendiente. Los controles del portón también fuerzan una
+oportunidad de dibujo en ese intervalo y exigen cero envíos. El retiro sigue
+usando el aviso real del dispositivo.
+[Controles del transporte](../../tests/remote-webgpu.test.js).
+
 La receta de estuario 2 de Manglares usa el mismo apoyo y barrido nativos.
 En la semilla 712, la posición (83, 0) tiene el mismo suelo plano que (86, 2),
 pero el volumen de la hoja invade el polígono 4 del edificio `suajili-05`.

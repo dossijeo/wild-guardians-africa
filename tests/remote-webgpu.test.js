@@ -1790,6 +1790,40 @@ test('native mapping rejection and device loss restore proxy mapState', async ()
   await rejected; assert.equal(buffer.mapState, 'unmapped');
 });
 
+for (const queued of [false, true]) {
+  test(`explicit device destruction stops ${queued ? 'the pending frame' : 'active replay'} before lost resolves`, async () => {
+    const f = await fixture();
+    const destroy = f.gpu.device.destroy.bind(f.gpu.device);
+    let destructionRequested = false;
+    f.gpu.device.destroy = () => { destructionRequested = true; };
+    try {
+      const first = f.frame(1);
+      await flush(); await f.host.idle(); f.host.present();
+      const active = await first;
+      assert.equal(f.gpu.canvasSubmissions.length, 1);
+      const pending = queued ? f.frame(2).then(value => ({ value }), error => ({ error })) : null;
+      await flush(); await f.host.idle();
+      assert.equal(f.host.inspect().pendingSequence !== null, queued);
+
+      f.client.device.destroy();
+      await flush();
+      assert(destructionRequested);
+      f.host.present();
+      assert.equal(f.gpu.canvasSubmissions.length, 1);
+      assert.equal(f.host.inspect().activeSequence, active.sequence);
+
+      destroy();
+      assert.equal((await f.client.device.lost).reason, 'destroyed');
+      if (pending) assert.match((await pending).error.message, /device lost/i);
+    } finally {
+      destroy();
+      await flush();
+      f.client.dispose();
+      await f.host.dispose();
+    }
+  });
+}
+
 async function storageFixture(access = 'read-only-storage', usage = 168) {
   const f = await fixture();
   const storage = f.client.device.createBuffer({ size: 16, usage });

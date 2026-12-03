@@ -72,7 +72,21 @@ for(const phase of ['READY','GO','motion'])test(`a civil gate retains the Idle c
   assert(phase==='motion'?heldAt>at&&opening(before)>0&&opening(before)<1:heldAt===at&&opening(before)===1);
   const claim=()=>world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
   const hold=committed?claim():null;hold?.catch(()=>{});
-  world.gpu.device.destroy();world.retireResourceEndpoint();
+  const notifyLost=world.gpu.device.destroy.bind(world.gpu.device);
+  let destructionRequested=false;
+  world.gpu.device.destroy=()=>{destructionRequested=true;};
+  world.client.device.destroy();
+  await flush();
+  try{
+   assert(destructionRequested);
+   const submissions=world.gpu.canvasSubmissions.length;
+   world.host.present();
+   assert.equal(world.gpu.canvasSubmissions.length,submissions);
+  }finally{
+   world.gpu.device.destroy=notifyLost;
+   notifyLost();
+  }
+  world.retireResourceEndpoint();
   if(!committed)await untilProduction(world,()=>world.authority.nativeIntentControlStatus().current?.drained===true,{publish:false});
   const receipt=await (hold??claim()),result=await command;
   const held=phase==='motion'?abandoned.resources.worldBoundary:result.gateMotionRecoveryCut.worldBoundary;
