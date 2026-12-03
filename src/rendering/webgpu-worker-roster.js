@@ -816,9 +816,9 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
    await entry.ready;
    if(!restoringCarry)await entry.bakeResourcePromise;
    await entry.bakeRequestPromise;check();
-   // A cold fleeing worker can admit its stationary Idle clip while Walk downloads.
-   // Join that installation before asking the same rig to install Walk.
-   if((home||farm&&entity.nativeRouteAdmission==='pending-farm-flight-restore')&&!entry.actor?.hasBakedWalking?.()&&entry.idlePending){
+   // Idle may already own the rig when a gate wait or a flight request needs Walk.
+   // Join its installation before asking the same rig to install Walk.
+   if((home||farm)&&!entry.actor?.hasBakedWalking?.()&&entry.idlePending){
     await entry.idleRequestPromise;check();
     resumeBakedWalk(id,entry);await entry.bakeResourcePromise;check();
     await entry.bakeRequestPromise;check();

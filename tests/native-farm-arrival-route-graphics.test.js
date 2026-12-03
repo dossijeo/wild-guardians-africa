@@ -5,6 +5,8 @@ import {WebGPURenderer,NodeMaterial} from 'three/webgpu';
 import {vec4} from 'three/tsl';
 import Renderer from '../node_modules/three/src/renderers/common/Renderer.js';
 import {nativeFarmArrivalGraphicsFixture as fixture} from './helpers/native-farm-arrival-route-graphics.js';
+import {nativeFarmArrivalRouteFixture} from './helpers/native-farm-arrival-route.js';
+import {nativeWorkerGraphicsFixture} from './helpers/native-task-consequence-graphics.js';
 import {PROFILES} from '../src/simulation/workforce.js';
 import {installRemoteClockBindings} from '../src/rendering/remote-clock-bindings.js';
 import {createWebGpuPicker} from '../src/rendering/webgpu-picker.js';
@@ -12,6 +14,44 @@ import {createThreadedSpatialWorld} from '../src/world/wild-engine/spatial-threa
 
 function meshes(root){const out=[];root.traverse(mesh=>{if(mesh.isMesh&&!mesh.userData.wgCpuPickProxy)out.push({mesh,geometry:mesh.geometry,index:mesh.geometry.index,material:mesh.material,visible:mesh.visible});});return out;}
 const owned=f=>f.registry.status().owned.filter(r=>r.namespace==='native-gpu-motion');
+
+test('Farm admission joins Idle preparation from the preceding gate wait before installing Walking',async()=>{
+ const native=nativeFarmArrivalRouteFixture({peer:true,profile:'olderFemale'}),initial=structuredClone(native.state);
+ const waiting=initial.workers.find(worker=>worker.id===native.worker.id);
+ delete waiting.nativeRouteAdmission;
+ waiting.gateWaiting=true;
+ let releaseIdle,releaseWalk,signalIdle,f,part,settled=false;
+ const idle=new Promise(resolve=>{releaseIdle=resolve;}),walk=new Promise(resolve=>{releaseWalk=resolve;});
+ const idleStarted=new Promise(resolve=>{signalIdle=resolve;});
+ try{
+  f=await nativeWorkerGraphicsFixture({...native,actor:native.worker.id},{
+   initialState:initial,idle:true,clips:['Walk_Skip','Idle'],coldWalk:true,
+   beforeBake(clip){if(clip==='Idle'){signalIdle();return idle;}return walk;}
+  });
+  await idleStarted;
+  const actor=f.roster.get(native.worker.id);
+  assert(actor.root.visible);
+  assert.equal(actor.hasBakedWalking(),false);
+  f.state.workers=[structuredClone(native.worker)];f.roster.sync();
+  const prepared=native.planner.prepareNativeFarmArrivalRouteProposal(native.requestSource);
+  assert.equal(prepared.status,'proposed');
+  const support=f.terrain.prepareNativeFarmArrivalProposal(prepared.proposal,{terrainManifest:f.manifest});
+  assert(support.valid());
+  const pending=f.roster.prepareNativeFarmArrivalProposal(support,{getPickTime:f.getPickTime});
+  pending.then(()=>{settled=true;},()=>{settled=true;});
+  releaseWalk();
+  await new Promise(resolve=>setImmediate(resolve));
+  if(settled)await pending;
+  assert.equal(settled,false);
+  releaseIdle();
+  part=await pending;
+  assert(part.valid());
+  assert.equal(f.roster.get(native.worker.id),actor);
+  assert(actor.hasBakedWalking());
+  assert.equal(f.acquires,1);
+  assert.deepEqual(f.errors,[]);
+ }finally{releaseWalk();releaseIdle();part?.cancel();if(f)f.close();else native.close();}
+});
 
 for(const profile of PROFILES)for(const urgent of [false,true])test(`${profile.id} ${urgent?'running':'walking'} Farm preparation keeps the original actor/root/geometries/indices and source ownership`,async()=>{
  const f=await fixture({profile:profile.id,urgent});let part;try{const actor=f.roster.get(f.actor),root=actor.root,anchor=root.position.clone(),before=meshes(root),body=f.body(1),source=f.requestSource;assert.equal(f.acquires,1);assert.equal(f.worker.taskId,null);assert.equal(f.worker.status,'arriving');assert.equal(f.planner.nativeHomeRouteBinding(f.nativeActor),null);assert.equal(f.planner.nativeTaskStartBinding(f.nativeActor),null);part=await f.roster.prepareNativeFarmArrivalProposal(f.support,{getPickTime:f.getPickTime});assert(part.valid());assert.equal(f.roster.get(f.actor),actor);assert.equal(f.acquires,1);assert(part.request.options.include.every(mesh=>before.some(v=>v.mesh===mesh)));assert.deepEqual(f.body(1),body);assert.deepEqual(f.planner.nativeFarmArrivalRequestReference(f.nativeActor),source);part.activate();part.rollback();for(const v of before){assert.equal(v.mesh.material,v.material);assert.equal(v.mesh.visible,v.visible);}part.activate();const data=f.commitFarm();part.validateCommit(data);part.finalize(data);f.sync();f.flush();assert.equal(f.roster.get(f.actor),actor);assert.equal(actor.root,root);assert(root.position.equals(anchor));for(const v of before){assert.equal(v.mesh.geometry,v.geometry);assert.equal(v.mesh.geometry.index,v.index);}assert.equal(owned(f).length,1);assert.equal(f.acquires,1);assert.equal(f.worker.nativeRouteAdmission,'native-farm-arrival');f.advance(.2);f.setPickTime(f.proposal.startTime+.2);f.sync();const restore=actor.preparePick();restore();assert.notDeepEqual(f.body(1),body);assert(root.position.equals(anchor));assert.equal(f.planner.nativeGameExecutionState(),1);assert.deepEqual(f.errors,[]);}finally{part?.cancel();f.close();}
