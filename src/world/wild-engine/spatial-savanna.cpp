@@ -93,7 +93,7 @@ struct PropKeyHash {size_t operator()(const PropKey& key)const{
 struct Pond {double x,z,radius,level;};
 struct ChunkSpatialSample {std::vector<double> lattice;std::vector<Pond> ponds;};
 struct WaterPoint {double x,z;};
-struct Barrier {int id;float x,z,halfX,halfZ,yaw,c,s;uint8_t passMask;};
+struct Barrier {int id;float x,z,halfX,halfZ,yaw,c,s;uint8_t passMask;std::array<int,3> fixedGate{};};
 struct BarrierStateRecord {int32_t id;float x,z,halfX,halfZ,yaw;int32_t passMask;};
 static_assert(sizeof(BarrierStateRecord)==28);
 constexpr int maxPolygonVertices=64;
@@ -869,7 +869,7 @@ bool wallSegmentClear(double x,double z,double nx,double nz,
     for(const int id:bucket->second){
       if(ignored&&std::find(ignored,ignored+ignoredCount,id)!=ignored+ignoredCount)continue;
       const Barrier& wall=index.byId.at(id);
-      if(!includePassable&&(wall.passMask&profileBit))continue;
+      if((!includePassable||workerNow&&wall.fixedGate[2]==id)&&(wall.passMask&profileBit))continue;
       const double dx=x-wall.x,dz=z-wall.z,ex=nx-wall.x,ez=nz-wall.z;
       const double a[2]={dx*wall.c-dz*wall.s,dx*wall.s+dz*wall.c};
       const double b[2]={ex*wall.c-ez*wall.s,ex*wall.s+ez*wall.c};
@@ -1262,6 +1262,7 @@ bool preparedNavigationCurrent(const PreparedChunkNavigation& prepared){
 struct TerrainProposal;
 struct WorldResourcePreview {
   bool gateAddition=false,gateRemoval=false,fixedGateRemoval=false,centerCollapse=false;
+  int fixedGateCount=0;
   int workCenter=0;
   std::array<int,3> gateRemovalIds{};
   std::vector<float> barrierAdditions;
@@ -1718,7 +1719,8 @@ void flushBarrierBatch(){
 SpatialStaticMutation barrierMutation(const Barrier& barrier,int affectedMask=3){
   SpatialStaticMutation shape;
   shape.x=barrier.x;shape.z=barrier.z;shape.halfX=barrier.halfX;shape.halfZ=barrier.halfZ;
-  shape.c=barrier.c;shape.s=barrier.s;shape.passMask=barrier.passMask;shape.affectedMask=affectedMask;
+  shape.c=barrier.c;shape.s=barrier.s;shape.passMask=barrier.passMask;
+  shape.affectedMask=barrier.fixedGate[2]&&barrier.fixedGate[2]==barrier.id?affectedMask&~1:affectedMask;
   const double ex=std::abs(shape.c)*shape.halfX+std::abs(shape.s)*shape.halfZ,
     ez=std::abs(shape.s)*shape.halfX+std::abs(shape.c)*shape.halfZ;
   shape.minX=shape.x-ex;shape.maxX=shape.x+ex;shape.minZ=shape.z-ez;shape.maxZ=shape.z+ez;
@@ -1732,22 +1734,23 @@ SpatialStaticMutation polygonMutation(const PolygonObstacle& polygon){
   shape.minX=polygon.minX;shape.maxX=polygon.maxX;shape.minZ=polygon.minZ;shape.maxZ=polygon.maxZ;
   return shape;
 }
-bool barrierBatchPreflight(int count){
+bool fixedPassageRow(int row,int fixedGateCount){return row<3*fixedGateCount&&row%3==2;}
+bool barrierBatchPreflight(int count,int fixedGateCount=0){
   if(!spatialIntentStaticProtectionActive())return true;
   std::vector<SpatialStaticMutation> shapes;shapes.reserve(size_t(count));
   for(int i=0;i<count;i++){
     const size_t at=size_t(i)*6;const float yaw=barrierBatch[at+4];
     const Barrier barrier={0,barrierBatch[at],barrierBatch[at+1],barrierBatch[at+2],barrierBatch[at+3],yaw,
       float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(barrierBatch[at+5])};
-    shapes.push_back(barrierMutation(barrier));
+    shapes.push_back(barrierMutation(barrier,fixedPassageRow(i,fixedGateCount)?2:3));
   }
   return spatialIntentStaticPreflight(shapes.data(),count);
 }
-int addBarrier(float x,float z,float halfX,float halfZ,int passMask,float yaw=0){
+int addBarrier(float x,float z,float halfX,float halfZ,int passMask,float yaw=0,const std::array<int,3>& fixedGate={}){
   if(!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(halfX)||!std::isfinite(halfZ)||
      !std::isfinite(yaw)||halfX<=0||halfZ<=0||halfX>100||halfZ>100||passMask<0||passMask>3||
      nextBarrierId==std::numeric_limits<int>::max())return 0;
-  const Barrier barrier={nextBarrierId,x,z,halfX,halfZ,yaw,float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(passMask)};
+  const Barrier barrier={nextBarrierId,x,z,halfX,halfZ,yaw,float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(passMask),fixedGate};
   const auto shape=barrierMutation(barrier);const auto ticket=spatialIntentStaticBefore(&shape,1);
   if(!ticket.allowed)return 0;
   nextBarrierId++;
@@ -2680,11 +2683,11 @@ int spatial_select_nav_profile(int worker){
 int spatial_add_wall(float x,float z,float halfX,float halfZ){
   return addBarrier(x,z,halfX,halfZ,0);
 }
-int spatial_remove_wall(int id){
+static int removeWall(int id,bool fixedGateRemoval=false){
   if(!spatialIntentGateProxyRetirementAllowed(id))return 0;
   auto& index=barrierIndex();
   const auto it=index.byId.find(id);
-  if(it==index.byId.end())return 0;
+  if(it==index.byId.end()||it->second.fixedGate[2]&&!fixedGateRemoval)return 0;
   const Barrier barrier=it->second;
   const auto ticket=spatialIntentStaticBefore(nullptr,0);
   indexBarrier(barrier,false);
@@ -2693,6 +2696,7 @@ int spatial_remove_wall(int id){
   spatialIntentStaticCommitted(ticket);
   return 1;
 }
+int spatial_remove_wall(int id){return removeWall(id);}
 int spatial_remove_barrier(int id){return spatial_remove_wall(id);}
 float* spatial_polygon_input_ptr(int count){
   if(count<3||count>maxPolygonVertices)return nullptr;
@@ -2805,7 +2809,7 @@ int* spatial_barrier_removal_ptr(int count){
 }
 // Retire and add authorized rigid pieces as one local sector refresh. This is
 // needed when the game converts an existing wall into an automatic gate.
-int spatial_apply_barrier_batch(int removeCount,int addCount){
+static int applyBarrierBatch(int removeCount,int addCount,int fixedGateCount=0,bool fixedGateRemoval=false){
   if(removeCount<0||removeCount>1024||addCount<0||addCount>1024||
      removeCount+addCount==0||barrierRemovalIds.size()<size_t(removeCount)||
      barrierBatch.size()<size_t(addCount)*6||
@@ -2815,6 +2819,11 @@ int spatial_apply_barrier_batch(int removeCount,int addCount){
     const int id=barrierRemovalIds[i];
     if(!unique.insert(id).second||!barrierIndex().byId.count(id)||!spatialIntentGateProxyRetirementAllowed(id))return 0;
   }
+  for(int id:unique){
+    const auto& group=barrierIndex().byId.at(id).fixedGate;
+    if(group[2]&&((!fixedGateRemoval&&spatialIntentStaticProtectionActive())||
+       !std::all_of(group.begin(),group.end(),[&](int member){return unique.count(member); })))return 0;
+  }
   for(int i=0;i<addCount;i++){
     const float x=barrierBatch[i*6],z=barrierBatch[i*6+1];
     const float halfX=barrierBatch[i*6+2],halfZ=barrierBatch[i*6+3];
@@ -2823,15 +2832,33 @@ int spatial_apply_barrier_batch(int removeCount,int addCount){
        !std::isfinite(yaw)||halfX<=0||halfZ<=0||halfX>100||halfZ>100||
        !std::isfinite(passMask)||passMask<0||passMask>3||std::floor(passMask)!=passMask)return 0;
   }
-  if(!barrierBatchPreflight(addCount))return 0;
+  if(!barrierBatchPreflight(addCount,fixedGateCount))return 0;
   barrierBatchIds.resize(addCount);
   batchingBarriers=true;
-  for(int i=0;i<removeCount;i++)spatial_remove_barrier(barrierRemovalIds[i]);
-  for(int i=0;i<addCount;i++)barrierBatchIds[i]=addBarrier(
-    barrierBatch[i*6],barrierBatch[i*6+1],barrierBatch[i*6+2],barrierBatch[i*6+3],
-    int(barrierBatch[i*6+5]),barrierBatch[i*6+4]);
+  for(int i=0;i<removeCount;i++)removeWall(barrierRemovalIds[i],true);
+  const int first=nextBarrierId;
+  for(int i=0;i<addCount;i++){
+    const int left=first+i-i%3;
+    const std::array<int,3> group=i<3*fixedGateCount?std::array<int,3>{left,left+1,left+2}:std::array<int,3>{};
+    barrierBatchIds[i]=addBarrier(barrierBatch[i*6],barrierBatch[i*6+1],barrierBatch[i*6+2],barrierBatch[i*6+3],
+      int(barrierBatch[i*6+5]),barrierBatch[i*6+4],group);
+  }
   batchingBarriers=false;
   flushBarrierBatch();
+  return 1;
+}
+int spatial_apply_barrier_batch(int removeCount,int addCount){return applyBarrierBatch(removeCount,addCount);}
+// Bootstrap has already matched these IDs to the complete Game wall geometry.
+// Once bodies or gate proofs exist, only a typed world commit can install them.
+EMSCRIPTEN_KEEPALIVE int spatial_register_fixed_gate(int left,int right,int passage){
+  if(spatialIntentStaticProtectionActive()||left<=0||right<=0||passage<=0||left==right||left==passage||right==passage)return 0;
+  const std::array<int,3> ids{left,right,passage};auto& barriers=barrierIndex().byId;
+  for(size_t i=0;i<ids.size();i++){
+    const auto found=barriers.find(ids[i]);
+    if(found==barriers.end()||found->second.passMask!=(i==2?1:0)||
+       found->second.fixedGate[2]&&found->second.fixedGate!=ids)return 0;
+  }
+  for(int id:ids)barriers.at(id).fixedGate=ids;
   return 1;
 }
 uint32_t spatial_world_seed(){return worldSeed;}
@@ -2947,6 +2974,7 @@ int spatial_set_barrier_passability(int id,int passMask){
   if(it==index.byId.end())return 0;
   Barrier& barrier=it->second;
   if(barrier.passMask!=passMask){
+    if(barrier.fixedGate[2])return 0;
     Barrier proposed=barrier;proposed.passMask=uint8_t(passMask);
     const int tightened=int(barrier.passMask)&~passMask;
     const auto shape=barrierMutation(proposed,tightened);
@@ -3039,7 +3067,7 @@ int applyWorldProposalInput(const SpatialWorldProposalInput& input){
   ScopedWorldProposalInputs scratch;int result=0;
   if(input.kind==2){
     barrierBatch=input.floats;barrierRemovalIds.assign(input.integers.begin(),input.integers.end());
-    result=spatial_apply_barrier_batch(input.mode,int(input.floats.size()/6));
+    result=applyBarrierBatch(input.mode,int(input.floats.size()/6),input.fixedGateCount,input.requiresBoundBarrier&&input.mode==3);
     if(result==1)worldProposalResult.assign(barrierBatchIds.begin(),barrierBatchIds.end());
   }else if(input.kind==3){
     polygonInput=input.floats;
@@ -3133,10 +3161,10 @@ int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captur
       // Fixed passages contribute two rigid frames and one worker-passable
       // envelope before the ordinary solid rows of the same paid chain.
       const int row=i/6;
-      const int expectedMask=row<3*fixedGateCount&&row%3==2?1:0;
-      if(captureResources&&f[i+5]!=expectedMask)return -1;
+      const bool passage=fixedPassageRow(row,fixedGateCount);
+      if((captureResources||fixedGateCount)&&f[i+5]!=(passage?1:0))return -1;
       const float yaw=f[i+4];const Barrier barrier={0,f[i],f[i+1],f[i+2],f[i+3],yaw,
-        float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(f[i+5])};shapes.push_back(barrierMutation(barrier));
+        float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(f[i+5])};shapes.push_back(barrierMutation(barrier,passage?2:3));
     }
   }else if(kind==3){
     if(centerAddition){if((intCount-1)%3||!workCenterAvailable(ids[0]))return -1;}
@@ -3180,7 +3208,7 @@ int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captur
   }else if(kind==spatialVillageFoundationKind){
     if(!captureResources)return -1;
   }else return -1;
-  const SpatialWorldProposalInput input{kind,mode,f,ids,std::nullopt,fixedGateCount>0};
+  const SpatialWorldProposalInput input{kind,mode,f,ids,std::nullopt,fixedGateCount>0,fixedGateCount};
   if(centerAddition&&intCount>1){
     auto replacement=removedProps();
     if(!appendResidentSuppressions(ids,1,replacement))return -1;
@@ -3201,7 +3229,7 @@ int stageWorldProposal(int kind,int mode,int floatCount,int intCount,bool captur
     if(spatialIntentWorldProposalSnapshot(identity)!=1)return -2;
     if(candidate.publishChunks)for(const auto& [point,data]:candidate.chunks)candidate.changes.insert(candidate.changes.end(),{1,point.first,point.second});
     for(const auto& point:candidate.removed)candidate.changes.insert(candidate.changes.end(),{2,point.first,point.second});
-    if(kind==2)candidate.barrierAdditions=f;
+    if(kind==2){candidate.barrierAdditions=f;candidate.fixedGateCount=fixedGateCount;}
     if(centerAddition)candidate.workCenter=ids[0];
     candidate.header={1,identity[0],identity[1],identity[3],double(kind),double(candidate.changes.size()/3),
       double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
@@ -3258,6 +3286,10 @@ EMSCRIPTEN_KEEPALIVE int spatial_world_fixed_gate_stage(int gateCount,int floatC
   if(gateCount<1)return -1;
   return stageWorldProposal(2,0,floatCount,0,true,nullptr,gateCount);
 }
+EMSCRIPTEN_KEEPALIVE int spatial_world_fixed_gate_inspect(int gateCount,int floatCount){
+  if(gateCount<1)return -1;
+  return stageWorldProposal(2,0,floatCount,0,false,nullptr,gateCount);
+}
 EMSCRIPTEN_KEEPALIVE int spatial_world_fixed_gate_removal_stage(int left,int right,int passage){
   const std::array<int,3> ids{left,right,passage};
   if(left<=0||right<=0||passage<=0||left==right||left==passage||right==passage||worldProposalFloatInput.size()!=18)return -1;
@@ -3266,7 +3298,7 @@ EMSCRIPTEN_KEEPALIVE int spatial_world_fixed_gate_removal_stage(int left,int rig
     if(found==barrierIndex().byId.end()||!spatialIntentGateProxyRetirementAllowed(ids[i]))return -2;
     const auto& barrier=found->second;const auto* expected=worldProposalFloatInput.data()+6*i;
     const int mask=i==2?1:0;
-    if(barrier.passMask!=mask||expected[5]!=mask||barrier.x!=expected[0]||barrier.z!=expected[1]||
+    if(barrier.fixedGate!=ids||barrier.passMask!=mask||expected[5]!=mask||barrier.x!=expected[0]||barrier.z!=expected[1]||
        barrier.halfX!=expected[2]||barrier.halfZ!=expected[3]||barrier.yaw!=expected[4])return -2;
   }
   // Removing an obstacle opens the graph. Retain every acquired route and
@@ -3349,7 +3381,7 @@ static int revalidateBarrierResources(double session,double ticket,bool gateAddi
   if(worldResourcePreview->header[4]!=2||worldResourcePreview->header[1]!=session||worldResourcePreview->header[2]!=ticket||
      (worldResourcePreview->barrierAdditions.empty()&&!worldResourcePreview->fixedGateRemoval))return -1;
   const auto& f=worldResourcePreview->barrierAdditions;std::vector<SpatialStaticMutation> shapes;
-  for(size_t i=0;i<f.size();i+=6){const float yaw=f[i+4];const Barrier b={0,f[i],f[i+1],f[i+2],f[i+3],yaw,float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(f[i+5])};shapes.push_back(barrierMutation(b));}
+  for(size_t i=0;i<f.size();i+=6){const float yaw=f[i+4];const Barrier b={0,f[i],f[i+1],f[i+2],f[i+3],yaw,float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(f[i+5])};shapes.push_back(barrierMutation(b,fixedPassageRow(int(i/6),worldResourcePreview->fixedGateCount)?2:3));}
   std::array<double,8> translation{};const int result=spatialIntentRevalidateBarrierAddition(session,ticket,shapes.data(),int(shapes.size()),translation);
   if(result!=1){if(result!=-1)worldResourcePreview.reset();return result;}
   std::array<double,6> identity{};if(spatialIntentWorldProposalSnapshot(identity)!=1){worldResourcePreview.reset();return -2;}

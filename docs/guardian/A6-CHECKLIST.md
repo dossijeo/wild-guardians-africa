@@ -1031,6 +1031,22 @@ control antes de READY también entregó la respuesta tardía al receptor
 retirado y comprobó que la compra seguía pendiente de un nuevo ticket.
 [Recibo de pérdida durante la preparación](performance/native-fixed-gate-prepare-loss-20261203.json).
 
+La certificación de rutas distingue la envolvente del vano fijo de un
+overlay suelto. El trío de barreras conserva su identidad al adquirir la
+compra y al recargar el guardado. Farm23 y Home18 pueden atravesar la
+envolvente si el disco del trabajador evita ambos pilares. El animal
+continúa sujeto a las tres barreras. En el control diurno de Desierto, el
+mismo trabajador cruza en ambos sentidos, vuelve a Idle tras la incursión y
+repite el recorrido al recargar. Con Piedra, el facóquero parte de la misma
+posición y mantiene el objetivo del control sin vano. Su ruta cruza el plano
+del vano en x=−11, frente a x=−17 en el control. Los binarios standalone y
+pthread comprueban también que un overlay con el mismo permiso y sin el
+trío acreditado sigue rechazando la ejecución. La recarga desde el menú
+presentó Farm23 cruzando el vano en NVIDIA. En esa sesión, la incursión
+posterior no llegó a publicar Home18 ni Route26. Sigue abierta la
+calificación del recorrido mixto en la aplicación.
+[Control de rutas y recibo físico](performance/native-fixed-gate-crossing-20261203.json).
+
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,
 corredor, reloj y el segundo motor. Settlement17 abona una sola entrega incluso

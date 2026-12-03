@@ -39,6 +39,7 @@ struct SpatialWorldProposalInput {
   int kind=0,mode=0;std::vector<float> floats;std::vector<int32_t> integers;
   std::optional<SpatialShieldCropStop> shieldCrop;
   bool requiresBoundBarrier=false;
+  int fixedGateCount=0;
 };
 int spatialIntentStageWorld(const SpatialWorldProposalInput&,const SpatialStaticMutation*,int count,bool requireRetained=false,bool checkBodies=false);
 void spatialIntentCompleteShieldCropStop(const SpatialShieldCropStop&,int polygon);

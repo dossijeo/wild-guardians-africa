@@ -1,5 +1,5 @@
-import {fixedGateProxies,nativeGateCollisionProxies,spatialStructureBarriers,removeSpatialStructure} from './spatial-wall-bridge.js';
-import {gateScale,nativeGateModelId} from '../gate-passages.js';
+import {fixedGateProxies,nativeGateCollisionProxies,registerSpatialFixedGate,spatialStructureBarriers,removeSpatialStructure} from './spatial-wall-bridge.js';
+import {gateScale,isFixedGate,nativeGateModelId} from '../gate-passages.js';
 import {copyNativeBarrierAdditionAttestation,nativeBarrierAdditionGates,nativeBarrierAdditionOwners,nativeBarrierAdditionParts} from '../native-barrier-addition.js';
 import {sameNativeWorldBoundary} from '../native-world-boundary.js';
 
@@ -80,8 +80,10 @@ export function createSpatialWallMirror(core){
       for(const [id] of removeBatch)installed.delete(id);
       let index=0;
       addBatch.forEach(([id,wall],item)=>{
+        const ownerIds=ids.slice(index,index+parts[item].length);
+        if(isFixedGate(wall))registerSpatialFixedGate(core,ownerIds);
         installed.set(id,{signature:signature(wall),bounds:additionBounds[firstAdd+item],
-          ids:ids.slice(index,index+parts[item].length)});
+          ids:ownerIds});
         index+=parts[item].length;
       });
     }
@@ -237,7 +239,12 @@ export function createSpatialWallMirror(core){
       nextRecords.push([row.entityId,{...record,ids:[...row.ids],bounds:boundsForNativeBarriers(parts)}]);
     }
     remapped.sort((a,b)=>a.id-b.id);
-    return {barriers:remapped,adopt(){for(const [id,record] of nextRecords)installed.set(id,record);}};
+    return {barriers:remapped,adopt(){
+      for(const [id,record] of nextRecords){
+        if(isFixedGate(gates.get(id)))registerSpatialFixedGate(core,record.ids);
+        installed.set(id,record);
+      }
+    }};
   }
 
   return {sync,captureOwners,prepareBootstrap,adoptNativeAdditions,prepareNativeAdditionAdoption,prepareNativeRemovalAdoption,clear,revision:()=>revision,routeUnaffectedSince,

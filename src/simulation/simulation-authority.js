@@ -1331,9 +1331,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     catch(error){if(error instanceof SpatialChunkUnavailable&&nativeBodies)return coldStructureRejection(error);if(!(error instanceof StructurePlacementError)&&error?.code!=='hiring-reserve'&&error?.message!=='Material desconocido')throw error;return {rejection:error.message};}
     return {plan};
   }
-  function inspectStructureStops(plan){
+  function inspectStructureStops(plan,nativeQuote=null){
     if(!nativeBodies||!plan)return {status:'ready',actors:[]};
     if(plan.kind==='center')return planner.inspectNativeStructureStops(3,centerFootprint(plan.entity,game).footprint.flatMap(p=>[p.x,p.z]));
+    const fixedGateCount=nativeQuote?.additions.filter(owner=>owner.proxies).length??0;
+    if(fixedGateCount)return planner.inspectNativeStructureStops(2,nativeQuote.additions.flatMap(owner=>
+      (owner.proxies??[owner]).flatMap(b=>[b.x,b.z,b.halfX,b.halfZ,b.yaw,b.passMask])),fixedGateCount);
     const pieces=plan.pieces??[plan.entity],barriers=pieces.flatMap(spatialStructureBarriers);
     return planner.inspectNativeStructureStops(2,barriers.flatMap(b=>[b.x,b.z,b.halfX,b.halfZ,b.yaw,b.passMask??0]));
   }
@@ -2153,7 +2156,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         const inspections=nativeQuote.gates.map(planner.inspectNativeGateAdditionStops);
         if(nativeQuote.solids.length)inspections.push(inspectStructureStops({pieces:nativeQuote.solids}));
         impact=inspections.find(result=>result.status!=='ready')??{status:'ready',actors:[...new Set(inspections.flatMap(result=>result.actors))]};
-      }else impact=inspectStructureStops(plan);
+      }else impact=inspectStructureStops(plan,nativeQuote);
       if(impact.status!=='ready')throw Error('Native structure preflight '+impact.status);
       if(!impact.actors.length&&nativeQuote?.additions.some(owner=>owner.proxies))
         owner.fixedGateCut={world:planner.nativeWorldResourceBoundary()};

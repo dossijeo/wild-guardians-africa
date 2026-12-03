@@ -53,7 +53,14 @@ export function spatialGateBarriers(gate){
 }
 
 export function addSpatialGate(core,gate){
-  return core.addBarriersBatch(spatialGateBarriers(gate));
+  const ids=core.addBarriersBatch(spatialGateBarriers(gate));
+  if(isFixedGate(gate))registerSpatialFixedGate(core,ids);
+  return ids;
+}
+
+export function registerSpatialFixedGate(core,ids){
+  if(ids?.length!==3||core.wasm.spatial_register_fixed_gate?.(...ids)!==1)
+    throw Error('Native fixed gate needs its exact worker passage');
 }
 
 export function fixedGateProxies(gate){
@@ -104,11 +111,17 @@ export function addSpatialStructuresBatch(core,structures){
   if(barriers.length>1024)throw RangeError('Too many spatial pieces in one batch');
   const ids=core.addBarriersBatch(barriers),groups=[];
   let offset=0;
-  for(const count of counts){groups.push(ids.slice(offset,offset+count));offset+=count;}
+  for(let i=0;i<counts.length;i++){
+    const count=counts[i],group=ids.slice(offset,offset+count);
+    if(isFixedGate(structures[i]))registerSpatialFixedGate(core,group);
+    groups.push(group);offset+=count;
+  }
   return groups;
 }
 
 export function removeSpatialStructure(core,ids){
   if(!Array.isArray(ids)||!ids.length)throw TypeError('Expected spatial barrier IDs');
-  return ids.every(id=>core.removeBarrier(id)===1);
+  if(ids.length===1)return core.removeBarrier(ids[0])===1;
+  core.applyBarrierChanges(ids,[]);
+  return true;
 }

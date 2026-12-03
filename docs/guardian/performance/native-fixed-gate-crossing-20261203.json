@@ -1,0 +1,30 @@
+{
+  "scenario": "Desierto 983, a paid Piedra passage installed over an acquired Farm23",
+  "source": "tests/fixtures/desierto983-gated-flight-input.json.gz",
+  "gate": {"x": -14.15, "z": 8.2, "yaw": 0, "nativeIds": [116, 117, 118]},
+  "wasm": {
+    "standaloneSha256": "ca4a8a0468f230cc0c1f61d25a0013878ac83b2ba40fe356a19e4b26210bf7a5",
+    "pthreadSha256": "90feffc75feb523862806c760d61f7bb08b8f9aa57671f9c264455b93e45a325"
+  },
+  "regressions": {
+    "passed": 114,
+    "failed": 0,
+    "skipped": 0,
+    "spatialSelectionPassed": 90,
+    "oldStandalone": "Both acquired fixed passage cases returned -2 instead of certifying the worker segment.",
+    "standaloneAndPthread": "An acquired Adobe or Piedra triple certifies worker passage while an unowned envelope with the same pass mask returns -2. Neither installed pylon nor the envelope can be changed individually.",
+    "ordinaryAuthority": "Farm stays admitted through the purchase. Home reuses the body. Public save and cold authority restore keep the triple, and both scenarios reach four center hits, one RaidEnded, and the original worker back in Idle.",
+    "pairedAnimal": {"origin": [-6.7, 20.1], "target": "structure-2", "ungatedXAtZ8_2": -17, "fixedGateXAtZ8_2": -11}
+  },
+  "nvidia": {
+    "device": "NVIDIA GeForce GTX 1660",
+    "path": "Edge, public Continue, native authority checkpoint after the paid gate was acquired",
+    "actorId": 900011,
+    "bodyId": 1,
+    "ticket": 1,
+    "sampledSubmits": 90,
+    "first": {"sequence": 21, "clockElapsed": 10, "relativeTime": 0, "routePosition": [-14, 11.8]},
+    "last": {"sequence": 60, "clockElapsed": 16.149999999999874, "relativeTime": 6.1111226081848145, "routeEndpoint": [-14, 5.199999809265137]},
+    "limit": "RaidSpawned was observed. Neither Home18 nor Route26 was observed when the harness stopped at elapsed 110.1. This run certifies the submitted Farm crossing only. It does not provide a mixed-render, cadence or public drain receipt."
+  }
+}

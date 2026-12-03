@@ -98,6 +98,13 @@ for(const material of ['adobe','piedra'])for(const threaded of [false,true])test
   assert.equal(w.nav_gate_mechanism_pose(990010),0);
   assert(crosses(start,worker));
   assert(!crosses(start,animal));
+  const [a,b]=start;
+  assert(w.spatial_select_nav_profile(1)>0);
+  assert.equal(w.spatial_execution_segment_clear(a.x,a.z,b.x,b.z,.28),1,
+   'the installed envelope permits a certified worker route');
+  assert.equal(w.spatial_set_barrier_passability(ids[0],1),0);
+  assert.equal(w.spatial_set_barrier_passability(ids[1],1),0);
+  assert.equal(w.spatial_remove_barrier(ids[2]),0);
 
   const installed=session.core.snapshot();
   const removal=()=>w.spatial_world_fixed_gate_removal_stage(...ids);
@@ -124,5 +131,10 @@ for(const material of ['adobe','piedra'])for(const threaded of [false,true])test
   assert.equal(session.core.snapshot().nextBarrierId,installed.nextBarrierId);
   assert(crosses(start,worker));
   assert(crosses(start,animal));
+  session.core.applyBarrierChanges([],[parts[2]]);
+  assert(crosses(start,worker));
+  assert(w.spatial_select_nav_profile(1)>0);
+  assert.equal(w.spatial_execution_segment_clear(a.x,a.z,b.x,b.z,.28),-2,
+   'a loose passable overlay cannot authorize execution');
  }finally{f?.close();await runtime?.dispose();}
 });

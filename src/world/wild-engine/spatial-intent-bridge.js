@@ -3199,14 +3199,16 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   });
   // Query the existing native mutation proposal and discard its ticket. This
   // grants no motion/graphics permission and publishes no geometry or clock.
-  const inspectNativeStructureStops=(kind,values)=>{
-    if(![2,3].includes(kind)||!Array.isArray(values)||!values.length||!values.every(Number.isFinite))throw TypeError('Invalid structure preflight');
+  const inspectNativeStructureStops=(kind,values,fixedGateCount=0)=>{
+    if(![2,3].includes(kind)||!Array.isArray(values)||!values.length||!values.every(Number.isFinite)||
+       !Number.isSafeInteger(fixedGateCount)||fixedGateCount<0||fixedGateCount&&(kind!==2||values.length<18*fixedGateCount))throw TypeError('Invalid structure preflight');
     syncBoundaryTime();flushNativeIntentControl();
     const pointer=wasm.spatial_world_proposal_float_ptr(values.length);
     if(!pointer)throw Error('Native structure preflight allocation failed');
     new Float32Array(wasm.memory.buffer,pointer,values.length).set(values);
     wasm.spatial_world_proposal_int_ptr(0);
-    const result=wasm.spatial_world_proposal_stage(kind,0,values.length,0);
+    const result=fixedGateCount?wasm.spatial_world_fixed_gate_inspect(fixedGateCount,values.length):
+      wasm.spatial_world_proposal_stage(kind,0,values.length,0);
     if(result!==1)return {status:result===0?'blocked':result===-4?'busy':result===-2?'stale':'invalid',actors:[]};
     if(wasm.nav_intent_barrier_proposal_ticket()!==1)throw Error('Native structure preflight lost its ticket');
     const [session,ticket]=new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6);

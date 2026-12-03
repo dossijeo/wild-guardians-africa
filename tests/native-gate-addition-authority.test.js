@@ -29,12 +29,100 @@ async function withFarm(operation,material='zarzas'){
 
 async function withPreparedFrame(f,pending){
  let complete=false,result,failure;
- pending.then(value=>{result=value;complete=true;},error=>{failure=error;complete=true;});
+ Promise.resolve(pending).then(value=>{result=value;complete=true;},error=>{failure=error;complete=true;});
  for(let index=0;index<500&&!complete;index++)await f.present();
  assert(complete,'authority never completed its frame transaction');
  if(failure)throw failure;
  return result;
 }
+
+test('a fixed Piedra passage keeps Farm and Home traversable and redirects the same animal after public reload',async()=>{
+ const fixture=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/desierto983-gated-flight-input.json.gz',import.meta.url))));
+ const state=deserialize(fixture.snapshot);
+ state.structures=state.structures.filter(row=>!row.gate);
+ const options={chunkKeys:fixture.chunkKeys,navigationView:{...fixture.navigationView,eye:{x:-10,z:17}},
+  nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true};
+ const x=-14.15,z=8.2;
+ const firstRoute=f=>f.records.find(row=>row.kind==='animal-crop-route'&&row.committed)?.resources;
+ async function runRaid(f,finish){
+  const workers=[],events=[];
+  for(let i=0;i<700;i++){
+   const result=await withPreparedFrame(f,f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+   assert.equal(result.rejection,undefined);
+   for(const key of result.residency?.missing??[])await withPreparedFrame(f,f.command({kind:'addChunk',key}));
+   workers.push(JSON.parse(result.snapshot).workers[0]);
+   events.push(...result.events);
+   const route=firstRoute(f);
+   if(route&&(!finish||events.some(event=>event.type==='RaidEnded')&&workers.at(-1).nativeRouteAdmission==='native-idle')){
+    assert.deepEqual(f.faults,[]);
+    return {route,workers,events};
+   }
+  }
+  assert.fail('raid did not reach its expected native boundary');
+ }
+ function crossing(route){
+  const {rows,rowWidth}=route;
+  for(let i=rowWidth;i<rows.length;i+=rowWidth){
+   const px=rows[i-rowWidth+1],pz=rows[i-rowWidth+2],nx=rows[i+1],nz=rows[i+2];
+   if(pz>z&&nz<=z)return px+(nx-px)*(z-pz)/(nz-pz);
+  }
+  assert.fail('the animal did not cross the plane of the gate');
+ }
+ const control=await nativeProductionAuthority(structuredClone(state),options);
+ let ungated;
+ try{ungated=await runRaid(control,false);}finally{await control.close();}
+
+ const live=await nativeProductionAuthority(state,options);
+ let saved,binding,original;
+ try{
+  await untilProduction(live,()=>live.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  const initialFarm=live.records.find(row=>row.kind==='farm-arrival');
+  const command={kind:'placeStructure',id:'piedra-over-farm',structure:{kind:'wall',gate:true,material:'piedra',x,z,yaw:0}};
+  await withPreparedFrame(live,live.authority.prepareNativeStructureCommand(command));
+  const placed=await withPreparedFrame(live,live.structureCommand(command));
+  await withPreparedFrame(live,live.authority.finishNativeStructureCommand(command));
+  assert.equal(placed.value,true,placed.rejection);
+  assert.deepEqual(live.records.map(row=>row.kind),['farm-arrival','barrier-addition']);
+  binding=placed.nativeWorldResources[0].nativeBarrierAdditionBinding;
+  await live.records[1].packet.presented;
+  const receipt=await live.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  const checkpoint=prepareWorkerCheckpoint(receipt,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+  assert(checkpoint.saved);
+  saved=serialize(checkpoint.state);
+  original=await runRaid(live,true);
+  assert.equal(live.records.find(row=>row.kind==='home-route').resources.bodyId,initialFarm.resources.bodyId);
+ }finally{await live.close();}
+
+ const restored=await nativeProductionAuthority(deserialize(saved),{...options,...savedNativeAuthorityOptions(saved)});
+ try{
+  await untilProduction(restored,()=>restored.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  const receipt=await restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  const checkpoint=prepareWorkerCheckpoint(receipt,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:2});
+  assert(checkpoint.saved);
+  const owner=binding.reference.additions[0];
+  const ownership=savedNativeAuthorityOptions(serialize(checkpoint.state)).nativeBootstrap.wallOwners;
+  assert.deepEqual(ownership.find(row=>row.entityId===owner.entityId)?.ids,binding.nativeIds);
+  const replay=await runRaid(restored,true);
+  const farm=restored.records.find(row=>row.kind==='farm-arrival').resources;
+  const home=restored.records.find(row=>row.kind==='home-route').resources;
+  assert.equal(home.bodyId,farm.bodyId);
+  assert.notEqual(farm.worldBoundary.authorityEpoch,binding.reference.worldBoundary.authorityEpoch);
+  for(const observed of [original,replay]){
+   const farm=observed.workers.find(row=>row.nativeRouteAdmission==='pending-farm-flight-stop'&&row.z<z);
+   const home=observed.workers.find(row=>row.nativeRouteAdmission==='native-home'&&row.z>z);
+   assert.equal(farm?.x,-14);
+   assert.equal(home?.x,-14);
+   assert(observed.workers.some(row=>row.nativeRouteAdmission==='native-home'&&row.z<z));
+   assert.deepEqual(Array.from(observed.route.rows.slice(1,3)),Array.from(ungated.route.rows.slice(1,3)));
+   assert.equal(observed.route.reference.targetId,ungated.route.reference.targetId);
+   assert(Math.abs(crossing(ungated.route)-x)<3);
+   assert(crossing(observed.route)-x>3);
+   assert.equal(observed.events.filter(row=>row.type==='StructureHit').length,4);
+   assert.equal(observed.events.filter(row=>row.type==='RaidEnded').length,1);
+   assert.equal(observed.workers.at(-1).id,state.workers[0].id);
+  }
+ }finally{await restored.close();}
+});
 
 test('one prepared gate is paid once, retains Farm and restores from its save',()=>withFarm(async(f,command,chunks)=>{
  const before=f.snapshot();
