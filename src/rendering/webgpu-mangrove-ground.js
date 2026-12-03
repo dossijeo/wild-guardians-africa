@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
 import {acos,atan,cameraPosition,clamp,cross,dFdx,dFdy,dot,float,length,max,mix,normalize,normalWorld,positionWorld,pow,reflect,sRGBTransferOETF,shadow,smoothstep,texture,uniform,vec2,vec3,vec4} from 'three/tsl';
+import {farMangroveComposition} from './webgpu-mangrove-composition.js';
 import {createMangroveCache} from './webgpu-mangrove-cache.js';
 import {mangroveSubstrateOutput} from './webgpu-mangrove-substrate.js';
 import {assetUrl} from './asset-url.js';
@@ -47,11 +48,19 @@ export async function createWebGpuMangroveGround({signal,fetchImpl=globalThis.fe
  const filmic=groundLight(tex,normal,clamp(arh.g,.5,.99),mix(.45,1,arh.r));
  const output=vec4(sRGBTransferOETF(pow(filmic,2.2)),1);
  const recipe=mangroveGroundRecipe({textures:atlases,scale:tile.scale,normalBoost:tile.normalBoost,light,shadowNode,shadows,environment}),sharedMaterial=new MeshBasicNodeMaterial(recipe.structural.state);sharedMaterial.outputNode=output;sharedMaterial.userData.groundSeed=seed;
- let cache=null,substrateOutput=null;
+ let cache=null,substrateOutput=null,farOutput=null;
  return {sharedMaterial,connectSubstrate(mud){
   if(closed||cache||!mud?.map?.isTexture||!mud.normalMap?.isTexture||!mud.roughnessMap?.isTexture)throw Error('Invalid mangrove substrate owner');
   cache=createMangroveCache({moss:atlases[2],soil:mud.roughnessMap,seed,scale:tile.scale});
-  substrateOutput=mangroveSubstrateOutput({atlases,mud,uv,boost:tile.normalBoost,sun:sunDirection,visibility,night,environment,groundLight});
+  const inputs={atlases,mud,uv,sun:sunDirection,visibility,night,environment,groundLight};
+  substrateOutput=mangroveSubstrateOutput({...inputs,boost:tile.normalBoost});
+  farOutput=mangroveSubstrateOutput({...inputs,boost:0,
+   composition:farMangroveComposition(texture(atlases[2]),texture(mud.roughnessMap),seed,grassScale)});
+ },createFarMaterial(){
+  if(closed)throw Error('Ground provider disposed');
+  const material=new MeshBasicNodeMaterial(recipe.structural.state);
+  material.outputNode=farOutput??output;
+  return material;
  },get substrateCache(){return cache;},createRegionalMaterial(payload,bank){
   if(!cache||!bank)return sharedMaterial;
   const material=new MeshBasicNodeMaterial(recipe.structural.state);

@@ -58,3 +58,20 @@ test('cancelled ground decoding releases all images including a late result',asy
 test('mangrove foliage leases keep the ground atlas alive until the final release',async()=>{
  const tile={base:'base',normal:'normal',arh:'arh',scale:.115,normalBoost:1.3},images=[],provider=await createWebGpuMangroveGround({fetchImpl:async()=>({ok:true,json:async()=>({mangrove:tile})}),imageLoader:async()=>{const image={closed:0,close(){this.closed++;}};images.push(image);return image;}}),a=provider.acquireGrassResources(),b=provider.acquireGrassResources();let disposed=0;a.atlas.addEventListener('dispose',()=>disposed++);provider.update({seed:'123',elapsed:0});assert.deepEqual(a.seed.value.toArray(),mangroveGroundSeed('123').toArray());assert.equal(a.atlas,b.atlas);provider.dispose();assert.throws(()=>provider.acquireGrassResources(),/disposed/);assert.equal(disposed,0);a.release();a.release();assert.equal(disposed,0);b.release();b.release();assert.equal(disposed,1);assert.ok(images.every(image=>image.closed===1));
 });
+
+test('the distant substrate uses the resident moss and mud atlases without creating a fixed512 bake',async()=>{
+ const tile={base:'base',normal:'normal',arh:'arh',scale:.115,normalBoost:1.3};
+ const provider=await createWebGpuMangroveGround({fetchImpl:async()=>({ok:true,json:async()=>({mangrove:tile})}),imageLoader:async()=>({close(){}})});
+ const mud={map:new THREE.DataTexture(),normalMap:new THREE.DataTexture(),roughnessMap:new THREE.DataTexture()};
+ provider.connectSubstrate(mud);
+ const material=provider.createFarMaterial(),geometry=new THREE.PlaneGeometry();
+ const renderer=new WebGPURenderer({canvas:{width:832,height:512}});renderer.hasFeature=()=>false;
+ try{
+  const builder=renderer.backend.createNodeBuilder(new THREE.Mesh(geometry,material),renderer);
+  builder.scene=new THREE.Scene();builder.camera=new THREE.PerspectiveCamera();builder.build();
+  assert.match(builder.fragmentShader,/textureSampleGrad/);
+  assert.match(builder.fragmentShader,/6\.3/);
+  assert.equal(material.substrate,undefined);
+  assert.deepEqual(provider.substrateCache.status(),{pending:0,completed:0});
+ }finally{geometry.dispose();material.dispose();provider.dispose();for(const t of Object.values(mud))t.dispose();}
+});

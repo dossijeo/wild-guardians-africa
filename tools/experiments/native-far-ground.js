@@ -1,3 +1,4 @@
+import {regionalWetlandSurfaceY} from './regional-wetland-bed.js';
 import {prepareNaturalWater} from '../../src/rendering/natural-water-edges.js';
 import {prepareMangroveBank} from '../../src/rendering/mangrove-shore.js';
 import {farGroundColorUvs} from './far-ground-color-map.js';
@@ -37,7 +38,7 @@ export function attachNativeFarGround(candidate,data,world,{simplified=false,sea
  let regionalWater=null;
  if(regionalSurface){
   if(!data.waterBed)throw Error('Regional surface requires worker-prepared bed');
-  const map=data.colorMap,b=map.bounds,positions=new Float32Array([b.minX,3.34,b.minZ,b.maxX,3.34,b.minZ,b.minX,3.34,b.maxZ,b.maxX,3.34,b.maxZ]);
+  const map=data.colorMap,b=map.bounds,y=regionalWetlandSurfaceY,positions=new Float32Array([b.minX,y,b.minZ,b.maxX,y,b.minZ,b.minX,y,b.maxZ,b.maxX,y,b.maxZ]);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(positions,3));g.setAttribute('uv',new THREE.BufferAttribute(farGroundColorUvs(positions,map),2));g.setIndex([0,2,1,1,2,3]);g.computeVertexNormals();
   const m=paintedWaterMaterial(world.pack.profile.colors.water,false,world.nav.field.seed,null,world.fluidLighting);
   prepareMangroveBank(world,g,0,0,m,new Float32Array(4).fill(4));

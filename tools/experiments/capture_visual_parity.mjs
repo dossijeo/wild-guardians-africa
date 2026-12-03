@@ -26,6 +26,14 @@ try {
  await page.route(base+'/seed-visual',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
  const travel=process.env.QA_REGIONAL_CAMERA_TRACK==='true';
  if(travel)await observeRegionalCamera(page,mode);
+ if(mode==='gpu'&&process.env.QA_FAR_WATER_IDS==='true'){
+  await page.route('**/src/rendering/webgpu-regional-ground.js*',async route=>{
+   const response=await route.fetch(),source=await response.text();
+   const anchor='entry.estuary.maskNode=';
+   if(!source.includes(anchor))throw Error('Missing estuary material');
+   await route.fulfill({response,body:source.replace(anchor,'entry.estuary.colorNode=vec3(0,1,0);'+anchor)});
+  });
+ }
  await page.goto(base+'/seed-visual');
  const slot=await page.evaluate(async({raw,hour})=>{
   const {deserialize}=await import('/src/persistence/snapshots.js');
@@ -102,14 +110,15 @@ try {
   if(!pixels)throw Error('Regional terrain never reached two stable submissions: '+JSON.stringify({draw:state.draw,horizon:state.ground?.horizon,resident:state.resident}));
   await writeFile(destination+'.png',pixels);
  }else await canvas.screenshot({path:destination+'.png'});
- if(mode==='gl'&&process.env.QA_FAR_GROUND_IDS==='true'){
- const probe=await page.evaluate(()=>{
+ if(mode==='gl'&&(process.env.QA_FAR_GROUND_IDS==='true'||process.env.QA_FAR_WATER_IDS==='true')){
+ const waterOnly=process.env.QA_FAR_WATER_IDS==='true';
+ const probe=await page.evaluate(waterOnly=>{
   const {world:w}=visualWorld();
   const objects=[];
   w.scene.traverse(mesh=>{
-   if(!mesh.isMesh||!mesh.userData.farGround)return;
+   if(!mesh.isMesh||!(waterOnly?mesh.userData.regionalWaterSurface:mesh.userData.farGround))return;
    const seam=mesh.userData.farGroundSeam===true;
-   const color=seam?'vec3(0.,1.,1.)':'vec3(1.,0.,1.)';
+   const color=waterOnly?'vec3(0.,1.,0.)':seam?'vec3(0.,1.,1.)':'vec3(1.,0.,1.)';
    const old=mesh.material;
    // Reuse the compiled material and all ordinary depth/clipping tests. Seam and
    // terrain have separate materials on the approved path.
@@ -122,7 +131,7 @@ try {
     shader.fragmentShader=shader.fragmentShader.slice(0,end)+'gl_FragColor.rgb='+color+';\n'+shader.fragmentShader.slice(end);
    };
    old.customProgramCacheKey=()=>program+':qa-far-ground-id:'+seam;old.needsUpdate=true;
-   const row={seam,visible:mesh.visible,triangles:(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3,draws:0};
+   const row={seam,regionalWater:waterOnly,visible:mesh.visible,triangles:(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3,draws:0};
    const previous=mesh.onBeforeRender;
    mesh.onBeforeRender=function(...args){row.draws++;previous.apply(this,args);};
    objects.push(row);
@@ -130,7 +139,8 @@ try {
   const result={nearBounds:w.nearBounds,farOwner:!!w.farVegetation,spatialFar:new URLSearchParams(w.visualSearch).get('spatialFar'),objects};
   globalThis.qaFarGroundObservation=result;
   return result;
- });
+ },waterOnly);
+ if(waterOnly&&!probe.objects.length)throw Error('Missing reference estuary surface');
  if(probe.objects.length)await page.waitForFunction(()=>qaFarGroundObservation.objects.some(o=>o.draws>=2),null,{timeout:15000});
  await page.locator('[data-comparison=active]').screenshot({path:destination+'-ids.png'});
  state.farGround=await page.evaluate(()=>qaFarGroundObservation);

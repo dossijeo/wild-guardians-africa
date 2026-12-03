@@ -6,9 +6,9 @@ import {
 import {approvedDaySkyUv} from './webgpu-sky-atmosphere.js';
 import {desertToonColor} from './webgpu-desert-toon.js';
 
-export function mangroveSubstrateOutput({atlases, mud, uv, boost, sun, visibility, night, environment, groundLight}) {
+export function mangroveSubstrateOutput({atlases, mud, uv, boost, sun, visibility, night, environment, groundLight, composition=null}) {
   const localUV = positionGeometry.xz.add(24).div(48).mul(512).add(1).div(514);
-  const cached = materialReference('substrate', 'texture').context({getUV: () => localUV});
+  const cached = composition ?? materialReference('substrate', 'texture').context({getUV: () => localUV});
   const dx = dFdx(uv), dy = dFdy(uv);
   const rotate = v => vec2(v.y.negate(), v.x).mul(.57);
   const secondary = rotate(uv).add(vec2(.371,.619));

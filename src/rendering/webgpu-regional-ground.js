@@ -7,6 +7,7 @@ import {farVegetationProfile,farGroundReviewOverrides} from './far-vegetation-pr
 import {configureNativeFarSeamGeometry} from './far-ground-seam-geometry.js';
 import {skyNight} from './sky.js';
 import {nativeFarInitialCenter,nativeFarRegionRequest} from '../../tools/experiments/far-region-tracker.js';
+import {regionalWetlandSurfaceY} from '../../tools/experiments/regional-wetland-bed.js';
 import {farGroundColorUvs} from '../../tools/experiments/far-ground-color-map.js';
 import {loadFarSceneData} from '../../tools/experiments/far-scene-loader.js';
 
@@ -26,9 +27,29 @@ function regionalGeometry(data,map){
  return geometry;
 }
 
+function estuaryGeometry(map,bounds){
+ const b=map.bounds,vertices=[],indices=[],y=regionalWetlandSurfaceY;
+ const [x0,z0,x1,z1]=bounds.map((v,i)=>i%2?Math.max(b.minZ,Math.min(v,b.maxZ)):Math.max(b.minX,Math.min(v,b.maxX)));
+ function strip(left,top,right,bottom){
+  if(left>=right||top>=bottom)return;
+  const i=vertices.length/3;
+  vertices.push(left,y,top,right,y,top,left,y,bottom,right,y,bottom);
+  indices.push(i,i+2,i+1,i+1,i+2,i+3);
+ }
+ strip(b.minX,b.minZ,b.maxX,z0);
+ strip(b.minX,z1,b.maxX,b.maxZ);
+ strip(b.minX,z0,x0,z1);
+ strip(x1,z0,b.maxX,z1);
+ const geometry=new BufferGeometry(),positions=new Float32Array(vertices);
+ geometry.setAttribute('position',new BufferAttribute(positions,3));
+ geometry.setAttribute('uv',new BufferAttribute(farGroundColorUvs(positions,map),2));
+ geometry.setIndex(indices);geometry.computeVertexNormals();
+ return geometry;
+}
+
 // One worker-built regional grid can serve several resident rectangles. Its
 // geometry and mask stay leased until the final submitted root retires.
-export function createWebGpuRegionalGround({state,profile,quality,ground,load=loadFarSceneData,
+export function createWebGpuRegionalGround({state,profile,quality,ground,waterMaterial=null,load=loadFarSceneData,
  readSpecies=async(biome,signal)=>{
   const response=await fetch(assetUrl('/content/far-vegetation.json'),{signal});
   if(!response.ok)throw Error('Regional tree bases unavailable');
@@ -43,7 +64,7 @@ export function createWebGpuRegionalGround({state,profile,quality,ground,load=lo
   if(value!==previousNight){previousNight=value;night.value=value;fogColor.value.copy(dayFog).lerp(nightFog,value).convertLinearToSRGB();}
  }
  function drop(entry){
-  if(entry&&--entry.refs===0){entry.geometry.dispose();entry.mask.dispose();}
+  if(entry&&--entry.refs===0){entry.geometry.dispose();entry.mask.dispose();entry.estuary?.dispose();}
  }
  async function build({target,terrain,signal}){
   const center=nativeFarInitialCenter({x:target.cx*48,z:target.cz*48},true);
@@ -58,13 +79,20 @@ export function createWebGpuRegionalGround({state,profile,quality,ground,load=lo
    const mask=new DataTexture(map.data,map.width,map.height,RGBAFormat);
    mask.colorSpace=SRGBColorSpace;mask.magFilter=LinearFilter;mask.minFilter=LinearMipmapLinearFilter;mask.generateMipmaps=true;mask.needsUpdate=true;
    const entry={key,field,geometry:regionalGeometry(field,map),mask,refs:1};
+   if(options.regionalWaterBed){
+    try{
+     if(!field.waterBed||!waterMaterial?.userData.createRegionalWater)throw Error('Missing regional estuary resources');
+     entry.estuary=waterMaterial.userData.createRegionalWater(field.waterBed,true);
+     entry.estuary.maskNode=texture(mask,uv()).a.greaterThanEqual(.5);
+    }catch(error){drop(entry);throw error;}
+   }
    drop(cache);cache=entry;
   }
   const entry=cache,{field}=entry;
   entry.refs++;
   const root=new Group(),ownedMaterials=[];
-  let seamGeometry=null;
-  const release=()=>{seamGeometry?.dispose();for(const m of ownedMaterials)m.dispose();drop(entry);};
+  let seamGeometry=null,waterGeometry=null;
+  const release=()=>{seamGeometry?.dispose();waterGeometry?.dispose();for(const m of ownedMaterials)m.dispose();drop(entry);};
   try{
    const {positions,indices,bounds,nx,nz,contactCells}=field;
    const seam=await load({spatialTerrain:terrain,nearBounds:target.bounds,ground:{positions,indices,bounds,nx,nz,contactCells}},{signal,workerFactory:seamWorker});
@@ -74,15 +102,24 @@ export function createWebGpuRegionalGround({state,profile,quality,ground,load=lo
     const m=ground.createFarMaterial?ground.createFarMaterial():ground.create({cx:0,cz:0});ownedMaterials.push(m);
     if(isSeam)m.side=DoubleSide;
     else m.maskNode=positionWorld.x.lessThan(x0).or(positionWorld.x.greaterThan(x1)).or(positionWorld.z.lessThan(z0)).or(positionWorld.z.greaterThan(z1));
-    const water=biome==='grand_river'?[.30,.44,.48]:field.colorMap.waterColor;
-    const wet=smoothstep(.45,.55,texture(entry.mask,uv()).a);
-    const rgb=mix(m.outputNode.rgb,sRGBTransferOETF(pow(vec3(...water),2.2).mul(mix(vec3(1),vec3(.187675676,.302022472,.661818182),night))),wet);
+    let rgb=m.outputNode.rgb;
+    if(!entry.estuary){
+     const water=biome==='grand_river'?[.30,.44,.48]:field.colorMap.waterColor;
+     const wet=smoothstep(.45,.55,texture(entry.mask,uv()).a);
+     rgb=mix(rgb,sRGBTransferOETF(pow(vec3(...water),2.2).mul(mix(vec3(1),vec3(.187675676,.302022472,.661818182),night))),wet);
+    }
     m.outputNode=vec4(mix(rgb,fogColor,smoothstep(float(options.fogStart),float(options.fogEnd),positionView.z.negate())),1);
     return m;
    }
    seamGeometry=regionalGeometry(seam.data,field.colorMap);
    root.name='native-regional-ground';
    root.add(new Mesh(entry.geometry,material(false)),new Mesh(seamGeometry,material(true)));
+   if(entry.estuary){
+    waterGeometry=estuaryGeometry(field.colorMap,target.bounds);
+    const water=new Mesh(waterGeometry,entry.estuary);
+    water.receiveShadow=true;water.userData.nativeFluid='horizon';
+    root.add(water);
+   }
    root.updateMatrixWorld(true);
    return {root,release};
   }catch(error){release();throw error;}
