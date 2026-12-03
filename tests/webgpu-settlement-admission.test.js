@@ -9,6 +9,25 @@ import {createChunkPublicationCoordinator} from '../src/rendering/webgpu-chunk-p
 import {readFile} from 'node:fs/promises';
 
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
+test('the progressive center supplies display color only for a linear-output world and preserves an authored output',async()=>{
+ const fetchBefore=globalThis.fetch;
+ globalThis.fetch=async url=>({ok:true,json:async()=>String(url).includes('destruction')?{buildings:[{culture:'mapungubwe',url:'/center.glb'}]}:[]});
+ const renderer={backend:{isWebGPUBackend:true},outputColorSpace:THREE.LinearSRGBColorSpace};
+ const root=new THREE.Group(),mesh=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshBasicMaterial());root.add(mesh);
+ let configure;
+ const view=createWebGpuSettlements({scene:new THREE.Scene(),state:{culture:'mapungubwe',elapsed:0,villages:[],structures:[]},
+  residency:{get:()=>null},renderer,enableStructurePreviews:true,
+  loadProgressiveCenter:async options=>{configure=options.configureMaterial;return {preview:{scene:root},start(){},tick(){},dispose(){}};}});
+ try{
+  view.beginPreview({id:'c',kind:'center',culture:'mapungubwe',x:0,z:0});
+  for(let i=0;i<10&&!configure;i++)await turn();
+  const plain={outputNode:null},authored={outputNode:{isNode:true}},original=authored.outputNode;
+  configure(plain);assert.equal(plain.outputNode.isNode,true);
+  configure(authored);assert.equal(authored.outputNode,original);
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  const encodedByRenderer={outputNode:null};configure(encodedByRenderer);assert.equal(encodedByRenderer.outputNode,null);
+ }finally{view.dispose();mesh.geometry.dispose();mesh.material.dispose();globalThis.fetch=fetchBefore;}
+});
 test('pending center follows replaced visible terrain without rebuilding or changing authority',async()=>{
  const previousFetch=globalThis.fetch;globalThis.fetch=async url=>({ok:true,json:async()=>String(url).includes('destruction')?{buildings:[{culture:'mapungubwe',url:'/center.glb'}]}:[]});
  const root=new THREE.Group(),geometry=new THREE.BoxGeometry(),material=new THREE.MeshBasicMaterial();root.add(new THREE.Mesh(geometry,material));const ground=height=>{const mesh=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.y=height;mesh.updateMatrixWorld(true);return mesh;},first=ground(0),second=ground(3);let terrain=first;const state={culture:'mapungubwe',elapsed:0,villages:[],structures:[]},before=JSON.stringify(state),scene=new THREE.Scene(),view=createWebGpuSettlements({scene,state,residency:{get:()=>terrain},renderer:{backend:{isWebGPUBackend:true}},enableStructurePreviews:true,loadProgressiveCenter:async()=>({preview:{scene:root},start(){},tick(){},dispose(){}})});
