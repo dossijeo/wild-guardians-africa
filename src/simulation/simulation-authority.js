@@ -398,9 +398,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const source=stopRequest?.binding??(worker.nativeRouteAdmission==='pending-raid-flight-resources'?planner.nativeHomeRequestReference(worker.id):null);
    if(nativeGateOwners.length){
     if(!source)return;
-    const savannaFarmGate=game.biome==='sabana'&&game.raid.daytime&&stopRequest?.binding&&!stopRequest.task&&!stopRequest.stroll&&
-      source.gateIds.length>0&&nativeGateOwners.every(gate=>nativeGateModelId(gate.material));
-    if(!desertCenter&&!carryCrop&&!savannaFarmGate)return;
+    const savannaFarmFlight=game.biome==='sabana'&&game.raid.daytime&&stopRequest?.binding&&!stopRequest.task&&!stopRequest.stroll&&
+      nativeGateOwners.every(gate=>nativeGateModelId(gate.material));
+    if(!desertCenter&&!carryCrop&&!savannaFarmFlight)return;
     const boundary=source.reference?.worldBoundary??source;
     const reservations=new Set(source.gateIds??[]),stationaryGates=[];
     for(const gate of nativeGateOwners){
@@ -438,7 +438,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       pose=source.pose;bodyId=source.bodyId;
      }
      for(const {gate,mechanism} of stationaryGates){
-      if(savannaFarmGate&&!settledGateCheckpointPose(gate))return;
+      if(savannaFarmFlight&&!settledGateCheckpointPose(gate))return;
       const stationary=planner.nativeGateMechanismSegment(gate.id,bodyId,pose,pose);
       if(stationary.status!=='clear'||stationary.mechanism!==mechanism.mechanism||stationary.sampledAt!==game.elapsed)return;
      }

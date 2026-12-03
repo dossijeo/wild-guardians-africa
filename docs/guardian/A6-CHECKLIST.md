@@ -1320,6 +1320,16 @@ partida completó los tres cruces, dos impactos, la vuelta a Idle sin heridas
 y el drenaje desde el menú.
 [Recibo NVIDIA de la Empalizada fuera del corredor](performance/native-savanna-parked-gate-20261203.json).
 
+Si todos los portones están fuera de la ruta, la huida conserva las mismas
+pruebas de pose y separación. Draw reconoce el relevo por el Home vigente o
+por su retirada exacta en Home19. La cantidad de motores de Home deja de
+decidir si el facóquero aún puede usar su solicitud de aproximación. Dos
+partidas pagadas de Sabana 712 verifican el acercamiento antes y después de
+Home19. En la segunda, Continuar conserva la pose del trabajador y ambos
+recorridos completan los dos impactos, la economía y el regreso a Idle con
+la Empalizada cerrada.
+[Control de los dos órdenes](../../tests/native-farm-raid-flight-savanna.test.js).
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida

@@ -302,6 +302,82 @@ for(const offset of [0,4])test(`paid Savanna Zarzas and Palisade carry the same 
  await checkRestoredFarmGateRecovery(checkpoint,options);
 });
 
+for(const raidDelay of [4,12])test(`paid Savanna flight with all gates off route keeps the Farm birth through ${raidDelay===4?'active Home18':'Home19'}`,async()=>{
+ const initial=source();initial.dayPlan.at=initial.time+raidDelay;
+ const options={...gateWorld,drawFarmGate:true};
+ let saved;
+ async function finish(f,saveInFarm=false){
+  const events=[];
+  for(let turn=0;turn<1500;turn++){
+   await untilProduction(f,()=>f.authority.nativeIntentProductionStatus().phase==='idle');
+   const result=await stepGateWorld(f),state=JSON.parse(result.snapshot),[worker]=state.workers;
+   const gate=state.structures.find(row=>row.gate);
+   assert.equal(gate.gateOpen,0);
+   events.push(...result.events.filter(event=>['RaidSpawned','AnimalLogicalHit','RaidEnded'].includes(event.type)));
+   if(saveInFarm&&!saved&&state.elapsed>=initial.elapsed+.8&&worker.nativeRouteAdmission==='native-farm-arrival'){
+    const snapshot=await f.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+    const disk=prepareWorkerCheckpoint(snapshot,{slotId:initial.slotId,policy:{nativeAuthority:true},savedAt:1});
+    assert(disk.saved);
+    assert.equal(disk.state.workerNativeAuthorityCheckpoint.civilFarmGate,undefined);
+    saved=serialize(disk.state);
+   }
+   if(events.some(event=>event.type==='RaidEnded')&&worker.nativeRouteAdmission==='native-idle'){
+    const acquired=f.records.filter(row=>row.committed),home=acquired.find(row=>row.kind==='home-route');
+    const absence=acquired.findIndex(row=>row.kind==='home-arrival');
+    const approach=acquired.findIndex(row=>row.kind==='animal-crop-route');
+    assert(approach>=0&&absence>=0);
+    assert.equal(absence<approach,raidDelay===12);
+    assert.equal(home.resources.bodyId,1);
+    assert.equal(acquired[approach].acquiredReference.bodyId,2);
+    assert(acquired.every(row=>!row.resources.gates?.length));
+    assert.equal(f.host.inspect().nativeRouteFrame.bindings.some(row=>row.nativeGate),false);
+    const hits=events.filter(event=>event.type==='AnimalLogicalHit');
+    assert.deepEqual(hits.map(event=>event.targetId),['plant-5','plant-7']);
+    assert.equal(new Set(hits.map(event=>event.attackId)).size,2);
+    assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
+    assert.equal(worker.id,initial.workers[0].id);assert.equal(worker.hits,0);
+    assert.deepEqual(f.faults,[]);
+    return state.ledger;
+   }
+  }
+  assert.fail('The civilian must reach Idle with the gate still closed');
+ }
+
+ const live=await nativeProductionAuthority(initial,options);
+ let ledger;
+ try{
+  await untilProduction(live,()=>live.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  for(const [a,b] of [[-12,-2],[2,12]]){
+   const flank=await gateConstruction(live,{kind:'buildWallChain',id:`off-route-flank-${a}`,material:'zarzas',
+    points:[[64,a],[64,b]],options:{smooth:false,snap:false}});
+   assert.equal(flank.value,true,flank.rejection);
+  }
+  const structure={kind:'wall',gate:true,material:'empalizada',x:62,z:0,yaw:Math.PI/2};
+  structure.z=4-gatePortalPoints(structure)[0].z;
+  const placed=await gateConstruction(live,{kind:'placeStructure',id:'off-route-palisade',structure});
+  assert.equal(placed.value,true,placed.rejection);
+  assert.deepEqual(live.snapshot().ledger.entries['off-route-palisade'],{n:'-20',d:'1'});
+  ledger=await finish(live,raidDelay===12);
+ }finally{await live.close();}
+
+ if(raidDelay===12){
+  assert(saved);
+  const disk=deserialize(saved),catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
+  assert(canRestoreWorkerOnly(disk,{loaded:true,earlyNative:true,earlyGpu:true,noWebgl:true,cameraTerrain:true}));
+  const {initial:checkpoint}=prepareSavedWorkerCheckpoint(saved,catalog,{normalizeForStart:true});
+  const cold=await nativeProductionAuthority(deserialize(checkpoint.snapshot),{...options,...checkpoint});
+  try{
+   await untilProduction(cold,()=>cold.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+   const frame=cold.host.inspect().nativeRouteFrame,farm=frame.bindings.find(row=>row.nativeFarmArrival);
+   assert.equal(frame.clockElapsed,disk.elapsed);assert.equal(farm.relativeTime,0);
+   assert.deepEqual([farm.nativeFarmArrival.sourceRequest.pose.x,farm.nativeFarmArrival.sourceRequest.pose.z],
+    [disk.workers[0].x,disk.workers[0].z]);
+   assert(frame.bindings.every(row=>!row.nativeGate));
+   assert.deepEqual(await finish(cold),ledger);
+  }finally{await cold.close();}
+ }
+});
+
 async function checkSavannaGateNight(f,workerId,material){
  const raidEvents=[];
  const center=f.snapshot().structures[0];

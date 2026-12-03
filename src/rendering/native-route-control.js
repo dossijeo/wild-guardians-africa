@@ -306,16 +306,16 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
             !peer&&arrived?.actorId===birth.workerActor?arrived.sourceHome.reference.sourceRequest:null;
           return !!home&&sameNativeHomeRequestReference(home,birth.carryHome)&&animalCropMatchesRequest(r,actor.cropRequest);
         }
-        // A Farm evacuation through a gate can acquire Home while the animal
-        // still owns its pending approach. Use that Home or its exact retirement.
-        const gatedFarmFlight=!r.purpose&&!!birth.farmTicket&&
-          (peer?.homeProof?.gateIds.length>0||!peer&&arrived?.actorId===birth.workerActor&&
-           arrived.sourceHome.gateIds.length>0&&retiredRefuge.retiredSequence<=clock.intentSequence&&
+        // The pending approach can outlast the Home request or its route.
+        // Use the Farm evacuation's current Home or its exact retirement.
+        const acquiredFarmFlight=!r.purpose&&!!birth.farmTicket&&
+          (moving&&homeRecordCurrent(moving,peer)||!peer&&arrived?.actorId===birth.workerActor&&
+           retiredRefuge.retiredSequence<=clock.intentSequence&&
            nativeRecoveryCovers(r.worldBoundary,arrived.worldBoundary));
         const movingFlight=moving?.sourceRequest?.homeFlightSourceSequence||
           arrived?.actorId===birth.workerActor&&arrived.sourceHome.reference.sourceRequest?.homeFlightSourceSequence;
         if(r.purpose==='center'||r.purpose==='retreat'&&(birth.restored||actor.cropPredecessor?.purpose==='center')||
-           (birth.restored||movingFlight||gatedFarmFlight)&&(!home||!homeRequestCurrent(home,peer))){
+           (birth.restored||movingFlight||acquiredFarmFlight)&&(!home||!homeRequestCurrent(home,peer))){
           home=moving&&homeRecordCurrent(moving,peer)?moving.sourceRequest:
             !peer&&arrived?.actorId===birth.workerActor?arrived.sourceHome.reference.sourceRequest:null;
         }else if(!homeRequestCurrent(home,peer))return false;
