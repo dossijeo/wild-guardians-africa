@@ -514,6 +514,31 @@
           "body": 1,
           "error": "Native stopped worker changed during preparation"
         },
+        "hardwareThroughDrain": {
+          "receipt": ".cache/regional-gate-support/desert-encounter-gated-flight-recovery-nvidia.json",
+          "sha256": "ba204e0215fce8c128848e596aa51632f49a4b05115145d76f64722ff324fd9e",
+          "spawn": 10.799999999999983,
+          "heldTicket": 3,
+          "lossHold": 19,
+          "replayedThrough": 88,
+          "replacementFrame": 1,
+          "replacementTime": 10.849999999999982,
+          "bodyId": 1,
+          "farmAge": 0.5999999642372131,
+          "gateId": 1000000,
+          "gateOpeningInAuthority": 0.38249111199933555,
+          "presetOpeningAtReady": 0.3824911119993354,
+          "stopFrame": 7,
+          "stopTime": 13.499999999999925,
+          "stoppedOpening": 1,
+          "homeObservedAt": 18.299999999999905,
+          "raidEndedAt": 79.04000000000197,
+          "civilReturnObservedAt": 79.65000000000194,
+          "saveableIdleObservedAt": 91.90000000000124,
+          "saveableIdleFrame": 346,
+          "canvasPublished": true,
+          "replacementDrained": true
+        },
         "hardwareAfterStopRetryFix": {
           "receipt": ".cache/regional-gate-support/desert-encounter-gated-flight-recovery-saved-home-oracle-nvidia.json",
           "sha256": "44322f9ba7d54a0c00412ec9f9fb1b48ad650597bdcea1fe098dcb5c1a19c761",
@@ -548,7 +573,13 @@
           "bodyId": 1,
           "gateOpening": 0.862491111999318,
           "workerAdmission": "pending-raid-flight-resources",
-          "error": "Native intent production failed: Native resource preparer closed"
+          "error": "Native intent production failed: Native resource preparer closed",
+          "checkpointControl": {
+            "receipt": ".cache/regional-gate-support/desert-ordinary-gated-cut-0.65--14-15-home-route-loss-checkpoint.json",
+            "sha256": "049312c841b4d7fb16973b32ecb2846643be3acb2adfa6730d87887585aeb572",
+            "publicSaveAvailable": true,
+            "homePending": true
+          }
         }
       }
     }

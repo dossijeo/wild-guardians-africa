@@ -330,11 +330,11 @@ motores de su mismo corredor. El Draw sustituto exige el reloj de cada hoja
 y la asignación del trabajador en el primer envío. Los controles de uno y
 dos portones cubren los dos órdenes de retirada, rechazan un motor ausente
 o ligado a un ticket anterior y vuelven a preparar Stop24 sobre el rig
-original. La primera pasada física confirmó el cuerpo y el motor juntos a
-10,85 s. Tras corregir el reintento de Stop24, NVIDIA presentó también la
-parada, Home18, el regreso al turno civil y un único RaidEnded. El arnés
-esperó el refugio después de que ya se había reanudado el turno civil.
-Esa pasada terminó antes de comprobar el drenaje desde el menú.
+original. Desde Continuar, NVIDIA presentó el cuerpo 1 y el motor al
+38,25 % de apertura a los 10,85 s. El sustituto presentó Stop24 y Home19,
+completó un único RaidEnded y drenó al salir desde Idle con guardado
+disponible. Sigue abierto el corte que pierde Draw después de Stop24
+con Home18 pendiente y la hoja parcialmente abierta.
 [Recibos del portón en apertura](performance/native-desert-ordinary-encounter-20261203.json).
 
 La admisión del nacimiento de Desierto comprueba el itinerario Farm restante si la caja de su ruta contiene un posible encuentro. Así admite al animal estacionario en el encuadre cercano cuando la ruta real deja más de 2,2 m y sigue rechazando el nacimiento solapado. El contacto durante la marcha todavía requiere su relevo nativo. [Contrastes del nacimiento](native-desert-mixed-flight-center-20261125.md#nacimiento-cerca-de-farm).
