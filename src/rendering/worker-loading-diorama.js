@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {LoadingPlants} from './loading-plants.js';
+import {createLoadingPlantRegion} from './loading-plant-region.js';
 import {LoadingOrbit} from './loading-orbit.js';
 import {skyNight} from './sky.js';
 
@@ -7,6 +8,7 @@ import {skyNight} from './sky.js';
 export class WorkerLoadingDiorama {
  constructor(world,{workerFactory=()=>new Worker(new URL('./worker-loading-diorama-render.js',import.meta.url),{type:'module'}),doc=document,reducedMotion=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches??false}={}){
   this.world=world;this.plants=new LoadingPlants();this.orbit=new LoadingOrbit({reducedMotion});this.camera=new THREE.PerspectiveCamera(40,1,.1,80);this.focus=new THREE.Vector3(0,1.15,0);this.ray=new THREE.Raycaster();this.cursor=new THREE.Vector2();this.abort=new AbortController();this.interactive=false;this.prepared=true;this.disposed=false;this.ready=false;this.pending=false;this.queued=null;this.night=0;this.visibleReady=new Promise((resolve,reject)=>{this.resolveVisible=resolve;this.rejectVisible=reject;});this.visibleReady.catch(()=>{});
+  this.plants.validPosition=createLoadingPlantRegion(this.plants.radius);
   const canvas=this.canvas=doc.createElement('canvas');canvas.className='worker-loading-diorama';canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1';const worker=this.worker=workerFactory();
   const fail=error=>{if(this.disposed||this.failure)return;this.failure=error;this.rejectVisible(error);if(typeof this.world.onError==='function')this.world.onError(error);};
   worker.onmessage=({data})=>{if(this.disposed)return;if(data?.kind==='ready'){this.ready=true;this.flush();}else if(data?.kind==='visible-ready')this.resolveVisible();else if(data?.kind==='frame'){this.pending=false;this.flush();}else if(data?.kind==='error')fail(Error(data.message));};
