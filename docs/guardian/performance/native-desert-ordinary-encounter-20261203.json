@@ -248,7 +248,79 @@
         "home-route": {"loader": "flight-cut-home-replacement-register.mjs", "control": "desert-encounter-flight-home-replacement-control.mjs"},
         "animal-crop-route": {"loader": "flight-cut-replacement-register.mjs", "control": "desert-encounter-flight-replacement-control.mjs"}
       },
-      "remaining": "Connect the complete Hosted loss and replay path in production, verify the first replacement frame with the full WebGPU Surface, and run the continuous encounter in NVIDIA. The prototype is restricted to this ungated encounter with separation at spawn."
+      "hostedReplayPrototype": {
+        "base": "4c4068bbb",
+        "controlsPassed": 9,
+        "backend": "Real Hosted scheduler, journal and replay receiver, Game, Wild Engine, MessagePorts and the real remote WebGPU Host on a deterministic GPU adapter. The authority client and checkpoint effect ACKs are test adapters.",
+        "checkpointSequence": 3,
+        "replayThrough": {
+          "farm-arrival-stop": 10,
+          "home-route": 11,
+          "animal-crop-route": 12
+        },
+        "firstReplacementFrame": 1,
+        "cut": 10.80000000000015,
+        "clockAfterRemainderAndTwoFullSteps": 10.887999999999977,
+        "provenOrdering": "The initial attach rejects before any replacement submit. After the frozen frame is submitted, the resource endpoint can attach. While the release response is withheld, no FIFO step or pause dispatches. Once released, the interrupted step advances once, two more 37 ms steps execute, and the queued menu pause follows.",
+        "receiptPath": ".cache/regional-gate-support/desert-encounter-hosted-{pendingReady}-{retirementOrder}.json",
+        "receiptSha256ByRetirementOrder": {
+          "farm-arrival-stop": [
+            "748a21003ac9dcbb3a2d429a98f049768deb3fdfad4037efc240a0e1bd8e69bb",
+            "a1cae9884102551bfdb82286a881358ce585036255881ccf740488c5c748f965",
+            "4134eb351277560119635dfba23699a67f373d22ba609024f2bad25e482e384c"
+          ],
+          "home-route": [
+            "6827134f21466776fe70eb6203633ce9039f4c83173ac9e7a848133a9745800e",
+            "1a1c9d1dc902e1d9027cf5a9e30dc0ae224ce64d103d0970cd61e5529e07e462",
+            "c6ffcc14a837bc49ac4d1909b1add26cbb8cb72fff8c176a324017899ced8a3d"
+          ],
+          "animal-crop-route": [
+            "b07b6d154375924d8973046c4626d54474206e8ed7e7ace79d21d68099cd8096",
+            "d392cfe8c3f9e3c3b97910331cda1815d9736b5a68a74f45f99e166eae499256",
+            "9b56df8af0238cf05e8709a24a2cb1ca2a4c5c9415e32e77bfb3261c538190f5"
+          ]
+        },
+        "recipe": ".cache/regional-gate-support/desert-encounter-hosted-control.mjs with flight-cut-hosted-register.mjs"
+      },
+      "physicalFarmReplacementPrototype": {
+        "mode": "Continue in Edge on NVIDIA with the private Vite source overlay and the old Stop24 READY held before delivery",
+        "recipe": ".cache/regional-gate-support/desert-encounter-hosted-flight-browser.mjs with argument farm-arrival-stop",
+        "candidatePatchSha256": "a8276665f6ffa0373b0790e8d1c11bdeffa98d3ee9702a4c14028ab7d4635cd8",
+        "observations": [
+          {
+            "path": ".cache/regional-gate-support/desert-encounter-hosted-flight-farm-arrival-stop-physical-age-nvidia.json",
+            "sha256": "4722f4fd304e30377b930049ff32efb09308c73d4cc752a2c6864ad444a45810",
+            "stopTicket": 3,
+            "lossHold": 18,
+            "replayedThrough": 67,
+            "clockAtReplacement": 10.799999999999983,
+            "originalFarmGO": 10.44999999999999,
+            "firstFrame": 1,
+            "firstFarmAge": 0.3499999940395355,
+            "body": 1,
+            "activationSequence": 139,
+            "firstHitAt": 12.039999999999957,
+            "harnessCut": "An assertion incorrectly used the CPU fixture Farm origin and stopped the run. The submitted GPU age matches the original execution epoch from the same run."
+          },
+          {
+            "path": ".cache/regional-gate-support/desert-encounter-hosted-flight-farm-arrival-stop-nvidia.json",
+            "sha256": "fac95c0a1b74f0a8dff734ed658c2246af4c09c9781f72441ab1bde8fdd2e39c",
+            "stopTicket": 3,
+            "lossHold": 19,
+            "replayedThrough": 83,
+            "clockAtReplacement": 10.799999999999983,
+            "originalFarmGO": 10.199999999999996,
+            "firstFrame": 1,
+            "firstFarmAge": 0.5999999642372131,
+            "body": 1,
+            "activationSequence": 147,
+            "firstHitAt": 11.999999999999957,
+            "harnessCut": "Exit was requested before the new canvas had confirmed publication. The command dispatch fence correctly rejected it."
+          }
+        ],
+        "remaining": "Observe main publishing the replacement canvas before sending any user command and independently verify drain. Re-run the Home18 and approach losses in hardware. The overlay is not activated in product."
+      },
+      "remaining": "Integrate the verified private candidate with the production runtime after confirming publication and drain of the replacement canvas and verifying the other two losses on NVIDIA. The scope here is the ungated encounter with separation at spawn."
     }
   },
   "scope": "NVIDIA passed Continue from the first impact and from wounded Home18. Pre-raid continuation either reached a cohort rejection at close spawn or continued to Center26 without the worker encounter, depending on the camera and readiness timing. Continuous physical qualification, device loss, contact at a moving gate and cadence remain open."
