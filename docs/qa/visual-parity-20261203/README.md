@@ -189,7 +189,24 @@ La partida del estuario anterior a la quinta incursión conserva el centro suaji
 
 La máscara de sombra se obtuvo en cada motor comparando con una segunda toma en la que solo se desactivó la proyección del edificio. Se exige una caída media de al menos cinco niveles RGB. Los huecos dejan pasar luz en 2.843 píxeles más que la silueta opaca, con ese mismo umbral. El control desactivado se repitió después de detectar que la primera sonda conservaba la proyección activa.
 
-El recorte de la fachada aún presenta un error de 47,50/255. En WebGL se ven yeso quemado, un borde incandescente y el interior ennegrecido detrás de los huecos; en WebGPU parte de los boquetes deja ver el terreno. Esta captura corresponde al edificio dañado antes de la caída. [WebGL y tres variantes WebGPU, en orden de lectura](sabana-center/suajili-damage-shadow.webp) · [Mediciones y envíos de Draw](sabana-center/suajili-damage-shadow.json) · [Partida original](saves/manglares-centro-danado.json.gz)
+En la versión que recuperó la sombra, el error de la fachada era de 47,50/255. En WebGL ya se distinguían el yeso quemado, el borde incandescente y el interior ennegrecido detrás de los huecos. [WebGL y tres variantes WebGPU, en orden de lectura](sabana-center/suajili-damage-shadow.webp) · [Mediciones y envíos de Draw](sabana-center/suajili-damage-shadow.json) · [Partida original](saves/manglares-centro-danado.json.gz)
+
+### Hollín y brasas en las casas de trabajo
+
+La fachada dañada conserva la paleta de su poblado como color de base. El material del centro mezcla carbón y grietas con el color de la pared antes de iluminarla. Los bordes incandescentes siguen el mismo volumen de los boquetes y pulsan con el tiempo confirmado de la partida. El resplandor se compone sobre el color iluminado con la transferencia de pantalla del shader WebGL. Se reutilizan la textura tridimensional del edificio, su malla deformable y el material ya admitido. En el WGSL, el color necesita cinco lecturas de esa textura por fragmento de fachada y la sombra conserva dos. Falta medir el tiempo de GPU de ese material por separado.
+
+| Recorte de la fachada suajili | Píxeles | Error RGB antes | Error RGB después |
+| --- | ---: | ---: | ---: |
+| Antes del derrumbe, 185/600 de vida | 49.707 | 47,50 | 18,42 |
+| Zona donde se distingue el quemado en WebGL | 19.215 | 48,01 | 16,98 |
+| Zona donde se distingue la emisión de las brasas en WebGL | 4.771 | 53,73 | 18,13 |
+| Durante la caída, a 1,57 s de la ruina | 49.707 | 75,50 | 68,75 |
+
+Cada fila compara capturas del mismo guardado suajili desde Continuar, con cámara fija y calidad media. Los errores son diferencias absolutas medias por canal sobre 255. Para localizar el quemado y las brasas se volvió a dibujar WebGL con cada contribución desactivada y se seleccionaron los píxeles que cambiaron al menos ocho niveles de media. Las dos máscaras se solapan. En el recorte de suelo que recibe la sombra del centro, el error quedó en 0,76 antes del derrumbe y en 0,97 durante la caída.
+
+La primera fila de la imagen muestra la fachada a 185 de vida y la segunda su estado durante la caída. Las columnas muestran WebGL, WebGPU antes de recuperar el quemado y WebGPU con el quemado integrado. En la primera fila todavía se ve terreno a través de huecos donde WebGL dibuja la cara interior. Al ocultar únicamente esa cara en WebGL cambiaron 20.254 píxeles del recorte en al menos ocho niveles.
+
+En la segunda fila, una nube clara de polvo cubre gran parte del edificio al reanudar el guardado en WebGPU. WebGL inicializa el emisor con el daño actual. WebGPU reconstruye las ráfagas desde el inicio de la caída hasta la edad guardada y presenta 53 partículas de humo y 214 fragmentos en esta toma. Queda por comparar la emisión y la persistencia en una caída continua antes de decidir si corresponde ajustar el polvo. [Comparación ampliada](sabana-center/suajili-facade-burn.webp) · [Mediciones y reloj de cada captura](sabana-center/suajili-facade-burn.json) · [Guardado durante la caída](saves/manglares-centro-en-caida.json.gz)
 
 ## Capturas de partida
 

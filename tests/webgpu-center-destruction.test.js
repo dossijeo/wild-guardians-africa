@@ -179,3 +179,35 @@ test('the solar pass uses the damaged body pose and discards holes using the sam
   damage.update({status:'ruined',hp:0,maxHp:600});assert.equal(body.visible,false);assert.equal(ash.visible,true);
  }finally{damage.dispose();template.dispose();shadow.dispose();source.geometry.dispose();source.material.dispose();}
 });
+
+test('facade burn follows each confirmed clock while the solar pass only samples the hole field',async()=>{
+ const {WebGPURenderer,MeshBasicNodeMaterial}=await import('three/webgpu');
+ const {diffuseColor,vec4}=await import('three/tsl');
+ const source=new THREE.Mesh(new THREE.BoxGeometry(4,3,4),new MeshStandardNodeMaterial());
+ const output=vec4(diffuseColor.rgb,1);
+ source.material.outputNode=output;
+ const template=createWebGpuCenterDestructionTemplate({gltf:{scene:new THREE.Group().add(source)},building:{seed:123},renderer:{library:{}}});
+ const first=template.instantiate(),second=template.instantiate(),body=first.group.children[0];
+ const gpu=new WebGPURenderer({canvas:{width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}}});
+ gpu.hasFeature=()=>true;
+ const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();
+ const shadow=new MeshBasicNodeMaterial();
+ try{
+  const entity={status:'intact',hp:185,maxHp:600};
+  first.update(entity,11.25);second.update(entity,5.25);
+  const build=(mesh,material)=>{
+   const builder=gpu.backend.createNodeBuilder(mesh,gpu);builder.material=material;builder.scene=scene;builder.camera=camera;builder.build();return builder;
+  };
+  const painted=build(body,body.material),peer=build(second.group.children[0],second.group.children[0].material);
+  const clock=(builder,time)=>builder.uniforms.fragment.find(entry=>entry.node.value===time)?.node;
+  const firstClock=clock(painted,11.25),secondClock=clock(peer,5.25);
+  assert.ok(firstClock&&secondClock);assert.notEqual(firstClock,secondClock);
+  first.update(entity,11.5);assert.equal(firstClock.value,11.5);assert.equal(secondClock.value,5.25);
+  assert.equal(source.material.outputNode,output);
+  const volumeSamples=builder=>(builder.fragmentShader.match(/textureSample(?:Level)?\(/g)??[]).length;
+  assert.equal(volumeSamples(painted),5);
+  shadow.colorNode=body.material.castShadowNode;
+  const depth=build(body,shadow);
+  assert.equal(clock(depth,11.5),undefined);assert.equal(volumeSamples(depth),2);
+ }finally{first.dispose();second.dispose();template.dispose();shadow.dispose();source.material.dispose();source.geometry.dispose();}
+});

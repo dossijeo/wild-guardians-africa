@@ -1,7 +1,7 @@
 import {authoredDeformationRecipe} from './webgpu-material-graph-catalog.js';
 import {cloneWebGpuNodeMaterial} from './webgpu-clone-node-material.js';
 import * as THREE from 'three';
-import {Fn,attribute,clamp,cos,cross,dot,float,length,max,min,normalize,positionLocal,select,sin,smoothstep,texture3D,uniform,varying,vec3,vec4} from 'three/tsl';
+import {Fn,attribute,clamp,cos,cross,dot,float,frontFacing,length,materialColor,materialEmissive,max,min,mix,normalize,positionLocal,select,sin,smoothstep,sRGBTransferOETF,texture3D,uniform,varying,vec3,vec4} from 'three/tsl';
 import {createNativeDestruction,COLLAPSE_THRESHOLD,COLLAPSE_SECONDS} from './destruction-native.js';
 import {prepareBuildingDataAsync} from './prepare-building-data.js';
 import {centerGeometrySphere} from './center-geometry-sphere.js';
@@ -65,6 +65,30 @@ function centerBoundingSphere(geometry,buffer,prepared){
  geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(x,y,z),radius);
 }
 
+// The facade, holes and ember rim follow the same undeformed building coordinates.
+function applyExteriorBurn(material,field,damage,original,noise,elapsed){
+ const grain=scale=>texture3D(noise,original.mul(scale)).level(0).r;
+ const soot=smoothstep(.13,.79,field).oneMinus();
+ const weathering=smoothstep(.42,.98,damage).mul(.76).mul(grain(.5).mul(.3).add(.8));
+ const burn=max(soot.mul(.97),weathering);
+ const coal=vec3(.032,.026,.022).mul(grain(.8).mul(.9).add(.65));
+ const crack=smoothstep(.009,.032,grain(.33).sub(.53).abs()).oneMinus().mul(soot);
+ const base=vec4(material.colorNode??materialColor);
+ const facade=mix(base.rgb,coal,burn).mul(crack.mul(.55).oneMinus());
+ material.colorNode=vec4(facade.mul(frontFacing.select(1,.31)),base.a);
+
+ const edge=smoothstep(.015,.085,field).oneMinus();
+ const pulse=sin(elapsed.mul(2.6).add(original.y.mul(9)).add(original.x.mul(7))).mul(.35).add(.65);
+ const glow=smoothstep(.09,.4,damage).mul(smoothstep(.93,1,damage).oneMinus());
+ const emission=vec3(.43,.083,.008).mul(edge).mul(pulse).mul(glow).mul(frontFacing.select(1,.35));
+ if(material.outputNode){
+  const graded=material.outputNode;
+  material.outputNode=vec4(graded.rgb.add(sRGBTransferOETF(emission)),graded.a);
+ }else{
+  material.emissiveNode=(material.emissiveNode??materialEmissive).add(emission);
+ }
+}
+
 export function createWebGpuCenterDestructionTemplate({gltf,building,renderer,softDepth=null,prepared=null}={}){
  if(!gltf?.scene||!building||!renderer?.library)throw TypeError('Invalid center destruction input');
  const source=centerMesh(gltf),src=source.geometry;
@@ -82,7 +106,13 @@ export function createWebGpuCenterDestructionTemplate({gltf,building,renderer,so
  function instantiate(initialDamage=null){if(disposed)throw Error('Center destruction template disposed');const recipe=authoredDeformationRecipe('center-destruction',source.material),material=recipe.structural.nodeMaterial?cloneWebGpuNodeMaterial(source.material):renderer.library.fromMaterial(source.material);if(!material)throw Error('Unsupported center material');const damage=uniform(0),holes=Array.from({length:8},()=>uniform(new THREE.Vector4())),seed=attribute('wgSeed','float'),anchor=attribute('wgAnchor','vec3'),orig=varying(attribute('position','vec3'));
   const c=smoothstep(.79,1,damage),start=float(1).sub(clamp(anchor.y.div(8),0,1)).mul(.20).add(seed.mul(.12)),t=clamp(c.sub(start).div(float(1).sub(start)),0,1),axis=normalize(vec3(sin(seed.mul(47.8)),.12,cos(seed.mul(32.9)))),angle=t.mul(t).mul(seed.sub(.5)).mul(2.8),q=positionLocal.sub(anchor),cs=cos(angle),sn=sin(angle),rot=q.mul(cs).add(cross(axis,q).mul(sn)).add(axis.mul(dot(axis,q)).mul(float(1).sub(cs))).add(anchor),tt=t.mul(t);
   material.positionNode=vec3(rot.x.add(sin(seed.mul(59)).mul(tt).mul(.72)),max(rot.y.sub(anchor.y.mul(tt).mul(1.22)),float(.035).add(sin(seed.mul(27)).abs().mul(.045).mul(t))),rot.z.add(cos(seed.mul(73)).mul(tt).mul(.72)));
-  let field=float(100);for(const hole of holes)field=min(field,select(hole.w.greaterThan(.005),length(orig.sub(hole.xyz)).sub(hole.w),float(100)));field=field.add(texture3D(noise,orig.mul(.141)).r.sub(.5).mul(.4)).add(texture3D(noise,orig.mul(.427).add(vec3(.21))).r.sub(.5).mul(.12));material.maskNode=damage.lessThan(.9998).and(damage.lessThanEqual(float(.972).add(seed.mul(.027)))).and(field.greaterThanEqual(0));
+  let nearest=float(100);
+  for(const hole of holes)nearest=min(nearest,select(hole.w.greaterThan(.005),length(orig.sub(hole.xyz)).sub(hole.w),float(100)));
+  const field=nearest.add(texture3D(noise,orig.mul(.141)).r.sub(.5).mul(.4))
+   .add(texture3D(noise,orig.mul(.427).add(vec3(.21))).r.sub(.5).mul(.12)).toVar('centerHoleField');
+  material.maskNode=damage.lessThan(.9998).and(damage.lessThanEqual(float(.972).add(seed.mul(.027)))).and(field.greaterThanEqual(0));
+  const burnTime=uniform(0);
+  applyExteriorBurn(material,field,damage,orig,noise,burnTime);
   // The Three shadow override copies positionNode, but reads fragment coverage from castShadowNode.
   material.castShadowNode=Fn(()=>{material.maskNode.not().discard();return vec4(0,0,0,1);})();
   material.shadowSide=THREE.DoubleSide;material.needsUpdate=true;
@@ -95,6 +125,7 @@ export function createWebGpuCenterDestructionTemplate({gltf,building,renderer,so
   function advanceEffects(entity,elapsed,ruinAt){
    effects.update(checkedDamage(entity),elapsed,initialDamage,entity.status==='collapsing'?entity.collapseRemaining:null,
     entity.status==='ruined'&&Number.isFinite(ruinAt)?ruinAt:null);
+   burnTime.value=elapsed;
    initialDamage=null;
   }
   function present(entity){
