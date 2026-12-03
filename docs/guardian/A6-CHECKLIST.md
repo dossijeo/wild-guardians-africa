@@ -1091,12 +1091,21 @@ determinista presentó edad cero y el único motor. La pausa conservó el
 instante, las fases y la apertura. Tras reanudar, el mismo cuerpo cruzó en
 Farm23 y volvió a cruzar en Home18. La incursión confirmó cuatro golpes y
 el mismo trabajador regresó por el portón hasta Idle. Los dos controles
-usan Game, WASM y los dos canales de producción. Queda medir el mismo
-recorrido de ambas mallas en NVIDIA y ampliar el apoyo a otros biomas.
+usan Game, WASM y los dos canales de producción.
 El primer intento físico de empalizada se detuvo en Continuar porque el
 fixture de partida carecía de la marca de versión nativa. Los controles
 generan ahora ambos guardados desde una sesión con esa versión y pasan el
 mismo arranque de checkpoint de Continuar en CPU.
+
+En NVIDIA, Continuar recargó la empalizada al 28,58 % en Desierto 983.
+Tras perder el dispositivo, el frame 1 del sustituto presentó Farm23 a
+edad cero, con el cuerpo 1, la pose, las fases y el motor 1000001 a
+t10,60. Home18 cruzó el mismo portón con ese cuerpo. Tras cuatro golpes
+distintos al centro, el trabajador regresó por el vano con el cuerpo 3
+y llegó a Idle sin heridas. El menú confirmó el cierre del sustituto.
+Queda verificar reforzado en hardware y extender la prueba de apoyo de
+portones móviles a otros biomas.
+[Recibo NVIDIA de empalizada](performance/native-palisade-cold-recovery-20261203.json).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
 inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,

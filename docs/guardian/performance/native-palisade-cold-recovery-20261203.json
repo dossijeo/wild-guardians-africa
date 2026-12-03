@@ -1,0 +1,141 @@
+{
+  "revision": "bc2cd399e6899136d9c42d252e270f34234f3718",
+  "scope": "One ordinary NVIDIA menu Continue from the partial Palisade opening in Desert 983. Standalone WASM. The QA clock holds the cut through actual device loss, then the existing hosted clock runs through Home, civilian return and menu drain. No cadence assertion.",
+  "fixture": {
+    "path": ".cache/home-gate-removal/empalizada-mobile-cut.save.json",
+    "sha256": "a52bcf9c8f4585013b96655e3ba0277c359a5a05ce20f807695d72d66c8a55f6"
+  },
+  "fixtureRecipe": {
+    "path": ".cache/home-gate-removal/probe-mobile-gate-materials.mjs",
+    "sha256": "95737bcc33774d827d4ea98263086d77f21b1b5d2dd9410f1f726975a049ec54"
+  },
+  "browser": {
+    "path": ".cache/home-gate-removal/mixed-adobe-motor-loss-menu.mjs",
+    "sha256": "7bc44d049259d78c6ad1e76f9a41102b31fe2e17ac3a7b1701fab9efd42b6025"
+  },
+  "launcher": {
+    "path": ".cache/home-gate-removal/run-mixed-adobe-motor-loss-menu.mjs",
+    "sha256": "6be9f03f6553caaf6bb4c95fc096ac086b7909d1e8a96f9d3b3f3763079d0f14"
+  },
+  "capture": {
+    "path": ".cache/home-gate-removal/empalizada-mobile-loss-nvidia.json",
+    "sha256": "eac5aa4475472dccf0b5915767b043b1d3ff0cff37ea6411cfa33f325c0e02c5"
+  },
+  "standalone": {
+    "path": "src/world/wild-engine/spatial-savanna.wasm",
+    "sha256": "c7122058a937e5a1269f93bd5bfbb11e22d5e9745a0d9789da3c55bf25663b4c"
+  },
+  "hold": {
+    "id": 21,
+    "base": 1,
+    "publication": 18,
+    "activation": 18,
+    "time": 10.599999999999987,
+    "oldFrame": 25,
+    "firstReplacement": 1,
+    "worldTicket": 2,
+    "worker": "worker-900011",
+    "body": 1,
+    "pose": [
+      -14,
+      11.5531786871626,
+      3.141592653589793
+    ],
+    "age": 0,
+    "motor": 1000001,
+    "opening": 0.28576957895461774
+  },
+  "crossings": {
+    "farm": [
+      {
+        "frame": 1,
+        "position": [
+          -14,
+          11.5531786871626
+        ],
+        "clockElapsed": 10.599999999999987,
+        "bodyId": 1
+      },
+      {
+        "frame": 47,
+        "position": [
+          -14,
+          5.199999809265137
+        ],
+        "clockElapsed": 16.999999999999886,
+        "bodyId": 1
+      }
+    ],
+    "home": [
+      {
+        "frame": 61,
+        "position": [
+          -14,
+          5.199999809265137
+        ],
+        "clockElapsed": 21.849999999999955,
+        "bodyId": 1
+      },
+      {
+        "frame": 72,
+        "position": [
+          -14,
+          11.800000190734863
+        ],
+        "clockElapsed": 25.65000000000001,
+        "bodyId": 1
+      }
+    ],
+    "returnFarm": [
+      {
+        "frame": 338,
+        "position": [
+          -14,
+          11.799999999999999
+        ],
+        "clockElapsed": 77.10000000000208,
+        "bodyId": 3
+      },
+      {
+        "frame": 364,
+        "position": [
+          -14,
+          5.199999809265137
+        ],
+        "clockElapsed": 83.25000000000173,
+        "bodyId": 3
+      }
+    ]
+  },
+  "completion": {
+    "attacks": [
+      "attack-29215",
+      "attack-29218",
+      "attack-29221",
+      "attack-29224"
+    ],
+    "hits": [
+      {
+        "center": "structure-2",
+        "hp": 580
+      },
+      {
+        "center": "structure-2",
+        "hp": 560
+      },
+      {
+        "center": "structure-2",
+        "hp": 540
+      },
+      {
+        "center": "structure-2",
+        "hp": 520
+      }
+    ],
+    "raidEnded": 74.37000000000224,
+    "worker": "worker-900011",
+    "wounds": 0,
+    "admission": "native-idle",
+    "drainedViaMenu": true
+  }
+}
