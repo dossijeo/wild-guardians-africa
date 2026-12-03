@@ -1220,6 +1220,15 @@ En Desierto 712, NVIDIA presentó al trabajador dentro del vano fijo de Piedra a
 
 El alta de Escudo con reloj en marcha y su caducidad conservan sus calificaciones acotadas. La aceptación del perfil ordinario de Escudo, Flee y Recovery sigue los criterios del [estado por vertical](MIGRATION-VERTICALS.md).
 
+Sabana 712 ya tiene un control de compra y recarga por un vano fijo de
+Adobe inclinado. Farm23, Home18 y el regreso cruzan los tres polígonos
+originales sin motor. El avance continuo y la recarga coinciden en la
+incursión, el saldo y la vuelta a Idle. Falta su aceptación física. La
+compra de empalizada móvil en el mismo corredor reproduce un rechazo de
+apoyo: el chequeo actual exige el datum plano de Desierto. Mantener el
+veto hasta acreditar contacto y paso con el terreno nativo de Sabana.
+[Evidencia de e-R3, e-R4 y f-R4](A6-CHECKLIST.md#entregables-de-cierre-5-cerrados-3-pendientes).
+
 Conectar el avance cinemático común a entidades, fases persistentes y consecuencias
 de gameplay, sin conservar un ejecutor JS paralelo para las clases migradas.
 Extender las fronteras dirigidas ya implementadas para overlays/residencia/props/

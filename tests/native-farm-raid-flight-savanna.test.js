@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {serialize,validateSnapshot} from '../src/persistence/snapshots.js';
+import {deserialize,serialize,validateSnapshot} from '../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
+import {prepareSavedWorkerCheckpoint} from '../src/simulation/repair-saved-village.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
+import {canRestoreWorkerOnly} from '../src/app/worker-navigation-projection.js';
 import {createSpatialGameSession} from '../src/world/wild-engine/spatial-game-session.js';
 import {createEventDrivenTaskPlanner} from '../src/world/wild-engine/spatial-intent-bridge.js';
 import {readFileSync} from 'node:fs';
@@ -11,6 +13,8 @@ import {nativeProductionAuthority, untilProduction} from './helpers/native-produ
 import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
+import {gatePortalPoints} from '../src/world/gate-passages.js';
+import {fixedGateProxies} from '../src/world/wild-engine/spatial-wall-bridge.js';
 
 // Day two of the paid sabana712 microevent opening. The ordinary first night
 // left two living crops and zero tasks. The second hire cost 30.
@@ -20,6 +24,93 @@ function source() {
   return state;
 }
 const chunkKeys = Array.from({length: 25}, (_, i) => [i % 5, Math.floor(i / 5) - 2].join(','));
+
+test('a paid fixed passage in Savanna preserves Farm and Home crossings after Continue',async()=>{
+ const initial=source(),active=initial.workers[0].id;
+ const options={nativeWorkerLifecycle:true,emptyBeastPhysics:true,chunkKeys,
+  navigationView:{bounds:[24,-72,168,72],eye:{x:83,z:24},target:{x:83,z:0}}};
+ const gate={kind:'wall',gate:true,material:'adobe',x:62,z:0,yaw:Math.PI/2};
+ const [entrance]=gatePortalPoints(gate);
+ gate.z-=entrance.z;
+ const buy={kind:'placeStructure',id:'savanna-paid-fixed-passage',structure:gate};
+ async function settle(f,pending){
+  let done=false;Promise.resolve(pending).finally(()=>{done=true;}).catch(()=>{});
+  await untilProduction(f,()=>done);return pending;
+ }
+ async function step(f){
+  const result=await settle(f,f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+  assert.equal(result.rejection,undefined);
+  for(const key of result.residency?.missing??[])await settle(f,f.command({kind:'addChunk',key}));
+  await f.present();return result;
+ }
+ const programs=f=>f.records.filter(row=>row.committed&&['farm-arrival','home-route'].includes(row.kind));
+ const nodeOnPassage=row=>{
+  const points=Array.from(row.resources.points);
+  return points.some((x,i)=>i%2===0&&x===gate.x&&Math.abs(points[i+1])<.01);
+ };
+ const facts=new Set(['AnimalLogicalHit','CropDestroyed','StructureHit','RaidEnded']);
+ async function finish(f){
+  const events=[];
+  for(let turn=0;turn<1500;turn++){
+   const result=await step(f),current=JSON.parse(result.snapshot);
+   events.push(...result.events.filter(event=>facts.has(event.type)));
+   if(events.some(event=>event.type==='RaidEnded')&&current.workers[0].nativeRouteAdmission==='native-idle'){
+    assert.equal(current.workers[0].id,active);
+    assert.equal(current.workers[0].hits,0);
+    assert.deepEqual(f.faults,[]);
+    const [farm,home,returned]=programs(f);
+    assert.equal(farm.resources.bodyId,home.resources.bodyId);
+    assert.notEqual(returned.resources.bodyId,home.resources.bodyId);
+    assert(nodeOnPassage(home)&&nodeOnPassage(returned));
+    assert.deepEqual([farm,home,returned].map(row=>row.resources.gates),[[],[],[]]);
+    return {elapsed:current.elapsed,ledger:current.ledger,events};
+   }
+  }
+  assert.fail('The returning worker must reach native Idle');
+ }
+ const live=await nativeProductionAuthority(initial,options);
+ let saved,expected,owner,ids;
+ try{
+  await untilProduction(live,()=>programs(live).length===1);
+  assert(nodeOnPassage(programs(live)[0]));
+  await settle(live,live.authority.prepareNativeStructureCommand(buy));
+  const placed=await settle(live,live.structureCommand(buy));
+  await settle(live,live.authority.finishNativeStructureCommand(buy));
+  assert.equal(placed.value,true,placed.rejection);
+  const acquired=placed.nativeWorldResources[0].nativeBarrierAdditionBinding;
+  owner=acquired.reference.additions[0];ids=acquired.nativeIds;
+  assert.equal(new Set(ids).size,3);
+  const installed=live.snapshot().structures.find(row=>row.id===owner.entityId);
+  assert.deepEqual(fixedGateProxies(installed),owner.proxies);
+  assert.equal(installed.gateOpen,undefined);
+  assert.deepEqual(live.snapshot().ledger.entries[buy.id],{n:'-35',d:'1'});
+  for(let i=0;i<30&&!saved;i++){
+   const result=await step(live),current=JSON.parse(result.snapshot),[worker]=current.workers;
+   if(worker.x<=gate.x||worker.nativeRouteAdmission!=='native-farm-arrival'||current.raid)continue;
+   const snap=await live.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+   const disk=prepareWorkerCheckpoint(snap,{slotId:initial.slotId,policy:{nativeAuthority:true},savedAt:1});
+   assert(disk.saved);saved=serialize(disk.state);
+  }
+  assert(saved);
+  expected=await finish(live);
+ }finally{await live.close();}
+
+ const catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
+ const disk=deserialize(saved),checkpoint=prepareSavedWorkerCheckpoint(saved,catalog,{normalizeForStart:true});
+ assert(canRestoreWorkerOnly(disk,{loaded:true,earlyNative:true,earlyGpu:true,noWebgl:true,cameraTerrain:true}));
+ assert.deepEqual(checkpoint.initial.nativeBootstrap.wallOwners.find(row=>row.entityId===owner.entityId)?.ids,ids);
+ const cold=await nativeProductionAuthority(deserialize(checkpoint.initial.snapshot),{...options,...checkpoint.initial});
+ try{
+  await untilProduction(cold,()=>programs(cold).length===1);
+  const draw=cold.host.inspect().nativeRouteFrame;
+  assert.equal(draw.clockElapsed,disk.elapsed);
+  assert.equal(draw.bindings.find(row=>row.nativeFarmArrival).relativeTime,0);
+  assert(draw.bindings.every(row=>!row.nativeGate));
+  assert.deepEqual(cold.snapshot().structures.find(row=>row.id===owner.entityId),disk.structures.find(row=>row.id===owner.entityId));
+  const actual=await finish(cold);
+  assert.deepEqual(actual,expected);
+ }finally{await cold.close();}
+});
 
 for(const mode of ['the worker evacuation and return','the ruin','a cold reload after Home19','a cold reload during a strike',
   'a cold reload during Retreat','a cold reload with foreign refuge sequence','a cold reload during crop approach',

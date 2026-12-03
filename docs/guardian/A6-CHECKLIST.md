@@ -1093,6 +1093,20 @@ Farm23 y volvió a cruzar en Home18. La incursión confirmó cuatro golpes y
 el mismo trabajador regresó por el portón hasta Idle. Los dos controles
 usan Game, WASM y los dos canales de producción. Queda medir el mismo
 recorrido de ambas mallas en NVIDIA y ampliar el apoyo a otros biomas.
+El primer intento físico de empalizada se detuvo en Continuar porque el
+fixture de partida carecía de la marca de versión nativa. Los controles
+generan ahora ambos guardados desde una sesión con esa versión y pasan el
+mismo arranque de checkpoint de Continuar en CPU.
+
+En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
+inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,
+la huida Home18 y el regreso pasan por el mismo vano sin reloj de hoja.
+La recarga desde el cruce acredita Farm a edad cero. El control continuo
+y el recargado coinciden en los hechos de la incursión, el saldo y el
+instante final de Idle. La prueba usa Game, WASM y los dos canales de
+producción con el Host determinista. Queda la aceptación física de este
+bioma. Su portón móvil sigue rechazado por la prueba nativa de apoyo,
+limitada al datum plano de Desierto.
 
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba

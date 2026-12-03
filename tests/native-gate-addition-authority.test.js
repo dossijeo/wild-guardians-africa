@@ -14,6 +14,9 @@ import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {fixedGateProxies,spatialStructureBarriers} from '../src/world/wild-engine/spatial-wall-bridge.js';
 import {gatePortalPoints} from '../src/world/gate-passages.js';
+import {WILD_ENGINE_WORLD_VERSION} from '../src/world/wild-engine/world-version.js';
+import {canRestoreWorkerOnly} from '../src/app/worker-navigation-projection.js';
+import {prepareSavedWorkerCheckpoint} from '../src/simulation/repair-saved-village.js';
 import {copyNativeBarrierAdditionReference} from '../src/world/native-barrier-addition.js';
 import {copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof} from '../src/world/native-worker-route-recovery.js';
 import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
@@ -88,6 +91,7 @@ for(const [material,cost] of [['empalizada',20],['reforzado',55]])test(
  `a purchased ${material} motor resumes its Farm crossing and passes Home and civilian return after reload`,async()=>{
  const fixture=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/desierto983-gated-flight-input.json.gz',import.meta.url))));
  const state=deserialize(fixture.snapshot),original=state.structures.find(row=>row.gate);
+ state.wildEngineWorldVersion=WILD_ENGINE_WORLD_VERSION;
  state.structures=state.structures.filter(row=>!row.gate);
  state.dayPlan.at=105.1;
  const options={chunkKeys:fixture.chunkKeys,navigationView:fixture.navigationView,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true};
@@ -136,8 +140,11 @@ for(const [material,cost] of [['empalizada',20],['reforzado',55]])test(
 
  let ready,release;
  const hold=new Promise(resolve=>{release=resolve;});
- const disk=deserialize(saved),gateNumber=Number(gateId.slice('structure-'.length));
- const restored=await nativeProductionAuthority(disk,{...options,...savedNativeAuthorityOptions(saved),onReady(row){
+ const catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
+ const checkpoint=prepareSavedWorkerCheckpoint(saved,catalog,{normalizeForStart:true});
+ const disk=deserialize(checkpoint.initial.snapshot),gateNumber=Number(gateId.slice('structure-'.length));
+ assert(canRestoreWorkerOnly(disk,{loaded:true,earlyNative:true,earlyGpu:true,noWebgl:true,cameraTerrain:true}));
+ const restored=await nativeProductionAuthority(disk,{...options,...checkpoint.initial,onReady(row){
   if(row.kind==='farm-arrival'&&!ready){ready=row;return hold;}
  }});
  try{
