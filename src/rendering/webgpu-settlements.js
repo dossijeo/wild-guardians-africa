@@ -5,6 +5,7 @@ import {copyNativeCenterPlacement,sameNativeCenterEntity,sameNativeCenterPlaceme
 import {copyNativeVillageFoundation,matchesNativeVillageEntity,sameNativeVillageFoundation} from '../world/native-village-foundation.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {villageWorkHouseAlbedo} from './webgpu-work-house-palette.js';
 import {worldToonLinear,worldArtOutput} from './webgpu-world-art.js';
 import {createWebGpuStructureColorMaterial,setWebGpuStructureColorTexture,setWebGpuStructureColorBlend} from './webgpu-structure-color.js';
 import {assetUrl} from './asset-url.js';
@@ -30,7 +31,7 @@ import {blessingVineTexture} from './blessing-vine.js';
 import {configureWebGpuWallBlessing,wallAwakeningMode} from './webgpu-wall-blessing.js';
 import {output,sRGBTransferOETF,uniform,vec4} from 'three/tsl';
 
-// Centers use standard lit materials. The world canvas receives display-encoded RGB.
+// Standalone views without the village lighting environment still present standard lit color.
 const centerDisplayOutput=vec4(sRGBTransferOETF(output.rgb),output.a);
 
 let nextSettlementResourceOwner=0;
@@ -53,7 +54,17 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
  if(softDepth!==null&&!softDepth?.depthNode?.isTextureNode||confirmedClock!==null&&!confirmedClock?.node?.isNode||blessingVisibleAt!==null&&typeof blessingVisibleAt!=='function'||blessingWoundAt!==null&&typeof blessingWoundAt!=='function')throw TypeError('Invalid settlement presentation options');
  if(resourceRegistry!==null&&typeof resourceRegistry?.adopt!=='function'||characterData!==null&&typeof characterData?.open!=='function'||!scene?.isScene||!state||typeof residency?.get!=='function'||pipelineAdmission!==null&&typeof pipelineAdmission.prepare!=='function'||typeof loadProgressiveCenter!=='function'||typeof onError!=='function'||onCameraStructures!==null&&typeof onCameraStructures!=='function'||onSelectableChange!==null&&typeof onSelectableChange!=='function')throw TypeError('Invalid WebGPU settlements');
  const resourceOwner=++nextSettlementResourceOwner,resourceLeases=new Map(),blessingClock=confirmedClock?.node??uniform(state.elapsed??0);let nextResource=0,vineTask=null;
- let wallBase=null;
+ let wallBase=null,buildingOutput=null;
+ function configureBuildingMaterial(material,workHouseCulture=null){
+  if(material.outputNode)return;
+  if(villageEnvironment){
+   if(workHouseCulture&&material.colorNode)material.colorNode=villageWorkHouseAlbedo(material.colorNode,workHouseCulture);
+   buildingOutput??=worldArtOutput(state.biome,villageEnvironment,villageShadow);
+   material.outputNode=buildingOutput;
+  }else if(workHouseCulture&&renderer.outputColorSpace===THREE.LinearSRGBColorSpace){
+   material.outputNode=centerDisplayOutput;
+  }
+ }
  const retiredNativeWalls=new Set();
  const abort=new AbortController(),manager=new THREE.LoadingManager(),resources=new Set(),bitmaps=new Set(),entries=new Map(),preparedWalls=new Map(),preparedCenters=new Map(),preparedVillages=new Map(),banks=new Map(),transitions=[],villageTransitions=[],progressiveCenters=new Set(),centerTemplates=new Set();let closed=false,catalogues=null,failure=null,textureFailure=null,centerTextured=0,cameraSignature=null,villagePreviewTarget=null,villageFeedbackId=null,pendingUploads=0;
  const ensure=()=>{if(closed||abort.signal.aborted)throw new DOMException('Settlements disposed','AbortError');};
@@ -116,14 +127,14 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
   let buffer,material,color=null;
   if(renderer?.backend?.isWebGPUBackend){const [source,manifest,preview]=await Promise.all([bytes(payload.binary.url),json(`/content/structure-preview/village-${payload.id}.json`),bytes(`/content/structure-preview/village-${payload.id}.rgba8`)]);ensure();if(manifest.version!==1||manifest.culture!==payload.id||manifest.texture!==payload.textures.color||manifest.vertices!==payload.vertexCount||payload.vertexBytes!==payload.vertexCount*32||manifest.bytes!==payload.vertexCount*4||preview.byteLength!==manifest.bytes)throw Error('Village preview metadata mismatch');const digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',value))).map(v=>v.toString(16).padStart(2,'0')).join('');const [sourceHash,previewHash]=await Promise.all([digest(source),digest(preview)]);ensure();if(sourceHash!==manifest.sourceSha256||previewHash!==manifest.sha256)throw Error('Village preview checksum mismatch');buffer=source;color=new THREE.BufferAttribute(new Uint8Array(preview),4,true);
    const placeholder=own(new THREE.DataTexture(new Uint8Array([255,255,255,255]),1,1,THREE.RGBAFormat));placeholder.colorSpace=THREE.SRGBColorSpace;placeholder.flipY=false;placeholder.needsUpdate=true;material=own(createWebGpuStructureColorMaterial(placeholder,4));
-   if(villageEnvironment)material.outputNode=worldArtOutput(state.biome,villageEnvironment,villageShadow);
+   configureBuildingMaterial(material);
    const transition={material,start:null,ready:false};villageTransitions.push(transition);
    void (async()=>{try{const map=await texture(payload.textures.color);ensure();await uploadTexture(map);ensure();setWebGpuStructureColorTexture(transition.material,map);transition.ready=true;onSelectableChange?.();}catch(error){if(!closed&&!abort.signal.aborted){textureFailure=String(error?.message??error);onTextureError(error);}}})();
   }else{const [source,map]=await Promise.all([bytes(payload.binary.url),texture(payload.textures.color)]);ensure();buffer=source;material=own(new THREE.MeshStandardMaterial({map,roughness:.95,metalness:0,side:THREE.DoubleSide}));}
   const interleaved=new THREE.InterleavedBuffer(new Float32Array(buffer,0,payload.vertexBytes/4),8),index=new Uint32Array(buffer,payload.vertexBytes,payload.indexCount),units=new Map();
   for(const unit of payload.units){const geometry=own(new THREE.BufferGeometry());geometry.setAttribute('position',new THREE.InterleavedBufferAttribute(interleaved,3,0));geometry.setAttribute('normal',new THREE.InterleavedBufferAttribute(interleaved,3,3));geometry.setAttribute('uv',new THREE.InterleavedBufferAttribute(interleaved,2,6));if(color)geometry.setAttribute('color',color);geometry.setIndex(new THREE.BufferAttribute(index,1));geometry.setDrawRange(unit.offset,unit.count);geometry.boundingBox=new THREE.Box3(new THREE.Vector3().fromArray(unit.min),new THREE.Vector3().fromArray(unit.max));geometry.boundingSphere=geometry.boundingBox.getBoundingSphere(new THREE.Sphere());units.set(unit.key,{geometry,material,unit});}return units;
  }
- async function centerBank(culture){const [,destruction]=await catalog(),descriptor=destruction.buildings.find(b=>b.culture===culture);if(!descriptor)throw Error('Unknown center culture '+culture);let gltf,progressive=null;if(renderer?.backend?.isWebGPUBackend){progressive=await loadProgressiveCenter({renderer,...(characterData?{openStream:(url,options)=>characterData.open(url,options)}:{}),shareCompatibleMaterials:true,configureMaterial:material=>{if(renderer.outputColorSpace===THREE.LinearSRGBColorSpace&&!material.outputNode)material.outputNode=centerDisplayOutput;},packageUrl:`/content/structure-preview/center-${culture}/package.json`,species:culture+'Center',signal:abort.signal,onTextured:()=>{centerTextured++;onSelectableChange?.();},onError:error=>{textureFailure=String(error?.message??error);onTextureError(error);}});track(progressive,()=>progressive.dispose(),'center-package');progressiveCenters.add(progressive);gltf=progressive.preview;}else{gltf=await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).loadAsync(assetUrl(descriptor.url));rememberModel(gltf);}ensure();gltf.scene.updateMatrixWorld(true);const meshes=[];gltf.scene.traverse(o=>{if(o.isMesh)meshes.push(o);});if(meshes.length!==1)throw Error('Unexpected center geometry');const box=new THREE.Box3().setFromObject(gltf.scene),offset=new THREE.Vector3(-(box.min.x+box.max.x)/2,-box.min.y,-(box.min.z+box.max.z)/2),group=new THREE.Group();gltf.scene.position.add(offset);group.add(gltf.scene);let cameraBoxes=null;if(onCameraStructures){try{const data=await json('/content/structure-preview/center-camera-bounds.json');if(data.version===1)cameraBoxes=await cameraCenterBounds(data.records?.[culture],descriptor,meshes[0].geometry);}catch{}ensure();}let started=false,template=null,prepared=null;
+ async function centerBank(culture){const [,destruction]=await catalog(),descriptor=destruction.buildings.find(b=>b.culture===culture);if(!descriptor)throw Error('Unknown center culture '+culture);let gltf,progressive=null;if(renderer?.backend?.isWebGPUBackend){progressive=await loadProgressiveCenter({renderer,...(characterData?{openStream:(url,options)=>characterData.open(url,options)}:{}),shareCompatibleMaterials:true,configureMaterial:material=>configureBuildingMaterial(material,culture),packageUrl:`/content/structure-preview/center-${culture}/package.json`,species:culture+'Center',signal:abort.signal,onTextured:()=>{centerTextured++;onSelectableChange?.();},onError:error=>{textureFailure=String(error?.message??error);onTextureError(error);}});track(progressive,()=>progressive.dispose(),'center-package');progressiveCenters.add(progressive);gltf=progressive.preview;}else{gltf=await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).loadAsync(assetUrl(descriptor.url));rememberModel(gltf);}ensure();gltf.scene.updateMatrixWorld(true);const meshes=[];gltf.scene.traverse(o=>{if(o.isMesh)meshes.push(o);});if(meshes.length!==1)throw Error('Unexpected center geometry');const box=new THREE.Box3().setFromObject(gltf.scene),offset=new THREE.Vector3(-(box.min.x+box.max.x)/2,-box.min.y,-(box.min.z+box.max.z)/2),group=new THREE.Group();gltf.scene.position.add(offset);group.add(gltf.scene);let cameraBoxes=null;if(onCameraStructures){try{const data=await json('/content/structure-preview/center-camera-bounds.json');if(data.version===1)cameraBoxes=await cameraCenterBounds(data.records?.[culture],descriptor,meshes[0].geometry);}catch{}ensure();}let started=false,template=null,prepared=null;
   return {group,cameraBoxes,start(){if(!started&&progressive){started=true;progressive.start();}},
    async prepareDamage(signal){
     if(template||prepared?.matches(meshes[0],descriptor))return;
