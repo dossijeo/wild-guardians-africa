@@ -31,3 +31,48 @@ test('confirmed awakening follows a camera orbit at fixed age with the authored 
     }
   } finally { visual.dispose(); }
 });
+
+test('awakening keeps the admitted crop height for the leaf orbit and impact after recovery', async () => {
+  const plant = {id: 'p', alive: true, species: 'sorgo', growth: 321};
+  const state = {elapsed: 0, events: [], plants: [plant], structures: [], time: 100};
+  const command = {id: 'b', kind: 'bless', targetId: plant.id,
+    selection: {origin: {x: 2, y: 3, z: 0}, contact: {x: 0, y: 0, z: 0}}};
+  const camera = new PerspectiveCamera();
+  let height = NaN;
+  const samples = [];
+  function make() {
+    const scene = new Scene();
+    const visual = createWebGpuGuardianAttack({scene, state, renderer: {backend: {isWebGPUBackend: true}},
+      clock: () => 0, loadModel: async () => ({scene: new Group(), animations: []}),
+      sampleCropHeight(species, growth) { samples.push([species, growth]); return height; }});
+    let impact;
+    scene.traverse(object => { if (object.geometry?.type === 'TorusGeometry') impact = object; });
+    return {visual, impact};
+  }
+  const first = make(), second = make();
+  try {
+    await first.visual.prepare({awakening: true});
+    first.visual.beginAwakening(command);
+    plant.blessing = {at: 0};
+    state.events.push({id: 'e', commandId: 'b', targetId: plant.id, type: 'BlessingApplied', presentation: {elapsed: 0}});
+    first.visual.sync();
+    height = 1.975415;
+    state.elapsed = 2.05;
+    first.visual.tick(camera);
+    assert.ok(first.impact.visible);
+    assert.equal(first.impact.scale.x, height * .6);
+    assert.deepEqual(samples.at(-1), ['sorgo', 321]);
+    const checkpoint = first.visual.exportRecoveryCheckpoint(4);
+    height = NaN;
+    const sampled = samples.length;
+    assert.throws(() => second.visual.restoreRecoveryCheckpoint({
+      ...checkpoint, active: {...checkpoint.active, ritualHeight: NaN}
+    }, 4), /Invalid guardian checkpoint gesture/);
+    second.visual.restoreRecoveryCheckpoint(checkpoint, 4);
+    await second.visual.prepare({awakening: true});
+    second.visual.tick(camera);
+    assert.ok(second.impact.visible);
+    assert.equal(second.impact.scale.x, first.impact.scale.x);
+    assert.equal(samples.length, sampled);
+  } finally { first.visual.dispose(); second.visual.dispose(); }
+});
