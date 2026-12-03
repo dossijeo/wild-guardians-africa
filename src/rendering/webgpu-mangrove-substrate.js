@@ -3,7 +3,7 @@ import {
   max, mix, normalize, normalWorld, positionGeometry, positionWorld, pow, reflect,
   sRGBTransferOETF, smoothstep, texture, vec2, vec3, vec4
 } from 'three/tsl';
-import {approvedDaySkyUv} from './webgpu-sky-atmosphere.js';
+import {approvedDaySkyUv,blendSkyReflection} from './webgpu-sky-atmosphere.js';
 import {desertToonColor} from './webgpu-desert-toon.js';
 
 export function mangroveSubstrateOutput({atlases, mud, uv, boost, sun, visibility, night, environment, groundLight, composition=null}) {
@@ -49,7 +49,7 @@ export function mangroveSubstrateOutput({atlases, mud, uv, boost, sun, visibilit
     const level = soilRough.mul(7);
     const day = environment.day.sample(approvedDaySkyUv(envUV)).level(level).rgb.mul(4);
     const dark = environment.dark.sample(envUV).level(level).rgb.mul(4).add(vec3(.025,.045,.10));
-    reflection = mix(day,dark,night).mul(environment.blend);
+    reflection = blendSkyReflection(mix(day,dark,night),night,environment.blend);
   }
   const soilLit = desertToonColor({albedo:soilAlbedo,normal:soilNormal,view,sun,roughness:soilRough,
     visibility:visibility.mul(.93).add(.07),night,world:positionWorld,reflection});

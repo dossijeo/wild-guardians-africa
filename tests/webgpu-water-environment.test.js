@@ -68,6 +68,7 @@ test('uploaded recovery textures become visible only at their acknowledged publi
  try{
   await original.install([pixels(5),pixels(6)]);
   assert.equal(original.status().installed,true);
+  assert.equal(original.reflectionReady.value,0);
   assert.equal(original.exportRecoveryCheckpoint(),null);
   assert.equal(original.day.value.image.data[0],64);
   const activation=original.proposeActivation(2,48.3);
@@ -75,7 +76,9 @@ test('uploaded recovery textures become visible only at their acknowledged publi
   assert.equal(original.proposeActivation(3,48.35),null);
   assert.throws(()=>original.confirmActivation({...activation,sequence:3}),/acknowledgement/);
   assert.equal(original.day.value.image.data[0],64);
+  assert.equal(original.reflectionReady.value,0);
   original.confirmActivation(activation);
+  assert.equal(original.reflectionReady.value,1);
   assert.equal(original.day.value.image.data[0],5);
   assert.equal(original.proposeActivation(3,48.35),null);
 
@@ -84,7 +87,9 @@ test('uploaded recovery textures become visible only at their acknowledged publi
   const abandoned=replacement.proposeActivation(3,48.35);
   replacement.resetPendingActivation();
   assert.throws(()=>replacement.confirmActivation(abandoned),/acknowledgement/);
+  assert.equal(replacement.reflectionReady.value,0);
   await replacement.restoreRecoveryCheckpoint(activation,{elapsed:48.3});
+  assert.equal(replacement.reflectionReady.value,1);
   assert.deepEqual(replacement.exportRecoveryCheckpoint(),original.exportRecoveryCheckpoint());
   await assert.rejects(replacement.restoreRecoveryCheckpoint({...activation,readyAt:48},{elapsed:48.3}),/activation changed/);
   assert.equal(replacement.proposeActivation(4,48.4),null);
