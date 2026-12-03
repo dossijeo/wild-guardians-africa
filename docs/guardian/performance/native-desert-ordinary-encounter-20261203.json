@@ -211,6 +211,44 @@
         "animal-crop-route": "7fe2c0b614ec6ac781989c775b389f9f40057bef8d03b8482b184ca3f2f79b2b"
       },
       "recipe": ".cache/regional-gate-support/desert-encounter-flight-retirement-control.mjs with flight-cut-retirement-register.mjs"
+    },
+    "clockCutReplacementPrototype": {
+      "base": "4f6938f24",
+      "backend": "Game, Wild Engine, MessagePorts and the real remote WebGPU Host on a deterministic GPU adapter with minimal draw packets",
+      "controlsPassed": 9,
+      "retirementOrders": ["claim-first", "draw-first", "resources-first"],
+      "frozenClock": 10.80000000000015,
+      "replacementSources": {
+        "beforeStop24": {"kind": 23, "publication": 9, "farmAssignment": 3, "age": 0.7999999523162842},
+        "beforeHome18": {"pose": "held Farm after Stop24", "publication": 10, "worldTicket": 4, "homeRequest": 6},
+        "beforeApproach26": {"kind": 18, "publication": 11, "homeAssignment": 7, "homeRequest": 6, "age": 0}
+      },
+      "workerBody": 1,
+      "pendingAnimal": {"actor": 1000000, "body": 2, "request": 4, "purpose": "center"},
+      "remainingSeconds": 0.013999999999829354,
+      "remainderAppliedAt": 10.813999999999979,
+      "firstHitAt": 11.993999999999954,
+      "farmRig": {
+        "scope": "The original glTF and native terrain support are used for all three Stop24 READY loss orders. Rig preparation uses double admission. The CPU picker samples the clock submitted by the real Host.",
+        "picked": "worker-900011",
+        "pickClockReadsPerControl": 6,
+        "rejects": ["missing birth", "foreign body", "foreign animal", "foreign RaidSpawned", "wrong tick", "wrong walk phase"],
+        "priorRosterRejection": "Recovery pose or committed owner differs",
+        "priorReceiptSha256": "4fb65fecd1562ea082cebfd1ee9295b41ee2f7aac616288049e5cd1e7c6d8594"
+      },
+      "ordinaryRosterAndStopControlsPassed": 25,
+      "receiptPath": ".cache/regional-gate-support/replacement-control-final-{pendingReady}-{retirementOrder}.json",
+      "receiptSha256ByRetirementOrder": {
+        "farm-arrival-stop": ["a20053f945dfc973e916040dd55d8c0090a67eb3672e2f7f4bac3364f81726ff", "6e5e3f4e21f65521e593ff2c4ae1d41731a1e6d15e6cb7aa31b10c198222a00e", "05e864053005e1c2cf373a363f543214c60af57c4b2aa7e70438a1c1097a3328"],
+        "home-route": ["ec3dc7d10763938487fd6023f673cc1de9d4176ef1a287fb64eacd9d2fdc05ca", "b5c653ba0ebbff5b2e8a43e522c59adc43590215db21ef5b183b1707599de32e", "23b5f1966ab263212ae6e46fcc479029a71905b2a8063a6f75e08c7c4cb4765c"],
+        "animal-crop-route": ["7ae43c53d509cdd4252bd2b865b19a122b714fdbde7fa4182cd1f4dbae0b4096", "11c31d9c2b3961379d35009d4ebd28e21842f97552a423a714c8a1868ff6ad56", "66ed1fad6f8dd624f97589c25c48400d2c4d0f1cbadb30ad33d2eb3533ce73da"]
+      },
+      "recipesUnderCacheRegionalGateSupport": {
+        "farm-arrival-stop": {"loader": "flight-cut-farm-roster-register.mjs", "control": "desert-encounter-flight-farm-replacement-control.mjs", "environment": {"QA_FARM_ROSTER": "1"}},
+        "home-route": {"loader": "flight-cut-home-replacement-register.mjs", "control": "desert-encounter-flight-home-replacement-control.mjs"},
+        "animal-crop-route": {"loader": "flight-cut-replacement-register.mjs", "control": "desert-encounter-flight-replacement-control.mjs"}
+      },
+      "remaining": "Connect the complete Hosted loss and replay path in production, verify the first replacement frame with the full WebGPU Surface, and run the continuous encounter in NVIDIA. The prototype is restricted to this ungated encounter with separation at spawn."
     }
   },
   "scope": "NVIDIA passed Continue from the first impact and from wounded Home18. Pre-raid continuation either reached a cohort rejection at close spawn or continued to Center26 without the worker encounter, depending on the camera and readiness timing. Continuous physical qualification, device loss, contact at a moving gate and cadence remain open."

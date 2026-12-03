@@ -278,14 +278,23 @@ sin nuevos dibujos, pero la producción falla antes de acreditar al
 sustituto. El prototipo sigue fuera del perfil ordinario.
 [Controles del corte y la pérdida](performance/native-desert-ordinary-encounter-20261203.json).
 
-La siguiente versión privada conserva el corte en las nueve combinaciones
-de READY retenido y orden de retirada. La autoridad espera el drenaje de
-Draw y la retirada del preparador antes de entregar el hold. El dispositivo
-anterior no presenta más paquetes. Queda acreditar el reemplazo en los
-tres estados. La petición viva de marcha del animal se emite antes de la
-petición de Home, mientras que el contrato de recarga actual exige el orden
-inverso.
-[Recibos de retirada](performance/native-desert-ordinary-encounter-20261203.json).
+El prototipo privado de recuperación ya supera las nueve combinaciones
+de READY retenido y orden de retirada con Game, WASM y el Host de dibujo
+con cola GPU determinista. El dispositivo anterior deja de presentar y el
+hold espera su drenaje y la retirada del preparador. A t=10,80, el
+sustituto recupera Farm23 antes de Stop24, la pose retenida antes de Home18
+o Home18 a edad cero antes de la marcha 26. Conserva la petición 4 del
+facóquero y el cuerpo 1 del trabajador. En las nueve variantes consume los
+14 ms una vez y registra el primer golpe a t=11,994.
+
+Antes de Stop24, el roster real reconstruye el rig original desde la
+publicación del nacimiento. El picking selecciona al mismo trabajador
+desde el reloj sometido por el Host, con edad 0,799999952 s. La recuperación
+rechaza una fase cambiada, otro cuerpo, otro animal u otro nacimiento.
+Queda integrar el corte con el replay de Surface en Hosted y validar la
+escena completa con pérdida de dispositivo en NVIDIA. Los cambios del
+prototipo siguen privados.
+[Recibos de retirada y reemplazo](performance/native-desert-ordinary-encounter-20261203.json).
 
 La admisión del nacimiento de Desierto comprueba el itinerario Farm restante si la caja de su ruta contiene un posible encuentro. Así admite al animal estacionario en el encuadre cercano cuando la ruta real deja más de 2,2 m y sigue rechazando el nacimiento solapado. El contacto durante la marcha todavía requiere su relevo nativo. [Contrastes del nacimiento](native-desert-mixed-flight-center-20261125.md#nacimiento-cerca-de-farm).
 
