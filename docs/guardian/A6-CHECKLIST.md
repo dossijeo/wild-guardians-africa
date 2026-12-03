@@ -1264,8 +1264,11 @@ huida solo cuando la hoja está abierta, inmóvil y la trabajadora ya salió
 del volumen de barrido. WASM comprueba la separación de ambos corredores
 y Draw presenta los dos relojes. Pasan el control continuo y la recarga
 desde 0,178 s antes del nacimiento, con cuatro golpes, retirada y llegada
-de la trabajadora al refugio. Quedan la presentación física de este relevo
-y el guardado con ambos cuerpos en marcha.
+de la trabajadora al refugio. En NVIDIA, «Continuar» aceptó la versión
+de mundo, presentó el Home18 civil en el envío 34 y agotó la espera
+de publicación con la pausa de carga todavía activa. El león aún
+no había nacido. Quedan la presentación física del relevo y el guardado
+con ambos cuerpos en marcha.
 [Recibo de la campaña del estuario](performance/native-estuary-introductory-raid-series-20261203.json).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno

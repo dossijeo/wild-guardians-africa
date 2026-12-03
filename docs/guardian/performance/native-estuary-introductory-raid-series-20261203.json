@@ -41,6 +41,16 @@
         "firstAnimalElapsed": 0,
         "firstAnimalElapsedForPicking": 0,
         "scope": "Reload immediately before RaidSpawned. Saving or recovering the two moving bodies mid-flight is unqualified."
+      },
+      "physicalPreSpawnReload": {
+        "adapter": "nvidia",
+        "worldVersion": 1,
+        "elapsed": 2132.4999999985107,
+        "lastConfirmedSequence": 2,
+        "civilHomeSubmit": {"frameSequence": 34, "ticket": 1, "bodyId": 1, "relativeTime": 0},
+        "pause": "loading-reveal",
+        "firstFailure": "Native publication boundary did not arrive",
+        "scope": "Public Continue passed compatibility and the initial Home18 was submitted. Loading stopped before RaidSpawned, so this run does not qualify the lion handoff."
       }
     },
     "previousBranch": {
