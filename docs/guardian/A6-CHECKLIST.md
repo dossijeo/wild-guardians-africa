@@ -1150,6 +1150,20 @@ precedente de Detour.
 [Enlaces de Detour 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/Detour/Source/DetourNavMesh.cpp#L430-L474) ·
 [Resultados parciales de Detour 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/Detour/Source/DetourNavMeshQuery.cpp#L1090-L1098).
 
+El candidato privado para empalizada sobre el apoyo plano de Sabana 712
+pasó Continuar desde el guardado con la hoja al 33,52 %. En NVIDIA, tras
+perder Draw, el primer envío del sustituto conservó el cuerpo 1, la pose,
+las fases, el motor 32 y la edad cero. Con las dos cercas pagadas que
+delimitan el vano, los programas enviados acreditaron el cruce de Farm23,
+la vuelta de Home18 sobre el mismo cuerpo y el regreso civil de Farm23
+sobre el cuerpo 3. Hubo un golpe por cultivo, una retirada y un retorno a
+Idle sin heridas. El menú drenó el sustituto sin errores. El control de
+CPU también iguala saldo, eventos e instante de Idle entre ejecución
+continua y recarga. La prueba física usó otra cámara y por eso sus tiempos
+de incursión se registran por separado. Queda integrar el apoyo y el
+relevo del caso cualificado en la rama compartida.
+[Recibo NVIDIA de Sabana](performance/native-savanna-palisade-cold-recovery-20261203.json).
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida
