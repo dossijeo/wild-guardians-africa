@@ -990,7 +990,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         const stoppedTasks=members.filter(({kind})=>kind===25).map(({proof})=>nativeGateTaskRecoverySource(proof)).filter(Boolean);
         const byKind={12:stoppedStrolls,14:nativeStartedRoutes,15:actions,16:nativeConsequences,17:settlements,18:homes,20:initialBodies,21:cycles,22:strolls,23:farms,24:heldFarms,25:stoppedTasks};
         recoveredCycle=cycles.length!==0;
-        if(!nativeWorkerLifecycle||owningState?.raid||farms.length!==farmCount||
+        const restoredHome=retainedGateRemoval&&members.length===1&&members[0].kind===18&&
+          owningState?.workers[0]?.nativeRouteAdmission==='native-home'&&!arrival&&!repairedWall;
+        if((!nativeWorkerLifecycle&&!restoredHome)||owningState?.raid||farms.length!==farmCount||
            retainedGateRemoval&&JSON.stringify(retainedGateRemoval)!==JSON.stringify(nativeRetainedGateRemoval())||
            count!==nativeStartedRoutes.length+nativeConsequences.length+homes.length+strolls.length+farms.length||
            owningState?.workers.length!==members.length+(arrival?1:0)||

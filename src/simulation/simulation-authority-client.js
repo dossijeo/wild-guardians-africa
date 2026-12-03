@@ -172,7 +172,8 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             const preparedGate=pendingGateMotion?.proposal.worldBoundary;
             if(preparedGate&&(!nativeWorkerLifecycle||preparedGate.authorityEpoch!==data.authorityEpoch))
               throw Error('Pending closing gates belong to another authority');
-            if(ordinaryWorkers&&!nativeWorkerLifecycle)throw Error('Ordinary worker recovery is unavailable');
+            const restoredHome=retainedGateRemoval&&proofs.length===1&&proofs[0].kind===18&&!refuge&&!repairedWall;
+            if(ordinaryWorkers&&!nativeWorkerLifecycle&&!restoredHome)throw Error('Ordinary worker recovery is unavailable');
             if(pendingFlight&&(!nativeWorkerLifecycle||pendingFlight.home.authorityEpoch!==data.authorityEpoch))
               throw Error('Pending flight belongs to another authority');
             if(pendingWorkers&&(!nativeWorkerLifecycle||pendingWorkers.idle.authorityEpoch!==data.authorityEpoch))

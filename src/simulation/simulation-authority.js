@@ -2546,13 +2546,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function ordinaryWorkerRecovery(stoppedGateTask=null){
     const count=game.workers.length;
-    if(!nativeWorkerLifecycle||game.raid||count===0||!civilShieldPhysicsAvailable()||
+    const restoredHome=count===1&&game.workers[0].nativeRouteAdmission==='native-home';
+    if((!nativeWorkerLifecycle&&!restoredHome)||game.raid||count===0||!civilShieldPhysicsAvailable()||
        game.workers.some(worker=>worker.incapacitated))return null;
     const bodies=session.core.wasm.spatial_body_count(),refuge=bodies<count?planner.nativeOrdinaryRefugeRecovery({withActivePeer:true}):null;
     if(bodies!==count-(refuge?1:0))return null;
     const shelteredId=refuge?'worker-'+refuge.reference.actorId:null;
     const mayRecoverRepair=!refuge&&acquiredRuinedWallRepairs.size>0;
     const retainedGateRemoval=!refuge&&planner.nativeRetainedGateRemoval();
+    // A Home-only restore can acquire v4 gate removal without opting into the civil lifecycle.
+    if(!nativeWorkerLifecycle&&!retainedGateRemoval)return null;
     const stoppedActors=new Set(stoppedGateTask?.sources.map(({reference})=>'worker-'+reference.actorId));
     const workers=game.workers.filter(worker=>worker.id!==shelteredId)
       .map(({id,status,nativeRouteAdmission})=>({id,kind:stoppedActors.has(id)?25:

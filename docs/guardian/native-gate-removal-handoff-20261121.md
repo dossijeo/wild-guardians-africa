@@ -458,10 +458,33 @@ En ambas pasadas se retuvo 500 ms el READY, con el portón visible y el saldo
 intacto, y se confirmó un solo reembolso de 10. Tras GO, los envíos 21 y 23
 presentaron la edad de la ruta original y solo el motor superviviente.
 Home19 se presentó a 17,85 s y Draw drenó. El control determinista cubre
-también cancelación, paquete incompleto y reemplazo después de GO. El reemplazo
-rechaza un descriptor de otro cuerpo o un paquete sin el motor y confirma la
-ausencia final con Home19. Su validación física sigue pendiente.
+también cancelación y paquete incompleto.
 [Recibo NVIDIA](performance/native-home18-two-gate-removal-20261203.json).
+
+## Pérdida de Draw antes del primer envío de la retirada de Home18
+
+Una partida abierta con «Continuar» puede adquirir Home18 y la retirada v4
+desde el perfil que admite solo Home. La autoridad, el puente nativo y el
+cliente admiten su recuperación para un único trabajador con la retirada
+acreditada. Las comprobaciones de época, cuerpo, asignación, generación,
+motor superviviente, reloj y presentación se aplican al sustituto antes de
+reanudar. El control determinista rechaza un descriptor de otro cuerpo o un
+paquete sin el motor y cubre dos pasos de autoridad entre GO y la pérdida.
+
+En NVIDIA, el GO 4 retiró `structure-1000001` a 11,15 s con un reembolso de
+10. Se destruyó el dispositivo con el cuadro 37 pendiente y el 36 todavía
+visible bajo GO 2. El primer envío del sustituto presentó el cuerpo 1 y el
+motor 1000000 a 11,35 s. Los dos fences comprobaron la edad 1,349999905 s.
+Entre ambos, el dibujo ordinario 2 conservó el mismo reloj y permitió
+seleccionar `worker-900011`. Home19 retiró el cuerpo a 19,55 s en el envío
+77. Se volvió al menú con el drenaje confirmado.
+
+Al retirar el segundo portón, `structure-1000000`, el cuadro 32 seguía
+pendiente al destruir Draw. Los dos fences confirmaron la edad 1,049999952 s
+del mismo cuerpo y el motor 1000001. El dibujo ordinario permitió seleccionar
+al trabajador. Home19 se presentó a 19,40 s en el envío 81, con un solo
+reembolso y drenaje confirmado.
+[Recibo NVIDIA de recuperación](performance/native-home18-gate-removal-device-loss-20261203.json).
 
 ## Implementaciones consultadas
 

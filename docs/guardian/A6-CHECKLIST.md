@@ -1083,8 +1083,12 @@ envíos del mundo nuevo (21 y 23) conservaron el cuerpo 1, su reloj y el motor
 superviviente. Home19 retiró ese cuerpo en los envíos 87 y 86. Cada ejecución
 registró un reembolso de 10 y drenó. La cola determinista también rechaza un
 paquete que omite el reloj del trabajador o del motor superviviente y acredita
-el reemplazo tras GO. Falta validar en NVIDIA ese reemplazo concreto.
-[Recibo y alcance de Home18](performance/native-home18-two-gate-removal-20261203.json).
+el reemplazo tras GO. Con «Continuar», NVIDIA confirmó ambas retiradas al
+destruir Draw entre GO 4 y su primer envío. El sustituto presentó el mismo
+cuerpo y solo el motor superviviente, con selección verificada entre dos
+fences al mismo tiempo confirmado. La partida continuó hasta Home19 y drenó.
+[Retiradas de Home18](performance/native-home18-two-gate-removal-20261203.json) ·
+[Pérdida y reemplazo de Draw](performance/native-home18-gate-removal-device-loss-20261203.json).
 
 La pérdida de Draw durante Task14 y Carry16 con dos portones conserva el cuerpo, la asignación y ambos motores en el control con Game, WASM y cola determinista. En NVIDIA, el sustituto de Task14 presentó los dos relojes a 10,50 s, seleccionó al mismo trabajador y presentó Delivery17 antes de drenar. [Pruebas de reemplazo](native-terminal-resource-recovery-20261120.md#task14-y-carry16-con-dos-portones) · [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
 
