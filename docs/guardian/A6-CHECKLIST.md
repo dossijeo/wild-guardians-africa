@@ -1287,6 +1287,16 @@ los dos impactos, la economía y la llegada a Idle. El sustituto de prueba
 rechaza el primer envío cuando falta uno de los dos relojes de motor.
 [Control de dos portones](../../tests/native-farm-raid-flight-savanna.test.js).
 
+En NVIDIA, Continuar presentó ambos motores a las 600,30 s, con la
+Empalizada al 33,33 % y Zarzas cerrado. Tras dos pasos se destruyó Draw
+con la Empalizada al 50 %. El primer envío del sustituto conservó el
+cuerpo 1, los 0,10 s de Farm23 y las dos muestras de motor. Tras reanudar,
+se acreditaron los seis cruces, los dos golpes y la ausencia del
+facóquero. El cuadro 455 presentó Idle y Draw confirmó el drenaje desde
+el menú. Se registró una petición de audio cancelada. La prueba cubre
+esta pareja de portones y la pérdida durante el primer Farm23.
+[Recibo NVIDIA de los dos motores](performance/native-savanna-two-mobile-gates-20261203.json).
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida
