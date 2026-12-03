@@ -8,15 +8,25 @@ import {globalNightLight} from './global-visual-lighting.js';
 
 const luma=vec3(.2126,.7152,.0722);
 
+function worldToonGrade(environment,shadowNode,albedo,surfaceRoughness,{metalness=null,matteWorker=false,nightLight,leaf=null}){
+ const normal=normalize(normalWorld),view=normalize(cameraPosition.sub(positionWorld));
+ const reflection=sampleGroundSky(environment,reflect(view.negate(),normal),surfaceRoughness,environment.night);
+ return africanToonColor({albedo,normal,view,sun:environment.light,roughness:surfaceRoughness,metalness,matteWorker,
+  visibility:shadowNode?.r??float(1),night:environment.night,nightLight,world:positionWorld,reflection,leaf});
+}
+
+// The raw destruction shader grades non-vegetation directly into display space.
+export function worldAshOutput(environment,shadowNode){
+ const grade=worldToonGrade(environment,shadowNode,diffuseColor.rgb,float(.9),{nightLight:1.12});
+ return vec4(grade,diffuseColor.a);
+}
+
 // Linear output leaves room for emissive blessing and selection before presentation.
 export function worldToonLinear(biome,environment,shadowNode,{character=false,matteWorker=false}={}){
  const albedo=character?authoredCharacterAlbedo:diffuseColor.rgb;
  const surfaceRoughness=character?materialRoughness:roughness;
- const normal=normalize(normalWorld),view=normalize(cameraPosition.sub(positionWorld));
- const reflection=sampleGroundSky(environment,reflect(view.negate(),normal),surfaceRoughness,environment.night);
  const leaf=smoothstep(.018,.13,albedo.g.sub(albedo.r.mul(.87))).mul(smoothstep(.06,.20,albedo.g));
- const grade=africanToonColor({albedo,normal,view,sun:environment.light,roughness:surfaceRoughness,metalness:character?materialMetalness:null,matteWorker,visibility:shadowNode?.r??float(1),
-  night:environment.night,nightLight:globalNightLight(true,biome),world:positionWorld,reflection,leaf});
+ const grade=worldToonGrade(environment,shadowNode,albedo,surfaceRoughness,{metalness:character?materialMetalness:null,matteWorker,nightLight:globalNightLight(true,biome),leaf});
  return vec4(pow(grade.max(0),2.2),diffuseColor.a);
 }
 

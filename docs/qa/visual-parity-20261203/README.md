@@ -208,6 +208,22 @@ La primera fila de la imagen muestra la fachada a 185 de vida y la segunda su es
 
 En la segunda fila, una nube clara de polvo cubre gran parte del edificio al reanudar el guardado en WebGPU. WebGL inicializa el emisor con el daño actual. WebGPU reconstruye las ráfagas desde el inicio de la caída hasta la edad guardada y presenta 53 partículas de humo y 214 fragmentos en esta toma. Queda por comparar la emisión y la persistencia en una caída continua antes de decidir si corresponde ajustar el polvo. [Comparación ampliada](sabana-center/suajili-facade-burn.webp) · [Mediciones y reloj de cada captura](sabana-center/suajili-facade-burn.json) · [Guardado durante la caída](saves/manglares-centro-en-caida.json.gz)
 
+### Ceniza en el suelo del centro suajili
+
+Antes del derrumbe, una mancha negra sobresalía por las escaleras. La malla de ceniza se dibujaba a tamaño final desde que aparecía y usaba un color uniforme. El material WebGPU ahora hace crecer el depósito con el daño confirmado, recorta el contorno con el radio y el ruido del modelo, y reproduce los grises y las ascuas del suelo con la gradación del shader de destrucción WebGL. Se usan el volumen de ruido, la luz solar y el cielo residentes. El envío del último instante de la caída conserva la edad de las ascuas, también al repetirse o cancelarse la preparación. El cambio añade tres muestras de ruido por fragmento de ceniza y emplea la reflexión de entorno existente en el mismo pase. Falta aislar su coste en milisegundos.
+
+Se abrió la misma partida en tres momentos desde Continuar, con cámara fija y calidad media. Para medir solo los píxeles en los que se distingue el depósito, se dibujó además cada encuadre ocultando la ceniza en cada motor. La máscara incluye píxeles cuya diferencia media al ocultarla alcanza cinco niveles RGB sobre 255. En la primera prueba de control, modificar el texto del shader WebGL invalidó la preparación del pase de profundidad. Se descartó esa ejecución y se repitió ocultando su malla.
+
+| Estado del centro | Píxeles visibles de ceniza en WebGL | Error RGB en esos píxeles, antes → después | Coincidencia de las máscaras, antes → después |
+| --- | ---: | ---: | ---: |
+| Dañado, 185/600 de vida | 19 | 17,09 → 3,09 | 0,14 % → 1,40 % |
+| En caída, quedan 1,57 s | 2.339 | 21,64 → 3,17 | 15,68 % → 37,00 % |
+| En ruinas, con el rinoceronte en retirada | 33.490 | 31,43 → 1,25 | 72,57 % → 95,16 % |
+
+Con el suelo a la vista, ambos motores dibujaron exactamente los mismos 17.280 vértices y la misma matriz de la malla. En los 31.927 píxeles comunes el error quedó en 0,55/255. Con la misma geometría y la gradación de las casas daba 6,60/255. Todavía se distinguen fragmentos marrones sobre la ceniza en WebGPU. Con la fachada en pie se distinguen 1.289 píxeles de ceniza en WebGPU frente a 19 en WebGL. Falta aislar cuánto ocultan la cara interior del edificio y los escombros en cada motor.
+
+Las tres filas muestran la casa dañada, la caída y la ruina final. Las columnas muestran WebGL, WebGPU anterior y WebGPU con el material integrado. [Capturas alineadas](sabana-center/suajili-ash.webp) · [Mediciones, huella de la malla y tiempos](sabana-center/suajili-ash.json) · [Partida con la ruina completa](saves/manglares-centro-en-ruinas.json.gz)
+
 ## Capturas de partida
 
 [Guardado original, WebGL / WebGPU inicial / WebGPU actual](before-after.jpg) · [Seis biomas de día](day.jpg) · [Al atardecer](twilight.jpg) · [De noche](night.jpg) · [Métricas por escena](metrics.json) · [PNG y recibos individuales](scenes/)

@@ -6,7 +6,7 @@ import {copyNativeVillageFoundation,matchesNativeVillageEntity,sameNativeVillage
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {villageWorkHouseAlbedo} from './webgpu-work-house-palette.js';
-import {worldToonLinear,worldArtOutput} from './webgpu-world-art.js';
+import {worldToonLinear,worldArtOutput,worldAshOutput} from './webgpu-world-art.js';
 import {createWebGpuStructureColorMaterial,setWebGpuStructureColorTexture,setWebGpuStructureColorBlend} from './webgpu-structure-color.js';
 import {assetUrl} from './asset-url.js';
 import {NativeWall} from './walls.js';
@@ -54,7 +54,7 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
  if(softDepth!==null&&!softDepth?.depthNode?.isTextureNode||confirmedClock!==null&&!confirmedClock?.node?.isNode||blessingVisibleAt!==null&&typeof blessingVisibleAt!=='function'||blessingWoundAt!==null&&typeof blessingWoundAt!=='function')throw TypeError('Invalid settlement presentation options');
  if(resourceRegistry!==null&&typeof resourceRegistry?.adopt!=='function'||characterData!==null&&typeof characterData?.open!=='function'||!scene?.isScene||!state||typeof residency?.get!=='function'||pipelineAdmission!==null&&typeof pipelineAdmission.prepare!=='function'||typeof loadProgressiveCenter!=='function'||typeof onError!=='function'||onCameraStructures!==null&&typeof onCameraStructures!=='function'||onSelectableChange!==null&&typeof onSelectableChange!=='function')throw TypeError('Invalid WebGPU settlements');
  const resourceOwner=++nextSettlementResourceOwner,resourceLeases=new Map(),blessingClock=confirmedClock?.node??uniform(state.elapsed??0);let nextResource=0,vineTask=null;
- let wallBase=null,buildingOutput=null;
+ let wallBase=null,buildingOutput=null,ashOutput=null;
  function configureBuildingMaterial(material,workHouseCulture=null){
   if(material.outputNode)return;
   if(villageEnvironment){
@@ -148,7 +148,8 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
    },
    damage(initialDamage=null){
     if(!template){
-     template=createWebGpuCenterDestructionTemplate({gltf,building:descriptor,renderer,softDepth,prepared});
+     if(villageEnvironment)ashOutput??=worldAshOutput(villageEnvironment,villageShadow);
+     template=createWebGpuCenterDestructionTemplate({gltf,building:descriptor,renderer,softDepth,prepared,ashOutput});
      prepared=null;track(template,()=>template.dispose(),'center-template');centerTemplates.add(template);
     }
     return template.instantiate(initialDamage);

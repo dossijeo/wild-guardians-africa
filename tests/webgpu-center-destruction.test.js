@@ -17,7 +17,7 @@ test('destruction smoke uses the shared terrain depth binding with a safe disabl
  try{damage.update({status:'intact',hp:100,maxHp:100},0);damage.update({status:'collapsing',collapseRemaining:1,hp:0,maxHp:100},1);damage.prepare(camera);assert.equal(damage.needsSoftDepth,true);damage.setSoftDepthEnabled(true);const smoke=damage.group.children[3],scene=new THREE.Scene();scene.add(damage.group);const builder=renderer.backend.createNodeBuilder(smoke,renderer);builder.scene=scene;builder.camera=camera;builder.build();assert.match(builder.fragmentShader,/textureLoad/);assert.match(builder.fragmentShader,/texture_depth_2d/);binding.setDepthTexture(next);assert.equal(binding.depthNode.value,next);damage.setSoftDepthEnabled(false);assert.throws(()=>damage.setSoftDepthEnabled(1),/Invalid/);}finally{damage.dispose();template.dispose();mesh.geometry.dispose();mesh.material.dispose();depth.dispose();next.dispose();}
 });
 
-test('retained center ruin packs the same particles as the next confirmed frame',()=>{
+test('retained center ruin packs the same particles and ash as the next confirmed frame',async()=>{
  const gltf=new THREE.Group(),mesh=new THREE.Mesh(new THREE.BoxGeometry(4,3,4),new MeshStandardNodeMaterial());
  gltf.add(mesh);
  const template=createWebGpuCenterDestructionTemplate({gltf:{scene:gltf},building:{seed:123},renderer:{library:{}}});
@@ -35,16 +35,42 @@ test('retained center ruin packs the same particles as the next confirmed frame'
   }
   const before=effectBuffers(retained);
   assert(before.every(pack=>pack.count>0));
+  const {WebGPURenderer}=await import('three/webgpu');
+  const gpu=new WebGPURenderer({canvas:{width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}}});
+  gpu.hasFeature=()=>true;
+  const ashUniforms=(owner,sampleTime)=>{
+   const ash=owner.group.children[1],builder=gpu.backend.createNodeBuilder(ash,gpu);
+   builder.scene=new THREE.Scene();builder.camera=camera;builder.build();
+   assert.equal(ash.geometry.attributes.uv.data,ash.geometry.attributes.position.data);
+   assert.equal((builder.fragmentShader.match(/textureSampleLevel\(/g)??[]).length,3);
+   const effect=owner.exportRecoveryState(sampleTime);
+   const find=value=>builder.uniforms.fragment.find(entry=>entry.node.value===value)?.node;
+   const damage=find(effect.damage),age=find(effect.time-effect.destructionAt);
+   assert.ok(damage&&age);return ()=>[damage.value,age.value];
+  };
+  const retainedAsh=ashUniforms(retained,published),ordinaryAsh=ashUniforms(ordinary,published);
+  const previousAsh=retainedAsh();
   prepare(ordinary,ruined,end);
   const expected=effectBuffers(ordinary);
   assert(before.every((pack,i)=>!Buffer.from(pack.bytes).equals(expected[i].bytes)));
-  const record=()=>{retained.prepare(camera);return effectBuffers(retained);};
+  const record=()=>{retained.prepare(camera);assert.equal(retainedAsh()[0],1);assert(Math.abs(retainedAsh()[1]-ordinaryAsh()[1])<1e-12);return effectBuffers(retained);};
   assert.deepEqual(retained.captureRuin(published,end,record),expected);
+  assert.deepEqual(retainedAsh(),previousAsh);
   assert.deepEqual(effectBuffers(retained),before);
   assert.throws(()=>retained.captureRuin(published,end,()=>{record();throw Error('capture cancelled');}),/capture cancelled/);
+  assert.deepEqual(retainedAsh(),previousAsh);
   assert.deepEqual(effectBuffers(retained),before);
   prepare(retained,ruined,end);
+  assert.deepEqual(retainedAsh(),ordinaryAsh());
   assert.deepEqual(effectBuffers(retained),expected);
+  const replacement=template.instantiate();
+  try{
+   prepare(replacement,ruined,end);
+   const recoveredAsh=ashUniforms(replacement,end);
+   assert(recoveredAsh()[1]>11);
+   replacement.restoreRecoveryState(retained.exportRecoveryState(end),ruined,end);
+   assert.deepEqual(recoveredAsh(),ordinaryAsh());
+  }finally{replacement.dispose();}
  }finally{retained.dispose();ordinary.dispose();template.dispose();mesh.geometry.dispose();mesh.material.dispose();}
 });
 

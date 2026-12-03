@@ -1,6 +1,7 @@
 import {authoredDeformationRecipe} from './webgpu-material-graph-catalog.js';
 import {cloneWebGpuNodeMaterial} from './webgpu-clone-node-material.js';
 import * as THREE from 'three';
+import {MeshStandardNodeMaterial} from 'three/webgpu';
 import {Fn,attribute,clamp,cos,cross,dot,float,frontFacing,length,materialColor,materialEmissive,max,min,mix,normalize,positionLocal,select,sin,smoothstep,sRGBTransferOETF,texture3D,uniform,varying,vec3,vec4} from 'three/tsl';
 import {createNativeDestruction,COLLAPSE_THRESHOLD,COLLAPSE_SECONDS} from './destruction-native.js';
 import {prepareBuildingDataAsync} from './prepare-building-data.js';
@@ -81,6 +82,10 @@ function applyExteriorBurn(material,field,damage,original,noise,elapsed){
  const pulse=sin(elapsed.mul(2.6).add(original.y.mul(9)).add(original.x.mul(7))).mul(.35).add(.65);
  const glow=smoothstep(.09,.4,damage).mul(smoothstep(.93,1,damage).oneMinus());
  const emission=vec3(.43,.083,.008).mul(edge).mul(pulse).mul(glow).mul(frontFacing.select(1,.35));
+ addBuildingEmission(material,emission);
+}
+
+function addBuildingEmission(material,emission){
  if(material.outputNode){
   const graded=material.outputNode;
   material.outputNode=vec4(graded.rgb.add(sRGBTransferOETF(emission)),graded.a);
@@ -89,7 +94,26 @@ function applyExteriorBurn(material,field,damage,original,noise,elapsed){
  }
 }
 
-export function createWebGpuCenterDestructionTemplate({gltf,building,renderer,softDepth=null,prepared=null}={}){
+function createCenterAshMaterial(noise,damage,age,output){
+ const material=new MeshStandardNodeMaterial({roughness:1,side:THREE.DoubleSide});
+ const growth=smoothstep(.22,1,damage);
+ const width=mix(.15,1,growth),height=mix(.3,1,growth);
+ material.positionNode=positionLocal.mul(vec3(width,height,width));
+ // The native UV stores the normalized radius. Grain stays on the growing mesh.
+ const original=varying(attribute('position','vec3')),radius=attribute('uv','vec2').x;
+ const grain=scale=>texture3D(noise,original.mul(scale)).level(0).r;
+ const coarse=grain(.28),medium=grain(1.8).toVar('centerAshGrain'),fine=grain(8);
+ material.maskNode=damage.greaterThanEqual(.235).and(radius.lessThanEqual(medium.sub(.5).mul(.14).add(.88)));
+ const base=mix(vec3(.025,.024,.023),vec3(.132,.127,.115),coarse.mul(.68).add(medium.mul(.32)));
+ const flecks=mix(base,vec3(.20,.194,.18),smoothstep(.67,.9,fine).mul(.55));
+ material.colorNode=flecks.mul(mix(1,.38,smoothstep(.70,.95,radius)));
+ const hot=max(0,medium.sub(.73)).mul(3.7).pow(3).mul(smoothstep(4,11,age).oneMinus());
+ material.outputNode=output??null;
+ addBuildingEmission(material,vec3(.5,.06,.003).mul(hot));
+ return material;
+}
+
+export function createWebGpuCenterDestructionTemplate({gltf,building,renderer,softDepth=null,prepared=null,ashOutput=null}={}){
  if(!gltf?.scene||!building||!renderer?.library)throw TypeError('Invalid center destruction input');
  const source=centerMesh(gltf),src=source.geometry;
  const preparedData=prepared?.matches(source,building)?prepared.data:null;
@@ -101,7 +125,9 @@ export function createWebGpuCenterDestructionTemplate({gltf,building,renderer,so
   if(original)geometry.setAttribute(name,expandCenterColor(original,kernel.indices));
  }
  centerBoundingSphere(geometry,buffer,preparedData?.centerBounds?.body);const noise=new THREE.Data3DTexture(kernel.noiseBytes,32,32,32);noise.format=THREE.RedFormat;noise.type=THREE.UnsignedByteType;noise.minFilter=noise.magFilter=THREE.LinearFilter;noise.wrapS=noise.wrapT=noise.wrapR=THREE.RepeatWrapping;noise.unpackAlignment=1;noise.needsUpdate=true;
- const ashGeometry=new THREE.BufferGeometry(),ashBuffer=new THREE.InterleavedBuffer(kernel.ash,12);ashGeometry.setAttribute('position',new THREE.InterleavedBufferAttribute(ashBuffer,3,0));ashGeometry.setAttribute('normal',new THREE.InterleavedBufferAttribute(ashBuffer,3,3));centerBoundingSphere(ashGeometry,ashBuffer,preparedData?.centerBounds?.ash);const ashMaterial=new THREE.MeshStandardMaterial({color:0x443b32,roughness:1,side:THREE.DoubleSide});
+ const ashGeometry=new THREE.BufferGeometry(),ashBuffer=new THREE.InterleavedBuffer(kernel.ash,12);
+ for(const [name,size,offset] of [['position',3,0],['normal',3,3],['uv',2,6]])ashGeometry.setAttribute(name,new THREE.InterleavedBufferAttribute(ashBuffer,size,offset));
+ centerBoundingSphere(ashGeometry,ashBuffer,preparedData?.centerBounds?.ash);
  let disposed=false;const instances=new Set();
  function instantiate(initialDamage=null){if(disposed)throw Error('Center destruction template disposed');const recipe=authoredDeformationRecipe('center-destruction',source.material),material=recipe.structural.nodeMaterial?cloneWebGpuNodeMaterial(source.material):renderer.library.fromMaterial(source.material);if(!material)throw Error('Unsupported center material');const damage=uniform(0),holes=Array.from({length:8},()=>uniform(new THREE.Vector4())),seed=attribute('wgSeed','float'),anchor=attribute('wgAnchor','vec3'),orig=varying(attribute('position','vec3'));
   const c=smoothstep(.79,1,damage),start=float(1).sub(clamp(anchor.y.div(8),0,1)).mul(.20).add(seed.mul(.12)),t=clamp(c.sub(start).div(float(1).sub(start)),0,1),axis=normalize(vec3(sin(seed.mul(47.8)),.12,cos(seed.mul(32.9)))),angle=t.mul(t).mul(seed.sub(.5)).mul(2.8),q=positionLocal.sub(anchor),cs=cos(angle),sn=sin(angle),rot=q.mul(cs).add(cross(axis,q).mul(sn)).add(axis.mul(dot(axis,q)).mul(float(1).sub(cs))).add(anchor),tt=t.mul(t);
@@ -116,26 +142,43 @@ export function createWebGpuCenterDestructionTemplate({gltf,building,renderer,so
   // The Three shadow override copies positionNode, but reads fragment coverage from castShadowNode.
   material.castShadowNode=Fn(()=>{material.maskNode.not().discard();return vec4(0,0,0,1);})();
   material.shadowSide=THREE.DoubleSide;material.needsUpdate=true;
+  const ashDamage=uniform(0),ashAge=uniform(100);
+  const ashMaterial=createCenterAshMaterial(noise,ashDamage,ashAge,ashOutput??source.material.outputNode);
   const body=new THREE.Mesh(geometry,material),ash=new THREE.Mesh(ashGeometry,ashMaterial),group=new THREE.Group();body.frustumCulled=false;body.castShadow=true;ash.visible=false;group.add(body,ash);const effects=createWebGpuDestructionEffects({root:group,kernel,building,noise,softDepth});let last=-1;
   // The damage mesh retains its own deformation while the source supplies the
   // provisional colors, final maps and texture fade, including on cold restore.
   let releaseReplica;
-  try{releaseReplica=source.material._wgRegisterReplica?.(material);}catch(error){effects.dispose();material.dispose();group.clear();throw error;}
+  try{releaseReplica=source.material._wgRegisterReplica?.(material);}catch(error){effects.dispose();material.dispose();ashMaterial.dispose();group.clear();throw error;}
   function checkedDamage(entity){const value=confirmedCenterDamage(entity);if(!Number.isFinite(value))throw Error('Invalid confirmed center damage');return value;}
   function advanceEffects(entity,elapsed,ruinAt){
    effects.update(checkedDamage(entity),elapsed,initialDamage,entity.status==='collapsing'?entity.collapseRemaining:null,
     entity.status==='ruined'&&Number.isFinite(ruinAt)?ruinAt:null);
    burnTime.value=elapsed;
+   ashAge.value=effects.ashAge;
    initialDamage=null;
   }
   function present(entity){
    const value=checkedDamage(entity);
    if(value===last)return;
-   last=value;kernel.setDamage(value);damage.value=value;
+   last=value;kernel.setDamage(value);damage.value=value;ashDamage.value=value;
    for(let i=0;i<8;i++)holes[i].value.fromArray(kernel.holes,i*4);
    body.visible=value<.9998;ash.visible=value>.23;
   }
-  const item={group,advanceEffects,present,exportRecoveryState:effects.exportRecoveryState,restoreRecoveryState:(state,entity,elapsed)=>effects.restoreRecoveryState(state,elapsed,checkedDamage(entity)),captureRuin:(publishedAt,elapsed,record)=>effects.captureRuin(publishedAt,elapsed,record),get needsSoftDepth(){return effects.needsSoftDepth;},setSoftDepthEnabled(value){effects.setSoftDepthEnabled(value);},update(entity,elapsed=0,ruinAt=null){advanceEffects(entity,elapsed,ruinAt);present(entity);},prepare(camera){effects.prepare(camera);},status(){return effects.status();},dispose(){if(!instances.delete(item))return;releaseReplica?.();effects.dispose();material.dispose();group.clear();}};instances.add(item);return item;
+  function restoreRecoveryState(state,entity,elapsed){
+   effects.restoreRecoveryState(state,elapsed,checkedDamage(entity));
+   ashAge.value=effects.ashAge;
+  }
+  function captureRuin(publishedAt,elapsed,record){
+   if(typeof record!=='function')throw Error('Center ruin capture unavailable');
+   return effects.captureRuin(publishedAt,elapsed,()=>{
+    // Both bursts have occurred at this cut. Capture the terminal ash alongside
+    // the particles, then restore the last published sample while READY is held.
+    const previousDamage=ashDamage.value,previousAge=ashAge.value;
+    ashDamage.value=1;ashAge.value=effects.ashAge+(elapsed-publishedAt);
+    try{return record();}finally{ashDamage.value=previousDamage;ashAge.value=previousAge;}
+   });
+  }
+  const item={group,advanceEffects,present,exportRecoveryState:effects.exportRecoveryState,restoreRecoveryState,captureRuin,get needsSoftDepth(){return effects.needsSoftDepth;},setSoftDepthEnabled(value){effects.setSoftDepthEnabled(value);},update(entity,elapsed=0,ruinAt=null){advanceEffects(entity,elapsed,ruinAt);present(entity);},prepare(camera){effects.prepare(camera);},status(){return effects.status();},dispose(){if(!instances.delete(item))return;releaseReplica?.();effects.dispose();material.dispose();ashMaterial.dispose();group.clear();}};instances.add(item);return item;
  }
- return {instantiate,dispose(){if(disposed)return;disposed=true;for(const item of [...instances])item.dispose();geometry.dispose();noise.dispose();ashGeometry.dispose();ashMaterial.dispose();}};
+ return {instantiate,dispose(){if(disposed)return;disposed=true;for(const item of [...instances])item.dispose();geometry.dispose();noise.dispose();ashGeometry.dispose();}};
 }
