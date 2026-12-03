@@ -1182,6 +1182,28 @@ cohortes con motor más allá del caso descrito.
 [Control de compra y recarga](../../tests/native-farm-raid-flight-savanna.test.js) ·
 [Recibo NVIDIA de la integración](performance/native-savanna-palisade-product-20261203.json).
 
+Al prolongar esa partida hasta la segunda noche, Home19 acreditó el
+refugio y la empalizada cerró. El fallo siguiente estaba en el nacimiento
+nocturno. Game eligió `structure-2` para la hiena con un corredor de 48
+puntos, pero la regla de Sabana excluía la aldea por tener muros. El
+productor conserva ese objetivo y usa los contratos de ataque al centro
+cuando el trabajador está refugiado, la incursión es introductoria de un
+solo animal y el único portón es una empalizada cerrada entre defensas
+intactas. El control de regresión parte del guardado anterior al
+nacimiento y comprueba también el rechazo con la hoja abierta.
+
+El recorrido continuo y la recarga en CPU coincidieron en el nacimiento,
+los tres golpes y la retirada, y llegaron al día 3. Aprobaron 61 pruebas.
+En NVIDIA, los siete primeros envíos empezaron a edad cero sobre un solo
+cuerpo. Los tres golpes dejaron el centro en 555, 530 y 505 HP. La hiena
+se retiró, la hoja siguió cerrada y la partida llegó al amanecer. La
+primera pasada llegó hasta el diálogo obligatorio de contratación, que
+interceptó el clic de salida del arnés. La repetición confirmó una sola
+contratación por 30 desde el diálogo público y drenó Draw al volver al
+menú. Se conservó el recibo de ambas pasadas.
+[Control de la segunda noche](../../tests/native-farm-raid-flight-savanna.test.js) ·
+[Recibo NVIDIA](performance/native-savanna-palisade-second-night-20261203.json).
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida

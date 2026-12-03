@@ -1,0 +1,222 @@
+{
+  "revision": "e13e87703f15af4a69637a1812c465d4148808ae",
+  "scope": "Second ordinary Savanna night with closed paid Palisade, intact flanks and worker already in refuge. Product JS archived from Git and installed WASM. The cold physical run reaches dawn, confirms a new one-worker contract and drains through the menu.",
+  "fixture": {
+    "path": "tests/fixtures/sabana712-palisade-before-second-night.json.gz",
+    "sha256": "f7b033e66689074e5a08e8ff901b2e88ddfc955017f4f4f8be26a06916fe5bed"
+  },
+  "launcher": {
+    "path": ".cache/home-gate-removal/run-savanna-palisade-night-menu.mjs",
+    "sha256": "8d00833455793b29e2d27da27927331a98a94594bfb51be8bea3484422663b18"
+  },
+  "browser": {
+    "path": ".cache/home-gate-removal/savanna-palisade-night-menu.mjs",
+    "sha256": "81d7353dd73f4cf87fedc0e99a16d58fa2dd24ed762745249d7fadbad1158da8"
+  },
+  "standalone": {
+    "path": "src/world/wild-engine/spatial-savanna.wasm",
+    "sha256": "337fe316e4189209bf1769d1c8210dd4a881c249850055f20f1edc47224ddfcf"
+  },
+  "capture": {
+    "path": ".cache/home-gate-removal/savanna-palisade-night-product-nvidia.json",
+    "sha256": "4bb8b6dd5c2e221ec2653829300a8d062c2d860a69293ff0bf6554f90e37e65e"
+  },
+  "baseline": {
+    "gate": [
+      [
+        "structure-32",
+        0,
+        120
+      ]
+    ],
+    "bodyCount": 0,
+    "inactive": [
+      [
+        "worker-21",
+        true
+      ]
+    ],
+    "at": 1071.4694790091173,
+    "selected": [
+      {
+        "id": "animal-36",
+        "species": "hyena",
+        "hits": 3,
+        "radius": 0.9,
+        "spawn": [
+          83,
+          26.9
+        ],
+        "target": "structure-2",
+        "kind": "center",
+        "point": {
+          "id": "approach-structure-2-direct-0",
+          "x": 83,
+          "z": 3.439076566696167
+        },
+        "path": 48
+      }
+    ],
+    "failed": "Error: Native task game cohort contains an unsupported mover",
+    "source": {
+      "path": ".cache/home-gate-removal/savanna-night-birth-red.log",
+      "sha256": "794cac798b74e801656888ffadbac62356e134d11a8609b02d7dd212bc31535b"
+    }
+  },
+  "cpu": {
+    "throughDay": 3,
+    "night": [
+      {
+        "type": "RaidSpawned",
+        "at": 1071.4694790091173,
+        "target": null
+      },
+      {
+        "type": "AnimalLogicalHit",
+        "at": 1099.6955832071976,
+        "target": "structure-2"
+      },
+      {
+        "type": "AnimalLogicalHit",
+        "at": 1101.6255832071959,
+        "target": "structure-2"
+      },
+      {
+        "type": "AnimalLogicalHit",
+        "at": 1103.5255832071941,
+        "target": "structure-2"
+      },
+      {
+        "type": "RaidEnded",
+        "at": 1110.6455832071877,
+        "target": null
+      }
+    ],
+    "regression": {
+      "path": ".cache/home-gate-removal/savanna-night-impact.tap",
+      "sha256": "4e6536b0dc2a18887c17386bbc6d1711b4626610c7bbfe54fa0403a1b92d34ed"
+    },
+    "continuous": {
+      "path": ".cache/home-gate-removal/savanna-night-continuous-product.log",
+      "sha256": "0ed27a84c877542fb0d978418baa10d00f62396591ad176342a72ea7141971f7"
+    },
+    "cold": {
+      "path": ".cache/home-gate-removal/savanna-night-cold-candidate.tap",
+      "sha256": "0d63da07ae06ae10819b64f85dc5c28121e3cf005e6d8e1e2dc998eaa2626772"
+    }
+  },
+  "firstAttempt": {
+    "dawnAt": 1199.9999999995373,
+    "reason": "The mandatory hiring overlay covered the menu button.",
+    "capture": {
+      "path": ".cache/home-gate-removal/savanna-palisade-night-dawn-only-nvidia.json",
+      "sha256": "a7b1bcb2747a563c20759ae0c647d7cd02137870ec37a3d34b3e37c0ffd17f18"
+    }
+  },
+  "physical": {
+    "adapter": "nvidia",
+    "gate": "structure-32",
+    "worker": "worker-21",
+    "bornAt": 1071.4694790091173,
+    "firstDraws": [
+      {
+        "kind": 26,
+        "purpose": "center",
+        "bodyId": 1,
+        "actorId": 36,
+        "sequence": 1,
+        "age": 0,
+        "at": 1076.8755832072184,
+        "frame": 49
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "bodyId": 1,
+        "actorId": 36,
+        "sequence": 3,
+        "age": 0,
+        "at": 1103.625583207194,
+        "frame": 140
+      },
+      {
+        "kind": 26,
+        "purpose": "center",
+        "bodyId": 1,
+        "actorId": 36,
+        "sequence": 5,
+        "age": 0,
+        "at": 1107.7255832071903,
+        "frame": 149
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "bodyId": 1,
+        "actorId": 36,
+        "sequence": 7,
+        "age": 0,
+        "at": 1109.5755832071886,
+        "frame": 153
+      },
+      {
+        "kind": 26,
+        "purpose": "center",
+        "bodyId": 1,
+        "actorId": 36,
+        "sequence": 9,
+        "age": 0,
+        "at": 1112.0255832071864,
+        "frame": 159
+      },
+      {
+        "kind": 27,
+        "purpose": "center",
+        "bodyId": 1,
+        "actorId": 36,
+        "sequence": 11,
+        "age": 0,
+        "at": 1113.2255832071853,
+        "frame": 161
+      },
+      {
+        "kind": 26,
+        "purpose": "retreat",
+        "bodyId": 1,
+        "actorId": 36,
+        "sequence": 13,
+        "age": 0,
+        "at": 1115.675583207183,
+        "frame": 166
+      }
+    ],
+    "damage": [
+      {
+        "time": 1106.845583207191,
+        "target": "structure-2",
+        "hp": 555
+      },
+      {
+        "time": 1111.1255832071872,
+        "target": "structure-2",
+        "hp": 530
+      },
+      {
+        "time": 1114.775583207184,
+        "target": "structure-2",
+        "hp": 505
+      }
+    ],
+    "goneAt": 1119.9455832071792,
+    "raidEndedAt": 1119.9455832071792,
+    "dawnAt": 1199.9999999995355,
+    "hiring": [
+      {
+        "count": 1,
+        "cost": 30,
+        "simulationTime": 1199.9999999995355
+      }
+    ],
+    "drainedViaMenu": true
+  }
+}
