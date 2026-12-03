@@ -6,6 +6,12 @@ La referencia de arte es el perfil aprobado de cada bioma en la rama `codex/guar
 
 Las capturas actuales entran por **Continuar**, con calidad media y el perfil de migración `VITE_PRESENTATION_BACKEND=webgpu-worker`, `VITE_WEBGPU_REMOTE_DRAW=true`, `VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE=true`. Los ajustes de este cambio están en los materiales que crea ese perfil. El usuario de la partida no tiene que añadir parámetros visuales. En particular, el campo de diagnóstico `ground.experimental` conserva su nombre histórico aun cuando el perfil integrado ha seleccionado ese proveedor. [Selección de capacidades](../../../src/app/webgpu-world-options.js) · [Creación de la escena](../../../src/rendering/webgpu-world-surface.js)
 
+## Murallas en Desierto
+
+En la recarga diurna de Desierto, el shader WebGL de las zarzas aplica `africanToon4` al albedo, con bandas de luz, reflexión del cielo y contorno. El material WebGPU entregaba la iluminación estándar al efecto de bendición y el canvas recibía su salida lineal. La ruta ordinaria ahora usa la receta artística con la luz, el cielo y la sombra de la escena, suma la bendición y la selección en espacio lineal y aplica después la transferencia de pantalla. Se conserva el atlas progresivo de la muralla. [WebGL, WebGPU anterior y WebGPU corregido, de arriba abajo](walls/comparison.jpg)
+
+Con la cámara y el guardado alineados a t=100, se marcaron las murallas en ambos motores conservando la profundidad. En 7.687 píxeles interiores comunes, el error medio RGB bajó de 52,40 a 6,50 sobre 255. La luminancia media lineal subió de 0,00570 a 0,06187 frente a 0,07098 en WebGL. El cuadro 201 de WebGPU tenía las 116 piezas y el atlas final cargado. Quedan por contrastar la diferencia residual, otras familias de muro, la noche y la bendición activa. [Mediciones](walls/measurements.json) · [Máscara WebGL](walls/webgl-mask.webp) · [Máscara WebGPU](walls/webgpu-mask.webp)
+
 ## Hito pendiente tras murallas, trabajadores, animales y cultivos
 
 | Componente | Referencia que se cotejará en partida | Comprobación pendiente |

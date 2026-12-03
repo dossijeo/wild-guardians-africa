@@ -1,10 +1,22 @@
-import {abs,attribute,cameraPosition,clamp,diffuseColor,dot,faceDirection,float,fwidth,max,min,mix,normalWorld,normalWorldGeometry,normalize,positionGeometry,positionWorld,pow,reference,smoothstep,sRGBTransferOETF,varying,vec3,vec4} from 'three/tsl';
+import {abs,attribute,cameraPosition,clamp,diffuseColor,dot,faceDirection,float,fwidth,max,min,mix,normalWorld,normalWorldGeometry,normalize,positionGeometry,positionWorld,pow,reference,reflect,roughness,smoothstep,sRGBTransferOETF,varying,vec3,vec4} from 'three/tsl';
+import {desertToonColor as africanToonColor} from './webgpu-desert-toon.js';
+import {sampleGroundSky} from './webgpu-sky-atmosphere.js';
 import {ART_PROFILES} from './biome-material-source.js';
 import {BIOME_IDS} from '../world/biome-ids.js';
 import {DAYLIGHT_BIOMES} from './final-daylight.js';
 import {globalNightLight} from './global-visual-lighting.js';
 
 const luma=vec3(.2126,.7152,.0722);
+
+// Linear output leaves room for emissive blessing and selection before presentation.
+export function wallToonLinear(biome,environment,shadowNode){
+ const albedo=diffuseColor.rgb,normal=normalize(normalWorld),view=normalize(cameraPosition.sub(positionWorld));
+ const reflection=sampleGroundSky(environment,reflect(view.negate(),normal),roughness,environment.night);
+ const leaf=smoothstep(.018,.13,albedo.g.sub(albedo.r.mul(.87))).mul(smoothstep(.06,.20,albedo.g));
+ const grade=africanToonColor({albedo,normal,view,sun:environment.light,roughness,visibility:shadowNode?.r??float(1),
+  night:environment.night,nightLight:globalNightLight(true,biome),world:positionWorld,reflection,leaf});
+ return vec4(pow(grade.max(0),2.2),diffuseColor.a);
+}
 
 function propSurface(shape){
  // Bounds are in model space and come from LOD 0. Chunk bounds describe
