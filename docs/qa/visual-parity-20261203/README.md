@@ -154,6 +154,9 @@ El catálogo artístico tiene capturas WebGL de los 40 eventos. Hay pares diurno
 
 En un encuadre de partida, 15.624 píxeles interiores pertenecían a la hierba en ambos motores. Recuperar la transferencia de pantalla del fragmento WebGL redujo el error medio RGB de 36,50 a 9,27 de día y de 29,00 a 3,90 de noche. La luminancia lineal diurna queda en 0,06500 frente a 0,06520 en WebGL. Persiste una diferencia de distribución. En la zona cercana se encontraron 105 matas en WebGPU y 418 en WebGL. Las 105 posiciones son comunes. En el control CPU de esa zona, aplicar las islas de aldea de Gran Río a la máscara de desgaste devuelve las 418 posiciones. El contraste de color usa solo píxeles comunes y no mide esa pérdida de cobertura. [Recortes de color](regional-ground/grass/river-transfer.webp) · [Cobertura](regional-ground/grass/river-coverage.webp) · [Mediciones](regional-ground/grass/river-grass.json)
 
+En la partida detenida de Gran Río se aplicaron en una variante de prueba las dos operaciones del terreno WebGL, las islas de aldea y el desgaste de ribera. Las 418 posiciones visibles coinciden al milímetro en esa cámara y el error RGB de toda la imagen baja de 22,85 a 11,93 sobre 255. La fundación de otra aldea durante la preparación del terreno sigue pendiente de integración. [WebGL, WebGPU publicado y variante de prueba](regional-ground/grass/river-mask-candidate.webp) · [Mediciones](regional-ground/grass/river-mask-candidate.json)
+
+
 ## Capturas de partida
 
 [Guardado original, WebGL / WebGPU inicial / WebGPU actual](before-after.jpg) · [Seis biomas de día](day.jpg) · [Al atardecer](twilight.jpg) · [De noche](night.jpg) · [Métricas por escena](metrics.json) · [PNG y recibos individuales](scenes/)
