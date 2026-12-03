@@ -153,3 +153,29 @@ test('a renewed center checkpoint restores active particles and later emissions 
   }
  }finally{replacement.dispose();midway.dispose();original.dispose();template.dispose();mesh.geometry.dispose();mesh.material.dispose();}
 });
+
+test('the solar pass uses the damaged body pose and discards holes using the same volume as its color pass',async()=>{
+ const {WebGPURenderer,MeshBasicNodeMaterial}=await import('three/webgpu');
+ const {default:Renderer}=await import('../node_modules/three/src/renderers/common/Renderer.js');
+ const source=new THREE.Mesh(new THREE.BoxGeometry(4,3,4),new MeshStandardNodeMaterial());
+ const template=createWebGpuCenterDestructionTemplate({gltf:{scene:new THREE.Group().add(source)},building:{seed:123},renderer:{library:{}}});
+ const damage=template.instantiate(),[body,ash]=damage.group.children;
+ const shadow=new MeshBasicNodeMaterial();shadow.isShadowPassMaterial=true;
+ const scene=new THREE.Scene();scene.overrideMaterial=shadow;
+ const canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}};
+ const gpu=new WebGPURenderer({canvas});gpu.hasFeature=()=>true;
+ let draws=0;
+ try{
+  damage.update({status:'collapsing',hp:120,maxHp:600,collapseRemaining:1.6});
+  assert.equal(body.visible,true);assert.equal(body.castShadow,true);assert.equal(ash.castShadow,false);
+  const camera=new THREE.PerspectiveCamera();
+  Renderer.prototype.renderObject.call({_handleObjectFunction(mesh,material){
+   draws++;assert.equal(material,shadow);assert.equal(material.side,THREE.DoubleSide);
+   assert.equal(material.positionNode,body.material.positionNode);assert.equal(material.colorNode,body.material.castShadowNode);
+   const builder=gpu.backend.createNodeBuilder(mesh,gpu);builder.material=material;builder.scene=scene;builder.camera=camera;builder.build();
+   assert.match(builder.vertexShader,/wgAnchor/);assert.match(builder.fragmentShader,/texture_3d/);assert.match(builder.fragmentShader,/discard/);
+  }},body,scene,camera,body.geometry,body.material,null,null);
+  assert.equal(draws,1);
+  damage.update({status:'ruined',hp:0,maxHp:600});assert.equal(body.visible,false);assert.equal(ash.visible,true);
+ }finally{damage.dispose();template.dispose();shadow.dispose();source.geometry.dispose();source.material.dispose();}
+});

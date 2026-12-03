@@ -178,6 +178,19 @@ La malla de la casa de trabajo intacta también quedaba fuera del pase solar. Ah
 
 El control inverso en WebGL, que desactiva únicamente el sombreado específico de la tierra, cambia en 15,76 niveles el tramo diurno al sol. La última columna recupera también la forma de la sombra al pie de la casa. El contraste se hizo en el centro Mapungubwe intacto; las fases de daño y derrumbe usan otra geometría. [Recortes de día y noche, de izquierda a derecha WebGL, WebGPU anterior, tierra, tierra con sombra](regional-ground/grass/river-soil-shadow.webp) · [Mediciones, rectángulos y mapas](regional-ground/grass/river-soil-shadow.json)
 
+### Sombra del centro suajili dañado en Manglares
+
+La partida del estuario anterior a la quinta incursión conserva el centro suajili a 185/600 de vida. Se abrió desde Continuar en los dos motores a su hora guardada, con la misma cámara y el terreno visible junto al edificio. En WebGL la malla exterior dañada proyecta sombra por ambas caras y descarta los fragmentos arrancados. En WebGPU el modelo intacto cedía su sitio a una malla de daño que seguía fuera del pase solar. Esta malla ahora proyecta su propia geometría deformada y el pase solar comparte con el de color el campo que delimita los agujeros. Las partículas y la ceniza mantienen su tratamiento original.
+
+| En el recorte de suelo de 195 × 102 píxeles | Sin sombra del edificio | Silueta opaca | Silueta con los agujeros |
+| --- | ---: | ---: | ---: |
+| Error absoluto medio RGB frente a WebGL, sobre 255 | 6,87 | 1,32 | 0,76 |
+| Coincidencia de la sombra por intersección sobre unión | 0 % | 85,9 % | 91,3 % |
+
+La máscara de sombra se obtuvo en cada motor comparando con una segunda toma en la que solo se desactivó la proyección del edificio. Se exige una caída media de al menos cinco niveles RGB. Los huecos dejan pasar luz en 2.843 píxeles más que la silueta opaca, con ese mismo umbral. El control desactivado se repitió después de detectar que la primera sonda conservaba la proyección activa.
+
+El recorte de la fachada aún presenta un error de 47,50/255. En WebGL se ven yeso quemado, un borde incandescente y el interior ennegrecido detrás de los huecos; en WebGPU parte de los boquetes deja ver el terreno. Esta captura corresponde al edificio dañado antes de la caída. [WebGL y tres variantes WebGPU, en orden de lectura](sabana-center/suajili-damage-shadow.webp) · [Mediciones y envíos de Draw](sabana-center/suajili-damage-shadow.json) · [Partida original](saves/manglares-centro-danado.json.gz)
+
 ## Capturas de partida
 
 [Guardado original, WebGL / WebGPU inicial / WebGPU actual](before-after.jpg) · [Seis biomas de día](day.jpg) · [Al atardecer](twilight.jpg) · [De noche](night.jpg) · [Métricas por escena](metrics.json) · [PNG y recibos individuales](scenes/)
