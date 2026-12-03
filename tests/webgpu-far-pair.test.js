@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as THREE from 'three';
+import RenderList from 'three/src/renderers/common/RenderList.js';
 import {MeshStandardNodeMaterial,MeshBasicNodeMaterial,WebGPURenderer} from 'three/webgpu';
 import {float} from 'three/tsl';
 import {createWebGpuFarPair,createWebGpuFarPairSwap,createWebGpuFarChunkSwap} from '../src/rendering/webgpu-far-pair.js';
@@ -21,6 +22,20 @@ test('transparent trees sort by the drawing camera while opaque, shadow and pick
  const cards=()=>Array.from({length:farFade.geometry.instanceCount},(_,i)=>farFade.geometry.attributes.wgFarBase.getZ(i));
  try{
   pair.activate(camera);
+  const cloud=new THREE.Mesh(new THREE.PlaneGeometry(),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}));
+  try{
+   const sortedAt=distance=>{
+    const list=new RenderList({getNode:()=>null},new THREE.Scene(),camera);
+    for(const object of [cloud,nearFade,farFade]){
+     const z=object===cloud?distance:-object.geometry.boundingSphere.center.z;
+     list.push(object,object.geometry,object.material,0,z,null,null);
+    }
+    list.sort();
+    return list.transparent.map(item=>item.object);
+   };
+   assert.equal(sortedAt(15).at(-1),cloud);
+   assert.equal(sortedAt(150)[0],cloud);
+  }finally{cloud.material.dispose();cloud.geometry.dispose();}
   assert.deepEqual(models(),[-110,-100]);assert.deepEqual(cards(),models());
   const version=nearFade.instanceMatrix.version;
   camera.lookAt(0,0,1);camera.updateMatrixWorld();pair.updateCamera(camera);

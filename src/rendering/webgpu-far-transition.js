@@ -32,7 +32,8 @@ export function createFarTransitionDraw(source,material,capacity){
   if(source.instanceColor)mesh.instanceColor=attribute(source.instanceColor);
  }
  mesh.geometry=geometry;mesh.material=material;mesh.castShadow=false;mesh.frustumCulled=false;
- mesh.visible=false;mesh.renderOrder=1;mesh.raycast=()=>{};delete mesh.userData.wgFarShadow;
+ // Keep the source's render order so Three sorts these fades by depth with other world transparency.
+ mesh.visible=false;mesh.raycast=()=>{};delete mesh.userData.wgFarShadow;
  function write(indices,center){
   for(const {original,target,stride,divisor} of streams){
    for(let i=0;i<indices.length;i++){

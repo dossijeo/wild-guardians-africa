@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PerspectiveCamera,Scene,Texture} from 'three';
+import {LinearSRGBColorSpace,PerspectiveCamera,Scene,Texture} from 'three';
 import {WebGPURenderer} from 'three/webgpu';
 import {createWebGpuMicroeventLayer} from '../src/microevents/webgpu-billboard-layer.js';
 import {createWebGpuMicroeventReceiver} from '../src/microevents/webgpu-billboard-receiver.js';
@@ -17,6 +17,11 @@ test('WebGPU microevent layer consumes the existing instance layout in order',as
   await layer.ready;const root=scene.getObjectByName('microevent-world'),mesh=root.children[0],instances=new Float32Array([1,2,3,4,5,.5,.1,.2,.3,.4,1,.8,.7,.6,0]);
   assert.equal(mesh.material.isNodeMaterial,true);assert.equal(mesh.visible,true);assert.equal(root.visible,false);
   const canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}},renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;const builder=renderer.backend.createNodeBuilder(mesh,renderer);builder.scene=scene;builder.camera=new PerspectiveCamera();builder.build();assert.match(builder.vertexShader,/aCenter/);assert.match(builder.fragmentShader,/textureSample/);
+  assert.doesNotMatch(builder.fragmentShader,/sRGBTransferOETF/);
+  renderer.outputColorSpace=LinearSRGBColorSpace;
+  const direct=renderer.backend.createNodeBuilder(mesh,renderer);
+  direct.scene=scene;direct.camera=builder.camera;direct.build();
+  assert.match(direct.fragmentShader,/sRGBTransferOETF/);
   assert.equal(layer.update({sequence:1,origin:[10,11,12],light:.68,instances}),1);assert.deepEqual(root.position.toArray(),[10,11,12]);assert.equal(mesh.geometry.instanceCount,1);assert.deepEqual(Array.from(mesh.geometry.getAttribute('aCenter').data.array.slice(0,15)),Array.from(instances));assert.equal(root.visible,true);
   assert.throws(()=>layer.update({sequence:1,origin:[0,0,0],light:1,instances}),/Invalid microevent frame/);assert.equal(layer.status().sequence,1);
   assert.throws(()=>layer.update({sequence:2,origin:[0,0,0],light:1,instances:new Float32Array([NaN])}),/Invalid microevent frame/);layer.clear(2);assert.equal(root.visible,false);assert.equal(mesh.geometry.instanceCount,0);
