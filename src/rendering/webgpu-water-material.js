@@ -15,7 +15,8 @@ const graphs=new WeakMap();
 export function createWebGpuWaterMaterial({color,seed,clockNode,environment,sun=null,shadowNode=null,clip=false,biome=null,globalSurface=false,reflectionBindings=null,bed=null,regionalBank=false}={}){
  if(typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)||!clockNode?.isNode||!environment?.day?.isNode||!environment?.dark?.isNode||!environment?.night?.isNode||!environment?.light?.isNode||!environment?.blend?.isNode||sun!==null&&!sun.isDirectionalLight||shadowNode!==null&&(!sun||!shadowNode.isShadowNode||shadowNode.light!==sun)||typeof clip!=='boolean'||typeof globalSurface!=='boolean'||globalSurface&&!environment?.slope?.isNode)throw TypeError('Invalid water material');
  if(regionalBank&&(!bed||biome!=='manglares'))throw TypeError('Regional sediment requires a water bed');
- if(bed!==null){if(!['manglares','gran-rio'].includes(biome)||!globalSurface||clip)throw TypeError('Water bed requires regional terrain water');validateWaterBed(bed);}
+ const regionalSurface=globalSurface&&!clip&&['manglares','gran-rio','gran-canon'].includes(biome);
+ if(bed!==null){if(!regionalSurface)throw TypeError('Water bed requires regional terrain water');validateWaterBed(bed);}
  if(reflectionBindings!==null&&(!reflectionBindings.depth?.isNode||!reflectionBindings.color?.isNode||!Array.isArray(reflectionBindings.levels)||!['resolution','maxDistance','thickness','strength'].every(key=>reflectionBindings[key]?.isNode)))throw TypeError('Invalid water reflection bindings');
  let caches=graphs.get(environment);if(!caches){caches={standard:new Map(),reflected:new WeakMap()};graphs.set(environment,caches);}let cache=caches.standard;if(reflectionBindings){cache=caches.reflected.get(reflectionBindings);if(!cache){cache=new Map();caches.reflected.set(reflectionBindings,cache);}}const offset=waterSeed(seed),palette=waterPalette(color,false,biome),recipe=waterColorRecipe({offset,palette,sun,shadowNode,globalSurface,biome,clip,reflection:!!reflectionBindings}),deepEstuary=bed!==null&&biome==='manglares',key=regionalBank?recipe.graphKey+'|mangrove-estuary':deepEstuary?recipe.graphKey+'|mangrove-bed':recipe.graphKey;let item=cache.get(key);if(item&&item.clock!==clockNode)throw Error('Water environment clock changed');
  if(!item){const graph=Fn(()=>{
@@ -36,7 +37,14 @@ export function createWebGpuWaterMaterial({color,seed,clockNode,environment,sun=
   const filmic=pow(clamp(lit.mul(lit.mul(2.51).add(.03)).div(lit.mul(lit.mul(2.43).add(.59)).add(.14)),0,1),vec3(1/2.2)),graded=filmic.mul(vec3(.99,1.03,1.07)).toVar(),lum=dot(graded,vec3(.299,.587,.114));return mix(vec3(lum),graded,1.02);
  });item={clock:clockNode,node:graph()};cache.set(key,item);}
  const material=new MeshBasicNodeMaterial(recipe.structural.state);material._wgFluidOffset=new THREE.Vector2(...offset);palette.forEach((rgb,i)=>material[`_wgFluidInk${i}`]=new THREE.Vector3(...rgb));material.colorNode=item.node;if(clip)material.opacityNode=chunkClipOpacity;
- if(bed)attachWaterBed(material,bed);
- else if(globalSurface&&!clip&&(biome==='manglares'||biome==='gran-rio'))material.userData.createRegionalWater=(source,regionalBank=false)=>createWebGpuWaterMaterial({color,seed,clockNode,environment,sun,shadowNode,biome,globalSurface,reflectionBindings,bed:source,regionalBank});
+ if(bed){
+  let interior=null;
+  if(biome==='gran-canon'){
+   interior=material.clone();
+   interior._wgFluidOffset=material._wgFluidOffset;
+   palette.forEach((_,i)=>{interior[`_wgFluidInk${i}`]=material[`_wgFluidInk${i}`];});
+  }
+  attachWaterBed(material,bed,interior);
+ }else if(regionalSurface)material.userData.createRegionalWater=(source,regionalBank=false)=>createWebGpuWaterMaterial({color,seed,clockNode,environment,sun,shadowNode,biome,globalSurface,reflectionBindings,bed:source,regionalBank});
  return material;
 }

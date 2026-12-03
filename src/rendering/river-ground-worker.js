@@ -14,6 +14,6 @@ self.onmessage=async({data:{id,request}})=>{
     const derive=await (ready??=load());
     let waterBed=null;
     const mask=derive(request,bed=>{waterBed=bed;});
-    self.postMessage({id,result:{mask,waterBed}},waterBed?[mask.buffer,waterBed.bytes.buffer]:[mask.buffer]);
+    self.postMessage({id,result:{mask,waterBed}},[mask?.buffer,waterBed?.bytes.buffer].filter(Boolean));
   }catch(error){self.postMessage({id,error:String(error.message??error)});}
 };

@@ -1,4 +1,5 @@
 import {createSpatialTerrainView} from '../world/wild-engine/spatial-terrain-view.js';
+import {validateSpatialTerrainState} from '../world/wild-engine/spatial-state.js';
 import {validateRiverGroundRecipe} from '../world/river-ground-recipe.js';
 import {createRiverYardSites,riverYardIslands} from './river-yard-islands.js';
 import {riverBankMask} from './river-bank-mask.js';
@@ -6,23 +7,26 @@ import {BufferAttribute,BufferGeometry} from 'three';
 import {prepareNaturalWaterBed} from './natural-water-edges.js';
 
 export function createRiverGroundDerivation(core){
-  let seed,field,signature,sites;
-  return ({cx,cz,groundMask,riverGround,water},onWaterBed)=>{
-    validateRiverGroundRecipe(riverGround);
-    if(!(groundMask instanceof Uint8Array)||groundMask.length!==35*35*4)throw TypeError('Invalid native river mask');
-    if(seed!==riverGround.seed){
-      core.generate(riverGround.seed,cx,cz,riverGround.biome);
+  let seed,biome,field,signature,sites;
+  return ({cx,cz,groundMask,riverGround,canyonWater,water},onWaterBed)=>{
+    const source=canyonWater??riverGround;
+    if(canyonWater){
+      if(riverGround||validateSpatialTerrainState(source).biome!=='canyons')throw TypeError('Invalid canyon water source');
+    }else validateRiverGroundRecipe(source);
+    if(!canyonWater&&(!(groundMask instanceof Uint8Array)||groundMask.length!==35*35*4))throw TypeError('Invalid native river mask');
+    if(seed!==source.seed||biome!==source.biome){
+      core.generate(source.seed,cx,cz,source.biome);
       field=createSpatialTerrainView(core);
-      seed=riverGround.seed;
+      seed=source.seed;biome=source.biome;
       signature=null;
     }
-    const key=JSON.stringify(riverGround.settlements);
+    const key=JSON.stringify(source.settlements);
     if(key!==signature){
       signature=null;
-      const list=riverGround.settlements;
+      const list=source.settlements;
       core.applySettlements(list.slice(0,256),{replace:true});
       for(let i=256;i<list.length;i+=256)core.applySettlements(list.slice(i,i+256));
-      sites=createRiverYardSites(field,{snapshot:()=>riverGround})();
+      sites=canyonWater?null:createRiverYardSites(field,{snapshot:()=>source})();
       signature=key;
     }
     const bounds={minX:cx*48-24,minZ:cz*48-24};
@@ -30,10 +34,11 @@ export function createRiverGroundDerivation(core){
       const geometry=new BufferGeometry();
       try{
         geometry.setAttribute('position',new BufferAttribute(water,3));
-        const world={state:{biome:'gran-rio'},nav:{field}};
-        onWaterBed(prepareNaturalWaterBed(world,geometry,cx,cz,{yielding:false}).next().value);
+        const world={state:{biome:canyonWater?'gran-canon':'gran-rio'},nav:{field}};
+        onWaterBed(prepareNaturalWaterBed(world,geometry,cx,cz,{yielding:false,nativeGrid:!!canyonWater}).next().value);
       }finally{geometry.dispose();}
     }
+    if(canyonWater)return null;
     return riverBankMask(riverYardIslands(groundMask,bounds,field,sites),field,bounds);
   };
 }

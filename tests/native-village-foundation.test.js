@@ -2,7 +2,7 @@ import {createRiverGroundDerivation} from '../src/rendering/river-ground-derivat
 import {createRiverYardSites,riverYardIslands} from '../src/rendering/river-yard-islands.js';
 import {riverBankMask} from '../src/rendering/river-bank-mask.js';
 import {createSpatialTerrainView} from '../src/world/wild-engine/spatial-terrain-view.js';
-import {riverGroundRecipe} from '../src/world/river-ground-recipe.js';
+import {regionalGroundRecipe,riverGroundRecipe} from '../src/world/river-ground-recipe.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -222,6 +222,7 @@ for(const {biome,cold,site,missingKey,moving,seed=712,wadingBounds,competitiveFr
           assert.ok(canonical.core.selectChunk(cx,cz)>=0);
           const expected=canonical.core.chunkPayload();
           if(biome==='gran-rio')expected.riverGround=riverGroundRecipe(canonical.core.terrainState(),cx,cz);
+          if(biome==='gran-canon'&&expected.water?.length)expected.canyonWater=regionalGroundRecipe(canonical.core.terrainState(),cx,cz,'canyons');
           const {terrainRevision,...live}=liveTerrain.get(`${cx},${cz}`);
           assert.deepEqual(live,expected,`prepared chunk ${cx},${cz} differs from canonical rebuild`);
           if(expected.water?.length)waterRegions++;

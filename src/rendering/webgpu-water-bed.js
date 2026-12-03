@@ -19,6 +19,10 @@ const large = shoreNoise(positionWorld.xz.mul(.48)), fine = shoreNoise(positionW
 const edge = mix(.015,.19,large).add(fine.mul(.035)), width = mix(.075,.23,large);
 export const waterBedCoverage = smoothstep(edge,edge.add(width),waterBedDepth)
   .mul(smoothstep(large.mul(.35).add(.04),large.mul(.35).add(.48),sample.b.mul(4)));
+// Canyon bed samples already exclude polygon edges (including region seams).
+// Its approved shore is defined solely by depth across a wider gravel bank.
+const canyonEdge = mix(.015,.07,large).add(fine.mul(.02));
+const canyonCoverage = smoothstep(canyonEdge,canyonEdge.add(mix(.24,.48,large)),waterBedDepth);
 
 // The regional worker packs distance to the sediment bank in alpha.
 export function regionalBankColor(base){
@@ -39,7 +43,7 @@ export function regionalBankColor(base){
   return mix(base,mix(vec3(.23,.37,.27),vec3(.42,.48,.28),fine),shallow.mul(.85));
 }
 
-export function attachWaterBed(material, bed) {
+export function attachWaterBed(material, bed, interior=null) {
   const texture = new DataTexture(bed.bytes,bed.nx,bed.nz,RGBAFormat);
   texture.minFilter = texture.magFilter = LinearFilter;
   texture.unpackAlignment = 1;
@@ -50,7 +54,18 @@ export function attachWaterBed(material, bed) {
   material.bedSize = new Vector2(bed.nx,bed.nz);
   material.transparent = material.forceSinglePass = true;
   material.depthWrite = false;
-  material.opacityNode = waterBedCoverage;
+  material.opacityNode = interior ? canyonCoverage : waterBedCoverage;
+  if(interior){
+    interior.bedMap=texture;
+    interior.bedBounds=material.bedBounds;
+    interior.bedRange=material.bedRange;
+    interior.bedSize=material.bedSize;
+    interior.maskNode=canyonCoverage.greaterThanEqual(1);
+    interior.transparent=false;
+    interior.depthWrite=true;
+    material.maskNode=canyonCoverage.greaterThan(0).and(canyonCoverage.lessThan(1));
+    material.canyonInterior=interior;
+  }
   material.userData.ownedTerrainTextureBytes = bed.bytes.byteLength;
-  material.addEventListener('dispose',() => texture.dispose());
+  material.addEventListener('dispose',() => {interior?.dispose();texture.dispose();});
 }

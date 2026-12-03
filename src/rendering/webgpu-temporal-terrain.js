@@ -32,7 +32,7 @@ export async function prepareWebGpuTemporalTerrain(messages,{signal,scene,reside
    if(onDiscardIdentity)identities.push({payload,identity});onPreparedIdentity?.(payload,identity);
    let terrainToken=residency.prepareRetainedRevision?.(payload,revision,epoch??null,options);
    if(!terrainToken){
-    if(riverGroundPreparer&&payload.riverGround){
+    if(riverGroundPreparer&&(payload.riverGround||payload.canyonWater)){
      options.riverMask=await riverGroundPreparer.prepare(payload,signal,bed=>{options.waterBed=bed;});
      check();
     }

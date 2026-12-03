@@ -1,4 +1,4 @@
-import {riverGroundRecipe} from '../world/river-ground-recipe.js';
+import {regionalGroundRecipe,riverGroundRecipe} from '../world/river-ground-recipe.js';
 import {farTerrainResult,isFarTerrainRequest} from './far-visual-selection.js';
 import {copyStop12Source,copyStop24Source,recoveredStoppedGateSamplesMatch} from "../world/native-stop24-task-recovery.js";
 import {copyTask25HomeSource,copyTask25RemovalSource,stoppedCarryPublicationMatches,stoppedTaskRemovalPublicationMatches,sameTask25RecoverySource} from '../world/native-task25-home-recovery.js';
@@ -259,6 +259,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
  if(nativeWorkerLifecycle&&!nativeRosterSupported&&!encounterAtLoad)throw Error('Native worker lifecycle cannot bootstrap this roster');
  try{
   function withVisualGround(data,proposed=null){
+   if(game.biome==='gran-canon'&&data.water?.length)return {...data,canyonWater:regionalGroundRecipe(proposed??session.core.terrainState(),data.cx,data.cz,'canyons')};
    if(game.biome==='gran-rio')return {...data,riverGround:riverGroundRecipe(proposed??session.core.terrainState(),data.cx,data.cz)};
    if(mudPresentation&&session.field.c.biome==='mangrove')return {...data,mudInputs:{...captureMudInputs(session.field,data.cx,data.cz,data.terrain.positions),terrainState:session.core.terrainState()}};
    return data;
@@ -1492,7 +1493,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return owner.done;
   }
   async function prepareVisualTerrainResources(options,village=null,plantProjection=null){
-    const includeGround=options.resources.chunks.length>0&&(game.biome==='gran-rio'||mudPresentation&&session.field.c.biome==='mangrove');
+    const chunks=options.resources.chunks;
+    const includeGround=chunks.length>0&&(game.biome==='gran-rio'||mudPresentation&&session.field.c.biome==='mangrove'||
+      game.biome==='gran-canon'&&chunks.some(chunk=>chunk.water?.length));
     if(!includeGround&&!plantProjection)return prepareNativeTerrainResources(options);
     const decorate=(proof,terrainSource)=>({...proof,resources:{...proof.resources,
       ...(includeGround?{chunks:proof.resources.chunks.map(chunk=>withVisualGround(chunk,terrainSource))}:{}),
