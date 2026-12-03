@@ -297,6 +297,54 @@ function gatedDesertRaid(){
   return {state,chunkKeys,start,center,gate,gateId};
 }
 
+test('ordinary Desert keeps the northern animal at birth until the gated refuge retires Home', async () => {
+  const {state,chunkKeys,center,gate,gateId}=gatedDesertRaid();
+  state.dayPlan.at=state.time+2.65;
+  const commits=[];
+  const world=await nativeProductionAuthority(state,{
+    chunkKeys,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true,drawFarmGate:true,
+    navigationView:{bounds:[-48,-48,48,48],eye:{x:-14,z:15},target:{x:-10,z:0}},
+    onCommit(record,data){commits.push({kind:record.kind,data});},
+  });
+  try{
+    await untilProduction(world,()=>commits.some(row=>row.kind==='farm-arrival'));
+    let activeHomeSamples=0;
+    for(let i=0;i<120&&!commits.some(row=>row.kind==='animal-crop-route');i++){
+      const step=await world.command({kind:'advance',steps:4,seconds:.037,nightFastForward:false});
+      const state=JSON.parse(step.snapshot),[worker]=state.workers,animal=state.raid?.animals[0];
+      if(worker.nativeRouteAdmission==='native-home'&&animal){
+        activeHomeSamples++;
+        assert.deepEqual({x:animal.x,z:animal.z},animal.spawn);
+        assert.equal(animal.targetId,center.id);
+        assert.equal(worker.hits,0);
+        assert(!world.records.some(row=>row.kind==='animal-crop-route'));
+      }
+      await world.present();
+    }
+    assert(activeHomeSamples>1);
+    assert.deepEqual(commits.slice(0,5).map(row=>row.kind),
+      ['farm-arrival','farm-arrival-stop','home-route','home-arrival','animal-crop-route']);
+    const [farm,,home,arrival,approach]=commits;
+    const admitted=home.data.nativeHomeRouteBinding,absence=arrival.data.nativeHomeArrivalBinding.reference;
+    const march=approach.data.nativeAnimalCropRouteBinding.reference;
+    assert.deepEqual(admitted.gateIds,[gateId]);
+    assert.equal(admitted.reference.bodyId,farm.data.nativeFarmArrivalBinding.reference.bodyId);
+    assert.equal(absence.bodyId,admitted.reference.bodyId);
+    assert.equal(absence.sourceHome.assignmentSequence,admitted.assignmentSequence);
+    assert(march.worldBoundary.ticket>absence.worldBoundary.ticket);
+    assert.equal(march.purpose,'center');
+    assert.notEqual(march.bodyId,absence.bodyId);
+    const {x,z,radius}=absence.pose,rows=world.records.find(row=>row.kind==='animal-crop-route').resources.rows;
+    assert(rows.some((value,i)=>i%16===1&&Math.hypot(value-x,rows[i+1]-z)<radius+march.radius));
+    const end=world.snapshot();
+    assert.equal(end.workers[0].status,'home');
+    assert.equal(end.workers[0].hits,0);
+    assert.equal(end.structures.find(row=>row.id===gate.id).hp,gate.hp);
+    assert.deepEqual(world.faults,[]);
+    assert.deepEqual(world.errors,[]);
+  }finally{await world.close();}
+});
+
 for(const {workerZ,spawnDelay,approachSteps,label} of [
   {workerZ:4.5,spawnDelay:.1,approachSteps:1,label:'at the service point'},
   {workerZ:5.5,spawnDelay:.35,approachSteps:6,label:'after walking'},

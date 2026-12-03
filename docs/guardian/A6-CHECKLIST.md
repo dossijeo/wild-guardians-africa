@@ -250,6 +250,13 @@ contacto a través de un portón, el recorrido físico desde el nacimiento y
 la atribución del timeout intermitente posterior a publicar Fall.
 [Recibo y límites](performance/native-desert-ordinary-encounter-20261203.json).
 
+En el control norte con Zarzas, el facóquero espera en su punto de aparición
+mientras Home18 reserva el vano. Home19 retira el cuerpo del trabajador antes
+del primer GO de Approach26. La marcha animal pasa después por la posición
+que ocupaba el refugio. En la sonda de CPU, un arranque simultáneo habría
+mantenido al menos 10,44 m de separación hasta el final de Home18. Este caso
+acredita la espera conservadora. [Contraste temporal de los corredores](native-desert-mixed-flight-center-20261125.md#alcance-temporal-y-reserva-del-portón).
+
 La recarga anterior a la incursión sometió Farm23 a edad cero en Edge y
 publicó `RaidSpawned`. El encuadre efectivo colocó al animal dentro del radio
 de encuentro antes de adquirir Stop24. Con ese mismo encuadre, Game y WASM

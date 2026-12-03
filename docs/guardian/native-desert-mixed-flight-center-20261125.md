@@ -366,6 +366,25 @@ Sin la retención adicional, el golpe frontal permaneció a 11,82 s. Con la tira
 
 QA-105 se ejecuta sin el loader de diagnóstico. Fija la vista `(15,9, 2) → (24, 2)` por la entrada de navegación y conserva las semillas 21 y 152. Exige una colisión anterior, una sola tirada en la segunda entrada, el evento exacto si esta incapacita al trabajador y varios pasos sin repeticiones. Los diez casos de las cinco culturas pasan con guardado y recarga. La selección de reservas, encuentros, recuperación y navegación pasa 45 pruebas. En la preimagen, los diez casos fallaban al buscar una posición elegible.
 
+### Alcance temporal y reserva del portón
+
+En Desierto 983, el trabajador vuelve al refugio (−14, 11,8) por Zarzas.
+Con la cámara en (−14, 15), Game sitúa al facóquero en (−12,64, 22,71).
+Home18 se adquiere a los 13,108 s con el cuerpo original y la reserva del
+portón. Una sonda de CPU retima una copia del corredor pendiente del facóquero
+a los 13,256 s y evalúa ambos recorridos entre sus nudos nativos. La separación
+mínima hasta el final de Home18, a los 14,104 s, es de 10,437 m. Si el trabajador
+siguiera ocupando el refugio, el facóquero entraría en su radio de encuentro
+a los 27,753 s. Con la cámara sur, el mismo control mide 43,334 m de separación
+mínima y la marcha animal puede adquirirse durante Home18.
+
+La regresión `ordinary Desert keeps the northern animal at birth until the
+gated refuge retires Home` usa Game, los binarios de producto y el Host
+determinista. Comprueba que el animal conserva la pose de nacimiento mientras
+Home está adquirido, que Home19 acredita el cuerpo y la asignación originales
+y que Approach26 solo adquiere después. También verifica que la marcha pasa
+por la posición retirada del refugio y que el trabajador sale ileso.
+
 ## Retirada al agotar el cupo en un encuentro
 
 El segundo golpe, `WorkerIncapacitated event-29210`, ocurre a 12,62 s y agota el cupo. Conserva la posición del trabajador tras el empuje anterior de 1,722 m, con Fall en curso. El prototipo privado revoca la ruta al centro de la asignación 8, slot 1 y generación 3. Emite `AnimalRetreating` en el mismo subpaso y prepara el corredor de salida sobre el mismo cuerpo 2, desde la pose y fase de la aproximación revocada. Draw comprueba la revocación y el evento de origen antes de admitir el sucesor. Los controles con otro golpe, otro trabajador o sin el identificador del golpe dejan la retirada sin adquirir.
