@@ -1,0 +1,299 @@
+{
+  "save": "../saves/gran-rio.json.gz",
+  "saveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+  "quality": "media",
+  "framebuffer": [
+    832,
+    512
+  ],
+  "conditions": "Continue in both product renderers. QA supplied 50 ms increments to the clock input of the real hosted game runtime, preserved game time and rate rules, then paused and restored the WebGL comparison at the same time and elapsed. Reflection resources ready and fade complete. An additional magenta material ID pass identifies pixels dominated by water without changing coverage or depth. A 0.00002 m camera shift requests separate draw packets. Rows are discrete camera poses; MAE is absolute RGB8 over the indicated water mask, including bank differences in its union.",
+  "rows": [
+    {
+      "phase": "twilight",
+      "variant": "clock",
+      "camera": 0,
+      "pose": {
+        "eye": [
+          -12,
+          7,
+          5
+        ],
+        "look": [
+          -18,
+          3.55,
+          -4
+        ]
+      },
+      "time": 300.25000000000006,
+      "elapsed": 371.7499999999765,
+      "draw": 76,
+      "drawClock": 371.7499999999765,
+      "maskDraw": 79,
+      "materialClock": 371.7499694824219,
+      "environmentAt": 370.5,
+      "night": 0.45118836390604844,
+      "referenceWaterClock": 241.63749999998475,
+      "maskIoU": 0.9904853313484582,
+      "zones": {
+        "both": {
+          "pixels": 202268,
+          "mae": 0.0108,
+          "lumaGL": 83.3826,
+          "lumaGPU": 83.378
+        },
+        "union": {
+          "pixels": 204211,
+          "mae": 0.2837,
+          "lumaGL": 83.6581,
+          "lumaGPU": 83.4091
+        },
+        "reference": {
+          "pixels": 204173,
+          "mae": 0.2835,
+          "lumaGL": 83.6581,
+          "lumaGPU": 83.4089
+        },
+        "gpuOnly": {
+          "pixels": 38,
+          "mae": 1.5263,
+          "lumaGL": 83.5297,
+          "lumaGPU": 84.7427
+        },
+        "refOnly": {
+          "pixels": 1905,
+          "mae": 29.2406,
+          "lumaGL": 112.9064,
+          "lumaGPU": 86.6886
+        }
+      },
+      "referenceNight": 0.45118836390604844,
+      "eyeSent": 45,
+      "eyeSubmitted": 45,
+      "waterMaskProvenance": [
+        {
+          "camera": {
+            "eye": [
+              -12,
+              7,
+              5
+            ],
+            "look": [
+              -18,
+              3.55,
+              -4
+            ]
+          },
+          "materialTime": 241.63749999998475
+        },
+        {
+          "camera": {
+            "eye": [
+              -12,
+              7,
+              5
+            ],
+            "look": [
+              -18,
+              3.55,
+              -4
+            ]
+          },
+          "materialTime": 371.7499694824219
+        }
+      ]
+    },
+    {
+      "phase": "twilight",
+      "variant": "clock",
+      "camera": 1,
+      "pose": {
+        "eye": [
+          -17,
+          7,
+          -0.5
+        ],
+        "look": [
+          -18,
+          3.55,
+          -0.5
+        ]
+      },
+      "time": 300.25000000000006,
+      "elapsed": 371.7499999999765,
+      "draw": 84,
+      "drawClock": 371.7499999999765,
+      "maskDraw": 89,
+      "materialClock": 371.7499694824219,
+      "environmentAt": 370.5,
+      "night": 0.45118836390604844,
+      "referenceWaterClock": 241.63749999998475,
+      "maskIoU": 1,
+      "zones": {
+        "both": {
+          "pixels": 425984,
+          "mae": 0.002,
+          "lumaGL": 92.0161,
+          "lumaGPU": 92.0147
+        },
+        "union": {
+          "pixels": 425984,
+          "mae": 0.002,
+          "lumaGL": 92.0161,
+          "lumaGPU": 92.0147
+        },
+        "reference": {
+          "pixels": 425984,
+          "mae": 0.002,
+          "lumaGL": 92.0161,
+          "lumaGPU": 92.0147
+        },
+        "gpuOnly": {
+          "pixels": 0,
+          "mae": null,
+          "lumaGL": null,
+          "lumaGPU": null
+        },
+        "refOnly": {
+          "pixels": 0,
+          "mae": null,
+          "lumaGL": null,
+          "lumaGPU": null
+        }
+      },
+      "referenceNight": 0.45118836390604844,
+      "eyeSent": 47,
+      "eyeSubmitted": 47,
+      "waterMaskProvenance": [
+        {
+          "camera": {
+            "eye": [
+              -17,
+              7,
+              -0.5
+            ],
+            "look": [
+              -18,
+              3.55,
+              -0.5
+            ]
+          },
+          "materialTime": 241.63749999998475
+        },
+        {
+          "camera": {
+            "eye": [
+              -17,
+              7,
+              -0.5
+            ],
+            "look": [
+              -18,
+              3.55,
+              -0.5
+            ]
+          },
+          "materialTime": 371.7499694824219
+        }
+      ]
+    },
+    {
+      "phase": "twilight",
+      "variant": "clock",
+      "camera": 2,
+      "pose": {
+        "eye": [
+          -22,
+          7,
+          -6
+        ],
+        "look": [
+          -18,
+          3.55,
+          3
+        ]
+      },
+      "time": 300.25000000000006,
+      "elapsed": 371.7499999999765,
+      "draw": 94,
+      "drawClock": 371.7499999999765,
+      "maskDraw": 98,
+      "materialClock": 371.7499694824219,
+      "environmentAt": 370.5,
+      "night": 0.45118836390604844,
+      "referenceWaterClock": 241.63749999998475,
+      "maskIoU": 0.99872185225589,
+      "zones": {
+        "both": {
+          "pixels": 245354,
+          "mae": 0.0064,
+          "lumaGL": 93.9486,
+          "lumaGPU": 93.9458
+        },
+        "union": {
+          "pixels": 245668,
+          "mae": 0.0641,
+          "lumaGL": 93.9792,
+          "lumaGPU": 93.9382
+        },
+        "reference": {
+          "pixels": 245657,
+          "mae": 0.0637,
+          "lumaGL": 93.9791,
+          "lumaGPU": 93.9377
+        },
+        "gpuOnly": {
+          "pixels": 11,
+          "mae": 9.2121,
+          "lumaGL": 96.4315,
+          "lumaGPU": 104.4717
+        },
+        "refOnly": {
+          "pixels": 303,
+          "mae": 46.4433,
+          "lumaGL": 118.622,
+          "lumaGPU": 87.3815
+        }
+      },
+      "referenceNight": 0.45118836390604844,
+      "eyeSent": 49,
+      "eyeSubmitted": 49,
+      "waterMaskProvenance": [
+        {
+          "camera": {
+            "eye": [
+              -22,
+              7,
+              -6
+            ],
+            "look": [
+              -18,
+              3.55,
+              3
+            ]
+          },
+          "materialTime": 241.63749999998475
+        },
+        {
+          "camera": {
+            "eye": [
+              -22,
+              7,
+              -6
+            ],
+            "look": [
+              -18,
+              3.55,
+              3
+            ]
+          },
+          "materialTime": 371.7499694824219
+        }
+      ]
+    }
+  ],
+  "control": {
+    "time": 366.5000000000151,
+    "night": 1,
+    "reason": "Wall-clock pause arrived in full night. Excluded from sunset results."
+  }
+}
