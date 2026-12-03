@@ -135,3 +135,54 @@ export function firstStrikePipelineTiming({draw,surface,pipelines}){
  wallMilliseconds.betweenTickets=end-start-tickets.reduce((sum,t)=>sum+t.readyAt-t.at,0);
  return {tickets,wallMilliseconds};
 }
+
+// Three r180 records compileAsync's render list synchronously once initialized.
+// Observe that recording without keeping hooks installed during GPU settlement.
+export function observeStrikePipelineCompile(renderer,operation,report){
+ const nodes=renderer._nodes,pipelines=renderer._pipelines,backend=renderer.backend;
+ const getNode=nodes.getForRender,getPipeline=pipelines.getForRender;
+ const createPipeline=backend.createRenderPipeline,createProgram=backend.createProgram;
+ const rows=[],programs=[],createdPipelines=[],nodeAccess=new WeakMap();
+ function shader(code){
+  let hash=2166136261;
+  for(let i=0;i<code.length;i++)hash=Math.imul(hash^code.charCodeAt(i),16777619);
+  return [code.length,hash>>>0];
+ }
+ nodes.getForRender=function(render){
+  const cached=this.data.get(render)?.nodeBuilderState?'render-object':this.nodeBuilderCache.has(this.getForRenderCacheKey(render))?'shared':'new';
+  const before=performance.now();
+  const result=getNode.call(this,render);
+  const ms=performance.now()-before,previous=nodeAccess.get(render);
+  if(previous)previous.ms+=ms;
+  else nodeAccess.set(render,{cached,ms});
+  return result;
+ };
+ backend.createProgram=function(program){
+  programs.push({id:program.id,stage:program.stage,name:program.name});
+  return createProgram.call(this,program);
+ };
+ backend.createRenderPipeline=function(render,promises){
+  const id=render.pipeline.id,before=promises?.length??0;
+  const result=createPipeline.call(this,render,promises);
+  createdPipelines.push({id,asyncPromises:(promises?.length??0)-before});
+  return result;
+ };
+ pipelines.getForRender=function(render,promises){
+  const before=promises?.length??0,pipeline=getPipeline.call(this,render,promises);
+  if(pipeline){
+   const {vertexProgram,fragmentProgram}=pipeline;
+   rows.push({name:render.material.name,source:render._sourceMaterial?.name,
+    mesh:render.object.id,meshName:render.object.name,geometry:render.geometry.id,materialId:render.material.id,
+    skinned:render.object.isSkinnedMesh===true,layout:Object.keys(render.geometry.attributes).sort(),
+    nodeKey:render.initialCacheKey,context:render.context.id,lights:render.lightsNode?.id,
+    node:nodeAccess.get(render)??null,pipeline:pipeline.id,awaited:(promises?.length??0)-before,
+    vertex:{id:vertexProgram.id,source:shader(vertexProgram.code)},fragment:{id:fragmentProgram.id,source:shader(fragmentProgram.code)}});
+  }
+  return pipeline;
+ };
+ try{return operation();}finally{
+  nodes.getForRender=getNode;pipelines.getForRender=getPipeline;
+  backend.createRenderPipeline=createPipeline;backend.createProgram=createProgram;
+  report({rows,programs,createdPipelines});
+ }
+}

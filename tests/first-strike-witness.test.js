@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {firstStrikePipelineTiming,firstStrikePreparation,firstStrikeTiming,matchesFirstStrikeAdmission,matchesRaidAdmission,raidAdmissionTiming} from '../tools/guardian/first-strike-witness.mjs';
+import {firstStrikePipelineTiming,firstStrikePreparation,firstStrikeTiming,matchesFirstStrikeAdmission,matchesRaidAdmission,observeStrikePipelineCompile,raidAdmissionTiming} from '../tools/guardian/first-strike-witness.mjs';
 
 const prepared={version:1,authorityEpoch:'a',nativeSession:1,ticket:4,effectiveTime:408.7};
 const acquired={...prepared,ticket:5,effectiveTime:410};
@@ -105,4 +105,33 @@ test('preserves the waits and passes of a ticket that is sent back through admis
  assert.deepEqual(measured.tickets[0].passes.map(p=>[p.pass,p.passId]),[['color',1],['shadow',1],['color',2]]);
  assert.equal(measured.wallMilliseconds.queue,30);
  assert.equal(measured.wallMilliseconds.priorFramePost,15);
+});
+
+test('records the first node lookup and issued pipeline work only during compilation recording',()=>{
+ const vertex={id:1,stage:'vertex',name:'coat',code:'vertex'};
+ const fragment={id:2,stage:'fragment',name:'coat',code:'fragment'};
+ const render={object:{id:3,name:'body'},geometry:{id:4,attributes:{position:{}}},material:{id:5,name:'coat'},
+  context:{id:6},initialCacheKey:7,pipeline:{id:8,vertexProgram:vertex,fragmentProgram:fragment}};
+ const pending=Promise.resolve(),reports=[];
+ const nodes={data:new WeakMap(),nodeBuilderCache:new Map(),getForRenderCacheKey:row=>row.initialCacheKey,
+  getForRender(row){if(!this.data.has(row))this.data.set(row,{nodeBuilderState:{}});return this.data.get(row).nodeBuilderState;}};
+ const backend={createProgram(){},createRenderPipeline(_row,promises){promises.push(pending);}};
+ const pipelines={getForRender(row,promises){nodes.getForRender(row);backend.createProgram(vertex);backend.createRenderPipeline(row,promises);return row.pipeline;}};
+ const originals=[nodes.getForRender,pipelines.getForRender,backend.createProgram,backend.createRenderPipeline];
+ const renderer={_nodes:nodes,_pipelines:pipelines,backend};
+ const result=observeStrikePipelineCompile(renderer,()=>{
+  nodes.getForRender(render);
+  const promises=[];
+  pipelines.getForRender(render,promises);
+  return promises[0];
+ },summary=>reports.push(summary));
+ assert.equal(result,pending);
+ assert.equal(reports[0].rows[0].node.cached,'new');
+ assert.equal(reports[0].rows[0].awaited,1);
+ assert.deepEqual(reports[0].programs,[{id:1,stage:'vertex',name:'coat'}]);
+ assert.deepEqual(reports[0].createdPipelines,[{id:8,asyncPromises:1}]);
+ const failure=Error('compile failed');
+ assert.throws(()=>observeStrikePipelineCompile(renderer,()=>{throw failure;},summary=>reports.push(summary)),error=>error===failure);
+ assert.deepEqual([nodes.getForRender,pipelines.getForRender,backend.createProgram,backend.createRenderPipeline],originals);
+ assert.deepEqual(reports[1],{rows:[],programs:[],createdPipelines:[]});
 });

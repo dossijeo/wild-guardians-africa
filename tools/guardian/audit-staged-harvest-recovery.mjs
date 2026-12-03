@@ -7,7 +7,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {createServer} from 'vite';
-import {firstStrikePreparation,firstStrikeTiming,matchesFirstStrikeAdmission,matchesRaidAdmission,raidAdmissionTiming} from './first-strike-witness.mjs';
+import {firstStrikePreparation,firstStrikeTiming,matchesFirstStrikeAdmission,matchesRaidAdmission,observeStrikePipelineCompile,raidAdmissionTiming} from './first-strike-witness.mjs';
 import {WILD_ENGINE_WORLD_VERSION} from '../../src/world/wild-engine/world-version.js';
 
 const [fixture,output,playwright,mode='error']=process.argv.slice(2);
@@ -29,10 +29,12 @@ const mixedTerminalGate=process.env.QA_MIXED_TERMINAL_GATE==='1';
 const liveStrikeTrace=process.env.QA_MIXED_COMPARE_STRIKE==='1';
 const strikeSurfaceTrace=process.env.QA_MIXED_STRIKE_SURFACE==='1';
 const strikePipelineTrace=process.env.QA_MIXED_STRIKE_PIPELINES==='1';
+const strikePipelineOwners=process.env.QA_MIXED_STRIKE_PIPELINE_OWNERS==='1';
 const dismissTerminalTutorial=process.env.QA_MIXED_TERMINAL_TUTORIAL_DISMISS==='1';
 if(liveStrikeTrace&&(!mixedLiveCut&&!ordinaryMixedRaid||firstRouteOnly))throw Error('QA_MIXED_COMPARE_STRIKE requires a live capture or ordinary mixed raid');
 if(strikeSurfaceTrace&&!liveStrikeTrace)throw Error('QA_MIXED_STRIKE_SURFACE requires QA_MIXED_COMPARE_STRIKE');
 if(strikePipelineTrace&&!strikeSurfaceTrace)throw Error('QA_MIXED_STRIKE_PIPELINES requires QA_MIXED_STRIKE_SURFACE');
+if(strikePipelineOwners&&!strikePipelineTrace)throw Error('QA_MIXED_STRIKE_PIPELINE_OWNERS requires QA_MIXED_STRIKE_PIPELINES');
 if(dismissTerminalTutorial&&!mixedTerminalGate)throw Error('QA_MIXED_TERMINAL_TUTORIAL_DISMISS requires QA_MIXED_TERMINAL_GATE');
 if(mixedTerminalGate&&!mixedLiveCut&&!ordinaryMixedRaid)throw Error('QA_MIXED_TERMINAL_GATE requires a complete mixed raid');
 if(pacedLiveCut&&!mixedLiveCut)throw Error('QA_MIXED_PACED_LIVE_CUT requires QA_MIXED_LIVE_CUT');
@@ -166,6 +168,16 @@ ${execute}`);
   ['await waitForCompilation(shadowPending,signal,{serial:true,object});','compile-return',"{pass:'shadow',light:light.id}"],
   ["assertBatch();\n       if(signal?.aborted)",'compile-settled',"{pass:'shadow',light:light.id}"],
  ])source=inject(source,anchor,mark(step,details)+'\n'+anchor);
+ if(strikePipelineOwners){
+  const color='withHiddenSource(()=>sharedSceneLighting?compileWithAdmissionSceneLighting(renderer,object,passCamera,targetScene,()=>renderer.compileAsync(object,passCamera,targetScene)):renderer.compileAsync(object,passCamera,targetScene))';
+  const shadow='withMaterialAlternatives(alternatives,()=>withHiddenSource(()=>compileWithAdmissionSceneLighting(renderer,object,light.shadow.camera,targetScene,compileShadow)))';
+  source=inject(source,`pending=${color};`,`pending=observeCompile(pass,null,()=>${color});`);
+  source=inject(source,`shadowPending=${shadow};`,`shadowPending=observeCompile('shadow',light.id,()=>${shadow});`);
+  source=inject(source,"const pass=requestedTarget===undefined?'color':'explicit-target';",`const pass=requestedTarget===undefined?'color':'explicit-target';
+  const observeCompile=(pass,light,operation)=>trace?.ticketIndex===0?observeStrikePipelineCompile(renderer,operation,
+   summary=>auditSend('strike-compile-owners',{...trace,pass,light,...summary,at:performance.timeOrigin+performance.now()})):operation();`);
+  return observeStrikePipelineCompile.toString()+'\n'+logger+source;
+ }
  return logger+source;
 }
 function traceRouteSurface(source){

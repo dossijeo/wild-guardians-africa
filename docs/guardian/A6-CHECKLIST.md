@@ -2796,6 +2796,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   no separan la compilación del proceso GPU ni acreditan la causa del
   trabajo evitado. El arnés permitía cerrar el mensaje de Multiplicar
   por la interfaz después de la incursión. No apareció esa pausa en el par.
+  El [contraste de creación en NVIDIA](performance/native-desert-mixed-strike-pipeline-owners-20261203.json)
+  observó las llamadas de Three durante el ticket de vuelta de Strike27.
+  Las cuatro mallas del facóquero coincidieron por material, disposición
+  de atributos y huella WGSL en color y sombra. La partida continua creó
+  12 módulos y ocho pipelines. La recarga obtuvo los ocho de los cachés
+  del renderer, sin llamadas de creación. El ticket duró 858 y 38 ms.
+  El primer golpe siguió adelantándose 0,90 s al recargar. Coincidieron
+  los hechos, los 560 HP, el portón cerrado, el libro mayor y el drenaje.
+  `QA_MIXED_STRIKE_PIPELINE_OWNERS=1` añade estas filas al arnés existente
+  de Strike27. La medición identifica el trabajo de admisión que difiere.
+  Queda por identificar qué admisión previa deja residentes esos pipelines
+  tras recargar y verificar la paridad temporal.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
