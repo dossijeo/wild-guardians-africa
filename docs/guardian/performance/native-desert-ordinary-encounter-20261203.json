@@ -133,5 +133,23 @@
       "error": "Error: Native motion has no matching source worker"
     }
   },
-  "scope": "Cold Continue from the first impact and from wounded Home18. No new physical run from RaidSpawned, device loss, contact at a moving gate, or cadence qualification."
+  "beforeRaid": {
+    "base": "877ccd565",
+    "saveSha256": "8229c088a6fefb45311f2c7d11bbfe75baa8fe8ec4b223799b661bb643e6b315",
+    "fixture": "Ordinary native checkpoint generated from the existing deterministic Desert encounter fixture at elapsed 10, before Farm23 and RaidSpawned. The fixture supplies the raid schedule and ungated center. The browser probes requested the camera pose and observed the clock without pausing or stepping it.",
+    "edge": {
+      "receiptSha256": "6a24a3a87211edbc82f0e462b913d3b67808a633cebc65d9c47cd69d9da285a8",
+      "farmSubmit": {"sequence": 18, "ticket": 2, "elapsed": 10.199999999999996, "age": 0, "actor": 900011, "body": 1},
+      "view": {"bounds": [-120, -120, 120, 120], "eye": {"x": -13.42857142857146, "z": 0.8000000000000071}, "target": {"x": -10, "z": 0}},
+      "raidSpawned": {"elapsed": 10.799999999999983, "animal": "animal-1000000", "x": -16.44747917877102, "z": 1.504411808379904},
+      "error": "Native task game cohort contains an unsupported mover",
+      "adapterVendorObserved": false
+    },
+    "deterministicHost": {
+      "effectiveView": {"receiptSha256": "32786e1e40a5ee6b35b7cee8893b1ee372301598c21f92ca2068e678d85eb0ae", "spawnSeparationM": 1.5895186523912852, "encounterRangeM": 2.2, "workerAdmission": "pending-farm-flight-stop", "error": "Native task game cohort contains an unsupported mover"},
+      "separatedView": {"receiptSha256": "cbe63f65d6e0cb18c769dca6b3ee74b25c78fe9ccfe6c56e99ca9232fc2748ee", "eye": {"x": -16, "z": 1.4}, "spawnSeparationM": 2.9436529840002765, "firstWorkerHit": 12.52999999999954}
+    },
+    "recipe": ".cache/regional-gate-support/desert-encounter-birth-{seed,actual-view,browser}.mjs"
+  },
+  "scope": "NVIDIA passed Continue from the first impact and from wounded Home18. The pre-raid run in Edge submitted Farm23 and published RaidSpawned but stopped inside the range of a possible encounter before Home18. Continuous physical qualification, device loss, contact at a moving gate and cadence remain open."
 }

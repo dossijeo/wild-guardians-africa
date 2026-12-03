@@ -250,6 +250,15 @@ contacto a través de un portón, el recorrido físico desde el nacimiento y
 la atribución del timeout intermitente posterior a publicar Fall.
 [Recibo y límites](performance/native-desert-ordinary-encounter-20261203.json).
 
+La recarga anterior a la incursión sometió Farm23 a edad cero en Edge y
+publicó `RaidSpawned`. El encuadre efectivo colocó al animal dentro del radio
+de encuentro antes de adquirir Stop24. Con ese mismo encuadre, Game y WASM
+reproducen el rechazo del siguiente avance con una separación de 1,59 m. El
+control de CPU con el mismo guardado y una separación inicial de 2,94 m
+admite el relevo hasta el primer golpe. Falta acreditar el recorrido
+continuo en NVIDIA y resolver el contacto durante el relevo de Farm.
+[Recibo del nacimiento](performance/native-desert-ordinary-encounter-20261203.json).
+
 La admisión del nacimiento de Desierto comprueba el itinerario Farm restante si la caja de su ruta contiene un posible encuentro. Así admite al animal estacionario en el encuadre cercano cuando la ruta real deja más de 2,2 m y sigue rechazando el nacimiento solapado. El contacto durante la marcha todavía requiere su relevo nativo. [Contrastes del nacimiento](native-desert-mixed-flight-center-20261125.md#nacimiento-cerca-de-farm).
 
 En el encuadre norte de Desierto, Home18 sale con el facóquero todavía en su pose de nacimiento. La marcha al centro espera hasta que cualquier parada en el corredor restante del trabajador conserve la separación. NVIDIA confirmó ambas marchas en el mismo envío antes de Home19, cuatro golpes al centro y el regreso a Idle. [Recorrido y recibo](native-desert-mixed-flight-center-20261125.md#huida-por-el-corredor-norte).
