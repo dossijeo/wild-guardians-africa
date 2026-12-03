@@ -1,4 +1,4 @@
-import {horizonTerrainResult} from './far-visual-selection.js';
+import {farTerrainResult,isFarTerrainRequest} from './far-visual-selection.js';
 import {copyStop12Source,copyStop24Source,recoveredStoppedGateSamplesMatch} from "../world/native-stop24-task-recovery.js";
 import {copyTask25HomeSource,copyTask25RemovalSource,stoppedCarryPublicationMatches,stoppedTaskRemovalPublicationMatches,sameTask25RecoverySource} from '../world/native-task25-home-recovery.js';
 import {sameNativeIdleStrollAttestation} from '../world/native-idle-stroll.js';
@@ -3611,10 +3611,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(closed)throw Error('Simulation authority is closed');
     if(!Number.isSafeInteger(expectedSequence)||expectedSequence<0)throw TypeError('Invalid far visual sequence');
     if(physicsInitializing||expectedSequence>sequence||expectedRevision===null&&expectedSequence!==sequence)return null;
-    if(request.kind==='horizonTerrain'){
+    if(isFarTerrainRequest(request)){
      const revision=session.core.farVisualRevision();
      if(expectedRevision!==revision||![cx,cz].every(n=>Number.isSafeInteger(n)&&Math.abs(n)<=1000000))return null;
-     const data=horizonTerrainResult(request,session.core.terrainState());
+     const data=farTerrainResult(request,session.core.terrainState());
      return data?{...data,revision,sequence,elapsed:game.elapsed}:null;
     }
     const result=session.core.queryFarVisualChunk(cx,cz,{slots,expectedRevision});

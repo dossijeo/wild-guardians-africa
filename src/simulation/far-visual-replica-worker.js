@@ -1,4 +1,4 @@
-import {horizonTerrainResult} from './far-visual-selection.js';
+import {farTerrainResult,isFarTerrainRequest} from './far-visual-selection.js';
 import {createSpatialWorld} from '../world/wild-engine/spatial-world.js';
 import {restoreSpatialFarState} from '../world/wild-engine/spatial-far-state.js';
 import wasmUrl from '../world/wild-engine/spatial-savanna.wasm?url';
@@ -21,8 +21,8 @@ self.onmessage=async({data})=>{
    if(!Number.isSafeInteger(data.id)||data.id<1||!Number.isSafeInteger(request?.expectedSequence)||request.expectedSequence<0||!Number.isSafeInteger(confirmed?.sequence)||!Number.isFinite(confirmed?.elapsed))throw Error('Invalid far replica query');
    const valid=core&&confirmed.revision===revision&&confirmed.sequence>=request.expectedSequence&&(request.expectedRevision!=null?request.expectedRevision===revision:request.expectedSequence===confirmed.sequence);
    let result=null;
-   if(valid)result=request.kind==='horizonTerrain'
-    ? horizonTerrainResult(request,core.terrainState())
+   if(valid)result=isFarTerrainRequest(request)
+    ? farTerrainResult(request,core.terrainState())
     : core.queryFarVisualChunk(request.cx,request.cz,{slots:request.slots});
    postMessage({kind:'result',session,id:data.id,result:result?{...result,revision,sequence:confirmed.sequence,elapsed:confirmed.elapsed}:null});
   }else throw Error('Unknown far replica operation');

@@ -81,5 +81,39 @@ try {
  if(errors.length)throw Error(errors.join('\n'));
  await mkdir(join(destination,'..'),{recursive:true});
  await page.locator('[data-comparison=active]').screenshot({path:destination+'.png'});
+ if(mode==='gl'&&process.env.QA_FAR_GROUND_IDS==='true'){
+ const probe=await page.evaluate(()=>{
+  const {world:w}=visualWorld();
+  const objects=[];
+  w.scene.traverse(mesh=>{
+   if(!mesh.isMesh||!mesh.userData.farGround)return;
+   const seam=mesh.userData.farGroundSeam===true;
+   const color=seam?'vec3(0.,1.,1.)':'vec3(1.,0.,1.)';
+   const old=mesh.material;
+   // Reuse the compiled material and all ordinary depth/clipping tests. Seam and
+   // terrain have separate materials on the approved path.
+   const compile=old.onBeforeCompile,key=old.customProgramCacheKey.bind(old);
+   const program=key();
+   old.onBeforeCompile=function(shader,renderer){
+    compile.call(this,shader,renderer);
+    const end=shader.fragmentShader.lastIndexOf('}');
+    if(end<0)throw Error('fragment shader');
+    shader.fragmentShader=shader.fragmentShader.slice(0,end)+'gl_FragColor.rgb='+color+';\n'+shader.fragmentShader.slice(end);
+   };
+   old.customProgramCacheKey=()=>program+':qa-far-ground-id:'+seam;old.needsUpdate=true;
+   const row={seam,visible:mesh.visible,triangles:(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3,draws:0};
+   const previous=mesh.onBeforeRender;
+   mesh.onBeforeRender=function(...args){row.draws++;previous.apply(this,args);};
+   objects.push(row);
+  });
+  const result={nearBounds:w.nearBounds,farOwner:!!w.farVegetation,spatialFar:new URLSearchParams(w.visualSearch).get('spatialFar'),objects};
+  globalThis.qaFarGroundObservation=result;
+  return result;
+ });
+ if(probe.objects.length)await page.waitForFunction(()=>qaFarGroundObservation.objects.some(o=>o.draws>=2),null,{timeout:15000});
+ await page.locator('[data-comparison=active]').screenshot({path:destination+'-ids.png'});
+ state.farGround=await page.evaluate(()=>qaFarGroundObservation);
+ if(errors.length)throw Error(errors.join('\n'));
+ }
  await writeFile(destination+'.json',JSON.stringify({save:savePath,sha256,pose,state,errors},null,2));
 }finally{await browser.close();}

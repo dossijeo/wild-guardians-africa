@@ -8,8 +8,14 @@ import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-ch
 import {createFarVisualPortClient,createFarVisualPortServer} from '../src/simulation/far-visual-port.js';
 import {validFarContents} from '../src/simulation/far-visual-selection.js';
 
-test('the canyon horizon receives the saved native terrain through the confirmed regional port',async()=>{
- const bytes=readFileSync('docs/qa/visual-parity-20261203/saves/gran-canon.json.gz');
+for(const [save,biome,kind] of [
+ ['gran-canon','canyons','horizonTerrain'],
+ ['sabana-fases','savanna','regionalGroundTerrain'],
+ ['gran-rio','grand_river','regionalGroundTerrain'],
+ ['manglares','mangrove','regionalGroundTerrain'],
+ ['volcanes','volcanoes','regionalGroundTerrain']
+])test(`the ${biome} far ground receives its saved recipe through the confirmed regional port`,async()=>{
+ const bytes=readFileSync(`docs/qa/visual-parity-20261203/saves/${save}.json.gz`);
  const options=savedNativeAuthorityOptions(gunzipSync(bytes).toString());
  const wasm=new WebAssembly.Module(readFileSync('src/world/wild-engine/spatial-savanna.wasm'));
  const authority=createSimulationAuthority(wasm,options.snapshot,options.chunkKeys,options);
@@ -22,9 +28,12 @@ test('the canyon horizon receives the saved native terrain through the confirmed
  channel.port1.onmessage=({data})=>client.receive(data);
  channel.port2.onmessage=({data})=>server.receive(data);
  try{
-  const request={kind:'horizonTerrain',cx:-1,cz:3,expectedSequence:0,expectedRevision:revision};
+  const request={kind,cx:-1,cz:3,expectedSequence:0,expectedRevision:revision};
   const result=await client.query(request);
-  assert.equal(result.terrain.biome,'canyons');
+  assert.equal(result?.terrain?.biome,biome);
+  const otherKind=kind==='horizonTerrain'?'regionalGroundTerrain':'horizonTerrain';
+  assert.equal(await client.query({...request,kind:otherKind}),null);
+  assert.equal(validFarContents({...request,kind:otherKind},result),false);
   assert.deepEqual(result.terrain,authority.captureFarVisualState().snapshot.terrain);
   assert.ok(result.terrain.settlements.length>0);
   assert.equal(result.instances,undefined);
