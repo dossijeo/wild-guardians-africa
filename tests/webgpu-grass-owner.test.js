@@ -4,6 +4,8 @@ import {readFile} from 'node:fs/promises';
 import * as THREE from 'three';
 import {uniform,float} from 'three/tsl';
 import {createWebGpuGrassOwner,grassPresentationTrackedKeys} from '../src/rendering/webgpu-grass-owner.js';
+import {approvedVisualSearch} from '../src/rendering/approved-visual-profile.js';
+import {globalNightLight} from '../src/rendering/global-visual-lighting.js';
 
 test('confirmed visible chunk is admitted, invalidated and disposed independently of simulation',async()=>{
  const modules=JSON.parse(await readFile(new URL('../public/assets/visual-lab/continuous-grass/modules.json',import.meta.url),'utf8')),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),atlas=new THREE.Texture(),mask=new Uint8Array(35*35*4);for(let i=0;i<mask.length;i+=4)mask.set([255,128,255,0],i);
@@ -39,7 +41,21 @@ test('mangrove owner admits real islands geometry and excludes confirmed water',
 test('optional fern owner prepares authored textures and publishes a shadow-casting clump',async()=>{
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),atlas=new THREE.Texture(),mask=new Uint8Array(35*35*4);for(let i=0;i<mask.length;i+=4)mask.set([255,128,255,0],i);const positions=new Float32Array(49*49*3);for(let z=0;z<49;z++)for(let x=0;x<49;x++){const i=(z*49+x)*3;positions[i]=x-24;positions[i+2]=z-24;}const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));const terrainMaterial=new THREE.MeshBasicMaterial(),terrain=new THREE.Mesh(geometry,terrainMaterial);terrain.userData.checkpointGroundMask=mask;scene.add(terrain);
  const images=[],uploads=[],jobs=[],errors=[],renderer={backend:{isWebGPUBackend:true,device:{queue:{onSubmittedWorkDone:()=>Promise.resolve()}}},initTexture(texture){uploads.push(texture);}},ground={acquireGrassResources:()=>({atlas,seed:uniform(new THREE.Vector2()),scale:uniform(.1),night:uniform(0),nightLight:uniform(1),exposure:uniform(1),sunDirection:uniform(new THREE.Vector3(0,1,0)),shadowVisibility:float(1),release(){}})},owner=createWebGpuGrassOwner({scene,camera,residency:{getVisible:()=>terrain},biome:'manglares',state:{seed:123,structures:[],villages:[],plants:[]},ground,clock:uniform(0),admission:{prepareAndPublish(group,{signal},publish){return new Promise(resolve=>jobs.push({group,signal,finish(){if(!signal.aborted)publish();resolve();}}));}},quality:'baja',fern:true,renderer,imageLoader:async url=>{const image={url,closed:0,close(){this.closed++;}};images.push(image);return image;},onError:error=>errors.push(error.message)});
- try{owner.syncState();owner.syncChunk('0,0');await owner.ready;await new Promise(resolve=>setImmediate(resolve));assert.deepEqual(images.map(i=>i.url.split('/').at(-1)),['color.png','normal.png']);assert.equal(uploads.length,2);assert.equal(uploads[0].colorSpace,THREE.SRGBColorSpace);assert.equal(uploads[1].colorSpace,THREE.NoColorSpace);assert.equal(jobs.length,1);const mesh=jobs[0].group.children[0];assert.equal(mesh.castShadow,true);assert.ok(mesh.geometry.getAttribute('cardUv'));assert.ok(mesh.geometry.getAttribute('frondAngle'));assert.ok(mesh.geometry.getAttribute('frondSlope'));assert.ok(mesh.material.castShadowNode);jobs[0].finish();await new Promise(resolve=>setImmediate(resolve));assert.equal(owner.status().visible,1);camera.position.set(3,4,5);owner.updateCamera();assert.deepEqual(errors,[]);}finally{owner.dispose();await new Promise(resolve=>setImmediate(resolve));geometry.dispose();terrainMaterial.dispose();atlas.dispose();}assert.deepEqual(images.map(i=>i.closed),[1,1]);
+ try{
+  owner.syncState();owner.syncChunk('0,0');await owner.ready;await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(images.map(i=>i.url.split('/').at(-1)),['color.png','normal.png']);
+  assert.equal(uploads.length,2);assert.equal(uploads[0].colorSpace,THREE.SRGBColorSpace);assert.equal(uploads[1].colorSpace,THREE.NoColorSpace);
+  assert.equal(jobs.length,1);const mesh=jobs[0].group.children[0];assert.equal(mesh.castShadow,true);
+  assert.ok(mesh.geometry.getAttribute('cardUv'));assert.ok(mesh.geometry.getAttribute('frondAngle'));assert.ok(mesh.geometry.getAttribute('frondSlope'));assert.ok(mesh.material.castShadowNode);
+  const search=new URLSearchParams(approvedVisualSearch('manglares'));
+  const approvedNight=globalNightLight(search.get('visualLab')==='global-lighting','manglares');
+  const uniforms=new Set();
+  mesh.material.colorNode.traverse(node=>{if(node.isUniformNode)uniforms.add(node.value);});
+  assert.ok(uniforms.has(approvedNight),'Holly uses the approved nighttime gain in the color graph');
+  jobs[0].finish();await new Promise(resolve=>setImmediate(resolve));assert.equal(owner.status().visible,1);
+  camera.position.set(3,4,5);owner.updateCamera();assert.deepEqual(errors,[]);
+ }finally{owner.dispose();await new Promise(resolve=>setImmediate(resolve));geometry.dispose();terrainMaterial.dispose();atlas.dispose();}
+ assert.deepEqual(images.map(i=>i.closed),[1,1]);
 });
 
 test('optional fern texture failure releases a previously uploaded bitmap',async()=>{
