@@ -2189,14 +2189,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       // A new gate changes the certified corridor even when its passage proxy
       // permits workers. Query the native mechanism; reuse the existing Stop24
       // handoff and kind2 acquisition, retaining the same body throughout.
-      let impact;
+      let impact,blockedGate=false;
       if(nativeQuote?.gates.length){
         const inspections=nativeQuote.gates.map(planner.inspectNativeGateAdditionStops);
+        const gateFailure=inspections.find(result=>result.status!=='ready');
+        blockedGate=gateFailure?.status==='blocked';
         if(nativeQuote.solids.length)inspections.push(inspectStructureStops({pieces:nativeQuote.solids}));
-        impact=inspections.find(result=>result.status!=='ready')??{status:'ready',actors:[...new Set(inspections.flatMap(result=>result.actors))]};
+        impact=gateFailure??inspections.find(result=>result.status!=='ready')??{status:'ready',actors:[...new Set(inspections.flatMap(result=>result.actors))]};
       }else impact=inspectStructureStops(plan,nativeQuote);
-      if(impact.status==='unsupported-support'){
-        owner.rejection='El terreno no ofrece apoyo nativo para este portón móvil';
+      if(impact.status==='unsupported-support'||blockedGate){
+        owner.rejection=blockedGate?'El portón no tiene espacio para abrirse y cerrarse con seguridad':
+          'El terreno no ofrece apoyo nativo para este portón móvil';
         owner.ready=true;return {version:1};
       }
       if(impact.status!=='ready')throw Error('Native structure preflight '+impact.status);

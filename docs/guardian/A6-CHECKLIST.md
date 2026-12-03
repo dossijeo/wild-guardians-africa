@@ -1127,8 +1127,7 @@ la apertura. En NVIDIA, Continuar recompuso el programa de Manglares a los
 pose y las fases y presentó al cuerpo 1 a edad cero junto con el motor 5.
 El cuadro 81 mostró el mismo cuerpo al otro lado del vano a los 4,45 s con
 la hoja abierta. El trabajador llegó ileso a Idle en el cuadro 499 y Draw
-drenó al salir al menú. La receta de estuario y las cohortes con incursión
-siguen pendientes de sus propios recorridos.
+drenó al salir al menú.
 [Control de compra y recarga](../../tests/native-gate-addition-authority.test.js) ·
 [Recibo NVIDIA](performance/native-mangrove-palisade-crossing-20261203.json).
 
@@ -1160,6 +1159,16 @@ al salir al menú. El control determinista cubre también la pérdida a media
 carrera y rechaza omitir la hoja o el ciclo, o cambiar la asignación del ciclo.
 [Control de recuperación](../../tests/native-civil-gate-closing-recovery.test.js) ·
 [Recibo NVIDIA](performance/native-mangrove-civil-gate-close-20261203.json).
+
+La receta de estuario 2 de Manglares usa el mismo apoyo y barrido nativos.
+En la semilla 712, la posición (83, 0) tiene el mismo suelo plano que (86, 2),
+pero el volumen de la hoja invade el polígono 4 del edificio `suajili-05`.
+Game devuelve un rechazo de colocación y conserva saldo, estructuras y
+contador de IDs. La compra siguiente en (86, 2) adquiere el motor. El control
+de autoridad guarda durante su apertura, restaura Farm23 con el mismo cuerpo
+y acredita el cruce, el relevo a Idle y un solo reembolso al retirar la
+Empalizada. Siguen abiertas las cohortes con incursión.
+[Control del paso en el estuario](../../tests/native-gate-addition-authority.test.js).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
 inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,

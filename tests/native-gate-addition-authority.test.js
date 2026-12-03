@@ -161,23 +161,41 @@ test('a sloping Canyon proposal purchases no motor or proxy',async()=>{
  }finally{await f.close();}
 });
 
-test('a Mangrove worker resumes the Palisade crossing and relinquishes its reservation on the next route',async()=>{
- const opening=await createSpatialCampaignOpening({seed:712,biome:'manglares',culture:'suajili'});
+for(const {name,recipe,crop,gate,openingSteps} of [
+ {name:'a classic Mangrove',recipe:{},crop:[87,-7],gate:[64,0],openingSteps:20},
+ {name:'an estuary',recipe:{mangroveNetwork:true,mangroveSettlementVersion:2},crop:[94,-1],gate:[86,2],openingSteps:160}
+])test(`${name} worker resumes the Palisade crossing and relinquishes its reservation on the next route`,async()=>{
+ const opening=await createSpatialCampaignOpening({seed:712,biome:'manglares',culture:'suajili',...recipe});
  const {state,loaded,nav}=opening;
  state.wildEngineWorldVersion=WILD_ENGINE_WORLD_VERSION;
  const navigationView={bounds:[...nav.activeBounds],eye:{...nav.raidView.eye},target:{...nav.raidView.target}};
  const options={chunkKeys:[...loaded.keys()],nativeWorkerLifecycle:true,drawFarmGate:true,navigationView};
  try{
   state.tutorial.step='plant';
-  assert(plant(state,'regional-crop','platano',87,-7,nav));
+  assert(plant(state,'regional-crop','platano',...crop,nav));
   assert(waterPlant(state.plants[0]));
  }finally{await opening.dispose();}
  const f=await nativeProductionAuthority(state,options);
- const command={kind:'placeStructure',id:'mangrove-crossing',structure:{kind:'wall',material:'empalizada',gate:true,x:64,z:0,yaw:Math.PI/2}};
+ const [x,z]=gate;
+ const command={kind:'placeStructure',id:'mangrove-crossing',structure:{kind:'wall',material:'empalizada',gate:true,x,z,yaw:Math.PI/2}};
  const advance=owner=>withPreparedFrame(owner,owner.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
  const pose=({x,z,heading,runPhase,walkPhase,carryPhase,runRemaining})=>[x,z,heading,runPhase,walkPhase,carryPhase,runRemaining];
  let saved,gateId,bodyId;
  try{
+  if(recipe.mangroveNetwork){
+   const blocked={...command,id:'blocked-estuary-palisade',structure:{...command.structure,x:83,z:0}};
+   const before=f.snapshot();
+   await withPreparedFrame(f,f.authority.prepareNativeStructureCommand(blocked));
+   const refused=await withPreparedFrame(f,f.structureCommand(blocked));
+   await withPreparedFrame(f,f.authority.finishNativeStructureCommand(blocked));
+   assert.equal(refused.value,false);
+   assert.match(refused.rejection,/espacio para abrirse y cerrarse/);
+   const after=f.snapshot();
+   assert.deepEqual(after.structures,before.structures);
+   assert.deepEqual(after.ledger,before.ledger);
+   assert.equal(after.nextId,before.nextId);
+   assert.deepEqual(f.records,[]);
+  }
   await withPreparedFrame(f,f.authority.prepareNativeStructureCommand(command));
   const purchase=await withPreparedFrame(f,f.structureCommand(command));
   assert.equal(purchase.value,true,purchase.rejection);
@@ -189,7 +207,7 @@ test('a Mangrove worker resumes the Palisade crossing and relinquishes its reser
   const farm=f.records.find(row=>row.kind==='farm-arrival');bodyId=farm.resources.bodyId;
   assert.deepEqual(farm.resources.gates.map(row=>`structure-${row.gateId}`),[gateId]);
   let stopped;
-  for(let i=0;i<20&&!saved;i++){
+  for(let i=0;i<openingSteps&&!saved;i++){
    await advance(f);
    const snapshot=f.snapshot(),[worker]=snapshot.workers,gate=snapshot.structures.find(s=>s.id===gateId);
    if(gate.gateOpen<=0||gate.gateOpen>=1)continue;
@@ -204,6 +222,7 @@ test('a Mangrove worker resumes the Palisade crossing and relinquishes its reser
   assert.deepEqual(f.faults,[]);
  }finally{await f.close();}
  const disk=deserialize(saved),[savedWorker]=disk.workers;
+ for(const [key,value] of Object.entries(recipe))assert.equal(disk[key],value);
  assert(canRestoreWorkerOnly(disk,{loaded:true,earlyNative:true,earlyGpu:true,noWebgl:true,cameraTerrain:true}));
  const catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
  const checkpoint=prepareSavedWorkerCheckpoint(saved,catalog,{normalizeForStart:true});
