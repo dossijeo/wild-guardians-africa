@@ -3,6 +3,7 @@ import {uniform} from 'three/tsl';
 import {assetUrl} from './asset-url.js';
 import {createWebGpuGrassMaterial} from './webgpu-grass-material.js';
 import {createWebGpuMangroveMaterial} from './webgpu-mangrove-leaf-material.js';
+import {createWebGpuFernLod,createWebGpuFernLodMaterials} from './webgpu-mangrove-fern-lod.js';
 import {prepareMangroveLeaves} from './mangrove-leaf-cover.js';
 import {fernClumpGeometryData} from './mangrove-fern-geometry.js';
 import {globalNightLight} from './global-visual-lighting.js';
@@ -23,12 +24,12 @@ export function grassPresentationTrackedKeys(buildingContacts,grassActive){
 // terrain and confirmed state; no simulation or navigation queries run here.
 export function createWebGpuGrassOwner({scene,camera,residency,biome,state,ground,clock,admission,quality='media',fetchImpl=globalThis.fetch,onError=()=>{},fern=false,renderer=null,imageLoader=null,initiallySuspended=false,requireTerrainRevision=false,reuseOnResume=true,generationQueue=null}){
  if(!scene?.isScene||!camera?.isCamera||typeof residency?.getVisible!=='function'||!state||!['sabana','gran-rio','manglares'].includes(biome)||typeof ground?.acquireGrassResources!=='function'||!clock?.isNode||typeof admission?.prepareAndPublish!=='function'||typeof fetchImpl!=='function'||typeof onError!=='function'||typeof initiallySuspended!=='boolean'||typeof requireTerrainRevision!=='boolean'||typeof reuseOnResume!=='boolean'||generationQueue!==null&&(typeof generationQueue.submit!=='function'||typeof generationQueue.cancel!=='function'||typeof generationQueue.dispose!=='function')||(initiallySuspended||requireTerrainRevision)&&(typeof residency.forEachVisibleGround!=='function'||typeof residency.revisionAt!=='function')||typeof fern!=='boolean'||fern&&biome!=='manglares'||fern&&(!renderer?.backend?.isWebGPUBackend||typeof renderer.initTexture!=='function'||typeof renderer.backend.device?.queue?.onSubmittedWorkDone!=='function')||imageLoader!==null&&typeof imageLoader!=='function')throw TypeError('Invalid WebGPU grass owner');
- const controller=new AbortController(),chunks=new Map(),visible=new Map(),pending=new Map(),generating=new Map(),keys=new Set(),dirty=new Set(),removedDirty=new Set(),lease=ground.acquireGrassResources(),river=biome==='gran-rio',mangrove=biome==='manglares',spacing=uniform(1),far=uniform(48),wind=uniform(fern?.25:8),cameraEye=uniform(camera.position.clone()),fernAssets=[];let closed=false,source=null,material=null,generation=0,obstacles=new Map(),lastCamera=null,currentQuality=quality,obstacleStamp=null,fernReleased=false,suspended=initiallySuspended,occupancyGeneration=0;
+ const controller=new AbortController(),chunks=new Map(),visible=new Map(),pending=new Map(),generating=new Map(),keys=new Set(),dirty=new Set(),removedDirty=new Set(),lease=ground.acquireGrassResources(),river=biome==='gran-rio',mangrove=biome==='manglares',spacing=uniform(1),far=uniform(48),wind=uniform(fern?.25:8),cameraEye=uniform(camera.position.clone()),fernAssets=[],drawingBufferSize=new THREE.Vector2();let closed=false,source=null,material=null,fernLodMaterials=null,lastFernView=null,generation=0,obstacles=new Map(),lastCamera=null,currentQuality=quality,obstacleStamp=null,fernReleased=false,suspended=initiallySuspended,occupancyGeneration=0;
  // Compare occupied footprints, not growth, watering, health or work progress.
  function occupancySnapshot(){const objects=spatialStateObstacles(state),plants=state.plants??[],stamp=JSON.stringify([objects.map(o=>[o.kind,o.x,o.z,o.radius,o.footprint]),plants.filter(p=>p.alive!==false).map(p=>[p.x,p.z])]);return {objects,plants,stamp};}
  function report(error){if(!closed)onError(error);}
  function dirtyNeighbors(key){const [cx,cz]=key.split(',').map(Number);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)dirty.add(`${cx+dx},${cz+dz}`);}
- function release(record){if(!record||record.released)return;record.released=true;record.controller.abort();record.group.removeFromParent();const free=()=>record.geometry.dispose();if(typeof admission.deferRelease==='function')admission.deferRelease(record.group,free);else free();}
+ function release(record){if(!record||record.released)return;record.released=true;record.controller.abort();record.group.removeFromParent();const free=()=>{for(const mesh of record.group.children)mesh.geometry.dispose();};if(typeof admission.deferRelease==='function')admission.deferRelease(record.group,free);else free();}
  function retire(key){if(generating.delete(key))generationQueue?.cancel(key);const p=pending.get(key);pending.delete(key);release(p);const old=visible.get(key);visible.delete(key);release(old);}
  function qualityValues(){const low=['baja','muy_baja'].includes(currentQuality),step=mangrove?(fern?(low?.75:.65):(low?.6:.5)):(low?.5:.4);spacing.value=mangrove?1:step/.4;far.value=low?40:48;return step;}
  function sourcePayload(key){const [cx,cz]=key.split(',').map(Number),mesh=residency.getVisible(cx,cz);if(!mesh)return null;const positions=mesh.geometry?.getAttribute('position')?.array,groundMask=mesh.userData?.checkpointGroundMask;if(!(positions instanceof Float32Array)||!(groundMask instanceof Uint8Array))return null;const fluid=mesh.parent?.children?.find(item=>item.userData?.nativeFluid==='chunk'),water=fluid?.geometry?.getAttribute('position')?.array??new Float32Array();return {authority:'spatial-wasm',cx,cz,terrain:{positions},groundMask,water,sourceMesh:mesh};}
@@ -45,7 +46,37 @@ export function createWebGpuGrassOwner({scene,camera,residency,biome,state,groun
   return deps;
  }
  function dependenciesMatch(deps){return deps.every(dep=>{const mesh=residency.getVisible(dep.x,dep.z);if(mesh!==dep.mesh)return false;if(!mesh||!requireTerrainRevision)return true;const revision=residency.revisionAt(dep.x,dep.z);return revision?.epoch===dep.epoch&&revision?.revision===dep.revision;});}
- function publishGeometry(key,g,dependencies,occupancy){const mesh=new THREE.Mesh(g,material),group=new THREE.Group(),candidate={geometry:g,group,controller:new AbortController(),released:false,revision:++generation,dependencies,occupancyStamp:obstacleStamp,quality:currentQuality,resumeEligible:false};mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.castShadow=fern;group.visible=false;group.add(mesh);pending.set(key,candidate);Promise.resolve().then(()=>admission.prepareAndPublish(group,{signal:candidate.controller.signal,include:[mesh],...(generationQueue?{priority:'visible'}:{})},()=>{if(closed||suspended||occupancy!==occupancyGeneration||!dependenciesMatch(dependencies)||pending.get(key)!==candidate||candidate.controller.signal.aborted){if(pending.get(key)===candidate)pending.delete(key);release(candidate);return;}const old=visible.get(key);scene.add(group);group.visible=true;visible.set(key,candidate);pending.delete(key);release(old);})).catch(error=>{const cancelled=candidate.controller.signal.aborted;if(pending.get(key)===candidate)pending.delete(key);release(candidate);if(!cancelled)report(error);});}
+ function fernViewportHeight(){
+  return renderer.getDrawingBufferSize?.(drawingBufferSize)?.y??renderer.domElement?.height??1;
+ }
+ function updateFernLod(){
+  if(!fern||closed||suspended)return;
+  const matrix=camera.matrixWorldInverse.elements,height=fernViewportHeight(),low=['baja','muy_baja'].includes(currentQuality);
+  const view=[matrix[2],matrix[6],matrix[10],matrix[14],camera.projectionMatrix.elements[5],height,low,...scene.position];
+  if(lastFernView?.every((value,i)=>value===view[i]))return;
+  lastFernView=view;
+  for(const record of visible.values())if(record.group.visible)record.fernLod.update(camera,scene.position,height,low);
+ }
+ function publishGeometry(key,g,dependencies,occupancy){
+  const mesh=new THREE.Mesh(g,material),group=new THREE.Group(),fernLod=fern?createWebGpuFernLod(mesh,fernLodMaterials):null;
+  const candidate={group,fernLod,controller:new AbortController(),released:false,revision:++generation,dependencies,
+   occupancyStamp:obstacleStamp,quality:currentQuality,resumeEligible:false};
+  mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.castShadow=fern;group.visible=false;group.add(mesh);
+  if(fernLod)group.add(...fernLod.meshes);
+  pending.set(key,candidate);
+  Promise.resolve().then(()=>admission.prepareAndPublish(group,{signal:candidate.controller.signal,include:group.children,
+   ...(generationQueue?{priority:'visible'}:{})},()=>{
+   if(closed||suspended||occupancy!==occupancyGeneration||!dependenciesMatch(dependencies)||pending.get(key)!==candidate||candidate.controller.signal.aborted){
+    if(pending.get(key)===candidate)pending.delete(key);release(candidate);return;
+   }
+   const old=visible.get(key);
+   if(fernLod)fernLod.update(camera,scene.position,fernViewportHeight(),['baja','muy_baja'].includes(currentQuality));
+   scene.add(group);group.visible=true;visible.set(key,candidate);pending.delete(key);release(old);
+  })).catch(error=>{
+   const cancelled=candidate.controller.signal.aborted;
+   if(pending.get(key)===candidate)pending.delete(key);release(candidate);if(!cancelled)report(error);
+  });
+ }
  function build(key){if(closed||suspended||!source||!material)return;const dependencies=terrainDependencies(key);if(!dependencies)return;const occupancy=occupancyGeneration;const chunk=chunks.get(key);if(chunk&&(!dependencies[4].mesh||dependencies[4].mesh!==chunk.sourceMesh))return;if(!chunk||!wanted(chunk)){retire(key);return;}const prev=pending.get(key);if(prev){pending.delete(key);release(prev);}if(generating.delete(key))generationQueue.cancel(key);const step=qualityValues(),edgePadding=fern?1:river?.85:.6;
   if(generationQueue){
    // Only clone the chunk and its immediate water neighbours; Three.js meshes
@@ -64,12 +95,12 @@ export function createWebGpuGrassOwner({scene,camera,residency,biome,state,groun
  function refreshAll(){if(closed||suspended)return;for(const key of keys)refreshChunk(key);for(const key of keys)build(key);}
  function refreshNeighbors(key){if(suspended)return;const [cx,cz]=key.split(',').map(Number);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){const id=`${cx+dx},${cz+dz}`;if(keys.has(id)){const prior=visible.get(id);if(prior)prior.group.visible=false;build(id);}}}
  function releaseFern(){if(fernReleased)return;fernReleased=true;for(const asset of fernAssets){asset.texture.dispose();asset.image.close?.();}fernAssets.length=0;}
- async function fernTexture(kind){
-  const url=assetUrl('/assets/visual-lab/holly-fern-frond-20261023/'+kind+'.png');let image;
+ async function fernTexture(directory,kind,srgb){
+  const url=assetUrl('/assets/visual-lab/'+directory+'/'+kind+'.png');let image;
   if(imageLoader)image=await imageLoader(url,{signal:controller.signal});else{const response=await fetchImpl(url,{signal:controller.signal});if(!response.ok)throw Error('Fern texture unavailable');image=await createImageBitmap(await response.blob(),{imageOrientation:'none',premultiplyAlpha:'none',colorSpaceConversion:'none'});}
   if(closed||controller.signal.aborted){image.close?.();throw new DOMException('Fern texture cancelled','AbortError');}
-  const texture=new THREE.Texture(image);texture.flipY=true;texture.colorSpace=kind==='color'?THREE.SRGBColorSpace:THREE.NoColorSpace;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.generateMipmaps=true;texture.needsUpdate=true;
-  await prepareWebGpuTexture({renderer,texture,signal:controller.signal,release(){texture.dispose();image.close?.();}});
+  const texture=new THREE.Texture(image);texture.flipY=true;texture.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.generateMipmaps=true;texture.needsUpdate=true;
+  await prepareWebGpuTexture({renderer,texture,signal:controller.signal,privateUpload:true,release(){texture.dispose();image.close?.();}});
   if(closed||controller.signal.aborted){releaseAfterWebGpuWork({renderer,admission,uploadsPending:true,release(){texture.dispose();image.close?.();}});throw new DOMException('Fern texture cancelled','AbortError');}
   fernAssets.push({texture,image});return texture;
  }
@@ -77,7 +108,13 @@ export function createWebGpuGrassOwner({scene,camera,residency,biome,state,groun
   let modules,leafAtlas=null,leafNormal=null;
   if(fern){
    const data=fernClumpGeometryData();for(const name of ['position','flatPosition','bladeRoot'])for(let i=0;i<data[name].length;i+=3){data[name][i]*=1.35;data[name][i+1]*=1.6;data[name][i+2]*=1.35;}modules={refined:data};
-   leafAtlas=await fernTexture('color');leafNormal=await fernTexture('normal');
+   leafAtlas=await fernTexture('holly-fern-frond-20261023','color',true);
+   leafNormal=await fernTexture('holly-fern-frond-20261023','normal',false);
+   const day=await fernTexture('holly-fern-lod-20261023','fern-day',true);
+   const nightMap=await fernTexture('holly-fern-lod-20261023','fern-night',true);
+   const shadowMap=await fernTexture('holly-fern-lod-20261023','shadow-solar',false);
+   if(closed)return;
+   fernLodMaterials=createWebGpuFernLodMaterials({day,nightMap,shadowMap,night:lease.night,far,cameraEye});
   }else{
    const response=await fetchImpl(assetUrl(mangrove?'/assets/visual-lab/mangrove-leaf-fill-20261021/modules.json':'/assets/visual-lab/continuous-grass/modules.json'),{signal:controller.signal});if(!response.ok)throw Error('Grass geometry unavailable');const raw=await response.json();if(closed)return;modules=mangrove?prepareMangroveLeaves(raw):raw;
   }
@@ -85,7 +122,7 @@ export function createWebGpuGrassOwner({scene,camera,residency,biome,state,groun
   for(const data of Object.values(modules)){if(!Array.isArray(data.position)||!Array.isArray(data.normal)||!Array.isArray(data.uv)||!Array.isArray(data.flatPosition)||!Array.isArray(data.bladeRoot)||!Array.isArray(data.index))throw Error('Invalid authored grass geometry');if(!mangrove){data.flatNormal=[];for(let i=0;i<data.uv.length/2;i++){const leaf=Math.round(data.uv[i*2+1]*12);data.flatNormal.push(...(leaf<8?modules.light.normal.slice(leaf*9,leaf*9+3):data.normal.slice(i*3,i*3+3)));}}}
   const nightLight=fern||!mangrove?uniform(globalNightLight(true,biome)):lease.nightLight;
   const bindings={...lease,clock,spacing,far,wind,nightLight};
-  source=modules;material=mangrove?createWebGpuMangroveMaterial({...bindings,fern,leafAtlas,leafNormal,...(fern?{cameraEye}:{})}):createWebGpuGrassMaterial({...bindings,river});qualityValues();refreshAll();
+  source=modules;material=mangrove?createWebGpuMangroveMaterial({...bindings,fern,leafAtlas,leafNormal,...(fern?{cameraEye,screenLod:true}:{})}):createWebGpuGrassMaterial({...bindings,river});qualityValues();refreshAll();
  })().catch(error=>{if(fern&&!closed)releaseAfterWebGpuWork({renderer,admission,uploadsPending:true,release:releaseFern,onError:report});report(error);});
  return {ready,occupancyChanged:()=>occupancySnapshot().stamp!==obstacleStamp,suspend(){if(closed||suspended)return false;suspended=true;occupancyGeneration++;for(const key of generating.keys())generationQueue.cancel(key);generating.clear();for(const record of pending.values())release(record);pending.clear();for(const record of visible.values()){record.resumeEligible=record.group.visible;record.group.visible=false;}return true;},resume(){if(closed||!suspended)return false;
   const restored=[];residency.forEachVisibleGround((_mesh,key)=>restored.push(key));const retained=new Set(restored);
@@ -97,5 +134,31 @@ export function createWebGpuGrassOwner({scene,camera,residency,biome,state,groun
   keys.clear();for(const key of restored)keys.add(key);suspended=false;
   const snapshot=occupancySnapshot();if(snapshot.stamp!==obstacleStamp){obstacleStamp=snapshot.stamp;occupancyGeneration++;obstacles=indexGrassObstacles(snapshot.objects,snapshot.plants,fern?1:river?.85:.6);dirty.clear();removedDirty.clear();if(source)refreshAll();return true;}
   if(source){const affected=new Set(),markAffected=key=>{const [cx,cz]=key.split(',').map(Number);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)affected.add(`${cx+dx},${cz+dz}`);};for(const key of removedDirty)markAffected(key);for(const key of dirty){if(!keys.has(key))continue;const before=chunks.get(key);refreshChunk(key);const after=chunks.get(key);if(!requireTerrainRevision||!before||!after||before.sourceMesh!==after.sourceMesh||before.sourceRevision?.epoch!==after.sourceRevision?.epoch||before.sourceRevision?.revision!==after.sourceRevision?.revision||before.waterSignature!==after.waterSignature)markAffected(key);}for(const key of keys){const record=visible.get(key),chunk=chunks.get(key);if(record&&record.resumeEligible&&!affected.has(key)&&record.occupancyStamp===obstacleStamp&&record.quality===currentQuality&&chunk&&wanted(chunk)&&dependenciesMatch(record.dependencies))record.group.visible=true;else build(key);}}
-  dirty.clear();removedDirty.clear();return true;},syncChunk(key){if(closed)return;keys.add(key);if(suspended){dirtyNeighbors(key);return;}if(source){refreshChunk(key);refreshNeighbors(key);}},removeChunk(key){if(closed)return;keys.delete(key);chunks.delete(key);retire(key);if(suspended){removedDirty.add(key);dirtyNeighbors(key);}else if(source)refreshNeighbors(key);},syncState(){if(closed||suspended)return;const {objects,plants,stamp}=occupancySnapshot();if(stamp===obstacleStamp)return;obstacleStamp=stamp;occupancyGeneration++;obstacles=indexGrassObstacles(objects,plants,fern?1:river?.85:.6);for(const record of visible.values())record.group.visible=false;if(source)refreshAll();},updateCamera(){if(closed)return;cameraEye.value.copy(camera.position);if(suspended)return;const next=`${Math.floor((camera.position.x+24)/48)},${Math.floor((camera.position.z+24)/48)}`;if(next===lastCamera)return;lastCamera=next;if(source)for(const key of keys){const c=chunks.get(key);if(c&&!wanted(c))retire(key);else if(c&&!visible.has(key)&&!pending.has(key)&&!generating.has(key))build(key);}},setQuality(value){if(closed||currentQuality===value)return;currentQuality=value;qualityValues();if(source)refreshAll();},status:()=>({closed,suspended,generation,chunks:chunks.size,visible:[...visible.values()].filter(record=>record.group.visible).length,retained:visible.size,pending:pending.size,generating:generating.size,generationBackend:generationQueue?'worker':'local',generationQueue:generationQueue?.status?.()??null}),dispose(){if(closed)return;closed=true;controller.abort();for(const key of generating.keys())generationQueue.cancel(key);generating.clear();generationQueue?.dispose();for(const key of new Set([...visible.keys(),...pending.keys()]))retire(key);chunks.clear();keys.clear();dirty.clear();removedDirty.clear();const free=()=>{material?.dispose();releaseFern();lease.release();};if(fern)releaseAfterWebGpuWork({renderer,admission,uploadsPending:true,release:free,onError:report});else if(typeof admission.deferCompilations==='function')admission.deferCompilations(free);else free();}};
+  lastFernView=null;
+  dirty.clear();removedDirty.clear();return true;},syncChunk(key){if(closed)return;keys.add(key);if(suspended){dirtyNeighbors(key);return;}if(source){refreshChunk(key);refreshNeighbors(key);}},removeChunk(key){if(closed)return;keys.delete(key);chunks.delete(key);retire(key);if(suspended){removedDirty.add(key);dirtyNeighbors(key);}else if(source)refreshNeighbors(key);},syncState(){if(closed||suspended)return;const {objects,plants,stamp}=occupancySnapshot();if(stamp===obstacleStamp)return;obstacleStamp=stamp;occupancyGeneration++;obstacles=indexGrassObstacles(objects,plants,fern?1:river?.85:.6);for(const record of visible.values())record.group.visible=false;if(source)refreshAll();},
+  updateCamera(){
+   if(closed)return;cameraEye.value.copy(camera.position);if(suspended)return;
+   const next=`${Math.floor((camera.position.x+24)/48)},${Math.floor((camera.position.z+24)/48)}`;
+   if(next!==lastCamera){
+    lastCamera=next;
+    if(source)for(const key of keys){
+     const chunk=chunks.get(key);
+     if(chunk&&!wanted(chunk))retire(key);
+     else if(chunk&&!visible.has(key)&&!pending.has(key)&&!generating.has(key))build(key);
+    }
+   }
+  },
+  updateFernLod,
+  setQuality(value){if(closed||currentQuality===value)return;currentQuality=value;qualityValues();if(source)refreshAll();},
+  status:()=>({closed,suspended,generation,chunks:chunks.size,visible:[...visible.values()].filter(record=>record.group.visible).length,retained:visible.size,pending:pending.size,generating:generating.size,generationBackend:generationQueue?'worker':'local',generationQueue:generationQueue?.status?.()??null}),
+  dispose(){
+   if(closed)return;closed=true;controller.abort();for(const key of generating.keys())generationQueue.cancel(key);generating.clear();generationQueue?.dispose();
+   for(const key of new Set([...visible.keys(),...pending.keys()]))retire(key);
+   chunks.clear();keys.clear();dirty.clear();removedDirty.clear();
+   const free=()=>{
+    material?.dispose();fernLodMaterials?.crown.dispose();fernLodMaterials?.shadow.dispose();releaseFern();lease.release();
+   };
+   if(fern)releaseAfterWebGpuWork({renderer,admission,uploadsPending:true,release:free,onError:report});
+   else if(typeof admission.deferCompilations==='function')admission.deferCompilations(free);else free();
+  }};
 }

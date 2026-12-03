@@ -46,24 +46,84 @@ test('mangrove owner admits real islands geometry and excludes confirmed water',
  try{owner.syncState();owner.syncChunk('0,0');await owner.ready;await new Promise(resolve=>setImmediate(resolve));assert.ok(requested[0].includes('mangrove-leaf-fill-20261021'));assert.equal(jobs.length,1);const mesh=jobs[0].group.children[0],anchors=mesh.geometry.getAttribute('coverageAnchor');assert.ok(anchors.count>0);for(let i=0;i<anchors.count;i++)assert.equal(nearGrassWater(chunks,chunk,anchors.getX(i),anchors.getZ(i),.6),false,`instance ${i} overlaps confirmed water`);jobs[0].finish();await new Promise(resolve=>setImmediate(resolve));assert.equal(owner.status().visible,1);assert.equal(mesh.material.isNodeMaterial,true);assert.deepEqual(core.snapshot(),before);assert.deepEqual(errors,[]);}finally{owner.dispose();terrainGeometry.dispose();terrainMaterial.dispose();waterGeometry?.dispose();waterMaterial?.dispose();atlas.dispose();}
 });
 
-test('optional fern owner prepares authored textures and publishes a shadow-casting clump',async()=>{
+test('Holly admits both representations and keeps each clump in the same footprint and one shadow path',async()=>{
  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(),atlas=new THREE.Texture(),mask=new Uint8Array(35*35*4);for(let i=0;i<mask.length;i+=4)mask.set([255,128,255,0],i);const positions=new Float32Array(49*49*3);for(let z=0;z<49;z++)for(let x=0;x<49;x++){const i=(z*49+x)*3;positions[i]=x-24;positions[i+2]=z-24;}const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));const terrainMaterial=new THREE.MeshBasicMaterial(),terrain=new THREE.Mesh(geometry,terrainMaterial);terrain.userData.checkpointGroundMask=mask;scene.add(terrain);
- const images=[],uploads=[],jobs=[],errors=[],renderer={backend:{isWebGPUBackend:true,device:{queue:{onSubmittedWorkDone:()=>Promise.resolve()}}},initTexture(texture){uploads.push(texture);}},ground={acquireGrassResources:()=>({atlas,seed:uniform(new THREE.Vector2()),scale:uniform(.1),night:uniform(0),nightLight:uniform(1),exposure:uniform(1),sunDirection:uniform(new THREE.Vector3(0,1,0)),shadowVisibility:float(1),release(){}})},owner=createWebGpuGrassOwner({scene,camera,residency:{getVisible:()=>terrain},biome:'manglares',state:{seed:123,structures:[],villages:[],plants:[]},ground,clock:uniform(0),admission:{prepareAndPublish(group,{signal},publish){return new Promise(resolve=>jobs.push({group,signal,finish(){if(!signal.aborted)publish();resolve();}}));}},quality:'baja',fern:true,renderer,imageLoader:async url=>{const image={url,closed:0,close(){this.closed++;}};images.push(image);return image;},onError:error=>errors.push(error.message)});
+ const flush=()=>new Promise(resolve=>setImmediate(resolve)),night=uniform(0);
+ const images=[],uploads=[],jobs=[],errors=[],renderer={domElement:{height:800},backend:{isWebGPUBackend:true,device:{queue:{onSubmittedWorkDone:()=>Promise.resolve()}}},initTexture(texture){uploads.push(texture);}},ground={acquireGrassResources:()=>({atlas,seed:uniform(new THREE.Vector2()),scale:uniform(.1),night,nightLight:uniform(1),exposure:uniform(1),sunDirection:uniform(new THREE.Vector3(0,1,0)),shadowVisibility:float(1),release(){}})},owner=createWebGpuGrassOwner({scene,camera,residency:{getVisible:()=>terrain},biome:'manglares',state:{seed:123,structures:[],villages:[],plants:[]},ground,clock:uniform(0),admission:{prepareAndPublish(group,{signal,include},publish){return new Promise(resolve=>jobs.push({group,include,signal,finish(){if(!signal.aborted)publish();resolve();}}));}},fern:true,renderer,imageLoader:async url=>{const image={url,closed:0,close(){this.closed++;}};images.push(image);return image;},onError:error=>errors.push(error.message)});
  try{
-  owner.syncState();owner.syncChunk('0,0');await owner.ready;await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(images.map(i=>i.url.split('/').at(-1)),['color.png','normal.png']);
-  assert.equal(uploads.length,2);assert.equal(uploads[0].colorSpace,THREE.SRGBColorSpace);assert.equal(uploads[1].colorSpace,THREE.NoColorSpace);
-  assert.equal(jobs.length,1);const mesh=jobs[0].group.children[0];assert.equal(mesh.castShadow,true);
+  owner.syncState();owner.syncChunk('0,0');await owner.ready;await flush();
+  assert.deepEqual(images.map(i=>i.url.split('/').at(-1)),['color.png','normal.png','fern-day.png','fern-night.png','shadow-solar.png']);
+  assert.deepEqual(uploads.map(t=>t.colorSpace),[THREE.SRGBColorSpace,THREE.NoColorSpace,THREE.SRGBColorSpace,THREE.SRGBColorSpace,THREE.NoColorSpace]);
+  assert.equal(jobs.length,1);
+  const [mesh,crown,shadow]=jobs[0].group.children;
+  assert.deepEqual(jobs[0].include,[mesh,crown,shadow]);
+  assert.equal(mesh.castShadow,true);
+  assert.equal(crown.castShadow,false);
+  assert.equal(shadow.castShadow,false);
+  assert.equal(shadow.material.depthWrite,false);
+  assert.equal(crown.geometry.index.count,24);
+  assert.equal(shadow.geometry.index.count,6);
   assert.ok(mesh.geometry.getAttribute('cardUv'));assert.ok(mesh.geometry.getAttribute('frondAngle'));assert.ok(mesh.geometry.getAttribute('frondSlope'));assert.ok(mesh.material.castShadowNode);
   const search=new URLSearchParams(approvedVisualSearch('manglares'));
   const approvedNight=globalNightLight(search.get('visualLab')==='global-lighting','manglares');
   const uniforms=new Set();
   mesh.material.colorNode.traverse(node=>{if(node.isUniformNode)uniforms.add(node.value);});
   assert.ok(uniforms.has(approvedNight),'Holly uses the approved nighttime gain in the color graph');
-  jobs[0].finish();await new Promise(resolve=>setImmediate(resolve));assert.equal(owner.status().visible,1);
-  camera.position.set(3,4,5);owner.updateCamera();assert.deepEqual(errors,[]);
- }finally{owner.dispose();await new Promise(resolve=>setImmediate(resolve));geometry.dispose();terrainMaterial.dispose();atlas.dispose();}
- assert.deepEqual(images.map(i=>i.closed),[1,1]);
+  const anchors=mesh.geometry.getAttribute('coverageAnchor'),choices=mesh.geometry.getAttribute('fernDetailed');
+  const original=anchors.array.slice();
+  for(const instance of [mesh,crown,shadow]){
+   assert.equal(instance.geometry.instanceCount,anchors.count);
+   assert.equal(instance.geometry.getAttribute('coverageAnchor'),anchors);
+   assert.equal(instance.geometry.getAttribute('fernDetailed'),choices);
+  }
+  const graphTextures=material=>{
+   const textures=new Set();
+   material.colorNode.traverse(node=>{if(node.isTextureNode)textures.add(node.value);});
+   return [...textures];
+  };
+  assert.deepEqual(graphTextures(crown.material),uploads.slice(2,4));
+  assert.deepEqual(graphTextures(shadow.material),uploads.slice(4));
+  for(const variant of [crown,shadow]){
+   let observesNight=false;
+   variant.material.colorNode.traverse(node=>{if(node===night)observesNight=true;});
+   assert.equal(observesNight,true);
+  }
+  const move=pixels=>{
+   camera.position.set(anchors.getX(0),anchors.getY(0)+2,anchors.getZ(0)+renderer.domElement.height*camera.projectionMatrix.elements[5]/pixels);
+   camera.updateMatrixWorld(true);
+   owner.updateCamera();
+   owner.updateFernLod();
+  };
+  move(64.1);
+  jobs[0].finish();await flush();assert.equal(owner.status().visible,1);
+  assert.equal(choices.getX(0),1,'bootstrap uses the 64 px boundary');
+  for(const [pixels,expected] of [[61,1],[59,0],[64,0],[68.1,1],[62,1]]){
+   move(pixels);
+   assert.equal(choices.getX(0),expected,`clump selection at ${pixels} pixels`);
+  }
+  const unchangedVersion=choices.version;
+  move(62);
+  assert.equal(choices.version,unchangedVersion);
+  renderer.domElement.height=700;
+  owner.updateFernLod();
+  assert.equal(choices.getX(0),0,'resize changes projected size without a camera message');
+  renderer.domElement.height=800;
+  owner.updateFernLod();
+  assert.equal(choices.getX(0),0,'returning to the previous height remains inside hysteresis');
+  assert.deepEqual(anchors.array,original);
+  assert.equal(jobs.length,1,'camera movement should use the existing admission');
+  owner.setQuality('baja');await flush();assert.equal(jobs.length,2);
+  jobs[1].finish();await flush();
+  const [lowNear,lowCrown,lowShadow]=jobs[1].group.children;
+  move(100);
+  assert.equal(lowNear.visible,false);
+  assert.equal(lowCrown.visible,true);assert.equal(lowShadow.visible,true);
+  assert.ok(lowNear.geometry.getAttribute('fernDetailed').array.every(detail=>detail===0));
+  assert.equal(lowNear.geometry.instanceCount,lowCrown.geometry.instanceCount);
+  assert.ok(lowNear.geometry.instanceCount<anchors.count);
+  assert.deepEqual(errors,[]);
+ }finally{owner.dispose();await flush();geometry.dispose();terrainMaterial.dispose();atlas.dispose();}
+ assert.deepEqual(images.map(i=>i.closed),[1,1,1,1,1]);
 });
 
 test('optional fern texture failure releases a previously uploaded bitmap',async()=>{
