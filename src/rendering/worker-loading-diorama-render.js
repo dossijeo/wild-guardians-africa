@@ -9,6 +9,7 @@ import {createWebGpuLoadingBackdrop} from './webgpu-loading-backdrop.js';
 import {createWebGpuLoadingMist} from './webgpu-loading-mist.js';
 import {createWebGpuLoadingSparkles} from './webgpu-loading-sparkles.js';
 import {createWebGpuLoadingSoil} from './webgpu-loading-soil.js';
+import {encodeLoadingMaterial} from './webgpu-loading-output.js';
 import {createWebGpuLoadingFocus} from './webgpu-loading-focus.js';
 import {createWebGpuLoadingContact} from './webgpu-loading-contact.js';
 import {createWebGpuLoadingDiffuse} from './webgpu-loading-diffuse.js';
@@ -39,6 +40,7 @@ async function prepareGround(){
  soil.needsUpdate=true;
  const material=createWebGpuLoadingSoil(soil);
  contact.configure(diffuse.configure(focus.configure(material),{ground:true}));
+ encodeLoadingMaterial(material);
  ground=new THREE.Mesh(new THREE.PlaneGeometry(15,15,32,32),material);
  ground.rotation.x=-Math.PI/2;
  ground.position.y=.09;
@@ -49,14 +51,18 @@ async function prepareGround(){
  await admission.prepareAndPublish(ground,{shadowPass:false},()=>{if(!closed)ground.visible=true;});
 }
 async function initialize(canvas){
- renderer=new WebGPURenderer({canvas,antialias:false});await renderer.init();if(closed){renderer.dispose();return;}if(!renderer.backend?.isWebGPUBackend)throw Error('WebGPU loading renderer unavailable');stopLossObserver=observeLoadingDeviceLoss(renderer.backend.device,{isClosed:()=>closed,onError:error});
+ renderer=new WebGPURenderer({canvas,antialias:false});
+ // Match the display-space blend of the raw WebGL sky and mist with the lit layers.
+ renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
+ await renderer.init();if(closed){renderer.dispose();return;}if(!renderer.backend?.isWebGPUBackend)throw Error('WebGPU loading renderer unavailable');stopLossObserver=observeLoadingDeviceLoss(renderer.backend.device,{isClosed:()=>closed,onError:error});
  scene=new THREE.Scene();scene.background=new THREE.Color('#b8c4bf');camera=new THREE.PerspectiveCamera(40,1,.1,80);lighting=createWebGpuLoadingLighting({scene,renderer,camera,onError:error});lighting.update(state);
  environmentClock=uniform(0);environment=createWebGpuWaterEnvironment({renderer,clockNode:environmentClock,onError:error});focus=createWebGpuLoadingFocus({camera});contact=createWebGpuLoadingContact();diffuse=createWebGpuLoadingDiffuse({camera,visibility:lighting.visibility});toon=createWebGpuLoadingToon({light:lighting.sun,visibility:lighting.visibility,environment});
  admission=createWebGpuPipelineAdmission({renderer,scene,camera,onFatal:error,includeShadowPass:true});environment.setAdmission(admission);sky=createWebGpuNativeSky({scene,pipelineAdmission:admission,onError:error,onEnvironment:images=>environment.install(images)});
  mist=createWebGpuLoadingMist({scene,camera,admission,onError:error});
  sparkles=createWebGpuLoadingSparkles({scene,admission,onError:error});
  backdrop=createWebGpuLoadingBackdrop({scene,camera,renderer,admission,onError:error});
- roster=createWebGpuCropRoster({scene,state,residency:{get:()=>ground},renderer,pipelineAdmission:admission,decorateMaterial:material=>{diffuse.configure(focus.configure(material,{base:material.transparent?null:toon.node}));if(material.alphaTest>0&&material.map&&!material.alphaMap&&!material.maskNode&&!material.alphaTestNode&&!material.castShadowNode)material.castShadowNode=biomeShadowCutout(material.map).node;},onError:error});
+ // Maize is rooted at garden height zero. The visible soil covers its base at y=.09.
+ roster=createWebGpuCropRoster({scene,state,sampleGroundHeight:()=>0,renderer,pipelineAdmission:admission,decorateMaterial:material=>{diffuse.configure(focus.configure(material,{base:material.transparent?null:toon.node}));encodeLoadingMaterial(material);if(material.alphaTest>0&&material.map&&!material.alphaMap&&!material.maskNode&&!material.alphaTestNode&&!material.castShadowNode)material.castShadowNode=biomeShadowCutout(material.map).node;},onError:error});
  void roster.prepare().catch(error);
  void prepareGround().catch(error);
  postMessage({kind:'ready'});

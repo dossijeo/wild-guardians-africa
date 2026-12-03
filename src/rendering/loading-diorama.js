@@ -22,6 +22,7 @@ import {mountainBackdropProfile} from './mountain-backdrop-profile.js';
 import {withScreenTarget} from './screen-target.js';
 import {AfricanToon} from './african-toon.js';
 import {skyNight} from './sky.js';
+import {loadingMountainLayout} from './loading-mountain-layout.js';
 import {renderScreenPreload,renderScreenPreloadBatched,waitForGpuPreload} from './screen-preload.js';
 
 // Borrows the world renderer, sky and asset collection. Only local geometries,
@@ -74,7 +75,7 @@ export class LoadingDiorama {
     // loading-only Source local, including cleanup of arrivals after abort.
     const atlasPending=this.loadBackdropTexture(atlasUrl);
     const mountainTexture=await phase('diorama-prepare-mountain-atlas',()=>world.loadReady(atlasPending));
-    const diffuse=loadingDiffuseEnabled(),layout=diffuse?mountains.arcLayout.slice(1,2).map(arc=>({...arc,angle:Math.atan2(-4.8,-6.4),height:7,aspect:2.47,uv:[.06,.515625,.35,.984375],baseY:-2.6})):mountains.arcLayout.slice(0,3).map((arc,index)=>({...arc,angle:Math.atan2(-4.8,-6.4)+(index-1)*.45,height:index===1?6.5:4.6,baseY:-1.4}));
+    const diffuse=loadingDiffuseEnabled(),layout=loadingMountainLayout(mountains,{diffuse});
     const backdropOwner={scene:this.scene,camera:this.camera,nav:{config:{biome:'savanna'},field:{surface:()=>0}},toon:this.toon};
     this.backdrop=createBiomeBackdrop(backdropOwner,mountainTexture,{radius:35,arcLayout:layout,stableAltitude:false,parallax:0,fogMix:diffuse?.45:.2,fogBaseMix:diffuse?.85:.8,fogDayColor:'#decba6',fogNightColor:'#26364a'});
     // Feather only this presentation's atlas foot into the analytic haze.

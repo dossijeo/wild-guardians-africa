@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
-import {attribute,clamp,float,mix,smoothstep,step,texture,uniform,vec3} from 'three/tsl';
+import {attribute,clamp,float,mix,smoothstep,step,texture,uniform,uv,vec3} from 'three/tsl';
+import {encodeLoadingMaterial} from './webgpu-loading-output.js';
 import {assetUrl} from './asset-url.js';
 import {createMountainArcGeometry} from './mountain-arcs.js';
 import {mountainBackdropProfile} from './mountain-backdrop-profile.js';
+import {loadingMountainLayout} from './loading-mountain-layout.js';
 import {skyNight} from './sky.js';
 import {prepareWebGpuTexture} from './webgpu-texture-upload.js';
 import {loadingBackdropRecipe} from './webgpu-material-graph-catalog.js';
@@ -18,9 +20,14 @@ export function createWebGpuLoadingBackdrop({scene,camera,renderer,admission,fet
   const profile=mountainBackdropProfile('savanna',712),response=await fetchImpl(assetUrl(profile.atlas),{signal:abort.signal});if(!response.ok)throw Error('Loading mountain atlas unavailable');const image=await decode(await response.blob());if(closed||abort.signal.aborted){image.close();throw new DOMException('Loading backdrop cancelled','AbortError');}
   const map=new THREE.Texture(image);map.colorSpace=THREE.SRGBColorSpace;map.flipY=false;map.generateMipmaps=true;map.needsUpdate=true;
   await prepareWebGpuTexture({renderer,texture:map,signal:abort.signal,release(){map.dispose();image.close();}});atlas=map;bitmap=image;if(closed||abort.signal.aborted)throw new DOMException('Loading backdrop cancelled','AbortError');
-  const angle=Math.atan2(-4.8,-6.4),layout=profile.arcLayout.slice(0,3).map((arc,index)=>({...arc,angle:angle+(index-1)*.45,height:index===1?6.5:4.6,baseY:-1.4}));geometry=createMountainArcGeometry(35,layout);
-  const sample=texture(atlas),height=attribute('backdropHeight','float'),fade=smoothstep(.02,.4,height),tint=mix(vec3(1),vec3(.187675676,.302022472,.661818182),clamp(night,0,1)),haze=mix(float(.2),float(.8),float(1).sub(height).mul(float(1).sub(height)));
-  material=new MeshBasicNodeMaterial(loadingBackdropRecipe().structural.state);material.colorNode=mix(sample.rgb.mul(tint),fog,haze);material.opacityNode=sample.a.mul(step(float(.35),sample.a)).mul(fade);mesh=new THREE.Mesh(geometry,material);mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=-1000;scene.add(mesh);
+  const layout=loadingMountainLayout(profile);
+  geometry=createMountainArcGeometry(35,layout);
+  const [lo,,hi]=layout[0].uv,margin=(hi-lo)*.18;
+  const sides=smoothstep(lo,lo+margin,uv().x).mul(float(1).sub(smoothstep(hi-margin,hi,uv().x)));
+  const sample=texture(atlas).bias(2.5),height=attribute('backdropHeight','float');
+  const fade=smoothstep(.02,.6,height).mul(sides).mul(float(1).sub(night));
+  const tint=mix(vec3(1),vec3(.187675676,.302022472,.661818182),clamp(night,0,1)),haze=mix(float(.45),float(.85),float(1).sub(height).mul(float(1).sub(height)));
+  material=new MeshBasicNodeMaterial(loadingBackdropRecipe().structural.state);material.colorNode=mix(sample.rgb.mul(tint),fog,haze);material.opacityNode=sample.a.mul(step(float(.35),sample.a)).mul(fade);encodeLoadingMaterial(material);mesh=new THREE.Mesh(geometry,material);mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=-1000;scene.add(mesh);
   await admission.prepareAndPublish(mesh,{signal:abort.signal,shadowPass:false},()=>{if(closed||abort.signal.aborted)throw new DOMException('Loading backdrop cancelled','AbortError');mesh.visible=true;published=true;});return true;
  }catch(error){if(!closed&&!abort.signal.aborted)onError(error);if(!closed){mesh?.removeFromParent();if(mesh)admission.deferRelease(mesh,release);else release();}return false;}})();
  return {ready,update(state){if(closed)return;night.value=skyNight(state);fog.value.copy(day).lerp(dark,night.value);if(mesh){mesh.position.set(camera.position.x,0,camera.position.z);}},status(){return {closed,ready:published};},dispose(){if(closed)return;closed=true;abort.abort();mesh?.removeFromParent();if(mesh)admission.deferRelease(mesh,release);else release();}};

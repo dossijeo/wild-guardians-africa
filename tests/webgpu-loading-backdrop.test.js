@@ -17,7 +17,20 @@ test('loading backdrop publishes actual atlas geometry only after admission and 
 test('disposing while admission is pending cancels the publication without releasing early',async()=>{
  const f=fixture();for(let i=0;i<10&&!f.jobs.length;i++)await tick();f.backdrop.dispose();assert.equal(f.jobs[0].signal.aborted,true);assert.equal(f.image.closed,0);assert.throws(()=>f.jobs[0].finish(),{name:'AbortError'});f.released[0].release();assert.equal(f.image.closed,1);assert.deepEqual(f.errors,[]);
 });
+test('the loading camera frames the approved single mesa in the savanna atlas',async()=>{
+ const f=fixture();
+ try{
+  for(let i=0;i<10&&!f.jobs.length;i++)await tick();
+  const {geometry}=f.jobs[0].object,coords=geometry.getAttribute('uv');
+  const u=Array.from({length:coords.count},(_,i)=>coords.getX(i));
+  const v=Array.from({length:coords.count},(_,i)=>coords.getY(i));
+  assert.ok(Math.abs(Math.min(...u)-.06)<1e-6&&Math.abs(Math.max(...u)-.35)<1e-6);
+  assert.equal(Math.min(...v),.515625);assert.equal(Math.max(...v),.984375);
+  assert.ok(Math.abs(geometry.boundingBox.max.y-geometry.boundingBox.min.y-7)<1e-6);
+  f.jobs[0].finish();assert.equal(await f.backdrop.ready,true);
+ }finally{f.backdrop.dispose();f.released[0].release();}
+});
 test('the mountain atlas, fog and fade generate a WebGPU shader',async()=>{
  const f=fixture();for(let i=0;i<10&&!f.jobs.length;i++)await tick();const mesh=f.jobs[0].object,canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}},renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;
- try{const builder=renderer.backend.createNodeBuilder(mesh,renderer);builder.scene=f.scene;builder.camera=f.camera;builder.build();assert.match(builder.fragmentShader,/textureSample/);assert.match(builder.fragmentShader,/smoothstep/);}finally{f.backdrop.dispose();f.released[0].release();}
+ try{const builder=renderer.backend.createNodeBuilder(mesh,renderer);builder.scene=f.scene;builder.camera=f.camera;builder.build();assert.match(builder.fragmentShader,/textureSampleBias/);assert.match(builder.fragmentShader,/smoothstep/);}finally{f.backdrop.dispose();f.released[0].release();}
 });
