@@ -1928,12 +1928,12 @@ extern "C" int spatialWorkerFlightSegmentClear(double x,double z,double nx,doubl
   return executionSegmentClear(x,z,nx,nz,radius,worldBiome==1,false,true);
 }
 int spatialGateCandidateSegmentClear(double x,double z,double nx,double nz,double radius){
-  return executionSegmentClear(x,z,nx,nz,radius,true);
+  return executionSegmentClear(x,z,nx,nz,radius,true,false,worldBiome==0);
 }
 #include "spatial-gate-world.inc"
 #include "spatial-gate-route-ranges.inc"
 int spatialGateTerrainRange(double minX,double minZ,double maxX,double maxZ,double* out){
-  if(worldBiome!=1||!std::isfinite(minX)||!std::isfinite(minZ)||!std::isfinite(maxX)||!std::isfinite(maxZ)||
+  if((worldBiome!=0&&worldBiome!=1)||!std::isfinite(minX)||!std::isfinite(minZ)||!std::isfinite(maxX)||!std::isfinite(maxZ)||
      minX>maxX||minZ>maxZ||maxX-minX>64||maxZ-minZ>64||
      std::max({std::abs(minX),std::abs(minZ),std::abs(maxX),std::abs(maxZ)})>=1000000)return -2;
   out[0]=std::numeric_limits<double>::infinity();out[1]=-out[0];
@@ -1946,7 +1946,7 @@ int spatialGateTerrainRange(double minX,double minZ,double maxX,double maxZ,doub
 }
 int spatialGateMountSupport(double x,double z,double minX,double minZ,double maxX,double maxZ,double* out){
   // Invalid query bounds are distinct from terrain that cannot mount this gate.
-  if(worldBiome!=1)return 0;
+  if(worldBiome!=0&&worldBiome!=1)return 0;
   double range[2];const int status=spatialGateTerrainRange(minX,minZ,maxX,maxZ,range);if(status!=1)return status;
   double height;if(!executionSurface(float(x),float(z),height))return -1;
   // Current supported mounting class is a flat native datum, matching the

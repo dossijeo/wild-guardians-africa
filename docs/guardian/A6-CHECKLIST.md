@@ -1120,12 +1120,13 @@ la huida Home18 y el regreso pasan por el mismo vano sin reloj de hoja.
 La recarga desde el cruce acredita Farm a edad cero. El control continuo
 y el recargado coinciden en los hechos de la incursión, el saldo y el
 instante final de Idle. La prueba usa Game, WASM y los dos canales de
-producción con el Host determinista. Queda la aceptación física de este
-bioma. Su portón móvil sigue rechazado por la prueba nativa de apoyo,
-limitada al datum plano de Desierto.
+producción con el Host determinista. Queda la aceptación física de ese
+vano fijo en Sabana. El apoyo de la empalizada móvil requiere terreno
+plano en la huella nativa.
 
-Al colocar un portón móvil en ese corredor de Sabana, la prueba de apoyo
-devuelve su rechazo propio. La autoridad publica el resultado ordinario de
+Al colocar la empalizada móvil de Sabana sobre la pendiente o intentar
+colocar el modelo Reforzado, la prueba de apoyo devuelve su rechazo
+propio. La autoridad publica el resultado ordinario de
 la compra y libera el productor. El control de Game comprueba el mismo
 instante, cuerpo, ruta, estructuras, contador de IDs y saldo. La orden
 siguiente compra el vano fijo y termina el recorrido continuo y recargado.
@@ -1160,9 +1161,18 @@ sobre el cuerpo 3. Hubo un golpe por cultivo, una retirada y un retorno a
 Idle sin heridas. El menú drenó el sustituto sin errores. El control de
 CPU también iguala saldo, eventos e instante de Idle entre ejecución
 continua y recarga. La prueba física usó otra cámara y por eso sus tiempos
-de incursión se registran por separado. Queda integrar el apoyo y el
-relevo del caso cualificado en la rama compartida.
+de incursión se registran por separado.
 [Recibo NVIDIA de Sabana](performance/native-savanna-palisade-cold-recovery-20261203.json).
+
+La autoridad ordinaria ya adquiere ese apoyo de empalizada y conserva el
+relevo del trabajador Farm en la incursión diurna cuando su ruta tiene
+reservado el mecanismo. El censo exige el único motor y la misma
+identidad de reserva. WASM aplica la comprobación continua de trayecto
+seco y el barrido del motor antes de adquirir cada ruta. En CPU, el nuevo
+control de Continuar verifica cobro, los tres cruces y el primer dibujo
+con edad cero y la apertura guardada. La prueba pthread distingue la
+empalizada plana del apoyo desigual y el modelo Reforzado.
+[Control de compra y recarga](../../tests/native-farm-raid-flight-savanna.test.js).
 
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba

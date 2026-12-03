@@ -387,7 +387,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const stopRequest=planner.nativeRaidFlightStopRequest(worker.id);
    const source=stopRequest?.binding??(worker.nativeRouteAdmission==='pending-raid-flight-resources'?planner.nativeHomeRequestReference(worker.id):null);
    if(nativeGateOwners.length){
-    if((!desertCenter&&!carryCrop)||!source)return;
+    if(!source)return;
+    const [onlyGate]=nativeGateOwners;
+    const savannaPalisade=game.biome==='sabana'&&game.raid.daytime&&stopRequest?.binding&&!stopRequest.task&&!stopRequest.stroll&&
+      nativeGateOwners.length===1&&onlyGate.material==='empalizada'&&source.gateIds.length===1&&onlyGate.id===`structure-${source.gateIds[0]}`;
+    if(!desertCenter&&!carryCrop&&!savannaPalisade)return;
     const boundary=source.reference?.worldBoundary??source;
     const reservations=new Set(source.gateIds??[]),stationaryGates=[];
     for(const gate of nativeGateOwners){

@@ -37,7 +37,10 @@ int appendRouteGateHold(RouteSlot& route,uint64_t gate,double distance,double un
   return 1;
 }
 int timedRouteSegmentClear(const RouteSlot& route,double x,double z,double nx,double nz,bool gateCandidate){
-  if(route.workerDrySweep)return spatialWorkerFlightSegmentClear(x,z,nx,nz,route.radius);
+  if(route.workerDrySweep){
+    if(gateCandidate&&spatial_world_biome()==0)return spatialGateCandidateSegmentClear(x,z,nx,nz,route.radius);
+    return spatialWorkerFlightSegmentClear(x,z,nx,nz,route.radius);
+  }
   if(route.workerWadingSweep)return spatial_worker_wading_segment_clear(x,z,nx,nz,route.radius);
   if(route.animalAttackSweep)return spatial_animal_attack_segment_clear(x,z,nx,nz,route.radius);
   return gateCandidate?spatialGateCandidateSegmentClear(x,z,nx,nz,route.radius):
