@@ -998,10 +998,14 @@ fronteras originales. Los controles con el guardado real, WASM y cola GPU
 determinista rechazan el cuadro incompleto y el motor de otra frontera, y
 después reanudan la partida desde la misma pose. Este corte empieza tras el
 primer dibujo válido de la mutación, con la pareja civil ya adquirida.
-Pasaron 129 pruebas de recuperación y control de rutas. La verificación con
-NVIDIA sigue pendiente. Tanto la revisión anterior como la actual se
-detuvieron en el arranque de los personajes con el modo de recuperación
-activo, antes de comprar o retirar el vano.
+Pasaron 129 pruebas de recuperación y control de rutas. En NVIDIA, se
+destruyó Draw tras presentar la compra en piedra y, en otra ejecución, la
+retirada en adobe con READY retenido. En los dos relevos, ambos fences
+acreditaron el primer dibujo del sustituto a t10,90, con los cuerpos y fases
+originales, un único motor y el ticket exacto de la geometría. La partida
+reanudó el reloj, confirmó Home y volvió al menú. Queda abierta la medición
+de cadencia y la pérdida entre GO y el primer dibujo de la mutación.
+[Recibo de recuperación en NVIDIA](performance/native-fixed-gate-recovery-20261203.json).
 
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,

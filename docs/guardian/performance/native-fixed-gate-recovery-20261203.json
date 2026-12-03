@@ -1,0 +1,170 @@
+{
+  "commit": "bc0cf913149ad506c949c71b38527f76b8a921bf",
+  "scope": "Public Continue in Edge on NVIDIA from the same Desert 983 checkpoint. The harness freezes the Hosted clock during preparation and recovery, destroys the original Draw after a valid mutation submission, and releases the Hosted clock after both recovery fences. This receipt tests recovery of two routes with one shared moving gate and carries no cadence result.",
+  "saveSha256": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+  "runs": [
+    {
+      "path": "fixed-terminal-removal-nvidia-final.json",
+      "sha256": "d939bc0490a46d80ecf8ba5b8a131af539e409aa6008a1ed204022feff24fae8",
+      "material": "adobe",
+      "mutation": {
+        "preparedVersion": 6,
+        "preparedTicket": 8,
+        "ticket": 9,
+        "draw": 47,
+        "at": 10.900000000000013,
+        "geometryIds": [
+          119,
+          120,
+          121
+        ],
+        "presentAfterRecovery": false,
+        "readyHeldMilliseconds": 809.9150390625
+      },
+      "recovery": {
+        "adapter": "nvidia",
+        "holdId": 59,
+        "samePose": true,
+        "deviceLossNotices": 1,
+        "fences": [
+          {
+            "fenceId": 1,
+            "draw": 1,
+            "at": 10.900000000000013,
+            "ticket": 9,
+            "members": [
+              {
+                "kind": 14,
+                "actorId": 900011,
+                "bodyId": 1,
+                "assignmentSequence": 4,
+                "ticket": 2,
+                "age": 0
+              },
+              {
+                "kind": 18,
+                "actorId": 900012,
+                "bodyId": 2,
+                "assignmentSequence": 5,
+                "ticket": 4,
+                "age": 0
+              }
+            ],
+            "motor": 1000000
+          },
+          {
+            "fenceId": 2,
+            "draw": 1,
+            "at": 10.900000000000013,
+            "ticket": 9,
+            "members": [
+              {
+                "kind": 14,
+                "actorId": 900011,
+                "bodyId": 1,
+                "assignmentSequence": 4,
+                "ticket": 2,
+                "age": 0
+              },
+              {
+                "kind": 18,
+                "actorId": 900012,
+                "bodyId": 2,
+                "assignmentSequence": 5,
+                "ticket": 4,
+                "age": 0
+              }
+            ],
+            "motor": 1000000
+          }
+        ],
+        "continuedAt": 11.100000000000009,
+        "homeObservedAt": 24.25000000000002,
+        "homeObservedDraw": 81,
+        "returnedToMenu": true,
+        "errors": 0
+      }
+    },
+    {
+      "path": "fixed-terminal-purchase-nvidia-final.json",
+      "sha256": "ac902a4ea618736f8010922e0b7b9ecf2eb12c4058e27b157ef6d92efa13e54d",
+      "material": "piedra",
+      "mutation": {
+        "preparedVersion": 5,
+        "preparedTicket": 6,
+        "ticket": 7,
+        "draw": 34,
+        "at": 10.900000000000013,
+        "geometryIds": [
+          119,
+          120,
+          121
+        ],
+        "presentAfterRecovery": true
+      },
+      "recovery": {
+        "adapter": "nvidia",
+        "holdId": 57,
+        "samePose": true,
+        "deviceLossNotices": 1,
+        "fences": [
+          {
+            "fenceId": 1,
+            "draw": 1,
+            "at": 10.900000000000013,
+            "ticket": 7,
+            "members": [
+              {
+                "kind": 14,
+                "actorId": 900011,
+                "bodyId": 1,
+                "assignmentSequence": 4,
+                "ticket": 2,
+                "age": 0
+              },
+              {
+                "kind": 18,
+                "actorId": 900012,
+                "bodyId": 2,
+                "assignmentSequence": 5,
+                "ticket": 4,
+                "age": 0
+              }
+            ],
+            "motor": 1000000
+          },
+          {
+            "fenceId": 2,
+            "draw": 1,
+            "at": 10.900000000000013,
+            "ticket": 7,
+            "members": [
+              {
+                "kind": 14,
+                "actorId": 900011,
+                "bodyId": 1,
+                "assignmentSequence": 4,
+                "ticket": 2,
+                "age": 0
+              },
+              {
+                "kind": 18,
+                "actorId": 900012,
+                "bodyId": 2,
+                "assignmentSequence": 5,
+                "ticket": 4,
+                "age": 0
+              }
+            ],
+            "motor": 1000000
+          }
+        ],
+        "continuedAt": 10.950000000000012,
+        "homeObservedAt": 24.350000000000023,
+        "homeObservedDraw": 88,
+        "returnedToMenu": true,
+        "errors": 0
+      }
+    }
+  ]
+}
