@@ -1062,10 +1062,14 @@ también el 0 % entre fences y abrió ese portón al continuar la misma Task14.
 Farm23 se recupera al perder Draw antes de Stop24 y con Stop24 adquirido
 mientras la retirada sigue pendiente. NVIDIA confirmó selección, cruce del
 mismo cuerpo por el portón original y drenaje en ambos casos. El segundo
-retuvo la pose detenida y la apertura del 4,92 % en los dos fences. Queda la
-pérdida posterior al GO de retirada.
+retuvo la pose detenida y la apertura del 4,92 % en los dos fences.
 [Antes de Stop24](performance/native-farm-before-stop-gate-recovery-20261203.json) ·
 [Con Stop24 adquirido](performance/native-farm-stop24-before-removal-recovery-20261203.json).
+
+También se recuperó Farm23 en NVIDIA tras el GO de retirada y antes del
+primer envío del Draw anterior. Los dos fences confirmaron el mundo nuevo,
+la pose detenida y la ausencia del motor. El mismo cuerpo reanudó Farm con
+un solo abono de 10 monedas y Draw drenó. [Después del GO](performance/native-farm-stop24-after-removal-recovery-20261203.json).
 
 La pérdida de Draw durante Task14 y Carry16 con dos portones conserva el cuerpo, la asignación y ambos motores en el control con Game, WASM y cola determinista. En NVIDIA, el sustituto de Task14 presentó los dos relojes a 10,50 s, seleccionó al mismo trabajador y presentó Delivery17 antes de drenar. [Pruebas de reemplazo](native-terminal-resource-recovery-20261120.md#task14-y-carry16-con-dos-portones) · [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
 

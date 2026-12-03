@@ -66,10 +66,24 @@ original sin abono. La partida volvió a quedar guardable y el Draw sustituto
 drenó al salir al menú.
 [Recibo y límites](performance/native-farm-stop24-before-removal-recovery-20261203.json).
 
-El siguiente corte está reproducido en CPU. Si el GO de retirada ya se aplicó
-al perder Draw, Game conserva el abono único y la ausencia del portón. El
-selector de Recovery aún no encuentra el cuerpo suspendido de Farm en ese
-mundo posterior.
+### Pérdida de Draw después del GO de retirada con Farm detenido
+
+El recibo de retirada identifica el motor y sus tres proxies. El reemplazo
+combina esa retirada adquirida con la pose y las fases del Stop24 anterior.
+El fence exige el mundo nuevo y la ausencia del motor retirado. Game
+conserva el abono ya registrado. Farm23 prepara el corredor siguiente
+desde la misma pose y sobre el mismo cuerpo.
+
+En NVIDIA, Game adquirió la retirada en el mundo 6 mientras Draw todavía
+mostraba el cuadro 39 del mundo 4. El dispositivo se destruyó con el cuadro
+40 pendiente. Los dos fences y el cuadro ordinario intermedio del sustituto
+acreditaron la pose detenida de edad cero a 10,40 s y la ausencia del motor.
+El trabajador fue seleccionable y readquirió Farm23 en el ticket 7. Cruzó
+el lugar del portón a 15,05 s, conservó el único abono de 10 monedas y el
+sustituto drenó al volver al menú. En CPU se probaron ambos órdenes respecto
+a la liberación del FIFO y se rechazaron el mundo anterior, el motor
+retirado y una prueba con otro mecanismo.
+[Recibo y límites](performance/native-farm-stop24-after-removal-recovery-20261203.json).
 
 ## Reserva de Carry16 y del paseo posterior
 
