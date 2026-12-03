@@ -6,6 +6,16 @@ La referencia de arte es el perfil aprobado de cada bioma en la rama `codex/guar
 
 Las capturas actuales entran por **Continuar**, con calidad media y el perfil de migración `VITE_PRESENTATION_BACKEND=webgpu-worker`, `VITE_WEBGPU_REMOTE_DRAW=true`, `VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE=true`. Los ajustes de este cambio están en los materiales que crea ese perfil. El usuario de la partida no tiene que añadir parámetros visuales. En particular, el campo de diagnóstico `ground.experimental` conserva su nombre histórico aun cuando el perfil integrado ha seleccionado ese proveedor. [Selección de capacidades](../../../src/app/webgpu-world-options.js) · [Creación de la escena](../../../src/rendering/webgpu-world-surface.js)
 
+## Hito pendiente tras murallas, trabajadores, animales y cultivos
+
+| Componente | Referencia que se cotejará en partida | Comprobación pendiente |
+| --- | --- | --- |
+| Guardián | Modelo, materiales y pose de invocación | Comparar silueta, color, zonas emisivas e iluminación con el mismo gesto, cámara y hora. |
+| Despertares | Ritual, filamentos, raíces y revelado del objetivo | Seguir un mismo despertar desde el inicio hasta que se desvanece. Medir color y luminancia de filamentos y halo frente al fondo, además de su cobertura y oclusión. |
+| Partículas y VFX de las magias | Emisores de mano, recorrido, impacto y efecto persistente de cada magia disponible | Alinear el evento y su edad en los dos motores. Comparar color, brillo, tamaño, densidad y fundido de las partículas en secuencia, con fondos claros y oscuros. Registrar las fases que todavía carezcan de un equivalente ordinario. |
+
+El cierre requiere capturas WebGL y WebGPU del recorrido ordinario y recortes por efecto, con una secuencia en movimiento para evaluar el ritmo. [Invocación](../../../src/rendering/guardian-summons.js) · [Ritual](../../../src/rendering/guardian-ritual.js) · [Material del guardián en WebGPU](../../../src/rendering/webgpu-guardian-material.js) · [Efectos de despertar en WebGPU](../../../src/rendering/webgpu-blessing-vfx.js)
+
 ## Capturas de partida
 
 [Guardado original, WebGL / WebGPU inicial / WebGPU actual](before-after.jpg) · [Seis biomas de día](day.jpg) · [Al atardecer](twilight.jpg) · [De noche](night.jpg) · [Métricas por escena](metrics.json) · [PNG y recibos individuales](scenes/)
