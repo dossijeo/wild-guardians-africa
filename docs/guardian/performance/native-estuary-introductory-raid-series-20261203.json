@@ -122,6 +122,24 @@
           "noticeCount": 4,
           "replacementSubmissionObserved": false,
           "scope": "The harness aborted on the resource preparer notices. This does not distinguish an interrupted recovery from one that would have completed after the notices."
+        },
+        "nvidiaObservedReplacement": {
+          "requestedWhileBothVisible": {"frameSequence": 67, "elapsed": 2133.0924758145547},
+          "firstFencedSubmit": {
+            "frameSequence": 1,
+            "clockElapsed": 2134.1424758145586,
+            "home": {"bodyId": 1, "relativeTime": 1.25},
+            "animal": {"bodyId": 2, "relativeTime": 1.25}
+          },
+          "hitsAfterReplacement": 4,
+          "raidEndedAt": 2188.942475814758,
+          "absenceSubmit": 168,
+          "drains": [{"disposed": true}],
+          "deviceDestroyedNotice": true,
+          "retirementNotices": [],
+          "otherNotices": [],
+          "errors": [],
+          "scope": "Live replacement from the saved mixed approach. The second probe retained preparer notices instead of exiting on them. None occurred in this run. No cadence result."
         }
       }
     },

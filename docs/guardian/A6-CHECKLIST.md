@@ -1276,11 +1276,14 @@ el león entró en Draw después de Home19. Otro control guardó los dos
 cuerpos activos con la Empalizada abierta, sin reserva del vano.
 «Continuar» en NVIDIA presentó las dos poses del guardado a edad cero
 en el envío 63, antes de reanudar el reloj. Registró cuatro golpes,
-ningún nacimiento repetido, retirada y drenaje. Quedan la sustitución
-de Draw durante el tramo simultáneo y la cadencia. El control de pérdida
+ningún nacimiento repetido, retirada y drenaje. El control de pérdida
 en CPU rechazó un envío del sustituto sin Home18 y acreditó ambas edades
-de 0,25 s antes de reanudar. En NVIDIA el arnés detuvo la prueba tras los
-avisos de cierre del preparador, antes de registrar un envío del sustituto.
+de 0,25 s antes de reanudar. La primera pasada NVIDIA se detuvo al
+recibir avisos de cierre del preparador sin registrar un envío del
+sustituto. En el contraste, el primer envío del sustituto acreditó los
+dos cuerpos a edad 1,25 s a los 2134,142 s de la retención. Después hubo
+cuatro golpes, ausencia y drenaje. Quedan por explicar los avisos de
+la primera pasada y por medir la cadencia.
 [Recibo de la campaña del estuario](performance/native-estuary-introductory-raid-series-20261203.json).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
