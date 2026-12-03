@@ -1,3 +1,4 @@
+import {samePendingAnimalCrop} from '../world/native-animal-crop-resource.js';
 import {nativeGateRemovalMatchesRoute} from '../world/native-barrier-addition.js';
 import {copyNativeShieldCropStop,sameNativeShieldCropStop} from '../world/native-shield-world.js';
 import {copyPendingAnimalCrop,copyPendingAnimalCropCohort,copyLiveAnimalWaveBirth,animalCropMatchesRequest,copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,sameRestoredAnimalStrike} from '../world/native-animal-crop-resource.js';
@@ -61,7 +62,7 @@ function validHandle(handle,epoch){return handle?.authorityEpoch===epoch&&
 // movement model. It owns no independent body motion or collision simulation.
 // Admission resolves a stable record once. Revocation updates that exact record
 // even if preparation has not finished; drawing only reads its time limit.
-export function createNativeRouteControl({authorityEpoch,initialSequence=0,initialTime=null,routes=[],pendingTaskRequests=[],pendingActionRequests=[],pendingHomeRequests=[],pendingInitialIdleRequests=[],pendingIdleStrollRequests=[],pendingFarmArrivalRequests=[],pendingDeliveryRestores=[],pendingAnimalCrop=null,pendingAnimalCropCohort=null,recoveredInitialIdleBodies=[],nativeIdleCycles=[],pendingIdleCycleRequests=[],restoredWallRepairs=[],restoredRefugeReturn=null,restoredFlight=null,recoveredFlightHome=null,initialNativeSession=null,recoveredAnimalId=null,recoveredCropWave=null}={}){
+export function createNativeRouteControl({authorityEpoch,initialSequence=0,initialTime=null,routes=[],pendingTaskRequests=[],pendingActionRequests=[],pendingHomeRequests=[],pendingInitialIdleRequests=[],pendingIdleStrollRequests=[],pendingFarmArrivalRequests=[],pendingDeliveryRestores=[],pendingAnimalCrop=null,pendingAnimalCropCohort=null,recoveredInitialIdleBodies=[],nativeIdleCycles=[],pendingIdleCycleRequests=[],restoredWallRepairs=[],restoredRefugeReturn=null,restoredFlight=null,recoveredFlightHome=null,recoveredPendingFlight=null,recoveredFlightFarm=null,initialNativeSession=null,recoveredAnimalId=null,recoveredCropWave=null}={}){
   if(typeof authorityEpoch!=='string'||!authorityEpoch||
      !Number.isSafeInteger(initialSequence)||initialSequence<0||
      initialTime!==null&&(!Number.isFinite(initialTime)||initialTime<0)||!Array.isArray(routes)||!Array.isArray(pendingTaskRequests)||!Array.isArray(pendingActionRequests)||!Array.isArray(pendingHomeRequests)||!Array.isArray(pendingInitialIdleRequests)||!Array.isArray(pendingIdleStrollRequests)||!Array.isArray(pendingFarmArrivalRequests)||!Array.isArray(pendingDeliveryRestores)||!Array.isArray(recoveredInitialIdleBodies)||!Array.isArray(nativeIdleCycles)||!Array.isArray(pendingIdleCycleRequests))
@@ -145,17 +146,41 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
   // The original cold request survives Draw. Only its acquired Home peer
   // can be installed from the recovery receipt before that request retries.
   const flightHome=recoveredFlightHome===null?null:copyNativeHomeRouteAttestation(recoveredFlightHome);
+
+  const flightFarm=recoveredFlightFarm===null?null:copyNativeFarmArrivalRouteAttestation(recoveredFlightFarm);
+  if(flightFarm&&restoredFlight?.version!==3)throw Error('Recovered flight Farm lacks its pending cohort');
   if(flightHome&&!restoredFlight)throw Error('Recovered flight Home lacks its pending cohort');
   if(pendingAnimalCrop!==null){
     const q=copyPendingAnimalCrop(pendingAnimalCrop);
     const peer=actors.get(restoredFlight?.workerActor),flightRef=flightHome?.reference;
     const home=flightRef?.sourceRequest??peer?.pendingHomeRequest;
+
     const coldRetreat=q.purpose==='retreat'&&!home?.homeFlightSourceSequence&&!q.restore;
-    if(restoredFlight!==null&&(restoredFlight.version!==1||restoredRefugeReturn!==null||recoveredAnimalId!=null||
+
+    const liveHome=flightRef&&!flightHome.gateIds.length&&flightRef.worldBoundary.effectiveTime===initialTime;
+    const pendingHome=recoveredPendingFlight?.version===2&&recoveredPendingFlight.at===initialTime&&
+      sameNativeHomeRequestReference(home,recoveredPendingFlight.home)&&samePendingAnimalCrop(q,recoveredPendingFlight.animal);
+    const birth=restoredFlight?.version===2&&(liveHome||pendingHome)&&q.purpose==='center'&&!q.restore&&
+     home?.requestedAt===initialTime&&
+     Object.keys(restoredFlight).length===4&&q.requestSequence<home.requestSequence;
+
+    const farm=flightFarm?.reference,flightFarmBirth=restoredFlight?.version===3;
+    if(flightFarmBirth&&(
+       !farm||actors.size!==1||!peer?.current||!id(restoredFlight.raidSpawnSequence)||home||Object.keys(restoredFlight).length!==4||
+       restoredRefugeReturn!==null||recoveredAnimalId!==null||recoveredPendingFlight!==null||
+       farm.worldBoundary.authorityEpoch!==authorityEpoch||farm.worldBoundary.effectiveTime>initialTime||
+       farm.worldBoundary.nativeSession!==initialNativeSession||q.restoredWorkerImpact||
+       pendingAnimalCrop.previousStrike!==undefined||pendingAnimalCrop.previousShieldCrop!==undefined||
+       q.actorId!==restoredFlight.animalActor||q.actorId===farm.actorId||q.bodyId===farm.bodyId||
+       q.purpose!=='center'||q.restore||q.nativeSession!==farm.worldBoundary.nativeSession||
+       q.requestSequence<=flightFarm.assignmentSequence||flightFarm.gateIds.length||
+       !matches(peer.current,{actorId:farm.actorId,assignmentSequence:flightFarm.assignmentSequence,routeHandle:farm.expectedRouteHandle})))
+      throw Error('Invalid restored native Farm flight cohort');
+    if(restoredFlight!==null&&!flightFarmBirth&&(restoredFlight.version!==1&&!birth||restoredRefugeReturn!==null||recoveredAnimalId!=null||
        actors.size!==1||!home||home.version!==2||!id(restoredFlight.raidSpawnSequence)||
        home.raidSpawnSequence!==restoredFlight.raidSpawnSequence||home.nativeSession!==initialNativeSession||
        q.nativeSession!==initialNativeSession||q.actorId!==restoredFlight.animalActor||q.actorId===home.actorId||
-       q.bodyId===home.bodyId||q.requestSequence<=home.requestSequence||q.purpose==='retreat'&&!coldRetreat||
+       q.bodyId===home.bodyId||!birth&&q.requestSequence<=home.requestSequence||q.purpose==='retreat'&&!coldRetreat||
        q.restore&&q.restore.requestedAt!==home.requestedAt||
        q.previousStrike||q.previousShieldCrop||q.restoredWorkerImpact||
        flightHome&&(q.requestSequence>=flightHome.assignmentSequence||!matches(peer?.current,{actorId:flightRef.actorId,
@@ -166,7 +191,10 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       throw Error('Crop request conflicts with its native cohort or baseline');
     const actor=actorContext(q.actorId);actor.state=6;actor.latestSequence=q.requestSequence;
     actor.targetId=q.targetId;actor.cropRequest=q;
-    if(restoredFlight!==null)actor.raidFlightBirth=Object.freeze({workerActor:home.actorId,workerBody:home.bodyId,
+
+    if(flightFarmBirth)actor.raidFlightBirth=Object.freeze({workerActor:farm.actorId,workerBody:farm.bodyId,
+      sourceSequence:flightFarm.assignmentSequence,farmTicket:farm.worldBoundary.ticket,raidSpawnSequence:restoredFlight.raidSpawnSequence});
+    else if(restoredFlight!==null)actor.raidFlightBirth=Object.freeze({workerActor:home.actorId,workerBody:home.bodyId,
       sourceSequence:home.requestSequence,farmTicket:null,raidSpawnSequence:home.raidSpawnSequence,restored:true});
     if(q.restoredWorkerImpact){
       const worker=actorContext(q.restoredWorkerImpact.actorId);
@@ -1761,7 +1789,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         };
       }
       const actor=actors.get(ref.actorId),record=actor?.current;
+
       const pendingFlight=kind===18&&cohortSize===1&&!sharedCut&&profile.sameAttestation(flightHome,proof);
+      const pendingFarm=kind===23&&cohortSize===1&&!sharedCut&&profile.sameAttestation(flightFarm,proof);
       const handle=kind===26?{authorityEpoch:ref.worldBoundary.authorityEpoch,session:ref.worldBoundary.nativeSession,
         slot:ref.slot,generation:ref.generation}:ref.expectedRouteHandle;
       const source=ref.worldBoundary;
@@ -1780,7 +1810,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           nativeRefugeApproachEndpoint(boundary,proof,clock?.committedThrough,refuge):
         flightCropEndpoint||cohortSize===2&&!ordinaryWorkers&&nativeCenterApproachEndpoint(boundary,proof,clock?.committedThrough));
       const cohortCurrent=recoveredCropWave?kind===26&&sharedCut&&cropCohortBodies.get(ref.actorId)===ref.bodyId:
-        actors.size===cohortSize+Number(pendingFlight)-Number(!!strikeHome)&&active.size===movingCount;
+        actors.size===cohortSize+Number(pendingFlight||pendingFarm)-Number(!!strikeHome)&&active.size===movingCount;
       if(closed||!clock||!cohortCurrent||proof.gateIds.length>profile.maxGates||
          !record||active.get(ref.actorId)!==record||record.lastDrawTime!==null||actor.strollProof||actor.farmArrivalProof||actor.homeProof||
          kind===14&&!profile.sameAttestation(actor.startProof,proof)||
@@ -1812,6 +1842,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           return;
         }
         actor[profile.proofField]=proof;
+        // A later encounter validates Retreat against the revoked Home assignment.
+        if(kind===18&&ref.sourceRequest)record.sourceHomeRequest=ref.sourceRequest;
         if(endpoint)record.recoveredHomeEndpoint=true;
         if(profile.issuedField)record[profile.issuedField]=proof;
         if(profile.admittedField)record[profile.admittedField]=true;};

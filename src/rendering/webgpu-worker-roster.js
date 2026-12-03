@@ -290,8 +290,18 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
       const actorId='worker-'+r.actorId,entry=entries.get(actorId);
       if(!entry||entry.nativePending||entry.nativeState||b.gateIds.length>profile.maxGates||
          typeof options.isCurrent!=='function')throw Error('Recovery requires a fresh worker');
+      const birth=source.flightFarm;
+      const flight=birth&&birth.version===1&&state.workers.length===1&&farm&&entry.entity.nativeRouteAdmission==='pending-farm-flight-stop'&&
+        birth.workerActor===r.actorId&&birth.bodyId===r.bodyId&&birth.at===source.execution.executedThrough&&
+        birth.animalActor===nativeEntityNumericId(state.raid?.animals[0]?.id)&&
+        !b.gateIds.length&&!entry.entity.hits&&r.sourceRequest.version===1&&
+        confirmedFlightSpawn(state,event=>event.id==='event-'+birth.raidSpawnSequence&&event.simulationTime===birth.at);
+      if(birth&&!flight)throw Error('Recovery pose or committed owner differs');
       const current=()=>{try{
         const worker=entry.entity,e=source.execution;
+        if(flight&&(!confirmedFlightSpawn(state,event=>event.id===flight.id&&event.simulationTime===e.executedThrough)||
+           state.elapsed!==flight.simulationTime||state.raid?.id!==flight.raidFacts.id||worker.hits||
+           worker.nativeFarmFlightSample!==undefined))return false;
         const nightHome=source.nightHomeAt===state.elapsed&&home&&nativeNightHomeExecutionAtEndpoint(state,worker,e)&&
           matchesNativeWorkerEndpointPose(e,resources.presentation);
         if(source.nightHomeAt!==undefined&&!nightHome)return false;
@@ -302,7 +312,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
         if(e.kind!==profile.executionKind||e.arrived&&!endpoint||e.actorId!==r.actorId||e.bodyId!==r.bodyId||
            !profile.sameAttestation(e.binding,b)||state.elapsed!==e.executedThrough||
            !home&&!task&&!carry&&entry.profile!==(farm?r.sourceRequest.workerProfile:r.workerProfile)||
-           worker.nativeRouteAdmission!==profile.admission)return false;
+           worker.nativeRouteAdmission!==(flight?'pending-farm-flight-stop':profile.admission))return false;
         if(carry){
           const crate=state.crates.find(crate=>crate.id===worker.crateId),center=state.structures.find(center=>center.id===worker.centerId);
           return nativeLocomotionEntity(entry,true,b.gateIds.length>0)&&nativeDeliveryProjectionMatches(e,worker,crate,center,state.elapsed);
@@ -332,7 +342,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
             ['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>worker[key]===e[key]);
         }
         if(farm){
-          const {pose,goal,centerId}=nativeFarmArrivalBoundState(state,worker);
+          const {pose,goal,centerId}=flight?nativeFarmFlightState(state,worker,{executing:true}):nativeFarmArrivalBoundState(state,worker);
           const request=r.sourceRequest,refugeMatches=request.version===2&&!endpoint?
             worker.raidReturn===true&&worker.nativeRefugeSequence===request.refugeSequence:
             !worker.raidReturn&&worker.nativeRefugeSequence===undefined;
@@ -352,7 +362,8 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
       const proofField=carry?'nativeConsequenceBinding':profile.bindingField;
       return prepareWorkerRoute(actorId,support,options,{resources,current,recoveryCut:source.recoveryCut,gateCount:source.gateCount,
         binding:{[proofField]:b,[profile.clockField]:r,...(home||carry?{}:farm?
-          {farmTaskPolicy:completedFarmPolicy(entry.entity,r.sourceRequest)}:task?
+          {farmTaskPolicy:completedFarmPolicy(entry.entity,r.sourceRequest),...(flight?{farmFlightBirth:{
+            id:flight.id,at:flight.simulationTime,raid:flight.raidFacts.id,animal:flight.raidFacts.actors[0].id}}:{})}:task?
           {taskHomePolicy:farmTaskPolicy(entry.entity)}:{strollHomePolicy:farmTaskPolicy(entry.entity)})}});
     }
     function prepareRecoveredStoppedWorker({resources,execution,terrain,terrainManifest},options){

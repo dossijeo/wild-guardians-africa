@@ -1304,7 +1304,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
             await waitNativePublication(sequence,ownerSignal??new AbortController().signal,gatesReady);
             if(ownerSignal?.aborted||!current())throw Error('Recovered gate source is no longer current');
           }
-          await workers.prepareRecoveredWorkerRoute({...input,terrain:terrainSupport,nightHomeAt,
+          await workers.prepareRecoveredWorkerRoute({...input,terrain:terrainSupport,nightHomeAt,flightFarm:source.flightFarm,
             ...(sharedWorkerGate?{gateCount:gates.length}:{})},{signal:ownerSignal,isCurrent:current,
             getPickTime:()=>nativePickFrame[home?'getHomeTime':farm?'getFarmArrivalTime':task?'getStartTime':carry?'getConsequenceTime':'getStrollTime'](ref,ref.worldBoundary.effectiveTime),
             ...(home||task||carry?{}:{getPickIdleOffset:duration=>nativePickFrame[farm?'getFarmArrivalIdleOffset':'getStrollIdleOffset'](ref,ref.worldBoundary.effectiveTime,duration)}),

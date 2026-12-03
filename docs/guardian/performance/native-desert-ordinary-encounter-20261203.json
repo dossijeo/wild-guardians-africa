@@ -303,7 +303,7 @@
             "harnessCut": "An assertion incorrectly used the CPU fixture Farm origin and stopped the run. The submitted GPU age matches the original execution epoch from the same run."
           },
           {
-            "path": ".cache/regional-gate-support/desert-encounter-hosted-flight-farm-arrival-stop-nvidia.json",
+            "path": ".cache/regional-gate-support/desert-encounter-hosted-flight-farm-arrival-stop-exit-before-canvas-nvidia.json",
             "sha256": "fac95c0a1b74f0a8dff734ed658c2246af4c09c9781f72441ab1bde8fdd2e39c",
             "stopTicket": 3,
             "lossHold": 19,
@@ -320,7 +320,94 @@
         ],
         "remaining": "Observe main publishing the replacement canvas before sending any user command and independently verify drain. Re-run the Home18 and approach losses in hardware. The overlay is not activated in product."
       },
-      "remaining": "Integrate the verified private candidate with the production runtime after confirming publication and drain of the replacement canvas and verifying the other two losses on NVIDIA. The scope here is the ungated encounter with separation at spawn."
+      "integratedClockCut": {
+        "scenario": "Continue in Edge on NVIDIA from the ordinary ungated Desert encounter, with each original READY held before destroying Draw",
+        "integrationBase": "093016d128a007e3b7ad3d605cce0066c8c16c11",
+        "sourcePatchSha256": "5d1e38beb7a26b3fa178cc74338dcba1045a2e5f4ccf4a1f9b8db6f0fae01cac",
+        "cpuRegressionSelectionPassed": 120,
+        "focusedLossesIncluded": 3,
+        "hardwareObservations": [
+          {
+            "pendingReady": "farm-arrival-stop",
+            "receipt": ".cache/regional-gate-support/desert-encounter-hosted-flight-farm-arrival-stop-nvidia.json",
+            "sha256": "0c14494da8581ececc9f2d9307e0e18f43f556f1f8bce61c45b925639274439c",
+            "heldTicket": 3,
+            "lossHold": 19,
+            "restoredCheckpoint": 66,
+            "replayedThrough": 85,
+            "clockAtReplacement": 10.799999999999983,
+            "firstSubmittedFrame": 1,
+            "firstSource": "Farm23",
+            "firstBodyAge": 0.5499999523162842,
+            "activationSequence": 158,
+            "firstHitAt": 11.999999999999957,
+            "incapacitatedAt": 12.449999999999948,
+            "retreatAt": 12.449999999999948,
+            "raidEndedAt": 14.18999999999991,
+            "homeConfirmedAt": 39.95000000000078,
+            "visibleCanvasPublished": true,
+            "replacementDrained": true
+          },
+          {
+            "pendingReady": "home-route",
+            "receipt": ".cache/regional-gate-support/desert-encounter-hosted-flight-home-route-nvidia.json",
+            "sha256": "59909673ba8309e97f285d1aa4b6b933e0e6c31f3448efe2e2c10ecb26fb3578",
+            "heldTicket": 5,
+            "lossHold": 18,
+            "restoredCheckpoint": 66,
+            "replayedThrough": 100,
+            "clockAtReplacement": 10.799999999999983,
+            "firstSubmittedFrame": 1,
+            "firstSource": "stationary pose after Stop24",
+            "firstBodyAge": null,
+            "activationSequence": 228,
+            "firstHitAt": 11.999999999999957,
+            "incapacitatedAt": 12.449999999999948,
+            "retreatAt": 12.449999999999948,
+            "raidEndedAt": 14.18999999999991,
+            "homeConfirmedAt": 41.05000000000087,
+            "visibleCanvasPublished": true,
+            "replacementDrained": true
+          },
+          {
+            "pendingReady": "animal-crop-route",
+            "receipt": ".cache/regional-gate-support/desert-encounter-hosted-flight-animal-crop-route-nvidia.json",
+            "sha256": "c9a2a1fccadc59e8f0aefc0d7aa4cf819e3f7e35e08fd032736b0074be6f3ce6",
+            "heldTicket": 7,
+            "lossHold": 19,
+            "restoredCheckpoint": 66,
+            "replayedThrough": 82,
+            "clockAtReplacement": 10.799999999999983,
+            "firstSubmittedFrame": 1,
+            "firstSource": "Home18",
+            "firstBodyAge": 0,
+            "activationSequence": 215,
+            "firstHitAt": 11.999999999999957,
+            "incapacitatedAt": 12.449999999999948,
+            "retreatAt": 12.449999999999948,
+            "raidEndedAt": 14.18999999999991,
+            "homeConfirmedAt": 41.50000000000091,
+            "visibleCanvasPublished": true,
+            "replacementDrained": true
+          }
+        ],
+        "retreatRegression": {
+          "failingHardwareReceipt": ".cache/regional-gate-support/desert-encounter-hosted-flight-animal-crop-route-retreat-refused-nvidia.json",
+          "sha256": "06972a696734511367ba9a442380c14fa47dab5faaaefbe543a29e4b5f8ccad3",
+          "cause": "The recovered Home18 materialization omitted the original source request from its route record. After the first impact, the revoked Home record could not attest the partner for Retreat.",
+          "resolution": "Restore the source from the verified Home attestation in the same record used by a directly acquired Home18."
+        },
+        "farmCohortExclusionControl": {
+          "receipt": ".cache/regional-gate-support/replacement-control-farm-baseline-exclusion.json",
+          "sha256": "105f23c57ed5995dd6169db987b31fa128cf81d1af29be84fea47a3bd4796da4",
+          "rejects": [
+            "foreign session",
+            "extra recovered animal",
+            "foreign worker impact"
+          ]
+        },
+        "scope": "This verifies the separated ungated encounter and its three tested terminal loss boundaries. Birth with overlap, contact at a moving gate, and whole-campaign frame cadence remain separate."
+      }
     }
   },
   "scope": "NVIDIA passed Continue from the first impact and from wounded Home18. Pre-raid continuation either reached a cohort rejection at close spawn or continued to Center26 without the worker encounter, depending on the camera and readiness timing. Continuous physical qualification, device loss, contact at a moving gate and cadence remain open."

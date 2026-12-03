@@ -2125,11 +2125,15 @@ export function advanceReal(s,seconds,nav,options={}) {
     return pending?.then(cut=>cut?{carryRaidRecoveryCut:cut,remainingSeconds:left}:
       left>1e-9?advanceReal(s,left,nav,options):undefined);
   };
+  function encounterSpawn(){
+    const boundary=options.publishEncounterSpawn?.();
+    return boundary&&Promise.resolve({centerMotionPublication:boundary,remainingSeconds:left>1e-9?left:0});
+  }
   while(left>1e-9 && !s.pauses.length&&!s.result) {
     const retirement=options.settleHomeBeforeCenterSuccessor?.();
     if(retirement)return retirement.then(()=>advanceReal(s,left,nav,options));
     prepareClockEvents(s,nav);
-    const spawnCut=finishCarryRaid();
+    const spawnCut=finishCarryRaid()??encounterSpawn();
     if(spawnCut)return spawnCut;
     const speed=nightFastForward&&s.time>=300&&!s.raid?5:1;
     const untilBoundary=Math.min(...clockBoundaries(s).filter(t=>t>s.time+1e-9).map(t=>(t-s.time)/speed));
@@ -2181,7 +2185,7 @@ export function advanceReal(s,seconds,nav,options={}) {
     if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
     if(onTick)onTick();
     if(stopped)return Promise.resolve({nightHome:stopped.nightHome,remainingSeconds:left+stopped.remainingSeconds/speed});
-    const stopCut=finishCarryRaid();
+    const stopCut=finishCarryRaid()??encounterSpawn();
     if(stopCut)return stopCut;
   }
 }

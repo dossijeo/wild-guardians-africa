@@ -299,17 +299,18 @@ Mientras se retiene la confirmación de la liberación, el reloj se queda
 en 10,80 y el FIFO no despacha. Después alcanza 10,888 al consumir el
 resto del paso y los dos pasos completos. La pausa del menú entra al final.
 El control usa un adaptador de transporte para la autoridad y una cola GPU
-determinista. El prototipo sigue privado.
+determinista.
 
-Dos pasadas desde Continuar en NVIDIA confirman la pérdida antes de Stop24,
-el replay completo de Surface hasta la secuencia 67 u 83 y el primer dibujo
-del Farm23 recuperado a t=10,80. Sus edades de 0,35 y 0,60 s corresponden
-al GO original de cada pasada. Hosted libera una sola vez y el mismo cuerpo
-recibe el primer golpe. La última pasada intentó salir mientras main aún
-retenía la entrega del canvas y la guarda rechazó el comando. La sonda ya
-espera esa entrega antes de probar la salida. Quedan la publicación del
-canvas y su drenaje, los otros dos cortes en NVIDIA y la integración del
-candidato en producto.
+Desde Continuar en NVIDIA pasaron las tres pérdidas terminales en Desierto:
+antes de Stop24, antes de Home18 y antes de marcha 26. El primer dibujo del
+sustituto queda en t=10,80 y usa el mismo Farm23, la pose detenida por
+Stop24 o el mismo Home18 a edad cero, respectivamente. El Home18
+recuperado conserva la petición de origen al revocarlo, lo que permite
+acreditar Retreat tras el segundo impacto. En las tres pasadas main
+publicó el canvas, el trabajador llegó a Home19 y el nuevo Draw confirmó
+su drenaje al salir. Esta aceptación cubre el encuentro separado al nacer
+y sin portones. El contacto con solapamiento inicial, el relevo con un
+portón móvil y la cadencia de toda la campaña siguen abiertos.
 [Recibos de retirada y reemplazo](performance/native-desert-ordinary-encounter-20261203.json).
 
 La admisión del nacimiento de Desierto comprueba el itinerario Farm restante si la caja de su ruta contiene un posible encuentro. Así admite al animal estacionario en el encuadre cercano cuando la ruta real deja más de 2,2 m y sigue rechazando el nacimiento solapado. El contacto durante la marcha todavía requiere su relevo nativo. [Contrastes del nacimiento](native-desert-mixed-flight-center-20261125.md#nacimiento-cerca-de-farm).

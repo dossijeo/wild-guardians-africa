@@ -607,16 +607,21 @@ export function copyRecoveredEncounterPose(value){
 
 export function copyPendingFlightRecovery(value){
  const home=copyNativeHomeRequestReference(value?.home),animal=copyPendingAnimalCrop(value?.animal);
+
  const at=value.at,world=value.worldBoundary===undefined?null:copyNativeWorldBoundary(value.worldBoundary);
+ const live=value.version===2;
+ if(live&&(!world||at!==world.effectiveTime||at!==home.requestedAt||home.homeFlightSourceSequence||
+     animal.purpose!=='center'||animal.restore||value.openingGates!==undefined))
+   throw Error('Invalid live pending encounter flight');
  const coldRetreat=animal.purpose==='retreat'&&value.worldBoundary===undefined&&!home.homeFlightSourceSequence&&!animal.restore;
  const gates=value.openingGates;
- if(value.version!==1||Object.keys(value).some(key=>!['version','at','home','animal','worldBoundary','openingGates'].includes(key))||
+ if(!live&&value.version!==1||Object.keys(value).some(key=>!['version','at','home','animal','worldBoundary','openingGates'].includes(key))||
     !Number.isFinite(at)||at<home.requestedAt||home.version!==2||animal.purpose==='retreat'&&!coldRetreat||
     animal.authorityEpoch!==home.authorityEpoch||animal.nativeSession!==home.nativeSession||
-    animal.actorId===home.actorId||animal.bodyId===home.bodyId||animal.requestSequence<=home.requestSequence||
+    animal.actorId===home.actorId||animal.bodyId===home.bodyId||(live?animal.requestSequence>=home.requestSequence:animal.requestSequence<=home.requestSequence)||
     animal.restore&&(animal.restore.requestedAt!==at||animal.restore.requestedAt!==home.requestedAt)||
     animal.restoredWorkerImpact||value.animal.previousStrike||value.animal.previousShieldCrop||
-    value.worldBoundary!==undefined&&(!world||!home.homeFlightSourceSequence||animal.restore||
+    value.worldBoundary!==undefined&&(!world||!live&&!home.homeFlightSourceSequence||animal.restore||
       world.authorityEpoch!==home.authorityEpoch||world.nativeSession!==home.nativeSession||world.effectiveTime>home.requestedAt)||
     gates!==undefined&&(animal.purpose!=='center'||animal.restore||!Array.isArray(gates)||!gates.length||gates.length>1024||
       new Set(gates.map(gate=>gate?.gateId)).size!==gates.length))
@@ -631,7 +636,7 @@ export function copyPendingFlightRecovery(value){
   return Object.freeze({gateId,mechanism,modelId,opening,rootMatrix:Object.freeze(rootMatrix.slice()),
     ...(openingDirection===undefined?{}:{openingDirection}),...(openingDegrees===undefined?{}:{openingDegrees})});
  });
- return Object.freeze({version:1,at,home,animal,...(world?{worldBoundary:world}:{}),
+ return Object.freeze({version:value.version,at,home,animal,...(world?{worldBoundary:world}:{}),
    ...(openingGates?{openingGates:Object.freeze(openingGates)}:{})});
 }
 

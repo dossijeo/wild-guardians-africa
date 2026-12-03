@@ -369,7 +369,136 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    installNativeProduction();
   }
   function installNativeProduction(){
-   nativeProduction=createNativeIntentProduction({state:game,planner,beforeDispatch:beforeNativeProductionDispatch,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>cropWaveTerrain().some(key=>!loaded.has(key))?null:getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableCivilSuccessorSource:recoverableOrdinaryCivilSuccessorSource,recoverableTaskStartSource,recoverableDeliveryRestoreSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverablePendingCivilHomeSource,recoverableNightHomeArrivalSource,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,canPrepareAnimal:id=>!restoringCenterWave||!savedPendingRetreats.has(id),onError:error=>onNativeIntentControlError?.(error)});
+   nativeProduction=createNativeIntentProduction({state:game,planner,beforeDispatch:beforeNativeProductionDispatch,bodyId:id=>nativeBodies.id(id),getPublication:()=>nativeIntentControl,getResources:()=>nativeResourcePreparation,publicationSequence:()=>sequence,terrainManifest:()=>cropWaveTerrain().some(key=>!loaded.has(key))?null:getTerrainManifest?.()??null,stationaryTaskNavigation:nav,restoreRuinedWall:restoreNativeRuinedWall,ruinedWallWakeKey:nativeRuinedWallWakeKey,recoverableCivilSuccessorSource:recoverableOrdinaryCivilSuccessorSource,recoverableTaskStartSource,recoverableDeliveryRestoreSource,recoverableStoppedHomeSource:exactStoppedHomeRecovery,recoverableEncounterFlightSource,recoverablePendingCivilHomeSource,recoverableNightHomeArrivalSource,recoverableCropWaveRequest,recoverCropWaveSubmission,recoverableGuardianExitSource:id=>currentGuardianExit(id)?.pending.requestSequence??null,canPrepareAnimal:id=>!restoringCenterWave||!savedPendingRetreats.has(id),onError:error=>onNativeIntentControlError?.(error)});
+  }
+  let encounterFlightCut=null;
+  function publishEncounterSpawn(){
+   const cut=encounterFlightCut;
+   if(cut?.phase!=='spawn')return null;
+   if(game.elapsed!==cut.at||!currentEncounterFlight(cut))throw Error('Encounter flight lost its spawn');
+   const clock=planner.nativeCausalClock();
+   if(!clock||!['committed','unchanged'].includes(planner.commitNativeCausalClock({rate:clock.rate,paused:clock.paused}).status))
+    throw Error('Encounter flight lacks its spawn clock');
+   cut.phase='stop';
+   return {version:1,kind:24,phase:'spawn',actorId:cut.workerActor,worldBoundary:cut.farm.worldBoundary};
+  }
+  function currentEncounterFlight(cut){
+   return game.raid===cut.raid&&game.elapsed===cut.at&&
+    planner.nativeRaidFlightMember(game,cut.animal)===cut.worker&&
+    planner.nativeAnimalCropState(cut.animal.id)?.requestSequence===cut.requestSequence;
+  }
+  function heldEncounterFarm(){
+   const cut=encounterFlightCut;
+   if(cut?.phase!=='stop'||!cut.loss||!currentEncounterFlight(cut)||
+      !sameNativeWorldBoundary(cut.loss.world,cut.farm.worldBoundary)||
+      !sameNativeWorldBoundary(cut.loss.world,planner.nativeWorldResourceBoundary()))return null;
+   const source=planner.nativeRestoredFarmFlight();
+   return source?.farm.actorId===cut.workerActor&&source.pending.requestSequence===cut.requestSequence?{
+    ...source,birth:{version:1,workerActor:source.farm.actorId,animalActor:Number(cut.animal.id.slice(7)),
+      raidSpawnSequence:cut.spawn,at:cut.at,bodyId:source.farm.bodyId}
+   }:null;
+  }
+  function heldEncounterPendingHome(){
+   const cut=encounterFlightCut;
+   if(cut?.phase!=='home'||!cut.loss||!currentEncounterFlight(cut)||
+      !sameNativeWorldBoundary(cut.loss.world,planner.nativeWorldResourceBoundary()))return null;
+   const source=planner.nativeRestoredPendingFlight({liveBirth:true});
+   return source?.version===2&&source.home.actorId===cut.workerActor&&
+    source.home.raidSpawnSequence===cut.spawn&&source.animal.requestSequence===cut.requestSequence?source:null;
+  }
+  function heldEncounterApproach(){
+   const cut=encounterFlightCut;
+   if(cut?.phase!=='approach'||!cut.loss||!currentEncounterFlight(cut)||
+      !sameNativeWorldBoundary(cut.loss.world,planner.nativeWorldResourceBoundary()))return null;
+   const source=planner.nativeRestoredFlightMotion({liveBirth:true});
+   return source?.liveBirth&&source.home.actorId===cut.workerActor&&
+    source.pending.requestSequence===cut.requestSequence?source:null;
+  }
+  function recoverableEncounterFlightSource(kind,actorId){
+   const cut=encounterFlightCut;
+   if(!cut||!currentEncounterFlight(cut)||!sameNativeWorldBoundary(cut.loss?.world??planner.nativeWorldResourceBoundary(),planner.nativeWorldResourceBoundary()))return null;
+   const {worker,animal,farm,spawn}=cut;
+   if(cut.phase==='stop'&&kind==='farm-arrival-stop'&&actorId===worker.id&&worker.nativeRouteAdmission==='pending-farm-flight-stop'){
+    const stop=planner.nativeRaidFlightStopRequest(actorId);
+    if(stop?.eventId===spawn&&stop.binding.reference.bodyId===farm.bodyId&&
+       sameNativeWorldBoundary(stop.binding.reference.worldBoundary,farm.worldBoundary))return JSON.stringify(stop);
+   }
+   if(cut.phase==='home'&&kind==='home-route'&&actorId===worker.id&&worker.nativeRouteAdmission==='pending-raid-flight-resources'){
+    const home=planner.nativeRaidFlightPendingCheckpoint();
+    if(home?.raidSpawnSequence===spawn&&home.requestedAt===cut.at&&home.bodyId===farm.bodyId)return JSON.stringify(home);
+   }
+   if(cut.phase==='approach'&&kind==='animal-crop-route'&&actorId===animal.id&&worker.nativeRouteAdmission==='native-home'){
+    const home=planner.nativeHomeRouteExecution(worker.id),motion=planner.nativeAnimalCropState(animal.id);
+    if(motion?.mode===1&&motion.purpose==='center'&&home?.bodyId===farm.bodyId&&home?.executedThrough===cut.at&&
+       sameNativeWorldBoundary(home.binding.reference.worldBoundary,planner.nativeWorldResourceBoundary()))return cut.requestSequence;
+   }
+   return null;
+  }
+  async function waitEncounterFlightReadiness(cut,actorId){
+   cut.waitingActive=nativeProduction.status().active;
+   const pending=nativeProduction.wake(actorId);
+   cut.waitingActive??=nativeProduction.status().active;
+   const result=await pending;
+   if(result?.status!=='cancelled')return null;
+   const error=Error('Encounter flight requires an exact terminal loss claim');
+   if(!cut.loss&&!nativeResourcePreparation.retirementObserved()&&!nativeIntentControl.connections().current?.drained)throw error;
+   if(!cut.loss)await waitForAdvanceLossClaim(cut,error);
+   const loss=cut.loss,receipt=await loss.retirement;
+   if(!receipt||!currentEncounterFlight(cut)||recoverableEncounterFlightSource(loss.active.kind,loss.active.actorId)!==loss.source)
+    throw Error('Retirement changed the pending encounter flight');
+   return {encounterFlightLoss:{version:1,holdId:loss.id,pendingAt:cut.at,worldBoundary:loss.world}};
+  }
+  function quiesceEncounterFlight(cut,lossHoldId){
+   const active=nativeProduction.status().active??cut.waitingActive,source=active&&recoverableEncounterFlightSource(active.kind,active.actorId);
+   if(source==null)return null;
+   if(!Number.isSafeInteger(lossHoldId)||lossHoldId<1||cut.loss||!cut.done)
+    return Promise.reject(Error('Invalid encounter flight loss hold'));
+   const resources=nativeResourcePreparation,consumer=nativeIntentControl;
+   const loss={id:lossHoldId,active,source,world:planner.nativeWorldResourceBoundary()};
+   cut.loss=loss;
+   loss.retirement=Promise.all([nativeProduction.quiesce({cancelEncounterFlightPreparation:true}),
+    resources.settleForRecovery({waitForRetirement:true}),consumer.waitForTerminalDraw()]).then(([receipt,callback])=>{
+    if(closed||!callback.terminal||!callback.callbacksSettled||!currentEncounterFlight(cut)||
+       !sameNativeWorldBoundary(loss.world,consumer.connections().current?.worldBoundary)||
+       !nativeProduction.isQuiesced(receipt))throw Error('Retirement changed the native encounter flight cut');
+    return receipt;
+   });
+   loss.retirement.catch(()=>{});
+   cut.waitingForLossClaim?.();
+   return Promise.all([cut.done,loss.retirement]).then(([result,receipt])=>{
+    if(result.pendingFlightRecoveryCut?.holdId!==lossHoldId)throw Error('Encounter flight loss did not publish its source');
+    loss.receipt=receipt;
+    return receipt;
+   });
+  }
+  async function advanceEncounterFlightCut(cut){
+   if(!currentEncounterFlight(cut))throw Error('Encounter flight source changed');
+   const {worker,animal,workerActor,spawn,at}=cut;
+   if(cut.phase==='stop'){
+    if(worker.nativeRouteAdmission==='pending-farm-flight-stop'){const lost=await waitEncounterFlightReadiness(cut,worker.id);if(lost)return lost;}
+    const home=planner.nativeHomeRequestReference(worker.id),worldBoundary=planner.nativeWorldResourceBoundary();
+    if(!currentEncounterFlight(cut)||worker.nativeRouteAdmission!=='pending-raid-flight-resources'||
+       home?.raidSpawnSequence!==spawn||home.bodyId!==cut.farm.bodyId||home.requestedAt!==at||
+       worldBoundary?.effectiveTime!==at||worldBoundary.ticket<=cut.farm.worldBoundary.ticket)
+     throw Error('Encounter flight requires its acquired Farm stop');
+    cut.phase='home';
+    return {version:1,kind:24,phase:'stopped',actorId:workerActor,worldBoundary};
+   }
+   if(cut.phase==='home'){
+    if(worker.nativeRouteAdmission==='pending-raid-flight-resources'){const lost=await waitEncounterFlightReadiness(cut,worker.id);if(lost)return lost;}
+    const result=planner.nativeHomeRouteExecution(worker.id),proof=result?.binding.reference;
+    if(!currentEncounterFlight(cut)||!result||result.arrived||proof.bodyId!==cut.farm.bodyId||
+       proof.sourceRequest.raidSpawnSequence!==spawn||proof.worldBoundary.effectiveTime!==at||result.binding.gateIds.length)
+     throw Error('Encounter flight requires acquired Home');
+    cut.phase='approach';
+    return {version:1,kind:18,actorId:workerActor,worldBoundary:proof.worldBoundary};
+   }
+   if(planner.nativeAnimalCropState(animal.id)?.mode===1){const lost=await waitEncounterFlightReadiness(cut,animal.id);if(lost)return lost;}
+   const result=nativeProduction.unpublishedAnimalMotion(animal.id,sequence),proof=result?.reference;
+   if(!currentEncounterFlight(cut)||!result||proof.purpose!=='center'||proof.worldBoundary.effectiveTime!==at)
+    throw Error('Encounter flight requires the paired approach '+JSON.stringify({current:currentEncounterFlight(cut),ticket:proof?.worldBoundary,purpose:proof?.purpose,live:planner.nativeAnimalCropState(animal.id)?.requestSequence,required:cut.requestSequence}));
+   encounterFlightCut=null;
+   return {version:1,kind:26,actorId:proof.actorId,worldBoundary:proof.worldBoundary};
   }
   function prepareRaidFlightAnimal(event,carryStop=null,crop=null){
    const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(game);
@@ -465,7 +594,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     selected=planner.declareRaidFlightPair(game,animal,worker,raidSpawnSequence,body,paceCenter,
      ()=>crop?.selection??movingHomeTarget??targetFor(game,animal,nav,!centerCohort),nav,
      {carryAtGates:!!carryStop&&nativeGateOwners.length>0,carryCrop});
-    if(selected)assignRaidTarget(game,animal,selected,nav);
+    if(selected){
+     assignRaidTarget(game,animal,selected,nav);
+     if(nativeEncounter&&nativeWorkerLifecycle&&desertCenter&&!movingHome&&!nativeGateOwners.length&&
+        stopRequest&&!stopRequest.task&&!stopRequest.stroll&&worker.nativeRouteAdmission==='pending-farm-flight-stop'&&
+        selected.target.kind==='center'&&worker.hits===0&&animal.hitsRemaining===2){
+      const farm=stopRequest.binding.reference,requestSequence=planner.nativeAnimalCropState(animal.id)?.requestSequence;
+      if(requestSequence)encounterFlightCut={phase:'spawn',raid:game.raid,worker,animal,spawn:raidSpawnSequence,
+       workerActor:farm.actorId,farm,requestSequence,at:game.elapsed};
+     }
+    }
    }finally{if(!selected)nativeBodies.remove(animal.id);}
    return selected;
   }
@@ -2916,6 +3054,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return true;
   }
   function recoveryRoute(){
+
+    const farm=heldEncounterFarm();
+    if(farm)return {kind:23,actorId:farm.farm.actorId};
+    const pending=heldEncounterPendingHome();
+    if(pending)return {version:2,pendingFlight:true,members:[]};
+    const flight=heldEncounterApproach();
+    if(flight)return {kind:18,actorId:flight.home.actorId};
     if(stoppedGateTaskLoss){
       if(stoppedGateTaskLoss.active)return structuredClone(stoppedGateTaskLoss.active.route);
       if(game.workers.length>1){
@@ -3067,12 +3212,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
     if(route.version!==2){
       if(route.kind===12&&hasAnimatingAcquiredWallRepair())return null;
+
+      const farm=route.kind===23&&heldEncounterFarm();
+      if(farm)return farm.farm.actorId===route.actorId?{executions:[farm.farm],pendingApproach:farm.pending,flightFarm:farm.birth}:null;
       const execution=recoveryExecution(route);
       if(route.nightHomeAt!==undefined||nightHomeLoss)return execution&&route.kind===18&&nightHomeLossCurrent(nightHomeLoss)&&
         execution.actorId===nightHomeLoss.execution.actorId&&route.nightHomeAt===nightHomeLoss.at?
         {executions:[execution],nightHomeAt:nightHomeLoss.at}:null;
       if(route.kind===18&&execution?.binding.reference.sourceRequest?.raidSpawnSequence){
-        const waiting=planner.nativeRestoredFlightMotion();
+        const waiting=heldEncounterApproach()??planner.nativeRestoredFlightMotion();
         return waiting?.home.actorId===route.actorId?{executions:[waiting.home],pendingApproach:waiting.pending}:null;
       }
       return execution?{executions:[execution]}:null;
@@ -3091,7 +3239,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return guardianFall?.actor===route.actorId&&route.members.length===0?{executions:[],guardianFall}:null;
     }
     if(route.pendingFlight){
-      const pendingFlight=planner.nativeRestoredPendingFlight();
+
+      const pendingFlight=heldEncounterPendingHome()??planner.nativeRestoredPendingFlight();
       return pendingFlight&&route.members.length===0?{executions:[],pendingFlight}:null;
     }
     if(route.pendingWorkers){
@@ -3252,6 +3401,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     },
     nativeIntentProductionStatus:()=>nativeProduction?{...nativeProduction.status(),publicationSequence:sequence}:{phase:nativeRestoration?'unsupported-cohort':'inactive',fault:null,active:null,last:null},
     quiesceNativeIntentProduction({forLostDraw=false,lossHoldId=null}={}){
+      if(forLostDraw&&encounterFlightCut){
+        const hold=quiesceEncounterFlight(encounterFlightCut,lossHoldId);
+        if(hold)return hold;
+      }
       const home=forLostDraw&&nightHomeEndpoint();
       if(home&&recoverableNightHomeArrivalSource(game.workers[0],home)){
         if(!Number.isSafeInteger(lossHoldId)||lossHoldId<1||nightHomeLoss)
@@ -3394,6 +3547,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       });
     },
     resumeNativeIntentProduction(receipt){
+
+      const flightLoss=encounterFlightCut?.loss;
+      if(flightLoss&&(flightLoss.receipt!==receipt||!flightLoss.replacementProved||!(heldEncounterFarm()||heldEncounterApproach()||heldEncounterPendingHome())||
+         nativeResourcePreparation?.status().phase!=='running'||nativeIntentControl.connections().current?.closed!==false))
+        throw Error('Replacement has not submitted the held encounter flight');
       if(closed)throw Error('Simulation authority is closed');
       if(centerRuinSubmission)throw Error('Center ruin still awaits its submitted frame');
       if(carryRaidLoss&&(carryRaidLoss.receipt!==receipt||!carryRaidLoss.replacementProved||
@@ -3444,6 +3602,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(resumed&&nightHomeLoss)nightHomeLoss=null;
         if(resumed&&gatedRefugeHold)gatedRefugeHold=null;
         if(resumed&&carryRaidLoss)carryRaidLoss=null;
+        if(resumed&&flightLoss)encounterFlightCut.loss=null;
         return resumed;
       }
       if(receipt!==null)throw TypeError('Invalid native production quiescence receipt');
@@ -3523,7 +3682,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(!manifest||!Array.isArray(manifest.chunks))throw Error('Replacement terrain manifest unavailable');
       const common={holdId,publicationSequence:sequence,terrainManifest:manifest};
       return {...attachment,recoveredWorkerRoute:route.members?
-        {version:2,...common,worldBoundary:cut,members,...evidence}:{version:1,...common,...members[0],...nightHome}};
+        {version:2,...common,worldBoundary:cut,members,...evidence}:
+        {version:1,...common,...members[0],...nightHome,...(live.flightFarm?{flightFarm:live.flightFarm}:{})}};
     },
     async checkHeldDraw(holdId,receipt,route){
       if(nativeProduction.status().phase!=='suspended'||await nativeProduction.quiesce()!==receipt)throw Error('Exact hold required');
@@ -3537,6 +3697,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(fixedGateLoss)fixedGateLoss.replacementProved=false;
       const cropLoss=cropWaveSubmissionLoss?.retired?cropWaveSubmissionLoss:null;
       if(cropLoss)cropLoss.replacementProved=false;
+
+      if(encounterFlightCut?.loss)encounterFlightCut.loss.replacementProved=false;
       const routes=route.members??[route],previous=recoveryGroup(route);
       const fence=await nativeIntentControl.fenceGpu();
       const draw=fence.recoveredSubmission;
@@ -3635,6 +3797,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           throw Error('Invalid replacement proof for the acquired Task');
         taskLossPublication.replacementProved=true;
       }
+
+      if(encounterFlightCut?.loss){
+
+       const cut=encounterFlightCut,waiting=heldEncounterApproach(),pending=heldEncounterPendingHome();
+
+       const farm=heldEncounterFarm();
+       const exact=farm&&route.kind===23&&route.actorId===farm.farm.actorId&&
+         sameNativeFarmArrivalRouteAttestation(live.executions[0]?.binding,farm.farm.binding)||
+         waiting&&route.kind===18&&route.actorId===waiting.home.actorId&&
+         sameNativeHomeRouteAttestation(live.executions[0]?.binding,waiting.home.binding)||
+         pending&&route.pendingFlight&&samePendingFlightRecovery(pending,live.pendingFlight);
+       if(cut.loss.id!==holdId||cut.loss.receipt!==receipt||!exact)
+        throw Error('Invalid replacement proof for the held encounter flight');
+       cut.loss.replacementProved=true;
+      }
       if(live.pendingFlight?.openingGates)restoredHomesAtSavedCut.set(game.workers[0],'fleeing');
       return draw;
       function sameHeld(profile,after,row,elapsed){
@@ -3696,6 +3873,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    async enableBeastPhysics(actorId,{actorIds=undefined,structureTemplates=null,allowEmpty=false,checkpoint=null,shareSpeciesClips=false,shareSpeciesRigs=false,shareAdmissionSource=false}={}){if(closed||physics||physicsInitializing)throw Error('Worker physics unavailable');physicsInitializing=true;try{const {createWorkerBeastPhysics}=await import('./worker-beast-physics.js');const driver=await createWorkerBeastPhysics(game,nav,{actorId,actorIds,structureTemplates,allowEmpty,checkpoint,shareSpeciesClips,shareSpeciesRigs,shareAdmissionSource});if(closed){driver.dispose();throw Error('Simulation authority closed during physics initialization');}physics=driver;}finally{physicsInitializing=false;}},
    async prepareBeastAttack(command){if(closed||physicsInitializing||!physics)throw Error('Worker physics unavailable');if(!command||command.kind!=='castAttack'||command.sequence!==sequence+1||typeof command.id!=='string'||!command.id||typeof command.targetId!=='string'||!command.targetId||!Number.isFinite(command.x)||!Number.isFinite(command.z))throw TypeError('Invalid attack command');if(game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id)||spellRejection(command,'attack'))return false;if(!physics.supports(command.targetId)){physicsInitializing=true;try{return await physics.admit(command.targetId);}finally{physicsInitializing=false;}}return false;},
    execute(command){
+    if(encounterFlightCut?.loss&&command.kind!=='snapshot')throw Error('Encounter flight awaits Draw recovery');
     if(nightHomeAdvance||nightHomeLoss&&command?.kind!=='snapshot')throw Error('Night Home owns the interrupted advance');
     if(gatedRefugeHold&&command?.kind!=='snapshot')throw Error('Gated refuge is held for visual recovery');
     if(nativeResidencyAdvance)throw Error('Native terrain addition owns this command');
@@ -3801,7 +3979,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         game.raid&&game.raid.animals===activeCropWave))
        options.prepareCenterRuin=prepareCenterRuin;
      if(nativeBodies&&(mixedFlight||savedFlight||movingCanyon)&&game.raid)options.settleHomeBeforeCenterSuccessor=settleHomeBeforeCenterSuccessor;
-     if(nativeEncounter&&nativeBodies)options.prepareEncounterDraft=prepareEncounterDraft;
+     if(nativeEncounter&&nativeBodies){options.prepareEncounterDraft=prepareEncounterDraft;options.publishEncounterSpawn=publishEncounterSpawn;}
      const completeStep=i=>{
        peerCapture?.checkpoint();worldCapture?.checkpoint();if(trackMicroIncome)trackIncome(game,[]);
        nav.serviceRaidConnectivityDemand?.();stepsExecuted=i+1;
@@ -3866,7 +4044,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
              return;
            }
            if(stopped?.centerMotionPublication){
-             if(stopped.centerMotionPublication.kind===4&&!stopped.remainingSeconds)completeStep(i);
+             if([4,24].includes(stopped.centerMotionPublication.kind)&&!stopped.remainingSeconds)completeStep(i);
              else stepsExecuted=i;
              centerMotionPublication={...stopped.centerMotionPublication,remainingSeconds:stopped.remainingSeconds};
              return;
@@ -3960,6 +4138,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        nightHomeRetirement?Promise.resolve().then(()=>publishNightHomeRetirement(nightHomeRetirement)):
        restoredHomeAtSavedCut?publishRestoredHomeAtSavedCut():restoringCenterWave&&!game.pauses.length?restoreCenterWaveBeforeAdvance():
        restoringShelteredMotors&&!game.pauses.length?runGateMotionAdvance(restoreShelteredClosingGates).then(finishGateMotion):
+       encounterFlightCut&&encounterFlightCut.phase!=='spawn'&&!game.pauses.length?
+       advanceEncounterFlightCut(encounterFlightCut).then(motion=>{
+        if(!motion.encounterFlightLoss)return finishGateMotion(motion);
+        stepsExecuted=0;
+        pendingFlightRecoveryCut={...motion.encounterFlightLoss,remainingSeconds:command.seconds};
+       }):
        closing?runGateMotionAdvance(owner=>{
         owner.unattended=true;
         owner.idle=closing.idle?.binding;
@@ -3967,6 +4151,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         return commitClosingGateMotion(closing.expected,closing.motors,owner);
        }).then(finishGateMotion):runSteps(0);}catch(error){finishCapture();throw error;}
      if(pending){
+       const flightOwner=encounterFlightCut;
        const gateOwner=gateMotionAdvance;
        const done=advanceResult=pending.finally(finishCapture).then(()=>{
          // Motion acquired during the cut is outside the sampled tick tape.
@@ -3999,6 +4184,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          owner?.lossClaim?.reject(error);
          throw error;
        });
+       if(flightOwner&&flightOwner.phase!=='spawn')flightOwner.done=done;
        if(gateOwner)gateOwner.done=done;
        if(pendingNightHome){
          pendingNightHome.done=done.finally(()=>{nightHomeAdvance=null;});

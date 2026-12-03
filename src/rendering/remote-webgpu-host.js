@@ -2989,7 +2989,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
            routeControl=createNativeRouteControl({authorityEpoch:message.authorityEpoch,
              restoredRefugeReturn:message.restoredRefugeReturn??null,restoredFlight:message.restoredFlight??null,initialNativeSession:message.clock?.nativeSession,recoveredAnimalId,recoveredInitialIdleBodies:recoveryInitialBodies,nativeIdleCycles:recoveryCycles,pendingIdleCycleRequests:message.pendingIdleCycleRequests??[],
              recoveredCropWave:recoverySource?.cropWave?recoverySource:null,
+
              recoveredFlightHome:message.restoredFlight&&recovery?.kind===18?recovery.proof:null,
+             recoveredPendingFlight:recoverySource?.pendingFlight??null,
+             recoveredFlightFarm:message.restoredFlight?.version===3&&recovery?.kind===23?recovery.proof:null,
              initialSequence:message.sequence,initialTime:message.effectiveTime,routes:message.routes,restoredWallRepairs:message.restoredWallRepairs??[],pendingTaskRequests:message.pendingTaskRequests??[],pendingActionRequests:message.pendingActionRequests??[],pendingHomeRequests:message.pendingHomeRequests??[],pendingInitialIdleRequests:message.pendingInitialIdleRequests??[],pendingIdleStrollRequests:message.pendingIdleStrollRequests??[],pendingAnimalCrop:message.pendingAnimalCrop??null,pendingAnimalCropCohort:message.pendingAnimalCropCohort??null,pendingFarmArrivalRequests:message.pendingFarmArrivalRequests===undefined?[]:message.pendingFarmArrivalRequests,pendingDeliveryRestores:message.pendingDeliveryRestores===undefined?[]:message.pendingDeliveryRestores});
            uninstalledNativeBaseline=null;
            nativeMutationOpportunityEnabled=message.mutationOpportunityVersion===1;

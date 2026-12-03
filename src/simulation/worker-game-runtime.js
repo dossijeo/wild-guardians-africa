@@ -104,12 +104,13 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
    if(motion!==undefined){
     const boundary=copyNativeWorldBoundary(motion?.worldBoundary),remaining=motion?.remainingSeconds,done=result.stepsExecuted;
     const ruin=motion?.kind===4;
-    const restoredHome=motion?.kind===18;
+    const restoredHome=motion?.kind===18,flightStop=motion?.kind===24;
+    const spawn=flightStop&&motion.phase==='spawn';
     const nightHome=motion?.kind===19;
     const retirement=nightHome&&motion.phase==='retired'?copyNativeHomeArrivalAttestation(motion.retirement):null;
     const actor=Number.isSafeInteger(motion?.actorId)&&motion.actorId>0;
     const attack=motion?.kind===27?Number.isSafeInteger(motion.attackId)&&motion.attackId>0:motion?.attackId===undefined;
-    if(item.kind!=='steps'||motion?.version!==1||![4,18,19,26,27].includes(motion.kind)||!attack||
+    if(item.kind!=='steps'||motion?.version!==1||![4,18,19,24,26,27].includes(motion.kind)||!attack||
        !boundary||!Number.isFinite(result.elapsed)||boundary.effectiveTime>result.elapsed||!Number.isSafeInteger(done)||
        !Number.isFinite(remaining)||remaining>command.seconds||result.unchanged||cut!==undefined||
        restoredHome&&(done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed)||
@@ -121,6 +122,9 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
            (retirement?done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed||
              retirement.reference.actorId!==motion.actorId||!sameNativeWorldBoundary(retirement.reference.worldBoundary,boundary):
              motion.phase!=='endpoint'||motion.retirement!==undefined):
+         flightStop?!actor||remaining<0||done<(remaining?0:1)||done>planned-(remaining?1:0)||
+           (spawn?!result.events?.some(event=>event.type==='RaidSpawned'&&event.simulationTime===result.elapsed):
+             motion.phase!=='stopped'||done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed):
          !actor||done<0||done>=planned||remaining<=0))
      throw Error('Invalid center motion publication boundary');
     if(remaining===command.seconds)queue.unshift({kind:'steps',count:planned-done,seconds:item.seconds,fast:item.fast});
