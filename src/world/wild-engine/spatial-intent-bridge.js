@@ -290,12 +290,16 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(boundary&&wasm.spatial_world_resource_snapshot?.()!==1)throw Error('Native world changed outside its committed resource boundary');
     return boundary;
   };
-  const nativeRetainedGateRemoval=()=>{
+  const nativeCommittedGateRemoval=()=>{
     const proof=committedGateRemoval;
     if(!proof||!sameNativeWorldBoundary(nativeWorldResourceBoundary(),proof.binding.reference.worldBoundary))return null;
     const {entityId}=proof.binding.reference.removal;
     return owningState&&!owningState.structures.some(row=>row.id===entityId)&&
       session.wallBarrierIds(entityId).length===0&&!nativeGateMechanismPose(entityId)?proof:null;
+  };
+  const nativeRetainedGateRemoval=()=>{
+    const proof=nativeCommittedGateRemoval(),removal=proof?.binding.reference.removal;
+    return removal?.retainedDeliveries||removal?.retainedStrolls?{previous:proof.previous,binding:proof.binding}:null;
   };
   const pruneDrainedConsumers=()=>{
     for(const [publication] of controlConsumers)if(publication.status?.().drained)controlConsumers.delete(publication);
@@ -3323,7 +3327,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     },(mark,...boundary)=>{
       if(validate()!==true)return {status:-2};
       const commit=removal?wasm.spatial_world_gate_removal_commit_bound:hasGates?wasm.spatial_world_gate_addition_commit_bound:wasm.spatial_world_proposal_barriers_commit_bound;
-      const previous=nativeWorldBoundary();
+      const previous=nativeWorldBoundary(),opening=removal&&nativeGateMechanismPose(removal.entityId)?.opening;
       const status=commit(...boundary,preparedReference.worldBoundary.ticket);if(status!==1)return {status};mark();
       const pointer=wasm.spatial_world_barrier_binding_ptr();if(!pointer||wasm.spatial_world_proposal_result_count()!==count)throw Error('Native addition receipt unavailable');
       const proof=Array.from(new Float64Array(wasm.memory.buffer,pointer,5)),expected=[1,preparedReference.worldBoundary.ticket,preparedReference.worldBoundary.effectiveTime,boundary[1],boundary[3]];
@@ -3334,8 +3338,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       // validate, and project must adopt these exact IDs synchronously.
       const projection=project({ids:issued.nativeIds,worldBoundary:nativeWorldBoundary(),nativeBarrierAdditionBinding:issued});
       if(projection!==true)throw Error('Native solid addition Game projection was not synchronous and successful');
-      if(previous&&(issued.reference.removal?.retainedDeliveries||issued.reference.removal?.retainedStrolls))
-        committedGateRemoval=Object.freeze({previous,binding:issued});
+      if(previous&&issued.reference.removal)
+        committedGateRemoval=Object.freeze({previous,binding:issued,opening});
       const published=session.publishNativeWorldResources(committedWorldBoundary),resources=copyNativeBarrierAdditionResources({...published,phase:'committed',worldBoundary:nativeWorldBoundary(),nativeBarrierAdditionBinding:issued});
       if(onNativeWorldResources)onNativeWorldResources({...published,worldBoundary:nativeWorldBoundary(),nativeBarrierAdditionBinding:issued});
       mark({ids,resources,nativeBarrierAdditionBinding:issued});return {status:1,value:{ids,resources,nativeBarrierAdditionBinding:issued}};
@@ -3672,18 +3676,26 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     return {...value,request,settledGates,
       pose:{x:p[0],z:p[1],yaw:p[4],radius:q.pose.radius,runPhase:p[9],walkPhase:p[10],carryPhase:p[11],runRemaining:p[14]}};
   };
-  function stoppedRouteGateSources(proof,predecessor,template){
+  function stoppedRouteGateSources(proof,predecessor,template,removed,removedOpening){
     const {worldBoundary,gates}=proof.reference;
     const at=nativeCausalClock().committedThrough,settledGates=[];
     if(template.gates.length!==predecessor.gateIds.length||proof.reference.routes.length===1&&
        gates.some(gate=>!predecessor.gateIds.includes(gate.gateId)))return null;
     for(const motor of template.gates){
+      const index=gates.findIndex(gate=>gate.gateId===motor.gateId);
+      if(motor.entityId===removed?.entityId){
+        if(motor.mechanism!==removed.mechanismId||!Number.isFinite(removedOpening))return null;
+        if(index<0){
+          if(!stoppedGatePlateau(motor,predecessor,worldBoundary.effectiveTime,removedOpening))return null;
+          settledGates.push({gateId:motor.gateId,mechanism:motor.mechanism,opening:removedOpening});
+        }else if(gates[index].mechanism!==motor.mechanism||proof.projection.gateEffects.rows[index*3+2]!==removedOpening)return null;
+        continue;
+      }
       const pose=nativeGateMechanismPose(motor.entityId),wall=owningState.structures.find(s=>s.id===motor.entityId);
       if(!predecessor.gateIds.includes(motor.gateId)||!wall?.gate||wall.status!=='intact'||wall.hp!==wall.maxHp||wall.wallPresentation||
          !pose||pose.nativeSession!==worldBoundary.nativeSession||pose.authorityEpoch!==worldBoundary.authorityEpoch||
          pose.sampledAt!==at||pose.opening!==wall.gateOpen||pose.mechanism!==motor.mechanism||pose.modelId!==motor.modelId||
          !motor.rootMatrix.every((value,i)=>value===pose.rootMatrix[i]))return null;
-      const index=gates.findIndex(gate=>gate.gateId===motor.gateId);
       if(index>=0){
         if(gates[index].mechanism!==pose.mechanism||proof.projection.gateEffects.rows[index*3+2]!==pose.opening)return null;
       }else{
@@ -3696,14 +3708,18 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   const stoppedFarmTaskRecovery=actor=>stoppedTaskRecovery(committedWorkerFarmStops.get(typeof actor==='number'?actor:numericId(actor)),actor);
   const stoppedFarmArrivalRecovery=actorId=>{
     const held=nativeFarmArrivalHeldExecution(actorId),value=held&&committedWorkerFarmStops.get(held.actorId),clock=nativeCausalClock();
+    const world=nativeWorldBoundary(),stopped=value?.proof.reference.worldBoundary;
     if(!value||held.executedThrough!==owningState.elapsed||clock?.committedThrough!==held.executedThrough||
-       value.revokedSequence>clock.intentSequence||!nativeRecoveryCovers(nativeWorldBoundary(),value.proof.reference.worldBoundary))return null;
-    const settledGates=stoppedRouteGateSources(value.proof,value.farm,value.farmTemplate);
+       value.revokedSequence>clock.intentSequence||!nativeRecoveryCovers(world,stopped))return null;
+    const commit=nativeCommittedGateRemoval(),removed=commit?.binding.reference.removal;
+    const removal=removed&&sameNativeWorldBoundary(commit.previous,stopped)&&
+      value.farmTemplate.gates.some(gate=>gate.entityId===removed.entityId)?commit.binding:null;
+    const settledGates=stoppedRouteGateSources(value.proof,value.farm,value.farmTemplate,removal?removed:null,commit?.opening);
     if(!settledGates)return null;
     try{
       const worker=owningState.workers.find(item=>item.id==='worker-'+held.actorId);
       if(!heldFarmMatchesGame(owningState,worker,held))return null;
-      return {...copyStop24Source({...value,held,settledGates}),farmTemplate:value.farmTemplate};
+      return {...copyStop24Source({...value,held,settledGates,...(removal?{removal}:{})}),farmTemplate:value.farmTemplate};
     }
     catch{return null;}
   };

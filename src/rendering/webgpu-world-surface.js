@@ -1,6 +1,6 @@
 import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,matchesCenterRuinCommit,verifiesCenter} from '../world/native-center-ruin-source.js';
-import {copyNativeRecoveryGroup,copyNativeRuinMotors,copyPendingFlightRecovery,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredSharedTaskGate,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
+import {copyNativeRecoveryGroup,copyNativeRuinMotors,copyPendingFlightRecovery,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedTaskGate,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
 import {pendingWorkerRecoveryMatches} from '../world/native-pending-worker-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
 import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePendingNightCenterMatches,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
@@ -973,9 +973,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       return {resources,execution,profile,crop,ref,actorId:(crop?'animal-':'worker-')+execution.actorId};
     });
     const replayed=preparedNativeWorldBoundary,boundary=grouped?source.worldBoundary:members[0].ref.worldBoundary;
-    const sharedTaskGate=recoveredSharedTaskGate(members.map(({profile,execution})=>({kind:profile.kind,proof:execution.binding})),boundary);
-    const retainedRemoval=source.retainedGateRemoval===undefined?null:copyNativeRecoveryGroup({...source,
-      members:members.map(({profile,execution})=>({kind:profile.kind,proof:execution.binding}))},boundary).retainedGateRemoval.binding.reference;
+    const proofs=members.map(({profile,execution})=>({kind:profile.kind,proof:execution.binding}));
+    const sharedTaskGate=recoveredSharedTaskGate(proofs,boundary);
+    const retainedRemoval=source.retainedGateRemoval===undefined?recoveredGateRemovalReference(source,proofs):
+      copyNativeRecoveryGroup({...source,members:proofs},boundary).retainedGateRemoval.binding.reference;
     const removalCurrent=()=>!retainedRemoval||!state.structures.some(row=>row.id===retainedRemoval.removal.entityId)&&
       state.events.some(event=>event.type==='WallRemoved'&&event.targetId===retainedRemoval.removal.entityId&&
         event.simulationTime===retainedRemoval.worldBoundary.effectiveTime);

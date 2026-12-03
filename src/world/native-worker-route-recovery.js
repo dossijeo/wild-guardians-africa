@@ -745,7 +745,7 @@ export function matchesRecoveredCropWaveFinishedBodies(rows,expected){
 }
 
 export function recoveredGateRemovalReference(source,members=source?.members){
- const stop=members?.find(({kind})=>kind===25)?.proof;
+ const stop=members?.find(({kind,proof})=>(kind===24||kind===25)&&proof.removal)?.proof;
  return source?.retainedGateRemoval?.binding.reference??stop?.removal?.reference;
 }
 

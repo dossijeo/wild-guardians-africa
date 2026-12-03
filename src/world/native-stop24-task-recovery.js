@@ -3,7 +3,8 @@ import {copyNativeFarmArrivalHeldExecution,copyNativeFarmArrivalRouteAttestation
 import {copyNativeIdleStrollAttestation,copyNativeIdleStrollProposal,sameNativeIdleStrollReference} from './native-idle-stroll.js';
 import {copyNativeTaskRequestReference} from './native-task-request-reference.js';
 import {copyNativeSuspendedBodyReference,sameNativeSuspendedBodyReference} from './native-suspended-body-reference.js';
-import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
+import {copyNativeWorldBoundary,nativeWorldBoundaryCovers,sameNativeWorldBoundary} from './native-world-boundary.js';
+import {copyNativeBarrierAdditionAttestation} from './native-barrier-addition.js';
 import {nativeFarmArrivalStopCodec,nativeIdleStrollStopCodec,nativeStoppedGateClockMatches,nativeStoppedPoseRows,NATIVE_STOP_POSE_FIELDS} from './native-worker-route-stop-codec.js';
 import {sameNativeRouteReference} from './native-route-reference.js';
 
@@ -64,8 +65,6 @@ function copyStoppedTaskSource(kind,input){
  const selector=codec.copyStoppedBody({kind:codec.stoppedBodyKind,version:1,actorId:source.actorId,stop:r});
  const bodyReference=copyNativeSuspendedBodyReference({kind:'native-suspended-body',version:1,nativeRoute:owner.nativeRoute,
    worldBoundary:boundary,bodyId:owner.bodyId,resumeGeneration:owner.resumeGeneration,suspendedAt:boundary.effectiveTime});
- const reference=Object.freeze({actorId:source.actorId,bodyId:source.bodyId,worldBoundary:boundary,selector,
-   epoch:previous.preparedReference.worldBoundary.effectiveTime});
  if(held){
    const p=stop.projection.routeEffects.rows.slice(8,26),h=held.resumeHandle;
    if(input.request!==undefined||!sameNativeFarmArrivalRouteReference(held.sourceReference,source)||
@@ -75,9 +74,21 @@ function copyStoppedTaskSource(kind,input){
      throw Error('Held Farm differs from its acquired Stop24 projection');
  }
  const settledGates=copySettledStopGates(input.settledGates,stop,previous);
+ const removal=input.removal===undefined?null:copyNativeBarrierAdditionAttestation(input.removal);
+ if(removal){
+   const {worldBoundary:current,removal:gate,sourceControlSequence}=removal.reference;
+   const stoppedGate=gate&&[...predecessorStopGates(stop,previous),...settledGates].find(row=>
+     'structure-'+row.gateId===gate.entityId&&row.mechanism===gate.mechanismId);
+   const prepared=removal.preparedReference.worldBoundary;
+   if(!held||!stoppedGate||!nativeWorldBoundaryCovers(prepared,boundary)||prepared.ticket<=boundary.ticket||
+      current.effectiveTime!==held.executedThrough||sourceControlSequence<revokedSequence)
+     throw Error('Invalid committed Stop24 gate removal');
+ }
+ const reference=Object.freeze({actorId:source.actorId,bodyId:source.bodyId,worldBoundary:removal?.reference.worldBoundary??boundary,selector,
+   epoch:previous.preparedReference.worldBoundary.effectiveTime});
  return Object.freeze({kind:held?'native-stop24-held-recovery':`native-stop${kind}-task-recovery`,version:1,proof:stop,[field]:previous,
    ...(held?{held}:{request}),revokedSequence,reference,bodyReference,
-   ...(settledGates.length?{settledGates}:{})});
+   ...(settledGates.length?{settledGates}:{}),...(removal?{removal}:{})});
 }
 export const copyStop24Source=input=>copyStoppedTaskSource(24,input);
 export const copyStop12Source=input=>copyStoppedTaskSource(12,input);

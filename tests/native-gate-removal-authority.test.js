@@ -7,6 +7,7 @@ import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {NATIVE_STOP_POSE_FIELDS} from '../src/world/native-worker-route-stop-codec.js';
+import {copyStop24Resources} from '../src/world/native-stop24-task-recovery.js';
 import {centerServicePoint} from '../src/world/centers.js';
 import {rational} from '../src/simulation/money.js';
 import {awakeningState} from '../src/simulation/awakenings.js';
@@ -109,11 +110,14 @@ async function validateHeldFarmClient(source,nativeWorkerLifecycle,error){
   else assert.deepEqual((await attachment).recoveredWorkerRoute.execution,source.execution);
  }finally{client.dispose();}
 }
-for(const {preparerFirst,cold} of [{preparerFirst:false},{preparerFirst:true},{preparerFirst:false,cold:true}])test(`loss after Farm Stop24 preserves its gate before removal GO (${cold?'cold age zero':preparerFirst?'preparer first':'hold first'})`,{timeout:30000},async t=>{
+for(const {preparerFirst,cold,afterGo} of [
+ {preparerFirst:false},{preparerFirst:true},{preparerFirst:false,cold:true},
+ {preparerFirst:false,afterGo:true},{preparerFirst:true,afterGo:true}
+])test(`loss after Farm Stop24 ${afterGo?'preserves committed removal':'preserves its gate before removal GO'} (${afterGo?preparerFirst?'after FIFO release':'before FIFO release':cold?'cold age zero':preparerFirst?'preparer first':'hold first'})`,{timeout:30000},async t=>{
  let withheld,releaseReady;
  const ready=new Promise(resolve=>releaseReady=resolve),ports=new MessageChannel();
  const onReady=record=>{
-  if(record.kind==='barrier-addition'){withheld=record;return ready;}
+  if(record.kind==='barrier-addition'){withheld=record;return afterGo?undefined:ready;}
  };
  let {f,gate,command}=await ordinary({nativeWorkerLifecycle:true,onReady});
  let replacement,attached=false;
@@ -126,8 +130,9 @@ for(const {preparerFirst,cold} of [{preparerFirst:false},{preparerFirst:true},{p
    f=await nativeProductionAuthority(saved.state,{...savedNativeAuthorityOptions(serialize(saved.state)),drawFarmGate:true,onReady});
    await untilProduction(f,()=>f.records.some(row=>row.kind==='farm-arrival'&&row.committed));
   }
-  const cancelled=assert.rejects(f.authority.prepareNativeStructureCommand(command),/Native gate removal preparation/);
-  cancelled.catch(()=>{});
+  const preparing=f.authority.prepareNativeStructureCommand(command);
+  const cancelled=afterGo?null:assert.rejects(preparing,/Native gate removal preparation/);
+  cancelled?.catch(()=>{});
   await untilProduction(f,()=>withheld,{publish:false});
   const abandoned=assert.rejects(withheld.packet.presented);
   abandoned.catch(()=>{});
@@ -141,13 +146,27 @@ for(const {preparerFirst,cold} of [{preparerFirst:false},{preparerFirst:true},{p
   assert(body?.projection);
   if(cold)assert.equal(body.projection.age,0);
   assert.equal(oldMotor.opening,Math.fround(cut.structures.find(row=>row.id===gate.id).gateOpen));
-  if(preparerFirst){f.retireResourceEndpoint();releaseReady();await cancelled;}
+  let committed;
+  if(afterGo){
+   await preparing;
+   const result=await f.structureCommand(command);
+   assert.equal(result.value,true,result.rejection);
+   assert.equal(result.events.filter(event=>event.type==='WallRemoved'&&event.targetId===gate.id).length,1);
+   committed=result.nativeWorldResources.find(row=>row.nativeBarrierAdditionBinding).worldBoundary;
+   assert(committed.ticket>old.worldBoundary.ticket);
+   await flush();await f.host.idle();
+   const draw=f.host.inspect();
+   assert.equal(draw.nativeRouteFrame.sequence,old.sequence);
+   assert.equal(draw.pendingSequence,withheld.packet.sequence);
+   if(preparerFirst)await f.authority.finishNativeStructureCommand(command);
+  }else if(preparerFirst){f.retireResourceEndpoint();releaseReady();await cancelled;}
   const losing=f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
   losing.catch(()=>{});
-  f.gpu.device.destroy();if(!preparerFirst){f.retireResourceEndpoint();releaseReady();}
+  f.gpu.device.destroy();if(afterGo||!preparerFirst){f.retireResourceEndpoint();releaseReady();}
   const hold=await losing;
+  if(afterGo&&!preparerFirst)await f.authority.finishNativeStructureCommand(command);
   await cancelled;await abandoned;
-  assert.equal(withheld.committed,false);
+  if(!afterGo)assert.equal(withheld.committed,false);
   const route=await f.authority.terminalWorkerRoute();
   assert.deepEqual(route,{kind:24,actorId});
   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted/);
@@ -158,9 +177,17 @@ for(const {preparerFirst,cold} of [{preparerFirst:false},{preparerFirst:true},{p
   const {reference:ref,held}=source.execution.binding,{host,client}=replacement;
   if(cold)assert.equal(held.sourceReference.worldBoundary.effectiveTime,held.suspendedAt);
   assert.equal(ref.bodyId,stopped.resources.nativeStop.routes[0].bodyId);
-  assert.deepEqual(ref.worldBoundary,old.worldBoundary);
+  assert.deepEqual(ref.worldBoundary,committed??old.worldBoundary);
+  assert.deepEqual(ref.selector.stop.worldBoundary,old.worldBoundary);
   assert.deepEqual(source.execution.pose,held.pose);
   for(const key of ['x','z','runPhase','walkPhase','carryPhase'])assert.equal(held.pose[key],cut.workers[0][key]);
+  if(afterGo){
+   const forged=structuredClone(source.resources),{removal}=forged.stoppedTaskBinding;
+   removal.reference.removal.mechanismId++;
+   removal.preparedReference.removal.mechanismId++;
+   assert.throws(()=>copyStop24Resources(forged),/Invalid committed Stop24 gate removal/);
+   await validateHeldFarmClient(source,true);
+  }
   if(cold){
    const error=/Invalid replacement committed assignment/;
    await validateHeldFarmClient(source,false,error);
@@ -178,10 +205,14 @@ for(const {preparerFirst,cold} of [{preparerFirst:false},{preparerFirst:true},{p
   const stoppedGroup=group([{...clock,semantic:'relative'},...['age',...Object.keys(NATIVE_STOP_POSE_FIELDS)]
    .map(stopField=>({...clock,semantic:'stop-value',stopField}))]);
   const motor=group([{semantic:'stop-value',stopField:'opening',epoch:oldMotor.epoch,nativeStopped:oldMotor.nativeStopped}]);
-  const frame=groups=>replacement.frame(0,{nativeWorldBoundary:ref.worldBoundary,
+  const frame=(groups,nativeWorldBoundary=ref.worldBoundary)=>replacement.frame(0,{nativeWorldBoundary,
    clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
-  await assert.rejects(frame([stoppedGroup]),/Replacement requires its bound worker clock/);
-  const drawing=frame([stoppedGroup,motor]);drawing.catch(()=>{});
+  if(afterGo){
+   await assert.rejects(frame([stoppedGroup],old.worldBoundary));
+   await assert.rejects(frame([stoppedGroup,motor]),/Replacement requires its bound worker clock/);
+  }else await assert.rejects(frame([stoppedGroup]),/Replacement requires its bound worker clock/);
+  const groups=afterGo?[stoppedGroup]:[stoppedGroup,motor];
+  const drawing=frame(groups);drawing.catch(()=>{});
   await flush();await host.idle();
   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
   host.present();await drawing;
@@ -189,18 +220,27 @@ for(const {preparerFirst,cold} of [{preparerFirst:false},{preparerFirst:true},{p
   assert.deepEqual(witness.projection,body.projection);
   const pick=captureNativeRoutePickFrame(host.inspect());
   assert.equal(pick.getStoppedBody(ref.selector,ref.epoch).z,Math.fround(held.pose.z));
-  assert.equal(pick.getStoppedGate(oldMotor.nativeStopped,oldMotor.epoch).opening,oldMotor.opening);
+  if(afterGo){
+   assert.equal(witness.removedGateId,gateId);
+   assert.deepEqual(witness.worldBoundary,committed);
+   assert.throws(()=>pick.getStoppedGate(oldMotor.nativeStopped,oldMotor.epoch),/no submitted projection/);
+   await assert.rejects(frame([stoppedGroup,motor]),{code:'remote-frame-native-route-obsolete'});
+  }else assert.equal(pick.getStoppedGate(oldMotor.nativeStopped,oldMotor.epoch).opening,oldMotor.opening);
   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/restored its resources/);
-  await f.attachRecoveredResources(replacement,{stoppedFarmGroups:[{selector:ref.selector,group:[stoppedGroup,motor]}]});attached=true;
+  await f.attachRecoveredResources(replacement,{stoppedFarmGroups:[{selector:ref.selector,group:groups}]});attached=true;
   assert(f.authority.resumeNativeIntentProduction(hold));
   let after;
   for(let i=0;i<150;i++){after=f.advance(.05);await f.present();if(after.workers[0].z<gate.z-.8)break;}
-  assert(after.workers[0].z<gate.z-.8,'The resumed Farm must cross its original gate');
+  assert(after.workers[0].z<gate.z-.8,'The resumed Farm must cross the former gate position');
   const acquisitions=f.records.filter(row=>row.kind==='farm-arrival'&&row.committed);
   assert.equal(acquisitions.length,2);
   assert(acquisitions.every(row=>row.resources.bodyId===ref.bodyId));
-  assert(after.structures.some(row=>row.id===gate.id));
-  assert.deepEqual(after.ledger,cut.ledger);
+  assert.equal(after.structures.some(row=>row.id===gate.id),!afterGo);
+  if(afterGo){
+   assert.deepEqual(after.ledger.entries,{...cut.ledger.entries,[command.id]:{n:'10',d:'1'}});
+   assert.equal(after.events.filter(event=>event.type==='WallRemoved'&&event.targetId===gate.id).length,1);
+   assert.equal(acquisitions.at(-1).resources.gates.length,0);
+  }else assert.deepEqual(after.ledger,cut.ledger);
   assert.deepEqual(f.faults,[]);assert.deepEqual(host.inspect().errors,[]);
   t.diagnostic(JSON.stringify({preparerFirst,cold:!!cold,at,age:witness.projection.age,body:ref.bodyId,world:ref.worldBoundary.ticket,
     removal:withheld.resources.worldBoundary.ticket,opening:oldMotor.opening,crossedAt:after.elapsed}));
