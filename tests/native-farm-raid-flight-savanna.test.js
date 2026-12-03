@@ -13,6 +13,7 @@ import {nativeProductionAuthority, untilProduction} from './helpers/native-produ
 import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
+import {nativeCenterAttackCohort} from '../src/simulation/raids.js';
 import {gatePortalPoints} from '../src/world/gate-passages.js';
 import {fixedGateProxies} from '../src/world/wild-engine/spatial-wall-bridge.js';
 
@@ -31,8 +32,8 @@ async function settle(f,pending){
  let done=false;Promise.resolve(pending).finally(()=>{done=true;}).catch(()=>{});
  await untilProduction(f,()=>done);return pending;
 }
-async function stepGateWorld(f){
- const result=await settle(f,f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+async function stepGateWorld(f,nightFastForward=false){
+ const result=await settle(f,f.command({kind:'advance',seconds:.05,steps:2,nightFastForward}));
  assert.equal(result.rejection,undefined);
  for(const key of result.residency?.missing??[])await settle(f,f.command({kind:'addChunk',key}));
  await f.present();return result;
@@ -133,6 +134,55 @@ test('a paid fixed passage in Savanna preserves Farm and Home crossings after Co
   const actual=await finish(cold);
   assert.deepEqual(actual,expected);
  }finally{await cold.close();}
+});
+
+test('a sheltered Savanna worker and the closed Palisade carry the next ordinary night through dawn',async()=>{
+ const raw=gunzipSync(readFileSync(new URL('./fixtures/sabana712-palisade-before-second-night.json.gz',import.meta.url))).toString();
+ const disk=deserialize(raw),catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
+ const {initial}=prepareSavedWorkerCheckpoint(raw,catalog,{normalizeForStart:true});
+ const [center,...walls]=disk.structures,[worker]=disk.workers;
+ const f=await nativeProductionAuthority(deserialize(initial.snapshot),{...gateWorld,...initial,drawFarmGate:true});
+ const raidEvents=[];
+ let state,spawn,ended;
+ try{
+  for(let turn=0;turn<1500;turn++){
+   const result=await stepGateWorld(f,true);
+   state=JSON.parse(result.snapshot);
+   raidEvents.push(...result.events);
+   const birth=result.events.find(event=>event.type==='RaidSpawned');
+   if(birth){
+    assert(!spawn);
+    spawn=birth;
+    assert.equal(birth.raidFacts.daytime,false);
+    assert.deepEqual(birth.raidFacts.actors.map(actor=>[actor.species,actor.hitsRemaining]),[['hyena',3]]);
+    assert.equal(state.workers[0].id,worker.id);
+    assert.equal(state.workers[0].status,'home');
+    assert(nativeCenterAttackCohort(state));
+    const invalid=state.structures.map(wall=>wall.gate?{...wall,gateOpen:.25}:wall);
+    assert(!nativeCenterAttackCohort({...state,structures:invalid}));
+   }
+   if(spawn)assert.deepEqual(state.structures.slice(1),walls);
+   const departure=result.events.find(event=>event.type==='RaidEnded');
+   if(departure){assert(!ended);ended=departure;assert.equal(state.workers[0].hits,0);}
+   if(state.day===3)break;
+  }
+  assert.equal(state.day,3);
+  assert.equal(state.result,null);
+  assert(ended&&spawn&&ended.simulationTime>spawn.simulationTime);
+  const hits=raidEvents.filter(event=>event.type==='AnimalLogicalHit');
+  assert.deepEqual(hits.map(event=>event.targetId),[center.id,center.id,center.id]);
+  const strikeIds=f.records.filter(row=>row.kind==='animal-crop-strike'&&row.committed).map(row=>`attack-${row.cropBinding.attackId}`);
+  assert.equal(new Set(strikeIds).size,3);
+  assert.deepEqual(hits.map(event=>event.attackId),strikeIds);
+  const programs=f.records.filter(row=>row.kind.startsWith('animal-crop-')&&row.committed).map(row=>row.acquiredReference);
+  assert.deepEqual(programs.map(route=>[route.kind,route.purpose]),[
+   [26,'center'],[27,'center'],[26,'center'],[27,'center'],[26,'center'],[27,'center'],[26,'retreat']]);
+  assert.equal(new Set(programs.map(route=>route.bodyId)).size,1);
+  assert.deepEqual(raidEvents.filter(event=>event.type==='StructureHit').map(event=>event.structureHit.hp),[555,530,505]);
+  assert.equal(state.structures[0].hp,505);
+  assert.equal(state.raid,null);
+  assert.deepEqual(f.faults,[]);
+ }finally{await f.close();}
 });
 
 test('a paid Savanna Palisade opens for Farm, Home and the civilian return through Continue',async()=>{
