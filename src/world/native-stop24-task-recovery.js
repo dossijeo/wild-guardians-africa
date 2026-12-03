@@ -54,7 +54,8 @@ function copyStoppedTaskSource(kind,input){
     !sameNativeRouteReference(r.sourceRoute,{actorId:source.actorId,assignmentSequence:previous.assignmentSequence,routeHandle:source.expectedRouteHandle})||
     owner.state!==4||owner.bodyId!==source.bodyId||
     !Number.isSafeInteger(revokedSequence)||revokedSequence<=previous.assignmentSequence||
-    source.worldBoundary.ticket>=r.worldBoundary.ticket||source.worldBoundary.effectiveTime>=r.worldBoundary.effectiveTime||
+    source.worldBoundary.ticket>=boundary.ticket||source.worldBoundary.effectiveTime>boundary.effectiveTime||
+    (!held&&source.worldBoundary.effectiveTime===boundary.effectiveTime)||
     r.worldBoundary.effectiveTime>=source.endTime||
     request&&(source.actorId!==request.actorId||boundary.nativeSession!==request.requestHandle.session||
       boundary.authorityEpoch!==request.requestHandle.authorityEpoch||revokedSequence>=request.requestSequence||

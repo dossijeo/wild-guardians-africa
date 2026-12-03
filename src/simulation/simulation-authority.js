@@ -2010,6 +2010,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }else for(const worker of game.workers)if(planner.nativeFarmArrivalHeldExecution(worker.id))planner.projectNativeFarmArrivalExecution(game,worker);
       owner.gateStopCut=null;
     }
+    if(removingGateId!==null)owner.stoppedFarmActors=sources.filter(({farm})=>farm).map(({actor})=>actor);
     return true;
   }
   function quoteNativeGateRemoval(command){
@@ -2219,6 +2220,19 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return loss.committed?committedStoppedGateTaskSource(source.reference.actorId)?.binding:
       stoppedGateTaskSource(source.cancellation);
   }
+  function stoppedGateFarmBinding(actorId){
+    const binding=recoveryExecution({kind:24,actorId})?.binding;
+    return binding?.held?binding:null;
+  }
+  function stoppedGateFarmsCurrent(farms=[]){
+    return farms.every(({actorId,binding})=>nativeWorkerRouteRecoveryProfile(24).sameAttestation(stoppedGateFarmBinding(actorId),binding));
+  }
+  function stoppedGateRecoveryIncludes(loss,route){
+    if(loss.active)return activeGateStopRecoveryCurrent(loss.active,route);
+    const members=game.workers.length===1?[route]:route.version===2&&route.members;
+    return Array.isArray(members)&&loss.sources.every(({reference})=>members.some(({kind,actorId})=>kind===25&&actorId===reference.actorId))&&
+      (loss.farms??[]).every(farm=>members.some(({kind,actorId})=>kind===24&&actorId===farm.actorId));
+  }
   async function retireCommittedStoppedGateRemoval(cuts,holdId,owner){
     const resources=nativeResourcePreparation,control=nativeIntentControl;
     const [cut]=cuts;
@@ -2283,8 +2297,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return Promise.reject(Error('Native gate removal is outside its recoverable preparation cut'));
     const sources=(owner.stoppedTasks??[]).map(stoppedGateTaskSource);
     const active=gateStopCut?.source;
-    if((sources.length||active)&&(!Number.isSafeInteger(lossHoldId)||lossHoldId<1||sources.some(source=>!source)))
-      return Promise.reject(Error('Native gate removal lacks its retained Stop25 task'));
+    const farms=(owner.stoppedFarmActors??[]).map(actorId=>({actorId,binding:stoppedGateFarmBinding(actorId)}));
+    const retained=sources.length||active||farms.length;
+    if(retained&&(!Number.isSafeInteger(lossHoldId)||lossHoldId<1||sources.some(source=>!source)||farms.some(({binding})=>!binding)))
+      return Promise.reject(Error('Native gate removal lacks its retained worker sources'));
     // Cancel only the unconsumed proposal. Recovery takes the producer hold
     // before cancelling callbacks, so the ordinary command cannot resume it.
     owner.drawLoss=true;
@@ -2303,9 +2319,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         const retired=control.connections().current;
         if(!current()||!callbacks.terminal||!callbacks.callbacksSettled||!draw||!retired?.drained||
            !sameNativeWorldBoundary(retired.worldBoundary,cut.world))throw Error('Terminal draw changed the unconsumed gate removal cut');
-        if(sources.length||active){
-          if(sources.some(source=>!sameTask25RecoverySource(stoppedGateTaskSource(source.cancellation),source)))throw Error('Terminal draw changed its retained Stop25 task');
-          stoppedGateTaskLoss={owner,holdId:lossHoldId,receipt,sources,active,replacementProved:false};
+        if(retained){
+          if(!stoppedGateFarmsCurrent(farms)||sources.some(source=>!sameTask25RecoverySource(stoppedGateTaskSource(source.cancellation),source)))
+            throw Error('Terminal draw changed its retained worker sources');
+          stoppedGateTaskLoss={owner,holdId:lossHoldId,receipt,sources,active,farms,replacementProved:false};
         }
         return receipt;
       });
@@ -2386,13 +2403,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
     if(kind===12||kind===24){
       const id=typeof actorId==='number'?'worker-'+actorId:actorId;
-      const held=kind===24&&planner.nativeFarmArrivalContinuationSource(id);
-      const found=held?planner.stoppedFarmArrivalRecovery(id):exactStoppedTaskRecovery(id,{withPeers:kind===12});
+      const held=kind===24?planner.stoppedFarmArrivalRecovery(id):null;
+      const found=held??exactStoppedTaskRecovery(id,{withPeers:kind===12});
       if(!found||!!found.stroll!==(kind===12))return null;
       const binding=(kind===12?copyStop12Source:copyStop24Source)(found);
-      if(held&&JSON.stringify(held)!==JSON.stringify(binding.held))return null;
       return {kind:'native-stopped-task-execution',version:1,binding,actorId:binding.reference.actorId,
-        bodyId:binding.reference.bodyId,executedThrough:game.elapsed,pose:held?held.pose:found.pose,
+        bodyId:binding.reference.bodyId,executedThrough:game.elapsed,pose:binding.held?.pose??found.pose,
         ...(kind===12?{strollTemplate:found.strollTemplate}:{farmTemplate:found.farmTemplate})};
     }
     if(kind===17){
@@ -2755,6 +2771,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         const group=ordinaryWorkerRecovery(stoppedGateTaskLoss);
         return group?{version:2,members:group.members}:null;
       }
+      if(stoppedGateTaskLoss.farms?.length===1)return {kind:24,actorId:stoppedGateTaskLoss.farms[0].actorId};
       const {actorId}=stoppedGateTaskLoss.sources[0].reference;
       return recoveryExecution({kind:25,actorId})?{kind:25,actorId}:null;
     }
@@ -2870,7 +2887,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return {kind,actorId:reference.actorId};
   }
   function recoveryGroup(route){
-    if(stoppedGateTaskLoss?.sources.length&&route.version===2){
+    if((stoppedGateTaskLoss?.sources.length||stoppedGateTaskLoss?.farms?.length)&&route.version===2){
       if(Object.keys(route).some(key=>!['version','members','idleCyclePhases'].includes(key)))return null;
       const live=ordinaryWorkerRecovery(stoppedGateTaskLoss);
       return live&&JSON.stringify(route.members)===JSON.stringify(live.members)?live:null;
@@ -3231,6 +3248,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(stoppedGateTask&&(!stoppedGateTask.replacementProved||stoppedGateTask.receipt!==receipt||!nativeProduction.isQuiesced(receipt)||
          nativeResourcePreparation?.status().phase!=='running'||
          stoppedGateTask.active&&!activeGateStopRecoveryCurrent(stoppedGateTask.active)||
+         !stoppedGateFarmsCurrent(stoppedGateTask.farms)||
          stoppedGateTask.sources.some(source=>!sameTask25RecoverySource(stoppedGateTaskLossSource(stoppedGateTask,source),source))))
         throw Error('Replacement has not submitted the retained Stop25 task or restored its resources');
       if(nativeProduction){
@@ -3273,10 +3291,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     async attachHeldWorkerRoute(port,transportSession,holdId,receipt,route){
       if(!Number.isSafeInteger(holdId)||holdId<1||closed||nativeProduction?.status().phase!=='suspended'||
          stoppedGateTaskLoss&&(stoppedGateTaskLoss.holdId!==holdId||stoppedGateTaskLoss.receipt!==receipt||
-           (stoppedGateTaskLoss.active?!activeGateStopRecoveryCurrent(stoppedGateTaskLoss.active,route):
-             game.workers.length===1?route.kind!==25||route.actorId!==stoppedGateTaskLoss.sources[0].reference.actorId:
-             route.version!==2||!stoppedGateTaskLoss.sources.every(({reference})=>
-               route.members?.some(({kind,actorId})=>kind===25&&actorId===reference.actorId))))||
+           !stoppedGateRecoveryIncludes(stoppedGateTaskLoss,route)||!stoppedGateFarmsCurrent(stoppedGateTaskLoss.farms))||
          route.encounter===true&&encounterDraftAdvance?.published?.holdId!==holdId||
          centerRuinAdvance?.published&&centerRuinAdvance.published.holdId!==holdId||
          carryRaidLoss&&(carryRaidLoss.lossHoldId!==holdId||carryRaidLoss.receipt!==receipt||
@@ -3412,7 +3427,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(stoppedGateTaskLoss){
         const loss=stoppedGateTaskLoss;
         const removal=loss.sources[0]?.removal?.reference;
-        if(loss.holdId!==holdId||loss.receipt!==receipt||loss.active&&!activeGateStopRecoveryCurrent(loss.active,route)||
+        if(loss.holdId!==holdId||loss.receipt!==receipt||!stoppedGateRecoveryIncludes(loss,route)||!stoppedGateFarmsCurrent(loss.farms)||
            loss.sources.some(source=>!sameTask25RecoverySource(
            live.executions.find(({actorId})=>actorId===source.reference.actorId)?.binding,source))||
            removal&&(draw.removedGateId!==Number(removal.removal.entityId.slice(10))||!sameNativeWorldBoundary(draw.worldBoundary,removal.worldBoundary)))

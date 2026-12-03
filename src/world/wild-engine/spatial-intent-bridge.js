@@ -203,6 +203,12 @@ function normalizeNativeIntentRestoration(state,wasm){
   for(const {worker,home} of strolls)if(home)Object.assign(worker,home);else worker.nativeRouteAdmission='pending-stroll-resources';
 }
 
+function heldFarmMatchesGame(state,worker,held){
+  const {pose,goal,centerId}=nativeFarmArrivalHeldState(state,worker),request=held.sourceReference.sourceRequest;
+  return held.executedThrough===state.elapsed&&request.centerId===centerId&&request.workerProfile===worker.profile&&
+    Object.keys(pose).every(key=>pose[key]===held.pose[key])&&Object.keys(goal).every(key=>goal[key]===request.goal[key]);
+}
+
 export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRaidFlight=false,nativeWorkerLifecycle=false,qualifyRaidEncounter=false,authorityEpoch=globalThis.crypto.randomUUID(),onNativeWorldResources=null}={}){
   if(onNativeWorldResources!==null&&typeof onNativeWorldResources!=='function')throw TypeError('Invalid native world resource observer');
   if(typeof authorityEpoch!=='string'||!authorityEpoch||authorityEpoch.length>256)
@@ -1018,9 +1024,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
           throw Error('Held raid routes changed before bootstrap');
       }
     }else if(recoveredWorkerRoute?.kind===24){
-      const source=stoppedFarmTaskRecovery(recoveredWorkerRoute.proof.reference.actorId);
-      if(count||strolls.length||homes.length||farmCount||!sameStop24Source(source,recoveredWorkerRoute.proof))
+      const {proof}=recoveredWorkerRoute,actor=proof.reference.actorId;
+      const source=proof.held?stoppedFarmArrivalRecovery(actor):stoppedFarmTaskRecovery(actor);
+      if(count||strolls.length||homes.length||farmCount||!sameStop24Source(source,proof))
         throw Error('Held Stop24 task changed before bootstrap');
+      recoveredHeldFarms=proof.held?1:0;
     }else if(recoveredWorkerRoute?.kind===12){
       const source=stoppedStrollTaskRecovery(recoveredWorkerRoute.proof.reference.actorId);
       if(count||strolls.length||homes.length||farmCount||!sameStop12Source(source,recoveredWorkerRoute.proof))
@@ -3692,7 +3700,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
        value.revokedSequence>clock.intentSequence||!nativeRecoveryCovers(nativeWorldBoundary(),value.proof.reference.worldBoundary))return null;
     const settledGates=stoppedRouteGateSources(value.proof,value.farm,value.farmTemplate);
     if(!settledGates)return null;
-    try{return {...copyStop24Source({...value,held,settledGates}),farmTemplate:value.farmTemplate};}
+    try{
+      const worker=owningState.workers.find(item=>item.id==='worker-'+held.actorId);
+      if(!heldFarmMatchesGame(owningState,worker,held))return null;
+      return {...copyStop24Source({...value,held,settledGates}),farmTemplate:value.farmTemplate};
+    }
     catch{return null;}
   };
   const stoppedStrollTaskRecovery=actor=>stoppedTaskRecovery(committedStrollStop,actor);
@@ -6969,8 +6981,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
     const actor=typeof actorId==='number'?actorId:numericId(actorId),state=observedTaskState??sourceState,worker=state?.workers.find(w=>numericId(w.id)===actor);
     if(!worker||worker.nativeRouteAdmission!=='native-farm-arrival-held'||dirty||pendingTaskEvents.length||pendingWorldEvents.length||lastPlan?.some(r=>r.status===1&&r.workerId===actor)||contractExpired(worker,state)||state.time>=(profileEnd.get(worker.profile)??0))return null;
     const source=bridge.nativeFarmArrivalHeldExecution(actor);if(!source)return null;
-    const semantic=nativeFarmArrivalHeldState(state,worker),q=source.sourceReference.sourceRequest;
-    if(source.executedThrough!==state.elapsed||q.centerId!==semantic.centerId||q.workerProfile!==worker.profile||Object.keys(semantic.pose).some(k=>semantic.pose[k]!==source.pose[k])||Object.keys(semantic.goal).some(k=>semantic.goal[k]!==q.goal[k]))throw Error('Farm continuation differs from its actual held Game source');
+    if(!heldFarmMatchesGame(state,worker,source))throw Error('Farm continuation differs from its actual held Game source');
     return source;
   };
   const terminalIdleSource=(actorId,settled,forCheckpoint=false)=>{
