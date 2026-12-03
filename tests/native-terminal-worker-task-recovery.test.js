@@ -366,7 +366,8 @@ test('terminal Draw restores Task14 and Home18 with only the newer shared gate m
  }finally{await f.close();}
 });
 
-for(const remove of [false,true])test(`terminal Draw restores both shared-gate routes after fixed arch ${remove?'removal':'purchase'}`,async()=>{
+for(const remove of [false,true])for(const loss of ['after submit','after FIFO release','before FIFO release'])test(
+ `terminal Draw restores both shared-gate routes after fixed arch ${remove?'removal':'purchase'} ${loss}`,async()=>{
  const {state,gate,chunkKeys}=taskAndHomeAtSharedGate();
  const acquired=new Map();
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,
@@ -389,14 +390,38 @@ for(const remove of [false,true])test(`terminal Draw restores both shared-gate r
    assert.equal(result.value,true,result.rejection);
    return result.nativeWorldResources[0].nativeBarrierAdditionBinding;
   }
-  const bought=await mutate({kind:'placeStructure',id:'buy-fixed-adobe',structure:{kind:'wall',material:'adobe',gate:true,x:-7.8,z:8.2,yaw:.73}});
-  const arch=bought.reference.additions[0].entityId;
-  const binding=remove?await mutate({kind:'removeWall',id:'remove-fixed-adobe',targetId:arch}):bought;
+  const buy={kind:'placeStructure',id:'buy-fixed-adobe',structure:{kind:'wall',material:'adobe',gate:true,x:-7.8,z:8.2,yaw:.73}};
+  const command=remove?{kind:'removeWall',id:'remove-fixed-adobe',targetId:(await mutate(buy)).reference.additions[0].entityId}:buy;
+  const before=f.host.inspect().nativeRouteFrame;
+  let binding,cut,finished,oldSubmitCount;
+  if(loss==='after submit'){
+   binding=await mutate(command);
+   cut=f.snapshot();
+   assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,binding.reference.worldBoundary);
+  }else{
+   await settle(f.authority.prepareNativeStructureCommand(command));
+   const result=await f.structureCommand(command);
+   assert.equal(result.value,true,result.rejection);
+   binding=result.nativeWorldResources[0].nativeBarrierAdditionBinding;
+   cut=JSON.parse(result.snapshot);
+   if(loss==='after FIFO release')await f.authority.finishNativeStructureCommand(command);
+   else finished=()=>f.authority.finishNativeStructureCommand(command);
+   await flush();await f.host.idle();
+   assert.equal(f.host.inspect().nativeRouteFrame.sequence,before.sequence);
+   assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,before.worldBoundary);
+   oldSubmitCount=f.gpu.canvasSubmissions.length;
+  }
   assert.equal(binding.reference.version,remove?6:5);
-  const cut=f.snapshot();
-  assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,binding.reference.worldBoundary);
+  const arch=remove?command.targetId:binding.reference.additions[0].entityId;
   assert.equal(cut.structures.some(wall=>wall.id===arch),!remove);
-  await recoverTaskHomeAtSharedGate(f,gate,cut.elapsed,cut,{binding,acquired});
+  assert.equal(cut.commandIds.filter(id=>id===command.id).length,1);
+  assert(Object.hasOwn(cut.ledger.entries,command.id));
+  assert.equal(cut.events.filter(row=>row.type===(remove?'WallRemoved':'PlacementCommitted')&&row.targetId===arch).length,1);
+  const oldSubmission=loss==='after submit'?null:assert.rejects(f.records.findLast(row=>row.kind==='barrier-addition').packet.presented);
+  oldSubmission?.catch(()=>{});
+  await recoverTaskHomeAtSharedGate(f,gate,cut.elapsed,cut,{binding,acquired,finished});
+  await oldSubmission;
+  if(oldSubmitCount!==undefined)assert.equal(f.gpu.canvasSubmissions.length,oldSubmitCount);
  }finally{await f.close();}
 });
 
@@ -404,11 +429,17 @@ async function recoverTaskHomeAtSharedGate(f,gate,at,state,fixedBarrier){
  const gateId=Number(gate.id.slice('structure-'.length));
  const ports=new MessageChannel();let replacement,attached=false;
  try{
-  const ready=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
+  const ready=f.authority.quiesceNativeIntentProduction({forLostDraw:true,...(fixedBarrier?{lossHoldId:30}:{})});
   f.gpu.device.destroy();f.retireResourceEndpoint();const hold=await ready;
   const retired=await f.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true});
   assert(retired.terminal&&retired.callbacksSettled);
-  const route=await f.authority.terminalWorkerRoute();
+  if(fixedBarrier?.finished){
+   await fixedBarrier.finished();
+   assert.equal(f.authority.nativeIntentProductionStatus().phase,'suspended');
+   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held fixed gate world/);
+   await assert.rejects(f.authority.terminalWorkerRoute({lossHoldId:31}),/Exact fixed gate loss hold required/);
+  }
+  const route=await f.authority.terminalWorkerRoute(fixedBarrier?{lossHoldId:30}:undefined);
   assert.deepEqual(route,{version:2,members:[{kind:14,actorId:900011},{kind:18,actorId:900012}],
    ...(fixedBarrier?{retainedFixedGate:true}:{})});
   replacement=await drawFixture({capabilities:{nativeTaskStartVersion:1,nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1}},

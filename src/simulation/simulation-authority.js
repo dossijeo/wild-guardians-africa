@@ -1211,7 +1211,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     reachCost:(start,end)=>{const result=routes.reachCost(start,end);if(result?.status==='unknown'){const missing=missingCenterRouteChunks(start,end);if(missing.length)throw new SpatialChunkUnavailable(start,end,missing);}return result;}}));
    try{return prepareStructurePlacement(game,structure,nav);}finally{nav.withCenterPreview=original;}
   }
-  let nativeStructurePreparation=null,nativeStructureFailure=null,nativeResidencyAdvance=null,retiredGateRemoval=null,stoppedGateTaskLoss=null;
+  let nativeStructurePreparation=null,nativeStructureFailure=null,nativeResidencyAdvance=null,retiredStructureCommand=null,stoppedGateTaskLoss=null,fixedGateLoss=null;
   let committedGateStops=null;
   function captureNativeTopology(){
     return {...(game.villages.length>1?{version:4,polygonOwners:session.capturePolygonOwners()}:
@@ -2211,9 +2211,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function finishNativeStructureCommand(command){
     const owner=nativeStructurePreparation;
-    if(retiredGateRemoval?.identity===structureIdentity(command)){
-      const retired=retiredGateRemoval;
-      retiredGateRemoval=null;
+    if(retiredStructureCommand?.identity===structureIdentity(command)){
+      const retired=retiredStructureCommand;
+      retiredStructureCommand=null;
       return retired.release;
     }
     if(!owner?.ready||owner.identity!==structureIdentity(command))throw Error('Native structure release identity mismatch');
@@ -2268,7 +2268,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const sources=tasks.map(({binding,source})=>({...binding,taskTemplate:source.taskTemplate}));
     const loss={holdId,receipt:null,committed:true,sources,farms,removal,replacementProved:false};
     stoppedGateTaskLoss=loss;
-    if(owner){owner.drawLoss=true;retiredGateRemoval=owner;}
+    if(owner){owner.drawLoss=true;retiredStructureCommand=owner;}
     const at=game.elapsed;
     const [receipt,callbacks,draw]=await Promise.all([
       nativeProduction.quiesce({cancelTaskStartPreparation:true}),resources.settleForRecovery({waitForRetirement:true}),
@@ -2282,6 +2282,27 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        farms.length&&!committedGateFarmsCurrent(cut))
       throw Error('Terminal draw changed the committed gate removal and its stopped sources');
     loss.receipt=receipt;
+    return receipt;
+  }
+  async function retireCommittedFixedGate(owner,holdId){
+    const {receipt,control,resources,fixedGateBinding:binding}=owner;
+    const cut=ordinaryWorkerRecovery(),boundary=binding.reference.worldBoundary;
+    if(!Number.isSafeInteger(holdId)||holdId<1||fixedGateLoss||owner.drawLoss||
+       !nativeProduction.isQuiesced(receipt)||cut?.retainedFixedGate?.binding!==binding)
+      throw Error('Native fixed gate retirement has no matching hold and routes');
+    const loss={holdId,receipt,boundary,replacementProved:false};
+    fixedGateLoss=loss;
+    // The command already published its charge and geometry. Its FIFO release
+    // may finish now, but only the replacement may release native production.
+    owner.drawLoss=true;
+    if(!owner.release)retiredStructureCommand=owner;
+    const [,callbacks,draw]=await Promise.all([releaseNativeStructureCommand(owner),
+      resources.settleForRecovery({waitForRetirement:true}),control.waitForTerminalDraw()]);
+    const retired=control.connections().current;
+    if(closed||nativeStructureFailure||resources!==nativeResourcePreparation||control!==nativeIntentControl||
+       !nativeProduction.isQuiesced(receipt)||!callbacks.terminal||!callbacks.callbacksSettled||!draw||!retired?.drained||
+       !sameNativeWorldBoundary(retired.worldBoundary,boundary)||JSON.stringify(ordinaryWorkerRecovery())!==JSON.stringify(cut))
+      throw Error('Terminal draw changed the committed fixed gate or its retained routes');
     return receipt;
   }
   function activeGateStopRecovery(kind,binding,gateId){
@@ -2339,7 +2360,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       owner.fifoRetirement={sequence:owner.commandSequence,published,confirm};
       owner.rejection='La retirada de la puerta se canceló al recuperar la vista';
     }
-    if(owner.ready)retiredGateRemoval=owner;
+    if(owner.ready)retiredStructureCommand=owner;
     return Promise.all([releaseNativeStructureCommand(owner),resources.settleForRecovery({waitForRetirement:true})])
       .then(async([,callbacks])=>{
         const draw=await control.waitForTerminalDraw();
@@ -3072,6 +3093,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
 
     async terminalWorkerRoute({lossHoldId=null}={}){
       if(nativeProduction?.status().phase!=='suspended')return null;
+      if(fixedGateLoss&&fixedGateLoss.holdId!==lossHoldId)throw Error('Exact fixed gate loss hold required');
       const {current,pending,cohort}=nativeIntentControl.connections();
       if(!current||pending||cohort.consumers!==1)return null;
       let route=recoveryRoute();
@@ -3232,6 +3254,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
       if(forLostDraw){
         const owner=nativeStructurePreparation;
+        if(owner?.fixedGateBinding)return retireCommittedFixedGate(owner,lossHoldId);
         const cut=(!owner||owner.consumed&&owner.gateRemovalCut)&&committedGateStops;
         if(cut){
           const tasks=cut.sources.map(source=>committedStoppedGateTaskSource(source.reference.actorId));
@@ -3309,6 +3332,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         throw Error('Replacement has not submitted the acquired crop frame');
       if(taskLossPublication&&(!taskLossPublication.replacementProved||!nativeProduction.isQuiesced(receipt)||
          nativeResourcePreparation?.status().phase!=='running'))throw Error('Replacement has not submitted the acquired Task frame');
+      if(fixedGateLoss&&(fixedGateLoss.receipt!==receipt||!fixedGateLoss.replacementProved||
+         nativeResourcePreparation?.status().phase!=='running'||nativeIntentControl.connections().current?.closed!==false))
+        throw Error('Replacement has not submitted the held fixed gate world');
       const stoppedGateTask=stoppedGateTaskLoss;
       if(stoppedGateTask&&(!stoppedGateTask.replacementProved||stoppedGateTask.receipt!==receipt||!nativeProduction.isQuiesced(receipt)||
          nativeResourcePreparation?.status().phase!=='running'||
@@ -3329,6 +3355,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(resumed&&owner)encounterDraftAdvance=centerRuinAdvance=null;
         if(resumed&&cropLoss)cropWaveSubmissionLoss=null;
         if(resumed&&taskLossPublication)taskLossPublication=null;
+        if(resumed&&fixedGateLoss)fixedGateLoss=null;
         if(resumed&&gateMotionLoss)gateMotionLoss=null;
         if(resumed&&nightHomeLoss)nightHomeLoss=null;
         if(resumed&&gatedRefugeHold)gatedRefugeHold=null;
@@ -3356,6 +3383,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     },
     async attachHeldWorkerRoute(port,transportSession,holdId,receipt,route){
       if(!Number.isSafeInteger(holdId)||holdId<1||closed||nativeProduction?.status().phase!=='suspended'||
+         fixedGateLoss&&(fixedGateLoss.holdId!==holdId||fixedGateLoss.receipt!==receipt||route.retainedFixedGate!==true)||
          stoppedGateTaskLoss&&(stoppedGateTaskLoss.holdId!==holdId||stoppedGateTaskLoss.receipt!==receipt||
            !stoppedGateRecoveryIncludes(stoppedGateTaskLoss,route)||!stoppedGateFarmsCurrent(stoppedGateTaskLoss.farms))||
          route.encounter===true&&encounterDraftAdvance?.published?.holdId!==holdId||
@@ -3395,6 +3423,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(gateMotionLoss)gateMotionLoss.replacementProved=false;
       if(carryRaidLoss)carryRaidLoss.replacementProved=false;
       if(stoppedGateTaskLoss)stoppedGateTaskLoss.replacementProved=false;
+      if(fixedGateLoss)fixedGateLoss.replacementProved=false;
       if(nightHomeLoss)nightHomeLoss.replacementProved=false;
       if(gatedRefugeHold)gatedRefugeHold.replacementProved=false;
       const nightHome=group.nightHomeAt===undefined?{}:{nightHomeAt:group.nightHomeAt};
@@ -3421,6 +3450,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(nightHomeLoss)nightHomeLoss.replacementProved=false;
       if(gatedRefugeHold)gatedRefugeHold.replacementProved=false;
       if(stoppedGateTaskLoss)stoppedGateTaskLoss.replacementProved=false;
+      if(fixedGateLoss)fixedGateLoss.replacementProved=false;
       const cropLoss=cropWaveSubmissionLoss?.retired?cropWaveSubmissionLoss:null;
       if(cropLoss)cropLoss.replacementProved=false;
       const routes=route.members??[route],previous=recoveryGroup(route);
@@ -3501,6 +3531,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            removal&&(draw.removedGateId!==Number(removal.removal.entityId.slice(10))||!sameNativeWorldBoundary(draw.worldBoundary,removal.worldBoundary)))
           throw Error('Invalid replacement proof for the retained Stop25 task');
         loss.replacementProved=true;
+      }
+      if(fixedGateLoss){
+        if(fixedGateLoss.holdId!==holdId||fixedGateLoss.receipt!==receipt||!live.retainedFixedGate||
+           !sameNativeWorldBoundary(draw.worldBoundary,fixedGateLoss.boundary))throw Error('Invalid fixed gate replacement proof');
+        fixedGateLoss.replacementProved=true;
       }
       if(cropLoss){
         const boundary=cropLoss.data.worldBoundary;
@@ -4064,7 +4099,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        const result=owner.consume();
        if(result.status==='committed-control-failed')throw Error(result.error);
        value=result.status==='committed';
-       if(value)replanStructureTasks(owner);
+       if(value){
+        if(result.nativeBarrierAdditionBinding?.reference.version===5)owner.fixedGateBinding=result.nativeBarrierAdditionBinding;
+        replanStructureTasks(owner);
+       }
        else rejection='La construcción cambió durante su preparación: '+result.status;
       }
      }else{
@@ -4170,6 +4208,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        if(value){
         replanStructureTasks(owner);
         const removal=result.nativeBarrierAdditionBinding;
+        if(removal?.reference.version===6)owner.fixedGateBinding=removal;
         const farms=stoppedFarms.map(({actorId,binding})=>{
          const acquired=binding&&stoppedGateFarmBinding(actorId);
          return acquired&&JSON.stringify(acquired.removal)===JSON.stringify(removal)?{actorId,binding:acquired}:null;

@@ -1003,9 +1003,20 @@ destruyó Draw tras presentar la compra en piedra y, en otra ejecución, la
 retirada en adobe con READY retenido. En los dos relevos, ambos fences
 acreditaron el primer dibujo del sustituto a t10,90, con los cuerpos y fases
 originales, un único motor y el ticket exacto de la geometría. La partida
-reanudó el reloj, confirmó Home y volvió al menú. Queda abierta la medición
-de cadencia y la pérdida entre GO y el primer dibujo de la mutación.
+reanudó el reloj, confirmó Home y volvió al menú.
 [Recibo de recuperación en NVIDIA](performance/native-fixed-gate-recovery-20261203.json).
+
+También se recupera una mutación confirmada cuyo paquete sigue pendiente de
+dibujo. Si el comando conserva la cabeza de la cola, la autoridad retiene
+su suspensión hasta recibir el primer dibujo del sustituto y sus recursos.
+El comando conserva un solo apunte en el libro y el paquete anterior se
+rechaza al retirar Draw. En NVIDIA se destruyó el dispositivo en el GO de
+la compra en piedra y de la retirada en adobe, antes de enviar el paquete a
+la GPU y con el fin del comando todavía retenido en Hosted. Ambos relevos
+acreditaron las dos asignaciones y el motor, continuaron hasta Home y
+recibieron el acuse de cierre del sustituto. La medición de cadencia y la
+pérdida durante la preparación de la compra siguen abiertas.
+[Recibo de pérdida entre GO y el primer dibujo](performance/native-fixed-gate-committed-loss-20261203.json).
 
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,
