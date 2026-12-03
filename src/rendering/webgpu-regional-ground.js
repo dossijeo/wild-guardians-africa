@@ -71,7 +71,7 @@ export function createWebGpuRegionalGround({state,profile,quality,ground,load=lo
    if(signal.aborted||closed)throw new DOMException('Regional seam cancelled','AbortError');
    const [x0,z0,x1,z1]=target.bounds;
    function material(isSeam){
-    const m=ground.create({cx:0,cz:0});ownedMaterials.push(m);
+    const m=ground.createFarMaterial?ground.createFarMaterial():ground.create({cx:0,cz:0});ownedMaterials.push(m);
     if(isSeam)m.side=DoubleSide;
     else m.maskNode=positionWorld.x.lessThan(x0).or(positionWorld.x.greaterThan(x1)).or(positionWorld.z.lessThan(z0)).or(positionWorld.z.greaterThan(z1));
     const water=biome==='grand_river'?[.30,.44,.48]:field.colorMap.waterColor;

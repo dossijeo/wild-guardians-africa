@@ -26,6 +26,20 @@ test('volcanic material generates WGSL including atlas gradients and parallax',a
  try{const builder=renderer.backend.createNodeBuilder(new THREE.Mesh(geometry,material),renderer);builder.scene=new THREE.Scene();builder.camera=new THREE.PerspectiveCamera();builder.build();assert.match(builder.fragmentShader,/textureSampleGrad/);assert.match(builder.fragmentShader,/loop|for\s*\(/);}finally{material.dispose();geometry.dispose();provider.dispose();}
 });
 
+test('regional rock uses geometric normals and world-space ash without a resident context map',async()=>{
+ const provider=await createWebGpuVolcanicGround({fetchImpl,imageLoader:async()=>({close(){}})});
+ const material=provider.createFarMaterial(),geometry=new THREE.PlaneGeometry();
+ const renderer=new WebGPURenderer({canvas:{width:832,height:512}});renderer.hasFeature=()=>false;
+ try{
+  const builder=renderer.backend.createNodeBuilder(new THREE.Mesh(geometry,material),renderer);
+  builder.scene=new THREE.Scene();builder.camera=new THREE.PerspectiveCamera();builder.build();
+  assert.equal(material._wgGroundMask,undefined);
+  assert.equal(builder.fragmentShader.match(/textureSampleGrad\(/g)?.length,2);
+  assert.doesNotMatch(builder.fragmentShader,/loop\s*\{|for\s*\(/);
+  assert.match(builder.fragmentShader,/0\.075/);
+ }finally{material.dispose();geometry.dispose();provider.dispose();}
+});
+
 test('volcanic ground samples the shared sky endpoints with stable bindings',async()=>{
  const placeholder=new THREE.DataTexture(new Uint8Array([64,64,64,255]),1,1);placeholder.minFilter=THREE.LinearMipmapLinearFilter;placeholder.magFilter=THREE.LinearFilter;
  const environment={day:texture(placeholder),dark:texture(placeholder),night:uniform(0),blend:uniform(0)},provider=await createWebGpuVolcanicGround({fetchImpl,environment,imageLoader:async()=>({close(){}})}),material=provider.create({cx:0,cz:0}),geometry=new THREE.PlaneGeometry(),canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}},renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;
