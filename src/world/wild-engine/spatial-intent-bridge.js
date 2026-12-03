@@ -3229,7 +3229,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     syncBoundaryTime();flushNativeIntentControl();
     const count=wasm.nav_gate_addition_inspect_stops(id,gate.modelId,gate.x,gate.z,gate.yaw,gate.sx,gate.sz);
     if(!Number.isSafeInteger(count)||count>32768)throw Error('Invalid native gate stop count');
-    if(count<0)return {status:count===-4?'busy':count===-2?'stale':count===-5||count===-3?'blocked':'invalid',actors:[]};
+    if(count<0)return {status:count===-4?'busy':count===-2?'stale':count===-3?'unsupported-support':count===-5?'blocked':'invalid',actors:[]};
     const actors=count?Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_gate_addition_stop_actors_ptr(),count)):[];
     if(actors.some(actor=>!Number.isSafeInteger(actor)||actor<1)||new Set(actors).size!==actors.length)throw Error('Invalid native gate stop actors');
     return {status:'ready',actors};

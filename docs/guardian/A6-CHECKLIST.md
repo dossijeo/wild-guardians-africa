@@ -1108,6 +1108,20 @@ producción con el Host determinista. Queda la aceptación física de este
 bioma. Su portón móvil sigue rechazado por la prueba nativa de apoyo,
 limitada al datum plano de Desierto.
 
+Al colocar un portón móvil en ese corredor de Sabana, la prueba de apoyo
+devuelve su rechazo propio. La autoridad publica el resultado ordinario de
+la compra y libera el productor. El control de Game comprueba el mismo
+instante, cuerpo, ruta, estructuras, contador de IDs y saldo. La orden
+siguiente compra el vano fijo y termina el recorrido continuo y recargado.
+El runtime pthread también distingue el apoyo incompatible y conserva la
+geometría. Pasaron 31 regresiones de colocación, mecanismos y autoridad.
+Como referencia, Detour TileCache separa la entrada inválida de
+la falta de capacidad antes de tocar su cola de obstáculos. Wild conserva
+esa distinción entre apoyo incompatible y una inspección obsoleta en su
+protocolo existente.
+[Control de compra y recarga](../../tests/native-farm-raid-flight-savanna.test.js) ·
+[Detour TileCache 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp#L281-L359).
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida

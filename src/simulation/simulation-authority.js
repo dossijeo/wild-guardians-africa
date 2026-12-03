@@ -2163,6 +2163,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(nativeQuote.solids.length)inspections.push(inspectStructureStops({pieces:nativeQuote.solids}));
         impact=inspections.find(result=>result.status!=='ready')??{status:'ready',actors:[...new Set(inspections.flatMap(result=>result.actors))]};
       }else impact=inspectStructureStops(plan,nativeQuote);
+      if(impact.status==='unsupported-support'){
+        owner.rejection='El terreno no ofrece apoyo nativo para este portón móvil';
+        owner.ready=true;return {version:1};
+      }
       if(impact.status!=='ready')throw Error('Native structure preflight '+impact.status);
       if(!impact.actors.length&&nativeQuote?.additions.some(owner=>owner.proxies))
         owner.fixedGateCut={world:planner.nativeWorldResourceBoundary()};

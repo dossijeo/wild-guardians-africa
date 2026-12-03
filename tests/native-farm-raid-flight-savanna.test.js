@@ -73,6 +73,23 @@ test('a paid fixed passage in Savanna preserves Farm and Home crossings after Co
  try{
   await untilProduction(live,()=>programs(live).length===1);
   assert(nodeOnPassage(programs(live)[0]));
+  const unsupported={kind:'placeStructure',id:'savanna-unsupported-moving-gate',
+   structure:{...gate,material:'empalizada',x:64,z:0}};
+  const before=live.snapshot();
+  const established=programs(live)[0];
+  await settle(live,live.authority.prepareNativeStructureCommand(unsupported));
+  const rejected=await settle(live,live.structureCommand(unsupported));
+  await settle(live,live.authority.finishNativeStructureCommand(unsupported));
+  const after=live.snapshot();
+  assert.equal(rejected.value,false);
+  assert.match(rejected.rejection,/apoyo/);
+  assert.equal(rejected.elapsed,before.elapsed);
+  assert.equal(rejected.nativeWorldResources,undefined);
+  assert.deepEqual(after.ledger,before.ledger);
+  assert.deepEqual(after.structures,before.structures);
+  assert.deepEqual(after.workers,before.workers);
+  assert.equal(after.nextId,before.nextId);
+  assert.deepEqual(live.records,[established]);
   await settle(live,live.authority.prepareNativeStructureCommand(buy));
   const placed=await settle(live,live.structureCommand(buy));
   await settle(live,live.authority.finishNativeStructureCommand(buy));

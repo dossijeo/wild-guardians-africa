@@ -1945,6 +1945,8 @@ int spatialGateTerrainRange(double minX,double minZ,double maxX,double maxZ,doub
   return 1;
 }
 int spatialGateMountSupport(double x,double z,double minX,double minZ,double maxX,double maxZ,double* out){
+  // Invalid query bounds are distinct from terrain that cannot mount this gate.
+  if(worldBiome!=1)return 0;
   double range[2];const int status=spatialGateTerrainRange(minX,minZ,maxX,maxZ,range);if(status!=1)return status;
   double height;if(!executionSurface(float(x),float(z),height))return -1;
   // Current supported mounting class is a flat native datum, matching the
