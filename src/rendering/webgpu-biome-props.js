@@ -68,7 +68,7 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
  function disposeMeshData(mesh){if(mesh.isInstancedMesh){mesh.dispose();if(mesh.geometry.userData.ownsChunkClip)mesh.geometry.dispose();}else{mesh.userData.disposePickProxy?.();mesh.geometry.dispose();}}
  // Range changes affect display and ray occlusion only. Keep the resident
  // mesh and all resource/preparation witnesses intact between draws.
- const decorations=state.biome==='manglares'?new Set():null;
+ const decorations=['manglares','gran-canon'].includes(state.biome)?new Set():null;
  const outsideView=new Set();
  let decorationRegion=null,decorationProfile=null;
  function distantDecorations(eye,quality){
