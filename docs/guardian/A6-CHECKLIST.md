@@ -1176,7 +1176,7 @@ Game devuelve un rechazo de colocación y conserva saldo, estructuras y
 contador de IDs. La compra siguiente en (86, 2) adquiere el motor. El control
 de autoridad guarda durante su apertura, restaura Farm23 con el mismo cuerpo
 y acredita el cruce, el relevo a Idle y un solo reembolso al retirar la
-Empalizada. Siguen abiertas las cohortes con incursión.
+Empalizada.
 [Control del paso en el estuario](../../tests/native-gate-addition-authority.test.js).
 
 En NVIDIA, «Continuar» mantuvo la receta 2 y presentó Farm23 a los 10,50 s
@@ -1187,6 +1187,16 @@ motor del ticket 7 en su primer cuadro a los 49,75 s. El cuadro 4 confirmó
 la hoja cerrada. La prueba esperó la activación del sustituto antes de
 salir al menú y recibió su confirmación de drenaje.
 [Recibo NVIDIA del estuario](performance/native-estuary-palisade-20261203.json).
+
+La primera incursión del estuario admite al facóquero hacia el centro
+cuando el trabajador ya está refugiado. La autoridad exige que el motor de
+la Empalizada haya terminado en posición cerrada y que el selector de Game
+elija el centro. El control con Game, WASM y Draw determinista retiene READY
+y comprueba la pose inmóvil. Tras GO confirma edad cero, dos golpes con IDs
+distintos y un solo Retreat con el mismo cuerpo. La hoja y el trabajador
+conservan su estado hasta `RaidEnded`. Una hoja parcialmente abierta o un
+trabajador que sigue huyendo quedan fuera de este caso.
+[Control de la primera incursión del estuario](../../tests/native-mangrove-sheltered-raid.test.js).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
 inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,

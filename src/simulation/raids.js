@@ -872,7 +872,8 @@ function nativeSingleCenterNight(state){
 // After the ordinary selector runs, an attackable crop outside the selected
 // approach does not invalidate a center target. All civil bodies must be home.
 export function nativeShelteredNightCenterTarget(state,animal,target){
- return target===state.structures[0]&&nativeShelteredSingleCenterNight(state,animal);
+ return target===state.structures[0]&&(nativeShelteredSingleCenterNight(state,animal)||
+   nativeEstuaryClosedGateCenterNight(state)&&state.raid.animals[0]===animal&&state.workers.every(shelteredWorker));
 }
 export function nativeShelteredSingleCenterNight(state,animal){
  return nativeSingleCenterNight(state)&&state.raid.animals[0]===animal&&state.workers.every(shelteredWorker);
@@ -897,7 +898,7 @@ export function nativeMovingHomeCropRaid(state,animal,worker){
    animal.species==='warthog'&&state.workers.length===1&&state.workers[0]===worker&&
    worker?.status==='fleeing'&&worker.centerId===state.structures[0].id;
 }
-function nativeSavannaClosedGateNightLayout(state){
+function nativeClosedGateIntroductoryNightLayout(state){
  const {raid,structures,spells}=state;
  if(raid?.daytime!==false||raid.pressureFacts?.introductory!==true||raid.animals.length!==1||spells.length)return false;
  const walls=structures.slice(1);
@@ -905,14 +906,19 @@ function nativeSavannaClosedGateNightLayout(state){
  return gates.length===1&&nativeGateModelId(gates[0].material)!==undefined&&gates[0].gateOpen===0&&
    walls.every(wall=>wall.kind==='wall'&&wall.status==='intact'&&wall.hp===wall.maxHp);
 }
+function nativeEstuaryClosedGateCenterNight(state){
+ return state.biome==='manglares'&&state.mangroveNetwork===true&&state.mangroveSettlementVersion===2&&
+   state.structures[0]?.kind==='center'&&nativeClosedGateIntroductoryNightLayout(state)&&
+   Number.isSafeInteger(state.raid.introCropLimit)&&state.raid.animals[0].species==='warthog';
+}
 // The first native crop cohort has one mobile body and only inactive workers.
 // A different encounter, protection or reservation requires a new admission.
 export function nativeCenterAttackCohort(state,flightWorker=null){
- if(nativeSingleCenterNight(state))return (!flightWorker||nativeMovingHomeCenterRaid(state))&&
+ if(nativeSingleCenterNight(state)||!flightWorker&&nativeEstuaryClosedGateCenterNight(state))return (!flightWorker||nativeMovingHomeCenterRaid(state))&&
    !activeCrops(state.plants).some(crop=>canAttackCrop(state,crop))&&
    state.workers.every(worker=>worker===flightWorker||shelteredWorker(worker));
  if(state.biome==='sabana')return state.structures[0]?.kind==='center'&&
-   (state.structures.length===1||!flightWorker&&nativeSavannaClosedGateNightLayout(state))&&
+   (state.structures.length===1||!flightWorker&&nativeClosedGateIntroductoryNightLayout(state))&&
    (state.raid?.daytime===true?state.workers.length===1:
      !flightWorker&&state.raid?.daytime===false&&Number.isSafeInteger(state.raid.introCropLimit))&&
    state.workers.every(worker=>worker===flightWorker||worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission);

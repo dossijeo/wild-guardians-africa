@@ -16,6 +16,98 @@ import {sameNativeHomeRouteReference} from '../src/world/native-home-route.js';
 import {sameNativeHomeArrivalAttestation} from '../src/world/native-home-arrival.js';
 import {CENTER_COLLAPSE_SECONDS} from '../src/simulation/rules.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
+import {nativeShelteredNightCenterTarget} from '../src/simulation/raids.js';
+
+test('the first estuary night retains a paid closed Palisade through a sheltered center raid',async()=>{
+ const opening=await createSpatialCampaignOpening({seed:712,biome:'manglares',culture:'suajili',mangroveNetwork:true,mangroveSettlementVersion:2});
+ const {state,nav,session}=opening,[center]=state.structures;
+ const cx=Math.floor((center.x+24)/48),cz=Math.floor((center.z+24)/48);
+ const bounds=[(cx-2)*48-24,(cz-2)*48-24,(cx+2)*48+24,(cz+2)*48+24];
+ nav.setActiveBounds(bounds);
+ const chunkKeys=session.core.captureResidentChunks().keys,navigationView={bounds,...nav.raidView};
+ await opening.dispose();
+ let firstRoute,release;
+ const ready=new Promise(resolve=>{release=resolve;});
+ const f=await nativeProductionAuthority(state,{chunkKeys,navigationView,nativeWorkerLifecycle:true,drawFarmGate:true,
+  async onReady(record){if(record.kind==='animal-crop-route'&&!firstRoute){firstRoute=record;await ready;}}});
+ const settle=async pending=>{
+  let done=false;
+  Promise.resolve(pending).finally(()=>{done=true;}).catch(()=>{});
+  await untilProduction(f,()=>done,{publish:false});
+  return pending;
+ };
+ const submit=async command=>{
+  const result=await settle(f.command(command));
+  assert.equal(result.rejection,undefined);
+  return result;
+ };
+ const advance=seconds=>submit({kind:'advance',seconds,steps:1,nightFastForward:true});
+ try{
+  const command={kind:'placeStructure',id:'estuary-night-palisade',
+   structure:{kind:'wall',material:'empalizada',gate:true,x:86,z:2,yaw:Math.PI/2}};
+  await settle(f.authority.prepareNativeStructureCommand(command));
+  assert.equal((await settle(f.structureCommand(command))).value,true);
+  await settle(f.authority.finishNativeStructureCommand(command));
+  await submit({kind:'pause',reason:'hiring'});
+  const hire=await submit({kind:'hire',id:'estuary-first-night-hire',selection:{youngMale:1}});
+  assert(hire.events.some(event=>event.type==='HiringConfirmed'));
+  const events=[];
+  let gateAtSpawn,workerAtSpawn,drawnOrigin,finished;
+  for(let step=0;step<2200&&!finished;step++){
+   const before=f.snapshot();
+   const result=await advance(before.time<1||before.raid?.animals.length ? .05 : 1);
+   events.push(...result.events);
+   if(result.events.some(event=>event.type==='RaidSpawned')){
+    await untilProduction(f,()=>firstRoute,{publish:false});
+    const waiting=f.snapshot(),[animal]=waiting.raid.animals;
+    gateAtSpawn=waiting.structures.find(row=>row.gate);
+    workerAtSpawn=waiting.workers[0];
+    assert.equal(gateAtSpawn.gateOpen,0);
+    assert.equal(workerAtSpawn.status,'home');
+    assert.equal(workerAtSpawn.nativeRouteAdmission,undefined);
+    assert.equal(animal.targetId,center.id);
+    assert.equal(firstRoute.committed,false);
+    assert(nativeShelteredNightCenterTarget(waiting,animal,waiting.structures[0]));
+    const unsupported=structuredClone(waiting);
+    const supported=()=>nativeShelteredNightCenterTarget(unsupported,unsupported.raid.animals[0],unsupported.structures[0]);
+    const gate=unsupported.structures.find(row=>row.gate);
+    gate.gateOpen=.25;
+    assert.equal(supported(),false);
+    gate.gateOpen=0;
+    unsupported.workers[0].status='fleeing';
+    assert.equal(supported(),false);
+    assert(!(await advance(.05)).events.some(event=>event.type==='StructureHit'));
+    assert.equal(firstRoute.committed,false);
+    const sameAnimal=f.snapshot().raid.animals[0];
+    assert.deepEqual([sameAnimal.x,sameAnimal.z,sameAnimal.motionPhase],[animal.x,animal.z,animal.motionPhase]);
+    release();
+    await untilProduction(f,()=>firstRoute.committed,{publish:false});
+    await untilProduction(f,()=>{
+     drawnOrigin=f.host.inspect().nativeRouteFrame?.bindings.find(row=>row.nativeAnimalCrop?.purpose==='center');
+     return !!drawnOrigin;
+    },{publish:false});
+    assert.equal(drawnOrigin.relativeTime,0);
+   }
+   if(gateAtSpawn){
+    const current=f.snapshot();
+    assert.deepEqual(current.structures.find(row=>row.gate),gateAtSpawn);
+    assert.deepEqual(current.workers[0],workerAtSpawn);
+    if(result.events.some(event=>event.type==='RaidEnded'))finished=current;
+   }
+  }
+  assert(finished&&drawnOrigin);
+  assert.equal(finished.raid,null);
+  const strikes=events.filter(event=>event.type==='AnimalLogicalHit');
+  assert.deepEqual(strikes.map(event=>event.targetId),[center.id,center.id]);
+  assert.equal(new Set(strikes.map(event=>event.attackId)).size,2);
+  assert.deepEqual(events.filter(event=>event.type==='StructureHit').map(event=>event.targetId),[center.id,center.id]);
+  assert.equal(events.filter(event=>event.type==='AnimalRetreating').length,1);
+  const motions=f.records.filter(record=>record.cropBinding);
+  assert.deepEqual(motions.map(record=>record.cropBinding.reference.purpose),['center','center','center','center','retreat']);
+  assert(motions.every(record=>record.committed&&record.cropBinding.reference.bodyId===drawnOrigin.nativeAnimalCrop.bodyId));
+  assert.deepEqual(f.faults,[]);
+ }finally{release();await f.close();}
+});
 
 for(const [biome,seed] of [['manglares',123],['gran-rio',712],['volcanes',712],['gran-canon',712]])test(`the ${biome} introductory raids present every center strike and withdrawal`,async()=>{
  const canyon=biome==='gran-canon',inland=biome==='gran-rio'||biome==='volcanes',strikes=[2,3,4,4,1];
