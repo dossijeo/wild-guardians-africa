@@ -564,11 +564,32 @@ El portón 1000000 conservó su apertura completa. Home19 retiró el cuerpo 2
 a 24,80 s en el dibujo 97, mientras el cuerpo 1 seguía en Carry16. Ambos
 cierres drenaron. [Recibo NVIDIA de Guardar y Continuar](performance/native-home18-task14-shared-gate-public-save-20261203.json).
 
-El control de CPU también retuvo el READY de Home18 tras la recarga y
-verificó las dos poses, el portón y el saldo. En otro control de CPU queda
-abierta la pérdida de Draw entre las dos adquisiciones de la recarga y el
-primer avance. En ese corte Game todavía puede clasificar Task14 como
-pendiente y la autoridad devuelve un descriptor de recuperación vacío.
+### Pérdida de Draw antes del primer avance de la recarga
+
+El Task14 readquirido seguía marcado como pendiente en la publicación que
+permitía adquirir Home18. Si Draw se perdía en ese corte, la autoridad
+devolvía un descriptor de recuperación vacío. La autoridad ahora proyecta
+la ejecución WASM de Task14 al publicar el snapshot de recarga, en el
+mismo tiempo guardado. Conserva el emparejamiento entre estado y reloj si
+el comando ya capturó un tramo de movimiento.
+
+El control con Game y WASM retiene el READY de Home18 mientras verifica
+que el snapshot sigue en la pose guardada y ya acredita Task14. Después
+de ambos GO, destruye Draw antes de avanzar. El sustituto acredita los
+dos relojes y el único motor. El fence rechaza la recuperación antes del
+primer envío real de esa cola. Después del envío, el picking usa las edades
+acreditadas y la autoridad vuelve a ejecutar dos subpasos conservando la
+asignación y el saldo.
+
+En Edge con NVIDIA, «Continuar» llegó al primer dibujo conjunto a 10,90 s.
+El arnés retuvo el reloj automático de Hosted y pidió snapshots ordinarios
+durante la carga. Game permaneció sin pausa, en el tiempo del guardado.
+Al destruir el dispositivo, el dibujo 1 del sustituto presentó los cuerpos
+1 y 2 a edad cero, con el mismo ticket de mundo y el motor 1000000. Los dos
+fences acreditaron ese envío. Tras liberar el reloj, Home19 retiró el
+cuerpo 2 a 24,85 s mientras el cuerpo 1 seguía en Carry16. Draw drenó.
+El picking de este corte se comprobó en CPU.
+[Recibo NVIDIA de pérdida tras «Continuar»](performance/native-home18-task14-shared-gate-cold-loss-20261203.json).
 
 ## Implementaciones consultadas
 

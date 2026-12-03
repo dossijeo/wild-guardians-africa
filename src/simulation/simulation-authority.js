@@ -4114,11 +4114,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return publishResult();
     function publishResult(){
      admitPendingNativeBirths();
-     // Publish the acquired Task at a paused or cold-load boundary. A motion
-     // sample already describing the preceding state must stay paired with it.
-     const coldTaskWithIdlePeer=command.kind==='snapshot'&&deferSavedTaskRoutes&&game.workers.length===2&&
-       game.workers.some(worker=>worker.nativeRouteAdmission==='pending-idle-resources');
-     if((game.pauses.length||coldTaskWithIdlePeer)&&!worldMotionTrace&&!motionTrace&&game.workers.some(worker=>worker.nativeRouteAdmission==='pending-resources'&&
+     // Publish the acquired Task at a paused or restored snapshot boundary,
+     // before a peer can acquire its successor resources from that publication.
+     // Keep any already captured motion paired with its preceding state.
+     const restoredTaskSnapshot=command.kind==='snapshot'&&deferSavedTaskRoutes;
+     if((game.pauses.length||restoredTaskSnapshot)&&!worldMotionTrace&&!motionTrace&&game.workers.some(worker=>worker.nativeRouteAdmission==='pending-resources'&&
         planner.nativeTaskExecution(worker.id)?.executedThrough===game.elapsed))planner.reconcileWorkerRoutes(game,{navVersion:nav.version});
      if(command.kind==='pause'||command.kind==='resume'){
       const clock=planner.nativeCausalClock(),paused=game.pauses.length>0||!!game.result;

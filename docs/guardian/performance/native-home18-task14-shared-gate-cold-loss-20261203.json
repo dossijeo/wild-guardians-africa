@@ -1,0 +1,142 @@
+{
+  "base": "f8b5f3c336dc463273cdfae287906ebc42e13595",
+  "sources": {
+    "src/simulation/simulation-authority.js": "015062dd3425ec9b18ac50eac0967e5515104b766a21ddb1ae0e6c80a6647b46",
+    "tests/native-terminal-worker-task-recovery.test.js": "767f64d8e81d378af04044beaa7fc0ee6c3ea9fda82cd304e244101514b1e149"
+  },
+  "rawReceiptSha256": "9ab5387609fa3052dbfd7c01f3ce8fc07a6728bf93d736cc318d86a475ebda19",
+  "harnessSha256": "54b85adcdc742f3c034f7bacdddd202dc5a43fae07932cd6c009144d7e1d2df3",
+  "scope": "Edge with public Continue, the product Hosted and authority Workers and NVIDIA Draw. The harness holds only automatic Hosted clock intake and issues ordinary snapshots during startup. The saved Game has no pause. The old device is destroyed after the first real joint submission, with no logical step after loading.",
+  "adapter": "nvidia",
+  "slot": "spatial-campaign",
+  "elapsed": 10.900000000000013,
+  "pauses": [],
+  "savedPoses": [
+    {
+      "id": "worker-900011",
+      "taskId": "task-1000002",
+      "nativeRouteAdmission": "native-task",
+      "x": -15.609512967556139,
+      "z": 6.361720448454362,
+      "heading": -0.058755822715722744,
+      "runPhase": 0,
+      "walkPhase": 0.22500000000001655,
+      "carryPhase": 0,
+      "runRemaining": 0
+    },
+    {
+      "id": "worker-900012",
+      "taskId": null,
+      "nativeRouteAdmission": "native-home",
+      "x": -14.246024109895668,
+      "z": 3.253853433482726,
+      "heading": 0.07369428013990369,
+      "runPhase": 0,
+      "walkPhase": 0.07500000000000107,
+      "carryPhase": 0,
+      "runRemaining": 0
+    }
+  ],
+  "oldDraw": {
+    "sequence": 17,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "2124650c-61c7-4402-9a05-2ffee9457aab/1",
+      "nativeSession": 1,
+      "ticket": 4,
+      "effectiveTime": 10.900000000000013
+    },
+    "routes": [
+      {
+        "kind": 14,
+        "actorId": 900011,
+        "bodyId": 1,
+        "acquiredReferenceTicket": 1,
+        "age": 0
+      },
+      {
+        "kind": 18,
+        "actorId": 900012,
+        "bodyId": 2,
+        "acquiredReferenceTicket": 3,
+        "age": 0
+      }
+    ],
+    "gate": {
+      "id": 1000000,
+      "preparedTicket": 3
+    }
+  },
+  "replacement": {
+    "sequence": 1,
+    "worldBoundary": {
+      "version": 1,
+      "authorityEpoch": "2124650c-61c7-4402-9a05-2ffee9457aab/1",
+      "nativeSession": 1,
+      "ticket": 4,
+      "effectiveTime": 10.900000000000013
+    },
+    "routes": [
+      {
+        "kind": 14,
+        "actorId": 900011,
+        "bodyId": 1,
+        "acquiredReferenceTicket": 2,
+        "age": 0
+      },
+      {
+        "kind": 18,
+        "actorId": 900012,
+        "bodyId": 2,
+        "acquiredReferenceTicket": 4,
+        "age": 0
+      }
+    ],
+    "gate": {
+      "id": 1000000,
+      "preparedTicket": 4
+    }
+  },
+  "recovery": {
+    "holdId": 59,
+    "checkpointSequence": 1,
+    "priorPublication": 50,
+    "recoveredPublication": 58,
+    "fences": [
+      {
+        "fenceId": 1,
+        "accepted": true,
+        "at": 10.900000000000013,
+        "submittedFrame": 1
+      },
+      {
+        "fenceId": 2,
+        "accepted": true,
+        "at": 10.900000000000013,
+        "submittedFrame": 1
+      }
+    ],
+    "originalDeviceLosses": 1
+  },
+  "resumed": {
+    "elapsed": 11.100000000000009,
+    "draw": 4
+  },
+  "home19": {
+    "elapsed": 24.85000000000003,
+    "draw": 76,
+    "ticket": 10,
+    "retiredSequence": 8,
+    "actorId": 900012,
+    "bodyId": 2,
+    "remainingCarry": {
+      "actorId": 900011,
+      "bodyId": 1
+    }
+  },
+  "picking": "Recovered clock picking is covered by the deterministic Host control. No physical picker queries were part of this run.",
+  "drain": {
+    "disposed": true
+  },
+  "errors": []
+}

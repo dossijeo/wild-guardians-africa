@@ -1105,8 +1105,13 @@ motor, picking con el reloj retenido, Action15, Home19 y drenaje.
 «Guardar» y «Continuar» también conservaron las dos poses y el único motor
 en NVIDIA. El primer dibujo conjunto de la nueva época presentó las dos
 edades a cero. Home19 retiró el cuerpo de regreso mientras el otro seguía
-en Carry16. Sigue abierta la pérdida de Draw justo después de readquirir
-las dos rutas y antes del primer avance. [Recibo de guardado y recarga](performance/native-home18-task14-shared-gate-public-save-20261203.json).
+en Carry16. [Recibo de guardado y recarga](performance/native-home18-task14-shared-gate-public-save-20261203.json).
+
+Al perder Draw después de readquirir ambas rutas y antes del primer avance,
+NVIDIA acreditó la misma frontera en los dos fences, con ambos cuerpos a
+edad cero y un solo motor. La autoridad proyecta Task14 en el snapshot de
+la recarga y el sustituto llegó a Home19 y drenó. El control de CPU también
+comprueba el picking con ambos relojes. [Recibo de pérdida tras «Continuar»](performance/native-home18-task14-shared-gate-cold-loss-20261203.json).
 
 Después de retirar cualquiera de los dos portones durante Home18, el
 guardado público y «Continuar» conservaron la pose y las fases del

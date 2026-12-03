@@ -333,12 +333,18 @@ async function advanceToSharedTaskHomeGate(f,gateId){
 
 test('terminal Draw restores Task14 and Home18 with only the newer shared gate motor',async()=>{
  const {state,gate,chunkKeys}=taskAndHomeAtSharedGate();
- const [worker]=state.workers,gateId=Number(gate.id.slice('structure-'.length));
  const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,
   onPrepare(record){if(record.kind==='home-route')record.homeOriginPhase=true;}});
+ try{
+  const {elapsed}=await advanceToSharedTaskHomeGate(f,gate.id);
+  await recoverTaskHomeAtSharedGate(f,gate,elapsed,state);
+ }finally{await f.close();}
+});
+
+async function recoverTaskHomeAtSharedGate(f,gate,at,state){
+ const gateId=Number(gate.id.slice('structure-'.length));
  const ports=new MessageChannel();let replacement,attached=false;
  try{
-  const {elapsed:at}=await advanceToSharedTaskHomeGate(f,gate.id);
   const ready=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
   f.gpu.device.destroy();f.retireResourceEndpoint();const hold=await ready;
   const retired=await f.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true});
@@ -383,18 +389,24 @@ test('terminal Draw restores Task14 and Home18 with only the newer shared gate m
   assert.equal(pick.getGateTime(proof.members[1].nativeGate,homeEpoch),proof.members[1].gateElapsed);
   await f.attachRecoveredResources(replacement,{homeGateGroups:[motor]});attached=true;
   assert(f.authority.resumeNativeIntentProduction(hold));
-  const next=f.advance(.05);
-  assert(next.elapsed>at);
+  let next;
+  for(let i=0;i<10;i++){
+   const advanced=await f.command({kind:'advance',seconds:.025,steps:2,nightFastForward:false});await f.present();
+   if(advanced.stepsExecuted===2){next=f.snapshot();break;}
+  }
+  assert(next?.elapsed>at);
   assert.deepEqual(next.workers.map(w=>w.nativeRouteAdmission),['native-task','native-home']);
-  assert.equal(next.workers[0].taskId,worker.taskId);
+  assert.equal(next.workers[0].taskId,state.workers[0].taskId);
   assert.deepEqual(next.ledger,state.ledger);
   assert.deepEqual([...f.faults,...host.inspect().errors],[]);
  }finally{
   try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
  }
-});
+}
 
-test('public checkpoint readmits Task14 and Home18 through their shared gate at the saved origin',async()=>{
+for(const loseDraw of [false,true])test(loseDraw?
+ 'terminal Draw restores cold Task14 and Home18 at their saved shared gate before any advance':
+ 'public checkpoint readmits Task14 and Home18 through their shared gate at the saved origin',async()=>{
  const {state,gate,chunkKeys}=taskAndHomeAtSharedGate(),gateId=Number(gate.id.slice('structure-'.length));
  const view={bounds:[-45,-48,32,55],eye:{x:-2,z:13},target:{x:-13,z:7}};
  const source=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true});
@@ -419,6 +431,7 @@ test('public checkpoint readmits Task14 and Home18 through their shared gate at 
   onPrepare(record){if(record.kind==='home-route')record.homeOriginPhase=true;},
   onReady(record){if(record.kind==='home-route'){homeReady=record;return ready;}}});
  try{
+  assert.equal(cold.snapshot().workers[0].nativeRouteAdmission,'pending-resources');
   await untilProduction(cold,()=>homeReady?.packet);
   const taskReady=cold.records.find(row=>row.kind==='task-start'&&row.committed);
   assert(taskReady);
@@ -433,6 +446,11 @@ test('public checkpoint readmits Task14 and Home18 through their shared gate at 
   assert.deepEqual(held.workers.map(readPose),saved.state.workers.map(readPose));
   assert.deepEqual(held.structures,saved.state.structures);
   release();await untilProduction(cold,()=>homeReady.committed);
+  if(loseDraw){
+   await recoverTaskHomeAtSharedGate(cold,gate,saved.elapsed,saved.state);
+   return;
+  }
+  assert.deepEqual(held.workers.map(w=>w.nativeRouteAdmission),['native-task','pending-home-resources']);
   let continued;
   for(let i=0;i<10;i++){
    const next=await cold.command({kind:'advance',seconds:.025,steps:2,nightFastForward:false});await cold.present();
