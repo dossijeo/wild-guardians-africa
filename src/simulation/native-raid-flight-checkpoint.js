@@ -9,7 +9,7 @@ const positive=value=>Number.isSafeInteger(value)&&value>0;
 const pointValue=value=>Number.isFinite(value)&&Math.abs(value)<2147483000;
 const numberFromId=id=>Number(id?.split('-').at(-1));
 
-function copyFarmStopCut(value,at,gate,gates){
+export function copyFarmStopCut(value,at,gate,gates){
  const {startTime,pose,motionFlags,motor,motors,endTime,waiting}=value??{};
  if(!Number.isFinite(startTime)||startTime<0||startTime>=at||
     !pose||!poseFields.every(key=>pointValue(pose[key]))||poseFields.slice(3).some(key=>pose[key]<0)||

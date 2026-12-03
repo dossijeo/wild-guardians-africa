@@ -1,6 +1,5 @@
 // Shared proof for bootstrap and prepared kind2 gate acquisition.
 int proveGateMechanismCandidate(IntentState& s,NativeGate& candidate,std::set<uint64_t>* inspectedRoutes=nullptr){
-  if(spatial_world_biome()==0&&candidate.mesh->id!=2)return -3; // Only the Palisade has a qualified Savanna mount.
   const auto& b=candidate.unsupported;double support[3];
   const int mounted=spatialGateMountSupport(candidate.x,candidate.z,b.minX,b.minZ,b.maxX,b.maxZ,support);
   if(mounted!=1)return mounted==0?-3:mounted;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MessageChannel} from 'node:worker_threads';
-import {attachWebGpuNativeResources,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
+import {attachWebGpuNativeResources,publishCivilFarmGateStartup,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
 import {createNativeResourcePreparationConnection} from '../src/simulation/native-resource-preparation-connection.js';
 import {attachNativeResourcePreparationEndpoint} from '../src/rendering/native-resource-preparation-receiver.js';
 
@@ -95,6 +95,22 @@ test('a saved center strike cannot clear startup after the authority clock has a
  const {options,cut}=settledFlight();
  options.runtime.submit=async()=>({elapsed:cut.at+.05});
  await assert.rejects(publishShelteredCenterStrikeStartup(options),/saved clock/);
+});
+
+test('a civil Farm gate resumes only after Draw submits the saved route and motor together',async()=>{
+ const {options,frame,commands,consumer}=settledFlight(),pose={x:7,z:3,yaw:0.5};
+ options.cut={at:17,workerId:'worker-21',pose,gates:[{id:'structure-3',opening:.5}],program:{startTime:16,endTime:20}};
+ const worldBoundary={...consumer.nativeCausalClock,effectiveTime:17,ticket:12};
+ const farm={semantic:'relative',relativeTime:0,executionEpoch:17,
+  nativeFarmArrival:{actorId:21,worldBoundary,sourceProgram:{startTime:16},sourceRequest:{pose},endTime:20}};
+ const gate={nativeGate:{gateId:3,worldBoundary}};
+ const foreign={nativeGate:{gateId:3,worldBoundary:{...worldBoundary,ticket:11}}};
+ const frames=[[farm],[farm,foreign],[farm,gate]],inspect=options.client.inspect;
+ options.client.inspect=()=>{frame.bindings=frames[commands.length-1];return inspect();};
+ const submitted=await publishCivilFarmGateStartup(options);
+ assert.equal(submitted.farm,farm);
+ assert.deepEqual(submitted.motors,[gate]);
+ assert.deepEqual(commands,frames.map(()=>({kind:'snapshot'})));
 });
 
 function setup(){const ports=[0,1].map(()=>({closed:0,close(){this.closed++;}})),ack=deferred(),calls=[];return {ports,ack,calls,options:{client:{attachNativeResourcePreparation:port=>calls.push(['graphics',port])},runtime:{attachNativeResourcePreparation:port=>{calls.push(['source',port]);return ack.promise;}},isCurrent:()=>true,channelFactory:()=>({port1:ports[0],port2:ports[1]})}};}

@@ -6,6 +6,7 @@ import {woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recov
 import {sameNativeHomeRouteAttestation} from '../world/native-home-route.js';
 import {NATIVE_RESOURCE_PREPARATION_TIMEOUT} from './native-resource-preparation-client.js';
 import {nativeMovingHomeCropRaid} from './raids.js';
+import {isActiveGateMechanism} from '../world/gate-passages.js';
 const profileEnd=new Map(PROFILES.map(p=>[p.id,p.end]));
 const flightStopMarkers=new Set(['pending-farm-flight-stop','pending-idle-flight-stop','pending-task-flight-stop']);
 
@@ -35,6 +36,11 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     const r=planner.nativeAnimalCropState?.(actorId);
     const flight=planner.nativeRaidFlightMember?.(state,animal);
     const sharedFlight=r&&flight&&(r.purpose==='center'||nativeMovingHomeCropRaid(state,animal,flight));
+    const gatedFarmFlight=r&&!r.purpose&&flight&&state.biome==='sabana'&&state.raid.daytime&&state.structures.some(isActiveGateMechanism);
+    // Let Home acquire the gate corridor against the stationary animal. The
+    // approach can then acquire only with native clearance against Home.
+    // A strike still needs the worker to have retired into the refuge.
+    if(gatedFarmFlight&&(flight.nativeRouteAdmission==='pending-raid-flight-resources'||r.mode===2&&r.arrived))continue;
     // An arrived worker still owns its endpoint until Home19 retires it.
     // The waiting animal must leave that preparation its turn.
     const strikeReady=r?.mode===2&&!r.retreat&&r.arrived;

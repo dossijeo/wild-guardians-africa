@@ -6,6 +6,7 @@ import {nativeEncounterCheckpointActors} from '../simulation/native-encounter-ch
 import {validateRefugeReturnState} from '../world/native-refuge-return.js';
 import {nativeRaidFlightCheckpointActors} from '../simulation/native-raid-flight-checkpoint.js';
 import {validateNativeCropWaveCheckpoint} from '../simulation/native-crop-wave-checkpoint.js';
+import {validateNativeCivilFarmGateCheckpoint} from '../simulation/native-civil-farm-gate-checkpoint.js';
 
 // This runs next to the storage transaction when an IndexedDB Worker owns
 // persistence. It is also used by the compatibility path on the main thread.
@@ -17,11 +18,17 @@ export function prepareWorkerCheckpoint(result,{slotId,policy,savedAt}){
   throw Error('Native crop wave requires a native checkpoint policy');
  if(!policy.nativeAuthority&&result.nativeAuthorityCheckpoint?.nightGateClosing!==undefined)
   throw Error('Night gate closing requires a native checkpoint policy');
+ if(!policy.nativeAuthority&&result.nativeAuthorityCheckpoint?.civilFarmGate!==undefined)
+  throw Error('Civil Farm gate requires a native checkpoint policy');
  const checkpoint=policy.nativeAuthority?validateNativeAuthorityCheckpoint(result.nativeAuthorityCheckpoint):null;
  const encounterHome=checkpoint?.encounter?.version===2;
  const flight=checkpoint?.raidFlight;
  const state=physical||encounterHome||flight?deserializeConfirmedState(result.snapshot):deserialize(result.snapshot);
  if(state.slotId!==slotId)throw Error('Worker checkpoint slot mismatch');
+ if(checkpoint?.civilFarmGate!==undefined){
+  if(physical)throw Error('Civil Farm gate cannot store beast physics');
+  validateNativeCivilFarmGateCheckpoint(state,checkpoint.civilFarmGate);
+ }
  if(encounterHome){
   const worker=state.workers[0];
   if(worker?.nativeRouteAdmission!=='native-home')throw Error('Saved encounter Home has no acquired source');

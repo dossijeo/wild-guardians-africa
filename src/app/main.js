@@ -107,7 +107,7 @@ import {captureStructureTemplate} from '../simulation/worker-structure-geometry.
 import {captureNativeAuthorityBootstrap} from '../simulation/native-authority-bootstrap.js';
 import {savedNativeAuthorityOptions} from '../simulation/native-authority-checkpoint.js';
 import {earlyNativeStartupCommand} from '../simulation/early-native-startup.js';
-import {attachWebGpuNativeResources,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup,shelteredCenterStrikeStartup} from './webgpu-native-startup.js';
+import {attachWebGpuNativeResources,publishCivilFarmGateStartup,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup,shelteredCenterStrikeStartup} from './webgpu-native-startup.js';
 import {createEarlyWorkerWorld} from './early-worker-world.js';
 import {loadLegacyWorldScene,loadLegacyLoadingDiorama} from './load-legacy-world-scene.js';
 import {WorkerLoadingDiorama} from '../rendering/worker-loading-diorama.js';
@@ -354,6 +354,7 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
    try{
      const mixedCut=(early||nativeStartupNeedsFrame)&&nativeIntentControlChannel?settledMixedFlightStartup(ownerState):null;
      const strikeCut=(early||nativeStartupNeedsFrame)&&nativeIntentControlChannel?shelteredCenterStrikeStartup(ownerState):null;
+     const civilFarmCut=(early||nativeStartupNeedsFrame)&&nativeIntentControlChannel?ownerState.workerNativeAuthorityCheckpoint?.civilFarmGate:null;
      if(early)early.startupCommand=earlyNativeStartupCommand(early.snapshot,ownerState);
      const initial=await runtime.start(early?{...(gpuClient?{terrainPort:gpuClient.terrainPort,presentationPort:gpuClient.presentationPort}:{}),...(early.startupCommand?{startupCommand:early.startupCommand}:{})}:{});
      if(owner.disposed)throw Error('World closed during worker startup');
@@ -364,6 +365,7 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
         await attachWebGpuNativeResources({client:gpuClient,runtime,initialSequence:nativeStartupNeedsFrame?initial.sequence:null,isCurrent});
         if(mixedCut)await publishSettledMixedFlightStartup({client:gpuClient,runtime,cut:mixedCut,isCurrent,signal:owner.loading?.signal});
         if(strikeCut)await publishShelteredCenterStrikeStartup({client:gpuClient,runtime,cut:strikeCut,isCurrent,signal:owner.loading?.signal});
+        if(civilFarmCut)await publishCivilFarmGateStartup({client:gpuClient,runtime,cut:civilFarmCut,isCurrent,signal:owner.loading?.signal});
        if(!early&&nativeStartupNeedsFrame)await runtime.activateClock();
      }
      if(early){while((early.hudOnly?owner.actorAudio?.pauses??ownerState.pauses:ownerState.pauses).includes('hidden')!==early.desiredHidden){const hidden=early.desiredHidden;await runtime.submit({kind:hidden?'pause':'resume',reason:'hidden'});if(owner.disposed)throw Error('World closed during worker startup');}owner.workerRuntime=runtime;owner.earlyNativeRuntime=null;await runtime.activateClock();if(owner.disposed)throw Error('World closed during worker startup');}if(early&&import.meta.env.DEV&&gpuClient&&params.has('qa-webgpu-world-motion'))await runtime.submit({kind:'trackPathMotion',actorId:null,world:true});else if(import.meta.env.DEV&&gpuClient&&!params.has('qa-webgpu-world-motion')&&params.has('qa-webgpu-motion')){const actor=ownerState.raid?.animals.find(item=>item.status!=='gone');if(!actor)throw Error('WebGPU motion audit requires an active animal');await runtime.submit({kind:'trackPathMotion',actorId:actor.id,includePeers:true});}runtime.hostedClock=hosted;owner.workerRuntime=runtime;owner.earlyNativeRuntime=null;

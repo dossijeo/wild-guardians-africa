@@ -50,6 +50,27 @@ export function shelteredCenterStrikeStartup(state){
  return {at:state.elapsed,actorId:nativeEntityNumericId(animal.id),targetId:nativeEntityNumericId(subject.target.id),strike};
 }
 
+export function publishCivilFarmGateStartup(options={}){
+ return publishSavedStartup(options,'Civil Farm gate',(bindings,clock,cut)=>{
+  const actorId=nativeEntityNumericId(cut.workerId);
+  const farm=bindings.find(binding=>{
+   const route=binding.nativeFarmArrival;
+   return route?.actorId===actorId&&route.sourceProgram?.startTime===cut.program.startTime&&
+    route.endTime===cut.program.endTime&&route.worldBoundary.effectiveTime===cut.at&&
+    Object.keys(cut.pose).every(key=>route.sourceRequest.pose[key]===cut.pose[key])&&
+    isSavedOrigin(binding,route,clock,cut.at);
+  });
+  if(!farm)return null;
+  const world=farm.nativeFarmArrival.worldBoundary;
+  const motors=cut.gates.map(({id})=>bindings.find(binding=>{
+   const gate=binding.nativeGate,boundary=gate?.worldBoundary;
+   return gate?.gateId===nativeEntityNumericId(id)&&boundary?.authorityEpoch===world.authorityEpoch&&
+    boundary.nativeSession===world.nativeSession&&boundary.ticket===world.ticket&&boundary.effectiveTime===cut.at;
+  }));
+  return motors.every(Boolean)?{farm,motors}:null;
+ });
+}
+
 async function publishSavedStartup({client,runtime,cut,isCurrent,signal=null},label,submitted){
  const deadline=AbortSignal.timeout(30000),lifetime=signal?AbortSignal.any([signal,deadline]):deadline;
  const check=()=>{lifetime.throwIfAborted();if(!isCurrent())throw Error(`World changed during ${label.toLowerCase()} startup`);};

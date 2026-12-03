@@ -32,8 +32,8 @@ async function settle(f,pending){
  let done=false;Promise.resolve(pending).finally(()=>{done=true;}).catch(()=>{});
  await untilProduction(f,()=>done);return pending;
 }
-async function stepGateWorld(f,nightFastForward=false){
- const result=await settle(f,f.command({kind:'advance',seconds:.05,steps:2,nightFastForward}));
+async function stepGateWorld(f,nightFastForward=false,steps=2){
+ const result=await settle(f,f.command({kind:'advance',seconds:.05,steps,nightFastForward}));
  assert.equal(result.rejection,undefined);
  for(const key of result.residency?.missing??[])await settle(f,f.command({kind:'addChunk',key}));
  await f.present();return result;
@@ -136,69 +136,81 @@ test('a paid fixed passage in Savanna preserves Farm and Home crossings after Co
  }finally{await cold.close();}
 });
 
+async function checkSavannaGateNight(f,workerId,material){
+ const raidEvents=[];
+ const center=f.snapshot().structures[0];
+ let state,spawn,ended,walls;
+ for(let turn=0;turn<1500;turn++){
+  await untilProduction(f,()=>f.authority.nativeIntentProductionStatus().phase==='idle');
+  const result=await stepGateWorld(f,true,16);
+  state=JSON.parse(result.snapshot);
+  const birth=result.events.find(event=>event.type==='RaidSpawned'&&event.raidFacts.daytime===false);
+  if(birth||spawn)raidEvents.push(...result.events);
+  if(birth){
+   assert(!spawn);
+   spawn=birth;
+   walls=state.structures.slice(1);
+   const gate=walls.find(wall=>wall.gate);
+   assert.equal(gate?.material,material);
+   assert.equal(gate.gateOpen,0);
+   assert.deepEqual(birth.raidFacts.actors.map(actor=>[actor.species,actor.hitsRemaining]),[['hyena',3]]);
+   assert.equal(state.workers[0].id,workerId);
+   assert.equal(state.workers[0].status,'home');
+   assert(nativeCenterAttackCohort(state));
+   const invalid=state.structures.map(wall=>wall.gate?{...wall,gateOpen:.25}:wall);
+   assert(!nativeCenterAttackCohort({...state,structures:invalid}));
+  }
+  if(spawn)assert.deepEqual(state.structures.slice(1),walls);
+  const departure=spawn&&result.events.find(event=>event.type==='RaidEnded');
+  if(departure){assert(!ended);ended=departure;assert.equal(state.workers[0].hits,0);}
+  if(state.day===3)break;
+  }
+ assert.equal(state.day,3);
+ assert.equal(state.result,null);
+ assert(ended&&spawn&&ended.simulationTime>spawn.simulationTime);
+ const hits=raidEvents.filter(event=>event.type==='AnimalLogicalHit');
+ assert.deepEqual(hits.map(event=>event.targetId),[center.id,center.id,center.id]);
+ const nightPrograms=f.records.filter(row=>row.kind.startsWith('animal-crop-')&&row.committed&&
+ row.acquiredReference.worldBoundary.effectiveTime>=spawn.simulationTime);
+ const strikeIds=nightPrograms.filter(row=>row.kind==='animal-crop-strike').map(row=>`attack-${row.cropBinding.attackId}`);
+ assert.equal(new Set(strikeIds).size,3);
+ assert.deepEqual(hits.map(event=>event.attackId),strikeIds);
+ const programs=nightPrograms.map(row=>row.acquiredReference);
+ assert.deepEqual(programs.map(route=>[route.kind,route.purpose]),[
+ [26,'center'],[27,'center'],[26,'center'],[27,'center'],[26,'center'],[27,'center'],[26,'retreat']]);
+ assert.equal(new Set(programs.map(route=>route.bodyId)).size,1);
+ assert.deepEqual(raidEvents.filter(event=>event.type==='StructureHit').map(event=>event.structureHit.hp),[555,530,505]);
+ assert.equal(state.structures[0].hp,505);
+ assert.equal(state.raid,null);
+ assert.deepEqual(f.faults,[]);
+}
+
 test('a sheltered Savanna worker and the closed Palisade carry the next ordinary night through dawn',async()=>{
  const raw=gunzipSync(readFileSync(new URL('./fixtures/sabana712-palisade-before-second-night.json.gz',import.meta.url))).toString();
  const disk=deserialize(raw),catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
  const {initial}=prepareSavedWorkerCheckpoint(raw,catalog,{normalizeForStart:true});
- const [center,...walls]=disk.structures,[worker]=disk.workers;
  const f=await nativeProductionAuthority(deserialize(initial.snapshot),{...gateWorld,...initial,drawFarmGate:true});
- const raidEvents=[];
- let state,spawn,ended;
- try{
-  for(let turn=0;turn<1500;turn++){
-   const result=await stepGateWorld(f,true);
-   state=JSON.parse(result.snapshot);
-   raidEvents.push(...result.events);
-   const birth=result.events.find(event=>event.type==='RaidSpawned');
-   if(birth){
-    assert(!spawn);
-    spawn=birth;
-    assert.equal(birth.raidFacts.daytime,false);
-    assert.deepEqual(birth.raidFacts.actors.map(actor=>[actor.species,actor.hitsRemaining]),[['hyena',3]]);
-    assert.equal(state.workers[0].id,worker.id);
-    assert.equal(state.workers[0].status,'home');
-    assert(nativeCenterAttackCohort(state));
-    const invalid=state.structures.map(wall=>wall.gate?{...wall,gateOpen:.25}:wall);
-    assert(!nativeCenterAttackCohort({...state,structures:invalid}));
-   }
-   if(spawn)assert.deepEqual(state.structures.slice(1),walls);
-   const departure=result.events.find(event=>event.type==='RaidEnded');
-   if(departure){assert(!ended);ended=departure;assert.equal(state.workers[0].hits,0);}
-   if(state.day===3)break;
-  }
-  assert.equal(state.day,3);
-  assert.equal(state.result,null);
-  assert(ended&&spawn&&ended.simulationTime>spawn.simulationTime);
-  const hits=raidEvents.filter(event=>event.type==='AnimalLogicalHit');
-  assert.deepEqual(hits.map(event=>event.targetId),[center.id,center.id,center.id]);
-  const strikeIds=f.records.filter(row=>row.kind==='animal-crop-strike'&&row.committed).map(row=>`attack-${row.cropBinding.attackId}`);
-  assert.equal(new Set(strikeIds).size,3);
-  assert.deepEqual(hits.map(event=>event.attackId),strikeIds);
-  const programs=f.records.filter(row=>row.kind.startsWith('animal-crop-')&&row.committed).map(row=>row.acquiredReference);
-  assert.deepEqual(programs.map(route=>[route.kind,route.purpose]),[
-   [26,'center'],[27,'center'],[26,'center'],[27,'center'],[26,'center'],[27,'center'],[26,'retreat']]);
-  assert.equal(new Set(programs.map(route=>route.bodyId)).size,1);
-  assert.deepEqual(raidEvents.filter(event=>event.type==='StructureHit').map(event=>event.structureHit.hp),[555,530,505]);
-  assert.equal(state.structures[0].hp,505);
-  assert.equal(state.raid,null);
-  assert.deepEqual(f.faults,[]);
- }finally{await f.close();}
+ try{await checkSavannaGateNight(f,disk.workers[0].id,'empalizada');}
+ finally{await f.close();}
 });
 
-test('a paid Savanna Palisade opens for Farm, Home and the civilian return through Continue',async()=>{
+for(const [material,cost,gap] of [['empalizada',20,2],['reforzado',55,3],['zarzas',10,2]])
+test(`a paid Savanna ${material} opens for Farm, Home and the civilian return through Continue`,async()=>{
  const initial=source();initial.dayPlan.at=initial.time+8;
  const options={...gateWorld,drawFarmGate:true};
- const gate={kind:'wall',gate:true,material:'empalizada',x:64,z:0,yaw:Math.PI/2};
+ const gate={kind:'wall',gate:true,material,x:64,z:0,yaw:Math.PI/2};
  gate.z-=gatePortalPoints(gate)[0].z;
- const buy={kind:'placeStructure',id:'savanna-paid-palisade',structure:gate};
+ const buy={kind:'placeStructure',id:`savanna-paid-${material}`,structure:gate};
  const track=new Set(['AnimalLogicalHit','CropDestroyed','RaidEnded']);
  let saved,owner;
  const gateIn=state=>state.structures.find(row=>row.id===owner);
  const pose=({x,z,heading,walkPhase,runPhase,carryPhase})=>[x,z,heading,walkPhase,runPhase,carryPhase];
- async function finish(f,{capture=false}={}){
+ async function finish(f,{capture=false,lateStop=null}={}){
   const crossings=[],events=[];
   let prior=f.snapshot().workers[0];
   for(let turn=0;turn<1500;turn++){
+   // Compare the same readiness order across the continuous and cold runs.
+   if(!lateStop||lateStop.released)await untilProduction(f,()=>f.authority.nativeIntentProductionStatus().phase==='idle');
    const result=await stepGateWorld(f),state=JSON.parse(result.snapshot),[worker]=state.workers,motor=gateIn(state);
    events.push(...result.events.filter(event=>track.has(event.type)));
    const plane=gate.x;
@@ -209,10 +221,23 @@ test('a paid Savanna Palisade opens for Farm, Home and the civilian return throu
     crossings.push({admission:worker.nativeRouteAdmission,at:state.elapsed});
    }
    prior=worker;
+   if(lateStop&&!lateStop.released&&state.elapsed>=lateStop.at-1e-9){
+    assert(lateStop.record);
+    assert.equal(worker.nativeRouteAdmission,'pending-farm-flight-stop');
+    assert(state.elapsed-lateStop.record.resources.worldBoundary.effectiveTime>3);
+    assert.equal(state.raid.animals[0].z,16.81428571428572);
+    assert(!f.records.some(row=>row.kind==='animal-crop-route'||row.kind==='home-route'));
+    lateStop.released=true;
+    lateStop.release();
+   }
    if(capture&&!saved&&worker.nativeRouteAdmission==='native-farm-arrival'&&motor.gateOpen>=.2&&motor.gateOpen<=.65){
     const snap=await f.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
     const disk=prepareWorkerCheckpoint(snap,{slotId:initial.slotId,policy:{nativeAuthority:true},savedAt:1});
-    assert(disk.saved);saved=serialize(disk.state);
+    assert(disk.saved);
+    const cut=disk.state.workerNativeAuthorityCheckpoint.civilFarmGate;
+    assert.equal(cut?.at,state.elapsed);
+    assert.deepEqual(cut.gates,[{id:owner,opening:motor.gateOpen}]);
+    saved=serialize(disk.state);
    }
    if(events.some(event=>event.type==='RaidEnded')&&worker.nativeRouteAdmission==='native-idle'){
     assert.equal(worker.id,initial.workers[0].id);
@@ -234,15 +259,15 @@ test('a paid Savanna Palisade opens for Farm, Home and the civilian return throu
  let expected;
  try{
   await untilProduction(live,()=>live.records.some(row=>row.kind==='farm-arrival'&&row.committed));
-  const reinforced={...gate,material:'reforzado',z:0};reinforced.z-=gatePortalPoints(reinforced)[0].z;
+  const uneven={...gate,z:0};uneven.z=-16-gatePortalPoints(uneven)[0].z;
   const before=live.snapshot();
-  const rejected=await gateConstruction(live,{kind:'placeStructure',id:'savanna-reinforced-mount',structure:reinforced});
+  const rejected=await gateConstruction(live,{kind:'placeStructure',id:`savanna-uneven-${material}`,structure:uneven});
   assert.equal(rejected.value,false);
   assert.match(rejected.rejection,/apoyo/);
   const after=live.snapshot();
   for(const key of ['elapsed','structures','workers','ledger','nextId'])assert.deepEqual(after[key],before[key]);
-  for(const [a,b] of [[-12,-2],[2,12]]){
-   const flank=await gateConstruction(live,{kind:'buildWallChain',id:`savanna-palisade-flank-${a}`,material:'zarzas',
+  for(const [a,b] of [[-12,-gap],[gap,12]]){
+   const flank=await gateConstruction(live,{kind:'buildWallChain',id:`savanna-${material}-flank-${a}`,material:'zarzas',
     points:[[gate.x,a],[gate.x,b]],options:{smooth:false,snap:false}});
    assert.equal(flank.value,true,flank.rejection);
   }
@@ -250,12 +275,21 @@ test('a paid Savanna Palisade opens for Farm, Home and the civilian return throu
   assert.equal(placed.value,true,placed.rejection);
   owner=live.snapshot().structures.find(row=>row.gate)?.id;
   assert(owner);
-  assert.deepEqual(live.snapshot().ledger.entries[buy.id],{n:'-20',d:'1'});
+  assert.deepEqual(live.snapshot().ledger.entries[buy.id],{n:String(-cost),d:'1'});
   expected=await finish(live,{capture:true});
   assert(saved);
  }finally{await live.close();}
 
  const disk=deserialize(saved),catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
+ if(material==='reforzado')for(const [edit,expected] of [
+  [cut=>cut.pose.x+=.1,/saved worker pose/],
+  [cut=>cut.gates[0].opening=0,/saved worker or enclosure/],
+  [cut=>cut.program.motors[0].gateId+=1,/saved Farm stop program/],
+ ]){
+  const invalid=JSON.parse(saved);
+  edit(invalid.workerNativeAuthorityCheckpoint.civilFarmGate);
+  assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(invalid)),expected);
+ }
  assert(canRestoreWorkerOnly(disk,{loaded:true,earlyNative:true,earlyGpu:true,noWebgl:true,cameraTerrain:true}));
  const {initial:checkpoint}=prepareSavedWorkerCheckpoint(saved,catalog,{normalizeForStart:true});
  const cold=await nativeProductionAuthority(deserialize(checkpoint.snapshot),{...options,...checkpoint});
@@ -264,11 +298,30 @@ test('a paid Savanna Palisade opens for Farm, Home and the civilian return throu
   const frame=cold.host.inspect().nativeRouteFrame;
   assert.equal(frame.clockElapsed,disk.elapsed);
   assert.equal(frame.bindings.find(row=>row.nativeFarmArrival).relativeTime,0);
+  assert.equal(frame.bindings.find(row=>row.nativeFarmArrival).nativeFarmArrival.sourceProgram.startTime,
+   disk.workerNativeAuthorityCheckpoint.civilFarmGate.program.startTime);
   assert.deepEqual(frame.bindings.filter(row=>row.nativeGate).map(row=>row.nativeGate.gateId),[Number(owner.split('-').at(-1))]);
   assert.deepEqual(gateIn(cold.snapshot()),gateIn(disk));
   assert.deepEqual(pose(cold.snapshot().workers[0]),pose(disk.workers[0]));
   assert.deepEqual(await finish(cold),expected);
+  if(material!=='empalizada')await checkSavannaGateNight(cold,disk.workers[0].id,material);
  }finally{await cold.close();}
+
+ if(material==='zarzas'){
+  const lateStop={at:initial.elapsed-initial.time+12,released:false};
+  const hold=new Promise(resolve=>{lateStop.release=resolve;});
+  const late=await nativeProductionAuthority(deserialize(checkpoint.snapshot),{...options,...checkpoint,
+   async onReady(record){if(record.kind==='farm-arrival-stop'&&!lateStop.record){lateStop.record=record;await hold;}}});
+  try{
+   await untilProduction(late,()=>late.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+   const view={...options.navigationView,eye:{x:83,z:13.71428571428572}};
+   late.command({kind:'setNavigationView',view});
+   await finish(late,{lateStop});
+   assert(lateStop.record.aborted);
+   const acquired=late.records.filter(row=>row.committed).map(row=>row.kind);
+   assert.deepEqual(acquired.slice(0,5),['farm-arrival','farm-arrival-stop','home-route','home-arrival','animal-crop-route']);
+  }finally{lateStop.release();await late.close();}
+ }
 });
 
 for(const mode of ['the worker evacuation and return','the ruin','a cold reload after Home19','a cold reload during a strike',

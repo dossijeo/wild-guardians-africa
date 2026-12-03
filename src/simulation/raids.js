@@ -897,12 +897,12 @@ export function nativeMovingHomeCropRaid(state,animal,worker){
    animal.species==='warthog'&&state.workers.length===1&&state.workers[0]===worker&&
    worker?.status==='fleeing'&&worker.centerId===state.structures[0].id;
 }
-function nativeSavannaPalisadeNightLayout(state){
+function nativeSavannaClosedGateNightLayout(state){
  const {raid,structures,spells}=state;
  if(raid?.daytime!==false||raid.pressureFacts?.introductory!==true||raid.animals.length!==1||spells.length)return false;
  const walls=structures.slice(1);
  const gates=walls.filter(wall=>wall.gate);
- return gates.length===1&&gates[0].material==='empalizada'&&gates[0].gateOpen===0&&
+ return gates.length===1&&nativeGateModelId(gates[0].material)!==undefined&&gates[0].gateOpen===0&&
    walls.every(wall=>wall.kind==='wall'&&wall.status==='intact'&&wall.hp===wall.maxHp);
 }
 // The first native crop cohort has one mobile body and only inactive workers.
@@ -912,7 +912,7 @@ export function nativeCenterAttackCohort(state,flightWorker=null){
    !activeCrops(state.plants).some(crop=>canAttackCrop(state,crop))&&
    state.workers.every(worker=>worker===flightWorker||shelteredWorker(worker));
  if(state.biome==='sabana')return state.structures[0]?.kind==='center'&&
-   (state.structures.length===1||!flightWorker&&nativeSavannaPalisadeNightLayout(state))&&
+   (state.structures.length===1||!flightWorker&&nativeSavannaClosedGateNightLayout(state))&&
    (state.raid?.daytime===true?state.workers.length===1:
      !flightWorker&&state.raid?.daytime===false&&Number.isSafeInteger(state.raid.introCropLimit))&&
    state.workers.every(worker=>worker===flightWorker||worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission);

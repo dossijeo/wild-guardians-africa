@@ -10,6 +10,7 @@ import {copyClosingGateCut,copyRefugeReturnCheckpoint,nativeDesertRefugeLayout,s
 import {copyNativeRaidFlightCheckpoint,nativeRaidFlightCheckpointActors} from './native-raid-flight-checkpoint.js';
 import {validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {nativeDesertShelteredCenterRaid} from './raids.js';
+import {copyNativeCivilFarmGateCheckpoint,validateNativeCivilFarmGateCheckpoint} from './native-civil-farm-gate-checkpoint.js';
 
 function copyNightGateClosing(value){
  const {version,at,gates,motors,animalId,spawnId}=value??{};
@@ -70,6 +71,12 @@ export function validateNativeAuthorityCheckpoint(checkpoint){
    throw Error('Night gate closing has another checkpoint owner');
   copyNightGateClosing(checkpoint.nightGateClosing);
  }
+ if(checkpoint.civilFarmGate!==undefined){
+  if(checkpoint.workerLifecycle!==1||
+     ['encounter','refugeReturn','raidFlight','cropWave','nightGateClosing'].some(key=>checkpoint[key]!==undefined))
+   throw Error('Civil Farm gate has another checkpoint owner');
+  copyNativeCivilFarmGateCheckpoint(checkpoint.civilFarmGate);
+ }
  const v=checkpoint.navigationView;
  if(v!==null&&(!v||!Array.isArray(v.bounds)||v.bounds.length!==4||!v.bounds.every(Number.isFinite)||![v.eye?.x,v.eye?.z,v.target?.x,v.target?.z].every(Number.isFinite)))throw TypeError('Invalid native navigation view');
  return checkpoint;
@@ -90,6 +97,10 @@ export function savedNativeAuthorityOptions(snapshot){
  if(checkpoint.cropWave!==undefined){
   if(raw.workerPhysicsCheckpoint)throw Error('Native crop wave does not restore beast physics');
   validateNativeCropWaveCheckpoint(checkpoint.cropWave,state);
+ }
+ if(checkpoint.civilFarmGate!==undefined){
+  if(raw.workerPhysicsCheckpoint)throw Error('Civil Farm gate does not restore beast physics');
+  validateNativeCivilFarmGateCheckpoint(state,checkpoint.civilFarmGate);
  }
  const nativeBootstrap={version:checkpoint.version,chunkKeys:[...checkpoint.chunkKeys],spatialState:structuredClone(checkpoint.spatialState)};
  if(checkpoint.version>=2)nativeBootstrap.wallOwners=structuredClone(checkpoint.wallOwners);

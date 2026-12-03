@@ -1137,9 +1137,9 @@ la captura. [Recibo físico](performance/native-savanna-adobe-fixed-20261203.jso
 El apoyo de la empalizada móvil requiere terreno plano en la huella
 nativa.
 
-Al colocar la empalizada móvil de Sabana sobre la pendiente o intentar
-colocar el modelo Reforzado, la prueba de apoyo devuelve su rechazo
-propio. La autoridad publica el resultado ordinario de
+En el primer control de Sabana, la prueba de apoyo rechazaba la
+empalizada sobre pendiente y el filtro de modelo excluía Reforzado.
+La autoridad publica el resultado ordinario de
 la compra y libera el productor. El control de Game comprueba el mismo
 instante, cuerpo, ruta, estructuras, contador de IDs y saldo. La orden
 siguiente compra el vano fijo y termina el recorrido continuo y recargado.
@@ -1234,6 +1234,38 @@ la empalizada siguió cerrada y el centro pasó por 555, 530 y 505 HP.
 Hubo una retirada, amanecer, una contratación por 30 y drenaje desde el
 menú. Los dos golpes siguientes tienen tiempos distintos del control
 CPU por sus propias admisiones. [Recibo de la recarga](performance/native-savanna-palisade-second-night-20261203.json).
+
+El apoyo plano de Sabana admite Zarzas y Reforzado con la misma prueba
+continua de la huella y del barrido. Sobre la pendiente se conservan el
+rechazo, el saldo y la asignación del trabajador. Reforzado requiere el
+vano más ancho que acreditó su barrido entre las cercas. Los tres modelos
+conservan el programa íntegro de Farm23 al guardar durante la apertura.
+El primer dibujo de Continuar debe someter al trabajador y al motor del
+mismo ticket con la pose y el instante guardados antes de reanudar.
+
+En el control determinista de Zarzas, retener READY de Stop24 durante
+cuatro segundos lógicos dejaba al trabajador esperando Home y al facóquero
+repitiendo una propuesta bloqueada hasta t741. Home18 ahora obtiene el
+corredor frente al animal inmóvil. Route26 conserva la prueba nativa de
+separación frente a Home y puede adquirir tras Home19 si seguía bloqueado.
+Draw exige la misma solicitud de huida y acredita, según el orden real,
+la ruta Home vigente o su ausencia ya confirmada. El strike espera el
+refugio. Pasaron los tres recorridos de portón, el contraste continuo y
+recargado, la extensión a la segunda noche de los modelos nuevos y 57
+pruebas de control, ausencia y arranque.
+[Controles de Sabana](../../tests/native-farm-raid-flight-savanna.test.js).
+
+NVIDIA acreditó Continuar desde Zarzas al 26,48 % y desde Reforzado al
+35,31 %. Los primeros envíos conservaron la edad cero, la apertura, el
+instante y el cuerpo guardados. En Zarzas, Stop24 se adquirió 5,30 s
+después de `RaidSpawned`. Home18 cruzó con el cuerpo 1 y WASM mantuvo
+bloqueada Route26 hasta Home19. Reforzado siguió el mismo orden por la vía
+ordinaria. En ambas partidas hubo tres cruces con la hoja completamente
+abierta, dos golpes distintos a `plant-5` y `plant-7`, una retirada,
+regreso con el cuerpo 3 a Idle sin heridas y drenaje desde el menú.
+La segunda noche de los dos modelos se verificó en CPU. Sigue abierto el
+criterio general de puertas con otras cohortes y fallos de dispositivo.
+[Recibo NVIDIA de Zarzas y Reforzado](performance/native-savanna-mobile-gates-20261203.json).
 
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
