@@ -595,8 +595,8 @@ struct PendingBarrierProposal {
   struct GateRemovalRoutes {
     // Actor, assignment sequence, route slot, route generation, reserved body.
     using Owner=std::array<uint64_t,5>;
-    std::vector<Owner> deliveries,strolls;
-    bool operator!=(const GateRemovalRoutes& rhs) const{return deliveries!=rhs.deliveries||strolls!=rhs.strolls;}
+    std::vector<Owner> deliveries,strolls,homes;
+    bool operator!=(const GateRemovalRoutes& rhs) const{return deliveries!=rhs.deliveries||strolls!=rhs.strolls||homes!=rhs.homes;}
   };
   struct BarrierAdditionDraft {
     uint64_t preparedTicket=0;double preparedAt=0;std::array<double,8> translation{};
@@ -2288,7 +2288,7 @@ int spatialIntentCommitGateAddition(double session,double ticket,double sequence
 }
 // A removal is another kind2 batch on the existing world owner. The query
 // Collect every executable owner, including historical route dependencies.
-// An acquired delivery or stroll can keep its timetable while this obstacle is removed.
+// Acquired delivery, stroll and Home routes can keep their timetable when this obstacle is removed.
 // Other owners must release the dependency through their own stop transaction.
 bool spatialIntentGateCandidateOwnsEnvelope(int);
 int gateRemovalActors(IntentState& s,uint64_t id,std::set<uint64_t>& actors,PendingBarrierProposal::GateRemovalRoutes& retained){
@@ -2302,13 +2302,13 @@ int gateRemovalActors(IntentState& s,uint64_t id,std::set<uint64_t>& actors,Pend
   const auto found=s.activeIntents.find(actor);
   if(found!=s.activeIntents.end()){
    const auto& intent=found->second;
-   const bool carry=nativeDeliveryBodyCurrent(s,intent),stroll=currentIdleStroll(double(actor))!=nullptr;
-   if(intent.slot==crossing.slot&&intent.generation==crossing.generation&&(carry||stroll)){
+   const bool carry=nativeDeliveryBodyCurrent(s,intent),stroll=currentIdleStroll(double(actor))!=nullptr,home=nativeHomeBodyCurrent(s,intent);
+   if(intent.slot==crossing.slot&&intent.generation==crossing.generation&&(carry||stroll||home)){
     const auto& route=s.routeSlots[intent.slot];
     if(route.reservationBody==crossing.body&&
        std::find(route.gateReservations.begin(),route.gateReservations.end(),id)!=route.gateReservations.end()){
      retainedActors.insert(actor);
-     auto& owners=carry?retained.deliveries:retained.strolls;
+     auto& owners=carry?retained.deliveries:stroll?retained.strolls:retained.homes;
      owners.push_back({actor,intent.assignmentSequence,intent.slot,intent.generation,route.reservationBody});
      continue;
     }
@@ -2339,18 +2339,20 @@ int spatialIntentStageGateRemoval(double id,std::array<int,3>& ids){
  const int result=spatialIntentStageWorld(input,nullptr,0,true);if(result!=1)return result;
  auto& draft=*s.barrierProposal.barrierAddition;draft.gateId=gate.id;draft.removal=true;draft.gate.emplace(gate.id,gate);draft.retainedRoutes=std::move(retained);return 1;
 }
-static int gateRemovalRetainedRoutes(double session,double ticket,bool stroll){
+static int gateRemovalRetainedRoutes(double session,double ticket,std::vector<PendingBarrierProposal::GateRemovalRoutes::Owner> PendingBarrierProposal::GateRemovalRoutes::*family){
  auto& s=state();const auto& p=s.barrierProposal;s.gateResult.clear();
  if(!integer(session)||!integer(ticket)||!p.pending||p.kind!=2||!p.barrierAddition||!p.barrierAddition->removal||
     session!=double(p.session)||ticket!=double(p.ticket))return -1;
- const auto& owners=stroll?p.barrierAddition->retainedRoutes.strolls:p.barrierAddition->retainedRoutes.deliveries;
+ const auto& owners=p.barrierAddition->retainedRoutes.*family;
  for(const auto& row:owners)for(uint64_t value:row)s.gateResult.push_back(double(value));
  return int(owners.size());
 }
-extern "C" EMSCRIPTEN_KEEPALIVE int nav_gate_removal_retained_deliveries(double session,double ticket){return gateRemovalRetainedRoutes(session,ticket,false);}
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_gate_removal_retained_deliveries(double session,double ticket){return gateRemovalRetainedRoutes(session,ticket,&PendingBarrierProposal::GateRemovalRoutes::deliveries);}
 extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_gate_removal_retained_deliveries_ptr(){return state().gateResult.data();}
-extern "C" EMSCRIPTEN_KEEPALIVE int nav_gate_removal_retained_strolls(double session,double ticket){return gateRemovalRetainedRoutes(session,ticket,true);}
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_gate_removal_retained_strolls(double session,double ticket){return gateRemovalRetainedRoutes(session,ticket,&PendingBarrierProposal::GateRemovalRoutes::strolls);}
 extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_gate_removal_retained_strolls_ptr(){return state().gateResult.data();}
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_gate_removal_retained_homes(double session,double ticket){return gateRemovalRetainedRoutes(session,ticket,&PendingBarrierProposal::GateRemovalRoutes::homes);}
+extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_gate_removal_retained_homes_ptr(){return state().gateResult.data();}
 int spatialIntentRevalidateGateRemoval(double session,double ticket){
  auto& s=state();auto& p=s.barrierProposal;
  if(!integer(session)||!integer(ticket)||!p.pending||p.kind!=2||!p.barrierAddition||!p.barrierAddition->removal||session!=double(p.session)||ticket!=double(p.ticket))return -1;
@@ -2373,7 +2375,7 @@ int spatialIntentCommitGateRemoval(double session,double ticket,double sequence,
  // only inside this synchronous commit so the ordinary proxy guard stays strict.
  auto node=s.gates.extract(id);
  if(apply(input)!=1){s.gates.insert(std::move(node));return -6;}
- for(const auto* owners:{&retained.deliveries,&retained.strolls})for(const auto& row:*owners){
+ for(const auto* owners:{&retained.deliveries,&retained.strolls,&retained.homes})for(const auto& row:*owners){
   auto& route=s.routeSlots[row[2]];
   const auto dep=std::find(route.gateReservations.begin(),route.gateReservations.end(),id);
   route.gateReservations.erase(dep);

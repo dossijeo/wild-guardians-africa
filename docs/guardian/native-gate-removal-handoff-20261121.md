@@ -443,6 +443,26 @@ propuesta del cambio adquirido y comprueba la generación de la ruta viva.
 [DetourTileCache v1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp#L449-L461)
 · [Comprobación de la generación](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp#L508-L518).
 
+## Regreso civil Home18 con dos portones
+
+WASM acredita la asignación, el cuerpo, el slot y su generación contra la
+reserva del portón. El GO retira el mecanismo y sus tres proxies. El corredor,
+su reloj y las reservas de los portones restantes conservan su identidad.
+Surface oculta el portón en el paquete preparado. Draw verifica el reloj exacto
+de Home18 y los motores supervivientes antes de admitir el paquete. Home19
+recibe la asignación original con la lista de motores que todavía existen.
+
+En Desierto, el mismo trabajador volvió al refugio al retirar el portón en
+apertura (9,56 % al solicitarlo) y al retirar el segundo todavía cerrado.
+En ambas pasadas se retuvo 500 ms el READY, con el portón visible y el saldo
+intacto, y se confirmó un solo reembolso de 10. Tras GO, los envíos 21 y 23
+presentaron la edad de la ruta original y solo el motor superviviente.
+Home19 se presentó a 17,85 s y Draw drenó. El control determinista cubre
+también cancelación, paquete incompleto y reemplazo después de GO. El reemplazo
+rechaza un descriptor de otro cuerpo o un paquete sin el motor y confirma la
+ausencia final con Home19. Su validación física sigue pendiente.
+[Recibo NVIDIA](performance/native-home18-two-gate-removal-20261203.json).
+
 ## Implementaciones consultadas
 
 - Detour registra la solicitud de retirada y actualiza los tiles afectados antes de liberar la identidad del obstáculo. Wild prepara la ausencia con el dueño existente y aplica el cambio a los proxies originales. [DetourTileCache v1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp).

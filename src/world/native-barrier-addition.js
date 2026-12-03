@@ -55,10 +55,11 @@ function copyRetainedGateRoutes(value,{actors,bodies,slots}){
 }
 function copyPreparedRemoval(value){
  const id=typeof value?.entityId==='string'&&/^structure-([1-9][0-9]*)$/.exec(value.entityId);
- if(!only(value,['entityId','mechanismId','nativeIds','retainedDeliveries','retainedStrolls'])||!id||!Number.isSafeInteger(Number(id[1]))||!Number.isSafeInteger(value.mechanismId)||value.mechanismId<1||!Array.isArray(value.nativeIds)||value.nativeIds.length!==3||value.nativeIds.some(id=>!Number.isSafeInteger(id)||id<1||id>2147483647)||new Set(value.nativeIds).size!==3)throw TypeError('Invalid native gate removal identity');
+ const families=['retainedDeliveries','retainedStrolls','retainedHomes'];
+ if(!only(value,['entityId','mechanismId','nativeIds',...families])||!id||!Number.isSafeInteger(Number(id[1]))||!Number.isSafeInteger(value.mechanismId)||value.mechanismId<1||!Array.isArray(value.nativeIds)||value.nativeIds.length!==3||value.nativeIds.some(id=>!Number.isSafeInteger(id)||id<1||id>2147483647)||new Set(value.nativeIds).size!==3)throw TypeError('Invalid native gate removal identity');
  const claimed={actors:new Set(),bodies:new Set(),slots:new Set()};
  const routes={};
- for(const field of ['retainedDeliveries','retainedStrolls'])if(Object.hasOwn(value,field))routes[field]=copyRetainedGateRoutes(value[field],claimed);
+ for(const field of families)if(Object.hasOwn(value,field))routes[field]=copyRetainedGateRoutes(value[field],claimed);
  return Object.freeze({entityId:value.entityId,mechanismId:value.mechanismId,nativeIds:Object.freeze([...value.nativeIds]),...routes});
 }
 export const nativeBarrierAdditionGates=reference=>reference.gates??(reference.gate?[reference.gate]:[]);

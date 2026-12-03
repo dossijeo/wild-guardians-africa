@@ -869,22 +869,26 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
 
  function prepareNativeGateRemovalRoutes(template,{signal}){
   const {removal,worldBoundary}=template,gateId=Number(removal.entityId.slice('structure-'.length));
-  const owners=[...(removal.retainedDeliveries??[]).map(owner=>({owner,stroll:false})),...(removal.retainedStrolls??[]).map(owner=>({owner,stroll:true}))];
-  return owners.map(({owner,stroll})=>{
+  const families=[
+   {owners:removal.retainedDeliveries??[],field:'nativeConsequenceBinding',name:'Carry',copy:copyNativeTaskConsequenceAttestation,
+    matches:(entity,reference)=>carryingConfirmed(entity)&&entity.crateId===`crate-${reference.crateId}`},
+   {owners:removal.retainedStrolls??[],field:'nativeIdleStrollBinding',name:'Idle22',copy:copyNativeIdleStrollAttestation,
+    matches:entity=>entity?.nativeRouteAdmission==='native-idle-stroll'&&!entity.crateId&&!entity.taskId},
+   {owners:removal.retainedHomes??[],field:'nativeHomeRouteBinding',name:'Home18',copy:copyNativeHomeRouteAttestation,
+    matches:(entity,reference)=>entity?.nativeRouteAdmission==='native-home'&&entity.status===nativeHomeWorkerStatus(nativeHomeRouteSource(reference))&&!entity.crateId&&!entity.taskId},
+  ];
+  return families.flatMap(({owners,field,name,copy,matches})=>owners.map(owner=>{
    const id=`worker-${owner.actorId}`,entry=entries.get(id),value=entry?.nativeState;
-   const field=stroll?'nativeIdleStrollBinding':'nativeConsequenceBinding',name=stroll?'Idle22':'Carry';
    const previous=value?.[field],reference=previous?.reference,packet=value?.packet;
    if(!nativeGateRemovalMatchesRoute(owner,previous)||reference.worldBoundary.authorityEpoch!==worldBoundary.authorityEpoch||
       reference.worldBoundary.nativeSession!==worldBoundary.nativeSession||!previous.gateIds.includes(gateId)||
       !packet?.gates.some(gate=>gate.gateId===gateId))throw Error(`Native gate removal has no matching ${name} rig`);
-   const copy=stroll?copyNativeIdleStrollAttestation:copyNativeTaskConsequenceAttestation;
    const successor=copy({...previous,gateIds:previous.gateIds.filter(id=>id!==gateId)});
    const nextPacket=Object.freeze({...packet,gates:Object.freeze(packet.gates.filter(gate=>gate.gateId!==gateId))});
    let active=true,accepted=false,finalized=false;
    const valid=()=>active&&!closed&&!signal.aborted&&entries.get(id)===entry&&entry.nativeState===value&&!entry.nativePending&&
     value[field]===previous&&value.packet===packet&&value.motion.valid()&&value.variant.current()&&value.binding.current()&&
-    (stroll?entry.entity?.nativeRouteAdmission==='native-idle-stroll'&&!entry.entity.crateId&&!entry.entity.taskId:
-     carryingConfirmed(entry.entity)&&entry.entity.crateId===`crate-${reference.crateId}`);
+    matches(entry.entity,reference);
    const check=()=>{if(!valid())throw Error(`Native gate removal ${name} rig changed`);};
    check();
    return {object:value.actor.root,signal,valid,eventRoots:()=>[value.actor.root],presentation:()=>({show:[],hide:[]}),
@@ -895,7 +899,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
      return {retire(){check();value[field]=successor;value.packet=nextPacket;active=false;},notify(){}};},
     rollbackFinalized(){finalized=false;},cancel(){active=false;}
    };
-  });
+  }));
  }
  // Retain the admitted assignment only when its full support survives the batch.
  function prepareNativeTerrainRetention(view,{exclude=new Set()}={}){

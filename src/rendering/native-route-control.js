@@ -1877,6 +1877,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           current:consequenceCurrent,covers:nativeTaskConsequenceAttestationCovers,copy:copyNativeTaskConsequenceAttestation},
         {name:'Idle22',owners:removal.retainedStrolls??[],field:'strollProof',issued:'issuedStroll',binding:'nativeStroll',
           current:strollRecordCurrent,covers:nativeIdleStrollAttestationCovers,copy:copyNativeIdleStrollAttestation},
+        {name:'Home18',owners:removal.retainedHomes??[],field:'homeProof',binding:'nativeHome',
+          current:homeRecordCurrent,covers:nativeHomeRouteAttestationCovers,copy:copyNativeHomeRouteAttestation,requireSurvivingMotors:true},
       ];
       const staged=[];
       for(const family of families){
@@ -1893,13 +1895,17 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         for(const owner of family.owners){
           const {actor,proof}=current.get(owner.actorId)??{};
           if(!nativeGateRemovalMatchesRoute(owner,proof)||!drawn.has(owner.actorId))throw Error(`Native gate removal lacks its exact ${family.name} clock`);
+          const gateIds=proof.gateIds.filter(id=>id!==gateId);
+          if(family.requireSurvivingMotors&&!gateIds.every(id=>bindings.some(binding=>binding.nativeGate?.gateId===id&&
+             sameNativeWorldBoundary(binding.nativeGate.worldBoundary,proof.preparedReference.worldBoundary))))
+            throw Error(`Native gate removal lacks a surviving ${family.name} motor`);
           staged.push({actor,field:family.field,issued:family.issued,
-            proof:family.copy({...proof,gateIds:proof.gateIds.filter(id=>id!==gateId)})});
+            proof:family.copy({...proof,gateIds})});
         }
       }
       if(committing)for(const {actor,field,issued,proof} of staged){
         actor[field]=proof;
-        actor.current[issued]=proof;
+        if(issued)actor.current[issued]=proof;
       }
     },
     installConsequences(boundary,values=[],{bootstrap=false}={}){

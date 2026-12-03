@@ -3258,7 +3258,7 @@ EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_revalidate_stop(double session,d
   std::array<double,6> identity{};if(spatialIntentWorldProposalSnapshot(identity)!=1){worldResourcePreview.reset();return -2;}
   auto& h=worldResourcePreview->header;h[2]=identity[1];h[3]=identity[3];return 1;
 }
-EMSCRIPTEN_KEEPALIVE int spatial_world_gate_removal_version(){return 3;}
+EMSCRIPTEN_KEEPALIVE int spatial_world_gate_removal_version(){return 4;}
 EMSCRIPTEN_KEEPALIVE int spatial_world_gate_removal_stage(double id){
  WorldResourcePreview preview;preview.gateRemoval=true;
  const int result=spatialIntentStageGateRemoval(id,preview.gateRemovalIds);if(result!=1)return result;

@@ -435,7 +435,7 @@ export const MAX_RECOVERED_WORKERS=32768;
 export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false,withRepair=false,withGateRemoval=false){
  const [first]=kinds;
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
- if(withGateRemoval&&kinds.length===1)return first===16||first===22;
+ if(withGateRemoval&&kinds.length===1)return first===16||first===18||first===22;
  if(kinds.length===1&&!withRepair)return first===20||first===21;
  if(!kinds.length||kinds.length>MAX_RECOVERED_WORKERS)return false;
  for(const kind of kinds)if(![14,15,16,17,18,20,21,22,23,24,25].includes(kind)&&!(kind===12&&withRepair))return false;
@@ -451,7 +451,7 @@ function copyRecoveredGateRemoval(value,world,members){
     !sameNativeWorldBoundary(world,reference.worldBoundary)||!nativeWorldBoundaryCovers(world,previous)||
     world.ticket===previous.ticket)throw Error('Recovered gate removal differs from the committed world');
  const removedGateId=Number(removal.entityId.slice('structure-'.length));
- const owners=[[16,removal.retainedDeliveries??[]],[22,removal.retainedStrolls??[]]];
+ const owners=[[16,removal.retainedDeliveries??[]],[22,removal.retainedStrolls??[]],[18,removal.retainedHomes??[]]];
  const active=new Map(members.map(member=>[member.proof.reference.actorId,member]));
  if(!owners.some(([,rows])=>rows.length)||!members.every(({proof})=>nativeWorldBoundaryCovers(previous,proof.reference.worldBoundary)&&
       !nativeRecoveryGates(proof).includes(removedGateId))||owners.some(([kind,rows])=>rows.some(owner=>{

@@ -299,7 +299,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   };
   const nativeRetainedGateRemoval=()=>{
     const proof=nativeCommittedGateRemoval(),removal=proof?.binding.reference.removal;
-    return removal?.retainedDeliveries||removal?.retainedStrolls?{previous:proof.previous,binding:proof.binding}:null;
+    return removal?.retainedDeliveries||removal?.retainedStrolls||removal?.retainedHomes?{previous:proof.previous,binding:proof.binding}:null;
   };
   const pruneDrainedConsumers=()=>{
     for(const [publication] of controlConsumers)if(publication.status?.().drained)controlConsumers.delete(publication);
@@ -3213,7 +3213,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
 
   const inspectNativeGateRemovalStops=entityId=>{
     const id=numericId(entityId);if(!id||entityId!==`structure-${id}`)throw TypeError('Invalid gate removal owner');
-    if(wasm.spatial_world_gate_removal_version?.()!==3)throw Error('Rebuild native gate removal');
+    if(wasm.spatial_world_gate_removal_version?.()!==4)throw Error('Rebuild native gate removal');
     syncBoundaryTime();flushNativeIntentControl();const count=wasm.nav_gate_removal_inspect_stops(id);
     if(!Number.isSafeInteger(count)||count>32768)throw Error('Invalid removal stop count');
     if(count<0)return {status:count===-4?'busy':count===-2?'stale':'invalid',actors:[]};
@@ -3230,7 +3230,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const shapes=additions===undefined&&hasGates||removal?[]:copyNativeBarrierAdditions(additions);
     const count=removal?3:shapes.length+3*gatePlacements.length;
     const removalId=removal&&numericId(removal.entityId);
-    if(removal&&(!removalId||removal.entityId!==`structure-${removalId}`||wasm.spatial_world_gate_removal_version?.()!==3))throw Error('Native gate removal unavailable');
+    if(removal&&(!removalId||removal.entityId!==`structure-${removalId}`||wasm.spatial_world_gate_removal_version?.()!==4))throw Error('Native gate removal unavailable');
     if(gatePlacements.length+shapes.length>256||new Set([...gatePlacements,...shapes].map(p=>p?.entityId)).size!==gatePlacements.length+shapes.length||gatePlacements.some(p=>{
       const id=p&&numericId(p.entityId);
       return !id||p.entityId!==`structure-${id}`||![1,2,3].includes(p.modelId)||![p.x,p.z,p.yaw,p.sx,p.sz].every(Number.isFinite)||p.sx<=0||p.sz<=0;
@@ -3275,8 +3275,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         };
         const retainedDeliveries=copyOwners(wasm.nav_gate_removal_retained_deliveries,wasm.nav_gate_removal_retained_deliveries_ptr);
         const retainedStrolls=copyOwners(wasm.nav_gate_removal_retained_strolls,wasm.nav_gate_removal_retained_strolls_ptr);
+        const retainedHomes=copyOwners(wasm.nav_gate_removal_retained_homes,wasm.nav_gate_removal_retained_homes_ptr);
         shape={removal:{entityId:removal.entityId,mechanismId:pose[2],nativeIds:ids,
-          ...(retainedDeliveries?{retainedDeliveries}:{}),...(retainedStrolls?{retainedStrolls}:{})}};
+          ...(retainedDeliveries?{retainedDeliveries}:{}),...(retainedStrolls?{retainedStrolls}:{}),...(retainedHomes?{retainedHomes}:{})}};
       }
       return copyNativeBarrierAdditionProposal({kind:'native-barrier-addition-proposal',version:1,worldBoundary:boundary,
         nativeBarrierAddition:{kind:'native-barrier-addition-reference',version:removal?3:gates?4:gate?2:1,worldBoundary:boundary,sourceControlSequence:row[2],...shape},

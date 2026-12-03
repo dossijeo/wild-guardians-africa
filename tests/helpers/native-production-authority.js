@@ -183,7 +183,8 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    return graphics.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
   });
   const activeHome=records.findLast(r=>r.committed&&(r.kind==='home-route'||r.kind==='home-arrival'));
-  const gateGroups=record.gateGroups??(activeHome?.kind==='home-route'?activeHome.gateGroups:null);
+  const gateGroups=record.gateGroups??(activeHome?.kind==='home-route'?
+   activeHome.gateGroups?.filter((_,index)=>!arrival||reference.sourceHome.gateIds.includes(activeHome.resources.gates[index].gateId)):null);
   const cropWithHome=crop&&!options.encounterRetreat&&activeHome?.kind==='home-route'&&
    activeHome.resources.sourceRequest?.raidSpawnSequence;
   let packet;
@@ -206,10 +207,11 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    const templateKey={'task-start':'nativeTaskStartTemplate','task-consequence':'nativeTaskConsequenceTemplate','farm-arrival':'nativeFarmArrivalTemplate','idle-stroll':'nativeIdleStrollTemplate'}[kind];
    packet=await prepareExistingGroup(graphics,[graphics.group,...record.gateGroups],
     {clock,nativeWorldBoundary:resources.worldBoundary,[templateKey]:reference},options.signal);
-   }else if(barrier&&(reference.removal?.retainedDeliveries||reference.removal?.retainedStrolls)){
-    const source=records.findLast(item=>item.kind===(reference.removal.retainedStrolls?'idle-stroll':'task-consequence')&&item.committed);
-    const retained=source.gateGroups.filter((_,index)=>source.resources.gates[index].gateId!==Number(reference.removal.entityId.slice(10)));
-    packet=await prepareExistingGroup(graphics,[...(record.retainCarry?.omitClock||record.omitStrollClock?[]:[graphics.group]),...retained],
+   }else if(barrier&&(removal?.retainedDeliveries||removal?.retainedStrolls||removal?.retainedHomes)){
+    const sourceKind=removal.retainedHomes?'home-route':removal.retainedStrolls?'idle-stroll':'task-consequence';
+    const source=records.findLast(item=>item.kind===sourceKind&&item.committed);
+    const retained=record.omitHomeMotor?[]:source.gateGroups.filter((_,index)=>source.resources.gates[index].gateId!==Number(reference.removal.entityId.slice(10)));
+    packet=await prepareExistingGroup(graphics,[...(record.retainCarry?.omitClock||record.omitStrollClock||record.omitHomeClock?[]:[source.homeGroup??graphics.group]),...retained],
       {clock,nativeWorldBoundary:resources.worldBoundary,...metadata},options.signal);
    }else if(kind==='task-settlement'&&reference.sourceCarry.gateIds.length){
    const carry=records.findLast(item=>item.kind==='task-consequence'&&item.committed);
