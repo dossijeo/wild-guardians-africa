@@ -7,9 +7,34 @@ import {assetUrl} from '../src/rendering/asset-url.js';
 import {DESERT_SAND_NORMAL_PATH} from '../src/rendering/global-desert-sand.js';
 import {CANYON_ROCK_PATH} from '../src/rendering/global-canyon-rock.js';
 import {savannaGroundRecipe} from '../src/rendering/webgpu-material-graph-catalog.js';
+import {createWebGpuVolcanicGround} from '../src/rendering/webgpu-volcanic-ground.js';
 
 const tile={base:'base',normal:'normal',arh:'arh',scale:.12,normalBoost:1.05,relief:.22};
 const fetchImpl=async()=>({ok:true,json:async()=>({savanna:tile})});
+
+test('all parallax ground shaders initialize the shared atlas gradients outside the relief branch',async()=>{
+ const canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}};
+ const renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;
+ const geometry=new THREE.PlaneGeometry();
+ geometry.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count*3),3));
+ const options={imageLoader:async()=>({close(){}}),fetchImpl:async()=>({ok:true,json:async()=>({savanna:tile,grand_river:tile,canyons:tile,volcanoes:tile})})};
+ try{
+  for(const biome of ['savanna','grand_river','canyons','volcanoes']){
+   const create=biome==='volcanoes'?createWebGpuVolcanicGround:createWebGpuSavannaGround;
+   const provider=await create({...options,biome}),material=provider.create({cx:0,cz:0});
+   try{
+    const builder=renderer.backend.createNodeBuilder(new THREE.Mesh(geometry,material),renderer);
+    builder.camera=new THREE.PerspectiveCamera();builder.scene=new THREE.Scene();builder.build();
+    const shader=builder.fragmentShader,start=shader.indexOf('for ( var i : i32 = 0; i < 8;');
+    assert.ok(start>0,biome);
+    if(biome!=='volcanoes')assert.match(shader,/max\( 0\.86, mix\( 0\.92, clamp\(/,biome);
+    assert.match(shader.slice(0,start),/^\tgroundUvDx = dpdx\(/m,biome);
+    assert.match(shader.slice(0,start),/^\tgroundUvDy = - dpdy\(/m,biome);
+    assert.equal((shader.slice(start).match(/textureSampleGrad\([^;]+groundUvDx, groundUvDy\s*\)/g)??[]).length,4,biome);
+   }finally{material.dispose();provider.dispose();}
+  }
+ }finally{geometry.dispose();}
+});
 
 test('invalid light or incomplete environment fails before downloading assets',async()=>{
  let calls=0;const fetchSpy=async()=>{calls++;return fetchImpl();},day={isTextureNode:true},dark={isTextureNode:true},blend={isNode:true};

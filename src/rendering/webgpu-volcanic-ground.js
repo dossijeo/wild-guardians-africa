@@ -4,6 +4,7 @@ import {Fn,If,Loop,Break,abs,cameraPosition,clamp,cross,dFdx,dFdy,dot,float,leng
 import {desertMaterialNoise as materialNoise} from './webgpu-desert-toon.js';
 import {assetUrl} from './asset-url.js';
 import {sampleGroundSky} from './webgpu-sky-atmosphere.js';
+import {groundAtlasGradients} from './webgpu-ground-gradients.js';
 import {mappedGroundLighting} from './webgpu-mapped-ground-lighting.js';
 import {skyNight} from './sky.js';
 import {volcanicGroundRecipe} from './webgpu-material-graph-catalog.js';
@@ -24,7 +25,8 @@ export async function createWebGpuVolcanicGround({signal,fetchImpl=globalThis.fe
  const lighting=mappedGroundLighting('volcanoes',night,visibility);
  const makeOutput=regional=>Fn(()=>{
   const contactAO=regional?float(1):contact?.node??float(1);
-  const world=positionWorld,geometric=normalize(normalWorld),view=normalize(cameraPosition.sub(world)),context=mask.context({getUV:()=>world.xz.sub(min).div(1.5).add(1.5).div(35)}),baseUv=vec2(world.x.mul(.8).add(world.z.mul(.6)),world.x.mul(-.6).add(world.z.mul(.8))).mul(tile.scale).add(seed),dx=dFdx(baseUv),dy=dFdy(baseUv),footprint=max(length(dFdx(world)),length(dFdy(world))),up=smoothstep(.3,.82,geometric.y),reliefFade=smoothstep(.065,.20,footprint).oneMinus(),tangent=normalize(vec3(.8,0,.6).sub(geometric.mul(dot(vec3(.8,0,.6),geometric)))),bitangent=normalize(cross(geometric,tangent));
+  const world=positionWorld,geometric=normalize(normalWorld),view=normalize(cameraPosition.sub(world)),context=mask.context({getUV:()=>world.xz.sub(min).div(1.5).add(1.5).div(35)}),baseUv=vec2(world.x.mul(.8).add(world.z.mul(.6)),world.x.mul(-.6).add(world.z.mul(.8))).mul(tile.scale).add(seed),footprint=max(length(dFdx(world)),length(dFdy(world))),up=smoothstep(.3,.82,geometric.y),reliefFade=smoothstep(.065,.20,footprint).oneMinus(),tangent=normalize(vec3(.8,0,.6).sub(geometric.mul(dot(vec3(.8,0,.6),geometric)))),bitangent=normalize(cross(geometric,tangent));
+  const {dx,dy}=groundAtlasGradients(baseUv);
   let p=baseUv;
   if(!regional){
    const nvRelief=max(abs(dot(view,geometric)),.36),ray=vec2(dot(view,tangent),dot(view,bitangent).negate()).div(nvRelief).mul(tile.relief*tile.scale).mul(reliefFade).mul(up),depth=float(0).toVar();

@@ -1,10 +1,11 @@
-import {BufferAttribute,BufferGeometry,Color,DataTexture,DoubleSide,Group,LinearFilter,LinearMipmapLinearFilter,Mesh,RGBAFormat,SRGBColorSpace} from 'three';
-import {float,mix,positionView,positionWorld,pow,sRGBTransferOETF,smoothstep,texture,uniform,uv,vec3,vec4} from 'three/tsl';
+import {BufferAttribute,BufferGeometry,DataTexture,DoubleSide,Group,LinearFilter,LinearMipmapLinearFilter,Mesh,RGBAFormat,SRGBColorSpace} from 'three';
+import {mix,positionWorld,pow,sRGBTransferOETF,smoothstep,texture,uniform,uv,vec3,vec4} from 'three/tsl';
 import {BIOME_IDS} from '../world/biome-ids.js';
 import {assetUrl} from './asset-url.js';
 import {approvedVisualSearch} from './approved-visual-profile.js';
 import {farVegetationProfile,farGroundReviewOverrides} from './far-vegetation-profile.js';
 import {configureNativeFarSeamGeometry} from './far-ground-seam-geometry.js';
+import {createGroundFog} from './webgpu-ground-fog.js';
 import {skyNight} from './sky.js';
 import {nativeFarInitialCenter,nativeFarRegionRequest} from '../../tools/experiments/far-region-tracker.js';
 import {regionalWetlandSurfaceY} from '../../tools/experiments/regional-wetland-bed.js';
@@ -57,11 +58,11 @@ export function createWebGpuRegionalGround({state,profile,quality,ground,waterMa
  }}){
  const biome=BIOME_IDS[state.biome];
  const options=farVegetationProfile({biome,quality},farGroundReviewOverrides(biome,approvedVisualSearch(state.biome)));
- const night=uniform(0),fogColor=uniform(new Color()),dayFog=new Color(options.fogDayColor),nightFog=new Color(options.fogNightColor);
+ const night=uniform(0),fog=createGroundFog(options);
  let species=null,cache=null,previousNight=-1,closed=false;
  function update(){
   const value=skyNight(state);
-  if(value!==previousNight){previousNight=value;night.value=value;fogColor.value.copy(dayFog).lerp(nightFog,value).convertLinearToSRGB();}
+  if(value!==previousNight){previousNight=value;night.value=value;fog.update(value);}
  }
  function drop(entry){
   if(entry&&--entry.refs===0){entry.geometry.dispose();entry.mask.dispose();entry.estuary?.dispose();}
@@ -108,7 +109,7 @@ export function createWebGpuRegionalGround({state,profile,quality,ground,waterMa
      const wet=smoothstep(.45,.55,texture(entry.mask,uv()).a);
      rgb=mix(rgb,sRGBTransferOETF(pow(vec3(...water),2.2).mul(mix(vec3(1),vec3(.187675676,.302022472,.661818182),night))),wet);
     }
-    m.outputNode=vec4(mix(rgb,fogColor,smoothstep(float(options.fogStart),float(options.fogEnd),positionView.z.negate())),1);
+    m.outputNode=vec4(fog.apply(rgb),1);
     return m;
    }
    seamGeometry=regionalGeometry(seam.data,field.colorMap);
