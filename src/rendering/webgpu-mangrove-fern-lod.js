@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
-import {attribute,cos,dot,length,mix,modelWorldMatrix,positionLocal,select,sin,smoothstep,texture,vec2,vec3,vec4,varying} from 'three/tsl';
+import {attribute,cos,dot,length,mix,modelWorldMatrix,positionLocal,sRGBTransferOETF,select,sin,smoothstep,texture,vec2,vec3,vec4,varying} from 'three/tsl';
 import {packWebGpuStaticVertexLayout} from './webgpu-static-vertex-layout.js';
 
 export function createWebGpuFernLodMaterials({day,nightMap,shadowMap,night,far,cameraEye}){
@@ -16,7 +16,10 @@ export function createWebGpuFernLodMaterials({day,nightMap,shadowMap,night,far,c
   const atlasUV=vec2(atlasLayer.add(uv.x.clamp(.001,.999)).div(8),uv.y.clamp(.001,.999));
   const crown=new MeshBasicNodeMaterial({side:THREE.DoubleSide,toneMapped:false,alphaTest:.5});
   const baked=mix(texture(day,atlasUV),texture(nightMap,atlasUV),night);
-  crown.colorNode=vec4(baked.rgb.mul(mix(vec3(1.12,1.02,.85),vec3(1),night)),baked.a);
+  const graded=baked.rgb.mul(mix(vec3(1.12,1.02,.85),vec3(1),night));
+  // The world writes to a LinearSRGB renderer output. Match the approved
+  // foliage shader's display transfer after grading the decoded atlas.
+  crown.colorNode=vec4(sRGBTransferOETF(graded),baked.a);
   crown.positionNode=select(farSelected,position,anchor.xyz);
   const shadow=new MeshBasicNodeMaterial({side:THREE.DoubleSide,toneMapped:false,transparent:true,
     alphaTest:.005,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});

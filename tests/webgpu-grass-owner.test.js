@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as THREE from 'three';
+import {WebGPURenderer} from 'three/webgpu';
 import {uniform,float} from 'three/tsl';
 import {createWebGpuGrassOwner,grassPresentationTrackedKeys} from '../src/rendering/webgpu-grass-owner.js';
 import {approvedVisualSearch} from '../src/rendering/approved-visual-profile.js';
@@ -83,6 +84,16 @@ test('Holly admits both representations and keeps each clump in the same footpri
   };
   assert.deepEqual(graphTextures(crown.material),uploads.slice(2,4));
   assert.deepEqual(graphTextures(shadow.material),uploads.slice(4));
+  const nodeRenderer=new WebGPURenderer({canvas:{width:800,height:800}});
+  nodeRenderer.outputColorSpace=THREE.LinearSRGBColorSpace;
+  nodeRenderer.hasFeature=()=>false;
+  const compile=instance=>{
+   const builder=nodeRenderer.backend.createNodeBuilder(instance,nodeRenderer);
+   builder.scene=scene;builder.camera=camera;builder.build();
+   return builder.fragmentShader;
+  };
+  assert.match(compile(crown),/sRGBTransferOETF/);
+  assert.doesNotMatch(compile(shadow),/sRGBTransferOETF/);
   for(const variant of [crown,shadow]){
    let observesNight=false;
    variant.material.colorNode.traverse(node=>{if(node===night)observesNight=true;});
