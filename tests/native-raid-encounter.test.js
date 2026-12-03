@@ -199,6 +199,55 @@ test('ordinary terminal Draw recovery retains wounded Home and its GetUp exit ag
  }finally{rig?.close();await world.close();ports.port1.close();ports.port2.close();}
 });
 
+test('the ordinary Desert approach continues after the worker reaches refuge unhurt',async()=>{
+ const fixture=nativeFarmArrivalRouteFixture({peer:false}),state=structuredClone(fixture.state);
+ fixture.close();
+ const [worker]=state.workers;
+ const village=state.villages.find(row=>row.id===worker.villageId);
+ village.entry={x:worker.x,z:worker.z};
+ state.rng=3;
+ state.dayPlan={done:false,at:state.time+.8,group:['warthog']};
+ const commits=[];
+ const world=await nativeProductionAuthority(state,{
+  chunkKeys,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawCropCohort:true,
+  navigationView:{bounds:[-48,-48,48,48],eye:{x:-16,z:1.4},target:{x:-10,z:0}},
+  onCommit(record,data){commits.push({kind:record.kind,data});},
+ });
+ try{
+  await untilProduction(world,()=>commits.some(row=>row.kind==='farm-arrival'));
+  let arrivedPhase,continued;
+  for(let i=0;i<100&&!continued;i++){
+   const step=await world.command({kind:'advance',steps:4,seconds:.037,nightFastForward:false});
+   const snapshot=JSON.parse(step.snapshot);
+   await world.present();
+   const [current]=snapshot.workers,animal=snapshot.raid?.animals[0];
+   if(current.status!=='home'||!animal||!commits.some(row=>row.kind==='home-arrival'))continue;
+   assert.equal(current.hits,0);
+   assert.deepEqual([current.x,current.z],[village.entry.x,village.entry.z]);
+   if(arrivedPhase!==undefined&&animal.motionPhase>arrivedPhase)continued=snapshot;
+   arrivedPhase??=animal.motionPhase;
+  }
+  assert(continued,'Approach26 must advance after Home19 retires the unhurt worker');
+  assert.deepEqual(commits.slice(0,5).map(row=>row.kind),
+   ['farm-arrival','farm-arrival-stop','home-route','animal-crop-route','home-arrival']);
+  const [,,home,approach,arrival]=commits;
+  const owner=home.data.nativeHomeRouteBinding,retired=arrival.data.nativeHomeArrivalBinding.reference;
+  assert.equal(owner.assignmentSequence,retired.sourceHome.assignmentSequence);
+  assert.equal(owner.reference.bodyId,retired.bodyId);
+  const {reference:march,preparedReference}=approach.data.nativeAnimalCropRouteBinding;
+  assert.equal(continued.raid.animals[0].id,'animal-'+march.actorId);
+  assert(march.worldBoundary.effectiveTime<owner.reference.endTime);
+  const record=world.records.find(row=>row.kind==='animal-crop-route');
+  await presentEncounterFrame(world,continued,record.cropGroup);
+  const drawn=world.host.inspect().nativeRouteFrame;
+  assert.equal(drawn.worldBoundary.ticket,retired.worldBoundary.ticket);
+  assert.deepEqual(drawn.bindings.map(row=>row.nativeAnimalCrop),[preparedReference]);
+  assert(drawn.bindings[0].relativeTime>0);
+  assert.deepEqual(world.faults,[]);
+  assert.deepEqual(world.errors,[]);
+ }finally{await world.close();}
+});
+
 test('the ordinary Desert encounter waits for its submitted Retreat before the next substep',async()=>{
  const world=await setup(false,{ordinary:true});
  try{

@@ -385,6 +385,14 @@ Home está adquirido, que Home19 acredita el cuerpo y la asignación originales
 y que Approach26 solo adquiere después. También verifica que la marcha pasa
 por la posición retirada del refugio y que el trabajador sale ileso.
 
+Si Approach26 ya estaba adquirido y el trabajador llega ileso, Home19
+retira el permiso de encuentro ligado a ese cuerpo y esa asignación.
+El avance siguiente conserva el trayecto y la fase del facóquero. La prueba
+`the ordinary Desert approach continues after the worker reaches refuge
+unhurt` reproduce la excepción `Native task execution rejected: -6` con los
+binarios anteriores. Con la corrección, el primer envío posterior usa el
+ticket de Home19 y el mismo reloj preparado de Approach26, con edad positiva.
+
 ## Retirada al agotar el cupo en un encuentro
 
 El segundo golpe, `WorkerIncapacitated event-29210`, ocurre a 12,62 s y agota el cupo. Conserva la posición del trabajador tras el empuje anterior de 1,722 m, con Fall en curso. El prototipo privado revoca la ruta al centro de la asignación 8, slot 1 y generación 3. Emite `AnimalRetreating` en el mismo subpaso y prepara el corredor de salida sobre el mismo cuerpo 2, desde la pose y fase de la aproximación revocada. Draw comprueba la revocación y el evento de origen antes de admitir el sucesor. Los controles con otro golpe, otro trabajador o sin el identificador del golpe dejan la retirada sin adquirir.

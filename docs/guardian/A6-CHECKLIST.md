@@ -257,6 +257,12 @@ que ocupaba el refugio. En la sonda de CPU, un arranque simultáneo habría
 mantenido al menos 10,44 m de separación hasta el final de Home18. Este caso
 acredita la espera conservadora. [Contraste temporal de los corredores](native-desert-mixed-flight-center-20261125.md#alcance-temporal-y-reserva-del-portón).
 
+En un encuentro ordinario sin golpe, Home19 revoca el permiso de encuentro
+de su asignación sin retirar la marcha del facóquero. El control de CPU
+reproduce la excepción nativa anterior y acredita el primer envío posterior
+con el reloj original de Approach26 y el trabajador ausente.
+[Prueba de retirada del permiso](native-desert-mixed-flight-center-20261125.md#alcance-temporal-y-reserva-del-portón).
+
 La recarga anterior a la incursión sometió Farm23 a edad cero en Edge y
 publicó `RaidSpawned`. El encuadre efectivo colocó al animal dentro del radio
 de encuentro antes de adquirir Stop24. Con ese mismo encuadre, Game y WASM

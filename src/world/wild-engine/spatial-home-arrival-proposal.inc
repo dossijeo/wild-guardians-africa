@@ -35,6 +35,18 @@ EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_revalidate(double session,dou
  next.previous=old.header;next.previousTicket=uint64_t(ticket);next.timeTranslation={1,ticket,double(p.ticket),old.header[16],old.header[16],next.header[16],next.header[16],same?1.:0.};return 1;
 }
 EMSCRIPTEN_KEEPALIVE const double* nav_home_arrival_proposal_time_translation_ptr(double session,double ticket){const auto& p=state().barrierProposal;return p.pending&&p.kind==19&&p.homeArrival&&session==double(p.session)&&ticket==double(p.ticket)&&p.homeArrival->timeTranslation[0]==1?p.homeArrival->timeTranslation.data():nullptr;}
+static RouteSlot* homeArrivalEncounterPeer(IntentState& s,const PendingHomeArrivalDraft& arrival){
+ const auto& source=arrival.source->centerFlight.animal;
+ if(!source)return nullptr;
+ const auto peer=s.activeIntents.find(source->actor);
+ if(peer==s.activeIntents.end()||peer->second.slot>=s.routeSlots.size())return nullptr;
+ auto& route=s.routeSlots[peer->second.slot];
+ const auto& permit=route.centerEncounter;
+ if(!permit||permit->worker!=uint64_t(arrival.header[1])||
+    !executionBindingCoherent(s,source->body,peer->second.slot)||
+    !centerEncounterExecuted(s,*permit,peer->second,route))return nullptr;
+ return &route;
+}
 EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,double ticket,double sequence,double time,double clockSequence,double preparedTicket){
  auto& s=state();const auto& p=s.barrierProposal;if(!p.pending||p.kind!=19||!p.homeArrival||!integer(preparedTicket))return -1;
  const int valid=takeWorldMutationBoundary(session,ticket,sequence,time,clockSequence,19);if(valid!=1)return valid;
@@ -44,10 +56,13 @@ EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,d
  const auto actual=d.header;
  const auto request=d.source->requestSource;
  const auto recovery=request?request->recoveryHit:0;
+ auto* encounterPeer=homeArrivalEncounterPeer(s,d);
  clearWorldMutationProposal(s.barrierProposal);
  // The existing registry removal callback revokes this exact route, releases
  // its reservations/gates, unbinds the worker and removes its active intent.
  if(spatial_body_remove(actual[2])!=1)return -2;
+ // Home19 ends the reservation exception; the animal retains its acquired route.
+ if(encounterPeer)encounterPeer->centerEncounter.reset();
  s.retiredCarryFlightHome=request&&(request->stoppedDeliveryCrate||request->restoredRaidFlight)?request:nullptr;
  if(recovery&&s.restoredEncounterWorker&&s.restoredEncounterWorker->hit==recovery)s.restoredEncounterWorker.reset();
  if(recovery&&s.encounterRetreat&&s.encounterRetreat->hit==recovery){
