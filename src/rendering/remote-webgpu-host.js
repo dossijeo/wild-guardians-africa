@@ -854,13 +854,18 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
     if(packet.preparedWorldBoundary||packet.metadata.preparedInterval||packet.hasCompute||
        permit.safeUntil<packet.metadata.clock.elapsed||
        !frameWorldCurrent(packet)||!active||!frameWorldCurrent(active))return;
-    const at=packet.metadata.clock.elapsed,strike=packet.waitingNativeStrike;
-    const obsoleteRoute=active.admittedClockBindings.some(binding=>binding.nativeAnimalCrop&&binding.motionRecord?.hasPendingCropSuccessor(at));
+    const successor=packet.waitingNativeCrop;
+    if(!successor||successor.worldBoundary.ticket<=frameBoundary(packet)?.ticket)return;
+    const at=packet.metadata.clock.elapsed;
+    // Keep an ordinary packet eligible while the successor prepares its rig.
+    // Yield only when capture needs the slot and direct control proves its source.
+    const obsoleteRoute=successor.kind===26&&active.admittedClockBindings.some(binding=>
+      binding.nativeAnimalCrop&&binding.motionRecord?.canYieldToCropRoute(successor,at));
     // A strike on a live route can replace the waiting scene only after Draw
     // actually sampled that route's endpoint. The world and body stay current.
-    const arrivedRoute=strike&&strike.worldBoundary.ticket>frameBoundary(packet)?.ticket&&
+    const arrivedRoute=successor.kind===27&&
       nativeRouteFrame?.sequence===active.sequence&&active.admittedClockBindings.some(binding=>{
-        if(binding.semantic!=='relative'||!binding.nativeAnimalCrop||!binding.motionRecord?.canYieldToCropStrike(strike,at))return false;
+        if(binding.semantic!=='relative'||!binding.nativeAnimalCrop||!binding.motionRecord?.canYieldToCropStrike(successor,at))return false;
         const route=binding.motionRecord.routeRecord,ref=binding.nativeAnimalCrop,start=ref.worldBoundary.effectiveTime;
         const terminalAge=ref.endTime===start?0:floorFloat32(nativeClockResourceEnd(start,ref.endTime)-start);
         return nativeRouteFrame.clockElapsed>=binding.motionRecord.executionEnd&&
@@ -1978,10 +1983,10 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         if (active || pending) throw Error('Remote canvas configuration is fixed while a frame is published; recreate the renderer to change it');
         context.configure(resolve(message.descriptor));canvasConfiguration={...message.descriptor};deviceConfigured = true; break;
       case 'unconfigure': context.unconfigure(); deviceConfigured = false; break;
-      case 'settle-before-native-strike': {
-        if(message.version!==1)throw Error('Unsupported native strike settlement version');
+      case 'settle-before-native-crop': {
+        if(message.version!==1)throw Error('Unsupported native crop settlement version');
         if(pending?.sequence===message.sequence&&!pending.preparedWorldBoundary)
-          pending.waitingNativeStrike=copyNativeAnimalCropReference(message.strike,27);
+          pending.waitingNativeCrop=copyNativeAnimalCropReference(message.reference,message.reference?.kind);
         break;
       }
       case 'settle-before-native-center-ruin': {
@@ -1999,7 +2004,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       }
       case 'prepare-world-frame':
       case 'frame': {
-        if(['preparedClockBindings','preparedCameraBindings','preparedWorldBoundary','preparedUploadsComplete','initializedPreparation','drawnPipelines','firstUseTracked','preparedHomeArrivalLease','admittedActionRecord','admittedWorldBoundary','admittedResumeBinding','admittedMotionBinding','admittedClockBindings','admittedClockCoverageEnd','admittedBarrierAdditionBinding','admittedBarrierClockCoverageEnd','admittedRestoredRepairCoverageEnd','waitingNativeStrike','waitingRecoveryCheckpoint','waitingCenterRuin'].some(key=>Object.hasOwn(message.packet??{},key)))throw Error('A producer cannot supply native execution bindings');
+        if(['preparedClockBindings','preparedCameraBindings','preparedWorldBoundary','preparedUploadsComplete','initializedPreparation','drawnPipelines','firstUseTracked','preparedHomeArrivalLease','admittedActionRecord','admittedWorldBoundary','admittedResumeBinding','admittedMotionBinding','admittedClockBindings','admittedClockCoverageEnd','admittedBarrierAdditionBinding','admittedBarrierClockCoverageEnd','admittedRestoredRepairCoverageEnd','waitingNativeCrop','waitingRecoveryCheckpoint','waitingCenterRuin'].some(key=>Object.hasOwn(message.packet??{},key)))throw Error('A producer cannot supply native execution bindings');
         if (producerEndedFrames) throw Error('Renderer has ended frame production');
         const preparing=message.type==='prepare-world-frame';
         if(preparing&&message.version!==1)throw Error('Unsupported prepared world frame version');

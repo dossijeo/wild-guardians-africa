@@ -1130,6 +1130,25 @@ de la publicación 1745. El contraste demuestra que la preparación de
 Retreat puede solaparse con un paquete estacionario ya presentado. Queda
 por aislar qué impidió presentarlo en el orden lento. [Cronología y recibos](performance/native-fixed-gate-retreat-order-60hz-20261203.json).
 
+El control con Game, WASM y Draw determinista reprodujo un descarte
+anticipado del paquete estacionario cuando el reloj causal iba por detrás,
+aunque los recursos del sucesor seguían en preparación. Ahora Draw conserva
+el paquete ordinario hasta que sea presentable o Surface solicite la ranura
+para capturar el sucesor preparado. Para cederla, Draw exige la solicitud
+directa vigente del mismo cuerpo y la cobertura causal. La prueba conserva la
+salida del caso que agotaba el plazo en Gran Río. La prueba que deja
+avanzar el reloj presenta el paquete estacionario sin Strike27. Pasaron 252
+pruebas dirigidas.
+
+En NVIDIA, al retener 140 ms la elegibilidad de un único paquete, la base
+lo descartó antes de que terminaran los pipelines de Retreat. Con el cambio
+Draw presentó el paquete 408 sin el reloj del golpe a los 266,23 ms y luego
+reprodujo paquetes estacionarios hasta adquirir Retreat. El mayor intervalo
+del relevo fue de 683,15 ms en la base y de 266,23 ms con el cambio. Las dos
+pasadas conservaron el cuerpo, empezaron Retreat a edad cero, dejaron el
+centro a 560 HP y drenaron. Este control de orden mantiene abierto C4.
+[Control de la ranura de captura](performance/native-fixed-gate-retreat-slot-60hz-20261203.json).
+
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,
 corredor, reloj y el segundo motor. Settlement17 abona una sola entrega incluso

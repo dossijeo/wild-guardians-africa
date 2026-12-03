@@ -516,6 +516,11 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           (requestSequence===undefined||request.requestSequence===requestSequence&&record.revokedSequence<requestSequence)&&
           request.requestSequence<=clock.intentSequence;
       },
+      canYieldToCropRoute(next,at){
+        return next.kind===26&&next.actorId===r.actorId&&
+          next.sourceControlSequence<=clock.intentSequence&&next.worldBoundary.effectiveTime<=clock.committedThrough&&
+          this.hasPendingCropSuccessor(at,next.requestSequence)&&sameCropSource(next,actors.get(r.actorId));
+      },
       canYieldToCropStrike(strike,at){
         return r.kind===26&&current()&&strike.kind===27&&!strike.restore&&
           strike.worldBoundary.authorityEpoch===r.worldBoundary.authorityEpoch&&

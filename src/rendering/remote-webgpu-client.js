@@ -544,10 +544,10 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
     // Covers the ordered transport prefix through postMessage. Draw ACK and
     // execution are independent and may require further producer activity.
     pendingFramePost:()=>pendingFrame?.timing.postCompletedAt===undefined?pendingFrame?.post??null:null,
-    whenFrameSettled({nativeAnimalStrike,nativeCenterRuin}={}){
+    whenFrameSettled({nativeAnimalCrop,nativeCenterRuin}={}){
       if(!pendingFrame)return Promise.resolve();
-      if(nativeAnimalStrike)send({type:'settle-before-native-strike',version:1,sequence:pendingFrame.sequence,
-        strike:copyNativeAnimalCropReference(nativeAnimalStrike,27)});
+      if(nativeAnimalCrop&&pendingFrame.ordinary)send({type:'settle-before-native-crop',version:1,sequence:pendingFrame.sequence,
+        reference:copyNativeAnimalCropReference(nativeAnimalCrop,nativeAnimalCrop.kind)});
       if(nativeCenterRuin&&pendingFrame.ordinary)send({type:'settle-before-native-center-ruin',version:1,
         sequence:pendingFrame.sequence,ruin:centerSource(nativeCenterRuin)});
       return pendingFrame.promise;

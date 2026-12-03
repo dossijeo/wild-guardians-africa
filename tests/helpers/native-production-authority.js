@@ -125,12 +125,12 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   await onPrepare(record,options);
   if(options.signal.aborted)throw new DOMException('Preparation cancelled','AbortError');
   // Same single-generation backpressure used by the real WorldSurface.
-  try{await graphics.client.whenFrameSettled(kind==='animal-crop-strike'?{nativeAnimalStrike:reference}:undefined);}
-  catch(error){if(kind!=='animal-crop-strike'||error.cropHandoff!==true)throw error;}
+  const crop=kind.startsWith('animal-crop-');
+  try{await graphics.client.whenFrameSettled(crop?{nativeAnimalCrop:reference}:undefined);}
+  catch(error){if(!crop||error.cropHandoff!==true)throw error;}
   if(options.signal.aborted)throw new DOMException('Preparation cancelled','AbortError');
   const stationary=['initial-idle-body','idle-cycle','task-settlement'].includes(kind),acting=kind==='task-action',arrival=kind==='home-arrival';
   const stopped=['farm-arrival-stop','task-route-stop','idle-stroll-stop'].includes(kind);
-  const crop=kind.startsWith("animal-crop-");
   let farmGroup=null;
   if(!crop&&!arrival&&!stopped&&!barrier){
    let buffer=graphics.buffer;

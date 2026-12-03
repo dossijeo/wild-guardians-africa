@@ -695,7 +695,7 @@ test('direct strike revocation releases an ordinary frame waiting for a pipeline
  }finally{finishPipeline?.({});await receipt;await f.close();}
 });
 
-for(const cut of ['source publication','later publication','uncovered future'])test(`a pending post-strike packet checks the direct successor while the causal clock lags (${cut})`,async()=>{
+for(const cut of ['source publication','later publication','uncovered future','clock catches up'])test(`a pending post-strike packet checks the direct successor while the causal clock lags (${cut})`,async()=>{
  const {s,chunkKeys}=fixture();
  let drawTime=Number.MAX_SAFE_INTEGER,allowSuccessor,successor;
  const f=await nativeProductionAuthority(s,{qualifyAnimalCrop:true,chunkKeys,drawNow:()=>drawTime,
@@ -743,19 +743,41 @@ for(const cut of ['source publication','later publication','uncovered future'])t
   assert.equal(settled,undefined);
   await f.present();
   assert.equal(f.host.inspect().presentationOpportunities.at(-1).outcome,'stale-binding');
+  const sequence=f.host.inspect().pendingSequence;
+  assert(Number.isSafeInteger(sequence),'the ordinary packet owns the slot until the successor needs it');
+  assert.equal(settled,undefined);
+  if(cut==='clock catches up'){
+   drawTime=Number.MAX_SAFE_INTEGER;
+   await f.present();
+   assert.equal((await pending).type,'presented');
+   assert.equal(f.host.inspect().nativeRouteFrame.sequence,sequence);
+   assert.equal(f.host.inspect().nativeRouteFrame.clockElapsed,at);
+   assert.deepEqual(f.host.inspect().nativeRouteFrame.bindings,[]);
+  }else{
+   if(later){
+    assert.equal(f.client.whenFrameSettled({nativeAnimalCrop:{...reference,bodyId:reference.bodyId+1}}),pending);
+    await f.present();
+    assert.equal(f.host.inspect().pendingSequence,sequence,'another body cannot claim the ordinary slot');
+    assert.equal(settled,undefined);
+   }
+   assert.equal(f.client.whenFrameSettled({nativeAnimalCrop:reference}),pending);
+   await f.present();
+  }
   if(uncovered){
    assert(Number.isSafeInteger(f.host.inspect().pendingSequence),'the direct clock has yet to cover the proposed frame');
    assert.equal(settled,undefined);
    assert.equal(f.gpu.submitted.length,draws);
    return;
   }
-  assert.equal(settled?.code,'remote-frame-native-route-obsolete');
-  assert.equal(settled.resourcePreparationsRetained,true);
-  assert.equal(settled.cropHandoff,true);
-  assert.equal(f.host.inspect().pendingSequence,null);
-  assert.deepEqual(f.host.inspect().nativeRouteFrame,previous);
-  assert.equal(f.gpu.submitted.length,draws);
-  assert.deepEqual(originalBuffer.data,priorContents);
+  if(cut!=='clock catches up'){
+   assert.equal(settled?.code,'remote-frame-native-route-obsolete');
+   assert.equal(settled.resourcePreparationsRetained,true);
+   assert.equal(settled.cropHandoff,true);
+   assert.equal(f.host.inspect().pendingSequence,null);
+   assert.deepEqual(f.host.inspect().nativeRouteFrame,previous);
+   assert.equal(f.gpu.submitted.length,draws);
+   assert.deepEqual(originalBuffer.data,priorContents);
+  }
 
   allowSuccessor();
   await untilProduction(f,()=>successor.committed);
@@ -764,9 +786,11 @@ for(const cut of ['source publication','later publication','uncovered future'])t
   assert.equal(frame.bindings[0].nativeAnimalCrop.bodyId,reference.bodyId);
   assert.equal(frame.bindings[0].relativeTime,0);
   assert.deepEqual([...f.errors,...f.faults],[]);
-  const gate=terminalSurfaceGate(previous.worldBoundary);
-  assert(gate.reject(settled,{nativeWorldBoundary:previous.worldBoundary,nativeRouteResourceRevision:gate.revision()}));
-  assert.equal(gate.readiness(),'ready','a cancelled successor can retry from the current publication');
+  if(cut!=='clock catches up'){
+   const gate=terminalSurfaceGate(previous.worldBoundary);
+   assert(gate.reject(settled,{nativeWorldBoundary:previous.worldBoundary,nativeRouteResourceRevision:gate.revision()}));
+   assert.equal(gate.readiness(),'ready','a cancelled successor can retry from the current publication');
+  }
  }finally{allowSuccessor?.();await f.close();}
 });
 
@@ -810,7 +834,7 @@ test('the second lion strike releases an ordinary frame on its already presented
   assert(Number.isSafeInteger(sequence));
   await f.present();
   assert.equal(settled,undefined,'the terminal route is still live');
-  assert.equal(f.client.whenFrameSettled({nativeAnimalStrike:{...reference,bodyId:reference.bodyId+1}}),packet);
+  assert.equal(f.client.whenFrameSettled({nativeAnimalCrop:{...reference,bodyId:reference.bodyId+1}}),packet);
   await flush();await f.host.idle();await f.present();
   assert.equal(settled,undefined,'another body cannot retire this ordinary frame');
   assert.equal(f.host.inspect().pendingSequence,sequence);
