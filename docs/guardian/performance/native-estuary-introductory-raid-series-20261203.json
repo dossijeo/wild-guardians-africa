@@ -104,6 +104,25 @@
         "notices": [],
         "errors": [],
         "scope": "Cold Continue with both actors saved during their separated approach. Deterministic Draw also validated both picker ages. Live device loss and mixed strikes are outside this run."
+      },
+      "sharedApproachDeviceLoss": {
+        "deterministicDraw": {
+          "holdAt": 2133.142475814555,
+          "missingHomeSubmitRejected": true,
+          "replacementAges": {"home": 0.25, "animal": 0.25},
+          "preparerRetiredBeforeQuiescenceAlsoPassed": true,
+          "hitsAfterReplacement": 4
+        },
+        "nvidia": {
+          "lastValidDrawSequence": 110,
+          "clockElapsed": 2133.0924758145547,
+          "bodyIds": {"home": 1, "animal": 2},
+          "faultInjection": "WebGPU device destroyed",
+          "observedNotice": "Native resource preparer closed",
+          "noticeCount": 4,
+          "replacementSubmissionObserved": false,
+          "scope": "The harness aborted on the resource preparer notices. This does not distinguish an interrupted recovery from one that would have completed after the notices."
+        }
       }
     },
     "previousBranch": {

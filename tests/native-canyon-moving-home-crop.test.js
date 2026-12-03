@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
-import {serialize} from '../src/persistence/snapshots.js';
+import {deserialize,serialize} from '../src/persistence/snapshots.js';
+import {settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
@@ -138,16 +139,25 @@ test('Canyon admits the selected live crop while the paid worker flees from an a
  }finally{releaseCivilHome?.();await openingCold.close();}
 
  const saved=disk.state;
- const cold=await nativeProductionAuthority(saved,savedNativeAuthorityOptions(serialize(saved)));
+ const savedStrike=serialize(saved);
+ assert.deepEqual(settledMixedFlightStartup(deserialize(savedStrike)),saved.workerNativeAuthorityCheckpoint.raidFlight);
+ const cold=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(savedStrike),attach:false});
  try{
+  await cold.command({kind:'pause',reason:'loading-reveal'});
+  await cold.attach();
   await untilProduction(cold,()=>cold.records.some(row=>row.kind==='animal-crop-strike'&&row.committed));
   const current=cold.snapshot(),{home,animal}=bindings(cold.host.inspect().nativeRouteFrame);
   assert(home&&animal);
   assert.deepEqual(workerPose(current.workers[0]),workerPose(saved.workers[0]));
   assert.deepEqual(animalPose(current.raid.animals[0]),animalPose(saved.raid.animals[0]));
   assert.equal(current.raid.animals[0].attackId,saved.raid.animals[0].attackId);
+  assert.equal(current.elapsed,saved.elapsed);
+  assert(current.pauses.includes('loading-reveal'));
+  assert.equal(home.relativeTime,0);
   assert.equal(animal.relativeTime,0);
   assert.notEqual(animal.nativeAnimalCrop.worldBoundary.authorityEpoch,sharedStrike.animal.nativeAnimalCrop.worldBoundary.authorityEpoch);
+  const resumed=await cold.command({kind:'resume',reason:'loading-reveal'});
+  assert.equal(resumed.elapsed,saved.elapsed);
   await finishCropRaid(cold,[saved.plants[0].id,center.id]);
  }finally{await cold.close();}
 

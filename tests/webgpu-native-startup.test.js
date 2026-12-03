@@ -47,6 +47,33 @@ test('startup publishes Home before waiting for the exact age-zero animal on the
  assert.equal(result.frame,8);assert.deepEqual(commands,[{kind:'snapshot'},{kind:'snapshot'}]);
 });
 
+test('a saved mixed crop strike waits for both exact origins from the same Draw',async()=>{
+ const {cut,frame,options,commands}=settledFlight(),[home,animal]=frame.bindings;
+ const workerPose={x:7,z:3,yaw:.5,runPhase:2,walkPhase:4,carryPhase:0,runRemaining:6};
+ const animalPose={x:12,z:3,yaw:.25,phase:1.75,targetId:'plant-9'};
+ const strike={attackId:75,clip:1,duration:3.2,remaining:3};
+ options.cut={...cut,workerPose,animalPose,strike};
+ const civil={...home,nativeHome:{...home.nativeHome,sourceRequest:{...home.nativeHome.sourceRequest,pose:workerPose}}};
+ const {x,z,yaw,phase}=animalPose;
+ const reference={...animal.nativeAnimalCrop,kind:27,purpose:undefined,targetId:9,x,z,yaw,phase,
+  restore:{...strike,requestedAt:cut.at},worldBoundary:{...animal.nativeAnimalCrop.worldBoundary,effectiveTime:cut.at}};
+ const exact={...animal,nativeAnimalCrop:reference};
+ const candidates=[
+  [exact],
+  [civil,{...exact,nativeAnimalCrop:{...reference,restore:{...reference.restore,attackId:76}}}],
+  [{...civil,relativeTime:.05},exact],
+  [civil,{...exact,nativeAnimalCrop:{...reference,phase:phase+.05}}],
+  [civil,exact],
+ ];
+ const inspect=options.client.inspect;
+ options.client.inspect=()=>{frame.bindings=candidates[commands.length-1];return inspect();};
+ const result=await publishSettledMixedFlightStartup(options);
+ assert.equal(result.home,civil);
+ assert.equal(result.animal,exact);
+ assert.equal(result.frame,8);
+ assert.deepEqual(commands,candidates.map(()=>({kind:'snapshot'})));
+});
+
 for(const owner of ['authority','Draw'])test(`mixed startup rejects time beyond the save in ${owner}`,async()=>{
  const {options,frame}=settledFlight();
  if(owner==='authority')options.runtime.submit=async()=>({elapsed:17.05});else frame.clockElapsed=17.05;

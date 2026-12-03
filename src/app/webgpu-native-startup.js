@@ -1,5 +1,5 @@
 import {isActiveGateMechanism,isFixedGate} from '../world/gate-passages.js';
-import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeShelteredCenterActor,savedRaidStrike} from '../simulation/raids.js';
+import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,savedRaidStrike} from '../simulation/raids.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 
 // Wire the existing resource endpoint once, after native control is attached.
@@ -28,12 +28,18 @@ export async function attachWebGpuNativeResources({client,runtime,isCurrent,init
  }
 }
 
-// An acquired approach with settled gates owes both saved origins.
-// Pending flights, strikes and moving gates have their own startup contracts.
+// Acquired mixed motion owes both saved origins before the clock runs.
 export function settledMixedFlightStartup(state){
  const cut=state.workerNativeAuthorityCheckpoint?.raidFlight;
  if(state.raid?.daytime!==false||cut?.version!==1||!cut.homePath?.length||
-    cut.homePending||cut.homeOpening||cut.strike||cut.retreat||cut.farmStop)return null;
+    cut.homePending||cut.homeOpening||cut.retreat||cut.farmStop)return null;
+ if(cut.strike){
+  const animal=state.raid.animals?.[0],worker=state.workers?.[0];
+  if(state.biome!=='gran-canon'||cut.gate||cut.gates||!animal||!nativeMovingHomeCropRaid(state,animal,worker))return null;
+  const saved=savedRaidStrike(animal),subject=nativeCropRouteSubject(state,animal,worker);
+  return saved&&subject&&!subject.purpose&&subject.target.id===cut.animalPose?.targetId&&
+   Object.keys(saved).every(key=>saved[key]===cut.strike[key])?cut:null;
+ }
  if(state.biome==='manglares')return nativeMovingHomeCenterRaid(state)&&cut.gate?.id===state.structures[1].id&&
   cut.gate.opening===1&&cut.gate.reservedByHome===false?cut:null;
  if(state.biome!=='desierto')return null;
@@ -113,25 +119,30 @@ function isSavedOrigin(binding,reference,clock,at){
   reference.worldBoundary.authorityEpoch===clock.authorityEpoch&&reference.worldBoundary.nativeSession===clock.nativeSession;
 }
 
+function matchesSavedStrikeOrigin(binding,clock,at,strike,targetId,purpose){
+ const q=binding.nativeAnimalCrop,restore=q?.restore;
+ return q?.kind===27&&q.purpose===purpose&&q.targetId===targetId&&q.worldBoundary?.effectiveTime===at&&
+  restore?.requestedAt===at&&restore.attackId===strike.attackId&&restore.clip===strike.clip&&
+  restore.duration===strike.duration&&restore.remaining===strike.remaining&&isSavedOrigin(binding,q,clock,at);
+}
+
 export function publishSettledMixedFlightStartup(options={}){
  return publishSavedStartup(options,'Mixed flight',(bindings,clock,cut)=>{
   const home=bindings.find(r=>r.nativeHome?.actorId===cut.actorId&&r.nativeHome.sourceRequest?.raidSpawnSequence===cut.spawnSequence&&
-   isSavedOrigin(r,r.nativeHome,clock,cut.at));
-  const animal=bindings.find(r=>r.nativeAnimalCrop?.actorId===cut.animalId&&r.nativeAnimalCrop.kind===26&&r.nativeAnimalCrop.purpose==='center'&&
-   isSavedOrigin(r,r.nativeAnimalCrop,clock,cut.at));
+   isSavedOrigin(r,r.nativeHome,clock,cut.at)&&
+   (!cut.strike||Object.keys(cut.workerPose).every(key=>r.nativeHome.sourceRequest.pose[key]===cut.workerPose[key])));
+  const animal=bindings.find(r=>r.nativeAnimalCrop?.actorId===cut.animalId&&(cut.strike?
+   matchesSavedStrikeOrigin(r,clock,cut.at,cut.strike,nativeEntityNumericId(cut.animalPose.targetId),undefined)&&
+    ['x','z','yaw','phase'].every(key=>r.nativeAnimalCrop[key]===cut.animalPose[key]):
+   r.nativeAnimalCrop.kind===26&&r.nativeAnimalCrop.purpose==='center'&&isSavedOrigin(r,r.nativeAnimalCrop,clock,cut.at)));
   return home&&animal?{home,animal}:null;
  });
 }
 
 export function publishShelteredCenterStrikeStartup(options={}){
  return publishSavedStartup(options,'Sheltered strike',(bindings,clock,cut)=>{
-  const animal=bindings.find(r=>{
-   const q=r.nativeAnimalCrop,restore=q?.restore;
-   return q?.kind===27&&q.purpose==='center'&&q.actorId===cut.actorId&&q.targetId===cut.targetId&&
-    restore?.requestedAt===cut.at&&restore.attackId===cut.strike.attackId&&restore.clip===cut.strike.clip&&
-    restore.duration===cut.strike.duration&&restore.remaining===cut.strike.remaining&&
-    q.worldBoundary.effectiveTime===cut.at&&isSavedOrigin(r,q,clock,cut.at);
-  });
+  const animal=bindings.find(r=>r.nativeAnimalCrop?.actorId===cut.actorId&&
+   matchesSavedStrikeOrigin(r,clock,cut.at,cut.strike,cut.targetId,'center'));
   return animal?{animal}:null;
  });
 }

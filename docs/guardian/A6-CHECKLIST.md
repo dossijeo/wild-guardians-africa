@@ -1277,7 +1277,10 @@ cuerpos activos con la Empalizada abierta, sin reserva del vano.
 «Continuar» en NVIDIA presentó las dos poses del guardado a edad cero
 en el envío 63, antes de reanudar el reloj. Registró cuatro golpes,
 ningún nacimiento repetido, retirada y drenaje. Quedan la sustitución
-de Draw durante el tramo simultáneo y la cadencia.
+de Draw durante el tramo simultáneo y la cadencia. El control de pérdida
+en CPU rechazó un envío del sustituto sin Home18 y acreditó ambas edades
+de 0,25 s antes de reanudar. En NVIDIA el arnés detuvo la prueba tras los
+avisos de cierre del preparador, antes de registrar un envío del sustituto.
 [Recibo de la campaña del estuario](performance/native-estuary-introductory-raid-series-20261203.json).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
@@ -2448,9 +2451,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   runtime repone todos los pasos antes de publicar la huida. NVIDIA
   presentó Home18 junto con Route26 y Strike27. Home19 retiró solo el
   cuerpo civil y el golpe siguió activo. Se confirmaron un golpe al
-  cultivo, uno al centro y el drenaje. En CPU, una recarga durante el
-  golpe conjunto reconstruyó ambos relojes y aplicó cada golpe una vez.
-  Quedan los corredores con encuentros y la cadencia.
+  cultivo, uno al centro y el drenaje. En Gran Cañón, el arranque en
+  pausa ya puede readmitir el golpe guardado mientras Home18 conserva
+  su cuerpo. El arranque espera las dos referencias en el mismo envío
+  antes de activar el reloj. NVIDIA recargó `attack-23`, presentó los
+  dos cuerpos a edad cero en el envío 74 y aplicó una vez el golpe al
+  cultivo y el golpe siguiente al centro. La retirada confirmó ausencia
+  y Draw drenó. Quedan los corredores con encuentros y la cadencia.
   [Recibo de la huida y ataque al cultivo](performance/native-canyon-moving-home-crop-20261201.json).
   Manglares 123 completó cinco incursiones desde el selector en NVIDIA con el
   perfil explícito. Se confirmaron 14 golpes únicos, 33 adquisiciones a edad

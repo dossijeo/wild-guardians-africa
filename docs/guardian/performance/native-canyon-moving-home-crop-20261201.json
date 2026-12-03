@@ -163,8 +163,34 @@
       }
     ]
   },
+  "nvidiaStrikeRestore": {
+    "vendor": "nvidia",
+    "worldVersion": 1,
+    "checkpointAt": 371.7999999999762,
+    "spawnSequence": 22,
+    "savedStrike": {"attackId": 23, "clip": 3, "duration": 4.541666824370623, "remaining": 4.3416668243708045},
+    "firstJointSubmit": {
+      "frameSequence": 74,
+      "elapsed": 371.7999999999762,
+      "home": {"actorId": 8, "bodyId": 1, "ticket": 1, "relativeTime": 0},
+      "strike": {"actorId": 15, "bodyId": 2, "ticket": 3, "relativeTime": 0}
+    },
+    "hits": [["attack-23", "plant-3", 376.14999999997224], ["attack-30", "structure-2", 393.6999999999563]],
+    "retreatFrame": 238,
+    "raidEnded": 397.81999999995253,
+    "absenceFrame": 269,
+    "drained": true,
+    "notices": [],
+    "errors": []
+  },
+  "pausedStrikeStartupRegression": {
+    "nativeAndStartupTestsPassed": 54,
+    "skipped": 0,
+    "preimage": "With loading-reveal held, Home18 draws and an explicit snapshot publishes native-home. The saved Strike27 is not requested until resume.",
+    "candidate": "The saved crop strike acquires against the exact Home18 before resume. The startup witness rejects a foreign attack, an advanced Home age and a changed strike phase."
+  },
   "scope": [
     "A fresh deterministic campaign hires and pays the worker and buys the two plots. NVIDIA starts using Continue before the raid with the saved civil Home already in motion.",
-    "The checkpoint during the joint crop strike was restored with deterministic Draw in CPU. NVIDIA evidence covers pre-raid Continue, the complete mixed raid and drain. Overlapping encounter corridors and frame cadence are outside the evidence."
+    "The checkpoint during the joint crop strike was also restored from Continue on NVIDIA. Overlapping encounter corridors and frame cadence are outside the evidence."
   ]
 }
