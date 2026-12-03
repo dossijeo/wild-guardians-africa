@@ -4434,11 +4434,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       seed:nativeFarmGateProgramInput(marker.farmStop,marker.gate?.id)};
     if(!declareNativeFarmArrivalRequest(worker).declaration)throw Error('Native restored Farm has no declaration');
   }
-  function captureCivilFarmGateCut(worker){
+  function captureCivilFarmGateCut(worker,settledGate){
     const execution=nativeFarmArrivalRouteExecution(worker.id),gates=owningState.structures.filter(isActiveGateMechanism);
     if(!execution?.binding.gateIds.length||execution.executedThrough!==owningState.elapsed||execution.arrived||
-       gates.length!==execution.binding.gateIds.length||gates.some(gate=>gate.status!=='intact'||gate.hp!==gate.maxHp||gate.wallPresentation||
-        !execution.binding.gateIds.includes(numericId(gate.id))))return null;
+       gates.length>1024)return null;
+    const owners=new Map(gates.map(gate=>[numericId(gate.id),gate])),reserved=new Set(execution.binding.gateIds);
+    if(execution.binding.gateIds.some(id=>!owners.has(id)))return null;
+    for(const [id,gate] of owners)if(gate.status!=='intact'||gate.hp!==gate.maxHp||gate.wallPresentation||
+      !reserved.has(id)&&!settledGate(gate))return null;
     const count=wasm.nav_farm_arrival_capture_gate_cut?.(numericId(worker.id));
     if(!count)return null;
     const program=farmStopCutFromNative(new Float64Array(wasm.memory.buffer,wasm.nav_gate_result_ptr(),count));

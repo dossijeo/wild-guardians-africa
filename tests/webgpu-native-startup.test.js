@@ -97,19 +97,22 @@ test('a saved center strike cannot clear startup after the authority clock has a
  await assert.rejects(publishShelteredCenterStrikeStartup(options),/saved clock/);
 });
 
-test('a civil Farm gate resumes only after Draw submits the saved route and motor together',async()=>{
+test('a civil Farm gate resumes only after Draw submits every reserved motor with the saved route',async()=>{
  const {options,frame,commands,consumer}=settledFlight(),pose={x:7,z:3,yaw:0.5};
- options.cut={at:17,workerId:'worker-21',pose,gates:[{id:'structure-3',opening:.5}],program:{startTime:16,endTime:20}};
+ options.cut={at:17,workerId:'worker-21',pose,gates:[{id:'structure-3',opening:.5},{id:'structure-4',opening:0},{id:'structure-5',opening:0}],
+  program:{startTime:16,endTime:20,motors:[{gateId:3},{gateId:4}]}};
  const worldBoundary={...consumer.nativeCausalClock,effectiveTime:17,ticket:12};
  const farm={semantic:'relative',relativeTime:0,executionEpoch:17,
   nativeFarmArrival:{actorId:21,worldBoundary,sourceProgram:{startTime:16},sourceRequest:{pose},endTime:20}};
  const gate={nativeGate:{gateId:3,worldBoundary}};
- const foreign={nativeGate:{gateId:3,worldBoundary:{...worldBoundary,ticket:11}}};
- const frames=[[farm],[farm,foreign],[farm,gate]],inspect=options.client.inspect;
- options.client.inspect=()=>{frame.bindings=frames[commands.length-1];return inspect();};
+ const nextGate={nativeGate:{gateId:4,worldBoundary}};
+ const foreign={nativeGate:{gateId:4,worldBoundary:{...worldBoundary,ticket:11}}};
+ const parked={nativeGate:{gateId:5,worldBoundary}};
+ const frames=[[farm,parked],[farm,gate,foreign],[farm,gate,nextGate]],inspect=options.client.inspect;
+ options.client.inspect=()=>{assert(commands.length<=frames.length,'An unreserved motor cannot hold startup');frame.bindings=frames[commands.length-1];return inspect();};
  const submitted=await publishCivilFarmGateStartup(options);
  assert.equal(submitted.farm,farm);
- assert.deepEqual(submitted.motors,[gate]);
+ assert.deepEqual(submitted.motors,[gate,nextGate]);
  assert.deepEqual(commands,frames.map(()=>({kind:'snapshot'})));
 });
 

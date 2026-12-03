@@ -15,7 +15,6 @@ export function copyNativeCivilFarmGateCheckpoint(value){
     new Set(gates.map(gate=>gate.id)).size!==gates.length)
   throw Error('Invalid civil Farm gate checkpoint');
  const cut=copyFarmStopCut(program,at,undefined,gates);
- if(cut.motors.length!==gates.length)throw Error('Civil Farm gate checkpoint has a foreign motor');
  return {version,workerId,at,pose:Object.fromEntries(poseKeys.map(key=>[key,pose[key]])),
   gates:gates.map(({id,opening})=>({id,opening})),program:cut};
 }

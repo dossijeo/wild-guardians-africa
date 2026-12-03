@@ -1297,6 +1297,19 @@ el menú. Se registró una petición de audio cancelada. La prueba cubre
 esta pareja de portones y la pérdida durante el primer Farm23.
 [Recibo NVIDIA de los dos motores](performance/native-savanna-two-mobile-gates-20261203.json).
 
+Con la Empalizada comprada en x=62 y desplazada cuatro metros fuera del
+corredor, Farm23 reserva únicamente Zarzas. Antes, el guardado omitía
+el programa de Farm y el siguiente nacimiento rechazaba la huida. La
+autoridad comprueba ahora el estado asentado del motor sin reserva y el
+barrido de la pose del trabajador. El guardado registra las dos aperturas
+y conserva solo el programa de la reserva. Al recargar, WASM vuelve a
+comprobar el corredor completo y rechaza quitar del programa un motor que
+sí está reservado, aunque la hoja aún esté cerrada. El arranque espera el
+primer envío de Farm y los relojes de sus reservas. La prueba determinista
+iguala economía, cruces, golpes e Idle con la partida continua y recupera
+Draw con el reloj de Zarzas. La Empalizada conserva la apertura cero.
+[Control de la Empalizada fuera del corredor](../../tests/native-farm-raid-flight-savanna.test.js).
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida

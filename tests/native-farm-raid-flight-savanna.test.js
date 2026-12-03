@@ -56,7 +56,8 @@ async function checkRestoredFarmGateRecovery(checkpoint,options){
   await untilProduction(f,()=>f.records.some(row=>row.kind==='farm-arrival'&&row.committed));
   const first=f.host.inspect().nativeRouteFrame,initial=f.snapshot();
   const state=JSON.parse((await stepGateWorld(f)).snapshot),[worker]=state.workers;
-  const gates=state.structures.filter(row=>row.gate&&nativeGateModelId(row.material));
+  const gateIds=new Set(first.bindings.flatMap(row=>row.nativeGate?[row.nativeGate.gateId]:[]));
+  const gates=state.structures.filter(row=>gateIds.has(Number(row.id.split('-').at(-1)))&&row.gate);
   assert(gates.some(gate=>gate.gateOpen>initial.structures.find(row=>row.id===gate.id).gateOpen&&gate.gateOpen<1));
   const holding=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
   f.gpu.device.destroy();f.retireResourceEndpoint();const hold=await holding;
@@ -202,9 +203,9 @@ test('a paid fixed passage in Savanna preserves Farm and Home crossings after Co
  }finally{await cold.close();}
 });
 
-test('paid Savanna Zarzas and Palisade carry the same Farm and Home corridors through Continue',async()=>{
+for(const offset of [0,4])test(`paid Savanna Zarzas and Palisade carry the same Farm and Home corridors through Continue (${offset?'off route':'both reserved'})`,async()=>{
  const initial=source();initial.dayPlan.at=initial.time+12;
- const options={...gateWorld,drawFarmGate:true},planes=[['zarzas',64,10],['empalizada',62,20]];
+ const options={...gateWorld,drawFarmGate:true},planes=[['zarzas',64,10,0],['empalizada',62,20,offset]];
  let saved;
  async function finish(f,capture=false){
   let prior=f.snapshot().workers[0];
@@ -214,30 +215,35 @@ test('paid Savanna Zarzas and Palisade carry the same Farm and Home corridors th
    const result=await stepGateWorld(f),state=JSON.parse(result.snapshot),[worker]=state.workers;
    events.push(...result.events.filter(event=>['RaidSpawned','AnimalLogicalHit','RaidEnded'].includes(event.type)));
    const gates=planes.map(([material])=>state.structures.find(gate=>gate.gate&&gate.material===material));
+   const [far,near]=gates;
+   if(offset)assert.equal(near.gateOpen,0);
    for(const gate of gates)if(prior.x<gate.x&&worker.x>=gate.x||prior.x>gate.x&&worker.x<=gate.x){
     const z=prior.z+(worker.z-prior.z)*(gate.x-prior.x)/(worker.x-prior.x);
+    if(offset&&gate===near){assert(Math.abs(z-gatePortalPoints(gate)[0].z)>2);continue;}
     assert(Math.abs(z-gatePortalPoints(gate)[0].z)<.12);
     assert.equal(gate.gateOpen,1);
     crossings.push({x:gate.x,at:state.elapsed,admission:worker.nativeRouteAdmission});
    }
    prior=worker;
-   if(capture&&!saved&&worker.nativeRouteAdmission==='native-farm-arrival'&&gates[0].gateOpen===0&&gates[1].gateOpen>.2&&gates[1].gateOpen<.65){
+   const [opening,closed]=offset?[far,near]:[near,far];
+   if(capture&&!saved&&worker.nativeRouteAdmission==='native-farm-arrival'&&closed.gateOpen===0&&opening.gateOpen>.2&&opening.gateOpen<.65){
     const snapshot=await f.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
     const disk=prepareWorkerCheckpoint(snapshot,{slotId:initial.slotId,policy:{nativeAuthority:true},savedAt:1});
     assert(disk.saved);
     const cut=disk.state.workerNativeAuthorityCheckpoint.civilFarmGate;
     assert.equal(cut?.at,state.elapsed);
     assert.deepEqual(cut.gates,gates.map(gate=>({id:gate.id,opening:gate.gateOpen})));
-    assert.deepEqual(cut.program.motors.map(row=>row.gateId).sort((a,b)=>a-b),gates.map(row=>Number(row.id.slice(10))));
+    assert.deepEqual(cut.program.motors.map(row=>row.gateId),(offset?[far]:[near,far]).map(row=>Number(row.id.slice(10))));
     saved=serialize(disk.state);
    }
    if(events.some(event=>event.type==='RaidEnded')&&worker.nativeRouteAdmission==='native-idle'){
-    const [far,near]=gates.map(gate=>Number(gate.id.slice(10)));
+    const outward=(offset?[far]:[near,far]).map(row=>Number(row.id.slice(10))),inward=outward.slice().reverse();
     const routes=f.records.filter(row=>row.committed&&['home-route','farm-arrival'].includes(row.kind)&&row.resources.gates.length);
     assert.deepEqual(routes.map(row=>[row.kind,row.resources.bodyId,row.resources.gates.map(gate=>gate.gateId)]),
-     [['farm-arrival',1,[near,far]],['home-route',1,[far,near]],['farm-arrival',3,[near,far]]]);
-    assert.deepEqual(crossings.map(row=>[row.x,row.admission]),[[62,'native-farm-arrival'],[64,'native-farm-arrival'],
-     [64,'native-home'],[62,'native-home'],[62,'native-farm-arrival'],[64,'native-farm-arrival']]);
+     [['farm-arrival',1,outward],['home-route',1,inward],['farm-arrival',3,outward]]);
+    const across=offset?[64]:[62,64];
+    assert.deepEqual(crossings.map(row=>[row.x,row.admission]),[...across.map(x=>[x,'native-farm-arrival']),
+     ...across.slice().reverse().map(x=>[x,'native-home']),...across.map(x=>[x,'native-farm-arrival'])]);
     assert.deepEqual(events.filter(event=>event.type==='AnimalLogicalHit').map(event=>event.targetId),['plant-5','plant-7']);
     assert.equal(worker.id,initial.workers[0].id);
     assert.equal(worker.hits,0);
@@ -245,7 +251,7 @@ test('paid Savanna Zarzas and Palisade carry the same Farm and Home corridors th
     return {elapsed:state.elapsed,ledger:state.ledger,events,crossings};
    }
   }
-  assert.fail('The worker must return through both gates and reach Idle');
+  assert.fail('The worker must return through the reserved gates and reach Idle');
  }
  const live=await nativeProductionAuthority(initial,options);
  let expected;
@@ -256,8 +262,8 @@ test('paid Savanna Zarzas and Palisade carry the same Farm and Home corridors th
     points:[[64,a],[64,b]],options:{smooth:false,snap:false}});
    assert.equal(flank.value,true,flank.rejection);
   }
-  for(const [material,x,cost] of planes){
-   const structure={kind:'wall',gate:true,material,x,z:0,yaw:Math.PI/2};structure.z-=gatePortalPoints(structure)[0].z;
+  for(const [material,x,cost,z] of planes){
+   const structure={kind:'wall',gate:true,material,x,z:0,yaw:Math.PI/2};structure.z=z-gatePortalPoints(structure)[0].z;
    const id=`two-motors-${material}`,placed=await gateConstruction(live,{kind:'placeStructure',id,structure});
    assert.equal(placed.value,true,placed.rejection);
    assert.deepEqual(live.snapshot().ledger.entries[id],{n:String(-cost),d:'1'});
@@ -268,6 +274,19 @@ test('paid Savanna Zarzas and Palisade carry the same Farm and Home corridors th
 
  const disk=deserialize(saved),catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
  assert(canRestoreWorkerOnly(disk,{loaded:true,earlyNative:true,earlyGpu:true,noWebgl:true,cameraTerrain:true}));
+ if(!offset){
+  const missing=JSON.parse(saved),cut=missing.workerNativeAuthorityCheckpoint.civilFarmGate;
+  const closed=cut.gates.find(gate=>gate.opening===0),id=Number(closed.id.slice(10));
+  cut.program.motors=cut.program.motors.filter(motor=>motor.gateId!==id);
+  const {initial:wrong}=prepareSavedWorkerCheckpoint(serialize(missing),catalog,{normalizeForStart:true});
+  const rejected=await nativeProductionAuthority(deserialize(wrong.snapshot),{...options,...wrong});
+  try{
+   await assert.rejects(untilProduction(rejected,()=>rejected.records.some(row=>row.kind==='farm-arrival'&&row.committed)),
+    /Saved Farm gate program differs from its reconstructed corridor/);
+   assert(!rejected.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+   assert.throws(()=>rejected.snapshot(),/Native intent production failed/);
+  }finally{await rejected.close();}
+ }
  const {initial:checkpoint}=prepareSavedWorkerCheckpoint(saved,catalog,{normalizeForStart:true});
  const cold=await nativeProductionAuthority(deserialize(checkpoint.snapshot),{...options,...checkpoint});
  try{
@@ -276,7 +295,7 @@ test('paid Savanna Zarzas and Palisade carry the same Farm and Home corridors th
   assert.equal(frame.clockElapsed,disk.elapsed);
   assert.equal(frame.bindings.find(row=>row.nativeFarmArrival).relativeTime,0);
   assert.deepEqual(frame.bindings.filter(row=>row.nativeGate).map(row=>row.nativeGate.gateId).sort((a,b)=>a-b),
-   disk.workerNativeAuthorityCheckpoint.civilFarmGate.gates.map(row=>Number(row.id.slice(10))));
+   disk.workerNativeAuthorityCheckpoint.civilFarmGate.program.motors.map(row=>row.gateId).sort((a,b)=>a-b));
   assert.deepEqual(cold.snapshot().structures.filter(row=>row.gate),disk.structures.filter(row=>row.gate));
   assert.deepEqual(await finish(cold),expected);
  }finally{await cold.close();}

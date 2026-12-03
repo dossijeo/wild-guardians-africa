@@ -330,6 +330,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const savedRaid=savedFlight?.marker??savedRefuge;
     if(savedRaid&&!sameCheckpointGateOpenings(nativeGateOwners,savedRaid))
      throw Error('Saved raid lost its gate openings during bootstrap');
+    if(civilGateCut&&!sameCheckpointGateOpenings(nativeGateOwners,civilGateCut))
+     throw Error('Saved Farm lost its gate openings during bootstrap');
    }
    if(savedRaidAnimal){
     if(savedApproach&&savedApproach.path!==savedApproachPath)throw Error('Saved native center approach lost its corridor');
@@ -397,7 +399,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(nativeGateOwners.length){
     if(!source)return;
     const savannaFarmGate=game.biome==='sabana'&&game.raid.daytime&&stopRequest?.binding&&!stopRequest.task&&!stopRequest.stroll&&
-      source.gateIds.length===nativeGateOwners.length&&nativeGateOwners.every(gate=>nativeGateModelId(gate.material));
+      source.gateIds.length>0&&nativeGateOwners.every(gate=>nativeGateModelId(gate.material));
     if(!desertCenter&&!carryCrop&&!savannaFarmGate)return;
     const boundary=source.reference?.worldBoundary??source;
     const reservations=new Set(source.gateIds??[]),stationaryGates=[];
@@ -436,6 +438,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       pose=source.pose;bodyId=source.bodyId;
      }
      for(const {gate,mechanism} of stationaryGates){
+      if(savannaFarmGate&&!settledGateCheckpointPose(gate))return;
       const stationary=planner.nativeGateMechanismSegment(gate.id,bodyId,pose,pose);
       if(stationary.status!=='clear'||stationary.mechanism!==mechanism.mechanism||stationary.sampledAt!==game.elapsed)return;
      }
@@ -4372,7 +4375,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      if(captureNativeCheckpoint&&refugeReturn&&!workerLifecycle)throw Error('Native refuge return lost its restorable animal');
      const [farmWorker]=game.workers;
      const civilFarmGate=workerLifecycle&&game.biome==='sabana'&&!game.raid&&game.workers.length===1&&
-       farmWorker?.nativeRouteAdmission==='native-farm-arrival'&&!farmWorker.raidReturn?planner.captureCivilFarmGateCut(farmWorker):null;
+       farmWorker?.nativeRouteAdmission==='native-farm-arrival'&&!farmWorker.raidReturn?planner.captureCivilFarmGateCut(farmWorker,settledGateCheckpointPose):null;
      const nativeAuthorityCheckpoint=captureNativeCheckpoint?{...(topology?.world??captureNativeTopology()),...(encounter?{encounter}:{}),...(workerLifecycle?{workerLifecycle:1}:{}),...(refugeReturn?{refugeReturn}:{}),...(raidFlight?{raidFlight}:{}),...(civilFarmGate?{civilFarmGate}:{}),...(workerLifecycle&&nightGateClosing?{nightGateClosing}:{}),...(workerLifecycle&&cropWave?{cropWave}:{}),chunkKeys:topology?.chunkKeys??session.core.captureResidentChunks().keys,navigationView:topology?topology.navigationView:nav.activeBounds&&nav.raidView?{bounds:[...nav.activeBounds],eye:{...nav.raidView.eye},target:{...nav.raidView.target}}:null}:null;
      return {encounter,captureNativeCheckpoint,civilCheckpoint,snapshotState,activeNightClosing,workerLifecycle,nativeAuthorityCheckpoint};
     }

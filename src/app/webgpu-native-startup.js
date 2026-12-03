@@ -62,9 +62,9 @@ export function publishCivilFarmGateStartup(options={}){
   });
   if(!farm)return null;
   const world=farm.nativeFarmArrival.worldBoundary;
-  const motors=cut.gates.map(({id})=>bindings.find(binding=>{
+  const motors=cut.program.motors.map(({gateId})=>bindings.find(binding=>{
    const gate=binding.nativeGate,boundary=gate?.worldBoundary;
-   return gate?.gateId===nativeEntityNumericId(id)&&boundary?.authorityEpoch===world.authorityEpoch&&
+   return gate?.gateId===gateId&&boundary?.authorityEpoch===world.authorityEpoch&&
     boundary.nativeSession===world.nativeSession&&boundary.ticket===world.ticket&&boundary.effectiveTime===cut.at;
   }));
   return motors.every(Boolean)?{farm,motors}:null;
