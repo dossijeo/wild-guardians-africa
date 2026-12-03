@@ -343,12 +343,14 @@ esa imagen antes de que la autoridad reintente Home18 con el mismo
 cuerpo. Los controles deterministas cubren la apertura parcial y la
 apertura completa, los dos órdenes de retirada y el rechazo de un
 envío sin el uniforme de apertura exacto. Desde Continuar, NVIDIA
-acreditó el portón totalmente abierto en el primer dibujo de reemplazo,
-la nueva adquisición de Home18, Home19 y un único RaidEnded. El menú
-guardó tras el regreso a Idle y el sustituto confirmó el drenaje. Queda
-la comprobación física del reemplazo con apertura parcial. El Draw
-original presentó Stop24 con la hoja al 46,58 %. La pausa del arnés
-dejó Home18 esperando su publicación antes de provocar la pérdida.
+acreditó el portón totalmente abierto y la hoja al 79,92 % en dos
+relevos completos. En el caso parcial, el cuadro 1 del sustituto
+presentó a t11,10 el mismo valor de apertura del cuadro 36 original.
+Home18 conservó la petición emitida a t11,05 y el cuerpo 1. Se
+confirmaron Home19, un único RaidEnded y el drenaje. La lectura de la
+misma ranura tras volver al menú confirmó Idle a t90,50. El arnés
+espació los avances de Hosted únicamente entre RaidSpawned y Stop24
+para alcanzar la apertura parcial.
 [Controles de Home18 pendiente](performance/native-desert-ordinary-encounter-20261203.json).
 
 La admisión del nacimiento de Desierto comprueba el itinerario Farm restante si la caja de su ruta contiene un posible encuentro. Así admite al animal estacionario en el encuadre cercano cuando la ruta real deja más de 2,2 m y sigue rechazando el nacimiento solapado. El contacto durante la marcha todavía requiere su relevo nativo. [Contrastes del nacimiento](native-desert-mixed-flight-center-20261125.md#nacimiento-cerca-de-farm).
