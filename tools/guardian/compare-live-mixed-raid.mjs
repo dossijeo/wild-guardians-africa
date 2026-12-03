@@ -84,6 +84,7 @@ assert.equal(a.stages[0].executionEpoch,origin.executionEpoch);
 assert.equal(b.stages[0].executionEpoch,cut.elapsed);
 const sameOutcome=equal(a.outcome,b.outcome);
 const sameEvents=equal(a.events.map(({simulationTime,...e})=>e),b.events.map(({simulationTime,...e})=>e));
+const sameEventTypesAndTargets=equal(a.events.map(({type,targetId})=>[type,targetId]),b.events.map(({type,targetId})=>[type,targetId]));
 const sameDrawStages=equal(a.stages.map(({executionEpoch,elapsed,...s})=>s),b.stages.map(({executionEpoch,elapsed,...s})=>s));
 const sameEventTimes=sameEvents&&equal(a.events,b.events);
 // The first live approach started before the checkpoint by design.
@@ -145,10 +146,50 @@ const firstClockDifference=(rows,next,key,offset=0)=>{
 const firstTimingDifference={
  acquisition:sameDrawStages?firstClockDifference(a.stages,b.stages,'executionEpoch',1):null,
  submittedFrame:sameDrawStages?firstClockDifference(a.stages,b.stages,'elapsed',1):null,
- event:sameEvents?firstClockDifference(a.events,b.events,'simulationTime'):null,
+ event:sameEventTypesAndTargets?firstClockDifference(a.events,b.events,'simulationTime'):null,
 };
+function gameSequence({raid}){
+ const {events,messages,sequence}=raid.allocations;
+ const numberOf=(id,prefix)=>{
+  assert.ok(typeof id==='string'&&id.startsWith(prefix),`Invalid ${prefix} allocation`);
+  const suffix=id.slice(prefix.length),number=Number(suffix);
+  assert.ok(Number.isSafeInteger(number)&&number>0&&String(number)===suffix,`Invalid ${prefix} allocation`);
+  return number;
+ };
+ const hits=raid.events.filter(e=>e.type==='AnimalLogicalHit');
+ const strikes=raid.draw.filter(row=>row.ref.kind===27);
+ const start=numberOf(hits[0].attackId,'attack-'),end=numberOf(raid.events.find(e=>e.type==='RaidEnded').id,'event-');
+ assert.ok(Number.isSafeInteger(sequence)&&sequence>end&&strikes.length===hits.length&&end>start,'Invalid raid sequence bounds');
+ const rows=hits.map(({attackId,targetId,simulationTime},i)=>{
+  const at=strikes[i].executionEpoch;
+  assert.ok(at<=simulationTime&&simulationTime<(strikes[i+1]?.executionEpoch??Infinity),'Impact is outside its Strike27 interval');
+  return {number:numberOf(attackId,'attack-'),kind:'attack',targetId,at};
+ });
+ for(const {id,type,simulationTime,attackId,targetId,messageId,structureHit} of events){
+  rows.push({number:numberOf(id,'event-'),kind:'event',type,at:simulationTime,
+   ...(attackId?{attackId}:{}),...(targetId?{targetId}:{}),...(messageId?{messageId}:{}),...(structureHit?{hp:structureHit.hp}:{})});
+ }
+ for(const {id,target,category} of messages)rows.push({number:numberOf(id,'message-'),kind:'message',target,category});
+ rows.sort((left,right)=>left.number-right.number);
+ const gaps=[];
+ let next=start;
+ for(const row of rows){
+  assert.ok(row.number>=next&&row.number<=end,'Duplicate or out-of-range Game allocation');
+  if(row.number>next)gaps.push([next,row.number-1]);
+  next=row.number+1;
+ }
+ if(next<=end)gaps.push([next,end]);
+ for(const event of [...hits,raid.events.find(e=>e.type==='RaidEnded')]){
+  assert(events.some(e=>e.id===event.id&&e.type===event.type&&e.attackId===event.attackId&&
+   e.targetId===event.targetId&&e.simulationTime===event.simulationTime),
+   'Game allocations do not contain the observed raid fact');
+ }
+ return {start,end,rows,gaps};
+}
+assert.equal(!!live.raid.allocations,!!reload.raid.allocations,'Different Game allocation trace policies');
+const gameSequences=live.raid.allocations&&{live:gameSequence(live),reload:gameSequence(reload)};
 console.log(JSON.stringify({scope:'Continuous authority vs restoration of its captured checkpoint; ordinary Hosted pacing after capture',revision:live.revision,
  liveStartupPacing:cut.startupPacing??'ordinary',terminalObservation:a.terminalGate?'confirmed gate closure':'animal absence observed; gate may still be closing',
- fixtureSha256:cut.fixtureSha256,cutElapsed:cut.elapsed,verifiedSavedOrigins:true,sameOutcome,sameEvents,sameDrawStages,sameEventTimes,sameDrawTimes,
- remainingApproach,firstTimingDifference,...(firstStrikeAdmission?{firstStrikeAdmission}:{}),live:a,reload:b},null,2));
+ fixtureSha256:cut.fixtureSha256,cutElapsed:cut.elapsed,verifiedSavedOrigins:true,sameOutcome,sameEvents,sameEventTypesAndTargets,sameDrawStages,sameEventTimes,sameDrawTimes,
+ remainingApproach,firstTimingDifference,...(firstStrikeAdmission?{firstStrikeAdmission}:{}),...(gameSequences?{gameSequences}:{}),live:a,reload:b},null,2));
 if(!(sameOutcome&&sameEventTimes&&sameDrawTimes))process.exitCode=1;

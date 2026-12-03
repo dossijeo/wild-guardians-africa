@@ -730,8 +730,15 @@ try{
        ...(strikePipelineTrace?{pipelines}:{})};
      },{ms:5000});
     }
+    let allocations;
+    if(firstStrike){
+     const numberOf=entry=>Number(entry.id.split('-').at(-1));
+     const start=Number(hits[0].attackId.slice('attack-'.length)),end=numberOf(of('RaidEnded')[0]);
+     const within=entry=>numberOf(entry)>=start&&numberOf(entry)<=end;
+     allocations={events:final.events.filter(within),messages:final.messages.filter(within),sequence:final.sequence};
+    }
     return {events,hp,crops:crops(final),workers:workerIds(final),gateOpening,ledgerUnchanged:true,draw,absence,
-     ...(terminalGate?{terminalGate}:{}),...(firstStrike?{firstStrike}:{})};
+     ...(terminalGate?{terminalGate}:{}),...(firstStrike?{firstStrike,allocations}:{})};
  }
  const bootPublications=new Set();
  const initial=gateMode?await wait('opening retained in game',async()=>{

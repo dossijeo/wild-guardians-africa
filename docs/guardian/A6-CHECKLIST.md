@@ -2830,6 +2830,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   los ocho. Ambos recorridos del candidato conservaron dos impactos, 560 HP,
   portón cerrado, libro mayor y drenaje. El primer Strike27 aún se adelantó
   0,20 s lógicos al recargar y el segundo identificador de golpe difirió.
+  El [par con la secuencia completa de Game](performance/native-desert-mixed-strike-game-sequence-20261203.json)
+  identificó los dos usos del contador. En continuo, el segundo Strike27
+  tomó `attack-41` y después empezó `mechanic.first-raid` (`event-42`).
+  Tras recargar, `magic.shield` empezó como `event-41` antes de adquirir
+  `attack-42`. Ambos recorridos confirmaron los impactos 600→580→560,
+  el cierre del portón y el drenaje. La primera adquisición ya difería
+  0,15 s lógicos antes de esos avisos. Ambos prepararon a t298,15 y la
+  diferencia apareció entre preparación y READY. El arnés conserva el
+  veredicto estricto de paridad y registra por separado esa diferencia de
+  tiempo y la asignación del identificador. Los contextos de navegador
+  son independientes y el tutorial corre en ambos.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos

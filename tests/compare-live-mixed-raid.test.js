@@ -55,6 +55,16 @@ function witnessSurface(report){
   presentationHold:1,terrainSupport:1,animalRig:1,pipelineTickets:1,previousFrame:1,sceneRecording:1,packetRetention:1,surfaceToAuthority:13};
 }
 
+function witnessGameSequence(report,tutorialFirst=false){
+ const [first,second,ended]=report.raid.events;
+ Object.assign(first,{id:'event-5',attackId:'attack-3'});
+ Object.assign(second,{id:'event-9',attackId:tutorialFirst?'attack-7':'attack-6'});
+ ended.id='event-10';
+ const tutorial={type:'TutorialMessageStarted',id:tutorialFirst?'event-6':'event-7',simulationTime:tutorialFirst?12.5:13.5,messageId:'magic.shield'};
+ report.raid.allocations={sequence:11,messages:[],events:[{id:'event-4',type:'StructureHit',simulationTime:first.simulationTime},
+  first,tutorial,{id:'event-8',type:'StructureHit',simulationTime:second.simulationTime},second,ended]};
+}
+
 for(const [name,change,field,error] of [
  ['compares only the shared suffix',()=>{},null,null],
  ['separates impact timing from consequences',r=>{r.raid.events[0].simulationTime+=.05;},'sameEventTimes',null],
@@ -85,6 +95,14 @@ for(const [name,change,field,error] of [
   witnessStrike(l,10.25);witnessStrike(r,10.5);
   r.raid.firstStrike.fence[1].boundary={...r.raid.firstStrike.fence[1].boundary,ticket:9};
  },null,/Missing or out-of-order Strike27 fence/],
+ ['attributes a shifted strike number while retaining the first impact time difference',(r,l)=>{
+  r.raid.events[0].simulationTime+=.05;
+  witnessGameSequence(l);witnessGameSequence(r,true);
+ },'sameEvents',null],
+ ['rejects two owners of the same Game number',(r,l)=>{
+  witnessGameSequence(l);witnessGameSequence(r);
+  r.raid.allocations.messages.push({id:'message-7'});
+ },null,/Duplicate or out-of-range Game allocation/],
 ])test(`continuous and restored raid: ${name}`,t=>{
  const dir=mkdtempSync(join(tmpdir(),'wg-live-mixed-'));
  t.after(()=>rmSync(dir,{recursive:true}));
@@ -95,12 +113,20 @@ for(const [name,change,field,error] of [
  assert.equal(result.status,field||error?1:0,result.stderr);
  if(error){assert.match(result.stderr,error);return;}
  const receipt=JSON.parse(result.stdout);
- assert.ok(receipt.sameOutcome&&receipt.sameEvents&&receipt.sameDrawStages&&receipt.sameDrawTimes);
+ assert.ok(receipt.sameOutcome&&receipt.sameEventTypesAndTargets&&receipt.sameDrawStages&&receipt.sameDrawTimes);
+ assert.equal(receipt.sameEvents,field!=='sameEvents');
  assert.equal(receipt.verifiedSavedOrigins,true);
  assert.equal(receipt.sameEventTimes,!field);
  assert.deepEqual(receipt.remainingApproach,{live:1,reload:1,reloadMinusLive:0});
  assert.equal(receipt.firstTimingDifference.acquisition,null);
  assert.equal(receipt.firstTimingDifference.event?.index,field?0:undefined);
+ if(field==='sameEvents'){
+  const {live,reload}=receipt.gameSequences;
+  assert.deepEqual(live.gaps,[]);assert.deepEqual(reload.gaps,[]);
+  assert.equal(live.rows.find(row=>row.number===6).kind,'attack');
+  assert.equal(reload.rows.find(row=>row.number===6).messageId,'magic.shield');
+  assert.equal(reload.rows.find(row=>row.number===7).kind,'attack');
+ }
  if(restored.raid.firstStrike){
   assert.equal(receipt.firstStrikeAdmission.reloadMinusLive.clock.dispatch,.25);
   assert.equal(receipt.firstStrikeAdmission.reloadMinusLive.simulationSeconds.dispatchToPrepare,-.25);
