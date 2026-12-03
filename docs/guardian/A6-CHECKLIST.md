@@ -1132,6 +1132,26 @@ partida, la receta de estuario y las cohortes con incursión.
 [Control de compra y recarga](../../tests/native-gate-addition-authority.test.js) ·
 [Recibo NVIDIA](performance/native-mangrove-palisade-crossing-20261203.json).
 
+Al pasar de Farm23 al paseo hacia el cultivo, el portón perdía su reserva
+en el mapa vivo y la recuperaba de la copia preparada para el sucesor. A
+los 41,60 s seguía apareciendo el permiso del mismo cuerpo que había salido
+del vano a los 6,16 s. La adopción conserva ahora la retirada de la ruta
+anterior y registra en su lugar únicamente las reservas del nuevo corredor.
+En el control determinista de Manglares se retira la Empalizada después de
+Idle y se abonan 20 monedas una vez, con el trabajador en la misma pose.
+En NVIDIA desde «Continuar», el dibujo 490 aún muestra el portón abierto.
+La retirada se confirma a t44,30 y el dibujo 494 conserva el mismo cuerpo
+sin portón ni bindings de hoja. Hubo un solo reembolso de 20 monedas y el
+menú confirmó el drenaje.
+[Recibo NVIDIA](performance/native-mangrove-retired-gate-reservation-20261203.json).
+
+En un control privado, la misma hoja ya puede pasar de 1 a 0 entre los
+41,60 y los 42,20 s con el programa Idle todavía vigente. Si Draw se pierde
+con READY retenido, la declaración de reemplazo conserva solo el motor y
+omite el trabajador. Si se pierde después de GO, el recuperador del cierre
+rechaza el origen con un cuerpo activo. El cierre automático civil requiere
+acreditar ambos programas en esos dos órdenes.
+
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
 inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,
 la huida Home18 y el regreso pasan por el mismo vano sin reloj de hoja.

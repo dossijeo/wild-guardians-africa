@@ -1301,8 +1301,10 @@ uint64_t emitIntentChange(IntentState& s,ActiveIntent& intent,const std::set<uin
   drainStoppedReservations(s,stoppedTasks);
   return transitionSequence;
 }
-void releaseGateCrossings(IntentState&,const RouteSlot&,bool keepGateMotor=false);
-void releaseRoute(IntentState& s,ActiveIntent& intent,bool keepGateMotor=false){
+void releaseGateCrossings(IntentState&,const RouteSlot&,bool keepGateMotor=false,
+    const std::vector<uint64_t>* retainedMotors=nullptr);
+void releaseRoute(IntentState& s,ActiveIntent& intent,bool keepGateMotor=false,
+    const std::vector<uint64_t>* retainedMotors=nullptr){
   intent.animalStrike.reset();intent.restoredAnimalStrike.reset();intent.animalRouteRequest.reset();intent.stoppedShieldCrop.reset();
   intent.pendingTaskCancellation.reset();
   intent.actionRequest.reset();
@@ -1320,7 +1322,7 @@ void releaseRoute(IntentState& s,ActiveIntent& intent,bool keepGateMotor=false){
     RouteSlot& route=s.routeSlots[intent.slot];
     if(route.active&&route.generation==intent.generation){
       if(!route.suspended&&!route.pendingResources){intent.revokedSlot=intent.slot;intent.revokedGeneration=intent.generation;}
-      releaseGateCrossings(s,route,keepGateMotor);
+      releaseGateCrossings(s,route,keepGateMotor,retainedMotors);
       if(route.reserved){
         s.residencyPinRevision++;
         if(s.executionEnabled&&!s.resettingBodies&&!s.removingBodies.count(route.reservationBody))

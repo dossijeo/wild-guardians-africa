@@ -149,12 +149,25 @@ void publishGateRouteAdmission(IntentState& s,ActiveIntent& intent,uint32_t slot
   candidate.active=true;candidate.generation=nextGateRouteGeneration(old.generation);
   candidate.gateCandidate=false;candidate.gateAdmitted=!boundaries.empty();candidate.resumable=true;
   candidate.reserved=true;candidate.reservationBody=bodyId;
+  std::vector<uint64_t> predecessorGates;
+  if(intent.slot<s.routeSlots.size()){
+    const auto& predecessor=s.routeSlots[intent.slot];
+    if(predecessor.active&&predecessor.generation==intent.generation)predecessorGates=predecessor.gateReservations;
+  }
+  releaseRoute(s,intent,false,&candidate.gateReservations);
+  // The staged motors predate retirement of the previous route. Keep its
+  // release for gates the successor does not reserve, including any freeze.
+  for(uint64_t id:predecessorGates){
+    if(std::find(candidate.gateReservations.begin(),candidate.gateReservations.end(),id)!=candidate.gateReservations.end())continue;
+    if(const auto live=s.gates.find(id);live!=s.gates.end())proposed.at(id)=live->second;
+  }
   for(const auto& boundary:boundaries){auto& gate=proposed.at(boundary.gate);
     gate.bodySweepCertified=gate.staticSweepCertified=true;
+    gate.crossings=s.gates.at(boundary.gate).crossings;
     gate.crossings.emplace(candidate.actor,GateCrossingReservation{bodyId,slot,candidate.generation,
       routeTimeAtDistance(candidate,boundary.distance),routeTimeAtDistance(candidate,boundary.last)});
   }
-  releaseRoute(s,intent);old=std::move(candidate);
+  old=std::move(candidate);
   s.reservedBodies.emplace(bodyId,slot);s.residencyPinRevision++;
   intent.slot=slot;intent.generation=old.generation;intent.state=PlanningState::RouteActive;
   intent.routeStartX=float(old.originX);intent.routeStartZ=float(old.originZ);intent.routeCursor=0;
@@ -176,13 +189,14 @@ bool gateCrossingReleaseRetainsMotors(const IntentState& s,const RouteSlot& rout
   }
   return true;
 }
-void releaseGateCrossings(IntentState& s,const RouteSlot& route,bool keepGateMotor){
+void releaseGateCrossings(IntentState& s,const RouteSlot& route,bool keepGateMotor,const std::vector<uint64_t>* retainedMotors){
   if(route.gateReservations.empty())return;
   cancelGateMotionProposal(s);
   for(uint64_t id:route.gateReservations){const auto found=s.gates.find(id);if(found==s.gates.end())continue;
     auto& gate=found->second;const auto lease=gate.crossings.find(route.actor);
     if(lease==gate.crossings.end()||lease->second.generation!=route.generation)continue;
-    const bool freeze=!keepGateMotor&&gateCrossingReleaseStopsOthers(gate,route,s.effectiveTime);
+    const bool retained=retainedMotors&&std::find(retainedMotors->begin(),retainedMotors->end(),id)!=retainedMotors->end();
+    const bool freeze=!keepGateMotor&&!retained&&gateCrossingReleaseStopsOthers(gate,route,s.effectiveTime);
     gate.crossings.erase(lease);
     const double current=gateOpening(gate,s.effectiveTime);
     // A stopped body must not inherit the motor proof for its former moving

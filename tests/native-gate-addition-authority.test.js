@@ -161,7 +161,7 @@ test('a sloping Canyon proposal purchases no motor or proxy',async()=>{
  }finally{await f.close();}
 });
 
-test('a Mangrove worker resumes the purchased Palisade crossing from a partial opening',async()=>{
+test('a Mangrove worker resumes the Palisade crossing and relinquishes its reservation on the next route',async()=>{
  const opening=await createSpatialCampaignOpening({seed:712,biome:'manglares',culture:'suajili'});
  const {state,loaded,nav}=opening;
  state.wildEngineWorldVersion=WILD_ENGINE_WORLD_VERSION;
@@ -233,6 +233,25 @@ test('a Mangrove worker resumes the purchased Palisade crossing from a partial o
   assert.equal(crossing?.id,savedWorker.id);
   assert.equal(crossing.nativeRouteAdmission,'native-farm-arrival');
   assert.deepEqual(restored.snapshot().ledger,disk.ledger);
+  let idle;
+  for(let turn=0;turn<450&&!idle;turn++){
+   await advance(restored);
+   const [worker]=restored.snapshot().workers;
+   if(worker.nativeRouteAdmission==='native-idle')idle=worker;
+  }
+  assert.equal(idle?.id,savedWorker.id);
+  const stroll=restored.records.find(row=>row.kind==='idle-stroll'&&row.committed);
+  assert(stroll,'the crossing must hand off to a distinct stroll');
+  assert.deepEqual(stroll.resources.gates,[],'the stroll stays away from the aperture');
+  const removal={kind:'removeWall',id:'remove-after-mangrove-stroll',targetId:gateId};
+  await withPreparedFrame(restored,restored.authority.prepareNativeStructureCommand(removal));
+  const removed=await withPreparedFrame(restored,restored.structureCommand(removal));
+  await withPreparedFrame(restored,restored.authority.finishNativeStructureCommand(removal));
+  assert.equal(removed.value,true,removed.rejection);
+  const after=restored.snapshot();
+  assert.equal(after.structures.some(row=>row.id===gateId),false);
+  assert.deepEqual(after.ledger.entries[removal.id],rational(20));
+  assert.deepEqual(pose(after.workers[0]),pose(idle));
   assert.deepEqual(restored.faults,[]);
  }finally{await restored.close();}
 });
