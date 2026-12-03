@@ -1120,9 +1120,22 @@ la huida Home18 y el regreso pasan por el mismo vano sin reloj de hoja.
 La recarga desde el cruce acredita Farm a edad cero. El control continuo
 y el recargado coinciden en los hechos de la incursión, el saldo y el
 instante final de Idle. La prueba usa Game, WASM y los dos canales de
-producción con el Host determinista. Queda la aceptación física de ese
-vano fijo en Sabana. El apoyo de la empalizada móvil requiere terreno
-plano en la huella nativa.
+producción con el Host determinista.
+
+En NVIDIA, **Continuar** desde el guardado al este del vano dibujó Farm23
+con la pose y las fases del cuerpo 1 y edad cero. El primer envío llegó
+a t602,10 con el origen del programa en t601,90. Home18 pasó por x62,
+z0 hacia el refugio con el mismo cuerpo. El regreso civil cruzó el mismo
+vano hacia el este con el cuerpo 3 y llegó a Idle sin heridas. Game
+confirmó dos golpes distintos a `plant-5` y `plant-7`, una salida y un
+solo fin de incursión. Draw acreditó el drenaje antes de confirmar el
+cierre del Worker desde el menú. La primera pasada había presentado los
+dos cruces y llegado a Idle, pero un interceptor del arnés ocultó los
+eventos de la incursión y agotó la espera. La repetición corrigió
+la captura. [Recibo físico](performance/native-savanna-adobe-fixed-20261203.json).
+
+El apoyo de la empalizada móvil requiere terreno plano en la huella
+nativa.
 
 Al colocar la empalizada móvil de Sabana sobre la pendiente o intentar
 colocar el modelo Reforzado, la prueba de apoyo devuelve su rechazo
