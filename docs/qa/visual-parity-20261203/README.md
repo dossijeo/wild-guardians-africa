@@ -113,6 +113,14 @@ La lámina nocturna compara la órbita a 1,14 s, el pulso a 2,05 s y la disoluci
 
 Para el aspecto y el ritmo del despertar se conservaron catorce capturas WebGL y un vídeo de seis segundos con la transformación y la desaparición. El informe de entrega también cotejó las variantes de cultivos y murallas con las imágenes artísticas. Estas referencias permiten elegir las fases del efecto para la próxima captura alineada desde partida. [Perfil WebGL verificado](../despertares/README.md) · [Secuencia de referencia](../despertares/look-final/awakening-motion.webm) · [Comparación artística](../despertares/delivery-report.md)
 
+### Sprites y efectos de los microeventos
+
+El catálogo artístico tiene capturas WebGL de los 40 eventos. Hay pares diurnos y nocturnos para ocho revisiones, entre ellas aves, nube de lluvia, tormenta y espíritu. Esos pares comparan dos versiones del atlas en WebGL. El perfil Worker actual instala el controlador si los microeventos están habilitados y tiene un material TSL para el mismo atlas, los colores por instancia y el halo radial. El fragmento GLSL incluye la transferencia final de espacio de color. El material TSL escribe la mezcla en su salida. Falta comparar ambas salidas sobre el mismo fondo con igual cámara, evento, fotograma del sprite y edad. Los casos prioritarios son un ave animada, una nube parcialmente transparente y el halo nocturno del espíritu. [Catálogo visual](../microevents/visual-polish-integral/README.md) · [Conexión al perfil Worker](../../guardian/webgpu-worker-opt-in.md) · [Material TSL](../../../src/microevents/webgpu-billboard-material.js)
+
+### Hierba continua de Gran Río
+
+En un encuadre de partida, 15.624 píxeles interiores pertenecían a la hierba en ambos motores. Recuperar la transferencia de pantalla del fragmento WebGL redujo el error medio RGB de 36,50 a 9,27 de día y de 29,00 a 3,90 de noche. La luminancia lineal diurna queda en 0,06500 frente a 0,06520 en WebGL. Persiste una diferencia de distribución. En la zona cercana se encontraron 105 matas en WebGPU y 418 en WebGL. Las 105 posiciones son comunes. En el control CPU de esa zona, aplicar las islas de aldea de Gran Río a la máscara de desgaste devuelve las 418 posiciones. El contraste de color usa solo píxeles comunes y no mide esa pérdida de cobertura. [Recortes de color](regional-ground/grass/river-transfer.webp) · [Cobertura](regional-ground/grass/river-coverage.webp) · [Mediciones](regional-ground/grass/river-grass.json)
+
 ## Capturas de partida
 
 [Guardado original, WebGL / WebGPU inicial / WebGPU actual](before-after.jpg) · [Seis biomas de día](day.jpg) · [Al atardecer](twilight.jpg) · [De noche](night.jpg) · [Métricas por escena](metrics.json) · [PNG y recibos individuales](scenes/)

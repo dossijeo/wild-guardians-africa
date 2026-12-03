@@ -16,7 +16,7 @@ test('ordinary Savanna and Grand River grass use their effective GLSL day and ni
  const atlas=new THREE.Texture(),normal=uniform(new THREE.Vector3(0,1,0)),night=uniform(0),nightLight=uniform(1.55);
  const ground={uGroundDetailMap:{value:atlas},uGroundSeed:{value:new THREE.Vector2()},uGroundParams:{value:new THREE.Vector4(.1,0,0,0)}};
  const canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}};
- const renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;
+ const renderer=new WebGPURenderer({canvas});renderer.outputColorSpace=THREE.LinearSRGBColorSpace;renderer.hasFeature=()=>true;
  try{
   for(const [biome,river] of [['sabana',false],['gran-rio',true]]){
    const visualSearch=approvedVisualSearch(biome),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();
@@ -25,11 +25,13 @@ test('ordinary Savanna and Grand River grass use their effective GLSL day and ni
     terrainMeshes:[{material:{userData:{biomeGround:ground}}}],chunks:new Map(),nav:{obstacles:[]}};
    const coverage=await createContinuousGrass(world);
    const material=createWebGpuGrassMaterial({atlas,clock:uniform(0),seed:uniform(new THREE.Vector2()),scale:uniform(.1),spacing:uniform(1),
-    far:uniform(48),wind:uniform(8),night,nightLight,exposure:uniform(1),sunDirection:normal,river});
+    far:uniform(48),wind:uniform(8),night,nightLight,exposure:uniform(1),sunDirection:normal,river,outputColorSpace:renderer.outputColorSpace});
    try{
     const source=coverage.meshes[0].mesh;
     const builder=renderer.backend.createNodeBuilder(new THREE.Mesh(source.geometry,material),renderer);
     builder.scene=scene;builder.camera=camera;builder.build();
+    assert.match(source.material.fragmentShader,/<colorspace_fragment>/);
+    assert.match(builder.fragmentShader,/sRGBTransferOETF/);
     const glsl=source.material.vertexShader,wgsl=builder.vertexShader;
     for(const pattern of [/vec3\s+dayShade=vec3\(([^)]+)\)/,/nightShade=vec3\(([^)]+)\)\*uNightLight/,
       /sun=mix\(vec3\(([^)]+)\)/,/sun=mix\(vec3\([^)]*\),vec3\(([^)]+)\)\*uNightLight/]){
