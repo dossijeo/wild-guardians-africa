@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {MessageChannel} from 'node:worker_threads';
 import {deserialize,serialize,validateSnapshot} from '../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {prepareSavedWorkerCheckpoint} from '../src/simulation/repair-saved-village.js';
@@ -14,8 +15,10 @@ import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {nativeCenterAttackCohort} from '../src/simulation/raids.js';
-import {gatePortalPoints} from '../src/world/gate-passages.js';
+import {gatePortalPoints,nativeGateModelId} from '../src/world/gate-passages.js';
 import {fixedGateProxies} from '../src/world/wild-engine/spatial-wall-bridge.js';
+import {nativeFarmArrivalRouteSuccessor} from '../src/world/native-farm-arrival-route.js';
+import {sampleNativeGateOpening} from '../src/world/native-gate-presentation.js';
 
 // Day two of the paid sabana712 microevent opening. The ordinary first night
 // left two living crops and zero tasks. The second hire cost 30.
@@ -43,6 +46,65 @@ async function gateConstruction(f,command){
  const result=await settle(f,f.structureCommand(command));
  await settle(f,f.authority.finishNativeStructureCommand(command));
  return result;
+}
+
+async function checkRestoredFarmGateRecovery(checkpoint,options,material){
+ const f=await nativeProductionAuthority(deserialize(checkpoint.snapshot),{...options,...checkpoint});
+ const ports=new MessageChannel();let draw,attached=false;
+ try{
+  await untilProduction(f,()=>f.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  const first=f.host.inspect().nativeRouteFrame,initial=f.snapshot();
+  const state=JSON.parse((await stepGateWorld(f)).snapshot),[worker]=state.workers;
+  const gate=state.structures.find(row=>row.gate),gateId=Number(gate.id.slice(10));
+  assert(gate.gateOpen>initial.structures.find(row=>row.id===gate.id).gateOpen&&gate.gateOpen<1);
+  const holding=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
+  f.gpu.device.destroy();f.retireResourceEndpoint();const hold=await holding;
+  await untilProduction(f,()=>f.authority.nativeIntentControlStatus().current?.drained);
+  const retired=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true});
+  assert(retired.terminal&&retired.callbacksSettled);
+  const route=await f.authority.terminalWorkerRoute();
+  assert.deepEqual(route,{kind:23,actorId:Number(worker.id.slice(7))});
+  draw=await fixture({capabilities:{nativeFarmArrivalVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+  const {recoveredWorkerRoute:{execution,resources}}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+  const {reference:ref}=resources.nativeFarmArrivalBinding,boundary=ref.worldBoundary,epoch=boundary.effectiveTime,at=execution.executedThrough;
+  assert(nativeFarmArrivalRouteSuccessor(first.bindings.find(row=>row.nativeFarmArrival).nativeFarmArrival,ref));
+  assert.equal(at,state.elapsed);
+  assert.deepEqual([execution.x,execution.z,execution.yaw,execution.walkPhase],[worker.x,worker.z,worker.heading,worker.walkPhase]);
+  assert.equal(ref.bodyId,1);
+  const [motor,...other]=resources.presentation.gates;
+  assert.equal(other.length,0);
+  assert.equal(motor.gateId,gateId);
+  assert.equal(motor.modelId,nativeGateModelId(material));
+  assert(Math.abs(sampleNativeGateOpening(motor,at)-gate.gateOpen)<1e-8);
+  const clock={version:1,epoch:1,elapsed:at,safeUntil:at,anchorAbsoluteMs:0,paused:true,segments:[]};
+  const render=async value=>{
+   const frame=draw.frame(value,{clock,nativeWorldBoundary:boundary}).catch(error=>error);
+   await flush();await draw.host.idle();draw.host.present();return frame;
+  };
+  const timing={epoch,semantic:'relative',resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)};
+  draw.client.registerClockBinding(draw.buffer,{byteOffset:0,...timing,nativeFarmArrival:ref});
+  assert.match((await render(1)).message,/Replacement requires its bound worker clock/);
+  await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+  draw.client.registerClockBinding(draw.buffer,{byteOffset:4,...timing,nativeGate:{gateId,worldBoundary:boundary}});
+  const submitted=await render(2);assert(!(submitted instanceof Error),submitted?.message);
+  const proof=await f.authority.checkHeldDraw(30,hold,route),age=floorFloat32(at-epoch);
+  assert(age>0);
+  assert.equal(proof.relativeTime,age);
+  assert.equal(proof.gateElapsed,epoch+age);
+  assert.equal(proof.nativeGate.gateId,gateId);
+  const second=await render(3);assert(!(second instanceof Error),second?.message);
+  assert.deepEqual(await f.authority.checkHeldDraw(30,hold,route),proof);
+  await f.attachRecoveredResources(draw);attached=true;
+  assert(f.authority.resumeNativeIntentProduction(hold));
+  const resumed=f.advance(.05);
+  assert(resumed.elapsed>at);
+  assert.equal(resumed.workers[0].id,worker.id);
+  assert.deepEqual(resumed.ledger,state.ledger);
+ }finally{
+  if(!attached){await draw?.host.dispose();draw?.client.dispose();ports.port1.close();ports.port2.close();}
+  await f.close();
+ }
 }
 
 test('a paid fixed passage in Savanna preserves Farm and Home crossings after Continue',async()=>{
@@ -306,6 +368,8 @@ test(`a paid Savanna ${material} opens for Farm, Home and the civilian return th
   assert.deepEqual(await finish(cold),expected);
   if(material!=='empalizada')await checkSavannaGateNight(cold,disk.workers[0].id,material);
  }finally{await cold.close();}
+
+ if(material!=='empalizada')await checkRestoredFarmGateRecovery(checkpoint,options,material);
 
  if(material==='zarzas'){
   const lateStop={at:initial.elapsed-initial.time+12,released:false};
