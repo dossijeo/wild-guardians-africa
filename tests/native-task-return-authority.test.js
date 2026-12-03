@@ -16,6 +16,8 @@ import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery
 import {copyNativeStoppedClock} from '../src/rendering/native-stopped-clock.js';
 import {nativeHomeRequestContinuesIdleCycle,nativeHomeRequestContinuesInitialIdle} from '../src/world/native-home-request-reference.js';
 import {serialize} from '../src/persistence/snapshots.js';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
+import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
 
 const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};};
@@ -125,12 +127,12 @@ test('night speed changes keep the acquired Home18 corridor and the opening gate
  }finally{await f.close();}
 });
 
-for(const mode of ['while opening','future closed gate','cancel READY','missing clock','missing motor','replace Draw after GO','replace Draw before first submit','advance before replacing Draw'])
+for(const mode of ['while opening','future closed gate','cancel READY','missing clock','missing motor','replace Draw after GO','replace Draw before first submit','advance before replacing Draw','reload after removing opening gate','reload after removing closed gate'])
 test(`removing a gate during Home18 retains its crossing and the other motor (${mode})`,async()=>{
- const releaseReady=deferred();
- let committedWorld;
- const {f,gateId,nextGateId,gate}=await homeAcrossGates({secondGate:true,time:280,
-  nativeWorkerLifecycle:mode!=='advance before replacing Draw',
+ const releaseReady=deferred(),reload=mode.startsWith('reload');
+ let committedWorld,coldReady;
+ let {f,gateId,nextGateId,gate}=await homeAcrossGates({secondGate:true,time:280,
+  nativeWorkerLifecycle:!reload&&mode!=='advance before replacing Draw',
   onPrepare(record){if(record.kind==='barrier-addition'){
    record.omitHomeClock=mode==='missing clock';record.omitHomeMotor=mode==='missing motor';
   }},
@@ -154,7 +156,8 @@ test(`removing a gate during Home18 retains its crossing and the other motor (${
   }
   assert(gate(cut).gateOpen>0&&gate(cut).gateOpen<1);
   assert.equal(gate(cut,nextGateId).gateOpen,0);
-  const removedId=mode==='future closed gate'?nextGateId:gateId,survivor=removedId===gateId?nextGateId:gateId;
+  const removedId=['future closed gate','reload after removing closed gate'].includes(mode)?nextGateId:gateId;
+  const survivor=removedId===gateId?nextGateId:gateId;
   const command={kind:'removeWall',id:'remove-gate-on-home',targetId:`structure-${removedId}`};
   const oldFrame=f.host.inspect().nativeRouteFrame,oldHome=oldFrame.bindings.find(row=>row.nativeHome);
   const motorIds=frame=>frame.bindings.filter(row=>row.nativeGate).map(row=>row.nativeGate.gateId);
@@ -253,6 +256,35 @@ test(`removing a gate during Home18 retains its crossing and the other motor (${
    assert(f.authority.resumeNativeIntentProduction(hold));
    await abandoned;
   }
+  if(reload){
+   const snapshot=f.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+   const saved=prepareWorkerCheckpoint(snapshot,{slotId:f.snapshot().slotId,policy:{nativeAuthority:true},savedAt:0});
+   assert(saved.saved);
+   const disk=JSON.parse(serialize(saved.state));
+   assert.deepEqual(pose(disk.workers[0]),pose(f.snapshot().workers[0]));
+   assert.equal(gate(disk,removedId),undefined);
+   assert.equal(gate(disk,survivor).gateOpen,gate(f.snapshot(),survivor).gateOpen);
+   if(removedId===nextGateId)assert(gate(disk,survivor).gateOpen>0&&gate(disk,survivor).gateOpen<1);
+   else assert.equal(gate(disk,survivor).gateOpen,0);
+   assert.deepEqual(disk.ledger.entries[command.id],{n:'10',d:'1'});
+   coldReady=deferred();
+   await f.close();
+   f=await nativeProductionAuthority(saved.state,{...savedNativeAuthorityOptions(serialize(saved.state)),transportSession:'home-after-removal',
+    onReady(record){if(record.kind==='home-route')return coldReady.promise;}});
+   await untilProduction(f,()=>f.records.some(row=>row.kind==='home-route'&&row.packet),{publish:false});
+   const pending=f.records.find(row=>row.kind==='home-route');
+   assert(!pending.committed);
+   assert.deepEqual(pose(f.snapshot().workers[0]),pose(disk.workers[0]));
+   assert.equal(gate(f.snapshot(),survivor).gateOpen,gate(disk,survivor).gateOpen);
+   assert.deepEqual(pending.resources.gates.map(row=>row.gateId),[survivor]);
+   assert.notEqual(pending.resources.worldBoundary.authorityEpoch,committedWorld.authorityEpoch);
+   coldReady.resolve();
+   await untilProduction(f,()=>pending.committed);
+   const restored=f.host.inspect().nativeRouteFrame;
+   assert.equal(restored.clockElapsed,disk.elapsed);
+   assert.equal(restored.bindings.find(row=>row.nativeHome&&row.semantic==='relative').relativeTime,0);
+   assert.deepEqual(motorIds(restored),[survivor]);
+  }
   for(let i=0;i<160&&!f.records.some(row=>row.kind==='home-arrival'&&row.committed);i++){
    await f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:true});
    await f.present();
@@ -263,9 +295,10 @@ test(`removing a gate during Home18 retains its crossing and the other motor (${
   assert.equal(arrivals[0].resources.nativeHomeArrival.bodyId,first.resources.nativeHome.bodyId);
   assert.deepEqual(arrivals[0].resources.nativeHomeArrival.sourceHome.gateIds,committed?[survivor]:[gateId,nextGateId]);
   assert.equal(f.snapshot().workers[0].status,'home');
+  if(reload)assert.deepEqual(f.snapshot().ledger.entries[command.id],{n:'10',d:'1'});
   assert.deepEqual([...f.faults,...(replacement?.host??f.host).inspect().errors],[]);
  }finally{
-  releaseReady.resolve();await f.close();
+  releaseReady.resolve();coldReady?.resolve();await f.close();
   if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
   ports?.port1.close();ports?.port2.close();
  }

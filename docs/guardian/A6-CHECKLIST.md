@@ -1090,6 +1090,13 @@ fences al mismo tiempo confirmado. La partida continuó hasta Home19 y drenó.
 [Retiradas de Home18](performance/native-home18-two-gate-removal-20261203.json) ·
 [Pérdida y reemplazo de Draw](performance/native-home18-gate-removal-device-loss-20261203.json).
 
+Después de retirar cualquiera de los dos portones durante Home18, el
+guardado público y «Continuar» conservaron la pose y las fases del
+trabajador, el motor superviviente y un solo reembolso. NVIDIA confirmó
+la edad cero en el primer dibujo de la nueva época, Home19 y el drenaje,
+con la hoja superviviente al 0 %, 50 % y 100 %.
+[Recibo de guardado y recarga](performance/native-home18-gate-removal-public-save-20261203.json).
+
 La pérdida de Draw durante Task14 y Carry16 con dos portones conserva el cuerpo, la asignación y ambos motores en el control con Game, WASM y cola determinista. En NVIDIA, el sustituto de Task14 presentó los dos relojes a 10,50 s, seleccionó al mismo trabajador y presentó Delivery17 antes de drenar. [Pruebas de reemplazo](native-terminal-resource-recovery-20261120.md#task14-y-carry16-con-dos-portones) · [Recibo de NVIDIA](performance/native-desert-task14-two-gates-recovery-20261129.json).
 
 Cuando la hoja de un portón ocupa el punto de entrega habitual y WASM no encuentra su conector final, Carry16 puede adquirir un corredor completo al acceso de servicio del mismo centro. En Desierto con dos portones, NVIDIA completó la entrega tras recuperar Stop24 y cancelar el READY anterior de Task14. La recarga a mitad del Carry conservó la misma caja, pose y destino. Cada pasada confirmó un único abono de 14 monedas, Idle y drenaje. [Recibo de la entrega por el acceso de servicio](performance/native-gated-stop24-task14-terminal-recovery-20261127.json).

@@ -486,6 +486,31 @@ al trabajador. Home19 se presentó a 19,40 s en el envío 81, con un solo
 reembolso y drenaje confirmado.
 [Recibo NVIDIA de recuperación](performance/native-home18-gate-removal-device-loss-20261203.json).
 
+## Guardado público de Home18 después de retirar un portón
+
+El guardado conserva la pose y fases del trabajador, la apertura restante y
+el único reembolso. Al pulsar «Continuar», la autoridad reconstruye Home18
+desde ese origen. El primer envío de la nueva época usa edad cero y solo el
+motor del portón superviviente. El control determinista retiene READY y
+comprueba que ni la pose ni la hoja avanzan antes de readquirir Home18.
+
+En NVIDIA, al retirar `structure-1000001`, el guardado en IndexedDB quedó a
+11,75 s con el portón 1000000 cerrado. «Continuar» presentó de nuevo esa
+pose en el envío 17 y Home19 retiró el cuerpo a 19,50 s. El cierre anterior a
+«Continuar» y el posterior a Home19 acreditaron el drenaje.
+
+Al retirar `structure-1000000`, el guardado quedó a 11,65 s con el portón
+1000001 abierto. El envío 15 de la nueva época recuperó la pose guardada y
+Home19 se presentó a 18,85 s. El libro de cuentas conservó un solo reembolso
+de 10 y ambas instancias de Draw drenaron.
+
+Para fijar la apertura parcial, el arnés detuvo la captura de pasos de
+Hosted antes de la orden. La retirada ordinaria del segundo portón y el
+guardado conservaron el motor 1000001 al 50 % a 10,30 s. «Continuar» confirmó
+el mismo porcentaje y presentó Home18 a edad cero. Home19 se presentó a
+18,80 s y ambos cierres drenaron.
+[Recibo NVIDIA de guardado y recarga](performance/native-home18-gate-removal-public-save-20261203.json).
+
 ## Implementaciones consultadas
 
 - Detour registra la solicitud de retirada y actualiza los tiles afectados antes de liberar la identidad del obstáculo. Wild prepara la ausencia con el dueño existente y aplica el cambio a los proxies originales. [DetourTileCache v1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp).
