@@ -85,6 +85,7 @@ import {guardianImpactTime} from './guardian-timing.js';
 import {copyRecoveredGuardianFall,sameGuardianPendingRequest,sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
 import {nativeDesertRefugeLayout,sameCheckpointGateOpenings,validateRefugeReturnState} from '../world/native-refuge-return.js';
 import {GATE_MOVE_SECONDS} from './gates.js';
+import {PROFILES,contractExpired} from './workforce.js';
 import {captureNativeRaidFlightCheckpoint,nativeRaidFlightCheckpointActors,nativeRaidFlightCheckpointLayout} from './native-raid-flight-checkpoint.js';
 import {supportsCivilFarmGateCheckpoint,validateNativeCivilFarmGateCheckpoint} from './native-civil-farm-gate-checkpoint.js';
 
@@ -969,7 +970,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     expected.set(gate.id,gate.gateOpen);
     if(gate.gateOpen>0)motors.set(gate.id,{target:0,end:game.elapsed+gate.gateOpen*GATE_MOVE_SECONDS});
    }
-   if(idle&&[...motors.values()].some(motor=>motor.end>idle.endTime))return null;
+   if(idle){
+    const worker=game.workers[0],shiftEnd=PROFILES.find(profile=>profile.id===worker.profile)?.end;
+    if(shiftEnd===undefined||contractExpired(worker,game))return null;
+    // At shift end the same body can leave Idle for Home even when its native
+    // Idle cycle still has time left. The whole close must fit both horizons.
+    const departureAt=game.elapsed+(shiftEnd-game.time);
+    if([...motors.values()].some(motor=>motor.end>idle.endTime||motor.end>=departureAt-1e-9))return null;
+   }
    return {expected,motors,idle};
   }
   function nightHomeEndpoint(){

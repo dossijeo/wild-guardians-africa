@@ -3390,6 +3390,13 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   queda con 560 HP, el libro mayor coincide y Draw drena. Este recorrido
   califica el cambio de velocidad con una apertura activa. La paridad
   temporal entre partida continua y recarga se comprueba por separado.
+  El cierre automático durante Idle comprueba la pose acreditada tanto si
+  el cuerpo viene de la admisión inicial como si viene de una llegada. Si el
+  motor alcanzaría el fin de turno, se conserva la hoja abierta para que Home18
+  pueda adquirir el paso con el mismo cuerpo. El control de Desierto retiene
+  el reloj hasta adquirir Idle a menos de 0,6 s del fin de turno. Al retirar
+  solo la guarda de turno, el siguiente paso baja la apertura a 0,9167.
+  Con la guarda, la hoja sigue abierta y Home18 adquiere el portón original.
   El [control de recarga de Desierto](../../tests/native-desert-gated-night-flight.test.js)
   verifica el solapamiento que faltaba con Game, WASM y Draw determinista:
   Home18 y Route26 ya están adquiridos cuando se pausa la apertura heredada.

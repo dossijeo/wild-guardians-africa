@@ -234,6 +234,33 @@ async function playNight(world,observe,shared,verifyGate=current=>assert.equal(g
  return {events,shared};
 }
 
+test('a Desert gate leaves its open crossing available when the Idle worker is about to go Home',{timeout:30000},async()=>{
+ const world=await open(serialize(nightFixture()));
+ const step={kind:'advance',seconds:.05,steps:1,nightFastForward:false};
+ try{
+  await untilProduction(world,()=>world.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
+  await advanceDrawing(world,step);
+  await untilProduction(world,()=>world.records.some(row=>row.kind==='idle-cycle'&&row.committed));
+  const before=world.snapshot();
+  assert.equal(before.workers[0].nativeRouteAdmission,'native-idle');
+  assert(before.time>299.4&&before.time<300);
+  assert.equal(gateOf(before).gateOpen,1);
+
+  const next=await advanceDrawing(world,step);
+  assert.equal(next.stepsExecuted,1);
+  assert.equal(gateOf(JSON.parse(next.snapshot)).gateOpen,1);
+  assert(!world.records.some(row=>row.kind==='gate-motion'));
+
+  for(let turn=0;turn<20&&!world.records.some(row=>row.kind==='home-route'&&row.committed);turn++)await advanceDrawing(world,step);
+  const home=world.records.find(row=>row.kind==='home-route'&&row.committed);
+  assert(home);
+  assert.deepEqual(home.resources.gates.map(gate=>gate.gateId),[7]);
+  assert.equal(home.resources.nativeHome.bodyId,world.records.find(row=>row.kind==='idle-cycle').resources.nativeIdleCycle.bodyId);
+  assert.deepEqual(world.faults,[]);
+  assert.deepEqual(world.errors,[]);
+ }finally{await world.close();}
+});
+
 test('a Desert night raid reissues Home from its completed gate crossing and restores the shared flight',{timeout:90000},async()=>{
  const initial=nightFixture();
  const world=await open(serialize(initial));

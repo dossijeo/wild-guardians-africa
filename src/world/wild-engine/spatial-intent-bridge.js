@@ -2511,9 +2511,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(!nativeWorkerLifecycle||game.raid||game.workers.length!==1||wasm.spatial_body_count()!==1||
        worker.status!=='idle'||worker.nativeRouteAdmission!=='native-idle'||worker.running!==false||worker.gateWaiting!==false||
        worker.incapacitated||worker.taskId||worker.crateId||worker.path!==null)return null;
-    const idle=nativeIdleCycleExecution(worker.id),pose=idle?.binding.reference.sourceBody.pose;
-    return idle&&!idle.finished&&idle.nextStatus===0&&idle.executedThrough===game.elapsed&&
-      worker.heading===pose.yaw&&['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>worker[key]===pose[key])&&
+    const idle=nativeIdleCycleExecution(worker.id);
+    if(!idle||idle.finished||idle.nextStatus!==0||idle.executedThrough!==game.elapsed)return null;
+    const {pose}=nativeIdleCycleBodyState(idle.binding.reference.sourceBody);
+    return worker.heading===pose.yaw&&['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>worker[key]===pose[key])&&
       JSON.stringify(worker.idleState)===JSON.stringify(idle.idleState)?idle:null;
   }
   function nativeRefugeClosingGateRecovery({retainedNight=false}={}){
