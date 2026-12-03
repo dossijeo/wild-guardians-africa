@@ -45,6 +45,29 @@ test('retained complete checkpoint keeps identical terrain, props, arrays and re
  }finally{f.close();}
 });
 
+test('a retained river checkpoint matches the native mask and the village recipe used for its display',async()=>{
+ const f=await retainedCheckpointFixture();
+ try{
+  const chunk=f.chunk(0);
+  chunk.groundMask=new Uint8Array(35*35*4);
+  chunk.riverGround={version:1,biome:'grand_river',seed:712,settlements:[{x:0,z:0,hx:10,hz:12}]};
+  const source=structuredClone(chunk.groundMask),visual=source.slice();
+  visual[3]=172;
+  let sampled=0;
+  f.options.riverGroundPreparer={async prepare(payload){sampled++;assert.deepEqual(payload.groundMask,source);return visual;}};
+  const original=await f.populate([chunk]);
+  const retained=await prepareWebGpuTemporalCheckpoint(original,f.retained(original));
+  assert.equal(retained.commit(),true);
+  assert.equal(sampled,1);
+  assert.deepEqual(f.terrain.get(0,0).userData.checkpointGroundMask,source);
+  assert.equal(f.terrain.get(0,0).userData.riverGrassMask,visual);
+  const stale=structuredClone(original);
+  stale.terrainCheckpoint.chunks[0].riverGround.settlements[0].x++;
+  await assert.rejects(prepareWebGpuTemporalCheckpoint(stale,f.retained(stale)),/revision conflicts/);
+  assert.equal(sampled,1);
+ }finally{f.close();}
+});
+
 test('retained complete checkpoint stages additions, changed chunks and proven removals together while keeping identical owners',async()=>{
  const f=await retainedCheckpointFixture();try{
   const initial=await f.populate([f.chunk(0),f.chunk(1),f.chunk(2)]),same=f.terrain.get(0,0),changed=f.terrain.get(1,0),oldChildren=f.scene.children.slice(),chunks=[structuredClone(initial.terrainCheckpoint.chunks[0]),f.chunk(1),f.chunk(3)];chunks[1].terrain.colors[0]=.7;

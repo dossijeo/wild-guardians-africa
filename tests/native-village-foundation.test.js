@@ -1,3 +1,8 @@
+import {createRiverGroundDerivation} from '../src/rendering/river-ground-derivation.js';
+import {createRiverYardSites,riverYardIslands} from '../src/rendering/river-yard-islands.js';
+import {riverBankMask} from '../src/rendering/river-bank-mask.js';
+import {createSpatialTerrainView} from '../src/world/wild-engine/spatial-terrain-view.js';
+import {riverGroundRecipe} from '../src/world/river-ground-recipe.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -190,6 +195,21 @@ for(const {biome,cold,site,missingKey,moving,seed=712,wadingBounds,competitiveFr
     assert.equal(nativeAfter.settlements.length,nativeBefore.settlements.length+(wading?8:1));
     assert.equal(nativeAfter.polygons.length,nativeBefore.polygons.length+8);
     assert.equal(nativeAfter.removedProps.length,nativeBefore.removedProps.length+draft.value.suppress.length);
+    if(biome==='gran-rio'){
+      const chunks=v=>new Map(v.terrainCheckpoint.chunks.map(c=>[c.cx+','+c.cz,c]));
+      const initial=chunks(beforePurchase),failed=chunks(rejected),published=chunks(final);
+      let changed=0;
+      for(const {payload} of proposal.messages){
+        const {cx,cz}=payload,key=cx+','+cz;
+        const before=riverGroundRecipe(nativeBefore,cx,cz),after=riverGroundRecipe(nativeAfter,cx,cz);
+        assert.deepEqual(initial.get(key).riverGround,before);
+        assert.deepEqual(failed.get(key).riverGround,before);
+        assert.deepEqual(payload.riverGround,after);
+        assert.deepEqual(published.get(key).riverGround,after);
+        if(after.settlements.length>before.settlements.length)changed++;
+      }
+      assert.ok(changed,'new village must alter the prepared ground source');
+    }
     if(biome!=='desierto'){
       const canonical=createSpatialGameSession(module,after,{nativeBootstrap:final.nativeAuthorityCheckpoint,loaded:()=>new Map(),onData(){}});
       try{
@@ -200,7 +220,9 @@ for(const {biome,cold,site,missingKey,moving,seed=712,wadingBounds,competitiveFr
         let waterRegions=0;
         for(const {cx,cz} of receipt.chunks){
           assert.ok(canonical.core.selectChunk(cx,cz)>=0);
-          const expected=canonical.core.chunkPayload(),{terrainRevision,...live}=liveTerrain.get(`${cx},${cz}`);
+          const expected=canonical.core.chunkPayload();
+          if(biome==='gran-rio')expected.riverGround=riverGroundRecipe(canonical.core.terrainState(),cx,cz);
+          const {terrainRevision,...live}=liveTerrain.get(`${cx},${cz}`);
           assert.deepEqual(live,expected,`prepared chunk ${cx},${cz} differs from canonical rebuild`);
           if(expected.water?.length)waterRegions++;
         }
@@ -322,6 +344,15 @@ for(const biome of ['sabana','gran-rio','volcanes'])test(`a native ${biome} foun
     const [cx,cz]=key.split(',').map(Number);core.selectChunk(cx,cz);return core.chunkPayload();
   });
   assert(before.every(chunk=>chunk.water?.some((y,i)=>i%3===1&&Math.abs(y-pond.y)<.001)));
+  const derive=biome==='gran-rio'?createRiverGroundDerivation(createSpatialWorld(module)):null;
+  function verifyRiverMask(chunk,projected){
+    const {cx,cz,groundMask}=chunk,bounds={minX:cx*48-24,minZ:cz*48-24};
+    const field=createSpatialTerrainView(core),sites=createRiverYardSites(field,{snapshot:core.terrainState})();
+    const reference=riverBankMask(riverYardIslands(groundMask,bounds,field,sites),field,bounds);
+    assert.deepEqual(projected,reference);
+  }
+  if(derive)for(const chunk of before)verifyRiverMask(chunk,derive({...chunk,riverGround:riverGroundRecipe(core.terrainState(),chunk.cx,chunk.cz)}));
+
   assert.notEqual(core.fluidLevelAnywhere(pond.x,pond.z),0);
   w.nav_intent_reset();assert.equal(w.nav_intent_set_time(10),1);assert.ok(w.nav_intent_clock_commit(1,1)>0);
   const {x,z}=pond;
@@ -330,9 +361,12 @@ for(const biome of ['sabana','gran-rio','volcanes'])test(`a native ${biome} foun
   assert.notEqual(core.fluidLevelAnywhere(pond.x,pond.z),0,'READY leaves the resident pond intact');
   assert.equal(proposal.chunks.length,2);
   assert(proposal.chunks.every(chunk=>!chunk.water?.some((y,i)=>i%3===1&&Math.abs(y-pond.y)<.001)));
+  const future={...core.terrainState(),settlements:[...core.terrainState().settlements,{x:Math.fround(x+12),z:Math.fround(z),hx:2,hz:2}]};
+  const proposedMasks=derive&&proposal.chunks.map(chunk=>derive({...chunk,riverGround:riverGroundRecipe(future,chunk.cx,chunk.cz)}));
   assert.equal(w.spatial_world_proposal_commit(...args),1);
   assert.deepEqual(core.captureNativeWorldResources(identity).chunks,proposal.chunks);
   assert.equal(core.fluidLevelAnywhere(pond.x,pond.z),0);
+  if(derive)proposal.chunks.forEach((chunk,i)=>verifyRiverMask(chunk,proposedMasks[i]));
   const rebuilt=createSpatialWorld(module);
   rebuilt.restoreState(core.snapshot(),0,0);rebuilt.addChunk(1,0);
   rebuilt.buildNavigationProfile(0,1.1,false);rebuilt.buildNavigationProfile(1,.28,true);

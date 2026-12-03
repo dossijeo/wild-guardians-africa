@@ -1,3 +1,4 @@
+import {riverGroundRecipe} from '../world/river-ground-recipe.js';
 import {farTerrainResult,isFarTerrainRequest} from './far-visual-selection.js';
 import {copyStop12Source,copyStop24Source,recoveredStoppedGateSamplesMatch} from "../world/native-stop24-task-recovery.js";
 import {copyTask25HomeSource,copyTask25RemovalSource,stoppedCarryPublicationMatches,stoppedTaskRemovalPublicationMatches,sameTask25RecoverySource} from '../world/native-task25-home-recovery.js';
@@ -256,8 +257,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   const nativeRosterSupported=!savedEncounter&&(nativeRestoration||inactiveNativeRoster||savedFlight||savedCropWave)&&(!game.raid||savedRaidAnimal||savedCropWave)&&nativeGateOwners.every(s=>s.kind==='wall'&&s.status==='intact'&&Number.isFinite(s.maxHp)&&s.hp>0&&s.hp<=s.maxHp&&nativeGateModelId(s.material))&&game.workers.every(worker=>nativeMarkers.has(worker.nativeRouteAdmission)||worker.status==='home'||worker===savedFlight?.worker);
  if(nativeWorkerLifecycle&&!nativeRosterSupported&&!encounterAtLoad)throw Error('Native worker lifecycle cannot bootstrap this roster');
  try{
-  const withMud=data=>mudPresentation&&session.field.c.biome==='mangrove'?{...data,mudInputs:{...captureMudInputs(session.field,data.cx,data.cz,data.terrain.positions),terrainState:session.core.terrainState()}}:data;
-  const acceptChunk=raw=>{const data=withMud(raw);loaded.set(`${data.cx},${data.cz}`,data);terrainGeneration++;onTerrainChunk?.(data,game.elapsed);};
+  function withVisualGround(data,proposed=null){
+   if(game.biome==='gran-rio')return {...data,riverGround:riverGroundRecipe(proposed??session.core.terrainState(),data.cx,data.cz)};
+   if(mudPresentation&&session.field.c.biome==='mangrove')return {...data,mudInputs:{...captureMudInputs(session.field,data.cx,data.cz,data.terrain.positions),terrainState:session.core.terrainState()}};
+   return data;
+  }
+  const acceptChunk=raw=>{const data=withVisualGround(raw);loaded.set(`${data.cx},${data.cz}`,data);terrainGeneration++;onTerrainChunk?.(data,game.elapsed);};
   session=createSpatialGameSession(module,game,{nativeBootstrap,loaded:()=>loaded,onData:acceptChunk,onRelease:(cx,cz,metadata)=>{
     // Ordinary native retention keeps its existing presentation policy. Only
     // a committed physical proposal publishes a graphical tombstone here.
@@ -1279,12 +1284,22 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     owner.done=finishNativeTerrainMutation(owner,prepareMutation,publish,{addWithoutWorld,plantProjection,village});
     return owner.done;
   }
-  async function finishNativeTerrainMutation(owner,prepareMutation,publish,{addWithoutWorld,plantProjection,village}){
-    const includeMud=mudPresentation&&session.field.c.biome==='mangrove';
-    const decorate=proof=>({...proof,resources:{...proof.resources,
-      ...(includeMud?{chunks:proof.resources.chunks.map(withMud)}:{}),
+  async function prepareVisualTerrainResources(options,village=null,plantProjection=null){
+    const includeGround=options.resources.chunks.length>0&&(game.biome==='gran-rio'||mudPresentation&&session.field.c.biome==='mangrove');
+    if(!includeGround&&!plantProjection)return prepareNativeTerrainResources(options);
+    const decorate=(proof,terrainSource)=>({...proof,resources:{...proof.resources,
+      ...(includeGround?{chunks:proof.resources.chunks.map(chunk=>withVisualGround(chunk,terrainSource))}:{}),
       ...(plantProjection?{nativePlantSuppression:plantProjection.suppression}:{})}});
-    const decorated=includeMud||plantProjection;
+    const prepared=await prepareNativeTerrainResources(decorate(options,village?.proposedTerrain));
+    if(!prepared?.preparedWorldBoundary)return prepared;
+    return {...prepared,commit(proof){
+      // GO must independently reproduce the prepared recipe from the acquired world.
+      if(prepared.commit(decorate(proof))!==true)return false;
+      plantProjection?.project();
+      return true;
+    }};
+  }
+  async function finishNativeTerrainMutation(owner,prepareMutation,publish,{addWithoutWorld,plantProjection,village}){
     let added=false,needsPublication=false,failed=null;
     try{
       owner.receipt=await nativeProduction?.quiesce();
@@ -1298,16 +1313,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(addWithoutWorld)owner.regionWorld=planner.nativeWorldResourceBoundary();
         const result=await planner.mutateNativeWorldAfterGpuQuiescence({mutation:prepareMutation(),
           getPublication:()=>nativeIntentControl,signal:owner.controller.signal,village,prepareResources:async options=>{
-            const prepared=await prepareNativeTerrainResources(decorated?decorate(options):options);
+            const prepared=await prepareVisualTerrainResources(options,village,plantProjection);
             if(!prepared?.preparedWorldBoundary){
               prepared?.abort?.();
               throw Error('Native terrain addition requires a retained command packet');
             }
-            return decorated?{...prepared,commit(proof){
-              if(prepared.commit(decorate(proof))!==true)return false;
-              plantProjection?.project();
-              return true;
-            }}:prepared;
+            return prepared;
           }});
         if(result.status==='committed')added=true;
         else if(owner.regionWorld&&result.status==='control-failed'&&
@@ -1823,7 +1834,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const valid=()=>nativeCommandOwnerCurrent(owner)&&game.elapsed===at&&sequence===sourceSequence&&
         entity.id===`structure-${game.nextId}`&&entity.created===game.sequence;
       return planner.mutateNativeWorldAfterGpuQuiescence({mutation:{type:'placeCenter'},getPublication:()=>nativeIntentControl,
-        signal:owner.controller.signal,prepareResources:prepareNativeTerrainResources,center:{source,validate:valid,atCommitBoundary,
+        signal:owner.controller.signal,prepareResources:prepareVisualTerrainResources,center:{source,validate:valid,atCommitBoundary,
         project:proof=>{
           const adopt=session.prepareNativeCenterPlacementAdoption(entity,proof),sync=nav.setState;
           let adopted=false;
@@ -4237,7 +4248,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        if(needsPublication){villageTerrainRetry='projection';return publishResult();}
        if(!added){value=false;rejection='La fundación no pudo preparar el poblado: '+(result.error??result.status);}
        return publishResult();
-      },{village:{source,validate,project(receipt){
+      },{village:{source,validate,proposedTerrain:after,project(receipt){
        const adopt=session.prepareNativeVillageFoundationAdoption(receipt,after),sync=nav.setState;
        let adopted=false;
        nav.setState=next=>{
@@ -4357,7 +4368,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     let terrainCheckpoint;
     if(command.visualTerrain===true){
      const selected=session.core.currentChunk(),chunks=[];
-     try{for(const key of loaded.keys()){const [x,z]=parseSimulationChunkKey(key);if(session.core.selectChunk(x,z)<0)throw Error('Resident native chunk disappeared: '+key);chunks.push({...withMud(session.core.chunkPayload()),capturedAt:game.elapsed});}}
+     try{for(const key of loaded.keys()){const [x,z]=parseSimulationChunkKey(key);if(session.core.selectChunk(x,z)<0)throw Error('Resident native chunk disappeared: '+key);chunks.push({...withVisualGround(session.core.chunkPayload()),capturedAt:game.elapsed});}}
      finally{if(selected&&session.core.selectChunk(selected.cx,selected.cz)<0)throw Error('Could not restore selected native chunk');}
      const nativeWorldBoundary=planner.nativeWorldResourceBoundary();
      terrainCheckpoint={sequence,chunks,...(nativeWorldBoundary?{nativeWorldBoundary}:{}),...(presentationHeadings?{workerHeadings:presentationHeadings.snapshot()}:{}),...(command.visualRecoveryOnly===true?{recoveryOnly:true}:{})};
@@ -4512,7 +4523,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return result;
     }
    },
-   publishResidentTerrainForQa(publish){if(closed||typeof publish!=='function')throw TypeError('Invalid terrain bootstrap');const selected=session.core.currentChunk();try{for(const key of loaded.keys()){const [x,z]=parseSimulationChunkKey(key);if(session.core.selectChunk(x,z)<0)throw Error('Resident native chunk disappeared: '+key);publish(withMud(session.core.chunkPayload()),game.elapsed);}}finally{if(selected&&session.core.selectChunk(selected.cx,selected.cz)<0)throw Error('Could not restore selected native chunk');}},
+   publishResidentTerrainForQa(publish){if(closed||typeof publish!=='function')throw TypeError('Invalid terrain bootstrap');const selected=session.core.currentChunk();try{for(const key of loaded.keys()){const [x,z]=parseSimulationChunkKey(key);if(session.core.selectChunk(x,z)<0)throw Error('Resident native chunk disappeared: '+key);publish(withVisualGround(session.core.chunkPayload()),game.elapsed);}}finally{if(selected&&session.core.selectChunk(selected.cx,selected.cz)<0)throw Error('Could not restore selected native chunk');}},
     dispose(){if(closed)return;closed=true;nightHomeAdvance?.waitingForLossClaim?.(Error('Simulation authority closed'));openingHomeAdvance?.waitingForLossClaim?.(Error('Simulation authority closed'));nativeResidencyAdvance?.controller.abort();nativeResidencyAdvance?.waitingForLossClaim?.(Error('Simulation authority closed'));(encounterDraftAdvance??centerRuinAdvance)?.waitingForLossClaim?.(Error('Simulation authority closed'));cropWaveSubmissionLoss?.waitingForLossClaim?.(Error('Simulation authority closed'));gateMotionAdvance?.controller.abort();gateMotionAdvance?.waitingForLossClaim?.(Error('Simulation authority closed'));shieldAdvance?.controller.abort();carryRaidAdvance?.controller.abort();carryRaidAdvance?.waitingForLossClaim?.(Error('Simulation authority closed'));centerRuinAdvance?.controller.abort();centerRuinSubmission?.controller.abort();nativeStructurePreparation?.controller.abort();nativeProduction?.dispose();nativeResourcePreparation?.dispose();nativeIntentControl?.dispose();presentationJournal.dispose();stopMotion?.();stopEvents?.();stopSettlements?.();stopTasks?.();stopWorld?.();try{physics?.dispose();}finally{try{nativeBodies?.dispose();}finally{session.dispose();}}},
   };
   return authority;

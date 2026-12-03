@@ -5,7 +5,7 @@ import {deserializeConfirmedState} from '../simulation/confirmed-live-state.js';
 import {validateTerrainResourceRemoval} from '../world/terrain-resource-removal.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 
-export async function prepareWebGpuTemporalTerrain(messages,{signal,scene,residency,biome,coordinator,publicationEpoch,publicationOrder,validateInstances,suppressed,requireShadowTarget=false,mudPreparer=null,onPreparedIdentity=null,onDiscardIdentity=null,prepareDependents=null,validatePresentationSupport=null}={}){
+export async function prepareWebGpuTemporalTerrain(messages,{signal,scene,residency,biome,coordinator,publicationEpoch,publicationOrder,validateInstances,suppressed,requireShadowTarget=false,mudPreparer=null,riverGroundPreparer=null,onPreparedIdentity=null,onDiscardIdentity=null,prepareDependents=null,validatePresentationSupport=null}={}){
  if(!Array.isArray(messages)||!messages.length||!scene?.isScene||typeof requireShadowTarget!=='boolean'||typeof residency?.prepareRevision!=='function'||typeof biome?.prepareRevision!=='function'||typeof biome?.requestSlots!=='function'||typeof coordinator?.prepareBatch!=='function'||typeof publicationEpoch!=='function'||typeof publicationOrder!=='function'||typeof validateInstances!=='function')throw TypeError('Invalid temporal terrain preparation');
  if(onPreparedIdentity!==null&&typeof onPreparedIdentity!=='function'||onDiscardIdentity!==null&&(typeof onDiscardIdentity!=='function'||onPreparedIdentity===null))throw TypeError('Invalid temporal identity observer');
  if(validatePresentationSupport!==null&&typeof validatePresentationSupport!=='function')throw TypeError('Invalid terrain presentation support validator');
@@ -30,7 +30,23 @@ export async function prepareWebGpuTemporalTerrain(messages,{signal,scene,reside
     removalIdentities.push({payload,identity:{key:`${payload.cx},${payload.cz}`,epoch:epoch??null,revision,sequence,publicationOrder:order,removed:true}});continue;
    }
    if(onDiscardIdentity)identities.push({payload,identity});onPreparedIdentity?.(payload,identity);
-   let mudGeometry=null,terrainToken=residency.prepareRetainedRevision?.(payload,revision,epoch??null,options);try{if(!terrainToken){if(mudPreparer){mudGeometry=await mudPreparer.prepare(payload,revision,{signal,onBank:bank=>{options.shoreMask=bank;},onWaterBed:bed=>{options.waterBed=bed;}});check();}terrainToken=residency.prepareRevision(payload,revision,epoch??null,{...options,mudGeometry,mudPrepared:!!mudPreparer});if(!terrainToken)throw Error('Terrain preparation is stale');mudGeometry=null;}}finally{mudGeometry?.dispose();}
+   let terrainToken=residency.prepareRetainedRevision?.(payload,revision,epoch??null,options);
+   if(!terrainToken){
+    if(riverGroundPreparer&&payload.riverGround){
+     options.riverMask=await riverGroundPreparer.prepare(payload,signal);
+     check();
+    }
+    let mudGeometry=null;
+    try{
+     if(mudPreparer){
+      mudGeometry=await mudPreparer.prepare(payload,revision,{signal,onBank:bank=>{options.shoreMask=bank;},onWaterBed:bed=>{options.waterBed=bed;}});
+      check();
+     }
+     terrainToken=residency.prepareRevision(payload,revision,epoch??null,{...options,mudGeometry,mudPrepared:!!mudPreparer});
+     if(!terrainToken)throw Error('Terrain preparation is stale');
+     mudGeometry=null;
+    }finally{mudGeometry?.dispose();}
+   }
    tokens.push(terrainToken);surfaceMeshes.set(`${payload.cx},${payload.cz}`,terrainToken.surfaceMesh);const biomePrepare=terrainToken.visualReadmission?biome.prepareVisualReadmission:biome.prepareRevision;if(typeof biomePrepare!=='function')throw Error('Biome visual readmission is unavailable');canonicalPropsUnmasked&&=payload.instances.every(items=>items.every(item=>!removed.has(item.id)));const biomeToken=biomePrepare.call(biome,payload,revision,{epoch:epoch??null,sequence},{...options,suppressed:[...removed],retainUnchangedSlots:true});if(!biomeToken)throw Error('Biome preparation is unavailable or stale');tokens.push(biomeToken);
   }
   const proposedView={get(cx,cz){const key=`${cx},${cz}`;return surfaceMeshes.has(key)?surfaceMeshes.get(key):(residency.getVisible??residency.get).call(residency,cx,cz);},changedKeys:new Set(surfaceMeshes.keys())};
