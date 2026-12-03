@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
+import {MessageChannel} from 'node:worker_threads';
 import {nativeFarmArrivalRouteFixture} from './helpers/native-farm-arrival-route.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
+import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
+import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {rational} from '../src/simulation/money.js';
 import {sweptFootprintDistance} from '../src/world/footprints.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
@@ -11,6 +14,49 @@ import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {fixedGateProxies,spatialStructureBarriers} from '../src/world/wild-engine/spatial-wall-bridge.js';
 import {copyNativeBarrierAdditionReference} from '../src/world/native-barrier-addition.js';
+import {copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof} from '../src/world/native-worker-route-recovery.js';
+import {sameNativeWorldBoundary} from '../src/world/native-world-boundary.js';
+import {recoveredWallRepairs} from '../src/world/restored-wall-repair-reference.js';
+
+async function assertColdFarmSurfaceRecovery(source,state,motorId){
+ const surface=readFileSync(new URL('../src/rendering/webgpu-world-surface.js',import.meta.url),'utf8');
+ const extract=(start,end)=>{
+  const from=surface.indexOf(start),to=surface.indexOf(end,from);
+  assert(from>=0&&to>from);return surface.slice(from,to);
+ };
+ const code=extract('  const nativePublicationWaiters','  const nativeFrameState')+
+  extract('  let firstReplacementFrame','  function remoteClockLease');
+ const boundary=source.execution.binding.reference.worldBoundary;
+ for(const phase of ['foreign-Draw','newer-replay','cold-replay']){
+  const calls=[],required=phase==='foreign-Draw'?{...boundary,nativeSession:boundary.nativeSession+1}:boundary;
+  const deps={copyNativeRuinMotors,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,
+   recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof,
+   sameNativeWorldBoundary,recoveredWallRepairs,recoveryHold:source.holdId,state,stream:{status:()=>({sequence:source.publicationSequence})},
+   remoteGpu:{requiredNativeWorldBoundary:()=>required},terrainSupport:{},
+   settlements:{nativeGatePreparationReadiness({gates}){
+    assert.deepEqual(gates.map(gate=>gate.gateId),[motorId]);
+    assert(gates.every(gate=>sameNativeWorldBoundary(gate.worldBoundary,boundary)));
+    calls.push('motor');return ()=>true;
+   }},
+   workers:{prepareRecoveredWorkerRoute({execution},{isCurrent}){assert.equal(execution,source.execution);assert(isCurrent());calls.push('route');},nativeRouteCurrent:()=>true},
+   admitRecoveredNativeWorld:async(world,sequence)=>{assert.deepEqual(world,boundary);assert.equal(sequence,source.publicationSequence);calls.push('frame');return world;},
+   onPresentationReady(){},replay:phase==='newer-replay'?{...boundary,ticket:boundary.ticket+1}:null
+  };
+  const start=new Function(...Object.keys(deps),`let closed=false,timelineRecovering=true,preparedNativeWorldBoundary=replay,
+   nativeRoutePreparations=0,nativeWorldFrameAdmission=null,nativeRouteResourceRevision=0,nativeRouteRejected=false;
+   ${code}\nreturn {prepareRecoveredWorkerRoute,firstFrame:()=>firstReplacementFrame};`);
+  const api=start(...Object.values(deps)),preparing=api.prepareRecoveredWorkerRoute(source);
+  if(phase==='cold-replay'){
+   await preparing;
+   assert.deepEqual(calls,['motor','route','frame']);
+   assert.deepEqual(api.firstFrame(),{at:state.elapsed,sequence:source.publicationSequence,worldBoundary:boundary,revision:1});
+  }else{
+   await assert.rejects(preparing,/Route recovery needs its replayed publication and current Draw/);
+   assert.deepEqual(calls,[]);
+   assert.equal(api.firstFrame(),null);
+  }
+ }
+}
 
 async function withFarm(operation,material='zarzas'){
  const source=nativeFarmArrivalRouteFixture({peer:false});
@@ -238,6 +284,51 @@ test('a mixed passage corridor restores its only motor and supports the return j
   assert.deepEqual(cold.snapshot().ledger,start.ledger);
   assert.deepEqual(cold.faults,[]);
  }finally{await cold.close();}
+
+ const interrupted=await nativeProductionAuthority(deserialize(save),{...options,...restored});
+ const ports=new MessageChannel(),holdId=30;
+ let replacement,reattached=false;
+ try{
+  await untilProduction(interrupted,()=>interrupted.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  const before=interrupted.snapshot(),worker=before.workers[0];
+  interrupted.gpu.device.destroy();
+  interrupted.retireResourceEndpoint();
+  const hold=await interrupted.authority.quiesceNativeIntentProduction();
+  const settled=await interrupted.authority.flushNativeResourcePreparation({allowRetired:true});
+  assert(settled.terminal&&settled.callbacksSettled);
+  const route=await interrupted.authority.terminalWorkerRoute();
+  assert.deepEqual(route,{kind:23,actorId:Number(worker.id.split('-').at(-1))});
+  replacement=await drawFixture({capabilities:{nativeFarmArrivalVersion:1}},{
+   intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId},
+  });
+  const {recoveredWorkerRoute}=await interrupted.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route);
+  const {resources,execution}=recoveredWorkerRoute,ref=resources.nativeFarmArrivalBinding.reference;
+  const boundary=ref.worldBoundary,epoch=boundary.effectiveTime,at=execution.executedThrough;
+  assert.equal(at,before.elapsed);
+  assert.deepEqual(resources.presentation.gates.map(gate=>gate.gateId),[motorId]);
+  await assertColdFarmSurfaceRecovery(recoveredWorkerRoute,before,motorId);
+  await assert.rejects(interrupted.authority.checkHeldDraw(holdId,hold,route),/Missing submitted/);
+  const clock={version:1,epoch:1,elapsed:at,safeUntil:at,anchorAbsoluteMs:0,paused:true,segments:[]};
+  const span={epoch,semantic:'relative',resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)};
+  replacement.client.registerClockBinding(replacement.buffer,{...span,byteOffset:0,nativeFarmArrival:ref});
+  replacement.client.registerClockBinding(replacement.buffer,{...span,byteOffset:4,nativeGate:{gateId:motorId,worldBoundary:boundary}});
+  const frame=replacement.frame(3,{nativeWorldBoundary:boundary,clock});
+  await flush();await replacement.host.idle();replacement.host.present();await frame;
+  const proved=await interrupted.authority.checkHeldDraw(holdId,hold,route);
+  assert.equal(proved.relativeTime,0);
+  assert.deepEqual((proved.nativeGates??[proved]).map(row=>row.nativeGate.gateId),[motorId]);
+  await interrupted.attachRecoveredResources(replacement);reattached=true;
+  assert.equal(interrupted.authority.resumeNativeIntentProduction(hold),true);
+  const next=interrupted.advance(.025);
+  assert(next.elapsed>at);
+  assert(next.structures.find(row=>row.id===motor.id).gateOpen>cut.opening);
+  assert.deepEqual(next.structures.find(row=>row.id===fixedId),before.structures.find(row=>row.id===fixedId));
+  assert.deepEqual(next.ledger,before.ledger);
+  assert.deepEqual(interrupted.faults,[]);
+ }finally{
+  if(!reattached){replacement?.client.dispose();await replacement?.host.dispose();}
+  ports.port1.close();ports.port2.close();await interrupted.close();
+ }
 });
 
 test('one prepared gate is paid once, retains Farm and restores from its save',()=>withFarm(async(f,command,chunks)=>{

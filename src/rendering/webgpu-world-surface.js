@@ -1177,13 +1177,14 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     if(nightHome&&(grouped||members[0].profile.kind!==18||nightHomeAt!==at||
        !nativeNightHomeEndpoint(boundary,members[0].execution.binding,at)))throw Error('Invalid recovered night Home endpoint');
     const pendingFlight=!grouped&&members[0].profile.kind===18&&!!members[0].ref.sourceRequest?.raidSpawnSequence;
+    const farmArrival=!grouped&&members[0].profile.kind===23;
     const workerTask=members.length===1&&([14,15,16,17].includes(members[0].profile.kind)||members[0].profile.stopProjectionMatches);
     const stationaryMotors=gateMotion&&members.length===0,unattendedMotors=stationaryMotors&&!pendingNightApproach;
     const replayMatches=sameNativeWorldBoundary(replayed,boundary)||
       stationaryMotors&&sameNativeWorldBoundary(replayed,gateMotion.previousWorldBoundary)||
       unattendedMotors&&gateMotion.heldAt!==undefined&&(!replayed||nativeRecoveryCovers(gateMotion.previousWorldBoundary,replayed))||
       pendingNightApproach&&(!replayed||nativeRecoveryCovers(gateMotion.previousWorldBoundary,replayed))||
-      (stationary||woundedHome||nightHome||pendingFlight||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
+      (stationary||woundedHome||nightHome||pendingFlight||farmArrival||unacquiredFlight||stationaryRefuge||ordinaryWorkers||workerTask||guardianFall||cropWave?.stationary||waitingBirth||pendingBirth||intermission||members.some(member=>member.crop))&&
       (!replayed||nativeRecoveryCovers(boundary,replayed));
     const recoveredStops=[],recoveredStopMotors=new Set();
     const current=()=>!closed&&timelineRecovering&&firstReplacementFrame===null&&recoveryHold!==null&&recoveryHold===source.holdId&&

@@ -1072,6 +1072,18 @@ desde el menú. La prueba determinista conserva los tres IDs del vano
 fijo al recargar y verifica de nuevo ambos cruces.
 [Recibo del corredor mixto](performance/native-mixed-adobe-motor-flight-20261203.json).
 
+La pérdida de Draw justo después de Continuar también conservó el Farm23
+adquirido entre los dos vanos. El checkpoint visual frío precedía a la
+adquisición. Surface reconstruyó el corredor y su único motor en el nuevo
+Draw antes de autorizar la primera presentación. En NVIDIA el frame 1 del
+sustituto acreditó la misma concesión, cuerpo, pose, apertura y edad cero
+a t10,50. Tras reanudar, el trabajador cruzó el portón, volvió por ambos
+vanos durante la huida y regresó a Idle sin heridas. Nueve controles CPU
+incluyen los rechazos de otra sesión y de un replay posterior al corte.
+El auditor de la pasada física se detuvo antes de comprobar el drenaje por
+menú al buscar el ticket preparado del Draw original.
+[Recibo de la pérdida en el corredor mixto](performance/native-mixed-adobe-motor-recovery-20261203.json).
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida
