@@ -1061,6 +1061,17 @@ de todo el corredor animal, la identidad de los tres IDs al recargar y el
 relevo tras cancelar un Stop24 retenido. Pasaron 25 pruebas.
 [Recibos de Adobe](performance/native-fixed-adobe-day-flight-20261203.json).
 
+El corredor mixto de Desierto 983 cruza el vano fijo de Adobe en z=11,55 y
+el portón móvil en z=8,2. El guardado público fijó Farm23 entre ambos a
+t10,50, z11,40 y con la hoja al 21,58 %. En NVIDIA, la recarga presentó
+esa pose y apertura en el primer dibujo, con Farm23 a edad cero y
+un único reloj de portón. Home18 cruzó ambos vanos al huir, sobre el mismo
+cuerpo, y la vuelta civil volvió a atravesarlos en dirección contraria.
+La partida confirmó cuatro golpes, volvió a Idle sin heridas y drenó
+desde el menú. La prueba determinista conserva los tres IDs del vano
+fijo al recargar y verifica de nuevo ambos cruces.
+[Recibo del corredor mixto](performance/native-mixed-adobe-motor-flight-20261203.json).
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida

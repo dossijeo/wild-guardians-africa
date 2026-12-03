@@ -164,6 +164,82 @@ for(const [material,x] of [['piedra',-14.15],['adobe',-14]])test(
  }finally{releaseStop();await restored.close();}
 });
 
+test('a mixed passage corridor restores its only motor and supports the return journeys',async()=>{
+ const fixture=JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/desierto983-gated-flight-input.json.gz',import.meta.url))));
+ const state=deserialize(fixture.snapshot);
+ state.dayPlan.at=105.1;
+ const motor=state.structures.find(row=>row.gate),motorId=Number(motor.id.split('-').at(-1));
+ const fixedZ=11.55;
+ const options={chunkKeys:fixture.chunkKeys,navigationView:fixture.navigationView,nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true};
+ async function advance(f){
+  const result=await withPreparedFrame(f,f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false}));
+  assert.equal(result.rejection,undefined);
+  for(const key of result.residency?.missing??[])await withPreparedFrame(f,f.command({kind:'addChunk',key}));
+  return {state:JSON.parse(result.snapshot),events:result.events};
+ }
+ const live=await nativeProductionAuthority(state,options);
+ let save,cut,barriers;
+ try{
+  await untilProduction(live,()=>live.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  const command={kind:'placeStructure',id:'mixed-fixed-passage',structure:{kind:'wall',gate:true,material:'adobe',x:-14,z:fixedZ,yaw:0}};
+  await withPreparedFrame(live,live.authority.prepareNativeStructureCommand(command));
+  const result=await withPreparedFrame(live,live.structureCommand(command));
+  await withPreparedFrame(live,live.authority.finishNativeStructureCommand(command));
+  assert.equal(result.value,true,result.rejection);
+  barriers=result.nativeWorldResources[0].nativeBarrierAdditionBinding;
+  assert.deepEqual(live.snapshot().ledger.entries[command.id],rational(-35));
+  for(let i=0;i<15;i++){
+   const {state:current}=await advance(live),worker=current.workers[0];
+   const opening=current.structures.find(row=>row.id===motor.id).gateOpen;
+   if(worker.z<fixedZ&&worker.z>motor.z&&opening>0.15&&opening<0.7){
+    cut={worker,opening};
+    break;
+   }
+  }
+  assert(cut,'the first crossing reaches the opening motor from the fixed passage');
+  const snapshot=await live.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  const checkpoint=prepareWorkerCheckpoint(snapshot,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:1});
+  assert(checkpoint.saved);
+  save=serialize(checkpoint.state);
+ }finally{await live.close();}
+
+ const restored=savedNativeAuthorityOptions(save);
+ const fixedId=barriers.reference.additions[0].entityId;
+ assert.deepEqual(restored.nativeBootstrap.wallOwners.find(row=>row.entityId===fixedId).ids,barriers.nativeIds);
+ const cold=await nativeProductionAuthority(deserialize(save),{...options,...restored});
+ try{
+  await untilProduction(cold,()=>cold.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  const start=cold.snapshot(),firstDraw=cold.host.inspect().nativeRouteFrame,initial=start.workers[0];
+  for(const key of ['id','x','z','heading','walkPhase','runPhase','carryPhase'])assert.equal(initial[key],cut.worker[key],key);
+  assert.equal(start.structures.find(row=>row.id===motor.id).gateOpen,cut.opening);
+  assert.equal(start.structures.find(row=>row.id===fixedId).gateOpen,undefined);
+  const gates=firstDraw.bindings.filter(row=>row.nativeGate).map(row=>row.nativeGate.gateId);
+  assert.deepEqual([...new Set(gates)],[motorId]);
+  const farm=firstDraw.bindings.find(row=>row.nativeFarmArrival);
+  assert(farm&&farm.relativeTime===0);
+
+  const events=[],homeSamples=[],returnSamples=[];
+  let final=null;
+  for(let i=0;i<900;i++){
+   const turn=await advance(cold),worker=turn.state.workers[0];
+   events.push(...turn.events);
+   if(worker.nativeRouteAdmission==='native-home')homeSamples.push(worker.z);
+   if(!turn.state.raid&&worker.raidReturn) returnSamples.push(worker.z);
+   if(events.some(event=>event.type==='RaidEnded')&&worker.nativeRouteAdmission==='native-idle'){final=worker;break;}
+  }
+  assert(final&&final.id===initial.id&&final.hits===0);
+  assert(homeSamples[0]<motor.z&&homeSamples.at(-1)>fixedZ);
+  assert(returnSamples[0]>fixedZ&&returnSamples.at(-1)<motor.z);
+  const home=cold.records.find(row=>row.kind==='home-route'&&row.committed).resources;
+  assert.equal(home.bodyId,farm.nativeFarmArrival.bodyId);
+  assert.deepEqual(home.gates.map(row=>row.gateId),[motorId]);
+  assert.equal(events.filter(event=>event.type==='RaidEnded').length,1);
+  assert.equal(events.filter(event=>event.type==='AnimalLogicalHit').length,4);
+  assert.deepEqual(cold.snapshot().ledger,start.ledger);
+  assert.deepEqual(cold.faults,[]);
+ }finally{await cold.close();}
+});
+
 test('one prepared gate is paid once, retains Farm and restores from its save',()=>withFarm(async(f,command,chunks)=>{
  const before=f.snapshot();
  await withPreparedFrame(f,f.authority.prepareNativeStructureCommand(command));
