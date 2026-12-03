@@ -172,7 +172,32 @@
       "homeOnly": {"firstWorkerHit": 21.939999999999955, "receiptSha256": "d0a119169d53a533c02e2d7223db45889a5e17be74658d8b8fe418ebcd0da4c5"},
       "animalApproachOnly": {"workerHitsAtCenterAttack": 0, "receiptSha256": "ebf580e249a6ad55ba97d4eab6ca885008dff8060ec2a920487e0d5b649dec59"}
     },
-    "recipe": ".cache/regional-gate-support/desert-encounter-birth-{seed,actual-view,browser,camera-input,delay}.mjs"
+    "recipe": ".cache/regional-gate-support/desert-encounter-birth-{seed,actual-view,browser,camera-input,delay}.mjs",
+    "clockCutPrototype": {
+      "base": "f7d69c9d2",
+      "scope": "Private JS prototype, unchanged WASM. Ordinary Desert, one worker with acquired Farm23 and one daytime warthog approaching an ungated center. Existing resource preparation, deterministic Host, real FIFO and confirmed-state receiver.",
+      "sameTimePreparationSha256": "37311add0bee794c81f14296a8f964e34ec347ae365e9d75b3dce491d456b508",
+      "before": {"spawnAt": 10.80000000000015, "batchEndedAt": 10.887999999999977, "receiptSha256": "1e7cef9625a3270783215ae9547152a19e173dae588876f97fae9dbb86641cfc"},
+      "after": {
+        "spawnAndAcquisitionAt": 10.80000000000015,
+        "completedStepsAtSpawn": 1,
+        "remainingSeconds": 0.013999999999829354,
+        "publishedBoundaries": ["RaidSpawned", "Stop24", "Home18", "Center26"],
+        "firstWorkerHit": 11.993999999999954,
+        "directReceiptSha256": "9b2ef1cec6cf020730594d65b67b706cc0ae8ce989d03e4e2839a8d7b55c0bf0",
+        "fifoReceiptSha256": "b2f8dc50ea6f77db0ac504807d568194872b10b176582dc871bece097e6f6ae7",
+        "pauseAfterRemainderAt": 10.887999999999977,
+        "workerRuntimeTestsPassed": 51
+      },
+      "terminalLoss": {
+        "error": "Native intent production failed: Native resource preparer closed",
+        "all": "The clock remained at RaidSpawned and the old Host recorded no additional submit. Each rejection prevented quiescence from granting a replacement hold.",
+        "stopReceiptSha256": "cada610ca0f0b55f1250bf83cf4aafae7919f1d18aeefb8c6bb950fd3aec5592",
+        "homeReceiptSha256": "9a05cac81fc34188007f2ff54400899feabcd1b4f4f8301b02965fb9c742a3c2",
+        "approachReceiptSha256": "61b1de87df9aa9eb0bae28fe825e3ef0728e89ada741c59ddc11de84e546d796"
+      },
+      "recipe": ".cache/regional-gate-support/desert-encounter-flight-cut-{register,control,fifo,loss}.mjs"
+    }
   },
   "scope": "NVIDIA passed Continue from the first impact and from wounded Home18. Pre-raid continuation either reached a cohort rejection at close spawn or continued to Center26 without the worker encounter, depending on the camera and readiness timing. Continuous physical qualification, device loss, contact at a moving gate and cadence remain open."
 }
