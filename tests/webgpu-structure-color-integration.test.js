@@ -23,6 +23,12 @@ test('village houses and the work center share the biome grade while the village
   view.beginPreview({id:'new-center',kind:'center',culture:state.culture,x:2,z:0});
   for(let i=0;i<100&&!center.material.outputNode;i++)await turn();
   assert.equal(center.material.outputNode,mesh.material.outputNode);
+  assert.equal(center.castShadow,false);
+  state.structures.push({id:'c',kind:'center',culture:state.culture,x:2,z:0,yaw:0,hp:600,maxHp:600,status:'intact'});
+  view.sync();
+  const entry=scene.children.find(o=>o.userData.entityId==='c');
+  let caster;entry.traverse(o=>{if(o.isMesh)caster=o;});
+  assert.equal(caster.geometry,center.geometry);assert.equal(caster.castShadow,true);assert.equal(center.castShadow,false);
   const inputs=new Set();center.material.colorNode.traverse(node=>inputs.add(node));
   assert.notEqual(center.material.colorNode,originalAlbedo);assert.ok(inputs.has(originalAlbedo));
   assert.equal(mesh.material.colorNode,webGpuStructureColorGraph(4,mesh.material.map).color);for(let i=0;i<100&&mesh.material.map?.image?.width!==4;i++)await turn();assert.equal(mesh.material.map.image.width,4);view.tick(0);view.tick(350);assert.equal(mesh.material._wgTextureBlend,1);assert.equal(view.status().villageTextured,1);assert.deepEqual(errors,[]);}finally{view.dispose();terrain.geometry.dispose();terrain.material.dispose();globalThis.fetch=oldFetch;globalThis.createImageBitmap=oldBitmap;}

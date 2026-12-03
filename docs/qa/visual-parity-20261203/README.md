@@ -161,6 +161,23 @@ En la partida detenida de Gran Río se aplicaron en una variante de prueba las d
 
 En las 25 regiones del encuadre, los 30.625 valores de desgaste coinciden con la receta WebGL; 3.368 cambian respecto a los datos nativos de partida. La prueba de fundación de otra aldea incluye un estanque entre dos regiones. Se comprueba la máscara propuesta, la conservación de la anterior al rechazar la fundación y la publicación de los datos adquiridos. [Prueba de fundación](../../../tests/native-village-foundation.test.js)
 
+### Tierra y sombra de la casa de trabajo en Gran Río
+
+El perfil WebGL mezcla el material Ground079S donde la máscara indica desgaste y atenúa el relieve del césped en esa franja. WebGPU ya recibía esa máscara. Faltaban los mapas de color, normal y oclusión/rugosidad de la tierra. El material ordinario de Gran Río incorpora los tres mapas del catálogo que utiliza WebGL. Se preparan una vez por proveedor de terreno y se muestrean dentro de la franja de desgaste. Suman 6.005.341 bytes de imágenes codificadas en el paquete. El coste por cuadro queda sin medir.
+
+La malla de la casa de trabajo intacta también quedaba fuera del pase solar. Ahora la instancia que se prepara para colocar o restaurar el edificio proyecta su sombra con la geometría existente. La previsualización de compra mantiene su material provisional. Los tres pasos de la tabla mantienen el mismo guardado, cámara, 25 regiones y 418 matas en el área comparada.
+
+| Error medio de canal RGB frente a WebGL (0–255) | Anterior | Con tierra | Con tierra y sombra |
+| --- | ---: | ---: | ---: |
+| Día, camino al sol (800 píxeles) | 16,05 | 0,08 | 0,08 |
+| Día, bajo el alero (750 píxeles) | 69,93 | 64,94 | 0,26 |
+| Día, escena completa | 12,94 | 11,54 | 9,90 |
+| Noche, camino al sol | 11,27 | 0,05 | 0,05 |
+| Noche, bajo el alero | 16,71 | 11,20 | 0,09 |
+| Noche, escena completa | 6,22 | 5,28 | 4,79 |
+
+El control inverso en WebGL, que desactiva únicamente el sombreado específico de la tierra, cambia en 15,76 niveles el tramo diurno al sol. La última columna recupera también la forma de la sombra al pie de la casa. El contraste se hizo en el centro Mapungubwe intacto; las fases de daño y derrumbe usan otra geometría. [Recortes de día y noche, de izquierda a derecha WebGL, WebGPU anterior, tierra, tierra con sombra](regional-ground/grass/river-soil-shadow.webp) · [Mediciones, rectángulos y mapas](regional-ground/grass/river-soil-shadow.json)
+
 ## Capturas de partida
 
 [Guardado original, WebGL / WebGPU inicial / WebGPU actual](before-after.jpg) · [Seis biomas de día](day.jpg) · [Al atardecer](twilight.jpg) · [De noche](night.jpg) · [Métricas por escena](metrics.json) · [PNG y recibos individuales](scenes/)
