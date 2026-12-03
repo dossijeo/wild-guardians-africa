@@ -278,6 +278,15 @@ sin nuevos dibujos, pero la producción falla antes de acreditar al
 sustituto. El prototipo sigue fuera del perfil ordinario.
 [Controles del corte y la pérdida](performance/native-desert-ordinary-encounter-20261203.json).
 
+La siguiente versión privada conserva el corte en las nueve combinaciones
+de READY retenido y orden de retirada. La autoridad espera el drenaje de
+Draw y la retirada del preparador antes de entregar el hold. El dispositivo
+anterior no presenta más paquetes. Queda acreditar el reemplazo en los
+tres estados. La petición viva de marcha del animal se emite antes de la
+petición de Home, mientras que el contrato de recarga actual exige el orden
+inverso.
+[Recibos de retirada](performance/native-desert-ordinary-encounter-20261203.json).
+
 La admisión del nacimiento de Desierto comprueba el itinerario Farm restante si la caja de su ruta contiene un posible encuentro. Así admite al animal estacionario en el encuadre cercano cuando la ruta real deja más de 2,2 m y sigue rechazando el nacimiento solapado. El contacto durante la marcha todavía requiere su relevo nativo. [Contrastes del nacimiento](native-desert-mixed-flight-center-20261125.md#nacimiento-cerca-de-farm).
 
 En el encuadre norte de Desierto, Home18 sale con el facóquero todavía en su pose de nacimiento. La marcha al centro espera hasta que cualquier parada en el corredor restante del trabajador conserve la separación. NVIDIA confirmó ambas marchas en el mismo envío antes de Home19, cuatro golpes al centro y el regreso a Idle. [Recorrido y recibo](native-desert-mixed-flight-center-20261125.md#huida-por-el-corredor-norte).

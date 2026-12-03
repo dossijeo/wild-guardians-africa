@@ -184,7 +184,7 @@
         "remainingSeconds": 0.013999999999829354,
         "publishedBoundaries": ["RaidSpawned", "Stop24", "Home18", "Center26"],
         "firstWorkerHit": 11.993999999999954,
-        "directReceiptSha256": "9b2ef1cec6cf020730594d65b67b706cc0ae8ce989d03e4e2839a8d7b55c0bf0",
+        "directReceiptSha256": "f75308643c511b5140ad7d56041c29ab42db35f054db761d18a8add3d65acd72",
         "fifoReceiptSha256": "b2f8dc50ea6f77db0ac504807d568194872b10b176582dc871bece097e6f6ae7",
         "pauseAfterRemainderAt": 10.887999999999977,
         "workerRuntimeTestsPassed": 51
@@ -197,6 +197,20 @@
         "approachReceiptSha256": "61b1de87df9aa9eb0bae28fe825e3ef0728e89ada741c59ddc11de84e546d796"
       },
       "recipe": ".cache/regional-gate-support/desert-encounter-flight-cut-{register,control,fifo,loss}.mjs"
+    },
+    "clockCutRetirementPrototype": {
+      "controlsPassed": 9,
+      "readyKinds": ["farm-arrival-stop", "home-route", "animal-crop-route"],
+      "retirementOrders": ["claim-first", "draw-first", "resources-first"],
+      "result": "The original request is cancelled while its exact native source is still current. The cut preserves the clock and the entire interrupted remainder. The hold waits for the preparer's terminal callbacks and the direct Draw drain. The previous packet never gains another submit. The authority refuses both an advance and resumption before replacement.",
+      "remaining": "The three cuts have no accredited replacement source yet. In particular the stationary animal request predates the new Home request, while the existing restored-flight baseline requires the reverse sequence. The production paths are unchanged.",
+      "overlaySha256": "80f94c3b561452dd2db54604caf5113e8c7fc6ac472b0882292f355038e42871",
+      "resourcesFirstSha256": {
+        "farm-arrival-stop": "98b4c9e8409991934173a8c7db21951c198e7a0460a7ecfabc8f5f14bb16fe4a",
+        "home-route": "19bf30760376668aa6a335e22179c972ea3bbecb12e2e140feb072569905920c",
+        "animal-crop-route": "7fe2c0b614ec6ac781989c775b389f9f40057bef8d03b8482b184ca3f2f79b2b"
+      },
+      "recipe": ".cache/regional-gate-support/desert-encounter-flight-retirement-control.mjs with flight-cut-retirement-register.mjs"
     }
   },
   "scope": "NVIDIA passed Continue from the first impact and from wounded Home18. Pre-raid continuation either reached a cohort rejection at close spawn or continued to Center26 without the worker encounter, depending on the camera and readiness timing. Continuous physical qualification, device loss, contact at a moving gate and cadence remain open."
