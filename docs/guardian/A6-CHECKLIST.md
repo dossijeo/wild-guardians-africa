@@ -1127,8 +1127,8 @@ la apertura. En NVIDIA, Continuar recompuso el programa de Manglares a los
 pose y las fases y presentó al cuerpo 1 a edad cero junto con el motor 5.
 El cuadro 81 mostró el mismo cuerpo al otro lado del vano a los 4,45 s con
 la hoja abierta. El trabajador llegó ileso a Idle en el cuadro 499 y Draw
-drenó al salir al menú. Quedan por acreditar el cierre de la hoja en esta
-partida, la receta de estuario y las cohortes con incursión.
+drenó al salir al menú. La receta de estuario y las cohortes con incursión
+siguen pendientes de sus propios recorridos.
 [Control de compra y recarga](../../tests/native-gate-addition-authority.test.js) ·
 [Recibo NVIDIA](performance/native-mangrove-palisade-crossing-20261203.json).
 
