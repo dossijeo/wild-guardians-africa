@@ -11,6 +11,44 @@ import {actorTickState} from '../src/simulation/worker-actor-tick-states.js';
 import {confirmedAnimalRunningSamples} from '../src/rendering/confirmed-animation-samples.js';
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
+test('Desert center birth admits Walking before demanding a historical transform',async()=>{
+ const animal={id:'animal-21',species:'warthog',status:'entering',targetId:'structure-2',reservation:'s',x:4,z:7,heading:0,motionPhase:0,path:null};
+ const center={id:'structure-2',kind:'center',status:'intact',hp:600,maxHp:600,x:10,z:10};
+ const state={biome:'desierto',structures:[center],plants:[],workers:[],spells:[],events:[],tasks:[],elapsed:1,
+  raid:{daytime:false,pressureFacts:{introductory:true},introCropLimit:2,waves:[{}],animals:[animal],reservations:{s:animal.id}}};
+ const scene=new Scene(),root=new Group(),material=new MeshBasicNodeMaterial(),geometry=new BoxGeometry();
+ const mesh=new Mesh(geometry,material),clock=createConfirmedHistoricalClock({initialElapsed:1}),admitted=[];
+ root.position.set(animal.x,2,animal.z);root.add(mesh);scene.add(root);
+ const roster=createWebGpuAnimalRoster({state,scene,residency:{},assetBank:{tick(){},dispose(){}},
+  renderer:{backend:{isWebGPUBackend:true},library:{fromMaterial:value=>value.clone()}},bakedWalkBank:{get:async()=>({meta:{species:'warthog'}})},
+  experimentalHistoricalMotion:{actorId:animal.id,clock},
+  pipelineAdmission:{prepare(){throw Error('Use the initial ticket');},async prepareTicket(){admitted.push(mesh.material);return {valid:()=>true};},
+   async prepareAndPublish(_root,_options,publish){admitted.push('historical');publish();}},
+  async createAnimal(){return {root,update(){root.visible=true;},hasBakedWalking:()=>true,admissionObjects:()=>[mesh],dispose(){}};}});
+ function preview(distance){
+  const start=1,end=1.02,x=animal.x+distance,z=animal.z;
+  const segments=[{at:end,t0:start,t1:end,x0:animal.x,z0:z,x1:x,z1:z}];
+  return [{sequence:1,start,end,clockSegments:{start,end,complete:true,segments:[{realDuration:.02}]},trace:{actors:[{
+   actorId:animal.id,startStatus:animal.status,endStatus:animal.status,continuous:true,timed:true,
+   start:{at:start,x:animal.x,z},end:{at:end,x,z},segments}],actorTickStates:{complete:true,actors:[{
+    actorId:animal.id,samples:[actorTickState(animal,start),actorTickState({...animal,x},end)]}]}}},
+  {sequence:1,valid:()=>true,actors:[{actorId:animal.id,startHeight:2,segments}]}];
+ }
+ try{
+  roster.sync();await flush();
+  assert.equal(roster.get(animal.id)?.root,root);
+  assert.equal(admitted.length,1);
+  assert.equal(admitted[0],material,'the initial ticket must compile the Walking material used on return');
+  assert.equal(roster.prepareHistoricalMotion(...preview(0)).ok,true);
+  assert.equal(admitted.length,1);
+  const moving=preview(.02);
+  assert.equal(roster.prepareHistoricalMotion(...moving).ok,false);
+  await flush();
+  assert.equal(admitted[1],'historical');
+  assert.equal(roster.prepareHistoricalMotion(...moving).ok,true);
+ }finally{roster.dispose();clock.dispose();geometry.dispose();material.dispose();}
+});
+
 for(const outcome of ['ready','changed','removed','cancelled'])test(`Desert center Route26 waits on ordinary rig admission (${outcome})`,async()=>{
  const animal={id:'animal-21',species:'warthog',status:'entering',targetId:'structure-2',reservation:'s',hitsRemaining:1,x:4,z:7,radius:1.1};
  const center={id:'structure-2',kind:'center',status:'intact',hp:600,maxHp:600,x:10,z:10};

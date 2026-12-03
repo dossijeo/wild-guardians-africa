@@ -2817,8 +2817,19 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   Se mantuvieron dos golpes al mismo centro, 560 HP, portón cerrado, libro
   mayor y drenaje. Tras recargar, el primer Strike27 se adelantó 0,70 s
   lógicos y el segundo golpe pasó de `attack-41` a `attack-42`. Queda abierta
-  la paridad y falta verificar qué ocurre con la admisión inicial de Walking
-  del facóquero en la partida continua.
+  la paridad.
+  La [admisión de Walking al nacer](performance/native-desert-walking-birth-admission-20261203.json)
+  corrigió la diferencia de propiedad. Antes, el ticket de nacimiento del
+  facóquero preparaba las mallas Walking con un material de movimiento
+  histórico provisional. Ahora admite el material original. Una traza
+  confirmada con desplazamiento aún puede solicitar el transform histórico
+  por su vía ordinaria. En NVIDIA, los ocho pipelines de color y sombra
+  usados al volver se crearon durante la admisión inicial y se reutilizaron
+  en Strike27. En continuo, el ticket de vuelta pasó de 849 a 103 ms y de
+  doce módulos y ocho pipelines nuevos a cero. La recarga también reutilizó
+  los ocho. Ambos recorridos del candidato conservaron dos impactos, 560 HP,
+  portón cerrado, libro mayor y drenaje. El primer Strike27 aún se adelantó
+  0,20 s lógicos al recargar y el segundo identificador de golpe difirió.
 
   En Desierto 983, cerrar el puerto directo de Draw al recibir el fence de
   Home19 dejó el ticket 5 preparado y sin adquirir. NVIDIA conservó los dos
