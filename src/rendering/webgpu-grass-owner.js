@@ -83,8 +83,9 @@ export function createWebGpuGrassOwner({scene,camera,residency,biome,state,groun
   }
   if(closed)return;
   for(const data of Object.values(modules)){if(!Array.isArray(data.position)||!Array.isArray(data.normal)||!Array.isArray(data.uv)||!Array.isArray(data.flatPosition)||!Array.isArray(data.bladeRoot)||!Array.isArray(data.index))throw Error('Invalid authored grass geometry');if(!mangrove){data.flatNormal=[];for(let i=0;i<data.uv.length/2;i++){const leaf=Math.round(data.uv[i*2+1]*12);data.flatNormal.push(...(leaf<8?modules.light.normal.slice(leaf*9,leaf*9+3):data.normal.slice(i*3,i*3+3)));}}}
-  const fernLighting=fern?{cameraEye,nightLight:uniform(globalNightLight(true,biome))}:{};
-  source=modules;material=mangrove?createWebGpuMangroveMaterial({...lease,clock,spacing,far,wind,fern,leafAtlas,leafNormal,...fernLighting}):createWebGpuGrassMaterial({...lease,clock,spacing,far,wind,river});qualityValues();refreshAll();
+  const nightLight=fern||!mangrove?uniform(globalNightLight(true,biome)):lease.nightLight;
+  const bindings={...lease,clock,spacing,far,wind,nightLight};
+  source=modules;material=mangrove?createWebGpuMangroveMaterial({...bindings,fern,leafAtlas,leafNormal,...(fern?{cameraEye}:{})}):createWebGpuGrassMaterial({...bindings,river});qualityValues();refreshAll();
  })().catch(error=>{if(fern&&!closed)releaseAfterWebGpuWork({renderer,admission,uploadsPending:true,release:releaseFern,onError:report});report(error);});
  return {ready,occupancyChanged:()=>occupancySnapshot().stamp!==obstacleStamp,suspend(){if(closed||suspended)return false;suspended=true;occupancyGeneration++;for(const key of generating.keys())generationQueue.cancel(key);generating.clear();for(const record of pending.values())release(record);pending.clear();for(const record of visible.values()){record.resumeEligible=record.group.visible;record.group.visible=false;}return true;},resume(){if(closed||!suspended)return false;
   const restored=[];residency.forEachVisibleGround((_mesh,key)=>restored.push(key));const retained=new Set(restored);

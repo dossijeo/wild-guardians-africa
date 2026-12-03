@@ -1,10 +1,47 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import * as THREE from 'three';
 import {WebGPURenderer} from 'three/webgpu';
 import {uniform,float,shadow} from 'three/tsl';
 import {createWebGpuGrassMaterial} from '../src/rendering/webgpu-grass-material.js';
 import {packWebGpuStaticVertexLayout} from '../src/rendering/webgpu-static-vertex-layout.js';
+import {createContinuousGrass} from '../src/rendering/continuous-grass.js';
+import {approvedVisualSearch} from '../src/rendering/approved-visual-profile.js';
+import {finalDaylightEnabled} from '../src/rendering/final-daylight.js';
+
+test('ordinary Savanna and Grand River grass use their effective GLSL day and night endpoints',async t=>{
+ const modules=JSON.parse(await readFile(new URL('../public/assets/visual-lab/continuous-grass/modules.json',import.meta.url),'utf8'));
+ t.mock.method(globalThis,'fetch',async()=>({json:async()=>structuredClone(modules)}));
+ const atlas=new THREE.Texture(),normal=uniform(new THREE.Vector3(0,1,0)),night=uniform(0),nightLight=uniform(1.55);
+ const ground={uGroundDetailMap:{value:atlas},uGroundSeed:{value:new THREE.Vector2()},uGroundParams:{value:new THREE.Vector4(.1,0,0,0)}};
+ const canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}};
+ const renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;
+ try{
+  for(const [biome,river] of [['sabana',false],['gran-rio',true]]){
+   const visualSearch=approvedVisualSearch(biome),scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera();
+   const world={biomeGround:{},state:{biome,seed:712,plants:[],structures:[],events:[],sequence:0},scene,camera,visualSearch,quality:'media',
+    toon:{uniforms:{},shadowUniforms:{},finalDaylight:finalDaylightEnabled(visualSearch)},
+    terrainMeshes:[{material:{userData:{biomeGround:ground}}}],chunks:new Map(),nav:{obstacles:[]}};
+   const coverage=await createContinuousGrass(world);
+   const material=createWebGpuGrassMaterial({atlas,clock:uniform(0),seed:uniform(new THREE.Vector2()),scale:uniform(.1),spacing:uniform(1),
+    far:uniform(48),wind:uniform(8),night,nightLight,exposure:uniform(1),sunDirection:normal,river});
+   try{
+    const source=coverage.meshes[0].mesh;
+    const builder=renderer.backend.createNodeBuilder(new THREE.Mesh(source.geometry,material),renderer);
+    builder.scene=scene;builder.camera=camera;builder.build();
+    const glsl=source.material.vertexShader,wgsl=builder.vertexShader;
+    for(const pattern of [/vec3\s+dayShade=vec3\(([^)]+)\)/,/nightShade=vec3\(([^)]+)\)\*uNightLight/,
+      /sun=mix\(vec3\(([^)]+)\)/,/sun=mix\(vec3\([^)]*\),vec3\(([^)]+)\)\*uNightLight/]){
+     const tuple=glsl.match(pattern)?.[1];assert(tuple,`${biome}: missing ${pattern}`);
+     const values=tuple.split(',').map(Number);
+     const shaderTuples=Array.from(wgsl.matchAll(/vec3<f32>\(\s*([.\d]+)\s*,\s*([.\d]+)\s*,\s*([.\d]+)\s*\)/g),match=>match.slice(1).map(Number));
+     assert(shaderTuples.some(row=>row.every((value,index)=>value===values[index])),`${biome}: missing lighting endpoint ${values}`);
+    }
+   }finally{coverage.dispose();material.dispose();}
+  }
+ }finally{atlas.dispose();}
+});
 
 test('authored grass deformation builds a WebGPU shader using shared bindings',()=>{
  const atlas=new THREE.Texture(),clock=uniform(0),material=createWebGpuGrassMaterial({atlas,clock,seed:uniform(new THREE.Vector2()),scale:uniform(.1),spacing:uniform(1),far:uniform(48),wind:uniform(8),night:uniform(0),nightLight:uniform(1),exposure:uniform(1),sunDirection:uniform(new THREE.Vector3(0,1,0)),shadowVisibility:float(1)}),geometry=new THREE.InstancedBufferGeometry();
