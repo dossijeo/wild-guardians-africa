@@ -1330,6 +1330,15 @@ recorridos completan los dos impactos, la economía y el regreso a Idle con
 la Empalizada cerrada.
 [Control de los dos órdenes](../../tests/native-farm-raid-flight-savanna.test.js).
 
+En NVIDIA, Continuar retomó Farm23 a los 600,90 s con la Empalizada cerrada.
+El primer envío del sustituto a los 601,00 s conservó el cuerpo 1 y los
+0,10 s de marcha, sin relojes de motor. Home19 se adquirió a los 628,50 s
+y la propuesta de acercamiento del facóquero se preparó a los 628,60 s.
+El trabajador pasó fuera del vano cerrado en la ida, la huida y el regreso.
+La partida confirmó un golpe por cultivo, el cuadro 330 sin facóquero,
+el 432 con el trabajador ileso en Idle y el drenaje desde el menú.
+[Recibo NVIDIA](performance/native-savanna-all-gates-off-route-20261203.json).
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida
