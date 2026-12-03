@@ -1,24 +1,40 @@
 import {createWebGpuResourceRegistry} from '../src/rendering/webgpu-resource-registry.js';
-import test from 'node:test';import assert from 'node:assert/strict';import * as THREE from 'three';import {MeshStandardNodeMaterial} from 'three/webgpu';import {Scene} from 'three';import {confirmedCropSample,createWebGpuCropRoster} from '../src/rendering/webgpu-crop-roster.js';import {createWebGpuPipelineAdmission} from '../src/rendering/webgpu-pipeline-admission.js';import {cropSpec} from '../src/simulation/rules.js';
+import test from 'node:test';import assert from 'node:assert/strict';import * as THREE from 'three';import {MeshStandardNodeMaterial,WebGPURenderer} from 'three/webgpu';import {Scene} from 'three';import {confirmedCropSample,createWebGpuCropRoster} from '../src/rendering/webgpu-crop-roster.js';import {createWebGpuPipelineAdmission} from '../src/rendering/webgpu-pipeline-admission.js';import {cropSpec} from '../src/simulation/rules.js';
 import {createConfirmedPresentationClock} from '../src/rendering/confirmed-presentation-clock.js';
 import {createWebGpuBlessingVfx} from '../src/rendering/webgpu-blessing-vfx.js';
 import {authoredCropHeight} from '../src/rendering/crop-authored-height.js';
 import {createWebGpuLoadingFocus} from '../src/rendering/webgpu-loading-focus.js';
+function assertCropNormalPipeline(mesh){
+ const canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}};
+ const renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;
+ const builder=renderer.backend.createNodeBuilder(mesh,renderer);
+ builder.scene=new Scene();builder.camera=new THREE.PerspectiveCamera();builder.build();
+ const vertex=builder.vertexShader,instance=vertex.indexOf('normalLocal = ( mat3x3');
+ const source='normalLocal = normal;';
+ const start=vertex.indexOf(source);assert.ok(start>=0&&instance>start);
+ const deformation=vertex.slice(start+source.length,instance);
+ assert.equal(deformation.match(/normalLocal = /g)?.length,1,'modify the vertex normal exactly once before instancing');
+ assert.match(vertex.slice(instance),/v_normalViewGeometry =/);
+ assert.equal(mesh.material.normalNode,null,'keep the authored tangent-space normal map');
+ assert.ok(mesh.material.normalMap?.isTexture);
+ assert.deepEqual(mesh.material.normalScale.toArray(),[.48,.48]);
+ assert.match(builder.fragmentShader,/textureSample\(/);
+}
 const models=Array.from({length:40},(_,i)=>({meta:{height:1+(i%5),foliageRadius:1+(i%5)}}));
 test('unchanged publications preserve crop GPU versions while real pose and blessing changes dirty only their own attributes',async()=>{
  const previous=globalThis.fetch;globalThis.fetch=async()=>({ok:true,json:async()=>[{source:'Cultivos',url:'/crop.glb'}]});
- const model=new THREE.Group(),geometry=new THREE.BoxGeometry(),material=new THREE.MeshStandardMaterial();
+ const model=new THREE.Group(),geometry=new THREE.BoxGeometry(),material=new THREE.MeshStandardMaterial({normalMap:new THREE.Texture()});
  for(let crop=0;crop<8;crop++)for(let stage=1;stage<=5;stage++){const mesh=new THREE.Mesh(geometry,material);mesh.userData={cropIndex:crop,stage,height:stage,foliageRadius:1};model.add(mesh);}
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));floor.rotation.x=-Math.PI/2;floor.updateMatrixWorld(true);
- const plant={id:'plant-1',species:'mijo',x:1.125,z:0,rotation:.31,alive:true,growth:cropSpec('mijo').growth_seconds},state={elapsed:0,plants:[plant]},scene=new Scene(),renderer={backend:{isWebGPUBackend:true},library:{fromMaterial:source=>new MeshStandardNodeMaterial().copy(source)}},roster=createWebGpuCropRoster({scene,state,residency:{get:()=>floor},renderer,loadCropModel:async()=>({scene:model}),blessingVisibleAt:()=>7.00000001});
+ const plant={id:'plant-1',species:'mijo',x:1.125,z:0,rotation:.31,alive:true,growth:cropSpec('mijo').growth_seconds},state={elapsed:0,plants:[plant]},scene=new Scene(),renderer={backend:{isWebGPUBackend:true},library:{fromMaterial:source=>new MeshStandardNodeMaterial({normalMap:source.normalMap})}},roster=createWebGpuCropRoster({scene,state,residency:{get:()=>floor},renderer,loadCropModel:async()=>({scene:model}),blessingVisibleAt:()=>7.00000001});
  try{
-  await roster.prepare();const mesh=scene.children.find(item=>item.isInstancedMesh&&item.count===1);assert(mesh);
+  await roster.prepare();const mesh=scene.children.find(item=>item.isInstancedMesh&&item.count===1);assert(mesh);assertCropNormalPipeline(mesh);
   const attributes=[mesh.instanceMatrix,mesh.geometry.getAttribute('iGrowth'),mesh.geometry.getAttribute('iBlessing')],versions=()=>attributes.map(attribute=>attribute.version),initial=versions();
   state.elapsed=10;plant.x+=1e-9;roster.sync();roster.sync();assert.deepEqual(versions(),initial,'metadata changes below GPU precision must not discard pending uploads or dirty resident buffers');
   plant.x+=.5;roster.sync();assert.deepEqual(versions(),[initial[0]+1,initial[1],initial[2]]);const moved=versions();roster.sync();assert.deepEqual(versions(),moved);
   plant.blessing={at:7};roster.sync();assert.deepEqual(versions(),[moved[0],moved[1],moved[2]+1]);const blessed=versions();roster.sync();assert.deepEqual(versions(),blessed);assert.equal(attributes[2].getY(0),Math.fround(7.00000001));
   roster.setAwakeningSelection(true,plant.id);assert.deepEqual(versions(),blessed,'an already blessed crop is not an awakening candidate');plant.blessing=null;roster.sync();assert.deepEqual(versions(),[blessed[0],blessed[1],blessed[2]+1]);assert.equal(attributes[2].getW(0),2);assert.equal(scene.children.find(item=>item.isInstancedMesh&&item.count===1),mesh);
- }finally{roster.dispose();floor.geometry.dispose();floor.material.dispose();geometry.dispose();material.dispose();globalThis.fetch=previous;}
+ }finally{roster.dispose();floor.geometry.dispose();floor.material.dispose();geometry.dispose();material.normalMap.dispose();material.dispose();globalThis.fetch=previous;}
 });
 test('loading material decoration is installed before crop admission',async()=>{
  const previous=globalThis.fetch;globalThis.fetch=async()=>({ok:true,json:async()=>[{source:'Cultivos',url:'/crop.glb'}]});const model=new THREE.Group(),geometry=new THREE.BoxGeometry(),material=new THREE.MeshStandardMaterial();for(let crop=0;crop<8;crop++)for(let stage=1;stage<=5;stage++){const mesh=new THREE.Mesh(geometry,material);mesh.userData={cropIndex:crop,stage,height:1,foliageRadius:1};model.add(mesh);}const focus=createWebGpuLoadingFocus({camera:new THREE.PerspectiveCamera()}),requests=[],scene=new Scene(),renderer={backend:{isWebGPUBackend:true},library:{fromMaterial:source=>new MeshStandardNodeMaterial().copy(source)}},admission={prepare(mesh){requests.push(mesh.material.outputNode);return Promise.resolve();}},roster=createWebGpuCropRoster({scene,state:{plants:[]},residency:{},renderer,pipelineAdmission:admission,decorateMaterial:value=>focus.configure(value),loadCropModel:async()=>({scene:model})});
@@ -127,11 +143,11 @@ test('crop capacity grows through admission while existing previews remain visib
 });
 test('growth bridges share their graph and material while keeping endpoint dimensions per instance',async()=>{
  const previous=globalThis.fetch;globalThis.fetch=async()=>({ok:true,json:async()=>[{source:'Cultivos',url:'/crop.glb'}]});const turn=()=>new Promise(resolve=>setImmediate(resolve));
- const model=new THREE.Group(),geometry=new THREE.BoxGeometry(),material=new THREE.MeshStandardMaterial();for(let crop=0;crop<8;crop++)for(let stage=1;stage<=5;stage++){const mesh=new THREE.Mesh(geometry,material);mesh.userData={cropIndex:crop,stage,height:1+crop*.2+stage*.1,foliageRadius:.5+stage*.1};model.add(mesh);}
+ const model=new THREE.Group(),geometry=new THREE.BoxGeometry(),material=new THREE.MeshStandardMaterial({normalMap:new THREE.Texture()});for(let crop=0;crop<8;crop++)for(let stage=1;stage<=5;stage++){const mesh=new THREE.Mesh(geometry,material);mesh.userData={cropIndex:crop,stage,height:1+crop*.2+stage*.1,foliageRadius:.5+stage*.1};model.add(mesh);}
  const bridgeGeometry=new THREE.BoxGeometry(),count=bridgeGeometry.getAttribute('position').count;for(const [name,size] of [['_aroot',3],['_apeerroot',3],['_aspin',4],['_apart',4]])bridgeGeometry.setAttribute(name,new THREE.Float32BufferAttribute(new Float32Array(count*size),size));const bridgeMaterial=new THREE.MeshStandardMaterial(),bakedTemplates=new Map();for(let index=0;index<32;index++){const mesh=new THREE.Mesh(bridgeGeometry,bridgeMaterial),a=Math.floor(index/4)*5+index%4;mesh.userData={a,b:a+1};bakedTemplates.set(index,mesh);}
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));ground.rotation.x=-Math.PI/2;ground.updateMatrixWorld(true);const plant=(id,species,x)=>({id,species,x,z:0,alive:true,growth:(.065+.81*(.27-.065))*cropSpec(species).growth_seconds});
- const state={elapsed:0,plants:[plant('p1','maiz',0),plant('p2','mijo',1)]},scene=new Scene(),renderer={backend:{isWebGPUBackend:true},library:{fromMaterial:source=>new MeshStandardNodeMaterial().copy(source)}},roster=createWebGpuCropRoster({scene,state,residency:{get:()=>ground},renderer,loadCropModel:async()=>({scene:model}),loadBridgeData:async()=>({recipeVersion:4,bakedTemplates})});
- try{await roster.ready;for(let i=0;i<10&&!roster.status().bridgeReady;i++)await turn();assert.deepEqual(roster.status().activeBridges,[0,20]);const batches=scene.children.filter(mesh=>mesh.visible&&mesh.geometry.getAttribute('iShape'));assert.equal(batches.length,2);assert.equal(batches[0].material,batches[1].material);const values=batches.map(mesh=>Array.from(mesh.geometry.getAttribute('iShape').array.slice(0,4)));assert.ok(Math.abs(values[0][0]-1.1)<1e-6);assert.ok(Math.abs(values[1][0]-2.1)<1e-6);assert.ok(Math.abs(values[0][2]-1.2)<1e-6);assert.ok(Math.abs(values[1][2]-2.2)<1e-6);}finally{roster.dispose();bridgeGeometry.dispose();bridgeMaterial.dispose();ground.geometry.dispose();ground.material.dispose();globalThis.fetch=previous;}
+ const state={elapsed:0,plants:[plant('p1','maiz',0),plant('p2','mijo',1)]},scene=new Scene(),renderer={backend:{isWebGPUBackend:true},library:{fromMaterial:source=>new MeshStandardNodeMaterial({normalMap:source.normalMap})}},roster=createWebGpuCropRoster({scene,state,residency:{get:()=>ground},renderer,loadCropModel:async()=>({scene:model}),loadBridgeData:async()=>({recipeVersion:4,bakedTemplates})});
+ try{await roster.ready;for(let i=0;i<10&&!roster.status().bridgeReady;i++)await turn();assert.deepEqual(roster.status().activeBridges,[0,20]);const batches=scene.children.filter(mesh=>mesh.visible&&mesh.geometry.getAttribute('iShape'));assert.equal(batches.length,2);assertCropNormalPipeline(batches[0]);assert.equal(batches[0].material,batches[1].material);const values=batches.map(mesh=>Array.from(mesh.geometry.getAttribute('iShape').array.slice(0,4)));assert.ok(Math.abs(values[0][0]-1.1)<1e-6);assert.ok(Math.abs(values[1][0]-2.1)<1e-6);assert.ok(Math.abs(values[0][2]-1.2)<1e-6);assert.ok(Math.abs(values[1][2]-2.2)<1e-6);}finally{roster.dispose();material.normalMap.dispose();geometry.dispose();material.dispose();bridgeGeometry.dispose();bridgeMaterial.dispose();ground.geometry.dispose();ground.material.dispose();globalThis.fetch=previous;}
 });
 
 test('a failed growth bridge load retries once while immature plants still need it',async()=>{

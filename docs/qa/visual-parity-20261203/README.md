@@ -28,6 +28,20 @@ Ambas partidas se abrieron con **Continuar**. El guardado de cosecha acredita un
 
 El coste temporal de los materiales sigue sin aislar. El nuevo sombreado de cultivos y trabajadores toma dos muestras del cielo de la escena. El de la hiena ya muestreaba los dos panoramas. Los pares están a calidad media. Quedan por medir otros trabajadores y animales, las especies de cultivo en crecimiento, las transiciones, la noche civil y el movimiento con sombras. Las mediciones se pueden recalcular desde los recortes y máscaras sin navegador con `node tools/experiments/compare_visual_subjects.mjs`. [Condiciones, guardados y recibos de Draw](subjects/measurements.json)
 
+### Relieve de los cultivos durante el crecimiento
+
+El material de cultivos de WebGPU entregaba una normal local como normal final del fragmento. Así se perdían el cambio de espacio de la cámara y el detalle del atlas normal. El material ordinario ahora deforma la normal junto al vértice, como hace `crop-batch.js` en WebGL. Three aplica después la transformación de instancia y el mapa normal con escala 0,48. Se conserva el programa de crecimiento, el viento y la geometría de cada fase. En el brote de dos segundos, antes de esta corrección ya coincidían 3.227 de los 3.245 píxeles de la unión de las siluetas (99,45 %). [Siluetas y guardado del brote](subjects/crop-normals/sprout-contours.json)
+
+| Mijo de Desierto, desde Continuar | Píxeles interiores comunes | Error RGB antes → después (0–255) | Luminancia WebGL | Luminancia WebGPU antes → después |
+| --- | ---: | ---: | ---: | ---: |
+| Joven, 9,40 s | 3.636 | 8,78 → 5,39 | 0,08533 | 0,07072 → 0,07546 |
+| Cambio de modelo, 32,35 s | 3.907 | 8,71 → 5,48 | 0,08522 | 0,07391 → 0,07569 |
+| Encuadre de cosecha con mijo maduro | 4.002 | 8,93 → 6,86 | 0,07832 | 0,06826 → 0,06672 |
+
+Los trípticos muestran WebGL, WebGPU tras la primera corrección de color y WebGPU con el relieve recuperado. Se distingue mejor la tierra granulada alrededor del tallo y el dibujo de las hojas. El mijo maduro continúa algo más oscuro en promedio. En esa toma también difieren la postura del trabajador y las oclusiones. Durante la transición de 32,35 s, la referencia dibujó el material del puente con su atlas normal de 1.024 píxeles. En ambas versiones de WebGPU se exigieron dos envíos sucesivos con el mismo puente 20 activo y sin ninguna etapa estática. Se usa una máscara de material por motor en cada encuadre. Los tres pares son diurnos. [Mijo joven](subjects/crop-normals/young.webp) · [Cambio de modelo](subjects/crop-normals/bridge.webp) · [Cosecha](subjects/crop-normals/harvest.webp)
+
+El material vuelve a muestrear el mapa normal en el fragmento. Usa la textura que ya poseía cada lote y los mismos pases de color y sombra. Quedan sin medir el coste GPU aislado y el resultado nocturno. Las cifras se reproducen con `node tools/experiments/compare_visual_subjects.mjs docs/qa/visual-parity-20261203/subjects/crop-normals`. [Condiciones, guardados y envíos](subjects/crop-normals/measurements.json)
+
 ## Hito pendiente tras murallas, trabajadores, animales y cultivos
 
 | Componente | Referencia que se cotejará en partida | Comprobación pendiente |
@@ -36,7 +50,7 @@ El coste temporal de los materiales sigue sin aislar. El nuevo sombreado de cult
 | Despertares | Ritual, filamentos, raíces y revelado del objetivo | Seguir un mismo despertar desde el inicio hasta que se desvanece. Medir color y luminancia de filamentos y halo frente al fondo, además de su cobertura y oclusión. |
 | Partículas y VFX de las magias | Emisores de mano, recorrido, impacto y efecto persistente de cada magia disponible | Alinear el evento y su edad en los dos motores. Comparar color, brillo, tamaño, densidad y fundido de las partículas en secuencia, con fondos claros y oscuros. Registrar las fases que todavía carezcan de un equivalente ordinario. |
 
-El cierre requiere capturas WebGL y WebGPU del recorrido ordinario y recortes por efecto, con una secuencia en movimiento para evaluar el ritmo. [Invocación](../../../src/rendering/guardian-summons.js) · [Ritual](../../../src/rendering/guardian-ritual.js) · [Material del guardián en WebGPU](../../../src/rendering/webgpu-guardian-material.js) · [Efectos de despertar en WebGPU](../../../src/rendering/webgpu-blessing-vfx.js)
+En el modelo invocado, `guardianMaterial` convierte a sRGB después de componer la luz y la emisión, usa la dirección solar del mundo y admite oclusión ambiental del modelo cuando la fuente la declara. `createWebGpuGuardianStyle` entrega el RGB compuesto directamente y crea una dirección solar propia. La comparación pendiente distinguirá la luz del cuerpo, el borde de revelado y el brillo que se añade al fondo. Los filamentos y las partículas tienen materiales y mezclas independientes. El cierre requiere capturas WebGL y WebGPU del recorrido ordinario y recortes por efecto, con una secuencia en movimiento para evaluar el ritmo. [Invocación](../../../src/rendering/guardian-summons.js) · [Ritual](../../../src/rendering/guardian-ritual.js) · [Material del guardián en WebGPU](../../../src/rendering/webgpu-guardian-material.js) · [Efectos de despertar en WebGPU](../../../src/rendering/webgpu-blessing-vfx.js)
 
 ## Capturas de partida
 
