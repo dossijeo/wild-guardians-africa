@@ -333,9 +333,21 @@ o ligado a un ticket anterior y vuelven a preparar Stop24 sobre el rig
 original. Desde Continuar, NVIDIA presentó el cuerpo 1 y el motor al
 38,25 % de apertura a los 10,85 s. El sustituto presentó Stop24 y Home19,
 completó un único RaidEnded y drenó al salir desde Idle con guardado
-disponible. Sigue abierto el corte que pierde Draw después de Stop24
-con Home18 pendiente y la hoja parcialmente abierta.
+disponible.
 [Recibos del portón en apertura](performance/native-desert-ordinary-encounter-20261203.json).
+
+Después de Stop24, la petición Home18 pendiente conserva su hora de
+origen aunque el reloj confirmado ya esté más adelante. El sustituto
+debe presentar el valor detenido de cada hoja del corredor y acreditar
+esa imagen antes de que la autoridad reintente Home18 con el mismo
+cuerpo. Los controles deterministas cubren la apertura parcial y la
+apertura completa, los dos órdenes de retirada y el rechazo de un
+envío sin el uniforme de apertura exacto. Desde Continuar, NVIDIA
+acreditó el portón totalmente abierto en el primer dibujo de reemplazo,
+la nueva adquisición de Home18, Home19 y un único RaidEnded. El menú
+guardó tras el regreso a Idle y el sustituto confirmó el drenaje. Queda
+la comprobación física con apertura parcial.
+[Controles de Home18 pendiente](performance/native-desert-ordinary-encounter-20261203.json).
 
 La admisión del nacimiento de Desierto comprueba el itinerario Farm restante si la caja de su ruta contiene un posible encuentro. Así admite al animal estacionario en el encuadre cercano cuando la ruta real deja más de 2,2 m y sigue rechazando el nacimiento solapado. El contacto durante la marcha todavía requiere su relevo nativo. [Contrastes del nacimiento](native-desert-mixed-flight-center-20261125.md#nacimiento-cerca-de-farm).
 

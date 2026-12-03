@@ -563,7 +563,43 @@
           "workerAdmission": "pending-farm-arrival-resources",
           "scope": "The ordinary save guard refused the menu exit during the pending civil Farm admission."
         },
-        "remainingLossBeforeHome": {
+        "recoveryAfterStop24": {
+          "deterministic": {
+            "test": "tests/native-terminal-farm-gate-recovery.test.js",
+            "preimage": "d4667dc83",
+            "preimageRejectedPreparerClosure": 2,
+            "passed": 3,
+            "relatedTestsPassed": 108,
+            "cuts": ["partial opening with Draw first", "partial opening with preparer first", "fully open after delayed Stop24"],
+            "negativeSubmissions": ["missing gate uniform witness", "bound uniform contains another opening"],
+            "preserved": ["Home request and body", "original RaidSpawned", "acquired Stop world", "new Home ticket"]
+          },
+          "fullyOpen": {
+            "receipt": ".cache/regional-gate-support/desert-gated-post-stop-recovery-nvidia.json",
+            "sha256": "1bdfda742710cc2b0d457241c87e6e2fcb76f7d67285b916107ea6d8c5fcce91",
+            "spawn": 10.799999999999983,
+            "acquiredStopTicket": 5,
+            "stopFrame": 47,
+            "homeRequestedAt": 16.849999999999884,
+            "pendingHomeTicket": 6,
+            "lossHold": 65,
+            "replayedThrough": 259,
+            "replacementFrame": 1,
+            "replacementTime": 16.849999999999884,
+            "bodyId": 1,
+            "gateId": 1000000,
+            "openingInAuthority": 1,
+            "openingInDraw": 1,
+            "reacquiredHomeTicket": 7,
+            "home18Frame": 3,
+            "home19ObservedAt": 23.299999999999976,
+            "raidEndedAt": 83.04000000000174,
+            "saveableIdleObservedAt": 94.90000000000107,
+            "canvasPublished": true,
+            "replacementDrained": true
+          }
+        },
+        "beforeRecoveryAfterStop24": {
           "receipt": ".cache/regional-gate-support/desert-ordinary-gated-cut-0.65--14-15-home-route-loss-details.json",
           "sha256": "e1db84ec3daf9bf49b3880d2ae04de42be27dad525e275a68b1964a6fe8cf173",
           "clock": 11.035999999999973,

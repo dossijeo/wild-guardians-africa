@@ -15,6 +15,7 @@ import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference,samePendingAnimalCrop} from '../world/native-animal-crop-resource.js';
 import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {copyPendingGateMotion,matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
 import {sameNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
@@ -401,6 +402,19 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     workerActor:source.farm.actorId,farm:source.farm.binding.reference,requestSequence:source.pending.requestSequence,
     motors:JSON.stringify(owner.farmStop.motors)};
   }
+  function gatedEncounterPendingHome(){
+   if(!nativeEncounter||!nativeWorkerLifecycle||!nativeGateOwners.length||game.biome!=='desierto'||
+      game.workers[0]?.nativeRouteAdmission!=='pending-raid-flight-resources')return null;
+   const owner=liveRaidFlightCheckpointOwners();
+   if(!owner?.pending||owner.farmStop||owner.homeOpening)return null;
+   const source=planner.nativeRestoredPendingFlight({liveBirth:true});
+   if(source?.version!==3||!sameNativeHomeRequestReference(owner.pending,source.home))return null;
+   const raid=game.raid,worker=game.workers[0],animal=raid.animals[0],spawn=source.home.raidSpawnSequence;
+   if(!game.events.some(e=>e.type==='RaidSpawned'&&e.id==='event-'+spawn&&e.raidFacts?.id===raid.id&&
+      e.raidFacts.actors.length===1&&e.raidFacts.actors[0].id===animal.id&&e.simulationTime<=source.home.requestedAt))return null;
+   return {gated:true,phase:'home',raid,worker,animal,spawn,at:source.at,workerActor:source.home.actorId,
+    requestSequence:source.animal.requestSequence,pendingHome:source};
+  }
   function encounterFarmMotorsCurrent(cut){
    if(!cut.gated)return true;
    const live=gatedEncounterFarm();
@@ -422,6 +436,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(cut?.phase!=='home'||!cut.loss||!currentEncounterFlight(cut)||
       !sameNativeWorldBoundary(cut.loss.world,planner.nativeWorldResourceBoundary()))return null;
    const source=planner.nativeRestoredPendingFlight({liveBirth:true});
+   if(cut.gated)return samePendingFlightRecovery(cut.pendingHome,source)?source:null;
    return source?.version===2&&source.home.actorId===cut.workerActor&&
     source.home.raidSpawnSequence===cut.spawn&&source.animal.requestSequence===cut.requestSequence?source:null;
   }
@@ -434,7 +449,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     source.pending.requestSequence===cut.requestSequence?source:null;
   }
   function recoverableEncounterFlightSource(kind,actorId){
-   const cut=encounterFlightCut??(kind==='farm-arrival-stop'?gatedEncounterFarm():null);
+   const cut=encounterFlightCut??(kind==='farm-arrival-stop'?gatedEncounterFarm():kind==='home-route'?gatedEncounterPendingHome():null);
    if(!cut||!currentEncounterFlight(cut)||!sameNativeWorldBoundary(cut.loss?.world??planner.nativeWorldResourceBoundary(),planner.nativeWorldResourceBoundary()))return null;
    const {worker,animal,farm,spawn}=cut;
    if(cut.phase==='stop'&&kind==='farm-arrival-stop'&&actorId===worker.id&&worker.nativeRouteAdmission==='pending-farm-flight-stop'){
@@ -443,6 +458,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        sameNativeWorldBoundary(stop.binding.reference.worldBoundary,farm.worldBoundary))return JSON.stringify(stop);
    }
    if(cut.phase==='home'&&kind==='home-route'&&actorId===worker.id&&worker.nativeRouteAdmission==='pending-raid-flight-resources'){
+    if(cut.gated){
+     const current=planner.nativeRestoredPendingFlight({liveBirth:true});
+     return samePendingFlightRecovery(cut.pendingHome,current)?JSON.stringify(current.home):null;
+    }
     const home=planner.nativeRaidFlightPendingCheckpoint();
     if(home?.raidSpawnSequence===spawn&&home.requestedAt===cut.at&&home.bodyId===farm.bodyId)return JSON.stringify(home);
    }
@@ -3427,7 +3446,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     },
     nativeIntentProductionStatus:()=>nativeProduction?{...nativeProduction.status(),publicationSequence:sequence}:{phase:nativeRestoration?'unsupported-cohort':'inactive',fault:null,active:null,last:null},
     quiesceNativeIntentProduction({forLostDraw=false,lossHoldId=null}={}){
-      const flight=forLostDraw&&(encounterFlightCut??gatedEncounterFarm());
+      const flight=forLostDraw&&(encounterFlightCut??gatedEncounterFarm()??gatedEncounterPendingHome());
       if(flight){
         const hold=quiesceEncounterFlight(flight,lossHoldId);
         if(hold)return hold;
@@ -3842,7 +3861,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         throw Error('Invalid replacement proof for the held encounter flight');
        cut.loss.replacementProved=true;
       }
-      if(live.pendingFlight?.openingGates)restoredHomesAtSavedCut.set(game.workers[0],'fleeing');
+      if(live.pendingFlight?.version===1&&live.pendingFlight.openingGates)restoredHomesAtSavedCut.set(game.workers[0],'fleeing');
       return draw;
       function sameHeld(profile,after,row,elapsed){
         const phase=profile.kind===21?route.idleCyclePhases?.find(phase=>nativeIdleCycleRecoveryPhaseMatches(phase,after.binding)):null;

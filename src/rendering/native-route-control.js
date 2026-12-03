@@ -158,10 +158,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const coldRetreat=q.purpose==='retreat'&&!home?.homeFlightSourceSequence&&!q.restore;
 
     const liveHome=flightRef&&!flightHome.gateIds.length&&flightRef.worldBoundary.effectiveTime===initialTime;
-    const pendingHome=recoveredPendingFlight?.version===2&&recoveredPendingFlight.at===initialTime&&
-      sameNativeHomeRequestReference(home,recoveredPendingFlight.home)&&samePendingAnimalCrop(q,recoveredPendingFlight.animal);
+    const pendingHome=[2,3].includes(recoveredPendingFlight?.version)&&recoveredPendingFlight.at===initialTime&&
+      sameNativeHomeRequestReference(home,recoveredPendingFlight.home)&&samePendingAnimalCrop(q,recoveredPendingFlight.animal)&&
+      (recoveredPendingFlight.version===3?recoveredPendingFlight.worldBoundary?.effectiveTime===home.requestedAt:
+        home.requestedAt===initialTime);
     const birth=restoredFlight?.version===2&&(liveHome||pendingHome)&&q.purpose==='center'&&!q.restore&&
-     home?.requestedAt===initialTime&&
+     (pendingHome||home?.requestedAt===initialTime)&&
      Object.keys(restoredFlight).length===4&&q.requestSequence<home.requestSequence;
 
     const farm=flightFarm?.reference,flightFarmBirth=restoredFlight?.version===3;

@@ -960,7 +960,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
            owningState.elapsed!==guardianFall.at||nativeCausalClock()?.intentSequence!==(pending?.requestSequence??guardianFall.revocation))
           throw Error('Held Guardian interruption changed before bootstrap');
       }else if(pendingFlight){
-        if(count||strolls.length||farmCount||homes.length||!samePendingFlightRecovery(pendingFlight,nativeRestoredPendingFlight({liveBirth:pendingFlight.version===2})))
+        if(count||strolls.length||farmCount||homes.length||!samePendingFlightRecovery(pendingFlight,nativeRestoredPendingFlight({liveBirth:pendingFlight.version!==1})))
           throw Error('Held flight requests changed before bootstrap');
       }else if(pendingWorkers){
         const member=members[0],routes=member?.kind===16?nativeConsequences:nativeStartedRoutes;
@@ -1156,7 +1156,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const recoveredFlightHome=recoveryKind===18&&recoveredWorkerRoute.proof.reference.sourceRequest?.raidSpawnSequence;
 
     const liveHomeBirth=recoveredFlightHome&&nativeRestoredFlightMotion({liveBirth:true})?.liveBirth||
-      recoveredWorkerRoute?.pendingFlight?.version===2;
+      [2,3].includes(recoveredWorkerRoute?.pendingFlight?.version);
 
     const recoveredFlightFarm=recoveryKind===23&&nativeRestoredFarmFlight();
     const restoredFlight=(raidFlight?.cold||recoveredFlightFarm||recoveredFlightHome||recoveredWorkerRoute?.pendingFlight?.worldBoundary)&&
@@ -2341,14 +2341,19 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const f=raidFlight;
     if(liveBirth&&nativeWorkerLifecycle&&qualifyRaidEncounter&&f?.centerAttack&&f.raid.daytime&&owningState.biome==='desierto'&&
        f.animal.species==='warthog'&&f.animal.hitsRemaining===2&&!f.worker.hits&&f.birth.farmTicket&&
-       f.farmSequence===f.birth.sourceSequence&&!owningState.structures.some(isActiveGateMechanism)){
+       f.farmSequence===f.birth.sourceSequence){
       const worldBoundary=nativeWorldBoundary(),at=owningState.elapsed,home=nativeRaidFlightPendingCheckpoint(),
        animal=home&&readPendingAnimalCrop(),held=home&&nativeFarmArrivalHeldExecution(f.worker.id);
-      if(worldBoundary?.effectiveTime===at&&held?.executedThrough===at&&held.assignmentSequence===f.farmSequence&&
-         held.suspendedAt===at&&worldBoundary.ticket>held.sourceReference.worldBoundary.ticket&&
-         home.requestedAt===at&&home.raidSpawnSequence===f.event&&nativeHomeRequestContinuesHeldFarmArrival(home,held)&&
-         animal?.purpose==='center'&&animal.requestSequence===f.requestSequence&&animal.requestSequence<home.requestSequence)
-        return copyPendingFlightRecovery({version:2,at,home,animal,worldBoundary});
+      if(worldBoundary&&held?.executedThrough===at&&held.assignmentSequence===f.farmSequence&&
+         held.suspendedAt===worldBoundary.effectiveTime&&worldBoundary.ticket>held.sourceReference.worldBoundary.ticket&&
+         home.requestedAt===held.suspendedAt&&home.raidSpawnSequence===f.event&&nativeHomeRequestContinuesHeldFarmArrival(home,held)&&
+         animal?.purpose==='center'&&animal.requestSequence===f.requestSequence&&animal.requestSequence<home.requestSequence){
+        if(!owningState.structures.some(isActiveGateMechanism)&&home.requestedAt===at)
+          return copyPendingFlightRecovery({version:2,at,home,animal,worldBoundary});
+        const openingGates=stoppedEncounterGateOpenings(held,worldBoundary,at);
+        if(openingGates&&restoredFlightAnimalPending())
+          return copyPendingFlightRecovery({version:3,at,home,animal,worldBoundary,openingGates});
+      }
     }
     if(!f?.centerAttack&&!f?.movingHomeWorld&&!(f?.cold&&nativeMovingHomeCropRaid(owningState,f.animal,f.worker)))return null;
     const world=nativeWorldBoundary();
@@ -3826,6 +3831,29 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       }
     }
     return settledGates;
+  }
+  function stoppedEncounterGateOpenings(held,world,at){
+    const stop=committedWorkerFarmStops.get(held.actorId),clock=nativeCausalClock();
+    // Both stopped projections and unchanged plateaus keep their original
+    // gate mechanism and authored geometry.
+    if(!stop||stop.farm.assignmentSequence!==held.assignmentSequence||
+       !sameNativeWorldBoundary(world,stop.proof.reference.worldBoundary)||clock?.committedThrough!==at||
+       stop.revokedSequence>clock.intentSequence||!stoppedRouteGateSources(stop.proof,stop.farm,stop.farmTemplate))return null;
+    const openings=[];
+    for(const wall of owningState.structures.filter(isActiveGateMechanism)){
+      const pose=nativeGateMechanismPose(wall.id);
+      if(!pose||wall.status!=='intact'||wall.hp!==wall.maxHp||wall.wallPresentation||pose.sampledAt!==at||
+         pose.opening!==wall.gateOpen||wasm.nav_gate_state(pose.gateId)!==1)return null;
+      const motor=new Float64Array(wasm.memory.buffer,wasm.nav_gate_result_ptr(),14);
+      if(motor[2]!==pose.opening||motor[4]>at)return null;
+      const {gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees}=pose;
+      if(!stop.farm.gateIds.includes(gateId)){
+        if(opening>0&&opening<1)return null;
+        continue;
+      }
+      openings.push({gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees});
+    }
+    return openings.length?openings:null;
   }
   const stoppedFarmTaskRecovery=actor=>stoppedTaskRecovery(committedWorkerFarmStops.get(typeof actor==='number'?actor:numericId(actor)),actor);
   const stoppedFarmArrivalRecovery=actorId=>{

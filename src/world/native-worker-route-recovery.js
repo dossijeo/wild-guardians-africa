@@ -609,9 +609,12 @@ export function copyPendingFlightRecovery(value){
  const home=copyNativeHomeRequestReference(value?.home),animal=copyPendingAnimalCrop(value?.animal);
 
  const at=value.at,world=value.worldBoundary===undefined?null:copyNativeWorldBoundary(value.worldBoundary);
- const live=value.version===2;
- if(live&&(!world||at!==world.effectiveTime||at!==home.requestedAt||home.homeFlightSourceSequence||
-     animal.purpose!=='center'||animal.restore||value.openingGates!==undefined))
+ // The stopped gate is sampled at the loss clock. Its world still belongs to
+ // Stop24, when the unchanged Home request was issued.
+ const stopped=value.version===3,live=value.version===2||stopped;
+ if(live&&(!world||home.requestedAt!==world.effectiveTime||home.homeFlightSourceSequence||
+     animal.purpose!=='center'||animal.restore||(stopped?value.openingGates===undefined:
+       value.openingGates!==undefined||at!==home.requestedAt)))
    throw Error('Invalid live pending encounter flight');
  const coldRetreat=animal.purpose==='retreat'&&value.worldBoundary===undefined&&!home.homeFlightSourceSequence&&!animal.restore;
  const gates=value.openingGates;
@@ -628,7 +631,8 @@ export function copyPendingFlightRecovery(value){
    throw Error('Invalid pending flight recovery');
  const openingGates=gates?.map(gate=>{
   const {gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees}=gate??{};
-  if(![gateId,mechanism].every(id=>Number.isSafeInteger(id)&&id>0)||![1,2,3].includes(modelId)||!(opening>0&&opening<1)||
+  if(![gateId,mechanism].every(id=>Number.isSafeInteger(id)&&id>0)||![1,2,3].includes(modelId)||
+     !(stopped?opening>=0&&opening<=1:opening>0&&opening<1)||!Number.isFinite(opening)||
      !Array.isArray(rootMatrix)||rootMatrix.length!==16||!rootMatrix.every(Number.isFinite)||
      openingDirection!==undefined&&openingDirection!==-1||
      openingDegrees!==undefined&&(!Number.isInteger(openingDegrees)||openingDegrees<1||openingDegrees>=90))

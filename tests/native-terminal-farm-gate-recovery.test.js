@@ -23,6 +23,7 @@ import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-ch
 import {copyStop24Resources,recoveredStoppedGateSamplesMatch,stop24ProjectionMatches,stopFields} from '../src/world/native-stop24-task-recovery.js';
 import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {createWebGpuAdmittedWall} from '../src/rendering/webgpu-wall-admission.js';
+import {copyPendingFlightRecovery} from '../src/world/native-worker-route-recovery.js';
 
 async function settleAdvance(world,pending){
  let done=false;Promise.resolve(pending).finally(()=>{done=true;}).catch(()=>{});
@@ -31,6 +32,109 @@ async function settleAdvance(world,pending){
 }
 
 const advanceCommand=(seconds,steps=2)=>({kind:'advance',seconds,steps,nightFastForward:false});
+
+for(const [scenario,{preparerFirst=false,settled=false}] of Object.entries({
+ 'Draw retires first':{},'preparer retires first':{preparerFirst:true},'fully open at Stop24':{settled:true},
+}))test(`Desert Home18 recovers the frozen Stop24 gate (${scenario})`,{timeout:30000},async()=>{
+ let ready,replacement,releaseStop,attached=false;
+ const holdId=30,ports=new MessageChannel();
+ const f=await gateRouteAuthority(false,{nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true,
+  chunkKeys:Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(',')),
+  navigationView:{bounds:[-48,-48,48,48],eye:{x:-14,z:15},target:{x:-10,z:0}},
+  configure(state){state.rng=3;state.dayPlan={done:false,at:state.time+.65,group:['warthog']};},
+  onReady(record,{signal}){
+   if(settled&&record.kind==='farm-arrival-stop'&&!releaseStop)return new Promise(resolve=>{releaseStop=resolve;});
+   if(record.kind!=='home-route'||ready)return;
+   ready=record;
+   return new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new DOMException('Draw retired','AbortError')),{once:true}));
+  },
+ });
+ try{
+  await untilProduction(f,()=>f.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  let state;
+  for(let turn=0;turn<20;turn++){
+   const step=await f.command(advanceCommand(.037,4));
+   state=JSON.parse(step.snapshot);
+   await f.present();
+   if(releaseStop&&state.structures.some(wall=>wall.gate&&wall.gateOpen===1))releaseStop();
+   if(state.workers[0].nativeRouteAdmission==='pending-raid-flight-resources')break;
+  }
+  const worker=state.workers[0],opening=state.structures.find(wall=>wall.gate).gateOpen,at=state.elapsed;
+  const stop=f.records.find(row=>row.kind==='farm-arrival-stop'&&row.committed);
+  assert(stop&&(settled?opening===1:opening>0&&opening<1));
+  await untilProduction(f,()=>ready?.packet,{publish:false});
+  const request=ready.resources.sourceRequest;
+  assert(request.requestedAt<at);
+  assert.equal(ready.committed,false);
+  const holdOptions={forLostDraw:true,lossHoldId:holdId};
+  if(preparerFirst){
+   f.retireResourceEndpoint();
+   await untilProduction(f,()=>f.authority.nativeIntentProductionStatus().last?.status==='cancelled',{publish:false});
+  }
+  const holding=f.authority.quiesceNativeIntentProduction(holdOptions);
+  holding.catch(()=>{});
+  f.gpu.device.destroy();
+  if(!preparerFirst)f.retireResourceEndpoint();
+  const receipt=await holding;
+  assert.throws(()=>f.authority.execute({...advanceCommand(.037),sequence:f.authority.nativeIntentProductionStatus().publicationSequence+1}),
+   /Encounter flight awaits Draw recovery/);
+  await assert.rejects(ready.packet.presented);
+  const route=await f.authority.terminalWorkerRoute({lossHoldId:holdId});
+  assert.deepEqual(route,{version:2,pendingFlight:true,members:[]});
+  replacement=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeAnimalCropVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId}});
+  const {recoveredWorkerRoute:{pendingFlight:source}}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,receipt,route);
+  assert.equal(source.version,3);
+  assert.equal(source.at,at);
+  assert.deepEqual(source.home,request);
+  assert.equal(source.worldBoundary.effectiveTime,request.requestedAt);
+  assert(source.worldBoundary.ticket<ready.resources.worldBoundary.ticket);
+  assert.equal(source.animal.actorId,Number(state.raid.animals[0].id.slice(7)));
+  const [gate]=source.openingGates;
+  assert.equal(gate.gateId,1000000);
+  assert.equal(gate.opening,opening);
+  assert.throws(()=>copyPendingFlightRecovery({...source,openingGates:undefined}),/Invalid live pending/);
+  assert.throws(()=>copyPendingFlightRecovery({...source,version:2}),/Invalid live pending/);
+  const publishedClock={...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]};
+  const metadata={clock:publishedClock,nativeWorldBoundary:source.worldBoundary,recoveredPendingFlight:source};
+  const witness=[{gateId:gate.gateId,id:replacement.buffer.__remoteGpuId,offset:0}];
+  const submit=async(value,extra)=>{
+   const packet=replacement.frame(value,{...metadata,...extra});
+   await flush();await replacement.host.idle();replacement.host.present();await packet;
+  };
+  const check=()=>f.authority.checkHeldDraw(holdId,receipt,route);
+  if(!preparerFirst){
+   await submit(opening);
+   await assert.rejects(check(),/Missing submitted worker route/);
+   await submit(0,{recoveredFlightGateWitness:witness});
+   await assert.rejects(check(),/Missing submitted worker route/);
+   assert.throws(()=>f.authority.resumeNativeIntentProduction(receipt),/Replacement has not submitted/);
+  }
+  await submit(opening,{recoveredFlightGateWitness:witness});
+  const proof=await check();
+  assert.deepEqual(proof.flightGateOpenings,[{gateId:gate.gateId,opening:Math.fround(opening)}]);
+  assert.equal(proof.elapsed,at);
+  await f.attachRecoveredResources(replacement);attached=true;
+  assert(f.authority.resumeNativeIntentProduction(receipt));
+  const acquiredHome=()=>f.records.find(row=>row.kind==='home-route'&&row.committed);
+  await untilProduction(f,acquiredHome,{publish:false});
+  const home=acquiredHome();
+  assert.deepEqual(home.resources.sourceRequest,request);
+  assert(home.resources.worldBoundary.ticket>ready.resources.worldBoundary.ticket);
+  assert.equal(home.resources.sourceRequest.bodyId,1);
+  assert.equal(ready.committed,false);
+  const next=JSON.parse((await f.command(advanceCommand(.02,1))).snapshot);
+  assert(next.elapsed>at);
+  assert.equal(next.workers[0].id,worker.id);
+  assert.equal(next.workers[0].hits,0);
+  assert.deepEqual([...f.errors,...f.faults,...replacement.errors],[]);
+ }finally{
+  releaseStop?.();
+  await f.close();
+  if(!attached){replacement?.client.dispose();await replacement?.host.dispose();}
+  ports.port1.close();ports.port2.close();
+ }
+});
 
 async function gateRouteAuthority(home,{configure=()=>{},...options}={}){
   const origin=nativeFarmArrivalRouteFixture({peer:false}),state=structuredClone(origin.state);origin.close();
