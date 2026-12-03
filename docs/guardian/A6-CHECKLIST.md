@@ -1014,9 +1014,22 @@ rechaza al retirar Draw. En NVIDIA se destruyó el dispositivo en el GO de
 la compra en piedra y de la retirada en adobe, antes de enviar el paquete a
 la GPU y con el fin del comando todavía retenido en Hosted. Ambos relevos
 acreditaron las dos asignaciones y el motor, continuaron hasta Home y
-recibieron el acuse de cierre del sustituto. La medición de cadencia y la
-pérdida durante la preparación de la compra siguen abiertas.
+recibieron el acuse de cierre del sustituto. La medición de cadencia sigue
+abierta.
 [Recibo de pérdida entre GO y el primer dibujo](performance/native-fixed-gate-committed-loss-20261203.json).
+
+Si una compra de vano fijo con rutas conservadas pierde Draw antes de GO,
+la autoridad cancela su propuesta y mantiene la suspensión hasta el relevo.
+Los tres controles con WASM conservan el saldo, los IDs y la geometría.
+Cuando el comando ya tiene secuencia, su rechazo se publica en ella. En
+NVIDIA se verificaron los cortes antes de READY, tras READY y con el fence
+del comando pendiente. En el último, el cierre del canal hizo fallar el
+comando antes de que el relevo reclamara la cola. Los tres sustitutos
+presentaron las dos rutas y el motor en el mundo anterior, reintentaron la
+misma compra una vez, continuaron hasta Home y confirmaron el cierre. El
+control antes de READY también entregó la respuesta tardía al receptor
+retirado y comprobó que la compra seguía pendiente de un nuevo ticket.
+[Recibo de pérdida durante la preparación](performance/native-fixed-gate-prepare-loss-20261203.json).
 
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,

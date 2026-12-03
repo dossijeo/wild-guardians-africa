@@ -27,7 +27,7 @@ const inputRouter=createPresentationInputRouter({isAllowed:command=>qaPresentati
 function recordTerrainJournal(sequence,chunks,terrainManifest){if(!recoveryJournal)throw Error('Terrain journal before recovery initialization');recoveryJournal.appendTerrain(sequence,chunks,terrainManifest);recoveryReplay?.wake();}
 let journalClockSuspended=false,dispatchFence=null,settledRunningCut=null;
 let drainingAuthorityFailure=null;
-let nativeResourceAttached=false,nativeRecoveryHold=null,nativeStructureRelease=null,nativeStructureBlocksChunks=false,nativeRemovalCommand=null;
+let nativeResourceAttached=false,nativeRecoveryHold=null,nativeStructureRelease=null,nativeStructureBlocksChunks=false,nativeStructureCommand=null;
 function publishHostFailure(error,failedSession=session,authorityCut=null){
  visualStream?.fail(error);
  postMessage({kind:'failure',session:failedSession,message:String(error?.stack??error),...(authorityCut?{authorityCut}:{})});
@@ -96,9 +96,10 @@ function prepareNativeRecoveryCheckpoint(data){
  const record={id:data.id,resumeId:data.nativeResumeId,holdId:null,floor:null,forLostDraw,awaitingTerminal:forLostDraw,preparing:true,cancel:new AbortController(),waiting:null,promise:null};nativeRecoveryHold=record;
  record.promise=(async()=>{try{
   const holding=authorityClient.quiesceNativeIntentProduction(data.id,{withPublicationFloor:true,...(forLostDraw?{forLostDraw:true}:{})});
-  if(forLostDraw&&nativeRemovalCommand){
-   nativeRemovalCommand.interrupted=true;
-   runtime.cancelQueuedNativeStructureCommand(nativeRemovalCommand.command,Error('Native gate removal interrupted by recovery'));
+  if(forLostDraw&&nativeStructureCommand){
+   nativeStructureCommand.interrupted=true;
+   if(nativeStructureCommand.recoverable)
+    runtime.cancelQueuedNativeStructureCommand(nativeStructureCommand.command,Error('Native gate mutation interrupted by recovery'));
   }
   const receipt=await holding;
   if(nativeRecoveryHold!==record||!runtime)throw Error('Native recovery preparation disposed');
@@ -299,12 +300,13 @@ self.onmessage=async({data})=>{
       if(nativeStructureBlocksChunks||nativeRecoveryHold||recoveryFrozen||recoveryFault)
        throw Error('Native structure preparation unavailable');
       nativeStructureBlocksChunks=holdsChunks=true;
-      if(kind==='removeWall')nativeRemovalCommand={command:data.command,interrupted:false};
+      const preparation={command:data.command,recoverable:kind==='removeWall',interrupted:false};nativeStructureCommand=preparation;
       const preparing=authorityClient.prepareNativeStructureCommand(data.command);
       runtime.resumeDispatch();
-      await preparing;structurePrepared=true;
+      const ready=await preparing;structurePrepared=true;
+      if(ready.recoverableGatePreparation)preparation.recoverable=true;
      }
-     if(recoveryFault||structurePrepared&&(recoveryFrozen||nativeRemovalCommand?.command===data.command&&nativeRemovalCommand.interrupted))
+     if(recoveryFault||structurePrepared&&(recoveryFrozen||nativeStructureCommand?.command===data.command&&nativeStructureCommand.recoverable&&nativeStructureCommand.interrupted))
        throw Error(recoveryFault||'Native structure preparation interrupted by recovery');
       result=await runtime.submit(data.command,{nativeTerrainOwner:structurePrepared,...(structurePrepared?{}:{hostCommandId:data.id})});
     const receipt=foldedViews.get(result.sequence);if(receipt)foldedViews.delete(result.sequence);
@@ -316,7 +318,7 @@ self.onmessage=async({data})=>{
      receiptSent=true;
     }finally{
      try{if(structurePrepared){const releasing=authorityClient.finishNativeStructureCommand(data.command);nativeStructureRelease=releasing;try{await releasing;}finally{if(nativeStructureRelease===releasing)nativeStructureRelease=null;}}}
-     finally{if(holdsChunks){if(nativeRemovalCommand?.command===data.command)nativeRemovalCommand=null;nativeStructureBlocksChunks=false;runtime.resumeDispatch();}}
+     finally{if(holdsChunks){if(nativeStructureCommand?.command===data.command)nativeStructureCommand=null;nativeStructureBlocksChunks=false;runtime.resumeDispatch();}}
     }
    }
    catch(error){if(hostFailed)return;if(receiptSent)throw error;const message={kind:'commandFailure',id:data.id,message:String(error?.message??error)};if(outbox)outbox.message(message);else postMessage({...message,session});}return;

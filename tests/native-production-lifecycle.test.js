@@ -416,6 +416,26 @@ test('Build stop RPC rejects closure and an invalid result instead of retaining 
  const command={kind:'placeStructure',id:'build',structure:{kind:'wall',x:0,z:0}};
  for(const malformed of [false,true]){const f=clientFixture();try{const pending=f.client.prepareNativeStructureCommand(command),rejected=assert.rejects(pending,/disposed|response/);if(malformed)f.receive({kind:'nativeStructurePrepared',id:f.sent.at(-1).id,version:2});else f.dispose();await rejected;}finally{f.dispose();}}
 });
+test('Structure RPC admits the fixed gate recovery marker only on a construction preparation',async()=>{
+ const command={kind:'placeStructure',id:'fixed-gate',structure:{kind:'wall',gate:true,material:'adobe',x:0,z:0}};
+ const f=clientFixture();
+ try{
+  const ready=f.client.prepareNativeStructureCommand(command),request=f.sent.at(-1);
+  f.receive({kind:'nativeStructurePrepared',id:request.id,version:1,recoverableGatePreparation:true});
+  assert.deepEqual(await ready,{version:1,recoverableGatePreparation:true});
+  const finish=f.client.finishNativeStructureCommand(command),release=f.sent.at(-1);
+  const badFinish=assert.rejects(finish,/Invalid native structure response/);
+  f.receive({kind:'nativeStructureFinished',id:release.id,version:1,recoverableGatePreparation:true});
+  await badFinish;
+ }finally{f.dispose();}
+ const other=clientFixture();
+ try{
+  const ready=other.client.prepareNativeStructureCommand({kind:'bless',id:'bless',targetId:'worker-1'}),request=other.sent.at(-1);
+  const wrongOwner=assert.rejects(ready,/Invalid native structure response/);
+  other.receive({kind:'nativeStructurePrepared',id:request.id,version:1,recoverableGatePreparation:true});
+  await wrongOwner;
+ }finally{other.dispose();}
+});
 test('ordinary hosted Build waits for its stopped Farm packet while Game ticks, then purchases once and resumes',async()=>{
  const origin=buildFarmFixture({peer:false}),state=structuredClone(origin.state),a=origin.point(0,-3),b=origin.point(0,3);state.ledger.balance=buildRational(100000);
  let release;const gate=new Promise(resolve=>{release=resolve;});let f;

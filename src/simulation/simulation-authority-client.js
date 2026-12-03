@@ -49,8 +49,11 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
     if(!Number.isSafeInteger(data.id)||data.id<1||data.id>nativeStructureSerial){fail(Error('Invalid native structure response identity'));return true;}
     const item=nativeStructureControl;if(!item||item.id!==data.id)return true;nativeStructureControl=null;
     if(data.kind==='nativeStructureError'){if(item.action==='prepare')nativeStructureHold=null;item.reject(Error(data.message||'Native structure control failed'));return true;}
-    if(data.version!==1||data.kind!==(item.action==='prepare'?'nativeStructurePrepared':'nativeStructureFinished')){const error=Error('Invalid native structure response');item.reject(error);fail(error);return true;}
-    nativeStructureHold=item.action==='prepare'?item.command:null;item.resolve({version:1});return true;
+    if(data.version!==1||data.kind!==(item.action==='prepare'?'nativeStructurePrepared':'nativeStructureFinished')||
+       data.recoverableGatePreparation!==undefined&&(data.recoverableGatePreparation!==true||item.action!=='prepare'||
+         !['placeStructure','buildWallChain'].includes(item.command.kind))){const error=Error('Invalid native structure response');item.reject(error);fail(error);return true;}
+    nativeStructureHold=item.action==='prepare'?item.command:null;
+    item.resolve({version:1,...(data.recoverableGatePreparation?{recoverableGatePreparation:true}:{})});return true;
   }
 
   function rejectNativeProductionControl(error){const item=nativeProductionControl;nativeProductionControl=null;item?.reject(error);}

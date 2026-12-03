@@ -425,12 +425,15 @@ for(const remove of [false,true])for(const loss of ['after submit','after FIFO r
  }finally{await f.close();}
 });
 
-async function recoverTaskHomeAtSharedGate(f,gate,at,state,fixedBarrier){
+async function recoverTaskHomeAtSharedGate(f,gate,at,state,fixedBarrier,held){
  const gateId=Number(gate.id.slice('structure-'.length));
  const ports=new MessageChannel();let replacement,attached=false;
  try{
-  const ready=f.authority.quiesceNativeIntentProduction({forLostDraw:true,...(fixedBarrier?{lossHoldId:30}:{})});
-  f.gpu.device.destroy();f.retireResourceEndpoint();const hold=await ready;
+  let hold=held;
+  if(!hold){
+   const ready=f.authority.quiesceNativeIntentProduction({forLostDraw:true,...(fixedBarrier?{lossHoldId:30}:{})});
+   f.gpu.device.destroy();f.retireResourceEndpoint();hold=await ready;
+  }
   const retired=await f.authority.flushNativeResourcePreparation({forLostDraw:true,allowRetired:true});
   assert(retired.terminal&&retired.callbacksSettled);
   if(fixedBarrier?.finished){
@@ -509,6 +512,52 @@ async function recoverTaskHomeAtSharedGate(f,gate,at,state,fixedBarrier){
   try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}
  }
 }
+
+for(const ordering of ['Draw loss before READY','Draw loss after READY','Draw loss with an admitted FIFO command'])test(
+ `fixed arch purchase cancellation survives ${ordering}`,{timeout:20000},async()=>{
+ const holdReady=ordering==='Draw loss before READY';
+ const {state,gate,chunkKeys}=taskAndHomeAtSharedGate();
+ let proposal,readyReached=false;
+ const f=await nativeProductionAuthority(state,{chunkKeys,nativeWorkerLifecycle:true,
+  onPrepare(record){
+   if(record.kind==='home-route')record.homeOriginPhase=true;
+   if(record.kind==='barrier-addition')proposal=record;
+  },
+  onReady(record,{signal}){
+   if(record!==proposal)return;
+   readyReached=true;
+   if(holdReady)return new Promise((_,reject)=>{
+    const abort=()=>reject(new DOMException('Unsent purchase READY cancelled','AbortError'));
+    if(signal.aborted)abort();else signal.addEventListener('abort',abort,{once:true});
+   });
+  }});
+ try{
+  await advanceToSharedTaskHomeGate(f,gate.id);
+  const before=f.snapshot(),frame=f.host.inspect().nativeRouteFrame;
+  const command={kind:'placeStructure',id:'cancelled-fixed-arch',structure:{kind:'wall',material:'adobe',gate:true,x:-7.8,z:8.2,yaw:.73}};
+  let prepared;
+  const preparing=f.authority.prepareNativeStructureCommand(command);
+  preparing.then(ready=>{prepared=ready;},()=>{});
+  await untilProduction(f,()=>holdReady?readyReached:prepared,{publish:false});
+  if(holdReady)assert.equal(prepared,undefined);
+  else assert.deepEqual(prepared,{version:1,recoverableGatePreparation:true});
+  const abandoned=assert.rejects(proposal.packet.presented);
+  abandoned.catch(()=>{});
+  const hold=await loseDrawBeforeGateRemoval(f,command,preparing,ordering);
+  await abandoned;
+  assert(!proposal.committed);
+  if(!holdReady)await f.authority.finishNativeStructureCommand(command);
+  assert.equal(f.authority.nativeIntentProductionStatus().phase,'suspended');
+  const after=f.snapshot();
+  assert.deepEqual(after.structures,before.structures);
+  assert.deepEqual(after.workers,before.workers);
+  assert.deepEqual(after.ledger,before.ledger);
+  assert.equal(after.nextId,before.nextId);
+  assert.equal(after.commandIds.includes(command.id),false);
+  assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,frame.worldBoundary);
+  await recoverTaskHomeAtSharedGate(f,gate,after.elapsed,after,null,hold);
+ }finally{await f.close();}
+});
 
 for(const loseDraw of [false,true])test(loseDraw?
  'terminal Draw restores cold Task14 and Home18 at their saved shared gate before any advance':
@@ -1279,7 +1328,10 @@ async function loseDrawBeforeGateRemoval(world,command,preparing,ordering){
  }
  const retire=()=>{world.gpu.device.destroy();world.retireResourceEndpoint();};
  if(holdReady||fifo)retire();
- if(holdReady)await assert.rejects(preparing);
+ if(holdReady){
+  await assert.rejects(preparing);
+  assert.equal(world.authority.nativeIntentProductionStatus().phase,'suspended');
+ }
  const holding=world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
  if(!holdReady&&!fifo)retire();
  if(fifo)releaseFence();

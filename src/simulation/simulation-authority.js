@@ -1721,7 +1721,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
             owner.enterCommit=()=>{cleanup();resolve();};
             signal.addEventListener('abort',abort,{once:true});
             if(signal.aborted){abort();return;}
-            owner.ready=true;ready({version:1});
+            owner.ready=true;ready({version:1,...(owner.fixedGateCut?{recoverableGatePreparation:true}:{})});
       });
       const retain=async(handle,signal)=>{
         try{
@@ -2155,12 +2155,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         impact=inspections.find(result=>result.status!=='ready')??{status:'ready',actors:[...new Set(inspections.flatMap(result=>result.actors))]};
       }else impact=inspectStructureStops(plan);
       if(impact.status!=='ready')throw Error('Native structure preflight '+impact.status);
+      if(!impact.actors.length&&nativeQuote?.additions.some(owner=>owner.proxies))
+        owner.fixedGateCut={world:planner.nativeWorldResourceBoundary()};
       await stopNativeStructureActors(owner,impact);
       if(closed||nativeStructurePreparation!==owner)throw Error('Native structure preparation retired');
       if(nativeBodies)return await prepareNativeBarrierCommit(owner);
       owner.ready=true;return {version:1};
     }catch(error){
-      const retiring=owner.drawLoss||(owner.gateRemovalCut||owner.gateStopCut)&&
+      const retiring=owner.drawLoss||(owner.gateRemovalCut||owner.gateStopCut||owner.fixedGateCut)&&
         (owner.resources.retirementObserved()||owner.control.connections().current?.drained);
       if(nativeStructurePreparation===owner&&!retiring)await releaseNativeStructureCommand(owner);
       throw error;
@@ -2328,8 +2330,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return nativeWorkerRouteRecoveryProfile(kind).sameAttestation(row.binding,source.bindings[i])&&recoverableExecution(kind,row,group);
     });
   }
-  function retirePreparedGateRemoval(owner,lossHoldId){
-    const {receipt,control,resources,gateStopCut}=owner,cut=owner.gateRemovalCut??gateStopCut;
+  function retirePreparedGateMutation(owner,lossHoldId){
+    const {receipt,control,resources,gateStopCut,fixedGateCut}=owner,cut=owner.gateRemovalCut??gateStopCut??fixedGateCut;
     const time=game.elapsed;
     const pendingStopCurrent=()=>{
       if(!gateStopCut)return true;
@@ -2342,13 +2344,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const current=()=>!closed&&!nativeStructureFailure&&control===nativeIntentControl&&resources===nativeResourcePreparation&&
       nativeProduction.isQuiesced(receipt)&&game.elapsed===time&&sameNativeWorldBoundary(planner.nativeWorldResourceBoundary(),cut.world)&&pendingStopCurrent();
     if(!current()||owner.drawLoss||owner.release||owner.consumed||stoppedGateTaskLoss)
-      return Promise.reject(Error('Native gate removal is outside its recoverable preparation cut'));
+      return Promise.reject(Error('Native gate mutation is outside its recoverable preparation cut'));
     const sources=(owner.stoppedTasks??[]).map(stoppedGateTaskSource);
     const active=gateStopCut?.source;
     const farms=(owner.stoppedFarmActors??[]).map(actorId=>({actorId,binding:stoppedGateFarmBinding(actorId)}));
     const retained=sources.length||active||farms.length;
     if(retained&&(!Number.isSafeInteger(lossHoldId)||lossHoldId<1||sources.some(source=>!source)||farms.some(({binding})=>!binding)))
-      return Promise.reject(Error('Native gate removal lacks its retained worker sources'));
+      return Promise.reject(Error('Native gate mutation lacks its retained worker sources'));
     // Cancel only the unconsumed proposal. Recovery takes the producer hold
     // before cancelling callbacks, so the ordinary command cannot resume it.
     owner.drawLoss=true;
@@ -2358,7 +2360,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       let confirm;
       const published=new Promise(resolve=>{confirm=resolve;});
       owner.fifoRetirement={sequence:owner.commandSequence,published,confirm};
-      owner.rejection='La retirada de la puerta se canceló al recuperar la vista';
+      owner.rejection=fixedGateCut?'La construcción del vano se canceló al recuperar la vista':'La retirada de la puerta se canceló al recuperar la vista';
     }
     if(owner.ready)retiredStructureCommand=owner;
     return Promise.all([releaseNativeStructureCommand(owner),resources.settleForRecovery({waitForRetirement:true})])
@@ -2366,7 +2368,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         const draw=await control.waitForTerminalDraw();
         const retired=control.connections().current;
         if(!current()||!callbacks.terminal||!callbacks.callbacksSettled||!draw||!retired?.drained||
-           !sameNativeWorldBoundary(retired.worldBoundary,cut.world))throw Error('Terminal draw changed the unconsumed gate removal cut');
+           !sameNativeWorldBoundary(retired.worldBoundary,cut.world))throw Error('Terminal draw changed the unconsumed gate mutation cut');
         if(retained){
           if(!stoppedGateFarmsCurrent(farms)||sources.some(source=>!sameTask25RecoverySource(stoppedGateTaskSource(source.cancellation),source)))
             throw Error('Terminal draw changed its retained worker sources');
@@ -3262,7 +3264,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           if((tasks.length||farms.length)&&tasks.every(Boolean)&&(!farms.length||committedGateFarmsCurrent(cut)))
             return retireCommittedStoppedGateRemoval({...cut,tasks},lossHoldId,owner);
         }
-        if(owner?.gateRemovalCut||owner?.gateStopCut)return retirePreparedGateRemoval(owner,lossHoldId);
+        if(owner?.gateRemovalCut||owner?.gateStopCut||owner?.fixedGateCut)return retirePreparedGateMutation(owner,lossHoldId);
       }
       if(shieldAdvance||centerRuinAdvance||carryRaidAdvance||nativeStructurePreparation||nativeResidencyAdvance)return Promise.reject(Error('Native production is held by a world mutation'));
       if(closed)return Promise.reject(Error('Simulation authority is closed'));
@@ -4093,7 +4095,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      if(nativeBodies){
       const owner=nativeStructurePreparation;
       if(nativeStructureFailure)throw nativeStructureFailure;
-      if(!owner?.ready||owner.identity!==structureIdentity(command)||owner.control!==nativeIntentControl||owner.resources!==nativeResourcePreparation||owner.control.status().closed||owner.resources?.status().phase!=='running'){value=false;rejection='La construcción necesita su preparación nativa';}
+      if(owner?.fifoRetirement?.sequence===command.sequence&&owner.identity===structureIdentity(command)){value=false;rejection=owner.rejection;}
+      else if(!owner?.ready||owner.identity!==structureIdentity(command)||owner.control!==nativeIntentControl||owner.resources!==nativeResourcePreparation||owner.control.status().closed||owner.resources?.status().phase!=='running'){value=false;rejection='La construcción necesita su preparación nativa';}
       else if(owner.rejection||!owner.consume){value=false;rejection=owner.rejection??'La construcción ya no tiene una preparación vigente';}
       else{
        const result=owner.consume();
