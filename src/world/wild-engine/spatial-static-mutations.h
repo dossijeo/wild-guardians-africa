@@ -38,7 +38,7 @@ constexpr int spatialVillageFoundationKind=28;
 struct SpatialWorldProposalInput {
   int kind=0,mode=0;std::vector<float> floats;std::vector<int32_t> integers;
   std::optional<SpatialShieldCropStop> shieldCrop;
-  bool fixedGateAddition=false;
+  bool requiresBoundBarrier=false;
 };
 int spatialIntentStageWorld(const SpatialWorldProposalInput&,const SpatialStaticMutation*,int count,bool requireRetained=false,bool checkBodies=false);
 void spatialIntentCompleteShieldCropStop(const SpatialShieldCropStop&,int polygon);

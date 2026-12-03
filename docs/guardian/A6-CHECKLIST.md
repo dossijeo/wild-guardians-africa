@@ -977,9 +977,19 @@ En NVIDIA, ambas compras presentaron el vano con los relojes de Task14,
 Home18 y el portón móvil anterior a la hora del guardado. WASM standalone
 y pthread comprobaron el cruce del trabajador, el veto al facóquero y el
 rechazo de un recibo ajeno. La recarga con la autoridad real conservó los
-tres IDs y el cargo. Quedan la retirada preparada del vano fijo y la
-aceptación integrada de e-R3, e-R4 y f-R4.
+tres IDs y el cargo. Queda la aceptación integrada de e-R3, e-R4 y f-R4.
 [Recibo y alcance de los vanos fijos](performance/native-fixed-gate-purchase-20261203.json).
+
+La retirada de esos vanos también usa kind2. READY conserva el vano, los
+tres IDs y el saldo. El GO elimina los dos pilares y la envolvente exacta,
+abona una vez y presenta la ausencia. En NVIDIA, con ambos READY retenidos
+unos 800 ms, el cuadro 36 presentó el ticket 9 con los mismos relojes de
+Task14, Home18 y el portón móvil. Standalone y pthread comprobaron que el
+facóquero recupera el paso y que un ticket ajeno o el commit genérico no
+pueden retirar el vano. El guardado posterior conserva la ausencia y el
+contador de IDs. Al perder Draw con la misma pareja, la recuperación
+todavía rechaza sus asignaciones antiguas tras comprar o retirar el vano.
+[Retirada y corte de recuperación](performance/native-fixed-gate-removal-20261203.json).
 
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,

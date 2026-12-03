@@ -98,5 +98,31 @@ for(const material of ['adobe','piedra'])for(const threaded of [false,true])test
   assert.equal(w.nav_gate_mechanism_pose(990010),0);
   assert(crosses(start,worker));
   assert(!crosses(start,animal));
+
+  const installed=session.core.snapshot();
+  const removal=()=>w.spatial_world_fixed_gate_removal_stage(...ids);
+  const wrongPart=values.slice();wrongPart[0]=Math.fround(wrongPart[0]+.001);write(wrongPart);
+  assert.equal(removal(),-2,'the exact registered geometry is required');
+  write(values);
+  assert.equal(w.spatial_world_fixed_gate_removal_stage(ids[1],ids[0],ids[2]),-2);
+  assert.equal(removal(),1);
+  const cancelled=f.tuple();
+  assert.equal(w.spatial_world_proposal_resource_release(...cancelled.slice(0,2)),1);
+  assert.equal(w.spatial_world_proposal_commit(...cancelled.slice(0,5)),-1);
+  assert.equal(w.nav_intent_barrier_proposal_cancel(...cancelled.slice(0,2)),1);
+  assert.deepEqual(session.core.snapshot(),installed);
+  assert.equal(removal(),1);
+  const preparedRemoval=f.tuple();
+  f.advance();
+  assert.equal(w.spatial_world_proposal_revalidate_barriers(...preparedRemoval.slice(0,2)),1);
+  const acquiredRemoval=f.tuple().slice(0,5);
+  assert.equal(w.spatial_world_proposal_barriers_commit_bound(...acquiredRemoval,preparedRemoval[1]+100),-9);
+  assert.deepEqual(session.core.snapshot(),installed);
+  assert.equal(w.spatial_world_proposal_barriers_commit_bound(...acquiredRemoval,preparedRemoval[1]),1);
+  assert.deepEqual(Array.from(new Int32Array(w.memory.buffer,w.spatial_world_proposal_result_ptr(),3)),ids);
+  assert.deepEqual(session.core.snapshot().barriers,before.barriers);
+  assert.equal(session.core.snapshot().nextBarrierId,installed.nextBarrierId);
+  assert(crosses(start,worker));
+  assert(crosses(start,animal));
  }finally{f?.close();await runtime?.dispose();}
 });

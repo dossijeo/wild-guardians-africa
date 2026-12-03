@@ -112,7 +112,11 @@ for(const [material,cost] of [['adobe',35],['piedra',80]])test(`fixed ${material
  const checkpoint=prepareWorkerCheckpoint(receipt,{slotId:after.slotId,policy:{nativeAuthority:true},savedAt:1});
  assert(checkpoint.saved);
  const saved=checkpoint.state,options=savedNativeAuthorityOptions(serialize(saved));
- const restored=await nativeProductionAuthority(saved,{...options,chunkKeys:options.chunkKeys??chunks});
+ let removalReady,releaseReady;
+ const hold=new Promise(resolve=>{releaseReady=resolve;});
+ const restored=await nativeProductionAuthority(saved,{...options,chunkKeys:options.chunkKeys??chunks,onReady(record){
+  if(record.resources.nativeBarrierAddition?.removal&&!removalReady){removalReady=record;return hold;}
+ }});
  try{
   await untilProduction(restored,()=>restored.records.some(row=>row.kind==='farm-arrival'&&row.committed));
   const ready=restored.records.find(row=>row.kind==='farm-arrival');
@@ -122,8 +126,56 @@ for(const [material,cost] of [['adobe',35],['piedra',80]])test(`fixed ${material
   const restoredWorld=restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).nativeAuthorityCheckpoint;
   assert.deepEqual(restoredWorld.wallOwners,receipt.nativeAuthorityCheckpoint.wallOwners);
   assert.deepEqual(restoredWorld.spatialState.barriers,receipt.nativeAuthorityCheckpoint.spatialState.barriers);
+  const command={kind:'removeWall',id:'native-fixed-passage-removal',targetId:gate.id};
+  assert.equal(restored.command(command).value,false,'fixed gate removal requires a prepared frame');
+  const waiting=restored.authority.prepareNativeStructureCommand(command);
+  waiting.catch(()=>{});
+  await untilProduction(restored,()=>removalReady?.packet,{publish:false});
+  const prepared=removalReady.resources.nativeBarrierAddition;
+  assert.equal(prepared.version,6);
+  assert.deepEqual(prepared.removal,{entityId:gate.id,nativeIds:acquired.nativeIds,proxies:fixedGateProxies(gate)});
+  assert.deepEqual(restored.snapshot().structures.find(row=>row.id===gate.id),gate);
+  assert.deepEqual(restored.snapshot().ledger,after.ledger);
+  assert.deepEqual(restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).nativeAuthorityCheckpoint.spatialState.barriers,restoredWorld.spatialState.barriers);
+  releaseReady();await withPreparedFrame(restored,waiting);
+  if(material==='adobe'){
+   await withPreparedFrame(restored,restored.authority.finishNativeStructureCommand(command));
+   assert(removalReady.aborted);
+   assert.deepEqual(restored.snapshot().ledger,after.ledger);
+   assert.deepEqual(restored.snapshot().structures.find(row=>row.id===gate.id),gate);
+   await withPreparedFrame(restored,restored.authority.prepareNativeStructureCommand(command));
+  }
+  const removed=await withPreparedFrame(restored,restored.structureCommand(command));
+  await withPreparedFrame(restored,restored.authority.finishNativeStructureCommand(command));
+  assert.equal(removed.value,true,removed.rejection);
+  assert.deepEqual(removed.nativeWorldResources[0].nativeBarrierAdditionBinding.nativeIds,acquired.nativeIds);
+  assert.equal(removed.events.filter(row=>row.type==='WallRemoved'&&row.targetId===gate.id).length,1);
+  const savedAfterRemoval=restored.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  assert(!JSON.parse(savedAfterRemoval.snapshot).structures.some(row=>row.id===gate.id));
+  assert.deepEqual(savedAfterRemoval.nativeAuthorityCheckpoint.spatialState.barriers,
+   restoredWorld.spatialState.barriers.filter(row=>!acquired.nativeIds.includes(row.id)));
+  assert.equal(savedAfterRemoval.nativeAuthorityCheckpoint.spatialState.nextBarrierId,restoredWorld.spatialState.nextBarrierId);
+  assert.deepEqual(restored.snapshot().ledger.entries[command.id],rational(cost));
+  assert.equal(restored.command(command).value,false);
+  assert.equal(restored.records.filter(row=>row.kind==='farm-arrival').length,1);
+  const removedSave=prepareWorkerCheckpoint(savedAfterRemoval,{slotId:after.slotId,policy:{nativeAuthority:true},savedAt:2});
+  assert(removedSave.saved);
+  const reopened=await nativeProductionAuthority(removedSave.state,savedNativeAuthorityOptions(serialize(removedSave.state)));
+  try{
+   await untilProduction(reopened,()=>reopened.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+   const world=reopened.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).nativeAuthorityCheckpoint;
+   assert.deepEqual(world.wallOwners,savedAfterRemoval.nativeAuthorityCheckpoint.wallOwners);
+   assert.deepEqual(world.spatialState.barriers,savedAfterRemoval.nativeAuthorityCheckpoint.spatialState.barriers);
+   assert.equal(world.spatialState.nextBarrierId,savedAfterRemoval.nativeAuthorityCheckpoint.spatialState.nextBarrierId);
+   assert.deepEqual(reopened.snapshot().ledger.entries[command.id],rational(cost));
+   assert.deepEqual(reopened.faults,[]);
+  }finally{await reopened.close();}
+  const last=restored.snapshot().workers[0];
+  assert.equal(last.nativeRouteAdmission,'native-farm-arrival');
+  const next=restored.advance(.1).workers[0];
+  assert.notDeepEqual([next.x,next.z],[last.x,last.z]);
   assert.deepEqual([...f.faults,...restored.faults],[]);
- }finally{await restored.close();}
+ }finally{releaseReady();await restored.close();}
 },material));
 
 for(const material of ['zarzas','adobe'])test(`cancelling a ${material} gate after resource preparation keeps the previous world and balance`,()=>withFarm(async(f,command)=>{

@@ -613,7 +613,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     if(!Array.isArray(nativeBarrierWallEntities)||nativeBarrierWallEntities.length!==targets.length||nativeBarrierWallEntities.some((wall,index)=>{
      const expected=targets[index],gate=expected.modelId?expected:null;
      if(!wall||wall.id!==expected.entityId||wall.kind!=='wall'||Boolean(wall.gate)!==Boolean(expected.proxies||removal))return true;
-     if(removal)return false;
+     if(removal)return template.version===6&&JSON.stringify(fixedGateProxies(wall))!==JSON.stringify(removal.proxies);
      if(gate){
       const scale=gateScale(wall);
       return nativeGateModelId(wall.material)!==gate.modelId||wall.gateOpen!==gate.opening||wall.gateOpenDirection!==gate.openingDirection||wall.gateOpenDegrees!==gate.openingDegrees||wall.x!==gate.x||wall.z!==gate.z||

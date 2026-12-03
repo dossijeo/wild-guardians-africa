@@ -2018,31 +2018,37 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(removingGateId!==null)owner.stoppedFarmActors=sources.filter(({farm})=>farm).map(({actor})=>actor);
     return true;
   }
+  const nativeGateRemovalOwner=target=>isFixedGate(target)?target.status!=='ruined':nativeGateOwners.includes(target);
   function quoteNativeGateRemoval(command){
     if(typeof command.id!=='string'||!command.id||typeof command.targetId!=='string'||!command.targetId)throw TypeError('Invalid wall removal command');
     if(game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id))return {duplicate:true};
     if(!permission(game,'wall'))return {rejection:'Esta acción no está disponible ahora'};
     const target=game.structures.find(s=>s.id===command.targetId&&s.kind==='wall');
     if(!target)return {rejection:'No existe esa defensa'};
-    if(!nativeGateOwners.includes(target)||target.status!=='intact'||!nativeGateModelId(target.material)||target.wallPresentation||game.tasks.some(t=>t.targetId===target.id&&t.workerId))return {rejection:'La retirada nativa necesita una puerta intacta sin reparación adquirida'};
+    const fixed=isFixedGate(target);
+    if(!nativeGateRemovalOwner(target)||!fixed&&(target.status!=='intact'||target.wallPresentation)||
+       game.tasks.some(t=>t.targetId===target.id&&t.workerId))return {rejection:'La retirada nativa necesita una puerta disponible sin reparación adquirida'};
+    const nativeIds=fixed?session.wallBarrierIds(target.id):null;
+    if(fixed&&nativeIds.length!==3)throw Error('Fixed gate removal requires the installed triplet');
     const {gateOpen,...identity}=target;
-    return {target,signature:JSON.stringify(identity)};
+    return {target,fixed,nativeIds,signature:JSON.stringify({identity,nativeIds})};
   }
   async function prepareNativeGateRemovalCommand(owner){
     const target=game.structures.find(s=>s.id===owner.command.targetId&&s.kind==='wall');
     // The new handshake must not intercept ordinary solid/legacy removal.
-    if(!nativeBodies||!nativeGateOwners.includes(target)){owner.ready=true;return {version:1};}
+    if(!nativeBodies||!nativeGateRemovalOwner(target)){owner.ready=true;return {version:1};}
     owner.receipt=await nativeProduction?.quiesce()??null;
     const first=quoteNativeGateRemoval(owner.command);
     if(first.rejection||first.duplicate){owner.rejection=first.rejection;owner.ready=true;return {version:1};}
-    const gateId=Number(first.target.id.slice('structure-'.length));
-    owner.removalGate={target:first.target,wasOpen:first.target.gateOpen===1};
-    owner.gateStops=stopNativeStructureActors(owner,planner.inspectNativeGateRemovalStops(first.target.id),gateId);
-    const stopped=await owner.gateStops;
-    if(!stopped){
-      owner.rejection='Un trabajador todavía tiene reservado el paso por esa puerta';
-      owner.ready=true;
-      return {version:1};
+    if(!first.fixed){
+      const gateId=Number(first.target.id.slice('structure-'.length));
+      owner.removalGate={target:first.target,wasOpen:first.target.gateOpen===1};
+      owner.gateStops=stopNativeStructureActors(owner,planner.inspectNativeGateRemovalStops(first.target.id),gateId);
+      if(!await owner.gateStops){
+        owner.rejection='Un trabajador todavía tiene reservado el paso por esa puerta';
+        owner.ready=true;
+        return {version:1};
+      }
     }
     planner.flushTaskEvents();planner.flushNativeIntentControl();
     const validate=()=>{if(!nativeCommandOwnerCurrent(owner))return false;const next=quoteNativeGateRemoval(owner.command);return next.target===first.target&&next.signature===first.signature;};
@@ -2050,11 +2056,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const manifest=getTerrainManifest?.(),minSequence=sequence;if(!manifest||!owner.resources)throw Error('Native removal lacks its resource owner');
     owner.gateRemovalCut={world:planner.nativeWorldResourceBoundary()};
     return prepareNativeCommandCommit(owner,({retain,atCommitBoundary})=>planner.addNativeBarriersAfterGpuQuiescence({
-      removal:{entityId:first.target.id},getPublication:()=>nativeIntentControl,signal:owner.controller.signal,validate,atCommitBoundary,
+      removal:{entityId:first.target.id,...(first.fixed?{nativeIds:first.nativeIds,proxies:fixedGateProxies(first.target)}:{})},
+      getPublication:()=>nativeIntentControl,signal:owner.controller.signal,validate,atCommitBoundary,
       prepareResources:async({resources,signal})=>retain(await owner.resources.prepareNativeBarrierAdditionResources(resources,{signal,minSequence,terrainManifest:manifest,nativeBarrierWallEntities:[structuredClone(first.target)]}),signal),
       project:proof=>{
         const adopt=session.prepareNativeWallRemovalAdoption(first.target,proof),original=nav.setState;let adopted=false;
-        nav.setState=next=>{if(next!==game||adopted)throw Error('Native removal Game owner changed');adopt();adopted=true;const index=nativeGateOwners.indexOf(first.target);if(index<0)throw Error('Native gate owner disappeared');nativeGateOwners.splice(index,1);return original(next);};
+        nav.setState=next=>{
+          if(next!==game||adopted)throw Error('Native removal Game owner changed');
+          adopt();adopted=true;
+          if(!first.fixed){
+            const index=nativeGateOwners.indexOf(first.target);
+            if(index<0)throw Error('Native gate owner disappeared');
+            nativeGateOwners.splice(index,1);
+          }
+          return original(next);
+        };
         try{return removeWall(game,owner.command.id,owner.command.targetId,nav)===true&&adopted;}finally{nav.setState=original;}
       }
     }),{label:'Native gate removal',rejection:'La retirada cambió durante su preparación'});
@@ -4138,7 +4154,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const duplicate=game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id),target=game.structures.find(s=>s.id===command.targetId&&s.kind==='wall');
      if(!duplicate&&!permission(game,'wall'))rejection='Esta acción no está disponible ahora';
      else if(!duplicate&&!target)rejection='No existe esa defensa';
-     if(!duplicate&&!rejection&&nativeBodies&&nativeGateOwners.includes(target)){
+     if(!duplicate&&!rejection&&nativeBodies&&nativeGateRemovalOwner(target)){
       const owner=nativeStructurePreparation;if(nativeStructureFailure)throw nativeStructureFailure;
       if(!owner?.ready||owner.identity!==structureIdentity(command)||!nativeCommandOwnerCurrent(owner)||owner.rejection||!owner.consume){value=false;rejection=owner?.rejection??'La retirada de la puerta necesita preparación nativa';}
       else{
