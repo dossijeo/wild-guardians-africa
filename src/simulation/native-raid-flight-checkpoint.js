@@ -140,6 +140,7 @@ export function nativeRaidFlightCheckpointActors(state,marker){
  const subject=animal&&nativeCropRouteSubject(state,animal,worker);
  const strike=value.strike,action=strike&&animal&&savedRaidStrike(animal);
  const movingHome=nativeMovingHomeCenterRaid(state,animal),movingCrop=subject&&!subject.purpose&&nativeMovingHomeCropRaid(state,animal,worker);
+ const pendingFixedHome=state.biome==='desierto'&&value.version===1&&value.homePending&&layout?.gates.length===0;
  const daytime=!movingHome;
  const exit=value.retreat?savedMovingHomeFlightRetreat(state,animal,worker):null;
  if(!layout||!sameCheckpointGateOpenings(layout.gates,value)||
@@ -147,7 +148,7 @@ export function nativeRaidFlightCheckpointActors(state,marker){
     state.workers.length!==1||!movingHome&&animal?.species!=='warthog'||
     value.version===4&&(!movingHome||state.biome!=='desierto'||subject?.purpose!=='center'||!spawn||
       value.homeOpening.motors.some(motor=>motor.start>spawn.simulationTime))||
-    movingHome&&(value.version!==4&&!value.homePath?.length||!value.retreat&&subject?.purpose!=='center'&&!movingCrop)||
+    movingHome&&(value.version!==4&&!pendingFixedHome&&!value.homePath?.length||!value.retreat&&subject?.purpose!=='center'&&!movingCrop)||
     (strike?state.biome!=='desierto'&&!movingHome||subject?.purpose!=='center'&&!movingCrop||!action||
       !Object.keys(strike).every(key=>strike[key]===action[key])||strike.attackId>=state.sequence||
       state.events.some(event=>event.attackId===animal.attackId&&['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type))||

@@ -360,7 +360,7 @@ test('a Desert night raid reissues the occupied open gate crossing from the same
 test('a Desert night raid reissues Home through a fixed passage and restores both bodies',{timeout:90000},async()=>{
  const initial=nightFixture();
  const previousGate=gateOf(initial);
- let fixedGate,held,disk,live,ordinaryHome;
+ let fixedGate,held,disk,pendingDisk,live,ordinaryHome;
  const world=await open(serialize(initial),{onReady(record){
   if(record.kind==='home-route'&&record.resources.nativeHome.sourceRequest.raidSpawnSequence&&!held)
    return new Promise(release=>{held={record,release,at:null,released:false};});
@@ -404,6 +404,7 @@ test('a Desert night raid reissues Home through a fixed passage and restores bot
     for(const key of ['x','z','runPhase','walkPhase','carryPhase','runRemaining'])assert.equal(worker[key],source.pose[key]);
     assert.equal(worker.heading,source.pose.yaw);
     assert.equal(held.record.committed,false);
+    pendingDisk??=await saveCheckpoint(world,initial.slotId);
     if(current.elapsed-held.at>=.09){held.released=true;held.release();}
    }
    if(!disk&&animal?.relativeTime>0&&home?.nativeHome.sourceRequest.homeFlightSourceSequence)
@@ -426,20 +427,41 @@ test('a Desert night raid reissues Home through a fixed passage and restores bot
  assert.equal(raidFlight.gate,undefined);
  assert.equal(raidFlight.gates,undefined);
  assert.equal(wallOwners.find(row=>row.entityId===fixedGate.id)?.ids.length,3);
- const restored=await open(serialize(disk));
- try{
-  await untilProduction(restored,()=>restored.records.some(row=>row.cropBinding?.reference.kind===26));
-  await restored.present();
-  const frame=restored.host.inspect().nativeRouteFrame;
-  assert.equal(frame.clockElapsed,disk.elapsed);
-  const home=frame.bindings.find(row=>row.nativeHome),animal=frame.bindings.find(row=>row.nativeAnimalCrop);
-  assert.equal(home.relativeTime,0);
-  assert.equal(animal.relativeTime,0);
-  assert(!frame.bindings.some(row=>row.nativeGate));
-  const {events}=await playNight(restored,undefined,{home,animal},verifyGate);
-  assert.equal(events.filter(event=>event.type==='RaidSpawned').length,0);
-  assert.deepEqual(effects(events),live);
- }finally{await restored.close();}
+ const pending=pendingDisk.workerNativeAuthorityCheckpoint.raidFlight;
+ assert.equal(pending.homePending,true);
+ assert.equal(pending.homePath,undefined);
+ assert.equal(pending.homeOpening,undefined);
+ assert.equal(pending.spawnSequence,raidFlight.spawnSequence);
+ assert.deepEqual(pendingDisk.workerNativeAuthorityCheckpoint.wallOwners,wallOwners);
+ for(const saved of [disk,pendingDisk]){
+  let reopened;
+  const restored=await open(serialize(saved),{onReady(record){
+   if(saved===pendingDisk&&record.kind==='home-route'&&!reopened)
+    return new Promise(release=>{reopened={record,release};});
+  }});
+  try{
+   if(saved===pendingDisk){
+    await untilProduction(restored,()=>!!reopened);
+    const savedAgain=await saveCheckpoint(restored,initial.slotId);
+    assert.equal(reopened.record.committed,false);
+    assert.deepEqual(savedAgain.workerNativeAuthorityCheckpoint.raidFlight,pending);
+    assert.deepEqual(savedAgain.workerNativeAuthorityCheckpoint.wallOwners,wallOwners);
+    reopened.release();
+   }
+   await untilProduction(restored,()=>restored.records.some(row=>row.cropBinding?.reference.kind===26));
+   await restored.present();
+   const frame=restored.host.inspect().nativeRouteFrame;
+   assert.equal(frame.clockElapsed,saved.elapsed);
+   const home=frame.bindings.find(row=>row.nativeHome),animal=frame.bindings.find(row=>row.nativeAnimalCrop);
+   assert.equal(home.relativeTime,0);
+   assert.equal(animal.relativeTime,0);
+   assert(!frame.bindings.some(row=>row.nativeGate));
+   const {events}=await playNight(restored,undefined,{home,animal},verifyGate);
+   assert.equal(events.filter(event=>event.type==='RaidSpawned').length,0);
+   if(saved===disk)assert.deepEqual(effects(events),live);
+   else assert.deepEqual(effects(events).map(effect=>effect.slice(0,4)),live.map(effect=>effect.slice(0,4)));
+  }finally{reopened?.release();await restored.close();}
+ }
 });
 
 test('a Desert opening gate and civil Home keep their programs when night speed changes before a raid',{timeout:90000},async()=>{

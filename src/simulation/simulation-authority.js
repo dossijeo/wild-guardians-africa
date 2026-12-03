@@ -1004,9 +1004,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       sameCheckpointGateOpenings(gates,savedFlight.marker)?
       {pending,gates,homeOpening:savedFlight.marker.homeOpening}:null;
     if(!movingHome)return movingGates.length?null:{pending,gates};
-    if(game.biome!=='desierto'||!movingGates.length)return null;
+    if(game.biome!=='desierto')return null;
     const gateIds=planner.nativeRaidFlightPendingGateIds(pending);
-    if(!gateIds)return null;
+    if(!gates.length){
+     if(gateIds?.length===0)return {pending,gates};
+     const cold=planner.nativeRestoredPendingFlight();
+     return cold&&!cold.worldBoundary?{pending,gates}:null;
+    }
+    if(!movingGates.length||!gateIds)return null;
     const motors=[];
     for(const gate of movingGates){
      const gateId=Number(gate.id.slice('structure-'.length)),motor=gateBindings.read(gate.id);

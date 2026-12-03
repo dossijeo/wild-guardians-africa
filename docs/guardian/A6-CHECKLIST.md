@@ -1092,6 +1092,14 @@ envío conjunto del candidato mostró en ambos cuerpos las poses guardadas
 a t273,20 y edad cero. Después confirmó Home19, dos golpes, retirada,
 velocidad nocturna y drenaje. [Comparación desde el mismo guardado](performance/native-fixed-gate-night-shared-startup-20261203.json).
 
+El guardado con Home18 aún pendiente conserva el refugio, los dos cuerpos
+detenidos y los tres IDs del vano. En frío vuelve a preparar Home18 desde
+la pose guardada. Un segundo guardado antes de adquirirlo mantiene el mismo
+corte. NVIDIA recargó desde el menú y comprobó los dos cuerpos en la misma
+pose en dos lecturas durante la retención del nuevo READY. Tras liberarlo,
+los primeros dibujos tuvieron edad cero y se confirmaron Home19, dos golpes,
+retirada y drenaje. [Recibo del guardado pendiente](performance/native-fixed-gate-night-pending-20261203.json).
+
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,
 corredor, reloj y el segundo motor. Settlement17 abona una sola entrega incluso
