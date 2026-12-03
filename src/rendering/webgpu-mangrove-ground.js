@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
-import {acos,atan,cameraPosition,clamp,cross,dFdx,dFdy,dot,float,length,max,mix,normalize,normalWorld,positionWorld,pow,reflect,sRGBTransferOETF,shadow,smoothstep,texture,uniform,vec2,vec3,vec4} from 'three/tsl';
+import {cameraPosition,clamp,cross,dFdx,dFdy,dot,float,length,max,mix,normalize,normalWorld,positionWorld,pow,reflect,sRGBTransferOETF,shadow,smoothstep,texture,uniform,vec2,vec3,vec4} from 'three/tsl';
 import {farMangroveComposition} from './webgpu-mangrove-composition.js';
 import {createMangroveCache} from './webgpu-mangrove-cache.js';
 import {mangroveSubstrateOutput} from './webgpu-mangrove-substrate.js';
 import {assetUrl} from './asset-url.js';
-import {approvedDaySkyUv,blendSkyReflection} from './webgpu-sky-atmosphere.js';
+import {sampleGroundSky} from './webgpu-sky-atmosphere.js';
 import {mappedGroundLighting} from './webgpu-mapped-ground-lighting.js';
 import {skyNight} from './sky.js';
 import {mangroveGroundRecipe} from './webgpu-material-graph-catalog.js';
@@ -25,10 +25,7 @@ export async function initializeMangroveGround({create,state,signal,onError=()=>
 }
 
 // Regional substrate and the shared moss material use the same biome lighting.
-export async function createWebGpuMangroveGround({signal,fetchImpl=globalThis.fetch,imageLoader=null,renderer=null,light=null,shadows=false,shadowNode=null,environment:sky=null,contact=null}={}){
- // A static surface can reflect the admitted panorama even with the game paused.
- // Water retains its own clocked transition over the same texture bindings.
- const environment=sky && {day:sky.day,dark:sky.dark,night:sky.night,blend:sky.reflectionReady??sky.blend};
+export async function createWebGpuMangroveGround({signal,fetchImpl=globalThis.fetch,imageLoader=null,renderer=null,light=null,shadows=false,shadowNode=null,environment=null,contact=null}={}){
  if(renderer!==null&&(!renderer?.backend?.isWebGPUBackend||typeof renderer.initTexture!=='function'||typeof renderer.backend.device?.queue?.onSubmittedWorkDone!=='function')||imageLoader!==null&&typeof imageLoader!=='function'||shadowNode!==null&&(!shadows||!light||!shadowNode.isShadowNode||shadowNode.light!==light)||environment!==null&&(!environment.day?.isTextureNode||!environment.dark?.isTextureNode||!environment.blend?.isNode||!environment.night?.isNode))throw TypeError('Invalid ground image loader, renderer, shadow node or environment');
  if(contact!==null&&!contact?.node?.isNode)throw TypeError('Invalid ground contact node');
  const response=await fetchImpl(assetUrl('/content/ground-materials.json'),{signal});if(!response.ok)throw Error('Ground material catalogue unavailable');const tile=(await response.json()).mangrove;
@@ -50,7 +47,7 @@ export async function createWebGpuMangroveGround({signal,fetchImpl=globalThis.fe
  const albedo=mix(linear,vec3(1.06,1.02,.91).mul(dot(linear,vec3(.2126,.7152,.0722))),.25);
  const view=normalize(cameraPosition.sub(world)),half=normalize(view.add(sunDirection)),nv=max(dot(normal,view),.015),nl=max(dot(normal,sunDirection),0),nh=max(dot(normal,half),0),a=max(.045,rough.mul(rough)),a2=a.mul(a),den=nh.mul(nh).mul(a2.sub(1)).add(1),distribution=a2.div(max(den.mul(den).mul(Math.PI),.0001)),k=rough.add(1).mul(rough.add(1)).mul(.125),geometry=nv.div(nv.mul(k.oneMinus()).add(k)).mul(nl.div(nl.mul(k.oneMinus()).add(k))),fresnel=vec3(.04).add(vec3(.96).mul(pow(clamp(dot(half,view),0,1).oneMinus(),5))),brdf=fresnel.oneMinus().mul(albedo).div(Math.PI).add(fresnel.mul(distribution).mul(geometry).div(max(nv.mul(max(nl,.001)).mul(4),.001))).mul(nl);
  const sun=lighting.sun,ambient=lighting.ambient(normal);let lit=brdf.mul(sun).mul(visibility.mul(.93).add(.07)).mul(mix(.48,1,ao)).add(albedo.mul(ambient).mul(ao).mul(contactAO).mul(clamp(normal.y,0,1).mul(.24).add(.76)));
- if(environment){const direction=normalize(reflect(view.negate(),normal)),envUv=vec2(atan(direction.z,direction.x).div(2*Math.PI).add(.5),acos(clamp(direction.y,-1,1)).div(Math.PI)),day=environment.day.sample(approvedDaySkyUv(envUv)).level(rough.mul(7)).rgb.mul(4),dark=environment.dark.sample(envUv).level(rough.mul(7)).rgb.mul(4).add(vec3(.025,.045,.10)),reflection=blendSkyReflection(mix(day,dark,night),night,environment.blend),groundFresnel=pow(float(1).sub(clamp(dot(normal,view),0,1)),5).mul(.96).add(.04);lit=lit.add(reflection.mul(groundFresnel).mul(float(1).sub(rough.mul(.72))).mul(.48).mul(ao).mul(contactAO));}
+ if(environment){const direction=normalize(reflect(view.negate(),normal)),reflection=sampleGroundSky(environment,direction,rough,night),groundFresnel=pow(float(1).sub(clamp(dot(normal,view),0,1)),5).mul(.96).add(.04);lit=lit.add(reflection.mul(groundFresnel).mul(float(1).sub(rough.mul(.72))).mul(.48).mul(ao).mul(contactAO));}
  lit=lit.mul(float(1).sub(visibility.oneMinus().mul(.93*.45).mul(night.oneMinus())));
  return pow(clamp(lit.mul(lit.mul(2.51).add(.03)).div(lit.mul(lit.mul(2.43).add(.59)).add(.14)),0,1),1/2.2);
  }

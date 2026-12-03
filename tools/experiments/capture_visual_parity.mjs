@@ -91,6 +91,9 @@ try {
   return {position,target,biome:state.biome,quality:w.quality,clock:state.time,elapsed:state.elapsed,pauses:state.pauses,backend:w.webGpuWorld?'gpu':'gl'};
  },reference?.pose);
  if(pose.backend!==mode)throw Error('Unexpected presentation backend');
+ // Tutorial portals can mount above the stage while remote resources finish loading.
+ // Visibility leaves the layout, camera, simulation and presentation clocks intact.
+ await page.addStyleTag({content:'body * {visibility:hidden !important} canvas[data-comparison="active"] {visibility:visible !important}'});
  await page.waitForTimeout(3000);
  const horizonCapture=mode==='gpu'&&process.env.QA_REQUIRE_HORIZON==='true';
  const treeCapture=mode==='gpu'&&process.env.QA_REQUIRE_TREE_COVERAGE==='true';

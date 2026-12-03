@@ -1,9 +1,9 @@
 import {
-  acos, atan, cameraPosition, clamp, cross, dFdx, dFdy, dot, length, materialReference,
+  cameraPosition, clamp, cross, dFdx, dFdy, dot, length, materialReference,
   max, mix, normalize, normalWorld, positionGeometry, positionWorld, pow, reflect,
   sRGBTransferOETF, smoothstep, texture, vec2, vec3, vec4
 } from 'three/tsl';
-import {approvedDaySkyUv,blendSkyReflection} from './webgpu-sky-atmosphere.js';
+import {sampleGroundSky} from './webgpu-sky-atmosphere.js';
 import {desertToonColor} from './webgpu-desert-toon.js';
 
 export function mangroveSubstrateOutput({atlases, mud, uv, boost, sun, visibility, night, environment, groundLight, composition=null}) {
@@ -45,11 +45,7 @@ export function mangroveSubstrateOutput({atlases, mud, uv, boost, sun, visibilit
   let reflection = vec3(0);
   if (environment) {
     const dir = normalize(reflect(view.negate(),soilNormal));
-    const envUV = vec2(atan(dir.z,dir.x).div(2*Math.PI).add(.5), acos(clamp(dir.y,-1,1)).div(Math.PI));
-    const level = soilRough.mul(7);
-    const day = environment.day.sample(approvedDaySkyUv(envUV)).level(level).rgb.mul(4);
-    const dark = environment.dark.sample(envUV).level(level).rgb.mul(4).add(vec3(.025,.045,.10));
-    reflection = blendSkyReflection(mix(day,dark,night),night,environment.blend);
+    reflection = sampleGroundSky(environment,dir,soilRough,night);
   }
   const soilLit = desertToonColor({albedo:soilAlbedo,normal:soilNormal,view,sun,roughness:soilRough,
     visibility:visibility.mul(.93).add(.07),night,world:positionWorld,reflection});

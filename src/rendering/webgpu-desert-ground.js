@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
-import {Fn,abs,acos,atan,attribute,cameraPosition,clamp,cross,dFdx,dFdy,dot,float,length,materialReference,max,min,mix,normalize,normalWorld,positionWorld,pow,reflect,sRGBTransferOETF,shadow,sign,smoothstep,texture,uniform,vec2,vec3,vec4} from 'three/tsl';
+import {Fn,abs,attribute,cameraPosition,clamp,cross,dFdx,dFdy,dot,float,length,materialReference,max,min,mix,normalize,normalWorld,positionWorld,pow,reflect,sRGBTransferOETF,shadow,sign,smoothstep,texture,uniform,vec2,vec3,vec4} from 'three/tsl';
 import {assetUrl} from './asset-url.js';
-import {approvedDaySkyUv} from './webgpu-sky-atmosphere.js';
+import {sampleGroundSky} from './webgpu-sky-atmosphere.js';
 import {skyNight} from './sky.js';
 import {desertGroundRecipe} from './webgpu-material-graph-catalog.js';
 import {prepareWebGpuTexture} from './webgpu-texture-upload.js';
@@ -42,7 +42,7 @@ export async function createWebGpuDesertGround({signal,fetchImpl=globalThis.fetc
   const gradient=r1.mul(dFdx(height)).add(r2.mul(dFdy(height))).mul(sign(det));
   const fade=smoothstep(.25,1.2,span).oneMinus().mul(up).mul(wear.mul(.70).oneMinus());
   const normal=abs(det).greaterThan(1e-8).select(normalize(mapped.mul(abs(det)).sub(gradient.mul(fade))),mapped);
-  const rough=float(.98);let reflected=vec3(0);if(environment){const direction=normalize(reflect(view.negate(),normal)),envUV=vec2(atan(direction.z,direction.x).div(2*Math.PI).add(.5),acos(clamp(direction.y,-1,1)).div(Math.PI)),day=environment.day.sample(approvedDaySkyUv(envUV)).level(rough.mul(7)).rgb.mul(4),dark=environment.dark.sample(envUV).level(rough.mul(7)).rgb.mul(4).add(vec3(.025,.045,.10));reflected=mix(day,dark,environment.night).mul(environment.blend);}
+  const rough=float(.98);let reflected=vec3(0);if(environment){const direction=normalize(reflect(view.negate(),normal));reflected=sampleGroundSky(environment,direction,rough,environment.night);}
   const color=desertToonColor({albedo,normal,view,sun:sunDirection,roughness:rough,visibility,night,world,sandGeometryNormal:geometric,reflection:reflected});return vec4(sRGBTransferOETF(pow(color,2.2)),1);
  })();
  const recipe=desertGroundRecipe({textures:atlases,scale:tile.scale,blend:tile.blend,normalBoost:tile.normalBoost,jitter:tile.jitter,light,shadowNode,shadows,environment:environment!==null});
