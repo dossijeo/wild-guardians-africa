@@ -64,6 +64,7 @@ int spatial_crop_placement_valid(float,float);
 float spatial_surface_anywhere(float,float);
 float spatial_fluid_surface_level();
 int spatial_world_biome();
+bool spatialFixedGatePassagePresent();
 }
 
 namespace {

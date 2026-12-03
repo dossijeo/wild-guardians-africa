@@ -1071,6 +1071,20 @@ y el cierre de Draw. El diario confirmó nuevas bases tras la cancelación.
 [Recibo del timeout y reintento](performance/native-fixed-gate-crossing-20261203.json).
 Sigue pendiente la cadencia.
 
+En el control nocturno de Desierto 712, la compra real de Piedra sustituye
+el portón original en el mismo sitio. Al nacer la incursión, el nuevo Home18
+toma el cuerpo y la pose ejecutada de Home civil. WASM exige una agrupación
+de vano registrada cuando el mundo carece de motores. Con un portón móvil
+vigente sigue exigiendo su reserva. El control con READY retenido conserva
+la pose y las fases del trabajador. Tras adquirir, Home18 y la marcha del
+facóquero se dibujan juntos sin vincular un reloj de motor. El checkpoint
+con ambos cuerpos conserva los tres IDs del vano y vuelve a adquirir ambos
+relojes a edad cero. Completa Home19, dos golpes de 20 HP y la retirada,
+con los mismos efectos y tiempos que la partida continua.
+La recarga pública en NVIDIA también completó la incursión y drenó Draw.
+En el corte con el vano ocupado al nacer el facóquero, un mismo envío
+presentó Home18 y Route26. [Recibos del caso nocturno](performance/native-fixed-gate-night-20261203.json).
+
 Kind2 puede retirar un portón reservado durante Carry16 en Desierto. El
 control integrado con WASM y cola GPU determinista conserva cuerpo, caja,
 corredor, reloj y el segundo motor. Settlement17 abona una sola entrega incluso

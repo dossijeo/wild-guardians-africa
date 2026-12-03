@@ -1216,6 +1216,8 @@ Tras el primer Home19 en Sabana 714, NVIDIA también acreditó la ausencia de es
 
 Con dos portones y dos civiles activos al perder Draw, NVIDIA acreditó el primer envío de Home18 e Idle21 y seleccionó a ambos trabajadores con la autoridad suspendida. Tras reanudar, el mismo cuerpo cruzó los dos portones y se retiró en Home19 mientras el otro siguió en Idle21 hasta el drenaje. [Prueba de recuperación hasta Home19](native-terminal-resource-recovery-20261120.md#home18-con-dos-portones-e-idle21).
 
+En Desierto 712, NVIDIA presentó al trabajador dentro del vano fijo de Piedra al nacer la incursión. Home18 y la marcha del facóquero compartieron un envío sin motor. Los dos recorridos nocturnos completaron Home19, dos golpes y drenaje. El control determinista también recargó el guardado con ambos programas adquiridos y conservó los tres IDs del vano y los tiempos de los efectos. [Recibos del vano fijo nocturno](performance/native-fixed-gate-night-20261203.json).
+
 El alta de Escudo con reloj en marcha y su caducidad conservan sus calificaciones acotadas. La aceptación del perfil ordinario de Escudo, Flee y Recovery sigue los criterios del [estado por vertical](MIGRATION-VERTICALS.md).
 
 Conectar el avance cinemático común a entidades, fases persistentes y consecuencias

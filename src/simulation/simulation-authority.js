@@ -367,8 +367,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    let movingHomeTarget,stoppedHomeAssignment;
    if(movingHome){
     const moving=planner.nativeHomeRouteExecution(worker.id),center=game.structures[0];
+    const hasGateMotors=nativeGateOwners.length>0;
     if(!civilShieldPhysicsAvailable()||!moving||moving.arrived||moving.executedThrough!==game.elapsed||
-       (gatedNight?!moving.binding.gateIds.length:nativeGateOwners.length)||
+       (gatedNight?(moving.binding.gateIds.length>0)!==hasGateMotors:hasGateMotors)||
        worker.status!=='fleeing'||worker.taskId||worker.crateId||worker.incapacitated||worker.recovery||worker.fallRemaining||worker.raidReturn||
        worker.heading!==moving.yaw||['x','z','runPhase','walkPhase','carryPhase','runRemaining'].some(key=>worker[key]!==moving[key])||
        !operational(center)||!((nativeInlandCenterBiome(game.biome)||game.biome==='gran-canon')&&animal.species==='rhino'||

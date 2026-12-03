@@ -553,7 +553,9 @@ static const NativeHomeResourceRequest* currentHomeFlightSource(double actor,dou
 // proves the existing motor against the stationary body before releasing the
 // crossing reservation. Releasing it must preserve that exact motor program.
 static bool desertHomeFlightGateCut(IntentState& s,const RouteSlot& route,uint32_t slot){
- if(spatial_world_biome()!=1||!gateRouteBindingsCoherent(s,route,slot))return false;
+ if(spatial_world_biome()!=1)return false;
+ if(s.gates.empty())return !route.gateAdmitted&&route.gateReservations.empty()&&spatialFixedGatePassagePresent();
+ if(!gateRouteBindingsCoherent(s,route,slot))return false;
  SpatialBodyView body;if(!spatialReadBody(route.reservationBody,body))return false;
  const auto& pose=route.executionPose;const double at=s.effectiveTime;
  for(const auto& [id,gate]:s.gates){

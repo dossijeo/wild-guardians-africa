@@ -29,7 +29,7 @@ import {actorBlockers,actorSegmentClear} from './actor-motion.js';
 import {activeChunkRegion,validActiveBounds} from '../world/active-region.js';
 import {defensiveGroups} from './defensive-groups.js';
 import {wallCollisionFrame} from '../world/wall-collision-frame.js';
-import {nativeGateModelId} from '../world/gate-passages.js';
+import {isFixedGate,nativeGateModelId} from '../world/gate-passages.js';
 import {targetReservationKey,targetReserved,reservedApproachClear,reconcileTargetReservations} from './raid-target-reservations.js';
 import {applyCropImpact,cropImpactDamage,CROP_HIT_POINTS} from './crop-impact-health.js';
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),entrySelections=new WeakMap();
@@ -823,7 +823,7 @@ function nativeDesertIntroductoryLayout(state,animal,allowOpenGate=false){
  return state.biome==='desierto'&&raid?.daytime===false&&raid.pressureFacts?.introductory===true&&
    Number.isSafeInteger(raid.introCropLimit)&&raid.animals.length===1&&raid.animals[0]===animal&&
    state.structures[0]?.kind==='center'&&state.structures.slice(1).every(wall=>wall.kind==='wall'&&wall.status==='intact'&&
-     (!wall.gate||nativeGateModelId(wall.material)&&(wall.gateOpen===0||allowOpenGate&&wall.gateOpen>0&&wall.gateOpen<=1)));
+     (!wall.gate||isFixedGate(wall)||nativeGateModelId(wall.material)&&(wall.gateOpen===0||allowOpenGate&&wall.gateOpen>0&&wall.gateOpen<=1)));
 }
 function nativeDesertIntroductoryCohort(state,animal){
  return nativeDesertIntroductoryLayout(state,animal)&&state.workers.every(shelteredWorker);
@@ -831,9 +831,11 @@ function nativeDesertIntroductoryCohort(state,animal){
 function nativeDesertGatedMovingHomeCenterRaid(state,animal){
  const [worker]=state.workers;
  if(animal?.species!=='warthog'||!nativeDesertIntroductoryLayout(state,animal,true)||
-    state.workers.length!==1||worker.centerId!==state.structures[0].id||
-    !state.structures.some(wall=>wall.gate&&wall.gateOpen>0)||
-    state.structures.some(wall=>wall.gate&&wall.hp!==wall.maxHp))return false;
+    state.workers.length!==1||worker.centerId!==state.structures[0].id)return false;
+ const gates=state.structures.filter(wall=>wall.gate);
+ const movingGates=gates.filter(wall=>!isFixedGate(wall));
+ if(!gates.length||gates.some(wall=>wall.hp!==wall.maxHp)||
+    movingGates.length&&!movingGates.some(wall=>wall.gateOpen>0))return false;
  const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
  return spawn?.raidFacts.day===state.day&&spawn.raidFacts.daytime===false&&spawn.simulationTime<=state.elapsed&&
    spawn.raidFacts.actors?.some(actor=>actor.id===animal.id&&actor.species===animal.species)===true;
