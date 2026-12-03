@@ -19,6 +19,7 @@ export function createWebGpuVfxGeometry(root,{material=null,graph=webGpuVfxGeome
  const time={get value(){return currentTime;},set value(value){currentTime=value;mesh._wgVfxGeometryTime=value;}};
  function generation(geometry){const value=new THREE.Mesh(geometry,material);value._wgVfxGeometryEye=eye.value;value._wgVfxGeometryTime=currentTime;value.frustumCulled=false;value.renderOrder=3;value.raycast=()=>{};root.add(value);return value;}
  let mesh=generation(new THREE.BufferGeometry());
+ mesh.visible=false;
  return {get mesh(){return mesh;},eye,time,update(data){
   if(disposed)throw Error('VFX geometry disposed');if(!(data instanceof Float32Array)||data.length%11!==0)throw TypeError('Invalid VFX geometry data');
   const count=data.length/11,changed=!buffer||buffer.count<count;

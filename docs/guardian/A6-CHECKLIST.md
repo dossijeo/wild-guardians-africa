@@ -944,9 +944,9 @@ Con la hoja de zarzas inmóvil al 31,58 %, NVIDIA verificó tres recargas. La pr
 
 | Componente | Hecho | Límite de lo entregado |
 |---|---|---|
-| Geometría/reloj/política | Hojas autoradas, apertura de 0,6 s, proximidad, ocupación y espera en C++; mecanismo nativo marco/hoja/apoyo consumido por colisión y `NativeWall`. | Clase validada: puertas intactas sobre datum plano nativo de Desierto. No activado en la partida; integración y ciclo de vida son e-R3. |
+| Geometría/reloj/política | Hojas autoradas, apertura de 0,6 s, proximidad, ocupación y espera en C++; mecanismo nativo marco/hoja/apoyo consumido por colisión y `NativeWall`. | El perfil de calificación ya lo usa en recorridos ordinarios de Desierto, Sabana y Manglares con apoyo certificado. Otros apoyos y la activación general permanecen en e-R3. [Sabana](performance/native-savanna-mobile-gates-20261203.json) · [Estuario](performance/native-estuary-palisade-20261203.json). |
 | Barridos y protección | Contacto continuo contra cuerpos, objetos canónicos y otras hojas; veto previo de mutaciones incompatibles. La unión del mecanismo conserva todas sus regiones ocupadas. | No certifica apoyos arbitrarios/inclinados ni física de otras clases; se rechazan explícitamente. |
-| Timetable y fases | Esperas iniciales/intermedias, admisión atómica opt-in por puertas cerradas, cierre previo conservado hasta la inversión y suspensión/reanudación del sufijo con fases/presupuesto acumulados. | El lector de candidatos anterior sigue sin admitir. La nueva API exige el mecanismo validado de e-R1. No activa producto/GPU ni persistencia entre acciones/guardados. |
+| Timetable y fases | Esperas iniciales/intermedias, admisión atómica opt-in por puertas cerradas, cierre previo conservado hasta la inversión y suspensión/reanudación del sufijo con fases/presupuesto acumulados. | La adquisición exige el mecanismo validado de e-R1. El recorrido de calificación de Sabana conserva el cruce al recargar, las reservas de dos motores al sustituir Draw y el paso de Farm a Home y regreso. Queda extender la evidencia a otras cohortes. [Dos motores](performance/native-savanna-two-mobile-gates-20261203.json). |
 | Control directo y recibo GPU | Revocación por época/versión, canal independiente de preparación, frontera finita de tiempo ya ejecutado en nativo y recibo GPU ligado también a su versión de reloj. | f-R1 cerrado para el cohort nativo opt-in. Un recibo/reloj no resuelve todos los consumidores de producto, relevo ni aplicación gráfica de las mutaciones. |
 | Propuesta y commit condicionado | Overlays, residencia, props y terreno: propuestas nativas no efectivas, tickets de un uso, preflight y commit tras quiescencia/drenaje GPU. Incluye publicación pthread. | Dominio nativo actual y un consumidor causal opt-in. Faltan consumidores/relevo y recursos gráficos coordinados; no activar en partida. |
 
@@ -1220,8 +1220,18 @@ cuadro 85 confirma la ausencia del animal tras `RaidEnded`. La Empalizada
 sigue cerrada y el menú confirma el drenaje. Dos intentos anteriores se
 detuvieron en el arnés tras el primer envío válido al comparar la plantilla
 preparada con la referencia adquirida. Siguen pendientes los cortes físicos
-durante el golpe y la retirada, y la validación de cadencia.
+durante la retirada y la validación de cadencia.
 [Recibo NVIDIA del relevo](performance/native-estuary-sheltered-recovery-20261203.json).
+
+Al destruir Draw durante Strike27, el primer envío del sustituto conserva
+la adquisición 4 y `attack-11` a 0,30 s. Game confirma ese impacto una
+sola vez, completa el segundo, conserva la Empalizada cerrada y drena tras
+la retirada. El registro contiene ocho avisos de atributos de geometría de
+VFX. Una prueba con el compilador de Three produce los mismos cuatro avisos
+al visitar la malla vacía inicial. La malla queda ahora oculta hasta recibir
+vértices. Pasan 70 pruebas de geometría, combate, agricultura y Escudo.
+La retirada funcional y la corrección del compilador se acreditan por
+separado; queda comparar los avisos tras el cambio en hardware.
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
 inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,
