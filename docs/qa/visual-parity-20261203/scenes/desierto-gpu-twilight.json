@@ -1,0 +1,58 @@
+{
+  "save": "docs/qa/visual-parity-20261203/saves/desierto-fases.json.gz",
+  "sha256": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+  "pose": {
+    "position": [
+      76,
+      39.44037437438965,
+      37
+    ],
+    "target": [
+      60,
+      20.44037437438965,
+      0
+    ],
+    "biome": "desierto",
+    "quality": "media",
+    "clock": 300.3,
+    "elapsed": 10.900000000000013,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "backend": "gpu"
+  },
+  "state": {
+    "position": [
+      76,
+      39.44037437438965,
+      37
+    ],
+    "target": [
+      60,
+      20.44037437438965,
+      0
+    ],
+    "time": 300.3,
+    "elapsed": 10.900000000000013,
+    "backend": "WebGPU",
+    "sky": {
+      "closed": false,
+      "ready": true,
+      "night": 0.5132477440400416,
+      "failure": null
+    },
+    "resident": 12,
+    "ground": {
+      "experimental": true,
+      "error": null,
+      "chunks": 12
+    },
+    "lighting": {
+      "night": 0.5132477440400416,
+      "sun": 1.6655558654958917,
+      "ambient": 1.5380770303639626
+    },
+    "quality": "media"
+  },
+  "errors": []
+}

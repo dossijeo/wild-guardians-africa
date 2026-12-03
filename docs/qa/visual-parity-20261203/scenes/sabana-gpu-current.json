@@ -1,0 +1,49 @@
+{
+  "save": ".cache/flee-mixed/day2-start.json",
+  "sha256": "528c441ca341d26eada05e94de242cb231151356c0e033713bb99950bb5b537f",
+  "pose": {
+    "position": [
+      76,
+      28.668869972229004,
+      37
+    ],
+    "target": [
+      60,
+      9.668869972229004,
+      0
+    ],
+    "y": 0,
+    "biome": "sabana",
+    "quality": "media",
+    "clock": 0,
+    "elapsed": 599.99999999999,
+    "pauses": [
+      "visual-comparison"
+    ],
+    "backend": "gpu"
+  },
+  "state": {
+    "position": [
+      76,
+      28.668869972229004,
+      37
+    ],
+    "target": [
+      60,
+      9.668869972229004,
+      0
+    ],
+    "time": 0,
+    "elapsed": 599.99999999999,
+    "backend": "WebGPU",
+    "sky": {
+      "closed": false,
+      "ready": true,
+      "night": 1,
+      "failure": null
+    },
+    "resident": 25,
+    "quality": "media"
+  },
+  "errors": []
+}

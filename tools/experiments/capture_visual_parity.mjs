@@ -1,0 +1,78 @@
+import {createHash} from 'node:crypto';
+import {mkdir,readFile,writeFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {join} from 'node:path';
+import {gunzipSync} from 'node:zlib';
+
+const [mode,savePath,destination,phase='saved',referencePath]=process.argv.slice(2);
+const times={day:100,twilight:300.3,night:400};
+if(!['gl','gpu'].includes(mode)||!savePath||!destination||(!Object.hasOwn(times,phase)&&phase!=='saved')||(mode==='gpu'&&!referencePath))
+ throw Error('Usage: node tools/experiments/capture_visual_parity.mjs gl|gpu SAVE.json.gz OUTPUT_PREFIX saved|day|twilight|night [GL_RECEIPT.json]');
+const base=process.env.QA_BASE_URL??'http://127.0.0.1:5173';
+const require=createRequire(import.meta.url);
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE??'playwright');
+const source=await readFile(savePath);
+const raw=(savePath.endsWith('.gz')?gunzipSync(source):source).toString('utf8');
+const sha256=createHash('sha256').update(raw).digest('hex');
+const reference=referencePath?JSON.parse(await readFile(referencePath,'utf8')):null;
+if(reference&&reference.sha256!==sha256)throw Error('Different source save');
+const browser=await chromium.launch({channel:process.env.QA_BROWSER??'msedge',args:['--enable-unsafe-webgpu']});
+try {
+ const page=await browser.newPage({viewport:{width:832,height:512},deviceScaleFactor:1});
+ const errors=[];
+ page.on('pageerror',err=>errors.push(String(err)));
+ page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
+ await page.route(base+'/seed-visual',route=>route.fulfill({contentType:'text/html',body:'<!doctype html>'}));
+ await page.goto(base+'/seed-visual');
+ const slot=await page.evaluate(async({raw,hour})=>{
+  const {deserialize}=await import('/src/persistence/snapshots.js');
+  const {BrowserSaveRepository}=await import('/src/persistence/browser-saves.js');
+  const state=deserialize(raw);
+  if(hour!==null)state.time=hour;
+  state.pauses.push('visual-comparison');
+  await new BrowserSaveRepository(localStorage).save(state);
+  localStorage.setItem('wild-guardians:settings',JSON.stringify({quality:'media'}));
+  return state.slotId;
+ },{raw,hour:times[phase]??null});
+ await page.route('**/src/app/main.js*',async route=>{
+  const response=await route.fetch();
+  await route.fulfill({response,body:await response.text()+'\nglobalThis.visualWorld=()=>({world,state,screen,starting});'});
+ });
+ await page.goto(base+'/?wildEngineThreads=0',{waitUntil:'domcontentloaded'});
+ const menu=page.frameLocator('#native-menu');
+ await menu.locator('#hot-continue').click({timeout:60000});
+ await menu.locator('[data-production-save="'+slot+'"]').click();
+ await page.waitForFunction(()=>{const v=globalThis.visualWorld?.();return v?.screen==='game'&&!v.starting&&v.world;},null,{timeout:150000});
+ const pose=await page.evaluate(reference=>{
+  const {world:w,state}=visualWorld(),v=state.villages[0],y=v.y??w.nav?.field?.surface?.(v.x,v.z)??0;
+  if(w.raidCamera)w.raidCamera.update=()=>{};
+  w.controls.enableDamping=false;
+  w.setCameraExclusion?.(false);
+  const position=reference?.position??[v.x+16,y+22,v.z+37],target=reference?.target??[v.x,y+3,v.z];
+  const pin=()=>{
+   w.controls.target.fromArray(target);
+   w.camera.position.fromArray(position);
+   w.camera.fov=42;
+   w.camera.updateProjectionMatrix();
+   w.camera.lookAt(w.controls.target);
+   w.camera.updateMatrixWorld();
+  };
+  w.updateCamera=pin;pin();w.webGpuWorld?.sync();
+  const canvas=w.webGpuWorld?.canvas??w.canvas;
+  canvas.dataset.comparison='active';
+  for(const el of document.querySelectorAll('#stage > *'))if(el!==canvas&&!el.contains(canvas))el.style.visibility='hidden';
+  return {position,target,biome:state.biome,quality:w.quality,clock:state.time,elapsed:state.elapsed,pauses:state.pauses,backend:w.webGpuWorld?'gpu':'gl'};
+ },reference?.pose);
+ if(pose.backend!==mode)throw Error('Unexpected presentation backend');
+ await page.waitForTimeout(3000);
+ const state=await page.evaluate(async()=>{
+  const {world:w,state:s}=visualWorld(),d=await w.webGpuWorld?.client.inspect();
+  return {position:w.camera.position.toArray(),target:w.controls.target.toArray(),time:s.time,elapsed:s.elapsed,backend:d?.backend,sky:d?.sky,resident:d?.resident,ground:d?.ground,lighting:d?.lighting,quality:w.quality};
+ });
+ if(mode==='gpu'&&(state.backend!=='WebGPU'||!state.sky?.ready||!state.resident||state.ground?.error))throw Error('Incomplete WebGPU world: '+JSON.stringify(state));
+ if(reference&&['position','target','time','elapsed','quality'].some(k=>JSON.stringify(reference.state[k])!==JSON.stringify(state[k])))throw Error('Camera, clock or quality mismatch');
+ if(errors.length)throw Error(errors.join('\n'));
+ await mkdir(join(destination,'..'),{recursive:true});
+ await page.locator('[data-comparison=active]').screenshot({path:destination+'.png'});
+ await writeFile(destination+'.json',JSON.stringify({save:savePath,sha256,pose,state,errors},null,2));
+}finally{await browser.close();}

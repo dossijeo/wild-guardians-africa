@@ -1,0 +1,65 @@
+import {abs,attribute,cameraPosition,clamp,diffuseColor,dot,faceDirection,float,fwidth,max,min,mix,normalWorld,normalWorldGeometry,normalize,positionGeometry,positionWorld,pow,reference,smoothstep,sRGBTransferOETF,varying,vec3,vec4} from 'three/tsl';
+import {ART_PROFILES} from './biome-material-source.js';
+import {BIOME_IDS} from '../world/biome-ids.js';
+import {DAYLIGHT_BIOMES} from './final-daylight.js';
+import {globalNightLight} from './global-visual-lighting.js';
+
+const luma=vec3(.2126,.7152,.0722);
+
+function propSurface(shape){
+ // Bounds are in model space and come from LOD 0. Chunk bounds describe
+ // hundreds of instances and would make colour depend on the batch.
+ const box=reference('userData.artMinCrown','vec4'),size=reference('userData.artSizeLeaf','vec4');
+ const param=reference('userData.artWetGlow','vec2');
+ const rel=positionGeometry.sub(box.xyz).div(max(size.xyz,vec3(.01)));
+ const height=varying(clamp(rel.y,0,1));
+ const scale=attribute('wgScale','vec3'),yaw=attribute('wgRotation','vec2');
+ const envelope=normalize(vec3(rel.x.sub(.5).mul(1.8),rel.y.sub(box.w).mul(2.5).add(.1301),rel.z.sub(.5).mul(1.8))).div(scale);
+ const canopy=normalize(varying(normalize(vec3(yaw.x.mul(envelope.x).add(yaw.y.mul(envelope.z)),envelope.y,yaw.x.mul(envelope.z).sub(yaw.y.mul(envelope.x))))));
+ const texel=pow(max(diffuseColor.rgb,vec3(0)),1/2.2);
+ const leaf=smoothstep(.013,.115,texel.g.sub(texel.r.mul(.85))).mul(smoothstep(.028,.12,texel.g.sub(texel.b.mul(.85)))).mul(size.w);
+ const wet=param.x.mul(smoothstep(.04,.3,height).oneMinus());
+ const tinted=diffuseColor.rgb.mul(pow(mix(vec3(1),vec3(.63,.66,.54),wet.mul(leaf.mul(.5).oneMinus())),2.2));
+ const geometric=normalWorldGeometry.mul(faceDirection);
+ const normal=normalize(mix(normalize(mix(geometric,normalWorld,mix(.68,.1,leaf))),canopy,leaf.mul(shape[0])));
+ return {base:sRGBTransferOETF(tinted),leaf,height,normal,geometric,ao:mix(.8,1,smoothstep(0,.22,height)),glow:param.y};
+}
+
+// The ordinary artLighting416 branch for village units and instanced biome
+// props. Both use the same presentation colours and the existing solar shadow.
+export function worldArtOutput(biome,{light,night},shadowNode,{props=false}={}){
+ const art=ART_PROFILES[BIOME_IDS[biome]];
+ const lightAtNight=globalNightLight(true,biome);
+ const sunColor=vec3(...art.sun).mul(DAYLIGHT_BIOMES.has(biome)?vec3(1.35,1.12,.75):1);
+ const shade=mix(vec3(...art.shade),vec3(.065,.105,.19).mul(lightAtNight),night);
+ const middle=mix(vec3(.70,.77,.71),vec3(.14,.235,.42).mul(lightAtNight),night);
+ const sun=mix(sunColor,vec3(.31,.48,.78).mul(lightAtNight),night);
+ const surface=props?propSurface(art.shape):null;
+ const normal=surface?.normal??normalWorld,geometric=surface?.geometric??normal;
+ const drive=clamp(props?dot(normal,light).add(surface.leaf.mul(clamp(normal.y,0,1)).mul(art.shape[2])):dot(normal,light),0,1);
+ function artStep(edge,width){
+  const aa=max(width,min(fwidth(drive).mul(.8),.13));
+  return smoothstep(float(edge).sub(aa),float(edge).add(aa),drive);
+ }
+ const bands=mix(mix(shade,middle,artStep(.27,art.shape[1])),sun,artStep(.66,art.shape[1]*.90));
+ const coverage=shadowNode?shadowNode.r.oneMinus():float(0);
+ const illumination=mix(bands,shade,smoothstep(.16,.79,coverage).mul(art.params[2]));
+ const base=surface?.base??sRGBTransferOETF(diffuseColor.rgb);
+ let albedo=base;
+ if(props){
+  const botanical=vec3(...art.foliage).mul(clamp(dot(base,luma).sub(.30).mul(.55).add(.83),.72,1.17));
+  albedo=mix(base,botanical,surface.leaf.mul(art.params[0]));
+ }
+ let lit=pow(clamp(albedo,0,1),2.2).mul(illumination);
+ if(props){
+  const hot=smoothstep(.65,.93,base.r).mul(smoothstep(.12,.34,base.r.sub(base.g))).mul(smoothstep(.18,.35,base.b).oneMinus());
+  lit=lit.mul(mix(1,surface.ao,.52)).mul(mix(1,smoothstep(.26,.91,surface.height).mul(.17).add(.83),surface.leaf)).add(pow(base,2.2).mul(hot).mul(1.65).mul(surface.glow.greaterThan(.5).select(1,0)));
+ }
+ const filmic=pow(clamp(lit.mul(lit.mul(2.51).add(.03)).div(lit.mul(lit.mul(2.43).add(.59)).add(.14)),0,1),1/2.2);
+ const graded=mix(vec3(dot(filmic,luma)),filmic,art.params[3]);
+ const view=normalize(cameraPosition.sub(positionWorld));
+ let ink=smoothstep(.015,.10,abs(dot(geometric,view))).oneMinus().mul(art.shape[3]);
+ if(props)ink=ink.mul(surface.leaf.mul(.86).oneMinus());
+ const display=clamp(mix(graded,graded.mul(vec3(.48,.53,.53)),ink),0,1);
+ return vec4(sRGBTransferOETF(pow(display,2.2)),diffuseColor.a);
+}

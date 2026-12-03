@@ -1,0 +1,60 @@
+{
+  "save": "E:/wild-guardians-qa/native-menu-20261126/native-savanna-cold-refuge-nvidia.save.json",
+  "sha256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+  "pose": {
+    "position": [
+      76,
+      28.668869972229004,
+      37
+    ],
+    "target": [
+      60,
+      9.668869972229004,
+      0
+    ],
+    "y": 0,
+    "biome": "sabana",
+    "quality": "media",
+    "clock": 300.3,
+    "elapsed": 612.8999999999783,
+    "pauses": [
+      "qa-refuge-disk-cut",
+      "visual-comparison"
+    ],
+    "backend": "gpu"
+  },
+  "state": {
+    "position": [
+      76,
+      28.668869972229004,
+      37
+    ],
+    "target": [
+      60,
+      9.668869972229004,
+      0
+    ],
+    "time": 300.3,
+    "elapsed": 612.8999999999783,
+    "backend": "WebGPU",
+    "sky": {
+      "closed": false,
+      "ready": true,
+      "night": 0.5132477440400416,
+      "failure": null
+    },
+    "resident": 25,
+    "ground": {
+      "experimental": true,
+      "error": null,
+      "chunks": 25
+    },
+    "lighting": {
+      "night": 0.5132477440400416,
+      "sun": 1.6655558654958917,
+      "ambient": 1.5380770303639626
+    },
+    "quality": "media"
+  },
+  "errors": []
+}

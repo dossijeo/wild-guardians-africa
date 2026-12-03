@@ -1,0 +1,102 @@
+# Paridad visual de Wild Guardians
+
+## Qué recibe el jugador
+
+La referencia de arte es el perfil aprobado de cada bioma en la rama `codex/guardian-3d-animation`. `main.js` construye la escena WebGL con `approvedVisuals`. `approvedVisualSearch(biome)` compone el perfil que usa el material. Un parámetro explícito `visualLab` puede sustituirlo por otra receta. Esto importa especialmente en los informes históricos donde «main» designa una revisión anterior a la selección artística. [Perfil aprobado](../../../src/rendering/approved-visual-profile.js) · [Comparativa histórica de 36 pares finales](../global-visual-lab/accepted-main-review-20261023/README.md)
+
+Las capturas actuales entran por **Continuar**, con calidad media y el perfil de migración `VITE_PRESENTATION_BACKEND=webgpu-worker`, `VITE_WEBGPU_REMOTE_DRAW=true`, `VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE=true`. Los ajustes de este cambio están en los materiales que crea ese perfil. El usuario de la partida no tiene que añadir parámetros visuales. En particular, el campo de diagnóstico `ground.experimental` conserva su nombre histórico aun cuando el perfil integrado ha seleccionado ese proveedor. [Selección de capacidades](../../../src/app/webgpu-world-options.js) · [Creación de la escena](../../../src/rendering/webgpu-world-surface.js)
+
+## Capturas de partida
+
+[Guardado original, WebGL / WebGPU inicial / WebGPU actual](before-after.jpg) · [Seis biomas de día](day.jpg) · [Al atardecer](twilight.jpg) · [De noche](night.jpg) · [Métricas por escena](metrics.json) · [PNG y recibos individuales](scenes/)
+
+Se utilizó Edge sobre NVIDIA GTX 1660, canvas de 832 × 512 y FOV de 42°. Se ocultó el HUD y se fijó la cámara, incluyendo el control de cámara de incursión. Los originales comprimidos están en [saves](saves/). El tríptico del guardado original incluye el último ajuste del agua en los cuatro biomas acuáticos. Los paneles de las tres horas documentan el hito de materiales de edificios, árboles y rocas; durante esa serie se sustituyó el color provisional del agua. Las comparaciones conservan semilla, geometría del guardado, cámara, objetivo, calidad y tiempo de simulación para ambos motores. Las tres horas son copias de la misma partida con el tiempo visual 100, 300,3 y 400, cargadas por el repositorio público con la simulación pausada. Los contratos de Farm activos del guardado original de Sabana y Desierto impedían cambiar de turno. Para las tres horas se usaron otros dos guardados auténticos de esos biomas, identificados por el sufijo `-fases`. Los controles a la hora original también se conservan.
+
+Las columnas de luminancia usan Rec. 709 después de convertir cada canal sRGB a lineal. MAE RGB y percentil 95 usan diferencias absolutas entre bytes. El cálculo comprueba el SHA del guardado, cámara, hora, calidad y errores de ambos navegadores. Las diferencias de escena incluyen los objetos visibles y la extensión del terreno. La serie registra el aspecto de una recarga en pausa. La maduración de reflejos y transiciones dependientes del reloj requiere además una partida en marcha. El ensayo no mide tiempos de fotograma.
+
+Para repetir una pareja, sirve la rama en Vite una vez en cada perfil, indica el origen correspondiente mediante `QA_BASE_URL` y pasa una instalación de Playwright en `PLAYWRIGHT_MODULE` si no está instalada en el árbol. Desde la raíz:
+
+```text
+node tools/experiments/capture_visual_parity.mjs gl docs/qa/visual-parity-20261203/saves/manglares.json.gz .cache/paridad/manglar-gl twilight
+node tools/experiments/capture_visual_parity.mjs gpu docs/qa/visual-parity-20261203/saves/manglares.json.gz .cache/paridad/manglar-gpu twilight .cache/paridad/manglar-gl.json
+```
+
+En la captura de referencia se fijaron los tres archivos locales de WebGL con modificaciones concurrentes (`scene.js`, `character-preload.js`, `destruction-native.js`) a sus versiones publicadas en `dfe1b3b22`. Las correcciones de la migración se probaron en la superficie ordinaria con su preparación y su consumidor remoto.
+
+## Por qué cambiaban brillo y color
+
+| Etapa | WebGL aprobado | WebGPU integrado y resultado |
+|---|---|---|
+| Entrada | El atlas de albedo de modelos lleva sRGB. Normales, ARH (oclusión, rugosidad, altura), pesos y máscaras codifican datos. El panorama RGBE codifica radiancia. | La interpretación depende de la textura. El material de terreno lee valores de atlas y hace su conversión explícita. El atlas sRGB de edificios ya llega decodificado a `diffuseColor`. Etiquetar todos los mapas como sRGB alteraría normales, pesos y curvas. |
+| Luz | `SRGBColorSpace` y `ACESFilmicToneMapping` son la configuración del renderer. Varios materiales calculan luz, curva fílmica y gradación dentro del propio shader. El agua tiene `toneMapped=false`. | La superficie configura `LinearSRGBColorSpace`. En el camino directo estudiado Three escribe al canvas UNORM sin añadir una conversión sRGB de presentación. Cada `outputNode` que escribe color ya graduado debe entregar los valores que espera ese destino. Una textura HDR intermedia requiere considerar su semántica por separado. |
+| Salida del suelo | La curva artística y la conversión final de Three forman una cadena en el shader generado. | Los suelos nativos ya aplicaban explícitamente `sRGBTransferOETF(pow(filmic,2.2))`. La dominante residual variaba por material, orientación y máscara. Se recuperaron los parámetros diurnos y nocturnos efectivos del perfil y la respuesta a la sombra en los proveedores mapeados. |
+| Salida de fluidos | El shader toma color graduado, lo pasa a lineal y el fragmento final lo codifica para presentación. | Agua y lava terminaban tras el primer paso. Ahora devuelven el color graduado al destino directo. Se conservaron entradas, exposición, mezcla de noche y especular. |
+| Cielo | Panoramas RGBE con muestreo angular, máscara de nube, gradación de horizonte, tinte nocturno y estrellas. | Los mismos panoramas daban otro azul al faltar parte de esa receta. La altura de muestreo diurna se comparte ahora con los reflejos de entorno. La noche conserva su propio muestreo. |
+| Edificios | La aldea usa `artLighting416` con superficie 5. Lleva bandas de luz, tinta de borde, sombra, saturación y paleta por bioma. | Se aplicó la rama equivalente al atlas progresivo de las unidades de aldea. Centros destructibles, muros y personajes tienen dueños propios. |
+
+El control sobre **píxeles físicos** usa el error medio absoluto de canales RGB de 8 bits con la misma orientación de lectura. El cielo aislado tiene 256 × 256 píxeles por hora. La prueba de agua y lava usa 256 × 192, una superficie, la misma cámara y luz, semilla 712 y entorno uniforme. Esa última condición permite aislar el contrato de salida. La cobertura de orillas, el reflejo del paisaje y las sombras de actores solo se pueden juzgar en la partida.
+
+| Control | Antes | Después |
+|---|---:|---:|
+| Cielo de día | 15,656 | 0,0064 |
+| Cielo en transición | 9,916 | 0,1844 |
+| Cielo de noche | 7,174 | 0,0034 |
+| Agua, material regional | 65,644 | 0,00012 |
+| Lava, material de Volcanes | 37,931 | 0,1572 |
+
+[Cielo antes](sky-before/) · [Cielo después](sky-after/) · [Fluidos antes](fluids-before/) · [Fluidos después](fluids-after/)
+
+## Medición en la partida ordinaria
+
+En el tríptico del guardado original, la columna central ya incluye el nuevo cielo. Sirve de control anterior a los cambios de arena, edificios, objetos y fluidos. Los controles aislados anteriores sí comparan el cielo antiguo con el nuevo.
+
+| MAE RGB de la escena completa, sobre 255 | WebGPU inicial | WebGPU actual |
+|---|---:|---:|
+| Desierto | 19,67 | 13,29 |
+| Sabana | 29,43 | 12,80 |
+| Gran Río | 19,98 | 18,14 |
+| Manglares | 22,65 | 13,63 |
+| Gran Cañón | 21,99 | 16,48 |
+| Volcanes | 20,21 | 13,63 |
+
+La forma de las dunas se lee ahora desde la aldea. En el rectángulo de arena desnuda, la diferencia media pasó de 7,55 a 5,38 y la diferencia absoluta de luminancia lineal de 0,0348 a 0,0106. En el recorte de edificios pasó de 28,19 a 6,63 niveles RGB. En Gran Cañón, el rectángulo interior del cauce pasó de 21,70 a 3,37. Hubo un resultado intermedio importante: corregir solo la transferencia de salida dejó el cauce en **94,27** durante la pausa porque la previsualización todavía reflejaba blanco. El control de los panoramas originales descubrió y permitió corregir ese segundo defecto.
+
+En las seis vistas siguen viéndose diferencias. Las más claras son los estratos ausentes de las paredes de Gran Cañón, las manchas de suelo y orillas de Manglares, y la silueta lejana en varios biomas. En Sabana sigue habiendo cuerpos con superficies negras. Las medias incluyen toda la imagen y no bastan para identificar el material responsable de cada píxel.
+
+## Inventario y decisiones por componente
+
+| Trabajo histórico y referencia elegida | Equivalente y alcance en WebGPU | Diferencia observable o condición de cierre |
+|---|---|---|
+| Iluminación global estilizada, perfil por bioma y `finalDaylight`. Selección histórica en `907c399f6`, integración en `325e2d6b2`, luz diurna en `0fe27b052`. | Cielo, terrenos mapeados y aldea usan ahora la gradación efectiva. La luz direccional y hemisférica de escena conservan las intensidades ligadas a la hora. | Una luz del mismo valor produce resultados distintos entre PBR estándar, terreno pintado y siluetas de follaje. Comparar por familia de material. |
+| Cielo con nubes y entorno, `1954f39a8`. | Gradación y coordenadas del HDR diurno en `webgpu-native-sky`, agua y terrenos. Reutiliza instalación, mezcla y retirada de los recursos del cielo. | El fondo pasa la prueba aislada. El horizonte y la niebla también dependen de la geometría lejana, su máscara y el rango visible. |
+| Suelo y vegetación continua, máscaras residentes y variación regional. | Proveedores de Sabana/Gran Río, Manglares, Volcanes y Desierto. El dueño de hierba consume los recursos que presta el terreno. | Deben conservarse UV, normales, exposición y máscaras de uso por separado. Ver matriz de biomas. |
+| Holly cercano y lejano, `cb9ce9a27`, `e612c37df`. | Cuatro frondas, 32 triángulos, escalado y atlas originales. Corrección nocturna 1,12 → 1,55 en `b2035bef8`. Hierba diurna de Sabana y nocturna de ambas praderas en `dc4b3173d`. | En el control inicial WebGPU mantenía frondas a distancia. Sol integró el selector de WebGL (64 px iniciales, banda 60/68) y la corona/sombra por mata en `00123a3db`, con 150 pruebas. En baja solo se selecciona la representación precalculada. Queda medir el cruce en cámara móvil y comparar la sombra individual. |
+| Agua regional de dos frecuencias y reflexión ambiental, `11476b640`. Cañón atenúa la normal según el ángulo. | Grafo de agua ordinario, dos pendientes y reflejo del entorno, mezcla de noche, corrección de salida. Material de lava independiente. | Antes del fundido, el agua usaba la misma radiancia blanca de día y de noche. Se sustituyó por la media del hemisferio superior de cada panorama publicado, ponderada por ángulo sólido y comprobada contra los dos HDR. El fundido de entorno depende del reloj de presentación. Un arranque con partida pausada no demuestra por sí solo el reflejo maduro en movimiento. |
+| HiSSR, `802e6b1b8`. Captura de opacos, profundidad jerárquica, muestreo de pantalla y retorno a entorno al fallar el rayo. | Existe en `webgpu-water-reflection-capture`, `webgpu-hissr-trace` y `webgpu-water-hissr`. La opción actual `qa-webgpu-water-hissr` es de desarrollo. | La captura añade un pase de escena y reducciones de profundidad. Además, el target conserva sus dimensiones iniciales al cambiar el viewport. La readmisión completa de los dos materiales y de las mallas visibles sigue pendiente. Hay que medir la transferencia del color capturado al mezclarlo con radiancia de entorno, coste con cámara móvil y ausencia de realimentación. El agua aprobada de producto emplea entorno. |
+| Rebote de iluminación y oclusión ambiental geométrica en `cinematic-lighting` y `globalAO`. | Contactos residentes del terreno, sombras solares y receptores nativos. Los experimentos de rebote, visibilidad de sólidos y contactos de edificios tienen alcance propio. | Hay evidencia visual para subconjuntos de objetos. Faltan pares equivalentes para unificar rebote, autooclusión de follaje, edificio y piel animada. |
+| Texturas de árboles cercanos, atlas por especie y transición a originales. | `webgpu-near-tree-material` y `webgpu-biome-props` gestionan geometría, albedo, normales, LOD y atlas residentes. | El GLSL de referencia construye una normal de copa y mezcla la iluminación según altura, humedad y máscara de hoja. Se portó esa rama al material ordinario de instancias. Los límites de la especie provienen de LOD 0 y viajan por objeto. Los lotes siguen compartiendo el material. Faltan detalle lejano, oclusión ambiental geométrica y equivalencia de cobertura. |
+| Trabajadores y fauna. Antibrillos, pelaje y ojos, ajustes `bcaf2a00a` y `1310f236b`. | Los rosters nativos gestionan rigs y variantes de actividad, color y sombra. | Las poses lejanas en las capturas de biomas no permiten acreditar pelo, ojos ni respuesta del rostro. Hay que comparar material y pose estables en primer plano antes de cambiar variantes que comparten animación o picking. |
+| Aldeas y arquitectura. `assets`, `artLighting416`, variantes de taller y materiales de ruina. | Aldea por perfil, sobre el mismo atlas y material preparado. Centro, murallas, cúpula y escombros conservan grafos específicos. | Separar poblado de centro y de puerta móvil en la evaluación. Conservar buffers y preparación en daños y recuperación. |
+| Sombras, contacto y profundidad de efectos | Sombras solares y contactos en el suelo. Algunos recortes de alfa de bioma y receptores auxiliares requieren selección de QA. | Holly usa en la referencia mapa de sombra 2048 frente a 1024 en la superficie medida. Una subida global de resolución no recupera la sombra precalculada de coronas. Falta comparar humo y partículas sobre profundidad en combate. |
+| Distancia, niebla y horizontes | Hay módulos `webgpu-far-coverage` y `webgpu-far-impostor`. Las partidas estudiadas declaran 25 regiones cercanas residentes. | Siluetas distintas y cortes de horizonte persisten en escenas emparejadas. Tener módulos de cobertura no acredita que el último anillo esté dibujado en la misma vista. |
+
+[Decisión del sustrato de Manglares](../global-visual-lab/MANGROVE-FIXED512-DECISION.md) · [Árboles de cerca](../../lighting/tree-near-retexture/RESULTADOS.md) · [AO geométrica](../../lighting/global-ao/README.md) · [Comparación de paletas de agua](../global-visual-lab/biome-water-palette-review-20261022/README.md)
+
+## Matriz de los seis biomas
+
+| Bioma | Referencia artística | Integración ordinaria medida | Diferencia que queda |
+|---|---|---|---|
+| Desierto | Duna con normal aérea, microdesgaste residual, mesorrelieve y bandas suaves. | Mismo recurso `aerial_beach_01-normal.png`, escala 1/30, amplitud 0,65, desgaste 0,55 y base geométrica de borde/especular. | Se recupera el relieve en el suelo desnudo. Siguen diferencias de cobertura y siluetas distantes y de materiales de portón. |
+| Sabana | `savannaGround=fine`, hierba continua con máscara y detalle en árboles cercanos. | Luz diurna del suelo y de la hierba, luz nocturna 1,55 y aldea graduada. | Persisten diferencias de árboles, distribución visible de cobertura y suelo en zonas de desgaste. |
+| Gran Río | Suelo fino, islas de aldea, ribera terrosa, agua regional. | Ajustes de suelo e iluminación nocturna de hierba, aldea y salida del agua. Las constantes diurnas de hierba ya recibían el reemplazo regional. | Validar orilla de cauce, transición tierra/agua y acción del reflejo en movimiento. |
+| Manglares | Sustrato completo, musgo en dos orientaciones, mezcla con tierra y sedimento por distancia a agua; Holly con dos rangos; caché `fixed512`. | El dueño de suelo medido usa musgo, normales, entorno y contactos. Entran la iluminación mapeada, la luz nocturna de Holly y el grafo de copas de árboles. | El WebGL hornea cuatro canales estáticos (mezcla de musgo, cobertura, AO y rugosidad) a 512 con borde de un texel y deja iluminación y normales en vivo. Falta ese dato por región en la admisión WebGPU. La corona lejana ya está integrada y queda la comparación de su transición. |
+| Gran Cañón | Suelo cálido en sombra, estratos y normales suavizadas, ribera equilibrada, núcleo de agua opaco, horizonte, reflexión diurna calmada. | Suelo cálido, agua con normal atenuada a ángulos rasantes y salida corregida. | Paredes, detalle de la ribera y continuidad del canal/horizonte siguen siendo las diferencias mayores de la vista. |
+| Volcanes | Ceniza con máscara, roca estratificada, noche de espectro frío y lava aprobada. | Luz nocturna del suelo, salida de lava y aldea graduada. | Queda comprobar mezcla ceniza/roca, emisión de los sólidos y su transición hasta fondo. La lava aislada no cubre esas superficies. |
+
+## Criterios de promoción de variantes
+
+La caché de Manglares se eligió por comparación específica. Su decisión histórica incluye ensayos ABAB en baja con ahorros de 2,33–3,10 ms GPU frente al cálculo sin caché. Añadir ese cálculo completo por fragmento al material ordinario de WebGPU ignoraría la razón de la solución aprobada. La evaluación del reemplazo debe incluir admisión por región, invalidación de máscara, bordes y mipmaps, día/noche y una cámara que cruce regiones. [Resultados originales](../global-visual-lab/MANGROVE-FIXED512-DECISION.md)
+
+Las pruebas de paleta de agua documentan que la variante intermedia de Manglares resultaba demasiado gris. Los experimentos de bandas regulares de reflejo y de costra de lava tampoco constituyen por sí mismos una mejora aprobada. El punto de comparación es la selección final y su imagen, con los reflejos opcionales ensayados por separado. [Paleta y valoración por bioma](../global-visual-lab/biome-water-palette-review-20261022/README.md) · [Evaluación de lava](../global-visual-lab/volcanic-lava-art-approval-20261023.md)
+
+La paridad de una escena completa sigue abierta. Los resultados acreditan la transferencia del cielo y de fluidos, y la presencia de varios materiales portados en partidas normales. La revisión de los siguientes cambios puede reutilizar las mismas partidas y cámaras, con recortes específicos de hojas, cauce, horizonte o actor y el mismo reloj de presentación.

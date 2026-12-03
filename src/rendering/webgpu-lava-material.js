@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
-import {Fn,clamp,dot,float,floor,fract,fwidth,materialReference,max,min,mix,pow,positionWorld,sin,smoothstep,sqrt,sRGBTransferEOTF,uniform,vec2,vec3,vec4} from 'three/tsl';
+import {Fn,clamp,dot,float,floor,fract,fwidth,materialReference,max,min,mix,pow,positionWorld,sin,smoothstep,sqrt,uniform,vec2,vec3} from 'three/tsl';
 import {waterPalette,waterSeed,WATER_DEFAULTS} from './world-atmosphere.js';
 import {chunkClipOpacity} from './webgpu-chunk-clip.js';
 import {lavaColorRecipe} from './webgpu-material-graph-catalog.js';
@@ -26,7 +26,7 @@ export function createWebGpuLavaMaterial({color,seed,clockNode,clip=true}={}){
   const gap=sqrt(second).sub(sqrt(first)).toVar(),aa=max(fwidth(gap),.008).toVar(),edge=float(1).sub(smoothstep(float(.07).sub(aa),float(.22).add(aa),gap)),core=float(1).sub(smoothstep(float(.016).sub(aa.mul(.35)),float(.055).add(aa.mul(.35)),gap)),heat=sin(p.x.mul(.38).add(p.y.mul(.53)).sub(t.mul(.08))).mul(.5).add(.5);
   const crust=mix(inks[0],inks[1],heat.mul(.25).add(.40));let paint=mix(crust,inks[2],edge.mul(.90));paint=mix(paint,inks[3],core.mul(.75));paint=clamp(paint.mul(sin(t.mul(.6).add(p.x.mul(.21))).mul(.04).add(.96)),0,1).toVar();
   const lit=pow(max(paint,vec3(0)),vec3(2.2)).mul(2.15).toVar(),filmic=pow(clamp(lit.mul(lit.mul(2.51).add(.03)).div(lit.mul(lit.mul(2.43).add(.59)).add(.14)),0,1),vec3(1/2.2)),graded=filmic.mul(vec3(.99,1.03,1.07)).toVar(),luminance=dot(graded,vec3(.299,.587,.114)),result=mix(vec3(luminance),graded,1.02);
-  return sRGBTransferEOTF(vec4(result,1)).rgb;
+  return result;
  });
  colorNode=lava();byParameters.set(key,colorNode);
  }
