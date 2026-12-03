@@ -65,6 +65,13 @@ try {
  },reference?.pose);
  if(pose.backend!==mode)throw Error('Unexpected presentation backend');
  await page.waitForTimeout(3000);
+ if(mode==='gpu'&&process.env.QA_REQUIRE_HORIZON==='true'){
+  await page.waitForFunction(async()=>{
+   const {ground}=await visualWorld().world.webGpuWorld.client.inspect();
+   if(ground?.horizon?.failed)throw Error('Horizon preparation failed: '+ground.horizon.failed);
+   return !!ground?.horizon?.region;
+  },null,{timeout:45000,polling:350});
+ }
  const state=await page.evaluate(async()=>{
   const {world:w,state:s}=visualWorld(),d=await w.webGpuWorld?.client.inspect();
   return {position:w.camera.position.toArray(),target:w.controls.target.toArray(),time:s.time,elapsed:s.elapsed,backend:d?.backend,sky:d?.sky,resident:d?.resident,ground:d?.ground,lighting:d?.lighting,quality:w.quality};
