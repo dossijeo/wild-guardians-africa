@@ -16,16 +16,19 @@ import {serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {createSimulationAuthorityClient} from '../src/simulation/simulation-authority-client.js';
 async function pump(f,promise){let done=false,value,error;promise.then(v=>{done=true;value=v;},e=>{done=true;error=e;});for(let i=0;i<2000&&!done;i++)await f.present();assert(done,'removal did not settle');if(error)throw error;return value;}
-async function ordinary({solid=false,blessed=false,legacy=false,nativeWorkerLifecycle=false,onReady,onCommit}={}){
+async function ordinary({solid=false,blessed=false,legacy=false,nativeWorkerLifecycle=false,removeFromPair,onReady,onCommit}={}){
  const source=nativeFarmArrivalRouteFixture({peer:false}),state=structuredClone(source.state),worker=state.workers[0],center=state.structures.find(s=>s.id===worker.centerId),goal=centerServicePoint(center,state,.8);
  center.x+=-14-goal.x;center.z+=3.2-goal.z;Object.assign(worker,{x:-14,z:11.8});state.villages.find(v=>v.id===worker.villageId).entry={x:-14,z:11.8};state.ledger.balance=rational(100000);
  if(legacy){state.workers=[];state.tasks=[];}
  const gate={id:`structure-${state.nextId++}`,created:29207,kind:'wall',material:'zarzas',gate:!solid,x:solid?-6:-14,z:8.2,yaw:0,maxHp:60,hp:60,status:'intact',villageId:'village-1',cost:10,collapseRemaining:0,...(!solid?{gateOpen:0}:{})};
  state.structures.push(gate);if(blessed){const a=awakeningState(state);a.total++;gate.blessing={version:1,ordinal:a.total,day:state.day,at:state.elapsed};}
+ const nextGate=removeFromPair?{...gate,id:`structure-${state.nextId++}`,created:29208,z:5.3}:null;
+ if(nextGate)state.structures.push(nextGate);
  source.close();const chunks=[...Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`),'2,-1','2,0','2,1'];
  const f=await nativeProductionAuthority(state,{chunkKeys:chunks,nativeWorkerLifecycle,drawFarmGate:nativeWorkerLifecycle,onReady,onCommit});
  if(!legacy){await untilProduction(f,()=>f.records.some(r=>r.kind==='farm-arrival'&&r.committed));if(!solid){let opening=0;for(let i=0;i<100&&!(opening>0&&opening<1);i++){const s=f.advance(.05);await f.present();opening=s.structures.find(e=>e.id===gate.id).gateOpen;}assert(opening>0&&opening<1,'must remove during a real native swing');}}
- return {f,gate,command:{kind:'removeWall',id:'remove-swing-gate',targetId:gate.id}};
+ const target=removeFromPair==='closed'?nextGate:gate,survivor=removeFromPair?(target===gate?nextGate:gate):null;
+ return {f,gate:target,survivor,command:{kind:'removeWall',id:'remove-swing-gate',targetId:target.id}};
 }
 for(const preparerFirst of [false,true])test(`loss before the first Farm Stop24 preserves its gate (${preparerFirst?'preparer first':'hold first'})`,{timeout:30000},async t=>{
  let withheld,releaseReady,binding;
@@ -110,16 +113,18 @@ async function validateHeldFarmClient(source,nativeWorkerLifecycle,error){
   else assert.deepEqual((await attachment).recoveredWorkerRoute.execution,source.execution);
  }finally{client.dispose();}
 }
-for(const {preparerFirst,cold,afterGo} of [
+for(const {preparerFirst,cold,afterGo,removeFromPair,order} of [
  {preparerFirst:false},{preparerFirst:true},{preparerFirst:false,cold:true},
- {preparerFirst:false,afterGo:true},{preparerFirst:true,afterGo:true}
-])test(`loss after Farm Stop24 ${afterGo?'preserves committed removal':'preserves its gate before removal GO'} (${afterGo?preparerFirst?'after FIFO release':'before FIFO release':cold?'cold age zero':preparerFirst?'preparer first':'hold first'})`,{timeout:30000},async t=>{
+ {preparerFirst:false,afterGo:true,order:'before FIFO release'},{preparerFirst:true,afterGo:true,order:'after FIFO release'},
+ {preparerFirst:false,afterGo:true,removeFromPair:'opening',order:'opening gate of two'},
+ {preparerFirst:true,afterGo:true,removeFromPair:'closed',order:'closed gate of two'}
+])test(`loss after Farm Stop24 ${afterGo?'preserves committed removal':'preserves its gate before removal GO'} (${order??(cold?'cold age zero':preparerFirst?'preparer first':'hold first')})`,{timeout:30000},async t=>{
  let withheld,releaseReady;
  const ready=new Promise(resolve=>releaseReady=resolve),ports=new MessageChannel();
  const onReady=record=>{
   if(record.kind==='barrier-addition'){withheld=record;return afterGo?undefined:ready;}
  };
- let {f,gate,command}=await ordinary({nativeWorkerLifecycle:true,onReady});
+ let {f,gate,survivor,command}=await ordinary({nativeWorkerLifecycle:true,removeFromPair,onReady});
  let replacement,attached=false;
  try{
   if(cold){
@@ -138,14 +143,22 @@ for(const {preparerFirst,cold,afterGo} of [
   abandoned.catch(()=>{});
   const stopped=f.records.find(row=>row.kind==='farm-arrival-stop'&&row.committed),cut=f.snapshot(),at=cut.elapsed;
   const actorId=Number(cut.workers[0].id.slice(7)),gateId=Number(gate.id.slice(10));
+  const survivingId=survivor?Number(survivor.id.slice(10)):null;
   assert(stopped);
   assert.equal(cut.workers[0].nativeRouteAdmission,'native-farm-arrival-held');
   const old=f.host.inspect().nativeRouteFrame;
   const body=old.bindings.find(row=>row.nativeStopped?.actorId===actorId&&row.semantic==='relative');
   const oldMotor=old.bindings.find(row=>row.nativeStopped?.gateId===gateId);
+  const survivingMotor=survivor?old.bindings.find(row=>row.nativeStopped?.gateId===survivingId):null;
   assert(body?.projection);
   if(cold)assert.equal(body.projection.age,0);
   assert.equal(oldMotor.opening,Math.fround(cut.structures.find(row=>row.id===gate.id).gateOpen));
+  if(survivor){
+   const opening=cut.structures.find(row=>row.id===survivor.id).gateOpen;
+   assert.equal(survivingMotor?.opening,Math.fround(opening));
+   if(removeFromPair==='opening')assert(oldMotor.opening>0&&oldMotor.opening<1&&opening===0);
+   else assert(oldMotor.opening===0&&opening>0&&opening<1);
+  }
   let committed;
   if(afterGo){
    await preparing;
@@ -204,14 +217,20 @@ for(const {preparerFirst,cold,afterGo} of [
   const clock={nativeStopped:ref.selector,epoch:ref.epoch};
   const stoppedGroup=group([{...clock,semantic:'relative'},...['age',...Object.keys(NATIVE_STOP_POSE_FIELDS)]
    .map(stopField=>({...clock,semantic:'stop-value',stopField}))]);
-  const motor=group([{semantic:'stop-value',stopField:'opening',epoch:oldMotor.epoch,nativeStopped:oldMotor.nativeStopped}]);
+  const motorGroup=({epoch,nativeStopped})=>group([{semantic:'stop-value',stopField:'opening',epoch,nativeStopped}]);
+  const motor=motorGroup(oldMotor),remaining=survivingMotor?[motorGroup(survivingMotor)]:[];
   const frame=(groups,nativeWorldBoundary=ref.worldBoundary)=>replacement.frame(0,{nativeWorldBoundary,
    clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
   if(afterGo){
    await assert.rejects(frame([stoppedGroup],old.worldBoundary));
-   await assert.rejects(frame([stoppedGroup,motor]),/Replacement requires its bound worker clock/);
+   if(survivor)await assert.rejects(frame([stoppedGroup]),/Replacement requires its bound worker clock/);
+   await assert.rejects(frame([stoppedGroup,...remaining,motor]),/Replacement requires its bound worker clock/);
   }else await assert.rejects(frame([stoppedGroup]),/Replacement requires its bound worker clock/);
-  const groups=afterGo?[stoppedGroup]:[stoppedGroup,motor];
+  const groups=afterGo?[stoppedGroup,...remaining]:[stoppedGroup,motor];
+  async function submitBindings(groups){
+   const drawing=frame(groups);drawing.catch(()=>{});
+   await flush();await host.idle();host.present();await drawing;
+  }
   const drawing=frame(groups);drawing.catch(()=>{});
   await flush();await host.idle();
   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
@@ -224,14 +243,30 @@ for(const {preparerFirst,cold,afterGo} of [
    assert.equal(witness.removedGateId,gateId);
    assert.deepEqual(witness.worldBoundary,committed);
    assert.throws(()=>pick.getStoppedGate(oldMotor.nativeStopped,oldMotor.epoch),/no submitted projection/);
-   await assert.rejects(frame([stoppedGroup,motor]),{code:'remote-frame-native-route-obsolete'});
+   assert.equal((witness.stoppedGates??[]).length,remaining.length);
+   if(survivor){
+    assert.equal(witness.stoppedGates[0].nativeStopped.gateId,survivingId);
+    assert.equal(pick.getStoppedGate(survivingMotor.nativeStopped,survivingMotor.epoch).opening,survivingMotor.opening);
+    await submitBindings([stoppedGroup]);
+    await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted worker route/);
+    await submitBindings(groups);
+    assert.deepEqual(await f.authority.checkHeldDraw(30,hold,route),witness);
+   }
+   await assert.rejects(frame([...groups,motor]),{code:'remote-frame-native-route-obsolete'});
   }else assert.equal(pick.getStoppedGate(oldMotor.nativeStopped,oldMotor.epoch).opening,oldMotor.opening);
   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/restored its resources/);
   await f.attachRecoveredResources(replacement,{stoppedFarmGroups:[{selector:ref.selector,group:groups}]});attached=true;
   assert(f.authority.resumeNativeIntentProduction(hold));
   let after;
-  for(let i=0;i<150;i++){after=f.advance(.05);await f.present();if(after.workers[0].z<gate.z-.8)break;}
-  assert(after.workers[0].z<gate.z-.8,'The resumed Farm must cross the former gate position');
+  for(let i=0;i<240;i++){
+   after=f.advance(.05);await f.present();
+   if(survivor?after.workers[0].nativeRouteAdmission==='native-idle':after.workers[0].z<gate.z-.8)break;
+  }
+  if(survivor){
+   assert.equal(after.workers[0].nativeRouteAdmission,'native-idle');
+   assert(after.workers[0].z<Math.min(gate.z,survivor.z));
+   assert.equal(after.structures.find(row=>row.id===survivor.id).gateOpen,1);
+  }else assert(after.workers[0].z<gate.z-.8,'The resumed Farm must cross the former gate position');
   const acquisitions=f.records.filter(row=>row.kind==='farm-arrival'&&row.committed);
   assert.equal(acquisitions.length,2);
   assert(acquisitions.every(row=>row.resources.bodyId===ref.bodyId));
@@ -239,11 +274,12 @@ for(const {preparerFirst,cold,afterGo} of [
   if(afterGo){
    assert.deepEqual(after.ledger.entries,{...cut.ledger.entries,[command.id]:{n:'10',d:'1'}});
    assert.equal(after.events.filter(event=>event.type==='WallRemoved'&&event.targetId===gate.id).length,1);
-   assert.equal(acquisitions.at(-1).resources.gates.length,0);
+   assert.deepEqual(acquisitions.at(-1).resources.gates.map(row=>row.gateId),survivor?[survivingId]:[]);
   }else assert.deepEqual(after.ledger,cut.ledger);
   assert.deepEqual(f.faults,[]);assert.deepEqual(host.inspect().errors,[]);
   t.diagnostic(JSON.stringify({preparerFirst,cold:!!cold,at,age:witness.projection.age,body:ref.bodyId,world:ref.worldBoundary.ticket,
-    removal:withheld.resources.worldBoundary.ticket,opening:oldMotor.opening,crossedAt:after.elapsed}));
+    removal:withheld.resources.worldBoundary.ticket,removedGate:afterGo?gateId:null,opening:oldMotor.opening,
+    survivor:survivor?{gateId:survivingId,opening:survivingMotor.opening}:null,crossedAt:after.elapsed}));
  }finally{
   releaseReady();
   try{await f.close();}finally{if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}ports.port1.close();ports.port2.close();}

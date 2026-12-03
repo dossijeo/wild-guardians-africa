@@ -85,6 +85,22 @@ a la liberación del FIFO y se rechazaron el mundo anterior, el motor
 retirado y una prueba con otro mecanismo.
 [Recibo y límites](performance/native-farm-stop24-after-removal-recovery-20261203.json).
 
+### Retirada de uno de los dos portones de Farm23
+
+Desde el mismo guardado con dos portones, NVIDIA repitió la pérdida después
+del GO y antes del primer envío del mundo nuevo. Al retirar el portón que
+se estaba abriendo, el sustituto conservó el otro al 0 %. Al retirar el
+portón todavía cerrado, conservó el primero al 4,92 %. Ambos fences y el
+dibujo ordinario intermedio acreditaron la pose de Stop24, el mismo motor
+superviviente y la ausencia del otro.
+
+El mismo trabajador fue seleccionable y readquirió Farm23 sobre el cuerpo 1.
+El motor superviviente llegó al 100 %, el trabajador llegó a Idle y la partida
+volvió a quedar guardable. Cada ejecución mantuvo un solo abono de 10 monedas
+y drenó al salir. En CPU, omitir el motor superviviente impide tanto acreditar
+el primer dibujo como validar el fence posterior si falta en el último cuadro.
+[Recibo y límites](performance/native-farm-stop24-two-gate-removal-recovery-20261203.json).
+
 ## Reserva de Carry16 y del paseo posterior
 
 Game y WASM reproducen una orden diurna de retirada cuando la hoja del segundo

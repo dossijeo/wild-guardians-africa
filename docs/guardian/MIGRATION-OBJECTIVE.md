@@ -218,6 +218,8 @@ Con la retirada solicitada durante Farm23, NVIDIA verificó la pérdida de Draw 
 
 Después del GO de retirada, NVIDIA verificó que el sustituto muestra la pose de Stop24 en el mundo nuevo y mantiene retirado el motor aunque el Draw anterior nunca presentara ese mundo. El trabajador conservó picking, readquirió Farm23 sobre el cuerpo 1 y cruzó el lugar del portón con un solo abono de 10 monedas. La partida volvió a quedar guardable y el sustituto drenó. [Después del GO](performance/native-farm-stop24-after-removal-recovery-20261203.json).
 
+En un corredor Farm23 con dos portones, NVIDIA comprobó las retiradas del portón en apertura y del que aún estaba cerrado. El sustituto acreditó la pose detenida y el reloj del portón superviviente, permitió seleccionar al trabajador y readmitió Farm23 sobre el mismo cuerpo hasta Idle. Omitir el motor superviviente en un cuadro ordinario hace fallar el fence de recuperación en el control determinista. [Recibo de los dos cortes](performance/native-farm-stop24-two-gate-removal-recovery-20261203.json).
+
 Action15 conserva el riego en marcha al perder Draw. NVIDIA confirmó la edad del clip, el picking antes de reanudar, un solo riego y el regreso a Idle con el mismo cuerpo. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-action15).
 
 La pérdida de Draw durante Task14 conserva el corredor de riego adquirido. NVIDIA confirmó el mismo cuerpo y reloj en el sustituto, el picking y un solo riego tras reanudar desde el menú de Sabana 714. [Recorrido y límites](native-terminal-resource-recovery-20261120.md#reemplazo-terminal-durante-task14).
