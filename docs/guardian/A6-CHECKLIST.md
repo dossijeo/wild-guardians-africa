@@ -1275,6 +1275,18 @@ sustitutos drenan desde el menú. El control determinista exige ambos
 relojes y rechaza el paquete que omite el del portón.
 [Recibo de pérdida y reemplazo](performance/native-savanna-mobile-gate-recovery-20261203.json).
 
+Sabana 712 también admite la huida con dos portones móviles comprados.
+Farm23 reserva la Empalizada en x=62 y Zarzas en x=64. La guarda de la
+incursión exigía un solo propietario y rechazaba el primer avance tras
+`RaidSpawned` aun con ambas reservas válidas. Ahora compara el censo
+de motores con las reservas y conserva la validación de sesión, pose y
+apertura de cada propietario. Home18 cruza en orden inverso sobre el
+cuerpo 1. El regreso civil retoma ambos en el orden de ida sobre el cuerpo
+3. En CPU, la partida continua y Continuar coinciden en los seis cruces,
+los dos impactos, la economía y la llegada a Idle. El sustituto de prueba
+rechaza el primer envío cuando falta uno de los dos relojes de motor.
+[Control de dos portones](../../tests/native-farm-raid-flight-savanna.test.js).
+
 Si Farm23 llega a su destino mientras se prepara Stop24 para una huida,
 Home18 toma el extremo acreditado del mismo cuerpo. La autoridad comprueba
 la asignación, el reloj y el `RaidSpawned` original. La preparación vencida

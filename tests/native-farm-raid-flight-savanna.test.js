@@ -19,6 +19,7 @@ import {gatePortalPoints,nativeGateModelId} from '../src/world/gate-passages.js'
 import {fixedGateProxies} from '../src/world/wild-engine/spatial-wall-bridge.js';
 import {nativeFarmArrivalRouteSuccessor} from '../src/world/native-farm-arrival-route.js';
 import {sampleNativeGateOpening} from '../src/world/native-gate-presentation.js';
+import {recoveredNativeGateSamples} from '../src/world/native-worker-route-recovery.js';
 
 // Day two of the paid sabana712 microevent opening. The ordinary first night
 // left two living crops and zero tasks. The second hire cost 30.
@@ -48,15 +49,15 @@ async function gateConstruction(f,command){
  return result;
 }
 
-async function checkRestoredFarmGateRecovery(checkpoint,options,material){
+async function checkRestoredFarmGateRecovery(checkpoint,options){
  const f=await nativeProductionAuthority(deserialize(checkpoint.snapshot),{...options,...checkpoint});
  const ports=new MessageChannel();let draw,attached=false;
  try{
   await untilProduction(f,()=>f.records.some(row=>row.kind==='farm-arrival'&&row.committed));
   const first=f.host.inspect().nativeRouteFrame,initial=f.snapshot();
   const state=JSON.parse((await stepGateWorld(f)).snapshot),[worker]=state.workers;
-  const gate=state.structures.find(row=>row.gate),gateId=Number(gate.id.slice(10));
-  assert(gate.gateOpen>initial.structures.find(row=>row.id===gate.id).gateOpen&&gate.gateOpen<1);
+  const gates=state.structures.filter(row=>row.gate&&nativeGateModelId(row.material));
+  assert(gates.some(gate=>gate.gateOpen>initial.structures.find(row=>row.id===gate.id).gateOpen&&gate.gateOpen<1));
   const holding=f.authority.quiesceNativeIntentProduction({forLostDraw:true});
   f.gpu.device.destroy();f.retireResourceEndpoint();const hold=await holding;
   await untilProduction(f,()=>f.authority.nativeIntentControlStatus().current?.drained);
@@ -72,11 +73,13 @@ async function checkRestoredFarmGateRecovery(checkpoint,options,material){
   assert.equal(at,state.elapsed);
   assert.deepEqual([execution.x,execution.z,execution.yaw,execution.walkPhase],[worker.x,worker.z,worker.heading,worker.walkPhase]);
   assert.equal(ref.bodyId,1);
-  const [motor,...other]=resources.presentation.gates;
-  assert.equal(other.length,0);
-  assert.equal(motor.gateId,gateId);
-  assert.equal(motor.modelId,nativeGateModelId(material));
-  assert(Math.abs(sampleNativeGateOpening(motor,at)-gate.gateOpen)<1e-8);
+  const motors=resources.presentation.gates;
+  assert.equal(motors.length,gates.length);
+  for(const gate of gates){
+   const motor=motors.find(row=>row.gateId===Number(gate.id.slice(10)));
+   assert.equal(motor?.modelId,nativeGateModelId(gate.material));
+   assert(Math.abs(sampleNativeGateOpening(motor,at)-gate.gateOpen)<1e-8);
+  }
   const clock={version:1,epoch:1,elapsed:at,safeUntil:at,anchorAbsoluteMs:0,paused:true,segments:[]};
   const render=async value=>{
    const frame=draw.frame(value,{clock,nativeWorldBoundary:boundary}).catch(error=>error);
@@ -84,15 +87,16 @@ async function checkRestoredFarmGateRecovery(checkpoint,options,material){
   };
   const timing={epoch,semantic:'relative',resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)};
   draw.client.registerClockBinding(draw.buffer,{byteOffset:0,...timing,nativeFarmArrival:ref});
+  const registerMotor=(motor,index)=>draw.client.registerClockBinding(draw.buffer,{byteOffset:4*(index+1),...timing,nativeGate:{gateId:motor.gateId,worldBoundary:boundary}});
+  motors.slice(0,-1).forEach(registerMotor);
   assert.match((await render(1)).message,/Replacement requires its bound worker clock/);
   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
-  draw.client.registerClockBinding(draw.buffer,{byteOffset:4,...timing,nativeGate:{gateId,worldBoundary:boundary}});
+  registerMotor(motors.at(-1),motors.length-1);
   const submitted=await render(2);assert(!(submitted instanceof Error),submitted?.message);
   const proof=await f.authority.checkHeldDraw(30,hold,route),age=floorFloat32(at-epoch);
   assert(age>0);
   assert.equal(proof.relativeTime,age);
-  assert.equal(proof.gateElapsed,epoch+age);
-  assert.equal(proof.nativeGate.gateId,gateId);
+  assert.deepEqual(recoveredNativeGateSamples(proof),motors.map(({gateId})=>({nativeGate:{gateId,worldBoundary:boundary},gateElapsed:epoch+age})));
   const second=await render(3);assert(!(second instanceof Error),second?.message);
   assert.deepEqual(await f.authority.checkHeldDraw(30,hold,route),proof);
   await f.attachRecoveredResources(draw);attached=true;
@@ -196,6 +200,87 @@ test('a paid fixed passage in Savanna preserves Farm and Home crossings after Co
   const actual=await finish(cold);
   assert.deepEqual(actual,expected);
  }finally{await cold.close();}
+});
+
+test('paid Savanna Zarzas and Palisade carry the same Farm and Home corridors through Continue',async()=>{
+ const initial=source();initial.dayPlan.at=initial.time+12;
+ const options={...gateWorld,drawFarmGate:true},planes=[['zarzas',64,10],['empalizada',62,20]];
+ let saved;
+ async function finish(f,capture=false){
+  let prior=f.snapshot().workers[0];
+  const crossings=[],events=[];
+  for(let turn=0;turn<1500;turn++){
+   await untilProduction(f,()=>f.authority.nativeIntentProductionStatus().phase==='idle');
+   const result=await stepGateWorld(f),state=JSON.parse(result.snapshot),[worker]=state.workers;
+   events.push(...result.events.filter(event=>['RaidSpawned','AnimalLogicalHit','RaidEnded'].includes(event.type)));
+   const gates=planes.map(([material])=>state.structures.find(gate=>gate.gate&&gate.material===material));
+   for(const gate of gates)if(prior.x<gate.x&&worker.x>=gate.x||prior.x>gate.x&&worker.x<=gate.x){
+    const z=prior.z+(worker.z-prior.z)*(gate.x-prior.x)/(worker.x-prior.x);
+    assert(Math.abs(z-gatePortalPoints(gate)[0].z)<.12);
+    assert.equal(gate.gateOpen,1);
+    crossings.push({x:gate.x,at:state.elapsed,admission:worker.nativeRouteAdmission});
+   }
+   prior=worker;
+   if(capture&&!saved&&worker.nativeRouteAdmission==='native-farm-arrival'&&gates[0].gateOpen===0&&gates[1].gateOpen>.2&&gates[1].gateOpen<.65){
+    const snapshot=await f.command({kind:'snapshot',visualTerrain:true,nativeAuthorityCheckpoint:true});
+    const disk=prepareWorkerCheckpoint(snapshot,{slotId:initial.slotId,policy:{nativeAuthority:true},savedAt:1});
+    assert(disk.saved);
+    const cut=disk.state.workerNativeAuthorityCheckpoint.civilFarmGate;
+    assert.equal(cut?.at,state.elapsed);
+    assert.deepEqual(cut.gates,gates.map(gate=>({id:gate.id,opening:gate.gateOpen})));
+    assert.deepEqual(cut.program.motors.map(row=>row.gateId).sort((a,b)=>a-b),gates.map(row=>Number(row.id.slice(10))));
+    saved=serialize(disk.state);
+   }
+   if(events.some(event=>event.type==='RaidEnded')&&worker.nativeRouteAdmission==='native-idle'){
+    const [far,near]=gates.map(gate=>Number(gate.id.slice(10)));
+    const routes=f.records.filter(row=>row.committed&&['home-route','farm-arrival'].includes(row.kind)&&row.resources.gates.length);
+    assert.deepEqual(routes.map(row=>[row.kind,row.resources.bodyId,row.resources.gates.map(gate=>gate.gateId)]),
+     [['farm-arrival',1,[near,far]],['home-route',1,[far,near]],['farm-arrival',3,[near,far]]]);
+    assert.deepEqual(crossings.map(row=>[row.x,row.admission]),[[62,'native-farm-arrival'],[64,'native-farm-arrival'],
+     [64,'native-home'],[62,'native-home'],[62,'native-farm-arrival'],[64,'native-farm-arrival']]);
+    assert.deepEqual(events.filter(event=>event.type==='AnimalLogicalHit').map(event=>event.targetId),['plant-5','plant-7']);
+    assert.equal(worker.id,initial.workers[0].id);
+    assert.equal(worker.hits,0);
+    assert.deepEqual(f.faults,[]);
+    return {elapsed:state.elapsed,ledger:state.ledger,events,crossings};
+   }
+  }
+  assert.fail('The worker must return through both gates and reach Idle');
+ }
+ const live=await nativeProductionAuthority(initial,options);
+ let expected;
+ try{
+  await untilProduction(live,()=>live.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  for(const [a,b] of [[-12,-2],[2,12]]){
+   const flank=await gateConstruction(live,{kind:'buildWallChain',id:`two-motors-flank-${a}`,material:'zarzas',
+    points:[[64,a],[64,b]],options:{smooth:false,snap:false}});
+   assert.equal(flank.value,true,flank.rejection);
+  }
+  for(const [material,x,cost] of planes){
+   const structure={kind:'wall',gate:true,material,x,z:0,yaw:Math.PI/2};structure.z-=gatePortalPoints(structure)[0].z;
+   const id=`two-motors-${material}`,placed=await gateConstruction(live,{kind:'placeStructure',id,structure});
+   assert.equal(placed.value,true,placed.rejection);
+   assert.deepEqual(live.snapshot().ledger.entries[id],{n:String(-cost),d:'1'});
+  }
+  expected=await finish(live,true);
+  assert(saved);
+ }finally{await live.close();}
+
+ const disk=deserialize(saved),catalog=JSON.parse(readFileSync(new URL('../public/content/villages.json',import.meta.url),'utf8'));
+ assert(canRestoreWorkerOnly(disk,{loaded:true,earlyNative:true,earlyGpu:true,noWebgl:true,cameraTerrain:true}));
+ const {initial:checkpoint}=prepareSavedWorkerCheckpoint(saved,catalog,{normalizeForStart:true});
+ const cold=await nativeProductionAuthority(deserialize(checkpoint.snapshot),{...options,...checkpoint});
+ try{
+  await untilProduction(cold,()=>cold.records.some(row=>row.kind==='farm-arrival'&&row.committed));
+  const frame=cold.host.inspect().nativeRouteFrame;
+  assert.equal(frame.clockElapsed,disk.elapsed);
+  assert.equal(frame.bindings.find(row=>row.nativeFarmArrival).relativeTime,0);
+  assert.deepEqual(frame.bindings.filter(row=>row.nativeGate).map(row=>row.nativeGate.gateId).sort((a,b)=>a-b),
+   disk.workerNativeAuthorityCheckpoint.civilFarmGate.gates.map(row=>Number(row.id.slice(10))));
+  assert.deepEqual(cold.snapshot().structures.filter(row=>row.gate),disk.structures.filter(row=>row.gate));
+  assert.deepEqual(await finish(cold),expected);
+ }finally{await cold.close();}
+ await checkRestoredFarmGateRecovery(checkpoint,options);
 });
 
 async function checkSavannaGateNight(f,workerId,material){
@@ -369,7 +454,7 @@ test(`a paid Savanna ${material} opens for Farm, Home and the civilian return th
   if(material!=='empalizada')await checkSavannaGateNight(cold,disk.workers[0].id,material);
  }finally{await cold.close();}
 
- if(material!=='empalizada')await checkRestoredFarmGateRecovery(checkpoint,options,material);
+ if(material!=='empalizada')await checkRestoredFarmGateRecovery(checkpoint,options);
 
  if(material==='zarzas'){
   const lateStop={at:initial.elapsed-initial.time+12,released:false};
