@@ -1103,9 +1103,16 @@ edad cero, con el cuerpo 1, la pose, las fases y el motor 1000001 a
 t10,60. Home18 cruzó el mismo portón con ese cuerpo. Tras cuatro golpes
 distintos al centro, el trabajador regresó por el vano con el cuerpo 3
 y llegó a Idle sin heridas. El menú confirmó el cierre del sustituto.
-Queda verificar reforzado en hardware y extender la prueba de apoyo de
-portones móviles a otros biomas.
 [Recibo NVIDIA de empalizada](performance/native-palisade-cold-recovery-20261203.json).
+
+El mismo recorrido físico con reforzado pagado recargó la hoja al 30,37 %.
+Tras perder el dispositivo, el frame 1 del sustituto presentó Farm23 a
+edad cero con el cuerpo 1, la pose, las fases y el motor 1000001 a t10,40.
+Farm23 y Home18 cruzaron el vano con ese cuerpo. Tras cuatro golpes al
+centro y la retirada del animal, el trabajador regresó por el vano con el
+cuerpo 3 y llegó a Idle sin heridas. El menú drenó el Draw de reemplazo.
+La prueba de apoyo de portones móviles en otros biomas sigue pendiente.
+[Recibo NVIDIA de reforzado](performance/native-reinforced-gate-cold-recovery-20261203.json).
 
 En Sabana 712, un vano fijo de Adobe girado y comprado por 35 en terreno
 inclinado conserva sus tres polígonos nativos. La ruta adquirida de Farm23,
