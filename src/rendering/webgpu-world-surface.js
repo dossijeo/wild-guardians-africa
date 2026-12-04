@@ -4,7 +4,7 @@ import {centerRuinRetirements,centerRuinStrikeCompletions,centerSource,matchesCe
 import {copyNativeRecoveryGroup,copyNativeRuinMotors,copyPendingFlightRecovery,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredSharedWorkerGate,requiresStationaryCropWaveProof} from '../world/native-worker-route-recovery.js';
 import {pendingWorkerRecoveryMatches} from '../world/native-pending-worker-recovery.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropProposal,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference,nativeAnimalCropSuccessor} from '../world/native-animal-crop-resource.js';
-import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePendingNightCenterMatches,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
+import {nativeAnimalCropPublicationMatches,nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePendingNightCenterMatches,nativeRaidFlightWorker,nativeShelteredSavannaCropWave,nativeShelteredWaveCenter,savedMovingHomeFlightRetreat,savedRaidStrike} from '../simulation/raids.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../simulation/native-crop-wave-checkpoint.js';
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
@@ -1192,9 +1192,9 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     };
     const unacquiredFlightCurrent=()=>{
       if(!unacquiredFlight)return true;
-      const {home,animal}=unacquiredFlight,worker=state.workers[0],beast=state.raid?.animals[0];
+      const {home,animal}=unacquiredFlight,worker=nativeRaidFlightWorker(state),beast=state.raid?.animals[0];
       const retreat=animal.purpose==='retreat'&&savedMovingHomeFlightRetreat(state,beast,worker);
-      return state.elapsed===unacquiredFlight.at&&state.workers.length===1&&state.raid?.animals.length===1&&
+      return state.elapsed===unacquiredFlight.at&&!!worker&&state.raid?.animals.length===1&&
         (unacquiredFlight.openingGates??[]).every(gate=>state.structures.some(row=>row.id==='structure-'+gate.gateId&&row.gateOpen===gate.opening))&&
         worker.id==='worker-'+home.actorId&&worker.nativeRouteAdmission==='pending-raid-flight-resources'&&
         worker.status==='fleeing'&&worker.running===false&&worker.gateWaiting===false&&worker.heading===home.pose.yaw&&

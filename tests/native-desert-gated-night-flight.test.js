@@ -384,6 +384,90 @@ test('a Desert night raid reissues the occupied open gate crossing from the same
  }finally{await restored.close();}
 });
 
+test('a Desert night raid and a cold reload retain the gate crossing with a second paid worker at home',{timeout:120000},async()=>{
+ const name='./fixtures/desierto712-d1-two-paid-workers-gate-crossing.json.gz';
+ const initial=deserialize(gunzipSync(readFileSync(new URL(name,import.meta.url))).toString());
+ // Keep the paid roster, gate and live route from play. Move only the night
+ // plan's clock to put RaidSpawned inside that crossing.
+ initial.time=322.99;
+ initial.nightPlan.at=323;
+ const [crossing,refuge]=initial.workers;
+ initial.workers.reverse();
+ assert.equal(crossing.nativeRouteAdmission,'native-home');
+ assert.equal(refuge.status,'home');
+ const gate=gateOf(initial);
+ const onRefuge=(current,frame)=>{
+  const peer=current.workers.find(worker=>worker.id===refuge.id);
+  for(const key of ['status','personId','contractDay','centerId','villageId','x','z','heading','walkPhase','runPhase','carryPhase','runRemaining'])
+   assert.equal(peer[key],refuge[key],`Refuged worker changed ${key}`);
+  assert(!peer.nativeRouteAdmission&&!peer.raidReturn&&!peer.hits&&!peer.path?.length);
+  assert(!frame?.bindings.some(row=>row.nativeHome?.actorId===Number(refuge.id.slice(7))));
+ };
+ const settle=async world=>{
+  if(world.authority.nativeIntentProductionStatus().active)
+   await untilProduction(world,()=>!world.authority.nativeIntentProductionStatus().active);
+ };
+ const facts=events=>events.filter(event=>['StructureHit','AnimalLogicalHit','AnimalRetreating','RaidEnded'].includes(event.type))
+  .map(({type,targetId,attackId,structureHit,simulationTime})=>({type,targetId,attackId,hp:structureHit?.hp,at:simulationTime}));
+ let disk,first,consequences;
+ const world=await open(serialize(initial));
+ try{
+  const {events,shared}=await playNight(world,async({current,frame,home,animal})=>{
+   onRefuge(current,frame);
+   if(!disk&&home?.nativeHome.sourceRequest.raidSpawnSequence&&animal){
+    assert(frame.bindings.some(row=>row.nativeGate?.gateId===7));
+    disk=await saveCheckpoint(world,initial.slotId);
+   }
+   await settle(world);
+  });
+  assert(disk);
+  const civil=world.records.find(row=>row.kind==='home-route'&&row.committed&&!row.resources.nativeHome.sourceRequest.raidSpawnSequence);
+  const spawn=events.find(event=>event.type==='RaidSpawned'),source=shared.home.nativeHome.sourceRequest;
+  assert.equal(`worker-${source.actorId}`,crossing.id);
+  assert.equal(source.bodyId,civil.resources.nativeHome.bodyId);
+  assert.equal(source.requestedAt,spawn.simulationTime);
+  assert(Math.hypot(source.pose.x-gate.x,source.pose.z-gate.z)<source.pose.radius);
+  assert.equal(shared.animal.nativeAnimalCrop.purpose,'center');
+  assert.equal(world.records.filter(row=>row.kind==='home-arrival'&&row.committed).length,1);
+  assert(world.snapshot().workers.every(worker=>worker.status==='home'&&!worker.hits));
+  assert.deepEqual(world.snapshot().ledger,initial.ledger);
+  first=shared.home.nativeHome.worldBoundary;
+  consequences=facts(events);
+ }finally{await world.close();}
+
+ const fake=structuredClone(disk);
+ fake.workers.find(worker=>worker.id===refuge.id).x+=.25;
+ await assert.rejects(open(serialize(fake)),/Native raid flight rejected its saved Home corridor: -4/);
+
+ const restored=await open(serialize(disk));
+ try{
+  await untilProduction(restored,()=>restored.records.some(row=>row.cropBinding?.reference.kind===26));
+  const current=restored.snapshot();
+  await restored.present();
+  const frame=restored.host.inspect().nativeRouteFrame;
+  onRefuge(current,frame);
+  const home=frame?.bindings.find(row=>row.nativeHome?.actorId===disk.workerNativeAuthorityCheckpoint.raidFlight.actorId&&row.semantic==='relative');
+  const animal=frame?.bindings.find(row=>row.nativeAnimalCrop?.kind===26&&row.semantic==='relative');
+  assert(home&&animal);
+  assert.equal(current.elapsed,disk.elapsed);
+  assert.equal(frame.clockElapsed,disk.elapsed);
+  assert(frame.bindings.some(row=>row.nativeGate?.gateId===7));
+  assert.notEqual(home.nativeHome.worldBoundary.authorityEpoch,first.authorityEpoch);
+  for(const row of [home,animal]){
+   assert.equal(row.executionEpoch,disk.elapsed);
+   assert.equal(row.relativeTime,0);
+  }
+  const {events}=await playNight(restored,async({current,frame})=>{
+   onRefuge(current,frame);
+   await settle(restored);
+  },{home,animal});
+  assert.equal(events.filter(event=>event.type==='RaidSpawned').length,0);
+  assert.deepEqual(facts(events),consequences);
+  assert(restored.snapshot().workers.every(worker=>worker.status==='home'&&!worker.hits));
+  assert.deepEqual(restored.snapshot().ledger,initial.ledger);
+ }finally{await restored.close();}
+});
+
 test('a Desert night raid reissues Home through a fixed passage and restores both bodies',{timeout:90000},async()=>{
  const initial=nightFixture();
  const previousGate=gateOf(initial);

@@ -4,7 +4,7 @@ import {nativeInitialIdleLiveState,nativeInitialIdleSavedState} from '../world/n
 import {nativeIdleStrollLiveState,nativeIdleStrollSavedState} from '../world/native-idle-stroll-state.js';
 import {validDamageProfile} from '../simulation/raid-agricultural-impact.js';
 import {unlockedCinematicAct} from '../app/campaign-cinematics.js';
-import {nativeMovingHomeCenterRaid} from '../simulation/raids.js';
+import {nativeMovingHomeCenterRaid,nativeRaidFlightWorker} from '../simulation/raids.js';
 import {validateAwakenings} from '../simulation/awakenings.js';
 import {validateBlessings} from '../simulation/blessings.js';
 import {validateMicroState} from '../microevents/economy.js';
@@ -150,7 +150,7 @@ export function validateSnapshot(state,{livePhysics=false}={}) {
       // retains its actual WALK remaining/anchor; loading requires a fresh declaration.
       if(strolling)(livePhysics&&worker.nativeRouteAdmission==='native-idle-stroll'?nativeIdleStrollLiveState:nativeIdleStrollSavedState)(state,worker);
       const movingHomeFlight=nativeMovingHomeCenterRaid(state)&&Number.isSafeInteger(state.raid.introCropLimit)&&
-        state.raid.animals?.length===1&&state.workers.length===1&&
+        state.raid.animals?.length===1&&nativeRaidFlightWorker(state)===worker&&
         ['pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission);
       // Retreat can trigger defeat before Home19 or the last center's ruin.
       // The terminal live frame still owns the frozen Home18 at that clock.

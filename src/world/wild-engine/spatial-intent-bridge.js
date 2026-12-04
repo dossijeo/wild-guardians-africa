@@ -15,7 +15,7 @@ import {nativeMotionPresentationMatches} from '../native-motion-presentation-mat
 import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
 import {fixedBarrierOwnerMatches} from './spatial-wall-bridge.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
-import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
+import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit} from '../../simulation/raids.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
 import {nativePendingNightCenterMatches} from '../../simulation/raids.js';
@@ -1202,7 +1202,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   const nativeRaidFlightMember=(state,animal)=>{
     const f=raidFlight;
     if(!f||state!==owningState||state.raid!==f.raid||state.raid?.animals.length!==1||animal!==f.animal||
-       state.workers.length!==1||state.workers[0]!==f.worker||animal.magicDown||animal.magicStunUntil>state.elapsed)return null;
+       nativeRaidFlightWorker(state)!==f.worker||animal.magicDown||animal.magicStunUntil>state.elapsed)return null;
     const w=f.worker;
     if(encounterRecoveryCurrent(state,w))return w;
     const exitHome=w.recoveryExitRemaining>0?nativeHomeRequestReference(w.id):null;
@@ -1287,7 +1287,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   function declareRaidFlightPair(state,animal,worker,event,body,paceCenter,select,nav,{carryAtGates=false,carryCrop=false}={}){
     const movingHome=nativeWorkerLifecycle&&nativeMovingHomeCenterRaid(state,animal);
     if(!(movingHome||qualifyFarmFlee&&state.raid?.daytime&&animal.species==='warthog')||state!==owningState||
-       state.raid.animals[0]!==animal||state.workers[0]!==worker||!Number.isSafeInteger(event)||event<=0||!Number.isSafeInteger(body)||body<=0)return false;
+       state.raid.animals[0]!==animal||nativeRaidFlightWorker(state)!==worker||!Number.isSafeInteger(event)||event<=0||!Number.isSafeInteger(body)||body<=0)return false;
     const farm=nativeFarmArrivalRouteBinding(worker.id),home=nativeHomeRequestReference(worker.id),
       stroll=worker.nativeRouteAdmission==='pending-idle-flight-stop'?nativeIdleStrollBinding(worker.id):null,
       task=worker.nativeRouteAdmission==='pending-task-flight-stop'?nativeTaskStartBinding(worker.id):null;

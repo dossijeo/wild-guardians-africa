@@ -818,6 +818,19 @@ export function retreatAnimal(s,a,reason='magic',nav={}) {
  release(s,a,nav);a.hitApplied=true;a.attackRemaining=0;beginRetreat(s,a,nav,reason);
 }
 const shelteredWorker=worker=>worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission;
+// Select the one civil participant in the moving Home/animal pair. The
+// authority separately verifies the native absence of each sheltered peer.
+export function nativeRaidFlightWorker(state){
+ if(state.workers.length===1)return state.workers[0];
+ if(state.biome!=='desierto'||state.raid?.daytime!==false)return null;
+ let flight=null;
+ for(const worker of state.workers){
+  if(shelteredWorker(worker))continue;
+  if(flight)return null;
+  flight=worker;
+ }
+ return flight;
+}
 function nativeDesertIntroductoryLayout(state,animal,allowOpenGate=false){
  const raid=state.raid;
  return state.biome==='desierto'&&raid?.daytime===false&&raid.pressureFacts?.introductory===true&&
@@ -829,9 +842,9 @@ function nativeDesertIntroductoryCohort(state,animal){
  return nativeDesertIntroductoryLayout(state,animal)&&state.workers.every(shelteredWorker);
 }
 function nativeDesertGatedMovingHomeCenterRaid(state,animal){
- const [worker]=state.workers;
+ const worker=nativeRaidFlightWorker(state)??(state.workers.every(shelteredWorker)?state.workers[0]:null);
  if(animal?.species!=='warthog'||!nativeDesertIntroductoryLayout(state,animal,true)||
-    state.workers.length!==1||worker.centerId!==state.structures[0].id)return false;
+    worker?.centerId!==state.structures[0].id)return false;
  const gates=state.structures.filter(wall=>wall.gate);
  const movingGates=gates.filter(wall=>!isFixedGate(wall));
  if(!gates.length||gates.some(wall=>wall.hp!==wall.maxHp)||
@@ -943,9 +956,10 @@ export function nativeCenterAttackCohort(state,flightWorker=null){
      !flightWorker&&state.raid?.daytime===false&&Number.isSafeInteger(state.raid.introCropLimit))&&
    state.workers.every(worker=>worker===flightWorker||worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission);
  if(state.biome!=='desierto')return false;
- if(flightWorker&&state.workers[0]===flightWorker&&nativeDesertGatedMovingHomeCenterRaid(state,state.raid?.animals[0]))return true;
+ if(flightWorker&&nativeRaidFlightWorker(state)===flightWorker&&nativeDesertGatedMovingHomeCenterRaid(state,state.raid?.animals[0]))return true;
  const introductory=!flightWorker&&nativeDesertIntroductoryRaid(state,state.raid?.animals[0]);
- if((state.workers.length>1&&!introductory)||!state.workers.every(worker=>
+ const gatedRefuge=!flightWorker&&state.workers.every(shelteredWorker)&&nativeDesertGatedMovingHomeCenterRaid(state,animal);
+ if((state.workers.length>1&&!introductory&&!gatedRefuge)||!state.workers.every(worker=>
    worker===flightWorker||worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission)||
    state.structures[0]?.kind!=='center'||(!introductory&&!state.workers.length&&state.structures.some(structure=>structure.kind!=='center')))return false;
  const crops=activeCrops(state.plants);
@@ -1320,8 +1334,8 @@ export function nativeShelteredCropCenterSuccessor(state,animal,flightWorker=nul
 }
 export function nativeCenterPresentationActor(state,animal){
  if(nativeShelteredCenterActor(state,animal))return true;
- const worker=state.workers[0];
- return nativeMovingHomeCenterRaid(state,animal)&&state.raid?.animals[0]===animal&&state.workers.length===1&&
+ const worker=nativeRaidFlightWorker(state);
+ return nativeMovingHomeCenterRaid(state,animal)&&state.raid?.animals[0]===animal&&
    worker?.status==='fleeing'&&['native-home','pending-raid-flight-resources'].includes(worker.nativeRouteAdmission)&&
    nativeCenterAttackCohort(state,worker);
 }
@@ -1465,8 +1479,7 @@ export function nativeRetreatSubject(state,animal,flightWorker=null){
 }
 
 export function savedMovingHomeFlightRetreat(state,animal,worker){
- if(!nativeMovingHomeCenterRaid(state,animal)||state.workers.length!==1||
-    state.workers[0]!==worker||worker?.status!=='fleeing'||
+ if(!nativeMovingHomeCenterRaid(state,animal)||nativeRaidFlightWorker(state)!==worker||worker?.status!=='fleeing'||
     ![undefined,'pending-raid-flight-resources','native-home'].includes(worker.nativeRouteAdmission)||
     !animal.attackId)return null;
  const at=state.events.findLastIndex(event=>event.type==='AnimalLogicalHit'&&event.targetId===worker.centerId&&

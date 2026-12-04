@@ -1,4 +1,4 @@
-import {nativeCenterCollapseImpact,nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
+import {nativeCenterCollapseImpact,nativeCropRouteSubject,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
 import {checkpointGateOpenings,nativeDesertRefugeLayout,recoveredFlightImpactMatches,refugeWorkerPose,sameCheckpointGateOpenings,sameRefugePose,validCheckpointGateOpening} from '../world/native-refuge-return.js';
 import {validGateOpening} from '../world/gate-passages.js';
 import {CENTER_COLLAPSE_SECONDS} from './rules.js';
@@ -63,7 +63,7 @@ function completedCenterRuin(state,animal,center){
 }
 
 export function nativeRaidFlightCheckpointLayout(state){
- const [worker]=state.workers,animal=state.raid?.animals[0];
+ const worker=nativeRaidFlightWorker(state),animal=state.raid?.animals[0];
  const center=state.structures.find(structure=>structure.id===worker?.centerId);
  if(center?.kind!=='center'||state.spells.length)return null;
  const movingHome=nativeMovingHomeCenterRaid(state,animal);
@@ -144,7 +144,7 @@ export function savedRaidFlightHomeGateIds(marker){
 }
 
 export function nativeRaidFlightCheckpointActors(state,marker){
- const value=copyNativeRaidFlightCheckpoint(marker),[worker]=state.workers,[animal]=state.raid?.animals??[];
+ const value=copyNativeRaidFlightCheckpoint(marker),worker=nativeRaidFlightWorker(state),[animal]=state.raid?.animals??[];
  const spawn=state.events.findLast(event=>event.type==='RaidSpawned'),village=state.villages.find(item=>item.id===value.villageId),home=village?.entry??village;
  const spawned=spawn?.raidFacts?.actors?.find(item=>item.id===animal?.id&&item.species===animal.species);
  const endpoint=value.homePath?.at(-1),approachEnd=animal?.path?.at(-1);
@@ -160,7 +160,7 @@ export function nativeRaidFlightCheckpointActors(state,marker){
  if(!layout||!sameCheckpointGateOpenings(layout.gates,value)||
     state.biome==='manglares'&&value.gate?.reservedByHome!==false||
     state.elapsed!==value.at||state.raid?.daytime!==daytime||state.raid.animals.length!==1||
-    state.workers.length!==1||!movingHome&&animal?.species!=='warthog'||
+    !worker||!movingHome&&animal?.species!=='warthog'||
     value.version===4&&(!movingHome||state.biome!=='desierto'||subject?.purpose!=='center'||!spawn||
       value.homeOpening.motors.some(motor=>motor.start>spawn.simulationTime))||
     movingHome&&(value.version!==4&&!pendingFixedHome&&!value.homePath?.length||!value.retreat&&subject?.purpose!=='center'&&!movingCrop)||
