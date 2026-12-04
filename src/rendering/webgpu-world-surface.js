@@ -1341,6 +1341,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
           const support=terrainSupport.prepareNativeIdleCycle(ref);
           if(!support?.valid())throw Error('Recovered Idle terrain is unavailable');
           await workers.prepareRecoveredIdleCycle(input,support,{signal:ownerSignal,isCurrent:current,
+            ...(pendingWorkers?.version===5?{frozenTask:pendingWorkers}:{}),
             getPickAge:reference=>nativePickFrame.getIdleCycleElapsed(reference),
             getPickPhaseOffset:(reference,period)=>nativePickFrame.getIdleCyclePhaseOffset(reference,period)});
         }else{

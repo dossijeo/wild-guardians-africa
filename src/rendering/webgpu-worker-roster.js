@@ -7,6 +7,7 @@ import {terrainStopWireProtocol} from '../simulation/terrain-stop-reservation.js
 import {copyNativeFarmArrivalHeldExecution,nativeFarmArrivalContinuesHeld,nativeFarmArrivalSourcePose} from '../world/native-farm-arrival-route.js';
 import {nativeIdleStrollLiveState,nativeIdleStrollSavedState} from '../world/native-idle-stroll-state.js';
 import {isNativeIdleStrollArrivalSource,nativeIdleCycleBodyState,nativeSettledIdleSourceMatches} from '../world/native-idle-cycle-body-source.js';
+import {pendingWorkerRecoveryMatches} from '../world/native-pending-worker-recovery.js';
 import {copyNativeIdleCycleReference,copyNativeIdleCycleAttestation,nativeIdleCycleAttestationCovers,sameNativeIdleCycleAttestation,sameNativeIdleCycleReference} from '../world/native-idle-cycle.js';
 import {copyNativeIdleStrollProposal,copyNativeIdleStrollAttestation,copyNativeIdleStrollHeldExecution,copyNativeIdleStrollResources,sameNativeIdleStrollAttestation,nativeIdleStrollPresentationMatches,nativeIdleStrollArrivalSourceMatches,nativeIdleStrollWalkRemaining,nativeIdleStrollApproachesAnchor} from '../world/native-idle-stroll.js';
 import {createNativeIdleStrollGpuMotion} from './native-gpu-motion.js';
@@ -588,7 +589,7 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
    if(!recoveredIdleCycleCurrent('worker-'+r.actorId,r))throw Error('Recovered Idle materials were not published');
   }catch(error){part.cancel();throw error;}
  }
- async function prepareNativeStationaryIdleProposal(support,{getPickAge,getPickPhaseOffset=null,reuseClock=null,signal,isCurrent}={},cycle=false,recovered=null){
+ async function prepareNativeStationaryIdleProposal(support,{getPickAge,getPickPhaseOffset=null,reuseClock=null,signal,isCurrent,frozenTask=null}={},cycle=false,recovered=null){
   const copyRef=cycle?copyNativeIdleCycleReference:copyNativeInitialIdleBodyReference,copyProof=cycle?copyNativeIdleCycleAttestation:copyNativeInitialIdleBodyAttestation,covers=cycle?nativeIdleCycleAttestationCovers:nativeInitialIdleBodyAttestationCovers,key=cycle?'nativeIdleCycle':'nativeInitialIdleBody',bindingKey=cycle?'nativeIdleCycleBinding':'nativeInitialIdleBodyBinding';
   let ref=copyRef(support?.reference);const id=`worker-${ref.actorId}`,entry=entries.get(id),previous=entry?.nativeState,q=cycle?nativeIdleCycleBodyState(ref.sourceBody):ref.sourceRequest,fromFailed=cycle&&ref.sourceCycleSequence===0&&q.kind==='native-idle-stroll-failed-source',fromStroll=cycle&&ref.sourceCycleSequence===0&&isNativeIdleStrollArrivalSource(q),fromFarm=cycle&&ref.sourceCycleSequence===0&&q.kind==='native-farm-arrival-idle-source',fromSettlement=cycle&&ref.sourceCycleSequence===0&&q.kind==='native-settled-worker-idle-source';
   const completedAction=cycle?null:nativeInitialIdleActionSource(ref);
@@ -608,6 +609,9 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
    return !cycle||fromFailed?!previous:!!previous&&previous.motion.valid()&&(ref.sourceCycleSequence?previous.nativeIdleCycleBinding?.cycleSequence===ref.sourceCycleSequence&&JSON.stringify(previous.nativeIdleCycleBinding.reference.sourceBody)===JSON.stringify(ref.sourceBody):fromSettlement?nativeSettledIdleSourceMatches(q,previous.nativeSettlementBinding):fromFarm?idleCycleContinuesCompletedFarm(q,previous,entry.entity,state.elapsed):fromStroll?nativeIdleStrollArrivalSourceMatches(ref.sourceBody,previous.nativeIdleStrollBinding):JSON.stringify(previous.nativeInitialIdleBodyBinding)===JSON.stringify(ref.sourceBody));
   };
   const entityCurrent=()=>{const e=entry?.entity,idle=e?.idleState,stroll=previous?.nativeIdleStrollBinding?.reference;
+   if(recovered&&frozenTask)return !!e&&state.workers[0]===e&&e.id===id&&cycle&&
+    e.profile===q.workerProfile&&nativeEntityNumericId(e.centerId)===q.centerId&&state.elapsed===recovered.executedThrough&&
+    frozenTask.task.bodyId===ref.bodyId&&frozenTask.task.request.actorId===ref.actorId&&pendingWorkerRecoveryMatches(state,frozenTask);
    if(recovered)return !!e&&e.status==='idle'&&e.nativeRouteAdmission==='native-idle'&&e.profile===q.workerProfile&&
     nativeEntityNumericId(e.centerId)===q.centerId&&e.path===null&&!e.taskId&&!e.crateId&&!e.incapacitated&&!e.recovery&&
     !e.recoveryExitRemaining&&!e.fallRemaining&&!e.raidReturn&&e.running===false&&e.gateWaiting===false&&

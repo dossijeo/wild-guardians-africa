@@ -10,6 +10,15 @@ const poseKeys=['x','z','yaw',...phases];
 
 export function copyPendingWorkerRecovery(value){
  const {version,at,task,delivery,gates}=value??{};
+ if(version===5){
+   const request=copyNativeTaskRequestReference(task?.request),pose=task.pose;
+   if(Object.keys(value).some(key=>!['version','at','task'].includes(key))||!Number.isFinite(at)||
+      request.requestedAt>at||!isId(task.bodyId)||!pose||
+      !poseKeys.every(key=>Number.isFinite(pose[key])&&Number.isFinite(Math.fround(pose[key])))||phases.some(key=>pose[key]<0))
+     throw TypeError('Invalid pending Task Idle recovery');
+   return Object.freeze({version,at,task:Object.freeze({request,bodyId:task.bodyId,
+     pose:Object.freeze(Object.fromEntries(poseKeys.map(key=>[key,pose[key]])))})});
+ }
  const homePeer=version===3||version===4;
  const home=homePeer?copyNativeHomeRequestReference(value.home):null;
  const idle=homePeer?null:copyNativeInitialIdleRequestReference(value?.idle);
@@ -49,7 +58,17 @@ export function samePendingWorkerRecovery(a,b){
  catch{return false;}
 }
 
-export function pendingWorkerRecoveryMatches(state,{at,task,delivery,idle,home,gates}){
+export function pendingWorkerRecoveryMatches(state,{version,at,task,delivery,idle,home,gates}){
+ if(version===5){
+   if(state.elapsed!==at||state.raid||state.workers.length!==1||state.structures.some(isActiveGateMechanism))return false;
+   const [worker]=state.workers,{request,pose}=task;
+   const assigned=state.tasks?.find(row=>row.id===worker.taskId);
+   return worker.id==='worker-'+request.actorId&&worker.taskId==='task-'+request.taskId&&
+     assigned?.workerId===worker.id&&assigned.centerId===worker.centerId&&Number(assigned.targetId?.split('-').at(-1))===request.targetId&&
+     worker.status==='waiting-task'&&worker.nativeRouteAdmission==='pending-resources'&&worker.path===null&&
+     !worker.crateId&&!worker.incapacitated&&!worker.recovery&&!worker.recoveryExitRemaining&&!worker.fallRemaining&&!worker.raidReturn&&
+     worker.running===false&&worker.gateWaiting===false&&worker.heading===pose.yaw&&['x','z',...phases].every(key=>worker[key]===pose[key]);
+ }
  if(state.elapsed!==at||state.raid||state.workers.length!==2)return false;
  const worker=task&&state.workers.find(row=>row.id==='worker-'+task.request.actorId);
  const carrier=delivery&&state.workers.find(row=>row.id==='worker-'+delivery.actorId);

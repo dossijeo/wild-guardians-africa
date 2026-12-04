@@ -8,7 +8,7 @@ import {sameNativeIdleCycleAttestation} from '../world/native-idle-cycle.js';
 import {nativeInitialIdleRecoverySampleMatches,sameNativeInitialIdleBodyReference,sameNativeTaskCancellationSource} from '../world/native-initial-idle-body.js';
 import {nativeInitialIdleRetainedState,nativeInitialIdleSavedState} from '../world/native-initial-idle-state.js';
 import {nativeIdleStrollRestoreState,nativeIdleStrollShiftEnded} from '../world/native-idle-stroll-state.js';
-import {nativeSettledIdleSourceMatches} from '../world/native-idle-cycle-body-source.js';
+import {nativeIdleCycleBodyState,nativeSettledIdleSourceMatches} from '../world/native-idle-cycle-body-source.js';
 import {sameNativeRouteReference} from '../world/native-route-reference.js';
 import {nativeTaskRequestMatchesStart} from '../world/native-task-request-reference.js';
 import {nativeTaskActionProjectionMatches,sameNativeTaskActionAttestation} from '../world/native-task-action-attestation.js';
@@ -1897,7 +1897,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         planner.flushTaskEvents();planner.flushNativeIntentControl();
         draft=planner.prepareNativeSolidWallRuin(wall,end);
         const template=draft.resources.nativeBarrierAddition;
-        owner.uncommitted={at,worldBoundary:template.collapse.previous};
+        owner.uncommitted={at,worldBoundary:template.collapse.previous,
+          ...(pending&&worker.nativeRouteAdmission==='pending-resources'?{pendingTask:pending}:{})};
         prepared=await resources.prepareNativeBarrierAdditionResources(draft.resources,{
           signal,minSequence:sequence,terrainManifest:getTerrainManifest?.(),nativeBarrierWallEntities:[structuredClone(wall)]});
         if(!current()||!draft.valid()||!prepared.valid()||
@@ -2762,13 +2763,14 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     loss.receipt=receipt;
     return receipt;
   }
-  async function retireCommittedFixedGate(binding,receipt,holdId,owner=null){
+  async function retireCommittedFixedGate(binding,receipt,holdId,owner=null,frozenTask=false){
     const control=owner?.control??nativeIntentControl,resources=owner?.resources??nativeResourcePreparation;
-    const cut=ordinaryWorkerRecovery(),boundary=binding.reference.worldBoundary;
+    const readCut=()=>frozenTask?frozenTaskWallRecovery(planner.nativeRetainedFixedGate()):ordinaryWorkerRecovery();
+    const cut=readCut(),boundary=binding.reference.worldBoundary;
     if(!Number.isSafeInteger(holdId)||holdId<1||fixedGateLoss||owner?.drawLoss||
        !nativeProduction.isQuiesced(receipt)||cut?.retainedFixedGate?.binding!==binding)
       throw Error('Native fixed gate retirement has no matching hold and routes');
-    const loss={holdId,receipt,boundary,replacementProved:false};
+    const loss={holdId,receipt,boundary,frozenTask,replacementProved:false};
     fixedGateLoss=loss;
     // A paid mutation may finish its command release. Native production stays
     // suspended until the replacement proves the acquired world.
@@ -2778,7 +2780,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const retired=control.connections().current;
     if(closed||nativeStructureFailure||resources!==nativeResourcePreparation||control!==nativeIntentControl||
        !nativeProduction.isQuiesced(receipt)||!callbacks.terminal||!callbacks.callbacksSettled||!draw||!retired?.drained||
-       !sameNativeWorldBoundary(retired.worldBoundary,boundary)||JSON.stringify(ordinaryWorkerRecovery())!==JSON.stringify(cut))
+       !sameNativeWorldBoundary(retired.worldBoundary,boundary)||JSON.stringify(readCut())!==JSON.stringify(cut))
       throw Error('Terminal draw changed the committed fixed gate or its retained routes');
     return receipt;
   }
@@ -2991,10 +2993,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       kind===18?planner.nativeHomeRouteExecution(actorId):kind===21?planner.nativeIdleCycleExecution(actorId):
       kind===22?planner.nativeIdleStrollExecution(actorId):planner.nativeFarmArrivalRouteExecution(actorId);
   }
-  function recoverableExecution(kind,execution,{ruin,pendingRuin,cropWave,flightHome,refuge,nightHomeAt}={}){
+  function recoverableExecution(kind,execution,{ruin,pendingRuin,cropWave,flightHome,refuge,nightHomeAt,pendingWorkers}={}){
     if(kind===20)return execution.executedThrough===game.elapsed&&nativeInitialIdleRecoverySampleMatches(execution,execution.binding);
     if(kind===21){
       if(execution.executedThrough!==game.elapsed)return false;
+      if(pendingWorkers?.version===5)return !execution.finished&&execution.nextStatus===0&&
+        pendingWorkers.task.request.requestedAt<execution.endTime;
       if(!execution.finished)return execution.nextStatus===0&&execution.endTime>game.elapsed;
       const next=planner.nativeIdleCycleNextRequest(execution.actorId);
       return execution.nextStatus===1&&execution.endTime<=game.elapsed&&next?.requestSequence===execution.nextSequence&&
@@ -3010,6 +3014,25 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        nativeRefugeApproachEndpoint(world,execution.binding,game.elapsed,refuge)||
        nativeRaidFlightApproachEndpoint(world,execution.binding,game.elapsed,flightHome)))&&
       recoveryGateCurrent(kind,execution);
+  }
+  function frozenTaskWallRecovery(retainedFixedGate=fixedGateLoss?.frozenTask?planner.nativeRetainedFixedGate():null){
+    const owner=centerRuinAdvance,source=owner?.published&&owner.uncommitted;
+    const committed=retainedFixedGate?.binding.reference,at=game.elapsed,world=planner.nativeWorldResourceBoundary();
+    if(!civilShieldPhysicsAvailable()||game.workers.length!==1||
+       (committed?!committed.collapse||!sameNativeWorldBoundary(committed.worldBoundary,world):
+        !source?.pendingTask||at!==source.at||!sameNativeWorldBoundary(source.worldBoundary,world)))return null;
+    const [worker]=game.workers,request=planner.nativePendingStationaryTask(game,worker);
+    if(!request||(committed?request.requestedAt>committed.collapse.at:JSON.stringify(request)!==JSON.stringify(source.pendingTask)))return null;
+    const cycle=planner.nativePendingTaskIdleCycle(request);
+    if(!cycle)return null;
+    const proof=cycle.binding,pose=nativeIdleCycleBodyState(proof.reference.sourceBody).pose;
+    const pendingWorkers=copyPendingWorkerRecovery({version:5,at,task:{
+      request:{...request,kind:'native-task-route-request-reference'},bodyId:cycle.bodyId,pose}});
+    if(!pendingWorkerRecoveryMatches(game,pendingWorkers))return null;
+    const members=[{kind:21,actorId:request.actorId}],evidence={pendingWorkers,...(committed?{retainedFixedGate}:{})};
+    try{copyNativeRecoveryGroup({version:2,members:[{kind:21,proof}],...evidence},world,{awaitingIdleCyclePhase:true});}
+    catch{return null;}
+    return {members,executions:[{...cycle,executedThrough:at}],...evidence};
   }
   function pendingWorkerRecovery({unpublishedTask=false}={}){
     if(!nativeWorkerLifecycle||!nativeBodies||!nativeGateOwners.length||game.raid||!civilShieldPhysicsAvailable()||game.workers.length!==2||
@@ -3072,7 +3095,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const group=acquiredRuinedWallRepairs.size?ordinaryWorkerRecovery():null;
     const index=group?.members.findIndex(member=>member.kind===12&&'worker-'+member.actorId===actorId);
     if(index>=0)return group.executions[index].binding;
-    const pending=pendingWorkerRecovery()?.pendingWorkers.task;
+    const pending=pendingWorkerRecovery()?.pendingWorkers.task??
+      frozenTaskWallRecovery(planner.nativeRetainedFixedGate())?.pendingWorkers.task;
     return pending&&actorId==='worker-'+pending.request.actorId?pending:null;
   }
   function recoverableDeliveryRestoreSource(actorId){
@@ -3446,8 +3470,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
     if(nativeWorkerLifecycle&&civilShieldPhysicsAvailable()&&planner.nativeOrdinaryRefugeRecovery())
       return {version:2,refuge:true,members:[]};
-    const pendingWorkers=pendingWorkerRecovery();
-    if(pendingWorkers)return {version:2,pendingWorkers:true,members:pendingWorkers.members};
+    const pendingWorkers=frozenTaskWallRecovery()??pendingWorkerRecovery();
+    if(pendingWorkers)return {version:2,pendingWorkers:true,members:pendingWorkers.members,
+      ...(pendingWorkers.retainedFixedGate?{retainedFixedGate:true}:{})};
     const ordinary=ordinaryWorkerRecovery();
     if(ordinary)return {version:2,members:ordinary.members,...(ordinary.refuge?{refuge:true}:{}),
       ...(ordinary.repairedWall?{repairedWall:true}:{}),...(ordinary.retainedGateRemoval?{retainedGateRemoval:true}:{}),...(ordinary.retainedFixedGate?{retainedFixedGate:true}:{})};
@@ -3540,8 +3565,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return pendingFlight&&route.members.length===0?{executions:[],pendingFlight}:null;
     }
     if(route.pendingWorkers){
-      const pending=pendingWorkerRecovery();
-      return pending&&pending.members.length===route.members.length&&
+      const pending=frozenTaskWallRecovery()??pendingWorkerRecovery();
+      return pending&&!!pending.retainedFixedGate===!!route.retainedFixedGate&&pending.members.length===route.members.length&&
         pending.members.every(({kind,actorId},i)=>route.members[i].kind===kind&&route.members[i].actorId===actorId)?pending:null;
     }
     if(route.refuge&&route.members.length===0){
@@ -3828,8 +3853,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const source=forLostDraw&&nativeEncounter&&!encounterDraftAdvance&&civilShieldPhysicsAvailable()&&encounterRecoverySource();
       if(source&&(!Number.isSafeInteger(lossHoldId)||lossHoldId<1))
         return Promise.reject(Error('Encounter recovery needs a loss hold'));
-      const quiescence=nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelAnimalPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
-      const ruin=forLostDraw?planner.nativeRetainedFixedGate()?.binding:null;
+      const retainedRuin=forLostDraw?planner.nativeRetainedFixedGate():null,ruin=retainedRuin?.binding;
+      const frozen=ruin?.reference.collapse&&frozenTaskWallRecovery(retainedRuin)?.pendingWorkers.task.request;
+      const quiescence=nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelAnimalPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw,
+        ...(frozen?{cancelTask:{actorId:'worker-'+frozen.actorId,taskId:'task-'+frozen.taskId}}:{})})??Promise.resolve(null);
+      if(frozen)return quiescence.then(receipt=>retireCommittedFixedGate(ruin,receipt,lossHoldId,null,true));
       if(ruin?.reference.collapse&&ordinaryWorkerRecovery()?.retainedFixedGate?.binding===ruin)
         return quiescence.then(receipt=>retireCommittedFixedGate(ruin,receipt,lossHoldId));
       if(source){
@@ -4174,8 +4202,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         const terminal=after.arrived&&[18,23,26].includes(profile.kind);
         const resourceEnd=terminal?nativeClockResourceEnd(start,reference.endTime):elapsed;
         const sampleTime=profile.kind===23?Math.min(elapsed,resourceEnd):resourceEnd;
+        const frozen=live.pendingWorkers?.version===5?live.pendingWorkers.task.request.requestedAt:null;
         const age=profile.kind===15&&after.completed?nativeTaskActionRemainingDuration(reference.request):
-          profile.kind===21&&after.finished?reference.duration:sampleTime-start;
+          profile.kind===21&&after.finished?reference.duration:(frozen??sampleTime)-start;
         return row.relativeTime===recoveryFloorFloat32(age)&&recoverableExecution(profile.kind,after,live);
       }
     },

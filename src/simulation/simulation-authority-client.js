@@ -167,7 +167,8 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
                execution.kind!==profile.executionKind||resources.worldBoundary.authorityEpoch!==data.authorityEpoch||
                (action?nativeTaskActionActor(ref.request):ref.actorId)!==execution.actorId||
                (action?ref.request.bodyId:ref.bodyId)!==execution.bodyId||
-               execution.executedThrough<ref.worldBoundary.effectiveTime||!action&&!endpoint&&!cycleEnd&&execution.executedThrough>=end||
+               execution.executedThrough<ref.worldBoundary.effectiveTime||!action&&!endpoint&&!cycleEnd&&
+                 (cycle&&q.pendingWorkers?.version===5?q.pendingWorkers.task?.request?.requestedAt:execution.executedThrough)>=end||
                !profile.sameAttestation(binding,execution.binding))
               throw Error('Invalid replacement committed assignment');
             return {execution,resources};
@@ -183,7 +184,8 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             if(ordinaryWorkers&&!nativeWorkerLifecycle&&!restoredHome)throw Error('Ordinary worker recovery is unavailable');
             if(pendingFlight&&(!nativeWorkerLifecycle||pendingFlight.home.authorityEpoch!==data.authorityEpoch))
               throw Error('Pending flight belongs to another authority');
-            if(pendingWorkers&&(!nativeWorkerLifecycle||(pendingWorkers.home??pendingWorkers.idle).authorityEpoch!==data.authorityEpoch))
+            if(pendingWorkers&&(!nativeWorkerLifecycle||(pendingWorkers.version===5?pendingWorkers.task.request.requestHandle:
+               pendingWorkers.home??pendingWorkers.idle).authorityEpoch!==data.authorityEpoch))
               throw Error('Pending workers belong to another authority');
             if(cropWave?.unacquired&&(!nativeWorkerLifecycle||cropWave.pending[0].authorityEpoch!==data.authorityEpoch))
               throw Error('Unacquired crop wave belongs to another authority');
@@ -200,6 +202,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
             const at=members[0]?.execution.executedThrough??encounter?.at??pendingFlight?.at??pendingWorkers?.at??cropWave?.at??
               gateMotion?.heldAt??preparedGate?.effectiveTime??cut?.effectiveTime;
             if(cut&&at<cut.effectiveTime||pendingRuin&&at!==pendingRuin.boundary.effectiveTime||cropWave&&at!==cropWave.at||
+               pendingWorkers?.version===5&&at!==pendingWorkers.at||
                gateMotion&&at!==(gateMotion.heldAt??gateMotion.worldBoundary.effectiveTime)||recoveredWallRepairs(repairedWall).some(row=>at!==row.at)||
                !members.every(member=>member.execution.executedThrough===at))
               throw Error('Replacement samples span different times');

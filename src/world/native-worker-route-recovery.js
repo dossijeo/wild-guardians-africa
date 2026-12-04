@@ -4,6 +4,7 @@ import {copyTask25RecoverySource,copyTask25RecoveryResources,sameTask25RecoveryS
 import {copyNativeFarmArrivalRouteAttestation,copyNativeFarmArrivalRouteResources,sameNativeFarmArrivalRouteAttestation,sameNativeFarmArrivalRouteReference} from './native-farm-arrival-route.js';
 import {copyNativeIdleStrollAttestation,copyNativeIdleStrollResources,sameNativeIdleStrollAttestation,sameNativeIdleStrollReference} from './native-idle-stroll.js';
 import {copyNativeIdleCycleAttestation,copyNativeIdleCycleResources,sameNativeIdleCycleAttestation,sameNativeIdleCycleReference} from './native-idle-cycle.js';
+import {nativeIdleCycleBodyState} from './native-idle-cycle-body-source.js';
 import {copyNativeInitialIdleBodyAttestation,copyNativeInitialIdleBodyResources,sameNativeInitialIdleBodyAttestation,sameNativeInitialIdleBodyReference} from './native-initial-idle-body.js';
 import {copyNativeHomeRouteAttestation,copyNativeHomeRouteResources,nativeHomeRouteSource,sameNativeHomeRouteAttestation,sameNativeHomeRouteReference} from './native-home-route.js';
 import {nativeDesertRefugeLayout} from './native-refuge-return.js';
@@ -904,7 +905,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
       'ruin','pendingRuin','ruinMotors','encounter','guardianFall','cropWave'].some(key=>value[key]!==undefined)))
    throw Error('Recovered gate removal requires its civil cohort');
  if(value.retainedFixedGate!==undefined&&(value.version!==2||
-    ['refuge','refugeGates','nightHomeAt','repairedWall','gateMotion','pendingGateMotion','pendingWorkers','pendingFlight',
+    ['refuge','refugeGates','nightHomeAt','repairedWall','gateMotion','pendingGateMotion','pendingFlight',
       'ruin','pendingRuin','ruinMotors','encounter','guardianFall','cropWave','retainedGateRemoval'].some(key=>value[key]!==undefined)))
    throw Error('Recovered fixed gate requires its civil cohort');
  if(value.refugeGates!==undefined){
@@ -937,9 +938,33 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    .some(key=>value[key]!==undefined))throw Error('Acquired Repair recovery requires its civil cohort');
  if(value.pendingWorkers!==undefined){
    if(value.version!==2||!Array.isArray(value.members)||
-      Object.keys(value).some(key=>!['version','holdId','consumerToken','members','pendingWorkers','publicationSequence','worldBoundary','terrainManifest'].includes(key)))
+      Object.keys(value).some(key=>!['version','holdId','consumerToken','members','pendingWorkers','publicationSequence','worldBoundary','terrainManifest',
+        ...(value.pendingWorkers?.version===5?['idleCyclePhases','retainedFixedGate']:[])].includes(key)))
      throw Error('Invalid pending worker group');
    const pendingWorkers=copyPendingWorkerRecovery(value.pendingWorkers);
+   if(pendingWorkers.version===5){
+     const [member]=value.members;
+     if(value.members.length!==1||member?.kind!==21)throw Error('Pending Task requires its acquired Idle cycle');
+     const proof=copyNativeIdleCycleAttestation(member.proof),ref=proof.reference,start=ref.worldBoundary.effectiveTime;
+     const {request,bodyId,pose}=pendingWorkers.task,q=nativeIdleCycleBodyState(ref.sourceBody);
+     const retained=value.retainedFixedGate===undefined?null:copyRecoveredFixedGate(value.retainedFixedGate,world,[{kind:21,proof}]);
+     const collapse=retained?.binding.reference.collapse;
+     if((retained?!collapse||request.requestedAt>collapse.at||request.requestSequence>retained.binding.reference.sourceControlSequence||
+        request.targetId===Number(retained.binding.reference.removal.entityId.slice('structure-'.length))||pendingWorkers.at<collapse.end:
+        !sameNativeWorldBoundary(world,ref.worldBoundary))||
+        request.requestHandle.authorityEpoch!==world.authorityEpoch||
+        request.requestHandle.session!==world.nativeSession||request.actorId!==ref.actorId||bodyId!==ref.bodyId||
+        request.requestSequence<=proof.cycleSequence||request.requestedAt<start||request.requestedAt>=start+ref.duration||
+        Object.keys(pose).some(key=>pose[key]!==q.pose[key]))throw Error('Pending Task differs from the frozen Idle cut');
+     const phases=value.idleCyclePhases??[],inherited=ref.sourceCycleSequence!==0;
+     if(!Array.isArray(phases)||phases.length>Number(inherited)||inherited&&!awaitingIdleCyclePhase&&phases.length!==1)
+       throw Error('Pending Task lost the retired Idle cycle phase');
+     const idleCyclePhase=phases.length?copyNativeIdleCycleRecoveryPhase(phases[0]):null;
+     if(idleCyclePhase&&!nativeIdleCycleRecoveryPhaseMatches(idleCyclePhase,proof))throw Error('Pending Task differs from the retired Idle cycle phase');
+     return {members:[{kind:21,proof,...(idleCyclePhase?{idleCyclePhase}:{})}],ordinaryWorkers:true,pendingWorkers,
+       ...(retained?{retainedFixedGate:retained}:{}),
+       ...(idleCyclePhase?{idleCyclePhases:[idleCyclePhase]}:{})};
+   }
    if(pendingWorkers.version===1||pendingWorkers.version===4){
      if(world!==null||value.members.length)throw Error('Pending workers require an unacquired world');
      return {members:[],pendingWorkers};

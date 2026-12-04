@@ -555,16 +555,23 @@ test('a solid Zarzas collapse adopts its own substep with a retained Idle body',
  }finally{releaseReady();await f.close();}
 });
 
-for(const [atFence,moving] of [[false,false],[true,false],[false,true],[true,true]])test(`automatic Zarzas can replay only its unconsumed substep after Draw loss at ${atFence?'the mutation fence':'READY'} with ${moving?'Task14':'Idle'}`,{timeout:30000},async()=>{
+for(const [atFence,admission] of [[false,'Idle'],[true,'Idle'],[false,'Task14'],[true,'Task14'],[false,'pending Task14'],[true,'pending Task14']])test(`automatic Zarzas can replay only its unconsumed substep after Draw loss at ${atFence?'the mutation fence':'READY'} with ${admission}`,{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749');
+ const moving=admission==='Task14',frozen=admission==='pending Task14';
  const kind=moving?14:21,clockField=moving?'nativeStart':'nativeIdleCycle';
- const crop=moving?ripeWallRuinCrop(game):null;
+ const crop=moving||frozen?ripeWallRuinCrop(game):null;
  hitStructure(wall,90,game.elapsed,game);
  const save=serialize(game),ports=new MessageChannel(),holdId=30;
- let abandoned,releaseReady,finishFence,fenceRelease,replacement,replaced=false;
+ let abandoned,releaseReady,finishFence,fenceRelease,replacement,oldTask,taskCancelled=false,replaced=false;
  const ready=new Promise(resolve=>{releaseReady=resolve;});
  const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),
-  chunkKeys:moving?wallRuinChunkKeys:undefined,observeWorldMotion:moving,onReady(record){
+  chunkKeys:crop?wallRuinChunkKeys:undefined,observeWorldMotion:!!crop,onPrepare(record,{signal}){
+   if(frozen&&!oldTask&&record.kind==='task-start'){
+    oldTask=record;
+    return new Promise(resolve=>signal.addEventListener('abort',()=>{taskCancelled=true;resolve();},{once:true}));
+   }
+   if(frozen&&record.kind==='task-start')record.retainPriorWorkerClock=true;
+  },onReady(record){
   if(record.resources.nativeBarrierAddition?.collapse&&!abandoned){abandoned=record;if(!atFence)return ready;}
  }});
  try{
@@ -614,7 +621,7 @@ for(const [atFence,moving] of [[false,false],[true,false],[false,true],[true,tru
   const interrupted=await pending,cut=interrupted.pendingRuinRecoveryCut;
   assert.equal(cut.holdId,holdId);
   assert.equal(interrupted.elapsed,template.collapse.at);
-  assert.equal(interrupted.stepsExecuted,moving?1:0);
+  assert.equal(interrupted.stepsExecuted,crop?1:0);
   assert(Math.abs(cut.remainingSeconds-.01)<1e-10);
   const confirmedPrefix=interrupted.clockSegments.segments.reduce((seconds,segment)=>seconds+segment.realDuration,0);
   assert(Math.abs(confirmedPrefix+cut.remainingSeconds-.05*(interrupted.stepsExecuted+1))<1e-10);
@@ -623,6 +630,7 @@ for(const [atFence,moving] of [[false,false],[true,false],[false,true],[true,tru
   const snapshot=JSON.parse(interrupted.snapshot);
   assert.equal(snapshot.structures.find(row=>row.id===wall.id).status,'collapsing');
   if(moving)assert.equal(snapshot.workers[0].nativeRouteAdmission,'native-task');
+  if(frozen){assert.equal(snapshot.workers[0].nativeRouteAdmission,'pending-resources');assert(taskCancelled&&!oldTask.committed);}
   assert.deepEqual(snapshot.ledger,game.ledger);
   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/still owns native production/);
   const route=await f.authority.terminalWorkerRoute({lossHoldId:holdId});
@@ -632,22 +640,44 @@ for(const [atFence,moving] of [[false,false],[true,false],[false,true],[true,tru
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId}});
   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route);
   const [{execution}]=source.members??[source],ref=execution.binding.reference;
+  if(frozen){
+   assert.equal(source.pendingWorkers.version,5);
+   assert.equal(source.pendingWorkers.task.request.requestSequence,oldTask.resources.requestSequence);
+   assert.deepEqual(source.pendingWorkers.task.request.requestHandle,oldTask.resources.sourceRequestHandle);
+   assert.throws(()=>copyNativeRecoveryGroup({...source,members:[{kind,proof:execution.binding}],
+    pendingWorkers:{...source.pendingWorkers,task:{...source.pendingWorkers.task,bodyId:ref.bodyId+1}}},cut.worldBoundary),/frozen Idle cut/);
+  }
   assert.deepEqual(source.worldBoundary??ref.worldBoundary,cut.worldBoundary);
   assert.equal(execution.executedThrough,interrupted.elapsed);
   const {client,host,buffer}=replacement,epoch=ref.worldBoundary.effectiveTime;
   client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
   client.registerClockBinding(buffer,{semantic:'relative',byteOffset:0,epoch,[clockField]:ref,
    ...(moving?{resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)}:{})});
-  if(!moving)client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:4,epoch,period:3.799999952316284,nativeIdleCycle:ref});
+  if(!moving)client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:4,epoch,period:ref.durations.rest,nativeIdleCycle:ref});
   const at=interrupted.elapsed;
-  const drawing=replacement.frame(0,{nativeWorldBoundary:cut.worldBoundary,
-   clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}});
+  const metadata={nativeWorldBoundary:cut.worldBoundary,
+   ...(frozen?{recoveredPendingWorkers:source.pendingWorkers}:{}),
+   clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
+  if(frozen){
+   const missingPhase=assert.rejects(replacement.frame(0,metadata),/Replacement requires its bound worker clock/);
+   missingPhase.catch(()=>{});
+   await flush();await host.idle();host.present();await missingPhase;
+   assert.equal(host.inspect().nativeRouteFrame,null);
+   client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:8,epoch,period:ref.durations.watch,nativeIdleCycle:ref});
+  }
+  const drawing=replacement.frame(0,metadata);
   drawing.catch(()=>{});
   await flush();await host.idle();
   await assert.rejects(f.authority.checkHeldDraw(holdId,hold,route),/Missing submitted/);
   host.present();await drawing;
   const proof=await f.authority.checkHeldDraw(holdId,hold,route);
   assert.equal(proof.elapsed,interrupted.elapsed);
+  if(frozen){
+   const age=floorFloat32(oldTask.resources.requestedAt-epoch);
+   const samples=host.inspect().nativeRouteFrame.bindings;
+   assert.deepEqual(samples.map(row=>row.relativeTime),[age,age,age]);
+   assert.deepEqual(samples.filter(row=>row.semantic==='idle-offset').map(row=>row.phaseTime),Array(2).fill(oldTask.resources.requestedAt));
+  }
   assert.deepEqual(host.inspect().nativeRouteFrame.worldBoundary,cut.worldBoundary);
   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/still owns native production/);
   await f.attachRecoveredResources(replacement);replaced=true;
@@ -669,6 +699,13 @@ for(const [atFence,moving] of [[false,false],[true,false],[false,true],[true,tru
   const retained=submitted.bindings.find(row=>row[clockField]?.bodyId===ref.bodyId);
   assert.deepEqual(retained?.[clockField],ref);
   if(moving)assert.equal(retained.relativeTime,floorFloat32(event.simulationTime-epoch));
+  if(frozen){
+   assert.equal(retained.relativeTime,floorFloat32(oldTask.resources.requestedAt-epoch));
+   await untilProduction(f,()=>f.records.some(row=>row.kind==='task-start'&&row.committed));
+   const [successor]=f.records.filter(row=>row.kind==='task-start'&&row.committed);
+   assert.equal(successor.resources.requestSequence,oldTask.resources.requestSequence);
+   assert.equal(successor.resources.bodyId,ref.bodyId);
+  }
   assert.deepEqual(f.faults,[]);
  }finally{
   releaseReady();
@@ -680,16 +717,22 @@ for(const [atFence,moving] of [[false,false],[true,false],[false,true],[true,tru
  }
 });
 
-for(const moving of [false,true])test(`terminal Draw loss after automatic Zarzas GO retains the acquired ruin and ${moving?'Task14':'Idle'}`,{timeout:30000},async()=>{
+for(const admission of ['Idle','Task14','pending Task14'])test(`terminal Draw loss after automatic Zarzas GO retains the acquired ruin and ${admission}`,{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749');
+ const moving=admission==='Task14',frozen=admission==='pending Task14';
  const kind=moving?14:21,clockField=moving?'nativeStart':'nativeIdleCycle';
- const crop=moving?ripeWallRuinCrop(game):null;
+ const crop=moving||frozen?ripeWallRuinCrop(game):null;
  hitStructure(wall,90,game.elapsed,game);
  const save=serialize(game),ports=new MessageChannel(),holdId=30;
- let ready,releaseReady,replacement,attached=false;
+ let ready,releaseReady,replacement,originalTask,postGoTask,attached=false;
  const paused=new Promise(resolve=>{releaseReady=resolve;});
- const chunkKeys=moving?wallRuinChunkKeys:undefined;
- const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),chunkKeys,observeWorldMotion:moving,onReady(record){
+ const chunkKeys=crop?wallRuinChunkKeys:undefined;
+ const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),chunkKeys,observeWorldMotion:!!crop,onPrepare(record,{signal}){
+  if(!frozen||record.kind!=='task-start')return;
+  if(attached){record.retainPriorWorkerClock=true;return;}
+  if(originalTask)postGoTask=record;else originalTask=record;
+  return new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
+ },onReady(record){
   if(record.resources.nativeBarrierAddition?.collapse){ready=record;return paused;}
  }});
  try{
@@ -719,9 +762,20 @@ for(const moving of [false,true])test(`terminal Draw loss after automatic Zarzas
   const ruins=committed.events.filter(event=>event.type==='StructureRuined'&&event.targetId===wall.id);
   assert.equal(ruins.length,1);
   assert.equal(ruins[0].simulationTime,acquired.effectiveTime);
+  if(frozen){
+   // The old resource endpoint can close before Hosted asks for the Draw hold.
+   for(let i=0;i<100&&!postGoTask;i++)await new Promise(resolve=>setImmediate(resolve));
+   assert(postGoTask,'the original pending Task must reenter preparation after GO');
+   f.gpu.device.destroy();f.retireResourceEndpoint();
+   await untilProduction(f,()=>{
+    const status=f.authority.nativeIntentProductionStatus();
+    return status.phase==='idle'&&status.last?.status==='cancelled';
+   },{publish:false});
+   assert(!postGoTask.committed);
+  }
   const losing=f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
   losing.catch(()=>{});
-  f.gpu.device.destroy();f.retireResourceEndpoint();
+  if(!frozen){f.gpu.device.destroy();f.retireResourceEndpoint();}
   const hold=await losing;
   const settled=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:holdId});
   assert(settled.terminal&&settled.callbacksSettled);
@@ -737,7 +791,7 @@ for(const moving of [false,true])test(`terminal Draw loss after automatic Zarzas
   const [{execution}]=source.members,ref=execution.binding.reference;
   const proof={...source,members:[{kind,proof:execution.binding}]};
   assert.throws(()=>copyNativeRecoveryGroup({...proof,retainedFixedGate:undefined},acquired),
-   moving?/Invalid mixed recovery membership/:/acquired world cut/);
+   moving?/Invalid mixed recovery membership/:frozen?/frozen Idle cut/:/acquired world cut/);
   if(moving)assert.throws(()=>copyNativeRecoveryGroup({...proof,members:[{kind,proof:{...execution.binding,gateIds:[999]}}]},acquired),
    /committed world or its retained workers/);
   assert.throws(()=>copyNativeRecoveryGroup({...proof,retainedFixedGate:{binding,
@@ -748,13 +802,15 @@ for(const moving of [false,true])test(`terminal Draw loss after automatic Zarzas
   assert.equal(ref.bodyId,prior[clockField].bodyId);
   if(moving)assert.deepEqual(ref.expectedRouteHandle,prior[clockField].expectedRouteHandle);
   const frame=(boundary,groups)=>replacement.frame(0,{nativeWorldBoundary:boundary,
+   ...(frozen?{recoveredPendingWorkers:source.pendingWorkers}:{}),
    clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
   const missingClock=assert.rejects(frame(acquired,[]),/Replacement requires its bound worker clock/);
   missingClock.catch(()=>{});
   await flush();await host.idle();host.present();await missingClock;
   client.registerClockBinding(buffer,{semantic:'relative',byteOffset:0,epoch,[clockField]:ref,
    ...(moving?{resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)}:{})});
-  if(!moving)client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:4,epoch,period:3.799999952316284,nativeIdleCycle:ref});
+  if(!moving)client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:4,epoch,period:ref.durations.rest,nativeIdleCycle:ref});
+  if(frozen)client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:8,epoch,period:ref.durations.watch,nativeIdleCycle:ref});
   const staleWorld=assert.rejects(frame(binding.reference.collapse.previous),/Native mutation invalidated the prepared frame/);
   staleWorld.catch(()=>{});
   await flush();await host.idle();host.present();await staleWorld;
@@ -771,6 +827,11 @@ for(const moving of [false,true])test(`terminal Draw loss after automatic Zarzas
    assert.deepEqual(rebuilt.nativeStart,ref);
    assert.equal(rebuilt.relativeTime,floorFloat32(at-epoch));
   }
+  if(frozen){
+   assert.equal(source.pendingWorkers.task.request.requestSequence,originalTask.resources.requestSequence);
+   assert.deepEqual(host.inspect().nativeRouteFrame.bindings.map(row=>row.relativeTime),
+    Array(3).fill(floorFloat32(originalTask.resources.requestedAt-epoch)));
+  }
   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted/);
   await f.attachRecoveredResources(replacement);attached=true;
   assert(f.authority.resumeNativeIntentProduction(hold));
@@ -784,6 +845,12 @@ for(const moving of [false,true])test(`terminal Draw loss after automatic Zarzas
   if(moving){
    assert.equal(saved.workers[0].nativeRouteAdmission,'native-task');
    assert.equal(saved.workers[0].taskId,'task-'+ref.taskId);
+  }
+  if(frozen){
+   await untilProduction(f,()=>f.records.some(row=>row.kind==='task-start'&&row.committed));
+   const [successor]=f.records.filter(row=>row.kind==='task-start'&&row.committed);
+   assert.equal(successor.resources.requestSequence,originalTask.resources.requestSequence);
+   assert.equal(successor.resources.bodyId,ref.bodyId);
   }
   assert.deepEqual(checkpoint.terrainCheckpoint.nativeWorldBoundary,acquired);
   assert(!checkpoint.nativeAuthorityCheckpoint.wallOwners.some(row=>row.entityId===wall.id));

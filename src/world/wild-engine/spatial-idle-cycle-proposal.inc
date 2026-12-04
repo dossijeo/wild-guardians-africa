@@ -142,7 +142,35 @@ EMSCRIPTEN_KEEPALIVE int nav_idle_cycle_proposal_commit_bound(double session,dou
  binding->cycleSequence=emitIntentChange(s,intent);if(nativeIdleCycleFinished(*cycle,s.effectiveTime))publishNativeIdleCycleDecision(s,intent,chooseNativeIdleCycleNext(s,*cycle));s.entityRevision++;spatialRecordMotionResourceBoundary(session,ticket,time,21);return 1;
 }
 static const NativeIdleCycle* currentIdleCycle(double actor){const auto& s=state();if(!integer(actor))return nullptr;const auto found=s.activeIntents.find(uint64_t(actor));return found!=s.activeIntents.end()&&nativeIdleCycleCurrent(s,found->second)?found->second.idleCycle.get():nullptr;}
-EMSCRIPTEN_KEEPALIVE int nav_idle_cycle_binding_snapshot(double actor){auto& s=state();auto& out=s.idleCycleBindingResult;out.clear();const auto cycle=currentIdleCycle(actor);if(!cycle)return 0;const auto& b=*cycle->binding;out={1,double(b.cycleSequence),double(b.prepared.ticket),double(b.actual.ticket)};out.insert(out.end(),b.prepared.header.begin(),b.prepared.header.end());out.insert(out.end(),b.actual.header.begin(),b.actual.header.end());return 1;}
+static void snapshotIdleCycleBinding(IntentState& s,const NativeIdleCycleBinding& b){
+ auto& out=s.idleCycleBindingResult;
+ out={1,double(b.cycleSequence),double(b.prepared.ticket),double(b.actual.ticket)};
+ out.insert(out.end(),b.prepared.header.begin(),b.prepared.header.end());
+ out.insert(out.end(),b.actual.header.begin(),b.actual.header.end());
+}
+EMSCRIPTEN_KEEPALIVE int nav_idle_cycle_binding_snapshot(double actor){auto& s=state();s.idleCycleBindingResult.clear();const auto cycle=currentIdleCycle(actor);if(!cycle)return 0;snapshotIdleCycleBinding(s,*cycle->binding);return 1;}
+EMSCRIPTEN_KEEPALIVE int nav_idle_cycle_pending_task_snapshot(double actor,double session,double request,double task,
+    double target,double slot,double generation,double requestedAt){
+ auto& s=state();
+ s.idleCycleBindingResult.clear();s.idleCycleExecutionResult.fill(0);s.idleCycleSourceResult.fill(0);
+ if(!integer(actor)||session!=double(s.session)||!s.causalClock)return 0;
+ const auto found=s.activeIntents.find(uint64_t(actor));
+ if(found==s.activeIntents.end())return 0;
+ const auto& intent=found->second;
+ if(!currentTaskResourceRoute(s,intent)||!nativeIdleCycleBodyCurrent(s,intent)||
+    request!=double(intent.resourceRequestSequence)||task!=double(intent.task)||target!=double(intent.target)||
+    slot!=double(intent.slot)||generation!=double(intent.generation)||requestedAt!=intent.resourceRequestedAt)return 0;
+ const auto& cycle=*intent.idleCycle;
+ const auto& b=*cycle.binding;
+ // The request freezes the installed program before the world reaches the hold.
+ if(requestedAt<b.actual.header[5]||requestedAt>s.effectiveTime||nativeIdleCycleFinished(cycle,requestedAt))return 0;
+ const auto phase=sampleNativeIdleCycle(cycle,requestedAt);
+ snapshotIdleCycleBinding(s,b);
+ s.idleCycleSourceResult=idleCycleBodySourceData(b.source);
+ s.idleCycleExecutionResult={1,actor,b.actual.header[2],double(b.cycleSequence),requestedAt,
+  phase[0],phase[1],phase[2],phase[3],phase[4],0,0,0,nativeIdleCycleEnd(cycle)};
+ return 1;
+}
 EMSCRIPTEN_KEEPALIVE const double* nav_idle_cycle_binding_ptr(){return state().idleCycleBindingResult.data();}
 EMSCRIPTEN_KEEPALIVE int nav_idle_cycle_binding_actors(){auto& s=state();auto& out=s.idleCycleBindingResult;out.clear();std::vector<uint64_t> actors;for(const auto& [actor,intent]:s.activeIntents)if(intent.idleCycle){if(!nativeIdleCycleBodyCurrent(s,intent))return -1;if(nativeIdleCycleCurrent(s,intent))actors.push_back(actor);}std::sort(actors.begin(),actors.end());for(auto actor:actors)out.push_back(double(actor));return int(actors.size());}
 // Source-kind and actual retained pose are separate from the finite cycle's

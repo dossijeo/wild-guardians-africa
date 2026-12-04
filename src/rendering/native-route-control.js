@@ -62,7 +62,7 @@ function validHandle(handle,epoch){return handle?.authorityEpoch===epoch&&
 // movement model. It owns no independent body motion or collision simulation.
 // Admission resolves a stable record once. Revocation updates that exact record
 // even if preparation has not finished; drawing only reads its time limit.
-export function createNativeRouteControl({authorityEpoch,initialSequence=0,initialTime=null,routes=[],pendingTaskRequests=[],pendingActionRequests=[],pendingHomeRequests=[],pendingInitialIdleRequests=[],pendingIdleStrollRequests=[],pendingFarmArrivalRequests=[],pendingDeliveryRestores=[],pendingAnimalCrop=null,pendingAnimalCropCohort=null,recoveredInitialIdleBodies=[],nativeIdleCycles=[],pendingIdleCycleRequests=[],restoredWallRepairs=[],restoredRefugeReturn=null,restoredFlight=null,recoveredFlightHome=null,recoveredPendingFlight=null,recoveredFlightFarm=null,initialNativeSession=null,recoveredAnimalId=null,recoveredCropWave=null}={}){
+export function createNativeRouteControl({authorityEpoch,initialSequence=0,initialTime=null,routes=[],pendingTaskRequests=[],pendingActionRequests=[],pendingHomeRequests=[],pendingInitialIdleRequests=[],pendingIdleStrollRequests=[],pendingFarmArrivalRequests=[],pendingDeliveryRestores=[],pendingAnimalCrop=null,pendingAnimalCropCohort=null,recoveredInitialIdleBodies=[],nativeIdleCycles=[],pendingIdleCycleRequests=[],restoredWallRepairs=[],restoredRefugeReturn=null,restoredFlight=null,recoveredFlightHome=null,recoveredPendingFlight=null,recoveredFlightFarm=null,initialNativeSession=null,recoveredAnimalId=null,recoveredCropWave=null,frozenTaskIdle=null}={}){
   if(typeof authorityEpoch!=='string'||!authorityEpoch||
      !Number.isSafeInteger(initialSequence)||initialSequence<0||
      initialTime!==null&&(!Number.isFinite(initialTime)||initialTime<0)||!Array.isArray(routes)||!Array.isArray(pendingTaskRequests)||!Array.isArray(pendingActionRequests)||!Array.isArray(pendingHomeRequests)||!Array.isArray(pendingInitialIdleRequests)||!Array.isArray(pendingIdleStrollRequests)||!Array.isArray(pendingFarmArrivalRequests)||!Array.isArray(pendingDeliveryRestores)||!Array.isArray(recoveredInitialIdleBodies)||!Array.isArray(nativeIdleCycles)||!Array.isArray(pendingIdleCycleRequests))
@@ -124,8 +124,14 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     cycleBodies.add(r.bodyId);assignments.add(binding.bodySequence);
   }
   for(const input of nativeIdleCycles){const binding=copyNativeIdleCycleAttestation(input),r=binding.reference;
-    if(actors.has(r.actorId)||cycleBodies.has(r.bodyId)||assignments.has(binding.cycleSequence)||r.worldBoundary.authorityEpoch!==authorityEpoch||binding.cycleSequence>initialSequence||r.sourceControlSequence!==binding.cycleSequence-1||initialTime===null||r.worldBoundary.effectiveTime>initialTime)throw TypeError('Invalid native Idle cycle baseline');
-    const actor=actorContext(r.actorId);actor.state=7;actor.latestSequence=binding.cycleSequence;actor.idleCycleSource={binding,fromBaseline:true,phaseUntil:Infinity};cycleBodies.add(r.bodyId);assignments.add(binding.cycleSequence);
+    const previous=actors.get(r.actorId),request=previous?.pendingTaskRequest;
+    const frozen=!!frozenTaskIdle&&frozenTaskIdle.bodyId===r.bodyId&&request?.actorId===r.actorId&&
+      JSON.stringify(request)===JSON.stringify(frozenTaskIdle.request)&&previous.state===6&&request.requestSequence>binding.cycleSequence;
+    if(previous&&!frozen||cycleBodies.has(r.bodyId)||assignments.has(binding.cycleSequence)||r.worldBoundary.authorityEpoch!==authorityEpoch||binding.cycleSequence>initialSequence||r.sourceControlSequence!==binding.cycleSequence-1||initialTime===null||r.worldBoundary.effectiveTime>initialTime)throw TypeError('Invalid native Idle cycle baseline');
+    const actor=previous??actorContext(r.actorId);
+    if(!frozen){actor.state=7;actor.latestSequence=binding.cycleSequence;}
+    actor.idleCycleSource={binding,fromBaseline:true,phaseUntil:Infinity,...(frozen?{frozenRequest:request}:{})};
+    cycleBodies.add(r.bodyId);assignments.add(binding.cycleSequence);
   }
   const restoredDeliveryBodies=new Set();
   for(const value of pendingDeliveryRestores){
@@ -1410,7 +1416,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const value=source.binding,r=value.reference,startTime=r.worldBoundary.effectiveTime;
     actor.idleCycleProof=value;
     actor.idleCycleRecord={actorId:r.actorId,bodyId:r.bodyId,cycleSequence:value.cycleSequence,startTime,
-      phaseDelay:source.phaseDelay,phaseUntil:Math.min(startTime+r.duration,source.phaseUntil),safeUntil:Infinity,lastDrawTime:null};
+      phaseDelay:source.phaseDelay,phaseUntil:Math.min(startTime+r.duration,source.phaseUntil),safeUntil:source.frozenRequest?.requestedAt??Infinity,lastDrawTime:null};
   }
   // Keep one cosmetic delay on the existing association, never old bindings.
   // Inherit only from an installed predecessor playing the same terminal clip.
@@ -1719,13 +1725,15 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       }
       if(kind===21){
         const actor=actors.get(ref.actorId),source=actor?.idleCycleSource,at=clock?.committedThrough,start=ref.worldBoundary.effectiveTime;
-        const next=actor?.pendingIdleCycleRequest,end=start+ref.duration;
+        const next=actor?.pendingIdleCycleRequest,end=start+ref.duration,frozen=source?.frozenRequest;
         const current=()=>!closed&&!!clock&&clock.intentSequence===sequence&&clock.committedThrough===at&&
-          !!actor&&actor.idleCycleSource===source&&!actor.idleCycleProof&&actor.pendingIdleCycleRequest===next&&cycleState(actor,proof);
+          !!actor&&actor.idleCycleSource===source&&!actor.idleCycleProof&&actor.pendingIdleCycleRequest===next&&cycleState(actor,proof)&&
+          (!frozen||actor.pendingTaskRequest===frozen);
         if(!ordinaryWorkers||!sharedCut||Boolean(ref.sourceCycleSequence)!==!!idleCyclePhase||
            idleCyclePhase&&!nativeIdleCycleRecoveryPhaseMatches(idleCyclePhase,proof)||actors.size!==cohortSize||active.size!==movingCount||
            !source?.fromBaseline||!sameNativeIdleCycleAttestation(source.binding,proof)||!nativeRecoveryCovers(boundary,ref.worldBoundary)||
-           clock?.nativeSession!==boundary.nativeSession||!(at>=start&&(at<end?!next:next?.requestedAt>=end))||!current())
+           clock?.nativeSession!==boundary.nativeSession||!(frozen?frozen.requestedAt>=start&&frozen.requestedAt<end&&frozen.requestedAt<=at&&!next:
+             at>=start&&(at<end?!next:next?.requestedAt>=end))||!current())
           throw Error('Recovered Idle cycle conflicts with the fresh control baseline');
         return ()=>{
           if(!current())throw Error('Recovered Idle cycle was revoked before materialization');
