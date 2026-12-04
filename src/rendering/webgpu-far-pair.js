@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import {configureWebGpuFarModelCoverage,createWebGpuFarImpostor} from './webgpu-far-impostor.js';
+import {configureWebGpuFarModelCoverage,createWebGpuFarImpostor,createFarAtlasCenters,mangroveLargeTreeBand} from './webgpu-far-impostor.js';
 import {createFarTransitionDraw} from './webgpu-far-transition.js';
+import {HORIZON_CARD_MIN_SLOPE,HORIZON_CARD_MAX_SLOPE} from '../../tools/experiments/far-impostor-math.js';
 import {ceilFloat32} from './float32-time.js';
 import {cloneWebGpuNodeMaterial} from './webgpu-clone-node-material.js';
 
@@ -16,6 +17,7 @@ export function createWebGpuFarPair({source,items,metadata,day,night,camera,star
  const count=source.isInstancedMesh?source.count:source.geometry.instanceCount;
  if(count!==items.length||items.some(item=>typeof item?.id!=='string'||!item.id||![item.x,item.y,item.z,item.yaw,item.sx??item.scale,item.sy??item.scale,item.sz??item.scale].every(Number.isFinite))||new Set(items.map(item=>item.id)).size!==items.length)throw TypeError('Invalid far pair instances');
  if(!hasCpuPositions(source.geometry.getAttribute('position')))throw Error('Far pair bounds unavailable');
+ const centers=createFarAtlasCenters(metadata,items),atlasCentered=!!centers;
  const model=source.clone(false),geometry=source.geometry.clone(),material=cloneWebGpuNodeMaterial(source.material);model.geometry=geometry;model.material=material;model.visible=true;model.userData.wgFarShadow=true;
  const farBounds=new Float32Array(items.length*4),radii=new Float32Array(items.length),ready=new Float32Array(items.length).fill(1);
  let far;
@@ -34,9 +36,10 @@ export function createWebGpuFarPair({source,items,metadata,day,night,camera,star
   // These immutable fields share one; readiness retains its mutable buffer.
   const boundsBuffer=new THREE.InstancedInterleavedBuffer(farBounds,4);
   geometry.setAttribute('wgFarBase',new THREE.InterleavedBufferAttribute(boundsBuffer,3,0));geometry.setAttribute('wgFarRadius',new THREE.InterleavedBufferAttribute(boundsBuffer,1,3));geometry.setAttribute('wgFarReady',new THREE.InstancedBufferAttribute(ready,1));
-  configureWebGpuFarModelCoverage(material,{start,end});far=createWebGpuFarImpostor({metadata,day,night,trees:items,radii:Array.from(radii),start,end});
+  if(centers)geometry.setAttribute('wgFarAtlas',centers);
+  configureWebGpuFarModelCoverage(material,{start,end,atlasCentered});far=createWebGpuFarImpostor({metadata,day,night,trees:items,centers,radii:Array.from(radii),start,end});
  }catch(error){geometry.dispose();material.dispose();throw error;}
- const fadeMaterial=configureWebGpuFarModelCoverage(cloneWebGpuNodeMaterial(source.material),{start,end,partial:true});
+ const fadeMaterial=configureWebGpuFarModelCoverage(cloneWebGpuNodeMaterial(source.material),{start,end,partial:true,atlasCentered});
  const transition=createFarTransitionDraw(model,fadeMaterial,items.length),fade=transition.mesh;
  const group=new THREE.Group();group.visible=false;group.add(model,far.mesh,fade,far.fade);far.mesh.userData.nativePropSlot=source.userData.nativePropSlot;
  const hidden=new Set(),originalMatrix=model.isInstancedMesh?model.instanceMatrix.array.slice():null,scale=geometry.getAttribute('wgScale'),offset=geometry.getAttribute('wgOffset'),originalOffset=offset?.array.slice()??null;
@@ -48,6 +51,11 @@ export function createWebGpuFarPair({source,items,metadata,day,night,camera,star
  far.mesh.raycast=(raycaster,intersections)=>{const hits=[];if(model.isInstancedMesh)model.raycast(raycaster,hits);else{if(!pickMesh){pickMesh=new THREE.InstancedMesh(geometry,material,items.length);const transform=new THREE.Object3D();for(let i=0;i<items.length;i++){const item=items[i];transform.position.set(item.x-source.position.x,item.y-source.position.y,item.z-source.position.z);transform.rotation.y=item.yaw;transform.scale.set(item.sx??item.scale,item.sy??item.scale,item.sz??item.scale);transform.updateMatrix();pickMesh.setMatrixAt(i,transform.matrix);}}pickMesh.matrixWorld.copy(model.matrixWorld);pickMesh.raycast(raycaster,hits);}for(const hit of hits){if(hidden.has(items[hit.instanceId]?.id))continue;hit.object=proxy;intersections.push(hit);}};
  const modelLayers=source.layers.mask,shadowBit=shadowLayer===null?0:1<<shadowLayer;let closed=false,mode='pending',latestCamera=camera;
  function edgeDistance(value,item,index){return Math.max(0,Math.hypot(value.position.x-item.x,value.position.z-item.z)-radii[index]);}
+ function distanceToCenter(value,i){return Math.hypot(value.position.x-centers.getX(i),value.position.z-centers.getZ(i));}
+ function bandStart(i){return centers?.getW(i)?mangroveLargeTreeBand.start:start;}
+ function bandEnd(i){return centers?.getW(i)?mangroveLargeTreeBand.end:end;}
+ function aboveHorizonBand(value,i,distance,margin){return value.position.y-centers.getY(i)>(distance+margin)*HORIZON_CARD_MAX_SLOPE+margin;}
+ function belowHorizonBand(value,i,distance,margin){return value.position.y-centers.getY(i)<(distance-margin)*HORIZON_CARD_MIN_SLOPE-margin;}
  // The GPU stores world positions and radii as float32. Leave both draws
  // active near thresholds where rounding could otherwise create a gap.
  function margin(value,item){return .001+(Math.abs(value.position.x)+Math.abs(value.position.z)+Math.abs(item.x)+Math.abs(item.z))*2**-21;}
@@ -58,8 +66,10 @@ export function createWebGpuFarPair({source,items,metadata,day,night,camera,star
   const view=value.matrixWorldInverse.elements;
   indices.length=0;center.set(0,0,0);
   for(let i=0;i<items.length;i++){
-   const item=items[i],distance=edgeDistance(value,item,i),padding=margin(value,item);
-   if(hidden.has(item.id)||distance<start-padding||distance>end+padding)continue;
+   const item=items[i],distance=centers?distanceToCenter(value,i):edgeDistance(value,item,i),padding=margin(value,item);
+   if(hidden.has(item.id)||distance<bandStart(i)-padding)continue;
+   if(centers&&aboveHorizonBand(value,i,distance,padding))continue;
+   if(distance>bandEnd(i)+padding&&(!centers||belowHorizonBand(value,i,distance,padding)))continue;
    const y=item.y+metadata.impostorHeight*(item.sy??item.scale)*.5;
    depths[i]=view[2]*item.x+view[6]*y+view[10]*item.z;
    indices.push(i);center.x+=item.x;center.y+=y;center.z+=item.z;
@@ -70,8 +80,17 @@ export function createWebGpuFarPair({source,items,metadata,day,night,camera,star
   transition.write(indices,center);far.writeTransition(indices,center);
   lastOrder=indices.slice();
  }
- function allFar(value){return items.every((item,index)=>hidden.has(item.id)||edgeDistance(value,item,index)>=end+margin(value,item));}
- function allNear(value){return items.every((item,index)=>hidden.has(item.id)||edgeDistance(value,item,index)<=start-margin(value,item));}
+ function allFar(value){
+  return items.every((item,i)=>{
+   if(hidden.has(item.id))return true;
+   const limit=bandEnd(i)+margin(value,item);
+   if(edgeDistance(value,item,i)<limit)return false;
+   if(!centers)return true;
+   const distance=distanceToCenter(value,i);
+   return distance>=limit&&belowHorizonBand(value,i,distance,margin(value,item));
+  });
+ }
+ function allNear(value){return items.every((item,index)=>hidden.has(item.id)||(centers?distanceToCenter(value,index):edgeDistance(value,item,index))<=bandStart(index)-margin(value,item));}
  // Layer reservation belongs to the caller and its shadow pass. This module
  // never changes camera masks or assumes that auxiliary passes share them.
  function shadowSafe(value){return !!shadowBit&&!(value.layers.mask&shadowBit)&&auxiliaryCameras.every(item=>!(item.layers.mask&shadowBit))&&(!model.castShadow||!!unregisterCaster&&!!material.castShadowNode&&shadowCameras.length>0&&shadowCameras.every(item=>!!(item.layers.mask&shadowBit)));}
@@ -82,9 +101,15 @@ export function createWebGpuFarPair({source,items,metadata,day,night,camera,star
  // keeping both complementary coverages active throughout the blend band.
  // An explicit fallback still stays disabled after invalidation.
  function updateCamera(value){if(closed||!value?.isCamera)throw TypeError('Invalid far pair camera');latestCamera=value;if(mode==='far'&&!shadowSafe(value))return fallback();if(!['far','near','transition'].includes(mode))return false;const nearOnly=allNear(value),farOnly=!nearOnly&&allFar(value)&&shadowSafe(value),next=farOnly?'far':nearOnly?'near':'transition';if(next===mode)return false;model.layers.mask=farOnly?shadowBit:modelLayers;far.mesh.visible=!nearOnly;fade.visible=far.fade.visible=next==='transition';mode=next;return true;}
+ function setRange(near,farEnd){
+  if(!Number.isFinite(near)||!Number.isFinite(farEnd)||near<0||farEnd<=near)throw TypeError('Invalid far transition distances');
+  start=near;end=farEnd;
+  for(const mat of [material,fadeMaterial,far.mesh.material])mat._wgFarRange.set(start,end);
+  updateCamera(latestCamera);
+ }
  // Populate staged instance data before admission. A changed camera is checked again on adoption.
  prepareTransition(camera);
- return {group,model,impostor:far.mesh,draws:[model,far.mesh,fade,far.fade],setNight:far.setNight,prepareTransition,setSuppressed,activate,fallback,updateCamera,status:()=>({closed,mode,night:far.phase.value}),dispose(){if(closed)return;closed=true;group.removeFromParent();try{pickMesh?.dispose();far.dispose();geometry.dispose();material.dispose();transition.dispose();}finally{unregisterCaster?.();unregisterCaster=null;}}};
+ return {group,model,impostor:far.mesh,draws:[model,far.mesh,fade,far.fade],setNight:far.setNight,setRange,prepareTransition,setSuppressed,activate,fallback,updateCamera,status:()=>({closed,mode,night:far.phase.value}),dispose(){if(closed)return;closed=true;group.removeFromParent();try{pickMesh?.dispose();far.dispose();geometry.dispose();material.dispose();transition.dispose();}finally{unregisterCaster?.();unregisterCaster=null;}}};
 }
 
 // Owns the swap for one existing 3D batch. The caller owns the source and is
@@ -133,5 +158,5 @@ export function createWebGpuFarChunkSwap({admission,getCamera,onChange=()=>{}}={
  function fallback(){cancel();if(!current)return false;for(const part of current.parts)part.pair.fallback();onChange();return true;}
  function restore(){cancel();if(!current)return false;const item=current;if(item.parts.some(part=>part.source.parent!==item.parent)){for(const part of item.parts)part.pair.fallback();return false;}for(const part of item.parts)part.source.visible=part.originalVisible;item.group.removeFromParent();current=null;retire(item);onChange();return true;}
  function retireSafely(isCovered){if(typeof isCovered!=='function')throw TypeError('Invalid far chunk coverage');cancel();if(!current)return false;const item=current;for(const part of item.parts)part.pair.fallback();if(isCovered()!==true){onChange();return false;}for(const part of item.parts)part.source.visible=part.originalVisible;item.group.removeFromParent();current=null;retire(item);onChange();return true;}
- return {offer,fallback,restore,retireSafely,prepareTransitions(camera){for(const part of current?.parts??[])part.pair.prepareTransition(camera);},updateCamera(camera){if(!current)return false;let changed=false;for(const part of current.parts)changed=part.pair.updateCamera(camera)||changed;if(changed)onChange();return changed;},setSuppressed(ids){if(!current)return 0;return current.parts.reduce((sum,part)=>sum+part.pair.setSuppressed(ids),0);},setNight(value){for(const part of current?.parts??[])part.pair.setNight(value);},status(){return {closed,pending:!!pending,active:!!current,parts:current?.parts.length??0,nights:current?.parts.map(part=>part.pair.status().night)??[],modes:current?.parts.map(part=>part.pair.status().mode)??[]};},dispose(){if(closed)return;restore();closed=true;cancel();if(current){for(const part of current.parts)part.pair.fallback();retire(current);current=null;}}};
+ return {offer,fallback,restore,retireSafely,prepareTransitions(camera){for(const part of current?.parts??[])part.pair.prepareTransition(camera);},updateCamera(camera){if(!current)return false;let changed=false;for(const part of current.parts)changed=part.pair.updateCamera(camera)||changed;if(changed)onChange();return changed;},setSuppressed(ids){if(!current)return 0;return current.parts.reduce((sum,part)=>sum+part.pair.setSuppressed(ids),0);},setRange(start,end){for(const item of [current,pending])for(const part of item?.parts??[])part.pair.setRange(start,end);},setNight(value){for(const part of current?.parts??[])part.pair.setNight(value);},status(){return {closed,pending:!!pending,active:!!current,parts:current?.parts.length??0,nights:current?.parts.map(part=>part.pair.status().night)??[],modes:current?.parts.map(part=>part.pair.status().mode)??[]};},dispose(){if(closed)return;restore();closed=true;cancel();if(current){for(const part of current.parts)part.pair.fallback();retire(current);current=null;}}};
 }

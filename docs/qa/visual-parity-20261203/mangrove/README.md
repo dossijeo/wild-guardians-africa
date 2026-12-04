@@ -92,3 +92,7 @@ La tabla mide diferencia absoluta media RGB8 frente al mismo guardado WebGL, en 
 ## Posición de las copas lejanas
 
 La imagen lejana de cada palmera se coloca en el punto que define su atlas, con la escala y el giro de esa instancia. En la franja superior de 832 × 148 píxeles, el error medio RGB frente a WebGL bajó de 8,89 a 4,97 de día, de 7,29 a 3,91 al atardecer y de 5,33 a 2,53 de noche. Quedan diferencias en las frondas durante la transición entre malla e imagen. [Comparación de las tres horas](trees/atlas-anchor.webp) · [Mediciones y cámara](trees/atlas-anchor.json)
+
+## Transición de las palmeras con la cámara
+
+En la vista del poblado, el error medio de las palmeras frente a WebGL bajó de 7,32 a 4,65 de día, de 5,90 a 3,50 al atardecer y de 4,14 a 2,31 de noche. Cada par conserva partida, cámara y reloj. En otra vista a 75 m de altura, el error en los 26.363 píxeles estables modificados bajó de 16,86 a 10,67. Al aislar el interior de las copas representadas enteramente por el atlas en WebGL quedaron diferencias mayores hacia el horizonte. También se aprecian sombras más extensas en WebGPU desde arriba. [Tres horas](trees/atlas-distance.webp) · [Cámara elevada](trees/atlas-distance-high.webp) · [Máscara y medidas](trees/atlas-distance.json)

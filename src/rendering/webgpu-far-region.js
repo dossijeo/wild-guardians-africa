@@ -46,5 +46,9 @@ export function createWebGpuFarRegion({query,currentSequence,currentRevision=()=
   return true;
  }
  function confirmRevision(value){if(closed)throw Error('Far region disposed');if(value!==null&&(!Number.isSafeInteger(value)||value<1))throw TypeError('Invalid far revision');if(revision!==null&&revision!==value||pending&&(pending.expectedRevision!==value||value===null&&pending.sequence!==sequence()))invalidate({reason:'revision'});}
- return {updateCamera,invalidate,confirmRevision,pump,retry(){if(closed)throw Error('Far region disposed');deferred.clear();retryAt.clear();nextRetry=0;},status(){return {closed,sequence:closed?null:sequence(),revision,wanted:wanted.size,offered:offered.size,deferred:deferred.size,pending:pending?.key??null,pendingPhase:pending?.phase??null,pendingAgeMs:pending?Math.max(0,now()-pending.started):null};},dispose(){if(closed)return;closed=true;cancel();wanted.clear();offered.clear();known.clear();deferred.clear();retryAt.clear();}};
+ function setStart(value){
+  if(closed||!Number.isFinite(value)||value<0||value>=end)throw TypeError('Invalid far region start');
+  if(value===start)return;start=value;if(camera)updateCamera(camera);
+ }
+ return {setStart,updateCamera,invalidate,confirmRevision,pump,retry(){if(closed)throw Error('Far region disposed');deferred.clear();retryAt.clear();nextRetry=0;},status(){return {closed,sequence:closed?null:sequence(),revision,wanted:wanted.size,offered:offered.size,deferred:deferred.size,pending:pending?.key??null,pendingPhase:pending?.phase??null,pendingAgeMs:pending?Math.max(0,now()-pending.started):null};},dispose(){if(closed)return;closed=true;cancel();wanted.clear();offered.clear();known.clear();deferred.clear();retryAt.clear();}};
 }

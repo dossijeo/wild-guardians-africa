@@ -106,3 +106,65 @@ for(const [biome,file] of [['sabana','savanna'],['manglares','mangrove']])test(`
   const shadow=new MeshBasicNodeMaterial({alphaTest:.35});shadow.colorNode=pair.model.material.castShadowNode;shadow.positionNode=pair.model.material.positionNode;const shadowBuilder=renderer.backend.createNodeBuilder(pair.model,renderer);shadowBuilder.material=shadow;shadowBuilder.scene=scene;shadowBuilder.camera=camera;shadowBuilder.build();assert.match(shadowBuilder.fragmentShader,/textureSample/);shadow.dispose();
  }finally{pair?.dispose();props.dispose();day.dispose();night.dispose();}
 });
+
+test('Manglares fades around the baked anchor and retains the 3D source above the horizon',()=>{
+ const f=fixture(true);f.pair.dispose();
+ const tree={id:'palm',x:0,y:0,z:0,yaw:Math.PI/2,sx:2,sy:1,sz:3};
+ const atlas={...metadata,packBiome:'mangrove',localBase:[1,0,2],impostorWidth:20};
+ const options={source:f.source,items:[tree],metadata:atlas,day:f.day,night:f.night,camera:f.camera,
+  shadowLayer:30,shadowCameras:[f.shadowCamera],registerCaster:()=>()=>{}};
+ const pair=createWebGpuFarPair(options);
+ function move(x,y){f.camera.position.set(x,y,-2);pair.updateCamera(f.camera);pair.prepareTransition(f.camera);}
+ try{
+  const anchor=pair.model.geometry.getAttribute('wgFarAtlas');
+  assert.deepEqual(Array.from(anchor.array),[6,0,-2,0]);
+  assert.equal(pair.impostor.geometry.getAttribute('wgFarAtlas'),anchor);
+  const canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}};
+  const renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;
+  for(const draw of pair.draws){
+   const builder=renderer.backend.createNodeBuilder(draw,renderer);
+   builder.scene=new THREE.Scene();builder.camera=f.camera;builder.build();
+   assert.match(builder.vertexShader,/wgFarAtlas/);
+   assert.match(builder.vertexShader,/wgFarReady/);
+   assert.doesNotMatch(builder.vertexShader,/wgFarRadius/);
+  }
+  f.camera.position.set(99,0,-2);
+  assert.equal(pair.activate(),'transition');
+  assert.equal(pair.draws[3].geometry.instanceCount,1);
+  pair.setRange(120,160);assert.equal(pair.status().mode,'near');
+  pair.setRange(90,120);assert.equal(pair.status().mode,'transition');
+  move(210,0);assert.equal(pair.status().mode,'far');
+  move(210,100);assert.equal(pair.status().mode,'transition');assert.equal(pair.draws[3].geometry.instanceCount,1);
+  move(210,180);assert.equal(pair.draws[3].geometry.instanceCount,0);
+  assert.equal(f.camera.layers.test(pair.model.layers),true);assert.equal(pair.model.castShadow,true);
+  pair.setSuppressed(['palm']);assert.equal(pair.impostor.geometry.getAttribute('wgFarReady').getX(0),0);
+ }finally{pair.dispose();}
+ const tall=createWebGpuFarPair({...options,metadata:{...atlas,impostorHeight:25}});
+ try{
+  f.camera.position.set(196,0,-2);assert.equal(tall.activate(),'near');
+  assert.equal(tall.model.geometry.getAttribute('wgFarAtlas').getW(0),1);
+  f.camera.position.x=225;tall.updateCamera(f.camera);tall.prepareTransition(f.camera);
+  assert.equal(tall.draws[3].geometry.instanceCount,1);
+ }finally{tall.dispose();f.source.geometry.dispose();f.source.material.dispose();f.day.dispose();f.night.dispose();}
+});
+
+test('quality changes during atlas admission reach the first published tree draw',async()=>{
+ const f=fixture();f.pair.dispose();new THREE.Group().add(f.source);
+ f.camera.position.set(105,0,0);
+ let finish,admitted;
+ const admission={prepareAndPublish(group,options,publish){
+  admitted=options.include;return new Promise(resolve=>{finish=()=>{publish();resolve();};});
+ }};
+ const swap=createWebGpuFarChunkSwap({admission,getCamera:()=>f.camera});
+ const assets={metadata:{...metadata,packBiome:'mangrove',localBase:[0,0,0]},day:f.day,night:f.night,release(){}};
+ const entry={source:f.source,assets,items:[{id:'palm',x:0,y:0,z:0,yaw:0,scale:1}]};
+ try{
+  const acquiring=swap.offer({entries:[entry],isCurrent:()=>true});
+  assert.equal(swap.status().pending,true);
+  swap.setRange(120,160);finish();assert.equal(await acquiring,true);
+  assert.deepEqual(swap.status().modes,['near']);
+  assert.ok(admitted.every(m=>m.material._wgFarRange.x===120));
+  swap.setRange(90,120);swap.prepareTransitions(f.camera);
+  assert.deepEqual(swap.status().modes,['transition']);assert.equal(admitted[3].geometry.instanceCount,1);
+ }finally{swap.dispose();f.source.geometry.dispose();f.source.material.dispose();f.day.dispose();f.night.dispose();}
+});

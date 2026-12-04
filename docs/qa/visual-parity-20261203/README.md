@@ -471,6 +471,8 @@ Tras corregir el atlas aún se veía una trama en las palmeras a distancia inter
 
 ### Fundido de las copas con la distancia
 
+En Manglares, el atlas sigue la base del árbol rotada y escalada. La distancia al mismo punto y la elevación de la cámara gobiernan la mezcla en ambos dibujos. En la vista media, el recorte de palmeras mide ahora 4,65 / 3,50 / 2,31 de error RGB8 frente a WebGL de día, al atardecer y de noche. Queda diferencia de atmósfera o color en las copas enteramente lejanas y de sombra al mirar desde arriba. [Tres horas](mangrove/trees/atlas-distance.webp) · [Cámara elevada](mangrove/trees/atlas-distance-high.webp) · [Mediciones](mangrove/trees/atlas-distance.json)
+
 En el recorrido ordinario WebGPU, el árbol 3D y su silueta lejana se mezclan ahora por opacidad durante el cambio de distancia. La geometría plenamente visible conserva la escritura de profundidad. En cada lote se ordenan de atrás hacia delante las instancias en transición, usando la cámara que va a dibujar. La selección por rayo conserva los índices de la geometría fuente. Solo el modelo 3D proyecta sombra. El mismo propietario prepara las cuatro variantes de color antes de sustituir la fuente.
 
 Se cargó la misma partida de Manglares desde Continuar en los tres horarios, con las 170 regiones de árboles admitidas y 25 de terreno. En el recorte de las palmeras delanteras (340 × 97 píxeles), la diferencia cruzada media en cuadros de 2 × 2 detecta la trama visible en hojas y troncos. Una textura natural también contribuye a la cifra. La comparación conserva ese detalle mediante el recorte WebGL de referencia. De arriba abajo, el tríptico muestra WebGL, WebGPU con trama y WebGPU con el fundido integrado. [Comparación diurna](mangrove/trees/transition/day-comparison.jpg)

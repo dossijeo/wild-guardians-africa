@@ -41,3 +41,20 @@ test('Surface retains acquired far coverage for structures when the native veget
 test('Surface preserves actual terrain, native revision, suppression and unknown-revision invalidations',async()=>{
  for(const mode of ['terrain','revision','unknown','suppression','chunk']){const f=fixture();let revision=mode==='unknown'?null:4;f.stream.farVisualRevision=()=>revision;const owner=await createWebGpuFarCoverage({...f,start:0,end:1,range:1});try{owner.updateCamera();owner.pump();await turn();assert.equal(owner.status().offered,1);f.setSequence(3);if(mode==='revision')revision=5;let suppressed=null;const set=owner.setSuppressed;owner.setSuppressed=ids=>{suppressed=ids;set(ids);};f.state.suppressed=['tree'];confirmSurfaceFar(owner,f.stream,f.state,0,{terrainChanged:mode==='terrain'},new Set(['structures',...(mode==='suppression'?['suppressed']:[])]));if(mode==='chunk')f.invalidate({cx:0,cz:0,reason:'replace'});if(mode==='suppression'){assert.deepEqual(suppressed,['tree']);assert.equal(owner.status().offered,1);}else{assert.equal(owner.status().offered,0,mode);assert.equal(f.restores,1,mode);}}finally{owner.dispose();}}
 });
+
+test('changing Manglares quality selects the shared tree range and updates the covered regions',async()=>{
+ const f=fixture(),bands=[],original=f.createSwap;
+ f.createSwap=(...args)=>({...original(...args),setRange:(...band)=>bands.push(band)});
+ const owner=await createWebGpuFarCoverage({...f,state:{...f.state,biome:'manglares'}});
+ try{
+  owner.updateCamera();
+  const medium=owner.status().wanted;
+  owner.pump();await turn();assert.equal(f.offers,1);
+  owner.setQuality('baja');
+  assert.deepEqual(bands,[[80,110]]);
+  assert.ok(owner.status().wanted>=medium);
+  owner.setQuality('baja');assert.equal(bands.length,1);
+  owner.setQuality('alta');assert.ok(owner.status().wanted<medium);
+  assert.throws(()=>owner.setQuality('unknown'),/quality/);
+ }finally{owner.dispose();}
+});
