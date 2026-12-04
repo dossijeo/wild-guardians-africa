@@ -39,13 +39,19 @@ async function setup({onCommit=()=>{}}={}){
 const command={kind:'castAttack',id:'hit',targetId:'a',selection:{origin:{x:0,y:2,z:0},contact:{x:0,y:1,z:0}}};
 test('Worker preserves the typed historical invalidation across its failure message',async()=>{const messages=[],error=Error('invalid support');error.code='historical-playback-invalidated';const send=workerMessage({timelinePump:{setHistoricalVisibility(){throw error;}}},messages);await send({data:{kind:'presentation-visibility',hidden:false}});assert.equal(messages.length,1);assert.equal(messages[0].kind,'failure');assert.equal(messages[0].code,'historical-playback-invalidated');assert.match(messages[0].message,/invalid support/);});
 
-test('obsolete native frames preserve the GPU owner only while fresh-surface recovery is enabled',async()=>{
- for(const recovery of [false,true]){
+test('obsolete native frames retain the GPU owner when recovery can rebind the Surface',async()=>{
+ for(const [recovery,canRebind,expectedClose] of [[false,false,1],[false,true,1],[true,false,1],[true,true,0]]){
   const messages=[],error=Object.assign(Error('committed world changed'),{code:'remote-frame-native-mutation-obsolete'});let closed=0;
-  const send=workerMessage({timelinePump:{setHistoricalVisibility(){throw error;}}},messages,{recovery,onClose:()=>closed++});
-  await send({data:{kind:'presentation-visibility',hidden:false}});assert.equal(closed,recovery?0:1);assert.equal(messages[0].code,error.code);
+  const surface={timelinePump:{setHistoricalVisibility(){throw error;}}};
+  if(canRebind)surface.rebindTimelineRecovery=()=>assert.fail('Failure must not rebind the Surface by itself');
+  const send=workerMessage(surface,messages,{recovery,onClose:()=>closed++});
+  await send({data:{kind:'presentation-visibility',hidden:false}});
+  assert.equal(closed,expectedClose,`recovery=${recovery}, canRebind=${canRebind}`);
+  assert.equal(messages.length,1);
+  assert.equal(messages[0].code,error.code);
  }
- let closed=0;const messages=[],send=workerMessage({timelinePump:{setHistoricalVisibility(){throw Error('unrelated');}}},messages,{recovery:true,onClose:()=>closed++});
+ let closed=0;const messages=[],send=workerMessage({timelinePump:{setHistoricalVisibility(){throw Error('unrelated');}},
+  rebindTimelineRecovery:()=>assert.fail('An unrelated failure must not rebind the Surface')},messages,{recovery:true,onClose:()=>closed++});
  await send({data:{kind:'presentation-visibility',hidden:false}});assert.equal(closed,1);assert.equal(messages[0].code,undefined);
 });
 test('support invalidation closes the real stream without acknowledging its pending boundary',async()=>{
