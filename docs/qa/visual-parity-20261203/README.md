@@ -450,6 +450,20 @@ De los 425.984 píxeles de la vista occidental final, 389.253 quedaron a dos niv
 
 **Cobertura en los otros biomas.** Se reconstruyeron desde cada guardado las nueve regiones centrales y se compararon las instancias que seleccionan el LOD WebGL y el proveedor WebGPU para las mismas cámaras diurnas. En las plantas, piedras y restos examinados, WebGPU preparó 1.136 instancias adicionales en Manglares, 804 en Sabana, 600 en Volcanes, 246 en Gran Río y 12 en Desierto. En este control de Gran Cañón coincidieron las 227 instancias y las 227 mallas. El recuento incluye modelos que quedan fuera del encuadre. Manglares presenta la mayor diferencia de población y queda pendiente de localizar en la imagen las especies afectadas. [Censo por bioma y límites de la medición](horizon/gran-canon-plateau-decor.json)
 
+### Decoración ordinaria de los seis biomas
+
+Las matas, piedras y restos de los seis biomas usan ya el radio de decoración y el nivel de detalle por distancia del perfil WebGL. En Sabana el exceso se apreciaba sobre todo detrás del poblado, donde piedras y arbustos ocupaban la orilla. Se abrió la misma partida por Continuar en calidad media, con cámara y hora fijas. Cada censo de las categorías 7 a 16 se repitió en dos cuadros. En los tres encuadres de la tabla coinciden el identificador de cada instancia y el número de índices de su malla.
+
+| Encuadre | Instancias WebGL | WebGPU anterior | WebGPU integrado | Error RGB medio del cuadro, antes → después (sobre 255) |
+|---|---:|---:|---:|---:|
+| Sabana, día | 843 | 4.994 | 843 | 7,01 → 2,67 |
+| Gran Río, día | 338 | 1.914 | 338 | 4,72 → 3,28 |
+| Volcanes, atardecer | 682 | 3.849 | 682 | 13,13 → 12,05 |
+
+Las tres columnas de imágenes muestran WebGL, WebGPU con la niebla ya corregida y WebGPU con la selección de decoración integrada. En Volcanes aún se aprecia una diferencia extensa en la roca y la ceniza del primer plano. El control de CPU también cotejó los seis catálogos con las nueve regiones centrales de cada guardado. Para Desierto queda pendiente la comparación de píxeles de esta modificación. [Capturas comparativas](horizon/regional-decoration.webp) · [Mediciones y censos](horizon/regional-decoration.json)
+
+**Desplazamiento en Sabana.** Al mover la cámara 54 m hacia el oeste, WebGL mostró 850 instancias y WebGPU 788. Al regresar se recuperaron las mismas 843 del inicio. Al reconstruir las nueve regiones para la posición occidental exacta, ambos selectores producen 851 instancias. Las 63 que faltan en WebGPU respecto a esa reconstrucción pertenecen a tres regiones occidentales, con 16, 33 y 14 instancias. Las 788 restantes conservan la malla esperada. Queda abierta la cobertura de decoración al cruzar el borde del terreno residente. [Ida y vuelta](horizon/regional-decoration-motion.webp) · [Cámaras, envíos y error por posición](horizon/regional-decoration-motion.json)
+
 ## Criterios de promoción de variantes
 
 La caché de Manglares se eligió por comparación específica. Su decisión histórica incluye ensayos ABAB en baja con ahorros de 2,33–3,10 ms GPU frente al cálculo sin caché. Añadir ese cálculo completo por fragmento al material ordinario de WebGPU ignoraría la razón de la solución aprobada. La evaluación del reemplazo debe incluir admisión por región, invalidación de máscara, bordes y mipmaps, día/noche y una cámara que cruce regiones. [Resultados originales](../global-visual-lab/MANGROVE-FIXED512-DECISION.md)

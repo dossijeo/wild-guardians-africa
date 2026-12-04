@@ -68,11 +68,10 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
  function disposeMeshData(mesh){if(mesh.isInstancedMesh){mesh.dispose();if(mesh.geometry.userData.ownsChunkClip)mesh.geometry.dispose();}else{mesh.userData.disposePickProxy?.();mesh.geometry.dispose();}}
  // Range changes affect display and ray occlusion only. Keep the resident
  // mesh and all resource/preparation witnesses intact between draws.
- const decorations=['manglares','gran-canon'].includes(state.biome)?new Set():null;
+ const decorations=new Set();
  const outsideView=new Set();
  let decorationRegion=null,decorationProfile=null;
  function distantDecorations(eye,quality){
-  if(!decorations)return null;
   if(decorationProfile?.quality!==quality){
    decorationProfile={quality,range:farVegetationProfile({biome:BIOME_IDS[state.biome],quality}).visualRange};
   }
@@ -88,11 +87,11 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
  }
  function registerMesh(mesh){
   const slot=mesh.userData.nativePropSlot;
-  if(decorations&&treeGroups[slot]!==0&&!nativeAssetClipRequired(slot,state.biome)){
+  if(treeGroups[slot]!==0&&!nativeAssetClipRequired(slot,state.biome)){
    decorations.add(mesh);decorationRegion=null;
   }
-  if(!resourceRegistry)return;let bytes=0;const arrays=mesh.isInstancedMesh?[mesh.instanceMatrix,...Object.values(mesh.geometry.attributes).filter(value=>value.isInstancedBufferAttribute)]:Object.values(mesh.geometry.attributes);const seen=new Set();for(const attr of arrays){const buffer=attr?.array?.buffer??attr?.data?.array?.buffer;if(buffer&&!seen.has(buffer)){seen.add(buffer);bytes+=buffer.byteLength;}}try{meshLeases.set(mesh,resourceRegistry.adopt({namespace:'biome-batch',key:`${resourceOwner}:${++nextResource}`,bytes,dispose:()=>disposeMeshData(mesh)}));}catch(error){decorations?.delete(mesh);disposeMeshData(mesh);throw error;}}
- function disposeMesh(mesh){if(disposedMeshes.has(mesh))return;disposedMeshes.add(mesh);decorations?.delete(mesh);outsideView.delete(mesh);detachMesh(mesh);const lease=meshLeases.get(mesh);if(lease){meshLeases.delete(mesh);lease.release();}else disposeMeshData(mesh);}
+  if(!resourceRegistry)return;let bytes=0;const arrays=mesh.isInstancedMesh?[mesh.instanceMatrix,...Object.values(mesh.geometry.attributes).filter(value=>value.isInstancedBufferAttribute)]:Object.values(mesh.geometry.attributes);const seen=new Set();for(const attr of arrays){const buffer=attr?.array?.buffer??attr?.data?.array?.buffer;if(buffer&&!seen.has(buffer)){seen.add(buffer);bytes+=buffer.byteLength;}}try{meshLeases.set(mesh,resourceRegistry.adopt({namespace:'biome-batch',key:`${resourceOwner}:${++nextResource}`,bytes,dispose:()=>disposeMeshData(mesh)}));}catch(error){decorations.delete(mesh);disposeMeshData(mesh);throw error;}}
+ function disposeMesh(mesh){if(disposedMeshes.has(mesh))return;disposedMeshes.add(mesh);decorations.delete(mesh);outsideView.delete(mesh);detachMesh(mesh);const lease=meshLeases.get(mesh);if(lease){meshLeases.delete(mesh);lease.release();}else disposeMeshData(mesh);}
  function retireMesh(mesh){detachMesh(mesh);if(typeof pipelineAdmission?.deferRelease==='function')pipelineAdmission.deferRelease(mesh,()=>disposeMesh(mesh));else disposeMesh(mesh);}
  function cancelPending(record){const pending=record.pending;if(!pending)return;record.pending=null;pending.group.removeFromParent();pending.controller.abort();pending.withdraw?.();const release=()=>{for(const mesh of pending.meshes)disposeMesh(mesh);};if(typeof pipelineAdmission?.deferRelease==='function')pipelineAdmission.deferRelease(pending.group,release);else release();}
  function cancelVisibleExtra(record){const pending=record.visibleExtra;if(!pending)return;record.visibleExtra=null;pending.group.removeFromParent();pending.controller.abort();pending.withdraw?.();const release=()=>{for(const mesh of pending.meshes)disposeMesh(mesh);};if(typeof pipelineAdmission?.deferRelease==='function')pipelineAdmission.deferRelease(pending.group,release);else release();}
@@ -109,7 +108,7 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
  function maskVisible(record,removed){let changed=false;for(const mesh of record.meshes)changed=applyMeshMask(mesh,record,removed)||changed;if(record.visibleSnapshot){const snapshot=record.visibleSnapshot;snapshot.incomplete=snapshot.instances.some((items,slot)=>{const represented=new Set(snapshot.represented[slot].map(item=>item.id));return items.some(item=>!removed.has(item.id)&&!snapshot.culled?.[slot]?.has(item.id)&&!represented.has(item.id));});publishTrees(snapshot,removed);changed=true;}if(changed)onSelectableChange?.();}
  function decorationLod(slot){
   const group=treeGroups?.[slot];
-  return decorations!==null&&group>=2&&group<=4&&!nativeAssetClipRequired(slot,state.biome)&&!prototypes?.[slot]?.water;
+  return group>=2&&group<=4&&!nativeAssetClipRequired(slot,state.biome)&&!prototypes?.[slot]?.water;
  }
  function lodGroups(slot,all){
   const proto=prototypes?.[slot];

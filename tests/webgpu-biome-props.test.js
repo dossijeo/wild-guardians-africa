@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Raycaster,Scene,Vector3,PerspectiveCamera} from 'three';
 import {readFileSync} from 'node:fs';
+import {BIOME_IDS} from '../src/world/biome-ids.js';
 import {createWebGpuLavaMaterial,lavaWorldSeed} from '../src/rendering/webgpu-lava-material.js';
 import {createConfirmedPresentationClock} from '../src/rendering/confirmed-presentation-clock.js';
 import {createSpatialWorld} from '../src/world/wild-engine/spatial-world.js';
@@ -14,7 +15,7 @@ function pack(){const buffer=new ArrayBuffer(104),positions=new Float32Array(buf
 test('shrub LOD uses authored distances, cancels stale swaps and returns after a fully culled chunk',async()=>{const previous=globalThis.fetch,{buffer,manifest}=pack(),asset=manifest.assets[4],scene=new Scene(),jobs=[],turn=()=>new Promise(resolve=>setImmediate(resolve));manifest.assets[4]={...asset,lods:[asset.lods[0],asset.lods[0],asset.lods[0]]};globalThis.fetch=async()=>({ok:true,json:async()=>manifest,arrayBuffer:async()=>buffer});const admission={prepare(){},prepareAndPublish(object,{signal},publish){return new Promise((resolve,reject)=>{signal.addEventListener('abort',()=>reject(new DOMException('cancelled','AbortError')),{once:true});jobs.push({object,signal,finish(){publish();resolve();}});});}},props=createWebGpuBiomeProps({scene,state:{biome:'sabana',suppressed:[]},pipelineAdmission:admission,initialSlots:[4],imageLoader:async()=>({close(){}})}),instances=Array.from({length:20},()=>[]),camera=new PerspectiveCamera();instances[4].push({id:'a',x:0,y:0,z:0,yaw:0,sx:1,sy:1,sz:1},{id:'b',x:30,y:0,z:0,yaw:0,sx:1,sy:1,sz:1});try{camera.position.set(0,0,0);props.updateCamera(camera);props.replace({cx:0,cz:0,instances},1);await props.ready;await turn();assert.equal(jobs[0].object.children.length,2);jobs[0].finish();await turn();const old=scene.children[0];camera.position.set(45,0,0);props.updateCamera(camera);await turn();assert.equal(scene.children[0],old);assert.equal(jobs.length,2);camera.position.set(0,0,0);props.updateCamera(camera);await turn();assert.equal(jobs[1].signal.aborted,true);assert.equal(scene.children[0],old);camera.position.set(200,0,0);props.updateCamera(camera);await turn();assert.equal(scene.children.length,0);camera.position.set(0,0,0);props.updateCamera(camera);await turn();assert.equal(jobs.length,3);jobs[2].finish();await turn();assert.equal(scene.children[0].children.length,2);}finally{props.dispose();globalThis.fetch=previous;}});
 test('a shrub with a missing LOD retains its original geometry',async()=>{const previous=globalThis.fetch,{buffer,manifest}=pack(),asset=manifest.assets[4],scene=new Scene();manifest.assets[4]={...asset,lods:[asset.lods[0],{}]};globalThis.fetch=async()=>({ok:true,json:async()=>manifest,arrayBuffer:async()=>buffer});const props=createWebGpuBiomeProps({scene,state:{biome:'sabana',suppressed:[]},initialSlots:[4],imageLoader:async()=>({close(){}})}),instances=Array.from({length:20},()=>[]),camera=new PerspectiveCamera();instances[4].push({id:'shrub',x:0,y:0,z:0,yaw:0,sx:1,sy:1,sz:1});try{camera.position.set(50,0,0);props.updateCamera(camera);props.replace({cx:0,cz:0,instances},1);assert.equal(await props.ready,true);assert.equal(scene.children.length,1);assert.equal(scene.children[0].count,1);assert.equal(props.status().failure,null);}finally{props.dispose();globalThis.fetch=previous;}});
 test('savanna shrubs use the real authored middle-distance geometry',async()=>{const manifest=JSON.parse(readFileSync(new URL('../public/content/biome-savanna.json',import.meta.url),'utf8')),scene=new Scene(),props=createWebGpuBiomeProps({scene,state:{biome:'sabana',suppressed:[]},biomePack:manifest,initialSlots:[4],byteLoader:async url=>{const bytes=readFileSync(new URL('../public'+url,import.meta.url));return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);},imageLoader:async()=>({close(){}})}),instances=Array.from({length:20},()=>[]),camera=new PerspectiveCamera();instances[4].push({id:'shrub',x:0,y:0,z:0,yaw:0,sx:1,sy:1,sz:1});try{camera.position.set(30,0,0);props.updateCamera(camera);props.replace({cx:0,cz:0,instances},1);assert.equal(await props.ready,true);assert.equal(scene.children[0].geometry.index.count,manifest.assets[4].lods[1].index.count);}finally{props.dispose();}});
-for(const [biome,packId] of [['gran-canon','canyons'],['manglares','mangrove']])test(`${biome} rocks and plants follow the authored distance bins in the resident chunk`,async()=>{
+for(const [biome,packId] of Object.entries(BIOME_IDS))test(`${biome} rocks and plants follow the authored distance bins in the resident chunk`,async()=>{
  const manifest=JSON.parse(readFileSync(new URL(`../public/content/biome-${packId}.json`,import.meta.url),'utf8'));
  const scene=new Scene(),camera=new PerspectiveCamera();
  const provider=createWebGpuBiomeProps({
@@ -366,6 +367,10 @@ test('prepared terrain batch survives a near-texture prototype upgrade',async()=
 
 for(const [biome,packName,slots,decorationSlots] of [
  ['manglares','mangrove',[0,4,19],[4]],
+ ['sabana','savanna',[0,7,10],[7,10]],
+ ['gran-rio','grand_river',[0,8,10],[8,10]],
+ ['volcanes','volcanoes',[0,7,10,19],[7,10]],
+ ['desierto','desert',[0,7,10],[7,10]],
  ['gran-canon','canyons',[0,1,2,5,19],[2,5,19]]
 ])test(biome+' decoration range follows the camera and preserves the resident meshes',async()=>{
  const previous=globalThis.fetch,{buffer,manifest}=pack(),scene=new Scene();
