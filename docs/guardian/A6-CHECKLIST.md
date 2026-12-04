@@ -413,6 +413,9 @@ la fase de Fall desde el primer golpe y la adquisición del corredor. Pasan
 ambos órdenes de pérdida mientras se adquiere Retreat. En NVIDIA desde
 Continuar sin portón, el cuadro 1 conservó fase 0,50 s y el mismo Retreat26.
 Después se acreditaron Home18, Home19 y el drenaje.
+En la partida Hosted sin recarga, los dos Draw presentaron el corredor con
+edad 0,02 s desde GO10. El cuadro 1 del sustituto conservó la misma fase de
+Fall. Game reanudó a 12,50 s, presentó Home19 en el cuadro 322 y drenó a 34,48 s.
 [Recibo de Retreat26 y Fall](performance/native-desert-retreat-fall-recovery-20261204.json).
 
 El guardado desde el primer GetUp conserva además la fase y el

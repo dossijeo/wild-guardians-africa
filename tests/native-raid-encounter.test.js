@@ -4,6 +4,7 @@ import {nativeFarmArrivalRouteFixture} from './helpers/native-farm-arrival-route
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
+import {captureNativeRoutePickFrame} from '../src/rendering/native-route-pick-frame.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {encounterMotionStartup,publishEncounterMotionStartup} from '../src/app/webgpu-native-startup.js';
@@ -305,6 +306,19 @@ test('the ordinary Desert encounter waits for its submitted Retreat before the n
   assert.equal(completed.elapsed,at+.02);
   assert.equal(completed.events.filter(event=>event.type==='AnimalRetreating').length,1);
   snapshot=JSON.parse(completed.snapshot);
+  const retreat=world.records.findLast(record=>record.cropBinding?.reference.purpose==='retreat');
+  const {reference,preparedReference}=retreat.cropBinding;
+  assert.equal(reference.worldBoundary.effectiveTime,at);
+  assert(preparedReference.worldBoundary.effectiveTime<at);
+  await presentEncounterFrame(world,snapshot,retreat.cropGroup);
+  const consumer=world.host.inspect(),frame=consumer.nativeRouteFrame;
+  const clock=frame.bindings.find(row=>row.nativeAnimalCrop?.purpose==='retreat');
+  assert.deepEqual(frame.worldBoundary,reference.worldBoundary);
+  assert.deepEqual(clock.nativeAnimalCrop,preparedReference);
+  assert.equal(clock.executionEpoch,at);
+  const age=floorFloat32(completed.elapsed-at);
+  assert.equal(clock.relativeTime,age);
+  assert.equal(captureNativeRoutePickFrame(consumer).getAnimalCropAge(preparedReference),age);
   while(snapshot.elapsed<19&&!snapshot.workers[0].recoveryExitRemaining){
    snapshot=JSON.parse((await advance(world)).snapshot);
    await world.present();

@@ -7,7 +7,8 @@
     "Game and WASM with the production authority, resource and intent ports, and deterministic GPU queue.",
     "Loss while the committed Retreat frame is still unsubmitted, with the loss claim before or after resource retirement. The remaining advance executes once.",
     "An animal-only submit and a worker uniform with the wrong phase fail the held Draw fence. The correct submit and replacement resource port allow one resume.",
-    "Ordinary Continue restores Retreat26 from the saved checkpoint. The replacement fence uses the acquired reference from GO and checks age zero. An ordinary 20 ms advance continues Fall without replaying either impact."
+    "Ordinary Continue restores Retreat26 from the saved checkpoint. The replacement fence uses the acquired reference from GO and checks age zero. An ordinary 20 ms advance continues Fall without replaying either impact.",
+    "After the second impact, the ordinary Draw packet and pick reader share the original prepared reference and the same age measured from the acquired execution epoch."
   ],
   "regression": {"passed": 352, "failed": 0, "skipped": 0, "packagedWebGpuBuild": "passed"},
   "hardwareContinue": {
@@ -36,9 +37,22 @@
     "browserDiagnostics": "Expected device-destroyed console report and two generic 404 console entries. No page error or failed response on the page observer."
   },
   "hardwareWithoutContinue": {
-    "scope": "Replacement submit observed. The audit compared against the prepared reference on the original device and stopped at its age comparator. A separate attempt at the same clock stopped before inducing loss: original Draw packet 232 carried world ticket 10 and the prepared animal reference from ticket 9. The capture did not establish the post-recovery Home or drain on this path.",
+    "method": "Edge Hosted with the native Desert scenario started before Farm23, controlled 20 ms steps and an explicit GPUDevice.destroy during Fall. Both devices used WebGPU on NVIDIA Turing. The ordinary rig keeps its prepared uniform reference; the consumer resolves the age through the acquisition from GO. The replacement source attests that exact prepared reference and submits the acquired reference.",
     "clockAtLoss": 12.479999999999947,
-    "replacementDraw": {"sequence": 1, "ticket": 10, "animalBody": 2, "generation": 7, "age": 0.019999999552965164, "workerBody": 1, "fallPhase": 0.5, "fallWeight": 0}
+    "originalDraw": {"sequence": 65, "worldTicket": 10, "uniformTicket": 9, "uniformEpoch": 12.439999999999948, "executionEpoch": 12.459999999999948, "animalBody": 2, "generation": 7, "age": 0.019999999552965164},
+    "replacementDraw": {"sequence": 1, "ticket": 10, "animalBody": 2, "slot": 0, "generation": 7, "age": 0.019999999552965164, "workerBody": 1, "fallPhase": 0.5, "fallWeight": 0},
+    "firstResumedAdvance": 12.499999999999947,
+    "home18Draw": {"sequence": 204, "workerBody": 1, "recoveryHit": 29210, "at": 18.739999999999814},
+    "home19Draw": {"sequence": 322, "ticket": 14, "at": 34.399999999999906},
+    "events": [
+      {"id": "event-29209", "type": "WorkerHit", "at": 11.999999999999957},
+      {"id": "event-29210", "type": "WorkerIncapacitated", "at": 12.459999999999948},
+      {"id": "event-29211", "type": "AnimalRetreating", "at": 12.459999999999948},
+      {"id": "event-29212", "type": "RaidEnded", "at": 14.179999999999911}
+    ],
+    "drainedAt": 34.47999999999992,
+    "drawErrors": [],
+    "earlierCapture": "At the same logical cut, packet 232 already carried world ticket 10, prepared uniform ticket 9 and the acquired execution epoch. Requiring the uniform ticket to equal the world ticket caused the audit to stop before loss. The final comparison verifies the acquisition, its execution epoch and the original prepared reference independently."
   },
   "coverageLimit": "The hardware cases use one animal in Desert without a gate and a loss during Fall. They do not measure cadence."
 }
