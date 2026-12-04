@@ -194,7 +194,7 @@ test('retry does not detach a channel when its journal boundary is incomplete',(
  try{journal.begin(1);journal.confirm(1);assert.throws(()=>preparePresentationRecoveryRetry(journal,stream,base,2),{code:'recovery-incomplete'});assert.equal(stream.status().detached,false);}finally{stream.close();journal.dispose();}
 });
 
-test('the acknowledged water environment is replayed at its publication and survives checkpoint renewal',()=>{
+for(const settled of [false,true])test('water environment survives replay and checkpoint renewal, settled='+settled,()=>{
  const journal=createPresentationRecoveryJournal({strictBoundaries:true}),sent=[],bases=[];
  const port={postMessage:value=>sent.push(value),close(){}};
  const stream=openVisualStream(port,'s',()=>{},{receiptAcknowledgements:true,timelineHandshake:true,presentationCheckpoint:true,
@@ -203,7 +203,7 @@ test('the acknowledged water environment is replayed at its publication and surv
   ...(checkpoint?{terrainCheckpoint:{sequence,chunks:[]}}:{})});
  const receive=(kind,sequence,extra={})=>port.onmessage({data:{kind,session:'s',sequence,...extra}});
  const ackCheckpoint=(sequence,elapsed)=>{const part={version:1,sequence,elapsed};receive('publicationAck',sequence,{presentationCheckpoint:{...part,guardian:part,agriculture:part,blessing:part}});};
- const activation={version:1,sequence:2,readyAt:Math.fround(48.3)};
+ const activation={version:1,sequence:2,readyAt:Math.fround(48.3),...(settled?{waterSettled:true}:{})};
  try{
   receive('presentationTimelineHello',0,{version:1,maxPublications:8,maxBytes:1000000});
   stream.publish(packet(1,47.8,true),true);

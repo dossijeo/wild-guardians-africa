@@ -32,10 +32,10 @@ export function createPresentationRecoveryJournal({capacity=256,highWatermark=12
   recordWaterEnvironmentActivation(record,acknowledgedSequence,elapsed){
    ensure();
    if(!strictBoundaries||waterEnvironmentActivation||!Number.isSafeInteger(acknowledgedSequence)||acknowledgedSequence<1||
-      record?.version!==1||record.sequence!==acknowledgedSequence||!Number.isFinite(elapsed)||elapsed<0||
+      record?.version!==1||record.sequence!==acknowledgedSequence||record.waterSettled!==undefined&&record.waterSettled!==true||!Number.isFinite(elapsed)||elapsed<0||
       !Number.isFinite(record.readyAt)||record.readyAt!==Math.fround(elapsed))
     throw Error('Invalid water environment journal activation');
-   const activation={version:1,sequence:acknowledgedSequence,readyAt:record.readyAt};
+   const activation={version:1,sequence:acknowledgedSequence,readyAt:record.readyAt,...(record.waterSettled?{waterSettled:true}:{})};
    if(estimateBytes(activation)>maxBytes-bytes-overhead())throw Error('Presentation recovery journal byte capacity exceeded');
    waterEnvironmentActivation=Object.freeze(activation);
    return waterEnvironmentActivation;
