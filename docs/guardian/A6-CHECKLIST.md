@@ -1199,8 +1199,7 @@ determinista cubren la pérdida con READY retenido y el ACK del fence que llega
 después de reclamar la pérdida. En NVIDIA el cuadro 1 del sustituto presentó
 el mismo Idle en t43,74 y el cuadro 3 presentó la ruina en t43,75, con un
 ticket nuevo. Se pudo seleccionar la ruina y el checkpoint ya carecía de su
-proxy. Quedan el drenaje físico de ese recorrido y los casos de trabajadores
-en marcha, incursión, portón y derrumbes simultáneos.
+proxy. Esa pasada se detuvo antes de comprobar el drenaje.
 [Recibo y límites del recorrido](performance/native-solid-wall-ruin-ready-loss-20261204.json).
 
 Al perder Draw tras adquirir ese derrumbe, la huella ya retirada y el Idle
@@ -1214,6 +1213,20 @@ cuadro del sustituto presentó ese ticket, el cuerpo 1 y la malla de 3.175
 triángulos a t43,75. La primera pasada terminó antes de los controles de
 selección y drenaje; la segunda se detuvo al abrir «Continuar».
 [Recibo y límites del recorrido](performance/native-solid-wall-ruin-go-loss-20261204.json).
+
+En las dos repeticiones en NVIDIA con `f9dc31dd8`, el primer envío del
+sustituto conservó el cuerpo 1 de Idle21. Con READY retenido, el primer
+envío quedó en t43,74 y el nuevo ticket 6 presentó la ruina. Tras GO se
+conservó el ticket 5 y el primer envío del sustituto llegó en t43,80. Game
+confirmó un solo `StructureRuined` a t43,75 en cada caso. Ambas pasadas
+sometieron el rayo del cliente y seleccionaron la ruina de `structure-749`.
+El menú drenó el consumidor
+sustituto y la lectura de la ranura persistida confirmó 0 HP y la ausencia
+del proxy y de su propietario nativo. Pasaron 42 pruebas de barreras y
+recuperación. Quedan los trabajadores en marcha o
+en acción, la incursión, los portones y los derrumbes simultáneos.
+[Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·
+[Tras GO](performance/native-solid-wall-ruin-go-loss-20261204.json).
 
 La compra de un vano fijo de adobe o piedra entra ahora por la preparación
 de kind2. Conserva los dos pilares sólidos y la envolvente que permite el

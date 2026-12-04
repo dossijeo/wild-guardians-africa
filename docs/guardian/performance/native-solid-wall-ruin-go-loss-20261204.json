@@ -60,12 +60,143 @@
     "before": "terminalWorkerRoute no devuelve un grupo para el derrumbe ya adquirido",
     "proof": "El Draw determinista rechaza la frontera anterior y un paquete sin el reloj del trabajador. No abre la producción sin el submit y los recursos del reemplazo. El siguiente paso no vuelve a confirmar la ruina.",
     "unverified": [
-      "Drenaje físico del sustituto",
-      "Selección después de perder Draw tras GO",
       "Trabajador en marcha o en acción",
       "Incursión viva",
       "Portones",
       "Derrumbes simultáneos"
     ]
+  },
+  "completedRun": {
+    "revision": "f9dc31dd86007ffe162ed5a586ab20f045c56e6e",
+    "scope": "Desierto 983. Perfil WebGPU Worker y ciclo nativo desde Continuar. El cierre usa Guardar y volver al menú y vuelve a leer la ranura persistida desde IndexedDB.",
+    "fixture": {
+      "path": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+      "sha256": "f517c654c04ced5c7806258a8d93a0b7ca37d2178e884e0dba50e320c36e1922"
+    },
+    "standalone": {
+      "path": "src/world/wild-engine/spatial-savanna.wasm",
+      "sha256": "ce0f5ca43ae591aa7bb6af5a9824a75852e119f3569302b3d9b941be75eb0040"
+    },
+    "browser": {
+      "path": ".cache/flee-mixed/solid-wall-collapse-native/browser-post-go-completed.mjs",
+      "sha256": "f972dd5d794dcf60b83ccd56ce15a2d2816e965c1d938ed32b0e57fe098c6e1d"
+    },
+    "fullReceipt": {
+      "path": ".cache/flee-mixed/solid-wall-collapse-native/browser-post-go-completed.json",
+      "sha256": "76af1f6a08c01e64b620defbc191cd70445f27b760df94cb6ad52591beb0b330"
+    },
+    "images": [
+      {
+        "path": ".cache/flee-mixed/solid-wall-collapse-native/complete-before.png",
+        "sha256": "1bc5b4f4b49bd1ecf551c735e96f88c745a5bfa7e08df0d506f0d53ec53f84f7"
+      },
+      {
+        "path": ".cache/flee-mixed/solid-wall-collapse-native/complete-after.png",
+        "sha256": "d8c8a8a1a788eaf90775694a0cb86e9e51f62747d3549003bd4c08d2f65a483b"
+      }
+    ],
+    "stages": [
+      "open save",
+      "continue",
+      "ready",
+      "release GO and lose Draw before its first ruin submission",
+      "replacement",
+      "pick",
+      "drain"
+    ],
+    "adapter": "nvidia",
+    "original": {
+      "previousFrame": 40,
+      "readyTicket": 5,
+      "preparedFrame": 41,
+      "elapsed": 43.7400000000011,
+      "end": 43.7500000000011,
+      "submittedRuin": false,
+      "committedWorld": {
+        "version": 1,
+        "authorityEpoch": "71cac52a-c182-4b24-977b-1118c3cbbd9e/1",
+        "nativeSession": 1,
+        "ticket": 5,
+        "effectiveTime": 43.7500000000011
+      }
+    },
+    "replacement": {
+      "holdId": 29,
+      "frame": 1,
+      "elapsed": 43.800000000001106,
+      "world": {
+        "version": 1,
+        "authorityEpoch": "71cac52a-c182-4b24-977b-1118c3cbbd9e/1",
+        "nativeSession": 1,
+        "ticket": 5,
+        "effectiveTime": 43.7500000000011
+      },
+      "idle": {
+        "actor": 900011,
+        "body": 1,
+        "assignment": 4,
+        "relativeTime": 1.4499999284744263
+      },
+      "ruin": {
+        "triangles": 3175,
+        "elapsed": 43.800000000001106,
+        "status": "ruined"
+      }
+    },
+    "event": {
+      "id": "event-29208",
+      "type": "StructureRuined",
+      "targetId": "structure-749",
+      "structureKind": "wall",
+      "presentation": {
+        "x": 73.06666666666666,
+        "z": -12
+      },
+      "simulationTime": 43.7500000000011
+    },
+    "checkpoint": {
+      "elapsed": 44.45000000000116,
+      "world": {
+        "version": 1,
+        "authorityEpoch": "71cac52a-c182-4b24-977b-1118c3cbbd9e/1",
+        "nativeSession": 1,
+        "ticket": 5,
+        "effectiveTime": 43.7500000000011
+      },
+      "wallOwner": false,
+      "proxy": false
+    },
+    "pick": {
+      "entityId": "structure-749",
+      "hitPoint": {
+        "x": 72.52257393983514,
+        "y": 9.768539029864108,
+        "z": -11.620735240960773
+      },
+      "point": {
+        "x": 71.88824902899701,
+        "z": -12.250758224900446
+      },
+      "sequence": 196
+    },
+    "drain": {
+      "holdId": 29,
+      "frame": 21,
+      "boundary": {
+        "version": 1,
+        "authorityEpoch": "71cac52a-c182-4b24-977b-1118c3cbbd9e/1",
+        "nativeSession": 1,
+        "ticket": 5,
+        "effectiveTime": 43.7500000000011
+      }
+    },
+    "persisted": {
+      "elapsed": 44.45000000000116,
+      "status": "ruined",
+      "hp": 0,
+      "proxy": false,
+      "wallOwner": false
+    },
+    "errors": []
   }
 }

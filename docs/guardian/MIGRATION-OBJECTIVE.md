@@ -1223,11 +1223,21 @@ El alta de Escudo con reloj en marcha y su caducidad conservan sus calificacione
 Sabana 712 ya tiene un control de compra y recarga por un vano fijo de
 Adobe inclinado. Farm23, Home18 y el regreso cruzan los tres polígonos
 originales sin motor. El avance continuo y la recarga coinciden en la
-incursión, el saldo y la vuelta a Idle. Falta su aceptación física. La
-compra de empalizada móvil en el mismo corredor reproduce un rechazo de
-apoyo: el chequeo actual exige el datum plano de Desierto. Mantener el
-veto hasta acreditar contacto y paso con el terreno nativo de Sabana.
-[Evidencia de e-R3, e-R4 y f-R4](A6-CHECKLIST.md#entregables-de-cierre-5-cerrados-3-pendientes).
+incursión, el saldo y la vuelta a Idle. La captura NVIDIA desde Continuar
+confirma los tres programas, los dos impactos a los cultivos, la vuelta a
+Idle sin heridas y el drenaje por menú. La empalizada móvil ya tiene
+aceptación física en un apoyo plano de Sabana, con tres cruces y pérdida de
+Draw durante la apertura. El apoyo inclinado del vano de Adobe sigue
+rechazado para la empalizada. [Vano fijo en NVIDIA](performance/native-savanna-adobe-fixed-20261203.json) ·
+[Empalizada sobre apoyo plano](performance/native-savanna-palisade-product-20261203.json) ·
+[Alcance de e-R3, e-R4 y f-R4](A6-CHECKLIST.md#entregables-de-cierre-5-cerrados-3-pendientes).
+
+En Desierto 983, las dos pérdidas físicas de Draw durante el derrumbe de
+Zarzas preservan el cuerpo de Idle21 hasta el primer envío del sustituto.
+Perderlo con READY retenido vuelve a preparar el subpaso. Perderlo tras
+GO conserva el ticket adquirido. Ambas partidas seleccionaron la ruina,
+confirmaron un solo evento y guardaron sin su proxy al drenar desde el menú.
+[Cortes, selección y guardado](A6-CHECKLIST.md#entregables-de-cierre-5-cerrados-3-pendientes).
 
 Conectar el avance cinemático común a entidades, fases persistentes y consecuencias
 de gameplay, sin conservar un ejecutor JS paralelo para las clases migradas.
