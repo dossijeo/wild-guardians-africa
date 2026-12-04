@@ -424,6 +424,73 @@ test('a solid Zarzas collapse retains the acquired Task14 at its exact Draw boun
  }finally{releaseReady();await f.close();}
 });
 
+for(const heldAt of ['prepare','READY'])test(`a solid Zarzas collapse keeps the pending Task14 when its ${heldAt} is held`,{timeout:30000},async()=>{
+ const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749'),crop=ripeWallRuinCrop(game);
+ hitStructure(wall,90,game.elapsed,game);
+ const save=serialize(game);
+ let firstTask,aborted=false,ready,releaseReady,started;
+ const hold=new Promise(resolve=>{releaseReady=resolve;});
+ const holdTask=(record,{signal})=>{
+  if(firstTask||record.kind!=='task-start')return;
+  firstTask=record;
+  return new Promise((_,reject)=>{
+   const cancel=()=>{aborted=true;reject(new DOMException('Task preparation cancelled','AbortError'));};
+   if(signal.aborted)cancel();else signal.addEventListener('abort',cancel,{once:true});
+  });
+ };
+ const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),chunkKeys:wallRuinChunkKeys,
+  observeWorldMotion:true,onPrepare(record,options){
+   if(heldAt==='prepare')return holdTask(record,options);
+   if(!firstTask&&record.kind==='task-start')record.retainPriorWorkerClock=true;
+  },onReady(record,options){
+   if(record.resources.nativeBarrierAddition?.collapse){ready=record;return hold;}
+   if(heldAt==='READY')return holdTask(record,options);
+  },onCommit(record,receipt){if(record.kind==='task-start')started=receipt.nativeTaskStartBinding;}});
+ try{
+  await untilProduction(f,()=>f.records.some(record=>record.kind==='idle-cycle'&&record.committed));
+  assert.equal(f.command({kind:'harvest',id:'harvest-while-zarzas-collapses',targetId:crop.id}).value,true);
+  await pump(f,Promise.resolve(f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false})));
+  await untilProduction(f,()=>!!firstTask,{publish:false});
+  const worker=f.snapshot().workers[0],prior=f.host.inspect().nativeRouteFrame;
+  let pending,completed=false;
+  for(let i=0;i<32&&!ready;i++){
+   pending=Promise.resolve(f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false,captureClockSegments:true}));
+   completed=false;pending.then(()=>{completed=true;},()=>{completed=true;});
+   await untilProduction(f,()=>completed||!!ready,{publish:false});
+   if(!ready)await pending;
+  }
+  assert(ready&&aborted&&!firstTask.committed&&!completed);
+  assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,prior.worldBoundary);
+  releaseReady();
+  const crossing=await pump(f,pending),state=JSON.parse(crossing.snapshot),route=state.workers[0];
+  const [resource]=crossing.nativeWorldResources,proof=resource.nativeBarrierAdditionBinding.reference;
+  assert.equal(state.structures.find(row=>row.id===wall.id).status,'ruined');
+  assert.equal(proof.collapse.end,crossing.elapsed);
+  const poses=['x','z','heading','runPhase','walkPhase','carryPhase','runRemaining','taskId','nativeRouteAdmission'];
+  assert.deepEqual(poses.map(key=>route[key]),poses.map(key=>worker[key]));
+  assert.equal(route.nativeRouteAdmission,'pending-resources');
+  const ruins=crossing.events.filter(event=>event.type==='StructureRuined');
+  assert.deepEqual(ruins.map(event=>[event.targetId,event.simulationTime]),[[wall.id,proof.collapse.end]]);
+  await pump(f,ready.packet.presented);
+  const presented=f.host.inspect().nativeRouteFrame;
+  assert.deepEqual(presented.worldBoundary,proof.worldBoundary);
+  const idle=presented.bindings.find(row=>row.nativeIdleCycle&&row.semantic==='relative');
+  assert.equal(idle.nativeIdleCycle.bodyId,firstTask.resources.bodyId);
+  assert.equal(idle.relativeTime,floorFloat32(firstTask.resources.requestedAt-idle.executionEpoch));
+  await untilProduction(f,()=>!!started,{publish:false});
+  assert.equal(started.reference.taskId,firstTask.resources.taskId);
+  assert.equal(started.reference.bodyId,firstTask.resources.bodyId);
+  assert.equal(started.reference.requestSequence,firstTask.resources.requestSequence);
+  assert.deepEqual(started.reference.sourceRequestHandle,firstTask.resources.sourceRequestHandle);
+  const next=await pump(f,Promise.resolve(f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false})));
+  assert.equal(JSON.parse(next.snapshot).workers[0].nativeRouteAdmission,'native-task');
+  assert(!next.events.some(event=>event.type==='StructureRuined'));
+  const latest=await f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
+  assert(!latest.nativeAuthorityCheckpoint.wallOwners.some(row=>row.entityId===wall.id));
+  assert.deepEqual(f.faults,[]);
+ }finally{releaseReady();await f.close();}
+});
+
 test('a solid Zarzas collapse adopts its own substep with a retained Idle body',{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749');
  hitStructure(wall,90,game.elapsed,game);

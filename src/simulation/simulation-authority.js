@@ -10,6 +10,7 @@ import {nativeInitialIdleRetainedState,nativeInitialIdleSavedState} from '../wor
 import {nativeIdleStrollRestoreState,nativeIdleStrollShiftEnded} from '../world/native-idle-stroll-state.js';
 import {nativeSettledIdleSourceMatches} from '../world/native-idle-cycle-body-source.js';
 import {sameNativeRouteReference} from '../world/native-route-reference.js';
+import {nativeTaskRequestMatchesStart} from '../world/native-task-request-reference.js';
 import {nativeTaskActionProjectionMatches,sameNativeTaskActionAttestation} from '../world/native-task-action-attestation.js';
 import {nativeTaskActionActor,nativeTaskActionRemainingDuration} from '../world/native-task-action-presentation.js';
 import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.js';
@@ -1843,8 +1844,24 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function prepareSolidWallRuin(wall,span,advanceSubstep){
     const at=game.elapsed,end=at+span;
     const routeKinds={'native-task':14,'native-delivery':16,'native-home':18,'native-idle-stroll':22,'native-farm-arrival':23};
+    const worker=game.workers.length===1?game.workers[0]:null;
+    const task=worker?.nativeRouteAdmission==='pending-resources'&&
+      game.tasks.find(row=>row.id===worker.taskId&&row.workerId===worker.id&&row.targetId!==wall.id);
+    const pending=task&&planner.nativePendingStationaryTask(game,worker);
+    const acquiredTask=()=>{
+      const execution=task&&recoveryExecution({kind:14,actorId:worker.id});
+      const ref=execution?.binding.reference;
+      return ref&&'task-'+ref.taskId===task.id&&execution.executedThrough===at&&!execution.arrived&&
+        execution.binding.gateIds.length===0&&ref.endTime>end&&(!pending||nativeTaskRequestMatchesStart(pending,ref));
+    };
     const workerCurrent=worker=>{
       if(worker.nativeRouteAdmission==='native-idle')return true;
+      if(worker.nativeRouteAdmission==='pending-resources'&&task?.workerId===worker.id){
+        const request=planner.nativePendingStationaryTask(game,worker);
+        return pending&&request&&pending.requestSequence===request.requestSequence&&
+          pending.taskId===request.taskId&&pending.targetId===request.targetId&&pending.requestedAt===request.requestedAt&&
+          ['authorityEpoch','session','slot','generation'].every(key=>pending.requestHandle[key]===request.requestHandle[key]);
+      }
       const kind=routeKinds[worker.nativeRouteAdmission];
       if(!kind)return false;
       const execution=recoveryExecution({kind,actorId:worker.id});
@@ -1854,7 +1871,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     };
     if(!nativeWorkerLifecycle||!nativeBodies||!planner.prepareNativeSolidWallRuin||!nativeProduction||
        !nativeResourcePreparation||!nativeIntentControl||game.raid||!civilShieldPhysicsAvailable()||
-       !game.workers.length||!game.workers.every(workerCurrent)||
+       !game.workers.length||!(game.workers.every(workerCurrent)||acquiredTask())||
        game.structures.some(item=>item!==wall&&item.status==='collapsing'))return null;
     if(centerRuinAdvance||shieldAdvance||nativeStructurePreparation||encounterDraftAdvance)
       throw Error('Native wall ruin cannot share another advance owner');
@@ -1862,12 +1879,20 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const owner={controller:new AbortController(),consumer,resources,receipt:null};
     centerRuinAdvance=owner;
     const signal=owner.controller.signal;
-    const current=()=>!closed&&!signal.aborted&&!owner.lossRequested&&at===game.elapsed&&consumer===nativeIntentControl&&
-      resources===nativeResourcePreparation&&centerRuinAdvance===owner&&game.workers.every(workerCurrent);
+    const currentCut=()=>!closed&&!signal.aborted&&!owner.lossRequested&&at===game.elapsed&&consumer===nativeIntentControl&&
+      resources===nativeResourcePreparation&&centerRuinAdvance===owner;
+    const current=()=>currentCut()&&game.workers.every(workerCurrent);
     return (async()=>{
       let draft,prepared,hold;
       try{
-        owner.receipt=await nativeProduction.quiesce();
+        owner.receipt=await nativeProduction.quiesce(pending?{cancelTask:{actorId:worker.id,taskId:task.id}}:undefined);
+        // A Task already acquiring may finish presentation before the hold.
+        // Project its real assignment before reserving the same wall substep.
+        if(currentCut()&&worker?.nativeRouteAdmission==='pending-resources'&&acquiredTask()){
+          planner.flushWorldEvents();planner.flushTaskEvents();
+          planner.reconcileNavigationRevision(game,nav.version);
+          planner.reconcileWorkerRoutes(game,{navVersion:nav.version});
+        }
         if(!current())throw Error('Native wall ruin source changed');
         planner.flushTaskEvents();planner.flushNativeIntentControl();
         draft=planner.prepareNativeSolidWallRuin(wall,end);

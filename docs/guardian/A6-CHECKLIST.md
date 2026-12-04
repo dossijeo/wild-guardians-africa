@@ -1249,11 +1249,16 @@ vuelo y comprueba que solo se repone el subpaso pendiente.
 
 La comprobación nativa compara la pose de cada ruta adquirida al cruzar el
 subpaso y exige que las revisiones de entidades, cuerpos y residencia
-correspondan exactamente al movimiento observado. El control con Task14
-pendiente retuvo su preparación, alcanzó t43,75 y reprodujo la ruina sin
-publicar una frontera nativa. El checkpoint rechazó esa discrepancia.
-Quedan por validar las demás rutas civiles, las acciones, la incursión,
-los portones y los derrumbes simultáneos en hardware.
+correspondan exactamente al movimiento observado. Con Task14 aún pendiente,
+NVIDIA presentó el derrumbe a t43,75 con el cuerpo 1 y la edad congelada de
+Idle21. La preparación se canceló y después se admitió una sola vez la
+misma solicitud Task14. El control determinista cubre la cancelación tanto
+durante la preparación como con el READY de Task14 retenido.
+Si Draw se pierde con el READY del derrumbe retenido, el corte conserva el
+muro y el Task14 en Game, pero la autoridad todavía no entrega al sustituto
+la prueba del Idle21 congelado. Quedan ese relevo, las demás rutas civiles,
+las acciones, la incursión, los portones y los derrumbes simultáneos.
+[Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·
 [Tras GO](performance/native-solid-wall-ruin-go-loss-20261204.json).

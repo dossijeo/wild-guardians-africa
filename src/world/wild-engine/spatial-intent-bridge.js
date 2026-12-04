@@ -7264,17 +7264,28 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
     Object.assign(worker,{status:'returning',path:null,nativeRouteAdmission:'pending-home-resources',running:false,gateWaiting:false});
     notifyWorkerPlanningChange(state,worker);pendingNativeChanges=true;return request;
   };
-  const nativePendingTaskHomeSource=(state,worker)=>{
+  const pendingWorkerTask=(state,worker)=>{
     if((state!==sourceState&&state!==observedTaskState)||!state.workers.includes(worker)||state.raid||
        worker.status!=='waiting-task'||worker.nativeRouteAdmission!=='pending-resources'||!worker.taskId||
        worker.path!==null||worker.crateId||worker.incapacitated||worker.recovery||worker.recoveryExitRemaining||
        worker.fallRemaining||worker.raidReturn||worker.running!==false||worker.gateWaiting!==false)return null;
-    const task=state.tasks.find(row=>row.id===worker.taskId),village=state.villages.find(row=>row.id===worker.villageId),home=village?.entry??village;
-    if(task?.workerId!==worker.id||task.centerId!==worker.centerId||!home)return null;
-    const restoredHome={villageId:numericId(village.id),x:home.x,z:home.z};
-    if(bridge.restoredWaitingTaskHome(worker,task,restoredHome))return {task,restoredHome};
+    const task=state.tasks.find(row=>row.id===worker.taskId);
+    return task?.workerId===worker.id&&task.centerId===worker.centerId?task:null;
+  };
+  const nativePendingStationaryTask=(state,worker)=>{
+    const task=pendingWorkerTask(state,worker);
+    if(!task)return null;
     const request=bridge.pendingTaskRoute(worker.id);
     return request?.taskId===numericId(task.id)&&request.targetId===numericId(task.targetId)&&bridge.pendingTaskShiftEnd(request,worker)?request:null;
+  };
+  const nativePendingTaskHomeSource=(state,worker)=>{
+    const task=pendingWorkerTask(state,worker);
+    if(!task)return null;
+    const village=state.villages.find(row=>row.id===worker.villageId),home=village?.entry??village;
+    if(!home)return null;
+    const restoredHome={villageId:numericId(village.id),x:home.x,z:home.z};
+    if(bridge.restoredWaitingTaskHome(worker,task,restoredHome))return {task,restoredHome};
+    return nativePendingStationaryTask(state,worker);
   };
   const requestNativePendingTaskHome=(state,worker)=>{
     const source=nativePendingTaskHomeSource(state,worker);
@@ -8277,7 +8288,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
     async startNativeHomeRouteAfterGpuQuiescence(options){const owner=bridge.authorityEpoch,result=await bridge.startNativeHomeRouteAfterGpuQuiescence(options);if(bridge.authorityEpoch===owner&&result.resources)pendingNativeChanges=true;return result;},
     prepareNativeFarmArrivalContinuationProposal:bridge.prepareNativeFarmArrivalContinuationProposal,prepareNativeFarmArrivalRouteProposal:bridge.prepareNativeFarmArrivalRouteProposal,captureNativeFarmArrivalRouteProposal:bridge.captureNativeFarmArrivalRouteProposal,revalidateNativeFarmArrivalRouteProposal:bridge.revalidateNativeFarmArrivalRouteProposal,cancelNativeFarmArrivalRouteProposal:bridge.cancelNativeFarmArrivalRouteProposal,nativeFarmArrivalRouteSourceRequestReference:bridge.nativeFarmArrivalRouteSourceRequestReference,nativeFarmArrivalRouteBinding:bridge.nativeFarmArrivalRouteBinding,nativeFarmArrivalRouteBindings:bridge.nativeFarmArrivalRouteBindings,nativeFarmArrivalRouteExecution:bridge.nativeFarmArrivalRouteExecution,nativeFarmArrivalHeldExecution:bridge.nativeFarmArrivalHeldExecution,
     nativeFarmArrivalIdleSource,nativeSettlementIdleSource,nativeFarmArrivalRequestReference:bridge.nativeFarmArrivalRequestReference,nativeFarmArrivalRequestReferences:bridge.nativeFarmArrivalRequestReferences,nativeFarmArrivalDeclarationReference:bridge.nativeFarmArrivalDeclarationReference,requestNativeFarmArrivalResources,projectNativeFarmArrivalRequest,projectNativeFarmArrivalDeclaration,projectNativeFarmArrivalExecution,
-    nativeInitialIdleRequestReference:bridge.nativeInitialIdleRequestReference,nativeInitialIdleRequestReferences:bridge.nativeInitialIdleRequestReferences,nativeInitialIdleDeclarationReference:bridge.nativeInitialIdleDeclarationReference,requestNativeInitialIdleResources,projectNativeInitialIdleRequest,projectNativeInitialIdleDeclaration,requestNativeIdleHome,nativePendingTaskHomeSource,requestNativePendingTaskHome,requestNativeFarmHome,requestNativeStoppedTaskHome,requestNativeCompletedTaskHome,projectNativeSettledWorkerExecution,
+    nativeInitialIdleRequestReference:bridge.nativeInitialIdleRequestReference,nativeInitialIdleRequestReferences:bridge.nativeInitialIdleRequestReferences,nativeInitialIdleDeclarationReference:bridge.nativeInitialIdleDeclarationReference,requestNativeInitialIdleResources,projectNativeInitialIdleRequest,projectNativeInitialIdleDeclaration,requestNativeIdleHome,nativePendingStationaryTask,nativePendingTaskHomeSource,requestNativePendingTaskHome,requestNativeFarmHome,requestNativeStoppedTaskHome,requestNativeCompletedTaskHome,projectNativeSettledWorkerExecution,
     async startNativeIdleStrollAfterGpuQuiescence(options){const owner=bridge.authorityEpoch,result=await bridge.startNativeIdleStrollAfterGpuQuiescence(options,terminalIdleAdmissionCurrent(options));if(bridge.authorityEpoch===owner&&result.resources){pendingNativeChanges=true;const state=sourceState??observedTaskState,worker=state?.workers.find(w=>numericId(w.id)===result.nativeIdleStrollBinding.reference.actorId);if(worker)projectNativeIdleStroll(state,worker);}return result;},
     prepareNativeFarmArrivalStopProposal:bridge.prepareNativeFarmArrivalStopProposal,captureNativeFarmArrivalStopProposal:bridge.captureNativeFarmArrivalStopProposal,revalidateNativeFarmArrivalStopProposal:bridge.revalidateNativeFarmArrivalStopProposal,cancelNativeFarmArrivalStopProposal:bridge.cancelNativeFarmArrivalStopProposal,nativeFarmArrivalStopBinding:bridge.nativeFarmArrivalStopBinding,
     prepareNativeTaskRouteStopProposal:bridge.prepareNativeTaskRouteStopProposal,captureNativeTaskRouteStopProposal:bridge.captureNativeTaskRouteStopProposal,revalidateNativeTaskRouteStopProposal:bridge.revalidateNativeTaskRouteStopProposal,cancelNativeTaskRouteStopProposal:bridge.cancelNativeTaskRouteStopProposal,nativeTaskRouteStopBinding:bridge.nativeTaskRouteStopBinding,

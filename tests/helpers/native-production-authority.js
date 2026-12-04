@@ -135,15 +135,16 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   if(options.signal.aborted)throw new DOMException('Preparation cancelled','AbortError');
   const stationary=['initial-idle-body','idle-cycle','task-settlement'].includes(kind),acting=kind==='task-action',arrival=kind==='home-arrival';
   const stopped=['farm-arrival-stop','task-route-stop','idle-stroll-stop'].includes(kind);
-  let farmGroup=null;
+  let farmGroup=null,taskGroup=null;
   if(!crop&&!arrival&&!stopped&&!barrier){
    let buffer=graphics.buffer;
    const homePhase=kind==='home-route'&&record.homeOriginPhase;
-   if(homePhase||drawAllFarmActors&&kind==='farm-arrival'){
+   if(homePhase||drawAllFarmActors&&kind==='farm-arrival'||kind==='task-start'&&record.retainPriorWorkerClock){
     buffer=graphics.client.device.createBuffer({size:16,usage:72});
     graphics.client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
     const group=graphics.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
     if(homePhase){record.homeGroup=group;record.homePhaseBuffer=buffer;}
+    else if(kind==='task-start')taskGroup=group;
     else farmGroup=group;
    }
    const resourceEnd=kind==='home-route'?nativeClockResourceEnd(resources.startTime,resources.endTime):resources.endTime;
@@ -212,9 +213,9 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   }else if(farmGroup){
    const groups=new Map(farmGroups);groups.set(reference.actorId,farmGroup);
    packet=await prepareExistingGroup(graphics,[...groups.values()],{clock,nativeWorldBoundary:resources.worldBoundary,nativeFarmArrivalTemplate:reference},options.signal);
-  }else if((kind==='farm-arrival'||kind==='task-start'||kind==='task-consequence'||kind==='idle-stroll')&&record.gateGroups?.length){
+  }else if(taskGroup||(kind==='farm-arrival'||kind==='task-start'||kind==='task-consequence'||kind==='idle-stroll')&&record.gateGroups?.length){
    const templateKey={'task-start':'nativeTaskStartTemplate','task-consequence':'nativeTaskConsequenceTemplate','farm-arrival':'nativeFarmArrivalTemplate','idle-stroll':'nativeIdleStrollTemplate'}[kind];
-   packet=await prepareExistingGroup(graphics,[graphics.group,...record.gateGroups],
+   packet=await prepareExistingGroup(graphics,[taskGroup??graphics.group,...(record.gateGroups??[])],
     {clock,nativeWorldBoundary:resources.worldBoundary,[templateKey]:reference},options.signal);
    }else if(barrier&&(removal?.retainedDeliveries||removal?.retainedStrolls||removal?.retainedHomes)){
     const sourceKind=removal.retainedHomes?'home-route':removal.retainedStrolls?'idle-stroll':'task-consequence';

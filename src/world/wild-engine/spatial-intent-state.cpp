@@ -2661,7 +2661,7 @@ int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalI
   if(!ruinMotionRevisionsMatch(s,p,moved,pinChanges))return -2;
   out=std::move(p.worldInput);clearWorldMutationProposal(p);return 1;
 }
-static bool solidWallRuinCivilCohortCurrent(const IntentState& s,double end){
+static bool solidWallRuinCivilCohortCurrent(const IntentState& s,uint64_t wall,double end){
   if(!s.causalClock||s.activeIntents.empty()||!s.suspendedBodies.empty()||
      s.activeIntents.size()!=size_t(spatial_body_count()))return false;
   std::set<uint64_t> bodies;
@@ -2679,7 +2679,17 @@ static bool solidWallRuinCivilCohortCurrent(const IntentState& s,double end){
          route.timingMode!=2||!route.gateReservations.empty()||!route.hasExecution||sampleRouteTiming(route,end)[6])return false;
       continue;
     }
-    if(intent.state!=PlanningState::StationaryActive||s.reservedBodies.count(body))return false;
+    if(s.reservedBodies.count(body))return false;
+    if(intent.state==PlanningState::AwaitingResources){
+      // An unacquired Task owns the previous body's pose at the request time.
+      // Only a live claim with that stationary owner can cross the removal.
+      if(intent.target==wall||!currentTaskResourceRoute(s,intent)||intent.resourceRequestedAt>s.effectiveTime)return false;
+      if(intent.idleCycle){
+        if(!nativeIdleCycleBodyCurrent(s,intent)||nativeIdleCycleFinished(*intent.idleCycle,intent.resourceRequestedAt))return false;
+      }else if(!nativeInitialIdleBodyCurrent(s,intent))return false;
+      continue;
+    }
+    if(intent.state!=PlanningState::StationaryActive)return false;
     if(intent.idleCycle){
       if(!nativeIdleCycleCurrent(s,intent)||nativeIdleCycleFinished(*intent.idleCycle,end))return false;
     }else if(!nativeInitialIdleBodyCurrent(s,intent))return false;
@@ -2689,7 +2699,7 @@ static bool solidWallRuinCivilCohortCurrent(const IntentState& s,double end){
 int stageSolidWallRuin(const SpatialWorldProposalInput& input,double entity,const float* shape,double end){
   auto& s=state();
   if(!integer(entity)||!std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.020000001||
-     input.kind!=2||input.mode!=1||input.integers.size()!=1||!solidWallRuinCivilCohortCurrent(s,end))return -2;
+     input.kind!=2||input.mode!=1||input.integers.size()!=1||!solidWallRuinCivilCohortCurrent(s,uint64_t(entity),end))return -2;
   const auto found=s.targets.find(uint64_t(entity));
   if(found==s.targets.end())return -2;
   const auto& wall=found->second;
@@ -2711,7 +2721,7 @@ int takeSolidWallRuin(double session,double ticket,double entity,double end,Spat
   if(entity!=double(cut.entity)||end!=cut.end||end!=s.effectiveTime||s.clockThrough!=p.at||
      s.session!=p.session||s.clockSequence!=p.clock||s.clockIntentSequence!=p.intents||
      s.intentSequence!=p.intents||s.sequence!=p.facts||s.gateRevision!=p.gates||
-     executionWorldStamp()!=p.world||!solidWallRuinCivilCohortCurrent(s,end))return -2;
+     executionWorldStamp()!=p.world||!solidWallRuinCivilCohortCurrent(s,cut.entity,end))return -2;
   uint64_t moved=0,pinChanges=0;
   for(const auto& [body,slot]:s.reservedBodies){
     if(!verifyRuinRouteAdvance(s,s.routeSlots[slot],p.at,end,moved,pinChanges))return -2;
