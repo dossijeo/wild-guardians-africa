@@ -188,7 +188,7 @@ struct RestoredDeliveryRequest : NativeWorkerPoseResourceRequest {
 // Binding the first physical body completes the request; it grants no route.
 struct NativeHomeResourceRequest:NativeWorkerPoseResourceRequest {
  uint64_t raidSpawnSequence=0;
- uint64_t recoveryHit=0;
+ uint64_t recoveryHit=0,flightRecoveryHit=0;
  double recoveryExit=.24;
  std::vector<float> restoredHomePath;
  uint64_t village=0,initialIdleSourceSequence=0,idleCycleSourceSequence=0,idleStrollSourceSequence=0;
@@ -635,6 +635,7 @@ struct HomeEncounterImpact {
   std::array<double,18> pose;
   double resultX,resultZ;
   bool consumed=false,recovered=false;
+  uint64_t hit=0;
   std::shared_ptr<const NativeHomeResourceRequest> priorHome;
 };
 struct EncounterRetreatCut {
@@ -1416,6 +1417,8 @@ bool gateStationaryEgressClear(const IntentState&,const NativeGate&,double,doubl
 static bool intactAttackCenter(const Target& target){
  return target.active&&target.kind==4&&target.damageKnown&&target.status==0;
 }
+static const NativeGate* settledCenterEncounterGate(const IntentState&,const RouteSlot&,uint32_t);
+static bool centerEncounterAfterGate(const IntentState&,const RouteSlot&,uint32_t,double,double,double,double,double);
 #include "spatial-route-execution.h"
 #include "spatial-gate-controller.h"
 #include "spatial-gate-mechanism.h"
@@ -1430,6 +1433,24 @@ static bool intactAttackCenter(const Target& target){
 #include "spatial-gate-transactions.h"
 #include "spatial-gate-addition.h"
 #include "spatial-gate-crossings.h"
+
+static const NativeGate* settledCenterEncounterGate(const IntentState& s,const RouteSlot& home,uint32_t slot){
+ if(s.gates.size()!=1||home.gateReservations.size()!=1||!gateRouteBindingsCoherent(s,home,slot))return nullptr;
+ const auto& gate=s.gates.begin()->second;
+ if(gate.id!=home.gateReservations.front()||!gate.defined||gate.mesh->id!=1||
+    gateOpening(gate,s.effectiveTime)!=1||gateMotionPending(gate,s.effectiveTime)||
+    !gateStaticProofCurrent(s))return nullptr;
+ return &gate;
+}
+static bool centerEncounterAfterGate(const IntentState& s,const RouteSlot& home,uint32_t slot,double at,double x,double z,double resultX,double resultZ){
+ if(home.gateReservations.empty())return s.gates.empty();
+ const auto* gate=settledCenterEncounterGate(s,home,slot);
+ return gate&&gate->crossings.at(home.actor).until<at&&
+   clearOfGateEnvelope(*gate,x,z,home.radius)&&clearOfGateEnvelope(*gate,resultX,resultZ,home.radius)&&
+   gateSide(*gate,x,z)*gateSide(*gate,resultX,resultZ)>0;
+}
+
+
 #include "spatial-idle-stroll-source.h"
 static std::optional<IntentState::AnimalWaveWait> cropLossWait(const IntentState& s,const Change& change){
   const auto& cut=*change.cropLoss;

@@ -1064,8 +1064,22 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     const oldHome=actor?.homeProof;
     const movingHomeFlight=!!oldHome&&event.type==='RouteInvalidated'&&event.state===6&&!!revoked&&!handle&&
       !event.taskId&&!event.targetId&&homeRecordCurrent(oldHome.reference,actor)&&nativeHomeRequestContinuesMovingHome(homeRequest,oldHome);
+    if(homeRequest?.flightRecoveryHit){
+      const prior=actor?.revoked,source=prior?.sourceHomeRequest;
+      const approach=[...actors.values()].find(peer=>{
+        const birth=peer.raidFlightBirth,r=peer.current?.cropBinding?.reference;
+        return birth?.workerActor===event.actorId&&birth.raidSpawnSequence===homeRequest.raidSpawnSequence&&
+          birth.workerBody===homeRequest.bodyId&&peer.state===1&&r?.kind===26&&r.purpose==='center';
+      });
+      if(current||revoked||handle||assigned||event.type!=='IntentChanged'||event.state!==6||actor?.state!==0||
+         !source||source.flightRecoveryHit||actor.latestSequence!==prior.revokedSequence||prior.revokedState!==0||
+         homeRequest.requestedAt<=prior.revokedAt||homeRequest.bodyId!==source.bodyId||
+         homeRequest.raidSpawnSequence!==source.raidSpawnSequence||homeRequest.profile!==source.profile||
+         !['villageId','x','z'].every(key=>homeRequest.home[key]===source.home[key])||!approach)
+        throw Error('Recovered flight Home lacks its revoked Home and live approach');
+    }
     if(homeRequest?.homeFlightSourceSequence!==undefined&&!movingHomeFlight)throw Error('Native Home flight lacks its acquired Home source');
-    if(homeRequest?.version===2&&!pendingFarmHome&&!completedFarmHome&&!idleFlight&&!strollFlight&&!pendingStrollFlight&&!initialIdleFlight&&!taskFlight&&!carryFlight&&!repairFlight&&!movingHomeFlight&&heldHomeSource?.kind!=='native-farm-arrival-held-execution')
+    if(homeRequest?.version===2&&!homeRequest.flightRecoveryHit&&!pendingFarmHome&&!completedFarmHome&&!idleFlight&&!strollFlight&&!pendingStrollFlight&&!initialIdleFlight&&!taskFlight&&!carryFlight&&!repairFlight&&!movingHomeFlight&&heldHomeSource?.kind!=='native-farm-arrival-held-execution')
       throw Error('Native raid flight requires its Farm, Idle, Task or Carry source');
     const keepInitialBody=!!initialBodyRequest&&!current&&event.type==='IntentChanged'&&(pendingTaskCancellation?.owner.kind===20||event.state===6&&!!(taskRequest||homeRequest)&&[6,7].includes(actor.state));
     if(actor?.pendingInitialIdleRequest&&event.state===7&&(event.type!=='IntentChanged'||current||handle||revoked||event.taskId||event.targetId||event.taskRequest||event.actionRequest||event.homeRequest||event.initialIdleRequest))throw Error('Native initial Idle body acquisition conflicts with its pending source');
@@ -1627,6 +1641,16 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     installRecoveredEncounterPose(value){
       const pose=copyRecoveredEncounterPose(value);
       const pending=actors.get(pose.workerId);
+      if(pose.version===4){
+        const peer=actors.get(pose.animalId),route=active.get(pose.animalId),ref=route?.cropBinding?.reference;
+        if(closed||clock?.committedThrough!==pose.at||actors.size!==2||active.size!==1||
+           pending?.state!==6||!sameNativeHomeRequestReference(pending.pendingHomeRequest,pose.home)||
+           !peer||peer.current!==route||ref?.purpose!=='center'||ref.bodyId===pose.workerBody)
+          throw Error('Recovered flight Home conflicts with the fresh baseline');
+        peer.raidFlightBirth=Object.freeze({workerActor:pose.workerId,workerBody:pose.workerBody,
+          sourceSequence:pose.home.requestSequence,raidSpawnSequence:pose.home.raidSpawnSequence});
+        return;
+      }
       if(closed||clock?.committedThrough!==pose.at||active.size||
          (pose.home?actors.size!==1||pending?.state!==6||!sameNativeHomeRequestReference(pending.pendingHomeRequest,pose.home):actors.size))
         throw Error('Recovered encounter pose conflicts with the fresh baseline');

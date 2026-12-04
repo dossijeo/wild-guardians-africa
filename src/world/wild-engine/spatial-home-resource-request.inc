@@ -55,7 +55,7 @@ static bool snapshotHomeRequest(IntentState& s,const NativeHomeResourceRequest* 
  s.homeRequestResult={r->recoveryHit?3.:r->raidSpawnSequence?2.:1.,double(r->actor),double(r->session),double(r->sequence),r->at,double(r->village),r->homeX,r->homeZ,r->x,r->z,r->yaw,r->runPhase,r->walkPhase,r->carryPhase,r->runRemaining,double(r->profile),double(r->body),r->radius,double(r->bodyFlags)};return true;
 }
 static int declareEncounterHome(IntentState& s,const RestoredEncounterWorker& source,
-    uint64_t village,double homeX,double homeZ,int profile,double exitRemaining,std::vector<float> path={}){
+    uint64_t village,double homeX,double homeZ,int profile,double exitRemaining,std::vector<float> path={},uint64_t spawn=0){
  const auto w=s.workers.find(source.actor);
  if(w==s.workers.end()||w->second.actionActive||w->second.inactiveSequence)return -2;
  for(const auto& [id,task]:s.tasks)if(task.assigned==source.actor)return -2;
@@ -65,7 +65,8 @@ static int declareEncounterHome(IntentState& s,const RestoredEncounterWorker& so
  if(nav_gate_bind_worker(double(source.actor),double(source.body))!=1)return -2;
  auto request=std::make_shared<NativeHomeResourceRequest>();
  request->actor=source.actor;request->session=s.session;request->village=village;
- request->homeX=homeX;request->homeZ=homeZ;request->recoveryHit=source.hit;
+ request->homeX=homeX;request->homeZ=homeZ;request->raidSpawnSequence=spawn;
+ if(spawn)request->flightRecoveryHit=source.hit;else request->recoveryHit=source.hit;
  request->recoveryExit=exitRemaining;request->restoredHomePath=std::move(path);
  request->at=s.effectiveTime;request->x=pose.x;request->z=pose.z;request->yaw=source.yaw;
  request->runPhase=source.runPhase;request->walkPhase=source.walkPhase;
@@ -87,7 +88,7 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_encounter_home_request(double session,double
     !coordinate(homeX)||!coordinate(homeZ))return -1;
  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||!s.causalClock||
     !(s.clockThrough<s.effectiveTime)||s.effectiveTime-s.clockThrough>.021||
-    s.workers.size()!=1||spatial_body_count()!=1||!s.gates.empty())return -4;
+    s.workers.size()!=1||spatial_body_count()!=1)return -4;
  const auto& live=s.homeEncounterImpact;
  const auto& cut=s.encounterRetreat;
  const auto& cold=s.restoredEncounterWorker;
@@ -95,11 +96,13 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_encounter_home_request(double session,double
     cut->worker==live->worker&&cut->workerBody==live->workerBody&&cut->spawn==live->spawn&&
     nav_home_encounter_impact_current(actor,double(live->animal),double(live->spawn))==1&&
     yaw==live->pose[4]&&run==live->pose[9]&&walk==live->pose[10]&&carry==live->pose[11]&&budget==live->pose[14]){
+  if(!s.gates.empty()&&(s.gates.size()!=1||!live->priorHome||
+     live->priorHome->homeX!=homeX||live->priorHome->homeZ!=homeZ||live->priorHome->village!=uint64_t(village)))return -2;
   const RestoredEncounterWorker source{live->worker,live->workerBody,cut->hit,live->resultX,live->resultZ,
     yaw,run,walk,carry,budget,true};
   return declareEncounterHome(s,source,uint64_t(village),homeX,homeZ,live->priorHome->profile,.24);
  }
- if(cold&&cold->recovered&&nav_restored_encounter_worker_current(actor,double(cold->hit))==1&&
+ if(s.gates.empty()&&cold&&cold->recovered&&nav_restored_encounter_worker_current(actor,double(cold->hit))==1&&
     yaw==cold->yaw&&run==cold->runPhase&&walk==cold->walkPhase&&carry==cold->carryPhase&&budget==cold->runRemaining){
   if(cold->approach?(!cut||!cut->departed||!cut->hit||hit!=double(cut->hit)||
     cut->worker!=cold->actor||cut->workerBody!=cold->body||cut->spawn!=cold->spawn):hit!=double(cold->hit))return -2;
@@ -107,6 +110,29 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_encounter_home_request(double session,double
   return declareEncounterHome(s,source,uint64_t(village),homeX,homeZ,lazy_selected_context(),.24);
  }
  return -2;
+}
+static const RouteSlot* recoveredFlightApproach(const IntentState& s,const HomeEncounterImpact& q){
+ const auto animal=s.activeIntents.find(q.animal);
+ if(animal==s.activeIntents.end()||animal->second.slot!=q.animalSlot||animal->second.generation!=q.animalGeneration||
+    animal->second.assignmentSequence!=q.animalAssignment||animal->second.retreat||
+    !executionBindingCoherent(s,q.animalBody,q.animalSlot))return nullptr;
+ const auto& route=s.routeSlots[q.animalSlot];const auto& permit=route.centerEncounter;
+ if(!route.animalRouteBinding||!route.animalRouteBinding->source->attackCenter||!permit||permit->spawn!=q.spawn||
+    permit->homeAssignment!=q.workerAssignment||permit->workerBody!=q.workerBody)return nullptr;
+ return &route;
+}
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_intent_recovered_flight_home(double session,double actor,double spawn,double hit,double yaw){
+ auto& s=state();const auto& q=s.homeEncounterImpact;
+ if(session!=double(s.session)||!integer(actor)||!integer(spawn)||!integer(hit)||hit<=spawn)return -1;
+ if(spatial_world_biome()!=1||!q||!q->consumed||!q->recovered||!q->priorHome||
+    q->worker!=uint64_t(actor)||q->spawn!=uint64_t(spawn)||q->hit!=uint64_t(hit)||yaw!=q->pose[4]||
+    s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||!s.causalClock||
+    !(s.clockThrough<s.effectiveTime)||s.effectiveTime-s.clockThrough>.021||
+    nav_home_encounter_impact_current(actor,double(q->animal),spawn)!=1||!recoveredFlightApproach(s,*q))return -2;
+ const auto& old=*q->priorHome;
+ const RestoredEncounterWorker source{q->worker,q->workerBody,uint64_t(hit),q->resultX,q->resultZ,
+    yaw,q->pose[9],q->pose[10],q->pose[11],q->pose[14],true};
+ return declareEncounterHome(s,source,old.village,old.homeX,old.homeZ,old.profile,.24,{},q->spawn);
 }
 EMSCRIPTEN_KEEPALIVE int nav_intent_restore_encounter_home(double session,double actor,double hit,double village,
     double homeX,double homeZ,double exitRemaining,int count){
@@ -532,6 +558,14 @@ EMSCRIPTEN_KEEPALIVE double nav_home_recovery_event(double actor,double ticket){
  const auto& intent=s.activeIntents.at(uint64_t(actor));
  const auto& request=intent.homeRequest?intent.homeRequest:s.routeSlots[intent.slot].homeBinding->requestSource;
  return request?double(request->recoveryHit):0;
+}
+extern "C" EMSCRIPTEN_KEEPALIVE double nav_home_flight_recovery_event(double actor,double ticket){
+ if(nav_home_request_snapshot(actor,ticket)!=1)return 0;
+ const auto& s=state();
+ if(ticket)return double(s.barrierProposal.home->homeRequestSource->flightRecoveryHit);
+ const auto& intent=s.activeIntents.at(uint64_t(actor));
+ const auto& request=intent.homeRequest?intent.homeRequest:s.routeSlots[intent.slot].homeBinding->requestSource;
+ return request?double(request->flightRecoveryHit):0;
 }
 EMSCRIPTEN_KEEPALIVE double nav_home_recovery_exit(double actor,double ticket){
  if(nav_home_request_snapshot(actor,ticket)!=1)return -1;

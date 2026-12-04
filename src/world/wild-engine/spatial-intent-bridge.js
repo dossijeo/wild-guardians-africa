@@ -53,7 +53,7 @@ import {copyNativeTaskConsequenceProposal,copyNativeTaskConsequenceAttestation,c
 import {copyNativeHomeRouteProposal,copyNativeHomeRouteReference,copyNativeHomeRouteAttestation,nativeHomeRouteSource,nativeHomeRouteSourceSequence,nativeHomeRequestContinuesMovingHome,sameNativeHomeRouteAttestation} from '../native-home-route.js';
 import {copyNativeHomeRequestReference,copyNativeHomeDeclarationReference,sameNativeHomeRequestReference,nativeHomeRequestContinuesIdle,nativeHomeRequestContinuesInitialIdle,nativeHomeRequestContinuesFarmRequest,nativeHomeRequestContinuesIdleCycle,nativeHomeRequestContinuesHeldIdleStroll,nativeHomeRequestContinuesHeldFarmArrival,nativeHomeRequestContinuesCompletedFarmArrival,nativeHomeRequestContinuesCompletedIdleStroll} from '../native-home-request-reference.js';
 import {nativeHomeWorkerStatus} from '../native-home-request-reference.js';
-import {RECOVERY_EXIT_SECONDS,woundedHomeSourceCurrent} from '../../simulation/worker-recovery.js';
+import {RECOVERY_EXIT_SECONDS,woundedHomeSourceCurrent,flightRecoveryHomeCurrent} from '../../simulation/worker-recovery.js';
 import {copyNativeInitialIdleRequestReference,copyNativeInitialIdleDeclarationReference,copyNativeInitialIdleState} from '../native-initial-idle-request-reference.js';
 import {copyNativeInitialIdleBodyReference,copyNativeInitialIdleBodyProposal,copyNativeInitialIdleBodyAttestation,copyNativeTaskCancellationSource,sameNativeTaskCancellationSource,nativeInitialIdleActionSource} from '../native-initial-idle-body.js';
 import {readNativePendingTaskCancellation} from '../native-pending-task-cancellation.js';
@@ -1038,7 +1038,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         }
         for(const binding of initialBodies)recoveredInitialActors.add(binding.reference.actorId);
       }else{
-        const single=encounter?nativeEncounterFallRecovery(encounter.version===2?'center':'retreat'):
+        const single=encounter?.version===4?pendingRecoveredHomeBaseline(encounter):
+          encounter?nativeEncounterFallRecovery(encounter.version===2?'center':'retreat'):
           ruin?nativeCenterRuinRouteRecovery():pendingRuin?nativePendingCenterRuinRecovery(pendingRuin):
           gateMotion?nativeRefugeClosingGateRecovery({retainedNight:gateMotion.heldAt!==undefined}):arrival?nativeRefugeCropRecovery(members[0].kind):null;
         const executions=encounter||ruin||pendingRuin||gateMotion||arrival?
@@ -1204,7 +1205,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
        state.workers.length!==1||state.workers[0]!==f.worker||animal.magicDown||animal.magicStunUntil>state.elapsed)return null;
     const w=f.worker;
     if(encounterRecoveryCurrent(state,w))return w;
-    if(w.status!=='fleeing'||w.incapacitated||w.recovery||w.recoveryExitRemaining||w.fallRemaining||w.taskId||w.crateId||w.raidReturn)return null;
+    const exitHome=w.recoveryExitRemaining>0?nativeHomeRequestReference(w.id):null;
+    if(w.status!=='fleeing'||w.incapacitated||w.recovery||w.recoveryExitRemaining&&!exitHome?.flightRecoveryHit||w.fallRemaining||w.taskId||w.crateId||w.raidReturn)return null;
     if(w.nativeRouteAdmission==='pending-farm-flight-stop'){
       const motion=nativeFarmArrivalRouteBinding(w.id);
       return motion?.assignmentSequence===f.farmSequence&&motion.reference.bodyId===f.workerBody?w:null;
@@ -1344,10 +1346,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const f=raidFlight;
     if(!qualifyRaidEncounter||!f?.centerAttack||state!==owningState||state.raid!==f.raid||f.animal!==animal||
       !f.raid.daytime||f.raid.animals.length!==1||animal.species!=='warthog'||animal.hitsRemaining!==2||
-      state.workers.length!==1||animal.targetId!==state.structures[0]?.id||state.structures.some(isActiveGateMechanism)||
+      state.workers.length!==1||animal.targetId!==state.structures[0]?.id||
       f.worker.nativeRouteAdmission!=='native-home'||f.worker.hits!==0)return null;
     const home=nativeHomeRouteExecution(f.worker.id);
-    if(!home||home.arrived||home.executedThrough!==state.elapsed||home.binding.gateIds.length)return null;
+    if(!home||home.arrived||home.executedThrough!==state.elapsed)return null;
     const w=numericId(f.worker.id),a=numericId(animal.id),assignment=home.binding.assignmentSequence;
     if(wasm.nav_center_flight_animal_ready(w,a,request,f.event)!==0||
        wasm.nav_center_encounter_home(w,a,assignment,request,f.event)!==1)return null;
@@ -1525,13 +1527,25 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     q.recovered=true;
   }
   function requestEncounterHome(state,worker){
+    const first=encounterImpact,f=raidFlight;
+    if(state===owningState&&f?.worker===worker&&f.raid===state.raid&&first?.consumed&&first.recovered&&worker.hits===1){
+      if(worker.recoveryExitRemaining!==RECOVERY_EXIT_SECONDS||worker.recovery||worker.incapacitated||
+         worker.x!==first.result.x||worker.z!==first.result.z||worker.nativeRouteAdmission||
+         !state.events.some(e=>e.id==='event-'+first.hit&&e.type==='WorkerHit'&&e.targetId===worker.id&&e.animalId===f.animal.id))
+        throw Error('Recovered flight lost its first impact');
+      session.actorSectorRevision({worker:true});
+      const result=wasm.nav_intent_recovered_flight_home(wasm.nav_intent_session(),first.worker,f.event,first.hit,worker.heading);
+      if(result!==1)throw Error('Recovered flight Home source rejected: '+result);
+      Object.assign(worker,{nativeRouteAdmission:'pending-raid-flight-resources',path:null,running:false,gateWaiting:false});
+      return true;
+    }
     const hit=encounterExhaustion?.confirmed&&raidFlight?.worker===worker?encounterExhaustion.hit:
       restoredEncounter?.worker===worker?restoredEncounter.marker.hit:null;
     if(!hit||state!==owningState||state.raid||state.workers.length!==1||
        worker.status!=='incapacitated'||!worker.incapacitated||worker.hits!==2||
        worker.recovery||worker.fallRemaining||worker.recoveryExitRemaining!==RECOVERY_EXIT_SECONDS||
        worker.taskId||worker.crateId||worker.nativeRouteAdmission||
-       state.structures.some(structure=>structure.gate&&structure.status!=='ruined'))return;
+       restoredEncounter&&state.structures.some(structure=>structure.gate&&structure.status!=='ruined'))return;
     const village=state.villages.find(v=>v.id===worker.villageId),home=village?.entry??village;
     if(!home)throw Error('Recovered encounter worker has no refuge');
     session.actorSectorRevision({worker:true});
@@ -1571,7 +1585,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const home=nativeHomeRouteExecution(w.id),clock=nativeCausalClock();
     if(!home||home.x!==q.x||home.z!==q.z||home.executedThrough!==q.at||clock.committedThrough!==q.from)
       throw Error('WASM moved Home before the encounter or published the next clock');
-    if(wasm.nav_home_encounter_impact_consume(id,q.worker,q.animal,f.event,q.at,q.x,q.z,w.x,w.z)!==1||
+    if(wasm.nav_home_encounter_impact_consume(id,q.worker,q.animal,f.event,q.at,q.x,q.z,w.x,w.z,state.sequence)!==1||
        nativeRouteExecution(q.handle)!==null)throw Error('Impact did not retire its exact route');
     q.consumed=true;q.hit=state.sequence;delete w.nativeRouteAdmission;
     return {version:1,home:home.binding,at:q.at,event:state.sequence,x:w.x,z:w.z,heading:w.downHeading};
@@ -2198,6 +2212,26 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       executedThrough:live.executedThrough,x:live.x,z:live.z,yaw:heading,phase:live.phase,
       binding:{...proof,gateIds:[],terminal:{x:end.x,z:end.z,phase:end.phase}}};
   }
+  function pendingRecoveredHomeBaseline(encounter){
+    const f=raidFlight,impact=encounterImpact,worker=f?.worker;
+    const request=worker&&nativeHomeRequestReference(worker.id);
+    if(!f||f.raid!==owningState.raid||!impact?.consumed||!impact.recovered||impact.hit!==encounter.hit||
+       (f.restoredWorkerImpact?.at??impact.at)!==encounter.impactAt||encounter.at!==owningState.elapsed||
+       worker.hits!==1||worker.recovery||worker.fallRemaining||worker.incapacitated||
+       worker.profile!==encounter.profile||worker.recoveryExitRemaining!==request?.recoveryExit||
+       !sameNativeHomeRequestReference(request,encounter.home)||
+       worker.x!==encounter.x||worker.z!==encounter.z||worker.heading!==encounter.heading)return null;
+    const gates=owningState.structures.filter(isActiveGateMechanism);
+    if(gates.length!==encounter.openingGates.length||gates.some((gate,index)=>{
+       const pose=nativeGateMechanismPose(gate.id),expected=encounter.openingGates[index];
+       return !pose||pose.sampledAt!==encounter.at||gate.gateOpen!==expected.opening||
+         ['gateId','mechanism','modelId','opening','openingDirection','openingDegrees'].some(key=>pose[key]!==expected[key])||
+         !pose.rootMatrix.every((value,i)=>value===expected.rootMatrix[i]);
+    }))return null;
+    const execution=nativeAnimalCropRouteExecution(f.animal.id,{flightWorker:worker});
+    return execution?.binding.reference.purpose==='center'&&!execution.arrived&&execution.executedThrough===encounter.at?
+      {execution,encounter}:null;
+  }
   function nativeEncounterFallRecovery(purpose){
     const game=owningState,f=raidFlight,q=encounterExhaustion,first=encounterImpact;
     if(!f||!first?.consumed||game.raid!==f.raid||!encounterRecoveryCurrent(game,f.worker)||
@@ -2444,9 +2478,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       return validateRefugeReturnState(owningState,{...saved,...refugeCheckpointGateFields(owningState,gates,motors)});
     }
     const issued=currentRefuge();
-    if(!issued||refuge.worker.hits!==0)return null;
-    const spawn=issued.reference.sourceHome.reference.sourceRequest?.raidSpawnSequence;
-    return spawn?captureRefugeReturnCheckpoint(owningState,refuge.worker,spawn,gates,motors):null;
+    if(!issued)return null;
+    const request=issued.reference.sourceHome.reference.sourceRequest;
+    if(refuge.worker.hits!==(request?.flightRecoveryHit?1:0))return null;
+    return request?.raidSpawnSequence?captureRefugeReturnCheckpoint(owningState,refuge.worker,request.raidSpawnSequence,gates,motors,request.flightRecoveryHit):null;
   }
   function nativeOrdinaryRefugeRecovery({withActivePeer=false}={}){
     const game=owningState;
@@ -4498,6 +4533,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const homeFlightSourceSequence=a[0]===2?wasm.nav_home_flight_from_home?.(actor,ticket):0;
     const origin=a[0]===2?{raidSpawnSequence:wasm.nav_home_flight_event(actor,ticket),...(homeFlightSourceSequence?{homeFlightSourceSequence}:{})}:
       a[0]===3?{recoveryHit:wasm.nav_home_recovery_event(actor,ticket)}:{};
+    if(a[0]===2){
+      const flightRecoveryHit=wasm.nav_home_flight_recovery_event?.(actor,ticket);
+      if(flightRecoveryHit)Object.assign(origin,{flightRecoveryHit,recoveryExit:RECOVERY_EXIT_SECONDS});
+    }
     if(a[0]===3){
       const exit=wasm.nav_home_recovery_exit?.(actor,ticket)??RECOVERY_EXIT_SECONDS;
       if(exit!==RECOVERY_EXIT_SECONDS)origin.recoveryExit=exit;
@@ -5433,6 +5472,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         refuge={worker,raid:null,issued};
       }else if(raidFlight?.worker===worker&&source.reference.sourceRequest?.raidSpawnSequence===raidFlight.event){
         refuge={worker,raid:raidFlight.raid,issued,contractDay:worker.contractDay,centerId:worker.centerId};
+        if(source.reference.sourceRequest.flightRecoveryHit)encounterImpact=null;
         raidFlight=null;
       }else if(!state.raid&&!worker.incapacitated){
         ordinaryRefuge={worker,raid:null,issued};
@@ -5479,9 +5519,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(typeof prepareResources!=='function'||signal!==null&&(typeof signal?.addEventListener!=='function'||typeof signal?.removeEventListener!=='function'))throw TypeError('Native Home requires retained resource preparation');
     const actor=typeof actorId==='number'?actorId:numericId(actorId),state=owningState,worker=state?.workers.find(w=>numericId(w.id)===actor),flight=worker?.nativeRouteAdmission==='pending-raid-flight-resources',fresh=flight||worker?.nativeRouteAdmission==='pending-home-resources',source=fresh?nativeHomeRequestReference(actor):nativeTaskSettlementBinding(actor),r=fresh?source:source?.reference,home=r?.home,village=home&&state?.villages.find(v=>numericId(v.id)===home.villageId);
     if(!source||!home||!worker||!village)return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedPassage:false});
-    const current=()=>owningState===state&&state.workers.includes(worker)&&state.villages.includes(village)&&(flight?nativeRaidFlightMember(state,state.raid?.animals[0])===worker&&r.raidSpawnSequence===raidFlight?.event:worker.status===nativeHomeWorkerStatus(r))&&(r.recoveryHit?worker.incapacitated&&worker.hits===2&&worker.recoveryExitRemaining===(r.recoveryExit??RECOVERY_EXIT_SECONDS):!worker.incapacitated&&!worker.recoveryExitRemaining)&&!worker.recovery&&!worker.fallRemaining&&!worker.raidReturn&&worker.running===false&&worker.gateWaiting===false&&['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(k=>worker[k]===r.pose[k])&&!worker.taskId&&!worker.crateId&&(fresh?worker.nativeRouteAdmission===(flight?'pending-raid-flight-resources':'pending-home-resources')&&worker.heading===r.pose.yaw&&sameNativeHomeRequestReference(nativeHomeRequestReference(actor),source):!worker.nativeRouteAdmission)&&!worker.path?.length&&numericId(worker.villageId)===home.villageId&&(village.entry??village).x===home.x&&(village.entry??village).z===home.z;
+    const current=()=>owningState===state&&state.workers.includes(worker)&&state.villages.includes(village)&&(flight?nativeRaidFlightMember(state,state.raid?.animals[0])===worker&&r.raidSpawnSequence===raidFlight?.event:worker.status===nativeHomeWorkerStatus(r))&&(r.recoveryHit?worker.incapacitated&&worker.hits===2&&worker.recoveryExitRemaining===(r.recoveryExit??RECOVERY_EXIT_SECONDS):r.flightRecoveryHit?flightRecoveryHomeCurrent(state,worker,r,0):!worker.incapacitated&&!worker.recoveryExitRemaining)&&!worker.recovery&&!worker.fallRemaining&&!worker.raidReturn&&worker.running===false&&worker.gateWaiting===false&&['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(k=>worker[k]===r.pose[k])&&!worker.taskId&&!worker.crateId&&(fresh?worker.nativeRouteAdmission===(flight?'pending-raid-flight-resources':'pending-home-resources')&&worker.heading===r.pose.yaw&&sameNativeHomeRequestReference(nativeHomeRequestReference(actor),source):!worker.nativeRouteAdmission)&&!worker.path?.length&&numericId(worker.villageId)===home.villageId&&(village.entry??village).x===home.x&&(village.entry??village).z===home.z;
     if(!current())return Promise.resolve({status:'unsupported',authorizedAutonomy:false,authorizedPassage:false});let candidate=null,translation=null,preparedTicket=null;
     const flightRouteClear=proposal=>{
+      if(r.flightRecoveryHit)return !proposal.gates.length&&flightCandidateClear(proposal.ticket.session,proposal.ticket.ticket);
       const ids=raidFlight?.gateIds;
       const saved=raidFlight?.homeOpening;
       if(saved&&(!saved.pending&&(proposal.rows[15]===0)!==saved.waiting||saved.motors.some(motor=>{

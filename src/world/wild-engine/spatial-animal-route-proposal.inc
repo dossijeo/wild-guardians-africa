@@ -328,7 +328,8 @@ static const RouteSlot* centerEncounterHome(const IntentState& s,const ActiveInt
  const auto& route=s.routeSlots[found->second.slot];const auto& binding=route.homeBinding;
  if(!binding||!binding->requestSource||binding->requestSource->raidSpawnSequence!=event||
     binding->centerFlight.animal.get()!=&request||route.reservationBody==request.body||
-    !route.hasExecution||route.executionPose[6]||route.executionPose[7]!=s.effectiveTime||!route.gateReservations.empty())return nullptr;
+    !route.hasExecution||route.executionPose[6]||route.executionPose[7]!=s.effectiveTime||
+    (route.gateReservations.empty()?!s.gates.empty():!settledCenterEncounterGate(s,route,found->second.slot)))return nullptr;
  return &route;
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_center_encounter_home(double worker,double animal,double assignment,double sequence,double event){
@@ -473,6 +474,8 @@ static int stageAnimalRoute(double actor,double session,double requestSequence,
   double reachAt=0,collisionAt=0;
   if(!reservationConflict({home},{&d.route},q->radius+1.1,s.effectiveTime,reachAt)||reachAt<=s.effectiveTime||
      reachAt>=std::min(routeTimeAtDistance(*home,home->distances.back()),routeTimeAtDistance(d.route,d.route.distances.back())))return 0;
+  const auto encounterPose=reservationPosition({home},reachAt);
+  if(!centerEncounterAfterGate(s,*home,peer.slot,reachAt,encounterPose.first,encounterPose.second,encounterPose.first,encounterPose.second))return 0;
   const bool collision=reservationConflict({home},{&d.route},q->radius+home->radius,s.effectiveTime,collisionAt);
   d.route.centerEncounter=CenterEncounterPermit{encounterWorker,home->reservationBody,homeAssignment,
     intent.actor,q->body,q->sequence,raidEvent,peer.slot,peer.generation,reachAt,collision?std::optional<double>{collisionAt}:std::nullopt};
@@ -780,6 +783,7 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
    p.home->centerFlight={mode==5?restored->source:ai.animalRouteRequest,s.effectiveTime};
    return 1;
   }
+  if(source->flightRecoveryHit)return mode==2&&p.home->centerFlight.animal&&p.home->centerFlight.readyAt==s.effectiveTime?1:0;
   if(mode==5){
    if((!center&&!carryCrop)||restored->flightHome!=source)return -2;
    double contact;

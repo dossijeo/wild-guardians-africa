@@ -187,6 +187,8 @@ export function createNativeIntentControlPublication({port,session,observe,
            draw.removedGateId!==removedGateId||removedGateId!==undefined&&!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)||
            retainedFixedGate&&!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)||
            (recoveryBaseline.encounter?!sameRecoveredEncounter(draw.encounter,recoveryBaseline.encounter):draw.encounter!==undefined)||
+           (recoveryBaseline.encounter?.version===4?(!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)||
+             !matchesRecoveredGateOpenings(draw.encounterGateOpenings,recoveryBaseline.encounter.openingGates)):draw.encounterGateOpenings!==undefined)||
            (pendingFlight?!samePendingFlightRecovery(draw.pendingFlight,pendingFlight)||
              !sameNativeWorldBoundary(draw.worldBoundary,pendingFlight.worldBoundary??null):draw.pendingFlight!==undefined)||
            (pendingWorkers?!samePendingWorkerRecovery(draw.pendingWorkers,pendingWorkers)||
@@ -198,7 +200,7 @@ export function createNativeIntentControlPublication({port,session,observe,
            !matchesStationaryCropWaveRecovery(draw.stationaryCropWave,cropWave,worldBoundary)||
            !matchesRecoveredCropWaveFinishedBodies(draw.finishedCropBodies,recoveredCropWaveFinishedBodies(cropWave))||
            (refuge?(!sameNativeHomeArrivalAttestation(draw.refuge,refuge)||!sameNativeWorldBoundary(draw.worldBoundary,worldBoundary)):
-             draw.refuge!==undefined||!pendingFlight&&!pendingWorkers&&!guardianFall&&!cropWave&&!gateMotion&&!pendingGateMotion&&!repairedWall&&!removal&&!retainedFixedGate&&draw.worldBoundary!==undefined)||
+             draw.refuge!==undefined||!pendingFlight&&!pendingWorkers&&!guardianFall&&!cropWave&&!gateMotion&&!pendingGateMotion&&!repairedWall&&!removal&&!retainedFixedGate&&recoveryBaseline.encounter?.version!==4&&draw.worldBoundary!==undefined)||
            (refugeGates?!matchesRecoveredGateOpenings(draw.refugeGateOpenings,refugeGates):draw.refugeGateOpenings!==undefined)||
            !Array.isArray(rows)||rows.length!==members.length||!members.every(({kind,proof,idleCyclePhase},i)=>{
              const row=rows[i],profile=nativeWorkerRouteRecoveryProfile(kind);

@@ -1,5 +1,6 @@
 import {isActiveGateMechanism,nativeGateModelId,validGateOpening} from './gate-passages.js';
 import {GATE_MOVE_SECONDS} from '../simulation/gates.js';
+import {copyNativeHomeRouteAttestation} from './native-home-route.js';
 
 const poseFields=['x','z','yaw','runPhase','walkPhase','carryPhase','runRemaining'];
 const id=value=>Number.isSafeInteger(value)&&value>0;
@@ -68,8 +69,9 @@ export function copyClosingGateCut(gates,at,motors){
 }
 
 export function copyRefugeReturnCheckpoint(value){
-  const {version,actorId,animalId,spawnSequence,personId,contractDay,centerId,villageId,pose,gate,gates,at,motors}=value??{};
+  const {version,actorId,animalId,spawnSequence,personId,contractDay,centerId,villageId,pose,gate,gates,at,motors,firstImpact}=value??{};
   if(![1,2,3].includes(version)||![actorId,animalId,spawnSequence].every(id)||actorId===animalId||
+     firstImpact!==undefined&&(!id(firstImpact)||firstImpact<=spawnSequence)||
      !Number.isSafeInteger(contractDay)||contractDay<0||
      ![personId,centerId,villageId].every(key=>typeof key==='string'&&key.length>0)||
      (version===1?gates!==undefined||gate!==undefined&&!validCheckpointGateOpening(gate):
@@ -81,7 +83,20 @@ export function copyRefugeReturnCheckpoint(value){
   const closing=version===3?copyClosingGateCut(gates,at,motors):null;
   return Object.freeze({version,actorId,animalId,spawnSequence,personId,contractDay,centerId,villageId,pose:copyPose(pose),
     ...(gates?{gates:Object.freeze(gates.map(copyGate))}:gate?{gate:copyGate(gate)}:{}),
-    ...(closing?{at,motors:Object.freeze(closing)}:{})});
+    ...(closing?{at,motors:Object.freeze(closing)}:{}),...(firstImpact===undefined?{}:{firstImpact})});
+}
+
+function recoveredRefugeMatches(state,worker,animal,spawn,home,saved){
+  if(saved.firstImpact===undefined)return worker.hits===0;
+  if(state.biome!=='desierto'||worker.hits!==1||worker.recovery||worker.recoveryExitRemaining||worker.fallRemaining)return false;
+  const hits=state.events.filter(row=>row.type==='WorkerHit'&&row.targetId===worker.id&&row.simulationTime>=spawn.simulationTime);
+  const fact=hits[0],impact=fact?.nativeHomeImpact;
+  if(hits.length!==1||fact.id!=='event-'+saved.firstImpact||fact.animalId!==animal.id||fact.simulationTime>state.elapsed||
+     impact?.version!==1||impact.event!==saved.firstImpact||impact.at!==fact.simulationTime)return false;
+  const binding=copyNativeHomeRouteAttestation(impact.home),reference=binding.reference,source=reference.sourceRequest;
+  return reference.actorId===saved.actorId&&source?.raidSpawnSequence===saved.spawnSequence&&!source.flightRecoveryHit&&
+    reference.worldBoundary.effectiveTime<=impact.at&&reference.endTime>=impact.at&&
+    source.home.villageId===actorNumber(saved.villageId)&&source.home.x===home.x&&source.home.z===home.z;
 }
 
 export function validateRefugeReturnState(state,value){
@@ -94,13 +109,13 @@ export function validateRefugeReturnState(state,value){
      state.raid?.daytime!==true||state.raid.animals.length!==1||state.workers.length!==1||
      animal?.id!=='animal-'+saved.animalId||animal.species!=='warthog'||worker?.id!=='worker-'+saved.actorId||
      worker.status!=='home'||worker.running!==false||worker.gateWaiting!==false||worker.nativeRouteAdmission||
-     worker.raidReturn||worker.hits!==0||worker.incapacitated||worker.taskId||worker.crateId||worker.path?.length||
+     worker.raidReturn||worker.incapacitated||worker.taskId||worker.crateId||worker.path?.length||
      worker.personId!==saved.personId||worker.contractDay!==saved.contractDay||worker.centerId!==saved.centerId||
      worker.villageId!==saved.villageId||!home||worker.x!==home.x||worker.z!==home.z||
      !sameRefugePose(refugeWorkerPose(worker),saved.pose)||spawn?.id!=='event-'+saved.spawnSequence||
      spawn.raidFacts?.daytime!==true||spawn.raidFacts.id!==state.raid.id||spawn.raidFacts.day!==state.day||
      !Array.isArray(spawn.raidFacts.actors)||!spawn.raidFacts.actors.some(item=>item.id===animal.id&&item.species===animal.species)||
-     spawn.simulationTime>state.elapsed||state.events.some(event=>event.type==='RaidEnded'&&event.simulationTime>=spawn.simulationTime))
+     !Number.isFinite(spawn.simulationTime)||spawn.simulationTime>state.elapsed||!recoveredRefugeMatches(state,worker,animal,spawn,home,saved)||state.events.some(event=>event.type==='RaidEnded'&&event.simulationTime>=spawn.simulationTime))
     throw Error('Native refuge return differs from the saved worker, refuge, or raid');
   return saved;
 }
@@ -109,10 +124,10 @@ export function refugeCheckpointGateFields(state,gates,motors){
   return motors?{version:3,at:state.elapsed,gates:gates.map(({id,gateOpen})=>({id,opening:gateOpen})),motors}:refugeGateFields(gates);
 }
 
-export function captureRefugeReturnCheckpoint(state,worker,spawnSequence,gates=[],motors=null){
+export function captureRefugeReturnCheckpoint(state,worker,spawnSequence,gates=[],motors=null,firstImpact){
   return validateRefugeReturnState(state,{...refugeCheckpointGateFields(state,gates,motors),actorId:actorNumber(worker.id),
     animalId:actorNumber(state.raid.animals[0].id),spawnSequence,personId:worker.personId,contractDay:worker.contractDay,
-    centerId:worker.centerId,villageId:worker.villageId,pose:refugeWorkerPose(worker)});
+    centerId:worker.centerId,villageId:worker.villageId,pose:refugeWorkerPose(worker),...(firstImpact===undefined?{}:{firstImpact})});
 }
 
 export function copyRestoredRefugeReturn(value){

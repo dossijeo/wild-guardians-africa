@@ -12,3 +12,10 @@ export function isWorkerWaitingWoundedHome(worker){
   worker.incapacitated===true&&worker.hits===2&&worker.recoveryExitRemaining===RECOVERY_EXIT_SECONDS&&
   !worker.recovery&&!worker.fallRemaining&&worker.running===false&&worker.gateWaiting===false;
 }
+
+export function isWorkerWaitingRecoveredFlightHome(worker){
+ return worker?.status==='fleeing'&&worker.nativeRouteAdmission==='pending-raid-flight-resources'&&
+  !worker.incapacitated&&worker.hits===1&&worker.recoveryExitRemaining===RECOVERY_EXIT_SECONDS&&
+  !worker.recovery&&!worker.fallRemaining&&worker.running===false&&worker.gateWaiting===false&&
+  worker.path===null&&!worker.taskId&&!worker.crateId;
+}

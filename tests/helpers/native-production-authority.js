@@ -174,7 +174,8 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    if(!r.committed||r.kind!=='animal-crop-route'&&!(arrival&&r.kind==='animal-crop-strike'))return false;
    const world=r.resources.reference.worldBoundary;
    return world.authorityEpoch===homeSource.authorityEpoch&&world.nativeSession===homeSource.nativeSession&&
-    world.effectiveTime>=homeSource.requestedAt;
+    (homeSource.flightRecoveryHit?r.acquiredReference?.purpose==='center'&&world.effectiveTime<=homeSource.requestedAt&&
+     r.acquiredReference.endTime>=resources.worldBoundary.effectiveTime:world.effectiveTime>=homeSource.requestedAt);
   });
   const peer=latestPeer?.cropGraphics===graphics&&
    (latestPeer.kind!=='animal-crop-strike'||latestPeer.acquiredReference.endTime>resources.worldBoundary.effectiveTime)?latestPeer:null;
@@ -187,7 +188,7 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    return graphics.client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
   });
   const activeHome=records.findLast(r=>r.committed&&(r.kind==='home-route'||r.kind==='home-arrival'));
-  const gateGroups=record.gateGroups??(activeHome?.kind==='home-route'?
+  const gateGroups=record.gateGroups??(kind==='home-route'&&homeSource?.flightRecoveryHit?[]:activeHome?.kind==='home-route'?
    activeHome.gateGroups?.filter((_,index)=>!arrival||reference.sourceHome.gateIds.includes(activeHome.resources.gates[index].gateId)):null);
   const cropWithHome=crop&&!options.encounterRetreat&&activeHome?.kind==='home-route'&&
    activeHome.resources.sourceRequest?.raidSpawnSequence;

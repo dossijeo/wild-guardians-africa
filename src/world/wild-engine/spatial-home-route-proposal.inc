@@ -8,6 +8,27 @@ static bool homeRouteSourceCurrent(const IntentState& s,const PendingNativeMotio
  return source.village&&source.sequence==uint64_t(d.header[21])&&
   (d.homeRequestSource?intent.homeRequest==d.homeRequestSource&&nativeHomeRequestBodyCurrent(s,intent):intent.settlementBinding==d.stationarySource&&nativeSettlementBodyCurrent(s,intent));
 }
+static bool separatedFlightRoutes(const ReservationPath&,const ReservationPath&,double);
+static const RouteSlot* recoveredFlightHomePeer(const IntentState& s,const NativeHomeResourceRequest& source){
+ const auto& q=s.homeEncounterImpact;
+ if(!q||!q->consumed||!q->recovered||q->spawn!=source.raidSpawnSequence||q->worker!=source.actor||
+    q->workerBody!=source.body||q->hit!=source.flightRecoveryHit||q->resultX!=source.x||q->resultZ!=source.z)return nullptr;
+ return recoveredFlightApproach(s,*q);
+}
+static bool proveRecoveredFlightHome(const IntentState& s,PendingNativeMotionDraft& draft){
+ const auto& source=*draft.homeRequestSource;
+ const auto* approach=recoveredFlightHomePeer(s,source);
+ if(!approach||!draft.route.gateReservations.empty())return false;
+ RouteSlot suffix;
+ const auto current=reservationPosition({approach},s.effectiveTime);
+ suffix.originX=current.first;suffix.originZ=current.second;
+ for(size_t i=0;i<approach->distances.size();i++){
+  if(routeTimeAtDistance(*approach,approach->distances[i])<=s.effectiveTime)continue;
+  suffix.points.push_back(approach->points[i*2]);suffix.points.push_back(approach->points[i*2+1]);
+ }
+ if(!separatedFlightRoutes({&draft.route},{&suffix},approach->radius+std::max(1.1,source.radius)))return false;
+ draft.centerFlight={approach->animalRouteBinding->source,s.effectiveTime};return true;
+}
 static int stageHomeRoute(double actor,double session,double sourceSequence){
  auto& s=state();if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
  if(!integer(actor)||session!=double(s.session)||!integer(sourceSequence))return -1;
@@ -38,8 +59,23 @@ static int stageHomeRoute(double actor,double session,double sourceSequence){
  d.topology=lazy_route_revision();if(previous!=h.profile)spatial_select_nav_profile_index(previous);
  if(result!=1)return result;
  SpatialBodyView body;if(!spatialReadBody(d.body,body))return -3;
+ if(d.homeRequestSource&&d.homeRequestSource->recoveryHit&&!s.gates.empty()){
+  if(s.gates.size()!=1||!s.homeEncounterImpact||!gateStaticProofCurrent(s))return -2;
+  const auto& gate=s.gates.begin()->second;
+  if(!gate.mesh||gate.mesh->id!=1||gate.status!=0||!gate.defined||!gate.crossings.empty()||
+     gateMotionPending(gate,s.effectiveTime)||gateOpening(gate,s.effectiveTime)!=gate.target)return -2;
+  const auto& envelope=gate.unsupported;
+  double x=h.x,z=h.z;
+  for(size_t i=0;i<d.route.points.size();i+=2){
+   double range[2];
+   const double nx=d.route.points[i],nz=d.route.points[i+1];
+   if(spatialNativeGateCircleRange(x,z,nx,nz,envelope.x,envelope.z,envelope.circleRadius+h.radius+.001,range)!=0)return -2;
+   x=nx;z=nz;
+  }
+ }
  s.reservationResult.fill(0);d.gates=s.gates;
  result=proveGateRouteAdmission(s,found->second,d.route,d.body,body,d.gates,d.boundaries,false,nullptr,d.stationarySource.get(),d.homeRequestSource.get());if(result!=1)return result;
+ if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!proveRecoveredFlightHome(s,d))return 0;
  result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;
  auto& p=s.barrierProposal;p.kind=18;captureNativeMotionRows(d);const auto& route=d.route;
  d.header={1,actor,double(d.body),double(d.generation),double(nextGateRouteGeneration(d.generation)),double(route.profile),double(route.motionFlags),route.radius,
@@ -76,6 +112,13 @@ EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_commit_bound(double session,dou
  auto& s=state();const auto& p=s.barrierProposal;if(!p.pending||p.kind!=18||!p.home||!integer(preparedTicket))return -1;
  const int valid=takeWorldMutationBoundary(session,ticket,sequence,time,clockSequence,18);if(valid!=1)return valid;
  const auto& d=*p.home;if(!homeRouteSourceCurrent(s,d)||d.slot>s.routeSlots.size()||d.slot<s.routeSlots.size()&&(s.routeSlots[d.slot].active||s.routeSlots[d.slot].generation!=d.generation)){clearWorldMutationProposal(s.barrierProposal);return -2;}
+ const auto* recoveryPeer=d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit?
+   recoveredFlightHomePeer(s,*d.homeRequestSource):nullptr;
+ if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&
+    (!recoveryPeer||d.centerFlight.animal!=recoveryPeer->animalRouteBinding->source||d.centerFlight.readyAt!=s.effectiveTime||
+     d.slot==s.homeEncounterImpact->animalSlot)){
+  clearWorldMutationProposal(s.barrierProposal);return -2;
+ }
  const bool carryFlight=d.homeRequestSource&&
    (d.homeRequestSource->stoppedDeliveryCrate||(spatial_world_biome()==1&&d.homeRequestSource->restoredRaidFlight));
  if(d.homeRequestSource&&spatial_body_count()>1&&
@@ -99,6 +142,7 @@ EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_commit_bound(double session,dou
  else return -9;
  auto draft=std::move(*s.barrierProposal.home);clearWorldMutationProposal(s.barrierProposal);auto& intent=s.activeIntents.at(draft.route.actor);
  const auto owners=s.byTarget.find(intent.target);if(owners!=s.byTarget.end()){owners->second.erase(intent.actor);if(owners->second.empty())s.byTarget.erase(owners);}intent.target=0;
+ if(recoveryPeer)s.routeSlots[s.homeEncounterImpact->animalSlot].centerEncounter.reset();
  if(draft.slot==s.routeSlots.size())s.routeSlots.emplace_back();
  publishGateRouteAdmission(s,intent,draft.slot,draft.route,draft.body,draft.gates,draft.boundaries);
  intent.homeRequest.reset();

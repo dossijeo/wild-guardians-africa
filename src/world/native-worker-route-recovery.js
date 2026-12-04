@@ -570,6 +570,9 @@ export function copyRecoveredEncounterFall(value){
 }
 
 export function sameRecoveredEncounter(a,b){
+ if(a?.version===4||b?.version===4){
+  try{return JSON.stringify(copyPendingRecoveredHome(a))===JSON.stringify(copyPendingRecoveredHome(b));}catch{return false;}
+ }
  if(a?.version===3||b?.version===3)return a?.version===3&&b?.version===3&&
   ['workerId','workerBody','animalId','profile','hit','impactAt','raidEnded','endedAt','at','x','z','heading','remaining','phase']
    .every(key=>a[key]===b[key])&&(a.home===undefined?b.home===undefined:sameNativeHomeRequestReference(a.home,b.home))&&
@@ -579,7 +582,31 @@ export function sameRecoveredEncounter(a,b){
   .every(key=>a[key]===b[key]);
 }
 
+function copyPendingRecoveredHome(value){
+ const {version,workerId,workerBody,animalId,profile,hit,impactAt,at,x,z,heading,remaining,getUp}=value??{};
+ const home=copyNativeHomeRequestReference(value?.home),gates=value?.openingGates;
+ if(version!==4||!Number.isSafeInteger(animalId)||animalId<1||animalId===workerId||!WORKER_RECOVERY[profile]||
+    !Number.isFinite(impactAt)||impactAt<0||!Number.isFinite(at)||at<home.requestedAt||home.requestedAt<impactAt||
+    home.version!==2||home.flightRecoveryHit!==hit||home.actorId!==workerId||home.bodyId!==workerBody||
+    home.recoveryExit!==RECOVERY_EXIT_SECONDS||home.pose.x!==x||home.pose.z!==z||home.pose.yaw!==heading||
+    remaining!==0||getUp!==null||value.phase!==undefined&&value.phase!==0||!Array.isArray(gates)||!gates.length||
+    gates.length>1024||new Set(gates.map(gate=>gate?.gateId)).size!==gates.length)
+  throw Error('Invalid pending recovered flight Home');
+ const openingGates=Object.freeze(gates.map(gate=>{
+  const {gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees}=gate??{};
+  if(![gateId,mechanism].every(id=>Number.isSafeInteger(id)&&id>0)||![1,2,3].includes(modelId)||
+     !Number.isFinite(opening)||opening<0||opening>1||!Array.isArray(rootMatrix)||rootMatrix.length!==16||
+     !rootMatrix.every(Number.isFinite)||openingDirection!==undefined&&openingDirection!==-1||
+     openingDegrees!==undefined&&(!Number.isInteger(openingDegrees)||openingDegrees<1||openingDegrees>=90))
+   throw Error('Invalid recovered flight Home opening');
+  return Object.freeze({gateId,mechanism,modelId,opening,rootMatrix:Object.freeze(rootMatrix.slice()),
+   ...(openingDirection===undefined?{}:{openingDirection}),...(openingDegrees===undefined?{}:{openingDegrees})});
+ }));
+ return Object.freeze({version,workerId,workerBody,animalId,profile,hit,impactAt,at,x,z,heading,remaining,getUp,phase:0,home,openingGates});
+}
+
 export function copyRecoveredEncounterPose(value){
+ if(value?.version===4)return copyPendingRecoveredHome(value);
  const {version,workerId,workerBody,animalId,profile,hit,impactAt,raidEnded,endedAt,at,x,z,heading,remaining,getUp}=value??{};
  const duration=LOCOMOTION.sources.find(source=>source.profile===profile)?.fallSeconds;
  if(version!==3||![workerId,workerBody,animalId,hit,raidEnded].every(id=>Number.isSafeInteger(id)&&id>0)||
@@ -931,7 +958,17 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    }
    if(value.refuge!==undefined||value.ruin!==undefined||value.members.length!==1||value.members[0]?.kind!==26)
      throw Error('Encounter recovery requires its route and Fall');
-   const proof=copyCropAttestation(value.members[0].proof),encounter=copyRecoveredEncounterFall(value.encounter),ref=proof.reference;
+   const proof=copyCropAttestation(value.members[0].proof),ref=proof.reference;
+   if(value.encounter.version===4){
+     const encounter=copyRecoveredEncounterPose(value.encounter),{home}=encounter;
+     if(ref.purpose!=='center'||ref.actorId!==encounter.animalId||ref.bodyId===home.bodyId||
+        !sameNativeWorldBoundary(ref.worldBoundary,world)||home.authorityEpoch!==world.authorityEpoch||
+        home.nativeSession!==world.nativeSession||encounter.impactAt<world.effectiveTime||
+        encounter.at>=ref.endTime||proof.assignmentSequence>=home.requestSequence)
+       throw Error('Pending recovered Home lost its acquired approach');
+     return {members:[{kind:26,proof}],encounter};
+   }
+   const encounter=copyRecoveredEncounterFall(value.encounter);
    if(ref.purpose!==(encounter.version===2?'center':'retreat')||ref.actorId===encounter.workerId||ref.bodyId===encounter.workerBody||
       encounter.version===2&&encounter.workerAssignment!==undefined&&
         (encounter.impactAt<ref.worldBoundary.effectiveTime||encounter.workerAssignment>=proof.assignmentSequence)||

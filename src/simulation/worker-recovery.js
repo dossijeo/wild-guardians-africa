@@ -11,6 +11,16 @@ export function woundedHomeSourceCurrent(state,worker,{recoveryHit,requestedAt,r
     event.id==='event-'+recoveryHit&&event.simulationTime<=requestedAt)===true;
 }
 
+export function flightRecoveryHomeCurrent(state,worker,request,age){
+ const {flightRecoveryHit,raidSpawnSequence,requestedAt,recoveryExit}=request;
+ return !!flightRecoveryHit&&age>=0&&state.raid?.daytime&&worker?.status==='fleeing'&&
+  !worker.incapacitated&&worker.hits===1&&!worker.recovery&&!worker.fallRemaining&&
+  worker.recoveryExitRemaining===workerRecoveryExitRemaining(age,recoveryExit)&&
+  state.events.some(event=>event.id==='event-'+raidSpawnSequence&&event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id)&&
+  state.events.some(event=>event.id==='event-'+flightRecoveryHit&&event.type==='WorkerHit'&&
+    event.targetId===worker.id&&event.animalId===state.raid.animals[0]?.id&&event.simulationTime<=requestedAt);
+}
+
 function rootOffset(spec,heading){
  const c=Math.cos(heading),s=Math.sin(heading),[x,,z]=spec.finalOffset;
  return {dx:x*c+z*s,dz:z*c-x*s};

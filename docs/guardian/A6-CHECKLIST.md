@@ -366,6 +366,13 @@ espació los avances de Hosted únicamente entre RaidSpawned y Stop24
 para alcanzar la apertura parcial.
 [Controles de Home18 pendiente](performance/native-desert-ordinary-encounter-20261203.json).
 
+Tras un solo golpe del facóquero y el final de GetUp, Desierto 983
+recuperó también el segundo Home18 pendiente con Zarzas asentado. En
+NVIDIA, el cuadro 1 del sustituto acreditó la pose del trabajador, el
+portón abierto y el mismo Approach26 en marcha. La solicitud recibió un
+ticket nuevo, se presentó a edad cero y llegó a Home19 antes del drenaje.
+[Recibo y comprobación del ensamblado](performance/native-desert-pending-second-home-nvidia-20261204.json).
+
 Con Home18 ya adquirido y Approach26 en READY, el relevo conserva el
 corredor del trabajador, el reloj del portón y la solicitud pendiente
 del animal. Los controles deterministas cubren ambos órdenes de

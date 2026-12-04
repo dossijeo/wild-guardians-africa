@@ -1,4 +1,4 @@
-import {isWorkerIncapacitatedPresentation,isWorkerWaitingWoundedHome} from './worker-incapacitated-presentation.js';
+import {isWorkerIncapacitatedPresentation,isWorkerWaitingWoundedHome,isWorkerWaitingRecoveredFlightHome} from './worker-incapacitated-presentation.js';
 import * as THREE from 'three';
 import {RECOVERY_EXIT_SECONDS,WORKER_RECOVERY} from '../simulation/worker-recovery.js';
 import {applyWorkerPose,workerPose} from './worker-actions.js';
@@ -24,7 +24,7 @@ export async function createWebGpuConfirmedWorker({scene,residency,state,actorId
   const height=hasResidentActorTerrain(residency,entity.x,entity.z)?sampleTerrain(entity.x,entity.z):null;root.visible=height!==null;
   if(height!==null)root.position.set(entity.x,height+.025,entity.z);else root.position.set(entity.x,root.position.y,entity.z);root.rotation.y=presentationWorkerHeadings?.get(actorId)??(entity.downHeading!==undefined&&(entity.fallRemaining>0||entity.recovery)?entity.downHeading:entity.path?.length?Math.atan2(entity.path[0].x-entity.x,entity.path[0].z-entity.z):entity.heading??0);
   const elapsed=confirmedClock?.elapsed??state.elapsed,task=getTask(entity.taskId),pose=workerPose(entity,task,elapsed,shared.library);
-  const woundedHome=bakedIdle&&isWorkerWaitingWoundedHome(entity);
+  const woundedHome=bakedIdle&&(isWorkerWaitingWoundedHome(entity)||isWorkerWaitingRecoveredFlightHome(entity));
   const exit=THREE.MathUtils.clamp((entity.recoveryExitRemaining??0)/RECOVERY_EXIT_SECONDS,0,1),exitIdle=exit>0&&!entity.recovery&&!entity.fallRemaining&&bakedIdle&&pose.name==='Idle'&&['idle','waiting'].includes(entity.status)&&!entity.incapacitated&&!entity.gateWaiting;const exitWalk=exit>0&&!entity.recovery&&!entity.fallRemaining&&baked?.supportsExitBlend()&&pose.name==='Walk_Skip'&&['walking','arriving','returning'].includes(entity.status)&&!entity.running&&!entity.incapacitated&&!entity.gateWaiting,exitRun=exit>0&&!entity.recovery&&!entity.fallRemaining&&bakedRun?.supportsExitBlend()&&pose.name==='Run'&&['walking','arriving','returning','fleeing'].includes(entity.status)&&!entity.incapacitated&&!entity.gateWaiting;const getUp=bakedGetUp&&pose.name==='Worker_GetUp'&&Number.isFinite(entity.recovery?.fraction)&&entity.recovery.fraction>=0&&entity.recovery.fraction<=1&&!entity.fallRemaining&&!entity.recoveryExitRemaining;const fall=bakedFall&&pose.name==='Fall'&&entity.fallRemaining>0&&!entity.recovery&&!entity.recoveryExitRemaining;const safe=!entity.recovery&&!entity.fallRemaining&&!entity.recoveryExitRemaining&&!entity.incapacitated&&!entity.gateWaiting,walk=safe&&baked&&pose.name==='Walk_Skip'&&(['walking','arriving','returning'].includes(entity.status)||['idle','waiting'].includes(entity.status)&&entity.idleState?.mode==='walk')&&!entity.running,run=bakedRun&&pose.name==='Run'&&(safe&&['walking','arriving','returning','fleeing'].includes(entity.status)||isWorkerIncapacitatedPresentation(entity)&&entity.running===true),harvest=safe&&bakedHarvest&&pose.name==='Harvest'&&entity.status==='acting'&&['harvest','crate'].includes(task?.kind),idle=bakedIdle&&pose.name==='Idle'&&(safe&&['idle','waiting'].includes(entity.status)||isWorkerGateIdle(entity)||isWorkerFleeIdle(entity)||isWorkerIncapacitatedPresentation(entity)&&entity.running===false),alert=safe&&bakedAlert&&pose.name==='Alert'&&['idle','waiting'].includes(entity.status),water=safe&&bakedWater&&pose.name==='Water'&&isWorkerWaterPhase(entity,task),plant=safe&&bakedPlant&&pose.name==='Plant'&&entity.status==='acting'&&task?.kind==='initial',carry=(safe||isWorkerGateCarry(entity))&&bakedCarry&&pose.name==='Carry_Crate'&&entity.status==='carrying'&&typeof entity.crateId==='string'&&state.crates?.some(crate=>crate.id===entity.crateId&&crate.carrierId===entity.id&&!crate.delivered),active=woundedHome||exitIdle?bakedIdle:exitWalk?baked:exitRun?bakedRun:getUp?bakedGetUp:fall?bakedFall:harvest?bakedHarvest:run?bakedRun:walk?baked:idle?bakedIdle:alert?bakedAlert:water?bakedWater:plant?bakedPlant:carry?bakedCarry:null;
   for(const item of [baked,bakedRun,bakedHarvest,bakedIdle,bakedAlert,bakedWater,bakedPlant,bakedCarry,bakedFall,bakedGetUp])if(item&&item!==active&&item.isEnabled()){item.disable();data.name=null;}
   if(active){if(!active.isEnabled())applyWorkerPose(data,entity,task,elapsed,shared.library);let recoveryOffset=null;if(getUp){const carrier=model.getObjectByName('Quata_Character'),offset=WORKER_RECOVERY[profile]?.finalOffset;if(!carrier?.parent||!offset)throw Error('Worker recovery carrier unavailable');root.updateWorldMatrix(true,true);recoveryMatrix.copy(root.matrixWorld).invert().multiply(carrier.parent.matrixWorld);recoveryDelta.set(-offset[0]*(1-entity.recovery.fraction),0,-offset[2]*(1-entity.recovery.fraction),0).applyMatrix4(recoveryMatrix);recoveryOffset=recoveryVector.set(recoveryDelta.x,recoveryDelta.y,recoveryDelta.z);}const idleWeight=exit*exit*(3-2*exit),phase=woundedHome?0:exitIdle?pose.time*(1-idleWeight):pose.time;active.set(phase,{advance:!woundedHome&&!isWorkerIncapacitatedPresentation(entity)&&!exitIdle&&!exitWalk&&!exitRun&&!getUp&&!fall&&!harvest&&!idle&&!alert&&!water&&!plant&&!(carry&&entity.gateWaiting),recoveryOffset,exitBlend:exitWalk||exitRun?exit:0});}
@@ -103,7 +103,7 @@ export async function createWebGpuConfirmedWorker({scene,residency,state,actorId
  let capturingFall=false;
  function recoveredFallCurrent(sample){
   const entity=getEntity(),stationary=sample.version===3,selected=sample.home?bakedIdle:sample.getUp?bakedGetUp:bakedFall,bake=selected?.status(),
-   incapacitated=sample.version!==2;
+   incapacitated=sample.version!==2&&sample.version!==4;
   if(closed||!root.visible||nativePickVariant?.current()||!bake?.enabled||bake.clockWeight!==0||
      actorId!=='worker-'+sample.workerId||!entity||!!entity.incapacitated!==incapacitated||
      entity.status!==(incapacitated?'incapacitated':'fleeing')||entity.hits!==(incapacitated?2:1)||
@@ -111,7 +111,10 @@ export async function createWebGpuConfirmedWorker({scene,residency,state,actorId
      (sample.home?entity.heading:entity.downHeading)!==sample.heading||root.position.x!==sample.x||root.position.z!==sample.z||
      root.rotation.y!==sample.heading)return false;
   const pose=workerPose(entity,getTask(entity.taskId),state.elapsed,shared.library);
-  if(sample.home)return state.elapsed===sample.at&&isWorkerWaitingWoundedHome(entity)&&entity.profile===sample.profile&&
+  if(sample.home)return state.elapsed===sample.at&&(sample.version===4?
+    isWorkerWaitingRecoveredFlightHome(entity)&&state.events.some(event=>event.id==='event-'+sample.hit&&event.type==='WorkerHit'&&
+      event.targetId===entity.id&&event.animalId==='animal-'+sample.animalId&&event.simulationTime===sample.impactAt):
+    isWorkerWaitingWoundedHome(entity))&&entity.profile===sample.profile&&
     !phaseSource?.status().installed&&sample.phase===0&&bake.phaseOffset===0&&
     ['runPhase','walkPhase','carryPhase','runRemaining'].every(key=>entity[key]===sample.home.pose[key]);
   if(stationary)return state.elapsed===sample.at&&!entity.nativeRouteAdmission&&!entity.recoveryExitRemaining&&
@@ -121,7 +124,7 @@ export async function createWebGpuConfirmedWorker({scene,residency,state,actorId
   return pose.name==='Fall'&&bake.phaseOffset===pose.time;
  }
  function captureRecoveredPose(sample,camera,draw){
-  if(sample.version!==3||!recoveredFallCurrent(sample))throw Error('Recovered encounter pose changed before capture');
+  if(![3,4].includes(sample.version)||!recoveredFallCurrent(sample))throw Error('Recovered encounter pose changed before capture');
   const presentation=sample.home?bakedIdle:sample.getUp?bakedGetUp:bakedFall;
   return captureRemoteRecoveryPose(renderer.backend,presentation.recoveryPoseMeshes(),camera,draw);
  }

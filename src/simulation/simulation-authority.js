@@ -14,7 +14,7 @@ import {nativeTaskActionActor,nativeTaskActionRemainingDuration} from '../world/
 import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference,samePendingAnimalCrop} from '../world/native-animal-crop-resource.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {copyRecoveredEncounterPose,centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {copyPendingGateMotion,matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
@@ -471,7 +471,53 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    return source?.liveBirth&&source.home.actorId===cut.workerActor&&
     source.pending.requestSequence===cut.requestSequence?source:null;
   }
+  let recoveredHomeLoss=null;
+  function pendingRecoveredHomeSource(actorId){
+   const animal=game.raid?.daytime&&game.raid.animals[0],worker=animal&&planner.nativeRaidFlightMember(game,animal);
+   if(!nativeEncounter||!recoverEncounterLoss||!worker||worker.id!==actorId||worker.hits!==1||
+      worker.nativeRouteAdmission!=='pending-raid-flight-resources'||worker.running||worker.gateWaiting)return null;
+   const home=planner.nativeHomeRequestReference(worker.id);
+   const approach=planner.nativeAnimalCropRouteExecution(animal.id,{flightWorker:worker});
+   if(!home?.flightRecoveryHit||home.bodyId!==nativeBodies.id(actorId)||home.recoveryExit!==worker.recoveryExitRemaining||
+      !['x','z','runPhase','walkPhase','carryPhase','runRemaining'].every(key=>home.pose[key]===worker[key])||
+      home.pose.yaw!==worker.heading||approach?.binding.reference.purpose!=='center'||approach.arrived||
+      approach.bodyId!==nativeBodies.id(animal.id)||approach.executedThrough!==game.elapsed)return null;
+   const world=planner.nativeWorldResourceBoundary();
+   if(!sameNativeWorldBoundary(approach.binding.reference.worldBoundary,world))return null;
+   const hit=game.events.find(event=>event.id==='event-'+home.flightRecoveryHit&&event.type==='WorkerHit'&&
+     event.targetId===worker.id&&event.animalId===animal.id);
+   if(!hit||!nativeGateOwners.length||!nativeGateOwners.every(gate=>gate.status==='intact'&&gate.hp===gate.maxHp&&
+      !gate.wallPresentation&&settledGateCheckpointPose(gate)))return null;
+   const openingGates=nativeGateOwners.map(gate=>{
+     const {gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees}=planner.nativeGateMechanismPose(gate.id);
+     return {gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees};
+   });
+   const {x,z,yaw:heading}=home.pose;
+   const encounter=copyRecoveredEncounterPose({version:4,workerId:home.actorId,workerBody:home.bodyId,
+     animalId:approach.actorId,profile:worker.profile,hit:home.flightRecoveryHit,impactAt:hit.simulationTime,
+     at:game.elapsed,x,z,heading,remaining:0,getUp:null,home,openingGates});
+   return {at:game.elapsed,home,approach,world,encounter};
+  }
+  function retireRecoveredHome(active,evidence,id){
+   if(!Number.isSafeInteger(id)||id<1||recoveredHomeLoss)return Promise.reject(Error('Invalid recovered Home loss hold'));
+   const consumer=nativeIntentControl,resources=nativeResourcePreparation;
+   const current=()=>JSON.stringify(pendingRecoveredHomeSource(active.actorId))===JSON.stringify(evidence);
+   const retirement=Promise.all([nativeProduction.quiesce({cancelEncounterFlightPreparation:true}),
+    resources.settleForRecovery({waitForRetirement:true}),consumer.waitForTerminalDraw()]).then(([receipt,callback])=>{
+     if(!callback.terminal||!callback.callbacksSettled||!current()||!nativeProduction.isQuiesced(receipt)||
+        !sameNativeWorldBoundary(evidence.world,consumer.connections().current?.worldBoundary))
+      throw Error('Retirement changed recovered Home source');
+     recoveredHomeLoss.receipt=receipt;
+     return receipt;
+    });
+   recoveredHomeLoss={id,evidence,retirement,replacementProved:false};return retirement;
+  }
+
   function recoverableEncounterFlightSource(kind,actorId){
+   if(kind==='home-route'){
+    const recovered=pendingRecoveredHomeSource(actorId);
+    if(recovered)return JSON.stringify(recovered.home);
+   }
    const cut=encounterFlightCut??(kind==='farm-arrival-stop'?gatedEncounterFarm():kind==='home-route'?gatedEncounterPendingHome():
      kind==='animal-crop-route'?gatedEncounterApproach():null);
    if(!cut||!currentEncounterFlight(cut)||!sameNativeWorldBoundary(cut.loss?.world??planner.nativeWorldResourceBoundary(),planner.nativeWorldResourceBoundary()))return null;
@@ -3125,7 +3171,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     loss.retired=true;
     return true;
   }
+  function heldRecoveredHome(){
+    if(!recoveredHomeLoss)return null;
+    const live=pendingRecoveredHomeSource('worker-'+recoveredHomeLoss.evidence.home.actorId);
+    return live&&JSON.stringify(live)===JSON.stringify(recoveredHomeLoss.evidence)?live:null;
+  }
   function recoveryRoute(){
+    if(recoveredHomeLoss){
+      const source=heldRecoveredHome();
+      return source?{version:2,encounter:'pending-recovered-home',members:[{kind:26,actorId:source.approach.actorId}]}:null;
+    }
 
     const farm=heldEncounterFarm();
     if(farm)return {kind:23,actorId:farm.farm.actorId};
@@ -3258,6 +3313,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return {kind,actorId:reference.actorId};
   }
   function recoveryGroup(route){
+    if(recoveredHomeLoss||route.encounter==='pending-recovered-home'){
+      const source=route.version===2&&route.encounter==='pending-recovered-home'&&heldRecoveredHome();
+      return source&&route.members?.length===1&&route.members[0].kind===26&&route.members[0].actorId===source.approach.actorId?
+        {executions:[source.approach],encounter:source.encounter}:null;
+    }
     if((stoppedGateTaskLoss?.sources.length||stoppedGateTaskLoss?.farms?.length)&&route.version===2){
       if(Object.keys(route).some(key=>!['version','members','idleCyclePhases'].includes(key)))return null;
       const live=ordinaryWorkerRecovery(stoppedGateTaskLoss);
@@ -3398,6 +3458,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
 
     async terminalWorkerRoute({lossHoldId=null}={}){
       if(nativeProduction?.status().phase!=='suspended')return null;
+      if(recoveredHomeLoss&&recoveredHomeLoss.id!==lossHoldId)throw Error('Exact recovered Home loss hold required');
       if(fixedGateLoss&&fixedGateLoss.holdId!==lossHoldId)throw Error('Exact fixed gate loss hold required');
       const {current,pending,cohort}=nativeIntentControl.connections();
       if(!current||pending||cohort.consumers!==1)return null;
@@ -3473,6 +3534,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     },
     nativeIntentProductionStatus:()=>nativeProduction?{...nativeProduction.status(),publicationSequence:sequence}:{phase:nativeRestoration?'unsupported-cohort':'inactive',fault:null,active:null,last:null},
     quiesceNativeIntentProduction({forLostDraw=false,lossHoldId=null}={}){
+      if(forLostDraw){
+        const active=nativeProduction.status().active??nativeProduction.retiredEncounterFlightPreparation();
+        const pending=active?.kind==='home-route'&&pendingRecoveredHomeSource(active.actorId);
+        if(pending&&(active.source===undefined||active.source===JSON.stringify(pending.home)))
+          return retireRecoveredHome(active,pending,lossHoldId);
+      }
       const flight=forLostDraw&&(encounterFlightCut??gatedEncounterFarm()??gatedEncounterPendingHome()??gatedEncounterApproach());
       if(flight){
         const hold=quiesceEncounterFlight(flight,lossHoldId);
@@ -3650,6 +3717,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(fixedGateLoss&&(fixedGateLoss.receipt!==receipt||!fixedGateLoss.replacementProved||
          nativeResourcePreparation?.status().phase!=='running'||nativeIntentControl.connections().current?.closed!==false))
         throw Error('Replacement has not submitted the held fixed gate world');
+      if(recoveredHomeLoss&&(recoveredHomeLoss.receipt!==receipt||!recoveredHomeLoss.replacementProved||!heldRecoveredHome()||
+         nativeResourcePreparation?.status().phase!=='running'||nativeIntentControl.connections().current?.closed!==false))
+        throw Error('Replacement has not submitted the held recovered Home');
       const stoppedGateTask=stoppedGateTaskLoss;
       if(stoppedGateTask&&(!stoppedGateTask.replacementProved||stoppedGateTask.receipt!==receipt||!nativeProduction.isQuiesced(receipt)||
          nativeResourcePreparation?.status().phase!=='running'||
@@ -3673,6 +3743,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(resumed&&fixedGateLoss)fixedGateLoss=null;
         if(resumed&&gateMotionLoss)gateMotionLoss=null;
         if(resumed&&nightHomeLoss)nightHomeLoss=null;
+        if(resumed&&recoveredHomeLoss)recoveredHomeLoss=null;
         if(resumed&&gatedRefugeHold)gatedRefugeHold=null;
         if(resumed&&carryRaidLoss)carryRaidLoss=null;
         if(resumed&&flightLoss){
@@ -3705,6 +3776,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          fixedGateLoss&&(fixedGateLoss.holdId!==holdId||fixedGateLoss.receipt!==receipt||route.retainedFixedGate!==true)||
          stoppedGateTaskLoss&&(stoppedGateTaskLoss.holdId!==holdId||stoppedGateTaskLoss.receipt!==receipt||
            !stoppedGateRecoveryIncludes(stoppedGateTaskLoss,route)||!stoppedGateFarmsCurrent(stoppedGateTaskLoss.farms))||
+         recoveredHomeLoss&&(recoveredHomeLoss.id!==holdId||recoveredHomeLoss.receipt!==receipt||route.encounter!=='pending-recovered-home')||
          route.encounter===true&&encounterDraftAdvance?.published?.holdId!==holdId||
          centerRuinAdvance?.published&&centerRuinAdvance.published.holdId!==holdId||
          carryRaidLoss&&(carryRaidLoss.lossHoldId!==holdId||carryRaidLoss.receipt!==receipt||
@@ -3745,6 +3817,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(fixedGateLoss)fixedGateLoss.replacementProved=false;
       if(nightHomeLoss)nightHomeLoss.replacementProved=false;
       if(gatedRefugeHold)gatedRefugeHold.replacementProved=false;
+      if(recoveredHomeLoss)recoveredHomeLoss.replacementProved=false;
       const nightHome=group.nightHomeAt===undefined?{}:{nightHomeAt:group.nightHomeAt};
       const attachment=await nativeIntentControl.attach(port,transportSession,
         route.members?{version:2,holdId,members:proofs,...evidence}:{holdId,...proofs[0],...nightHome});
@@ -3775,6 +3848,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(cropLoss)cropLoss.replacementProved=false;
 
       if(encounterFlightCut?.loss)encounterFlightCut.loss.replacementProved=false;
+      if(recoveredHomeLoss)recoveredHomeLoss.replacementProved=false;
       const routes=route.members??[route],previous=recoveryGroup(route);
       const fence=await nativeIntentControl.fenceGpu();
       const draw=fence.recoveredSubmission;
@@ -3797,6 +3871,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          live.pendingGateMotion&&(!sameNativeWorldBoundary(draw.worldBoundary,live.pendingGateMotion.worldBoundary)||
            !matchesPendingGateDraw(draw.pendingGateMotion,pendingGateDrawSample(live.pendingGateMotion)))||
          route.encounter&&!sameRecoveredEncounter(draw.encounter,live.encounter)||
+         live.encounter?.version===4&&(!sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary())||
+           !matchesRecoveredGateOpenings(draw.encounterGateOpenings,live.encounter.openingGates))||
          route.guardianFall&&(!sameRecoveredGuardianFall(draw.guardianFall,live.guardianFall)||
            !sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary()))||
          route.pendingFlight&&(!samePendingFlightRecovery(draw.pendingFlight,live.pendingFlight)||
@@ -3811,6 +3887,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
            !sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary()))||
          !rows.every((row,i)=>sameHeld(nativeWorkerRouteRecoveryProfile(routes[i].kind),live.executions[i],row,draw.elapsed)))
         throw Error('Missing submitted worker route at recovery cut');
+      if(recoveredHomeLoss){
+        if(recoveredHomeLoss.id!==holdId||recoveredHomeLoss.receipt!==receipt||live.encounter?.version!==4)
+          throw Error('Replacement differs from the held recovered Home');
+        recoveredHomeLoss.replacementProved=true;
+      }
       if(route.encounter===true){
         if(encounterDraftAdvance?.published?.holdId!==holdId||encounterDraftAdvance.receipt!==receipt)
           throw Error('Invalid encounter replacement proof');

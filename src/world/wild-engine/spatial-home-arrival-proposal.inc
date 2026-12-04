@@ -56,6 +56,12 @@ EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,d
  const auto actual=d.header;
  const auto request=d.source->requestSource;
  const auto recovery=request?request->recoveryHit:0;
+ const auto flightRecovery=request?request->flightRecoveryHit:0;
+ if(flightRecovery&&(!s.homeEncounterImpact||!s.homeEncounterImpact->recovered||
+    s.homeEncounterImpact->worker!=request->actor||s.homeEncounterImpact->workerBody!=request->body||
+    s.homeEncounterImpact->spawn!=request->raidSpawnSequence||s.homeEncounterImpact->hit!=flightRecovery)){
+  clearWorldMutationProposal(s.barrierProposal);return -2;
+ }
  auto* encounterPeer=homeArrivalEncounterPeer(s,d);
  clearWorldMutationProposal(s.barrierProposal);
  // The existing registry removal callback revokes this exact route, releases
@@ -63,6 +69,7 @@ EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,d
  if(spatial_body_remove(actual[2])!=1)return -2;
  // Home19 ends the reservation exception; the animal retains its acquired route.
  if(encounterPeer)encounterPeer->centerEncounter.reset();
+ if(flightRecovery)s.homeEncounterImpact.reset();
  s.retiredCarryFlightHome=request&&(request->stoppedDeliveryCrate||request->restoredRaidFlight)?request:nullptr;
  if(recovery&&s.restoredEncounterWorker&&s.restoredEncounterWorker->hit==recovery)s.restoredEncounterWorker.reset();
  if(recovery&&s.encounterRetreat&&s.encounterRetreat->hit==recovery){

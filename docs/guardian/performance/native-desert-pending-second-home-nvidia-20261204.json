@@ -776,5 +776,239 @@
       "replacement": true
     },
     "unexpectedErrors": []
+  },
+  "productionAssembly": {
+    "sourceBase": "3cf91615b2291a57b9a47415fbfea52b27b1bc52",
+    "rawSha256": "76d6217c793014696da41a4fe1d94d16f3681e41ce1ba55e317431d19dd14f60",
+    "adapter": {
+      "vendor": "nvidia",
+      "architecture": "turing",
+      "device": "",
+      "description": "",
+      "imageCopyPreparation": {
+        "version": 1,
+        "formats": [
+          "rgba8unorm",
+          "rgba8unorm-srgb"
+        ],
+        "completed": true,
+        "milliseconds": 81.8999999910593
+      }
+    },
+    "binaries": {
+      "standalone": {
+        "spatial-savanna.wasm": "99daaf948783ead1e8aa330934e9dfd151625f2401fed7d824aace5580a7033d"
+      },
+      "pthread": {
+        "spatial-threaded.mjs": "c29e338516ca351c053b3ea761efd29bf18d59f5dbf4db087235a2929f001ec0",
+        "spatial-threaded.wasm": "646969a17307070dea53617ea3178ce07a983bb538c4754de3fc628a3e6e543f",
+        "spatial-threaded.worker.mjs": "7e6dad4bca61807357acfcb3789c781deaca3e20214ccd76dd82ddcb0be0a153"
+      }
+    },
+    "loss": {
+      "at": 37.80000000000044,
+      "publication": 1399,
+      "draw": 377,
+      "pendingSteps": 0,
+      "heldReady": {
+        "version": 1,
+        "authorityEpoch": "fed8981b-70d0-4cca-8655-f84a7aa07f71/1",
+        "nativeSession": 1,
+        "ticket": 10,
+        "effectiveTime": 37.80000000000044
+      }
+    },
+    "replacement": {
+      "at": 37.80000000000044,
+      "base": 1366,
+      "publication": 1399,
+      "draw": 1,
+      "worker": {
+        "version": 4,
+        "workerId": 900011,
+        "workerBody": 1,
+        "animalId": 1000001,
+        "profile": "youngMale",
+        "hit": 29209,
+        "impactAt": 31.05999999999955,
+        "at": 37.80000000000044,
+        "x": -20.715542969457992,
+        "z": -2.428819802758054,
+        "heading": -2.2740321209325414,
+        "remaining": 0,
+        "getUp": null,
+        "phase": 0,
+        "home": {
+          "kind": "native-home-request-reference",
+          "version": 2,
+          "raidSpawnSequence": 29208,
+          "flightRecoveryHit": 29209,
+          "recoveryExit": 0.24,
+          "authorityEpoch": "fed8981b-70d0-4cca-8655-f84a7aa07f71/1",
+          "nativeSession": 1,
+          "actorId": 900011,
+          "bodyId": 1,
+          "bodyFlags": 1,
+          "requestSequence": 10,
+          "requestedAt": 37.80000000000044,
+          "profile": 1,
+          "home": {
+            "villageId": 1,
+            "x": -25,
+            "z": -5
+          },
+          "pose": {
+            "x": -20.715542969457992,
+            "z": -2.428819802758054,
+            "yaw": -2.2740321209325414,
+            "radius": 0.28,
+            "runPhase": 29.689999999999863,
+            "walkPhase": 27.944999999999535,
+            "carryPhase": 9.5,
+            "runRemaining": 40
+          }
+        },
+        "openingGates": [
+          {
+            "gateId": 1000000,
+            "mechanism": 1,
+            "modelId": 1,
+            "opening": 1,
+            "rootMatrix": [
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              -14,
+              17.532015228271483,
+              5.3,
+              1
+            ]
+          }
+        ]
+      },
+      "relativeTime": 12.719999313354492,
+      "worldBoundary": {
+        "version": 1,
+        "authorityEpoch": "fed8981b-70d0-4cca-8655-f84a7aa07f71/1",
+        "nativeSession": 1,
+        "ticket": 9,
+        "effectiveTime": 25.07999999999968
+      },
+      "approach": {
+        "nativeAnimalCrop": {
+          "version": 1,
+          "kind": 26,
+          "worldBoundary": {
+            "version": 1,
+            "authorityEpoch": "fed8981b-70d0-4cca-8655-f84a7aa07f71/1",
+            "nativeSession": 1,
+            "ticket": 9,
+            "effectiveTime": 25.07999999999968
+          },
+          "sourceControlSequence": 7,
+          "endTime": 41.106473790088735,
+          "purpose": "center",
+          "actorId": 1000001,
+          "bodyId": 2,
+          "targetId": 2,
+          "centerId": 2,
+          "requestSequence": 4,
+          "slot": 1,
+          "generation": 3,
+          "radius": 1.1,
+          "x": -21.75974747535476,
+          "z": -9.521236253779929,
+          "phase": 0,
+          "yaw": 0,
+          "targetX": -18.954998779296876,
+          "targetZ": 9.5,
+          "centerX": -18.954998779296876,
+          "centerZ": 9.5
+        },
+        "relativeTime": 12.719999313354492,
+        "semantic": "relative",
+        "epoch": 25.07999999999968,
+        "executionEpoch": 25.07999999999968,
+        "elapsed": 37.79999931335417
+      },
+      "animalPose": {
+        "x": -19,
+        "z": 1.5443359258902376,
+        "phase": 12.72000000000076
+      },
+      "assertions": {
+        "workerIdlePhase": 0,
+        "stationaryClockWeight": 0,
+        "gateId": 1000000,
+        "submittedGateOpening": 1,
+        "authorityVerifiedBeforeResourceAttachment": true,
+        "authorityVerifiedAtActivation": true
+      }
+    },
+    "retry": {
+      "ready": {
+        "version": 1,
+        "authorityEpoch": "fed8981b-70d0-4cca-8655-f84a7aa07f71/1",
+        "nativeSession": 1,
+        "ticket": 11,
+        "effectiveTime": 37.80000000000044
+      },
+      "acquired": {
+        "version": 1,
+        "authorityEpoch": "fed8981b-70d0-4cca-8655-f84a7aa07f71/1",
+        "nativeSession": 1,
+        "ticket": 12,
+        "effectiveTime": 37.80000000000044
+      },
+      "draw": 2,
+      "clock": 37.80000000000044,
+      "age": 0
+    },
+    "arrival": {
+      "acquired": {
+        "version": 1,
+        "authorityEpoch": "fed8981b-70d0-4cca-8655-f84a7aa07f71/1",
+        "nativeSession": 1,
+        "ticket": 14,
+        "effectiveTime": 40.06000000000079
+      },
+      "draw": 33,
+      "clock": 40.080000000000794
+    },
+    "terminal": {
+      "elapsed": 40.080000000000794,
+      "workerHits": 1,
+      "drain": {
+        "kind": "drained",
+        "replacement": true
+      },
+      "unexpectedErrors": []
+    },
+    "tests": {
+      "ordinaryRegressions": 15,
+      "selectedOut": 21,
+      "installedRecoveryRegression": 1,
+      "installedRecoveryRegressionPreimageFailures": 1,
+      "saveRestoreVerified": true,
+      "saveRestoreFinalIdle": 84.15600000000028
+    },
+    "packaging": {
+      "build": "Vite 6.4.3",
+      "artifacts": {
+        "assets/spatial-savanna-B1qihRXf.wasm": "99daaf948783ead1e8aa330934e9dfd151625f2401fed7d824aace5580a7033d",
+        "wild-engine/spatial-threaded.wasm": "646969a17307070dea53617ea3178ce07a983bb538c4754de3fc628a3e6e543f",
+        "wild-engine/spatial-threaded.mjs": "c29e338516ca351c053b3ea761efd29bf18d59f5dbf4db087235a2929f001ec0"
+      },
+      "unrelatedTrackedEditsPreserved": 11
+    }
   }
 }

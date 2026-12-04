@@ -152,7 +152,8 @@ static bool homeEncounterImpactSources(const IntentState& s,const HomeEncounterI
     !executionBindingCoherent(s,q.animalBody,q.animalSlot))return false;
  const auto& home=s.routeSlots[q.workerSlot];const auto& crop=s.routeSlots[q.animalSlot];
  return home.homeBinding->requestSource&&home.homeBinding->requestSource->raidSpawnSequence==q.spawn&&
-   home.reservationBody==q.workerBody&&home.gateReservations.empty()&&crop.animalRouteBinding&&crop.hasExecution&&
+   home.reservationBody==q.workerBody&&
+   centerEncounterAfterGate(s,home,q.workerSlot,q.from,q.pose[0],q.pose[1],q.resultX,q.resultZ)&&crop.animalRouteBinding&&crop.hasExecution&&
    !home.executionPose[6]&&!crop.executionPose[6]&&home.executionPose==q.pose;
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_home_encounter_impact_prepare(double session,double worker,double animal,double workerAssignment,
@@ -174,9 +175,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_home_encounter_impact_prepare(double ses
  proof.priorHome=home.homeBinding->requestSource;
  s.homeEncounterImpact=proof;return 1;
 }
-extern "C" EMSCRIPTEN_KEEPALIVE int nav_home_encounter_impact_consume(double session,double worker,double animal,double spawn,double at,double x,double z,double resultX,double resultZ){
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_home_encounter_impact_consume(double session,double worker,double animal,double spawn,double at,double x,double z,double resultX,double resultZ,double hit){
  auto& s=state();const auto& q=s.homeEncounterImpact;
- if(!q||q->consumed||session!=double(s.session)||worker!=double(q->worker)||animal!=double(q->animal)||spawn!=double(q->spawn)||
+ if(!q||q->consumed||!integer(hit)||hit<=double(q->spawn)||session!=double(s.session)||worker!=double(q->worker)||animal!=double(q->animal)||spawn!=double(q->spawn)||
     s.effectiveTime!=q->at||s.clockThrough!=q->from||at!=q->at||x!=q->pose[0]||z!=q->pose[1]||resultX!=q->resultX||resultZ!=q->resultZ||!homeEncounterImpactSources(s,*q))return -2;
 
  auto& intent=s.activeIntents.at(q->worker);
@@ -185,7 +186,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_home_encounter_impact_consume(double ses
   if(spatial_execution_segment_clear(x,z,resultX,resultZ,route.radius)!=1)return -3;
   auto posed=q->pose;posed[0]=resultX;posed[1]=resultZ;projectExecutedPose(s,route,posed);
  }
- releaseRoute(s,intent);intent.state=PlanningState::NeedsPlan;s.homeEncounterImpact->consumed=true;emitIntentChange(s,intent);
+ releaseRoute(s,intent);intent.state=PlanningState::NeedsPlan;s.homeEncounterImpact->consumed=true;
+ s.homeEncounterImpact->hit=uint64_t(hit);emitIntentChange(s,intent);
  s.entityRevision++;return 1;
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_home_encounter_impact_current(double worker,double animal,double spawn){
@@ -272,7 +274,8 @@ static bool centerEncounterExecuted(const IntentState& s,const CenterEncounterPe
     !nativeHomeBodyCurrent(s,w->second))return false;
  const auto& home=s.routeSlots[c.homeSlot];
  return home.reservationBody==c.workerBody&&home.homeBinding->requestSource->raidSpawnSequence==c.spawn&&
-   home.homeBinding->centerFlight.animal==route.animalRouteBinding->source;
+   home.homeBinding->centerFlight.animal==route.animalRouteBinding->source&&
+   (home.gateReservations.empty()?s.gates.empty():settledCenterEncounterGate(s,home,c.homeSlot)!=nullptr);
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_center_encounter_active(double actor){
  const auto& s=state();
