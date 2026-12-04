@@ -1188,7 +1188,7 @@ dependencias con A6-01/02/06/07/08/09; no se cuentan otra vez como trabajo nuevo
 | **A6-04.f-R1** | **CERRADO — Frontera causal de tiempo y comandos.** | Simulación y dibujo aplican avances, pausa, velocidad y revocaciones en una frontera segura; no presentar movimiento que ya no puede autorizarse ni corregirlo mediante rebobinado. [Ejecución real WASM/WebGPU y tres bloqueos de preparación](performance/native-causal-clock-20261109.json). |
 | **A6-04.f-R2** | **CERRADO — Commit condicionado para las demás mutaciones.** | Extender la propuesta todavía no efectiva y su commit seguro a overlays, residencia, props y terreno, no solo al motor de puerta. [Seis casos WASM/WebGPU](performance/native-world-mutations-20261109.json). |
 | **A6-04.f-R3** | **CERRADO — Todos los consumidores, relevo y fallos.** | La seguridad cubre consumidores activos/temporales, sustitución de Workers, pérdida de dispositivo y canal perdido o silencioso; un ACK viejo no permite aplicar cambios. [Relevo real WASM/WebGPU](performance/native-control-lifecycle-20261113.json) y [alcance/registro nativo](migration-checkpoint-20261113.md#cierre-del-criterio-de-seguridad-f-r3). |
-| **A6-04.f-R4** | Aplicación gráfica de la misma mutación. | Recursos y dibujo representan el cambio físico coordinado; probarlo con personajes reales y preparación bloqueada, sin depender de publicaciones periódicas de posición JS. [Retirada de Zarzas con Idle adquirido](performance/native-solid-wall-removal-20261204.json). [Derrumbe automático de Zarzas con Idle adquirido](performance/native-solid-wall-ruin-20261204.json). |
+| **A6-04.f-R4** | Aplicación gráfica de la misma mutación. | Recursos y dibujo representan el cambio físico coordinado; probarlo con personajes reales y preparación bloqueada, sin depender de publicaciones periódicas de posición JS. [Retirada de Zarzas con Idle adquirido](performance/native-solid-wall-removal-20261204.json). [Derrumbe automático con Idle adquirido](performance/native-solid-wall-ruin-20261204.json) y [con Task14 en marcha](performance/native-solid-wall-ruin-task14-20261204.json). |
 
 Al perder Draw antes de adquirir el derrumbe automático de Zarzas, la autoridad
 conserva el muro en colapso y su huella. Game publica el prefijo ya avanzado y
@@ -1223,8 +1223,25 @@ sometieron el rayo del cliente y seleccionaron la ruina de `structure-749`.
 El menú drenó el consumidor
 sustituto y la lectura de la ranura persistida confirmó 0 HP y la ausencia
 del proxy y de su propietario nativo. Pasaron 42 pruebas de barreras y
-recuperación. Quedan los trabajadores en marcha o
-en acción, la incursión, los portones y los derrumbes simultáneos.
+recuperación.
+
+Desde Continuar en Desierto 983, el derrumbe de Zarzas conservó Task14
+durante la marcha del trabajador. Con READY retenido a t43,74, seguían
+presentes el muro y el cuerpo 1. El primer envío de la ruina fue el 50,
+con ticket 3 a t43,75. La misma generación 3 del slot 0 pasó de 0,79 a
+0,80 s de edad de dibujo. Surface adoptó la malla de 3.175 triángulos
+preparada para ese envío. Game registró un único `StructureRuined`. El
+rayo seleccionó la ruina y la salida drenó Draw y guardó al trabajador
+en la misma tarea, con la defensa a 0 HP y sin proxy ni dueño nativo.
+
+La comprobación nativa compara la pose de cada ruta adquirida al cruzar el
+subpaso y exige que las revisiones de entidades, cuerpos y residencia
+correspondan exactamente al movimiento observado. Sigue abierta la
+coincidencia con Task14 pendiente de adquisición. En el arranque en frío,
+la ruina venció con el trabajador esperando recursos. Quedan por validar
+en hardware las demás rutas civiles, la pérdida con un trabajador en
+marcha, las acciones, la incursión, los portones y los derrumbes simultáneos.
+[Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·
 [Tras GO](performance/native-solid-wall-ruin-go-loss-20261204.json).
 

@@ -1841,18 +1841,29 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     })();
   }
   function prepareSolidWallRuin(wall,span,advanceSubstep){
+    const at=game.elapsed,end=at+span;
+    const routeKinds={'native-task':14,'native-delivery':16,'native-home':18,'native-idle-stroll':22,'native-farm-arrival':23};
+    const workerCurrent=worker=>{
+      if(worker.nativeRouteAdmission==='native-idle')return true;
+      const kind=routeKinds[worker.nativeRouteAdmission];
+      if(!kind)return false;
+      const execution=recoveryExecution({kind,actorId:worker.id});
+      return execution?.executedThrough===at&&!execution.arrived&&execution.binding.gateIds.length===0&&
+        execution.binding.reference.endTime>end&&
+        !(kind===14&&game.tasks.some(task=>task.id===worker.taskId&&task.targetId===wall.id));
+    };
     if(!nativeWorkerLifecycle||!nativeBodies||!planner.prepareNativeSolidWallRuin||!nativeProduction||
        !nativeResourcePreparation||!nativeIntentControl||game.raid||!civilShieldPhysicsAvailable()||
-       !game.workers.length||!game.workers.every(worker=>worker.nativeRouteAdmission==='native-idle')||
+       !game.workers.length||!game.workers.every(workerCurrent)||
        game.structures.some(item=>item!==wall&&item.status==='collapsing'))return null;
     if(centerRuinAdvance||shieldAdvance||nativeStructurePreparation||encounterDraftAdvance)
       throw Error('Native wall ruin cannot share another advance owner');
-    const at=game.elapsed,end=at+span,consumer=nativeIntentControl,resources=nativeResourcePreparation;
+    const consumer=nativeIntentControl,resources=nativeResourcePreparation;
     const owner={controller:new AbortController(),consumer,resources,receipt:null};
     centerRuinAdvance=owner;
     const signal=owner.controller.signal;
     const current=()=>!closed&&!signal.aborted&&!owner.lossRequested&&at===game.elapsed&&consumer===nativeIntentControl&&
-      resources===nativeResourcePreparation&&centerRuinAdvance===owner;
+      resources===nativeResourcePreparation&&centerRuinAdvance===owner&&game.workers.every(workerCurrent);
     return (async()=>{
       let draft,prepared,hold;
       try{
@@ -3791,7 +3802,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(source&&(!Number.isSafeInteger(lossHoldId)||lossHoldId<1))
         return Promise.reject(Error('Encounter recovery needs a loss hold'));
       const quiescence=nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelAnimalPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
-      const ruin=forLostDraw&&planner.nativeRetainedFixedGate()?.binding;
+      const ruin=forLostDraw?planner.nativeRetainedFixedGate()?.binding:null;
       if(ruin?.reference.collapse&&ordinaryWorkerRecovery()?.retainedFixedGate?.binding===ruin)
         return quiescence.then(receipt=>retireCommittedFixedGate(ruin,receipt,lossHoldId));
       if(source){

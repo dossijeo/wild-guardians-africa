@@ -346,6 +346,80 @@ test('removing a solid wall away from Farm retains its acquired route',async()=>
 
 const desertSolidWallSave=()=>gunzipSync(readFileSync(new URL('./fixtures/desierto983-native-idle-solid-wall.json.gz',import.meta.url))).toString();
 
+test('a solid Zarzas collapse retains the acquired Task14 at its exact Draw boundary',{timeout:30000},async()=>{
+ const game=deserialize(desertSolidWallSave());
+ const wall=game.structures.find(s=>s.id==='structure-749'),crop=game.plants.find(p=>p.id==='plant-900098');
+ crop.growth=999999;
+ for(const slot of crop.water)slot.status='manual';
+ hitStructure(wall,90,game.elapsed,game);
+ const save=serialize(game);
+ let ready,releaseReady;
+ const hold=new Promise(resolve=>{releaseReady=resolve;});
+ const chunkKeys=[...Array.from({length:9},(_,i)=>`${i%3-1},${Math.floor(i/3)-1}`),'2,-1','2,0','2,1'];
+ const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),chunkKeys,observeWorldMotion:true,onReady(record){
+  if(record.resources.nativeBarrierAddition?.collapse){ready=record;return hold;}
+ }});
+ const checkpoint=()=>f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
+ try{
+  await untilProduction(f,()=>f.records.some(r=>r.kind==='idle-cycle'&&r.committed));
+  assert(checkpoint().nativeAuthorityCheckpoint.wallOwners.some(owner=>owner.entityId===wall.id));
+  assert.equal(f.command({kind:'harvest',id:'harvest-through-solid-ruin',targetId:crop.id}).value,true);
+  for(let i=0;i<30;i++){
+   const before=f.snapshot(),pending=f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+   let completed=false;
+   Promise.resolve(pending).then(()=>{completed=true;},()=>{completed=true;});
+   for(let tries=0;tries<2000&&!completed&&!ready;tries++)await f.present();
+   if(!ready){
+    const result=await pending;
+    assert(!result.events.some(event=>event.type==='StructureRuined'),'Task14 ruin bypassed native preparation');
+    await f.present();continue;
+   }
+   assert.equal(completed,false);
+   assert.equal(before.workers[0].nativeRouteAdmission,'native-task');
+   const start=f.records.find(row=>row.kind==='task-start'&&row.committed);
+   const prepared=ready.resources.nativeBarrierAddition;
+   const priorFrame=f.host.inspect().nativeRouteFrame;
+   assert(start&&priorFrame);
+   assert.equal(prepared.collapse.previous.ticket,priorFrame.worldBoundary.ticket);
+   await f.present();
+   assert.equal(completed,false);
+   assert.equal(f.host.inspect().nativeRouteFrame.sequence,priorFrame.sequence);
+   releaseReady();
+   const result=await pump(f,pending);
+   await pump(f,ready.packet.presented);
+   const [event,...duplicates]=result.events.filter(event=>event.type==='StructureRuined');
+   assert.equal(duplicates.length,0);
+   assert.equal(event.targetId,wall.id);
+   assert.equal(event.simulationTime,prepared.collapse.end);
+   const [committed]=result.nativeWorldResources,binding=committed.nativeBarrierAdditionBinding;
+   assert.deepEqual(binding.preparedReference,prepared);
+   const frame=f.host.inspect().nativeRouteFrame;
+   assert.equal(frame.sequence,ready.packet.sequence);
+   assert.deepEqual(frame.worldBoundary,binding.reference.worldBoundary);
+   assert.equal(frame.presentationElapsed,floorFloat32(event.simulationTime));
+   const drawn=frame.bindings.find(row=>row.nativeStart);
+   assert.equal(drawn?.nativeStart.bodyId,start.resources.bodyId);
+   assert.deepEqual(drawn.nativeStart.expectedRouteHandle,start.resources.expectedRouteHandle);
+   assert.equal(drawn.relativeTime,floorFloat32(event.simulationTime-drawn.executionEpoch));
+   const after=await checkpoint(),state=JSON.parse(after.snapshot);
+   assert.equal(state.structures.find(item=>item.id===wall.id).status,'ruined');
+   assert(!after.nativeAuthorityCheckpoint.wallOwners.some(owner=>owner.entityId===wall.id));
+   assert.equal(state.workers[0].nativeRouteAdmission,'native-task');
+   assert.equal(state.workers[0].taskId,before.workers[0].taskId);
+   assert.notDeepEqual([state.workers[0].x,state.workers[0].z],[before.workers[0].x,before.workers[0].z]);
+   assert.deepEqual(state.ledger,before.ledger);
+   assert.equal(f.records.filter(row=>row.kind==='task-start').length,1);
+   const next=await f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false});
+   assert.equal(next.stepsExecuted,1);
+   assert(!next.events.some(event=>event.type==='StructureRuined'));
+   assert.notDeepEqual(JSON.parse(next.snapshot).workers.map(row=>[row.x,row.z]),state.workers.map(row=>[row.x,row.z]));
+   assert.deepEqual(f.faults,[]);
+   return;
+  }
+  assert.fail('Task14 never reached the Zarzas ruin');
+ }finally{releaseReady();await f.close();}
+});
+
 test('a solid Zarzas collapse adopts its own substep with a retained Idle body',{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749');
  hitStructure(wall,90,game.elapsed,game);

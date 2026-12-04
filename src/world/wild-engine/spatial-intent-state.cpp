@@ -2620,6 +2620,24 @@ int stageCenterRuinWave(const SpatialWorldProposalInput& input,const SpatialStat
   if(ok==1)s.barrierProposal.centerCollapse=std::move(c);
   return ok;
 }
+static bool verifyRuinRouteAdvance(const IntentState& s,const RouteSlot& route,double from,double to,
+    uint64_t& moved,uint64_t& pinChanges){
+  const auto start=sampleRouteTiming(route,from),expected=sampleRouteTiming(route,to);
+  SpatialBodyView position;
+  if(route.executionPose!=expected||!spatialReadBody(route.reservationBody,position)||
+     position.x!=expected[0]||position.z!=expected[1])return false;
+  if(start[0]!=expected[0]||start[1]!=expected[1]){
+    moved++;
+    auto origin=position;origin.x=start[0];origin.z=start[1];
+    if(s.bodyDomainActive&&residencyPinChanged(&origin,&position))pinChanges++;
+  }
+  return true;
+}
+static bool ruinMotionRevisionsMatch(const IntentState& s,const PendingBarrierProposal& p,uint64_t moved,uint64_t pinChanges){
+  // Execution revises the cohort once, each moved body once, and only the pins crossed by those poses.
+  return s.entityRevision==p.entities+(moved!=0)&&spatialBodiesMutationRevision()==p.bodies+moved&&
+    s.residencyPinRevision==p.reservations+pinChanges;
+}
 int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalInput& out){
   auto& s=state();auto& p=s.barrierProposal;
   if(!p.pending||!p.centerCollapse||p.kind!=4||session!=p.session||ticket!=p.ticket)return -1;
@@ -2629,16 +2647,7 @@ int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalI
      executionWorldStamp()!=p.world||!centerRuinSourceCurrent(s,c))return -2;
   uint64_t moved=0,pinChanges=0;
   const auto checkAdvance=[&](const RouteSlot& route){
-    const auto start=sampleRouteTiming(route,p.at),expected=sampleRouteTiming(route,end);
-    SpatialBodyView position;
-    if(route.executionPose!=expected||!spatialReadBody(route.reservationBody,position)||
-       position.x!=expected[0]||position.z!=expected[1])return false;
-    if(start[0]!=expected[0]||start[1]!=expected[1]){
-      moved++;
-      auto origin=position;origin.x=start[0];origin.z=start[1];
-      if(s.bodyDomainActive&&residencyPinChanged(&origin,&position))pinChanges++;
-    }
-    return true;
+    return verifyRuinRouteAdvance(s,route,p.at,end,moved,pinChanges);
   };
   if(!c.wave.empty()){
     for(const auto& member:c.wave){
@@ -2649,20 +2658,28 @@ int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalI
   if(const auto* home=centerRuinHomeRoute(s,c);home){
     if(!checkAdvance(*home))return -2;
   }
-  // Route execution advances the entity cohort once and revises each moved body.
-  // Only pin changes proved by those same samples can cross this proposal.
-  if(s.entityRevision!=p.entities+(moved!=0)||spatialBodiesMutationRevision()!=p.bodies+moved||
-     s.residencyPinRevision!=p.reservations+pinChanges)return -2;
+  if(!ruinMotionRevisionsMatch(s,p,moved,pinChanges))return -2;
   out=std::move(p.worldInput);clearWorldMutationProposal(p);return 1;
 }
 static bool solidWallRuinCivilCohortCurrent(const IntentState& s,double end){
-  if(!s.causalClock||s.activeIntents.empty()||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||
+  if(!s.causalClock||s.activeIntents.empty()||!s.suspendedBodies.empty()||
      s.activeIntents.size()!=size_t(spatial_body_count()))return false;
   std::set<uint64_t> bodies;
   for(const auto& [id,intent]:s.activeIntents){
-    if(intent.state!=PlanningState::StationaryActive||intent.animal)return false;
+    if(intent.animal)return false;
     const auto worker=s.workers.find(id);
-    if(worker==s.workers.end()||!bodies.insert(worker->second.body).second)return false;
+    if(worker==s.workers.end()||!worker->second.bodyBound||!bodies.insert(worker->second.body).second)return false;
+    const uint64_t body=worker->second.body;
+    if(intent.state==PlanningState::RouteActive){
+      const auto reservation=s.reservedBodies.find(body);
+      if(!s.executionEnabled||reservation==s.reservedBodies.end()||reservation->second!=intent.slot||
+         !executionBindingCoherent(s,body,intent.slot))return false;
+      const auto& route=s.routeSlots[intent.slot];
+      if(!(route.startBinding||route.consequenceBinding||route.homeBinding||route.idleStrollBinding||route.farmArrivalBinding)||
+         route.timingMode!=2||!route.gateReservations.empty()||!route.hasExecution||sampleRouteTiming(route,end)[6])return false;
+      continue;
+    }
+    if(intent.state!=PlanningState::StationaryActive||s.reservedBodies.count(body))return false;
     if(intent.idleCycle){
       if(!nativeIdleCycleCurrent(s,intent)||nativeIdleCycleFinished(*intent.idleCycle,end))return false;
     }else if(!nativeInitialIdleBodyCurrent(s,intent))return false;
@@ -2694,9 +2711,12 @@ int takeSolidWallRuin(double session,double ticket,double entity,double end,Spat
   if(entity!=double(cut.entity)||end!=cut.end||end!=s.effectiveTime||s.clockThrough!=p.at||
      s.session!=p.session||s.clockSequence!=p.clock||s.clockIntentSequence!=p.intents||
      s.intentSequence!=p.intents||s.sequence!=p.facts||s.gateRevision!=p.gates||
-     executionWorldStamp()!=p.world||s.entityRevision!=p.entities||
-     spatialBodiesMutationRevision()!=p.bodies||s.residencyPinRevision!=p.reservations||
-     !solidWallRuinCivilCohortCurrent(s,end))return -2;
+     executionWorldStamp()!=p.world||!solidWallRuinCivilCohortCurrent(s,end))return -2;
+  uint64_t moved=0,pinChanges=0;
+  for(const auto& [body,slot]:s.reservedBodies){
+    if(!verifyRuinRouteAdvance(s,s.routeSlots[slot],p.at,end,moved,pinChanges))return -2;
+  }
+  if(!ruinMotionRevisionsMatch(s,p,moved,pinChanges))return -2;
   out=std::move(p.worldInput);clearWorldMutationProposal(p);return 1;
 }
 int spatialIntentStageShieldCrop(const SpatialWorldProposalInput& input,const SpatialStaticMutation* shape,
