@@ -5064,14 +5064,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(a[0]!==1||!a.every(Number.isFinite)||!binding||a[1]!==r.actorId||a[2]!==r.bodyId||a[3]!==r.worldBoundary.nativeSession||a[4]!==r.expectedRouteHandle.slot||a[5]!==r.expectedRouteHandle.generation||a[6]!==binding.assignmentSequence||a[8]!==r.sourceCycleSequence||a[9]!==r.sourceDecisionSequence||a[10]!==r.centerId||PROFILES[a[11]]?.id!==r.workerProfile||![0,1].includes(a[18])||a[30]!==3||a[33]!==r.walkRng||r.version===2&&a[32]!==r.walkRemaining||a[27]!==0||![0,1].includes(a[36])||a[36]===1&&a[18]!==1)throw Error('Invalid native Idle stroll execution');
     return Object.freeze({kind:'native-idle-stroll-execution',version:1,actorId:a[1],bodyId:a[2],binding,executedThrough:a[7],arrived:a[18]===1,distance:a[14],sampledThrough:a[19],pose:Object.freeze({x:a[12],z:a[13],yaw:a[16],radius:r.pose.radius,runPhase:a[21],walkPhase:a[22],carryPhase:a[23],runRemaining:a[26]}),walkState:Object.freeze({mode:'walk',rng:a[33],approachRetry:a[34],age:a[35],...(nativeIdleStrollApproachesAnchor(r)?{remaining:a[32]}:{})}),desiredRest:a[36]===1?Object.freeze({mode:'rest',elapsed:a[37],remaining:a[38],rng:a[39],approachRetry:a[40]}):null});
   };
-  const decodeIdleCycleBodySource=(actor,a,ticket=0)=>{
+  const decodeIdleCycleBodySource=(actor,a,ticket=0,retainedWalk=null)=>{
     if(a[0]!==1||![1,17,20,22,23,122].includes(a[1])||!a.every(Number.isFinite)||a[2]!==actor||a[4]!==wasm.nav_intent_session()||![1,2].includes(a[19])||![1,2].includes(a[21]))throw Error('Invalid native Idle current-body source');
     const pose={x:a[11],z:a[12],yaw:a[13],radius:a[14],runPhase:a[15],walkPhase:a[16],carryPhase:a[17],runRemaining:a[18]},idleState={anchorId:`${a[19]===1?'farm-plant':'farm-structure'}-${a[20]}`,mode:a[21]===1?'rest':'watch',elapsed:a[22],remaining:a[23],rng:a[24],approachRetry:a[25]};
     if(a[1]===20){const body=nativeInitialIdleBodyBinding(actor),q=body?.reference.sourceRequest;
       if(!q||body.bodySequence!==a[5]||q.requestedAt!==a[6]||q.bodyId!==a[3]||q.profile!==a[7]||q.workerProfile!==PROFILES[a[8]]?.id||q.centerId!==a[9]||q.bodyFlags!==a[10]||JSON.stringify(q.pose)!==JSON.stringify(pose)||JSON.stringify(q.idleState)!==JSON.stringify(idleState))throw Error('Native Idle initial-body source mismatch');return body;
     }
-    let sourceRequest;
-    if(a[1]===1){
+    let sourceRequest=retainedWalk;
+    if(a[1]===1&&!sourceRequest){
       if(wasm.nav_idle_cycle_failed_request_version?.()!==1)throw Error('Rebuild native failed Idle origin requests');
       if(wasm.nav_idle_cycle_failed_request_snapshot(actor,ticket)!==1)throw Error('Native failed Idle source lost its original WALK request');
       sourceRequest=idleStrollRequestFromRow(idleStrollRequestRow());
@@ -5113,12 +5113,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   };
   const nativePendingTaskIdleCycle=request=>{
     const {actorId,taskId,targetId,requestSequence,requestedAt,requestHandle:{authorityEpoch,session,slot,generation}}=request;
-    if(authorityEpoch!==epoch()||wasm.nav_idle_cycle_pending_task_snapshot?.(actorId,session,requestSequence,taskId,targetId,slot,generation,requestedAt)!==1)return null;
+    if(authorityEpoch!==epoch())return null;
+    const status=wasm.nav_idle_cycle_pending_task_snapshot?.(actorId,session,requestSequence,taskId,targetId,slot,generation,requestedAt);
+    if(status!==1&&status!==2)return null;
     const data=(ptr,length)=>Array.from(new Float64Array(wasm.memory.buffer,ptr(),length));
     const a=data(wasm.nav_idle_cycle_binding_ptr,52),q=data(wasm.nav_idle_cycle_source_ptr,26),phase=data(wasm.nav_idle_cycle_execution_ptr,14);
-    // The failed approach also needs its retained WALK request. Its ordinary reader requires a live Idle intent.
-    if(q[1]===1)return null;
-    const execution=decodeIdleCycleExecution(phase,decodeIdleCycleBinding(a,decodeIdleCycleBodySource(actorId,q)));
+    if((status===2)!==(q[1]===1))return null;
+    const retainedWalk=status===2?idleStrollRequestFromRow(idleStrollRequestRow()):null;
+    const execution=decodeIdleCycleExecution(phase,decodeIdleCycleBinding(a,decodeIdleCycleBodySource(actorId,q,0,retainedWalk)));
     if(execution.finished||execution.nextStatus||execution.executedThrough!==requestedAt||execution.actorId!==actorId)throw Error('Invalid pending Task Idle cycle sample');
     return execution;
   };

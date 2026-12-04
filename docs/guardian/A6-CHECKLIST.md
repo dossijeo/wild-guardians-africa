@@ -1265,6 +1265,17 @@ el fence en vuelo y el cierre del preparador antes de que Hosted pida el
 relevo tras GO. Quedan los demás orígenes de Idle y rutas civiles, las
 acciones, la incursión, los portones y los derrumbes simultáneos.
 [Recibo del relevo con Task14 pendiente](performance/native-solid-wall-ruin-frozen-task14-loss-20261204.json).
+[Recibo del origen WALK fallido](performance/native-solid-wall-ruin-failed-walk-loss-20261204.json).
+
+Un WALK local restaurado cuyo destino está ocupado ya admite el descanso
+certificado por WASM. Si se solicita Task14 y Draw se pierde durante el
+derrumbe, el reemplazo conserva la petición WALK que originó Idle21 y
+muestrea el cuerpo a la hora de la solicitud Task14. El control de Desierto
+983 añadió un segundo muro para ocupar ese destino. En NVIDIA, READY
+retenido repuso 0,01 s con el ticket 5 y GO conservó el ticket 4. Ambas
+pasadas conservaron el cuerpo 1 y readmitieron la misma solicitud de
+cosecha. Cada una confirmó una ruina, selección, guardado y drenaje.
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

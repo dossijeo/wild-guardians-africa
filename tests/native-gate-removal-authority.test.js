@@ -20,6 +20,7 @@ import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-ch
 import {createSimulationAuthorityClient} from '../src/simulation/simulation-authority-client.js';
 import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
 import {copyNativeBarrierAdditionAttestation} from '../src/world/native-barrier-addition.js';
+import {nativeIdleCycleAttestationCovers} from '../src/world/native-idle-cycle.js';
 async function pump(f,promise){let done=false,value,error;promise.then(v=>{done=true;value=v;},e=>{done=true;error=e;});for(let i=0;i<2000&&!done;i++)await f.present();assert(done,'removal did not settle');if(error)throw error;return value;}
 async function ordinary({solid=false,blessed=false,legacy=false,nativeWorkerLifecycle=false,removeFromPair,onReady,onCommit}={}){
  const source=nativeFarmArrivalRouteFixture({peer:false}),state=structuredClone(source.state),worker=state.workers[0],center=state.structures.find(s=>s.id===worker.centerId),goal=centerServicePoint(center,state,.8);
@@ -353,6 +354,24 @@ function ripeWallRuinCrop(game){
  return crop;
 }
 
+function blockRestoredLocalStroll(game,wall){
+ // Cold-load a local stroll whose destination is occupied by a second wall.
+ // The stroll's anchor and the wall about to collapse remain distinct.
+ delete game.workerNativeAuthorityCheckpoint;
+ const worker=game.workers[0],x=-18.7,z=2.2,destination={id:'idle-'+worker.id,x,z};
+ game.structures.push({...wall,id:'structure-'+game.nextId++,x,z,yaw:0});
+ worker.idleState={...worker.idleState,mode:'walk',remaining:0,elapsed:0,destination};
+ Object.assign(worker,{destinationId:destination.id,nativeRouteAdmission:'native-idle-stroll'});
+}
+
+function assertFailedWalkOrigin(reference){
+ const source=reference.sourceBody;
+ assert.equal(source.kind,'native-idle-stroll-failed-source');
+ assert.equal(source.sourceRequest.requestSequence,source.sourceSequence);
+ assert.equal(source.sourceRequest.bodyId,reference.bodyId);
+ assert.deepEqual(source.sourceRequest.destination,{x:-18.7,z:2.2});
+}
+
 test('a solid Zarzas collapse retains the acquired Task14 at its exact Draw boundary',{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave());
  const wall=game.structures.find(s=>s.id==='structure-749'),crop=ripeWallRuinCrop(game);
@@ -555,16 +574,17 @@ test('a solid Zarzas collapse adopts its own substep with a retained Idle body',
  }finally{releaseReady();await f.close();}
 });
 
-for(const [atFence,admission] of [[false,'Idle'],[true,'Idle'],[false,'Task14'],[true,'Task14'],[false,'pending Task14'],[true,'pending Task14']])test(`automatic Zarzas can replay only its unconsumed substep after Draw loss at ${atFence?'the mutation fence':'READY'} with ${admission}`,{timeout:30000},async()=>{
+for(const [atFence,admission] of [[false,'Idle'],[true,'Idle'],[false,'Task14'],[true,'Task14'],[false,'pending Task14'],[true,'pending Task14'],[false,'pending Task14 from failed WALK']])test(`automatic Zarzas can replay only its unconsumed substep after Draw loss at ${atFence?'the mutation fence':'READY'} with ${admission}`,{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749');
- const moving=admission==='Task14',frozen=admission==='pending Task14';
+ const moving=admission==='Task14',frozen=admission.startsWith('pending Task14'),failedWalk=admission.endsWith('failed WALK');
  const kind=moving?14:21,clockField=moving?'nativeStart':'nativeIdleCycle';
  const crop=moving||frozen?ripeWallRuinCrop(game):null;
+ if(failedWalk)blockRestoredLocalStroll(game,wall);
  hitStructure(wall,90,game.elapsed,game);
  const save=serialize(game),ports=new MessageChannel(),holdId=30;
  let abandoned,releaseReady,finishFence,fenceRelease,replacement,oldTask,taskCancelled=false,replaced=false;
  const ready=new Promise(resolve=>{releaseReady=resolve;});
- const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),
+ const f=await nativeProductionAuthority(deserialize(save),{...(failedWalk?{nativeWorkerLifecycle:true}:savedNativeAuthorityOptions(save)),
   chunkKeys:crop?wallRuinChunkKeys:undefined,observeWorldMotion:!!crop,onPrepare(record,{signal}){
    if(frozen&&!oldTask&&record.kind==='task-start'){
     oldTask=record;
@@ -640,6 +660,10 @@ for(const [atFence,admission] of [[false,'Idle'],[true,'Idle'],[false,'Task14'],
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId}});
   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route);
   const [{execution}]=source.members??[source],ref=execution.binding.reference;
+  if(failedWalk){
+   assertFailedWalkOrigin(ref);
+   assert(nativeIdleCycleAttestationCovers(execution.binding,f.records.find(row=>row.kind==='idle-cycle').resources.nativeIdleCycle));
+  }
   if(frozen){
    assert.equal(source.pendingWorkers.version,5);
    assert.equal(source.pendingWorkers.task.request.requestSequence,oldTask.resources.requestSequence);
@@ -717,17 +741,18 @@ for(const [atFence,admission] of [[false,'Idle'],[true,'Idle'],[false,'Task14'],
  }
 });
 
-for(const admission of ['Idle','Task14','pending Task14'])test(`terminal Draw loss after automatic Zarzas GO retains the acquired ruin and ${admission}`,{timeout:30000},async()=>{
+for(const admission of ['Idle','Task14','pending Task14','pending Task14 from failed WALK'])test(`terminal Draw loss after automatic Zarzas GO retains the acquired ruin and ${admission}`,{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749');
- const moving=admission==='Task14',frozen=admission==='pending Task14';
+ const moving=admission==='Task14',frozen=admission.startsWith('pending Task14'),failedWalk=admission.endsWith('failed WALK');
  const kind=moving?14:21,clockField=moving?'nativeStart':'nativeIdleCycle';
  const crop=moving||frozen?ripeWallRuinCrop(game):null;
+ if(failedWalk)blockRestoredLocalStroll(game,wall);
  hitStructure(wall,90,game.elapsed,game);
  const save=serialize(game),ports=new MessageChannel(),holdId=30;
  let ready,releaseReady,replacement,originalTask,postGoTask,attached=false;
  const paused=new Promise(resolve=>{releaseReady=resolve;});
  const chunkKeys=crop?wallRuinChunkKeys:undefined;
- const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),chunkKeys,observeWorldMotion:!!crop,onPrepare(record,{signal}){
+ const f=await nativeProductionAuthority(deserialize(save),{...(failedWalk?{nativeWorkerLifecycle:true}:savedNativeAuthorityOptions(save)),chunkKeys,observeWorldMotion:!!crop,onPrepare(record,{signal}){
   if(!frozen||record.kind!=='task-start')return;
   if(attached){record.retainPriorWorkerClock=true;return;}
   if(originalTask)postGoTask=record;else originalTask=record;
@@ -789,6 +814,7 @@ for(const admission of ['Idle','Task14','pending Task14'])test(`terminal Draw lo
   assert.deepEqual(source.worldBoundary,acquired);
   assert.deepEqual(source.retainedFixedGate.binding,binding);
   const [{execution}]=source.members,ref=execution.binding.reference;
+  if(failedWalk)assertFailedWalkOrigin(ref);
   const proof={...source,members:[{kind,proof:execution.binding}]};
   assert.throws(()=>copyNativeRecoveryGroup({...proof,retainedFixedGate:undefined},acquired),
    moving?/Invalid mixed recovery membership/:frozen?/frozen Idle cut/:/acquired world cut/);
@@ -800,6 +826,7 @@ for(const admission of ['Idle','Task14','pending Task14'])test(`terminal Draw lo
   assert.equal(at,committed.elapsed);
   const prior=retiringFrame.bindings.find(row=>row[clockField]);
   assert.equal(ref.bodyId,prior[clockField].bodyId);
+  if(failedWalk)assert(nativeIdleCycleAttestationCovers(execution.binding,prior.nativeIdleCycle));
   if(moving)assert.deepEqual(ref.expectedRouteHandle,prior[clockField].expectedRouteHandle);
   const frame=(boundary,groups)=>replacement.frame(0,{nativeWorldBoundary:boundary,
    ...(frozen?{recoveredPendingWorkers:source.pendingWorkers}:{}),

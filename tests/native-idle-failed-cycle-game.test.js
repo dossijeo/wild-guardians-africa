@@ -116,10 +116,32 @@ test('ordinary harvest stays unassigned when the real failed-WALK body has no co
  }finally{await f.dispose();}
 });
 
-test('ordinary harvest genuinely preempts a local failed-WALK REST and acquires TaskStart on the same body',async()=>{
- const f=await nativeIdleFailedCycleGame({local:true});try{
+for(const threaded of [false,true])test(`${threaded?'pthread':'standalone'} harvest retains the failed-WALK source while TaskStart is pending on the same body`,async()=>{
+ const f=await nativeIdleFailedCycleGame({local:true,threaded});try{
   const binding=f.commitCycle(f.prepareCycle()),body=f.body(1),q=f.sourceRequest,anchor=f.state.plants.find(p=>p.id===`plant-${q.anchor.id}`);anchor.growth=cropSpec(anchor.species).growth_seconds;tick(f.state,.1,f.nav);const task=f.state.tasks.find(t=>t.workerId===f.worker.id),request=f.planner.pendingTaskRoute(f.actor);assert(task);assert.equal(task.kind,'harvest');assert.equal(task.targetId,anchor.id);assert(request);assert(request.requestSequence>binding.cycleSequence);assert.equal(f.worker.status,'waiting-task');assert.equal(f.worker.nativeRouteAdmission,'pending-resources');assert.equal(f.worker.idleState,null);assert.equal(f.planner.nativeIdleCycleBinding(f.actor),null);assert.deepEqual(f.body(1),body);
+  const boundary=f.planner.nativeWorldResourceBoundary(),frozen=f.planner.nativePendingTaskIdleCycle(request);
+  assert(frozen,'pending TaskStart must retain the acquired failed-WALK cycle');
+  assert.deepEqual(frozen.binding,binding);
+  assert.deepEqual(frozen.binding.reference.sourceBody.sourceRequest,q);
+  assert.equal(frozen.executedThrough,request.requestedAt);
+  assert.equal(frozen.finished,false);
+  tick(f.state,.05,f.nav);
+  assert.deepEqual(f.planner.nativePendingTaskIdleCycle(request),frozen);
+  assert.deepEqual(f.planner.nativeWorldResourceBoundary(),boundary);
+  const w=f.w,readWalk=()=>Array.from(new Float64Array(w.memory.buffer,w.nav_idle_stroll_restore_request_ptr(),30));
+  assert(readWalk().some(Boolean));
+  const invalid=[
+   ...['actorId','taskId','targetId','requestSequence','requestedAt'].map(key=>({...request,[key]:request[key]+1})),
+   ...['session','slot','generation'].map(key=>({...request,requestHandle:{...request.requestHandle,[key]:request.requestHandle[key]+1}}))
+  ];
+  for(const substitute of invalid){
+   assert.equal(f.planner.nativePendingTaskIdleCycle(substitute),null);
+   assert(readWalk().every(value=>value===0));
+   assert.deepEqual(f.planner.nativePendingTaskIdleCycle(request),frozen);
+  }
   const result=f.planner.prepareNativeTaskStartProposal(request,{bodyId:1,radius:.28,urgent:false,runRemaining:f.worker.runRemaining,runPhase:f.worker.runPhase,walkPhase:f.worker.walkPhase,carryPhase:f.worker.carryPhase});assert.equal(result.status,'proposed');assert.equal(f.w.nav_task_start_proposal_commit_bound(...f.tuple().slice(0,5),result.proposal.ticket.ticket),1);assert.equal(f.planner.beginNativeRouteExecution().status,'started');assert.equal(f.planner.commitNativeCausalClock().status,'committed');f.planner.reconcileWorkerRoutes(f.state,{navVersion:f.nav.version});tick(f.state,.01,f.nav);assert.equal(f.worker.nativeRouteAdmission,'native-task');assert(f.planner.nativeTaskStartBinding(f.actor));assert.notDeepEqual(f.body(1),body);assert.equal(f.w.nav_idle_cycle_failed_request_snapshot(q.actorId,0),0);
+  assert.equal(f.planner.nativePendingTaskIdleCycle(request),null);
+  assert(readWalk().every(value=>value===0));
  }finally{await f.dispose();}
 });
 

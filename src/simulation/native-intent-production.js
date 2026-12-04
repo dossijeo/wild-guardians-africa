@@ -84,7 +84,11 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     if(stopRequest)return {actorId,kind:'idle-stroll-stop',operation:'stopNativeIdleStrollAfterGpuQuiescence',prepare:'prepareNativeGateResources',stopRequest};
    }
    if(marker==='pending-idle-resources'&&planner.nativeInitialIdleRequestReference(actorId))return {actorId,kind:'initial-idle-body',operation:'startNativeInitialIdleBodyAfterGpuQuiescence',prepare:'prepareNativeInitialIdleBodyResources'};
-   if(marker==='pending-stroll-resources'&&planner.nativeIdleStrollRequestReference(actorId))return {actorId,kind:'idle-stroll',operation:'startNativeIdleStrollAfterGpuQuiescence',prepare:'prepareNativeIdleStrollResources'};
+   if(marker==='pending-stroll-resources'&&planner.nativeIdleStrollRequestReference(actorId)){
+    const failedStroll=planner.nativeIdleStrollFailedRestReference?.(actorId);
+    if(failedStroll)return {actorId,kind:'idle-cycle',operation:'startNativeIdleCycleAfterGpuQuiescence',prepare:'prepareNativeIdleCycleResources',failedStroll};
+    return {actorId,kind:'idle-stroll',operation:'startNativeIdleStrollAfterGpuQuiescence',prepare:'prepareNativeIdleStrollResources'};
+   }
    if((marker==='pending-home-resources'||marker==='pending-raid-flight-resources'&&planner.nativeRaidFlightMember?.(state,state.raid?.animals[0])===worker)&&planner.nativeHomeRequestReference(actorId)||!marker&&worker.status==='returning'&&planner.nativeTaskSettlementBinding(actorId)?.reference.home)return {actorId,kind:'home-route',operation:'startNativeHomeRouteAfterGpuQuiescence',prepare:'prepareNativeHomeRouteResources'};
    if(marker==='native-home'&&planner.nativeHomeRouteExecution(actorId)?.arrived)return {actorId,kind:'home-arrival',operation:'startNativeHomeArrivalAfterGpuQuiescence',prepare:'prepareNativeHomeArrivalResources'};
    if(marker==='native-idle'&&!contractExpired(worker,state)&&state.time<profileEnd.get(worker.profile)){
@@ -139,7 +143,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
    case 'idle-stroll-stop':return JSON.stringify(request.stopRequest);
    case 'initial-idle-body':return JSON.stringify(planner.nativeInitialIdleRequestReference(actor));
    case 'idle-stroll':return JSON.stringify(request.terminalIdleSource??planner.nativeIdleStrollRequestReference(actor)??planner.nativeIdleCycleBinding(actor));
-   case 'idle-cycle':return JSON.stringify(request.terminalIdleSource??planner.nativeIdleCycleBinding(actor)??planner.nativeInitialIdleBodyBinding(actor)??planner.nativeIdleStrollBinding(actor));
+   case 'idle-cycle':return JSON.stringify(request.failedStroll?.sourceRequest??request.terminalIdleSource??planner.nativeIdleCycleBinding(actor)??planner.nativeInitialIdleBodyBinding(actor)??planner.nativeIdleStrollBinding(actor));
    case 'home-route':return JSON.stringify(planner.nativeHomeRequestReference(actor)??planner.nativeTaskSettlementBinding(actor));
    case 'home-arrival':return JSON.stringify(planner.nativeHomeRouteBinding(actor));
    case 'task-start':return JSON.stringify([request.request.requestHandle,request.request.requestSequence,request.policy]);

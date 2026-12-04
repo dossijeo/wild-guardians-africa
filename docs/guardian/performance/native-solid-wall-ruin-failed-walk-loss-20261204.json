@@ -1,0 +1,222 @@
+{
+  "scope": "Recuperación de Idle21 con origen WALK fallido durante el derrumbe de Zarzas con Task14 pendiente",
+  "base": "0770f1dfe",
+  "setup": {
+    "original": {
+      "path": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+      "sha256": "f517c654c04ced5c7806258a8d93a0b7ca37d2178e884e0dba50e320c36e1922"
+    },
+    "fixture": {
+      "path": ".cache/a6-pending-wall-ruin/failed-walk.save.json",
+      "sha256": "2ee003f6c24d7fce92f3609e4831c22feedf61ddb18b6b337d010eec672cdad0"
+    },
+    "generator": {
+      "path": ".cache/a6-pending-wall-ruin/failed-walk-authority-probe.mjs",
+      "sha256": "99bbf4b3e42dd5d9a0bd8cedfb952be2bd6ec757a5f1ba500c5fc5a13296ae2f"
+    },
+    "note": "Guardado derivado para QA. Un segundo muro ocupa el destino local de WALK. El muro que cae y el cultivo de la cosecha se mantienen separados; la partida usa Continuar, Hosted y Draw remoto."
+  },
+  "binaries": [
+    {
+      "path": "src/world/wild-engine/spatial-savanna.wasm",
+      "sha256": "20f750cd03146bef36807fed9fcf1c6f05f036ab460da06db751b1622eeca642"
+    },
+    {
+      "path": "public/wild-engine/spatial-threaded.wasm",
+      "sha256": "cfa2babb305920d589fa07880a48cdc0243387511a7305097e631b713098d199"
+    }
+  ],
+  "profile": {
+    "backend": "webgpu-worker",
+    "draw": "remoto",
+    "browser": "Edge",
+    "threads": 0
+  },
+  "nvidia": [
+    {
+      "loss": "READY retenido",
+      "capture": {
+        "path": ".cache/a6-pending-wall-ruin/failed-walk-ready-loss-browser.json",
+        "sha256": "8d890464c1e80a01a3e737b4761a1f131f163af5f9034d50d894920abc9192de"
+      },
+      "recipe": {
+        "path": ".cache/a6-pending-wall-ruin/browser-failed-walk-ready-loss.mjs",
+        "sha256": "22c9b038dd18049fc9b395abc38ac7e8cd3b1b62a632b9b28db85d24ba209f86"
+      },
+      "receiptCheck": {
+        "path": ".cache/a6-pending-wall-ruin/check-failed-walk-ready.mjs",
+        "sha256": "f0df237321317c1dec64bb64e88a1e4876563e3fc0449cf1cf02b8fb63a16885"
+      },
+      "harnessCorrection": "La captura completó todos los pasos. La aserción final usaba task-1000000 del guardado anterior. El cotejo del recibo compara con la solicitud original task-1000001 y verifica sus demás invariantes.",
+      "adapter": "nvidia",
+      "walk": {
+        "actorId": 900011,
+        "bodyId": 1,
+        "requestSequence": 2,
+        "at": 42.35000000000098,
+        "destination": {
+          "x": -18.7,
+          "z": 2.2
+        }
+      },
+      "firstReplacement": {
+        "holdId": 34,
+        "elapsed": 43.7400000000011,
+        "worldTicket": 2,
+        "worldEffectiveTime": 42.35000000000098,
+        "idleAge": 0.019999999552965164
+      },
+      "ruin": {
+        "preparedTicket": 4,
+        "drawTicket": 5,
+        "elapsed": 43.7500000000011,
+        "eventId": "event-29210",
+        "triangles": 3175,
+        "replayedSeconds": 0.010000000000000002
+      },
+      "task": {
+        "requestSequence": 4,
+        "requestedAt": 42.370000000000985,
+        "bodyId": 1,
+        "taskId": 1000001
+      },
+      "readmitted": {
+        "taskId": 1000001,
+        "requestSequence": 4,
+        "bodyId": 1,
+        "start": 43.7500000000011
+      },
+      "selection": {
+        "entityId": "structure-749",
+        "sequence": 208
+      },
+      "persisted": {
+        "elapsed": 46.40000000000133,
+        "wallOwner": false,
+        "proxy": false,
+        "taskId": "task-1000001"
+      },
+      "drain": {
+        "holdId": 34,
+        "frame": 30,
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "d5c32d01-74ad-41dd-b226-148c863de565/1",
+          "nativeSession": 1,
+          "ticket": 7,
+          "effectiveTime": 45.50000000000125
+        }
+      }
+    },
+    {
+      "loss": "GO confirmado antes del primer submit",
+      "capture": {
+        "path": ".cache/a6-pending-wall-ruin/failed-walk-go-loss-browser.json",
+        "sha256": "fc64667624f2f4984b351a0d1128633e428df9416069ef630bdcd7ac46b28a47"
+      },
+      "recipe": {
+        "path": ".cache/a6-pending-wall-ruin/browser-failed-walk-go-loss.mjs",
+        "sha256": "fe03a91f18890e811c8c31bb34dfd2cf93c7a2aa495e7d8a6ce7f0ad7e4bdf0d"
+      },
+      "adapter": "nvidia",
+      "walk": {
+        "actorId": 900011,
+        "bodyId": 1,
+        "requestSequence": 2,
+        "at": 42.35000000000098,
+        "destination": {
+          "x": -18.7,
+          "z": 2.2
+        }
+      },
+      "firstReplacement": {
+        "holdId": 32,
+        "elapsed": 43.7500000000011,
+        "worldTicket": 4,
+        "worldEffectiveTime": 43.7500000000011,
+        "idleAge": 0.019999999552965164
+      },
+      "ruin": {
+        "preparedTicket": 4,
+        "drawTicket": 4,
+        "elapsed": 43.7500000000011,
+        "eventId": "event-29210",
+        "triangles": 3175,
+        "replayedSeconds": 0
+      },
+      "task": {
+        "requestSequence": 4,
+        "requestedAt": 42.370000000000985,
+        "bodyId": 1,
+        "taskId": 1000001
+      },
+      "readmitted": {
+        "taskId": 1000001,
+        "requestSequence": 4,
+        "bodyId": 1,
+        "start": 43.7500000000011
+      },
+      "selection": {
+        "entityId": "structure-749",
+        "sequence": 177
+      },
+      "persisted": {
+        "elapsed": 44.45000000000116,
+        "wallOwner": false,
+        "proxy": false,
+        "taskId": "task-1000001"
+      },
+      "drain": {
+        "holdId": 32,
+        "frame": 30,
+        "boundary": {
+          "version": 1,
+          "authorityEpoch": "2a9658f9-a54c-4028-bff4-1a6d9215081f/1",
+          "nativeSession": 1,
+          "ticket": 7,
+          "effectiveTime": 44.150000000001135
+        }
+      }
+    }
+  ],
+  "tests": {
+    "kernelBaseline": {
+      "pass": 0,
+      "fail": 2,
+      "skipped": 30,
+      "log": {
+        "path": ".cache/a6-pending-wall-ruin/failed-walk-baseline.tap",
+        "sha256": "15e93740678fd6514f64a7e729d6486faf2c72d64ff943895fd76388466c5c9e"
+      }
+    },
+    "producerBaseline": {
+      "pass": 0,
+      "fail": 2,
+      "skipped": 33,
+      "log": {
+        "path": ".cache/a6-pending-wall-ruin/failed-walk-producer-red.tap",
+        "sha256": "ed6d714900031588f902c8f706e41312d9d9207d7c9ee4d69996b87259449c88"
+      }
+    },
+    "final": {
+      "pass": 223,
+      "fail": 0,
+      "skipped": 0,
+      "log": {
+        "path": ".cache/a6-pending-wall-ruin/failed-walk-final.tap",
+        "sha256": "c152d6a9f2877334b45a11530f8a5f71d64694941cf457560927601394c64823"
+      }
+    }
+  },
+  "build": {
+    "status": "compilación y empaquetado completados",
+    "log": {
+      "path": ".cache/a6-pending-wall-ruin/failed-walk-build-final.log",
+      "sha256": "d3f5e9ce178b379161302c3ec3c49b07c59479c8efcc927400e8cadeafed08b5"
+    }
+  },
+  "remaining": [
+    "Otros orígenes y combinaciones civiles, con portones, incursión, acciones y derrumbes simultáneos.",
+    "Validación integrada de A6 y de los bloques restantes."
+  ]
+}

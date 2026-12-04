@@ -149,10 +149,11 @@ static void snapshotIdleCycleBinding(IntentState& s,const NativeIdleCycleBinding
  out.insert(out.end(),b.actual.header.begin(),b.actual.header.end());
 }
 EMSCRIPTEN_KEEPALIVE int nav_idle_cycle_binding_snapshot(double actor){auto& s=state();s.idleCycleBindingResult.clear();const auto cycle=currentIdleCycle(actor);if(!cycle)return 0;snapshotIdleCycleBinding(s,*cycle->binding);return 1;}
+static int snapshotIdleStrollRequest(IntentState&,const NativeIdleStrollResourceRequest&);
 EMSCRIPTEN_KEEPALIVE int nav_idle_cycle_pending_task_snapshot(double actor,double session,double request,double task,
     double target,double slot,double generation,double requestedAt){
  auto& s=state();
- s.idleCycleBindingResult.clear();s.idleCycleExecutionResult.fill(0);s.idleCycleSourceResult.fill(0);
+ s.idleCycleBindingResult.clear();s.idleCycleExecutionResult.fill(0);s.idleCycleSourceResult.fill(0);s.strollRequestResult.fill(0);
  if(!integer(actor)||session!=double(s.session)||!s.causalClock)return 0;
  const auto found=s.activeIntents.find(uint64_t(actor));
  if(found==s.activeIntents.end())return 0;
@@ -164,12 +165,14 @@ EMSCRIPTEN_KEEPALIVE int nav_idle_cycle_pending_task_snapshot(double actor,doubl
  const auto& b=*cycle.binding;
  // The request freezes the installed program before the world reaches the hold.
  if(requestedAt<b.actual.header[5]||requestedAt>s.effectiveTime||nativeIdleCycleFinished(cycle,requestedAt))return 0;
+ const bool failedWalk=b.source.kind==1;
+ if(failedWalk&&(!b.failedRequestSource||snapshotIdleStrollRequest(s,*b.failedRequestSource)!=1))return 0;
  const auto phase=sampleNativeIdleCycle(cycle,requestedAt);
  snapshotIdleCycleBinding(s,b);
  s.idleCycleSourceResult=idleCycleBodySourceData(b.source);
  s.idleCycleExecutionResult={1,actor,b.actual.header[2],double(b.cycleSequence),requestedAt,
   phase[0],phase[1],phase[2],phase[3],phase[4],0,0,0,nativeIdleCycleEnd(cycle)};
- return 1;
+ return failedWalk?2:1;
 }
 EMSCRIPTEN_KEEPALIVE const double* nav_idle_cycle_binding_ptr(){return state().idleCycleBindingResult.data();}
 EMSCRIPTEN_KEEPALIVE int nav_idle_cycle_binding_actors(){auto& s=state();auto& out=s.idleCycleBindingResult;out.clear();std::vector<uint64_t> actors;for(const auto& [actor,intent]:s.activeIntents)if(intent.idleCycle){if(!nativeIdleCycleBodyCurrent(s,intent))return -1;if(nativeIdleCycleCurrent(s,intent))actors.push_back(actor);}std::sort(actors.begin(),actors.end());for(auto actor:actors)out.push_back(double(actor));return int(actors.size());}
