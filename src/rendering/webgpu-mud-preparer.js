@@ -4,7 +4,7 @@ import {rebuildMudGeometry} from '../../tools/trees/mud-worker-geometry.js';
 
 // Presentation only. The authority owns the confirmed samples; copy the
 // transferable buffer so checkpoints and other consumers retain their data.
-export function createWebGpuMudPreparer({worker=null,limit=16}={}){
+export function createWebGpuMudPreparer({worker=null,limit=16,blendGround=false}={}){
  const ownedWorker=worker??new Worker(new URL('../../tools/trees/mud-worker-browser.js',import.meta.url),{type:'module'});
  const queue=new MudWorkerQueue(ownedWorker,{limit}),requests=new Map();let closed=false;
  async function prepare(payload,revision,{signal,onBank,onWaterBed}={}){
@@ -17,6 +17,7 @@ export function createWebGpuMudPreparer({worker=null,limit=16}={}){
   const abort=()=>{if(requests.get(key)===token)queue.invalidate(key);};signal?.addEventListener('abort',abort,{once:true});
   try{
    const copied={...input,heights:input.heights.slice()};
+   if(blendGround)copied.edgeTerrain={positions:terrain,indices:payload.terrain.indices};
    if(input.terrainState&&payload.water?.length&&!payload.waterBed)copied.waterPositions=payload.water.slice();
    const result=await queue.request(key,revision,copied);
    if(closed||signal?.aborted||requests.get(key)!==token)throw new DOMException('Mud preparation cancelled','AbortError');
@@ -25,7 +26,7 @@ export function createWebGpuMudPreparer({worker=null,limit=16}={}){
     if(copied.waterPositions){validateWaterBed(result.waterBed);onWaterBed?.(result.waterBed);}
     onBank?.(result.bank);
    }
-   return rebuildMudGeometry(result.result);
+   return rebuildMudGeometry(result.result,blendGround);
   }finally{signal?.removeEventListener('abort',abort);if(requests.get(key)===token)requests.delete(key);}
  }
  return {prepare,dispose(){if(closed)return;closed=true;requests.clear();queue.dispose();}};

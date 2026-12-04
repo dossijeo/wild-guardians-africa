@@ -11,6 +11,26 @@ import {WebGPURenderer} from 'three/webgpu';
 import {texture,uniform} from 'three/tsl';
 import {mangroveGroundRecipe} from '../src/rendering/webgpu-material-graph-catalog.js';
 
+test('mud edges share the installed regional substrate and retire with it',async()=>{
+ const sky=new THREE.Texture(),environment={day:texture(sky),dark:texture(sky),night:uniform(0),blend:uniform(1)};
+ const tile={base:'base',normal:'normal',arh:'arh',scale:.115,normalBoost:1.3};
+ const provider=await createWebGpuMangroveGround({environment,fetchImpl:async()=>({ok:true,json:async()=>({mangrove:tile})}),imageLoader:async()=>({close(){}})});
+ const maps={map:new THREE.Texture(),normalMap:new THREE.Texture(),roughnessMap:new THREE.Texture()};
+ const canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}};
+ const renderer=new WebGPURenderer({canvas}),geometry=new THREE.PlaneGeometry();renderer.hasFeature=()=>true;
+ try{
+  provider.connectSubstrate(maps);
+  const ground=provider.createRegionalMaterial({cx:2,cz:0,groundMask:new Uint8Array(35*35*4)},new Uint8Array(35*35));
+  const patch=ground.userData.createMudPatchMaterial();
+  assert.equal(patch.substrate,ground.substrate);
+  geometry.setAttribute('qaMudEdge',new THREE.BufferAttribute(new Float32Array(4),1));
+  const builder=renderer.backend.createNodeBuilder(new THREE.Mesh(geometry,patch),renderer);
+  builder.scene=new THREE.Scene();builder.camera=new THREE.PerspectiveCamera();builder.build();
+  assert.match(builder.vertexShader,/qaMudEdge/);assert.match(builder.fragmentShader,/textureSampleLevel/);
+  let releases=0;patch.addEventListener('dispose',()=>releases++);ground.dispose();assert.equal(releases,1);
+ }finally{geometry.dispose();provider.dispose();sky.dispose();for(const t of Object.values(maps))t.dispose();}
+});
+
 test('failed mangrove initialization reports and releases the provider; cancellation propagates',async()=>{
  const errors=[],failure=Error('ground unavailable');let disposed=0;
  const value=await initializeMangroveGround({create:async()=>({update(){throw failure;},dispose(){disposed++;}}),state:{},onError:error=>errors.push(error)});

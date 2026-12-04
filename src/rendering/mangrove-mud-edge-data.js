@@ -11,16 +11,16 @@ export function* computeMudEdgeSteps(input){
  function* pause(label){yield label;}
   const {gp,gc,gn,p,origin,outlines}=input,grid=new Map();
   for(let i=0;i<gp.count;i++){if(i%256===0)yield* pause('mud-edges-grid');grid.set(mudTerrainKey(gp.getX(i),gp.getZ(i)),i);}
-  const colors=new Float32Array(p.count*3),normals=new Float32Array(p.count*3),edges=new Float32Array(p.count),vertexCache=new Map();
+  const colors=gc?new Float32Array(p.count*3):null,normals=new Float32Array(p.count*3),edges=new Float32Array(p.count),vertexCache=new Map();
   const contours=outlines.map(points=>({points,minX:Math.min(...points.map(p=>p[0])),maxX:Math.max(...points.map(p=>p[0])),minZ:Math.min(...points.map(p=>p[1])),maxZ:Math.max(...points.map(p=>p[1]))}));
   for(let i=0;i<p.count;i++){
    if(i%256===0)yield* pause('mud-edges-vertices');
    const x=p.getX(i),z=p.getZ(i),ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;
    const cacheKey=x+','+z,previous=vertexCache?.get(cacheKey);
-   if(previous!==undefined){colors.set(colors.subarray(previous*3,previous*3+3),i*3);normals.set(normals.subarray(previous*3,previous*3+3),i*3);edges[i]=edges[previous];cacheHits++;continue;}
+   if(previous!==undefined){if(colors)colors.set(colors.subarray(previous*3,previous*3+3),i*3);normals.set(normals.subarray(previous*3,previous*3+3),i*3);edges[i]=edges[previous];cacheHits++;continue;}
    uniqueVertices++;
    const corners=fx+fz<=1?[[ix,iz,1-fx-fz],[ix+1,iz,fx],[ix,iz+1,fz]]:[[ix+1,iz+1,fx+fz-1],[ix,iz+1,1-fx],[ix+1,iz,1-fz]];
-   for(const [cx,cz,w]of corners){if(w<1e-7)continue;const j=grid.get(mudTerrainKey(cx,cz));if(j===undefined)throw Error('Missing terrain interpolation vertex '+cx+','+cz);for(let k=0;k<3;k++){colors[i*3+k]+=gc.getComponent(j,k)*w;normals[i*3+k]+=gn.getComponent(j,k)*w}}
+   for(const [cx,cz,w]of corners){if(w<1e-7)continue;const j=grid.get(mudTerrainKey(cx,cz));if(j===undefined)throw Error('Missing terrain interpolation vertex '+cx+','+cz);for(let k=0;k<3;k++){if(colors)colors[i*3+k]+=gc.getComponent(j,k)*w;normals[i*3+k]+=gn.getComponent(j,k)*w}}
    let dist=Infinity;const wx=x+origin[0],wz=z+origin[1];
    const bounds=c=>Math.hypot(Math.max(c.minX-wx,0,wx-c.maxX),Math.max(c.minZ-wz,0,wz-c.maxZ));
    const scan=c=>{const contour=c.points;for(let j=0;j<contour.length;j++){

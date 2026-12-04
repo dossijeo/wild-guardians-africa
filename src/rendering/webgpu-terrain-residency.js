@@ -66,7 +66,8 @@ export function createWebGpuTerrainResidency({scene,material,waterMaterial=null,
      core.name='water-opaque-interior';core.receiveShadow=true;core.renderOrder=-1;
      water.add(core);
     }
-   }if(mudGeometry){mud=new THREE.Mesh(mudGeometry,mudMaterial);mud.position.copy(mesh.position);mud.receiveShadow=true;mud.userData.mudSurface=mudGeometry.userData;}}
+   }if(mudGeometry){if(chunkMaterial.userData.createMudPatchMaterial&&!mudGeometry.hasAttribute('qaMudEdge'))throw Error('Regional mud lacks its prepared contour');
+    mud=new THREE.Mesh(mudGeometry,chunkMaterial.userData.createMudPatchMaterial?.()??mudMaterial);mud.position.copy(mesh.position);mud.receiveShadow=true;mud.userData.mudSurface=mudGeometry.userData;}}
   catch(error){if(mesh?.parent===scene)scene.remove(mesh);if(water?.parent===scene)scene.remove(water);geometry?.dispose();if(chunkMaterial&&!borrowedMaterials.has(chunkMaterial))chunkMaterial.dispose();disposeWater();throw error;}
   if(water)waterByGround.set(mesh,water);
   const group=publisher?new THREE.Group():null;if(group){group.add(mesh);if(water)group.add(water);if(mud)group.add(mud);}

@@ -1,12 +1,13 @@
 import {
-  cameraPosition, clamp, cross, dFdx, dFdy, dot, length, materialReference,
+  attribute, cameraPosition, clamp, cross, dFdx, dFdy, dot, length, materialReference,
   max, mix, normalize, normalWorld, positionGeometry, positionWorld, pow, reflect,
-  sRGBTransferOETF, smoothstep, texture, vec2, vec3, vec4
+  sRGBTransferOETF, smoothstep, texture, uv as meshUV, vec2, vec3, vec4
 } from 'three/tsl';
 import {sampleGroundSky} from './webgpu-sky-atmosphere.js';
 import {desertToonColor} from './webgpu-desert-toon.js';
+import {globalNightLight} from './global-visual-lighting.js';
 
-export function mangroveSubstrateOutput({atlases, mud, uv, boost, sun, visibility, night, environment, groundLight, composition=null}) {
+export function mangroveSubstrateOutput({atlases, mud, uv, boost, sun, visibility, night, environment, groundLight, composition=null, patch=false}) {
   const localUV = positionGeometry.xz.add(24).div(48).mul(512).add(1).div(514);
   const cached = composition ?? materialReference('substrate', 'texture').context({getUV: () => localUV});
   const dx = dFdx(uv), dy = dFdy(uv);
@@ -38,16 +39,32 @@ export function mangroveSubstrateOutput({atlases, mud, uv, boost, sun, visibilit
       .add(bitangent.mul(n.y.mul(strength).mul(fade))).add(geometric.mul(max(n.z,.08))));
   }
   const soilNormal = normal(soilN,.55);
-  const n = normalize(mix(soilNormal, normal(mossN,boost), cached.g));
-  const color = mix(sRGBTransferOETF(soilAlbedo), mossColor, cached.g);
-  const mossLit = groundLight(color, n, cached.a, cached.b);
   const view = normalize(cameraPosition.sub(positionWorld));
-  let reflection = vec3(0);
-  if (environment) {
-    const dir = normalize(reflect(view.negate(),soilNormal));
-    reflection = sampleGroundSky(environment,dir,soilRough,night);
+  function soilLight(albedo, surfaceNormal, roughness, style) {
+    const direction = normalize(reflect(view.negate(),surfaceNormal));
+    const reflection = environment ? sampleGroundSky(environment,direction,roughness,night) : vec3(0);
+    return pow(desertToonColor({albedo,normal:surfaceNormal,view,sun,roughness,night,
+      visibility:visibility.mul(.93).add(.07),world:positionWorld,reflection,...style}).max(0),2.2);
   }
-  const soilLit = desertToonColor({albedo:soilAlbedo,normal:soilNormal,view,sun,roughness:soilRough,
-    visibility:visibility.mul(.93).add(.07),night,world:positionWorld,reflection});
-  return vec4(sRGBTransferOETF(mix(pow(soilLit.max(0),2.2),pow(mossLit,2.2),cached.g)),1);
+  let surfaceNormal = normalize(mix(soilNormal, normal(mossN,boost), cached.g));
+  let color = mix(sRGBTransferOETF(soilAlbedo), mossColor, cached.g);
+  let roughness = cached.a, ao = cached.b, patchWeight, patchLight;
+  if (patch) {
+    // The mud artwork has its own UVs and tangent basis. Its border samples the
+    // same regional substrate and interpolated terrain normal as the ground.
+    const patchUV = meshUV(), albedo = texture(mud.map,patchUV).rgb.mul(vec3(.58,.61,.64));
+    const mapped = texture(mud.normalMap,patchUV).rgb.mul(2).sub(1), packed = texture(mud.roughnessMap,patchUV);
+    const t = normalize(vec3(1,0,0).sub(geometric.mul(geometric.x))), b = normalize(cross(geometric,t));
+    const patchNormal = normalize(t.mul(mapped.x.mul(.55)).add(b.mul(mapped.y.mul(.55))).add(geometric.mul(max(mapped.z,.1))));
+    patchWeight = smoothstep(.05,.85,attribute('qaMudEdge','float'));
+    color = mix(color,sRGBTransferOETF(albedo),patchWeight);
+    surfaceNormal = normalize(mix(surfaceNormal,patchNormal,patchWeight));
+    roughness = mix(roughness,max(.30,packed.g.mul(.52)),patchWeight);
+    ao = mix(ao,packed.r,patchWeight);
+    const leaf = smoothstep(.018,.13,albedo.g.sub(albedo.r.mul(.87))).mul(smoothstep(.06,.20,albedo.g));
+    patchLight = soilLight(albedo,patchNormal,max(.04,packed.g.mul(.52)),{leaf,nightLight:globalNightLight(true,'manglares')});
+  }
+  const mossLit = groundLight(color,surfaceNormal,roughness,ao);
+  const base = mix(soilLight(soilAlbedo,soilNormal,soilRough),pow(mossLit,2.2),cached.g);
+  return vec4(sRGBTransferOETF(patch ? mix(base,patchLight,patchWeight) : base),1);
 }

@@ -5,6 +5,9 @@ import {Worker} from 'node:worker_threads';
 import {createSpatialWorld} from '../src/world/wild-engine/spatial-world.js';
 import {createSpatialTerrainView} from '../src/world/wild-engine/spatial-terrain-view.js';
 import {mudPatchGeometry} from '../src/rendering/mud-patches.js';
+import {nativeTerrainBuffer} from '../src/rendering/terrain-geometry.js';
+import {computeMudEdgeSteps} from '../src/rendering/mangrove-mud-edge-data.js';
+import {buildMudWorkerResult} from '../tools/trees/mud-worker-result.js';
 import {captureMudInputs} from '../tools/trees/mud-worker-input.js';
 import {MessageChannel} from 'node:worker_threads';
 import {createTerrainPublication} from '../src/simulation/terrain-publication.js';
@@ -27,6 +30,21 @@ test('the auxiliary mud worker reproduces native geometry from immutable samples
   for(const [name,key] of [['position','position'],['normal','normal'],['uv','uv']])assert.deepEqual(data.result[key],original.attributes[name].array);
   assert.deepEqual(data.result.userData,original.userData);assert.equal(input.heights.byteLength,0);original.dispose();
  }}finally{await worker.terminate();}
+});
+
+test('regional mud reproduces WebGL contours and terrain normals from confirmed geometry',()=>{
+ const module=new WebAssembly.Module(readFileSync(new URL('../src/world/wild-engine/spatial-savanna.wasm',import.meta.url)));
+ const core=createSpatialWorld(module);core.generate(123,0,0,'mangrove');core.addChunk(2,0);
+ const terrain=core.chunkPayload().terrain,field=createSpatialTerrainView(core),input=captureMudInputs(field,2,0,terrain.positions);
+ const ground=nativeTerrainBuffer(terrain),reference=mudPatchGeometry(field,2,0);
+ try{
+  const task=computeMudEdgeSteps({gp:ground.attributes.position,gc:ground.attributes.color,gn:ground.attributes.normal,p:reference.attributes.position,origin:[96,0],outlines:reference.userData.mudOutlines});
+  let step;do{step=task.next();}while(!step.done);
+  const patch=buildMudWorkerResult({...input,edgeTerrain:{positions:terrain.positions,indices:terrain.indices}});
+  assert.deepEqual(patch.edge,step.value.edges);assert.deepEqual(patch.normal,step.value.normals);
+  assert.deepEqual(patch.position,reference.attributes.position.array);assert.deepEqual(patch.userData,reference.userData);
+  assert.ok(patch.edge.some(x=>x<=.05)&&patch.edge.some(x=>x>=.85));
+ }finally{ground.dispose();reference.dispose();}
 });
 
 test('terrain publication transfers a private mud snapshot and preserves the journal',async()=>{

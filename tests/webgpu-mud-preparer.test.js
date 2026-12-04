@@ -13,6 +13,19 @@ const result=()=>({position:new Float32Array([0,0,0,1,0,0,0,0,1]),normal:new Flo
 test('mud preparation preserves the confirmed snapshot and returns owned geometry',async()=>{
  const worker=new WorkerFake(),preparer=createWebGpuMudPreparer({worker}),input=payload(),pending=preparer.prepare(input,1);assert.notEqual(worker.sent[0].input.heights,input.mudInputs.heights);worker.reply({id:worker.sent[0].id,result:result()});const geometry=await pending;assert.equal(geometry.attributes.position.count,3);assert.equal(input.mudInputs.heights.length,49*49);geometry.dispose();preparer.dispose();assert.equal(worker.terminated,true);
 });
+test('a regional patch requires a contour for each vertex before admission',async()=>{
+ const worker=new WorkerFake(),preparer=createWebGpuMudPreparer({worker,blendGround:true}),input=payload();
+ input.terrain.indices=new Uint16Array([0,49,1]);input.terrain.positions[3]=1;
+ try{
+  const pending=preparer.prepare(input,1);
+  assert.equal(worker.sent[0].input.edgeTerrain.indices,input.terrain.indices);
+  worker.reply({id:worker.sent[0].id,result:result()});
+  await assert.rejects(pending,/mud edges/);
+  const next=preparer.prepare(input,2),edge=new Float32Array([0,.42,1.2]);
+  worker.reply({id:worker.sent[1].id,result:{...result(),edge}});
+  const mesh=await next;assert.equal(mesh.attributes.qaMudEdge.array,edge);mesh.dispose();
+ }finally{preparer.dispose();}
+});
 test('water triangles stay available to the checkpoint while the worker builds the bed',async()=>{
  const worker=new WorkerFake(),preparer=createWebGpuMudPreparer({worker}),input=payload();
  input.mudInputs.terrainState={version:1,biome:'mangrove',seed:1,settlements:[]};

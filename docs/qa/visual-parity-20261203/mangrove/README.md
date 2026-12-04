@@ -10,11 +10,24 @@ En la parcela delante de la aldea, el barro WebGPU se veía marrón oscuro de d�
 
 Se cargó la misma partida de semilla 123 desde **Continuar**, con calidad media, cámara fija y 25 regiones residentes. El rectángulo de 58 × 25 píxeles incluye la transición con el suelo. Un segundo recorte interior da la misma dirección de mejora. La comparación conserva antes y después en PNG e identifica por separado el reloj, la cámara y la huella de la partida. Se recupera el detalle de la tierra de noche. En la escena amplia todavía se distingue el borde duro del parche y el verde más intenso del musgo. [Mediciones y coordenadas](metrics.json) · [Referencia WebGL](../scenes/manglares-gl-day.png) · [Antes](mud-day-before.png) · [Después](mud-day-after.png)
 
-## El sustrato bajo el barro
+## El reflejo y el contorno del barro
 
 En un control posterior con la aldea y el arbolado ya integrados se separaron cuatro contribuciones en la imagen de ambos motores. Sobre 193 píxeles interiores con albedo visible, el error medio fue inferior a dos niveles por canal. En otros 202 píxeles interiores, el reflejo WebGPU era negro en los tres canales. El reflejo WebGL daba de media (62, 80, 119) en RGB8. El material WebGPU multiplicaba la luz del cielo por el progreso del fundido del agua. Este valor permanecía en cero al abrir la partida pausada incluso después de cargar ambos panoramas.
 
 El barro ordinario usa ahora la misma muestra de cielo confirmado que el terreno. En el rectángulo de 58 × 25 píxeles, el error RGB8 bajó de 23,16 a 12,17 de día, de 21,11 a 13,58 al atardecer y de 18,97 a 15,68 de noche. Las normales y la transición con el musgo aún difieren. En los nueve píxeles más externos de la máscara diurna, el error subió de 20,44 a 22,48. Las tres filas muestran el mismo parche en los tres horarios; las columnas corresponden a WebGL, WebGPU anterior y WebGPU con el reflejo recuperado. [Ampliación del parche](mudsky.webp) · [Mediciones por canal, zona y horario](mudsky.json)
+
+La integración siguiente recupera la transición gradual con el musgo y el relieve del interior. El Worker calcula la distancia al contorno y la normal interpolada a partir de los triángulos de terreno de la revisión. El material del parche lee la textura regional del mismo suelo, mezcla los dos materiales y conserva las coordenadas propias de la textura de barro. El primer dibujo que lee esa textura exige su preparación, incluso cuando solo se ve el parche. La retirada de la región libera también el material del parche.
+
+| Error medio RGB8 en la vista del poblado | Día | Atardecer | Noche |
+|---|---:|---:|---:|
+| Parche completo, tras recuperar el cielo | 12,17 | 13,58 | 15,68 |
+| Parche completo, tras integrar el contorno | **2,31** | **2,10** | **1,67** |
+| Transición barro–musgo, 624 píxeles | 1,86 | 1,67 | 1,33 |
+| Interior, 778 píxeles | 2,80 | 2,55 | 2,04 |
+
+El parche alcanza paridad cercana en el encuadre del poblado, en calidad media, desde Continuar. Se distinguen las mismas grietas, sombras y transición al musgo en los tres horarios. La reconstrucción CPU de las 25 regiones contabilizó 174 parches y 435.912 bytes adicionales de distancias de vértice. Al prepararlas se copiaron en total 1.411.500 bytes de posiciones e índices al Worker. El cálculo ocurre al preparar la región. Esta prueba no midió cadencia. [Comparación en partida](mudblend.webp) · [Máscaras, recursos y envíos](mudblend.json)
+
+## El sustrato bajo el barro
 
 En la región (2, 0), el WebGL ordinario había instalado su textura `fixed512` en el material del terreno. Se leyeron los 514 × 514 texels RGBA8 del render target, incluido el borde, y se conservaron el rectángulo, la semilla y las dos máscaras originales. En un pase WebGPU de diagnóstico se usaron las mismas texturas ARH de musgo y tierra. El error medio de cada canal fue 0,058 para la mezcla de orientaciones de musgo, 0,039 para la cobertura de musgo sobre tierra, 0,013 para la oclusión ambiental y 0,009 para la rugosidad. Los errores máximos fueron 8, 8, 2 y 1 niveles respectivamente. El alfa del PNG contiene rugosidad. [Textura WebGL extraída](substrate-webgl.png) · [Textura WebGPU de diagnóstico](substrate-webgpu-probe.png) · [Entradas de la región](substrate-inputs.json)
 

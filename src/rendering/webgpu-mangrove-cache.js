@@ -39,10 +39,10 @@ export function createMangroveCache({moss, soil, seed, scale}) {
     const region = {quad: new QuadMesh(bake), target};
     material.substrate = target.texture;
     material.userData.ownedTerrainTextureBytes = mipBytes + bank.byteLength + payload.groundMask.byteLength;
-    pending.set(material, region);
+    pending.set(target.texture, region);
     material.addEventListener('dispose', () => {
-      pending.delete(material);
-      recorded?.materials.delete(material);
+      pending.delete(target.texture);
+      recorded?.textures.delete(target.texture);
       ground.dispose();
       shore.dispose();
       bake.dispose();
@@ -51,23 +51,26 @@ export function createMangroveCache({moss, soil, seed, scale}) {
   }
   function presented(sequence) {
     if (!recorded || recorded.sequence !== sequence) return;
-    for (const material of recorded.materials) if (pending.delete(material)) completed++;
+    for (const image of recorded.textures) if (pending.delete(image)) completed++;
     recorded = null;
   }
   function render(renderer, scene, sequence) {
     if (!pending.size) return;
-    const materials = new Set();
-    scene.traverseVisible(object => { if (pending.has(object.material)) materials.add(object.material); });
-    if (!materials.size) return;
+    const textures = new Set();
+    scene.traverseVisible(object => {
+      const image = object.material?.substrate;
+      if (pending.has(image)) textures.add(image);
+    });
+    if (!textures.size) return;
     const previous = renderer.getRenderTarget();
     try {
-      for (const material of materials) {
-        const {target, quad} = pending.get(material);
+      for (const image of textures) {
+        const {target, quad} = pending.get(image);
         renderer.setRenderTarget(target);
         quad.render(renderer);
       }
     } finally { renderer.setRenderTarget(previous); }
-    recorded = {sequence, materials};
+    recorded = {sequence, textures};
     if (sequence === null) presented(null);
   }
   return {attach, render, presented, status: () => ({pending: pending.size, completed})};
