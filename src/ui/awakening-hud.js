@@ -51,6 +51,7 @@ export class AwakeningHud {
     const placement=awakeningHudPlacement(dims,{statsRight:dims.statsRight??days.offsetLeft+days.offsetWidth,menuLeft:dims.menuLeft??menu.offsetLeft,safeBottom});
     this.element.classList.toggle('is-medallion',placement.portrait);
     this.element.classList.toggle('is-compact-medallion',placement.portrait&&placement.width<65);
+    this.element.classList.toggle('is-header',!placement.portrait&&!placement.noticeOffset);
     Object.assign(this.element.style,{left:placement.left===undefined?'auto':placement.left+'px',right:placement.right===undefined?'auto':`calc(${placement.right}px + env(safe-area-inset-right, 0px))`,top:placement.top+'px',width:placement.width+'px',height:placement.height+'px'});
     this.element.style.setProperty('--awakening-size',placement.width+'px');
     const notices=this.stage.querySelector('#notices');

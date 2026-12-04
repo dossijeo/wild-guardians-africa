@@ -29,7 +29,8 @@ function layout(w,h){
 }
 test('loading layout uses known HUD bounds while hidden DOM offsets are zero',()=>{
  const previous=globalThis.getComputedStyle;globalThis.getComputedStyle=()=>({paddingBottom:'0'});
- const hidden={offsetLeft:0,offsetWidth:0,style:{}},element={style:{setProperty(){}},classList:{toggle(){}},querySelector:()=>hidden},hud={element,stage:{querySelector:()=>hidden}};
+ const classes=new Map(),hidden={offsetLeft:0,offsetWidth:0,style:{}};
+ const element={style:{setProperty(){}},classList:{toggle:(name,on)=>classes.set(name,on)},querySelector:()=>hidden},hud={element,stage:{querySelector:()=>hidden}};
  try{
   const {dims}=layout(1280,720);
   AwakeningHud.prototype.layout.call(hud,dims);
@@ -37,6 +38,11 @@ test('loading layout uses known HUD bounds while hidden DOM offsets are zero',()
   assert.equal(parseFloat(element.style.top)+27,dims.headerCenterY);
   assert.equal(element.style.width,'180px');
   assert.equal(element.style.height,'54px');
+  assert.equal(classes.get('is-header'),true);
+  for(const [w,h] of [[480,270],[390,844]]){
+   AwakeningHud.prototype.layout.call(hud,layout(w,h).dims);
+   assert.equal(classes.get('is-header'),false);
+  }
  }finally{if(previous===undefined)delete globalThis.getComputedStyle;else globalThis.getComputedStyle=previous;}
 });
 for(const [w,h] of [[1920,1080],[1280,720],[1024,768],[853,525],[844,390],[740,360],[640,360],[568,320],[480,270],[390,844],[360,640],[320,568],[768,1024]])
