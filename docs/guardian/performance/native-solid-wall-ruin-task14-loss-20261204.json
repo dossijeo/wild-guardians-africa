@@ -452,10 +452,39 @@
       "path": ".cache/a6-moving-ruin/terminal-ruin-recheck.tap",
       "sha256": "d6e8a4bc4e8080bd0c071f32f345037931254d706a6af1b0c0ee282abe40f826"
     },
-    "checks": "Idle y Task14 con READY retenido, en el fence y tras GO. El reemplazo tras GO rechaza un paquete sin su reloj y una frontera obsoleta. El relevo antes de GO confirma 0,01 s pendientes, ejecuta el subpaso una sola vez y exige un ticket nuevo."
+    "checks": "Idle y Task14 con READY retenido, en el fence y tras GO. El reemplazo tras GO rechaza un paquete sin su reloj y una frontera obsoleta. El relevo antes de GO confirma 0,01 s pendientes, ejecuta el subpaso una sola vez y exige un ticket nuevo.",
+    "regression": {
+      "command": "node --test --test-concurrency=1 tests/native-gate-removal-authority.test.js tests/native-barrier-quiescence.test.js tests/native-barrier-mutation-evidence.test.js tests/native-task-wall-handoff.test.js tests/native-ordinary-worker-recovery-pair.test.js tests/native-terminal-worker-task-recovery.test.js",
+      "report": {
+        "path": ".cache/a6-moving-ruin/terminal-ruin-regression.tap",
+        "sha256": "e778595b521a4c6699f278a1a36f8cc5a4d124b3b57f7c1547acee348578c7f6"
+      },
+      "passed": 173,
+      "failed": 0,
+      "skipped": 0
+    }
+  },
+  "webPackage": {
+    "profile": "WebGPU Worker con Draw remoto y ciclo nativo. Ambos builds de Vite terminan.",
+    "comparison": {
+      "path": ".cache/a6-moving-ruin/recovery-package-comparison.json",
+      "sha256": "5ae7aa2159b0b54ed89808b313d90beddfd4b506a84ed3973674146eb0590c16"
+    },
+    "baseline": {"revision": "204e9f865", "files": 1251, "bytes": 789387650},
+    "withRecovery": {"revision": "0f22d78d8", "files": 1251, "bytes": 789389161},
+    "sharedStaticFiles": 1176,
+    "sharedStaticBytes": 768662534,
+    "sharedStaticFilesByteIdentical": true,
+    "validatorLimits": {"files": 1000, "bytes": 500000000},
+    "limit": "El verificador de itch.io rechaza ambos paquetes. La preimagen se construyó sustituyendo los cuatro módulos de producto por los blobs de la revisión anterior en el mismo árbol."
   },
   "open": {
     "pendingTask": {
+      "stationaryWitness": {
+        "path": ".cache/a6-moving-ruin/inspect-pending-task-cut.json",
+        "sha256": "6d0a86134bfa2bc17ae4b38f0f9f306c6dd2b78b51c20ee837a32646e4d3fa7b",
+        "result": "A t43,74 el cuerpo 1 sigue en AwaitingResources con la solicitud 5. El comparador nativo del cuerpo estacionario devuelve 1 con cancel=0 y devuelve −2 ante otra secuencia o una pose desplazada 1 mm. El último Draw conserva el Idle congelado a t42,37."
+      },
       "probe": {
         "path": ".cache/a6-moving-ruin/pending-task-cut.mjs",
         "sha256": "7c03a44372f56d51ab7397c2c8bff1602ba0d9d99a9976ce95757345650216f7"
