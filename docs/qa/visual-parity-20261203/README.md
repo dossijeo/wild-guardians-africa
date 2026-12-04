@@ -14,7 +14,7 @@ Se volvió a abrir cada partida desde **Continuar** en ambos motores. Las doce a
 
 | Vista diurna | Error RGB medio sobre 255 | Percentil 95 por canal | Qué se aprecia en la comparación |
 |---|---:|---:|---|
-| Desierto | 3,61 | 20 | La arena cercana conserva el relieve. La mayor diferencia aparece en las dunas del fondo. |
+| Desierto | 3,61 | 20 | La mayor diferencia aparecía en las dunas del fondo. Al integrar después la niebla, el error medio de este mismo encuadre bajó a **0,95**. [Comparación](terrain-sky/desert-dune-fog.webp) |
 | Sabana | 2,67 | 16 | El poblado coincide en forma y luz. Resaltan el tejado de la casa de trabajo y el agua del fondo. |
 | Gran Río | 3,28 | 18 | Se reconocen el desgaste del camino y las islas de hierba. Persisten diferencias de grano y de arbolado distante. |
 | Manglares | 1,87 | 12 | El barro y el musgo se leen de forma parecida. Hay diferencias en el estanque y en algunas copas. |
@@ -472,7 +472,7 @@ Al recuperar la textura quedó expuesta una segunda diferencia. El material est�
 
 | Bioma | Referencia artística | Integración ordinaria medida | Diferencia que queda |
 |---|---|---|---|
-| Desierto | Duna con normal aérea, microdesgaste residual, mesorrelieve y bandas suaves. | Mismo recurso `aerial_beach_01-normal.png`, escala 1/30, amplitud 0,65, desgaste 0,55 y base geométrica de borde/especular. | Se recupera el relieve en el suelo desnudo. Las dunas lejanas ya están presentes. Persisten diferencias de atmósfera a distancia, vegetación y materiales de portón. |
+| Desierto | Duna con normal aérea, microdesgaste residual, mesorrelieve y bandas suaves. | Mismo recurso `aerial_beach_01-normal.png`, escala 1/30, amplitud 0,65 y desgaste 0,55. La arena cercana y la del horizonte comparten la niebla del perfil. | Paridad cercana del suelo comprobada de día, al atardecer y de noche. Quedan diferencias en vegetación, sombras y portones que se miden por separado. [Máscara y mediciones](terrain-sky/desert-dune-fog.json) |
 | Sabana | `savannaGround=fine`, hierba continua con máscara y detalle en árboles cercanos. | Luz diurna del suelo y de la hierba, luz nocturna 1,55 y aldea graduada. El centro dañado recupera la textura y su transferencia de pantalla. El suelo regional prolonga el cauce y el terreno detrás de la aldea. | Persisten diferencias de árboles, distribución visible de cobertura y suelo en zonas de desgaste. |
 | Gran Río | Suelo fino, islas de aldea, ribera terrosa, agua regional. | Suelo, luz nocturna de hierba, aldea y superficie lejana integrados. El cauce cercano usa la profundidad y la distancia al borde de la referencia. La transparencia y el reflejo del cielo se cotejaron de día, al atardecer y de noche. | Quedan la unión con el agua lejana y la continuidad del reflejo durante un movimiento sostenido. |
 | Manglares | Sustrato completo, musgo en dos orientaciones, mezcla con tierra y sedimento por distancia a agua, Holly con dos rangos y caché `fixed512`. | El terreno ordinario combina tierra y musgo con su caché regional de cobertura, orientación, oclusión y rugosidad. Se verificaron 25 regiones y tres horarios desde Continuar. Holly tiene iluminación nocturna y dos rangos validados en NVIDIA. El suelo recupera la radiancia del cielo al entrar y la gradación del musgo del perfil Holly. [Comparación en tres horarios](mangrove/lighting/comparison.jpg). | El lecho óptico y la transparencia recuperan la orilla del agua regional en los tres horarios. En el estuario distante se verificaron la lámina reflectante y su recorte. Quedan el detalle del reflejo, el sedimento en la orilla cercana, los contrastes en los helechos y las sombras. [Agua antes y después](mangrove/water/comparison.jpg). Queda medir el coste al entrar nuevas regiones en cámara. [Suelo, barro y orilla](mangrove/README.md) |
@@ -509,6 +509,16 @@ Los valores son errores absolutos medios de canal RGB de 8 bits frente a WebGL. 
 El material vuelve a usar tres imágenes compartidas por los 25 terrenos, 8.815.139 bytes de archivos fuente en conjunto. Cada imagen pasa por la preparación de texturas existente. El control de filtrado verifica los seis mapas del cañón y la variante separada de cada bioma. Estas capturas con la partida pausada miden apariencia; queda por medir el coste de carga y de dibujo en movimiento.
 
 ## Horizonte de Gran Cañón y Desierto
+
+**Niebla sobre las dunas de Desierto.** En el material WebGL que dibujó la arena, la niebla mezcla el color de pantalla con la paleta atmosférica entre 90 y 480 m de profundidad de cámara. WebGPU omitía esa mezcla. En el encuadre diurno, desactivar solo la niebla en la arena WebGL redujo de 32,58 a 1,46 niveles la diferencia con el WebGPU anterior en las dunas más lejanas. Reactivarla reprodujo exactamente la imagen inicial. El material ordinario de las dunas usa ahora el mismo cálculo de niebla que el Cañón, después del color del suelo y de las raíces. El horizonte y las regiones cercanas comparten el color atmosférico de la hora presentada.
+
+| Hora | Píxeles de duna con al menos un 25 % de niebla | Error RGB medio en esos píxeles tras el ajuste | Error de la escena completa |
+|---|---:|---:|---:|
+| Día | 24.862 | 0,68 | 0,95 |
+| Atardecer | 18.315 | 0,33 | 1,38 |
+| Noche | 18.323 | 0,28 | 1,12 |
+
+Las parejas entraron por Continuar. De día se usó la partida de semilla 983. Para las otras dos horas se usó la partida de semilla 712 con el trabajador ya refugiado. La prueba conservó cámara, hora y guardado dentro de cada pareja. Una apertura del guardado de dos trabajadores agotó el plazo de recursos y cambiar el horario de otro guardado civil invalidó su turno. Ninguna de esas aperturas aportó píxeles a la medida. Se reutilizan las mismas mallas y el mismo pase de color. [Escenas y recortes de las dunas](terrain-sky/desert-dune-fog.webp) · [Máscaras, controles inversos y datos de cada envío](terrain-sky/desert-dune-fog.json)
 
 En Gran Cañón, el hueco azul al final del cauce correspondía a terreno ausente. Desde **Continuar**, la partida WebGPU dibuja las paredes y el río más allá de las 25 regiones cercanas. En la partida de Desierto, el área cercana tiene 12 regiones en un rectángulo de 4 × 3. La forma que delimita el horizonte se obtiene de las regiones efectivamente presentadas. [Imágenes comparadas](horizon/comparison.jpg) · [Mediciones y coordenadas](horizon/metrics.json)
 

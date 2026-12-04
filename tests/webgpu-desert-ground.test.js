@@ -46,3 +46,25 @@ test('desert quality updates a shared uniform without changing the material grap
  const provider=await createWebGpuDesertGround({fetchImpl,imageLoader:async()=>({close(){}})}),material=provider.create({cx:0,cz:0}),graph=material.outputNode;
  try{assert.equal(provider.detailStrength,1);provider.setQuality('muy_baja');assert.equal(provider.detailStrength,.6);assert.equal(material.outputNode,graph);provider.setQuality('alta');assert.equal(provider.detailStrength,1);assert.equal(material.outputNode,graph);assert.throws(()=>provider.setQuality('invalid'),/quality/);}finally{material.dispose();provider.dispose();}
 });
+
+test('both resident dunes and the desert horizon apply the approved fog after display transfer',async()=>{
+ const provider=await createWebGpuDesertGround({fetchImpl,imageLoader:async()=>({close(){}})});
+ const geometry=new THREE.PlaneGeometry();
+ geometry.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count*3).fill(.5),3));
+ const canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}};
+ const renderer=new WebGPURenderer({canvas});
+ renderer.hasFeature=()=>true;
+ try{
+  for(const local of [true,false]){
+   const material=provider.create({cx:0,cz:0},{local});
+   try{
+    const builder=renderer.backend.createNodeBuilder(new THREE.Mesh(geometry,material),renderer);
+    builder.scene=new THREE.Scene();
+    builder.camera=new THREE.PerspectiveCamera();
+    builder.build();
+    assert.match(builder.fragmentShader,/smoothstep\( 90\.0, 480\.0, \( - v_positionView\.z \) \)/);
+    assert.match(builder.fragmentShader,/output\.color = vec4<f32>\( mix\( sRGBTransferOETF\(/);
+   }finally{material.dispose();}
+  }
+ }finally{geometry.dispose();provider.dispose();}
+});
