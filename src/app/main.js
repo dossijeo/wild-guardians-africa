@@ -372,7 +372,8 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
          if(source.elapsed!==encounterCut.at)throw Error('Encounter Home startup moved the saved clock');
          initialSequence=source.sequence;
         }
-        await attachWebGpuNativeResources({client:gpuClient,runtime,initialSequence,isCurrent});
+        await attachWebGpuNativeResources({client:gpuClient,runtime,initialSequence,isCurrent,
+          ...(mixedCut?.homeRecovery?{restoredHome:mixedCut,signal:owner.loading?.signal}:{})});
         if(mixedCut)await publishSettledMixedFlightStartup({client:gpuClient,runtime,cut:mixedCut,isCurrent,signal:owner.loading?.signal});
         if(strikeCut)await publishShelteredCenterStrikeStartup({client:gpuClient,runtime,cut:strikeCut,isCurrent,signal:owner.loading?.signal});
         if(encounterCut)await publishEncounterMotionStartup({client:gpuClient,runtime,cut:encounterCut,isCurrent,signal:owner.loading?.signal});

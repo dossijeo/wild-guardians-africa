@@ -89,6 +89,10 @@ export function copyRefugeReturnCheckpoint(value){
 function recoveredRefugeMatches(state,worker,animal,spawn,home,saved){
   if(saved.firstImpact===undefined)return worker.hits===0;
   if(state.biome!=='desierto'||worker.hits!==1||worker.recovery||worker.recoveryExitRemaining||worker.fallRemaining)return false;
+  return recoveredFlightImpactMatches(state,worker,animal,spawn,home,saved);
+}
+
+export function recoveredFlightImpactMatches(state,worker,animal,spawn,home,saved){
   const hits=state.events.filter(row=>row.type==='WorkerHit'&&row.targetId===worker.id&&row.simulationTime>=spawn.simulationTime);
   const fact=hits[0],impact=fact?.nativeHomeImpact;
   if(hits.length!==1||fact.id!=='event-'+saved.firstImpact||fact.animalId!==animal.id||fact.simulationTime>state.elapsed||

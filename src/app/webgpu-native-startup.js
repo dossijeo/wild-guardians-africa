@@ -2,10 +2,11 @@ import {isActiveGateMechanism,isFixedGate} from '../world/gate-passages.js';
 import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,savedRaidStrike} from '../simulation/raids.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {nativeEncounterCheckpointActors} from '../simulation/native-encounter-checkpoint.js';
+import {nativeRaidFlightCheckpointActors} from '../simulation/native-raid-flight-checkpoint.js';
 
 // Wire the existing resource endpoint once, after native control is attached.
 // The authority's existing handshake, not the transfer, certifies readiness.
-export async function attachWebGpuNativeResources({client,runtime,isCurrent,initialSequence=null,channelFactory=()=>new MessageChannel()}={}){
+export async function attachWebGpuNativeResources({client,runtime,isCurrent,initialSequence=null,restoredHome=null,signal=null,channelFactory=()=>new MessageChannel()}={}){
  if(typeof client?.attachNativeResourcePreparation!=='function'||typeof runtime?.attachNativeResourcePreparation!=='function'||typeof isCurrent!=='function'||typeof channelFactory!=='function')throw TypeError('Invalid native resource startup');
  if(!isCurrent())throw Error('World changed during native resource startup');
  if(initialSequence!==null){
@@ -14,6 +15,16 @@ export async function attachWebGpuNativeResources({client,runtime,isCurrent,init
   // Draw the initial confirmed publication before starting that timeout.
   await client.waitForCurrentFrame({minSequence:initialSequence});
   if(!isCurrent())throw Error('World changed during native resource startup');
+ }
+ if(restoredHome){
+  const {actorId,animalId,at,homeRecovery}=restoredHome;
+  if(restoredHome.version!==5||typeof client.inspect!=='function')throw TypeError('Invalid restored Home startup');
+  // Keep cold rig admission outside the authority's timed request. The
+  // prepared route and its first submission still have to prove both owners.
+  await waitSavedStartup({isCurrent,signal},'Restored Home sources',async()=>{
+   const inspection=await client.inspect({restoredHomeSource:{actorId,animalId,at,exitRemaining:homeRecovery.exitRemaining}});
+   return inspection.restoredHomeSourceReady===true;
+  });
  }
  const channel=channelFactory();
  try{
@@ -32,6 +43,7 @@ export async function attachWebGpuNativeResources({client,runtime,isCurrent,init
 // Acquired mixed motion owes both saved origins before the clock runs.
 export function settledMixedFlightStartup(state){
  const cut=state.workerNativeAuthorityCheckpoint?.raidFlight;
+ if(cut?.version===5)return nativeRaidFlightCheckpointActors(state,cut).marker;
  if(state.raid?.daytime!==false||cut?.version!==1||!cut.homePath?.length||
     cut.homePending||cut.homeOpening||cut.retreat||cut.farmStop)return null;
  if(cut.strike){
@@ -94,6 +106,25 @@ export function publishCivilFarmGateStartup(options={}){
 }
 
 async function publishSavedStartup({client,runtime,cut,isCurrent,signal=null},label,submitted){
+ return waitSavedStartup({isCurrent,signal},label,async check=>{
+  // A commit changes Game but its successor may need Surface to adopt that
+  // change. Publish the real cut, not an advance or a synthetic receipt.
+  const receipt=await runtime.submit({kind:'snapshot'});
+  check();
+  if(receipt.elapsed!==cut.at)throw Error(`${label} startup moved the saved clock`);
+  const inspection=await client.inspect();
+  check();
+  const {consumer}=inspection.drawExecution??{};
+  if(!consumer||consumer.failed)throw Error(`${label} startup lost its Draw owner`);
+  const {nativeRouteFrame:frame,nativeCausalClock:clock}=consumer;
+  if(clock?.committedThrough>cut.at||frame?.clockElapsed>cut.at)throw Error(`${label} Draw advanced before startup`);
+  if(clock?.committedThrough!==cut.at||frame?.clockElapsed!==cut.at)return null;
+  const bindings=submitted(frame.bindings,clock,cut);
+  return bindings?{frame:frame.sequence,clock,...bindings}:null;
+ });
+}
+
+async function waitSavedStartup({isCurrent,signal},label,poll){
  const deadline=AbortSignal.timeout(30000),lifetime=signal?AbortSignal.any([signal,deadline]):deadline;
  const check=()=>{lifetime.throwIfAborted();if(!isCurrent())throw Error(`World changed during ${label.toLowerCase()} startup`);};
  let abort;
@@ -105,21 +136,9 @@ async function publishSavedStartup({client,runtime,cut,isCurrent,signal=null},la
   return await Promise.race([cancelled,(async()=>{
    for(;;){
     check();
-    // A commit changes Game but its successor may need Surface to adopt that
-    // change. Publish the real cut, not an advance or a synthetic receipt.
-    const receipt=await runtime.submit({kind:'snapshot'});
+    const result=await poll(check);
     check();
-    if(receipt.elapsed!==cut.at)throw Error(`${label} startup moved the saved clock`);
-    const inspection=await client.inspect();
-    check();
-    const {consumer}=inspection.drawExecution??{};
-    if(!consumer||consumer.failed)throw Error(`${label} startup lost its Draw owner`);
-    const {nativeRouteFrame:frame,nativeCausalClock:clock}=consumer;
-    if(clock?.committedThrough>cut.at||frame?.clockElapsed>cut.at)throw Error(`${label} Draw advanced before startup`);
-    if(clock?.committedThrough===cut.at&&frame?.clockElapsed===cut.at){
-     const bindings=submitted(frame.bindings,clock,cut);
-     if(bindings)return {frame:frame.sequence,clock,...bindings};
-    }
+    if(result)return result;
     // Bounded to cold startup; no scheduler or polling in simulation ticks.
     await new Promise(resolve=>setTimeout(resolve,125));
    }
@@ -143,11 +162,16 @@ export function publishSettledMixedFlightStartup(options={}){
  return publishSavedStartup(options,'Mixed flight',(bindings,clock,cut)=>{
   const home=bindings.find(r=>r.nativeHome?.actorId===cut.actorId&&r.nativeHome.sourceRequest?.raidSpawnSequence===cut.spawnSequence&&
    isSavedOrigin(r,r.nativeHome,clock,cut.at)&&
-   (!cut.strike||Object.keys(cut.workerPose).every(key=>r.nativeHome.sourceRequest.pose[key]===cut.workerPose[key])));
+   (!cut.strike&&!cut.homeRecovery||Object.keys(cut.workerPose).every(key=>r.nativeHome.sourceRequest.pose[key]===cut.workerPose[key]))&&
+   (!cut.homeRecovery||r.nativeHome.worldBoundary.effectiveTime===cut.at&&r.nativeHome.sourceRequest.flightRecoveryHit===cut.homeRecovery.firstImpact&&
+    r.nativeHome.sourceRequest.recoveryExit===cut.homeRecovery.exitRemaining));
   const animal=bindings.find(r=>r.nativeAnimalCrop?.actorId===cut.animalId&&(cut.strike?
    matchesSavedStrikeOrigin(r,clock,cut.at,cut.strike,nativeEntityNumericId(cut.animalPose.targetId),undefined)&&
     ['x','z','yaw','phase'].every(key=>r.nativeAnimalCrop[key]===cut.animalPose[key]):
-   r.nativeAnimalCrop.kind===26&&r.nativeAnimalCrop.purpose==='center'&&isSavedOrigin(r,r.nativeAnimalCrop,clock,cut.at)));
+   r.nativeAnimalCrop.kind===26&&r.nativeAnimalCrop.purpose==='center'&&isSavedOrigin(r,r.nativeAnimalCrop,clock,cut.at)&&
+   (!cut.homeRecovery||r.nativeAnimalCrop.worldBoundary.effectiveTime===cut.at&&r.nativeAnimalCrop.targetId===nativeEntityNumericId(cut.animalPose.targetId)&&
+    ['x','z','yaw','phase'].every(key=>r.nativeAnimalCrop[key]===cut.animalPose[key]))));
+  if(cut.homeRecovery&&home?.nativeHome.bodyId===animal?.nativeAnimalCrop.bodyId)return null;
   return home&&animal?{home,animal}:null;
  });
 }

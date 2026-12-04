@@ -783,7 +783,13 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
    p.home->centerFlight={mode==5?restored->source:ai.animalRouteRequest,s.effectiveTime};
    return 1;
   }
-  if(source->flightRecoveryHit)return mode==2&&p.home->centerFlight.animal&&p.home->centerFlight.readyAt==s.effectiveTime?1:0;
+  if(source->flightRecoveryHit){
+   if(!coldRecoveredFlightHome(*source))return mode==2&&p.home->centerFlight.animal&&p.home->centerFlight.readyAt==s.effectiveTime?1:0;
+   if(mode!=1||!center||!ar||!animalRouteRequestCurrent(s,ai)||!p.home->route.gateReservations.empty())return -2;
+   if(!separatedFlightRoutes(home,crop,reach))return 0;
+   p.home->centerFlight={ai.animalRouteRequest,s.effectiveTime};
+   return 1;
+  }
   if(mode==5){
    if((!center&&!carryCrop)||restored->flightHome!=source)return -2;
    double contact;

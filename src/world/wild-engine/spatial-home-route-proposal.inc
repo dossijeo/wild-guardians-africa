@@ -9,6 +9,9 @@ static bool homeRouteSourceCurrent(const IntentState& s,const PendingNativeMotio
   (d.homeRequestSource?intent.homeRequest==d.homeRequestSource&&nativeHomeRequestBodyCurrent(s,intent):intent.settlementBinding==d.stationarySource&&nativeSettlementBodyCurrent(s,intent));
 }
 static bool separatedFlightRoutes(const ReservationPath&,const ReservationPath&,double);
+static bool coldRecoveredFlightHome(const NativeHomeResourceRequest& source){
+ return source.flightRecoveryHit&&source.restoredRaidFlight;
+}
 static const RouteSlot* recoveredFlightHomePeer(const IntentState& s,const NativeHomeResourceRequest& source){
  const auto& q=s.homeEncounterImpact;
  if(!q||!q->consumed||!q->recovered||q->spawn!=source.raidSpawnSequence||q->worker!=source.actor||
@@ -75,7 +78,14 @@ static int stageHomeRoute(double actor,double session,double sourceSequence){
  }
  s.reservationResult.fill(0);d.gates=s.gates;
  result=proveGateRouteAdmission(s,found->second,d.route,d.body,body,d.gates,d.boundaries,false,nullptr,d.stationarySource.get(),d.homeRequestSource.get());if(result!=1)return result;
- if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!proveRecoveredFlightHome(s,d))return 0;
+ if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit){
+  if(coldRecoveredFlightHome(*d.homeRequestSource)){
+   if(s.gates.size()!=1||!d.route.gateReservations.empty()||!gateStaticProofCurrent(s))return -2;
+   const auto& gate=s.gates.begin()->second;
+   if(!gate.mesh||gate.mesh->id!=1||gate.status!=0||!gate.defined||gate.target!=1||
+      !gate.crossings.empty()||gateMotionPending(gate,s.effectiveTime)||gateOpening(gate,s.effectiveTime)!=1)return -2;
+  }else if(!proveRecoveredFlightHome(s,d))return 0;
+ }
  result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;
  auto& p=s.barrierProposal;p.kind=18;captureNativeMotionRows(d);const auto& route=d.route;
  d.header={1,actor,double(d.body),double(d.generation),double(nextGateRouteGeneration(d.generation)),double(route.profile),double(route.motionFlags),route.radius,
@@ -112,21 +122,21 @@ EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_commit_bound(double session,dou
  auto& s=state();const auto& p=s.barrierProposal;if(!p.pending||p.kind!=18||!p.home||!integer(preparedTicket))return -1;
  const int valid=takeWorldMutationBoundary(session,ticket,sequence,time,clockSequence,18);if(valid!=1)return valid;
  const auto& d=*p.home;if(!homeRouteSourceCurrent(s,d)||d.slot>s.routeSlots.size()||d.slot<s.routeSlots.size()&&(s.routeSlots[d.slot].active||s.routeSlots[d.slot].generation!=d.generation)){clearWorldMutationProposal(s.barrierProposal);return -2;}
- const auto* recoveryPeer=d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit?
+ const bool coldRecovered=d.homeRequestSource&&coldRecoveredFlightHome(*d.homeRequestSource);
+ const auto* recoveryPeer=d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!coldRecovered?
    recoveredFlightHomePeer(s,*d.homeRequestSource):nullptr;
- if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&
+ if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!coldRecovered&&
     (!recoveryPeer||d.centerFlight.animal!=recoveryPeer->animalRouteBinding->source||d.centerFlight.readyAt!=s.effectiveTime||
      d.slot==s.homeEncounterImpact->animalSlot)){
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }
  const bool carryFlight=d.homeRequestSource&&
    (d.homeRequestSource->stoppedDeliveryCrate||(spatial_world_biome()==1&&d.homeRequestSource->restoredRaidFlight));
- if(d.homeRequestSource&&spatial_body_count()>1&&
-    (carryFlight||
-     (separatedCenterFlightBiome(spatial_world_biome())&&movingHomeFlightSource(*d.homeRequestSource)))){
+ if(d.homeRequestSource&&(coldRecovered||(spatial_body_count()>1&&
+    (carryFlight||(separatedCenterFlightBiome(spatial_world_biome())&&movingHomeFlightSource(*d.homeRequestSource)))))){
   const auto& peer=d.centerFlight.animal;
   // The stopped Carry worker may move while the animal waits at its birth pose.
-  const bool delayed=carryFlight&&peer&&
+  const bool delayed=!coldRecovered&&carryFlight&&peer&&
     (peer->attackCenter||peer->carryFlightHome==d.homeRequestSource);
   if(!peer||spatial_body_count()!=2||(!delayed&&d.centerFlight.readyAt!=s.effectiveTime)){
    clearWorldMutationProposal(s.barrierProposal);return -2;

@@ -3,7 +3,7 @@
 EMSCRIPTEN_KEEPALIVE int nav_home_request_version(){return 1;}
 static int restoreNativeHomeRequest(double actor,double village,double homeX,double homeZ,double yaw,
     double runPhase,double walkPhase,double carryPhase,double runRemaining,uint64_t raidSpawnSequence=0,
-    std::vector<float> path={}){
+    std::vector<float> path={},uint64_t flightRecoveryHit=0,double recoveryExit=0){
  auto& s=state();if(!integer(actor)||!integer(village)||!coordinate(homeX)||!coordinate(homeZ))return -1;
  for(double v:{yaw,runPhase,walkPhase,carryPhase,runRemaining})if(!std::isfinite(v)||!std::isfinite(float(v)))return -1;
  if(runPhase<0||walkPhase<0||carryPhase<0||runRemaining<0)return -1;
@@ -14,6 +14,7 @@ static int restoreNativeHomeRequest(double actor,double village,double homeX,dou
  auto request=std::make_shared<NativeHomeResourceRequest>();request->actor=uint64_t(actor);request->session=s.session;request->village=uint64_t(village);request->homeX=homeX;request->homeZ=homeZ;
  request->raidSpawnSequence=raidSpawnSequence;request->restoredHomePath=std::move(path);
  request->restoredRaidFlight=raidSpawnSequence!=0;
+ request->flightRecoveryHit=flightRecoveryHit;request->recoveryExit=recoveryExit;
  request->at=s.effectiveTime;request->x=worker->second.x;request->z=worker->second.z;request->yaw=yaw;request->runPhase=runPhase;request->walkPhase=walkPhase;request->carryPhase=carryPhase;request->runRemaining=runRemaining;request->profile=lazy_selected_context();
  ActiveIntent intent;intent.actor=request->actor;intent.home=true;intent.requiresResources=true;intent.lease=false;intent.state=PlanningState::AwaitingResources;intent.profile=request->profile;
  intent.approachKnown=true;intent.approachX=float(homeX);intent.approachZ=float(homeZ);intent.homeRequest=std::move(request);
@@ -23,8 +24,8 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_restore_home_request(double actor,double vil
     double runPhase,double walkPhase,double carryPhase,double runRemaining){
  return restoreNativeHomeRequest(actor,village,homeX,homeZ,yaw,runPhase,walkPhase,carryPhase,runRemaining);
 }
-EMSCRIPTEN_KEEPALIVE int nav_intent_restore_raid_flight_home(double actor,double event,double village,double homeX,double homeZ,
-    double yaw,double run,double walk,double carry,double budget,int count){
+static int restoreRaidFlightHome(double actor,double event,double village,double homeX,double homeZ,
+    double yaw,double run,double walk,double carry,double budget,int count,uint64_t hit=0,double exitRemaining=0){
  auto& s=state();
  if(!integer(actor)||!integer(event)||!integer(village)||!coordinate(homeX)||!coordinate(homeZ)||
     count<0||count>4096||(count&&s.attackRouteInput.size()!=size_t(count)*2))return -1;
@@ -48,7 +49,17 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_restore_raid_flight_home(double actor,double
      (biome==5&&spatial_worker_wading_segment_clear(x,z,nx,nz,.28)!=1))return -3;
   x=nx;z=nz;
  }
- return restoreNativeHomeRequest(actor,village,homeX,homeZ,yaw,run,walk,carry,budget,uint64_t(event),s.attackRouteInput);
+ return restoreNativeHomeRequest(actor,village,homeX,homeZ,yaw,run,walk,carry,budget,uint64_t(event),s.attackRouteInput,hit,exitRemaining);
+}
+EMSCRIPTEN_KEEPALIVE int nav_intent_restore_raid_flight_home(double actor,double event,double village,double homeX,double homeZ,
+    double yaw,double run,double walk,double carry,double budget,int count){
+ return restoreRaidFlightHome(actor,event,village,homeX,homeZ,yaw,run,walk,carry,budget,count);
+}
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_intent_restore_recovered_flight_home(double actor,double event,double hit,
+    double village,double homeX,double homeZ,double yaw,double run,double walk,double carry,double budget,int count,double exitRemaining){
+ if(!integer(event)||!integer(hit)||hit<=event||!std::isfinite(exitRemaining)||exitRemaining<0||exitRemaining>.24||count<1)return -1;
+ if(spatial_world_biome()!=1)return -4;
+ return restoreRaidFlightHome(actor,event,village,homeX,homeZ,yaw,run,walk,carry,budget,count,uint64_t(hit),exitRemaining);
 }
 static bool snapshotHomeRequest(IntentState& s,const NativeHomeResourceRequest* r){
  s.homeRequestResult.fill(0);if(!r||!r->body||r->session!=s.session)return false;
@@ -573,7 +584,7 @@ EMSCRIPTEN_KEEPALIVE double nav_home_recovery_exit(double actor,double ticket){
  if(ticket)return s.barrierProposal.home->homeRequestSource->recoveryExit;
  const auto& intent=s.activeIntents.at(uint64_t(actor));
  const auto& request=intent.homeRequest?intent.homeRequest:s.routeSlots[intent.slot].homeBinding->requestSource;
- return request&&request->recoveryHit?request->recoveryExit:-1;
+ return request&&(request->recoveryHit||request->flightRecoveryHit)?request->recoveryExit:-1;
 }
 static const NativeHomeResourceRequest* currentHomeFlightSource(double actor,double sequence,double event){
  const auto& s=state();

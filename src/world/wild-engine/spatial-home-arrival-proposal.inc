@@ -47,6 +47,15 @@ static RouteSlot* homeArrivalEncounterPeer(IntentState& s,const PendingHomeArriv
     !centerEncounterExecuted(s,*permit,peer->second,route))return nullptr;
  return &route;
 }
+static bool coldRecoveredFlightRetirement(const IntentState& s,const PendingHomeArrivalDraft& arrival){
+ const auto& source=arrival.source->centerFlight.animal;
+ if(!source||s.homeEncounterImpact||spatial_body_count()!=2)return false;
+ const auto peer=s.activeIntents.find(source->actor);
+ if(peer==s.activeIntents.end()||peer->second.slot>=s.routeSlots.size()||
+    !executionBindingCoherent(s,source->body,peer->second.slot))return false;
+ const auto& route=s.routeSlots[peer->second.slot];
+ return route.animalRouteBinding&&route.animalRouteBinding->source==source&&route.animalRouteBinding->flightHome==arrival.source;
+}
 EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,double ticket,double sequence,double time,double clockSequence,double preparedTicket){
  auto& s=state();const auto& p=s.barrierProposal;if(!p.pending||p.kind!=19||!p.homeArrival||!integer(preparedTicket))return -1;
  const int valid=takeWorldMutationBoundary(session,ticket,sequence,time,clockSequence,19);if(valid!=1)return valid;
@@ -57,9 +66,9 @@ EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,d
  const auto request=d.source->requestSource;
  const auto recovery=request?request->recoveryHit:0;
  const auto flightRecovery=request?request->flightRecoveryHit:0;
- if(flightRecovery&&(!s.homeEncounterImpact||!s.homeEncounterImpact->recovered||
-    s.homeEncounterImpact->worker!=request->actor||s.homeEncounterImpact->workerBody!=request->body||
-    s.homeEncounterImpact->spawn!=request->raidSpawnSequence||s.homeEncounterImpact->hit!=flightRecovery)){
+ if(flightRecovery&&(coldRecoveredFlightHome(*request)?!coldRecoveredFlightRetirement(s,d):
+    !s.homeEncounterImpact||!s.homeEncounterImpact->recovered||s.homeEncounterImpact->worker!=request->actor||
+    s.homeEncounterImpact->workerBody!=request->body||s.homeEncounterImpact->spawn!=request->raidSpawnSequence||s.homeEncounterImpact->hit!=flightRecovery)){
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }
  auto* encounterPeer=homeArrivalEncounterPeer(s,d);

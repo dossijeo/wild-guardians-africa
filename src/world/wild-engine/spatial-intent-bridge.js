@@ -1236,8 +1236,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       const input=new Float32Array(wasm.memory.buffer,pointer,path.length*2);
       for(let i=0;i<path.length;i++){input[i*2]=path[i].x;input[i*2+1]=path[i].z;}
     }
-    const status=wasm.nav_intent_restore_raid_flight_home(marker.actorId,marker.spawnSequence,numericId(marker.villageId),
-      home.x,home.z,p.yaw,p.runPhase,p.walkPhase,p.carryPhase,p.runRemaining,path.length);
+    const args=[numericId(marker.villageId),home.x,home.z,p.yaw,p.runPhase,p.walkPhase,p.carryPhase,p.runRemaining,path.length];
+    const recovery=marker.homeRecovery;
+    const status=recovery?wasm.nav_intent_restore_recovered_flight_home?.(marker.actorId,marker.spawnSequence,recovery.firstImpact,
+      ...args,recovery.exitRemaining):wasm.nav_intent_restore_raid_flight_home(marker.actorId,marker.spawnSequence,...args);
     if(status!==1)throw Error('Native raid flight rejected its saved Home corridor: '+status);
     Object.assign(worker,{nativeRouteAdmission:'pending-raid-flight-resources',running:false,gateWaiting:false});
   }
@@ -1437,12 +1439,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     for(let i=first*2;i<points.length;i+=2)path.push({x:points[i],z:points[i+1]});
     return path;
   }
-  function encounterCheckpointBlocked(refugeReturn=false,raidFlightCheckpoint=false){
+  function encounterCheckpointBlocked(refugeReturn=false,raidFlightCheckpoint=false,recoveredHomeCheckpoint=false){
     const raid=owningState?.raid;
     if((nativeWorkerLifecycle&&(owningState?.biome==='sabana'||raidFlight?.cold||restoredRefuge)||
         owningState?.biome==='desierto'&&refuge?.raid===raid)&&raid&&
       (!raidFlightCheckpoint&&raidFlight?.raid===raid||!refugeReturn&&(refuge?.raid===raid||restoredRefuge?.raid===raid)))return true;
     const worker=restoredEncounter?.worker??raidFlight?.worker;
+    if(recoveredHomeCheckpoint&&encounterImpact?.consumed&&!restoredEncounter&&
+       nativeHomeRequestReference(worker?.id)?.flightRecoveryHit===encounterImpact.hit)return false;
     return !!(encounterImpact?.consumed||restoredEncounter)&&!encounterCheckpoint()&&!(worker&&nativeWorkerHomeInactive(worker.id));
   }
   function restoreEncounterWorker(state,marker,body){
@@ -2371,6 +2375,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   function nativeLoadingAnimalMotion(state,animal){
     if(state!==owningState||!state.pauses.includes('loading-reveal'))return 0;
     if(state.biome==='desierto'&&restoredEncounter?.animal===animal&&pendingRestoredEncounterActor()===animal.id)return 26;
+    if(state.biome==='desierto'&&raidFlight?.cold&&raidFlight.animal===animal){
+      const flight=nativeRestoredFlightMotion(),home=flight?.home.binding.reference.sourceRequest;
+      return home?.flightRecoveryHit&&home.requestedAt===state.elapsed&&flight.pending.mode===1&&flight.pending.purpose==='center'?26:0;
+    }
     if(state.biome!=='gran-canon'||!raidFlight?.coldStrike||raidFlight.animal!==animal)return 0;
     const flight=nativeRestoredFlightMotion();
     return flight?.pending.mode===5&&!flight.pending.purpose&&flight.pending.restore?.requestedAt===state.elapsed?27:0;
@@ -4535,7 +4543,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       a[0]===3?{recoveryHit:wasm.nav_home_recovery_event(actor,ticket)}:{};
     if(a[0]===2){
       const flightRecoveryHit=wasm.nav_home_flight_recovery_event?.(actor,ticket);
-      if(flightRecoveryHit)Object.assign(origin,{flightRecoveryHit,recoveryExit:RECOVERY_EXIT_SECONDS});
+      if(flightRecoveryHit)Object.assign(origin,{flightRecoveryHit,recoveryExit:wasm.nav_home_recovery_exit(actor,ticket)});
     }
     if(a[0]===3){
       const exit=wasm.nav_home_recovery_exit?.(actor,ticket)??RECOVERY_EXIT_SECONDS;

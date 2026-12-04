@@ -190,6 +190,40 @@ test('a remote startup opens preparation only after the initial authoritative pu
  assert.deepEqual(await ready,{version:1,session:'s'});
 });
 
+const restoredHome={version:5,actorId:21,animalId:31,at:17,homeRecovery:{exitRemaining:.14}};
+
+test('a restored GetUp exit waits for both resident rigs before starting timed preparation',async()=>{
+ const f=setup(),checked=deferred(),confirmed=deferred();
+ let inspections=0;
+ f.options.restoredHome=restoredHome;
+ f.options.client.inspect=options=>{
+  assert.deepEqual(options,{restoredHomeSource:{actorId:21,animalId:31,at:17,exitRemaining:.14}});
+  if(++inspections===1)return {restoredHomeSourceReady:false};
+  checked.resolve();
+  return confirmed.promise;
+ };
+ const ready=attachWebGpuNativeResources(f.options);
+ await checked.promise;
+ assert.deepEqual(f.calls,[]);
+ confirmed.resolve({restoredHomeSourceReady:true});
+ f.ack.resolve({version:1,session:'s'});
+ assert.deepEqual(await ready,{version:1,session:'s'});
+ assert.deepEqual(f.calls,[['graphics',f.ports[1]],['source',f.ports[0]]]);
+});
+
+test('cancelling the restored rig wait leaves the resource ports unallocated',async()=>{
+ const f=setup(),controller=new AbortController(),inspection=deferred();
+ f.options.restoredHome=restoredHome;
+ f.options.signal=controller.signal;
+ f.options.client.inspect=()=>inspection.promise;
+ f.options.channelFactory=()=>{throw Error('Unexpected allocation');};
+ const waiting=attachWebGpuNativeResources(f.options);
+ controller.abort();
+ await assert.rejects(waiting,{name:'AbortError'});
+ inspection.resolve({restoredHomeSourceReady:true});
+ assert.deepEqual(f.calls,[]);
+});
+
 test('an initial draw for a replaced world cannot transfer the preparation port',async()=>{
  const f=setup(),drawn=deferred();
  let current=true;

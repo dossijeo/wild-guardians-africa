@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import {MessageChannel} from 'node:worker_threads';
 import {test} from 'node:test';
+import {publishSettledMixedFlightStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
 import {floorFloat32} from '../src/float32-time.js';
+import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
+import {deserialize,serialize} from '../src/persistence/snapshots.js';
+import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {centerServicePoint} from '../src/world/centers.js';
 import {nativeFarmArrivalRouteFixture} from './helpers/native-farm-arrival-route.js';
@@ -107,7 +111,9 @@ async function proveReplacement(world,offer,hold,oldHome,elapsed){
  }finally{draw?.client.dispose();await draw?.host.dispose();port1.close();port2.close();}
 }
 
-test('terminal Draw loss during a settled-gate GetUp exit reissues Home18 and preserves Approach26', {timeout:45000}, async()=>{
+const isSecondHome=record=>record.kind==='home-route'&&record.resources.sourceRequest.flightRecoveryHit;
+
+async function secondHomeFixture(onReady){
  const seed=nativeFarmArrivalRouteFixture({peer:false});
  const state=structuredClone(seed.state);
  seed.close();
@@ -121,17 +127,18 @@ test('terminal Draw loss during a settled-gate GetUp exit reissues Home18 and pr
  state.nextId=1000001;state.rng=3;
  state.dayPlan={done:false,at:state.time+14,group:['warthog']};
  const keys=Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
- const isSecondHome=record=>record.kind==='home-route'&&record.resources.sourceRequest.flightRecoveryHit;
- let held,release;
  const world=await nativeProductionAuthority(state,{chunkKeys:keys,navigationView:{bounds:[-48,-48,48,48],eye:{x:-16.9,z:-8},target:{x:-8.9,z:-8}},
   nativeWorkerLifecycle:true,emptyBeastPhysics:true,drawFarmGate:true,captureHistoricalEvents:true,recoverEncounterLoss:true,
   onPrepare(record){if(isSecondHome(record))record.homeOriginPhase=true;},
-  onReady(record){if(!held&&isSecondHome(record)){held=record;return new Promise(resolve=>{release=resolve;});}},
+  onReady(record){if(isSecondHome(record))return onReady(record);},
  });
- try{
+ return {state,world};
+}
+
+async function advanceToSecondHome(state,world,reached){
   await untilProduction(world,()=>world.records.some(row=>row.kind==='farm-arrival'&&row.committed));
   let elapsed=state.elapsed,hits=0;
-  for(let index=0;index<700&&!held;index++){
+  for(let index=0;index<700&&!reached();index++){
    const fine=elapsed>=29&&hits<2;
    const next=world.command({kind:'advance',steps:fine?1:4,seconds:fine?.02:.037,nightFastForward:false});
    if(next?.then){
@@ -158,7 +165,19 @@ test('terminal Draw loss during a settled-gate GetUp exit reissues Home18 and pr
    }
    await world.present();
   }
-  assert(held&&hits===1,'The settled gate case must reach the second Home READY after one hit');
+  assert(reached()&&hits===1,'The settled gate case must reach the second Home READY after one hit');
+  return elapsed;
+}
+
+test('terminal Draw loss during a settled-gate GetUp exit reissues Home18 and preserves Approach26', {timeout:45000}, async()=>{
+ let held,release;
+ const {state,world}=await secondHomeFixture(record=>{
+  if(held)return;
+  held=record;
+  return new Promise(resolve=>{release=resolve;});
+ });
+ try{
+  const elapsed=await advanceToSecondHome(state,world,()=>held);
   const suspension=world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
   suspension.catch(()=>{});
   world.retireResourceEndpoint();release();release=null;
@@ -172,4 +191,77 @@ test('terminal Draw loss during a settled-gate GetUp exit reissues Home18 and pr
   await proveReplacement(world,offer,hold,held,elapsed);
 
  }finally{release?.();await world.close();}
+});
+
+test('Continue reacquires the saved GetUp exit and Approach26 before advancing the restored clock', {timeout:45000}, async()=>{
+ let ready;
+ const {state,world}=await secondHomeFixture(record=>{ready=record;});
+ let cold;
+ try{
+  await advanceToSecondHome(state,world,()=>ready);
+  await untilProduction(world,()=>ready.committed);
+  await present(world,ready.packet.presented);
+  for(let i=0;i<5;i++)await world.command({kind:'advance',steps:1,seconds:.02,nightFastForward:false});
+  const checkpoint=world.command({kind:'snapshot',nativeAuthorityCheckpoint:true,visualTerrain:true});
+  const policy={nativeAuthority:true};
+  const disk=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy,savedAt:0});
+  assert(disk.saved);
+  const serialized=serialize(disk.state),saved=deserialize(serialized),cut=settledMixedFlightStartup(saved);
+  assert.equal(cut.version,5);
+  assert(Math.abs(cut.homeRecovery.exitRemaining-.14)<1e-10);
+  assert.equal(cut.homeRecovery.firstImpact,ready.resources.sourceRequest.flightRecoveryHit);
+  assert.deepEqual(cut.gate,{id:'structure-1000000',opening:1,reservedByHome:false});
+  assert.equal(saved.workers[0].nativeRouteAdmission,undefined);
+  for(const [key,value] of [['firstImpact',cut.homeRecovery.firstImpact+1],['exitRemaining',.24]]){
+   const forged=structuredClone(saved);
+   forged.workerNativeAuthorityCheckpoint.raidFlight.homeRecovery[key]=value;
+   assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(forged)),/native raid flight checkpoint/i);
+  }
+  cold=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(serialized),attach:false,emptyBeastPhysics:true,drawFarmGate:true});
+  await cold.command({kind:'pause',reason:'loading-reveal'});
+  const pending=cold.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  assert.equal(pending.saveAvailable,false);
+  assert.equal(pending.nativeAuthorityCheckpoint,undefined);
+  await cold.attach();
+  const both=()=>cold.records.some(row=>row.kind==='home-route'&&row.committed)&&cold.records.some(row=>row.kind==='animal-crop-route'&&row.committed);
+  await untilProduction(cold,both);
+  const proof=await publishSettledMixedFlightStartup({cut,isCurrent:()=>true,
+   client:{inspect:async()=>({drawExecution:{consumer:cold.host.inspect()}})},
+   runtime:{submit:async command=>{await cold.present();return cold.command(command);}}});
+  assert.equal(proof.home.relativeTime,0);
+  assert.equal(proof.animal.relativeTime,0);
+  assert.notEqual(proof.home.nativeHome.bodyId,proof.animal.nativeAnimalCrop.bodyId);
+  assert.notEqual(proof.home.nativeHome.worldBoundary.authorityEpoch,ready.resources.worldBoundary.authorityEpoch);
+  assert.equal(cold.snapshot().elapsed,saved.elapsed);
+  assert.equal(cold.snapshot().workers[0].recoveryExitRemaining,cut.homeRecovery.exitRemaining);
+  await cold.command({kind:'resume',reason:'loading-reveal'});
+  const advance=async()=>{
+   const reply=await cold.command({kind:'advance',steps:1,seconds:.02,nightFastForward:false});
+   assert(!reply.events.some(event=>['WorkerHit','WorkerIncapacitated','RaidSpawned'].includes(event.type)));
+   await cold.present();
+   return reply;
+  };
+  const first=await advance();
+  assert.equal(first.elapsed,saved.elapsed+.02);
+  assert(Math.abs(JSON.parse(first.snapshot).workers[0].recoveryExitRemaining-.12)<1e-10);
+  const resaved=prepareWorkerCheckpoint(cold.command({kind:'snapshot',nativeAuthorityCheckpoint:true}),{
+   slotId:saved.slotId,policy,savedAt:1,
+  });
+  assert(resaved.saved);
+  assert.equal(resaved.state.workerNativeAuthorityCheckpoint.raidFlight.homeRecovery.startedAt,cut.homeRecovery.startedAt);
+  const arrival=()=>cold.records.find(row=>row.kind==='home-arrival'&&row.committed);
+  for(let i=0;i<180&&!cold.records.some(row=>row.kind==='home-arrival');i++)await advance();
+  await untilProduction(cold,arrival);
+  await present(cold,arrival().packet.presented);
+  const frame=cold.host.inspect().nativeRouteFrame;
+  assert(!frame.bindings.some(row=>row.nativeHome));
+  assert(frame.bindings.some(row=>row.nativeAnimalCrop?.bodyId===proof.animal.nativeAnimalCrop.bodyId));
+  assert.equal(cold.snapshot().workers[0].status,'home');
+  assert.equal(cold.snapshot().workers[0].hits,1);
+  const events=[];
+  for(let i=0;i<600&&!events.some(e=>e.type==='RaidEnded');i++)events.push(...(await advance()).events);
+  assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+  assert.deepEqual(events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.targetId),[cut.animalPose.targetId]);
+  assert.deepEqual([...world.faults,...cold.faults],[]);
+ }finally{await cold?.close();await world.close();}
 });

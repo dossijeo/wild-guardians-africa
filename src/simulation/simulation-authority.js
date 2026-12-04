@@ -36,7 +36,7 @@ import {gateScale,isActiveGateMechanism,isFixedGate,nativeGateModelId,validGateO
 import {createHistoricalEventBoundaryCapture} from './historical-event-boundaries.js';
 import {floorFloat32 as recoveryFloorFloat32} from '../float32-time.js';
 import {copyPendingWorkerRecovery,pendingWorkerRecoveryMatches,samePendingWorkerRecovery} from '../world/native-pending-worker-recovery.js';
-import {woundedHomeSourceCurrent} from './worker-recovery.js';
+import {flightRecoveryHomeCurrent,woundedHomeSourceCurrent} from './worker-recovery.js';
 import {createNativeIntentControlCohort} from './native-intent-control-cohort.js';
 import {createNativeResourcePreparationConnection} from './native-resource-preparation-connection.js';
 import {createNativeIntentProduction} from './native-intent-production.js';
@@ -85,7 +85,7 @@ import {workerPhysicsActivity} from './worker-physics-activity.js';
 import {queryGuardianOrigin,queryGuardianTutorialOrigin} from './guardian-origin-query.js';
 import {guardianImpactTime} from './guardian-timing.js';
 import {copyRecoveredGuardianFall,sameGuardianPendingRequest,sameRecoveredGuardianFall} from '../world/native-guardian-fall-recovery.js';
-import {nativeDesertRefugeLayout,sameCheckpointGateOpenings,validateRefugeReturnState} from '../world/native-refuge-return.js';
+import {nativeDesertRefugeLayout,recoveredFlightImpactMatches,sameCheckpointGateOpenings,validateRefugeReturnState} from '../world/native-refuge-return.js';
 import {GATE_MOVE_SECONDS} from './gates.js';
 import {PROFILES,contractExpired} from './workforce.js';
 import {captureNativeRaidFlightCheckpoint,nativeRaidFlightCheckpointActors,nativeRaidFlightCheckpointLayout} from './native-raid-flight-checkpoint.js';
@@ -1303,7 +1303,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const movingGates=gates.filter(gate=>!settledGateCheckpointPose(gate));
    if(admission==='pending-raid-flight-resources'){
     const pending=planner.nativeRaidFlightPendingCheckpoint();
-    if(!pending)return null;
+    if(!pending||pending.flightRecoveryHit)return null;
     const restoringOpening=savedFlight?.marker.homeOpening&&game.workers[0]===savedFlight.worker&&game.raid.animals[0]===savedFlight.animal;
     if(restoringOpening)return savedFlight.marker.version===4&&game.elapsed===savedFlight.marker.at&&!movingGates.length&&
       sameCheckpointGateOpenings(gates,savedFlight.marker)?
@@ -1335,6 +1335,22 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    const home=owners?.[0]??ruin?.home,animal=owners?.[1]??ruin?.execution;
    if(!home||!animal||animal.binding.gateIds.length||animal.binding.reference.purpose==='retreat'&&
       !savedMovingHomeFlightRetreat(game,game.raid.animals[0],game.workers[0]))return null;
+   const request=home.binding.reference.sourceRequest;
+   if(request?.flightRecoveryHit){
+    const [worker]=game.workers,[approach]=game.raid.animals,[gate]=gates;
+    const spawn=game.events.findLast(event=>event.type==='RaidSpawned');
+    const start=home.binding.reference.worldBoundary.effectiveTime;
+    if(game.biome!=='desierto'||gates.length!==1||movingGates.length||gate.material!=='zarzas'||gate.gateOpen!==1||
+       strike||home.binding.gateIds.length||animal.binding.reference.purpose!=='center'||
+       !['entering','walking'].includes(approach.status)||approach.hitsRemaining!==1||approach.hitApplied!==false||
+       approach.attackRemaining!==0||approach.attackId||
+       spawn?.id!=='event-'+request.raidSpawnSequence||!flightRecoveryHomeCurrent(game,worker,request,game.elapsed-start)||
+       !recoveredFlightImpactMatches(game,worker,approach,spawn,request.home,{actorId:request.actorId,villageId:worker.villageId,
+        spawnSequence:request.raidSpawnSequence,firstImpact:request.flightRecoveryHit}))return null;
+    const previous=savedFlight?.marker.homeRecovery;
+    const startedAt=previous?.firstImpact===request.flightRecoveryHit?previous.startedAt:start;
+    return {home,gates,gateIds:[],homeRecovery:{firstImpact:request.flightRecoveryHit,startedAt,exitRemaining:worker.recoveryExitRemaining}};
+   }
    const handle=home.nativeRoute.routeHandle,gateIds=[],motors=[];
    for(const id of home.binding.gateIds){
     const entity='structure-'+id,gate=gates.find(row=>row.id===entity);
@@ -1358,7 +1374,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function saveAvailable(refugeReturn=refugeReturnCheckpoint(),flight=null,cropWave=null){return (cropWave||!activeCropWave||game.raid?.animals!==activeCropWave)&&
     !restoringCivilFarmGate&&!nativeGuardianImpact&&!game.pauses.includes('campaign-cinematic')&&(!savedEncounter||!!nativeBodies)&&
-    !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight)&&confirmedStateSaveAvailable(game,{allowNativeRaidFlight:!!flight,allowNativeFarmStop:!!flight?.farmStop});}
+    !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight,!!flight?.homeRecovery)&&confirmedStateSaveAvailable(game,{allowNativeRaidFlight:!!flight,allowNativeFarmStop:!!flight?.farmStop});}
   function nativeCivilCheckpointState(){
    if(!nativeWorkerLifecycle)return game;
    let workers=null;
@@ -1464,7 +1480,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    }
    return {...animal,heading:animal.heading??0,motionPhase:sample.phase,path};
   }
-  function captureRaidFlightCheckpoint(state,{pending,home,gates,gateIds,farmStop,strike,homeOpening}){
+  function captureRaidFlightCheckpoint(state,{pending,home,gates,gateIds,farmStop,strike,homeOpening,homeRecovery}){
    const [worker]=state.workers,[animal]=state.raid.animals;
    if(pending)return captureNativeRaidFlightCheckpoint(state,worker,animal,pending.raidSpawnSequence,null,gates,[],farmStop,null,homeOpening);
    const handle=home.nativeRoute.routeHandle,points=planner.routePoints(handle),sample=planner.sampleNativeRoute(handle,state.elapsed);
@@ -1472,7 +1488,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       sample.firstRemainingPoint*2>=points.length)throw Error('Native raid flight checkpoint lost its Home corridor');
    const path=[];
    for(let i=sample.firstRemainingPoint*2;i<points.length;i+=2)path.push({x:points[i],z:points[i+1]});
-   return captureNativeRaidFlightCheckpoint(state,worker,animal,home.binding.reference.sourceRequest.raidSpawnSequence,path,gates,gateIds,null,strike,homeOpening);
+   return captureNativeRaidFlightCheckpoint(state,worker,animal,home.binding.reference.sourceRequest.raidSpawnSequence,path,gates,gateIds,null,strike,homeOpening,homeRecovery);
   }
   stopSettlements=observeSettlements(game.ledger,(id,n,d)=>settlements.push({id,n,d,simulationTime:game.elapsed,eventSequence:game.sequence}));
   stopEvents=observeGameEvents(game,event=>{
@@ -4731,7 +4747,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     function checkpointState(requested,native=command.nativeAuthorityCheckpoint===true,topology=null){
      const encounter=requested?planner.encounterCheckpoint(native):null;
      const captureNativeCheckpoint=requested&&native&&
-       !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight);
+       !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight,!!flight?.homeRecovery);
      const civilCheckpoint=captureNativeCheckpoint?nativeCivilCheckpointState():game;
      const snapshotState=captureNativeCheckpoint&&civilCheckpoint===game?nativeAnimalCheckpointState(refugeReturn,flight):civilCheckpoint??game;
      const raidFlight=captureNativeCheckpoint&&flight?captureRaidFlightCheckpoint(snapshotState,flight):null;
