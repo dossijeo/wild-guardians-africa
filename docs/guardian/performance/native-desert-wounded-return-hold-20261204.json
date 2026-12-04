@@ -36,5 +36,62 @@
     "drainedAt": 34.05999999999985,
     "drawErrors": []
   },
-  "earlierCapture": "The first READY-retained attempt stopped at 18.74 s, while preparing Home18, before inducing device loss. The successful READY-retained case therefore starts from an acquired Home18 checkpoint. The two hardware cuts are separate sessions."
+  "earlierCapture": "The first READY-retained attempt stopped at 18.74 s, while preparing Home18, before inducing device loss. The successful READY-retained case therefore starts from an acquired Home18 checkpoint. The two hardware cuts are separate sessions.",
+  "home18AdmissionInvestigation": {
+    "scope": "Ordinary native worker lifecycle with the starting Desert fixture, the real Hosted and Draw Workers, and 20/40 ms test wakeups. The instrumented control stops after the first wounded Home18 submission, another 20 ms of simulation and Draw drain.",
+    "timeout": {
+      "rawSha256": "48aca10e78c1f1c7e128f52f6923343c4af392e88caf82c07da5cda18f4169fd",
+      "sourcePublication": 443,
+      "acknowledgedPublication": 443,
+      "elapsed": 18.739999999999814,
+      "fault": "Native resource preparation timed out",
+      "preparerAfterAbort": "Pipeline admission cancelled",
+      "readyCount": 0
+    },
+    "instrumentedControl": {
+      "checkoutHeadAtStart": "2f92b43bb",
+      "rawSha256": "d02812efec2d6e28b11aa8f088d54a9b9df0ad4b61ff5f5c58625b2a0e5f7172",
+      "sourcePublication": 443,
+      "appliedPublicationAtEntry": 370,
+      "surfaceEntryToSourceMs": 2530.3,
+      "sourceToRigReadyMs": 6.7,
+      "previousAdmissionForSameRigMs": 1335.3,
+      "homeTicketAdmissionMs": 2845.8,
+      "surfaceEntryToReadyMs": 6788.8,
+      "readyTicket": 11,
+      "submittedWorldTicket": 12,
+      "drawSequence": 269,
+      "actor": 900011,
+      "body": 1,
+      "recoveryHit": 29210,
+      "executedAt": 18.739999999999814,
+      "clipAgeAtSubmit": 0,
+      "elapsedAfterNextStep": 18.759999999999813,
+      "drained": true,
+      "errors": []
+    },
+    "idleOwnerControl": {
+      "checkoutHeadAtStart": "6edfee7ba",
+      "rawSha256": "04750a5ed1b46430da8d1d72c6bda1bab2b282199ca92b2e1c50a677708a2efb",
+      "sourcePublication": 443,
+      "appliedPublicationAtEntry": 367,
+      "surfaceEntryToSourceMs": 2600.0,
+      "sourceToRigReadyMs": 6.8,
+      "ordinaryIdleAdmissionForSameRigMs": 1475.7,
+      "homeTicketAdmissionMs": 2902.6,
+      "surfaceEntryToReadyMs": 7051.9,
+      "readyTicket": 11,
+      "submittedWorldTicket": 12,
+      "drawSequence": 267,
+      "actor": 900011,
+      "body": 1,
+      "recoveryHit": 29210,
+      "executedAt": 18.739999999999814,
+      "clipAgeAtSubmit": 0,
+      "elapsedAfterNextStep": 18.759999999999813,
+      "drained": true,
+      "errors": []
+    },
+    "limit": "Both timed controls completed within the deadline. The direct Idle mark identifies the previous admission of the same rig in the second control. The original timeout has no internal timing marks and its blocking operand remains unverified. These wall-clock intervals do not measure cadence."
+  }
 }
