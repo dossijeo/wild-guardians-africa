@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {calculateTerrainCameraPose as cameraPose} from '../world/terrain-camera-pose.js';
+import {CANYON_FOCUS_ORBIT,calculateTerrainCameraPose as cameraPose} from '../world/terrain-camera-pose.js';
 export {TERRAIN_CAMERA,nativeCameraPose} from '../world/terrain-camera-pose.js';
 
 // Bioma Lab V4: unrestricted X/Z, safe tilt, 4–65 distance and 2–20 clearance.
@@ -63,7 +63,8 @@ export function updateTerrainCamera(camera,controls,field){
 
 export function focusTerrainCamera(camera,controls,field,point){
   const damping=controls.enableDamping;controls.enableDamping=false;try{controls.update?.();}finally{controls.enableDamping=damping;}
-  const {pose,rawEye}=contextualPose(camera,field,[point.x,0,point.z],point.theta??(field.canyon?0:.50),field.canyon?1.18:1.16,point.distance??(field.canyon?34:38));
+  const orbit=field.canyon?CANYON_FOCUS_ORBIT:{theta:.50,phi:1.16,distance:38};
+  const {pose,rawEye}=contextualPose(camera,field,[point.x,0,point.z],point.theta??orbit.theta,orbit.phi,point.distance??orbit.distance);
   return applyPose(camera,controls,field,pose,rawEye,'focus');
 }
 

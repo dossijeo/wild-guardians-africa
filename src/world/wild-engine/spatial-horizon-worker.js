@@ -22,6 +22,7 @@ self.onmessage=async({data:request})=>{
     for(const site of state.settlements){if(site.waterFalloff!==undefined){world.applySettlements([site]);continue;}if(!Number.isFinite(
       world.addSettlement(site.x,site.z,site.hx,site.hz)))throw Error('Invalid horizon settlement');}
     const data=world.horizon(request.region,request.waterColor,request.river);
+    if(request.backdropSite){const {x,z}=request.backdropSite;data.backdropAltitude=world.surfaceAnywhere(x,z);}
     if(request.exteriorWater&&data.water.length)data.water=exteriorHorizonWater(data.water,request.region);
     if(request.smoothNormals)data.normalBuild=smoothHorizonNormals(data.terrain);
     self.postMessage({id:request.id,data,metrics:world.metrics()},[data.terrain.buffer,data.water.buffer]);

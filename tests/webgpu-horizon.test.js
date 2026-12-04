@@ -30,11 +30,13 @@ test('a later revision cannot publish a previously prepared horizon',async()=>{
  let revision=1,admit,requested;
  const prepared=new Promise(resolve=>{requested=resolve;});
  const stream={status:()=>({sequence:7}),farVisualRevision:()=>revision,queryFarVisualChunk:async()=>({terrain:{biome:'canyons'}})};
- const worker={postMessage({id}){queueMicrotask(()=>this.onmessage({data:{id,data:{terrain:new Float32Array(27),water:new Float32Array()}}}));},terminate(){}};
+ const site={x:-43,z:78};
+ const worker={postMessage({id,backdropSite}){assert.deepEqual(backdropSite,site);queueMicrotask(()=>this.onmessage({data:{id,data:{terrain:new Float32Array(27),water:new Float32Array(),backdropAltitude:2.36}}}));},terminate(){}};
  const admission={prepareTicket(){requested();return new Promise(resolve=>{admit=resolve;});},
   deferRelease(_,release){release();},deferCompilations(release){release();}};
  const errors=[];
- const owner=createWebGpuHorizon({scene,waterMaterial,ground,residency,stream,admission,waterColor:'#336699',biome:'canyons',wake(){},workerFactory:()=>worker,onError:e=>errors.push(e)});
+ const owner=createWebGpuHorizon({scene,waterMaterial,ground,residency,stream,admission,waterColor:'#336699',biome:'canyons',
+  canyonBackdrop:{site,create:()=>assert.fail('stale terrain has no backdrop authority')},wake(){},workerFactory:()=>worker,onError:e=>errors.push(e)});
  try{
   owner.update();await prepared;
   assert.equal(scene.children.length,0);

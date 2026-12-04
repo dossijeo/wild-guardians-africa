@@ -1,5 +1,6 @@
 // Pure camera pose shared by bootstrap workers and the interactive camera.
 export const TERRAIN_CAMERA={minPhi:.065,maxPhi:1.47,minDistance:4,maxDistance:65,minClearance:2,maxClearance:20,targetLift:.18};
+export const CANYON_FOCUS_ORBIT=Object.freeze({theta:0,phi:1.18,distance:34});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function calculateTerrainCameraPose(field,target,theta,phi,distance,maxClearance=20,minDistance=4){
  phi=clamp(phi,TERRAIN_CAMERA.minPhi,TERRAIN_CAMERA.maxPhi);
