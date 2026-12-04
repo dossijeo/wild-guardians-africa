@@ -1,3 +1,4 @@
+import {ceilFloat32,floorFloat32} from './float32-time.js';
 import {copyNativeTaskConsequenceReference,copyNativeTaskConsequenceAttestation,nativeTaskConsequenceAttestationCovers,nativeTaskConsequenceSuccessor} from '../world/native-task-consequence.js';
 import {createSettlementHeightSampler} from './webgpu-settlement-height.js';
 import {waitGpuPreparation} from './wait-gpu-preparation.js';
@@ -94,7 +95,11 @@ export function createWebGpuCropRoster({scene,state,residency,sampleGroundHeight
  function awakeningMode(id){return awakeningSelection.selecting&&confirmedAwakeningIds.has(id)?(id===awakeningSelection.targetId?2:1):0;}
  function setAwakeningSelection(selecting,targetId=null){if(typeof selecting!=='boolean'||targetId!==null&&(typeof targetId!=='string'||!targetId))throw TypeError('Invalid awakening selection');if(closed||awakeningSelection.selecting===selecting&&awakeningSelection.targetId===targetId)return;awakeningSelection={selecting,targetId};presentationRevision++;for(const record of groups.values()){const batch=record.active;if(!batch?.entries)continue;const blessing=batch.geometry.getAttribute('iBlessing');let changed=false;for(let i=0;i<batch.entries.length;i++){const mode=awakeningMode(batch.entries[i].id);if(blessing.getW(i)!==mode){blessing.setW(i,mode);changed=true;}}if(changed)blessing.needsUpdate=true;}}
  function encodeBatch(entries,matrices,growth,blessing){
-  for(let i=0;i<entries.length;i++){const {plant,y,sample}=entries[i];matrix.position.set(plant.x,y,plant.z);matrix.rotation.set(0,plant.rotation??0,0);matrix.scale.setScalar(1);matrix.updateMatrix();matrices.set(matrix.matrix.elements,i*16);const seed=Number(String(plant.id).replace(/\D/g,''))||0;growth.set(sample.bridge===undefined?[sample.sy,sample.sr,sample.open,seed]:[sample.t,sample.e,seed,0],i*4);const at=plant.blessing?(blessingVisibleAt?.(plant.id)??0):0;blessing.set([plant.blessing&&Number.isFinite(at)?1:0,Number.isFinite(at)?at:0,plant.blessing?(blessingWoundAt?.(plant.id)??-1000):-1000,awakeningMode(plant.id)],i*4);}
+  for(let i=0;i<entries.length;i++){const {plant,y,sample}=entries[i];matrix.position.set(plant.x,y,plant.z);matrix.rotation.set(0,plant.rotation??0,0);matrix.scale.setScalar(1);matrix.updateMatrix();matrices.set(matrix.matrix.elements,i*16);const seed=Number(String(plant.id).replace(/\D/g,''))||0;growth.set(sample.bridge===undefined?[sample.sy,sample.sr,sample.open,seed]:[sample.t,sample.e,seed,0],i*4);const at=plant.blessing?(blessingVisibleAt?.(plant.id)??0):0;
+   // Match the displayed clock for a confirmed reveal; a future pulse must
+   // remain out of reach until its timestamp is representable.
+   const revealTime=Number.isFinite(at)?(at<=state.elapsed?floorFloat32(at):ceilFloat32(at)):0;
+   blessing.set([plant.blessing&&Number.isFinite(at)?1:0,revealTime,plant.blessing?(blessingWoundAt?.(plant.id)??-1000):-1000,awakeningMode(plant.id)],i*4);}
   return entries.map(({plant,y,sample})=>({id:plant.id,x:plant.x,y,z:plant.z,sample}));
  }
  // Match the stored GPU precision before dirtying an attribute. Several
