@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {WebGPURenderer} from 'three/webgpu';
 import {texture,uniform} from 'three/tsl';
 import {createWebGpuVolcanicGround} from '../src/rendering/webgpu-volcanic-ground.js';
+import {ashMask} from '../src/rendering/global-volcanic-ash.js';
 
 const tile={base:'base',normal:'normal',arh:'arh',scale:.12,normalBoost:1.05,relief:.22};
 const fetchImpl=async()=>({ok:true,json:async()=>({volcanoes:tile})});
@@ -23,7 +24,23 @@ test('volcanic chunks share their shader graph and own independent confirmed mas
 
 test('volcanic material generates WGSL including atlas gradients and parallax',async()=>{
  const provider=await createWebGpuVolcanicGround({fetchImpl,imageLoader:async()=>({close(){}})}),material=provider.create({cx:0,cz:0,groundMask:new Uint8Array(35*35*4)}),geometry=new THREE.PlaneGeometry(),canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}},renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;
- try{const builder=renderer.backend.createNodeBuilder(new THREE.Mesh(geometry,material),renderer);builder.scene=new THREE.Scene();builder.camera=new THREE.PerspectiveCamera();builder.build();assert.match(builder.fragmentShader,/textureSampleGrad/);assert.match(builder.fragmentShader,/loop|for\s*\(/);}finally{material.dispose();geometry.dispose();provider.dispose();}
+ try{const builder=renderer.backend.createNodeBuilder(new THREE.Mesh(geometry,material),renderer);builder.scene=new THREE.Scene();builder.camera=new THREE.PerspectiveCamera();builder.build();const shader=builder.fragmentShader,loop=shader.indexOf('for ( var i : i32');
+ assert.ok(loop>0);
+ const beforeLoop=shader.slice(0,loop);
+ assert.match(beforeLoop,/volcanicAsh = .*smoothstep\( 0\.39, 0\.66/);
+ assert.equal(beforeLoop.match(/textureSampleGrad\(/g)?.length,1,'sample the unshifted rock height once to weight ash');
+ assert.match(shader.slice(loop,shader.indexOf('break;',loop)),/mix\( [^,]+, [^,]+, clamp\(/,'interpolate the parallax intersection');}finally{material.dispose();geometry.dispose();provider.dispose();}
+});
+
+test('mapped rock prepares the WebGL ash field without changing the confirmed terrain bytes',async()=>{
+ const provider=await createWebGpuVolcanicGround({fetchImpl,imageLoader:async()=>({close(){}})});
+ const source=Uint8Array.from({length:35*35*4},(_,i)=>i%251),original=source.slice();
+ const material=provider.create({cx:-1,cz:2,groundMask:source});
+ try{
+  assert.deepEqual(material._wgGroundMask.image.data,ashMask(original,{minX:-72,minZ:72}));
+  assert.notDeepEqual(material._wgGroundMask.image.data,original);
+  assert.deepEqual(source,original);
+ }finally{material.dispose();provider.dispose();}
 });
 
 test('regional rock uses geometric normals and world-space ash without a resident context map',async()=>{
