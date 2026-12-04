@@ -1,4 +1,4 @@
-import {fixedGateProxies,nativeGateCollisionProxies,registerSpatialFixedGate,spatialStructureBarriers,removeSpatialStructure} from './spatial-wall-bridge.js';
+import {fixedBarrierOwnerMatches,fixedGateProxies,nativeGateCollisionProxies,registerSpatialFixedGate,spatialStructureBarriers,removeSpatialStructure} from './spatial-wall-bridge.js';
 import {gateScale,isFixedGate,nativeGateModelId} from '../gate-passages.js';
 import {copyNativeBarrierAdditionAttestation,nativeBarrierAdditionGates,nativeBarrierAdditionOwners,nativeBarrierAdditionParts} from '../native-barrier-addition.js';
 import {sameNativeWorldBoundary} from '../native-world-boundary.js';
@@ -158,11 +158,12 @@ export function createSpatialWallMirror(core){
     const record=installed.get(structure.id),prior=revision;
     const wasm=core.wasm,resources=core.captureNativeWorldResources(worldBoundary),count=wasm.spatial_barrier_state_count();
     if(resources.kind!==2||resources.chunks.length||resources.removed.length||!Number.isSafeInteger(count)||count<0)throw Error('Native wall removal has no world receipt');
-    if(wasm.spatial_world_proposal_result_count()!==3||Array.from(new Int32Array(wasm.memory.buffer,wasm.spatial_world_proposal_result_ptr(),3)).some((id,i)=>id!==ids[i]))throw Error('Native wall removal has another committed triplet');
+    if(wasm.spatial_world_proposal_result_count()!==ids.length||new Int32Array(wasm.memory.buffer,wasm.spatial_world_proposal_result_ptr(),ids.length).some((id,i)=>id!==ids[i]))throw Error('Native wall removal has different committed proxies');
     const view=new DataView(wasm.memory.buffer,wasm.spatial_barrier_state_ptr(),count*28);
     for(let i=0;i<count;i++)if(ids.includes(view.getInt32(i*28,true)))throw Error('Native removed proxy is still live');
     if(!record||record.signature!==signature(structure)||JSON.stringify(record.ids)!==JSON.stringify(ids)||wasm.nav_gate_mechanism_pose(Number(r.entityId.slice(10)))!==0||
-       proof.reference.version===6&&JSON.stringify(fixedGateProxies(structure))!==JSON.stringify(r.proxies))throw Error('Native wall removal has not retired its exact owner');
+       proof.reference.version===6&&JSON.stringify(fixedGateProxies(structure))!==JSON.stringify(r.proxies)||
+       proof.reference.version===7&&!fixedBarrierOwnerMatches(structure,{entityId:r.entityId,...r.proxy}))throw Error('Native wall removal has not retired its exact owner');
     let used=false;return ()=>{if(used||revision!==prior||installed.get(structure.id)!==record)throw Error('Native wall removal adoption is stale');used=true;installed.delete(structure.id);changes.push({from:revision++,bounds:record.bounds});if(changes.length>64)changes.shift();return true;};
   }
   const adoptNativeAdditions=(structures,receipt)=>prepareNativeAdditionAdoption(structures,receipt)();

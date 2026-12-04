@@ -150,10 +150,10 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
   return false;
  }
  function captureNativeRemoval(reference){
-  if(closed||gatePreparation||!slot.upToDate||!reference.removal)throw Error('Native gate removal owner unavailable');
+  if(closed||gatePreparation||!slot.upToDate||!reference.removal)throw Error('Native wall removal owner unavailable');
   const wall=slot.active,binding=wall.nativeGpuGate??null;
-  if(wall.entityId!==reference.removal.entityId||!wall.gate)throw Error('Native gate removal identity mismatch');
-  if(reference.version===6&&binding)throw Error('Fixed gate removal unexpectedly owns a motor');
+  if(wall.entityId!==reference.removal.entityId||Boolean(wall.gate)!==(reference.version!==7))throw Error('Native wall removal identity mismatch');
+  if(reference.version!==3&&binding)throw Error('Static wall removal unexpectedly owns a motor');
   const current=binding?.captureRemoval(reference)??(()=>wall.nativeGpuGate==null);
   return ()=>!closed&&!gatePreparation&&slot.upToDate&&slot.active===wall&&(wall.nativeGpuGate??null)===binding&&current();
  }

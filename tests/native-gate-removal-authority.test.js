@@ -1,5 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {MessageChannel} from 'node:worker_threads';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
 import {nativeFarmArrivalRouteFixture} from '../tests/helpers/native-farm-arrival-route.js';
 import {nativeProductionAuthority,untilProduction} from '../tests/helpers/native-production-authority.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
@@ -12,9 +14,10 @@ import {centerServicePoint} from '../src/world/centers.js';
 import {rational} from '../src/simulation/money.js';
 import {awakeningState} from '../src/simulation/awakenings.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
-import {serialize} from '../src/persistence/snapshots.js';
+import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {createSimulationAuthorityClient} from '../src/simulation/simulation-authority-client.js';
+import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
 async function pump(f,promise){let done=false,value,error;promise.then(v=>{done=true;value=v;},e=>{done=true;error=e;});for(let i=0;i<2000&&!done;i++)await f.present();assert(done,'removal did not settle');if(error)throw error;return value;}
 async function ordinary({solid=false,blessed=false,legacy=false,nativeWorkerLifecycle=false,removeFromPair,onReady,onCommit}={}){
  const source=nativeFarmArrivalRouteFixture({peer:false}),state=structuredClone(source.state),worker=state.workers[0],center=state.structures.find(s=>s.id===worker.centerId),goal=centerServicePoint(center,state,.8);
@@ -314,10 +317,173 @@ for(const mode of ['commit','cancel','stale','blessed'])test(`prepared ordinary 
   assert.deepEqual(f.faults,[]);
  }finally{await f.close();}
 });
-for(const options of [{solid:true},{solid:true,legacy:true},{legacy:true}])test(`ordinary nonregistered removal preserves legacy semantics ${JSON.stringify(options)}`,async()=>{
+for(const options of [{solid:true,legacy:true},{legacy:true}])test(`ordinary nonregistered removal preserves legacy semantics ${JSON.stringify(options)}`,async()=>{
  const {f,gate,command}=await ordinary(options);try{
   const n=f.records.length;await pump(f,f.authority.prepareNativeStructureCommand(command));const result=await pump(f,f.structureCommand(command));assert.equal(result.value,true,result.rejection);await pump(f,f.authority.finishNativeStructureCommand(command));const after=JSON.parse(result.snapshot);assert(!after.structures.some(s=>s.id===gate.id));assert.deepEqual(after.ledger.entries[command.id],rational(10));assert.equal(f.command(command).value,false);assert.equal(f.records.length,n);assert.deepEqual(f.faults,[]);
  }finally{await f.close();}
+});
+
+test('removing a solid wall away from Farm retains its acquired route',async()=>{
+ const {f,gate,command}=await ordinary({solid:true});
+ try{
+  const farm=f.records.find(row=>row.kind==='farm-arrival'&&row.committed),before=f.snapshot();
+  await pump(f,f.authority.prepareNativeStructureCommand(command));
+  const result=await pump(f,f.structureCommand(command));
+  assert.equal(result.value,true,result.rejection);
+  const after=JSON.parse(result.snapshot),binding=result.nativeWorldResources[0].nativeBarrierAdditionBinding;
+  assert.equal(binding.reference.removal.entityId,gate.id);
+  assert.deepEqual(after.workers,before.workers);
+  assert(!after.structures.some(row=>row.id===gate.id));
+  assert.deepEqual(after.ledger.entries[command.id],rational(10));
+  await pump(f,f.authority.finishNativeStructureCommand(command));
+  assert.deepEqual(f.records.filter(row=>row.kind==='farm-arrival'&&row.committed),[farm]);
+  assert(!f.records.some(row=>row.kind==='farm-arrival-stop'));
+  assert.deepEqual(f.faults,[]);
+ }finally{await f.close();}
+});
+
+const desertSolidWallSave=()=>gunzipSync(readFileSync(new URL('./fixtures/desierto983-native-idle-solid-wall.json.gz',import.meta.url))).toString();
+
+test('terminal Draw loss during solid Zarzas READY keeps the wall and ledger intact',async()=>{
+ const save=desertSolidWallSave(),game=deserialize(save),targetId='structure-749';
+ let ready,releaseReady;
+ const readyGate=new Promise(resolve=>releaseReady=resolve);
+ const f=await nativeProductionAuthority(game,{...savedNativeAuthorityOptions(save),onReady(record){
+  if(record.kind==='barrier-addition'){ready=record;return readyGate;}
+ }});
+ try{
+  await untilProduction(f,()=>f.records.some(r=>r.kind==='initial-idle-body'&&r.committed));
+  const command={kind:'removeWall',id:'lose-ready-solid-zarzas',targetId};
+  const cancelled=assert.rejects(f.authority.prepareNativeStructureCommand(command),/Native wall removal preparation/);
+  cancelled.catch(()=>{});
+  await untilProduction(f,()=>ready,{publish:false});
+  const before=await f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true}),abandoned=assert.rejects(ready.packet.presented);
+  abandoned.catch(()=>{});
+  const loss=f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+  f.gpu.device.destroy();f.retireResourceEndpoint();releaseReady();
+  await loss;await cancelled;await abandoned;
+  const after=await f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true}),state=JSON.parse(after.snapshot);
+  assert(state.structures.some(row=>row.id===targetId));
+  assert.deepEqual(state.ledger,JSON.parse(before.snapshot).ledger);
+  assert.deepEqual(after.terrainCheckpoint.nativeWorldBoundary,before.terrainCheckpoint.nativeWorldBoundary);
+  assert.equal(ready.committed,false);
+  const route=await f.authority.terminalWorkerRoute({lossHoldId:30});
+  assert(route.members.some(member=>[20,21].includes(member.kind)));
+  assert.deepEqual(f.faults,[]);
+ }finally{releaseReady();await f.close();}
+});
+
+for(const loseDraw of [false,true])test(`paid solid Zarzas commits with its retained Idle (${loseDraw?'lose Draw after GO':'submit normally'})`,{timeout:30000},async()=>{
+ const save=desertSolidWallSave();
+ const game=deserialize(save),target=game.structures.find(s=>s.id==='structure-749'),ports=new MessageChannel();
+ assert.equal(target.gate,false);
+ let ready,releaseReady,replacement,attached=false;
+ const readyGate=new Promise(resolve=>releaseReady=resolve);
+ const f=await nativeProductionAuthority(game,{...savedNativeAuthorityOptions(save),onReady(record){
+  if(record.kind==='barrier-addition'&&!ready){ready=record;return readyGate;}
+ }});
+ const checkpoint=()=>f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
+ const command={kind:'removeWall',id:'remove-solid-zarzas',targetId:target.id};
+ try{
+  await untilProduction(f,()=>f.records.some(r=>r.kind==='initial-idle-body'&&r.committed));
+  assert.equal((await f.command(command)).value,false,'Removal without a prepared packet must preserve topology');
+  const preparation=f.authority.prepareNativeStructureCommand(command);
+  preparation.catch(()=>{});
+  await untilProduction(f,()=>ready,{publish:false});
+  const blocked=await checkpoint(),before=JSON.parse(blocked.snapshot),at=before.elapsed;
+  assert(before.structures.some(row=>row.id===target.id));
+  assert(!Object.hasOwn(before.ledger.entries,command.id));
+  assert.equal(at,game.elapsed);
+  assert.equal(ready.committed,false);
+  const template=ready.resources.nativeBarrierAddition;
+  assert.equal(template.version,7);
+  assert.equal(template.removal.entityId,target.id);
+  assert.deepEqual(template.removal.nativeIds,[1]);
+  releaseReady();
+  await pump(f,preparation);
+  const cancelled=assert.rejects(ready.packet.presented);
+  await pump(f,f.authority.finishNativeStructureCommand(command));
+  await cancelled;
+  assert(ready.aborted);
+  const afterCancel=await checkpoint(),retained=JSON.parse(afterCancel.snapshot);
+  assert(retained.structures.some(row=>row.id===target.id));
+  assert.deepEqual(retained.ledger,before.ledger);
+
+  await pump(f,f.authority.prepareNativeStructureCommand(command));
+  const oldFrame=f.host.inspect().nativeRouteFrame.sequence;
+  const result=await f.structureCommand(command);
+  assert.equal(result.value,true,result.rejection);
+  const binding=result.nativeWorldResources[0].nativeBarrierAdditionBinding;
+  const committed=JSON.parse(result.snapshot);
+  assert.deepEqual(binding.nativeIds,template.removal.nativeIds);
+  assert.deepEqual(committed.workers,before.workers);
+  assert.equal(committed.elapsed,at);
+  assert(!committed.structures.some(row=>row.id===target.id));
+  assert.deepEqual(committed.ledger.entries[command.id],rational(10));
+  assert.equal(committed.events.filter(event=>event.type==='WallRemoved'&&event.targetId===target.id).length,1);
+  const after=await checkpoint();
+  assert.deepEqual(after.terrainCheckpoint.nativeWorldBoundary,binding.reference.worldBoundary);
+  const topology=after.nativeAuthorityCheckpoint;
+  assert(topology.wallOwners.every(owner=>owner.entityId!==target.id));
+  assert(topology.spatialState.barriers.every(barrier=>!binding.nativeIds.includes(barrier.id)));
+  const packet=f.records.findLast(row=>row.kind==='barrier-addition').packet;
+  if(!loseDraw){
+   await pump(f,packet.presented);
+   assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,binding.reference.worldBoundary);
+   await pump(f,f.authority.finishNativeStructureCommand(command));
+  }else{
+   await flush();await f.host.idle();
+   assert.equal(f.host.inspect().nativeRouteFrame.sequence,oldFrame);
+   const retiredPacket=assert.rejects(packet.presented);
+   const losing=f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+   f.gpu.device.destroy();f.retireResourceEndpoint();
+   const hold=await losing;
+   await f.authority.finishNativeStructureCommand(command);
+   await retiredPacket;
+   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted/);
+   const route=await f.authority.terminalWorkerRoute({lossHoldId:30});
+   assert(route.retainedFixedGate);
+   replacement=await drawFixture({capabilities:{nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1}},
+    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
+   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
+   assert.deepEqual(source.retainedFixedGate.binding,binding);
+   assert.deepEqual(source.worldBoundary,binding.reference.worldBoundary);
+   const [{execution,resources}]=source.members,kind=resources.kind,ref=execution.binding.reference;
+   assert.equal(execution.executedThrough,at);
+   assert([20,21].includes(kind));
+   const field=kind===20?'nativeInitialIdleBody':'nativeIdleCycle';
+   const {client,host}=replacement,buffer=client.device.createBuffer({size:16,usage:72}),epoch=ref.worldBoundary.effectiveTime;
+   client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
+   client.registerClockBinding(buffer,{semantic:'relative',byteOffset:0,epoch,[field]:ref});
+   if(kind===21)client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:4,epoch,period:3.799999952316284,[field]:ref});
+   const group=client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+   const proof={...source,members:[{kind,proof:execution.binding}]};
+   assert.throws(()=>copyNativeRecoveryGroup({...proof,retainedFixedGate:undefined},source.worldBoundary),/acquired world cut/);
+   const frame=groups=>replacement.frame(0,{nativeWorldBoundary:source.worldBoundary,
+    clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
+   await assert.rejects(frame([]),/Replacement requires its bound worker clock/);
+   const drawing=frame([group]);drawing.catch(()=>{});
+   await flush();await host.idle();
+   await assert.rejects(f.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+   host.present();await drawing;
+   const submitted=await f.authority.checkHeldDraw(30,hold,route);
+   assert.equal(submitted.elapsed,at);
+   assert.deepEqual(submitted.worldBoundary,source.worldBoundary);
+   await f.attachRecoveredResources(replacement);attached=true;
+   assert.equal(f.authority.resumeNativeIntentProduction(hold),true);
+  }
+  assert.equal((await f.command(command)).value,false);
+  const next=await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
+  assert(next.stepsExecuted>0&&next.elapsed>at);
+  assert.deepEqual(JSON.parse(next.snapshot).ledger,committed.ledger);
+  assert.deepEqual(f.faults,[]);
+ }finally{
+  releaseReady();
+  try{await f.close();}finally{
+   if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
+   ports.port1.close();ports.port2.close();
+  }
+ }
 });
 
 test('the motor reaches its target during READY and retains its prepared Stop24 projection', async () => {

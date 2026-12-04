@@ -2389,29 +2389,32 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(removingGateId!==null)owner.stoppedFarmActors=sources.filter(({farm})=>farm).map(({actor})=>actor);
     return true;
   }
-  const nativeGateRemovalOwner=target=>isFixedGate(target)?target.status!=='ruined':nativeGateOwners.includes(target);
-  function quoteNativeGateRemoval(command){
+  const nativeWallRemovalOwner=target=>target?.kind==='wall'&&
+    (target.gate&&!isFixedGate(target)?nativeGateOwners.includes(target):target.status!=='ruined');
+  function quoteNativeWallRemoval(command){
     if(typeof command.id!=='string'||!command.id||typeof command.targetId!=='string'||!command.targetId)throw TypeError('Invalid wall removal command');
     if(game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id))return {duplicate:true};
     if(!permission(game,'wall'))return {rejection:'Esta acción no está disponible ahora'};
     const target=game.structures.find(s=>s.id===command.targetId&&s.kind==='wall');
     if(!target)return {rejection:'No existe esa defensa'};
-    const fixed=isFixedGate(target);
-    if(!nativeGateRemovalOwner(target)||!fixed&&(target.status!=='intact'||target.wallPresentation)||
-       game.tasks.some(t=>t.targetId===target.id&&t.workerId))return {rejection:'La retirada nativa necesita una puerta disponible sin reparación adquirida'};
-    const nativeIds=fixed?session.wallBarrierIds(target.id):null;
-    if(fixed&&nativeIds.length!==3)throw Error('Fixed gate removal requires the installed triplet');
+    const solid=!target.gate,fixed=isFixedGate(target),moving=!solid&&!fixed;
+    if(!nativeWallRemovalOwner(target)||moving&&(target.status!=='intact'||target.wallPresentation)||
+       game.tasks.some(t=>t.targetId===target.id&&t.workerId))return {rejection:solid?
+      'La retirada nativa necesita una defensa disponible sin reparación adquirida':
+      'La retirada nativa necesita una puerta disponible sin reparación adquirida'};
+    const nativeIds=moving?null:session.wallBarrierIds(target.id);
+    if(!moving&&nativeIds.length!==(solid?1:3))throw Error('Native static wall removal requires its installed proxies');
+    const proxy=solid?Object.fromEntries(Object.entries(spatialStructureBarriers(target)[0]).map(([key,value])=>[key,Math.fround(value)])):null;
     const {gateOpen,...identity}=target;
-    return {target,fixed,nativeIds,signature:JSON.stringify({identity,nativeIds})};
+    return {target,moving,removal:{entityId:target.id,...(!moving?{nativeIds,...(solid?{proxy}:{proxies:fixedGateProxies(target)})}:{})},signature:JSON.stringify({identity,nativeIds})};
   }
-  async function prepareNativeGateRemovalCommand(owner){
+  async function prepareNativeWallRemovalCommand(owner){
     const target=game.structures.find(s=>s.id===owner.command.targetId&&s.kind==='wall');
-    // The new handshake must not intercept ordinary solid/legacy removal.
-    if(!nativeBodies||!nativeGateRemovalOwner(target)){owner.ready=true;return {version:1};}
+    if(!nativeBodies||!nativeWallRemovalOwner(target)){owner.ready=true;return {version:1};}
     owner.receipt=await nativeProduction?.quiesce()??null;
-    const first=quoteNativeGateRemoval(owner.command);
+    const first=quoteNativeWallRemoval(owner.command);
     if(first.rejection||first.duplicate){owner.rejection=first.rejection;owner.ready=true;return {version:1};}
-    if(!first.fixed){
+    if(first.moving){
       const gateId=Number(first.target.id.slice('structure-'.length));
       owner.removalGate={target:first.target,wasOpen:first.target.gateOpen===1};
       owner.gateStops=stopNativeStructureActors(owner,planner.inspectNativeGateRemovalStops(first.target.id),gateId);
@@ -2422,12 +2425,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
     }
     planner.flushTaskEvents();planner.flushNativeIntentControl();
-    const validate=()=>{if(!nativeCommandOwnerCurrent(owner))return false;const next=quoteNativeGateRemoval(owner.command);return next.target===first.target&&next.signature===first.signature;};
-    if(!validate())throw Error('Native gate removal changed during stop');
+    const validate=()=>{if(!nativeCommandOwnerCurrent(owner))return false;const next=quoteNativeWallRemoval(owner.command);return next.target===first.target&&next.signature===first.signature;};
+    if(!validate())throw Error('Native wall removal changed during preparation');
     const manifest=getTerrainManifest?.(),minSequence=sequence;if(!manifest||!owner.resources)throw Error('Native removal lacks its resource owner');
     owner.gateRemovalCut={world:planner.nativeWorldResourceBoundary()};
     return prepareNativeCommandCommit(owner,({retain,atCommitBoundary})=>planner.addNativeBarriersAfterGpuQuiescence({
-      removal:{entityId:first.target.id,...(first.fixed?{nativeIds:first.nativeIds,proxies:fixedGateProxies(first.target)}:{})},
+      removal:first.removal,
       getPublication:()=>nativeIntentControl,signal:owner.controller.signal,validate,atCommitBoundary,
       prepareResources:async({resources,signal})=>retain(await owner.resources.prepareNativeBarrierAdditionResources(resources,{signal,minSequence,terrainManifest:manifest,nativeBarrierWallEntities:[structuredClone(first.target)]}),signal),
       project:proof=>{
@@ -2435,7 +2438,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         nav.setState=next=>{
           if(next!==game||adopted)throw Error('Native removal Game owner changed');
           adopt();adopted=true;
-          if(!first.fixed){
+          if(first.moving){
             const index=nativeGateOwners.indexOf(first.target);
             if(index<0)throw Error('Native gate owner disappeared');
             nativeGateOwners.splice(index,1);
@@ -2444,7 +2447,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         };
         try{return removeWall(game,owner.command.id,owner.command.targetId,nav)===true&&adopted;}finally{nav.setState=original;}
       }
-    }),{label:'Native gate removal',rejection:'La retirada cambió durante su preparación'});
+    }),{label:first.target.gate?'Native gate removal':'Native wall removal',rejection:'La retirada cambió durante su preparación'});
   }
   async function prepareNativeShieldCommand(owner){
     const {command}=owner,{id,x,z,selection=null}=command;
@@ -2503,7 +2506,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const captured=structuredClone(command),owner={command:captured,identity:structureIdentity(captured),receipt:null,ready:false,controller:new AbortController(),control:nativeIntentControl,resources:nativeResourcePreparation};nativeStructurePreparation=owner;
     try{
       if(captured.kind==='bless')return await prepareNativeBlessingCommand(owner);
-      if(captured.kind==='removeWall')return await prepareNativeGateRemovalCommand(owner);
+      if(captured.kind==='removeWall')return await prepareNativeWallRemovalCommand(owner);
       if(captured.kind==='castShield')return await prepareNativeShieldCommand(owner);
       // Dispatch is held; authority commands and native execution keep running.
       owner.receipt=await nativeProduction?.quiesce()??null;
@@ -3016,8 +3019,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const world=planner.nativeWorldResourceBoundary();
     const repairedWall=mayRecoverRepair?acquiredRepairRecovery(world,proofs):null;
     if(repairedWall===undefined)return null;
-    const retainedFixedGate=!refuge&&!repairedWall&&kinds.length===2&&kinds.includes(14)&&kinds.includes(18)&&
-      proofs.every(({proof})=>!sameNativeWorldBoundary(world,proof.reference.worldBoundary))?planner.nativeRetainedFixedGate():null;
+    const staticBarrier=!refuge&&!repairedWall&&proofs.every(({proof})=>
+      !sameNativeWorldBoundary(world,proof.reference.worldBoundary))?planner.nativeRetainedFixedGate():null;
+    const retainedFixedGate=staticBarrier&&(staticBarrier.binding.reference.version===7||
+      kinds.length===2&&kinds.includes(14)&&kinds.includes(18))?staticBarrier:null;
     try{copyNativeRecoveryGroup({version:2,members:proofs,refuge:refuge??undefined,
       ...(repairedWall?{repairedWall}:{}),...(retainedGateRemoval?{retainedGateRemoval}:{}),...(retainedFixedGate?{retainedFixedGate}:{})},world,{awaitingIdleCyclePhase:true});}
     catch{return null;}
@@ -4730,9 +4735,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const duplicate=game.commandIds.includes(command.id)||Object.hasOwn(game.ledger.entries,command.id),target=game.structures.find(s=>s.id===command.targetId&&s.kind==='wall');
      if(!duplicate&&!permission(game,'wall'))rejection='Esta acción no está disponible ahora';
      else if(!duplicate&&!target)rejection='No existe esa defensa';
-     if(!duplicate&&!rejection&&nativeBodies&&nativeGateRemovalOwner(target)){
+     if(!duplicate&&!rejection&&nativeBodies&&nativeWallRemovalOwner(target)){
       const owner=nativeStructurePreparation;if(nativeStructureFailure)throw nativeStructureFailure;
-      if(!owner?.ready||owner.identity!==structureIdentity(command)||!nativeCommandOwnerCurrent(owner)||owner.rejection||!owner.consume){value=false;rejection=owner?.rejection??'La retirada de la puerta necesita preparación nativa';}
+      if(!owner?.ready||owner.identity!==structureIdentity(command)||!nativeCommandOwnerCurrent(owner)||owner.rejection||!owner.consume){value=false;rejection=owner?.rejection??(target.gate?'La retirada de la puerta necesita preparación nativa':'La retirada de la defensa necesita preparación nativa');}
       else{
        const sources=(owner.stoppedTasks??[]).map(stoppedGateTaskSource);
        const stoppedFarms=(owner.stoppedFarmActors??[]).map(actorId=>({actorId,binding:stoppedGateFarmBinding(actorId)}));
@@ -4742,7 +4747,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        if(value){
         replanStructureTasks(owner);
         const removal=result.nativeBarrierAdditionBinding;
-        if(removal?.reference.version===6)owner.fixedGateBinding=removal;
+        if([6,7].includes(removal?.reference.version))owner.fixedGateBinding=removal;
         const farms=stoppedFarms.map(({actorId,binding})=>{
          const acquired=binding&&stoppedGateFarmBinding(actorId);
          return acquired&&JSON.stringify(acquired.removal)===JSON.stringify(removal)?{actorId,binding:acquired}:null;

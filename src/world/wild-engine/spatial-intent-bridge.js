@@ -25,7 +25,7 @@ import {nativeEncounterCheckpointActors} from '../../simulation/native-encounter
 import {farmStopCutFromNative,savedRaidFlightHomeGateIds} from '../../simulation/native-raid-flight-checkpoint.js';
 import {nativeFarmGateProgramInput,validateNativeCivilFarmGateCheckpoint} from '../../simulation/native-civil-farm-gate-checkpoint.js';
 import {captureRestoredWallRepairs,recoveredWallRepairDeclaration,recoveredWallRepairProjectionMatches,recoveredWallRepairs} from '../restored-wall-repair-reference.js';
-import {copyFixedGateRemoval,copyNativeBarrierAdditions,copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionAttestation,copyNativeBarrierAdditionResources,nativeBarrierAdditionParts,nativeBarrierAdditionSuccessor} from '../native-barrier-addition.js';
+import {copyFixedGateRemoval,copySolidWallRemoval,copyNativeBarrierAdditions,copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionAttestation,copyNativeBarrierAdditionResources,nativeBarrierAdditionParts,nativeBarrierAdditionSuccessor} from '../native-barrier-addition.js';
 import {copyNativeIdleStrollFailedRestReference} from '../native-idle-stroll-failed-rest-reference.js';
 import {copyNativeIdleStrollRequestReference,copyNativeIdleStrollDeclarationReference,sameNativeIdleStrollRequestReference} from '../native-idle-stroll-request-reference.js';
 import {copyNativeFarmArrivalRequestReference,copyNativeFarmArrivalDeclarationReference} from '../native-farm-arrival-request-reference.js';
@@ -3444,12 +3444,15 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const fixedGateCount=Array.isArray(additions)?additions.filter(owner=>owner?.proxies!==undefined).length:0;
     if(fixedGateCount&&(hasGates||typeof wasm.spatial_world_fixed_gate_stage!=='function'))throw Error('Fixed gate batch unavailable');
     const shapes=additions===undefined&&hasGates||removal?[]:copyNativeBarrierAdditions(additions,{fixedGates:fixedGateCount>0});
-    const parts=nativeBarrierAdditionParts(shapes),count=removal?3:parts.length+3*gatePlacements.length;
+    const parts=nativeBarrierAdditionParts(shapes);
     const removalId=removal&&numericId(removal.entityId);
     const fixedRemoval=removal?.proxies!==undefined?copyFixedGateRemoval(removal):null;
-    const movingRemoval=removal&&!fixedRemoval;
-    if(removal&&(!removalId||removal.entityId!==`structure-${removalId}`||wasm.spatial_world_gate_removal_version?.()!==4))throw Error('Native gate removal unavailable');
+    const solidRemoval=removal?.proxy!==undefined?copySolidWallRemoval(removal):null;
+    const staticRemoval=fixedRemoval??solidRemoval,movingRemoval=removal&&!staticRemoval;
+    const count=solidRemoval?1:removal?3:parts.length+3*gatePlacements.length;
+    if(removal&&(!removalId||removal.entityId!==`structure-${removalId}`||wasm.spatial_world_gate_removal_version?.()!==4))throw Error('Native wall removal unavailable');
     if(fixedRemoval&&typeof wasm.spatial_world_fixed_gate_removal_stage!=='function')throw Error('Fixed gate removal unavailable');
+    if(solidRemoval&&typeof wasm.spatial_world_solid_wall_removal_stage!=='function')throw Error('Solid wall removal unavailable');
     if(gatePlacements.length+shapes.length>256||new Set([...gatePlacements,...shapes].map(p=>p?.entityId)).size!==gatePlacements.length+shapes.length||gatePlacements.some(p=>{
       const id=p&&numericId(p.entityId);
       return !id||p.entityId!==`structure-${id}`||![1,2,3].includes(p.modelId)||![p.x,p.z,p.yaw,p.sx,p.sz].every(Number.isFinite)||p.sx<=0||p.sz<=0;
@@ -3479,11 +3482,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         });
         shape=gates?{gates:preparedGates,additions:shapes}:{gate:preparedGates[0]};
       }
-      if(fixedRemoval){
+      if(staticRemoval){
         const pointer=wasm.spatial_world_gate_removal_ids_ptr(row[0],row[1]);
-        if(!pointer||new Int32Array(wasm.memory.buffer,pointer,3).some((id,index)=>id!==fixedRemoval.nativeIds[index]))
-          throw Error('Native fixed gate removal lost its triplet');
-        shape={removal:fixedRemoval};
+        if(!pointer||new Int32Array(wasm.memory.buffer,pointer,count).some((id,index)=>id!==staticRemoval.nativeIds[index]))
+          throw Error('Native wall removal lost its proxies');
+        shape={removal:staticRemoval};
       }else if(movingRemoval){
         const pointer=wasm.spatial_world_gate_removal_ids_ptr(row[0],row[1]);if(!pointer||wasm.nav_gate_mechanism_pose(removalId)!==1)throw Error('Native removal lost its owner');
         const ids=Array.from(new Int32Array(wasm.memory.buffer,pointer,3)),pose=Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_gate_mechanism_pose_ptr(),40));
@@ -3504,7 +3507,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
           ...(retainedDeliveries?{retainedDeliveries}:{}),...(retainedStrolls?{retainedStrolls}:{}),...(retainedHomes?{retainedHomes}:{})}};
       }
       return copyNativeBarrierAdditionProposal({kind:'native-barrier-addition-proposal',version:1,worldBoundary:boundary,
-        nativeBarrierAddition:{kind:'native-barrier-addition-reference',version:fixedRemoval?6:movingRemoval?3:gates?4:gate?2:fixedGateCount?5:1,worldBoundary:boundary,sourceControlSequence:row[2],...shape},
+        nativeBarrierAddition:{kind:'native-barrier-addition-reference',version:solidRemoval?7:fixedRemoval?6:movingRemoval?3:gates?4:gate?2:fixedGateCount?5:1,worldBoundary:boundary,sourceControlSequence:row[2],...shape},
         authorizedAutonomy:false,authorizedConsequences:false});
     };
     const protocol={motionKind:'barrier-addition',preparedFrameRequired:true,deferred:true,atCommitBoundary,
@@ -3521,9 +3524,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
           const pointer=wasm.nav_barrier_addition_proposal_translation_ptr(row[0],row[1]);
           if(!pointer)throw Error('Native addition translation unavailable');
           const proof=Array.from(new Float64Array(wasm.memory.buffer,pointer,8)),origin=preparedReference.worldBoundary;
-          // A fixed removal has no replacement shapes. The retained IDs are
-          // compared to the native triplet again in capture below.
-          if(proof[0]!==1||proof[1]!==origin.ticket||proof[2]!==row[1]||proof[3]!==origin.effectiveTime||proof[4]!==row[3]||proof[5]!==1||proof[6]!==(fixedRemoval?0:count)||proof[7]!==0)throw Error('Native addition translation mismatch');
+          // Static removals have no replacement shapes. Capture checks the retained proxy IDs.
+          if(proof[0]!==1||proof[1]!==origin.ticket||proof[2]!==row[1]||proof[3]!==origin.effectiveTime||proof[4]!==row[3]||proof[5]!==1||proof[6]!==(staticRemoval?0:count)||proof[7]!==0)throw Error('Native addition translation mismatch');
           candidate=capture(boundary);
           if(!nativeBarrierAdditionSuccessor(preparedReference,candidate.nativeBarrierAddition))return {status:'stale'};
           translation=Object.freeze({version:1,sameResourceOwners:true,preparedTicket:proof[1],ticket:proof[2],preparedAt:proof[3],effectiveTime:proof[4]});
@@ -3540,10 +3542,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(validate()!==true)return -2;
       if(movingRemoval)return wasm.spatial_world_gate_removal_stage(removalId);
       if(gate)return wasm.spatial_world_gate_addition_stage(numericId(gate.entityId),gate.modelId,gate.x,gate.z,gate.yaw,gate.sx,gate.sz);
-      const values=(fixedRemoval?.proxies??parts).flatMap(p=>[p.x,p.z,p.halfX,p.halfZ,p.yaw,p.passMask]),pointer=wasm.spatial_world_proposal_float_ptr(values.length);
+      const values=(solidRemoval?[solidRemoval.proxy]:fixedRemoval?.proxies??parts).flatMap(p=>[p.x,p.z,p.halfX,p.halfZ,p.yaw,p.passMask]),pointer=wasm.spatial_world_proposal_float_ptr(values.length);
       if(values.length&&!pointer)throw Error('Native solid addition input allocation failed');
       if(values.length)new Float32Array(wasm.memory.buffer,pointer,values.length).set(values);
       if(fixedRemoval)return wasm.spatial_world_fixed_gate_removal_stage(...fixedRemoval.nativeIds);
+      if(solidRemoval)return wasm.spatial_world_solid_wall_removal_stage(solidRemoval.nativeIds[0]);
       if(gates){
         const input=wasm.spatial_world_gate_additions_input(gates.length);
         if(!input)throw Error('Native gate batch input allocation failed');
@@ -3569,7 +3572,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(projection!==true)throw Error('Native solid addition Game projection was not synchronous and successful');
       if(previous&&movingRemoval)
         committedGateRemoval=Object.freeze({previous,binding:issued,opening});
-      if(previous&&(fixedGateCount||fixedRemoval))committedFixedGate=Object.freeze({previous,binding:issued});
+      if(previous&&(fixedGateCount||staticRemoval))committedFixedGate=Object.freeze({previous,binding:issued});
       const published=session.publishNativeWorldResources(committedWorldBoundary),resources=copyNativeBarrierAdditionResources({...published,phase:'committed',worldBoundary:nativeWorldBoundary(),nativeBarrierAdditionBinding:issued});
       if(onNativeWorldResources)onNativeWorldResources({...published,worldBoundary:nativeWorldBoundary(),nativeBarrierAdditionBinding:issued});
       mark({ids,resources,nativeBarrierAdditionBinding:issued});return {status:1,value:{ids,resources,nativeBarrierAdditionBinding:issued}};

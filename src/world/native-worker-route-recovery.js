@@ -472,15 +472,16 @@ function copyRecoveredFixedGate(value,world,members){
  const binding=copyNativeBarrierAdditionAttestation(value?.binding);
  const {reference}=binding;
  const movingGates=new Set(members.flatMap(({proof})=>nativeRecoveryGates(proof).map(id=>'structure-'+id)));
- // Both route acquisitions must predate the mutation that retained them.
- if(Object.keys(value).some(key=>key!=='previous'&&key!=='binding')||![5,6].includes(reference.version)||
+ // Every worker acquisition must predate the static mutation that retained it.
+ if(Object.keys(value).some(key=>key!=='previous'&&key!=='binding')||![5,6,7].includes(reference.version)||
     reference.version===5&&!reference.additions.some(owner=>owner.proxies)||!previous||
     !sameNativeWorldBoundary(world,reference.worldBoundary)||!nativeWorldBoundaryCovers(world,previous)||
-    world.ticket===previous.ticket||members.length!==2||!members.some(({kind})=>kind===14)||!members.some(({kind})=>kind===18)||
+    world.ticket===previous.ticket||reference.version!==7&&
+      (members.length!==2||!members.some(({kind})=>kind===14)||!members.some(({kind})=>kind===18))||
     nativeBarrierAdditionOwners(reference).some(owner=>movingGates.has(owner.entityId))||
     !members.every(({proof})=>nativeRecoverySequence(proof)<=reference.sourceControlSequence&&
       nativeWorldBoundaryCovers(previous,proof.reference.worldBoundary)))
-   throw Error('Recovered fixed gate differs from the committed world or its retained Task and Home');
+   throw Error('Recovered static wall change differs from the committed world or its retained workers');
  return Object.freeze({previous,binding});
 }
 
@@ -1098,7 +1099,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
        member.idleCyclePhase=phase;
      }
    }else if(inherited.length&&!awaitingIdleCyclePhase)throw Error('Each inherited Idle cycle requires its retired phase');
-   if(!refuge&&!repairedWall&&!retainedGateRemoval&&members.length===1&&!sameNativeWorldBoundary(world,members[0].proof.reference.worldBoundary))
+   if(!refuge&&!repairedWall&&!retainedGateRemoval&&!retainedFixedGate&&members.length===1&&!sameNativeWorldBoundary(world,members[0].proof.reference.worldBoundary))
      throw Error('Single Idle recovery needs its acquired world cut');
  }
  const refs=members.map(member=>member.proof.reference);

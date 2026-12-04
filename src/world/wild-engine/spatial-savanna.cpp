@@ -1261,7 +1261,7 @@ bool preparedNavigationCurrent(const PreparedChunkNavigation& prepared){
 }
 struct TerrainProposal;
 struct WorldResourcePreview {
-  bool gateAddition=false,gateRemoval=false,fixedGateRemoval=false,centerCollapse=false;
+  bool gateAddition=false,gateRemoval=false,staticBarrierRemoval=false,centerCollapse=false;
   int fixedGateCount=0;
   int workCenter=0;
   std::array<int,3> gateRemovalIds{};
@@ -3306,6 +3306,26 @@ EMSCRIPTEN_KEEPALIVE int spatial_world_fixed_gate_inspect(int gateCount,int floa
   if(gateCount<1)return -1;
   return stageWorldProposal(2,0,floatCount,0,false,nullptr,gateCount);
 }
+static int stageStaticBarrierRemoval(const std::array<int,3>& ids,int count){
+  // Removing an obstacle opens the graph. Retain every acquired route and
+  // bind this exact removal to its prepared draw at the current world stamp.
+  const SpatialWorldProposalInput input{2,count,{},std::vector<int32_t>(ids.begin(),ids.begin()+count),std::nullopt,true};
+  const int staged=spatialIntentStageWorld(input,nullptr,0,true);
+  if(staged!=1)return staged;
+  std::array<double,6> identity{};if(spatialIntentWorldProposalSnapshot(identity)!=1)return -2;
+  WorldResourcePreview preview;preview.staticBarrierRemoval=true;preview.gateRemovalIds=ids;
+  preview.header={1,identity[0],identity[1],identity[3],2,0,double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
+  worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(preview));return 1;
+}
+EMSCRIPTEN_KEEPALIVE int spatial_world_solid_wall_removal_stage(int id){
+  if(id<=0||worldProposalFloatInput.size()!=6)return -1;
+  const auto found=barrierIndex().byId.find(id);
+  if(found==barrierIndex().byId.end()||!spatialIntentGateProxyRetirementAllowed(id))return -2;
+  const auto& barrier=found->second;const auto* expected=worldProposalFloatInput.data();
+  if(barrier.fixedGate[2]||barrier.passMask||expected[5]!=0||barrier.x!=expected[0]||barrier.z!=expected[1]||
+     barrier.halfX!=expected[2]||barrier.halfZ!=expected[3]||barrier.yaw!=expected[4])return -2;
+  return stageStaticBarrierRemoval({id,0,0},1);
+}
 EMSCRIPTEN_KEEPALIVE int spatial_world_fixed_gate_removal_stage(int left,int right,int passage){
   const std::array<int,3> ids{left,right,passage};
   if(left<=0||right<=0||passage<=0||left==right||left==passage||right==passage||worldProposalFloatInput.size()!=18)return -1;
@@ -3317,15 +3337,7 @@ EMSCRIPTEN_KEEPALIVE int spatial_world_fixed_gate_removal_stage(int left,int rig
     if(barrier.fixedGate!=ids||barrier.passMask!=mask||expected[5]!=mask||barrier.x!=expected[0]||barrier.z!=expected[1]||
        barrier.halfX!=expected[2]||barrier.halfZ!=expected[3]||barrier.yaw!=expected[4])return -2;
   }
-  // Removing an obstacle opens the graph. Retain every acquired route and
-  // bind this exact removal to its prepared draw at the current world stamp.
-  const SpatialWorldProposalInput input{2,3,{},std::vector<int32_t>(ids.begin(),ids.end()),std::nullopt,true};
-  const int staged=spatialIntentStageWorld(input,nullptr,0,true);
-  if(staged!=1)return staged;
-  std::array<double,6> identity{};if(spatialIntentWorldProposalSnapshot(identity)!=1)return -2;
-  WorldResourcePreview preview;preview.fixedGateRemoval=true;preview.gateRemovalIds=ids;
-  preview.header={1,identity[0],identity[1],identity[3],2,0,double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
-  worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(preview));return 1;
+  return stageStaticBarrierRemoval(ids,3);
 }
 // The original world preview for kinds12/24/25 owns no terrain buffers. Refresh its
 // receipt only after native recomputation; other families keep exact snapshots.
@@ -3345,7 +3357,7 @@ EMSCRIPTEN_KEEPALIVE int spatial_world_gate_removal_stage(double id){
  worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(preview));return 1;
 }
 EMSCRIPTEN_KEEPALIVE const int* spatial_world_gate_removal_ids_ptr(double session,double ticket){
- if(!worldResourcePreview||(!worldResourcePreview->gateRemoval&&!worldResourcePreview->fixedGateRemoval)||worldResourcePreview->header[1]!=session||worldResourcePreview->header[2]!=ticket)return nullptr;
+ if(!worldResourcePreview||(!worldResourcePreview->gateRemoval&&!worldResourcePreview->staticBarrierRemoval)||worldResourcePreview->header[1]!=session||worldResourcePreview->header[2]!=ticket)return nullptr;
  return worldResourcePreview->gateRemovalIds.data();
 }
 EMSCRIPTEN_KEEPALIVE int spatial_world_gate_removal_revalidate(double session,double ticket){
@@ -3395,7 +3407,7 @@ EMSCRIPTEN_KEEPALIVE int spatial_world_barrier_addition_version(){return 1;}
 static int revalidateBarrierResources(double session,double ticket,bool gateAddition){
   if(!worldResourcePreview||worldResourcePreview->gateAddition!=gateAddition)return -1;
   if(worldResourcePreview->header[4]!=2||worldResourcePreview->header[1]!=session||worldResourcePreview->header[2]!=ticket||
-     (worldResourcePreview->barrierAdditions.empty()&&!worldResourcePreview->fixedGateRemoval))return -1;
+     (worldResourcePreview->barrierAdditions.empty()&&!worldResourcePreview->staticBarrierRemoval))return -1;
   const auto& f=worldResourcePreview->barrierAdditions;std::vector<SpatialStaticMutation> shapes;
   for(size_t i=0;i<f.size();i+=6){const float yaw=f[i+4];const Barrier b={0,f[i],f[i+1],f[i+2],f[i+3],yaw,float(std::cos(yaw)),float(std::sin(yaw)),uint8_t(f[i+5])};shapes.push_back(barrierMutation(b,fixedPassageRow(int(i/6),worldResourcePreview->fixedGateCount)?2:3));}
   std::array<double,8> translation{};const int result=spatialIntentRevalidateBarrierAddition(session,ticket,shapes.data(),int(shapes.size()),translation);
@@ -3486,7 +3498,7 @@ int commitWorldProposal(double session,double ticket,double sequence,double time
   if(input.shieldCrop)spatialIntentCompleteShieldCropStop(*input.shieldCrop,
     result!=1?0:input.kind==4?input.integers[0]:worldProposalResult.size()==1?worldProposalResult.front():0);
   if((gateBound||removalBound)&&result!=1)return result;
-  if(result==1&&(removalBound||input.kind==2&&input.requiresBoundBarrier&&input.mode==3))
+  if(result==1&&(removalBound||hasPrepared&&worldResourcePreview->staticBarrierRemoval))
     worldProposalResult.assign(input.integers.begin(),input.integers.end());
   if(result==1){
     if(input.kind==4&&hasPrepared)worldProposalResult.push_back(input.integers[0]);

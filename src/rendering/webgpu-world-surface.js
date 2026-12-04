@@ -627,7 +627,9 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const removal=template.removal,targets=nativeBarrierAdditionOwners(template);
     if(!Array.isArray(nativeBarrierWallEntities)||nativeBarrierWallEntities.length!==targets.length||nativeBarrierWallEntities.some((wall,index)=>{
      const expected=targets[index],gate=expected.modelId?expected:null;
-     if(!wall||wall.id!==expected.entityId||wall.kind!=='wall'||Boolean(wall.gate)!==Boolean(expected.proxies||removal))return true;
+     if(!wall||wall.id!==expected.entityId||wall.kind!=='wall')return true;
+     if(template.version===7)return !fixedBarrierOwnerMatches(wall,{entityId:expected.entityId,...removal.proxy});
+     if(Boolean(wall.gate)!==Boolean(expected.proxies||removal))return true;
      if(removal)return template.version===6&&JSON.stringify(fixedGateProxies(wall))!==JSON.stringify(removal.proxies);
      if(gate){
       const scale=gateScale(wall);
