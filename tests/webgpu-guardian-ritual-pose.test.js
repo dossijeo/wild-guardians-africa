@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Bone, Group, PerspectiveCamera, Scene} from 'three';
+import {Bone, Color, Group, LinearSRGBColorSpace, PerspectiveCamera, Scene, SRGBColorSpace} from 'three';
 import {createWebGpuGuardianAttack} from '../src/rendering/webgpu-guardian-attack.js';
 import {spellWindBinding} from '../src/rendering/guardian-spell-wind.js';
 
@@ -76,3 +76,24 @@ test('awakening keeps the admitted crop height for the leaf orbit and impact aft
     assert.equal(samples.length, sampled);
   } finally { first.visual.dispose(); second.visual.dispose(); }
 });
+
+
+for (const outputColorSpace of [LinearSRGBColorSpace, SRGBColorSpace]) {
+  test('awakening leaf tint reaches the canvas once for ' + outputColorSpace, async () => {
+    const scene = new Scene();
+    const visual = createWebGpuGuardianAttack({
+      scene, state: {elapsed: 0, events: [], plants: [], structures: [], time: 400},
+      renderer: {backend: {isWebGPUBackend: true}, outputColorSpace},
+      loadModel: async () => ({scene: new Group(), animations: []})
+    });
+    try {
+      await visual.prepare({awakening: true});
+      let leaves;
+      scene.traverse(mesh => { if (mesh.isInstancedMesh && mesh.count === 48) leaves = mesh; });
+      const displayed = leaves.material.color.clone();
+      if (outputColorSpace === SRGBColorSpace) displayed.convertLinearToSRGB();
+      const authored = new Color(0x38ffd1).convertLinearToSRGB();
+      assert.deepEqual(displayed.toArray(), authored.toArray());
+    } finally { visual.dispose(); }
+  });
+}

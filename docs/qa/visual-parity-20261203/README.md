@@ -116,8 +116,8 @@ El material vuelve a muestrear el mapa normal en el fragmento. Usa la textura qu
 
 | Componente | Referencia que se cotejará en partida | Comprobación pendiente |
 | --- | --- | --- |
-| Guardián | Modelo, materiales y pose de invocación | Guía diurna comprobada. Quedan la invocación nocturna, el borde emisivo durante el revelado, el fundido y su contacto con el blanco. |
-| Despertares | Ritual, filamentos, raíces y revelado del objetivo | Verificados el giro, los 24 huesos de viento y la luz de filamentos y motas a 0,40, 1,00 y 2,05 s en un mijo de Desierto. Quedan la disolución, raíces, halo, oclusión y contraste nocturno. |
+| Guardián | Modelo, materiales y pose de invocación | Guía diurna comprobada. En un despertar nocturno se cotejaron el borde del revelado, el cuerpo y su disolución en cuatro fases. Quedan la invocación de las otras magias y el contacto con sus blancos. |
+| Despertares | Ritual, filamentos, raíces y revelado del objetivo | Verificados el giro, los 24 huesos de viento y la luz de filamentos y motas a 0,40, 1,00 y 2,05 s en un mijo de Desierto. El cuerpo y las hojas se compararon también de noche. Quedan las raíces, el halo del objetivo y la oclusión del recorrido de las hojas ante obstáculos. |
 | Partículas y VFX de las magias | Emisores de mano, recorrido, impacto y efecto persistente de cada magia disponible | Alinear el evento y su edad en los dos motores. Comparar color, brillo, tamaño, densidad y fundido de las partículas en secuencia, con fondos claros y oscuros. Registrar las fases que todavía carezcan de un equivalente ordinario. |
 
 **Guía diurna en Desierto.** La madera, las cuentas y las placas del tocado estaban mucho más oscuras en WebGPU. El modelo lleva un atlas de metalicidad variable. WebGL ilumina el albedo completo y convierte a sRGB después de sumar el brillo espiritual. WebGPU partía del difuso reducido por la metalicidad, iluminaba desde otra dirección y enviaba el resultado lineal al canvas directo. Ahora comparte el albedo de personaje, la dirección solar y el valor día/noche del mundo. En la salida directa aplica la transferencia sRGB después de componer el brillo. En una salida que ya hace esa conversión la delega en Three. Se mantienen los mismos recursos de modelo y pases de dibujo. El coste temporal aislado está pendiente.
@@ -147,6 +147,17 @@ La cobertura a 1 s todavía difiere. Sobre el umbral medido aparecen 6.548 / 6.1
 La lámina nocturna compara la órbita a 1,14 s, el pulso a 2,05 s y la disolución a 2,46 s. Se conservó la colocación calculada por WebGL y el trayecto entre guardián y planta estaba despejado. El giro, la escala y las hojas ya se pueden comparar sobre el mismo trayecto. Quedan la ruta que requiere rodear obstáculos, el revelado del cultivo con su reloj ordinario y el brillo durante toda la disolución. En este encuadre también difieren la cobertura aparente y el tono de la hierba alrededor del plátano. [Escenas comparadas](subjects/guardian/ritual/river-height.webp) · [Mediciones, cámara y criterio de recorte](subjects/guardian/ritual/river-height.json)
 
 Para el aspecto y el ritmo del despertar se conservaron catorce capturas WebGL y un vídeo de seis segundos con la transformación y la desaparición. El informe de entrega también cotejó las variantes de cultivos y murallas con las imágenes artísticas. Estas referencias permiten elegir las fases del efecto para la próxima captura alineada desde partida. [Perfil WebGL verificado](../despertares/README.md) · [Secuencia de referencia](../despertares/look-final/awakening-motion.webm) · [Comparación artística](../despertares/delivery-report.md)
+
+**Revelado y disolución nocturnos en Desierto.** Desde Continuar se confirmó el despertar del mismo mijo a la hora nocturna 400, con el origen y contacto de la referencia. Para comparar la animación se fijó su edad visual y se fotografió cada fase con y sin el cuerpo del guardián. La coincidencia de cobertura es la intersección dividida por la unión de los píxeles en los que ocultarlo cambia al menos seis niveles RGB. El error compara el color final en esa unión. La repetición de cada toma con el cuerpo visible permitió excluir los píxeles inestables.
+
+| Edad | Fase | Coincidencia de cobertura | Error RGB medio sobre 255 |
+|---:|---|---:|---:|
+| 0,24 s | Aparición del borde luminoso | 99,45 % | 1,37 |
+| 1,00 s | Guardián visible entre las hojas | 98,79 % | 1,64 |
+| 2,52 s | Disolución desde la base | 99,09 % | 1,40 |
+| 2,68 s | Últimos fragmentos | 97,46 % | 2,18 |
+
+Las hojas turquesas tenían un color distinto aunque el mismo modelo salía de las manos. El lienzo directo de WebGPU mostraba el tinte lineal del material sin la transferencia sRGB que aplica WebGL. El preparador ahora convierte una sola vez el color constante de estas hojas al crear el ritual para ese destino. Sobre 3.922 píxeles visibles en las tres tomas, el error medio RGB baja de 31,72 a 4,90. En los 2.723 píxeles del interior con el color de referencia baja de 30,79 a 0,24. Se conservan diferencias de borde y superposición. La secuencia cubre cuatro edades de un despertar confirmado en Desierto. [Hojas antes y después](subjects/guardian/ritual/night-leaves.webp) · [Cuatro fases, WebGL arriba y WebGPU debajo](subjects/guardian/ritual/night-dissolve.webp) · [Guardado, cámaras, envíos y máscaras medidas](subjects/guardian/ritual/night-dissolve.json)
 
 ### Sprites y efectos de los microeventos
 
