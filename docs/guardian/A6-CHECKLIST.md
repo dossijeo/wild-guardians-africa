@@ -418,6 +418,13 @@ edad 0,02 s desde GO10. El cuadro 1 del sustituto conservó la misma fase de
 Fall. Game reanudó a 12,50 s, presentó Home19 en el cuadro 322 y drenó a 34,48 s.
 [Recibo de Retreat26 y Fall](performance/native-desert-retreat-fall-recovery-20261204.json).
 
+Después de `RaidEnded`, la autoridad retiene Fall, GetUp y la solicitud
+Home18 del herido hasta acreditar la pose enviada y conectar el preparador
+del nuevo Draw. Los controles repiten el fence tras un cuadro que pierde la
+pose y comprueban que la producción siga suspendida. En el perfil ordinario,
+NVIDIA presentó GetUp en el cuadro 1 a 15,68 s, completó Home19 y drenó.
+[Recibo del hold y del recorrido ordinario](performance/native-desert-stationary-encounter-hold-20261204.json).
+
 El guardado desde el primer GetUp conserva además la fase y el
 desplazamiento pendiente del trabajador. NVIDIA abrió el corte a 36,172 s
 con Approach26 a edad cero. La pose evaluada tenía fase 1,618333492 s.

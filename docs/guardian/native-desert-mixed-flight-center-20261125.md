@@ -601,6 +601,8 @@ En NVIDIA Turing, las pérdidas se provocaron a 14,34 s durante Fall y a 15,86 s
 
 Pasaron 279 pruebas dirigidas. El build web del checkout local terminó en 1 min 12 s. La prueba cubre el perfil DEV de Desierto, un trabajador sin portón y la autoridad que ya completó la retirada del animal. Los demás perfiles y la aceptación de cadencia siguen abiertos.
 
+En el perfil ordinario, dos controles del productor reproducían una liberación prematura después de `RaidEnded`, durante Fall y GetUp. La autoridad ahora vincula el corte exacto y el nuevo preparador al hold del encuentro, también con el Home18 del herido pendiente. Un fence correcto sin el nuevo puerto de recursos mantiene el reloj suspendido. Si el siguiente fence encuentra un cuadro que perdió la pose, invalida la acreditación previa. Los controles comprueban ambos perfiles y entregan el primer avance de 20 ms una sola vez. En NVIDIA con el perfil ordinario, el cuadro 1 del sustituto presentó GetUp a fase 0,1583335 s en el corte de 15,68 s. El reloj reanudó a 15,70 s, Home19 se presentó en el cuadro 347 y el sustituto drenó a 34,40 s. [Recibo del hold y del recorrido ordinario](performance/native-desert-stationary-encounter-hold-20261204.json).
+
 ### Sustitución de Draw con Home18 pendiente
 
 Al terminar GetUp, la autoridad conserva la solicitud de Home18 sobre el cuerpo y la pose confirmados. Si el preparador se retira antes de entregar READY, se cancela el ticket de preparación. El cierre de callbacks y el drenaje de Draw se acreditan por sus puertos respectivos. Un error ordinario de preparación conserva su resultado de fallo.

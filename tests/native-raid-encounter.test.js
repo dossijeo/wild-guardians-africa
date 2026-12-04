@@ -752,7 +752,7 @@ for(const phase of ['approach','retreat'])for(const ordinary of [false,true])tes
   withoutPose.catch(()=>{});
   await flush();await draw.host.idle();draw.host.present();await withoutPose;
   await assert.rejects(world.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
-  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/held moving encounter/);
+  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/held encounter pose/);
   const pose=bindEncounterPhase(draw,replacement.encounter.phase);
   const valid=draw.frame(3,{...frame,recoveryPoseWitness:pose.witness},[draw.group,pose.group]);
   valid.catch(()=>{});
@@ -848,8 +848,9 @@ test('terminal Draw preserves the exact Fall and Retreat immediately after Conti
  }finally{await cold?.close();await world.close();draw?.client.dispose();await draw?.host.dispose();port1.close();port2.close();}
 });
 
-for(const phase of ['Fall','GetUp'])test(`terminal Draw verifies stationary ${phase} after RaidEnded`, {timeout:30000}, async()=>{
- const world=await setup(true,{captureHistoricalEvents:true}),ports=new MessageChannel();
+for(const phase of ['Fall','GetUp'])for(const ordinary of [false,true])test(
+ `terminal Draw verifies stationary ${phase} after RaidEnded${ordinary?' in ordinary Desert':''}`, {timeout:30000}, async()=>{
+ const world=await setup(!ordinary,{ordinary,captureHistoricalEvents:true}),ports=new MessageChannel();
  let draw;
  try{
   const before=await reachSecondHit(world),impact=before.elapsed+.02,advancing=advance(world,2);
@@ -867,12 +868,16 @@ for(const phase of ['Fall','GetUp'])test(`terminal Draw verifies stationary ${ph
   assert.equal(worker.hits,2);
   assert.equal(!!worker.recovery,phase==='GetUp');
   assert.equal(worker.nativeRouteAdmission,undefined);
-  const hold=await world.authority.quiesceNativeIntentProduction();
+  const loss={forLostDraw:true,lossHoldId:30};
+  const hold=await world.authority.quiesceNativeIntentProduction(loss);
   world.retireResourceEndpoint();
   await world.host.dispose();
   assert.equal((await world.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:30})).terminal,true);
-  const route=await world.authority.terminalWorkerRoute();
+  await assert.rejects(world.authority.terminalWorkerRoute({lossHoldId:31}),/Exact encounter pose loss hold/);
+  const route=await world.authority.terminalWorkerRoute({lossHoldId:30});
   assert.deepEqual(route,{version:2,encounter:'stationary',workerId:900011,members:[]});
+  const resume=()=>world.authority.resumeNativeIntentProduction(hold);
+  assert.throws(resume,/held encounter pose/);
   draw=await drawFixture({}, {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
   const {recoveredWorkerRoute:replacement}=await world.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
   const {encounter,worldBoundary}=replacement;
@@ -907,11 +912,14 @@ for(const phase of ['Fall','GetUp'])test(`terminal Draw verifies stationary ${ph
   draw.host.present();await pending;
   assert.equal(draw.host.inspect().nativeRouteFrame.recoveredEncounterPose.phase,encounter.phase);
   assert.deepEqual((await world.authority.checkHeldDraw(30,hold,route)).encounter,encounter);
+  assert.throws(resume,/held encounter pose/);
+  await world.attachRecoveredResources(draw);
   await present(encounter.phase,null);
   await assert.rejects(world.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+  assert.throws(resume,/held encounter pose/);
   await present(encounter.phase,recoveryPoseWitness);
-  await world.attachRecoveredResources(draw);
-  assert.equal(world.authority.resumeNativeIntentProduction(hold),true);
+  await world.authority.checkHeldDraw(30,hold,route);
+  assert.equal(resume(),true);
   const next=await advance(world);
   assert.equal(next.stepsExecuted,1);
   assert.equal(next.elapsed,at+.02);
@@ -954,7 +962,7 @@ for(const order of ['preparer closing first','hold requested first','an ordinary
    world.retireResourceEndpoint();release();
    await until(()=>world.authority.nativeIntentProductionStatus().active===null);
   }
-  const suspending=world.authority.quiesceNativeIntentProduction({forLostDraw:true});
+  const suspending=world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
   suspending.catch(()=>{});
   if(!closeFirst){world.retireResourceEndpoint();release();}
   const hold=await suspending;
@@ -963,8 +971,9 @@ for(const order of ['preparer closing first','hold requested first','an ordinary
   assert.equal(first.committed,false);
   await assert.rejects(first.packet.presented);
   assert.equal(world.authority.nativeIntentProductionStatus().last.status,'cancelled');
-  const route=await world.authority.terminalWorkerRoute();
+  const route=await world.authority.terminalWorkerRoute({lossHoldId:30});
   assert.deepEqual(route,{version:2,encounter:'stationary',workerId:900011,members:[]});
+  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/held encounter pose/);
   draw=await drawFixture({capabilities:{nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1}},
     {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
   const {recoveredWorkerRoute:{encounter,worldBoundary}}=await world.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
