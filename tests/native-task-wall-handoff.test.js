@@ -40,6 +40,22 @@ async function drawUntilSettled(authority,promise){
  return promise;
 }
 
+async function removeNativeWall(f,id,targetId){
+ const command={kind:'removeWall',id,targetId};
+ await drawUntilSettled(f,f.authority.prepareNativeStructureCommand(command));
+ try{
+  const result=await drawUntilSettled(f,f.structureCommand(command));
+  if(result.value){
+   const [removal]=result.nativeWorldResources;
+   assert.equal(removal.nativeBarrierAdditionBinding.reference.version,7);
+   assert.equal(removal.nativeBarrierAdditionBinding.reference.removal.entityId,targetId);
+  }
+  return result;
+ }finally{
+  await drawUntilSettled(f,f.authority.finishNativeStructureCommand(command));
+ }
+}
+
 async function blockAssignedCrop(f,targetId){
  await untilProduction(f,()=>f.records.some(row=>row.kind==='initial-idle-body'&&row.committed));
  assert(f.command({kind:'harvest',id:'harvest-before-blocked-save',targetId}).value);
@@ -158,8 +174,8 @@ test('a public checkpoint keeps Task25 assigned when the restored service route 
    assert.deepEqual(pose(worker),pose(moving));
    assert.equal(starts(restored).length,0);
   }
-  const opening=restored.command({kind:'removeWall',id:'open-the-restored-service-point',targetId:obstruction.id});
-  assert.equal(opening.value,true);
+  const opening=await removeNativeWall(restored,'open-the-restored-service-point',obstruction.id);
+  assert.equal(opening.value,true,opening.rejection);
   assert(!JSON.parse(opening.snapshot).structures.some(row=>row.id===obstruction.id));
 
   const deliveries=[];
@@ -200,7 +216,8 @@ for(const mode of ['live','restored','reopened before READY'])test(`blocked Task
   if(retainTask){
    const obstruction=f.snapshot().structures.find(row=>row.kind==='wall'&&row.x===-14&&row.z===11.13);
    assert(obstruction);
-   assert.equal(f.command({kind:'removeWall',id:'reopen-before-early-home',targetId:obstruction.id}).value,true);
+   const opening=await removeNativeWall(f,'reopen-before-early-home',obstruction.id);
+   assert.equal(opening.value,true,opening.rejection);
    await f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false});
    await untilProduction(f,()=>taskReady);
    assert.equal(taskReady.committed,false);
@@ -245,8 +262,8 @@ for(const mode of ['live','restored','reopened before READY'])test(`blocked Task
    assert.equal(taskReady.committed,false);
    assert.equal(taskReady.aborted,true);
   }else assert(Math.abs(home.sourceRequest.requestedAt-expiry)<1e-9);
-  assert.deepEqual(f.records.filter(row=>row.committed).map(row=>row.kind),cold?['home-route','home-arrival']:
-   ['initial-idle-body','task-start','task-route-stop','barrier-addition','home-route','home-arrival']);
+  const prior=cold? (retainTask?['barrier-addition']:[]):['initial-idle-body','task-start','task-route-stop','barrier-addition'];
+  assert.deepEqual(f.records.filter(row=>row.committed).map(row=>row.kind),[...prior,'home-route','home-arrival']);
   if(cold)assert.notEqual(home.worldBoundary.authorityEpoch,stopped.worldBoundary.authorityEpoch);
   else{
    assert.equal(home.bodyId,source.records.find(row=>row.kind==='task-start'&&row.committed).resources.bodyId);
