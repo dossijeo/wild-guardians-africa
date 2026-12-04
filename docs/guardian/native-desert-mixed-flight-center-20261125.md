@@ -631,6 +631,10 @@ En NVIDIA Turing, el Draw original perdió el dispositivo a 34,52 s después de 
 
 Pasaron 101 pruebas de encuentro, Home19, la cohorte de Sabana, el control directo y la recuperación alojada. El build web del checkout local terminó en 46,58 s.
 
+La preimagen de la autoridad ordinaria todavía permitía ejecutar 20 ms tras una pérdida terminal en tres cortes. Home18 seguía en marcha, su cuerpo ya estaba en el extremo con READY de Home19 retenido, o Home19 ya había retirado el cuerpo. Los tres cortes usan ahora la misma validación de hold que Fall y GetUp. El fence comprueba la edad vigente o terminal de Home18, o la ausencia del cuerpo y el ticket exacto de Home19. La reanudación exige también el puerto de recursos del sustituto. Los controles de Home19 cubren ambos órdenes de retirada y un segundo relevo en la misma autoridad después de adquirir la ausencia.
+
+En NVIDIA con el perfil ordinario, una corrida desde el guardado de Home18 herido perdió Draw a 34,04 s con READY de Home19 retenido. El cuadro 1 del sustituto presentó el cuerpo 1 en el extremo de Home18. La solicitud se preparó de nuevo y el cuadro 2 presentó su única adquisición de Home19. En otra sesión, la pérdida tras el cuadro 395 se recuperó a 34,02 s. El cuadro 1 del sustituto reprodujo la ausencia con el ticket 14. Ambos sustitutos drenaron. [Recibo del hold de Home18 y Home19](performance/native-desert-wounded-return-hold-20261204.json).
+
 ## Huida con dos centros
 
 El control amplía el escenario sur de Desierto 983 con `structure-1000000` en (−18, −12). Game elige ese centro para el facóquero. La intención de huida conserva el contrato civil con `structure-2`, y Home18 y la marcha del animal pasan sus comprobaciones de separación. El selector de cultivos de Sabana conserva la referencia que usa para cambiar de carrera a marcha.

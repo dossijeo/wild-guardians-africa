@@ -154,10 +154,12 @@ test('ordinary terminal Draw recovery retains wounded Home and its GetUp exit ag
    assert.ok(Math.abs(worker.recoveryExitRemaining-.22)<1e-12);
    world.gpu.device.destroy();
    world.retireResourceEndpoint();
-   const receipt=await world.authority.quiesceNativeIntentProduction();
-   assert.equal((await world.authority.flushNativeResourcePreparation({allowRetired:true})).terminal,true);
-   const route=await world.authority.terminalWorkerRoute();
+   const receipt=await world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+   assert.equal((await world.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:30})).terminal,true);
+   const route=await world.authority.terminalWorkerRoute({lossHoldId:30});
    assert.deepEqual(route,{kind:18,actorId:900011});
+   const resume=()=>world.authority.resumeNativeIntentProduction(receipt);
+   assert.throws(resume,/held encounter cut/);
    draw=await drawFixture({capabilities:{nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1}},
     {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
    const {recoveredWorkerRoute:q}=await world.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,receipt,route);
@@ -197,8 +199,9 @@ test('ordinary terminal Draw recovery retains wounded Home and its GetUp exit ag
    assert.equal(submitted.relativeTime,age);
    const restorePick=rig.roster.get(worker.id).preparePick();
    try{assert(pickReads>0);}finally{restorePick();}
+   assert.throws(resume,/held encounter cut/);
    await world.attachRecoveredResources(draw);
-   assert.equal(world.authority.resumeNativeIntentProduction(receipt),true);
+   assert.equal(resume(),true);
    assert.deepEqual(world.snapshot().workers[0],worker);
    const resumed=JSON.parse((await advance(world)).snapshot).workers[0];
    assert.ok(Math.abs(resumed.recoveryExitRemaining-.20)<1e-12);
@@ -752,7 +755,7 @@ for(const phase of ['approach','retreat'])for(const ordinary of [false,true])tes
   withoutPose.catch(()=>{});
   await flush();await draw.host.idle();draw.host.present();await withoutPose;
   await assert.rejects(world.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
-  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/held encounter pose/);
+  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/held encounter cut/);
   const pose=bindEncounterPhase(draw,replacement.encounter.phase);
   const valid=draw.frame(3,{...frame,recoveryPoseWitness:pose.witness},[draw.group,pose.group]);
   valid.catch(()=>{});
@@ -873,11 +876,11 @@ for(const phase of ['Fall','GetUp'])for(const ordinary of [false,true])test(
   world.retireResourceEndpoint();
   await world.host.dispose();
   assert.equal((await world.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:30})).terminal,true);
-  await assert.rejects(world.authority.terminalWorkerRoute({lossHoldId:31}),/Exact encounter pose loss hold/);
+  await assert.rejects(world.authority.terminalWorkerRoute({lossHoldId:31}),/Exact encounter recovery hold/);
   const route=await world.authority.terminalWorkerRoute({lossHoldId:30});
   assert.deepEqual(route,{version:2,encounter:'stationary',workerId:900011,members:[]});
   const resume=()=>world.authority.resumeNativeIntentProduction(hold);
-  assert.throws(resume,/held encounter pose/);
+  assert.throws(resume,/held encounter cut/);
   draw=await drawFixture({}, {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
   const {recoveredWorkerRoute:replacement}=await world.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
   const {encounter,worldBoundary}=replacement;
@@ -912,11 +915,11 @@ for(const phase of ['Fall','GetUp'])for(const ordinary of [false,true])test(
   draw.host.present();await pending;
   assert.equal(draw.host.inspect().nativeRouteFrame.recoveredEncounterPose.phase,encounter.phase);
   assert.deepEqual((await world.authority.checkHeldDraw(30,hold,route)).encounter,encounter);
-  assert.throws(resume,/held encounter pose/);
+  assert.throws(resume,/held encounter cut/);
   await world.attachRecoveredResources(draw);
   await present(encounter.phase,null);
   await assert.rejects(world.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
-  assert.throws(resume,/held encounter pose/);
+  assert.throws(resume,/held encounter cut/);
   await present(encounter.phase,recoveryPoseWitness);
   await world.authority.checkHeldDraw(30,hold,route);
   assert.equal(resume(),true);
@@ -973,7 +976,7 @@ for(const order of ['preparer closing first','hold requested first','an ordinary
   assert.equal(world.authority.nativeIntentProductionStatus().last.status,'cancelled');
   const route=await world.authority.terminalWorkerRoute({lossHoldId:30});
   assert.deepEqual(route,{version:2,encounter:'stationary',workerId:900011,members:[]});
-  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/held encounter pose/);
+  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/held encounter cut/);
   draw=await drawFixture({capabilities:{nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1}},
     {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
   const {recoveredWorkerRoute:{encounter,worldBoundary}}=await world.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
@@ -997,10 +1000,12 @@ for(const order of ['preparer closing first','hold requested first','an ordinary
  }finally{release();await world.close();draw?.client.dispose();await draw?.host.dispose();ports.port1.close();ports.port2.close();}
 });
 
-for(const closeFirst of [true,false])test(`wounded Home19 READY is recovered with ${closeFirst?'preparer retirement':'production hold'} first`,{timeout:35000},async()=>{
+for(const closeFirst of [true,false])for(const ordinary of [false,true])test(
+ `wounded Home19 READY is recovered with ${closeFirst?'preparer retirement':'production hold'} first${ordinary?' in ordinary Desert':''}`,
+ {timeout:40000},async()=>{
  let first,release,draw,rig,absentDraw;
  const ready=new Promise(resolve=>release=resolve),ports=new MessageChannel(),absencePorts=new MessageChannel();
- const world=await setup(true,{captureHistoricalEvents:true,onReady(record){
+ const world=await setup(!ordinary,{ordinary,captureHistoricalEvents:true,onReady(record){
   if(!first&&record.kind==='home-arrival'&&record.resources.nativeHomeArrival.sourceHome.reference.sourceRequest.recoveryHit){
    first=record;return ready;
   }
@@ -1033,15 +1038,18 @@ for(const closeFirst of [true,false])test(`wounded Home19 READY is recovered wit
    retire();
    await until(()=>world.authority.nativeIntentProductionStatus().active===null);
   }
-  const holding=world.authority.quiesceNativeIntentProduction({forLostDraw:true});
+  const holding=world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
   if(!closeFirst)retire();
   const hold=await holding;
   await world.host.dispose();
   assert.equal((await world.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:30})).terminal,true);
   await assert.rejects(first.packet.presented);
   assert.equal(world.authority.nativeIntentProductionStatus().last.status,'cancelled');
-  const route=await world.authority.terminalWorkerRoute();
+  await assert.rejects(world.authority.terminalWorkerRoute({lossHoldId:40}),/Exact encounter recovery hold/);
+  const route=await world.authority.terminalWorkerRoute({lossHoldId:30});
   assert.deepEqual(route,{kind:18,actorId:900011});
+  const resume=()=>world.authority.resumeNativeIntentProduction(hold);
+  assert.throws(resume,/held encounter cut/);
   draw=await drawFixture({capabilities:{nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
   const {recoveredWorkerRoute:q}=await world.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
@@ -1080,8 +1088,9 @@ for(const closeFirst of [true,false])test(`wounded Home19 READY is recovered wit
    const restorePick=rig.roster.get(worker.id).preparePick();
    try{assert(picks>0);}finally{restorePick();}
   }
+  assert.throws(resume,/held encounter cut/);
   await world.attachRecoveredResources(draw);
-  assert.equal(world.authority.resumeNativeIntentProduction(hold),true);
+  assert.equal(resume(),true);
   assert.deepEqual(world.snapshot().workers[0],worker);
   const retry=await until(()=>world.records.find(record=>record!==first&&record.kind==='home-arrival'&&record.resources.nativeHomeArrival.sourceHome.reference.sourceRequest.recoveryHit));
   await untilProduction(world,()=>retry.committed);
@@ -1101,11 +1110,14 @@ for(const closeFirst of [true,false])test(`wounded Home19 READY is recovered wit
   if(!closeFirst){
    await retry.packet.presented;
    world.retireResourceEndpoint();
-   const absentHold=await world.authority.quiesceNativeIntentProduction({forLostDraw:true});
+   const absentHold=await world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:40});
    await draw.host.dispose();
    assert.equal((await world.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:40})).terminal,true);
-   const absentRoute=await world.authority.terminalWorkerRoute();
+   await assert.rejects(world.authority.terminalWorkerRoute({lossHoldId:30}),/Exact encounter recovery hold/);
+   const absentRoute=await world.authority.terminalWorkerRoute({lossHoldId:40});
    assert.deepEqual(absentRoute,{version:2,refuge:true,members:[]});
+   const resumeAbsence=()=>world.authority.resumeNativeIntentProduction(absentHold);
+   assert.throws(resumeAbsence,/held encounter cut/);
    absentDraw=await drawFixture({}, {intentControl:{port:absencePorts.port2,session:'production-control',recoveryHold:40}});
    const {recoveredWorkerRoute:source}=await world.authority.attachHeldWorkerRoute(absencePorts.port1,'production-control',40,absentHold,absentRoute);
    assert.deepEqual(source.refuge.reference.sourceHome,arrival.sourceHome);
@@ -1119,8 +1131,9 @@ for(const closeFirst of [true,false])test(`wounded Home19 READY is recovered wit
    assert.deepEqual(confirmed.refuge,source.refuge);
    assert.deepEqual(confirmed.members,[]);
    assert.deepEqual(absentDraw.host.inspect().nativeRouteFrame.bindings,[]);
+   assert.throws(resumeAbsence,/held encounter cut/);
    await world.attachRecoveredResources(absentDraw);
-   assert.equal(world.authority.resumeNativeIntentProduction(absentHold),true);
+   assert.equal(resumeAbsence(),true);
    const continued=JSON.parse((await advance(world)).snapshot);
    assert.equal(continued.elapsed,complete.elapsed+.02);
    assert.deepEqual(continued.workers,complete.workers);

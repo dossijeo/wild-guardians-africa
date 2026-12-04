@@ -127,8 +127,8 @@ async function recoverFirstImpact(world){
  assert.equal(world.authority.nativeIntentControlStatus().current.drained,true);
  const offer=await world.authority.terminalWorkerRoute({lossHoldId:30});
  assert.equal(offer?.encounter,'approach');
- await assert.rejects(world.authority.terminalWorkerRoute({lossHoldId:31}),/Exact encounter pose loss hold/);
- assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held encounter pose/);
+ await assert.rejects(world.authority.terminalWorkerRoute({lossHoldId:31}),/Exact encounter recovery hold/);
+ assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held encounter cut/);
  const {port1,port2}=new MessageChannel();
  let draw;
  try{
@@ -173,7 +173,7 @@ async function recoverFirstImpact(world){
   const proof=await world.authority.checkHeldDraw(30,hold,offer);
   assert.equal(proof.members[0].relativeTime,floorFloat32(at-epoch));
   assert.deepEqual(proof.encounterGateOpenings,[{gateId:1000000,opening:1}]);
-  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held encounter pose/);
+  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held encounter cut/);
   await world.attachRecoveredResources(draw,{cropGroups:[{ref,group:draw.group}]});
   await send(pose);
   assert.equal((await world.authority.checkHeldDraw(30,hold,offer)).frameSequence,proof.frameSequence);

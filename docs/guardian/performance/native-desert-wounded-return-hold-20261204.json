@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-04",
+  "scenario": "Terminal Draw loss during wounded Home18 and at both sides of Home19 in Desert",
+  "baseline": "6d1fa9b69",
+  "baselineControls": [
+    {"cut": "Home18 in motion", "resumedWithoutReplacement": true, "advanceSeconds": 0.02},
+    {"cut": "Home18 at its endpoint, Home19 READY retained", "resumedWithoutReplacement": true, "advanceSeconds": 0.02},
+    {"cut": "Home19 committed, worker body removed", "resumedWithoutReplacement": true, "advanceSeconds": 0.02}
+  ],
+  "candidateControls": [
+    "The same encounter hold retains the confirmed world, route descriptor and native bindings across worker motion, Fall, GetUp and the two wounded refuge transitions.",
+    "A foreign hold, release before the fence, and release after a valid GPU receipt without the replacement resource port are rejected.",
+    "The moving Home18 keeps the worker body, GetUp exit age and the first resumed displacement. The arrival endpoint keeps its terminal relative age in the frame and picking.",
+    "Home19 cancels the prepared ticket in either teardown order, acquires one fresh ticket and preserves the exact endpoint. A second loss after this arrival retains the acquired absence in the same authority and requires its own presentation proof."
+  ],
+  "regression": {"passed": 99, "failed": 0, "skipped": 0, "packagedWebGpuBuild": "passed"},
+  "hardwareBeforeHome19": {
+    "method": "Hosted in Edge with nativeWorkerLifecycle and dynamicPhysics selected. Loaded the checkpoint produced by Game and WASM during wounded Home18. The harness intercepted the real Home19 READY and destroyed the GPUDevice before acquisition.",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "restoredHome18At": 18.759999999999813,
+    "clockAtLoss": 34.03999999999985,
+    "originalDraw": 128,
+    "cancelledHome19ReadyTicket": 3,
+    "replacementDraw": {"sequence": 1, "home18Ticket": 2, "body": 1, "terminalAge": 15.246840476989746},
+    "journal": {"base": 326, "through": 386},
+    "retry": {"readyTicket": 4, "acquiredTicket": 5, "absenceDraw": 2, "acquisitions": 1},
+    "drainedAt": 34.079999999999856,
+    "drawErrors": []
+  },
+  "hardwareAfterHome19": {
+    "method": "Hosted in Edge with nativeWorkerLifecycle and dynamicPhysics selected. Fixed camera, controlled advances and real GPUDevice destruction after the original Draw submitted the acquired absence.",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "originalDraw": {"sequence": 395, "at": 34.01999999999985, "home19Ticket": 14, "retiredBody": 1, "retirementSequence": 16},
+    "replacementDraw": {"sequence": 1, "at": 34.01999999999985, "worldTicket": 14, "motionBindings": 0},
+    "journal": {"base": 781, "through": 826},
+    "drainedAt": 34.05999999999985,
+    "drawErrors": []
+  },
+  "earlierCapture": "The first READY-retained attempt stopped at 18.74 s, while preparing Home18, before inducing device loss. The successful READY-retained case therefore starts from an acquired Home18 checkpoint. The two hardware cuts are separate sessions."
+}

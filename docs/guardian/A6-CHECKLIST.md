@@ -425,6 +425,13 @@ pose y comprueban que la producción siga suspendida. En el perfil ordinario,
 NVIDIA presentó GetUp en el cuadro 1 a 15,68 s, completó Home19 y drenó.
 [Recibo del hold y del recorrido ordinario](performance/native-desert-stationary-encounter-hold-20261204.json).
 
+La validación del hold abarca Home18 del herido en movimiento o en el extremo,
+y el Home19 ya adquirido. En NVIDIA con READY de Home19 retenido, el primer
+cuadro del sustituto verificó la pose terminal de Home18 y el segundo presentó
+la única retirada. Tras adquirir Home19, otra corrida presentó en el cuadro 1
+del sustituto la ausencia con el mismo ticket, avanzó dos pasos de 20 ms y drenó.
+[Recibo del hold de Home18 y Home19](performance/native-desert-wounded-return-hold-20261204.json).
+
 El guardado desde el primer GetUp conserva además la fase y el
 desplazamiento pendiente del trabajador. NVIDIA abrió el corte a 36,172 s
 con Approach26 a edad cero. La pose evaluada tenía fase 1,618333492 s.
