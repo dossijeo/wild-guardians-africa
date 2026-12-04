@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {installAssetWaterEdgeDistance} from './water-geometry.js';
 // Visual shore mask: sampled once when the water mesh is built, never per frame.
 export function naturalWaterEdgesEnabled(search=globalThis.location?.search??''){const q=new URLSearchParams(search);return q.get('visualLab')==='global-lighting'&&q.get('waterEdges')==='natural';}
 export function balancedCanyonBankEnabled(biome,search=globalThis.location?.search??''){const q=new URLSearchParams(search);return biome==='gran-canon'&&q.get('visualLab')==='global-lighting'&&q.get('waterEdges')==='natural'&&q.get('canyonBank')==='balanced';}
@@ -98,15 +99,7 @@ export function prepareNaturalAssetWater(world,mesh,cx,cz,preparedBed=null){
  prepareNaturalWater(world,proxy,cx,cz,mesh.material,preparedBed);
  if(proxy.userData.naturalWaterMaterial)mesh.userData.naturalWaterBed=proxy.userData.naturalWaterBed;
  if(mesh.material!==undefined&&proxy.userData.naturalWaterMaterial){
- const g=mesh.geometry,p=g.attributes.position,d=new Float32Array(p.count);
- // Asset water is a triangle fan: center, outline[j], outline[j+1].
- if(!g.getAttribute('qaEdgeDistance')){
- let radius=Infinity;
- const cx0=p.getX(0),cz0=p.getZ(0);
- for(let i=0;i<p.count;i+=3){const ax=p.getX(i+1),az=p.getZ(i+1),bx=p.getX(i+2),bz=p.getZ(i+2),dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((cx0-ax)*dx+(cz0-az)*dz)/(dx*dx+dz*dz)));radius=Math.min(radius,Math.hypot(cx0-ax-t*dx,cz0-az-t*dz));}
- for(let i=0;i<p.count;i+=3)d[i]=radius;
- g.setAttribute('qaEdgeDistance',new THREE.BufferAttribute(d,1));
- }
+ installAssetWaterEdgeDistance(mesh.geometry);
  const compile=mesh.material.onBeforeCompile,key=mesh.material.customProgramCacheKey();
  mesh.material.onBeforeCompile=function(shader,renderer){compile.call(this,shader,renderer);
  shader.vertexShader='attribute float qaEdgeDistance;varying float vQaEdgeDistance;\n'+shader.vertexShader;

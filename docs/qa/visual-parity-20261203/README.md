@@ -162,6 +162,20 @@ Se abrió cada partida desde **Continuar** en calidad media. Para alinear la ani
 
 **Profundidad de la nube frente a las copas lejanas.** Los árboles en transición a impostor tenían prioridad fija en el pase transparente. Three los dibujaba después de la nube incluso cuando estaban detrás. Al conservar el orden del objeto original, ambos participan en la ordenación por profundidad de la cámara. En la partida de Desierto, los 470 píxeles opacos de la nube que cambiaban más de 12 niveles al quitar la prioridad quedaron a un nivel o menos de la referencia WebGL. El error RGB medio sobre los 22.238 píxeles opacos pasó de 2,37 a 0,40 sobre 255. En el control inverso, el terreno siguió ocultando la nube al bajarla bajo el suelo. [Detalle del solapamiento](subjects/microevent-cloud-depth.webp) · [Medición y cuadros enviados](subjects/microevent-cloud-depth.json)
 
+### Emisión de las rocas y orilla de lava en Volcanes
+
+Desde Continuar se aisló el brillo del material en tres instancias del guardado 712. En cada pareja se mantuvieron la cámara, la hora y el tiempo de simulación. Se desactivó solo la emisión del sólido y se restauró antes de medir. En la tabla entran los píxeles de WebGL que perdieron al menos cinco niveles en algún canal y recuperaron su valor con una tolerancia de un nivel.
+
+| Objeto y hora | Píxeles emisivos WebGL | También emisivos en WebGPU | Error medio RGB con emisión, sobre 255 |
+|---|---:|---:|---:|
+| Afloramiento, día | 329 | 310 | 5,23 |
+| Cono, atardecer | 638 | 637 | 1,98 |
+| Roca que rodea la poza, noche | 4.955 | 4.936 | 1,26 |
+
+La lámina del modelo de poza incorpora en WebGPU la distancia al contorno de su malla y la escala horizontal de cada instancia. En los 94 píxeles estables que cambian al menos cinco niveles, el error medio RGB baja de 66,56 a 15,46. Persiste una diferencia mayor en la superficie interior. Ocultar las láminas de los modelos en el mismo encuadre cambia 16.194 píxeles en WebGL y 15 en WebGPU. Ambos recorridos dibujan además la malla de fluido del terreno. Queda por aislar su contribución y validar cómo se superponen las dos superficies.
+
+Las tres primeras filas de la imagen muestran WebGL, WebGPU y la máscara de emisión compartida en amarillo. La última amplía una zona del borde y muestra WebGL, WebGPU anterior y WebGPU con el contorno. [Comparación en partida](regional-ground/volcanes-emission.webp) · [Mediciones, guardado, cámaras y envíos](regional-ground/volcanes-emission.json)
+
 ### Texturas HD de árboles en primer plano
 
 El catálogo de primer plano aporta 20 árboles y cuatro arbustos repartidos entre Sabana, Manglares, Gran Río, Gran Cañón y Volcanes. Desierto conserva sus texturas originales. WebGPU consulta el catálogo del bioma durante la partida y carga la textura cercana cuando entra en rango. Para los árboles, el atlas HD cubre por completo hasta 18 m de distancia a sus límites y se mezcla con el original entre 18 y 26 m. Para los arbustos, la transición va de 6 a 10 m. [Catálogo y distancias](../../lighting/tree-near-retexture/README.md) · [Material de primer plano](../../../src/rendering/webgpu-near-tree-material.js)

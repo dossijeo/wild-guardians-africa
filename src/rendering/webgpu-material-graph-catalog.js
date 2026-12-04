@@ -50,9 +50,9 @@ export function waterColorRecipe({offset,palette,sun=null,shadowNode=null,global
  const graphKey=JSON.stringify([structural.family,structural.sunId,structural.shadowId,globalSurface,biome,reflection]);return Object.freeze({structural,dynamic:waterDynamic,passes:Object.freeze({color:clip?'chunk-clip':'water-color',depth:clip?'color-pass-chunk-clip':'color-pass',shadow:'fluid-mesh-does-not-cast',reflection:'fluid-excluded'}),graphKey,key:JSON.stringify([graphKey,clip])});
 }
 
-export function lavaColorRecipe({offset,palette,clip=false}={}){
- if(!Array.isArray(offset)||offset.length!==2||!offset.every(Number.isFinite)||!Array.isArray(palette)||palette.some(rgb=>!Array.isArray(rgb)||rgb.length!==3||!rgb.every(Number.isFinite))||typeof clip!=='boolean')throw TypeError('Invalid lava color recipe');
- const structural=Object.freeze({family:'lava-color',clip,state:Object.freeze({side:DoubleSide,alphaTest:clip ? .35 : 0,toneMapped:false})}),graphKey=JSON.stringify([structural.family]);return Object.freeze({structural,dynamic:Object.freeze(['clock','palette','offset']),passes:Object.freeze({color:clip?'chunk-clip':'lava-color',depth:clip?'color-pass-chunk-clip':'color-pass',shadow:'fluid-mesh-does-not-cast',reflection:'fluid-excluded'}),graphKey,key:JSON.stringify([graphKey,clip])});
+export function lavaColorRecipe({offset,palette,clip=false,assetShore=false}={}){
+ if(!Array.isArray(offset)||offset.length!==2||!offset.every(Number.isFinite)||!Array.isArray(palette)||palette.some(rgb=>!Array.isArray(rgb)||rgb.length!==3||!rgb.every(Number.isFinite))||typeof clip!=='boolean'||typeof assetShore!=='boolean'||(assetShore&&!clip))throw TypeError('Invalid lava color recipe');
+ const structural=Object.freeze({family:'lava-color',clip,assetShore,state:Object.freeze({side:DoubleSide,alphaTest:clip&&!assetShore ? .35 : 0,...(assetShore?{transparent:true,depthWrite:false,forceSinglePass:true}:{}),toneMapped:false})}),graphKey=JSON.stringify([structural.family]);return Object.freeze({structural,dynamic:Object.freeze(['clock','palette','offset']),passes:Object.freeze({color:clip?'chunk-clip':'lava-color',depth:assetShore?'read-only':clip?'color-pass-chunk-clip':'color-pass',shadow:'fluid-mesh-does-not-cast',reflection:'fluid-excluded'}),graphKey,key:JSON.stringify([graphKey,clip,assetShore])});
 }
 
 export function beastToonRecipe({fur=false,shadow=false}={}){

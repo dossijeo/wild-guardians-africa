@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import {MeshBasicNodeMaterial} from 'three/webgpu';
-import {Fn,clamp,dot,float,floor,fract,fwidth,materialReference,max,min,mix,pow,positionWorld,sin,smoothstep,sqrt,uniform,vec2,vec3} from 'three/tsl';
+import {Fn,attribute,clamp,dot,float,floor,fract,fwidth,materialReference,max,min,mix,pow,positionWorld,sin,smoothstep,sqrt,uniform,vec2,vec3} from 'three/tsl';
 import {waterPalette,waterSeed,WATER_DEFAULTS} from './world-atmosphere.js';
 import {chunkClipOpacity} from './webgpu-chunk-clip.js';
+import {assetWaterOutlineCoverage} from './webgpu-water-bed.js';
 import {lavaColorRecipe} from './webgpu-material-graph-catalog.js';
 // Wild Engine's spatial terrain view exposes its unsigned WASM world seed.
 export const lavaWorldSeed=seed=>Number(seed)>>>0;
@@ -10,10 +11,10 @@ export const lavaWorldSeed=seed=>Number(seed)>>>0;
 // TSL translation of paintedLava and the lava branch of nativeFluid4. The
 // clock is confirmed simulation time shared by all visible lava instances.
 const graphs=new WeakMap();
-export function createWebGpuLavaMaterial({color,seed,clockNode,clip=true}={}){
+export function createWebGpuLavaMaterial({color,seed,clockNode,clip=true,assetShore=false}={}){
  if(typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)||!clockNode?.isNode||typeof clip!=='boolean')throw TypeError('Invalid lava material');
  const offset=waterSeed(seed),palette=waterPalette(color,true);
- let byParameters=graphs.get(clockNode);if(!byParameters){byParameters=new Map();graphs.set(clockNode,byParameters);}const recipe=lavaColorRecipe({offset,palette,clip}),key=recipe.graphKey;let colorNode=byParameters.get(key);
+ let byParameters=graphs.get(clockNode);if(!byParameters){byParameters=new Map();graphs.set(clockNode,byParameters);}const recipe=lavaColorRecipe({offset,palette,clip,assetShore}),key=recipe.graphKey;let colorNode=byParameters.get(key);
  if(!colorNode){
  const lava=Fn(()=>{const fluidOffset=materialReference('_wgFluidOffset','vec2'),inks=Array.from({length:4},(_,i)=>materialReference(`_wgFluidInk${i}`,'vec3'));
   const t=clockNode.mul(WATER_DEFAULTS.speed).toVar(),p=positionWorld.zx.mul(vec2(.22,.45)).mul(WATER_DEFAULTS.scale*4).toVar();
@@ -30,6 +31,8 @@ export function createWebGpuLavaMaterial({color,seed,clockNode,clip=true}={}){
  });
  colorNode=lava();byParameters.set(key,colorNode);
  }
- const material=new MeshBasicNodeMaterial(recipe.structural.state);material._wgFluidOffset=new THREE.Vector2(...offset);palette.forEach((rgb,i)=>material[`_wgFluidInk${i}`]=new THREE.Vector3(...rgb));material.colorNode=colorNode;if(clip)material.opacityNode=chunkClipOpacity;return material;
+ const material=new MeshBasicNodeMaterial(recipe.structural.state);material._wgFluidOffset=new THREE.Vector2(...offset);palette.forEach((rgb,i)=>material[`_wgFluidInk${i}`]=new THREE.Vector3(...rgb));material.colorNode=colorNode;if(clip)material.opacityNode=chunkClipOpacity;
+ if(assetShore)material.opacityNode=chunkClipOpacity.mul(assetWaterOutlineCoverage(attribute('qaEdgeDistance','float').mul(attribute('wgShoreScale','float'))));
+ return material;
 }
 export function lavaClock(initial=0){if(!Number.isFinite(initial)||initial<0)throw TypeError('Invalid lava clock');return uniform(initial);}

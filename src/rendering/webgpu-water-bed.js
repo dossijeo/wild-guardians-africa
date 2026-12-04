@@ -16,6 +16,10 @@ const shoreNoise = Fn(([p]) => {
     mix(hash(cell.add(vec2(0,1))),hash(cell.add(1)),f.x),f.y);
 });
 const large = shoreNoise(positionWorld.xz.mul(.48)), fine = shoreNoise(positionWorld.xz.mul(2.7));
+export function assetWaterOutlineCoverage(distance){
+  const boundary=mix(.08,.65,large).add(fine.mul(.10));
+  return smoothstep(boundary,boundary.add(.45),distance);
+}
 const edge = mix(.015,.19,large).add(fine.mul(.035)), width = mix(.075,.23,large);
 export const waterBedCoverage = smoothstep(edge,edge.add(width),waterBedDepth)
   .mul(smoothstep(large.mul(.35).add(.04),large.mul(.35).add(.48),sample.b.mul(4)));
