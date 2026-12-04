@@ -117,7 +117,7 @@ El material vuelve a muestrear el mapa normal en el fragmento. Usa la textura qu
 | Componente | Referencia que se cotejará en partida | Comprobación pendiente |
 | --- | --- | --- |
 | Guardián | Modelo, materiales y pose de invocación | Guía diurna comprobada. En un despertar nocturno se cotejaron el borde del revelado, el cuerpo y su disolución en cuatro fases. Quedan la invocación de las otras magias y el contacto con sus blancos. |
-| Despertares | Ritual, filamentos, raíces y revelado del objetivo | Verificados el giro, los 24 huesos de viento y la luz de filamentos y motas a 0,40, 1,00 y 2,05 s en un mijo de Desierto. El cuerpo y las hojas se compararon también de noche. Las raíces persistentes y las auras del mijo de Desierto quedaron a menos de un nivel RGB de media en las dos distancias. El resplandor de pantalla del mijo coincide a ambas distancias. Quedan los demás terrenos, la evolución en vivo de las raíces y la oclusión de las hojas ante obstáculos. |
+| Despertares | Ritual, filamentos, raíces y revelado del objetivo | Verificados el giro, los 24 huesos de viento y la luz de filamentos y motas a 0,40, 1,00 y 2,05 s en un mijo de Desierto. El cuerpo y las hojas se compararon también de noche. Las raíces persistentes y las auras del mijo de Desierto quedaron a menos de un nivel RGB de media en las dos distancias. El resplandor de pantalla del mijo coincide a ambas distancias. Las raíces persistentes están integradas y contrastadas en los seis biomas. Quedan la evolución en vivo, la oclusión de las hojas del ritual y el moteado observado en la hoja del plátano bendecido. |
 | Partículas y VFX de las magias | Emisores de mano, recorrido, impacto y efecto persistente de cada magia disponible | Alinear el evento y su edad en los dos motores. Comparar color, brillo, tamaño, densidad y fundido de las partículas en secuencia, con fondos claros y oscuros. Registrar las fases que todavía carezcan de un equivalente ordinario. |
 
 **Guía diurna en Desierto.** La madera, las cuentas y las placas del tocado estaban mucho más oscuras en WebGPU. El modelo lleva un atlas de metalicidad variable. WebGL ilumina el albedo completo y convierte a sRGB después de sumar el brillo espiritual. WebGPU partía del difuso reducido por la metalicidad, iluminaba desde otra dirección y enviaba el resultado lineal al canvas directo. Ahora comparte el albedo de personaje, la dirección solar y el valor día/noche del mundo. En la salida directa aplica la transferencia sRGB después de componer el brillo. En una salida que ya hace esa conversión la delega en Three. Se mantienen los mismos recursos de modelo y pases de dibujo. El coste temporal aislado está pendiente.
@@ -179,11 +179,28 @@ Antes de integrar las **raíces turquesa sobre el terreno**, se midió su ausenc
 
 La prueba abrió la partida pausada por Continuar. En las dos posiciones, las doce capturas acreditan un nuevo envío de Draw con la cámara solicitada. Se subió una máscara de 2 MiB. En esta apertura instrumentada transcurrieron 240 ms entre encargar el cálculo y recibir los bytes, y otros 186 ms hasta la confirmación de la subida. Son latencias de preparación que incluyen colas. El coste por cuadro requiere una medición de cadencia. En CPU se cotejaron ambos canales byte a byte a través de una costura y se comprobó el descarte de una subida tardía al retirar la región o recuperar un ritual pendiente.
 
-La comparación de las raíces aísla el suelo sin partículas ni posprocesado y muestra también el efecto completo a distancia antes de recuperar el filtro de pantalla. Queda por comprobar el crecimiento y la retirada del dibujo en una secuencia viva y por integrar la máscara en los otros materiales regionales. [Comparación en partida](subjects/guardian/ritual/desert-roots.webp) · [Cuadros, cámaras, tiempos y máscaras](subjects/guardian/ritual/desert-roots.json)
+La comparación de las raíces aísla el suelo sin partículas ni posprocesado y muestra también el efecto completo a distancia antes de recuperar el filtro de pantalla. El crecimiento y la retirada del dibujo en una secuencia viva siguen pendientes. [Comparación en partida](subjects/guardian/ritual/desert-roots.webp) · [Cuadros, cámaras, tiempos y máscaras](subjects/guardian/ritual/desert-roots.json)
 
 **Resplandor del mijo bendecido.** En el recorrido ordinario WebGPU, el filtro extrae el cian y lo difumina primero en horizontal y luego en vertical sobre dos texturas RGBA8 a media resolución. Al sumarlo de nuevo a la escena desaparece el segundo contorno alrededor de las raíces. A 5,15 m el error medio de la contribución luminosa bajó de 5,53 a 0,28 niveles RGB sobre 255. A 15,56 m bajó de 8,71 a 0,30, y la extensión pasó de 6.734 a 3.752 píxeles frente a 3.719 en WebGL. El suelo aislado antes y después coincide byte a byte a las dos distancias. Las capturas muestran WebGL, WebGPU anterior y WebGPU integrado, de cerca y de lejos. [Comparación del resplandor](subjects/guardian/ritual/desert-glow.webp) · [Mediciones, guardado y cuadros enviados](subjects/guardian/ritual/desert-glow.json)
 
 A 832 × 512 los dos destinos de filtrado ocupan 832 KiB adicionales. WebGPU copia el color dentro de un pase de canvas con escritura de color y profundidad desactivada. Ese pase termina antes de leer la copia desde el filtro horizontal. La primera prueba física, que intentó copiar desde el callback previo a abrir el pase, fue rechazada por Draw. La prueba final confirmó doce cuadros desde Continuar. El coste en milisegundos sigue sin medir.
+
+### Raíces persistentes sobre los terrenos regionales
+
+El suelo cercano de los seis biomas aplica el mismo dibujo en su color lineal, antes de convertirlo a sRGB. En Gran Cañón la niebla se aplica después. En Manglares el suelo y el material del borde de barro comparten la textura de la región. El interior del parche mezcla su propio color por encima, en el orden que usa WebGL. El suelo lejano y la geometría de unión al horizonte conservan su material sin máscara local.
+
+En cinco guardados regionales se bendijo un plátano existente con Game y se abrió la partida por **Continuar** en ambos motores. La cámara, la hora y el cultivo coinciden en cada pareja. Se aisló la contribución de las raíces restando el cuadro de suelo con la máscara desactivada. El error medio se calcula sobre la unión de las dos siluetas, con un umbral de 5 niveles sobre 255. La repetición de cada encuadre no cambió ningún píxel por encima del umbral. La fila de Desierto procede del mijo del contraste anterior.
+
+| Bioma | Error RGB de raíces, cerca | Error RGB de raíces, lejos | Píxeles visibles cerca, WebGL / WebGPU |
+|---|---:|---:|---:|
+| Desierto | 0,73 | 0,87 | 13.238 / 13.230 |
+| Gran Río | 0,30 | 0,42 | 11.692 / 11.688 |
+| Manglares | 4,15 | 4,64 | 12.372 / 12.474 |
+| Gran Cañón | 0,23 | 0,47 | 11.973 / 11.975 |
+| Sabana | 0,64 | 1,46 | 13.883 / 13.879 |
+| Volcanes | 0,27 | 0,36 | 11.623 / 11.614 |
+
+En Manglares el fondo también difiere. En los 5.247 píxeles cercanos donde ambos motores muestran un trazo fuerte, el color final difiere en 1,50 niveles de media y el suelo bajo esos mismos píxeles difiere en 7,52 al ocultar el trazo. En el encuadre lejano son 1,77 y 8,27 respectivamente. Las tomas también revelaron un moteado oscuro en las hojas bendecidas del plátano, especialmente visible en Gran Río aun con la máscara desactivada. La causa de esa diferencia del cultivo y el coste temporal del pase de suelo siguen pendientes de medición. [Comparación en cinco biomas](subjects/guardian/ritual/regional-roots.webp) · [Guardados, cámaras, cuadros y mediciones](subjects/guardian/ritual/regional-roots.json)
 
 ### Sprites y efectos de los microeventos
 

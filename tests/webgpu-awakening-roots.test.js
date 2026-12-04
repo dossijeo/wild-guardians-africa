@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {uniform} from 'three/tsl';
+import {readFile} from 'node:fs/promises';
+import {createWebGpuSavannaGround} from '../src/rendering/webgpu-savanna-ground.js';
+import {createWebGpuVolcanicGround} from '../src/rendering/webgpu-volcanic-ground.js';
+import {createWebGpuMangroveGround} from '../src/rendering/webgpu-mangrove-ground.js';
 import {AwakeningRoots} from '../src/rendering/awakening-roots.js';
 import {createWebGpuAwakeningRoots} from '../src/rendering/webgpu-awakening-roots.js';
 import {prepareAwakeningMask} from '../src/rendering/prepare-awakening-mask.js';
@@ -63,4 +67,37 @@ test('the distant desert material has no local root binding',async()=>{
  const local=provider.create({cx:1,cz:2}),distant=provider.create({cx:0,cz:0},{local:false});
  try{assert.deepEqual(calls,[[1,2]]);assert.notEqual(local.outputNode,distant.outputNode);}
  finally{local.dispose();distant.dispose();provider.dispose();}
+});
+
+test('local terrain revisions and the mangrove mud edge receive the same mask while far terrain stays independent',async()=>{
+ const state={plants:[{id:'plant-5',alive:true,x:48,z:0,blessing:{at:5}}],elapsed:9};
+ const queue={async submit(){return new Uint8Array(1024*1024*2);},cancel(){},dispose(){}};
+ const renderer={backend:{isWebGPUBackend:true,device:{queue:{onSubmittedWorkDone:async()=>{}}}},initTexture(){}};
+ const catalogue=JSON.parse(await readFile(new URL('../public/content/ground-materials.json',import.meta.url)));
+ const roots=createWebGpuAwakeningRoots({renderer,state,clock:{elapsed:9,node:uniform(9)},queueFactory:()=>queue,onError:error=>assert.fail(error)});
+ const options={roots,fetchImpl:async()=>({ok:true,json:async()=>catalogue}),imageLoader:async()=>({close(){}})};
+ const data={cx:1,cz:0,groundMask:new Uint8Array(35*35*4)};
+ const materials=[],providers=[],mud=[new THREE.Texture(),new THREE.Texture(),new THREE.Texture()];
+ try{
+  for(const [biome,create] of [['canyons',createWebGpuSavannaGround],['grand_river',createWebGpuSavannaGround],['savanna',createWebGpuSavannaGround],['volcanoes',createWebGpuVolcanicGround],['mangrove',createWebGpuMangroveGround]]){
+   const provider=await create({...options,biome});providers.push(provider);
+   const local=provider.create(data),far=provider.createFarMaterial?.()??provider.create(data,{local:false});
+   materials.push(local,far);
+   assert.equal(far._wgRootsTexture,undefined,biome);
+   assert.notEqual(local.outputNode,far.outputNode,biome);
+   if(biome==='mangrove'){
+    const fallback=provider.createRegionalMaterial(data,null);materials.push(fallback);
+    provider.connectSubstrate({map:mud[0],normalMap:mud[1],roughnessMap:mud[2]});
+    const ground=provider.createRegionalMaterial(data,new Uint8Array(35*35));materials.push(ground);
+    const patch=ground.userData.createMudPatchMaterial();
+    await settle();
+    assert.equal(patch._wgRootsTexture,ground._wgRootsTexture);
+    assert.equal(fallback._wgRootsTexture,ground._wgRootsTexture);
+   }
+   await settle();
+   assert.equal(local._wgRootsTexture.image.width,1024,biome);
+   assert.equal(local._wgRootsChange.x,1,biome);
+  }
+  assert.equal(new Set(materials.filter(m=>m._wgRootsTexture).map(m=>m._wgRootsTexture)).size,1);
+ }finally{materials.forEach(m=>m.dispose());providers.forEach(p=>p.dispose());roots.dispose();mud.forEach(m=>m.dispose());}
 });

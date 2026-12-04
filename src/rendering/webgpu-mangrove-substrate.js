@@ -7,7 +7,7 @@ import {sampleGroundSky} from './webgpu-sky-atmosphere.js';
 import {desertToonColor} from './webgpu-desert-toon.js';
 import {globalNightLight} from './global-visual-lighting.js';
 
-export function mangroveSubstrateOutput({atlases, mud, uv, boost, sun, visibility, night, environment, groundLight, composition=null, patch=false}) {
+export function mangroveSubstrateOutput({atlases, mud, uv, boost, sun, visibility, night, environment, groundLight, roots=null, composition=null, patch=false}) {
   const localUV = positionGeometry.xz.add(24).div(48).mul(512).add(1).div(514);
   const cached = composition ?? materialReference('substrate', 'texture').context({getUV: () => localUV});
   const dx = dFdx(uv), dy = dFdy(uv);
@@ -66,5 +66,7 @@ export function mangroveSubstrateOutput({atlases, mud, uv, boost, sun, visibilit
   }
   const mossLit = groundLight(color,surfaceNormal,roughness,ao);
   const base = mix(soilLight(soilAlbedo,soilNormal,soilRough),pow(mossLit,2.2),cached.g);
-  return vec4(sRGBTransferOETF(patch ? mix(base,patchLight,patchWeight) : base),1);
+  // The reference blends the mud interior over the root-lit substrate.
+  const lit=roots?roots.shade(base):base;
+  return vec4(sRGBTransferOETF(patch ? mix(lit,patchLight,patchWeight) : lit),1);
 }

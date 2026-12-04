@@ -25,7 +25,7 @@ export async function initializeMangroveGround({create,state,signal,onError=()=>
 }
 
 // Regional substrate and the shared moss material use the same biome lighting.
-export async function createWebGpuMangroveGround({signal,fetchImpl=globalThis.fetch,imageLoader=null,renderer=null,light=null,shadows=false,shadowNode=null,environment=null,contact=null}={}){
+export async function createWebGpuMangroveGround({signal,fetchImpl=globalThis.fetch,imageLoader=null,renderer=null,light=null,shadows=false,shadowNode=null,environment=null,contact=null,roots=null}={}){
  if(renderer!==null&&(!renderer?.backend?.isWebGPUBackend||typeof renderer.initTexture!=='function'||typeof renderer.backend.device?.queue?.onSubmittedWorkDone!=='function')||imageLoader!==null&&typeof imageLoader!=='function'||shadowNode!==null&&(!shadows||!light||!shadowNode.isShadowNode||shadowNode.light!==light)||environment!==null&&(!environment.day?.isTextureNode||!environment.dark?.isTextureNode||!environment.blend?.isNode||!environment.night?.isNode))throw TypeError('Invalid ground image loader, renderer, shadow node or environment');
  if(contact!==null&&!contact?.node?.isNode)throw TypeError('Invalid ground contact node');
  const response=await fetchImpl(assetUrl('/content/ground-materials.json'),{signal});if(!response.ok)throw Error('Ground material catalogue unavailable');const tile=(await response.json()).mangrove;
@@ -52,15 +52,16 @@ export async function createWebGpuMangroveGround({signal,fetchImpl=globalThis.fe
  return pow(clamp(lit.mul(lit.mul(2.51).add(.03)).div(lit.mul(lit.mul(2.43).add(.59)).add(.14)),0,1),1/2.2);
  }
  const filmic=groundLight(tex,normal,clamp(arh.g,.5,.99),mix(.45,1,arh.r));
- const output=vec4(sRGBTransferOETF(pow(filmic,2.2)),1);
+ const groundColor=pow(filmic,2.2),output=vec4(sRGBTransferOETF(groundColor),1);
+ const localOutput=roots?vec4(sRGBTransferOETF(roots.shade(groundColor)),1):output;
  const recipe=mangroveGroundRecipe({textures:atlases,scale:tile.scale,normalBoost:tile.normalBoost,light,shadowNode,shadows,environment}),sharedMaterial=new MeshBasicNodeMaterial(recipe.structural.state);sharedMaterial.outputNode=output;sharedMaterial.userData.groundSeed=seed;
  let cache=null,substrateOutput=null,patchOutput=null,farOutput=null;
  return {sharedMaterial,connectSubstrate(mud){
   if(closed||cache||!mud?.map?.isTexture||!mud.normalMap?.isTexture||!mud.roughnessMap?.isTexture)throw Error('Invalid mangrove substrate owner');
   cache=createMangroveCache({moss:atlases[2],soil:mud.roughnessMap,seed,scale:tile.scale});
   const inputs={atlases,mud,uv,sun:sunDirection,visibility,night,environment,groundLight};
-  substrateOutput=mangroveSubstrateOutput({...inputs,boost:mossNormalStrength});
-  patchOutput=mangroveSubstrateOutput({...inputs,boost:mossNormalStrength,patch:true});
+  substrateOutput=mangroveSubstrateOutput({...inputs,roots,boost:mossNormalStrength});
+  patchOutput=mangroveSubstrateOutput({...inputs,roots,boost:mossNormalStrength,patch:true});
   farOutput=mangroveSubstrateOutput({...inputs,boost:0,
    composition:farMangroveComposition(texture(atlases[2]),texture(mud.roughnessMap),seed,grassScale)});
  },createFarMaterial(){
@@ -69,19 +70,26 @@ export async function createWebGpuMangroveGround({signal,fetchImpl=globalThis.fe
   material.outputNode=farOutput??output;
   return material;
  },get substrateCache(){return cache;},createRegionalMaterial(payload,bank){
-  if(!cache||!bank)return sharedMaterial;
+  if(!cache||!bank){
+   if(!roots)return sharedMaterial;
+   const material=new MeshBasicNodeMaterial(recipe.structural.state);
+   material.outputNode=localOutput;roots.bind(material,payload.cx,payload.cz);
+   return material;
+  }
   const material=new MeshBasicNodeMaterial(recipe.structural.state);
   material.outputNode=substrateOutput;
   try{
    cache.attach(material,payload,bank);
+   roots?.bind(material,payload.cx,payload.cz);
    material.userData.createMudPatchMaterial=()=>{
     const patch=new MeshBasicNodeMaterial(recipe.structural.state);
     patch.outputNode=patchOutput;
     patch.substrate=material.substrate;
+    roots?.bind(patch,payload.cx,payload.cz);
     material.addEventListener('dispose',()=>patch.dispose());
     return patch;
    };
    return material;
   }catch(error){material.dispose();throw error;}
- },acquireGrassResources(){if(closed)throw Error('Ground provider disposed');grassLeases++;let released=false;return Object.freeze({atlas:atlases[0],seed,scale:grassScale,night,nightLight:grassNightLight,exposure:grassExposure,sunDirection,shadowVisibility:visibility,release(){if(released)return;released=true;grassLeases--;releaseAtlases();}});},create(payload){if(closed)throw Error('Ground provider disposed');if(!(payload.groundMask instanceof Uint8Array)||payload.groundMask.length!==35*35*4)throw TypeError('Missing confirmed ground mask');const mask=new THREE.DataTexture(payload.groundMask,35,35,THREE.RGBAFormat);mask.minFilter=mask.magFilter=THREE.LinearFilter;mask.generateMipmaps=false;mask.needsUpdate=true;const material=new MeshBasicNodeMaterial(recipe.structural.state);material.outputNode=output;material.userData.confirmedGroundMask=mask;material.addEventListener('dispose',()=>mask.dispose());return material;},update(state){if(closed)throw Error('Ground provider disposed');night.value=skyNight(state);const value=String(state.seed);if(value!==lastSeed){seed.value.copy(mangroveGroundSeed(value));lastSeed=value;}if(light)sunDirection.value.copy(light.position).sub(light.target.position).normalize();},dispose(){if(closed)return;closed=true;sharedMaterial.dispose();releaseAtlases();}};
+ },acquireGrassResources(){if(closed)throw Error('Ground provider disposed');grassLeases++;let released=false;return Object.freeze({atlas:atlases[0],seed,scale:grassScale,night,nightLight:grassNightLight,exposure:grassExposure,sunDirection,shadowVisibility:visibility,release(){if(released)return;released=true;grassLeases--;releaseAtlases();}});},create(payload,{local=true}={}){if(closed)throw Error('Ground provider disposed');if(!(payload.groundMask instanceof Uint8Array)||payload.groundMask.length!==35*35*4)throw TypeError('Missing confirmed ground mask');const mask=new THREE.DataTexture(payload.groundMask,35,35,THREE.RGBAFormat);mask.minFilter=mask.magFilter=THREE.LinearFilter;mask.generateMipmaps=false;mask.needsUpdate=true;const material=new MeshBasicNodeMaterial(recipe.structural.state);material.outputNode=local?localOutput:output;if(local)roots?.bind(material,payload.cx,payload.cz);material.userData.confirmedGroundMask=mask;material.addEventListener('dispose',()=>mask.dispose());return material;},update(state){if(closed)throw Error('Ground provider disposed');night.value=skyNight(state);const value=String(state.seed);if(value!==lastSeed){seed.value.copy(mangroveGroundSeed(value));lastSeed=value;}if(light)sunDirection.value.copy(light.position).sub(light.target.position).normalize();},dispose(){if(closed)return;closed=true;sharedMaterial.dispose();releaseAtlases();}};
 }
