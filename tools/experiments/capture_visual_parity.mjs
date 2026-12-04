@@ -84,7 +84,11 @@ try {
    w.camera.lookAt(w.controls.target);
    w.camera.updateMatrixWorld();
   };
-  w.updateCamera=pin;pin();w.webGpuWorld?.sync();
+  w.updateCamera=()=>{
+   pin();
+   w.syncNavigationView?.();
+  };
+  w.updateCamera();w.webGpuWorld?.sync();
   const canvas=w.webGpuWorld?.canvas??w.canvas;
   canvas.dataset.comparison='active';
   for(const el of document.querySelectorAll('#stage > *'))if(el!==canvas&&!el.contains(canvas))el.style.visibility='hidden';
@@ -97,22 +101,26 @@ try {
  await page.waitForTimeout(3000);
  const horizonCapture=mode==='gpu'&&process.env.QA_REQUIRE_HORIZON==='true';
  const treeCapture=mode==='gpu'&&process.env.QA_REQUIRE_TREE_COVERAGE==='true';
+ const matchRegion=mode==='gpu'&&process.env.QA_REQUIRE_MATCHED_REGION==='true';
+ const referenceBounds=reference?.state.nearBounds??reference?.state.farGround?.nearBounds;
+ if(matchRegion&&(!Array.isArray(referenceBounds)||referenceBounds.length!==4||!referenceBounds.every(Number.isFinite)))throw Error('Missing WebGL near terrain bounds');
  const expected=Number(process.env.QA_HORIZON_CHUNKS??0);
  const inspect=()=>page.evaluate(async trees=>{
   const {world:w,state:s}=visualWorld(),d=await w.webGpuWorld?.client.inspect();
-  return {position:w.camera.position.toArray(),target:w.controls.target.toArray(),time:s.time,elapsed:s.elapsed,backend:d?.backend,sky:d?.sky,resident:d?.resident,ground:d?.ground,...(trees?{farCoverage:d?.farCoverage}:{}),draw:d?.drawExecution?.consumer?.lastDraw?.sequence??d?.drawExecution?.consumer?.activeSequence,lighting:d?.lighting,quality:w.quality};
+  return {position:w.camera.position.toArray(),target:w.controls.target.toArray(),time:s.time,elapsed:s.elapsed,nearBounds:w.webGpuWorld?(d?.ground?.horizon?.region?.bounds??null):(w.nearBounds??null),backend:d?.backend,sky:d?.sky,resident:d?.resident,ground:d?.ground,...(trees?{farCoverage:d?.farCoverage}:{}),draw:d?.drawExecution?.consumer?.lastDraw?.sequence??d?.drawExecution?.consumer?.activeSequence,lighting:d?.lighting,quality:w.quality};
  },treeCapture);
  let state=await inspect();
  if(mode==='gpu'&&(state.backend!=='WebGPU'||!state.sky?.ready||!state.resident||state.ground?.error))throw Error('Incomplete WebGPU world: '+JSON.stringify(state));
  await mkdir(join(destination,'..'),{recursive:true});
  const canvas=page.locator('[data-comparison=active]');
- if(horizonCapture||treeCapture){
+ if(horizonCapture||treeCapture||matchRegion){
   const key=s=>{
    const h=s.ground?.horizon,b=h?.region?.bounds;
    if(horizonCapture&&(!b||h.failed||h.pending||(expected&&(b[2]-b[0])*(b[3]-b[1])!==expected*48*48)))return null;
+   if(matchRegion&&(!b||h.failed||h.pending||b.some((v,i)=>v!==referenceBounds[i])))return null;
    const trees=s.farCoverage;
    if(treeCapture&&(!trees?.wanted||trees.closed||trees.offered!==trees.wanted||trees.pending||trees.deferred))return null;
-   return JSON.stringify([horizonCapture&&[b,h.revision],treeCapture&&[trees.wanted,trees.revision]]);
+   return JSON.stringify([(horizonCapture||matchRegion)&&[b,h.revision],treeCapture&&[trees.wanted,trees.revision]]);
   };
   let pixels,previous=null;
   const deadline=Date.now()+(treeCapture?150000:60000);
@@ -128,7 +136,7 @@ try {
    previous=before;
    await page.waitForTimeout(300);
   }
-  if(!pixels)throw Error('Requested visual coverage never reached two stable submissions: '+JSON.stringify({draw:state.draw,horizon:state.ground?.horizon,trees:state.farCoverage,resident:state.resident}));
+  if(!pixels)throw Error('Requested visual coverage never reached two stable submissions: '+JSON.stringify({draw:state.draw,horizon:state.ground?.horizon,referenceBounds:matchRegion?referenceBounds:undefined,trees:state.farCoverage,resident:state.resident}));
   await writeFile(destination+'.png',pixels);
  }else await canvas.screenshot({path:destination+'.png'});
  if(mode==='gl'&&(process.env.QA_FAR_GROUND_IDS==='true'||process.env.QA_FAR_WATER_IDS==='true')){

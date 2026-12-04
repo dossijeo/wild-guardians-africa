@@ -1,0 +1,364 @@
+{
+  "source": "80330ab6f. Three new unmodified ordinary WebGPU openings, compared with the WebGL references and before frames of scenes/day-six-20261204. Three reference rendering files pinned as in that baseline.",
+  "conditions": "Continue, medium, 832×512, day time 100, FOV 42; same save, elapsed, camera, coverage ready in two submitted frames. No lab shading or forced material weights.",
+  "metric": "Mean absolute error of RGB8 and absolute difference of linear Rec.709 luminance. For water use one rectangle selected from the WebGL image per scene and a blue/green pixel selection on WebGL alone (B>R+15, G>R+12, B>=G). Excludes land and most bank edges, not a geometry ID mask. within2/within8 count pixels with every channel within threshold.",
+  "image": "water-paused-villages.webp",
+  "rows": [
+    {
+      "biome": "sabana",
+      "save": "docs/qa/visual-parity-20261203/saves/sabana-fases.json.gz",
+      "saveSHA256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gpu"
+      },
+      "drawBefore": [
+        270,
+        271
+      ],
+      "drawAfter": [
+        263,
+        265
+      ],
+      "trees": 170,
+      "bounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "box": {
+        "left": 78,
+        "top": 106,
+        "width": 104,
+        "height": 44
+      },
+      "crop": {
+        "left": 60,
+        "top": 75,
+        "width": 248,
+        "height": 90
+      },
+      "full": {
+        "pixels": 425984,
+        "before": 2.6691425030048075,
+        "after": 2.595206236227965,
+        "linearLuminanceBefore": 0.009638400679709256,
+        "linearLuminanceAfter": 0.00949194764718576,
+        "within2": 346080,
+        "within8": 376165
+      },
+      "water": {
+        "pixels": 1637,
+        "before": 11.681327631846875,
+        "after": 0.29871716554673183,
+        "linearLuminanceBefore": 0.035238545768044464,
+        "linearLuminanceAfter": 0.000818843175399496,
+        "within2": 1603,
+        "within8": 1632
+      },
+      "rawRGBSHA256": [
+        "195f6af7946de352b3b814188d723048213a0fb282fe6a2cca8218ae2a6faf58",
+        "b933c97b73f9e1a8198214c2a729154858776da96a8b4e0bec859e9130c8cc8d",
+        "3109fc41ec1f157ec75edc75770b8ba800a67f20093c92cdddd0f63795bcd5fd"
+      ]
+    },
+    {
+      "biome": "gran-rio",
+      "save": "docs/qa/visual-parity-20261203/saves/gran-rio.json.gz",
+      "saveSHA256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "gran-rio",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 370.4999999999774,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gpu"
+      },
+      "drawBefore": [
+        252,
+        253
+      ],
+      "drawAfter": [
+        249,
+        250
+      ],
+      "trees": 170,
+      "bounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "box": {
+        "left": 78,
+        "top": 106,
+        "width": 104,
+        "height": 44
+      },
+      "crop": {
+        "left": 60,
+        "top": 75,
+        "width": 248,
+        "height": 90
+      },
+      "full": {
+        "pixels": 425984,
+        "before": 3.279448680388622,
+        "after": 3.18581292568109,
+        "linearLuminanceBefore": 0.00888351427338741,
+        "linearLuminanceAfter": 0.008598547063858169,
+        "within2": 305878,
+        "within8": 351387
+      },
+      "water": {
+        "pixels": 1664,
+        "before": 12.311498397435898,
+        "after": 0.21133814102564102,
+        "linearLuminanceBefore": 0.03573450294132242,
+        "linearLuminanceAfter": 0.0005891714154304373,
+        "within2": 1664,
+        "within8": 1664
+      },
+      "rawRGBSHA256": [
+        "fd0ab428fa05b9654916a201a8bca2acd5f8f83754ca76a2b479e50a481dde8d",
+        "f7a8753eb17554db11acc01e6f9b6341fd1d9528393925dbee28d507f986d016",
+        "65d8f8c3de8ed7c3668ffc4933d14da678e624fd9b08734318d95837dc158be7"
+      ]
+    },
+    {
+      "biome": "manglares",
+      "save": "docs/qa/visual-parity-20261203/saves/manglares.json.gz",
+      "saveSHA256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+      "pose": {
+        "position": [
+          76,
+          25.319999933242798,
+          37
+        ],
+        "target": [
+          60,
+          6.319999933242798,
+          0
+        ],
+        "biome": "manglares",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 533.5000000000095,
+        "pauses": [
+          "visual-comparison"
+        ],
+        "backend": "gpu"
+      },
+      "drawBefore": [
+        217,
+        219
+      ],
+      "drawAfter": [
+        211,
+        213
+      ],
+      "trees": 170,
+      "bounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "box": {
+        "left": 24,
+        "top": 151,
+        "width": 167,
+        "height": 29
+      },
+      "crop": {
+        "left": 0,
+        "top": 109,
+        "width": 248,
+        "height": 90
+      },
+      "full": {
+        "pixels": 425984,
+        "before": 1.8732378054887822,
+        "after": 1.787124242538061,
+        "linearLuminanceBefore": 0.005179553790873683,
+        "linearLuminanceAfter": 0.0049591128345928175,
+        "within2": 361811,
+        "within8": 386981
+      },
+      "water": {
+        "pixels": 2006,
+        "before": 11.560152874709205,
+        "after": 0.07161847789963444,
+        "linearLuminanceBefore": 0.027891628697310107,
+        "linearLuminanceAfter": 0.00023306796203788062,
+        "within2": 1979,
+        "within8": 2006
+      },
+      "rawRGBSHA256": [
+        "d9db011bad4f9ea4b240ae1d76a55e53a836a81372db55a4153e260495b01768",
+        "69dd16fe695dbad3e31b000029b45353c085d6c296b464a594d96f0dbf338222",
+        "b0c4cc96ce096b6f1b8a415bd9d99bcfca463940e1c53acaba7e1352d116f938"
+      ]
+    }
+  ],
+  "savannaDistanceControl": {
+    "box": {
+      "left": 213,
+      "top": 30,
+      "width": 85,
+      "height": 51
+    },
+    "method": "Same WebGL water colour sample as the near zones. Independent Continue sessions mark regional ground in magenta and seam in cyan in both renderers, with the original coverage. WebGPU marks near surface water in green. Other includes partially covered pixels.",
+    "nearBoundsGL": [
+      -24,
+      -72,
+      216,
+      168
+    ],
+    "nearBoundsGPU": [
+      -24,
+      -120,
+      216,
+      120
+    ],
+    "submitted": [
+      259,
+      261
+    ],
+    "repeatedWebGLMAE": 0,
+    "sets": {
+      "all": {
+        "pixels": 1419,
+        "before": 15.438336856941508,
+        "after": 16.59478505990134
+      },
+      "regionalGL_regionalGPU": {
+        "pixels": 801,
+        "before": 0.052434456928838954,
+        "after": 0.052434456928838954
+      },
+      "regionalGL_otherGPU": {
+        "pixels": 57,
+        "before": 49.60233918128655,
+        "after": 50.44444444444444
+      },
+      "regionalGL_waterGPU": {
+        "pixels": 547,
+        "before": 34.516148689823275,
+        "after": 37.43692870201097
+      },
+      "otherGL_waterGPU": {
+        "pixels": 14,
+        "before": 11.238095238095237,
+        "after": 10.904761904761905
+      }
+    },
+    "viewPublishedOnMain": {
+      "command": {
+        "bounds": [
+          -24,
+          -72,
+          216,
+          168
+        ],
+        "eye": {
+          "x": 76,
+          "z": 37
+        },
+        "target": {
+          "x": 60,
+          "z": 0
+        }
+      },
+      "mainBounds": [
+        -24,
+        -72,
+        216,
+        168
+      ],
+      "actualHorizon": {
+        "cx": 2,
+        "cz": 0,
+        "bounds": [
+          -24,
+          -120,
+          216,
+          120
+        ]
+      },
+      "observedDraw": 634,
+      "requiredBoundsTimedOut": true
+    },
+    "commonCoverage": {
+      "pose": {
+        "position": [
+          76,
+          28.668869972229004,
+          23
+        ],
+        "target": [
+          60,
+          9.668869972229004,
+          0
+        ],
+        "biome": "sabana",
+        "quality": "media",
+        "clock": 100,
+        "elapsed": 612.8999999999783,
+        "pauses": [
+          "qa-refuge-disk-cut",
+          "visual-comparison"
+        ],
+        "backend": "gpu"
+      },
+      "webglBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "webgpuBounds": [
+        -24,
+        -120,
+        216,
+        120
+      ],
+      "submitted": [
+        255,
+        256
+      ],
+      "rgbMAE": 2.105927296173878,
+      "meaning": "Separate camera (eye.z 23), same near coverage in both renderers; not a before/after of the original z 37 view."
+    }
+  }
+}

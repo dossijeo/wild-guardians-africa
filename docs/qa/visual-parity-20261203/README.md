@@ -710,3 +710,19 @@ Se mantuvieron fijos el reloj, la geometría y la cámara, y se varió únicamen
 En la partida ordinaria, las texturas que terminan de cargarse en la misma pausa de apertura muestran ahora el panorama y las ondulaciones en cuanto se confirma su publicación. Si la partida ya avanzó, conservan el fundido de medio segundo. La elección queda en el registro de recuperación para que una sustitución de Draw respete el aspecto que ya se había mostrado. El primer intento comparaba el reloj del shader, redondeado hacia abajo, con el de la partida. En hardware se mantenía el agua plana. La comparación definitiva usa los dos instantes de publicación con la precisión original.
 
 Al reabrir el guardado en NVIDIA, el error medio frente a WebGL bajó de **13,63 a 1,32** niveles RGB en el agua opaca y de **3,66 a 1,24** en la escena. En 71.683 de los 74.938 píxeles de agua, los tres canales difieren como máximo en dos niveles. Se recuperan la variación de azul y las ondulaciones que se ven junto a las casas. La sustitución durante el fundido se comprobó en pruebas deterministas. [WebGL, WebGPU anterior y WebGPU integrado](terrain-sky/gran-canon-settled-opening.webp) · [Medidas y condiciones de captura](terrain-sky/gran-canon-settled-opening.json)
+
+### Agua de los poblados al abrir en pausa
+
+Se repitió la apertura diurna desde Continuar con el panorama y las ondulaciones confirmados. El error medio absoluto se expresa en niveles por canal RGB de 0 a 255. La muestra se seleccionó por el color del agua en WebGL antes de comparar los dos dibujos de WebGPU.
+
+| Poblado | Píxeles de agua cercana | Error anterior | Error integrado | Error de escena antes → después |
+|---|---:|---:|---:|---:|
+| Sabana | 1.637 | 11,68 | 0,30 | 2,67 → 2,60 |
+| Gran Río | 1.664 | 12,31 | 0,21 | 3,28 → 3,19 |
+| Manglares | 2.006 | 11,56 | 0,07 | 1,87 → 1,79 |
+
+Los tres recortes recuperan el dibujo de las ondulaciones al mismo reloj de apertura. [Capturas antes y después](terrain-sky/water-paused-villages.webp) · [Medidas y guardados](terrain-sky/water-paused-villages.json)
+
+En Sabana, una fila de regiones de 48 m separaba los límites del suelo cercano en los dos motores. De los 1.419 píxeles de agua seleccionados al fondo, 801 pertenecían al suelo regional en ambos y diferían en **0,05** niveles RGB. En otros 547, WebGL dibujaba suelo regional y WebGPU dibujaba la superficie de agua cercana. Ahí la diferencia seguía en **37,44**. Los colores de diagnóstico identifican las superficies que llegaron a pantalla. [Detalle del fondo y marcas de superficie](terrain-sky/water-paused-villages-distance.webp)
+
+El arnés conserva ahora la comunicación de la cámara fijada con navegación y registra el rectángulo cercano que usa cada motor. Al repetir la cámara original, Main registró la nueva vista y el horizonte siguió rodeando las regiones residentes. Con el ojo en z=23, los dos dibujos abarcaron el mismo rectángulo y el error medio de la escena fue **2,11**. Esta segunda cámara permite comparar materiales con la misma distribución de suelo cercano y lejano. La transición de cobertura al mover la cámara sigue abierta. [Cámaras, límites y cuadros presentados](terrain-sky/water-paused-villages.json)
