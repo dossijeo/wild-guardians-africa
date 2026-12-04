@@ -1276,6 +1276,19 @@ retenido repuso 0,01 s con el ticket 5 y GO conservó el ticket 4. Ambas
 pasadas conservaron el cuerpo 1 y readmitieron la misma solicitud de
 cosecha. Cada una confirmó una ruina, selección, guardado y drenaje.
 
+Con una cosecha Action15 ya adquirida, el derrumbe de otro muro conserva la
+asignación, el cuerpo y la edad del clip. WASM coteja que el cuerpo siga
+inmóvil y que el subpaso termine antes de completar la acción. El Host
+rechaza una acción dirigida al propio muro en el relevo. Los dos cortes
+deterministas recuperan la misma cosecha y aplican un solo `CropPicked`.
+Desde un guardado con 0,15 s de cosecha, NVIDIA recuperó el cuerpo 1
+con la edad de dibujo correspondiente a cada corte. En READY repuso
+0,01 s con el ticket 4. Tras GO conservó el ticket 3. Ambas pasadas
+presentaron la ruina a t47,45 y completaron selección, cosecha, guardado
+y drenaje. La primera pasada física, iniciada antes de solicitar la
+cosecha, agotó el plazo de recursos antes de la pérdida de Draw.
+[Recibo de Action15](performance/native-solid-wall-ruin-action15-loss-20261204.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

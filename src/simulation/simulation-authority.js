@@ -1850,12 +1850,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const pending=task&&planner.nativePendingStationaryTask(game,worker);
     const acquiredTask=()=>{
       const execution=task&&recoveryExecution({kind:14,actorId:worker.id});
-      const ref=execution?.binding.reference;
+      const ref=execution?.binding?.reference;
       return ref&&'task-'+ref.taskId===task.id&&execution.executedThrough===at&&!execution.arrived&&
         execution.binding.gateIds.length===0&&ref.endTime>end&&(!pending||nativeTaskRequestMatchesStart(pending,ref));
     };
     const workerCurrent=worker=>{
       if(worker.nativeRouteAdmission==='native-idle')return true;
+      if(worker.nativeRouteAdmission==='native-action'){
+        const action=recoveryExecution({kind:15,actorId:worker.id}),ref=action?.binding.reference;
+        return ref&&action.executedThrough===at&&!action.completed&&ref.endTime>end&&
+          'task-'+ref.request.taskId===worker.taskId&&'structure-'+ref.request.targetId!==wall.id;
+      }
       if(worker.nativeRouteAdmission==='pending-resources'&&task?.workerId===worker.id){
         const request=planner.nativePendingStationaryTask(game,worker);
         return pending&&request&&pending.requestSequence===request.requestSequence&&

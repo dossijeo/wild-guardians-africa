@@ -21,6 +21,7 @@ import {createSimulationAuthorityClient} from '../src/simulation/simulation-auth
 import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
 import {copyNativeBarrierAdditionAttestation} from '../src/world/native-barrier-addition.js';
 import {nativeIdleCycleAttestationCovers} from '../src/world/native-idle-cycle.js';
+import {nativeTaskActionAttestationCovers} from '../src/world/native-task-action-attestation.js';
 async function pump(f,promise){let done=false,value,error;promise.then(v=>{done=true;value=v;},e=>{done=true;error=e;});for(let i=0;i<2000&&!done;i++)await f.present();assert(done,'removal did not settle');if(error)throw error;return value;}
 async function ordinary({solid=false,blessed=false,legacy=false,nativeWorkerLifecycle=false,removeFromPair,onReady,onCommit}={}){
  const source=nativeFarmArrivalRouteFixture({peer:false}),state=structuredClone(source.state),worker=state.workers[0],center=state.structures.find(s=>s.id===worker.centerId),goal=centerServicePoint(center,state,.8);
@@ -881,6 +882,124 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
   }
   assert.deepEqual(checkpoint.terrainCheckpoint.nativeWorldBoundary,acquired);
   assert(!checkpoint.nativeAuthorityCheckpoint.wallOwners.some(row=>row.entityId===wall.id));
+  assert.deepEqual(f.faults,[]);
+ }finally{
+  releaseReady();
+  try{await f.close();}finally{
+   if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
+   ports.port1.close();ports.port2.close();
+  }
+ }
+});
+
+for(const afterGo of [false,true])test(`automatic Zarzas recovers a harvesting Action15 ${afterGo?'after GO':'with READY held'}`,{timeout:30000},async()=>{
+ const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749'),crop=ripeWallRuinCrop(game);
+ // Use a harvest with a clear delivery route to the same center.
+ Object.assign(crop,{x:81,z:10});
+ Object.assign(game.workers[0],{x:83.4,z:9.5});
+ hitStructure(wall,90,game.elapsed,game);
+ // Arrange the end of the collapse inside the ordinary harvest animation.
+ wall.collapseRemaining=4.2;
+ const save=serialize(game),ports=new MessageChannel(),holdId=30;
+ let ruin,action,releaseReady,replacement,attached=false;
+ const holdReady=new Promise(resolve=>{releaseReady=resolve;});
+ const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),
+  chunkKeys:wallRuinChunkKeys,observeWorldMotion:true,onReady(record){
+   if(record.resources.nativeBarrierAddition?.collapse&&!ruin){ruin=record;return holdReady;}
+  },onCommit(record,receipt){if(record.kind==='task-action')action=receipt.nativeTaskActionBinding;}});
+ try{
+  await untilProduction(f,()=>f.records.some(r=>r.kind==='idle-cycle'&&r.committed));
+  assert.equal(f.command({kind:'harvest',id:'harvest-across-solid-ruin',targetId:crop.id}).value,true);
+  let pending;
+  for(let i=0;i<110&&!ruin;i++){
+   pending=Promise.resolve(f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false}));
+   let completed=false;
+   pending.then(()=>{completed=true;},()=>{completed=true;});
+   await untilProduction(f,()=>completed||!!ruin,{publish:false});
+   if(!ruin)await pending;
+  }
+  assert(ruin&&action);
+  const {reference:ref}=action,template=ruin.resources.nativeBarrierAddition,{at,end,previous}=template.collapse;
+  assert(ref.startTime<at&&end<ref.endTime);
+  assert.equal(ref.request.actionKind,'harvest');
+  const retiring=f.host.inspect().nativeRouteFrame;
+  assert(nativeTaskActionAttestationCovers(action,retiring.bindings.find(row=>row.nativeAction)?.nativeAction));
+  const dropped=assert.rejects(ruin.packet.presented);
+  dropped.catch(()=>{});
+  let result;
+  if(afterGo){
+   releaseReady();
+   result=await pending;
+   for(let i=0;i<100&&!ruin.committed&&!f.faults.length;i++)await new Promise(resolve=>setImmediate(resolve));
+   await flush();await f.host.idle();
+   assert(ruin.committed);
+   assert.equal(f.host.inspect().nativeRouteFrame.sequence,retiring.sequence);
+  }
+  const losing=f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
+  losing.catch(()=>{});
+  f.gpu.device.destroy();f.retireResourceEndpoint();releaseReady();
+  const receipt=await losing;
+  const retired=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:holdId});
+  assert(retired.terminal&&retired.callbacksSettled);
+  await dropped;
+  result??=await pending;
+  assert.equal(ruin.committed,afterGo);
+  const boundary=afterGo?result.nativeWorldResources[0].worldBoundary:result.pendingRuinRecoveryCut.worldBoundary;
+  assert.equal(result.elapsed,afterGo?end:at);
+  if(!afterGo)assert.deepEqual(boundary,previous);
+  const route=await f.authority.terminalWorkerRoute({lossHoldId:holdId});
+  assert.deepEqual(route.members??[route],[{kind:15,actorId:900011}]);
+  assert.equal(!!route.retainedFixedGate,afterGo);
+  replacement=await drawFixture({capabilities:{nativeTaskActionVersion:1,nativeTaskActionClockVersion:1,
+   nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1,nativeTaskConsequenceVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId}});
+  const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,receipt,route);
+  const [{execution}]=source.members??[source];
+  assert.deepEqual(execution.binding,action);
+  assert.equal(execution.executedThrough,result.elapsed);
+  assert.equal(execution.completed,false);
+  if(afterGo){
+   const wallTarget=Number(wall.id.slice('structure-'.length));
+   const retarget=reference=>({...reference,request:{...reference.request,targetId:wallTarget}});
+   const unrelated={...action,reference:retarget(action.reference),preparedReference:retarget(action.preparedReference)};
+   assert.throws(()=>copyNativeRecoveryGroup({...source,members:[{kind:15,proof:unrelated}]},boundary),/retained workers/);
+  }
+  const {client,host,buffer}=replacement;
+  client.registerClockBinding(buffer,{semantic:'relative',byteOffset:0,epoch:ref.startTime,nativeAction:ref});
+  const drawing=replacement.frame(0,{nativeWorldBoundary:boundary,
+   clock:{...f.clock,elapsed:result.elapsed,safeUntil:result.elapsed,paused:true,segments:[]}});
+  drawing.catch(()=>{});
+  await flush();await host.idle();
+  await assert.rejects(f.authority.checkHeldDraw(holdId,receipt,route),/Missing submitted/);
+  host.present();await drawing;
+  const witness=await f.authority.checkHeldDraw(holdId,receipt,route);
+  assert.equal(witness.elapsed,result.elapsed);
+  const sample=host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeAction);
+  assert.deepEqual(sample.nativeAction,ref);
+  assert.equal(sample.relativeTime,floorFloat32(result.elapsed-ref.startTime));
+  assert.equal(captureNativeRoutePickFrame(host.inspect()).getActionElapsed(ref),sample.relativeTime);
+  await f.attachRecoveredResources(replacement);attached=true;
+  assert(f.authority.resumeNativeIntentProduction(receipt));
+  const outcome=afterGo?result:await pump(f,f.command({kind:'advance',seconds:result.pendingRuinRecoveryCut.remainingSeconds,steps:1,nightFastForward:false}));
+  assert.deepEqual(outcome.events.filter(row=>row.type==='StructureRuined').map(row=>[row.targetId,row.simulationTime]),[[wall.id,end]]);
+  if(!afterGo){
+   assert(outcome.nativeWorldResources[0].worldBoundary.ticket>template.worldBoundary.ticket);
+   const replay=f.records.findLast(row=>row.resources.nativeBarrierAddition?.collapse);
+   await pump(f,replay.packet.presented);
+   const frame=host.inspect().nativeRouteFrame;
+   assert.deepEqual(frame.worldBoundary,outcome.nativeWorldResources[0].worldBoundary);
+   assert.equal(captureNativeRoutePickFrame(host.inspect()).getActionElapsed(ref),floorFloat32(end-ref.startTime));
+  }
+  assert.equal(JSON.parse(outcome.snapshot).plants.find(row=>row.id===crop.id).alive,true);
+  for(let i=0;i<65&&f.snapshot().plants.find(row=>row.id===crop.id).alive;i++)
+   await pump(f,Promise.resolve(f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false})));
+  const state=f.snapshot();
+  assert.equal(state.structures.find(row=>row.id===wall.id).status,'ruined');
+  assert.equal(state.plants.find(row=>row.id===crop.id).alive,false,
+   JSON.stringify({elapsed:state.elapsed,worker:state.workers[0].nativeRouteAdmission,producer:f.authority.nativeIntentProductionStatus(),faults:f.faults}));
+  assert.equal(state.events.filter(row=>row.type==='CropPicked'&&row.targetId===crop.id).length,1);
+  assert.equal(state.crates.filter(row=>row.sourcePlantId===crop.id).length,1);
+  assert.equal(f.records.filter(row=>row.kind==='task-action'&&row.committed).length,1);
   assert.deepEqual(f.faults,[]);
  }finally{
   releaseReady();

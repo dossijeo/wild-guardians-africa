@@ -442,7 +442,7 @@ export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false,withRepair=fa
  const [first]=kinds;
  if(retainedFixedGate?.binding?.reference?.version===8)
   return !withRefuge&&!withRepair&&!withGateRemoval&&kinds.length>0&&kinds.length<=MAX_RECOVERED_WORKERS&&
-    kinds.every(kind=>[14,16,18,20,21,22,23].includes(kind));
+    kinds.every(kind=>[14,15,16,18,20,21,22,23].includes(kind));
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
  if(withGateRemoval&&kinds.length===1)return first===16||first===18||first===22;
  if(kinds.length===1&&!withRepair)return first===20||first===21;
@@ -483,6 +483,7 @@ function copyRecoveredFixedGate(value,world,members){
     world.ticket===previous.ticket||reference.version<7&&
       (members.length!==2||!members.some(({kind})=>kind===14)||!members.some(({kind})=>kind===18))||
     reference.collapse&&(!sameNativeWorldBoundary(previous,reference.collapse.previous)||
+      members.some(({kind,proof})=>kind===15&&'structure-'+proof.reference.request.targetId===reference.removal.entityId)||
       members.some(({kind,proof})=>kind!==20&&kind!==21&&
         (nativeRecoveryGates(proof).length>0||proof.reference.endTime<=reference.collapse.end)))||
     nativeBarrierAdditionOwners(reference).some(owner=>movingGates.has(owner.entityId))||

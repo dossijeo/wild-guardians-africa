@@ -2680,6 +2680,12 @@ static bool solidWallRuinCivilCohortCurrent(const IntentState& s,uint64_t wall,d
       continue;
     }
     if(s.reservedBodies.count(body))return false;
+    if(intent.state==PlanningState::ActionActive){
+      if(intent.target==wall||!nativeTaskActionBodyCurrent(s,intent))return false;
+      const auto& action=intent.actionBinding->actual;
+      if(action[15]>s.clockThrough||action[16]<=end)return false;
+      continue;
+    }
     if(intent.state==PlanningState::AwaitingResources){
       // An unacquired Task owns the previous body's pose at the request time.
       // Only a live claim with that stationary owner can cross the removal.
