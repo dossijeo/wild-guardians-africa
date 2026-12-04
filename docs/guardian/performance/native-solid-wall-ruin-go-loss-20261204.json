@@ -1,0 +1,71 @@
+{
+  "scope": "Pérdida de Draw tras el GO y antes del primer submit de la ruina automática de Zarzas con Idle adquirido, Desierto 983",
+  "fixture": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+  "setup": "Aplicar 90 HP de daño con hitStructure antes de guardar. Desde Continuar, retener READY para comprobar el muro original y liberar. En el Draw original, destruir el GPUDevice después de instalar la frontera adquirida y antes de llamar a draw. El reemplazo usa la recuperación automática de producto.",
+  "profile": {
+    "backend": "webgpu-worker",
+    "nativeWorkerLifecycle": true,
+    "remoteDraw": true,
+    "browser": "Edge",
+    "adapter": "nvidia",
+    "wasm": "standalone"
+  },
+  "wall": "structure-749",
+  "originalGo": {
+    "ticket": 5,
+    "elapsed": 43.7500000000011,
+    "packet": 46,
+    "previousWorldTicket": 4,
+    "oldRuinSubmitted": false
+  },
+  "replacement": {
+    "sequence": 1,
+    "holdId": 25,
+    "elapsed": 43.7500000000011,
+    "ticket": 5,
+    "idleAssignment": 4,
+    "idleAge": 1.399999976158142,
+    "actor": 900011,
+    "body": 1,
+    "triangles": 3175,
+    "surfaceElapsed": 43.7500000000011,
+    "surfaceStatus": "ruined",
+    "visibleRuinInSurface": true
+  },
+  "event": {
+    "id": "event-29208",
+    "type": "StructureRuined",
+    "targetId": "structure-749",
+    "structureKind": "wall",
+    "presentation": {
+      "x": 73.06666666666666,
+      "z": -12
+    },
+    "simulationTime": 43.7500000000011
+  },
+  "checkpoint": null,
+  "pick": null,
+  "drained": null,
+  "runs": [
+    {
+      "observed": "Primer submit del sustituto con la malla admitida y la misma frontera; StructureRuined en Hosted.",
+      "limit": "El arnés consultó la copia de Main en modo HUD, que conservaba los datos iniciales. La comprobación de la ruina debe leer Surface, su propietario visual."
+    },
+    {
+      "observed": "open save",
+      "result": "No se ha podido preparar tu mundo.\nError: Native resource preparation timed out at receiveNativeIntentControl (http://127.0.0.1:5394/src/simulation/simulation-authority-client.js:110:54) at receive (http://127.0.0.1:5394/src/simulation/simulation-authority-client.js:239:121) at worker.onmessage (http://127.0.0.1:5394/src/simulation/simulation-authority-client.js:244:30)\nCerrar"
+    }
+  ],
+  "controls": {
+    "before": "terminalWorkerRoute no devuelve un grupo para el derrumbe ya adquirido",
+    "proof": "El Draw determinista rechaza la frontera anterior y un paquete sin el reloj del trabajador. No abre la producción sin el submit y los recursos del reemplazo. El siguiente paso no vuelve a confirmar la ruina.",
+    "unverified": [
+      "Drenaje físico del sustituto",
+      "Selección después de perder Draw tras GO",
+      "Trabajador en marcha o en acción",
+      "Incursión viva",
+      "Portones",
+      "Derrumbes simultáneos"
+    ]
+  }
+}

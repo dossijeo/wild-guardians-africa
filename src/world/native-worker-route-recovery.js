@@ -473,11 +473,13 @@ function copyRecoveredFixedGate(value,world,members){
  const {reference}=binding;
  const movingGates=new Set(members.flatMap(({proof})=>nativeRecoveryGates(proof).map(id=>'structure-'+id)));
  // Every worker acquisition must predate the static mutation that retained it.
- if(Object.keys(value).some(key=>key!=='previous'&&key!=='binding')||![5,6,7].includes(reference.version)||
+ if(Object.keys(value).some(key=>key!=='previous'&&key!=='binding')||![5,6,7,8].includes(reference.version)||
     reference.version===5&&!reference.additions.some(owner=>owner.proxies)||!previous||
     !sameNativeWorldBoundary(world,reference.worldBoundary)||!nativeWorldBoundaryCovers(world,previous)||
-    world.ticket===previous.ticket||reference.version!==7&&
+    world.ticket===previous.ticket||reference.version<7&&
       (members.length!==2||!members.some(({kind})=>kind===14)||!members.some(({kind})=>kind===18))||
+    reference.collapse&&(!sameNativeWorldBoundary(previous,reference.collapse.previous)||
+      members.some(({kind})=>kind!==20&&kind!==21))||
     nativeBarrierAdditionOwners(reference).some(owner=>movingGates.has(owner.entityId))||
     !members.every(({proof})=>nativeRecoverySequence(proof)<=reference.sourceControlSequence&&
       nativeWorldBoundaryCovers(previous,proof.reference.worldBoundary)))

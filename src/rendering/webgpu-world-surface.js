@@ -10,7 +10,7 @@ import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBi
 import {nativeMotionPresentationMatches} from '../world/native-motion-presentation-match.js';
 import {copyNativeBarrierAdditionProposal,copyNativeBarrierAdditionReference,copyNativeBarrierAdditionAttestation,nativeBarrierAdditionOwners,nativeBarrierAdditionPresentationMatches} from '../world/native-barrier-addition.js';
 import {copyRecoveredWallRepairSet,recoveredWallRepairProjectionMatches,recoveredWallRepairs} from '../world/restored-wall-repair-reference.js';
-import {fixedBarrierOwnerMatches,fixedGateProxies} from '../world/wild-engine/spatial-wall-bridge.js';
+import {fixedBarrierOwnerMatches,fixedGateProxies,solidWallRuinMatches} from '../world/wild-engine/spatial-wall-bridge.js';
 import {gateScale,isActiveGateMechanism,nativeGateModelId} from '../world/gate-passages.js';
 import {terrainStopProposalProtocol,terrainStopWireProtocol,hasOtherTerrainStopField} from '../simulation/terrain-stop-reservation.js';
 import {nativeIdleCycleBodyState} from '../world/native-idle-cycle-body-source.js';
@@ -1012,9 +1012,14 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const retainedFixedGate=source.retainedFixedGate===undefined?null:
       copyNativeRecoveryGroup({...source,members:proofs},boundary).retainedFixedGate;
     const fixedBarrier=retainedFixedGate?.binding.reference;
-    const fixedBarrierCurrent=()=>!fixedBarrier||(fixedBarrier.removal?
-      !state.structures.some(wall=>wall.id===fixedBarrier.removal.entityId):
-      fixedBarrier.additions.every(owner=>fixedBarrierOwnerMatches(state.structures.find(wall=>wall.id===owner.entityId),owner)));
+    const fixedBarrierWall=()=>state.structures.find(row=>row.id===fixedBarrier.removal.entityId);
+    const fixedBarrierCurrent=()=>{
+      if(!fixedBarrier)return true;
+      if(!fixedBarrier.removal)return fixedBarrier.additions.every(owner=>
+        fixedBarrierOwnerMatches(state.structures.find(wall=>wall.id===owner.entityId),owner));
+      const wall=fixedBarrierWall();
+      return fixedBarrier.collapse?solidWallRuinMatches(wall,fixedBarrier):!wall;
+    };
     const sharedWorkerGate=recoveredSharedWorkerGate(proofs,boundary,retainedFixedGate);
     const retainedRemoval=source.retainedGateRemoval===undefined?recoveredGateRemovalReference(source,proofs):
       copyNativeRecoveryGroup({...source,members:proofs},boundary).retainedGateRemoval.binding.reference;
@@ -1273,6 +1278,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       }
       if(wallRepairs.length)await waitNativePublication(sequence,ownerSignal??new AbortController().signal,
         ()=>wallRepairs.every(row=>settlements.recoveredWallRepairReady(row)));
+      if(fixedBarrier?.collapse)await waitNativePublication(sequence,ownerSignal??new AbortController().signal,()=>{
+        if(!fixedBarrierCurrent())throw Error('Replayed wall ruin owner changed');
+        return settlements.recoveredWallRuinReady(fixedBarrierWall());
+      });
       if(encounter)await waitNativePublication(sequence,ownerSignal??new AbortController().signal,fallCurrent);
       if(guardianFall){
         const signal=ownerSignal??new AbortController().signal;

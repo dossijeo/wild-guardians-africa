@@ -2726,20 +2726,19 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     loss.receipt=receipt;
     return receipt;
   }
-  async function retireCommittedFixedGate(owner,holdId){
-    const {receipt,control,resources,fixedGateBinding:binding}=owner;
+  async function retireCommittedFixedGate(binding,receipt,holdId,owner=null){
+    const control=owner?.control??nativeIntentControl,resources=owner?.resources??nativeResourcePreparation;
     const cut=ordinaryWorkerRecovery(),boundary=binding.reference.worldBoundary;
-    if(!Number.isSafeInteger(holdId)||holdId<1||fixedGateLoss||owner.drawLoss||
+    if(!Number.isSafeInteger(holdId)||holdId<1||fixedGateLoss||owner?.drawLoss||
        !nativeProduction.isQuiesced(receipt)||cut?.retainedFixedGate?.binding!==binding)
       throw Error('Native fixed gate retirement has no matching hold and routes');
     const loss={holdId,receipt,boundary,replacementProved:false};
     fixedGateLoss=loss;
-    // The command already published its charge and geometry. Its FIFO release
-    // may finish now, but only the replacement may release native production.
-    owner.drawLoss=true;
-    if(!owner.release)retiredStructureCommand=owner;
-    const [,callbacks,draw]=await Promise.all([releaseNativeStructureCommand(owner),
-      resources.settleForRecovery({waitForRetirement:true}),control.waitForTerminalDraw()]);
+    // A paid mutation may finish its command release. Native production stays
+    // suspended until the replacement proves the acquired world.
+    if(owner){owner.drawLoss=true;if(!owner.release)retiredStructureCommand=owner;}
+    const [callbacks,draw]=await Promise.all([
+      resources.settleForRecovery({waitForRetirement:true}),control.waitForTerminalDraw(),owner&&releaseNativeStructureCommand(owner)]);
     const retired=control.connections().current;
     if(closed||nativeStructureFailure||resources!==nativeResourcePreparation||control!==nativeIntentControl||
        !nativeProduction.isQuiesced(receipt)||!callbacks.terminal||!callbacks.callbacksSettled||!draw||!retired?.drained||
@@ -3080,7 +3079,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(repairedWall===undefined)return null;
     const staticBarrier=!refuge&&!repairedWall&&proofs.every(({proof})=>
       !sameNativeWorldBoundary(world,proof.reference.worldBoundary))?planner.nativeRetainedFixedGate():null;
-    const retainedFixedGate=staticBarrier&&(staticBarrier.binding.reference.version===7||
+    const retainedFixedGate=staticBarrier&&([7,8].includes(staticBarrier.binding.reference.version)||
       kinds.length===2&&kinds.includes(14)&&kinds.includes(18))?staticBarrier:null;
     try{copyNativeRecoveryGroup({version:2,members:proofs,refuge:refuge??undefined,
       ...(repairedWall?{repairedWall}:{}),...(retainedGateRemoval?{retainedGateRemoval}:{}),...(retainedFixedGate?{retainedFixedGate}:{})},world,{awaitingIdleCyclePhase:true});}
@@ -3755,7 +3754,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
       if(forLostDraw){
         const owner=nativeStructurePreparation;
-        if(owner?.fixedGateBinding)return retireCommittedFixedGate(owner,lossHoldId);
+        if(owner?.fixedGateBinding)return retireCommittedFixedGate(owner.fixedGateBinding,owner.receipt,lossHoldId,owner);
         const cut=(!owner||owner.consumed&&owner.gateRemovalCut)&&committedGateStops;
         if(cut){
           const tasks=cut.sources.map(source=>committedStoppedGateTaskSource(source.reference.actorId));
@@ -3792,6 +3791,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(source&&(!Number.isSafeInteger(lossHoldId)||lossHoldId<1))
         return Promise.reject(Error('Encounter recovery needs a loss hold'));
       const quiescence=nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelAnimalPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
+      const ruin=forLostDraw&&planner.nativeRetainedFixedGate()?.binding;
+      if(ruin?.reference.collapse&&ordinaryWorkerRecovery()?.retainedFixedGate?.binding===ruin)
+        return quiescence.then(receipt=>retireCommittedFixedGate(ruin,receipt,lossHoldId));
       if(source){
         const owner={id:lossHoldId,source:JSON.stringify(source),retirement:null,receipt:null,replacementProved:false};
         encounterRecoveryLoss=owner;

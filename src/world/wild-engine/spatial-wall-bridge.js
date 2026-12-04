@@ -100,6 +100,13 @@ export function fixedBarrierOwnerMatches(wall,owner){
   return ['x','z','halfX','halfZ','yaw'].every(key=>Math.fround(part[key])===owner[key])&&part.passMask===owner.passMask;
 }
 
+export function solidWallRuinMatches(wall,reference){
+  return !!reference.collapse&&wall?.status==='ruined'&&wall.hp===0&&
+    Number.isFinite(wall.collapseRemaining)&&wall.collapseRemaining<=1e-9&&
+    fixedBarrierOwnerMatches({...wall,status:'collapsing'},
+      {entityId:reference.removal.entityId,...reference.removal.proxy});
+}
+
 export function addSpatialStructuresBatch(core,structures){
   if(!Array.isArray(structures)||!structures.length||structures.length>1024)
     throw TypeError('Expected 1–1024 intact wall or gate modules');

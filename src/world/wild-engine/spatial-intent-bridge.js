@@ -13,7 +13,7 @@ import {centerFootprint} from '../centers.js';
 import {copyNativeAnimalCropAttestation,copyNativeAnimalCropProposal,copyPendingAnimalCropCohort,copyLiveAnimalWaveBirth,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,sameRestoredAnimalStrike} from '../native-animal-crop-resource.js';
 import {nativeMotionPresentationMatches} from '../native-motion-presentation-match.js';
 import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
-import {fixedBarrierOwnerMatches,spatialStructureBarriers} from './spatial-wall-bridge.js';
+import {fixedBarrierOwnerMatches,solidWallRuinMatches,spatialStructureBarriers} from './spatial-wall-bridge.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
 import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit} from '../../simulation/raids.js';
@@ -310,7 +310,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const {reference,nativeIds}=proof.binding;
     if(reference.removal){
       const {entityId}=reference.removal;
-      return !owningState.structures.some(wall=>wall.id===entityId)&&session.wallBarrierIds(entityId).length===0?proof:null;
+      const wall=owningState.structures.find(item=>item.id===entityId);
+      return session.wallBarrierIds(entityId).length===0&&
+        (reference.collapse?solidWallRuinMatches(wall,reference):!wall)?proof:null;
     }
     let offset=0;
     for(const owner of reference.additions){
@@ -3038,6 +3040,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
           const worldBoundary=binding.reference.worldBoundary;
           const committed=copyNativeBarrierAdditionResources({...session.publishNativeWorldResources(worldBoundary),
             phase:'committed',worldBoundary,nativeBarrierAdditionBinding:binding});
+          committedFixedGate=Object.freeze({previous,binding});
           onNativeWorldResources?.(committed);
           return {worldBoundary,resources:committed,nativeBarrierAdditionBinding:binding};
         }};

@@ -1199,9 +1199,21 @@ determinista cubren la pérdida con READY retenido y el ACK del fence que llega
 después de reclamar la pérdida. En NVIDIA el cuadro 1 del sustituto presentó
 el mismo Idle en t43,74 y el cuadro 3 presentó la ruina en t43,75, con un
 ticket nuevo. Se pudo seleccionar la ruina y el checkpoint ya carecía de su
-proxy. Quedan el drenaje físico del sustituto, la pérdida posterior al GO y
-los casos de trabajadores en marcha, incursión, portón y derrumbes simultáneos.
+proxy. Quedan el drenaje físico de ese recorrido y los casos de trabajadores
+en marcha, incursión, portón y derrumbes simultáneos.
 [Recibo y límites del recorrido](performance/native-solid-wall-ruin-ready-loss-20261204.json).
+
+Al perder Draw tras adquirir ese derrumbe, la huella ya retirada y el Idle
+pertenecen al mismo corte. La autoridad conserva el ticket, exige la malla de
+ruina admitida en Surface y espera la prueba de dibujo antes de reanudar. El
+control determinista rechaza una frontera anterior y un paquete sin el reloj
+del trabajador. El sustituto reanuda el paso ordinario una vez, con el único
+`StructureRuined` del GO original. En NVIDIA el dispositivo original se
+destruyó con el ticket 5 instalado, antes de dibujar la ruina. El primer
+cuadro del sustituto presentó ese ticket, el cuerpo 1 y la malla de 3.175
+triángulos a t43,75. La primera pasada terminó antes de los controles de
+selección y drenaje; la segunda se detuvo al abrir «Continuar».
+[Recibo y límites del recorrido](performance/native-solid-wall-ruin-go-loss-20261204.json).
 
 La compra de un vano fijo de adobe o piedra entra ahora por la preparación
 de kind2. Conserva los dos pilares sólidos y la envolvente que permite el
