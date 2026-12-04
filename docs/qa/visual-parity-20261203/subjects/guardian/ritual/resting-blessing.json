@@ -1,0 +1,624 @@
+{
+  "source": "subjects/desert-millet-harvest.json.gz",
+  "baseCommit": "1bf84f33e",
+  "settings": {
+    "quality": "media",
+    "time": 400,
+    "elapsed": 19.4,
+    "viewport": [
+      832,
+      512
+    ],
+    "dpr": 1,
+    "fov": 36
+  },
+  "fixture": "Deserializar, fijar hora y carga de despertar, ejecutar Game.bless sobre plant-900098, pausar, guardar y abrir por Continuar. La misma fuente y el mismo reloj en los tres recorridos.",
+  "layers": {
+    "all": "producto completo",
+    "unlit": "sin posprocesado de brillo",
+    "sparks": "sin las tres auras ni el posprocesado",
+    "ground": "sin partículas ni posprocesado",
+    "bare": "igual que ground, desactivando el uniforme de raíces en WebGL. WebGPU repite ground.",
+    "repeat": "volver al producto completo"
+  },
+  "metric": "Restar las tomas de cada capa dentro de cada motor. Comparar contribuciones RGB con signo en la unión de píxeles cuya amplitud en algún canal alcanza 5/255. meanOnRef es el valor absoluto medio en la máscara de WebGL.",
+  "runs": {
+    "gl": {
+      "sha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "data": {
+        "visible": true,
+        "n": 19,
+        "h": 0.6410762071609497,
+        "x": -14,
+        "y": 17.06973648071289,
+        "z": 5.699999809265137,
+        "clock": 19.39999999999992,
+        "ids": [
+          "plant-900098"
+        ],
+        "roots": [
+          [
+            "0,0",
+            {
+              "minX": -18.25,
+              "minZ": 1.4500000000000002,
+              "maxX": -9.75,
+              "maxZ": 9.95,
+              "size": 8.5
+            },
+            10088
+          ]
+        ]
+      },
+      "shots": [
+        {
+          "name": "near",
+          "eye": [
+            -11.1,
+            20.36973648071289,
+            8.499999809265137
+          ],
+          "look": [
+            -14,
+            17.17230867385864,
+            5.699999809265137
+          ],
+          "frames": [
+            {
+              "layer": "all"
+            },
+            {
+              "layer": "unlit"
+            },
+            {
+              "layer": "sparks"
+            },
+            {
+              "layer": "ground"
+            },
+            {
+              "layer": "bare"
+            },
+            {
+              "layer": "repeat"
+            }
+          ]
+        },
+        {
+          "name": "far",
+          "eye": [
+            -5.300000000000001,
+            26.96973648071289,
+            14.099999809265135
+          ],
+          "look": [
+            -14,
+            17.17230867385864,
+            5.699999809265137
+          ],
+          "frames": [
+            {
+              "layer": "all"
+            },
+            {
+              "layer": "unlit"
+            },
+            {
+              "layer": "sparks"
+            },
+            {
+              "layer": "ground"
+            },
+            {
+              "layer": "bare"
+            },
+            {
+              "layer": "repeat"
+            }
+          ]
+        }
+      ],
+      "errors": []
+    },
+    "old": {
+      "sha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "data": {
+        "visible": true,
+        "n": 19,
+        "h": 0.6410762071609497,
+        "x": -14,
+        "y": 17.06973648071289,
+        "z": 5.699999809265137,
+        "clock": 19.399999618530273,
+        "ids": [
+          "plant-900098"
+        ],
+        "roots": null
+      },
+      "shots": [
+        {
+          "name": "near",
+          "eye": [
+            -11.1,
+            20.36973648071289,
+            8.499999809265137
+          ],
+          "look": [
+            -14,
+            17.17230867385864,
+            5.699999809265137
+          ],
+          "frames": [
+            {
+              "layer": "all",
+              "draw": {
+                "seq": 45,
+                "cam": 47,
+                "clock": 19.39999999999992,
+                "sent": 47
+              }
+            },
+            {
+              "layer": "unlit",
+              "draw": {
+                "seq": 55,
+                "cam": 49,
+                "clock": 19.39999999999992,
+                "sent": 49
+              }
+            },
+            {
+              "layer": "sparks",
+              "draw": {
+                "seq": 64,
+                "cam": 51,
+                "clock": 19.39999999999992,
+                "sent": 51
+              }
+            },
+            {
+              "layer": "ground",
+              "draw": {
+                "seq": 73,
+                "cam": 53,
+                "clock": 19.39999999999992,
+                "sent": 53
+              }
+            },
+            {
+              "layer": "bare",
+              "draw": {
+                "seq": 81,
+                "cam": 55,
+                "clock": 19.39999999999992,
+                "sent": 55
+              }
+            },
+            {
+              "layer": "repeat",
+              "draw": {
+                "seq": 91,
+                "cam": 57,
+                "clock": 19.39999999999992,
+                "sent": 57
+              }
+            }
+          ]
+        },
+        {
+          "name": "far",
+          "eye": [
+            -5.300000000000001,
+            26.96973648071289,
+            14.099999809265135
+          ],
+          "look": [
+            -14,
+            17.17230867385864,
+            5.699999809265137
+          ],
+          "frames": [
+            {
+              "layer": "all",
+              "draw": {
+                "seq": 100,
+                "cam": 59,
+                "clock": 19.39999999999992,
+                "sent": 59
+              }
+            },
+            {
+              "layer": "unlit",
+              "draw": {
+                "seq": 109,
+                "cam": 61,
+                "clock": 19.39999999999992,
+                "sent": 61
+              }
+            },
+            {
+              "layer": "sparks",
+              "draw": {
+                "seq": 118,
+                "cam": 63,
+                "clock": 19.39999999999992,
+                "sent": 63
+              }
+            },
+            {
+              "layer": "ground",
+              "draw": {
+                "seq": 127,
+                "cam": 65,
+                "clock": 19.39999999999992,
+                "sent": 65
+              }
+            },
+            {
+              "layer": "bare",
+              "draw": {
+                "seq": 135,
+                "cam": 67,
+                "clock": 19.39999999999992,
+                "sent": 67
+              }
+            },
+            {
+              "layer": "repeat",
+              "draw": {
+                "seq": 142,
+                "cam": 69,
+                "clock": 19.39999999999992,
+                "sent": 69
+              }
+            }
+          ]
+        }
+      ],
+      "errors": []
+    },
+    "new": {
+      "sha256": "5eec424feb5b75dd3f9f1cc3ba63ec3443c17dd7e4d994801396eefb6fb1c1fd",
+      "data": {
+        "visible": true,
+        "n": 19,
+        "h": 0.6410762071609497,
+        "x": -14,
+        "y": 17.06973648071289,
+        "z": 5.699999809265137,
+        "clock": 19.399999618530273,
+        "ids": [
+          "plant-900098"
+        ],
+        "roots": null
+      },
+      "shots": [
+        {
+          "name": "near",
+          "eye": [
+            -11.1,
+            20.36973648071289,
+            8.499999809265137
+          ],
+          "look": [
+            -14,
+            17.17230867385864,
+            5.699999809265137
+          ],
+          "frames": [
+            {
+              "layer": "all",
+              "draw": {
+                "seq": 46,
+                "cam": 47,
+                "clock": 19.39999999999992,
+                "sent": 47
+              }
+            },
+            {
+              "layer": "unlit",
+              "draw": {
+                "seq": 57,
+                "cam": 49,
+                "clock": 19.39999999999992,
+                "sent": 49
+              }
+            },
+            {
+              "layer": "sparks",
+              "draw": {
+                "seq": 66,
+                "cam": 51,
+                "clock": 19.39999999999992,
+                "sent": 51
+              }
+            },
+            {
+              "layer": "ground",
+              "draw": {
+                "seq": 73,
+                "cam": 53,
+                "clock": 19.39999999999992,
+                "sent": 53
+              }
+            },
+            {
+              "layer": "bare",
+              "draw": {
+                "seq": 82,
+                "cam": 55,
+                "clock": 19.39999999999992,
+                "sent": 55
+              }
+            },
+            {
+              "layer": "repeat",
+              "draw": {
+                "seq": 91,
+                "cam": 57,
+                "clock": 19.39999999999992,
+                "sent": 57
+              }
+            }
+          ]
+        },
+        {
+          "name": "far",
+          "eye": [
+            -5.300000000000001,
+            26.96973648071289,
+            14.099999809265135
+          ],
+          "look": [
+            -14,
+            17.17230867385864,
+            5.699999809265137
+          ],
+          "frames": [
+            {
+              "layer": "all",
+              "draw": {
+                "seq": 100,
+                "cam": 59,
+                "clock": 19.39999999999992,
+                "sent": 59
+              }
+            },
+            {
+              "layer": "unlit",
+              "draw": {
+                "seq": 110,
+                "cam": 61,
+                "clock": 19.39999999999992,
+                "sent": 61
+              }
+            },
+            {
+              "layer": "sparks",
+              "draw": {
+                "seq": 119,
+                "cam": 63,
+                "clock": 19.39999999999992,
+                "sent": 63
+              }
+            },
+            {
+              "layer": "ground",
+              "draw": {
+                "seq": 128,
+                "cam": 65,
+                "clock": 19.39999999999992,
+                "sent": 65
+              }
+            },
+            {
+              "layer": "bare",
+              "draw": {
+                "seq": 136,
+                "cam": 67,
+                "clock": 19.39999999999992,
+                "sent": 67
+              }
+            },
+            {
+              "layer": "repeat",
+              "draw": {
+                "seq": 145,
+                "cam": 69,
+                "clock": 19.39999999999992,
+                "sent": 69
+              }
+            }
+          ]
+        }
+      ],
+      "errors": []
+    }
+  },
+  "metrics": {
+    "near": {
+      "aura": {
+        "webglMask": 5281,
+        "gl": {
+          "pixels": 5281,
+          "meanOnRef": 16.576153506280377,
+          "unionMAE": 0
+        },
+        "old": {
+          "pixels": 5057,
+          "meanOnRef": 13.57583790948684,
+          "unionMAE": 3.5244025157232706
+        },
+        "new": {
+          "pixels": 5284,
+          "meanOnRef": 16.779082244524396,
+          "unionMAE": 0.47081369776939996
+        }
+      },
+      "sparks": {
+        "webglMask": 157,
+        "gl": {
+          "pixels": 157,
+          "meanOnRef": 83.03397027600849,
+          "unionMAE": 0
+        },
+        "old": {
+          "pixels": 340,
+          "meanOnRef": 133.55414012738854,
+          "unionMAE": 42.292156862745095
+        },
+        "new": {
+          "pixels": 157,
+          "meanOnRef": 90.2484076433121,
+          "unionMAE": 9.418259023354565
+        }
+      },
+      "roots": {
+        "webglMask": 13238,
+        "gl": {
+          "pixels": 13238,
+          "meanOnRef": 61.175958100417986,
+          "unionMAE": 0
+        },
+        "old": {
+          "pixels": 0,
+          "meanOnRef": 0,
+          "unionMAE": 61.175958100417986
+        },
+        "new": {
+          "pixels": 0,
+          "meanOnRef": 0,
+          "unionMAE": 61.175958100417986
+        }
+      },
+      "glow": {
+        "webglMask": 60152,
+        "gl": {
+          "pixels": 60152,
+          "meanOnRef": 15.044548255530435,
+          "unionMAE": 0
+        },
+        "old": {
+          "pixels": 3984,
+          "meanOnRef": 0.5322682537571486,
+          "unionMAE": 14.622074511734777
+        },
+        "new": {
+          "pixels": 3470,
+          "meanOnRef": 0.5128951101653588,
+          "unionMAE": 14.669149381248074
+        }
+      },
+      "repeat": {
+        "webglMask": 0,
+        "gl": {
+          "pixels": 0,
+          "meanOnRef": null,
+          "unionMAE": null
+        },
+        "old": {
+          "pixels": 0,
+          "meanOnRef": null,
+          "unionMAE": null
+        },
+        "new": {
+          "pixels": 0,
+          "meanOnRef": null,
+          "unionMAE": null
+        }
+      }
+    },
+    "far": {
+      "aura": {
+        "webglMask": 569,
+        "gl": {
+          "pixels": 569,
+          "meanOnRef": 16.344463971880494,
+          "unionMAE": 0
+        },
+        "old": {
+          "pixels": 541,
+          "meanOnRef": 13.43526654950205,
+          "unionMAE": 3.6082175925925926
+        },
+        "new": {
+          "pixels": 569,
+          "meanOnRef": 16.600468658465143,
+          "unionMAE": 0.8203350664355864
+        }
+      },
+      "sparks": {
+        "webglMask": 52,
+        "gl": {
+          "pixels": 52,
+          "meanOnRef": 78.21153846153847,
+          "unionMAE": 0
+        },
+        "old": {
+          "pixels": 31,
+          "meanOnRef": 53.52564102564103,
+          "unionMAE": 36.493589743589745
+        },
+        "new": {
+          "pixels": 52,
+          "meanOnRef": 86.38461538461539,
+          "unionMAE": 9.673076923076923
+        }
+      },
+      "roots": {
+        "webglMask": 1314,
+        "gl": {
+          "pixels": 1314,
+          "meanOnRef": 61.26560121765601,
+          "unionMAE": 0
+        },
+        "old": {
+          "pixels": 0,
+          "meanOnRef": 0,
+          "unionMAE": 61.26560121765601
+        },
+        "new": {
+          "pixels": 0,
+          "meanOnRef": 0,
+          "unionMAE": 61.26560121765601
+        }
+      },
+      "glow": {
+        "webglMask": 3719,
+        "gl": {
+          "pixels": 3719,
+          "meanOnRef": 5.973917719817155,
+          "unionMAE": 0
+        },
+        "old": {
+          "pixels": 260,
+          "meanOnRef": 0.35027337097786143,
+          "unionMAE": 5.657600563330693
+        },
+        "new": {
+          "pixels": 259,
+          "meanOnRef": 0.38262973917719817,
+          "unionMAE": 5.612283044058745
+        }
+      },
+      "repeat": {
+        "webglMask": 0,
+        "gl": {
+          "pixels": 0,
+          "meanOnRef": null,
+          "unionMAE": null
+        },
+        "old": {
+          "pixels": 0,
+          "meanOnRef": null,
+          "unionMAE": null
+        },
+        "new": {
+          "pixels": 0,
+          "meanOnRef": null,
+          "unionMAE": null
+        }
+      }
+    }
+  }
+}

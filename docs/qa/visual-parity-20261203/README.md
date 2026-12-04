@@ -159,6 +159,17 @@ Para el aspecto y el ritmo del despertar se conservaron catorce capturas WebGL y
 
 Las hojas turquesas tenían un color distinto aunque el mismo modelo salía de las manos. El lienzo directo de WebGPU mostraba el tinte lineal del material sin la transferencia sRGB que aplica WebGL. El preparador ahora convierte una sola vez el color constante de estas hojas al crear el ritual para ese destino. Sobre 3.922 píxeles visibles en las tres tomas, el error medio RGB baja de 31,72 a 4,90. En los 2.723 píxeles del interior con el color de referencia baja de 30,79 a 0,24. Se conservan diferencias de borde y superposición. La secuencia cubre cuatro edades de un despertar confirmado en Desierto. [Hojas antes y después](subjects/guardian/ritual/night-leaves.webp) · [Cuatro fases, WebGL arriba y WebGPU debajo](subjects/guardian/ritual/night-dissolve.webp) · [Guardado, cámaras, envíos y máscaras medidas](subjects/guardian/ritual/night-dissolve.json)
 
+**Cultivo después del despertar.** Se abrió el mismo guardado de Desierto por Continuar a t=19,40 con el mijo joven ya bendecido. Los dos motores presentaron el mismo origen, la misma altura de planta (0,6411 m), 16 chispas y tres auras. Se aisló la contribución de cada capa ocultándola con el reloj detenido. El material WebGPU usa ahora el diámetro en píxeles de la referencia a la profundidad de cada partícula y aplica la transferencia sRGB al color en el lienzo directo.
+
+| Capa | Error RGB antes → después a 5,15 m del blanco | Error RGB antes → después a 15,56 m del blanco |
+|---|---:|---:|
+| Tres auras sobre el cultivo | 3,52 → 0,47 | 3,61 → 0,82 |
+| Chispas | 42,29 → 9,42 | 36,49 → 9,67 |
+
+El error se mide sobre 255 en la unión de los píxeles donde la capa cambia algún canal en cinco niveles. En la vista cercana, WebGL dio 157 píxeles de chispas y WebGPU pasó de 340 a 157. En la lejana pasó de 31 a los 52 de la referencia. La repetición de cada cuadro completo fue estable dentro de ese umbral.
+
+Las **raíces turquesa sobre el terreno** siguen pendientes. Desactivar su máscara en WebGL cambió 13.238 píxeles en el encuadre cercano y 1.314 en el lejano. El mismo cultivo carece de ese dibujo en WebGPU. La comparación del posprocesado de brillo queda abierta porque las raíces también aportan luz a su entrada. Las columnas muestran WebGL, WebGPU anterior y WebGPU corregido. Las filas muestran el efecto completo, la escena sin posprocesado y la escena sin posprocesado ni auras. [Cultivo en los tres recorridos](subjects/guardian/ritual/resting-blessing.webp) · [Cámaras, envíos y contribuciones por capa](subjects/guardian/ritual/resting-blessing.json)
+
 ### Sprites y efectos de los microeventos
 
 **Paridad cercana del color del atlas y del halo.** En Desierto las aves salían casi negras y la base de las nubes se volvía gris. En Gran Río el espíritu nocturno perdía su tono claro. Los dos motores recibían exactamente los mismos datos de posición, animación, tinte y transparencia. Al fragmento WebGPU le faltaba la transferencia sRGB que WebGL aplica después de iluminar el sprite y antes de mezclarlo con el fondo. El material compartido ahora la aplica cuando escribe directamente al canvas del mundo. [Comparación de color anterior a la corrección de profundidad](subjects/microevent-sprites.webp) · [Material de producto](../../../src/microevents/webgpu-billboard-material.js)
