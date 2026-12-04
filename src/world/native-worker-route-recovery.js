@@ -558,15 +558,10 @@ export function matchesNativeRefugeRecovery(world,{reference:home,retiredSequenc
        departure.assignmentSequence<animal.routeAssignment);
 }
 
-export function copyRecoveredEncounterFall(value){
- const {version,workerId,workerBody,hit,x,z,heading,remaining}=value??{};
- const positiveId=id=>Number.isSafeInteger(id)&&id>0;
- if(version!==1||![workerId,workerBody,hit].every(positiveId)||
-    ![x,z,heading,remaining].every(Number.isFinite)||remaining<=0)throw Error('Invalid recovered encounter Fall');
- return Object.freeze({version,workerId,workerBody,hit,x,z,heading,remaining});
-}
-
 export function sameRecoveredEncounter(a,b){
+ if(a?.version===6||b?.version===6){
+  try{return JSON.stringify(copyRecoveredRetreatPose(a))===JSON.stringify(copyRecoveredRetreatPose(b));}catch{return false;}
+ }
  if(a?.version===5||b?.version===5){
   try{return JSON.stringify(copyRecoveredApproachPose(a))===JSON.stringify(copyRecoveredApproachPose(b));}catch{return false;}
  }
@@ -578,7 +573,7 @@ export function sameRecoveredEncounter(a,b){
    .every(key=>a[key]===b[key])&&(a.home===undefined?b.home===undefined:sameNativeHomeRequestReference(a.home,b.home))&&
    (a.getUp===null?b.getUp===null:!!a.getUp&&!!b.getUp&&
     ['duration','elapsed','heading','dx','dz','fraction','travelLimit'].every(key=>a.getUp[key]===b.getUp[key]));
- return a?.version===1&&b?.version===1&&['workerId','workerBody','hit','x','z','heading','remaining'].every(key=>a[key]===b[key]);
+ return false;
 }
 
 function copyPendingRecoveredHome(value){
@@ -608,38 +603,56 @@ function copyEncounterGateOpenings(gates){
  }));
 }
 
+function copyMovingEncounterPhase(value,startedAt){
+ const {profile,remaining,getUp:recovery,heading,at}=value;
+ const fall=LOCOMOTION.sources.find(source=>source.profile===profile)?.fallSeconds;
+ const phase=Math.fround(recovery?.elapsed??(fall-remaining));
+ const lead=fall+(recovery?.elapsed??-remaining)-(at-startedAt);
+ if(!Number.isFinite(remaining)||!(lead>=-1e-8&&lead<=.02+1e-8)||value.phase!==undefined&&value.phase!==phase)
+  throw Error('Invalid recovered encounter animation phase');
+ if(recovery===null){
+  if(!(remaining>0&&remaining<=fall))throw Error('Invalid recovered encounter Fall phase');
+  return {getUp:null,phase};
+ }
+ const {duration,elapsed,heading:yaw,dx,dz,fraction,travelLimit}=recovery??{};
+ if(remaining!==0||![duration,elapsed,yaw,dx,dz,fraction].every(Number.isFinite)||yaw!==heading||
+    elapsed<0||elapsed>=duration||fraction<0||fraction>1||
+    travelLimit!==undefined&&(!Number.isFinite(travelLimit)||travelLimit<0||travelLimit>1)||
+    !workerGetUpMatchesProfile({profile,downHeading:heading},recovery))throw Error('Invalid recovered encounter GetUp phase');
+ return {getUp:Object.freeze({duration,elapsed,heading:yaw,dx,dz,fraction,...(travelLimit===undefined?{}:{travelLimit})}),phase};
+}
+
 function copyRecoveredApproachPose(value){
  const {version,workerId,workerBody,animalId,profile,hit,spawn,impactAt,at,x,z,heading,remaining,workerAssignment}=value??{};
  const {getUp:recovery,openingGates:gates}=value??{};
  const {villageId,x:homeX,z:homeZ,profile:homeProfile}=value?.nextHome??{};
- const fall=LOCOMOTION.sources.find(source=>source.profile===profile)?.fallSeconds;
- const phase=Math.fround(recovery?.elapsed??(fall-remaining));
- const lead=fall+(recovery?.elapsed??-remaining)-(at-impactAt);
  const ids=[workerId,workerBody,animalId,hit,spawn,villageId,...(workerAssignment===undefined?[]:[workerAssignment])];
  if(version!==5||!ids.every(id=>Number.isSafeInteger(id)&&id>0)||!Number.isInteger(homeProfile)||homeProfile<0||homeProfile>31||
-    animalId===workerId||hit<=spawn||![x,z,heading,at,impactAt,homeX,homeZ,remaining].every(Number.isFinite)||
-    !(lead>=-1e-8&&lead<=.02+1e-8)||impactAt<0||at<impactAt||value.phase!==undefined&&value.phase!==phase||
+    animalId===workerId||hit<=spawn||![x,z,heading,at,impactAt,homeX,homeZ].every(Number.isFinite)||impactAt<0||at<impactAt||
+    recovery!==null&&!gates||
     gates!==undefined&&(!Array.isArray(gates)||gates.length!==1||gates[0]?.opening!==1||gates[0]?.modelId!==1))
   throw Error('Invalid recovered first impact pose');
- let getUp=null;
- if(recovery===null){
-  if(!(remaining>0&&remaining<=fall))throw Error('Invalid first impact Fall recovery source');
- }else{
-  const {duration,elapsed,heading:yaw,dx,dz,fraction,travelLimit}=recovery??{};
-  if(!gates||remaining!==0||![duration,elapsed,yaw,dx,dz,fraction].every(Number.isFinite)||yaw!==heading||
-     elapsed<0||elapsed>=duration||fraction<0||fraction>1||
-     travelLimit!==undefined&&(!Number.isFinite(travelLimit)||travelLimit<0||travelLimit>1)||
-     !workerGetUpMatchesProfile({profile,downHeading:heading},recovery))throw Error('Invalid first impact GetUp recovery source');
-  getUp=Object.freeze({duration,elapsed,heading:yaw,dx,dz,fraction,...(travelLimit===undefined?{}:{travelLimit})});
- }
+ const {getUp,phase}=copyMovingEncounterPhase(value,impactAt);
  return Object.freeze({version,workerId,workerBody,animalId,profile,hit,spawn,impactAt,at,x,z,heading,remaining,getUp,phase,
    nextHome:Object.freeze({villageId,x:homeX,z:homeZ,profile:homeProfile}),...(gates?{openingGates:copyEncounterGateOpenings(gates)}:{}),
    ...(workerAssignment===undefined?{}:{workerAssignment})});
 }
 
+function copyRecoveredRetreatPose(value){
+ const {version,workerId,workerBody,animalId,profile,firstHit,firstAt,hit,impactAt,at,x,z,heading,remaining,restoredAt}=value??{};
+ if(version!==6||![workerId,workerBody,animalId,firstHit,hit].every(id=>Number.isSafeInteger(id)&&id>0)||
+    animalId===workerId||hit<=firstHit||![firstAt,impactAt,at,x,z,heading].every(Number.isFinite)||
+    firstAt<0||impactAt<=firstAt||at<impactAt||restoredAt!==undefined&&
+    (!Number.isFinite(restoredAt)||restoredAt<impactAt||restoredAt>at))throw Error('Invalid recovered retreat impact pose');
+ const {getUp,phase}=copyMovingEncounterPhase(value,firstAt);
+ return Object.freeze({version,workerId,workerBody,animalId,profile,firstHit,firstAt,hit,impactAt,at,x,z,heading,remaining,getUp,phase,
+   ...(restoredAt===undefined?{}:{restoredAt})});
+}
+
 export function copyRecoveredEncounterPose(value){
  if(value?.version===4)return copyPendingRecoveredHome(value);
  if(value?.version===5)return copyRecoveredApproachPose(value);
+ if(value?.version===6)return copyRecoveredRetreatPose(value);
  const {version,workerId,workerBody,animalId,profile,hit,impactAt,raidEnded,endedAt,at,x,z,heading,remaining,getUp}=value??{};
  const duration=LOCOMOTION.sources.find(source=>source.profile===profile)?.fallSeconds;
  if(version!==3||![workerId,workerBody,animalId,hit,raidEnded].every(id=>Number.isSafeInteger(id)&&id>0)||
@@ -1009,10 +1022,10 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
        throw Error('Pending recovered Home lost its acquired approach');
      return {members:[{kind:26,proof}],encounter};
    }
-   const encounter=copyRecoveredEncounterFall(value.encounter);
-   if(ref.purpose!=='retreat'||ref.actorId===encounter.workerId||ref.bodyId===encounter.workerBody||
-      !sameNativeWorldBoundary(ref.worldBoundary,world))
-     throw Error('Encounter Fall belongs to another acquisition');
+   const encounter=copyRecoveredRetreatPose(value.encounter);
+   if(ref.purpose!=='retreat'||ref.actorId!==encounter.animalId||ref.bodyId===encounter.workerBody||
+      !sameNativeWorldBoundary(ref.worldBoundary,world)||(encounter.restoredAt??encounter.impactAt)!==world.effectiveTime||encounter.at>=ref.endTime)
+     throw Error('Recovered retreat pose belongs to another acquisition');
    return {members:[{kind:26,proof}],encounter};
  }
  if(value.ruin!==undefined||value.pendingRuin!==undefined){

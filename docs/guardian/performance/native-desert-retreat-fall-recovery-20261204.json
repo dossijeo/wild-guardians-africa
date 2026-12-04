@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-04",
+  "scenario": "Desert without a gate, second worker impact, Draw loss during Retreat26",
+  "baseline": "b64a2e442",
+  "baselineControl": "The earlier CPU control could satisfy the replacement fence by drawing Retreat26 alone.",
+  "cpuControls": [
+    "Game and WASM with the production authority, resource and intent ports, and deterministic GPU queue.",
+    "Loss while the committed Retreat frame is still unsubmitted, with the loss claim before or after resource retirement. The remaining advance executes once.",
+    "An animal-only submit and a worker uniform with the wrong phase fail the held Draw fence. The correct submit and replacement resource port allow one resume.",
+    "Ordinary Continue restores Retreat26 from the saved checkpoint. The replacement fence uses the acquired reference from GO and checks age zero. An ordinary 20 ms advance continues Fall without replaying either impact."
+  ],
+  "regression": {"passed": 352, "failed": 0, "skipped": 0, "packagedWebGpuBuild": "passed"},
+  "hardwareContinue": {
+    "method": "Ordinary Continue in Edge with a checkpoint saved by Game and WASM from the native test scenario and the current world-version field set for the browser fixture. A QA pause held the clock during loss and replacement. The audit destroyed the real GPUDevice, used the application's automatic replacement, then released its pause.",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "clockAtLoss": 12.479999999999947,
+    "originalAcquiredDraw": {"sequence": 26, "ticket": 2, "animalBody": 2, "age": 0},
+    "replacementDraw": {
+      "sequence": 1,
+      "ticket": 2,
+      "clockElapsed": 12.479999999999947,
+      "retreat": {"actor": 1000000, "body": 2, "slot": 0, "generation": 3, "age": 0},
+      "fall": {"actor": 900011, "body": 1, "phase": 0.5, "weight": 0, "remaining": 3.041666507720947},
+      "gateOpenings": 0
+    },
+    "events": [
+      {"id": "event-29209", "type": "WorkerHit", "at": 11.999999999999957},
+      {"id": "event-29210", "type": "WorkerIncapacitated", "at": 12.459999999999948},
+      {"id": "event-29214", "type": "RaidEnded", "at": 14.179999999999911}
+    ],
+    "home18Draw": {"sequence": 57, "ticket": 4, "workerBody": 1, "recoveryHit": 29210, "at": 23.729999999999983},
+    "home19Draw": {"sequence": 157, "ticket": 6, "at": 39.33000000000072},
+    "arrival": {"sequence": 158, "drawElapsed": 39.38, "workerStatus": "home", "hits": 2},
+    "drained": true,
+    "drawErrors": [],
+    "browserDiagnostics": "Expected device-destroyed console report and two generic 404 console entries. No page error or failed response on the page observer."
+  },
+  "hardwareWithoutContinue": {
+    "scope": "Replacement submit observed. The audit compared against the prepared reference on the original device and stopped at its age comparator. A separate attempt at the same clock stopped before inducing loss: original Draw packet 232 carried world ticket 10 and the prepared animal reference from ticket 9. The capture did not establish the post-recovery Home or drain on this path.",
+    "clockAtLoss": 12.479999999999947,
+    "replacementDraw": {"sequence": 1, "ticket": 10, "animalBody": 2, "generation": 7, "age": 0.019999999552965164, "workerBody": 1, "fallPhase": 0.5, "fallWeight": 0}
+  },
+  "coverageLimit": "The hardware cases use one animal in Desert without a gate and a loss during Fall. They do not measure cadence."
+}

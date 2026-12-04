@@ -5,13 +5,22 @@ import {nativeProductionAuthority,untilProduction} from './helpers/native-produc
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
+import {deserialize,serialize} from '../src/persistence/snapshots.js';
+import {encounterMotionStartup,publishEncounterMotionStartup} from '../src/app/webgpu-native-startup.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeWorkerGraphicsFixture} from './helpers/native-task-consequence-graphics.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from '../src/simulation/encounters.js';
+import {copyRecoveredEncounterPose,sameRecoveredEncounter} from '../src/world/native-worker-route-recovery.js';
 
 const chunkKeys=Array.from({length:25},(_,i)=>[i%5-2,Math.floor(i/5)-2].join(','));
 const eventLoop=()=>new Promise(resolve=>setImmediate(resolve));
+function bindEncounterPhase(draw,phase){
+ const {client}=draw,pose=client.device.createBuffer({size:16,usage:72});
+ client.device.queue.writeBuffer(pose,0,new Float32Array([phase,0,0,0]));
+ return {group:client.device.createBindGroup({entries:[{binding:0,resource:{buffer:pose}}]}),
+  witness:{id:pose.__remoteGpuId,phaseOffset:0,weightOffset:4}};
+}
 async function setup(qualifyRaidEncounter,{ordinary=false,captureHistoricalEvents=false,onPrepare,onReady=()=>{}}={}){
  const fixture=nativeFarmArrivalRouteFixture({peer:false}),state=structuredClone(fixture.state);
  fixture.close();
@@ -593,7 +602,7 @@ for(const first of ['resources','draw'])test(`encounter recovery waits for both 
  }finally{await world.close();}
 });
 
-for(const delayed of [false,true])test(`terminal encounter resumes through a new Draw with ${delayed?'late':'early'} loss claim`,async()=>{
+for(const delayed of [false,true])test(`terminal encounter resumes through a new Draw with ${delayed?'late':'early'} loss claim`,{timeout:30000},async()=>{
  const world=await setup(true,{captureHistoricalEvents:true});
  const ports=new MessageChannel();
  let draw;
@@ -631,25 +640,40 @@ for(const delayed of [false,true])test(`terminal encounter resumes through a new
   const {recoveredWorkerRoute:replacement}=await world.authority.attachHeldWorkerRoute(ports.port1,'production-control',30,hold,route);
   const ref=replacement.members[0].resources.nativeAnimalCropRouteBinding.reference;
   const clock={version:1,epoch:1,elapsed:at,safeUntil:at,anchorAbsoluteMs:0,paused:true,segments:[]};
-  const frame={nativeWorldBoundary:ref.worldBoundary,clock};
+  const encounter=replacement.encounter;
+  assert.equal(encounter.version,6);
+  assert.equal(encounter.impactAt,at);
+  assert.equal(encounter.firstHit,29209);
+  assert.equal(encounter.hit,29210);
+  assert(encounter.phase>0,'The second impact continues the original Fall');
+  const pose=bindEncounterPhase(draw,encounter.phase),wrong=bindEncounterPhase(draw,encounter.phase+.25);
+  const frame={nativeWorldBoundary:ref.worldBoundary,clock,recoveredEncounterFall:encounter};
   draw.client.registerClockBinding(draw.buffer,{byteOffset:0,epoch:at,semantic:'relative',
     nativeAnimalCrop:ref,resourceEnd:nativeClockResourceEnd(at,ref.endTime)});
   assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/still owns/);
-  const pending=draw.frame(3,{...frame,recoveredEncounterFall:replacement.encounter});
+  const pending=draw.frame(3,frame);
   pending.catch(()=>{});
-  await flush();await draw.host.idle();
+  const readyToPresent=()=>until(()=>draw.host.inspect().pendingSequence!==null);
+  await readyToPresent();
   await assert.rejects(world.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
   draw.host.present();
   await pending;
-  const unverifiable=draw.frame(3,{...frame,recoveredEncounterFall:{...replacement.encounter,workerBody:3}});
-  await flush();await draw.host.idle();draw.host.present();await unverifiable;
   await assert.rejects(world.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+  const wrongPhase=draw.frame(3,{...frame,recoveryPoseWitness:wrong.witness},[draw.group,wrong.group]);
+  wrongPhase.catch(()=>{});
+  await readyToPresent();draw.host.present();await wrongPhase;
+  await assert.rejects(world.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+  assert.throws(()=>copyRecoveredEncounterPose({...encounter,firstAt:encounter.impactAt}),/retreat impact pose/);
+  assert.equal(sameRecoveredEncounter(encounter,{...encounter,firstHit:encounter.firstHit-1}),false);
   assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/still owns/);
-  const verified=draw.frame(3,{...frame,recoveredEncounterFall:replacement.encounter});
-  await flush();await draw.host.idle();draw.host.present();await verified;
+  const verified=draw.frame(3,{...frame,recoveryPoseWitness:pose.witness},[draw.group,pose.group]);
+  verified.catch(()=>{});
+  await readyToPresent();draw.host.present();await verified;
   const submitted=await world.authority.checkHeldDraw(30,hold,route);
   assert.deepEqual(submitted.encounter,replacement.encounter);
   assert.equal(submitted.members[0].relativeTime,0);
+  assert.equal(draw.host.inspect().nativeRouteFrame.recoveredEncounterPose.phase,encounter.phase);
+  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/still owns/);
   await world.attachRecoveredResources(draw);
   assert.equal(world.authority.resumeNativeIntentProduction(hold),true);
   const next=await world.command({kind:'advance',steps:1,seconds:remainder||.02,nightFastForward:false});
@@ -683,13 +707,13 @@ for(const phase of ['approach','retreat'])for(const ordinary of [false,true])tes
    }
   }
   const at=snapshot.elapsed,worker=snapshot.workers[0],animal=snapshot.raid.animals[0];
-  const approach=phase==='approach',loss=approach?{forLostDraw:true,lossHoldId:30}:{};
+  const approach=phase==='approach',loss={forLostDraw:true,lossHoldId:30};
   const hold=await world.authority.quiesceNativeIntentProduction(loss);
   world.retireResourceEndpoint();
   await world.host.dispose();
   const retired=await world.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:30});
   assert.equal(retired.terminal,true);
-  const route=await world.authority.terminalWorkerRoute(approach?{lossHoldId:30}:{});
+  const route=await world.authority.terminalWorkerRoute({lossHoldId:30});
   assert.equal(route?.encounter,phase);
   draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
@@ -708,20 +732,15 @@ for(const phase of ['approach','retreat'])for(const ordinary of [false,true])tes
    nativeAnimalCrop:ref,resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)});
   const frame={nativeWorldBoundary:replacement.worldBoundary,recoveredEncounterFall:replacement.encounter,
    clock:{...world.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
-  const groups=[draw.group];
-  if(approach){
-   const {client}=draw,pose=client.device.createBuffer({size:16,usage:72});
-   assert.equal(replacement.encounter.version,5);
-   assert.equal(replacement.encounter.openingGates,undefined);
-   const withoutPose=draw.frame(3,frame);
-   withoutPose.catch(()=>{});
-   await flush();await draw.host.idle();draw.host.present();await withoutPose;
-   await assert.rejects(world.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
-   client.device.queue.writeBuffer(pose,0,new Float32Array([replacement.encounter.phase,0,0,0]));
-   groups.push(client.device.createBindGroup({entries:[{binding:0,resource:{buffer:pose}}]}));
-   frame.recoveryPoseWitness={id:pose.__remoteGpuId,phaseOffset:0,weightOffset:4};
-  }
-  const valid=draw.frame(3,frame,groups);
+  assert.equal(replacement.encounter.version,approach?5:6);
+  assert.equal(replacement.encounter.openingGates,undefined);
+  const withoutPose=draw.frame(3,frame);
+  withoutPose.catch(()=>{});
+  await flush();await draw.host.idle();draw.host.present();await withoutPose;
+  await assert.rejects(world.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/held moving encounter/);
+  const pose=bindEncounterPhase(draw,replacement.encounter.phase);
+  const valid=draw.frame(3,{...frame,recoveryPoseWitness:pose.witness},[draw.group,pose.group]);
   valid.catch(()=>{});
   await flush();await draw.host.idle();
   await assert.rejects(world.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
@@ -751,6 +770,68 @@ for(const phase of ['approach','retreat'])for(const ordinary of [false,true])tes
   assert.equal(snapshot.workers[0].hits,2);
   assert.deepEqual([...draw.errors,...world.faults],[]);
  }finally{await world.close();draw?.client.dispose();await draw?.host.dispose();ports.port1.close();ports.port2.close();}
+});
+
+test('terminal Draw preserves the exact Fall and Retreat immediately after Continue', {timeout:45000}, async()=>{
+ const world=await setup(false,{ordinary:true,captureHistoricalEvents:true}),{port1,port2}=new MessageChannel();
+ let cold,draw;
+ try{
+  const before=await reachSecondHit(world),hitAt=before.elapsed+.02,advancing=advance(world,2);
+  await until(()=>world.host.inspect().nativeCausalClock.committedThrough===hitAt&&world.host.inspect().pendingSequence!==null);
+  await world.present();await advancing;
+  const cut=world.command({kind:'snapshot',nativeAuthorityCheckpoint:true,visualTerrain:true});
+  const disk=prepareWorkerCheckpoint(cut,{slotId:world.snapshot().slotId,policy:{nativeAuthority:true},savedAt:0});
+  assert(disk.saved);
+  assert.equal(disk.state.workerNativeAuthorityCheckpoint.encounter.version,1);
+  const serialized=serialize(disk.state),saved=deserialize(serialized),at=saved.elapsed;
+  cold=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(serialized),attach:false,emptyBeastPhysics:true});
+  await cold.command({kind:'pause',reason:'loading-reveal'});
+  await cold.attach();
+  await untilProduction(cold,()=>cold.records.some(row=>row.kind==='animal-crop-route'&&row.committed));
+  const first=await publishEncounterMotionStartup({cut:encounterMotionStartup(saved),isCurrent:()=>true,
+   client:{inspect:async()=>({drawExecution:{consumer:cold.host.inspect()}})},
+   runtime:{submit:async command=>{await cold.present();return cold.command(command);}}});
+  const acquired=cold.records.findLast(row=>row.cropBinding).cropBinding;
+  assert.deepEqual(first.animal.nativeAnimalCrop,acquired.preparedReference);
+  assert.equal(first.animal.relativeTime,0);
+  await cold.command({kind:'resume',reason:'loading-reveal'});
+  const retiring=cold.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+  cold.retireResourceEndpoint();await cold.host.dispose();
+  const hold=await retiring;
+  const terminal=await cold.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:30});
+  assert(terminal.terminal&&terminal.callbacksSettled);
+  const offer=await cold.authority.terminalWorkerRoute({lossHoldId:30});
+  assert.equal(offer?.encounter,'retreat');
+  draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
+   {intentControl:{port:port2,session:'production-control',recoveryHold:30}});
+  const {recoveredWorkerRoute:replacement}=await cold.authority.attachHeldWorkerRoute(port1,'production-control',30,hold,offer);
+  const {encounter,worldBoundary,members:[animal]}=replacement;
+  assert.equal(encounter.restoredAt,at);
+  assert.equal(encounter.impactAt,hitAt);
+  assert.equal(encounter.remaining,saved.workers[0].fallRemaining);
+  const ref=animal.resources.nativeAnimalCropRouteBinding.reference;
+  assert.deepEqual(ref,acquired.reference);
+  draw.client.registerClockBinding(draw.buffer,{byteOffset:0,epoch:at,semantic:'relative',
+   nativeAnimalCrop:ref,resourceEnd:nativeClockResourceEnd(at,ref.endTime)});
+  const pose=bindEncounterPhase(draw,encounter.phase);
+  const frame={nativeWorldBoundary:worldBoundary,recoveredEncounterFall:encounter,
+   clock:{...cold.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
+  const withoutPose=draw.frame(0,frame);
+  await flush();await draw.host.idle();draw.host.present();await withoutPose;
+  await assert.rejects(cold.authority.checkHeldDraw(30,hold,offer),/Missing submitted/);
+  const withPose=draw.frame(0,{...frame,recoveryPoseWitness:pose.witness},[draw.group,pose.group]);
+  await flush();await draw.host.idle();draw.host.present();await withPose;
+  const proof=await cold.authority.checkHeldDraw(30,hold,offer);
+  assert.equal(proof.members[0].relativeTime,0);
+  await cold.attachRecoveredResources(draw,{cropGroups:[{ref,group:draw.group}]});
+  assert.equal(cold.authority.resumeNativeIntentProduction(hold),true);
+  const next=await advance(cold);
+  assert.equal(next.stepsExecuted,1);
+  assert(Math.abs(next.elapsed-at-.02)<1e-8);
+  assert(Math.abs(JSON.parse(next.snapshot).workers[0].fallRemaining-encounter.remaining+.02)<1e-8);
+  assert(!next.events.some(event=>['WorkerHit','WorkerIncapacitated','AnimalRetreating'].includes(event.type)));
+  assert.deepEqual([...cold.faults,...draw.errors],[]);
+ }finally{await cold?.close();await world.close();draw?.client.dispose();await draw?.host.dispose();port1.close();port2.close();}
 });
 
 for(const phase of ['Fall','GetUp'])test(`terminal Draw verifies stationary ${phase} after RaidEnded`, {timeout:30000}, async()=>{

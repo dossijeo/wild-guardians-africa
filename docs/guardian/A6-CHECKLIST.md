@@ -405,9 +405,15 @@ solo golpe al trabajador y drenaje confirmado.
 Al perder Draw durante ese primer Fall, el cuadro 1 del sustituto en
 NVIDIA acreditó la pose, el mismo Approach26 y Zarzas abierto. Home18 y
 Home19 se presentaron y el sustituto drenó. NVIDIA también acreditó la fase
-de Fall en el perfil sin portón y completó Home19. La transición del segundo
-impacto a Retreat conserva un hueco de verificación del dibujo del trabajador.
+de Fall en el perfil sin portón y completó Home19.
 [Recibo de pérdida durante el primer Fall](performance/native-desert-gated-first-fall-recovery-20261204.json).
+
+Al perder Draw durante Retreat26 tras el segundo impacto, el fence comprueba
+la fase de Fall desde el primer golpe y la adquisición del corredor. Pasan
+ambos órdenes de pérdida mientras se adquiere Retreat. En NVIDIA desde
+Continuar sin portón, el cuadro 1 conservó fase 0,50 s y el mismo Retreat26.
+Después se acreditaron Home18, Home19 y el drenaje.
+[Recibo de Retreat26 y Fall](performance/native-desert-retreat-fall-recovery-20261204.json).
 
 El guardado desde el primer GetUp conserva además la fase y el
 desplazamiento pendiente del trabajador. NVIDIA abrió el corte a 36,172 s

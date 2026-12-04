@@ -581,7 +581,13 @@ Con Game y WASM, los controles de Fall con Zarzas pasan antes y después de Cont
 
 En NVIDIA Turing, por **Continuar**, el arnés pausó la partida a 31,032 s y provocó la pérdida real del dispositivo. El cuadro 1 del sustituto presentó Fall a fase 0,02 s con peso de reloj cero, Zarzas abierto y Approach26 en el mismo cuerpo y generación. Home18 y Home19 se presentaron en los cuadros 44 y 55. La autoridad conservó el único `WorkerHit` y el sustituto drenó.
 
-En el perfil ordinario sin portón, Hosted perdió Draw a 12,00 s. Con cámara fija y pasos controlados de 20 ms, el cuadro 1 del sustituto acreditó la misma fase de Fall y Approach26 a edad 1,20 s. Game registró una sola incapacitación, la retirada y Home19. El sustituto drenó a 34,36 s. Pasaron 351 pruebas y el build WebGPU empaquetado. Un control independiente del segundo impacto confirmó el siguiente límite: el fence durante la transición a Retreat aún acepta un cuadro que solo dibuja al animal. [Recibos del primer Fall y del control de Retreat](performance/native-desert-gated-first-fall-recovery-20261204.json).
+En el perfil ordinario sin portón, Hosted perdió Draw a 12,00 s. Con cámara fija y pasos controlados de 20 ms, el cuadro 1 del sustituto acreditó la misma fase de Fall y Approach26 a edad 1,20 s. Game registró una sola incapacitación, la retirada y Home19. El sustituto drenó a 34,36 s. Pasaron 351 pruebas y el build WebGPU empaquetado. [Recibo del primer Fall y negativo durante Retreat](performance/native-desert-gated-first-fall-recovery-20261204.json).
+
+#### Pérdida de Draw durante Retreat mientras continúa Fall
+
+La autoridad conserva los dos impactos junto con el cuerpo civil y la adquisición de Retreat26. La fase de Fall se deriva del primer impacto, también cuando el segundo interrumpe un lote de avances. Antes de reanudar, el fence exige que el sustituto presente el corredor y que un pase de color consuma la fase exacta del trabajador. Game conserva el resto del avance. Los controles de CPU rechazan un cuadro que solo dibuja el animal, otro con una fase distinta y la reanudación anterior a conectar el nuevo preparador.
+
+En Desierto sin portón, el guardado de prueba se preparó con Game y WASM después del segundo impacto. NVIDIA abrió el guardado por **Continuar** a 12,48 s y presentó el Retreat26 adquirido en el cuadro 26. Tras destruir el dispositivo, el cuadro 1 del sustituto conservó el ticket 2, el cuerpo 2 y la generación 3 del corredor a edad cero, junto al cuerpo 1 del trabajador en Fall a fase 0,50 s. El reloj volvió a avanzar. Home18 y Home19 se presentaron en los cuadros 57 y 157 y el sustituto drenó. El guardado final conserva los dos impactos originales y al trabajador en casa. Una toma sin recarga acredita el primer cuadro del sustituto a edad 0,02 s del corredor. [Recibo de Retreat26 y Fall](performance/native-desert-retreat-fall-recovery-20261204.json).
 
 ### Sustitución de Draw durante Fall y GetUp después de RaidEnded
 

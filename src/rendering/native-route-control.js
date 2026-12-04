@@ -29,7 +29,7 @@ import {copyNativeResumeReference,sameNativeResumeReference} from '../world/nati
 import {copyNativeSuspendedBodyReference,sameNativeSuspendedBodyReference} from '../world/native-suspended-body-reference.js';
 import {nativeIdleStrollStopCodec,nativeFarmArrivalStopCodec,nativeTaskRouteStopCodec,NATIVE_STOP_POSE_FIELDS} from '../world/native-worker-route-stop-codec.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeIdleCycleRecoveryPhase,copyRecoveredEncounterFall,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeRefugeRecovery,matchesNativeStationaryRefuge,nativeAnimalApproachEndpoint,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyGatedRefugeOpenings,copyNativeIdleCycleRecoveryPhase,copyRecoveredEncounterPose,matchesNativeOrdinaryRefugeContinuation,matchesNativeRefugeRecovery,matchesNativeStationaryRefuge,nativeAnimalApproachEndpoint,nativeCenterApproachEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryCovers,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {copyNativeTaskActionReference,nativeTaskActionActor,nativeRecoverableCompletedTaskActionKind} from '../world/native-task-action-presentation.js';
 import {copyNativeTaskActionRestoreReference,sameNativeTaskActionRestoreReference} from '../world/native-task-action-restore-reference.js';
 import {copyNativeTaskActionAttestation,nativeTaskActionAttestationCovers,sameNativeTaskActionAttestation as sameActionProof} from '../world/native-task-action-attestation.js';
@@ -1633,17 +1633,6 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       // Farm request as it would have been on the original Draw.
       if(!stationary&&!ordinary)retiredRefuge=proof;
     },
-    installRecoveredEncounterFall(value,ref){
-      const fall=copyRecoveredEncounterFall(value),actor=actors.get(ref.actorId),record=actor?.current;
-      const at=ref.worldBoundary.effectiveTime;
-      if(closed||!clock||clock.committedThrough<at||!record?.recoveredCrop||
-         active.get(ref.actorId)!==record||!sameNativeAnimalCropReference(record.cropBinding.reference,ref)||
-         ref.purpose!=='retreat'||actors.has(fall.workerId)||active.has(fall.workerId))
-        throw Error('Recovered Fall conflicts with the held animal route');
-      const worker=actorContext(fall.workerId);
-      worker.state=0;
-      worker.encounterRecovery={hit:fall.hit,body:fall.workerBody,at};
-    },
     installRecoveredGuardianInterruption(fall){
       const pending=fall.pending,actor=actors.get(fall.actor),current=pending?
         actors.size===1&&actor?.state===6&&sameGuardianPendingRequest(actor.cropRequest,pending):actors.size===0;
@@ -1655,14 +1644,17 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     installRecoveredEncounterPose(value){
       const pose=copyRecoveredEncounterPose(value);
       const pending=actors.get(pose.workerId);
-      if(pose.version===5){
+      if(pose.version===5||pose.version===6){
+        const retreat=pose.version===6;
         const peer=actors.get(pose.animalId),route=active.get(pose.animalId),ref=route?.cropBinding?.reference;
         if(closed||clock?.committedThrough!==pose.at||pending||actors.size!==1||active.size!==1||
-           !route?.recoveredCrop||peer?.current!==route||ref.purpose!=='center'||ref.bodyId===pose.workerBody)
-          throw Error('Recovered first impact conflicts with the held approach');
+           !route?.recoveredCrop||peer?.current!==route||ref.purpose!==(retreat?'retreat':'center')||ref.bodyId===pose.workerBody||
+           retreat&&ref.worldBoundary.effectiveTime!==(pose.restoredAt??pose.impactAt))
+          throw Error('Recovered encounter conflicts with the held animal route');
         const worker=actorContext(pose.workerId);
         worker.state=0;
-        worker.recoveredWorkerImpact=peer.recoveredWorkerImpact=pose;
+        if(retreat)worker.encounterRecovery={hit:pose.hit,body:pose.workerBody,at:pose.impactAt};
+        else worker.recoveredWorkerImpact=peer.recoveredWorkerImpact=pose;
         return;
       }
       if(pose.version===4){

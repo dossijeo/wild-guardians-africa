@@ -1016,7 +1016,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const {ruin,pendingRuin,cropWave}=source;
     const pendingRecoveredHome=source.encounter?.version===4,firstImpact=source.encounter?.version===5;
     const approach=pendingRecoveredHome||firstImpact;
-    const encounter=approach?copyNativeRecoveryGroup({...source,members:proofs},boundary).encounter:source.encounter;
+    const encounter=source.encounter&&copyNativeRecoveryGroup({...source,members:proofs},boundary).encounter;
     const encounterGates=encounter?.openingGates;
     const intermission=cropWave?.intermission===undefined?null:copyNativeRecoveryGroup(source,boundary).cropWave.intermission;
     const waitingBirth=cropWave?.waitingBirthAt!==undefined;
@@ -1129,13 +1129,20 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       unacquiredFlight?.at??pendingWorkers?.at??guardianFall?.at??cropWave?.at??pendingGateMotion?.proposal.worldBoundary.effectiveTime??
       (refugeGates?boundary.effectiveTime:state.elapsed);
     const fallCurrent=()=>workers?.get('worker-'+encounter.workerId)?.recoveredFallCurrent(encounter)===true;
-    const hitAt=approach||stationary?encounter.impactAt:boundary?.effectiveTime;
+    const retreatPoseCurrent=fact=>fact.presentation?.elapsed===encounter.impactAt&&
+      fact.presentation.x===encounter.x&&fact.presentation.z===encounter.z&&state.events.some(origin=>{
+        const impact=origin.nativeHomeImpact;
+        return origin.id==='event-'+encounter.firstHit&&origin.type==='WorkerHit'&&origin.targetId===fact.targetId&&
+          origin.animalId===fact.animalId&&origin.simulationTime===encounter.firstAt&&impact?.event===encounter.firstHit&&
+          impact.at===encounter.firstAt&&impact.home?.reference?.bodyId===encounter.workerBody&&
+          impact.x===encounter.x&&impact.z===encounter.z&&impact.heading===encounter.heading;
+      });
     const encounterCurrent=()=>!encounter||(!stationary||!state.raid&&state.events.some(event=>
       event.id==='event-'+encounter.raidEnded&&event.type==='RaidEnded'&&event.simulationTime===encounter.endedAt))&&state.events.some(fact=>{
       if(fact.id!=='event-'+encounter.hit||fact.type!==(approach?'WorkerHit':'WorkerIncapacitated')||
          fact.targetId!=='worker-'+encounter.workerId||fact.animalId!==(stationary?'animal-'+encounter.animalId:members[0].actorId)||
-         fact.simulationTime!==hitAt||fact.simulationTime>at)return false;
-      if(!approach)return true;
+         fact.simulationTime!==encounter.impactAt||encounter.at!==at)return false;
+      if(!approach)return stationary||retreatPoseCurrent(fact);
       const impact=fact.nativeHomeImpact,home=impact?.home;
       return impact?.at===encounter.impactAt&&impact.event===encounter.hit&&
         home?.reference?.sourceRequest?.raidSpawnSequence===(pendingRecoveredHome?encounter.home.raidSpawnSequence:encounter.spawn)&&
@@ -1478,7 +1485,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     recoveredGuardian.witness=witness;
     return rendered;
    }
-   if(![3,4,5].includes(recoveredFall?.sample.version))return renderScene();
+   if(!recoveredFall)return renderScene();
    const worker=workers.get('worker-'+recoveredFall.sample.workerId);
    const renderWithOpenings=()=>{
     if(!recoveredFall.gateCurrent()||recoveredFall.openingWitnesses.some(gate=>!gate.current()))

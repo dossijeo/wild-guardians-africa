@@ -127,8 +127,8 @@ async function recoverFirstImpact(world){
  assert.equal(world.authority.nativeIntentControlStatus().current.drained,true);
  const offer=await world.authority.terminalWorkerRoute({lossHoldId:30});
  assert.equal(offer?.encounter,'approach');
- await assert.rejects(world.authority.terminalWorkerRoute({lossHoldId:31}),/Exact first impact loss hold/);
- assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held first impact/);
+ await assert.rejects(world.authority.terminalWorkerRoute({lossHoldId:31}),/Exact moving encounter loss hold/);
+ assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held moving encounter/);
  const {port1,port2}=new MessageChannel();
  let draw;
  try{
@@ -161,7 +161,7 @@ async function recoverFirstImpact(world){
   const send=(b,withGate=true)=>present(draw,draw.frame(0,{...frame,...(b?{recoveryPoseWitness:{id:b.id,phaseOffset:0,weightOffset:4}}:{})},
     [draw.group,...(b?[b.group]:[]),...(withGate?[gate.group]:[])]));
   if(worker.recovery)assert.throws(()=>copyRecoveredEncounterPose({...encounter,getUp:{...encounter.getUp,dx:0}}),/GetUp/);
-  else assert.throws(()=>copyRecoveredEncounterPose({...encounter,remaining:encounter.remaining-.125}),/first impact pose/);
+  else assert.throws(()=>copyRecoveredEncounterPose({...encounter,remaining:encounter.remaining-.125}),/animation phase/);
   await send(null);
   await assert.rejects(world.authority.checkHeldDraw(30,hold,offer),/Missing submitted/);
   await send(wrong);
@@ -173,7 +173,7 @@ async function recoverFirstImpact(world){
   const proof=await world.authority.checkHeldDraw(30,hold,offer);
   assert.equal(proof.members[0].relativeTime,floorFloat32(at-epoch));
   assert.deepEqual(proof.encounterGateOpenings,[{gateId:1000000,opening:1}]);
-  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held first impact/);
+  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held moving encounter/);
   await world.attachRecoveredResources(draw,{cropGroups:[{ref,group:draw.group}]});
   await send(pose);
   assert.equal((await world.authority.checkHeldDraw(30,hold,offer)).frameSequence,proof.frameSequence);

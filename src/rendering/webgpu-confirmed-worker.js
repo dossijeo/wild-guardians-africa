@@ -102,9 +102,9 @@ export async function createWebGpuConfirmedWorker({scene,residency,state,actorId
 
  let capturingFall=false;
  function recoveredFallCurrent(sample){
-  const entity=getEntity(),stationary=sample.version===3||sample.version===5,
+  const entity=getEntity(),
    selected=sample.home?bakedIdle:sample.getUp?bakedGetUp:bakedFall,bake=selected?.status(),
-   incapacitated=sample.version===1||sample.version===3;
+   incapacitated=sample.version===3||sample.version===6;
   if(closed||!root.visible||nativePickVariant?.current()||!bake?.enabled||bake.clockWeight!==0||
      actorId!=='worker-'+sample.workerId||!entity||!!entity.incapacitated!==incapacitated||
      entity.status!==(incapacitated?'incapacitated':'fleeing')||entity.hits!==(incapacitated?2:1)||
@@ -118,14 +118,12 @@ export async function createWebGpuConfirmedWorker({scene,residency,state,actorId
     isWorkerWaitingWoundedHome(entity))&&entity.profile===sample.profile&&
     !phaseSource?.status().installed&&sample.phase===0&&bake.phaseOffset===0&&
     ['runPhase','walkPhase','carryPhase','runRemaining'].every(key=>entity[key]===sample.home.pose[key]);
-  if(stationary)return state.elapsed===sample.at&&!entity.nativeRouteAdmission&&!entity.recoveryExitRemaining&&
+  return state.elapsed===sample.at&&!entity.nativeRouteAdmission&&!entity.recoveryExitRemaining&&
     !phaseSource?.status().installed&&sameRecoveredEncounter(sample,{...sample,profile:entity.profile,getUp:entity.recovery??null})&&
     pose.name===selected.clip&&bake.phaseOffset===pose.time&&Math.fround(pose.time)===sample.phase;
-  if(entity.recovery)return false;
-  return pose.name==='Fall'&&bake.phaseOffset===pose.time;
  }
  function captureRecoveredPose(sample,camera,draw){
-  if(![3,4,5].includes(sample.version)||!recoveredFallCurrent(sample))throw Error('Recovered encounter pose changed before capture');
+  if(!recoveredFallCurrent(sample))throw Error('Recovered encounter pose changed before capture');
   const presentation=sample.home?bakedIdle:sample.getUp?bakedGetUp:bakedFall;
   return captureRemoteRecoveryPose(renderer.backend,presentation.recoveryPoseMeshes(),camera,draw);
  }
