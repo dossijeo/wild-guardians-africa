@@ -247,11 +247,29 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_restore_encounter_worker(double session,
  return 1;
 }
 
+static bool restoredFallGateCurrent(const IntentState& s,const RestoredFallGate& gate){
+ if(spatial_world_biome()!=1||s.gates.size()!=1||!gateStaticProofCurrent(s))return false;
+ const auto& [id,leaf]=*s.gates.begin();
+ return id==gate.id&&leaf.mesh&&leaf.mesh->id==1&&leaf.status==0&&leaf.defined&&leaf.target==1&&
+   leaf.crossings.empty()&&!gateMotionPending(leaf,s.effectiveTime)&&gateOpening(leaf,s.effectiveTime)==1;
+}
+static const RouteSlot* restoredGatedApproachRoute(const IntentState& s,const RestoredEncounterWorker& worker){
+ if(!worker.firstFallGate||!restoredFallGateCurrent(s,*worker.firstFallGate)||!worker.approach||spatial_body_count()!=2)return nullptr;
+ const auto& approach=worker.approach;
+ const auto found=s.activeIntents.find(approach->actor);
+ if(found==s.activeIntents.end()||found->second.slot>=s.routeSlots.size()||found->second.retreat||
+    !executionBindingCoherent(s,approach->body,found->second.slot))return nullptr;
+ const auto& route=s.routeSlots[found->second.slot];
+ return route.animalRouteBinding&&route.animalRouteBinding->source==approach&&route.hasExecution?&route:nullptr;
+}
+
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_finish_restored_encounter_worker(double session,double actor,double hit,
     double at,double fromX,double fromZ,double toX,double toZ,double yaw){
  auto& s=state();auto& source=s.restoredEncounterWorker;
  const auto& cut=s.encounterRetreat;
- if(!source||source->recovered||source->approach&&(!cut||!cut->hit||!cut->departed||
+ const auto* gatedApproach=source&&!cut?restoredGatedApproachRoute(s,*source):nullptr;
+ const bool firstFall=gatedApproach&&!gatedApproach->executionPose[6]&&gatedApproach->executionPose[7]==at;
+ if(!source||source->recovered||source->approach&&!firstFall&&(!cut||!cut->hit||!cut->departed||
     cut->worker!=source->actor||cut->workerBody!=source->body||cut->spawn!=source->spawn)||
     session!=double(s.session)||s.effectiveTime!=at||
     s.clockThrough>=at||at-s.clockThrough>.021||fromX!=source->x||fromZ!=source->z||yaw!=source->yaw||

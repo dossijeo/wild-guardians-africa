@@ -95,13 +95,18 @@ export function copyPendingAnimalCrop(value){
  const restore=value.restore===undefined?null:copyRestoredStrike(value.restore);
  if(restore&&!validDestination(value,27))throw TypeError('A restored strike requires a crop or center destination');
  const impact=value.restoredWorkerImpact;
- if(impact!==undefined&&(!impact||Object.keys(impact).length!==6||impact.version!==1||value.purpose!=='center'||
+ const nextHome=impact?.nextHome;
+ if(impact!==undefined&&(!impact||![1,2].includes(impact.version)||
+    Object.keys(impact).length!==(impact.version===2?7:6)||value.purpose!=='center'||
+    (impact.version===2?(!nextHome||Object.keys(nextHome).length!==4||!id(nextHome.villageId)||
+      ![nextHome.x,nextHome.z].every(Number.isFinite)||!Number.isSafeInteger(nextHome.profile)||nextHome.profile<0):nextHome!==undefined)||
     ![impact.actorId,impact.bodyId,impact.spawn,impact.hit].every(id)||impact.hit!==impact.spawn+1||
     impact.actorId===value.actorId||impact.bodyId===value.bodyId||!Number.isFinite(impact.at)||impact.at<0))
    throw TypeError('Invalid restored worker impact source');
  return Object.freeze({version:1,authorityEpoch:value.authorityEpoch,nativeSession:value.nativeSession,
    ...(value.purpose?{purpose:value.purpose}:{}),...(restore?{restore}:{}),
-   ...(impact?{restoredWorkerImpact:Object.freeze({...impact})}:{}),...Object.fromEntries(requestFields.map(key=>[key,value[key]]))});
+   ...(impact?{restoredWorkerImpact:Object.freeze({...impact,...(nextHome?{nextHome:Object.freeze({...nextHome})}:{})})}:{}),
+   ...Object.fromEntries(requestFields.map(key=>[key,value[key]]))});
 }
 export function samePendingAnimalCrop(a,b){
  if(!a||!b)return !a&&!b;

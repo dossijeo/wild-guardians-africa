@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {MessageChannel} from 'node:worker_threads';
 import {test} from 'node:test';
-import {publishSettledMixedFlightStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
+import {encounterMotionStartup,publishEncounterMotionStartup,publishSettledMixedFlightStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
 import {floorFloat32} from '../src/float32-time.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
@@ -135,7 +135,7 @@ async function secondHomeFixture(onReady){
  return {state,world};
 }
 
-async function advanceToSecondHome(state,world,reached){
+async function advanceToSecondHome(state,world,reached,onStep=()=>{}){
   await untilProduction(world,()=>world.records.some(row=>row.kind==='farm-arrival'&&row.committed));
   let elapsed=state.elapsed,hits=0;
   for(let index=0;index<700&&!reached();index++){
@@ -164,6 +164,7 @@ async function advanceToSecondHome(state,world,reached){
     if(failed)throw failed;
    }
    await world.present();
+   onStep(step);
   }
   assert(reached()&&hits===1,'The settled gate case must reach the second Home READY after one hit');
   return elapsed;
@@ -339,4 +340,82 @@ test('Save preserves the second Home request while READY is still pending', {tim
   await present(cold,arrival().packet.presented);
   assert.equal(cold.snapshot().workers[0].hits,1);
  }finally{deliverColdReady?.();release?.();if(cold)await cold.close();await world.close();}
+});
+
+test('Continue completes the first gated Fall and GetUp with the saved Approach26 still in motion', {timeout:65000}, async()=>{
+ let checkpoint,cold,ready,release;
+ const {state,world}=await secondHomeFixture(()=>{});
+ try{
+  await advanceToSecondHome(state,world,()=>!!checkpoint,step=>{
+   if(step.events.some(event=>event.type==='WorkerHit'))checkpoint=world.command({kind:'snapshot',nativeAuthorityCheckpoint:true,visualTerrain:true});
+  });
+  const disk=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+  assert(disk.saved);
+  const serialized=serialize(disk.state),saved=deserialize(serialized),source=saved.workerNativeAuthorityCheckpoint.encounter;
+  assert.equal(source.version,4);
+  assert.deepEqual(source.gate,{id:'structure-1000000',opening:1});
+  assert.equal(source.hit,29209);
+  assert(saved.workers[0].fallRemaining>0);
+  assert.equal(saved.raid.animals[0].hitsRemaining,1);
+  for(const forge of [
+   state=>{state.workerNativeAuthorityCheckpoint.encounter.gate.id='structure-9';},
+   state=>{state.structures.find(s=>s.gate).gateOpen=.8;},
+   state=>{state.structures.find(s=>s.gate).hp-=1;},
+   state=>{state.events.find(event=>event.id==='event-'+source.hit).nativeHomeImpact.home.gateIds=[9];},
+   state=>{state.workerNativeAuthorityCheckpoint.encounter.approachPath=[{x:1,z:1}];},
+  ]){
+   const copy=structuredClone(saved);forge(copy);
+   assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(copy)),/encounter|impact/i);
+  }
+  cold=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(serialized),attach:false,emptyBeastPhysics:true,drawFarmGate:true,
+   onReady(record){if(!ready&&record.kind==='animal-crop-route'){ready=record;return new Promise(resolve=>{release=resolve;});}},
+  });
+  await cold.command({kind:'pause',reason:'loading-reveal'});
+  await cold.attach();
+  await untilProduction(cold,()=>ready);
+  assert.equal(ready.committed,false);
+  assert.equal(cold.snapshot().elapsed,saved.elapsed);
+  assert.equal(cold.snapshot().workers[0].fallRemaining,saved.workers[0].fallRemaining);
+  assert.equal(cold.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).saveAvailable,false);
+  release();release=null;
+  await untilProduction(cold,()=>ready.committed);
+  const first=await publishEncounterMotionStartup({cut:encounterMotionStartup(saved),isCurrent:()=>true,
+   client:{inspect:async()=>({drawExecution:{consumer:cold.host.inspect()}})},
+   runtime:{submit:async command=>{await cold.present();return cold.command(command);}}});
+  assert.equal(first.animal.relativeTime,0);
+  assert.equal(first.clock.committedThrough,saved.elapsed);
+  const resaved=cold.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+  assert.equal(resaved.nativeAuthorityCheckpoint.encounter.hit,source.hit);
+  await cold.command({kind:'resume',reason:'loading-reveal'});
+  let latest;
+  const events=[];
+  const advance=async()=>{
+   const reply=await cold.command({kind:'advance',steps:1,seconds:.02,nightFastForward:false});
+   events.push(...reply.events);
+   await cold.present();
+   latest=reply;
+  };
+  const home=()=>cold.records.find(row=>isSecondHome(row)&&row.committed);
+  for(let i=0;i<450&&!cold.records.some(row=>isSecondHome(row));i++)await advance();
+  await untilProduction(cold,home);
+  await present(cold,home().packet.presented);
+  assert.equal(home().resources.sourceRequest.flightRecoveryHit,source.hit);
+  assert.equal(home().resources.sourceRequest.recoveryExit,.24);
+  assert.notEqual(home().resources.sourceRequest.bodyId,first.animal.nativeAnimalCrop.bodyId);
+  const arrival=()=>cold.records.find(row=>row.kind==='home-arrival'&&row.committed);
+  for(let i=0;i<180&&!cold.records.some(row=>row.kind==='home-arrival');i++)await advance();
+  await untilProduction(cold,arrival);
+  await present(cold,arrival().packet.presented);
+  const frame=cold.host.inspect().nativeRouteFrame;
+  assert(!frame.bindings.some(row=>row.nativeHome));
+  assert(frame.bindings.some(row=>row.nativeAnimalCrop?.bodyId===first.animal.nativeAnimalCrop.bodyId));
+  assert.equal(cold.snapshot().workers[0].status,'home');
+  assert.equal(cold.snapshot().workers[0].hits,1);
+  for(let i=0;i<600&&!events.some(e=>e.type==='RaidEnded');i++)await advance();
+  assert.equal(events.filter(e=>e.type==='RaidEnded').length,1);
+  assert.deepEqual(events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.targetId),[saved.raid.animals[0].targetId]);
+  assert(!events.some(e=>['RaidSpawned','WorkerHit','WorkerIncapacitated'].includes(e.type)));
+  assert.deepEqual(JSON.parse(latest.snapshot).events.filter(e=>e.type==='WorkerHit').map(e=>e.id),['event-'+source.hit]);
+  assert.deepEqual([...world.faults,...cold.faults],[]);
+ }finally{release?.();await cold?.close();await world.close();}
 });

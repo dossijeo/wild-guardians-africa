@@ -302,7 +302,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }});
   const deferSavedTaskRoutes=!!nativeBodies&&nativeGateOwners.length>0&&game.workers.some(worker=>
     worker.nativeRouteAdmission==='pending-resources'||worker.nativeRouteAdmission==='native-task');
-  planner.resetFromState(game,{restoredEncounterApproach:savedEncounter?.version===3||restoringFarmFlight,refugeReturn:savedRefuge??null,deferSavedTaskRoutes});
+  planner.resetFromState(game,{restoredEncounterApproach:savedEncounter?.version>=3||restoringFarmFlight,refugeReturn:savedRefuge??null,deferSavedTaskRoutes});
   if(restoringFarmFlight)planner.declareRestoredRaidFlightFarm(game,savedFlight);
   else if(savedFlight)planner.declareRestoredRaidFlightHome(game,savedFlight);
   if(civilGateCut)planner.restoreCivilFarmGateCut(game.workers[0],civilGateCut);
@@ -320,6 +320,19 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     gate.gateOpen=pose.opening;
    }
   }
+  function installColdGates(bindings){
+   // Bootstrap only: establish the original native mechanism before any GPU
+   // consumer or causal clock. A saved absence of gateOpen is resolved by
+   // native occupancy, never by assuming the gate is closed over a body.
+   for(const gate of nativeGateOwners)if(!bindings.register(gate))throw Error('Native restored gate registration rejected');
+   if(bindings.reconcile({enabled:true}).status!=='updated'||bindings.reconcile({enabled:false}).status!=='updated')throw Error('Native restored gate occupancy unavailable');
+   for(const gate of nativeGateOwners){
+    const installed=bindings.installMechanism(gate.id,gate.material,{navigationBarriers:session.wallBarrierIds(gate.id),openingDirection:gate.gateOpenDirection,openingDegrees:gate.gateOpenDegrees});
+    if(installed.status!=='installed')throw Error('Native restored gate mechanism rejected: '+installed.status);
+   }
+   nav.projectNativeGateLeaves=projectNativeGateLeaves;
+   nav.projectNativeGateLeaves();
+  }
   if(nativeBodies){
    const bindings=gateBindings=createSpatialGateIntents(session,game);
    for(const worker of game.workers)if(worker.status!=='home'){
@@ -327,17 +340,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!bindings.bindWorker(worker.id,body))throw Error('Native restored worker body binding rejected');
    }
    if(nativeGateOwners.length){
-    // Bootstrap only: establish the original native mechanism before any GPU
-    // consumer or causal clock. A saved absence of gateOpen is resolved by
-    // native occupancy, never by assuming the gate is closed over a body.
-    for(const gate of nativeGateOwners)if(!bindings.register(gate))throw Error('Native restored gate registration rejected');
-    if(bindings.reconcile({enabled:true}).status!=='updated'||bindings.reconcile({enabled:false}).status!=='updated')throw Error('Native restored gate occupancy unavailable');
-    for(const gate of nativeGateOwners){
-     const installed=bindings.installMechanism(gate.id,gate.material,{navigationBarriers:session.wallBarrierIds(gate.id),openingDirection:gate.gateOpenDirection,openingDegrees:gate.gateOpenDegrees});
-     if(installed.status!=='installed')throw Error('Native restored gate mechanism rejected: '+installed.status);
-    }
-    nav.projectNativeGateLeaves=projectNativeGateLeaves;
-    nav.projectNativeGateLeaves();
+    installColdGates(bindings);
     if(deferSavedTaskRoutes)planner.planRestoredTaskRoutes();
     const savedRaid=savedFlight?.marker??savedRefuge;
     if(savedRaid&&!sameCheckpointGateOpenings(nativeGateOwners,savedRaid))
@@ -853,16 +856,22 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function prepareColdNativeEncounter(){
    if(!savedEncounter||nativeBodies)return;
    if(!nativeBootstrap||!encounterAtLoad||restoringPhysics||physicsInitializing||
-      physics?.actorIds.length||nativeGateOwners.length||session.core.wasm.spatial_body_count()!==0)
+      physics?.actorIds.length||nativeGateOwners.length&&savedEncounter.version!==4||session.core.wasm.spatial_body_count()!==0)
      throw Error('Native encounter checkpoint requires a fresh compatible authority');
    const {marker,worker,animal}=nativeEncounterCheckpointActors(game,savedEncounter);
    const bodies=createSpatialDynamicBodies(session.core.wasm);
    try{
     const body=bodies.publish(worker.id,{x:worker.x,z:worker.z,radius:WORKER_SPATIAL_PROFILE.radius,kind:0,flags:1});
+    if(marker.gate){
+     const bindings=gateBindings=createSpatialGateIntents(session,game);
+     if(!bindings.bindWorker(worker.id,body))throw Error('Native restored worker body binding rejected');
+     installColdGates(bindings);
+     if(!sameCheckpointGateOpenings(nativeGateOwners,marker))throw Error('Saved encounter lost its gate opening');
+    }
     planner.restoreEncounterWorker(game,marker,body);
     if(animal){
      const animalBody=bodies.publish(animal.id,{x:animal.x,z:animal.z,radius:animal.radius,kind:1,flags:1});
-     const accepted=marker.version===3?planner.restoreEncounterApproach(game,animal,animalBody):
+     const accepted=marker.version>=3?planner.restoreEncounterApproach(game,animal,animalBody):
        planner.requestRestoredAnimalRetreat(game,animal,animalBody,marker);
      if(!accepted)throw Error('Native encounter checkpoint could not rebuild the animal route');
     }

@@ -1,6 +1,7 @@
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {RECOVERY_EXIT_SECONDS} from './worker-recovery.js';
 import {copyNativeHomeRouteAttestation} from '../world/native-home-route.js';
+import {nativeDesertRefugeLayout,recoveredFlightImpactMatches,sameCheckpointGateOpenings} from '../world/native-refuge-return.js';
 
 function validateApproachCheckpoint(state,marker){
  const {workerId,animalId,hit,spawn,approachPath}=marker;
@@ -8,6 +9,8 @@ function validateApproachCheckpoint(state,marker){
  const first=state.events.find(event=>event.id==='event-'+hit);
  const birth=state.events.find(event=>event.id==='event-'+spawn);
  const impact=first?.nativeHomeImpact;
+ const gate=marker.gate,layout=gate&&nativeDesertRefugeLayout(state);
+ const village=state.villages.find(item=>item.id===worker?.villageId),refuge=village?.entry??village;
  const target=state.structures[0],claim='center:'+target?.id+':'+animal?.id;
  if(state.biome!=='desierto'||state.workers.length!==1||worker?.id!=='worker-'+workerId||
     worker.status!=='fleeing'||worker.hits!==1||worker.incapacitated||!(worker.fallRemaining>0)||
@@ -21,7 +24,8 @@ function validateApproachCheckpoint(state,marker){
     target?.kind!=='center'||target.status!=='intact'||animal.targetId!==target.id||animal.reservation!==claim||
     raid.reservations[claim]!==animal.id||!animal.approach||
     approachPath.at(-1).x!==Math.fround(animal.approach.x)||approachPath.at(-1).z!==Math.fround(animal.approach.z)||
-    state.structures.some(structure=>structure.gate&&structure.status!=='ruined')||
+    (gate?layout?.gates.length!==1||layout.gates[0].material!=='zarzas'||!sameCheckpointGateOpenings(layout.gates,marker):
+      state.structures.some(structure=>structure.gate&&structure.status!=='ruined'))||
     birth?.type!=='RaidSpawned'||!Number.isFinite(birth.simulationTime)||birth.raidFacts?.id!==raid.id||
     birth.raidFacts.actors?.length!==1||birth.raidFacts.actors[0].id!==animal.id||
     birth.raidFacts.actors[0].species!==animal.species||birth.raidFacts.actors[0].hitsRemaining!==2||
@@ -33,23 +37,30 @@ function validateApproachCheckpoint(state,marker){
    throw Error('Invalid saved encounter after the first impact');
  const home=copyNativeHomeRouteAttestation(impact.home);
  if(home.reference.actorId!==workerId||home.reference.sourceRequest?.raidSpawnSequence!==spawn||
-    home.reference.worldBoundary.effectiveTime>impact.at||home.reference.endTime<impact.at||home.gateIds.length)
+    home.reference.worldBoundary.effectiveTime>impact.at||home.reference.endTime<impact.at||
+    (gate?home.gateIds.length!==1||home.gateIds[0]!==nativeEntityNumericId(gate.id)||!refuge||
+      !recoveredFlightImpactMatches(state,worker,animal,birth,refuge,{
+       actorId:workerId,villageId:worker.villageId,spawnSequence:spawn,firstImpact:hit,
+      }):home.gateIds.length))
    throw Error('First impact lacks its historical Home source');
  const exit=animal.exit??animal.spawn;
  if(!Number.isFinite(exit?.x)||!Number.isFinite(exit?.z))throw Error('Invalid saved encounter exit');
- return {marker,worker,animal,exit,target};
+ return {marker,worker,animal,exit,target,...(gate?{refuge}:{})};
 }
 
 export function copyNativeEncounterCheckpoint(value){
- const {version,workerId,animalId,hit,home,spawn,approachPath}=value??{};
- if(![1,2,3].includes(version)||![workerId,animalId,hit].every(id=>Number.isSafeInteger(id)&&id>0)||
+ const {version,workerId,animalId,hit,home,spawn,approachPath,gate}=value??{};
+ if(![1,2,3,4].includes(version)||![workerId,animalId,hit].every(id=>Number.isSafeInteger(id)&&id>0)||
     workerId===animalId||Object.keys(value).length!==3+version)
   throw Error('Invalid native encounter checkpoint');
  if(version===1)return Object.freeze({version,workerId,animalId,hit});
- if(version===3){
+ if(version>=3){
+  if(version===4&&(!gate||Object.keys(gate).length!==2||typeof gate.id!=='string'||!/^structure-[1-9]\d*$/.test(gate.id)||
+     !Number.isSafeInteger(nativeEntityNumericId(gate.id))||gate.opening!==1))throw Error('Invalid saved first Fall gate');
   if(!Number.isSafeInteger(spawn)||spawn<=0||hit!==spawn+1||!validPath(approachPath))
    throw Error('Invalid saved encounter origin or approach corridor');
-  return Object.freeze({version,workerId,animalId,hit,spawn,approachPath:freezePath(approachPath)});
+  return Object.freeze({version,workerId,animalId,hit,spawn,approachPath:freezePath(approachPath),
+    ...(version===4?{gate:Object.freeze({id:gate.id,opening:gate.opening})}:{})});
  }
  const {villageId,x,z,exitRemaining,path}=home??{};
  if(!home||Object.keys(home).length!==5||!Number.isSafeInteger(villageId)||villageId<=0||
@@ -68,7 +79,7 @@ const freezePath=path=>Object.freeze(path.map(({x,z})=>Object.freeze({x,z})));
 
 export function nativeEncounterCheckpointActors(state,value){
  const marker=copyNativeEncounterCheckpoint(value);
- if(marker.version===3)return validateApproachCheckpoint(state,marker);
+ if(marker.version>=3)return validateApproachCheckpoint(state,marker);
  const {workerId,animalId,hit,home}=marker;
  const worker=state.workers[0],animal=state.raid?.animals[0];
  const fact=state.events.find(event=>event.id==='event-'+hit);

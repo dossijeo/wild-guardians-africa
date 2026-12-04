@@ -394,6 +394,14 @@ trabajador en el cuadro 104, con Approach26 aún visible, un solo golpe en el
 snapshot y drenaje confirmado.
 [Recibo de Continuar con el segundo Home pendiente](performance/native-desert-pending-second-home-continue-20261204.json).
 
+También se puede guardar durante el primer Fall de Desierto 983 con el
+portón de Zarzas abierto y el Approach26 adquirido. Continuar conserva el
+primer impacto y el corredor restante. Al terminar GetUp, la autoridad
+readmite Home18 y Draw comprueba el mismo Approach26. NVIDIA acredita los
+cuadros 17, 51 y 57 para la recarga, Home18 y Home19 respectivamente, con un
+solo golpe al trabajador y drenaje confirmado.
+[Recibo de Continuar durante el primer Fall](performance/native-desert-gated-first-fall-continue-20261204.json).
+
 Con Home18 ya adquirido y Approach26 en READY, el relevo conserva el
 corredor del trabajador, el reloj del portón y la solicitud pendiente
 del animal. Los controles deterministas cubren ambos órdenes de

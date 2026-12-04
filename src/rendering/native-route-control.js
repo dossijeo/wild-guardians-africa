@@ -1066,17 +1066,27 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       !event.taskId&&!event.targetId&&homeRecordCurrent(oldHome.reference,actor)&&nativeHomeRequestContinuesMovingHome(homeRequest,oldHome);
     if(homeRequest?.flightRecoveryHit){
       const prior=actor?.revoked,source=prior?.sourceHomeRequest;
-      const approach=[...actors.values()].find(peer=>{
+      const restored=actor?.restoredWorkerImpact;
+      const restoredFall=!prior&&restored?.version===2;
+      const home=homeRequest.home;
+      const sameSource=restoredFall?restored.actorId===event.actorId&&restored.bodyId===homeRequest.bodyId&&
+        restored.hit===homeRequest.flightRecoveryHit&&restored.spawn===homeRequest.raidSpawnSequence&&
+        homeRequest.profile===restored.nextHome.profile&&['villageId','x','z'].every(key=>home[key]===restored.nextHome[key]):
+        source&&!source.flightRecoveryHit&&actor.latestSequence===prior.revokedSequence&&prior.revokedState===0&&
+        homeRequest.requestedAt>prior.revokedAt&&homeRequest.bodyId===source.bodyId&&
+        homeRequest.raidSpawnSequence===source.raidSpawnSequence&&homeRequest.profile===source.profile&&
+        ['villageId','x','z'].every(key=>home[key]===source.home[key]);
+      const approach=[...actors.values()].some(peer=>{
         const birth=peer.raidFlightBirth,r=peer.current?.cropBinding?.reference;
-        return birth?.workerActor===event.actorId&&birth.raidSpawnSequence===homeRequest.raidSpawnSequence&&
-          birth.workerBody===homeRequest.bodyId&&peer.state===1&&r?.kind===26&&r.purpose==='center';
+        if(peer.state!==1||r?.kind!==26||r.purpose!=='center'||active.get(r.actorId)!==peer.current)return false;
+        if(restoredFall)return peer.cropRequest?.restoredWorkerImpact===restored&&
+          peer.cropRequest.bodyId===r.bodyId&&peer.cropRequest.requestSequence===r.requestSequence&&
+          homeRequest.requestedAt>r.worldBoundary.effectiveTime;
+        return birth?.workerActor===event.actorId&&birth.raidSpawnSequence===homeRequest.raidSpawnSequence&&birth.workerBody===homeRequest.bodyId;
       });
       if(current||revoked||handle||assigned||event.type!=='IntentChanged'||event.state!==6||actor?.state!==0||
-         !source||source.flightRecoveryHit||actor.latestSequence!==prior.revokedSequence||prior.revokedState!==0||
-         homeRequest.requestedAt<=prior.revokedAt||homeRequest.bodyId!==source.bodyId||
-         homeRequest.raidSpawnSequence!==source.raidSpawnSequence||homeRequest.profile!==source.profile||
-         !['villageId','x','z'].every(key=>homeRequest.home[key]===source.home[key])||!approach)
-        throw Error('Recovered flight Home lacks its revoked Home and live approach');
+         !sameSource||!approach)
+        throw Error('Recovered flight Home lacks its impact source and live approach');
     }
     if(homeRequest?.homeFlightSourceSequence!==undefined&&!movingHomeFlight)throw Error('Native Home flight lacks its acquired Home source');
     if(homeRequest?.version===2&&!homeRequest.flightRecoveryHit&&!pendingFarmHome&&!completedFarmHome&&!idleFlight&&!strollFlight&&!pendingStrollFlight&&!initialIdleFlight&&!taskFlight&&!carryFlight&&!repairFlight&&!movingHomeFlight&&heldHomeSource?.kind!=='native-farm-arrival-held-execution')

@@ -66,7 +66,9 @@ EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,d
  const auto request=d.source->requestSource;
  const auto recovery=request?request->recoveryHit:0;
  const auto flightRecovery=request?request->flightRecoveryHit:0;
- if(flightRecovery&&(coldRecoveredFlightHome(*request)?!coldRecoveredFlightRetirement(s,d):
+ const auto* restoredPeer=flightRecovery?restoredGatedHomePeer(s,*request):nullptr;
+ const bool restoredFall=restoredPeer&&restoredPeer->animalRouteBinding->source==d.source->centerFlight.animal;
+ if(flightRecovery&&!restoredFall&&(coldRecoveredFlightHome(*request)?!coldRecoveredFlightRetirement(s,d):
     !s.homeEncounterImpact||!s.homeEncounterImpact->recovered||s.homeEncounterImpact->worker!=request->actor||
     s.homeEncounterImpact->workerBody!=request->body||s.homeEncounterImpact->spawn!=request->raidSpawnSequence||s.homeEncounterImpact->hit!=flightRecovery)){
   clearWorldMutationProposal(s.barrierProposal);return -2;
@@ -79,6 +81,7 @@ EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,d
  // Home19 ends the reservation exception; the animal retains its acquired route.
  if(encounterPeer)encounterPeer->centerEncounter.reset();
  if(flightRecovery)s.homeEncounterImpact.reset();
+ if(restoredFall)s.restoredEncounterWorker.reset();
  s.retiredCarryFlightHome=request&&(request->stoppedDeliveryCrate||request->restoredRaidFlight)?request:nullptr;
  if(recovery&&s.restoredEncounterWorker&&s.restoredEncounterWorker->hit==recovery)s.restoredEncounterWorker.reset();
  if(recovery&&s.encounterRetreat&&s.encounterRetreat->hit==recovery){

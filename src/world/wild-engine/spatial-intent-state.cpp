@@ -652,6 +652,10 @@ struct EncounterRetreatCut {
   std::optional<PendingNativeMotionDraft> graphicalDraft;
   std::array<double,6> graphicalBoundary{};
 };
+struct RestoredFallGate {
+ uint64_t id,village;
+ double homeX,homeZ;
+};
 struct RestoredEncounterWorker {
  uint64_t actor,body,hit;
  double x,z,yaw;
@@ -659,6 +663,7 @@ struct RestoredEncounterWorker {
  bool recovered=false;
  uint64_t spawn=0;
  std::shared_ptr<const NativeAnimalRouteRequest> approach;
+ std::optional<RestoredFallGate> firstFallGate;
 };
 struct IntentState {
  std::optional<EncounterRetreatCut> encounterRetreat;
@@ -4961,15 +4966,16 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_guardian_retreat(double session,double 
   return status;
 }
 // Cold admission of the approach retained by a confirmed first worker hit.
-EMSCRIPTEN_KEEPALIVE int nav_restore_encounter_approach(double session,double worker,double hit,double spawn,
+static int restoreEncounterApproach(double session,double worker,double hit,double spawn,
     double actor,double targetId,double bodyId,int count,double approachX,double approachZ,
-    double entering,double yaw,double phase){
+    double entering,double yaw,double phase,std::optional<RestoredFallGate> gate){
   auto& s=state();auto& source=s.restoredEncounterWorker;
   if(session!=double(s.session)||!integer(spawn)||!integer(actor)||!integer(targetId)||!integer(bodyId)||
      count<1||count>4096||!coordinate(approachX)||!coordinate(approachZ)||
      (entering!=0&&entering!=1)||!std::isfinite(yaw)||!std::isfinite(phase)||phase<0)return -1;
   if(s.causalClock||s.executionEnabled||s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen||
-     !s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||s.encounterRetreat||!s.gates.empty()||
+     !s.activeIntents.empty()||!s.finishedAnimalStrikes.empty()||s.encounterRetreat||
+     (gate?!restoredFallGateCurrent(s,*gate):!s.gates.empty())||
      spatial_body_count()!=2||spatial_execution_profile_kind()!=1)return -4;
   const auto target=s.targets.find(uint64_t(targetId));SpatialBodyView origin;
   if(!source||source->recovered||source->approach||hit!=spawn+1||actor==worker||bodyId==double(source->body)||
@@ -4981,8 +4987,20 @@ EMSCRIPTEN_KEEPALIVE int nav_restore_encounter_approach(double session,double wo
   if(status==1){
     source->spawn=uint64_t(spawn);
     source->approach=s.activeIntents.at(uint64_t(actor)).animalRouteRequest;
+    source->firstFallGate=gate;
   }
   return status;
+}
+EMSCRIPTEN_KEEPALIVE int nav_restore_encounter_approach(double session,double worker,double hit,double spawn,
+    double actor,double targetId,double bodyId,int count,double approachX,double approachZ,double entering,double yaw,double phase){
+  return restoreEncounterApproach(session,worker,hit,spawn,actor,targetId,bodyId,count,approachX,approachZ,entering,yaw,phase,std::nullopt);
+}
+extern "C" EMSCRIPTEN_KEEPALIVE int nav_restore_gated_first_fall_approach(double session,double worker,double hit,double spawn,
+    double actor,double targetId,double bodyId,int count,double approachX,double approachZ,double entering,double yaw,double phase,
+    double gate,double village,double homeX,double homeZ){
+  if(!integer(gate)||!integer(village)||!coordinate(homeX)||!coordinate(homeZ))return -1;
+  return restoreEncounterApproach(session,worker,hit,spawn,actor,targetId,bodyId,count,approachX,approachZ,entering,yaw,phase,
+    RestoredFallGate{uint64_t(gate),uint64_t(village),homeX,homeZ});
 }
 // A live birth publishes the initial resource request without an executable route.
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_center_birth(double session,double actor,double targetId,double bodyId,

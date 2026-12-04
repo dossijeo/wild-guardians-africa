@@ -76,7 +76,7 @@ export function encounterMotionStartup(state){
  const cut=state.workerNativeAuthorityCheckpoint?.encounter;
  if(!cut)return null;
  const {marker,worker,animal,home}=nativeEncounterCheckpointActors(state,cut);
- if(animal)return {at:state.elapsed,actorId:marker.animalId,purpose:marker.version===3?'center':'retreat',
+ if(animal)return {at:state.elapsed,actorId:marker.animalId,purpose:marker.version>=3?'center':'retreat',
   pose:{x:animal.x,z:animal.z,yaw:animal.heading,phase:animal.motionPhase}};
  if(home)return {at:state.elapsed,actorId:marker.workerId,recoveryHit:marker.hit,exitRemaining:home.exitRemaining,
   pose:{x:worker.x,z:worker.z,yaw:worker.heading,runPhase:worker.runPhase,walkPhase:worker.walkPhase,

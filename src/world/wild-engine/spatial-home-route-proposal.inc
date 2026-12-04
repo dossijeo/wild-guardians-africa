@@ -14,7 +14,8 @@ static bool coldRecoveredFlightHome(const NativeHomeResourceRequest& source){
 }
 static const RouteSlot* recoveredFlightHomePeer(const IntentState& s,const NativeHomeResourceRequest& source){
  const auto& q=s.homeEncounterImpact;
- if(!q||!q->consumed||!q->recovered||q->spawn!=source.raidSpawnSequence||q->worker!=source.actor||
+ if(!q)return restoredGatedHomePeer(s,source);
+ if(!q->consumed||!q->recovered||q->spawn!=source.raidSpawnSequence||q->worker!=source.actor||
     q->workerBody!=source.body||q->hit!=source.flightRecoveryHit||q->resultX!=source.x||q->resultZ!=source.z)return nullptr;
  return recoveredFlightApproach(s,*q);
 }
@@ -127,7 +128,7 @@ EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_commit_bound(double session,dou
    recoveredFlightHomePeer(s,*d.homeRequestSource):nullptr;
  if(d.homeRequestSource&&d.homeRequestSource->flightRecoveryHit&&!coldRecovered&&
     (!recoveryPeer||d.centerFlight.animal!=recoveryPeer->animalRouteBinding->source||d.centerFlight.readyAt!=s.effectiveTime||
-     d.slot==s.homeEncounterImpact->animalSlot)){
+     (d.slot<s.routeSlots.size()&&recoveryPeer==&s.routeSlots[d.slot]))){
   clearWorldMutationProposal(s.barrierProposal);return -2;
  }
  const bool carryFlight=d.homeRequestSource&&
@@ -152,7 +153,7 @@ EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_commit_bound(double session,dou
  else return -9;
  auto draft=std::move(*s.barrierProposal.home);clearWorldMutationProposal(s.barrierProposal);auto& intent=s.activeIntents.at(draft.route.actor);
  const auto owners=s.byTarget.find(intent.target);if(owners!=s.byTarget.end()){owners->second.erase(intent.actor);if(owners->second.empty())s.byTarget.erase(owners);}intent.target=0;
- if(recoveryPeer)s.routeSlots[s.homeEncounterImpact->animalSlot].centerEncounter.reset();
+ if(recoveryPeer)s.routeSlots[recoveryPeer-s.routeSlots.data()].centerEncounter.reset();
  if(draft.slot==s.routeSlots.size())s.routeSlots.emplace_back();
  publishGateRouteAdmission(s,intent,draft.slot,draft.route,draft.body,draft.gates,draft.boundaries);
  intent.homeRequest.reset();
