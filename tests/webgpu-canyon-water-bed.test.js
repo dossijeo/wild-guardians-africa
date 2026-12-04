@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {gunzipSync} from 'node:zlib';
-import {DataTexture,MeshBasicMaterial,Scene,Vector3} from 'three';
+import {DataTexture,LinearFilter,Mesh,MeshBasicMaterial,PerspectiveCamera,PlaneGeometry,Scene,Vector3} from 'three';
 import {texture,uniform} from 'three/tsl';
+import {WebGPURenderer} from 'three/webgpu';
 import {createSpatialWorld} from '../src/world/wild-engine/spatial-world.js';
 import {createSpatialTerrainView} from '../src/world/wild-engine/spatial-terrain-view.js';
 import {regionalGroundRecipe} from '../src/world/river-ground-recipe.js';
@@ -13,6 +14,27 @@ import {prepareNaturalWaterBed} from '../src/rendering/natural-water-edges.js';
 import {nativeWaterBuffer} from '../src/rendering/water-geometry.js';
 import {createWebGpuWaterMaterial} from '../src/rendering/webgpu-water-material.js';
 import {createWebGpuTerrainResidency} from '../src/rendering/webgpu-terrain-residency.js';
+
+test('Canyon water mixes display color with atmospheric fog at camera depth',()=>{
+ const canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}};
+ const renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;
+ const atlas=new DataTexture(new Uint8Array([128,128,128,255]),1,1);
+ atlas.minFilter=LinearFilter;atlas.magFilter=LinearFilter;
+ const environment={day:texture(atlas),dark:texture(atlas),slope:texture(atlas),blend:uniform(1),night:uniform(.25),light:uniform(new Vector3(0,1,0))};
+ const geometry=new PlaneGeometry(),clockNode=uniform(0);
+ const materials=['gran-canon','sabana'].map(biome=>createWebGpuWaterMaterial({color:'#478996',seed:712,clockNode,environment,globalSurface:true,biome}));
+ try{
+  const [canyon,savanna]=materials.map(material=>{
+   const builder=renderer.backend.createNodeBuilder(new Mesh(geometry,material),renderer);
+   builder.scene=new Scene();builder.camera=new PerspectiveCamera();builder.build();
+   return builder.fragmentShader;
+  });
+  const depthFog=/smoothstep\(\s*90\.0,\s*480\.0,\s*\(\s*-\s*v_positionView\.z\s*\)\s*\)/;
+  assert.match(canyon,depthFog);
+  assert.match(canyon,/sRGBTransferOETF\( mix\(/);
+  assert.doesNotMatch(savanna,depthFog);
+ }finally{for(const material of materials)material.dispose();geometry.dispose();atlas.dispose();}
+});
 
 test('Canyon shore and opaque interior share the WebGL bed and retire with their terrain revision',async()=>{
  const read=path=>readFile(new URL(path,import.meta.url));

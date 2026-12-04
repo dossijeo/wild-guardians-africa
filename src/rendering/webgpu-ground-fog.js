@@ -1,5 +1,5 @@
 import {Color} from 'three';
-import {mix,positionView,smoothstep,uniform} from 'three/tsl';
+import {color,mix,positionView,sRGBTransferOETF,smoothstep,uniform} from 'three/tsl';
 import {FAR_GROUND_FOG} from './far-vegetation-profile.js';
 
 const defaultDay=new Color(FAR_GROUND_FOG.fogDayColor),defaultNight=new Color(FAR_GROUND_FOG.fogNightColor);
@@ -9,6 +9,11 @@ export function writeGroundFogColor(target,night,day=defaultDay,dark=defaultNigh
 }
 export function applyGroundFog(displayColor,fogColor,options=FAR_GROUND_FOG){
  return mix(displayColor,fogColor,smoothstep(options.fogStart,options.fogEnd,positionView.z.negate()));
+}
+
+// Reuse a material's existing night uniform when the palette is fixed.
+export function groundFogColorNode(night){
+ return sRGBTransferOETF(mix(color(defaultDay),color(defaultNight),night));
 }
 
 // WebGL applies fog after its display transfer. The atmospheric palette itself

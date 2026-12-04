@@ -8,6 +8,7 @@ import {waterPalette,waterSeed,WATER_DEFAULTS} from './world-atmosphere.js';
 import {chunkClipOpacity} from './webgpu-chunk-clip.js';
 import {waterHiSsrReflectionNode} from './webgpu-water-hissr.js';
 import {waterColorRecipe} from './webgpu-material-graph-catalog.js';
+import {applyGroundFog,groundFogColorNode} from './webgpu-ground-fog.js';
 const graphs=new WeakMap();
 
 // Painted bands and the default native water-lighting recipe. The environment
@@ -35,7 +36,8 @@ export function createWebGpuWaterMaterial({color,seed,clockNode,environment,sun=
   const finalReflection=reflectionBindings?waterHiSsrReflectionNode(reflectionBindings,direction,reflection):reflection;
   const visibility=sun?float(1).sub(float(1).sub((shadowNode??shadow(sun)).r).mul(.93)):float(1),base=deepEstuary?mix(ink[0].mul(.72),vec3(.16,.29,.22),smoothstep(.10,.85,waterBedDepth)):globalSurface?ink[0].mul(.72):mix(ink[1],paint,.42).mul(.72),ambient=mix(vec3(.82,.90,.92),vec3(.12,.22,.43).mul(globalSurface ? 1.55 : 1.12),environment.night);const bank=regionalBank?regionalBankColor(base):base;let lit=pow(max(bank,vec3(0)),vec3(2.2)).mul(ambient).mul(visibility.mul(.30).add(.70));lit=mix(lit,finalReflection.mul(.75),clamp(fresnel.mul(.78),globalSurface ? .18 : .03,.75));
   const l=environment.light,hv=normalize(view.add(l)),nv=max(dot(normal,view),.015),nl=max(dot(normal,l),0),nh=max(dot(normal,hv),0),rough=.22,a=rough*rough,a2=a*a,den=nh.mul(nh).mul(a2-1).add(1),D=float(a2).div(max(den.mul(den).mul(Math.PI),.0001)),k=(rough+1)*(rough+1)*.125,G=nv.div(nv.mul(1-k).add(k)).mul(nl.div(nl.mul(1-k).add(k))),F=pow(float(1).sub(clamp(dot(hv,view),0,1)),5).mul(.96).add(.04),spec=float(D).mul(F).mul(G).div(max(nv.mul(nl).mul(4),.001)).mul(nl),diffuse=float(1).sub(F).mul(.004/Math.PI).mul(nl),sunColor=mix(vec3(3.35,2.90,2.28),vec3(.26,.40,.72).mul(globalSurface ? 1.55 : 1.12),environment.night);lit=lit.add(spec.add(diffuse).mul(sunColor).mul(visibility).mul(.55)).toVar();
-  const filmic=pow(clamp(lit.mul(lit.mul(2.51).add(.03)).div(lit.mul(lit.mul(2.43).add(.59)).add(.14)),0,1),vec3(1/2.2)),graded=filmic.mul(vec3(.99,1.03,1.07)).toVar(),lum=dot(graded,vec3(.299,.587,.114));return mix(vec3(lum),graded,1.02);
+  const filmic=pow(clamp(lit.mul(lit.mul(2.51).add(.03)).div(lit.mul(lit.mul(2.43).add(.59)).add(.14)),0,1),vec3(1/2.2)),graded=filmic.mul(vec3(.99,1.03,1.07)).toVar(),lum=dot(graded,vec3(.299,.587,.114)),display=mix(vec3(lum),graded,1.02);
+  return globalSurface&&biome==='gran-canon'?applyGroundFog(display,groundFogColorNode(environment.night)):display;
  });item={clock:clockNode,node:graph()};cache.set(key,item);}
  const material=new MeshBasicNodeMaterial(recipe.structural.state);material._wgFluidOffset=new THREE.Vector2(...offset);palette.forEach((rgb,i)=>material[`_wgFluidInk${i}`]=new THREE.Vector3(...rgb));material.colorNode=item.node;if(clip)material.opacityNode=chunkClipOpacity;
  if(bed){
