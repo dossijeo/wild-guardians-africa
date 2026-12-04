@@ -3,6 +3,7 @@ const ASSETS={"clock":{"src":"/assets/8aae5661f2fa69db9658bf5ecb9c5767e08877e758
 export {ASSETS};
 export const hudMarkup="<div id=\"hud\">\n<div class=\"stat clock\" id=\"clock\"><img data-sprite=\"clock\" alt=\"Reloj solar\"><span class=\"value\" id=\"clockValue\">07:05</span></div>\n<div class=\"stat money\" id=\"money\"><img data-sprite=\"money\" alt=\"Dinero\"><span class=\"value\" id=\"moneyValue\">1.000</span></div>\n<div class=\"stat days\" id=\"days\"><img data-sprite=\"days\" alt=\"Supervivencia\"><span class=\"value\" id=\"dayValue\">Día 1</span></div>\n<button id=\"menuButton\" aria-label=\"Abrir menú de pausa\" title=\"Menú · Escape\"><img data-sprite=\"menu\" alt=\"\"></button>\n<nav id=\"actions\" aria-label=\"Acciones de la granja\">\n<button data-menu=\"home\" title=\"Volver al centro de trabajo · 1\"><img class=\"landscape-art\" data-sprite=\"home_landscape\" alt=\"\"><img class=\"portrait-art\" data-sprite=\"home_portrait\" alt=\"\"><span class=\"action-label\">Volver</span></button>\n<button data-menu=\"build\" title=\"Construir · 2\"><img class=\"landscape-art\" data-sprite=\"build_landscape\" alt=\"\"><img class=\"portrait-art\" data-sprite=\"build_portrait\" alt=\"\"><span class=\"action-label\">Construir</span></button>\n<button data-menu=\"grow\" title=\"Cultivar · 3\"><img class=\"landscape-art\" data-sprite=\"grow_landscape\" alt=\"\"><img class=\"portrait-art\" data-sprite=\"grow_portrait\" alt=\"\"><span class=\"action-label\">Cultivar</span></button>\n<button data-menu=\"magic\" class=\"magic-ready\" title=\"Magia · 4\"><img class=\"landscape-art\" data-sprite=\"magic_landscape\" alt=\"\"><img class=\"portrait-art\" data-sprite=\"magic_portrait\" alt=\"\"><span class=\"action-label\">Magia</span></button>\n</nav></div>";
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const CLOCK_FACE_CENTER=.77;
 const HIRING_RULES={dawnMinute:425,maxPerType:Number.MAX_SAFE_INTEGER};
 const fmt=n=>n.toLocaleString(globalThis.WildGuardiansLanguage?.locale()??'es-ES');const hhmm=n=>`${String(Math.floor(n/60)%24).padStart(2,'0')}:${String(Math.floor(n%60)).padStart(2,'0')}`;const image=id=>`<img src="${ASSETS[id].src}" alt="">`;
 const NPC_TYPES=[['youngMale','young_man','Hombre joven',true,true],['youngFemale','young_woman','Mujer joven',true,false],['olderMale','older_man','Hombre mayor',false,true],['olderFemale','older_woman','Mujer mayor',false,false]].map(([id,key,name,young,male])=>({id,key,name,young,male,wage:PROFILES.find(p=>p.id===id).wage,speed:young?1.5:1,shiftMinutes:male?600:720,start:425,end:male?1025:1145}));export {NPC_TYPES};
@@ -29,11 +30,10 @@ export function layoutHud(stage){
  const px=n=>n+'px';
  const w=stage.clientWidth,h=stage.clientHeight,portrait=h>w*1.08,short=h<500;
  const reserve=portrait?Math.min(125,h*.16):short?Math.min(62,h*.18):Math.min(120,h*.17);
- const header=portrait?100:short?71:78;
+ const headerMin=portrait?100:short?71:78;
  stage.classList.toggle('portrait',portrait);
  stage.classList.toggle('short',short);
  stage.style.setProperty('--reserve',px(reserve));
- stage.style.setProperty('--header',px(header));
 
  const menuRight=portrait?9:10;
  const menuSize=portrait?44:clamp(w*.06,44,52);
@@ -45,15 +45,20 @@ export function layoutHud(stage){
  const clockW=preferredClock*rowScale,moneyW=preferredMoney*rowScale;
  const moneyX=clockX+clockW+statGap,dayX=moneyX+moneyW+statGap;
  const spriteHeight=(id,width)=>width*ASSETS[id].h/ASSETS[id].w;
- // These sprites' opaque bounds are centered within their source canvases.
- const headerCenterY=8+Math.max(spriteHeight('clock',clockW),spriteHeight('money',moneyW),spriteHeight('days',moneyW),menuSize)/2;
- function box(id,x,width){
+ const clockHeight=spriteHeight('clock',clockW);
+ const plateHalfHeight=Math.max(spriteHeight('money',moneyW),spriteHeight('days',moneyW),menuSize)/2;
+ // The clock's sun sits above the face. Align the face with the other plates.
+ const headerCenterY=8+Math.max(clockHeight*CLOCK_FACE_CENTER,plateHalfHeight);
+ const header=Math.max(headerMin,Math.ceil(headerCenterY+plateHalfHeight));
+ stage.style.setProperty('--header',px(header));
+ function box(id,x,width,center=.5){
   const height=spriteHeight(id,width);
-  Object.assign($(id).style,{left:px(x),top:px(headerCenterY-height/2),width:px(width),height:px(height)});
+  Object.assign($(id).style,{left:px(x),top:px(headerCenterY-height*center),width:px(width),height:px(height)});
  }
- box('clock',clockX,clockW);
+ box('clock',clockX,clockW,CLOCK_FACE_CENTER);
  box('money',moneyX,moneyW);
  box('days',dayX,moneyW);
+ $('clockValue').style.top=`${CLOCK_FACE_CENTER*100}%`;
  $('clockValue').style.fontSize=px(clamp(clockW*.12,11,17));
  $('moneyValue').style.fontSize=px(clamp(moneyW*.112,11,16));
  $('dayValue').style.fontSize=px(clamp(moneyW*.103,11,15));
@@ -63,11 +68,13 @@ export function layoutHud(stage){
  const actionGap=short?3:4,ratio=portrait?.715:2.17;
  const desiredWidth=portrait?clamp(w*.206,60,88):clamp(w*.15,96,128);
  const minWidth=portrait?58:96;
- const available=h-header-reserve-10-(actionCount-1)*actionGap;
+ const available=h-headerMin-reserve-10-(actionCount-1)*actionGap;
  // Leave the entire compact button tappable, including its transparent sprite edges.
  const aw=Math.max(minWidth,Math.min(desiredWidth,available/actionCount*ratio));
  const actionHeight=aw/ratio*actionCount+(actionCount-1)*actionGap;
- const actionTop=header+Math.max(5,(h-reserve-header-actionHeight)/2);
+ const preferredActionTop=Math.max(header+5,headerMin+(h-reserve-headerMin-actionHeight)/2);
+ const actionTop=portrait?preferredActionTop:
+  Math.max(headerCenterY+menuSize/2+3,Math.min(preferredActionTop,h-actionHeight-4));
  nav.style.top=px(actionTop);
  nav.style.gap=px(actionGap);
  stage.style.setProperty('--action-w',px(aw));

@@ -43,11 +43,17 @@ for(const [w,h] of [[1920,1080],[1280,720],[1024,768],[853,525],[844,390],[740,3
   test(`awakening layout fits ${w}×${h}, preserves the stats and leaves the tutorial reserve clear`,()=>{
     const {dims:d,elements}=layout(w,h),{statsRight,menuLeft,headerCenterY}=d,p=awakeningHudPlacement(d,{statsRight,menuLeft});
     const left=p.left??w-p.right-p.width,right=left+p.width;
-    for(const id of ['#clock','#money','#days','#menuButton']){
+    const clock=elements.get('#clock').style;
+    const clockFace=parseFloat(elements.get('#clockValue').style.top)/100;
+    assert.ok(Math.abs(parseFloat(clock.top)+parseFloat(clock.height)*clockFace-headerCenterY)<1e-8);
+    assert.ok(parseFloat(clock.top)>=8-1e-8,'the sun stays inside the viewport');
+    for(const id of ['#money','#days','#menuButton']){
       const {top,height}=elements.get(id).style;
       assert.ok(Math.abs(parseFloat(top)+parseFloat(height)/2-headerCenterY)<1e-8);
+      assert.ok(parseFloat(top)+parseFloat(height)<=d.header,'the plate fits before the next row');
     }
     assert.ok(statsRight<menuLeft);
+    assert.ok(d.actionBottom<=h,'the last action stays inside the viewport');
     assert.ok(left>=0&&right<=w);assert.ok(p.width>=44&&p.height>=44);
     assert.ok(p.top+p.height<=h-7,'the control stays within the viewport');
     if(d.portrait){
