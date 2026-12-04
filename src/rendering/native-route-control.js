@@ -1067,12 +1067,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(homeRequest?.flightRecoveryHit){
       const prior=actor?.revoked,source=prior?.sourceHomeRequest;
       const restored=actor?.restoredWorkerImpact;
-      const getUp=actor?.recoveredWorkerImpact?.version===5?actor.recoveredWorkerImpact:null;
+      const firstImpact=actor?.recoveredWorkerImpact;
       const restoredFall=!prior&&restored?.version===2;
       const home=homeRequest.home;
-      const sameSource=getUp?getUp.hit===homeRequest.flightRecoveryHit&&getUp.spawn===homeRequest.raidSpawnSequence&&
-        getUp.workerBody===homeRequest.bodyId&&getUp.nextHome.profile===homeRequest.profile&&homeRequest.requestedAt>getUp.at&&
-        ['villageId','x','z'].every(key=>home[key]===getUp.nextHome[key]):
+      const sameSource=firstImpact?firstImpact.hit===homeRequest.flightRecoveryHit&&firstImpact.spawn===homeRequest.raidSpawnSequence&&
+        firstImpact.workerBody===homeRequest.bodyId&&firstImpact.nextHome.profile===homeRequest.profile&&homeRequest.requestedAt>firstImpact.at&&
+        ['villageId','x','z'].every(key=>home[key]===firstImpact.nextHome[key]):
         restoredFall?restored.actorId===event.actorId&&restored.bodyId===homeRequest.bodyId&&
         restored.hit===homeRequest.flightRecoveryHit&&restored.spawn===homeRequest.raidSpawnSequence&&
         homeRequest.profile===restored.nextHome.profile&&['villageId','x','z'].every(key=>home[key]===restored.nextHome[key]):
@@ -1083,7 +1083,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const approach=[...actors.values()].some(peer=>{
         const birth=peer.raidFlightBirth,r=peer.current?.cropBinding?.reference;
         if(peer.state!==1||r?.kind!==26||r.purpose!=='center'||active.get(r.actorId)!==peer.current)return false;
-        if(getUp)return r.actorId===getUp.animalId&&peer.recoveredWorkerImpact===getUp;
+        if(firstImpact)return r.actorId===firstImpact.animalId&&peer.recoveredWorkerImpact===firstImpact;
         if(restoredFall)return peer.cropRequest?.restoredWorkerImpact===restored&&
           peer.cropRequest.bodyId===r.bodyId&&peer.cropRequest.requestSequence===r.requestSequence&&
           homeRequest.requestedAt>r.worldBoundary.effectiveTime;
@@ -1635,15 +1635,14 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     },
     installRecoveredEncounterFall(value,ref){
       const fall=copyRecoveredEncounterFall(value),actor=actors.get(ref.actorId),record=actor?.current;
-      const approach=fall.version===2,at=approach?fall.impactAt:ref.worldBoundary.effectiveTime;
+      const at=ref.worldBoundary.effectiveTime;
       if(closed||!clock||clock.committedThrough<at||!record?.recoveredCrop||
          active.get(ref.actorId)!==record||!sameNativeAnimalCropReference(record.cropBinding.reference,ref)||
-         approach!==(ref.purpose==='center')||actors.has(fall.workerId)||active.has(fall.workerId))
+         ref.purpose!=='retreat'||actors.has(fall.workerId)||active.has(fall.workerId))
         throw Error('Recovered Fall conflicts with the held animal route');
       const worker=actorContext(fall.workerId);
       worker.state=0;
-      if(approach)worker.recoveredWorkerImpact=actor.recoveredWorkerImpact=fall;
-      else worker.encounterRecovery={hit:fall.hit,body:fall.workerBody,at};
+      worker.encounterRecovery={hit:fall.hit,body:fall.workerBody,at};
     },
     installRecoveredGuardianInterruption(fall){
       const pending=fall.pending,actor=actors.get(fall.actor),current=pending?
@@ -1660,7 +1659,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         const peer=actors.get(pose.animalId),route=active.get(pose.animalId),ref=route?.cropBinding?.reference;
         if(closed||clock?.committedThrough!==pose.at||pending||actors.size!==1||active.size!==1||
            !route?.recoveredCrop||peer?.current!==route||ref.purpose!=='center'||ref.bodyId===pose.workerBody)
-          throw Error('Recovered GetUp conflicts with the held approach');
+          throw Error('Recovered first impact conflicts with the held approach');
         const worker=actorContext(pose.workerId);
         worker.state=0;
         worker.recoveredWorkerImpact=peer.recoveredWorkerImpact=pose;

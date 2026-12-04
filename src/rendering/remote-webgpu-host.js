@@ -3031,8 +3031,6 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              if(refuge&&refuge.retiredSequence>message.sequence)throw Error('Refuge retirement is newer than the control baseline');
              if(source.refugeGates&&(message.routes.length||refuge.retiredSequence!==message.sequence||
                 nativeWorldBoundary.effectiveTime!==message.clock.committedThrough))throw Error('Gated refuge differs from the direct control baseline');
-             if(source.encounter?.version===2&&source.encounter.impactAt>message.clock.committedThrough)
-               throw Error('Encounter impact is newer than the control baseline');
              if(source.encounter?.version===4&&(message.routes.length!==1||message.pendingHomeRequests?.length!==1||
                 !sameNativeHomeRequestReference(message.pendingHomeRequests[0],source.encounter.home)))
                throw Error('Pending recovered Home differs from the direct control baseline');

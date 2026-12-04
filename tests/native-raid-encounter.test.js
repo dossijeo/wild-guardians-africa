@@ -683,12 +683,13 @@ for(const phase of ['approach','retreat'])for(const ordinary of [false,true])tes
    }
   }
   const at=snapshot.elapsed,worker=snapshot.workers[0],animal=snapshot.raid.animals[0];
-  const hold=await world.authority.quiesceNativeIntentProduction();
+  const approach=phase==='approach',loss=approach?{forLostDraw:true,lossHoldId:30}:{};
+  const hold=await world.authority.quiesceNativeIntentProduction(loss);
   world.retireResourceEndpoint();
   await world.host.dispose();
   const retired=await world.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:30});
   assert.equal(retired.terminal,true);
-  const route=await world.authority.terminalWorkerRoute();
+  const route=await world.authority.terminalWorkerRoute(approach?{lossHoldId:30}:{});
   assert.equal(route?.encounter,phase);
   draw=await drawFixture({capabilities:{nativeAnimalCropVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:30}});
@@ -705,9 +706,22 @@ for(const phase of ['approach','retreat'])for(const ordinary of [false,true])tes
   const epoch=ref.worldBoundary.effectiveTime;
   draw.client.registerClockBinding(draw.buffer,{byteOffset:0,epoch,semantic:'relative',
    nativeAnimalCrop:ref,resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)});
-  const frame={nativeWorldBoundary:replacement.worldBoundary,
+  const frame={nativeWorldBoundary:replacement.worldBoundary,recoveredEncounterFall:replacement.encounter,
    clock:{...world.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}};
-  const valid=draw.frame(3,{...frame,recoveredEncounterFall:replacement.encounter});
+  const groups=[draw.group];
+  if(approach){
+   const {client}=draw,pose=client.device.createBuffer({size:16,usage:72});
+   assert.equal(replacement.encounter.version,5);
+   assert.equal(replacement.encounter.openingGates,undefined);
+   const withoutPose=draw.frame(3,frame);
+   withoutPose.catch(()=>{});
+   await flush();await draw.host.idle();draw.host.present();await withoutPose;
+   await assert.rejects(world.authority.checkHeldDraw(30,hold,route),/Missing submitted/);
+   client.device.queue.writeBuffer(pose,0,new Float32Array([replacement.encounter.phase,0,0,0]));
+   groups.push(client.device.createBindGroup({entries:[{binding:0,resource:{buffer:pose}}]}));
+   frame.recoveryPoseWitness={id:pose.__remoteGpuId,phaseOffset:0,weightOffset:4};
+  }
+  const valid=draw.frame(3,frame,groups);
   valid.catch(()=>{});
   await flush();await draw.host.idle();
   await assert.rejects(world.authority.checkHeldDraw(30,hold,route),/Missing submitted/);

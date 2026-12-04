@@ -1411,7 +1411,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(route?.mode!==2||route.purpose!=='center'||route.executedThrough!==state.elapsed||route.arrived||
          route.body!==f.animalBody||route.x!==f.animal.x||route.z!==f.animal.z||route.phase!==f.animal.motionPhase||route.yaw!==f.animal.heading)
         return null;
-      if(!captureCorridor)return getUp?{...marker,gate}:marker;
+      if(!captureCorridor)return gate?{...marker,gate}:marker;
       const binding=nativeAnimalRouteBinding(f.animal.id);
       const sample=binding&&sampleNativeRoute(binding.routeHandle,state.elapsed);
       if(binding?.bodyId!==route.body||!sample||sample.x!==route.x||sample.z!==route.z||sample.phase!==route.phase)
@@ -2263,34 +2263,29 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
        f.worker.recoveryExitRemaining)return null;
     const approach=purpose==='center';
     if(approach?!!q:f.worker.hits!==2||!q?.confirmed||q.at>game.elapsed)return null;
-    const getUp=approach&&f.worker.fallRemaining===0&&f.worker.recovery;
-    const source=getUp?encounterCheckpoint():null;
-    if(getUp?!source?.gate:!(f.worker.fallRemaining>0)||f.worker.recovery)return null;
+    const source=approach?encounterCheckpoint():null;
+    const getUp=f.worker.recovery??null;
+    if(approach&&!source||getUp&&(!source?.gate||f.worker.fallRemaining!==0)||!getUp&&!(f.worker.fallRemaining>0))return null;
     const execution=nativeAnimalCropRouteExecution(f.animal.id,{flightWorker:approach?f.worker:null,
-      allowInitialTangent:!!getUp&&!!f.restoredWorkerImpact});
+      allowInitialTangent:approach&&!!f.restoredWorkerImpact});
     if(execution?.binding.reference.purpose!==purpose||
        !approach&&execution.binding.reference.worldBoundary.effectiveTime!==q.at)return null;
     const {x,z,downHeading:heading,fallRemaining:remaining}=f.worker;
-    const encounter={version:approach?2:1,workerId:first.worker,workerBody:first.body,hit:approach?first.hit:q.hit,
-      x,z,heading,remaining};
-    if(approach){
-      const impactAt=f.restoredWorkerImpact?.at??first.at;
-      if(!Number.isFinite(impactAt)||impactAt>game.elapsed)return null;
-      Object.assign(encounter,{spawn:f.event,impactAt,...(first.assignment===undefined?{}:{workerAssignment:first.assignment})});
-    }
-    if(getUp){
-      if(execution.arrived||execution.executedThrough!==game.elapsed)return null;
-      const {worker,hit,body}=first;
-      const fact=game.events.find(event=>event.id==='event-'+hit&&event.type==='WorkerHit');
-      const home=fact?.nativeHomeImpact?.home?.reference?.sourceRequest;
-      const {gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees}=nativeGateMechanismPose(source.gate.id);
-      if(home?.actorId!==worker||home.bodyId!==body||home.raidSpawnSequence!==f.event||
-         fact.nativeHomeImpact.home.gateIds.length!==1||fact.nativeHomeImpact.home.gateIds[0]!==gateId)return null;
-      return {execution,encounter:copyRecoveredEncounterPose({...encounter,version:5,at:game.elapsed,animalId:execution.actorId,
-        profile:f.worker.profile,getUp,nextHome:{...home.home,profile:home.profile},
-        openingGates:[{gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees}]})};
-    }
-    return {execution,encounter};
+    const {worker:workerId,body:workerBody,hit}=first;
+    if(!approach)return {execution,encounter:{version:1,workerId,workerBody,hit:q.hit,x,z,heading,remaining}};
+    if(execution.arrived||execution.executedThrough!==game.elapsed)return null;
+    const impactAt=f.restoredWorkerImpact?.at??first.at;
+    const fact=game.events.find(event=>event.id==='event-'+hit&&event.type==='WorkerHit'&&event.targetId===f.worker.id&&event.animalId===f.animal.id);
+    const historical=fact?.nativeHomeImpact,home=historical?.home?.reference?.sourceRequest;
+    const gate=source.gate&&nativeGateMechanismPose(source.gate.id);
+    if(!Number.isFinite(impactAt)||impactAt>game.elapsed||fact?.simulationTime!==impactAt||historical?.at!==impactAt||
+       historical.event!==hit||historical.x!==x||historical.z!==z||historical.heading!==heading||
+       home?.actorId!==workerId||home.bodyId!==workerBody||home.raidSpawnSequence!==f.event||
+       historical.home.gateIds.length!==Number(!!gate)||gate&&historical.home.gateIds[0]!==gate.gateId)return null;
+    return {execution,encounter:copyRecoveredEncounterPose({version:5,workerId,workerBody,hit,x,z,heading,remaining,
+      spawn:f.event,impactAt,at:game.elapsed,animalId:execution.actorId,profile:f.worker.profile,getUp,
+      nextHome:{...home.home,profile:home.profile},...(gate?{openingGates:[gate]}:{}),
+      ...(first.assignment===undefined?{}:{workerAssignment:first.assignment})})};
   }
   function nativeStationaryEncounterRecovery(){
     const state=owningState;

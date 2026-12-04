@@ -402,6 +402,13 @@ cuadros 17, 51 y 57 para la recarga, Home18 y Home19 respectivamente, con un
 solo golpe al trabajador y drenaje confirmado.
 [Recibo de Continuar durante el primer Fall](performance/native-desert-gated-first-fall-continue-20261204.json).
 
+Al perder Draw durante ese primer Fall, el cuadro 1 del sustituto en
+NVIDIA acreditó la pose, el mismo Approach26 y Zarzas abierto. Home18 y
+Home19 se presentaron y el sustituto drenó. NVIDIA también acreditó la fase
+de Fall en el perfil sin portón y completó Home19. La transición del segundo
+impacto a Retreat conserva un hueco de verificación del dibujo del trabajador.
+[Recibo de pérdida durante el primer Fall](performance/native-desert-gated-first-fall-recovery-20261204.json).
+
 El guardado desde el primer GetUp conserva además la fase y el
 desplazamiento pendiente del trabajador. NVIDIA abrió el corte a 36,172 s
 con Approach26 a edad cero. La pose evaluada tenía fase 1,618333492 s.

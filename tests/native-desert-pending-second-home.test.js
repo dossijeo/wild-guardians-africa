@@ -6,6 +6,7 @@ import {floorFloat32} from '../src/float32-time.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
+import {LOCOMOTION} from '../src/simulation/locomotion-calibration.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {centerServicePoint} from '../src/world/centers.js';
 import {copyRecoveredEncounterPose} from '../src/world/native-worker-route-recovery.js';
@@ -114,7 +115,7 @@ async function proveReplacement(world,offer,hold,oldHome,elapsed){
 
 const isSecondHome=record=>record.kind==='home-route'&&record.resources.sourceRequest.flightRecoveryHit;
 
-async function recoverFirstGetUp(world){
+async function recoverFirstImpact(world){
  const cut=world.snapshot(),worker=cut.workers[0],at=cut.elapsed;
  const old=world.records.findLast(row=>row.kind==='animal-crop-route'&&row.committed).cropBinding;
  const pending=world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
@@ -126,8 +127,8 @@ async function recoverFirstGetUp(world){
  assert.equal(world.authority.nativeIntentControlStatus().current.drained,true);
  const offer=await world.authority.terminalWorkerRoute({lossHoldId:30});
  assert.equal(offer?.encounter,'approach');
- await assert.rejects(world.authority.terminalWorkerRoute({lossHoldId:31}),/Exact GetUp loss hold/);
- assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held GetUp/);
+ await assert.rejects(world.authority.terminalWorkerRoute({lossHoldId:31}),/Exact first impact loss hold/);
+ assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held first impact/);
  const {port1,port2}=new MessageChannel();
  let draw;
  try{
@@ -138,8 +139,9 @@ async function recoverFirstGetUp(world){
   assert.equal(encounter.version,5);
   assert.equal(encounter.hit,29209);
   assert.equal(encounter.at,at);
-  assert.deepEqual(encounter.getUp,worker.recovery);
-  assert.equal(encounter.phase,Math.fround(worker.recovery.elapsed));
+  assert.deepEqual(encounter.getUp,worker.recovery??null);
+  const fallDuration=LOCOMOTION.sources.find(source=>source.profile===worker.profile).fallSeconds;
+  assert.equal(encounter.phase,Math.fround(worker.recovery?.elapsed??(fallDuration-worker.fallRemaining)));
   assert.equal(animal.execution.x,cut.raid.animals[0].x);
   assert.equal(animal.execution.phase,cut.raid.animals[0].motionPhase);
   const ref=animal.resources.nativeAnimalCropRouteBinding.reference;
@@ -156,9 +158,12 @@ async function recoverFirstGetUp(world){
   client.registerClockBinding(draw.buffer,{semantic:'relative',byteOffset:0,epoch,resourceEnd:nativeClockResourceEnd(epoch,ref.endTime),nativeAnimalCrop:ref});
   const frame={nativeWorldBoundary:worldBoundary,clock:{...world.clock,elapsed:at,safeUntil:at,paused:true,segments:[]},
    recoveredEncounterFall:encounter,recoveredEncounterGateWitness:[{gateId:encounter.openingGates[0].gateId,id:gate.id,offset:0}]};
-  const send=(b,withGate=true)=>present(draw,draw.frame(0,{...frame,recoveryPoseWitness:{id:b.id,phaseOffset:0,weightOffset:4}},
-    [draw.group,b.group,...(withGate?[gate.group]:[])]));
-  assert.throws(()=>copyRecoveredEncounterPose({...encounter,getUp:{...encounter.getUp,dx:0}}),/GetUp/);
+  const send=(b,withGate=true)=>present(draw,draw.frame(0,{...frame,...(b?{recoveryPoseWitness:{id:b.id,phaseOffset:0,weightOffset:4}}:{})},
+    [draw.group,...(b?[b.group]:[]),...(withGate?[gate.group]:[])]));
+  if(worker.recovery)assert.throws(()=>copyRecoveredEncounterPose({...encounter,getUp:{...encounter.getUp,dx:0}}),/GetUp/);
+  else assert.throws(()=>copyRecoveredEncounterPose({...encounter,remaining:encounter.remaining-.125}),/first impact pose/);
+  await send(null);
+  await assert.rejects(world.authority.checkHeldDraw(30,hold,offer),/Missing submitted/);
   await send(wrong);
   await assert.rejects(world.authority.checkHeldDraw(30,hold,offer),/Missing submitted/);
   await send(pose,false);
@@ -168,7 +173,7 @@ async function recoverFirstGetUp(world){
   const proof=await world.authority.checkHeldDraw(30,hold,offer);
   assert.equal(proof.members[0].relativeTime,floorFloat32(at-epoch));
   assert.deepEqual(proof.encounterGateOpenings,[{gateId:1000000,opening:1}]);
-  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held GetUp/);
+  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held first impact/);
   await world.attachRecoveredResources(draw,{cropGroups:[{ref,group:draw.group}]});
   await send(pose);
   assert.equal((await world.authority.checkHeldDraw(30,hold,offer)).frameSequence,proof.frameSequence);
@@ -178,15 +183,20 @@ async function recoverFirstGetUp(world){
    await world.present();return JSON.parse(result.snapshot);
   };
   const next=await advance();
-  assert.equal(next.workers[0].recovery.elapsed,worker.recovery.elapsed+.02);
+  if(worker.recovery)assert.equal(next.workers[0].recovery.elapsed,worker.recovery.elapsed+.02);
+  else assert(Math.abs(next.workers[0].fallRemaining-(worker.fallRemaining-.02))<1e-8);
   assert.deepEqual([next.workers[0].x,next.workers[0].z],[worker.x,worker.z]);
-  for(let i=0;i<100&&!world.records.some(isSecondHome);i++)await advance();
+  let displacement=worker.recovery;
+  for(let i=0;i<400&&!world.records.some(isSecondHome);i++){
+   const state=await advance();
+   displacement=state.workers[0].recovery??displacement;
+  }
   const acquired=()=>world.records.find(row=>isSecondHome(row)&&row.committed);
   await untilProduction(world,acquired);
   await present(draw,acquired().packet.presented);
   const request=acquired().resources.sourceRequest;
   assert.equal(request.flightRecoveryHit,encounter.hit);
-  assert.deepEqual([request.pose.x,request.pose.z],[worker.x+worker.recovery.dx,worker.z+worker.recovery.dz]);
+  assert.deepEqual([request.pose.x,request.pose.z],[worker.x+displacement.dx,worker.z+displacement.dz]);
   const bindings=draw.host.inspect().nativeRouteFrame.bindings;
   assert(bindings.some(row=>row.nativeAnimalCrop?.generation===ref.generation),JSON.stringify(bindings));
   const normalHold=await world.authority.quiesceNativeIntentProduction();
@@ -276,17 +286,17 @@ test('terminal Draw loss during a settled-gate GetUp exit reissues Home18 and pr
  }finally{release?.();await world.close();}
 });
 
-test('terminal Draw restores the first gated GetUp and its active Approach26 before and after Continue', {timeout:60000}, async()=>{
+for(const phase of ['Fall','GetUp'])test(`terminal Draw restores the first gated ${phase} and its active Approach26 before and after Continue`, {timeout:65000}, async()=>{
  let checkpoint,cold;
  const {state,world}=await secondHomeFixture(()=>{});
  try{
   await advanceToSecondHome(state,world,()=>!!checkpoint,step=>{
-   if(JSON.parse(step.snapshot).workers[0].recovery?.elapsed>=1.6)
+   if(phase==='Fall'?step.events.some(event=>event.type==='WorkerHit'):JSON.parse(step.snapshot).workers[0].recovery?.elapsed>=1.6)
     checkpoint=world.command({kind:'snapshot',nativeAuthorityCheckpoint:true,visualTerrain:true});
   });
   const disk=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
   assert(disk.saved);
-  await recoverFirstGetUp(world);
+  await recoverFirstImpact(world);
   const serialized=serialize(disk.state),saved=deserialize(serialized);
   cold=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(serialized),attach:false,emptyBeastPhysics:true,drawFarmGate:true,
    onPrepare(record){if(isSecondHome(record))record.homeOriginPhase=true;}});
@@ -297,7 +307,7 @@ test('terminal Draw restores the first gated GetUp and its active Approach26 bef
    client:{inspect:async()=>({drawExecution:{consumer:cold.host.inspect()}})},
    runtime:{submit:async command=>{await cold.present();return cold.command(command);}}});
   await cold.command({kind:'resume',reason:'loading-reveal'});
-  await recoverFirstGetUp(cold);
+  await recoverFirstImpact(cold);
  }finally{await cold?.close();await world.close();}
 });
 

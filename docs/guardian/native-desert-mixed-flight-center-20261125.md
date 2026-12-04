@@ -573,7 +573,15 @@ En la preimagen, la oferta terminal estaba vacía a 36,172 s tanto en la partida
 
 Los controles con Game, WASM y cola GPU determinista cubren ambos orígenes, un identificador de suspensión ajeno, un uniforme de fase incorrecto, un cuadro sin el portón y el intento de reanudar antes de acreditar dibujo y puerto. El primer paso ordinario consume 20 ms de GetUp con la posición intacta y Home18 recibe el desplazamiento una sola vez. En NVIDIA Turing, el arnés abrió el mismo guardado por **Continuar**, pausó el reloj para aislar el corte y provocó la pérdida real del dispositivo. El cuadro 1 del sustituto acreditó la fase Float32 1,618333459 s sin avance de reloj, Zarzas abierto y Approach26 sobre el mismo cuerpo y generación. Se presentaron Home18 y Home19, se conservó un solo `WorkerHit` y el sustituto drenó. [Recibo del relevo durante GetUp](performance/native-desert-gated-get-up-recovery-20261204.json).
 
-El control siguiente retrocedió a 31,032 s, con 3,522 s de Fall por consumir y el mismo portón. En esa fase el fence aceptó un dibujo deliberadamente limitado al reloj de Approach26, sin testigos de Fall ni de la apertura. Es una insuficiencia reproducida en el contrato de recuperación durante Fall con Zarzas. La corrección de GetUp cubre el corte posterior.
+#### Pérdida de Draw durante el primer Fall
+
+El control de la preimagen retrocedió a 31,032 s, con 3,522 s de Fall por consumir y el mismo portón. El fence aceptó un cuadro que dibujaba únicamente Approach26. La recuperación del primer impacto exige ahora una prueba de dibujo para Fall o GetUp, y verifica la apertura cuando el mundo retenido contiene Zarzas. Conserva el cuerpo y el corredor del facóquero. La autoridad retiene la producción hasta acreditar el cuadro y conectar el nuevo preparador.
+
+Con Game y WASM, los controles de Fall con Zarzas pasan antes y después de Continuar. Rechazan un cuadro sin el trabajador, una fase distinta, un cuadro sin el portón y la reanudación prematura. Dos controles sin portón verifican la misma exigencia de pose, llegan al segundo golpe y conservan la transición a Retreat.
+
+En NVIDIA Turing, por **Continuar**, el arnés pausó la partida a 31,032 s y provocó la pérdida real del dispositivo. El cuadro 1 del sustituto presentó Fall a fase 0,02 s con peso de reloj cero, Zarzas abierto y Approach26 en el mismo cuerpo y generación. Home18 y Home19 se presentaron en los cuadros 44 y 55. La autoridad conservó el único `WorkerHit` y el sustituto drenó.
+
+En el perfil ordinario sin portón, Hosted perdió Draw a 12,00 s. Con cámara fija y pasos controlados de 20 ms, el cuadro 1 del sustituto acreditó la misma fase de Fall y Approach26 a edad 1,20 s. Game registró una sola incapacitación, la retirada y Home19. El sustituto drenó a 34,36 s. Pasaron 351 pruebas y el build WebGPU empaquetado. Un control independiente del segundo impacto confirmó el siguiente límite: el fence durante la transición a Retreat aún acepta un cuadro que solo dibuja al animal. [Recibos del primer Fall y del control de Retreat](performance/native-desert-gated-first-fall-recovery-20261204.json).
 
 ### Sustitución de Draw durante Fall y GetUp después de RaidEnded
 
