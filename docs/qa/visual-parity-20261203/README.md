@@ -8,6 +8,21 @@ La referencia de arte es el perfil aprobado de cada bioma en la rama `codex/guar
 
 Las capturas actuales entran por **Continuar**, con calidad media y el perfil de migración `VITE_PRESENTATION_BACKEND=webgpu-worker`, `VITE_WEBGPU_REMOTE_DRAW=true`, `VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE=true`. Los ajustes de este cambio están en los materiales que crea ese perfil. El usuario de la partida no tiene que añadir parámetros visuales. En particular, el campo de diagnóstico `ground.experimental` conserva su nombre histórico aun cuando el perfil integrado ha seleccionado ese proveedor. [Selección de capacidades](../../../src/app/webgpu-world-options.js) · [Creación de la escena](../../../src/rendering/webgpu-world-surface.js)
 
+### Seis poblados de día · 4 de diciembre
+
+Se volvió a abrir cada partida desde **Continuar** en ambos motores. Las doce aperturas usan calidad media, cámara fija y la misma hora diurna. Cada pareja conserva la semilla, el tiempo transcurrido y el guardado. En WebGPU se esperó a dos envíos de Draw con el horizonte y el conjunto solicitado de árboles lejanos estables. El panel conserva los píxeles a 832 × 512 por motor. La tercera columna multiplica la diferencia por cuatro para localizarla. [Seis pares a resolución original](scenes/day-six-20261204.webp) · [Guardados, cámaras, envíos y métricas](scenes/day-six-20261204.json)
+
+| Vista diurna | Error RGB medio sobre 255 | Percentil 95 por canal | Qué se aprecia en la comparación |
+|---|---:|---:|---|
+| Desierto | 3,61 | 20 | La arena cercana conserva el relieve. La mayor diferencia aparece en las dunas del fondo. |
+| Sabana | 2,67 | 16 | El poblado coincide en forma y luz. Resaltan el tejado de la casa de trabajo y el agua del fondo. |
+| Gran Río | 3,28 | 18 | Se reconocen el desgaste del camino y las islas de hierba. Persisten diferencias de grano y de arbolado distante. |
+| Manglares | 1,87 | 12 | El barro y el musgo se leen de forma parecida. Hay diferencias en el estanque y en algunas copas. |
+| Gran Cañón | 3,66 | 16 | Coinciden los estratos y la arena de la orilla. Al cargar en pausa, el cauce tiene menos detalle en WebGPU. |
+| Volcanes | 2,20 | 12 | Se conservan las vetas de lava y el contraste de la ceniza. Las diferencias más intensas están en el fondo. |
+
+En Sabana, Gran Río y Manglares, el rectángulo de 52 × 32 con mayor diferencia cae sobre la casa de trabajo. WebGPU usa la paleta del poblado por decisión artística. Se incluyó ese rectángulo en las métricas. Estas seis vistas describen el arranque en pausa. Las medidas del agua tras completarse el fundido de reflejos y las comparaciones de atardecer y noche figuran en las secciones de cada bioma.
+
 ## Menú, carga interactiva y Biblioteca
 
 | Pantalla del jugador | Recorrido comprobado | Estado visual |
