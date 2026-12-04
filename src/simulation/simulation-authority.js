@@ -3064,6 +3064,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const shelteredId=refuge?'worker-'+refuge.reference.actorId:null;
     const mayRecoverRepair=!refuge&&acquiredRuinedWallRepairs.size>0;
     const retainedGateRemoval=!refuge&&planner.nativeRetainedGateRemoval();
+    const fixedBarrier=!refuge&&planner.nativeRetainedFixedGate();
     // A Home-only restore can acquire v4 gate removal without opting into the civil lifecycle.
     if(!nativeWorkerLifecycle&&!retainedGateRemoval)return null;
     const stoppedActors=new Set(stoppedGateTask?.sources.map(({reference})=>'worker-'+reference.actorId));
@@ -3077,7 +3078,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         mayRecoverRepair&&nativeRouteAdmission==='pending-resources'&&exactStoppedTaskRecovery(id,{withPeers:true})?.stroll?12:null}))
       .sort((a,b)=>ordinaryRecoveryOrder(a.kind)-ordinaryRecoveryOrder(b.kind));
     const kinds=workers.map(({kind})=>kind);
-    if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge,mayRecoverRepair,!!retainedGateRemoval))return null;
+    if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge,mayRecoverRepair,!!retainedGateRemoval,fixedBarrier))return null;
     const executions=workers.map(({id,kind})=>recoveryExecution({kind,actorId:id}));
     if(executions.some((row,i)=>!row||row.arrived&&kinds[i]!==23||row.executedThrough!==game.elapsed||!recoverableExecution(kinds[i],row)))return null;
     const activeGates=new Set(executions.flatMap(row=>nativeRecoveryGates(row.binding)));
@@ -3089,7 +3090,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const repairedWall=mayRecoverRepair?acquiredRepairRecovery(world,proofs):null;
     if(repairedWall===undefined)return null;
     const staticBarrier=!refuge&&!repairedWall&&proofs.every(({proof})=>
-      !sameNativeWorldBoundary(world,proof.reference.worldBoundary))?planner.nativeRetainedFixedGate():null;
+      !sameNativeWorldBoundary(world,proof.reference.worldBoundary))?fixedBarrier:null;
     const retainedFixedGate=staticBarrier&&([7,8].includes(staticBarrier.binding.reference.version)||
       kinds.length===2&&kinds.includes(14)&&kinds.includes(18))?staticBarrier:null;
     try{copyNativeRecoveryGroup({version:2,members:proofs,refuge:refuge??undefined,
@@ -3523,7 +3524,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return refuge?{executions:[],refuge}:null;
     }
     if(!route.ruin&&!route.pendingRuin&&!route.encounter&&
-       nativeOrdinaryRecoveryKinds(route.members.map(({kind})=>kind),!!route.refuge,route.repairedWall===true,route.retainedGateRemoval===true)){
+       nativeOrdinaryRecoveryKinds(route.members.map(({kind})=>kind),!!route.refuge,route.repairedWall===true,route.retainedGateRemoval===true,
+         route.retainedFixedGate===true?planner.nativeRetainedFixedGate():null)){
       const ordinary=ordinaryWorkerRecovery();
       return ordinary&&!!ordinary.refuge===!!route.refuge&&!!ordinary.repairedWall===!!route.repairedWall&&
         !!ordinary.retainedGateRemoval===!!route.retainedGateRemoval&&!!ordinary.retainedFixedGate===!!route.retainedFixedGate&&

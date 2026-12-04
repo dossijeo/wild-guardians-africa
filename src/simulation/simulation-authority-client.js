@@ -128,7 +128,7 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
           if(grouped&&(!emptyWorld&&cut?.authorityEpoch!==data.authorityEpoch||!Array.isArray(q.members)||
              q.members.length>(q.cropWave===undefined?MAX_RECOVERED_WORKERS:64)||q.cropWave===undefined&&q.members.length>2&&
              !nativeOrdinaryRecoveryKinds(q.members.map(member=>member?.resources?.kind),q.refuge!==undefined,q.repairedWall!==undefined,
-               q.retainedGateRemoval!==undefined)))
+               q.retainedGateRemoval!==undefined,q.retainedFixedGate)))
             throw Error('Invalid replacement world cut');
           const flightHome=grouped&&q.members.length===2&&q.members[0]?.resources?.kind===18?q.members[0].execution?.binding:null;
           const members=(grouped?q.members:[q]).map(({execution,resources:input})=>{

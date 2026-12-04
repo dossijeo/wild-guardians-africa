@@ -1234,13 +1234,26 @@ preparada para ese envío. Game registró un único `StructureRuined`. El
 rayo seleccionó la ruina y la salida drenó Draw y guardó al trabajador
 en la misma tarea, con la defensa a 0 HP y sin proxy ni dueño nativo.
 
+Al perder Draw con READY retenido, el sustituto presentó Task14 a
+t43,74, con el muro aún en colapso. Hosted repuso los 0,01 s pendientes
+y el cuadro 3 mostró la ruina a t43,75 con el ticket nuevo 4. Tras perder
+Draw después de GO, el sustituto conservó el ticket 3 del
+derrumbe y la generación 3 de Task14 sobre el cuerpo 1. El primer envío
+presentó la malla de 3.175 triángulos y la edad del trabajador a t43,80.
+En ambas pasadas NVIDIA, Game confirmó un solo `StructureRuined` a
+t43,75. Se pudo seleccionar la ruina, drenar el sustituto y guardar la
+misma tarea, con la defensa a 0 HP y sin proxy ni dueño nativo. El
+control determinista cubre también la pérdida con el ACK del fence en
+vuelo y comprueba que solo se repone el subpaso pendiente.
+[Recibo y controles del relevo con Task14](performance/native-solid-wall-ruin-task14-loss-20261204.json).
+
 La comprobación nativa compara la pose de cada ruta adquirida al cruzar el
 subpaso y exige que las revisiones de entidades, cuerpos y residencia
-correspondan exactamente al movimiento observado. Sigue abierta la
-coincidencia con Task14 pendiente de adquisición. En el arranque en frío,
-la ruina venció con el trabajador esperando recursos. Quedan por validar
-en hardware las demás rutas civiles, la pérdida con un trabajador en
-marcha, las acciones, la incursión, los portones y los derrumbes simultáneos.
+correspondan exactamente al movimiento observado. El control con Task14
+pendiente retuvo su preparación, alcanzó t43,75 y reprodujo la ruina sin
+publicar una frontera nativa. El checkpoint rechazó esa discrepancia.
+Quedan por validar las demás rutas civiles, las acciones, la incursión,
+los portones y los derrumbes simultáneos en hardware.
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·
 [Tras GO](performance/native-solid-wall-ruin-go-loss-20261204.json).

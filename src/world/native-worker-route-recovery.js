@@ -437,8 +437,11 @@ export function recoveredWorkerGateIds(proof,sharedWorkerGate){
    gates.filter(id=>id!==sharedWorkerGate.gateId):gates;
 }
 export const MAX_RECOVERED_WORKERS=32768;
-export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false,withRepair=false,withGateRemoval=false){
+export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false,withRepair=false,withGateRemoval=false,retainedFixedGate=null){
  const [first]=kinds;
+ if(retainedFixedGate?.binding?.reference?.version===8)
+  return !withRefuge&&!withRepair&&!withGateRemoval&&kinds.length>0&&kinds.length<=MAX_RECOVERED_WORKERS&&
+    kinds.every(kind=>[14,16,18,20,21,22,23].includes(kind));
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
  if(withGateRemoval&&kinds.length===1)return first===16||first===18||first===22;
  if(kinds.length===1&&!withRepair)return first===20||first===21;
@@ -479,7 +482,8 @@ function copyRecoveredFixedGate(value,world,members){
     world.ticket===previous.ticket||reference.version<7&&
       (members.length!==2||!members.some(({kind})=>kind===14)||!members.some(({kind})=>kind===18))||
     reference.collapse&&(!sameNativeWorldBoundary(previous,reference.collapse.previous)||
-      members.some(({kind})=>kind!==20&&kind!==21))||
+      members.some(({kind,proof})=>kind!==20&&kind!==21&&
+        (nativeRecoveryGates(proof).length>0||proof.reference.endTime<=reference.collapse.end)))||
     nativeBarrierAdditionOwners(reference).some(owner=>movingGates.has(owner.entityId))||
     !members.every(({proof})=>nativeRecoverySequence(proof)<=reference.sourceControlSequence&&
       nativeWorldBoundaryCovers(previous,proof.reference.worldBoundary)))
@@ -987,7 +991,7 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    throw Error('Pending center ruin recovery needs its own cut');
  const ordinaryWorkers=value.version===2&&Array.isArray(value.members)&&value.ruin===undefined&&
    value.pendingRuin===undefined&&value.encounter===undefined&&nativeOrdinaryRecoveryKinds(value.members.map(member=>member?.kind),
-     value.refuge!==undefined,value.repairedWall!==undefined,value.retainedGateRemoval!==undefined);
+     value.refuge!==undefined,value.repairedWall!==undefined,value.retainedGateRemoval!==undefined,value.retainedFixedGate);
  if(value.retainedGateRemoval!==undefined&&!ordinaryWorkers)throw Error('Recovered gate removal requires its retained workers');
  if(value.retainedFixedGate!==undefined&&!ordinaryWorkers)throw Error('Recovered fixed gate requires its retained workers');
  if(value.idleCyclePhases!==undefined&&!ordinaryWorkers)throw Error('Idle cycle phases require their recovered cycles');
