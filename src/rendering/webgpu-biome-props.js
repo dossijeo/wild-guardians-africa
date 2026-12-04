@@ -22,6 +22,25 @@ import {validateTerrainResourceRemoval} from '../world/terrain-resource-removal.
 import {createPreparsedBc7Texture} from './preparsed-bc7-loader.js';
 
 let nextBiomeResourceOwner=0;
+// Three's WebGPU transparent list projects the geometry sphere. WebGL projects
+// the InstancedMesh sphere. Express this pool batch about the same sort center,
+// translating the instance matrices back so every world-space vertex stays put.
+function centerPoolForSorting(mesh,cx,cz){
+  mesh.position.set(cx*48,0,cz*48);
+  mesh.computeBoundingSphere();
+  if(!mesh.count)return;
+  const center=mesh.boundingSphere.center,localCenter=mesh.geometry.boundingSphere.center;
+  const shift=new THREE.Vector3().subVectors(center,localCenter);
+  mesh.position.add(shift);
+  const elements=mesh.instanceMatrix.array;
+  for(let i=0;i<mesh.count;i++){
+    const translation=i*16+12;
+    elements[translation]-=shift.x;
+    elements[translation+1]-=shift.y;
+    elements[translation+2]-=shift.z;
+  }
+  center.copy(localCenter);
+}
 const shoreScaleFor=item=>Math.min(Math.abs(item.sx),Math.abs(item.sz));
 function usableLodCount(lods){const missing=lods.findIndex(lod=>!lod?.position||!lod?.normal||!lod?.uv||!lod?.index);return Math.max(1,missing<0?lods.length:missing);}
 
@@ -107,7 +126,7 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
  // their per-chunk buffers; the source geometry/materials remain shared.
  function applyMeshMask(mesh,record,removed){const all=mesh.userData.wgVisibleItems;if(!all)return false;const items=all.filter(item=>!removed.has(item.id)),near=mesh.geometry.getAttribute('wgNearBounds'),nearBounds=mesh.userData.wgNearSourceBounds;if(near&&nearBounds){const fade=mesh.geometry.getAttribute('wgNearStart');items.forEach((item,index)=>{setNearTreeInstanceBounds(near,index,item,nearBounds,record.cx,record.cz);if(fade)fade.setX(index,record.nearFadeStarts?.get(item.id)??0);});near.needsUpdate=true;if(fade)fade.needsUpdate=true;}const shoreScale=mesh.geometry.getAttribute('wgShoreScale');
  if(shoreScale){items.forEach((item,index)=>shoreScale.setX(index,shoreScaleFor(item)));shoreScale.needsUpdate=true;}
- if(mesh.isInstancedMesh){const transform=new THREE.Object3D();for(let i=0;i<items.length;i++){const p=items[i];transform.position.set(p.x-record.cx*48,p.y,p.z-record.cz*48);transform.rotation.y=p.yaw;transform.scale.set(p.sx,p.sy,p.sz);transform.updateMatrix();mesh.setMatrixAt(i,transform.matrix);}mesh.count=items.length;mesh.instanceMatrix.needsUpdate=true;mesh.boundingSphere=null;}else{const offset=mesh.geometry.getAttribute('wgOffset'),scale=mesh.geometry.getAttribute('wgScale'),rotation=mesh.geometry.getAttribute('wgRotation');for(let i=0;i<items.length;i++){const p=items[i];offset.setXYZ(i,p.x-record.cx*48,p.y,p.z-record.cz*48);scale.setXYZ(i,p.sx,p.sy,p.sz);rotation.setXY(i,Math.cos(p.yaw),Math.sin(p.yaw));}offset.needsUpdate=scale.needsUpdate=rotation.needsUpdate=true;mesh.geometry.instanceCount=items.length;mesh.userData.setPickInstances?.(items);}const source=meshSources.get(mesh);if(source)source.mask=JSON.stringify(items);return true;}
+ if(mesh.isInstancedMesh){const transform=new THREE.Object3D();for(let i=0;i<items.length;i++){const p=items[i];transform.position.set(p.x-record.cx*48,p.y,p.z-record.cz*48);transform.rotation.y=p.yaw;transform.scale.set(p.sx,p.sy,p.sz);transform.updateMatrix();mesh.setMatrixAt(i,transform.matrix);}mesh.count=items.length;mesh.instanceMatrix.needsUpdate=true;mesh.boundingSphere=null;if(shoreScale)centerPoolForSorting(mesh,record.cx,record.cz);}else{const offset=mesh.geometry.getAttribute('wgOffset'),scale=mesh.geometry.getAttribute('wgScale'),rotation=mesh.geometry.getAttribute('wgRotation');for(let i=0;i<items.length;i++){const p=items[i];offset.setXYZ(i,p.x-record.cx*48,p.y,p.z-record.cz*48);scale.setXYZ(i,p.sx,p.sy,p.sz);rotation.setXY(i,Math.cos(p.yaw),Math.sin(p.yaw));}offset.needsUpdate=scale.needsUpdate=rotation.needsUpdate=true;mesh.geometry.instanceCount=items.length;mesh.userData.setPickInstances?.(items);}const source=meshSources.get(mesh);if(source)source.mask=JSON.stringify(items);return true;}
  function maskVisible(record,removed){let changed=false;for(const mesh of record.meshes)changed=applyMeshMask(mesh,record,removed)||changed;if(record.visibleSnapshot){const snapshot=record.visibleSnapshot;snapshot.incomplete=snapshot.instances.some((items,slot)=>{const represented=new Set(snapshot.represented[slot].map(item=>item.id));return items.some(item=>!removed.has(item.id)&&!snapshot.culled?.[slot]?.has(item.id)&&!represented.has(item.id));});publishTrees(snapshot,removed);changed=true;}if(changed)onSelectableChange?.();}
  function decorationLod(slot){
   const group=treeGroups?.[slot];
@@ -141,7 +160,7 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
    const scales=Float32Array.from(items,shoreScaleFor);
    geometry.setAttribute('wgShoreScale',new THREE.InstancedBufferAttribute(scales,1));
  }
- for(let i=0;i<items.length;i++){const p=items[i];dummy.position.set(p.x-record.cx*48,p.y,p.z-record.cz*48);dummy.rotation.y=p.yaw;dummy.scale.set(p.sx,p.sy,p.sz);dummy.updateMatrix();water.setMatrixAt(i,dummy.matrix);}water.instanceMatrix.needsUpdate=true;water.position.copy(mesh.position);water.receiveShadow=true;water.userData.nativeFluid='asset';water.userData.nativePropSlot=slot;if(coordinator)water.userData.wgVisibleItems=items;water.userData.spatialChunk=mesh.userData.spatialChunk;registerMesh(water);meshSources.set(water,{prototype:base,level:group.level,items:JSON.stringify(items),geometry:water.geometry,material:water.material,baseGeometry:base.geometry,baseMaterial:base.material,waterGeometry:base.water?.geometry,waterMaterial:base.water?.material,castShadow:water.castShadow,receiveShadow:water.receiveShadow});next.push(water);}}}}
+ for(let i=0;i<items.length;i++){const p=items[i];dummy.position.set(p.x-record.cx*48,p.y,p.z-record.cz*48);dummy.rotation.y=p.yaw;dummy.scale.set(p.sx,p.sy,p.sz);dummy.updateMatrix();water.setMatrixAt(i,dummy.matrix);}water.instanceMatrix.needsUpdate=true;water.position.copy(mesh.position);if(!coordinator&&geometry.hasAttribute('wgShoreScale'))centerPoolForSorting(water,record.cx,record.cz);water.receiveShadow=true;water.userData.nativeFluid='asset';water.userData.nativePropSlot=slot;if(coordinator)water.userData.wgVisibleItems=items;water.userData.spatialChunk=mesh.userData.spatialChunk;registerMesh(water);meshSources.set(water,{prototype:base,level:group.level,items:JSON.stringify(items),geometry:water.geometry,material:water.material,baseGeometry:base.geometry,baseMaterial:base.material,waterGeometry:base.water?.geometry,waterMaterial:base.water?.material,castShadow:water.castShadow,receiveShadow:water.receiveShadow});next.push(water);}}}}
   catch(error){for(const mesh of next)disposeMesh(mesh);throw error;}
   if(coordinator)for(const mesh of next)applyMeshMask(mesh,record,suppressed);
   return next;

@@ -15,7 +15,7 @@ function sameWaterBed(a,b){
 // The caller owns the material and ensures it is ready before publication.
 // Revision/tombstone ordering prevents old chunk messages from resurrecting an
 // evicted or superseded surface. This module does not generate world state.
-const riverSource=payload=>{const source=payload.riverGround??payload.canyonWater;return source?JSON.stringify(source):null;};
+const riverSource=payload=>{const source=payload.riverGround??payload.canyonWater??payload.volcanicWater;return source?JSON.stringify(source):null;};
 
 export function createWebGpuTerrainResidency({scene,material,waterMaterial=null,mudMaterial=null,materialFactory=null,castGroundShadow=false,materialUsesCanonicalTerrainOnly=false,sharedMaterials=[],onRevision=null,canEvictVisualLocal=null,pipelineAdmission=null,resourceRegistry=null,coordinator=null,onAdmissionError=()=>{},onPublished=()=>{}}={}){
  if(typeof document!=='undefined')throw Error('WebGPU terrain residency requires a Worker');

@@ -3,7 +3,7 @@ import {MeshBasicNodeMaterial} from 'three/webgpu';
 import {Fn,attribute,clamp,dot,float,floor,fract,fwidth,materialReference,max,min,mix,pow,positionWorld,sin,smoothstep,sqrt,uniform,vec2,vec3} from 'three/tsl';
 import {waterPalette,waterSeed,WATER_DEFAULTS} from './world-atmosphere.js';
 import {chunkClipOpacity} from './webgpu-chunk-clip.js';
-import {assetWaterOutlineCoverage} from './webgpu-water-bed.js';
+import {assetWaterOutlineCoverage,attachWaterBed} from './webgpu-water-bed.js';
 import {lavaColorRecipe} from './webgpu-material-graph-catalog.js';
 // Wild Engine's spatial terrain view exposes its unsigned WASM world seed.
 export const lavaWorldSeed=seed=>Number(seed)>>>0;
@@ -11,7 +11,7 @@ export const lavaWorldSeed=seed=>Number(seed)>>>0;
 // TSL translation of paintedLava and the lava branch of nativeFluid4. The
 // clock is confirmed simulation time shared by all visible lava instances.
 const graphs=new WeakMap();
-export function createWebGpuLavaMaterial({color,seed,clockNode,clip=true,assetShore=false}={}){
+export function createWebGpuLavaMaterial({color,seed,clockNode,clip=true,assetShore=false,bed=null}={}){
  if(typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)||!clockNode?.isNode||typeof clip!=='boolean')throw TypeError('Invalid lava material');
  const offset=waterSeed(seed),palette=waterPalette(color,true);
  let byParameters=graphs.get(clockNode);if(!byParameters){byParameters=new Map();graphs.set(clockNode,byParameters);}const recipe=lavaColorRecipe({offset,palette,clip,assetShore}),key=recipe.graphKey;let colorNode=byParameters.get(key);
@@ -33,6 +33,8 @@ export function createWebGpuLavaMaterial({color,seed,clockNode,clip=true,assetSh
  }
  const material=new MeshBasicNodeMaterial(recipe.structural.state);material._wgFluidOffset=new THREE.Vector2(...offset);palette.forEach((rgb,i)=>material[`_wgFluidInk${i}`]=new THREE.Vector3(...rgb));material.colorNode=colorNode;if(clip)material.opacityNode=chunkClipOpacity;
  if(assetShore)material.opacityNode=chunkClipOpacity.mul(assetWaterOutlineCoverage(attribute('qaEdgeDistance','float').mul(attribute('wgShoreScale','float'))));
+ if(bed)attachWaterBed(material,bed);
+ else if(!clip)material.userData.createRegionalWater=source=>createWebGpuLavaMaterial({color,seed,clockNode,clip:false,bed:source});
  return material;
 }
 export function lavaClock(initial=0){if(!Number.isFinite(initial)||initial<0)throw TypeError('Invalid lava clock');return uniform(initial);}

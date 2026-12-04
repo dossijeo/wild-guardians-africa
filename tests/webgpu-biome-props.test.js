@@ -1,7 +1,7 @@
 import {createWebGpuResourceRegistry} from '../src/rendering/webgpu-resource-registry.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Raycaster,Scene,Vector3,PerspectiveCamera} from 'three';
+import {Matrix4,Raycaster,Scene,Sphere,Vector3,PerspectiveCamera} from 'three';
 import {readFileSync} from 'node:fs';
 import {BIOME_IDS} from '../src/world/biome-ids.js';
 import {createWebGpuLavaMaterial,lavaWorldSeed} from '../src/rendering/webgpu-lava-material.js';
@@ -332,6 +332,20 @@ test('volcanic asset uses real Wild Engine instances, authored fluid and the con
  const oldFetch=globalThis.fetch,oldBitmap=globalThis.createImageBitmap,manifest=JSON.parse(readFileSync('public/content/biome-volcanoes.json','utf8')),binary=readFileSync('public'+manifest.binary.url),requests=[];globalThis.fetch=async url=>{requests.push(String(url));return {ok:true,json:async()=>manifest,arrayBuffer:async()=>binary.buffer.slice(binary.byteOffset,binary.byteOffset+binary.byteLength),blob:async()=>new Blob(['x'])};};globalThis.createImageBitmap=async()=>({close(){}});
  const clock=createConfirmedPresentationClock(0);try{const biomePack=await loadWebGpuBiomePack('volcanes');const core=createSpatialWorld(new WebAssembly.Module(readFileSync('src/world/wild-engine/spatial-savanna.wasm')));core.generate(28,0,0,'volcanoes');core.addChunk(-4,-4);const payload=core.chunkPayload();assert.ok(payload.instances[19].length);const scene=new Scene(),state={biome:'volcanes',seed:'28',elapsed:0,suppressed:[]},props=createWebGpuBiomeProps({scene,state,confirmedClock:clock,biomePack,initialSlots:[19]});props.replace(payload,1);assert.equal(await props.ready,true);const solid=scene.children.find(mesh=>!mesh.userData.nativeFluid),lava=scene.children.find(mesh=>mesh.userData.nativeFluid==='asset');assert.equal(solid.count,payload.instances[19].length);assert.equal(lava.count,solid.count);assert.equal(lava.geometry.attributes.position.count,manifest.assets[19].water.outline.length*3);assert.ok(lava.material.colorNode?.isNode);assert.notEqual(lava.material.opacityNode,solid.material.opacityNode);
  assert.equal(lava.material.transparent,true);assert.equal(lava.material.depthWrite,false);assert.equal(lava.material.alphaTest,0);
+ // Culling, picking and transparent sorting agree on the transformed center.
+ lava.updateMatrixWorld(true);
+ const sortCenter=lava.geometry.boundingSphere.center.clone().applyMatrix4(lava.matrixWorld);
+ const aggregateCenter=lava.boundingSphere.center.clone().applyMatrix4(lava.matrixWorld);
+ assert.ok(sortCenter.distanceTo(aggregateCenter)<1e-5);
+ const expectedCenter=new Sphere();
+ for(let i=0;i<lava.count;i++){
+   const item=payload.instances[19][i],matrix=new Matrix4();lava.getMatrixAt(i,matrix);
+   const origin=new Vector3().applyMatrix4(matrix).applyMatrix4(lava.matrixWorld);
+   assert.ok(origin.distanceTo(new Vector3(item.x,item.y,item.z))<1e-4);
+   const expected=new Matrix4().makeRotationY(item.yaw).scale(new Vector3(item.sx,item.sy,item.sz)).setPosition(item.x,item.y,item.z);
+   expectedCenter.union(lava.geometry.boundingSphere.clone().applyMatrix4(expected));
+ }
+ assert.ok(sortCenter.distanceTo(expectedCenter.center)<1e-4);
  const edge=lava.geometry.getAttribute('qaEdgeDistance'),scales=lava.geometry.getAttribute('wgShoreScale');
  for(let i=0;i<edge.count;i+=3){assert.ok(edge.getX(i)>0);assert.equal(edge.getX(i+1),0);assert.equal(edge.getX(i+2),0);}
  assert.deepEqual([...scales.array],payload.instances[19].map(p=>Math.fround(Math.min(p.sx??p.scale,p.sz??p.scale))));
