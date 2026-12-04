@@ -35,11 +35,45 @@
   },
   "hardwareSubmission": {
     "adapter": "NVIDIA, Edge, ordinary Continue with the restored Desert save and standalone WASM",
-    "receiptSha256": "98e330336bbf61b29f66f21e77092fa64e922b2b772782b6026f38d69616541e",
-    "prepared": {"frameSequence": 33, "ticket": 5, "elapsed": 42.400000000000986, "wallHiddenInRecording": true, "wallVisibleWhileReadyWasRetained": true},
-    "submitted": {"frameSequence": 33, "ticket": 6, "elapsed": 43.200000000001054, "worker": 900011, "body": 1},
-    "game": {"removedWalls": 1, "refund": 10},
-    "scope": "The first submitted packet is attested by Draw after the actual GPU submission, including the retained worker's bound clock. The audit's later Main-state observation timed out because this profile transports HUD data to Main; the native topology checkpoint is verified in the deterministic Host control. The physical Surface adoption and subsequent checkpoint need their own witness."
+    "receiptSha256": "9eb12efa5f36ac969db2ff44293b771ab93032a1a8bce7dc65e17b7e53fc3768",
+    "prepared": {
+      "frameSequence": 51,
+      "ticket": 5,
+      "elapsed": 42.45000000000099,
+      "wallHiddenInRecording": true,
+      "wallVisibleWhileReadyWasRetained": true
+    },
+    "submitted": {
+      "frameSequence": 51,
+      "ticket": 6,
+      "elapsed": 43.35000000000107,
+      "worker": 900011,
+      "body": 1
+    },
+    "producerReceipt": {
+      "retainedPublicationSequence": 164,
+      "surfaceTicketBeforeAdoption": 4
+    },
+    "surfaceAdoption": {
+      "publicationSequence": 175,
+      "ticket": 6,
+      "elapsed": 43.35000000000107,
+      "wallAbsent": true,
+      "rootDetached": true
+    },
+    "hostedCheckpoint": {
+      "publicationSequence": 180,
+      "ticket": 6,
+      "elapsed": 43.65000000000109,
+      "wallOwnerRemoved": true,
+      "nativeProxyRemoved": true
+    },
+    "game": {
+      "removedWalls": 1,
+      "refund": 10
+    },
+    "scope": "The audit uses Continue, resumes the game and sends the standard Hosted removeWall command. Draw records the actual submit including the worker clock, Surface records the adopted state and detached root, and Hosted records the full checkpoint before projecting to Main. The game progresses by another 0.30 seconds by that checkpoint.",
+    "priorSubmitOnlyReceiptSha256": "98e330336bbf61b29f66f21e77092fa64e922b2b772782b6026f38d69616541e"
   },
   "checks": {
     "finalRemovalSelection": {"passed": 20, "total": 20},
