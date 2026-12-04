@@ -413,7 +413,7 @@ El contraste abrió el mismo guardado por **Continuar**, con el reloj de dibujo 
 
 **Grano y brillo de la meseta occidental de Gran Cañón.** El atlas de 1024 × 1024 ya tenía sus once niveles de detalle. En el shader generado, el cálculo de las coordenadas del atlas quedaba dentro del bucle de relieve. Los píxeles distantes se saltaban ese bucle y perdían las derivadas que el filtro necesita para elegir el nivel apropiado. Ahora el material calcula ambas derivadas antes de la bifurcación. En los 16.128 píxeles de la meseta, la variación media de luminancia entre vecinos pasó de 6,95 a 1,06 frente a 1,07 en WebGL.
 
-Quedaba un reflejo más claro sobre la arena. Al igualar el mínimo de rugosidad de 0,86 del perfil seco, el recorte difirió en 0,013 niveles RGB8 de la referencia WebGL con la niebla desactivada. El material de Cañón aplica ahora la misma niebla de escena que la referencia a partir de 90 m de profundidad de cámara, con la mezcla de día y noche del perfil. El error RGB medio diurno del recorte bajó de 8,78 a 0,011 sobre 255. En el cuadro completo bajó de 8,55 a 2,74. Aún se ven diferencias en la distribución de piedras y matas por delante de la meseta. [Recortes y vistas de la partida](terrain-sky/gran-canon-plateau-filter.webp) · [Cámaras, envíos y contribuciones del material](terrain-sky/gran-canon-plateau-filter.json)
+Quedaba un reflejo más claro sobre la arena. Al igualar el mínimo de rugosidad de 0,86 del perfil seco, el recorte difirió en 0,013 niveles RGB8 de la referencia WebGL con la niebla desactivada. El material de Cañón aplica ahora la misma niebla de escena que la referencia a partir de 90 m de profundidad de cámara, con la mezcla de día y noche del perfil. El error RGB medio diurno del recorte bajó de 8,78 a 0,011 sobre 255. En el cuadro completo bajó de 8,55 a 2,74. En este punto de la comparación todavía difería la distribución de piedras y matas por delante de la meseta. [Recortes y vistas de la partida](terrain-sky/gran-canon-plateau-filter.webp) · [Cámaras, envíos y contribuciones del material](terrain-sky/gran-canon-plateau-filter.json)
 
 | Hora de la partida | Error RGB medio en la meseta (sobre 255) | Mayor diferencia por canal | Píxeles con diferencia superior a 2/255 |
 |---|---:|---:|---:|
@@ -422,6 +422,18 @@ Quedaba un reflejo más claro sobre la arena. Al igualar el mínimo de rugosidad
 | Noche, 371,65 s | 0,0115 | 1 | 0 de 16.128 |
 
 Cada pareja utiliza el mismo guardado, cámara y reloj de dibujo en ambos motores. A los 303 s la mezcla nocturna ya alcanzaba el 99,93 %. La captura de este recorte acredita esa parte final de la transición. La corrección de derivadas también se verificó en el shader compilado de Sabana, Gran Río y Volcanes. La comparación de píxeles de este apartado corresponde a Gran Cañón.
+
+**Piedras y vegetación baja en el mirador de Gran Cañón.** El perfil WebGL selecciona la malla de cada objeto por distancia a sus límites y por calidad. La vegetación baja deja de dibujarse a partir de 64 m en calidad media. WebGPU ya aplicaba esa selección a los árboles y arbustos. Ahora usa el mismo selector para la vegetación baja, las piedras y los restos de Gran Cañón. La sustitución de mallas pasa por la preparación que ya gestiona la decoración de cada región.
+
+En la cámara occidental, los 123 ejemplares de hierba, áloe y suculenta de WebGL ocupaban los mismos lugares en WebGPU, que además mostraba 340 ejemplares más allá de su alcance visual. Tras el cambio, coinciden las 426 identidades y el número de índices de la malla seleccionada para cada una (todas las especies observadas, ranuras 2–16). La geometría de esa selección pasó de 1.216.744 a 576.815 triángulos antes del recorte de cámara, la misma cifra que en WebGL. Es un recuento de geometría presentada por las regiones visibles; estos fotogramas no miden tiempo de GPU. [Comparación desde ambos encuadres](horizon/gran-canon-plateau-decor.webp) · [Identidades, selección y diferencias de píxeles](horizon/gran-canon-plateau-decor.json)
+
+| Encuadre diurno desde Continuar | Instancias WebGL / WebGPU anterior / final | Error RGB del fotograma anterior → final, sobre 255 |
+|---|---:|---:|
+| Salida | 268 / 621 / 268 | 1,73 → 0,58 |
+| 54 m al oeste | 426 / 766 / 426 | 2,74 → 0,89 |
+| Regreso | 265 / 621 / 268 | 1,73 → 0,58 |
+
+En el regreso coincidieron las 265 identidades y mallas de la referencia. WebGPU retuvo tres plantas adicionales. En la vista occidental, 11.844 píxeles cambiaron más de 12 niveles RGB de media al corregir la selección y su error medio frente a WebGL pasó de 66,61 a 2,01.
 
 ## Criterios de promoción de variantes
 

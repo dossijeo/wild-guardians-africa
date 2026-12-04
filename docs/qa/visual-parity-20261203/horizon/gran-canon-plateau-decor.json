@@ -1,0 +1,552 @@
+{
+  "save": "../saves/gran-canon.json.gz",
+  "saveSha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+  "quality": "media",
+  "viewport": [
+    832,
+    512
+  ],
+  "scope": "Elevated Canyon camera from Continue; 54 m west and back. Census is the instance collection by slot, logical ID and index count for the visible chunk region, before frustum clipping and including offscreen geometry. WebGL and WebGPU images are matched individually by saved clock and camera. Each comparison uses its own WebGL reference. Changed pixels have mean absolute RGB8 difference >12 between the two WebGPU captures.",
+  "poses": {
+    "start": {
+      "old": {
+        "eye": [
+          -37,
+          80,
+          134
+        ],
+        "look": [
+          -127,
+          24,
+          112
+        ],
+        "clock": 367.59999999997603,
+        "sequence": 70,
+        "cameraVersion": 45,
+        "webglInstances": 268,
+        "webgpuInstances": 621,
+        "webglIndexCount": 1054809,
+        "webgpuIndexCount": 2903979,
+        "gpuOnly": 353,
+        "glOnly": 0,
+        "sameGeometry": 134,
+        "otherGeometry": 134,
+        "slots": {
+          "2": [
+            2,
+            2
+          ],
+          "3": [
+            2,
+            2
+          ],
+          "4": [
+            3,
+            3
+          ],
+          "5": [
+            65,
+            65
+          ],
+          "6": [
+            69,
+            69
+          ],
+          "7": [
+            8,
+            121
+          ],
+          "8": [
+            13,
+            138
+          ],
+          "9": [
+            10,
+            125
+          ],
+          "10": [
+            12,
+            12
+          ],
+          "11": [
+            19,
+            19
+          ],
+          "12": [
+            17,
+            17
+          ],
+          "13": [
+            21,
+            21
+          ],
+          "14": [
+            22,
+            22
+          ],
+          "15": [
+            3,
+            3
+          ],
+          "16": [
+            2,
+            2
+          ]
+        }
+      },
+      "candidate": {
+        "eye": [
+          -37,
+          80,
+          134
+        ],
+        "look": [
+          -127,
+          24,
+          112
+        ],
+        "clock": 367.69999999997594,
+        "sequence": 64,
+        "cameraVersion": 46,
+        "webglInstances": 268,
+        "webgpuInstances": 268,
+        "webglIndexCount": 1054809,
+        "webgpuIndexCount": 1054809,
+        "gpuOnly": 0,
+        "glOnly": 0,
+        "sameGeometry": 268,
+        "otherGeometry": 0,
+        "slots": {
+          "2": [
+            2,
+            2
+          ],
+          "3": [
+            2,
+            2
+          ],
+          "4": [
+            3,
+            3
+          ],
+          "5": [
+            65,
+            65
+          ],
+          "6": [
+            69,
+            69
+          ],
+          "7": [
+            8,
+            8
+          ],
+          "8": [
+            13,
+            13
+          ],
+          "9": [
+            10,
+            10
+          ],
+          "10": [
+            12,
+            12
+          ],
+          "11": [
+            19,
+            19
+          ],
+          "12": [
+            17,
+            17
+          ],
+          "13": [
+            21,
+            21
+          ],
+          "14": [
+            22,
+            22
+          ],
+          "15": [
+            3,
+            3
+          ],
+          "16": [
+            2,
+            2
+          ]
+        }
+      },
+      "images": {
+        "fullMaeBefore": 1.7266477927183495,
+        "fullMaeAfter": 0.5779176369691507,
+        "changedPixels": 8465,
+        "changedMaeBefore": 57.014491041543614,
+        "changedMaeAfter": 2.454617050600512,
+        "improvedPixels": 7992
+      }
+    },
+    "west": {
+      "old": {
+        "eye": [
+          -91,
+          80,
+          134
+        ],
+        "look": [
+          -181,
+          24,
+          112
+        ],
+        "clock": 367.59999999997603,
+        "sequence": 101,
+        "cameraVersion": 165,
+        "webglInstances": 426,
+        "webgpuInstances": 766,
+        "webglIndexCount": 1730445,
+        "webgpuIndexCount": 3650232,
+        "gpuOnly": 340,
+        "glOnly": 0,
+        "sameGeometry": 192,
+        "otherGeometry": 234,
+        "slots": {
+          "2": [
+            2,
+            2
+          ],
+          "3": [
+            1,
+            1
+          ],
+          "4": [
+            1,
+            1
+          ],
+          "5": [
+            93,
+            93
+          ],
+          "6": [
+            96,
+            96
+          ],
+          "7": [
+            42,
+            155
+          ],
+          "8": [
+            44,
+            163
+          ],
+          "9": [
+            37,
+            145
+          ],
+          "10": [
+            14,
+            14
+          ],
+          "11": [
+            19,
+            19
+          ],
+          "12": [
+            13,
+            13
+          ],
+          "13": [
+            29,
+            29
+          ],
+          "14": [
+            27,
+            27
+          ],
+          "15": [
+            4,
+            4
+          ],
+          "16": [
+            4,
+            4
+          ]
+        }
+      },
+      "candidate": {
+        "eye": [
+          -91,
+          80,
+          134
+        ],
+        "look": [
+          -181,
+          24,
+          112
+        ],
+        "clock": 367.69999999997594,
+        "sequence": 82,
+        "cameraVersion": 166,
+        "webglInstances": 426,
+        "webgpuInstances": 426,
+        "webglIndexCount": 1730445,
+        "webgpuIndexCount": 1730445,
+        "gpuOnly": 0,
+        "glOnly": 0,
+        "sameGeometry": 426,
+        "otherGeometry": 0,
+        "slots": {
+          "2": [
+            2,
+            2
+          ],
+          "3": [
+            1,
+            1
+          ],
+          "4": [
+            1,
+            1
+          ],
+          "5": [
+            93,
+            93
+          ],
+          "6": [
+            96,
+            96
+          ],
+          "7": [
+            42,
+            42
+          ],
+          "8": [
+            44,
+            44
+          ],
+          "9": [
+            37,
+            37
+          ],
+          "10": [
+            14,
+            14
+          ],
+          "11": [
+            19,
+            19
+          ],
+          "12": [
+            13,
+            13
+          ],
+          "13": [
+            29,
+            29
+          ],
+          "14": [
+            27,
+            27
+          ],
+          "15": [
+            4,
+            4
+          ],
+          "16": [
+            4,
+            4
+          ]
+        }
+      },
+      "images": {
+        "fullMaeBefore": 2.7385058280749197,
+        "fullMaeAfter": 0.8885513696915064,
+        "changedPixels": 11844,
+        "changedMaeBefore": 66.6066362715299,
+        "changedMaeAfter": 2.009371833839919,
+        "improvedPixels": 11397
+      }
+    },
+    "return": {
+      "old": {
+        "eye": [
+          -37,
+          80,
+          134
+        ],
+        "look": [
+          -127,
+          24,
+          112
+        ],
+        "clock": 367.59999999997603,
+        "sequence": 133,
+        "cameraVersion": 285,
+        "webglInstances": 265,
+        "webgpuInstances": 621,
+        "webglIndexCount": 1045788,
+        "webgpuIndexCount": 2903979,
+        "gpuOnly": 356,
+        "glOnly": 0,
+        "sameGeometry": 133,
+        "otherGeometry": 132,
+        "slots": {
+          "2": [
+            2,
+            2
+          ],
+          "3": [
+            2,
+            2
+          ],
+          "4": [
+            3,
+            3
+          ],
+          "5": [
+            64,
+            65
+          ],
+          "6": [
+            69,
+            69
+          ],
+          "7": [
+            8,
+            121
+          ],
+          "8": [
+            12,
+            138
+          ],
+          "9": [
+            9,
+            125
+          ],
+          "10": [
+            12,
+            12
+          ],
+          "11": [
+            19,
+            19
+          ],
+          "12": [
+            17,
+            17
+          ],
+          "13": [
+            21,
+            21
+          ],
+          "14": [
+            22,
+            22
+          ],
+          "15": [
+            3,
+            3
+          ],
+          "16": [
+            2,
+            2
+          ]
+        }
+      },
+      "candidate": {
+        "eye": [
+          -37,
+          80,
+          134
+        ],
+        "look": [
+          -127,
+          24,
+          112
+        ],
+        "clock": 367.69999999997594,
+        "sequence": 102,
+        "cameraVersion": 286,
+        "webglInstances": 265,
+        "webgpuInstances": 268,
+        "webglIndexCount": 1045788,
+        "webgpuIndexCount": 1054809,
+        "gpuOnly": 3,
+        "glOnly": 0,
+        "sameGeometry": 265,
+        "otherGeometry": 0,
+        "slots": {
+          "2": [
+            2,
+            2
+          ],
+          "3": [
+            2,
+            2
+          ],
+          "4": [
+            3,
+            3
+          ],
+          "5": [
+            64,
+            65
+          ],
+          "6": [
+            69,
+            69
+          ],
+          "7": [
+            8,
+            8
+          ],
+          "8": [
+            12,
+            13
+          ],
+          "9": [
+            9,
+            10
+          ],
+          "10": [
+            12,
+            12
+          ],
+          "11": [
+            19,
+            19
+          ],
+          "12": [
+            17,
+            17
+          ],
+          "13": [
+            21,
+            21
+          ],
+          "14": [
+            22,
+            22
+          ],
+          "15": [
+            3,
+            3
+          ],
+          "16": [
+            2,
+            2
+          ]
+        }
+      },
+      "images": {
+        "fullMaeBefore": 1.726715087890625,
+        "fullMaeAfter": 0.577903551933093,
+        "changedPixels": 8465,
+        "changedMaeBefore": 57.02421736562315,
+        "changedMaeAfter": 2.4583579444772594,
+        "improvedPixels": 7991
+      }
+    }
+  }
+}
