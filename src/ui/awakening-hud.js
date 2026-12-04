@@ -10,19 +10,17 @@ export function awakeningHudState(state,{selecting=false,blocked=false}={}){
     label:selecting?'Cancelar selección de Despertar':ready?'Despertar disponible: bendecir una planta o muralla':`Energía de Despertar: ${Math.floor(progress)} de 100`,
     caption:'Despertar'};
 }
-// Keep the native action sizes and use the right-hand part of the tutorial reserve.
 export function awakeningHudPlacement(dims,{statsRight=0,menuLeft=dims.w,safeBottom=0}={}){
-  const {w,h,header,reserve,portrait,short}=dims;
+  const {w,h,header,portrait,compact,aw,actionBottom,actionGap}=dims;
   if(portrait){
-    const gap=short?3:4,aw=dims.aw,ah=aw/.715,total=4*ah+3*gap;
-    const actionTop=header+Math.max(5,(h-reserve-header-total)/2);
-    const top=actionTop+total+gap;
-    const diameter=Math.min(clamp(w*.27,78,112),Math.max(44,(h-top-Math.max(8,safeBottom+4))/1.25));
+    const top=actionBottom+actionGap;
+    const preferred=compact?clamp(w*.215,58,86):clamp(w*.27,78,112);
+    const diameter=Math.min(preferred,Math.max(44,(h-top-Math.max(8,safeBottom+4))/1.25));
     return {portrait:true,right:Math.max(6,12+(aw-diameter)/2),top,width:diameter,height:diameter*1.25,noticeOffset:0};
   }
-  const left=statsRight+16,available=menuLeft-12-left;
-  if(available>=128)return {portrait:false,left,top:short?7:8,width:Math.min(520,available),height:short?54:92,noticeOffset:0};
-  return {portrait:false,left:12,top:header+8,width:Math.min(240,w-dims.aw-36),height:48,noticeOffset:58};
+  const left=statsRight+(compact?10:16),available=menuLeft-(compact?8:12)-left;
+  if(available>=128)return {portrait:false,compact,left,top:compact?7:8,width:Math.min(compact?180:520,available),height:compact?54:92,noticeOffset:0};
+  return {portrait:false,compact:true,left:12,top:header+8,width:Math.min(180,w-aw-36),height:48,noticeOffset:58};
 }
 export class AwakeningHud {
   constructor(stage,onActivate){
@@ -52,6 +50,7 @@ export class AwakeningHud {
     const safeBottom=parseFloat(getComputedStyle(this.element.querySelector('.awakening-safe-probe')).paddingBottom)||0;
     const placement=awakeningHudPlacement(dims,{statsRight:dims.statsRight??days.offsetLeft+days.offsetWidth,menuLeft:dims.menuLeft??menu.offsetLeft,safeBottom});
     this.element.classList.toggle('is-medallion',placement.portrait);
+    this.element.classList.toggle('is-compact-panel',placement.compact===true);
     this.element.classList.toggle('is-compact-medallion',placement.portrait&&placement.width<65);
     Object.assign(this.element.style,{left:placement.left===undefined?'auto':placement.left+'px',right:placement.right===undefined?'auto':`max(${placement.right}px, env(safe-area-inset-right, 0px))`,top:placement.top+'px',width:placement.width+'px',height:placement.height+'px'});
     this.element.style.setProperty('--awakening-size',placement.width+'px');

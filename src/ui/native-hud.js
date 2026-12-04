@@ -2,7 +2,7 @@ import {PROFILES} from '../simulation/workforce.js';
 const ASSETS={"clock":{"src":"/assets/8aae5661f2fa69db9658bf5ecb9c5767e08877e758d8c10394fc47bad6f19f12.webp","w":564,"h":283},"menu":{"src":"/assets/15c035b22c32c6475cdfca3ea96bd7b4c7e8255968e4fff3c4cf19d86934f0b6.webp","w":226,"h":227},"money":{"src":"/assets/2f6d7137d209872c4b0dc9ab67fca2b88955ab6a1c08d7dcbb37945cc64c58aa.webp","w":384,"h":180},"days":{"src":"/assets/faa4ca12fa71b6dd1aaba0940b8fea2723c9276b75e04daa5dd64c158e230346.webp","w":376,"h":190},"magic_portrait":{"src":"/assets/cc103f0d5cac486871c8c070d1465e3aa8e3218948bc0266939520631be07cb4.webp","w":386,"h":533},"magic_icon":{"src":"/assets/755a044fefa2a29137c8b5e213a7a040499f65530dd24b139c07b5a254fd64d3.webp","w":386,"h":271},"home_portrait":{"src":"/assets/e5dbef00da6fab8fd760878fd8f57bcacaa79838a0eec8bcb98df678da66baca.webp","w":388,"h":534},"home_icon":{"src":"/assets/2237da22fd5f9eda1fedf41fce233359c03f732b041449ba8372cf165d3098f9.webp","w":388,"h":272},"build_portrait":{"src":"/assets/c6efbc1c3da96a7dbec3031d90cd6442997ab3b2ca9c6210465a399da5630707.webp","w":362,"h":525},"build_icon":{"src":"/assets/8f26219966da5f2117c92df8bb13ba11281d8043c51de67781d1632b22f6d4ce.webp","w":362,"h":267},"grow_portrait":{"src":"/assets/605332279abc92058cb1aaca2b0eaea121bf7fac1b781ebdb50f237a16b476e8.webp","w":379,"h":530},"grow_icon":{"src":"/assets/7eace4ffe1ed50dc719837c11a76ec5ee62ca9a5eaa89e5c4a8f74cbe6f533c5.webp","w":379,"h":270},"home_landscape":{"src":"/assets/ec29bd872518abd35025af1371c3c492e2a567864c197774006de1c0710c111d.webp","w":538,"h":240},"build_landscape":{"src":"/assets/fe834379da868be53063f5c18edd5fda12c7a4cd3e294423926d550cb6e3c382.webp","w":539,"h":253},"grow_landscape":{"src":"/assets/78267f56819091729667f01fb6d897ad9d02f79b53344e7081a99c7f18a83468.webp","w":530,"h":243},"magic_landscape":{"src":"/assets/6c6d3317c65308cbee40235096524a15c15e49f829892a020a48f75e8685222c.webp","w":533,"h":238},"event0":{"src":"/assets/d5c788ca2e21450b530dd35c50bca87a59a519e59bc3fce344734e62f9b359a0.webp","w":254,"h":270},"event1":{"src":"/assets/8edf0911cd701ef25a58ff49eb809c5d3c52e270a1894db53217a1ea6aa2da40.webp","w":255,"h":270},"event2":{"src":"/assets/c5771fa1ddaff1580eb4789befbd6b2a7af505e6d920510e74c83b1c7b9523fd.webp","w":253,"h":271},"event3":{"src":"/assets/423a4f13b57643565bae29bee905576d45298b308a4ddb26c1b5cdca347f3776.webp","w":256,"h":270},"event4":{"src":"/assets/7e75334cb421ba0e800efa51f18de19bcc744aa18d90437f92bf391a7f9ea09f.webp","w":253,"h":270},"event5":{"src":"/assets/53052e0e2c6fc34e82b029f73b85ce1e18db6650175470cce178558bb8c56cd9.webp","w":258,"h":287},"event6":{"src":"/assets/1becf2512c632e7ee19ce6503bec5e12f71c640b2607443cadfedb5756d3a22c.webp","w":276,"h":274},"event7":{"src":"/assets/fa1bfa176a181c41168d6bc78ec3c2d3f3af7734a80b6d85eff7d56811ec5164.webp","w":274,"h":274},"event8":{"src":"/assets/d999655b7cd41a90257fc9b1aeee1f65943af7824a045e5d9aa27b6986dda281.webp","w":274,"h":274},"event9":{"src":"/assets/0432c38cbe92ffcaade70fc6ad25de7a31234830dc7708496db6295ad23a38f5.webp","w":278,"h":275},"event10":{"src":"/assets/74c841e8225280d4f49395939c952d5e8564c326499f3e00849e30fec1fb8235.webp","w":275,"h":276},"event11":{"src":"/assets/6f313910632fac90c3a734ea388cfd084e1a67da1b49b500341cc32cfc17de64.webp","w":278,"h":276},"frame_tl":{"src":"/assets/40a61c20a9d5ed438c3bc5ce179b709c530c3a11ebabe526b2cd2161cef231eb.webp","w":400,"h":330},"frame_tr":{"src":"/assets/bffafe36394af2197e45157a7d8446253b2ab04c63dfa9af0a58859056aecf0c.webp","w":400,"h":330},"frame_bl":{"src":"/assets/15e4f1dcdd47087b55f9abc31d68377e6254ebbc96572cd421accac338f01c96.webp","w":400,"h":330},"frame_br":{"src":"/assets/9c8cb3d5ead5f50805fb816624afaad9a1e3ae7b0e3dc89546ad6fd3876d2079.webp","w":400,"h":330},"frame_top":{"src":"/assets/3df178d306f9767aac989fa9bc299893b3b42b62c73643ebac646e9c771380be.webp","w":371,"h":76},"frame_bottom":{"src":"/assets/79cf0c4ee63beb11d5c3a5c4670f66d137adc0a4b7318549c06415a03fb33414.webp","w":372,"h":79},"frame_left":{"src":"/assets/8f90d7879e2a5de70620ad056cde360b8fd32efc85c37accd0f276c6af5fa14f.webp","w":76,"h":285},"frame_right":{"src":"/assets/94a85d221080ddcc330ae43c893025ada6e08dee0465118986926815c594d161.webp","w":76,"h":285},"frame_center":{"src":"/assets/4ffab9c826102746dc0cf37b7ad9bc2ddfdb0c833e051ac43243696a5e750fa3.webp","w":471,"h":436},"coin":{"src":"/assets/a4b7f0c0d5bb4ec2de72b1f0d45a7fe2e59b3361046c566371966b0fa15f9943.webp","w":155,"h":180},"npc_young_man":{"src":"/assets/4fdea4698e4308c6ea9a40821dcd2dc46f332662369c5c9aea9551a3fe361eeb.webp","w":384,"h":384},"npc_young_woman":{"src":"/assets/2ae26ee9cc2a5a7401ced2765b9efb9b7b957f9dc8a7a3f766dd5d5cba73ec91.webp","w":384,"h":384},"npc_older_man":{"src":"/assets/19584027a66d55c0a40cfe5ca011bff2ead928587bb96d0d9b4dbabfc36d3e80.webp","w":384,"h":384},"npc_older_woman":{"src":"/assets/c06aa7c656af40850d63c6dcc31a131e0cc4db34006333a5f1c86afae9628b5c.webp","w":384,"h":384}};
 export {ASSETS};
 export const hudMarkup="<div id=\"hud\">\n<div class=\"stat clock\" id=\"clock\"><img data-sprite=\"clock\" alt=\"Reloj solar\"><span class=\"value\" id=\"clockValue\">07:05</span></div>\n<div class=\"stat money\" id=\"money\"><img data-sprite=\"money\" alt=\"Dinero\"><span class=\"value\" id=\"moneyValue\">1.000</span></div>\n<div class=\"stat days\" id=\"days\"><img data-sprite=\"days\" alt=\"Supervivencia\"><span class=\"value\" id=\"dayValue\">Día 1</span></div>\n<button id=\"menuButton\" aria-label=\"Abrir menú de pausa\" title=\"Menú · Escape\"><img data-sprite=\"menu\" alt=\"\"></button>\n<nav id=\"actions\" aria-label=\"Acciones de la granja\">\n<button data-menu=\"home\" title=\"Volver al centro de trabajo · 1\"><img class=\"landscape-art\" data-sprite=\"home_landscape\" alt=\"\"><img class=\"portrait-art\" data-sprite=\"home_portrait\" alt=\"\"><span class=\"action-label\">Volver</span></button>\n<button data-menu=\"build\" title=\"Construir · 2\"><img class=\"landscape-art\" data-sprite=\"build_landscape\" alt=\"\"><img class=\"portrait-art\" data-sprite=\"build_portrait\" alt=\"\"><span class=\"action-label\">Construir</span></button>\n<button data-menu=\"grow\" title=\"Cultivar · 3\"><img class=\"landscape-art\" data-sprite=\"grow_landscape\" alt=\"\"><img class=\"portrait-art\" data-sprite=\"grow_portrait\" alt=\"\"><span class=\"action-label\">Cultivar</span></button>\n<button data-menu=\"magic\" class=\"magic-ready\" title=\"Magia · 4\"><img class=\"landscape-art\" data-sprite=\"magic_landscape\" alt=\"\"><img class=\"portrait-art\" data-sprite=\"magic_portrait\" alt=\"\"><span class=\"action-label\">Magia</span></button>\n</nav></div>";
-const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));let dims;
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const HIRING_RULES={dawnMinute:425,maxPerType:Number.MAX_SAFE_INTEGER};
 const fmt=n=>n.toLocaleString(globalThis.WildGuardiansLanguage?.locale()??'es-ES');const hhmm=n=>`${String(Math.floor(n/60)%24).padStart(2,'0')}:${String(Math.floor(n%60)).padStart(2,'0')}`;const image=id=>`<img src="${ASSETS[id].src}" alt="">`;
 const NPC_TYPES=[['youngMale','young_man','Hombre joven',true,true],['youngFemale','young_woman','Mujer joven',true,false],['olderMale','older_man','Hombre mayor',false,true],['olderFemale','older_woman','Mujer mayor',false,false]].map(([id,key,name,young,male])=>({id,key,name,young,male,wage:PROFILES.find(p=>p.id===id).wage,speed:young?1.5:1,shiftMinutes:male?600:720,start:425,end:male?1025:1145}));export {NPC_TYPES};
@@ -24,17 +24,63 @@ export function hiringMarkup(state){
  <footer class="hiring-footer"><div class="hiring-budget"><div><span>Disponible</span><strong id="hireAvailable"></strong></div><div><span>Coste de hoy</span><strong id="hireCost"></strong></div><div><span>Saldo restante</span><strong id="hireBalance"></strong></div></div><p id="hireBudgetMessage" role="status" aria-live="polite"></p><div class="hire-confirm-row"><button type="button" class="hire-clear" data-hire="clear">Poner a cero</button><button type="button" class="wood-button hire-confirm" data-hire="confirm" id="hireConfirm" disabled>Contratar y empezar</button></div></footer>
  </section>`;
 }
-export function layoutHud(stage){const $=id=>stage.querySelector("#"+id);const w=stage.clientWidth,h=stage.clientHeight,p=h>w*1.08,short=h<500,reserve=p?Math.min(125,h*.16):short?62:Math.min(120,h*.17),header=p?112:short?71:103;dims={w,h,portrait:p,short,reserve,header,aw:180};stage.classList.toggle('portrait',p);stage.classList.toggle('short',short);stage.style.setProperty('--reserve',reserve+'px');stage.style.setProperty('--header',header+'px');
- let clockW,moneyW,moneyX,dayX,timeY=10,moneyY,dayY;
- if(p){clockW=clamp(w*.34,106,145);moneyW=clamp(w*.34,113,155);moneyX=clockW+17;dayX=moneyX;moneyY=8;dayY=57;$('menuButton').style.cssText=`right:9px;top:12px;width:${w<355?45:50}px;height:${w<355?45:50}px`}
- else{clockW=short?132:184;moneyW=short?128:173;moneyX=clockW+27;dayX=moneyX+moneyW+11;moneyY=short?13:23;dayY=moneyY;$('menuButton').style.cssText=`right:${short?10:17}px;top:12px;width:${short?49:66}px;height:${short?49:66}px`}
- function box(id,x,y,ww){let ar=ASSETS[id].h/ASSETS[id].w;$(id).style.left=x+'px';$(id).style.top=y+'px';$(id).style.width=ww+'px';$(id).style.height=ww*ar+'px'}box('clock',12,timeY,clockW);box('money',moneyX,moneyY,moneyW);box('days',dayX,dayY,moneyW);
- if(p){$('moneyValue').style.fontSize=(w<360?15:17)+'px';$('dayValue').style.fontSize=(w<360?14:16)+'px';$('clockValue').style.fontSize='18px'}else{$('moneyValue').style.fontSize='';$('dayValue').style.fontSize='';$('clockValue').style.fontSize=''}
- const gap=short?3:p?4:6,avail=h-header-reserve-10-3*gap;let aw=p?Math.min(clamp(w*.24,78,108),avail/4*.715):Math.min(clamp(w*.155,164,221),avail/4*2.17);aw=Math.max(58,aw);dims.aw=aw;let ah=p?aw/.715:aw/2.17,total=ah*4+3*gap,navY=header+Math.max(5,(h-reserve-header-total)/2);$('actions').style.top=navY+'px';$('actions').style.gap=gap+'px';stage.style.setProperty('--action-w',aw+'px');stage.style.setProperty('--hud-actions-safe-right',p?'0px':(aw+24)+'px');stage.style.setProperty('--action-font',(p?clamp(aw*.143,10,15):clamp(aw*.082,11,18))+'px');
- const ew=p?Math.min(240,w-aw-35):short?208:254;$('events').style.width=ew+'px';$('events').style.left=(short?12:17)+'px';$('events').style.top=(header+(p?10:9))+'px';$('placementBanner').style.top=(header+8)+'px';
+export function layoutHud(stage){
+ const $=id=>stage.querySelector('#'+id);
+ const px=n=>n+'px';
+ const w=stage.clientWidth,h=stage.clientHeight,portrait=h>w*1.08,short=h<500;
+ const compact=portrait?w<=430||h<600:w<=1000||h<580;
+ const reserve=portrait?Math.min(125,h*.16):short?Math.min(62,h*.18):Math.min(120,h*.17);
+ const header=portrait?(compact?100:112):short?71:compact?78:103;
+ stage.classList.toggle('portrait',portrait);
+ stage.classList.toggle('short',short);
+ stage.classList.toggle('hud-compact',compact);
+ stage.style.setProperty('--reserve',px(reserve));
+ stage.style.setProperty('--header',px(header));
+
+ const statScale=compact?clamp(w/1000,.64,.78):1;
+ const clockW=portrait?(compact?clamp(w*.285,90,121):clamp(w*.34,106,145)):184*statScale;
+ const moneyW=portrait?(compact?clamp(w*.30,96,132):clamp(w*.34,113,155)):173*statScale;
+ const clockX=compact?10:12;
+ const moneyX=clockX+clockW+(portrait?5:compact?10:15);
+ const dayX=portrait?moneyX:moneyX+moneyW+(compact?6:11);
+ const moneyY=portrait?8:compact?13:23;
+ const dayY=portrait?(compact?51:57):moneyY;
+ function box(id,x,y,width){
+  Object.assign($(id).style,{left:px(x),top:px(y),width:px(width),height:px(width*ASSETS[id].h/ASSETS[id].w)});
+ }
+ box('clock',clockX,10,clockW);
+ box('money',moneyX,moneyY,moneyW);
+ box('days',dayX,dayY,moneyW);
+ $('clockValue').style.fontSize=compact?px(clamp(clockW*.12,14,17)):portrait?'18px':'';
+ $('moneyValue').style.fontSize=compact?px(clamp(moneyW*.112,13,16)):portrait?'17px':'';
+ $('dayValue').style.fontSize=compact?px(clamp(moneyW*.103,12,15)):portrait?'16px':'';
+ const menuRight=portrait?9:compact?10:17;
+ const menuSize=compact?(portrait?44:clamp(w*.06,44,52)):portrait?50:66;
+ Object.assign($('menuButton').style,{right:px(menuRight),top:'12px',width:px(menuSize),height:px(menuSize)});
+
+ const nav=$('actions'),actionCount=nav.children.length;
+ const actionGap=short?3:portrait||compact?4:6,ratio=portrait?.715:2.17;
+ const desiredWidth=portrait?(compact?clamp(w*.206,60,88):clamp(w*.24,78,108)):
+  compact?clamp(w*.15,96,146):clamp(w*.155,164,221);
+ const minWidth=compact&&!portrait?96:58;
+ const available=h-header-reserve-10-(actionCount-1)*actionGap;
+ // Leave the entire compact button tappable, including its transparent sprite edges.
+ const aw=Math.max(minWidth,Math.min(desiredWidth,available/actionCount*ratio));
+ const actionHeight=aw/ratio*actionCount+(actionCount-1)*actionGap;
+ const actionTop=header+Math.max(5,(h-reserve-header-actionHeight)/2);
+ nav.style.top=px(actionTop);
+ nav.style.gap=px(actionGap);
+ stage.style.setProperty('--action-w',px(aw));
+ stage.style.setProperty('--hud-actions-safe-right',portrait?'0px':px(aw+(short&&w<=600?30:24)));
+ stage.style.setProperty('--action-font',px(portrait?clamp(aw*.143,10,15):clamp(aw*.082,compact?10:11,18)));
+
+ Object.assign($('events').style,{width:px(portrait?Math.min(240,w-aw-35):short?208:254),
+  left:px(short?12:17),top:px(header+(portrait?10:9))});
+ $('placementBanner').style.top=px(header+8);
  // These bounds remain valid while the HUD is display:none during loading.
- dims.statsRight=dayX+moneyW;dims.menuLeft=w-parseFloat($('menuButton').style.right)-parseFloat($('menuButton').style.width);
- return dims; }
+ return {w,h,portrait,short,compact,reserve,header,aw,actionBottom:actionTop+actionHeight,actionGap,
+  statsRight:dayX+moneyW,menuLeft:w-menuRight-menuSize};
+}
 export function framePaint(host,dims,A){const c=host.querySelector('.frame-canvas');if(!c)return;const panel=c.parentElement,w=panel.clientWidth,h=panel.clientHeight,dpr=Math.min(devicePixelRatio||1,2);c.width=Math.ceil(w*dpr);c.height=Math.ceil(h*dpr);const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);const cw=dims.short?74:dims.portrait?81:98,ch=cw*330/400;
  ctx.drawImage(A.frame_center,cw*.32,cw*.33,w-cw*.64,h-cw*.66);
  const barX=cw*.966,barW=w-barX*2;
