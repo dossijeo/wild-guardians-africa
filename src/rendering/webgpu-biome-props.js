@@ -130,7 +130,9 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
  function maskVisible(record,removed){let changed=false;for(const mesh of record.meshes)changed=applyMeshMask(mesh,record,removed)||changed;if(record.visibleSnapshot){const snapshot=record.visibleSnapshot;snapshot.incomplete=snapshot.instances.some((items,slot)=>{const represented=new Set(snapshot.represented[slot].map(item=>item.id));return items.some(item=>!removed.has(item.id)&&!snapshot.culled?.[slot]?.has(item.id)&&!represented.has(item.id));});publishTrees(snapshot,removed);changed=true;}if(changed)onSelectableChange?.();}
  function decorationLod(slot){
   const group=treeGroups?.[slot];
-  return group>=2&&group<=4&&!nativeAssetClipRequired(slot,state.biome)&&!prototypes?.[slot]?.water;
+  const water=prototypes?.[slot]?.water;
+  if(slot===19&&state.biome==='sabana'&&water)return true;
+  return group>=2&&group<=4&&!nativeAssetClipRequired(slot,state.biome)&&!water;
  }
  function lodGroups(slot,all){
   const proto=prototypes?.[slot];
@@ -154,13 +156,94 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
  function lodPrototype(slot,level){const proto=prototypes[slot];if(!level)return proto;if(!proto.nearDistance)proto.originalMaterial=proto.material;if(!proto.originalMaterial){const material=own(proto.material.isNodeMaterial?cloneWebGpuNodeMaterial(proto.material):proto.material.clone());material.map=proto.originalMaps.baseColor??null;material.normalMap=proto.originalMaps.normal??null;material.roughnessMap=material.metalnessMap=proto.originalMaps.metallicRoughness??null;material.colorNode=null;material.roughnessNode=null;material.metalnessNode=null;if(material.castShadowNode)material.castShadowNode=biomeShadowCutout(material.map,{clip:nativeAssetClipRequired(slot,state.biome)}).node;material.needsUpdate=true;proto.originalMaterial=material;}const geometry=level===1?proto.originalGeometry:loadLodSource(slot,level-1).geometry;return {...proto,geometry,material:proto.originalMaterial,nearBounds:null,water:null};}
  function scheduleLodRefresh(){if(closed||lodRefreshQueued||!lodEye)return;lodRefreshQueued=true;queueMicrotask(()=>{lodRefreshQueued=false;if(closed||!lodEye||!prototypes)return;const removed=suppressed();for(const record of chunks.values()){if(record.visibleExtra)continue;const key=lodKey(record,removed);if(record.pending){if(!record.pending.lodOnly||record.pending.lodKey===key)continue;cancelPending(record);}if(key!==record.lodKey)rebuild(record,removed,null,null,true);}});}
  function updateCamera(camera){if(closed)return;if(!camera?.isCamera||![camera.position.x,camera.position.y,camera.position.z].every(Number.isFinite))throw TypeError('Invalid biome LOD camera');const eye=camera.position.toArray();if(lodEye&&eye.every((value,index)=>value===lodEye[index]))return;lodEye=eye;scheduleLodRefresh();scheduleNear();}
- function buildMeshes(record,suppressed,onlySlots){const next=[],dummy=new THREE.Object3D();next.lodKey=lodKey(record,suppressed);
-  try{for(let slot=0;slot<slotCount;slot++){if(onlySlots&&!onlySlots.has(slot))continue;const base=prototypes[slot],all=coordinator?record.instances[slot]:record.instances[slot].filter(p=>!suppressed.has(p.id));if(!base||!all.length)continue;const groups=lodGroups(slot,all);for(const group of groups){const proto=lodPrototype(slot,group.level),items=group.items;const clipped=nativeAssetClipRequired(slot,state.biome);let mesh;if(instanceContract==='native'){const geometry=clipped||proto.nearBounds?cloneChunkGeometry(proto.geometry):proto.geometry;if(clipped)installChunkClipBounds(geometry,record.cx,record.cz,items.length);mesh=new THREE.InstancedMesh(geometry,proto.material,items.length);for(let i=0;i<items.length;i++){const p=items[i];dummy.position.set(p.x-record.cx*48,p.y,p.z-record.cz*48);dummy.rotation.y=p.yaw;dummy.scale.set(p.sx,p.sy,p.sz);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);}mesh.instanceMatrix.needsUpdate=true;}else{const geometry=new THREE.InstancedBufferGeometry();for(const [name,value] of Object.entries(proto.geometry.attributes))geometry.setAttribute(name,cloneChunkAttribute(value));geometry.setIndex(proto.geometry.index?cloneChunkAttribute(proto.geometry.index):null);const offsets=new Float32Array(items.length*3),scales=new Float32Array(items.length*3),rotations=new Float32Array(items.length*2),bounds=new THREE.Box3(),box=new THREE.Box3();for(let i=0;i<items.length;i++){const p=items[i];offsets.set([p.x-record.cx*48,p.y,p.z-record.cz*48],3*i);scales.set([p.sx,p.sy,p.sz],3*i);rotations.set([Math.cos(p.yaw),Math.sin(p.yaw)],2*i);dummy.position.set(offsets[3*i],p.y,offsets[3*i+2]);dummy.rotation.y=p.yaw;dummy.scale.set(p.sx,p.sy,p.sz);dummy.updateMatrix();bounds.union(box.copy(proto.geometry.boundingBox).applyMatrix4(dummy.matrix));}geometry.setAttribute('wgOffset',new THREE.InstancedBufferAttribute(offsets,3));geometry.setAttribute('wgScale',new THREE.InstancedBufferAttribute(scales,3));geometry.setAttribute('wgRotation',new THREE.InstancedBufferAttribute(rotations,2));if(clipped)installChunkClipBounds(geometry,record.cx,record.cz,items.length);geometry.instanceCount=items.length;geometry.boundingBox=bounds;geometry.boundingSphere=bounds.getBoundingSphere(new THREE.Sphere());mesh=new THREE.Mesh(geometry,proto.material);installInstanceRaycast(mesh,proto.geometry,items,record.cx,record.cz);}if(proto.nearBounds){const near=new THREE.InstancedBufferAttribute(new Float32Array(items.length*4),4);items.forEach((item,index)=>setNearTreeInstanceBounds(near,index,item,proto.nearBounds,record.cx,record.cz));mesh.geometry.setAttribute('wgNearBounds',near);const starts=new THREE.InstancedBufferAttribute(new Float32Array(items.length),1);items.forEach((item,index)=>starts.setX(index,record.nearFadeStarts?.get(item.id)??0));mesh.geometry.setAttribute('wgNearStart',starts);mesh.userData.wgNearSourceBounds=proto.nearBounds;}if(instanceContract!=='native'&&proto.nearBounds)packWebGpuStaticVertexLayout(mesh.geometry);mesh.position.set(record.cx*48,0,record.cz*48);mesh.receiveShadow=true;mesh.castShadow=true;if(base.artBounds)Object.assign(mesh.userData,base.artBounds);mesh.userData.nativePropSlot=slot;mesh.userData.wgVisibleItems=items;mesh.userData.spatialChunk=`${record.cx},${record.cz}`;registerMesh(mesh);meshSources.set(mesh,{prototype:base,level:group.level,items:JSON.stringify(items),geometry:mesh.geometry,material:mesh.material,baseGeometry:base.geometry,baseMaterial:base.material,waterGeometry:base.water?.geometry,waterMaterial:base.water?.material,castShadow:mesh.castShadow,receiveShadow:mesh.receiveShadow});next.push(mesh);if(proto.water){const geometry=installChunkClipBounds(cloneChunkGeometry(proto.water.geometry),record.cx,record.cz,items.length),water=new THREE.InstancedMesh(geometry,proto.water.material,items.length);
- if(geometry.hasAttribute('qaEdgeDistance')){
-   const scales=Float32Array.from(items,shoreScaleFor);
-   geometry.setAttribute('wgShoreScale',new THREE.InstancedBufferAttribute(scales,1));
+ function buildAssetWaterMesh(record,slot,base,items,dummy){
+  // The pool surface keeps its authored population when the solid bed changes LOD.
+  const {geometry:prototype,material}=base.water;
+  const geometry=installChunkClipBounds(cloneChunkGeometry(prototype),record.cx,record.cz,items.length);
+  const water=new THREE.InstancedMesh(geometry,material,items.length);
+  if(geometry.hasAttribute('qaEdgeDistance'))
+   geometry.setAttribute('wgShoreScale',new THREE.InstancedBufferAttribute(Float32Array.from(items,shoreScaleFor),1));
+  for(let i=0;i<items.length;i++){
+   const p=items[i];
+   dummy.position.set(p.x-record.cx*48,p.y,p.z-record.cz*48);dummy.rotation.y=p.yaw;dummy.scale.set(p.sx,p.sy,p.sz);dummy.updateMatrix();
+   water.setMatrixAt(i,dummy.matrix);
+  }
+  water.instanceMatrix.needsUpdate=true;
+  water.position.set(record.cx*48,0,record.cz*48);
+  if(!coordinator&&geometry.hasAttribute('wgShoreScale'))centerPoolForSorting(water,record.cx,record.cz);
+  water.receiveShadow=true;
+  water.userData.nativeFluid='asset';water.userData.nativePropSlot=slot;water.userData.spatialChunk=record.cx+','+record.cz;
+  if(coordinator)water.userData.wgVisibleItems=items;
+  registerMesh(water);
+  meshSources.set(water,{prototype:base,level:null,items:JSON.stringify(items),geometry,material,
+   baseGeometry:base.geometry,baseMaterial:base.material,waterGeometry:prototype,waterMaterial:material,
+   castShadow:water.castShadow,receiveShadow:water.receiveShadow});
+  return water;
  }
- for(let i=0;i<items.length;i++){const p=items[i];dummy.position.set(p.x-record.cx*48,p.y,p.z-record.cz*48);dummy.rotation.y=p.yaw;dummy.scale.set(p.sx,p.sy,p.sz);dummy.updateMatrix();water.setMatrixAt(i,dummy.matrix);}water.instanceMatrix.needsUpdate=true;water.position.copy(mesh.position);if(!coordinator&&geometry.hasAttribute('wgShoreScale'))centerPoolForSorting(water,record.cx,record.cz);water.receiveShadow=true;water.userData.nativeFluid='asset';water.userData.nativePropSlot=slot;if(coordinator)water.userData.wgVisibleItems=items;water.userData.spatialChunk=mesh.userData.spatialChunk;registerMesh(water);meshSources.set(water,{prototype:base,level:group.level,items:JSON.stringify(items),geometry:water.geometry,material:water.material,baseGeometry:base.geometry,baseMaterial:base.material,waterGeometry:base.water?.geometry,waterMaterial:base.water?.material,castShadow:water.castShadow,receiveShadow:water.receiveShadow});next.push(water);}}}}
+ function buildMeshes(record,suppressed,onlySlots){
+  const next=[],dummy=new THREE.Object3D();
+  next.lodKey=lodKey(record,suppressed);
+  try{
+   for(let slot=0;slot<slotCount;slot++){
+    if(onlySlots&&!onlySlots.has(slot))continue;
+    const base=prototypes[slot],all=coordinator?record.instances[slot]:record.instances[slot].filter(p=>!suppressed.has(p.id));
+    if(!base||!all.length)continue;
+    const clipped=nativeAssetClipRequired(slot,state.biome);
+    for(const {level,items} of lodGroups(slot,all)){
+     const proto=lodPrototype(slot,level);
+     let mesh;
+     if(instanceContract==='native'){
+      const geometry=clipped||proto.nearBounds?cloneChunkGeometry(proto.geometry):proto.geometry;
+      if(clipped)installChunkClipBounds(geometry,record.cx,record.cz,items.length);
+      mesh=new THREE.InstancedMesh(geometry,proto.material,items.length);
+      for(let i=0;i<items.length;i++){
+       const p=items[i];
+       dummy.position.set(p.x-record.cx*48,p.y,p.z-record.cz*48);dummy.rotation.y=p.yaw;dummy.scale.set(p.sx,p.sy,p.sz);dummy.updateMatrix();
+       mesh.setMatrixAt(i,dummy.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate=true;
+     }else{
+      const geometry=new THREE.InstancedBufferGeometry();
+      for(const [name,value] of Object.entries(proto.geometry.attributes))geometry.setAttribute(name,cloneChunkAttribute(value));
+      geometry.setIndex(proto.geometry.index?cloneChunkAttribute(proto.geometry.index):null);
+      const offsets=new Float32Array(items.length*3),scales=new Float32Array(items.length*3),rotations=new Float32Array(items.length*2);
+      const bounds=new THREE.Box3(),box=new THREE.Box3();
+      for(let i=0;i<items.length;i++){
+       const p=items[i];
+       offsets.set([p.x-record.cx*48,p.y,p.z-record.cz*48],3*i);
+       scales.set([p.sx,p.sy,p.sz],3*i);rotations.set([Math.cos(p.yaw),Math.sin(p.yaw)],2*i);
+       dummy.position.set(offsets[3*i],p.y,offsets[3*i+2]);dummy.rotation.y=p.yaw;dummy.scale.set(p.sx,p.sy,p.sz);dummy.updateMatrix();
+       bounds.union(box.copy(proto.geometry.boundingBox).applyMatrix4(dummy.matrix));
+      }
+      geometry.setAttribute('wgOffset',new THREE.InstancedBufferAttribute(offsets,3));
+      geometry.setAttribute('wgScale',new THREE.InstancedBufferAttribute(scales,3));
+      geometry.setAttribute('wgRotation',new THREE.InstancedBufferAttribute(rotations,2));
+      if(clipped)installChunkClipBounds(geometry,record.cx,record.cz,items.length);
+      geometry.instanceCount=items.length;geometry.boundingBox=bounds;geometry.boundingSphere=bounds.getBoundingSphere(new THREE.Sphere());
+      mesh=new THREE.Mesh(geometry,proto.material);
+      installInstanceRaycast(mesh,proto.geometry,items,record.cx,record.cz);
+     }
+     if(proto.nearBounds){
+      const near=new THREE.InstancedBufferAttribute(new Float32Array(items.length*4),4);
+      items.forEach((item,index)=>setNearTreeInstanceBounds(near,index,item,proto.nearBounds,record.cx,record.cz));
+      mesh.geometry.setAttribute('wgNearBounds',near);
+      const starts=new THREE.InstancedBufferAttribute(new Float32Array(items.length),1);
+      items.forEach((item,index)=>starts.setX(index,record.nearFadeStarts?.get(item.id)??0));
+      mesh.geometry.setAttribute('wgNearStart',starts);mesh.userData.wgNearSourceBounds=proto.nearBounds;
+      if(instanceContract!=='native')packWebGpuStaticVertexLayout(mesh.geometry);
+     }
+     mesh.position.set(record.cx*48,0,record.cz*48);mesh.receiveShadow=true;mesh.castShadow=true;
+     if(base.artBounds)Object.assign(mesh.userData,base.artBounds);
+     mesh.userData.nativePropSlot=slot;mesh.userData.wgVisibleItems=items;mesh.userData.spatialChunk=`${record.cx},${record.cz}`;
+     registerMesh(mesh);
+     meshSources.set(mesh,{prototype:base,level,items:JSON.stringify(items),geometry:mesh.geometry,material:mesh.material,
+      baseGeometry:base.geometry,baseMaterial:base.material,waterGeometry:base.water?.geometry,waterMaterial:base.water?.material,
+      castShadow:mesh.castShadow,receiveShadow:mesh.receiveShadow});
+     next.push(mesh);
+    }
+    if(base.water)next.push(buildAssetWaterMesh(record,slot,base,all,dummy));
+   }
+  }
   catch(error){for(const mesh of next)disposeMesh(mesh);throw error;}
   if(coordinator)for(const mesh of next)applyMeshMask(mesh,record,suppressed);
   return next;
@@ -287,13 +370,19 @@ export function createWebGpuBiomeProps({scene,state,pipelineAdmission=null,resou
   for(let slot=0;slot<slotCount;slot++){
    if(JSON.stringify(base.instances[slot])!==JSON.stringify(instances[slot]))continue;
    const meshes=base.meshes.filter(mesh=>mesh.userData.nativePropSlot===slot),groups=lodGroups(slot,instances[slot]);
-   if(!groups.length){if(!meshes.length)slots.add(slot);continue;}
-   let expected=0,valid=true;
-   for(const group of groups){const candidates=meshes.filter(mesh=>{const source=meshSources.get(mesh);return source?.prototype===prototypes[slot]&&source.level===group.level&&source.items===JSON.stringify(group.items);});
-    const count=1+(group.level===0&&prototypes[slot]?.water?1:0);expected+=count;
-    if(candidates.length!==count||candidates.some(mesh=>meshSources.get(mesh).mask!==JSON.stringify(group.items.filter(item=>!removed.has(item.id)))||!mesh.parent||mesh.parent.parent!==scene||!mesh.parent.visible||mesh.parent.layers.mask!==1||!mesh.parent.children.every(retainableMesh))){valid=false;break;}
-   }
-   if(valid&&meshes.length===expected)slots.add(slot);
+   if(prototypes[slot]?.water&&instances[slot].length)groups.push({level:null,items:instances[slot]});
+   if(meshes.length!==groups.length)continue;
+   const retained=groups.every(({level,items})=>{
+    const stamp=JSON.stringify(items),mask=JSON.stringify(items.filter(item=>!removed.has(item.id)));
+    const [mesh,...duplicates]=meshes.filter(mesh=>{
+     const source=meshSources.get(mesh);
+     return source?.prototype===prototypes[slot]&&source.level===level&&source.items===stamp;
+    });
+    const parent=mesh?.parent;
+    return !!mesh&&!duplicates.length&&meshSources.get(mesh).mask===mask&&parent?.parent===scene&&
+      parent.visible&&parent.layers.mask===1&&parent.children.every(retainableMesh);
+   });
+   if(retained)slots.add(slot);
   }
   return slots;
  }
