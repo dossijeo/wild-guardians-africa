@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {PerspectiveCamera} from 'three';
 import {nativeFarmArrivalRouteFixture} from './helpers/native-farm-arrival-route.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture as drawFixture,flush} from './helpers/remote-webgpu-fixture.js';
@@ -11,6 +12,7 @@ import {encounterMotionStartup,publishEncounterMotionStartup} from '../src/app/w
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {floorFloat32} from '../src/rendering/float32-time.js';
 import {nativeWorkerGraphicsFixture} from './helpers/native-task-consequence-graphics.js';
+import {createWebGpuPipelineAdmission} from '../src/rendering/webgpu-pipeline-admission.js';
 import {classifyWorkerEncounter,prepareWorkerEncounter} from '../src/simulation/encounters.js';
 import {copyRecoveredEncounterPose,sameRecoveredEncounter} from '../src/world/native-worker-route-recovery.js';
 
@@ -134,6 +136,73 @@ async function finishWoundedHomeArrival(world,route,worker,snapshot){
  assert.equal((await advance(world,2)).stepsExecuted,2);
  assert.deepEqual([...world.errors,...world.faults],[]);
 }
+
+for(const alreadyCompiling of [false,true])test(`ordinary wounded Home18 cancels superseded Idle ${alreadyCompiling?'during':'before'} compilation`, {timeout:35000}, async()=>{
+ let request,rig,admission,idleSignal,compileCalls=0;
+ let releaseHold,releaseIdle,releasePost,releaseCompile;
+ const hold=new Promise(resolve=>{releaseHold=resolve;}),allowIdle=new Promise(resolve=>{releaseIdle=resolve;}),
+  allowPost=new Promise(resolve=>{releasePost=resolve;}),allowCompile=new Promise(resolve=>{releaseCompile=resolve;});
+ const world=await setup(false,{ordinary:true,onPrepare(record){
+  if(record.kind==='home-route'&&record.resources.sourceRequest.recoveryHit){request=record;return hold;}
+ }});
+ try{
+  const before=await reachSecondHit(world),at=before.elapsed+.02,advancing=advance(world,2);
+  await until(()=>world.host.inspect().nativeCausalClock.committedThrough===at&&world.host.inspect().pendingSequence!==null);
+  await world.present();
+  let state=JSON.parse((await advancing).snapshot);
+  while(!state.workers[0].recoveryExitRemaining){
+   assert(state.elapsed<19);
+   state=JSON.parse((await advance(world)).snapshot);
+   await world.present();
+   if(!state.raid)await presentDepartedEncounter(world,state);
+  }
+  await until(()=>request);
+  const worker=state.workers[0],payloads=new Map();
+  world.authority.publishResidentTerrainForQa(payload=>payloads.set(`${payload.cx},${payload.cz}`,payload));
+  let selected;
+  const session={core:{selectChunk(x,z){selected=payloads.get(`${x},${z}`);assert(selected);},chunkPayload:()=>selected}};
+  rig=await nativeWorkerGraphicsFixture({state,worker,actor:worker.id,session,close(){}},
+   {clips:['Walk_Skip','Run','Idle'],idle:true,beforeBake:name=>name==='Idle'?allowIdle:undefined});
+  await until(()=>rig.roster.get(worker.id)?.hasBakedWalking());
+  const actor=rig.roster.get(worker.id),pose=actor.root.position.clone();
+  if(alreadyCompiling)releasePost();
+  admission=createWebGpuPipelineAdmission({scene:rig.scene,camera:new PerspectiveCamera(),
+   renderer:{...rig.renderer,async compileAsync(){if(++compileCalls===1&&alreadyCompiling)await allowCompile;}},pendingFramePost:()=>allowPost});
+  rig.admission.prepareAndPublish=(root,options,publish)=>{
+   idleSignal??=options.signal;
+   return admission.prepareAndPublish(root,options,publish);
+  };
+  releaseIdle();
+  const idleCompiles=alreadyCompiling?1:0;
+  await until(()=>idleSignal&&admission.status().active&&compileCalls===idleCompiles);
+  const support=rig.terrain.prepareNativeHomeRouteProposal(request.resources,{terrainManifest:rig.manifest});
+  assert(support?.valid());
+  const home=await rig.roster.prepareNativeHomeRouteProposal(support,{getPickTime:rig.getPickTime});
+  assert(home.valid());
+  assert(idleSignal.aborted,'The ordinary Idle request still holds the compiler ahead of Home18');
+  const ticket=admission.prepareTicket(home.request.object,home.request.options);
+  if(alreadyCompiling){
+   await eventLoop();
+   assert.equal(compileCalls,idleCompiles,'Home18 started before the cancelled driver compile settled');
+   releaseCompile();
+  }
+  releasePost();
+  assert((await ticket).valid());
+  assert.equal(compileCalls,idleCompiles+1);
+  assert(actor.root.position.equals(pose),'Home18 preparation moved the old worker');
+  assert.equal(actor.hasBakedIdle(),false);
+  assert(home.cancel());
+  await until(()=>actor.hasBakedIdle());
+  assert.equal(compileCalls,idleCompiles+2,'Cancelling Home18 did not restore the ordinary Idle admission');
+  assert(actor.root.position.equals(pose));
+  const retry=await rig.roster.prepareNativeHomeRouteProposal(support,{getPickTime:rig.getPickTime});
+  assert(retry.valid());
+  assert(retry.cancel());
+  assert.deepEqual(rig.errors,[]);
+ }finally{
+  releaseIdle();releasePost();releaseCompile();releaseHold();admission?.dispose();rig?.close();await world.close();
+ }
+});
 
 test('ordinary terminal Draw recovery retains wounded Home and its GetUp exit age',async()=>{
  const world=await setup(false,{ordinary:true}),ports=new MessageChannel();

@@ -65,7 +65,7 @@
       "body": 1,
       "recoveryHit": 29210,
       "executedAt": 18.739999999999814,
-      "clipAgeAtSubmit": 0,
+      "routeAgeAtSubmit": 0,
       "elapsedAfterNextStep": 18.759999999999813,
       "drained": true,
       "errors": []
@@ -87,11 +87,43 @@
       "body": 1,
       "recoveryHit": 29210,
       "executedAt": 18.739999999999814,
-      "clipAgeAtSubmit": 0,
+      "routeAgeAtSubmit": 0,
       "elapsedAfterNextStep": 18.759999999999813,
       "drained": true,
       "errors": []
     },
     "limit": "Both timed controls completed within the deadline. The direct Idle mark identifies the previous admission of the same rig in the second control. The original timeout has no internal timing marks and its blocking operand remains unverified. These wall-clock intervals do not measure cadence."
+  },
+  "home18IdleAdmissionCancellation": {
+    "scope": "Ordinary native lifecycle in the same fixture. The roster cancels only the unpublished stationary Idle admission for a wounded worker when Home18 takes the rig's material lock. The already visible pose remains valid, and cancelling Home18 gives stationary Idle another opportunity to publish.",
+    "negativeControl": "With the previous roster and the earlier frame post held, the ordinary Idle entered admission and remained eligible to invoke the compiler after Home18 had locked the rig. The regression failed before changing either pose or ticket.",
+    "deterministicControls": [
+      "Cancelling Idle before compilation removes that compilation and leaves Home18's ticket valid. Cancelling Home18 admits the same worker's Idle again and allows a new Home18 preparation.",
+      "Cancelling Idle after the driver call has started prevents publication. Home18 waits for that call to settle before starting its own compile. Cancellation and retry keep the same actor and the same stationary root."
+    ],
+    "regression": {"passed": 251, "failed": 0, "skipped": 0, "packagedWebGpuBuild": "passed"},
+    "hardware": {
+      "checkoutHeadAtStart": "3bfe87e2f",
+      "workerRosterBlob": "53dde8b6e612885eff87aa01d0d08257a9139b0f",
+      "rawSha256": "78b798e49442ed9cc18099b57200beafa24f940821d8093354eceff8c3584ea3",
+      "adapter": {"vendor": "nvidia", "architecture": "turing"},
+      "sourcePublication": 443,
+      "idleInstallStarted": true,
+      "idleSupersededBeforeCompile": true,
+      "sameRigCompileCallsBefore": {"color": 2, "shadow": 2},
+      "sameRigCompileCallsAfter": {"color": 1, "shadow": 1},
+      "readyTicket": 11,
+      "submittedWorldTicket": 12,
+      "drawSequence": 270,
+      "actor": 900011,
+      "body": 1,
+      "recoveryHit": 29210,
+      "executedAt": 18.739999999999814,
+      "routeAgeAtSubmit": 0,
+      "elapsedAfterNextStep": 18.759999999999813,
+      "drained": true,
+      "errors": []
+    },
+    "limit": "This qualifies the eliminated Idle compiler calls and the acquired packet. CPU regression ran alongside the NVIDIA candidate, so there is no wall-time or cadence comparison. The blocking operand of the original timeout remains unverified."
   }
 }
