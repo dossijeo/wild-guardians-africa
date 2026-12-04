@@ -382,9 +382,17 @@ la asignación original, con un solo golpe y drenaje normal.
 El checkpoint público del mismo segundo Home18 conserva el tramo pendiente y
 la mezcla de GetUp. Continuar espera los rigs antes de conectar el canal de
 preparación y presenta Home18 y Approach26 a la hora del guardado. La prueba
-determinista confirma Home19 y completa la incursión una vez. El guardado del
-segundo Home antes de adquirir los programas sigue bloqueado.
+determinista confirma Home19 y completa la incursión una vez.
 [Recibo de Continuar con el segundo Home adquirido](performance/native-desert-second-home-continue-20261204.json).
+
+El segundo Home18 pendiente también se puede guardar si el Approach26 ya
+está en ejecución y Zarzas permanece totalmente abierto y sin reserva. El
+guardado conserva el primer golpe y los 0,24 s completos de salida de GetUp.
+Continuar prepara otro Home18 en la nueva época. NVIDIA presentó ambos
+cuerpos a edad cero en el cuadro 83 a 37,772 s. Home19 retiró el cuerpo del
+trabajador en el cuadro 104, con Approach26 aún visible, un solo golpe en el
+snapshot y drenaje confirmado.
+[Recibo de Continuar con el segundo Home pendiente](performance/native-desert-pending-second-home-continue-20261204.json).
 
 Con Home18 ya adquirido y Approach26 en READY, el relevo conserva el
 corredor del trabajador, el reloj del portón y la solicitud pendiente

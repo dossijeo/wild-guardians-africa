@@ -37,7 +37,7 @@ static int restoreRaidFlightHome(double actor,double event,double village,double
  if(worker==s.workers.end())return -2;
  // A stopped worker restored before Home acquisition requests an ordinary
  // new route. The earlier world's prepared route is not part of the save.
- if(!count)return restoreNativeHomeRequest(actor,village,homeX,homeZ,yaw,run,walk,carry,budget,uint64_t(event));
+ if(!count)return restoreNativeHomeRequest(actor,village,homeX,homeZ,yaw,run,walk,carry,budget,uint64_t(event),{},hit,exitRemaining);
  if(s.attackRouteInput[s.attackRouteInput.size()-2]!=float(homeX)||
     s.attackRouteInput.back()!=float(homeZ))return -2;
  double x=worker->second.x,z=worker->second.z;
@@ -57,7 +57,8 @@ EMSCRIPTEN_KEEPALIVE int nav_intent_restore_raid_flight_home(double actor,double
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int nav_intent_restore_recovered_flight_home(double actor,double event,double hit,
     double village,double homeX,double homeZ,double yaw,double run,double walk,double carry,double budget,int count,double exitRemaining){
- if(!integer(event)||!integer(hit)||hit<=event||!std::isfinite(exitRemaining)||exitRemaining<0||exitRemaining>.24||count<1)return -1;
+ if(!integer(event)||!integer(hit)||hit<=event||!std::isfinite(exitRemaining)||exitRemaining<0||exitRemaining>.24||
+    count<0||(count==0&&exitRemaining!=.24))return -1;
  if(spatial_world_biome()!=1)return -4;
  return restoreRaidFlightHome(actor,event,village,homeX,homeZ,yaw,run,walk,carry,budget,count,uint64_t(hit),exitRemaining);
 }

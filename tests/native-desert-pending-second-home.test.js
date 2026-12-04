@@ -265,3 +265,78 @@ test('Continue reacquires the saved GetUp exit and Approach26 before advancing t
   assert.deepEqual([...world.faults,...cold.faults],[]);
  }finally{await cold?.close();await world.close();}
 });
+
+test('Save preserves the second Home request while READY is still pending', {timeout:65000}, async()=>{
+ let held,release;
+ let cold,coldReady,deliverColdReady;
+ const {state,world}=await secondHomeFixture(record=>{
+  if(held)return;
+  held=record;
+  return new Promise(resolve=>{release=resolve;});
+ });
+ try{
+  const elapsed=await advanceToSecondHome(state,world,()=>held);
+  const checkpoint=world.command({kind:'snapshot',nativeAuthorityCheckpoint:true,visualTerrain:true});
+  const disk=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+  assert.equal(held.committed,false);
+  assert.equal(checkpoint.saveAvailable,true);
+  assert(disk.saved);
+  const serialized=serialize(disk.state),saved=deserialize(serialized),cut=settledMixedFlightStartup(saved);
+  assert.equal(cut.version,6);
+  assert.equal(cut.at,elapsed);
+  assert.equal(cut.homePending,true);
+  assert.equal(cut.homePath,undefined);
+  assert.deepEqual(cut.homeRecovery,{firstImpact:held.resources.sourceRequest.flightRecoveryHit,startedAt:elapsed,exitRemaining:.24});
+  assert.deepEqual(cut.gate,{id:'structure-1000000',opening:1,reservedByHome:false});
+  for(const forgedCut of [
+   {...cut,homePending:false},
+   {...cut,homePath:[{x:0,z:0}]},
+   {...cut,gate:{...cut.gate,opening:.5}},
+   {...cut,homeRecovery:{...cut.homeRecovery,exitRemaining:.23}},
+   {...cut,homeRecovery:{...cut.homeRecovery,firstImpact:cut.homeRecovery.firstImpact+1}},
+  ]){
+   const forged=structuredClone(saved);
+   forged.workerNativeAuthorityCheckpoint.raidFlight=forgedCut;
+   assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(forged)),/native raid flight checkpoint/i);
+  }
+  cold=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(serialized),attach:false,emptyBeastPhysics:true,drawFarmGate:true,
+   onReady(record){if(isSecondHome(record)){coldReady=record;return new Promise(resolve=>{deliverColdReady=resolve;});}},
+  });
+  await cold.command({kind:'pause',reason:'loading-reveal'});
+  assert.equal(cold.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).saveAvailable,false);
+  await cold.attach();
+  await untilProduction(cold,()=>coldReady);
+  assert.equal(coldReady.resources.sourceRequest.flightRecoveryHit,cut.homeRecovery.firstImpact);
+  assert.equal(coldReady.resources.worldBoundary.effectiveTime,elapsed);
+  assert.notEqual(coldReady.resources.worldBoundary.authorityEpoch,held.resources.worldBoundary.authorityEpoch);
+  assert.equal(cold.snapshot().elapsed,elapsed);
+  assert.equal(cold.snapshot().workers[0].recoveryExitRemaining,.24);
+  assert(!cold.records.some(row=>row.kind==='home-route'&&row.committed));
+  deliverColdReady();deliverColdReady=null;
+  await untilProduction(cold,()=>coldReady.committed&&cold.records.some(row=>row.kind==='animal-crop-route'&&row.committed));
+  const proof=await publishSettledMixedFlightStartup({cut,isCurrent:()=>true,
+   client:{inspect:async()=>({drawExecution:{consumer:cold.host.inspect()}})},
+   runtime:{submit:async command=>{await cold.present();return cold.command(command);}}});
+  assert.equal(proof.home.relativeTime,0);
+  assert.equal(proof.animal.relativeTime,0);
+  assert.notEqual(proof.home.nativeHome.bodyId,proof.animal.nativeAnimalCrop.bodyId);
+  await cold.command({kind:'resume',reason:'loading-reveal'});
+  const advance=async()=>{
+   const reply=await cold.command({kind:'advance',steps:1,seconds:.02,nightFastForward:false});
+   assert(!reply.events.some(event=>['WorkerHit','WorkerIncapacitated','RaidSpawned'].includes(event.type)));
+   await cold.present();
+   return reply;
+  };
+  const first=await advance();
+  assert.equal(first.elapsed,elapsed+.02);
+  assert(Math.abs(JSON.parse(first.snapshot).workers[0].recoveryExitRemaining-.22)<1e-10);
+  const acquired=cold.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).nativeAuthorityCheckpoint.raidFlight;
+  assert.equal(acquired.version,5);
+  assert.equal(acquired.homeRecovery.startedAt,cut.at);
+  for(let i=0;i<180&&!cold.records.some(row=>row.kind==='home-arrival');i++)await advance();
+  const arrival=()=>cold.records.find(row=>row.kind==='home-arrival'&&row.committed);
+  await untilProduction(cold,arrival);
+  await present(cold,arrival().packet.presented);
+  assert.equal(cold.snapshot().workers[0].hits,1);
+ }finally{deliverColdReady?.();release?.();if(cold)await cold.close();await world.close();}
+});

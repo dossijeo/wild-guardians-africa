@@ -18,7 +18,7 @@ export async function attachWebGpuNativeResources({client,runtime,isCurrent,init
  }
  if(restoredHome){
   const {actorId,animalId,at,homeRecovery}=restoredHome;
-  if(restoredHome.version!==5||typeof client.inspect!=='function')throw TypeError('Invalid restored Home startup');
+  if(![5,6].includes(restoredHome.version)||typeof client.inspect!=='function')throw TypeError('Invalid restored Home startup');
   // Keep cold rig admission outside the authority's timed request. The
   // prepared route and its first submission still have to prove both owners.
   await waitSavedStartup({isCurrent,signal},'Restored Home sources',async()=>{
@@ -40,10 +40,10 @@ export async function attachWebGpuNativeResources({client,runtime,isCurrent,init
  }
 }
 
-// Acquired mixed motion owes both saved origins before the clock runs.
+// Restored mixed motion owes both saved origins before the clock runs.
 export function settledMixedFlightStartup(state){
  const cut=state.workerNativeAuthorityCheckpoint?.raidFlight;
- if(cut?.version===5)return nativeRaidFlightCheckpointActors(state,cut).marker;
+ if(cut?.version===5||cut?.version===6)return nativeRaidFlightCheckpointActors(state,cut).marker;
  if(state.raid?.daytime!==false||cut?.version!==1||!cut.homePath?.length||
     cut.homePending||cut.homeOpening||cut.retreat||cut.farmStop)return null;
  if(cut.strike){
