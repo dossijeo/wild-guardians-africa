@@ -11,16 +11,16 @@ export function awakeningHudState(state,{selecting=false,blocked=false}={}){
     caption:'Despertar'};
 }
 export function awakeningHudPlacement(dims,{statsRight=0,menuLeft=dims.w,safeBottom=0}={}){
-  const {w,h,header,portrait,compact,aw,actionBottom,actionGap}=dims;
+  const {w,h,header,headerCenterY,portrait,aw,actionBottom,actionGap}=dims;
   if(portrait){
     const top=actionBottom+actionGap;
-    const preferred=compact?clamp(w*.215,58,86):clamp(w*.27,78,112);
+    const preferred=Math.min(aw,clamp(w*.215,58,86));
     const diameter=Math.min(preferred,Math.max(44,(h-top-Math.max(8,safeBottom+4))/1.25));
-    return {portrait:true,right:Math.max(6,12+(aw-diameter)/2),top,width:diameter,height:diameter*1.25,noticeOffset:0};
+    return {portrait:true,right:12+(aw-diameter)/2,top,width:diameter,height:diameter*1.25,noticeOffset:0};
   }
-  const left=statsRight+(compact?10:16),available=menuLeft-(compact?8:12)-left;
-  if(available>=128)return {portrait:false,compact,left,top:compact?7:8,width:Math.min(compact?180:520,available),height:compact?54:92,noticeOffset:0};
-  return {portrait:false,compact:true,left:12,top:header+8,width:Math.min(180,w-aw-36),height:48,noticeOffset:58};
+  const left=statsRight+10,available=menuLeft-8-left,height=54;
+  if(available>=128)return {portrait:false,left,top:headerCenterY-height/2,width:Math.min(180,available),height,noticeOffset:0};
+  return {portrait:false,left:12,top:header+8,width:Math.min(180,w-aw-36),height:48,noticeOffset:58};
 }
 export class AwakeningHud {
   constructor(stage,onActivate){
@@ -50,9 +50,8 @@ export class AwakeningHud {
     const safeBottom=parseFloat(getComputedStyle(this.element.querySelector('.awakening-safe-probe')).paddingBottom)||0;
     const placement=awakeningHudPlacement(dims,{statsRight:dims.statsRight??days.offsetLeft+days.offsetWidth,menuLeft:dims.menuLeft??menu.offsetLeft,safeBottom});
     this.element.classList.toggle('is-medallion',placement.portrait);
-    this.element.classList.toggle('is-compact-panel',placement.compact===true);
     this.element.classList.toggle('is-compact-medallion',placement.portrait&&placement.width<65);
-    Object.assign(this.element.style,{left:placement.left===undefined?'auto':placement.left+'px',right:placement.right===undefined?'auto':`max(${placement.right}px, env(safe-area-inset-right, 0px))`,top:placement.top+'px',width:placement.width+'px',height:placement.height+'px'});
+    Object.assign(this.element.style,{left:placement.left===undefined?'auto':placement.left+'px',right:placement.right===undefined?'auto':`calc(${placement.right}px + env(safe-area-inset-right, 0px))`,top:placement.top+'px',width:placement.width+'px',height:placement.height+'px'});
     this.element.style.setProperty('--awakening-size',placement.width+'px');
     const notices=this.stage.querySelector('#notices');
     notices.style.top=placement.noticeOffset?(dims.header+placement.noticeOffset+12)+'px':'';

@@ -28,41 +28,41 @@ export function layoutHud(stage){
  const $=id=>stage.querySelector('#'+id);
  const px=n=>n+'px';
  const w=stage.clientWidth,h=stage.clientHeight,portrait=h>w*1.08,short=h<500;
- const compact=portrait?w<=430||h<600:w<=1000||h<580;
  const reserve=portrait?Math.min(125,h*.16):short?Math.min(62,h*.18):Math.min(120,h*.17);
- const header=portrait?(compact?100:112):short?71:compact?78:103;
+ const header=portrait?100:short?71:78;
  stage.classList.toggle('portrait',portrait);
  stage.classList.toggle('short',short);
- stage.classList.toggle('hud-compact',compact);
  stage.style.setProperty('--reserve',px(reserve));
  stage.style.setProperty('--header',px(header));
 
- const statScale=compact?clamp(w/1000,.64,.78):1;
- const clockW=portrait?(compact?clamp(w*.285,90,121):clamp(w*.34,106,145)):184*statScale;
- const moneyW=portrait?(compact?clamp(w*.30,96,132):clamp(w*.34,113,155)):173*statScale;
- const clockX=compact?10:12;
- const moneyX=clockX+clockW+(portrait?5:compact?10:15);
- const dayX=portrait?moneyX:moneyX+moneyW+(compact?6:11);
- const moneyY=portrait?8:compact?13:23;
- const dayY=portrait?(compact?51:57):moneyY;
- function box(id,x,y,width){
-  Object.assign($(id).style,{left:px(x),top:px(y),width:px(width),height:px(width*ASSETS[id].h/ASSETS[id].w)});
+ const menuRight=portrait?9:10;
+ const menuSize=portrait?44:clamp(w*.06,44,52);
+ const menuLeft=w-menuRight-menuSize,clockX=10,statGap=6;
+ const statScale=clamp(w/1000,.64,.78);
+ const preferredClock=portrait?clamp(w*.285,90,121):184*statScale;
+ const preferredMoney=portrait?clamp(w*.30,96,132):173*statScale;
+ const rowScale=Math.min(1,(menuLeft-clockX-3*statGap)/(preferredClock+2*preferredMoney));
+ const clockW=preferredClock*rowScale,moneyW=preferredMoney*rowScale;
+ const moneyX=clockX+clockW+statGap,dayX=moneyX+moneyW+statGap;
+ const spriteHeight=(id,width)=>width*ASSETS[id].h/ASSETS[id].w;
+ // These sprites' opaque bounds are centered within their source canvases.
+ const headerCenterY=8+Math.max(spriteHeight('clock',clockW),spriteHeight('money',moneyW),spriteHeight('days',moneyW),menuSize)/2;
+ function box(id,x,width){
+  const height=spriteHeight(id,width);
+  Object.assign($(id).style,{left:px(x),top:px(headerCenterY-height/2),width:px(width),height:px(height)});
  }
- box('clock',clockX,10,clockW);
- box('money',moneyX,moneyY,moneyW);
- box('days',dayX,dayY,moneyW);
- $('clockValue').style.fontSize=compact?px(clamp(clockW*.12,14,17)):portrait?'18px':'';
- $('moneyValue').style.fontSize=compact?px(clamp(moneyW*.112,13,16)):portrait?'17px':'';
- $('dayValue').style.fontSize=compact?px(clamp(moneyW*.103,12,15)):portrait?'16px':'';
- const menuRight=portrait?9:compact?10:17;
- const menuSize=compact?(portrait?44:clamp(w*.06,44,52)):portrait?50:66;
- Object.assign($('menuButton').style,{right:px(menuRight),top:'12px',width:px(menuSize),height:px(menuSize)});
+ box('clock',clockX,clockW);
+ box('money',moneyX,moneyW);
+ box('days',dayX,moneyW);
+ $('clockValue').style.fontSize=px(clamp(clockW*.12,11,17));
+ $('moneyValue').style.fontSize=px(clamp(moneyW*.112,11,16));
+ $('dayValue').style.fontSize=px(clamp(moneyW*.103,11,15));
+ Object.assign($('menuButton').style,{right:px(menuRight),top:px(headerCenterY-menuSize/2),width:px(menuSize),height:px(menuSize)});
 
  const nav=$('actions'),actionCount=nav.children.length;
- const actionGap=short?3:portrait||compact?4:6,ratio=portrait?.715:2.17;
- const desiredWidth=portrait?(compact?clamp(w*.206,60,88):clamp(w*.24,78,108)):
-  compact?clamp(w*.15,96,146):clamp(w*.155,164,221);
- const minWidth=compact&&!portrait?96:58;
+ const actionGap=short?3:4,ratio=portrait?.715:2.17;
+ const desiredWidth=portrait?clamp(w*.206,60,88):clamp(w*.15,96,128);
+ const minWidth=portrait?58:96;
  const available=h-header-reserve-10-(actionCount-1)*actionGap;
  // Leave the entire compact button tappable, including its transparent sprite edges.
  const aw=Math.max(minWidth,Math.min(desiredWidth,available/actionCount*ratio));
@@ -72,14 +72,14 @@ export function layoutHud(stage){
  nav.style.gap=px(actionGap);
  stage.style.setProperty('--action-w',px(aw));
  stage.style.setProperty('--hud-actions-safe-right',portrait?'0px':px(aw+(short&&w<=600?30:24)));
- stage.style.setProperty('--action-font',px(portrait?clamp(aw*.143,10,15):clamp(aw*.082,compact?10:11,18)));
+ stage.style.setProperty('--action-font',px(portrait?clamp(aw*.143,10,15):clamp(aw*.082,10,11)));
 
  Object.assign($('events').style,{width:px(portrait?Math.min(240,w-aw-35):short?208:254),
   left:px(short?12:17),top:px(header+(portrait?10:9))});
  $('placementBanner').style.top=px(header+8);
  // These bounds remain valid while the HUD is display:none during loading.
- return {w,h,portrait,short,compact,reserve,header,aw,actionBottom:actionTop+actionHeight,actionGap,
-  statsRight:dayX+moneyW,menuLeft:w-menuRight-menuSize};
+ return {w,h,portrait,short,reserve,header,headerCenterY,aw,actionBottom:actionTop+actionHeight,actionGap,
+  statsRight:dayX+moneyW,menuLeft};
 }
 export function framePaint(host,dims,A){const c=host.querySelector('.frame-canvas');if(!c)return;const panel=c.parentElement,w=panel.clientWidth,h=panel.clientHeight,dpr=Math.min(devicePixelRatio||1,2);c.width=Math.ceil(w*dpr);c.height=Math.ceil(h*dpr);const ctx=c.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);const cw=dims.short?74:dims.portrait?81:98,ch=cw*330/400;
  ctx.drawImage(A.frame_center,cw*.32,cw*.33,w-cw*.64,h-cw*.66);
