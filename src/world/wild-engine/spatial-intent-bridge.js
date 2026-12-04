@@ -13,7 +13,7 @@ import {centerFootprint} from '../centers.js';
 import {copyNativeAnimalCropAttestation,copyNativeAnimalCropProposal,copyPendingAnimalCropCohort,copyLiveAnimalWaveBirth,sameNativeAnimalCropReference,nativeAnimalCropSuccessor,sameRestoredAnimalStrike} from '../native-animal-crop-resource.js';
 import {nativeMotionPresentationMatches} from '../native-motion-presentation-match.js';
 import {copyNativeShieldWorld,nativeShieldWorldKind,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
-import {fixedBarrierOwnerMatches} from './spatial-wall-bridge.js';
+import {fixedBarrierOwnerMatches,spatialStructureBarriers} from './spatial-wall-bridge.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
 import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike} from '../../simulation/raids.js';
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit} from '../../simulation/raids.js';
@@ -2989,6 +2989,59 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         ...(kind===26?{presentation:captureNativeRoutePresentation(routeHandle(boundary[0],ref.slot,ref.generation))}:{})};
       mark({resources,[key]:attestation});return {status:1,value:{resources,[key]:attestation}};
     },prepareResources,signal,protocol);
+  }
+
+  function prepareNativeSolidWallRuin(wall,end){
+    const state=owningState,previous=nativeWorldResourceBoundary(),at=state.elapsed;
+    const [proxyId,...others]=session.wallBarrierIds(wall.id);
+    if(!previous||!state.structures.includes(wall)||wall.kind!=='wall'||wall.gate||wall.status!=='collapsing'||
+       !proxyId||others.length||wall.collapseRemaining<=0||wall.collapseRemaining-(end-at)>1e-9)
+      throw Error('Native wall ruin lost its exact source');
+    const [shape]=spatialStructureBarriers(wall),proxy=Object.fromEntries(Object.entries(shape).map(([key,value])=>[key,Math.fround(value)]));
+    const input=wasm.spatial_world_proposal_float_ptr(6);
+    if(!input)throw Error('Native wall ruin has no footprint storage');
+    new Float32Array(wasm.memory.buffer,input,6).set([proxy.x,proxy.z,proxy.halfX,proxy.halfZ,proxy.yaw,proxy.passMask]);
+    const entity=numericId(wall.id),staged=wasm.spatial_solid_wall_ruin_stage(entity,proxyId,end);
+    if(staged!==1)throw Error('Native wall ruin could not reserve its substep: '+staged);
+    if(wasm.nav_intent_barrier_proposal_ticket()!==1)throw Error('Native wall ruin has no ticket');
+    const row=()=>Array.from(new Float64Array(wasm.memory.buffer,wasm.nav_intent_barrier_proposal_ticket_ptr(),6));
+    const [nativeSession,ticket,intent,time,clockSequence,kind]=row();
+    const cancel=()=>wasm.nav_intent_barrier_proposal_cancel(nativeSession,ticket)===1;
+    try{
+      if(nativeSession!==previous.nativeSession||time!==at||kind!==2)throw Error('Native wall ruin ticket differs from its source');
+      const worldBoundary=copyNativeWorldBoundary({...previous,ticket,effectiveTime:at});
+      const resources=copyNativeBarrierAdditionProposal({kind:'native-barrier-addition-proposal',version:1,worldBoundary,
+        nativeBarrierAddition:{kind:'native-barrier-addition-reference',version:8,worldBoundary,sourceControlSequence:intent,
+          removal:{entityId:wall.id,nativeIds:[proxyId],proxy},collapse:{at,end,clockSequence,previous}},
+        authorizedAutonomy:false,authorizedConsequences:false});
+      const preparedReference=resources.nativeBarrierAddition;
+      const owned=()=>owningState===state&&state.structures.includes(wall)&&wall.status==='collapsing'&&
+        fixedBarrierOwnerMatches(wall,{entityId:wall.id,...proxy})&&sameNativeWorldBoundary(previous,nativeWorldBoundary());
+      let binding=null;
+      return {resources,cancel,valid:()=>!binding&&owned()&&state.elapsed===at&&wall.collapseRemaining>0&&
+        wall.collapseRemaining-(end-at)<=1e-9&&wasm.spatial_world_proposal_resource_snapshot(nativeSession,ticket)===1,
+        consume(){
+          if(binding||!owned()||state.elapsed!==end||wall.collapseRemaining>1e-9||
+             wasm.spatial_solid_wall_ruin_consume(nativeSession,ticket,entity,end)!==1)
+            throw Error('Native wall ruin lost its reserved substep');
+          const actual=copyNativeWorldBoundary({...worldBoundary,effectiveTime:end});
+          binding=copyNativeBarrierAdditionAttestation({kind:'native-barrier-addition-attestation',version:1,preparedReference,
+            reference:{...preparedReference,worldBoundary:actual},nativeIds:[proxyId]});
+          session.prepareNativeWallRemovalAdoption(wall,{worldBoundary:actual,ids:[proxyId],nativeBarrierAdditionBinding:binding})();
+          committedWorldBoundary=actual;
+        },
+        finish(){
+          const clock=nativeCausalClock();
+          if(!binding||wall.status!=='ruined'||wall.hp!==0||clock?.committedThrough!==end||
+             clock.clockSequence!==clockSequence+1||clock.intentSequence!==intent)
+            throw Error('Native wall ruin did not finish at its reserved clock');
+          const worldBoundary=binding.reference.worldBoundary;
+          const committed=copyNativeBarrierAdditionResources({...session.publishNativeWorldResources(worldBoundary),
+            phase:'committed',worldBoundary,nativeBarrierAdditionBinding:binding});
+          onNativeWorldResources?.(committed);
+          return {worldBoundary,resources:committed,nativeBarrierAdditionBinding:binding};
+        }};
+    }catch(error){cancel();throw error;}
   }
 
   function prepareNativeCenterRuin(center,end,{wave=false,publishedThrough=-Infinity}={}){
@@ -6402,7 +6455,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     prepareNativeTaskRouteStopProposal,captureNativeTaskRouteStopProposal,revalidateNativeTaskRouteStopProposal,cancelNativeTaskRouteStopProposal,nativeTaskRouteStopBinding,
     stopNativeTaskRouteAfterGpuQuiescence,stopNativeCarryFlightAfterGpuQuiescence,requestNativeCarryFlightHomeFromStop,
     requestNativeTaskHomeFromCompletion,requestNativeTaskHomeFromStop,requestNativeTaskHomeFromBlocked,restoredWaitingTaskHome,requestNativeRepairFlight,
-    nativeIdleCycleBinding,nativeIdleCycleBindings,nativeIdleCycleNextRequest,nativeIdleCycleExecution,prepareNativeIdleCycleProposal,startNativeIdleCycleAfterGpuQuiescence,captureNativeIdleCycleProposal,revalidateNativeIdleCycleProposal,cancelNativeIdleCycleProposal,
+    prepareNativeSolidWallRuin,nativeIdleCycleBinding,nativeIdleCycleBindings,nativeIdleCycleNextRequest,nativeIdleCycleExecution,prepareNativeIdleCycleProposal,startNativeIdleCycleAfterGpuQuiescence,captureNativeIdleCycleProposal,revalidateNativeIdleCycleProposal,cancelNativeIdleCycleProposal,
     prepareNativeFarmArrivalContinuationProposal,prepareNativeFarmArrivalRouteProposal,captureNativeFarmArrivalRouteProposal,revalidateNativeFarmArrivalRouteProposal,cancelNativeFarmArrivalRouteProposal,nativeFarmArrivalRouteSourceRequestReference,nativeFarmArrivalRouteBinding,nativeFarmArrivalRouteBindings,nativeFarmArrivalRouteExecution,nativeFarmArrivalHeldExecution,
     nativeFarmArrivalRequestReference,nativeFarmArrivalRequestReferences,nativeFarmArrivalDeclarationReference,nativeFarmArrivalIdleSource,nativeSettlementIdleSource,
     continueNativeFarmArrivalAfterGpuQuiescence,startNativeFarmArrivalAfterGpuQuiescence,nativeInitialIdleRequestReference,nativeInitialIdleRequestReferences,nativeInitialIdleDeclarationReference,requestNativeInitialIdleHome,requestNativeInitialIdleBodyHome,nativeInitialIdleBodyBinding,nativeInitialIdleBodyBindings,nativeInitialIdleBodyState,requestNativeIdleCycleHome,requestNativeIdleStrollHome,requestNativeFarmArrivalHome,prepareNativeInitialIdleBodyProposal,captureNativeInitialIdleBodyProposal,revalidateNativeInitialIdleBodyProposal,cancelNativeInitialIdleBodyProposal,startNativeInitialIdleBodyAfterGpuQuiescence,requestNativeIdleHome,startNativeHomeRouteAfterGpuQuiescence,nativeHomeDeclarationReference,nativeHomeRequestReference,nativeHomeRequestReferences,nativeHomeRouteBinding,nativeHomeRouteBindings,nativeHomeRouteExecution,requestNativeMovingHomeFlight,prepareNativeHomeRouteProposal,captureNativeHomeRouteProposal,revalidateNativeHomeRouteProposal,cancelNativeHomeRouteProposal,
@@ -8152,6 +8205,9 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
     mutateNativeOverlayAfterGpuQuiescence:bridge.mutateNativeOverlayAfterGpuQuiescence,
     inspectNativeStructureStops:bridge.inspectNativeStructureStops,inspectNativeGateAdditionStops:bridge.inspectNativeGateAdditionStops,inspectNativeGateRemovalStops:bridge.inspectNativeGateRemovalStops,addNativeBarriersAfterGpuQuiescence:bridge.addNativeBarriersAfterGpuQuiescence,mutateNativeWorldAfterGpuQuiescence:bridge.mutateNativeWorldAfterGpuQuiescence,stopNativeIdleStrollAfterGpuQuiescence:bridge.stopNativeIdleStrollAfterGpuQuiescence,stopNativeFarmArrivalAfterGpuQuiescence:bridge.stopNativeFarmArrivalAfterGpuQuiescence,
     nativeCausalClock:bridge.nativeCausalClock,commitNativeCausalClock:bridge.commitNativeCausalClock,
+    prepareNativeSolidWallRuin:typeof session?.core?.wasm?.spatial_solid_wall_ruin_stage==='function'&&
+      typeof session.core.wasm.spatial_solid_wall_ruin_consume==='function'
+      ?bridge.prepareNativeSolidWallRuin:null,
     observeNativeIntentControl:bridge.observeNativeIntentControl,
     flushNativeIntentControl:bridge.flushNativeIntentControl,
     stoppedTaskHomeRecovery:bridge.stoppedTaskHomeRecovery,stoppedStrollTaskRecovery:bridge.stoppedStrollTaskRecovery,stoppedFarmTaskRecovery:bridge.stoppedFarmTaskRecovery,stoppedFarmArrivalRecovery:bridge.stoppedFarmArrivalRecovery,intentChanges:bridge.intentChanges,pendingTaskRoute:bridge.pendingTaskRoute,nativeTaskStartBinding:bridge.nativeTaskStartBinding,

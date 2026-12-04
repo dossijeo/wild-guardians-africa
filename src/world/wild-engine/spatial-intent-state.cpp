@@ -562,6 +562,8 @@ struct PendingBarrierProposal {
     uint64_t waveCenter=0;
   };
   std::optional<CenterCollapse> centerCollapse;
+  struct SolidWallCollapse {uint64_t entity;double end;};
+  std::optional<SolidWallCollapse> solidWallCollapse;
   std::optional<NativeAnimalStrike> animalStrike;
   std::optional<PendingNativeMotionDraft> resume,start,home,farmArrivalRoute,animalRoute;
   std::optional<PendingTaskActionDraft> action;
@@ -2031,6 +2033,7 @@ int spatialIntentStageWorld(const SpatialWorldProposalInput& input,const Spatial
   return 1;
 }
 void clearWorldMutationProposal(PendingBarrierProposal& p){
+  p.solidWallCollapse.reset();
   p.pending=false;p.kind=0;p.centerCollapse.reset();p.animalStrike.reset();p.animalRoute.reset();p.farmArrivalRoute.reset();p.resume.reset();p.start.reset();p.home.reset();p.action.reset();p.consequence.reset();p.settlement.reset();p.homeArrival.reset();p.initialIdleBody.reset();p.idleCycle.reset();p.idleStroll.reset();p.workerRouteStop.reset();p.barrierAddition.reset();p.worldInput=SpatialWorldProposalInput{};p.routeEffects.clear();p.gateEffects.clear();
 }
 int takeWorldMutationBoundary(double session,double ticket,double sequence,double time,double clockSequence,int kind){
@@ -2172,7 +2175,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_task_route_stop_proposal_trans
 }
 
 int spatialIntentTakeWorld(double session,double ticket,double sequence,double time,double clockSequence,SpatialWorldProposalInput& out,bool allowGate){
-  if(state().barrierProposal.centerCollapse)return -1;
+  if(state().barrierProposal.centerCollapse||state().barrierProposal.solidWallCollapse)return -1;
   const auto& input=state().barrierProposal.worldInput;
   if(input.kind==25&&input.mode==spatialCarryFlightStopMode)return -1;
   const auto& draft=state().barrierProposal.barrierAddition;
@@ -2650,6 +2653,50 @@ int takeCenterRuin(double session,double ticket,double end,SpatialWorldProposalI
   // Only pin changes proved by those same samples can cross this proposal.
   if(s.entityRevision!=p.entities+(moved!=0)||spatialBodiesMutationRevision()!=p.bodies+moved||
      s.residencyPinRevision!=p.reservations+pinChanges)return -2;
+  out=std::move(p.worldInput);clearWorldMutationProposal(p);return 1;
+}
+static bool solidWallRuinCivilCohortCurrent(const IntentState& s,double end){
+  if(!s.causalClock||s.activeIntents.empty()||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||
+     s.activeIntents.size()!=size_t(spatial_body_count()))return false;
+  std::set<uint64_t> bodies;
+  for(const auto& [id,intent]:s.activeIntents){
+    if(intent.state!=PlanningState::StationaryActive||intent.animal)return false;
+    const auto worker=s.workers.find(id);
+    if(worker==s.workers.end()||!bodies.insert(worker->second.body).second)return false;
+    if(intent.idleCycle){
+      if(!nativeIdleCycleCurrent(s,intent)||nativeIdleCycleFinished(*intent.idleCycle,end))return false;
+    }else if(!nativeInitialIdleBodyCurrent(s,intent))return false;
+  }
+  return true;
+}
+int stageSolidWallRuin(const SpatialWorldProposalInput& input,double entity,const float* shape,double end){
+  auto& s=state();
+  if(!integer(entity)||!std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.020000001||
+     input.kind!=2||input.mode!=1||input.integers.size()!=1||!solidWallRuinCivilCohortCurrent(s,end))return -2;
+  const auto found=s.targets.find(uint64_t(entity));
+  if(found==s.targets.end())return -2;
+  const auto& wall=found->second;
+  if(!wall.active||wall.kind!=3||!wall.damageKnown||wall.status!=1||
+     float(wall.x)!=shape[0]||float(wall.z)!=shape[1]||float(wall.shape*1.09)!=shape[2]||
+     wall.wallDepthScale!=1||float(.22)!=shape[3]||float(wall.yaw)!=shape[4])return -2;
+  const int result=spatialIntentStageWorld(input,nullptr,0,true);
+  if(result==1){
+    auto& p=s.barrierProposal;
+    p.barrierAddition.reset();
+    p.solidWallCollapse=PendingBarrierProposal::SolidWallCollapse{uint64_t(entity),end};
+  }
+  return result;
+}
+int takeSolidWallRuin(double session,double ticket,double entity,double end,SpatialWorldProposalInput& out){
+  auto& s=state();auto& p=s.barrierProposal;
+  if(!p.pending||!p.solidWallCollapse||p.kind!=2||session!=p.session||ticket!=p.ticket)return -1;
+  const auto& cut=*p.solidWallCollapse;
+  if(entity!=double(cut.entity)||end!=cut.end||end!=s.effectiveTime||s.clockThrough!=p.at||
+     s.session!=p.session||s.clockSequence!=p.clock||s.clockIntentSequence!=p.intents||
+     s.intentSequence!=p.intents||s.sequence!=p.facts||s.gateRevision!=p.gates||
+     executionWorldStamp()!=p.world||s.entityRevision!=p.entities||
+     spatialBodiesMutationRevision()!=p.bodies||s.residencyPinRevision!=p.reservations||
+     !solidWallRuinCivilCohortCurrent(s,end))return -2;
   out=std::move(p.worldInput);clearWorldMutationProposal(p);return 1;
 }
 int spatialIntentStageShieldCrop(const SpatialWorldProposalInput& input,const SpatialStaticMutation* shape,

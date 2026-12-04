@@ -13,7 +13,7 @@ import {copyNativeGateMotionResources} from '../src/world/native-gate-motion-res
 import {assertNativeTerrainPresentationSupport} from '../src/rendering/native-terrain-presentation-support.js';
 import {createChunkPublicationCoordinator} from '../src/rendering/webgpu-chunk-publication.js';
 import {createWebGpuReplacementSlot} from '../src/rendering/webgpu-replacement-slot.js';
-import {spatialStructureBarriers} from '../src/world/wild-engine/spatial-wall-bridge.js';
+import {fixedBarrierOwnerMatches,spatialStructureBarriers} from '../src/world/wild-engine/spatial-wall-bridge.js';
 import * as barrierCodec from '../src/world/native-barrier-addition.js';
 import {nativeFarmArrivalStopGraphicsFixture as fixture} from './helpers/native-farm-arrival-stop-graphics.js';
 import {createWebGpuAgricultureVfx} from '../src/rendering/webgpu-agriculture-vfx.js';
@@ -30,7 +30,7 @@ function surface(f,{barrierTemplate,prepareNativeWallAdditions,shield=false,time
  const admission={...f.admission,prepareManyAndPublish(){throw Error('Unexpected eager publication');},prepareTicket:async()=>{compiled++;return {valid:()=>true};},completePreparation:async()=>{}};
  const coordinator=createChunkPublicationCoordinator({admission,onError:e=>errors.push(e)});
  const camera=new PerspectiveCamera(),agricultureVfx=shield&&createWebGpuAgricultureVfx({scene:f.scene,state:f.state,residency:f.residency,pipelineAdmission:admission,includeShield:true,onError:error=>errors.push(error)});
- const injected={...stops,...boundaries,...barrierCodec,...shieldCodec,...centerRuinCodec,nativeCenterRuinPriorStrikeMatches,spatialStructureBarriers,copyNativeGateMotionResources,assertNativeTerrainPresentationSupport,camera,agricultureVfx,
+ const injected={...stops,...boundaries,...barrierCodec,...shieldCodec,...centerRuinCodec,nativeCenterRuinPriorStrikeMatches,fixedBarrierOwnerMatches,spatialStructureBarriers,copyNativeGateMotionResources,assertNativeTerrainPresentationSupport,camera,agricultureVfx,
   state:f.state,roster:null,workers:f.roster,scene:f.scene,residency:f.residency,terrainSupport:f.terrain,
   settlements:{prepareVillageTerrain:()=>[],prepareNativeGateMotors:()=>[],prepareNativeWallAdditions},crops:null,crates:null,
   chunkCoordinator:coordinator,pipelineAdmission:admission,renderer:{shadowMap:{}},sun:{shadow:{}},

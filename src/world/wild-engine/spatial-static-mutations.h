@@ -66,6 +66,8 @@ int stageCenterRuin(const SpatialWorldProposalInput&,const SpatialStaticMutation
 int stageCenterRuinStrike(const SpatialWorldProposalInput&,const SpatialStaticMutation&,int,double,double,double,double,double,double);
 int stageCenterRuinWave(const SpatialWorldProposalInput&,const SpatialStaticMutation&,int,double);
 int takeCenterRuin(double,double,double,SpatialWorldProposalInput&);
+int stageSolidWallRuin(const SpatialWorldProposalInput&,double,const float*,double);
+int takeSolidWallRuin(double,double,double,double,SpatialWorldProposalInput&);
 int spatialIntentWorldProposalSnapshot(std::array<double,6>&);
 // A committed route changes its resource boundary while retaining every
 // terrain allocation. Share the existing canonical revision receipt.

@@ -94,14 +94,25 @@ export const nativeBarrierAdditionOwners=reference=>reference.removal?[reference
  ...nativeBarrierAdditionGates(reference),...(reference.additions??[])
 ];
 export const nativeBarrierAdditionParts=owners=>owners.flatMap(owner=>owner.proxies??[owner]);
+function copyWallCollapse(value,boundary){
+ const {at,end,clockSequence}=value??{},previous=copyNativeWorldBoundary(value?.previous);
+ if(!only(value,['at','end','clockSequence','previous'])||!Number.isFinite(at)||!Number.isFinite(end)||
+    end<=at||end-at>.020000001||!Number.isSafeInteger(clockSequence)||clockSequence<1||
+    (boundary.effectiveTime!==at&&boundary.effectiveTime!==end)||!previous||
+    previous.authorityEpoch!==boundary.authorityEpoch||previous.nativeSession!==boundary.nativeSession||
+    previous.ticket>=boundary.ticket||previous.effectiveTime>at)throw TypeError('Invalid native solid wall collapse');
+ return Object.freeze({at,end,clockSequence,previous});
+}
 export function copyNativeBarrierAdditionReference(value){
- const removal=value?.version===3||value?.version===6||value?.version===7;
+ const collapse=value?.version===8,solid=collapse||value?.version===7;
+ const removal=value?.version===3||value?.version===6||solid;
  const variant=removal?'removal':value?.version===2?'gate':'additions';
- const batch=value?.version===4,fields=batch?['gates','additions']:[variant];
- if(!only(value,['kind','version','worldBoundary','sourceControlSequence',...fields])||value.kind!=='native-barrier-addition-reference'||![1,2,3,4,5,6,7].includes(value.version)||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<0)throw TypeError('Invalid native solid addition reference');
+ const batch=value?.version===4,fields=batch?['gates','additions']:collapse?[variant,'collapse']:[variant];
+ if(!only(value,['kind','version','worldBoundary','sourceControlSequence',...fields])||value.kind!=='native-barrier-addition-reference'||![1,2,3,4,5,6,7,8].includes(value.version)||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<0)throw TypeError('Invalid native solid addition reference');
  const worldBoundary=copyNativeWorldBoundary(value.worldBoundary);if(!worldBoundary)throw TypeError('Missing native solid addition boundary');
  const identity={kind:value.kind,version:value.version,worldBoundary,sourceControlSequence:value.sourceControlSequence};
- if(!batch)return Object.freeze({...identity,[variant]:removal?(value.version===7?copySolidWallRemoval(value.removal):value.version===6?copyFixedGateRemoval(value.removal):copyPreparedRemoval(value.removal)):
+ if(collapse)return Object.freeze({...identity,removal:copySolidWallRemoval(value.removal),collapse:copyWallCollapse(value.collapse,worldBoundary)});
+ if(!batch)return Object.freeze({...identity,[variant]:removal?(solid?copySolidWallRemoval(value.removal):value.version===6?copyFixedGateRemoval(value.removal):copyPreparedRemoval(value.removal)):
    variant==='gate'?copyPreparedGate(value.gate):copyNativeBarrierAdditions(value.additions,{fixedGates:value.version===5})});
  if(!Array.isArray(value.gates)||!value.gates.length||!Array.isArray(value.additions)||value.gates.length+value.additions.length>256)throw TypeError('Invalid native gate addition batch');
  const gates=value.gates.map(copyPreparedGate),additions=value.additions.length?copyNativeBarrierAdditions(value.additions):Object.freeze([]);
@@ -112,12 +123,15 @@ export function copyNativeBarrierAdditionReference(value){
 export const sameNativeBarrierAdditionReference=(a,b)=>{try{return JSON.stringify(copyNativeBarrierAdditionReference(a))===JSON.stringify(copyNativeBarrierAdditionReference(b));}catch{return false;}};
 export function nativeBarrierAdditionSuccessor(a,b){
  a=copyNativeBarrierAdditionReference(a);b=copyNativeBarrierAdditionReference(b);const x=a.worldBoundary,y=b.worldBoundary;
+ if(a.collapse)return x.effectiveTime===a.collapse.at&&y.effectiveTime===a.collapse.end&&
+   sameNativeBarrierAdditionReference({...a,worldBoundary:{...x,effectiveTime:a.collapse.end}},b);
  return a.version===b.version&&a.sourceControlSequence===b.sourceControlSequence&&JSON.stringify(nativeBarrierAdditionOwners(a))===JSON.stringify(nativeBarrierAdditionOwners(b))&&x.authorityEpoch===y.authorityEpoch&&x.nativeSession===y.nativeSession&&y.effectiveTime>=x.effectiveTime&&(y.ticket>x.ticket||sameNativeBarrierAdditionReference(a,b));
 }
 export function copyNativeBarrierAdditionProposal(value){
  if(!only(value,['kind','version','worldBoundary','nativeBarrierAddition','authorizedAutonomy','authorizedConsequences'])||value.kind!=='native-barrier-addition-proposal'||value.version!==1||value.authorizedAutonomy!==false||value.authorizedConsequences!==false)throw TypeError('Invalid native solid addition proposal');
  const worldBoundary=copyNativeWorldBoundary(value.worldBoundary),nativeBarrierAddition=copyNativeBarrierAdditionReference(value.nativeBarrierAddition);
- if(!sameNativeWorldBoundary(worldBoundary,nativeBarrierAddition.worldBoundary))throw TypeError('Native solid addition proposal boundary mismatch');
+ if(!sameNativeWorldBoundary(worldBoundary,nativeBarrierAddition.worldBoundary)||
+    nativeBarrierAddition.collapse&&worldBoundary.effectiveTime!==nativeBarrierAddition.collapse.at)throw TypeError('Native solid addition proposal boundary mismatch');
  return Object.freeze({kind:value.kind,version:1,worldBoundary,nativeBarrierAddition,authorizedAutonomy:false,authorizedConsequences:false});
 }
 export const nativeBarrierAdditionReferenceFromProposal=value=>copyNativeBarrierAdditionProposal(value).nativeBarrierAddition;

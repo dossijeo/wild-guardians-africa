@@ -334,6 +334,10 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       metadata.preparedCenterRuin=nativeCenterRuin;
       metadata.clock={...metadata.clock,elapsed:start,safeUntil:end,paused:false,segments:[{start,end,rate:1,realDuration:end-start}]};
      }
+     if(barrierTemplate?.collapse){
+      const {at:start,end}=barrierTemplate.collapse;
+      metadata.clock={...metadata.clock,elapsed:start,safeUntil:end,paused:false,segments:[{start,end,rate:1,realDuration:end-start}]};
+     }
      preparedFrame=await remoteGpu.prepareNativeWorldFrame({...metadata,...(stopTemplate?{[stopProtocol.wireTemplateField]:stopTemplate}:{}),...(barrierTemplate?{nativeBarrierAdditionTemplate:barrierTemplate}:{})},{signal:proposalSignal});
     }catch(error){remoteGpu.cancelFrame();throw error;}
    }}catch(error){raw?.abort();preparedFrame?.abort();unblock();throw error;}
@@ -628,7 +632,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     if(!Array.isArray(nativeBarrierWallEntities)||nativeBarrierWallEntities.length!==targets.length||nativeBarrierWallEntities.some((wall,index)=>{
      const expected=targets[index],gate=expected.modelId?expected:null;
      if(!wall||wall.id!==expected.entityId||wall.kind!=='wall')return true;
-     if(template.version===7)return !fixedBarrierOwnerMatches(wall,{entityId:expected.entityId,...removal.proxy});
+     if(removal?.proxy)return !fixedBarrierOwnerMatches(wall,{entityId:expected.entityId,...removal.proxy});
      if(Boolean(wall.gate)!==Boolean(expected.proxies||removal))return true;
      if(removal)return template.version===6&&JSON.stringify(fixedGateProxies(wall))!==JSON.stringify(removal.proxies);
      if(gate){
@@ -653,6 +657,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const status=terrain.status();
     if(closed||finished||callerSignal?.aborted||nativeGateProposal||nativeRoutePreparations||status.closed||status.nativeProposal||status.pending||status.presentationPending)throw Error('Direct native resource surface unavailable');
     if(ruin&&!sameNativeWorldBoundary(ruin.previous,preparedNativeWorldBoundary))throw Error('Center ruin lost its previous Surface boundary');
+    if(barrier&&template.collapse&&!sameNativeWorldBoundary(template.collapse.previous,preparedNativeWorldBoundary))
+     throw Error('Native wall ruin lost its previous Surface boundary');
     nativeGateProposal=item;stream.holdPresentation({releaseOnInput:false});publicationHeld=true;preparedSequence=stream.status().sequence;
    };
    try{
@@ -705,7 +711,14 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     return center?.kind==='center'&&center.status==='ruined'&&center.hp===0&&
      verifiesCenter(acquired.centerRuin,next,record.nativeCenterRuin);
    }
-   if(record.kind===2)return JSON.stringify(copyNativeBarrierAdditionAttestation(record.nativeBarrierAdditionBinding))===JSON.stringify(acquired.proof);
+   if(record.kind===2){
+    const proof=copyNativeBarrierAdditionAttestation(record.nativeBarrierAdditionBinding);
+    if(proof.reference.collapse){
+     const wall=state.structures.find(entry=>entry.id===proof.reference.removal.entityId);
+     if(wall?.kind!=='wall'||wall.gate||wall.status!=='ruined'||wall.hp!==0)return false;
+    }
+    return JSON.stringify(proof)===JSON.stringify(acquired.proof);
+   }
    if(nativeShieldWorldKind(record.kind)){
     const shield=copyNativeShieldWorld(record.nativeShield,record.kind),confirmed=state.spells.find(spell=>spell.id===shield.spell.id);
     return sameNativeShieldWorld(shield,acquired.proof)&&(record.kind===4?!confirmed:

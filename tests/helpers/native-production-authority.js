@@ -193,7 +193,11 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
   const cropWithHome=crop&&!options.encounterRetreat&&activeHome?.kind==='home-route'&&
    activeHome.resources.sourceRequest?.raidSpawnSequence;
   let packet;
-  if(crop&&drawCropCohort){
+  if(barrier&&reference.collapse){
+   const {at,end}=reference.collapse;
+   packet=await prepareExistingGroup(graphics,graphics.group,{...metadata,nativeWorldBoundary:resources.worldBoundary,
+    clock:{...clock,elapsed:at,safeUntil:end,paused:false,segments:[{start:at,end,rate:1,realDuration:end-at}]}},options.signal);
+  }else if(crop&&drawCropCohort){
    const at=resources.worldBoundary.effectiveTime;
    const groups=[...cropCohortGroups(reference.actorId),cropGroup];
    const metadata={nativeAnimalCropTemplate:reference,nativeWorldBoundary:resources.worldBoundary,

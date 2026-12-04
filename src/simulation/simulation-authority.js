@@ -24,6 +24,7 @@ import {nativeEncounterCheckpointActors} from './native-encounter-checkpoint.js'
 import {validateNightGateClosing} from './native-authority-checkpoint.js';
 import {nativeWorldBoundaryCovers,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {fixedGateProxies,spatialStructureBarriers} from '../world/wild-engine/spatial-wall-bridge.js';
+import {sameNativeBarrierAdditionReference} from '../world/native-barrier-addition.js';
 import {spatialShieldFootprint} from '../world/wild-engine/spatial-shield-mirror.js';
 import {sortSpatialPolygonOwners} from '../world/wild-engine/spatial-polygon-owners.js';
 import {copyNativeVillageFoundation} from '../world/native-village-foundation.js';
@@ -1825,6 +1826,52 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     // proposal before declaring the successor. The next confirmed publication
     // lets the producer prepare Home19 again against the current owners.
     return nativeProduction.quiesce({cancelHomeArrival:peer.id}).then(receipt=>nativeProduction.resume(receipt,{deferWake:true}));
+  }
+  function prepareSolidWallRuin(wall,span,advanceSubstep){
+    if(!nativeWorkerLifecycle||!nativeBodies||!planner.prepareNativeSolidWallRuin||!nativeProduction||
+       !nativeResourcePreparation||!nativeIntentControl||game.raid||!civilShieldPhysicsAvailable()||
+       !game.workers.length||!game.workers.every(worker=>worker.nativeRouteAdmission==='native-idle')||
+       game.structures.some(item=>item!==wall&&item.status==='collapsing'))return null;
+    if(centerRuinAdvance||shieldAdvance||nativeStructurePreparation||encounterDraftAdvance)
+      throw Error('Native wall ruin cannot share another advance owner');
+    const at=game.elapsed,end=at+span,consumer=nativeIntentControl,resources=nativeResourcePreparation;
+    const owner={controller:new AbortController(),consumer,resources,receipt:null};
+    centerRuinAdvance=owner;
+    const signal=owner.controller.signal;
+    const current=()=>!closed&&!signal.aborted&&at===game.elapsed&&consumer===nativeIntentControl&&
+      resources===nativeResourcePreparation&&centerRuinAdvance===owner;
+    return (async()=>{
+      let draft,prepared,hold,consuming=false;
+      try{
+        owner.receipt=await nativeProduction.quiesce();
+        if(!current())throw Error('Native wall ruin source changed');
+        planner.flushTaskEvents();planner.flushNativeIntentControl();
+        draft=planner.prepareNativeSolidWallRuin(wall,end);
+        const template=draft.resources.nativeBarrierAddition;
+        prepared=await resources.prepareNativeBarrierAdditionResources(draft.resources,{
+          signal,minSequence:sequence,terrainManifest:getTerrainManifest?.(),nativeBarrierWallEntities:[structuredClone(wall)]});
+        if(!current()||!draft.valid()||!prepared.valid()||
+           !sameNativeBarrierAdditionReference(prepared.preparedBarrierAdditionTemplate,template))
+          throw Error('Native wall ruin lost its prepared resources');
+        hold=await consumer.quiesceGpuForMutation({signal,preparedWorldBoundary:template.worldBoundary,
+          preparedBarrierAdditionTemplate:template});
+        if(!current()||!draft.valid()||!prepared.valid())throw Error('Native wall ruin changed before its substep');
+        consuming=true;advanceSubstep(draft.consume);
+        const result=draft.finish();
+        planner.flushNativeIntentControl();
+        if(!prepared.commit(result))throw Error('Native wall ruin did not commit its graphical resources');
+        consumer.releaseGpuAfterMutation(hold,{committed:true,worldBoundary:result.worldBoundary,
+          nativeBarrierAdditions:[result.nativeBarrierAdditionBinding]});
+      }catch(error){
+        prepared?.abort();
+        if(!consuming){
+          draft?.cancel();
+          if(hold&&!closed)consumer.releaseGpuAfterMutation(hold,{committed:false});
+        }
+        owner.failure=error;
+        throw error;
+      }
+    })();
   }
   async function prepareCenterRuin(center,span,advanceSubstep){
     const wave=!!game.raid&&game.raid.animals===activeCropWave;
@@ -4226,6 +4273,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      if(nativeBodies&&(qualifyAnimalCrop||restoredCenter||ordinaryCenter||singleCenterRaid||shelteredCenter||
         game.raid&&game.raid.animals===activeCropWave))
        options.prepareCenterRuin=prepareCenterRuin;
+     if(nativeBodies&&planner.prepareNativeSolidWallRuin)options.prepareSolidWallRuin=prepareSolidWallRuin;
      if(nativeBodies&&(mixedFlight||savedFlight||movingCanyon)&&game.raid)options.settleHomeBeforeCenterSuccessor=settleHomeBeforeCenterSuccessor;
      if(nativeEncounter&&nativeBodies){options.prepareEncounterDraft=prepareEncounterDraft;options.publishEncounterSpawn=publishEncounterSpawn;}
      const completeStep=i=>{

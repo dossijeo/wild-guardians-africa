@@ -157,6 +157,17 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
   const current=binding?.captureRemoval(reference)??(()=>wall.nativeGpuGate==null);
   return ()=>!closed&&!gatePreparation&&slot.upToDate&&slot.active===wall&&(wall.nativeGpuGate??null)===binding&&current();
  }
+ function prepareNativeRuin(entity,elapsed){
+  if(closed||gatePreparation||!slot.upToDate||slot.active.gate||slot.active.entityId!==entity.id||
+     slot.active.lastStatus!=='collapsing'||entity.status!=='ruined'||entity.hp!==0)
+   throw Error('Native wall ruin needs its resident collapsing mesh');
+  const wall=makeWall(entity,elapsed,slot.active);
+  let owned=false;
+  try{
+   setWallPresentation?.(wall,entity);
+   return slot.prepareParticipant(wall.stageKey,()=>{owned=true;return wall;});
+  }catch(error){if(!owned)wall.dispose();throw error;}
+ }
  function recoveredStoppedGateCurrent(presentation,opening){
   const wall=slot.active,part=wall?.parts[0],mesh=part?.mesh;
   if(closed||!slot.upToDate||!wall?.gate||wall.entityId!==presentation.entityId||
@@ -211,5 +222,5 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
     rollback(){if(activated){binding.rollback();activated=false;}},finalize(){check();if(!activated||finalized)throw Error('Native gate chunk not attached');if(motion.stoppedSelector&&!motion.readyToCommit())throw Error('Native stopped gate lacks its final receipt');finalized=true;return {retire(){check();participant.finalize();active=false;},notify(){}};},rollbackFinalized(){finalized=false;},cancel(){if(!active)return false;active=false;participant.cancel();return true;}};
   };gatePreparation=participant;return participant;
  }
- return {group:slot.group,initialParticipant,update,prepareNativeRepair,recoveredRepairReady,captureNativeRemoval,prepareNativeGate,prepareRecoveredGateOpening,prepareNativeGateRetention,prepareNativeTerminalGateRetention,recoveredStoppedGateCurrent,get nativeGateLease(){return slot.active?.nativeGpuGate?.lease??null;},get ready(){return slot.ready;},get upToDate(){return slot.upToDate;},get parts(){return slot.active?.parts??[];},dispose(){if(closed)return;gatePreparation?.cancel();closed=true;slot.dispose();}};
+ return {group:slot.group,initialParticipant,update,prepareNativeRepair,prepareNativeRuin,recoveredRepairReady,captureNativeRemoval,prepareNativeGate,prepareRecoveredGateOpening,prepareNativeGateRetention,prepareNativeTerminalGateRetention,recoveredStoppedGateCurrent,get nativeGateLease(){return slot.active?.nativeGpuGate?.lease??null;},get ready(){return slot.ready;},get upToDate(){return slot.upToDate;},get parts(){return slot.active?.parts??[];},dispose(){if(closed)return;gatePreparation?.cancel();closed=true;slot.dispose();}};
 }

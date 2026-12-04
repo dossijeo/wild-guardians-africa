@@ -15,12 +15,56 @@ import {morphedWallPositions} from '../src/rendering/walls-native.js';
 import {createNativeGateGpuBinding} from '../src/rendering/native-gate-gpu-binding.js';
 import {createNativeGateGpuClock} from '../src/rendering/native-gate-gpu-clock.js';
 import {createWebGpuAdmittedWall} from '../src/rendering/webgpu-wall-admission.js';
+import {createChunkPublicationCoordinator} from '../src/rendering/webgpu-chunk-publication.js';
 import {nativeGateCrossingFixture} from '../tests/helpers/native-gate-crossings.js';
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 const pack=JSON.parse(readFileSync('public/content/walls.json'));
 function assets(material,suffixes=['puerta','destruido']){const array=(d,T)=>{const b=readFileSync('public'+d.url);return new T(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength));};
  return Object.fromEntries(suffixes.map(suffix=>{const key=material+'_'+suffix,p=pack.pieces[key],piece={p:array(p.p,Float32Array),n:array(p.n,Float32Array),uv:array(p.uv,Float32Array),i:array(p.i,Uint16Array),faceRegions:array(p.faceRegions,Uint16Array),regions:p.regions,morph:Object.fromEntries(Object.entries(p.morph).map(([key,m])=>[key,{p:array(m.p,Float32Array),n:array(m.n,Float32Array),peers:m.peers}]))};
   const mesh=new Mesh(new BufferGeometry(),new MeshStandardNodeMaterial({side:DoubleSide}));mesh.userData.nativePiece=piece;return [key,mesh];}));}
+test('the collapsing Zarzas prepares and adopts the authored ruin in its existing slot',async()=>{
+ const material='zarzas',at=43.74,end=43.75;
+ const source={id:'structure-749',kind:'wall',material,gate:false,hp:10,maxHp:100,collapseRemaining:.01,status:'collapsing',
+  wallPresentation:{from:1,to:.1,at:42.35,collapseFrom:1}};
+ const entity={...source,hp:0,collapseRemaining:0,status:'ruined'};
+ const proto=assets(material,['danado','destruido']),scene=new Scene(),errors=[];
+ const admission={prepare:async()=>{},prepareManyAndPublish(){throw Error('Unexpected region publication');},
+  prepareTicket:async()=>({valid:()=>true})};
+ const view=createWebGpuAdmittedWall({prototypes:proto,entity:source,elapsed:at,pipelineAdmission:admission,onError:e=>errors.push(e)});
+ const batcher=createChunkPublicationCoordinator({admission,onError:e=>errors.push(e)});
+ const reference=new NativeWall(proto,entity,end);
+ scene.add(view.group);
+ try{
+  await turn();
+  const old=view.group.children.find(wall=>wall.visible);
+  assert.equal(old.parts.length,2);
+  async function prepare(){
+   const part=view.prepareNativeRuin(entity,end);
+   const batch=await batcher.prepareBatch([],{scene,dependents:[part]});
+   assert(part.valid()&&!part.object.visible&&old.visible);
+   return {part,batch};
+  }
+  const cancelled=await prepare();
+  cancelled.batch.abort();
+  assert.equal(cancelled.part.object.parent,null);
+  const {part,batch}=await prepare();
+  batch.capturePresentation(()=>{
+   assert(part.object.visible&&!old.visible);
+   assert.equal(part.object.stageKey,'zarzas_destruido>null');
+   assert.deepEqual(part.object.parts[0].mesh.geometry.attributes.position.array,
+    reference.parts[0].mesh.geometry.attributes.position.array);
+  });
+  assert(!part.object.visible&&old.visible);
+  assert(batch.commit());
+  view.update(entity,end+.05);
+  assert.equal(view.group.children[0],part.object);
+  assert.equal(old.parent,null);
+  assert.deepEqual(errors,[]);
+ }finally{
+  reference.dispose();view.dispose();batcher.dispose();
+  for(const item of Object.values(proto)){item.geometry.dispose();item.material.dispose();}
+ }
+});
 async function fixture(material='zarzas',restore=false){
  const yaw=.37,turnPoint=(x,z)=>[x*Math.cos(yaw)+z*Math.sin(yaw),-x*Math.sin(yaw)+z*Math.cos(yaw)];
  const native=nativeGateCrossingFixture({materials:[material],yaw}),request=native.route({origin:turnPoint(.05,-6),points:[turnPoint(.05,6)]}),admitted=native.admit(request);assert.equal(admitted.status,'admitted');

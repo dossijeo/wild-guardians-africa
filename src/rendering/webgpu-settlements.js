@@ -198,6 +198,28 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
   const r=template.removal,entity=entities?.[0],id='s:'+r?.entityId,entry=entries.get(id);
   if(closed||signal?.aborted||!signal||entities.length!==1||!r||entity?.id!==r.entityId||entry?.kind!=='wall'||!entry.wall?.upToDate||entry.group.parent!==scene||!entry.group.visible)throw Error('Native wall removal owner unavailable');
   const current=state.structures.find(e=>e.id===entity.id);if(!current)throw Error('Native wall removal lost its confirmed entity');
+  if(template.collapse){
+    const {at,end}=template.collapse,published=state.elapsed,stamp=intactWallPlacement(current);
+    if(current.status!=='collapsing'||current.gate||intactWallPlacement(entity)!==stamp||published>at||
+       !Number.isFinite(current.collapseRemaining)||current.collapseRemaining<=0||
+       Math.abs(published+current.collapseRemaining-end)>1e-8)
+      throw Error('Native wall ruin differs from its published collapse');
+    const ruined={...current,status:'ruined',hp:0,collapseRemaining:0};delete ruined.blessing;
+    const part=entry.wall.prepareNativeRuin(ruined,end);
+    let accepted=false;
+    const valid=()=>!closed&&!signal.aborted&&state.elapsed===published&&entries.get(id)===entry&&
+      state.structures.includes(current)&&intactWallPlacement(current)===stamp&&part.valid();
+    return [{...part,valid,acceptNativeBarrierBinding(data){
+      const proof=copyNativeBarrierAdditionAttestation(data);
+      if(!valid()||!sameNativeBarrierAdditionReference(proof.preparedReference,template))
+        throw Error('Native wall ruin changed its prepared source');
+      accepted=true;
+    },finalize(){
+      if(!accepted||!valid())throw Error('Native wall ruin lacks its acquired cut');
+      const {retire}=part.finalize();
+      return {retire(){retire();entry.nativeRuin=current;},notify(){onSelectableChange?.();}};
+    }}];
+  }
   const stamp=intactWallPlacement(current),parts=entry.wall.parts.slice(),retained=entry.wall.captureNativeRemoval(template);
   if(intactWallPlacement(entity)!==stamp||entry.nativeRemoval)throw Error('Native wall removal changed its confirmed entity');
   let active=true,armed=false,attached=false,finalized=false,accepted=false;
@@ -380,7 +402,11 @@ export function createWebGpuSettlements({scene,state,residency,renderer=null,pip
    // A terrain notification is not a changed layout. Preserve the admitted
    // objects when their authored placement and actual sampled support agree.
    if(kind==='village'){const placement=entity.buildings.map(b=>[b.key,b.x,b.z,b.yaw??0,surface(b.x,b.z)]),layout=JSON.stringify(placement);entry.hasResidentGeometry=placement.some(item=>assets.has(item[0])&&item[4]!==null);if(entry.layout!==layout||entry.village&&!entry.village.upToDate){entry.layout=layout;const build=()=>{const result=buildWebGpuVillage(assets,entity.buildings,surface);entry.hasResidentGeometry=result.children.length>0;return result;};if(entry.village)entry.village.update(layout,build);else{entry.group.clear();entry.group.add(...build().children.slice());}}if(entry.village)entry.group.visible=entry.village.ready;}
-   else{const height=surface(entity.x,entity.z);entry.hasResidentGeometry=height!==null;entry.group.visible=height!==null&&(!entry.wall||entry.wall.ready)&&(kind!=='center'||entry.centerReady);if(height!==null)entry.group.position.set(entity.x,height+.025,entity.z);entry.group.rotation.y=entity.yaw??0;if(kind==='wall'){if(entry.wall)entry.wall.update(entity,state.elapsed);else{entry.group.update(entity,undefined,state.elapsed);setWallPresentation(entry.group,entity);}}else if(kind==='center'){const damaged=centerNeedsDamage(entity);if(damaged){if(!entry.damage){const damage=assets.damage(entry.lastDamage??null);entry.damage=pipelineAdmission?createWebGpuAdmittedCenterDamage({damage,pipelineAdmission,onReady:()=>{if(!closed&&entries.get(id)===entry)sync();},onError}):damage;entry.group.add(entry.damage.group);}const ruinAt=entity.status==='ruined'?events.findLast(event=>event.type==='StructureRuined'&&event.targetId===entity.id&&event.structureKind==='center')?.simulationTime??null:null;entry.damage.update(entity,state.elapsed,ruinAt);if(pipelineAdmission)entry.group.children[0].visible=!entry.damage.ready;else{entry.group.children[0].visible=false;entry.damage.group.visible=true;}}else{entry.group.children[0].visible=true;if(entry.damage){if(pipelineAdmission)entry.damage.hide();else entry.damage.group.visible=false;}}entry.lastDamage=confirmedCenterDamage(entity);}}
+   else{const height=surface(entity.x,entity.z);entry.hasResidentGeometry=height!==null;entry.group.visible=height!==null&&(!entry.wall||entry.wall.ready)&&(kind!=='center'||entry.centerReady);if(height!==null)entry.group.position.set(entity.x,height+.025,entity.z);entry.group.rotation.y=entity.yaw??0;if(kind==='wall'){
+    if(entry.nativeRuin&&entity.status==='ruined'&&entity.hp===0)delete entry.nativeRuin;
+    if(entry.wall){if(!entry.nativeRuin)entry.wall.update(entity,state.elapsed);}
+    else{entry.group.update(entity,undefined,state.elapsed);setWallPresentation(entry.group,entity);}
+   }else if(kind==='center'){const damaged=centerNeedsDamage(entity);if(damaged){if(!entry.damage){const damage=assets.damage(entry.lastDamage??null);entry.damage=pipelineAdmission?createWebGpuAdmittedCenterDamage({damage,pipelineAdmission,onReady:()=>{if(!closed&&entries.get(id)===entry)sync();},onError}):damage;entry.group.add(entry.damage.group);}const ruinAt=entity.status==='ruined'?events.findLast(event=>event.type==='StructureRuined'&&event.targetId===entity.id&&event.structureKind==='center')?.simulationTime??null:null;entry.damage.update(entity,state.elapsed,ruinAt);if(pipelineAdmission)entry.group.children[0].visible=!entry.damage.ready;else{entry.group.children[0].visible=false;entry.damage.group.visible=true;}}else{entry.group.children[0].visible=true;if(entry.damage){if(pipelineAdmission)entry.damage.hide();else entry.damage.group.visible=false;}}entry.lastDamage=confirmedCenterDamage(entity);}}
   }
   if(enableStructurePreviews)previews.reconcile(events,id=>entries.get('s:'+id)?.group.visible===true,{ignoreUnmatched});
   if(villagePreviewTarget){const entry=entries.get('v:'+villagePreviewTarget),confirmed=desired.get('v:'+villagePreviewTarget)?.entity;if(villagePreviewReconciled(entry,confirmed)){villagePreview?.clear();villagePreviewTarget=null;}}
