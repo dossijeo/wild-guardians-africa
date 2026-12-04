@@ -45,3 +45,29 @@ test('different atlases, dimensions, night phases and ranges reuse far shader id
  const a=new MeshStandardNodeMaterial({alphaTest:.35}),b=new MeshStandardNodeMaterial({alphaTest:.35});
  try{for(const key of ['positionNode','colorNode','opacityNode'])assert.equal(one.mesh.material[key],two.mesh.material[key]);assert.equal(one.mesh.material.customProgramCacheKey(),two.mesh.material.customProgramCacheKey());two.setNight(.8);assert.equal(one.phase.value,0);assert.equal(two.phase.value,.8);assert.notEqual(one.mesh.material._wgFarDay,two.mesh.material._wgFarDay);assert.equal(two.mesh.material._wgFarSize.x,17);configureWebGpuFarModelCoverage(a,{start:30,end:50});configureWebGpuFarModelCoverage(b,{start:60,end:90});assert.equal(a.opacityNode,b.opacityNode);assert.deepEqual(a._wgFarRange.toArray(),[30,50]);assert.deepEqual(b._wgFarRange.toArray(),[60,90]);}finally{one.dispose();two.dispose();a.dispose();b.dispose();for(const t of textures)t.dispose();}
 });
+
+test('Manglares impostors share the regional display fog through both coverage passes',async()=>{
+ const manifest=JSON.parse(await readFile(new URL('../public/content/far-vegetation.json',import.meta.url),'utf8'));
+ const item=createWebGpuFarImpostor({metadata:manifest.biomes.mangrove[2],day:new THREE.Texture(),night:new THREE.Texture(),
+  trees:[{id:'palm',x:0,y:0,z:-160,yaw:.5,scale:1}]});
+ try{
+  const {material}=item.mesh;
+  assert.equal(item.fade.material._wgFarFog,material._wgFarFog);
+  for(const phase of [0,.5,1,0]){
+   item.setNight(phase);
+   const expected=new THREE.Color('#b3b5c0').lerp(new THREE.Color('#3f4140'),phase).convertLinearToSRGB();
+   assert.deepEqual(material._wgFarFog.toArray(),expected.toArray());
+  }
+  const renderer=new WebGPURenderer({canvas:{width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}}});
+  renderer.hasFeature=()=>true;
+  for(const space of [THREE.SRGBColorSpace,THREE.LinearSRGBColorSpace]){
+   renderer.outputColorSpace=space;
+   for(const draw of [item.mesh,item.fade]){
+    const builder=renderer.backend.createNodeBuilder(draw,renderer);
+    builder.scene=new THREE.Scene();builder.camera=new THREE.PerspectiveCamera();builder.build();
+    assert.match(builder.fragmentShader,/smoothstep\(\s*90\.0,\s*480\.0/);
+    assert.equal((builder.fragmentShader.match(/textureSample\(/g)??[]).length,8);
+   }
+  }
+ }finally{item.mesh.material._wgFarDay.dispose();item.mesh.material._wgFarNight.dispose();item.dispose();}
+});

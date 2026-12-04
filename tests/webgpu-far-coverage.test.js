@@ -58,3 +58,19 @@ test('changing Manglares quality selects the shared tree range and updates the c
   assert.throws(()=>owner.setQuality('unknown'),/quality/);
  }finally{owner.dispose();}
 });
+
+test('all admitted Manglares chunks follow the same atmospheric color as the world clock',async()=>{
+ const f=fixture(),colors=[],original=f.createSwap;
+ f.createSwap=options=>{colors.push(options.fogColor);return original(options);};
+ const owner=await createWebGpuFarCoverage({...f,state:{...f.state,biome:'manglares'}});
+ try{
+  owner.updateCamera();
+  for(let i=0;i<2;i++){owner.pump();await turn();}
+  assert.equal(colors.length,2);assert.equal(colors[0],colors[1]);
+  for(const phase of [.5,1,0]){
+   owner.setNight(phase);
+   const expected=new THREE.Color('#b3b5c0').lerp(new THREE.Color('#3f4140'),phase).convertLinearToSRGB();
+   assert.deepEqual(colors[0].toArray(),expected.toArray());
+  }
+ }finally{owner.dispose();}
+});

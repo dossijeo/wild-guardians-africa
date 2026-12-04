@@ -10,7 +10,7 @@ function hasCpuPositions(position){const array=position?.isInterleavedBufferAttr
 // Owns one candidate pair. The original mesh and its resources remain owned
 // by the caller until both candidate draws have been admitted and published.
 // This is intentionally not a coverage certificate for a whole region.
-export function createWebGpuFarPair({source,items,metadata,day,night,camera,start=90,end=120,shadowLayer=null,shadowCameras=[],auxiliaryCameras=[],registerCaster=null}={}){
+export function createWebGpuFarPair({source,items,metadata,day,night,fogColor=null,camera,start=90,end=120,shadowLayer=null,shadowCameras=[],auxiliaryCameras=[],registerCaster=null}={}){
  if(!source?.isMesh||!source.geometry?.isBufferGeometry||!source.material?.isNodeMaterial||Array.isArray(source.material)||!Array.isArray(items)||!items.length||!camera?.isCamera||![start,end].every(Number.isFinite)||start<0||end<=start||source.rotation.x!==0||source.rotation.y!==0||source.rotation.z!==0||source.scale.x!==1||source.scale.y!==1||source.scale.z!==1)throw TypeError('Invalid far pair');
  if(shadowLayer!==null&&(!Number.isInteger(shadowLayer)||shadowLayer<1||shadowLayer>30)||!Array.isArray(shadowCameras)||!Array.isArray(auxiliaryCameras)||[...shadowCameras,...auxiliaryCameras].some(value=>!value?.isCamera)||registerCaster!==null&&typeof registerCaster!=='function')throw TypeError('Invalid far pair shadow contract');
  if(source.parent){source.parent.updateWorldMatrix(true,false);if(!source.parent.matrixWorld.equals(new THREE.Matrix4()))throw Error('Transformed far pair parent unsupported');}
@@ -37,7 +37,7 @@ export function createWebGpuFarPair({source,items,metadata,day,night,camera,star
   const boundsBuffer=new THREE.InstancedInterleavedBuffer(farBounds,4);
   geometry.setAttribute('wgFarBase',new THREE.InterleavedBufferAttribute(boundsBuffer,3,0));geometry.setAttribute('wgFarRadius',new THREE.InterleavedBufferAttribute(boundsBuffer,1,3));geometry.setAttribute('wgFarReady',new THREE.InstancedBufferAttribute(ready,1));
   if(centers)geometry.setAttribute('wgFarAtlas',centers);
-  configureWebGpuFarModelCoverage(material,{start,end,atlasCentered});far=createWebGpuFarImpostor({metadata,day,night,trees:items,centers,radii:Array.from(radii),start,end});
+  configureWebGpuFarModelCoverage(material,{start,end,atlasCentered});far=createWebGpuFarImpostor({metadata,day,night,trees:items,centers,fogColor,radii:Array.from(radii),start,end});
  }catch(error){geometry.dispose();material.dispose();throw error;}
  const fadeMaterial=configureWebGpuFarModelCoverage(cloneWebGpuNodeMaterial(source.material),{start,end,partial:true,atlasCentered});
  const transition=createFarTransitionDraw(model,fadeMaterial,items.length),fade=transition.mesh;
@@ -139,7 +139,7 @@ export function createWebGpuFarPairSwap({admission,getCamera,onChange=()=>{}}={}
 // A chunk can contain several LOD/material batches. Admit all pairs together
 // and change visibility in one turn; publishing each pair separately would
 // expose a mixture of world revisions to rendering and picking.
-export function createWebGpuFarChunkSwap({admission,getCamera,onChange=()=>{}}={}){
+export function createWebGpuFarChunkSwap({admission,getCamera,onChange=()=>{},fogColor=null}={}){
  if(typeof admission?.prepareAndPublish!=='function'||typeof getCamera!=='function'||typeof onChange!=='function')throw TypeError('Invalid far chunk admission');
  let closed=false,pending=null,current=null;
  const retire=item=>{if(!item||item.released)return;item.released=true;const dispose=()=>{for(const part of item.parts)try{part.pair.dispose();}finally{part.assets.release();}};if(typeof admission.deferRelease==='function')admission.deferRelease(item.group,dispose);else dispose();};
@@ -149,7 +149,7 @@ export function createWebGpuFarChunkSwap({admission,getCamera,onChange=()=>{}}={
   const releaseEntries=()=>{for(const item of entries)item.assets.release();};if(pending){cancel();releaseEntries();return false;}if(signal?.aborted){releaseEntries();return false;}
   const parent=entries[0].source.parent;if(entries.some(item=>item.source.parent!==parent)||new Set(entries.map(item=>item.source)).size!==entries.length){releaseEntries();throw TypeError('Far chunk sources do not share an owner');}
   const controller=new AbortController(),abort=()=>controller.abort(),group=new THREE.Group(),parts=[];signal?.addEventListener('abort',abort,{once:true});group.visible=false;
-  try{for(const entry of entries){const pair=createWebGpuFarPair({source:entry.source,items:entry.items,...entry.assets,camera:getCamera(),start,end,shadowLayer,shadowCameras,auxiliaryCameras,registerCaster});parts.push({source:entry.source,assets:entry.assets,pair,originalVisible:current?.parts.find(item=>item.source===entry.source)?.originalVisible??entry.source.visible});group.add(pair.group);}}catch(error){for(const item of parts)item.pair.dispose();releaseEntries();signal?.removeEventListener('abort',abort);throw error;}
+  try{for(const entry of entries){const pair=createWebGpuFarPair({source:entry.source,items:entry.items,...entry.assets,fogColor,camera:getCamera(),start,end,shadowLayer,shadowCameras,auxiliaryCameras,registerCaster});parts.push({source:entry.source,assets:entry.assets,pair,originalVisible:current?.parts.find(item=>item.source===entry.source)?.originalVisible??entry.source.visible});group.add(pair.group);}}catch(error){for(const item of parts)item.pair.dispose();releaseEntries();signal?.removeEventListener('abort',abort);throw error;}
   const item={group,parent,parts,controller,released:false};pending=item;let published=false;
   const valid=()=>!closed&&pending===item&&!controller.signal.aborted&&parts.every(part=>part.source.parent===parent)&&isCurrent()===true;
   const publish=()=>{if(!valid())return;const camera=getCamera(),phase=getNight?getNight():night;for(const part of parts){part.pair.setNight(phase);part.pair.activate(camera);}if(!valid())return;parent.add(group);if(!valid()){group.removeFromParent();return;}const previous=current;for(const part of parts){part.source.visible=false;part.pair.group.visible=true;}group.visible=true;current=item;pending=null;published=true;if(previous){previous.group.removeFromParent();for(const part of previous.parts)if(!parts.some(next=>next.source===part.source)&&part.source.parent===previous.parent)part.source.visible=part.originalVisible;retire(previous);}onChange();};

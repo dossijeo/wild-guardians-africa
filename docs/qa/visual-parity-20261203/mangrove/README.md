@@ -96,3 +96,9 @@ La imagen lejana de cada palmera se coloca en el punto que define su atlas, con 
 ## Transición de las palmeras con la cámara
 
 En la vista del poblado, el error medio de las palmeras frente a WebGL bajó de 7,32 a 4,65 de día, de 5,90 a 3,50 al atardecer y de 4,14 a 2,31 de noche. Cada par conserva partida, cámara y reloj. En otra vista a 75 m de altura, el error en los 26.363 píxeles estables modificados bajó de 16,86 a 10,67. Al aislar el interior de las copas representadas enteramente por el atlas en WebGL quedaron diferencias mayores hacia el horizonte. También se aprecian sombras más extensas en WebGPU desde arriba. [Tres horas](trees/atlas-distance.webp) · [Cámara elevada](trees/atlas-distance-high.webp) · [Máscara y medidas](trees/atlas-distance.json)
+
+## Niebla en las copas distantes
+
+La partida de Manglares aplica a las copas lejanas la curva de profundidad y la paleta atmosférica que ya usa el terreno. El color de la niebla interpola día y noche en espacio lineal y se mezcla con la copa tras la transferencia de pantalla. Un único color por superficie sigue el reloj confirmado.
+
+En el interior opaco de las copas, 41.497 de 41.499 muestras quedaron a un nivel RGB de WebGL o menos en el peor canal. Las dos excepciones son nocturnas y la máxima diferencia fue de 19 niveles. El error medio de la escena completa queda en 1,87 / 1,48 / 1,15 niveles de día, al atardecer y de noche. Las sombras de palmera y las ondulaciones del agua aún se distinguen en la vista. [Tres horas](trees/atlas-fog.webp) · [Máscaras por hora](trees/atlas-fog-mask.png) · [Cuadros y mediciones](trees/atlas-fog.json)

@@ -2,6 +2,15 @@ import {Color} from 'three';
 import {mix,positionView,smoothstep,uniform} from 'three/tsl';
 import {FAR_GROUND_FOG} from './far-vegetation-profile.js';
 
+const defaultDay=new Color(FAR_GROUND_FOG.fogDayColor),defaultNight=new Color(FAR_GROUND_FOG.fogNightColor);
+
+export function writeGroundFogColor(target,night,day=defaultDay,dark=defaultNight){
+ return target.copy(day).lerp(dark,night).convertLinearToSRGB();
+}
+export function applyGroundFog(displayColor,fogColor,options=FAR_GROUND_FOG){
+ return mix(displayColor,fogColor,smoothstep(options.fogStart,options.fogEnd,positionView.z.negate()));
+}
+
 // WebGL applies fog after its display transfer. The atmospheric palette itself
 // interpolates in linear RGB as the world moves between day and night.
 export function createGroundFog(options=FAR_GROUND_FOG){
@@ -12,10 +21,10 @@ export function createGroundFog(options=FAR_GROUND_FOG){
   update(night){
    if(previousNight===night)return;
    previousNight=night;
-   color.value.copy(day).lerp(dark,night).convertLinearToSRGB();
+   writeGroundFogColor(color.value,night,day,dark);
   },
   apply(displayColor){
-   return mix(displayColor,color,smoothstep(options.fogStart,options.fogEnd,positionView.z.negate()));
+   return applyGroundFog(displayColor,color,options);
   }
  };
 }
