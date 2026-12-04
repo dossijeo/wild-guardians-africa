@@ -567,7 +567,13 @@ El marcador `encounter` de versión 5 conserva GetUp antes de emitir el segundo 
 
 Por **Continuar**, Edge con NVIDIA Turing presentó Approach26 a edad cero en el cuadro 25, con el reloj de autoridad a 36,172 s. La sonda leyó `Worker_GetUp` a fase 1,618333492 s y la posición original del cuerpo. En esa muestra el worker evaluó el clip con el rig sin hornear. Draw presentó Home18 en el cuadro 40 en el extremo exacto del desplazamiento, conservó el cuerpo del animal al retirar al trabajador en el cuadro 46 y confirmó el drenaje. La autoridad conservó el `WorkerHit` original. Pasaron 87 pruebas y el build empaquetado. [Recibo de Continuar durante GetUp](performance/native-desert-gated-get-up-continue-20261204.json).
 
-Al cerrar ambos puertos durante ese mismo GetUp, la autoridad suspendida aún devuelve una oferta terminal vacía. El corte reproducido es 36,172 s, con GetUp en 1,618 s y Approach26 presentado. Se reproduce durante la partida y justo después del primer dibujo al recargar. Queda por acreditar la fase y el corredor en el primer dibujo de un sustituto antes de reanudar.
+#### Pérdida de Draw durante el primer GetUp
+
+En la preimagen, la oferta terminal estaba vacía a 36,172 s tanto en la partida en marcha como justo después de Continuar. La autoridad ahora retiene la pose del trabajador, el primer impacto, Approach26 y la apertura asentada de Zarzas al suspender la producción. El sustituto debe dibujar la fase del clip, el reloj del animal y el uniforme del portón en el mundo retenido. El fence comprueba el dibujo y la autoridad exige también que el nuevo puerto de preparación esté activo antes de liberar la suspensión.
+
+Los controles con Game, WASM y cola GPU determinista cubren ambos orígenes, un identificador de suspensión ajeno, un uniforme de fase incorrecto, un cuadro sin el portón y el intento de reanudar antes de acreditar dibujo y puerto. El primer paso ordinario consume 20 ms de GetUp con la posición intacta y Home18 recibe el desplazamiento una sola vez. En NVIDIA Turing, el arnés abrió el mismo guardado por **Continuar**, pausó el reloj para aislar el corte y provocó la pérdida real del dispositivo. El cuadro 1 del sustituto acreditó la fase Float32 1,618333459 s sin avance de reloj, Zarzas abierto y Approach26 sobre el mismo cuerpo y generación. Se presentaron Home18 y Home19, se conservó un solo `WorkerHit` y el sustituto drenó. [Recibo del relevo durante GetUp](performance/native-desert-gated-get-up-recovery-20261204.json).
+
+El control siguiente retrocedió a 31,032 s, con 3,522 s de Fall por consumir y el mismo portón. En esa fase el fence aceptó un dibujo deliberadamente limitado al reloj de Approach26, sin testigos de Fall ni de la apertura. Es una insuficiencia reproducida en el contrato de recuperación durante Fall con Zarzas. La corrección de GetUp cubre el corte posterior.
 
 ### Sustitución de Draw durante Fall y GetUp después de RaidEnded
 

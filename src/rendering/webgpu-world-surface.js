@@ -1014,8 +1014,9 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       members:members.map(({profile,execution})=>({kind:profile.kind,proof:execution.binding}))},boundary).pendingWorkers;
     const pendingWorkersCurrent=()=>!pendingWorkers||pendingWorkerRecoveryMatches(state,pendingWorkers);
     const {ruin,pendingRuin,cropWave}=source;
-    const pendingRecoveredHome=source.encounter?.version===4;
-    const encounter=pendingRecoveredHome?copyNativeRecoveryGroup({...source,members:proofs},boundary).encounter:source.encounter;
+    const pendingRecoveredHome=source.encounter?.version===4,approachGetUp=source.encounter?.version===5;
+    const gatedEncounter=pendingRecoveredHome||approachGetUp;
+    const encounter=gatedEncounter?copyNativeRecoveryGroup({...source,members:proofs},boundary).encounter:source.encounter;
     const intermission=cropWave?.intermission===undefined?null:copyNativeRecoveryGroup(source,boundary).cropWave.intermission;
     const waitingBirth=cropWave?.waitingBirthAt!==undefined;
     const pendingBirth=cropWave?.pendingBirthAt!==undefined;
@@ -1117,7 +1118,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       ({kind:profile.kind,proof:execution.binding}))},boundary).pendingGateMotion;
     const refugeGates=source.refugeGates===undefined?null:copyNativeRecoveryGroup(source,boundary).refugeGates;
     const gateOwnersReady=pendingGateMotion&&settlements.recoveredPendingGateOwners(pendingGateMotion.proposal);
-    const openings=refugeGates??unacquiredFlight?.openingGates??(pendingRecoveredHome?encounter.openingGates:null);
+    const openings=refugeGates??unacquiredFlight?.openingGates??(gatedEncounter?encounter.openingGates:null);
     const openingOwners=openings&&settlements.recoveredGateOpeningOwners(openings);
     const motors=gateMotion??ruinMotors;
     const pendingNightApproach=gateMotion?.pendingApproach;
@@ -1127,7 +1128,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       unacquiredFlight?.at??pendingWorkers?.at??guardianFall?.at??cropWave?.at??pendingGateMotion?.proposal.worldBoundary.effectiveTime??
       (refugeGates?boundary.effectiveTime:state.elapsed);
     const fallCurrent=()=>workers?.get('worker-'+encounter.workerId)?.recoveredFallCurrent(encounter)===true;
-    const approach=encounter?.version===2||pendingRecoveredHome;
+    const approach=encounter?.version===2||gatedEncounter;
     const hitAt=approach||stationary?encounter.impactAt:boundary?.effectiveTime;
     const encounterCurrent=()=>!encounter||(!stationary||!state.raid&&state.events.some(event=>
       event.id==='event-'+encounter.raidEnded&&event.type==='RaidEnded'&&event.simulationTime===encounter.endedAt))&&state.events.some(fact=>{
@@ -1138,7 +1139,9 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       const impact=fact.nativeHomeImpact,home=impact?.home;
       return impact?.at===encounter.impactAt&&impact.event===encounter.hit&&
         home?.reference?.sourceRequest?.raidSpawnSequence===(pendingRecoveredHome?encounter.home.raidSpawnSequence:encounter.spawn)&&
-        (!pendingRecoveredHome||home.reference.bodyId===encounter.workerBody&&encounter.at===at)&&
+        (!gatedEncounter||home.reference.bodyId===encounter.workerBody&&encounter.at===at)&&
+        (!approachGetUp||home.reference.sourceRequest.profile===encounter.nextHome.profile&&
+          ['villageId','x','z'].every(key=>home.reference.sourceRequest.home[key]===encounter.nextHome[key]))&&
         (encounter.workerAssignment===undefined||home.assignmentSequence===encounter.workerAssignment&&
           home.reference.bodyId===encounter.workerBody);
     });
@@ -1172,7 +1175,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
         ['runPhase','walkPhase','carryPhase','runRemaining'].every(key=>worker[key]===arrival.pose[key]);
     };
     const refugeGateStateCurrent=()=>{
-      const expected=refugeGates??(pendingRecoveredHome?openings:null);
+      const expected=refugeGates??(gatedEncounter?openings:null);
       if(!expected)return true;
       const gates=state.structures.filter(isActiveGateMechanism);
       return state.biome==='desierto'&&gates.length===expected.length&&expected.every(gate=>gates.some(row=>
@@ -1358,7 +1361,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       const retained=ruin?.prepared.retreat??ruin?.prepared.strike??(ruinRefuge?pendingRuin?.retreat:null);
       if(retained)retainedCropWorld={worldBoundary:admitted,reference:retained.reference};
       if(encounter)recoveredFall={at,sequence,sample:encounter,current:fallCurrent,witness:null,
-        ...(pendingRecoveredHome?{openingWitnesses,gateWitness:null,gateCurrent:refugeGateStateCurrent}:{})};
+        ...(gatedEncounter?{openingWitnesses,gateWitness:null,gateCurrent:refugeGateStateCurrent}:{})};
       if(unacquiredFlight)recoveredPendingFlight={sequence,proof:unacquiredFlight,openingWitnesses,witness:null,current:unacquiredFlightCurrent};
       if(refugeGates)recoveredGatedRefuge={sequence,boundary,openingWitnesses,witness:null,current:()=>refugeCurrent()&&refugeGateStateCurrent()};
       if(pendingGateMotion)recoveredPendingGateMotion={sequence,boundary,sample:pendingGateDrawSample(pendingGateMotion),current:gateOwnersReady};
@@ -1474,7 +1477,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     recoveredGuardian.witness=witness;
     return rendered;
    }
-   if(![3,4].includes(recoveredFall?.sample.version))return renderScene();
+   if(![3,4,5].includes(recoveredFall?.sample.version))return renderScene();
    const worker=workers.get('worker-'+recoveredFall.sample.workerId);
    const renderWithOpenings=()=>{
     if(!recoveredFall.gateCurrent()||recoveredFall.openingWitnesses.some(gate=>!gate.current()))
@@ -1485,7 +1488,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     return rendered;
    };
    const {rendered,witness}=worker.captureRecoveredPose(recoveredFall.sample,camera,
-    recoveredFall.sample.version===4?renderWithOpenings:renderScene);
+    recoveredFall.openingWitnesses?renderWithOpenings:renderScene);
    if(rendered&&!witness)throw Error('Recovered encounter pose has no drawn uniform');
    recoveredFall.witness=witness;
    return rendered;

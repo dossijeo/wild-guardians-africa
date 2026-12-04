@@ -18,7 +18,7 @@ import {copyNativeGateMotionResources,copyPendingGateMotion} from './native-gate
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
 import {floorFloat32} from '../rendering/float32-time.js';
 import {LOCOMOTION} from '../simulation/locomotion-calibration.js';
-import {RECOVERY_EXIT_SECONDS,WORKER_RECOVERY,woundedHomeSourceCurrent} from '../simulation/worker-recovery.js';
+import {RECOVERY_EXIT_SECONDS,WORKER_RECOVERY,workerGetUpMatchesProfile,woundedHomeSourceCurrent} from '../simulation/worker-recovery.js';
 import {copyNativeHomeRequestReference,sameNativeHomeRequestReference} from './native-home-request-reference.js';
 import {copyNativeTaskStartAttestation} from './native-task-start-attestation.js';
 import {copyNativeTaskActionAttestation,copyNativeTaskActionResources,sameNativeTaskActionAttestation} from './native-task-action-attestation.js';
@@ -570,6 +570,9 @@ export function copyRecoveredEncounterFall(value){
 }
 
 export function sameRecoveredEncounter(a,b){
+ if(a?.version===5||b?.version===5){
+  try{return JSON.stringify(copyRecoveredApproachGetUp(a))===JSON.stringify(copyRecoveredApproachGetUp(b));}catch{return false;}
+ }
  if(a?.version===4||b?.version===4){
   try{return JSON.stringify(copyPendingRecoveredHome(a))===JSON.stringify(copyPendingRecoveredHome(b));}catch{return false;}
  }
@@ -592,7 +595,12 @@ function copyPendingRecoveredHome(value){
     remaining!==0||getUp!==null||value.phase!==undefined&&value.phase!==0||!Array.isArray(gates)||!gates.length||
     gates.length>1024||new Set(gates.map(gate=>gate?.gateId)).size!==gates.length)
   throw Error('Invalid pending recovered flight Home');
- const openingGates=Object.freeze(gates.map(gate=>{
+ return Object.freeze({version,workerId,workerBody,animalId,profile,hit,impactAt,at,x,z,heading,remaining,getUp,phase:0,home,
+   openingGates:copyEncounterGateOpenings(gates)});
+}
+
+function copyEncounterGateOpenings(gates){
+ return Object.freeze(gates.map(gate=>{
   const {gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees}=gate??{};
   if(![gateId,mechanism].every(id=>Number.isSafeInteger(id)&&id>0)||![1,2,3].includes(modelId)||
      !Number.isFinite(opening)||opening<0||opening>1||!Array.isArray(rootMatrix)||rootMatrix.length!==16||
@@ -602,11 +610,33 @@ function copyPendingRecoveredHome(value){
   return Object.freeze({gateId,mechanism,modelId,opening,rootMatrix:Object.freeze(rootMatrix.slice()),
    ...(openingDirection===undefined?{}:{openingDirection}),...(openingDegrees===undefined?{}:{openingDegrees})});
  }));
- return Object.freeze({version,workerId,workerBody,animalId,profile,hit,impactAt,at,x,z,heading,remaining,getUp,phase:0,home,openingGates});
+}
+
+function copyRecoveredApproachGetUp(value){
+ const {version,workerId,workerBody,animalId,profile,hit,spawn,impactAt,at,x,z,heading,remaining,workerAssignment}=value??{};
+ const {duration,elapsed,heading:yaw,dx,dz,fraction,travelLimit}=value?.getUp??{};
+ const {villageId,x:homeX,z:homeZ,profile:homeProfile}=value?.nextHome??{};
+ const fall=LOCOMOTION.sources.find(source=>source.profile===profile)?.fallSeconds;
+ const lead=fall+elapsed-(at-impactAt),phase=Math.fround(elapsed);
+ const ids=[workerId,workerBody,animalId,hit,spawn,villageId,...(workerAssignment===undefined?[]:[workerAssignment])];
+ if(version!==5||!ids.every(id=>Number.isSafeInteger(id)&&id>0)||!Number.isInteger(homeProfile)||homeProfile<0||homeProfile>31||
+    animalId===workerId||hit!==spawn+1||
+    ![x,z,heading,at,impactAt,homeX,homeZ,duration,elapsed,yaw,dx,dz,fraction].every(Number.isFinite)||
+    !(lead>=-1e-8&&lead<=.02+1e-8)||impactAt<0||at<=impactAt||remaining!==0||yaw!==heading||
+    elapsed<0||elapsed>=duration||fraction<0||fraction>1||
+    travelLimit!==undefined&&(!Number.isFinite(travelLimit)||travelLimit<0||travelLimit>1)||
+    !workerGetUpMatchesProfile({profile,downHeading:heading},value.getUp)||value.phase!==undefined&&value.phase!==phase||
+    value.openingGates?.length!==1||value.openingGates[0]?.opening!==1||value.openingGates[0]?.modelId!==1)
+  throw Error('Invalid first impact GetUp recovery source');
+ const getUp=Object.freeze({duration,elapsed,heading:yaw,dx,dz,fraction,...(travelLimit===undefined?{}:{travelLimit})});
+ return Object.freeze({version,workerId,workerBody,animalId,profile,hit,spawn,impactAt,at,x,z,heading,remaining,getUp,phase,
+   nextHome:Object.freeze({villageId,x:homeX,z:homeZ,profile:homeProfile}),openingGates:copyEncounterGateOpenings(value.openingGates),
+   ...(workerAssignment===undefined?{}:{workerAssignment})});
 }
 
 export function copyRecoveredEncounterPose(value){
  if(value?.version===4)return copyPendingRecoveredHome(value);
+ if(value?.version===5)return copyRecoveredApproachGetUp(value);
  const {version,workerId,workerBody,animalId,profile,hit,impactAt,raidEnded,endedAt,at,x,z,heading,remaining,getUp}=value??{};
  const duration=LOCOMOTION.sources.find(source=>source.profile===profile)?.fallSeconds;
  if(version!==3||![workerId,workerBody,animalId,hit,raidEnded].every(id=>Number.isSafeInteger(id)&&id>0)||
@@ -959,6 +989,14 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
    if(value.refuge!==undefined||value.ruin!==undefined||value.members.length!==1||value.members[0]?.kind!==26)
      throw Error('Encounter recovery requires its route and Fall');
    const proof=copyCropAttestation(value.members[0].proof),ref=proof.reference;
+   if(value.encounter.version===5){
+     const encounter=copyRecoveredEncounterPose(value.encounter);
+     if(ref.purpose!=='center'||ref.actorId!==encounter.animalId||ref.bodyId===encounter.workerBody||
+        !sameNativeWorldBoundary(ref.worldBoundary,world)||encounter.at<world.effectiveTime||encounter.at>=ref.endTime||
+        encounter.workerAssignment!==undefined&&(encounter.workerAssignment>=proof.assignmentSequence||encounter.impactAt<world.effectiveTime))
+       throw Error('Recovered GetUp lost its acquired approach');
+     return {members:[{kind:26,proof}],encounter};
+   }
    if(value.encounter.version===4){
      const encounter=copyRecoveredEncounterPose(value.encounter),{home}=encounter;
      if(ref.purpose!=='center'||ref.actorId!==encounter.animalId||ref.bodyId===home.bodyId||

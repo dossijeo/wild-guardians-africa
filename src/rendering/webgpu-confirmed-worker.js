@@ -102,8 +102,9 @@ export async function createWebGpuConfirmedWorker({scene,residency,state,actorId
 
  let capturingFall=false;
  function recoveredFallCurrent(sample){
-  const entity=getEntity(),stationary=sample.version===3,selected=sample.home?bakedIdle:sample.getUp?bakedGetUp:bakedFall,bake=selected?.status(),
-   incapacitated=sample.version!==2&&sample.version!==4;
+  const entity=getEntity(),stationary=sample.version===3||sample.version===5,
+   selected=sample.home?bakedIdle:sample.getUp?bakedGetUp:bakedFall,bake=selected?.status(),
+   incapacitated=sample.version===1||sample.version===3;
   if(closed||!root.visible||nativePickVariant?.current()||!bake?.enabled||bake.clockWeight!==0||
      actorId!=='worker-'+sample.workerId||!entity||!!entity.incapacitated!==incapacitated||
      entity.status!==(incapacitated?'incapacitated':'fleeing')||entity.hits!==(incapacitated?2:1)||
@@ -124,7 +125,7 @@ export async function createWebGpuConfirmedWorker({scene,residency,state,actorId
   return pose.name==='Fall'&&bake.phaseOffset===pose.time;
  }
  function captureRecoveredPose(sample,camera,draw){
-  if(![3,4].includes(sample.version)||!recoveredFallCurrent(sample))throw Error('Recovered encounter pose changed before capture');
+  if(![3,4,5].includes(sample.version)||!recoveredFallCurrent(sample))throw Error('Recovered encounter pose changed before capture');
   const presentation=sample.home?bakedIdle:sample.getUp?bakedGetUp:bakedFall;
   return captureRemoteRecoveryPose(renderer.backend,presentation.recoveryPoseMeshes(),camera,draw);
  }

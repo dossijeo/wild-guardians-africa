@@ -8,6 +8,7 @@ import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {nativeClockResourceEnd} from '../src/rendering/native-clock-resource-end.js';
 import {centerServicePoint} from '../src/world/centers.js';
+import {copyRecoveredEncounterPose} from '../src/world/native-worker-route-recovery.js';
 import {nativeFarmArrivalRouteFixture} from './helpers/native-farm-arrival-route.js';
 import {nativeProductionAuthority,untilProduction} from './helpers/native-production-authority.js';
 import {fixture,flush} from './helpers/remote-webgpu-fixture.js';
@@ -113,6 +114,87 @@ async function proveReplacement(world,offer,hold,oldHome,elapsed){
 
 const isSecondHome=record=>record.kind==='home-route'&&record.resources.sourceRequest.flightRecoveryHit;
 
+async function recoverFirstGetUp(world){
+ const cut=world.snapshot(),worker=cut.workers[0],at=cut.elapsed;
+ const old=world.records.findLast(row=>row.kind==='animal-crop-route'&&row.committed).cropBinding;
+ const pending=world.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:30});
+ world.retireResourceEndpoint();
+ await world.host.dispose();
+ const hold=await pending;
+ const retired=await world.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:30});
+ assert(retired.terminal&&retired.callbacksSettled);
+ assert.equal(world.authority.nativeIntentControlStatus().current.drained,true);
+ const offer=await world.authority.terminalWorkerRoute({lossHoldId:30});
+ assert.equal(offer?.encounter,'approach');
+ await assert.rejects(world.authority.terminalWorkerRoute({lossHoldId:31}),/Exact GetUp loss hold/);
+ assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held GetUp/);
+ const {port1,port2}=new MessageChannel();
+ let draw;
+ try{
+  draw=await fixture({capabilities:{nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1,nativeAnimalCropVersion:1}},
+   {intentControl:{port:port2,session:'production-control',recoveryHold:30}});
+  const {recoveredWorkerRoute:replacement}=await world.authority.attachHeldWorkerRoute(port1,'production-control',30,hold,offer);
+  const {encounter,worldBoundary,members:[animal]}=replacement;
+  assert.equal(encounter.version,5);
+  assert.equal(encounter.hit,29209);
+  assert.equal(encounter.at,at);
+  assert.deepEqual(encounter.getUp,worker.recovery);
+  assert.equal(encounter.phase,Math.fround(worker.recovery.elapsed));
+  assert.equal(animal.execution.x,cut.raid.animals[0].x);
+  assert.equal(animal.execution.phase,cut.raid.animals[0].motionPhase);
+  const ref=animal.resources.nativeAnimalCropRouteBinding.reference;
+  assert.deepEqual(ref,old.reference);
+  const {client}=draw;
+  function bind(value){
+   const buffer=client.device.createBuffer({size:16,usage:72});
+   client.device.queue.writeBuffer(buffer,0,new Float32Array([value,0,0,0]));
+   const group=client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+   return {id:buffer.__remoteGpuId,group};
+  }
+  const pose=bind(encounter.phase),wrong=bind(encounter.phase-.125),gate=bind(1);
+  const epoch=ref.worldBoundary.effectiveTime;
+  client.registerClockBinding(draw.buffer,{semantic:'relative',byteOffset:0,epoch,resourceEnd:nativeClockResourceEnd(epoch,ref.endTime),nativeAnimalCrop:ref});
+  const frame={nativeWorldBoundary:worldBoundary,clock:{...world.clock,elapsed:at,safeUntil:at,paused:true,segments:[]},
+   recoveredEncounterFall:encounter,recoveredEncounterGateWitness:[{gateId:encounter.openingGates[0].gateId,id:gate.id,offset:0}]};
+  const send=(b,withGate=true)=>present(draw,draw.frame(0,{...frame,recoveryPoseWitness:{id:b.id,phaseOffset:0,weightOffset:4}},
+    [draw.group,b.group,...(withGate?[gate.group]:[])]));
+  assert.throws(()=>copyRecoveredEncounterPose({...encounter,getUp:{...encounter.getUp,dx:0}}),/GetUp/);
+  await send(wrong);
+  await assert.rejects(world.authority.checkHeldDraw(30,hold,offer),/Missing submitted/);
+  await send(pose,false);
+  await assert.rejects(world.authority.checkHeldDraw(30,hold,offer),/Missing submitted/);
+  assert.equal(world.snapshot().elapsed,at);
+  await send(pose);
+  const proof=await world.authority.checkHeldDraw(30,hold,offer);
+  assert.equal(proof.members[0].relativeTime,floorFloat32(at-epoch));
+  assert.deepEqual(proof.encounterGateOpenings,[{gateId:1000000,opening:1}]);
+  assert.throws(()=>world.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted the held GetUp/);
+  await world.attachRecoveredResources(draw,{cropGroups:[{ref,group:draw.group}]});
+  await send(pose);
+  assert.equal((await world.authority.checkHeldDraw(30,hold,offer)).frameSequence,proof.frameSequence);
+  assert.equal(world.authority.resumeNativeIntentProduction(hold),true);
+  const advance=async()=>{
+   const result=await world.command({kind:'advance',steps:1,seconds:.02,nightFastForward:false});
+   await world.present();return JSON.parse(result.snapshot);
+  };
+  const next=await advance();
+  assert.equal(next.workers[0].recovery.elapsed,worker.recovery.elapsed+.02);
+  assert.deepEqual([next.workers[0].x,next.workers[0].z],[worker.x,worker.z]);
+  for(let i=0;i<100&&!world.records.some(isSecondHome);i++)await advance();
+  const acquired=()=>world.records.find(row=>isSecondHome(row)&&row.committed);
+  await untilProduction(world,acquired);
+  await present(draw,acquired().packet.presented);
+  const request=acquired().resources.sourceRequest;
+  assert.equal(request.flightRecoveryHit,encounter.hit);
+  assert.deepEqual([request.pose.x,request.pose.z],[worker.x+worker.recovery.dx,worker.z+worker.recovery.dz]);
+  const bindings=draw.host.inspect().nativeRouteFrame.bindings;
+  assert(bindings.some(row=>row.nativeAnimalCrop?.generation===ref.generation),JSON.stringify(bindings));
+  const normalHold=await world.authority.quiesceNativeIntentProduction();
+  assert.equal(world.authority.resumeNativeIntentProduction(normalHold),true);
+  assert.deepEqual([...world.faults,...draw.errors],[]);
+ }finally{draw?.client.dispose();await draw?.host.dispose();port1.close();port2.close();}
+}
+
 async function secondHomeFixture(onReady){
  const seed=nativeFarmArrivalRouteFixture({peer:false});
  const state=structuredClone(seed.state);
@@ -192,6 +274,31 @@ test('terminal Draw loss during a settled-gate GetUp exit reissues Home18 and pr
   await proveReplacement(world,offer,hold,held,elapsed);
 
  }finally{release?.();await world.close();}
+});
+
+test('terminal Draw restores the first gated GetUp and its active Approach26 before and after Continue', {timeout:60000}, async()=>{
+ let checkpoint,cold;
+ const {state,world}=await secondHomeFixture(()=>{});
+ try{
+  await advanceToSecondHome(state,world,()=>!!checkpoint,step=>{
+   if(JSON.parse(step.snapshot).workers[0].recovery?.elapsed>=1.6)
+    checkpoint=world.command({kind:'snapshot',nativeAuthorityCheckpoint:true,visualTerrain:true});
+  });
+  const disk=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
+  assert(disk.saved);
+  await recoverFirstGetUp(world);
+  const serialized=serialize(disk.state),saved=deserialize(serialized);
+  cold=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(serialized),attach:false,emptyBeastPhysics:true,drawFarmGate:true,
+   onPrepare(record){if(isSecondHome(record))record.homeOriginPhase=true;}});
+  await cold.command({kind:'pause',reason:'loading-reveal'});
+  await cold.attach();
+  await untilProduction(cold,()=>cold.records.some(row=>row.kind==='animal-crop-route'&&row.committed));
+  await publishEncounterMotionStartup({cut:encounterMotionStartup(saved),isCurrent:()=>true,
+   client:{inspect:async()=>({drawExecution:{consumer:cold.host.inspect()}})},
+   runtime:{submit:async command=>{await cold.present();return cold.command(command);}}});
+  await cold.command({kind:'resume',reason:'loading-reveal'});
+  await recoverFirstGetUp(cold);
+ }finally{await cold?.close();await world.close();}
 });
 
 test('Continue reacquires the saved GetUp exit and Approach26 before advancing the restored clock', {timeout:45000}, async()=>{

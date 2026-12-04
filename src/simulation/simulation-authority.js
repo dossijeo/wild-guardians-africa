@@ -475,6 +475,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     source.pending.requestSequence===cut.requestSequence?source:null;
   }
   let recoveredHomeLoss=null;
+  let recoveredGetUpLoss=null;
   function pendingRecoveredHomeSource(actorId){
    const animal=game.raid?.daytime&&game.raid.animals[0],worker=animal&&planner.nativeRaidFlightMember(game,animal);
    if(!nativeEncounter||!recoverEncounterLoss||!worker||worker.id!==actorId||worker.hits!==1||
@@ -3214,7 +3215,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const live=pendingRecoveredHomeSource('worker-'+recoveredHomeLoss.evidence.home.actorId);
     return live&&JSON.stringify(live)===JSON.stringify(recoveredHomeLoss.evidence)?live:null;
   }
+  function heldRecoveredGetUp(){
+    const saved=recoveredGetUpLoss?.source;
+    const live=saved&&planner.nativeEncounterFallRecovery('center');
+    return live&&sameRecoveredEncounter(live.encounter,saved.encounter)&&
+      nativeWorkerRouteRecoveryProfile(26).sameAttestation(live.execution.binding,saved.execution.binding)?live:null;
+  }
   function recoveryRoute(){
+    if(recoveredGetUpLoss){
+      const source=heldRecoveredGetUp();
+      return source?{version:2,encounter:'approach',members:[{kind:26,actorId:source.execution.actorId}]}:null;
+    }
     if(recoveredHomeLoss){
       const source=heldRecoveredHome();
       return source?{version:2,encounter:'pending-recovered-home',members:[{kind:26,actorId:source.approach.actorId}]}:null;
@@ -3496,6 +3507,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
 
     async terminalWorkerRoute({lossHoldId=null}={}){
       if(nativeProduction?.status().phase!=='suspended')return null;
+      if(recoveredGetUpLoss&&recoveredGetUpLoss.id!==lossHoldId)throw Error('Exact GetUp loss hold required');
       if(recoveredHomeLoss&&recoveredHomeLoss.id!==lossHoldId)throw Error('Exact recovered Home loss hold required');
       if(fixedGateLoss&&fixedGateLoss.holdId!==lossHoldId)throw Error('Exact fixed gate loss hold required');
       const {current,pending,cohort}=nativeIntentControl.connections();
@@ -3573,6 +3585,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     nativeIntentProductionStatus:()=>nativeProduction?{...nativeProduction.status(),publicationSequence:sequence}:{phase:nativeRestoration?'unsupported-cohort':'inactive',fault:null,active:null,last:null},
     quiesceNativeIntentProduction({forLostDraw=false,lossHoldId=null}={}){
       if(forLostDraw){
+        if(recoveredGetUpLoss)return recoveredGetUpLoss.id===lossHoldId?recoveredGetUpLoss.retirement:
+          Promise.reject(Error('Exact GetUp loss hold required'));
         const active=nativeProduction.status().active??nativeProduction.retiredEncounterFlightPreparation();
         const pending=active?.kind==='home-route'&&pendingRecoveredHomeSource(active.actorId);
         if(pending&&(active.source===undefined||active.source===JSON.stringify(pending.home)))
@@ -3702,7 +3716,21 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const closingBeforeRaid=forLostDraw&&!gateMotionAdvance&&!game.raid&&lossHoldId!==null&&civilShieldPhysicsAvailable()&&
         planner.nativeRefugeClosingGateRecovery()?.gateMotion;
       if(closingBeforeRaid&&gateMotionLoss)return Promise.reject(Error('Closing gate motion already has a recovery hold'));
+      const getUp=forLostDraw&&nativeEncounter&&civilShieldPhysicsAvailable()&&game.workers[0]?.recovery&&
+        planner.nativeEncounterFallRecovery('center');
+      if(getUp?.encounter?.version===5&&(!Number.isSafeInteger(lossHoldId)||lossHoldId<1))
+        return Promise.reject(Error('GetUp recovery needs a loss hold'));
       const quiescence=nativeProduction?.quiesce({cancelCrop,cancelHomePreparation:forLostDraw,cancelAnimalPreparation:forLostDraw,cancelCivilSuccessor:forLostDraw,cancelTaskStartPreparation:forLostDraw,cancelDeliveryRestorePreparation:forLostDraw,cancelStoppedHome:forLostDraw})??Promise.resolve(null);
+      if(getUp?.encounter?.version===5){
+        const owner={id:lossHoldId,source:getUp,retirement:null,receipt:null,replacementProved:false};
+        recoveredGetUpLoss=owner;
+        owner.retirement=quiescence.then(receipt=>{
+          if(!receipt||closed||!heldRecoveredGetUp())throw Error('GetUp changed before retirement');
+          owner.receipt=receipt;
+          return receipt;
+        });
+        return owner.retirement;
+      }
       if(closingBeforeRaid){
         const owner={acquired:closingBeforeRaid.worldBoundary,unattended:true,lossHoldId,receipt:null};
         const at=game.elapsed;
@@ -3758,6 +3786,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(recoveredHomeLoss&&(recoveredHomeLoss.receipt!==receipt||!recoveredHomeLoss.replacementProved||!heldRecoveredHome()||
          nativeResourcePreparation?.status().phase!=='running'||nativeIntentControl.connections().current?.closed!==false))
         throw Error('Replacement has not submitted the held recovered Home');
+      if(recoveredGetUpLoss&&(recoveredGetUpLoss.receipt!==receipt||!recoveredGetUpLoss.replacementProved||!heldRecoveredGetUp()||
+         nativeResourcePreparation?.status().phase!=='running'||nativeIntentControl.connections().current?.closed!==false))
+        throw Error('Replacement has not submitted the held GetUp');
       const stoppedGateTask=stoppedGateTaskLoss;
       if(stoppedGateTask&&(!stoppedGateTask.replacementProved||stoppedGateTask.receipt!==receipt||!nativeProduction.isQuiesced(receipt)||
          nativeResourcePreparation?.status().phase!=='running'||
@@ -3782,6 +3813,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(resumed&&gateMotionLoss)gateMotionLoss=null;
         if(resumed&&nightHomeLoss)nightHomeLoss=null;
         if(resumed&&recoveredHomeLoss)recoveredHomeLoss=null;
+        if(resumed&&recoveredGetUpLoss)recoveredGetUpLoss=null;
         if(resumed&&gatedRefugeHold)gatedRefugeHold=null;
         if(resumed&&carryRaidLoss)carryRaidLoss=null;
         if(resumed&&flightLoss){
@@ -3815,6 +3847,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          stoppedGateTaskLoss&&(stoppedGateTaskLoss.holdId!==holdId||stoppedGateTaskLoss.receipt!==receipt||
            !stoppedGateRecoveryIncludes(stoppedGateTaskLoss,route)||!stoppedGateFarmsCurrent(stoppedGateTaskLoss.farms))||
          recoveredHomeLoss&&(recoveredHomeLoss.id!==holdId||recoveredHomeLoss.receipt!==receipt||route.encounter!=='pending-recovered-home')||
+         recoveredGetUpLoss&&(recoveredGetUpLoss.id!==holdId||recoveredGetUpLoss.receipt!==receipt||route.encounter!=='approach'||!heldRecoveredGetUp())||
          route.encounter===true&&encounterDraftAdvance?.published?.holdId!==holdId||
          centerRuinAdvance?.published&&centerRuinAdvance.published.holdId!==holdId||
          carryRaidLoss&&(carryRaidLoss.lossHoldId!==holdId||carryRaidLoss.receipt!==receipt||
@@ -3856,6 +3889,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(nightHomeLoss)nightHomeLoss.replacementProved=false;
       if(gatedRefugeHold)gatedRefugeHold.replacementProved=false;
       if(recoveredHomeLoss)recoveredHomeLoss.replacementProved=false;
+      if(recoveredGetUpLoss)recoveredGetUpLoss.replacementProved=false;
       const nightHome=group.nightHomeAt===undefined?{}:{nightHomeAt:group.nightHomeAt};
       const attachment=await nativeIntentControl.attach(port,transportSession,
         route.members?{version:2,holdId,members:proofs,...evidence}:{holdId,...proofs[0],...nightHome});
@@ -3887,6 +3921,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
 
       if(encounterFlightCut?.loss)encounterFlightCut.loss.replacementProved=false;
       if(recoveredHomeLoss)recoveredHomeLoss.replacementProved=false;
+      if(recoveredGetUpLoss)recoveredGetUpLoss.replacementProved=false;
       const routes=route.members??[route],previous=recoveryGroup(route);
       const fence=await nativeIntentControl.fenceGpu();
       const draw=fence.recoveredSubmission;
@@ -3909,7 +3944,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          live.pendingGateMotion&&(!sameNativeWorldBoundary(draw.worldBoundary,live.pendingGateMotion.worldBoundary)||
            !matchesPendingGateDraw(draw.pendingGateMotion,pendingGateDrawSample(live.pendingGateMotion)))||
          route.encounter&&!sameRecoveredEncounter(draw.encounter,live.encounter)||
-         live.encounter?.version===4&&(!sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary())||
+         live.encounter?.openingGates&&(!sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary())||
            !matchesRecoveredGateOpenings(draw.encounterGateOpenings,live.encounter.openingGates))||
          route.guardianFall&&(!sameRecoveredGuardianFall(draw.guardianFall,live.guardianFall)||
            !sameNativeWorldBoundary(draw.worldBoundary,planner.nativeWorldResourceBoundary()))||
@@ -3929,6 +3964,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(recoveredHomeLoss.id!==holdId||recoveredHomeLoss.receipt!==receipt||live.encounter?.version!==4)
           throw Error('Replacement differs from the held recovered Home');
         recoveredHomeLoss.replacementProved=true;
+      }
+      if(recoveredGetUpLoss){
+        if(recoveredGetUpLoss.id!==holdId||recoveredGetUpLoss.receipt!==receipt||live.encounter?.version!==5)
+          throw Error('Replacement differs from the held GetUp');
+        recoveredGetUpLoss.replacementProved=true;
       }
       if(route.encounter===true){
         if(encounterDraftAdvance?.published?.holdId!==holdId||encounterDraftAdvance.receipt!==receipt)

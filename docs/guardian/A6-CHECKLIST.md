@@ -406,8 +406,12 @@ El guardado desde el primer GetUp conserva además la fase y el
 desplazamiento pendiente del trabajador. NVIDIA abrió el corte a 36,172 s
 con Approach26 a edad cero. La pose evaluada tenía fase 1,618333492 s.
 Home18 usó el extremo guardado y Home19 retiró el cuerpo con un solo golpe
-al trabajador. El relevo por pérdida de Draw durante GetUp sigue abierto.
+al trabajador. Tras perder Draw en ese mismo GetUp, el primer cuadro del
+sustituto acreditó la fase del trabajador, Zarzas y el mismo Approach26.
+Home18 y Home19 completaron el relevo y el sustituto drenó. La regresión
+abarca la partida en marcha y el corte recién recargado con cola determinista.
 [Recibo de Continuar durante GetUp](performance/native-desert-gated-get-up-continue-20261204.json).
+[Recibo de la pérdida de Draw durante GetUp](performance/native-desert-gated-get-up-recovery-20261204.json).
 
 Con Home18 ya adquirido y Approach26 en READY, el relevo conserva el
 corredor del trabajador, el reloj del portón y la solicitud pendiente

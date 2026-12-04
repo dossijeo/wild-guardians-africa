@@ -1067,9 +1067,13 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     if(homeRequest?.flightRecoveryHit){
       const prior=actor?.revoked,source=prior?.sourceHomeRequest;
       const restored=actor?.restoredWorkerImpact;
+      const getUp=actor?.recoveredWorkerImpact?.version===5?actor.recoveredWorkerImpact:null;
       const restoredFall=!prior&&restored?.version===2;
       const home=homeRequest.home;
-      const sameSource=restoredFall?restored.actorId===event.actorId&&restored.bodyId===homeRequest.bodyId&&
+      const sameSource=getUp?getUp.hit===homeRequest.flightRecoveryHit&&getUp.spawn===homeRequest.raidSpawnSequence&&
+        getUp.workerBody===homeRequest.bodyId&&getUp.nextHome.profile===homeRequest.profile&&homeRequest.requestedAt>getUp.at&&
+        ['villageId','x','z'].every(key=>home[key]===getUp.nextHome[key]):
+        restoredFall?restored.actorId===event.actorId&&restored.bodyId===homeRequest.bodyId&&
         restored.hit===homeRequest.flightRecoveryHit&&restored.spawn===homeRequest.raidSpawnSequence&&
         homeRequest.profile===restored.nextHome.profile&&['villageId','x','z'].every(key=>home[key]===restored.nextHome[key]):
         source&&!source.flightRecoveryHit&&actor.latestSequence===prior.revokedSequence&&prior.revokedState===0&&
@@ -1079,6 +1083,7 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       const approach=[...actors.values()].some(peer=>{
         const birth=peer.raidFlightBirth,r=peer.current?.cropBinding?.reference;
         if(peer.state!==1||r?.kind!==26||r.purpose!=='center'||active.get(r.actorId)!==peer.current)return false;
+        if(getUp)return r.actorId===getUp.animalId&&peer.recoveredWorkerImpact===getUp;
         if(restoredFall)return peer.cropRequest?.restoredWorkerImpact===restored&&
           peer.cropRequest.bodyId===r.bodyId&&peer.cropRequest.requestSequence===r.requestSequence&&
           homeRequest.requestedAt>r.worldBoundary.effectiveTime;
@@ -1651,6 +1656,16 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
     installRecoveredEncounterPose(value){
       const pose=copyRecoveredEncounterPose(value);
       const pending=actors.get(pose.workerId);
+      if(pose.version===5){
+        const peer=actors.get(pose.animalId),route=active.get(pose.animalId),ref=route?.cropBinding?.reference;
+        if(closed||clock?.committedThrough!==pose.at||pending||actors.size!==1||active.size!==1||
+           !route?.recoveredCrop||peer?.current!==route||ref.purpose!=='center'||ref.bodyId===pose.workerBody)
+          throw Error('Recovered GetUp conflicts with the held approach');
+        const worker=actorContext(pose.workerId);
+        worker.state=0;
+        worker.recoveredWorkerImpact=peer.recoveredWorkerImpact=pose;
+        return;
+      }
       if(pose.version===4){
         const peer=actors.get(pose.animalId),route=active.get(pose.animalId),ref=route?.cropBinding?.reference;
         if(closed||clock?.committedThrough!==pose.at||actors.size!==2||active.size!==1||

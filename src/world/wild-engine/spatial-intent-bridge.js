@@ -1039,7 +1039,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         for(const binding of initialBodies)recoveredInitialActors.add(binding.reference.actorId);
       }else{
         const single=encounter?.version===4?pendingRecoveredHomeBaseline(encounter):
-          encounter?nativeEncounterFallRecovery(encounter.version===2?'center':'retreat'):
+          encounter?nativeEncounterFallRecovery(encounter.version===1?'retreat':'center'):
           ruin?nativeCenterRuinRouteRecovery():pendingRuin?nativePendingCenterRuinRecovery(pendingRuin):
           gateMotion?nativeRefugeClosingGateRecovery({retainedNight:gateMotion.heldAt!==undefined}):arrival?nativeRefugeCropRecovery(members[0].kind):null;
         const executions=encounter||ruin||pendingRuin||gateMotion||arrival?
@@ -1411,7 +1411,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(route?.mode!==2||route.purpose!=='center'||route.executedThrough!==state.elapsed||route.arrived||
          route.body!==f.animalBody||route.x!==f.animal.x||route.z!==f.animal.z||route.phase!==f.animal.motionPhase||route.yaw!==f.animal.heading)
         return null;
-      if(!captureCorridor)return marker;
+      if(!captureCorridor)return getUp?{...marker,gate}:marker;
       const binding=nativeAnimalRouteBinding(f.animal.id);
       const sample=binding&&sampleNativeRoute(binding.routeHandle,state.elapsed);
       if(binding?.bodyId!==route.body||!sample||sample.x!==route.x||sample.z!==route.z||sample.phase!==route.phase)
@@ -2260,10 +2260,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   function nativeEncounterFallRecovery(purpose){
     const game=owningState,f=raidFlight,q=encounterExhaustion,first=encounterImpact;
     if(!f||!first?.consumed||game.raid!==f.raid||!encounterRecoveryCurrent(game,f.worker)||
-       !(f.worker.fallRemaining>0)||f.worker.recovery||f.worker.recoveryExitRemaining)return null;
+       f.worker.recoveryExitRemaining)return null;
     const approach=purpose==='center';
     if(approach?!!q:f.worker.hits!==2||!q?.confirmed||q.at>game.elapsed)return null;
-    const execution=nativeAnimalCropRouteExecution(f.animal.id,{flightWorker:approach?f.worker:null});
+    const getUp=approach&&f.worker.fallRemaining===0&&f.worker.recovery;
+    const source=getUp?encounterCheckpoint():null;
+    if(getUp?!source?.gate:!(f.worker.fallRemaining>0)||f.worker.recovery)return null;
+    const execution=nativeAnimalCropRouteExecution(f.animal.id,{flightWorker:approach?f.worker:null,
+      allowInitialTangent:!!getUp&&!!f.restoredWorkerImpact});
     if(execution?.binding.reference.purpose!==purpose||
        !approach&&execution.binding.reference.worldBoundary.effectiveTime!==q.at)return null;
     const {x,z,downHeading:heading,fallRemaining:remaining}=f.worker;
@@ -2273,6 +2277,18 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       const impactAt=f.restoredWorkerImpact?.at??first.at;
       if(!Number.isFinite(impactAt)||impactAt>game.elapsed)return null;
       Object.assign(encounter,{spawn:f.event,impactAt,...(first.assignment===undefined?{}:{workerAssignment:first.assignment})});
+    }
+    if(getUp){
+      if(execution.arrived||execution.executedThrough!==game.elapsed)return null;
+      const {worker,hit,body}=first;
+      const fact=game.events.find(event=>event.id==='event-'+hit&&event.type==='WorkerHit');
+      const home=fact?.nativeHomeImpact?.home?.reference?.sourceRequest;
+      const {gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees}=nativeGateMechanismPose(source.gate.id);
+      if(home?.actorId!==worker||home.bodyId!==body||home.raidSpawnSequence!==f.event||
+         fact.nativeHomeImpact.home.gateIds.length!==1||fact.nativeHomeImpact.home.gateIds[0]!==gateId)return null;
+      return {execution,encounter:copyRecoveredEncounterPose({...encounter,version:5,at:game.elapsed,animalId:execution.actorId,
+        profile:f.worker.profile,getUp,nextHome:{...home.home,profile:home.profile},
+        openingGates:[{gateId,mechanism,modelId,opening,rootMatrix,openingDirection,openingDegrees}]})};
     }
     return {execution,encounter};
   }
