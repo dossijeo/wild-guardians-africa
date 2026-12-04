@@ -373,6 +373,13 @@ portón abierto y el mismo Approach26 en marcha. La solicitud recibió un
 ticket nuevo, se presentó a edad cero y llegó a Home19 antes del drenaje.
 [Recibo y comprobación del ensamblado](performance/native-desert-pending-second-home-nvidia-20261204.json).
 
+Con el segundo Home18 adquirido, NVIDIA perdió Draw durante la mezcla de
+GetUp y conservó los cuerpos y relojes de Home18 y Approach26 en el primer
+dibujo del sustituto. La mezcla reanudó desde 0,14 s restantes. Home19 retiró
+la asignación original, con un solo golpe y drenaje normal. Guardar durante
+esa mezcla sigue bloqueado en la autoridad.
+[Recibo del relevo con Home adquirido](performance/native-desert-active-second-home-nvidia-20261204.json).
+
 Con Home18 ya adquirido y Approach26 en READY, el relevo conserva el
 corredor del trabajador, el reloj del portón y la solicitud pendiente
 del animal. Los controles deterministas cubren ambos órdenes de
