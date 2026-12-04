@@ -57,7 +57,7 @@ export function createWebGpuHorizon({scene,residency,stream,ground,waterMaterial
     if(!data)throw generationError??Error('Native horizon geometry unavailable');
     // The far ground has a one-texel neutral mask; world position determines
     // its detail. Retain the same material for every native geometry replacement.
-    material??=ground.create({cx:0,cz:0});
+    material??=ground.create({cx:0,cz:0},{local:false});
     const root=new Group();candidate.root=root;
     const terrain=new Mesh(nativeTerrainBuffer(data.terrain),material);
     terrain.receiveShadow=true;terrain.castShadow=biome==='canyons';

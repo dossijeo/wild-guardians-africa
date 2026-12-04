@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {AWAKENINGS as A} from '../simulation/awakening-config.js';
 import {observePresentationGameEvents} from '../simulation/game-event-observers.js';
 import {chunkBounds} from './water-source.js';
-import {awakeningRootPaths,rasterizeAwakeningRoots,ROOT_VISUAL_RADIUS as R} from './awakening-roots-data.js';
+import {awakeningRootPaths,rasterizeAwakeningRoots,awakeningRasterBounds,packAwakeningMasks,ROOT_VISUAL_RADIUS as R} from './awakening-roots-data.js';
 
 const FADE=.65;
 function texture(data,size){
@@ -61,24 +61,10 @@ export class AwakeningRoots {
       const paths=sources.flatMap(p=>awakeningRootPaths(p,this.state.plants));
       // Spend mask resolution on the occupied region, expanding without moving old roots.
       const old=tile.rasterBounds;
-      const minX=Math.max(b.minX,Math.min(old?.minX??Infinity,...sources.map(p=>p.x-R)));
-      const minZ=Math.max(b.minZ,Math.min(old?.minZ??Infinity,...sources.map(p=>p.z-R)));
-      const maxX=Math.min(b.maxX,Math.max(old?.maxX??-Infinity,...sources.map(p=>p.x+R)));
-      const maxZ=Math.min(b.maxZ,Math.max(old?.maxZ??-Infinity,...sources.map(p=>p.z+R)));
-      const size=Math.max(maxX-minX,maxZ-minZ),bounds={minX,minZ,maxX:minX+size,maxZ:minZ+size,size};
-      const current=rasterizeAwakeningRoots(paths,bounds,this.resolution),data=new Uint8Array(current.length*2);
-      let previous=tile.current??(tile.animate?null:current);
-      if(previous&&old&&(old.minX!==minX||old.minZ!==minZ||old.size!==size)){
-        const remapped=new Uint8Array(current.length),n=this.resolution;
-        for(let y=0;y<n;y++)for(let x=0;x<n;x++){
-          const ox=(minX+(x+.5)*size/n-old.minX)/old.size*n-.5,oy=(minZ+(y+.5)*size/n-old.minZ)/old.size*n-.5;
-          const ix=Math.floor(ox),iy=Math.floor(oy),fx=ox-ix,fy=oy-iy;
-          const sample=(a,c)=>a>=0&&a<n&&c>=0&&c<n?previous[c*n+a]:0;
-          remapped[y*n+x]=Math.round((sample(ix,iy)*(1-fx)+sample(ix+1,iy)*fx)*(1-fy)+(sample(ix,iy+1)*(1-fx)+sample(ix+1,iy+1)*fx)*fy);
-        }previous=remapped;
-      }
+      const bounds=awakeningRasterBounds(b,sources,old),{minX,minZ,size}=bounds;
+      const current=rasterizeAwakeningRoots(paths,bounds,this.resolution);
+      const data=packAwakeningMasks(current,bounds,tile.current??(tile.animate?null:current),old,this.resolution);
       tile.rasterBounds=bounds;tile.uniforms.uAwakeningBounds.value.set(minX,minZ,size,size);
-      for(let i=0;i<current.length;i++){data[i*2]=current[i];data[i*2+1]=previous?.[i]??0;}
       tile.animate=false;
       this.stats.bytes-=tile.map?.image.data.byteLength??0;tile.map?.dispose();tile.map=texture(data,this.resolution);
       tile.current=current;tile.uniforms.uAwakeningMap.value=tile.map;tile.uniforms.uAwakeningOn.value=1;
