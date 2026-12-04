@@ -1,3 +1,4 @@
+import {regionalWaterSource} from '../world/river-ground-recipe.js';
 // Prepare the exact terrain/biome revisions present in one confirmed boundary.
 // This adapter does not authorize playback. Its suppression snapshot must
 // belong to the same confirmed boundary as the terrain revisions.
@@ -32,7 +33,7 @@ export async function prepareWebGpuTemporalTerrain(messages,{signal,scene,reside
    if(onDiscardIdentity)identities.push({payload,identity});onPreparedIdentity?.(payload,identity);
    let terrainToken=residency.prepareRetainedRevision?.(payload,revision,epoch??null,options);
    if(!terrainToken){
-    if(riverGroundPreparer&&(payload.riverGround||payload.canyonWater||payload.volcanicWater)){
+    if(riverGroundPreparer&&(payload.riverGround||regionalWaterSource(payload))){
      options.riverMask=await riverGroundPreparer.prepare(payload,signal,bed=>{options.waterBed=bed;});
      check();
     }

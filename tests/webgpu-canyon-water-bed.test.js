@@ -55,3 +55,41 @@ test('Canyon shore and opaque interior share the WebGL bed and retire with their
   residency.dispose();assert.equal(released.length,3);assert.equal(new Set(released).size,3);
  }finally{residency.dispose();waterMaterial.dispose();ground.dispose();atlas.dispose();}
 });
+
+test('Savanna resident river derives the approved bed from its own wet region',async()=>{
+ const read=path=>readFile(new URL(path,import.meta.url));
+ const module=await WebAssembly.compile(await read('../src/world/wild-engine/spatial-savanna.wasm'));
+ const save=JSON.parse(gunzipSync(await read('../docs/qa/visual-parity-20261203/saves/sabana-fases.json.gz')));
+ const source=createSpatialWorld(module),derive=createRiverGroundDerivation(createSpatialWorld(module));
+ const cx=0,cz=-1;
+ source.restoreState(save.workerNativeAuthorityCheckpoint.spatialState,cx,cz);
+ if(source.selectChunk(cx,cz)<0)source.addChunk(cx,cz);
+ const chunk=source.chunkPayload(),recipe=regionalGroundRecipe(source.terrainState(),cx,cz,'savanna');
+ const payload=copyTerrainResourcePayload({...chunk,savannaWater:recipe});
+ assert.deepEqual(payload.savannaWater,recipe);
+ assert.notEqual(payload.savannaWater.settlements,recipe.settlements);
+ assert.throws(()=>copyTerrainResourcePayload({...chunk,savannaWater:{...recipe,biome:'canyons'}}),/savanna water/);
+ assert.throws(()=>copyTerrainResourcePayload({...payload,water:new Float32Array()}),/savanna water/);
+ assert.throws(()=>copyTerrainResourcePayload({...payload,canyonWater:{...recipe,biome:'canyons'}}),/water source/);
+ let bed;
+ assert.equal(derive(payload,value=>{bed=value;}),null);
+ const geometry=nativeWaterBuffer(chunk.water),world={state:{biome:'sabana'},nav:{field:createSpatialTerrainView(source)}};
+ try{assert.deepEqual(bed,prepareNaturalWaterBed(world,geometry,cx,cz,{yielding:false}).next().value);}
+ finally{geometry.dispose();}
+ const atlas=new DataTexture();
+ const environment={day:texture(atlas),dark:texture(atlas),slope:texture(atlas),blend:uniform(1),night:uniform(0),light:uniform(new Vector3(0,1,0))};
+ const base=createWebGpuWaterMaterial({color:'#478996',seed:recipe.seed,clockNode:uniform(0),environment,globalSurface:true,biome:'sabana'});
+ const ground=new MeshBasicMaterial(),scene=new Scene(),residency=createWebGpuTerrainResidency({scene,material:ground,waterMaterial:base});
+ try{
+  assert(residency.prepareRevision(payload,1,null,{waterBed:bed}).abort());
+  assert.equal(scene.children.length,0);
+  assert(residency.prepareRevision(payload,1,null,{waterBed:bed}).commit());
+  const water=residency.getWater(cx,cz);
+  assert.equal(water.children.length,0);
+  assert.equal(water.material.bedMap.image.data,bed.bytes);
+  assert.equal(water.material.colorNode,base.colorNode);
+  assert.equal(water.material.depthWrite,false);
+  assert(water.material.opacityNode?.isNode);
+  assert.equal(water.material.userData.ownedTerrainTextureBytes,bed.bytes.byteLength);
+ }finally{residency.dispose();ground.dispose();base.dispose();atlas.dispose();}
+});

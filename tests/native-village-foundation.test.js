@@ -222,6 +222,7 @@ for(const {biome,cold,site,missingKey,moving,seed=712,wadingBounds,competitiveFr
           assert.ok(canonical.core.selectChunk(cx,cz)>=0);
           const expected=canonical.core.chunkPayload();
           if(biome==='gran-rio')expected.riverGround=riverGroundRecipe(canonical.core.terrainState(),cx,cz);
+          if(biome==='sabana'&&expected.water?.length)expected.savannaWater=regionalGroundRecipe(canonical.core.terrainState(),cx,cz,'savanna');
           if(biome==='volcanes'&&expected.water?.length)expected.volcanicWater=regionalGroundRecipe(canonical.core.terrainState(),cx,cz,'volcanoes');
           if(biome==='gran-canon'&&expected.water?.length)expected.canyonWater=regionalGroundRecipe(canonical.core.terrainState(),cx,cz,'canyons');
           const {terrainRevision,...live}=liveTerrain.get(`${cx},${cz}`);

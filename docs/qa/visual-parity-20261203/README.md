@@ -726,3 +726,17 @@ Los tres recortes recuperan el dibujo de las ondulaciones al mismo reloj de aper
 En Sabana, una fila de regiones de 48 m separaba los límites del suelo cercano en los dos motores. De los 1.419 píxeles de agua seleccionados al fondo, 801 pertenecían al suelo regional en ambos y diferían en **0,05** niveles RGB. En otros 547, WebGL dibujaba suelo regional y WebGPU dibujaba la superficie de agua cercana. Ahí la diferencia seguía en **37,44**. Los colores de diagnóstico identifican las superficies que llegaron a pantalla. [Detalle del fondo y marcas de superficie](terrain-sky/water-paused-villages-distance.webp)
 
 El arnés conserva ahora la comunicación de la cámara fijada con navegación y registra el rectángulo cercano que usa cada motor. Al repetir la cámara original, Main registró la nueva vista y el horizonte siguió rodeando las regiones residentes. Con el ojo en z=23, los dos dibujos abarcaron el mismo rectángulo y el error medio de la escena fue **2,11**. Esta segunda cámara permite comparar materiales con la misma distribución de suelo cercano y lejano. La transición de cobertura al mover la cámara sigue abierta. [Cámaras, límites y cuadros presentados](terrain-sky/water-paused-villages.json)
+
+### Orilla del río en Sabana
+
+La partida WebGL dibuja la orilla según la profundidad del lecho y la distancia al borde de la geometría. En WebGPU el río cercano terminaba en una línea recta incluso donde el perfil aprobado dejaba ver la ribera. Ahora el Worker regional prepara el mismo mapa a partir de la semilla, los asentamientos confirmados y los triángulos de cada región húmeda. Al fundar un poblado, la preparación usa los asentamientos propuestos y la adquisición vuelve a comprobar el resultado con el terreno confirmado.
+
+| Hora | Píxeles de la orilla que cambiaron | Error medio en esos píxeles antes → después (RGB8) | Error del recorte completo de río, árboles y terreno (18.700 px) |
+|---|---:|---:|---:|
+| Día | 1.166 | 38,04 → 1,11 | 6,56 → 4,26 |
+| Atardecer | 1.165 | 34,56 → 0,92 | 5,48 → 3,38 |
+| Noche | 1.151 | 20,47 → 0,55 | 3,11 → 1,88 |
+
+Cada pareja conserva la cámara, la hora, el guardado y los límites reales del terreno cercano. El panel incluye el río a resolución original y un detalle ampliado al doble. El recorte del estanque junto al poblado se midió aparte. Allí sigue visible una diferencia en el agua y las plantas del modelo. [Comparación a las tres horas](terrain-sky/savanna-river-shore.webp) · [Recortes completos, capturas y máscaras de cambio](terrain-sky/savanna-river-shore.json)
+
+En este guardado, 15 de las 25 regiones contienen agua y sus mapas suman 104.368 bytes de texeles RGBA8. Generarlos en una pasada CPU de referencia llevó unos 83 ms en total. El cálculo de producto se ejecuta en el Worker de preparación de terreno. El coste temporal sobre la primera presentación y sobre los cambios de residencia sigue sin medir. [Preparación, tamaño y alcance](terrain-sky/savanna-river-shore.json)

@@ -1,4 +1,5 @@
-import {regionalGroundRecipe,riverGroundRecipe} from '../world/river-ground-recipe.js';
+import {BIOME_IDS} from '../world/biome-ids.js';
+import {regionalGroundRecipe,regionalWaterKey,riverGroundRecipe} from '../world/river-ground-recipe.js';
 import {farTerrainResult,isFarTerrainRequest} from './far-visual-selection.js';
 import {copyStop12Source,copyStop24Source,recoveredStoppedGateSamplesMatch} from "../world/native-stop24-task-recovery.js";
 import {copyTask25HomeSource,copyTask25RemovalSource,stoppedCarryPublicationMatches,stoppedTaskRemovalPublicationMatches,sameTask25RecoverySource} from '../world/native-task25-home-recovery.js';
@@ -260,8 +261,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
  if(nativeWorkerLifecycle&&!nativeRosterSupported&&!encounterAtLoad)throw Error('Native worker lifecycle cannot bootstrap this roster');
  try{
   function withVisualGround(data,proposed=null){
-   if(game.biome==='volcanes'&&data.water?.length)return {...data,volcanicWater:regionalGroundRecipe(proposed??session.core.terrainState(),data.cx,data.cz,'volcanoes')};
-   if(game.biome==='gran-canon'&&data.water?.length)return {...data,canyonWater:regionalGroundRecipe(proposed??session.core.terrainState(),data.cx,data.cz,'canyons')};
+   const bedKey=regionalWaterKey(game.biome);
+   if(bedKey&&data.water?.length)return {...data,[bedKey]:regionalGroundRecipe(proposed??session.core.terrainState(),data.cx,data.cz,BIOME_IDS[game.biome])};
    if(game.biome==='gran-rio')return {...data,riverGround:riverGroundRecipe(proposed??session.core.terrainState(),data.cx,data.cz)};
    if(mudPresentation&&session.field.c.biome==='mangrove')return {...data,mudInputs:{...captureMudInputs(session.field,data.cx,data.cz,data.terrain.positions),terrainState:session.core.terrainState()}};
    return data;
@@ -1584,7 +1585,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   async function prepareVisualTerrainResources(options,village=null,plantProjection=null){
     const chunks=options.resources.chunks;
     const includeGround=chunks.length>0&&(game.biome==='gran-rio'||mudPresentation&&session.field.c.biome==='mangrove'||
-      (game.biome==='gran-canon'||game.biome==='volcanes')&&chunks.some(chunk=>chunk.water?.length));
+      regionalWaterKey(game.biome)&&chunks.some(chunk=>chunk.water?.length));
     if(!includeGround&&!plantProjection)return prepareNativeTerrainResources(options);
     const decorate=(proof,terrainSource)=>({...proof,resources:{...proof.resources,
       ...(includeGround?{chunks:proof.resources.chunks.map(chunk=>withVisualGround(chunk,terrainSource))}:{}),

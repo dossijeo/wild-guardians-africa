@@ -1,6 +1,5 @@
 import {createSpatialTerrainView} from '../world/wild-engine/spatial-terrain-view.js';
-import {validateSpatialTerrainState} from '../world/wild-engine/spatial-state.js';
-import {validateRiverGroundRecipe} from '../world/river-ground-recipe.js';
+import {regionalWaterSource,validateRegionalWaterSource,validateRiverGroundRecipe} from '../world/river-ground-recipe.js';
 import {createRiverYardSites,riverYardIslands} from './river-yard-islands.js';
 import {riverBankMask} from './river-bank-mask.js';
 import {BufferAttribute,BufferGeometry} from 'three';
@@ -8,12 +7,11 @@ import {prepareNaturalWaterBed} from './natural-water-edges.js';
 
 export function createRiverGroundDerivation(core){
   let seed,biome,field,signature,sites;
-  return ({cx,cz,groundMask,riverGround,canyonWater,volcanicWater,water},onWaterBed)=>{
-    const bedSource=canyonWater??volcanicWater,source=bedSource??riverGround;
-    if(bedSource){
-      const expected=canyonWater?'canyons':'volcanoes';
-      if(riverGround||(canyonWater&&volcanicWater)||validateSpatialTerrainState(source).biome!==expected)throw TypeError('Invalid regional water source');
-    }else validateRiverGroundRecipe(source);
+  return (payload,onWaterBed)=>{
+    const {cx,cz,groundMask,riverGround,water}=payload;
+    const bedSource=regionalWaterSource(payload),source=bedSource??riverGround;
+    const gameBiome=bedSource?validateRegionalWaterSource(payload):'gran-rio';
+    if(!bedSource)validateRiverGroundRecipe(source);
     if(!bedSource&&(!(groundMask instanceof Uint8Array)||groundMask.length!==35*35*4))throw TypeError('Invalid native river mask');
     if(seed!==source.seed||biome!==source.biome){
       core.generate(source.seed,cx,cz,source.biome);
@@ -35,8 +33,8 @@ export function createRiverGroundDerivation(core){
       const geometry=new BufferGeometry();
       try{
         geometry.setAttribute('position',new BufferAttribute(water,3));
-        const world={state:{biome:volcanicWater?'volcanes':canyonWater?'gran-canon':'gran-rio'},nav:{field}};
-        onWaterBed(prepareNaturalWaterBed(world,geometry,cx,cz,{yielding:false,nativeGrid:!!canyonWater}).next().value);
+        const world={state:{biome:gameBiome},nav:{field}};
+        onWaterBed(prepareNaturalWaterBed(world,geometry,cx,cz,{yielding:false,nativeGrid:source.biome==='canyons'}).next().value);
       }finally{geometry.dispose();}
     }
     if(bedSource)return null;
