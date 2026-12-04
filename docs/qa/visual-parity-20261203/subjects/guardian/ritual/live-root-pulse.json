@@ -1,0 +1,382 @@
+{
+  "sourceSave": "../../crop-normals/desert-millet-bridge.json.gz",
+  "target": "structure-749",
+  "quality": "media",
+  "gesture": "Begin provisional, allow 750 ms of preview while simulated time is paused, resume and submit bless. Match the pulse of each confirmed gesture.",
+  "clock": "WebGL flush in the game frame. WebGPU recorded Surface packet joined by sequence to successful Draw; accepted candidate uses Draw presentationElapsed, baseline uses Draw clockElapsed.",
+  "mask": {
+    "width": 624,
+    "height": 384,
+    "pixels": 772,
+    "rectangle": [
+      0.3,
+      0.78,
+      0.62,
+      0.98
+    ],
+    "selection": "WebGL settled minus pre-pulse: green >22 levels, blue >12, change in green minus red >45. Same positions across shots. Compare change from each run’s own baseline in 8-bit compositor JPEGs."
+  },
+  "runs": [
+    {
+      "engine": "WebGL",
+      "source": "live-wall-gl-final",
+      "application": 42.35000000000098,
+      "pulse": 43.850000000000996,
+      "firstSubmittedWithBoth": {
+        "sequence": null,
+        "clock": 43.85013500000113,
+        "capturedAt": 43.85013500000113,
+        "tiles": [
+          {
+            "id": "2,0",
+            "change": 43.85013500000113,
+            "mode": 1,
+            "sources": [
+              "structure-749"
+            ]
+          },
+          {
+            "id": "1,0",
+            "change": 43.85013500000113,
+            "mode": 1,
+            "sources": [
+              "structure-749"
+            ]
+          }
+        ]
+      },
+      "firstSubmittedInsideFade": {
+        "sequence": null,
+        "clock": 43.91669500000114,
+        "capturedAt": 43.91669500000114,
+        "tiles": [
+          {
+            "id": "2,0",
+            "change": 43.85013500000113,
+            "mode": 1,
+            "sources": [
+              "structure-749"
+            ]
+          },
+          {
+            "id": "1,0",
+            "change": 43.85013500000113,
+            "mode": 1,
+            "sources": [
+              "structure-749"
+            ]
+          }
+        ]
+      },
+      "frames": 136,
+      "saveSHA256": "a58e1b58248a669940c10866130d065340296d6682d6f93afe01edac276208a8",
+      "eye": [
+        75.96666666666667,
+        13.368644523620606,
+        -8.2
+      ],
+      "look": [
+        73.06666666666666,
+        9.418644523620605,
+        -12
+      ],
+      "firstPreparations": [],
+      "samples": [
+        {
+          "requestedAfterPulse": -0.15,
+          "clock": 43.683375000001114,
+          "secondsAfterPulse": -0.16662499999988256,
+          "sourceFrame": 32,
+          "sequence": null,
+          "compositorAfterFrameMs": 31.511962890625,
+          "rootLayerMAE": 0,
+          "greenAboveBaseline": 0
+        },
+        {
+          "requestedAfterPulse": 0.25,
+          "clock": 44.08345000000116,
+          "secondsAfterPulse": 0.23345000000016114,
+          "sourceFrame": 44,
+          "sequence": null,
+          "compositorAfterFrameMs": 32.087890625,
+          "rootLayerMAE": 0,
+          "greenAboveBaseline": 5.80440414507772
+        },
+        {
+          "requestedAfterPulse": 0.49,
+          "clock": 44.35014500000118,
+          "secondsAfterPulse": 0.500145000000181,
+          "sourceFrame": 52,
+          "sequence": null,
+          "compositorAfterFrameMs": 32.072998046875,
+          "rootLayerMAE": 0,
+          "greenAboveBaseline": 53.612694300518136
+        },
+        {
+          "requestedAfterPulse": 1.3,
+          "clock": 45.15013500000126,
+          "secondsAfterPulse": 1.3001350000002603,
+          "sourceFrame": 76,
+          "sequence": null,
+          "compositorAfterFrameMs": 32.074951171875,
+          "rootLayerMAE": 0,
+          "greenAboveBaseline": 69.55829015544042
+        }
+      ]
+    },
+    {
+      "engine": "WebGPU",
+      "source": "live-wall-gpu-preimage",
+      "application": 42.500000000000995,
+      "pulse": 43.90000000000099,
+      "firstSubmittedWithBoth": {
+        "sequence": 58,
+        "clock": 45.25000000000123,
+        "capturedAt": 45.05000000000121,
+        "tiles": [
+          {
+            "id": "1,0",
+            "sources": [
+              "structure-749"
+            ],
+            "mode": 1,
+            "change": 44.600000000001174
+          },
+          {
+            "id": "2,0",
+            "sources": [
+              "structure-749"
+            ],
+            "mode": 1,
+            "change": 44.600000000001174
+          }
+        ]
+      },
+      "firstSubmittedInsideFade": {
+        "sequence": 58,
+        "clock": 45.25000000000123,
+        "capturedAt": 45.05000000000121,
+        "tiles": [
+          {
+            "id": "1,0",
+            "sources": [
+              "structure-749"
+            ],
+            "mode": 1,
+            "change": 44.600000000001174
+          },
+          {
+            "id": "2,0",
+            "sources": [
+              "structure-749"
+            ],
+            "mode": 1,
+            "change": 44.600000000001174
+          }
+        ]
+      },
+      "frames": 743,
+      "saveSHA256": "a58e1b58248a669940c10866130d065340296d6682d6f93afe01edac276208a8",
+      "eye": [
+        75.96666666666667,
+        13.368644523620606,
+        -8.2
+      ],
+      "look": [
+        73.06666666666666,
+        9.418644523620605,
+        -12
+      ],
+      "firstPreparations": [
+        {
+          "what": "request",
+          "tile": "1,0",
+          "at": 44.600000000001174,
+          "ids": [
+            "structure-749"
+          ]
+        },
+        {
+          "what": "request",
+          "tile": "2,0",
+          "at": 44.600000000001174,
+          "ids": [
+            "structure-749"
+          ]
+        }
+      ],
+      "samples": [
+        {
+          "requestedAfterPulse": -0.15,
+          "clock": 43.7500000000011,
+          "secondsAfterPulse": -0.149999999999892,
+          "sourceFrame": 65,
+          "sequence": 48,
+          "compositorAfterFrameMs": 27.996826171875,
+          "rootLayerMAE": 0,
+          "greenAboveBaseline": 0
+        },
+        {
+          "requestedAfterPulse": 0.25,
+          "clock": 44.150000000001135,
+          "secondsAfterPulse": 0.2500000000001421,
+          "sourceFrame": 78,
+          "sequence": 51,
+          "compositorAfterFrameMs": 29.03515625,
+          "rootLayerMAE": 39.69430051813472,
+          "greenAboveBaseline": 48.05440414507772
+        },
+        {
+          "requestedAfterPulse": 0.49,
+          "clock": 44.35000000000115,
+          "secondsAfterPulse": 0.45000000000015916,
+          "sourceFrame": 85,
+          "sequence": 53,
+          "compositorAfterFrameMs": 25.72802734375,
+          "rootLayerMAE": 46.273316062176164,
+          "greenAboveBaseline": 0
+        },
+        {
+          "requestedAfterPulse": 1.3,
+          "clock": 45.15000000000122,
+          "secondsAfterPulse": 1.2500000000002274,
+          "sourceFrame": 109,
+          "sequence": 57,
+          "compositorAfterFrameMs": 27.78515625,
+          "rootLayerMAE": 59.6213298791019,
+          "greenAboveBaseline": 0
+        }
+      ]
+    },
+    {
+      "engine": "WebGPU",
+      "source": "live-wall-gpu-armed-observed",
+      "application": 42.400000000000986,
+      "pulse": 43.800000000000985,
+      "firstSubmittedWithBoth": {
+        "sequence": 39,
+        "clock": 42.75,
+        "capturedAt": 42.65000000000101,
+        "tiles": [
+          {
+            "id": "1,0",
+            "sources": [
+              "structure-749"
+            ],
+            "mode": 1,
+            "change": 43.800000000000985
+          },
+          {
+            "id": "2,0",
+            "sources": [
+              "structure-749"
+            ],
+            "mode": 1,
+            "change": 43.800000000000985
+          }
+        ]
+      },
+      "firstSubmittedInsideFade": {
+        "sequence": 46,
+        "clock": 43.849998474121094,
+        "capturedAt": 43.60000000000109,
+        "tiles": [
+          {
+            "id": "1,0",
+            "sources": [
+              "structure-749"
+            ],
+            "mode": 1,
+            "change": 43.800000000000985
+          },
+          {
+            "id": "2,0",
+            "sources": [
+              "structure-749"
+            ],
+            "mode": 1,
+            "change": 43.800000000000985
+          }
+        ]
+      },
+      "frames": 648,
+      "saveSHA256": "a58e1b58248a669940c10866130d065340296d6682d6f93afe01edac276208a8",
+      "eye": [
+        75.96666666666667,
+        13.368644523620606,
+        -8.2
+      ],
+      "look": [
+        73.06666666666666,
+        9.418644523620605,
+        -12
+      ],
+      "firstPreparations": [
+        {
+          "what": "request",
+          "tile": "1,0",
+          "at": 42.400000000000986,
+          "ids": [
+            "structure-749"
+          ]
+        },
+        {
+          "what": "request",
+          "tile": "2,0",
+          "at": 42.400000000000986,
+          "ids": [
+            "structure-749"
+          ]
+        }
+      ],
+      "samples": [
+        {
+          "requestedAfterPulse": -0.15,
+          "clock": 43.64999771118164,
+          "secondsAfterPulse": -0.1500022888193442,
+          "sourceFrame": 64,
+          "sequence": 44,
+          "compositorAfterFrameMs": 25.423095703125,
+          "rootLayerMAE": 0,
+          "greenAboveBaseline": 0
+        },
+        {
+          "requestedAfterPulse": 0.25,
+          "clock": 44.04999923706055,
+          "secondsAfterPulse": 0.24999923705956206,
+          "sourceFrame": 75,
+          "sequence": 47,
+          "compositorAfterFrameMs": 27.504150390625,
+          "rootLayerMAE": 8.825561312607945,
+          "greenAboveBaseline": 15.375647668393782
+        },
+        {
+          "requestedAfterPulse": 0.49,
+          "clock": 44.29999923706055,
+          "secondsAfterPulse": 0.49999923705956206,
+          "sourceFrame": 83,
+          "sequence": 49,
+          "compositorAfterFrameMs": 26.3740234375,
+          "rootLayerMAE": 8.811312607944732,
+          "greenAboveBaseline": 42.045336787564764
+        },
+        {
+          "requestedAfterPulse": 1.3,
+          "clock": 44.94999694824219,
+          "secondsAfterPulse": 1.1499969482412027,
+          "sourceFrame": 102,
+          "sequence": 53,
+          "compositorAfterFrameMs": 95.462890625,
+          "rootLayerMAE": 0.9032815198618307,
+          "greenAboveBaseline": 69.67098445595855
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "The completed preimage includes the removal. The accepted Desert onset ends at the settled field, prior to handling the later wall-removal authority failure.",
+    "Compositor timestamps approximate presentation. See the included per-shot offsets. Neither packet arrival nor preparation alone is counted as a submitted frame.",
+    "The broken Desert removal reported Native world changed outside its committed resource boundary, after the last accepted onset sample. This failure also occurred before the new scheduled masks.",
+    "The image metric includes all light within the root mask, including passing ritual rings."
+  ]
+}

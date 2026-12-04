@@ -33,13 +33,23 @@ test('restored mask matches WebGL bytes, stays shared across local revisions and
   }
   assert.equal(mats[1]._wgRootsTexture,mats[2]._wgRootsTexture);assert.equal(mats[3]._wgRootsChange.x,0);
   p.growth=55;roots.sync();assert.equal(requests.length,2);
-  state.plants[1].alive=false;roots.sync();await settle();assert.equal(requests.length,4);
-  clock.elapsed=9;delete p.blessing;roots.sync();await settle();
-  const last=mats[0]._wgRootsTexture.image.data;
-  assert.ok(last.some((v,i)=>i%2===1&&v>0));assert.ok(last.every((v,i)=>i%2===1||v===0));
-  assert.equal(roots.canReplayUntil(9.8),false);clock.elapsed=9.7;roots.expire();
+  state.plants[1].alive=false;reference.mark(p);reference.flush();roots.sync();await settle();assert.equal(requests.length,4);
+  const resident=mats[0]._wgRootsTexture;
+  clock.elapsed=state.elapsed=9;delete p.blessing;
+  reference.event({type:'BlessingRemoved',targetId:p.id});reference.flush();
+  roots.sync();
+  assert.equal(requests.length,4,'last-source removal reuses the visible mask immediately');
+  assert.equal(mats[0]._wgRootsTexture,resident);
+  assert.deepEqual(mats[0]._wgRootsChange.toArray(),[2,9]);
+  const gl=reference.uniforms(0,0),glBytes=gl.uAwakeningMap.value.image.data;
+  assert.deepEqual(mats[0]._wgRootsRect.toArray(),gl.uAwakeningBounds.value.toArray());
+  for(let i=0;i<glBytes.length;i+=2){
+   if(glBytes[i]!==0||glBytes[i+1]!==resident.image.data[i])assert.fail('Removal mask mismatch at '+i);
+  }
+  assert.equal(roots.canReplayUntil(9.6),true);assert.equal(roots.canReplayUntil(9.65),false);
+  clock.elapsed=9.7;roots.expire();
   assert.equal(mats[0]._wgRootsChange.x,0);assert.equal(mats[0]._wgRootsTexture.image.width,1);
-  assert.equal(uploads.length,6);
+  assert.equal(uploads.length,4);
  }finally{mats.forEach(m=>m.dispose());roots.dispose();reference.dispose();}
 });
 
@@ -100,4 +110,52 @@ test('local terrain revisions and the mangrove mud edge receive the same mask wh
   }
   assert.equal(new Set(materials.filter(m=>m._wgRootsTexture).map(m=>m._wgRootsTexture)).size,1);
  }finally{materials.forEach(m=>m.dispose());providers.forEach(p=>p.dispose());roots.dispose();mud.forEach(m=>m.dispose());}
+});
+
+test('removing the last source during a replacement upload keeps the sampled field until its fade ends',async()=>{
+ const p={id:'plant-8',alive:true,x:0,z:0,blessing:{at:1}};
+ const state={plants:[p],elapsed:3},clock={elapsed:3,node:uniform(3)},maps=[],fences=[];
+ const queue={async submit(){return new Uint8Array(1024*1024*2);},cancel(){},dispose(){}};
+ const renderer={backend:{isWebGPUBackend:true,device:{queue:{onSubmittedWorkDone:()=>new Promise(resolve=>fences.push(resolve))}}},initTexture(map){maps.push(map);}};
+ const roots=createWebGpuAwakeningRoots({renderer,state,clock,onError:assert.fail,queueFactory:()=>queue});
+ const material=new THREE.MeshBasicMaterial();
+ try{
+  roots.bind(material,0,0);await settle();fences.shift()();await settle();
+  const original=material._wgRootsTexture;
+  state.plants.push({id:'plant-9',alive:true,x:1,z:0});roots.sync();await settle();
+  let discarded=0;maps[1].addEventListener('dispose',()=>discarded++);
+  delete p.blessing;clock.elapsed=4;roots.sync();
+  assert.equal(material._wgRootsTexture,original);
+  assert.deepEqual(material._wgRootsChange.toArray(),[2,4]);
+  fences.shift()();await settle();
+  assert.equal(discarded,1);assert.equal(material._wgRootsTexture,original);assert.equal(maps.length,2);
+  clock.elapsed=4.4;p.blessing={at:4.4};roots.sync();await settle();fences.shift()();await settle();
+  assert.deepEqual(material._wgRootsChange.toArray(),[1,4.4]);
+  clock.elapsed=4.66;roots.expire();assert.equal(material._wgRootsTexture,maps[2]);
+ }finally{material.dispose();roots.dispose();await settle();for(const finish of fences)finish();}
+});
+
+test('both empty tiles prepare a first confirmed field during the ritual and fade from zero at the same pulse',async()=>{
+ const state={plants:[],structures:[],elapsed:2},clock={elapsed:2,node:uniform(2)},requests=[];
+ const renderer={backend:{isWebGPUBackend:true,device:{queue:{onSubmittedWorkDone:async()=>{}}}},initTexture(){}};
+ const queue={async submit(key,request){requests.push({key,request});return prepareAwakeningMask(request);},cancel(){},dispose(){}};
+ const roots=createWebGpuAwakeningRoots({renderer,state,clock,onError:assert.fail,queueFactory:()=>queue});
+ const materials=[new THREE.MeshBasicMaterial(),new THREE.MeshBasicMaterial()];
+ const wall={id:'w',kind:'wall',status:'intact',x:24,z:0,blessing:{at:2}};
+ try{
+  materials.forEach((m,i)=>roots.bind(m,i,0));state.structures.push(wall);
+  const pulse=3.4;roots.sync(new Map([['w',pulse]]));await settle();
+  assert.equal(requests.length,2);
+  for(const material of materials){
+   assert.deepEqual(material._wgRootsChange.toArray(),[1,pulse]);
+   const bytes=material._wgRootsTexture.image.data;
+   assert.ok(bytes.some((v,i)=>i%2===0&&v>0));assert.ok(bytes.every((v,i)=>i%2===0||v===0));
+  }
+  // Withdrawing confirmation before the pulse must never fade in its future red channel.
+  state.structures=[];clock.elapsed=2.2;roots.sync();
+  assert.ok(materials.every(m=>m._wgRootsChange.x===0));assert.equal(requests.length,2);
+  state.structures=[wall];roots.sync(new Map([['w',pulse]]));await settle();
+  const maps=materials.map(m=>m._wgRootsTexture);clock.elapsed=pulse;roots.sync(new Map());
+  assert.equal(requests.length,4);materials.forEach((m,i)=>assert.equal(m._wgRootsTexture,maps[i]));
+ }finally{materials.forEach(m=>m.dispose());roots.dispose();}
 });

@@ -3,6 +3,7 @@ import {createConfirmedPresentationClock} from '../src/rendering/confirmed-prese
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import {createWebGpuGuardianAttack} from '../src/rendering/webgpu-guardian-attack.js';
 import {createWebGpuBlessingVfx} from '../src/rendering/webgpu-blessing-vfx.js';
 import {createWebGpuPipelineAdmission} from '../src/rendering/webgpu-pipeline-admission.js';
 import {RITUAL} from '../src/rendering/awakening-presentation.js';
@@ -146,4 +147,32 @@ test('presented source survives a recovery checkpoint before the next draw',()=>
 test('a confirmed wall supplies glow while particle admission is pending',async()=>{
  const floor=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));floor.rotation.x=-Math.PI/2;floor.updateMatrixWorld(true);let finish;const state={elapsed:5,plants:[],structures:[{id:'wall',kind:'wall',status:'intact',x:0,z:0,blessing:{at:0}}],events:[]},effect=createWebGpuBlessingVfx({scene:new THREE.Scene(),state,residency:{get:()=>floor},pipelineAdmission:{prepare:()=>new Promise(resolve=>{finish=resolve;})}});
  try{await new Promise(resolve=>setImmediate(resolve));assert.equal(effect.hasConfirmedGlowSources,true);assert.equal(effect.hasVisibleParticles,false);state.structures[0].status='destroyed';effect.sync();assert.equal(effect.hasConfirmedGlowSources,false);finish();await new Promise(resolve=>setImmediate(resolve));assert.equal(effect.hasVisibleParticles,false);}finally{effect.dispose();floor.geometry.dispose();floor.material.dispose();}
+});
+
+test('the confirmed guardian pulse reveals its own target and survives recovery at that time',()=>{
+ const scene=new THREE.Scene(),wall={id:'w',kind:'wall',status:'intact',x:0,z:0};
+ const state={elapsed:10,plants:[],structures:[wall],events:[]};
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(10,10),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+ floor.rotation.x=-Math.PI/2;floor.updateMatrixWorld(true);
+ let now=0;
+ const guardian=createWebGpuGuardianAttack({scene,state,renderer:{backend:{isWebGPUBackend:true}},clock:()=>now,loadModel:()=>new Promise(()=>{})});
+ const makeEffect=()=>createWebGpuBlessingVfx({scene,state,residency:{get:()=>floor},confirmedAwakeningPulse:(command,target)=>guardian.confirmedAwakeningPulse(command,target)});
+ const effect=makeEffect();let recovered;
+ try{
+  const command={kind:'bless',id:'cast',targetId:'w',selection:{origin:{x:1,y:2,z:1},contact:{x:0,y:0,z:0}}};
+  assert.ok(guardian.beginAwakening(command));
+  assert.equal(guardian.confirmedAwakeningPulse('cast','w'),null);
+  now=900;wall.blessing={at:10};
+  const event={id:'confirmed',type:'BlessingApplied',commandId:'cast',targetId:'w',presentation:{elapsed:10}};
+  guardian.sync(null,[event]);effect.syncConfirmed(new Set(['structures']),[event]);
+  const pulse=10-.65+RITUAL.pulse;
+  assert.equal(effect.visibleAt('w'),pulse);
+  assert.equal(guardian.confirmedAwakeningPulse('other','w'),null);
+  assert.equal(guardian.confirmedAwakeningPulse('cast','other'),null);
+  const checkpoint=effect.exportRecoveryCheckpoint(5);recovered=makeEffect();recovered.restoreRecoveryCheckpoint(checkpoint,5);
+  for(const time of [pulse-.05,pulse]){
+   state.elapsed=time;
+   for(const owner of [effect,recovered]){owner.syncConfirmed(new Set(),[]);assert.equal(owner.status().sources,Number(time===pulse));}
+  }
+ }finally{recovered?.dispose();effect.dispose();guardian.dispose();floor.geometry.dispose();floor.material.dispose();}
 });
