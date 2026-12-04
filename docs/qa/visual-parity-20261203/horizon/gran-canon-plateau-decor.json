@@ -185,7 +185,12 @@
         "changedPixels": 8465,
         "changedMaeBefore": 57.014491041543614,
         "changedMaeAfter": 2.454617050600512,
-        "improvedPixels": 7992
+        "improvedPixels": 7992,
+        "finalMaxChannelCounts": {
+          "total": 425984,
+          "within2": 400008,
+          "above12": 8774
+        }
       }
     },
     "west": {
@@ -365,7 +370,12 @@
         "changedPixels": 11844,
         "changedMaeBefore": 66.6066362715299,
         "changedMaeAfter": 2.009371833839919,
-        "improvedPixels": 11397
+        "improvedPixels": 11397,
+        "finalMaxChannelCounts": {
+          "total": 425984,
+          "within2": 389253,
+          "above12": 10502
+        }
       }
     },
     "return": {
@@ -545,8 +555,215 @@
         "changedPixels": 8465,
         "changedMaeBefore": 57.02421736562315,
         "changedMaeAfter": 2.4583579444772594,
-        "improvedPixels": 7991
+        "improvedPixels": 7991,
+        "finalMaxChannelCounts": {
+          "total": 425984,
+          "within2": 400000,
+          "above12": 8769
+        }
       }
     }
+  },
+  "cameraMovement": {
+    "method": "120 requestAnimationFrame callbacks per leg on the paused main thread. Count distinct intermediate X positions linked by sequence from Preparer endFrame to actual Host submission. Largest gap is between distinct new submission sequences inside the screenshot brackets and includes their settling time. Replay, per-frame opportunities and CPU/GPU timings were not recorded.",
+    "old": [
+      {
+        "first": 70,
+        "last": 101,
+        "intermediateSubmittedPositions": 15,
+        "largestNewPacketGapMs": 433.38
+      },
+      {
+        "first": 101,
+        "last": 133,
+        "intermediateSubmittedPositions": 19,
+        "largestNewPacketGapMs": 431.6
+      }
+    ],
+    "candidate": [
+      {
+        "first": 64,
+        "last": 82,
+        "intermediateSubmittedPositions": 9,
+        "largestNewPacketGapMs": 800.25
+      },
+      {
+        "first": 82,
+        "last": 102,
+        "intermediateSubmittedPositions": 11,
+        "largestNewPacketGapMs": 666.76
+      }
+    ]
+  },
+  "otherCameras": {
+    "scope": "CPU geometry selection at the six saved daytime camera poses, over the 3x3 central regions. Uses the native saved terrain, WebGL distance bins and the actual WebGPU provider. Includes only category 2/3/4 models up to slot 16 and excludes water. Counts precede frustum clipping and rasterization.",
+    "rows": [
+      {
+        "biome": "manglares",
+        "saveSha256": "8dbce8f38e05f315b5e887ae9c8c049ee50357deabfd0aa98c0fc260487cb760",
+        "eye": [
+          76,
+          25.319999933242798,
+          37
+        ],
+        "slots": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "source": 2195,
+        "webglExpected": 1059,
+        "webgpuPrepared": 2195,
+        "extra": 1136,
+        "missing": 0,
+        "differentIndexCount": 1059
+      },
+      {
+        "biome": "sabana",
+        "saveSha256": "3fe4fed72fb4ddc06975ea194a22859cd70294696f2ab3a1a72967ea799c2cc2",
+        "eye": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "slots": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "source": 1647,
+        "webglExpected": 843,
+        "webgpuPrepared": 1647,
+        "extra": 804,
+        "missing": 0,
+        "differentIndexCount": 842
+      },
+      {
+        "biome": "volcanes",
+        "saveSha256": "a2afd47a3bccf51503135600e2fd214395d23b6bf71b9a10aab4648f87a0c4ba",
+        "eye": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "slots": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "source": 1282,
+        "webglExpected": 682,
+        "webgpuPrepared": 1282,
+        "extra": 600,
+        "missing": 0,
+        "differentIndexCount": 680
+      },
+      {
+        "biome": "gran-rio",
+        "saveSha256": "8c38da0b488412c6c75af8e287629583d871130bdce5f35fdf9e107863c6d9d9",
+        "eye": [
+          76,
+          28.668869972229004,
+          37
+        ],
+        "slots": [
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "source": 584,
+        "webglExpected": 338,
+        "webgpuPrepared": 584,
+        "extra": 246,
+        "missing": 0,
+        "differentIndexCount": 337
+      },
+      {
+        "biome": "gran-canon",
+        "saveSha256": "21e1413aab9087fee26d36ab9d2df74c469fbb15d586f5339ddd2cd31723fdf2",
+        "eye": [
+          -27.935836791992188,
+          24.359999895095825,
+          115
+        ],
+        "slots": [
+          2,
+          3,
+          4,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "source": 468,
+        "webglExpected": 227,
+        "webgpuPrepared": 227,
+        "extra": 0,
+        "missing": 0,
+        "differentIndexCount": 0
+      },
+      {
+        "biome": "desierto",
+        "saveSha256": "35c72d55c4ffaa4a6cb81b3d13d915df3db2bf39215f09aec159095f3de4d45d",
+        "eye": [
+          76,
+          39.44037437438965,
+          37
+        ],
+        "slots": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16
+        ],
+        "source": 21,
+        "webglExpected": 9,
+        "webgpuPrepared": 21,
+        "extra": 12,
+        "missing": 0,
+        "differentIndexCount": 9
+      }
+    ]
   }
 }
