@@ -59,10 +59,11 @@ test('changing Manglares quality selects the shared tree range and updates the c
  }finally{owner.dispose();}
 });
 
-test('all admitted Manglares chunks follow the same atmospheric color as the world clock',async()=>{
+for(const biomeName of ['manglares','sabana','gran-rio','gran-canon','desierto','volcanes'])
+test(`admitted ${biomeName} chunks share the atmospheric color of the world clock`,async()=>{
  const f=fixture(),colors=[],original=f.createSwap;
  f.createSwap=options=>{colors.push(options.fogColor);return original(options);};
- const owner=await createWebGpuFarCoverage({...f,state:{...f.state,biome:'manglares'}});
+ const owner=await createWebGpuFarCoverage({...f,state:{...f.state,biome:biomeName}});
  try{
   owner.updateCamera();
   for(let i=0;i<2;i++){owner.pump();await turn();}

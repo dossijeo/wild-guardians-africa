@@ -19,11 +19,13 @@ test('real far atlases build 8 by 8 TSL billboard with smooth coverage and owned
  assert.equal((fade.fragmentShader.match(/textureSample\(/g)??[]).length,8);
  assert.match(fade.fragmentShader,/0\.002/);assert.match(fade.fragmentShader,/0\.999/);
  assert.equal(renderer.outputColorSpace,THREE.SRGBColorSpace);
- assert.doesNotMatch(builder.fragmentShader,/sRGBTransferOETF/);
+ assert.match(builder.fragmentShader,/smoothstep\(\s*90\.0,\s*480\.0/);
+ assert.match(builder.fragmentShader,/sRGBTransferEOTF/);
  renderer.outputColorSpace=THREE.LinearSRGBColorSpace;
  const direct=renderer.backend.createNodeBuilder(mesh,renderer);
  direct.scene=builder.scene;direct.camera=builder.camera;direct.build();
  assert.match(direct.fragmentShader,/sRGBTransferOETF/);
+ assert.doesNotMatch(direct.fragmentShader,/sRGBTransferEOTF/);
  assert.equal((direct.fragmentShader.match(/textureSample\(/g)??[]).length,8);
  }finally{item.dispose();day.dispose();night.dispose();}
 });

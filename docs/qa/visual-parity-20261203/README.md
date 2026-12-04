@@ -168,6 +168,17 @@ El catálogo de primer plano aporta 20 árboles y cuatro arbustos repartidos ent
 
 Desde **Continuar** en Sabana, la acacia paraguas a 7,72 m se dibujó en el cuadro 88 con el atlas sRGB de 1024 × 1024 en UV1. Un control alternó el atlas original y el mejorado sobre el mismo árbol. En la corteza la diferencia media fue de 13,28 niveles RGB sobre 255 y en la copa fue de 41,30. En ambas zonas el material ordinario reprodujo exactamente los píxeles del control HD. Esta comparación en hardware cubre la acacia. La cobertura de las demás especies procede de los catálogos de producto. [Comparación sobre la acacia](subjects/foreground-tree-hd.webp) · [Cámara, material, cuadros y catálogo por bioma](subjects/foreground-tree-hd.json)
 
+### Niebla sobre árboles lejanos de Sabana y Gran Río
+
+En las dos partidas diurnas, los árboles del fondo destacaban demasiado sobre el paisaje. WebGL mezcla el color del atlas con la niebla después de convertirlo a RGB de pantalla. WebGPU ya hacía esa mezcla en Manglares. Ahora el material de árboles lejanos recibe el color atmosférico de la región tanto al fundirse con el árbol 3D como al dibujar la copa opaca. Las distancias de transición de cada bioma conservan su propio cálculo.
+
+| Partida desde Continuar, calidad media | Píxeles interiores estables de copa opaca | Error RGB medio antes → después (sobre 255) | Píxeles finales a un nivel o menos de WebGL en los tres canales |
+|---|---:|---:|---:|
+| Sabana | 16.839 | 8,56 → 0,57 | 15.930 |
+| Gran Río | 22.807 | 9,23 → 0,16 | 22.136 |
+
+Se mantuvieron la cámara, la partida y la hora. Una segunda lectura del material WebGL marcó los píxeles de la copa opaca; la medición excluye su borde y exige color estable en dos cuadros de cada serie. En los recortes aún se ve más decoración en el suelo de WebGPU. En el cuadro completo el error queda en 7,01/255 en Sabana y 4,72/255 en Gran Río. La medición específica de esta tabla cubre la copa opaca de día. [WebGL, WebGPU anterior y WebGPU final](horizon/regional-atlas-fog.webp) · [Cámaras, envíos y mediciones](horizon/regional-atlas-fog.json)
+
 ### Hierba continua de Gran Río
 
 En un encuadre de partida, 15.624 píxeles interiores pertenecían a la hierba en ambos motores. Recuperar la transferencia de pantalla del fragmento WebGL redujo el error medio RGB de 36,50 a 9,27 de día y de 29,00 a 3,90 de noche. La luminancia lineal diurna queda en 0,06500 frente a 0,06520 en WebGL. Persiste una diferencia de distribución. En la zona cercana se encontraron 105 matas en WebGPU y 418 en WebGL. Las 105 posiciones son comunes. En el control CPU de esa zona, aplicar las islas de aldea de Gran Río a la máscara de desgaste devuelve las 418 posiciones. El contraste de color usa solo píxeles comunes y no mide esa pérdida de cobertura. [Recortes de color](regional-ground/grass/river-transfer.webp) · [Cobertura](regional-ground/grass/river-coverage.webp) · [Mediciones](regional-ground/grass/river-grass.json)
