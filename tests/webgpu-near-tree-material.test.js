@@ -11,10 +11,44 @@ import {readFile} from 'node:fs/promises';
 // deadline and can expire before I/O completes on a busy machine.
 const waitFor=async predicate=>{const deadline=performance.now()+5000;while(!predicate()&&performance.now()<deadline)await new Promise(resolve=>setTimeout(resolve,5));assert.ok(predicate(),'Timed out waiting for near tree admission');};
 
-test('near texture fades from its admitted frame and keeps its time across revisions',async()=>{
- const pack=JSON.parse(await readFile(new URL('../public/content/biome-savanna.json',import.meta.url),'utf8')),scene=new THREE.Scene(),clock=uniform(8),state={biome:'sabana',elapsed:8,suppressed:[]};let finishNear;
+for(const paused of [false,true])test('near texture admission and revisions with the simulation '+(paused?'paused':'running'),async()=>{
+ const pack=JSON.parse(await readFile(new URL('../public/content/biome-savanna.json',import.meta.url),'utf8')),scene=new THREE.Scene(),clock=uniform(8),state={biome:'sabana',elapsed:8,suppressed:[],pauses:paused?['menu']:[]};let finishNear;
  const props=createWebGpuBiomeProps({scene,state,confirmedClock:{node:clock},biomePack:pack,initialSlots:[0],instanceContract:'attributes',byteLoader:async url=>{const bytes=await readFile(new URL('../public'+url,import.meta.url));return bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);},imageLoader:url=>url===pack.assets[0].nearTextures.textures.baseColor?new Promise(resolve=>{finishNear=()=>resolve({close(){}});}):Promise.resolve({close(){}})}),instances=Array.from({length:20},()=>[]);instances[0].push({id:'tree',x:0,y:0,z:0,yaw:0,sx:1,sy:1,sz:1});
- try{assert.equal(await props.ready,true);props.replace({cx:0,cz:0,instances},1);const original=scene.children[0];assert.equal(original.geometry.getAttribute('wgNearStart'),undefined);await waitFor(()=>!!finishNear);clock.value=12;finishNear();await waitFor(()=>scene.children[0]!==original);const mesh=scene.children[0],start=mesh.geometry.getAttribute('wgNearStart');assert.equal(start.getX(0),12);const node=mesh.material.colorNode;clock.value=13;props.replace({cx:0,cz:0,instances},2);const replacement=scene.children[0];assert.equal(replacement.geometry.getAttribute('wgNearStart').getX(0),12);assert.equal(replacement.material.colorNode,node);instances[0].push({id:'new-tree',x:2,y:0,z:0,yaw:0,sx:1,sy:1,sz:1});props.replace({cx:0,cz:0,instances},3);const grown=scene.children[0].geometry.getAttribute('wgNearStart');assert.equal(grown.getX(0),12);assert.equal(grown.getX(1),Math.fround(12.65));state.suppressed=['tree'];props.sync(4);const compact=scene.children[0].geometry.getAttribute('wgNearStart');assert.equal(compact.getX(0),Math.fround(12.65));const canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}},renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;const builder=renderer.backend.createNodeBuilder(replacement,renderer);builder.scene=scene;builder.camera=new THREE.PerspectiveCamera();builder.build();assert.match(builder.vertexShader,/wgNearStart/);assert.match(builder.fragmentShader,/0\.35/);}finally{props.dispose();}
+ try{
+  assert.equal(await props.ready,true);
+  props.replace({cx:0,cz:0,instances},1);
+  const original=scene.children[0];
+  assert.equal(original.geometry.getAttribute('wgNearStart'),undefined);
+  await waitFor(()=>!!finishNear);
+  clock.value=12;
+  finishNear();
+  await waitFor(()=>scene.children[0]!==original);
+  const mesh=scene.children[0],expectedStart=Math.fround(paused?11.65:12);
+  assert.equal(mesh.geometry.getAttribute('wgNearStart').getX(0),expectedStart);
+
+  state.pauses=[];
+  clock.value=13;
+  props.replace({cx:0,cz:0,instances},2);
+  const replacement=scene.children[0];
+  assert.equal(replacement.geometry.getAttribute('wgNearStart').getX(0),expectedStart);
+  assert.equal(replacement.material.colorNode,mesh.material.colorNode);
+
+  instances[0].push({id:'new-tree',x:2,y:0,z:0,yaw:0,sx:1,sy:1,sz:1});
+  props.replace({cx:0,cz:0,instances},3);
+  const grown=scene.children[0].geometry.getAttribute('wgNearStart');
+  assert.equal(grown.getX(0),expectedStart);
+  assert.equal(grown.getX(1),Math.fround(12.65));
+  state.suppressed=['tree'];
+  props.sync(4);
+  assert.equal(scene.children[0].geometry.getAttribute('wgNearStart').getX(0),Math.fround(12.65));
+
+  const canvas={width:1,height:1,style:{},addEventListener(){},removeEventListener(){},getContext(){return null;}};
+  const renderer=new WebGPURenderer({canvas});renderer.hasFeature=()=>true;
+  const builder=renderer.backend.createNodeBuilder(replacement,renderer);
+  builder.scene=scene;builder.camera=new THREE.PerspectiveCamera();builder.build();
+  assert.match(builder.vertexShader,/wgNearStart/);
+  assert.match(builder.fragmentShader,/0\.35/);
+ }finally{props.dispose();}
 });
 
 test('near tree graph keeps alpha map and blends original and detailed color and packed maps in WGSL',()=>{
