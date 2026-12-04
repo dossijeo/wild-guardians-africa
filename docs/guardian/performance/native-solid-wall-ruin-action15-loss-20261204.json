@@ -197,6 +197,105 @@
     "elapsed": 46.45000000000133,
     "failure": "Error: Error: Native resource preparation timed out\n    at http://127.0.0.1:5394/src/simulation/native-resource-preparation-client.js:15:309\n    at receive (http://127.0.0.1:5394/src/simulation/simulation-authority-client.js:245:34)\n    at worker.onmessage (http://127.0.0.1:5394/src/simulation/simulation-authority-client.js:247:30)"
   },
+  "liveStartComparison": {
+    "base": "bf705c697",
+    "scope": "Continuar desde antes de pedir la cosecha, orden harvest por Hosted, avance ordinario y Draw remoto en Edge/NVIDIA. Se observan los puertos de recursos y Draw. Se preserva el plazo de producto. El único cambio de comportamiento entre las variantes de 4,2 s es la retención del READY en la sonda.",
+    "recipe": {
+      "path": ".cache/a6-pending-wall-ruin/live-action-ruin.mjs",
+      "sha256": "0be51bcfab3733b5b13ac0f752354613fec043e82e77825f945aed682ebcbaae",
+      "environment": {
+        "VITE_PRESENTATION_BACKEND": "webgpu-worker",
+        "VITE_WEBGPU_REMOTE_DRAW": "true",
+        "VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE": "true"
+      },
+      "negativeArguments": ["--hold-ready"],
+      "ordinaryArguments": [],
+      "beforeRuinArguments": ["--collapse=8.3"]
+    },
+    "holdUntilActionDraw": {
+      "report": {
+        "path": ".cache/a6-pending-wall-ruin/live-action-ruin-held-4.2.json",
+        "sha256": "b055459fc2d35a038ee525314beea3c1288131a7e197ba753b54577d7fff097f"
+      },
+      "request": "prepareNativeBarrierAdditionResources",
+      "requestId": 4,
+      "sourceSequence": 214,
+      "sourceElapsed": 46.45000000000133,
+      "preparedTicket": 7,
+      "preparedEffectiveTime": 46.54000000000134,
+      "requestToPacketPreparedMs": 408.96,
+      "requestToTimeoutMs": 10002.22,
+      "actionRequestedBeforeTimeout": false,
+      "ruinSubmittedBeforeTimeout": false
+    },
+    "unheldWithSameCollapse": {
+      "report": {
+        "path": ".cache/a6-pending-wall-ruin/live-action-ruin-ordinary-4.2.json",
+        "sha256": "1a81eee5321114690ad0d79d560cd787cf009e9cd57819b90b25990f5270d138"
+      },
+      "requestToReadyMs": 596.30,
+      "ruin": {
+        "firstDraw": 42,
+        "ticket": 7,
+        "effectiveTime": 46.55000000000134,
+        "eventId": "event-29210",
+        "eventSequence": 218
+      },
+      "action": {
+        "firstDraw": 54,
+        "acquiredAt": 49.75000000000161,
+        "firstDrawAge": 0,
+        "bodyId": 1,
+        "requestAfterFirstRuinDrawMs": 1086.43
+      },
+      "harvest": {
+        "eventId": "event-29211",
+        "eventSequence": 449,
+        "at": 56.40000000000218
+      },
+      "confirmedSequence": 451
+    },
+    "acquiredActionBeforeRuin": {
+      "report": {
+        "path": ".cache/a6-pending-wall-ruin/live-action-ruin-ordinary-8.3.json",
+        "sha256": "bba5f51f5984fa281f38e720ccd4a8a9473f186611200112b4e2eca4de3fd6a9"
+      },
+      "collapseRemainingAtLoad": 8.3,
+      "action": {
+        "firstDraw": 57,
+        "acquiredAt": 50.15000000000165,
+        "firstDrawAge": 0,
+        "ticket": 8,
+        "bodyId": 1,
+        "assignmentSequence": 6,
+        "taskId": 1000000
+      },
+      "ruin": {
+        "firstDraw": 61,
+        "effectiveTime": 50.65000000000169,
+        "ticket": 9,
+        "actionAge": 0.5,
+        "eventId": "event-29210",
+        "eventSequence": 315
+      },
+      "harvest": {
+        "eventId": "event-29211",
+        "eventSequence": 453,
+        "at": 56.800000000002214
+      },
+      "confirmedSequence": 454
+    },
+    "authorityRegression": {
+      "command": "node --test tests/native-gate-removal-authority.test.js",
+      "pass": 37,
+      "fail": 0,
+      "skipped": 0,
+      "log": {
+        "path": ".cache/a6-pending-wall-ruin/live-action-ruin-authority.tap",
+        "sha256": "b21ca1db98ad80a1c673cba4b5b6c4e7514bff8ca1c619a197c74d2d8d5ff15f"
+      }
+    }
+  },
   "tests": {
     "baseline": {
       "pass": 0,
@@ -234,7 +333,7 @@
     }
   },
   "remaining": [
-    "La primera apertura física iniciada antes de solicitar la cosecha agotó el plazo de recursos antes de la pérdida de Draw.",
+    "La prueba física con cosecha iniciada durante la partida mantiene Draw activo. Los dos relevos físicos con pérdida se probaron desde un guardado con la cosecha ya iniciada.",
     "Otros tipos de acción, acciones que alcanzan su fin dentro del subpaso de ruina y la aceptación integrada de A6."
   ]
 }

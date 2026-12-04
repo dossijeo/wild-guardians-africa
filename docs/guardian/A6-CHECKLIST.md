@@ -1285,8 +1285,14 @@ Desde un guardado con 0,15 s de cosecha, NVIDIA recuperó el cuerpo 1
 con la edad de dibujo correspondiente a cada corte. En READY repuso
 0,01 s con el ticket 4. Tras GO conservó el ticket 3. Ambas pasadas
 presentaron la ruina a t47,45 y completaron selección, cosecha, guardado
-y drenaje. La primera pasada física, iniciada antes de solicitar la
-cosecha, agotó el plazo de recursos antes de la pérdida de Draw.
+y drenaje. El contraste del primer timeout mostró que la sonda retenía
+el READY de la ruina a t46,55 hasta ver una cosecha que se adquiría después.
+Al dejar avanzar el mismo caso, Draw presentó primero la ruina y la partida
+registró una cosecha. En un segundo control desde antes de solicitarla,
+con 8,30 s de colapso en el fixture, Draw presentó Action15 sobre el
+cuerpo 1 a edad cero en t50,15. El primer envío de la ruina, en t50,65,
+conservó esa asignación y dibujó la cosecha a edad 0,50. Hosted confirmó un
+`StructureRuined` y un `CropPicked`. Este control en vivo mantuvo Draw activo.
 [Recibo de Action15](performance/native-solid-wall-ruin-action15-loss-20261204.json).
 
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
