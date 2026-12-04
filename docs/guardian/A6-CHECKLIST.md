@@ -1190,6 +1190,19 @@ dependencias con A6-01/02/06/07/08/09; no se cuentan otra vez como trabajo nuevo
 | **A6-04.f-R3** | **CERRADO — Todos los consumidores, relevo y fallos.** | La seguridad cubre consumidores activos/temporales, sustitución de Workers, pérdida de dispositivo y canal perdido o silencioso; un ACK viejo no permite aplicar cambios. [Relevo real WASM/WebGPU](performance/native-control-lifecycle-20261113.json) y [alcance/registro nativo](migration-checkpoint-20261113.md#cierre-del-criterio-de-seguridad-f-r3). |
 | **A6-04.f-R4** | Aplicación gráfica de la misma mutación. | Recursos y dibujo representan el cambio físico coordinado; probarlo con personajes reales y preparación bloqueada, sin depender de publicaciones periódicas de posición JS. [Retirada de Zarzas con Idle adquirido](performance/native-solid-wall-removal-20261204.json). [Derrumbe automático de Zarzas con Idle adquirido](performance/native-solid-wall-ruin-20261204.json). |
 
+Al perder Draw antes de adquirir el derrumbe automático de Zarzas, la autoridad
+conserva el muro en colapso y su huella. Game publica el prefijo ya avanzado y
+conserva los 0,01 s pendientes del paso. El relevo exige el Idle adquirido, el
+reloj de corte y un puerto de preparación activo. El nuevo ticket ejecuta el
+mismo subpaso y confirma un solo `StructureRuined`. Los controles con Draw
+determinista cubren la pérdida con READY retenido y el ACK del fence que llega
+después de reclamar la pérdida. En NVIDIA el cuadro 1 del sustituto presentó
+el mismo Idle en t43,74 y el cuadro 3 presentó la ruina en t43,75, con un
+ticket nuevo. Se pudo seleccionar la ruina y el checkpoint ya carecía de su
+proxy. Quedan el drenaje físico del sustituto, la pérdida posterior al GO y
+los casos de trabajadores en marcha, incursión, portón y derrumbes simultáneos.
+[Recibo y límites del recorrido](performance/native-solid-wall-ruin-ready-loss-20261204.json).
+
 La compra de un vano fijo de adobe o piedra entra ahora por la preparación
 de kind2. Conserva los dos pilares sólidos y la envolvente que permite el
 paso a trabajadores y lo bloquea para animales. No necesita reloj de hoja.

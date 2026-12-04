@@ -2177,7 +2177,8 @@ export function advanceReal(s,seconds,nav,options={}) {
       const wall=s.structures.find(item=>item.kind==='wall'&&!item.gate&&item.status==='collapsing'&&item.collapseRemaining-span<=1e-9);
       if(wall&&span<=.020000001&&!s.spells.some(spell=>spell.remaining>1e-9&&spell.remaining<=span)){
         const pending=options.prepareSolidWallRuin(wall,span,consume=>tick(s,span,nav,{clockRate:speed,solidWallRuin:{wall,consume}}));
-        if(pending)return pending.then(()=>{
+        if(pending)return pending.then(result=>{
+          if(result?.pendingRuinRecovery)return {...result,remainingSeconds:remainingBeforeSubstep};
           if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
           if(onTick)onTick();
           return finishCarryRaid()??(left>1e-9?advanceReal(s,left,nav,options):undefined);

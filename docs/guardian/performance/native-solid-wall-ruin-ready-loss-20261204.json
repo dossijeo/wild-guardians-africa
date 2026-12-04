@@ -1,0 +1,107 @@
+{
+  "scope": "Pérdida de Draw antes del GO del derrumbe automático de un módulo sólido de Zarzas con Idle adquirido, Desierto 983",
+  "fixture": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+  "setup": "Aplicar 90 HP de daño con hitStructure antes de guardar. Abrir la partida desde Continuar. Retener el primer READY en Surface y destruir su GPUDevice con loseDeviceForQa. Dejar que la recuperación automática de producto sustituya el consumidor y vuelva a preparar el mismo derrumbe.",
+  "profile": {
+    "backend": "webgpu-worker",
+    "nativeWorkerLifecycle": true,
+    "remoteDraw": true,
+    "browser": "Edge",
+    "adapter": "nvidia",
+    "wasm": "standalone"
+  },
+  "wall": "structure-749",
+  "originalReady": {
+    "sequence": 52,
+    "ticket": 5,
+    "elapsed": 43.7400000000011,
+    "end": 43.7500000000011,
+    "visibleStatus": "collapsing",
+    "worldTicket": 4,
+    "submittedRuin": false
+  },
+  "hostedCut": {
+    "publicationSequence": 178,
+    "holdId": 24,
+    "worldTicket": 4,
+    "remainingSeconds": 0.010000000000000002
+  },
+  "replacementBaseline": {
+    "sequence": 1,
+    "elapsed": 43.7400000000011,
+    "worldTicket": 4,
+    "assignmentSequence": 4,
+    "actor": 900011,
+    "body": 1,
+    "relativeTime": 1.3899999856948853
+  },
+  "replacementRuin": {
+    "ticket": 6,
+    "sequence": 3,
+    "heldSequence": 3,
+    "elapsed": 43.7500000000011,
+    "trigger": "mutation-release",
+    "retainedRoot": true,
+    "triangles": 3175,
+    "actor": 900011,
+    "body": 1
+  },
+  "adoption": {
+    "publicationSequence": 179,
+    "structureStatus": "ruined",
+    "retainedMesh": true
+  },
+  "event": {
+    "id": "event-29208",
+    "type": "StructureRuined",
+    "targetId": "structure-749",
+    "structureKind": "wall",
+    "presentation": {
+      "x": 73.06666666666666,
+      "z": -12
+    },
+    "simulationTime": 43.7500000000011
+  },
+  "checkpoint": {
+    "elapsed": 45.15000000000122,
+    "proxyPresent": false,
+    "wallOwnerPresent": false
+  },
+  "pick": {
+    "entityId": "structure-749",
+    "sequence": 222
+  },
+  "drained": null,
+  "browserAttempts": [
+    {
+      "lastVerifiedStage": "pick",
+      "end": "El filtro de consola clasificó como inesperado el mensaje multilínea de la pérdida provocada antes de ejecutar el control de drenaje.",
+      "message": "THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: Device was destroyed.\nReason: destroyed"
+    },
+    {
+      "lastVerifiedStage": "open save",
+      "end": "Native resource preparation timed out en Continuar, antes de llegar al derrumbe."
+    }
+  ],
+  "controls": {
+    "file": "tests/native-gate-removal-authority.test.js",
+    "before": "Native production is held by a world mutation",
+    "regression": {
+      "gateAndWallTests": 23,
+      "selectedCenterRuinRecoveryTests": 5,
+      "adjacentRuntimeAndRenderTests": 102
+    },
+    "deterministicOrders": [
+      "READY retenido",
+      "ACK del fence posterior a la solicitud de pérdida con release committed:false"
+    ],
+    "unverified": [
+      "Drenaje físico del sustituto",
+      "Pérdida posterior a GO",
+      "Trabajador en marcha o en acción",
+      "Incursión viva",
+      "Portones",
+      "Derrumbes simultáneos"
+    ]
+  }
+}

@@ -1828,6 +1828,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     // lets the producer prepare Home19 again against the current owners.
     return nativeProduction.quiesce({cancelHomeArrival:peer.id}).then(receipt=>nativeProduction.resume(receipt,{deferWake:true}));
   }
+  function recoverUncommittedRuin(owner,cancelled,error){
+    if(closed||!owner.uncommitted||!cancelled||
+       !owner.lossRequested&&!owner.resources.retirementObserved()&&!owner.consumer.connections().current?.drained)return null;
+    return (async()=>{
+      if(!owner.lossClaim)await waitForAdvanceLossClaim(owner,error);
+      const {at,worldBoundary}=owner.uncommitted;
+      await owner.lossClaim.retirement;
+      if(closed||game.elapsed!==at||!sameNativeWorldBoundary(worldBoundary,planner.nativeWorldResourceBoundary()))
+        throw Error('Pending ruin changed its recovery boundary');
+      return {pendingRuinRecovery:{version:1,holdId:owner.lossClaim.holdId,worldBoundary}};
+    })();
+  }
   function prepareSolidWallRuin(wall,span,advanceSubstep){
     if(!nativeWorkerLifecycle||!nativeBodies||!planner.prepareNativeSolidWallRuin||!nativeProduction||
        !nativeResourcePreparation||!nativeIntentControl||game.raid||!civilShieldPhysicsAvailable()||
@@ -1839,25 +1851,34 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const owner={controller:new AbortController(),consumer,resources,receipt:null};
     centerRuinAdvance=owner;
     const signal=owner.controller.signal;
-    const current=()=>!closed&&!signal.aborted&&at===game.elapsed&&consumer===nativeIntentControl&&
+    const current=()=>!closed&&!signal.aborted&&!owner.lossRequested&&at===game.elapsed&&consumer===nativeIntentControl&&
       resources===nativeResourcePreparation&&centerRuinAdvance===owner;
     return (async()=>{
-      let draft,prepared,hold,consuming=false;
+      let draft,prepared,hold;
       try{
         owner.receipt=await nativeProduction.quiesce();
         if(!current())throw Error('Native wall ruin source changed');
         planner.flushTaskEvents();planner.flushNativeIntentControl();
         draft=planner.prepareNativeSolidWallRuin(wall,end);
         const template=draft.resources.nativeBarrierAddition;
+        owner.uncommitted={at,worldBoundary:template.collapse.previous};
         prepared=await resources.prepareNativeBarrierAdditionResources(draft.resources,{
           signal,minSequence:sequence,terrainManifest:getTerrainManifest?.(),nativeBarrierWallEntities:[structuredClone(wall)]});
         if(!current()||!draft.valid()||!prepared.valid()||
            !sameNativeBarrierAdditionReference(prepared.preparedBarrierAdditionTemplate,template))
           throw Error('Native wall ruin lost its prepared resources');
-        hold=await consumer.quiesceGpuForMutation({signal,preparedWorldBoundary:template.worldBoundary,
-          preparedBarrierAdditionTemplate:template});
-        if(!current()||!draft.valid()||!prepared.valid())throw Error('Native wall ruin changed before its substep');
-        consuming=true;advanceSubstep(draft.consume);
+        let finishFence;
+        owner.fenceSettled=new Promise(resolve=>{finishFence=resolve;});
+        try{
+          hold=await consumer.quiesceGpuForMutation({signal,preparedWorldBoundary:template.worldBoundary,
+            preparedBarrierAdditionTemplate:template});
+          if(!current()||!draft.valid()||!prepared.valid())
+            throw Error('Native wall ruin changed before its substep');
+        }catch(error){
+          if(hold&&!closed&&!consumer.connections().current?.closed)consumer.releaseGpuAfterMutation(hold,{committed:false});
+          throw error;
+        }finally{finishFence();}
+        owner.uncommitted=null;advanceSubstep(draft.consume);
         const result=draft.finish();
         planner.flushNativeIntentControl();
         if(!prepared.commit(result))throw Error('Native wall ruin did not commit its graphical resources');
@@ -1865,10 +1886,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           nativeBarrierAdditions:[result.nativeBarrierAdditionBinding]});
       }catch(error){
         prepared?.abort();
-        if(!consuming){
-          draft?.cancel();
-          if(hold&&!closed)consumer.releaseGpuAfterMutation(hold,{committed:false});
-        }
+        const recovery=recoverUncommittedRuin(owner,owner.uncommitted&&draft?.cancel(),error);
+        if(recovery)return recovery;
         owner.failure=error;
         throw error;
       }
@@ -1953,16 +1972,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(confirmCenterRuin)return {kind:4,version:1,worldBoundary:result.worldBoundary};
     }catch(error){
       prepared?.abort();
-      const cancelled=draft?.cancel();
-      if(!closed&&owner.uncommitted&&cancelled&&
-         (owner.lossRequested||owner.resources.retirementObserved()||owner.consumer.connections().current?.drained)){
-        if(!owner.lossClaim)await waitForAdvanceLossClaim(owner,error);
-        const {at,worldBoundary}=owner.uncommitted;
-        await owner.lossClaim.retirement;
-        if(closed||game.elapsed!==at||!sameNativeWorldBoundary(worldBoundary,planner.nativeWorldResourceBoundary()))
-          throw Error('Pending center ruin changed its recovery boundary');
-        return {pendingRuinRecovery:{version:1,holdId:owner.lossClaim.holdId,worldBoundary}};
-      }
+      const recovery=recoverUncommittedRuin(owner,draft?.cancel(),error);
+      if(recovery)return recovery;
       owner.failure=error;
       throw error;
     }
@@ -3833,7 +3844,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
          nativeResourcePreparation?.status().phase!=='running'||nativeIntentControl.connections().current?.closed!==false))
         throw Error('Replacement has not submitted the held gated refuge');
       const owner=encounterDraftAdvance??centerRuinAdvance;
-      if(owner&&(owner.receipt!==receipt||!owner.replacementProved||owner===encounterDraftAdvance&&
+      if(owner&&(owner.receipt!==receipt||!owner.replacementProved||
          (nativeResourcePreparation?.status().phase!=='running'||nativeIntentControl.connections().current?.closed!==false)))
         throw Error('Interrupted advance still owns native production');
       const cropLoss=cropWaveSubmissionLoss;
@@ -4038,7 +4049,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }
       if(centerRuinAdvance?.published){
         if(centerRuinAdvance.published.holdId!==holdId||centerRuinAdvance.receipt!==receipt)
-          throw Error('Invalid pending center ruin replacement proof');
+          throw Error('Invalid pending ruin replacement proof');
         centerRuinAdvance.replacementProved=true;
       }
       if(gateMotionLoss){

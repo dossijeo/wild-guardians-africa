@@ -410,6 +410,123 @@ test('a solid Zarzas collapse adopts its own substep with a retained Idle body',
  }finally{releaseReady();await f.close();}
 });
 
+for(const atFence of [false,true])test(`automatic Zarzas can replay only its unconsumed substep after Draw loss at ${atFence?'the mutation fence':'READY'}`,{timeout:30000},async()=>{
+ const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749');
+ hitStructure(wall,90,game.elapsed,game);
+ const save=serialize(game),ports=new MessageChannel(),holdId=30;
+ let abandoned,releaseReady,finishFence,fenceRelease,replacement,replaced=false;
+ const ready=new Promise(resolve=>{releaseReady=resolve;});
+ const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),onReady(record){
+  if(record.resources.nativeBarrierAddition?.collapse&&!abandoned){abandoned=record;if(!atFence)return ready;}
+ }});
+ try{
+  await untilProduction(f,()=>f.records.some(r=>r.kind==='idle-cycle'&&r.committed));
+  const interruptedPreparation=()=>atFence?!!finishFence:!!abandoned;
+  if(atFence){
+   const send=f.controlPort.postMessage;
+   f.controlPort.postMessage=message=>{
+    if(message.type==='IntentMutationQuiesce'&&message.preparedBarrierAdditionTemplate?.collapse&&!finishFence){
+     const queue=f.gpu.device.queue,wait=queue.onSubmittedWorkDone;
+     queue.onSubmittedWorkDone=()=>{
+      queue.onSubmittedWorkDone=wait;
+      return new Promise(resolve=>{finishFence=resolve;});
+     };
+    }
+    if(message.type==='IntentMutationRelease'&&finishFence&&!fenceRelease)fenceRelease=message;
+    send(message);
+   };
+  }
+  let pending;
+  for(let i=0;i<60&&!interruptedPreparation();i++){
+   pending=Promise.resolve(f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false,captureClockSegments:true}));
+   let completed=false;
+   pending.then(()=>{completed=true;},()=>{completed=true;});
+   await untilProduction(f,()=>completed||interruptedPreparation(),{publish:false});
+   if(!interruptedPreparation())await pending;
+  }
+  assert(abandoned&&interruptedPreparation());
+  const template=abandoned.resources.nativeBarrierAddition;
+  const discarded=assert.rejects(abandoned.packet.presented);
+  discarded.catch(()=>{});
+  const losing=f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
+  losing.catch(()=>{});
+  if(atFence){
+   finishFence();
+   await untilProduction(f,()=>!!fenceRelease,{publish:false});
+   assert.equal(fenceRelease.committed,false);
+   assert.equal(abandoned.committed,false);
+  }
+  f.gpu.device.destroy();f.retireResourceEndpoint();releaseReady();
+  const hold=await losing;
+  const terminal=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:holdId});
+  assert(terminal.terminal&&terminal.callbacksSettled);
+  await discarded;
+  assert(!abandoned.committed);
+  const interrupted=await pending,cut=interrupted.pendingRuinRecoveryCut;
+  assert.equal(cut.holdId,holdId);
+  assert.equal(interrupted.elapsed,template.collapse.at);
+  assert.equal(interrupted.stepsExecuted,0);
+  assert(Math.abs(cut.remainingSeconds-.01)<1e-10);
+  const confirmedPrefix=interrupted.clockSegments.segments.reduce((seconds,segment)=>seconds+segment.realDuration,0);
+  assert(Math.abs(confirmedPrefix+cut.remainingSeconds-.05)<1e-10);
+  assert.deepEqual(interrupted.nativeWorldResources??[],[]);
+  assert(!interrupted.events.some(event=>event.type==='StructureRuined'));
+  const snapshot=JSON.parse(interrupted.snapshot);
+  assert.equal(snapshot.structures.find(row=>row.id===wall.id).status,'collapsing');
+  assert.deepEqual(snapshot.ledger,game.ledger);
+  assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/still owns native production/);
+  const route=await f.authority.terminalWorkerRoute({lossHoldId:holdId});
+  assert.deepEqual(route.members,[{kind:21,actorId:900011}]);
+  replacement=await drawFixture({capabilities:{nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1,
+   nativeBarrierAdditionVersion:1,nativeBarrierAdditionClockVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId}});
+  const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route);
+  assert.deepEqual(source.worldBoundary,cut.worldBoundary);
+  const [{execution}]=source.members,ref=execution.binding.reference;
+  assert.equal(execution.executedThrough,interrupted.elapsed);
+  const {client,host,buffer}=replacement,epoch=ref.worldBoundary.effectiveTime;
+  client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
+  client.registerClockBinding(buffer,{semantic:'relative',byteOffset:0,epoch,nativeIdleCycle:ref});
+  client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:4,epoch,period:3.799999952316284,nativeIdleCycle:ref});
+  const at=interrupted.elapsed;
+  const drawing=replacement.frame(0,{nativeWorldBoundary:cut.worldBoundary,
+   clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}});
+  drawing.catch(()=>{});
+  await flush();await host.idle();
+  await assert.rejects(f.authority.checkHeldDraw(holdId,hold,route),/Missing submitted/);
+  host.present();await drawing;
+  const proof=await f.authority.checkHeldDraw(holdId,hold,route);
+  assert.equal(proof.elapsed,interrupted.elapsed);
+  assert.deepEqual(host.inspect().nativeRouteFrame.worldBoundary,cut.worldBoundary);
+  assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/still owns native production/);
+  await f.attachRecoveredResources(replacement);replaced=true;
+  assert.equal(f.authority.resumeNativeIntentProduction(hold),true);
+  const replay=await pump(f,f.command({kind:'advance',seconds:cut.remainingSeconds,steps:1,nightFastForward:false}));
+  const ruins=replay.events.filter(event=>event.type==='StructureRuined');
+  assert.equal(ruins.length,1);
+  const [event]=ruins;
+  assert.equal(event.targetId,wall.id);
+  assert.equal(event.simulationTime,template.collapse.end);
+  assert.equal(replay.elapsed,template.collapse.end);
+  assert.equal(replay.nativeWorldResources.length,1);
+  const [mutation]=replay.nativeWorldResources;
+  assert(mutation.worldBoundary.ticket>template.worldBoundary.ticket);
+  const retry=f.records.findLast(record=>record.resources.nativeBarrierAddition?.collapse);
+  await pump(f,retry.packet.presented);
+  const submitted=host.inspect().nativeRouteFrame;
+  assert.deepEqual(submitted.worldBoundary,mutation.worldBoundary);
+  assert(submitted.bindings.some(row=>row.nativeIdleCycle?.bodyId===ref.bodyId&&row.nativeIdleCycle.actorId===ref.actorId));
+  assert.deepEqual(f.faults,[]);
+ }finally{
+  releaseReady();
+  finishFence?.();
+  try{await f.close();}finally{
+   if(replacement&&!replaced){replacement.client.dispose();await replacement.host.dispose();}
+   ports.port1.close();ports.port2.close();
+  }
+ }
+});
+
 test('terminal Draw loss during solid Zarzas READY keeps the wall and ledger intact',async()=>{
  const save=desertSolidWallSave(),game=deserialize(save),targetId='structure-749';
  let ready,releaseReady;
