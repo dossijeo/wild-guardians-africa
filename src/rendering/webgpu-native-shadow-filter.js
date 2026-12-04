@@ -1,3 +1,4 @@
+import {LinearFilter} from 'three';
 import {
   abs, clamp, dFdx, dFdy, dot, float, max, min, mix, normalWorld,
   reference, renderGroup, smoothstep, texture, vec2, vec3,
@@ -7,6 +8,10 @@ import {NATIVE_LIGHT_DIRECTION} from './shadow-camera.js';
 // Port of nativeShadowOcclusion from native-shadow-source.js. Three supplies
 // coordinates in the depth texture's space, including WebGPU's Y flip.
 export function nativeDirectionalShadowFilter({depthTexture, shadowCoord, shadow, depthLayer}) {
+  // Match the comparison sampler on the WebGL solar depth texture. Each of
+  // the nine taps interpolates visibility between its neighbouring texels.
+  depthTexture.minFilter = LinearFilter;
+  depthTexture.magFilter = LinearFilter;
   const texel = vec2(1).div(reference('mapSize', 'vec2', shadow).setGroup(renderGroup));
   const dx = dFdx(shadowCoord);
   const dy = dFdy(shadowCoord);
