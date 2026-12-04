@@ -1404,7 +1404,9 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       gate={id:leaf.id,opening:1};
     }else if(marker.gate)return null;
     if(marker.version>=3){
-      if(!f||state.raid!==f.raid||worker?.hits!==1||!encounterRecoveryCurrent(state,worker)||!(worker.fallRemaining>0)||worker.recovery)return null;
+      if(!f||state.raid!==f.raid||worker?.hits!==1||!encounterRecoveryCurrent(state,worker))return null;
+      const getUp=gate&&worker.fallRemaining===0&&worker.recovery;
+      if(!getUp&&(!(worker.fallRemaining>0)||worker.recovery))return null;
       const route=nativeAnimalCropState(f.animal.id);
       if(route?.mode!==2||route.purpose!=='center'||route.executedThrough!==state.elapsed||route.arrived||
          route.body!==f.animalBody||route.x!==f.animal.x||route.z!==f.animal.z||route.phase!==f.animal.motionPhase||route.yaw!==f.animal.heading)
@@ -1416,7 +1418,8 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         throw Error('Native encounter checkpoint lost its executed approach');
       // The live path still supplies the heading of the next presentation trace.
       const approachPath=remainingEncounterPath(binding.routeHandle,sample.firstRemainingPoint);
-      const saved={...marker,approachPath,...(gate?{version:4,gate}:{})};
+      const saved={version:getUp?5:gate?4:3,workerId:marker.workerId,animalId:marker.animalId,hit:marker.hit,spawn:marker.spawn,approachPath,
+        ...(gate?{gate}:{}),...(getUp?{getUp}:{})};
       nativeEncounterCheckpointActors(state,saved);
       return saved;
     }

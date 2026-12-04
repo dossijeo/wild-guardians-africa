@@ -26,6 +26,17 @@ function rootOffset(spec,heading){
  return {dx:x*c+z*s,dz:z*c-x*s};
 }
 
+export function workerGetUpMatchesProfile(worker,recovery){
+ const spec=WORKER_RECOVERY[worker.profile];
+ if(!spec||recovery.duration!==spec.duration||recovery.heading!==worker.downHeading)return false;
+ const offset=rootOffset(spec,recovery.heading);
+ const fraction=recovery.fraction;
+ if(Math.abs(recovery.dx-offset.dx*fraction)>1e-12||Math.abs(recovery.dz-offset.dz*fraction)>1e-12)return false;
+ if(recovery.travelLimit===undefined)return true;
+ const time=recovery.elapsed/recovery.duration,mix=time*time*(3-2*time);
+ return mix>0&&Math.abs(fraction*mix-recovery.travelLimit)<=1e-12;
+}
+
 function blockedRootTravel(worker,nav,{dx,dz},from,to){
  let reached=from;
  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)*(to-from)/.08));

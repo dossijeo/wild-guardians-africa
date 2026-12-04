@@ -402,6 +402,13 @@ cuadros 17, 51 y 57 para la recarga, Home18 y Home19 respectivamente, con un
 solo golpe al trabajador y drenaje confirmado.
 [Recibo de Continuar durante el primer Fall](performance/native-desert-gated-first-fall-continue-20261204.json).
 
+El guardado desde el primer GetUp conserva además la fase y el
+desplazamiento pendiente del trabajador. NVIDIA abrió el corte a 36,172 s
+con Approach26 a edad cero. La pose evaluada tenía fase 1,618333492 s.
+Home18 usó el extremo guardado y Home19 retiró el cuerpo con un solo golpe
+al trabajador. El relevo por pérdida de Draw durante GetUp sigue abierto.
+[Recibo de Continuar durante GetUp](performance/native-desert-gated-get-up-continue-20261204.json).
+
 Con Home18 ya adquirido y Approach26 en READY, el relevo conserva el
 corredor del trabajador, el reloj del portón y la solicitud pendiente
 del animal. Los controles deterministas cubren ambos órdenes de

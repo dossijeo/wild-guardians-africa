@@ -561,6 +561,14 @@ La recarga pública ya reconstruye esa fase con el marcador `encounter` de versi
 
 Desde **Continuar**, Edge con NVIDIA Turing presentó Approach26 a edad cero en el cuadro 17 a los 31,032 s. El nuevo Home18 se presentó a edad cero en el cuadro 51 con el mismo cuerpo del animal. El primer envío de Home19 fue el cuadro 57, con Approach26 todavía ligado. El snapshot de autoridad conservó el único `WorkerHit` y Draw drenó. El arranque físico usa una partida capturada en la prueba de autoridad con cola determinista. [Recibo de Continuar](performance/native-desert-gated-first-fall-continue-20261204.json).
 
+#### Guardado durante el primer GetUp con Approach26 en marcha
+
+El marcador `encounter` de versión 5 conserva GetUp antes de emitir el segundo Home18. Reutiliza el portón y el corredor que acreditaba el guardado de Fall. La fase guardada debe coincidir con la del trabajador, el reloj del primer impacto y los límites de desplazamiento de su perfil. El control de CPU vuelve a guardar al readmitir Approach26, consume 20 ms de GetUp sin mover el cuerpo y comprueba que Home18 nace en el extremo exacto del desplazamiento. Home19 retira al trabajador y la incursión termina tras un solo golpe al centro. El `WorkerHit` histórico aparece una sola vez.
+
+Por **Continuar**, Edge con NVIDIA Turing presentó Approach26 a edad cero en el cuadro 25, con el reloj de autoridad a 36,172 s. La sonda leyó `Worker_GetUp` a fase 1,618333492 s y la posición original del cuerpo. En esa muestra el worker evaluó el clip con el rig sin hornear. Draw presentó Home18 en el cuadro 40 en el extremo exacto del desplazamiento, conservó el cuerpo del animal al retirar al trabajador en el cuadro 46 y confirmó el drenaje. La autoridad conservó el `WorkerHit` original. Pasaron 87 pruebas y el build empaquetado. [Recibo de Continuar durante GetUp](performance/native-desert-gated-get-up-continue-20261204.json).
+
+Al cerrar ambos puertos durante ese mismo GetUp, la autoridad suspendida aún devuelve una oferta terminal vacía. El corte reproducido es 36,172 s, con GetUp en 1,618 s y Approach26 presentado. Se reproduce durante la partida y justo después del primer dibujo al recargar. Queda por acreditar la fase y el corredor en el primer dibujo de un sustituto antes de reanudar.
+
 ### Sustitución de Draw durante Fall y GetUp después de RaidEnded
 
 Cuando ya salió el animal, la autoridad acredita el cuerpo inmóvil, el segundo golpe, RaidEnded y la fase de Fall o GetUp en el corte. El sustituto reproduce el journal y prepara las mallas del trabajador en esa fase. Durante el dibujo, el preparador registra el buffer y los dos desplazamientos que Three usa para la fase y su peso de reloj. Draw comprueba que un pase de color consume esos valores en la generación retenida. El fence exige ese envío para permitir la reanudación.

@@ -856,7 +856,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function prepareColdNativeEncounter(){
    if(!savedEncounter||nativeBodies)return;
    if(!nativeBootstrap||!encounterAtLoad||restoringPhysics||physicsInitializing||
-      physics?.actorIds.length||nativeGateOwners.length&&savedEncounter.version!==4||session.core.wasm.spatial_body_count()!==0)
+      physics?.actorIds.length||nativeGateOwners.length&&savedEncounter.version<4||session.core.wasm.spatial_body_count()!==0)
      throw Error('Native encounter checkpoint requires a fresh compatible authority');
    const {marker,worker,animal}=nativeEncounterCheckpointActors(game,savedEncounter);
    const bodies=createSpatialDynamicBodies(session.core.wasm);

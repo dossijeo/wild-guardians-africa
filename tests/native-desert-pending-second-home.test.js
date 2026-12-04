@@ -342,20 +342,24 @@ test('Save preserves the second Home request while READY is still pending', {tim
  }finally{deliverColdReady?.();release?.();if(cold)await cold.close();await world.close();}
 });
 
-test('Continue completes the first gated Fall and GetUp with the saved Approach26 still in motion', {timeout:65000}, async()=>{
+for(const phase of ['Fall','GetUp'])test(`Continue resumes the first gated ${phase} with the saved Approach26 still in motion`, {timeout:65000}, async()=>{
  let checkpoint,cold,ready,release;
  const {state,world}=await secondHomeFixture(()=>{});
  try{
   await advanceToSecondHome(state,world,()=>!!checkpoint,step=>{
-   if(step.events.some(event=>event.type==='WorkerHit'))checkpoint=world.command({kind:'snapshot',nativeAuthorityCheckpoint:true,visualTerrain:true});
+   const reached=phase==='Fall'?step.events.some(event=>event.type==='WorkerHit'):
+     JSON.parse(step.snapshot).workers[0].recovery?.elapsed>=1.6;
+   if(reached)checkpoint=world.command({kind:'snapshot',nativeAuthorityCheckpoint:true,visualTerrain:true});
   });
   const disk=prepareWorkerCheckpoint(checkpoint,{slotId:state.slotId,policy:{nativeAuthority:true},savedAt:0});
   assert(disk.saved);
   const serialized=serialize(disk.state),saved=deserialize(serialized),source=saved.workerNativeAuthorityCheckpoint.encounter;
-  assert.equal(source.version,4);
+  assert.equal(source.version,phase==='Fall'?4:5);
   assert.deepEqual(source.gate,{id:'structure-1000000',opening:1});
   assert.equal(source.hit,29209);
-  assert(saved.workers[0].fallRemaining>0);
+  const savedWorker=saved.workers[0];
+  if(phase==='Fall')assert(savedWorker.fallRemaining>0);
+  else assert.deepEqual(source.getUp,savedWorker.recovery);
   assert.equal(saved.raid.animals[0].hitsRemaining,1);
   for(const forge of [
    state=>{state.workerNativeAuthorityCheckpoint.encounter.gate.id='structure-9';},
@@ -367,6 +371,15 @@ test('Continue completes the first gated Fall and GetUp with the saved Approach2
    const copy=structuredClone(saved);forge(copy);
    assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(copy)),/encounter|impact/i);
   }
+  if(source.getUp)for(const forge of [
+   copy=>{copy.workers[0].recovery.elapsed+=.1;},
+   copy=>{copy.workers[0].recovery.elapsed+=.1;copy.workerNativeAuthorityCheckpoint.encounter.getUp.elapsed+=.1;},
+   copy=>{copy.workers[0].recovery.dx+=.1;copy.workerNativeAuthorityCheckpoint.encounter.getUp.dx+=.1;},
+   copy=>{copy.workers[0].recovery.travelLimit=.1;copy.workerNativeAuthorityCheckpoint.encounter.getUp.travelLimit=.1;},
+  ]){
+   const copy=structuredClone(saved);forge(copy);
+   assert.throws(()=>savedNativeAuthorityOptions(JSON.stringify(copy)),/encounter|GetUp/i);
+  }
   cold=await nativeProductionAuthority(saved,{...savedNativeAuthorityOptions(serialized),attach:false,emptyBeastPhysics:true,drawFarmGate:true,
    onReady(record){if(!ready&&record.kind==='animal-crop-route'){ready=record;return new Promise(resolve=>{release=resolve;});}},
   });
@@ -375,7 +388,8 @@ test('Continue completes the first gated Fall and GetUp with the saved Approach2
   await untilProduction(cold,()=>ready);
   assert.equal(ready.committed,false);
   assert.equal(cold.snapshot().elapsed,saved.elapsed);
-  assert.equal(cold.snapshot().workers[0].fallRemaining,saved.workers[0].fallRemaining);
+  assert.equal(cold.snapshot().workers[0].fallRemaining,savedWorker.fallRemaining);
+  assert.deepEqual(cold.snapshot().workers[0].recovery,savedWorker.recovery);
   assert.equal(cold.command({kind:'snapshot',nativeAuthorityCheckpoint:true}).saveAvailable,false);
   release();release=null;
   await untilProduction(cold,()=>ready.committed);
@@ -386,6 +400,7 @@ test('Continue completes the first gated Fall and GetUp with the saved Approach2
   assert.equal(first.clock.committedThrough,saved.elapsed);
   const resaved=cold.command({kind:'snapshot',nativeAuthorityCheckpoint:true});
   assert.equal(resaved.nativeAuthorityCheckpoint.encounter.hit,source.hit);
+  assert.deepEqual(resaved.nativeAuthorityCheckpoint.encounter.getUp,source.getUp);
   await cold.command({kind:'resume',reason:'loading-reveal'});
   let latest;
   const events=[];
@@ -395,6 +410,13 @@ test('Continue completes the first gated Fall and GetUp with the saved Approach2
    await cold.present();
    latest=reply;
   };
+  if(source.getUp){
+   await advance();
+   const worker=JSON.parse(latest.snapshot).workers[0];
+   assert.equal(worker.recovery.elapsed,source.getUp.elapsed+.02);
+   assert.equal(worker.x,savedWorker.x);
+   assert.equal(worker.z,savedWorker.z);
+  }
   const home=()=>cold.records.find(row=>isSecondHome(row)&&row.committed);
   for(let i=0;i<450&&!cold.records.some(row=>isSecondHome(row));i++)await advance();
   await untilProduction(cold,home);
@@ -402,6 +424,10 @@ test('Continue completes the first gated Fall and GetUp with the saved Approach2
   assert.equal(home().resources.sourceRequest.flightRecoveryHit,source.hit);
   assert.equal(home().resources.sourceRequest.recoveryExit,.24);
   assert.notEqual(home().resources.sourceRequest.bodyId,first.animal.nativeAnimalCrop.bodyId);
+  if(source.getUp){
+   assert.equal(home().resources.sourceRequest.pose.x,savedWorker.x+source.getUp.dx);
+   assert.equal(home().resources.sourceRequest.pose.z,savedWorker.z+source.getUp.dz);
+  }
   const arrival=()=>cold.records.find(row=>row.kind==='home-arrival'&&row.committed);
   for(let i=0;i<180&&!cold.records.some(row=>row.kind==='home-arrival');i++)await advance();
   await untilProduction(cold,arrival);
