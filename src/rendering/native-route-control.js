@@ -340,6 +340,13 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
         const peer=actors.get(birth.workerActor);
         let home=peer?.pendingHomeRequest;
         const moving=peer?.homeProof?.reference,arrived=retiredRefuge?.reference;
+        if(r.purpose==='gate'){
+          const source=arrived?.sourceHome.reference.sourceRequest;
+          return !peer&&arrived?.actorId===birth.workerActor&&arrived.bodyId===birth.workerBody&&
+            !!source?.homeFlightSourceSequence&&source.requestSequence===birth.sourceSequence&&
+            source.raidSpawnSequence===birth.raidSpawnSequence&&retiredRefuge.retiredSequence<=clock.intentSequence&&
+            nativeRecoveryCovers(r.worldBoundary,arrived.worldBoundary)&&animalCropMatchesRequest(r,actor.cropRequest);
+        }
         if(birth.carryHome){
           if(!home||!homeRequestCurrent(home,peer))home=moving&&homeRecordCurrent(moving,peer)?moving.sourceRequest:
             !peer&&arrived?.actorId===birth.workerActor?arrived.sourceHome.reference.sourceRequest:null;
@@ -885,7 +892,9 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(!birth||birth.taskTicket!=null&&(birth.strollTicket!=null||birth.farmTicket!=null||!centerBirth)||
          birth.strollTicket!=null&&(birth.farmTicket!=null||!centerBirth)||!id(birth.raidSpawnSequence)||!id(birth.sourceSequence)||!id(birth.workerBody)||!peer||peer.closed||
          peer.latestSequence!==birth.sourceSequence||!peerCurrent||actors.size!==1||actors.has(event.actorId)||!successor||
-         successor.bodyId===birth.workerBody||successor.purpose&&successor.purpose!=='center'||event.pendingAnimalCrop.previousStrike||successor.actorId!==event.actorId||
+         successor.bodyId===birth.workerBody||successor.purpose&&successor.purpose!=='center'&&
+           !(successor.purpose==='gate'&&ticket==null&&home?.homeFlightSourceSequence)||
+         event.pendingAnimalCrop.previousStrike||successor.actorId!==event.actorId||
          successor.nativeSession!==clock?.nativeSession||successor.authorityEpoch!==authorityEpoch||successor.requestSequence!==event.sequence||
          event.targetId!==successor.targetId||event.taskId||event.type!=='IntentChanged'||event.state!==6||current||revoked||handle||
          [event.nativeAnimalCrop,event.taskRequest,event.actionRequest,event.initialIdleRequest,event.idleStrollRequest,event.homeRequest,
@@ -950,6 +959,8 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
           ![...actors].some(([id,owner])=>id!==event.actorId&&owner.targetId===successor.targetId)));
       if(!previousCrop||event.pendingAnimalCrop.previousStrike?.attackId!==previousCrop.attackId||
          event.pendingAnimalCrop.previousStrike?.ticket!==previousCrop.reference.worldBoundary.ticket||current||
+         successor.purpose==='gate'&&(previousCrop.reference.purpose!=='gate'||
+           ['targetId','centerId','targetX','targetZ','centerX','centerZ'].some(key=>successor[key]!==previousCrop.reference[key]))||
          (cohortBody===undefined?!continuedFlight&&(active.size||actors.size||completedSharedCrop&&!completedHome):!cohort)||event.type!=='IntentChanged'||event.state!==6||
          revoked||handle||event.taskId||event.targetId!==successor.targetId||event.sequence!==successor.requestSequence||
          successor.actorId!==event.actorId||successor.authorityEpoch!==authorityEpoch||

@@ -186,7 +186,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
   const old=record.route,next=reference.worldBoundary,previous=old.worldBoundary,entity=entry.entity;
   const retreat=reference.purpose==='retreat',exit=entity.exit??entity.spawn;
   if(retreat!==record.retreat||(retreat?(!guardianRetreatWitness(state,entity)||exit?.x!==reference.targetX||exit?.z!==reference.targetZ):
-    entity.targetId!==(reference.purpose==='center'?'structure-':'plant-')+reference.targetId))return false;
+    entity.targetId!==(['center','gate'].includes(reference.purpose)?'structure-':'plant-')+reference.targetId))return false;
   return reference.bodyId===old.bodyId&&next.nativeSession===previous.nativeSession&&next.authorityEpoch===previous.authorityEpoch&&
    next.ticket>previous.ticket&&next.effectiveTime>=record.at&&reference.requestSequence>record.assignmentSequence&&
    (reference.slot!==old.slot||reference.generation!==old.generation)&&
@@ -372,7 +372,7 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
  }
  async function prepareAnimalCrop(packet,support,{signal,getPickAge,recovery=null,encounterRetreat=null}){
   const ref=packet.reference,id='animal-'+ref.actorId,entry=entries.get(id),previous=entry?.cropOwner,travel=ref.kind===26;
-  const center=ref.purpose==='center',targetId=(center?'structure-':'plant-')+ref.targetId;
+  const center=ref.purpose==='center',gate=ref.purpose==='gate',targetId=(center||gate?'structure-':'plant-')+ref.targetId;
   const names=travel?['Walking','Running']:[raidStrikeClips[ref.clip]],key=travel?'nativeAnimalCropRouteBinding':'nativeAnimalCropStrikeBinding';
   const heldApproach=encounterRetreat?.approach;
   const recoveredWaveStrike=()=>center&&!travel&&recovery?.cropWaveId&&recovery.cropWaveId===state.raid?.id&&
@@ -397,8 +397,8 @@ export function createWebGpuAnimalRoster({scene,residency,state,renderer,assetBa
     (encounterRetreat?isEncounterRetreat():ref.purpose==='retreat'?
     entry.entity.status==='retreating'&&nativeRetreatBudgetAllowed(state,entry.entity)&&!entry.entity.targetId&&
     (entry.entity.exit??entry.entity.spawn)?.x===ref.targetX&&(entry.entity.exit??entry.entity.spawn)?.z===ref.targetZ:
-    entry.entity.targetId===targetId&&(!center||recoveredWaveStrike()||state.structures.some(target=>target.id===targetId&&
-      target.kind==='center'&&target.status==='intact'&&target.x===ref.targetX&&target.z===ref.targetZ)))&&
+    entry.entity.targetId===targetId&&(!(center||gate)||recoveredWaveStrike()||state.structures.some(target=>target.id===targetId&&
+      (gate?target.kind==='wall'&&target.gate:target.kind==='center')&&target.status==='intact'&&target.x===ref.targetX&&target.z===ref.targetZ)))&&
     !entry.entity.magicDown&&!poses.has(id)&&!provisional.byTarget.has(id)&&!historyRun&&
     (recovery?!previous&&recovery.isCurrent()&&state.elapsed===recovery.execution.executedThrough&&
       nativeAnimalCropPublicationMatches(state,{reference:ref,attackId:recovery.attackId})&&entry.entity.heading===recovery.execution.yaw&&

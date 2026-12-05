@@ -1,5 +1,5 @@
 import {isActiveGateMechanism,isFixedGate} from '../world/gate-passages.js';
-import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,savedRaidStrike} from '../simulation/raids.js';
+import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,savedRaidStrike,shelteredGateStrikeSubject} from '../simulation/raids.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {nativeEncounterCheckpointActors} from '../simulation/native-encounter-checkpoint.js';
 import {nativeRaidFlightCheckpointActors} from '../simulation/native-raid-flight-checkpoint.js';
@@ -69,10 +69,12 @@ export function shelteredCenterStrikeStartup(state){
  const checkpoint=state.workerNativeAuthorityCheckpoint,animal=state.raid?.animals[0];
  if(checkpoint?.workerLifecycle!==1||checkpoint.raidFlight||!animal)return null;
  const strike=savedRaidStrike(animal);
- if(!strike||!nativeShelteredCenterActor(state,animal))return null;
- const subject=nativeCropRouteSubject(state,animal);
- if(subject?.purpose!=='center')return null;
- return {at:state.elapsed,actorId:nativeEntityNumericId(animal.id),targetId:nativeEntityNumericId(subject.target.id),strike};
+ if(!strike)return null;
+ const gate=shelteredGateStrikeSubject(state,animal);
+ const subject=gate??(nativeShelteredCenterActor(state,animal)?nativeCropRouteSubject(state,animal):null);
+ if(!subject)return null;
+ return {at:state.elapsed,actorId:nativeEntityNumericId(animal.id),targetId:nativeEntityNumericId(subject.target.id),strike,
+  ...(gate?{purpose:'gate'}:{})};
 }
 
 export function civilHomeStartup(state){
@@ -197,7 +199,7 @@ export function publishSettledMixedFlightStartup(options={}){
 export function publishShelteredCenterStrikeStartup(options={}){
  return publishSavedStartup(options,'Sheltered strike',(bindings,clock,cut)=>{
   const animal=bindings.find(r=>r.nativeAnimalCrop?.actorId===cut.actorId&&
-   matchesSavedStrikeOrigin(r,clock,cut.at,cut.strike,cut.targetId,'center'));
+   matchesSavedStrikeOrigin(r,clock,cut.at,cut.strike,cut.targetId,cut.purpose??'center'));
   return animal?{animal}:null;
  });
 }

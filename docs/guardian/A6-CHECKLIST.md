@@ -2975,16 +2975,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     La calificación de la incursión completa sigue abierta.
     [Carga de la vuelta civil](performance/native-desert-civil-home-startup-20261205.json).
 
-    El candidato privado de guardado del portón restaura los dos golpes
+    El guardado del portón restaura los dos golpes
     a edad 0,45 s con Game, WASM y Host determinista. Conserva el ataque
     en curso y su cuota hasta el impacto, y aplica cada daño una vez.
     En NVIDIA el segundo guardado abrió por Continuar, completó su golpe
     y mostró retirada, ausencia y drenaje. El recorrido continuo en
     NVIDIA desde t319,80 también completó los cinco programas con el
-    mismo cuerpo y dos golpes al portón (60→40→20). La corrección del
-    reemplazo gráfico conserva el motor y usa la curva de daño confirmada
-    en las dos etapas. Quedan la integración del productor de incursiones,
-    los cortes de marcha y la pérdida de dispositivo.
+    mismo cuerpo y dos golpes al portón (60→40→20). La rama integra este
+    recorrido y el render conserva el motor al aplicar las dos etapas de
+    daño. Quedan los cortes de marcha y retirada, la rotura del portón
+    durante el ataque y la pérdida de dispositivo.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

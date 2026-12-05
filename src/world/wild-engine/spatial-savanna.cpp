@@ -1985,7 +1985,7 @@ EMSCRIPTEN_KEEPALIVE int spatial_execution_segment_clear(double x,double z,doubl
 EMSCRIPTEN_KEEPALIVE int spatial_worker_wading_segment_clear(double x,double z,double nx,double nz,double radius){
   return executionSegmentClear(x,z,nx,nz,radius,false,false,false,true);
 }
-int spatial_animal_attack_segment_clear(double x,double z,double nx,double nz,double radius){
+EMSCRIPTEN_KEEPALIVE int spatial_animal_attack_segment_clear(double x,double z,double nx,double nz,double radius){
   return executionSegmentClear(x,z,nx,nz,radius,false,true);
 }
 int spatial_execution_profile_kind(){return workerNow?0:1;}

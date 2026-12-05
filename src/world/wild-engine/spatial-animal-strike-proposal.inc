@@ -22,8 +22,9 @@ static bool centerStrikeCohort(const IntentState& s,const RouteSlot& crop,
     std::shared_ptr<const NativeHomeRouteBinding>& home){
  const auto& animal=crop.animalRouteBinding->source;
  const int biome=spatial_world_biome();
+ if(animal->attackGate&&spatial_body_count()==1)return gateFlightHomeRetired(s,*animal);
  if(animal->carryFlightHome&&spatial_body_count()==1)return carryFlightHomeRetired(s,*animal);
- if((!animal->attackCenter&&!animal->carryFlightHome&&biome!=5)||spatial_body_count()==1)return true;
+ if((!animal->attackCenter&&!animal->carryFlightHome&&!animal->gateFlightHome&&biome!=5)||spatial_body_count()==1)return true;
  if(biome==0&&liveAnimalWaveBody(s,crop.actor,animal->body))return true;
  if((biome!=1&&!separatedCenterFlightBiome(biome))||spatial_body_count()!=2||s.activeIntents.size()!=2||crop.centerEncounter)return false;
  for(const auto& [actor,intent]:s.activeIntents){
@@ -32,6 +33,7 @@ static bool centerStrikeCohort(const IntentState& s,const RouteSlot& crop,
   const auto& route=s.routeSlots[intent.slot];
   const auto& binding=route.homeBinding;
   const auto& source=binding->requestSource;
+  if(animal->gateFlightHome&&source!=animal->gateFlightHome)return false;
   if(!source||!source->raidSpawnSequence||(separatedCenterFlightBiome(biome)&&!movingHomeFlightSource(*source))||source->body==animal->body||
      (binding->centerFlight.animal!=animal&&crop.animalRouteBinding->flightHome!=binding))return false;
   double contact;
@@ -46,7 +48,8 @@ EMSCRIPTEN_KEEPALIVE int nav_center_flight_strike_ready(double actor,double sess
  const auto& s=state();
  if(session!=double(s.session)||!integer(actor)||!integer(assignment))return -1;
  const auto* route=animalStrikeRoute(s,uint64_t(actor),uint64_t(assignment));
- if(!route||(!route->animalRouteBinding->source->attackCenter&&!route->animalRouteBinding->source->carryFlightHome&&spatial_world_biome()!=5))return 0;
+ if(!route||(!route->animalRouteBinding->source->attackCenter&&!route->animalRouteBinding->source->carryFlightHome&&
+    !route->animalRouteBinding->source->gateFlightHome&&spatial_world_biome()!=5))return 0;
  std::shared_ptr<const NativeHomeRouteBinding> home;
  return centerStrikeCohort(s,*route,home)&&home?1:0;
 }
@@ -60,7 +63,8 @@ static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent&
  SpatialBodyView body;
  return q.actor==intent.actor&&q.target==intent.target&&q.sequence==intent.resourceRequestSequence&&
    q.at==intent.resourceRequestedAt&&target!=s.targets.end()&&
-   (q.attackCenter?(q.target==q.center&&target->second.kind==4&&(acquired||intactAttackCenter(target->second))):
+   (q.attackGate?(q.target==q.attackGate&&intactAttackGate(s,target->second,q.attackGateMechanism)&&
+     restoredGateHomeCurrent(s,q.restoredGateWorker,q.center)):q.attackCenter?(q.target==q.center&&target->second.kind==4&&(acquired||intactAttackCenter(target->second))):
     (target->second.kind<3&&(acquired||target->second.active)))&&target->second.x==q.targetX&&target->second.z==q.targetZ&&
    center!=s.targets.end()&&(acquired||center->second.active)&&center->second.x==q.centerX&&center->second.z==q.centerZ&&
    spatialReadBody(q.body,body)&&body.kind==1&&body.flags==1&&body.r==q.radius&&body.x==q.x&&body.z==q.z&&
@@ -68,8 +72,8 @@ static bool restoredAnimalStrikeCurrent(const IntentState& s,const ActiveIntent&
 }
 // Declare a saved action on this session's stationary body. A restored
 // attack has no route ticket, and declaration cannot issue its effect.
-EMSCRIPTEN_KEEPALIVE int nav_animal_strike_restore_request(double actor,double session,double bodyId,double centerId,
- double attackId,double clip,double duration,double remaining,double phase,double yaw){
+static int requestRestoredAnimalStrike(double actor,double session,double bodyId,double centerId,
+ double attackId,double clip,double duration,double remaining,double phase,double yaw,uint64_t gateWorker){
  auto& s=state();
  if(session!=double(s.session)||!integer(actor)||!integer(bodyId)||!integer(centerId)||!integer(attackId)||
     !integer(clip,true)||clip>=4||!std::isfinite(duration)||duration<=0||duration>120||
@@ -80,6 +84,11 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_restore_request(double actor,double s
  if(found==end)return -2;
  auto& intent=found->second;
  const auto center=s.targets.find(uint64_t(centerId)),target=s.targets.find(intent.target);
+ const auto gate=s.gates.find(intent.target);
+ const bool attackGate=gateWorker&&target!=s.targets.end()&&gate!=s.gates.end()&&
+   !s.executionEnabled&&!s.causalClock&&restoredGateHomeCurrent(s,gateWorker,uint64_t(centerId))&&
+   intactAttackGate(s,target->second,gate->second.mechanism);
+ if(gateWorker&&!attackGate)return -2;
  const bool attackCenter=target!=s.targets.end()&&target->first==uint64_t(centerId)&&intactAttackCenter(target->second);
  std::shared_ptr<const NativeHomeResourceRequest> flightHome;
  const int biome=spatial_world_biome();
@@ -97,7 +106,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_restore_request(double actor,double s
  SpatialBodyView body;
  if(!intent.animal||!intent.lease||!intent.approachKnown||intent.state!=PlanningState::ActionActive||
     intent.generation||intent.requiresResources||intent.restoredAnimalStrike||intent.animalStrike||
-    target==s.targets.end()||!target->second.active||(!attackCenter&&target->second.kind>=3)||center==s.targets.end()||!center->second.active||
+    target==s.targets.end()||!target->second.active||(!attackCenter&&!attackGate&&target->second.kind>=3)||center==s.targets.end()||!center->second.active||
     !spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||!(body.r>0&&body.r<=2)||
     body.x!=intent.approachX||body.z!=intent.approachZ||float(body.r)!=intent.approachRadius||
     !s.reservedBodies.empty()||!s.suspendedBodies.empty())return -2;
@@ -105,11 +114,25 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_restore_request(double actor,double s
   intent.actor,intent.target,uint64_t(bodyId),uint64_t(centerId),0,s.effectiveTime,body.x,body.z,yaw,body.r,phase,
   center->second.x,center->second.z,false,target->second.x,target->second.z,attackCenter});
  q->carryFlightHome=carryHome;
+ if(attackGate){
+   q->attackGate=intent.target;
+   q->attackGateMechanism=gate->second.mechanism;
+   q->restoredGateWorker=gateWorker;
+ }
  intent.restoredAnimalStrike=std::make_shared<RestoredAnimalStrike>(RestoredAnimalStrike{
   q,uint64_t(attackId),int(clip),duration,remaining,flightHome});
  intent.state=PlanningState::AwaitingResources;intent.requiresResources=true;
  q->sequence=emitIntentChange(s,intent);
  s.entityRevision++;return 1;
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_strike_restore_request(double actor,double session,double bodyId,double centerId,
+ double attackId,double clip,double duration,double remaining,double phase,double yaw){
+ return requestRestoredAnimalStrike(actor,session,bodyId,centerId,attackId,clip,duration,remaining,phase,yaw,0);
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_gate_strike_restore_request(double actor,double session,double bodyId,double centerId,
+ double attackId,double clip,double duration,double remaining,double phase,double yaw,double worker){
+ if(!integer(worker))return -1;
+ return requestRestoredAnimalStrike(actor,session,bodyId,centerId,attackId,clip,duration,remaining,phase,yaw,uint64_t(worker));
 }
 static bool restoredStrikeFlightHome(const IntentState& s,const RestoredAnimalStrike& strike,
     std::shared_ptr<const NativeHomeRouteBinding>& home){
@@ -135,7 +158,8 @@ static int stageRestoredAnimalStrike(IntentState& s,uint64_t actor,double clip,d
  if(clip!=r->clip||duration!=r->duration||!(s.effectiveTime+r->remaining>s.effectiveTime)||!restoredStrikeFlightHome(s,*r,home))return -2;
  const int previous=lazy_selected_context(),profile=found->second.profile;
  if(previous!=profile)spatial_select_nav_profile_index(profile);
- const int clear=spatial_animal_attack_segment_clear(q.x,q.z,q.x,q.z,q.radius);
+ const int clear=q.attackGate?attackGateSegmentClear(q.attackGate,q.attackGateMechanism,q.x,q.z,q.x,q.z,q.radius):
+   spatial_animal_attack_segment_clear(q.x,q.z,q.x,q.z,q.radius);
  if(previous!=profile)spatial_select_nav_profile_index(previous);
  if(clear!=1)return -7;
  const int result=stageWorldMutationBoundary(nullptr,0);if(result!=1)return result;
@@ -210,7 +234,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_strike_snapshot(double actor){
  const double initial=strike.restored?h[8]-strike.restored->remaining:0;
  s.animalStrikeResult[19]=double(strike.attackId);s.animalStrikeResult[20]=std::clamp(initial+(s.effectiveTime-h[15]),initial,h[8]);
  s.animalStrikeResult[21]=s.effectiveTime;s.animalStrikeResult[22]=(*strike.prepared)[17];s.animalStrikeResult[23]=(*strike.prepared)[15];
- s.animalStrikeResult[24]=strike.source()->attackCenter?1.:0.;return 1;
+ s.animalStrikeResult[24]=strike.source()->attackGateMechanism?2.:strike.source()->attackCenter?1.:0.;return 1;
 }
 // Standstill only. This receipt authorizes no route, clock or further damage.
 EMSCRIPTEN_KEEPALIVE int nav_animal_finished_strike_snapshot(double actor){

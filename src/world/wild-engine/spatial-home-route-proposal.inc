@@ -133,6 +133,15 @@ EMSCRIPTEN_KEEPALIVE int nav_home_route_proposal_commit_bound(double session,dou
  }
  const bool carryFlight=d.homeRequestSource&&
    (d.homeRequestSource->stoppedDeliveryCrate||(spatial_world_biome()==1&&d.homeRequestSource->restoredRaidFlight));
+ const auto gatePeer=d.homeRequestSource?std::find_if(s.activeIntents.begin(),s.activeIntents.end(),[&](const auto& entry){
+  const auto& q=entry.second.animalRouteRequest;
+  return q&&q->gateFlightHome==d.homeRequestSource;
+ }):s.activeIntents.end();
+ if(gatePeer!=s.activeIntents.end()&&(spatial_body_count()!=2||
+    d.centerFlight.animal!=gatePeer->second.animalRouteRequest||
+    d.centerFlight.readyAt<s.effectiveTime)){
+  clearWorldMutationProposal(s.barrierProposal);return -2;
+ }
  if(d.homeRequestSource&&(coldRecovered||(spatial_body_count()>1&&
     (carryFlight||(separatedCenterFlightBiome(spatial_world_biome())&&movingHomeFlightSource(*d.homeRequestSource)))))){
   const auto& peer=d.centerFlight.animal;

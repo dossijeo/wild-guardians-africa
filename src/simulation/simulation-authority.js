@@ -76,7 +76,7 @@ import {createWorkerTutorial} from './worker-tutorial.js';
 import {dueCinematicAct,finishCinematicAct} from '../app/campaign-cinematics.js';
 import {reserveEvent,settleEvent,disableMicroEconomy,trackIncome,microState,validateMicroState} from '../microevents/economy.js';
 import {centerRuinAnimalOwners,matchesCenterRuinCommit,sameCenter} from '../world/native-center-ruin-source.js';
-import {assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike} from './raids.js';
+import {assignRaidTarget,targetFor,canAttackCrop,centerSurvivesStrikes,nativeCenterAttackCohort,nativeCenterCollapseImpact,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeLiveCenterRaidCanArm,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropCohortCurrent,nativeCropRouteSubject,nativePressureWaveMembers,nativeRetreatSubject,nativeInlandCenterBiome,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,nativeWaveCenterCollapseImpact,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject} from './raids.js';
 import {nativeCropWaveCheckpoint,validateNativeCropWaveCheckpoint} from './native-crop-wave-checkpoint.js';
 import {occupiedEligibleGroup} from './raid-contention.js';
 import {prepareVillageIsolated,applyVillageIsolatedPlan,previewVillageIsolated} from './isolated-village-preflight.js';
@@ -221,7 +221,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(endpoint.x!==Math.fround(savedApproach.approach.x)||endpoint.z!==Math.fround(savedApproach.approach.z))
     throw Error('Saved native approach corridor ends at another site');
   }
-  const savedStrike=savedCivilLifecycle?(savedFlight?.marker.strike?savedFlight.animal:null)??shelteredCenterStrike(game)??(savedCrop?.status==='attacking'?savedCrop:null):null;
+  const savedGateStrike=savedCivilLifecycle&&shelteredGateStrikeSubject(game,game.raid?.animals[0])?game.raid.animals[0]:null;
+  const savedStrike=savedCivilLifecycle?(savedFlight?.marker.strike?savedFlight.animal:null)??shelteredCenterStrike(game)??savedGateStrike??(savedCrop?.status==='attacking'?savedCrop:null):null;
   const savedRaidRoute=savedRetreat??savedApproach;
   const savedRaidAnimal=savedRaidRoute??savedStrike;
   const coldCropWave=savedCheckpoint?.cropWave;
@@ -652,7 +653,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const handle=moving.nativeRoute.routeHandle;
     if(session.core.wasm.nav_flight_center_origin_clear(handle.session,moving.actorId,moving.nativeRoute.assignmentSequence,animal.x,animal.z,animal.radius)!==1)return;
     movingHomeTarget=targetFor(game,animal,nav);
-    if(!movingHomeTarget||!(movingHomeTarget.target===center?centerCohort:movingCrop&&canAttackCrop(game,movingHomeTarget.target))||
+    const gateAttack=game.biome==='desierto'&&centerCohort&&
+      nativeGateOwners.includes(movingHomeTarget?.target)&&isActiveGateMechanism(movingHomeTarget.target)&&
+      centerSurvivesStrikes(movingHomeTarget.target,animal,animal.hitsRemaining);
+    if(!movingHomeTarget||!(gateAttack||(movingHomeTarget.target===center?centerCohort:movingCrop&&canAttackCrop(game,movingHomeTarget.target)))||
        movingHomeTarget.native||movingHomeTarget.shieldId||!movingHomeTarget.approach.path?.length||
        !planner.requestNativeMovingHomeFlight(moving,raidSpawnSequence))return;
     if(gatedNight)stoppedHomeAssignment=moving.nativeRoute.assignmentSequence;
@@ -1401,9 +1405,23 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    if(motors.length!==movingGates.length)return null;
    return {home,gates,gateIds,...(motors.length?{homeOpening:{waiting:worker.gateWaiting,motors}}:{}),...(strike&&owners?{strike}:{})};
   }
-  function saveAvailable(refugeReturn=refugeReturnCheckpoint(),flight=null,cropWave=null){return (cropWave||!activeCropWave||game.raid?.animals!==activeCropWave)&&
+  function gateStrikeCheckpoint(){
+   if(!nativeWorkerLifecycle||!civilShieldPhysicsAvailable())return null;
+   const animal=game.raid?.animals[0],site=shelteredGateStrikeSubject(game,animal);
+   if(!site||nativeGateOwners.length!==1||nativeGateOwners[0]!==site.target||
+      !settledGateCheckpointPose(site.target)||!planner.nativeWorkerHomeInactive(site.worker.id))return null;
+   const motion=planner.nativeAnimalCropState(animal.id),strike=motion?.strike;
+   if(motion?.mode!==3||motion.purpose!=='gate'||motion.executedThrough!==game.elapsed||
+      motion.body!==nativeBodies.id(animal.id)||motion.target!==Number(site.target.id.slice(10))||
+      motion.center!==Number(site.center.id.slice(10))||motion.x!==animal.x||motion.z!==animal.z||
+      motion.phase!==animal.motionPhase||strike.yaw!==animal.heading||strike.attackId!==site.saved.attackId||
+      strike.clip!==site.saved.clip||strike.duration!==site.saved.duration||
+      Math.abs(strike.endTime-game.elapsed-site.saved.remaining)>1e-8)return null;
+   return animal;
+  }
+  function saveAvailable(refugeReturn=refugeReturnCheckpoint(),flight=null,cropWave=null,gateStrike=false){return (cropWave||!activeCropWave||game.raid?.animals!==activeCropWave)&&
     !restoringCivilFarmGate&&!nativeGuardianImpact&&!game.pauses.includes('campaign-cinematic')&&(!savedEncounter||!!nativeBodies)&&
-    !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight,!!flight?.homeRecovery)&&confirmedStateSaveAvailable(game,{allowNativeRaidFlight:!!flight,allowNativeFarmStop:!!flight?.farmStop});}
+    !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight,!!flight?.homeRecovery,gateStrike)&&confirmedStateSaveAvailable(game,{allowNativeRaidFlight:!!flight,allowNativeFarmStop:!!flight?.farmStop});}
   function nativeCivilCheckpointState(){
    if(!nativeWorkerLifecycle)return game;
    let workers=null;
@@ -5131,8 +5149,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const flight=liveRaidFlightCheckpointOwners();
     function checkpointState(requested,native=command.nativeAuthorityCheckpoint===true,topology=null){
      const encounter=requested?planner.encounterCheckpoint(native):null;
+     const gateStrike=requested&&native?gateStrikeCheckpoint():null;
      const captureNativeCheckpoint=requested&&native&&
-       !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight,!!flight?.homeRecovery);
+       !planner.encounterCheckpointBlocked(!!refugeReturn,!!flight,!!flight?.homeRecovery,!!gateStrike);
      const civilCheckpoint=captureNativeCheckpoint?nativeCivilCheckpointState():game;
      const snapshotState=captureNativeCheckpoint&&civilCheckpoint===game?nativeAnimalCheckpointState(refugeReturn,flight):civilCheckpoint??game;
      const raidFlight=captureNativeCheckpoint&&flight?captureRaidFlightCheckpoint(snapshotState,flight):null;
@@ -5154,9 +5173,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        }
      }
      const strike=captureNativeCheckpoint&&(nativeWorkerLifecycle||refugeReturn)&&civilShieldPhysicsAvailable()?
-       shelteredCenterStrike(game)??(crop?.status==='attacking'?crop:null):null;
+       gateStrike??shelteredCenterStrike(game)??(crop?.status==='attacking'?crop:null):null;
      const strikeSource=strike&&planner.nativeAnimalCropState(strike.id);
-     const restorableStrike=strikeSource&&(strikeSource.purpose==='center'||crop===strike&&!strikeSource.purpose)&&
+     const restorableStrike=strikeSource&&(strikeSource.purpose==='center'||gateStrike===strike&&strikeSource.purpose==='gate'||crop===strike&&!strikeSource.purpose)&&
        (strikeSource.mode===3&&strike.attackId==='attack-'+strikeSource.strike.attackId||
        strike===savedStrike&&strikeSource.mode===5&&strike.attackId==='attack-'+strikeSource.restore.attackId);
      let cropWave=null;
@@ -5183,7 +5202,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const civilFarmGate=workerLifecycle&&supportsCivilFarmGateCheckpoint(game.biome)&&!game.raid&&game.workers.length===1&&
        farmWorker?.nativeRouteAdmission==='native-farm-arrival'&&!farmWorker.raidReturn?planner.captureCivilFarmGateCut(farmWorker,settledGateCheckpointPose):null;
      const nativeAuthorityCheckpoint=captureNativeCheckpoint?{...(topology?.world??captureNativeTopology()),...(encounter?{encounter}:{}),...(workerLifecycle?{workerLifecycle:1}:{}),...(refugeReturn?{refugeReturn}:{}),...(raidFlight?{raidFlight}:{}),...(civilFarmGate?{civilFarmGate}:{}),...(workerLifecycle&&nightGateClosing?{nightGateClosing}:{}),...(workerLifecycle&&cropWave?{cropWave}:{}),chunkKeys:topology?.chunkKeys??session.core.captureResidentChunks().keys,navigationView:topology?topology.navigationView:nav.activeBounds&&nav.raidView?{bounds:[...nav.activeBounds],eye:{...nav.raidView.eye},target:{...nav.raidView.target}}:null}:null;
-     return {encounter,captureNativeCheckpoint,civilCheckpoint,snapshotState,activeNightClosing,workerLifecycle,nativeAuthorityCheckpoint};
+     return {encounter,captureNativeCheckpoint,gateStrike,civilCheckpoint,snapshotState,activeNightClosing,workerLifecycle,nativeAuthorityCheckpoint};
     }
     let checkpoint;
     try{checkpoint=checkpointState(saveCommand||pauseCapture);}
@@ -5194,9 +5213,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }
     const {snapshotState,nativeAuthorityCheckpoint}=checkpoint;
     function canSave(checkpoint){
-     const {encounter,captureNativeCheckpoint,civilCheckpoint,activeNightClosing,workerLifecycle,nativeAuthorityCheckpoint}=checkpoint;
-     return !!civilCheckpoint&&saveAvailable(refugeReturn,flight,nativeAuthorityCheckpoint?.cropWave)&&
+     const {encounter,captureNativeCheckpoint,gateStrike,civilCheckpoint,activeNightClosing,workerLifecycle,nativeAuthorityCheckpoint}=checkpoint;
+     return !!civilCheckpoint&&saveAvailable(refugeReturn,flight,nativeAuthorityCheckpoint?.cropWave,!!gateStrike&&workerLifecycle)&&
        (!encounter||!!nativeAuthorityCheckpoint)&&
+       !(captureNativeCheckpoint&&savedGateStrike&&game.raid?.animals.includes(savedGateStrike)&&!workerLifecycle)&&
        !(captureNativeCheckpoint&&nativeBodies&&nativeWorkerLifecycle&&nativeDesertShelteredCenterRaid(game,game.raid?.animals[0])&&!workerLifecycle)&&
        !(confirmedNightGateClosing&&restoringShelteredMotors===confirmedNightGateClosing||
          activeNightClosing&&!nativeAuthorityCheckpoint?.nightGateClosing);

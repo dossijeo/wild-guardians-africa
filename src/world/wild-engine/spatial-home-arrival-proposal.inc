@@ -64,6 +64,8 @@ EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,d
  if(preparedTicket==ticket)prepared=d.header;else if(d.previous&&preparedTicket==double(d.previousTicket)&&d.timeTranslation[7]==1)prepared=*d.previous;else return -9;
  const auto actual=d.header;
  const auto request=d.source->requestSource;
+ const auto gateFlight=request&&d.source->centerFlight.animal&&
+   d.source->centerFlight.animal->gateFlightHome==request?d.source:nullptr;
  const auto recovery=request?request->recoveryHit:0;
  const auto flightRecovery=request?request->flightRecoveryHit:0;
  const auto* restoredPeer=flightRecovery?restoredGatedHomePeer(s,*request):nullptr;
@@ -83,6 +85,7 @@ EMSCRIPTEN_KEEPALIVE int nav_home_arrival_proposal_commit_bound(double session,d
  if(flightRecovery)s.homeEncounterImpact.reset();
  if(restoredFall)s.restoredEncounterWorker.reset();
  s.retiredCarryFlightHome=request&&(request->stoppedDeliveryCrate||request->restoredRaidFlight)?request:nullptr;
+ if(gateFlight)s.retiredGateFlightHome=gateFlight;
  if(recovery&&s.restoredEncounterWorker&&s.restoredEncounterWorker->hit==recovery)s.restoredEncounterWorker.reset();
  if(recovery&&s.encounterRetreat&&s.encounterRetreat->hit==recovery){
   s.encounterRetreat.reset();

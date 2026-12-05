@@ -51,7 +51,8 @@ static std::shared_ptr<const NativeHomeResourceRequest> restoredCarryFlightHome(
  return nullptr;
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_route_version(){return 2;}
-static int requestAnimalRoute(double actor,double bodyId,double centerId,double entering,double heading,double phase,bool deferRequest){
+static int requestAnimalRoute(double actor,double bodyId,double centerId,double entering,double heading,double phase,bool deferRequest,
+    uint64_t attackGateMechanism=0,std::shared_ptr<const NativeHomeResourceRequest> gateFlightHome=nullptr,uint64_t restoredGateWorker=0){
  auto& s=state();if(!integer(actor)||!integer(bodyId)||!integer(centerId)||(entering!=0&&entering!=1)||!std::isfinite(heading)||!std::isfinite(phase)||phase<0)return -1;
  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
  if(deferRequest!=(!s.animalBirthBodies.empty()||s.animalWaveWaits.count(uint64_t(actor))!=0))return -2;
@@ -61,11 +62,14 @@ static int requestAnimalRoute(double actor,double bodyId,double centerId,double 
  if(intent.animalRouteRequest){
   const auto& request=*intent.animalRouteRequest;
   return animalRouteRequestCurrent(s,intent)&&bodyId==double(request.body)&&centerId==double(request.center)&&
-    (entering==1)==request.entering&&heading==request.heading&&phase==request.phase?1:-2;
+    (entering==1)==request.entering&&heading==request.heading&&phase==request.phase&&
+    attackGateMechanism==request.attackGateMechanism&&gateFlightHome==request.gateFlightHome&&restoredGateWorker==request.restoredGateWorker?1:-2;
  }
  const bool attackCenter=target!=s.targets.end()&&target->first==uint64_t(centerId)&&intactAttackCenter(target->second);
  if(!intent.animal||intent.retreat||intent.home||intent.requiresResources||!intent.lease||intent.state!=PlanningState::RouteActive||intent.slot>=s.routeSlots.size()||
-    target==s.targets.end()||!target->second.active||(!attackCenter&&target->second.kind>=3)||center==s.targets.end()||!center->second.active||
+    target==s.targets.end()||!target->second.active||
+    (attackGateMechanism?!intactAttackGate(s,target->second,attackGateMechanism):!attackCenter&&target->second.kind>=3)||
+    center==s.targets.end()||!center->second.active||
     !(center->second.kind==4&&center->second.status==0||center->first==intent.target)||
     !spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||!std::isfinite(body.r)||body.r<=0||body.r>2)return -2;
  if(const auto* h=finishedAnimalStrikeFor(s,uint64_t(actor));h&&
@@ -75,6 +79,10 @@ static int requestAnimalRoute(double actor,double bodyId,double centerId,double 
  if(!route.active||route.pendingResources||route.reserved||route.suspended||route.actor!=intent.actor||route.generation!=intent.generation||route.originX!=body.x||route.originZ!=body.z||s.reservedBodies.count(uint64_t(bodyId))||s.suspendedBodies.count(uint64_t(bodyId)))return -3;
  auto request=std::make_shared<NativeAnimalRouteRequest>();
  *request={intent.actor,intent.target,uint64_t(bodyId),uint64_t(centerId),0,s.effectiveTime,body.x,body.z,heading,body.r,phase,center->second.x,center->second.z,entering==1,target->second.x,target->second.z,attackCenter};
+ request->attackGateMechanism=attackGateMechanism;
+ request->attackGate=attackGateMechanism?request->target:0;
+ request->gateFlightHome=std::move(gateFlightHome);
+ request->restoredGateWorker=restoredGateWorker;
  if(!attackCenter)request->carryFlightHome=restoredCarryFlightHome(s,intent.actor,request->body);
  intent.animalRouteRequest=request;intent.requiresResources=true;intent.state=PlanningState::AwaitingResources;route.pendingResources=true;intent.resourceRequestedAt=s.effectiveTime;
  if(!deferRequest){
@@ -334,6 +342,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE int nav_center_encounter_home(double worker,doub
 static int prepareAnimalRouteDraft(IntentState& s,const ActiveIntent& intent,
     const std::shared_ptr<const NativeAnimalRouteRequest>& q,PendingNativeMotionDraft& d,double at){
  d.animalRouteSource=q;d.body=q->body;d.slot=intent.slot;d.generation=intent.generation;
+ d.route.attackGate=q->attackGate;
+ d.route.attackGateMechanism=q->attackGateMechanism;
  const int previous=lazy_selected_context();if(previous!=intent.profile)spatial_select_nav_profile_index(intent.profile);
  int result=prepareRouteTiming(d.route,intent.actor,q->x,q->z,at,q->radius,1,0,0,false,true);d.topology=lazy_route_revision();
  if(previous!=intent.profile)spatial_select_nav_profile_index(previous);recordTimingResult(s,result);if(result!=1)return -7;
@@ -426,6 +436,27 @@ static std::shared_ptr<const NativeHomeResourceRequest> currentCarryFlightHome(c
 static bool carryFlightHomeRetired(const IntentState& s,const NativeAnimalRouteRequest& q){
  const auto& home=q.carryFlightHome;
  if(!home||home!=s.retiredCarryFlightHome||spatial_body_count()!=1||s.activeIntents.count(home->actor))return false;
+ const auto worker=s.workers.find(home->actor);
+ return worker!=s.workers.end()&&worker->second.inactiveSequence&&!worker->second.body&&!worker->second.bodyBound;
+}
+static bool restoredGateHomeCurrent(const IntentState& s,uint64_t actor,uint64_t center){
+ const auto worker=s.workers.find(actor);
+ return actor&&spatial_world_biome()==1&&s.workers.size()==1&&spatial_body_count()==1&&
+   worker!=s.workers.end()&&worker->second.center==center&&nav_intent_worker_inactive(double(actor))==1;
+}
+static bool gateFlightHomeRetired(const IntentState& s,const NativeAnimalRouteRequest& q){
+ if(q.restoredGateWorker){
+   const auto* finished=finishedAnimalStrikeFor(s,q.actor);
+   const auto center=q.center?q.center:finished&&finished->gateSource?finished->gateSource->center:0;
+   return restoredGateHomeCurrent(s,q.restoredGateWorker,center);
+ }
+ const auto& home=q.gateFlightHome;
+ const auto& retired=s.retiredGateFlightHome;
+ const auto original=retired?retired->centerFlight.animal:nullptr;
+ if(!home||!retired||retired->requestSource!=home||!original||
+    original->body!=q.body||original->actor!=q.actor||original->attackGate!=q.attackGate||
+    original->attackGateMechanism!=q.attackGateMechanism||
+    spatial_body_count()!=1||s.activeIntents.count(home->actor))return false;
  const auto worker=s.workers.find(home->actor);
  return worker!=s.workers.end()&&worker->second.inactiveSequence&&!worker->second.body&&!worker->second.bodyBound;
 }
@@ -527,6 +558,9 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_proposal_commit_bound(double session,d
  }
  const auto& source=*pending.animalRouteSource;
  const auto& home=pending.animalFlightHome;
+ if(source.attackGateMechanism&&(home?home->requestSource!=source.gateFlightHome:!gateFlightHomeRetired(s,source))){
+  clearWorldMutationProposal(s.barrierProposal);return -2;
+ }
  const auto* finished=finishedAnimalStrikeFor(s,source.actor);
  if(source.carryFlightHome&&(home?home->requestSource!=source.carryFlightHome:!carryFlightHomeRetired(s,source))){
   clearWorldMutationProposal(s.barrierProposal);return -2;
@@ -573,7 +607,8 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_binding(double session,double slot,dou
  const auto& ready=binding->prepared;
  s.animalRouteResult={1,session,slot,generation,double(q.actor),double(q.body),double(q.target),double(q.center),
    double(q.sequence),q.at,double(binding->assignmentSequence),double(actual.ticket),actual.header[10],actual.header[11],
-   double(ready.ticket),ready.header[10],ready.header[11],q.centerX,q.centerZ,q.radius,q.x,q.z,q.phase,q.heading,q.attackCenter?1.:0.};
+   double(ready.ticket),ready.header[10],ready.header[11],q.centerX,q.centerZ,q.radius,q.x,q.z,q.phase,q.heading,
+   q.attackGateMechanism?2.:q.attackCenter?1.:0.};
  return 1;
 }
 EMSCRIPTEN_KEEPALIVE const double* nav_animal_route_binding_ptr(){return state().animalRouteResult.data();}
@@ -590,7 +625,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_crop_state(double actor){
   if(!restoredAnimalStrikeCurrent(s,intent,mode==3))return -1;
   s.animalCropState={1,double(mode),actor,double(q.body),double(q.target),double(q.center),q.centerX,q.centerZ,
    q.radius,q.x,q.z,q.heading,q.phase,double(mode==3),0,0,s.effectiveTime,q.targetX,q.targetZ,double(q.sequence),
-   0,0,q.attackCenter?1.:0.,0,double(restored->attackId),double(restored->clip),restored->duration,restored->remaining,q.at};
+   0,0,q.attackGate?2.:q.attackCenter?1.:0.,0,double(restored->attackId),double(restored->clip),restored->duration,restored->remaining,q.at};
   return mode;
  }
  if(intent.stoppedShieldCrop&&intent.state==PlanningState::NeedsPlan){
@@ -625,7 +660,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_crop_state(double actor){
      s.animalCropState[21]=double(finished->ticket);
    }
  }
- s.animalCropState[22]=source->attackCenter?1.:0.;
+ s.animalCropState[22]=source->attackGateMechanism?2.:source->attackCenter?1.:0.;
  s.animalCropState[23]=double(source->shieldPolygon);
  return mode;
 }
@@ -708,6 +743,11 @@ EMSCRIPTEN_KEEPALIVE int nav_center_flight_animal_ready(double worker,double ani
  const auto& s=state();
  if(!integer(worker)||!integer(animal)||!integer(request)||!integer(event))return -1;
  const auto w=s.activeIntents.find(uint64_t(worker)),a=s.activeIntents.find(uint64_t(animal));
+ if(a!=s.activeIntents.end()&&animalRouteRequestCurrent(s,a->second)){
+  const auto& q=*a->second.animalRouteRequest;
+  if(q.gateFlightHome&&q.sequence==uint64_t(request)&&q.gateFlightHome->actor==uint64_t(worker)&&
+     q.gateFlightHome->raidSpawnSequence==uint64_t(event)&&gateFlightHomeRetired(s,q))return 1;
+ }
  if(w==s.activeIntents.end()||a==s.activeIntents.end()||!nativeHomeBodyCurrent(s,w->second)||!animalRouteRequestCurrent(s,a->second))return -1;
  const auto& homeRoute=s.routeSlots[w->second.slot];const auto& home=*homeRoute.homeBinding;
  const auto& clearance=home.centerFlight;const auto& q=a->second.animalRouteRequest;
@@ -724,6 +764,14 @@ EMSCRIPTEN_KEEPALIVE int nav_center_flight_animal_ready(double worker,double ani
  if(spatial_body_count()!=2||!finishedCenterFlightSource(s,*q,&home))return -1;
  const auto& crop=s.routeSlots[a->second.slot];const double reach=q->radius+std::max(1.1,homeRoute.radius);
  return centerFlightClearAt(homeRoute,crop,{q->x,q->z},reach,s.effectiveTime)<=s.effectiveTime?1:0;
+}
+EMSCRIPTEN_KEEPALIVE double nav_qa_wall_ready_at(double worker,double animal){
+ const auto& s=state();const auto w=s.activeIntents.find(uint64_t(worker)),a=s.activeIntents.find(uint64_t(animal));
+ if(w==s.activeIntents.end()||a==s.activeIntents.end()||!nativeHomeBodyCurrent(s,w->second))return -1;
+ const auto& binding=s.routeSlots[w->second.slot].homeBinding;
+ const auto& q=a->second.animalRouteRequest;
+ if(!q||!q->attackGateMechanism||binding->centerFlight.animal!=q)return -1;
+ return binding->centerFlight.readyAt;
 }
 static bool flightAnimalRadius(int biome,double radius){
  if(biome==8)return radius==.85;
@@ -749,11 +797,12 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
  const auto& restored=ai.restoredAnimalStrike;
  if((mode<1||mode>3)&&!(p.kind==18&&mode==5&&restored)||(!retreat&&s.animalCropState[4]<=0)||!flightAnimalRadius(biome,s.animalCropState[8]))return -2;
  const bool center=s.animalCropState[22]==1;
+ const bool scopedGateFlight=biome==1&&mode==1&&routeRequest&&routeRequest->gateFlightHome&&routeRequest->attackGateMechanism;
  const auto& carryHome=restored?restored->source->carryFlightHome:routeRequest?routeRequest->carryFlightHome:nullptr;
  const bool carryCrop=biome==1&&carryHome;
- if((biome==1||separated&&biome!=5)&&!center&&!retreat&&!carryCrop)return -2;
+ if((biome==1||separated&&biome!=5)&&!center&&!retreat&&!carryCrop&&!scopedGateFlight)return -2;
  const auto* ar=restored?nullptr:&s.routeSlots[ai.slot];
- ReservationPath crop{mode==1&&!center&&!restoredRetreat&&!carryCrop&&biome!=5?nullptr:ar,s.animalCropState[9],s.animalCropState[10]};
+ ReservationPath crop{mode==1&&!center&&!restoredRetreat&&!carryCrop&&!scopedGateFlight&&biome!=5?nullptr:ar,s.animalCropState[9],s.animalCropState[10]};
  const RouteSlot* hr=nullptr;auto source=std::shared_ptr<const NativeHomeResourceRequest>(wi.homeRequest);
  if(source){if(!nativeHomeRequestBodyCurrent(s,wi))return -2;}
  else{
@@ -761,6 +810,7 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
   hr=&s.routeSlots[wi.slot];source=hr->homeBinding->requestSource;
  }
  if(!source||source->actor!=uint64_t(worker)||source->raidSpawnSequence!=uint64_t(event)||double(source->body)==s.animalCropState[3])return -2;
+ if(scopedGateFlight&&source!=routeRequest->gateFlightHome)return -2;
  if((restoredRetreat&&source!=restoredRetreat)||(carryCrop&&source!=carryHome))return -2;
  if(separated&&!movingHomeFlightSource(*source))return -2;
  ReservationPath home{hr,source->x,source->z};
@@ -789,17 +839,18 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
    p.home->centerFlight={restored->source,s.effectiveTime};
    return 1;
   }
-  if((center||carryCrop)&&mode==1){
+  if((center||carryCrop||scopedGateFlight)&&mode==1){
    if(!ai.animalRouteRequest||!animalRouteRequestCurrent(s,ai))return -2;
    // Only Home can acquire now. The animal is stationary until its own GO.
    double contact;
    if(reservationConflict(home,{nullptr,crop.x,crop.z},reach,s.effectiveTime,contact))return 0;
-   p.home->centerFlight={ai.animalRouteRequest,centerFlightClearAt(*home.route,*ar,{crop.x,crop.z},reach,s.effectiveTime)};
+   const double readyAt=centerFlightClearAt(*home.route,*ar,{crop.x,crop.z},reach,s.effectiveTime);
+   p.home->centerFlight={ai.animalRouteRequest,readyAt};
    return 1;
   }
  }else{
   if(!p.animalRoute||p.animalRoute->animalRouteSource!=ai.animalRouteRequest||p.animalRoute->route.actor!=ai.actor||mode!=1)return -2;
-  if((separated||carryCrop)&&!hr)return -2;
+  if((separated||carryCrop||scopedGateFlight)&&!hr)return -2;
   crop.route=&p.animalRoute->route;
   if(retreat){
    if(!routeRequest||(restoredRetreat?hr->homeBinding->centerFlight.animal!=routeRequest:
@@ -813,7 +864,7 @@ EMSCRIPTEN_KEEPALIVE int nav_flight_crop_proposal_clear(double session,double ti
    return hr&&c.worker==wi.actor&&c.animal==ai.actor&&c.homeAssignment==wi.assignmentSequence&&c.spawn==uint64_t(event)&&
      centerEncounterHome(s,ai,*ai.animalRouteRequest,c.worker,c.homeAssignment,c.spawn)==hr?1:-2;
   }
-  if((center||separated||carryCrop)&&hr){
+  if((center||separated||carryCrop||scopedGateFlight)&&hr){
    if(nav_center_flight_animal_ready(worker,animal,double(ai.animalRouteRequest->sequence),event)!=1)return 0;
    if(separated?!separatedFlightRoutes(home,crop,reach):
       centerFlightClearAt(*hr,*crop.route,{crop.route->originX,crop.route->originZ},reach,s.effectiveTime)>s.effectiveTime)return 0;

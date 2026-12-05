@@ -37,7 +37,7 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
     if(state.pauses.length&&!planner.nativeLoadingAnimalMotion?.(state,animal))continue;
     const r=planner.nativeAnimalCropState?.(actorId);
     const flight=planner.nativeRaidFlightMember?.(state,animal);
-    const sharedFlight=r&&flight&&(r.purpose==='center'||nativeMovingHomeCropRaid(state,animal,flight));
+    const sharedFlight=r&&flight&&(r.purpose==='center'||r.purpose==='gate'||nativeMovingHomeCropRaid(state,animal,flight));
     const gatedFarmFlight=r&&!r.purpose&&flight&&state.biome==='sabana'&&state.raid.daytime&&state.structures.some(isActiveGateMechanism);
     // Let Home acquire the gate corridor against the stationary animal. The
     // approach can then acquire only with native clearance against Home.

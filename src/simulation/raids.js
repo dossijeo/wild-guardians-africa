@@ -1431,8 +1431,9 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
   (animal.exit??animal.spawn)?.x===reference.targetX&&(animal.exit??animal.spawn)?.z===reference.targetZ&&
   !nativeWaveRetreatStop(state,animal,reference,assignmentSequence);
  if(nativeWaveCropReservationRetirement(state,animal,reference))return false;
- const targetId=(reference.purpose==='center'?'structure-':'plant-')+reference.targetId;
- if(reference.purpose!=='center'&&!state.plants?.some(plant=>plant.id===targetId&&plant.alive)){
+ const targetId=(reference.purpose==='center'||reference.purpose==='gate'?'structure-':'plant-')+reference.targetId;
+ if(reference.purpose==='gate'&&!state.structures.some(target=>target.id===targetId&&target.gate&&target.kind==='wall'&&target.status==='intact'))return false;
+ if(!reference.purpose&&!state.plants?.some(plant=>plant.id===targetId&&plant.alive)){
    if(!wave||reference.kind!==27||reference.shieldPolygon||!operational(state.structures[0])||state.elapsed>=reference.endTime)return false;
    const {worldBoundary:{effectiveTime:at},clip,duration}=reference;
    const target=waveStrikeAfterCropLoss(state,animal,{attackId,clip,duration,at});
@@ -1442,6 +1443,22 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
  }
  return animal.targetId===targetId&&(reference.kind===26?['entering','walking'].includes(animal.status):
   animal.status==='attacking'&&animal.attackId==='attack-'+attackId);
+}
+export function shelteredGateStrikeSubject(state,animal){
+ const raid=state.raid,worker=state.workers[0],saved=animal&&savedRaidStrike(animal);
+ if(state.biome!=='desierto'||raid?.daytime!==false||raid.animals.length!==1||raid.animals[0]!==animal||
+    animal?.species!=='warthog'||!saved||saved.attackId>=state.sequence||state.spells.length||
+    state.workers.length!==1||worker.status!=='home'||worker.hits||worker.incapacitated||worker.recovery||
+    worker.fallRemaining||worker.raidReturn||worker.nativeRouteAdmission||animal.magicImpact||
+    !Number.isFinite(animal.heading)||!Number.isFinite(animal.motionPhase)||
+    animal.x!==Math.fround(animal.approach?.x)||animal.z!==Math.fround(animal.approach?.z))return null;
+ const spawn=state.events.findLast(e=>e.type==='RaidSpawned');
+ if(spawn?.raidFacts?.id!==raid.id||!spawn.raidFacts.actors.some(row=>row.id===animal.id&&row.species===animal.species)||
+    state.events.some(event=>event.attackId===animal.attackId&&['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type)))return null;
+ const center=state.structures.find(s=>s.id===worker.centerId);
+ const subject=center&&nativeCropRouteSubject(state,animal,null,{purpose:'gate',center:Number(center.id.slice(10))});
+ return subject&&(subject.target.gateOpen===0||subject.target.gateOpen===1)&&
+   centerSurvivesStrikes(subject.target,animal,animal.hitsRemaining)?{...subject,worker,saved}:null;
 }
 export function nativeCropRouteSubject(state,animal,flightWorker=null,native=null){
  const raid=state.raid;
@@ -1455,6 +1472,15 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
    return center?{target:center,center,purpose:'center'}:null;
  }
  const target=raidTarget(state,animal.targetId);
+ if(native?.purpose==='gate'){
+   const center=state.structures.find(s=>s.id==='structure-'+native.center);
+   if(state.biome!=='desierto'||target?.kind!=='wall'||!target.gate||target.status!=='intact'||
+      !operational(center)||!animal.approach||animal.approachShieldId||spellAt(state,'shield',target)||
+      animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||animal.hitsRemaining<=0||
+      !state.workers.every(w=>w===flightWorker||w.status==='home'&&!w.raidReturn&&!w.nativeRouteAdmission)||
+      animal.reservation!==targetReservationKey(target,animal)||raid.reservations[animal.reservation]!==animal.id)return null;
+   return {target,center,purpose:'gate'};
+ }
  if(!target&&wave&&native?.mode===3&&!native.purpose&&!native.shieldPolygon&&operational(state.structures[0])){
    const lost=waveStrikeAfterCropLoss(state,animal,native.strike);
    if(lost)return {target:lost,center:state.structures[0]};
@@ -1486,7 +1512,14 @@ export function nativeCropRouteSubject(state,animal,flightWorker=null,native=nul
  }
  return centerAttack?{target,center:target,purpose:'center'}:{target,center:state.structures.find(operational)??target};
 }
-export function nativeRetreatSubject(state,animal,flightWorker=null){
+export function nativeRetreatSubject(state,animal,flightWorker=null,native=null){
+ if(native?.gateScoped&&native.retreat&&state.biome==='desierto'&&
+    state.raid?.animals.length===1&&state.raid.animals[0]===animal&&animal.status==='retreating'&&
+    !animal.targetId&&!animal.reservation&&!animal.magicDown&&(animal.magicStunUntil??0)<=state.elapsed&&
+    animal.hitApplied&&animal.hitsRemaining===0&&state.workers.every(w=>w.status==='home'&&!w.nativeRouteAdmission&&!w.raidReturn)){
+   const exit=animal.exit??animal.spawn;
+   return exit?.x===native.targetX&&exit?.z===native.targetZ?exit:null;
+ }
  const peer=nativeMovingHomeCenterRaid(state,animal)&&flightWorker?.nativeRouteAdmission==='native-home'?flightWorker:null;
  return retreatSubject(state,animal,peer);
 }
@@ -1521,7 +1554,7 @@ function retreatSubject(state,animal,peer){
 
 function nativeRetreatOwnersMatch(state,animal,native,planner){
  const worker=planner?.nativeRaidFlightMember?.(state,animal);
- const exit=nativeRetreatSubject(state,animal,worker)??(native.mode===1&&worker?.nativeRouteAdmission==='pending-raid-flight-resources'?
+ const exit=nativeRetreatSubject(state,animal,worker,native)??(native.mode===1&&worker?.nativeRouteAdmission==='pending-raid-flight-resources'?
    savedMovingHomeFlightRetreat(state,animal,worker):null)??planner?.encounterRetreatOwner?.(state,animal,native)?.exit;
  return native.retreat&&!!exit&&animal.id==='animal-'+native.actor&&
    (!native.previousStrike||animal.attackId==='attack-'+native.previousStrike.attackId)&&
@@ -1547,7 +1580,7 @@ function nativeCropActorCurrent(state,animal,planner){
    animal.x===native.x&&animal.z===native.z&&(animal.motionPhase??0)===native.phase;
 }
 function nativeCropOwnersMatch({target,center,purpose},animal,native){
- return purpose===native.purpose&&animal.id==='animal-'+native.actor&&target.id===(purpose==='center'?'structure-':'plant-')+native.target&&
+ return purpose===native.purpose&&animal.id==='animal-'+native.actor&&target.id===(purpose?'structure-':'plant-')+native.target&&
    target.x===native.targetX&&target.z===native.targetZ&&center.id===(center===target&&purpose!=='center'?'plant-':'structure-')+native.center&&
    center.x===native.centerX&&center.z===native.centerZ&&animal.radius===native.radius;
 }
@@ -1576,10 +1609,10 @@ function startRaidStrike(state,animal,markActive){
 }
 export function projectAcquiredRaidStrike(state,animal,proof){
  const target=raidTarget(state,animal.targetId);
- const center=proof?.purpose==='center';
- if(!target||!proof||(center?target.kind!=='center'||target.status!=='intact'||
+ const structure=proof?.purpose==='center'||proof?.purpose==='gate';
+ if(!target||!proof||(structure?(proof.purpose==='gate'?target.kind!=='wall'||!target.gate:target.kind!=='center')||target.status!=='intact'||
     Math.fround(animal.approach?.x)!==proof.x||Math.fround(animal.approach?.z)!==proof.z:!target.alive)||
-    animal.targetId!==(center?'structure-':'plant-')+proof.target||animal.id!=='animal-'+proof.actor||
+    animal.targetId!==(structure?'structure-':'plant-')+proof.target||animal.id!=='animal-'+proof.actor||
     state.raid?.reservations[animal.reservation]!==animal.id||animal.hitsRemaining<=0||
     animal.x!==proof.x||animal.z!==proof.z||target.x!==proof.targetX||target.z!==proof.targetZ)
   throw Error('Native crop strike has another actor, crop or terminal pose');
@@ -1641,7 +1674,7 @@ export function updateRaid(s,dt,nav) {
       if(!nav.intentTaskPlanner.requestNativeProtectedSuccessor(s,a,successor,nav))throw Error('Native protected strike lost its finished source');
       continue;
     }
-    if(successor?.purpose==='center'){
+    if(successor?.purpose==='center'||successor?.purpose==='gate'){
       const selected=successor.collapsed?targetFor(s,a,nav):null;
       const next=nav.intentTaskPlanner.requestNativeCenterSuccessor(s,a,successor,selected);
       if(next==='busy')continue;
@@ -1796,7 +1829,7 @@ export function updateRaid(s,dt,nav) {
       }
       const reconsider=nav.intentTaskPlanner?.finishAttackIntent(a.id);
       a.status='walking';a.path=null;
-      if(reconsider>0||!target||target.alive===false||(crop?.purpose==='center'||crop?.shieldPolygon>0)&&a.hitsRemaining===0||
+      if(reconsider>0||!target||target.alive===false||(crop?.purpose==='center'||crop?.purpose==='gate'||crop?.shieldPolygon>0)&&a.hitsRemaining===0||
         target.status&&target.status!=='intact')release(s,a,nav);
       else if(nav.intentTaskPlanner&&a.approach){
         if(dist(a,a.approach)>.1)release(s,a,nav);

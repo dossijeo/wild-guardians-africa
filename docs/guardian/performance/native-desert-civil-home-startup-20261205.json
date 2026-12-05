@@ -177,5 +177,155 @@
       "sha256": "6388815f8456866b23bd36b35ba1a4c3a9d82db4ab74be0462de58254d2711c6"
     },
     "limits": "Private raid code and WASM from a genuine prebirth Continue. Strike preparation delays are not measured here. No hardware pick or collapse, device-loss, or game save during approach or retreat claim."
+  },
+  "installedGateScope": {
+    "sourceBase": "4a257861a",
+    "command": "node tools/guardian/replay_canyon_selector_flight.mjs --desert-gate",
+    "wasm": {
+      "src/world/wild-engine/spatial-savanna.wasm": "c56600812d9d4f0b5f744c3ecfee038cdaf51ce198c42d81db26657f9af90536",
+      "public/wild-engine/spatial-threaded.wasm": "ac7c798a49492590b02e9479585bf68d73bad538befb89531c870605b8d4a3b9"
+    },
+    "physical": [
+      {
+        "scope": "prebirth",
+        "cutAt": 319.7999999999989,
+        "adapter": "nvidia",
+        "programs": [
+          {
+            "frame": 67,
+            "at": 332.23590468283066,
+            "body": 2,
+            "kind": 26,
+            "purpose": "gate",
+            "age": 0
+          },
+          {
+            "frame": 123,
+            "at": 339.73590468282384,
+            "body": 2,
+            "kind": 27,
+            "purpose": "gate",
+            "age": 0
+          },
+          {
+            "frame": 152,
+            "at": 344.9359046828191,
+            "body": 2,
+            "kind": 26,
+            "purpose": "gate",
+            "age": 0
+          },
+          {
+            "frame": 155,
+            "at": 346.0359046828181,
+            "body": 2,
+            "kind": 27,
+            "purpose": "gate",
+            "age": 0
+          },
+          {
+            "frame": 189,
+            "at": 351.685904682813,
+            "body": 2,
+            "kind": 26,
+            "purpose": "retreat",
+            "age": 0
+          }
+        ],
+        "hits": [
+          {
+            "id": "attack-15",
+            "targetId": "structure-5",
+            "at": 342.9559046828209,
+            "hp": 40
+          },
+          {
+            "id": "attack-19",
+            "targetId": "structure-5",
+            "at": 350.585904682814,
+            "hp": 20
+          }
+        ],
+        "raidEnded": 353.3059046828115,
+        "absence": {
+          "frame": 201,
+          "at": 353.45590468281154
+        },
+        "drained": true,
+        "proof": {
+          "local": ".cache/desert-wall-save/nvidia-budget-0-baseline.json",
+          "sha256": "8ab30fcbda70ef443a75976c460066255ad3a81aa727a1831462fa92a9287a69"
+        }
+      },
+      {
+        "scope": "first saved strike",
+        "cutAt": 349.2859046828151,
+        "adapter": "nvidia",
+        "programs": [
+          {
+            "frame": 29,
+            "at": 349.2859046828151,
+            "body": 1,
+            "kind": 27,
+            "purpose": "gate",
+            "age": 0
+          },
+          {
+            "frame": 73,
+            "at": 354.5359046828103,
+            "body": 1,
+            "kind": 26,
+            "purpose": "gate",
+            "age": 0
+          },
+          {
+            "frame": 76,
+            "at": 355.83590468280914,
+            "body": 1,
+            "kind": 27,
+            "purpose": "gate",
+            "age": 0
+          },
+          {
+            "frame": 122,
+            "at": 361.5859046828039,
+            "body": 1,
+            "kind": 26,
+            "purpose": "retreat",
+            "age": 0
+          }
+        ],
+        "hits": [
+          {
+            "id": "attack-14",
+            "targetId": "structure-5",
+            "at": 352.0559046828126,
+            "hp": 40
+          },
+          {
+            "id": "attack-20",
+            "targetId": "structure-5",
+            "at": 360.2859046828051,
+            "hp": 20
+          }
+        ],
+        "raidEnded": 367.50590468279853,
+        "absence": {
+          "frame": 167,
+          "at": 367.65590468279856
+        },
+        "drained": true,
+        "proof": {
+          "local": ".cache/desert-wall-save/nvidia-budget-2-baseline.json",
+          "sha256": "6b66d1161540648ed052bde8832c330056503b318c20de82308f8fd228e1201b"
+        },
+        "clipAge": 0.4499999999995907
+      }
+    ],
+    "open": [
+      "Save and resume during gate approach and retreat",
+      "Device-loss recovery",
+      "Gate breakage or removal while the animal owns an action"
+    ]
   }
 }

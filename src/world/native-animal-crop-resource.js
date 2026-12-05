@@ -12,7 +12,8 @@ function validDestination(value,kind){
  if(value.purpose==='retreat')return kind===26&&value.targetId===null&&value.centerId===null&&value.centerX===null&&value.centerZ===null;
  if(value.purpose==='center')return id(value.targetId)&&value.centerId===value.targetId&&
   Number.isFinite(value.centerX)&&Number.isFinite(value.centerZ)&&value.centerX===value.targetX&&value.centerZ===value.targetZ;
- return value.purpose===undefined&&id(value.targetId)&&id(value.centerId)&&Number.isFinite(value.centerX)&&Number.isFinite(value.centerZ);
+ return (value.purpose===undefined||value.purpose==='gate'&&value.targetId!==value.centerId)&&
+  id(value.targetId)&&id(value.centerId)&&Number.isFinite(value.centerX)&&Number.isFinite(value.centerZ);
 }
 const fields=value=>value.restore?requestFields:value.kind===26?common:[...common,...strike];
 
