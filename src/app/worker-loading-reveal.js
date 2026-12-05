@@ -3,12 +3,17 @@ import {Vector3} from 'three';
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 function nextBrowserFrame(signal){return new Promise((resolve,reject)=>{let id;const abort=()=>{cancelAnimationFrame(id);reject(new DOMException('Loading reveal cancelled','AbortError'));};if(signal?.aborted)return abort();signal?.addEventListener('abort',abort,{once:true});id=requestAnimationFrame(time=>{signal?.removeEventListener('abort',abort);resolve(time);});});}
 
-export async function runPausedWorkerLoadingReveal({runtime,isCurrent,play}={}){
- if(typeof runtime?.submit!=='function'||typeof isCurrent!=='function'||typeof play!=='function')throw TypeError('Invalid Worker reveal pause');
+export async function runPausedWorkerLoadingReveal({runtime,isCurrent,play,activateClock=false}={}){
+ if(typeof runtime?.submit!=='function'||typeof isCurrent!=='function'||typeof play!=='function'||
+    activateClock&&typeof runtime.activateClock!=='function')throw TypeError('Invalid Worker reveal pause');
  const paused=await runtime.submit({kind:'pause',reason:'loading-reveal'});if(paused?.rejection)throw Error(paused.rejection);
  let failure=null;try{if(!isCurrent())throw new DOMException('Loading reveal cancelled','AbortError');await play();}catch(error){failure=error;}
  if(isCurrent())try{const result=await runtime.submit({kind:'resume',reason:'loading-reveal'});if(result?.rejection)throw Error(result.rejection);}catch(error){failure??=error;}
  if(failure)throw failure;
+ if(activateClock){
+  if(!isCurrent())throw new DOMException('Loading reveal cancelled','AbortError');
+  await runtime.activateClock();
+ }
 }
 
 // Presentation-only: the authority remains in its Worker. Do not expose the

@@ -1384,6 +1384,25 @@
           "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-eastern-live-stop-nvidia.json",
           "receiptSha256": "9567bed242f605b64ff6b4b1a7e57d76ebe330ae7834add2c0bc6e7c04ed54f2"}
       },
+      "firstRouteAdmissionCut": {
+        "scope": "Sabana 712, día 44. En cuatro aperturas desde Continuar, el arnés conserva la entrada oriental antes de RaidSpawned. El control CPU y las cuatro aperturas coinciden en los 11 cuerpos, blancos, poses y secuencias de solicitud del nacimiento. Se excluyen del cotejo los identificadores de sesión.",
+        "cpu": {"firstActor": 95, "firstTarget": 63, "preparedAt": 0.1, "acquiredAt": 0.4,
+          "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-eastern-admission-cpu.json",
+          "receiptSha256": "4b36661d98bf3a90abca14de895008100e6af93d0606a2d53cf7b1c03db27577"},
+        "previous": {"preparedActor": 95, "preparedAt": 0.1, "cancelledAt": 0.3, "pause": "loading-reveal",
+          "retained": {"mode": 1, "body": 1, "target": 63, "requestSequence": 1}, "nextRejection": {"actor": 96, "at": 4.95, "reason": "time translation"},
+          "firstSubmit": {"frame": 60, "actor": 97, "at": 10.15, "age": 0}, "drainConfirmations": 2,
+          "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-eastern-admission-causes-nvidia.json",
+          "receiptSha256": "bae56c731374714e21acccecc5baacc1db2a919766e218e1e832e4a526e4fb30"},
+        "clockArmedAfterReveal": {"preparedActor": 95, "preparedAt": 0.05, "rejectedAt": 4.95, "proposalObsolete": false, "reason": "time translation",
+          "firstSubmit": {"frame": 79, "actor": 103, "at": 42.45, "age": 0}, "drainConfirmations": 2,
+          "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-eastern-admission-armed-nvidia.json",
+          "receiptSha256": "fc972acb8642b49e4f63ba4a5520733b9e6a03eb9a804cd48c5b8fa6aa3b68c0"},
+        "comparison": ".cache/native-multi-animal/crop-control-cohort/day44-eastern-admission-comparison.json",
+        "comparisonSha256": "e52f58c20e6f3f5218567a2d5f2f7d2eb3c821001c39065a18fd3338abb28484",
+        "limits": "El reloj de Hosted empieza tras el resume confirmado de la revelación. Se elimina el descarte por esa pausa. Persiste la divergencia de orden tras la revalidación temporal y sigue pendiente el corte físico con revocación en vivo. Los tiempos de primera entrega varían entre aperturas y no califican la latencia.",
+        "tests": {"passed": 81, "failed": 0}
+      },
       "nvidia": {
         "scope": "Mismo guardado desde Continuar, WebGPU Worker y Draw. El orden de admisión de esta ejecución no activó la revocación por reserva.",
         "nativeSubmissions": 90,

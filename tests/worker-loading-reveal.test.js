@@ -14,6 +14,32 @@ test('reveal cancellation restores camera without exposing the loading screen',a
 test('reveal fails safely when Worker terrain never becomes available',async()=>{const f=fixture();let sky=false;await assert.rejects(playWorkerLoadingReveal({world:f.world,nextFrame:f.nextFrame,hidden:()=>false,sceneReady:()=>false,timeoutMs:200,onSky:()=>{sky=true;}}),/terrain/);assert.equal(sky,true);assert.equal(f.world.controls.enabled,true);assert.equal(f.world.cinematic,false);});
 
 test('reveal resumes its own pause after success or failure',async()=>{for(const failing of [false,true]){const commands=[],runtime={async submit(command){commands.push(command);return {};}};const run=runPausedWorkerLoadingReveal({runtime,isCurrent:()=>true,play:async()=>{if(failing)throw Error('render failed');}});if(failing)await assert.rejects(run,/render failed/);else await run;assert.deepEqual(commands,[{kind:'pause',reason:'loading-reveal'},{kind:'resume',reason:'loading-reveal'}]);}});
+test('loading arms the Worker clock only after the reveal and its confirmed resume',async()=>{
+ for(const failure of [null,'reveal failed','resume rejected','world replaced']){
+  let current=true;
+  const calls=[];
+  const runtime={
+   async submit({kind,reason}){
+    calls.push(kind);
+    assert.equal(reason,'loading-reveal');
+    if(kind==='resume'){
+     if(failure==='resume rejected')return {rejection:failure};
+     if(failure==='world replaced')current=false;
+    }
+    return {};
+   },
+   async activateClock(){calls.push('activate');},
+  };
+  const run=runPausedWorkerLoadingReveal({runtime,isCurrent:()=>current,activateClock:true,async play(){
+   calls.push('reveal');
+   if(failure==='reveal failed')throw Error(failure);
+  }});
+  if(failure==='world replaced')await assert.rejects(run,{name:'AbortError'});
+  else if(failure)await assert.rejects(run,{message:failure});
+  else await run;
+  assert.deepEqual(calls,failure?['pause','reveal','resume']:['pause','reveal','resume','activate']);
+ }
+});
 test('reveal cannot resume or render a replaced world after the pause receipt arrives',async()=>{let finish,current=true,played=false;const commands=[],runtime={submit(command){commands.push(command);return new Promise(resolve=>{finish=resolve;});}};const pending=runPausedWorkerLoadingReveal({runtime,isCurrent:()=>current,play:()=>{played=true;}});current=false;finish({});await assert.rejects(pending,{name:'AbortError'});assert.equal(played,false);assert.equal(commands.length,1);});
 test('a rejected authority pause cannot begin the reveal',async()=>{let played=false;const commands=[],runtime={async submit(command){commands.push(command);return {rejection:'pause denied'};}};await assert.rejects(runPausedWorkerLoadingReveal({runtime,isCurrent:()=>true,play:()=>{played=true;}}),/pause denied/);assert.equal(played,false);assert.equal(commands.length,1);});
 test('reveal preserves existing independent simulation pauses',async()=>{const reasons=new Set(['hidden','menu']),runtime={async submit(command){if(command.kind==='pause')reasons.add(command.reason);else reasons.delete(command.reason);return {};}};await runPausedWorkerLoadingReveal({runtime,isCurrent:()=>true,play:async()=>assert.deepEqual([...reasons],['hidden','menu','loading-reveal'])});assert.deepEqual([...reasons],['hidden','menu']);});
