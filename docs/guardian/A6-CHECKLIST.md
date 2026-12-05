@@ -1370,6 +1370,12 @@ El muro pierde su obstáculo en el evento de Game. El Escudo conserva
 su polígono hasta que se confirma el reloj del mismo subpaso. NVIDIA
 verificó ambos cortes de Draw desde «Continuar». [Recibo](performance/native-wall-and-shield-expiry-20261205.json).
 
+Si el Escudo vence primero con las Zarzas aún en colapso, el tramo que
+resta del subpaso vuelve a Hosted después de publicar la caducidad. La
+autoridad conserva al trabajador ya refugiado comprobando su registro
+inactivo en WASM. NVIDIA presentó la caducidad y los dos derrumbes con
+tres tickets distintos. [Recibo](performance/native-shield-before-wall-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

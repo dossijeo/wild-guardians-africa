@@ -103,9 +103,10 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     throw Error('Conflicting native advance recovery cuts');
    if(motion!==undefined){
     const boundary=copyNativeWorldBoundary(motion?.worldBoundary),remaining=motion?.remainingSeconds,done=result.stepsExecuted;
-    const ruin=motion?.kind===4,wallRuin=motion?.kind===2;
-    const wallReceipt=wallRuin&&result.nativeWorldResources?.length===1&&result.nativeWorldResources[0]?.kind===2?
-      result.nativeWorldResources[0]:null;
+    const ruin=motion?.kind===4,wallRuin=motion?.kind===2,shieldExpiry=ruin&&motion.phase==='shield-expiry';
+    const resource=result.nativeWorldResources?.length===1?result.nativeWorldResources[0]:null;
+    const wallReceipt=wallRuin&&resource?.kind===2?resource:null;
+    const expiredShield=shieldExpiry&&resource?.kind===4?resource.nativeShield?.spell:null;
     const wallReference=wallReceipt?.nativeBarrierAdditionBinding?.reference,tail=motion?.substepTailSeconds;
     const restoredHome=motion?.kind===18,flightStop=motion?.kind===24;
     const spawn=flightStop&&motion.phase==='spawn';
@@ -116,11 +117,12 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     if(item.kind!=='steps'||motion?.version!==1||![2,4,18,19,24,26,27].includes(motion.kind)||!attack||
        !boundary||!Number.isFinite(result.elapsed)||boundary.effectiveTime>result.elapsed||!Number.isSafeInteger(done)||
        !Number.isFinite(remaining)||remaining>command.seconds||result.unchanged||cut!==undefined||
-       tail!==undefined&&(!wallReference?.shieldExpiry||!Number.isFinite(tail)||tail<=1e-9||tail>remaining)||
+       tail!==undefined&&(!(wallReference?.shieldExpiry||expiredShield)||!Number.isFinite(tail)||tail<=1e-9||tail>remaining)||
        restoredHome&&(done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed)||
        (ruin||wallRuin?motion.actorId!==undefined||boundary.effectiveTime!==result.elapsed||remaining<0||remaining>=command.seconds||
          done<(remaining?0:1)||done>planned-(remaining?1:0)||!Array.isArray(result.nativeWorldResources)||
          (wallRuin?wallReference?.collapse?.end!==boundary.effectiveTime||!sameNativeWorldBoundary(copyPublishedNativeWorldBoundary(result),boundary):
+           shieldExpiry?!expiredShield||expiredShield.remaining>1e-9||!sameNativeWorldBoundary(copyPublishedNativeWorldBoundary(result),boundary):
            !result.nativeWorldResources.some(resource=>resource.kind===4&&sameNativeWorldBoundary(resource.worldBoundary,boundary)&&
              sameNativeWorldBoundary(resource.nativeCenterRuin?.acquired,boundary))):
          nightHome?!actor||remaining<0||done<(remaining?0:1)||done>planned-(remaining?1:0)||

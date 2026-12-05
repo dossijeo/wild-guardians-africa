@@ -2156,10 +2156,12 @@ export function advanceReal(s,seconds,nav,options={}) {
           s.structures.filter(item=>item.kind==='wall'&&!item.gate&&item.status==='collapsing'&&item.collapseRemaining-prefix<=1e-9):[];
         const joint=walls.length&&options.prepareSolidWallRuin(walls,prefix,
           consume=>reachExpiry({walls:new Set(walls),consume}),shield);
+        const wallAfterExpiry=!joint&&speed===1&&options.prepareSolidWallRuin&&
+          s.structures.some(item=>item.kind==='wall'&&!item.gate&&item.status==='collapsing'&&item.collapseRemaining>prefix+1e-9);
         const expiry=joint||expireShield?.(shield,()=>reachExpiry(null));
         if(expiry)return expiry.then(result=>{
           if(result?.pendingRuinRecovery)return {...result,remainingSeconds:remainingBeforeSubstep};
-          if(joint){
+          if(joint||wallAfterExpiry){
             if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
             if(onTick)onTick();
             const tail=(span-prefix)/speed,remaining=left+tail;

@@ -2052,6 +2052,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   function civilShieldPhysicsAvailable(){return !restoringPhysics&&!physicsInitializing&&!physics?.actorIds.length;}
   function captureShieldExpiryWorker(worker){
     const {id,nativeRouteAdmission:admission}=worker,bodyId=nativeBodies.id(id);
+    if(worker.status==='home'&&!admission)
+      return planner.nativeWorkerHomeInactive(id)?
+        ()=>worker.status==='home'&&!worker.nativeRouteAdmission&&nativeBodies.id(id)===bodyId&&planner.nativeWorkerHomeInactive(id):null;
     if(bodyId===undefined)return null;
     let read,same,status;
     if(admission==='native-farm-arrival'){
@@ -2197,6 +2200,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }}
     });
     if(result.status!=='committed')throw Error('Native shield expiry '+result.status+(result.error?': '+result.error:''));
+    return {version:1,kind:4,phase:'shield-expiry',worldBoundary:result.worldBoundary};
   }
   function prepareNativeCommandCommit(owner,operation,{label,rejection}){
     return new Promise((ready,reject)=>{
@@ -4374,8 +4378,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      let advanceResult;
      if(nativeWorkerLifecycle&&nativeBodies&&game.biome==='desierto')options.nightHomeEndpoint=nightHomeEndpoint;
      if(mixedFlight&&nativeBodies)options.finishCarryRaid=()=>finishCarryRaid(()=>advanceResult);
-     if(qualifyShieldExpiry&&nativeBodies&&
-        game.spells.some(spell=>spell.kind==='shield'&&spell.remaining<=command.seconds*steps*(command.nightFastForward?5:1)+1e-9))
+     const shieldDue=nativeBodies&&game.spells.some(spell=>spell.kind==='shield'&&
+       spell.remaining<=command.seconds*steps*(command.nightFastForward?5:1)+1e-9);
+     const civilWallClock=shieldDue&&nativeWorkerLifecycle&&!game.raid&&civilShieldPhysicsAvailable()&&
+       game.structures.some(row=>row.kind==='wall'&&!row.gate&&row.status==='collapsing')&&
+       game.workers.length>0&&game.workers.every(worker=>captureShieldExpiryWorker(worker)?.());
+     if(shieldDue&&(qualifyShieldExpiry||civilWallClock))
        options.expireShield=expireNativeShield;
      const restoredAnimal=savedRaidAnimal&&game.raid?.animals[0]===savedRaidAnimal?savedRaidAnimal:null;
      const flight=restoredAnimal&&savedFlight?planner.nativeRaidFlightMember(game,restoredAnimal):null;

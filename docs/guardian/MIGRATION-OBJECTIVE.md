@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+Cuando un Escudo civil vence antes de dos Zarzas, Hosted publica primero su retirada y conserva el intervalo pendiente de la orden. En Desierto 983, el trabajador ya estaba refugiado. NVIDIA presentó los tres tickets en orden, y el checkpoint dejó fuera el Escudo y los dos obstáculos. [Recibo](performance/native-shield-before-wall-20261205.json).
+
 Una sola orden de avance puede contener dos derrumbes en subpasos distintos. Hosted publica el primer ticket y reencola el tiempo pendiente antes de adquirir el segundo. En NVIDIA, Draw presentó los tickets 9 y 10 a t60,37 y t60,39, y el checkpoint excluyó los dos obstáculos. El control de reloj incluye un primer derrumbe junto a la caducidad de un Escudo. [Recibo](performance/native-wall-advance-partition-20261205.json).
 
 Cuando una Zarza cae justo al vencer un Escudo, el derrumbe y la caducidad comparten un ticket del mundo. El evento de ruina todavía ve el polígono del Escudo, que se retira al confirmar el reloj de ese subpaso. Los dos relevos en NVIDIA conservaron el refugio y confirmaron la ausencia de ambos obstáculos en el checkpoint antes de drenar Draw. [Recibo](performance/native-wall-and-shield-expiry-20261205.json).

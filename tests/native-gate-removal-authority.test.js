@@ -513,14 +513,18 @@ test('a solid Zarzas collapse and a concurrent Shield expiry acquire both owners
  }finally{releaseReady();await f.close();}
 });
 
-for(const withShield of [false,true])test(`the Hosted clock publishes each Zarzas substep in a single advance${withShield?' through a Shield expiry':''}`,{timeout:30000},async()=>{
+for(const scenario of ['walls','joint','shield-first'])test(`the Hosted clock publishes each Zarzas substep in a single advance (${scenario})`,{timeout:30000},async()=>{
+ const withShield=scenario!=='walls',shieldFirst=scenario==='shield-first';
  const state=withShield?(await wallShieldExpiryState(.705)).state:deserialize(desertSolidWallSave());
  const ids=['structure-749','structure-774'];
  for(const [index,id] of ids.entries()){
-  if(withShield&&!index)continue;
   const wall=state.structures.find(row=>row.id===id);
+  if(withShield&&!index){
+   if(shieldFirst)wall.collapseRemaining=.718;
+   continue;
+  }
   hitStructure(wall,90,state.elapsed,state);
-  wall.collapseRemaining=index?(withShield?.718:.71):.7;
+  wall.collapseRemaining=shieldFirst?.738:index?(withShield?.718:.71):.7;
  }
  const save=serialize(state);
  const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),chunkKeys:wallRuinChunkKeys});
@@ -552,15 +556,16 @@ for(const withShield of [false,true])test(`the Hosted clock publishes each Zarza
   const ruins=publications.filter(pub=>pub.events.some(event=>event.type==='StructureRuined'));
   assert.deepEqual(ruins.map(pub=>pub.nativeWorldResources.length),[1,1]);
   assert.deepEqual(ruins.flatMap(pub=>pub.events.filter(row=>row.type==='StructureRuined').map(row=>row.targetId)),ids);
-  assert.equal(cuts.length,2);
+  assert.deepEqual(cuts.map(row=>row.kind),shieldFirst?[4,2,2]:[2,2]);
+  assert.deepEqual(publications.flatMap(pub=>pub.nativeWorldResources?.map(resource=>resource.kind)??[]),shieldFirst?[4,2,2]:[2,2]);
   assert(cuts[0].remainingSeconds>0&&cuts[1].requested<cuts[0].requested);
   assert(cuts[1].worldBoundary.ticket>cuts[0].worldBoundary.ticket);
   if(withShield){
    assert(Math.abs(cuts[0].substepTailSeconds-.015)<1e-8);
    assert(Math.abs(cuts[1].requested-cuts[0].substepTailSeconds)<1e-8);
   }
-  assert(Math.abs(ruins[0].elapsed-start-(withShield?.705:.7))<1e-8);
-  assert(Math.abs(ruins[1].elapsed-start-.72)<1e-8);
+  assert(Math.abs(ruins[0].elapsed-start-(shieldFirst?.72:withShield?.705:.7))<1e-8);
+  assert(Math.abs(ruins[1].elapsed-start-(shieldFirst?.74:.72))<1e-8);
   assert(Math.abs(runtime.status().confirmedElapsed-start-1)<1e-8);
   assert.deepEqual(f.faults,[]);
  }finally{runtime.dispose();await f.close();}
