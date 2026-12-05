@@ -294,6 +294,12 @@
           "build": {
             "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-recovery-product.log",
             "sha256": "f9d118fc03599eea212bbf3edd36eb728d7720fb7a78203af1ac5c707576823d"
+          },
+          "regression": {
+            "passed": 322,
+            "failed": 0,
+            "path": ".cache/a6-pending-wall-ruin/home-endpoint-go-recovery-regression.tap",
+            "sha256": "f60c407d42bc31a0d41f77006736626bfddbcb5996bdb2b56e3648506e0dd2ef"
           }
         },
         "wasmChanged": false
