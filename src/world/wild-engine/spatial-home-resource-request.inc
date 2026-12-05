@@ -636,7 +636,7 @@ static bool gatedHomeFlightGateCut(IntentState& s,const RouteSlot& route,uint32_
   return route.gateReservations.size()==1&&route.gateReservations[0]==id&&
      gateRouteBindingsCoherent(s,route,slot)&&lease!=gate.crossings.end()&&lease->second.until<=s.effectiveTime;
  }
- if(s.gates.empty())return !route.gateAdmitted&&route.gateReservations.empty()&&spatialFixedGatePassagePresent();
+ if(s.gates.empty())return !route.gateAdmitted&&route.gateReservations.empty();
  if(!gateRouteBindingsCoherent(s,route,slot))return false;
  SpatialBodyView body;if(!spatialReadBody(route.reservationBody,body))return false;
  const auto& pose=route.executionPose;const double at=s.effectiveTime;

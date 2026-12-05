@@ -13,7 +13,8 @@ import {preparedWorldDraw} from '../../tests/helpers/remote-webgpu-fixture.js';
 
 setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
 const desertGate = process.argv.includes('--desert-gate');
-const scenario = desertGate ? {
+const desert = desertGate || process.argv.includes('--desert-ungated');
+const scenario = desert ? {
   seed: 709, biome: 'desierto', slotId: 'desert-natural-long-flight',
   center: [95, 0], plant: [185, 4], transition: [314, 329], fastForwardAt: 320
 } : {
@@ -135,7 +136,7 @@ function report(error) {
   console.log(JSON.stringify({ok:!error, error:error?.stack, initialView:initial.navigationView, chunkKeys:initial.chunkKeys,
     events, absences, centerReceipts, boundaries, commandSha256:order.copy().digest("hex"), finalStateSha256:digest(state), last:{day:state.day, elapsed:state.elapsed, time:state.time, result:state.result, pauses:state.pauses,
       nightPlan:state.nightPlan, raid:state.raid, centers:state.structures.filter(row=>row.kind==='center').map(({id,hp,status})=>({id,hp,status}))},
-    ...(desertGate&&{preparations:authority?.records.map(({kind,resources,committed})=>({
+    ...(desert&&{preparations:authority?.records.map(({kind,resources,committed})=>({
       kind, ticket:resources.worldBoundary.ticket, at:resources.worldBoundary.effectiveTime, committed,
       gates:resources.gates?.map(gate=>({id:gate.gateId,start:gate.startTime,end:gate.endTime}))
     }))}),
@@ -155,15 +156,15 @@ try {
   await advanceTo(1.3);
   const [centerX,centerZ] = scenario.center;
   const placement = await structure({kind:'placeStructure',
-    id:desertGate?'desert-long-center':'enclosed-menu-center',
+    id:desert?'desert-long-center':'enclosed-menu-center',
     structure:{kind:'center', x:centerX, z:centerZ, yaw:0}});
   const center = placement.nativeWorldResources[0];
   assert.deepEqual(reconcileNativeWorldResources({publication:placement, admitted:receiver.admittedBoundary(placement.sequence)}), center.worldBoundary);
   await centerTicket.presented;
   await advanceTo(2.5);
   const [plantX,plantZ] = scenario.plant;
-  const plant={kind:'plant',id:desertGate?'desert-selector-plot':'canyon-selector-plot',species:'platano',x:plantX,z:plantZ};
-  if(desertGate)assert.equal((await command({...plant,z:0})).value,false);
+  const plant={kind:'plant',id:desert?'desert-selector-plot':'canyon-selector-plot',species:'platano',x:plantX,z:plantZ};
+  if(desert)assert.equal((await command({...plant,z:0})).value,false);
   const planted=await command(plant);
   assert.equal(planted.value,true,planted.rejection);
   if(desertGate){

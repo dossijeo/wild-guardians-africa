@@ -2875,12 +2875,6 @@ EMSCRIPTEN_KEEPALIVE int spatial_register_fixed_gate(int left,int right,int pass
 }
 uint32_t spatial_world_seed(){return worldSeed;}
 int spatial_world_biome(){return mangroveNetwork?8:mangroveChannels?7:worldBiome;}
-bool spatialFixedGatePassagePresent(){
-  const auto& barriers=barrierIndex().byId;
-  return std::any_of(barriers.begin(),barriers.end(),[](const auto& entry){
-    return entry.second.fixedGate[2]==entry.first;
-  });
-}
 int spatial_next_barrier_id(){return nextBarrierId;}
 float spatial_settlement_water_falloff(int index){return index>=0&&index<int(settlements.size())?float(settlements[index].waterFalloff):-1;}
 int spatial_settlement_state_count(){return int(settlements.size());}

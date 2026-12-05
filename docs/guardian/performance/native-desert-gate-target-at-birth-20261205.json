@@ -30,7 +30,27 @@
   "contrasts": {
     "alternateViewEyes": [[95, -32], [121, 18]],
     "alternateViewOutcome": "Both ordinary navigation-view commands still produced the same wall target at the natural birth.",
-    "noGate": "With the same seed, center, crop and hiring command, the live civil Home reaches the same night birth. The Desert moving Home cohort predicate returns false before selecting a target and the next tick rejects the pair."
+    "noGateBeforeFix": "With the same seed, center, crop and hiring command, the live civil Home reaches the same night birth. The Desert moving Home cohort predicate returns false before selecting a target and the next tick rejects the pair."
+  },
+  "ungatedCenterFlight": {
+    "command": "node tools/guardian/replay_canyon_selector_flight.mjs --desert-ungated",
+    "source": "Same seed, center, crop, hiring and natural night as the gate reproduction. The player has purchased no gate, and Game picks structure-2.",
+    "change": "Use the existing moving Home admission when the civil route carries no motor reservation. The native gate cut still verifies all live motor owners when present. The same worker and pose seed the new Home request. Gate-target admission remains unchanged.",
+    "baselineWithNewJsAndOldWasm": "Unsupported mover at the same birth. The old native cut demands a fixed passage in the empty motor table.",
+    "birthAt": 324.7823808535468,
+    "workerBody": 1,
+    "animalBody": 2,
+    "firstJointFrame": 5,
+    "homeArrivalAt": 328.23590468283425,
+    "centerHits": ["attack-12", "attack-15"],
+    "finalCenterHp": 560,
+    "absenceFrame": 12,
+    "drained": true,
+    "finalSnapshotSha256": "569d5901dffa9efc9744017d7b23c633717cba3e15c64dad3193cdf2862327fc",
+    "standaloneSha256": "a0360b8fd70e06974e9fd4882c60f5639baa8957128c867c3e5e8964db92ccea",
+    "pthreadSha256": "43aae40b40f0ead93b924447eace6b515b71576aa19e99cbc41883d11af2ccac",
+    "regressions": {"gatedFlightCheckpointAndStartup": 63, "standaloneThreadedStrikesAndStartup": 36},
+    "limits": "Deterministic Draw device, one complete selector replay of the rebuilt configuration. The public checkpoint was unavailable at the probed active mixed cut. No new physical GPU qualification."
   },
   "acceptanceNeeded": "Keep the exact Game-selected wall and verify a separately admitted approach, strike, hit or miss and successor against that wall's live identity, with the acquired civil corridor still collision-checked and both presentation clocks and consequences accounted for. Physical WebGPU acceptance remains outstanding."
 }

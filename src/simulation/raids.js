@@ -841,13 +841,13 @@ function nativeDesertIntroductoryLayout(state,animal,allowOpenGate=false){
 function nativeDesertIntroductoryCohort(state,animal){
  return nativeDesertIntroductoryLayout(state,animal)&&state.workers.every(shelteredWorker);
 }
-function nativeDesertGatedMovingHomeCenterRaid(state,animal){
+function nativeDesertMovingHomeCenterRaid(state,animal,requiresGate=false){
  const worker=nativeRaidFlightWorker(state)??(state.workers.every(shelteredWorker)?state.workers[0]:null);
  if(animal?.species!=='warthog'||!nativeDesertIntroductoryLayout(state,animal,true)||
     worker?.centerId!==state.structures[0].id)return false;
  const gates=state.structures.filter(wall=>wall.gate);
  const movingGates=gates.filter(wall=>!isFixedGate(wall));
- if(!gates.length||gates.some(wall=>wall.hp!==wall.maxHp)||
+ if((requiresGate&&!gates.length)||gates.some(wall=>wall.hp!==wall.maxHp)||
     movingGates.length&&!movingGates.some(wall=>wall.gateOpen>0))return false;
  const spawn=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
  return spawn?.raidFacts.day===state.day&&spawn.raidFacts.daytime===false&&spawn.simulationTime<=state.elapsed&&
@@ -858,7 +858,7 @@ export function nativeDesertIntroductoryRaid(state,animal){
 }
 export function nativeDesertShelteredCenterRaid(state,animal){
  return ['warthog','hyena','buffalo','lion','rhino'].includes(animal?.species)&&
-   (nativeDesertIntroductoryCohort(state,animal)||state.workers.every(shelteredWorker)&&nativeDesertGatedMovingHomeCenterRaid(state,animal));
+   (nativeDesertIntroductoryCohort(state,animal)||state.workers.every(shelteredWorker)&&nativeDesertMovingHomeCenterRaid(state,animal,true));
 }
 export function nativePendingNightCenterMatches(state,request){
  const [animal]=state.raid?.animals??[],center=state.structures[0];
@@ -885,7 +885,7 @@ function nativeEstuaryGatedLionNight(state,animal){
    spawn.raidFacts.actors?.some(actor=>actor.id===animal.id&&actor.species===animal.species)===true;
 }
 export function nativeMovingHomeCenterRaid(state,animal=state.raid?.animals?.[0]){
- if(state.biome==='desierto')return nativeDesertGatedMovingHomeCenterRaid(state,animal);
+ if(state.biome==='desierto')return nativeDesertMovingHomeCenterRaid(state,animal);
  if(state.biome==='manglares')return nativeEstuaryGatedLionNight(state,animal);
  return state.raid?.daytime===false&&(state.biome==='gran-canon'?['warthog','lion','rhino'].includes(animal?.species):
    nativeInlandCenterBiome(state.biome)&&['lion','rhino'].includes(animal?.species));
@@ -956,9 +956,9 @@ export function nativeCenterAttackCohort(state,flightWorker=null){
      !flightWorker&&state.raid?.daytime===false&&Number.isSafeInteger(state.raid.introCropLimit))&&
    state.workers.every(worker=>worker===flightWorker||worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission);
  if(state.biome!=='desierto')return false;
- if(flightWorker&&nativeRaidFlightWorker(state)===flightWorker&&nativeDesertGatedMovingHomeCenterRaid(state,state.raid?.animals[0]))return true;
+ if(flightWorker&&nativeRaidFlightWorker(state)===flightWorker&&nativeDesertMovingHomeCenterRaid(state,animal))return true;
  const introductory=!flightWorker&&nativeDesertIntroductoryRaid(state,state.raid?.animals[0]);
- const gatedRefuge=!flightWorker&&state.workers.every(shelteredWorker)&&nativeDesertGatedMovingHomeCenterRaid(state,animal);
+ const gatedRefuge=!flightWorker&&state.workers.every(shelteredWorker)&&nativeDesertMovingHomeCenterRaid(state,animal,true);
  if((state.workers.length>1&&!introductory&&!gatedRefuge)||!state.workers.every(worker=>
    worker===flightWorker||worker.status==='home'&&!worker.raidReturn&&!worker.nativeRouteAdmission)||
    state.structures[0]?.kind!=='center'||(!introductory&&!state.workers.length&&state.structures.some(structure=>structure.kind!=='center')))return false;

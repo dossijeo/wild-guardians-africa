@@ -2883,6 +2883,17 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     de cámara conservan la selección de la hoja. Queda por admitir ese
     blanco manteniendo las reglas de impacto y la reserva del cruce.
     [Reproducción desde el selector](performance/native-desert-gate-target-at-birth-20261205.json).
+
+    La variante de Desierto 709 sin portón ya completa la incursión en
+    el Host determinista. Conserva el cuerpo al cambiar de Home,
+    presenta la aproximación en el mismo envío y llega a Home19. Game
+    confirma dos golpes al centro y Draw confirma la retirada y el drenaje.
+    Con el WASM anterior, incluso con el selector JS corregido, el corte
+    seguía rechazado. El nuevo corte reutiliza la entrega de solicitud sobre
+    el mismo agente que usa DetourCrowd y conserva las pruebas propias del
+    motor cuando existe. Quedan el guardado activo, la GPU física y la
+    admisión cuando Game elige la hoja. [Recibo](performance/native-desert-gate-target-at-birth-20261205.json) ·
+    [DetourCrowd 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourCrowd/Source/DetourCrowd.cpp#L580-L626).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
