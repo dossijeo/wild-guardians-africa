@@ -2746,6 +2746,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   acreditar el tráfico y la presentación de la oleada completa.
   [Recibo de los dos animales](performance/native-multi-animal-finished-strike-20261129.json).
 
+  En la oleada ordinaria del día 44 de Sabana 712, «Continuar» en NVIDIA
+  presentó 38 golpes, un fallo y las once retiradas Route26 a edad cero
+  con los cuerpos originales. Tras RaidEnded y Dawn, Draw presentó la
+  ausencia de los animales y drenó. Otro orden de preparación en CPU
+  reproduce dos revocaciones a t111,35. El puente proyecta entonces rutas
+  del sistema anterior para los actores 101 y 102 y el siguiente paso
+  nativo falla. Queda por resolver ese relevo con el mismo cuerpo y la
+  reserva del cultivo vigente. [Recibo y contraste](performance/native-mixed-crop-wave-terrain-20261130.json).
+
   Si un Idle20 o Idle21 vigente ocupa el destino exacto de la entrega, WASM
   conserva la espera antes de planificar el corredor. Al adquirir el paseo
   del bloqueador, Carry16 vuelve a comprobar la ruta completa. En el contraste

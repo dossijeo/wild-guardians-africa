@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+La oleada de cultivos de Sabana 712, día 44, llegó al amanecer desde «Continuar» en NVIDIA. Draw presentó las once retiradas nativas a edad cero con sus cuerpos originales y drenó tras la salida del último animal. Con otro orden de preparación en CPU, dos rutas revocadas entregan a Game recorridos del sistema anterior y el siguiente paso nativo se detiene. A6-03 sigue abierto por ese relevo. [Recibo](performance/native-mixed-crop-wave-terrain-20261130.json).
+
 El Draw recuperado tras la ruina de Zarzas al amanecer continúa el turno nuevo. NVIDIA confirmó la contratación del día 16, Task14 y Action15 a edad cero sobre el mismo cuerpo y un solo riego. La partida guardó y drenó sin recarga intermedia. [Recibo](performance/native-wall-and-shield-expiry-20261205.json).
 
 Una Zarza o un Escudo pueden vencer por separado al amanecer a ×5. Sus tickets kind2 y kind4 se adquieren en el subpaso de Game. Tras perder Draw en READY, el sustituto parte del refugio y readmite la retirada. Tras GO, conserva el ticket adquirido y la plantilla vacía de la jornada nueva. [Recibo](performance/native-wall-and-shield-expiry-20261205.json).

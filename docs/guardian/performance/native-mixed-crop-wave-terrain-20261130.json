@@ -1241,5 +1241,50 @@
     "regressions": {"focalPassed": 4, "otherPassed": 136, "baselineFocalFailed": 1},
     "standaloneSha256": "90d5d998f714f386b30a9b728a2e8a16fbf2949e586df96f4bdec466d9a80b46",
     "pthreadSha256": "803a7e9d6c7f744d68c500cb5487e04c084a9b3e9c6bad60f23dee7e64bb75dc"
+  },
+  "ordinaryDay44Traffic": {
+    "base": "41ebdfcf0",
+    "fixture": "Sabana 712, día 44, una oleada con once animales. El generador conserva el guardado de presión y compra 16 yucas con la autoridad real antes de preparar el checkpoint público. Centro a 600 HP.",
+    "standaloneSha256": "63ddfa6b37ecfd2214b72735c66bdee036383d7c55ca7ab56cf5ae89984188a6",
+    "publicCheckpointSha256": "31ecb42a641a3651d3eeba1130e7f596055f4cca5a50d829ad2b3f6c6f920b81",
+    "nvidia": {
+      "scope": "Edge, perfil WebGPU y ciclo de vida nativo de producto desde Continuar, WASM standalone. La sonda observa envíos y drena Draw directamente al final.",
+      "firstRoute": {"actor": 96, "body": 2, "draw": 53, "ticket": 3, "age": 0, "elapsed": 3.6},
+      "nativeSubmissions": 91,
+      "retiredPeerRecaptures": 25,
+      "hits": 38,
+      "misses": 1,
+      "uniqueOutcomes": 39,
+      "retreatsDrawnAtAgeZero": 11,
+      "sameBodyForEachAnimal": true,
+      "raidEndedAt": 303.95,
+      "centerHp": 600,
+      "absenceDraw": 579,
+      "remainingAnimalBindings": 0,
+      "drainConfirmations": 2,
+      "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-ordinary-current-nvidia.json",
+      "receiptSha256": "951c899a3645c6a125724b611dd7e7a6e29f893b1cabf0aa88600a582289f285"
+    },
+    "cpuControl": {
+      "scope": "Game, WASM standalone, autoridad y Host con cola GPU determinista. Las preparaciones pueden completar con otro orden que el de NVIDIA.",
+      "completedRun": {"hits": 39, "departures": 11, "raidEndedAt": 398.44, "centerHp": 600,
+        "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-ordinary-current-cpu.json"},
+      "reservationWitness": {"actor": 98, "body": 4, "request": 4, "firstRejectedAt": 1.1,
+        "movingPeer": 97, "peerBody": 3, "firstPredictedConflictAt": 43.882036569793975, "stagedAt": 53.4,
+        "requestsWithMovingPeerConflict": 14, "laterCommittedUnderSameRequest": 10},
+      "failure": {
+        "reproductions": 2,
+        "observedFirstInvalidationAt": 111.35,
+        "actors": [{"actor": 102, "target": "plant-79", "slot": 7, "generation": 3}, {"actor": 101, "target": "plant-77", "slot": 6, "generation": 3}],
+        "error": "Native game execution still requires projection for this intention class",
+        "cause": "Tras RouteInvalidated, el puente llama replanAttackRoute y escribe cada polilínea heredada en Game cuando el cuerpo de oleada ya no tiene una fuente Route26 vigente. El siguiente paso nativo rechaza esa mezcla. La sonda no identifica el hecho que originó ambas revocaciones.",
+        "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-legacy-cut-cpu.json",
+        "trace": ".cache/native-multi-animal/crop-control-cohort/day44-legacy-cut-cpu.log",
+        "traceSha256": "dbff30ce15cbabe7eb268f2edf63c8330d4c4b1d5b84ab92f151d43dd5a35424"
+      }
+    },
+    "next": "Retener un dueño nativo para el cuerpo parado tras la revocación. Revalidar la misma reserva si sigue vigente y preparar otro Route26 desde la pose ejecutada. La muerte del blanco conserva su protocolo de espera existente. El arnés que reproduce el fallo y la pasada de NVIDIA quedan como controles separados.",
+    "sourceReference": "https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourCrowd/Source/DetourCrowd.cpp#L547-L565",
+    "referencePattern": "DetourCrowd marca el replanteo sobre el agente y el destino que ya poseía. Wild Engine debe además acreditar el antiguo handle, el disco físico y el reloj de Draw antes de admitir otra marcha."
   }
 }
