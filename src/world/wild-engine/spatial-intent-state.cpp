@@ -2676,7 +2676,9 @@ static bool solidWallRuinCivilCohortCurrent(const IntentState& s,uint64_t wall,d
          !executionBindingCoherent(s,body,intent.slot))return false;
       const auto& route=s.routeSlots[intent.slot];
       if(!(route.startBinding||route.consequenceBinding||route.homeBinding||route.idleStrollBinding||route.farmArrivalBinding)||
-         route.timingMode!=2||!route.gateReservations.empty()||!route.hasExecution||sampleRouteTiming(route,end)[6])return false;
+         route.timingMode!=2||!route.gateReservations.empty()||!route.hasExecution)return false;
+      // Home retains its terminal pose until the separate Home19 removes the body.
+      if(sampleRouteTiming(route,end)[6]&&(!route.homeBinding||!nativeHomeBodyCurrent(s,intent)))return false;
       continue;
     }
     if(s.reservedBodies.count(body))return false;

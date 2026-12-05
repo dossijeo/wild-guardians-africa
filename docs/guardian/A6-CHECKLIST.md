@@ -1325,6 +1325,14 @@ el subpaso original y se vuelve a validar el propietario antes de
 capturar su reemplazo.
 [Recibo y controles del relevo con Carry16](performance/native-solid-wall-ruin-carry16-20261205.json).
 
+Si Home18 alcanza el refugio sin portones durante el subpaso, la
+ruina conserva su pose final y la generación del corredor. Home19
+retira el mismo cuerpo después. El Host determinista acreditó ese orden
+a t52,42. NVIDIA presentó el mismo caso a t54,97, con fin de Home18 a
+t54,96526 y un solo evento de derrumbe, refugio confirmado, checkpoint y
+drenaje. El arnés fijó el temporizador del muro tras adquirir la ruta.
+[Recibo y alcance](performance/native-solid-wall-ruin-home18-endpoint-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

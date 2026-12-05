@@ -444,6 +444,50 @@ test('a solid Zarzas collapse retains the acquired Task14 at its exact Draw boun
  }finally{releaseReady();await f.close();}
 });
 
+test('a solid Zarzas collapse presents the Home18 endpoint before Home19 retires it',{timeout:30000},async()=>{
+ const game=deserialize(desertSolidWallSave()),wall=game.structures.find(row=>row.id==='structure-749');
+ game.time=249;hitStructure(wall,90,game.elapsed,game);wall.collapseRemaining=10.07;
+ const save=serialize(game);
+ let home,ruin,releaseArrival;
+ const arrivalPermit=new Promise(resolve=>{releaseArrival=resolve;});
+ const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),
+  chunkKeys:wallRuinChunkKeys,observeWorldMotion:true,
+  onPrepare(record){if(record.kind==='home-arrival')return arrivalPermit;},
+  onCommit(record,receipt){
+   if(record.kind==='home-route')home=receipt.nativeHomeRouteBinding;
+   if(record.resources.nativeBarrierAddition?.collapse)ruin=receipt.nativeBarrierAdditionBinding;
+  }});
+ const events=[];
+ let presented;
+ try{
+  await untilProduction(f,()=>f.records.some(row=>row.kind==='idle-cycle'&&row.committed));
+  for(let i=0;i<230&&!f.records.some(row=>row.kind==='home-arrival'&&row.committed);i++){
+   const result=await pump(f,Promise.resolve(f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false})));
+   events.push(...result.events);
+   if(ruin&&!presented){
+    const world=ruin.reference.worldBoundary;
+    await untilProduction(f,()=>f.host.inspect().nativeRouteFrame?.worldBoundary.ticket===world.ticket,{publish:false});
+    presented=f.host.inspect().nativeRouteFrame;
+    assert.deepEqual(presented.worldBoundary,world);
+    assert(home.reference.endTime>ruin.reference.collapse.at&&home.reference.endTime<=world.effectiveTime);
+    const row=presented.bindings.find(value=>value.nativeHome);
+    assert(row);
+    assert.equal(row.nativeHome.bodyId,home.reference.bodyId);
+    assert.deepEqual(row.nativeHome.expectedRouteHandle,home.reference.expectedRouteHandle);
+    releaseArrival();
+   }
+  }
+  assert(ruin&&presented,'The same substep must produce the authenticated ruin before Home19');
+  assert.deepEqual(events.filter(event=>event.type==='StructureRuined').map(event=>[event.targetId,event.simulationTime]),
+   [[wall.id,ruin.reference.collapse.end]]);
+  const [arrival,...duplicates]=f.records.filter(row=>row.kind==='home-arrival'&&row.committed);
+  assert.equal(duplicates.length,0);
+  assert.equal(arrival.resources.nativeHomeArrival.bodyId,home.reference.bodyId);
+  assert.equal(f.snapshot().workers[0].status,'home');
+  assert.deepEqual(f.faults,[]);
+ }finally{releaseArrival();await f.close();}
+});
+
 for(const heldAt of ['prepare','READY'])test(`a solid Zarzas collapse keeps the pending Task14 when its ${heldAt} is held`,{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749'),crop=ripeWallRuinCrop(game);
  hitStructure(wall,90,game.elapsed,game);

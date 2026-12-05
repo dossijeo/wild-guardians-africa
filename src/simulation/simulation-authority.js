@@ -1872,8 +1872,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       const kind=routeKinds[worker.nativeRouteAdmission];
       if(!kind)return false;
       const execution=recoveryExecution({kind,actorId:worker.id});
-      return execution?.executedThrough===at&&!execution.arrived&&execution.binding.gateIds.length===0&&
-        execution.binding.reference.endTime>end&&
+      // Home18 remains the body owner at the endpoint until Home19 commits.
+      return execution?.executedThrough===at&&execution.binding.gateIds.length===0&&
+        (kind===18||!execution.arrived&&execution.binding.reference.endTime>end)&&
         !(kind===14&&game.tasks.some(task=>task.id===worker.taskId&&task.targetId===wall.id));
     };
     if(!nativeWorkerLifecycle||!nativeBodies||!planner.prepareNativeSolidWallRuin||!nativeProduction||
@@ -1894,7 +1895,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       try{
         // An unacquired consequence can be proposed again against the ruined world.
         const cancelTask=pending?task.id:finishedAction?.completed?worker.taskId:null;
-        owner.receipt=await nativeProduction.quiesce(cancelTask?{cancelTask:{actorId:worker.id,taskId:cancelTask}}:undefined);
+        const home=worker?.nativeRouteAdmission==='native-home'&&recoveryExecution({kind:18,actorId:worker.id});
+        const cancelHomeArrival=home?.arrived&&!home.binding.gateIds.length?worker.id:null;
+        owner.receipt=await nativeProduction.quiesce({cancelTask:cancelTask?{actorId:worker.id,taskId:cancelTask}:null,cancelHomeArrival});
         // A Task already acquiring may finish presentation before the hold.
         // Project its real assignment before reserving the same wall substep.
         if(currentCut()&&worker?.nativeRouteAdmission==='pending-resources'&&acquiredTask()){

@@ -1,0 +1,128 @@
+{
+  "base": "7019d65a01c0a20129f9f4d1acaa8e0bc35793a9",
+  "fixture": {
+    "path": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+    "sha256": "f517c654c04ced5c7806258a8d93a0b7ca37d2178e884e0dba50e320c36e1922"
+  },
+  "regression": {
+    "file": "tests/native-gate-removal-authority.test.js",
+    "priorBehavior": "La autoridad anterior publicó StructureRuined sin un recibo kind2 en ese límite.",
+    "jsOnly": {
+      "path": ".cache/a6-pending-wall-ruin/home-endpoint-old-wasm.tap",
+      "sha256": "2cadb4da8f71ba8a242699364d07d97af9ad1f07c0655964d68e3678c25d62b8"
+    },
+    "failureWithOldNative": "Native wall ruin could not reserve its substep: -2",
+    "standalone": {
+      "path": ".cache/a6-pending-wall-ruin/home-endpoint-focused.tap",
+      "sha256": "a79fba9dcf7a41f7e315c150c87f9ff58c5a931517020f94b4487915e661fb66"
+    },
+    "setup": "El turno termina normalmente con time=250. El contador del muro empieza en 10,07 s. El control determinista retiene la preparación de Home19 hasta observar el primer dibujo de ruina.",
+    "result": "El mismo cuerpo y la misma generación aparecen en el cuadro kind2 a t52,42, con fin de Home18 dentro del subpaso. Home19 retira el cuerpo una sola vez."
+  },
+  "nvidia": {
+    "report": {
+      "path": ".cache/a6-pending-wall-ruin/home-endpoint-armed-browser.json",
+      "sha256": "47c1f60a0ab354f2e9b48ce875fa22efdfc8c8796559850778c940bc856f3dd7"
+    },
+    "recipe": {
+      "path": ".cache/a6-pending-wall-ruin/browser-home-endpoint-armed.mjs",
+      "sha256": "91f058bf2c8d033835079202ea66a8c72b30508ba087e892d34abce8c436e424"
+    },
+    "setup": "Desde Continuar, el arnés fija el contador del muro al primer subpaso posterior al final de Home18 una vez adquirida la ruta real. La instrumentación abre READY al observar el lote privado.",
+    "arm": {
+      "at": 46.00000000000106,
+      "routeEnd": 54.965255157852106,
+      "remaining": 8.965755157851047
+    },
+    "vendor": "nvidia",
+    "source": 54.95000000000182,
+    "ruin": 54.970000000001825,
+    "endpoint": 54.965255157852106,
+    "firstFrame": {
+      "sequence": 115,
+      "ticket": 7,
+      "body": 1,
+      "handle": {
+        "session": 1,
+        "slot": 0,
+        "generation": 2
+      },
+      "clipEnd": 52.365255157851884,
+      "relativeTime": 9.01527214050293,
+      "executionEpoch": 45.950000000001054,
+      "triangles": 3175
+    },
+    "event": "event-29208",
+    "refuge": {
+      "id": "worker-900011",
+      "status": "home",
+      "x": -5.800000000000001,
+      "z": 0.2
+    },
+    "wallOwner": false,
+    "proxy": false,
+    "drain": 125,
+    "preliminary": [
+      {
+        "path": ".cache/a6-pending-wall-ruin/home-endpoint-10.07-browser.json",
+        "sha256": "f062860260326b7f31e08432bf24a8ccc03cae9c491f18bc9a15e8a1369a3c7f"
+      },
+      {
+        "path": ".cache/a6-pending-wall-ruin/home-endpoint-12.52-browser.json",
+        "sha256": "0886889b4022f5adf65a65d69983509366c74b979129064918fbc77f3e4bbd26"
+      }
+    ],
+    "preliminaryScope": "Las dos aperturas preliminares siguieron hasta refugio y drenaje con el corredor aún en marcha al derrumbar el muro."
+  },
+  "native": {
+    "sources": [
+      {
+        "path": "src/simulation/simulation-authority.js",
+        "sha256": "badfd62a53712667ed364aa08bab660279f189d0acec1d532eb9cb8cf23f841f"
+      },
+      {
+        "path": "src/world/wild-engine/spatial-intent-state.cpp",
+        "sha256": "3250d612388b1bbd0d996c3f815295003a1bc82f2460bd3a4b2ce634a20d2eb7"
+      }
+    ],
+    "artifacts": [
+      {
+        "path": "src/world/wild-engine/spatial-savanna.wasm",
+        "sha256": "36fddf1b18245cff2a452be83af364626fac3c2d3148f85bbef45c58210f16aa"
+      },
+      {
+        "path": "public/wild-engine/spatial-threaded.wasm",
+        "sha256": "84f75a38a365ac83dfaac41f95bda06b76399231bb67daf731a06124e435ccfd"
+      },
+      {
+        "path": "public/wild-engine/spatial-threaded.mjs",
+        "sha256": "8527d4167d5daa27c72948967f48e16cf450e235e4cb0d1aab5a5f102effe215"
+      }
+    ],
+    "abi": {
+      "standalone": {
+        "imports": 1,
+        "exports": 971
+      },
+      "pthread": {
+        "imports": 16,
+        "exports": 992
+      }
+    },
+    "pthreadSmoke": {
+      "passed": 7,
+      "report": {
+        "path": ".cache/a6-pending-wall-ruin/home-endpoint-pthread-tests.tap",
+        "sha256": "abd4e449544e7d240e8941129061b03a09baefe71b18fa136af7c1426870408c"
+      }
+    }
+  },
+  "verification": {
+    "ordinary": "119/119 con los WASM instalados. 7/7 de humo pthread.",
+    "build": "Vite WebGPU Worker y empaquetado completos."
+  },
+  "limits": [
+    "Un trabajador Home18 y un muro fijo. Ruta sin reservas de portón.",
+    "El caso de hardware califica el envío normal de ruina y la llegada al refugio. La pérdida de Draw durante este mismo subpaso queda pendiente."
+  ]
+}
