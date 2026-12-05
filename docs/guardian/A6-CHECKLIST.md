@@ -2891,9 +2891,20 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     Con el WASM anterior, incluso con el selector JS corregido, el corte
     seguía rechazado. El nuevo corte reutiliza la entrega de solicitud sobre
     el mismo agente que usa DetourCrowd y conserva las pruebas propias del
-    motor cuando existe. Quedan el guardado activo, la GPU física y la
-    admisión cuando Game elige la hoja. [Recibo](performance/native-desert-gate-target-at-birth-20261205.json) ·
+    motor cuando existe. Quedan la GPU física y la admisión cuando Game
+    elige la hoja. [Recibo](performance/native-desert-gate-target-at-birth-20261205.json) ·
     [DetourCrowd 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourCrowd/Source/DetourCrowd.cpp#L580-L626).
+
+    El guardado del cruce civil sin portón también pasa tras añadir la
+    región (5,1). El ticket 11 del terreno cubre los programas vivos de
+    los tickets 6 y 8. El guardado captura sus trayectos restantes y el
+    arranque exige volver a presentar las dos poses a edad cero en una
+    época nueva. La recarga llega al refugio, aplica los dos golpes al
+    centro, conserva el saldo y presenta la ausencia del animal antes de
+    drenar. El fin de incursión queda 0,15 s después del recorrido
+    continuo. La sustitución de Draw sigue usando su comprobación de
+    frontera propia. [Recibo de guardado y recarga](performance/native-desert-gate-target-at-birth-20261205.json) ·
+    [Comprobaciones de identidad y posición en Redis](https://github.com/redis/redis/blob/cd0b12938b6c99978440c6f7e44e34d7ff0aa537/src/replication.c#L823-L877).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

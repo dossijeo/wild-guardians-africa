@@ -1356,7 +1356,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return {pending,gates,homeOpening:{waiting:false,motors}};
    }
    const strike=(game.biome==='desierto'||movingHome)&&savedRaidStrike(game.raid.animals[0]);
-   const owners=planner.nativeRaidFlightRecoveryExecutions(strike?27:26);
+   const owners=planner.nativeRaidFlightRecoveryExecutions(strike?27:26,{forCheckpoint:true});
    if(strike&&!owners)return null;
    // The kind4 world can follow both admissions. Reuse the exact live
    // removal proof to identify the same two bodies at that later cut.

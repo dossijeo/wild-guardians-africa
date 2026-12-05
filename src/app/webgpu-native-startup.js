@@ -57,9 +57,12 @@ export function settledMixedFlightStartup(state){
   cut.gate.opening===1&&cut.gate.reservedByHome===false?cut:null;
  if(state.biome!=='desierto')return null;
  if(cut.gate?.opening===1)return cut;
- const gates=state.structures??[];
- return cut.gate===undefined&&cut.gates===undefined&&gates.some(wall=>wall.status==='intact'&&isFixedGate(wall))&&
-  !gates.some(isActiveGateMechanism)?cut:null;
+ if(cut.gate!==undefined||cut.gates!==undefined)return null;
+ const structures=state.structures??[];
+ if(structures.length===1&&structures[0].kind==='center'&&nativeMovingHomeCenterRaid(state))
+  return nativeRaidFlightCheckpointActors(state,cut).marker;
+ return structures.some(wall=>wall.status==='intact'&&isFixedGate(wall))&&
+  !structures.some(isActiveGateMechanism)?cut:null;
 }
 
 export function shelteredCenterStrikeStartup(state){

@@ -3,7 +3,10 @@ import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {constants, setPriority} from 'node:os';
 import {MessageChannel} from 'node:worker_threads';
-import {deserialize} from '../../src/persistence/snapshots.js';
+import {deserialize,serialize} from '../../src/persistence/snapshots.js';
+import {prepareWorkerCheckpoint} from '../../src/persistence/prepare-worker-checkpoint.js';
+import {prepareSavedWorkerCheckpoint} from '../../src/simulation/repair-saved-village.js';
+import {publishSettledMixedFlightStartup,settledMixedFlightStartup} from '../../src/app/webgpu-native-startup.js';
 import {prepareFreshWorkerBootstrapFromOptions} from '../../src/simulation/fresh-worker-bootstrap.js';
 import {createTerrainPublication} from '../../src/simulation/terrain-publication.js';
 import {createConfirmedTerrainReceiver} from '../../src/rendering/confirmed-terrain-receiver.js';
@@ -38,6 +41,7 @@ const errors = [], events = [], absences = [], centerReceipts = [];
 const keep = new Set(['PlacementCommitted','CropPlaced','WallChainBuilt','HiringConfirmed','WaterSatisfied','CrateDelivered',
   'NightStarted','RaidSpawned','StructureHit','AnimalLogicalHit','CropDestroyed','StructureRuined','RaidEnded','Dawn','GameOver']);
 let authority, state = deserialize(initial.snapshot), centerTicket;
+let savedFlight;
 const receiver = createConfirmedTerrainReceiver({
   port: port2, session, confirmedElapsed: state.elapsed, retainRevisions: true, autoBootstrap: true,
   residency: {replace(){}, remove(){}}, onError: error => errors.push(String(error)), validateRevision(){},
@@ -74,14 +78,14 @@ async function publish(sequence, elapsed) {
   await until(() => receiver.ready(sequence));
   receiver.confirm(sequence, elapsed);
 }
-async function settle(value) {
+async function settle(value,runtime=authority) {
   if (typeof value?.then !== 'function') return value;
   let settled = false;
   const result = value.finally(() => { settled = true; });
   result.catch(() => {});
   for (let i = 0; i < 2000 && !settled; i++) {
-    await authority.present();
-    const fault = authority.errors[0]??authority.faults[0];
+    await runtime.present();
+    const fault = runtime.errors[0]??runtime.faults[0];
     if (fault) throw Error(`Draw at ${state.elapsed}: ${fault}`);
   }
   assert(settled, 'Native preparation must settle');
@@ -115,18 +119,22 @@ async function structure(spec, commitAt) {
   await settle(authority.authority.finishNativeStructureCommand(spec));
   return apply(result);
 }
-async function presentRetreatAbsence() {
-  const {client, host, clock} = authority, previous = host.inspect().nativeRouteFrame;
+async function presentRetreatAbsence(runtime,current) {
+  const {client, host, clock} = runtime, previous = host.inspect().nativeRouteFrame;
   assert(previous?.bindings.some(row => row.nativeAnimalCrop?.purpose === 'retreat'));
   const nativeWorldBoundary = client.requiredNativeWorldBoundary();
   client.beginFrame({nativeWorldBoundary});
   const encoder = client.device.createCommandEncoder();
   encoder.beginRenderPass({colorAttachments:[{view:client.context.getCurrentTexture().createView(), loadOp:'clear', storeOp:'store'}]}).end();
   client.device.queue.submit([encoder.finish()]);
-  await settle(client.endFrame({nativeWorldBoundary, clock:{...clock, elapsed:state.elapsed, safeUntil:state.elapsed, segments:[], paused:true}}));
+  await settle(client.endFrame({nativeWorldBoundary, clock:{...clock, elapsed:current.elapsed, safeUntil:current.elapsed, segments:[], paused:true}}),runtime);
   const frame = host.inspect().nativeRouteFrame;
-  assert(frame.sequence > previous.sequence && frame.clockElapsed === state.elapsed);
+  assert(frame.sequence > previous.sequence && frame.clockElapsed === current.elapsed);
   assert(frame.bindings.every(row => !row.nativeAnimalCrop));
+  return frame;
+}
+
+function recordRetreatAbsence(frame){
   absences.push({day:state.day, elapsed:state.elapsed, frame:frame.sequence});
   const openings = state.structures.filter(row=>row.gate).map(({id,gateOpen})=>({id,gateOpen}));
   boundaries.push({day:state.day,elapsed:state.elapsed,openings,state:digest(state),events:digest(events),
@@ -184,6 +192,19 @@ try {
     const frame=authority.host.inspect().nativeRouteFrame;
     const home=frame?.bindings.find(row=>row.nativeHome?.sourceRequest.raidSpawnSequence);
     const animal=frame?.bindings.find(row=>row.nativeAnimalCrop?.kind===26);
+    if(desert&&!desertGate&&!savedFlight&&shared.length&&state.workers[0]?.status==='fleeing'&&state.elapsed>shared[0].elapsed+.05){
+      const region=await command({kind:'addChunk',key:'5,1',visualTerrain:true,visualRecoveryOnly:true});
+      assert.equal(region.value,true,region.rejection);
+      const [terrain]=region.nativeWorldResources;
+      assert.equal(terrain.kind,6);
+      const {home,animal}=shared[0];
+      assert(terrain.worldBoundary.ticket>Math.max(home.nativeHome.worldBoundary.ticket,animal.nativeAnimalCrop.worldBoundary.ticket));
+      const checkpoint=await command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+      const disk=prepareWorkerCheckpoint(checkpoint,{slotId:scenario.slotId,policy:{nativeAuthority:true},savedAt:0});
+      assert(disk.saved,disk.reason);
+      assert(disk.state.workerNativeAuthorityCheckpoint.raidFlight);
+      savedFlight={snapshot:serialize(disk.state),terrain:terrain.worldBoundary,at:checkpoint.elapsed};
+    }
     if(home&&animal&&state.raid&&!shared.length){
       assert.equal(home.nativeHome.bodyId,1);
       assert.notEqual(animal.nativeAnimalCrop.bodyId,1);
@@ -205,16 +226,18 @@ try {
     }
     for(const key of packet.residency?.missing??[]) await command({kind:'addChunk',key});
     if (packet.events.some(event=>event.type==='RaidEnded')) {
-      await presentRetreatAbsence();
+      recordRetreatAbsence(await presentRetreatAbsence(authority,state));
     }
     if (absences.length) break;
   }
   assert.equal(absences.length,1);
   assert(paused,'no concurrent flight and approach submit');
+  if(desert&&!desertGate)assert(savedFlight,'no public checkpoint during concurrent flight');
   assert.deepEqual(rates.map(row=>row.rate),[1,5,1,5]);
   assert.deepEqual(events.filter(e=>e.type==='StructureHit').map(e=>e.structureHit.hp),[580,560]);
   assert.equal((await authority.client.disposeAsync()).disposed,true);
-  boundaries.push({rates,paused,shared,drained:true});
+  const cold=savedFlight?await verifySavedFlight(savedFlight):null;
+  boundaries.push({rates,paused,shared,drained:true,...(cold&&{cold})});
   assert.deepEqual([...authority.faults, ...authority.errors, ...errors], []);
   report();
 } catch (error) {
@@ -224,4 +247,47 @@ try {
   await authority?.close();
   producer.dispose();
   receiver.dispose();
+}
+
+async function verifySavedFlight({snapshot,terrain,at}){
+  const {initial}=prepareSavedWorkerCheckpoint(snapshot,catalog,{module:wasm,normalizeForStart:true});
+  const state=deserialize(initial.snapshot), cut=settledMixedFlightStartup(state);
+  assert.equal(cut?.at,at);
+  const restored=await nativeProductionAuthority(state,{...initial,emptyBeastPhysics:true});
+  try{
+    const startup=await publishSettledMixedFlightStartup({
+      cut,isCurrent:()=>true,
+      runtime:{async submit(command){const result=await restored.command(command);await restored.present();return result;}},
+      client:{async inspect(){await restored.present();return {drawExecution:{consumer:restored.host.inspect()}};}}
+    });
+    const home=startup.home.nativeHome, animal=startup.animal.nativeAnimalCrop;
+    assert.notEqual(home.worldBoundary.authorityEpoch,terrain.authorityEpoch);
+    assert.equal(startup.home.relativeTime,0);
+    assert.equal(startup.animal.relativeTime,0);
+    assert.equal(animal.targetId,2);
+    for(const key of ['x','z','yaw','phase'])assert.equal(animal[key],cut.animalPose[key]);
+    for(const key of Object.keys(cut.workerPose))assert.equal(home.sourceRequest.pose[key],cut.workerPose[key]);
+    const hits=[];
+    let ended, current;
+    for(let i=0;i<2000&&!ended;i++){
+      await restored.present();
+      const result=await restored.command({kind:'advance',seconds:.05,steps:1,nightFastForward:true});
+      current=JSON.parse(result.snapshot);
+      for(const key of result.residency?.missing??[])await restored.command({kind:'addChunk',key});
+      hits.push(...result.events.filter(event=>event.type==='StructureHit').map(event=>[event.targetId,event.structureHit.hp]));
+      ended=result.events.find(event=>event.type==='RaidEnded');
+    }
+    assert(ended,'restored raid did not end');
+    assert.equal(current.raid,null);
+    assert.equal(current.workers[0].status,'home');
+    assert.deepEqual(current.ledger,state.ledger);
+    assert.deepEqual(hits,[['structure-2',580],['structure-2',560]]);
+    assert.deepEqual(restored.faults,[]);
+    assert.deepEqual(restored.errors,[]);
+    const absence=await presentRetreatAbsence(restored,current);
+    assert.equal((await restored.client.disposeAsync()).disposed,true);
+    return {elapsed:cut.at,terrainTicket:terrain.ticket,frame:startup.frame,
+      homeTicket:home.worldBoundary.ticket,animalTicket:animal.worldBoundary.ticket,
+      hits,refuge:current.workers[0].status,endedAt:ended.simulationTime,absenceFrame:absence.sequence,drained:true};
+  }finally{await restored.close();}
 }

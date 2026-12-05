@@ -50,7 +50,21 @@
     "standaloneSha256": "a0360b8fd70e06974e9fd4882c60f5639baa8957128c867c3e5e8964db92ccea",
     "pthreadSha256": "43aae40b40f0ead93b924447eace6b515b71576aa19e99cbc41883d11af2ccac",
     "regressions": {"gatedFlightCheckpointAndStartup": 63, "standaloneThreadedStrikesAndStartup": 36},
-    "limits": "Deterministic Draw device, one complete selector replay of the rebuilt configuration. The public checkpoint was unavailable at the probed active mixed cut. No new physical GPU qualification."
+    "limits": "Deterministic Draw device, one complete selector replay of the rebuilt configuration. The original implementation could not capture the active mixed cut after terrain admission. No new physical GPU qualification."
+  },
+  "ungatedCheckpointAfterTerrain": {
+    "baseRevision": "b4b9f09d4",
+    "command": "node tools/guardian/replay_canyon_selector_flight.mjs --desert-ungated",
+    "region": "5,1",
+    "savedAt": 324.8859046828373,
+    "sourceTickets": {"home": 6, "approach": 8, "terrain": 11},
+    "preimage": "With the existing live Draw equality rule applied to the disk path, the same checkpoint returns physics-active after the kind6 terrain addition.",
+    "cold": {"firstJointFrame": 2, "homeTicket": 1, "approachTicket": 3, "ages": [0, 0], "workerAtRefuge": true, "absenceFrame": 8, "drained": true},
+    "hits": [["structure-2", 580], ["structure-2", 560]],
+    "ledgerUnchanged": true,
+    "raidEnd": {"continuous": 365.17590468280065, "restored": 365.3259046828005},
+    "regressions": {"startupTerrainAndCanyonCrop": 30, "startupFinal": 26},
+    "limits": "Single center, no gate motor, live Home and center approach. Disk bootstrap validates the saved topology and obtains new tickets in a new epoch. The replacement Draw path continues to require a live boundary. The clock difference at RaidEnded is recorded separately from matching consequences. Uses a deterministic device."
   },
   "acceptanceNeeded": "Keep the exact Game-selected wall and verify a separately admitted approach, strike, hit or miss and successor against that wall's live identity, with the acquired civil corridor still collision-checked and both presentation clocks and consequences accounted for. Physical WebGPU acceptance remains outstanding."
 }

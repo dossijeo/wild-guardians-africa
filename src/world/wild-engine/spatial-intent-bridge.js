@@ -2376,7 +2376,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       x:worker.x,z:worker.z,heading:home?worker.heading:worker.downHeading,remaining:worker.fallRemaining??0,getUp:worker.recovery??null,
       ...(home?{home}:{})});
   }
-  function nativeRaidFlightRecoveryExecutions(kind=26){
+  function nativeRaidFlightRecoveryExecutions(kind=26,{forCheckpoint=false}={}){
     const game=owningState,animal=game?.raid?.animals[0],worker=animal&&nativeRaidFlightMember(game,animal);
     if(!worker||worker.nativeRouteAdmission!=='native-home')return null;
     const home=nativeHomeRouteExecution(worker.id);
@@ -2384,9 +2384,15 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const crop=kind===27?nativeAnimalCropStrikeExecution(animal.id,{flightWorker:worker}):
       nativeAnimalCropRouteExecution(animal.id,{sharedCut:true,flightWorker:worker,flightHome:home?.binding,allowArrivedApproach:true});
     const cut=nativeWorldBoundary(),homeWorld=home?.binding.reference.worldBoundary,cropWorld=crop?.binding.reference.worldBoundary;
+    // A disk checkpoint reconstructs both programs from the executed suffixes
+    // in the saved topology. It does not replay the prepared GPU packages.
+    const rebuildBoth=forCheckpoint&&kind===26&&game.biome==='desierto'&&game.structures.length===1&&
+      crop?.binding.reference.purpose==='center'&&home?.binding.gateIds.length===0&&
+      home.binding.assignmentSequence<crop.binding.assignmentSequence&&home.bodyId!==crop.bodyId&&
+      nativeRecoveryCovers(cropWorld,homeWorld)&&cropWorld.ticket>homeWorld.ticket&&cut?.ticket>cropWorld.ticket;
     if(!home||home.arrived||home.executedThrough!==game.elapsed||!crop||crop.binding.reference.purpose==='retreat'&&!nativeMovingHomeCenterRaid(game,animal)||
        !nativeRecoveryCovers(cut,homeWorld)||!nativeRecoveryCovers(cut,cropWorld)||
-       sameNativeWorldBoundary(cut,homeWorld)===sameNativeWorldBoundary(cut,cropWorld))return null;
+       !rebuildBoth&&sameNativeWorldBoundary(cut,homeWorld)===sameNativeWorldBoundary(cut,cropWorld))return null;
     if(kind===27&&(crop.binding.reference.purpose!=='center'&&!nativeMovingHomeCropRaid(game,animal,worker)||
        crop.binding.reference.restore&&!raidFlight.coldStrike||
        home.binding.assignmentSequence>=crop.binding.assignmentSequence||home.bodyId===crop.bodyId))return null;
