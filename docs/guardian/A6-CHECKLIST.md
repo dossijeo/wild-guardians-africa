@@ -1445,6 +1445,13 @@ la orden. Las regresiones también cubren la cola ante un derrumbe sin
 Escudo.
 [Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
 
+Si la Zarza y el Escudo vencen juntos al amanecer a ×5, la ruina se
+confirma antes del evento de cambio de día en el mismo subpaso. Tras GO,
+el relevo acredita el día, la plantilla vacía y el ticket adquirido.
+Con READY retenido conserva el refugio anterior hasta readmitir la
+retirada. La cinemática espera a que el sustituto acepte comandos.
+[Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

@@ -797,6 +797,7 @@ function startDueCinematic(){
   if(campaignCinema||document.hidden)return false;
   const act=dueCinematicAct(world?.workerGpuOnly?world.confirmedHud?.cinematic??state:state);if(!act)return false;
   const ownerWorld=world,ownerState=state,runtime=ownerWorld?.workerRuntime??null;
+  if(runtime?.status().visualDispatchBlocked)return true;
   microevents?.cancel('cinematic');guardian?.hide({immediate:true,interrupt:true});dialogVoice.stop();
   if(audio.musicGain)audio.musicGain.gain.value=0;
   const owner=new CampaignCinematics({host:document.body,pencilBackend:ownerWorld?.workerGpuOnly?'webgpu-worker':'webgl',onError:failure=>error((moneyLocale().startsWith('es')?'No se pudo reproducir la cinemática: ':'Could not play cinematic: ')+failure.message),onClosed:()=>{if(campaignCinema!==owner||world!==ownerWorld||state!==ownerState)return;campaignCinema=null;audio.volume();updateUI(true);},onComplete:()=>{

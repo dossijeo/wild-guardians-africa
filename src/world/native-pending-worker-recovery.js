@@ -25,24 +25,28 @@ export function shelteredWorkerWorld({wall,shield}){
 export function copyPendingWorkerRecovery(value){
  const {version,at,task,delivery,gates}=value??{};
  if(version===7){
-   const {workers}=value;
+   const {workers,dawn}=value;
    const wall=value.wall===undefined?null:copyNativeBarrierAdditionReference(value.wall);
    const shield=value.shield===undefined?null:workdaySource(value.shield.prepared);
    const acquired=shield?copyNativeWorldBoundary(value.shield.acquired):null;
-   if(Object.keys(value).some(key=>!['version','at','wall','shield','workers'].includes(key))||
+   if(Object.keys(value).some(key=>!['version','at','wall','shield','workers','dawn'].includes(key))||
       !!wall===!!shield||
       wall&&(!wall.collapse||(wall.collapse.previous!==null&&wall.collapse.rate!==5)||
         (coldRefugeWallCommitted(wall)?!Number.isFinite(at)||at<wall.collapse.end:at!==wall.collapse.at))||
       shield&&(shield.version!==2||Object.keys(value.shield).some(key=>!['prepared','acquired'].includes(key))||
         (acquired?(!Number.isFinite(at)||at<shield.end||acquired.effectiveTime!==shield.end||
           !sameNativeWorldBoundary(acquired,{...shield.boundary,effectiveTime:shield.end})):at!==shield.boundary.effectiveTime))||
-      !Array.isArray(workers)||!workers.length||workers.length>1024||
+      !Array.isArray(workers)||workers.length>1024||
+      (dawn===undefined?!workers.length:!dawn||workers.length!==0||!wall?.collapse||!coldRefugeWallCommitted(wall)||
+        at!==wall.collapse.end||!isId(dawn.day)||!isId(dawn.completedNights)||![null,'defeat','victory'].includes(dawn.result)||
+        Object.keys(dawn).some(key=>!['day','completedNights','result'].includes(key)))||
       workers.some((worker,index)=>!isId(worker?.actorId)||!isId(worker.villageId)||
         index>0&&workers[index-1].actorId>=worker.actorId||
         Object.keys(worker).some(key=>!['actorId','villageId','x','z'].includes(key))||
         ![worker.x,worker.z].every(value=>Number.isFinite(value)&&Math.abs(value)<2147483000)))
      throw TypeError('Invalid sheltered workers at a pending world change');
-   return Object.freeze({version,at,...(wall?{wall}:{shield:Object.freeze({prepared:shield,acquired})}),workers:Object.freeze(workers.map(({actorId,villageId,x,z})=>
+   return Object.freeze({version,at,...(wall?{wall}:{shield:Object.freeze({prepared:shield,acquired})}),
+     ...(dawn?{dawn:Object.freeze({day:dawn.day,completedNights:dawn.completedNights,result:dawn.result})}:{}),workers:Object.freeze(workers.map(({actorId,villageId,x,z})=>
      Object.freeze({actorId,villageId,x,z})))});
  }
  if(version===6){
@@ -104,9 +108,11 @@ export function samePendingWorkerRecovery(a,b){
  catch{return false;}
 }
 
-export function pendingWorkerRecoveryMatches(state,{version,at,task,delivery,idle,home,gates,shield,wall,workers}){
+export function pendingWorkerRecoveryMatches(state,{version,at,task,delivery,idle,home,gates,shield,wall,workers,dawn}){
  if(version===7){
    if(state.elapsed!==at||state.raid||state.workers.length!==workers.length||state.structures.some(isActiveGateMechanism))return false;
+   if(dawn&&(state.time!==0||state.day!==dawn.day||state.completedNights!==dawn.completedNights||
+     (state.result??null)!==dawn.result||dawn.result===null&&!state.pauses.includes('hiring')))return false;
    const committed=wall?coldRefugeWallCommitted(wall):!!shield.acquired;
    const spell=(wall?.shieldExpiry??shield?.prepared.shield)?.spell,remaining=(wall?.collapse.end??shield.prepared.end)-at;
    const area=spell&&state.spells.find(row=>row.id===spell.id);

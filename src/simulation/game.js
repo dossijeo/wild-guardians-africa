@@ -2168,17 +2168,19 @@ export function advanceReal(s,seconds,nav,options={}) {
         const dueCollapse=item=>item.status==='collapsing'&&item.collapseRemaining-prefix<=1e-9;
         const eligibleWall=item=>item.kind==='wall'&&!item.gate&&dueCollapse(item);
         const workdayEnd=endOfWorkday&&!s.structures.some(dueCollapse);
-        const shelteredWallWorkday=shelteredWorkdayEnd&&s.structures.every(item=>!dueCollapse(item)||eligibleWall(item));
+        const shelteredDawn=sheltered&&calendar.length===1&&calendar[0]===600&&
+          (!s.nightPlan?.group?.length||s.nightPlan.done);
+        const shelteredWallCalendar=(shelteredWorkdayEnd||shelteredDawn)&&
+          s.structures.every(item=>!dueCollapse(item)||eligibleWall(item));
         const shelteredCut=sheltered&&(!crossesCalendar||shelteredWorkdayEnd)&&!s.structures.some(dueCollapse);
         const reachExpiry=(solidWallRuin,allowWorkdayEnd=false)=>{
-          // A sheltered cohort has no new Home request at the end of the shift.
-          const safeWorkday=workdayEnd&&allowWorkdayEnd||
-            shelteredWorkdayEnd&&workersSheltered()&&(workdayEnd||solidWallRuin&&shelteredWallWorkday);
-          if(!(prefix>0)||crossesCalendar&&!safeWorkday)
+          const safeCalendar=workdayEnd&&allowWorkdayEnd||
+            workersSheltered()&&(shelteredWorkdayEnd&&workdayEnd||solidWallRuin&&shelteredWallCalendar);
+          if(!(prefix>0)||crossesCalendar&&!safeCalendar)
             throw Error('Native shield expiry coincides with another simulation boundary');
           tick(s,prefix,nav,{clockRate:speed,expiringShield:shield,solidWallRuin});
         };
-        const walls=(speed===1||sheltered)&&prefix>0&&options.prepareSolidWallRuin&&(!crossesCalendar||shelteredWallWorkday)&&
+        const walls=(speed===1||sheltered)&&prefix>0&&options.prepareSolidWallRuin&&(!crossesCalendar||shelteredWallCalendar)&&
           firstSpellExpiry(s.spells,Infinity,shield)>=prefix-1e-9?
           s.structures.filter(eligibleWall):[];
         const joint=walls.length&&options.prepareSolidWallRuin(walls,prefix,

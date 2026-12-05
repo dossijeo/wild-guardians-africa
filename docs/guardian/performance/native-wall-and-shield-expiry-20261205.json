@@ -272,12 +272,38 @@
     "regression": {"passed": 424, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/magic-wall-shield-regression.tap"},
     "webgpuBuild": ".cache/a6-pending-wall-ruin/magic-wall-shield-vite.log",
     "followup": {
-      "case": "Caducidad de Escudo y derrumbe justo al amanecer. La ruta actual rechaza el subpaso antes de admitir el paquete.",
+      "case": "La preimagen rechazaba la caducidad de Escudo y el derrumbe justo al amanecer antes de admitir el paquete. Véase jointExpiryAtDawn.",
       "error": "Native shield expiry coincides with another simulation boundary",
       "receipt": ".cache/a6-pending-wall-ruin/wall-shield-dawn-next-baseline.tap",
       "privateControl": "Admitir la reserva justo al amanecer en un control privado produce StructureRuined, AwakeningDayEvaluated y Dawn en ese orden, con kind2. READY se recupera. Después de GO la fuente de relevo sigue siendo nula al desaparecer los civiles del turno anterior.",
       "privateNormalReceipt": ".cache/a6-pending-wall-ruin/wall-shield-dawn-native-cut-probe.tap",
       "privateRecoveryReceipt": ".cache/a6-pending-wall-ruin/wall-shield-dawn-native-go-probe.tap"
+    }
+  },
+  "jointExpiryAtDawn": {
+    "base": "e846cc21d",
+    "fixture": "Continuar en Desierto 983. Civil refugiado, plan nocturno terminado, reloj civil 599,225 y ambos efectos programados para el amanecer a ×5.",
+    "eventsInOrder": ["StructureRuined", "Dawn"],
+    "effectiveTime": 53.925,
+    "readyLoss": {
+      "firstReplacement": {"draw": 1, "elapsed": 53.9, "worldBoundary": null},
+      "readmitted": {"draw": 3, "ticket": 2, "kind": 2, "effectiveTime": 53.925},
+      "drainedFrame": 28,
+      "receipt": ".cache/a6-pending-wall-ruin/sheltered-dawn-wall-shield-ready-browser.json"
+    },
+    "goLoss": {
+      "firstReplacement": {"draw": 1, "ticket": 1, "kind": 2, "elapsed": 53.925},
+      "oldDrawSubmitted": false,
+      "originalPreparedFrame": {"draw": 42, "ruinTriangles": 3175, "oldWallVisible": false, "shieldVisible": false},
+      "drainedFrame": 28,
+      "receipt": ".cache/a6-pending-wall-ruin/sheltered-dawn-wall-shield-go-browser.json"
+    },
+    "validation": "Edge con NVIDIA y Draw remoto. Ambos recorridos conservan la muralla de control, comprueban la contratación del día 16 con cero trabajadores tras saltar la cinemática, guardan y drenan. El arnés sale usando la función de menú del producto. La prueba determinista rechaza un día ajeno en el primer paquete de sustitución y verifica que pedir de nuevo el mismo acto no añade otra pausa.",
+    "regression": {"passed": 451, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/dawn-regression.tap"},
+    "webgpuBuild": ".cache/a6-pending-wall-ruin/dawn-vite.log",
+    "followup": {
+      "case": "Zarza sin Escudo y Escudo sin derrumbe al amanecer. En ambos controles READY no se emite para la mutación aislada.",
+      "receipt": ".cache/a6-pending-wall-ruin/standalone-dawn-next-baseline.tap"
     }
   },
   "followup": {

@@ -654,6 +654,7 @@ for(const [scenario,order] of Object.entries(worldExpiryOrders))test(`the Hosted
 const shelteredExpiryCases=[
  {label:'wall and Shield',time:250-.725,wall:true,delay:.725},
  {label:'wall and Shield at ×5',time:310,wall:true,delay:.775,fast:true},
+ {label:'wall and Shield at dawn at ×5',time:600-.775,wall:true,delay:.775,fast:true,dawn:true},
  {label:'wall and Shield after Multiplicar at ×5',time:310,wall:true,delay:.775,fast:true,earlierSpell:true},
  {label:'two walls and Shield at ×5',time:310,wall:true,secondWall:true,delay:.775,fast:true},
  {label:'wall after Shield at ×5',time:310,wall:true,delay:.775,fast:true,shieldFirst:true},
@@ -664,7 +665,7 @@ const shelteredExpiryCases=[
  {label:'Shield within the tolerance of another spell',time:275,delay:.725,maturity:true,adjacent:true},
  {label:'Shield at ×5',time:310,delay:.775,fast:true}
 ];
-for(const {label,time,wall,secondWall=false,delay,maturity=false,adjacent=false,fast=false,shieldFirst=false,noShield=false,earlierSpell=false} of shelteredExpiryCases)for(const phase of ['READY','GO'])
+for(const {label,time,wall,secondWall=false,delay,maturity=false,adjacent=false,fast=false,shieldFirst=false,noShield=false,earlierSpell=false,dawn=false} of shelteredExpiryCases)for(const phase of ['READY','GO'])
 test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{timeout:30000},async()=>{
  const shieldDelay=noShield?null:shieldFirst ? .7 : delay;
  const {state}=await wallShieldExpiryState(shieldDelay,wall?delay:null,true);
@@ -750,8 +751,12 @@ test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{tim
   else assert.deepEqual(proof.pendingWorkers.shield,{prepared,acquired:previous});
   const frame=(pending=proof.pendingWorkers)=>replacement.frame(0,{nativeWorldBoundary:previous,recoveredPendingWorkers:pending,
     clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},[]);
-  const wrongWorker={...proof.pendingWorkers.workers[0],actorId:proof.pendingWorkers.workers[0].actorId+1};
-  const bad=assert.rejects(frame({...proof.pendingWorkers,workers:[wrongWorker]}),/Replacement requires/);
+  const expectedDawn={day:state.day+1,completedNights:state.completedNights+1,result:null};
+  assert.deepEqual(proof.pendingWorkers.dawn,dawn&&phase==='GO'?expectedDawn:undefined);
+  const [oldWorker]=proof.pendingWorkers.workers;
+  const wrongEvidence=oldWorker?{workers:[{...oldWorker,actorId:oldWorker.actorId+1}]}:
+    {dawn:{...expectedDawn,day:expectedDawn.day+1}};
+  const bad=assert.rejects(frame({...proof.pendingWorkers,...wrongEvidence}),/Replacement requires/);
   await flush();await replacement.host.idle();await bad;
   const first=frame();first.catch(()=>{});
   await flush();await replacement.host.idle();
@@ -791,7 +796,26 @@ test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{tim
    await pump(f,packet.presented);
   }
   const checkpoint=await f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
-  assert.equal(JSON.parse(checkpoint.snapshot).workers[0].status,'home');
+  const snapshot=JSON.parse(checkpoint.snapshot);
+  if(dawn){
+   assert.deepEqual(snapshot.workers,[]);
+   assert.equal(snapshot.time,0);
+   assert.equal(snapshot.day,expectedDawn.day);
+   assert.equal(snapshot.completedNights,expectedDawn.completedNights);
+   assert(snapshot.pauses.includes('hiring'));
+   assert.deepEqual(published.events.filter(row=>['StructureRuined','Dawn'].includes(row.type))
+     .map(row=>[row.type,row.simulationTime]),[['StructureRuined',cut.end],['Dawn',cut.end]]);
+   if(phase==='GO'){
+    const first=await f.command({kind:'cinematicStart',act:1});
+    const retry=await f.command({kind:'cinematicStart',act:1});
+    assert.equal(first.value,true);
+    assert.equal(retry.value,true);
+    assert.deepEqual(JSON.parse(retry.snapshot).pauses,['hiring','campaign-cinematic']);
+    const ended=await f.command({kind:'cinematicFinish',act:1});
+    assert.equal(ended.value,true);
+    assert.deepEqual(JSON.parse(ended.snapshot).pauses,['hiring']);
+   }
+  }else assert.equal(snapshot.workers[0].status,'home');
   assert.equal(checkpoint.nativeAuthorityCheckpoint.shieldOwners.length,0);
   assert(!checkpoint.nativeAuthorityCheckpoint.wallOwners.some(row=>expectedWalls.includes(row.entityId)));
   assert.deepEqual(f.faults,[]);

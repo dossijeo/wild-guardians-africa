@@ -1748,7 +1748,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
 
 
   let shieldAdvance=null,centerRuinAdvance=null,encounterDraftAdvance=null,centerRuinSubmission=null,openingHomeAdvance=null;
-  let shieldWorkdayHome=null,shelteredWorkdayShield=null,shelteredShieldLoss=null;
+  let shieldWorkdayHome=null,shelteredWorkdayShield=null,shelteredShieldLoss=null,shelteredWallDawn=null;
   function openingHomeSourceCurrent(owner){
     return !closed&&owner.resources===nativeResourcePreparation&&owner.consumer===nativeIntentControl&&
       owner.worker.nativeRouteAdmission==='pending-raid-flight-resources'&&game.elapsed===owner.flight.at&&
@@ -1936,8 +1936,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           if(hold&&!closed&&!consumer.connections().current?.closed)consumer.releaseGpuAfterMutation(hold,{committed:false});
           throw error;
         }finally{finishFence();}
+        const {day,completedNights}=game;
+        const sheltered=!!owner.uncommitted.shelteredWall,eventStart=events.length;
         owner.uncommitted=null;advanceSubstep(draft.consume);
         const result=draft.finish();
+        const dawnEvent=game.result==='defeat'?'GameOver':game.result==='victory'?'CampaignWon':'Dawn';
+        if(sheltered&&game.time===0&&game.day===day+1&&game.completedNights===completedNights+1&&!game.workers.length&&
+           events.slice(eventStart).some(event=>event.type===dawnEvent&&event.simulationTime===result.worldBoundary.effectiveTime)){
+          shelteredWallDawn={worldBoundary:result.worldBoundary,dawn:{day:game.day,completedNights:game.completedNights,result:game.result??null}};
+        }
         if(expiringShield)nav.setState(game);
         planner.flushNativeIntentControl();
         if(!prepared.commit(result))throw Error('Native wall ruin did not commit its graphical resources');
@@ -3104,16 +3111,18 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
   }
   function shelteredWallRecovery(wall){
     if(!wall?.collapse||wall.collapse.previous!==null&&wall.collapse.rate!==5||closed||!civilShieldPhysicsAvailable()||
-       session.core.wasm.spatial_body_count()!==0||!game.workers.length||
+       session.core.wasm.spatial_body_count()!==0||
        !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))return null;
     const committed=coldRefugeWallCommitted(wall),shield=wall.shieldExpiry;
+    const dawn=committed&&sameNativeWorldBoundary(shelteredWallDawn?.worldBoundary,wall.worldBoundary)?shelteredWallDawn.dawn:null;
+    if((game.workers.length===0)!==!!dawn)return null;
     if(!sameNativeWorldBoundary(planner.nativeWorldResourceBoundary(),shelteredWorkerWorld({wall}))||
        shield&&session.shieldPolygonId(shield.spell.id)!==(committed?null:shield.polygonId)||
        !nativeBarrierRemovalOwners(wall).every(owner=>{
          const ids=session.wallBarrierIds(owner.entityId);
          return committed?ids.length===0:ids.length===1&&ids[0]===owner.nativeIds[0];
        }))return null;
-    return shelteredWorkerEvidence({wall});
+    return shelteredWorkerEvidence({wall,...(dawn?{dawn}:{})});
   }
   function shelteredShieldRecovery(shield){
     if(!shield||closed||!civilShieldPhysicsAvailable()||!game.workers.length||
@@ -4753,7 +4762,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     }else if(command.kind==='cinematicStart'||command.kind==='cinematicFinish'){
      if(!Number.isSafeInteger(command.act)||command.act<1||command.act>10)throw TypeError('Invalid cinematic act');
      const active=game.pauses.includes('campaign-cinematic');
-     if(dueCinematicAct(game)!==command.act||(command.kind==='cinematicStart'?active:!active))rejection='La cinemática ya no corresponde al estado de la partida';
+     // Recovery can lose the reply after the current act has already paused Game.
+     if(dueCinematicAct(game)!==command.act||command.kind==='cinematicFinish'&&!active)rejection='La cinemática ya no corresponde al estado de la partida';
      else if(command.kind==='cinematicStart'){pause(game,'campaign-cinematic');value=true;}
      else{finishCinematicAct(game,command.act);resume(game,'campaign-cinematic');value=true;}
     }else if(command.kind==='setNavigationView'){
