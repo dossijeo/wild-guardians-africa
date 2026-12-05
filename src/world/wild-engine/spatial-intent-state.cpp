@@ -572,9 +572,10 @@ struct PendingBarrierProposal {
   struct WorkdayShield {
     SpatialWallShieldExpiry shield;
     std::shared_ptr<const NativeIdleCycleBinding> idle;
-    double end;
+    double end,rate;
     uint64_t village;
     double homeX,homeZ;
+    uint64_t cropTaskBatches=0;
   };
   std::optional<WorkdayShield> workdayShield;
   std::optional<NativeAnimalStrike> animalStrike;
@@ -2795,9 +2796,9 @@ int finishSolidWallRuinBatchStep(std::vector<int32_t>& ids){
 }
 
 int stageWorkdayShieldExpiry(const SpatialWorldProposalInput& input,const SpatialStaticMutation& shape,
-    SpatialWallShieldExpiry shield,double actor,double body,double cycle,double end,double village,double homeX,double homeZ){
+    SpatialWallShieldExpiry shield,double actor,double body,double cycle,double end,double village,double homeX,double homeZ,double rate){
   auto& s=state();
-  if(!std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.020000001||
+  if((rate!=1&&(rate!=5||actor!=0))||!std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.02*rate+1e-9||
      !s.reservedBodies.empty()||!s.suspendedBodies.empty()||
      !spatialShieldFootprintCurrent(shield.polygon,shield.x,shield.z,shield.radius))return -2;
   std::shared_ptr<const NativeIdleCycleBinding> binding;
@@ -2812,7 +2813,7 @@ int stageWorkdayShieldExpiry(const SpatialWorldProposalInput& input,const Spatia
     if(binding->cycleSequence!=cycle||binding->source.body!=body)return -2;
   }
   const int result=spatialIntentStageWorld(input,&shape,1,true);
-  if(result==1)s.barrierProposal.workdayShield=PendingBarrierProposal::WorkdayShield{shield,binding,end,uint64_t(village),homeX,homeZ};
+  if(result==1)s.barrierProposal.workdayShield=PendingBarrierProposal::WorkdayShield{shield,binding,end,rate,uint64_t(village),homeX,homeZ};
   return result;
 }
 int takeWorkdayShieldExpiry(double session,double ticket,double end,SpatialWorldProposalInput& out){
@@ -2821,9 +2822,9 @@ int takeWorkdayShieldExpiry(double session,double ticket,double end,SpatialWorld
   if(!p.pending||p.kind!=4||!p.workdayShield||session!=p.session||ticket!=p.ticket)return -1;
   const auto& cut=*p.workdayShield;
   const bool startsHome=bool(cut.idle);
-  if(end!=cut.end||s.effectiveTime!=end||s.clockThrough!=end||s.session!=p.session||
+  if(end!=cut.end||s.effectiveTime!=end||s.clockThrough!=end||s.clockRate!=cut.rate||s.session!=p.session||
      s.clockSequence!=p.clock+1||s.intentSequence!=p.intents+startsHome||s.clockIntentSequence!=s.intentSequence||
-     s.sequence!=p.facts+startsHome||s.entityRevision!=p.entities+2*startsHome||
+     s.sequence!=p.facts+startsHome+cut.cropTaskBatches||s.entityRevision!=p.entities+2*startsHome+cut.cropTaskBatches||
      s.gateRevision!=p.gates||executionWorldStamp()!=p.world||s.residencyPinRevision!=p.reservations||
      spatialBodiesMutationRevision()!=p.bodies)return -2;
   if(!spatialShieldFootprintCurrent(cut.shield.polygon,cut.shield.x,cut.shield.z,cut.shield.radius))return -6;
@@ -3343,6 +3344,17 @@ int nav_intent_apply_changes(double sequence,int count){
     if(change.kind==5&&current!=1&&current!=2)return 0;
     if(change.kind==6&&current!=4)return 0;
   }
+  // An unassigned crop job created by this tick owns no body or geometry.
+  // Attribute only append batches at the reserved substep to Shield expiry.
+  auto& barrier=s.barrierProposal;
+  auto& shield=barrier.workdayShield;
+  const bool shelteredCropTasks=shield&&!shield->idle&&s.effectiveTime==shield->end&&s.clockThrough==barrier.at&&
+    s.activeIntents.empty()&&!parsed.empty()&&std::all_of(parsed.begin(),parsed.end(),[&](const Change& change){
+      if(change.kind!=3||!change.op||change.assigned||change.x>1||s.tasks.count(change.id))return false;
+      const auto crop=s.targets.find(change.target),center=s.targets.find(change.center);
+      return crop!=s.targets.end()&&crop->second.active&&(crop->second.kind==1||crop->second.kind==2)&&
+        center!=s.targets.end()&&center->second.active&&center->second.kind==4;
+    });
   bool planningChange=false,damageChange=false,cropChange=false,cropRemoved=false,
     centerChange=false,wallChange=false;
   std::unordered_set<uint64_t> invalidPlantCenters;
@@ -3495,6 +3507,7 @@ int nav_intent_apply_changes(double sequence,int count){
   }
   if(cropRemoved||centerChange){s.plantSearches.clear();s.centerRevision++;}
   if(planningChange){s.entityRevision++;clearProposal(s);}
+  if(shelteredCropTasks)shield->cropTaskBatches++;
   return 1;
 }
 double nav_intent_last_sequence(){return double(state().sequence);}

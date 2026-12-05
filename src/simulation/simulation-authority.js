@@ -2103,8 +2103,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return current?.assignmentSequence===binding.assignmentSequence&&sameNativeWorldBoundary(current.worldBoundary,binding.worldBoundary);
     };
   }
-  async function expireNativeShield(spell,advanceToExpiry,{workdayHome=null,shelteredEnd=null}={}){
-    const workdayCut=workdayHome?{cycle:workdayHome.cycle,end:workdayHome.end}:shelteredEnd===null?null:{end:shelteredEnd};
+  async function expireNativeShield(spell,advanceToExpiry,{workdayHome=null,shelteredCut=null}={}){
+    const workdayCut=workdayHome?{cycle:workdayHome.cycle,end:workdayHome.end}:shelteredCut;
     if(shieldAdvance||centerRuinAdvance)throw Error('Native shield expiry already active');
     const owner={controller:new AbortController(),resources:nativeResourcePreparation,control:nativeIntentControl,receipt:null};
     if(workdayCut){owner.consumer=owner.control;centerRuinAdvance=owner;}else shieldAdvance=owner;
@@ -2208,7 +2208,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const result=await planner.mutateNativeWorldAfterGpuQuiescence({
       mutation:{type:'removePolygon',id:polygonId},getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
       prepareResources:({resources,signal})=>{
-        if(shelteredEnd!==null)owner.uncommitted.coldRefugeShield={prepared:resources.preparedWorkdayShield,acquired:null};
+        if(shelteredCut)owner.uncommitted.coldRefugeShield={prepared:resources.preparedWorkdayShield,acquired:null};
         return owner.resources.prepareNativeGateResources(resources,{signal,minSequence:sequence});
       },
       shield:{source:{spell,polygonId},crop:approach?.binding,expiredRequest,terminalStrike,nav,validate,workdayCut,atCommitBoundary:consume=>{
@@ -2231,7 +2231,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(recovery)return recovery;
       throw error;
     }
-    if(shelteredEnd!==null)shelteredWorkdayShield={prepared:result.acquiredWorkdayShield.prepared,acquired:result.worldBoundary};
+    if(shelteredCut)shelteredWorkdayShield={prepared:result.acquiredWorkdayShield.prepared,acquired:result.worldBoundary};
     if(workdayRequest)shieldWorkdayHome=copyPendingWorkerRecovery({version:6,at,home:workdayRequest,
       idleCycle:workdayHome.cycle,worldBoundary:result.worldBoundary,shield:result.resources.nativeShield});
     if(nativeWorkerLifecycle&&!game.raid)
@@ -4489,15 +4489,17 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
      const civilShieldClock=shieldDue&&nativeWorkerLifecycle&&!game.raid&&nativeProduction&&nativeIntentControl&&
        nativeResourcePreparation&&civilShieldPhysicsAvailable()&&
        game.workers.length>0&&game.workers.every(worker=>captureShieldExpiryWorker(worker)?.());
+     if(civilShieldClock)
+       options.allowShelteredShieldExpiry=()=>civilShieldPhysicsAvailable()&&
+         nativeGateOwners.length===0&&session.core.wasm.spatial_body_count()===0;
      if(shieldDue&&(qualifyShieldExpiry||civilShieldClock))
-       options.expireShield=(spell,advanceToExpiry,{crossesCalendar,workdayEnd,shelteredWorkdayEnd,end})=>{
+       options.expireShield=(spell,advanceToExpiry,{crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,end,rate})=>{
          if(civilShieldClock&&workdayEnd&&game.workers.length===1){
            const worker=game.workers[0],cycle=worker.nativeRouteAdmission==='native-idle'&&planner.nativeIdleCycleBinding(worker.id);
            if(cycle)return expireNativeShield(spell,advanceToExpiry,{workdayHome:{worker,cycle,end}});
          }
-         if(civilShieldClock&&shelteredWorkdayEnd&&workdayEnd&&nativeGateOwners.length===0&&
-            session.core.wasm.spatial_body_count()===0&&game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id)))
-           return expireNativeShield(spell,advanceToExpiry,{shelteredEnd:end});
+         if(shelteredCut)
+           return expireNativeShield(spell,advanceToExpiry,{shelteredCut:{end,rate}});
          if(crossesCalendar&&!(shelteredWorkdayEnd&&workdayEnd)&&!qualifyShieldExpiry&&
             !game.structures.some(row=>row.kind==='wall'&&!row.gate&&row.status==='collapsing'))return null;
          return expireNativeShield(spell,advanceToExpiry);

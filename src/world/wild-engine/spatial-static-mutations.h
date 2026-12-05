@@ -75,7 +75,7 @@ int takeSolidWallRuinBatchStep(double,double,double,double,int32_t&);
 int finishSolidWallRuinBatchStep(std::vector<int32_t>&);
 int takeSolidWallShieldExpiry(double,double,double,SpatialWorldProposalInput&,std::vector<int32_t>&);
 int stageWorkdayShieldExpiry(const SpatialWorldProposalInput&,const SpatialStaticMutation&,
-  SpatialWallShieldExpiry,double,double,double,double,double,double,double);
+  SpatialWallShieldExpiry,double,double,double,double,double,double,double,double);
 int takeWorkdayShieldExpiry(double,double,double,SpatialWorldProposalInput&);
 
 int spatialIntentWorldProposalSnapshot(std::array<double,6>&);

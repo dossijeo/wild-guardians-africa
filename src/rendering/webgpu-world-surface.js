@@ -1,4 +1,4 @@
-import {workdaySource,verifiesWorkday,workdayShieldEnd} from '../world/native-shield-workday.js';
+import {workdaySource,verifiesWorkday,workdayShieldEnd,workdayShieldRate} from '../world/native-shield-workday.js';
 import {regionalWaterKey} from '../world/river-ground-recipe.js';
 import {createRiverGroundPreparer} from './river-ground-preparer.js';
 import {nativeHomeWorkerStatus,sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
@@ -334,8 +334,9 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
      const metadata=remoteFrameMetadata(boundary,coverage);
      if(nativeShieldProposal?.preparedWorkdayShield){
       const cut=workdaySource(nativeShieldProposal.preparedWorkdayShield),start=boundary.effectiveTime,end=workdayShieldEnd(cut);
+      const rate=workdayShieldRate(cut);
       metadata.preparedWorkdayShield=cut;
-      metadata.clock={...metadata.clock,elapsed:start,safeUntil:end,paused:false,segments:[{start,end,rate:1,realDuration:end-start}]};
+      metadata.clock={...metadata.clock,elapsed:start,safeUntil:end,paused:false,segments:[{start,end,rate,realDuration:(end-start)/rate}]};
      }
      if(nativeShieldProposal?.nativeShieldCropStop)metadata.preparedShieldCropStop=nativeShieldProposal.nativeShieldCropStop;
      if(nativeShieldProposal?.nativeShieldCropExpiry)metadata.preparedShieldCropExpiry=nativeShieldProposal.nativeShieldCropExpiry;

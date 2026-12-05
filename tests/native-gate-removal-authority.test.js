@@ -15,7 +15,7 @@ import {rational} from '../src/simulation/money.js';
 import {awakeningState} from '../src/simulation/awakenings.js';
 import {prepareWorkerCheckpoint} from '../src/persistence/prepare-worker-checkpoint.js';
 import {deserialize,serialize} from '../src/persistence/snapshots.js';
-import {hitStructure} from '../src/simulation/rules.js';
+import {cropSpec,hitStructure} from '../src/simulation/rules.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {createSimulationAuthorityClient} from '../src/simulation/simulation-authority-client.js';
 import {createWorkerGameRuntime} from '../src/simulation/worker-game-runtime.js';
@@ -647,9 +647,24 @@ for(const [scenario,order] of Object.entries(worldExpiryOrders))test(`the Hosted
  }finally{runtime.dispose();await f.close();}
 });
 
-for(const wall of [true,false])for(const phase of ['READY','GO'])test(`terminal Draw loss during cold sheltered ${wall?'wall and ':''}Shield expiry at ${phase}`,{timeout:30000},async()=>{
- const {state}=await wallShieldExpiryState(.725,wall ? .725 : null,true);
- state.time=250-.725;
+const shelteredExpiryCases=[
+ {label:'wall and Shield',time:250-.725,wall:true,delay:.725},
+ {label:'Shield at workday end',time:250-.725,delay:.725},
+ {label:'Shield in the evening with crop maturity',time:275,delay:.725,maturity:true},
+ {label:'Shield within the tolerance of another spell',time:275,delay:.725,maturity:true,adjacent:true},
+ {label:'Shield at ×5',time:310,delay:.775,fast:true}
+];
+for(const {label,time,wall,delay,maturity=false,adjacent=false,fast=false} of shelteredExpiryCases)for(const phase of ['READY','GO'])
+test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{timeout:30000},async()=>{
+ const {state}=await wallShieldExpiryState(delay,wall?delay:null,true);
+ state.time=time;
+ const crop=state.plants[0];
+ if(maturity){
+   crop.growth=cropSpec(crop.species).growth_seconds-delay+.002;
+   crop.water.forEach(w=>{w.status='manual';w.wait=0;});
+   state.spells.push({id:'spell-'+state.nextId++,kind:'multiply',targetPlantId:crop.id,exposureApplied:true,
+     x:crop.x,z:crop.z,radius:1,remaining:delay-(adjacent?5e-10:.003)});
+ }
  const save=serialize(state),holdId=52,ports=new MessageChannel();
  let ready,releaseReady,replacement,attached=false;
  const withheld=new Promise(resolve=>{releaseReady=resolve;});
@@ -658,16 +673,21 @@ for(const wall of [true,false])for(const phase of ['READY','GO'])test(`terminal 
  });
  try{
   let command;
+  const priorEvents=[];
   for(let i=0;i<20&&!ready;i++){
    let completed=false;
-   command=Promise.resolve(f.command({kind:'advance',seconds:.05,nightFastForward:false}));
+   command=Promise.resolve(f.command({kind:'advance',seconds:.05,nightFastForward:fast}));
    command.then(()=>{completed=true;},()=>{completed=true;});
    await untilProduction(f,()=>completed||ready,{publish:false});
-   if(!ready)await command;
+   if(!ready)priorEvents.push(...(await command).events);
   }
   assert(ready);
   const prepared=wall?ready.resources.nativeBarrierAddition:ready.resources.preparedWorkdayShield;
   const preparedBoundary=ready.resources.worldBoundary;
+  if(!wall){
+    assert.equal(prepared.rate,fast?5:1);
+    if(fast)assert(prepared.end-prepared.boundary.effectiveTime>.02);
+  }
   let committed;
   if(phase==='GO'){
    releaseReady();
@@ -683,6 +703,7 @@ for(const wall of [true,false])for(const phase of ['READY','GO'])test(`terminal 
   if(phase==='READY'){
    assert.deepEqual(result.nativeWorldResources??[],[]);
    assert.equal(result.pendingRuinRecoveryCut.worldBoundary,null);
+   assert(!result.events.some(row=>row.type==='CropMatured'));
    assert(!ready.committed);
   }
   const ack=await retired;
@@ -711,14 +732,23 @@ for(const wall of [true,false])for(const phase of ['READY','GO'])test(`terminal 
   assert.deepEqual(submitted.worldBoundary,previous);assert.equal(submitted.elapsed,at);
   await f.attachRecoveredResources(replacement);attached=true;
   assert(f.authority.resumeNativeIntentProduction(hold));
-  const published=phase==='READY'?await f.command({kind:'advance',seconds:result.pendingRuinRecoveryCut.remainingSeconds,nightFastForward:false}):committed;
+  const published=phase==='READY'?await f.command({kind:'advance',seconds:result.pendingRuinRecoveryCut.remainingSeconds,nightFastForward:fast}):committed;
   const [resource]=published.nativeWorldResources,binding=resource.nativeBarrierAdditionBinding;
   assert.equal(resource.worldBoundary.ticket,preparedBoundary.ticket+(phase==='READY'?1:0));
   assert.equal(resource.worldBoundary.effectiveTime,wall?prepared.collapse.end:prepared.end);
+  assert(Math.abs(resource.worldBoundary.effectiveTime-state.elapsed-delay)<1e-8);
   const expectedId=wall?prepared.removals[0].entityId:null;
   if(wall)assert.deepEqual(binding.reference.shieldExpiry,prepared.shieldExpiry);
   else assert.deepEqual(resource.nativeShield,{...prepared.shield,spell:{...prepared.shield.spell,remaining:0}});
   assert.deepEqual(published.events.filter(row=>row.type==='StructureRuined').map(row=>row.targetId),wall?[expectedId]:[]);
+  if(maturity){
+   const ended=[...priorEvents,...(phase==='READY'?result.events:[]),...published.events].filter(row=>row.type==='AgriculturalSpellEnded');
+   assert.equal(ended.length,1);
+   assert.equal(ended[0].simulationTime,adjacent?prepared.end:preparedBoundary.effectiveTime);
+   for(const kind of ['CropMatured','HarvestRequested'])
+    assert.deepEqual(published.events.filter(row=>row.type===kind).map(row=>row.targetId),[crop.id]);
+   assert.deepEqual(JSON.parse(published.snapshot).tasks.filter(row=>row.targetId===crop.id).map(row=>[row.kind,row.workerId]),[['harvest',null]]);
+  }
   if(phase==='READY'){
    const packet=f.records.findLast(record=>record.kind===(wall?'barrier-addition':'shield')).packet;
    await pump(f,packet.presented);

@@ -1413,6 +1413,14 @@ ya en t53,900 porque Hosted había completado el tramo restante. El
 checkpoint conservó las dos murallas y excluyó el Escudo en ambos casos.
 [Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
 
+Entre cambios de turno, la caducidad de un Escudo con los civiles
+refugiados readmite el mismo subpaso a velocidad normal y a ×5. Si un
+hechizo agrícola termina antes, Hosted confirma ese hecho primero. Si
+un cultivo madura en el subpaso del Escudo, WASM acepta únicamente el
+alta de un trabajo agrícola sin asignar. El relevo conserva el reloj
+del ticket y el orden de los hechos de Game.
+[Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

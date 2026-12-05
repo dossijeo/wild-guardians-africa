@@ -141,6 +141,55 @@
       "buildReceipt": ".cache/a6-pending-wall-ruin/workday-sheltered-vite.log"
     }
   },
+  "shelteredStandaloneBetweenCalendarBoundaries": {
+    "base": "bc01f2f2c",
+    "fixture": "Desierto 983, recarga tras Home19. Los controles parten a hora civil 275 o 310, con un Escudo activo y dos murallas intactas. En la primera partida se ajustan el fin de Multiplicar y la madurez del mijo de la ranura.",
+    "baseline": ".cache/a6-pending-wall-ruin/sheltered-shield-night-baseline.tap",
+    "maturityWithoutCropTaskAllowance": ".cache/a6-pending-wall-ruin/sheltered-shield-crop-maturity-red.tap",
+    "nearSimultaneousSpellsBeforeClockFix": ".cache/a6-pending-wall-ruin/sheltered-shield-clock-adjacent-red.tap",
+    "standaloneSHA256": "c00d4ec77d08be0d7fc3956319b918c6a67a0a19f2b1872b4cecb1ba33d2cc3e",
+    "threadedSHA256": "b2955671d6b89bd624071b70e1d70e1410604fb2b0d693b6d5f7a5ea0d2a63c1",
+    "hardware": {
+      "entry": "Continuar en Edge con Draw remoto, WebGPU Worker y NVIDIA.",
+      "eveningReady": {
+        "firstReplacement": {"draw": 1, "elapsed": 53.872, "worldBoundary": null},
+        "readmitted": {"draw": 2, "ticket": 2, "effectiveTime": 53.875},
+        "drainedFrame": 20,
+        "receipt": ".cache/a6-pending-wall-ruin/sheltered-shield-evening-ready-browser.json"
+      },
+      "eveningGo": {
+        "firstReplacement": {"draw": 1, "elapsed": 53.875, "ticket": 1, "effectiveTime": 53.875},
+        "originalSubmitted": false,
+        "drainedFrame": 15,
+        "receipt": ".cache/a6-pending-wall-ruin/sheltered-shield-evening-go-browser.json"
+      },
+      "fastReady": {
+        "firstReplacement": {"draw": 1, "elapsed": 53.9, "worldBoundary": null},
+        "readmitted": {"draw": 3, "ticket": 2, "effectiveTime": 53.925},
+        "drainedFrame": 20,
+        "receipt": ".cache/a6-pending-wall-ruin/sheltered-shield-fast-ready-browser.json"
+      },
+      "fastGo": {
+        "firstReplacement": {"draw": 1, "elapsed": 54, "ticket": 1, "effectiveTime": 53.925},
+        "originalSubmitted": false,
+        "drainedFrame": 29,
+        "receipt": ".cache/a6-pending-wall-ruin/sheltered-shield-fast-go-browser.json"
+      }
+    },
+    "events": "En cada relevo de la tarde, AgriculturalSpellEnded se confirma una vez a t53,872 y CropMatured y HarvestRequested se confirman una vez a t53,875. Los cuatro checkpoints excluyen el Escudo y conservan ambas murallas. A ×5 se reservaron 25 ms de simulación, equivalentes a 5 ms reales.",
+    "scope": "Civil refugiado, sin cuerpos nativos ni motores de portón. El control de tolerancia usa Game, WASM y Draw determinista.",
+    "validation": {
+      "regression": {"passed": 460, "failed": 5, "receipt": ".cache/a6-pending-wall-ruin/sheltered-shield-clock-regression.tap"},
+      "preexistingFailures": "Las cinco culturas fallan QA-100 al esperar dos impactos sobre el trabajador y recibir uno. Se reprodujo el mismo resultado con Game de bc01f2f2c.",
+      "baselineRaidMotion": ".cache/a6-pending-wall-ruin/sheltered-shield-clock-baseline-raid-motion.tap",
+      "webgpuBuild": ".cache/a6-pending-wall-ruin/sheltered-shield-clock-vite.log",
+      "threadedRuntime": ".cache/a6-pending-wall-ruin/sheltered-shield-clock-pthread.json"
+    },
+    "simultaneousFastWall": {
+      "status": "Pendiente. Game emite StructureRuined junto con un recurso kind4 de Escudo y nunca prepara el paquete combinado kind2.",
+      "receipt": ".cache/a6-pending-wall-ruin/sheltered-fast-wall-shield-cut.tap"
+    }
+  },
   "followup": {
     "case": "Dos derrumbes en subpasos distintos dentro de una misma orden de avance de 0,2 s",
     "failure": "Native wall ruin cannot share another advance owner",

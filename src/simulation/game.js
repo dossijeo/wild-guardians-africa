@@ -2155,27 +2155,43 @@ export function advanceReal(s,seconds,nav,options={}) {
         const eligibleWall=item=>item.kind==='wall'&&!item.gate&&dueCollapse(item);
         const workdayEnd=endOfWorkday&&!s.structures.some(dueCollapse);
         const shelteredWallWorkday=shelteredWorkdayEnd&&s.structures.every(item=>!dueCollapse(item)||eligibleWall(item));
+        const earlierMagic=s.spells.reduce((first,spell)=>
+          spell!==shield&&spell.remaining>1e-9?Math.min(first,spell.remaining):first,Infinity);
+        const shelteredCut=!s.raid&&options.allowShelteredShieldExpiry?.()===true&&
+          (!crossesCalendar||shelteredWorkdayEnd)&&!s.structures.some(dueCollapse)&&workersSheltered();
+        if(expireShield&&shelteredCut&&earlierMagic<prefix-1e-9){
+          // Finish the earlier spell before holding the Shield's one native step.
+          tick(s,earlierMagic,nav,{clockRate:speed});
+          const realDuration=earlierMagic/speed;
+          left=remainingBeforeSubstep-realDuration;
+          onClockSegment?.({start,end:s.elapsed,realDuration,rate:speed});
+          onTick?.();
+          continue;
+        }
+        // Tick expires spells within its clock tolerance at the first elapsed
+        // time in that group. Reserve that same time for the native removal.
+        const expiryStep=shelteredCut?Math.min(prefix,earlierMagic):prefix;
         const reachExpiry=(solidWallRuin,allowWorkdayEnd=false)=>{
           // A sheltered cohort has no new Home request at the end of the shift.
           const safeWorkday=workdayEnd&&allowWorkdayEnd||
             shelteredWorkdayEnd&&workersSheltered()&&(workdayEnd||solidWallRuin&&shelteredWallWorkday);
           if(!(prefix>0)||crossesCalendar&&!safeWorkday)
             throw Error('Native shield expiry coincides with another simulation boundary');
-          tick(s,prefix,nav,{clockRate:speed,expiringShield:shield,solidWallRuin});
+          tick(s,expiryStep,nav,{clockRate:speed,expiringShield:shield,solidWallRuin});
         };
         const walls=speed===1&&prefix>0&&options.prepareSolidWallRuin&&(!crossesCalendar||shelteredWallWorkday)&&
-          !s.spells.some(spell=>spell!==shield&&spell.remaining>1e-9&&spell.remaining<prefix-1e-9)?
+          earlierMagic>=prefix-1e-9?
           s.structures.filter(eligibleWall):[];
         const joint=walls.length&&options.prepareSolidWallRuin(walls,prefix,
           consume=>reachExpiry({walls:new Set(walls),consume}),shield);
         const expiry=joint||expireShield?.(shield,allowWorkdayEnd=>reachExpiry(null,allowWorkdayEnd),
-          {crossesCalendar,workdayEnd,shelteredWorkdayEnd,end:s.elapsed+prefix});
+          {crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,end:s.elapsed+expiryStep,rate:speed});
         if(expiry)return expiry.then(result=>{
           if(result?.pendingRuinRecovery)return {...result,remainingSeconds:remainingBeforeSubstep};
           if(joint||result?.phase==='shield-expiry'){
             if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
             if(onTick)onTick();
-            const tail=(span-prefix)/speed,remaining=left+tail;
+            const tail=(span-expiryStep)/speed,remaining=left+tail;
             return {centerMotionPublication:result,remainingSeconds:remaining>1e-9?remaining:0,
               ...(tail>1e-9?{substepTailSeconds:tail}:{})};
           }

@@ -4,21 +4,22 @@ import {copyNativeHomeRequestReference,sameNativeHomeRequestReference as sameHom
 import {copyNativeIdleCycleAttestation} from './native-idle-cycle.js';
 
 export const workdayShieldEnd=cut=>cut.home?.requestedAt??cut.end;
+export const workdayShieldRate=cut=>cut.version===2?cut.rate:1;
 export const workdayShieldIntentDelta=cut=>Number(cut.version===1);
 
 export function workdaySource(value){
  const boundary=copyNativeWorldBoundary(value?.boundary),previous=copyNativeWorldBoundary(value?.previous);
  const shield=copyNativeShieldWorld(value?.shield,4,{proposal:true});
  if(value?.version===2){
-   const {initialClock,intent,end}=value;
+   const {initialClock,intent,end,rate}=value;
    if(!boundary||!Number.isSafeInteger(initialClock)||initialClock<1||!Number.isSafeInteger(intent)||intent<0||
       previous&&(previous.authorityEpoch!==boundary.authorityEpoch||previous.nativeSession!==boundary.nativeSession||
         previous.ticket>=boundary.ticket||previous.effectiveTime>boundary.effectiveTime)||
-      !Number.isFinite(end)||end<=boundary.effectiveTime||end-boundary.effectiveTime>.020000001||
+      ![1,5].includes(rate)||!Number.isFinite(end)||end<=boundary.effectiveTime||end-boundary.effectiveTime>.02*rate+1e-9||
       shield.spell.remaining<=0||Math.abs(shield.spell.remaining-(end-boundary.effectiveTime))>1e-9||
-      Object.keys(value).some(key=>!['version','boundary','previous','initialClock','intent','end','shield'].includes(key)))
+      Object.keys(value).some(key=>!['version','boundary','previous','initialClock','intent','end','rate','shield'].includes(key)))
      throw Error('Invalid prepared sheltered workday Shield source');
-   return Object.freeze({version:2,boundary,previous,initialClock,intent,end,shield});
+   return Object.freeze({version:2,boundary,previous,initialClock,intent,end,rate,shield});
  }
  const home=copyNativeHomeRequestReference(value?.home);
  const idle=copyNativeIdleCycleAttestation(value?.idle);

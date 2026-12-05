@@ -1,4 +1,4 @@
-import {workdaySource,sameWorkday,verifiesWorkday,workdayShieldIntentDelta} from '../world/native-shield-workday.js';
+import {workdaySource,sameWorkday,verifiesWorkday,workdayShieldEnd,workdayShieldIntentDelta,workdayShieldRate} from '../world/native-shield-workday.js';
 import {sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {recoveredStoppedGates,recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
 import {carryStopSubmission,nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
@@ -1528,6 +1528,16 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
         throw Error('Invalid retained Shield expiry after a crop strike');
       packet.metadata.preparedShieldCropExpiry=proof;
     }
+    if(packet.metadata.preparedWorkdayShield){
+      const cut=workdaySource(packet.metadata.preparedWorkdayShield),end=workdayShieldEnd(cut),rate=workdayShieldRate(cut);
+      const segment=clock.segments?.[0];
+      if(packet.metadata.preparedCenterRuin||packet.metadata.preparedShieldCropStop||packet.metadata.preparedShieldCropExpiry||
+         Object.keys(packet.metadata).some(key=>key.endsWith('Template'))||!sameNativeWorldBoundary(cut.boundary,boundary)||
+         clock.elapsed!==boundary.effectiveTime||clock.safeUntil!==end||clock.paused!==false||clock.segments?.length!==1||
+         segment?.start!==clock.elapsed||segment.end!==end||segment.rate!==rate||segment.realDuration!==(end-clock.elapsed)/rate)
+        throw Error('Prepared Shield clock differs from its reserved substep');
+      packet.metadata.preparedWorkdayShield=cut;
+    }
     if(packet.metadata.preparedCenterRuin){
       const ruin=centerSource(packet.metadata.preparedCenterRuin);
       if(Object.keys(packet.metadata).some(key=>key.endsWith('Template'))||
@@ -2738,6 +2748,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                if(!pending||pending.sequence!==hold.preparedFrameSequence||!sameWorkday(cut,pending.metadata.preparedWorkdayShield)||
                   !sameNativeWorldBoundary(cut.previous,nativeWorldBoundary)||!verifiesWorkday(cut,boundary,message.acquiredWorkdayShield)||
                   status.sequence!==hold.sequence+workdayShieldIntentDelta(cut)||status.clock.clockSequence!==hold.clockSequence+1||
+                  status.clock.rate!==workdayShieldRate(cut)||
                   (cut.version===2?pending.preparedClockBindings.some(binding=>binding.nativeClockKey):
                     !routeControl.workdayHomeCurrent(cut.home)||!pending.preparedClockBindings.some(binding=>binding.semantic==='relative'&&
                       nativeIdleCycleAttestationCovers(cut.idle,binding.nativeIdleCycle))))throw Error('Workday Shield GO differs from the civil cohort');

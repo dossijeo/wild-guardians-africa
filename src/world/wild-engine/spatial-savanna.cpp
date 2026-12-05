@@ -3608,11 +3608,11 @@ EMSCRIPTEN_KEEPALIVE int spatial_solid_wall_shield_expiry_consume(double session
 }
 
 EMSCRIPTEN_KEEPALIVE int spatial_workday_shield_expiry_stage(int polygon,double x,double z,double radius,
-    double actor,double body,double cycle,double end,double village,double homeX,double homeZ){
+    double actor,double body,double cycle,double end,double village,double homeX,double homeZ,double rate){
   const auto it=polygonIndex().byId.find(polygon);
   if(it==polygonIndex().byId.end()||it->second.passMask!=1)return -2;
   const SpatialWorldProposalInput input{4,0,{}, {polygon},std::nullopt,true};
-  const int status=stageWorkdayShieldExpiry(input,polygonMutation(it->second),{polygon,x,z,radius},actor,body,cycle,end,village,homeX,homeZ);
+  const int status=stageWorkdayShieldExpiry(input,polygonMutation(it->second),{polygon,x,z,radius},actor,body,cycle,end,village,homeX,homeZ,rate);
   if(status!=1)return status;
   std::array<double,6> id{};
   if(spatialIntentWorldProposalSnapshot(id)!=1)return -2;

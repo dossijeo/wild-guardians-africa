@@ -3845,10 +3845,10 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
        capture:worldBoundary=>{
         const captured={...session.core.captureNativeWorldProposalResources(worldBoundary,shield.crop),worldBoundary,nativeShield:pendingShield};
         if(shield.workdayCut){
-          const {cycle,end}=shield.workdayCut,clock=nativeCausalClock();
+          const {cycle,end,rate}=shield.workdayCut,clock=nativeCausalClock();
           if(!cycle){
             workday=workdaySource({version:2,boundary:worldBoundary,previous:nativeWorldBoundary(),initialClock:clock.clockSequence,
-              intent:clock.intentSequence,end,shield:pendingShield});
+              intent:clock.intentSequence,end,rate,shield:pendingShield});
             return {...captured,preparedWorkdayShield:workday};
           }
           const r=cycle.reference,q=nativeIdleCycleBodyState(r.sourceBody);
@@ -3892,12 +3892,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(integers.length)new Int32Array(wasm.memory.buffer,ip,integers.length).set(integers);
 
       if(shield?.workdayCut){
-        const {cycle,end}=shield.workdayCut,{x,z,radius}=pendingShield.spell;
-        if(!cycle)return wasm.spatial_workday_shield_expiry_stage(pendingShield.polygonId,x,z,radius,0,0,0,end,0,0,0);
+        const {cycle,end,rate}=shield.workdayCut,{x,z,radius}=pendingShield.spell;
+        if(!cycle)return wasm.spatial_workday_shield_expiry_stage(pendingShield.polygonId,x,z,radius,0,0,0,end,0,0,0,rate);
         const worker=owningState.workers.find(row=>numericId(row.id)===cycle.reference.actorId);
         const village=owningState.villages.find(row=>row.id===worker.villageId),goal=village.entry??village;
         return wasm.spatial_workday_shield_expiry_stage(pendingShield.polygonId,x,z,radius,cycle.reference.actorId,
-          cycle.reference.bodyId,cycle.cycleSequence,end,numericId(village.id),goal.x,goal.z);
+          cycle.reference.bodyId,cycle.cycleSequence,end,numericId(village.id),goal.x,goal.z,1);
       }
       if(shield?.crop){
         const crop=shield.crop,h=crop.routeHandle;

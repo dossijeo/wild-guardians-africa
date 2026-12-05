@@ -1,4 +1,4 @@
-import {workdaySource,sameWorkday,verifiesWorkday,workdayShieldIntentDelta} from '../world/native-shield-workday.js';
+import {workdaySource,sameWorkday,verifiesWorkday,workdayShieldIntentDelta,workdayShieldRate} from '../world/native-shield-workday.js';
 import {copyNativeShieldCropExpiry,sameNativeShieldCropExpiry} from '../world/native-shield-world.js';
 import {centerRuinClockRevocations,centerSource,sameCenter,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeIdleCycleRecoveryPhase,copyNativeRecoveryGroup,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,MAX_RECOVERED_WORKERS,nativeRecoveryCovers,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredGateRemovalReference,recoveredNativeGateSamples,recoveredSharedWorkerGate,recoveredWorkerGateIds,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery} from '../world/native-worker-route-recovery.js';
@@ -408,7 +408,8 @@ export function createNativeIntentControlPublication({port,session,observe,
     }
     if(acquiredWorkdayShield||committed&&hold.preparedWorkdayShield){
       if(!committed||!verifiesWorkday(hold.preparedWorkdayShield,nextBoundary,acquiredWorkdayShield)||
-         clock.clockSequence!==hold.clockSequence+1||sentSequence!==hold.sequence+workdayShieldIntentDelta(hold.preparedWorkdayShield))
+         clock.clockSequence!==hold.clockSequence+1||clock.rate!==workdayShieldRate(hold.preparedWorkdayShield)||
+         sentSequence!==hold.sequence+workdayShieldIntentDelta(hold.preparedWorkdayShield))
         throw Error('Workday Shield release differs from source');
     }
     if(acquiredCenterRuin||committed&&hold.preparedCenterRuin){
