@@ -655,6 +655,10 @@ const shelteredExpiryCases=[
  {label:'wall and Shield',time:250-.725,wall:true,delay:.725},
  {label:'wall and Shield at ×5',time:310,wall:true,delay:.775,fast:true},
  {label:'wall and Shield at dawn at ×5',time:600-.775,wall:true,delay:.775,fast:true,dawn:true},
+ {label:'wall alone at dawn at ×5',time:600-.775,wall:true,delay:.775,fast:true,dawn:true,noShield:true},
+ {label:'Shield alone at dawn at ×5',time:600-.775,delay:.775,fast:true,dawn:true},
+ {label:'wall alone at dawn at ×1',time:600-.725,wall:true,delay:.725,dawn:true,noShield:true},
+ {label:'Shield alone at dawn at ×1',time:600-.725,delay:.725,dawn:true},
  {label:'wall and Shield after Multiplicar at ×5',time:310,wall:true,delay:.775,fast:true,earlierSpell:true},
  {label:'two walls and Shield at ×5',time:310,wall:true,secondWall:true,delay:.775,fast:true},
  {label:'wall after Shield at ×5',time:310,wall:true,delay:.775,fast:true,shieldFirst:true},
@@ -772,7 +776,7 @@ test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{tim
   const [resource]=published.nativeWorldResources,binding=resource.nativeBarrierAdditionBinding;
   assert.equal(resource.worldBoundary.ticket,preparedBoundary.ticket+(phase==='READY'?1:0));
   assert.equal(resource.worldBoundary.effectiveTime,cut.end);
-  const expectedSpan=noShield ? .85 : shieldFirst ? .8 : delay;
+  const expectedSpan=noShield&&!dawn ? .85 : shieldFirst ? .8 : delay;
   assert(Math.abs(resource.worldBoundary.effectiveTime-state.elapsed-expectedSpan)<1e-8);
   if(wall){
    assert.deepEqual((prepared.removals??[prepared.removal]).map(row=>row.entityId),expectedWalls);
@@ -799,13 +803,16 @@ test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{tim
   const snapshot=JSON.parse(checkpoint.snapshot);
   if(dawn){
    assert.deepEqual(snapshot.workers,[]);
+   assert.equal(snapshot.elapsed,cut.end);
    assert.equal(snapshot.time,0);
    assert.equal(snapshot.day,expectedDawn.day);
    assert.equal(snapshot.completedNights,expectedDawn.completedNights);
    assert(snapshot.pauses.includes('hiring'));
    assert.deepEqual(published.events.filter(row=>['StructureRuined','Dawn'].includes(row.type))
-     .map(row=>[row.type,row.simulationTime]),[['StructureRuined',cut.end],['Dawn',cut.end]]);
-   if(phase==='GO'){
+     .map(row=>[row.type,row.simulationTime]),[...(wall?[['StructureRuined',cut.end]]:[]),['Dawn',cut.end]]);
+   assert.deepEqual(checkpoint.nativeAuthorityCheckpoint.wallOwners.map(row=>row.entityId)
+     .filter(id=>id==='structure-749'||id==='structure-774').sort(),wall?['structure-774']:['structure-749','structure-774']);
+   if(phase==='GO'&&wall&&!noShield){
     const first=await f.command({kind:'cinematicStart',act:1});
     const retry=await f.command({kind:'cinematicStart',act:1});
     assert.equal(first.value,true);

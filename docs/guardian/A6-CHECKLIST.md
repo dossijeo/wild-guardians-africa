@@ -1452,6 +1452,15 @@ Con READY retenido conserva el refugio anterior hasta readmitir la
 retirada. La cinemática espera a que el sustituto acepte comandos.
 [Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
 
+En ese mismo amanecer, la caída aislada de una Zarza adquiere kind2 y
+una caducidad aislada de Escudo adquiere kind4. Cada relevo verifica la
+identidad del obstáculo y la plantilla del turno correspondiente.
+Se conserva la reserva hasta el subpaso de Game, siguiendo la separación
+entre encolar la retirada y revalidar su referencia al consumirla que
+usa [Detour TileCache 1.6.0](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp#L449-L461)
+en su [bucle de actualización](https://github.com/recastnavigation/recastnavigation/blob/v1.6.0/DetourTileCache/Source/DetourTileCache.cpp#L502-L554).
+[Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

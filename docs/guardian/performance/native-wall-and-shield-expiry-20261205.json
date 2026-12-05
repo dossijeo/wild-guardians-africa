@@ -302,9 +302,36 @@
     "regression": {"passed": 451, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/dawn-regression.tap"},
     "webgpuBuild": ".cache/a6-pending-wall-ruin/dawn-vite.log",
     "followup": {
-      "case": "Zarza sin Escudo y Escudo sin derrumbe al amanecer. En ambos controles READY no se emite para la mutación aislada.",
+      "case": "La preimagen no emitía READY para la Zarza sin Escudo ni para el Escudo sin derrumbe al amanecer. Véase standaloneExpiryAtDawn.",
       "receipt": ".cache/a6-pending-wall-ruin/standalone-dawn-next-baseline.tap"
     }
+  },
+  "standaloneExpiryAtDawn": {
+    "base": "62e4c3f8e",
+    "fixture": "Dos guardados de Desierto 983 con el civil refugiado y el plan nocturno terminado. El primero conserva dos murallas y programa la caducidad de un Escudo. El segundo se genera sin Escudo con WASM y programa únicamente el derrumbe de structure-749. Reloj civil 599,225, a ×5 en NVIDIA.",
+    "effectiveTime": 53.925,
+    "shield": {
+      "kind": 4,
+      "events": ["Dawn"],
+      "wallOwners": ["structure-749", "structure-774"],
+      "readyLoss": {"firstReplacementDraw": 1, "readmittedDraw": 3, "ticket": 2, "drainedFrame": 36, "receipt": ".cache/a6-pending-wall-ruin/sheltered-dawn-shield-only-ready-browser.json"},
+      "goLoss": {"firstReplacementDraw": 1, "ticket": 1, "originalSubmitted": false, "drainedFrame": 26, "receipt": ".cache/a6-pending-wall-ruin/sheltered-dawn-shield-only-go-browser.json"}
+    },
+    "wall": {
+      "kind": 2,
+      "events": ["StructureRuined", "Dawn"],
+      "wallOwners": ["structure-774"],
+      "readyLoss": {"firstReplacementDraw": 1, "readmittedDraw": 3, "ticket": 2, "drainedFrame": 30, "receipt": ".cache/a6-pending-wall-ruin/sheltered-dawn-wall-only-ready-browser.json"},
+      "goLoss": {"firstReplacementDraw": 1, "ticket": 1, "originalSubmitted": false, "ruinTriangles": 3175, "drainedFrame": 27, "receipt": ".cache/a6-pending-wall-ruin/sheltered-dawn-wall-only-go-browser.json"}
+    },
+    "validation": "En las cuatro pasadas se abrió Continuar, el primer Draw del sustituto acreditó el turno correspondiente, se saltó la cinemática y se abrió la contratación del día 16 a reloj civil cero. Se verificaron los obstáculos en el checkpoint, el guardado y el drenaje. El arnés sale usando la función de menú del producto. La pasada descartada de la Zarza conservaba el polígono del Escudo en el fixture y falló correctamente la reconstrucción. Se repitió desde un checkpoint creado por la autoridad sin ese polígono.",
+    "regression": {"passed": 459, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/standalone-dawn-regression.tap"},
+    "sequentialControl": {
+      "case": "En CPU, un primer ticket ya adquirido a t53,850 precede a la otra retirada al amanecer. Los dos órdenes se recuperan en READY y GO. Si la Zarza cae primero y se pierde READY del Escudo, el primer cuadro recupera el ticket anterior de la Zarza y el FIFO admite después el Escudo.",
+      "passed": 4,
+      "receipt": ".cache/a6-pending-wall-ruin/sequence-at-dawn-authorized-world.tap"
+    },
+    "webgpuBuild": ".cache/a6-pending-wall-ruin/standalone-dawn-vite.log"
   },
   "followup": {
     "case": "Dos derrumbes en subpasos distintos dentro de una misma orden de avance de 0,2 s",

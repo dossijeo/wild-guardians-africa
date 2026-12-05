@@ -37,8 +37,9 @@ export function copyPendingWorkerRecovery(value){
         (acquired?(!Number.isFinite(at)||at<shield.end||acquired.effectiveTime!==shield.end||
           !sameNativeWorldBoundary(acquired,{...shield.boundary,effectiveTime:shield.end})):at!==shield.boundary.effectiveTime))||
       !Array.isArray(workers)||workers.length>1024||
-      (dawn===undefined?!workers.length:!dawn||workers.length!==0||!wall?.collapse||!coldRefugeWallCommitted(wall)||
-        at!==wall.collapse.end||!isId(dawn.day)||!isId(dawn.completedNights)||![null,'defeat','victory'].includes(dawn.result)||
+      (dawn===undefined?!workers.length:!dawn||workers.length!==0||
+        (wall?(!wall.collapse||!coldRefugeWallCommitted(wall)||at!==wall.collapse.end):!acquired||at!==shield.end)||
+        !isId(dawn.day)||!isId(dawn.completedNights)||![null,'defeat','victory'].includes(dawn.result)||
         Object.keys(dawn).some(key=>!['day','completedNights','result'].includes(key)))||
       workers.some((worker,index)=>!isId(worker?.actorId)||!isId(worker.villageId)||
         index>0&&workers[index-1].actorId>=worker.actorId||

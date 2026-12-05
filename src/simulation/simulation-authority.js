@@ -1843,6 +1843,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         ...(worldBoundary===null&&(owner.uncommitted.shelteredWall||owner.uncommitted.coldRefugeShield)?{coldRefuge:true}:{})}};
     })();
   }
+  function shelteredDawnEvidence({day,completedNights,eventStart},end){
+    const type=game.result==='defeat'?'GameOver':game.result==='victory'?'CampaignWon':'Dawn';
+    if(game.elapsed!==end||game.time!==0||game.day!==day+1||game.completedNights!==completedNights+1||
+       game.workers.length||game.raid||session.core.wasm.spatial_body_count()!==0||
+       !events.slice(eventStart).some(event=>event.type===type&&event.simulationTime===end))return null;
+    return {day:game.day,completedNights:game.completedNights,result:game.result??null};
+  }
   function prepareSolidWallRuin(walls,span,advanceSubstep,expiringShield=null,rate=1){
     const at=game.elapsed,end=at+span;
     const targets=new Set(walls.map(wall=>wall.id));
@@ -1936,15 +1943,11 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
           if(hold&&!closed&&!consumer.connections().current?.closed)consumer.releaseGpuAfterMutation(hold,{committed:false});
           throw error;
         }finally{finishFence();}
-        const {day,completedNights}=game;
-        const sheltered=!!owner.uncommitted.shelteredWall,eventStart=events.length;
+        const dawnSource=owner.uncommitted.shelteredWall&&{day:game.day,completedNights:game.completedNights,eventStart:events.length};
         owner.uncommitted=null;advanceSubstep(draft.consume);
         const result=draft.finish();
-        const dawnEvent=game.result==='defeat'?'GameOver':game.result==='victory'?'CampaignWon':'Dawn';
-        if(sheltered&&game.time===0&&game.day===day+1&&game.completedNights===completedNights+1&&!game.workers.length&&
-           events.slice(eventStart).some(event=>event.type===dawnEvent&&event.simulationTime===result.worldBoundary.effectiveTime)){
-          shelteredWallDawn={worldBoundary:result.worldBoundary,dawn:{day:game.day,completedNights:game.completedNights,result:game.result??null}};
-        }
+        const dawn=dawnSource&&shelteredDawnEvidence(dawnSource,result.worldBoundary.effectiveTime);
+        if(dawn)shelteredWallDawn={worldBoundary:result.worldBoundary,dawn};
         if(expiringShield)nav.setState(game);
         planner.flushNativeIntentControl();
         if(!prepared.commit(result))throw Error('Native wall ruin did not commit its graphical resources');
@@ -2116,8 +2119,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const owner={controller:new AbortController(),resources:nativeResourcePreparation,control:nativeIntentControl,receipt:null};
     if(workdayCut){owner.consumer=owner.control;centerRuinAdvance=owner;}else shieldAdvance=owner;
     const workers=game.workers.slice(),motion=workers.map(captureShieldExpiryWorker);
-    const civil=()=>!game.raid&&workers.length>0&&game.workers.length===workers.length&&
-      workers.every((worker,index)=>game.workers[index]===worker&&motion[index]?.());
+    let dawn=null;
+    const civil=()=>!game.raid&&(dawn?game.workers.length===0&&session.core.wasm.spatial_body_count()===0:
+      workers.length>0&&game.workers.length===workers.length&&
+      workers.every((worker,index)=>game.workers[index]===worker&&motion[index]?.()));
     const stopped=game.raid&&qualifyAnimalCrop?game.raid.animals[0]:null;
     const stoppedCurrent=()=>{
       if(!stopped||game.raid?.animals.length!==1||game.raid.animals[0]!==stopped||
@@ -2192,8 +2197,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     let at=game.elapsed,workdayRequest=null;
     if(workdayCut)owner.uncommitted={at,worldBoundary:planner.nativeWorldResourceBoundary()};
     const advanceBoundary=()=>{
+      const dawnSource=shelteredCut?.dawn&&{day:game.day,completedNights:game.completedNights,eventStart:events.length};
       advanceToExpiry(workdayCut!==null);
       at=game.elapsed;
+      if(dawnSource)dawn=shelteredDawnEvidence(dawnSource,shelteredCut.end);
       if(workdayHome){
         const {worker,cycle}=workdayHome,id=worker.id;
         const home=planner.nativeHomeRequestReference(id);
@@ -2238,7 +2245,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       if(recovery)return recovery;
       throw error;
     }
-    if(shelteredCut)shelteredWorkdayShield={prepared:result.acquiredWorkdayShield.prepared,acquired:result.worldBoundary};
+    if(shelteredCut)shelteredWorkdayShield={
+      prepared:result.acquiredWorkdayShield.prepared,acquired:result.worldBoundary,...(dawn?{dawn}:{})};
     if(workdayRequest)shieldWorkdayHome=copyPendingWorkerRecovery({version:6,at,home:workdayRequest,
       idleCycle:workdayHome.cycle,worldBoundary:result.worldBoundary,shield:result.resources.nativeShield});
     if(nativeWorkerLifecycle&&!game.raid)
@@ -3125,11 +3133,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return shelteredWorkerEvidence({wall,...(dawn?{dawn}:{})});
   }
   function shelteredShieldRecovery(shield){
-    if(!shield||closed||!civilShieldPhysicsAvailable()||!game.workers.length||
+    if(!shield||closed||!civilShieldPhysicsAvailable()||(game.workers.length===0)!==!!shield.dawn||
        !game.workers.every(worker=>planner.nativeWorkerHomeInactive(worker.id))||session.core.wasm.spatial_body_count()!==0||
        !sameNativeWorldBoundary(planner.nativeWorldResourceBoundary(),shelteredWorkerWorld({shield}))||
        session.shieldPolygonId(shield.prepared.shield.spell.id)!==(shield.acquired?null:shield.prepared.shield.polygonId))return null;
-    return shelteredWorkerEvidence({shield});
+    const {dawn,...source}=shield;
+    return shelteredWorkerEvidence({shield:source,...(dawn?{dawn}:{})});
   }
   function pendingWorkerRecovery({unpublishedTask=false}={}){
     if(!unpublishedTask){
@@ -4502,13 +4511,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        options.allowShelteredWorldCut=()=>civilShieldPhysicsAvailable()&&
          nativeGateOwners.length===0&&session.core.wasm.spatial_body_count()===0;
      if(shieldDue&&(qualifyShieldExpiry||civilShieldClock))
-       options.expireShield=(spell,advanceToExpiry,{crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,end,rate})=>{
+       options.expireShield=(spell,advanceToExpiry,{crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,shelteredDawn,end,rate})=>{
          if(civilShieldClock&&workdayEnd&&game.workers.length===1){
            const worker=game.workers[0],cycle=worker.nativeRouteAdmission==='native-idle'&&planner.nativeIdleCycleBinding(worker.id);
            if(cycle)return expireNativeShield(spell,advanceToExpiry,{workdayHome:{worker,cycle,end}});
          }
          if(shelteredCut)
-           return expireNativeShield(spell,advanceToExpiry,{shelteredCut:{end,rate}});
+           return expireNativeShield(spell,advanceToExpiry,{shelteredCut:{end,rate,dawn:shelteredDawn}});
          if(crossesCalendar&&!(shelteredWorkdayEnd&&workdayEnd)&&!qualifyShieldExpiry&&
             !game.structures.some(row=>row.kind==='wall'&&!row.gate&&row.status==='collapsing'))return null;
          return expireNativeShield(spell,advanceToExpiry);

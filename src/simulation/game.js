@@ -2128,6 +2128,8 @@ export function advanceReal(s,seconds,nav,options={}) {
   const workersSheltered=()=>s.workers.length>0&&s.workers.every(worker=>
     worker.status==='home'&&nav.intentTaskPlanner?.nativeWorkerHomeInactive?.(worker.id));
   const nativeShelteredCut=()=>!s.raid&&options.allowShelteredWorldCut?.()===true&&workersSheltered();
+  const shelteredDawnAt=(sheltered,calendar)=>sheltered&&calendar.length===1&&calendar[0]===600&&
+    (!s.nightPlan?.group?.length||s.nightPlan.done);
   const finishCarryRaid=()=>{
     const pending=options.finishCarryRaid?.();
     return pending?.then(cut=>cut?{carryRaidRecoveryCut:cut,remainingSeconds:left}:
@@ -2168,14 +2170,13 @@ export function advanceReal(s,seconds,nav,options={}) {
         const dueCollapse=item=>item.status==='collapsing'&&item.collapseRemaining-prefix<=1e-9;
         const eligibleWall=item=>item.kind==='wall'&&!item.gate&&dueCollapse(item);
         const workdayEnd=endOfWorkday&&!s.structures.some(dueCollapse);
-        const shelteredDawn=sheltered&&calendar.length===1&&calendar[0]===600&&
-          (!s.nightPlan?.group?.length||s.nightPlan.done);
+        const shelteredDawn=shelteredDawnAt(sheltered,calendar);
         const shelteredWallCalendar=(shelteredWorkdayEnd||shelteredDawn)&&
           s.structures.every(item=>!dueCollapse(item)||eligibleWall(item));
-        const shelteredCut=sheltered&&(!crossesCalendar||shelteredWorkdayEnd)&&!s.structures.some(dueCollapse);
-        const reachExpiry=(solidWallRuin,allowWorkdayEnd=false)=>{
-          const safeCalendar=workdayEnd&&allowWorkdayEnd||
-            workersSheltered()&&(shelteredWorkdayEnd&&workdayEnd||solidWallRuin&&shelteredWallCalendar);
+        const shelteredCut=sheltered&&(!crossesCalendar||shelteredWorkdayEnd||shelteredDawn)&&!s.structures.some(dueCollapse);
+        const reachExpiry=(solidWallRuin,allowPreparedCalendarCut=false)=>{
+          const safeCalendar=allowPreparedCalendarCut&&(workdayEnd||shelteredDawn&&shelteredCut)||
+            (shelteredWorkdayEnd&&workdayEnd||solidWallRuin&&shelteredWallCalendar)&&workersSheltered();
           if(!(prefix>0)||crossesCalendar&&!safeCalendar)
             throw Error('Native shield expiry coincides with another simulation boundary');
           tick(s,prefix,nav,{clockRate:speed,expiringShield:shield,solidWallRuin});
@@ -2185,8 +2186,8 @@ export function advanceReal(s,seconds,nav,options={}) {
           s.structures.filter(eligibleWall):[];
         const joint=walls.length&&options.prepareSolidWallRuin(walls,prefix,
           consume=>reachExpiry({walls:new Set(walls),consume}),shield,speed);
-        const expiry=joint||expireShield?.(shield,allowWorkdayEnd=>reachExpiry(null,allowWorkdayEnd),
-          {crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,end:s.elapsed+prefix,rate:speed});
+        const expiry=joint||expireShield?.(shield,allowPreparedCalendarCut=>reachExpiry(null,allowPreparedCalendarCut),
+          {crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,shelteredDawn,end:s.elapsed+prefix,rate:speed});
         if(expiry)return expiry.then(result=>{
           if(result?.pendingRuinRecovery)return pendingRuin(result);
           if(joint||result?.phase==='shield-expiry'){
@@ -2220,8 +2221,8 @@ export function advanceReal(s,seconds,nav,options={}) {
     if(options.prepareSolidWallRuin&&(speed===1||sheltered)){
       const ending=s.structures.filter(item=>item.status==='collapsing'&&item.collapseRemaining-step<=1e-9);
       const walls=ending.filter(item=>item.kind==='wall'&&!item.gate);
-      const calendarCut=speed!==1&&clockBoundaries(s).some(edge=>edge>s.time&&edge<=s.time+step+1e-9);
-      if(walls.length&&(speed===1||walls.length===ending.length)&&!calendarCut&&
+      const calendar=speed!==1&&walls.length?clockBoundaries(s).filter(edge=>edge>s.time&&edge<=s.time+step+1e-9):null;
+      if(walls.length&&(speed===1||walls.length===ending.length&&(!calendar?.length||shelteredDawnAt(sheltered,calendar)))&&
          !s.spells.some(spell=>(!sheltered||spell.kind==='shield')&&spell.remaining>1e-9&&spell.remaining<=step)){
         const pending=options.prepareSolidWallRuin(walls,step,
           consume=>tick(s,step,nav,{clockRate:speed,solidWallRuin:{walls:new Set(walls),consume}}),null,speed);
