@@ -16,7 +16,7 @@ import {nativeMotionPresentationMatches} from '../native-motion-presentation-mat
 import {copyNativeShieldWorld,nativeShieldWorldKind,sameNativeShieldWorld,shieldCropStopFromProposal,copyNativeShieldCropExpiry} from '../native-shield-world.js';
 import {fixedBarrierOwnerMatches,solidWallRuinMatches,spatialStructureBarriers} from './spatial-wall-bridge.js';
 import {spatialShieldFootprint} from './spatial-shield-mirror.js';
-import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject} from '../../simulation/raids.js';
+import {canAttackCrop,nativeCenterAttackCohort,nativeCenterAttackSite,nativeCenterCollapseSite,nativeLiveCenterAttackSite,nativeShelteredCenterActor,nativeShelteredNightCenterTarget,nativeShelteredSingleCenterNight,nativeShelteredSavannaCropRaid,nativeShelteredSavannaCropWave,nativeRuinedPressureWave,nativeShelteredWaveCenter,nativeShelteredCropCenterSuccessor,nativeDesertIntroductoryRaid,nativeDesertShelteredCenterRaid,nativeCropRouteSubject,nativeCropCohortCurrent,nativeRetreatBudgetAllowed,nativeRetreatSubject,nativeWaveWaitRetreatWitness,reachableApproach,raidTarget,previewRaidStrike,projectAcquiredRaidStrike,nativeRaidFlightWorker,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredDesertCarryCrop,savedMovingHomeFlightRetreat,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from '../../simulation/raids.js';
 import {nativeCenterRuinCompletedStrikeMatches,nativeCenterRuinPriorStrikeMatches,nativePressureWaveMembers,nativeWaveCenterCollapseImpact,nativeWaveCollapseHit} from '../../simulation/raids.js';
 import {matchesNativeWaveBirthRetreat,nativeCropWaveCheckpoint,savedNativeWaveBirth,savedNativeWaveWait} from '../../simulation/native-crop-wave-checkpoint.js';
 import {nativePendingNightCenterMatches} from '../../simulation/raids.js';
@@ -2026,9 +2026,17 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     if(result!==1)throw Error('Native retreat lost its finished strike');
     return 'pending';
   };
-  const requestRestoredAnimalRetreat=(state,animal,body,encounter=null,flightWorker=null)=>{
+  const requestRestoredAnimalRetreat=(state,animal,body,encounter=null,flightWorker=null,{restoreGate=false}={})=>{
     if(state!==owningState||!wasm.nav_animal_restore_retreat_request||
        !Number.isFinite(animal.heading)||!Number.isFinite(animal.motionPhase))return false;
+    if(restoreGate){
+      const site=shelteredGateRetreatSubject(state,animal),pose=site&&nativeGateMechanismPose(site.target.id);
+      if(!pose||!animal.path?.length||!nativeWorkerHomeInactive(site.worker.id))return false;
+      syncBoundaryTime();
+      writeAttackRouteInput(animal,animal.path);
+      return wasm.nav_animal_restore_gate_retreat?.(wasm.nav_intent_session(),numericId(animal.id),body,pose.gateId,pose.mechanism,
+        numericId(site.center.id),numericId(site.worker.id),animal.path.length,site.exit.x,site.exit.z,animal.heading,animal.motionPhase)===1;
+    }
     const exit=encounter?nativeEncounterCheckpointActors(state,encounter).exit:flightWorker?
       savedMovingHomeFlightRetreat(state,animal,flightWorker):nativeRetreatSubject(state,animal);
     if(!exit)return false;
@@ -2511,6 +2519,12 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
   }
   function nativeLoadingAnimalMotion(state,animal){
     if(state!==owningState||!state.pauses.includes('loading-reveal'))return 0;
+    const retreat=shelteredGateRetreatSubject(state,animal);
+    if(retreat){
+      const pending=nativeAnimalCropState(animal.id);
+      if(pending?.mode===1&&pending.gateScoped&&pending.executedThrough===state.elapsed&&
+         pending.targetX===retreat.exit.x&&pending.targetZ===retreat.exit.z&&nativeWorkerHomeInactive(retreat.worker.id))return 26;
+    }
     const approach=shelteredGateApproachSubject(state,animal);
     if(approach){
       const pending=nativeAnimalCropState(animal.id);
@@ -6767,7 +6781,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
     else eligible.delete(id);
     projectedPositions.set(id,[worker.x,worker.z]);
   };
-  const resetFromState=(state,{restoredEncounterApproach=false,restoredGateApproach=false,refugeReturn=null,deferSavedTaskRoutes=false}={})=>{
+  const resetFromState=(state,{restoredEncounterApproach=false,restoredGateApproach=false,restoredGateRetreat=false,refugeReturn=null,deferSavedTaskRoutes=false}={})=>{
     normalizeNativeIntentRestoration(state,session.core.wasm);
     initialized=false;
     sourceState=state;
@@ -6779,7 +6793,7 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
     const result=bridge.resetFromState(state,refugeReturn);
     const restored=bridge.restoreAssignedTasks(state,deferSavedTaskRoutes);
     const restoredAnimals=restoredEncounterApproach||restoredGateApproach?{pendingAttackRouteResults:[]}:bridge.restoreAttackIntents(state);
-    const restoredRetreats=bridge.restoreRetreatIntents(state);
+    const restoredRetreats=restoredGateRetreat?{restoredRetreatRouteIds:[]}:bridge.restoreRetreatIntents(state);
     const restoredHomes=bridge.restoreHomeIntents(state);
     const restoredFarmArrivals=bridge.restoreFarmArrivalIntents(state);
     const restoredInitialIdles=bridge.restoreInitialIdleIntents?.(state)??{restoredInitialIdleIds:[]};
@@ -8259,8 +8273,8 @@ export function createEventDrivenTaskPlanner(session,{qualifyFarmFlee=false,carr
       if(result==='pending')pendingNativeChanges=true;
       return result;
     },
-    requestRestoredAnimalRetreat(state,animal,body,encounter){
-      if(!bridge.requestRestoredAnimalRetreat(state,animal,body,encounter))return false;
+    requestRestoredAnimalRetreat(state,animal,body,encounter,options){
+      if(!bridge.requestRestoredAnimalRetreat(state,animal,body,encounter,null,options))return false;
       retreatRoutes.delete(numericId(animal.id));pendingNativeChanges=true;
       return true;
     },

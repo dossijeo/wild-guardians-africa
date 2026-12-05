@@ -2989,9 +2989,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     con el mecanismo de la sesión nueva. También pasa el corte con el
     primer READY retenido, antes de adquirir o dibujar la aproximación.
     Al continuar ese guardado en NVIDIA se presenta una ruta nueva al
-    reloj guardado y se completa la incursión. Quedan el guardado en
-    retirada, la rotura del portón durante el ataque y la pérdida de
-    dispositivo.
+    reloj guardado y se completa la incursión. La retirada pasa desde
+    sus dos guardados, con READY retenido y en marcha. El último golpe
+    confirmado identifica la hoja para la comprobación del corredor.
+    NVIDIA conserva los 20 puntos de vida, presenta la ausencia del
+    animal y drena al volver al menú. Quedan la rotura del portón
+    durante el ataque y la pérdida de dispositivo.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

@@ -433,7 +433,6 @@
       }
     ],
     "open": [
-      "Retreat checkpoint",
       "Gate breakage while engaged",
       "Device-loss recovery"
     ],
@@ -489,5 +488,90 @@
         }
       }
     }
+  },
+  "gateRetreatCheckpoint": {
+    "sourceBase": "7a1910661",
+    "scope": "The last confirmed hit identifies the intact gate. WASM admits the saved exit suffix in a fresh session with scoped sweeps against that gate.",
+    "deterministic": [
+      {
+        "elapsed": 356.7859046828083,
+        "clipAge": null,
+        "attack": "attack-17",
+        "damage": [],
+        "absence": 2,
+        "drained": true
+      },
+      {
+        "elapsed": 357.2859046828078,
+        "clipAge": null,
+        "attack": "attack-17",
+        "damage": [],
+        "absence": 2,
+        "drained": true
+      }
+    ],
+    "reproduction": "node tools/guardian/replay_canyon_selector_flight.mjs --desert-gate",
+    "replay": {
+      "local": ".cache/desert-wall-retreat/installed-replay.log",
+      "sha256": "c754cbf821afcbacc8ea3a6de2cea663cb58409dbba4370295dca57afdb755b4"
+    },
+    "physical": [
+      {
+        "phase": "pending-retreat",
+        "save": {
+          "local": ".cache/desert-wall-retreat/pending-retreat.save.json",
+          "sha256": "9c1a3f3c39bc26b3374c535985980f42750cc6035eb73291dcd12497d912ebe6"
+        },
+        "adapter": "nvidia",
+        "savedAt": 356.93590468280814,
+        "firstSubmit": 44,
+        "firstSubmitTime": 356.93590468280814,
+        "pose": {
+          "x": 72.70186614990234,
+          "z": 2.9073987007141113,
+          "yaw": 1.5305239850828343,
+          "phase": 20.70826836008237
+        },
+        "routeAge": 0,
+        "gateHp": 20,
+        "additionalHits": 0,
+        "absence": 101,
+        "drained": true,
+        "proof": {
+          "local": ".cache/desert-wall-retreat/nvidia-approach-pending-retreat-baseline.json",
+          "sha256": "71abf36506581f96480c6e3d9b4a6b84c7d385c87092b47f7e76080b6bc6ad13"
+        }
+      },
+      {
+        "phase": "retreat",
+        "save": {
+          "local": ".cache/desert-wall-retreat/retreat.save.json",
+          "sha256": "f14a382b98404dd59762ea48278f351916cab029272d4017e8b1163fdf654611"
+        },
+        "adapter": "nvidia",
+        "savedAt": 357.4359046828077,
+        "firstSubmit": 31,
+        "firstSubmitTime": 357.4359046828077,
+        "pose": {
+          "x": 71.43810102932922,
+          "z": 2.0324393949512576,
+          "yaw": -1.5131286162326762,
+          "phase": 21.158268360081962
+        },
+        "routeAge": 0,
+        "gateHp": 20,
+        "additionalHits": 0,
+        "absence": 90,
+        "drained": true,
+        "proof": {
+          "local": ".cache/desert-wall-retreat/nvidia-approach-retreat-baseline.json",
+          "sha256": "bc3d84b83c4b64929fa4ecb224bcfb9ea19f3fedeabd1c8e46c813752130f561"
+        }
+      }
+    ],
+    "open": [
+      "Gate breakage while engaged",
+      "Device-loss recovery"
+    ]
   }
 }

@@ -1444,7 +1444,7 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
  return animal.targetId===targetId&&(reference.kind===26?['entering','walking'].includes(animal.status):
   animal.status==='attacking'&&animal.attackId==='attack-'+attackId);
 }
-function shelteredGateTarget(state,animal){
+function shelteredGateRaidWorker(state,animal){
  const raid=state.raid,worker=state.workers[0];
  if(state.biome!=='desierto'||raid?.daytime!==false||raid.animals.length!==1||raid.animals[0]!==animal||
     animal?.species!=='warthog'||state.spells.length||
@@ -1452,6 +1452,12 @@ function shelteredGateTarget(state,animal){
     worker.fallRemaining||worker.raidReturn||worker.nativeRouteAdmission||animal.magicImpact)return null;
  const spawn=state.events.findLast(e=>e.type==='RaidSpawned');
  if(spawn?.raidFacts?.id!==raid.id||!spawn.raidFacts.actors.some(row=>row.id===animal.id&&row.species===animal.species))return null;
+ return {worker,spawn};
+}
+function shelteredGateTarget(state,animal){
+ const owner=shelteredGateRaidWorker(state,animal);
+ if(!owner)return null;
+ const {worker}=owner;
  const center=state.structures.find(s=>s.id===worker.centerId);
  const subject=center&&nativeCropRouteSubject(state,animal,null,{purpose:'gate',center:Number(center.id.slice(10))});
  return subject&&(subject.target.gateOpen===0||subject.target.gateOpen===1)&&
@@ -1471,6 +1477,22 @@ export function shelteredGateStrikeSubject(state,animal){
     state.events.some(event=>event.attackId===animal.attackId&&['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type)))return null;
  const subject=shelteredGateTarget(state,animal);
  return subject?{...subject,saved}:null;
+}
+export function shelteredGateRetreatSubject(state,animal){
+ const owner=shelteredGateRaidWorker(state,animal);
+ if(!owner||animal.status!=='retreating'||animal.targetId||animal.reservation||!animal.hitApplied||
+    animal.hitsRemaining!==0||animal.magicDown||(animal.magicStunUntil??0)>state.elapsed||
+    !Number.isFinite(animal.heading)||!Number.isFinite(animal.motionPhase))return null;
+ const {worker,spawn}=owner;
+ const index=state.events.findLastIndex(e=>e.type==='AnimalLogicalHit'&&e.attackId===animal.attackId&&
+   e.species===animal.species&&e.presentation?.target?.kind==='wall'&&e.presentation.target.gate===true&&
+   e.presentation.shield===null&&e.simulationTime>=spawn.simulationTime&&e.simulationTime<=state.elapsed);
+ const hit=state.events[index],damage=state.events[index-1],target=hit&&raidTarget(state,hit.targetId);
+ if(!target||target.kind!=='wall'||!target.gate||!nativeGateModelId(target.material)||target.status!=='intact'||
+    (target.gateOpen!==0&&target.gateOpen!==1)||damage?.type!=='StructureHit'||damage.targetId!==target.id||
+    damage.animalId!==animal.id||damage.simulationTime!==hit.simulationTime||damage.structureHit.hp!==target.hp)return null;
+ const center=state.structures.find(s=>s.id===worker.centerId),exit=animal.exit??animal.spawn;
+ return operational(center)&&Number.isFinite(exit?.x)&&Number.isFinite(exit?.z)?{worker,target,center,exit}:null;
 }
 export function nativeCropRouteSubject(state,animal,flightWorker=null,native=null){
  const raid=state.raid;

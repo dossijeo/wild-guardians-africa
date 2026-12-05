@@ -1,5 +1,5 @@
 import {isActiveGateMechanism,isFixedGate} from '../world/gate-passages.js';
-import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject} from '../simulation/raids.js';
+import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject,shelteredGateRetreatSubject} from '../simulation/raids.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {nativeEncounterCheckpointActors} from '../simulation/native-encounter-checkpoint.js';
 import {nativeRaidFlightCheckpointActors} from '../simulation/native-raid-flight-checkpoint.js';
@@ -92,12 +92,13 @@ export function civilHomeStartup(state){
    carryPhase:worker.carryPhase,runRemaining:worker.runRemaining}};
 }
 
-export function shelteredGateApproachStartup(state){
+export function shelteredGateRouteStartup(state){
  const checkpoint=state.workerNativeAuthorityCheckpoint,animal=state.raid?.animals[0];
  if(checkpoint?.workerLifecycle!==1||checkpoint.raidFlight||!animal?.path?.length)return null;
- const subject=shelteredGateApproachSubject(state,animal);
- if(!subject)return null;
- return {at:state.elapsed,actorId:nativeEntityNumericId(animal.id),targetId:nativeEntityNumericId(subject.target.id),
+ const approach=shelteredGateApproachSubject(state,animal),retreat=!approach&&shelteredGateRetreatSubject(state,animal);
+ if(!approach&&!retreat)return null;
+ return {at:state.elapsed,actorId:nativeEntityNumericId(animal.id),purpose:approach?'gate':'retreat',
+  targetId:approach?nativeEntityNumericId(approach.target.id):null,...(retreat?{exit:retreat.exit}:{}),
   pose:{x:animal.x,z:animal.z,yaw:animal.heading,phase:animal.motionPhase}};
 }
 
@@ -213,11 +214,12 @@ export function publishShelteredCenterStrikeStartup(options={}){
  });
 }
 
-export function publishShelteredGateApproachStartup(options={}){
- return publishSavedStartup(options,'Sheltered gate approach',(bindings,clock,cut)=>{
+export function publishShelteredGateRouteStartup(options={}){
+ return publishSavedStartup(options,'Sheltered gate route',(bindings,clock,cut)=>{
   const animal=bindings.find(binding=>{
    const route=binding.nativeAnimalCrop;
-   return route?.kind===26&&route.purpose==='gate'&&route.actorId===cut.actorId&&route.targetId===cut.targetId&&
+   return route?.kind===26&&route.purpose===cut.purpose&&route.actorId===cut.actorId&&route.targetId===cut.targetId&&
+    (!cut.exit||route.targetX===cut.exit.x&&route.targetZ===cut.exit.z)&&
     route.worldBoundary.effectiveTime===cut.at&&Object.keys(cut.pose).every(key=>route[key]===cut.pose[key])&&
     isSavedOrigin(binding,route,clock,cut.at);
   });

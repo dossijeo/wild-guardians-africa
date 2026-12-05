@@ -320,7 +320,7 @@ struct NativeAnimalRouteRequest {
  double shieldX=0,shieldZ=0,shieldRadius=0;
  uint64_t attackGate=0,attackGateMechanism=0;
  std::shared_ptr<const NativeHomeResourceRequest> gateFlightHome;
- uint64_t restoredGateWorker=0;
+ uint64_t restoredGateWorker=0,restoredGateCenter=0;
 };
 struct NativeAnimalRouteOrigin {std::array<double,24> header{};uint64_t ticket=0;};
 struct NativeAnimalRouteBinding {
@@ -4982,6 +4982,7 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_finished_retreat(double actor,double at
     request->attackGateMechanism=source.gateSource->attackGateMechanism;
     request->gateFlightHome=source.gateSource->gateFlightHome;
     request->restoredGateWorker=source.gateSource->restoredGateWorker;
+    request->restoredGateCenter=source.gateSource->center;
   }
   return planAnimalRetreat(request,actor,source.x,source.z,exitX,exitZ);
 }
@@ -5026,6 +5027,30 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_restore_retreat_request(double actor,double 
   if(result!=1)return result;
   declareNativeRetreat(s,intent,route,request);
   return 1;
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_restore_gate_retreat(double session,double actor,double bodyId,double gateId,
+    double mechanism,double centerId,double worker,int count,double exitX,double exitZ,double yaw,double phase){
+  auto& s=state();SpatialBodyView body;
+  if(session!=double(s.session)||!integer(actor)||!integer(bodyId)||!integer(gateId)||!integer(mechanism)||
+     !integer(centerId)||!integer(worker)||actor==worker||count<1||count>4096||
+     !coordinate(exitX)||!coordinate(exitZ)||!std::isfinite(yaw)||!std::isfinite(phase)||phase<0)return -1;
+  if(s.proposalOpen||s.barrierProposal.pending||s.worldMutationPreview)return -4;
+  const auto gate=s.targets.find(uint64_t(gateId)),center=s.targets.find(uint64_t(centerId));
+  if(s.causalClock||s.executionEnabled||!s.activeIntents.empty()||
+     !restoredGateHomeCurrent(s,uint64_t(worker),uint64_t(centerId))||
+     gate==s.targets.end()||!intactAttackGate(s,gate->second,uint64_t(mechanism))||
+     center==s.targets.end()||!intactAttackCenter(center->second)||
+     !spatialReadBody(uint64_t(bodyId),body)||body.kind!=1||body.flags!=1||!(body.r>0&&body.r<=2)||
+     s.attackRouteInput.size()!=size_t(count)*2)return -2;
+  const auto request=std::make_shared<NativeAnimalRouteRequest>();
+  request->actor=uint64_t(actor);request->body=uint64_t(bodyId);request->at=s.effectiveTime;
+  request->x=body.x;request->z=body.z;request->heading=yaw;request->phase=phase;request->radius=body.r;
+  request->targetX=exitX;request->targetZ=exitZ;
+  request->attackGate=uint64_t(gateId);request->attackGateMechanism=uint64_t(mechanism);
+  request->restoredGateWorker=uint64_t(worker);request->restoredGateCenter=uint64_t(centerId);
+  const int valid=validateNativeRetreatPath(*request,s.attackRouteInput.data(),count);
+  if(valid!=1)return valid;
+  return installAnimalRetreat(s,request,uint64_t(actor),body.x,body.z,exitX,exitZ,s.attackRouteInput);
 }
 EMSCRIPTEN_KEEPALIVE int nav_animal_finish_retreat(double actor,double assignment){
   if(nav_animal_crop_state(actor)!=2)return 0;

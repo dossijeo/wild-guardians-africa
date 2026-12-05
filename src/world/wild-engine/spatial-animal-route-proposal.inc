@@ -455,9 +455,7 @@ static bool restoredGateHomeCurrent(const IntentState& s,uint64_t actor,uint64_t
 }
 static bool gateFlightHomeRetired(const IntentState& s,const NativeAnimalRouteRequest& q){
  if(q.restoredGateWorker){
-   const auto* finished=finishedAnimalStrikeFor(s,q.actor);
-   const auto center=q.center?q.center:finished&&finished->gateSource?finished->gateSource->center:0;
-   return restoredGateHomeCurrent(s,q.restoredGateWorker,center);
+   return restoredGateHomeCurrent(s,q.restoredGateWorker,q.center?q.center:q.restoredGateCenter);
  }
  const auto& home=q.gateFlightHome;
  const auto& retired=s.retiredGateFlightHome;
