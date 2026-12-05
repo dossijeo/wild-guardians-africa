@@ -112,7 +112,15 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
    if(options.signal.aborted)throw new DOMException('Preparation cancelled','AbortError');
    const lastActorPacket=records.findLast(item=>item.committed&&item.kind!=='shield');
    const stopped=records.findLastIndex(item=>item.committed&&item.resources.nativeShieldCropStop)>records.indexOf(lastActorPacket);
-   const packet=resources.nativeShieldCropStop?
+   const packet=resources.preparedWorkdayShield?
+      await preparedWorldDraw({...graphics,clock},resources.worldBoundary,0,options.signal,(()=>{
+       const start=resources.worldBoundary.effectiveTime,end=resources.preparedWorkdayShield.home.requestedAt;
+       const idle=resources.preparedWorkdayShield.idle.reference;
+       graphics.client.registerClockBinding(graphics.buffer,{byteOffset:0,semantic:'relative',
+         epoch:idle.worldBoundary.effectiveTime,nativeIdleCycle:idle});
+       return {preparedWorkdayShield:resources.preparedWorkdayShield,
+         clock:{...clock,elapsed:start,safeUntil:end,paused:false,segments:[{start,end,rate:1,realDuration:end-start}]}};
+      })()):resources.nativeShieldCropStop?
     await prepareExistingGroup(graphics,[],{clock,nativeWorldBoundary:resources.worldBoundary,preparedShieldCropStop:resources.nativeShieldCropStop},options.signal):
     resources.nativeShieldCropExpiry?await prepareExistingGroup(graphics,[],{clock,nativeWorldBoundary:resources.worldBoundary,preparedShieldCropExpiry:resources.nativeShieldCropExpiry},options.signal):
     stopped?await prepareExistingGroup(graphics,[],{clock,nativeWorldBoundary:resources.worldBoundary},options.signal):lastActorPacket?.cropGroup?await prepareExistingGroup(graphics,lastActorPacket.cropGroup,{clock,nativeWorldBoundary:resources.worldBoundary},options.signal):drawAllFarmActors?await prepareExistingGroup(graphics,[...farmGroups.values()],{clock,nativeWorldBoundary:resources.worldBoundary},options.signal):lastActorPacket?.kind==='home-arrival'?
@@ -120,8 +128,8 @@ export async function nativeProductionAuthority(state,{chunkKeys=Array.from({len
     await preparedWorldDraw({...graphics,clock},resources.worldBoundary,0,options.signal);
    packet.presented.catch(()=>{});record.packet=packet;
    try{await onReady(record);}catch(error){packet.abort();throw error;}
-   return {preparedWorldBoundary:packet.preparedWorldBoundary,valid:packet.valid,
-    commit(data){record.committed=packet.commit(data.worldBoundary);if(record.committed)onCommit?.(record,data);return record.committed;},
+   return {preparedWorldBoundary:packet.preparedWorldBoundary,valid:packet.valid,...(resources.preparedWorkdayShield?{preparedWorkdayShield:resources.preparedWorkdayShield}:{}),
+    commit(data){record.committed=packet.commit(data.worldBoundary,data.acquiredWorkdayShield);if(record.committed)onCommit?.(record,data);return record.committed;},
     abort(){record.aborted=true;packet.abort();}};
   }
   const barrier=method==='prepareNativeBarrierAdditionResources';

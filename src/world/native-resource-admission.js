@@ -1,3 +1,4 @@
+import {sameWorkday} from './native-shield-workday.js';
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
 import {nativeSuspendedBodiesFromProposal} from './native-suspended-body-reference.js';
 import {nativeResourceAdmissionProfile} from './native-resource-admission-profiles.js';
@@ -50,9 +51,9 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
           // The commit may have revoked routes. Publish their exact sequence and
           // a same-time native watermark before releasing the GPU hold.
           flushNativeIntentControl();const latest=nativeCausalClock();
-          if(!latest||wasm.nav_intent_clock_commit(latest.rate,latest.paused?1:0)<0)throw Error('Native clock cannot publish mutation boundary');
+          if(!latest||!committedValue.acquiredWorkdayShield&&wasm.nav_intent_clock_commit(latest.rate,latest.paused?1:0)<0)throw Error('Native clock cannot publish mutation boundary');
           flushNativeIntentControl();source.releaseGpuAfterMutation(receipt,{committed:physicalCommitted,
-            ...(physicalCommitted?{worldBoundary:nativeWorldBoundary(),...(suspendedBodies.length?{nativeSuspendedBodies:suspendedBodies}:{}),...(motionRoutes.length?{[releaseField]:motionRoutes}:{})}:{})});
+            ...(physicalCommitted?{worldBoundary:nativeWorldBoundary(),...(committedValue.acquiredWorkdayShield?{acquiredWorkdayShield:committedValue.acquiredWorkdayShield}:{}),...(suspendedBodies.length?{nativeSuspendedBodies:suspendedBodies}:{}),...(motionRoutes.length?{[releaseField]:motionRoutes}:{})}:{})});
         }catch(error){source.dispose('mutation-release-failed');answer=outcome(physicalCommitted?'committed-control-failed':'control-failed',
           {...committedValue,error:String(error?.message??error)});}
       }
@@ -90,9 +91,10 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
       // Discard the old roster before requesting a physical hold for it.
       if(protocol?.confirmCropMotion&&(!worldUnchanged()||!protocol.retained(nativeSession,ticket)))return outcome('stale');
       const quiescence=protocol?.deferred?source.status():{sentSequence:sequence,sentTime:time,clockSequence};
-      const preparedShieldCropExpiry=protocol?.preparedShieldCropExpiry;
+      const preparedShieldCropExpiry=protocol?.preparedShieldCropExpiry,preparedWorkdayShield=protocol?.preparedWorkdayShield;
+      if(preparedWorkdayShield&&!sameWorkday(preparedWorkdayShield,preparedResources.preparedWorkdayShield))throw Error("Missing workday Shield resource READY");
       receipt=await source.quiesceGpuForMutation(preparedWorldBoundary?{preparedWorldBoundary,
-        ...(preparedMotionTemplate?{[templateField]:preparedMotionTemplate}:{}),...(preparedShieldCropExpiry?{preparedShieldCropExpiry}:{})}:undefined);
+        ...(preparedMotionTemplate?{[templateField]:preparedMotionTemplate}:{}),...(preparedWorkdayShield?{preparedWorkdayShield}:{}),...(preparedShieldCropExpiry?{preparedShieldCropExpiry}:{})}:undefined);
       let consumed=false,commitWindowOpen=true;
       const consumeCommit=()=>{
         if(!commitWindowOpen||consumed)throw Error('Native command commit already consumed or retired');
@@ -123,7 +125,7 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
         }
         commitAttempted=true;
         const committed=commit(value=>{physicalCommitted=true;committedValue=value??{};
-          commitWorldBoundary(copyNativeWorldBoundary({version:1,authorityEpoch:owner,nativeSession,ticket,effectiveTime:time}));
+          commitWorldBoundary(copyNativeWorldBoundary({version:1,authorityEpoch:owner,nativeSession,ticket,effectiveTime:preparedWorkdayShield?.home.requestedAt??time}));
         },nativeSession,ticket,sequence,time,clockSequence);
         if(committed.status===1&&!physicalCommitted)throw Error('Native mutation returned without a commit marker');
         if(committed.status===1)for(const reference of suspendedBodies){
@@ -132,8 +134,9 @@ export function createNativeResourceAdmission({wasm,isReady,simulationTime,epoch
         }
         if(committed.status===1)motionRoutes=Object.freeze(motionReferences.map(reference=>
           motion.attest(native,reference,preparedMotionTemplate,protocol)));
+        if(committed.status===1&&committed.value.acquiredWorkdayShield)committedValue=committed.value;
         if(committed.status===1&&preparedResources){
-          const data={worldBoundary:nativeWorldBoundary(),resources:committed.value.resources,...(preparedMotionTemplate?{[bindingField]:motionRoutes[0]}:{})};
+          const data={worldBoundary:nativeWorldBoundary(),resources:committed.value.resources,...(committed.value.acquiredWorkdayShield?{acquiredWorkdayShield:committed.value.acquiredWorkdayShield}:{}),...(preparedMotionTemplate?{[bindingField]:motionRoutes[0]}:{})};
           if(protocol?.confirmCropMotion||protocol?.confirmCarryStop){
             submission=preparedResources.commitAndWaitForSubmission(data);
             submission.catch(()=>{});

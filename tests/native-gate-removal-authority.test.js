@@ -586,7 +586,10 @@ for(const [scenario,order] of Object.entries(worldExpiryOrders))test(`the Hosted
   if(order.workdayHome){
    const shield=f.records.find(row=>row.kind==='shield'&&row.resources.kind===4&&row.committed);
    assert(shield);
-   await pump(f,shield.packet.presented);
+   const workdayDraw=await pump(f,shield.packet.presented);
+   const first=f.host.inspect().samples.find(row=>row.sequence===workdayDraw.sequence&&!row.replay);
+   assert.equal(first.clockElapsed,expiry.worldBoundary.effectiveTime);
+   assert.deepEqual(first.nativeWorldBoundary,expiry.worldBoundary);
    for(let i=6;i<=90&&!f.records.some(row=>row.kind==='home-arrival'&&row.committed);i++){
     time=i*200;wake();
     await untilProduction(f,()=>runtime.status().fault||!runtime.status().busy&&!runtime.status().pendingSteps,{publish:false});
@@ -612,7 +615,76 @@ for(const [scenario,order] of Object.entries(worldExpiryOrders))test(`the Hosted
  }finally{runtime.dispose();await f.close();}
 });
 
-test('terminal Draw loss after workday Shield GO retains the original pending Home request',{timeout:30000},async()=>{
+test('terminal Draw loss with workday Shield READY retained publishes the uncommitted Idle cut',{timeout:30000},async()=>{
+     const {state,polygonId}=await wallShieldExpiryState(.725,null);
+     state.time=250-.725;
+     const save=serialize(state),holdId=49,ports=new MessageChannel();
+     let ready,releaseReady,replacement,attached=false;
+     const withheld=new Promise(resolve=>{releaseReady=resolve;});
+     const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),chunkKeys:wallRuinChunkKeys,
+      onReady(record){if(!ready&&record.kind==='shield'&&record.resources.kind===4){ready=record;return withheld;}}
+     });
+     try{
+      await untilProduction(f,()=>f.records.some(row=>row.kind==='idle-cycle'&&row.committed));
+      let command;
+      for(let i=0;i<20&&!ready;i++){
+       let completed=false;
+       command=Promise.resolve(f.command({kind:'advance',seconds:.05,nightFastForward:false}));
+       command.then(()=>{completed=true;},()=>{completed=true;});
+       await untilProduction(f,()=>completed||!!ready,{publish:false});
+       if(!ready)await command;
+      }
+      assert(ready);const {preparedWorkdayShield:source}=ready.resources;
+      f.gpu.device.destroy();
+      f.retireResourceEndpoint();
+      const hold=await f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
+      const retired=f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:holdId});
+      releaseReady();
+      const result=await command;
+      assert.deepEqual(result.nativeWorldResources??[],[]);
+      assert.equal(result.elapsed,source.boundary.effectiveTime);
+      assert.equal(result.pendingRuinRecoveryCut.holdId,holdId);
+      assert.deepEqual(result.pendingRuinRecoveryCut.worldBoundary,source.previous);
+      const ack=await retired;assert(ack.terminal&&ack.callbacksSettled);
+      assert(!ready.committed);
+      assert(!f.records.some(row=>row.kind==='home-route'));
+      const route=await f.authority.terminalWorkerRoute({lossHoldId:holdId});
+      assert.deepEqual(route.members,[{kind:21,actorId:source.home.actorId}]);
+      replacement=await drawFixture({capabilities:{nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1,nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1}},
+        {intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId}});
+      const {recoveredWorkerRoute:recovered}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route)
+        .catch(error=>{throw new Error(replacement.host.inspect().errors.join(' / ')||error.message,{cause:error});});
+      const [{execution}]=recovered.members,ref=execution.binding.reference;
+      assert.deepEqual(recovered.worldBoundary,source.previous);assert.equal(ref.bodyId,source.home.bodyId);
+      const {client,host}=replacement,buffer=client.device.createBuffer({size:16,usage:72}),epoch=ref.worldBoundary.effectiveTime;
+      client.device.queue.writeBuffer(buffer,0,new Float32Array(4));
+      client.registerClockBinding(buffer,{semantic:'relative',byteOffset:0,epoch,nativeIdleCycle:ref});
+      client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:4,epoch,period:ref.durations.rest,nativeIdleCycle:ref});
+      const group=client.device.createBindGroup({entries:[{binding:0,resource:{buffer}}]});
+      const at=execution.executedThrough;
+      const drawing=replacement.frame(0,{nativeWorldBoundary:recovered.worldBoundary,
+         clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},[group]);
+      drawing.catch(()=>{});
+      await flush();await host.idle();
+      await assert.rejects(f.authority.checkHeldDraw(holdId,hold,route),/Missing submitted/);
+      host.present();await drawing;
+      const submitted=await f.authority.checkHeldDraw(holdId,hold,route);
+      assert.equal(submitted.elapsed,at);assert.deepEqual(host.inspect().nativeRouteFrame.worldBoundary,source.previous);
+      await f.attachRecoveredResources(replacement);attached=true;
+      assert.equal(f.authority.resumeNativeIntentProduction(hold),true);
+      const retried=await f.command({kind:'advance',seconds:result.pendingRuinRecoveryCut.remainingSeconds,nightFastForward:false});
+      const [expiry]=retried.nativeWorldResources;
+      assert.equal(expiry.kind,4);assert.equal(expiry.nativeShield.polygonId,polygonId);
+      assert.equal(expiry.worldBoundary.effectiveTime,source.home.requestedAt);
+      assert(expiry.worldBoundary.ticket>source.boundary.ticket);
+      await untilProduction(f,()=>f.records.some(row=>row.kind==='home-route'&&row.committed),{publish:false});
+      const homes=f.records.filter(row=>row.kind==='home-route'&&row.committed);
+      assert.equal(homes.length,1);assert.deepEqual(homes[0].resources.sourceRequest,source.home);
+      assert.deepEqual(f.faults,[]);
+     }finally{releaseReady();ports.port1.close();ports.port2.close();await f.close();if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}}
+
+   });
+   test('terminal Draw loss after workday Shield GO retains the original pending Home request',{timeout:30000},async()=>{
  const {state,polygonId}=await wallShieldExpiryState(.725,null);
  state.time=250-.725;
  const save=serialize(state),ports=new MessageChannel(),holdId=40;

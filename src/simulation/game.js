@@ -2159,7 +2159,7 @@ export function advanceReal(s,seconds,nav,options={}) {
           s.structures.filter(item=>item.kind==='wall'&&!item.gate&&item.status==='collapsing'&&item.collapseRemaining-prefix<=1e-9):[];
         const joint=walls.length&&options.prepareSolidWallRuin(walls,prefix,
           consume=>reachExpiry({walls:new Set(walls),consume}),shield);
-        const expiry=joint||expireShield?.(shield,allowWorkdayEnd=>reachExpiry(null,allowWorkdayEnd),{crossesCalendar,workdayEnd});
+        const expiry=joint||expireShield?.(shield,allowWorkdayEnd=>reachExpiry(null,allowWorkdayEnd),{crossesCalendar,workdayEnd,end:s.elapsed+prefix});
         if(expiry)return expiry.then(result=>{
           if(result?.pendingRuinRecovery)return {...result,remainingSeconds:remainingBeforeSubstep};
           if(joint||result?.phase==='shield-expiry'){

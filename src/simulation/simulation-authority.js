@@ -2102,9 +2102,9 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     };
   }
   async function expireNativeShield(spell,advanceToExpiry,{workdayHome=null}={}){
-    if(shieldAdvance)throw Error('Native shield expiry already active');
+    if(shieldAdvance||centerRuinAdvance)throw Error('Native shield expiry already active');
     const owner={controller:new AbortController(),resources:nativeResourcePreparation,control:nativeIntentControl,receipt:null};
-    shieldAdvance=owner;
+    if(workdayHome){owner.consumer=owner.control;centerRuinAdvance=owner;}else shieldAdvance=owner;
     const workers=game.workers.slice(),motion=workers.map(captureShieldExpiryWorker);
     const civil=()=>!game.raid&&workers.length>0&&game.workers.length===workers.length&&
       workers.every((worker,index)=>game.workers[index]===worker&&motion[index]?.());
@@ -2168,7 +2168,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        ['suspended','quiescing'].includes(nativeProduction.status().phase))
       throw Error('Native shield expiry requires acquired civil workers or an acquired crop approach and their resource owner');
     if(!polygonId)throw Error('Native shield expiry lacks its polygon');
-    const current=()=>!closed&&!owner.controller.signal.aborted&&shieldAdvance===owner&&
+    const current=()=>!closed&&!owner.controller.signal.aborted&&(workdayHome?centerRuinAdvance:shieldAdvance)===owner&&
       owner.resources===nativeResourcePreparation&&owner.control===nativeIntentControl&&
       game.spells.includes(spell)&&session.shieldPolygonId(spell.id)===polygonId;
     const expiredRequest=approach&&!approach.binding?{actorId:stopped.id,requestSequence:approach.requestSequence,
@@ -2177,32 +2177,41 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       kind:approach.binding?'animal-crop-strike':'animal-crop-route'}:null;
     owner.receipt=await nativeProduction.quiesce({cancelCrop});
     if(!current()||!cohortCurrent())throw Error('Native shield expiry source changed');
-    // The current program either passes workers through the shield or was
-    // admitted around its boundary. Finish its normal substep and watermark
-    // before preparing removal. The enclosing advance owns publication.
-    advanceToExpiry(workdayHome!==null);
-    const at=game.elapsed;
-    let workdayRequest=null;
-    if(workdayHome){
-      const {worker,cycle}=workdayHome,id=worker.id;
-      const home=planner.nativeHomeRequestReference(id);
-      if(game.time!==250||home?.version!==1||home.requestedAt!==at||!nativeHomeRequestContinuesIdleCycle(home,cycle))
-        throw Error('Native shield expiry lost the Home request at workday end');
-      workdayRequest=home;
-      motion[0]=()=>worker.status==='returning'&&worker.nativeRouteAdmission==='pending-home-resources'&&
-        nativeBodies.id(id)===home.bodyId&&sameNativeHomeRequestReference(home,planner.nativeHomeRequestReference(id));
-    }
-    if(expiredImpact())terminalStrike={actorId:held.actor,bodyId:held.body,targetId:held.target,attackId:held.strike.attackId,
-      strikeTicket:held.strike.ticket,completionSequence:planner.nativeCausalClock().intentSequence,
-      x:held.x,z:held.z,yaw:held.strike.yaw,phase:held.phase};
-    const validate=()=>current()&&spell.remaining<=1e-9&&game.elapsed===at&&
+    // The workday cut retains its READY packet before this substep can
+    // replace Idle with a Home request. The enclosing advance owns publication.
+    let at=game.elapsed,workdayRequest=null;
+    if(workdayHome)owner.uncommitted={at,worldBoundary:planner.nativeWorldResourceBoundary()};
+    const advanceBoundary=()=>{
+      advanceToExpiry(workdayHome!==null);
+      at=game.elapsed;
+      if(workdayHome){
+        const {worker,cycle}=workdayHome,id=worker.id;
+        const home=planner.nativeHomeRequestReference(id);
+        if(game.time!==250||home?.version!==1||home.requestedAt!==at||!nativeHomeRequestContinuesIdleCycle(home,cycle))
+          throw Error('Native shield expiry lost the Home request at workday end');
+        workdayRequest=home;
+        motion[0]=()=>worker.status==='returning'&&worker.nativeRouteAdmission==='pending-home-resources'&&
+          nativeBodies.id(id)===home.bodyId&&sameNativeHomeRequestReference(home,planner.nativeHomeRequestReference(id));
+      }
+      if(expiredImpact())terminalStrike={actorId:held.actor,bodyId:held.body,targetId:held.target,attackId:held.strike.attackId,
+        strikeTicket:held.strike.ticket,completionSequence:planner.nativeCausalClock().intentSequence,
+        x:held.x,z:held.z,yaw:held.strike.yaw,phase:held.phase};
+    };
+    if(!workdayHome)advanceBoundary();
+    const validate=()=>current()&&(workdayHome||spell.remaining<=1e-9)&&game.elapsed===at&&
       cohortCurrent()&&
       planner.nativeCausalClock()?.committedThrough===at;
     if(!validate())throw Error('Native shield expiry lost its clock or polygon at the cut');
     const result=await planner.mutateNativeWorldAfterGpuQuiescence({
       mutation:{type:'removePolygon',id:polygonId},getPublication:()=>nativeIntentControl,signal:owner.controller.signal,
       prepareResources:({resources,signal})=>owner.resources.prepareNativeGateResources(resources,{signal,minSequence:sequence}),
-      shield:{source:{spell,polygonId},crop:approach?.binding,expiredRequest,terminalStrike,nav,validate,atCommitBoundary:consume=>consume(),project:proof=>{
+      shield:{source:{spell,polygonId},crop:approach?.binding,expiredRequest,terminalStrike,nav,validate,workdayCut:workdayHome&&{cycle:workdayHome.cycle,end:workdayHome.end},atCommitBoundary:consume=>{
+        if(!workdayHome)return consume();
+        if(owner.lossRequested||owner.controller.signal.aborted)return;
+        owner.uncommitted=null;
+        advanceBoundary();
+        return consume();
+      },project:proof=>{
         if(!current()||game.elapsed!==at)throw Error('Native shield expiry source changed before adoption');
         session.prepareNativeShieldRemovalAdoption(spell,proof)();
         game.spells=game.spells.filter(item=>item!==spell);
@@ -2210,7 +2219,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         return true;
       }}
     });
-    if(result.status!=='committed')throw Error('Native shield expiry '+result.status+(result.error?': '+result.error:''));
+    if(result.status!=='committed'){
+      const error=Error('Native shield expiry '+result.status+(result.error?': '+result.error:''));
+      const recovery=workdayHome&&recoverUncommittedRuin(owner,session.core.wasm.nav_intent_barrier_proposal_ticket()!==1,error);
+      if(recovery)return recovery;
+      throw error;
+    }
     if(workdayRequest)shieldWorkdayHome=copyPendingWorkerRecovery({version:6,at,home:workdayRequest,
       idleCycle:workdayHome.cycle,worldBoundary:result.worldBoundary,shield:result.resources.nativeShield});
     if(nativeWorkerLifecycle&&!game.raid)
@@ -4408,10 +4422,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
        nativeResourcePreparation&&civilShieldPhysicsAvailable()&&
        game.workers.length>0&&game.workers.every(worker=>captureShieldExpiryWorker(worker)?.());
      if(shieldDue&&(qualifyShieldExpiry||civilShieldClock))
-       options.expireShield=(spell,advanceToExpiry,{crossesCalendar,workdayEnd})=>{
+       options.expireShield=(spell,advanceToExpiry,{crossesCalendar,workdayEnd,end})=>{
          if(civilShieldClock&&workdayEnd&&game.workers.length===1){
            const worker=game.workers[0],cycle=worker.nativeRouteAdmission==='native-idle'&&planner.nativeIdleCycleBinding(worker.id);
-           if(cycle)return expireNativeShield(spell,advanceToExpiry,{workdayHome:{worker,cycle}});
+           if(cycle)return expireNativeShield(spell,advanceToExpiry,{workdayHome:{worker,cycle,end}});
          }
          if(crossesCalendar&&!qualifyShieldExpiry&&
             !game.structures.some(row=>row.kind==='wall'&&!row.gate&&row.status==='collapsing'))return null;

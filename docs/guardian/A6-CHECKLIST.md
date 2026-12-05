@@ -1391,13 +1391,11 @@ Escudo. NVIDIA presentó la caducidad, Home18 y Home19 desde «Continuar».
 Si se pierde Draw tras GO, el primer envío del sustituto conserva el
 ticket adquirido. La autoridad retiene la solicitud Home18 hasta validar
 el cuadro de recuperación. NVIDIA confirmó el mismo cuerpo hasta Home19,
-el checkpoint y el drenaje. Queda el relevo con READY retenido.
+el checkpoint y el drenaje. Con READY retenido, el cuadro 1 del sustituto
+mostró Idle21 a t43,070 con el ticket 4. La caducidad se readmitió con el
+ticket 6 a t43,075. Home18 y Home19 conservaron el cuerpo 1 y el checkpoint
+confirmó la retirada del Escudo antes del drenaje.
 [Recibo y alcance](performance/native-shield-workday-home-go-recovery-20261205.json).
-
-Un WASM de prueba reservó la retirada a t43,070 y consumió el mismo ticket
-a t43,075, al recibir la petición Home del Idle21 original. La cancelación
-en READY dejó el reloj, el cuerpo y el Escudo intactos. Falta integrar ese
-corte con la confirmación del paquete retenido y verificar el relevo en Draw.
 
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).

@@ -1261,7 +1261,7 @@ bool preparedNavigationCurrent(const PreparedChunkNavigation& prepared){
 }
 struct TerrainProposal;
 struct WorldResourcePreview {
-  enum class Collapse {None,Center,SolidWall,SolidWallBatch};
+  enum class Collapse {None,Center,SolidWall,SolidWallBatch,WorkdayShield};
   bool gateAddition=false,gateRemoval=false,staticBarrierRemoval=false;
   Collapse collapse=Collapse::None;
   int fixedGateCount=0;
@@ -3527,6 +3527,7 @@ int commitWorldProposal(double session,double ticket,double sequence,double time
   std::array<double,5> stopBinding{},barrierBinding{};SpatialWorldProposalInput input;
   const int valid=collapse==WorldResourcePreview::Collapse::Center?takeCenterRuin(session,ticket,time,input):
     collapse==WorldResourcePreview::Collapse::SolidWall?takeSolidWallRuin(session,ticket,wall,time,input):
+    collapse==WorldResourcePreview::Collapse::WorkdayShield?takeWorkdayShieldExpiry(session,ticket,time,input):
     (gateBound||removalBound)?1:
     barrierBound?spatialIntentTakeBarrierAddition(session,ticket,sequence,time,clockSequence,preparedTicket,input,barrierBinding):
     stopBound?spatialIntentTakeWorkerRouteStop(session,ticket,sequence,time,clockSequence,preparedTicket,input,stopBinding):
@@ -3604,6 +3605,25 @@ EMSCRIPTEN_KEEPALIVE int spatial_solid_wall_shield_expiry_consume(double session
   worldProposalResult=std::move(owners);
   spatialRecordMotionResourceBoundary(session,ticket,end,2);
   return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE int spatial_workday_shield_expiry_stage(int polygon,double x,double z,double radius,
+    double actor,double body,double cycle,double end,double village,double homeX,double homeZ){
+  const auto it=polygonIndex().byId.find(polygon);
+  if(it==polygonIndex().byId.end()||it->second.passMask!=1)return -2;
+  const SpatialWorldProposalInput input{4,0,{}, {polygon},std::nullopt,true};
+  const int status=stageWorkdayShieldExpiry(input,polygonMutation(it->second),{polygon,x,z,radius},actor,body,cycle,end,village,homeX,homeZ);
+  if(status!=1)return status;
+  std::array<double,6> id{};
+  if(spatialIntentWorldProposalSnapshot(id)!=1)return -2;
+  WorldResourcePreview preview;
+  preview.collapse=WorldResourcePreview::Collapse::WorkdayShield;
+  preview.header={1,id[0],id[1],id[3],4,0,double(terrainInputRevision),double(overlayRevision),double(residencyRevision)};
+  worldResourcePreview=std::make_shared<WorldResourcePreview>(std::move(preview));
+  return 1;
+}
+EMSCRIPTEN_KEEPALIVE int spatial_workday_shield_expiry_consume(double session,double ticket,double end){
+  return commitWorldProposal(session,ticket,0,end,0,false,0,false,false,false,WorldResourcePreview::Collapse::WorkdayShield);
 }
 EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_commit(double session,double ticket,double sequence,double time,double clockSequence){return commitWorldProposal(session,ticket,sequence,time,clockSequence,false,0);}
 EMSCRIPTEN_KEEPALIVE int spatial_world_proposal_stop_commit_bound(double session,double ticket,double sequence,double time,double clockSequence,double preparedTicket){return commitWorldProposal(session,ticket,sequence,time,clockSequence,true,preparedTicket);}

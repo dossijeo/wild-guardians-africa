@@ -1,3 +1,4 @@
+import {workdaySource,verifiesWorkday} from '../native-shield-workday.js';
 import {copyStop24Source,stoppedGatePlateau,sameStop12Source,sameStop24Source} from "../native-stop24-task-recovery.js";
 import {copyTask25HomeSource,copyTask25RemovalSource,sameTask25RecoverySource} from '../native-task25-home-recovery.js';
 import {copyNativeTaskStartProposal} from '../native-task-start-presentation.js';
@@ -3787,7 +3788,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       };
       kind=12;integers=nativeWorkerRouteStopInput(stopSourceRoute(binding));
     }else throw TypeError('Unsupported native world mutation');
-    let protocol=null,pendingShield=null,cropStop=null,cropExpiry=null;
+    let protocol=null,pendingShield=null,cropStop=null,cropExpiry=null,workday=null;
     const supersededStrike=shield?.expiredRequest?.previousStrike;
     if(foundation){
       protocol={preparedFrameRequired:true,
@@ -3824,9 +3825,20 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         if(mode!==1||expected.length!==floats.length||expected.some((value,index)=>value!==floats[index]))throw Error('Native shield footprint changed');
       }else if(pendingShield.polygonId!==integers[0])throw Error('Native shield removal uses another polygon');
       protocol={preparedFrameRequired:true,atCommitBoundary:shield.atCommitBoundary,
-       get preparedShieldCropExpiry(){return cropExpiry;},
+       get preparedShieldCropExpiry(){return cropExpiry;}, get preparedWorkdayShield(){return workday;},
        capture:worldBoundary=>{
         const captured={...session.core.captureNativeWorldProposalResources(worldBoundary,shield.crop),worldBoundary,nativeShield:pendingShield};
+        if(shield.workdayCut){
+          const {cycle,end}=shield.workdayCut,r=cycle.reference,q=nativeIdleCycleBodyState(r.sourceBody);
+          const worker=owningState.workers.find(row=>numericId(row.id)===r.actorId);
+          const village=owningState.villages.find(row=>row.id===worker.villageId),goal=village.entry??village,clock=nativeCausalClock();
+          workday=workdaySource({version:1,boundary:worldBoundary,previous:nativeWorldBoundary(),initialClock:clock.clockSequence,
+            intent:clock.intentSequence,idle:cycle,shield:pendingShield,
+            home:{kind:'native-home-request-reference',version:1,authorityEpoch:epoch(),nativeSession:worldBoundary.nativeSession,
+              actorId:r.actorId,bodyId:r.bodyId,bodyFlags:q.bodyFlags,requestSequence:clock.intentSequence+1,requestedAt:end,
+              profile:q.profile,home:{villageId:numericId(village.id),x:goal.x,z:goal.z},pose:q.pose}});
+          return {...captured,preparedWorkdayShield:workday};
+        }
          if(shield.terminalStrike){
            cropExpiry=copyNativeShieldCropExpiry({version:1,worldBoundary,polygonId:pendingShield.polygonId,...shield.terminalStrike});
            return {...captured,nativeShieldCropExpiry:cropExpiry};
@@ -3856,6 +3868,14 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       if(floats.length)new Float32Array(wasm.memory.buffer,fp,floats.length).set(floats);
       const ip=wasm.spatial_world_proposal_int_ptr(integers.length);if(integers.length&&!ip)throw Error('Native proposal allocation failed');
       if(integers.length)new Int32Array(wasm.memory.buffer,ip,integers.length).set(integers);
+
+      if(shield?.workdayCut){
+        const {cycle,end}=shield.workdayCut,{x,z,radius}=pendingShield.spell;
+        const worker=owningState.workers.find(row=>numericId(row.id)===cycle.reference.actorId);
+        const village=owningState.villages.find(row=>row.id===worker.villageId),goal=village.entry??village;
+        return wasm.spatial_workday_shield_expiry_stage(pendingShield.polygonId,x,z,radius,cycle.reference.actorId,
+          cycle.reference.bodyId,cycle.cycleSequence,end,numericId(village.id),goal.x,goal.z);
+      }
       if(shield?.crop){
         const crop=shield.crop,h=crop.routeHandle;
         const {x,z,radius}=pendingShield.spell;
@@ -3868,7 +3888,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       return (prepareResources?wasm.spatial_world_proposal_stage_resources:wasm.spatial_world_proposal_stage)(kind,mode,floats.length,integers.length);
     },(markCommitted,...boundary)=>{
       if(shield&&shield.validate()!==true||placement&&center.validate()!==true||foundation&&village.validate()!==true)return {status:-2};
-      const status=wasm.spatial_world_proposal_commit(...boundary);if(status!==1)return {status};
+      const home=workday?nativeHomeRequestReference(workday.home.actorId):null;
+      const end=workday?.home.requestedAt,acquired=workday?{...workday.boundary,effectiveTime:end}:null;
+      const proof=workday?{version:1,prepared:workday,acquired,home,
+        shield:{...pendingShield,spell:{...pendingShield.spell,remaining:0}}}:null;
+      if(workday&&!verifiesWorkday(workday,acquired,proof))return {status:-2};
+      const status=workday?wasm.spatial_workday_shield_expiry_consume(boundary[0],boundary[1],end):
+        wasm.spatial_world_proposal_commit(...boundary);if(status!==1)return {status};
       // Once native state changed, every failure must still retire the old GPU
       // packet. Never report/release as an aborted physical mutation.
       markCommitted();const count=wasm.spatial_world_proposal_result_count();
@@ -3887,7 +3913,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       let nativeShield=null;
       if(pendingShield){
         if(ids.length!==1||kind===4&&ids[0]!==pendingShield.polygonId)throw Error('Native shield committed another polygon');
-        nativeShield=copyNativeShieldWorld({...pendingShield,polygonId:ids[0]},kind);
+        nativeShield=proof?.shield??copyNativeShieldWorld({...pendingShield,polygonId:ids[0]},kind);
         const stopped=shield.crop&&wasm.nav_animal_stopped_shield_crop(shield.crop.actorId);
         if(cropStop){
           if(stopped!==1)throw Error('Native Shield commit lacks its stopped body');
@@ -3936,7 +3962,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         foundation?{...published,phase:'committed',worldBoundary,nativeVillageFoundation:foundation}:published;
       if(resources.kind!==kind)throw Error('Native world resource family mismatch');
       if(onNativeWorldResources)onNativeWorldResources({...resources,worldBoundary});
-      return {status:1,value:{ids,resources:cropStop?{...resources,nativeShieldCropStop:cropStop}:
+      return {status:1,value:{ids,...(proof?{acquiredWorkdayShield:proof}:{}),resources:cropStop?{...resources,nativeShieldCropStop:cropStop}:
         cropExpiry?{...resources,nativeShieldCropExpiry:cropExpiry}:resources}};
     },prepareResources,signal,protocol);
   };

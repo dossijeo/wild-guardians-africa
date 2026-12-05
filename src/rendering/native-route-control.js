@@ -1576,6 +1576,12 @@ export function createNativeRouteControl({authorityEpoch,initialSequence=0,initi
       if(reference.worldBoundary.authorityEpoch!==authorityEpoch||!clock||reference.worldBoundary.nativeSession!==clock.nativeSession||!current()&&!pending()){const error=Error('Native settlement is obsolete or lacks direct Carry/body proof');error.code='native-settlement-admission-obsolete';throw error;}
       counters.admissions++;return Object.freeze({reference,isCurrent:current,isPrepared:()=>current()||pending(),get settlementRecord(){return current()?actor.settlementRecord:null;},get executionEpoch(){return current()?actor.settlementProof.reference.worldBoundary.effectiveTime:null;}});
     },
+    workdayIdleCurrent(proof){
+      const actor=actors.get(proof.reference.actorId);
+      return !!actor?.idleCycleProof&&cycleState(actor,actor.idleCycleProof)&&
+        actor.state===7&&actor.latestSequence===proof.cycleSequence&&sameNativeIdleCycleAttestation(actor.idleCycleProof,proof);
+    },
+    workdayHomeCurrent(home){return homeRequestCurrent(home,actors.get(home.actorId));},
     admitHomeArrival(value,{preparingWorldBoundary=null}={}){
       const reference=copyNativeHomeArrivalReference(value),boundary=copyNativeWorldBoundary(preparingWorldBoundary),actor=actors.get(reference.actorId),record=actor?.current,source=actor?.homeProof,w=reference.worldBoundary,home=reference.sourceHome;
       const sameSource=!!source&&source.assignmentSequence===home.assignmentSequence&&sameNativeHomeRouteReference(source.reference,home.reference)&&sameNativeHomeRouteReference(source.preparedReference,home.preparedReference)&&JSON.stringify(source.gateIds)===JSON.stringify(home.gateIds);

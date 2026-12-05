@@ -1,3 +1,4 @@
+import {verifiesWorkday} from '../world/native-shield-workday.js';
 import {centerSource,verifiesCenter} from '../world/native-center-ruin-source.js';
 import {copyNativeAnimalCropReference,copyNativeAnimalCropAttestation,sameNativeAnimalCropReference} from '../world/native-animal-crop-resource.js';
 import {copyAnimalCropClock} from './remote-clock-bindings.js';
@@ -607,6 +608,10 @@ export function createRemoteWebGpuClient({ port, capabilities, onError = () => {
         if(phase==='aborted'||ready.version!==1||ready.sequence!==packet.sequence||!ready.uploadsSubmitted||ready.pipelineFirstUseComplete!==true||!sameNativeWorldBoundary(ready.worldBoundary,worldBoundary))throw Error('Prepared world frame unavailable');
         if(phase==='preparing')phase='ready';
         return {sequence:packet.sequence,preparedWorldBoundary:worldBoundary,presented,valid:()=>!disposed&&!fatalError&&!committed&&(phase==='ready'||phase==='presented'),commit(boundary,value=null){
+          if(packet.metadata.preparedWorkdayShield){
+            if(committed||phase!=='ready'&&phase!=='presented'||!verifiesWorkday(packet.metadata.preparedWorkdayShield,boundary,value))return false;
+            committed=true;signal?.removeEventListener('abort',abort);return true;
+          }
           if(packet.metadata.preparedCenterRuin){
             if(committed||phase!=='ready'&&phase!=='presented'||!verifiesCenter(packet.metadata.preparedCenterRuin,boundary,value))return false;
             committed=true;signal?.removeEventListener('abort',abort);return true;

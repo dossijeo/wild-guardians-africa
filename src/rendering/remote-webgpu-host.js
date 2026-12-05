@@ -1,3 +1,4 @@
+import {workdaySource,sameWorkday,verifiesWorkday} from '../world/native-shield-workday.js';
 import {sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {recoveredStoppedGates,recoveredStoppedGateSamplesMatch,stopFields} from "../world/native-stop24-task-recovery.js";
 import {carryStopSubmission,nativeStoppedGateClockMatches} from '../world/native-worker-route-stop-codec.js';
@@ -2581,6 +2582,15 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
               cropExpiry&&(message.preparedCenterRuin||Object.keys(message).some(k=>k.endsWith('Template'))||
                 quiescenceBindings().some(binding=>binding.nativeAnimalCrop)))
              throw Error('Shield expiry hold lacks its prescribed stationary packet');
+           if(message.preparedWorkdayShield||pending?.metadata?.preparedWorkdayShield&&preparedWorldBoundary)try{
+             const cut=workdaySource(message.preparedWorkdayShield);
+             if(!sameWorkday(cut,pending?.metadata?.preparedWorkdayShield)||!sameNativeWorldBoundary(cut.boundary,preparedWorldBoundary)||
+                !sameNativeWorldBoundary(cut.previous,nativeWorldBoundary)||cut.initialClock!==message.clockSequence||
+                cut.intent!==message.sequence||!routeControl.workdayIdleCurrent(cut.idle)||
+                !quiescenceBindings().some(binding=>binding.semantic==='relative'&&
+                  nativeIdleCycleAttestationCovers(cut.idle,binding.nativeIdleCycle)))
+               throw Error('Workday Shield hold lacks the retained Idle');
+           }catch(error){intentControl.port.postMessage({...message,type:'intent-mutation-quiesced',accepted:false});throw error;}
            if(message.preparedCenterRuin||pending?.metadata?.preparedCenterRuin&&preparedWorldBoundary)try{
              const ruin=centerSource(message.preparedCenterRuin);
              if(!sameCenter(ruin,pending?.metadata?.preparedCenterRuin)||
@@ -2678,7 +2688,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                ...(message.preparedHomeRouteTemplate?{nativeHomeRouteVersion:1,preparedHomeRouteTemplate:copyNativeHomeRouteReference(message.preparedHomeRouteTemplate)}:{}),
                ...(message.preparedTaskStartTemplate?{nativeTaskStartVersion:1,preparedTaskStartTemplate:copyNativeTaskStartReference(message.preparedTaskStartTemplate)}:{}),
                ...(message.preparedTaskConsequenceTemplate?{nativeTaskConsequenceVersion:1,preparedTaskConsequenceTemplate:copyNativeTaskConsequenceReference(message.preparedTaskConsequenceTemplate)}:{}),
-               ...(cropExpiry?{preparedShieldCropExpiry:cropExpiry}:{}),...(message.preparedCenterRuin?{preparedCenterRuin:message.preparedCenterRuin}:{}),...(preparedWorldBoundary?{preparedWorldBoundary,preparedFrameSequence:nativeMutationHold.preparedFrameSequence}:{})});
+               ...(cropExpiry?{preparedShieldCropExpiry:cropExpiry}:{}),...(message.preparedWorkdayShield?{preparedWorkdayShield:message.preparedWorkdayShield}:{}),...(message.preparedCenterRuin?{preparedCenterRuin:message.preparedCenterRuin}:{}),...(preparedWorldBoundary?{preparedWorldBoundary,preparedFrameSequence:nativeMutationHold.preparedFrameSequence}:{})});
            }).catch(error=>fail(error));return;
          }
          if(message?.type==='IntentMutationRelease'){
@@ -2717,10 +2727,22 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
            if(message.nativeConsequences!==undefined&&(!Array.isArray(message.nativeConsequences)||!message.committed||message.nativeConsequences.some(v=>v?.reference?.sourceControlSequence!==hold.sequence)))throw Error('Uncommitted or mismatched native consequence attestation');
            if(message.nativeActions!==undefined&&(!Array.isArray(message.nativeActions)||!message.committed||message.nativeActions.some(value=>value?.reference?.sourceControlSequence!==hold.sequence)))throw Error('Uncommitted or mismatched native action attestation');
            if(message.nativeSuspendedBodies!==undefined&&(!Array.isArray(message.nativeSuspendedBodies)||!message.committed))throw Error('Uncommitted native suspension attestation');
+           if(message.acquiredWorkdayShield!==undefined&&(!message.committed||!hold.preparedWorkdayShield))
+             throw Error('Unsolicited workday Shield acquisition');
            if(message.acquiredCenterRuin!==undefined&&(!message.committed||!hold.preparedCenterRuin))
              throw Error('Unsolicited center ruin acquisition');
            if(message.committed){
              const boundary=copyNativeWorldBoundary(message.worldBoundary??null);
+             if(hold.preparedWorkdayShield){
+               const cut=hold.preparedWorkdayShield;
+               if(!pending||pending.sequence!==hold.preparedFrameSequence||!sameWorkday(cut,pending.metadata.preparedWorkdayShield)||
+                  !sameNativeWorldBoundary(cut.previous,nativeWorldBoundary)||!verifiesWorkday(cut,boundary,message.acquiredWorkdayShield)||
+                  status.sequence!==hold.sequence+1||status.clock.clockSequence!==hold.clockSequence+1||
+                  !routeControl.workdayHomeCurrent(cut.home)||
+                  !pending.preparedClockBindings.some(binding=>binding.semantic==='relative'&&
+                    nativeIdleCycleAttestationCovers(cut.idle,binding.nativeIdleCycle)))throw Error('Workday Shield GO lacks the live Home request');
+               pending.admittedWorldBoundary=boundary;
+             }
              if(hold.preparedCenterRuin){
                const other=['nativeBarrierAdditions','nativeSuspendedBodies','nativeResumedRoutes','nativeStartedRoutes',
                 'nativeActions','nativeConsequences','nativeSettlements','nativeInitialIdleBodies','nativeIdleCycles',
@@ -2735,7 +2757,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                requireCenterRuinClocks(pending,pending.preparedClockBindings,hold.preparedCenterRuin,{committing:true});
                pending.admittedWorldBoundary=boundary;
              }
-             if(hold.preparedWorldBoundary&&!hold.preparedCenterRuin&&!hold.preparedAnimalCropRouteTemplate&&!hold.preparedAnimalCropStrikeTemplate&&!hold.preparedBarrierAdditionTemplate&&!hold.preparedResumeTemplate&&!hold.preparedTaskStartTemplate&&!hold.preparedTaskActionTemplate&&!hold.preparedTaskConsequenceTemplate&&!hold.preparedTaskSettlementTemplate&&!hold.preparedInitialIdleBodyTemplate&&!hold.preparedIdleCycleTemplate&&!hold.preparedFarmArrivalTemplate&&!hold.preparedHomeRouteTemplate&&!hold.preparedTaskRouteStopTemplate&&!hold.preparedFarmArrivalStopTemplate&&!hold.preparedIdleStrollStopTemplate&&!hold.preparedIdleStrollTemplate&&!hold.preparedHomeArrivalTemplate&&!sameNativeWorldBoundary(hold.preparedWorldBoundary,boundary))throw Error('Native release differs from its prepared command receipt');
+             if(hold.preparedWorldBoundary&&!hold.preparedWorkdayShield&&!hold.preparedCenterRuin&&!hold.preparedAnimalCropRouteTemplate&&!hold.preparedAnimalCropStrikeTemplate&&!hold.preparedBarrierAdditionTemplate&&!hold.preparedResumeTemplate&&!hold.preparedTaskStartTemplate&&!hold.preparedTaskActionTemplate&&!hold.preparedTaskConsequenceTemplate&&!hold.preparedTaskSettlementTemplate&&!hold.preparedInitialIdleBodyTemplate&&!hold.preparedIdleCycleTemplate&&!hold.preparedFarmArrivalTemplate&&!hold.preparedHomeRouteTemplate&&!hold.preparedTaskRouteStopTemplate&&!hold.preparedFarmArrivalStopTemplate&&!hold.preparedIdleStrollStopTemplate&&!hold.preparedIdleStrollTemplate&&!hold.preparedHomeArrivalTemplate&&!sameNativeWorldBoundary(hold.preparedWorldBoundary,boundary))throw Error('Native release differs from its prepared command receipt');
              if(worldBoundaryRequired&&(!boundary||boundary.authorityEpoch!==status.authorityEpoch||
                 boundary.nativeSession!==status.clock.nativeSession||boundary.effectiveTime!==message.effectiveTime||
                 nativeWorldBoundary&&boundary.ticket<=nativeWorldBoundary.ticket))throw Error('Invalid committed world resource boundary');

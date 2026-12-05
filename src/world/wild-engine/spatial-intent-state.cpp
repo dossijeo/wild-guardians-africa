@@ -569,6 +569,14 @@ struct PendingBarrierProposal {
     size_t next=0;
   };
   std::optional<SolidWallCollapse> solidWallCollapse;
+  struct WorkdayShield {
+    SpatialWallShieldExpiry shield;
+    std::shared_ptr<const NativeIdleCycleBinding> idle;
+    double end;
+    uint64_t village;
+    double homeX,homeZ;
+  };
+  std::optional<WorkdayShield> workdayShield;
   std::optional<NativeAnimalStrike> animalStrike;
   std::optional<PendingNativeMotionDraft> resume,start,home,farmArrivalRoute,animalRoute;
   std::optional<PendingTaskActionDraft> action;
@@ -2038,6 +2046,7 @@ int spatialIntentStageWorld(const SpatialWorldProposalInput& input,const Spatial
   return 1;
 }
 void clearWorldMutationProposal(PendingBarrierProposal& p){
+  p.workdayShield.reset();
   p.solidWallCollapse.reset();
   p.pending=false;p.kind=0;p.centerCollapse.reset();p.animalStrike.reset();p.animalRoute.reset();p.farmArrivalRoute.reset();p.resume.reset();p.start.reset();p.home.reset();p.action.reset();p.consequence.reset();p.settlement.reset();p.homeArrival.reset();p.initialIdleBody.reset();p.idleCycle.reset();p.idleStroll.reset();p.workerRouteStop.reset();p.barrierAddition.reset();p.worldInput=SpatialWorldProposalInput{};p.routeEffects.clear();p.gateEffects.clear();
 }
@@ -2180,7 +2189,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE const double* nav_task_route_stop_proposal_trans
 }
 
 int spatialIntentTakeWorld(double session,double ticket,double sequence,double time,double clockSequence,SpatialWorldProposalInput& out,bool allowGate){
-  if(state().barrierProposal.centerCollapse||state().barrierProposal.solidWallCollapse)return -1;
+  if(state().barrierProposal.centerCollapse||state().barrierProposal.solidWallCollapse||state().barrierProposal.workdayShield)return -1;
   const auto& input=state().barrierProposal.worldInput;
   if(input.kind==25&&input.mode==spatialCarryFlightStopMode)return -1;
   const auto& draft=state().barrierProposal.barrierAddition;
@@ -2784,6 +2793,49 @@ int finishSolidWallRuinBatchStep(std::vector<int32_t>& ids){
   clearWorldMutationProposal(p);
   return 1;
 }
+
+int stageWorkdayShieldExpiry(const SpatialWorldProposalInput& input,const SpatialStaticMutation& shape,
+    SpatialWallShieldExpiry shield,double actor,double body,double cycle,double end,double village,double homeX,double homeZ){
+  auto& s=state();
+  if(!integer(actor)||!integer(body)||!integer(cycle)||!integer(village)||!coordinate(homeX)||!coordinate(homeZ)||!std::isfinite(end)||
+     end<=s.effectiveTime||end-s.effectiveTime>.020000001||
+     s.activeIntents.size()!=1||spatial_body_count()!=1||!s.reservedBodies.empty()||!s.suspendedBodies.empty()||
+     !spatialShieldFootprintCurrent(shield.polygon,shield.x,shield.z,shield.radius))return -2;
+  const auto it=s.activeIntents.find(uint64_t(actor));
+  if(it==s.activeIntents.end()||!nativeIdleCycleCurrent(s,it->second))return -2;
+  const auto& binding=it->second.idleCycle->binding;
+  if(binding->cycleSequence!=cycle||binding->source.body!=body)return -2;
+  const int result=spatialIntentStageWorld(input,&shape,1,true);
+  if(result==1)s.barrierProposal.workdayShield=PendingBarrierProposal::WorkdayShield{shield,binding,end,uint64_t(village),homeX,homeZ};
+  return result;
+}
+int takeWorkdayShieldExpiry(double session,double ticket,double end,SpatialWorldProposalInput& out){
+  auto& s=state();
+  auto& p=s.barrierProposal;
+  if(!p.pending||p.kind!=4||!p.workdayShield||session!=p.session||ticket!=p.ticket)return -1;
+  const auto& cut=*p.workdayShield;
+  if(end!=cut.end||s.effectiveTime!=end||s.clockThrough!=end||s.session!=p.session||
+     s.clockSequence!=p.clock+1||s.intentSequence!=p.intents+1||s.clockIntentSequence!=s.intentSequence||
+     s.sequence!=p.facts+1||s.entityRevision!=p.entities+2||
+     s.gateRevision!=p.gates||executionWorldStamp()!=p.world||s.residencyPinRevision!=p.reservations||
+     spatialBodiesMutationRevision()!=p.bodies)return -2;
+  const auto& origin=cut.idle->source;
+  const auto it=s.activeIntents.find(origin.actor);
+  if(s.activeIntents.size()!=1||it==s.activeIntents.end())return -3;
+  const auto& intent=it->second;
+  if(!intent.idleCycle||intent.idleCycle->binding!=cut.idle||!nativeHomeRequestBodyCurrent(s,intent))return -4;
+  const auto& home=*intent.homeRequest;
+  if(home.at!=end||home.sequence!=s.intentSequence||home.idleCycleSourceSequence!=cut.idle->cycleSequence||
+     home.raidSpawnSequence||home.village!=cut.village||home.homeX!=cut.homeX||home.homeZ!=cut.homeZ||home.actor!=origin.actor||home.body!=origin.body||home.session!=origin.session||
+     home.profile!=origin.profile||home.bodyFlags!=origin.bodyFlags||home.x!=origin.x||home.z!=origin.z||
+     home.yaw!=origin.yaw||home.radius!=origin.radius||home.runPhase!=origin.runPhase||
+     home.walkPhase!=origin.walkPhase||home.carryPhase!=origin.carryPhase||home.runRemaining!=origin.runRemaining)return -5;
+  if(!spatialShieldFootprintCurrent(cut.shield.polygon,cut.shield.x,cut.shield.z,cut.shield.radius))return -6;
+  out=std::move(p.worldInput);
+  clearWorldMutationProposal(p);
+  return 1;
+}
+
 int takeSolidWallShieldExpiry(double session,double ticket,double end,SpatialWorldProposalInput& input,std::vector<int32_t>& owners){
   auto& s=state();auto& p=s.barrierProposal;
   if(!p.pending||!p.solidWallCollapse||!p.solidWallCollapse->shield||p.kind!=2||
