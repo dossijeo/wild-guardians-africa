@@ -2915,6 +2915,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     los 9,75 s de diferencia lógica en `RaidEnded` frente a la recarga
     determinista. Este caso conserva el blanco de centro. [Validación
     física](performance/native-desert-gate-target-at-birth-20261205.json).
+
+    Tres repeticiones en NVIDIA conservan las poses iniciales y los dos
+    golpes, presentan la ausencia y drenan. Los avisos TSL no se repiten ni
+    con la sonda de pila ni con el arnés original. En el último control
+    Edge y Vite sitúan los dos 404 en el favicon. `RaidEnded` sigue entre
+    5,40 y 7,00 s lógicos por detrás de la recarga determinista. En el
+    nacimiento con portón, una sonda privada deja llegar la hoja elegida
+    por Game a la admisión WASM de centro. Devuelve −2 y no crea una ruta.
+    La entrada exige un centro de tipo 4 y liga su identidad al blanco.
+    El caso de la hoja de tipo 3 necesita una admisión propia que conserve
+    por separado el blanco, el centro y el Home civil. [Controles de
+    recarga y admisión](performance/native-desert-gate-target-at-birth-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

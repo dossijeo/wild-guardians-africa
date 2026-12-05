@@ -84,5 +84,31 @@
     "rawReceiptSha256": "6ca0ae94c144ba264e0e73662e692a0db0efa09efc36ba7a2c3e68a56c0b13d1",
     "limits": "One hardware pass. Consequences match the deterministic restore. Its logical RaidEnded happened 9.75 seconds later with physical Hosted scheduling. The console diagnostics were counted but not attributed. No claim about visual parity, timing equivalence or coordinated recovery during device loss."
   },
+  "ungatedContinueDiagnosticRepeat": {
+    "revision": "133dfeace",
+    "scope": "Three NVIDIA Turing runs with the same public checkpoint and the same ordinary Continue, state assertions, absence and menu exit. Two runs captured any Three TSL assignment error stack in Main, Preparer and Draw. The third used the original rendering overlays without wrapping console.error; it logged the URL of each console diagnostic and HTTP 404.",
+    "runs": [
+      {"stackProbe": true, "jointFrame": 59, "absenceFrame": 369, "raidEndedAt": 370.7259046827956, "tslErrors": 0, "http404": 2, "disposeAcknowledgements": 2, "receiptSha256": "b9396a7761050f33b35a615d0133ab7bb90f6afc9c1cb84a4061b39c95035ec6"},
+      {"stackProbe": true, "jointFrame": 59, "absenceFrame": 329, "raidEndedAt": 372.32590468279415, "tslErrors": 0, "http404": 2, "disposeAcknowledgements": 2, "receiptSha256": "e1332269ece281345ad62396aee1b0a3ae7fafec10b2f0be1b58772874745627"},
+      {"stackProbe": false, "jointFrame": 82, "absenceFrame": 405, "raidEndedAt": 370.7259046827956, "tslErrors": 0, "http404": 2, "disposeAcknowledgements": 2, "receiptSha256": "c981bdf8efa4aba7757f591c5dce8a5112a927752056197ef11f118c45376a21"}
+    ],
+    "httpControl": {"resource": "/favicon.ico", "confirmedBy": ["Edge console source URL", "Vite HTTP response log"], "count": 2},
+    "limits": "The original TSL notices remain unattributed. Their absence in the unwrapped run rules out the wrapper as a prerequisite for observing a clean run. Matching poses, hits and final ledger do not establish clock equivalence. RaidEnded remains 5.40 to 7.00 logical seconds later than the deterministic restore in these three runs."
+  },
+  "gatedBirthCenterAdmissionNegative": {
+    "revision": "133dfeace",
+    "scope": "Private loader opens the JavaScript target filters solely to submit the genuine Game-selected wall, approach and published body to the existing center entry point. Production sources and both WASM modules are unchanged.",
+    "nativeEntryPoint": "nav_animal_plan_flight_center",
+    "at": 324.7823808535468,
+    "target": "structure-5",
+    "paceCenter": "structure-2",
+    "body": 2,
+    "workerActor": 7,
+    "workerHomeSourceSequence": 6,
+    "approach": {"x": 72.70186488527321, "z": 2.9073987340277903, "nodes": 61},
+    "result": -2,
+    "animalRouteCreated": false,
+    "limits": "The existing entry point requires an intact native kind-4 center and sets targetId and centerId to the same value. A wall is kind 3. This probe proves rejection by the existing entry point after the JavaScript filters, independently of the original Game cohort rejection. It does not test separation of a staged wall route."
+  },
   "acceptanceNeeded": "Keep the exact Game-selected wall and verify a separately admitted approach, strike, hit or miss and successor against that wall's live identity, with the acquired civil corridor still collision-checked and both presentation clocks and consequences accounted for. Physical WebGPU acceptance remains outstanding."
 }
