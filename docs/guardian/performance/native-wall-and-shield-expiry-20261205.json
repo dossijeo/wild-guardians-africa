@@ -186,8 +186,33 @@
       "threadedRuntime": ".cache/a6-pending-wall-ruin/sheltered-shield-clock-pthread.json"
     },
     "simultaneousFastWall": {
-      "status": "Pendiente. Game emite StructureRuined junto con un recurso kind4 de Escudo y nunca prepara el paquete combinado kind2.",
-      "receipt": ".cache/a6-pending-wall-ruin/sheltered-fast-wall-shield-cut.tap"
+      "baseline": {
+        "result": "Game emite StructureRuined junto con un recurso kind4 de Escudo y no prepara el paquete combinado kind2. Activar solo la llamada de Game hace que WASM rechace la reserva.",
+        "receipt": ".cache/a6-pending-wall-ruin/sheltered-fast-wall-shield-cut.tap",
+        "nativeStageRejection": ".cache/a6-pending-wall-ruin/sheltered-fast-wall-shield-stage.tap"
+      },
+      "fixture": "Desierto 983 desde Continuar. Civil refugiado, inicio a la hora civil 310, una Zarza en colapso, muralla de control y Escudo activo. Ambos contadores se ajustan a 0,775 s.",
+      "standaloneSHA256": "168e698bc587323e7fcc56e5c0e5f12f60a3f93c38df2377cd2153ea79ac2c3a",
+      "threadedSHA256": "373936602c869f45fbf95f4090e8bea818d34f5adb25a42e7b6fa029a64795d3",
+      "readyLoss": {
+        "firstReplacement": {"draw": 1, "elapsed": 53.9, "worldBoundary": null},
+        "readmitted": {"draw": 3, "ticket": 2, "effectiveTime": 53.925},
+        "drainedFrame": 20,
+        "receipt": ".cache/a6-pending-wall-ruin/sheltered-fast-wall-shield-ready-browser.json"
+      },
+      "goLoss": {
+        "firstReplacement": {"draw": 1, "ticket": 1, "effectiveTime": 53.925},
+        "originalSubmitted": false,
+        "originalPreparedFrame": {"draw": 49, "ruinTriangles": 3175, "oldWallVisible": false, "shieldVisible": false},
+        "drainedFrame": 18,
+        "receipt": ".cache/a6-pending-wall-ruin/sheltered-fast-wall-shield-go-browser.json"
+      },
+      "checks": "Edge con NVIDIA y Draw remoto. Se reservan 25 ms de simulación y 5 ms reales. Los dos relevos conservan el refugio, publican un resultado kind2 y un evento de ruina, guardan la muralla de control sin Escudo, y drenan. Game, WASM y Draw determinista cubren además dos Zarzas con un único ticket.",
+      "regression": {"passed": 414, "failed": 0, "skipped": 0, "receipt": ".cache/a6-pending-wall-ruin/fast-wall-shield-regression.tap"},
+      "webgpuBuild": ".cache/a6-pending-wall-ruin/fast-wall-shield-vite.log",
+      "threadedRuntime": ".cache/a6-pending-wall-ruin/fast-wall-shield-pthread.json",
+      "nextBaseline": ".cache/a6-pending-wall-ruin/fast-wall-after-shield-next-baseline.tap",
+      "next": "Si el Escudo vence primero, el derrumbe posterior a ×5 emite StructureRuined y sigue sin un recurso kind2."
     }
   },
   "followup": {

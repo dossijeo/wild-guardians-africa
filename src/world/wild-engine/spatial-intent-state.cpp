@@ -564,7 +564,7 @@ struct PendingBarrierProposal {
   std::optional<CenterCollapse> centerCollapse;
   struct SolidWallCollapse {
     std::vector<uint64_t> entities;
-    double end;
+    double end,rate;
     std::optional<SpatialWallShieldExpiry> shield;
     size_t next=0;
   };
@@ -2731,9 +2731,10 @@ static bool solidWallRuinOwnerCurrent(const IntentState& s,uint64_t entity,const
      wall.wallDepthScale==1&&float(.22)==shape[3]&&float(wall.yaw)==shape[4];
 }
 int stageSolidWallRuinBatch(const SpatialWorldProposalInput& input,const std::vector<uint64_t>& entities,const float* shapes,double end,
-    std::optional<SpatialWallShieldExpiry> shield){
+    std::optional<SpatialWallShieldExpiry> shield,double rate){
   auto& s=state();
-  if(entities.empty()||entities.size()>1024||!std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.020000001||
+  if((rate!=1&&(rate!=5||!shield||!s.activeIntents.empty()||spatial_body_count()!=0))||
+     entities.empty()||entities.size()>1024||!std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.02*rate+1e-9||
      input.kind!=2||input.mode!=int(entities.size())||input.integers.size()!=entities.size())return -2;
   if(shield&&!spatialShieldFootprintCurrent(shield->polygon,shield->x,shield->z,shield->radius))return -2;
   std::set<uint64_t> unique;
@@ -2743,7 +2744,7 @@ int stageSolidWallRuinBatch(const SpatialWorldProposalInput& input,const std::ve
   if(result==1){
     auto& p=s.barrierProposal;
     p.barrierAddition.reset();
-    p.solidWallCollapse=PendingBarrierProposal::SolidWallCollapse{entities,end,shield};
+    p.solidWallCollapse=PendingBarrierProposal::SolidWallCollapse{entities,end,rate,shield};
   }
   return result;
 }
@@ -2856,7 +2857,7 @@ int takeSolidWallShieldExpiry(double session,double ticket,double end,SpatialWor
      session!=p.session||ticket!=p.ticket)return -1;
   const auto& cut=*p.solidWallCollapse;
   const auto& shield=*cut.shield;
-  if(cut.next!=cut.entities.size()||end!=cut.end||s.effectiveTime!=end||s.clockThrough!=end||
+  if(cut.next!=cut.entities.size()||end!=cut.end||s.effectiveTime!=end||s.clockThrough!=end||s.clockRate!=cut.rate||
      s.session!=p.session||s.clockSequence!=p.clock+1||s.clockIntentSequence!=p.intents||
      s.intentSequence!=p.intents||s.sequence<=p.facts||s.gateRevision!=p.gates||executionWorldStamp()!=p.world||
      !solidWallRuinMotionCurrent(s,p,end,true)||!spatialShieldFootprintCurrent(shield.polygon,shield.x,shield.z,shield.radius))return -2;

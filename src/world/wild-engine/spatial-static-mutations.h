@@ -70,7 +70,7 @@ int stageSolidWallRuin(const SpatialWorldProposalInput&,double,const float*,doub
 int takeSolidWallRuin(double,double,double,double,SpatialWorldProposalInput&);
 struct SpatialWallShieldExpiry {int32_t polygon;double x,z,radius;};
 int stageSolidWallRuinBatch(const SpatialWorldProposalInput&,const std::vector<uint64_t>&,const float*,double,
-  std::optional<SpatialWallShieldExpiry> shield=std::nullopt);
+  std::optional<SpatialWallShieldExpiry> shield=std::nullopt,double rate=1);
 int takeSolidWallRuinBatchStep(double,double,double,double,int32_t&);
 int finishSolidWallRuinBatchStep(std::vector<int32_t>&);
 int takeSolidWallShieldExpiry(double,double,double,SpatialWorldProposalInput&,std::vector<int32_t>&);

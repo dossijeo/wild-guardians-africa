@@ -1421,6 +1421,14 @@ alta de un trabajo agrícola sin asignar. El relevo conserva el reloj
 del ticket y el orden de los hechos de Game.
 [Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
 
+A ×5, la Zarza y el Escudo también comparten un ticket kind2 cuando
+vencen en el mismo subpaso con el civil refugiado. WASM y Draw cotejan
+la tasa y la duración del intervalo. Desde «Continuar», NVIDIA repuso
+el mundo anterior al perder READY y presentó el ticket original en el
+primer cuadro al perder Draw tras GO. Ambos relevos confirmaron una
+ruina, conservaron la muralla de control y drenaron.
+[Recibo y alcance](performance/native-wall-and-shield-expiry-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

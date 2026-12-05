@@ -522,6 +522,9 @@ export function createNativeIntentControlPublication({port,session,observe,
     if(!Array.isArray(nativeBarrierAdditions)||nativeBarrierAdditions.length>1||!committed&&nativeBarrierAdditions.length)throw TypeError('Invalid native solid addition release');
     const barriers=nativeBarrierAdditions.map(copyNativeBarrierAdditionAttestation);
     if(barriers.length&&!hold.preparedBarrierAdditionTemplate||committed&&hold.preparedBarrierAdditionTemplate&&(barriers.length!==1||[bodies,resumes,starts,actions,consequences,settlements,initialBodies,cycles,stops,farmStops,taskStops,strolls,homes,farmArrivals,arrivals].some(items=>items.length)||!sameNativeBarrierAdditionReference(barriers[0].preparedReference,hold.preparedBarrierAdditionTemplate)||!sameNativeWorldBoundary(barriers[0].reference.worldBoundary,nextBoundary)||barriers[0].reference.sourceControlSequence!==hold.sequence))throw Error('Native solid addition differs from its retained template');
+    const collapse=barriers[0]?.reference.collapse;
+    if(collapse&&(sentTime!==collapse.end||clock.clockSequence!==collapse.clockSequence+1||clock.rate!==(collapse.rate??1)))
+      throw Error('Native wall ruin release differs from its reserved clock');
     port.postMessage({type:'IntentMutationRelease',...(acquiredWorkdayShield?{acquiredWorkdayShield}:{}),...(acquiredEncounterRetreatHit!==null?{acquiredEncounterRetreatHit}:{}),...(acquiredCenterRuin?{acquiredCenterRuin}:{}),protocolVersion:2,fenceVersion:1,session,authorityEpoch,
       holdId:hold.holdId,heldSequence:hold.sequence,heldTime:hold.effectiveTime,heldClockSequence:hold.clockSequence,
       sequence:sentSequence,effectiveTime:sentTime,clockSequence:clock.clockSequence,committed,

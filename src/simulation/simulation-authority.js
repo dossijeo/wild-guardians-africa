@@ -1843,7 +1843,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         ...(owner.uncommitted.coldRefugeWall||owner.uncommitted.coldRefugeShield?{coldRefuge:true}:{})}};
     })();
   }
-  function prepareSolidWallRuin(walls,span,advanceSubstep,expiringShield=null){
+  function prepareSolidWallRuin(walls,span,advanceSubstep,expiringShield=null,rate=1){
     const at=game.elapsed,end=at+span;
     const targets=new Set(walls.map(wall=>wall.id));
     const wallsCurrent=()=>{
@@ -1915,7 +1915,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         }
         if(!current())throw Error('Native wall ruin source changed');
         planner.flushTaskEvents();planner.flushNativeIntentControl();
-        draft=planner.prepareNativeSolidWallRuin(walls,end,expiringShield);
+        draft=planner.prepareNativeSolidWallRuin(walls,end,expiringShield,rate);
         const template=draft.resources.nativeBarrierAddition;
         owner.uncommitted={at,worldBoundary:template.collapse.previous,
           ...(template.collapse.previous===null&&template.version===10?{coldRefugeWall:template}:{}),

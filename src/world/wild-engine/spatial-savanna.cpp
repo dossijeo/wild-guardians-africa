@@ -3341,7 +3341,7 @@ EMSCRIPTEN_KEEPALIVE int spatial_solid_wall_ruin_stage(double wall,int id,double
   if(!std::isfinite(wall)||wall<=0)return -1;
   return stageSolidWallRemoval(id,wall,end);
 }
-static int stageSolidWallRuins(int count,double end,std::optional<SpatialWallShieldExpiry> shield){
+static int stageSolidWallRuins(int count,double end,std::optional<SpatialWallShieldExpiry> shield,double rate=1){
   if(count<(shield?1:2)||count>1024||worldProposalIntInput.size()!=size_t(count)*3||
      worldProposalFloatInput.size()!=size_t(count)*6)return -1;
   std::vector<uint64_t> walls;
@@ -3354,7 +3354,7 @@ static int stageSolidWallRuins(int count,double end,std::optional<SpatialWallShi
        !solidWallRemovalMatches(proxy,worldProposalFloatInput.data()+6*i))return -2;
     walls.push_back(wall);input.integers.push_back(proxy);
   }
-  const int staged=stageSolidWallRuinBatch(input,walls,worldProposalFloatInput.data(),end,shield);
+  const int staged=stageSolidWallRuinBatch(input,walls,worldProposalFloatInput.data(),end,shield,rate);
   if(staged!=1)return staged;
   std::array<double,6> identity{};
   if(spatialIntentWorldProposalSnapshot(identity)!=1)return -2;
@@ -3367,8 +3367,8 @@ static int stageSolidWallRuins(int count,double end,std::optional<SpatialWallShi
 EMSCRIPTEN_KEEPALIVE int spatial_solid_wall_ruin_batch_stage(int count,double end){
   return stageSolidWallRuins(count,end,std::nullopt);
 }
-EMSCRIPTEN_KEEPALIVE int spatial_solid_wall_shield_expiry_stage(int count,double end,int polygon,double x,double z,double radius){
-  return stageSolidWallRuins(count,end,SpatialWallShieldExpiry{polygon,x,z,radius});
+EMSCRIPTEN_KEEPALIVE int spatial_solid_wall_shield_expiry_stage(int count,double end,int polygon,double x,double z,double radius,double rate){
+  return stageSolidWallRuins(count,end,SpatialWallShieldExpiry{polygon,x,z,radius},rate);
 }
 EMSCRIPTEN_KEEPALIVE int spatial_world_fixed_gate_removal_stage(int left,int right,int passage){
   const std::array<int,3> ids{left,right,passage};

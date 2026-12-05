@@ -346,8 +346,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
       metadata.clock={...metadata.clock,elapsed:start,safeUntil:end,paused:false,segments:[{start,end,rate:1,realDuration:end-start}]};
      }
      if(barrierTemplate?.collapse){
-      const {at:start,end}=barrierTemplate.collapse;
-      metadata.clock={...metadata.clock,elapsed:start,safeUntil:end,paused:false,segments:[{start,end,rate:1,realDuration:end-start}]};
+      const {at:start,end,rate=1}=barrierTemplate.collapse;
+      metadata.clock={...metadata.clock,elapsed:start,safeUntil:end,paused:false,segments:[{start,end,rate,realDuration:(end-start)/rate}]};
      }
      preparedFrame=await remoteGpu.prepareNativeWorldFrame({...metadata,...(stopTemplate?{[stopProtocol.wireTemplateField]:stopTemplate}:{}),...(barrierTemplate?{nativeBarrierAdditionTemplate:barrierTemplate}:{})},{signal:proposalSignal});
     }catch(error){remoteGpu.cancelFrame();throw error;}

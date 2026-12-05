@@ -2157,8 +2157,8 @@ export function advanceReal(s,seconds,nav,options={}) {
         const shelteredWallWorkday=shelteredWorkdayEnd&&s.structures.every(item=>!dueCollapse(item)||eligibleWall(item));
         const earlierMagic=s.spells.reduce((first,spell)=>
           spell!==shield&&spell.remaining>1e-9?Math.min(first,spell.remaining):first,Infinity);
-        const shelteredCut=!s.raid&&options.allowShelteredShieldExpiry?.()===true&&
-          (!crossesCalendar||shelteredWorkdayEnd)&&!s.structures.some(dueCollapse)&&workersSheltered();
+        const sheltered=!s.raid&&options.allowShelteredShieldExpiry?.()===true&&workersSheltered();
+        const shelteredCut=sheltered&&(!crossesCalendar||shelteredWorkdayEnd)&&!s.structures.some(dueCollapse);
         if(expireShield&&shelteredCut&&earlierMagic<prefix-1e-9){
           // Finish the earlier spell before holding the Shield's one native step.
           tick(s,earlierMagic,nav,{clockRate:speed});
@@ -2179,11 +2179,11 @@ export function advanceReal(s,seconds,nav,options={}) {
             throw Error('Native shield expiry coincides with another simulation boundary');
           tick(s,expiryStep,nav,{clockRate:speed,expiringShield:shield,solidWallRuin});
         };
-        const walls=speed===1&&prefix>0&&options.prepareSolidWallRuin&&(!crossesCalendar||shelteredWallWorkday)&&
+        const walls=(speed===1||sheltered)&&prefix>0&&options.prepareSolidWallRuin&&(!crossesCalendar||shelteredWallWorkday)&&
           earlierMagic>=prefix-1e-9?
           s.structures.filter(eligibleWall):[];
         const joint=walls.length&&options.prepareSolidWallRuin(walls,prefix,
-          consume=>reachExpiry({walls:new Set(walls),consume}),shield);
+          consume=>reachExpiry({walls:new Set(walls),consume}),shield,speed);
         const expiry=joint||expireShield?.(shield,allowWorkdayEnd=>reachExpiry(null,allowWorkdayEnd),
           {crossesCalendar,workdayEnd,shelteredWorkdayEnd,shelteredCut,end:s.elapsed+expiryStep,rate:speed});
         if(expiry)return expiry.then(result=>{

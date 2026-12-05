@@ -3022,7 +3022,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     },prepareResources,signal,protocol);
   }
 
-  function prepareNativeSolidWallRuin(walls,end,expiringShield=null){
+  function prepareNativeSolidWallRuin(walls,end,expiringShield=null,rate=1){
     const state=owningState,previous=nativeWorldResourceBoundary(),at=state.elapsed;
     // A cold refuge can have authored walls before any resource ticket in this epoch.
     const coldRefuge=previous===null&&wasm.spatial_body_count()===0&&
@@ -3057,7 +3057,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
            typeof wasm.spatial_solid_wall_shield_expiry_stage!=='function'||typeof wasm.spatial_solid_wall_shield_expiry_consume!=='function')
           throw Error('Native wall ruin lost its expiring Shield');
         const {x,z,radius}=shield.spell;
-        staged=wasm.spatial_solid_wall_shield_expiry_stage(walls.length,end,shield.polygonId,x,z,radius);
+        staged=wasm.spatial_solid_wall_shield_expiry_stage(walls.length,end,shield.polygonId,x,z,radius,rate);
       }else staged=wasm.spatial_solid_wall_ruin_batch_stage(walls.length,end);
     }else staged=wasm.spatial_solid_wall_ruin_stage(entities[0],ids[0],end);
     if(staged!==1)throw Error('Native wall ruin could not reserve its substep: '+staged);
@@ -3070,7 +3070,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       const worldBoundary=copyNativeWorldBoundary({version:1,authorityEpoch:epoch(),nativeSession,ticket,effectiveTime:at});
       const resources=copyNativeBarrierAdditionProposal({kind:'native-barrier-addition-proposal',version:1,worldBoundary,
         nativeBarrierAddition:{kind:'native-barrier-addition-reference',version:shield?10:batch?9:8,worldBoundary,sourceControlSequence:intent,
-          ...(batch?{removals}:{removal:removals[0]}),...(shield?{shieldExpiry:shield}:{}),collapse:{at,end,clockSequence,previous}},
+          ...(batch?{removals}:{removal:removals[0]}),...(shield?{shieldExpiry:shield}:{}),collapse:{at,end,clockSequence,previous,rate}},
         authorizedAutonomy:false,authorizedConsequences:false});
       const preparedReference=resources.nativeBarrierAddition;
       const adoption=batch?session.prepareNativeWallRuinBatchAdoption(walls,preparedReference):null;
@@ -3104,7 +3104,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         finish(){
           const clock=nativeCausalClock();
           if(index!==walls.length||walls.some(wall=>wall.status!=='ruined'||wall.hp!==0)||clock?.committedThrough!==end||
-             clock.clockSequence!==clockSequence+1||clock.intentSequence!==intent)
+             clock.clockSequence!==clockSequence+1||clock.intentSequence!==intent||clock.rate!==rate)
             throw Error('Native wall ruin did not finish at its reserved clock');
           if(shield){
             if(!shieldCurrent()||expiringShield.remaining!==0)throw Error('Native wall ruin lost its expired Shield');

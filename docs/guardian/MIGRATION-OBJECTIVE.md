@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+Una Zarza y un Escudo que vencen juntos a ×5 comparten un ticket kind2 con el civil refugiado. NVIDIA presentó la retirada a t53,925 con el ticket readmitido tras perder READY. Tras GO, el primer cuadro del sustituto conservó el ticket original. Ambos recorridos confirmaron una ruina, guardaron y drenaron. [Recibo](performance/native-wall-and-shield-expiry-20261205.json).
+
 Con los civiles refugiados entre cambios de turno, el relevo de Draw durante la caducidad del Escudo conserva el subpaso a velocidad normal y a ×5. El control de la tarde conserva el final del hechizo agrícola anterior y confirma la madurez y la petición de cosecha una sola vez. [Recibo](performance/native-wall-and-shield-expiry-20261205.json).
 
 El Escudo también recupera Draw al vencer por sí solo con el civil refugiado. En NVIDIA, con READY retenido, el sustituto dibujó el mundo anterior y volvió a adquirir la retirada a t53,875. Tras GO, el cuadro 1 del sustituto presentó el ticket original con el reloj a t53,900. Los dos relevos conservaron ambas murallas, guardaron sin Escudo y drenaron. [Recibo](performance/native-wall-and-shield-expiry-20261205.json).

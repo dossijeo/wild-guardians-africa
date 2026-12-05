@@ -1557,6 +1557,12 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
       if(!sameNativeWorldBoundary(ref.worldBoundary,boundary)||ref.collapse&&(!solidWallRuinSourceCurrent(ref,status)||
          clock.elapsed!==ref.collapse.at||clock.safeUntil!==ref.collapse.end))
         throw Error('Invalid native solid addition template');
+      if(ref.collapse?.rate===5){
+        const segment=clock.segments?.[0],{at,end,rate}=ref.collapse;
+        if(clock.paused!==false||clock.segments?.length!==1||segment?.start!==at||
+           segment.end!==end||segment.rate!==rate||segment.realDuration!==(end-at)/rate)
+          throw Error('Prepared wall and Shield clock differs from its reserved substep');
+      }
     }
     if(packet.metadata.nativeFarmArrivalStopTemplate){const ref=copyNativeFarmArrivalStopReference(packet.metadata.nativeFarmArrivalStopTemplate);if(!sameNativeWorldBoundary(ref.worldBoundary,boundary))throw Error('Invalid native Farm stop template');routeControl.admitFarmArrivalStop(ref,{preparingWorldBoundary:boundary});}
     if(packet.metadata.nativeInitialIdleBodyTemplate){const ref=copyNativeInitialIdleBodyReference(packet.metadata.nativeInitialIdleBodyTemplate);if(!sameNativeWorldBoundary(ref.worldBoundary,boundary))throw Error('Invalid native initial Idle body template');routeControl.admitInitialIdleBody(ref,{preparingWorldBoundary:boundary});}
@@ -2650,6 +2656,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
              if(!preparedWorldBoundary||ref.sourceControlSequence!==message.sequence||
                 !sameNativeWorldBoundary(ref.worldBoundary,preparedWorldBoundary)||
                 !sameNativeBarrierAdditionReference(ref,pending?.metadata?.nativeBarrierAdditionTemplate)||
+                ref.collapse?.rate===5&&quiescenceBindings().some(binding=>binding.nativeClockKey)||
                 ref.collapse&&!solidWallRuinSourceCurrent(ref,status))throw Error('Native solid addition lacks its retained template');
            }catch(error){intentControl.port.postMessage({...message,type:'intent-mutation-quiesced',accepted:false});throw error;}
            if(message.preparedInitialIdleBodyTemplate)try{const ref=copyNativeInitialIdleBodyReference(message.preparedInitialIdleBodyTemplate);if(!sameNativeInitialIdleBodyReference(ref,pending?.metadata?.nativeInitialIdleBodyTemplate))throw Error('Native quiescence lacks its settlement template');const bindings=quiescenceBindings();if(!bindings.some(b=>b.semantic==='relative'&&b.nativeInitialIdleBody&&sameNativeInitialIdleBodyReference(b.nativeInitialIdleBody,ref)))throw Error('Native initial Idle body has no prepared clock binding');}catch(error){intentControl.port.postMessage({...message,type:'intent-mutation-quiesced',accepted:false});throw error;}
@@ -2779,7 +2786,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                if(!sameNativeBarrierAdditionReference(binding.preparedReference,hold.preparedBarrierAdditionTemplate)||!sameNativeWorldBoundary(binding.reference.worldBoundary,boundary)||binding.reference.sourceControlSequence!==hold.sequence)throw Error('Native solid addition differs from its retained frame');
                const cut=binding.reference.collapse;
                if(cut&&(status.sequence!==hold.sequence||status.clock.clockSequence!==hold.clockSequence+1||
-                  status.clock.committedThrough!==cut.end||hold.clockSequence!==cut.clockSequence||
+                  status.clock.committedThrough!==cut.end||status.clock.rate!==(cut.rate??1)||hold.clockSequence!==cut.clockSequence||
                   message.nativeAnimalCropRoutes?.length||message.nativeAnimalCropStrikes?.length||
                   !sameNativeWorldBoundary(cut.previous,nativeWorldBoundary)))
                  throw Error('Native wall ruin GO changed its reserved clock or world');

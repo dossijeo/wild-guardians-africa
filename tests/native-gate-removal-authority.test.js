@@ -649,15 +649,24 @@ for(const [scenario,order] of Object.entries(worldExpiryOrders))test(`the Hosted
 
 const shelteredExpiryCases=[
  {label:'wall and Shield',time:250-.725,wall:true,delay:.725},
+ {label:'wall and Shield at ×5',time:310,wall:true,delay:.775,fast:true},
+ {label:'two walls and Shield at ×5',time:310,wall:true,secondWall:true,delay:.775,fast:true},
  {label:'Shield at workday end',time:250-.725,delay:.725},
  {label:'Shield in the evening with crop maturity',time:275,delay:.725,maturity:true},
  {label:'Shield within the tolerance of another spell',time:275,delay:.725,maturity:true,adjacent:true},
  {label:'Shield at ×5',time:310,delay:.775,fast:true}
 ];
-for(const {label,time,wall,delay,maturity=false,adjacent=false,fast=false} of shelteredExpiryCases)for(const phase of ['READY','GO'])
+for(const {label,time,wall,secondWall=false,delay,maturity=false,adjacent=false,fast=false} of shelteredExpiryCases)for(const phase of ['READY','GO'])
 test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{timeout:30000},async()=>{
  const {state}=await wallShieldExpiryState(delay,wall?delay:null,true);
  state.time=time;
+ const expectedWalls=wall?['structure-749']:[];
+ if(secondWall){
+   const peer=state.structures.find(row=>row.id==='structure-774');
+   hitStructure(peer,90,state.elapsed,state);
+   peer.collapseRemaining=delay;
+   expectedWalls.push(peer.id);
+ }
  const crop=state.plants[0];
  if(maturity){
    crop.growth=cropSpec(crop.species).growth_seconds-delay+.002;
@@ -684,10 +693,9 @@ test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{tim
   assert(ready);
   const prepared=wall?ready.resources.nativeBarrierAddition:ready.resources.preparedWorkdayShield;
   const preparedBoundary=ready.resources.worldBoundary;
-  if(!wall){
-    assert.equal(prepared.rate,fast?5:1);
-    if(fast)assert(prepared.end-prepared.boundary.effectiveTime>.02);
-  }
+  const cut=wall?prepared.collapse:prepared;
+  assert.equal(cut.rate??1,fast?5:1);
+  if(fast)assert(cut.end-preparedBoundary.effectiveTime>.02);
   let committed;
   if(phase==='GO'){
    releaseReady();
@@ -735,12 +743,14 @@ test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{tim
   const published=phase==='READY'?await f.command({kind:'advance',seconds:result.pendingRuinRecoveryCut.remainingSeconds,nightFastForward:fast}):committed;
   const [resource]=published.nativeWorldResources,binding=resource.nativeBarrierAdditionBinding;
   assert.equal(resource.worldBoundary.ticket,preparedBoundary.ticket+(phase==='READY'?1:0));
-  assert.equal(resource.worldBoundary.effectiveTime,wall?prepared.collapse.end:prepared.end);
+  assert.equal(resource.worldBoundary.effectiveTime,cut.end);
   assert(Math.abs(resource.worldBoundary.effectiveTime-state.elapsed-delay)<1e-8);
-  const expectedId=wall?prepared.removals[0].entityId:null;
-  if(wall)assert.deepEqual(binding.reference.shieldExpiry,prepared.shieldExpiry);
+  if(wall){
+   assert.deepEqual(prepared.removals.map(row=>row.entityId),expectedWalls);
+   assert.deepEqual(binding.reference.shieldExpiry,prepared.shieldExpiry);
+  }
   else assert.deepEqual(resource.nativeShield,{...prepared.shield,spell:{...prepared.shield.spell,remaining:0}});
-  assert.deepEqual(published.events.filter(row=>row.type==='StructureRuined').map(row=>row.targetId),wall?[expectedId]:[]);
+  assert.deepEqual(published.events.filter(row=>row.type==='StructureRuined').map(row=>row.targetId),expectedWalls);
   if(maturity){
    const ended=[...priorEvents,...(phase==='READY'?result.events:[]),...published.events].filter(row=>row.type==='AgriculturalSpellEnded');
    assert.equal(ended.length,1);
@@ -756,7 +766,7 @@ test(`terminal Draw loss during cold sheltered ${label} expiry at ${phase}`,{tim
   const checkpoint=await f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
   assert.equal(JSON.parse(checkpoint.snapshot).workers[0].status,'home');
   assert.equal(checkpoint.nativeAuthorityCheckpoint.shieldOwners.length,0);
-  assert(!checkpoint.nativeAuthorityCheckpoint.wallOwners.some(row=>row.entityId===expectedId));
+  assert(!checkpoint.nativeAuthorityCheckpoint.wallOwners.some(row=>expectedWalls.includes(row.entityId)));
   assert.deepEqual(f.faults,[]);
  }finally{
   releaseReady();ports.port1.close();ports.port2.close();await f.close();
