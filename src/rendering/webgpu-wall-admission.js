@@ -30,17 +30,20 @@ export function createWebGpuAdmittedWall({prototypes,entity,elapsed,pipelineAdmi
  }
  function update(value,time){
   if(closed)return;
-  const base=slot.active??slot.pending;let key=base?.nextConfirmedStageKey(value,time)??null,first=null;
+  const base=slot.active??slot.pending,p=value.wallPresentation;
+  const damage=base?.nativeGpuGate&&value.gate&&value.status==='intact'&&p?.to===value.hp/value.maxHp&&p.to>0&&p.from>p.to?p:null;
+  const target=damage?{...value,wallPresentation:null}:value;
+  let key=base?.nextConfirmedStageKey(target,time)??null,first=null;
   if(key===null){first=makeWall(value,time,null);key=first.stageKey;}
   slot.request(key,previous=>{
-   const wall=first??makeWall(value,time,previous);
+   const wall=first??makeWall(target,time,previous);
    try{
     setWallPresentation?.(wall,value);
     if(previous?.nativeGpuGate){
      // Same slot/root; the old shape remains visible through admission. Attach
      // the hidden candidate before checking the native mechanism transform.
      wall.visible=false;slot.group.add(wall);
-     inherited.add(previous.nativeGpuGate.prepareReplacement(wall));
+     inherited.add(previous.nativeGpuGate.prepareReplacement(wall,damage));
     }
     return wall;
    }catch(error){slot.group.remove(wall);wall.dispose();throw error;}

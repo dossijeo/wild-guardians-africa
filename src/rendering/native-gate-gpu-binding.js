@@ -11,7 +11,7 @@ import {gateTravelRadians} from '../world/gate-passages.js';
 
 // One rigid leaf on the existing wall mesh. The existing actor clock is shared
 // as data; neither this owner nor its input proxy advances an authoritative motor.
-export function createNativeGateGpuBinding({wall,presentation,motion,getPickTime,presentationClock=null,getPresentationTime=null,recoveredOpening=false}={}){
+export function createNativeGateGpuBinding({wall,presentation,motion,getPickTime,presentationClock=null,getPresentationTime=null,recoveredOpening=false,damage=null}={}){
  let packet=copyNativeGatePresentation(presentation,{...presentation,recoveredOpening});const installed=motion?.status?.().installed;
  if(packet.worldBoundary&&(installed?.nativeGate?.gateId!==packet.gateId||JSON.stringify(installed.nativeGate.worldBoundary)!==JSON.stringify(packet.worldBoundary)))throw Error('Native gate clock world mismatch');
  if(!wall?.isObject3D||wall.entityId!==packet.entityId||wall.nativeGateBinding||!wall.gate||!Number.isFinite(wall.visual)||wall.visual<=0||wall.visual>1||wall.target!==wall.visual||wall.lastStatus!=='intact'||wall.parts?.length!==(wall.visual===1?1:2)||typeof getPickTime!=='function'||!motion?.timeNode?.isNode||JSON.stringify(installed?.nativeRoute)!==JSON.stringify(packet.nativeRoute)||installed.start.at!==packet.startTime||installed.end.at!==packet.endTime)throw Error('Native gate graphics unavailable');
@@ -36,7 +36,7 @@ export function createNativeGateGpuBinding({wall,presentation,motion,getPickTime
  let radius=0;for(let i=0;i<packet.leafFlags.length;i++)if(packet.leafFlags[i])radius=Math.max(radius,Math.hypot(rest[i*3]-hinge.x,rest[i*3+2]-hinge.z));
  bounds.expandByPoint(new Vector3(hinge.x-radius,bounds.min.y,hinge.z-radius));bounds.expandByPoint(new Vector3(hinge.x+radius,bounds.max.y,hinge.z+radius));const sphere=bounds.getBoundingSphere(new Sphere());
  let repairLayer=null;
- try{if(visual<1&&presentationClock)repairLayer=createWallRepairLayer({parts,material,opening,pivot,presentationClock,getPresentationTime,visual,previous,travel});}catch(error){unregister?.();material.dispose();throw error;}
+ try{if(visual<1&&presentationClock)repairLayer=createWallRepairLayer({parts,material,opening,pivot,presentationClock,getPresentationTime,visual,previous,travel,damage});}catch(error){unregister?.();material.dispose();throw error;}
  if(repairLayer){bounds.union(repairLayer.records[0].bounds);bounds.getBoundingSphere(sphere);}
  const proxy=new Mesh(geometry,original),rotation=new Matrix4();let disposed=false,activated=false,committed=false;
  proxy.getVertexPosition=(index,target)=>{if(repairLayer)repairLayer.position(0,index,target);else target.fromBufferAttribute(geometry.attributes.wgGatePosition,index);if(packet.leafFlags[index])target.sub(hinge).applyMatrix4(rotation).add(hinge);return target;};
@@ -72,11 +72,15 @@ export function createNativeGateGpuBinding({wall,presentation,motion,getPickTime
    const retainedPacket=packet,clock=motion.status().installed;
    return ()=>committed&&packet===retainedPacket&&binding.current()&&motion.status().installed.nativeGate===clock.nativeGate&&motion.status().installed.start===clock.start&&motion.status().installed.end===clock.end;
   },
-  // A visual Repair replacement borrows this already-published clock. It
+  // An intact visual replacement borrows this already-published clock. It
   // changes no motor, route, epoch, time interval or logical gate identity.
-  prepareReplacement(nextWall){
-   if(!committed||!binding.current()||!packet.worldBoundary||nextWall===wall||nextWall.parent!==wall.parent||nextWall.visible!==false||nextWall.visual!==1||nextWall.entityId!==wall.entityId)throw Error('Native gate replacement has no retained motor');
-   const next=createNativeGateGpuBinding({wall:nextWall,presentation:packet,motion,getPickTime,presentationClock,getPresentationTime});
+  prepareReplacement(nextWall,damage=null){
+   if(!committed||!binding.current()||!packet.worldBoundary||nextWall===wall||nextWall.parent!==wall.parent||nextWall.visible!==false||
+      nextWall.entityId!==wall.entityId||nextWall.lastStatus!=='intact'||
+      (damage?visual!==damage.from||!(damage.to>0&&damage.to<damage.from)||damage.to!==nextWall.visual||
+       !Number.isFinite(damage.at)||damage.at<packet.startTime||!presentationClock:nextWall.visual!==1))
+    throw Error('Native gate replacement has no retained motor');
+   const next=createNativeGateGpuBinding({wall:nextWall,presentation:packet,motion,getPickTime,presentationClock,getPresentationTime,damage});
    try{next.activate();return next;}catch(error){next.dispose();throw error;}
   },
   retarget(value,{retagClock}={}){
@@ -132,10 +136,11 @@ export function bindRestoredGateRepair({wall,entity,elapsed,presentationClock,ge
 
 // The confirmed visual clock drives the 480 ms Repair.
 // Successive bindings on the same wall retain this policy and the motor clock.
-export function createWallRepairLayer({parts,material,opening,pivot,presentationClock,getPresentationTime,visual,previous,gate=true,repairAge=null,getRepairAge=null,repairFrom=0,travel=gateTravelRadians()}){
+export function createWallRepairLayer({parts,material,opening,pivot,presentationClock,getPresentationTime,visual,previous,gate=true,repairAge=null,getRepairAge=null,repairFrom=0,travel=gateTravelRadians(),damage=null}){
  if(!presentationClock?.isNode||typeof getPresentationTime!=='function'||repairAge&&typeof getRepairAge!=='function')
   throw Error('Native gate Repair requires a submitted presentation clock');
- const policy=previous?.repairLayer?.policy??{node:uniform(new Vector3(visual,visual,0)),event:null};
+ const policy=previous?.repairLayer?.policy??{node:uniform(damage?new Vector3(damage.from,damage.to,damage.at):new Vector3(visual,visual,0)),
+  event:damage?Object.freeze({...damage}):null,confirmedDamage:!!damage};
  const elapsed=clamp((repairAge??presentationClock.sub(policy.node.z)).div(WALL_REPAIR_DURATION),0,1);
  const amount=mix(repairAge?float(repairFrom):policy.node.x,repairAge?float(1):policy.node.y,float(1).sub(float(1).sub(elapsed).pow(3)));
  const ease=value=>{
@@ -250,6 +255,17 @@ export function createWallRepairLayer({parts,material,opening,pivot,presentation
   policy,records,position,sample,
   accept(entity,at){
    const ratio=entity.hp/entity.maxHp,p=entity.wallPresentation;
+   if(policy.confirmedDamage){
+    const event=policy.event;
+    if(!Number.isFinite(at))return false;
+    if(!p)return ratio===event.to&&at>=event.at+WALL_REPAIR_DURATION;
+    if(p.from===event.from&&p.to===event.to&&p.at===event.at)return ratio===p.to;
+    if(!Number.isFinite(p.at)||p.at<event.at||p.at>at||p.to!==ratio||!(ratio>0&&ratio<=1)||
+       Math.abs(p.from-sample(p.at))>1e-8||!(p.to<p.from||p.to===1&&p.from<1))return false;
+    policy.event=Object.freeze({from:p.from,to:p.to,at:p.at});
+    policy.node.value.set(p.from,p.to,p.at);
+    return true;
+   }
    if(!policy.event&&ratio===visual)return !p||p.to===visual&&p.from===visual;
    if(ratio!==1||!Number.isFinite(at))return false;
    if(policy.event){

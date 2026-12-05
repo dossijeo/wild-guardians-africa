@@ -95,5 +95,87 @@
       }
     },
     "limits": "Private JS/WASM overlays. The replay starts with an intact gate and a sheltered civil worker. It covers neither gate destruction nor device loss. The prebirth physical diagnostic documented separately reached the first hit after publishing Home and then stopped during successor admission."
+  },
+  "continuousIntactGateCandidate": {
+    "installed": false,
+    "cutAt": 319.7999999999989,
+    "seed": 709,
+    "adapter": "nvidia",
+    "baselineFirstFault": "The first damage update tried to replace the native gate with a partial stage. The old prepareReplacement accepted health 100% only. Surface closed, followed by Native resource preparer closed in Hosted.",
+    "programs": [
+      {
+        "frame": 71,
+        "at": 332.8359046828301,
+        "body": 2,
+        "kind": 26,
+        "purpose": "gate",
+        "age": 0
+      },
+      {
+        "frame": 112,
+        "at": 340.2359046828234,
+        "body": 2,
+        "kind": 27,
+        "purpose": "gate",
+        "age": 0
+      },
+      {
+        "frame": 133,
+        "at": 345.4859046828186,
+        "body": 2,
+        "kind": 26,
+        "purpose": "gate",
+        "age": 0
+      },
+      {
+        "frame": 136,
+        "at": 346.4859046828177,
+        "body": 2,
+        "kind": 27,
+        "purpose": "gate",
+        "age": 0
+      },
+      {
+        "frame": 164,
+        "at": 352.28590468281243,
+        "body": 2,
+        "kind": 26,
+        "purpose": "retreat",
+        "age": 0
+      }
+    ],
+    "hits": [
+      {
+        "id": "attack-15",
+        "targetId": "structure-5",
+        "at": 343.45590468282046,
+        "hp": 40
+      },
+      {
+        "id": "attack-19",
+        "targetId": "structure-5",
+        "at": 351.03590468281357,
+        "hp": 20
+      }
+    ],
+    "raidEnded": 353.90590468281096,
+    "absence": {
+      "frame": 175,
+      "at": 354.055904682811
+    },
+    "drained": true,
+    "proof": {
+      "local": ".cache/desert-wall-save/nvidia-budget-0-candidate.json",
+      "sha256": "a8f9226ae3ca4057b846d0b9936d91ade048f4f4f23a6d29a523ecc4646acfd8"
+    },
+    "negative": {
+      "local": ".cache/desert-wall-save/nvidia-budget-0-lost-motor.json",
+      "sha256": "83d9165ee2ac9a596ae851a4328b6e75af4aa21d52844164c913f92f98cf6e74"
+    },
+    "localFocal": {
+      "local": ".cache/desert-wall-save/gate-damage.tap",
+      "sha256": "6388815f8456866b23bd36b35ba1a4c3a9d82db4ab74be0462de58254d2711c6"
+    },
+    "limits": "Private raid code and WASM from a genuine prebirth Continue. Strike preparation delays are not measured here. No hardware pick or collapse, device-loss, or game save during approach or retreat claim."
   }
 }

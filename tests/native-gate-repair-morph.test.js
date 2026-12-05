@@ -65,10 +65,10 @@ test('the collapsing Zarzas prepares and adopts the authored ruin in its existin
   for(const item of Object.values(proto)){item.geometry.dispose();item.material.dispose();}
  }
 });
-async function fixture(material='zarzas',restore=false){
+async function fixture(material='zarzas',restore=false,initialHp=30){
  const yaw=.37,turnPoint=(x,z)=>[x*Math.cos(yaw)+z*Math.sin(yaw),-x*Math.sin(yaw)+z*Math.cos(yaw)];
  const native=nativeGateCrossingFixture({materials:[material],yaw}),request=native.route({origin:turnPoint(.05,-6),points:[turnPoint(.05,6)]}),admitted=native.admit(request);assert.equal(admitted.status,'admitted');
- const captured=native.bridge.captureNativeRoutePresentation(admitted.routeHandle).gates[0],gate={...captured,nativeRoute:undefined,worldBoundary:{version:1,authorityEpoch:'damage-test',nativeSession:1,ticket:3,effectiveTime:captured.startTime}},motion=createNativeGateGpuClock(gate),entity={...native.gates[0],hp:30,maxHp:60};
+ const captured=native.bridge.captureNativeRoutePresentation(admitted.routeHandle).gates[0],gate={...captured,nativeRoute:undefined,worldBoundary:{version:1,authorityEpoch:'damage-test',nativeSession:1,ticket:3,effectiveTime:captured.startTime}},motion=createNativeGateGpuClock(gate),entity={...native.gates[0],hp:initialHp,maxHp:60};
  if(restore){entity.hp=60;entity.gateOpen=1;entity.wallPresentation={from:.5,to:1,at:17.25};}
  const proto=assets(material),requests=[],releases=[],errors=[];
  const pipelineAdmission={prepare(object,{signal}){return new Promise((resolve,reject)=>{requests.push({object,signal,resolve,reject});signal.addEventListener('abort',()=>reject(new DOMException('cancel','AbortError')),{once:true});});},deferRelease(object,done){releases.push({object,done});}};
@@ -320,4 +320,40 @@ test('cold solid Repair keeps the submitted owner when final healthy preparation
  const proto=assets('zarzas',['intacto','danado','destruido']),entity={id:'structure-749',kind:'wall',material:'zarzas',gate:false,hp:100,maxHp:100,status:'intact',wallPresentation:{from:0,to:1,at:17.25}},requests=[],releases=[],errors=[],clock=uniform(17.35);let submitted=17.35;
  const view=createWebGpuAdmittedWall({prototypes:proto,entity,elapsed:submitted,presentationClock:clock,getPresentationTime:()=>submitted,getRepairAge:()=>floorFloat32(Math.min(.48,submitted-17.25)),pipelineAdmission:{prepare(object){return new Promise((resolve,reject)=>requests.push({object,resolve,reject}));},deferRelease(object,release){releases.push(release);}},onError:e=>errors.push(e)});
  try{await turn();requests[0].resolve();await turn();const wall=requests[0].object,owner=wall.nativeGpuRepair,v=versions(wall);submitted=18;clock.value=submitted;view.update(entity,submitted);await turn();requests[1].reject(Error('intentional final refusal'));await turn();for(const release of releases.splice(0))release();assert(owner.current());assert(wall.visible);assert.deepEqual(versions(wall),v);assert.equal(owner.repairLayer.sample(submitted),1);assert.equal(errors.length,1);}finally{view.dispose();for(const release of releases.splice(0))release();for(const p of Object.values(proto)){p.geometry.dispose();p.material.dispose();}}
+});
+
+test('a live gate retains its submitted motor through two confirmed hits',async()=>{
+ const f=await fixture('zarzas',false,60);
+ try{
+  const prepared=f.bind();prepared.activate();prepared.finalize();
+  const old=f.wall.nativeGpuGate,motor=f.motion.clockNode,at=17.4;
+  const hit={...f.entity,hp:40};
+  recordWallPresentation(hit,1,at);
+  f.view.update(hit,at);
+  await turn();
+  const next=f.requests[1].object,binding=next.nativeGpuGate;
+  assert.equal(next.visible,false);
+  assert(f.wall.visible&&old.current());
+  assert.deepEqual(binding.nativeGate,old.nativeGate);
+  assert.equal(binding.sampleOpening(at),old.sampleOpening(at));
+  f.requests[1].resolve();
+  await turn();
+  assert(next.visible&&binding.current());
+  for(const time of [at,at+.2,at+.6]){
+   f.displayTime=time;
+   f.view.update(hit,time);
+   assert.equal(binding.repairLayer.sample(time),wallVisualAt(hit,time));
+  }
+  const nextHit={...hit,hp:20};
+  recordWallPresentation(nextHit,40/60,at+.7);
+  f.view.update(nextHit,at+.7);
+  for(const time of [at+.7,at+.8,at+1.3]){
+   f.displayTime=time;
+   f.view.update(nextHit,time);
+   assert.equal(binding.repairLayer.sample(time),wallVisualAt(nextHit,time));
+  }
+  assert.equal(f.requests.length,2);
+  assert.equal(f.motion.clockNode,motor);
+  assert.deepEqual(f.errors,[]);
+ }finally{f.close();}
 });
