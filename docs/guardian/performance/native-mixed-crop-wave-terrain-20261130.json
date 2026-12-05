@@ -1365,6 +1365,25 @@
         "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-reservation-stop-draw-loss-cpu.json",
         "receiptSha256": "b2b8fff866023d96bb1ab0ffaf65ae84d0eca09c50cb0b45ca95ad7e187f48d9"
       },
+      "nativeCrossingRegression": {
+        "case": "Dos trayectorias con reserva temporal en un censo real de Sabana. La cancelación de la marcha del primero deja su disco en el cruce. WASM revoca al seguidor, conserva el cuerpo y el blanco y emite una solicitud con la pose ejecutada. Una solicitud obsoleta no adquiere. Al retirar el disco bloqueador, la nueva generación se admite en el mismo slot y certifica cuerpo, objetivo y pose de origen.",
+        "checkedBinaries": ["standalone", "pthread"],
+        "previousBinaries": "Ambos fallan en la consulta de la solicitud nueva inmediatamente después de la revocación. El estado de aproximación pendiente no existe.",
+        "test": "tests/native-animal-finished-strikes.test.mjs",
+        "regression": {"passed": 25, "failed": 0, "receipt": ".cache/native-multi-animal/crop-control-cohort/reservation-stop-native-regression.tap"},
+        "preimage": {"failedAsExpected": 2, "receipt": ".cache/native-multi-animal/crop-control-cohort/reservation-stop-native-preimage.tap"}
+      },
+      "liveNvidiaControls": {
+        "scope": "Dos controles acotados del caso aún abierto. Ninguno produjo la revocación en vivo. En ambos, los once actores de RaidSpawned tienen la formación oriental del control determinista. La primera marcha del control determinista pertenece al actor 95, adquirido a t0,40.",
+        "beforeStopCheckpoint": {"checkpointAt": 111.3, "lastObservedAt": 150.35, "nativeSubmissions": 7, "observedReservationStops": 0,
+          "case": "La admisión tras Continuar cambia el orden de los corredores y el primer cuadro de movimiento presenta la retirada de 97.",
+          "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-before-reservation-stop-nvidia.json",
+          "receiptSha256": "c5908f355dd40cb9ca2782a9dbef72fed1281ea0dbdb3af604034b652e73e7b5"},
+        "easternEntryFromBeforeRaid": {"lastObservedAt": 155.50, "nativeSubmissions": 28, "observedReservationStops": 0,
+          "case": "El arnés omite la vista para seleccionar la entrada anterior al nacimiento, mediante el selector de partida. La primera ruta presentada es la de 100 a t14,25 y le siguen 105, 97 y 95. Coincide la formación con CPU y cambia el orden de admisión.",
+          "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-eastern-live-stop-nvidia.json",
+          "receiptSha256": "9567bed242f605b64ff6b4b1a7e57d76ebe330ae7834add2c0bc6e7c04ed54f2"}
+      },
       "nvidia": {
         "scope": "Mismo guardado desde Continuar, WebGPU Worker y Draw. El orden de admisión de esta ejecución no activó la revocación por reserva.",
         "nativeSubmissions": 90,

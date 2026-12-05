@@ -13,7 +13,7 @@ const read = path => readFileSync(new URL(path, import.meta.url));
 const fixture = './fixtures/sabana712-d6-native-multi-reservation.json.gz';
 const numericId = id => Number(id.split('-').at(-1));
 
-async function withSavedAnimalPair(pthread, actors, check) {
+async function withSavedAnimalPair(pthread, actors, check, {liveCohort=false}={}) {
   const state = deserialize(gunzipSync(read(fixture)).toString());
   // Isolate the two real approaches from the rest of the saved wave.
   const animals = actors.map(actor => state.raid.animals.find(animal => animal.id === 'animal-'+actor));
@@ -42,9 +42,21 @@ async function withSavedAnimalPair(pthread, actors, check) {
     const planner = createEventDrivenTaskPlanner(session);
     assert.equal(planner.resetFromState(state).restoredAnimalRoutes, 2);
     const center = numericId(state.structures[0].id);
+    const nativeSession = w.nav_intent_session();
+    if(liveCohort){
+      const census=[];
+      animals.forEach((animal,index)=>{
+        const body=index+1;
+        assert.equal(w.spatial_body_upsert(body,animal.x,animal.z,animal.radius,1,1),1);
+        census.push(numericId(animal.id),body);
+      });
+      const birth=state.events.findLast(event=>event.type==='RaidSpawned'&&event.raidFacts?.id===state.raid.id);
+      new Float64Array(w.memory.buffer,w.nav_animal_cold_cohort_input(),census.length).set(census);
+      assert.equal(w.nav_animal_cold_cohort_declare(nativeSession,animals.length,numericId(birth.id)),1);
+    }
     const sources = animals.map((animal, index) => {
       const actor = numericId(animal.id), body = index + 1;
-      assert.equal(w.spatial_body_upsert(body, animal.x, animal.z, animal.radius, 1, 1), 1);
+      if(!liveCohort)assert.equal(w.spatial_body_upsert(body, animal.x, animal.z, animal.radius, 1, 1), 1);
       assert.equal(w.nav_animal_route_request(actor, body, center, 1, animal.heading, animal.motionPhase), 1);
       const request = planner.nativeAnimalCropState(animal.id);
       assert.equal(request.mode, 1);
@@ -65,7 +77,6 @@ async function withSavedAnimalPair(pthread, actors, check) {
       assert.equal(planner.advanceNativeRouteExecution(time).status, 'advanced');
       syncClock();
     };
-    const nativeSession = w.nav_intent_session();
     const stage = source => w.nav_animal_route_proposal_stage(source.actor, nativeSession, source.requestSequence);
     const conflict = () => Array.from(new Float64Array(w.memory.buffer, w.nav_intent_route_reservation_result_ptr(), 6));
     await check({state, w, planner, session, sources, nativeSession, stage, conflict, syncClock, proposal, advance});
@@ -152,12 +163,16 @@ for (const pthread of [false, true]) test(`completed strikes preserve each termi
 
 for (const pthread of [false, true]) {
   const runtime = pthread ? 'pthread' : 'standalone';
-  test(`a moving animal reserves its timetable and a stop reserves its pose (${runtime})`, () =>
+  for(const liveCohort of [false,true])test(liveCohort?
+    `a stopped crop approach requests another native route on the same body (${runtime})`:
+    `a moving animal reserves its timetable and a stop reserves its pose (${runtime})`, () =>
     withSavedAnimalPair(pthread, [5063, 5064], ({state, w, planner, sources, nativeSession, stage, conflict, syncClock, proposal, advance}) => {
       const [leader, follower] = sources;
       syncClock();
-      assert.equal(stage(follower), 0);
-      assert.deepEqual(conflict().slice(0, 2), [1, leader.body]);
+      if(!liveCohort){
+        assert.equal(stage(follower), 0);
+        assert.deepEqual(conflict().slice(0, 2), [1, leader.body]);
+      }
       assert.equal(stage(leader), 1);
       const leaderDraft = proposal(26);
       assert.equal(w.nav_animal_route_proposal_commit_bound(...leaderDraft, leaderDraft[1]), 1);
@@ -192,7 +207,30 @@ for (const pthread of [false, true]) {
       assert.equal(revoked.effectiveTime, state.elapsed);
       assert.equal(w.spatial_body_count(), 2);
       assert.deepEqual(bodies(), physicalBefore);
-    }));
+      if(liveCohort){
+        const pending=planner.nativeAnimalCropState(follower.animal.id);
+        assert.equal(pending?.mode,1);
+        assert.equal(revoked.state,6);
+        assert.equal(pending.requestSequence,revoked.sequence);
+        for(const field of ['actor','body','target','x','z','yaw','phase'])assert.equal(pending[field],before[field]);
+        assert.equal(stage(follower),-2,'The original request may not acquire under the new generation');
+        assert(w.nav_animal_pending_crop_points(follower.actor,nativeSession,pending.requestSequence)>0);
+        assert.equal(w.spatial_body_remove(leader.body),1);
+        assert.equal(stage({...follower,requestSequence:pending.requestSequence}),1);
+        const retry=proposal(26);
+        const replacement=new Float64Array(w.memory.buffer,w.nav_animal_route_proposal_header_ptr(),24);
+        assert.equal(replacement[20],handle[1]);
+        assert.notEqual(replacement[4],handle[2]);
+        assert.equal(w.nav_animal_route_proposal_commit_bound(...retry,retry[1]),1);
+        assert.equal(planner.beginNativeRouteExecution().status,'started');
+        const active=planner.nativeAnimalCropState(follower.animal.id);
+        assert.equal(active.mode,2);
+        for(const field of ['actor','body','target','x','z','phase'])assert.equal(active[field],pending[field]);
+        const acquired=planner.nativeAnimalRouteBinding(follower.animal.id);
+        assert.deepEqual(acquired.origin,{x:pending.x,z:pending.z,yaw:pending.yaw,phase:pending.phase});
+        assert.equal(acquired.requestSequence,pending.requestSequence);
+      }
+    },{liveCohort}));
 
   test(`a genuine simultaneous animal crossing stays blocked (${runtime})`, () =>
     withSavedAnimalPair(pthread, [5062, 5067], ({w, planner, sources, stage, conflict, syncClock, proposal}) => {
