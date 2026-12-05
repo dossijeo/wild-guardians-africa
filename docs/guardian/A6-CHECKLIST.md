@@ -1314,6 +1314,17 @@ ruina se presentaron a t48,32, y cada recorrido verificó una cosecha,
 selección del muro derruido, guardado y drenaje.
 [Recibo de Action15](performance/native-solid-wall-ruin-action15-loss-20261204.json).
 
+Si el trabajador ya lleva la caja, el derrumbe conserva Carry16 con el
+mismo cuerpo y generación de ruta. En Desierto 983, NVIDIA presentó el
+derrumbe a t55,05 con un ticket nuevo tras perder Draw en READY y con el
+ticket adquirido al perderlo tras GO. Ambos sustitutos completaron una
+sola entrega, seleccionaron la ruina y confirmaron guardado y drenaje.
+La preparación de ruina da prioridad a la admisión pendiente del propio
+muro cuando aún muestra una variante previa del colapso. Se conserva
+el subpaso original y se vuelve a validar el propietario antes de
+capturar su reemplazo.
+[Recibo y controles del relevo con Carry16](performance/native-solid-wall-ruin-carry16-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

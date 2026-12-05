@@ -673,6 +673,11 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     // Finish any accepted interval before the hold hides its next boundary.
     if(timelinePump)await timelinePump.withOrdinaryPublications(holdSource,{minSequence});
     else await holdSource(null);
+    if(barrier&&template.collapse){
+     // The held publication may already have queued the final collapsing mesh.
+     await settlements.waitForNativeWallRuinSource(template.removal.entityId,controller.signal);
+     if(!current())throw Error('Native wall ruin lost its held source');
+    }
     raw=await prepareNativeTerrainProposal([],{signal:controller.signal,proposedWorldBoundary:boundary,retainsNativeAssignments:barrier||shield&&!shieldStop||!!ruin,
      ...(ruin?{nativeCenterRuin:ruin}:shield?{nativeShieldProposal:proposal,shieldGeometry}:barrier?{nativeBarrierAdditionTemplate:template,nativeBarrierWallEntities}:{stopEffects:proposal,[stop.wireTemplateField]:template}),proposalOwner:item});
     if(!current()||!raw.valid()){raw.abort();throw Error('Direct native resources became stale');}

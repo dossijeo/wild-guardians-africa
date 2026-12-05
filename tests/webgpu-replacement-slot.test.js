@@ -86,6 +86,50 @@ test('publication callback failure is reported without silently discarding the a
  slot.request('v1',()=>object);await new Promise(resolve=>setImmediate(resolve));assert.equal(slot.active,object);assert.deepEqual(errors,['consumer failed']);slot.dispose();assert.deepEqual(released,[object]);
 });
 
+test('waiting for the exact ordinary replacement preserves its visible predecessor and releases priority on cancellation',async()=>{
+ const old=new Group(),finalStage=new Group(),released=[],priorities=new Set();
+ let finish;
+ const pipelineAdmission={
+  async prepare(){},
+  prepareAndPublish(object,options,publish){
+   if(object===old){publish();return;}
+   return new Promise(resolve=>{finish=()=>{publish();resolve();};});
+  },
+  prioritizeNativeDependency(object){
+   priorities.add(object);
+   return ()=>priorities.delete(object);
+  }
+ };
+ const slot=createWebGpuReplacementSlot({pipelineAdmission,release:object=>released.push(object)});
+ const turn=()=>new Promise(resolve=>setImmediate(resolve));
+ try{
+  slot.request('old',()=>old);
+  await turn();
+  slot.request('last-collapse-stage',()=>finalStage);
+  await turn();
+  const cancelled=new AbortController();
+  const wait=slot.waitForPending(cancelled.signal);
+  assert.deepEqual([...priorities],[finalStage]);
+  assert.equal(slot.active,old);
+  assert.equal(finalStage.visible,false);
+  assert.equal(slot.upToDate,false);
+  cancelled.abort();
+  await assert.rejects(wait,{name:'AbortError'});
+  assert.equal(priorities.size,0);
+  assert.equal(slot.pending,finalStage);
+  let admitted=false;
+  const retry=slot.waitForPending(new AbortController().signal).then(()=>{admitted=true;});
+  await turn();
+  assert.equal(admitted,false);
+  finish();
+  await retry;
+  assert.equal(slot.active,finalStage);
+  assert.equal(slot.upToDate,true);
+  assert.equal(priorities.size,0);
+  assert.deepEqual(released,[old]);
+ }finally{slot.dispose();}
+});
+
 test('replacement removes a cancelled object immediately but releases it only after compilation',async()=>{
  const scene=new Scene(),camera=new PerspectiveCamera(),first=new Group(),second=new Group(),released=[],calls=[];let finish;
  const admission=createWebGpuPipelineAdmission({renderer:{backend:{isWebGPUBackend:true},compileAsync(object){calls.push(object);return object===first?new Promise(resolve=>{finish=resolve;}):Promise.resolve();}},scene,camera}),slot=createWebGpuReplacementSlot({pipelineAdmission:admission,release:object=>released.push(object)});

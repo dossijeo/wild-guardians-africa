@@ -19,14 +19,24 @@ test('a solid wall can reach zero inside its admitted collapse substep',async()=
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
  ground.rotation.x=-Math.PI/2;ground.updateMatrixWorld(true);
  const wall={id:'structure-17',kind:'wall',material:'zarzas',gate:false,x:0,z:0,yaw:0,hp:1,maxHp:60,status:'collapsing',collapseRemaining:.06};
- const scene=new THREE.Scene(),state={culture:'mapungubwe',elapsed:.95,villages:[],structures:[wall]};
- const pipelineAdmission={async prepare(){},async prepareAndPublish(_root,_options,publish){publish();},deferRelease(_root,release){release();}};
+ const scene=new THREE.Scene(),state={culture:'mapungubwe',elapsed:.95,villages:[],
+  structures:[{...wall,hp:60,collapseRemaining:1.4}]};
+ let admitStage=null,delayStage=false;
+ const pipelineAdmission={async prepare(){},async prepareAndPublish(root,_options,publish){
+  if(delayStage&&root.entityId===wall.id)return new Promise(resolve=>{admitStage=()=>{publish();resolve();};});
+  publish();
+ },deferRelease(_root,release){release();}};
  const view=createWebGpuSettlements({scene,state,residency:{get:()=>ground},renderer:{backend:{isWebGPUBackend:true}},
   pipelineAdmission,enableStructurePreviews:true,onTextureError:()=>{}});
  const source={...wall,collapseRemaining:.01},signal=new AbortController().signal;
  const template={removal:{entityId:wall.id},collapse:{at:1,end:1.02}};
  try{
   await view.preparePreview('wall','zarzas');view.sync();await turn();
+  delayStage=true;state.structures=[wall];view.sync();await turn();
+  assert.equal(typeof admitStage,'function');
+  assert.throws(()=>view.prepareNativeWallRemoval([source],{signal,template}),/wall removal owner unavailable/);
+  const pending=view.waitForNativeWallRuinSource(wall.id,signal);
+  admitStage();await pending;
   const parts=view.prepareNativeWallRemoval([source],{signal,template});
   assert(parts[0].valid());parts[0].cancel();
   assert.throws(()=>view.prepareNativeWallRemoval([{...source,collapseRemaining:.015}],{signal,template}),/published collapse/);

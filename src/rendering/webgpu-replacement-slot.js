@@ -21,7 +21,23 @@ export function createWebGpuReplacementSlot({pipelineAdmission,resourceRegistry=
    if(active)releaseObject(active.object);active=item;pending=null;leases.get(object)?.commit();object.visible=true;
    try{onReady();}catch(error){onError(error);}
   };
-  Promise.resolve().then(()=>typeof pipelineAdmission.prepareAndPublish==='function'?pipelineAdmission.prepareAndPublish(object,{signal:controller.signal},publish):Promise.resolve(pipelineAdmission.prepare(object,{signal:controller.signal})).then(publish)).catch(error=>{if(closed||pending!==item||controller.signal.aborted)return;pending=null;releaseObject(object);onError(error);});
+  item.admission=Promise.resolve().then(()=>typeof pipelineAdmission.prepareAndPublish==='function'?pipelineAdmission.prepareAndPublish(object,{signal:controller.signal},publish):Promise.resolve(pipelineAdmission.prepare(object,{signal:controller.signal})).then(publish)).catch(error=>{if(closed||pending!==item||controller.signal.aborted)return;pending=null;releaseObject(object);onError(error);});
+ }
+ async function waitForPending(signal){
+  const cancelled=()=>new DOMException('Replacement wait cancelled','AbortError');
+  if(closed||signal.aborted)throw cancelled();
+  const item=pending;
+  if(!item)return;
+  const owner=AbortSignal.any([signal,item.controller.signal]);
+  const release=pipelineAdmission.prioritizeNativeDependency?.(item.object,owner);
+  let abort;
+  try{
+   await Promise.race([item.admission,new Promise((_,reject)=>{
+    abort=()=>reject(cancelled());owner.addEventListener('abort',abort,{once:true});if(owner.aborted)abort();
+   })]);
+   if(owner.aborted||closed)throw cancelled();
+   if(active!==item||pending||desiredKey!==item.key)throw Error('Pending replacement was not admitted');
+  }finally{owner.removeEventListener('abort',abort);release?.();}
  }
  // A native-world proposal stages its first object or its replacement in the
  // same slot. The graphical batch controls when it becomes visible.
@@ -48,5 +64,5 @@ export function createWebGpuReplacementSlot({pipelineAdmission,resourceRegistry=
    cancel(){if(finished)return;if(finalized){controller.abort();return;}finished=true;if(prepared===item)prepared=null;delete item.participant;controller.abort();releaseObject(object);}
   };item.participant=participant;return participant;
  }
- return {group,request,prepareParticipant,get activeKey(){return active?.key??null;},get active(){return active?.object??null;},get pending(){return pending?.object??null;},get ready(){return active!==null;},get upToDate(){return active!==null&&active.key===desiredKey&&pending===null;},dispose(){if(closed)return;closed=true;const part=prepared?.participant;if(part){part.rollbackFinalized();part.rollback();part.cancel();}discard();if(active){releaseObject(active.object);active=null;}}};
+ return {group,request,waitForPending,prepareParticipant,get activeKey(){return active?.key??null;},get active(){return active?.object??null;},get pending(){return pending?.object??null;},get ready(){return active!==null;},get upToDate(){return active!==null&&active.key===desiredKey&&pending===null;},dispose(){if(closed)return;closed=true;const part=prepared?.participant;if(part){part.rollbackFinalized();part.rollback();part.cancel();}discard();if(active){releaseObject(active.object);active=null;}}};
 }
