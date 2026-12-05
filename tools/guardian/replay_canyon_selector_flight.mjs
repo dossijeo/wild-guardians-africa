@@ -12,17 +12,26 @@ import {nativeProductionAuthority} from '../../tests/helpers/native-production-a
 import {preparedWorldDraw} from '../../tests/helpers/remote-webgpu-fixture.js';
 
 setPriority(constants.priority.PRIORITY_BELOW_NORMAL);
+const desertGate = process.argv.includes('--desert-gate');
+const scenario = desertGate ? {
+  seed: 709, biome: 'desierto', slotId: 'desert-natural-long-flight',
+  center: [95, 0], plant: [185, 4], transition: [314, 329], fastForwardAt: 320
+} : {
+  seed: 712, biome: 'gran-canon', slotId: 'canyon-selector-flight',
+  center: [-31.136985778808594, 138.57230564951897],
+  plant: [-35.136985778808594, 148.57230564951897], transition: [364, 372], fastForwardAt: 365
+};
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const order = createHash('sha256');
 const boundaries = [];
 const wasm = new WebAssembly.Module(readFileSync(new URL('../../src/world/wild-engine/spatial-savanna.wasm', import.meta.url)));
 const catalog = JSON.parse(readFileSync(new URL('../../public/content/villages.json', import.meta.url)));
 const {initial} = await prepareFreshWorkerBootstrapFromOptions(
-  wasm, {seed: 712, biome: 'gran-canon', culture: 'mapungubwe', slotId: 'canyon-selector-flight'},
+  wasm, {seed:scenario.seed, biome:scenario.biome, culture:'mapungubwe', slotId:scenario.slotId},
   catalog.find(row => row.id === 'mapungubwe')
 );
 const {port1, port2} = new MessageChannel();
-const session = 'canyon-selector-flight', epoch = 'menu-cpu-terrain';
+const session = scenario.slotId, epoch = 'menu-cpu-terrain';
 const producer = createTerrainPublication({port: port1, session, epoch, retainRevisions: true});
 const errors = [], events = [], absences = [], centerReceipts = [];
 const keep = new Set(['PlacementCommitted','CropPlaced','WallChainBuilt','HiringConfirmed','WaterSatisfied','CrateDelivered',
@@ -126,6 +135,10 @@ function report(error) {
   console.log(JSON.stringify({ok:!error, error:error?.stack, initialView:initial.navigationView, chunkKeys:initial.chunkKeys,
     events, absences, centerReceipts, boundaries, commandSha256:order.copy().digest("hex"), finalStateSha256:digest(state), last:{day:state.day, elapsed:state.elapsed, time:state.time, result:state.result, pauses:state.pauses,
       nightPlan:state.nightPlan, raid:state.raid, centers:state.structures.filter(row=>row.kind==='center').map(({id,hp,status})=>({id,hp,status}))},
+    ...(desertGate&&{preparations:authority?.records.map(({kind,resources,committed})=>({
+      kind, ticket:resources.worldBoundary.ticket, at:resources.worldBoundary.effectiveTime, committed,
+      gates:resources.gates?.map(gate=>({id:gate.gateId,start:gate.startTime,end:gate.endTime}))
+    }))}),
     faults:authority?.faults, drawErrors:authority?.errors.map(String), errors}));
 }
 
@@ -140,14 +153,23 @@ try {
   const intro = await command({kind:'tutorialStart', seen:[]});
   await command({kind:'tutorialCommand', action:'dismiss', automatic:false, messageId:intro.value.presentation.id, variant:intro.value.presentation.variant??null});
   await advanceTo(1.3);
-  const placement = await structure({kind:'placeStructure', id:'enclosed-menu-center',
-    structure:{kind:'center', x:-31.136985778808594, z:138.57230564951897, yaw:0}});
+  const [centerX,centerZ] = scenario.center;
+  const placement = await structure({kind:'placeStructure',
+    id:desertGate?'desert-long-center':'enclosed-menu-center',
+    structure:{kind:'center', x:centerX, z:centerZ, yaw:0}});
   const center = placement.nativeWorldResources[0];
   assert.deepEqual(reconcileNativeWorldResources({publication:placement, admitted:receiver.admittedBoundary(placement.sequence)}), center.worldBoundary);
   await centerTicket.presented;
   await advanceTo(2.5);
-  const planted=await command({kind:'plant',id:'canyon-selector-plot',species:'platano',x:-35.136985778808594,z:148.57230564951897});
+  const [plantX,plantZ] = scenario.plant;
+  const plant={kind:'plant',id:desertGate?'desert-selector-plot':'canyon-selector-plot',species:'platano',x:plantX,z:plantZ};
+  if(desertGate)assert.equal((await command({...plant,z:0})).value,false);
+  const planted=await command(plant);
   assert.equal(planted.value,true,planted.rejection);
+  if(desertGate){
+    await structure({kind:'placeStructure',id:'desert-natural-gate',
+      structure:{kind:'wall',material:'zarzas',gate:true,x:75,z:3,yaw:Math.PI/2}});
+  }
   await advanceTo(5.95);
   await command({kind:'openInitialHiring'});
   let paused=null;
@@ -174,9 +196,9 @@ try {
       await command({kind:'resume',reason:'menu'});
     }
     const before=state.time;
-    const nearFlight=before>=364&&before<372;
+    const nearFlight=before>=scenario.transition[0]&&before<scenario.transition[1];
     const seconds=nearFlight||state.raid ? .05 : 1;
-    const packet=await command({kind:'advance',seconds,steps:1,nightFastForward:before>=365,captureClockSegments:true});
+    const packet=await command({kind:'advance',seconds,steps:1,nightFastForward:before>=scenario.fastForwardAt,captureClockSegments:true});
     for(const segment of packet.clockSegments?.segments??[]){
       if(segment.rate!==rates.at(-1)?.rate)rates.push(segment);
     }

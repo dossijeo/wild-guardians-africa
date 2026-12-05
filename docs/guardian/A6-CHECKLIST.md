@@ -2874,6 +2874,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     e-R3 y e-R4 siguen pendientes para el conjunto de intenciones pertinentes.
     El contraste desde el selector aún debe reunir la huida, los cambios de
     velocidad y un portón en el corredor, con Draw físico.
+
+    Desierto 709 reproduce un fallo en ese mismo recorrido. El trabajador
+    adquiere Home18 y el portón comprado queda abierto al nacer la incursión
+    a 324,78238 s. Game selecciona el propio portón como blanco del facóquero.
+    La admisión mixta rechaza ese blanco antes de pedir el nuevo Home18 y
+    el siguiente subpaso detecta la pareja sin programa nativo. Dos cambios
+    de cámara conservan la selección de la hoja. Queda por admitir ese
+    blanco manteniendo las reglas de impacto y la reserva del cruce.
+    [Reproducción desde el selector](performance/native-desert-gate-target-at-birth-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

@@ -1,0 +1,36 @@
+{
+  "revision": "efe64a7ac",
+  "command": "node tools/guardian/replay_canyon_selector_flight.mjs --desert-gate",
+  "expectedCurrentResult": "Exit 1 with Native task game cohort contains an unsupported mover",
+  "scope": "Fresh selector bootstrap with configured native worker lifecycle, production Game, WASM and authority/Draw ports, deterministic queue. The fixture buys a center, a crop and a supported Zarzas gate, then hires a worker. Time and night plan come from Game.",
+  "scenario": {
+    "biome": "desierto",
+    "seed": 709,
+    "center": [95, 0],
+    "crop": [185, 4],
+    "hiringCost": 30,
+    "fastForwardRequestedAfter": 320,
+    "gate": {"id": "structure-5", "x": 75, "z": 3, "yaw": 1.5707963267948966, "cost": 10},
+    "paidGateTicket": 2,
+    "civilHome": {"bodyId": 1, "assignmentSequence": 5, "generation": 5, "slot": 0, "ticket": 6, "committedAt": 300.950000000016, "gateIds": [5]}
+  },
+  "lastPublication": {
+    "elapsed": 324.54999999999967,
+    "gateOpening": 1,
+    "stateSha256": "0530256262714aebdd378599679a58cca98ea63fdad777644c43bf8ff027cccc",
+    "commandSha256": "c7e1d8d41237ef5f0e3d09d4a107018938e9c555d786dcc836ec1d29d085e858"
+  },
+  "observedBirth": {
+    "elapsed": 324.7823808535468,
+    "worker": {"id": "worker-7", "status": "fleeing", "x": 77.90953507924881, "z": 3},
+    "animal": {"id": "animal-9", "species": "warthog", "x": 53.48256804533808, "z": 2.132974633778467, "hitsRemaining": 2},
+    "targetSelection": {"id": "structure-5", "kind": "wall", "shield": null, "nodes": 61},
+    "failure": "prepareRaidFlightAnimal accepts the moving Home cohort but rejects the selected wall before requestNativeMovingHomeFlight. The next native Game tick rejects the unowned fleeing/entering pair. No animal route, hit, or Draw error was observed."
+  },
+  "contrasts": {
+    "alternateViewEyes": [[95, -32], [121, 18]],
+    "alternateViewOutcome": "Both ordinary navigation-view commands still produced the same wall target at the natural birth.",
+    "noGate": "With the same seed, center, crop and hiring command, the live civil Home reaches the same night birth. The Desert moving Home cohort predicate returns false before selecting a target and the next tick rejects the pair."
+  },
+  "acceptanceNeeded": "Keep the exact Game-selected wall and verify a separately admitted approach, strike, hit or miss and successor against that wall's live identity, with the acquired civil corridor still collision-checked and both presentation clocks and consequences accounted for. Physical WebGPU acceptance remains outstanding."
+}
