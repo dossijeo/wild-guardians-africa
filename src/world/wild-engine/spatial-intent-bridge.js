@@ -974,9 +974,13 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
         recoveredCycle=true;recoveredInitialActors.add(request.actorId);
       }else if(pendingWorkers){
         const member=members[0],routes=member?.kind===16?nativeConsequences:nativeStartedRoutes;
+        const homeAfterShield=pendingWorkers.version===6?pendingWorkers:null;
         if(count!==members.length||strolls.length||farmCount||homes.length||!pendingWorkerRecoveryMatches(owningState,pendingWorkers)||
+           homeAfterShield&&(!sameNativeHomeRequestReference(nativeHomeRequestReference(homeAfterShield.home.actorId),homeAfterShield.home)||
+             session.shieldPolygonId(homeAfterShield.shield.spell.id)!==null)||
            member&&(routes.length!==1||!nativeWorkerRouteRecoveryProfile(member.kind).sameAttestation(routes[0],member.proof)))
           throw Error('Held worker requests changed before bootstrap');
+        if(homeAfterShield)recoveredInitialActors.add(homeAfterShield.home.actorId);
       }else if(pendingGateMotion){
         const gates=owningState.structures.filter(isActiveGateMechanism);
         const {proposal}=pendingGateMotion,at=proposal.worldBoundary.effectiveTime;

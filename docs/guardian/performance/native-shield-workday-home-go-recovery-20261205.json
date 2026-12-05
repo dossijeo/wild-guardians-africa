@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-05",
+  "base": "dec9c0b4606f4a7ee7de02166b0acafe4840669a",
+  "scope": "A6. Relevo después del GO de caducidad del Escudo con un único civil, Home aún pendiente y sin motores activos.",
+  "baseline": {
+    "error": "Native intent production failed: Native resource preparer closed",
+    "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-go-recovery-baseline.tap",
+    "controlWithOnlyHomeProtected": "La solicitud nativa sigue pendiente y coincide con el ticket 5. Sin el grupo de recuperación no se obtiene una ruta terminal.",
+    "controlReceipt": ".cache/a6-pending-wall-ruin/shield-workday-home-go-protected-home.log"
+  },
+  "deterministic": {
+    "test": "terminal Draw loss after workday Shield GO retains the original pending Home request",
+    "testFile": "tests/native-gate-removal-authority.test.js",
+    "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-go-recovery-focal.tap",
+    "behavior": "El sustituto necesita someter el cuadro y recibir el fence antes de reanudar. Se vetan otro cuerpo y un ticket de Escudo obsoleto. Home18 se adquiere una vez con la solicitud original."
+  },
+  "hardware": {
+    "entry": "Continuar, Edge, WebGPU Worker y Draw remoto en NVIDIA. Mismo guardado y ajuste de hora que el recibo de caducidad al terminar el turno.",
+    "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-go-recovery-browser.json",
+    "lost": {"preparedSequence": 41, "acquiredTicket": 5, "oldDrawLastPresentedTicket": 4, "cutPublication": 124, "effectiveTime": 43.075},
+    "firstReplacement": {"draw": 1, "clock": 43.075, "ticket": 5, "typedPendingHome": 6, "homeRequestSequence": 5},
+    "home": {"actorId": 900011, "bodyId": 1, "requestedAt": 43.075, "firstDraw": 2, "ticket": 8},
+    "homeArrival": {"actorId": 900011, "retiredBodyId": 1, "firstDraw": 81, "ticket": 10},
+    "checkpointShieldOwners": 0,
+    "checkpointWallOwners": ["structure-749", "structure-774"],
+    "drainedFrame": 89,
+    "errors": []
+  },
+  "regression": {
+    "passed": 427,
+    "failed": 0,
+    "skipped": 0,
+    "receipt": ".cache/a6-pending-wall-ruin/shield-workday-home-go-recovery-regression.tap",
+    "webgpuWorkerProductBuild": "passed",
+    "buildReceipt": ".cache/a6-pending-wall-ruin/shield-workday-home-go-recovery-product.log"
+  },
+  "remaining": "Pérdida de Draw con READY retenido antes de que exista el ticket adquirido."
+}

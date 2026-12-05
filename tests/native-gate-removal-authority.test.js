@@ -612,6 +612,78 @@ for(const [scenario,order] of Object.entries(worldExpiryOrders))test(`the Hosted
  }finally{runtime.dispose();await f.close();}
 });
 
+test('terminal Draw loss after workday Shield GO retains the original pending Home request',{timeout:30000},async()=>{
+ const {state,polygonId}=await wallShieldExpiryState(.725,null);
+ state.time=250-.725;
+ const save=serialize(state),ports=new MessageChannel(),holdId=40;
+ let ready,releaseReady,replacement,homeBeforeLoss,attached=false;
+ const withheld=new Promise(resolve=>{releaseReady=resolve;});
+ const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),chunkKeys:wallRuinChunkKeys,
+  onPrepare(record,{signal}={}){
+   if(record.kind!=='home-route'||replacement)return;
+   homeBeforeLoss=record.resources.sourceRequest;
+   return new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
+  },
+  onReady(record){if(record.kind==='shield'&&record.resources.kind===4){ready=record;return withheld;}}
+ });
+ try{
+  await untilProduction(f,()=>f.records.some(row=>row.kind==='idle-cycle'&&row.committed));
+  let command;
+  for(let i=0;i<20&&!ready;i++){
+   let completed=false;
+   command=Promise.resolve(f.command({kind:'advance',seconds:.05,nightFastForward:false}));
+   command.then(()=>{completed=true;},()=>{completed=true;});
+   await untilProduction(f,()=>completed||!!ready,{publish:false});
+   if(!ready)await command;
+  }
+  assert(ready);
+  releaseReady();
+  const committed=await command;
+  const [expiry]=committed.nativeWorldResources,boundary=expiry.worldBoundary,at=boundary.effectiveTime;
+  assert.equal(expiry.kind,4);
+  assert.equal(expiry.nativeShield.polygonId,polygonId);
+  await untilProduction(f,()=>!!homeBeforeLoss,{publish:false});
+  assert.equal(homeBeforeLoss.requestedAt,at);
+  f.gpu.device.destroy();
+  f.retireResourceEndpoint();
+  const hold=await f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
+  const settled=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:holdId});
+  assert(settled.terminal&&settled.callbacksSettled);
+  const route=await f.authority.terminalWorkerRoute({lossHoldId:holdId});
+  assert.deepEqual(route,{version:2,pendingWorkers:true,members:[]});
+  replacement=await drawFixture({capabilities:{nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1,nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1}},
+   {intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId}});
+  const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route)
+   .catch(error=>{throw new Error(replacement.host.inspect().errors.join('\n')||error.message,{cause:error});});
+  const {pendingWorkers}=source;
+  assert.deepEqual(pendingWorkers.home,homeBeforeLoss);
+  assert.deepEqual(pendingWorkers.shield,expiry.nativeShield);
+  assert.deepEqual(source.worldBoundary,boundary);
+  assert.throws(()=>copyNativeRecoveryGroup({...source,pendingWorkers:{...pendingWorkers,home:{...homeBeforeLoss,bodyId:homeBeforeLoss.bodyId+1}}},boundary),
+   /Invalid Home request after Shield recovery/);
+  assert.throws(()=>copyNativeRecoveryGroup(source,{...boundary,ticket:boundary.ticket-1}),
+   /Pending Home differs from the committed Shield expiry/);
+  await assert.rejects(f.authority.checkHeldDraw(holdId,hold,route),/Missing submitted/);
+  const submitted=replacement.frame(0,{nativeWorldBoundary:boundary,recoveredPendingWorkers:pendingWorkers,
+   clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},[]);
+  submitted.catch(()=>{});
+  await flush();await replacement.host.idle();replacement.host.present();await submitted;
+  assert.deepEqual((await f.authority.checkHeldDraw(holdId,hold,route)).worldBoundary,boundary);
+  await f.attachRecoveredResources(replacement);
+  attached=true;
+  assert(f.authority.resumeNativeIntentProduction(hold));
+  await untilProduction(f,()=>f.records.some(row=>row.kind==='home-route'&&row.committed),{publish:false});
+  const [home,...duplicates]=f.records.filter(row=>row.kind==='home-route'&&row.committed);
+  assert.deepEqual(duplicates,[]);
+  assert.deepEqual(home.resources.sourceRequest,homeBeforeLoss);
+  assert.deepEqual(f.faults,[]);
+ }finally{
+  releaseReady();ports.port1.close();ports.port2.close();
+  await f.close();
+  if(replacement&&!attached){replacement.client.dispose();await replacement.host.dispose();}
+ }
+});
+
 for(const simultaneous of [false,true])test(`overlapping solid Zarzas collapses acquire ${simultaneous?'one ordered ticket in the same substep':'separate tickets in different substeps'}`,{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave());
  const ids=['structure-749','structure-774'];

@@ -1,5 +1,8 @@
 import {copyNativeInitialIdleRequestReference,copyNativeInitialIdleState} from './native-initial-idle-request-reference.js';
-import {copyNativeHomeRequestReference} from './native-home-request-reference.js';
+import {copyNativeHomeRequestReference,nativeHomeRequestContinuesIdleCycle} from './native-home-request-reference.js';
+import {copyNativeIdleCycleAttestation} from './native-idle-cycle.js';
+import {copyNativeWorldBoundary,nativeWorldBoundaryCovers} from './native-world-boundary.js';
+import {copyNativeShieldWorld} from './native-shield-world.js';
 import {copyNativeTaskRequestReference} from './native-task-request-reference.js';
 import {isActiveGateMechanism} from './gate-passages.js';
 import {copyRestoredDeliveryRequest,restoredDeliveryPublicationMatches} from './native-task-consequence.js';
@@ -10,6 +13,17 @@ const poseKeys=['x','z','yaw',...phases];
 
 export function copyPendingWorkerRecovery(value){
  const {version,at,task,delivery,gates}=value??{};
+ if(version===6){
+   const home=copyNativeHomeRequestReference(value.home),idleCycle=copyNativeIdleCycleAttestation(value.idleCycle);
+   const worldBoundary=copyNativeWorldBoundary(value.worldBoundary),shield=copyNativeShieldWorld(value.shield,4);
+   if(Object.keys(value).some(key=>!['version','at','home','idleCycle','worldBoundary','shield'].includes(key))||
+      !worldBoundary||!Number.isFinite(at)||at<home.requestedAt||worldBoundary.effectiveTime!==home.requestedAt||
+      worldBoundary.ticket<=idleCycle.reference.worldBoundary.ticket||
+      !nativeWorldBoundaryCovers(worldBoundary,idleCycle.reference.worldBoundary)||shield.spell.remaining!==0||
+      home.version!==1||!nativeHomeRequestContinuesIdleCycle(home,idleCycle))
+     throw TypeError('Invalid Home request after Shield recovery');
+   return Object.freeze({version,at,home,idleCycle,worldBoundary,shield});
+ }
  if(version===5){
    const request=copyNativeTaskRequestReference(task?.request),pose=task.pose;
    if(Object.keys(value).some(key=>!['version','at','task'].includes(key))||!Number.isFinite(at)||
@@ -58,7 +72,7 @@ export function samePendingWorkerRecovery(a,b){
  catch{return false;}
 }
 
-export function pendingWorkerRecoveryMatches(state,{version,at,task,delivery,idle,home,gates}){
+export function pendingWorkerRecoveryMatches(state,{version,at,task,delivery,idle,home,gates,shield}){
  if(version===5){
    if(state.elapsed!==at||state.raid||state.workers.length!==1||state.structures.some(isActiveGateMechanism))return false;
    const [worker]=state.workers,{request,pose}=task;
@@ -69,7 +83,7 @@ export function pendingWorkerRecoveryMatches(state,{version,at,task,delivery,idl
      !worker.crateId&&!worker.incapacitated&&!worker.recovery&&!worker.recoveryExitRemaining&&!worker.fallRemaining&&!worker.raidReturn&&
      worker.running===false&&worker.gateWaiting===false&&worker.heading===pose.yaw&&['x','z',...phases].every(key=>worker[key]===pose[key]);
  }
- if(state.elapsed!==at||state.raid||state.workers.length!==2)return false;
+ if(state.elapsed!==at||state.raid||state.workers.length!==(version===6?1:2))return false;
  const worker=task&&state.workers.find(row=>row.id==='worker-'+task.request.actorId);
  const carrier=delivery&&state.workers.find(row=>row.id==='worker-'+delivery.actorId);
  const peer=state.workers.find(row=>row.id==='worker-'+(home??idle).actorId);
@@ -82,6 +96,8 @@ export function pendingWorkerRecoveryMatches(state,{version,at,task,delivery,idl
    peer?.nativeRouteAdmission==='pending-idle-resources'&&peer.status==='idle'&&
    peer.profile===idle.workerProfile&&peer.centerId==='structure-'+idle.centerId&&matchesPose(peer,idle.pose)&&
    JSON.stringify(copyNativeInitialIdleState(peer.idleState??null))===JSON.stringify(idle.idleState);
+ if(version===6)return pendingPeer&&!state.structures.some(isActiveGateMechanism)&&
+   !state.spells.some(spell=>spell.id===shield.spell.id);
  return (!task||worker?.nativeRouteAdmission==='pending-resources'&&worker.status==='waiting-task'&&
    worker.taskId==='task-'+task.request.taskId&&worker.path===null&&worker.running===false&&worker.gateWaiting===false&&
    matchesPose(worker,task.pose))&&(!delivery||restoredDeliveryPublicationMatches(state,carrier,delivery))&&pendingPeer&&

@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+El relevo de Draw tras el GO de caducidad conserva la solicitud Home18 y el ticket del Escudo. En NVIDIA, se perdió el dispositivo antes del primer envío del ticket 5. El cuadro 1 del sustituto lo presentó a t43,075. El trabajador conservó el cuerpo 1 hasta Home19 y la partida guardó y drenó. [Recibo](performance/native-shield-workday-home-go-recovery-20261205.json).
+
 Si el Escudo vence al terminar el turno, la autoridad retira el Escudo y conserva la solicitud de regreso nacida de Idle21. En Desierto 983, Draw presentó el ticket de caducidad, la marcha Home18 del mismo cuerpo y la retirada Home19. El checkpoint y el drenaje confirmaron el regreso al refugio. [Recibo](performance/native-shield-workday-home-20261205.json).
 
 La retirada civil del Escudo conserva su propio ticket aunque la última Zarza haya caído o no haya derrumbes activos. Desde «Continuar» en Desierto 983, Draw presentó primero la ruina y, 5 ms de simulación después, la retirada del Escudo con el trabajador refugiado. El checkpoint conservó la muralla de control y Draw drenó. [Recibo](performance/native-wall-before-shield-20261205.json).

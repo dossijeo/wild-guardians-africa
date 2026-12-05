@@ -1748,6 +1748,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
 
 
   let shieldAdvance=null,centerRuinAdvance=null,encounterDraftAdvance=null,centerRuinSubmission=null,openingHomeAdvance=null;
+  let shieldWorkdayHome=null;
   function openingHomeSourceCurrent(owner){
     return !closed&&owner.resources===nativeResourcePreparation&&owner.consumer===nativeIntentControl&&
       owner.worker.nativeRouteAdmission==='pending-raid-flight-resources'&&game.elapsed===owner.flight.at&&
@@ -2181,11 +2182,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     // before preparing removal. The enclosing advance owns publication.
     advanceToExpiry(workdayHome!==null);
     const at=game.elapsed;
+    let workdayRequest=null;
     if(workdayHome){
       const {worker,cycle}=workdayHome,id=worker.id;
       const home=planner.nativeHomeRequestReference(id);
       if(game.time!==250||home?.version!==1||home.requestedAt!==at||!nativeHomeRequestContinuesIdleCycle(home,cycle))
         throw Error('Native shield expiry lost the Home request at workday end');
+      workdayRequest=home;
       motion[0]=()=>worker.status==='returning'&&worker.nativeRouteAdmission==='pending-home-resources'&&
         nativeBodies.id(id)===home.bodyId&&sameNativeHomeRequestReference(home,planner.nativeHomeRequestReference(id));
     }
@@ -2208,6 +2211,8 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       }}
     });
     if(result.status!=='committed')throw Error('Native shield expiry '+result.status+(result.error?': '+result.error:''));
+    if(workdayRequest)shieldWorkdayHome=copyPendingWorkerRecovery({version:6,at,home:workdayRequest,
+      idleCycle:workdayHome.cycle,worldBoundary:result.worldBoundary,shield:result.resources.nativeShield});
     if(nativeWorkerLifecycle&&!game.raid)
       return {version:1,kind:4,phase:'shield-expiry',worldBoundary:result.worldBoundary};
   }
@@ -3070,6 +3075,16 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     return {members,executions:[{...cycle,executedThrough:at}],...evidence};
   }
   function pendingWorkerRecovery({unpublishedTask=false}={}){
+    if(!unpublishedTask&&shieldWorkdayHome&&!closed&&civilShieldPhysicsAvailable()&&
+       session.core.wasm.spatial_body_count()===1&&nativeGateOwners.length===0&&
+       sameNativeWorldBoundary(shieldWorkdayHome.worldBoundary,planner.nativeWorldResourceBoundary())){
+      const {home,shield}=shieldWorkdayHome;
+      const recovered={...shieldWorkdayHome,at:game.elapsed};
+      const id='worker-'+home.actorId;
+      if(nativeBodies.id(id)===home.bodyId&&session.shieldPolygonId(shield.spell.id)===null&&
+         sameNativeHomeRequestReference(home,planner.nativeHomeRequestReference(id))&&pendingWorkerRecoveryMatches(game,recovered))
+        return {members:[],executions:[],pendingWorkers:copyPendingWorkerRecovery(recovered)};
+    }
     if(!nativeWorkerLifecycle||!nativeBodies||!nativeGateOwners.length||game.raid||!civilShieldPhysicsAvailable()||game.workers.length!==2||
        session.core.wasm.spatial_body_count()!==2)return null;
     const peer=game.workers.find(row=>row.nativeRouteAdmission==='pending-idle-resources'||

@@ -1388,6 +1388,12 @@ pose y la secuencia del ciclo con la solicitud nueva antes de retirar el
 Escudo. NVIDIA presentó la caducidad, Home18 y Home19 desde «Continuar».
 [Recibo y alcance](performance/native-shield-workday-home-20261205.json).
 
+Si se pierde Draw tras GO, el primer envío del sustituto conserva el
+ticket adquirido. La autoridad retiene la solicitud Home18 hasta validar
+el cuadro de recuperación. NVIDIA confirmó el mismo cuerpo hasta Home19,
+el checkpoint y el drenaje. Queda el relevo con READY retenido.
+[Recibo y alcance](performance/native-shield-workday-home-go-recovery-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

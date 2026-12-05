@@ -971,6 +971,11 @@ export function copyNativeRecoveryGroup(value,world,{awaitingIdleCyclePhase=fals
         ...(value.pendingWorkers?.version===5?['idleCyclePhases','retainedFixedGate']:[])].includes(key)))
      throw Error('Invalid pending worker group');
    const pendingWorkers=copyPendingWorkerRecovery(value.pendingWorkers);
+   if(pendingWorkers.version===6){
+     if(value.members.length||!sameNativeWorldBoundary(world,pendingWorkers.worldBoundary))
+       throw Error('Pending Home differs from the committed Shield expiry');
+     return {members:[],pendingWorkers};
+   }
    if(pendingWorkers.version===5){
      const [member]=value.members;
      if(value.members.length!==1||member?.kind!==21)throw Error('Pending Task requires its acquired Idle cycle');
