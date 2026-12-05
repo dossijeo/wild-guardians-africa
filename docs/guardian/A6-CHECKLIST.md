@@ -2966,14 +2966,22 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     guardados y relevos durante la incursión. [Recorrido
     completo determinista](performance/native-desert-gate-target-at-birth-20261205.json).
 
-    El guardado previo a la incursión, a t319,80, supera la
-    validación del checkpoint. En Edge las dos versiones probadas
-    (rama publicada y candidato WebGPU) cancelan la revelación al
-    continuar esa partida y no muestran al animal. Los ocho cortes
-    de guardado durante la incursión determinista devuelven
-    `physics-active`. El caso necesita su propio checkpoint de la
-    incursión y una entrada física que supere la revelación.
-    [Controles de carga y guardado](performance/native-desert-gate-target-at-birth-20261205.json).
+    El guardado previo a la incursión, a t319,80, ya entra por
+    Continuar en Edge con NVIDIA. Surface tenía la vuelta civil a
+    refugio pendiente y esperaba su publicación de adquisición durante
+    la revelación. El arranque publica el estado al reloj guardado y
+    espera el origen de esa ruta en Draw antes de revelar la partida.
+    Draw presentó la pose y la fase guardadas y drenó al volver al menú.
+    La calificación de la incursión completa sigue abierta.
+    [Carga de la vuelta civil](performance/native-desert-civil-home-startup-20261205.json).
+
+    El candidato privado de guardado del portón restaura los dos golpes
+    a edad 0,45 s con Game, WASM y Host determinista. Conserva el ataque
+    en curso y su cuota hasta el impacto, y aplica cada daño una vez.
+    En NVIDIA el segundo guardado abrió por Continuar, completó su golpe
+    y mostró retirada, ausencia y drenaje. Quedan los cortes de marcha,
+    la pérdida de dispositivo y el recorrido continuo desde antes de
+    la incursión. [Control del golpe guardado](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

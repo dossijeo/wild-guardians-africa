@@ -1,11 +1,38 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MessageChannel} from 'node:worker_threads';
-import {attachWebGpuNativeResources,publishCivilFarmGateStartup,publishEncounterMotionStartup,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
+import {attachWebGpuNativeResources,civilHomeStartup,publishCivilFarmGateStartup,publishCivilHomeStartup,publishEncounterMotionStartup,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup} from '../src/app/webgpu-native-startup.js';
 import {createNativeResourcePreparationConnection} from '../src/simulation/native-resource-preparation-connection.js';
 import {attachNativeResourcePreparationEndpoint} from '../src/rendering/native-resource-preparation-receiver.js';
 
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
+
+test('a saved civil Home publishes at the saved clock and waits for its own submitted origin',async()=>{
+ const worker={id:'worker-7',centerId:'structure-2',villageId:'village-1',status:'returning',
+  nativeRouteAdmission:'native-home',x:82.64,z:3,heading:-Math.PI/2,runPhase:0,walkPhase:75.5,carryPhase:0,runRemaining:105.8};
+ const state={elapsed:319.8,workerNativeAuthorityCheckpoint:{workerLifecycle:1},workers:[worker],
+  villages:[{id:'village-1',entry:{x:72,z:0}}]};
+ const cut=civilHomeStartup(state);
+ assert.equal(cut?.actorId,7);
+ assert.equal(civilHomeStartup({...state,raid:{daytime:false}}),null);
+ assert.equal(civilHomeStartup({...state,workers:[{...worker,nativeRouteAdmission:'pending-home-resources'}]}),null);
+ const boundary={authorityEpoch:'home/1',nativeSession:1,effectiveTime:cut.at};
+ const clock={...boundary,committedThrough:cut.at};
+ const sourceRequest={requestedAt:cut.at,home:cut.home,pose:cut.pose};
+ const home={nativeHome:{actorId:7,worldBoundary:boundary,sourceRequest},
+  semantic:'relative',relativeTime:0,executionEpoch:cut.at};
+ const commands=[];
+ const result=await publishCivilHomeStartup({cut,isCurrent:()=>true,
+  runtime:{async submit(command){commands.push(command);return {elapsed:cut.at};}},
+  client:{async inspect(){
+   const current=commands.length===1?{...home,nativeHome:{...home.nativeHome,
+    sourceRequest:{...sourceRequest,pose:{...cut.pose,walkPhase:74}}}}:home;
+   return {drawExecution:{consumer:{nativeCausalClock:clock,
+    nativeRouteFrame:{sequence:commands.length,clockElapsed:cut.at,bindings:[current]}}}};
+  }}});
+ assert.equal(result.home,home);
+ assert.deepEqual(commands,[{kind:'snapshot'},{kind:'snapshot'}]);
+});
 
 function settledFlight(){
  const cut={version:1,at:17,actorId:21,animalId:28,spawnSequence:4,homePath:[{}],gate:{opening:1}};

@@ -1,0 +1,99 @@
+{
+  "revision": "eba42c870",
+  "scenario": {
+    "biome": "desierto",
+    "seed": 709,
+    "nativeWorldVersion": 1,
+    "entry": "Continuar"
+  },
+  "civilHome": {
+    "saveSha256": "a4610ae0f9d2e2b425ba395a61ba468c95475429b1e1b7f351be4d885a314e23",
+    "savedAt": 319.7999999999989,
+    "baseline": {
+      "diagnosis": "Home acquisition packet submitted. Surface remained at publication 1 with worker-7 pending-home-resources while waiting for the acquired worker projection. Main confirmed through 3. Surface timed out and closed during the reveal."
+    },
+    "fixed": {
+      "edgeVendor": "nvidia",
+      "architecture": "turing",
+      "firstSubmittedFrame": 27,
+      "drawAt": 319.7999999999989,
+      "executionAge": 0,
+      "committedThrough": 319.7999999999989,
+      "actor": 7,
+      "home": {
+        "villageId": 1,
+        "x": 72,
+        "z": 0
+      },
+      "pose": {
+        "x": 82.64250640108052,
+        "z": 3,
+        "yaw": -1.5707963267948966,
+        "radius": 0.28,
+        "runPhase": 0,
+        "walkPhase": 75.49792555700486,
+        "carryPhase": 0,
+        "runRemaining": 105.80409353316266
+      },
+      "screenAfterReveal": "game",
+      "drained": true,
+      "pageErrors": [],
+      "http404ConsoleCount": 2,
+      "evidence": {
+        "local": ".cache/desert-wall-save/nvidia-civil-home-origin.json",
+        "sha256": "d464b41e058856a0bc75a453e0d9415da5d5ef756fb30968596bff661e96d354"
+      }
+    },
+    "deterministic": {
+      "local": ".cache/desert-wall-save/restore-home-final.log",
+      "sha256": "3bdd9686767c82362cfa8160b7606150f60165b3e3d903a9640827990133bcd4"
+    }
+  },
+  "gateStrikeCheckpointCandidate": {
+    "installed": false,
+    "deterministic": [
+      {
+        "savedAt": 349.2859046828151,
+        "clipAge": 0.4499999999995907,
+        "savedAttack": "attack-14",
+        "hits": [
+          "attack-14",
+          "attack-17"
+        ],
+        "gateHp": [
+          40,
+          20
+        ],
+        "endedAt": 362.95590468280267,
+        "drained": true
+      },
+      {
+        "savedAt": 352.685904682812,
+        "clipAge": 0.4499999999995907,
+        "savedAttack": "attack-17",
+        "hits": [
+          "attack-17"
+        ],
+        "gateHp": [
+          20
+        ],
+        "endedAt": 362.85590468280276,
+        "drained": true
+      }
+    ],
+    "physicalSecondStrike": {
+      "savedAt": 352.685904682812,
+      "firstSubmit": 31,
+      "attack": "attack-17",
+      "hp": 20,
+      "retreat": 80,
+      "absence": 139,
+      "drained": true,
+      "evidence": {
+        "local": ".cache/desert-wall-save/gate-continue-nvidia-direct-candidate.json",
+        "sha256": "f918d19dd1071e57a29827282ab1f1b1d4cc5b77b5299d910aae333849c53d0e"
+      }
+    },
+    "limits": "Private JS/WASM overlays. The replay starts with an intact gate and a sheltered civil worker. It covers neither gate destruction nor device loss. The prebirth physical diagnostic documented separately reached the first hit after publishing Home and then stopped during successor admission."
+  }
+}

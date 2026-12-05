@@ -75,6 +75,21 @@ export function shelteredCenterStrikeStartup(state){
  return {at:state.elapsed,actorId:nativeEntityNumericId(animal.id),targetId:nativeEntityNumericId(subject.target.id),strike};
 }
 
+export function civilHomeStartup(state){
+ const checkpoint=state.workerNativeAuthorityCheckpoint;
+ if(checkpoint?.workerLifecycle!==1||checkpoint.raidFlight||checkpoint.encounter||state.raid||
+    state.workers?.length!==1)return null;
+ const [worker]=state.workers;
+ if(worker.status!=='returning'||worker.nativeRouteAdmission!=='native-home'||worker.incapacitated||
+    worker.taskId||worker.crateId||worker.raidReturn)return null;
+ const village=state.villages.find(value=>value.id===worker.villageId),home=village?.entry??village;
+ if(!home)return null;
+ return {at:state.elapsed,actorId:nativeEntityNumericId(worker.id),
+  home:{villageId:nativeEntityNumericId(village.id),x:home.x,z:home.z},
+  pose:{x:worker.x,z:worker.z,yaw:worker.heading,runPhase:worker.runPhase,walkPhase:worker.walkPhase,
+   carryPhase:worker.carryPhase,runRemaining:worker.runRemaining}};
+}
+
 export function encounterMotionStartup(state){
  const cut=state.workerNativeAuthorityCheckpoint?.encounter;
  if(!cut)return null;
@@ -184,6 +199,19 @@ export function publishShelteredCenterStrikeStartup(options={}){
   const animal=bindings.find(r=>r.nativeAnimalCrop?.actorId===cut.actorId&&
    matchesSavedStrikeOrigin(r,clock,cut.at,cut.strike,cut.targetId,'center'));
   return animal?{animal}:null;
+ });
+}
+
+export function publishCivilHomeStartup(options={}){
+ return publishSavedStartup(options,'Civil Home',(bindings,clock,cut)=>{
+  const home=bindings.find(binding=>{
+   const route=binding.nativeHome,source=route?.sourceRequest;
+   return route?.actorId===cut.actorId&&source&&!source.raidSpawnSequence&&
+    !source.recoveryHit&&source.requestedAt===cut.at&&route.worldBoundary.effectiveTime===cut.at&&
+    Object.keys(cut.home).every(key=>source.home?.[key]===cut.home[key])&&
+    Object.keys(cut.pose).every(key=>source.pose?.[key]===cut.pose[key])&&isSavedOrigin(binding,route,clock,cut.at);
+  });
+  return home?{home}:null;
  });
 }
 

@@ -108,7 +108,7 @@ import {captureStructureTemplate} from '../simulation/worker-structure-geometry.
 import {captureNativeAuthorityBootstrap} from '../simulation/native-authority-bootstrap.js';
 import {savedNativeAuthorityOptions} from '../simulation/native-authority-checkpoint.js';
 import {earlyNativeStartupCommand} from '../simulation/early-native-startup.js';
-import {attachWebGpuNativeResources,encounterMotionStartup,publishCivilFarmGateStartup,publishEncounterMotionStartup,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup,shelteredCenterStrikeStartup} from './webgpu-native-startup.js';
+import {attachWebGpuNativeResources,civilHomeStartup,encounterMotionStartup,publishCivilFarmGateStartup,publishCivilHomeStartup,publishEncounterMotionStartup,publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup,shelteredCenterStrikeStartup} from './webgpu-native-startup.js';
 import {createEarlyWorkerWorld} from './early-worker-world.js';
 import {loadLegacyWorldScene,loadLegacyLoadingDiorama} from './load-legacy-world-scene.js';
 import {WorkerLoadingDiorama} from '../rendering/worker-loading-diorama.js';
@@ -356,6 +356,7 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
      const mixedCut=(early||nativeStartupNeedsFrame)&&nativeIntentControlChannel?settledMixedFlightStartup(ownerState):null;
      const strikeCut=(early||nativeStartupNeedsFrame)&&nativeIntentControlChannel?shelteredCenterStrikeStartup(ownerState):null;
      const encounterCut=(early||nativeStartupNeedsFrame)&&nativeIntentControlChannel?encounterMotionStartup(ownerState):null;
+     const civilHomeCut=(early||nativeStartupNeedsFrame)&&nativeIntentControlChannel?civilHomeStartup(ownerState):null;
      const civilFarmCut=(early||nativeStartupNeedsFrame)&&nativeIntentControlChannel?ownerState.workerNativeAuthorityCheckpoint?.civilFarmGate:null;
      if(early)early.startupCommand=earlyNativeStartupCommand(early.snapshot,ownerState);
      const initial=await runtime.start(early?{...(gpuClient?{terrainPort:gpuClient.terrainPort,presentationPort:gpuClient.presentationPort}:{}),...(early.startupCommand?{startupCommand:early.startupCommand}:{})}:{});
@@ -377,6 +378,7 @@ async function installWorkerGame(owner,ownerState,navigation,{visualRecovery=nul
         if(mixedCut)await publishSettledMixedFlightStartup({client:gpuClient,runtime,cut:mixedCut,isCurrent,signal:owner.loading?.signal});
         if(strikeCut)await publishShelteredCenterStrikeStartup({client:gpuClient,runtime,cut:strikeCut,isCurrent,signal:owner.loading?.signal});
         if(encounterCut)await publishEncounterMotionStartup({client:gpuClient,runtime,cut:encounterCut,isCurrent,signal:owner.loading?.signal});
+        if(civilHomeCut)await publishCivilHomeStartup({client:gpuClient,runtime,cut:civilHomeCut,isCurrent,signal:owner.loading?.signal});
         if(civilFarmCut)await publishCivilFarmGateStartup({client:gpuClient,runtime,cut:civilFarmCut,isCurrent,signal:owner.loading?.signal});
        if(!early&&nativeStartupNeedsFrame)await runtime.activateClock();
      }
