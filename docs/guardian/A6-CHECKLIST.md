@@ -1351,6 +1351,12 @@ distintos, cada una adquiere su propio ticket. En NVIDIA el mismo Draw
 presentó los tickets 9 y 10 a t60,35 y t61,15, con checkpoint sin ambos
 obstáculos y drenaje. [Contraste](performance/native-solid-wall-ruin-after-home19-20261205.json).
 
+Si los dos subpasos pertenecen a una misma orden, Hosted publica el
+primer ticket antes de reencolar el intervalo pendiente. Cuando se corta
+el subpaso en la caducidad de un Escudo, Hosted conserva su último tramo
+antes de reanudar los pasos ordinarios. NVIDIA verificó el caso de las
+dos Zarzas en una sola orden. [Recibo](performance/native-wall-advance-partition-20261205.json).
+
 Si terminan en el mismo subpaso, un único ticket acredita los dos
 dueños. En el primer evento de Game sigue presente el obstáculo del
 segundo muro. El reloj confirmado avanza una vez, después de ambos

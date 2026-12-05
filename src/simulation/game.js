@@ -2159,6 +2159,13 @@ export function advanceReal(s,seconds,nav,options={}) {
         const expiry=joint||expireShield?.(shield,()=>reachExpiry(null));
         if(expiry)return expiry.then(result=>{
           if(result?.pendingRuinRecovery)return {...result,remainingSeconds:remainingBeforeSubstep};
+          if(joint){
+            if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
+            if(onTick)onTick();
+            const tail=(span-prefix)/speed,remaining=left+tail;
+            return {centerMotionPublication:result,remainingSeconds:remaining>1e-9?remaining:0,
+              ...(tail>1e-9?{substepTailSeconds:tail}:{})};
+          }
           if(span>prefix)tick(s,span-prefix,nav,{clockRate:speed});
           if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
           if(onTick)onTick();
@@ -2189,7 +2196,7 @@ export function advanceReal(s,seconds,nav,options={}) {
           if(result?.pendingRuinRecovery)return {...result,remainingSeconds:remainingBeforeSubstep};
           if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
           if(onTick)onTick();
-          return finishCarryRaid()??(left>1e-9?advanceReal(s,left,nav,options):undefined);
+          return {centerMotionPublication:result,remainingSeconds:left>1e-9?left:0};
         });
       }
     }

@@ -1940,6 +1940,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if(!prepared.commit(result))throw Error('Native wall ruin did not commit its graphical resources');
         consumer.releaseGpuAfterMutation(hold,{committed:true,worldBoundary:result.worldBoundary,
           nativeBarrierAdditions:[result.nativeBarrierAdditionBinding]});
+        return {version:1,kind:2,worldBoundary:result.worldBoundary};
       }catch(error){
         prepared?.abort();
         const recovery=recoverUncommittedRuin(owner,owner.uncommitted&&draft?.cancel(),error);
@@ -4454,9 +4455,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
              return;
            }
            if(stopped?.centerMotionPublication){
-             if([4,24].includes(stopped.centerMotionPublication.kind)&&!stopped.remainingSeconds)completeStep(i);
+             if([2,4,24].includes(stopped.centerMotionPublication.kind)&&!stopped.remainingSeconds)completeStep(i);
              else stepsExecuted=i;
-             centerMotionPublication={...stopped.centerMotionPublication,remainingSeconds:stopped.remainingSeconds};
+             centerMotionPublication={...stopped.centerMotionPublication,remainingSeconds:stopped.remainingSeconds,
+               ...(stopped.substepTailSeconds?{substepTailSeconds:stopped.substepTailSeconds}:{})};
              return;
            }
            if(stopped?.pendingRuinRecovery){

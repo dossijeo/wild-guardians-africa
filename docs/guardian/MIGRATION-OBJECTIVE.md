@@ -1,5 +1,7 @@
 # Objetivo activo: completar la migración integrada Wild Guardians
 
+Una sola orden de avance puede contener dos derrumbes en subpasos distintos. Hosted publica el primer ticket y reencola el tiempo pendiente antes de adquirir el segundo. En NVIDIA, Draw presentó los tickets 9 y 10 a t60,37 y t60,39, y el checkpoint excluyó los dos obstáculos. El control de reloj incluye un primer derrumbe junto a la caducidad de un Escudo. [Recibo](performance/native-wall-advance-partition-20261205.json).
+
 Cuando una Zarza cae justo al vencer un Escudo, el derrumbe y la caducidad comparten un ticket del mundo. El evento de ruina todavía ve el polígono del Escudo, que se retira al confirmar el reloj de ese subpaso. Los dos relevos en NVIDIA conservaron el refugio y confirmaron la ausencia de ambos obstáculos en el checkpoint antes de drenar Draw. [Recibo](performance/native-wall-and-shield-expiry-20261205.json).
 
 Dos Zarzas derruidas en el mismo subpaso comparten un ticket y conservan el orden de retirada de sus obstáculos dentro de Game. En NVIDIA el relevo con READY retenido readmitió las dos ruinas a t60,35. Tras GO, el primer cuadro del sustituto presentó ambas con el ticket original. [Recibo y alcance](performance/native-simultaneous-wall-ruin-20261205.json).

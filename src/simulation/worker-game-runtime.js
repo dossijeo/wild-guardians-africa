@@ -2,7 +2,7 @@ import {copyPublication} from './confirmed-snapshot-handoff.js';
 import {validateAuthorityRecoveryPublication} from './authority-recovery-publication.js';
 import {validAuthorityDispatchTicket} from './authority-dispatch-fence.js';
 import {validateTutorialUpdateStatus} from '../tutorial/update-status.js';
-import {copyNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
+import {copyNativeWorldBoundary,copyPublishedNativeWorldBoundary,sameNativeWorldBoundary} from '../world/native-world-boundary.js';
 import {copyNativeHomeArrivalAttestation} from '../world/native-home-arrival.js';
 import {MAX_COLD_RAID_CHUNK_BATCH} from '../world/raid-entry-residency.js';
 // Coordinates one authoritative Worker with a presentation-only WorldScene.
@@ -103,21 +103,26 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
     throw Error('Conflicting native advance recovery cuts');
    if(motion!==undefined){
     const boundary=copyNativeWorldBoundary(motion?.worldBoundary),remaining=motion?.remainingSeconds,done=result.stepsExecuted;
-    const ruin=motion?.kind===4;
+    const ruin=motion?.kind===4,wallRuin=motion?.kind===2;
+    const wallReceipt=wallRuin&&result.nativeWorldResources?.length===1&&result.nativeWorldResources[0]?.kind===2?
+      result.nativeWorldResources[0]:null;
+    const wallReference=wallReceipt?.nativeBarrierAdditionBinding?.reference,tail=motion?.substepTailSeconds;
     const restoredHome=motion?.kind===18,flightStop=motion?.kind===24;
     const spawn=flightStop&&motion.phase==='spawn';
     const nightHome=motion?.kind===19;
     const retirement=nightHome&&motion.phase==='retired'?copyNativeHomeArrivalAttestation(motion.retirement):null;
     const actor=Number.isSafeInteger(motion?.actorId)&&motion.actorId>0;
     const attack=motion?.kind===27?Number.isSafeInteger(motion.attackId)&&motion.attackId>0:motion?.attackId===undefined;
-    if(item.kind!=='steps'||motion?.version!==1||![4,18,19,24,26,27].includes(motion.kind)||!attack||
+    if(item.kind!=='steps'||motion?.version!==1||![2,4,18,19,24,26,27].includes(motion.kind)||!attack||
        !boundary||!Number.isFinite(result.elapsed)||boundary.effectiveTime>result.elapsed||!Number.isSafeInteger(done)||
        !Number.isFinite(remaining)||remaining>command.seconds||result.unchanged||cut!==undefined||
+       tail!==undefined&&(!wallReference?.shieldExpiry||!Number.isFinite(tail)||tail<=1e-9||tail>remaining)||
        restoredHome&&(done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed)||
-       (ruin?motion.actorId!==undefined||boundary.effectiveTime!==result.elapsed||remaining<0||remaining>=command.seconds||
+       (ruin||wallRuin?motion.actorId!==undefined||boundary.effectiveTime!==result.elapsed||remaining<0||remaining>=command.seconds||
          done<(remaining?0:1)||done>planned-(remaining?1:0)||!Array.isArray(result.nativeWorldResources)||
-         !result.nativeWorldResources.some(resource=>resource.kind===4&&sameNativeWorldBoundary(resource.worldBoundary,boundary)&&
-           sameNativeWorldBoundary(resource.nativeCenterRuin?.acquired,boundary)):
+         (wallRuin?wallReference?.collapse?.end!==boundary.effectiveTime||!sameNativeWorldBoundary(copyPublishedNativeWorldBoundary(result),boundary):
+           !result.nativeWorldResources.some(resource=>resource.kind===4&&sameNativeWorldBoundary(resource.worldBoundary,boundary)&&
+             sameNativeWorldBoundary(resource.nativeCenterRuin?.acquired,boundary))):
          nightHome?!actor||remaining<0||done<(remaining?0:1)||done>planned-(remaining?1:0)||
            (retirement?done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed||
              retirement.reference.actorId!==motion.actorId||!sameNativeWorldBoundary(retirement.reference.worldBoundary,boundary):
@@ -126,12 +131,15 @@ export function createWorkerGameRuntime({client,world,session,stepSeconds=.05,ni
            (spawn?!result.events?.some(event=>event.type==='RaidSpawned'&&event.simulationTime===result.elapsed):
              motion.phase!=='stopped'||done!==0||remaining!==command.seconds||boundary.effectiveTime!==result.elapsed):
          !actor||done<0||done>=planned||remaining<=0))
-     throw Error('Invalid center motion publication boundary');
+     throw Error(wallRuin?'Invalid wall ruin publication boundary':'Invalid center motion publication boundary');
     if(remaining===command.seconds)queue.unshift({kind:'steps',count:planned-done,seconds:item.seconds,fast:item.fast});
     else{
      const full=planned-done-(remaining?1:0);
      if(full)queue.unshift({kind:'steps',count:full,seconds:item.seconds,fast:item.fast});
-     if(remaining)queue.unshift({kind:'steps',count:1,seconds:remaining,fast:item.fast});
+     if(tail!==undefined){
+      if(remaining-tail>1e-9)queue.unshift({kind:'steps',count:1,seconds:remaining-tail,fast:item.fast});
+      queue.unshift({kind:'steps',count:1,seconds:tail,fast:item.fast});
+     }else if(remaining)queue.unshift({kind:'steps',count:1,seconds:remaining,fast:item.fast});
     }
     delete result.centerMotionPublication;
    }else if(cut!==undefined){

@@ -18,6 +18,7 @@ import {deserialize,serialize} from '../src/persistence/snapshots.js';
 import {hitStructure} from '../src/simulation/rules.js';
 import {savedNativeAuthorityOptions} from '../src/simulation/native-authority-checkpoint.js';
 import {createSimulationAuthorityClient} from '../src/simulation/simulation-authority-client.js';
+import {createWorkerGameRuntime} from '../src/simulation/worker-game-runtime.js';
 import {copyNativeRecoveryGroup} from '../src/world/native-worker-route-recovery.js';
 import {copyNativeBarrierAdditionAttestation} from '../src/world/native-barrier-addition.js';
 import {nativeIdleCycleAttestationCovers} from '../src/world/native-idle-cycle.js';
@@ -444,7 +445,7 @@ test('a solid Zarzas collapse retains the acquired Task14 at its exact Draw boun
  }finally{releaseReady();await f.close();}
 });
 
-test('a solid Zarzas collapse and a concurrent Shield expiry acquire both owners in one frame',{timeout:30000},async()=>{
+async function wallShieldExpiryState(delay){
  const saved=desertSolidWallSave(),original=await nativeProductionAuthority(deserialize(saved),savedNativeAuthorityOptions(saved));
  const targetId='structure-749';
  let state,shield,polygonId;
@@ -459,10 +460,16 @@ test('a solid Zarzas collapse and a concurrent Shield expiry acquire both owners
   state.workerNativeAuthorityCheckpoint=snapshot.nativeAuthorityCheckpoint;
   state.workerRaidWaitBindings=snapshot.raidWaitBindings??[];
   const wall=state.structures.find(row=>row.id===targetId);
-  hitStructure(wall,90,state.elapsed,state);wall.collapseRemaining=.75;
-  shield=state.spells.find(row=>row.kind==='shield');shield.remaining=.75;
+  hitStructure(wall,90,state.elapsed,state);wall.collapseRemaining=delay;
+  shield=state.spells.find(row=>row.kind==='shield');shield.remaining=delay;
   polygonId=snapshot.nativeAuthorityCheckpoint.shieldOwners.find(row=>row.spellId===shield.id).polygonId;
  }finally{await original.close();}
+ return {state,shield,polygonId};
+}
+
+test('a solid Zarzas collapse and a concurrent Shield expiry acquire both owners in one frame',{timeout:30000},async()=>{
+ const targetId='structure-749';
+ const {state,shield,polygonId}=await wallShieldExpiryState(.75);
  const save=serialize(state);
  let ready,releaseReady;
  const withheld=new Promise(resolve=>{releaseReady=resolve;});
@@ -504,6 +511,59 @@ test('a solid Zarzas collapse and a concurrent Shield expiry acquire both owners
   assert(!JSON.parse(checkpoint.snapshot).spells.some(row=>row.id===shield.id));
   assert.deepEqual(f.faults,[]);
  }finally{releaseReady();await f.close();}
+});
+
+for(const withShield of [false,true])test(`the Hosted clock publishes each Zarzas substep in a single advance${withShield?' through a Shield expiry':''}`,{timeout:30000},async()=>{
+ const state=withShield?(await wallShieldExpiryState(.705)).state:deserialize(desertSolidWallSave());
+ const ids=['structure-749','structure-774'];
+ for(const [index,id] of ids.entries()){
+  if(withShield&&!index)continue;
+  const wall=state.structures.find(row=>row.id===id);
+  hitStructure(wall,90,state.elapsed,state);
+  wall.collapseRemaining=index?(withShield?.718:.71):.7;
+ }
+ const save=serialize(state);
+ const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),chunkKeys:wallRuinChunkKeys});
+ const publications=[],cuts=[];
+ let time=0,wake,sequence=0,elapsed=0;
+ const runtime=createWorkerGameRuntime({
+  client:{ready:Promise.resolve(),dispose(){},submit(command){
+   return {accepted:true,result:Promise.resolve(f.command(command)).then(result=>{
+    if(result.centerMotionPublication)cuts.push({...result.centerMotionPublication,requested:command.seconds});
+    return result;
+   })};
+  }},
+  world:{createConfirmedReceiver:()=>({
+   accept(message){sequence=message.sequence;elapsed=message.elapsed;publications.push(message);return {accepted:true};},
+   status(){return {sequence,lastElapsed:elapsed};}
+  })},
+  session:'ordered-wall-substeps',stepSeconds:.2,nightFastForward:false,
+  now:()=>time,schedule:fn=>{wake=fn;return 1;},cancel(){}
+ });
+ try{
+  await untilProduction(f,()=>f.records.some(row=>row.kind==='idle-cycle'&&row.committed));
+  await runtime.start();
+  const start=runtime.status().confirmedElapsed;
+  for(let i=1;i<=5;i++){
+   time=i*200;wake();
+   await untilProduction(f,()=>runtime.status().fault||!runtime.status().busy&&!runtime.status().pendingSteps,{publish:false});
+   assert.equal(runtime.status().fault,null);
+  }
+  const ruins=publications.filter(pub=>pub.events.some(event=>event.type==='StructureRuined'));
+  assert.deepEqual(ruins.map(pub=>pub.nativeWorldResources.length),[1,1]);
+  assert.deepEqual(ruins.flatMap(pub=>pub.events.filter(row=>row.type==='StructureRuined').map(row=>row.targetId)),ids);
+  assert.equal(cuts.length,2);
+  assert(cuts[0].remainingSeconds>0&&cuts[1].requested<cuts[0].requested);
+  assert(cuts[1].worldBoundary.ticket>cuts[0].worldBoundary.ticket);
+  if(withShield){
+   assert(Math.abs(cuts[0].substepTailSeconds-.015)<1e-8);
+   assert(Math.abs(cuts[1].requested-cuts[0].substepTailSeconds)<1e-8);
+  }
+  assert(Math.abs(ruins[0].elapsed-start-(withShield?.705:.7))<1e-8);
+  assert(Math.abs(ruins[1].elapsed-start-.72)<1e-8);
+  assert(Math.abs(runtime.status().confirmedElapsed-start-1)<1e-8);
+  assert.deepEqual(f.faults,[]);
+ }finally{runtime.dispose();await f.close();}
 });
 
 for(const simultaneous of [false,true])test(`overlapping solid Zarzas collapses acquire ${simultaneous?'one ordered ticket in the same substep':'separate tickets in different substeps'}`,{timeout:30000},async()=>{
