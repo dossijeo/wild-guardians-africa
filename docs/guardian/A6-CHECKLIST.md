@@ -2862,9 +2862,18 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     mismo Draw después de retirar el binding del animal de la primera noche.
     [Repetición determinista y contraste del arnés](performance/native-desert-enclosure-determinism-20261201.json).
 
-    e-R3 y e-R4 siguen pendientes para el conjunto de intenciones pertinentes
-    desde el arranque ordinario, incluida la repetición determinista con huida
-    y cambios de velocidad en la misma partida.
+    Dos arranques desde el selector de Gran Cañón 712, con centro,
+    plátano y contratación pagados, reproducen el cambio ×1 → ×5 antes
+    de una incursión natural. Al nacer la incursión, el reloj vuelve a ×1.
+    Home18 y la aproximación comparten el envío 28 y ambos cuerpos quedan
+    quietos durante la pausa de menú. Tras los dos golpes al centro y
+    `RaidEnded`, vuelve ×5, Draw presenta la ausencia del animal y drena.
+    Los comandos y el estado final coinciden. El camino cruza un vado y el
+    juego rechaza construir un portón allí. [Gran Cañón desde el selector](performance/native-canyon-first-night-flight-20261128.json).
+
+    e-R3 y e-R4 siguen pendientes para el conjunto de intenciones pertinentes.
+    El contraste desde el selector aún debe reunir la huida, los cambios de
+    velocidad y un portón en el corredor, con Draw físico.
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
