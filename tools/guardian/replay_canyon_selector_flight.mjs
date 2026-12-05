@@ -6,7 +6,7 @@ import {MessageChannel} from 'node:worker_threads';
 import {deserialize,serialize} from '../../src/persistence/snapshots.js';
 import {prepareWorkerCheckpoint} from '../../src/persistence/prepare-worker-checkpoint.js';
 import {prepareSavedWorkerCheckpoint} from '../../src/simulation/repair-saved-village.js';
-import {publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,settledMixedFlightStartup,shelteredCenterStrikeStartup} from '../../src/app/webgpu-native-startup.js';
+import {publishSettledMixedFlightStartup,publishShelteredCenterStrikeStartup,publishShelteredGateApproachStartup,settledMixedFlightStartup,shelteredCenterStrikeStartup,shelteredGateApproachStartup} from '../../src/app/webgpu-native-startup.js';
 import {prepareFreshWorkerBootstrapFromOptions} from '../../src/simulation/fresh-worker-bootstrap.js';
 import {createTerrainPublication} from '../../src/simulation/terrain-publication.js';
 import {createConfirmedTerrainReceiver} from '../../src/rendering/confirmed-terrain-receiver.js';
@@ -182,7 +182,7 @@ try {
   await advanceTo(5.95);
   await command({kind:'openInitialHiring'});
   let paused=null;
-  const rates=[],shared=[],gateStrikes=new Map();
+  const rates=[],shared=[],gateStrikes=new Map(),gateApproaches=new Map();
   for (let turn=0; turn<12000 && state.day===1 && !state.result; turn++) {
     if (state.pauses.includes('hiring')) {
       const hire = await command({kind:'hire', id:'enclosed-day-'+state.day, selection:{olderFemale:1}});
@@ -219,6 +219,14 @@ try {
     }
     if(desertGate){
       const current=state.raid?.animals[0];
+      const route=frame?.bindings.find(row=>row.nativeAnimalCrop?.kind===26&&row.nativeAnimalCrop.purpose==='gate');
+      if(route?.relativeTime>.4&&['entering','walking'].includes(current?.status)&&!gateApproaches.has(current.status)){
+        const checkpoint=await command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+        const disk=prepareWorkerCheckpoint(checkpoint,{slotId:scenario.slotId,policy:{nativeAuthority:true},savedAt:0});
+        assert(disk.saved,disk.reason);
+        assert(disk.state.raid.animals[0].path.length);
+        gateApproaches.set(current.status,{snapshot:serialize(disk.state),epoch:route.nativeAnimalCrop.worldBoundary.authorityEpoch,approach:true});
+      }
       if(current?.status==='attacking'&&current.attackDuration-current.attackRemaining>.4&&!gateStrikes.has(current.attackId)){
         const checkpoint=await command({kind:'snapshot',nativeAuthorityCheckpoint:true});
         const disk=prepareWorkerCheckpoint(checkpoint,{slotId:scenario.slotId,policy:{nativeAuthority:true},savedAt:0});
@@ -246,6 +254,7 @@ try {
   if(desertGate){
     assert(!paused,'gate approach overlapped civil Home');
     assert.equal(gateStrikes.size,2);
+    assert.equal(gateApproaches.size,2);
     assert.deepEqual(events.filter(e=>e.type==='StructureHit').map(e=>[e.targetId,e.structureHit.hp]),[['structure-5',40],['structure-5',20]]);
     assert.equal(new Set(events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.attackId)).size,2);
   }else assert(paused,'no concurrent flight and approach submit');
@@ -255,8 +264,10 @@ try {
   assert.equal((await authority.client.disposeAsync()).disposed,true);
   const cold=savedFlight?await verifySavedFlight(savedFlight):null;
   const restoredGateStrikes=[];
-  for(const entry of gateStrikes.values())restoredGateStrikes.push(await verifySavedGateStrike(entry));
-  boundaries.push({rates,paused,shared,drained:true,...(cold&&{cold}),...(desertGate&&{restoredGateStrikes})});
+  for(const entry of gateStrikes.values())restoredGateStrikes.push(await verifySavedGateMotion(entry));
+  const restoredGateApproaches=[];
+  for(const entry of gateApproaches.values())restoredGateApproaches.push(await verifySavedGateMotion(entry));
+  boundaries.push({rates,paused,shared,drained:true,...(cold&&{cold}),...(desertGate&&{restoredGateStrikes,restoredGateApproaches})});
   assert.deepEqual([...authority.faults, ...authority.errors, ...errors], []);
   report();
 } catch (error) {
@@ -268,27 +279,37 @@ try {
   receiver.dispose();
 }
 
-async function verifySavedGateStrike({snapshot,epoch}){
+async function verifySavedGateMotion({snapshot,epoch,approach=false}){
   const {initial}=prepareSavedWorkerCheckpoint(snapshot,catalog,{module:wasm,normalizeForStart:true});
-  const saved=deserialize(initial.snapshot),cut=shelteredCenterStrikeStartup(saved),before=saved.raid.animals[0];
-  assert.equal(cut?.purpose,'gate');
+  const saved=deserialize(initial.snapshot),before=saved.raid.animals[0];
+  const cut=approach?shelteredGateApproachStartup(saved):shelteredCenterStrikeStartup(saved);
+  assert(cut);
+  if(approach){
+    const changed=structuredClone(saved);
+    changed.raid.reservations[before.reservation]='animal-999';
+    assert.equal(shelteredGateApproachStartup(changed),null);
+  }
   saved.pauses.push('loading-reveal');
   const restored=await nativeProductionAuthority(saved,{...initial,emptyBeastPhysics:true});
   try{
-    const startup=await publishShelteredCenterStrikeStartup({
+    const publish=approach?publishShelteredGateApproachStartup:publishShelteredCenterStrikeStartup;
+    const startup=await publish({
       cut,isCurrent:()=>true,
       runtime:{async submit(command){const result=await restored.command(command);await restored.present();return result;}},
       client:{async inspect(){await restored.present();return {drawExecution:{consumer:restored.host.inspect()}};}}
     });
-    const reference=startup.animal.nativeAnimalCrop,clipAge=reference.restore.duration-reference.restore.remaining;
+    const reference=startup.animal.nativeAnimalCrop;
+    const clipAge=approach?null:reference.restore.duration-reference.restore.remaining;
     assert.notEqual(reference.worldBoundary.authorityEpoch,epoch);
-    assert.equal(clipAge,before.attackDuration-before.attackRemaining);
-    assert.equal(reference.restore.attackId,cut.strike.attackId);
+    if(!approach){
+      assert.equal(clipAge,before.attackDuration-before.attackRemaining);
+      assert.equal(reference.restore.attackId,cut.strike.attackId);
+    }
     assert.deepEqual([reference.x,reference.z,reference.yaw,reference.phase],[before.x,before.z,before.heading,before.motionPhase]);
     assert.equal((await restored.command({kind:'resume',reason:'loading-reveal'})).elapsed,cut.at);
     const hits=[],damage=[];
     let current=saved,checkedRetreat=false;
-    for(let i=0;i<450&&current.raid;i++){
+    for(let i=0;i<900&&current.raid;i++){
       await restored.present();
       const result=await restored.command({kind:'advance',seconds:.05,steps:1,nightFastForward:true});
       current=JSON.parse(result.snapshot);
@@ -300,7 +321,7 @@ async function verifySavedGateStrike({snapshot,epoch}){
         assert.equal(checkpoint.saveAvailable,false);
         checkedRetreat=true;
       }
-      if(!hits.length){
+      if(!approach&&!hits.length){
         const animal=current.raid.animals[0];
         assert.equal(animal.attackId,before.attackId);
         assert.equal(animal.hitsRemaining,before.hitsRemaining);
@@ -311,7 +332,7 @@ async function verifySavedGateStrike({snapshot,epoch}){
     assert(checkedRetreat);
     assert.equal(current.workers[0].status,'home');
     assert.deepEqual(current.ledger,saved.ledger);
-    assert.equal(hits[0].attackId,before.attackId);
+    if(!approach)assert.equal(hits[0].attackId,before.attackId);
     assert.equal(new Set(hits.map(e=>e.attackId)).size,before.hitsRemaining);
     assert(hits.every(hit=>hit.targetId==='structure-5'));
     assert.deepEqual(damage,before.hitsRemaining===2?[['structure-5',40],['structure-5',20]]:[['structure-5',20]]);

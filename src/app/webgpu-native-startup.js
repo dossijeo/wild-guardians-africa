@@ -1,5 +1,5 @@
 import {isActiveGateMechanism,isFixedGate} from '../world/gate-passages.js';
-import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,savedRaidStrike,shelteredGateStrikeSubject} from '../simulation/raids.js';
+import {nativeCropRouteSubject,nativeMovingHomeCenterRaid,nativeMovingHomeCropRaid,nativeShelteredCenterActor,savedRaidStrike,shelteredGateStrikeSubject,shelteredGateApproachSubject} from '../simulation/raids.js';
 import {nativeEntityNumericId} from '../world/native-entity-id.js';
 import {nativeEncounterCheckpointActors} from '../simulation/native-encounter-checkpoint.js';
 import {nativeRaidFlightCheckpointActors} from '../simulation/native-raid-flight-checkpoint.js';
@@ -90,6 +90,15 @@ export function civilHomeStartup(state){
   home:{villageId:nativeEntityNumericId(village.id),x:home.x,z:home.z},
   pose:{x:worker.x,z:worker.z,yaw:worker.heading,runPhase:worker.runPhase,walkPhase:worker.walkPhase,
    carryPhase:worker.carryPhase,runRemaining:worker.runRemaining}};
+}
+
+export function shelteredGateApproachStartup(state){
+ const checkpoint=state.workerNativeAuthorityCheckpoint,animal=state.raid?.animals[0];
+ if(checkpoint?.workerLifecycle!==1||checkpoint.raidFlight||!animal?.path?.length)return null;
+ const subject=shelteredGateApproachSubject(state,animal);
+ if(!subject)return null;
+ return {at:state.elapsed,actorId:nativeEntityNumericId(animal.id),targetId:nativeEntityNumericId(subject.target.id),
+  pose:{x:animal.x,z:animal.z,yaw:animal.heading,phase:animal.motionPhase}};
 }
 
 export function encounterMotionStartup(state){
@@ -200,6 +209,18 @@ export function publishShelteredCenterStrikeStartup(options={}){
  return publishSavedStartup(options,'Sheltered strike',(bindings,clock,cut)=>{
   const animal=bindings.find(r=>r.nativeAnimalCrop?.actorId===cut.actorId&&
    matchesSavedStrikeOrigin(r,clock,cut.at,cut.strike,cut.targetId,cut.purpose??'center'));
+  return animal?{animal}:null;
+ });
+}
+
+export function publishShelteredGateApproachStartup(options={}){
+ return publishSavedStartup(options,'Sheltered gate approach',(bindings,clock,cut)=>{
+  const animal=bindings.find(binding=>{
+   const route=binding.nativeAnimalCrop;
+   return route?.kind===26&&route.purpose==='gate'&&route.actorId===cut.actorId&&route.targetId===cut.targetId&&
+    route.worldBoundary.effectiveTime===cut.at&&Object.keys(cut.pose).every(key=>route[key]===cut.pose[key])&&
+    isSavedOrigin(binding,route,clock,cut.at);
+  });
   return animal?{animal}:null;
  });
 }

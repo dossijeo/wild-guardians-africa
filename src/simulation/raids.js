@@ -1444,21 +1444,31 @@ export function nativeAnimalCropPublicationMatches(state,{reference,attackId,ass
  return animal.targetId===targetId&&(reference.kind===26?['entering','walking'].includes(animal.status):
   animal.status==='attacking'&&animal.attackId==='attack-'+attackId);
 }
-export function shelteredGateStrikeSubject(state,animal){
- const raid=state.raid,worker=state.workers[0],saved=animal&&savedRaidStrike(animal);
+function shelteredGateTarget(state,animal){
+ const raid=state.raid,worker=state.workers[0];
  if(state.biome!=='desierto'||raid?.daytime!==false||raid.animals.length!==1||raid.animals[0]!==animal||
-    animal?.species!=='warthog'||!saved||saved.attackId>=state.sequence||state.spells.length||
+    animal?.species!=='warthog'||state.spells.length||
     state.workers.length!==1||worker.status!=='home'||worker.hits||worker.incapacitated||worker.recovery||
     worker.fallRemaining||worker.raidReturn||worker.nativeRouteAdmission||animal.magicImpact||
-    !Number.isFinite(animal.heading)||!Number.isFinite(animal.motionPhase)||
-    animal.x!==Math.fround(animal.approach?.x)||animal.z!==Math.fround(animal.approach?.z))return null;
+    !Number.isFinite(animal.heading)||!Number.isFinite(animal.motionPhase))return null;
  const spawn=state.events.findLast(e=>e.type==='RaidSpawned');
- if(spawn?.raidFacts?.id!==raid.id||!spawn.raidFacts.actors.some(row=>row.id===animal.id&&row.species===animal.species)||
-    state.events.some(event=>event.attackId===animal.attackId&&['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type)))return null;
+ if(spawn?.raidFacts?.id!==raid.id||!spawn.raidFacts.actors.some(row=>row.id===animal.id&&row.species===animal.species))return null;
  const center=state.structures.find(s=>s.id===worker.centerId);
  const subject=center&&nativeCropRouteSubject(state,animal,null,{purpose:'gate',center:Number(center.id.slice(10))});
  return subject&&(subject.target.gateOpen===0||subject.target.gateOpen===1)&&
-   centerSurvivesStrikes(subject.target,animal,animal.hitsRemaining)?{...subject,worker,saved}:null;
+   centerSurvivesStrikes(subject.target,animal,animal.hitsRemaining)?{...subject,worker}:null;
+}
+export function shelteredGateApproachSubject(state,animal){
+ if(!['entering','walking'].includes(animal?.status))return null;
+ return shelteredGateTarget(state,animal);
+}
+export function shelteredGateStrikeSubject(state,animal){
+ const saved=animal&&savedRaidStrike(animal);
+ if(!saved||saved.attackId>=state.sequence||
+    animal.x!==Math.fround(animal.approach?.x)||animal.z!==Math.fround(animal.approach?.z)||
+    state.events.some(event=>event.attackId===animal.attackId&&['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type)))return null;
+ const subject=shelteredGateTarget(state,animal);
+ return subject?{...subject,saved}:null;
 }
 export function nativeCropRouteSubject(state,animal,flightWorker=null,native=null){
  const raid=state.raid;

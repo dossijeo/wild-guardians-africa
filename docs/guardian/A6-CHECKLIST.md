@@ -2983,8 +2983,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     NVIDIA desde t319,80 también completó los cinco programas con el
     mismo cuerpo y dos golpes al portón (60→40→20). La rama integra este
     recorrido y el render conserva el motor al aplicar las dos etapas de
-    daño. Quedan los cortes de marcha y retirada, la rotura del portón
-    durante el ataque y la pérdida de dispositivo.
+    daño. Los guardados con la aproximación ya adquirida pasan también
+    por Continuar en NVIDIA, en carrera y a paso. Draw recupera el
+    origen y la fase guardados; el WASM comprueba el corredor restante
+    con el mecanismo de la sesión nueva. Quedan la aproximación aún
+    pendiente de adquirir, el guardado en retirada, la rotura del
+    portón durante el ataque y la pérdida de dispositivo.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

@@ -5408,6 +5408,27 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_plan_flight_gate(double session,double actor
   return requestAnimalAttackRoute(actor,targetId,centerId,origin,bodyId,count,approachX,approachZ,
     1,yaw,phase,false,uint64_t(mechanism),civil->second.homeRequest);
 }
+EMSCRIPTEN_KEEPALIVE int nav_animal_restore_gate_route(double session,double actor,double targetId,double mechanism,
+    double centerId,double bodyId,int count,double approachX,double approachZ,double yaw,double phase,
+    double worker,double entering){
+  auto& s=state();
+  if(session!=double(s.session)||!integer(actor)||!integer(targetId)||!integer(mechanism)||!integer(centerId)||
+     !integer(bodyId)||!integer(worker)||actor==worker||targetId==centerId||(entering!=0&&entering!=1)||
+     count<1||count>4096||!coordinate(approachX)||!coordinate(approachZ)||
+     !std::isfinite(yaw)||!std::isfinite(phase)||phase<0)return -1;
+  if(s.barrierProposal.pending||s.worldMutationPreview||s.proposalOpen)return -4;
+  const auto target=s.targets.find(uint64_t(targetId)),center=s.targets.find(uint64_t(centerId));
+  SpatialBodyView origin;
+  if(s.causalClock||s.executionEnabled||!s.activeIntents.empty()||
+     !restoredGateHomeCurrent(s,uint64_t(worker),uint64_t(centerId))||
+     target==s.targets.end()||!intactAttackGate(s,target->second,uint64_t(mechanism))||
+     center==s.targets.end()||!intactAttackCenter(center->second)||
+     !spatialReadBody(uint64_t(bodyId),origin)||origin.kind!=1||origin.flags!=1||
+     s.attackRouteInput.size()!=size_t(count)*2||s.attackRouteInput.back()!=float(approachZ)||
+     s.attackRouteInput[size_t(count)*2-2]!=float(approachX))return -2;
+  return requestAnimalAttackRoute(actor,targetId,centerId,origin,bodyId,count,approachX,approachZ,
+    entering,yaw,phase,false,uint64_t(mechanism),nullptr,uint64_t(worker));
+}
 EMSCRIPTEN_KEEPALIVE int nav_animal_plan_moving_home_crop(double session,double actor,double targetId,double centerId,
     double bodyId,int count,double approachX,double approachZ,double yaw,double phase,double worker,double sourceSequence){
   auto& s=state();
