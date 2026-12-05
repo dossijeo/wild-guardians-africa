@@ -324,7 +324,6 @@
     ],
     "open": [
       "Save and resume during gate approach and retreat",
-      "Device-loss recovery",
       "Gate breakage or removal while the animal owns an action"
     ]
   },
@@ -573,5 +572,83 @@
       "Gate breakage while engaged",
       "Device-loss recovery"
     ]
+  },
+  "gateRaidDrawReplacement": {
+    "scope": "One sheltered civil, one warthog, an intact settled gate and no active beast physics",
+    "command": "node --no-warnings tools/guardian/replay_canyon_selector_flight.mjs --desert-gate-loss",
+    "deterministic": {
+      "baseline": "Draw recovery returns no route during the acquired approach",
+      "baselineProof": {
+        "local": ".cache/desert-wall-loss/tracked-base.log",
+        "sha256": "7a73287c163baac60e20e6580f54f93836f061e6e4810e0d5eb98c86484b3e3c"
+      },
+      "candidateProof": {
+        "local": ".cache/desert-wall-loss/tracked-after.log",
+        "sha256": "b3a25f926c388e8e396329920920700e5a2384383de516fade5d39813f59d8f5"
+      },
+      "cases": [
+        {
+          "elapsed": 341.1359046828225,
+          "age": 0.4999999701976776,
+          "body": 1,
+          "target": 5,
+          "purpose": "gate",
+          "kind": 26
+        },
+        {
+          "elapsed": 349.78590468281465,
+          "age": 0.4999999701976776,
+          "body": 1,
+          "target": 5,
+          "purpose": "gate",
+          "kind": 27
+        },
+        {
+          "elapsed": 357.78590468280737,
+          "age": 0.4999999701976776,
+          "body": 1,
+          "target": null,
+          "purpose": "retreat",
+          "kind": 26
+        }
+      ],
+      "picking": "The first replacement submit must precede the recovery acknowledgment. Its picking age equals the last age submitted by the retired Draw."
+    },
+    "physical": {
+      "phase": "walking approach",
+      "adapter": "nvidia",
+      "savedAt": 340.63590468282297,
+      "lastSampledOldFrame": 52,
+      "lastSampledAge": 0.5499999523162842,
+      "firstReplacementFrame": 1,
+      "heldAt": 341.53590468282215,
+      "firstReplacementAge": 0.8999999761581421,
+      "preparedTicket": 1,
+      "retainedAcquiredTicket": 2,
+      "target": "structure-5",
+      "damage": [
+        40,
+        20
+      ],
+      "attacks": [
+        "attack-18",
+        "attack-21"
+      ],
+      "absenceFrame": 185,
+      "drains": 2,
+      "proof": {
+        "local": ".cache/desert-wall-loss/nvidia.json",
+        "sha256": "54a80c80e223f4c64cb3de4570c0b35f94c6ef87aa65d8e1fec5082a1f0a24d3"
+      },
+      "console": "Expected explicit device destruction and two 404 responses. No page errors."
+    },
+    "open": [
+      "Physical device loss during strike or retreat",
+      "Gate breakage or removal while the animal action is acquired"
+    ],
+    "verification": {
+      "focalTestsPassed": 39,
+      "webGpuWorkerProductionBuild": "passed"
+    }
   }
 }

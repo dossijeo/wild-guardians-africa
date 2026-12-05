@@ -2993,8 +2993,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     sus dos guardados, con READY retenido y en marcha. El último golpe
     confirmado identifica la hoja para la comprobación del corredor.
     NVIDIA conserva los 20 puntos de vida, presenta la ausencia del
-    animal y drena al volver al menú. Quedan la rotura del portón
-    durante el ataque y la pérdida de dispositivo.
+    animal y drena al volver al menú. El reemplazo de Draw conserva
+    la ruta o el golpe ya adquiridos con la hoja estable. En el replay
+    determinista, la aproximación, el golpe y la retirada mantienen el
+    cuerpo y la edad de picking. NVIDIA acredita la aproximación desde
+    Continuar: el primer cuadro de reemplazo conserva el ticket adquirido,
+    la incursión aplica dos golpes únicos y ambos consumidores drenan.
+    Quedan las pérdidas físicas durante el golpe y la retirada, y la
+    rotura o baja del portón con el animal en acción.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

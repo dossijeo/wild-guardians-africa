@@ -2841,7 +2841,11 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
       (center.status==='collapsing'&&!!session.centerPolygonId(center.id)||center.status==='ruined'&&!session.centerPolygonId(center.id));
     if(!retainedWaveStrike&&owningState.raid.reservations[animal.reservation]!==actorId)return null;
     const live=nativeAnimalCropState(actorId),strike=live?.strike,saved=savedRaidStrike(animal);
-    if(r.purpose==='center'?!recoveredCenterCurrent(r,animal,live,flightWorker,retainedWaveStrike):animal.targetId!=='plant-'+r.targetId)return null;
+    const gate=r.purpose==='gate'&&shelteredGateStrikeSubject(owningState,animal);
+    if(r.purpose==='center'?!recoveredCenterCurrent(r,animal,live,flightWorker,retainedWaveStrike):
+       r.purpose==='gate'?gate?.target.id!=='structure-'+r.targetId||gate?.center.id!=='structure-'+r.centerId||
+         gate.target.x!==r.targetX||gate.target.z!==r.targetZ||live?.center!==r.centerId||
+         live.centerX!==r.centerX||live.centerZ!==r.centerZ:animal.targetId!=='plant-'+r.targetId)return null;
     const at=live?.executedThrough,epoch=r.worldBoundary.effectiveTime;
     const remaining=at===epoch?r.restore?.remaining??r.duration:r.endTime-at;
     if(live?.mode!==3||live.purpose!==r.purpose||at!==owningState.elapsed||at<epoch||!(remaining>0)||
@@ -2856,7 +2860,7 @@ export function createSpatialIntentBridge(session,{qualifyFarmFlee=false,carryRa
     const prepared=proof.preparedReference.worldBoundary;
     if(row[4]!==(r.routeAssignment??0)||row[5]!==(r.routeTicket??0)||row[6]!==(r.generation??0)||
        row[18]!==r.worldBoundary.nativeSession||row[22]!==prepared.ticket||row[23]!==prepared.effectiveTime||
-       (row[24]===1)!==(r.purpose==='center'))return null;
+       (row[24]??0)!==(r.purpose==='gate'?2:r.purpose==='center'?1:0))return null;
     return {kind:'native-animal-crop-strike-execution',actorId:r.actorId,bodyId:r.bodyId,arrived:false,
       executedThrough:at,x:r.x,z:r.z,yaw:r.yaw,phase:r.phase,attackRemaining:remaining,
       binding:{...proof,gateIds:[]}};

@@ -3630,6 +3630,12 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         if((savedFlight||movingHomeFlight)&&planner.nativeRestoredPendingFlight())return {version:2,pendingFlight:true,members:[]};
       }
       if(!workersAtRefuge)return null;
+      const gate=kind===27?gateStrikeCheckpoint():animal.status==='retreating'?gateRetreatCheckpoint():gateApproachCheckpoint();
+      if(gate===animal){
+        const execution=recoveryExecution({kind,actorId:Number(animal.id.slice(7))});
+        const purpose=animal.status==='retreating'?'retreat':'gate';
+        return execution?.binding.reference.purpose===purpose?{kind,actorId:execution.actorId}:null;
+      }
       if(!qualifyAnimalCrop){
         if(!nativeWorkerLifecycle)return null;
         const crop=shelteredCropCheckpointAnimal(game)===animal;
