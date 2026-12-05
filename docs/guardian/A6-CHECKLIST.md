@@ -2905,6 +2905,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     continuo. La sustitución de Draw sigue usando su comprobación de
     frontera propia. [Recibo de guardado y recarga](performance/native-desert-gate-target-at-birth-20261205.json) ·
     [Comprobaciones de identidad y posición en Redis](https://github.com/redis/redis/blob/cd0b12938b6c99978440c6f7e44e34d7ff0aa537/src/replication.c#L823-L877).
+
+    NVIDIA confirmó ese guardado por «Continuar». El envío 77 presentó
+    juntas las poses guardadas de Home18 y Route26, ambas a edad cero.
+    Draw presentó los dos golpes y Retreat, y el envío 386 confirmó la
+    ausencia con la misma sesión de control. El trabajador quedó en
+    refugio y el saldo coincidió. Volver al menú produjo acuses de
+    drenaje. Quedan por atribuir 14 mensajes de consola de Three TSL y
+    los 9,75 s de diferencia lógica en `RaidEnded` frente a la recarga
+    determinista. Este caso conserva el blanco de centro. [Validación
+    física](performance/native-desert-gate-target-at-birth-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

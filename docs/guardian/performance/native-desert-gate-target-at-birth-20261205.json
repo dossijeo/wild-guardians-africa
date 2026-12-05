@@ -66,5 +66,23 @@
     "regressions": {"startupTerrainAndCanyonCrop": 30, "startupFinal": 26},
     "limits": "Single center, no gate motor, live Home and center approach. Disk bootstrap validates the saved topology and obtains new tickets in a new epoch. The replacement Draw path continues to require a live boundary. The clock difference at RaidEnded is recorded separately from matching consequences. Uses a deterministic device."
   },
+  "ungatedCheckpointPhysicalContinue": {
+    "revision": "fd1d8b32ab2ce6c8a8b6831a57ac5bcd12df871d",
+    "scope": "Production Continue and normal Hosted wakeups in Edge, with configured WebGPU Worker, remote Draw and native worker lifecycle. BrowserSaveRepository stored the public disk checkpoint at the tested terrain cut. The QA overlay observes submissions, reads confirmed state and calls the normal menu exit.",
+    "adapter": {"vendor": "nvidia", "architecture": "turing"},
+    "savedAt": 324.8859046828373,
+    "publicSaveSha256": "70642a73468faa2d7dae1914e83249e379fae1e2581890e1d7c91609f6d82d6d",
+    "firstJointFrame": {"sequence": 77, "displayedAt": 324.8859046828373, "committedThrough": 324.8859046828373, "homeBody": 1, "approachBody": 2, "homeTicket": 1, "approachTicket": 3, "ages": [0, 0], "savedPosesMatch": true},
+    "programs": [[77, 26, "center"], [261, 27, "center"], [287, 26, "center"], [291, 27, "center"], [322, 26, "retreat"]],
+    "centerHits": [{"attackId": "attack-14", "at": 355.7559046828092, "hp": 580}, {"attackId": "attack-17", "at": 365.38590468280046, "hp": 560}],
+    "workerAtRefuge": true,
+    "ledgerUnchanged": true,
+    "raidEndedAt": 375.07590468279164,
+    "absence": {"sequence": 386, "elapsed": 375.3759046827917, "sameIntentControlSessionAsJointFrame": true, "rate": 5},
+    "disposeAcknowledgementsAfterMenu": 2,
+    "diagnostics": {"pageErrors": 0, "drawErrors": 0, "console404": 2, "threeTslAssignWithoutStack": 14},
+    "rawReceiptSha256": "6ca0ae94c144ba264e0e73662e692a0db0efa09efc36ba7a2c3e68a56c0b13d1",
+    "limits": "One hardware pass. Consequences match the deterministic restore. Its logical RaidEnded happened 9.75 seconds later with physical Hosted scheduling. The console diagnostics were counted but not attributed. No claim about visual parity, timing equivalence or coordinated recovery during device loss."
+  },
   "acceptanceNeeded": "Keep the exact Game-selected wall and verify a separately admitted approach, strike, hit or miss and successor against that wall's live identity, with the acquired civil corridor still collision-checked and both presentation clocks and consequences accounted for. Physical WebGPU acceptance remains outstanding."
 }
