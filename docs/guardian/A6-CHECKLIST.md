@@ -2948,6 +2948,15 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     llama directamente a las entradas nativas y se detiene antes del
     golpe. Falta conectar la secuencia a Game y a los acuses gráficos.
     [Prueba de Home19 y Strike27](performance/native-desert-gate-target-at-birth-20261205.json).
+
+    El ensayo con Game y el Host determinista confirma el primer golpe
+    durante el avance ordinario. Los primeros envíos de Route26 y
+    Strike27 contienen el cuerpo 2 a edad cero, después de Home19. Game
+    publica `attack-14`, reduce la hoja de 60 a 40 y conserva al
+    trabajador en el refugio. El control retiene el recibo del golpe y
+    cierra la sesión antes del segundo ataque. Sigue pendiente adquirir
+    su sucesor tras el daño y pasar Surface, recuperación y NVIDIA.
+    [Primer impacto publicado](performance/native-desert-gate-target-at-birth-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

@@ -144,5 +144,24 @@
     "ungatedRegression": {"authorityModule": "private retirement build", "hits": [["structure-2", 580], ["structure-2", 560]], "raidEndedAt": 365.17590468280065, "drained": true, "receiptSha256": "e8301c4e2faf970ab2f68fec0784de4a610fd4721dbf61deacf4c4d786cce4f2"},
     "limits": "The control ends with native Strike27 active. It previews the clip from the preserved Game RNG. It does not consume Game RNG, publish a gameplay attack or hit, change gate health, or pass through Draw. Product integration, real release, consequence and successor after damage, save/restore and device recovery remain open."
   },
+  "gatedBirthFirstImpactWithDraw": {
+    "revision": "1cb461c5f",
+    "scope": "Private JavaScript overlays and standalone WASM. Normal Game advances from the fresh Desert 709 selector run, simulation authority and real Draw Host control ports on the deterministic device. No synthetic advancement of the WASM clock at birth or during the strike.",
+    "spawnedAt": 324.7823808535468,
+    "homeRetirementPreparedAt": 327.9359046828345,
+    "firstSubmitted": [
+      {"kind": 26, "frame": 8, "body": 2, "preparedTicket": 13, "executionEpoch": 328.0359046828344, "drawAt": 328.0859046828344, "age": 0, "hasHomeBinding": false},
+      {"kind": 27, "frame": 9, "body": 2, "preparedTicket": 15, "executionEpoch": 348.8359046828155, "drawAt": 348.88590468281546, "age": 0, "hasHomeBinding": false}
+    ],
+    "strike": {"acquiredTicket": 16, "routeTicket": 14, "clip": "Charged_Upward_Slash", "endTime": 352.0442380149071},
+    "firstHit": {"eventId": "event-15", "logicalId": "event-16", "attackId": "attack-14", "at": 352.0559046828126, "animal": "animal-9", "target": "structure-5", "material": "zarzas", "oldHp": 60, "newHp": 40, "workerAtRefuge": true},
+    "drained": true,
+    "faults": [],
+    "ungatedRegression": {"hitHp": [580, 560], "drained": true},
+    "localReproduction": ".cache/desert-wall-live/first-impact-manifest.json",
+    "manifestSha256": "3d422e7a7c777bca2706a864594b1e787155aaf64a5425598f751d6d9e9dc46f",
+    "receiptSha256": "7be2fae9f9ca2c3f8517abb3edb89c0aced5ba91529a97fdcf44e3043d4520de",
+    "limits": "The private control retains the finished native strike after the confirmed hit and exits before issuing the next action. The prior run without that retained receipt rejected the cohort on the next substep. The test device submits the native clock packets; this does not verify the physical Surface, rendered gate damage, save/restore, or loss of Draw."
+  },
   "acceptanceNeeded": "Keep the exact Game-selected wall and verify a separately admitted approach, strike, hit or miss and successor against that wall's live identity, with the acquired civil corridor still collision-checked and both presentation clocks and consequences accounted for. Physical WebGPU acceptance remains outstanding."
 }
