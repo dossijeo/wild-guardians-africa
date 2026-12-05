@@ -282,6 +282,8 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const parts=nativeCenterRuin?[settlements.prepareCenterRuin(nativeCenterRuin,{signal:proposalSignal})]:options.shieldGeometry?[options.shieldGeometry.part]:nativeShieldProposal?[await agricultureVfx.prepareNativeShield(nativeShieldProposal.nativeShield.spell,{camera,signal:proposalSignal,removing:nativeShieldProposal.kind===4})]:
      barrierTemplate?(nativeBarrierRemovalOwners(barrierTemplate).length?settlements.prepareNativeWallRemoval(options.nativeBarrierWallEntities,{signal:proposalSignal,template:barrierTemplate}):await settlements.prepareNativeWallAdditions(options.nativeBarrierWallEntities,{signal:proposalSignal,template:barrierTemplate})):await dependents(view,{signal:proposalSignal});
     stoppedParts=parts;try{
+     if(barrierTemplate?.shieldExpiry)parts.push(await agricultureVfx.prepareNativeShield(barrierTemplate.shieldExpiry.spell,
+       {camera,signal:proposalSignal,removing:true}));
      if(barrierTemplate?.removal?.retainedDeliveries||barrierTemplate?.removal?.retainedStrolls||barrierTemplate?.removal?.retainedHomes){
       if(!workers)throw Error('Native gate removal worker roster unavailable');
       parts.unshift(...workers.prepareNativeGateRemovalRoutes(barrierTemplate,{signal:proposalSignal}));
@@ -726,6 +728,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
    }
    if(record.kind===2){
     const proof=copyNativeBarrierAdditionAttestation(record.nativeBarrierAdditionBinding);
+    if(proof.reference.shieldExpiry&&state.spells.some(spell=>spell.id===proof.reference.shieldExpiry.spell.id))return false;
     if(proof.reference.collapse&&!nativeBarrierRemovalOwners(proof.reference).every(owner=>
      solidWallRuinMatches(state.structures.find(entry=>entry.id===owner.entityId),proof.reference,owner)))return false;
     return JSON.stringify(proof)===JSON.stringify(acquired.proof);
@@ -1026,6 +1029,7 @@ export async function createWebGpuWorldSurface({signal,recoveryHold=null,canvas,
     const fixedBarrierWall=owner=>state.structures.find(row=>row.id===owner.entityId);
     const fixedBarrierCurrent=()=>{
       if(!fixedBarrier)return true;
+      if(fixedBarrier.shieldExpiry&&state.spells.some(spell=>spell.id===fixedBarrier.shieldExpiry.spell.id))return false;
       if(!fixedBarrierRemovals.length)return fixedBarrier.additions.every(owner=>
         fixedBarrierOwnerMatches(state.structures.find(wall=>wall.id===owner.entityId),owner));
       return fixedBarrierRemovals.every(owner=>{

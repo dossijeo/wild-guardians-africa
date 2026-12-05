@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-05",
+  "scope": "Desierto 983. La Zarza structure-749 y el Escudo spell-1000000 vencen en el mismo subpaso civil.",
+  "base": "30f6e59c8158e3c771d5fb9d2aca503cd6bda98a",
+  "fixture": "tests/fixtures/desierto983-native-idle-solid-wall.json.gz",
+  "preparation": "Escudo adquirido por el comando civil. Se guarda el checkpoint nativo y se ajustan solo los temporizadores para hacer coincidir los dos vencimientos.",
+  "baseline": {
+    "eventAt": 43.1,
+    "clockInWallEvent": 43.09,
+    "wallAlreadyAbsent": true,
+    "shieldPolygonStillPresent": 10,
+    "rawWorldSnapshotAfterWall": -1,
+    "publishedKinds": [4],
+    "receipt": ".cache/a6-pending-wall-ruin/same-wall-and-shield-order.tap"
+  },
+  "candidate": {
+    "eventAt": 43.1,
+    "clockInWallEvent": 43.09,
+    "shieldPolygonAtWallEvent": 10,
+    "clockAtShieldRemoval": 43.1,
+    "shieldRemainingAtRemoval": 0,
+    "publishedKinds": [2],
+    "wrongShieldOwner": -2,
+    "wrongShieldFootprint": -2,
+    "shieldRemovalBeforeClock": -2,
+    "repeatShieldRemoval": -1,
+    "rawWorldSnapshotBetweenOwners": -1,
+    "receipt": ".cache/a6-pending-wall-ruin/wall-shield-native-negative.tap"
+  },
+  "nvidia": {
+    "entry": "Continuar con qualifyShieldExpiry apagado en ambos cortes",
+    "readyLoss": {
+      "abandonedTicket": 9,
+      "firstReplacementFrame": 1,
+      "firstReplacementAt": 60.34,
+      "firstReplacementTicket": 8,
+      "acquiredFrame": 3,
+      "acquiredAt": 60.35,
+      "acquiredTicket": 10,
+      "shieldPolygonAbsentInCheckpoint": 10,
+      "drainedAtFrame": 22,
+      "receipt": ".cache/a6-pending-wall-ruin/wall-shield-ready-browser.json"
+    },
+    "goLoss": {
+      "firstReplacementFrame": 1,
+      "acquiredAt": 60.35,
+      "acquiredTicket": 9,
+      "ruinTriangles": 3175,
+      "shieldVisibleInOldSurfaceDuringReady": true,
+      "shieldVisibleInRetainedCapture": false,
+      "receipt": ".cache/a6-pending-wall-ruin/wall-shield-go-browser.json"
+    },
+    "both": "Un evento de derrumbe, refugio conservado, checkpoint sin los dos dueños y drenaje de Draw."
+  },
+  "standaloneSHA256": "8194458428cc8e02798ec7d0d45a0f31b2b8d814451701ff480f7e9e7e5c63d1",
+  "threadedSHA256": "aac2d3a73c4dcaa01d11ef097ab37040acca1e91444210ee8879eb2db83bdf96",
+  "validation": {
+    "passed": 327,
+    "failed": 0,
+    "skipped": 0,
+    "webgpuBuild": "passed",
+    "apiAdditions": ["spatial_solid_wall_shield_expiry_stage", "spatial_solid_wall_shield_expiry_consume"],
+    "threadedRuntime": "Edge arrancó el módulo publicado con memoria compartida y un pthread. Ambos nuevos puntos de entrada rechazaron peticiones incompletas."
+  },
+  "followup": {
+    "case": "Dos derrumbes en subpasos distintos dentro de una misma orden de avance de 0,2 s",
+    "failure": "Native wall ruin cannot share another advance owner",
+    "receipt": ".cache/a6-pending-wall-ruin/two-wall-publications-in-advance.tap",
+    "partitionedControl": ".cache/a6-pending-wall-ruin/two-wall-partitioned.tap"
+  }
+}

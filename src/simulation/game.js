@@ -2141,16 +2141,24 @@ export function advanceReal(s,seconds,nav,options={}) {
     const untilBoundary=Math.min(...clockBoundaries(s).filter(t=>t>s.time+1e-9).map(t=>(t-s.time)/speed));
     const remainingBeforeSubstep=left,real=Math.min(left,.02,untilBoundary);left-=real;
     const start=onClockSegment?s.elapsed:0;
-    if(expireShield){
-      const span=real*speed;
-      const shield=s.spells.find(spell=>spell.kind==='shield'&&spell.remaining-span<=1e-9);
+    if(expireShield||options.prepareSolidWallRuin){
+      const span=real*speed,shield=s.spells.find(spell=>spell.kind==='shield'&&spell.remaining-span<=1e-9);
       if(shield){
         const prefix=Math.min(span,shield.remaining);
-        return expireShield(shield,()=>{
-          if(!(prefix>0)||clockBoundaries(s).some(edge=>edge>s.time&&edge<=s.time+prefix+1e-9))
+        const crossesCalendar=()=>clockBoundaries(s).some(edge=>edge>s.time&&edge<=s.time+prefix+1e-9);
+        const reachExpiry=solidWallRuin=>{
+          if(!(prefix>0)||crossesCalendar())
             throw Error('Native shield expiry coincides with another simulation boundary');
-          tick(s,prefix,nav,{clockRate:speed,expiringShield:shield});
-        }).then(()=>{
+          tick(s,prefix,nav,{clockRate:speed,expiringShield:shield,solidWallRuin});
+        };
+        const walls=speed===1&&prefix>0&&options.prepareSolidWallRuin&&!crossesCalendar()&&
+          !s.spells.some(spell=>spell!==shield&&spell.remaining>1e-9&&spell.remaining<prefix-1e-9)?
+          s.structures.filter(item=>item.kind==='wall'&&!item.gate&&item.status==='collapsing'&&item.collapseRemaining-prefix<=1e-9):[];
+        const joint=walls.length&&options.prepareSolidWallRuin(walls,prefix,
+          consume=>reachExpiry({walls:new Set(walls),consume}),shield);
+        const expiry=joint||expireShield?.(shield,()=>reachExpiry(null));
+        if(expiry)return expiry.then(result=>{
+          if(result?.pendingRuinRecovery)return {...result,remainingSeconds:remainingBeforeSubstep};
           if(span>prefix)tick(s,span-prefix,nav,{clockRate:speed});
           if(onClockSegment&&s.elapsed>start)onClockSegment({start,end:s.elapsed,realDuration:(s.elapsed-start)/speed,rate:speed});
           if(onTick)onTick();

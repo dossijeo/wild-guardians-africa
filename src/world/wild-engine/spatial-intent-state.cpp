@@ -565,6 +565,7 @@ struct PendingBarrierProposal {
   struct SolidWallCollapse {
     std::vector<uint64_t> entities;
     double end;
+    std::optional<SpatialWallShieldExpiry> shield;
     size_t next=0;
   };
   std::optional<SolidWallCollapse> solidWallCollapse;
@@ -2719,10 +2720,12 @@ static bool solidWallRuinOwnerCurrent(const IntentState& s,uint64_t entity,const
      float(wall.x)==shape[0]&&float(wall.z)==shape[1]&&float(wall.shape*1.09)==shape[2]&&
      wall.wallDepthScale==1&&float(.22)==shape[3]&&float(wall.yaw)==shape[4];
 }
-int stageSolidWallRuinBatch(const SpatialWorldProposalInput& input,const std::vector<uint64_t>& entities,const float* shapes,double end){
+int stageSolidWallRuinBatch(const SpatialWorldProposalInput& input,const std::vector<uint64_t>& entities,const float* shapes,double end,
+    std::optional<SpatialWallShieldExpiry> shield){
   auto& s=state();
   if(entities.empty()||entities.size()>1024||!std::isfinite(end)||end<=s.effectiveTime||end-s.effectiveTime>.020000001||
      input.kind!=2||input.mode!=int(entities.size())||input.integers.size()!=entities.size())return -2;
+  if(shield&&!spatialShieldFootprintCurrent(shield->polygon,shield->x,shield->z,shield->radius))return -2;
   std::set<uint64_t> unique;
   for(size_t i=0;i<entities.size();++i)
     if(!unique.insert(entities[i]).second||!solidWallRuinOwnerCurrent(s,entities[i],shapes+i*6,end))return -2;
@@ -2730,7 +2733,7 @@ int stageSolidWallRuinBatch(const SpatialWorldProposalInput& input,const std::ve
   if(result==1){
     auto& p=s.barrierProposal;
     p.barrierAddition.reset();
-    p.solidWallCollapse=PendingBarrierProposal::SolidWallCollapse{entities,end};
+    p.solidWallCollapse=PendingBarrierProposal::SolidWallCollapse{entities,end,shield};
   }
   return result;
 }
@@ -2743,18 +2746,19 @@ static bool solidWallRuinCutCurrent(const IntentState& s,const PendingBarrierPro
     s.session==p.session&&s.clockSequence==p.clock&&s.clockIntentSequence==p.intents&&
     s.intentSequence==p.intents&&s.sequence==p.facts&&s.gateRevision==p.gates&&executionWorldStamp()==p.world;
 }
-static bool solidWallRuinMotionCurrent(const IntentState& s,const PendingBarrierProposal& p,double end){
+static bool solidWallRuinMotionCurrent(const IntentState& s,const PendingBarrierProposal& p,double end,bool afterGameFacts=false){
   uint64_t moved=0,pinChanges=0;
   for(const auto& [body,slot]:s.reservedBodies){
     if(!verifyRuinRouteAdvance(s,s.routeSlots[slot],p.at,end,moved,pinChanges))return false;
   }
-  return ruinMotionRevisionsMatch(s,p,moved,pinChanges);
+  if(!afterGameFacts)return ruinMotionRevisionsMatch(s,p,moved,pinChanges);
+  return spatialBodiesMutationRevision()==p.bodies+moved&&s.residencyPinRevision==p.reservations+pinChanges;
 }
 int takeSolidWallRuin(double session,double ticket,double entity,double end,SpatialWorldProposalInput& out){
   auto& s=state();auto& p=s.barrierProposal;
   if(!p.pending||!p.solidWallCollapse||p.kind!=2||session!=p.session||ticket!=p.ticket)return -1;
   const auto& cut=*p.solidWallCollapse;
-  if(cut.entities.size()!=1||entity!=double(cut.entities.front())||!solidWallRuinCutCurrent(s,p,end)||
+  if(cut.shield||cut.entities.size()!=1||entity!=double(cut.entities.front())||!solidWallRuinCutCurrent(s,p,end)||
      !solidWallRuinCivilCohortCurrent(s,cut.entities.front(),end)||!solidWallRuinMotionCurrent(s,p,end))return -2;
   out=std::move(p.worldInput);clearWorldMutationProposal(p);return 1;
 }
@@ -2762,7 +2766,7 @@ int takeSolidWallRuinBatchStep(double session,double ticket,double entity,double
   const auto& s=state();const auto& p=s.barrierProposal;
   if(!p.pending||!p.solidWallCollapse||p.kind!=2||session!=p.session||ticket!=p.ticket)return -1;
   const auto& cut=*p.solidWallCollapse;
-  if(cut.entities.size()<2||entity!=double(cut.entities[cut.next])||!solidWallRuinCutCurrent(s,p,end)||
+  if((!cut.shield&&cut.entities.size()<2)||cut.next>=cut.entities.size()||entity!=double(cut.entities[cut.next])||!solidWallRuinCutCurrent(s,p,end)||
      !solidWallRuinMotionCurrent(s,p,end))return -2;
   for(size_t i=cut.next;i<cut.entities.size();++i)
     if(!solidWallRuinCivilCohortCurrent(s,cut.entities[i],end))return -2;
@@ -2772,11 +2776,33 @@ int takeSolidWallRuinBatchStep(double session,double ticket,double entity,double
 int finishSolidWallRuinBatchStep(std::vector<int32_t>& ids){
   auto& p=state().barrierProposal;
   auto& cut=*p.solidWallCollapse;
-  if(++cut.next<cut.entities.size()){
+  if(++cut.next<cut.entities.size()||cut.shield){
     p.world=executionWorldStamp();
     return 2;
   }
   ids=std::move(p.worldInput.integers);
+  clearWorldMutationProposal(p);
+  return 1;
+}
+int takeSolidWallShieldExpiry(double session,double ticket,double end,SpatialWorldProposalInput& input,std::vector<int32_t>& owners){
+  auto& s=state();auto& p=s.barrierProposal;
+  if(!p.pending||!p.solidWallCollapse||!p.solidWallCollapse->shield||p.kind!=2||
+     session!=p.session||ticket!=p.ticket)return -1;
+  const auto& cut=*p.solidWallCollapse;
+  const auto& shield=*cut.shield;
+  if(cut.next!=cut.entities.size()||end!=cut.end||s.effectiveTime!=end||s.clockThrough!=end||
+     s.session!=p.session||s.clockSequence!=p.clock+1||s.clockIntentSequence!=p.intents||
+     s.intentSequence!=p.intents||s.sequence<=p.facts||s.gateRevision!=p.gates||executionWorldStamp()!=p.world||
+     !solidWallRuinMotionCurrent(s,p,end,true)||!spatialShieldFootprintCurrent(shield.polygon,shield.x,shield.z,shield.radius))return -2;
+  // Game has projected the ruin facts before committing the step's clock.
+  for(uint64_t owner:cut.entities){
+    const auto wall=s.targets.find(owner);
+    if(wall==s.targets.end()||wall->second.kind!=3||wall->second.status!=2||wall->second.hp!=0||
+       !solidWallRuinCivilCohortCurrent(s,owner,end))return -2;
+  }
+  input={4,0,{},{shield.polygon},std::nullopt,true};
+  owners=std::move(p.worldInput.integers);
+  owners.push_back(shield.polygon);
   clearWorldMutationProposal(p);
   return 1;
 }

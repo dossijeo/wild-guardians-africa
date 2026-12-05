@@ -1358,6 +1358,12 @@ eventos. NVIDIA verificó el relevo con READY retenido y tras GO, con
 un evento por pared y ambas ruinas al mismo instante de simulación.
 [Recibo y límites](performance/native-simultaneous-wall-ruin-20261205.json).
 
+Si una Zarza se derrumba al vencer un Escudo civil, una sola
+preparación gráfica reúne la malla de ruina y la retirada de la cúpula.
+El muro pierde su obstáculo en el evento de Game. El Escudo conserva
+su polígono hasta que se confirma el reloj del mismo subpaso. NVIDIA
+verificó ambos cortes de Draw desde «Continuar». [Recibo](performance/native-wall-and-shield-expiry-20261205.json).
+
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).
 [Recibo de Task14 y contraste de arranque](performance/native-solid-wall-ruin-task14-20261204.json).
 [Con READY retenido](performance/native-solid-wall-ruin-ready-loss-20261204.json) ·

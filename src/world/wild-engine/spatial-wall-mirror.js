@@ -167,7 +167,7 @@ export function createSpatialWallMirror(core){
     let used=false;return ()=>{if(used||revision!==prior||installed.get(structure.id)!==record)throw Error('Native wall removal adoption is stale');used=true;installed.delete(structure.id);changes.push({from:revision++,bounds:record.bounds});if(changes.length>64)changes.shift();return true;};
   }
   function prepareNativeRuinBatchAdoption(structures,template){
-    if(template.version!==9||structures.length!==template.removals.length)throw Error('Native ruin batch lost its owners');
+    if(![9,10].includes(template.version)||structures.length!==template.removals.length)throw Error('Native ruin batch lost its owners');
     const records=structures.map((wall,index)=>{
       const owner=template.removals[index],record=installed.get(wall.id);
       if(!record||record.signature!==signature(wall)||record.ids.length!==1||record.ids[0]!==owner.nativeIds[0]||
@@ -191,8 +191,8 @@ export function createSpatialWallMirror(core){
            structures.some(wall=>installed.has(wall.id)))throw Error('Native ruin batch adoption did not finish');
         const resources=core.captureNativeWorldResources(proof.reference.worldBoundary);
         const count=wasm.spatial_world_proposal_result_count();
-        if(resources.kind!==2||resources.chunks.length||resources.removed.length||count!==consumed||
-           new Int32Array(wasm.memory.buffer,wasm.spatial_world_proposal_result_ptr(),count).some((id,i)=>id!==proof.nativeIds[i]))
+        if(resources.kind!==2||resources.chunks.length||resources.removed.length||count!==consumed+Number(!!template.shieldExpiry)||
+           new Int32Array(wasm.memory.buffer,wasm.spatial_world_proposal_result_ptr(),consumed).some((id,i)=>id!==proof.nativeIds[i]))
           throw Error('Native ruin batch did not acquire its proxy list');
       },
       valid:()=>consumed===0&&structures.every((wall,index)=>records[index]===installed.get(wall.id))&&revision===prior

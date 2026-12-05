@@ -1,4 +1,5 @@
 import {copyNativeWorldBoundary,sameNativeWorldBoundary} from './native-world-boundary.js';
+import {copyNativeShieldWorld} from './native-shield-world.js';
 
 // Transport identities for additions prepared by the existing world owner.
 // These values issue neither route nor clock permissions.
@@ -105,10 +106,11 @@ function copyWallCollapse(value,boundary){
  return Object.freeze({at,end,clockSequence,previous});
 }
 export function copyNativeBarrierAdditionReference(value){
- if(value?.version===9){
-  if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removals','collapse'])||
+ if(value?.version===9||value?.version===10){
+  const withShield=value.version===10;
+  if(!only(value,['kind','version','worldBoundary','sourceControlSequence','removals','collapse',...(withShield?['shieldExpiry']:[])])||
      value.kind!=='native-barrier-addition-reference'||!Number.isSafeInteger(value.sourceControlSequence)||value.sourceControlSequence<0||
-     !Array.isArray(value.removals)||value.removals.length<2||value.removals.length>1024)
+     !Array.isArray(value.removals)||value.removals.length<(withShield?1:2)||value.removals.length>1024)
     throw TypeError('Invalid native solid wall collapse batch');
   const worldBoundary=copyNativeWorldBoundary(value.worldBoundary);
   if(!worldBoundary)throw TypeError('Missing native solid addition boundary');
@@ -116,8 +118,10 @@ export function copyNativeBarrierAdditionReference(value){
   if(new Set(removals.map(owner=>owner.entityId)).size!==removals.length||
      new Set(removals.map(owner=>owner.nativeIds[0])).size!==removals.length)
     throw TypeError('Repeated native solid wall collapse owner');
-  return Object.freeze({kind:value.kind,version:9,worldBoundary,sourceControlSequence:value.sourceControlSequence,
-    removals:Object.freeze(removals),collapse:copyWallCollapse(value.collapse,worldBoundary)});
+  const shieldExpiry=withShield?copyNativeShieldWorld(value.shieldExpiry,4):null;
+  if(shieldExpiry&&shieldExpiry.spell.remaining!==0)throw TypeError('Native wall ruin needs the exact Shield expiry');
+  return Object.freeze({kind:value.kind,version:value.version,worldBoundary,sourceControlSequence:value.sourceControlSequence,
+    removals:Object.freeze(removals),collapse:copyWallCollapse(value.collapse,worldBoundary),...(withShield?{shieldExpiry}:{})});
  }
  const collapse=value?.version===8,solid=collapse||value?.version===7;
  const removal=value?.version===3||value?.version===6||solid;

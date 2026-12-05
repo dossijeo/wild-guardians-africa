@@ -1,4 +1,6 @@
 import {captureSpatialPolygons} from './spatial-state.js';
+import {copyNativeBarrierAdditionAttestation} from '../native-barrier-addition.js';
+import {sameNativeShieldWorld} from '../native-shield-world.js';
 
 const SIDES=64;
 const polygonShape=polygon=>JSON.stringify([polygon.passMask,polygon.points]);
@@ -58,15 +60,16 @@ export function createSpatialShieldMirror(core){
     if(removed||added)revision++;
     return {count:installed.size,added};
   }
-  function prepareNativeAdoption(shield,{worldBoundary,ids},removing){
+  function prepareNativeAdoption(shield,{worldBoundary,ids},removing,wallProxyIds=[]){
     const points=spatialShieldFootprint(shield),shape=signature(shield),previous=installed.get(shield.id);
     if(typeof shield.id!=='string'||!shield.id||!Array.isArray(ids)||ids.length!==1||
        !Number.isInteger(ids[0])||ids[0]<=0||ids[0]>0x7fffffff)
       throw Error('Invalid native shield receipt');
     const [polygonId]=ids,resources=core.captureNativeWorldResources(worldBoundary),{wasm}=core;
-    if(resources.kind!==(removing?4:3)||resources.chunks.length||resources.removed.length||
-       wasm.spatial_world_proposal_result_count()!==1||
-       new Int32Array(wasm.memory.buffer,wasm.spatial_world_proposal_result_ptr(),1)[0]!==polygonId)
+    const resultIds=[...wallProxyIds,polygonId];
+    if(resources.kind!==(wallProxyIds.length?2:removing?4:3)||resources.chunks.length||resources.removed.length||
+       wasm.spatial_world_proposal_result_count()!==resultIds.length||
+       new Int32Array(wasm.memory.buffer,wasm.spatial_world_proposal_result_ptr(),resultIds.length).some((id,i)=>id!==resultIds[i]))
       throw Error('Native shield receipt names another polygon');
     const [polygon]=captureSpatialPolygons(wasm,polygonId);
     if(removing?polygon||previous?.polygonId!==polygonId||previous.signature!==shape:
@@ -81,6 +84,12 @@ export function createSpatialShieldMirror(core){
       revision++;
       return true;
     };
+  }
+  function prepareNativeWallShieldExpiryAdoption(shield,value){
+    const binding=copyNativeBarrierAdditionAttestation(value);
+    const {shieldExpiry,worldBoundary}=binding.reference,polygonId=installed.get(shield.id)?.polygonId;
+    if(!sameNativeShieldWorld(shieldExpiry,{spell:shield,polygonId}))throw Error('Native wall ruin expired another Shield');
+    return prepareNativeAdoption(shield,{worldBoundary,ids:[polygonId]},true,binding.nativeIds);
   }
   function clear(){
     for(const [id,record] of installed){
@@ -139,5 +148,5 @@ export function createSpatialShieldMirror(core){
   return {sync,clear,revision:()=>revision,polygonId:id=>installed.get(id)?.polygonId??null,
     captureOwners,prepareBootstrap,adoptBootstrapIds,
     prepareNativeAdditionAdoption:(shield,receipt)=>prepareNativeAdoption(shield,receipt,false),
-    prepareNativeRemovalAdoption:(shield,receipt)=>prepareNativeAdoption(shield,receipt,true)};
+    prepareNativeRemovalAdoption:(shield,receipt)=>prepareNativeAdoption(shield,receipt,true),prepareNativeWallShieldExpiryAdoption};
 }

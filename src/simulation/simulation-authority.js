@@ -1841,7 +1841,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       return {pendingRuinRecovery:{version:1,holdId:owner.lossClaim.holdId,worldBoundary}};
     })();
   }
-  function prepareSolidWallRuin(walls,span,advanceSubstep){
+  function prepareSolidWallRuin(walls,span,advanceSubstep,expiringShield=null){
     const at=game.elapsed,end=at+span;
     const targets=new Set(walls.map(wall=>wall.id));
     const wallsCurrent=()=>{
@@ -1886,7 +1886,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(!nativeWorkerLifecycle||!nativeBodies||!planner.prepareNativeSolidWallRuin||!nativeProduction||
        !nativeResourcePreparation||!nativeIntentControl||game.raid||!civilShieldPhysicsAvailable()||
        !game.workers.length||!(game.workers.every(workerCurrent)||acquiredTask())||
-       !wallsCurrent())return null;
+       !wallsCurrent()||expiringShield&&game.spells.filter(spell=>spell.kind==='shield').length!==1)return null;
     if(centerRuinAdvance||shieldAdvance||nativeStructurePreparation||encounterDraftAdvance)
       throw Error('Native wall ruin cannot share another advance owner');
     const consumer=nativeIntentControl,resources=nativeResourcePreparation;
@@ -1913,7 +1913,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         }
         if(!current())throw Error('Native wall ruin source changed');
         planner.flushTaskEvents();planner.flushNativeIntentControl();
-        draft=planner.prepareNativeSolidWallRuin(walls,end);
+        draft=planner.prepareNativeSolidWallRuin(walls,end,expiringShield);
         const template=draft.resources.nativeBarrierAddition;
         owner.uncommitted={at,worldBoundary:template.collapse.previous,
           ...(pending&&worker.nativeRouteAdmission==='pending-resources'?{pendingTask:pending}:{})};
@@ -1935,6 +1935,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
         }finally{finishFence();}
         owner.uncommitted=null;advanceSubstep(draft.consume);
         const result=draft.finish();
+        if(expiringShield)nav.setState(game);
         planner.flushNativeIntentControl();
         if(!prepared.commit(result))throw Error('Native wall ruin did not commit its graphical resources');
         consumer.releaseGpuAfterMutation(hold,{committed:true,worldBoundary:result.worldBoundary,
@@ -3170,7 +3171,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     if(repairedWall===undefined)return null;
     const staticBarrier=!refuge&&!repairedWall&&proofs.every(({proof})=>
       !sameNativeWorldBoundary(world,proof.reference.worldBoundary))?fixedBarrier:null;
-    const retainedFixedGate=staticBarrier&&([7,8,9].includes(staticBarrier.binding.reference.version)||
+    const retainedFixedGate=staticBarrier&&([7,8,9,10].includes(staticBarrier.binding.reference.version)||
       kinds.length===2&&kinds.includes(14)&&kinds.includes(18))?staticBarrier:null;
     try{copyNativeRecoveryGroup({version:2,members:proofs,refuge:refuge??undefined,
       ...(repairedWall?{repairedWall}:{}),...(retainedGateRemoval?{retainedGateRemoval}:{}),...(retainedFixedGate?{retainedFixedGate}:{})},world,{awaitingIdleCyclePhase:true});}

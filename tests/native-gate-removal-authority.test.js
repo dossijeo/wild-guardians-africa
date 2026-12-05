@@ -444,6 +444,68 @@ test('a solid Zarzas collapse retains the acquired Task14 at its exact Draw boun
  }finally{releaseReady();await f.close();}
 });
 
+test('a solid Zarzas collapse and a concurrent Shield expiry acquire both owners in one frame',{timeout:30000},async()=>{
+ const saved=desertSolidWallSave(),original=await nativeProductionAuthority(deserialize(saved),savedNativeAuthorityOptions(saved));
+ const targetId='structure-749';
+ let state,shield,polygonId;
+ try{
+  await untilProduction(original,()=>original.records.some(row=>row.kind==='idle-cycle'&&row.committed));
+  const command={kind:'castShield',id:'wall-and-shield',x:84,z:21};
+  await pump(original,original.authority.prepareNativeStructureCommand(command));
+  assert.equal((await pump(original,original.structureCommand(command))).value,true);
+  await original.authority.finishNativeStructureCommand(command);
+  const snapshot=await original.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
+  state=deserialize(snapshot.snapshot);
+  state.workerNativeAuthorityCheckpoint=snapshot.nativeAuthorityCheckpoint;
+  state.workerRaidWaitBindings=snapshot.raidWaitBindings??[];
+  const wall=state.structures.find(row=>row.id===targetId);
+  hitStructure(wall,90,state.elapsed,state);wall.collapseRemaining=.75;
+  shield=state.spells.find(row=>row.kind==='shield');shield.remaining=.75;
+  polygonId=snapshot.nativeAuthorityCheckpoint.shieldOwners.find(row=>row.spellId===shield.id).polygonId;
+ }finally{await original.close();}
+ const save=serialize(state);
+ let ready,releaseReady;
+ const withheld=new Promise(resolve=>{releaseReady=resolve;});
+ const f=await nativeProductionAuthority(deserialize(save),{...savedNativeAuthorityOptions(save),onReady(record){
+  if(record.resources.nativeBarrierAddition?.shieldExpiry){ready=record;return withheld;}
+ }});
+ try{
+  await untilProduction(f,()=>f.records.some(row=>row.kind==='idle-cycle'&&row.committed));
+  let step;
+  for(let i=0;i<20&&!ready;i++){
+   let completed=false;
+   step=Promise.resolve(f.command({kind:'advance',seconds:.05,steps:1,nightFastForward:false,captureClockSegments:true}));
+   step.then(()=>{completed=true;},()=>{completed=true;});
+   await untilProduction(f,()=>completed||!!ready,{publish:false});
+   if(!ready)await step;
+  }
+  assert(ready);
+  const template=ready.resources.nativeBarrierAddition;
+  const {at,end,previous}=template.collapse;
+  assert.equal(ready.committed,false);
+  assert.deepEqual(template.removals.map(owner=>owner.entityId),[targetId]);
+  assert.deepEqual(template.shieldExpiry,{spell:{...shield,remaining:0},polygonId});
+  assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,previous);
+  releaseReady();
+  const advanced=await step;
+  const [resource,...other]=advanced.nativeWorldResources,binding=resource.nativeBarrierAdditionBinding;
+  assert.deepEqual(other,[]);
+  assert.equal(resource.kind,2);
+  assert.equal(binding.reference.worldBoundary.effectiveTime,end);
+  assert(end>at);
+  assert.deepEqual(advanced.events.filter(event=>event.type==='StructureRuined').map(row=>[row.targetId,row.simulationTime]),[[targetId,end]]);
+  assert.throws(()=>copyNativeBarrierAdditionAttestation({...binding,reference:{...binding.reference,
+   shieldExpiry:{...binding.reference.shieldExpiry,polygonId:polygonId+1}}}),/differs from its preparation/);
+  await pump(f,ready.packet.presented);
+  assert.deepEqual(f.host.inspect().nativeRouteFrame.worldBoundary,resource.worldBoundary);
+  const checkpoint=await f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
+  assert(!checkpoint.nativeAuthorityCheckpoint.wallOwners.some(row=>row.entityId===targetId));
+  assert(!checkpoint.nativeAuthorityCheckpoint.spatialState.polygons.some(row=>row.id===polygonId));
+  assert(!JSON.parse(checkpoint.snapshot).spells.some(row=>row.id===shield.id));
+  assert.deepEqual(f.faults,[]);
+ }finally{releaseReady();await f.close();}
+});
+
 for(const simultaneous of [false,true])test(`overlapping solid Zarzas collapses acquire ${simultaneous?'one ordered ticket in the same substep':'separate tickets in different substeps'}`,{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave());
  const ids=['structure-749','structure-774'];

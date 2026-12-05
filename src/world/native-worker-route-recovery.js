@@ -69,7 +69,7 @@ export function centerRuinHomeEndpoint(ruin,world,binding,at,pendingRuin=null){
 
 export function solidWallRuinHomeEndpoint(wall,world,home,at){
  const ruin=wall?.binding?.reference,collapse=ruin?.collapse,route=home?.reference;
- return [8,9].includes(ruin?.version)&&!!collapse&&route?.kind==='native-home-route-reference'&&home.gateIds?.length===0&&
+ return [8,9,10].includes(ruin?.version)&&!!collapse&&route?.kind==='native-home-route-reference'&&home.gateIds?.length===0&&
    Number.isFinite(at)&&at>=collapse.end&&route.endTime<=collapse.end&&
    collapse.at>=route.worldBoundary?.effectiveTime&&home.assignmentSequence<=ruin.sourceControlSequence&&
    sameNativeWorldBoundary(wall.previous,collapse.previous)&&
@@ -150,7 +150,7 @@ export function matchesNativeStationaryRefuge(world,refuge){
 
 export function matchesNativeRuinedWallRefuge(world,refuge,wall){
  const ruin=wall?.binding?.reference,arrival=refuge?.reference;
- return [8,9].includes(ruin?.version)&&!!ruin.collapse&&!!arrival&&
+ return [8,9,10].includes(ruin?.version)&&!!ruin.collapse&&!!arrival&&
    matchesNativeOrdinaryRefuge(arrival.worldBoundary,refuge)&&
    sameNativeWorldBoundary(world,ruin.worldBoundary)&&
    sameNativeWorldBoundary(wall.previous,ruin.collapse.previous)&&
@@ -460,7 +460,7 @@ export function recoveredWorkerGateIds(proof,sharedWorkerGate){
 export const MAX_RECOVERED_WORKERS=32768;
 export function nativeOrdinaryRecoveryKinds(kinds,withRefuge=false,withRepair=false,withGateRemoval=false,retainedFixedGate=null){
  const [first]=kinds;
- if([8,9].includes(retainedFixedGate?.binding?.reference?.version))
+ if([8,9,10].includes(retainedFixedGate?.binding?.reference?.version))
   return !withRefuge&&!withRepair&&!withGateRemoval&&kinds.length>0&&kinds.length<=MAX_RECOVERED_WORKERS&&
     kinds.every(kind=>[14,15,16,18,20,21,22,23].includes(kind));
  if(withRefuge)return kinds.length===1&&[18,21,22].includes(first);
@@ -497,7 +497,7 @@ function copyRecoveredFixedGate(value,world,members){
  const {reference}=binding;
  const movingGates=new Set(members.flatMap(({proof})=>nativeRecoveryGates(proof).map(id=>'structure-'+id)));
  // Every worker acquisition must predate the static mutation that retained it.
- if(Object.keys(value).some(key=>key!=='previous'&&key!=='binding')||![5,6,7,8,9].includes(reference.version)||
+ if(Object.keys(value).some(key=>key!=='previous'&&key!=='binding')||![5,6,7,8,9,10].includes(reference.version)||
     reference.version===5&&!reference.additions.some(owner=>owner.proxies)||!previous||
     !sameNativeWorldBoundary(world,reference.worldBoundary)||!nativeWorldBoundaryCovers(world,previous)||
     world.ticket===previous.ticket||reference.version<7&&

@@ -68,9 +68,12 @@ int stageCenterRuinWave(const SpatialWorldProposalInput&,const SpatialStaticMuta
 int takeCenterRuin(double,double,double,SpatialWorldProposalInput&);
 int stageSolidWallRuin(const SpatialWorldProposalInput&,double,const float*,double);
 int takeSolidWallRuin(double,double,double,double,SpatialWorldProposalInput&);
-int stageSolidWallRuinBatch(const SpatialWorldProposalInput&,const std::vector<uint64_t>&,const float*,double);
+struct SpatialWallShieldExpiry {int32_t polygon;double x,z,radius;};
+int stageSolidWallRuinBatch(const SpatialWorldProposalInput&,const std::vector<uint64_t>&,const float*,double,
+  std::optional<SpatialWallShieldExpiry> shield=std::nullopt);
 int takeSolidWallRuinBatchStep(double,double,double,double,int32_t&);
 int finishSolidWallRuinBatchStep(std::vector<int32_t>&);
+int takeSolidWallShieldExpiry(double,double,double,SpatialWorldProposalInput&,std::vector<int32_t>&);
 int spatialIntentWorldProposalSnapshot(std::array<double,6>&);
 // A committed route changes its resource boundary while retaining every
 // terrain allocation. Share the existing canonical revision receipt.
