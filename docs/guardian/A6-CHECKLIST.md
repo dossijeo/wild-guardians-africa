@@ -2754,9 +2754,11 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
   cuerpos 7 y 8, sus reservas y sus poses. Draw descarta sus generaciones
   anteriores y presenta las dos nuevas desde la misma fase. La oleada
   termina con 39 golpes y once salidas. El producto volvió a completar
-  la oleada en NVIDIA con otro orden que no necesitó ese relevo. Queda
-  calificar allí la revocación y el relevo de Draw con la solicitud aún
-  pendiente. [Recibo y contraste](performance/native-mixed-crop-wave-terrain-20261130.json).
+  la oleada en NVIDIA con otro orden que no necesitó ese relevo. En el
+  Host determinista, la pérdida de Draw a t111,40 conserva ambos pedidos
+  pendientes y las tres rutas de otros animales. El sustituto presenta el
+  mundo retenido, readmite 101 y 102 y llega a las once salidas. Queda
+  calificar el mismo corte en hardware. [Recibo y contraste](performance/native-mixed-crop-wave-terrain-20261130.json).
 
   Si un Idle20 o Idle21 vigente ocupa el destino exacto de la entrega, WASM
   conserva la espera antes de planificar el corredor. Al adquirir el paseo

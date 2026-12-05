@@ -1320,6 +1320,24 @@
         "firstDraw": 1,
         "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-reservation-stop-restore.json"
       },
+      "drawLossWithBothRequestsPending": {
+        "scope": "Game, WASM standalone y puertos de producto con cola determinista. Se pierde el dispositivo de Draw a t111,40 tras publicarse las revocaciones, con ambas solicitudes sin adquirir. El sustituto presenta el mismo mundo confirmado y recupera tres Route26 de otros animales. Las solicitudes se readmiten sin cambiar cuerpo, objetivo, pose, fase ni número de solicitud.",
+        "heldAt": 111.4,
+        "retainedWorldTicket": 112,
+        "firstReplacementDraw": 1,
+        "restoredPeerActors": [97, 104, 105],
+        "readmissions": [
+          {"actor": 101, "body": 7, "target": "plant-77", "request": 111, "goAt": 111.9, "ticket": 115, "draw": 4},
+          {"actor": 102, "body": 8, "target": "plant-79", "request": 110, "goAt": 118.3, "ticket": 135, "draw": 15}
+        ],
+        "hits": 38,
+        "misses": 1,
+        "departures": 11,
+        "raidEndedAt": 287.57,
+        "centerHp": 600,
+        "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-reservation-stop-draw-loss-cpu.json",
+        "receiptSha256": "b2b8fff866023d96bb1ab0ffaf65ae84d0eca09c50cb0b45ca95ad7e187f48d9"
+      },
       "nvidia": {
         "scope": "Mismo guardado desde Continuar, WebGPU Worker y Draw. El orden de admisión de esta ejecución no activó la revocación por reserva.",
         "nativeSubmissions": 90,
