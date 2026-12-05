@@ -3008,9 +3008,14 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     retirada ya adquirida. El mirror genérico rechaza los tres proxies
     que aún pertenecen al mecanismo. WASM puede reservar los mismos
     tres proxies con cero paradas, pero rechaza usar el commit de baja
-    manual en el tiempo del subpaso futuro. Se conservan el cuerpo y el
-    ticket de Retreat. Quedan la adquisición en el subpaso exacto,
-    su primer dibujo y el sucesor cuando sobra cuota de golpes.
+    manual en el tiempo del subpaso futuro. Un WASM experimental
+    consume el triplete y el mecanismo en el mismo subpaso de
+    StructureRuined, con un único avance del reloj. Comprueba el
+    corredor restante con el barrido ordinario antes de retirar la
+    puerta. El mismo cuerpo y ticket de Retreat cruzan el subpaso y
+    avanzan en el siguiente. Quedan la integración en el flujo
+    ordinario de Surface y Draw, la recuperación y el sucesor con
+    cuota de golpes restante.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

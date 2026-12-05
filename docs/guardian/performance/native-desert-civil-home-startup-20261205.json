@@ -780,6 +780,56 @@
       "Controls use altered health and the deterministic Draw queue.",
       "The terminal substep still needs an exact gate-specific removal and matching rendered packet.",
       "An attack with remaining quota requires a separate target successor from the same body."
-    ]
+    ],
+    "exactNativePrototype": {
+      "manifest": {
+        "local": ".cache/desert-engaged-gate/gate-ruin-native-manifest.json",
+        "sha256": "d9d27828bc0a501d1f4c2db39a01c1a4eaba55f0b26189dc00976c14ecf9582a"
+      },
+      "proof": {
+        "local": ".cache/desert-engaged-gate/exact-ruin-retained-continuation.log",
+        "sha256": "cf4433958c3f43b87a9e05dc39a8626c25456d0c38ff1ac4d4950d84e6df563f"
+      },
+      "nonLethalReplay": {
+        "local": ".cache/desert-engaged-gate/retained-nonlethal.log",
+        "sha256": "74ee1fe177340f749b416c3ce90e7eee963f68e48fc45391c48c7d2cded83284"
+      },
+      "preparedAt": 358.16090468280703,
+      "consumeAt": 358.180904682807,
+      "clockBeforeConsumption": 358.16090468280703,
+      "clockAfterGameStep": 358.180904682807,
+      "clockSequenceBefore": 432,
+      "clockSequenceAfter": 433,
+      "intentSequenceBefore": 7,
+      "intentSequenceAfter": 7,
+      "removedProxyIds": [
+        1,
+        2,
+        3
+      ],
+      "retreatTicket": 4,
+      "retreatBody": 1,
+      "sameRetreatAdvancedThrough": 358.205904682807,
+      "retreatPoseAtConsume": [
+        68.04275458531245,
+        2.228458590648167
+      ],
+      "retreatPoseAfterOneMoreAdvance": [
+        67.94791250587065,
+        2.2339339871760138
+      ],
+      "negativeControls": {
+        "wrongActor": -2,
+        "wrongRetreatTicket": -2,
+        "endBeyondSubstep": -1,
+        "consumeTooEarly": -2,
+        "manualCommit": -1,
+        "genericCommit": -1,
+        "wrongMechanism": -2,
+        "consumedTwice": -2,
+        "cancelClearedReservation": true
+      },
+      "scope": "Private standalone build and Game hooks. The existing route suffix passes the ordinary animal sweep while the gate is still installed. The consumed mutation retires the obsolete clearance dependency while retaining the historical route binding. The prepared Surface packet, GO, recovery and further strikes are unqualified."
+    }
   }
 }
