@@ -1425,9 +1425,35 @@
             "baseline": "WASM anterior. El mismo caso termina con el paquete abortado y el test falla en la adquisición.",
             "candidateLogSha256": "c2c2cffe6f96011c094ce51244adcc5242df0a36cf9f50206beb2dbb41788bd7",
             "previousBinaryLogSha256": "3586eb229afa6a3957ce8ae7d172c4d6ee862f209fd3e57764061e26093b2060",
-            "webGpuBuild": ".cache/native-multi-animal/crop-control-cohort/relative-crop-motion/product-build.log"},
+            "webGpuBuild": ".cache/native-multi-animal/crop-control-cohort/relative-crop-motion/product-build.log",
+            "extended": {"passed": 190, "failed": 0, "skipped": 0,
+              "receipt": ".cache/native-multi-animal/crop-control-cohort/relative-crop-motion/regression.tap",
+              "receiptSha256": "d45888e14d4dcd02ab8fec9b3c7557783a9d034b946febccff531981d54f2dd3"}},
           "wasmSha256": {"standalone": "52c3c36027366b66267ede6d3be3371d6f679b5c3a486ebb6c65844132f2fb04",
             "pthread": "7392ba2f37603c368864c1dad177d19f8f10a6652c12377680f8c6ccc58281c7"}
+        },
+        "controlledReservationReplay": {
+          "scope": "En Sabana 712, día 44, el arnés de CPU retrasa únicamente la preparación del primer corredor de 104 hasta t3,20. La posición, las reservas y los blancos siguen en WASM. El reloj avanza por órdenes ordinarias.",
+          "cpu": {"first104AcquiredAt": 3.40, "stopAt": 121.95,
+            "trigger": {"attack": "attack-189", "actor": 100, "destroyed": ["plant-23", "plant-35"]},
+            "reacquired": [
+              {"actor": 101, "body": 7, "target": 77, "oldSlot": 6, "oldGeneration": 3, "newGeneration": 6, "request": 112, "at": 122.50, "frame": 68},
+              {"actor": 102, "body": 8, "target": 79, "oldSlot": 7, "oldGeneration": 3, "newGeneration": 6, "request": 111, "at": 122.80, "frame": 69}
+            ],
+            "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-controlled-handoff-3.2-cpu.json",
+            "receiptSha256": "6180e6ca1fc0fc35eebce788a56d50178a4add655cfb53263f2847408b061e15"},
+          "nvidiaPrefix": {
+            "scope": "Continuar con reloj de Hosted accionado por el arnés y preparación real de cada ruta. El arnés retiene la respuesta de recursos hasta el tiempo registrado en CPU. Cada adquisición pasa por los fences y las guardas de producto. Draw certifica los siete corredores iniciales con la misma identidad y a edad cero.",
+            "submits": [[95,0.40,75],[96,0.70,78],[97,1.00,81],[105,1.30,96],[104,3.40,110],[100,3.80,114],[99,6.10,123]],
+            "drainConfirmations": 2,
+            "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-controlled-seven-nvidia.json",
+            "receiptSha256": "64d8a5d9e834b2cf7aae33fd4bb69e2e51ef0f96914ca41b35c0cffb83353bbb"},
+          "firstExtendedCut": {
+            "matchedSubmits": 17, "lastMatched": {"actor": 104, "at": 61.40, "frame": 335},
+            "stoppedAt": 62.30, "nextExpected": {"actor": 97, "kind": 27, "request": 30},
+            "observed": "La preparación había pedido una nueva captura al descartar el reloj del golpe de 99. Game confirmó la destrucción de plant-73 a t61,92. El arnés agotó la espera con el reloj detenido a t62,30 y con Hosted sin fallo.",
+            "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-controlled-revocations-nvidia.json",
+            "receiptSha256": "1479b58dd1fc382c2f0a969ec7be59b3dbcfe83be33a55da869022e80dc72d8e"}
         }
       },
       "nvidia": {
