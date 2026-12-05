@@ -2938,6 +2938,16 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     pendientes el traspaso de reloj ordinario, la admisión gráfica de la
     pareja, Strike27 y la consecuencia sobre la hoja. [Corte nativo y
     controles negativos](performance/native-desert-gate-target-at-birth-20261205.json).
+
+    El corredor civil termina en (72, 0), también en el recorrido del
+    animal. El control de ambos cuerpos separados devuelve 0. En la copia
+    WASM, Home18 conserva al animal inmóvil y Home19 abre Route26 solo
+    después de retirar el cuerpo civil. Llegar al refugio o cancelar su
+    retirada deja al animal pendiente. El mismo cuerpo 2 recorre los 61
+    tramos y adquiere Strike27 a edad cero contra la hoja. El control
+    llama directamente a las entradas nativas y se detiene antes del
+    golpe. Falta conectar la secuencia a Game y a los acuses gráficos.
+    [Prueba de Home19 y Strike27](performance/native-desert-gate-target-at-birth-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.

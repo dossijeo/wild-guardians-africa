@@ -128,5 +128,21 @@
     "receiptSha256": "548316ec466d1a55ac2364c3034266e024136c0b7f3755c043b25efe42e67cdb",
     "limits": "The clock control explicitly calls the existing native commit at the birth time inside the probe. It does not show production publishing at that point. The motor test replaces only the selected envelope with the existing animal fence, fixed mesh geometry and a conservative interval proof over the whole leaf rotation. It shows a route draft that can be cancelled and a rejection of acquisition without the Home witness. Still required are the normal clock handoff, the typed mixed Home/animal admission, Strike27 and the gate outcome, restore and recovery, and a real Draw submit."
   },
+  "gatedBirthHomeRetirement": {
+    "revision": "6c80a9378",
+    "scope": "Native control in a private standalone build. The scenario and initial owned Home sample come from the normal Desert 709 selector replay. After the natural birth the probe drives native commit and clock entry points directly, without running the remaining Game ticks or drawing packets.",
+    "sharedCorridor": {"workerHome": [72, 0], "animalAlsoUsesRefugePoint": true, "ordinaryMixedSeparationPermit": 0, "requiredSuccessor": "Home19"},
+    "home18": {"ticket": 11, "worker": 7, "body": 1, "at": 324.7823808535468, "commitWithoutMixedProof": -2, "foreignRaidEvent": -2, "permit": 1, "commit": 1},
+    "heldAnimal": {"body": 2, "x": 53.48256804533808, "z": 2.132974633778467, "readyDuringHome": 0, "earlyRouteStage": 0, "readyAtHomeEndpoint": 0, "readyAfterCancel": 0},
+    "home19": {"ticket": 13, "at": 327.88423801421897, "foreignAssignment": -2, "cancelFirstDraft": 1, "commit": 1, "workerInactive": 1, "bodyCount": 1, "animalReady": 1},
+    "route26": {"ticket": 14, "start": 327.88423801421897, "end": 348.59250637430137, "animal": 9, "body": 2, "target": "structure-5", "paceCenter": "structure-2", "endXZ": [72.70186614990234, 2.9073987007141113], "commit": 1},
+    "strike27": {"ticket": 15, "at": 348.59250637430137, "end": 351.80083970639294, "body": 2, "routeTicket": 14, "target": "structure-5", "clip": "Charged_Upward_Slash", "commit": 1, "initialAge": 0},
+    "localReproduction": ".cache/desert-wall-pair/retirement-manifest.json",
+    "manifestSha256": "f95ac30d7ea7a6022887c6f1250e2bb9152156f7becbc077e2b7d9285e2479d5",
+    "nativeProbeWasmSha256": "52423d74d8091e77c54a4ecec29e3ee921f4e212720c486038d4b0ff9d6ca329",
+    "receiptSha256": "a8dc6ed48ead4b4663a7e9060fc61b1c4f34531500892188e16c55820f1aeaa3",
+    "ungatedRegression": {"authorityModule": "private retirement build", "hits": [["structure-2", 580], ["structure-2", 560]], "raidEndedAt": 365.17590468280065, "drained": true, "receiptSha256": "e8301c4e2faf970ab2f68fec0784de4a610fd4721dbf61deacf4c4d786cce4f2"},
+    "limits": "The control ends with native Strike27 active. It previews the clip from the preserved Game RNG. It does not consume Game RNG, publish a gameplay attack or hit, change gate health, or pass through Draw. Product integration, real release, consequence and successor after damage, save/restore and device recovery remain open."
+  },
   "acceptanceNeeded": "Keep the exact Game-selected wall and verify a separately admitted approach, strike, hit or miss and successor against that wall's live identity, with the acquired civil corridor still collision-checked and both presentation clocks and consequences accounted for. Physical WebGPU acceptance remains outstanding."
 }
