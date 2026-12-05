@@ -1292,7 +1292,13 @@ registró una cosecha. En un segundo control desde antes de solicitarla,
 con 8,30 s de colapso en el fixture, Draw presentó Action15 sobre el
 cuerpo 1 a edad cero en t50,15. El primer envío de la ruina, en t50,65,
 conservó esa asignación y dibujó la cosecha a edad 0,50. Hosted confirmó un
-`StructureRuined` y un `CropPicked`. Este control en vivo mantuvo Draw activo.
+`StructureRuined` y un `CropPicked`. Dos recorridos adicionales iniciaron
+la cosecha en directo y destruyeron Draw durante el derrumbe. El corte en
+READY recuperó 0,01 s con el ticket 10 y el corte tras GO conservó el
+ticket 9. Ambos conservaron el cuerpo 1, permitieron seleccionar la ruina,
+guardaron la cosecha y drenaron. Un contraste determinista separado hizo
+coincidir el fin de Action15 con el subpaso de ruina y reprodujo un cambio
+de mundo fuera de la frontera admitida. Ese caso sigue pendiente.
 [Recibo de Action15](performance/native-solid-wall-ruin-action15-loss-20261204.json).
 
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).

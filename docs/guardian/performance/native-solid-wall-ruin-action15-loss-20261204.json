@@ -208,9 +208,13 @@
         "VITE_WEBGPU_REMOTE_DRAW": "true",
         "VITE_WEBGPU_NATIVE_WORKER_LIFECYCLE": "true"
       },
-      "negativeArguments": ["--hold-ready"],
+      "negativeArguments": [
+        "--hold-ready"
+      ],
       "ordinaryArguments": [],
-      "beforeRuinArguments": ["--collapse=8.3"]
+      "beforeRuinArguments": [
+        "--collapse=8.3"
+      ]
     },
     "holdUntilActionDraw": {
       "report": {
@@ -233,7 +237,7 @@
         "path": ".cache/a6-pending-wall-ruin/live-action-ruin-ordinary-4.2.json",
         "sha256": "1a81eee5321114690ad0d79d560cd787cf009e9cd57819b90b25990f5270d138"
       },
-      "requestToReadyMs": 596.30,
+      "requestToReadyMs": 596.3,
       "ruin": {
         "firstDraw": 42,
         "ticket": 7,
@@ -333,7 +337,134 @@
     }
   },
   "remaining": [
-    "La prueba física con cosecha iniciada durante la partida mantiene Draw activo. Los dos relevos físicos con pérdida se probaron desde un guardado con la cosecha ya iniciada.",
-    "Otros tipos de acción, acciones que alcanzan su fin dentro del subpaso de ruina y la aceptación integrada de A6."
-  ]
+    "Corregir la coincidencia del subpaso de ruina con el final de una acción. Otros tipos de acción y la aceptación integrada de A6 siguen abiertos."
+  ],
+  "liveLoss": {
+    "base": "bdb69466a",
+    "scope": "Desierto 983 desde Continuar, antes de pedir la cosecha. Hosted recibe harvest en la misma sesión, con el reloj ordinario; el fixture fija 8,30 s de colapso. Edge/NVIDIA con Draw remoto. READY se cancela antes del consumo; en GO se destruye Draw antes de su primer envío de la ruina.",
+    "cases": [
+      {
+        "cut": "ready",
+        "report": {
+          "path": ".cache/a6-pending-wall-ruin/live-action-ruin-ready-loss-browser.json",
+          "sha256": "8b05f340687cb0754cef439b9d164f5449120e2676f14dfe33ab798c74ee22e2"
+        },
+        "recipe": {
+          "path": ".cache/a6-pending-wall-ruin/browser-live-action-ruin-ready.mjs",
+          "sha256": "ec0e34b954c437987c8baaf0a5388d27ce2fee9e85a8a63dab18e99eef3bf0a7"
+        },
+        "action": {
+          "firstDraw": 57,
+          "acquiredAt": 49.85000000000162,
+          "firstDrawAge": 0,
+          "bodyId": 1,
+          "assignmentSequence": 6
+        },
+        "replacement": {
+          "holdId": 92,
+          "elapsed": 50.64000000000169,
+          "phase": 0.7899999618530273,
+          "ticket": 8
+        },
+        "ruin": {
+          "preparedTicket": 9,
+          "committedTicket": 10,
+          "at": 50.65000000000169,
+          "eventId": "event-29210",
+          "triangles": 3175
+        },
+        "playedRemainder": 0.010000000000000002,
+        "pick": {
+          "entityId": "structure-749",
+          "sequence": 486
+        },
+        "harvest": {
+          "id": "event-29212",
+          "at": 56.6000000000022
+        },
+        "persisted": {
+          "elapsed": 57.050000000002235,
+          "wallOwner": false,
+          "proxy": false,
+          "picked": true
+        },
+        "drain": 37
+      },
+      {
+        "cut": "go",
+        "report": {
+          "path": ".cache/a6-pending-wall-ruin/live-action-ruin-go-loss-browser.json",
+          "sha256": "366a3b9ab1f192b9cdf53873723396a578bd8f8283995910be7221ad7155ee73"
+        },
+        "recipe": {
+          "path": ".cache/a6-pending-wall-ruin/browser-live-action-ruin-go.mjs",
+          "sha256": "659d3ec8d18bf4f39e21b4d73a88ef1c6a77e6ae0a586ee57c6ff116fc979762"
+        },
+        "action": {
+          "firstDraw": 60,
+          "acquiredAt": 50.40000000000167,
+          "firstDrawAge": 0,
+          "bodyId": 1,
+          "assignmentSequence": 6
+        },
+        "replacement": {
+          "holdId": 88,
+          "elapsed": 50.65000000000169,
+          "phase": 0.25,
+          "ticket": 9
+        },
+        "ruin": {
+          "preparedTicket": 9,
+          "committedTicket": 9,
+          "at": 50.65000000000169,
+          "eventId": "event-29210",
+          "triangles": 3175
+        },
+        "playedRemainder": 0,
+        "pick": {
+          "entityId": "structure-749",
+          "sequence": 455
+        },
+        "harvest": {
+          "id": "event-29211",
+          "at": 58.000000000002316
+        },
+        "persisted": {
+          "elapsed": 58.75000000000238,
+          "wallOwner": false,
+          "proxy": false,
+          "picked": true
+        },
+        "drain": 37
+      }
+    ]
+  },
+  "terminalSubstep": {
+    "scope": "Game/WASM y puertos de producción, Draw determinista. Misma semilla, orden harvest, cuerpo, posición y paso de 0,05 s en ambos ensayos.",
+    "recipe": {
+      "path": ".cache/a6-pending-wall-ruin/action-ruin-probe.mjs",
+      "sha256": "4774e67379ee0515c89966409c3588f268f1d66b79a43289a7eb241adf2984e2"
+    },
+    "commonArguments": [
+      "through",
+      "81,10,2.4,-0.5"
+    ],
+    "actionEndsAt": 48.30000000000128,
+    "control": {
+      "collapseRemainingAtLoad": 5.94,
+      "barrierCommittedAt": 48.29000000000149,
+      "report": {
+        "path": ".cache/a6-pending-wall-ruin/action-terminal-edge-5.94.log",
+        "sha256": "6106f8d3b31844ef7841a87c5ceab8fb0e4d3c9af38e902f57fae21bc498c19a"
+      }
+    },
+    "failure": {
+      "collapseRemainingAtLoad": 5.95,
+      "report": {
+        "path": ".cache/a6-pending-wall-ruin/action-terminal-edge-5.95.log",
+        "sha256": "2c541ba0a4f40c1e77edbdc94c11d351c448bf8e33bf87b6cd3eecce11fa1661"
+      },
+      "error": "Native world changed outside its committed resource boundary"
+    }
+  }
 }
