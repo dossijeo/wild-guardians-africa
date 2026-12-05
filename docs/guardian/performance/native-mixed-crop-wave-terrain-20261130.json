@@ -1277,7 +1277,20 @@
         "observedFirstInvalidationAt": 111.35,
         "actors": [{"actor": 102, "target": "plant-79", "slot": 7, "generation": 3}, {"actor": 101, "target": "plant-77", "slot": 6, "generation": 3}],
         "error": "Native game execution still requires projection for this intention class",
-        "cause": "Tras RouteInvalidated, el puente llama replanAttackRoute y escribe cada polilínea heredada en Game cuando el cuerpo de oleada ya no tiene una fuente Route26 vigente. El siguiente paso nativo rechaza esa mezcla. La sonda no identifica el hecho que originó ambas revocaciones.",
+        "cause": "Tras RouteInvalidated, el puente llama replanAttackRoute y escribe cada polilínea heredada en Game cuando el cuerpo de oleada ya no tiene una fuente Route26 vigente. El siguiente paso nativo rechaza esa mezcla.",
+        "nativeStopScope": {
+          "hitter": 100,
+          "destroyedTarget": "plant-35",
+          "displacedActor": 103,
+          "displacedBody": 9,
+          "lastTransitionBeforeCropRemoval": 108,
+          "transitionsInCropRemoval": [109, 110, 111],
+          "executionStopInvalidationsBeforeAfter": [0, 2],
+          "topologyRevisionBeforeAfter": [563, 563],
+          "observation": "El fin del golpe de 100 aún devuelve cero revocaciones por ejecución. flushNativeWaveCropLoss confirma la retirada de plant-35 y cancela el dueño 103. La misma llamada devuelve los dos pares revocados e incrementa el contador a dos. El testigo global de reservas conserva una predicción anterior; no identifica qué disco paró cada corredor de la cadena.",
+          "trace": ".cache/native-multi-animal/crop-control-cohort/day44-stop-scope-cpu.log",
+          "traceSha256": "52cc56124a1b0c16fcef401572b1b94a236f49abaeb68b1206584d0c276501c2"
+        },
         "receipt": ".cache/native-multi-animal/crop-control-cohort/day44-legacy-cut-cpu.json",
         "trace": ".cache/native-multi-animal/crop-control-cohort/day44-legacy-cut-cpu.log",
         "traceSha256": "dbff30ce15cbabe7eb268f2edf63c8330d4c4b1d5b84ab92f151d43dd5a35424"
