@@ -786,18 +786,22 @@ for(const [atFence,admission] of [[false,'Idle'],[true,'Idle'],[false,'Task14'],
  }
 });
 
-for(const admission of ['Idle','Task14','pending Task14','pending Task14 from failed WALK'])test(`terminal Draw loss after automatic Zarzas GO retains the acquired ruin and ${admission}`,{timeout:30000},async()=>{
+for(const admission of ['Idle','Task14','pending Task14','pending Task14 from failed WALK','Home18 endpoint'])test(`terminal Draw loss after automatic Zarzas GO retains the acquired ruin and ${admission}`,{timeout:30000},async()=>{
  const game=deserialize(desertSolidWallSave()),wall=game.structures.find(s=>s.id==='structure-749');
  const moving=admission==='Task14',frozen=admission.startsWith('pending Task14'),failedWalk=admission.endsWith('failed WALK');
- const kind=moving?14:21,clockField=moving?'nativeStart':'nativeIdleCycle';
+ const home=admission==='Home18 endpoint',kind=home?18:moving?14:21;
+ const clockField=home?'nativeHome':moving?'nativeStart':'nativeIdleCycle';
  const crop=moving||frozen?ripeWallRuinCrop(game):null;
  if(failedWalk)blockRestoredLocalStroll(game,wall);
+ if(home)game.time=249;
  hitStructure(wall,90,game.elapsed,game);
+ if(home)wall.collapseRemaining=10.07;
  const save=serialize(game),ports=new MessageChannel(),holdId=30;
  let ready,releaseReady,replacement,originalTask,postGoTask,attached=false;
  const paused=new Promise(resolve=>{releaseReady=resolve;});
- const chunkKeys=crop?wallRuinChunkKeys:undefined;
- const f=await nativeProductionAuthority(deserialize(save),{...(failedWalk?{nativeWorkerLifecycle:true}:savedNativeAuthorityOptions(save)),chunkKeys,observeWorldMotion:!!crop,onPrepare(record,{signal}){
+ const chunkKeys=crop||home?wallRuinChunkKeys:undefined;
+ const f=await nativeProductionAuthority(deserialize(save),{...(failedWalk?{nativeWorkerLifecycle:true}:savedNativeAuthorityOptions(save)),chunkKeys,observeWorldMotion:!!crop||home,onPrepare(record,{signal}){
+  if(home&&!attached&&record.kind==='home-arrival'){postGoTask=record;return new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));}
   if(!frozen||record.kind!=='task-start')return;
   if(attached){record.retainPriorWorkerClock=true;return;}
   if(originalTask)postGoTask=record;else originalTask=record;
@@ -809,8 +813,8 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
   await untilProduction(f,()=>f.records.some(r=>r.kind==='idle-cycle'&&r.committed));
   if(crop)assert.equal(f.command({kind:'harvest',id:'harvest-through-ruin-loss',targetId:crop.id}).value,true);
   let pending;
-  for(let i=0;i<60&&!ready;i++){
-   pending=Promise.resolve(f.command({kind:'advance',seconds:.05,steps:2,nightFastForward:false,captureClockSegments:true}));
+  for(let i=0;i<(home?230:60)&&!ready;i++){
+   pending=Promise.resolve(f.command({kind:'advance',seconds:.05,steps:home?1:2,nightFastForward:false,captureClockSegments:true}));
    let completed=false;
    pending.then(()=>{completed=true;},()=>{completed=true;});
    await untilProduction(f,()=>completed||!!ready,{publish:false});
@@ -832,10 +836,10 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
   const ruins=committed.events.filter(event=>event.type==='StructureRuined'&&event.targetId===wall.id);
   assert.equal(ruins.length,1);
   assert.equal(ruins[0].simulationTime,acquired.effectiveTime);
-  if(frozen){
+  if(frozen||home){
    // The old resource endpoint can close before Hosted asks for the Draw hold.
    for(let i=0;i<100&&!postGoTask;i++)await new Promise(resolve=>setImmediate(resolve));
-   assert(postGoTask,'the original pending Task must reenter preparation after GO');
+   assert(postGoTask,'the successor must enter preparation after GO');
    f.gpu.device.destroy();f.retireResourceEndpoint();
    await untilProduction(f,()=>{
     const status=f.authority.nativeIntentProductionStatus();
@@ -845,7 +849,7 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
   }
   const losing=f.authority.quiesceNativeIntentProduction({forLostDraw:true,lossHoldId:holdId});
   losing.catch(()=>{});
-  if(!frozen){f.gpu.device.destroy();f.retireResourceEndpoint();}
+  if(!frozen&&!home){f.gpu.device.destroy();f.retireResourceEndpoint();}
   const hold=await losing;
   const settled=await f.authority.flushNativeResourcePreparation({allowRetired:true,forLostDraw:true,lossHoldId:holdId});
   assert(settled.terminal&&settled.callbacksSettled);
@@ -853,7 +857,7 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
   const route=await f.authority.terminalWorkerRoute({lossHoldId:holdId});
   assert(route?.retainedFixedGate,'the acquired automatic ruin must be recoverable');
   assert.throws(()=>f.authority.resumeNativeIntentProduction(hold),/Replacement has not submitted/);
-  replacement=await drawFixture({capabilities:{nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1,nativeTaskStartVersion:1}},
+  replacement=await drawFixture({capabilities:{nativeInitialIdleBodyVersion:1,nativeIdleCycleVersion:1,nativeIdleCycleIdlePhaseVersion:1,nativeTaskStartVersion:1,nativeHomeRouteVersion:1,nativeHomeArrivalVersion:1}},
    {intentControl:{port:ports.port2,session:'production-control',recoveryHold:holdId}});
   const {recoveredWorkerRoute:source}=await f.authority.attachHeldWorkerRoute(ports.port1,'production-control',holdId,hold,route);
   assert.deepEqual(source.worldBoundary,acquired);
@@ -862,7 +866,7 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
   if(failedWalk)assertFailedWalkOrigin(ref);
   const proof={...source,members:[{kind,proof:execution.binding}]};
   assert.throws(()=>copyNativeRecoveryGroup({...proof,retainedFixedGate:undefined},acquired),
-   moving?/Invalid mixed recovery membership/:frozen?/frozen Idle cut/:/acquired world cut/);
+   moving||home?/Invalid mixed recovery membership/:frozen?/frozen Idle cut/:/acquired world cut/);
   if(moving)assert.throws(()=>copyNativeRecoveryGroup({...proof,members:[{kind,proof:{...execution.binding,gateIds:[999]}}]},acquired),
    /committed world or its retained workers/);
   assert.throws(()=>copyNativeRecoveryGroup({...proof,retainedFixedGate:{binding,
@@ -872,7 +876,12 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
   const prior=retiringFrame.bindings.find(row=>row[clockField]);
   assert.equal(ref.bodyId,prior[clockField].bodyId);
   if(failedWalk)assert(nativeIdleCycleAttestationCovers(execution.binding,prior.nativeIdleCycle));
-  if(moving)assert.deepEqual(ref.expectedRouteHandle,prior[clockField].expectedRouteHandle);
+  if(moving||home)assert.deepEqual(ref.expectedRouteHandle,prior[clockField].expectedRouteHandle);
+  if(home){
+   assert(execution.arrived&&ref.endTime>binding.reference.collapse.at&&ref.endTime<=acquired.effectiveTime);
+   assert.throws(()=>copyNativeRecoveryGroup({...proof,members:[{kind,proof:{...execution.binding,gateIds:[999]}}]},acquired),
+    /committed world or its retained workers/);
+  }
   const frame=(boundary,groups)=>replacement.frame(0,{nativeWorldBoundary:boundary,
    ...(frozen?{recoveredPendingWorkers:source.pendingWorkers}:{}),
    clock:{...f.clock,elapsed:at,safeUntil:at,paused:true,segments:[]}},groups);
@@ -880,8 +889,8 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
   missingClock.catch(()=>{});
   await flush();await host.idle();host.present();await missingClock;
   client.registerClockBinding(buffer,{semantic:'relative',byteOffset:0,epoch,[clockField]:ref,
-   ...(moving?{resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)}:{})});
-  if(!moving)client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:4,epoch,period:ref.durations.rest,nativeIdleCycle:ref});
+   ...(moving||home?{resourceEnd:nativeClockResourceEnd(epoch,ref.endTime)}:{})});
+  if(!moving&&!home)client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:4,epoch,period:ref.durations.rest,nativeIdleCycle:ref});
   if(frozen)client.registerClockBinding(buffer,{semantic:'idle-offset',byteOffset:8,epoch,period:ref.durations.watch,nativeIdleCycle:ref});
   const staleWorld=assert.rejects(frame(binding.reference.collapse.previous),/Native mutation invalidated the prepared frame/);
   staleWorld.catch(()=>{});
@@ -899,6 +908,11 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
    assert.deepEqual(rebuilt.nativeStart,ref);
    assert.equal(rebuilt.relativeTime,floorFloat32(at-epoch));
   }
+  if(home){
+   const rebuilt=host.inspect().nativeRouteFrame.bindings.find(row=>row.nativeHome);
+   assert.deepEqual(rebuilt.nativeHome,ref);
+   assert.equal(rebuilt.relativeTime,floorFloat32(nativeClockResourceEnd(epoch,ref.endTime)-epoch));
+  }
   if(frozen){
    assert.equal(source.pendingWorkers.task.request.requestSequence,originalTask.resources.requestSequence);
    assert.deepEqual(host.inspect().nativeRouteFrame.bindings.map(row=>row.relativeTime),
@@ -914,6 +928,13 @@ for(const admission of ['Idle','Task14','pending Task14','pending Task14 from fa
   const checkpoint=await f.command({kind:'snapshot',visualTerrain:true,visualRecoveryOnly:true,nativeAuthorityCheckpoint:true});
   const saved=JSON.parse(checkpoint.snapshot);
   assert.equal(saved.structures.find(row=>row.id===wall.id).status,'ruined');
+  if(home){
+   await untilProduction(f,()=>f.records.some(row=>row.kind==='home-arrival'&&row.committed));
+   const [arrival,...duplicates]=f.records.filter(row=>row.kind==='home-arrival'&&row.committed);
+   assert.equal(duplicates.length,0);
+   assert.equal(arrival.resources.nativeHomeArrival.bodyId,ref.bodyId);
+   assert.equal(f.snapshot().workers[0].status,'home');
+  }
   if(moving){
    assert.equal(saved.workers[0].nativeRouteAdmission,'native-task');
    assert.equal(saved.workers[0].taskId,'task-'+ref.taskId);

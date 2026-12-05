@@ -15,7 +15,7 @@ import {createNativeIdleCycleGpuMotion} from './native-idle-cycle-gpu-motion.js'
 import {copyNativeHomeArrivalProposal,copyNativeHomeArrivalAttestation,sameNativeHomeArrivalReference,nativeHomeArrivalSuccessor,nativeHomeArrivalPresentationMatches} from '../world/native-home-arrival.js';
 import {copyNativeFarmArrivalRouteProposal,copyNativeFarmArrivalRouteAttestation,copyNativeFarmArrivalRouteResources,sameNativeFarmArrivalRouteAttestation,nativeFarmArrivalRoutePresentationMatches} from '../world/native-farm-arrival-route.js';
 import {nativeFarmArrivalState,nativeFarmArrivalHeldState,nativeFarmArrivalBoundState,nativeFarmFlightState} from '../world/native-farm-arrival-state.js';
-import {centerRuinHomeEndpoint,matchesNativeWorkerEndpointPose,nativeFarmRecoveryAtEndpoint,nativeNightHomeExecutionAtEndpoint,nativeWorkerRouteRecoveryProfile,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinHomeEndpoint,solidWallRuinHomeEndpoint,matchesNativeWorkerEndpointPose,nativeFarmRecoveryAtEndpoint,nativeNightHomeExecutionAtEndpoint,nativeWorkerRouteRecoveryProfile,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {createNativeFarmArrivalGpuMotion} from './native-gpu-motion.js';
 import {copyNativeHomeRouteProposal,copyNativeHomeRouteAttestation,sameNativeHomeRouteReference,nativeHomeRoutePresentationMatches,nativeHomeRouteSource,nativeHomeRequestContinuesMovingHome} from '../world/native-home-route.js';
 import {createNativeHomeRouteGpuMotion} from './native-gpu-motion.js';
@@ -345,8 +345,10 @@ export function createWebGpuWorkerRoster({scene,residency,state,assetBank,render
         const nightHome=source.nightHomeAt===state.elapsed&&home&&nativeNightHomeExecutionAtEndpoint(state,worker,e)&&
           matchesNativeWorkerEndpointPose(e,resources.presentation);
         if(source.nightHomeAt!==undefined&&!nightHome)return false;
+        const wallHome=home&&solidWallRuinHomeEndpoint(source.retainedFixedGate,source.recoveryCut,b,state.elapsed)&&
+          matchesNativeWorkerEndpointPose(e,resources.presentation);
         const endpoint=farm&&nativeFarmRecoveryAtEndpoint(e,state.elapsed)&&matchesNativeWorkerEndpointPose(e,resources.presentation)||
-          home&&state.workers.length===1&&(nightHome||woundedHomeExecutionAtEndpoint(state,worker,e)||
+          wallHome||home&&state.workers.length===1&&(nightHome||woundedHomeExecutionAtEndpoint(state,worker,e)||
           centerRuinHomeEndpoint(source.ruin,source.recoveryCut,b,state.elapsed,source.pendingRuin)&&
           matchesNativeWorkerEndpointPose(e,resources.presentation));
         if(e.kind!==profile.executionKind||e.arrived&&!endpoint||e.actorId!==r.actorId||e.bodyId!==r.bodyId||

@@ -67,6 +67,16 @@ export function centerRuinHomeEndpoint(ruin,world,binding,at,pendingRuin=null){
      sameNativeWorldBoundary(world,source.previous)&&at===source.boundary.effectiveTime);
 }
 
+export function solidWallRuinHomeEndpoint(wall,world,home,at){
+ const ruin=wall?.binding?.reference,collapse=ruin?.collapse,route=home?.reference;
+ return ruin?.version===8&&!!collapse&&route?.kind==='native-home-route-reference'&&home.gateIds?.length===0&&
+   Number.isFinite(at)&&at>=collapse.end&&route.endTime<=collapse.end&&
+   collapse.at>=route.worldBoundary?.effectiveTime&&home.assignmentSequence<=ruin.sourceControlSequence&&
+   sameNativeWorldBoundary(wall.previous,collapse.previous)&&
+   world?.effectiveTime===collapse.end&&sameNativeWorldBoundary(world,ruin.worldBoundary)&&
+   nativeWorldBoundaryCovers(wall.previous,route.worldBoundary);
+}
+
 export function centerRuinApproachEndpoint(ruin,world,binding,at,pendingRuin=null){
  const source=ruin?.prepared??pendingRuin,approach=source?.approach,ref=binding?.reference;
  return !!approach&&ref?.kind===26&&Number.isFinite(at)&&at>=ref.endTime&&
@@ -485,7 +495,8 @@ function copyRecoveredFixedGate(value,world,members){
     reference.collapse&&(!sameNativeWorldBoundary(previous,reference.collapse.previous)||
       members.some(({kind,proof})=>kind===15&&'structure-'+proof.reference.request.targetId===reference.removal.entityId)||
       members.some(({kind,proof})=>kind!==20&&kind!==21&&
-        (nativeRecoveryGates(proof).length>0||kind!==15&&proof.reference.endTime<=reference.collapse.end)))||
+        (nativeRecoveryGates(proof).length>0||kind!==15&&proof.reference.endTime<=reference.collapse.end&&
+          !(kind===18&&solidWallRuinHomeEndpoint({previous,binding},world,proof,reference.collapse.end)))))||
     nativeBarrierAdditionOwners(reference).some(owner=>movingGates.has(owner.entityId))||
     !members.every(({proof})=>nativeRecoverySequence(proof)<=reference.sourceControlSequence&&
       nativeWorldBoundaryCovers(previous,proof.reference.worldBoundary)))

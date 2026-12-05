@@ -1,5 +1,5 @@
 import {validFarSelection,validFarContents} from './far-visual-selection.js';
-import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeAnimalEndpointPose,matchesNativeOrdinaryRefuge,matchesNativeWorkerEndpointPose,MAX_RECOVERED_WORKERS,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeNightHomeEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
+import {centerRuinApproachEndpoint,centerRuinHomeEndpoint,solidWallRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeAnimalEndpointPose,matchesNativeOrdinaryRefuge,matchesNativeWorkerEndpointPose,MAX_RECOVERED_WORKERS,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeNightHomeEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeWorkerRouteRecoveryProfile,recoveredCropWaveEndpoint,woundedHomeEndpoint} from '../world/native-worker-route-recovery.js';
 import {recoveredWallRepairs} from '../world/restored-wall-repair-reference.js';
 import {nativeTaskActionActor} from '../world/native-task-action-presentation.js';
 import {nativeTaskActionRecoverySampleMatches} from '../world/native-task-action-attestation.js';
@@ -139,7 +139,8 @@ export function createSimulationAuthorityClient({snapshot,chunkKeys,raidWaitBind
               matchesNativeWorkerEndpointPose(execution,resources.presentation);
             if(q.nightHomeAt!==undefined&&!nightHome)throw Error('Invalid replacement night Home endpoint');
             const endpoint=execution?.arrived===true&&(profile.kind===18&&(grouped?
-              centerRuinHomeEndpoint(q.ruin,cut,binding,execution.executedThrough,q.pendingRuin)&&
+              (centerRuinHomeEndpoint(q.ruin,cut,binding,execution.executedThrough,q.pendingRuin)||
+               solidWallRuinHomeEndpoint(q.retainedFixedGate,cut,binding,execution.executedThrough))&&
                 matchesNativeWorkerEndpointPose(execution,resources.presentation):
               nightHome||woundedHomeEndpoint(binding,execution.executedThrough)&&supportsWoundedRecovery())||
               profile.kind===23&&nativeFarmRecoveryAtEndpoint(execution,execution.executedThrough,ref)&&

@@ -3112,7 +3112,7 @@ export function createRemoteWebGpuHost({ device, context, canvas, port, intentCo
                profile:nativeWorkerRouteRecoveryProfile(kind),assignmentSequence:nativeRecoverySequence(proof),proof,
                ref:proof.reference,gateIds:recoveredWorkerGateIds(proof,sharedWorkerGate),
                install:routeControl.prepareRecoveredWorkerRoute(kind,proof,nativeWorldBoundary,
-                 {cohortSize:baselineCount+Number(source.pendingWorkers?.version>1&&source.pendingWorkers.version<5||source.encounter?.version===4),movingCount,sharedCut:grouped,ruin:source.ruin,pendingRuin:source.pendingRuin,
+                 {cohortSize:baselineCount+Number(source.pendingWorkers?.version>1&&source.pendingWorkers.version<5||source.encounter?.version===4),movingCount,sharedCut:grouped,ruin:source.ruin,pendingRuin:source.pendingRuin,retainedFixedGate:source.retainedFixedGate,
                    ordinaryWorkers:source.ordinaryWorkers===true,idleCyclePhase,strikeHome,refuge:source.refuge,
                    approachHome:kind===26?flightHome:null,nightHomeAt:source.nightHomeAt})
              }));

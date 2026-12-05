@@ -1332,10 +1332,10 @@ a t52,42. NVIDIA presentó el mismo caso a t54,97, con fin de Home18 a
 t54,96526 y un solo evento de derrumbe, refugio confirmado, checkpoint y
 drenaje. El arnés fijó el temporizador del muro tras adquirir la ruta.
 Con READY retenido, el reemplazo presentó el mismo Home18 antes del
-derrumbe, adquirió otro ticket en t54,72 y llegó al refugio. Tras GO se
-reproduce la pérdida del preparador de Home19. El control privado de
-CPU ya aísla los rechazos que preceden a la readmisión de la pose final
-en el consumidor.
+derrumbe, adquirió otro ticket en t54,72 y llegó al refugio. Tras GO,
+la pérdida del preparador permite volver a preparar Home19 después de
+presentar la pose final retenida. NVIDIA presentó el ticket original en
+el cuadro 1 del sustituto y confirmó refugio, checkpoint y drenaje.
 [Recibo y alcance](performance/native-solid-wall-ruin-home18-endpoint-20261205.json).
 
 [Recibo de Task14 pendiente](performance/native-solid-wall-ruin-pending-task14-20261204.json).

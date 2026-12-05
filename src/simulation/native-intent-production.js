@@ -2,7 +2,7 @@ import {WORKER_SPATIAL_PROFILE} from '../world/wild-engine/spatial-movement-prof
 import {urgentWork} from './locomotion.js';
 import {contractExpired,PROFILES} from './workforce.js';
 import {isIntactRepairTarget,isRuinedSolidRepairTarget} from './rules.js';
-import {woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {solidWallRuinHomeEndpoint,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {sameNativeHomeRouteAttestation} from '../world/native-home-route.js';
 import {NATIVE_RESOURCE_PREPARATION_TIMEOUT} from './native-resource-preparation-client.js';
 import {nativeMovingHomeCropRaid} from './raids.js';
@@ -269,10 +269,15 @@ export function createNativeIntentProduction({state,planner,bodyId,getPublicatio
    const home=planner.nativeStationaryEncounterRecovery?.()?.home??planner.nativeRestoredPendingFlight?.()?.home??recoverablePendingCivilHomeSource(actorId);
    return home&&actorId==='worker-'+home.actorId?JSON.stringify(home):null;
   }
-  if(kind==='home-arrival'&&state.workers.length===1){
-   const [worker]=state.workers;
+  if(kind==='home-arrival'){
+   const worker=state.workers.find(row=>row.id===actorId);
+   if(!worker)return null;
    const execution=planner.nativeHomeRouteExecution(actorId);
-   if(actorId!==worker.id||!execution?.arrived)return null;
+   if(!execution?.arrived)return null;
+   const wall=planner.nativeRetainedFixedGate?.();
+   if(wall&&solidWallRuinHomeEndpoint(wall,wall.binding.reference.worldBoundary,execution.binding,state.elapsed))
+    return JSON.stringify(execution.binding);
+   if(state.workers.length!==1)return null;
    if(recoverableNightHomeArrivalSource(worker,execution))return JSON.stringify(execution.binding);
    if(woundedHomeExecutionAtEndpoint(state,worker,execution))return JSON.stringify(execution.binding);
    const ruin=planner.nativeCenterRuinRouteRecovery?.();

@@ -16,7 +16,7 @@ import {nativeTaskActionActor,nativeTaskActionRemainingDuration} from '../world/
 import {nativeDeliveryProjectionMatches} from '../world/native-task-consequence.js';
 import {nativeTaskSettlementProjectionMatches} from '../world/native-task-settlement.js';
 import {sameNativeAnimalCropReference,samePendingAnimalCrop} from '../world/native-animal-crop-resource.js';
-import {copyRecoveredEncounterPose,centerRuinApproachEndpoint,centerRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
+import {copyRecoveredEncounterPose,centerRuinApproachEndpoint,centerRuinHomeEndpoint,solidWallRuinHomeEndpoint,copyNativeRecoveryGroup,matchesNativeWorkerEndpointPose,matchesRecoveredCropWaveFinishedBodies,matchesRecoveredFlightGateOpenings,matchesRecoveredGateOpenings,matchesRecoveredRuinMotorSamples,nativeAnimalApproachEndpoint,nativeFarmRecoveryAtEndpoint,nativeIdleCycleRecoveryPhaseMatches,nativeNightHomeEndpoint,nativeNightHomeExecutionAtEndpoint,nativeOrdinaryRecoveryKinds,nativeRaidFlightApproachEndpoint,nativeRefugeApproachEndpoint,nativeRecoveryGates,nativeRecoverySequence,nativeWorkerRouteRecoveryProfile,recoveredCropWaveFinishedBodies,recoveredRepairWorkerAction,samePendingFlightRecovery,sameRecoveredEncounter,matchesStationaryCropWaveRecovery,woundedHomeExecutionAtEndpoint} from '../world/native-worker-route-recovery.js';
 import {sameNativeHomeRequestReference} from '../world/native-home-request-reference.js';
 import {copyPendingGateMotion,matchesPendingGateDraw,pendingGateDrawSample} from '../world/native-gate-motion-resources.js';
 import {nativeClockResourceEnd} from '../rendering/native-clock-resource-end.js';
@@ -3005,7 +3005,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
       kind===18?planner.nativeHomeRouteExecution(actorId):kind===21?planner.nativeIdleCycleExecution(actorId):
       kind===22?planner.nativeIdleStrollExecution(actorId):planner.nativeFarmArrivalRouteExecution(actorId);
   }
-  function recoverableExecution(kind,execution,{ruin,pendingRuin,cropWave,flightHome,refuge,nightHomeAt,pendingWorkers}={}){
+  function recoverableExecution(kind,execution,{ruin,pendingRuin,cropWave,flightHome,refuge,nightHomeAt,pendingWorkers,retainedFixedGate}={}){
     if(kind===20)return execution.executedThrough===game.elapsed&&nativeInitialIdleRecoverySampleMatches(execution,execution.binding);
     if(kind===21){
       if(execution.executedThrough!==game.elapsed)return false;
@@ -3019,6 +3019,7 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const world=planner.nativeWorldResourceBoundary();
     return (!execution.arrived||kind===23&&nativeFarmRecoveryAtEndpoint(execution,game.elapsed)||kind===18&&(
       nightHomeAt===game.elapsed&&nightHomeLossCurrent(nightHomeLoss)||
+      solidWallRuinHomeEndpoint(retainedFixedGate,world,execution.binding,game.elapsed)||
       centerRuinHomeEndpoint(ruin,world,execution.binding,game.elapsed,pendingRuin)||
       nativeEncounter&&game.workers.length===1&&woundedHomeExecutionAtEndpoint(game,game.workers[0],execution))||kind===26&&
       (cropWave||centerRuinApproachEndpoint(ruin,world,execution.binding,game.elapsed,pendingRuin)||
@@ -3141,7 +3142,10 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
     const kinds=workers.map(({kind})=>kind);
     if(!nativeOrdinaryRecoveryKinds(kinds,!!refuge,mayRecoverRepair,!!retainedGateRemoval,fixedBarrier))return null;
     const executions=workers.map(({id,kind})=>recoveryExecution({kind,actorId:id}));
-    if(executions.some((row,i)=>!row||row.arrived&&kinds[i]!==23||row.executedThrough!==game.elapsed||!recoverableExecution(kinds[i],row)))return null;
+    if(executions.some((row,i)=>!row||row.arrived&&kinds[i]!==23&&
+      !(kinds[i]===18&&solidWallRuinHomeEndpoint(fixedBarrier,fixedBarrier?.binding.reference.worldBoundary,row.binding,game.elapsed))||
+      row.executedThrough!==game.elapsed||
+      !recoverableExecution(kinds[i],row,{retainedFixedGate:fixedBarrier})))return null;
     const activeGates=new Set(executions.flatMap(row=>nativeRecoveryGates(row.binding)));
     if(executions.some(({binding},i)=>kinds[i]===17&&binding.reference.sourceCarry.gateIds.some(gateId=>
       !activeGates.has(gateId)&&!settledSettlementGate(gateId))))return null;
