@@ -163,5 +163,41 @@
     "receiptSha256": "7be2fae9f9ca2c3f8517abb3edb89c0aced5ba91529a97fdcf44e3043d4520de",
     "limits": "The private control retains the finished native strike after the confirmed hit and exits before issuing the next action. The prior run without that retained receipt rejected the cohort on the next substep. The test device submits the native clock packets; this does not verify the physical Surface, rendered gate damage, save/restore, or loss of Draw."
   },
+  "gatedBirthCompleteDeterministicRaid": {
+    "revision": "2356e1419",
+    "scope": "Private candidate on the fresh Desert 709 selector run. Ordinary Game, standalone WASM, simulation authority and real Draw Host control on the deterministic device.",
+    "hits": [
+      {"target": "structure-5", "attack": "attack-14", "hp": 40, "at": 352.0559046828126},
+      {"target": "structure-5", "attack": "attack-17", "hp": 20, "at": 356.7859046828083}
+    ],
+    "firstDraws": [
+      {"sequence": 8, "kind": 26, "purpose": "gate", "preparedTicket": 13, "body": 2, "age": 0},
+      {"sequence": 9, "kind": 27, "purpose": "gate", "preparedTicket": 15, "body": 2, "age": 0},
+      {"sequence": 10, "kind": 26, "purpose": "gate", "preparedTicket": 17, "body": 2, "age": 0},
+      {"sequence": 11, "kind": 27, "purpose": "gate", "preparedTicket": 19, "body": 2, "age": 0},
+      {"sequence": 12, "kind": 26, "purpose": "retreat", "preparedTicket": 21, "body": 2, "age": 0}
+    ],
+    "raidEndedAt": 362.8059046828028,
+    "absence": {"sequence": 13, "at": 362.95590468280284},
+    "drained": true,
+    "faults": [],
+    "localReproduction": ".cache/desert-wall-complete/complete-manifest.json",
+    "manifestSha256": "e7c11bcb3504df227b62dac7705b38b97198a4f43096b94ec1f0fb8c489931fa",
+    "nativeProbeWasmSha256": "1429224a582000f6671d9cafa159b820fcde5fe9c75fc29a03cd2829cddbf384",
+    "receiptSha256": "a6eff15a67824994ad852044aebcf92dcd1a0c2c814600db15d4460ebf2223f8",
+    "limits": "Home is retired before each recorded animal program. The candidate plans the second strike from the finished attack receipt and uses the scoped gate clearance on Retreat. Both hits leave this gate intact at reduced health. The control does not validate gate destruction/removal during the action, saved raid reconstruction, device-loss recovery or physical WebGPU."
+  },
+  "gatedBirthGpuStartAndCheckpointCuts": {
+    "revision": "2356e1419",
+    "scope": "Edge WebGPU Continue from the same public checkpoint taken before the birth. Candidate = private threaded WASM and visual overlays. Baseline = branch JS and canonical WASM with the same observers. Neither launch showed an animal program.",
+    "savedAt": 319.7999999999989,
+    "preBirthSaveSha256": "a4610ae0f9d2e2b425ba395a61ba468c95475429b1e7f351be4d885a314e23",
+    "candidate": {"error": "Loading reveal cancelled", "animalPrograms": 0, "sha256": "8117f0cf1c8ba07fc010141f394c15b0f8d49a42b097c96d9f54790b01a83227"},
+    "baseline": {"error": "Loading reveal cancelled", "animalPrograms": 0, "sha256": "444f219d5ee48b569ce02225014180f20567a0e8f1ffbacb24b6e668c0f486a9"},
+    "activeSaveNegative": {"cuts": 8, "reason": "physics-active", "phases": ["Home before retirement", "approach pending", "approach moving", "Strike 1", "between strikes", "Strike 2", "before Retreat", "Retreat"]},
+    "localReproduction": ".cache/desert-wall-complete/physical-and-save-cut.json",
+    "receiptSha256": "baad0369224e305aa42d239ae0971642c48c102d885701ef2e1a140874922f92",
+    "limits": "The captured cancellation is the loading reveal error on both versions. The probe did not identify its initiating condition. Active save cuts were sampled in a separate deterministic run of the private candidate."
+  },
   "acceptanceNeeded": "Keep the exact Game-selected wall and verify a separately admitted approach, strike, hit or miss and successor against that wall's live identity, with the acquired civil corridor still collision-checked and both presentation clocks and consequences accounted for. Physical WebGPU acceptance remains outstanding."
 }

@@ -2957,6 +2957,23 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     cierra la sesión antes del segundo ataque. Sigue pendiente adquirir
     su sucesor tras el daño y pasar Surface, recuperación y NVIDIA.
     [Primer impacto publicado](performance/native-desert-gate-target-at-birth-20261205.json).
+
+    El ensayo continuo de Desierto 709 ya confirma ambos golpes a la
+    misma hoja (60→40→20). Los cinco programas del animal conservan el
+    cuerpo 2 y comienzan a edad cero en el Host determinista, con Home
+    ya retirado. Game termina la incursión, Draw confirma la ausencia
+    y el ensayo drena. Falta acreditar la partida en NVIDIA y los
+    guardados y relevos durante la incursión. [Recorrido
+    completo determinista](performance/native-desert-gate-target-at-birth-20261205.json).
+
+    El guardado previo a la incursión, a t319,80, supera la
+    validación del checkpoint. En Edge las dos versiones probadas
+    (rama publicada y candidato WebGPU) cancelan la revelación al
+    continuar esa partida y no muestran al animal. Los ocho cortes
+    de guardado durante la incursión determinista devuelven
+    `physics-active`. El caso necesita su propio checkpoint de la
+    incursión y una entrada física que supere la revelación.
+    [Controles de carga y guardado](performance/native-desert-gate-target-at-birth-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende
     también de A6-06.
