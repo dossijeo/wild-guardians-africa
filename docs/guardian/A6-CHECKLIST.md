@@ -2986,9 +2986,12 @@ esta lista ni presentar más pruebas aisladas como cierre del producto.
     daño. Los guardados con la aproximación ya adquirida pasan también
     por Continuar en NVIDIA, en carrera y a paso. Draw recupera el
     origen y la fase guardados; el WASM comprueba el corredor restante
-    con el mecanismo de la sesión nueva. Quedan la aproximación aún
-    pendiente de adquirir, el guardado en retirada, la rotura del
-    portón durante el ataque y la pérdida de dispositivo.
+    con el mecanismo de la sesión nueva. También pasa el corte con el
+    primer READY retenido, antes de adquirir o dibujar la aproximación.
+    Al continuar ese guardado en NVIDIA se presenta una ruta nueva al
+    reloj guardado y se completa la incursión. Quedan el guardado en
+    retirada, la rotura del portón durante el ataque y la pérdida de
+    dispositivo.
     [Guardado en Strike27 y recorrido continuo](performance/native-desert-civil-home-startup-20261205.json).
   - [ ] **A6-04.f — Efecto físico/gráfico coordinado.** No hacer efectiva una
     mutación mientras un dibujante pueda cruzar antes de su revocación; depende

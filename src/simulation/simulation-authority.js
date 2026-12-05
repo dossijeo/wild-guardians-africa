@@ -1407,15 +1407,15 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    return {home,gates,gateIds,...(motors.length?{homeOpening:{waiting:worker.gateWaiting,motors}}:{}),...(strike&&owners?{strike}:{})};
   }
   function gateApproachCheckpoint(){
-   if(!nativeWorkerLifecycle||!nativeBodies||!session.core.wasm.nav_animal_restore_gate_route||!civilShieldPhysicsAvailable())return null;
+   if(!nativeWorkerLifecycle||!nativeBodies||!session.core.wasm.nav_animal_pending_gate_points||!civilShieldPhysicsAvailable())return null;
    const animal=game.raid?.animals[0],site=shelteredGateApproachSubject(game,animal);
    if(!site||nativeGateOwners.length!==1||nativeGateOwners[0]!==site.target||
       !settledGateCheckpointPose(site.target)||!planner.nativeWorkerHomeInactive(site.worker.id))return null;
    const motion=planner.nativeAnimalCropState(animal.id);
-   if(motion?.mode!==2||motion.purpose!=='gate'||motion.executedThrough!==game.elapsed||
+   if((motion?.mode!==1&&motion?.mode!==2)||motion.purpose!=='gate'||motion.executedThrough!==game.elapsed||
       motion.body!==nativeBodies.id(animal.id)||motion.target!==Number(site.target.id.slice(10))||
       motion.center!==Number(site.center.id.slice(10))||motion.x!==animal.x||motion.z!==animal.z||
-      motion.yaw!==animal.heading||motion.phase!==animal.motionPhase)return null;
+      motion.yaw!==(animal.heading??0)||motion.phase!==(animal.motionPhase??0))return null;
    return animal;
   }
   function gateStrikeCheckpoint(){
@@ -1496,13 +1496,13 @@ export function createSimulationAuthority(module,snapshot,chunkKeys,{nativeWorke
    return captured===animal?game:{...game,raid:{...game.raid,animals:[captured]}};
   }
   function nativeAnimalCheckpointCorridor(animal,motion,{centerApproach,cropApproach,centerPending,pendingRetreat,flight,gateApproach}){
-   if(motion?.mode===1&&(centerApproach||centerPending||cropApproach||pendingRetreat)){
+   if(motion?.mode===1&&(centerApproach||centerPending||cropApproach||pendingRetreat||gateApproach)){
     const wasm=session.core.wasm,source=[motion.actor,wasm.nav_intent_session(),motion.requestSequence];
     const readCount=pendingRetreat?wasm.nav_animal_pending_retreat_points:
-      cropApproach?wasm.nav_animal_pending_crop_points:wasm.nav_animal_pending_center_approach_points;
+      gateApproach?wasm.nav_animal_pending_gate_points:cropApproach?wasm.nav_animal_pending_crop_points:wasm.nav_animal_pending_center_approach_points;
     const readPoints=pendingRetreat?wasm.nav_animal_pending_retreat_points_ptr:
-      cropApproach?wasm.nav_animal_pending_crop_points_ptr:wasm.nav_animal_pending_center_approach_points_ptr;
-    const label=pendingRetreat?'Retreat':cropApproach?'crop approach':'center approach';
+      gateApproach?wasm.nav_animal_pending_gate_points_ptr:cropApproach?wasm.nav_animal_pending_crop_points_ptr:wasm.nav_animal_pending_center_approach_points_ptr;
+    const label=pendingRetreat?'Retreat':gateApproach?'gate approach':cropApproach?'crop approach':'center approach';
     if(cropApproach&&(!readCount||!readPoints))throw Error('Rebuild native crop corridor checkpoint');
     const count=readCount?.(...source);
     if(count===undefined)return animal;

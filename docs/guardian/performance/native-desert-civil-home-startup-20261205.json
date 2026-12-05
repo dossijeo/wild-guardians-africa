@@ -433,10 +433,61 @@
       }
     ],
     "open": [
-      "Approach awaiting first acquisition",
       "Retreat checkpoint",
       "Gate breakage while engaged",
       "Device-loss recovery"
-    ]
+    ],
+    "pending": {
+      "authority": "The deterministic Host retains the first READY while the snapshot is captured. No gate approach has been acquired or presented at this cut.",
+      "deterministic": {
+        "elapsed": 328.0359046828344,
+        "clipAge": null,
+        "attack": null,
+        "damage": [
+          [
+            "structure-5",
+            40
+          ],
+          [
+            "structure-5",
+            20
+          ]
+        ],
+        "absence": 6,
+        "drained": true
+      },
+      "replay": {
+        "local": ".cache/desert-wall-approach/pending-fixture.log",
+        "sha256": "d578b72325b068137d4e0db7888d10b00ba7f543a56765903fb44b2cc4716cde"
+      },
+      "physical": {
+        "save": {
+          "local": ".cache/desert-wall-approach/pending.save.json",
+          "sha256": "f73438643113b811738d59aff67c468cfe2e18b7fd958034deb1ded914d27846"
+        },
+        "adapter": "nvidia",
+        "savedAt": 328.0359046828344,
+        "firstSubmit": 33,
+        "firstSubmitTime": 328.0359046828344,
+        "pose": {
+          "x": 53.48256804533808,
+          "z": 2.132974633778467,
+          "yaw": 0,
+          "phase": 0
+        },
+        "routeAge": 0,
+        "gateHp": [
+          40,
+          20
+        ],
+        "retreat": 300,
+        "absence": 342,
+        "drained": true,
+        "proof": {
+          "local": ".cache/desert-wall-approach/nvidia-approach-pending-baseline.json",
+          "sha256": "0193812cf323797ee087486cb4e6ce498fb95b91afb9704ce980e99b33d148e4"
+        }
+      }
+    }
   }
 }

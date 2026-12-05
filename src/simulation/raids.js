@@ -1449,8 +1449,7 @@ function shelteredGateTarget(state,animal){
  if(state.biome!=='desierto'||raid?.daytime!==false||raid.animals.length!==1||raid.animals[0]!==animal||
     animal?.species!=='warthog'||state.spells.length||
     state.workers.length!==1||worker.status!=='home'||worker.hits||worker.incapacitated||worker.recovery||
-    worker.fallRemaining||worker.raidReturn||worker.nativeRouteAdmission||animal.magicImpact||
-    !Number.isFinite(animal.heading)||!Number.isFinite(animal.motionPhase))return null;
+    worker.fallRemaining||worker.raidReturn||worker.nativeRouteAdmission||animal.magicImpact)return null;
  const spawn=state.events.findLast(e=>e.type==='RaidSpawned');
  if(spawn?.raidFacts?.id!==raid.id||!spawn.raidFacts.actors.some(row=>row.id===animal.id&&row.species===animal.species))return null;
  const center=state.structures.find(s=>s.id===worker.centerId);
@@ -1460,11 +1459,14 @@ function shelteredGateTarget(state,animal){
 }
 export function shelteredGateApproachSubject(state,animal){
  if(!['entering','walking'].includes(animal?.status))return null;
+ const entering=animal.status==='entering';
+ if(!Number.isFinite(entering?(animal.heading??0):animal.heading)||
+    !Number.isFinite(entering?(animal.motionPhase??0):animal.motionPhase))return null;
  return shelteredGateTarget(state,animal);
 }
 export function shelteredGateStrikeSubject(state,animal){
  const saved=animal&&savedRaidStrike(animal);
- if(!saved||saved.attackId>=state.sequence||
+ if(!saved||saved.attackId>=state.sequence||!Number.isFinite(animal.heading)||!Number.isFinite(animal.motionPhase)||
     animal.x!==Math.fround(animal.approach?.x)||animal.z!==Math.fround(animal.approach?.z)||
     state.events.some(event=>event.attackId===animal.attackId&&['AnimalLogicalHit','AnimalLogicalMiss'].includes(event.type)))return null;
  const subject=shelteredGateTarget(state,animal);

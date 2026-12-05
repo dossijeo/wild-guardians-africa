@@ -95,14 +95,15 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_route_request(double actor,double bodyId,dou
 }
 
 // A save can read only the pending corridor for that actor and purpose.
-static const RouteSlot* pendingAnimalCorridor(double actor,double session,double requestSequence,bool retreat,bool center){
+static const RouteSlot* pendingAnimalCorridor(double actor,double session,double requestSequence,bool retreat,bool center,bool gate=false){
  const auto& s=state();
  if(!integer(actor)||!integer(session)||!integer(requestSequence)||session!=double(s.session))return nullptr;
  const auto found=s.activeIntents.find(uint64_t(actor));
  if(found==s.activeIntents.end())return nullptr;
  const auto& intent=found->second;
  const auto& q=intent.animalRouteRequest;
- if(!q||intent.retreat!=retreat||q->attackCenter!=center||q->shieldPolygon||q->sequence!=requestSequence||
+ if(!q||intent.retreat!=retreat||q->attackCenter!=center||
+    (!retreat&&bool(q->attackGateMechanism)!=gate)||q->shieldPolygon||q->sequence!=requestSequence||
     !animalRouteRequestCurrent(s,intent))return nullptr;
  const auto& route=s.routeSlots[intent.slot];
  if(route.points.empty()&&(q->x!=intent.approachX||q->z!=intent.approachZ))return nullptr;
@@ -130,6 +131,14 @@ EMSCRIPTEN_KEEPALIVE int nav_animal_pending_crop_points(double actor,double sess
 }
 EMSCRIPTEN_KEEPALIVE const float* nav_animal_pending_crop_points_ptr(double actor,double session,double requestSequence){
  const auto* route=pendingAnimalCorridor(actor,session,requestSequence,false,false);
+ return route?route->points.data():nullptr;
+}
+EMSCRIPTEN_KEEPALIVE int nav_animal_pending_gate_points(double actor,double session,double requestSequence){
+ const auto* route=pendingAnimalCorridor(actor,session,requestSequence,false,false,true);
+ return route?int(route->points.size()/2):-1;
+}
+EMSCRIPTEN_KEEPALIVE const float* nav_animal_pending_gate_points_ptr(double actor,double session,double requestSequence){
+ const auto* route=pendingAnimalCorridor(actor,session,requestSequence,false,false,true);
  return route?route->points.data():nullptr;
 }
 // The last acquired source is captured only by a scoped Shield commit.

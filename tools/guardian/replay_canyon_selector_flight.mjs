@@ -152,9 +152,17 @@ function report(error) {
 }
 
 try {
+  let gateReady,releaseGateReady;
+  const firstGateReady=new Promise(resolve=>{releaseGateReady=resolve;});
   authority = await nativeProductionAuthority(state, {attach:false, chunkKeys:initial.chunkKeys, nativeWorkerLifecycle:true, drawFarmGate:true,
     emptyBeastPhysics:true, onTerrainChunk:(chunk,time)=>producer.stage(chunk,time),
-    getTerrainManifest:producer.manifest, prepareNativeTerrainResources:producer.prepareNativeWorldResources});
+    getTerrainManifest:producer.manifest, prepareNativeTerrainResources:producer.prepareNativeWorldResources,
+    async onReady(record){
+      if(desertGate&&!gateReady&&record.kind==='animal-crop-route'&&record.resources.reference.purpose==='gate'){
+        gateReady=record;
+        await firstGateReady;
+      }
+    }});
   producer.commit(0);
   await authority.attach();
   await publish(1, state.elapsed);
@@ -219,6 +227,16 @@ try {
     }
     if(desertGate){
       const current=state.raid?.animals[0];
+      if(gateReady&&!gateApproaches.has('pending')){
+        const checkpoint=await command({kind:'snapshot',nativeAuthorityCheckpoint:true});
+        const disk=prepareWorkerCheckpoint(checkpoint,{slotId:scenario.slotId,policy:{nativeAuthority:true},savedAt:0});
+        assert(disk.saved,disk.reason);
+        assert.equal(gateReady.committed,false);
+        assert.equal(authority.host.inspect().nativeRouteFrame?.bindings.some(row=>row.nativeAnimalCrop?.purpose==='gate')??false,false);
+        assert(disk.state.raid.animals[0].path.length);
+        gateApproaches.set('pending',{snapshot:serialize(disk.state),epoch:gateReady.resources.reference.worldBoundary.authorityEpoch,approach:true});
+        releaseGateReady();
+      }
       const route=frame?.bindings.find(row=>row.nativeAnimalCrop?.kind===26&&row.nativeAnimalCrop.purpose==='gate');
       if(route?.relativeTime>.4&&['entering','walking'].includes(current?.status)&&!gateApproaches.has(current.status)){
         const checkpoint=await command({kind:'snapshot',nativeAuthorityCheckpoint:true});
@@ -254,7 +272,7 @@ try {
   if(desertGate){
     assert(!paused,'gate approach overlapped civil Home');
     assert.equal(gateStrikes.size,2);
-    assert.equal(gateApproaches.size,2);
+    assert.equal(gateApproaches.size,3);
     assert.deepEqual(events.filter(e=>e.type==='StructureHit').map(e=>[e.targetId,e.structureHit.hp]),[['structure-5',40],['structure-5',20]]);
     assert.equal(new Set(events.filter(e=>e.type==='AnimalLogicalHit').map(e=>e.attackId)).size,2);
   }else assert(paused,'no concurrent flight and approach submit');
